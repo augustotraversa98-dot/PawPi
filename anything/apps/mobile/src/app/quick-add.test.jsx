@@ -30,7 +30,6 @@ jest.mock("@/hooks/useSmartEntryStatus", () => ({ useSmartEntryStatus: () => moc
 jest.mock("@/utils/connectivity", () => ({ useIsOnline: () => mockOnline }));
 jest.mock("@/utils/auth/store", () => ({ useAuthStore: (select) => select({ auth: { user: { id: 3 } } }) }));
 jest.mock("@/store/routinesStore", () => ({ __esModule: true, default: { getState: () => ({ addRoutine: mockAddRoutine }) } }));
-jest.mock("@/utils/dateUtils", () => ({ getLocalPostDateString: () => "2026-11-28" }));
 jest.mock("@/components/KeyboardAwareScrollView", () => {
   const { ScrollView } = require("react-native");
   return (props) => <ScrollView {...props} />;
@@ -73,6 +72,8 @@ let posts;
 let failOnce;
 
 beforeEach(() => {
+  // A fixed morning: whether a reminder date can still ring depends on the clock.
+  jest.useFakeTimers({ now: new Date(2026, 10, 28, 8, 0, 0), advanceTimers: true });
   jest.clearAllMocks();
   global.__lang = "en";
   mockEnabled = true;
@@ -88,6 +89,7 @@ beforeEach(() => {
     return answer({}, 201);
   });
 });
+afterEach(() => jest.useRealTimers());
 afterAll(() => delete global.__lang);
 
 async function toReview(screen) {
@@ -145,6 +147,14 @@ it("an item with something missing can be saved once it is filled in, with the e
   expect(screen.getByText("2 saved.")).toBeTruthy();
   fireEvent.press(screen.getByTestId("quick-add-done"));
   expect(mockBack).toHaveBeenCalled();
+});
+
+it("a reminder whose date cannot ring says why and cannot be ticked", async () => {
+  jest.setSystemTime(new Date(2027, 8, 28, 15, 0, 0));
+  const screen = render(<QuickAddScreen />);
+  await toReview(screen);
+  expect(screen.getByText("Reminders ring at 9:00. Pick a later date.")).toBeTruthy();
+  expect(screen.getByTestId("check-i1-s").props.accessibilityState.disabled).toBe(true);
 });
 
 it("a ticked suggestion becomes a reminder through the routines store", async () => {

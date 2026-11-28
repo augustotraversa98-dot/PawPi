@@ -7,7 +7,7 @@ import { defaultItemFor } from "@/components/Health/Reminders/MedicalCareRoutine
 import { routinesQueryKey } from "@/utils/routinesQuery";
 import { formatDisplayDate } from "@/utils/canonicalDateTime";
 import { parseDistance, parseWeight } from "@/utils/decimal";
-import { datedTodayInstead } from "./review";
+import { datedTodayInstead, firstRingDay, shiftDay } from "./review";
 
 const str = (value) => {
   const s = value === undefined || value === null ? "" : String(value).trim();
@@ -84,7 +84,7 @@ function medicalCareRoutine(petId, item) {
 }
 
 /** The Medical Care item for a confirmed reminder: a dose course for medication, a dated repeating item otherwise. */
-function reminderItem(draft, today, parent) {
+function reminderItem(draft, today, parent, now) {
   const f = draft.fields;
   if (f.care_type === "medication") {
     return { ...defaultItemFor("medication"), name: str(f.title), frequency: f.repeat, times: f.times, startDate: f.next_due || today };
@@ -98,8 +98,9 @@ function reminderItem(draft, today, parent) {
     repeatInterval: f.repeat,
     nextDue: f.next_due,
     lastGiven: parent?.fields.date_given || parent?.fields.last_given || "",
-    // A vaccine reminder rings a week ahead, as a manual one does; a short repeat rings on the day.
-    reminderTiming: f.care_type === "vaccine" && monthly ? "1w" : "on_due",
+    // A vaccine reminder rings a week ahead, as a manual one does, while that moment is still to come. Otherwise (and for
+    // short repeats) it rings on the day: a week-ahead alarm already in the past would stay silent until the next repeat.
+    reminderTiming: f.care_type === "vaccine" && monthly && shiftDay(f.next_due, 0, -7) >= firstRingDay(now) ? "1w" : "on_due",
   };
 }
 
@@ -109,7 +110,7 @@ const LOG_ROUTES = { food: "food-logs", walk: "walk-logs", poo: "poo-logs", pee:
  * What saving one draft means: { routine } or { url, body }, plus the lists to refresh.
  *   ctx: { petId, today, t, drafts }
  */
-export function buildSave(draft, { petId, today, t, drafts = [] }) {
+export function buildSave(draft, { petId, today, t, drafts = [], now = new Date() }) {
   const f = draft.fields;
   const record = (url, body, queryKeys) => ({ url, body: { petId, ...body }, queryKeys });
   const vetKeys = (key) => [[key, petId], ["vet-record-summary", petId], ["vet-summary-readiness", petId]];
@@ -224,7 +225,7 @@ export function buildSave(draft, { petId, today, t, drafts = [] }) {
     }
     case "reminder": {
       const parent = drafts.find((d) => d.id === draft.linkedTo);
-      return { routine: medicalCareRoutine(petId, reminderItem(draft, today, parent)), queryKeys: [routinesQueryKey(petId)] };
+      return { routine: medicalCareRoutine(petId, reminderItem(draft, today, parent, now)), queryKeys: [routinesQueryKey(petId)] };
     }
     default:
       return null;

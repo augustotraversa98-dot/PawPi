@@ -123,3 +123,45 @@ describe("POST /smart-entry/parse", () => {
     expect(model).not.toHaveBeenCalled();
   });
 });
+
+describe("POST /smart-entry/transcribe (dormant proxy)", () => {
+  // A one-second WAV: 8000 bytes of silence at 8000 bytes per second.
+  const wav = () => {
+    const header = Buffer.alloc(44);
+    header.write("RIFF", 0);
+    header.writeUInt32LE(36 + 8000, 4);
+    header.write("WAVEfmt ", 8);
+    header.writeUInt32LE(16, 16);
+    header.writeUInt32LE(8000, 28);
+    header.write("data", 36);
+    header.writeUInt32LE(8000, 40);
+    return Buffer.concat([header, Buffer.alloc(8000)]);
+  };
+  const send = () => {
+    const form = new FormData();
+    form.append("audio", new Blob([wav()]), "a.wav");
+    return api.request("/smart-entry/transcribe", { method: "POST", body: form });
+  };
+
+  it("is 503 without the key, 401 signed out, and passes a real multipart upload to the stubbed provider", async () => {
+    vi.stubEnv("ELEVENLABS_API_KEY", "");
+    as(OWNER);
+    expect((await send()).status).toBe(503);
+
+    vi.stubEnv("ELEVENLABS_API_KEY", "test-key");
+    as(null);
+    expect((await send()).status).toBe(401);
+
+    const provider = vi.fn(async () => ({ ok: true, status: 200, json: async () => ({ text: "hello", audio_duration_secs: 1 }) }));
+    globalThis.fetch = provider as any;
+    as(OWNER);
+    const res = await send();
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual({ text: "hello" });
+    expect(provider).toHaveBeenCalledTimes(1);
+
+    vi.stubEnv("SMART_ENTRY_ENABLED", "");
+    expect((await send()).status).toBe(404);
+    expect(provider).toHaveBeenCalledTimes(1);
+  });
+});

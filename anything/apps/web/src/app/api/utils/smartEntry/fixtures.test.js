@@ -229,6 +229,13 @@ describe("fixtures: English", () => {
     expect(suggestions(r)[0]).toMatchObject({ basis: "owner_said", fields: { next_due: "2027-03-03", repeat: "yearly" } });
   });
 
+  it("20b. a next dose further away than one repeat stays on the record, with no reminder suggestion", async () => {
+    const text = "rabies vaccine today, next dose November 2029";
+    const r = await run(text, [m("vaccination", text, { name: "rabies", date_given: TODAY, next_due: "2029-11-28" })]);
+    expect(only(r, "vaccination")[0].fields.expires_on).toBe("2029-11-28");
+    expect(suggestions(r)).toEqual([]);
+  });
+
   it("21. a reminder the owner asked for replaces the suggestion; a one-time reminder is unsupported", async () => {
     const text = "rabies shot today, remind me every 6 months. remind me on Friday to cut his nails";
     const r = await run(text, [

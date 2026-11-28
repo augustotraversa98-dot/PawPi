@@ -11,10 +11,23 @@ Merged + CI-green ≠ device-verified. This list is the gap between the two.
 
 ---
 
-## Smart Entry (typed and voice entry): nothing to test yet
+## 📱 To test — Smart Entry / Quick add (needs a NEW build and `SMART_ENTRY_ENABLED`; off today)
 
-Not built (2026-11-27, task text missing). The planned phone checklist is in section 3 of "Human steps" in
-[the run report](night-run/2026-11-27/REPORT-smart-entry.md).
+Built 2026-11-28. Order and details: [the run report](night-run/2026-11-28/REPORT-smart-entry.md).
+
+- [ ] Flag off, new build: no Quick add anywhere; Health looks as before (check the header on a small phone).
+- [ ] Flag on: Quick add on Health and on your pet's profile; not for a caregiver. First Review shows real proposals.
+- [ ] Build without #882: no microphone, no ES/EN switch, typing works.
+- [ ] Build with #882: consent screen before the first dictation; "Not now" records nothing.
+- [ ] Mic permission denied: explanation, "Open Settings" works, typing works. Granted: live text, Stop, auto-stop (pause and 60 s).
+- [ ] One Spanish, one English and one mixed sentence ("le di la rabies vaccine ayer").
+- [ ] Review: edit, tick / untick, fill a missing date, Save, check each record. A yesterday weight shows the "dated today" notice. "Book me a vet" is not added.
+- [ ] Health → Today: "he eats at <10 minutes from now>" appears today; a vaccine reminder dated tomorrow appears tomorrow at 9:00; edit it, delete it, history stays.
+- [ ] Airplane mode: calm message, text kept. Double-tap Save: one copy. VoiceOver reads microphone, language switch, checkboxes.
+
+## ⚠️ To check — existing manual reminders (found 2026-11-28; separate fix open in #886)
+
+- [ ] On your current build, a manual Medical Care **vaccine** reminder with a date months ahead: does it ring every day? Same for a flea / deworming one with a monthly repeat.
 
 ---
 

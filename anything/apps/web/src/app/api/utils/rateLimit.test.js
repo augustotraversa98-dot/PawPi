@@ -329,6 +329,8 @@ describe('the limit catalog', () => {
       'share_offer_create',
       'smart_entry_parse',
       'smart_entry_parse_daily',
+      'smart_entry_transcribe',
+      'smart_entry_transcribe_daily',
       'upload_create',
       'vet_invite_accept',
       'vet_invite_create',
