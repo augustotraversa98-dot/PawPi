@@ -137,6 +137,19 @@ export const defaultItemFor = (subtype) => {
   return base;
 };
 
+// An "Other" item records when its schedule was last saved here: missed reminders count from then, and a daily one
+// saved before these could ring stays silent until it has this stamp (see reminderGenerator).
+const stampSchedule = (item, previous) => {
+  if (item.type !== MEDICAL_CARE_SUBTYPES.OTHER) return item;
+  const unchanged =
+    item.scheduleSavedAt &&
+    item.frequency === previous?.frequency &&
+    item.startDate === previous?.startDate &&
+    item.times?.[0] === previous?.times?.[0] &&
+    item.reminderEnabled === previous?.reminderEnabled;
+  return unchanged ? item : { ...item, scheduleSavedAt: new Date().toISOString() };
+};
+
 // Migrate legacy single-item medical care routine into items array
 const itemsFromRoutine = (routine) => {
   if (!routine) return [];
@@ -218,11 +231,12 @@ export default function MedicalCareRoutineModal({
   };
 
   const handleSaveItem = (item) => {
-    const exists = items.some((i) => i.id === item.id);
-    if (exists) {
-      setItems(items.map((i) => (i.id === item.id ? item : i)));
+    const previous = items.find((i) => i.id === item.id);
+    const saved = stampSchedule(item, previous);
+    if (previous) {
+      setItems(items.map((i) => (i.id === item.id ? saved : i)));
     } else {
-      setItems([...items, item]);
+      setItems([...items, saved]);
     }
     setEditingItem(null);
     setStep("list");
