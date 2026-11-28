@@ -12,6 +12,7 @@ import HealthInsights from "../../components/Health/HealthInsights";
 import HealthVetRecord from "../../components/Health/HealthVetRecord";
 import { PetSwitcher } from "@/components/Pets/PetSwitcher";
 import { RoleLockedCard } from "@/components/Pets/RoleLockedCard";
+import SmartEntryButton from "@/components/SmartEntry/SmartEntryButton";
 import { usePetPermissions } from "@/hooks/usePetPermissions";
 import { FirstFocusGate } from "@/components/FirstFocusGate";
 import {
@@ -146,6 +147,9 @@ function HealthScreenContent() {
         <View style={{ marginBottom: SPACING.md }}>
           <PetSwitcher variant="pill" />
         </View>
+
+        {/* Quick add: on its own line, and nothing at all unless the server says it is on. */}
+        <SmartEntryButton pet={activePet} style={{ alignSelf: "flex-start", marginBottom: SPACING.md }} />
 
         {/* Disclaimer */}
         <View

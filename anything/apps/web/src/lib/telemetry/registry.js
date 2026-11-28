@@ -88,6 +88,7 @@ export const SCREENS = [
   '/pet-sharing',
   '/provider-chat',
   '/provider-messages',
+  '/quick-add',
   '/rx-fulfillment',
   '/search',
   '/service/activity',

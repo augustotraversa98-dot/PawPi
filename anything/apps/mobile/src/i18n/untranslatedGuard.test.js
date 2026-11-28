@@ -18,6 +18,9 @@ const esFlat = flatten(es);
 
 // key -> why the Spanish value is legitimately the same as the English one.
 const SAME_ON_PURPOSE = {
+  "smartEntry.choice.weight_unit.kg": "unit",
+  "smartEntry.choice.weight_unit.lbs": "unit",
+  "smartEntry.choice.log_kind.wellness": "same word (General)",
   "settings.english": "language name in its own language",
   "settings.spanish": "language name in its own language (Español)",
   "health.trackingAppleHealthName": "brand name",

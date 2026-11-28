@@ -8,6 +8,7 @@ import { ChevronLeft, PawPrint, Grid3X3, MessageCircle, Share2, Camera, Lock } f
 import { PetAvatar } from "@/components/Pets/PetAvatar";
 import { OwnerMenu } from "@/components/More/OwnerMenu";
 import { SharedPetBadge } from "@/components/Pets/SharedPetBadge";
+import SmartEntryButton from "@/components/SmartEntry/SmartEntryButton";
 import { canDoOnPetOrUnknown } from "@/utils/petPermissions";
 import { canManageMoment, canDeleteMoment } from "@/utils/postPermissions";
 import { alertFollowFailure } from "@/utils/followError";
@@ -450,6 +451,11 @@ export default function PetProfileScreen({ embedded = false }) {
               petName={name}
               style={{ marginTop: SPACING.sm }}
             />
+          )}
+
+          {/* Quick add — own pet only, and only when the server says it is on */}
+          {isOwnPet && (
+            <SmartEntryButton pet={currentPet} testID="quick-add-entry-profile" style={{ marginTop: SPACING.md }} />
           )}
 
           {/* Share-card deck entry (E4) — own pet only */}

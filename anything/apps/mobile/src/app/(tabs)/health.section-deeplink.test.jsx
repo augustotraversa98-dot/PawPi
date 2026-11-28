@@ -20,6 +20,7 @@ jest.mock("@/hooks/usePetPermissions", () => ({
 }));
 jest.mock("react-i18next", () => require("@/i18n/testMock").makeReactI18nextMock());
 jest.mock("@/components/Pets/PetSwitcher", () => ({ PetSwitcher: () => null }));
+jest.mock("@/components/SmartEntry/SmartEntryButton", () => () => null); // covered by its own test
 jest.mock("@/components/ui", () => {
   const { View } = require("react-native");
   return { GlassSurface: ({ children }) => <View>{children}</View>, PressableScale: ({ children }) => <View>{children}</View> };

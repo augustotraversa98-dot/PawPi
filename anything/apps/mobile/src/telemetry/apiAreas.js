@@ -52,6 +52,7 @@ const TOP_LEVEL_AREA = Object.freeze({
   // health records
   health: 'health',
   routines: 'health',
+  'smart-entry': 'health', // talk-to-log: proposes health records and reminders
   'vet-record': 'health',
   'pet-medical-profiles': 'health',
   'pet-vaccinations': 'health',
