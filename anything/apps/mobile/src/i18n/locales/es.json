@@ -6503,6 +6503,32 @@
     }
   },
   "smartEntry": {
+    "voice": {
+      "start": "Dictar",
+      "stop": "Detener",
+      "startLabel": "Empezar a dictar en {{language}}",
+      "stopLabel": "Dejar de dictar",
+      "starting": "Encendiendo el micrófono…",
+      "listening": "Escuchando… tocá Detener cuando termines.",
+      "language": "Idioma del dictado",
+      "es": "Español",
+      "en": "Inglés",
+      "permission": "PawPi no puede usar el micrófono o el reconocimiento de voz. Permitilos en Ajustes o seguí escribiendo.",
+      "openSettings": "Abrir Ajustes",
+      "unavailable": "La voz no está disponible en este teléfono ahora. Revisá Ajustes o seguí escribiendo.",
+      "language_unsupported": "Este teléfono no puede dictar en ese idioma. Probá con el otro o escribí.",
+      "network": "Ahora la voz necesita conexión. Revisala o seguí escribiendo.",
+      "failed": "No pudimos escucharlo. Probá de nuevo o escribilo."
+    },
+    "voiceConsent": {
+      "title": "Antes de usar tu voz",
+      "recognizer": "El reconocimiento de voz de tu teléfono convierte en texto lo que decís. En iPhone esto puede usar servidores de Apple.",
+      "text": "Podés revisar y editar el texto. Cuando tocás Revisar, el texto va al servidor de PawPi y a Anthropic (Claude), la IA que lo lee para proponer registros.",
+      "audio": "PawPi no guarda tu audio. Siempre podés escribir.",
+      "privacyLink": "Leer la política de privacidad",
+      "allow": "Permitir voz",
+      "notNow": "Ahora no"
+    },
     "title": "Carga rápida",
     "entryLabel": "Carga rápida para {{name}}",
     "forPet": "Para {{name}}",

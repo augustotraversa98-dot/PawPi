@@ -28,6 +28,7 @@ jest.mock("@tanstack/react-query", () => ({ useQueryClient: () => ({ invalidateQ
 jest.mock("@/hooks/usePetProfile", () => ({ useCurrentPet: () => ({ data: mockPet }) }));
 jest.mock("@/hooks/useSmartEntryStatus", () => ({ useSmartEntryStatus: () => mockEnabled }));
 jest.mock("@/utils/connectivity", () => ({ useIsOnline: () => mockOnline }));
+jest.mock("@/utils/auth/store", () => ({ useAuthStore: (select) => select({ auth: { user: { id: 3 } } }) }));
 jest.mock("@/store/routinesStore", () => ({ __esModule: true, default: { getState: () => ({ addRoutine: mockAddRoutine }) } }));
 jest.mock("@/utils/dateUtils", () => ({ getLocalPostDateString: () => "2026-11-28" }));
 jest.mock("@/components/KeyboardAwareScrollView", () => {
