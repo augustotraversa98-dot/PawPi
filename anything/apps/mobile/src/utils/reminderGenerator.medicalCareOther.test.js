@@ -167,10 +167,11 @@ describe('"Other" items saved in the form from now on', () => {
 });
 
 describe("what keeps its old behaviour", () => {
-  it('an "Other" item with a due date (Quick add) still counts from the due date, at 09:00', () => {
+  it('an "Other" item with a due date (Quick add) still counts from the due date, not the start date', () => {
     const item = saved({ frequency: "one_time", startDate: "2026-06-01", times: ["18:30"], nextDue: "2026-06-12" });
 
-    expect(upcoming(item).map(local)).toEqual([[6, 12, 9, 0]]);
+    // At its own time: see reminderGenerator.quickAddOther.
+    expect(upcoming(item).map(local)).toEqual([[6, 12, 18, 30]]);
   });
 
   it.each(["vaccine", "flea_tick", "deworming", "heartworm"])("%s without a due date still creates nothing", (type) => {
