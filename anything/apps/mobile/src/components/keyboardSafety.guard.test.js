@@ -52,6 +52,7 @@ const FIELD_ONLY = {
   "components/Map/MapLocationPicker.jsx": "address search over a map, hosted in LocationField / transport / WalkMapPicker; the map, not a form, sits below",
   "components/Providers/ProviderListControls.jsx": "search bar at the top of the provider list screens; the keyboard never covers it",
   "components/Providers/StorefrontPanels/StorefrontBrowse.jsx": "catalog search bar at the top of the storefront list; the keyboard never covers it",
+  "components/SmartEntry/ReviewItemCard.jsx": "field editors hosted in app/quick-add.jsx (KeyboardAwareScrollView)",
 };
 
 // Hand-rolled transparent modals that predate KeyboardSafeSheet and were audited and left: each has

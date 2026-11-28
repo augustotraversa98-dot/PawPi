@@ -16,6 +16,7 @@ jest.mock("react-i18next", () => ({
 }));
 jest.mock("@/hooks/usePetProfile", () => ({ useCurrentPet: () => ({ data: mockPet, isLoading: false }) }));
 jest.mock("@/components/Pets/PetSwitcher", () => ({ PetSwitcher: () => null }));
+jest.mock("@/components/SmartEntry/SmartEntryButton", () => () => null); // covered by its own test
 jest.mock("@/components/ui", () => {
   const { View } = require("react-native");
   return { GlassSurface: ({ children }) => <View>{children}</View>, PressableScale: ({ children }) => <View>{children}</View> };

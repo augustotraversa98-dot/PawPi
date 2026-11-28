@@ -41,6 +41,7 @@ export const PET_ACTIONS = {
   editVaccinations: OF, //              server: pet-vaccinations (caregiver: 403 vaccine_family_only on the recorded-as-given path)
   viewAppointments: OF, //              server: vet-appointments (closed to caregivers)
   editAppointments: OF, //              server: vet-appointments writes
+  smartEntry: OF, //                    server: POST /api/smart-entry/parse (resolvePetLogOwner without caregivers)
   viewVetRecord: OF, //                 server: vet documents / labs / surgeries / notes closed to caregivers
   addVetRecord: OF, //                  server: vet-record POST (attributed "editor")
   postMoment: OF, //                    server: a family member may post the DAILY MOMENT; a caregiver may not post (403)

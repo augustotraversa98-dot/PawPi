@@ -290,6 +290,8 @@ export const API_ROUTE_TEMPLATES = [
   '/api/shop/orders',
   '/api/shop/subscriptions',
   '/api/shop/subscriptions/:id',
+  '/api/smart-entry/parse',
+  '/api/smart-entry/status',
   '/api/social-walks',
   '/api/social-walks/:id/join-request',
   '/api/social-walks/:id/join-request/:id/approve',

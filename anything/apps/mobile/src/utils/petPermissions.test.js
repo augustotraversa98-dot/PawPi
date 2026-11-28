@@ -33,6 +33,7 @@ const MATRIX = {
   editVaccinations: [true, true, false],
   viewAppointments: [true, true, false],
   editAppointments: [true, true, false],
+  smartEntry: [true, true, false],
   viewVetRecord: [true, true, false],
   addVetRecord: [true, true, false],
   postMoment: [true, true, false],

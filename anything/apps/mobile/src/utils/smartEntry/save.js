@@ -1,0 +1,273 @@
+// Saving what the owner confirmed, one item at a time, through the EXISTING add routes (their owner-or-family gates and
+// attribution apply there). Reminders and routines are created through routinesStore.addRoutine, the same path as the
+// manual routine screens, so they behave exactly like manual ones (Health → Today, editing, deleting keeps history).
+
+import { DEFAULT_WALK, DEFAULT_WALKS } from "@/constants/walkRoutineDefaults";
+import { defaultItemFor } from "@/components/Health/Reminders/MedicalCareRoutineModal";
+import { routinesQueryKey } from "@/utils/routinesQuery";
+import { formatDisplayDate } from "@/utils/canonicalDateTime";
+import { parseDistance, parseWeight } from "@/utils/decimal";
+import { datedTodayInstead } from "./review";
+
+const str = (value) => {
+  const s = value === undefined || value === null ? "" : String(value).trim();
+  return s === "" ? null : s;
+};
+const int = (value) => (str(value) === null ? null : Number(str(value)));
+
+// Stored in English, exactly as the manual routine screens store them.
+const MEAL_NAMES = { 1: ["Meal"], 2: ["Breakfast", "Dinner"], 3: ["Breakfast", "Lunch", "Dinner"] };
+
+/** A day and an optional time the owner gave, as the instant on this phone. Noon when no time was said. */
+function instant(date, time) {
+  const [y, m, d] = date.split("-").map(Number);
+  const [hh, mm] = (time || "12:00").split(":").map(Number);
+  return new Date(y, m - 1, d, hh, mm).toISOString();
+}
+
+function feedingRoutine(petId, f) {
+  const names = MEAL_NAMES[f.times.length] || [];
+  const meals = f.times.map((time, i) => ({
+    name: names[i] || "Meal",
+    time,
+    frequency: "daily",
+    days: [],
+    reminderEnabled: true,
+    timeSensitive: true,
+    notes: i === 0 ? str(f.notes) || "" : "",
+  }));
+  return {
+    type: "feeding",
+    petId,
+    isActive: true,
+    meals,
+    times: f.times,
+    frequency: "custom",
+    days: [],
+    notificationEnabled: true,
+    timeSensitive: true,
+    notes: str(f.notes) || "",
+    title: "Feeding",
+    description: `${meals.length} meal${meals.length > 1 ? "s" : ""} per day`,
+  };
+}
+
+function walkRoutine(petId, f) {
+  const defaults = DEFAULT_WALKS[f.times.length] || [];
+  const walks = f.times.map((time, i) => ({
+    ...DEFAULT_WALK,
+    name: defaults[i]?.name || DEFAULT_WALK.name,
+    time,
+    notes: i === 0 ? str(f.notes) || "" : "",
+  }));
+  return {
+    type: "walk",
+    petId,
+    isActive: true,
+    walks,
+    times: f.times,
+    title: "Walks",
+    description: `${walks.length} walk${walks.length > 1 ? "s" : ""} per day`,
+  };
+}
+
+function medicalCareRoutine(petId, item) {
+  return {
+    type: "medical_care",
+    petId,
+    isActive: true,
+    medicalCareItems: [item],
+    title: "Medical Care",
+    description: "1 care item",
+    notificationEnabled: true,
+  };
+}
+
+/** The Medical Care item for a confirmed reminder: a dose course for medication, a dated repeating item otherwise. */
+function reminderItem(draft, today, parent) {
+  const f = draft.fields;
+  if (f.care_type === "medication") {
+    return { ...defaultItemFor("medication"), name: str(f.title), frequency: f.repeat, times: f.times, startDate: f.next_due || today };
+  }
+  const monthly = ["monthly", "every_3_months", "every_6_months", "yearly"].includes(f.repeat);
+  return {
+    ...defaultItemFor(f.care_type || "other"),
+    name: str(f.title),
+    // The generator repeats a dated item by `frequency`, counting from `nextDue`; `repeatInterval` is what the editor shows.
+    frequency: f.repeat,
+    repeatInterval: f.repeat,
+    nextDue: f.next_due,
+    lastGiven: parent?.fields.date_given || parent?.fields.last_given || "",
+    // A vaccine reminder rings a week ahead, as a manual one does; a short repeat rings on the day.
+    reminderTiming: f.care_type === "vaccine" && monthly ? "1w" : "on_due",
+  };
+}
+
+const LOG_ROUTES = { food: "food-logs", walk: "walk-logs", poo: "poo-logs", pee: "pee-logs", vomit: "vomit-logs", wellness: "wellness-logs" };
+
+/**
+ * What saving one draft means: { routine } or { url, body }, plus the lists to refresh.
+ *   ctx: { petId, today, t, drafts }
+ */
+export function buildSave(draft, { petId, today, t, drafts = [] }) {
+  const f = draft.fields;
+  const record = (url, body, queryKeys) => ({ url, body: { petId, ...body }, queryKeys });
+  const vetKeys = (key) => [[key, petId], ["vet-record-summary", petId], ["vet-summary-readiness", petId]];
+  const logKeys = (...names) => [...names, ["health", "timeline"], ["care-ring", petId]];
+  // Routes without a date save "now": the day the owner said is kept in the note.
+  const notes = datedTodayInstead(draft, today)
+    ? [str(f.notes), t("smartEntry.saidDate", { date: formatDisplayDate(f.date) })].filter(Boolean).join(" · ")
+    : str(f.notes);
+
+  switch (draft.type) {
+    case "vaccination":
+      return record(
+        "/api/pet-vaccinations",
+        { name: str(f.name), dateGiven: str(f.date_given), expiresOn: str(f.expires_on), clinicName: str(f.clinic_name), notes },
+        vetKeys("pet-vaccinations"),
+      );
+    case "medication":
+      return record(
+        "/api/health/medications",
+        { name: str(f.name), dose: str(f.dose), frequency: str(f.frequency), prescribedBy: str(f.prescribed_by), startDate: str(f.start_date), notes },
+        vetKeys("pet-medications"),
+      );
+    case "preventive_treatment":
+      return record(
+        "/api/health/preventive-treatments",
+        {
+          productName: str(f.product_name),
+          treatmentType: str(f.treatment_type) || "other",
+          frequency: str(f.frequency),
+          lastGiven: str(f.last_given),
+          nextDue: str(f.next_due),
+          notes,
+        },
+        vetKeys("pet-preventive-treatments"),
+      );
+    case "vet_appointment": {
+      const happened = f.appointment_date < today;
+      return record(
+        "/api/vet-appointments",
+        {
+          title: str(f.title),
+          appointmentDate: f.appointment_date,
+          appointmentTime: f.appointment_time,
+          clinic: str(f.clinic),
+          veterinarian: str(f.veterinarian),
+          reasonForVisit: str(f.reason),
+          notes,
+          // A visit that already happened is history: completed, no reminder.
+          ...(happened ? { status: "completed", reminderEnabled: false } : {}),
+        },
+        [["vet-appointments"], ["vet-appointment-reminders"], ["vet-record-summary", petId]],
+      );
+    }
+    case "weight":
+      return record(
+        "/api/health/weight-logs",
+        { weight: parseWeight(String(f.weight), f.weight_unit).value, weightUnit: f.weight_unit, notes },
+        logKeys(["health", "weight-logs"], ["weight-logs", petId]),
+      );
+    case "health_log": {
+      const kind = f.log_kind;
+      const url = `/api/health/${LOG_ROUTES[kind]}`;
+      const dated = !!f.date && (f.date !== today || !!f.time);
+      const body =
+        kind === "food"
+          ? { foodName: str(f.food_name), amount: str(f.amount), notes }
+          : kind === "walk"
+            ? {
+                durationMinutes: int(f.duration_minutes),
+                distance: str(f.distance_km) === null ? null : parseDistance(f.distance_km).value,
+                distanceUnit: "km",
+                ...(dated ? { startTime: instant(f.date, f.time) } : {}),
+                notes,
+              }
+            : kind === "wellness"
+              ? { checkType: "general", ...(dated ? { loggedAt: instant(f.date, f.time) } : {}), notes }
+              : kind === "vomit"
+                ? { numberOfEpisodes: int(f.episodes), notes }
+                : { notes };
+      return record(url, body, logKeys(["health", LOG_ROUTES[kind]], [LOG_ROUTES[kind], petId]));
+    }
+    case "allergy":
+      return record(
+        "/api/vet-record/allergies",
+        { allergen: str(f.allergen), severity: str(f.severity), reaction: str(f.reaction), diagnosedDate: str(f.diagnosed_date), notes },
+        vetKeys("vet-record-allergies"),
+      );
+    case "condition":
+      return record(
+        "/api/vet-record/conditions",
+        { condition: str(f.condition), status: str(f.status) || "active", diagnosedDate: str(f.diagnosed_date), notes },
+        vetKeys("vet-record-conditions"),
+      );
+    case "vet_note":
+      return record("/api/vet-record/notes", { vetName: str(f.vet_name), noteDate: f.note_date, note: str(f.note) }, vetKeys("vet-record-notes"));
+    case "routine": {
+      const routine =
+        f.routine_kind === "feeding"
+          ? feedingRoutine(petId, f)
+          : f.routine_kind === "walk"
+            ? walkRoutine(petId, f)
+            : medicalCareRoutine(petId, {
+                ...defaultItemFor("medication"),
+                name: str(f.name),
+                dose: str(f.dose) || "",
+                frequency: "daily",
+                times: f.times,
+                startDate: today,
+                notes: str(f.notes) || "",
+              });
+      return { routine, queryKeys: [routinesQueryKey(petId)] };
+    }
+    case "reminder": {
+      const parent = drafts.find((d) => d.id === draft.linkedTo);
+      return { routine: medicalCareRoutine(petId, reminderItem(draft, today, parent)), queryKeys: [routinesQueryKey(petId)] };
+    }
+    default:
+      return null;
+  }
+}
+
+async function send(plan, addRoutine) {
+  if (plan.routine) {
+    await addRoutine(plan.routine);
+    return;
+  }
+  const res = await fetch(plan.url, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(plan.body),
+  });
+  if (!res.ok) throw new Error(`save ${res.status}`);
+}
+
+/**
+ * Create the given drafts one by one. NEVER throws.
+ *   • onSaved(id) fires as soon as an item exists, so it is never sent again;
+ *   • a suggested reminder whose own record just failed is held back (reported as failed) so it is retried with it.
+ * @returns {Promise<{ saved: string[], failed: string[], queryKeys: any[][] }>}
+ */
+export async function saveDrafts(toSave, { petId, today, t, drafts, addRoutine, onSaved }) {
+  const saved = [];
+  const failed = [];
+  const queryKeys = [];
+  for (const draft of toSave) {
+    if (draft.linkedTo && failed.includes(draft.linkedTo)) {
+      failed.push(draft.id);
+      continue;
+    }
+    try {
+      const plan = buildSave(draft, { petId, today, t, drafts });
+      await send(plan, addRoutine);
+      saved.push(draft.id);
+      queryKeys.push(...plan.queryKeys);
+      onSaved?.(draft.id);
+    } catch {
+      failed.push(draft.id);
+    }
+  }
+  return { saved, failed, queryKeys };
+}

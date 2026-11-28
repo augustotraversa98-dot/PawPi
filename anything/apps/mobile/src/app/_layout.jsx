@@ -137,6 +137,8 @@ export default function RootLayout() {
             <Stack.Screen name="vet-business-access" />
             <Stack.Screen name="onboarding" />
             <Stack.Screen name="pet-profile" />
+            {/* Quick add (Smart Entry): reached from Health and the pet profile only while the server says it is on. */}
+            <Stack.Screen name="quick-add" />
             <Stack.Screen name="follows" />
             {/* Emergency Card (ticket 2.51) — owner-facing; the public tag/vet pages are web. */}
             <Stack.Screen name="emergency-card" />
