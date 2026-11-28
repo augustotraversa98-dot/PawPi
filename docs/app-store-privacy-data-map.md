@@ -78,6 +78,34 @@ phone numbers and stores the one a finder sends. Name, Email Address and Other U
 the rest. This replaces the earlier mentions of Phone Number as an optional extra. Whether the published App Store Connect
 answers already include it has not been checked.
 
+## Quick add: typed and dictated entries (added 2026-11-28, feature NOT live)
+
+"Quick add" turns a sentence the person types or dictates into **suggested** records and reminders. Nothing is created until
+they review and confirm. It is off in production (`SMART_ENTRY_ENABLED` unset). Policy wording: §2, §3, §4, §8, §9 (EN + ES).
+
+| Data | Where it goes | Stored by PawPi | When |
+|---|---|---|---|
+| The sentence (typed or dictated) | PawPi server (`POST /api/smart-entry/parse`) → **Anthropic**, with today's date, time zone, app language and a fixed instruction + field list. No name, email, account id or pet name is added; the sentence may contain any of them. | **No.** Not saved and not logged (the log line holds counts, latency, outcome). | Only on "Review" |
+| Voice, dictation in the app | The **phone's speech recognizer** (Apple on iPhone, which can involve Apple's servers; the speech service on Android). PawPi's servers and Anthropic receive no audio. | **No** audio is recorded to a file. | Only after the in-app permission screen, a new native build and the OS permissions |
+| Voice, server transcription (`POST /api/smart-entry/transcribe`) | PawPi server (held in memory) → **ElevenLabs**. **Dormant:** needs `ELEVENLABS_API_KEY`, and no app build records audio for it. | **No.** | Not reachable from the app today |
+| Confirmed records and reminders | Existing add routes; same tables as manual entries | Yes, like any other record | On "Save" |
+| Voice permission choice | Stored on the device only (`pawpi.voiceConsent.<user>`), removed on sign-out | No server record | — |
+
+### Label impact — decisions for the App Store Connect owner BEFORE the voice build is submitted
+
+- **Typed / dictated text:** maps to the already-declared **User Content → Other User Content** (Linked, App Functionality).
+- **Audio data — DECIDE.** Dictation uses Apple's speech recognizer on the device, which can send audio to Apple. PawPi never
+  receives or keeps that audio, but a reviewer may expect **User Content → Audio Data** (Linked, App Functionality, not
+  tracking) to be declared; declaring it is the conservative choice.
+- **If the ElevenLabs route is ever used by the app:** audio then passes through PawPi's server to a third party, so declare
+  **User Content → Audio Data** and add ElevenLabs to the live third-party table below.
+- **ElevenLabs account settings — DECIDE before using it.** Its privacy policy (read 2026-11-28, dated 24 November 2026)
+  says inputs and outputs may be used to train its models unless the account opts out ("Data use"), the opt-out applies only
+  going forward, and zero-retention mode is documented as enterprise-only. Opt out first, and re-read the terms.
+- **Permission strings** (new build only): `NSSpeechRecognitionUsageDescription` and a microphone string that also covers
+  dictation (draft pull request with the native packaging).
+- Status in the table below when the flag is turned on: add a **Live** row for Anthropic Quick add.
+
 ## Third-party services that receive data (accuracy sweep 2026-10-16)
 
 Checked against the code, the production Railway service's variable **names** (values never read) and live

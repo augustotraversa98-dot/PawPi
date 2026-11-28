@@ -47,6 +47,10 @@ Recopilamos solo lo que la app necesita para funcionar. En particular:
   personas, reseñas, solicitudes de adopción (incluidas tus respuestas a las preguntas del refugio),
   consultas de seguros, pedidos de recetas/renovaciones, y los familiares o cuidadores que invitás (y
   el alcance de acceso que les otorgás).
+- **Carga rápida (lo que escribís o dictás)** — si la app ofrece la carga rápida y la usás, la frase o
+  nota corta que escribís o dictás sobre tu perro. Si dictás, el reconocimiento de voz de tu teléfono
+  convierte tu voz en texto; en iPhone esto puede usar servidores de Apple. PawPi no guarda tu audio ni
+  ese texto. Los registros y recordatorios que revisás y confirmás se guardan como cualquier otro.
 - **Comunicaciones de soporte** — todo lo que nos envíes cuando contactás a soporte.
 - **Mensajes de quien encontró a tu perro**: si alguien abre la página de la chapa de tu perro y
   envía un mensaje, recopilamos su nombre (opcional), su teléfono y/o su email y el mensaje que
@@ -98,6 +102,9 @@ Cuando aplica la normativa de protección de datos (como el RGPD), nos basamos e
   notificaciones), para compartir datos de salud con un negocio de servicios (por ejemplo, una
   veterinaria) y para la participación en tablas de posiciones. Podés retirar el consentimiento en
   cualquier momento (ver Sección 10).
+- **Consentimiento para la voz en la carga rápida** — antes de usar el micrófono por primera vez, la app
+  te lo pide. Podés no aceptar y escribir, y podés retirar el permiso en cualquier momento desactivando
+  el micrófono o el reconocimiento de voz para PawPi en los ajustes de tu dispositivo.
 - **Intereses legítimos** — para proteger el Servicio, prevenir abusos y fraudes, y operar y mejorar
   las funciones esenciales, ponderados frente a tus derechos.
 - **Obligación legal** — para conservar los registros que la ley exige y responder a solicitudes
@@ -113,6 +120,9 @@ Usamos la información para:
 - leer los documentos y las fotos de documentos que subís a la historia clínica de tu perro, con un
   servicio de inteligencia artificial (Claude, de Anthropic), para sugerir registros que podés revisar
   antes de que se agregue algo (ver Sección 8);
+- convertir una frase que escribís o dictás en la carga rápida en registros y recordatorios sugeridos,
+  usando un servicio de inteligencia artificial (Claude, de Anthropic). No se guarda nada hasta que lo
+  revisás y lo confirmás (ver Sección 8);
 - habilitar reservas, pagos, mensajería, reseñas y el acceso de cuidadores;
 - enviarte los recordatorios y notificaciones que configuraste o activaste (incluido push);
 - mostrar contenido basado en ubicación cuando otorgás el permiso;
@@ -373,6 +383,9 @@ nombre bajo contrato, solo según sea necesario:
 - **MercadoPago** — Finalidad: Procesamiento de pagos; Datos involucrados: Monto/estado/referencia; los datos de pago los aportás directamente a ellos
 - **Resend** — Finalidad: Correos transaccionales (p. ej. restablecer contraseña, resúmenes); Datos involucrados: Tu correo, contenido del mensaje
 - **Anthropic** (Claude, un modelo de inteligencia artificial) — Finalidad: Leer los documentos y las fotos de documentos que subís a la historia clínica de tu perro y sugerir registros que podés revisar antes de que se agregue algo; Datos involucrados: Esto pasa automáticamente después de que se guarda un documento, lo subas vos o un familiar que invitaste. Enviamos el archivo subido (las fotos grandes se achican antes), con todo lo que tiene escrito, a la vista o incrustado; el tipo de archivo; y una instrucción fija de PawPi que pide extraer solo los registros presentes en el documento, junto con la lista de campos a completar. PawPi no agrega a ese pedido tu nombre, tu correo, los datos de tu cuenta, el nombre de tu perro ni el nombre del archivo, aunque el documento en sí puede contener esos datos. [Política de privacidad de Anthropic](https://www.anthropic.com/legal/privacy) · [Condiciones comerciales de Anthropic](https://www.anthropic.com/legal/commercial-terms)
+- **Anthropic** (Claude), carga rápida — Finalidad: Leer la frase que escribís o dictás en la carga rápida y sugerir registros y recordatorios que revisás antes de que se guarde algo; Datos involucrados: Cuando tocás Revisar, enviamos el texto que cargaste, la fecha de hoy, tu zona horaria, el idioma de la app y una instrucción fija de PawPi con la lista de campos a completar. PawPi no agrega a ese pedido tu nombre, tu correo, los datos de tu cuenta ni el nombre de tu perro, aunque lo que escribas puede contenerlos. El audio no se envía a Anthropic.
+- **El reconocimiento de voz de tu teléfono** (Apple en iPhone; el servicio de voz de tu teléfono Android) — Finalidad: Convertir tu voz en texto, solo si usás el micrófono en la carga rápida; Datos involucrados: Tu voz mientras dictás y el texto reconocido, tratados por ese servicio según su propia política de privacidad. En iPhone esto puede usar servidores de Apple. [Política de privacidad de Apple](https://www.apple.com/legal/privacy/)
+- **ElevenLabs** — Finalidad: Convertir en texto una grabación de voz en nuestro servidor, solo si activamos esa opción; la app actual no le envía audio; Datos involucrados: La grabación y el idioma, que nuestro servidor le pasa sin tu nombre ni los datos de tu cuenta y que PawPi no guarda. ElevenLabs la trata según [su propia política de privacidad](https://elevenlabs.io/privacy-policy).
 - **Apple** — Finalidad: Iniciar sesión con Apple, si lo elegís; y, en iPhone, los mapas y la búsqueda de direcciones integrados en iOS (Apple Maps); Datos involucrados: Para iniciar sesión, el perfil básico que Apple nos comparte (nombre y correo, según tus elecciones, incluido el correo de retransmisión privada de Apple). Para los mapas, la zona que ves y las coordenadas que pedís convertir en una dirección las procesan los servicios del sistema de Apple. [Política de privacidad de Apple](https://www.apple.com/legal/privacy/)
 - **Google** — Finalidad: Iniciar sesión con Google, si lo elegís; Datos involucrados: El perfil básico que Google nos comparte (nombre y correo, según tus elecciones). [Política de privacidad de Google](https://policies.google.com/privacy)
 - **Grafana Cloud** (Grafana Labs) — Finalidad: Alojamiento y monitoreo de los datos anónimos de uso y diagnóstico descritos en la Sección 5; Datos involucrados: Eventos y estadísticas anónimos de uso y diagnóstico, asociados solo a identificadores aleatorios — sin nombre, correo, cuenta, mascotas, contenido ni ubicación
@@ -404,6 +417,12 @@ Anthropic, que lee los documentos que subís a la historia clínica (ver Secció
 contenido que recibe a través de su API por un período limitado según
 [su propia política de conservación](https://privacy.claude.com/en/articles/7996866-how-long-do-you-store-my-organization-s-data),
 y por más tiempo cuando la ley lo exige o para hacer cumplir sus políticas de uso.
+
+PawPi no guarda el audio ni la frase que le das a la carga rápida, y no escribe la frase en sus
+registros técnicos. Anthropic conserva el contenido enviado a su API como se describe arriba. Lo que
+conserve el reconocimiento de voz de tu teléfono, o ElevenLabs si se activa esa opción, se rige por la
+política de ese proveedor. Los registros y recordatorios que confirmás se conservan y se borran como
+cualquier otro registro.
 
 En los perros que otras personas compartieron con vos, podés elegir borrar las publicaciones que
 hiciste sobre ellos. Los registros de salud y las entradas de la historia clínica que agregaste son

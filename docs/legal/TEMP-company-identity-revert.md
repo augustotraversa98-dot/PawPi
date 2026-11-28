@@ -780,3 +780,115 @@ Position: end of the file. Delete the block below plus the one blank line that s
 - **To change it back:** follow [`docs/legal/TEMP-company-identity-revert.md`](legal/TEMP-company-identity-revert.md)
   (old and new strings, added sections, previous dates and consent versions).
 ````
+
+## Added after this change: Smart Entry (Quick add) privacy wording — KEEP on a revert
+
+These blocks were added later, by the Smart Entry privacy wording change. They are **not** part of the temporary identity:
+a revert of the temporary identity must leave every one of them in place. None of them contains an identity string, no
+existing line was edited, and no "Last updated" line or consent version was touched.
+
+With option 1 (`git revert`), check afterwards that these blocks are still there. With option 2, do not delete them.
+
+### SE-EN-B1 — §2, in "Information you provide", directly before "Support communications"
+
+Files: `anything/apps/web/src/content/legal/privacy.en.md`, `docs/legal/privacy-policy.md`
+
+````markdown
+- **Quick add (typed or dictated entries)** — if the app offers Quick add and you use it, the sentence
+  or short note you type or dictate about your dog. If you dictate, your phone's speech recognition
+  turns your voice into text; on iPhone this can involve Apple's servers. PawPi does not store your
+  audio or that text. The records and reminders you review and confirm are stored like any other record.
+````
+
+### SE-EN-B2 — §3, directly before "Legitimate interests"
+
+Files: `anything/apps/web/src/content/legal/privacy.en.md`, `docs/legal/privacy-policy.md`
+
+````markdown
+- **Consent for voice in Quick add** — before the microphone is first used, the app asks you. You can
+  decline and type instead, and you can withdraw the permission at any time by turning off the
+  microphone or speech recognition for PawPi in your device settings.
+````
+
+### SE-EN-B3 — §4, directly after the bullet about reading Vet Record documents
+
+Files: `anything/apps/web/src/content/legal/privacy.en.md`, `docs/legal/privacy-policy.md`
+
+````markdown
+- turn a sentence you type or dictate in Quick add into suggested records and reminders, using an AI
+  service (Anthropic's Claude). Nothing is saved until you review and confirm it (see Section 8);
+````
+
+### SE-EN-B4 — §8, directly after the Anthropic bullet
+
+Files: `anything/apps/web/src/content/legal/privacy.en.md`, `docs/legal/privacy-policy.md`
+
+````markdown
+- **Anthropic** (Claude), Quick add — Purpose: Reading the sentence you type or dictate in Quick add and suggesting records and reminders you review before anything is saved; Data involved: When you tap Review, we send the text of your entry, today's date, your time zone, the app language, and a fixed instruction from PawPi with the list of record fields to fill in. PawPi does not add your name, email address, account details or your dog's name to that request, although what you write may contain them. Audio is not sent to Anthropic.
+- **Your phone's speech recognition** (Apple on iPhone; the speech service on your Android phone) — Purpose: Turning your voice into text, only if you use the microphone in Quick add; Data involved: Your voice while you dictate and the text recognised from it, handled by that service under its own privacy policy. On iPhone this can involve Apple's servers. [Apple's privacy policy](https://www.apple.com/legal/privacy/)
+- **ElevenLabs** — Purpose: Turning a voice recording into text on our server, only if we switch this option on; the current app does not send audio to it; Data involved: The recording and the language, passed on by our server without your name or account details and not stored by PawPi. ElevenLabs handles it under [its own privacy policy](https://elevenlabs.io/privacy-policy).
+````
+
+### SE-EN-B5 — §9, a new paragraph directly after the paragraph about Anthropic retention
+
+Files: `anything/apps/web/src/content/legal/privacy.en.md`, `docs/legal/privacy-policy.md`
+
+````markdown
+PawPi does not store the audio or the sentence you give Quick add, and does not write the sentence to
+its logs. Anthropic keeps content sent through its API as described above. What your phone's speech
+recognition, or ElevenLabs if that option is switched on, keeps follows that provider's own policy.
+Records and reminders you confirm are kept and deleted like any other record.
+````
+
+### SE-ES-B1 — §2, in "Información que vos aportás", directly before "Comunicaciones de soporte"
+
+Files: `anything/apps/web/src/content/legal/privacy.es.md`, `docs/legal/privacy-policy.es.md`
+
+````markdown
+- **Carga rápida (lo que escribís o dictás)** — si la app ofrece la carga rápida y la usás, la frase o
+  nota corta que escribís o dictás sobre tu perro. Si dictás, el reconocimiento de voz de tu teléfono
+  convierte tu voz en texto; en iPhone esto puede usar servidores de Apple. PawPi no guarda tu audio ni
+  ese texto. Los registros y recordatorios que revisás y confirmás se guardan como cualquier otro.
+````
+
+### SE-ES-B2 — §3, directly before "Intereses legítimos"
+
+Files: `anything/apps/web/src/content/legal/privacy.es.md`, `docs/legal/privacy-policy.es.md`
+
+````markdown
+- **Consentimiento para la voz en la carga rápida** — antes de usar el micrófono por primera vez, la app
+  te lo pide. Podés no aceptar y escribir, y podés retirar el permiso en cualquier momento desactivando
+  el micrófono o el reconocimiento de voz para PawPi en los ajustes de tu dispositivo.
+````
+
+### SE-ES-B3 — §4, directly after the bullet about reading Vet Record documents
+
+Files: `anything/apps/web/src/content/legal/privacy.es.md`, `docs/legal/privacy-policy.es.md`
+
+````markdown
+- convertir una frase que escribís o dictás en la carga rápida en registros y recordatorios sugeridos,
+  usando un servicio de inteligencia artificial (Claude, de Anthropic). No se guarda nada hasta que lo
+  revisás y lo confirmás (ver Sección 8);
+````
+
+### SE-ES-B4 — §8, directly after the Anthropic bullet
+
+Files: `anything/apps/web/src/content/legal/privacy.es.md`, `docs/legal/privacy-policy.es.md`
+
+````markdown
+- **Anthropic** (Claude), carga rápida — Finalidad: Leer la frase que escribís o dictás en la carga rápida y sugerir registros y recordatorios que revisás antes de que se guarde algo; Datos involucrados: Cuando tocás Revisar, enviamos el texto que cargaste, la fecha de hoy, tu zona horaria, el idioma de la app y una instrucción fija de PawPi con la lista de campos a completar. PawPi no agrega a ese pedido tu nombre, tu correo, los datos de tu cuenta ni el nombre de tu perro, aunque lo que escribas puede contenerlos. El audio no se envía a Anthropic.
+- **El reconocimiento de voz de tu teléfono** (Apple en iPhone; el servicio de voz de tu teléfono Android) — Finalidad: Convertir tu voz en texto, solo si usás el micrófono en la carga rápida; Datos involucrados: Tu voz mientras dictás y el texto reconocido, tratados por ese servicio según su propia política de privacidad. En iPhone esto puede usar servidores de Apple. [Política de privacidad de Apple](https://www.apple.com/legal/privacy/)
+- **ElevenLabs** — Finalidad: Convertir en texto una grabación de voz en nuestro servidor, solo si activamos esa opción; la app actual no le envía audio; Datos involucrados: La grabación y el idioma, que nuestro servidor le pasa sin tu nombre ni los datos de tu cuenta y que PawPi no guarda. ElevenLabs la trata según [su propia política de privacidad](https://elevenlabs.io/privacy-policy).
+````
+
+### SE-ES-B5 — §9, a new paragraph directly after the paragraph about Anthropic retention
+
+Files: `anything/apps/web/src/content/legal/privacy.es.md`, `docs/legal/privacy-policy.es.md`
+
+````markdown
+PawPi no guarda el audio ni la frase que le das a la carga rápida, y no escribe la frase en sus
+registros técnicos. Anthropic conserva el contenido enviado a su API como se describe arriba. Lo que
+conserve el reconocimiento de voz de tu teléfono, o ElevenLabs si se activa esa opción, se rige por la
+política de ese proveedor. Los registros y recordatorios que confirmás se conservan y se borran como
+cualquier otro registro.
+````
