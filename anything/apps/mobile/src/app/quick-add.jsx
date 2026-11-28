@@ -9,8 +9,10 @@ import { COLORS, TYPE, RADIUS, SPACING, MATERIALS } from "@/constants/theme";
 import { Button } from "@/components/ui";
 import KeyboardAwareScrollView from "@/components/KeyboardAwareScrollView";
 import ReviewItemCard from "@/components/SmartEntry/ReviewItemCard";
+import VoiceControls from "@/components/SmartEntry/VoiceControls";
 import { useCurrentPet } from "@/hooks/usePetProfile";
 import { useSmartEntryStatus } from "@/hooks/useSmartEntryStatus";
+import { useVoiceInput } from "@/hooks/useVoiceInput";
 import useRoutinesStore from "@/store/routinesStore";
 import { useIsOnline } from "@/utils/connectivity";
 import { getLocalPostDateString } from "@/utils/dateUtils";
@@ -19,7 +21,7 @@ import { MAX_TEXT_LENGTH, requestProposal } from "@/utils/smartEntry/api";
 import { itemsToSave, toDrafts } from "@/utils/smartEntry/review";
 import { saveDrafts } from "@/utils/smartEntry/save";
 
-// Quick add ("talk to log"): write a sentence → the server PROPOSES records and reminders → the owner reviews, edits and
+// Quick add ("talk to log"): write (or dictate, when the build can) a sentence → the server PROPOSES records and reminders → the owner reviews, edits and
 // ticks → only then are they created, one by one, through the existing add routes. Nothing is saved before "Save".
 
 const card = {
@@ -51,8 +53,11 @@ export default function QuickAddScreen() {
   const busy = useRef(false);
   const savedRef = useRef(new Set());
 
+  // Dictation writes into the same box; the words stay editable and nothing is sent until Review.
+  const voice = useVoiceInput({ onText: setText, maxLength: MAX_TEXT_LENGTH });
+
   const allowed = !!pet && canDoOnPet(pet, "smartEntry");
-  const canReview = enabled && allowed && online && !reading && text.trim().length > 0;
+  const canReview = enabled && allowed && online && !reading && !voice.active && text.trim().length > 0;
 
   const handleReview = async () => {
     if (!canReview || busy.current) return;
@@ -170,6 +175,8 @@ export default function QuickAddScreen() {
             testID="quick-add-text"
             value={text}
             onChangeText={(next) => {
+              // Typing takes over: the recording stops writing so the edit is kept.
+              if (voice.active) voice.cancel();
               setText(next);
               if (problem) setProblem(null);
             }}
@@ -185,6 +192,7 @@ export default function QuickAddScreen() {
               { minHeight: 140, textAlignVertical: "top", color: COLORS.warmBrown },
             ]}
           />
+          <VoiceControls voice={voice} text={text} disabled={reading} defaultLanguage={String(i18n?.language || "es").slice(0, 2)} />
           {!online && (
             <Text testID="quick-add-offline" style={[TYPE.subhead, { color: COLORS.warmBrown }]}>
               {t("smartEntry.problem.offline")}
