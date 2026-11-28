@@ -3,6 +3,7 @@
 // what the owner can edit; the add routes stay the authority.
 
 import { decimalToInput, parseDistance, parseWeight, parseWholeNumber, WALK_MINUTES_MAX } from "@/utils/decimal";
+import { getLocalPostDateString } from "@/utils/dateUtils";
 
 const REPEATS = ["daily", "weekly", "biweekly", "monthly", "every_3_months", "every_6_months", "yearly"];
 const MEDICATION_REPEATS = ["daily", "weekly", "biweekly", "monthly"];
@@ -119,13 +120,47 @@ function isInvalid(key, value, fields) {
   return false;
 }
 
-/** Field keys that still stop this item from being saved: required and empty, or typed and unreadable. */
-export function missingFields(draft) {
+// A dated (non-medication) Medical Care reminder rings at this hour, and the generator repeats it BOTH ways from its date.
+export const REMINDER_HOUR = 9;
+const STEP = { daily: [0, 1], weekly: [0, 7], biweekly: [0, 14], monthly: [1, 0], every_3_months: [3, 0], every_6_months: [6, 0], yearly: [12, 0] };
+
+/** "YYYY-MM-DD" moved by whole months (clamped to the month's end) and days. */
+export function shiftDay(day, months = 0, days = 0) {
+  const [y, m, d] = day.split("-").map(Number);
+  const last = new Date(y, m - 1 + months + 1, 0).getDate();
+  return getLocalPostDateString(new Date(y, m - 1 + months, Math.min(d, last) + days));
+}
+
+/** The first day a dated reminder can still ring: today before 9:00, otherwise tomorrow. */
+export function firstRingDay(now = new Date()) {
+  const today = getLocalPostDateString(now);
+  return now.getHours() < REMINDER_HOUR ? today : shiftDay(today, 0, 1);
+}
+
+/**
+ * Why a reminder's first date would not behave as shown, or null:
+ *   "too_soon" its 9:00 has passed, so nothing would ring until the following repeat;
+ *   "too_far"  more than one repeat ahead, so it would also ring before that date.
+ * A medication reminder is a dose course that starts on its date: neither applies.
+ */
+export function reminderDateProblem(draft, now = new Date()) {
+  const { next_due: first, repeat, care_type: care } = draft.fields;
+  if (draft.type !== "reminder" || care === "medication" || isEmpty(first)) return null;
+  if (first < firstRingDay(now)) return "too_soon";
+  const step = STEP[repeat];
+  if (!step) return null;
+  const latest = shiftDay(getLocalPostDateString(now), step[0], step[1]);
+  return first > latest ? "too_far" : null;
+}
+
+/** Field keys that still stop this item from being saved: required and empty, or typed and unusable. */
+export function missingFields(draft, now = new Date()) {
   const required = requiredKeys(draft.type, draft.fields);
   const shown = fieldsFor(draft.type, draft.fields).map(([key]) => key);
   return [
     ...required.filter((key) => isEmpty(draft.fields[key])),
     ...shown.filter((key) => isInvalid(key, draft.fields[key], draft.fields)),
+    ...(reminderDateProblem(draft, now) ? ["next_due"] : []),
   ];
 }
 

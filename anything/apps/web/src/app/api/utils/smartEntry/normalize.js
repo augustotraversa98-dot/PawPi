@@ -242,6 +242,12 @@ const MEDICATION_REPEATS = ["daily", "weekly", "biweekly", "monthly"];
 const PREVENTIVE_CARE = { flea_tick_monthly: "flea_tick", flea_tick_12_weeks: "flea_tick", deworming: "deworming", heartworm: "heartworm" };
 const CARE_GROUP = { vaccine: "vaccination", medication: "medication", flea_tick: "preventive_treatment", deworming: "preventive_treatment", heartworm: "preventive_treatment" };
 
+/** The day one repeat after `day`. */
+function afterOne(day, repeat) {
+  const months = REPEAT_MONTHS[repeat];
+  return months ? addMonths(day, months) : addDays(day, repeat === "daily" ? 1 : repeat === "weekly" ? 7 : 14);
+}
+
 function suggestionFor(item, ctx) {
   const { type, fields } = item;
   const recurring = fields.repeat && fields.repeat !== "once" ? fields.repeat : null;
@@ -277,11 +283,13 @@ function suggestionFor(item, ctx) {
   const repeat = recurring ?? (typical ? MONTHS_REPEAT[typical] : null);
   if (!repeat) return null;
   if (basis === "typical" && !given) return null;
+  // A repeating reminder rings backwards from its date too, so a date more than one repeat away cannot be offered:
+  // the record keeps it (expires_on / next_due) and no reminder is suggested.
+  if (stated && stated > afterOne(ctx.today, repeat)) return null;
 
   let nextDue = stated;
   if (!nextDue && given) {
-    const months = REPEAT_MONTHS[repeat];
-    nextDue = months ? addMonths(given, months) : addDays(given, repeat === "daily" ? 1 : repeat === "weekly" ? 7 : 14);
+    nextDue = afterOne(given, repeat);
   }
   return {
     basis,

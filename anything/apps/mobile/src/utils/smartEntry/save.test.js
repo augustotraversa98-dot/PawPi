@@ -2,7 +2,7 @@
 // SAME generator as the manual screens turns into the right alarms on the right days.
 
 import { buildSave, saveDrafts } from "./save";
-import { toDrafts, datedTodayInstead, itemsToSave, missingFields } from "./review";
+import { toDrafts, datedTodayInstead, itemsToSave, missingFields, reminderDateProblem, shiftDay } from "./review";
 import { generateRemindersFromRoutine } from "@/utils/reminderGenerator";
 
 jest.mock("lucide-react-native", () => new Proxy({}, { get: (_, key) => (key === "then" ? undefined : () => null) }));
@@ -123,6 +123,55 @@ describe("routines and reminders behave like manual ones (the same generator fee
     expect(generated(weekly, 14).map(local)).toEqual([[2026, 11, 30, 9], [2026, 12, 7, 9]]);
     const meds = plan("reminder", { title: "Apoquel", care_type: "medication", next_due: TODAY, repeat: "daily", times: ["21:00"] }).routine;
     expect(generated(meds, 0).map(local)).toEqual([[2026, 11, 28, 21]]);
+  });
+});
+
+describe("a reminder date that would not behave as shown cannot be saved", () => {
+  afterEach(() => jest.useRealTimers());
+  const at = (hour) => jest.useFakeTimers({ now: new Date(2026, 10, 28, hour, 0, 0) });
+  const reminder = (fields) => one("reminder", { title: "X", care_type: "flea_tick", repeat: "monthly", ...fields });
+  const ringDays = (draft, days) => {
+    const { routine } = buildSave(draft, { petId: 7, today: TODAY, t });
+    const full = { id: "5", petId: "7", notificationEnabled: true, createdAt: new Date().toISOString(), ...routine };
+    return generateRemindersFromRoutine(full, days).map((r) => new Date(r.scheduledAt).toDateString());
+  };
+
+  it("today after 9:00 would be skipped until next month: too soon; before 9:00 it rings today", () => {
+    at(15);
+    const late = reminder({ next_due: TODAY });
+    expect(reminderDateProblem(late)).toBe("too_soon");
+    expect(missingFields(late)).toEqual(["next_due"]);
+    expect(itemsToSave([late], new Set())).toEqual([]);
+    at(8);
+    const early = reminder({ next_due: TODAY });
+    expect(missingFields(early)).toEqual([]);
+    expect(ringDays(early, 1)).toEqual(["Sat Nov 28 2026"]);
+  });
+
+  it("further ahead than one repeat would also ring earlier: too far", () => {
+    at(8);
+    const far = reminder({ care_type: "vaccine", repeat: "yearly", next_due: "2029-11-28" });
+    expect(reminderDateProblem(far)).toBe("too_far");
+    expect(reminderDateProblem(reminder({ care_type: "other", repeat: "daily", next_due: "2026-12-05" }))).toBe("too_far");
+    expect(reminderDateProblem(reminder({ care_type: "vaccine", repeat: "yearly", next_due: "2027-11-28" }))).toBeNull();
+  });
+
+  it("a vaccine due in a few days rings on the day, not a week before (which has passed)", () => {
+    at(8);
+    const soon = reminder({ care_type: "vaccine", repeat: "yearly", next_due: "2026-12-01" });
+    const { routine } = buildSave(soon, { petId: 7, today: TODAY, t });
+    expect(routine.medicalCareItems[0].reminderTiming).toBe("on_due");
+    expect(ringDays(soon, 14)).toEqual(["Tue Dec 01 2026"]);
+    const later = reminder({ care_type: "vaccine", repeat: "yearly", next_due: "2026-12-05" });
+    expect(buildSave(later, { petId: 7, today: TODAY, t }).routine.medicalCareItems[0].reminderTiming).toBe("1w");
+    expect(ringDays(later, 14)).toEqual(["Sat Nov 28 2026"]);
+  });
+
+  it("a medication course may start today at any hour; month arithmetic clamps", () => {
+    at(22);
+    expect(reminderDateProblem(reminder({ care_type: "medication", repeat: "daily", times: ["23:00"], next_due: TODAY }))).toBeNull();
+    expect(shiftDay("2027-01-31", 1)).toBe("2027-02-28");
+    expect(shiftDay("2026-12-05", 0, -7)).toBe("2026-11-28");
   });
 });
 

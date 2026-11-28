@@ -5,7 +5,15 @@ import { Check, Plus, X } from "lucide-react-native";
 import { COLORS, TYPE, RADIUS, SPACING, MATERIALS } from "@/constants/theme";
 import DateField from "@/components/DateField";
 import TimeField from "@/components/TimeField";
-import { CHOICES, datedTodayInstead, fieldsFor, isSupported, missingFields } from "@/utils/smartEntry/review";
+import {
+  CHOICES,
+  datedTodayInstead,
+  fieldsFor,
+  firstRingDay,
+  isSupported,
+  missingFields,
+  reminderDateProblem,
+} from "@/utils/smartEntry/review";
 
 // One proposed item on the Quick add review screen: tick, the owner's own words, and every field editable in place (native
 // date and time pickers, never typed dates). Nothing here saves anything.
@@ -109,10 +117,12 @@ function Field({ draft, spec, onChange, disabled, today }) {
   const value = draft.fields[key];
   const label = t(`smartEntry.field.${key}`);
   const testID = `${draft.id}-${key}`;
-  const todayDate = () => {
-    const [y, m, d] = today.split("-").map(Number);
+  const asDate = (day) => {
+    const [y, m, d] = day.split("-").map(Number);
     return new Date(y, m - 1, d);
   };
+  // A dated reminder starts on a day it can still ring; a medication course may start today.
+  const earliest = draft.type === "reminder" && draft.fields.care_type !== "medication" ? firstRingDay() : today;
 
   let control;
   if (editor === "date") {
@@ -122,8 +132,8 @@ function Field({ draft, spec, onChange, disabled, today }) {
           testID={testID}
           value={value || ""}
           onChange={onChange}
-          maximumDate={extra.past ? todayDate() : undefined}
-          minimumDate={extra.future ? todayDate() : undefined}
+          maximumDate={extra.past ? asDate(today) : undefined}
+          minimumDate={extra.future ? asDate(earliest) : undefined}
         />
       </View>
     );
@@ -168,6 +178,7 @@ export default function ReviewItemCard({ draft, today, saved, failed, disabled, 
   const { t } = useTranslation();
   const supported = isSupported(draft);
   const missing = supported ? missingFields(draft) : [];
+  const dateProblem = supported ? reminderDateProblem(draft) : null;
   const locked = disabled || saved;
   const checked = saved || (draft.selected && missing.length === 0);
   const checkDisabled = locked || missing.length > 0;
@@ -251,6 +262,12 @@ export default function ReviewItemCard({ draft, today, saved, failed, disabled, 
       {supported && datedTodayInstead(draft, today) && !saved && (
         <Text testID={`today-notice-${draft.id}`} style={[TYPE.subhead, { color: COLORS.warmBrown }]}>
           {t("smartEntry.datedToday")}
+        </Text>
+      )}
+
+      {!!dateProblem && !saved && (
+        <Text testID={`date-problem-${draft.id}`} style={[TYPE.subhead, { color: COLORS.warmBrown }]}>
+          {t(dateProblem === "too_soon" ? "smartEntry.reminderTooSoon" : "smartEntry.reminderTooFar")}
         </Text>
       )}
 
