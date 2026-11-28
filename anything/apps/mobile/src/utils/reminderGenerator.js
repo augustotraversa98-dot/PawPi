@@ -1145,6 +1145,20 @@ function generateMedicalCareReminders(routine, now, endDate) {
       return;
     }
 
+    if (isManualOtherItem(item)) {
+      manualOtherInstances(routine, item, now, endDate).forEach(({ id, at }) => {
+        if (at >= now && at <= endDate) {
+          reminders.push({
+            ...baseFields,
+            id,
+            scheduledAt: at.toISOString(),
+            nextTriggerAt: at.toISOString(),
+          });
+        }
+      });
+      return;
+    }
+
     // --- Date-based items: vaccine, preventives, other ---
     const nextDueStr = item.nextDue;
     if (!nextDueStr) return;
@@ -1875,6 +1889,42 @@ function onceDatedInstance(routine, item, nextDueStr) {
   };
 }
 
+// =========================================================================
+// "Other" items from the manual form have no due date: the chosen day
+// (`startDate`), time (`times[0]`) and repeat (`frequency`) are the schedule.
+// The form stamps `scheduleSavedAt`. Items saved before these could ring have no
+// stamp, and their daily ones (the preselected choice) stay silent until saved
+// again. "Custom" asks for no interval, so like "One time" it fires once.
+// =========================================================================
+function isManualOtherItem(item) {
+  return item.type === "other" && !item.nextDue;
+}
+
+function manualOtherInstances(routine, item, rangeStart, rangeEnd) {
+  const first = parseLocalDate(item.startDate);
+  const frequency = item.frequency || ROUTINE_FREQUENCY.DAILY;
+  if (!first) return [];
+  if (frequency === ROUTINE_FREQUENCY.DAILY && !item.scheduleSavedAt) return [];
+
+  const from = startOfDay(rangeStart > first ? rangeStart : first);
+  const once =
+    frequency === "one_time" ||
+    frequency === ROUTINE_FREQUENCY.CUSTOM ||
+    isOnceFrequency(frequency);
+  const days = once
+    ? [first].filter((day) => day >= from && day <= rangeEnd)
+    : medicalCareOccurrences(item, frequency, first, from, rangeEnd);
+
+  const [hours, minutes] = (item.times?.[0] || "09:00").split(":");
+  return days.map((day) => {
+    const at = new Date(day);
+    at.setHours(parseInt(hours), parseInt(minutes), 0, 0);
+    // Dated from local midnight, per the instance id convention above.
+    const dateStr = day.toISOString().split("T")[0];
+    return { id: `reminder_${routine.id}_${item.id}_${dateStr}`, at };
+  });
+}
+
 // Time-of-day anchor for an hourly medical-care item: an explicit preferredTime,
 // else the first scheduled dose time, else the date-based default (09:00).
 function medicalCareHourlyAnchorTime(item) {
@@ -2409,6 +2459,27 @@ function generateOverdueMedicalCare(routine, now, windowStart) {
         effectiveStart,
         now,
       ).forEach((day) => emitOverdueDoseDay(day));
+      return;
+    }
+
+    if (isManualOtherItem(item)) {
+      // Nothing from before the schedule was saved. An item without that stamp
+      // shows only today's, so switching these on never lists a backlog.
+      const savedAt = item.scheduleSavedAt
+        ? new Date(item.scheduleSavedAt)
+        : startOfDay(now);
+      const clamped = clampOverdueStart(windowStart, routine, item);
+      const floor = savedAt > clamped ? savedAt : clamped;
+      manualOtherInstances(routine, item, floor, now).forEach(({ id, at }) => {
+        if (at < now && at >= floor) {
+          reminders.push({
+            ...baseFields,
+            id,
+            scheduledAt: at.toISOString(),
+            nextTriggerAt: at.toISOString(),
+          });
+        }
+      });
       return;
     }
 
