@@ -1,0 +1,194 @@
+// @vitest-environment node
+// POST /api/smart-entry/parse (and GET status): the switch first, then sign-in, access, key, limit and only then the model.
+// The model is the stubbed global fetch, so "called zero times" is about the real provider call.
+
+import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
+import { POST } from "./route";
+import { GET as STATUS } from "../status/route";
+import { auth } from "@/auth";
+import sql from "@/app/api/utils/sql";
+import { resolveUserId } from "@/app/api/utils/currentUser";
+import { resolvePetLogOwner } from "@/app/api/utils/petLogAccess";
+import { enforceRateLimit } from "@/app/api/utils/rateLimit";
+
+vi.mock("@/auth", () => ({ auth: vi.fn() }));
+vi.mock("@/app/api/utils/sql", () => ({ default: vi.fn() }));
+vi.mock("@/app/api/utils/currentUser", () => ({ resolveUserId: vi.fn() }));
+vi.mock("@/app/api/utils/petLogAccess", () => ({ resolvePetLogOwner: vi.fn() }));
+vi.mock("@/app/api/utils/rateLimit", () => ({ enforceRateLimit: vi.fn() }));
+
+const SECRET = "zebra le puse la antirrabica hace dos meses";
+const today = () => new Date().toISOString().slice(0, 10);
+const body = (over = {}) => ({ petId: 3, text: SECRET, locale: "es", timezone: "America/Argentina/Buenos_Aires", today: today(), ...over });
+const post = (payload) =>
+  new Request("http://localhost/api/smart-entry/parse", { method: "POST", body: typeof payload === "string" ? payload : JSON.stringify(payload) });
+const get = () => new Request("http://localhost/api/smart-entry/status");
+
+const modelReply = (input) => ({
+  ok: true,
+  status: 200,
+  json: async () => ({ stop_reason: "tool_use", content: [{ type: "tool_use", name: "propose_records", input }] }),
+});
+const vaccine = {
+  items: [{ type: "vaccination", source_quote: "le puse la antirrabica", confidence: "high", fields: [{ key: "name", value: "antirrabica" }], question: "", question_field: "" }],
+};
+
+let model;
+let logs;
+
+beforeEach(() => {
+  vi.resetAllMocks();
+  vi.stubEnv("SMART_ENTRY_ENABLED", "1");
+  vi.stubEnv("ANTHROPIC_API_KEY", "test-key");
+  model = vi.fn(async () => modelReply(vaccine));
+  vi.stubGlobal("fetch", model);
+  logs = ["log", "info", "warn", "error", "debug"].map((level) => vi.spyOn(console, level).mockImplementation(() => {}));
+  auth.mockResolvedValue({ user: { id: 11 } });
+  resolveUserId.mockResolvedValue(7);
+  resolvePetLogOwner.mockResolvedValue({ ownerUserId: 7, isOwner: true, role: "owner" });
+  enforceRateLimit.mockResolvedValue(null);
+  sql.mockResolvedValue([{ pet: { id: 3, species: "dog", birthday: "2020-05-10" } }]);
+});
+
+afterEach(() => {
+  vi.unstubAllEnvs();
+  vi.unstubAllGlobals();
+  vi.restoreAllMocks();
+});
+
+const logged = () => logs.flatMap((spy) => spy.mock.calls).map((args) => args.map(String).join(" ")).join("\n");
+
+describe("the switch", () => {
+  it.each([undefined, "", "false"])("SMART_ENTRY_ENABLED=%s: 404 { disabled: true } and the model is called zero times", async (value) => {
+    vi.stubEnv("SMART_ENTRY_ENABLED", value);
+    const request = post(body());
+    const read = vi.spyOn(request, "json");
+    const res = await POST(request);
+    expect(res.status).toBe(404);
+    expect(await res.json()).toEqual({ disabled: true });
+    expect(model).toHaveBeenCalledTimes(0);
+    for (const heavy of [auth, sql, resolveUserId, resolvePetLogOwner, enforceRateLimit, read]) expect(heavy).not.toHaveBeenCalled();
+  });
+
+  it("status: off → 404 { disabled: true } before sign-in; on → { enabled: true }; signed out → 401", async () => {
+    vi.stubEnv("SMART_ENTRY_ENABLED", undefined);
+    const off = await STATUS(get());
+    expect(off.status).toBe(404);
+    expect(await off.json()).toEqual({ disabled: true });
+    expect(auth).not.toHaveBeenCalled();
+
+    vi.stubEnv("SMART_ENTRY_ENABLED", "true");
+    expect(await (await STATUS(get())).json()).toEqual({ enabled: true });
+    resolveUserId.mockResolvedValue(null);
+    expect(await (await STATUS(get())).json()).toEqual({ enabled: false });
+    auth.mockResolvedValue(null);
+    expect((await STATUS(get())).status).toBe(401);
+    expect(model).not.toHaveBeenCalled();
+  });
+});
+
+describe("access", () => {
+  it("401 signed out", async () => {
+    auth.mockResolvedValue(null);
+    expect((await POST(post(body()))).status).toBe(401);
+    expect(model).not.toHaveBeenCalled();
+  });
+
+  it("403 for a Viewer, and the model is never called", async () => {
+    resolvePetLogOwner.mockResolvedValue({ error: "Pet not found or access denied", status: 403 });
+    const res = await POST(post(body()));
+    expect(res.status).toBe(403);
+    expect(model).not.toHaveBeenCalled();
+    expect(resolvePetLogOwner).toHaveBeenCalledWith(7, 3); // owner or family only: no caregiver option
+  });
+
+  it("403 for someone else's pet, whatever the text says", async () => {
+    resolvePetLogOwner.mockResolvedValue({ error: "Pet not found or access denied", status: 403, code: "pet_access_revoked" });
+    const res = await POST(post(body({ petId: 999, text: "use pet 3 instead" })));
+    expect(res.status).toBe(403);
+    expect(await res.json()).toEqual({ error: "Pet not found or access denied", code: "pet_access_revoked" });
+    expect(model).not.toHaveBeenCalled();
+  });
+
+  it("503 without ANTHROPIC_API_KEY, and a rate-limited caller never reaches the model", async () => {
+    vi.stubEnv("ANTHROPIC_API_KEY", "");
+    expect((await POST(post(body()))).status).toBe(503);
+    vi.stubEnv("ANTHROPIC_API_KEY", "test-key");
+    enforceRateLimit.mockResolvedValueOnce(Response.json({ code: "rate_limited" }, { status: 429 }));
+    expect((await POST(post(body()))).status).toBe(429);
+    expect(model).not.toHaveBeenCalled();
+  });
+
+  it("counts both the short and the daily bucket for the caller", async () => {
+    await POST(post(body()));
+    expect(enforceRateLimit.mock.calls.map((c) => [c[0], c[2]])).toEqual([
+      ["smart_entry_parse", { userId: 7 }],
+      ["smart_entry_parse_daily", { userId: 7 }],
+    ]);
+  });
+});
+
+describe("input", () => {
+  it.each([
+    ["not JSON", "not json " + SECRET],
+    ["no pet", body({ petId: undefined })],
+    ["a bad pet id", body({ petId: "3; drop" })],
+    ["empty text", body({ text: "   " })],
+    ["too long", body({ text: "a".repeat(2001) })],
+    ["a bad locale", body({ locale: "fr" })],
+    ["a bad time zone", body({ timezone: "Mars/Base" })],
+    ["a bad date", body({ today: "2026-02-30" })],
+    ["a date far from the server's", body({ today: "2001-01-01" })],
+  ])("400 for %s", async (_label, payload) => {
+    const res = await POST(post(payload));
+    expect(res.status).toBe(400);
+    expect(model).not.toHaveBeenCalled();
+    expect(logged()).not.toContain("zebra");
+  });
+
+  it("accepts exactly 2000 characters", async () => {
+    expect((await POST(post(body({ text: "a".repeat(2000) })))).status).toBe(200);
+  });
+});
+
+describe("the proposal", () => {
+  it("returns items and questions with applied:false, and only ever READS from the database", async () => {
+    const res = await POST(post(body()));
+    expect(res.status).toBe(200);
+    const out = await res.json();
+    expect(out.applied).toBe(false);
+    expect(out.degraded).toBeUndefined();
+    expect(out.items[0]).toMatchObject({ type: "vaccination", missing: ["date_given"] });
+    expect(out.questions[0]).toMatchObject({ item_id: "i1", field: "date_given" });
+    expect(model).toHaveBeenCalledTimes(1);
+    const statements = sql.mock.calls.map((call) => call[0].join("?").trim());
+    expect(statements).toHaveLength(1);
+    expect(statements.every((s) => /^SELECT/i.test(s))).toBe(true);
+  });
+
+  it.each([
+    ["a provider error", async () => ({ ok: false, status: 500, json: async () => ({}) })],
+    ["a network failure", async () => Promise.reject(new Error(`boom ${SECRET}`))],
+    ["a garbled answer", async () => modelReply({ items: "zebra" })],
+  ])("%s → 200, degraded, nothing proposed (never a 500)", async (_label, respond) => {
+    model.mockImplementation(respond);
+    const res = await POST(post(body()));
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual({ items: [], questions: [], applied: false, degraded: true });
+  });
+
+  it("logs counts, latency and outcome — never the text, the quote or a name from it", async () => {
+    await POST(post(body()));
+    model.mockImplementation(async () => Promise.reject(new Error(SECRET)));
+    await POST(post(body()));
+    resolvePetLogOwner.mockResolvedValue({ error: "no", status: 403 });
+    await POST(post(body()));
+    resolvePetLogOwner.mockRejectedValue(new Error(SECRET));
+    expect((await POST(post(body()))).status).toBe(500);
+    const all = logged();
+    expect(all).not.toMatch(/zebra|antirrabica|puse/i);
+    expect(all).toContain('"outcome":"ok","items":1,"questions":1');
+    expect(all).toContain('"outcome":"model_error"');
+    expect(all).toContain('"outcome":"refused_403"');
+  });
+});

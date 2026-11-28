@@ -1,0 +1,343 @@
+// Turn the model's raw tool input into the proposal the app shows. NOTHING the model says is trusted:
+//   • only known item types and known fields survive; an invalid item is dropped, never the whole answer;
+//   • names, doses, clinics, vets and notes must appear in the owner's own text, otherwise they are removed ("never invent");
+//   • every date is re-checked here: real calendar day, not before the pet's birthday, nothing "given" in the future;
+//   • suggested reminders are built HERE from the owner's words or the reviewed typical-interval table, never by the model.
+// The result is a proposal: this module writes nothing and has no database access.
+
+import {
+  CARE_TYPES,
+  CONFIDENCE,
+  ITEM_TYPES,
+  LOG_KINDS,
+  MONTHS_REPEAT,
+  REPEATS,
+  REPEAT_MONTHS,
+  ROUTINE_KINDS,
+  TREATMENT_TYPES,
+  TYPE_FIELDS,
+  requiredFields,
+} from "./schema";
+import { addDays, addMonths, realDate } from "./dates";
+import { familyFor, normalizeName, typicalIntervalMonths } from "./intervals";
+import { badDateQuestion, missingQuestion, overdueQuestion, typicalHint, vetVisitTitle } from "./questions";
+
+export const MAX_ITEMS = 20;
+const MAX_QUESTIONS = 20;
+const MAX_QUESTION_LENGTH = 200;
+const MAX_SHORT = 120;
+const MAX_LONG = 1000;
+const OLDEST_DATE = "1990-01-01";
+
+// Dates of things that already happened.
+const PAST_DATES = new Set(["date_given", "last_given", "date", "diagnosed_date", "note_date"]);
+const DATE_KEYS = new Set([...PAST_DATES, "expires_on", "next_due", "start_date", "appointment_date"]);
+const LONG_KEYS = new Set(["notes", "note", "reason"]);
+
+// Free text that has to be the owner's own words.
+const GROUNDED_KEYS = new Set([
+  "name", "product_name", "dose", "frequency", "clinic_name", "clinic", "veterinarian", "vet_name", "prescribed_by",
+  "allergen", "condition", "reaction", "food_name", "amount", "title", "reason", "notes", "note",
+]);
+
+// Words that name the kind of thing, not the thing: alone they are "not said" and the owner is asked.
+const GENERIC_NAMES = {
+  vaccination: /^((la|el|una?|a|an|the) )?(vaccine|vaccines|vaccination|shot|shots|jab|booster|dose|vacuna|vacunas|vacunacion|refuerzo|dosis|inyeccion)$/,
+  medication: /^((la|el|una?|a|an|the) )?(pill|pills|medicine|medication|meds|drug|pastilla|pastillas|medicamento|medicacion|remedio|comprimido)$/,
+  preventive_treatment: /^((la|el|una?|a|an|the) )?(treatment|product|tratamiento|producto)$/,
+};
+// Words a model may add around the owner's own word ("rabies vaccine" for "la rabies"): not required to appear in the text.
+const FILLER = new Set(["vaccine", "vaccination", "shot", "vacuna", "de", "del", "la", "el", "the", "a", "an", "of", "contra"]);
+
+// Letters and digits split apart ("5mg" = "5 mg"), accents and punctuation removed.
+const comparable = (value) =>
+  normalizeName(value)
+    .replace(/(\d)([a-z])/g, "$1 $2")
+    .replace(/([a-z])(\d)/g, "$1 $2");
+
+/** True when the value is something the owner wrote: the phrase itself, or every meaningful word of it. */
+export function isGrounded(value, text) {
+  const needle = comparable(value);
+  if (!needle) return false;
+  const hay = ` ${comparable(text)} `;
+  if (hay.includes(` ${needle} `)) return true;
+  const words = needle.split(" ").filter((w) => !FILLER.has(w));
+  return words.length > 0 && words.every((w) => hay.includes(` ${w} `));
+}
+
+const cleanString = (value, max) => {
+  if (typeof value !== "string" && typeof value !== "number") return null;
+  const s = String(value).replace(/\s+/g, " ").trim();
+  if (!s || /^(null|undefined|n\/a|unknown)$/i.test(s)) return null;
+  return s.slice(0, max);
+};
+
+const pick = (value, allowed) => {
+  const v = String(value).trim().toLowerCase().replace(/[\s-]+/g, "_");
+  return allowed.includes(v) ? v : null;
+};
+
+function cleanTime(value) {
+  const m = /^(\d{1,2}):(\d{2})$/.exec(String(value).trim());
+  if (!m || Number(m[1]) > 23 || Number(m[2]) > 59) return null;
+  return `${m[1].padStart(2, "0")}:${m[2]}`;
+}
+
+function cleanTimes(value) {
+  const list = String(value).split(/[,;]/).map(cleanTime).filter(Boolean);
+  const unique = [...new Set(list)].sort().slice(0, 8);
+  return unique.length ? unique : null;
+}
+
+function cleanNumber(value, { min, max, integer = false }) {
+  const s = String(value).trim().replace(",", ".");
+  if (!/^\d+(\.\d+)?$/.test(s)) return null;
+  const n = Number(s);
+  if (integer && !Number.isInteger(n)) return null;
+  return n >= min && n <= max ? n : null;
+}
+
+const WEIGHT_UNITS = { kg: "kg", kgs: "kg", kilo: "kg", kilos: "kg", kilogram: "kg", kilograms: "kg", kilogramos: "kg", lb: "lbs", lbs: "lbs", pound: "lbs", pounds: "lbs", libra: "lbs", libras: "lbs" };
+const SEVERITIES = { mild: "Mild", leve: "Mild", moderate: "Moderate", moderada: "Moderate", moderado: "Moderate", severe: "Severe", grave: "Severe", severa: "Severe", severo: "Severe" };
+const STATUSES = { active: "active", activa: "active", activo: "active", managed: "managed", controlada: "managed", controlado: "managed", resolved: "resolved", resuelta: "resolved", resuelto: "resolved" };
+
+function cleanValue(key, raw) {
+  if (DATE_KEYS.has(key)) return String(raw).trim(); // checked against the calendar in checkDates
+  switch (key) {
+    case "appointment_time":
+    case "time":
+      return cleanTime(raw);
+    case "times":
+      return cleanTimes(raw);
+    case "weight":
+      return cleanNumber(raw, { min: 0.05, max: 400 });
+    case "duration_minutes":
+      return cleanNumber(raw, { min: 1, max: 1440, integer: true });
+    case "distance_km":
+      return cleanNumber(raw, { min: 0.01, max: 500 });
+    case "episodes":
+      return cleanNumber(raw, { min: 1, max: 99, integer: true });
+    case "weight_unit":
+      return WEIGHT_UNITS[normalizeName(raw)] ?? null;
+    case "severity":
+      return SEVERITIES[normalizeName(raw)] ?? null;
+    case "status":
+      return STATUSES[normalizeName(raw)] ?? null;
+    case "log_kind":
+      return pick(raw, LOG_KINDS);
+    case "routine_kind":
+      return pick(raw, ROUTINE_KINDS);
+    case "care_type":
+      return pick(raw, CARE_TYPES);
+    case "treatment_type":
+      return pick(raw, TREATMENT_TYPES);
+    case "repeat":
+      return pick(raw, [...REPEATS, "once"]);
+    default:
+      return cleanString(raw, LONG_KEYS.has(key) ? MAX_LONG : MAX_SHORT);
+  }
+}
+
+function readFields(type, rawFields) {
+  const fields = {};
+  if (!Array.isArray(rawFields)) return fields;
+  const allowed = new Set(TYPE_FIELDS[type]);
+  for (const entry of rawFields) {
+    const key = entry?.key;
+    if (!allowed.has(key) || key in fields) continue;
+    if (typeof entry.value !== "string" && typeof entry.value !== "number") continue;
+    if (String(entry.value).trim() === "") continue;
+    const value = cleanValue(key, entry.value);
+    if (value !== null && value !== "") fields[key] = value;
+  }
+  return fields;
+}
+
+// Remove text the owner never wrote. The required note of a vet note / health log falls back to the owner's own quote.
+function groundFields(type, fields, text, quote) {
+  for (const key of Object.keys(fields)) {
+    if (!GROUNDED_KEYS.has(key)) continue;
+    const generic = (key === "name" || key === "product_name") && GENERIC_NAMES[type]?.test(normalizeName(fields[key]));
+    if (!generic && isGrounded(fields[key], text)) continue;
+    delete fields[key];
+    if (quote && ((type === "vet_note" && key === "note") || (type === "health_log" && key === "notes"))) {
+      fields[key] = quote;
+    }
+  }
+}
+
+/** Delete impossible dates; returns the keys that were removed. */
+function checkDates(type, fields, { today, birthday }) {
+  const bad = [];
+  const drop = (key) => {
+    delete fields[key];
+    bad.push(key);
+  };
+  for (const key of Object.keys(fields)) {
+    if (!DATE_KEYS.has(key)) continue;
+    const day = realDate(fields[key]);
+    if (!day || day < OLDEST_DATE || (birthday && day < birthday)) drop(key);
+    else if (PAST_DATES.has(key) && day > today) drop(key);
+    else if (key === "appointment_date" && day > addMonths(today, 60)) drop(key);
+    else if (key === "start_date" && day > addMonths(today, 12)) drop(key);
+    else if (type === "reminder" && key === "next_due" && day < today) drop(key);
+    else fields[key] = day;
+  }
+  const given = fields.date_given ?? fields.last_given;
+  for (const key of ["expires_on", "next_due"]) {
+    if (type !== "reminder" && given && fields[key] && fields[key] < given) drop(key);
+  }
+  return bad;
+}
+
+// A weight the owner never wrote as digits may be right (spoken as words) but is not pre-selected.
+function weightWasWritten(weight, text) {
+  const written = String(text).match(/\d+([.,]\d+)?/g) || [];
+  return written.some((n) => Number(n.replace(",", ".")) === weight);
+}
+
+function buildItem(raw, ctx) {
+  if (!raw || typeof raw !== "object" || !ITEM_TYPES.includes(raw.type)) return null;
+  let type = raw.type;
+  const quoteText = cleanString(raw.source_quote, MAX_LONG);
+  const quoted = !!quoteText && comparable(ctx.text).includes(comparable(quoteText));
+  const quote = quoted ? quoteText : "";
+  let confidence = CONFIDENCE.includes(raw.confidence) ? raw.confidence : "low";
+  if (!quoted) confidence = "low";
+
+  const fields = readFields(type, raw.fields);
+  if (type !== "unsupported" && Object.keys(fields).length === 0 && !quote) return null;
+  groundFields(type, fields, ctx.text, quote);
+  const badDates = checkDates(type, fields, ctx);
+  if (type === "weight" && fields.weight !== undefined && !weightWasWritten(fields.weight, ctx.text)) confidence = "low";
+
+  if (type === "vaccination" && !fields.expires_on && fields.next_due && fields.date_given) fields.expires_on = fields.next_due;
+  if (type === "vet_appointment" && !fields.title) fields.title = fields.reason?.slice(0, MAX_SHORT) || vetVisitTitle(ctx.locale);
+  if (type === "reminder") {
+    // A one-time Medical Care reminder fires on the wrong day west of UTC, so it is not offered.
+    if (fields.repeat === "once") {
+      return { item: { type: "unsupported", fields: { summary: quote, reason: "one_time_reminder" }, source_quote: quote, confidence, missing: [] } };
+    }
+    fields.care_type = fields.care_type || "other";
+    if (!fields.title && quote) fields.title = quote.slice(0, MAX_SHORT);
+  }
+  if (type === "unsupported") {
+    if (!quote) return null;
+    return { item: { type, fields: { summary: quote, reason: "not_supported" }, source_quote: quote, confidence, missing: [] } };
+  }
+
+  const missing = requiredFields(type, fields).filter((key) => fields[key] === undefined);
+  const question = cleanString(raw.question, MAX_QUESTION_LENGTH);
+  const questionField = TYPE_FIELDS[type].includes(raw.question_field) ? raw.question_field : "";
+  return {
+    item: { type, fields, source_quote: quote, confidence, missing },
+    badDates,
+    modelQuestion: question ? { field: questionField, text: question } : null,
+  };
+}
+
+// Fields that only fed the suggestion are not part of the record the app saves.
+const SUGGESTION_ONLY = { vaccination: ["next_due", "repeat"], medication: ["repeat", "times"], preventive_treatment: ["repeat"] };
+const MEDICATION_REPEATS = ["daily", "weekly", "biweekly", "monthly"];
+const PREVENTIVE_CARE = { flea_tick_monthly: "flea_tick", flea_tick_12_weeks: "flea_tick", deworming: "deworming", heartworm: "heartworm" };
+const CARE_GROUP = { vaccine: "vaccination", medication: "medication", flea_tick: "preventive_treatment", deworming: "preventive_treatment", heartworm: "preventive_treatment" };
+
+function suggestionFor(item, ctx) {
+  const { type, fields } = item;
+  const recurring = fields.repeat && fields.repeat !== "once" ? fields.repeat : null;
+
+  if (type === "medication") {
+    // Medication reminders come only from what the owner said; there is no "typical" dosing here.
+    if (!fields.name || (!recurring && !fields.times)) return null;
+    const repeat = recurring ?? "daily";
+    if (!MEDICATION_REPEATS.includes(repeat)) return null;
+    return {
+      basis: "owner_said",
+      fields: {
+        title: fields.name,
+        care_type: "medication",
+        next_due: fields.start_date && fields.start_date > ctx.today ? fields.start_date : ctx.today,
+        repeat,
+        ...(fields.times ? { times: fields.times } : {}),
+      },
+    };
+  }
+
+  if (type !== "vaccination" && type !== "preventive_treatment") return null;
+  const kind = type === "vaccination" ? "vaccine" : "preventive";
+  const name = type === "vaccination" ? fields.name : fields.product_name;
+  if (!name) return null;
+  const given = type === "vaccination" ? fields.date_given : fields.last_given;
+  const stated = fields.next_due ?? (type === "vaccination" ? fields.expires_on : undefined);
+  const typical = typicalIntervalMonths({ species: ctx.species, kind, name, ageMonths: ctx.ageMonths });
+  const careType =
+    type === "vaccination" ? "vaccine" : PREVENTIVE_CARE[familyFor("preventive", name)] ?? fields.treatment_type ?? "other";
+
+  const basis = recurring || stated ? "owner_said" : "typical";
+  const repeat = recurring ?? (typical ? MONTHS_REPEAT[typical] : null);
+  if (!repeat) return null;
+  if (basis === "typical" && !given) return null;
+
+  let nextDue = stated;
+  if (!nextDue && given) {
+    const months = REPEAT_MONTHS[repeat];
+    nextDue = months ? addMonths(given, months) : addDays(given, repeat === "daily" ? 1 : repeat === "weekly" ? 7 : 14);
+  }
+  return {
+    basis,
+    ...(nextDue && nextDue < ctx.today ? { overdueSince: nextDue } : {}),
+    fields: { title: name, care_type: careType, ...(nextDue && nextDue >= ctx.today ? { next_due: nextDue } : {}), repeat },
+  };
+}
+
+/**
+ * buildProposal(raw, ctx) → { items, questions, invalid }.
+ *   ctx: { text, locale, today, birthday?, species?, ageMonths? }
+ *   invalid: true when the model's answer was not usable at all (no list, or a list with nothing valid in it).
+ */
+export function buildProposal(raw, ctx) {
+  const list = raw && typeof raw === "object" && Array.isArray(raw.items) ? raw.items : null;
+  if (!list) return { items: [], questions: [], invalid: true };
+
+  const built = list.slice(0, MAX_ITEMS).map((entry) => buildItem(entry, ctx)).filter(Boolean);
+  // A reminder the owner asked for on its own replaces the suggestion about the same kind of care.
+  const askedFor = new Set(built.filter((b) => b.item.type === "reminder").map((b) => CARE_GROUP[b.item.fields.care_type]));
+
+  const items = [];
+  const questions = [];
+  const ask = (itemId, field, text) => {
+    if (!text || questions.some((q) => q.item_id === itemId && q.field === field)) return;
+    questions.push({ item_id: itemId, field, text });
+  };
+
+  built.forEach(({ item, badDates = [], modelQuestion = null }, index) => {
+    const id = `i${index + 1}`;
+    const suggestion = askedFor.has(item.type) ? null : suggestionFor(item, ctx);
+    for (const key of SUGGESTION_ONLY[item.type] || []) delete item.fields[key];
+    items.push({ id, ...item });
+
+    for (const key of badDates) ask(id, key, badDateQuestion(ctx.locale));
+    if (modelQuestion) ask(id, modelQuestion.field, modelQuestion.text);
+    for (const key of item.missing) ask(id, key, missingQuestion(ctx.locale, item.type, key));
+
+    if (!suggestion) return;
+    const suggestionId = `${id}-s`;
+    const missing = requiredFields("reminder", suggestion.fields).filter((key) => suggestion.fields[key] === undefined);
+    items.push({
+      id: suggestionId,
+      type: "reminder",
+      fields: suggestion.fields,
+      source_quote: item.source_quote,
+      confidence: suggestion.basis === "typical" ? "medium" : item.confidence,
+      missing,
+      suggested: true,
+      basis: suggestion.basis,
+      linked_to: id,
+      ...(suggestion.basis === "typical" ? { hint: typicalHint(ctx.locale) } : {}),
+    });
+    if (suggestion.overdueSince) ask(suggestionId, "next_due", overdueQuestion(ctx.locale, suggestion.overdueSince));
+    for (const key of missing) ask(suggestionId, key, missingQuestion(ctx.locale, "reminder", key));
+  });
+
+  return { items, questions: questions.slice(0, MAX_QUESTIONS), invalid: list.length > 0 && items.length === 0 };
+}
