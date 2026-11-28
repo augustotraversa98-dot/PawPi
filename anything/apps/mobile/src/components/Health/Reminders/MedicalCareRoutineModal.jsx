@@ -84,6 +84,20 @@ const getSubtypeLabel = (type, t) => {
 const getSubtypeIcon = (type) =>
   MEDICAL_CARE_OPTIONS.find((o) => o.value === type)?.icon || "📋";
 
+// Every repeat an "Other" item can hold. A `datedOnly` one is created by Quick add alone (its items carry a due date),
+// so the form offers it only on those items.
+const OTHER_REPEATS = [
+  { value: ROUTINE_FREQUENCY.DAILY, labelKey: "routinesUi.medicalCare.daily" },
+  { value: ROUTINE_FREQUENCY.WEEKLY, labelKey: "routinesUi.medicalCare.weekly" },
+  { value: ROUTINE_FREQUENCY.BIWEEKLY, labelKey: "cadenceSelector.labels.biweekly", datedOnly: true },
+  { value: ROUTINE_FREQUENCY.MONTHLY, labelKey: "routinesUi.medicalCare.monthly" },
+  { value: ROUTINE_FREQUENCY.EVERY_3_MONTHS, labelKey: "routinesUi.medicalCare.every3Months", datedOnly: true },
+  { value: ROUTINE_FREQUENCY.EVERY_6_MONTHS, labelKey: "routinesUi.medicalCare.every6Months", datedOnly: true },
+  { value: ROUTINE_FREQUENCY.YEARLY, labelKey: "routinesUi.medicalCare.yearly", datedOnly: true },
+  { value: "one_time", labelKey: "routinesUi.medicalCare.oneTime" },
+  { value: ROUTINE_FREQUENCY.CUSTOM, labelKey: "routinesUi.medicalCare.custom" },
+];
+
 const makeItemId = () =>
   `mc_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
 
@@ -641,6 +655,11 @@ function buildItemSubtitle(item, t) {
       });
     return "";
   }
+  // "Other" repeats by `frequency`; its `repeatInterval` is an unused default.
+  if (item.type === MEDICAL_CARE_SUBTYPES.OTHER) {
+    const repeat = OTHER_REPEATS.find((o) => o.value === item.frequency);
+    return repeat ? t(repeat.labelKey) : "";
+  }
   // preventives
   if (item.repeatInterval) {
     const map = {
@@ -668,6 +687,9 @@ function ItemFormModal({ visible, item, onCancel, onSave }) {
   if (!draft) return null;
   const set = (patch) => setDraft({ ...draft, ...patch });
   const subtype = draft.type;
+  // An "Other" item made by Quick add rings from its due date; one made here has none and rings from its start date.
+  const hasDueDate = !!item?.nextDue;
+  const otherDateKey = hasDueDate ? "nextDue" : "startDate";
 
   const handleSubmit = () => {
     if (!draft.name || draft.name.trim() === "") {
@@ -1008,17 +1030,11 @@ function ItemFormModal({ visible, item, onCancel, onSave }) {
 
           <Label>{t("routinesUi.medicalCare.frequency")}</Label>
           <View style={{ gap: 8, marginBottom: 20 }}>
-            {[
-              { value: ROUTINE_FREQUENCY.DAILY, label: t("routinesUi.medicalCare.daily") },
-              { value: ROUTINE_FREQUENCY.WEEKLY, label: t("routinesUi.medicalCare.weekly") },
-              { value: ROUTINE_FREQUENCY.MONTHLY, label: t("routinesUi.medicalCare.monthly") },
-              { value: "one_time", label: t("routinesUi.medicalCare.oneTime") },
-              { value: ROUTINE_FREQUENCY.CUSTOM, label: t("routinesUi.medicalCare.custom") },
-            ].map((option) => (
+            {OTHER_REPEATS.filter((o) => hasDueDate || !o.datedOnly).map((option) => (
               <ChoiceRow
                 key={option.value}
                 selected={draft.frequency === option.value}
-                label={option.label}
+                label={t(option.labelKey)}
                 onPress={() => set({ frequency: option.value })}
               />
             ))}
@@ -1028,8 +1044,8 @@ function ItemFormModal({ visible, item, onCancel, onSave }) {
           <Label small>{t("routinesUi.medicalCare.date")}</Label>
           <View style={{ marginBottom: 10 }}>
             <DateField
-              value={draft.startDate}
-              onChange={(v) => set({ startDate: v })}
+              value={draft[otherDateKey]}
+              onChange={(v) => set({ [otherDateKey]: v })}
             />
           </View>
           <Label small>{t("routinesUi.medicalCare.time")}</Label>
@@ -1122,6 +1138,8 @@ function ChoiceRow({ selected, label, onPress }) {
   return (
     <TouchableOpacity
       onPress={onPress}
+      accessibilityRole="button"
+      accessibilityState={{ selected }}
       style={{
         backgroundColor: selected ? C.terracotta + "20" : C.card,
         borderRadius: 12,

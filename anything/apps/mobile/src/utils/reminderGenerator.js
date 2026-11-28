@@ -1203,12 +1203,13 @@ function generateMedicalCareReminders(routine, now, endDate) {
       startOfDay(now),
       occHorizon,
     ).forEach((due) => {
-      const triggerTime = new Date(due);
-      triggerTime.setDate(triggerTime.getDate() + offsetDays);
-      triggerTime.setHours(9, 0, 0, 0);
+      const nineOClock = new Date(due);
+      nineOClock.setDate(nineOClock.getDate() + offsetDays);
+      nineOClock.setHours(9, 0, 0, 0);
+      const triggerTime = datedRingTime(item, nineOClock);
 
       if (triggerTime >= now && triggerTime <= endDate) {
-        const dateStr = triggerTime.toISOString().split("T")[0];
+        const dateStr = nineOClock.toISOString().split("T")[0];
         reminders.push({
           ...baseFields,
           id: `reminder_${routine.id}_${item.id}_${dateStr}`,
@@ -1862,17 +1863,41 @@ function datedItemCadence(item) {
   ) {
     return DUE_DATE_ONLY;
   }
+  // "Custom" asks for no interval, so a dated "Other" item rings once, as a manual one does.
+  if (isDatedOtherItem(item) && item.frequency === ROUTINE_FREQUENCY.CUSTOM) {
+    return DUE_DATE_ONLY;
+  }
   return item.frequency === "one_time" ? DUE_DATE_ONLY : item.frequency;
 }
 
 function datedItemOccurrences(item, cadence, anchor, rangeStart, rangeEnd) {
   if (cadence === DUE_DATE_ONLY) return [startOfDay(anchor)];
-  return medicalCareOccurrences(item, cadence, anchor, rangeStart, rangeEnd);
+  // A dated "Other" item never rings before its due date, the date its form shows.
+  const from = isDatedOtherItem(item) && anchor > rangeStart ? anchor : rangeStart;
+  return medicalCareOccurrences(item, cadence, anchor, from, rangeEnd);
 }
 
-// The single instance of a no-cadence / ONCE item: 09:00 on the LOCAL due day,
-// shifted by the vaccine lead. The id is a durable dismissal key, so it keeps the
-// value shipped builds derived from the UTC-parsed nextDue (the previous day's
+// =========================================================================
+// An "Other" item with a due date is what Quick add saves (the manual form sets
+// none, see below). It rings at its chosen time (`times[0]`); every other dated
+// item rings at 09:00. The id's date is still taken from the 09:00 instant, so
+// changing the time never changes a reminder's id.
+// =========================================================================
+function isDatedOtherItem(item) {
+  return item.type === "other" && !!item.nextDue;
+}
+
+function datedRingTime(item, nineOClock) {
+  if (!isDatedOtherItem(item) || !item.times?.[0]) return nineOClock;
+  const [hours, minutes] = item.times[0].split(":");
+  const at = new Date(nineOClock);
+  at.setHours(parseInt(hours), parseInt(minutes), 0, 0);
+  return at;
+}
+
+// The single instance of a no-cadence / ONCE item: its ring time on the LOCAL due
+// day, shifted by the vaccine lead. The id is a durable dismissal key, so it keeps
+// the value shipped builds derived from the UTC-parsed nextDue (the previous day's
 // date west of UTC) even though the reminder now fires on the due day.
 function onceDatedInstance(routine, item, nextDueStr) {
   const offsetDays = dateBasedReminderOffsetDays(item);
@@ -1885,7 +1910,7 @@ function onceDatedInstance(routine, item, nextDueStr) {
   const keyDate = triggerOn(new Date(nextDueStr)).toISOString().split("T")[0];
   return {
     id: `reminder_${routine.id}_${item.id}_${keyDate}`,
-    triggerTime: triggerOn(parseLocalDate(nextDueStr)),
+    triggerTime: datedRingTime(item, triggerOn(parseLocalDate(nextDueStr))),
   };
 }
 
@@ -2524,12 +2549,13 @@ function generateOverdueMedicalCare(routine, now, windowStart) {
       effectiveStart,
       occEnd,
     ).forEach((due) => {
-      const triggerTime = new Date(due);
-      triggerTime.setDate(triggerTime.getDate() + offsetDays);
-      triggerTime.setHours(9, 0, 0, 0);
+      const nineOClock = new Date(due);
+      nineOClock.setDate(nineOClock.getDate() + offsetDays);
+      nineOClock.setHours(9, 0, 0, 0);
+      const triggerTime = datedRingTime(item, nineOClock);
 
       if (triggerTime < now && triggerTime >= effectiveStart) {
-        const dateStr = triggerTime.toISOString().split("T")[0];
+        const dateStr = nineOClock.toISOString().split("T")[0];
         reminders.push({
           ...baseFields,
           id: `reminder_${routine.id}_${item.id}_${dateStr}`,
