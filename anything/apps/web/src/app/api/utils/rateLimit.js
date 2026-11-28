@@ -112,6 +112,10 @@ export const RATE_LIMITS = {
   // Invitations to a vet on PawPi (0154) notify a business team: created at this rate and at most 20 unanswered per
   // owner. Withdrawing one is never limited.
   share_offer_create: { limit: 20, windowSeconds: 3600 },
+  // Smart Entry (flag SMART_ENTRY_ENABLED). Each parse is a paid model call: a person logging by sentence stays far below
+  // these; the daily bucket caps the cost of one account.
+  smart_entry_parse: { limit: 20, windowSeconds: 600 },
+  smart_entry_parse_daily: { limit: 80, windowSeconds: 86400 },
 };
 
 const RATE_LIMITED_CODE = 'rate_limited';
