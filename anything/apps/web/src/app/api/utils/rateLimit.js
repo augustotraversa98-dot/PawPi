@@ -116,6 +116,9 @@ export const RATE_LIMITS = {
   // these; the daily bucket caps the cost of one account.
   smart_entry_parse: { limit: 20, windowSeconds: 600 },
   smart_entry_parse_daily: { limit: 80, windowSeconds: 86400 },
+  // Voice transcription through ElevenLabs (dormant: also needs ELEVENLABS_API_KEY). Paid per minute of audio.
+  smart_entry_transcribe: { limit: 10, windowSeconds: 600 },
+  smart_entry_transcribe_daily: { limit: 40, windowSeconds: 86400 },
 };
 
 const RATE_LIMITED_CODE = 'rate_limited';
