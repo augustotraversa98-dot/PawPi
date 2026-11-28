@@ -18,6 +18,15 @@ commits. Keep this file in step with the master plan every time priorities chang
 
 ---
 
+## 2026-11-28 — Smart Entry (typed and voice entry): built, OFF in production
+Report: [`night-run/2026-11-28/REPORT-smart-entry.md`](night-run/2026-11-28/REPORT-smart-entry.md).
+- **Merged:** server parse + status (#879), app Quick add and review (#880), voice dictation in JavaScript (#881), dormant ElevenLabs proxy (#883), reminder-date fix (#884). No SQL.
+- **Drafts for the owner:** native speech packaging (#882), privacy wording (#885).
+- **Off:** `SMART_ENTRY_ENABLED` is unset. Before turning it on: review `utils/smartEntry/intervals.js`, merge the privacy wording, ship a new build. No live model call or phone test has happened.
+- **Found:** existing manual vaccine and preventive reminders fire every day, and one-time ones a day early in Argentina. Not fixed by this run; separate PR #886 is open.
+
+---
+
 ## 2026-11-27 — Smart Entry (typed and voice entry), parts 1 and 2: not started
 Report: [`night-run/2026-11-27/REPORT-smart-entry.md`](night-run/2026-11-27/REPORT-smart-entry.md).
 - **Blocked:** the night-run brief arrived without the Part 1 and Part 2 task text. No code, SQL, flag or build.
