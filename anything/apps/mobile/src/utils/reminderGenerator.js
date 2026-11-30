@@ -1204,7 +1204,7 @@ function generateMedicalCareReminders(routine, now, endDate) {
       occHorizon,
     ).forEach((due) => {
       const nineOClock = new Date(due);
-      nineOClock.setDate(nineOClock.getDate() + offsetDays);
+      nineOClock.setDate(nineOClock.getDate() + ringOffsetDays(routine, item, due));
       nineOClock.setHours(9, 0, 0, 0);
       const triggerTime = datedRingTime(item, nineOClock);
 
@@ -1835,6 +1835,35 @@ function dateBasedReminderOffsetDays(item) {
 }
 
 // =========================================================================
+// A vaccine's "remind me before" moment can already be over when its schedule is
+// saved (added, or re-dated, inside that window). That occurrence rings on its due
+// day instead, or it would never ring; Quick add saves "on_due" in the same case.
+// The save time is the latest of: the routine's creation, the time in the item's id
+// (`mc_<ms>_…`) and the form's `scheduleSavedAt`.
+// =========================================================================
+function itemSavedAt(routine, item) {
+  const times = [
+    routine.createdAt,
+    item.scheduleSavedAt,
+    Number(/^mc_(\d+)_/.exec(item.id)?.[1]),
+  ]
+    .map((value) => new Date(value || NaN).getTime())
+    .filter(Number.isFinite);
+  return Math.max(0, ...times);
+}
+
+// Days to move one occurrence off its due day: the vaccine lead, or 0 when that
+// 09:00 had already passed at the save.
+function ringOffsetDays(routine, item, due) {
+  const offsetDays = dateBasedReminderOffsetDays(item);
+  if (!offsetDays) return 0;
+  const leadAt = new Date(due);
+  leadAt.setDate(leadAt.getDate() + offsetDays);
+  leadAt.setHours(9, 0, 0, 0);
+  return leadAt.getTime() < itemSavedAt(routine, item) ? 0 : offsetDays;
+}
+
+// =========================================================================
 // What a DATED medical-care item (vaccine / preventive / other) really repeats
 // on. The manual forms have saved values `frequency` alone does not describe, and
 // routines holding them already exist, so they are interpreted here at read time:
@@ -1896,11 +1925,12 @@ function datedRingTime(item, nineOClock) {
 }
 
 // The single instance of a no-cadence / ONCE item: its ring time on the LOCAL due
-// day, shifted by the vaccine lead. The id is a durable dismissal key, so it keeps
+// day, shifted by the vaccine lead (see ringOffsetDays). The id is a durable dismissal key, so it keeps
 // the value shipped builds derived from the UTC-parsed nextDue (the previous day's
 // date west of UTC) even though the reminder now fires on the due day.
 function onceDatedInstance(routine, item, nextDueStr) {
-  const offsetDays = dateBasedReminderOffsetDays(item);
+  const due = parseLocalDate(nextDueStr);
+  const offsetDays = ringOffsetDays(routine, item, due);
   const triggerOn = (day) => {
     const t = new Date(day);
     t.setDate(t.getDate() + offsetDays);
@@ -1910,7 +1940,7 @@ function onceDatedInstance(routine, item, nextDueStr) {
   const keyDate = triggerOn(new Date(nextDueStr)).toISOString().split("T")[0];
   return {
     id: `reminder_${routine.id}_${item.id}_${keyDate}`,
-    triggerTime: datedRingTime(item, triggerOn(parseLocalDate(nextDueStr))),
+    triggerTime: datedRingTime(item, triggerOn(due)),
   };
 }
 
@@ -2550,7 +2580,7 @@ function generateOverdueMedicalCare(routine, now, windowStart) {
       occEnd,
     ).forEach((due) => {
       const nineOClock = new Date(due);
-      nineOClock.setDate(nineOClock.getDate() + offsetDays);
+      nineOClock.setDate(nineOClock.getDate() + ringOffsetDays(routine, item, due));
       nineOClock.setHours(9, 0, 0, 0);
       const triggerTime = datedRingTime(item, nineOClock);
 

@@ -151,17 +151,23 @@ export const defaultItemFor = (subtype) => {
   return base;
 };
 
-// An "Other" item records when its schedule was last saved here: missed reminders count from then, and a daily one
-// saved before these could ring stays silent until it has this stamp (see reminderGenerator).
-const stampSchedule = (item, previous) => {
-  if (item.type !== MEDICAL_CARE_SUBTYPES.OTHER) return item;
-  const unchanged =
-    item.scheduleSavedAt &&
-    item.frequency === previous?.frequency &&
-    item.startDate === previous?.startDate &&
-    item.times?.[0] === previous?.times?.[0] &&
-    item.reminderEnabled === previous?.reminderEnabled;
-  return unchanged ? item : { ...item, scheduleSavedAt: new Date().toISOString() };
+// "Other" and vaccine items record when their schedule was last saved here (see reminderGenerator):
+//   • "Other": missed reminders count from then, and a daily one saved before these could ring stays silent until it
+//     has this stamp, so any save of an unstamped one adds it.
+//   • vaccine: a "remind me before" moment already over at that save rings on the due day instead. Saving other
+//     details must not move a reminder, so only a new or changed schedule is stamped.
+export const stampSchedule = (item, previous) => {
+  const unchanged = (...fields) => !!previous && fields.every((field) => item[field] === previous[field]);
+  let keep = true;
+  if (item.type === MEDICAL_CARE_SUBTYPES.OTHER) {
+    keep =
+      !!item.scheduleSavedAt &&
+      unchanged("frequency", "startDate", "reminderEnabled") &&
+      item.times?.[0] === previous.times?.[0];
+  } else if (item.type === MEDICAL_CARE_SUBTYPES.VACCINE) {
+    keep = unchanged("nextDue", "reminderTiming", "reminderEnabled");
+  }
+  return keep ? item : { ...item, scheduleSavedAt: new Date().toISOString() };
 };
 
 // Migrate legacy single-item medical care routine into items array
