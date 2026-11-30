@@ -11,7 +11,35 @@ Merged + CI-green ≠ device-verified. This list is the gap between the two.
 
 ---
 
-## 📱 To test — Smart Entry / Quick add (needs a NEW build and `SMART_ENTRY_ENABLED`; off today)
+## 📦 EAS build 39 (v1.0.6) — built 2026-11-30, test this one
+
+| Item | Value |
+|---|---|
+| Version / EAS iOS build number | 1.0.6 (**39**) |
+| EAS build | https://expo.dev/accounts/augusto-firulais/projects/pawpi/builds/4040f12f-9394-4191-a093-8197a4867d32 (FINISHED 2026-11-30 23:18 UTC) |
+| Built from commit | `349e935f` (`main`, through #893) |
+| Profile | `production` |
+| App Store Connect upload | Scheduled with the build; **result not checked yet** ([submission](https://expo.dev/accounts/augusto-firulais/projects/pawpi/submissions/7bb6bacf-31b0-47f3-84b5-097aabeaef9f)) |
+| App Review | **App Review: not submitted.** 1.0.6 was in "Prepare for Submission" before the upload (owner, 2026-11-30). |
+
+New since build 38: the reminder fixes (#886, #888, #890, #891), the unclaimed-listing and opening-hours app changes
+(#874–#877) and typed Quick add (#879–#881, #884; hidden while `SMART_ENTRY_ENABLED` is off). Voice (#882) is **not** in it.
+Before the build: full mobile jest suite on `349e935f`, 471 suites / 4625 tests plus 8 suites / 166 tests in Buenos Aires
+time, all passed. **Nothing here is device-verified yet.**
+
+**Phone checklist** (your own account and dog, never the demo account; notifications on):
+
+- [ ] **Version:** More > Settings: the footer shows `PawPi v1.0.6 (39)`.
+- [ ] **One-time vaccine for tomorrow:** Medical Care > Vaccine, "Next due date" tomorrow. Nothing today; it rings at
+  **09:00 tomorrow** and not again the day after.
+- [ ] **Flea repeat:** Medical Care > Flea / tick prevention, "Next due date" two days ahead, "Repeat interval" Monthly. It does
+  **not** ring daily: nothing tomorrow, it rings on the due date, and not the following day.
+- [ ] **"Other" care item:** Medical Care > Other, today, a time a few minutes ahead, "One time": it **creates a reminder** that
+  appears and rings at that time.
+- [ ] **Vaccine added after its advance date:** Medical Care > Vaccine, "Next due date" in 3 days, "Reminder timing" 1 week
+  before. It **still reminds**: listed as coming up, rings at 09:00 on the due day.
+
+## 📱 To test — Smart Entry / Quick add (typed is in build 39; needs `SMART_ENTRY_ENABLED`, off today)
 
 Built 2026-11-28. Order and details: [the run report](night-run/2026-11-28/REPORT-smart-entry.md).
 
@@ -25,13 +53,14 @@ Built 2026-11-28. Order and details: [the run report](night-run/2026-11-28/REPOR
 - [ ] Health → Today: "he eats at <10 minutes from now>" appears today; a vaccine reminder dated tomorrow appears tomorrow at 9:00; edit it, delete it, history stays.
 - [ ] Airplane mode: calm message, text kept. Double-tap Save: one copy. VoiceOver reads microphone, language switch, checkboxes.
 
-## ⚠️ To check — existing manual reminders (found 2026-11-28; separate fix open in #886)
+## Existing manual reminders (found 2026-11-28; fixed in build 39)
 
-- [ ] On your current build, a manual Medical Care **vaccine** reminder with a date months ahead: does it ring every day? Same for a flea / deworming one with a monthly repeat.
+- [ ] On build 39, a **vaccine** saved earlier with a date months ahead no longer rings every day; same for a flea / deworming
+  one with a monthly repeat.
 
 ---
 
-## 📦 EAS build 37 (v1.0.5) — built 2026-11-27, test this one
+## 📦 EAS build 37 (v1.0.5) — built 2026-11-27, superseded
 
 | Item | Value |
 |---|---|
@@ -39,7 +68,8 @@ Built 2026-11-28. Order and details: [the run report](night-run/2026-11-28/REPOR
 | EAS build | https://expo.dev/accounts/augusto-firulais/projects/pawpi/builds/0b3363d7-20b5-44f4-892f-3105a1f92fe0 (FINISHED) |
 | Built from commit | `41423911` (`main`, through #854) |
 | App Store Connect upload | **Uploaded 2026-11-27** ([submission](https://expo.dev/accounts/augusto-firulais/projects/pawpi/submissions/f4d19d44-0650-483b-a74b-79712f9124cb)); Apple processing not checked. |
-| App Review | **Not submitted.** The earlier submission was not touched. |
+| App Review | Not submitted when this was written. **1.0.5 has since been released** (public App Store listing: 2026-11-27 17:18 UTC); which build was released was not checked. |
+| Later builds | 38 (`c3d28e5b`, through #872) was created 2026-11-27 23:00 UTC, after that release, and was recorded as uploaded; its App Store Connect state was not checked. Then 39, above. |
 
 - [x] Database `0152` → `0156` **applied to production 2026-11-27**, each `verify_NNNN.sql` run right after: every row PASS
   (11, 20, 17, 5 and 10 rows). Items 1, 2, 3, 7 and the growing age estimate are on. Details in section 3 of the report.
