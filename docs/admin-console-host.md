@@ -1,0 +1,83 @@
+# Admin console host
+
+The admin console (moderation queue, business requests) is served from its own host, **not** from the public
+website. This page is the runbook: what the server does, what a person has to set up by hand, how to check it, and how
+to switch it off again.
+
+Code: `anything/apps/web/src/app/api/utils/adminHost.js` (the gate), `securityHeaders.js` (the admin CSP),
+`__create/index.ts` (where both are registered). Tests: `adminHost.test.js`, `adminHostWiring.test.js`,
+`test/integration/admin-host-gate.integration.test.ts`.
+
+## What the server does
+
+Everything is driven by one environment variable on the **PawPi** Railway service:
+
+| Variable | Meaning |
+|---|---|
+| `ADMIN_CONSOLE_HOST` | The bare host, e.g. `admin-console.pawpi.info`. **Unset = the gate is off** and the server behaves exactly as before. |
+| `ADMIN_CONSOLE_URL` | Optional. The origin used in links (alert emails). Defaults to `https://<ADMIN_CONSOLE_HOST>`. |
+
+With `ADMIN_CONSOLE_HOST` set:
+
+- **Public host (www.pawpi.info and any other host)**: `/admin`, `/admin/*`, `/api/admin/*`, `/moderation` and
+  `/business-requests` answer **404** (JSON `{"error":"not_found"}` for `/api/*`, plain `Not Found` otherwise). Not 403,
+  not a redirect.
+- **Admin host**: serves only the console pages (`/moderation`, `/business-requests`), `/api/admin/*`, the Auth.js
+  endpoints and sign-in page needed to log in (`/api/auth/{csrf,session,providers,signin,callback,signout,error}`,
+  `/account/signin`, `/account/logout`) and the static files the pages load (`/assets`, `/fonts`, `/images`, favicon,
+  `/__manifest`). Everything else is 404. `/` redirects to `/moderation`.
+- Every admin-host response carries `X-Robots-Tag: noindex, nofollow, noarchive, nosnippet` and `Cache-Control: no-store`;
+  `/robots.txt` is `Disallow: /`.
+- The admin host has a stricter CSP than the public site: `default-src 'none'`, scripts only from itself (with the
+  per-request nonce), `connect-src 'self'`, `form-action 'self'`, `base-uri 'none'`, images from itself/`data:`/`https:`
+  (report thumbnails live on the storage host). No Google Maps, no `https:` connect, no Google sign-in form target.
+- The host is the **Host header only**. `X-Forwarded-Host` is client-controlled and never decides it.
+- This is a separation of surfaces, not the access check. Every admin route still needs a session whose owner passes
+  `app_is_admin()` (non-admin: 403; no session: 401).
+
+### Session cookie
+
+Auth.js sets no `Domain` on any of its cookies, so a cookie is **host-only**: signing in on the admin host puts nothing on
+www, and a www session is not sent to the admin host (so an admin signs in once per host). A test pins that no cookie
+option gets a `Domain`. On the admin host the cookies are also always `SameSite=Lax` (the public host keeps
+`SameSite=None` for the mobile WebView).
+
+`AUTH_URL` must stay **unset** (the auth origin follows the request host). `APP_BASE_URL` stays the www origin: password
+reset links keep pointing at www; an admin resets the password there and signs in on the admin host.
+
+## Setup by hand (once)
+
+Order matters: **set `ADMIN_CONSOLE_HOST` last**. Until then nothing changes on www. (Apple Guideline 1.2: reports must
+stay actionable the whole time.)
+
+1. **Railway**: project `surprising-clarity` -> service **PawPi** -> Settings -> Networking -> **Custom Domain** -> add
+   `admin-console.pawpi.info`, port **8080** (same as `www.pawpi.info`). Railway shows a **CNAME target**
+   (`<something>.up.railway.app`) and may also show a **TXT** record (`_railway-verify...`).
+2. **Cloudflare DNS** (zone `pawpi.info`): add a `CNAME`, name `admin-console`, target = the value Railway showed,
+   **Proxied** (orange cloud, like `www`). If Railway showed a TXT record, add it exactly as shown (DNS only).
+   SSL/TLS mode stays **Full** (as it is for www). No DNSSEC change.
+3. Wait until Railway shows the domain as verified (certificate issued).
+4. **Railway variables** on the PawPi service: `ADMIN_CONSOLE_HOST=admin-console.pawpi.info`
+   (and optionally `ADMIN_CONSOLE_URL=https://admin-console.pawpi.info`). Redeploy.
+5. Do **not** set `AUTH_URL`, do **not** add the admin host to `CORS_ORIGINS` (it only calls its own origin).
+6. Sign-in methods on the admin host: **email + password works with no further setup.** Google and Apple sign-in are
+   not available there unless you also register `https://admin-console.pawpi.info/api/auth/callback/google` (Google Cloud
+   console, OAuth client) and add the host as a domain + return URL on the Apple Services ID. If the admin account has no
+   password, set one first (`/account/forgot-password` on www).
+
+## Check it
+
+```bash
+# public host: 404 for everything admin
+curl -s -o /dev/null -w "%{http_code}\n" https://www.pawpi.info/api/admin/reports            # 404
+curl -s -o /dev/null -w "%{http_code}\n" https://www.pawpi.info/admin/moderation             # 404
+curl -s -o /dev/null -w "%{http_code}\n" https://www.pawpi.info/moderation                   # 404
+# admin host: the API answers (401 without a session), the public site does not exist
+curl -s -o /dev/null -w "%{http_code}\n" https://admin-console.pawpi.info/api/admin/reports  # 401
+curl -s -o /dev/null -w "%{http_code}\n" https://admin-console.pawpi.info/privacy            # 404
+curl -sI https://admin-console.pawpi.info/moderation | grep -i -E "x-robots-tag|content-security-policy"
+```
+
+## Switch it off
+
+Unset `ADMIN_CONSOLE_HOST` on Railway and redeploy: the server goes back to serving the admin routes on every host.

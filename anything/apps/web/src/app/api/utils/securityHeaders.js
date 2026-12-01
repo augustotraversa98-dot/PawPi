@@ -1,5 +1,6 @@
 import { getContext } from 'hono/context-storage';
 import { NONCE, secureHeaders } from 'hono/secure-headers';
+import { isAdminHostRequest } from './adminHost.js';
 
 // AUDIT A-28 — baseline security response headers for the Hono server.
 //
@@ -131,4 +132,41 @@ export function securityHeaders({ dev = false } = {}) {
     // Leave the remaining hono defaults (X-Download-Options,
     // X-Permitted-Cross-Domain-Policies, Cross-Origin-*-Policy) on.
   });
+}
+
+// The admin console host (adminHost.js) gets a tighter policy than the public site: nothing may load or be sent anywhere
+// but its own origin, apart from images (report thumbnails live on the storage host) and data: fonts/images.
+// No Google Maps, no Google sign-in form target, no https: connect-src, no <base>.
+export function adminCspDirectives({ dev = false } = {}) {
+  return {
+    defaultSrc: ["'none'"],
+    baseUri: ["'none'"],
+    objectSrc: ["'none'"],
+    frameAncestors: ["'none'"],
+    scriptSrc: dev ? ["'self'", "'unsafe-inline'", "'unsafe-eval'"] : ["'self'", NONCE],
+    styleSrc: ["'self'", "'unsafe-inline'"],
+    imgSrc: ["'self'", 'data:', 'https:'],
+    fontSrc: ["'self'", 'data:'],
+    connectSrc: dev ? ["'self'", 'ws:', 'http:'] : ["'self'"],
+    formAction: ["'self'"],
+  };
+}
+
+export function adminConsoleSecurityHeaders({ dev = false } = {}) {
+  return secureHeaders({
+    strictTransportSecurity: 'max-age=63072000; includeSubDomains',
+    xFrameOptions: 'DENY',
+    xContentTypeOptions: 'nosniff',
+    referrerPolicy: 'no-referrer',
+    contentSecurityPolicy: adminCspDirectives({ dev }),
+    permissionsPolicy: PERMISSIONS_POLICY,
+  });
+}
+
+// The public headers on every host but the admin host, which gets the admin ones. The host is the Host header only.
+export function hostAwareSecurityHeaders({ dev = false, env = process.env } = {}) {
+  const publicHeaders = securityHeaders({ dev });
+  const adminHeaders = adminConsoleSecurityHeaders({ dev });
+  return (c, next) =>
+    isAdminHostRequest(c.req.header('host'), env) ? adminHeaders(c, next) : publicHeaders(c, next);
 }
