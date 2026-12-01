@@ -5,6 +5,9 @@
 //                       server behaves exactly as before: that is how the admin routes keep working while the new host is
 //                       still being set up, and how to switch back if it misbehaves.
 //   ADMIN_CONSOLE_URL   the origin used in links (alert emails). Defaults to https://<ADMIN_CONSOLE_HOST>.
+//   ADMIN_LEGACY_REDIRECT_UNTIL  optional YYYY-MM-DD (UTC). Until that day the public host answers a GET of exactly
+//                       /admin/moderation (the link in alert emails sent before the move) with a 302 to the admin host's
+//                       /moderation, instead of the 404. See legacyRedirectTarget() for why that is safe. Unset = 404.
 //
 // With the gate on:
 //   - the public host answers 404 for every admin route: /admin and /admin/*, /api/admin and /api/admin/*, and the console
@@ -111,6 +114,29 @@ export function isAdminHostAllowedPath(path) {
   return ADMIN_HOST_STATIC_PREFIXES.some((prefix) => p.startsWith(prefix));
 }
 
+// The one path whose old link is forwarded, while the redirect window is open.
+const LEGACY_MODERATION_PATH = '/admin/moderation';
+
+// The URL a legacy /admin/moderation link is sent to, or null (answer 404 as for any other admin path).
+//
+// Why this is safe to allow: it forwards one exact path, for GET/HEAD only, to a target built from the ADMIN_CONSOLE_URL /
+// ADMIN_CONSOLE_HOST settings alone: nothing from the request (query, headers, Host) reaches the Location, so it cannot be
+// steered anywhere (no open redirect). It carries no cookie or data; the admin host does its own sign-in and
+// app_is_admin() check. All it tells a stranger is the admin host's name, which is in every alert email anyway and protects
+// nothing (the access control is the sign-in). It is off unless ADMIN_LEGACY_REDIRECT_UNTIL names a date still ahead, so it
+// expires by itself, and /api/admin/* is never redirected (an API client gets the 404).
+export function legacyRedirectTarget({ method, path, env = process.env, now = () => new Date() }) {
+  if (method !== 'GET' && method !== 'HEAD') return null;
+  if (normalizeRequestPath(path) !== LEGACY_MODERATION_PATH) return null;
+  const until = String(env.ADMIN_LEGACY_REDIRECT_UNTIL ?? '').trim();
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(until)) return null;
+  const end = new Date(`${until}T00:00:00Z`);
+  if (Number.isNaN(end.getTime()) || end.toISOString().slice(0, 10) !== until) return null;
+  if (now().getTime() >= end.getTime()) return null;
+  const base = adminConsoleUrl(env);
+  return base ? `${base}${ADMIN_HOME_PATH}` : null;
+}
+
 // The same fixed bodies the rest of the server uses for an unknown route (apiNotFound.js and probePaths.js).
 function notFound(c, path) {
   const p = normalizeRequestPath(path);
@@ -129,7 +155,7 @@ function markAdminResponse(response) {
 }
 
 // Hono middleware. Register it right after the security headers and before every route, static file and auth handler.
-export function adminHostGate({ env = process.env } = {}) {
+export function adminHostGate({ env = process.env, now } = {}) {
   return async (c, next) => {
     const admin = adminHostFromEnv(env);
     if (!admin) return next();
@@ -138,7 +164,9 @@ export function adminHostGate({ env = process.env } = {}) {
     const onAdminHost = isAdminHostRequest(c.req.header('host'), env);
 
     if (!onAdminHost) {
-      return isAdminPath(path) ? notFound(c, path) : next();
+      if (!isAdminPath(path)) return next();
+      const target = legacyRedirectTarget({ method: c.req.method, path, env, now });
+      return target ? c.redirect(target, 302) : notFound(c, path);
     }
 
     const p = normalizeRequestPath(path);

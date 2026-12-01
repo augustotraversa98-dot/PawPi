@@ -295,6 +295,65 @@ describe("adminHostGate — the admin host", () => {
   });
 });
 
+describe("adminHostGate — the legacy /admin/moderation redirect (links in old alert emails)", () => {
+  const NOW = new Date("2026-12-10T12:00:00Z");
+  const withRedirect = (until) => ({ ...ENV, ADMIN_LEGACY_REDIRECT_UNTIL: until });
+  const redirectApp = (env) => {
+    const app = new Hono();
+    app.use("*", adminHostGate({ env, now: () => NOW }));
+    app.all("*", (c) => c.json({ served: c.req.path }));
+    return app;
+  };
+  const hit = (env, path, init = {}) =>
+    redirectApp(env).request(`https://${WWW}${path}`, { redirect: "manual", ...init, headers: { host: WWW } });
+
+  it("is off by default: 404 like every other admin route", async () => {
+    expect((await hit(ENV, "/admin/moderation")).status).toBe(404);
+  });
+
+  it("sends exactly /admin/moderation to the admin host's /moderation until the date, then 404s", async () => {
+    const res = await hit(withRedirect("2027-01-09"), "/admin/moderation");
+    expect(res.status).toBe(302);
+    expect(res.headers.get("location")).toBe(`https://${ADMIN}/moderation`);
+    expect((await hit(withRedirect("2026-12-10"), "/admin/moderation")).status).toBe(404); // the date is the first day without it
+    expect((await hit(withRedirect("2026-12-01"), "/admin/moderation")).status).toBe(404);
+  });
+
+  it("matches the path the way the router does (case, trailing slash) but never passes the query on", async () => {
+    for (const path of ["/Admin/Moderation/", "/admin/moderation?next=https://evil.example", "//admin/moderation"]) {
+      const res = await hit(withRedirect("2027-01-09"), path);
+      expect(res.status, path).toBe(302);
+      expect(res.headers.get("location")).toBe(`https://${ADMIN}/moderation`);
+    }
+  });
+
+  it("is only for GET and HEAD, and only for that one path", async () => {
+    const on = withRedirect("2027-01-09");
+    for (const method of ["POST", "PUT", "DELETE"]) {
+      expect((await hit(on, "/admin/moderation", { method })).status, method).toBe(404);
+    }
+    for (const path of ["/admin", "/admin/other", "/admin/moderation/x", "/moderation", "/api/admin/reports", "/business-requests"]) {
+      expect((await hit(on, path)).status, path).toBe(404);
+    }
+  });
+
+  it("ignores a missing, malformed or non-date value, and never builds the target from the request", async () => {
+    for (const until of ["", "soon", "2027-13-45", "1"]) {
+      expect((await hit(withRedirect(until), "/admin/moderation")).status, until).toBe(404);
+    }
+    const res = await redirectApp(withRedirect("2027-01-09")).request(`https://${WWW}/admin/moderation`, {
+      redirect: "manual",
+      headers: { host: WWW, "x-forwarded-host": "evil.example", origin: "https://evil.example" },
+    });
+    expect(res.headers.get("location")).toBe(`https://${ADMIN}/moderation`);
+  });
+
+  it("uses ADMIN_CONSOLE_URL as the target when it is set", async () => {
+    const res = await hit({ ...withRedirect("2027-01-09"), ADMIN_CONSOLE_URL: "https://console.example.org" }, "/admin/moderation");
+    expect(res.headers.get("location")).toBe("https://console.example.org/moderation");
+  });
+});
+
 describe("adminHostGate — gate off (ADMIN_CONSOLE_HOST unset)", () => {
   it("changes nothing: the admin paths are served on every host, with the public headers", async () => {
     for (const host of [WWW, ADMIN]) {

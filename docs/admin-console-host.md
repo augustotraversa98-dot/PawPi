@@ -16,6 +16,7 @@ Everything is driven by one environment variable on the **PawPi** Railway servic
 |---|---|
 | `ADMIN_CONSOLE_HOST` | The bare host, e.g. `admin-console.pawpi.info`. **Unset = the gate is off** and the server behaves exactly as before. |
 | `ADMIN_CONSOLE_URL` | Optional. The origin used in links (alert emails). Defaults to `https://<ADMIN_CONSOLE_HOST>`. |
+| `ADMIN_LEGACY_REDIRECT_UNTIL` | Optional `YYYY-MM-DD` (UTC). Until that day, `GET https://www.pawpi.info/admin/moderation` (the link in alert emails sent before the move) answers a 302 to `<ADMIN_CONSOLE_URL>/moderation` instead of 404. Unset = 404. |
 
 With `ADMIN_CONSOLE_HOST` set:
 
@@ -31,6 +32,11 @@ With `ADMIN_CONSOLE_HOST` set:
 - The admin host has a stricter CSP than the public site: `default-src 'none'`, scripts only from itself (with the
   per-request nonce), `connect-src 'self'`, `form-action 'self'`, `base-uri 'none'`, images from itself/`data:`/`https:`
   (report thumbnails live on the storage host). No Google Maps, no `https:` connect, no Google sign-in form target.
+- **Screens**: `/moderation` (the report queue: tabs, remove / dismiss / ban) and `/business-requests` (the
+  "this is my business" claims: approve / reject with an optional note, stored as `evidence.decision_note`).
+  A non-admin gets a "no access" state and no data (the API answers 403).
+- **Alert emails** (new content report) link to `<ADMIN_CONSOLE_URL>/moderation`. While `ADMIN_CONSOLE_HOST` is unset they
+  still link to the old `<app origin>/admin/moderation`.
 - The host is the **Host header only**. `X-Forwarded-Host` is client-controlled and never decides it.
 - This is a separation of surfaces, not the access check. Every admin route still needs a session whose owner passes
   `app_is_admin()` (non-admin: 403; no session: 401).
@@ -45,6 +51,15 @@ option gets a `Domain`. On the admin host the cookies are also always `SameSite=
 `AUTH_URL` must stay **unset** (the auth origin follows the request host). `APP_BASE_URL` stays the www origin: password
 reset links keep pointing at www; an admin resets the password there and signs in on the admin host.
 
+### The 30-day redirect for old emails
+
+Alert emails sent before the move point at `https://www.pawpi.info/admin/moderation`, which the gate answers with 404.
+To keep those links working for a while set `ADMIN_LEGACY_REDIRECT_UNTIL` to a date 30 days out (e.g. `2027-01-09`).
+It is safe to allow because it forwards one exact path, GET/HEAD only, to a target built only from
+`ADMIN_CONSOLE_URL` / `ADMIN_CONSOLE_HOST` (nothing from the request reaches the `Location`, so no open redirect), carries
+no data (the admin host signs in and checks `app_is_admin()` itself), reveals only the admin host's name (already in every
+email), never touches `/api/admin/*`, and stops by itself on that date. Remove the variable afterwards.
+
 ## Setup by hand (once)
 
 Order matters: **set `ADMIN_CONSOLE_HOST` last**. Until then nothing changes on www. (Apple Guideline 1.2: reports must
@@ -58,7 +73,8 @@ stay actionable the whole time.)
    SSL/TLS mode stays **Full** (as it is for www). No DNSSEC change.
 3. Wait until Railway shows the domain as verified (certificate issued).
 4. **Railway variables** on the PawPi service: `ADMIN_CONSOLE_HOST=admin-console.pawpi.info`
-   (and optionally `ADMIN_CONSOLE_URL=https://admin-console.pawpi.info`). Redeploy.
+   (and optionally `ADMIN_CONSOLE_URL=https://admin-console.pawpi.info`, and `ADMIN_LEGACY_REDIRECT_UNTIL=<date 30 days out>`).
+   Redeploy.
 5. Do **not** set `AUTH_URL`, do **not** add the admin host to `CORS_ORIGINS` (it only calls its own origin).
 6. Sign-in methods on the admin host: **email + password works with no further setup.** Google and Apple sign-in are
    not available there unless you also register `https://admin-console.pawpi.info/api/auth/callback/google` (Google Cloud
@@ -70,7 +86,7 @@ stay actionable the whole time.)
 ```bash
 # public host: 404 for everything admin
 curl -s -o /dev/null -w "%{http_code}\n" https://www.pawpi.info/api/admin/reports            # 404
-curl -s -o /dev/null -w "%{http_code}\n" https://www.pawpi.info/admin/moderation             # 404
+curl -s -o /dev/null -w "%{http_code}\n" https://www.pawpi.info/admin/moderation             # 404 (302 while the redirect window is open)
 curl -s -o /dev/null -w "%{http_code}\n" https://www.pawpi.info/moderation                   # 404
 # admin host: the API answers (401 without a session), the public site does not exist
 curl -s -o /dev/null -w "%{http_code}\n" https://admin-console.pawpi.info/api/admin/reports  # 401
