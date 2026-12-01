@@ -1,0 +1,285 @@
+[
+    {
+        "content": {
+            "attachments": [],
+            "badge": null,
+            "body": "A Mango le encantar\u00eda verte hoy \ud83d\udc3e",
+            "categoryIdentifier": "",
+            "data": {},
+            "interruptionLevel": "active",
+            "launchImageName": "",
+            "sound": "default",
+            "subtitle": null,
+            "targetContentIdentifier": null,
+            "threadIdentifier": "",
+            "title": "PawPi"
+        },
+        "identifier": "1c64e6b7-05fb-4622-9091-ea2971bbed92",
+        "trigger": {
+            "class": "UNCalendarNotificationTrigger",
+            "dateComponents": {
+                "calendar": null,
+                "hour": 10,
+                "isLeapMonth": false,
+                "minute": 0,
+                "timeZone": null
+            },
+            "repeats": true,
+            "type": "calendar"
+        }
+    },
+    {
+        "content": {
+            "attachments": [],
+            "badge": null,
+            "body": "A Mango le encantar\u00eda verte hoy \ud83d\udc3e",
+            "categoryIdentifier": "",
+            "data": {},
+            "interruptionLevel": "active",
+            "launchImageName": "",
+            "sound": "default",
+            "subtitle": null,
+            "targetContentIdentifier": null,
+            "threadIdentifier": "",
+            "title": "PawPi"
+        },
+        "identifier": "9d4dde38-714c-4472-8852-9a76a86053ef",
+        "trigger": {
+            "class": "UNCalendarNotificationTrigger",
+            "dateComponents": {
+                "calendar": null,
+                "hour": 10,
+                "isLeapMonth": false,
+                "minute": 0,
+                "timeZone": null
+            },
+            "repeats": true,
+            "type": "calendar"
+        }
+    },
+    {
+        "content": {
+            "attachments": [],
+            "badge": null,
+            "body": "A tu mascota le encantar\u00eda verte hoy \ud83d\udc3e",
+            "categoryIdentifier": "",
+            "data": {},
+            "interruptionLevel": "active",
+            "launchImageName": "",
+            "sound": "default",
+            "subtitle": null,
+            "targetContentIdentifier": null,
+            "threadIdentifier": "",
+            "title": "PawPi"
+        },
+        "identifier": "653602e8-b202-4608-8e0a-c20364b1d7f6",
+        "trigger": {
+            "class": "UNCalendarNotificationTrigger",
+            "dateComponents": {
+                "calendar": null,
+                "hour": 10,
+                "isLeapMonth": false,
+                "minute": 0,
+                "timeZone": null
+            },
+            "repeats": true,
+            "type": "calendar"
+        }
+    },
+    {
+        "content": {
+            "attachments": [],
+            "badge": null,
+            "body": "A Mango le encantar\u00eda verte hoy \ud83d\udc3e",
+            "categoryIdentifier": "",
+            "data": {
+                "kind": "daily_return"
+            },
+            "interruptionLevel": "active",
+            "launchImageName": "",
+            "sound": "default",
+            "subtitle": null,
+            "targetContentIdentifier": null,
+            "threadIdentifier": "",
+            "title": "PawPi"
+        },
+        "identifier": "pawpi-daily-return",
+        "trigger": {
+            "class": "UNCalendarNotificationTrigger",
+            "dateComponents": {
+                "calendar": null,
+                "hour": 10,
+                "isLeapMonth": false,
+                "minute": 0,
+                "timeZone": null
+            },
+            "repeats": true,
+            "type": "calendar"
+        }
+    },
+    {
+        "content": {
+            "attachments": [],
+            "badge": null,
+            "body": "Five minutes of stretching",
+            "categoryIdentifier": "",
+            "data": {},
+            "interruptionLevel": "active",
+            "launchImageName": "",
+            "sound": "default",
+            "subtitle": null,
+            "targetContentIdentifier": null,
+            "threadIdentifier": "",
+            "title": "Stretch time"
+        },
+        "identifier": "cbeabd9a-ce1e-4809-b95d-d625dba9c22b",
+        "trigger": {
+            "class": "UNCalendarNotificationTrigger",
+            "dateComponents": {
+                "calendar": null,
+                "hour": 20,
+                "isLeapMonth": false,
+                "minute": 30,
+                "timeZone": null
+            },
+            "repeats": true,
+            "type": "calendar"
+        }
+    },
+    {
+        "content": {
+            "attachments": [],
+            "badge": null,
+            "body": "Five minutes of stretching",
+            "categoryIdentifier": "",
+            "data": {},
+            "interruptionLevel": "active",
+            "launchImageName": "",
+            "sound": "default",
+            "subtitle": null,
+            "targetContentIdentifier": null,
+            "threadIdentifier": "",
+            "title": "Stretch time"
+        },
+        "identifier": "829dfb1a-6a90-45b7-b8cb-65542d306a1c",
+        "trigger": {
+            "class": "UNCalendarNotificationTrigger",
+            "dateComponents": {
+                "calendar": null,
+                "hour": 20,
+                "isLeapMonth": false,
+                "minute": 30,
+                "timeZone": null
+            },
+            "repeats": true,
+            "type": "calendar"
+        }
+    },
+    {
+        "content": {
+            "attachments": [],
+            "badge": null,
+            "body": "Time for Mango's breakfast",
+            "categoryIdentifier": "",
+            "data": {
+                "petId": 1,
+                "reminderId": "reminder_1_m_2026-12-02",
+                "type": "feeding"
+            },
+            "interruptionLevel": "active",
+            "launchImageName": "",
+            "sound": "default",
+            "subtitle": null,
+            "targetContentIdentifier": null,
+            "threadIdentifier": "",
+            "title": "\ud83c\udf7d\ufe0f Breakfast"
+        },
+        "identifier": "reminder_1_m_2026-12-02",
+        "trigger": {
+            "class": "UNTimeIntervalNotificationTrigger",
+            "repeats": false,
+            "seconds": 86400,
+            "type": "timeInterval"
+        }
+    },
+    {
+        "content": {
+            "attachments": [],
+            "badge": null,
+            "body": "Time for Mango's breakfast",
+            "categoryIdentifier": "",
+            "data": {
+                "petId": 2,
+                "reminderId": "reminder_2_m_2026-12-02",
+                "type": "feeding"
+            },
+            "interruptionLevel": "active",
+            "launchImageName": "",
+            "sound": "default",
+            "subtitle": null,
+            "targetContentIdentifier": null,
+            "threadIdentifier": "",
+            "title": "\ud83c\udf7d\ufe0f Breakfast"
+        },
+        "identifier": "reminder_2_m_2026-12-02",
+        "trigger": {
+            "class": "UNTimeIntervalNotificationTrigger",
+            "repeats": false,
+            "seconds": 86400,
+            "type": "timeInterval"
+        }
+    },
+    {
+        "content": {
+            "attachments": [],
+            "badge": null,
+            "body": "Keep the streak going",
+            "categoryIdentifier": "",
+            "data": {
+                "category": "streak",
+                "petId": 1
+            },
+            "interruptionLevel": "active",
+            "launchImageName": "",
+            "sound": "default",
+            "subtitle": null,
+            "targetContentIdentifier": null,
+            "threadIdentifier": "",
+            "title": "PawPi"
+        },
+        "identifier": "cc616cbf-dda9-4684-afad-56bfa97d67db",
+        "trigger": {
+            "class": "UNTimeIntervalNotificationTrigger",
+            "repeats": false,
+            "seconds": 172800,
+            "type": "timeInterval"
+        }
+    },
+    {
+        "content": {
+            "attachments": [],
+            "badge": null,
+            "body": "Want a hand setting a reminder?",
+            "categoryIdentifier": "",
+            "data": {
+                "category": "care",
+                "nudge": "reminder_setup",
+                "petId": 1
+            },
+            "interruptionLevel": "active",
+            "launchImageName": "",
+            "sound": "default",
+            "subtitle": null,
+            "targetContentIdentifier": null,
+            "threadIdentifier": "",
+            "title": "PawPi"
+        },
+        "identifier": "87dff07d-effc-4f0c-9052-e825d86eb492",
+        "trigger": {
+            "class": "UNTimeIntervalNotificationTrigger",
+            "repeats": false,
+            "seconds": 259200,
+            "type": "timeInterval"
+        }
+    }
+]

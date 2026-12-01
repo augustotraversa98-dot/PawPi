@@ -10,6 +10,7 @@ import { gt, actionLabel } from "@/utils/generatedCopy";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { ROUTINE_TYPES } from "@/data/routinesData";
 import { formatScheduledTime } from "./scheduledTimeFormat";
+import { largestSameText, selectRepeatingCopies } from "./repeatingNotifications";
 
 // Configure notification behavior
 Notifications.setNotificationHandler({
@@ -526,7 +527,39 @@ async function cancelStrayDailyReturns(keepId) {
   }
 }
 
-let dailyReturnInFlight = null;
+// Everything that adds, replaces or removes the daily nudge (ensure, cancel, cleanup) goes through this one line, so two
+// of them never interleave: a cleanup can not read the list while a schedule is half done, and a sign-out can not be
+// undone by a run that was already waiting. Tasks never throw. A task that gets no answer from the phone for
+// NUDGE_TASK_TIMEOUT_MS is given up on (it resolves to `fallback`), so one stuck call can never block a sign-out's cancel.
+const NUDGE_TASK_TIMEOUT_MS = 15 * 1000;
+let nudgeTail = Promise.resolve();
+function runOneAtATime(task, fallback = null) {
+  const run = nudgeTail.then(() => {
+    let timer;
+    const gaveUp = new Promise((resolve) => {
+      timer = setTimeout(() => resolve(fallback), NUDGE_TASK_TIMEOUT_MS);
+    });
+    return Promise.race([task(), gaveUp]).finally(() => clearTimeout(timer));
+  });
+  nudgeTail = run.then(
+    () => undefined,
+    () => undefined,
+  );
+  return run;
+}
+
+// The newest text asked for and not yet scheduled, and the run that will schedule it. A text that arrives while a run
+// is in flight is scheduled right after it (it used to be dropped, which left the generic "your pet" text when the
+// pet's name loaded a moment late).
+let dailyReturnWanted = null;
+let dailyReturnRun = null;
+
+/** Pure: the daily-return nudges to cancel so exactly one stays (the fixed id if it is there, else the first). */
+export function selectExtraDailyReturns(pending) {
+  const daily = (Array.isArray(pending) ? pending : []).filter((req) => req?.identifier && isDailyReturnRequest(req));
+  const keep = daily.find((req) => req.identifier === DAILY_RETURN_IDENTIFIER) ?? daily[0];
+  return daily.filter((req) => req !== keep).map((req) => req.identifier);
+}
 
 async function doEnsureDailyReturnReminder(body) {
   try {
@@ -592,26 +625,34 @@ async function doEnsureDailyReturnReminder(body) {
  * already scheduled (persisted id), so calling it on every render / re-enable is safe.
  *
  * Concurrency: check-then-schedule spans several awaits, and the caller's effect re-fires (permission
- * flips true, pet name / `t` identity changes), so two calls can overlap. They are single-flighted
- * here (overlapping callers share one run) AND the OS request has a deterministic identifier, so a
+ * flips true, pet name / `t` identity changes), so two calls can overlap. They run one at a time (runOneAtATime) and
+ * share one run, with the NEWEST text winning, AND the OS request has a deterministic identifier, so a
  * duplicate can not be created even across a race the in-memory guard misses. Production bug
  * 2026-11-13: the same "…le encantaría verte hoy" notification arrived twice at 10:00.
  * @param {string} [body] pre-localized notification body (the caller passes t(...) for EN/ES)
  * @returns {Promise<string|null>} the scheduled id (existing or new), or null when not scheduled
  */
 export function ensureDailyReturnReminder(body) {
-  if (!dailyReturnInFlight) {
-    dailyReturnInFlight = doEnsureDailyReturnReminder(body).finally(() => {
-      dailyReturnInFlight = null;
+  dailyReturnWanted = { body };
+  if (!dailyReturnRun) {
+    dailyReturnRun = runOneAtATime(async () => {
+      let id = null;
+      try {
+        while (dailyReturnWanted) {
+          const { body: next } = dailyReturnWanted;
+          dailyReturnWanted = null;
+          id = await doEnsureDailyReturnReminder(next);
+        }
+      } finally {
+        dailyReturnRun = null;
+      }
+      return id;
     });
   }
-  return dailyReturnInFlight;
+  return dailyReturnRun;
 }
 
-/**
- * Cancel + forget the daily-return reminder (e.g. permission revoked). Safe to call anytime.
- */
-export async function cancelDailyReturnReminder() {
+async function doCancelDailyReturnReminder() {
   try {
     const existing = await AsyncStorage.getItem(DAILY_RETURN_KEY);
     if (existing) {
@@ -623,6 +664,88 @@ export async function cancelDailyReturnReminder() {
   } catch (error) {
     console.error("Error canceling daily return reminder:", error);
   }
+}
+
+/**
+ * Cancel + forget the daily-return reminder (e.g. permission revoked, sign-out). Safe to call anytime. Drops a run that
+ * is still waiting, so the nudge does not come back after a sign-out.
+ */
+export function cancelDailyReturnReminder() {
+  dailyReturnWanted = null;
+  return runOneAtATime(doCancelDailyReturnReminder);
+}
+
+async function doCleanUpDuplicateNudges() {
+  const report = { daily_before: 0, daily_after: 0, same_pending: 0, same_shown: 0, result: "ok" };
+  try {
+    let pending = null;
+    try {
+      pending = await Notifications.getAllScheduledNotificationsAsync();
+    } catch (error) {
+      console.error("Error reading pending notifications:", error);
+    }
+    if (!Array.isArray(pending)) {
+      report.result = "list_failed";
+      return report;
+    }
+    report.daily_before = pending.filter((req) => isDailyReturnRequest(req)).length;
+    report.same_pending = largestSameText(pending);
+
+    // Exactly one daily nudge stays, and one of every other identical repeating notification (any shape, any text).
+    const extra = new Set([
+      ...selectExtraDailyReturns(pending),
+      ...selectRepeatingCopies(pending, { preferId: DAILY_RETURN_IDENTIFIER }),
+    ]);
+    for (const identifier of extra) {
+      try {
+        await Notifications.cancelScheduledNotificationAsync(identifier);
+      } catch (error) {
+        console.error("Error canceling duplicate notification:", error);
+      }
+    }
+
+    // Count what is really left, not what we meant to leave.
+    let after = pending;
+    if (extra.size > 0) {
+      try {
+        after = await Notifications.getAllScheduledNotificationsAsync();
+      } catch {
+        after = null;
+      }
+    }
+    if (Array.isArray(after)) report.daily_after = after.filter((req) => isDailyReturnRequest(req)).length;
+    else {
+      report.daily_after = report.daily_before;
+      report.result = "list_failed";
+    }
+
+    try {
+      const shown = await Notifications.getPresentedNotificationsAsync();
+      if (!Array.isArray(shown)) throw new Error("no list");
+      report.same_shown = largestSameText(shown.map((n) => n?.request));
+    } catch {
+      if (report.result === "ok") report.result = "shown_failed";
+    }
+  } catch (error) {
+    console.error("Error cleaning up duplicate notifications:", error);
+    report.result = "list_failed";
+  }
+  return report;
+}
+
+/**
+ * Remove duplicate repeating notifications: exactly one daily nudge, and one of every other identical repeating
+ * notification. Needs no permission and no screen; the app runs it at every start and return (utils/nudgeCleanup).
+ * Resolves to numbers only ({ daily_before, daily_after, same_pending, same_shown, result }); never throws.
+ */
+export function cleanUpDuplicateNudges() {
+  return runOneAtATime(doCleanUpDuplicateNudges, {
+    daily_before: 0,
+    daily_after: 0,
+    same_pending: 0,
+    same_shown: 0,
+    result: "list_failed", // the phone never answered
+  });
 }
 
 /**

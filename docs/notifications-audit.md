@@ -49,6 +49,14 @@ Four channels exist. Only one of them (local) is used for anything a pet owner i
 - **Daily-return nudge**: one DAILY trigger at 10:00 local, id kept in AsyncStorage `pawpi.dailyReturnReminderId`
   (`notifications.js:354-422`, scheduled from `MOB/hooks/useGettingStarted.js:104-113` once permission is granted).
   It ignores the preference/cap logic below.
+  *Update 2026-12-01 (duplicate nudge on one phone):* since build 33 the OS id is the fixed `pawpi-daily-return` (data
+  `{kind: "daily_return"}`); builds up to 32 used a random id and no marker, so a phone could hold several. The cleanup now runs
+  at every app start and return to the app from the root layout (`MOB/hooks/useNudgeCleanup.js` → `utils/nudgeCleanup.js`), not
+  only from the Getting started card, and also removes one of any identical REPEATING notifications
+  (`utils/repeatingNotifications.js`; never one-off alarms: iOS reports those as relative `seconds`, and two dogs with the same
+  name can have identical reminders). Ensure, cancel and cleanup run one at a time and the newest text wins. It sends the
+  anonymous `nudge_check` event (numbers only, once an hour; contract in `docs/observability/night-run/01-TELEMETRY-CONTRACT.md`).
+  What iOS reports for these notifications was captured with `scripts/ios-notification-probe`.
 - **Streak-save nudge** (E5): `MOB/utils/engagementNotifications.js:132-161` books a one-off at the learned
   send hour (mode of the last 30 cold-start hours, `notificationPolicy.js:111-131`, fallback 19:00) when the
   ring has exactly one segment left. It is the **only** scheduler that reads the preferences, and the only one
