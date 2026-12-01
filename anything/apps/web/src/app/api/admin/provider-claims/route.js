@@ -36,6 +36,7 @@ async function GET(request) {
       SELECT
         pc.id, pc.provider_id, pc.claimant_user_profile_id, pc.status,
         pc.method, pc.note, pc.evidence, pc.created_at, pc.decided_at, pc.decided_by,
+        pc.evidence ->> 'decision_note' AS decision_note,
         p.name          AS provider_name,
         p.slug          AS provider_slug,
         p.provider_type AS provider_type,
