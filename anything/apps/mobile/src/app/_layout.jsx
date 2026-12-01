@@ -24,6 +24,7 @@ import { initLocaleFromStorage } from "@/i18n/localePreference";
 import { markBootStep } from "../../__create/boot-trace";
 import { recordRoute } from "@/utils/navTrail";
 import { useTelemetryLifecycle } from "@/telemetry/TelemetryProvider";
+import { useNudgeCleanup } from "@/hooks/useNudgeCleanup";
 import { forceLightAppearance } from "@/utils/tabBarGlass";
 
 SplashScreen.preventAutoHideAsync();
@@ -46,6 +47,9 @@ export default function RootLayout() {
   // component) so it is mounted exactly once for the life of the app, even across the
   // `!isReady` early return. Never throws; opt-out lives in Settings.
   useTelemetryLifecycle();
+
+  // Keep the daily "come back" nudge single: at every start and return to the app, on any screen, signed in or not.
+  useNudgeCleanup();
 
   // Screen breadcrumb for client diagnostics (memory only; see utils/navTrail).
   const pathname = usePathname();

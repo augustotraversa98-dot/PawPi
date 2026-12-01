@@ -167,3 +167,53 @@ describe("ensureDailyReturnReminder — no duplicates", () => {
     expect(isDailyReturnRequest({ identifier: "ios", content: { title: "PawPi", data: {} }, trigger: { type: "calendar", repeats: true, dateComponents: { hour: 10, minute: 0 } } })).toBe(true);
   });
 });
+
+// ---------------------------------------------------------------------------------------------------
+// A newer text that arrives while a run is in flight used to be DROPPED (single-flight returned the old run), so a pet
+// name that loaded a moment late left the generic "A tu mascota…" text until the next launch. And a sign-out in that
+// window must not let a queued run bring the nudge back.
+// ---------------------------------------------------------------------------------------------------
+describe("ensureDailyReturnReminder — latest text wins", () => {
+  const { cancelDailyReturnReminder } = require("./notifications");
+  let pending;
+
+  beforeEach(() => {
+    pending = [];
+    Notifications.getAllScheduledNotificationsAsync = jest.fn(async () => pending.map((r) => ({ ...r })));
+    Notifications.cancelScheduledNotificationAsync.mockImplementation(async (id) => {
+      pending = pending.filter((r) => r.identifier !== id);
+    });
+    Notifications.scheduleNotificationAsync.mockImplementation(async (req) => {
+      await new Promise((r) => setTimeout(r, 5));
+      pending = pending.filter((r) => r.identifier !== req.identifier).concat({ identifier: req.identifier, content: req.content, trigger: { type: "calendar", repeats: true, dateComponents: { hour: 10, minute: 0 } } });
+      return req.identifier;
+    });
+  });
+
+  it("a different text arriving mid-run is scheduled after it", async () => {
+    const first = ensureDailyReturnReminder("A tu mascota le encantaría verte hoy 🐾");
+    await new Promise((r) => setTimeout(r, 1)); // the first run is now in flight
+    const second = ensureDailyReturnReminder("A Mango le encantaría verte hoy 🐾");
+    await Promise.all([first, second]);
+    expect(pending).toHaveLength(1);
+    expect(pending[0].content.body).toBe("A Mango le encantaría verte hoy 🐾");
+    expect(await AsyncStorage.getItem("pawpi.dailyReturnReminderBody")).toBe("A Mango le encantaría verte hoy 🐾");
+  });
+
+  it("the same text arriving mid-run does not schedule twice", async () => {
+    const calls = Promise.all([ensureDailyReturnReminder("hola"), ensureDailyReturnReminder("hola")]);
+    await new Promise((r) => setTimeout(r, 1));
+    await Promise.all([calls, ensureDailyReturnReminder("hola")]);
+    expect(Notifications.scheduleNotificationAsync).toHaveBeenCalledTimes(1);
+  });
+
+  it("signing out cancels the nudge and drops a queued run, so it does not come back", async () => {
+    const first = ensureDailyReturnReminder("A Mango le encantaría verte hoy 🐾");
+    await new Promise((r) => setTimeout(r, 1));
+    ensureDailyReturnReminder("A Mango le encantaría verte hoy 🐾 (newer)");
+    await cancelDailyReturnReminder();
+    await first;
+    expect(pending).toEqual([]);
+    expect(await AsyncStorage.getItem("pawpi.dailyReturnReminderId")).toBeNull();
+  });
+});

@@ -39,6 +39,8 @@ jest.mock("@/i18n/localePreference", () => ({ initLocaleFromStorage: jest.fn() }
 jest.mock("../../__create/boot-trace", () => ({ markBootStep: jest.fn() }));
 jest.mock("@/utils/navTrail", () => ({ recordRoute: jest.fn() }));
 jest.mock("@/telemetry/TelemetryProvider", () => ({ useTelemetryLifecycle: jest.fn() }));
+const mockNudgeCleanup = jest.fn();
+jest.mock("@/hooks/useNudgeCleanup", () => ({ useNudgeCleanup: (...a) => mockNudgeCleanup(...a) }));
 
 import RootLayout from "./_layout";
 
@@ -77,4 +79,14 @@ test("signed in: started exactly once; signing out stops it", () => {
   mockAuthState = state({ isAuthenticated: false, auth: null });
   rerender(<RootLayout />);
   expect(mockStopTelehealth).toHaveBeenCalledTimes(1);
+});
+
+test("the daily-nudge cleanup is wired at the root: it runs signed out and before the session is ready", () => {
+  mockAuthState = state({ isReady: false, isAuthenticated: null, auth: null });
+  render(<RootLayout />);
+  expect(mockNudgeCleanup).toHaveBeenCalled();
+  mockNudgeCleanup.mockClear();
+  mockAuthState = state({ isReady: true, isAuthenticated: false, auth: null });
+  render(<RootLayout />);
+  expect(mockNudgeCleanup).toHaveBeenCalled();
 });
