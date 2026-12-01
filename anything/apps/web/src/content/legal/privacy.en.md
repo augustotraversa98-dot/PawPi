@@ -1,4 +1,4 @@
-**Last updated:** November 27, 2026
+**Last updated:** December 1, 2026
 
 This Privacy Policy explains how Tanquetats 2022 ("PawPi," "we," "us") collects, uses, and
 shares information when you use the PawPi mobile app and related services (the "Service"). PawPi is
@@ -133,6 +133,8 @@ account**.
   into broad time ranges, and whether a request to our servers worked or failed;
 - the type of technical error when something goes wrong (for example, "network error") and the
   screen it happened on, never the error message or what you were doing;
+- how many reminder notifications are waiting or showing on your phone, how many of them repeat the
+  same text, and whether the app could read that list, as numbers only and never the text itself;
 - the app version, the major version of your operating system, your platform (iOS or Android), and
   your language setting (for example, "es-AR").
 

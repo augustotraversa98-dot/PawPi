@@ -200,3 +200,35 @@ describe('reminder_alarms', () => {
     }
   });
 });
+
+describe('nudge_check', () => {
+  const props = (o = {}) => ({ daily_before: '1', daily_after: '1', same_pending: '1', same_shown: '0', result: 'ok', ...o });
+
+  it('is accepted and counted by outcome and app version only (the numbers stay in the log line)', () => {
+    expect(validateEvent(ev('nudge_check', props())).result).toBe('accepted');
+    recordClientEvent(ev('nudge_check', props()), ENV);
+    const [call] = only('pawpi_client_nudge_checks_total');
+    expect(call.v).toBe(1);
+    expect(call.attrs).toEqual({ outcome: 'clean', app_version: '1.4.2' });
+  });
+
+  it.each([
+    [{ result: 'list_failed' }, 'list_failed'],
+    [{ daily_before: '3', daily_after: '2' }, 'stuck'],
+    [{ daily_before: '2', daily_after: '1', same_pending: '2' }, 'cleaned'],
+    [{ result: 'shown_failed' }, 'shown_failed'],
+    [{ same_shown: '2' }, 'shown_twice'],
+    [{ daily_before: '0', daily_after: '0', same_pending: '0' }, 'clean'],
+    [{ result: 'list_failed', daily_after: '2' }, 'list_failed'],
+  ])('%j -> outcome %s', (over, outcome) => {
+    recordClientEvent(ev('nudge_check', props(over)), ENV);
+    expect(only('pawpi_client_nudge_checks_total')[0].attrs.outcome).toBe(outcome);
+  });
+
+  it('accepts nothing but short numbers and the closed result list', () => {
+    for (const bad of [{ daily_after: 'many' }, { same_pending: '1234' }, { same_shown: 3 }, { daily_before: '-1' }, { result: 'maybe' }, { body: 'x' }, { petName: 'x' }]) {
+      expect(validateEvent(ev('nudge_check', props(bad))).result, JSON.stringify(bad)).not.toBe('accepted');
+    }
+    expect(validateEvent(ev('nudge_check', { daily_before: '1' })).result).not.toBe('accepted');
+  });
+});
