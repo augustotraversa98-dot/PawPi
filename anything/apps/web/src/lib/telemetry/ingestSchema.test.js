@@ -19,6 +19,7 @@ const VALID = {
   opt_out: {},
   auth_diag: { kind: 'keychain_readback_mismatch' },
   reminder_alarms: { count: '47' },
+  nudge_check: { daily_before: '2', daily_after: '1', same_pending: '2', same_shown: '0', result: 'ok' },
 };
 const ev = (name, props, t = 1200) => ({ name, t, props });
 

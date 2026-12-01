@@ -30,6 +30,7 @@ export const EVENT_NAMES = [
   'opt_out',
   'auth_diag',
   'reminder_alarms',
+  'nudge_check',
 ];
 
 // -- screens -------------------------------------------------------------------------------------------
@@ -337,6 +338,10 @@ export const AUTH_DIAG_KINDS = [
 // reminder_alarms.count: how many local notifications are pending on the phone (a bare number; no id, no text).
 // iOS keeps at most 64, so three digits are plenty.
 export const ALARM_COUNT_PATTERN = '^[0-9]{1,3}$';
+// nudge_check counts: how many of the phone's REPEATING local notifications look the same (bare numbers; no id, no text).
+export const NUDGE_COUNT_PATTERN = '^[0-9]{1,3}$';
+// nudge_check.result: whether the phone's list of pending / shown notifications could be read.
+export const NUDGE_CHECK_RESULTS = ['ok', 'list_failed', 'shown_failed'];
 // error.code: a short machine code (HTTP status, error class name, ...), never a message.
 export const ERROR_CODE_PATTERN = '^[A-Za-z0-9_.-]{1,32}$';
 // api_call.route: a ROUTE TEMPLATE ("/api/pets/:id/profile", params spelled :id) or a bounded fallback token.
@@ -387,6 +392,15 @@ export const PROP_SCHEMA = {
   opt_out: {},
   auth_diag: { kind: { type: 'enum', values: AUTH_DIAG_KINDS } },
   reminder_alarms: { count: { type: 'pattern', pattern: ALARM_COUNT_PATTERN } },
+  // daily_before / daily_after: daily nudges pending before / after the app removed copies; same_pending / same_shown:
+  // the largest group of repeating notifications with the same text, pending / already shown. Numbers only.
+  nudge_check: {
+    daily_before: { type: 'pattern', pattern: NUDGE_COUNT_PATTERN },
+    daily_after: { type: 'pattern', pattern: NUDGE_COUNT_PATTERN },
+    same_pending: { type: 'pattern', pattern: NUDGE_COUNT_PATTERN },
+    same_shown: { type: 'pattern', pattern: NUDGE_COUNT_PATTERN },
+    result: { type: 'enum', values: NUDGE_CHECK_RESULTS },
+  },
 };
 
 // -- envelope patterns -------------------------------------------------------------------------------
