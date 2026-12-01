@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
+import AdminConsoleNav, { SIGN_IN_HREF } from "@/components/admin/AdminConsoleNav";
 
 // MOD2 PR1 — the moderation console (Apple Guideline 1.2 "act within 24h"), now a scannable
 // triage view. It reads the ENRICHED admin queue from GET /api/admin/reports (backed by
@@ -205,6 +206,7 @@ export default function ModerationConsole() {
   return (
     <div className="min-h-screen w-full bg-[#FFF7EF] p-4 sm:p-8">
       <div className="mx-auto w-full max-w-4xl">
+        <AdminConsoleNav active="moderation" lang={lang} />
         <header className="mb-6 flex items-start justify-between gap-4">
           <div>
             <h1 className="text-2xl font-bold text-[#3B241B]">{t.title}</h1>
@@ -248,7 +250,7 @@ export default function ModerationConsole() {
           <div className="rounded-2xl bg-white p-8 text-center shadow">
             <p className="mb-4 text-[#3B241B]">{t.signInPrompt}</p>
             <a
-              href="/account/signin"
+              href={SIGN_IN_HREF("/moderation")}
               className="inline-block rounded-xl bg-[#FF6F61] px-4 py-3 font-bold text-white"
             >
               {t.goToSignIn}

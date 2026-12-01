@@ -103,7 +103,18 @@ describe("ModerationConsole — admin gate", () => {
     expect(await screen.findByText(/please sign in/i)).toBeInTheDocument();
     expect(screen.getByText(/go to sign in/i).closest("a")).toHaveAttribute(
       "href",
-      "/account/signin",
+      "/account/signin?callbackUrl=%2Fmoderation",
+    );
+  });
+
+  it("links to the other console section", async () => {
+    mockFetch(async () => jsonRes(200, { reports: [] }));
+    render(<ModerationConsole />);
+    const nav = await screen.findByRole("navigation", { name: /admin sections/i });
+    expect(within(nav).getByRole("link", { name: /moderation/i })).toHaveAttribute("aria-current", "page");
+    expect(within(nav).getByRole("link", { name: /business requests/i })).toHaveAttribute(
+      "href",
+      "/business-requests",
     );
   });
 });
