@@ -92,6 +92,21 @@ describe('the public host', () => {
     }
   });
 
+  it('forwards the old alert-email link only while ADMIN_LEGACY_REDIRECT_UNTIL is ahead, and nothing else', async () => {
+    expect((await call(WWW, 'GET', '/admin/moderation')).status).toBe(404);
+
+    vi.stubEnv('ADMIN_LEGACY_REDIRECT_UNTIL', '2099-01-01');
+    const res = await call(WWW, 'GET', '/admin/moderation?next=https://evil.example');
+    expect(res.status).toBe(302);
+    expect(res.headers.get('location')).toBe(`https://${ADMIN}/moderation`);
+    expect((await call(WWW, 'GET', '/api/admin/reports', { cookie: await cookieFor(2) })).status).toBe(404);
+    expect((await call(WWW, 'GET', '/moderation')).status).toBe(404);
+
+    vi.stubEnv('ADMIN_LEGACY_REDIRECT_UNTIL', '2000-01-01');
+    expect((await call(WWW, 'GET', '/admin/moderation')).status).toBe(404);
+    vi.stubEnv('ADMIN_LEGACY_REDIRECT_UNTIL', '');
+  });
+
   it('still serves the public API', async () => {
     const res = await call(WWW, 'GET', '/api/auth/providers');
     expect(res.status).toBe(200);
