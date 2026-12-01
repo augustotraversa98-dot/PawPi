@@ -36,6 +36,9 @@ const pendingAlarms = meter.createHistogram('pawpi_client_pending_alarms', {
   description: 'Local notifications pending on a phone (count only), by platform and app version',
   advice: { explicitBucketBoundaries: [0, 8, 16, 24, 32, 40, 48, 56, 63, 64] },
 });
+const nudgeChecks = meter.createCounter('pawpi_client_nudge_checks_total', {
+  description: 'Daily-nudge duplicate checks on the phone by outcome and app version (the counts themselves stay in the log line)',
+});
 const ingestTotal = meter.createCounter('pawpi_telemetry_ingest_total', {
   description: 'Client telemetry events (or requests, for rate_limited) by ingest result',
 });
@@ -93,6 +96,20 @@ export function __resetAppVersionsForTests() {
   seenVersions.clear();
 }
 
+/**
+ * One closed label for a nudge_check event. Order matters: a failed read hides the numbers, then "still more than one
+ * after the cleanup" outranks "had copies, now one", which outranks "shown twice".
+ */
+export function nudgeOutcome(props) {
+  const n = (v) => Number(v) || 0;
+  if (props.result === 'list_failed') return 'list_failed';
+  if (n(props.daily_after) > 1) return 'stuck';
+  if (n(props.daily_before) > 1) return 'cleaned';
+  if (props.result === 'shown_failed') return 'shown_failed';
+  if (n(props.same_shown) > 1) return 'shown_twice';
+  return 'clean';
+}
+
 /** Count `n` ingest outcomes. Never throws. */
 export function recordIngest(result, n = 1) {
   try {
@@ -136,6 +153,9 @@ export function recordClientEvent(event, envelope) {
         break;
       case 'reminder_alarms':
         pendingAlarms.record(Number(props.count), { platform: envelope.platform, app_version });
+        break;
+      case 'nudge_check':
+        nudgeChecks.add(1, { outcome: nudgeOutcome(props), app_version });
         break;
       case 'funnel_step':
         funnelSteps.add(1, { funnel: props.funnel, step: props.step });

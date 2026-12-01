@@ -56,6 +56,7 @@ booking_created, order_created, push_token_registered, walk_logged. `method` in:
 | pawpi_funnel_step_total | counter | funnel, step |
 | pawpi_client_sessions_total | counter | app_version |
 | pawpi_client_pending_alarms | histogram | platform, app_version |
+| pawpi_client_nudge_checks_total | counter | outcome, app_version |
 
 ## Client event taxonomy (batched POST /api/telemetry/events, Loki line per event)
 Envelope: { install_id, session_id, app_version, build, platform, os_major, locale, sent_at, events: [...] }
@@ -73,6 +74,7 @@ Event: { name, t (ms since session start), props }
 - funnel_step { funnel, step }
 - auth_diag { kind }   (session cleared + why / Keychain write-verify result / cold launch found a stored token or none; `kind` in the registry `AUTH_DIAG_KINDS`; counted as `pawpi_client_auth_diag_total{diag,app_version}`; never a token, id or email)
 - reminder_alarms { count }   (how many local notifications are pending on the phone: a bare number 0-999 as a string, at most once an hour; never an id, title or pet; recorded as the histogram `pawpi_client_pending_alarms{platform,app_version}`)
+- nudge_check { daily_before, daily_after, same_pending, same_shown, result }   (the daily "come back" nudge check on the phone, at most once an hour: bare numbers 0-999 as strings and `result` in `ok|list_failed|shown_failed`. `daily_before`/`daily_after` = daily nudges pending before / after the app removed extra copies; `same_pending`/`same_shown` = the largest group of REPEATING notifications with identical text, pending / already shown. Only repeating notifications are counted, so ordinary reminders never mix in. Never an id, title, text or pet. Recorded as `pawpi_client_nudge_checks_total{outcome,app_version}` with outcome `clean|cleaned|stuck|shown_twice|shown_failed|list_failed`; the numbers stay in the Loki line.)
 - opt_out {}   (sent once, then everything stops)
 Buckets for durations: <100, <300, <1000, <3000, <10000, >=10000 ms.
 

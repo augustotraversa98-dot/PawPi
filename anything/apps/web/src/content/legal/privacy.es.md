@@ -1,4 +1,4 @@
-**Última actualización:** 27 de noviembre de 2026
+**Última actualización:** 1 de diciembre de 2026
 
 Esta Política de Privacidad explica cómo Tanquetats 2022 ("PawPi", "nosotros") recopila, usa y
 comparte información cuando usás la aplicación móvil PawPi y los servicios relacionados (el
@@ -143,6 +143,8 @@ cuenta**.
   servidores funcionó o falló;
 - el tipo de error técnico cuando algo falla (por ejemplo, "error de red") y la pantalla donde
   ocurrió, nunca el mensaje del error ni lo que estabas haciendo;
+- cuántas notificaciones de recordatorio están programadas o visibles en tu teléfono, cuántas repiten
+  el mismo texto y si la app pudo leer esa lista, solo como números y nunca el texto;
 - la versión de la app, la versión principal de tu sistema operativo, tu plataforma (iOS o Android) y
   el idioma configurado (por ejemplo, "es-AR").
 

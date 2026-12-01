@@ -45,12 +45,16 @@ Declared in App Store Connect as **"Data Not Linked to You"** and **not used to 
 |---|---|---|
 | **Usage Data** | **Product Interaction** | Screen views (route template, never a URL with ids), taps on registered controls, feature and funnel usage |
 | **Diagnostics** | **Performance Data** | Startup, screen-ready and API-latency buckets |
-| **Diagnostics** | **Other Diagnostic Data** | App/OS version, platform, language, API status classes, navigation anomalies, client error class names (no message or stack) |
+| **Diagnostics** | **Other Diagnostic Data** | App/OS version, platform, language, API status classes, navigation anomalies, client error class names (no message or stack), and counts of reminder notifications on the phone (how many are pending, how many repeat the same text; numbers only, never the text) |
 
 - **Identifiers is NOT ticked for telemetry.** The random `install_id` is app-generated, kept in the secure
   store, never tied to the account or any device identifier, and not shared with third parties. If Apple
   review pushes back, the conservative alternative is to also tick **Identifiers → Device ID** (not linked,
   not tracking, purpose Analytics).
+- **Notification counts (added 2026-12-01; the pending-reminder count has been sent since build 33):** `reminder_alarms` and
+  `nudge_check` send bare numbers about the phone's own scheduled notifications. They are app diagnostics, so they fall under the
+  already declared **Other Diagnostic Data** (not linked, Analytics): **no new data type, no label change.** The wording of
+  privacy policy §5 ("What we collect") gained one bullet for them on 2026-12-01 (see `docs/legal/TEMP-company-identity-revert.md`).
 - **Other Diagnostic Data includes client errors:** the app reports JS client errors by **error class name
   only** (no message, no stack). No native crash logs and no crash-reporting SDK are used, which is why
   **Crash Data is not declared**.

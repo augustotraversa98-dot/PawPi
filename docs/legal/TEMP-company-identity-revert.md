@@ -14,7 +14,7 @@
 
 | Document | Old "Last updated" (EN) | Old "Last updated" (ES) | New |
 |---|---|---|---|
-| Privacy Policy (web + `docs/legal` copy) | November 26, 2026 | 26 de noviembre de 2026 | 2026-11-27 |
+| Privacy Policy (web + `docs/legal` copy) | November 26, 2026 | 26 de noviembre de 2026 | 2026-11-27, then 2026-12-01 (see "Later change") |
 | Terms of Service (web + `docs/legal` copy) | November 25, 2026 | 25 de noviembre de 2026 | 2026-11-27 |
 | EULA (web only) | 2026-08-16 | 16-08-2026 | 2026-11-27 (ES: 27-11-2026) |
 | Support (web, `support.md`, `support.html`) | no date line | no date line | no date line |
@@ -22,14 +22,52 @@
 | Constant (`anything/apps/web/src/constants/legal.js`) | Old | New |
 |---|---|---|
 | `TERMS_VERSION` | `2026-11-25` | `2026-11-27` |
-| `PRIVACY_VERSION` | `2026-11-25` | `2026-11-27` |
+| `PRIVACY_VERSION` | `2026-11-25` | `2026-11-27`, then `2026-12-01` (see "Later change") |
 
 Before this change the Privacy Policy date (November 26) was already one day later than `PRIVACY_VERSION` (`2026-11-25`).
+
+## Later change on 2026-12-01 (not part of the temporary identity; it STAYS after a revert)
+
+A bullet was added to Privacy §5 "What we collect" (EN and ES, in both the served copy and `docs/legal`), because the app
+sends anonymous counts of reminder notifications (the pending-reminder count and the daily-nudge check). The Privacy
+"Last updated" date and `PRIVACY_VERSION` moved forward with it:
+
+| What | Value after this change |
+|---|---|
+| Privacy "Last updated" (EN, web + `docs/legal`) | `**Last updated:** December 1, 2026` |
+| Privacy "Última actualización" (ES, web + `docs/legal`) | `**Última actualización:** 1 de diciembre de 2026` |
+| `PRIVACY_VERSION` | `2026-12-01` |
+| `TERMS_VERSION` | `2026-11-27` (unchanged) |
+
+Added bullet, EN (Privacy §5, after the "type of technical error" bullet):
+
+```text
+- how many reminder notifications are waiting or showing on your phone, how many of them repeat the
+  same text, and whether the app could read that list, as numbers only and never the text itself;
+```
+
+Added bullet, ES (Privacy §5, after the "tipo de error técnico" bullet):
+
+```text
+- cuántas notificaciones de recordatorio están programadas o visibles en tu teléfono, cuántas repiten
+  el mismo texto y si la app pudo leer esa lista, solo como números y nunca el texto;
+```
+
+What this means for a revert:
+
+- **Keep the bullet.** It is not part of the temporary identity. Do not delete it in option 2 step 2; it has no `A` row.
+- **Consent rows:** rows in `legal_consents` stamped `2026-12-01` mean "accepted the temporary identity text and the
+  notification-counts bullet". Move forward from here: the revert date must be later than `2026-12-01`, and neither
+  `2026-11-27` nor `2026-12-01` may be reused for the restored text.
+- **Option 1 will conflict.** `git revert` of the squash commit touches the Privacy "Last updated" lines and the
+  `PRIVACY_VERSION` line that this change edited again. Use option 2.
+- The test `anything/apps/web/src/app/legal-notificationCounts.test.js` pins the date, version and bullet. At a revert, change
+  its date and version lines to the revert day (it must keep checking the bullet).
 
 ## How to revert
 
 The consent versions must move **forward** on a revert. Rows in `legal_consents` stamped `2026-11-27` mean "accepted the
-temporary text", so never reuse an old version string or `2026-11-27` for the restored text.
+temporary text", so never reuse an old version string, `2026-11-27` or `2026-12-01` for the restored text.
 
 ### Option 1 — `git revert` the squash commit (preferred while no later change touched these files)
 
@@ -41,7 +79,7 @@ temporary text", so never reuse an old version string or `2026-11-27` for the re
    `anything/apps/web/src/content/legal/` **and** `docs/legal/`) and of the EULA (EN and ES, web only) to the day of the
    revert, and set `TERMS_VERSION` and `PRIVACY_VERSION` to that same date.
 5. Run `npm test` in `anything/apps/web`, open a PR, merge on green. Merging deploys to Railway.
-6. If step 3 conflicts because a later change edited the same files, use option 2.
+6. If step 3 conflicts because a later change edited the same files, use option 2. It will: see "Later change on 2026-12-01".
 
 ### Option 2 — restore by hand
 
@@ -67,16 +105,16 @@ Open `/privacy`, `/terms`, `/eula` and `/support` (add `?lang=en` for English) a
 
 | ID | File | Lang | What | Exact old string | Exact new string |
 |---|---|---|---|---|---|
-| E1 | `anything/apps/web/src/content/legal/privacy.en.md` | EN | Last updated | `**Last updated:** November 26, 2026` | `**Last updated:** November 27, 2026` |
-| E1 | `docs/legal/privacy-policy.md` | EN | Last updated | `**Last updated:** November 26, 2026` | `**Last updated:** November 27, 2026` |
+| E1 | `anything/apps/web/src/content/legal/privacy.en.md` | EN | Last updated | `**Last updated:** November 26, 2026` | `**Last updated:** December 1, 2026` |
+| E1 | `docs/legal/privacy-policy.md` | EN | Last updated | `**Last updated:** November 26, 2026` | `**Last updated:** December 1, 2026` |
 | E2 | `anything/apps/web/src/content/legal/privacy.en.md` | EN | Privacy intro | `This Privacy Policy explains how Augusto Traversa ("PawPi," "we," "us") collects, uses, and` | `This Privacy Policy explains how Tanquetats 2022 ("PawPi," "we," "us") collects, uses, and` |
 | E2 | `docs/legal/privacy-policy.md` | EN | Privacy intro | `This Privacy Policy explains how Augusto Traversa ("PawPi," "we," "us") collects, uses, and` | `This Privacy Policy explains how Tanquetats 2022 ("PawPi," "we," "us") collects, uses, and` |
 | E3 | `anything/apps/web/src/content/legal/privacy.en.md` | EN | Privacy §1 controller block | `- **Augusto Traversa**`<br>`- Matacos y Alborada S/N`<br>`- Contact: **support@pawpi.info**` | `- **Tanquetats 2022**`<br>`- NIF/CIF: B10579803`<br>`- Calle Torrente 18 26, 46014 Valencia, Spain`<br>`- Contact: **support@pawpi.info**` |
 | E3 | `docs/legal/privacy-policy.md` | EN | Privacy §1 controller block | `- **Augusto Traversa**`<br>`- Matacos y Alborada S/N`<br>`- Contact: **support@pawpi.info**` | `- **Tanquetats 2022**`<br>`- NIF/CIF: B10579803`<br>`- Calle Torrente 18 26, 46014 Valencia, Spain`<br>`- Contact: **support@pawpi.info**` |
 | E4 | `anything/apps/web/src/content/legal/privacy.en.md` | EN | Privacy §16 contact | `Questions about this Policy or your data: **support@pawpi.info**, Augusto Traversa,`<br>`Matacos y Alborada S/N.` | `Questions about this Policy or your data: **support@pawpi.info**, Tanquetats 2022,`<br>`Calle Torrente 18 26, 46014 Valencia, Spain.` |
 | E4 | `docs/legal/privacy-policy.md` | EN | Privacy §16 contact | `Questions about this Policy or your data: **support@pawpi.info**, Augusto Traversa,`<br>`Matacos y Alborada S/N.` | `Questions about this Policy or your data: **support@pawpi.info**, Tanquetats 2022,`<br>`Calle Torrente 18 26, 46014 Valencia, Spain.` |
-| E5 | `anything/apps/web/src/content/legal/privacy.es.md` | ES | Last updated | `**Última actualización:** 26 de noviembre de 2026` | `**Última actualización:** 27 de noviembre de 2026` |
-| E5 | `docs/legal/privacy-policy.es.md` | ES | Last updated | `**Última actualización:** 26 de noviembre de 2026` | `**Última actualización:** 27 de noviembre de 2026` |
+| E5 | `anything/apps/web/src/content/legal/privacy.es.md` | ES | Last updated | `**Última actualización:** 26 de noviembre de 2026` | `**Última actualización:** 1 de diciembre de 2026` |
+| E5 | `docs/legal/privacy-policy.es.md` | ES | Last updated | `**Última actualización:** 26 de noviembre de 2026` | `**Última actualización:** 1 de diciembre de 2026` |
 | E6 | `anything/apps/web/src/content/legal/privacy.es.md` | ES | Privacy intro | `Esta Política de Privacidad explica cómo Augusto Traversa ("PawPi", "nosotros") recopila, usa y` | `Esta Política de Privacidad explica cómo Tanquetats 2022 ("PawPi", "nosotros") recopila, usa y` |
 | E6 | `docs/legal/privacy-policy.es.md` | ES | Privacy intro | `Esta Política de Privacidad explica cómo Augusto Traversa ("PawPi", "nosotros") recopila, usa y` | `Esta Política de Privacidad explica cómo Tanquetats 2022 ("PawPi", "nosotros") recopila, usa y` |
 | E7 | `anything/apps/web/src/content/legal/privacy.es.md` | ES | Privacy §1 controller block | `- **Augusto Traversa**`<br>`- Matacos y Alborada S/N`<br>`- Contacto: **support@pawpi.info**` | `- **Tanquetats 2022**`<br>`- NIF/CIF: B10579803`<br>`- Calle Torrente 18 26, 46014 Valencia, Spain`<br>`- Contacto: **support@pawpi.info**` |
@@ -105,7 +143,7 @@ Open `/privacy`, `/terms`, `/eula` and `/support` (add `?lang=en` for English) a
 | E19 | `docs/legal/support.html` | EN | Support footer identity line | `<p>PawPi — Augusto Traversa, Matacos y Alborada S/N · support@pawpi.info</p>` | `<p>PawPi — Tanquetats 2022, NIF/CIF B10579803, Calle Torrente 18 26, 46014 Valencia, Spain · support@pawpi.info</p>` |
 | E20 | `anything/apps/web/src/components/brand/SiteFooter.jsx` | EN + ES (one string) | Site footer copyright line | `© 2026 PawPi · Augusto Traversa` | `© 2026 PawPi · Tanquetats 2022` |
 | E21 | `anything/apps/web/src/constants/legal.js` | n/a | TERMS_VERSION | `export const TERMS_VERSION = process.env.NEXT_PUBLIC_TERMS_VERSION \|\| "2026-11-25";` | `export const TERMS_VERSION = process.env.NEXT_PUBLIC_TERMS_VERSION \|\| "2026-11-27";` |
-| E22 | `anything/apps/web/src/constants/legal.js` | n/a | PRIVACY_VERSION | `export const PRIVACY_VERSION = process.env.NEXT_PUBLIC_PRIVACY_VERSION \|\| "2026-11-25";` | `export const PRIVACY_VERSION = process.env.NEXT_PUBLIC_PRIVACY_VERSION \|\| "2026-11-27";` |
+| E22 | `anything/apps/web/src/constants/legal.js` | n/a | PRIVACY_VERSION | `export const PRIVACY_VERSION = process.env.NEXT_PUBLIC_PRIVACY_VERSION \|\| "2026-11-25";` | `export const PRIVACY_VERSION = process.env.NEXT_PUBLIC_PRIVACY_VERSION \|\| "2026-12-01";` |
 | E23 | `anything/apps/web/src/app/publicPagesContent.test.jsx` | EN + ES (one assertion) | Existing footer test | `expect(footer.getByText(/© 2026 PawPi · Augusto Traversa/)).toBeInTheDocument();` | `expect(footer.getByText(/© 2026 PawPi · Tanquetats 2022/)).toBeInTheDocument();` |
 | E24 | `anything/apps/web/src/content/legal/eula.en.md` | EN | EULA last updated | `> Last updated: 2026-08-16. Contact: support@pawpi.info.` | `> Last updated: 2026-11-27. Contact: support@pawpi.info.` |
 | E25 | `anything/apps/web/src/content/legal/eula.en.md` | EN | EULA header governing law | `> Governing law: Argentina. This EULA supplements the PawPi Terms of Service and Privacy Policy.` | `> Governing law: Spain. This EULA supplements the PawPi Terms of Service and Privacy Policy.` |
