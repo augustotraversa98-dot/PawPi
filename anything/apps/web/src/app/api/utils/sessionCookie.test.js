@@ -18,6 +18,11 @@ describe('expiredSessionCookies', () => {
 });
 
 describe('resolveSessionCookieSameSite', () => {
+  it('is always Lax on the admin console host, flag or no flag', () => {
+    expect(resolve({ useSecure: true, adminHost: true, env: {} })).toBe('lax');
+    expect(resolve({ useSecure: true, adminHost: true, env: { AUTH_COOKIE_SAMESITE: 'none' } })).toBe('lax');
+    expect(resolve({ useSecure: true, adminHost: false, env: {} })).toBe('none');
+  });
   it('keeps SameSite=None on https unless the flag is set to lax', () => {
     expect(resolve({ useSecure: true, env: {} })).toBe('none');
     expect(resolve({ useSecure: true, env: { AUTH_COOKIE_SAMESITE: '' } })).toBe('none');

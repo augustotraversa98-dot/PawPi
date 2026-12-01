@@ -11,7 +11,8 @@ import { cors } from 'hono/cors';
 import { bodyLimit } from 'hono/body-limit';
 import { requestId } from 'hono/request-id';
 import { createHonoServer } from 'react-router-hono-server/node';
-import { securityHeaders } from '../src/app/api/utils/securityHeaders.js';
+import { hostAwareSecurityHeaders } from '../src/app/api/utils/securityHeaders.js';
+import { adminHostGate, isAdminHostRequest } from '../src/app/api/utils/adminHost.js';
 import { endSessionOnProviderSignIn, resolveSessionCookieSameSite } from '../src/app/api/utils/sessionCookie.js';
 import { originGuard } from '../src/app/api/utils/originGuard.js';
 import { apiNotFound } from '../src/app/api/utils/apiNotFound.js';
@@ -136,7 +137,12 @@ app.use(contextStorage());
 // AUDIT A-28 — baseline security headers (HSTS, X-Frame-Options, nosniff,
 // Referrer-Policy, CSP) on every response. CORS is configured separately below.
 // Must stay after contextStorage(): inline scripts read the CSP nonce through it.
-app.use('*', securityHeaders({ dev: import.meta.env.DEV }));
+app.use('*', hostAwareSecurityHeaders({ dev: import.meta.env.DEV }));
+
+// The admin console lives on its own host (ADMIN_CONSOLE_HOST): the public host answers 404 for every admin route and the
+// admin host serves nothing else (src/app/api/utils/adminHost.js). A no-op while ADMIN_CONSOLE_HOST is unset. Right after
+// the security headers so its 404s and redirects carry them, and before every route, static file and auth handler.
+app.use('*', adminHostGate());
 
 // Scanner probes (/.env, /Dockerfile, /docker-compose.yml, /core/.env, /wp-*, *.php, *.sql, *.bak, trailing ~)
 // get a plain 404 here instead of falling through to the React Router catch-all (HTTP 200 + app HTML). Runs
@@ -303,16 +309,22 @@ if (process.env.AUTH_SECRET) {
         const useSecure =
           (c.env.AUTH_URL ?? '').startsWith('https') ||
           c.req.header('x-forwarded-proto') === 'https';
+        // The admin console host never needs a cross-site cookie (no mobile WebView): its cookies are always Lax. None of
+        // these cookies sets a Domain, so each host keeps its own: signing in on the admin host puts no cookie on www.
+        const onAdminHost = isAdminHostRequest(c.req.header('host'));
         const options = {
           secure: useSecure,
-          sameSite: useSecure ? ('none' as const) : ('lax' as const),
+          sameSite: useSecure && !onAdminHost ? ('none' as const) : ('lax' as const),
         };
         return {
           csrfToken: { options },
           // Opt-in SameSite=Lax for the session cookie only (AUTH_COOKIE_SAMESITE=lax): see sessionCookie.js.
           sessionToken: {
             // process.env, not c.env: under the Node server c.env holds the request bindings, not the environment.
-            options: { ...options, sameSite: resolveSessionCookieSameSite({ useSecure, env: process.env }) },
+            options: {
+              ...options,
+              sameSite: resolveSessionCookieSameSite({ useSecure, adminHost: onAdminHost, env: process.env }),
+            },
           },
           callbackUrl: { options },
         };

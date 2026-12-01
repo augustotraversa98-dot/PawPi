@@ -1,0 +1,160 @@
+// The admin console runs on its own host (ADMIN_CONSOLE_HOST, e.g. admin-console.pawpi.info), apart from the public
+// website. This module is the gate that keeps the two apart.
+//
+//   ADMIN_CONSOLE_HOST  the bare host (a scheme or path is tolerated and dropped). UNSET = the gate is OFF and the
+//                       server behaves exactly as before: that is how the admin routes keep working while the new host is
+//                       still being set up, and how to switch back if it misbehaves.
+//   ADMIN_CONSOLE_URL   the origin used in links (alert emails). Defaults to https://<ADMIN_CONSOLE_HOST>.
+//
+// With the gate on:
+//   - the public host answers 404 for every admin route: /admin and /admin/*, /api/admin and /api/admin/*, and the console
+//     pages (ADMIN_PAGE_PATHS). Not 403, not a redirect: to a visitor the routes simply do not exist.
+//   - the admin host serves ONLY the console: its pages, /api/admin/*, the Auth.js endpoints and sign-in page needed to log
+//     in, and the static files the pages load. Everything else is a 404. Every response from it is noindex and no-store.
+//
+// The host is the Host header, and only that. X-Forwarded-Host is a header any client can send, so it never decides
+// whether a request is on the admin host. Nothing here is the access check: every admin route still requires a session whose
+// owner passes app_is_admin(). The gate keeps the console off the public site, out of search results and under its own
+// strict CSP, with its own host-only session cookie.
+
+export const ADMIN_PAGE_PATHS = ['/moderation', '/business-requests'];
+
+// Where a request lands on the admin host when it asks for "/".
+export const ADMIN_HOME_PATH = '/moderation';
+
+export const ADMIN_ROBOTS_TAG = 'noindex, nofollow, noarchive, nosnippet';
+export const ADMIN_ROBOTS_TXT = 'User-agent: *\nDisallow: /\n';
+export const NOT_FOUND_TEXT = 'Not Found';
+
+// What the admin host needs to let an admin sign in with email and password, and nothing else of the public site.
+const AUTH_ACTIONS = 'csrf|session|providers|signin|callback|signout|error';
+const ADMIN_HOST_AUTH_PATH = new RegExp(`^/api/auth/(?:${AUTH_ACTIONS})(?:/[^/]+)?$`);
+const ADMIN_HOST_SIGNIN_PAGES = new Set(['/account/signin', '/account/logout']);
+// Built files the pages load. `/__manifest` is React Router's route-discovery request.
+const ADMIN_HOST_STATIC_PREFIXES = ['/assets/', '/fonts/', '/images/'];
+const ADMIN_HOST_STATIC_FILES = new Set(['/favicon.png', '/favicon.ico', '/__manifest']);
+
+// "host[:port]", lower case, no scheme/path, no trailing dot. '' when there is nothing usable.
+function cleanHost(value) {
+  let host = String(value ?? '').trim().toLowerCase();
+  if (!host) return '';
+  host = host.replace(/^[a-z][a-z0-9+.-]*:\/\//, '').split(/[/?#]/)[0];
+  return host.replace(/\.(?=$|:)/, '');
+}
+
+export function adminHostFromEnv(env = process.env) {
+  return cleanHost(env.ADMIN_CONSOLE_HOST);
+}
+
+const isLocalHost = (host) => /^(?:localhost|127\.0\.0\.1|\[::1\]|[^:]+\.localhost)(?::\d+)?$/.test(host);
+
+// The origin of the console, for links in emails; '' while no admin host is configured.
+export function adminConsoleUrl(env = process.env) {
+  const configured = String(env.ADMIN_CONSOLE_URL ?? '').trim().replace(/\/+$/, '');
+  if (configured) return configured;
+  const host = adminHostFromEnv(env);
+  if (!host) return '';
+  return `${isLocalHost(host) ? 'http' : 'https'}://${host}`;
+}
+
+// True only when the gate is on AND the request's Host header is the admin host.
+export function isAdminHostRequest(hostHeader, env = process.env) {
+  const admin = adminHostFromEnv(env);
+  if (!admin) return false;
+  return cleanHost(hostHeader) === admin;
+}
+
+// The path as the router will see it, reduced to one comparable shape: percent-escapes decoded, dot segments resolved,
+// repeated slashes collapsed, lower case (the router ignores case), no trailing slash, and without the ".data" suffix
+// of React Router's data requests. Only ever used to classify a request, never to build a URL.
+export function normalizeRequestPath(rawPath) {
+  let path = String(rawPath ?? '');
+  for (let i = 0; i < 2; i += 1) {
+    try {
+      const decoded = decodeURIComponent(path);
+      if (decoded === path) break;
+      path = decoded;
+    } catch {
+      break; // malformed escape: judge the text as it is
+    }
+  }
+  const out = [];
+  for (const segment of path.toLowerCase().split('/')) {
+    if (segment === '' || segment === '.') continue;
+    if (segment === '..') out.pop();
+    else out.push(segment);
+  }
+  const joined = `/${out.join('/')}`;
+  return joined.replace(/\.data$/, '') || '/';
+}
+
+// Routes that exist only on the admin host. `path` may be raw; it is normalised here.
+export function isAdminPath(path) {
+  const p = normalizeRequestPath(path);
+  return (
+    p === '/admin' ||
+    p.startsWith('/admin/') ||
+    p === '/api/admin' ||
+    p.startsWith('/api/admin/') ||
+    ADMIN_PAGE_PATHS.includes(p)
+  );
+}
+
+// Everything the admin host answers. `path` may be raw.
+export function isAdminHostAllowedPath(path) {
+  const p = normalizeRequestPath(path);
+  if (p === '/api/admin' || p.startsWith('/api/admin/')) return true;
+  if (ADMIN_PAGE_PATHS.includes(p)) return true;
+  if (ADMIN_HOST_AUTH_PATH.test(p)) return true;
+  if (ADMIN_HOST_SIGNIN_PAGES.has(p)) return true;
+  if (ADMIN_HOST_STATIC_FILES.has(p)) return true;
+  return ADMIN_HOST_STATIC_PREFIXES.some((prefix) => p.startsWith(prefix));
+}
+
+// The same fixed bodies the rest of the server uses for an unknown route (apiNotFound.js and probePaths.js).
+function notFound(c, path) {
+  const p = normalizeRequestPath(path);
+  if (p === '/api' || p.startsWith('/api/')) return c.json({ error: 'not_found' }, 404);
+  return c.text(NOT_FOUND_TEXT, 404);
+}
+
+function markAdminResponse(response) {
+  try {
+    response.headers.set('X-Robots-Tag', ADMIN_ROBOTS_TAG);
+    // Hashed build files keep the caching the static handler gave them; everything else is private to the admin.
+    if (!response.headers.has('Cache-Control')) response.headers.set('Cache-Control', 'no-store');
+  } catch {
+    // an immutable response: leave it as it is rather than fail the request
+  }
+}
+
+// Hono middleware. Register it right after the security headers and before every route, static file and auth handler.
+export function adminHostGate({ env = process.env } = {}) {
+  return async (c, next) => {
+    const admin = adminHostFromEnv(env);
+    if (!admin) return next();
+
+    const path = c.req.path;
+    const onAdminHost = isAdminHostRequest(c.req.header('host'), env);
+
+    if (!onAdminHost) {
+      return isAdminPath(path) ? notFound(c, path) : next();
+    }
+
+    const p = normalizeRequestPath(path);
+    let res;
+    if (p === '/') {
+      res = c.redirect(ADMIN_HOME_PATH, 302);
+    } else if (p === '/robots.txt') {
+      res = c.text(ADMIN_ROBOTS_TXT, 200);
+    } else if (!isAdminHostAllowedPath(path)) {
+      res = notFound(c, path);
+    }
+    if (res) {
+      markAdminResponse(res);
+      return res;
+    }
+    await next();
+    markAdminResponse(c.res);
+  };
+}
