@@ -38,6 +38,7 @@ Record**. You can add, edit, or remove records there.
 Go to **Settings → Delete account**. This permanently removes your account and the data
 you own (your profile, pets, and associated records), subject to limited legal retention.
 Deleting your account is different from logging out.
+Without the app, email **support@pawpi.info** from your account's email address; what is deleted and what is kept is listed at https://www.pawpi.info/support#delete-account.
 For dogs that others shared with you, you can choose to delete the posts you published about them.
 Health logs and vet-record entries you added are part of that dog's care history: they stay with its
 owner, no longer linked to you and shown as "Former member". If you delete your account and you had
