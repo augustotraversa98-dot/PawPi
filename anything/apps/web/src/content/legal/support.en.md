@@ -26,7 +26,8 @@ confirm it. We will respond within the time the applicable law requires.
 **What is deleted:** your account and sign-in, your profile, the dogs you own and everything
 recorded about them (health logs, reminders and Vet Record entries, including the list of documents
 and photos saved there), your posts, comments and reactions, your notifications and push tokens, and
-your orders and payment records in our database.
+your orders and payment records in our database. The photos, videos and documents you uploaded for that
+data are erased from our file storage right after, except files that something kept still uses (below).
 
 **What is kept:**
 
@@ -43,9 +44,11 @@ your orders and payment records in our database.
   Backups are rotated on a routine schedule.
 - Documents you uploaded to the Vet Record and that were already read by Anthropic (see the
   [Privacy Policy](/privacy)) are kept by Anthropic for a limited period under its own retention policy.
-- The photo and document files you uploaded stop showing in PawPi once your account is deleted, but
-  the stored files are not yet erased automatically. If you want them erased, ask for it in your
-  email to **support@pawpi.info**.
+- Uploaded files that something kept still uses stay with it: for example the photo on a post you
+  made about a dog someone shared with you (kept as "Former member"), or a photo you added to a
+  sighting on another person's lost-dog report. Copies that a phone or browser already showed can stay
+  in that device's own cache until it clears them. If you think a file of yours was left behind,
+  write to **support@pawpi.info**.
 
 ## Getting started
 

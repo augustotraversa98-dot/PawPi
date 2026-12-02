@@ -273,9 +273,14 @@ to what the app collects updates the Apple table, this table, and privacy policy
 
 **Account deletion facts behind the URL** (`DELETE /api/account` → `delete_my_account()` / `app_delete_my_account()`,
 migrations `0062`, `0142`): the account, profile, owned dogs and everything on them, posts, comments, reactions,
-notifications, push tokens, orders and payment records are deleted. **Uploaded files in Supabase Storage are not
-erased automatically** (no storage clean-up runs on deletion); `/support#delete-account` says so and offers erasure
-by email.
+notifications, push tokens, orders and payment records are deleted. **Uploaded files are erased from Supabase Storage
+too** (since PR #903 + migration `0165`, applied 2026-12-02): after the delete commits, the API erases every file the
+deleted rows referenced, plus each deleted dog's private folder `media-private/pets/<id>/`, except files a SURVIVING row
+still uses (checked by `app_media_refs_in_use()`): a member's post kept as "Former member", a sighting on another owner's
+lost-dog report, a business's own records. Fail-safe: if that check is unavailable, nothing is erased. Not covered:
+public uploads never saved to any row (no owner can be attributed), and accounts deleted before 2026-12-02. Copies
+already cached on a device can remain there (public uploads carry `max-age=31536000`); the Supabase Smart CDN drops a
+deleted file within about 60 s.
 
 **Families:** the Play target audience is set to adults, so the Families policy does not apply. The terms and the
 privacy policy currently say the minimum age is **16**; aligning that is an open owner decision.
