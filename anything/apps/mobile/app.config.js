@@ -25,7 +25,8 @@ const ANDROID_BLOCKED_PERMISSIONS = [
 ];
 
 // Small status-bar icon for notifications: flat cream paw mark on transparent (Android only uses
-// the alpha channel). Derived from the approved adaptive icon — see assets/images/.
+// the alpha channel). Rendered from pawpi-brand-kit/logo/pawpi-paws-cream.svg by
+// scripts/render-notification-icon.js (`npm run icon:notification`, macOS) — never redraw it.
 const NOTIFICATION_ICON = "./assets/images/notification-icon.png";
 const BRAND_CORAL = "#FF6F61";
 
