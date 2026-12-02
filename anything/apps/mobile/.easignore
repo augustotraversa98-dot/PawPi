@@ -39,3 +39,8 @@ app-example
 
 caches/
 public/
+
+# Play / Firebase credentials — never upload to EAS from disk (use EAS file env vars)
+google-service-account*.json
+google-services.json
+*.keystore

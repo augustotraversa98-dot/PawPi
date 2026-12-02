@@ -1214,6 +1214,11 @@
     "addressPlaceholder": "Enter an address",
     "addressNotFound": "Couldn't find that address"
   },
+  "mapFallback": {
+    "unavailable": "The in-app map isn't available on this device yet.",
+    "openInMaps": "Open in Maps",
+    "addressOrLocation": "Enter an address or use your location"
+  },
   "transport": {
     "trackTitle": "Live trip",
     "completedTitle": "Trip summary",

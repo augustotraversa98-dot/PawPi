@@ -1214,6 +1214,11 @@
     "addressPlaceholder": "Escribí una dirección",
     "addressNotFound": "No se encontró esa dirección"
   },
+  "mapFallback": {
+    "unavailable": "El mapa dentro de la app todavía no está disponible en este dispositivo.",
+    "openInMaps": "Abrir en Mapas",
+    "addressOrLocation": "Escribí una dirección o usá tu ubicación"
+  },
   "transport": {
     "trackTitle": "Viaje en vivo",
     "completedTitle": "Resumen del viaje",

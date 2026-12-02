@@ -1,0 +1,62 @@
+// Guards the Android layer in app.config.js: it must never disturb iOS settings and must keep
+// secrets out of git (they only arrive through EAS env vars).
+
+const base = require("./app.json").expo;
+
+function build(env = {}) {
+  const saved = { ...process.env };
+  delete process.env.GOOGLE_SERVICES_JSON;
+  delete process.env.GOOGLE_MAPS_ANDROID_API_KEY;
+  Object.assign(process.env, env);
+  jest.resetModules();
+  try {
+    return require("./app.config.js")({ config: JSON.parse(JSON.stringify(base)) });
+  } finally {
+    process.env = saved;
+  }
+}
+
+describe("app.config.js", () => {
+  it("leaves iOS and shared config untouched", () => {
+    const cfg = build();
+    expect(cfg.ios).toEqual(base.ios);
+    expect(cfg.scheme).toBe("pawpi");
+    expect(cfg.android.package).toBe("com.pawpi.app");
+    expect(cfg.android.adaptiveIcon).toEqual(base.android.adaptiveIcon);
+  });
+
+  it("blocks permissions PawPi never uses but keeps the ones it does", () => {
+    const cfg = build();
+    for (const p of [
+      "android.permission.READ_CONTACTS",
+      "android.permission.WRITE_CONTACTS",
+      "android.permission.SYSTEM_ALERT_WINDOW",
+      "android.permission.READ_MEDIA_IMAGES",
+      "android.permission.READ_MEDIA_VIDEO",
+    ]) {
+      expect(cfg.android.blockedPermissions).toContain(p);
+    }
+    // Things the app really uses must never be blocked.
+    for (const used of ["CAMERA", "RECORD_AUDIO", "ACCESS_FINE_LOCATION", "READ_CALENDAR", "WRITE_CALENDAR", "POST_NOTIFICATIONS", "READ_EXTERNAL_STORAGE"]) {
+      expect(cfg.android.blockedPermissions).not.toContain(`android.permission.${used}`);
+    }
+    expect(cfg.android.permissions).toEqual(base.android.permissions);
+  });
+
+  it("gives expo-notifications the brand small icon + coral accent", () => {
+    const cfg = build();
+    const entry = cfg.plugins.find((p) => Array.isArray(p) && p[0] === "expo-notifications");
+    expect(entry[1]).toMatchObject({ icon: "./assets/images/notification-icon.png", color: "#FF6F61" });
+    expect(cfg.plugins.filter((p) => (Array.isArray(p) ? p[0] : p) === "expo-notifications")).toHaveLength(1);
+  });
+
+  it("adds the Firebase file and Maps key only when EAS provides them", () => {
+    const none = build();
+    expect(none.android.googleServicesFile).toBeUndefined();
+    expect(none.android.config).toBeUndefined();
+
+    const withEnv = build({ GOOGLE_SERVICES_JSON: "/eas/google-services.json", GOOGLE_MAPS_ANDROID_API_KEY: "k" });
+    expect(withEnv.android.googleServicesFile).toBe("/eas/google-services.json");
+    expect(withEnv.android.config.googleMaps.apiKey).toBe("k");
+  });
+});
