@@ -380,7 +380,10 @@ vendors we engage under contract to use your data for their own purposes.
 We keep your information for as long as your account is active or as needed to provide the Service.
 You can delete individual content within the app at any time (posts, comments, logs, pets). When you
 delete your **account**, we remove the account and the data you own (your profile, pets, and the
-records associated with them, including your orders and payment records in our database). Deleting
+records associated with them, including your orders and payment records in our database). The photos,
+videos and documents you uploaded for that data are erased from our file storage too, except files that
+information we keep still uses (see below); copies a device already showed can stay in that device's cache.
+Deleting
 your account does not remove records that belong to someone else or to a separate business: for
 example, a provider's own record of a past appointment stays with that provider (no longer linked to
 your account), and a business you created is a separate listing that deleting your personal account
@@ -438,7 +441,8 @@ Area; where the GDPR requires it, we use appropriate safeguards for those transf
 ## 11. Deleting your account
 
 You can permanently delete your account from **Settings → Delete account**. This irreversibly removes
-your account and the data you own (your profile, pets, and the records associated with them), subject
+your account and the data you own (your profile, pets, the records associated with them, and the files
+you uploaded for them), subject
 to the limited legal retention described in Section 9. This is separate from logging out or resetting
 local app data.
 

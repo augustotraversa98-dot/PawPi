@@ -26,7 +26,9 @@ a confirmarlo. Responderemos dentro del plazo que exija la ley aplicable.
 **Qué se elimina:** tu cuenta y tu acceso, tu perfil, tus mascotas y todo lo registrado sobre ellas
 (registros de salud, recordatorios y entradas de la historia clínica, incluida la lista de documentos
 y fotos guardados ahí), tus publicaciones, comentarios y reacciones, tus notificaciones y tokens push,
-y tus pedidos y registros de pago en nuestra base de datos.
+y tus pedidos y registros de pago en nuestra base de datos. Las fotos, los videos y los documentos que
+subiste para esos datos también se borran de nuestro almacenamiento de archivos justo después, salvo los
+que todavía usa algo que se conserva (abajo).
 
 **Qué se conserva:**
 
@@ -45,9 +47,12 @@ y tus pedidos y registros de pago en nuestra base de datos.
 - Los documentos que subiste a la historia clínica y que Anthropic ya leyó (ver la
   [Política de Privacidad](/privacy)) quedan en Anthropic por un período limitado según su propia
   política de conservación.
-- Los archivos de fotos y documentos que subiste dejan de verse en PawPi cuando se elimina tu cuenta,
-  pero todavía no se borran automáticamente de nuestro almacenamiento. Si querés que los borremos,
-  pedilo en tu correo a **support@pawpi.info**.
+- Los archivos subidos que todavía usa algo que se conserva quedan con eso: por ejemplo, la foto de
+  una publicación que hiciste sobre un perro que otra persona compartió con vos (que queda como
+  "Ex integrante"), o una foto que agregaste a un avistamiento en el reporte de perro perdido de otra
+  persona. Las copias que un teléfono o un navegador ya mostró pueden quedar en la memoria de ese
+  dispositivo hasta que las borre. Si creés que quedó algún archivo tuyo, escribinos a
+  **support@pawpi.info**.
 
 ## Primeros pasos
 

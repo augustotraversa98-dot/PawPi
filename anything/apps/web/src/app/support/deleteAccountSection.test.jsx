@@ -28,16 +28,18 @@ describe("/support#delete-account", () => {
     expect(document.body.textContent).not.toContain("{#");
   });
 
-  for (const [lang, md, inApp] of [
-    ["en", supportEn, "Settings → Delete account"],
-    ["es", supportEs, "Configuración → Eliminar cuenta"],
+  for (const [lang, md, inApp, erased, kept] of [
+    ["en", supportEn, "Settings → Delete account", "erased from our file storage", "still uses stay with it"],
+    ["es", supportEs, "Configuración → Eliminar cuenta", "se borran de nuestro almacenamiento de archivos", "quedan con eso"],
   ]) {
-    it(`${lang}: offers the in-app path and the email path, and never says files are erased`, () => {
+    it(`${lang}: offers the in-app path and the email path, and says uploaded files are erased (except kept ones)`, () => {
       const body = md.slice(md.indexOf("{#delete-account}"), md.indexOf("\n## ", md.indexOf("{#delete-account}")));
       expect(body).toContain(inApp);
       expect(body).toContain("support@pawpi.info");
-      expect(body).not.toMatch(/files? (are|is|will be) (erased|deleted|removed)(?! automatically)/i);
-      expect(body).not.toMatch(/archivos? (se )?(borran|eliminan)(?! automáticamente)/i);
+      // Since #903 + migration 0165, account deletion erases the uploaded files no surviving row still uses.
+      expect(body).toContain(erased);
+      expect(body).toContain(kept);
+      expect(body).not.toMatch(/not yet erased|todavía no se borran/);
     });
   }
 });
