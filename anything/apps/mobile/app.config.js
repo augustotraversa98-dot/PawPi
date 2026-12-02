@@ -19,6 +19,9 @@ const ANDROID_BLOCKED_PERMISSIONS = [
   "android.permission.READ_MEDIA_VIDEO",
   "android.permission.READ_MEDIA_AUDIO",
   "android.permission.READ_MEDIA_VISUAL_USER_SELECTED",
+  // Advertising ID: no library declares it today (react-native-google-mobile-ads is excluded from autolinking), and
+  // the Play Console "Advertising ID" answer is "No" — block it so a future dependency cannot add it silently.
+  "com.google.android.gms.permission.AD_ID",
 ];
 
 // Small status-bar icon for notifications: flat cream paw mark on transparent (Android only uses

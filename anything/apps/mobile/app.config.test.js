@@ -33,6 +33,10 @@ describe("app.config.js", () => {
       "android.permission.SYSTEM_ALERT_WINDOW",
       "android.permission.READ_MEDIA_IMAGES",
       "android.permission.READ_MEDIA_VIDEO",
+      "android.permission.READ_MEDIA_AUDIO",
+      "android.permission.READ_MEDIA_VISUAL_USER_SELECTED",
+      "android.permission.ACTIVITY_RECOGNITION",
+      "com.google.android.gms.permission.AD_ID",
     ]) {
       expect(cfg.android.blockedPermissions).toContain(p);
     }
