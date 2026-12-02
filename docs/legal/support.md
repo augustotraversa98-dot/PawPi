@@ -16,7 +16,7 @@ The fastest way to reach us is by email. We read every message and aim to reply 
 ## Getting started
 
 - **Create an account** — open PawPi and sign up with your email, or use Sign in with
-  Apple or Google. You must be at least 16 to use PawPi.
+  Apple or Google. You must be at least 18 to use PawPi.
 - **Add your dog** — go to **More → My Dog** to create your dog's profile (name, breed,
   age, photo, and more). Your dog's information is linked across the app.
 - **Set up reminders** — open **More → Reminders & Routines** to create feeding, walk,

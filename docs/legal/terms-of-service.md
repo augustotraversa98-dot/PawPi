@@ -13,7 +13,7 @@ the Service, you agree to these Terms and to our [Privacy Policy](/privacy).
 
 ## 1. Eligibility and accounts
 
-You must be at least 16 to use PawPi. You are responsible for the
+You must be at least 18 to use PawPi. You are responsible for the
 accuracy of the information you provide, for keeping your login credentials secure, and for all
 activity under your account. Notify us promptly at **support@pawpi.info** if you suspect unauthorized use.
 
