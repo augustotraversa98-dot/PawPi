@@ -14,6 +14,7 @@ import { useTranslation } from "react-i18next";
 import { isValidCoord } from "@/utils/walkBuddies";
 import { useDebouncedValue } from "@/hooks/useSearch";
 import { reverseGeocode, forwardGeocode } from "@/utils/geocoding";
+import { mapsAvailable } from "@/utils/mapsAvailable";
 
 const C = {
   card: "#FFFBF7",
@@ -72,6 +73,9 @@ export default function MapLocationPicker({
   testID = "map-location-picker",
 }) {
   const { t } = useTranslation();
+  // Android without a Google Maps key can't mount a MapView (it crashes) — the address field and
+  // "My location" still work, only the tap-to-drop map is hidden.
+  const mapOn = mapsAvailable();
   const [locating, setLocating] = useState(false);
   const [region, setRegion] = useState(
     value && isValidCoord(value.lat, value.lng)
@@ -256,33 +260,35 @@ export default function MapLocationPicker({
         </>
       ) : null}
 
-      <View
-        style={{
-          height,
-          borderRadius: 16,
-          overflow: "hidden",
-          borderWidth: 1.5,
-          borderColor: C.peach,
-        }}
-      >
-        <MapView
-          testID={`${testID}-map`}
-          provider={PROVIDER_DEFAULT}
-          style={{ flex: 1 }}
-          region={region}
-          onRegionChangeComplete={setRegion}
-          onPress={handleMapPress}
+      {mapOn ? (
+        <View
+          style={{
+            height,
+            borderRadius: 16,
+            overflow: "hidden",
+            borderWidth: 1.5,
+            borderColor: C.peach,
+          }}
         >
-          {hasPin && (
-            <Marker
-              testID={`${testID}-marker`}
-              coordinate={{ latitude: value.lat, longitude: value.lng }}
-              draggable
-              onDragEnd={handleMapPress}
-            />
-          )}
-        </MapView>
-      </View>
+          <MapView
+            testID={`${testID}-map`}
+            provider={PROVIDER_DEFAULT}
+            style={{ flex: 1 }}
+            region={region}
+            onRegionChangeComplete={setRegion}
+            onPress={handleMapPress}
+          >
+            {hasPin && (
+              <Marker
+                testID={`${testID}-marker`}
+                coordinate={{ latitude: value.lat, longitude: value.lng }}
+                draggable
+                onDragEnd={handleMapPress}
+              />
+            )}
+          </MapView>
+        </View>
+      ) : null}
 
       <View
         style={{
@@ -303,7 +309,9 @@ export default function MapLocationPicker({
             {hasPin
               ? resolvedAddress ||
                 `${t("map.pinned")} · ${value.lat.toFixed(4)}, ${value.lng.toFixed(4)}`
-              : t("map.tapToDrop")}
+              : mapOn
+                ? t("map.tapToDrop")
+                : t("mapFallback.addressOrLocation")}
           </Text>
         </View>
         <TouchableOpacity
