@@ -221,9 +221,13 @@ describe("markdown negotiation", () => {
       ["es", "?lang=fr"],
     ]) {
       const body = await (await markdown(`/${page}${q}`)).text();
-      const source = readFileSync(resolve(web, `src/content/legal/${page}.${lang}.md`), "utf8");
+      // The page's markdown minus the explicit heading anchors (`## Title {#id}`), which only the web renderer uses.
+      const source = readFileSync(resolve(web, `src/content/legal/${page}.${lang}.md`), "utf8")
+        .trim()
+        .replace(/[ \t]*\{#[a-z0-9-]+\}[ \t]*$/gm, "");
       expect(body.startsWith(`# ${LEGAL_TITLES[page][lang]}\n`)).toBe(true);
-      expect(body).toContain(source.trim());
+      expect(body).toContain(source);
+      expect(body).not.toContain("{#");
       expect(body.includes(appStoreUrl(lang))).toBe(page === "support");
     }
   });
