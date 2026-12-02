@@ -1,3 +1,4 @@
+import { useEffect } from "react";
 import SiteHeader from "@/components/brand/SiteHeader";
 import SiteFooter from "@/components/brand/SiteFooter";
 import LegalArticle from "@/components/legal/LegalArticle";
@@ -12,11 +13,34 @@ import { BRAND, FONT_MONO, FONT_SANS, PAGE_MAX_WIDTH } from "@/lib/brand/tokens"
 // Also owns the per-page <head> (title/description/canonical/hreflang) since this
 // app doesn't wire route-module meta — see lib/legal/head.js.
 // `aside` (optional) renders between the title and the markdown body.
+// A link to a section (e.g. /support#delete-account, the account-deletion URL given to Google Play) must open ON that
+// section. The body is rendered by React after the page loads, so the browser's own jump to the #fragment finds nothing:
+// scroll once the heading exists, and again when the web fonts have loaded (they change the layout).
+export function useScrollToHash() {
+  useEffect(() => {
+    if (typeof window === "undefined") return undefined;
+    const id = decodeURIComponent(window.location.hash.replace(/^#/, ""));
+    if (!id) return undefined;
+    let cancelled = false;
+    const go = () => {
+      if (cancelled) return;
+      document.getElementById(id)?.scrollIntoView?.({ block: "start" });
+    };
+    const frame = window.requestAnimationFrame ? window.requestAnimationFrame(go) : (go(), null);
+    document.fonts?.ready?.then(go).catch(() => {});
+    return () => {
+      cancelled = true;
+      if (frame !== null && window.cancelAnimationFrame) window.cancelAnimationFrame(frame);
+    };
+  }, []);
+}
+
 export default function LegalPage({ eyebrows, titles, descriptions, path, content, aside }) {
   const { lang } = useLang();
 
   useBrandFonts();
   usePublicChrome();
+  useScrollToHash();
   useDocumentHead(
     buildPageMeta({
       path,
