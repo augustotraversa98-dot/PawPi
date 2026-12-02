@@ -60,7 +60,8 @@ function legalMarkdown(page, lang) {
     `# ${LEGAL_TITLES[page][lang]}`,
     // The support page also carries the "get the app" block.
     ...(page === "support" ? [`**${GET_APP_TITLES[lang]}**: ${storeLink(lang)}`] : []),
-    LEGAL_CONTENT[page][lang].trim(),
+    // Drop the explicit heading anchors (`## Title {#id}`) the web renderer turns into ids.
+    LEGAL_CONTENT[page][lang].trim().replace(/[ \t]*\{#[a-z0-9-]+\}[ \t]*$/gm, ""),
   ].join("\n\n");
 }
 

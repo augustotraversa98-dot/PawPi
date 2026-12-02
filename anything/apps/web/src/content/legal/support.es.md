@@ -11,6 +11,44 @@ dentro de **2 días hábiles**.
 - Cuando nos escribas, ayuda mucho que incluyas el email de tu cuenta, tu dispositivo y la
   versión de iOS, y una breve descripción (o captura) de lo que te pasó.
 
+## Eliminar tu cuenta {#delete-account}
+
+Podés eliminar tu cuenta de PawPi cuando quieras, con o sin la app. Eliminar tu cuenta es distinto
+de cerrar sesión, y no se puede deshacer.
+
+**En la app:** abrí el menú de la pestaña **Perfil** y andá a **Configuración → Eliminar cuenta**.
+
+**Sin la app:** escribí a **support@pawpi.info** desde el email de tu cuenta de PawPi y pedinos que
+la eliminemos. Escribir desde esa dirección nos permite confirmar que la cuenta es tuya. Si no podés
+escribir desde ella (por ejemplo, porque usaste Ocultar mi correo de Apple), contanos y te ayudamos
+a confirmarlo. Responderemos dentro del plazo que exija la ley aplicable.
+
+**Qué se elimina:** tu cuenta y tu acceso, tu perfil, tus mascotas y todo lo registrado sobre ellas
+(registros de salud, recordatorios y entradas de la historia clínica, incluida la lista de documentos
+y fotos guardados ahí), tus publicaciones, comentarios y reacciones, tus notificaciones y tokens push,
+y tus pedidos y registros de pago en nuestra base de datos.
+
+**Qué se conserva:**
+
+- En los perros que otras personas compartieron con vos, podés elegir borrar las publicaciones que
+  hiciste sobre ellos. Los registros de salud y las entradas de la historia clínica que agregaste son
+  parte del historial de cuidado de ese perro: quedan con quien lo tiene a cargo, sin vínculo con vos
+  y como "Ex integrante". Si eliminás tu cuenta y habías compartido un perro, se borra el perro y todo
+  lo registrado sobre él, incluido lo que agregaron las personas con quienes lo compartiste. Les
+  avisamos antes.
+- El registro propio que un proveedor tiene de un turno pasado queda con ese proveedor, sin vínculo
+  con tu cuenta. Un negocio que creaste es un perfil separado que no se elimina al borrar tu cuenta
+  personal.
+- Datos limitados cuando la ley lo exija o cuando sean necesarios para resolver disputas o hacer
+  cumplir nuestros Términos. Nuestro procesador de pagos (MercadoPago) conserva sus propios registros
+  de pago según su propia política. Las copias de seguridad se rotan de forma periódica.
+- Los documentos que subiste a la historia clínica y que Anthropic ya leyó (ver la
+  [Política de Privacidad](/privacy)) quedan en Anthropic por un período limitado según su propia
+  política de conservación.
+- Los archivos de fotos y documentos que subiste dejan de verse en PawPi cuando se elimina tu cuenta,
+  pero todavía no se borran automáticamente de nuestro almacenamiento. Si querés que los borremos,
+  pedilo en tu correo a **support@pawpi.info**.
+
 ## Primeros pasos
 
 - **Creá tu cuenta** — abrí PawPi y registrate con tu email, o usá Iniciar sesión con Apple
@@ -36,15 +74,7 @@ elegí **Perfil del perro**. La salud y los registros médicos están en **Salud
 Ahí podés agregar, editar o eliminar registros.
 
 **¿Cómo borro mi cuenta?**
-Abrí el menú de la pestaña **Perfil** y andá a **Configuración → Eliminar cuenta**. Esto
-elimina de forma permanente tu cuenta y los datos que te pertenecen (tu perfil, tus mascotas y los registros asociados), sujeto a la retención legal
-limitada que corresponda. Eliminar tu cuenta es distinto de cerrar sesión.
-En los perros que otras personas compartieron con vos, podés elegir borrar las publicaciones que
-hiciste sobre ellos. Los registros de salud y las entradas de la historia clínica que agregaste son
-parte del historial de cuidado de ese perro: quedan con quien lo tiene a cargo, sin vínculo con vos
-y como "Ex integrante". Si eliminás tu cuenta y habías compartido un perro, se borra el perro y todo
-lo registrado sobre él, incluido lo que agregaron las personas con quienes lo compartiste. Les
-avisamos antes.
+Mirá [Eliminar tu cuenta](#delete-account) más arriba: desde la app, o por correo sin la app.
 
 **La app me pide cámara, fotos o ubicación, ¿por qué?**
 PawPi los pide solo para funciones que usás: la cámara y la galería te permiten agregar fotos de
