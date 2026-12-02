@@ -142,8 +142,12 @@ policy §2/§8 (EN + ES) and the App Store label first.
 - **Crash Data:** **Not declared.** No crash-reporting SDK; native crash logs are not collected by PawPi.
 - **Advertising Data, Tracking:** **None.**
 - **Browsing History, Sensitive Info, Contacts:** **None.**
-- **Search History:** **None declared.** The only search text sent off-device is the Services "search a location"
-  query to OpenStreetMap Nominatim (see the third-party table above for the borderline call).
+- **Search History (Apple):** **None declared.** Search text typed in the app (people, places, services, and the
+  Services "search a location" query to OpenStreetMap Nominatim) is used only to answer that search and is not stored,
+  which Apple's optional-disclosure rules exempt (see the third-party table above for the borderline call).
+  **Google Play is different:** it has no such exemption and instead has an "ephemeral" flag, so the Play form
+  declares **App activity → In-app search history: collected, processed ephemerally** (see the Google Play
+  section below).
 
 ## Notes for the reviewer form
 - Location is requested only for nearby features and the app works with location denied.
@@ -194,3 +198,84 @@ Financial Info, Advertising Data, Browsing History, Contacts, Sensitive Info.
 | User Content → Audio Data | Linked | App Functionality | Telehealth video calls (Daily.co) carry live audio; not recorded, so Apple's "not kept longer than needed" exclusion probably applies. |
 | Identifiers → Device ID (telemetry/updates) | Not linked | Analytics (telemetry) and App Functionality (Expo Updates) | Random `install_id` and Expo's random client id are not device identifiers, but this is the safest reading if review pushes back. |
 | Usage Data → Search History | Not linked | App Functionality | The Services "search a location" text is sent to OpenStreetMap Nominatim. |
+
+## Google Play — Data safety form (added 2026-12-02)
+
+What to enter in Play Console → **App content → Data safety**, derived from the same code audit as the Apple
+label above (Android build from `anything/apps/mobile`, server `anything/apps/web`). Keep both in step: a change
+to what the app collects updates the Apple table, this table, and privacy policy §2/§8 (EN + ES).
+
+**Google's definitions differ from Apple's in three ways that matter here:**
+- **"Shared"** excludes service providers acting for us (Supabase, Railway, Cloudflare, Expo, Resend, Grafana,
+  Daily, Anthropic) and transfers the user starts and expects (paying through MercadoPago, posting, messaging,
+  sharing a Vet Record with a business, sending an insurance quote request). So **Shared = No** for every type.
+- There is **no "linked / not linked"** split. The anonymous telemetry is declared like everything else, with
+  purpose **Analytics** and marked **optional** (users can switch it off in Settings).
+- **Ephemeral processing** must still be declared as collected, with the ephemeral box ticked.
+
+**Overview answers**
+- Collects or shares any required user data types: **Yes**.
+- All user data encrypted in transit: **Yes** (every request is HTTPS; the only `http://` strings are Apple Maps
+  deep links on iOS).
+- Account creation: **Username and password**, and **OAuth** (Sign in with Google, Sign in with Apple).
+- Delete-account URL: **`https://www.pawpi.info/support#delete-account`** (in-app path + email path; added by
+  the "Delete your account" section on `/support`).
+- Users can ask for some data to be deleted without deleting the account: **Yes** (pets, posts, comments, logs
+  in the app; anonymous telemetry can be switched off, which also deletes the install ID).
+- Advertising ID (App content → Advertising ID): **No.** `react-native-google-mobile-ads` is excluded from
+  autolinking (`package.json` → `expo.autolinking.exclude`) and stubbed in `metro.config.js`; no other native
+  module declares `com.google.android.gms.permission.AD_ID`. Check each new `.aab` with
+  `bundletool dump manifest --bundle app.aab | grep -i AD_ID` (must print nothing).
+
+**Data types** (Coll. = collected; Req. = required vs optional; Eph. = processed ephemerally)
+
+| Play category → type | Coll. | Shared | Req. | Purposes | Eph. | What it is |
+|---|---|---|---|---|---|---|
+| Personal info → Name | Yes | No | Required | App functionality, Account management | No | Account name / display name |
+| Personal info → Email address | Yes | No | Required | App functionality, Account management, Developer communications | No | Sign-up, sign-in, transactional email |
+| Personal info → User IDs | Yes | No | Required | App functionality, Account management | No | Account id, username |
+| Personal info → Address | Yes | No | Optional | App functionality | No | Shipping address on physical-goods orders |
+| Personal info → Phone number | Yes | No | Optional | App functionality | No | Emergency contact, vet, insurance quote, a finder's number |
+| Personal info → Race, political, religious, sexual orientation, other | No | | | | | |
+| Financial info → User payment info | No | | | | | Card details are entered directly with MercadoPago |
+| Financial info → Purchase history | Yes | No | Optional | App functionality | No | Orders, bookings, payment references |
+| Financial info → Credit score, Other financial info | No | | | | | See the note on MercadoPago tokens below |
+| Health and fitness → Health info, Fitness info | No | | | | | That category is the user's own health; pet health goes under App activity |
+| Location → Approximate location | Yes | No | Optional | App functionality | No | `ACCESS_COARSE_LOCATION`; optional leaderboard area label |
+| Location → Precise location | Yes | No | Optional | App functionality | No | Nearby, walks, pet-taxi live share, events, adoption distance, lost and found |
+| Messages → Emails, SMS or MMS | No | | | | | |
+| Messages → Other in-app messages | Yes | No | Optional | App functionality | No | Chats with providers and owners, finder messages |
+| Photos and videos → Photos | Yes | No | Optional | App functionality | No | Pet photos, posts, health checks, documents |
+| Photos and videos → Videos | Yes | No | Optional | App functionality | No | Post videos, daily moments |
+| Audio → Voice or sound recordings | Yes | No | Optional | App functionality | **Yes** | Live audio of vet video calls (Daily.co), never recorded |
+| Audio → Music files, Other audio files | No | | | | | |
+| Files and docs → Files and docs | Yes | No | Optional | App functionality | No | Vet Record uploads (PDFs, images), message attachments |
+| Calendar → Calendar events | No | | | | | The app writes reminders to the phone's calendar and reads back only its own PawPi calendar, on the phone (`src/utils/calendarIntegration.js`) |
+| Contacts → Contacts | No | | | | | `expo-contacts` is installed but never imported; no contacts permission on Android |
+| App activity → App interactions | Yes | No | Optional | Analytics | No | Anonymous telemetry: screens, taps on registered controls, funnels |
+| App activity → In-app search history | Yes | No | Optional | App functionality | **Yes** | Search text sent to our server and the "search a location" text sent to Nominatim; not stored |
+| App activity → Installed apps, Other actions | No | | | | | |
+| App activity → Other user-generated content | Yes | No | Required | App functionality | No | Pet profiles, pet health records, posts, comments, reviews, adoption answers, lost-and-found reports, support messages |
+| Web browsing → Web browsing history | No | | | | | |
+| App info and performance → Crash logs | No | | | | | No crash SDK, no stack traces or native crash logs; JS error type names are Diagnostics |
+| App info and performance → Diagnostics | Yes | No | Optional | Analytics | No | App/OS version, platform, language, error type names, notification counts |
+| App info and performance → Other app performance data | Yes | No | Optional | Analytics | No | Start-up, screen-load and API timing ranges |
+| Device or other IDs → Device or other IDs | Yes | No | Required | App functionality, Analytics | No | Expo push token (FCM behind it) when notifications are on; random telemetry install ID; Expo Updates' random client ID |
+
+**Judgement calls (each defensible; revisit if Google review asks)**
+- **Other user-generated content = Required** assumes sign-up creates a dog profile. If that step can be
+  skipped, mark it Optional.
+- **Audio** is declared (ephemeral) because live call audio leaves the device, even though nothing is stored.
+- **Crash logs = No** matches the Apple label (no Crash Data). The JS global error handler reports only the
+  error type name (`src/telemetry/errorHooks.js`), which is declared as Diagnostics.
+- **Business accounts** store a MercadoPago OAuth connection (`supabase/migrations/0029_payments_foundation.sql`).
+  That is a credential, not the user's financial data, so Other financial info stays **No**.
+
+**Account deletion facts behind the URL** (`DELETE /api/account` → `delete_my_account()` / `app_delete_my_account()`,
+migrations `0062`, `0142`): the account, profile, owned dogs and everything on them, posts, comments, reactions,
+notifications, push tokens, orders and payment records are deleted. **Uploaded files in Supabase Storage are not
+erased automatically** (no storage clean-up runs on deletion); `/support#delete-account` says so and offers erasure
+by email.
+
+**Families:** the Play target audience is set to adults, so the Families policy does not apply. The terms and the
+privacy policy currently say the minimum age is **16**; aligning that is an open owner decision.
