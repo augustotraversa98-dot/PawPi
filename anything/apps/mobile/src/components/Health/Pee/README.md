@@ -25,33 +25,6 @@ Main modal for logging pee entries with two-step flow:
 - Increased thirst: Yes/No
 - Notes (optional)
 
-### PeeDashboard
-Summary card showing:
-- Last logged entry with time, volume, color
-- Today's count
-- Accident count
-- Concern warnings (if applicable)
-
-### Data Structure (peeData.js)
-
-**Pee Log:**
-```javascript
-{
-  id: "pee001",
-  petId: "phoebe",
-  timestamp: "2026-05-06T09:15:00Z",
-  volume: "normal",
-  color: "yellow",
-  accident: false,
-  difficulty: false,
-  pain: false,
-  blood: false,
-  increasedThirst: false,
-  notes: "",
-  isDefault: true
-}
-```
-
 ## Safety Guidelines
 
 **Concerning Symptoms:**
@@ -67,36 +40,6 @@ Summary card showing:
 **Safety Message:**
 "This may be worth discussing with a veterinarian. Seek professional care if your dog seems unable to pee, is painful, or symptoms continue."
 
-## Helper Functions
-
-**Data Retrieval:**
-- `getTodayPeeLogs()` - All logs from today
-- `getLastPeeLog()` - Most recent log
-- `getPeeCountToday()` - Count of entries today
-- `getTodayAccidents()` - Count of accidents today
-- `getRecentVolume()` - Last logged volume
-- `getRecentColor()` - Last logged color
-
-**Analysis:**
-- `hasRecentConcerns()` - Checks last 3 logs for concerns
-- `getConcernMessage()` - Generates concern message with urgency level
-- `logHasConcerns()` - Checks single log for concerns
-- `hasRepeatedAccidents()` - Checks for pattern of accidents
-
-**Formatting:**
-- `getVolumeLabel()` - Returns emoji + label (💧 Small, ✅ Normal, 💦 Large)
-- `getColorIndicator()` - Returns color emoji (⚪ Pale, 🟡 Yellow, etc.)
-- `getColorLabel()` - Returns capitalized color name
-
-## Usage
-
-```javascript
-import PeeDashboard from "@/components/Health/Pee/PeeDashboard";
-
-// In your component
-<PeeDashboard />
-```
-
 ## Timeline Integration
 
 Pee logs appear in Today's Timeline with:
@@ -105,16 +48,6 @@ Pee logs appear in Today's Timeline with:
 - Volume and color labels
 - Notes (if any)
 - Accident badge (if applicable)
-
-## Production Considerations
-
-1. **Database Integration**: Replace mock data with real database
-2. **User Authentication**: Associate logs with specific users/pets
-3. **Notifications**: Alert on concerning patterns
-4. **Trend Analysis**: Weekly/monthly pattern visualization
-5. **Vet Export**: Generate shareable reports for veterinary visits
-6. **Multi-Pet Support**: Track multiple pets separately
-7. **Reminders**: Scheduled prompts to log after walks
 
 ## Color Coding
 

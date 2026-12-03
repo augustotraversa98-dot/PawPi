@@ -298,12 +298,9 @@ Mark related notifications as read
 - Auto-detects and completes today's reminder
 - Marks related notification as read
 
-### ✅ **Hardcoded mock reminders are only used when there are no user-created routines**
-- `routinesStore` starts with `routines: []`
-- `initializeReminders()` checks if `routines.length === 0`
-- If empty, loads `mockRoutines` as fallback
-- Sets `usedMockData: true` flag
-- Once user creates a routine, mock data is replaced
+### ✅ **No mock fallback**
+- `routinesStore` starts with `routines: []` and only ever holds the pet's real routines from the API
+- A failed load surfaces as an error + empty state (AUDIT_2026-09 A-13); the old `mockRoutines` sample array was deleted
 
 ---
 

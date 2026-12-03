@@ -33,9 +33,8 @@ jest.mock("@/hooks/useForum", () => ({
 }));
 
 // The mock must be gone — importing it should throw if anything still references it.
-test("COMMUNITY_POSTS mock has been removed from mockData", () => {
-  const mockData = require("@/data/mockData");
-  expect(mockData.COMMUNITY_POSTS).toBeUndefined();
+test("COMMUNITY_POSTS mock is gone: the sample-data module was deleted", () => {
+  expect(() => require("@/data/mockData")).toThrow(/Could not locate module|Cannot find module/);
 });
 
 import CommunityScreen from "./community";

@@ -260,17 +260,6 @@ The reminder system drives retention by:
 - "WARNING: FEEDING OVERDUE"
 - "You forgot to walk your dog"
 
-## Mock Data
-
-The system includes comprehensive mock data for testing:
-- 9 sample reminders covering all types
-- Mix of today, tomorrow, and later reminders
-- Time-sensitive and normal priority examples
-- Photo Check reminders with different body areas
-- One-time and recurring reminders
-
-Located in `/apps/mobile/src/data/remindersData.js` → `mockReminders`
-
 ## Future Enhancements
 
 ### Phase 2
