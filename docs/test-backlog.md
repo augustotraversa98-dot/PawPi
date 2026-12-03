@@ -39,12 +39,25 @@ time, all passed. **Nothing here is device-verified yet.**
 - [ ] **Vaccine added after its advance date:** Medical Care > Vaccine, "Next due date" in 3 days, "Reminder timing" 1 week
   before. It **still reminds**: listed as coming up, rings at 09:00 on the due day.
 
-## 📱 To test — Smart Entry / Quick add (typed is in build 39; needs `SMART_ENTRY_ENABLED`, off today)
+## 📱 To test — Smart Entry / Quick add (typed is in build 39; needs `SMART_ENTRY_ENABLED` + `SMART_ENTRY_ALLOWED_USERS`, off today)
 
 Built 2026-11-28. Order and details: [the run report](night-run/2026-11-28/REPORT-smart-entry.md).
 
+**Go-live: two Railway variables on the web service, set together** (server only, no build, no migration):
+
+| Variable | Value | Meaning |
+|---|---|---|
+| `SMART_ENTRY_ENABLED` | `1` | The switch. Unset/false = nobody, whatever the list says (routes answer 404 `{ disabled: true }`). |
+| `SMART_ENTRY_ALLOWED_USERS` | `<your user_profiles.id>` (e.g. `123`, or several: `123,456`) | Who gets in while the switch is on. **Unset or empty = nobody.** `*` = everyone. user_profiles ids only, never the auth id; spaces and non-numbers are ignored. |
+
+Turn-on order: (1) intervals table reviewed, (2) set **both** variables in one change with only your own id in the list,
+(3) test on your phone, (4) add ids (comma-separated) or switch the list to `*` only when you are happy. To switch off for
+everyone, unset `SMART_ENTRY_ENABLED`; to remove one person, take their id out of the list. Someone not on the list sees no
+Quick add (status `{ enabled: false }`), and parse / transcribe refuse them before any model call.
+
 - [ ] Flag off, new build: no Quick add anywhere; Health looks as before (check the header on a small phone).
-- [ ] Flag on: Quick add on Health and on your pet's profile; not for a caregiver. First Review shows real proposals.
+- [ ] Flag on + only your id listed: Quick add on Health and on your pet's profile; not for a caregiver. First Review shows real proposals.
+- [ ] Flag on + only your id listed: a second account (not listed) sees no Quick add.
 - [ ] Build without #882: no microphone, no ES/EN switch, typing works.
 - [ ] Build with #882: consent screen before the first dictation; "Not now" records nothing.
 - [ ] Mic permission denied: explanation, "Open Settings" works, typing works. Granted: live text, Stop, auto-stop (pause and 60 s).

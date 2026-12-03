@@ -59,6 +59,7 @@ const logged = () => logs.flatMap((s) => s.mock.calls).map((a) => a.map(String).
 beforeEach(() => {
   vi.resetAllMocks();
   vi.stubEnv("SMART_ENTRY_ENABLED", "1");
+  vi.stubEnv("SMART_ENTRY_ALLOWED_USERS", "7"); // the caller below (user_profiles.id 7)
   vi.stubEnv("ELEVENLABS_API_KEY", "test-key");
   vi.stubEnv("ELEVENLABS_STT_MODEL", "");
   provider = vi.fn(async () => reply({ text: " le puse la zebra ", audio_duration_secs: 3 }));
@@ -83,6 +84,16 @@ describe("dormant", () => {
     expect(res.status).toBe(404);
     expect(await res.json()).toEqual({ disabled: true });
     for (const f of [provider, auth, resolveUserId, enforceRateLimit, read]) expect(f).not.toHaveBeenCalled();
+  });
+
+  it.each([undefined, "", "1, 2"])("a caller not on the allowlist (%s) → 403 not_available: no upload read, no provider call", async (value) => {
+    vi.stubEnv("SMART_ENTRY_ALLOWED_USERS", value);
+    const request = await post(wav(1));
+    const read = vi.spyOn(request.body, "getReader");
+    const res = await POST(request);
+    expect(res.status).toBe(403);
+    expect(await res.json()).toEqual({ error: "Quick add isn't available for this account", code: "not_available" });
+    for (const f of [provider, enforceRateLimit, read]) expect(f).not.toHaveBeenCalled();
   });
 
   it("no ELEVENLABS_API_KEY → a clean 503 before the upload is read", async () => {

@@ -122,8 +122,11 @@ Order matters.
 ### 4. Turn it on, last
 
 1. Have someone (ideally a vet) review `anything/apps/web/src/app/api/utils/smartEntry/intervals.js`.
-2. `ANTHROPIC_API_KEY` is already set. Set `SMART_ENTRY_ENABLED=1` on the Railway web service. It is on for **everyone** with a
-   build that has Quick add; unset it to switch off.
+2. `ANTHROPIC_API_KEY` is already set. On the Railway web service set **both, together**: `SMART_ENTRY_ENABLED=1` and
+   `SMART_ENTRY_ALLOWED_USERS=<your user_profiles.id>` (a comma-separated list of user_profiles ids, never the auth id; `*` =
+   everyone). Added after this run (2026-12-02): with the switch on and the list unset or empty, **nobody** gets Smart Entry,
+   so the switch alone no longer turns it on for everyone with build 39. Start with your own id; add ids or use `*` later.
+   Unset `SMART_ENTRY_ENABLED` to switch off for everyone.
 3. `ELEVENLABS_API_KEY` only if you will use the transcribe route (nothing in the app does). Opt out of model training in the
    ElevenLabs account first: its privacy policy allows training on inputs unless you do.
 4. Send one sentence straight away and check the Railway log line `[smart-entry] parse {"outcome":"ok",…}`.
