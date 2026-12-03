@@ -36,6 +36,8 @@ Merged + CI-green ≠ device-verified. This list is the gap between the two.
   your first reminder" un-ticks if it was your only routine. Repeat with a Wellness Check (one of two checks), Walks
   (one of two walks) and Feeding (one of two meals: now asks "Remove this meal?"). In airplane mode a delete shows
   "Could not save. Please try again." and the item stays. Same on Android.
+- [ ] **Last rows clear the tab bar (night run 2026-12-02):** on an iPhone, Health > Vet Record: scroll to the very
+  bottom: the last section is fully visible above the tab bar. Stores & Vets > My activity: same. Android unchanged.
 
 ## 📦 EAS build 39 (v1.0.6) — built 2026-11-30, test this one
 
