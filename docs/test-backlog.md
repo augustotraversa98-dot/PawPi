@@ -18,6 +18,12 @@ Merged + CI-green ≠ device-verified. This list is the gap between the two.
   The "+" sits fully **above the tab bar** on a small iPhone (SE / mini) and on an iPhone with a home indicator; the
   last card is never hidden under it. The Rabies card's **"Next"** line shows the real reminder (e.g. "Rabies vaccine
   due tomorrow at 09:00"), the same one Health > Today lists, not "Not scheduled".
+- [ ] **Events "+" (TestFlight build 39 crash, night run 2026-12-02 PR 1):** Community > calendar icon (Events &
+  meetups) > **"+"**. The "Create an event" form opens and the app stays open. Date and time are now full width, one
+  under the other: tap the date (calendar opens on today, nothing before today), tap the time (wheels fully visible,
+  not cut off), tap "Set location on map" (map opens, Done closes it). Publish with a title + date + time: it appears
+  in the list. Do the same on Android. **If the app still closes on "+"**, send the crash log: iPhone Settings >
+  Privacy & Security > Analytics & Improvements > Analytics Data > the newest `PawPi-…` entry > share.
 
 ## 📦 EAS build 39 (v1.0.6) — built 2026-11-30, test this one
 

@@ -32,6 +32,7 @@ import {
   removeSurfaceEventFromCalendar,
 } from "@/utils/calendarIntegration";
 import { friendlyErrorMessage } from "@/utils/appAlert";
+import ScreenErrorBoundary from "@/components/ScreenErrorBoundary";
 
 // Community Events / meetups (ticket 2.74). Upcoming published events on a 2.68 Apple map + a list;
 // RSVP toggle (going/not_going) with a live attendee count; "Directions" to Apple Maps; hosts can
@@ -51,10 +52,20 @@ function openDirections(e) {
     Platform.OS === "ios"
       ? `http://maps.apple.com/?daddr=${q}`
       : `https://www.google.com/maps/dir/?api=1&destination=${q}`;
-  Linking.openURL(url);
+  Linking.openURL(url).catch(() => {});
 }
 
+// A render error on this screen shows a friendly "Something went wrong" with Try again / Back
+// instead of taking the app down (night run 2026-12-02, PR 1).
 export default function EventsScreen() {
+  return (
+    <ScreenErrorBoundary testID="events-screen-error">
+      <EventsContent />
+    </ScreenErrorBoundary>
+  );
+}
+
+function EventsContent() {
   const insets = useSafeAreaInsets();
   const router = useRouter();
   const { t } = useTranslation();
@@ -79,7 +90,9 @@ export default function EventsScreen() {
     };
   }, []);
 
-  const { data: events = [], isLoading, isError, refetch } = useEvents(coord || {});
+  const { data, isLoading, isError, refetch } = useEvents(coord || {});
+  // Only a real array is a list; anything else (null, an object from an odd response) is "no events".
+  const events = Array.isArray(data) ? data.filter((e) => e && e.id != null) : [];
   const rsvp = useRsvpEvent();
   const cancel = useCancelEvent();
 
@@ -115,14 +128,19 @@ export default function EventsScreen() {
       Alert.alert(t("calendar.permissionTitle"), t("calendar.rsvpFirst"));
       return;
     }
-    const result = await addEventToCalendar(e, e.my_calendar_event_id);
-    if (result.success) {
+    let result;
+    try {
+      result = await addEventToCalendar(e, e.my_calendar_event_id);
+    } catch {
+      result = { success: false };
+    }
+    if (result?.success) {
       rsvp.mutate({ eventId: e.id, status: "going", calendar_event_id: result.eventId });
       Alert.alert(
         e.my_calendar_event_id ? t("calendar.updated") : t("calendar.added"),
         e.title,
       );
-    } else if (result.error === "permission_denied") {
+    } else if (result?.error === "permission_denied") {
       Alert.alert(t("calendar.permissionTitle"), t("calendar.permissionBody"));
     } else {
       Alert.alert(t("calendar.permissionTitle"), t("calendar.couldNotAdd"));
@@ -164,6 +182,8 @@ export default function EventsScreen() {
         </Text>
         <PressableScale
           testID="event-create-button"
+          accessibilityRole="button"
+          accessibilityLabel={t("events.createTitle")}
           onPress={() => router.push("/event-create")}
           style={{ backgroundColor: COLORS.coral, width: 40, height: 40, borderRadius: RADIUS.chip, justifyContent: "center", alignItems: "center" }}
         >
