@@ -23,10 +23,26 @@ With `ADMIN_CONSOLE_HOST` set:
 - **Public host (www.pawpi.info and any other host)**: `/admin`, `/admin/*`, `/api/admin/*`, `/moderation` and
   `/business-requests` answer **404** (JSON `{"error":"not_found"}` for `/api/*`, plain `Not Found` otherwise). Not 403,
   not a redirect.
-- **Admin host**: serves only the console pages (`/moderation`, `/business-requests`), `/api/admin/*`, the Auth.js
-  endpoints and sign-in page needed to log in (`/api/auth/{csrf,session,providers,signin,callback,signout,error}`,
-  `/account/signin`, `/account/logout`) and the static files the pages load (`/assets`, `/fonts`, `/images`, favicon,
-  `/__manifest`). Everything else is 404. `/` redirects to `/moderation`.
+- **Admin host**: serves only the console pages (`/moderation`, `/business-requests`), `/api/admin/*`, its own sign-in
+  (`/signin`, `/signout`), the Auth.js session endpoints (`/api/auth/{csrf,session,signout}`) and the static files the pages
+  load (`/assets`, `/fonts`, `/images`, favicon, `/__manifest`). Everything else is 404, including the website's
+  `/account/*` pages, sign-up, the providers list and every Google / Apple / Microsoft sign-in or callback. `/` redirects to
+  `/moderation`.
+- **Server-side admin check** (`adminConsoleAuth.js`): the console pages, their `.data` requests and every built file
+  (`/assets`, `/fonts`, `/images`, `/__manifest`) are served only after the server has confirmed an admin session
+  (`app_is_admin()`). No session: pages redirect to `/signin?callbackUrl=<page>`, the rest is 404/401. A signed-in non-admin
+  gets a plain "No access" page and the admin host's session cookie is removed. So a signed-out visitor receives nothing of
+  the console, not even its JavaScript.
+- **The admin sign-in** (`/signin`): server-rendered, no script, email + password only, EN/ES (`?lang=en|es`, else the
+  browser's preference, Spanish by default). Generic errors ("The email or password is incorrect." for any failure),
+  10 attempts per 15 minutes per sender and per account (account = the address hashed with `AUTH_SECRET`; Postgres counter,
+  0113), CSRF token + same-origin check. Only an account that passes `app_is_admin()` gets a session (at most 12 hours,
+  `SameSite=Lax`, host-only); any other valid account sees "No access". `callbackUrl` is reduced to a console path on the
+  allowlist (`/moderation` otherwise), so it can never send anyone to another host.
+- **With the gate OFF** (`ADMIN_CONSOLE_HOST` unset) the console still lives on every host, and `/signin` + the page check
+  run on every host too (built files are not checked there: the public site shares them, so the console's JavaScript is
+  only fully private once the gate is on). A business that opens `/moderation` on www sees "No access" and is not signed
+  out.
 - Every admin-host response carries `X-Robots-Tag: noindex, nofollow, noarchive, nosnippet` and `Cache-Control: no-store`;
   `/robots.txt` is `Disallow: /`.
 - The admin host has a stricter CSP than the public site: `default-src 'none'`, scripts only from itself (with the
@@ -76,10 +92,9 @@ stay actionable the whole time.)
    (and optionally `ADMIN_CONSOLE_URL=https://admin-console.pawpi.info`, and `ADMIN_LEGACY_REDIRECT_UNTIL=<date 30 days out>`).
    Redeploy.
 5. Do **not** set `AUTH_URL`, do **not** add the admin host to `CORS_ORIGINS` (it only calls its own origin).
-6. Sign-in methods on the admin host: **email + password works with no further setup.** Google and Apple sign-in are
-   not available there unless you also register `https://admin-console.pawpi.info/api/auth/callback/google` (Google Cloud
-   console, OAuth client) and add the host as a domain + return URL on the Apple Services ID. If the admin account has no
-   password, set one first (`/account/forgot-password` on www).
+6. Sign-in methods on the admin host: **email + password works with no further setup.** Google and Apple sign-in
+   are not available there (by design: the admin host has only `/signin`). If the admin account has no password, set one
+   first (`/account/forgot-password` on www).
 
 ## Check it
 

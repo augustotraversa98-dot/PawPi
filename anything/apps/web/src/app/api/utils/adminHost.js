@@ -12,8 +12,10 @@
 // With the gate on:
 //   - the public host answers 404 for every admin route: /admin and /admin/*, /api/admin and /api/admin/*, and the console
 //     pages (ADMIN_PAGE_PATHS). Not 403, not a redirect: to a visitor the routes simply do not exist.
-//   - the admin host serves ONLY the console: its pages, /api/admin/*, the Auth.js endpoints and sign-in page needed to log
-//     in, and the static files the pages load. Everything else is a 404. Every response from it is noindex and no-store.
+//   - the admin host serves ONLY the console: its pages, /api/admin/*, its own sign-in (/signin, /signout), the Auth.js
+//     session endpoints, and the static files the pages load. Everything else is a 404. Every response from it is noindex
+//     and no-store. Console pages and their static files are served only to a confirmed admin session
+//     (adminConsoleAuth.js, registered right after this gate).
 //
 // The host is the Host header, and only that. X-Forwarded-Host is a header any client can send, so it never decides
 // whether a request is on the admin host. Nothing here is the access check: every admin route still requires a session whose
@@ -29,10 +31,13 @@ export const ADMIN_ROBOTS_TAG = 'noindex, nofollow, noarchive, nosnippet';
 export const ADMIN_ROBOTS_TXT = 'User-agent: *\nDisallow: /\n';
 export const NOT_FOUND_TEXT = 'Not Found';
 
-// What the admin host needs to let an admin sign in with email and password, and nothing else of the public site.
-const AUTH_ACTIONS = 'csrf|session|providers|signin|callback|signout|error';
-const ADMIN_HOST_AUTH_PATH = new RegExp(`^/api/auth/(?:${AUTH_ACTIONS})(?:/[^/]+)?$`);
-const ADMIN_HOST_SIGNIN_PAGES = new Set(['/account/signin', '/account/logout']);
+// The admin host has its own sign-in (/signin, /signout: adminConsoleAuth.js, server-rendered, email + password only).
+// Of the Auth.js endpoints it keeps only the ones that read or end a session: no providers list, no sign-in or callback
+// (so no Google / Apple / Microsoft, no credentials sign-up) and no error page. The website's /account/* pages (business
+// sign-in, sign-up, "get the app") do not exist here.
+const AUTH_ACTIONS = 'csrf|session|signout';
+const ADMIN_HOST_AUTH_PATH = new RegExp(`^/api/auth/(?:${AUTH_ACTIONS})$`);
+const ADMIN_HOST_SIGNIN_PAGES = new Set(['/signin', '/signout']);
 // Built files the pages load. `/__manifest` is React Router's route-discovery request.
 const ADMIN_HOST_STATIC_PREFIXES = ['/assets/', '/fonts/', '/images/'];
 const ADMIN_HOST_STATIC_FILES = new Set(['/favicon.png', '/favicon.ico', '/__manifest']);
