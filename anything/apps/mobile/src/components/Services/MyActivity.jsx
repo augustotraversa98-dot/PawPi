@@ -1,6 +1,6 @@
 import React, { useState } from "react";
 import { View, Text, ActivityIndicator } from "react-native";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
+import useBottomClearance from "@/hooks/useBottomClearance";
 import { useRouter } from "expo-router";
 import { useTranslation } from "react-i18next";
 import {
@@ -73,7 +73,9 @@ function openBooking(router, booking) {
 }
 
 export default function MyActivity() {
-  const insets = useSafeAreaInsets();
+  // Services → My activity sits inside the tabs: the iOS tab bar floats over the end of the list, so
+  // pad by the tab-bar clearance, not just the home-indicator inset (night run 2026-12-02).
+  const bottomClearance = useBottomClearance();
   const router = useRouter();
   const { t } = useTranslation();
 
@@ -147,7 +149,7 @@ export default function MyActivity() {
   return (
     <RefreshableScrollView
       refetch={refetch}
-      contentContainerStyle={{ padding: SPACING.lg, paddingBottom: insets.bottom + 40 }}
+      contentContainerStyle={{ padding: SPACING.lg, paddingBottom: bottomClearance + 40 }}
     >
       {/* Live walk — prominent, only when a walk is actually in progress. */}
       {liveWalk ? (

@@ -13,6 +13,7 @@ import {
   Pressable,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import useBottomClearance from "@/hooks/useBottomClearance";
 import { useRouter } from "expo-router";
 import { useTranslation } from "react-i18next";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -93,6 +94,9 @@ const addedOn = (createdAt) => formatDisplayDate(toValidDate(createdAt) ?? creat
 
 export default function HealthVetRecord() {
   const insets = useSafeAreaInsets();
+  // The Health tab's iOS tab bar floats over the screen: insets.bottom alone left the last records
+  // under it (night run 2026-12-02). Modals keep insets.bottom (no tab bar there).
+  const bottomClearance = useBottomClearance();
   const router = useRouter();
   const { t } = useTranslation();
   const queryClient = useQueryClient();
@@ -1680,7 +1684,7 @@ export default function HealthVetRecord() {
     <RefreshableScrollView
       refetch={refetchVetRecord}
       style={{ flex: 1 }}
-      contentContainerStyle={{ paddingBottom: insets.bottom + 20 }}
+      contentContainerStyle={{ paddingBottom: bottomClearance + 20 }}
     >
       <View style={{ padding: 16 }}>
         {/* Header */}

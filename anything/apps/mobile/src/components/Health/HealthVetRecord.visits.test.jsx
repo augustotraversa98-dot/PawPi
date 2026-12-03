@@ -20,10 +20,13 @@ const mockLangRef = { current: "en" };
 let mockQueryData;
 let mockVaccinations;
 
+let mockSegments = [];
+let mockInsetBottom = 0;
+let mockScrollStyle;
 jest.mock("react-native-safe-area-context", () => ({
-  useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }),
+  useSafeAreaInsets: () => ({ top: 0, bottom: mockInsetBottom, left: 0, right: 0 }),
 }));
-jest.mock("expo-router", () => ({ useRouter: () => ({ push: jest.fn() }) }));
+jest.mock("expo-router", () => ({ useRouter: () => ({ push: jest.fn() }), useSegments: () => mockSegments }));
 jest.mock("react-i18next", () => ({
   useTranslation: () =>
     require("@/i18n/testMock")
@@ -44,7 +47,12 @@ jest.mock("@/hooks/usePetProfile", () => ({
 }));
 jest.mock("@/components/RefreshableScrollView", () => {
   const { View } = require("react-native");
-  return { RefreshableScrollView: ({ children }) => <View>{children}</View> };
+  return {
+    RefreshableScrollView: ({ children, contentContainerStyle }) => {
+      mockScrollStyle = contentContainerStyle;
+      return <View>{children}</View>;
+    },
+  };
 });
 jest.mock("./PhotoCheck/PhotoHistory", () => ({ __esModule: true, default: () => null }));
 jest.mock("./VetSummary/VetSummaryDashboard", () => ({ __esModule: true, default: () => null }));
@@ -256,5 +264,27 @@ describe("Vet Record — Visits & procedures list matches the badge", () => {
     // The old bug showed the empty state here (surgeries.length === 0). It must not.
     expect(screen.queryByText("No visits or procedures yet")).toBeNull();
     expect(screen.getByText("Follow-up")).toBeTruthy();
+  });
+});
+
+// Night run 2026-12-02: the Vet Record lives in the Health tab; on iOS the floating tab bar covered the
+// last records because the scroll end only cleared the home-indicator inset.
+describe("Vet Record bottom padding clears the tab bar", () => {
+  const { Platform } = require("react-native");
+  const originalOS = Platform.OS;
+  afterEach(() => {
+    Platform.OS = originalOS;
+    mockSegments = [];
+    mockInsetBottom = 0;
+  });
+  test.each([
+    ["ios", 34 + 56 + 20],
+    ["android", 34 + 20],
+  ])("%s → paddingBottom %d", (os, expected) => {
+    Platform.OS = os;
+    mockSegments = ["(tabs)", "health"];
+    mockInsetBottom = 34;
+    render(<HealthVetRecord />);
+    expect(mockScrollStyle.paddingBottom).toBe(expected);
   });
 });

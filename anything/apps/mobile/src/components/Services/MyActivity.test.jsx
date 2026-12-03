@@ -21,21 +21,26 @@ let mockSubs;
 let mockSavedPlaces;
 let mockCurrentPet;
 
+let mockSegments = [];
+let mockInsetBottom = 0;
+let mockContentStyle;
 jest.mock("expo-router", () => ({
   useRouter: () => ({ back: jest.fn(), push: mockPush }),
+  useSegments: () => mockSegments,
 }));
 jest.mock("react-i18next", () =>
   require("@/i18n/testMock").makeReactI18nextMock(),
 );
 jest.mock("lucide-react-native", () => new Proxy({}, { get: () => () => null }));
 jest.mock("react-native-safe-area-context", () => ({
-  useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }),
+  useSafeAreaInsets: () => ({ top: 0, bottom: mockInsetBottom, left: 0, right: 0 }),
 }));
 jest.mock("@/components/RefreshableScrollView", () => {
   const { View } = require("react-native");
   return {
-    RefreshableScrollView: ({ refetch, children }) => {
+    RefreshableScrollView: ({ refetch, children, contentContainerStyle }) => {
       mockCapturedRefetch = refetch;
+      mockContentStyle = contentContainerStyle;
       return <View>{children}</View>;
     },
   };
@@ -565,4 +570,27 @@ test('no "See all" link when past.length <= 5', async () => {
   await waitFor(() => expect(getByTestId("activity-past-toggle")).toBeTruthy());
   fireEvent.press(getByTestId("activity-past-toggle"));
   expect(queryByTestId("activity-past-see-all")).toBeNull();
+});
+
+// Night run 2026-12-02: inside the tabs the iOS tab bar floats over the end of the list; the bottom
+// padding must clear it (useBottomClearance), not only the home-indicator inset.
+describe("bottom padding clears the tab bar", () => {
+  const { Platform } = require("react-native");
+  const originalOS = Platform.OS;
+  afterEach(() => {
+    Platform.OS = originalOS;
+    mockSegments = [];
+    mockInsetBottom = 0;
+  });
+  test.each([
+    ["ios", ["(tabs)", "services"], 34 + 56 + 40],
+    ["ios", ["service", "activity"], 34 + 40],
+    ["android", ["(tabs)", "services"], 34 + 40],
+  ])("%s in %j → paddingBottom %d", (os, segments, expected) => {
+    Platform.OS = os;
+    mockSegments = segments;
+    mockInsetBottom = 34;
+    render(<MyActivity />);
+    expect(mockContentStyle.paddingBottom).toBe(expected);
+  });
 });
