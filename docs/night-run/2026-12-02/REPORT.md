@@ -13,6 +13,8 @@ Status: IN PROGRESS (updated after every PR).
 ## PRs
 | # | Theme | Merged | CI | Platforms verified |
 |---|---|---|---|---|
+| [#917](https://github.com/augustotraversa98-dot/PawPi/pull/917) | Hunt 2 — Vet Record + My activity end above the iOS tab bar | pending | running | iOS-in-tabs / root stack / Android tests, both exports |
+| [#916](https://github.com/augustotraversa98-dot/PawPi/pull/916) | Hunt 1 — smoke-render harness (82 screens + 48 modals × 5 states × iOS/Android) + 3 crash fixes | pending | 1st run: harness timeout on cold CI cache → fixed (attempt 1) | harness on both platforms, both exports |
 | [#915](https://github.com/augustotraversa98-dot/PawPi/pull/915) | PR 3 — deleting one item inside a routine persists immediately (Medical Care, Feeding, Walks, Wellness) | ✅ yes (`71c86da9`) | green 4/4 | iOS + Android end-to-end tests (real RoutinesTab + forms + store), both exports |
 | [#914](https://github.com/augustotraversa98-dot/PawPi/pull/914) | PR 2 — date pickers open on 1969: DateField always sends real bounds; guard test for every calendar | ✅ yes (`474bc5f9`) | green 4/4 | iOS + Android tests (75), both exports, **reproduced 1969 in the iOS Simulator before, fixed after** |
 | [#912](https://github.com/augustotraversa98-dot/PawPi/pull/912) | PR 1 — Events "+" crash: screen error boundary, full-width date/time, list hardening | ✅ yes (`2c3e928b`) | green 4/4 | iOS + Android tests, both exports, iOS Simulator walkthrough |
@@ -22,6 +24,14 @@ Status: IN PROGRESS (updated after every PR).
 |---|---|---|---|
 | Deleting an item inside a routine comes back (build 39) | High | Fixed (#915) | Medical Care + Feeding were local-only; Walks + Wellness used a raw partial PUT (store/reminders stale, `preferred_day` reset; Wellness re-saved unsaved sibling edits). Vet Appointment already correct; Photo Check areas are a form selection. |
 | "Next due" / Vet Appointment calendars open on 1969 (build 39) | High | Fixed (#914) | Root cause: datetimepicker 8.x (New Arch) sends missing min/max as 0 ms; recycled native views keep the previous field's props → max = 1 Jan 1970 UTC (31 Dec 1969 in Buenos Aires). Reproduced + verified in the Simulator. |
+| Followers / Following screen freezes (infinite re-render while loading / error / no pet) | High | Fix in #916 | `data: pets = []` new array each render + effect sets state on it. Found by the smoke harness (Jest ran out of memory). |
+| Business post screen crashes on cold start (deep link / notification) | High | Fix in #916 | `useAuth().isAuthenticated` is null until auth is ready → React Query v5 throws on non-boolean `enabled`. |
+| Edit medical profile won't open with a malformed spay/neuter date; legacy MM/DD/YYYY shifts a day in Valencia | Medium | Fix in #916 | `new Date(x).toISOString()` → `canonicalizeDateValue`. |
+| Vet Record / My activity last rows hidden under the iOS tab bar | Medium | Fix in #917 | `insets.bottom` only → `useBottomClearance`. |
+| 19 icon-only buttons with no screen-reader label | Low | Fix in progress (a11y PR) | + guard test. |
+| `VetShare/RecordLinks.test.jsx` flaky under local load (act() warnings, 16 s) | Low | Reported | Passes alone; not touched. |
+| Corrupt Keychain session value → every API request fails (`JSON.parse` in `__create/fetch.ts` token read) | Low | Reported | Needs a decision on clearing the stored session; very unlikely. |
+| Events: map picker defaults to New York when no location is set | Low | Reported | Product decision (default to Buenos Aires / device region?). |
 | Events "+" closes the app (build 39) | High | Fixed (#912), device check owed | Not reproducible in the Simulator (dev + production JS, EN + ES, real path). Fixed what is visibly wrong on that path (half-width native pickers) + screen-level error boundary. Owner: share the phone crash log if it still happens. |
 
 ## What is left
