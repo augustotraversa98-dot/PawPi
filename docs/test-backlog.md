@@ -24,6 +24,11 @@ Merged + CI-green ≠ device-verified. This list is the gap between the two.
   not cut off), tap "Set location on map" (map opens, Done closes it). Publish with a title + date + time: it appears
   in the list. Do the same on Android. **If the app still closes on "+"**, send the crash log: iPhone Settings >
   Privacy & Security > Analytics & Improvements > Analytics Data > the newest `PawPi-…` entry > share.
+- [ ] **Calendars never open on 1969 (TestFlight build 39, night run 2026-12-02 PR 2):** Health > Routines > Medical
+  Care > Add care item > **Vaccine**: open "Last given" (today, nothing after today), close it, then open **"Next
+  due date"**: it opens on **today** (not December 1969) and you can move to next year. Repeat for **Flea / tick**,
+  Deworming, Heartworm. Reminders > **Vet appointment** > Add appointment > date: opens on today. Pick a date and a
+  time and save: they show correctly after reopening. Time wheels open on the current time. Same on Android.
 
 ## 📦 EAS build 39 (v1.0.6) — built 2026-11-30, test this one
 

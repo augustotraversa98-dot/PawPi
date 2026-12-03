@@ -5,6 +5,7 @@ import { Clock } from "lucide-react-native";
 import {
   formatDisplayTime,
   initialPickerTime,
+  timePickerBounds,
   toCanonicalTime,
 } from "../utils/canonicalDateTime";
 import { timePickerLocale } from "../utils/localeDateTime";
@@ -43,6 +44,7 @@ export default function TimeField({
   const { t } = useTranslation();
   const [open, setOpen] = useState(false);
   const display = formatDisplayTime(value);
+  const pickerValue = initialPickerTime(value);
 
   const handleOpenToggle = () => {
     const next = !open;
@@ -105,7 +107,10 @@ export default function TimeField({
       {open && (
         <DateTimePicker
           testID={testID ? `${testID}-picker` : undefined}
-          value={initialPickerTime(value)}
+          value={pickerValue}
+          // iOS reuses native picker views: without explicit bounds a recycled wheel kept a stale
+          // (or 0 ms = 1970) min/max from the previous field. The whole day of the value is always valid.
+          {...(Platform.OS === "ios" ? timePickerBounds(pickerValue) : null)}
           mode="time"
           // The app's language with a 24-hour clock, not the phone's setting (iOS).
           locale={timePickerLocale()}
