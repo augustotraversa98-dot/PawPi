@@ -73,3 +73,34 @@ start, Edit medical profile date · last rows above the tab bar · screen-reader
   `../pawpi-night-*` worktrees off `origin/main`.
 - No EAS/TestFlight/Play builds, no store submissions, no Railway variables, nothing applied to Supabase.
 - Flaky `VetShare/RecordLinks.test.jsx` (passes alone; slow under local load) — reported, not changed.
+
+## Follow-up (2026-12-03)
+Three small mobile-only PRs closing items this report left open. Worktrees off `origin/main`; no builds, no
+Railway/Supabase changes. Everything reaches phones with the next build (1.0.7).
+
+| # | What | Merged |
+|---|---|---|
+| [#929](https://github.com/augustotraversa98-dot/PawPi/pull/929) | Deleted the unused Pee / Poo / Vomit / Food & Water / Walk dashboards + their `src/data/*Data.js` sample arrays, the unmounted PhotoCheckSchedule + sample schedule, `src/data/mockData.js` (fake vets / dogs / products), the unused `mockRoutines` / `mockReminders`, a placeholder avatar URL, and 64 EN + 64 ES keys only they used. Each proven unreferenced first; sweep of `src` found no other user-visible sample data (false positives listed in the PR). | ✅ |
+| [#932](https://github.com/augustotraversa98-dot/PawPi/pull/932) | Events: no location → no map, "Turn on location to see events near you" + Open Settings, list still browsable. Shared map picker: the New York default centre is gone (user's position if already allowed, else a neutral state + "Browse the map"). Transport pickers no longer clip "My location". | PR2_MERGED |
+| PR3_LINK | `RecordLinks.test.jsx` deflaked (cause + proof below). | PR3_MERGED |
+
+**RecordLinks flake — cause.** The remove flow (revoke → the list is read again → redraw) had to finish within
+`waitFor`'s 1 s of *real* time. Under load (full suite, GC) the event loop stalled ~1 s and the wait timed out with
+the correct data already in the cache. Separately, tests ended while that work was still running, so it finished
+outside `act` (the warning in every run) or inside the next test. **Fix:** the file runs on fake timers (waits count
+simulated time) and tears each test down only once its queries and mutations are idle. **Proof:** with an injected
+1.5 s stall the old file fails every time and the new one passes; 50 runs in a row with zero failures and zero
+act warnings, plus the full suite. No retries, no longer timeouts, nothing skipped.
+**Same pattern, not changed (suspects):** `VetShare/InviteVet`, `VetInvitation`, `WhoHasAccess` tests (alert
+button `onPress()` outside `act` + real QueryClient + real-timer `waitFor` on a redraw); lower risk:
+`data-access`, `business-adoption`, `emergency-card`, `PrescriptionsSection`, `AppSettings.deleteAccount`.
+
+**Decided on the owner's behalf.** With a location, the Events map still fits the nearby events (not a fixed zoom on
+the user). The picker keeps a "Browse the map" option so someone who refuses location can still drop a pin.
+The "Same as usual" food quick-log default ("Regular dog food") is a saved default, not sample data — kept.
+
+**Process note.** #929 was squash-merged while `main` had one newer commit (#928, web-only test file, no overlap;
+GitHub merged cleanly). Later merges checked `main` first, as a separate step.
+
+**Still owed (unchanged):** Events "+" crash device log; clearing a corrupt stored session; phone checks for
+#932 (Events with location off → on; a picker with/without location allowed).
