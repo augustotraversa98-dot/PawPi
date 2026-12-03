@@ -49,5 +49,27 @@ Status: IN PROGRESS (updated after every PR).
 - Every `<Modal>` has `onRequestClose` (Android back works); every `JSON.parse` is guarded; reminder generator and vet-appointment reminders skip invalid dates; no unstable-default-in-effect-deps besides follows.jsx; no query fetching per-pet data with a key missing the pet; the shared query cache is cleared on every identity change; no hard-coded English `Alert.alert` / single-line `<Text>`; no other local-only delete handlers.
 - Reminder IDs built from UTC dates in `reminderGenerator.js` are intentional (durable dismissal keys, documented in the file).
 
-## What is left
-- Bug hunt (in progress).
+## What needs a new build (1.0.7)
+Everything above is mobile JS only: no migration, no API change, no native module, no Railway/Supabase change. All of it
+reaches phones only with the next EAS build (1.0.7). Nothing here changes the web site.
+
+## Manual phone checklist
+Consolidated in `docs/test-backlog.md` → **"📦 v1.0.7 — device tests"** (one entry per PR, iOS + Android):
+Events "+" · calendars never on 1969 · routine inner-item delete sticks · Followers/Following, business post on cold
+start, Edit medical profile date · last rows above the tab bar · screen-reader names · pickers say when they fail.
+
+## Blocked / needs the owner
+- **Events "+" crash root cause is unconfirmed.** If 1.0.7 still closes on "+", share the newest `PawPi-…` crash log
+  (Settings → Privacy & Security → Analytics & Improvements → Analytics Data). With Developer Mode on, the Mac can
+  read it directly.
+- Decisions (report only): delete the dead tracker dashboards + `src/data/*Data.js` sample arrays; default map
+  centre for Events/Location pickers (New York today); clearing a corrupt stored session automatically.
+
+## Deliberately not touched
+- The admin site (`anything/apps/web/src/app/admin/**`, ModerationConsole*, moderation docs) — another session's work.
+- Other sessions' PRs: #909 (routines FAB, already merged before tonight), the Smart Entry allowlist work (#908 /
+  drafts #882 #885), #902, #812, #802, #786, #187, and #910 (merged by another session tonight).
+- The main checkout folder (no checkout/reset/stash/pull; its untracked files left alone). All work was in
+  `../pawpi-night-*` worktrees off `origin/main`.
+- No EAS/TestFlight/Play builds, no store submissions, no Railway variables, nothing applied to Supabase.
+- Flaky `VetShare/RecordLinks.test.jsx` (passes alone; slow under local load) — reported, not changed.
