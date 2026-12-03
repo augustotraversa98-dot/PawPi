@@ -195,6 +195,34 @@ function enqueueLoad(key, run, coalesce) {
 // The dog the person asked for last. A slower answer about a previously selected dog must not replace its routines.
 let latestShownPet = null;
 
+// Which list holds a routine type's inner items, and the updateRoutine() fields that persist it.
+export const ROUTINE_ITEM_LISTS = {
+  medical_care: {
+    field: "medicalCareItems",
+    updates: (items) => ({
+      medicalCareItems: items,
+      description: `${items.length} care item${items.length > 1 ? "s" : ""}`,
+    }),
+  },
+  wellness_check: { field: "wellnessCheckItems", updates: (items) => ({ wellnessCheckSchedule: items }) },
+  walk: { field: "walks", updates: (items) => ({ walks: items }) },
+  feeding: { field: "meals", updates: (items) => ({ meals: items }) },
+};
+
+// Remove exactly one entry: by id when the stored entries carry ids; else (legacy rows without ids)
+// by check type; else by position. Never removes more than one; no match → the same list back.
+export function removeItemFromList(list, { itemId, index, checkType } = {}) {
+  if (!Array.isArray(list)) return [];
+  const sameId = (it) => it && it.id != null && itemId != null && String(it.id) === String(itemId);
+  let at = list.findIndex(sameId);
+  if (at === -1 && checkType != null) at = list.findIndex((it) => it && it.id == null && it.checkType === checkType);
+  if (at === -1 && itemId == null && checkType == null && Number.isInteger(index) && index >= 0 && index < list.length) {
+    at = index;
+  }
+  if (at === -1) return list;
+  return list.filter((_, i) => i !== at);
+}
+
 const useRoutinesStore = create((set, get) => ({
   // State
   routines: [],
@@ -639,6 +667,35 @@ const useRoutinesStore = create((set, get) => ({
       set({ error: error.message, loading: false });
       throw error;
     }
+  },
+
+  // Remove ONE inner item (a care item, a check, a walk, a meal) from a SAVED routine and persist it
+  // immediately (night run 2026-12-02, PR 3). Before this, Medical Care / Feeding only changed the
+  // form's local state, so closing without the final Save brought the item back; Walks / Wellness sent
+  // a raw partial PUT that left this store, the scheduled reminders and Health → Today stale (and
+  // reset preferred_day on the server).
+  //
+  // The removal is applied to the STORED list (never the form's list), so unsaved edits to sibling
+  // items are not silently saved. It goes through updateRoutine (full payload; regenerates the
+  // routine's future reminders; past logs are never touched). Removing the LAST stored item deletes
+  // the routine exactly like "Delete Routine" (soft delete + reminder/ack clear + refetch).
+  // Returns "updated" | "deletedRoutine" | "notStored" (the item only exists in the open form).
+  removeRoutineItem: async (id, { type, itemId, index, checkType } = {}) => {
+    const routine = get().routines.find((r) => String(r.id) === String(id));
+    if (!routine) throw new Error("Routine not found");
+    const spec = ROUTINE_ITEM_LISTS[type || routine.type];
+    if (!spec) throw new Error("This routine type has no inner items");
+
+    const current = Array.isArray(routine[spec.field]) ? routine[spec.field] : [];
+    const next = removeItemFromList(current, { itemId, index, checkType });
+    if (next.length === current.length) return "notStored";
+
+    if (next.length === 0) {
+      await get().deleteRoutine(routine.id);
+      return "deletedRoutine";
+    }
+    await get().updateRoutine(routine.id, spec.updates(next));
+    return "updated";
   },
 
   toggleRoutineActive: async (id) => {
