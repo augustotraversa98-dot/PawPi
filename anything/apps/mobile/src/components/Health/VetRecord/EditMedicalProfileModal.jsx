@@ -335,12 +335,11 @@ export default function EditMedicalProfileModal({
   const [spayedNeuteredStatus, setSpayedNeuteredStatus] = useState(
     initialData?.medicalProfile?.spayed_neutered_status || "",
   );
+  // Canonical "YYYY-MM-DD" on its LOCAL day ("" when empty or unreadable). The old
+  // new Date(x).toISOString() threw on a malformed stored value (the sheet would not open) and moved
+  // a legacy "MM/DD/YYYY" value back one day east of UTC (Valencia). Night run 2026-12-02.
   const [spayedNeuteredDate, setSpayedNeuteredDate] = useState(
-    initialData?.medicalProfile?.spayed_neutered_date
-      ? new Date(initialData.medicalProfile.spayed_neutered_date)
-          .toISOString()
-          .split("T")[0]
-      : "",
+    canonicalizeDateValue(initialData?.medicalProfile?.spayed_neutered_date),
   );
   const [microchipId, setMicrochipId] = useState(
     initialData?.medicalProfile?.microchip_id || "",

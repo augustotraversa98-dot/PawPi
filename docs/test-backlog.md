@@ -38,6 +38,11 @@ Merged + CI-green ≠ device-verified. This list is the gap between the two.
   "Could not save. Please try again." and the item stays. Same on Android.
 - [ ] **Last rows clear the tab bar (night run 2026-12-02):** on an iPhone, Health > Vet Record: scroll to the very
   bottom: the last section is fully visible above the tab bar. Stores & Vets > My activity: same. Android unchanged.
+- [ ] **Bug hunt fixes (night run 2026-12-02, smoke harness PR):** (1) Your dog's profile > Followers, and Following:
+  the list opens and scrolls normally, also in airplane mode (shows the error, no frozen screen). (2) Force-quit the
+  app, then open a business's post from a notification or a shared link: the post opens (no "Something went
+  wrong"). (3) Vet Record > Edit medical profile on a dog with a spay/neuter date: the sheet opens and shows the
+  same date that was saved. Same on Android.
 
 ## 📦 EAS build 39 (v1.0.6) — built 2026-11-30, test this one
 

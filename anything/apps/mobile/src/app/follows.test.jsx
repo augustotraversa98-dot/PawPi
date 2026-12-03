@@ -138,3 +138,26 @@ test("2.67: falls back to the current pet when no petId param", () => {
   // Resolves to the viewer's active pet (mocked useCurrentPet → id 4).
   expect(mockFollowArgs[0]).toBe("4");
 });
+
+// Night run 2026-12-02 (smoke-render harness): with NO data yet (loading, error, or no pet) the old
+// `data: pets = []` default was a new array every render, the follow-state effect re-ran and set state,
+// and the screen re-rendered forever (frozen UI). It must settle after a handful of commits.
+test.each([
+  ["loading", { data: undefined, isLoading: true }],
+  ["error", { data: undefined, isLoading: false, isError: true, refetch: jest.fn() }],
+  ["null data", { data: null, isLoading: false }],
+])("settles without a render loop while there is no list (%s)", (_, result) => {
+  const hooks = require("@/hooks/usePetSocialProfile");
+  const spy = jest.spyOn(hooks, "useFollowList").mockReturnValue(result);
+  let commits = 0;
+  const onRender = () => {
+    commits += 1;
+  };
+  render(
+    <React.Profiler id="follows" onRender={onRender}>
+      <FollowsScreen />
+    </React.Profiler>,
+  );
+  expect(commits).toBeLessThan(5);
+  spy.mockRestore();
+});
