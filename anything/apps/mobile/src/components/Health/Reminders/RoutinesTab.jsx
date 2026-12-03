@@ -44,6 +44,10 @@ const C = {
   sand: "#F5EDE4",
 };
 
+// The round "+" add button and its gap above the tab bar / home indicator.
+const FAB_SIZE = 56;
+const FAB_GAP = 16;
+
 export default function RoutinesTab({ editRoutineId } = {}) {
   const bottomClearance = useBottomClearance();
   const { t } = useTranslation();
@@ -267,6 +271,8 @@ export default function RoutinesTab({ editRoutineId } = {}) {
   };
 
   const hasAnyRoutines = validRoutines.length > 0;
+  // With 0 routines the empty state has its own "Create first routine" button.
+  const showFab = hasAnyRoutines && canEditRoutines;
   const petName = currentPet?.name || t("healthDataUi.yourPetLower");
 
   // Show loading spinner while loading routines
@@ -289,7 +295,11 @@ export default function RoutinesTab({ editRoutineId } = {}) {
       <RefreshableScrollView
         refetch={handleRefresh}
         style={{ flex: 1 }}
-        contentContainerStyle={{ padding: 16, paddingBottom: bottomClearance + 16 }}
+        // When the "+" button shows, keep room for it so it never covers the last card.
+        contentContainerStyle={{
+          padding: 16,
+          paddingBottom: bottomClearance + 16 + (showFab ? FAB_SIZE + FAB_GAP : 0),
+        }}
       >
         {/* Header */}
         <View style={{ marginBottom: 20 }}>
@@ -408,18 +418,23 @@ export default function RoutinesTab({ editRoutineId } = {}) {
         )}
       </RefreshableScrollView>
 
-      {/* Floating Add Button */}
-      {hasAnyRoutines && canEditRoutines && (
+      {/* Floating Add Button — sits above the tab bar. On iOS the native tab bar floats over
+          this screen, so a plain `bottom: 20` hid the button behind it and, once one routine
+          existed, there was no way to add another (TestFlight build 39). */}
+      {showFab && (
         <TouchableOpacity
+          testID="routines-add-fab"
+          accessibilityRole="button"
+          accessibilityLabel={t("routinesUi.routineTypeSelector.createRoutine")}
           onPress={handleCreateRoutine}
           style={{
             position: "absolute",
-            bottom: 20,
+            bottom: bottomClearance + FAB_GAP,
             right: 20,
             backgroundColor: C.coral,
-            borderRadius: 28,
-            width: 56,
-            height: 56,
+            borderRadius: FAB_SIZE / 2,
+            width: FAB_SIZE,
+            height: FAB_SIZE,
             justifyContent: "center",
             alignItems: "center",
             shadowColor: C.coral,

@@ -11,6 +11,14 @@ Merged + CI-green ≠ device-verified. This list is the gap between the two.
 
 ---
 
+## 📦 v1.0.7 — device tests (next build, not built yet)
+
+- [ ] **Add a second routine (TestFlight build 39 bug):** More > Reminders & Routines > Routines. Add a Medical Care
+  routine (Rabies), then tap the round **"+"** and add another Medical Care routine (Flea / tick), then a Photo Check.
+  The "+" sits fully **above the tab bar** on a small iPhone (SE / mini) and on an iPhone with a home indicator; the
+  last card is never hidden under it. The Rabies card's **"Next"** line shows the real reminder (e.g. "Rabies vaccine
+  due tomorrow at 09:00"), the same one Health > Today lists, not "Not scheduled".
+
 ## 📦 EAS build 39 (v1.0.6) — built 2026-11-30, test this one
 
 | Item | Value |
