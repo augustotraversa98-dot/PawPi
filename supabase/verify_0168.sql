@@ -1,5 +1,5 @@
 -- Verification for migration 0168 (admin roles). Run in the Supabase SQL editor AFTER applying 0168.
--- EVERY row should read PASS (8 rows). Read-only: it inspects the catalog and the role table, and writes nothing.
+-- EVERY row should read PASS (9 rows). Read-only: it inspects the catalog and the role table, and writes nothing.
 with
 fn as (
   select p.oid, p.proname, p.prosecdef, p.proconfig
@@ -63,6 +63,12 @@ checks as (
                    where admin_role is not null and admin_role not in ('owner', 'moderator', 'support')), 'none'),
          case when not exists (select 1 from user_profiles
                                where admin_role is not null and admin_role not in ('owner', 'moderator', 'support'))
+              then 'PASS' else 'FAIL' end
+
+  union all
+  select 9, 'report alerts never go to the directory system account (2147000001)',
+         (select count(*) from app_admin_recipients())::text || ' alert recipients',
+         case when not exists (select 1 from app_admin_recipients() where user_id = 2147000001)
               then 'PASS' else 'FAIL' end
 )
 select ord, check_name, detail, status from checks order by ord;
