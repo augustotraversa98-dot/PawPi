@@ -332,7 +332,7 @@ export default function ChatScreen() {
             blurOnSubmit={false}
           />
 
-          <PressableScale
+          <PressableScale accessibilityLabel={t("common.send")}
             onPress={handleSend}
             disabled={!text.trim() || send.isPending}
             accessibilityRole="button"

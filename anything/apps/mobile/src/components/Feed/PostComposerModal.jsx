@@ -265,7 +265,7 @@ export const PostComposerModal = memo(function PostComposerModal({
               </Text>
             </PressableScale>
           ) : (
-            <PressableScale onPress={onClose} accessibilityRole="button">
+            <PressableScale accessibilityLabel={i18nT("common.close")} onPress={onClose} accessibilityRole="button">
               <X size={22} color={COLORS.mutedBrown} />
             </PressableScale>
           )}

@@ -221,7 +221,7 @@ export default function TransportScreen() {
           alignItems: "center",
         }}
       >
-        <PressableScale onPress={() => router.back()} style={{ marginRight: SPACING.md }}>
+        <PressableScale accessibilityRole="button" accessibilityLabel={tr("common.back")} onPress={() => router.back()} style={{ marginRight: SPACING.md }}>
           <ArrowLeft size={22} color={COLORS.warmBrown} />
         </PressableScale>
         <View style={{ flex: 1 }}>

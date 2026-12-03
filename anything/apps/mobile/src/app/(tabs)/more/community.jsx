@@ -173,7 +173,7 @@ export default function CommunityScreen() {
             </View>
           </View>
           <View style={{ flexDirection: "row", alignItems: "center", gap: SPACING.sm }}>
-            <PressableScale
+            <PressableScale accessibilityRole="button" accessibilityLabel={t("events.title")}
               testID="events-button"
               onPress={() => router.push("/events")}
               style={{
@@ -189,7 +189,7 @@ export default function CommunityScreen() {
             >
               <CalendarDays size={20} color={COLORS.coral} />
             </PressableScale>
-            <PressableScale
+            <PressableScale accessibilityRole="button" accessibilityLabel={t("common.newPost")}
               testID="compose-button"
               onPress={() => router.push("/forum-compose")}
               style={{

@@ -90,7 +90,7 @@ export default function PooDashboard() {
               {t("trackers.poo.subtitle")}
             </Text>
           </View>
-          <TouchableOpacity
+          <TouchableOpacity accessibilityRole="button" accessibilityLabel={t("common.addEntry")}
             onPress={() => setModalVisible(true)}
             style={{
               backgroundColor: C.sage,

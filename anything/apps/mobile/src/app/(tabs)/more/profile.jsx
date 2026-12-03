@@ -174,7 +174,7 @@ export default function ProfileScreen() {
           {t("dogProfile.title")} 🐾
         </Text>
         {canEditProfile ? (
-        <PressableScale
+        <PressableScale accessibilityRole="button" accessibilityLabel={t("common.edit")}
           testID="dog-profile-edit"
           onPress={() => {
             console.log("[Dog Profile] Edit button tapped");

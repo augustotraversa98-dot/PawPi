@@ -79,7 +79,7 @@ export default function GeneralCheckDashboard() {
               {t("healthUi.generalCheckDashboard.quickVisualHealthReview")}
             </Text>
           </View>
-          <TouchableOpacity
+          <TouchableOpacity accessibilityRole="button" accessibilityLabel={t("common.addEntry")}
             onPress={() => setModalVisible(true)}
             style={{
               backgroundColor: C.coral,

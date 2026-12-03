@@ -121,7 +121,7 @@ export default function WalkActivityDashboard() {
               {t("trackers.walk.subtitle")}
             </Text>
           </View>
-          <TouchableOpacity
+          <TouchableOpacity accessibilityRole="button" accessibilityLabel={t("common.addEntry")}
             onPress={() => setModalVisible(true)}
             style={{
               backgroundColor: C.coral,

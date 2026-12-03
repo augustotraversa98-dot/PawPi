@@ -388,7 +388,7 @@ export default function PetSharingScreen() {
                 </View>
                 {g.status === "pending" ? (
                   <View style={{ flexDirection: "row", gap: 8 }}>
-                    <TouchableOpacity
+                    <TouchableOpacity accessibilityRole="button" accessibilityLabel={t("common.accept")}
                       testID={`accept-${g.id}`}
                       onPress={() => respond.mutate({ grantId: g.id, accept: true })}
                       style={{ backgroundColor: C.sageDark, borderRadius: 10, padding: 8 }}
