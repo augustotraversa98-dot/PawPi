@@ -166,7 +166,8 @@ describe("helpers", () => {
 });
 
 describe("the switch and the Pro seam", () => {
-  it("is off unless SMART_ENTRY_ENABLED is a truthy word", async () => {
+  it("is off unless SMART_ENTRY_ENABLED is a truthy word (even with everyone on the allowlist)", async () => {
+    vi.stubEnv("SMART_ENTRY_ALLOWED_USERS", "*");
     for (const value of [undefined, "", "0", "false", "off", "no"]) {
       vi.stubEnv("SMART_ENTRY_ENABLED", value);
       expect(isSmartEntryEnabled(), String(value)).toBe(false);

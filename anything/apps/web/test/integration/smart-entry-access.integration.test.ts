@@ -56,6 +56,7 @@ afterEach(async () => {
 
 beforeEach(async () => {
   vi.stubEnv("SMART_ENTRY_ENABLED", "1");
+  vi.stubEnv("SMART_ENTRY_ALLOWED_USERS", "*");
   vi.stubEnv("ANTHROPIC_API_KEY", "test-key");
   model = vi.fn(async () => ({
     ok: true,
@@ -111,6 +112,28 @@ describe("POST /smart-entry/parse", () => {
     for (let i = 0; i < 20; i += 1) expect((await parse(OWNER.petId)).status).toBe(200);
     expect((await parse(OWNER.petId)).status).toBe(429);
     expect(model).toHaveBeenCalledTimes(20);
+  });
+
+  it("with an allowlist of user_profiles ids, only those accounts get in", async () => {
+    vi.stubEnv("SMART_ENTRY_ALLOWED_USERS", `${OWNER.profileId}`);
+    as(FAMILY);
+    expect(await (await api.request("/smart-entry/status")).json()).toEqual({ enabled: false });
+    const refused = await parse(OWNER.petId);
+    expect(refused.status).toBe(403);
+    expect(await refused.json()).toEqual({ error: "Quick add isn't available for this account" });
+    expect(model).not.toHaveBeenCalled();
+    as(OWNER);
+    expect(await (await api.request("/smart-entry/status")).json()).toEqual({ enabled: true });
+    expect((await parse(OWNER.petId)).status).toBe(200);
+    expect(model).toHaveBeenCalledTimes(1);
+  });
+
+  it("with the switch on and no allowlist: nobody, no model call", async () => {
+    vi.stubEnv("SMART_ENTRY_ALLOWED_USERS", "");
+    as(OWNER);
+    expect(await (await api.request("/smart-entry/status")).json()).toEqual({ enabled: false });
+    expect((await parse(OWNER.petId)).status).toBe(403);
+    expect(model).not.toHaveBeenCalled();
   });
 
   it("with the switch off: 404 { disabled: true } on both routes, no model call", async () => {

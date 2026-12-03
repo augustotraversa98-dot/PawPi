@@ -39,6 +39,7 @@ let logs;
 beforeEach(() => {
   vi.resetAllMocks();
   vi.stubEnv("SMART_ENTRY_ENABLED", "1");
+  vi.stubEnv("SMART_ENTRY_ALLOWED_USERS", "7"); // the caller below (user_profiles.id 7)
   vi.stubEnv("ANTHROPIC_API_KEY", "test-key");
   model = vi.fn(async () => modelReply(vaccine));
   vi.stubGlobal("fetch", model);
@@ -84,6 +85,57 @@ describe("the switch", () => {
     auth.mockResolvedValue(null);
     expect((await STATUS(get())).status).toBe(401);
     expect(model).not.toHaveBeenCalled();
+  });
+});
+
+describe("the allowlist (SMART_ENTRY_ALLOWED_USERS)", () => {
+  const refused = async (res) => {
+    expect(res.status).toBe(403);
+    expect(await res.json()).toEqual({ error: "Quick add isn't available for this account" });
+  };
+
+  it("a caller not on the list: status { enabled: false }, parse refused, the model called zero times", async () => {
+    vi.stubEnv("SMART_ENTRY_ALLOWED_USERS", "1, 2");
+    const status = await STATUS(get());
+    expect(status.status).toBe(200);
+    expect(await status.json()).toEqual({ enabled: false });
+    await refused(await POST(post(body())));
+    expect(model).toHaveBeenCalledTimes(0);
+    expect(enforceRateLimit).not.toHaveBeenCalled(); // refused before a rate-limit bucket is spent
+  });
+
+  it.each([undefined, "", "   ", ",,"])("switch on but list=%s: nobody — status false, parse refused, no model call", async (value) => {
+    vi.stubEnv("SMART_ENTRY_ALLOWED_USERS", value);
+    expect(await (await STATUS(get())).json()).toEqual({ enabled: false });
+    await refused(await POST(post(body())));
+    expect(model).toHaveBeenCalledTimes(0);
+  });
+
+  it("a caller on the list gets status { enabled: true } and a proposal; \"*\" lets everyone in", async () => {
+    vi.stubEnv("SMART_ENTRY_ALLOWED_USERS", " 3 ,7,x");
+    expect(await (await STATUS(get())).json()).toEqual({ enabled: true });
+    expect((await POST(post(body()))).status).toBe(200);
+    vi.stubEnv("SMART_ENTRY_ALLOWED_USERS", "*");
+    resolveUserId.mockResolvedValue(12345);
+    resolvePetLogOwner.mockResolvedValue({ ownerUserId: 12345, isOwner: true, role: "owner" });
+    expect(await (await STATUS(get())).json()).toEqual({ enabled: true });
+    expect((await POST(post(body()))).status).toBe(200);
+    expect(model).toHaveBeenCalledTimes(2);
+  });
+
+  it("the switch off beats the list: 404 { disabled: true } even for a listed caller", async () => {
+    vi.stubEnv("SMART_ENTRY_ENABLED", "");
+    vi.stubEnv("SMART_ENTRY_ALLOWED_USERS", "*");
+    expect((await STATUS(get())).status).toBe(404);
+    expect((await POST(post(body()))).status).toBe(404);
+    expect(model).toHaveBeenCalledTimes(0);
+  });
+
+  it("never logs the list or an id from it", async () => {
+    vi.stubEnv("SMART_ENTRY_ALLOWED_USERS", "424242, 515151");
+    await POST(post(body()));
+    await STATUS(get());
+    expect(logged()).not.toMatch(/424242|515151|SMART_ENTRY_ALLOWED_USERS/);
   });
 });
 
