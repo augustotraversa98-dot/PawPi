@@ -35,6 +35,8 @@ const CONSOLE_STRINGS = [
   "Reported author",
   "Remove content",
   "Ban the author",
+  "Audit log",
+  "Registro de auditoría",
 ];
 const CONSOLE_BODY = `<html><body>${CONSOLE_STRINGS.join(" | ")}</body></html>`;
 
@@ -121,6 +123,8 @@ const CONSOLE_ROUTES = [
   "/business-requests",
   "/moderation.data",
   "/business-requests.data",
+  "/audit-log",
+  "/audit-log.data",
   "/Moderation/",
   "/moderation?status=open",
   "/",

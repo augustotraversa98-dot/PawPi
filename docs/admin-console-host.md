@@ -48,8 +48,10 @@ With `ADMIN_CONSOLE_HOST` set:
 - The admin host has a stricter CSP than the public site: `default-src 'none'`, scripts only from itself (with the
   per-request nonce), `connect-src 'self'`, `form-action 'self'`, `base-uri 'none'`, images from itself/`data:`/`https:`
   (report thumbnails live on the storage host). No Google Maps, no `https:` connect, no Google sign-in form target.
-- **Screens**: `/moderation` (the report queue: tabs, remove / dismiss / ban) and `/business-requests` (the
-  "this is my business" claims: approve / reject with an optional note, stored as `evidence.decision_note`).
+- **Screens**: `/moderation` (the report queue: tabs, remove / dismiss / ban), `/business-requests` (the
+  "this is my business" claims: approve / reject with an optional note, stored as `evidence.decision_note`) and
+  `/audit-log` (read-only: every admin action and every admin-host sign-in attempt, newest first, filter by action and by
+  who; table `admin_audit_log`, migration 0166, append-only, admins read; no emails or content are ever stored in it).
   A non-admin gets a "no access" state and no data (the API answers 403).
 - **Alert emails** (new content report) link to `<ADMIN_CONSOLE_URL>/moderation`. While `ADMIN_CONSOLE_HOST` is unset they
   still link to the old `<app origin>/admin/moderation`.

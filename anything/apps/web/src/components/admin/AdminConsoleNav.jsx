@@ -1,11 +1,18 @@
 // The admin console's section switcher (moderation queue / business requests). Plain links: each section is a full page,
 // so a visit needs no client-side route discovery on the admin host (which serves only the console).
 const LABELS = {
-  en: { label: "Admin sections", moderation: "Moderation", businessRequests: "Business requests", signOut: "Sign out" },
+  en: {
+    label: "Admin sections",
+    moderation: "Moderation",
+    businessRequests: "Business requests",
+    auditLog: "Audit log",
+    signOut: "Sign out",
+  },
   es: {
     label: "Secciones del admin",
     moderation: "Moderación",
     businessRequests: "Solicitudes de negocios",
+    auditLog: "Registro de auditoría",
     signOut: "Cerrar sesión",
   },
 };
@@ -13,6 +20,7 @@ const LABELS = {
 const SECTIONS = [
   { key: "moderation", href: "/moderation" },
   { key: "businessRequests", href: "/business-requests" },
+  { key: "auditLog", href: "/audit-log" },
 ];
 
 // The console's own sign-in and sign-out (server-rendered, src/app/api/utils/adminConsoleAuth.js), never the website's
