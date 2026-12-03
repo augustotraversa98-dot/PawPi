@@ -42,7 +42,7 @@ Status: COMPLETE — 8 PRs merged, all CI green, nothing left open from this run
 ## Process note
 - #916 was merged while `main` had one new commit from another session (#910, web-only: `fix(web): a signed-in business
   can always open the public site`) that was not in the branch — I fetched it in the same command that merged. No file
-  overlap (web vs mobile), GitHub merged cleanly, and `main` CI was re-checked afterwards (see below). Every other merge
+  overlap (web vs mobile), GitHub merged cleanly, and `main` CI for that merge (`ba321e23`) passed. Every other merge
   was rebased on the latest `main` and retested first.
 
 ## Sweeps with no finding (verified)
