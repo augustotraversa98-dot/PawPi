@@ -32,6 +32,22 @@ describe('__create/index.ts middleware order', () => {
     }
   });
 
+  it('runs the admin console guard + sign-in right after the gate, before everything else that answers', () => {
+    const gate = at("app.use('*', adminHostGate())");
+    const guard = at("app.use('*', adminConsoleAuth({ verifyCredentials: verifyEmailPassword }))");
+    expect(guard).toBeGreaterThan(gate);
+    for (const later of [
+      "app.use('*', blockProbePaths())",
+      "app.use('/api/*', originGuard())",
+      'initAuthConfig(',
+      "app.use('/api/auth/*'",
+      'app.route(API_BASENAME, api)',
+      'createHonoServer(',
+    ]) {
+      expect(at(later), later).toBeGreaterThan(guard);
+    }
+  });
+
   it('gives no auth cookie a Domain, so the session stays on the host that issued it', () => {
     const cookies = entry.slice(at('cookies: (() => {'), at('providers: ['));
     expect(cookies).not.toMatch(/\bdomain\s*:/i);

@@ -96,6 +96,37 @@ stay actionable the whole time.)
    are not available there (by design: the admin host has only `/signin`). If the admin account has no password, set one
    first (`/account/forgot-password` on www).
 
+## Morning checklist (turning the gate on)
+
+Everything below is already deployed code; the only production change is the Railway variables. Railway and Cloudflare
+domain setup (steps 1-3 above) is already live.
+
+**Before** (2 minutes):
+
+1. Confirm the latest `main` is deployed on the PawPi service (Railway → Deployments → the newest commit is Active).
+2. Confirm the admin account has a password: sign in at `https://www.pawpi.info/account/signin` with email + password. If
+   it only uses Google/Apple, set a password first (`/account/forgot-password`).
+
+**Set, in this order** (Railway → project `surprising-clarity` → service **PawPi** → Variables):
+
+| # | Variable | Value | Why |
+|---|---|---|---|
+| 1 | `ADMIN_CONSOLE_URL` | `https://admin-console.pawpi.info` | Links in alert emails. Harmless while the gate is off. |
+| 2 | `ADMIN_LEGACY_REDIRECT_UNTIL` | a date 30 days out, e.g. `2027-01-02` | Old email links keep working. Harmless while the gate is off. |
+| 3 | `ADMIN_CONSOLE_HOST` | `admin-console.pawpi.info` | **The switch.** Set it last. |
+
+Railway applies the variables with one redeploy (if it asks, choose "Deploy"). Do **not** set `AUTH_URL`, do not touch
+`CORS_ORIGINS`, `SMART_ENTRY_ENABLED` or any other variable.
+
+**Check** (5 minutes, private window): run the curl block under "Check it" below, then the manual checklist in
+`docs/night-run/2026-12-02/REPORT-admin-console.md`.
+
+**Roll back** (any time, ~2 minutes): delete `ADMIN_CONSOLE_HOST` (leave the other two, they do nothing without it) and let
+Railway redeploy. The console is then back on `www.pawpi.info/moderation` (and `/admin/moderation`), behind the same admin
+sign-in at `/signin`. Nothing in the database depends on the switch, so there is nothing to undo there.
+
+**After 30 days:** delete `ADMIN_LEGACY_REDIRECT_UNTIL` (the redirect has stopped by itself on that date anyway).
+
 ## Check it
 
 ```bash
@@ -107,7 +138,17 @@ curl -s -o /dev/null -w "%{http_code}\n" https://www.pawpi.info/moderation      
 curl -s -o /dev/null -w "%{http_code}\n" https://admin-console.pawpi.info/api/admin/reports  # 401
 curl -s -o /dev/null -w "%{http_code}\n" https://admin-console.pawpi.info/privacy            # 404
 curl -sI https://admin-console.pawpi.info/moderation | grep -i -E "x-robots-tag|content-security-policy"
+# admin host, signed out: nothing of the console, only the sign-in
+curl -s -o /dev/null -w "%{http_code} %{redirect_url}\n" https://admin-console.pawpi.info/moderation  # 302 .../signin?callbackUrl=%2Fmoderation
+curl -s https://admin-console.pawpi.info/signin | grep -c -i -E "google|apple|create account|crear cuenta"  # 0
+curl -s -o /dev/null -w "%{http_code}\n" https://admin-console.pawpi.info/account/signup     # 404
+curl -s -o /dev/null -w "%{http_code}\n" https://admin-console.pawpi.info/api/auth/providers # 404
+# public host: still the public site
+curl -s -o /dev/null -w "%{http_code}\n" https://www.pawpi.info/                             # 200
 ```
+
+Automated proof of the same table: `src/app/api/utils/adminHostMatrix.test.js` (gate ON/OFF × host × signed out / user /
+business / admin) and `test/integration/admin-host-matrix.integration.test.ts` (real server, gate flipped at runtime).
 
 ## Switch it off
 
