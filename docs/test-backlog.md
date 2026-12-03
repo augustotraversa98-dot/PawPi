@@ -11,6 +11,30 @@ Merged + CI-green ≠ device-verified. This list is the gap between the two.
 
 ---
 
+## 🛡️ Admin console (night run 2026-12-02): pending migrations + browser checks (web only, no app build)
+
+**Pending migrations: hand-apply in the Supabase SQL editor, in this order.** Run each verify file right after; every row
+must read PASS.
+
+| Migration | PR | Verify | State |
+|---|---|---|---|
+| `0166_admin_audit_log.sql` | #922 | `supabase/verify_0166.sql` (9 rows) | ⏳ NOT applied |
+| `0167_admin_overview_users.sql` | #923 | `supabase/verify_0167.sql` (8 rows) | ⏳ NOT applied |
+| `0168_admin_roles.sql` | #924 | `supabase/verify_0168.sql` (8 rows) | ⏳ NOT applied |
+| `0169_admin_businesses.sql` (needs 0168) | #925 | `supabase/verify_0169.sql` (6 rows) | ⏳ NOT applied |
+
+**Then the env flip** (Railway, service PawPi): `ADMIN_CONSOLE_URL`, `ADMIN_LEGACY_REDIRECT_UNTIL`, then
+`ADMIN_CONSOLE_HOST` last. Rollback: delete `ADMIN_CONSOLE_HOST`. Full steps: `docs/admin-console-host.md`.
+
+**Browser checks** (private window; full list in `docs/night-run/2026-12-02/REPORT-admin-console.md`):
+- [ ] `admin-console.pawpi.info` signed out: only "Iniciar sesión" with email + password. No tabs or titles flash first, and there is no Google / Apple / Create account.
+- [ ] An admin signs in and lands on Moderation. A business account gets "Sin acceso".
+- [ ] `www.pawpi.info/moderation` → 404. `www.pawpi.info/admin/moderation` → admin host (while the redirect date is set).
+- [ ] Signed in as a business on www: `pawpi.info` shows the homepage ("Ir a tu panel de negocio"), and the panel's "PawPi Negocios" goes back home.
+- [ ] A report alert email opens the admin host. After 0166, the action shows in Audit log.
+- [ ] After 0167–0169: Overview has numbers, Users finds you, Businesses finds a clinic with its request history.
+- [ ] Then merge draft #926 (business panel without admin entries).
+
 ## 📦 v1.0.7 — device tests (next build, not built yet)
 
 - [ ] **Add a second routine (TestFlight build 39 bug):** More > Reminders & Routines > Routines. Add a Medical Care
