@@ -250,6 +250,6 @@ function runFiles(mine, baseDir, props, allCount, minCount) {
         }
       }
       expect(failures).toEqual([]);
-    });
+    }, 60000); // the first screen of a shard loads a large module graph; a cold CI cache took > 5 s
   });
 }
