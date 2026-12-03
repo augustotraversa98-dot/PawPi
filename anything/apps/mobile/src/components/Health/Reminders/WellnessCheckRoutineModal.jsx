@@ -104,6 +104,8 @@ export default function WellnessCheckRoutineModal({
   onClose,
   onSave,
   editingRoutine,
+  // Persists removing one check of a SAVED routine right away (RoutinesTab.handleDeleteItem).
+  onDeleteItem,
 }) {
   const { t } = useTranslation();
   const deleteRoutine = useRoutinesStore((s) => s.deleteRoutine);
@@ -319,159 +321,61 @@ export default function WellnessCheckRoutineModal({
     });
   };
 
-  const handleRemoveItem = (itemId) => {
-    // Check if this is the last item
-    if (items.length === 1) {
-      // Last item - delete full routine or just clear for new routine
-      if (editingRoutine?.id) {
-        // Existing routine - show delete routine confirmation
-        Alert.alert(
-          t("wellnessCheck.deleteLastTitle"),
-          t("wellnessCheck.deleteLastBody"),
-          [
-            {
-              text: t("common.cancel"),
-              style: "cancel",
-            },
-            {
-              text: t("wellnessCheck.deleteRoutine"),
-              style: "destructive",
-              onPress: async () => {
-                try {
-                  // (AUDIT A-24) Route the delete through the routines store, not
-                  // an inline fetch — the store also cancels this routine's future
-                  // reminders and clears its early-dismissal acks, so wellness
-                  // reminders actually stop firing (the inline DELETE left them
-                  // scheduled locally).
-                  await deleteRoutine(editingRoutine.id);
+  // Trash on one check. A SAVED routine persists it right away through the parent
+  // (RoutinesTab.handleDeleteItem → routinesStore.removeRoutineItem): the stored list loses exactly
+  // that check, future reminders are rebuilt, Today refreshes; the last check deletes the routine like
+  // "Delete Routine". Unsaved edits to the other checks stay in the form (night run 2026-12-02, PR 3).
+  // A new, never-saved routine just drops it locally.
+  const removeLocally = (itemId) => {
+    setItems((prev) => (Array.isArray(prev) ? prev : []).filter((item) => item.id !== itemId));
+    if (expandedItemId === itemId) setExpandedItemId(null);
+  };
 
-                  Alert.alert(t("routines.toast.deleted"));
-                  setItems([]);
-                  onClose();
-                } catch (error) {
-                  console.error(
-                    "[WellnessCheck] Error deleting routine:",
-                    error,
-                  );
-                  Alert.alert(
-                    t("common.error"),
-                    t("routines.errors.deleteFailed"),
-                  );
-                }
-              },
-            },
-          ],
-        );
-      } else {
-        // New unsaved routine - just clear items
-        setItems([]);
-        setExpandedItemId(null);
+  const persistRemoval = async (itemId) => {
+    const item = items.find((i) => i.id === itemId);
+    if (editingRoutine?.id && onDeleteItem) {
+      const result = await onDeleteItem({
+        routineId: editingRoutine.id,
+        type: ROUTINE_TYPES.WELLNESS_CHECK,
+        itemId,
+        checkType: item?.checkType,
+      });
+      if (!result?.ok || result.status === "deletedRoutine") return;
+    } else if (editingRoutine?.id) {
+      // No parent handler (legacy mount): fall back to deleting the routine only for the last check.
+      if (items.length === 1) {
+        try {
+          await deleteRoutine(editingRoutine.id);
+          Alert.alert(t("routines.toast.deleted"));
+          onClose();
+        } catch {
+          Alert.alert(t("common.couldNotSave"));
+        }
+        return;
       }
-    } else {
-      // Multiple items - show remove check confirmation
-      Alert.alert(
-        t("wellnessCheck.removeTitle"),
-        t("wellnessCheck.removeBody"),
-        [
-          {
-            text: t("common.cancel"),
-            style: "cancel",
-          },
-          {
-            text: t("wellnessCheck.removeCheck"),
-            style: "destructive",
-            onPress: async () => {
-              try {
-                // Remove item from local array
-                const updatedItems = items.filter((item) => item.id !== itemId);
-
-                // If editing existing routine, save to database immediately
-                if (editingRoutine?.id) {
-                  const wellnessCheckSchedule = updatedItems.map(
-                    toWellnessScheduleEntry,
-                  );
-
-                  const response = await fetch("/api/routines", {
-                    method: "PUT",
-                    headers: { "Content-Type": "application/json" },
-                    body: JSON.stringify({
-                      id: parseInt(editingRoutine.id),
-                      wellnessCheckSchedule,
-                    }),
-                  });
-
-                  if (!response.ok) {
-                    throw new Error("Failed to update routine");
-                  }
-
-                  // Update local state
-                  setItems(updatedItems);
-                  if (expandedItemId === itemId) {
-                    setExpandedItemId(null);
-                  }
-
-                  // Notify parent to update its state
-                  const updatedRoutine = {
-                    id: editingRoutine.id,
-                    type: ROUTINE_TYPES.WELLNESS_CHECK,
-                    petId: editingRoutine.petId,
-                    // Editing keeps the routine's current state: a PAUSED routine must not silently resume on save.
-      isActive: editingRoutine?.isActive ?? true,
-                    wellnessCheckSchedule: wellnessCheckSchedule,
-                    frequency:
-                      updatedItems.length > 0
-                        ? updatedItems[0].frequency
-                        : ROUTINE_FREQUENCY.WEEKLY,
-                    preferredDay:
-                      updatedItems.length > 0
-                        ? updatedItems[0].preferredDay
-                        : 6,
-                    times:
-                      updatedItems.length > 0
-                        ? [updatedItems[0].preferredTime]
-                        : [],
-                    days:
-                      updatedItems.length > 0
-                        ? [updatedItems[0].preferredDay]
-                        : [],
-                    notificationEnabled: updatedItems.some(
-                      (item) => item.reminderEnabled,
-                    ),
-                    timeSensitive: updatedItems.some(
-                      (item) => item.timeSensitive,
-                    ),
-                    notes: updatedItems
-                      .map((item) => item.notes)
-                      .filter(Boolean)
-                      .join("; "),
-                    title: "Wellness Check",
-                    description: `${updatedItems.length} check${updatedItems.length > 1 ? "s" : ""}`,
-                  };
-
-                  if (onSave) {
-                    onSave(updatedRoutine);
-                  }
-
-                  Alert.alert(t("wellnessCheck.checkRemoved"));
-                } else {
-                  // New unsaved routine - just update local state
-                  setItems(updatedItems);
-                  if (expandedItemId === itemId) {
-                    setExpandedItemId(null);
-                  }
-                }
-              } catch (error) {
-                console.error("[WellnessCheck] Error removing check:", error);
-                Alert.alert(
-                  t("common.error"),
-                  t("wellnessCheck.removeFailed"),
-                );
-              }
-            },
-          },
-        ],
-      );
     }
+    removeLocally(itemId);
+  };
+
+  const handleRemoveItem = (itemId) => {
+    const isLast = items.length === 1;
+    if (isLast && !editingRoutine?.id) {
+      // New unsaved routine — nothing stored yet, just clear it.
+      removeLocally(itemId);
+      return;
+    }
+    Alert.alert(
+      isLast ? t("wellnessCheck.deleteLastTitle") : t("wellnessCheck.removeTitle"),
+      isLast ? t("wellnessCheck.deleteLastBody") : t("wellnessCheck.removeBody"),
+      [
+        { text: t("common.cancel"), style: "cancel" },
+        {
+          text: isLast ? t("wellnessCheck.deleteRoutine") : t("wellnessCheck.removeCheck"),
+          style: "destructive",
+          onPress: () => persistRemoval(itemId),
+        },
+      ],
+    );
   };
 
   const handleSave = () => {

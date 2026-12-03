@@ -3754,7 +3754,9 @@
     "toast": {
       "saved": "Routine saved",
       "created": "Routine created",
-      "deleted": "Routine deleted"
+      "deleted": "Routine deleted",
+      "careItemRemoved": "Care item removed",
+      "mealRemoved": "Meal removed"
     },
     "errors": {
       "updateFailed": "Could not update routine. Please try again.",
@@ -4548,7 +4550,9 @@
   },
   "feeding": {
     "minMealsTitle": "Minimum meals",
-    "minMealsBody": "You need at least one meal per day."
+    "minMealsBody": "You need at least one meal per day.",
+    "removeMealTitle": "Remove this meal?",
+    "removeMealBody": "Its reminders stop. Past feeding logs are kept."
   },
   "batch17Placeholder": {},
   "claim": {

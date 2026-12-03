@@ -205,6 +205,8 @@ export default function MedicalCareRoutineModal({
   onClose,
   onSave,
   editingRoutine,
+  // Persists removing one care item of a SAVED routine right away (RoutinesTab.handleDeleteItem).
+  onDeleteItem,
 }) {
   const { t } = useTranslation();
   // step: "list" | "pickType" | "itemForm"
@@ -244,7 +246,20 @@ export default function MedicalCareRoutineModal({
         {
           text: t("common.delete"),
           style: "destructive",
-          onPress: () => setItems(items.filter((i) => i.id !== itemId)),
+          // Saved routine → persisted immediately (not on the final Save); the row only leaves once
+          // the server agreed, so a failure keeps it visible (the parent shows "Could not save").
+          // A new, never-saved routine just drops it locally.
+          onPress: async () => {
+            if (editingRoutine?.id && onDeleteItem) {
+              const result = await onDeleteItem({
+                routineId: editingRoutine.id,
+                type: ROUTINE_TYPES.MEDICAL_CARE,
+                itemId,
+              });
+              if (!result?.ok || result.status === "deletedRoutine") return;
+            }
+            setItems((prev) => prev.filter((i) => i.id !== itemId));
+          },
         },
       ],
     );
@@ -517,6 +532,7 @@ export default function MedicalCareRoutineModal({
 // Header
 // =========================================================================
 function Header({ title, subtitle, onClose, compact }) {
+  const { t } = useTranslation();
   return (
     <View
       style={{
@@ -545,6 +561,9 @@ function Header({ title, subtitle, onClose, compact }) {
         )}
       </View>
       <TouchableOpacity
+        accessibilityLabel={t("common.close")}
+        accessibilityRole="button"
+        hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
         onPress={onClose}
         style={{
           width: 36,
@@ -608,6 +627,7 @@ function ItemRow({ item, onEdit, onDelete }) {
         </Text>
       </View>
       <TouchableOpacity
+        accessibilityLabel={t("common.edit")} accessibilityRole="button"
         onPress={onEdit}
         style={{
           width: 34,

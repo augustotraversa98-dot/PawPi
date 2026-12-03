@@ -29,6 +29,13 @@ Merged + CI-green ≠ device-verified. This list is the gap between the two.
   due date"**: it opens on **today** (not December 1969) and you can move to next year. Repeat for **Flea / tick**,
   Deworming, Heartworm. Reminders > **Vet appointment** > Add appointment > date: opens on today. Pick a date and a
   time and save: they show correctly after reopening. Time wheels open on the current time. Same on Android.
+- [ ] **Deleting one item inside a routine sticks (TestFlight build 39, night run 2026-12-02 PR 3):** Medical Care with
+  two items > Edit Routine > trash on one > confirm: "Care item removed". Close with the X (do NOT tap Save), reopen:
+  the item is gone, the other one is unchanged; Health > Today no longer lists its reminders; force-quit and reopen
+  the app: still gone. Trash the LAST item: the whole Medical Care card disappears (no empty card) and Home's "Set
+  your first reminder" un-ticks if it was your only routine. Repeat with a Wellness Check (one of two checks), Walks
+  (one of two walks) and Feeding (one of two meals: now asks "Remove this meal?"). In airplane mode a delete shows
+  "Could not save. Please try again." and the item stays. Same on Android.
 
 ## 📦 EAS build 39 (v1.0.6) — built 2026-11-30, test this one
 

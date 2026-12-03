@@ -3754,7 +3754,9 @@
     "toast": {
       "saved": "Rutina guardada",
       "created": "Rutina creada",
-      "deleted": "Rutina eliminada"
+      "deleted": "Rutina eliminada",
+      "careItemRemoved": "Cuidado eliminado",
+      "mealRemoved": "Comida eliminada"
     },
     "errors": {
       "updateFailed": "No se pudo actualizar la rutina. Probá de nuevo.",
@@ -4548,7 +4550,9 @@
   },
   "feeding": {
     "minMealsTitle": "Mínimo de comidas",
-    "minMealsBody": "Necesitás al menos una comida por día."
+    "minMealsBody": "Necesitás al menos una comida por día.",
+    "removeMealTitle": "¿Eliminar esta comida?",
+    "removeMealBody": "Sus recordatorios se detienen. Los registros anteriores se conservan."
   },
   "batch17Placeholder": {},
   "claim": {

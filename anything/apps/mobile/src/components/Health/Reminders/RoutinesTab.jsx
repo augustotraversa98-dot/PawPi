@@ -61,6 +61,7 @@ export default function RoutinesTab({ editRoutineId } = {}) {
     addRoutine,
     updateRoutine,
     deleteRoutine,
+    removeRoutineItem,
     toggleRoutineActive,
     loadRoutines,
     loading,
@@ -265,6 +266,37 @@ export default function RoutinesTab({ editRoutineId } = {}) {
     }
   };
 
+  // Trash on ONE item inside a saved routine (care item, check, walk, meal): persisted immediately,
+  // not on the form's final Save (night run 2026-12-02, PR 3). Returns what happened so the form can
+  // drop the row only once the server agreed; on failure the row stays and a friendly message shows.
+  // The last item deletes the whole routine exactly like the card's "Delete Routine".
+  const ITEM_REMOVED_TOAST = {
+    medical_care: "routines.toast.careItemRemoved",
+    wellness_check: "wellnessCheck.checkRemoved",
+    walk: "walkRoutine.walkDeleted",
+    feeding: "routines.toast.mealRemoved",
+  };
+  const handleDeleteItem = async ({ routineId, type, itemId, index, checkType }) => {
+    if (routineId == null) return { ok: true, status: "notStored" };
+    try {
+      const status = await removeRoutineItem(routineId, { type, itemId, index, checkType });
+      if (status === "notStored") return { ok: true, status };
+      invalidateDismissals();
+      if (status === "deletedRoutine") {
+        invalidateRoutinesExist(); // Home's "Set your first reminder" may un-tick
+        closeAllModals();
+        Alert.alert(t("routines.toast.deleted"));
+      } else {
+        Alert.alert(t(ITEM_REMOVED_TOAST[type] || "routines.toast.saved"));
+      }
+      return { ok: true, status };
+    } catch (error) {
+      console.error("[RoutinesTab] Error removing routine item:", error);
+      Alert.alert(t("common.couldNotSave"));
+      return { ok: false };
+    }
+  };
+
   const closeAllModals = () => {
     setSelectedType(null);
     setEditingRoutine(null);
@@ -460,6 +492,7 @@ export default function RoutinesTab({ editRoutineId } = {}) {
         visible={selectedType === ROUTINE_TYPES.FEEDING}
         onClose={closeAllModals}
         onSave={handleSaveRoutine}
+        onDeleteItem={handleDeleteItem}
         editingRoutine={editingRoutine}
         petName={petName}
       />
@@ -467,6 +500,7 @@ export default function RoutinesTab({ editRoutineId } = {}) {
         visible={selectedType === ROUTINE_TYPES.WALK}
         onClose={closeAllModals}
         onSave={handleSaveRoutine}
+        onDeleteItem={handleDeleteItem}
         onDelete={handleDelete}
         editingRoutine={editingRoutine}
         petName={petName}
@@ -481,12 +515,14 @@ export default function RoutinesTab({ editRoutineId } = {}) {
         visible={selectedType === ROUTINE_TYPES.MEDICAL_CARE}
         onClose={closeAllModals}
         onSave={handleSaveRoutine}
+        onDeleteItem={handleDeleteItem}
         editingRoutine={editingRoutine}
       />
       <WellnessCheckRoutineModal
         visible={selectedType === ROUTINE_TYPES.WELLNESS_CHECK}
         onClose={closeAllModals}
         onSave={handleSaveRoutine}
+        onDeleteItem={handleDeleteItem}
         editingRoutine={editingRoutine}
       />
       <VetAppointmentRoutineModal

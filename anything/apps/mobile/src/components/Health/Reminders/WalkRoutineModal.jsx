@@ -25,6 +25,8 @@ export default function WalkRoutineModal({
   onClose,
   onSave,
   onDelete,
+  // Persists removing one walk of a SAVED routine right away (RoutinesTab.handleDeleteItem).
+  onDeleteItem,
   editingRoutine,
   petName,
 }) {
@@ -129,26 +131,26 @@ export default function WalkRoutineModal({
       // Remove walk from local array
       const updatedWalks = walks.filter((_, i) => i !== deleteWalkIndex);
 
-      // If editing existing routine, save to database immediately
-      if (editingRoutine?.id) {
-        setDebugStatus(`Saving to database (routine ${editingRoutine.id})`);
-
-        const response = await fetch("/api/routines", {
-          method: "PUT",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            id: parseInt(editingRoutine.id),
-            walkSchedule: updatedWalks,
-          }),
+      // Saved routine → persisted through the parent (RoutinesTab.handleDeleteItem →
+      // routinesStore.removeRoutineItem): the stored walks lose exactly this one, the store and the
+      // scheduled reminders are rebuilt and Health → Today refreshes. The old inline partial PUT left
+      // all of those stale (the walk came back on reopen) and reset the server's preferred_day
+      // (night run 2026-12-02, PR 3). The parent shows the toast / the friendly failure message.
+      if (editingRoutine?.id && onDeleteItem) {
+        const result = await onDeleteItem({
+          routineId: editingRoutine.id,
+          type: ROUTINE_TYPES.WALK,
+          index: deleteWalkIndex,
         });
-
-        if (!response.ok) {
-          const errorText = await response.text();
-          throw new Error(`Failed to update routine: ${response.statusText}`);
+        if (!result?.ok) {
+          setIsDeleting(false);
+          setDebugStatus("");
+          return;
         }
-
-        const data = await response.json();
-        setDebugStatus("Walk deleted successfully ✓");
+        if (result.status === "deletedRoutine") {
+          setIsDeleting(false);
+          return;
+        }
       }
 
       // Update local state
@@ -160,8 +162,7 @@ export default function WalkRoutineModal({
         setExpandedWalkIndex(expandedWalkIndex - 1);
       }
       setIsDeleting(false);
-
-      Alert.alert(t("walkRoutine.walkDeleted"));
+      // A saved routine's toast comes from the parent; a new routine has nothing to announce.
 
       // Clear debug status after 2 seconds
       setTimeout(() => setDebugStatus(""), 2000);

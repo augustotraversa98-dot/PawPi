@@ -96,6 +96,8 @@ export default function FeedingRoutineModal({
   onClose,
   onSave,
   editingRoutine,
+  // Persists removing one meal of a SAVED routine right away (RoutinesTab.handleDeleteItem).
+  onDeleteItem,
   petName,
 }) {
   const { t } = useTranslation();
@@ -165,11 +167,7 @@ export default function FeedingRoutineModal({
     setExpandedMeal(meals.length); // Expand the newly added meal
   };
 
-  const handleRemoveMeal = (index) => {
-    if (meals.length <= 1) {
-      Alert.alert(t("feeding.minMealsTitle"), t("feeding.minMealsBody"));
-      return;
-    }
+  const removeMealLocally = (index) => {
     const updated = meals.filter((_, i) => i !== index);
     setMeals(updated);
     setMealCount(updated.length);
@@ -177,6 +175,37 @@ export default function FeedingRoutineModal({
     if (expandedMeal >= updated.length) {
       setExpandedMeal(Math.max(0, updated.length - 1));
     }
+  };
+
+  // Trash on a meal. A SAVED routine persists it right away through the parent
+  // (RoutinesTab.handleDeleteItem → routinesStore.removeRoutineItem) after a confirmation; before,
+  // it only changed this form, so closing without Save brought the meal back (night run 2026-12-02,
+  // PR 3). A routine keeps at least one meal (delete the whole routine from its card instead).
+  const handleRemoveMeal = (index) => {
+    if (meals.length <= 1) {
+      Alert.alert(t("feeding.minMealsTitle"), t("feeding.minMealsBody"));
+      return;
+    }
+    if (!editingRoutine?.id || !onDeleteItem) {
+      removeMealLocally(index);
+      return;
+    }
+    Alert.alert(t("feeding.removeMealTitle"), t("feeding.removeMealBody"), [
+      { text: t("common.cancel"), style: "cancel" },
+      {
+        text: t("common.delete"),
+        style: "destructive",
+        onPress: async () => {
+          const result = await onDeleteItem({
+            routineId: editingRoutine.id,
+            type: ROUTINE_TYPES.FEEDING,
+            index,
+          });
+          if (!result?.ok || result.status === "deletedRoutine") return;
+          removeMealLocally(index);
+        },
+      },
+    ]);
   };
 
   const toggleDay = (mealIndex, day) => {
