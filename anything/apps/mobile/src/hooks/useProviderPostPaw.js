@@ -19,7 +19,10 @@ export const providerPostPawKey = (providerId, postId) => [
 export function useProviderPostPaw(providerId, postId, { enabled = true } = {}) {
   return useQuery({
     queryKey: providerPostPawKey(providerId, postId),
-    enabled: enabled && providerId != null && postId != null,
+    // Always a real boolean: React Query v5 THROWS on any other `enabled` value, and callers pass
+    // useAuth().isAuthenticated, which is null until auth is ready (cold start from a notification
+    // or link → the business post screen crashed). Found by the smoke-render harness (2026-12-02).
+    enabled: Boolean(enabled) && providerId != null && postId != null,
     queryFn: async () => {
       const res = await fetch(`/api/providers/${providerId}/posts/${postId}`);
       if (!res.ok) throw new Error("Failed to fetch paw state");

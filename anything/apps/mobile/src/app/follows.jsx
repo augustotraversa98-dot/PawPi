@@ -26,6 +26,12 @@ const C = {
   mutedBrown: COLORS.mutedBrown,
 };
 
+// Stable "no rows" value. A `= []` default in the destructuring below is a NEW array on every render;
+// the follow-state effect depends on it and sets state, so while the list was loading, failed, or had
+// no pet the screen re-rendered forever (frozen UI, 100% CPU; found by the smoke-render harness,
+// night run 2026-12-02).
+const NO_PETS = [];
+
 // Followers / Following list (ticket 2.61): a searchable list of pets with a paw
 // follow/unfollow toggle; each row opens that pet's social profile. Real data +
 // empty states; the toggle is optimistic and reverts on error. Reached from the
@@ -45,7 +51,8 @@ export default function FollowsScreen() {
   // viewer's active pet so the list still shows the current pet's lists (2.67).
   const petId = params.petId || (viewerPetId ? String(viewerPetId) : "");
 
-  const { data: pets = [], isLoading, isError, refetch } = useFollowList(petId, rel, viewerPetId);
+  const { data, isLoading, isError, refetch } = useFollowList(petId, rel, viewerPetId);
+  const pets = Array.isArray(data) ? data : NO_PETS;
 
   const [query, setQuery] = useState("");
   // Local follow-state map seeded from the server flag; lets the toggle update

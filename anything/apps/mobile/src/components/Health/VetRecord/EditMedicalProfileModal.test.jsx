@@ -16,7 +16,11 @@ jest.mock("react-native-safe-area-context", () => ({
 jest.mock("lucide-react-native", () =>
   new Proxy({}, { get: () => () => null }),
 );
-jest.mock("@/components/DateField", () => () => null);
+// Records the props each DateField receives (global.__dateFields) and renders nothing.
+jest.mock("@/components/DateField", () => (props) => {
+  if (global.__dateFields) global.__dateFields.push(props);
+  return null;
+});
 
 import EditMedicalProfileModal from "./EditMedicalProfileModal";
 import { COLORS } from "@/constants/theme";
@@ -306,5 +310,37 @@ describe("EditMedicalProfileModal — typing keeps the keyboard open", () => {
     const api = renderModal();
     expect(api.getByTestId("keyboard-sheet-scroll")).toBeTruthy();
     expect(api.getByTestId("keyboard-sheet-footer")).toBeTruthy();
+  });
+});
+
+// Night run 2026-12-02: the spay/neuter date was seeded with new Date(x).toISOString(), which threw on a
+// malformed stored value (the sheet would not open) and moved legacy "MM/DD/YYYY" values back a day east
+// of UTC. It now goes through canonicalizeDateValue.
+describe("EditMedicalProfileModal — stored spay/neuter date", () => {
+  afterEach(() => {
+    delete global.__dateFields;
+  });
+  const open = (date) => {
+    global.__dateFields = [];
+    renderWithClient(
+      <EditMedicalProfileModal
+        visible
+        petId={1}
+        initialData={{ pet: { gender: "female" }, medicalProfile: { spayed_neutered_status: "spayed", spayed_neutered_date: date } }}
+        onClose={jest.fn()}
+      />,
+    );
+    return global.__dateFields.map((p) => p.value);
+  };
+  it.each(["not a date", "2024-13-45", "Invalid Date", 0])("opens with a malformed stored value (%p)", (bad) => {
+    expect(() => open(bad)).not.toThrow();
+    expect(open(bad)).not.toContain("1970-01-01");
+  });
+  it.each([
+    ["2024-05-10", "2024-05-10"],
+    ["2024-05-10T00:00:00.000Z", "2024-05-10"],
+    ["05/10/2024", "2024-05-10"],
+  ])("shows %p as %p", (stored, shown) => {
+    expect(open(stored)).toContain(shown);
   });
 });

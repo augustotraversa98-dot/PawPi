@@ -46,7 +46,8 @@ function walk(dir, out = []) {
   for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
     const full = path.join(dir, entry.name);
     if (entry.isDirectory()) {
-      if (entry.name === "node_modules" || entry.name === "__fixtures__") continue;
+      // Test-only helpers (src/testing) stub the native picker on purpose; they never ship.
+      if (entry.name === "node_modules" || entry.name === "__fixtures__" || entry.name === "testing") continue;
       walk(full, out);
     } else if (/\.(jsx?|tsx?)$/.test(entry.name) && !/\.test\./.test(entry.name)) {
       out.push(full);

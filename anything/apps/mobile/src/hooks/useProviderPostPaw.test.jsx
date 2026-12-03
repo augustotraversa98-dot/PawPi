@@ -119,3 +119,18 @@ describe("useToggleProviderPostPaw", () => {
     );
   });
 });
+
+// Night run 2026-12-02 (smoke-render harness): callers pass useAuth().isAuthenticated, which is null
+// until auth is ready. React Query v5 throws on a non-boolean `enabled`, so the business post screen
+// crashed on a cold start. Any falsy / truthy value must work.
+describe("useProviderPostPaw enabled flag", () => {
+  const { useProviderPostPaw } = require("./useProviderPostPaw");
+  test.each([null, undefined, 0, "", "yes", 1, true, false])("enabled = %p never throws", async (enabled) => {
+    global.fetch = jest.fn(async () => ({ ok: true, json: async () => ({ post: { paw_count: 1, is_pawed: false } }) }));
+    const client = makeClient();
+    const { result } = renderHook(() => useProviderPostPaw("42", "9", { enabled }), { wrapper: makeWrapper(client) });
+    await act(async () => {});
+    expect(result.current).toBeTruthy();
+    client.clear();
+  });
+});
