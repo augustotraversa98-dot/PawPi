@@ -417,7 +417,13 @@ function Sidebar({ active, providers, activeProviderId, onSelect, capabilities }
 
   return (
     <aside className="flex w-64 flex-shrink-0 flex-col border-r border-[#FFD9B3] bg-white">
-      <div className="flex items-center gap-2 px-5 py-5">
+      {/* The brand is the way back to the public site: a signed-in business must always be able to reach it. */}
+      <Link
+        to="/"
+        aria-label={t.publicSite}
+        title={t.publicSite}
+        className="flex items-center gap-2 px-5 py-5 hover:bg-[#FFFBF6]"
+      >
         <div
           className="flex h-9 w-9 items-center justify-center rounded-xl"
           style={{ backgroundColor: COLORS.peach }}
@@ -425,7 +431,7 @@ function Sidebar({ active, providers, activeProviderId, onSelect, capabilities }
           <PawPrint className="h-5 w-5" style={{ color: COLORS.terracotta }} />
         </div>
         <span className="text-lg font-bold text-[#3B241B]">{t.brand}</span>
-      </div>
+      </Link>
 
       <div className="px-5 pb-4">
         <PanelLanguageSwitch />
@@ -476,7 +482,10 @@ function NoProviderState() {
 
   return (
     <div className="min-h-screen w-full" style={{ backgroundColor: COLORS.cream }}>
-      <div className="flex justify-end px-6 pt-4">
+      <div className="flex items-center justify-between px-6 pt-4">
+        <Link to="/" className="text-sm font-semibold text-[#7A6254] underline underline-offset-2">
+          {t.publicSite}
+        </Link>
         <PanelLanguageSwitch />
       </div>
       {/* Admin? Offer the console prominently — never force an admin through business setup. */}

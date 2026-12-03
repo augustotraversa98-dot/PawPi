@@ -373,3 +373,19 @@ describe("adminConsoleSecurityHeaders", () => {
     expect(typeof adminConsoleSecurityHeaders({})).toBe("function");
   });
 });
+
+// Admin-console night run, problem 1 ("signed in as a business I can't reach pawpi.info"). The cause was the client-side
+// redirect of "/" (src/app/page.jsx, see page.test.jsx), not this gate: with the gate on or off, the public site's pages
+// pass through untouched on www whatever cookie the visitor carries.
+describe("adminHostGate — the public site for a signed-in visitor on www", () => {
+  const SESSION = { cookie: "__Secure-authjs.session-token=placeholder" };
+  for (const [label, env] of [["gate off", {}], ["gate on", ENV]]) {
+    it(`${label}: /, /provider and the public pages are served, never redirected`, async () => {
+      for (const path of ["/", "/?lang=en", "/provider", "/privacy", "/support", "/account/signin"]) {
+        const res = await get(env, WWW, path, { headers: SESSION });
+        expect(res.status, path).toBe(200);
+        expect(res.headers.get("location"), path).toBeNull();
+      }
+    });
+  }
+});
