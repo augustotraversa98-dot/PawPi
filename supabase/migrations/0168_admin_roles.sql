@@ -6,7 +6,8 @@
 --   • app_admin_role(): the caller's effective role, or null.
 --   • app_admin_can(permission): the role → permission table, written once here. The API checks it on every admin route.
 --   • The audit log (0166) becomes readable by owners only (app_admin_can('audit.read')).
---   • Report alerts (app_admin_recipients, 0114) also go to moderators; support does not get them.
+--   • Report alerts (app_admin_recipients, 0114) also go to moderators; support does not get them; the directory's
+--     system account (2147000001) no longer gets them.
 --
 -- user_profiles is one of the RLS-exempt identity tables (rls-gap-closure test): no policy changes there.
 -- Every function: SECURITY DEFINER (each reads the caller's own user_profiles row, which is readable anyway, but they are
@@ -81,6 +82,8 @@ create policy admin_audit_log_admin_read on admin_audit_log
   using (app_admin_can('audit.read'));
 
 -- ── report alerts: owners and moderators ───────────────────────────────────────
+-- Never the directory's system account (2147000001, 0124): it carries role = 'admin' only to own unclaimed listings,
+-- cannot sign in, and its address (@pawpi.system) has no inbox. Before 0168 every report alert also went to it.
 create or replace function app_admin_recipients()
 returns table (user_id integer, email text)
 language sql
@@ -93,6 +96,7 @@ as $$
   left join auth_users a on a.id = p.auth_user_id
   where (p.role = 'admin' or p.is_admin = true or p.admin_role in ('owner', 'moderator'))
     and p.banned_at is null
+    and p.id <> 2147000001
 $$;
 
 -- ── privileges: closed to PUBLIC / anon / authenticated, open to pawpi_app ─────
