@@ -25,6 +25,14 @@ cookie store on Android). Google sign-in is the **web** OAuth flow in the system
 `pawpi://auth-callback`. It does not use the native Google SDK, so it does **not** need the Play app-signing SHA-1.
 The Apple button is iOS-only. Device-test all three on the first install.
 
+**Why the first attempt failed (EAS build `d35d66e2…`, commit `2bc81ef`):** the C++ step `:app:buildCMakeRelWithDebInfo`
+stopped in `react-native-mmkv` 3.3.0. Its `android/CMakeLists.txt` sets C++17, but React Native 0.81's headers
+(`bridging/Base.h`, `Class.h`) use C++20 `requires` clauses. `react-native-mmkv` comes in through `@anythingai/app`;
+PawPi's own code never calls it. Upstream fixed it in 3.3.1 with that same one-line change (17 → 20).
+`patches/react-native-mmkv+3.3.0.patch` applies it through `postinstall` (patch-package), and
+`scripts/android-cxx-standard.test.js` fails if mmkv or any other library sets C++ below 20 on Android. All other
+libraries that compile C++ on Android already use C++20. iOS builds mmkv from its podspec, which never reads that file.
+
 ## 1. Before spending a build (free tier: about 15 Android builds a month)
 
 1. Worktree clean and on the latest `main` (`git status --short` prints nothing).
