@@ -8,11 +8,11 @@ import {
   Platform,
   ActivityIndicator,
   Alert,
+  AppState,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useRouter } from "expo-router";
-import * as Location from "expo-location";
-import { ArrowLeft, Plus, Users, Navigation, CalendarDays } from "lucide-react-native";
+import { ArrowLeft, Plus, Users, Navigation, CalendarDays, MapPin } from "lucide-react-native";
 import { useTranslation } from "react-i18next";
 import {
   COLORS,
@@ -27,6 +27,7 @@ import MapLocationView from "@/components/Map/MapLocationView";
 import { useEvents, useRsvpEvent, useCancelEvent } from "@/hooks/useEvents";
 import { ModerationMenu } from "@/components/moderation/ModerationMenu";
 import { isValidCoord } from "@/utils/walkBuddies";
+import { resolveLocation } from "@/utils/resolveLocation";
 import {
   addEventToCalendar,
   removeSurfaceEventFromCalendar,
@@ -69,26 +70,29 @@ function EventsContent() {
   const insets = useSafeAreaInsets();
   const router = useRouter();
   const { t } = useTranslation();
-  const [coord, setCoord] = useState(null);
+  // { status: "checking" | "ready" | "off" | "denied" | "unavailable", coord }
+  const [loc, setLoc] = useState({ status: "checking", coord: null });
+  const coord = loc.coord;
 
   useEffect(() => {
     let active = true;
-    (async () => {
-      try {
-        const { status } = await Location.requestForegroundPermissionsAsync();
-        if (status !== "granted") return;
-        const pos = await Location.getCurrentPositionAsync({});
-        if (active && isValidCoord(pos?.coords?.latitude, pos?.coords?.longitude)) {
-          setCoord({ lat: pos.coords.latitude, lng: pos.coords.longitude });
-        }
-      } catch {
-        /* location is optional — fall back to the un-filtered list */
-      }
-    })();
+    const check = (prompt) =>
+      resolveLocation({ prompt }).then((next) => {
+        if (active) setLoc((prev) => (prev.status === "ready" && next.status !== "ready" ? prev : next));
+      });
+    check(true);
+    // Coming back from Settings with location turned on picks it up without leaving the screen.
+    // Re-checks never prompt (no permission dialog every time the app comes to the front).
+    const sub = AppState.addEventListener?.("change", (state) => {
+      if (state === "active") check(false);
+    });
     return () => {
       active = false;
+      sub?.remove?.();
     };
   }, []);
+
+  const noLocation = loc.status === "off" || loc.status === "denied" || loc.status === "unavailable";
 
   const { data, isLoading, isError, refetch } = useEvents(coord || {});
   // Only a real array is a list; anything else (null, an object from an odd response) is "no events".
@@ -192,6 +196,29 @@ function EventsContent() {
       </GlassSurface>
 
       <ScrollView contentContainerStyle={{ padding: SPACING.lg, paddingBottom: 60 }}>
+        {noLocation && (
+          <Card
+            testID="events-location-off"
+            radius={RADIUS.card}
+            style={{ padding: SPACING.lg, alignItems: "center", marginBottom: SPACING.md }}
+          >
+            <MapPin size={24} color={COLORS.mutedBrown} />
+            <Text style={[TYPE.headline, { color: COLORS.warmBrown, fontWeight: "800", marginTop: SPACING.sm, textAlign: "center" }]}>
+              {t("events.locationOffTitle")}
+            </Text>
+            <Text style={[TYPE.subhead, { color: COLORS.mutedBrown, fontWeight: "500", marginTop: SPACING.xs, marginBottom: SPACING.md, textAlign: "center" }]}>
+              {t("events.locationOffBody")}
+            </Text>
+            <PressableScale
+              testID="events-open-settings"
+              accessibilityRole="button"
+              onPress={() => Promise.resolve(Linking.openSettings?.()).catch(() => {})}
+              style={{ backgroundColor: COLORS.coral, paddingHorizontal: 20, paddingVertical: 10, borderRadius: RADIUS.chip }}
+            >
+              <Text style={{ color: COLORS.cream, fontWeight: "700" }}>{t("events.openSettings")}</Text>
+            </PressableScale>
+          </Card>
+        )}
         {isLoading ? (
           <ActivityIndicator color={COLORS.coral} style={{ marginTop: SPACING.xxl }} />
         ) : isError ? (
@@ -225,7 +252,8 @@ function EventsContent() {
           </Card>
         ) : (
           <>
-            {markers.length > 0 && (
+            {/* The map only appears with a REAL position (it fits the nearby events, as before). */}
+            {loc.status === "ready" && markers.length > 0 && (
               <View style={{ marginBottom: SPACING.lg }}>
                 <MapLocationView points={markers} height={200} />
               </View>

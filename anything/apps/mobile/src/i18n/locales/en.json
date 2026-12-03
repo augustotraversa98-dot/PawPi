@@ -1218,7 +1218,9 @@
     "pinned": "Pinned",
     "noLocation": "No location set",
     "addressPlaceholder": "Enter an address",
-    "addressNotFound": "Couldn't find that address"
+    "addressNotFound": "Couldn't find that address",
+    "noMapYet": "Use \"My location\" or enter an address to place the pin.",
+    "browseMap": "Browse the map"
   },
   "mapFallback": {
     "unavailable": "The in-app map isn't available on this device yet.",
@@ -1399,7 +1401,10 @@
     "location": "Location",
     "capacity": "Capacity (optional)",
     "publish": "Publish event",
-    "couldNotCreate": "Couldn't create the event"
+    "couldNotCreate": "Couldn't create the event",
+    "locationOffTitle": "Turn on location to see events near you",
+    "locationOffBody": "You can still browse all upcoming events below.",
+    "openSettings": "Open Settings"
   },
   "nutrition": {
     "title": "Nutrition",
