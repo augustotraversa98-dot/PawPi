@@ -105,6 +105,7 @@ export default function RoutineTypeSelector({
                 return (
                   <TouchableOpacity
                     key={type}
+                    testID={`routine-type-${type}`}
                     onPress={() => handleSelect(type)}
                     style={{
                       backgroundColor: C.card,

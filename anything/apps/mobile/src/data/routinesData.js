@@ -947,6 +947,20 @@ export function getNextReminderPreview(routine) {
     return formatReminderPreview(label, nextOccurrence, now);
   }
 
+  // Medical Care keeps its schedule per item (vaccine due date + "remind me before" lead,
+  // preventive repeat interval, dose times …), not in routine.times, so the generic path
+  // below always said "Not scheduled". Preview the first reminder Health → Today will
+  // actually show, straight from the same generator, so the card and Today never disagree.
+  if (
+    routine.type === ROUTINE_TYPES.MEDICAL_CARE &&
+    Array.isArray(routine.medicalCareItems)
+  ) {
+    const now = new Date();
+    const next = nextGeneratedReminder(routine, now);
+    if (!next) return NOT_SCHEDULED();
+    return formatReminderPreview(next.title, new Date(next.scheduledAt), now);
+  }
+
   const now = new Date();
   const times = routine.times || [];
   const frequency = routine.frequency;
@@ -981,6 +995,33 @@ export function getNextReminderPreview(routine) {
   }
 
   return formatReminderPreview(label, nextOccurrence, now);
+}
+
+// The earliest not-yet-past reminder the reminder generator produces for a routine.
+// Today looks 14 days ahead; a vaccine due months away still deserves a real preview,
+// so widen the window only when nothing turns up (daily doses stop at the first pass).
+// The generator imports this module, so it is required lazily to avoid an import cycle.
+const PREVIEW_WINDOWS_DAYS = [14, 400];
+function nextGeneratedReminder(routine, now) {
+  const { generateRemindersFromRoutine } = require("@/utils/reminderGenerator");
+  for (const days of PREVIEW_WINDOWS_DAYS) {
+    let reminders = [];
+    try {
+      reminders = generateRemindersFromRoutine(routine, days);
+    } catch (error) {
+      // A preview line must never take the Routines screen down with it.
+      console.warn("[routinesData] next-reminder preview failed:", error?.message);
+      return null;
+    }
+    let earliest = null;
+    for (const reminder of reminders) {
+      const at = new Date(reminder.scheduledAt);
+      if (Number.isNaN(at.getTime()) || at < now) continue;
+      if (!earliest || at < new Date(earliest.scheduledAt)) earliest = reminder;
+    }
+    if (earliest) return earliest;
+  }
+  return null;
 }
 
 /**
