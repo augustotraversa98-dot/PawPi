@@ -9,6 +9,7 @@ const LABELS = {
     label: "Admin sections",
     moderation: "Moderation",
     businessRequests: "Business requests",
+    businesses: "Businesses",
     overview: "Overview",
     users: "Users",
     auditLog: "Audit log",
@@ -18,6 +19,7 @@ const LABELS = {
     label: "Secciones del admin",
     moderation: "Moderación",
     businessRequests: "Solicitudes de negocios",
+    businesses: "Negocios",
     overview: "Resumen",
     users: "Usuarios",
     auditLog: "Registro de auditoría",
@@ -28,6 +30,7 @@ const LABELS = {
 export const SECTIONS = [
   { key: "moderation", href: "/moderation", permission: "reports.read" },
   { key: "businessRequests", href: "/business-requests", permission: "claims.read" },
+  { key: "businesses", href: "/businesses", permission: "claims.read" },
   { key: "overview", href: "/overview", permission: "overview.read" },
   { key: "users", href: "/users", permission: "users.read" },
   { key: "auditLog", href: "/audit-log", permission: "audit.read" },

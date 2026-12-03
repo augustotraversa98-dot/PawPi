@@ -11,7 +11,7 @@ describe("AdminConsoleNav", () => {
     render(<AdminConsoleNav active="overview" lang="en" />);
     await waitFor(() => expect(screen.queryByRole("link", { name: "Moderation" })).not.toBeInTheDocument());
     expect(screen.queryByRole("link", { name: "Audit log" })).not.toBeInTheDocument();
-    for (const name of ["Business requests", "Overview", "Users"]) {
+    for (const name of ["Business requests", "Businesses", "Overview", "Users"]) {
       expect(screen.getByRole("link", { name })).toBeInTheDocument();
     }
   });
@@ -20,7 +20,7 @@ describe("AdminConsoleNav", () => {
     global.fetch = vi.fn(async () => jsonRes(500, {}));
     render(<AdminConsoleNav active="moderation" lang="es" />);
     await waitFor(() => expect(global.fetch).toHaveBeenCalledWith("/api/admin/me"));
-    for (const name of ["Moderación", "Solicitudes de negocios", "Resumen", "Usuarios", "Registro de auditoría"]) {
+    for (const name of ["Moderación", "Solicitudes de negocios", "Negocios", "Resumen", "Usuarios", "Registro de auditoría"]) {
       expect(screen.getByRole("link", { name })).toBeInTheDocument();
     }
     expect(screen.getByRole("button", { name: "Cerrar sesión" })).toBeInTheDocument();

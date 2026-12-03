@@ -50,11 +50,14 @@ With `ADMIN_CONSOLE_HOST` set:
   (report thumbnails live on the storage host). No Google Maps, no `https:` connect, no Google sign-in form target.
 - **Screens**: `/moderation` (the report queue: tabs, remove / dismiss / ban), `/business-requests` (the
   "this is my business" claims: approve / reject with an optional note, stored as `evidence.decision_note`) and
-  `/overview` (counts only: new accounts, accounts seen in the app, posts, open reports + the oldest one's age, pending
+  `/businesses` (find a listing by name, slug or number: verification status = claim status, and the full history of
+  requests on it, by handle; never a request's evidence or note; migration 0169), `/overview` (counts only: new accounts, accounts seen in the app, posts, open reports + the oldest one's age, pending
   business requests; migration 0167), `/users` (search by handle, exact email or account number; account metadata only:
   created, last seen in the app, role, admin, banned, reports against; the email is never shown; 0167) and
   `/audit-log` (read-only: every admin action and every admin-host sign-in attempt, newest first, filter by action and by
-  who; table `admin_audit_log`, migration 0166, append-only, admins read; no emails or content are ever stored in it).
+  who; table `admin_audit_log`, migration 0166, append-only, owners read; no emails or content are ever stored in it).
+  Which sections a person sees depends on their console role (owner / moderator / support, migration 0168,
+  `docs/admin-console-roles.md`); every endpoint checks its own permission.
   A non-admin gets a "no access" state and no data (the API answers 403).
 - **Alert emails** (new content report) link to `<ADMIN_CONSOLE_URL>/moderation`. While `ADMIN_CONSOLE_HOST` is unset they
   still link to the old `<app origin>/admin/moderation`.
