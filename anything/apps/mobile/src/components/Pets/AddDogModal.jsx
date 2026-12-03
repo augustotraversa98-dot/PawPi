@@ -1,4 +1,5 @@
 import React, { useRef, useState } from "react";
+import { withFriendlyError } from "@/utils/withFriendlyError";
 import {
   View,
   Text,
@@ -75,7 +76,7 @@ export function AddDogModal({ visible, onClose }) {
     return attemptRef.current.key;
   };
 
-  const pickFromGallery = async () => {
+  const pickFromGallery = withFriendlyError(async () => {
     const result = await ImagePicker.launchImageLibraryAsync({
       mediaTypes: ImagePicker.MediaTypeOptions.Images,
       allowsEditing: true,
@@ -83,9 +84,9 @@ export function AddDogModal({ visible, onClose }) {
       quality: 0.85,
     });
     if (!result.canceled) setField("photo", result.assets[0].uri);
-  };
+  });
 
-  const takePhoto = async () => {
+  const takePhoto = withFriendlyError(async () => {
     const perm = await ImagePicker.requestCameraPermissionsAsync();
     if (!perm.granted) {
       Alert.alert(
@@ -100,7 +101,7 @@ export function AddDogModal({ visible, onClose }) {
       quality: 0.85,
     });
     if (!result.canceled) setField("photo", result.assets[0].uri);
-  };
+  });
 
   const handlePickPhoto = () => {
     if (Platform.OS === "ios") {

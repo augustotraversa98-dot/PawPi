@@ -1,4 +1,5 @@
 import { formatLocalTime } from "@/utils/localeDateTime";
+import { withFriendlyError } from "@/utils/withFriendlyError";
 import React, { useState, useEffect, useRef } from "react";
 import {
   View,
@@ -96,7 +97,7 @@ export default function ChatScreen() {
     send.mutate({ body: trimmed }, { onSuccess: () => setText("") });
   };
 
-  const handleImagePick = async () => {
+  const handleImagePick = withFriendlyError(async () => {
     const result = await ImagePicker.launchImageLibraryAsync({
       mediaTypes: ImagePicker.MediaTypeOptions.Images,
       allowsEditing: true,
@@ -106,8 +107,10 @@ export default function ChatScreen() {
     if (result.canceled) return;
     const asset = result.assets[0];
     const res = await upload({ reactNativeAsset: asset });
-    if (res?.url) send.mutate({ image_url: res.url });
-  };
+    // A failed upload used to do nothing at all; say so (the wrapper shows the friendly message).
+    if (!res?.url) throw new Error("upload failed");
+    send.mutate({ image_url: res.url });
+  });
 
   return (
     <View style={{ flex: 1, backgroundColor: COLORS.cream }}>

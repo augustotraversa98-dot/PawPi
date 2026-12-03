@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from "react";
+import { withFriendlyError } from "@/utils/withFriendlyError";
 import { COLORS } from "@/constants/theme";
 import {
   View,
@@ -54,7 +55,7 @@ export default function SettingsTab() {
     setPermissionStatus(status);
   };
 
-  const handleNotificationPermission = async () => {
+  const handleNotificationPermission = withFriendlyError(async () => {
     const { status: existingStatus } =
       await Notifications.getPermissionsAsync();
 
@@ -95,7 +96,7 @@ export default function SettingsTab() {
         ],
       );
     }
-  };
+  });
 
   const handleQuietHoursConfig = () => {
     Alert.alert(

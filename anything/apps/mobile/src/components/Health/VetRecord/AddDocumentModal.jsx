@@ -1,4 +1,5 @@
 import React, { useRef, useState } from "react";
+import { withFriendlyError } from "@/utils/withFriendlyError";
 import {
   Modal,
   View,
@@ -135,7 +136,7 @@ export function AddDocumentModal({ visible, onClose, petId, onSaved }) {
   };
 
   // Choose an existing photo from the library.
-  const pickFromLibrary = async () => {
+  const pickFromLibrary = withFriendlyError(async () => {
     const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
     if (!permission.granted) {
       Alert.alert(
@@ -152,10 +153,10 @@ export function AddDocumentModal({ visible, onClose, petId, onSaved }) {
       const a = result.assets[0];
       applyPicked(a.uri, a.fileName || null, a.mimeType || "image/jpeg", a);
     }
-  };
+  });
 
   // Snap a fresh photo of the paperwork with the camera.
-  const takePhoto = async () => {
+  const takePhoto = withFriendlyError(async () => {
     const permission = await ImagePicker.requestCameraPermissionsAsync();
     if (!permission.granted) {
       Alert.alert(
@@ -169,10 +170,10 @@ export function AddDocumentModal({ visible, onClose, petId, onSaved }) {
       const a = result.assets[0];
       applyPicked(a.uri, a.fileName || null, a.mimeType || "image/jpeg", a);
     }
-  };
+  });
 
   // Pick a real file — a PDF or an image — keeping its true name + mimeType.
-  const pickFile = async () => {
+  const pickFile = withFriendlyError(async () => {
     const result = await DocumentPicker.getDocumentAsync({
       type: ["application/pdf", "image/*"],
       copyToCacheDirectory: true,
@@ -189,7 +190,7 @@ export function AddDocumentModal({ visible, onClose, petId, onSaved }) {
         : {};
       applyPicked(a.uri, a.name || null, pickedMime, size);
     }
-  };
+  });
 
   // One entry point: a native chooser offering camera / library / file.
   const openPicker = () => {

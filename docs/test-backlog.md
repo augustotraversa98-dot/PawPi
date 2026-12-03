@@ -47,6 +47,10 @@ Merged + CI-green ≠ device-verified. This list is the gap between the two.
   "+" buttons on the Health trackers say "Add entry", Community's calendar and "+" say "Events & meetups" / "New
   post", forum arrows say "Vote up" / "Vote down", chat's send says "Send", the Today check says "Mark as done".
   In Spanish: "Agregar registro", "Nueva publicación", "Votar a favor", "Enviar", "Marcar como hecho".
+- [ ] **Photo pickers say when they fail (night run 2026-12-02):** in airplane mode, send a photo in a chat (owner or
+  business chat): "Something went wrong. Please try again." instead of nothing. Add dog / Vet Record add document /
+  Poo log / Photo check: choosing or taking a photo still works; if the camera is unavailable you get the same
+  friendly message. Same on Android.
 
 ## 📦 EAS build 39 (v1.0.6) — built 2026-11-30, test this one
 
