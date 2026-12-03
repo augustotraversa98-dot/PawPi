@@ -103,7 +103,7 @@ describe("ModerationConsole — admin gate", () => {
     expect(await screen.findByText(/please sign in/i)).toBeInTheDocument();
     expect(screen.getByText(/go to sign in/i).closest("a")).toHaveAttribute(
       "href",
-      "/account/signin?callbackUrl=%2Fmoderation",
+      "/signin?callbackUrl=%2Fmoderation",
     );
   });
 

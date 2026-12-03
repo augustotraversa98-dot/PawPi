@@ -123,12 +123,9 @@ describe("isAdminHostAllowedPath (the only things the admin host serves)", () =>
     "/api/admin/provider-claims",
     "/api/auth/csrf",
     "/api/auth/session",
-    "/api/auth/providers",
-    "/api/auth/callback/credentials-signin",
-    "/api/auth/signin/credentials-signin",
     "/api/auth/signout",
-    "/account/signin",
-    "/account/logout",
+    "/signin",
+    "/signout",
     "/assets/entry.client-abc.js",
     "/fonts/nunito.woff2",
     "/favicon.png",
@@ -152,6 +149,18 @@ describe("isAdminHostAllowedPath (the only things the admin host serves)", () =>
     "/account/reset-password",
     "/admin/moderation",
     "/api/pets",
+    // The admin host has its own sign-in: no business sign-in page, no social sign-in, no sign-up, no providers list.
+    "/account/signin",
+    "/account/logout",
+    "/api/auth/providers",
+    "/api/auth/signin/google",
+    "/api/auth/signin/apple-business-web",
+    "/api/auth/callback/google",
+    "/api/auth/callback/apple-native",
+    "/api/auth/callback/credentials-signin",
+    "/api/auth/callback/credentials-signup",
+    "/api/auth/signin/credentials-signin",
+    "/api/auth/error",
   ])("%s is not", (path) => {
     expect(isAdminHostAllowedPath(path)).toBe(false);
   });
@@ -235,7 +244,7 @@ describe("adminHostGate — the admin host", () => {
     "/api/admin/reports",
     "/api/admin/provider-claims",
     "/api/auth/session",
-    "/account/signin",
+    "/signin",
     "/assets/app.js",
   ])("serves %s", async (path) => {
     const res = await get(ENV, ADMIN, path);

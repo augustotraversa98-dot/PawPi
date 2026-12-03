@@ -13,6 +13,7 @@ import { requestId } from 'hono/request-id';
 import { createHonoServer } from 'react-router-hono-server/node';
 import { hostAwareSecurityHeaders } from '../src/app/api/utils/securityHeaders.js';
 import { adminHostGate, isAdminHostRequest } from '../src/app/api/utils/adminHost.js';
+import { adminConsoleAuth } from '../src/app/api/utils/adminConsoleAuth.js';
 import { endSessionOnProviderSignIn, resolveSessionCookieSameSite } from '../src/app/api/utils/sessionCookie.js';
 import { originGuard } from '../src/app/api/utils/originGuard.js';
 import { apiNotFound } from '../src/app/api/utils/apiNotFound.js';
@@ -71,6 +72,24 @@ const pool = new Pool({
 });
 // instrumentAuthAdapter only COUNTS Google sign-ins around the real adapter (same args/results/errors).
 const adapter = instrumentAuthAdapter(NeonAdapter(pool));
+
+// The email + password check, shared by the website's credentials sign-in and the admin console's own sign-in
+// (adminConsoleAuth.js). Returns the auth user or null; never says which part was wrong. When there is no such account (or
+// it has no password) a dummy hash is still verified, so the answer takes about as long as for a wrong password.
+let timingEqualizerHash: Promise<string> | null = null;
+async function verifyEmailPassword(email: unknown, password: unknown) {
+  if (!email || !password || typeof email !== 'string' || typeof password !== 'string') {
+    return null;
+  }
+  const user = await adapter.getUserByEmail(email);
+  const accountPassword = user?.accounts.find((account) => account.provider === 'credentials')?.password;
+  if (!user || !accountPassword) {
+    timingEqualizerHash ??= hash(`pawpi-timing-equalizer-${Math.random()}`);
+    await verify(await timingEqualizerHash, password).catch(() => false);
+    return null;
+  }
+  return (await verify(accountPassword, password)) ? user : null;
+}
 
 const app = new Hono();
 
@@ -143,6 +162,10 @@ app.use('*', hostAwareSecurityHeaders({ dev: import.meta.env.DEV }));
 // admin host serves nothing else (src/app/api/utils/adminHost.js). A no-op while ADMIN_CONSOLE_HOST is unset. Right after
 // the security headers so its 404s and redirects carry them, and before every route, static file and auth handler.
 app.use('*', adminHostGate());
+// On the admin host: the console's own sign-in (/signin, /signout) and the server-side check that serves the console's
+// pages, data requests and built files only to a confirmed admin session (src/app/api/utils/adminConsoleAuth.js). A no-op
+// on every other host and while ADMIN_CONSOLE_HOST is unset.
+app.use('*', adminConsoleAuth({ verifyCredentials: verifyEmailPassword }));
 
 // Scanner probes (/.env, /Dockerfile, /docker-compose.yml, /core/.env, /wp-*, *.php, *.sql, *.bak, trailing ~)
 // get a plain 404 here instead of falling through to the React Router catch-all (HTTP 200 + app HTML). Runs
@@ -400,36 +423,9 @@ if (process.env.AUTH_SECRET) {
               type: 'password',
             },
           },
-          authorize: observeAuthorize('signin', 'credentials', async (credentials: Partial<Record<string, unknown>>) => {
-            const { email, password } = credentials;
-            if (!email || !password) {
-              return null;
-            }
-            if (typeof email !== 'string' || typeof password !== 'string') {
-              return null;
-            }
-
-            // logic to verify if user exists
-            const user = await adapter.getUserByEmail(email);
-            if (!user) {
-              return null;
-            }
-            const matchingAccount = user.accounts.find(
-              (account) => account.provider === 'credentials'
-            );
-            const accountPassword = matchingAccount?.password;
-            if (!accountPassword) {
-              return null;
-            }
-
-            const isValid = await verify(accountPassword, password);
-            if (!isValid) {
-              return null;
-            }
-
-            // return user object with the their profile data
-            return user;
-          }),
+          authorize: observeAuthorize('signin', 'credentials', async (credentials: Partial<Record<string, unknown>>) =>
+            verifyEmailPassword(credentials.email, credentials.password)
+          ),
         }),
         Credentials({
           id: 'credentials-signup',

@@ -71,7 +71,7 @@ describe("BusinessRequestsConsole — access", () => {
     expect(await screen.findByText(/please sign in/i)).toBeInTheDocument();
     expect(screen.getByText(/go to sign in/i).closest("a")).toHaveAttribute(
       "href",
-      "/account/signin?callbackUrl=%2Fbusiness-requests",
+      "/signin?callbackUrl=%2Fbusiness-requests",
     );
   });
 
