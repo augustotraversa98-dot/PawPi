@@ -20,11 +20,23 @@ must read PASS.
 |---|---|---|---|
 | `0166_admin_audit_log.sql` | #922 | `supabase/verify_0166.sql` (9 rows) | ⏳ NOT applied |
 | `0167_admin_overview_users.sql` | #923 | `supabase/verify_0167.sql` (8 rows) | ⏳ NOT applied |
-| `0168_admin_roles.sql` | #924 | `supabase/verify_0168.sql` (8 rows) | ⏳ NOT applied |
+| `0168_admin_roles.sql` | #924 | `supabase/verify_0168.sql` (**9 rows** since #930) | ⏳ NOT applied |
 | `0169_admin_businesses.sql` (needs 0168) | #925 | `supabase/verify_0169.sql` (6 rows) | ⏳ NOT applied |
 
-**Then the env flip** (Railway, service PawPi): `ADMIN_CONSOLE_URL`, `ADMIN_LEGACY_REDIRECT_UNTIL`, then
-`ADMIN_CONSOLE_HOST` last. Rollback: delete `ADMIN_CONSOLE_HOST`. Full steps: `docs/admin-console-host.md`.
+Migration numbers re-checked 2026-12-03 on main and all remote branches: 0166–0169 are unique, sequential and claimed by
+nothing else. A unit test (`anything/apps/web/scripts/migration-numbers.test.js`, #928) now fails CI on a duplicate or
+missing number; `admin-verify-scripts.integration.test.ts` (#930) runs these four verify files on every PR.
+
+**Then the env flip** (Railway, service PawPi), in exactly this order, one at a time:
+
+| # | Variable | Value |
+|---|---|---|
+| 1 | `ADMIN_CONSOLE_URL` | `https://admin-console.pawpi.info` |
+| 2 | `ADMIN_LEGACY_REDIRECT_UNTIL` | `2027-01-02` |
+| 3 | `ADMIN_CONSOLE_HOST` (the switch, last) | `admin-console.pawpi.info` |
+
+Rollback: delete `ADMIN_CONSOLE_HOST`. Full steps: `docs/admin-console-host.md`. The same values passed a local dry run
+(43/43 gate ON, 16/16 gate OFF; see the report's "Post-merge integrity check").
 
 **Browser checks** (private window; full list in `docs/night-run/2026-12-02/REPORT-admin-console.md`):
 - [ ] `admin-console.pawpi.info` signed out: only "Iniciar sesión" with email + password. No tabs or titles flash first, and there is no Google / Apple / Create account.
