@@ -1,4 +1,5 @@
 import React from "react";
+import { useTranslation } from "react-i18next";
 import { COLORS } from "@/constants/theme";
 import { View, Text, TouchableOpacity } from "react-native";
 import { ChevronUp, ChevronDown } from "lucide-react-native";
@@ -22,6 +23,7 @@ export default function VoteControl({
   horizontal = false,
   testIDPrefix = "vote",
 }) {
+  const { t } = useTranslation();
   const cast = (dir) => onVote(myVote === dir ? 0 : dir);
 
   return (
@@ -32,7 +34,7 @@ export default function VoteControl({
         gap: horizontal ? 8 : 2,
       }}
     >
-      <TouchableOpacity
+      <TouchableOpacity accessibilityRole="button" accessibilityLabel={t("common.voteUp")}
         testID={`${testIDPrefix}-up`}
         onPress={() => cast(1)}
         hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
@@ -52,7 +54,7 @@ export default function VoteControl({
       >
         {score}
       </Text>
-      <TouchableOpacity
+      <TouchableOpacity accessibilityRole="button" accessibilityLabel={t("common.voteDown")}
         testID={`${testIDPrefix}-down`}
         onPress={() => cast(-1)}
         hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}

@@ -115,7 +115,7 @@ export default function FoodWaterDashboard() {
               {t("trackers.foodWater.subtitle")}
             </Text>
           </View>
-          <TouchableOpacity
+          <TouchableOpacity accessibilityRole="button" accessibilityLabel={t("common.addEntry")}
             onPress={() => openModal("food")}
             style={{
               backgroundColor: C.sage,

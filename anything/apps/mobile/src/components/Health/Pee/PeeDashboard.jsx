@@ -95,7 +95,7 @@ export default function PeeDashboard() {
               {t("trackers.pee.subtitle")}
             </Text>
           </View>
-          <TouchableOpacity
+          <TouchableOpacity accessibilityRole="button" accessibilityLabel={t("common.addEntry")}
             onPress={() => setModalVisible(true)}
             style={{
               backgroundColor: "#64B5F6",

@@ -43,6 +43,10 @@ Merged + CI-green ≠ device-verified. This list is the gap between the two.
   app, then open a business's post from a notification or a shared link: the post opens (no "Something went
   wrong"). (3) Vet Record > Edit medical profile on a dog with a spay/neuter date: the sheet opens and shows the
   same date that was saved. Same on Android.
+- [ ] **Screen reader names icon buttons (night run 2026-12-02):** with VoiceOver (iOS) / TalkBack (Android), the
+  "+" buttons on the Health trackers say "Add entry", Community's calendar and "+" say "Events & meetups" / "New
+  post", forum arrows say "Vote up" / "Vote down", chat's send says "Send", the Today check says "Mark as done".
+  In Spanish: "Agregar registro", "Nueva publicación", "Votar a favor", "Enviar", "Marcar como hecho".
 
 ## 📦 EAS build 39 (v1.0.6) — built 2026-11-30, test this one
 

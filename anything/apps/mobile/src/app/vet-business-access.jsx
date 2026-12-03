@@ -75,6 +75,7 @@ const WEB_BASE = (
 const WEB_DASHBOARD_URL = WEB_BASE ? `${WEB_BASE}/provider` : null;
 
 export default function VetBusinessAccessScreen() {
+  const { t } = useTranslation();
   const insets = useSafeAreaInsets();
   const router = useRouter();
   const { isReady, isAuthenticated, signIn, signUp } = useAuth();
@@ -82,7 +83,7 @@ export default function VetBusinessAccessScreen() {
   return (
     <View style={{ flex: 1, backgroundColor: COLORS.cream }}>
       {/* Close Button */}
-      <TouchableOpacity
+      <TouchableOpacity accessibilityRole="button" accessibilityLabel={t("common.close")}
         onPress={() => router.back()}
         style={{
           position: "absolute",

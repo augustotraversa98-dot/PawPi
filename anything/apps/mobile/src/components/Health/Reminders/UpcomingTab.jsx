@@ -223,7 +223,7 @@ export default function UpcomingTab() {
           </View>
 
           <View style={{ gap: 8 }}>
-            <TouchableOpacity
+            <TouchableOpacity accessibilityRole="button" accessibilityLabel={t("common.markDone")}
               onPress={() => handleComplete(reminder)}
               style={{
                 backgroundColor: C.sage,

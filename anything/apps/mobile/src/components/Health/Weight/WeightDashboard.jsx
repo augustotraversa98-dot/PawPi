@@ -113,7 +113,7 @@ export default function WeightDashboard() {
               {t("trackers.weight.subtitle")}
             </Text>
           </View>
-          <TouchableOpacity
+          <TouchableOpacity accessibilityRole="button" accessibilityLabel={t("common.addEntry")}
             onPress={handleOpenModal}
             style={{
               backgroundColor: C.coral,

@@ -112,7 +112,7 @@ export default function VomitDashboard() {
               {t("trackers.vomit.subtitle")}
             </Text>
           </View>
-          <TouchableOpacity
+          <TouchableOpacity accessibilityRole="button" accessibilityLabel={t("common.addEntry")}
             onPress={() => setModalVisible(true)}
             style={{
               backgroundColor: "#FFB74D",

@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
+import { useTranslation } from "react-i18next";
 import { View, TouchableOpacity, Text } from "react-native";
 import { Share2 } from "lucide-react-native";
 import { captureRef } from "react-native-view-shot";
@@ -28,6 +29,7 @@ export function shareCaption(petName) {
 const CAPTURE_TIMEOUT_MS = 5000;
 
 export function DailyShareButton({ petName, photoUri, locked, size = 20, color, label }) {
+  const { t } = useTranslation();
   const cardRef = useRef(null);
   const [capturing, setCapturing] = useState(false);
   const doneRef = useRef(false); // guards against onReady/onError/timeout double-firing
@@ -104,7 +106,7 @@ export function DailyShareButton({ petName, photoUri, locked, size = 20, color, 
           <Text style={{ color: "#FFF", fontWeight: "800", fontSize: 14 }}>{label}</Text>
         </TouchableOpacity>
       ) : (
-        <TouchableOpacity testID="daily-share" onPress={onPress} disabled={locked}>
+        <TouchableOpacity accessibilityRole="button" accessibilityLabel={t("common.share")} testID="daily-share" onPress={onPress} disabled={locked}>
           <Share2 size={size} color={locked ? COLORS.peach : color || COLORS.mutedBrown} />
         </TouchableOpacity>
       )}
