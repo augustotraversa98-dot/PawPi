@@ -125,6 +125,8 @@ const CONSOLE_ROUTES = [
   "/business-requests.data",
   "/audit-log",
   "/audit-log.data",
+  "/overview",
+  "/users",
   "/Moderation/",
   "/moderation?status=open",
   "/",
