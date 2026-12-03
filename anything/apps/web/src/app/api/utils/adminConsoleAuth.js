@@ -7,7 +7,7 @@
 //
 // Where it runs: with the gate ON (ADMIN_CONSOLE_HOST set) on the admin host only; the public host already 404s every
 // console path. With the gate OFF (the console still lives on every host) it serves /signin and /signout and guards the
-// console pages (also the old /admin/moderation) on every host, but not the built files, which the public site shares,
+// console pages on every host, but not the built files, which the public site shares,
 // and it never removes a session cookie there (a business that opens /moderation on www is not signed out).
 //
 // What it does:
@@ -257,16 +257,13 @@ const redirect = (location, status = 302, extraHeaders) => {
 const STATIC_PREFIXES = ['/assets/', '/fonts/', '/images/'];
 const ALWAYS_PUBLIC_FILES = new Set(['/favicon.png', '/favicon.ico']);
 
-// While the gate is off the console still answers on every host, at its old path too.
-const LEGACY_PAGE_PATHS = ['/admin/moderation'];
-
 // 'page' | 'data' | 'static' | null (not the guard's business). `withStatic` = also the built files (admin host only: on
-// the public site they are shared with every other page). `legacy` = also the old /admin/moderation page.
-export function consoleResourceKind(rawPath, { withStatic = true, legacy = false } = {}) {
+// the public site they are shared with every other page). The old /admin/moderation page no longer exists.
+export function consoleResourceKind(rawPath, { withStatic = true } = {}) {
   const raw = String(rawPath ?? '');
   const p = normalizeRequestPath(raw);
   if (ALWAYS_PUBLIC_FILES.has(p)) return null;
-  if (ADMIN_PAGE_PATHS.includes(p) || (legacy && LEGACY_PAGE_PATHS.includes(p))) {
+  if (ADMIN_PAGE_PATHS.includes(p)) {
     return /\.data$/i.test(raw.replace(/\/+$/, '')) ? 'data' : 'page';
   }
   if (!withStatic) return null;
@@ -518,7 +515,7 @@ export function adminConsoleAuth({
       return method === 'POST' ? postSignOut(c) : plain(404, NOT_FOUND_TEXT);
     }
 
-    const kind = consoleResourceKind(c.req.path, { withStatic: adminHost, legacy: !gateOn });
+    const kind = consoleResourceKind(c.req.path, { withStatic: adminHost });
     if (!kind) return next();
 
     const session = await sessionState(c);

@@ -400,7 +400,7 @@ describe("gate OFF (today's production): the console still lives on every host",
   it("console pages need an admin session on every host, and send others to /signin", async () => {
     const { app } = makeApp(GATE_OFF);
     for (const host of [WWW, ADMIN]) {
-      for (const path of ["/moderation", "/business-requests", "/admin/moderation"]) {
+      for (const path of ["/moderation", "/business-requests"]) {
         const res = await send(app, host, path);
         expect(res.status, `${host}${path}`).toBe(302);
         expect(res.headers.get("location")).toMatch(/^\/signin\?callbackUrl=/);
@@ -440,8 +440,7 @@ describe("consoleResourceKind", () => {
     expect(consoleResourceKind("/moderation.data")).toBe("data");
     expect(consoleResourceKind("/assets/a.js")).toBe("static");
     expect(consoleResourceKind("/assets/a.js", { withStatic: false })).toBeNull();
-    expect(consoleResourceKind("/admin/moderation")).toBeNull();
-    expect(consoleResourceKind("/admin/moderation", { legacy: true })).toBe("page");
+    expect(consoleResourceKind("/admin/moderation")).toBeNull(); // the old page is gone
     expect(consoleResourceKind("/favicon.png")).toBeNull();
   });
 });
