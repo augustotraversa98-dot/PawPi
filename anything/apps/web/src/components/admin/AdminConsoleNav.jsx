@@ -5,6 +5,8 @@ const LABELS = {
     label: "Admin sections",
     moderation: "Moderation",
     businessRequests: "Business requests",
+    overview: "Overview",
+    users: "Users",
     auditLog: "Audit log",
     signOut: "Sign out",
   },
@@ -12,6 +14,8 @@ const LABELS = {
     label: "Secciones del admin",
     moderation: "Moderación",
     businessRequests: "Solicitudes de negocios",
+    overview: "Resumen",
+    users: "Usuarios",
     auditLog: "Registro de auditoría",
     signOut: "Cerrar sesión",
   },
@@ -20,6 +24,8 @@ const LABELS = {
 const SECTIONS = [
   { key: "moderation", href: "/moderation" },
   { key: "businessRequests", href: "/business-requests" },
+  { key: "overview", href: "/overview" },
+  { key: "users", href: "/users" },
   { key: "auditLog", href: "/audit-log" },
 ];
 

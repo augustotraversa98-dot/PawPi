@@ -50,6 +50,9 @@ With `ADMIN_CONSOLE_HOST` set:
   (report thumbnails live on the storage host). No Google Maps, no `https:` connect, no Google sign-in form target.
 - **Screens**: `/moderation` (the report queue: tabs, remove / dismiss / ban), `/business-requests` (the
   "this is my business" claims: approve / reject with an optional note, stored as `evidence.decision_note`) and
+  `/overview` (counts only: new accounts, accounts seen in the app, posts, open reports + the oldest one's age, pending
+  business requests; migration 0167), `/users` (search by handle, exact email or account number; account metadata only:
+  created, last seen in the app, role, admin, banned, reports against; the email is never shown; 0167) and
   `/audit-log` (read-only: every admin action and every admin-host sign-in attempt, newest first, filter by action and by
   who; table `admin_audit_log`, migration 0166, append-only, admins read; no emails or content are ever stored in it).
   A non-admin gets a "no access" state and no data (the API answers 403).
