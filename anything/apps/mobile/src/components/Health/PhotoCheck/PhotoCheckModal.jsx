@@ -1,4 +1,5 @@
 import React, { useState } from "react";
+import { withFriendlyError } from "@/utils/withFriendlyError";
 import { COLORS } from "@/constants/theme";
 import {
   View,
@@ -110,7 +111,7 @@ export default function PhotoCheckModal({ visible, onClose, onSave, onSelectArea
     setStep("capture");
   };
 
-  const handleTakePhoto = async () => {
+  const handleTakePhoto = withFriendlyError(async () => {
     const permissionResult = await ImagePicker.requestCameraPermissionsAsync();
 
     if (permissionResult.granted === false) {
@@ -127,9 +128,9 @@ export default function PhotoCheckModal({ visible, onClose, onSave, onSelectArea
       setImageUri(result.assets[0].uri);
       setStep("preview");
     }
-  };
+  });
 
-  const handleChooseFromGallery = async () => {
+  const handleChooseFromGallery = withFriendlyError(async () => {
     const permissionResult =
       await ImagePicker.requestMediaLibraryPermissionsAsync();
 
@@ -148,7 +149,7 @@ export default function PhotoCheckModal({ visible, onClose, onSave, onSelectArea
       setImageUri(result.assets[0].uri);
       setStep("preview");
     }
-  };
+  });
 
   const handleSave = () => {
     if (onSave && selectedArea && imageUri) {

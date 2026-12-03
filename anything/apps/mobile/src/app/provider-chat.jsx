@@ -1,4 +1,5 @@
 import { formatLocalTime } from "@/utils/localeDateTime";
+import { withFriendlyError } from "@/utils/withFriendlyError";
 import React, { useEffect, useRef, useState } from "react";
 import {
   View,
@@ -93,7 +94,7 @@ export default function ProviderChatScreen() {
     );
   };
 
-  const onAttachImage = async () => {
+  const onAttachImage = withFriendlyError(async () => {
     const result = await ImagePicker.launchImageLibraryAsync({
       mediaTypes: ImagePicker.MediaTypeOptions.Images,
       quality: 0.8,
@@ -107,9 +108,10 @@ export default function ProviderChatScreen() {
         mimeType: asset.mimeType ?? "image/jpeg",
       },
     });
-    if (uploaded?.error || !uploaded?.url) return;
+    // A failed upload used to do nothing at all; say so (the wrapper shows the friendly message).
+    if (uploaded?.error || !uploaded?.url) throw new Error("upload failed");
     send({ attachment_url: uploaded.url }, { onError: onSendFailed });
-  };
+  });
 
   return (
     <KeyboardAvoidingView

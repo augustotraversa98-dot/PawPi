@@ -1,4 +1,5 @@
 import React, { useState } from "react";
+import { withFriendlyError } from "@/utils/withFriendlyError";
 import { COLORS } from "@/constants/theme";
 import {
   View,
@@ -171,7 +172,7 @@ export default function PooTrackerModal({ visible, onClose }) {
     }, 1500);
   };
 
-  const handleTakePhoto = async () => {
+  const handleTakePhoto = withFriendlyError(async () => {
     const permission = await ImagePicker.requestCameraPermissionsAsync();
     if (!permission.granted) {
       alert(t("trackers.poo.cameraPermRequired"));
@@ -186,9 +187,9 @@ export default function PooTrackerModal({ visible, onClose }) {
     if (!result.canceled) {
       setLocalPhotoUri(result.assets[0].uri);
     }
-  };
+  });
 
-  const handleChoosePhoto = async () => {
+  const handleChoosePhoto = withFriendlyError(async () => {
     const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
     if (!permission.granted) {
       alert(t("trackers.poo.libraryPermRequired"));
@@ -204,7 +205,7 @@ export default function PooTrackerModal({ visible, onClose }) {
     if (!result.canceled) {
       setLocalPhotoUri(result.assets[0].uri);
     }
-  };
+  });
 
   const handleClose = () => {
     resetForm();
