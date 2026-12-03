@@ -34,7 +34,7 @@ describe('__create/index.ts middleware order', () => {
 
   it('runs the admin console guard + sign-in right after the gate, before everything else that answers', () => {
     const gate = at("app.use('*', adminHostGate())");
-    const guard = at("app.use('*', adminConsoleAuth({ verifyCredentials: verifyEmailPassword }))");
+    const guard = at("app.use('*', adminConsoleAuth({ verifyCredentials: verifyEmailPassword, onEvent:");
     expect(guard).toBeGreaterThan(gate);
     for (const later of [
       "app.use('*', blockProbePaths())",

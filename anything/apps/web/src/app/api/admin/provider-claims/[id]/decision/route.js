@@ -2,6 +2,7 @@ import sql from "@/app/api/utils/sql";
 import { auth } from "@/auth";
 import { resolveUserId } from "@/app/api/utils/currentUser";
 import { withRequestContext } from "@/app/api/utils/requestContext";
+import { recordAdminAction } from "@/app/api/utils/adminAudit";
 
 // POST /api/admin/provider-claims/[id]/decision — admin approves or rejects one
 // claim (0125). Body: { decision: 'approve' | 'reject', note?: string }.
@@ -94,6 +95,11 @@ async function POST(request, { params }) {
                decided_at, decided_by
         FROM provider_claims WHERE id = ${claimId}
       `;
+      await recordAdminAction("claim_approve", {
+        targetType: "provider_claim",
+        targetId: claimId,
+        metadata: { provider_id: existing.provider_id, with_note: Boolean(note) },
+      });
       return Response.json({ claim });
     }
 
@@ -108,6 +114,11 @@ async function POST(request, { params }) {
       WHERE id = ${claimId}
       RETURNING id, provider_id, claimant_user_profile_id, status, decided_at, decided_by
     `;
+    await recordAdminAction("claim_reject", {
+      targetType: "provider_claim",
+      targetId: claimId,
+      metadata: { provider_id: existing.provider_id, with_note: Boolean(note) },
+    });
     return Response.json({ claim });
   } catch (error) {
     console.error(
