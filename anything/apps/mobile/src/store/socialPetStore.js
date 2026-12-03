@@ -9,7 +9,7 @@ const useSocialPetStore = create((set, get) => ({
   currentUser: {
     id: "user1",
     name: "You",
-    avatar: "https://i.pravatar.cc/150?img=3",
+    avatar: null,
   },
 
   // ── Has Posted Today ──
