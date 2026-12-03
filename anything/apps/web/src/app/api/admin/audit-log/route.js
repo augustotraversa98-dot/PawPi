@@ -1,8 +1,7 @@
 import sql from "@/app/api/utils/sql";
-import { auth } from "@/auth";
-import { resolveUserId } from "@/app/api/utils/currentUser";
 import { withRequestContext } from "@/app/api/utils/requestContext";
 import { AUDIT_ACTIONS } from "@/app/api/utils/adminAudit";
+import { adminOnly } from "@/app/api/utils/adminOnly";
 
 // GET /api/admin/audit-log — the admin audit log (0166), read-only, newest first. Admin-only.
 //   ?action=<one of AUDIT_ACTIONS>   filter by action
@@ -36,18 +35,9 @@ function parseQuery(url) {
 
 async function GET(request) {
   try {
-    const session = await auth();
-    if (!session?.user?.id) {
-      return Response.json({ error: "Unauthorized" }, { status: 401 });
-    }
-    const userId = await resolveUserId(session.user.id);
-    if (!userId) {
-      return Response.json({ error: "Forbidden" }, { status: 403 });
-    }
-    const [{ is_admin }] = await sql`SELECT app_is_admin() AS is_admin`;
-    if (!is_admin) {
-      return Response.json({ error: "Forbidden" }, { status: 403 });
-    }
+    // Owners only (0168 roles; every admin until 0168 is applied).
+    const denied = await adminOnly("audit.read");
+    if (denied) return denied;
 
     const q = parseQuery(request.url);
     const [{ ready }] = await sql`SELECT to_regclass('public.admin_audit_log') IS NOT NULL AS ready`;

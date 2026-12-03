@@ -88,7 +88,10 @@ describe("BusinessRequestsConsole — the queue", () => {
     mockFetch(async () => jsonRes(200, { claims: [] }));
     render(<BusinessRequestsConsole />);
     expect(await screen.findByText(/nothing here/i)).toBeInTheDocument();
-    expect(fetchMock.mock.calls[0][0]).toBe("/api/admin/provider-claims?status=pending");
+    // (the nav also asks /api/admin/me for the sections to show; the queue's own first read is the pending tab)
+    expect(fetchMock.mock.calls.map(([url]) => url).find((url) => url.startsWith("/api/admin/provider-claims"))).toBe(
+      "/api/admin/provider-claims?status=pending",
+    );
     expect(screen.queryByTestId("claim-card")).not.toBeInTheDocument();
   });
 

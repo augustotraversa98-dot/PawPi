@@ -11,7 +11,7 @@ import { adminOnly, functionExists } from "@/app/api/utils/adminOnly";
 
 async function GET(request) {
   try {
-    const denied = await adminOnly();
+    const denied = await adminOnly("users.read");
     if (denied) return denied;
     const q = (new URL(request.url).searchParams.get("q") ?? "").trim().slice(0, 320);
     if (q.length < 2) {

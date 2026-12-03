@@ -17,7 +17,7 @@ describe("UsersConsole", () => {
     global.fetch = vi.fn();
     render(<UsersConsole />);
     searchFor("a");
-    expect(global.fetch).not.toHaveBeenCalled();
+    expect(global.fetch.mock.calls.some(([url]) => url.startsWith("/api/admin/users"))).toBe(false);
     expect(screen.getByText(STRINGS.en.hint)).toBeInTheDocument();
   });
 

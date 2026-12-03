@@ -21,7 +21,7 @@ const COUNT_KEYS = [
 
 async function GET() {
   try {
-    const denied = await adminOnly();
+    const denied = await adminOnly("overview.read");
     if (denied) return denied;
     if (!(await functionExists("public.app_admin_overview()"))) {
       return Response.json({ unavailable: true });
