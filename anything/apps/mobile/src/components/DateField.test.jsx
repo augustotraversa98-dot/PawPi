@@ -171,7 +171,9 @@ describe("DateField", () => {
       const [picker] = findPickers(r);
       expect(isValidDate(picker.props.maximumDate)).toBe(true);
       expect(toCanonicalDate(picker.props.maximumDate)).toBe(toCanonicalDate(new Date()));
-      expect(picker.props.minimumDate).toBeUndefined();
+      // An invalid minimum never reaches the native picker as "no bound" (that is read as 0 ms = 1970 on
+      // iOS): it falls back to the safe default, 1 Jan 2000 (night run 2026-12-02).
+      expect(toCanonicalDate(picker.props.minimumDate)).toBe("2000-01-01");
     });
   });
 });

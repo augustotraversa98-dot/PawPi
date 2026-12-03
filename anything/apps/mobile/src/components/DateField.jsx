@@ -7,6 +7,7 @@ import {
   initialPickerDate,
   normalizePickerBound,
   pickedDateToCanonical,
+  resolvePickerBounds,
 } from "../utils/canonicalDateTime";
 import { currentDateLocale } from "../utils/localeDateTime";
 import { COLORS, MATERIALS, RADIUS, SPACING, TYPE } from "@/constants/theme";
@@ -66,17 +67,25 @@ export default function DateField({
   };
   const display = formatDisplayDate(value);
 
-  // Stable, valid bounds (a bare `new Date()` prop would change every render).
-  const minMs = normalizePickerBound(minimumDate, "start")?.getTime();
-  const maxMs = normalizePickerBound(maximumDate, "end")?.getTime();
-  const minDate = useMemo(
-    () => (minMs === undefined ? undefined : new Date(minMs)),
-    [minMs],
+  // ALWAYS real bounds (night run 2026-12-02): the iOS native picker reads a missing min/max as 0 ms
+  // (1 Jan 1970 UTC = 31 Dec 1969 in Buenos Aires) once its recycled view has held a bound before, and
+  // clamped "Next due" / vet-appointment calendars to 1969. Caller bounds win; otherwise
+  // 2000-01-01 .. today + 30 years (see resolvePickerBounds). Kept stable per day via the ms values
+  // (a bare `new Date()` prop would change every render).
+  const callerMinMs = normalizePickerBound(minimumDate, "start")?.getTime();
+  const callerMaxMs = normalizePickerBound(maximumDate, "end")?.getTime();
+  const todayKey = new Date().toDateString();
+  const bounds = useMemo(
+    () =>
+      resolvePickerBounds({
+        minimumDate: callerMinMs === undefined ? undefined : new Date(callerMinMs),
+        maximumDate: callerMaxMs === undefined ? undefined : new Date(callerMaxMs),
+        value,
+      }),
+    [callerMinMs, callerMaxMs, value, todayKey],
   );
-  const maxDate = useMemo(
-    () => (maxMs === undefined ? undefined : new Date(maxMs)),
-    [maxMs],
-  );
+  const minDate = bounds.minimumDate;
+  const maxDate = bounds.maximumDate;
   const pickerValue = useMemo(
     () =>
       initialPickerDate(value, new Date(), {
@@ -84,7 +93,7 @@ export default function DateField({
         maximumDate: maxDate,
       }),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [value, minMs, maxMs, isOpen],
+    [value, minDate, maxDate, isOpen],
   );
 
   const handleChange = (event, selected) => {
