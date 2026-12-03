@@ -13,7 +13,8 @@ Status: IN PROGRESS (updated after every PR).
 ## PRs
 | # | Theme | Merged | CI | Platforms verified |
 |---|---|---|---|---|
-| [#917](https://github.com/augustotraversa98-dot/PawPi/pull/917) | Hunt 2 — Vet Record + My activity end above the iOS tab bar | pending | running | iOS-in-tabs / root stack / Android tests, both exports |
+| [#918](https://github.com/augustotraversa98-dot/PawPi/pull/918) | Hunt 3 — 19 icon-only buttons get screen-reader labels (EN + ES) + guard | pending | running | guard + suites, both exports |
+| [#917](https://github.com/augustotraversa98-dot/PawPi/pull/917) | Hunt 2 — Vet Record + My activity end above the iOS tab bar | ✅ yes (`a935fd61`) | green 4/4 | iOS-in-tabs / root stack / Android tests, both exports |
 | [#916](https://github.com/augustotraversa98-dot/PawPi/pull/916) | Hunt 1 — smoke-render harness (82 screens + 48 modals × 5 states × iOS/Android) + 3 crash fixes | pending | 1st run: harness timeout on cold CI cache → fixed (attempt 1) | harness on both platforms, both exports |
 | [#915](https://github.com/augustotraversa98-dot/PawPi/pull/915) | PR 3 — deleting one item inside a routine persists immediately (Medical Care, Feeding, Walks, Wellness) | ✅ yes (`71c86da9`) | green 4/4 | iOS + Android end-to-end tests (real RoutinesTab + forms + store), both exports |
 | [#914](https://github.com/augustotraversa98-dot/PawPi/pull/914) | PR 2 — date pickers open on 1969: DateField always sends real bounds; guard test for every calendar | ✅ yes (`474bc5f9`) | green 4/4 | iOS + Android tests (75), both exports, **reproduced 1969 in the iOS Simulator before, fixed after** |
@@ -28,11 +29,18 @@ Status: IN PROGRESS (updated after every PR).
 | Business post screen crashes on cold start (deep link / notification) | High | Fix in #916 | `useAuth().isAuthenticated` is null until auth is ready → React Query v5 throws on non-boolean `enabled`. |
 | Edit medical profile won't open with a malformed spay/neuter date; legacy MM/DD/YYYY shifts a day in Valencia | Medium | Fix in #916 | `new Date(x).toISOString()` → `canonicalizeDateValue`. |
 | Vet Record / My activity last rows hidden under the iOS tab bar | Medium | Fix in #917 | `insets.bottom` only → `useBottomClearance`. |
-| 19 icon-only buttons with no screen-reader label | Low | Fix in progress (a11y PR) | + guard test. |
+| 19 icon-only buttons with no screen-reader label | Low | Fix in #918 | + guard test. |
+| Photo / camera / document / notification-permission handlers fail silently (7 handlers, no try/catch); a failed chat photo upload did nothing | Medium | Fix in progress (picker-errors PR) | Shared `withFriendlyError` wrapper → friendly localized message. |
+| Pee / Poo / Walk / Vomit / Food-Water dashboards compute from hard-coded sample arrays (`petId: "sample-pet"`) | Low (dead code) | Reported | Not rendered anywhere (only re-exported from index.js), so no fake data reaches users. Cleanup candidate: delete the 5 dashboards + `src/data/*Data.js` sample arrays. |
+| Android: #906 blocks `READ_MEDIA_IMAGES` — would the photo library be refused? | — | Verified OK | expo-image-picker 17 asks for no permission on Android 13+ (system photo picker). |
 | `VetShare/RecordLinks.test.jsx` flaky under local load (act() warnings, 16 s) | Low | Reported | Passes alone; not touched. |
 | Corrupt Keychain session value → every API request fails (`JSON.parse` in `__create/fetch.ts` token read) | Low | Reported | Needs a decision on clearing the stored session; very unlikely. |
 | Events: map picker defaults to New York when no location is set | Low | Reported | Product decision (default to Buenos Aires / device region?). |
 | Events "+" closes the app (build 39) | High | Fixed (#912), device check owed | Not reproducible in the Simulator (dev + production JS, EN + ES, real path). Fixed what is visibly wrong on that path (half-width native pickers) + screen-level error boundary. Owner: share the phone crash log if it still happens. |
+
+## Sweeps with no finding (verified)
+- Every `<Modal>` has `onRequestClose` (Android back works); every `JSON.parse` is guarded; reminder generator and vet-appointment reminders skip invalid dates; no unstable-default-in-effect-deps besides follows.jsx; no query fetching per-pet data with a key missing the pet; the shared query cache is cleared on every identity change; no hard-coded English `Alert.alert` / single-line `<Text>`; no other local-only delete handlers.
+- Reminder IDs built from UTC dates in `reminderGenerator.js` are intentional (durable dismissal keys, documented in the file).
 
 ## What is left
 - Bug hunt (in progress).
