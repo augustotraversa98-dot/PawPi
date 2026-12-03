@@ -2,6 +2,7 @@ import sql from "@/app/api/utils/sql";
 import { auth } from "@/auth";
 import { resolveUserId } from "@/app/api/utils/currentUser";
 import { withRequestContext } from "@/app/api/utils/requestContext";
+import { adminAllowed } from "@/app/api/utils/adminOnly";
 import { recordAdminAction } from "@/app/api/utils/adminAudit";
 
 // POST /api/admin/provider-claims/[id]/decision — admin approves or rejects one
@@ -36,8 +37,8 @@ async function POST(request, { params }) {
     if (userId == null) {
       return Response.json({ error: "Forbidden" }, { status: 403 });
     }
-    const [{ is_admin }] = await sql`SELECT app_is_admin() AS is_admin`;
-    if (!is_admin) {
+    // Roles (0168): the narrower permission for this endpoint; app_is_admin() until 0168 is applied.
+    if (!(await adminAllowed("claims.decide"))) {
       return Response.json({ error: "Forbidden" }, { status: 403 });
     }
 
