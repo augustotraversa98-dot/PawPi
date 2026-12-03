@@ -18,6 +18,13 @@ commits. Keep this file in step with the master plan every time priorities chang
 
 ---
 
+## 2026-12-02 — Admin console night run: own sign-in, nothing before sign-in, audit log, Overview / Users / Businesses, roles — 4 migrations to hand-apply, gate still OFF
+Report: [`night-run/2026-12-02/REPORT-admin-console.md`](night-run/2026-12-02/REPORT-admin-console.md).
+- **Merged:** signed-in businesses reach the public site again (#910); admin-host sign-in of its own + server-side admin check before any console response (#913); gate verification suite + morning checklist (#920); audit log (#922, **0166**); Overview + Users (#923, **0167**); roles owner / moderator / support (#924, **0168**); Businesses screen (#925, **0169**).
+- **Draft, owner merges:** #926 removes the admin entries from the business panel and the www `/admin/moderation` page (merge after the admin host is confirmed working).
+- **To do by hand:** apply 0166 → 0169 with their verify files; set `ADMIN_CONSOLE_URL`, `ADMIN_LEGACY_REDIRECT_UNTIL`, then `ADMIN_CONSOLE_HOST` (last) on Railway (`docs/admin-console-host.md` → Morning checklist).
+- **Next (design notes only):** second factor, system health, AI cost, support inbox: [`admin-console-next.md`](admin-console-next.md).
+
 ## 2026-11-28 — Smart Entry (typed and voice entry): built, OFF in production
 Report: [`night-run/2026-11-28/REPORT-smart-entry.md`](night-run/2026-11-28/REPORT-smart-entry.md).
 - **Merged:** server parse + status (#879), app Quick add and review (#880), voice dictation in JavaScript (#881), dormant ElevenLabs proxy (#883), reminder-date fix (#884). No SQL.
