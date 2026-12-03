@@ -146,7 +146,9 @@ describe("ProviderShell foundation", () => {
     for (const label of labels) {
       expect(screen.getByRole("link", { name: label })).toBeInTheDocument();
     }
-    expect(screen.getAllByRole("link")).toHaveLength(labels.length);
+    // The nav items, plus the brand link back to the public site.
+    expect(screen.getAllByRole("link")).toHaveLength(labels.length + 1);
+    expect(screen.getByRole("link", { name: "PawPi website" })).toHaveAttribute("href", "/");
   });
 
   it("renders the group headers in order and marks the active item", async () => {
@@ -372,5 +374,39 @@ describe("ProviderShell — admin moderation entry point (MOD2 PR2)", () => {
     );
     expect(await screen.findByText("Create your provider")).toBeInTheDocument();
     expect(screen.queryByText(/you're an admin/i)).not.toBeInTheDocument();
+  });
+});
+
+// Admin-console night run, problem 1: a signed-in business must always be able to reach the public site.
+describe("ProviderShell — the way back to the public site", () => {
+  const BIZ = [{ id: 1, name: "Happy Paws", provider_type: "vet", capabilities: ["vet"] }];
+
+  it("links the brand to the public homepage", async () => {
+    mockWith({ providers: BIZ });
+    render(
+      <MemoryRouter>
+        <ProviderShell active="dashboard">{() => <div />}</ProviderShell>
+      </MemoryRouter>,
+    );
+    await screen.findByText("Happy Paws");
+    expect(screen.getByRole("link", { name: "PawPi website" })).toHaveAttribute("href", "/");
+  });
+
+  it("keeps working when the admin probe 404s (www with ADMIN_CONSOLE_HOST set) — no admin link, no error screen", async () => {
+    global.fetch = vi.fn().mockImplementation((url) => {
+      if (url.includes("/api/admin/")) {
+        return Promise.resolve({ ok: false, status: 404, json: async () => ({ error: "not_found" }) });
+      }
+      const body = url.includes("/api/provider-invites") ? { invites: [] } : { providers: BIZ };
+      return Promise.resolve({ ok: true, status: 200, json: async () => body });
+    });
+    render(
+      <MemoryRouter>
+        <ProviderShell active="dashboard">{() => <div>panel body</div>}</ProviderShell>
+      </MemoryRouter>,
+    );
+    expect(await screen.findByText("panel body")).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: /moderation/i })).not.toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "PawPi website" })).toHaveAttribute("href", "/");
   });
 });

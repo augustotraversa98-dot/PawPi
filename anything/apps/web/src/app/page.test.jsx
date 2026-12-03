@@ -86,11 +86,35 @@ describe("/ homepage (session-aware, WEB1 PR2)", () => {
     expect(h1.textContent).toContain("Your dog's whole life.");
   });
 
-  it("logged in: redirects to /provider and renders nothing", () => {
+  // Admin-console night run, problem 1: "signed in as a business I can no longer reach pawpi.info". Root cause: this
+  // page sent EVERY signed-in visitor to /provider, so a business (whose www session cookie is always sent) could never
+  // see the public site, and the panel had no way back. The public homepage must render for everyone.
+  it("logged in (e.g. a business): shows the public homepage and never redirects", () => {
     mockSession = { user: { id: "u1" }, loading: false };
-    const { container } = renderPage();
-    expect(navigateSpy).toHaveBeenCalledWith("/provider");
-    expect(container).toBeEmptyDOMElement();
+    renderPage();
+    const h1 = screen.getByRole("heading", { level: 1 });
+    expect(h1.textContent).toContain("Tu perro.");
+    expect(navigateSpy).not.toHaveBeenCalled();
+  });
+
+  it("logged in: offers the business panel instead of the business sign-in link (ES + EN)", () => {
+    mockSession = { user: { id: "u1" }, loading: false };
+    renderPage();
+    expect(screen.getByRole("link", { name: "Ir a tu panel de negocio" })).toHaveAttribute("href", "/provider");
+    expect(screen.queryByText("¿Ya tenés una cuenta de negocio? Iniciá sesión")).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "EN" }));
+    expect(screen.getByRole("link", { name: "Go to your business panel" })).toHaveAttribute(
+      "href",
+      "/provider?lang=en",
+    );
+  });
+
+  it("logged out: keeps the business sign-in link", () => {
+    renderPage();
+    expect(
+      screen.getByRole("link", { name: "¿Ya tenés una cuenta de negocio? Iniciá sesión" }),
+    ).toHaveAttribute("href", "/account/signin");
+    expect(screen.queryByRole("link", { name: "Ir a tu panel de negocio" })).not.toBeInTheDocument();
   });
 
   it("loading: renders nothing (no flash) and does not redirect yet", () => {

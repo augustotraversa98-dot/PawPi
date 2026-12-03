@@ -85,7 +85,7 @@ function useScrollToHash() {
   }, [hash, key]);
 }
 
-export default function HomePage() {
+export default function HomePage({ signedIn = false }) {
   const { lang } = useLang();
   const t = HOME_COPY[lang];
   const search = lang === "en" ? "?lang=en" : "";
@@ -323,7 +323,7 @@ export default function HomePage() {
           </div>
           <p style={{ marginTop: 20, fontSize: 14 }}>
             <Link
-              to={{ pathname: "/account/signin", search }}
+              to={{ pathname: signedIn ? "/provider" : "/account/signin", search }}
               className="pp-focus"
               style={{
                 color: BRAND.brown,
@@ -332,7 +332,7 @@ export default function HomePage() {
                 fontWeight: 600,
               }}
             >
-              {t.businessSignin}
+              {signedIn ? t.businessPanel : t.businessSignin}
             </Link>
           </p>
         </section>

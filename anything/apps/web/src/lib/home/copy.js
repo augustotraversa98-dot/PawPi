@@ -178,6 +178,7 @@ export const HOME_COPY = {
       },
     ],
     businessSignin: "¿Ya tenés una cuenta de negocio? Iniciá sesión",
+    businessPanel: "Ir a tu panel de negocio",
     closing: {
       title: "Descargá PawPi",
       body: "Disponible para iPhone en el App Store.",
@@ -326,6 +327,7 @@ export const HOME_COPY = {
       },
     ],
     businessSignin: "Already have a business account? Sign in",
+    businessPanel: "Go to your business panel",
     closing: {
       title: "Get PawPi",
       body: "Available for iPhone on the App Store.",

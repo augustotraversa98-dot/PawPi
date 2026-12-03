@@ -3,6 +3,7 @@
 export default {
   en: {
     brand: "PawPi Provider",
+    publicSite: "PawPi website",
     languageLabel: "Language",
     nav: {
       dashboard: "Dashboard",
@@ -60,6 +61,7 @@ export default {
   },
   es: {
     brand: "PawPi Negocios",
+    publicSite: "Sitio de PawPi",
     languageLabel: "Idioma",
     nav: {
       dashboard: "Panel",
