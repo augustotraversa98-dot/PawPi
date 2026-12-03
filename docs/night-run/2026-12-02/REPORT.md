@@ -13,12 +13,14 @@ Status: IN PROGRESS (updated after every PR).
 ## PRs
 | # | Theme | Merged | CI | Platforms verified |
 |---|---|---|---|---|
+| [#914](https://github.com/augustotraversa98-dot/PawPi/pull/914) | PR 2 — date pickers open on 1969: DateField always sends real bounds; guard test for every calendar | ✅ yes (`474bc5f9`) | green 4/4 | iOS + Android tests (75), both exports, **reproduced 1969 in the iOS Simulator before, fixed after** |
 | [#912](https://github.com/augustotraversa98-dot/PawPi/pull/912) | PR 1 — Events "+" crash: screen error boundary, full-width date/time, list hardening | ✅ yes (`2c3e928b`) | green 4/4 | iOS + Android tests, both exports, iOS Simulator walkthrough |
 
 ## Bugs
 | Bug | Severity | Status | Notes |
 |---|---|---|---|
+| "Next due" / Vet Appointment calendars open on 1969 (build 39) | High | Fixed (#914) | Root cause: datetimepicker 8.x (New Arch) sends missing min/max as 0 ms; recycled native views keep the previous field's props → max = 1 Jan 1970 UTC (31 Dec 1969 in Buenos Aires). Reproduced + verified in the Simulator. |
 | Events "+" closes the app (build 39) | High | Fixed (#912), device check owed | Not reproducible in the Simulator (dev + production JS, EN + ES, real path). Fixed what is visibly wrong on that path (half-width native pickers) + screen-level error boundary. Owner: share the phone crash log if it still happens. |
 
 ## What is left
-- PR 2 (1969 date pickers), PR 3 (routine inner-item delete), bug hunt.
+- PR 3 (routine inner-item delete), bug hunt.
