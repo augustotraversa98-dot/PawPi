@@ -15,7 +15,8 @@ Status: IN PROGRESS (updated after every PR).
 |---|---|---|---|---|
 | [#918](https://github.com/augustotraversa98-dot/PawPi/pull/918) | Hunt 3 — 19 icon-only buttons get screen-reader labels (EN + ES) + guard | pending | running | guard + suites, both exports |
 | [#917](https://github.com/augustotraversa98-dot/PawPi/pull/917) | Hunt 2 — Vet Record + My activity end above the iOS tab bar | ✅ yes (`a935fd61`) | green 4/4 | iOS-in-tabs / root stack / Android tests, both exports |
-| [#916](https://github.com/augustotraversa98-dot/PawPi/pull/916) | Hunt 1 — smoke-render harness (82 screens + 48 modals × 5 states × iOS/Android) + 3 crash fixes | pending | 1st run: harness timeout on cold CI cache → fixed (attempt 1) | harness on both platforms, both exports |
+| [#919](https://github.com/augustotraversa98-dot/PawPi/pull/919) | Hunt 4 — pickers / chat photo uploads say when they fail (`withFriendlyError`) | pending | running | wrapper tests iOS + Android, both exports |
+| [#916](https://github.com/augustotraversa98-dot/PawPi/pull/916) | Hunt 1 — smoke-render harness (82 screens + 48 modals × 5 states × iOS/Android) + 3 crash fixes | ✅ yes (`ba321e23`) | green 4/4 after 1 fix (harness timeout on a cold CI cache) | harness on both platforms, both exports |
 | [#915](https://github.com/augustotraversa98-dot/PawPi/pull/915) | PR 3 — deleting one item inside a routine persists immediately (Medical Care, Feeding, Walks, Wellness) | ✅ yes (`71c86da9`) | green 4/4 | iOS + Android end-to-end tests (real RoutinesTab + forms + store), both exports |
 | [#914](https://github.com/augustotraversa98-dot/PawPi/pull/914) | PR 2 — date pickers open on 1969: DateField always sends real bounds; guard test for every calendar | ✅ yes (`474bc5f9`) | green 4/4 | iOS + Android tests (75), both exports, **reproduced 1969 in the iOS Simulator before, fixed after** |
 | [#912](https://github.com/augustotraversa98-dot/PawPi/pull/912) | PR 1 — Events "+" crash: screen error boundary, full-width date/time, list hardening | ✅ yes (`2c3e928b`) | green 4/4 | iOS + Android tests, both exports, iOS Simulator walkthrough |
@@ -37,6 +38,12 @@ Status: IN PROGRESS (updated after every PR).
 | Corrupt Keychain session value → every API request fails (`JSON.parse` in `__create/fetch.ts` token read) | Low | Reported | Needs a decision on clearing the stored session; very unlikely. |
 | Events: map picker defaults to New York when no location is set | Low | Reported | Product decision (default to Buenos Aires / device region?). |
 | Events "+" closes the app (build 39) | High | Fixed (#912), device check owed | Not reproducible in the Simulator (dev + production JS, EN + ES, real path). Fixed what is visibly wrong on that path (half-width native pickers) + screen-level error boundary. Owner: share the phone crash log if it still happens. |
+
+## Process note
+- #916 was merged while `main` had one new commit from another session (#910, web-only: `fix(web): a signed-in business
+  can always open the public site`) that was not in the branch — I fetched it in the same command that merged. No file
+  overlap (web vs mobile), GitHub merged cleanly, and `main` CI was re-checked afterwards (see below). Every other merge
+  was rebased on the latest `main` and retested first.
 
 ## Sweeps with no finding (verified)
 - Every `<Modal>` has `onRequestClose` (Android back works); every `JSON.parse` is guarded; reminder generator and vet-appointment reminders skip invalid dates; no unstable-default-in-effect-deps besides follows.jsx; no query fetching per-pet data with a key missing the pet; the shared query cache is cleared on every identity change; no hard-coded English `Alert.alert` / single-line `<Text>`; no other local-only delete handlers.
