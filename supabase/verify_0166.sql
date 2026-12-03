@@ -18,7 +18,7 @@ checks as (
 
   union all
   select 2, 'its only policy is the admin SELECT policy',
-         coalesce((select string_agg(polname || ':' || polcmd, ',') from pg_policy where polrelid = (select oid from tbl)), '(none)'),
+         coalesce((select string_agg(polname::text || ':' || polcmd::text, ',') from pg_policy where polrelid = (select oid from tbl)), '(none)'),
          case when (select count(*) from pg_policy where polrelid = (select oid from tbl)) = 1
                and exists (select 1 from pg_policy where polrelid = (select oid from tbl)
                            and polname = 'admin_audit_log_admin_read' and polcmd = 'r')

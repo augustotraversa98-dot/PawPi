@@ -191,6 +191,13 @@ describe('the database agrees', () => {
     expect(ids).toEqual([LEGACY_ADMIN, MODERATOR, OWNER]);
   });
 
+  it("report alerts never go to the directory's system account (role 'admin' since 0124)", async () => {
+    await seedUser(raw, { authUserId: 2147000001, profileId: 2147000001, username: 'pawpi_directory', fullName: null });
+    await raw`update user_profiles set role = 'admin' where id = 2147000001`;
+    const ids = (await raw`select user_id from app_admin_recipients() order by user_id`).map((r) => r.user_id);
+    expect(ids).toEqual([LEGACY_ADMIN, MODERATOR, OWNER]);
+  });
+
   it('an unknown role is refused by the column check', async () => {
     await expect(raw`update user_profiles set admin_role = 'superuser' where id = ${USER}`).rejects.toThrow(/admin_role_chk/);
   });

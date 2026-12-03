@@ -46,6 +46,9 @@ Permissions (the strings the server checks):
   their `app_is_admin()` gate; the route in front of each one checks the narrower permission.
 - **The console** asks `GET /api/admin/me` (`{ role, permissions }`) and shows only the sections the role can open. A
   section opened by URL without the permission shows the existing "no access" state (its API answered 403).
+- **Report alerts** (bell + email, `app_admin_recipients()`) go to owners and moderators, never to support, and never to
+  the directory's system account (2147000001, `role = 'admin'` since 0124 only so it can own unclaimed listings; it cannot
+  sign in and its `@pawpi.system` address has no inbox).
 - **The admin host's sign-in** is unchanged: any console role can sign in (`app_is_admin()`).
 
 ## Assigning a role (by hand, SQL editor, owner only)
