@@ -3866,6 +3866,7 @@
     "addedBodyRepeating": "Agregamos el bloque de paseo a tu calendario como evento repetido.",
     "addFailedBody": "No pudimos agregar el paseo a tu calendario. Probá de nuevo.",
     "remindersTitle": "Activar recordatorios",
+    "remindersChannel": "Recordatorios",
     "remindersBody": "PawPi puede recordarte las comidas, los paseos, los medicamentos y los controles con foto para que la rutina de cuidado de tu mascota siga al día.",
     "maybeLater": "Más tarde",
     "enableReminders": "Activar recordatorios"

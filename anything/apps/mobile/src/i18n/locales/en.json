@@ -3866,6 +3866,7 @@
     "addedBodyRepeating": "Walk block added to your calendar as a repeating event.",
     "addFailedBody": "Could not add the walk to your calendar. Please try again.",
     "remindersTitle": "Enable reminders",
+    "remindersChannel": "Reminders",
     "remindersBody": "PawPi can remind you about feeding, walks, medication, and photo checks so your pet's care routine stays on track.",
     "maybeLater": "Maybe later",
     "enableReminders": "Enable reminders"

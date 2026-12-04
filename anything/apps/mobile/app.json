@@ -7,6 +7,7 @@
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
     "userInterfaceStyle": "automatic",
+    "primaryColor": "#FF6F61",
     "newArchEnabled": true,
     "updates": {
       "enabled": true,
