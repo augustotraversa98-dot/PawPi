@@ -33,6 +33,13 @@ PawPi's own code never calls it. Upstream fixed it in 3.3.1 with that same one-l
 `scripts/android-cxx-standard.test.js` fails if mmkv or any other library sets C++ below 20 on Android. All other
 libraries that compile C++ on Android already use C++20. iOS builds mmkv from its podspec, which never reads that file.
 
+**Why the second attempt failed (EAS build `fbe0e9be…`, commit `9e78752`):** everything compiled, then release lint
+(`:app:lintVitalRelease`, 30 `ExtraTranslation` errors) stopped it. `locales/en.json` and `es.json` hold only iOS
+Info.plist keys, but Expo copies a locale file's top-level keys to both platforms, so Android got them as
+`values-b+en`/`values-b+es` strings with no default-language entry. `app.config.js` now nests each file under `ios`
+(Expo's per-platform form): a prebuild before/after gives byte-identical `InfoPlist.strings` and `Info.plist` on iOS,
+and empty `values-b+*` files on Android. `app.config.test.js` pins both.
+
 ## 1. Before spending a build (free tier: about 15 Android builds a month)
 
 1. Worktree clean and on the latest `main` (`git status --short` prints nothing).
