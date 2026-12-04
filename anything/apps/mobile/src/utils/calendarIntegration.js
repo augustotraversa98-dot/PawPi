@@ -45,6 +45,13 @@ const VET_CALENDAR = {
   name: "socialPetVetAppointments",
 };
 
+// Android: the app's own on-device calendar account (see getOrCreatePawPiCalendar).
+const ANDROID_LOCAL_SOURCE = {
+  isLocalAccount: true,
+  name: "PawPi",
+  type: Calendar.SourceType.LOCAL,
+};
+
 // Request calendar permissions (with a rationale prompt before the OS dialog).
 export async function requestCalendarPermission() {
   try {
@@ -121,18 +128,11 @@ export async function getOrCreatePawPiCalendar({ title, color, name }) {
         )?.source;
       }
     } else if (Platform.OS === "android") {
-      defaultCalendarSource = calendars.find(
-        (cal) =>
-          cal.source &&
-          cal.source.name &&
-          cal.source.name.toLowerCase().includes("google"),
-      )?.source;
-
-      if (!defaultCalendarSource) {
-        defaultCalendarSource = calendars.find(
-          (cal) => cal.source && cal.source.type === Calendar.SourceType.LOCAL,
-        )?.source;
-      }
+      // Android only lets an app create calendars on its own LOCAL account: a calendar
+      // written into a Google account belongs to Google's sync, which removes it, and a
+      // phone with no calendars at all has no source to borrow. The local account always
+      // works and shows up in Google Calendar under the phone's calendars.
+      defaultCalendarSource = ANDROID_LOCAL_SOURCE;
     }
 
     if (!defaultCalendarSource) {
@@ -149,6 +149,7 @@ export async function getOrCreatePawPiCalendar({ title, color, name }) {
       name,
       ownerAccount: "social-pet",
       accessLevel: Calendar.CalendarAccessLevel.OWNER,
+      ...(Platform.OS === "android" ? { isVisible: true, isSynced: true } : null),
     });
 
     return calendarId;
@@ -175,6 +176,11 @@ export async function upsertCalendarEvent(calendarId, details, existingEventId) 
     ...details,
     availability: details.availability ?? Calendar.Availability.BUSY,
   };
+  // "default" is not a time zone id: Android would store it as the event's zone (read as
+  // GMT). Leaving it out makes Android use the phone's own zone. iOS is unchanged.
+  if (Platform.OS === "android" && createDetails.timeZone === "default") {
+    delete createDetails.timeZone;
+  }
   if (Platform.OS === "ios") {
     createDetails.accessLevel = Calendar.EventAccessLevel.PRIVATE;
   }
