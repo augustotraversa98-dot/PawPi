@@ -276,3 +276,66 @@ describe("re-exports", () => {
     expect(await isCalendarAvailable()).toBe(false);
   });
 });
+
+// First Android build (2026-12): the PawPi calendar was created inside the Google account (Google's
+// sync removes calendars it doesn't own) or not at all on a phone without calendars, and events
+// carried the literal time zone "default".
+describe("Android", () => {
+  const { Platform } = require("react-native");
+  const originalOS = Platform.OS;
+  beforeEach(() => {
+    Platform.OS = "android";
+  });
+  afterEach(() => {
+    Platform.OS = originalOS;
+  });
+
+  it("creates the PawPi calendar on the phone's local account, even with no calendars", async () => {
+    Calendar.getCalendarsAsync.mockResolvedValue([]);
+    const id = await getOrCreatePawPiCalendar({ title: "PawPi - Walks", color: "#000", name: "w" });
+    expect(id).toBe("new-cal");
+    expect(Calendar.createCalendarAsync).toHaveBeenCalledWith(
+      expect.objectContaining({
+        title: "PawPi - Walks",
+        source: expect.objectContaining({ isLocalAccount: true, name: "PawPi" }),
+        isVisible: true,
+        isSynced: true,
+      }),
+    );
+  });
+
+  it("never borrows a Google account source", async () => {
+    Calendar.getCalendarsAsync.mockResolvedValue([
+      { id: "g", title: "me@gmail.com", source: { id: "gs", name: "me@gmail.com", type: "com.google" } },
+    ]);
+    await getOrCreatePawPiCalendar({ title: "PawPi - Walks", color: "#000", name: "w" });
+    const arg = Calendar.createCalendarAsync.mock.calls[0][0];
+    expect(arg.source.type).not.toBe("com.google");
+    expect(arg.source.isLocalAccount).toBe(true);
+  });
+
+  it("reuses an existing PawPi calendar instead of creating another", async () => {
+    expect(await getOrCreatePawPiCalendar({ title: "PawPi - Walks" })).toBe("walk-cal");
+    expect(Calendar.createCalendarAsync).not.toHaveBeenCalled();
+  });
+
+  it("lets Android use the phone's time zone instead of the literal 'default'", async () => {
+    await addWalkToCalendar(WALK, "Rex");
+    const details = Calendar.createEventAsync.mock.calls[0][1];
+    expect(details).not.toHaveProperty("timeZone");
+  });
+});
+
+describe("iOS keeps its calendar source and event details", () => {
+  it("still passes timeZone through on iOS", async () => {
+    const { Platform } = require("react-native");
+    const originalOS = Platform.OS;
+    Platform.OS = "ios";
+    try {
+      await addWalkToCalendar(WALK, "Rex");
+      expect(Calendar.createEventAsync.mock.calls[0][1]).toHaveProperty("timeZone", "default");
+    } finally {
+      Platform.OS = originalOS;
+    }
+  });
+});
