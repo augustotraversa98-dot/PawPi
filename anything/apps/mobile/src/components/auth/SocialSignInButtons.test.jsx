@@ -91,3 +91,16 @@ describe("SocialSignInButtons: Terms acceptance", () => {
     warn.mockRestore();
   });
 });
+
+describe("SocialSignInButtons: compact (the panel under the sign-in window on short phones)", () => {
+  it("drops the divider but keeps the Terms line", () => {
+    const screen = render(<SocialSignInButtons showGoogle showApple={false} onAuthenticated={jest.fn()} compact />);
+    expect(screen.queryByTestId("social-divider")).toBeNull();
+    expect(screen.getByTestId("social-terms")).toBeTruthy();
+  });
+
+  it("keeps the divider by default (Welcome)", () => {
+    const screen = render(<SocialSignInButtons showGoogle showApple={false} onAuthenticated={jest.fn()} />);
+    expect(screen.getByTestId("social-divider")).toBeTruthy();
+  });
+});

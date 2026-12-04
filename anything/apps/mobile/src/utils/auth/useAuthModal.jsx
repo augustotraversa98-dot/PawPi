@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from "react";
 import { COLORS } from "@/constants/theme";
 import { Modal, View, Pressable, Platform } from "react-native";
+import { router } from "expo-router";
 import { ArrowLeft } from "lucide-react-native";
 import { create } from "zustand";
 import { useCallback, useMemo } from "react";
@@ -44,12 +45,16 @@ export const AuthModal = () => {
   const showSocial =
     Platform.OS !== "web" && /\/account\/(signin|signup)(?![\w-])/.test(pageURL ?? `/account/${mode}`);
 
-  // Close modal when authentication succeeds
+  // Close the modal and leave the auth screens when authentication succeeds. The navigation lives HERE, in the
+  // component that stays mounted: on Android, React Native's Modal drops its children the moment `visible` turns
+  // false (iOS keeps them until the dismiss animation ends), so an effect inside AuthWebView never ran there and
+  // the app sat on Welcome with a live session (F-09).
   useEffect(() => {
     if (auth && isOpen) {
       formTelemetry.complete();
       trackFunnel("activation", "auth_done", { once: true });
       close();
+      if (Platform.OS !== "web") router.replace("/auth/expo-web-success");
     }
   }, [auth, isOpen, close, formTelemetry]);
 
