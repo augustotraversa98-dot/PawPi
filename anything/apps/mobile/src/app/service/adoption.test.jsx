@@ -360,3 +360,44 @@ test.each(["49,905", "cincuenta", "0", ""])(
     expect(mockCheckout).not.toHaveBeenCalled();
   },
 );
+
+// ── Android: RN's Alert.prompt is a silent no-op there, so Donate opens an inline amount field ──
+describe("donation on Android", () => {
+  const { Platform } = require("react-native");
+  const originalOS = Platform.OS;
+  beforeEach(() => {
+    Platform.OS = "android";
+  });
+  afterEach(() => {
+    Platform.OS = originalOS;
+  });
+
+  async function openDonate() {
+    mockParams = { listingId: "5", providerId: "3" };
+    mockPlaces = [];
+    jest.spyOn(Alert, "alert").mockImplementation(() => {});
+    jest.spyOn(Alert, "prompt").mockImplementation(() => {});
+    const utils = render(<AdoptionScreen />);
+    fireEvent.press(await utils.findByText("Donate to this place"));
+    return utils;
+  }
+
+  test("the typed amount is charged (no native prompt)", async () => {
+    const { getByTestId, getAllByText } = await openDonate();
+    expect(Alert.prompt).not.toHaveBeenCalled();
+    fireEvent.changeText(getByTestId("donate-amount-input"), "49,90");
+    const buttons = getAllByText("Donate");
+    fireEvent.press(buttons[buttons.length - 1]);
+    await waitFor(() => expect(mockCheckout).toHaveBeenCalledTimes(1));
+    expect(mockCheckout.mock.calls[0][0]).toMatchObject({ kind: "donation", amount_cents: 4990 });
+  });
+
+  test("an invalid amount is refused with a message and nothing is charged", async () => {
+    const { getByTestId, getAllByText } = await openDonate();
+    fireEvent.changeText(getByTestId("donate-amount-input"), "cincuenta");
+    const buttons = getAllByText("Donate");
+    fireEvent.press(buttons[buttons.length - 1]);
+    expect(Alert.alert).toHaveBeenCalledWith("Donate", "Enter a valid amount (e.g. 12.50 or 1,250.00)");
+    expect(mockCheckout).not.toHaveBeenCalled();
+  });
+});

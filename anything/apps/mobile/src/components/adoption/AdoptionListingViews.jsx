@@ -10,6 +10,7 @@ import {
   Linking,
   ScrollView,
   Dimensions,
+  Platform,
 } from "react-native";
 import { Video, ResizeMode } from "expo-av";
 import {
@@ -265,6 +266,16 @@ export function ListingDetailModal({ data, onClose, router }) {
     );
   };
 
+  // Donation amount. iOS asks in a native prompt; Android has no prompt dialog (RN's Alert.prompt is a
+  // silent no-op there), so it gets an inline amount field under the button instead.
+  const [donateOpen, setDonateOpen] = useState(false);
+  const [donateText, setDonateText] = useState("");
+  const submitDonation = (val) => {
+    const { cents } = parseMoneyToCents(val);
+    if (cents > 0) doPay("donation", cents);
+    else Alert.alert(t("adoption.listing.donateTitle"), t("common.invalidAmount"));
+  };
+
   const doPay = async (kind, amountCents) => {
     try {
       const res = await checkout.mutateAsync({
@@ -455,23 +466,49 @@ export function ListingDetailModal({ data, onClose, router }) {
               <SecondaryButton
                 label={t("adoption.listing.donate")}
                 onPress={() =>
-                  Alert.prompt
+                  Platform.OS === "ios"
                     ? Alert.prompt(
                         t("adoption.listing.donateTitle"),
                         t("adoption.listing.donateBody"),
-                        (val) => {
-                          const { cents } = parseMoneyToCents(val);
-                          if (cents > 0) doPay("donation", cents);
-                          else Alert.alert(t("adoption.listing.donateTitle"), t("common.invalidAmount"));
-                        },
+                        submitDonation,
                         "plain-text",
                         "",
                         "decimal-pad",
                       )
-                    : doPay("donation", 1000)
+                    : setDonateOpen((open) => !open)
                 }
                 disabled={checkout.isPending}
               />
+              {donateOpen ? (
+                <View testID="donate-amount" style={{ gap: SPACING.sm }}>
+                  <Text style={[TYPE.subhead, { color: COLORS.warmBrown, fontWeight: "600" }]}>
+                    {t("adoption.listing.donateBody")}
+                  </Text>
+                  <TextInput
+                    testID="donate-amount-input"
+                    value={donateText}
+                    onChangeText={setDonateText}
+                    keyboardType="decimal-pad"
+                    placeholderTextColor={COLORS.mutedBrown}
+                    style={{
+                      borderWidth: 1,
+                      borderColor: COLORS.peach,
+                      borderRadius: RADIUS.control,
+                      paddingHorizontal: SPACING.md,
+                      paddingVertical: SPACING.sm + 2,
+                      minHeight: 44,
+                      color: COLORS.warmBrown,
+                      backgroundColor: COLORS.card,
+                      ...TYPE.body,
+                    }}
+                  />
+                  <SecondaryButton
+                    label={t("adoption.listing.donateTitle")}
+                    onPress={() => submitDonation(donateText)}
+                    disabled={checkout.isPending}
+                  />
+                </View>
+              ) : null}
             </View>
           </RefreshableScrollView>
         </View>

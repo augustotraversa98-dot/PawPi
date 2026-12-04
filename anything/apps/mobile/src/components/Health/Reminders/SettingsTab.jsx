@@ -9,6 +9,7 @@ import {
   Switch,
   Alert,
   Platform,
+  Linking,
 } from "react-native";
 import {
   Bell,
@@ -88,8 +89,12 @@ export default function SettingsTab() {
           {
             text: t("reminderSettings.openSettings", "Open Settings"),
             onPress: () => {
+              // iOS: the app's notification settings. Android: the app's system settings page
+              // (Notifications is one tap in) — this button used to do nothing there.
               if (Platform.OS === "ios") {
                 Notifications.openSettingsAsync();
+              } else {
+                Linking.openSettings().catch(() => {});
               }
             },
           },
