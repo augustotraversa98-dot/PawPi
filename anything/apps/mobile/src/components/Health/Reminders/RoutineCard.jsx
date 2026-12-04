@@ -84,7 +84,10 @@ export default function RoutineCard({ routine, onEdit, onToggle, onDelete, readO
     displayLabel = routine.name ? `${routine.name} · ${careLabel}` : careLabel;
   } else if (
     routine.type === ROUTINE_TYPES.WELLNESS_CHECK &&
-    routine.wellnessCheckItems
+    // A list of checks. Old rows can hold a schedule object ({ day, time, frequency }) here instead:
+    // `.map` on it crashed the whole Reminders & routines screen (QA 2026-12-04). Such a routine
+    // falls through to the generic label, like the summary below already does.
+    Array.isArray(routine.wellnessCheckItems)
   ) {
     const itemLabels = {
       general: t("routineCard.wellness.general"),
