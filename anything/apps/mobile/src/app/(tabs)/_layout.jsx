@@ -18,7 +18,7 @@ import {
   ELEVATION,
   BLUR,
 } from "@/constants/theme";
-import { TABS } from "./tabsConfig";
+import { TABS } from "@/constants/tabsConfig";
 import { legacyTabBarBlur } from "@/utils/tabBarGlass";
 import "@/i18n"; // ensure i18n is initialized wherever the tabs render (ticket 2.29)
 

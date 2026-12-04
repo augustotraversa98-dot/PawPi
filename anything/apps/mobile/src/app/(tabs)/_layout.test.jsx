@@ -13,7 +13,7 @@ import React from "react";
 import { render } from "@testing-library/react-native";
 import { Platform } from "react-native";
 import en from "@/i18n/locales/en.json";
-import { TABS } from "./tabsConfig";
+import { TABS } from "@/constants/tabsConfig";
 
 // --- Android JS <Tabs> capture ---------------------------------------------
 const androidScreens = [];
@@ -111,6 +111,20 @@ describe("tabsConfig (single source of truth)", () => {
     expect(services).toBeTruthy();
     expect(en.tabs[services.titleKey.split(".")[1]]).toBe("Stores & Vets");
     expect(TABS.map((t) => t.name)).not.toContain("community");
+  });
+
+  // Android's JS <Tabs> shows EVERY route in app/(tabs)/ as a tab (iOS NativeTabs shows only the
+  // declared triggers). A helper file left in that folder became a 6th "tabsConfig" tab on Android
+  // (first Android build, 2026-12). Only the five tab routes may live there.
+  test("app/(tabs)/ holds only the declared tab routes (no stray tab on Android)", () => {
+    const fs = require("fs");
+    const routes = fs
+      .readdirSync(__dirname, { withFileTypes: true })
+      .filter((e) => !/\.test\./.test(e.name) && !/^_layout\./.test(e.name))
+      .filter((e) => e.isDirectory() || /\.(jsx|tsx|js|ts)$/.test(e.name))
+      .map((e) => e.name.replace(/\.(jsx|tsx|js|ts)$/, ""))
+      .sort();
+    expect(routes).toEqual(TABS.map((t) => t.name).sort());
   });
 
   test("the last tab is Profile (the `more` folder route), not More", () => {
