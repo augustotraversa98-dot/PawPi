@@ -44,7 +44,7 @@ export const EVENT_NAMES = [
 //   src/app/(tabs)/health.jsx -> /health     src/app/(tabs)/index.jsx -> /     src/app/index.jsx -> /
 //   src/app/(tabs)/more/settings.jsx -> /more/settings     src/app/service/place.jsx -> /service/place
 //   src/app/+not-found.tsx -> /+not-found
-// Not screens (excluded): *.test.*, _layout.*, non-code files (AUTH_FLOW.md) and (tabs)/tabsConfig.js (a helper).
+// Not screens (excluded): *.test.*, _layout.*, and non-code files (AUTH_FLOW.md).
 // "unknown" is the bounded bucket for a pathname the client cannot map; the client MUST NOT send a raw path.
 export const SCREENS = [
   '/',
