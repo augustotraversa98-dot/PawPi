@@ -81,8 +81,8 @@ Railway/Supabase changes. Everything reaches phones with the next build (1.0.7).
 | # | What | Merged |
 |---|---|---|
 | [#929](https://github.com/augustotraversa98-dot/PawPi/pull/929) | Deleted the unused Pee / Poo / Vomit / Food & Water / Walk dashboards + their `src/data/*Data.js` sample arrays, the unmounted PhotoCheckSchedule + sample schedule, `src/data/mockData.js` (fake vets / dogs / products), the unused `mockRoutines` / `mockReminders`, a placeholder avatar URL, and 64 EN + 64 ES keys only they used. Each proven unreferenced first; sweep of `src` found no other user-visible sample data (false positives listed in the PR). | ✅ |
-| [#932](https://github.com/augustotraversa98-dot/PawPi/pull/932) | Events: no location → no map, "Turn on location to see events near you" + Open Settings, list still browsable. Shared map picker: the New York default centre is gone (user's position if already allowed, else a neutral state + "Browse the map"). Transport pickers no longer clip "My location". | PR2_MERGED |
-| PR3_LINK | `RecordLinks.test.jsx` deflaked (cause + proof below). | PR3_MERGED |
+| [#932](https://github.com/augustotraversa98-dot/PawPi/pull/932) | Events: no location → no map, "Turn on location to see events near you" + Open Settings, list still browsable. Shared map picker: the New York default centre is gone (user's position if already allowed, else a neutral state + "Browse the map"). Transport pickers no longer clip "My location". | ✅ |
+| [#933](https://github.com/augustotraversa98-dot/PawPi/pull/933) | `RecordLinks.test.jsx` deflaked (cause + proof below). | ✅ (this PR) |
 
 **RecordLinks flake — cause.** The remove flow (revoke → the list is read again → redraw) had to finish within
 `waitFor`'s 1 s of *real* time. Under load (full suite, GC) the event loop stalled ~1 s and the wait timed out with
