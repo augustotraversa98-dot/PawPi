@@ -27,6 +27,7 @@ import {
   getDisclaimer,
 } from "@/utils/healthInsights";
 import { summaryToText } from "@/utils/vetSummaryText";
+import { allergySeverityLabel, conditionStatusLabel } from "@/utils/vetRecordLabels";
 import KeyboardSafeSheet from "@/components/KeyboardSafeSheet";
 
 const C = {
@@ -240,12 +241,12 @@ export default function VetSummaryModal({ visible, onClose }) {
               <View style={styles.recapCard}>
                 {summary.conditions?.map((c, i) => (
                   <Text key={`c${i}`} style={{ fontSize: 14, color: C.warmBrown, marginBottom: 4 }}>
-                    • {c.condition}{c.status ? ` (${c.status})` : ""}
+                    • {c.condition}{c.status ? ` (${conditionStatusLabel(t, c.status)})` : ""}
                   </Text>
                 ))}
                 {summary.allergies?.map((a, i) => (
                   <Text key={`a${i}`} style={{ fontSize: 14, color: C.warmBrown, marginBottom: 4 }}>
-                    • {t("health.vetSummary.allergyLine", { allergen: a.allergen })}{a.severity ? ` (${a.severity})` : ""}
+                    • {t("health.vetSummary.allergyLine", { allergen: a.allergen })}{a.severity ? ` (${allergySeverityLabel(t, a.severity)})` : ""}
                   </Text>
                 ))}
               </View>
