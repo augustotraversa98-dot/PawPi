@@ -212,6 +212,8 @@ export function AddDocumentModal({ visible, onClose, petId, onSaved }) {
         },
       );
     } else {
+      // Android dialogs show at most 3 buttons (a 4th "Cancel" was silently dropped and Back could not
+      // close the dialog), so keep the 3 choices and let Back / a tap outside cancel.
       Alert.alert(
         t("health.vetRecord.addDoc.pickTitle"),
         t("health.vetRecord.addDoc.pickBody"),
@@ -219,8 +221,8 @@ export function AddDocumentModal({ visible, onClose, petId, onSaved }) {
           { text: t("health.vetRecord.addDoc.takePhoto"), onPress: takePhoto },
           { text: t("health.vetRecord.addDoc.choosePhoto"), onPress: pickFromLibrary },
           { text: t("health.vetRecord.addDoc.chooseFile"), onPress: pickFile },
-          { text: t("health.vetRecord.addDoc.pickCancel"), style: "cancel" },
         ],
+        { cancelable: true },
       );
     }
   };

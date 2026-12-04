@@ -420,3 +420,25 @@ describe("permission gate before a document is sent to Anthropic", () => {
     open.mockRestore();
   });
 });
+
+// Android dialogs show at most 3 buttons: the chooser keeps camera / library / file and is cancelable
+// (Back or a tap outside), instead of a 4th "Cancel" button Android silently dropped.
+test("Android: the file chooser has the 3 choices and can be cancelled with Back", () => {
+  const { Platform, Alert } = require("react-native");
+  const originalOS = Platform.OS;
+  Platform.OS = "android";
+  try {
+    jest.spyOn(Alert, "alert").mockImplementation(() => {});
+    Alert.alert.mockClear();
+    const { getByTestId } = render(
+      <AddDocumentModal visible petId={3} onClose={jest.fn()} onSaved={jest.fn()} />,
+    );
+    fireEvent.press(getByTestId("pick-document-photo"));
+    const [, , buttons, options] = Alert.alert.mock.calls[0];
+    expect(buttons).toHaveLength(3);
+    expect(buttons.map((b) => b.text)).toEqual(["Take a photo", "Choose a photo", "Choose a file (PDF or image)"]);
+    expect(options).toEqual({ cancelable: true });
+  } finally {
+    Platform.OS = originalOS;
+  }
+});
