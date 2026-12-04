@@ -5,7 +5,9 @@
 
 import React from "react";
 import { Alert, Share, TouchableOpacity } from "react-native";
-import { render, fireEvent, waitFor, act, within } from "@testing-library/react-native";
+// `pure`: this file runs its own teardown (afterEach below) instead of the automatic one, so a test is only
+// torn down once everything it started has finished.
+import { render, fireEvent, waitFor, act, within, cleanupAsync } from "@testing-library/react-native/pure";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import ShareWithVetSheet from "./ShareWithVetSheet";
 import RecordLinks from "./RecordLinks";
@@ -68,6 +70,9 @@ let onPatch;
 let client;
 
 beforeEach(() => {
+  // Simulated time: every wait below advances the clock itself, so a slow or busy machine (a GC pause, a loaded
+  // full-suite run) cannot use up a wait's budget while the app's steps are still queued.
+  jest.useFakeTimers();
   mockLangRef.current = "en";
   links = [];
   onList = () => reply({ available: true, links });
@@ -82,8 +87,38 @@ beforeEach(() => {
   jest.spyOn(Share, "share").mockResolvedValue({ action: Share.sharedAction });
   jest.spyOn(Alert, "alert").mockImplementation(() => {});
 });
-afterEach(() => {
+// Why (night-run 2026-12-02 follow-up — this file was flaky under load): (1) a step a test starts can outlive the test — after a create or a removal the link list is read again
+// (invalidateQueries), and a create's alert comes after the share sheet. With the automatic cleanup that work
+// finished after the test (outside act: "not wrapped in act" warnings) or, under load, inside the NEXT test,
+// whose fresh Alert.alert / fetch mocks could then see a stray alert or request. So each test ends only when its
+// screen is idle, still mounted and inside act; then it is unmounted and the mocks are reset. (2) The real failure:
+// a multi-step flow (remove → the list is read again → redraw) had to finish within waitFor's 1 s of REAL time;
+// a GC pause or a busy CPU stalled the event loop for ~1 s and the wait timed out with the right data already in
+// the cache. Fake timers (beforeEach) make every wait count simulated time instead.
+let previousActEnvironment;
+beforeAll(() => {
+  previousActEnvironment = globalThis.IS_REACT_ACT_ENVIRONMENT;
+  globalThis.IS_REACT_ACT_ENVIRONMENT = true;
+});
+afterAll(() => {
+  globalThis.IS_REACT_ACT_ENVIRONMENT = previousActEnvironment;
+});
+afterEach(async () => {
+  if (client) {
+    await waitFor(() => {
+      expect(client.isMutating()).toBe(0);
+      expect(client.isFetching()).toBe(0);
+    });
+    // React Query hands results to the screen on a 0 ms timer; let that land inside act too.
+    await act(async () => {
+      jest.advanceTimersByTime(0);
+    });
+  }
+  await cleanupAsync();
   client?.clear();
+  client = undefined;
+  jest.clearAllTimers();
+  jest.useRealTimers();
   jest.restoreAllMocks();
 });
 
