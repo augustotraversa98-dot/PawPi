@@ -29,7 +29,7 @@ import { forceLightAppearance } from "@/utils/tabBarGlass";
 
 SplashScreen.preventAutoHideAsync();
 // PawPi is a light, cream app with no dark theme: pin the native chrome (the iOS glass tab bar,
-// keyboard, alerts) to light so it never renders as a dark/black bar in dark mode.
+// keyboard, alerts; Android dialogs, pickers, status-bar icons) to light in dark mode.
 forceLightAppearance();
 markBootStep("layout:module-evaluated");
 // Tell React-Query about offline + background BEFORE any query mounts (A-06 / A-16).
