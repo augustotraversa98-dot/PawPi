@@ -1213,7 +1213,9 @@
     "pinned": "Fijado",
     "noLocation": "Sin ubicación",
     "addressPlaceholder": "Escribí una dirección",
-    "addressNotFound": "No se encontró esa dirección"
+    "addressNotFound": "No se encontró esa dirección",
+    "noMapYet": "Usá \"Mi ubicación\" o escribí una dirección para marcar el punto.",
+    "browseMap": "Explorar el mapa"
   },
   "mapFallback": {
     "unavailable": "El mapa dentro de la app todavía no está disponible en este dispositivo.",
@@ -1394,7 +1396,10 @@
     "location": "Ubicación",
     "capacity": "Capacidad (opcional)",
     "publish": "Publicar evento",
-    "couldNotCreate": "No se pudo crear el evento"
+    "couldNotCreate": "No se pudo crear el evento",
+    "locationOffTitle": "Activá la ubicación para ver eventos cerca tuyo",
+    "locationOffBody": "Igual podés ver todos los próximos eventos abajo.",
+    "openSettings": "Abrir ajustes"
   },
   "nutrition": {
     "title": "Nutrición",

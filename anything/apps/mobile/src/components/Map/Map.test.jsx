@@ -27,21 +27,28 @@ const mockReq = jest.fn();
 const mockPos = jest.fn();
 const mockReverseGeocode = jest.fn();
 const mockGeocode = jest.fn();
+const mockGetPerm = jest.fn();
+const mockServices = jest.fn();
 jest.mock("expo-location", () => ({
+  hasServicesEnabledAsync: (...a) => mockServices(...a),
+  getForegroundPermissionsAsync: (...a) => mockGetPerm(...a),
   requestForegroundPermissionsAsync: (...a) => mockReq(...a),
   getCurrentPositionAsync: (...a) => mockPos(...a),
   reverseGeocodeAsync: (...a) => mockReverseGeocode(...a),
   geocodeAsync: (...a) => mockGeocode(...a),
 }));
 
+const mockMapProps = {};
 // Mock the native map primitives as touchables so handlers can be fired:
 //   MapView.onPress  ← fireEvent.press(map, { nativeEvent: { coordinate }})
 //   Marker.onDragEnd ← fireEvent.press(marker, { nativeEvent: { coordinate }})
 jest.mock("react-native-maps", () => {
   const React = require("react");
   const { View, TouchableOpacity } = require("react-native");
-  const MapView = ({ children, onPress, testID }) =>
-    React.createElement(TouchableOpacity, { testID, onPress }, children);
+  const MapView = ({ children, onPress, testID, region }) => {
+    mockMapProps.region = region;
+    return React.createElement(TouchableOpacity, { testID, onPress }, children);
+  };
   const Marker = ({ children, onDragEnd, onPress, testID }) =>
     React.createElement(
       TouchableOpacity,
@@ -59,6 +66,15 @@ jest.mock("react-native-maps", () => {
   };
 });
 
+// Treated as a build that CAN draw a map on both platforms (Android with a Maps key); Android without a
+// key is covered by Map.android.test.jsx.
+jest.mock("@/utils/mapsAvailable", () => ({
+  __esModule: true,
+  mapsAvailable: () => true,
+  default: () => true,
+}));
+
+import { Platform } from "react-native";
 import MapLocationPicker from "./MapLocationPicker";
 import MapLocationView from "./MapLocationView";
 import LocationField from "./LocationField";
@@ -70,6 +86,13 @@ beforeEach(() => {
   mockPos.mockReset();
   mockReverseGeocode.mockReset();
   mockGeocode.mockReset();
+  mockGetPerm.mockReset();
+  mockServices.mockReset();
+  // Default: location services on, but location NOT yet allowed → the picker opens on its neutral
+  // "no map yet" state (never a made-up default centre).
+  mockServices.mockResolvedValue(true);
+  mockGetPerm.mockResolvedValue({ status: "denied" });
+  delete mockMapProps.region;
 });
 
 // A minimal controlled wrapper — real consumers own `value` in their own state and
@@ -100,6 +123,7 @@ describe("MapLocationPicker", () => {
     const { getByTestId } = render(
       <MapLocationPicker value={null} onChange={onChange} />,
     );
+    fireEvent.press(getByTestId("map-location-picker-browse"));
     fireEvent.press(getByTestId("map-location-picker-map"), {
       nativeEvent: { coordinate: COORD },
     });
@@ -153,6 +177,7 @@ describe("MapLocationPicker address autofill (ticket N1)", () => {
     const { getByTestId } = render(
       <ControlledPicker showAddress testID="picker" />,
     );
+    fireEvent.press(getByTestId("picker-browse"));
     fireEvent.press(getByTestId("picker-map"), {
       nativeEvent: { coordinate: COORD },
     });
@@ -186,6 +211,7 @@ describe("MapLocationPicker address autofill (ticket N1)", () => {
     const { getByTestId, getByText } = render(
       <ControlledPicker showAddress testID="picker" />,
     );
+    fireEvent.press(getByTestId("picker-browse"));
     fireEvent.press(getByTestId("picker-map"), {
       nativeEvent: { coordinate: COORD },
     });
@@ -243,6 +269,7 @@ describe("MapLocationPicker address autofill (ticket N1)", () => {
       <MapLocationPicker value={null} onChange={onChange} testID="picker" />,
     );
     expect(queryByTestId("picker-address")).toBeNull();
+    fireEvent.press(getByTestId("picker-browse"));
     fireEvent.press(getByTestId("picker-map"), {
       nativeEvent: { coordinate: COORD },
     });
@@ -258,6 +285,7 @@ describe("LocationField", () => {
       <LocationField value={null} onChange={onChange} label="Where" />,
     );
     fireEvent.press(getByTestId("location-field-open"));
+    fireEvent.press(getByTestId("location-field-picker-browse"));
     fireEvent.press(getByTestId("location-field-picker-map"), {
       nativeEvent: { coordinate: COORD },
     });
@@ -310,5 +338,106 @@ describe("MapLocationView", () => {
     );
     fireEvent.press(getByTestId("map-location-view-marker-1"));
     expect(onMarkerPress).toHaveBeenCalledWith(1, expect.objectContaining({ id: 22 }));
+  });
+});
+
+// night-run 2026-12-02 follow-up: the picker used to open on New York whenever there was no pin.
+// Now: a real position (only when location is ALREADY allowed — no dialog on open) or a neutral state.
+describe.each(["ios", "android"])("MapLocationPicker with no pin — never a made-up centre (%s)", (os) => {
+  const realOS = Platform.OS;
+  beforeEach(() => {
+    Platform.OS = os;
+  });
+  afterEach(() => {
+    Platform.OS = realOS;
+  });
+
+  const expectNeutral = async (utils) => {
+    expect(await utils.findByTestId("picker-no-map")).toBeTruthy();
+    expect(utils.queryByTestId("picker-map")).toBeNull();
+    expect(utils.getByText("map.noMapYet")).toBeTruthy();
+    expect(utils.getByText("map.noLocation")).toBeTruthy();
+  };
+
+  it("permission not granted → neutral state, no map, and no permission dialog on open", async () => {
+    mockGetPerm.mockResolvedValue({ status: "denied" });
+    const utils = render(<MapLocationPicker value={null} onChange={jest.fn()} testID="picker" />);
+    await expectNeutral(utils);
+    await waitFor(() => expect(mockGetPerm).toHaveBeenCalled());
+    expect(mockReq).not.toHaveBeenCalled();
+    expect(mockPos).not.toHaveBeenCalled();
+  });
+
+  it("location services off → neutral state (permission not even read)", async () => {
+    mockServices.mockResolvedValue(false);
+    const utils = render(<MapLocationPicker value={null} onChange={jest.fn()} testID="picker" />);
+    await expectNeutral(utils);
+    await waitFor(() => expect(mockServices).toHaveBeenCalled());
+    expect(mockGetPerm).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ["null coordinates", { coords: { latitude: null, longitude: null } }],
+    ["NaN coordinates", { coords: { latitude: NaN, longitude: NaN } }],
+    ["no coords object", {}],
+  ])("allowed but %s → neutral state", async (_label, pos) => {
+    mockGetPerm.mockResolvedValue({ status: "granted" });
+    mockPos.mockResolvedValue(pos);
+    const utils = render(<MapLocationPicker value={null} onChange={jest.fn()} testID="picker" />);
+    await waitFor(() => expect(mockPos).toHaveBeenCalled());
+    await expectNeutral(utils);
+  });
+
+  it("an invalid saved pin (NaN) is not used as a centre", async () => {
+    const utils = render(
+      <MapLocationPicker value={{ lat: NaN, lng: NaN }} onChange={jest.fn()} testID="picker" />,
+    );
+    await expectNeutral(utils);
+  });
+
+  it("'Browse the map' shows the map with NO hard-coded centre (the platform's own default view)", async () => {
+    const onChange = jest.fn();
+    const utils = render(<MapLocationPicker value={null} onChange={onChange} testID="picker" />);
+    fireEvent.press(await utils.findByTestId("picker-browse"));
+    expect(utils.getByTestId("picker-map")).toBeTruthy();
+    expect(mockMapProps.region).toBeUndefined();
+    expect(utils.getByText("map.tapToDrop")).toBeTruthy();
+    fireEvent.press(utils.getByTestId("picker-map"), { nativeEvent: { coordinate: COORD } });
+    expect(onChange).toHaveBeenCalledWith({ lat: 40.7, lng: -74 });
+  });
+
+  it("location already allowed → the map opens centred on the user's real position (no pin dropped)", async () => {
+    mockGetPerm.mockResolvedValue({ status: "granted" });
+    mockPos.mockResolvedValue({ coords: { latitude: -34.6037, longitude: -58.3816 } });
+    const onChange = jest.fn();
+    const utils = render(<MapLocationPicker value={null} onChange={onChange} testID="picker" />);
+    expect(await utils.findByTestId("picker-map")).toBeTruthy();
+    expect(mockMapProps.region).toEqual(
+      expect.objectContaining({ latitude: -34.6037, longitude: -58.3816 }),
+    );
+    expect(utils.queryByTestId("picker-no-map")).toBeNull();
+    expect(mockReq).not.toHaveBeenCalled();
+    expect(onChange).not.toHaveBeenCalled();
+  });
+
+  it("an existing pin still centres on the pin (edit flow unchanged)", async () => {
+    const utils = render(
+      <MapLocationPicker value={{ lat: -34.6, lng: -58.4 }} onChange={jest.fn()} testID="picker" />,
+    );
+    expect(utils.getByTestId("picker-map")).toBeTruthy();
+    expect(mockMapProps.region).toEqual(expect.objectContaining({ latitude: -34.6, longitude: -58.4 }));
+    expect(mockGetPerm).not.toHaveBeenCalled();
+  });
+
+  it("'My location' from the neutral state centres on the real position", async () => {
+    mockReq.mockResolvedValue({ status: "granted" });
+    mockPos.mockResolvedValue({ coords: { latitude: -34.6, longitude: -58.4 } });
+    const onChange = jest.fn();
+    const utils = render(<MapLocationPicker value={null} onChange={onChange} testID="picker" />);
+    await utils.findByTestId("picker-no-map");
+    fireEvent.press(utils.getByTestId("picker-locate"));
+    await waitFor(() => expect(onChange).toHaveBeenCalledWith({ lat: -34.6, lng: -58.4 }));
+    expect(utils.getByTestId("picker-map")).toBeTruthy();
+    expect(mockMapProps.region).toEqual(expect.objectContaining({ latitude: -34.6, longitude: -58.4 }));
   });
 });
