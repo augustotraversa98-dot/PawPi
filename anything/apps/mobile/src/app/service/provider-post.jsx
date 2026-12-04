@@ -10,7 +10,7 @@ import {
   KeyboardAvoidingView,
   Platform,
   Alert,
-  Dimensions,
+  useWindowDimensions,
   Modal,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -46,8 +46,6 @@ import {
 import { PawablePhoto } from "@/components/Feed/PawablePhoto";
 import { FeedVideo } from "@/components/Feed/FeedVideo";
 import { friendlyErrorMessage } from "@/utils/appAlert";
-
-const { width: SCREEN_W } = Dimensions.get("window");
 
 // Provider-post DETAIL — the drill-in from a tappable storefront Posts tile. Mirrors the PET post
 // detail (Feed/PostDetailModal): a business author row (logo + name + @handle + · time), the post
@@ -110,6 +108,8 @@ function Avatar({ uri, name }) {
 
 export default function ProviderPostScreen() {
   const insets = useSafeAreaInsets();
+  // Live window width (not read once at load: on Android it can be stale, and it changes on rotate / split screen / foldables).
+  const { width: SCREEN_W } = useWindowDimensions();
   const router = useRouter();
   const { t } = useTranslation();
   const params = useLocalSearchParams();

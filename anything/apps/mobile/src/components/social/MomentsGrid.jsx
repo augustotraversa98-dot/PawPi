@@ -4,16 +4,12 @@ import {
   Text,
   TouchableOpacity,
   ActivityIndicator,
-  Dimensions,
+  useWindowDimensions,
 } from "react-native";
 import { Image } from "expo-image";
 import { COLORS, TYPE, RADIUS, SPACING, MATERIALS } from "@/constants/theme";
 import { FEED_IMAGE_PROPS } from "@/utils/feedImageProps";
 
-const { width: SCREEN_W } = Dimensions.get("window");
-// 3-up grid: full width minus the two SPACING.lg page gutters (16 each) minus the two
-// inter-tile gaps (SPACING.xs = 4 each), divided by three. Matches pet-profile's original math.
-const TILE = (SCREEN_W - 32 - 8) / 3;
 
 // Shared "daily moments" image grid — the pet social profile and the business storefront show
 // the SAME 3-up tile grid so posts read as a gallery, not a flat list. Presentational only.
@@ -33,6 +29,11 @@ export function MomentsGrid({
   empty = null,
   tileTestID,
 }) {
+  // 3-up grid: full width minus the two SPACING.lg page gutters (16 each) minus the two
+  // inter-tile gaps (SPACING.xs = 4 each), divided by three. Matches pet-profile's original math.
+  // Live window width (not read once at load: on Android it can be stale, and it changes on rotate / split screen / foldables).
+  const { width: SCREEN_W } = useWindowDimensions();
+  const TILE = (SCREEN_W - 32 - 8) / 3;
   if (isLoading && moments.length === 0) {
     return (
       <View style={{ alignItems: "center", paddingVertical: SPACING.huge }}>
