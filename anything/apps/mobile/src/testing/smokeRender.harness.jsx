@@ -145,7 +145,7 @@ function routeFiles(dir) {
   for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
     const full = path.join(dir, entry.name);
     if (entry.isDirectory()) out.push(...routeFiles(full));
-    else if (/\.(jsx|tsx|js)$/.test(entry.name) && !/\.test\./.test(entry.name) && !/^_layout\./.test(entry.name) && entry.name !== "tabsConfig.js") {
+    else if (/\.(jsx|tsx|js)$/.test(entry.name) && !/\.test\./.test(entry.name) && !/^_layout\./.test(entry.name)) {
       out.push(path.relative(APP_DIR, full));
     }
   }
