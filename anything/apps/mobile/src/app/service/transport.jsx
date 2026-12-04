@@ -312,8 +312,10 @@ export default function TransportScreen() {
               placeholderTextColor={COLORS.mutedBrown}
               style={{ backgroundColor: COLORS.sand, borderRadius: RADIUS.sm, padding: SPACING.sm + 2, color: COLORS.warmBrown }}
             />
-            <View style={{ height: 140, marginTop: SPACING.sm, borderRadius: RADIUS.sm, overflow: "hidden" }}>
-              <MapLocationPicker value={pickupCoord} onChange={setPickupCoord} testID="pickup-map" />
+            {/* No fixed clipping box: the picker's own 140pt map + its "My location" row stay visible (it
+                has no made-up default centre, so "My location" is how a pin usually starts). */}
+            <View style={{ marginTop: SPACING.sm }}>
+              <MapLocationPicker value={pickupCoord} onChange={setPickupCoord} height={140} testID="pickup-map" />
             </View>
 
             <Text style={[TYPE.callout, { color: COLORS.mutedBrown, fontWeight: "700", marginTop: SPACING.md, marginBottom: SPACING.xs }]}>
@@ -327,8 +329,10 @@ export default function TransportScreen() {
               placeholderTextColor={COLORS.mutedBrown}
               style={{ backgroundColor: COLORS.sand, borderRadius: RADIUS.sm, padding: SPACING.sm + 2, color: COLORS.warmBrown }}
             />
-            <View style={{ height: 140, marginTop: SPACING.sm, borderRadius: RADIUS.sm, overflow: "hidden" }}>
-              <MapLocationPicker value={dropoffCoord} onChange={setDropoffCoord} testID="dropoff-map" />
+            {/* No fixed clipping box: the picker's own 140pt map + its "My location" row stay visible (it
+                has no made-up default centre, so "My location" is how a pin usually starts). */}
+            <View style={{ marginTop: SPACING.sm }}>
+              <MapLocationPicker value={dropoffCoord} onChange={setDropoffCoord} height={140} testID="dropoff-map" />
             </View>
 
             <Text style={[TYPE.callout, { color: COLORS.mutedBrown, fontWeight: "700", marginTop: SPACING.md, marginBottom: 6 }]}>{tr("transport.trip")}</Text>

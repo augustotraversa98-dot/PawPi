@@ -15,6 +15,7 @@ import { isValidCoord } from "@/utils/walkBuddies";
 import { useDebouncedValue } from "@/hooks/useSearch";
 import { reverseGeocode, forwardGeocode } from "@/utils/geocoding";
 import { mapsAvailable } from "@/utils/mapsAvailable";
+import { resolveLocation } from "@/utils/resolveLocation";
 
 const C = {
   card: "#FFFBF7",
@@ -25,12 +26,16 @@ const C = {
   sage: COLORS.sage,
 };
 
-const DEFAULT_REGION = {
-  latitude: 40.7128,
-  longitude: -74.006,
-  latitudeDelta: 0.05,
-  longitudeDelta: 0.05,
-};
+// No hard-coded default centre (it used to be New York): with no pin the picker centres on the user's
+// position when location is already allowed, otherwise it shows a neutral "no map yet" state with
+// "My location", the address field (when shown) and "Browse the map" (the platform's own default
+// view, no invented place). night-run 2026-12-02 follow-up.
+const pinRegion = (lat, lng) => ({
+  latitude: lat,
+  longitude: lng,
+  latitudeDelta: 0.02,
+  longitudeDelta: 0.02,
+});
 
 /**
  * MapLocationPicker — the SHARED, reusable location picker (ticket 2.68).
@@ -78,18 +83,28 @@ export default function MapLocationPicker({
   const mapOn = mapsAvailable();
   const [locating, setLocating] = useState(false);
   const [region, setRegion] = useState(
-    value && isValidCoord(value.lat, value.lng)
-      ? {
-          latitude: value.lat,
-          longitude: value.lng,
-          latitudeDelta: 0.02,
-          longitudeDelta: 0.02,
-        }
-      : DEFAULT_REGION,
+    value && isValidCoord(value.lat, value.lng) ? pinRegion(value.lat, value.lng) : null,
   );
+  const [browse, setBrowse] = useState(false);
+  const showMap = mapOn && (!!region || browse);
   const [resolvedAddress, setResolvedAddress] = useState(null);
   const [resolvingAddress, setResolvingAddress] = useState(false);
   const [addressNotFound, setAddressNotFound] = useState(false);
+
+  // No pin yet: centre on the user's real position if location is ALREADY allowed (no permission
+  // dialog on open). Denied / off / no coordinates → stay on the neutral state.
+  useEffect(() => {
+    if (region) return undefined;
+    let cancelled = false;
+    resolveLocation({ prompt: false }).then((res) => {
+      if (cancelled || res.status !== "ready") return;
+      setRegion((prev) => prev || pinRegion(res.coord.lat, res.coord.lng));
+    });
+    return () => {
+      cancelled = true;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const hasPin = value && isValidCoord(value.lat, value.lng);
   const pinKey = hasPin ? `${value.lat},${value.lng}` : null;
@@ -160,12 +175,7 @@ export default function MapLocationPicker({
     setResolvingAddress(false);
     if (coords) {
       setAddressNotFound(false);
-      setRegion({
-        latitude: coords.lat,
-        longitude: coords.lng,
-        latitudeDelta: 0.02,
-        longitudeDelta: 0.02,
-      });
+      setRegion(pinRegion(coords.lat, coords.lng));
       onChange?.(coords);
     } else {
       setAddressNotFound(true);
@@ -181,12 +191,7 @@ export default function MapLocationPicker({
       const lat = pos?.coords?.latitude;
       const lng = pos?.coords?.longitude;
       if (isValidCoord(lat, lng)) {
-        setRegion({
-          latitude: lat,
-          longitude: lng,
-          latitudeDelta: 0.02,
-          longitudeDelta: 0.02,
-        });
+        setRegion(pinRegion(lat, lng));
         onChange?.({ lat, lng });
       }
     } catch (err) {
@@ -260,7 +265,39 @@ export default function MapLocationPicker({
         </>
       ) : null}
 
-      {mapOn ? (
+      {mapOn && !showMap ? (
+        <View
+          testID={`${testID}-no-map`}
+          style={{
+            height,
+            borderRadius: 16,
+            borderWidth: 1.5,
+            borderColor: C.peach,
+            backgroundColor: C.card,
+            alignItems: "center",
+            justifyContent: "center",
+            gap: 8,
+            padding: 16,
+          }}
+        >
+          <MapPin size={20} color={C.mutedBrown} />
+          <Text style={{ fontSize: 13, color: C.mutedBrown, textAlign: "center" }}>
+            {t("map.noMapYet")}
+          </Text>
+          <TouchableOpacity
+            testID={`${testID}-browse`}
+            accessibilityRole="button"
+            onPress={() => setBrowse(true)}
+            hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+          >
+            <Text style={{ fontSize: 13, fontWeight: "700", color: C.coral }}>
+              {t("map.browseMap")}
+            </Text>
+          </TouchableOpacity>
+        </View>
+      ) : null}
+
+      {showMap ? (
         <View
           style={{
             height,
@@ -274,7 +311,7 @@ export default function MapLocationPicker({
             testID={`${testID}-map`}
             provider={PROVIDER_DEFAULT}
             style={{ flex: 1 }}
-            region={region}
+            region={region || undefined}
             onRegionChangeComplete={setRegion}
             onPress={handleMapPress}
           >
@@ -309,9 +346,11 @@ export default function MapLocationPicker({
             {hasPin
               ? resolvedAddress ||
                 `${t("map.pinned")} · ${value.lat.toFixed(4)}, ${value.lng.toFixed(4)}`
-              : mapOn
+              : showMap
                 ? t("map.tapToDrop")
-                : t("mapFallback.addressOrLocation")}
+                : mapOn
+                  ? t("map.noLocation")
+                  : t("mapFallback.addressOrLocation")}
           </Text>
         </View>
         <TouchableOpacity
