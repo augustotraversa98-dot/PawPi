@@ -93,6 +93,14 @@ const HISTORY_TABS = [
 // (A date with no time, like a note's own date, is formatted as written.)
 const addedOn = (createdAt) => formatDisplayDate(toValidDate(createdAt) ?? createdAt);
 
+// Delete route + list query per record kind (see deleteRecord below).
+const RECORD_DELETE = {
+  allergy: { path: "allergies", queryKey: "vet-record-allergies" },
+  condition: { path: "conditions", queryKey: "vet-record-conditions" },
+  surgery: { path: "surgeries", queryKey: "vet-record-surgeries" },
+  lab: { path: "lab-results", queryKey: "vet-record-lab-results" },
+};
+
 export default function HealthVetRecord() {
   const insets = useSafeAreaInsets();
   // The Health tab's iOS tab bar floats over the screen: insets.bottom alone left the last records
@@ -441,6 +449,62 @@ export default function HealthVetRecord() {
     },
     [refetchVetNotes, t],
   );
+
+  // Allergies, conditions, surgeries and lab results: the owner can remove a wrong entry
+  // (typo, or a Smart Entry proposal saved by mistake). The routes already support DELETE
+  // (owner-only); before this there was no way to do it in the app (QA 2026-12-04, F-16).
+  const deleteRecord = useCallback(
+    (kind, id, name) => {
+      const cfg = RECORD_DELETE[kind];
+      if (!cfg || id == null) return;
+      Alert.alert(
+        t("health.vetRecord.deleteRecordTitle"),
+        t("health.vetRecord.deleteRecordBody", { name: name || "" }),
+        [
+          { text: t("health.vetRecord.cancel"), style: "cancel" },
+          {
+            text: t("health.vetRecord.delete"),
+            style: "destructive",
+            onPress: async () => {
+              try {
+                const res = await fetch(
+                  `/api/vet-record/${cfg.path}?id=${encodeURIComponent(id)}`,
+                  { method: "DELETE" },
+                );
+                if (!res.ok) throw new Error("Failed");
+                [cfg.queryKey, "vet-record-summary", "pet-medical-profile"].forEach(
+                  (key) =>
+                    queryClient.invalidateQueries({
+                      queryKey: [key, currentPet?.id],
+                    }),
+                );
+              } catch (e) {
+                Alert.alert(
+                  t("health.vetRecord.errorTitle"),
+                  t("health.vetRecord.deleteRecordError"),
+                );
+              }
+            },
+          },
+        ],
+      );
+    },
+    [queryClient, currentPet?.id, t],
+  );
+
+  const renderRecordDelete = (kind, record, name) =>
+    canDeleteRecords ? (
+      <TouchableOpacity
+        accessibilityLabel={t("common.delete")}
+        accessibilityRole="button"
+        testID={`delete-${kind}`}
+        onPress={() => deleteRecord(kind, record.id, name)}
+        hitSlop={8}
+        style={{ position: "absolute", top: 14, right: 14 }}
+      >
+        <Trash2 size={16} color={COLORS.mutedBrown} />
+      </TouchableOpacity>
+    ) : null;
 
   const historyNotes = vetNotesData?.notes || [];
 
@@ -891,11 +955,13 @@ export default function HealthVetRecord() {
                       backgroundColor: MATERIALS.surface,
                       borderRadius: 16,
                       padding: 16,
+                      paddingRight: canDeleteRecords ? 44 : 16,
                       marginBottom: 12,
                       borderWidth: 1.5,
                       borderColor: MATERIALS.hairline,
                     }}
                   >
+                    {renderRecordDelete("surgery", item.data, item.data.procedure)}
                     <Text
                       style={{
                         fontSize: 15,
@@ -1042,11 +1108,13 @@ export default function HealthVetRecord() {
                     backgroundColor: MATERIALS.surface,
                     borderRadius: 16,
                     padding: 16,
+                    paddingRight: canDeleteRecords ? 44 : 16,
                     marginBottom: 12,
                     borderWidth: 1.5,
                     borderColor: MATERIALS.hairline,
                   }}
                 >
+                  {renderRecordDelete("lab", lab, lab.test_name)}
                   <Text
                     style={{
                       fontSize: 15,
@@ -1120,6 +1188,7 @@ export default function HealthVetRecord() {
                       backgroundColor: MATERIALS.surface,
                       borderRadius: 16,
                       padding: 16,
+                      paddingRight: canDeleteRecords ? 44 : 16,
                       marginBottom: 12,
                       borderWidth: 1.5,
                       borderColor: "#FFE0B2",
@@ -1127,6 +1196,7 @@ export default function HealthVetRecord() {
                       borderLeftColor: "#FFB74D",
                     }}
                   >
+                    {renderRecordDelete("allergy", allergy, allergy.allergen)}
                     <Text
                       style={{
                         fontSize: 15,
@@ -1214,11 +1284,13 @@ export default function HealthVetRecord() {
                       backgroundColor: MATERIALS.surface,
                       borderRadius: 16,
                       padding: 16,
+                      paddingRight: canDeleteRecords ? 44 : 16,
                       marginBottom: 12,
                       borderWidth: 1.5,
                       borderColor: MATERIALS.hairline,
                     }}
                   >
+                    {renderRecordDelete("condition", condition, condition.condition)}
                     <Text
                       style={{
                         fontSize: 15,
