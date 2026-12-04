@@ -6,8 +6,8 @@ import {
   TextInput,
   Image,
   Modal,
-  Dimensions,
   ActivityIndicator,
+  useWindowDimensions,
   Alert,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -32,8 +32,6 @@ import { FeedVideo } from "./FeedVideo";
 import { formatRelativeTime } from "@/utils/relativeTime";
 import KeyboardAwareScrollView from "@/components/KeyboardAwareScrollView";
 
-const { width: SCREEN_W } = Dimensions.get("window");
-
 export const PostDetailModal = memo(function PostDetailModal({
   visible,
   post,
@@ -54,6 +52,11 @@ export const PostDetailModal = memo(function PostDetailModal({
 }) {
   const insets = useSafeAreaInsets();
   const { t } = useTranslation();
+  // Live window width, read on every render. It was a module-level Dimensions.get("window") frozen at import:
+  // on Android the app can start in a smaller freeform/desktop window (BlueStacks QA, Android 16 desktop mode,
+  // split screen, foldables) and be resized later, which left the photo at the launch width, left-aligned with an
+  // empty band on the right. The feed card (PostCard) already uses useWindowDimensions.
+  const { width: windowWidth } = useWindowDimensions();
 
   // Real bark thread for this post, scoped by post.id (same hook the BarkModal
   // uses). Called before the early return so hook order stays stable.
@@ -259,7 +262,7 @@ export const PostDetailModal = memo(function PostDetailModal({
               videoUri={videoUri}
               posterUri={posterUri}
               onDoubleTap={handleDoubleTapPaw}
-              style={{ width: SCREEN_W, height: SCREEN_W }}
+              style={{ width: windowWidth, height: windowWidth }}
             />
           ) : (
             // Instagram-style: full screen width, height from the image's natural
@@ -268,7 +271,7 @@ export const PostDetailModal = memo(function PostDetailModal({
               testID="detail-post-photo"
               photoUri={photo}
               onDoubleTap={handleDoubleTapPaw}
-              responsiveWidth={SCREEN_W}
+              responsiveWidth={windowWidth}
             />
           )}
 

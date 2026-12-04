@@ -247,3 +247,47 @@ test("a friend's streak shows by the name; no streak shows nothing extra", () =>
   expect(getByLabelText("14 day streak")).toBeTruthy();
   expect(render(<PostDetailModal visible post={post} />).queryByText(/🔥/)).toBeNull();
 });
+
+// Android QA 12-04 (BlueStacks, Android 16): the app launched in a 777px freeform window and was then made full
+// screen. The moment photo kept the launch width (a module-level Dimensions.get("window") frozen at import) and sat
+// left-aligned with an empty band on the right. The media must follow the LIVE window width.
+describe("media width follows the live window width", () => {
+  const { Dimensions } = require("react-native");
+  const startWindow = Dimensions.get("window");
+  const startScreen = Dimensions.get("screen");
+  const setWidth = (width) =>
+    Dimensions.set({
+      window: { ...startWindow, width },
+      screen: { ...startScreen, width },
+    });
+  const flatWidth = (node) => {
+    const { StyleSheet } = require("react-native");
+    return StyleSheet.flatten(node.props.style)?.width;
+  };
+  afterEach(() => act(() => Dimensions.set({ window: startWindow, screen: startScreen })));
+
+  it("a photo spans the window width after the window was resized post-import", () => {
+    // The module is already imported at the start width; a resize after import is the BlueStacks case.
+    act(() => setWidth(412));
+    const { getByTestId } = render(<PostDetailModal visible post={{ ...post, image_url: "u.jpg" }} />);
+    const img = getByTestId("detail-post-photo").children[0];
+    expect(flatWidth(img)).toBe(412);
+
+    // And it keeps following later resizes (rotation, split screen, freeform → full screen).
+    act(() => setWidth(600));
+    expect(flatWidth(getByTestId("detail-post-photo").children[0])).toBe(600);
+  });
+
+  it("a video post is a full-width square at the live window width", () => {
+    act(() => setWidth(390));
+    const { getByTestId } = render(
+      <PostDetailModal
+        visible
+        post={{ ...post, media_type: "video", video_url: "v.mp4", video_thumbnail_url: "p.jpg" }}
+      />,
+    );
+    const style = require("react-native").StyleSheet.flatten(getByTestId("detail-post-video").props.style);
+    expect(style.width).toBe(390);
+    expect(style.height).toBe(390);
+  });
+});
