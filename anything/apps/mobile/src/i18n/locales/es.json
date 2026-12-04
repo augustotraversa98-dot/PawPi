@@ -99,6 +99,11 @@
     "blockFailedTitle": "No pudimos bloquear",
     "pleaseTryAgain": "Intentá de nuevo."
   },
+  "notFoundScreen": {
+    "title": "No encontramos esta pantalla",
+    "body": "Puede que el enlace esté roto o que esta página ya no exista.",
+    "goHome": "Ir al inicio"
+  },
   "common": {
     "invalidAmount": "Ingresá un importe válido (por ejemplo, 12,50 o 1.250,00)",
     "invalidWeight": "Ingresá un peso válido, de hasta {{max}} {{unit}} (p. ej., 12,5).",

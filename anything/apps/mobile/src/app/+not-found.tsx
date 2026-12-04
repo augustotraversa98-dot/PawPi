@@ -11,6 +11,7 @@ import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import { ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { ErrorBoundaryWrapper } from '../../__create/SharedErrorBoundary';
+import { NotFoundScreen as FriendlyNotFoundScreen } from '@/components/NotFoundScreen';
 
 interface ParentSitemap {
   expoPages?: Array<{
@@ -443,10 +444,12 @@ const styles = StyleSheet.create({
 // Track if this module has been initialized - this flag persists across Fast Refresh
 let hasInitialized = false;
 
+// Release builds: a friendly, translated "not found" with a way home. The route list below is a
+// developer tool (English, lists every internal screen) and stays in development builds only.
 export default () => {
   return (
     <ErrorBoundaryWrapper>
-      <NotFoundScreen />
+      {__DEV__ ? <NotFoundScreen /> : <FriendlyNotFoundScreen />}
     </ErrorBoundaryWrapper>
   );
 };
