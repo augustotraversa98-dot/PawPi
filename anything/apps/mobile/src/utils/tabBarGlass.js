@@ -31,8 +31,11 @@ export function legacyTabBarBlur(version = Platform.Version, os = Platform.OS) {
 }
 
 // Pin the native UI to the light scheme. Safe to call repeatedly; never throws.
+// Android too (first Android build, 2026-12): with the phone in dark mode, native dialogs and
+// date/time pickers turned dark and the status-bar icons turned white on the cream screens.
+// MainActivity handles uiMode changes itself, so this does not restart it.
 export function forceLightAppearance(os = Platform.OS) {
-  if (os !== "ios") return false;
+  if (os !== "ios" && os !== "android") return false;
   try {
     Appearance.setColorScheme("light");
     return true;
