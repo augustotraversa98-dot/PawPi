@@ -1,5 +1,8 @@
 // Android-only layer on top of app.json (Expo passes app.json's `expo` object in as `config`).
-// iOS and shared settings stay in app.json; nothing here changes the iOS build.
+// iOS and shared settings stay in app.json; nothing here changes what the iOS build contains.
+
+const fs = require("node:fs");
+const path = require("node:path");
 //
 // Secrets never live in git. Optional values arrive from EAS as environment variables:
 //   GOOGLE_SERVICES_JSON          EAS *file* env var → path to Firebase's google-services.json (FCM push)
@@ -30,6 +33,22 @@ const ANDROID_BLOCKED_PERMISSIONS = [
 const NOTIFICATION_ICON = "./assets/images/notification-icon.png";
 const BRAND_CORAL = "#FF6F61";
 
+// locales/*.json hold only iOS Info.plist keys (CFBundleDisplayName, NS…UsageDescription): iOS shows them in its
+// permission prompts. Expo copies a locale file's top-level keys to BOTH platforms, so Android got them as
+// values-b+en/values-b+es strings.xml with no default-locale entry, and release lint (ExtraTranslation) stopped
+// EAS build 2. Nesting each file under `ios` is Expo's own per-platform form: iOS receives exactly the same strings,
+// Android receives none (it localizes its permission dialogs itself).
+function iosOnlyLocales(locales) {
+  if (!locales) return locales;
+  return Object.fromEntries(
+    Object.entries(locales).map(([lang, file]) => {
+      if (typeof file !== "string") return [lang, file];
+      const strings = JSON.parse(fs.readFileSync(path.join(__dirname, file), "utf8"));
+      return [lang, { ios: strings }];
+    }),
+  );
+}
+
 module.exports = ({ config }) => {
   const plugins = (config.plugins || []).map((plugin) => {
     const name = Array.isArray(plugin) ? plugin[0] : plugin;
@@ -54,7 +73,7 @@ module.exports = ({ config }) => {
     };
   }
 
-  return { ...config, plugins, android };
+  return { ...config, plugins, android, locales: iosOnlyLocales(config.locales) };
 };
 
 module.exports.ANDROID_BLOCKED_PERMISSIONS = ANDROID_BLOCKED_PERMISSIONS;

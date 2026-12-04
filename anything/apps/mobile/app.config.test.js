@@ -63,4 +63,23 @@ describe("app.config.js", () => {
     expect(withEnv.android.googleServicesFile).toBe("/eas/google-services.json");
     expect(withEnv.android.config.googleMaps.apiKey).toBe("k");
   });
+
+  // EAS build 2 failed in release lint (ExtraTranslation): the iOS-only locales/*.json keys were written into
+  // Android's values-b+en/values-b+es strings.xml. Resolve them exactly the way Expo's prebuild plugins do.
+  describe("locales (iOS permission prompts)", () => {
+    const { getResolvedLocalesAsync } = require("@expo/config-plugins/build/utils/locales");
+
+    it("gives iOS exactly the same strings as app.json's locale files", async () => {
+      const before = await getResolvedLocalesAsync(__dirname, base.locales, "ios");
+      const after = await getResolvedLocalesAsync(__dirname, build().locales, "ios");
+      expect(Object.keys(before).sort()).toEqual(["en", "es"]);
+      expect(before.en.NSCameraUsageDescription).toBeTruthy();
+      expect(after).toEqual(before);
+    });
+
+    it("gives Android none of them (no values-b+* strings without a default)", async () => {
+      const android = await getResolvedLocalesAsync(__dirname, build().locales, "android");
+      expect(android).toEqual({ en: {}, es: {} });
+    });
+  });
 });
