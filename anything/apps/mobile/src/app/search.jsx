@@ -31,6 +31,10 @@ import { PawMark } from "@/components/ui";
 import { useDiscover } from "@/hooks/useDiscover";
 import { useSearch, useDebouncedValue } from "@/hooks/useSearch";
 
+// Route-level crash fallback (round-2 A-03): renders inside the root Stack, so besides "Try again"
+// it can offer "Go home" (back through the launch gate) instead of looping on the root boundary.
+export { RouteErrorBoundary as ErrorBoundary } from "@/components/ErrorBoundary";
+
 // Search & Discover on REAL data (ticket 2.25). No mock fallback — empty → empty state.
 // When the (debounced) query is < 2 chars we show Discover (popular profiles + moments);
 // otherwise we show real Search results (pets / owners / businesses).

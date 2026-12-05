@@ -61,6 +61,10 @@ import { syncTimezoneToServer } from "@/i18n/timezoneSync";
 import { useAuthStore } from "@/utils/auth/store";
 import { ReminderReconciler } from "@/components/Pets/ReminderReconciler";
 
+// Route-level crash fallback (round-2 A-03): renders inside the root Stack, so besides "Try again"
+// it can offer "Go home" (back through the launch gate) instead of looping on the root boundary.
+export { RouteErrorBoundary as ErrorBoundary } from "@/components/ErrorBoundary";
+
 // popToTopOnBlur (ticket 2.19) only applies to the Android JS bar. On iOS the
 // native tab bar uses Apple's standard behavior (re-tap an active tab to pop its
 // stack to root) — see LIQUID_GLASS_AUDIT.md §4a (approved).

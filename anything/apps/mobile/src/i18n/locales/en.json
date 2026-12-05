@@ -145,7 +145,9 @@
   },
   "errorBoundary": {
     "title": "Something went wrong",
-    "message": "We hit a snag loading this screen. Your data is safe — let's give it another try."
+    "message": "We hit a snag loading this screen. Your data is safe — let's give it another try.",
+    "goHome": "Go home",
+    "restart": "Restart PawPi"
   },
   "settings": {
     "title": "Settings",
