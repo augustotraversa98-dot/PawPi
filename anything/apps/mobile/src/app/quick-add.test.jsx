@@ -262,3 +262,27 @@ it("in Spanish: voseo copy and the language sent to the server", async () => {
   expect(screen.getByText("Sugerencia: intervalo habitual, confirmalo con tu veterinario")).toBeTruthy();
   expect(screen.getByText("Guardar 1 ítem")).toBeTruthy();
 });
+
+it("Android back is held while items are being created, and works again after", async () => {
+  const { BackHandler } = require("react-native");
+  const handlers = new Set();
+  jest.spyOn(BackHandler, "addEventListener").mockImplementation((event, handler) => {
+    handlers.add(handler);
+    return { remove: () => handlers.delete(handler) };
+  });
+  let finish;
+  const parse = global.fetch;
+  global.fetch = jest.fn((url, init) =>
+    url === "/api/smart-entry/parse" ? parse(url, init) : new Promise((resolve) => (finish = () => resolve(answer({}, 201)))),
+  );
+  global.__lang = "es";
+  const screen = render(<QuickAddScreen />);
+  await toReview(screen);
+  expect(handlers.size).toBe(0);
+  await press(screen, "quick-add-save");
+  expect(handlers.size).toBe(1);
+  expect([...handlers][0]()).toBe(true); // back consumed: the screen stays
+  await act(async () => finish());
+  await waitFor(() => expect(handlers.size).toBe(0));
+  BackHandler.addEventListener.mockRestore();
+});

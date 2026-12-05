@@ -27,6 +27,7 @@ import {
   Sparkles,
 } from "lucide-react-native";
 import { useTranslation } from "react-i18next";
+import { alertPermissionDenied } from "@/utils/permissionDeniedAlert";
 import { CHECK_AREAS, CHANGE_OPTIONS, QUICK_SUGGESTION_COUNT } from "@/data/generalCheckData";
 import { useLogGeneralCheck } from "@/hooks/useHealthTracking";
 
@@ -230,7 +231,7 @@ export default function GeneralCheckModal({
           ? await ImagePicker.requestCameraPermissionsAsync()
           : await ImagePicker.requestMediaLibraryPermissionsAsync();
       if (permission?.granted === false) {
-        Alert.alert(tc("photoPermissionTitle"), tc("photoPermissionBody"));
+        alertPermissionDenied(permission, { title: tc("photoPermissionTitle"), body: tc("photoPermissionBody"), cancelLabel: t("common.cancel"), settingsLabel: t("health.photoCheck.openSettings") });
         return;
       }
 
