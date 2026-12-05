@@ -18,6 +18,9 @@ import {
 } from "lucide-react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useTranslation } from "react-i18next";
+import useCloseTimer from "@/hooks/useCloseTimer";
+import useFormBaseline from "@/hooks/useFormBaseline";
+import useDiscardGuard from "@/hooks/useDiscardGuard";
 import { useLogFood } from "@/hooks/useHealthTracking";
 
 const C = {
@@ -71,6 +74,7 @@ export default function FoodWaterTrackerModal({
   initialType = "food",
 }) {
   const { t } = useTranslation();
+  const closeTimer = useCloseTimer(visible);
   const insets = useSafeAreaInsets();
   const logFoodMutation = useLogFood();
   const [step, setStep] = useState("type"); // type, quickChoice, foodForm, waterForm, confirmation
@@ -126,7 +130,7 @@ export default function FoodWaterTrackerModal({
       });
 
       setShowConfirmation(true);
-      setTimeout(() => {
+      closeTimer.schedule(() => {
         resetForm();
         onClose();
       }, 1500);
@@ -149,7 +153,7 @@ export default function FoodWaterTrackerModal({
       });
 
       setShowConfirmation(true);
-      setTimeout(() => {
+      closeTimer.schedule(() => {
         resetForm();
         onClose();
       }, 1500);
@@ -168,7 +172,7 @@ export default function FoodWaterTrackerModal({
       });
 
       setShowConfirmation(true);
-      setTimeout(() => {
+      closeTimer.schedule(() => {
         resetForm();
         onClose();
       }, 1500);
@@ -179,16 +183,28 @@ export default function FoodWaterTrackerModal({
   };
 
   const handleClose = () => {
+    closeTimer.clear();
     resetForm();
     onClose();
   };
+  // Android Back / X with typed details asks before throwing them away (R2-C-16); after the save
+  // ("Saved!" / the warning) there is nothing to lose.
+  const fieldsDirty = useFormBaseline(
+    { mealType, foodName, amount, appetite, finishedMeal, vomiting, foodNotes, waterIntake, moreThirsty, lessThirsty, waterNotes },
+    { visible },
+  );
+  const requestClose = useDiscardGuard({
+    isDirty: () => !showConfirmation && fieldsDirty(),
+    onClose: handleClose,
+    busy: logFoodMutation.isPending,
+  });
 
   return (
     <Modal
       visible={visible}
       animationType="slide"
       presentationStyle="pageSheet"
-      onRequestClose={handleClose}
+      onRequestClose={requestClose}
     >
       <View
         style={{ flex: 1, backgroundColor: C.cream, paddingTop: insets.top }}
@@ -209,7 +225,7 @@ export default function FoodWaterTrackerModal({
             {trackingType === "food" ? t("trackers.foodWater.titleFood") : t("trackers.foodWater.titleWater")}
           </Text>
           <TouchableOpacity accessibilityLabel={t("common.close")} accessibilityRole="button" hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
-            onPress={handleClose}
+            onPress={requestClose}
             style={{
               width: 32,
               height: 32,

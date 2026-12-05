@@ -27,6 +27,9 @@ import { invalidateHealthGraph } from "@/hooks/useHealthReinforcement";
 import useUpload from "@/utils/useUpload";
 import PrivateImage from "@/components/ui/PrivateImage";
 import { useTranslation } from "react-i18next";
+import useCloseTimer from "@/hooks/useCloseTimer";
+import useFormBaseline from "@/hooks/useFormBaseline";
+import useDiscardGuard from "@/hooks/useDiscardGuard";
 import { alertPermissionRefused as alertPermissionDenied } from "@/utils/permissionAlert";
 
 const C = {
@@ -43,6 +46,7 @@ const C = {
 
 export default function VomitTrackerModal({ visible, onClose }) {
   const { t } = useTranslation();
+  const closeTimer = useCloseTimer(visible);
   const insets = useSafeAreaInsets();
   const [upload, { loading: uploading }] = useUpload();
   const { data: currentPet } = useCurrentPet();
@@ -173,7 +177,7 @@ export default function VomitTrackerModal({ visible, onClose }) {
 
     if (success) {
       setShowConfirmation(true);
-      setTimeout(() => {
+      closeTimer.schedule(() => {
         resetForm();
         onClose();
       }, 1500);
@@ -274,7 +278,7 @@ export default function VomitTrackerModal({ visible, onClose }) {
         setShowWarning(true);
       } else {
         setShowConfirmation(true);
-        setTimeout(() => {
+        closeTimer.schedule(() => {
           resetForm();
           onClose();
         }, 1500);
@@ -285,23 +289,35 @@ export default function VomitTrackerModal({ visible, onClose }) {
   const handleWarningAcknowledge = () => {
     setShowConfirmation(true);
     setShowWarning(false);
-    setTimeout(() => {
+    closeTimer.schedule(() => {
       resetForm();
       onClose();
     }, 1500);
   };
 
   const handleClose = () => {
+    closeTimer.clear();
     resetForm();
     onClose();
   };
+  // Android Back / X with typed details asks before throwing them away (R2-C-16); after the save
+  // ("Saved!" / the warning) there is nothing to lose.
+  const fieldsDirty = useFormBaseline(
+    { episodes, appearance, relationToFood, appetiteAfter, energy, diarrheaPresent, photoUrl, notes },
+    { visible },
+  );
+  const requestClose = useDiscardGuard({
+    isDirty: () => !showConfirmation && !showWarning && fieldsDirty(),
+    onClose: handleClose,
+    busy: isSaving || uploading,
+  });
 
   return (
     <Modal
       visible={visible}
       animationType="slide"
       presentationStyle="pageSheet"
-      onRequestClose={handleClose}
+      onRequestClose={requestClose}
     >
       <View
         style={{ flex: 1, backgroundColor: C.cream, paddingTop: insets.top }}
@@ -322,7 +338,7 @@ export default function VomitTrackerModal({ visible, onClose }) {
             {t("trackers.vomit.title")}
           </Text>
           <TouchableOpacity accessibilityLabel={t("common.close")} accessibilityRole="button" hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
-            onPress={handleClose}
+            onPress={requestClose}
             style={{
               width: 32,
               height: 32,

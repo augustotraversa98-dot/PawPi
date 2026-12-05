@@ -15,6 +15,8 @@ import KeyboardAwareScrollView from "@/components/KeyboardAwareScrollView";
 import { X, History, Calendar, ClipboardCheck } from "lucide-react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useTranslation } from "react-i18next";
+import useFormBaseline from "@/hooks/useFormBaseline";
+import useDiscardGuard from "@/hooks/useDiscardGuard";
 import { useCurrentPet } from "@/hooks/usePetProfile";
 import { useQueryClient, useQuery } from "@tanstack/react-query";
 import {
@@ -95,6 +97,9 @@ export default function WellnessLogModal({ visible, reminder, onClose, onSaved }
     setActiveTab("add");
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [visible, reminder?.id]);
+  // Android Back / X with a typed value asks before throwing it away (R2-C-16); mid-save it is ignored.
+  const formDirty = useFormBaseline(form, { visible, resetKeys: [reminder?.id] });
+  const requestClose = useDiscardGuard({ isDirty: formDirty, onClose, busy: isSaving });
 
   const setValue = (value) => setForm((f) => ({ ...f, value }));
   const setUnit = (unit) => setForm((f) => ({ ...f, unit }));
@@ -149,9 +154,7 @@ export default function WellnessLogModal({ visible, reminder, onClose, onSaved }
       animationType="slide"
       presentationStyle="pageSheet"
       // Android back mid-save is ignored, like the disabled X (same as WeightModal, C-08).
-      onRequestClose={() => {
-        if (!isSaving) onClose?.();
-      }}
+      onRequestClose={requestClose}
     >
       <View style={{ flex: 1 }}>
         <View style={{ flex: 1, backgroundColor: C.cream, paddingTop: insets.top }}>
@@ -178,7 +181,7 @@ export default function WellnessLogModal({ visible, reminder, onClose, onSaved }
               </Text>
             </View>
             <TouchableOpacity accessibilityLabel={t("common.close")} accessibilityRole="button" hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
-              onPress={onClose}
+              onPress={requestClose}
               disabled={isSaving}
               style={{
                 width: 32,

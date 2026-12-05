@@ -2,6 +2,7 @@ import { normalizeWeightUnit } from "@/utils/weightUnitAlias";
 import { COLORS } from "@/constants/theme";
 import React, { useState } from "react";
 import { useTranslation } from "react-i18next";
+import useDiscardGuard from "@/hooks/useDiscardGuard";
 import {
   View,
   Text,
@@ -217,6 +218,20 @@ export default function WeightModal({ visible, onClose }) {
   };
 
   const weightEntries = weightHistory?.logs || [];
+  // Android Back / X with a typed weight or notes asks before throwing them away (R2-C-16). The form
+  // is "dirty" whenever it differs from the empty form resetForm() leaves; Back mid-save is ignored.
+  const requestClose = useDiscardGuard({
+    isDirty: () =>
+      weight.trim() !== "" ||
+      notes.trim() !== "" ||
+      bodyShape !== "ideal" ||
+      String(bodyConditionScore).trim() !== "" ||
+      muscleConditionScore !== "normal" ||
+      String(targetWeight).trim() !== "" ||
+      vetNotes.trim() !== "",
+    onClose,
+    busy: isSaving,
+  });
 
   return (
     <Modal
@@ -224,9 +239,7 @@ export default function WeightModal({ visible, onClose }) {
       animationType="slide"
       presentationStyle="pageSheet"
       // Android back mid-save is ignored, like the disabled X (Android pass C-08).
-      onRequestClose={() => {
-        if (!isSaving) onClose?.();
-      }}
+      onRequestClose={requestClose}
     >
       <View style={{ flex: 1 }}>
         <View
@@ -263,7 +276,7 @@ export default function WeightModal({ visible, onClose }) {
                 {t("trackers.weight.title")}
               </Text>
               <TouchableOpacity accessibilityLabel={t("common.close")} accessibilityRole="button" hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
-                onPress={onClose}
+                onPress={requestClose}
                 style={{
                   width: 32,
                   height: 32,

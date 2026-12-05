@@ -24,6 +24,9 @@ import { useLogPoo } from "@/hooks/useHealthTracking";
 import { useUpload } from "@/utils/useUpload";
 import { useCurrentPet } from "@/hooks/usePetProfile";
 import { useTranslation } from "react-i18next";
+import useCloseTimer from "@/hooks/useCloseTimer";
+import useFormBaseline from "@/hooks/useFormBaseline";
+import useDiscardGuard from "@/hooks/useDiscardGuard";
 import { alertPermissionRefused as alertPermissionDenied } from "@/utils/permissionAlert";
 
 const C = {
@@ -40,6 +43,7 @@ const C = {
 
 export default function PooTrackerModal({ visible, onClose }) {
   const { t } = useTranslation();
+  const closeTimer = useCloseTimer(visible);
   const insets = useSafeAreaInsets();
   const logPooMutation = useLogPoo();
   const [upload, { loading: uploading }] = useUpload();
@@ -101,7 +105,7 @@ export default function PooTrackerModal({ visible, onClose }) {
       });
 
       setShowConfirmation(true);
-      setTimeout(() => {
+      closeTimer.schedule(() => {
         resetForm();
         onClose();
       }, 1500);
@@ -154,7 +158,7 @@ export default function PooTrackerModal({ visible, onClose }) {
         setShowWarning(true);
       } else {
         setShowConfirmation(true);
-        setTimeout(() => {
+        closeTimer.schedule(() => {
           resetForm();
           onClose();
         }, 1500);
@@ -167,7 +171,7 @@ export default function PooTrackerModal({ visible, onClose }) {
   const handleWarningAcknowledge = () => {
     setShowConfirmation(true);
     setShowWarning(false);
-    setTimeout(() => {
+    closeTimer.schedule(() => {
       resetForm();
       onClose();
     }, 1500);
@@ -208,19 +212,31 @@ export default function PooTrackerModal({ visible, onClose }) {
     }
   });
 
+  const isBusy = logPooMutation.isPending || uploading;
   const handleClose = () => {
+    closeTimer.clear();
     resetForm();
     onClose();
   };
+  // Android Back / X with typed details asks before throwing them away (R2-C-16); after the save
+  // ("Saved!" / the warning) there is nothing to lose.
+  const fieldsDirty = useFormBaseline(
+    { amount, shape, color, blood, mucus, effort, accident, photoUrl, localPhotoUri, notes },
+    { visible },
+  );
+  const requestClose = useDiscardGuard({
+    isDirty: () => !showConfirmation && !showWarning && fieldsDirty(),
+    onClose: handleClose,
+    busy: isBusy,
+  });
 
-  const isBusy = logPooMutation.isPending || uploading;
 
   return (
     <Modal
       visible={visible}
       animationType="slide"
       presentationStyle="pageSheet"
-      onRequestClose={handleClose}
+      onRequestClose={requestClose}
     >
       <View style={{ flex: 1 }}>
         <View
@@ -244,7 +260,7 @@ export default function PooTrackerModal({ visible, onClose }) {
               {t("trackers.poo.title")}
             </Text>
             <TouchableOpacity accessibilityLabel={t("common.close")} accessibilityRole="button" hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
-              onPress={handleClose}
+              onPress={requestClose}
               style={{
                 width: 32,
                 height: 32,

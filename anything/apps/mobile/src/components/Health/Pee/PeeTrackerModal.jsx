@@ -15,6 +15,9 @@ import { useCurrentPet } from "@/hooks/usePetProfile";
 import { useQueryClient } from "@tanstack/react-query";
 import { invalidateHealthGraph } from "@/hooks/useHealthReinforcement";
 import { useTranslation } from "react-i18next";
+import useCloseTimer from "@/hooks/useCloseTimer";
+import useFormBaseline from "@/hooks/useFormBaseline";
+import useDiscardGuard from "@/hooks/useDiscardGuard";
 
 const C = {
   cream: COLORS.cream,
@@ -30,6 +33,7 @@ const C = {
 
 export default function PeeTrackerModal({ visible, onClose }) {
   const { t } = useTranslation();
+  const closeTimer = useCloseTimer(visible);
   const insets = useSafeAreaInsets();
   const { data: currentPet } = useCurrentPet();
   const queryClient = useQueryClient();
@@ -153,7 +157,7 @@ export default function PeeTrackerModal({ visible, onClose }) {
 
     if (success) {
       setShowConfirmation(true);
-      setTimeout(() => {
+      closeTimer.schedule(() => {
         resetForm();
         onClose();
       }, 1500);
@@ -182,7 +186,7 @@ export default function PeeTrackerModal({ visible, onClose }) {
         setShowWarning(true);
       } else {
         setShowConfirmation(true);
-        setTimeout(() => {
+        closeTimer.schedule(() => {
           resetForm();
           onClose();
         }, 1500);
@@ -193,23 +197,35 @@ export default function PeeTrackerModal({ visible, onClose }) {
   const handleWarningAcknowledge = () => {
     setShowConfirmation(true);
     setShowWarning(false);
-    setTimeout(() => {
+    closeTimer.schedule(() => {
       resetForm();
       onClose();
     }, 1500);
   };
 
   const handleClose = () => {
+    closeTimer.clear();
     resetForm();
     onClose();
   };
+  // Android Back / X with typed details asks before throwing them away (R2-C-16); after the save
+  // ("Saved!" / the warning) there is nothing to lose.
+  const fieldsDirty = useFormBaseline(
+    { volume, color, accident, difficulty, pain, blood, increasedThirst, notes },
+    { visible },
+  );
+  const requestClose = useDiscardGuard({
+    isDirty: () => !showConfirmation && !showWarning && fieldsDirty(),
+    onClose: handleClose,
+    busy: isSaving,
+  });
 
   return (
     <Modal
       visible={visible}
       animationType="slide"
       presentationStyle="pageSheet"
-      onRequestClose={handleClose}
+      onRequestClose={requestClose}
     >
       <View style={{ flex: 1 }}>
         <View
@@ -233,7 +249,7 @@ export default function PeeTrackerModal({ visible, onClose }) {
               {t("trackers.pee.title")}
             </Text>
             <TouchableOpacity accessibilityLabel={t("common.close")} accessibilityRole="button" hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
-              onPress={handleClose}
+              onPress={requestClose}
               style={{
                 width: 32,
                 height: 32,

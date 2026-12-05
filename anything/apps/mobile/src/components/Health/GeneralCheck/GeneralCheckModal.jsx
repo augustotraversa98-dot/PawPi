@@ -367,6 +367,10 @@ export default function GeneralCheckModal({
   // is in flight on the final area.
   const isLastArea = currentAreaIndex === CHECK_AREAS.length - 1;
   const isSaving = logGeneralCheckMutation.isPending;
+  // Android Back / X after answering any area asks before throwing the check away (R2-C-16).
+  const hasAnswers = Object.values(checkData).some(
+    (a) => !!a && (!!a.status || a.changes?.length > 0 || !!a.notes?.trim() || a.photos?.length > 0),
+  );
   // Progress reflects what the owner has actually ASSESSED (areas with a chosen
   // status), NOT which area they're currently viewing. Otherwise jumping to the
   // last area would falsely read "100% complete" with nothing checked.
@@ -399,10 +403,12 @@ export default function GeneralCheckModal({
       <KeyboardSafeSheet
         visible={visible}
         onRequestClose={handleCloseModal}
+        isDirty={hasAnswers}
+        busy={isSaving}
         variant="sheet"
         backgroundColor={C.cream}
         contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: 20 }}
-        header={(
+        header={({ requestClose }) => (
           <>
             <View
               style={{
@@ -417,7 +423,7 @@ export default function GeneralCheckModal({
                 {tc("title")}
               </Text>
               <TouchableOpacity
-                onPress={handleCloseModal}
+                onPress={requestClose}
                 accessibilityRole="button"
                 accessibilityLabel={tc("back")}
               >
@@ -795,11 +801,13 @@ export default function GeneralCheckModal({
     <KeyboardSafeSheet
       visible={visible}
       onRequestClose={handleCloseModal}
+      isDirty={hasAnswers}
+      busy={isSaving}
       variant="sheet"
       backgroundColor={C.cream}
       scrollRef={scrollViewRef}
       contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: 20 }}
-      header={(
+      header={({ requestClose }) => (
         <>
           <View
             style={{
@@ -815,7 +823,7 @@ export default function GeneralCheckModal({
             >
               {tc("title")}
             </Text>
-            <TouchableOpacity accessibilityLabel={t("common.close")} accessibilityRole="button" hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }} onPress={handleCloseModal}>
+            <TouchableOpacity accessibilityLabel={t("common.close")} accessibilityRole="button" hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }} onPress={requestClose}>
               <X size={24} color={C.warmBrown} />
             </TouchableOpacity>
           </View>

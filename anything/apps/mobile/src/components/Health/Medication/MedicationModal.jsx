@@ -11,6 +11,7 @@ import {
   ActivityIndicator,
 } from "react-native";
 import KeyboardSafeSheet from "@/components/KeyboardSafeSheet";
+import useFormBaseline from "@/hooks/useFormBaseline";
 import {
   X,
   Pill,
@@ -469,6 +470,20 @@ export default function MedicationModal({
     </View>
   );
 
+  // Android Back / X with an open, edited add/edit form asks before throwing it away (R2-C-16).
+  // The baseline is re-taken whenever a form opens (add or edit prefill) or the tab changes.
+  const formValues = !showAddForm
+    ? null
+    : activeTab === "medications"
+      ? [medName, medDose, medFrequency, medPrescribedBy, medNotes, medReminderEnabled]
+      : activeTab === "vaccines"
+        ? [vaxName, vaxDateGiven, vaxDueDate, vaxClinic, vaxNotes, vaxReminderEnabled]
+        : [prevProductName, prevType, prevFrequency, prevLastGiven, prevNextDue, prevNotes, prevReminderEnabled];
+  const isDirty = useFormBaseline(formValues, { visible, resetKeys: [showAddForm, editingId, activeTab] });
+  const isBusy =
+    createMed.isPending || updateMed.isPending || createVax.isPending ||
+    updateVax.isPending || createPrev.isPending || updatePrev.isPending;
+
   const TABS = [
     { key: "medications", label: tc("tabMedications"), Icon: Pill },
     ...(can("viewVaccinations") ? [{ key: "vaccines", label: tc("tabVaccines"), Icon: Syringe }] : []),
@@ -479,11 +494,13 @@ export default function MedicationModal({
     <KeyboardSafeSheet
       visible={visible}
       onRequestClose={onClose}
+      isDirty={isDirty}
+      busy={isBusy}
       variant="sheet"
       backgroundColor={C.cream}
       scrollRef={scrollViewRef}
       contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: 20 }}
-      header={(
+      header={({ requestClose }) => (
         <>
           <View
             style={{
@@ -495,7 +512,7 @@ export default function MedicationModal({
             }}
           >
             <Text style={{ fontSize: 20, fontWeight: "800", color: C.warmBrown }}>{tc("title")}</Text>
-            <TouchableOpacity onPress={onClose} accessibilityRole="button" accessibilityLabel={tc("cancel")}>
+            <TouchableOpacity onPress={requestClose} accessibilityRole="button" accessibilityLabel={tc("cancel")}>
               <X size={24} color={C.warmBrown} />
             </TouchableOpacity>
           </View>
