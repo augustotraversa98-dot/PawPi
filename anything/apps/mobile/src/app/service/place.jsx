@@ -24,7 +24,7 @@ import {
 import { LinearGradient } from "expo-linear-gradient";
 import { COLORS } from "@/constants/colors";
 import { TYPE, RADIUS, SPACING, MATERIALS, BLUR } from "@/constants/theme";
-import { Card, PressableScale, GlassSurface } from "@/components/ui";
+import { Card, PressableScale, GlassSurface, ErrorState } from "@/components/ui";
 import RatingBadge from "@/components/Providers/RatingBadge";
 import PlaceReviewModal from "@/components/Places/PlaceReviewModal";
 import {
@@ -67,7 +67,7 @@ export default function PlaceScreen() {
   const { id } = useLocalSearchParams();
   const idStr = Array.isArray(id) ? id[0] : id;
 
-  const { data: place, isLoading, isError } = usePlaceDetail(idStr);
+  const { data: place, isLoading, isError, refetch } = usePlaceDetail(idStr);
   const { data: reviewData } = usePlaceReviews(idStr);
   const { data: myProfileId } = useMyProfileId();
   const { data: saved = [] } = useSavedPlaces();
@@ -147,7 +147,9 @@ export default function PlaceScreen() {
         >
           <ActivityIndicator color={COLORS.coral} />
         </View>
-      ) : isError || !place ? (
+      ) : isError && !place ? (
+        <ErrorState testID="place-error" onRetry={() => refetch()} style={{ flex: 1, justifyContent: "center" }} />
+      ) : !place ? (
         <View
           testID="place-not-found"
           style={{

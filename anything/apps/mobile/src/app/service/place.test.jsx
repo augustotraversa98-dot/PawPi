@@ -167,11 +167,22 @@ test("deep-link render of /service/place?id=<real seeded id>", () => {
   expect(getAllByText("Oveja Negra").length).toBeGreaterThanOrEqual(1);
 });
 
-test("not-found state when the place fails to load", () => {
-  mockDetail = { data: null, isLoading: false, isError: true };
+test("not-found state when the place does not exist (404 → null)", () => {
+  mockDetail = { data: null, isLoading: false, isError: false };
   const { getByTestId, getByText } = render(<PlaceScreen />);
   expect(getByTestId("place-not-found")).toBeTruthy();
   expect(getByText("Place not found")).toBeTruthy();
+});
+
+// R4-4-20: a failed read (network/server) is an error with Retry, not "Place not found".
+test("a failed read shows a translated error with Retry", () => {
+  const refetch = jest.fn();
+  mockDetail = { data: undefined, isLoading: false, isError: true, refetch };
+  const { getByTestId, getByText, queryByTestId } = render(<PlaceScreen />);
+  expect(queryByTestId("place-not-found")).toBeNull();
+  expect(getByText("Something went wrong. Please try again.")).toBeTruthy();
+  fireEvent.press(getByTestId("place-error-retry"));
+  expect(refetch).toHaveBeenCalled();
 });
 
 // Night run 2 (R2-H): a failed save says so; a tap while a save is in flight is ignored.

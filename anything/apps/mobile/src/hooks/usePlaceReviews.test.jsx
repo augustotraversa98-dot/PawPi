@@ -67,6 +67,15 @@ describe("usePlaceDetail", () => {
     expect(result.current.data).toEqual(place);
   });
 
+  test("a 404 resolves to null (the screen's real not-found state)", async () => {
+    global.fetch = jest.fn(async () => ({ ok: false, status: 404, json: async () => ({}) }));
+    const { result } = renderHook(() => usePlaceDetail("gone"), {
+      wrapper: makeWrapper(makeClient()),
+    });
+    await waitFor(() => expect(result.current.isSuccess).toBe(true));
+    expect(result.current.data).toBeNull();
+  });
+
   test("throws when the response is not ok", async () => {
     global.fetch = jest.fn(async () => ({ ok: false, json: async () => ({}) }));
     const { result } = renderHook(() => usePlaceDetail("curated-x"), {
