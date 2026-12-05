@@ -219,7 +219,8 @@ describe("save toggle", () => {
 
 // R4-2-06: a place opened from a link (unknown id) still has a way out.
 test("an unknown place shows not-found and Back with no history opens Places", () => {
-  mockDetail = { data: undefined, isLoading: false, isError: true };
+  // usePlaceDetail resolves a 404 to null (R4-4-20); a failed read is the separate Retry state.
+  mockDetail = { data: null, isLoading: false, isError: false };
   mockRouter.canGoBack.mockImplementation(() => false);
   const { getByTestId, getByLabelText } = render(<PlaceScreen />);
   expect(getByTestId("place-not-found")).toBeTruthy();
