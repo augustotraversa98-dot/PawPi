@@ -170,6 +170,22 @@ describe.each(["en", "es"])("Family & caregivers screen (%s)", (lang) => {
     expect(mockLeave.mutate).toHaveBeenCalledWith(20);
   });
 
+  test("R4-1-01: the owner on a 'Shared with me' row is never '@' + nothing, '@null' or a raw former_member_ username", () => {
+    mockCurrentPet = { data: null, isLoading: false };
+    mockShared = {
+      data: [
+        { id: 40, pet_id: 1, pet_name: "Kira", owner_username: null, role: "family", status: "active" },
+        { id: 41, pet_id: 2, pet_name: "Toby", owner_username: "former_member_ab12cd34ef", role: "family", status: "active" },
+      ],
+      isLoading: false,
+    };
+    const { getByTestId, queryByText, getByText } = render(<PetSharingScreen />);
+    fireEvent.press(getByTestId("tab-shared"));
+    expect(queryByText(/@\s|@null|@undefined|former_member_/)).toBeNull();
+    expect(getByText(new RegExp(`^${lang === "es" ? "de Dueño/a" : "from Pet parent"} · `))).toBeTruthy();
+    expect(getByText(new RegExp(`^${lang === "es" ? "de" : "from"} ${w.former} · `))).toBeTruthy();
+  });
+
   test("a PENDING invite shows the translated 'pending' word and accept / decline, and no Leave", () => {
     mockCurrentPet = { data: null, isLoading: false };
     mockShared = {

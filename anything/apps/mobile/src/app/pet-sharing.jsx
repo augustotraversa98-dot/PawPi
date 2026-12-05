@@ -25,7 +25,7 @@ import { useTranslation } from "react-i18next";
 import { useCurrentPet, usePetProfile } from "@/hooks/usePetProfile";
 import { usePetPermissions } from "@/hooks/usePetPermissions";
 import { SharedPetBadge } from "@/components/Pets/SharedPetBadge";
-import { grantStatusLabel, granteeLabel } from "@/utils/sharingLabels";
+import { grantStatusLabel, granteeLabel, ownerHandleLabel } from "@/utils/sharingLabels";
 import { useSearch, useDebouncedValue } from "@/hooks/useSearch";
 import {
   usePetGrants,
@@ -387,7 +387,7 @@ export default function PetSharingScreen() {
                     {g.pet_name}
                   </Text>
                   <Text style={{ fontSize: 12, color: C.mutedBrown }}>
-                    {t("petSharing.sharedFrom", { username: g.owner_username, roleLabel: ROLE_LABEL[g.role], status: grantStatusLabel(t, g.status) })}
+                    {t("petSharing.sharedFrom", { username: ownerHandleLabel(t, g.owner_username), roleLabel: ROLE_LABEL[g.role], status: grantStatusLabel(t, g.status) })}
                   </Text>
                   {/* FF2: a FAMILY caregiver on an ACTIVE grant can log day-to-day care (a Viewer
                       cannot — the server rejects a health write, and 0049 keeps it read-only). */}
