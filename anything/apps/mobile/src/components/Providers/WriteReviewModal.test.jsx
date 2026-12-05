@@ -61,3 +61,28 @@ describe("WriteReviewModal", () => {
     expect(payload).not.toHaveProperty("owner_user_id");
   });
 });
+
+// F-17 discard guard (shared KeyboardSafeSheet isDirty): Back / X on a typed review asks first.
+describe("WriteReviewModal discard guard", () => {
+  const { Modal } = require("react-native");
+  it("closes an untouched review at once", () => {
+    const onClose = jest.fn();
+    const s = render(<WriteReviewModal {...baseProps} onClose={onClose} />);
+    s.UNSAFE_getByType(Modal).props.onRequestClose();
+    expect(Alert.alert).not.toHaveBeenCalled();
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it("asks before discarding a typed review on Back and on the X", () => {
+    const onClose = jest.fn();
+    const s = render(<WriteReviewModal {...baseProps} onClose={onClose} />);
+    fireEvent.changeText(s.UNSAFE_getByType(require("react-native").TextInput), "Great vet ".repeat(40));
+    s.UNSAFE_getByType(Modal).props.onRequestClose();
+    expect(onClose).not.toHaveBeenCalled();
+    expect(Alert.alert.mock.calls.at(-1)[0]).toBe("Discard changes?");
+    Alert.alert.mock.calls.at(-1)[2][0].onPress();
+    fireEvent.press(s.getByTestId("write-review-close"));
+    Alert.alert.mock.calls.at(-1)[2].find((b) => b.style === "destructive").onPress();
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+});

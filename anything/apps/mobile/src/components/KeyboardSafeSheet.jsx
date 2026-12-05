@@ -3,6 +3,7 @@ import { Keyboard, Modal, Platform, Pressable, StyleSheet, View, useWindowDimens
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import KeyboardAwareScrollView from "./KeyboardAwareScrollView";
 import useKeyboardMetrics from "@/hooks/useKeyboardMetrics";
+import useDiscardGuard from "@/hooks/useDiscardGuard";
 import { COLORS, MATERIALS } from "@/constants/theme";
 import {
   computeFooterBottomPadding,
@@ -56,8 +57,13 @@ const resolve = (slot, state) => (typeof slot === "function" ? slot(state) : slo
  * to 0 height (the Quick Check zero-height bug), which is why `fit` switches the body to
  * flexShrink and the default does not.
  *
+ * `isDirty` (opt-in discard guard, F-17 / #951): when true (or a function returning true) Android Back
+ * asks "Discard changes?" before calling onRequestClose; `busy` (a save in flight) ignores Back. Header /
+ * footer function slots also receive `requestClose` so the host's X goes through the same guard. Without
+ * `isDirty` Back behaves exactly as before.
+ *
  * Props: visible, onRequestClose, variant ("sheet" | "screen"), header, subheader, footer, overlay, children,
- * scrollRef, contentContainerStyle, backgroundColor, ratio, animationType, fit, testID.
+ * scrollRef, contentContainerStyle, backgroundColor, ratio, animationType, fit, isDirty, busy, testID.
  */
 export default function KeyboardSafeSheet({
   visible,
@@ -74,12 +80,17 @@ export default function KeyboardSafeSheet({
   ratio = SHEET_DEFAULT_RATIO,
   animationType = "slide",
   fit = false,
+  isDirty,
+  busy = false,
   testID,
 }) {
   const insets = useInsetsOrZero();
   const { height: windowHeight } = useWindowDimensions();
   const { keyboardVisible, keyboardOverlap } = useKeyboardMetrics();
-  const state = { keyboardVisible, keyboardOverlap };
+  const guarded = useDiscardGuard({ isDirty, onClose: onRequestClose, busy });
+  // No guard requested: hand the caller's handler through untouched (no behaviour change).
+  const requestClose = isDirty === undefined && !busy ? onRequestClose : guarded;
+  const state = { keyboardVisible, keyboardOverlap, requestClose };
   const isScreen = variant === "screen";
 
   const footerNode = resolve(footer, state);
@@ -139,7 +150,7 @@ export default function KeyboardSafeSheet({
       visible={visible}
       animationType={animationType}
       transparent
-      onRequestClose={onRequestClose}
+      onRequestClose={requestClose}
       testID={testID}
     >
       <View

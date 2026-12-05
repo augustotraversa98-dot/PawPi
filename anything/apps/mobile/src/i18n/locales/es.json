@@ -6,6 +6,7 @@
     "care": "Cuidado",
     "services": "Servicios",
     "storesVets": "Tiendas y Veterinarias",
+    "storesTab": "Tiendas",
     "more": "Más",
     "profile": "Perfil"
   },
@@ -144,7 +145,9 @@
   },
   "errorBoundary": {
     "title": "Algo salió mal",
-    "message": "Tuvimos un problema al cargar esta pantalla. Tu información está a salvo — probá de nuevo."
+    "message": "Tuvimos un problema al cargar esta pantalla. Tu información está a salvo — probá de nuevo.",
+    "goHome": "Ir al inicio",
+    "restart": "Reiniciar PawPi"
   },
   "settings": {
     "title": "Ajustes",
@@ -5184,6 +5187,7 @@
   "leftoverUi": {
     "hub": {
       "noAccess": "Nadie tiene acceso a tus mascotas.",
+      "listLoadError": "No se pudo cargar esta lista. Deslizá hacia abajo para reintentar.",
       "accessTo": "Acceso a {{name}}",
       "noSavedListings": "No hay publicaciones de adopción guardadas.",
       "dog": "Perro"
@@ -5218,6 +5222,12 @@
     },
     "selectDate": "Elegí una fecha",
     "selectTime": "Elegí una hora",
+    "pickerConfirm": "Aceptar",
+    "discardTitle": "¿Descartar cambios?",
+    "discardBody": "Lo que cargaste no se va a guardar.",
+    "discardConfirm": "Descartar",
+    "keepEditing": "Seguir editando",
+    "linkOpenError": "No pudimos abrir este enlace.",
     "myPup": "Mi perro",
     "myPupLower": "mi perro",
     "myDog": "Mi perro",

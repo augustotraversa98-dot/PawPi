@@ -9,9 +9,16 @@ let mockDiscover;
 let mockSearch;
 const mockPush = jest.fn();
 const mockBack = jest.fn();
+const mockReplace = jest.fn();
+let mockCanGoBack;
 
 jest.mock("expo-router", () => ({
-  useRouter: () => ({ back: mockBack, push: mockPush }),
+  useRouter: () => ({
+    back: mockBack,
+    push: mockPush,
+    replace: mockReplace,
+    canGoBack: mockCanGoBack,
+  }),
 }));
 jest.mock("react-i18next", () =>
   require("@/i18n/testMock").makeReactI18nextMock(),
@@ -276,4 +283,32 @@ test("Discover profiles with no owner name show no 'by …' line (never a userna
   const { getByText, queryByText } = render(<SearchScreen />);
   expect(getByText("Cooper")).toBeTruthy();
   expect(queryByText(/^by /)).toBeNull();
+});
+
+// Round-2 A: a cold-start pawpi://search deep link has no history — Back must not dead-end.
+test("Back with no history falls back to the Feed tab instead of a dead end", () => {
+  mockBack.mockClear();
+  mockReplace.mockClear();
+  mockCanGoBack = () => false;
+  try {
+    const { getByTestId } = render(<SearchScreen />);
+    fireEvent.press(getByTestId("search-back"));
+    expect(mockBack).not.toHaveBeenCalled();
+    expect(mockReplace).toHaveBeenCalledWith("/(tabs)");
+  } finally {
+    mockCanGoBack = undefined;
+  }
+});
+
+test("result rows and Discover moments are announced as buttons", () => {
+  mockDiscover = {
+    data: {
+      profiles: [{ id: 7, name: "Cooper", breed: "Golden", paws: 1, barks: 0 }],
+      moments: [{ id: 5, pet_id: 9, image_url: "x", pet_name: "Bella" }],
+    },
+    isLoading: false,
+  };
+  const { getByTestId } = render(<SearchScreen />);
+  expect(getByTestId("discover-moment").props.accessibilityRole).toBe("button");
+  expect(getByTestId("discover-profile").props.accessibilityRole).toBe("button");
 });

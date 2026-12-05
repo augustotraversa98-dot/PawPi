@@ -7,6 +7,7 @@
 // never rename them here (index / health / training / services / more).
 //
 //   titleKey  — i18n key for the tab label (t(titleKey))
+//   a11yTitleKey — optional i18n key for the full accessible name when the label is shortened
 //   sf        — SF Symbol (iOS native tabs), unselected state
 //   sfActive  — SF Symbol shown when the tab is selected (iOS 26 scroll-edge tint
 //               applies to it); falls back to `sf` when there's no filled variant
@@ -38,7 +39,11 @@ export const TABS = [
   },
   {
     name: "services",
-    titleKey: "tabs.storesVets",
+    // Short tab-only label ("Stores" / "Tiendas"): "Tiendas y Veterinarias" truncated in the
+    // 11pt bar on 360dp phones and at font scale 1.3 (F-11 / A-04). Screen readers still get
+    // the full "Stores & Vets" name via a11yTitleKey.
+    titleKey: "tabs.storesTab",
+    a11yTitleKey: "tabs.storesVets",
     sf: "stethoscope",
     sfActive: "stethoscope", // no distinct filled variant in SF Symbols
     lucide: Stethoscope,

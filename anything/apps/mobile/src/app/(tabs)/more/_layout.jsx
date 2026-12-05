@@ -1,5 +1,9 @@
 import { Stack } from "expo-router";
 
+// Route-level crash fallback (round-2 A-03): renders inside the root Stack, so besides "Try again"
+// it can offer "Go home" (back through the launch gate) instead of looping on the root boundary.
+export { RouteErrorBoundary as ErrorBoundary } from "@/components/ErrorBoundary";
+
 // Anchor the More stack on its `index` root. Without this, a DEEP push into the tab
 // (e.g. the Feed "Getting started" card pushing straight to `profile-edit`) makes that
 // sub-screen the BASE of the More stack instead of sitting above `index`. Back then
