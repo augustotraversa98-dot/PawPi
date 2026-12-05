@@ -4658,7 +4658,12 @@
     },
     "durationPaceSelector": {
       "durationMin": "Duration (min)",
-      "pace": "Pace"
+      "pace": "Pace",
+      "paceOpt": {
+        "relaxed": "Relaxed",
+        "normal": "Normal",
+        "active": "Active"
+      }
     },
     "feeding": {
       "feedingRoutine": "🍽️ Feeding Routine",

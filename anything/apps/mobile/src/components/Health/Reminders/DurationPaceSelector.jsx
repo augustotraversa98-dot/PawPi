@@ -45,6 +45,7 @@ export default function DurationPaceSelector({
           placeholder="30"
           placeholderTextColor={C.mutedBrown}
           keyboardType="number-pad"
+          accessibilityLabel={t("routinesUi.durationPaceSelector.durationMin")}
           style={{
             backgroundColor: C.sand,
             borderRadius: 12,
@@ -77,11 +78,15 @@ export default function DurationPaceSelector({
             <TouchableOpacity
               accessibilityRole="button"
               key={paceOption}
+              accessibilityRole="radio"
+              accessibilityState={{ selected: pace === paceOption }}
               onPress={() => onPaceChange(paceOption)}
               style={{
                 backgroundColor: pace === paceOption ? C.sage + "20" : C.sand,
                 borderRadius: 8,
                 padding: 8,
+                minHeight: 44,
+                justifyContent: "center",
                 borderWidth: 1,
                 borderColor: pace === paceOption ? C.sage : C.peach,
               }}
@@ -92,10 +97,10 @@ export default function DurationPaceSelector({
                   fontWeight: pace === paceOption ? "700" : "600",
                   color: pace === paceOption ? C.sage : C.warmBrown,
                   textAlign: "center",
-                  textTransform: "capitalize",
                 }}
               >
-                {paceOption}
+                {/* R3-5-07: was the raw value ("relaxed") with textTransform — English in every language. */}
+                {t(`routinesUi.durationPaceSelector.paceOpt.${paceOption}`)}
               </Text>
             </TouchableOpacity>
           ))}

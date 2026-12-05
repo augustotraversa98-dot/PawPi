@@ -55,6 +55,7 @@ const SAME_ON_PURPOSE = {
   "health.feeding.appetiteNormal": "same word (Normal)",
   "walkFeedback.level.normal": "same word (Normal)",
   "walkFeedback.paceOpt.normal": "same word (Normal)",
+  "routinesUi.durationPaceSelector.paceOpt.normal": "same word (Normal)",
   "walkItem.paceNormal": "same word (normal)",
   "health.feeding.finishedNo": "same word (No)",
   "health.feeding.no": "same word (No)",
