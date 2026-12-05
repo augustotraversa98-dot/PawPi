@@ -53,7 +53,9 @@ const ANDROID_LOCAL_SOURCE = {
   type: Calendar.SourceType.LOCAL,
 };
 
-// Calendar permission: "granted" | "denied" | "blocked". "blocked" = the OS will not show its dialog again
+// Calendar permission: "granted" | "denied" | "blocked" | "declined". "declined" = the person chose "Not now" on our own
+// rationale (or dismissed it): they already said no, so callers show no second "permission needed" alert (QA night
+// N-12). "blocked" = the OS will not show its dialog again
 // (`canAskAgain === false`: denied twice on Android, once on iOS) — the rationale's "Allow" could do
 // nothing, so it is skipped and callers offer the phone's settings instead (round-1 E-08).
 export async function getCalendarPermissionState() {
@@ -71,7 +73,7 @@ export async function getCalendarPermissionState() {
           {
             text: translate("permissionAlerts.notNow", "Not now"),
             style: "cancel",
-            onPress: () => resolve("denied"),
+            onPress: () => resolve("declined"),
           },
           {
             text: translate("permissionAlerts.allowCalendar", "Allow calendar access"),
@@ -87,7 +89,7 @@ export async function getCalendarPermissionState() {
           },
         ],
         // Android: dismissing the dialog (Back / tap outside) must not leave the caller waiting forever.
-        { cancelable: true, onDismiss: () => resolve("denied") },
+        { cancelable: true, onDismiss: () => resolve("declined") },
       );
     });
   } catch (error) {
@@ -103,6 +105,7 @@ export async function requestCalendarPermission() {
 
 // "Permission needed" alert; when the OS will not ask again it offers the phone's settings.
 export function alertCalendarPermissionNeeded(state, body) {
+  if (state === "declined") return; // they just chose "Not now": no second alert
   const blocked = state === "blocked";
   Alert.alert(
     translate("permissionAlerts.permissionNeededTitle", "Permission needed"),
@@ -447,9 +450,9 @@ export async function addVetAppointmentToCalendar(
     const permission = await getCalendarPermissionState();
     if (permission !== "granted") {
       // `blocked`: the OS will not ask again — the caller offers the phone's settings.
-      return permission === "blocked"
-        ? { success: false, error: "permission_denied", blocked: true }
-        : { success: false, error: "permission_denied" };
+      if (permission === "blocked") return { success: false, error: "permission_denied", blocked: true };
+      if (permission === "declined") return { success: false, error: "permission_denied", declined: true };
+      return { success: false, error: "permission_denied" };
     }
 
     const calendarId = await getOrCreatePawPiCalendar(VET_CALENDAR);
@@ -576,13 +579,14 @@ const EVENT_CALENDAR = {
 export async function addSurfaceEventToCalendar(calendar, details, existingEventId) {
   try {
     // `blocked`: the OS will not ask again, so the caller offers the phone's settings (R2-F-14).
+    // `declined`: they chose "Not now" on our own prompt, so the caller shows no second alert (N-12).
     const permission = existingEventId
       ? ((await isCalendarAvailable()) ? "granted" : "denied")
       : await getCalendarPermissionState();
     if (permission !== "granted") {
-      return permission === "blocked"
-        ? { success: false, error: "permission_denied", blocked: true }
-        : { success: false, error: "permission_denied" };
+      if (permission === "blocked") return { success: false, error: "permission_denied", blocked: true };
+      if (permission === "declined") return { success: false, error: "permission_denied", declined: true };
+      return { success: false, error: "permission_denied" };
     }
 
     const calendarId = await getOrCreatePawPiCalendar(calendar);

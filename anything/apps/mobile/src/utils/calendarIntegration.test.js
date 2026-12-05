@@ -123,15 +123,27 @@ describe("addWalksToCalendar (Add to calendar on a walk routine card)", () => {
     expect(Alert.alert.mock.calls.at(-1)[1]).toBe("1 walk block added to your calendar.");
   });
 
-  it("asks once and shows one 'permission needed' alert when the owner says Not now", async () => {
+  it("asks once and shows nothing more when the owner says Not now (QA night N-12)", async () => {
     Calendar.getCalendarPermissionsAsync.mockResolvedValue({ status: "denied" });
     Alert.alert.mockImplementation((_t, _m, buttons) => {
       buttons?.find((b) => b.text === "Not now")?.onPress?.();
     });
     expect(await addWalksToCalendar(WALKS, "Rex")).toBe(0);
     expect(Calendar.createEventAsync).not.toHaveBeenCalled();
-    // rationale + "Permission needed" — not 2 per walk.
+    // Only the rationale: no "Permission needed" after they chose Not now, and never one per walk.
+    expect(Alert.alert).toHaveBeenCalledTimes(1);
+    expect(Alert.alert.mock.calls[0][0]).toBe("Calendar access");
+  });
+
+  it("still explains once when the system dialog itself is denied", async () => {
+    Calendar.getCalendarPermissionsAsync.mockResolvedValue({ status: "denied" });
+    Calendar.requestCalendarPermissionsAsync.mockResolvedValue({ status: "denied" });
+    Alert.alert.mockImplementation((_t, _m, buttons) => {
+      buttons?.find((b) => b.text === "Allow calendar access")?.onPress?.();
+    });
+    expect(await addWalksToCalendar(WALKS, "Rex")).toBe(0);
     expect(Alert.alert).toHaveBeenCalledTimes(2);
+    expect(Alert.alert.mock.calls[1][0]).toBe("Permission needed");
   });
 
   it("shows the friendly failure alert (no raw error) when the native write throws", async () => {
@@ -306,6 +318,20 @@ describe("2.80 surface wrappers", () => {
     });
     const r = await addBookingToCalendar(BOOKING, "Rex");
     expect(r).toEqual({ success: false, error: "permission_denied" });
+    expect(Calendar.createEventAsync).not.toHaveBeenCalled();
+  });
+
+  it("Not now on the prompt: no event, and the result says the person declined (callers stay quiet)", async () => {
+    Calendar.getCalendarPermissionsAsync.mockResolvedValue({ status: "denied" });
+    Alert.alert.mockImplementation((_t, _m, buttons) => {
+      buttons?.find((b) => b.text === "Not now")?.onPress?.();
+    });
+    expect(await addEventToCalendar(EVENT)).toEqual({ success: false, error: "permission_denied", declined: true });
+    expect(await addVetAppointmentToCalendar(APPT, "Rex")).toEqual({
+      success: false,
+      error: "permission_denied",
+      declined: true,
+    });
     expect(Calendar.createEventAsync).not.toHaveBeenCalled();
   });
 
