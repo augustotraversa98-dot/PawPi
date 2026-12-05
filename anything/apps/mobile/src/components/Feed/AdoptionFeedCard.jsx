@@ -10,13 +10,15 @@ import { breedLabel } from "@/data/dogBreeds";
 // Stored values are enums ("male", "large"): show them in the app language, never raw.
 const enumLabel = (t, group, value) => (value ? t(`adoption.${group}.${value}`, { defaultValue: value }) : null);
 
-function ageLabel(years, months) {
+// "2 años 3 meses" / "2 yrs 3 mo" in the app language (same keys as the adoption listing); "2y 3m" was
+// English shorthand in Spanish too (R2-G-25). Unknown age → nothing.
+function ageLabel(t, years, months) {
   const y = years || 0;
   const m = months || 0;
   if (!y && !m) return null;
   const parts = [];
-  if (y) parts.push(`${y}y`);
-  if (m) parts.push(`${m}m`);
+  if (y) parts.push(t("adoption.listing.ageYears", { count: y }));
+  if (m) parts.push(t("adoption.listing.ageMonths", { count: m }));
   return parts.join(" ");
 }
 
@@ -35,7 +37,7 @@ export const AdoptionFeedCard = memo(function AdoptionFeedCard({ listing, onPres
   const photo = Array.isArray(listing.photo_urls) ? listing.photo_urls[0] : null;
   const meta = [
     breedLabel(t, listing.breed),
-    ageLabel(listing.age_years, listing.age_months),
+    ageLabel(t, listing.age_years, listing.age_months),
     enumLabel(t, "gender", listing.gender),
     enumLabel(t, "size", listing.size),
   ]
