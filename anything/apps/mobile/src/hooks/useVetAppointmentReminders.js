@@ -2,6 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useCurrentPet } from "./usePetProfile";
 import { canDoOnPet } from "@/utils/petPermissions";
 import { combineDateAndTime } from "@/utils/calendarFormat";
+import { translate } from "@/utils/appAlert";
 
 // Postgres hands back `appointment_date` as a date/ISO string and `appointment_time` as "HH:MM" or
 // "HH:MM:SS"; combineDateAndTime reads both shapes in LOCAL time (the old `${date}T${time}:00`
@@ -37,7 +38,8 @@ export function appointmentToReminder(apt) {
     ownerUserId: apt.owner_user_id,
     type: "vet_appointment",
     title: apt.title,
-    description: apt.clinic || "Veterinary appointment",
+    // No clinic → a translated label, not hardcoded English (R2-E-16).
+    description: apt.clinic || translate("generatedUi.vetAppointment.defaultClinic", "Vet visit"),
     scheduledAt: triggerDate.toISOString(),
     nextTriggerAt: triggerDate.toISOString(),
     appointmentDateTime: aptDate.toISOString(),
