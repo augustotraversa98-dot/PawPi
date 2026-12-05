@@ -656,3 +656,32 @@ test("the reason chips are gone and reason_for_visit is no longer sent", async (
   await waitFor(() => expect(mockMutateAsync).toHaveBeenCalledTimes(1));
   expect(mockMutateAsync.mock.calls[0][0].reason_for_visit).toBeUndefined();
 });
+
+// F-17 discard guard (shared KeyboardSafeFormModal isDirty): Back with a picked date asks first.
+test("Back on an untouched booking closes at once; with a picked date it asks before discarding", () => {
+  const { Modal } = require("react-native");
+  mockCurrentPet = { id: 7, name: "Rex" };
+  const onClose = jest.fn();
+  const view = render(
+    <BookingFormModal
+      visible
+      onClose={onClose}
+      provider={{ id: 3, name: "Sunny Sitters" }}
+      locations={[]}
+      services={[]}
+      capability="sitter"
+    />,
+  );
+  const back = () => view.UNSAFE_getAllByType(Modal)[0].props.onRequestClose();
+  back();
+  expect(Alert.alert).not.toHaveBeenCalled();
+  expect(onClose).toHaveBeenCalledTimes(1);
+
+  fireEvent.press(view.getByTestId("booking-date"));
+  back();
+  expect(onClose).toHaveBeenCalledTimes(1);
+  const [title, , buttons] = Alert.alert.mock.calls.at(-1);
+  expect(title).toBe("leftoverUi.discardTitle");
+  buttons.find((b) => b.style === "destructive").onPress();
+  expect(onClose).toHaveBeenCalledTimes(2);
+});
