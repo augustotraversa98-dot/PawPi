@@ -25,6 +25,7 @@ import {
 } from "@/constants/theme";
 import { PawMark, PressableScale } from "@/components/ui";
 import KeyboardAwareScrollView from "@/components/KeyboardAwareScrollView";
+import { alertPermissionRefused } from "@/utils/permissionAlert";
 
 // Celebratory treatment for the daily "lucky" user. Shown above the capture
 // buttons ONLY when the server says they're eligible today. Pure presentation —
@@ -204,10 +205,13 @@ export const PostComposerModal = memo(function PostComposerModal({
   const takePhoto = useCallback(async () => {
     const perm = await ImagePicker.requestCameraPermissionsAsync();
     if (!perm.granted) {
-      Alert.alert(
-        i18nT("postComposer.cameraDeniedTitle"),
-        i18nT("postComposer.cameraDeniedBody"),
-      );
+      // Once Android stops showing the system prompt, Settings is the only way back (QA night N-28).
+      alertPermissionRefused(perm, {
+        title: i18nT("postComposer.cameraDeniedTitle"),
+        body: i18nT("postComposer.cameraDeniedBody"),
+        cancelLabel: i18nT("common.cancel"),
+        settingsLabel: i18nT("common.openSettings"),
+      });
       return;
     }
     const result = await launchCamera({
@@ -226,10 +230,13 @@ export const PostComposerModal = memo(function PostComposerModal({
   const takeVideo = useCallback(async () => {
     const perm = await ImagePicker.requestCameraPermissionsAsync();
     if (!perm.granted) {
-      Alert.alert(
-        i18nT("postComposer.cameraDeniedTitle"),
-        i18nT("postComposer.cameraDeniedVideoBody"),
-      );
+      // Once Android stops showing the system prompt, Settings is the only way back (QA night N-28).
+      alertPermissionRefused(perm, {
+        title: i18nT("postComposer.cameraDeniedTitle"),
+        body: i18nT("postComposer.cameraDeniedVideoBody"),
+        cancelLabel: i18nT("common.cancel"),
+        settingsLabel: i18nT("common.openSettings"),
+      });
       return;
     }
     const result = await launchCamera({
