@@ -8,13 +8,13 @@ import { Alert, Linking } from "react-native";
 import * as ImagePicker from "expo-image-picker";
 
 jest.mock("lucide-react-native", () => new Proxy({}, { get: () => () => null }));
+jest.mock("react-native-safe-area-context", () => ({ useSafeAreaInsets: () => ({ top: 24, bottom: 48, left: 0, right: 0 }) }));
 jest.mock("react-i18next", () => require("@/i18n/testMock").makeReactI18nextMock("es"));
 jest.mock("expo-image-picker", () => ({
   requestCameraPermissionsAsync: jest.fn(),
   requestMediaLibraryPermissionsAsync: jest.fn(),
   launchCameraAsync: jest.fn(async () => ({ canceled: true })),
   launchImageLibraryAsync: jest.fn(async () => ({ canceled: true })),
-  MediaTypeOptions: { Images: "Images" },
 }));
 jest.mock("@/utils/useUpload", () => ({ __esModule: true, default: () => [jest.fn(), { loading: false }] }));
 jest.mock("@/hooks/usePetProfile", () => ({ useCurrentPet: () => ({ data: { id: 7, name: "Mango" } }) }));

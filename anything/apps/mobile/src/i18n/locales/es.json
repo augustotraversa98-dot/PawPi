@@ -2701,7 +2701,8 @@
     "searchPlaceholder": "Buscá por nombre o @usuario",
     "notesLabel": "Notas para los invitados (opcional)",
     "notesPlaceholder": "Traé agua, solo perros amigables...",
-    "createButton": "Crear paseo"
+    "createButton": "Crear paseo",
+    "pastTime": "Elegí un horario posterior a ahora."
   },
   "pets": {
     "myDogs": "Mis perros",
@@ -3137,7 +3138,9 @@
         "walkInProgressTitle": "Paseo en progreso",
         "walkInProgressBody": "¿Seguro que querés cancelar este paseo? Se perderá el progreso.",
         "keepWalking": "Seguir caminando",
-        "cancelWalk": "Cancelar paseo"
+        "cancelWalk": "Cancelar paseo",
+        "tooShortTitle": "El paseo recién empieza",
+        "tooShortBody": "El paseo todavía es demasiado corto para guardarlo. Seguí caminando o cancelalo."
       }
     },
     "weight": {
@@ -3629,7 +3632,9 @@
     "walkDeleted": "Caminata eliminada",
     "couldNotDelete": "No se pudo eliminar. Probá de nuevo.",
     "couldNotDeleteRoutine": "No se pudo eliminar la rutina. Probá de nuevo.",
-    "walkName": "Caminata"
+    "walkName": "Caminata",
+    "morningWalk": "Caminata de la mañana",
+    "eveningWalk": "Caminata de la tarde"
   },
   "profileEdit": {
     "title": "Editar perfil",
@@ -4450,7 +4455,14 @@
     "monitorHint": "Según tus registros, puede valer la pena monitorear si continúa.",
     "save": "Guardar paseo",
     "saving": "Guardando paseo...",
-    "saveError": "No se pudo guardar el paseo. Intentá de nuevo."
+    "saveError": "No se pudo guardar el paseo. Intentá de nuevo.",
+    "discardTitle": "¿Descartar este paseo?",
+    "discardBody": "No se guardará en el historial de paseos.",
+    "keepWalk": "Conservarlo",
+    "discardWalk": "Descartar paseo",
+    "noteNormalWalk": "Paseo normal",
+    "noteLimping": "Se observó cojera o rigidez",
+    "noteUnusual": "Se notó un comportamiento inusual"
   },
   "messagesScreen": {
     "all": "Todos",
@@ -4971,7 +4983,8 @@
       "startWalk": "Empezar paseo",
       "logManually": "Registrar a mano",
       "snooze": "Posponer",
-      "summary": "{{name}} · {{minutes}} min · {{pace}}"
+      "summary": "{{name}} · {{minutes}} min · {{pace}}",
+      "timeSensitive": "URGENTE"
     },
     "walkerLiveMap": {
       "start": "Inicio",

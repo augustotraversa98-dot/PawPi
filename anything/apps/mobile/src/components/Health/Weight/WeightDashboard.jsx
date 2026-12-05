@@ -526,6 +526,7 @@ export default function WeightDashboard() {
 
             {/* Weight Trend Chart Placeholder */}
             <TouchableOpacity
+              accessibilityRole="button"
               onPress={handleOpenModal}
               style={{
                 backgroundColor: C.sand,
@@ -641,6 +642,7 @@ export default function WeightDashboard() {
               {t("trackers.weight.emptyBody")}
             </Text>
             <TouchableOpacity
+              accessibilityRole="button"
               onPress={handleOpenModal}
               style={{
                 backgroundColor: C.coral,
