@@ -71,6 +71,7 @@ import { readTelemetryEnabled, setTelemetryEnabled } from "@/telemetry/telemetry
 import { markExpectedNavigation } from "@/telemetry/navExpect";
 import { clearAccountStorage } from "@/utils/accountStorage";
 import DeleteAccountModal from "@/components/Settings/DeleteAccountModal";
+import AccountIdentityRows from "@/components/Settings/AccountIdentityRows";
 import { loadDeleteAccountContext, accountDeletionRequest } from "@/utils/deleteAccountContext";
 import { goBackOr } from "@/utils/navigationBack";
 
@@ -1043,6 +1044,8 @@ export default function AppSettings({ mode = "petOwner" }) {
 {t("settings.accountSection")}
         </Text>
         <SectionCard>
+          {/* Which email this phone is signed in with, and Change password (an emailed reset link). */}
+          <AccountIdentityRows />
           <TouchableOpacity
             testID="delete-account"
             accessibilityRole="button"
