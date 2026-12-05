@@ -9,8 +9,9 @@ import { computeKeyboardOverlap } from "@/utils/keyboardLayout";
  * - `keyboardVisible`: true from keyboardWillShow until keyboardWillHide (iOS) / DidShow..DidHide
  *   (Android).
  * - `keyboardOverlap`: points of the WINDOW the keyboard covers, to pad the bottom of a full-window
- *   container by. 0 on Android: the window itself resizes there (adjustResize), padding as well
- *   would lift the layout twice.
+ *   container by. Always 0 on Android, where it cannot be known from the window alone: an older
+ *   phone resizes the window (adjustResize), an edge-to-edge app (targetSdk 35+) is not resized.
+ *   Android layouts use `keyboardScreenY` with their own frame instead (computeFrameKeyboardOverlap).
  *
  * iOS also listens to keyboardWillChangeFrame: the keyboard height changes while it is up (the
  * predictive bar toggling, switching between the EN and ES keyboards, an emoji keyboard) and
@@ -80,5 +81,8 @@ export default function useKeyboardMetrics() {
       Platform.OS === "ios" && state.visible
         ? computeKeyboardOverlap(windowHeight, state.screenY)
         : 0,
+    // The keyboard's top edge while it is up (null otherwise). Android layouts that are not resized
+    // for the keyboard (edge-to-edge) compare it with their own frame: computeFrameKeyboardOverlap.
+    keyboardScreenY: state.visible ? state.screenY : null,
   };
 }
