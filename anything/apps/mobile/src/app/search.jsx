@@ -30,6 +30,7 @@ import { COLORS } from "@/constants/colors";
 import { PawMark } from "@/components/ui";
 import { useDiscover } from "@/hooks/useDiscover";
 import { useSearch, useDebouncedValue } from "@/hooks/useSearch";
+import { goBackOr } from "@/utils/navigationBack";
 
 // Route-level crash fallback (round-2 A-03): renders inside the root Stack, so besides "Try again"
 // it can offer "Go home" (back through the launch gate) instead of looping on the root boundary.
@@ -92,7 +93,9 @@ export default function SearchScreen() {
             testID="search-back"
             accessibilityRole="button"
             accessibilityLabel={t("common.back")}
-            onPress={() => router.back()}
+            hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
+            // A cold-start pawpi://search link has no history: fall back to the Feed tab.
+            onPress={() => goBackOr(router, "/(tabs)")}
           >
             <ChevronLeft size={24} color={COLORS.mutedBrown} />
           </TouchableOpacity>
@@ -460,6 +463,7 @@ function Discover({ t, data, isLoading, onOpenPet, onOpenMoment }) {
               <TouchableOpacity
                 key={`moment-${m.id}`}
                 testID="discover-moment"
+                accessibilityRole="button"
                 onPress={() => onOpenMoment(m)}
                 style={{
                   width: 200,
@@ -582,6 +586,7 @@ function ResultRow({
   return (
     <Wrapper
       testID={testID}
+      accessibilityRole={onPress ? "button" : undefined}
       onPress={onPress}
       style={{
         marginHorizontal: 16,
