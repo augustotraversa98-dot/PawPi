@@ -15,6 +15,7 @@ import { View, Text, ScrollView, Pressable, useWindowDimensions } from "react-na
 import { Image } from "expo-image";
 import { FEED_IMAGE_PROPS } from "@/utils/feedImageProps";
 import { useTranslation } from "react-i18next";
+import { memberDisplayName } from "@/utils/sharingLabels";
 import { PawPrint, MessageCircle } from "lucide-react-native";
 import { COLORS, TAG_COLORS } from "@/constants/theme";
 import { formatRelativeTime } from "@/utils/relativeTime";
@@ -163,7 +164,7 @@ export function DayCard({ dayCard, likedByPostId, streak = 0, onOpenDetail }) {
         testID="day-card-open"
       >
         <Text testID="day-card-author" style={styles.author}>
-          {t("dayCard.postedBy", { name: current.author?.username || t("dayCard.someone") })}
+          {t("dayCard.postedBy", { name: memberDisplayName(t, current.author?.username) || t("dayCard.someone") })}
         </Text>
         {current.caption ? <Text style={styles.caption}>{current.caption}</Text> : null}
 
