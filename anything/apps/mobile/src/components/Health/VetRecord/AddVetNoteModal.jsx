@@ -9,6 +9,7 @@ import {
   Alert,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { usePageSheetTopInset } from "@/hooks/useSheetInsets";
 import { useTranslation } from "react-i18next";
 import { X, Plus } from "lucide-react-native";
 import { COLORS, TYPE, RADIUS, SPACING, MATERIALS } from "@/constants/theme";
@@ -24,6 +25,8 @@ import { friendlyErrorMessage } from "@/utils/appAlert";
 export function AddVetNoteModal({ visible, onClose, petId, onSaved }) {
   const { t } = useTranslation();
   const insets = useSafeAreaInsets();
+  // iOS pageSheets already start below the status bar; only Android (full-screen, edge-to-edge) needs it.
+  const sheetTop = usePageSheetTopInset();
   const [noteDate, setNoteDate] = useState(getLocalPostDateString());
   const [note, setNote] = useState("");
   const [saving, setSaving] = useState(false);
@@ -91,7 +94,7 @@ export function AddVetNoteModal({ visible, onClose, petId, onSaved }) {
       <View style={{ flex: 1, backgroundColor: COLORS.cream }}>
         <View
           style={{
-            paddingTop: insets.top + 6,
+            paddingTop: sheetTop + 6,
             paddingHorizontal: 20,
             paddingBottom: 14,
             backgroundColor: MATERIALS.surface,

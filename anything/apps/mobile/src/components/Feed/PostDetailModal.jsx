@@ -11,6 +11,7 @@ import {
   Alert,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { usePageSheetTopInset } from "@/hooks/useSheetInsets";
 import { useTranslation } from "react-i18next";
 import { ownerDisplayName } from "@/utils/ownerDisplayName";
 import { PawPrint, Megaphone, Trash2, X, Pencil } from "lucide-react-native";
@@ -51,6 +52,8 @@ export const PostDetailModal = memo(function PostDetailModal({
   streak = 0,
 }) {
   const insets = useSafeAreaInsets();
+  // iOS pageSheets already start below the status bar; only Android (full-screen, edge-to-edge) needs it.
+  const sheetTop = usePageSheetTopInset();
   const { t } = useTranslation();
   // Live window width (not read once at load: on Android it can be stale, and it changes on rotate / split screen / foldables).
   const { width: SCREEN_W } = useWindowDimensions();
@@ -174,7 +177,7 @@ export const PostDetailModal = memo(function PostDetailModal({
         {/* Header */}
         <View
           style={{
-            paddingTop: insets.top + 6,
+            paddingTop: sheetTop + 6,
             paddingHorizontal: 20,
             paddingBottom: 14,
             backgroundColor: COLORS.card,

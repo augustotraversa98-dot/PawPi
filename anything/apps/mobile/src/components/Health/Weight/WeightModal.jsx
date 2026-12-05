@@ -24,7 +24,7 @@ import {
   History,
   Trash2,
 } from "lucide-react-native";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { usePageSheetTopInset } from "@/hooks/useSheetInsets";
 import { useCurrentPet } from "@/hooks/usePetProfile";
 import { useQueryClient, useQuery } from "@tanstack/react-query";
 import { invalidateHealthGraph } from "@/hooks/useHealthReinforcement";
@@ -76,7 +76,8 @@ const getBodyShapeLabel = (key, t) => {
 
 export default function WeightModal({ visible, onClose }) {
   const { t } = useTranslation();
-  const insets = useSafeAreaInsets();
+  // iOS pageSheets already start below the status bar; only Android (full-screen, edge-to-edge) needs it.
+  const sheetTop = usePageSheetTopInset();
   const { data: currentPet } = useCurrentPet();
   // Log in the pet's own unit (set at onboarding); metric unless the device locale is US.
   const weightUnit = normalizeWeightUnit(currentPet?.weight_unit) || defaultWeightUnit();
@@ -246,7 +247,7 @@ export default function WeightModal({ visible, onClose }) {
           style={{
             flex: 1,
             backgroundColor: C.cream,
-            paddingTop: insets.top,
+            paddingTop: sheetTop,
           }}
         >
           {/* Header */}
