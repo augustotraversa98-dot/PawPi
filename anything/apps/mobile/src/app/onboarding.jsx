@@ -30,7 +30,7 @@ import { formatPetAge, getDisplayAgeParts } from "@/utils/petAge";
 import useUser from "@/utils/auth/useUser";
 import useUpload from "@/utils/useUpload";
 import { useQueryClient } from "@tanstack/react-query";
-import { getLocalPostDateString } from "@/utils/dateUtils";
+import { getLocalPostDateString, normalizePostDate } from "@/utils/dateUtils";
 import { friendlyErrorMessage } from "@/utils/appAlert";
 import { postOnboardingWelcome } from "@/utils/onboardingWelcome";
 import useHandleAvailability, { canSaveHandle } from "@/hooks/useHandleAvailability";
@@ -553,7 +553,7 @@ function OnboardingScreen() {
           const checkData = await checkResponse.json();
           const existingDailyPost = checkData.posts?.find(
             (p) =>
-              p.pet_id === pet.id && p.is_daily_update && p.post_date === today,
+              p.pet_id === pet.id && p.is_daily_update && normalizePostDate(p.post_date) === today,
           );
 
           if (existingDailyPost) {

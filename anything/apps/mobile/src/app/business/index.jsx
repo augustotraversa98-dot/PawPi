@@ -347,22 +347,26 @@ export default function BusinessHome() {
 
   // Today's active bookings (requested/confirmed) + the next one up, from the same read the
   // Bookings agenda uses. Declined/cancelled/completed and past dates are excluded.
+  // appointment_date is a DATE column: the API sends it as "2026-08-12T00:00:00.000Z" (the driver's
+  // UTC-midnight Date), so compare its first 10 characters, never the whole string (an exact
+  // `=== today` never matched and the Today count always read 0).
   const { todayBookingCount, nextBooking } = useMemo(() => {
     const today = toCanonicalDate(new Date());
+    const dayOf = (b) => b.appointment_date.slice(0, 10);
     const upcoming = bookings
       .filter(
         (b) =>
           (b.booking_status === "requested" || b.booking_status === "confirmed") &&
           typeof b.appointment_date === "string" &&
-          b.appointment_date >= today,
+          dayOf(b) >= today,
       )
       .sort((a, b) => {
-        const ka = `${a.appointment_date}T${a.appointment_time || "00:00"}`;
-        const kb = `${b.appointment_date}T${b.appointment_time || "00:00"}`;
+        const ka = `${dayOf(a)}T${a.appointment_time || "00:00"}`;
+        const kb = `${dayOf(b)}T${b.appointment_time || "00:00"}`;
         return ka < kb ? -1 : ka > kb ? 1 : 0;
       });
     return {
-      todayBookingCount: upcoming.filter((b) => b.appointment_date === today).length,
+      todayBookingCount: upcoming.filter((b) => dayOf(b) === today).length,
       nextBooking: upcoming[0] ?? null,
     };
   }, [bookings]);

@@ -223,11 +223,12 @@ export default function BusinessBookings() {
         (b) =>
           (b.booking_status === "requested" || b.booking_status === "confirmed") &&
           typeof b.appointment_date === "string" &&
-          b.appointment_date >= today,
+          // A DATE arrives as "YYYY-MM-DDT00:00:00.000Z": compare the day part only.
+          b.appointment_date.slice(0, 10) >= today,
       )
       .sort((a, b) => {
-        const ka = `${a.appointment_date}T${a.appointment_time || "00:00"}`;
-        const kb = `${b.appointment_date}T${b.appointment_time || "00:00"}`;
+        const ka = `${a.appointment_date.slice(0, 10)}T${a.appointment_time || "00:00"}`;
+        const kb = `${b.appointment_date.slice(0, 10)}T${b.appointment_time || "00:00"}`;
         return ka < kb ? -1 : ka > kb ? 1 : Number(a.id) - Number(b.id);
       });
   }, [bookings]);

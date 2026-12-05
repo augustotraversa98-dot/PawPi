@@ -403,3 +403,19 @@ test("no card without invitations, and a business that is not a vet is not asked
   expect(mockRefreshable.props.refetch).not.toContain(mockShareOffersState.refetch);
 });
 
+
+// R4-3-01: the API sends a DATE column as the driver's UTC-midnight Date ("2026-08-12T00:00:00.000Z"),
+// not "2026-08-12". The Today count compared the whole string and always read 0.
+test("Today at a glance counts today's bookings when the API sends appointment_date as an ISO timestamp", () => {
+  mockProvidersState.data = [{ id: 5, name: "Happy Paws", slug: "happy" }];
+  mockUnreadState.data = 0;
+  mockBookingsState.data = [
+    { id: 1, appointment_date: "2026-08-12T00:00:00.000Z", appointment_time: "15:00:00", booking_status: "confirmed", service_name: "Grooming", pet_name: "Rex" },
+    { id: 2, appointment_date: "2026-08-12T00:00:00.000Z", appointment_time: "09:30:00", booking_status: "requested", service_name: "Checkup", pet_name: "Milo" },
+    { id: 3, appointment_date: "2026-08-13T00:00:00.000Z", appointment_time: "08:00:00", booking_status: "requested", service_name: "Nails", pet_name: "Zoe" },
+    { id: 5, appointment_date: "2026-08-11T00:00:00.000Z", appointment_time: "23:00:00", booking_status: "confirmed", service_name: "Old", pet_name: "P" },
+  ];
+  const { getByText } = render(<BusinessHome />);
+  expect(getByText("2")).toBeTruthy();
+  expect(getByText("Next up: T:09:30:00 · Checkup")).toBeTruthy();
+});
