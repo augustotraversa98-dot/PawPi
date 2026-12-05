@@ -200,8 +200,22 @@ function DriverShareBar({ providerId, tripId, enRoute }) {
   const [sharing, setSharing] = useState(false);
   const [denied, setDenied] = useState(false);
   const timer = useRef(null);
+  // A start is async (permission prompt + first fix). Without these, a second tap during the prompt, a Stop
+  // pressed before the first fix, or leaving the screen meanwhile each left an 8 s GPS interval running that
+  // nothing could clear any more (night3 R3-3-03).
+  const run = useRef(0);
+  const starting = useRef(false);
+  const alive = useRef(true);
+  useEffect(
+    () => () => {
+      alive.current = false;
+      run.current += 1;
+    },
+    [],
+  );
 
   const stop = () => {
+    run.current += 1;
     setSharing(false);
     if (timer.current) {
       clearInterval(timer.current);
@@ -223,15 +237,26 @@ function DriverShareBar({ providerId, tripId, enRoute }) {
   };
 
   const start = async () => {
-    const { status } = await Location.requestForegroundPermissionsAsync();
-    if (status !== "granted") {
-      setDenied(true);
-      return;
+    if (starting.current || timer.current) return;
+    starting.current = true;
+    const runId = ++run.current;
+    const current = () => alive.current && run.current === runId;
+    try {
+      const { status } = await Location.requestForegroundPermissionsAsync();
+      if (!current()) return;
+      if (status !== "granted") {
+        setDenied(true);
+        return;
+      }
+      setDenied(false);
+      setSharing(true);
+      await pushOnce();
+      if (!current()) return;
+      if (timer.current) clearInterval(timer.current);
+      timer.current = setInterval(pushOnce, 8000);
+    } finally {
+      starting.current = false;
     }
-    setDenied(false);
-    setSharing(true);
-    await pushOnce();
-    timer.current = setInterval(pushOnce, 8000);
   };
 
   // Stop automatically once the trip is no longer en_route, and clean up on unmount.
