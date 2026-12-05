@@ -586,6 +586,7 @@ function BookTrainingModal({ provider, petId, onClose }) {
             <>
               <FieldLabel style={{ marginTop: SPACING.lg }}>{t("training.titleLabel")}</FieldLabel>
               <TextInput
+                accessibilityLabel={t("training.titleLabel")}
                 value={title}
                 onChangeText={setTitle}
                 placeholder={
@@ -600,6 +601,7 @@ function BookTrainingModal({ provider, petId, onClose }) {
                 <>
                   <FieldLabel style={{ marginTop: SPACING.lg }}>{t("training.numberOfSessions")}</FieldLabel>
                   <TextInput
+                    accessibilityLabel={t("training.numberOfSessions")}
                     value={totalSessions}
                     onChangeText={setTotalSessions}
                     keyboardType="number-pad"

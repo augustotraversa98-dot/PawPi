@@ -166,6 +166,18 @@ describe.each(["en", "es"])("vet business onboarding (%s)", (lang) => {
     expect(screen.queryByText(/Upload failed: 500/)).toBeNull();
   });
 
+  // R6-3-05: a file over the 25 MB cap is refused before the upload, with a "too big" message (not a generic failure).
+  test("a price list over 25 MB says it is too big, in the app language", async () => {
+    mockPickDocument.mockResolvedValue({ assets: [{ uri: "file://big.pdf", name: "precios.pdf", mimeType: "application/pdf", size: 40e6 }] });
+    mockUpload.mockResolvedValue({ error: "Upload failed: File too large.", tooLarge: true });
+    const screen = render(<VetBusinessAccessScreen />);
+    await act(async () => {
+      fireEvent.press(screen.getByText(T().uploadPriceHint));
+    });
+    expect(await screen.findByText(T().fileTooLarge)).toBeTruthy();
+    expect(screen.queryByText(T().uploadFailed)).toBeNull();
+  });
+
   test("buttons and checkboxes are named for screen readers", async () => {
     mockCreate.mockResolvedValue({ id: 7, name: "Patitas" });
     mockEnrich.mockResolvedValue({ draft: { services: [{ name: "Consulta", price: "50" }] } });

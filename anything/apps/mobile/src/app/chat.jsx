@@ -337,6 +337,7 @@ export default function ChatScreen() {
           </PressableScale>
 
           <TextInput
+            accessibilityLabel={t("screensUi.chat.sendAMessage")}
             style={[
               TYPE.body,
               {

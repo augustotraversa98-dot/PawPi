@@ -120,6 +120,7 @@ export default function ForumComposeScreen() {
 
         <Text style={styles.label}>{t("forum.titleLabel")}</Text>
         <TextInput
+          accessibilityLabel={t("forum.titleLabel")}
           testID="compose-title"
           value={title}
           onChangeText={setTitle}
@@ -133,6 +134,7 @@ export default function ForumComposeScreen() {
 
         <Text style={[styles.label, { marginTop: SPACING.lg }]}>{t("forum.detailsLabel")}</Text>
         <TextInput
+          accessibilityLabel={t("forum.detailsLabel")}
           testID="compose-body"
           ref={bodyRef}
           value={body}

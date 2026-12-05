@@ -138,6 +138,7 @@ function EventCreateContent() {
 
       <KeyboardAwareScrollView contentContainerStyle={{ padding: SPACING.lg, paddingBottom: 60 }}>
         <TextInput
+          accessibilityLabel={t("events.titlePlaceholder")}
           testID="event-title"
           value={title}
           onChangeText={setTitle}
@@ -146,6 +147,7 @@ function EventCreateContent() {
           style={inputStyle}
         />
         <TextInput
+          accessibilityLabel={t("events.descPlaceholder")}
           testID="event-description"
           value={description}
           onChangeText={setDescription}
@@ -172,6 +174,7 @@ function EventCreateContent() {
         </View>
 
         <TextInput
+          accessibilityLabel={t("events.capacity")}
           testID="event-capacity"
           value={capacity}
           onChangeText={setCapacity}

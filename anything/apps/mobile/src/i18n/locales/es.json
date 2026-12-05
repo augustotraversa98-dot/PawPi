@@ -106,6 +106,7 @@
     "goHome": "Ir al inicio"
   },
   "common": {
+    "shareFailed": "No se pudo compartir. Probá de nuevo.",
     "invalidAmount": "Ingresá un importe válido (por ejemplo, 12,50 o 1.250,00)",
     "invalidWeight": "Ingresá un peso válido, de hasta {{max}} {{unit}} (p. ej., 12,5).",
     "invalidDistance": "Ingresá una distancia válida, de hasta {{max}} (p. ej., 2,5).",
@@ -675,6 +676,7 @@
       "hintCare": "Registrá cualquier acción de cuidado para completar este segmento.",
       "progress": "{{done}} de 3",
       "a11y": "Anillo de cuidado de {{name}}, {{done}} de 3 completados",
+      "a11yGeneric": "Anillo de cuidado de hoy, {{done}} de 3 completados",
       "streakChip": "🔥 {{count}}",
       "streakSafe": "La racha de {{name}} está a salvo — 🔥 {{count}}",
       "streakRepairCta": "Recuperá tu racha",
@@ -2525,6 +2527,7 @@
     "optOut": "No me mandes estos mensajes"
   },
   "dayCard": {
+    "slideA11y": "Foto {{index}} de {{total}} de {{name}}",
     "postedBy": "Publicado por {{name}}",
     "authors": "{{count}} cuidadores compartieron hoy 🐾",
     "someone": "alguien"
@@ -2670,6 +2673,11 @@
     "emptyBody": "Sé el primero en compartir el momento de hoy.",
     "loadingPosts": "Cargando posts…",
     "uploadingPhoto": "Subiendo foto…",
+    "photoA11y": "Foto de {{name}}",
+    "photoA11yGeneric": "Foto",
+    "pawPhotoAction": "Dar una patita",
+    "playVideoA11y": "Reproducir video",
+    "pauseVideoA11y": "Pausar video",
     "deletePostTitle": "¿Eliminar post?",
     "petMomentTitle": "Momento de la mascota",
     "deletePostLabel": "Eliminar publicación",
@@ -3451,6 +3459,7 @@
     "createAccount": "Crear cuenta",
     "logIn": "Iniciar sesión",
     "uploadFailed": "No se pudo subir ese documento.",
+    "fileTooLarge": "Ese archivo pesa más de 25 MB. Elegí uno más chico.",
     "pickFailed": "No se pudo elegir ese documento.",
     "pleaseEnterName": "Ingresá el nombre de tu negocio.",
     "pleaseChooseService": "Elegí al menos un servicio.",

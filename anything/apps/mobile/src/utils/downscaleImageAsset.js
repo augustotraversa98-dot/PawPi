@@ -40,6 +40,23 @@ export function resolveImageSize(uri) {
   });
 }
 
+// Most callers hand useUpload only { uri, name, mimeType } (the picker's width/height are dropped on the way, or
+// the uri was kept in state), and downscaleImageAsset leaves an asset of unknown size untouched - so a 12 MP
+// camera photo went up at full resolution from the trackers, the dog avatar and provider chat. Fill in the size
+// from the file for a still image that lacks it; any failure returns the asset unchanged (uploaded as before).
+export async function withResolvedImageSize(asset, getSize = resolveImageSize) {
+  try {
+    const mime = String(asset?.mimeType ?? "").toLowerCase();
+    const isImage = asset?.type === "image" || mime.startsWith("image/");
+    if (!asset?.uri || !isImage || mime === "image/gif") return asset;
+    if (asset.width > 0 && asset.height > 0) return asset;
+    const { width, height } = (await getSize(asset.uri)) ?? {};
+    return width > 0 && height > 0 ? { ...asset, width, height } : asset;
+  } catch {
+    return asset;
+  }
+}
+
 function withExtension(name, ext) {
   if (!name) return undefined; // the caller derives a name from the new uri
   return name.replace(/\.[A-Za-z0-9]+$/, "") + "." + ext;

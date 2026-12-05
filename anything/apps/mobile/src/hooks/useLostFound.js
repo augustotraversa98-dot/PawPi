@@ -1,11 +1,14 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { alertError, alertText } from "@/utils/appAlert";
 import { isValidCoord } from "@/utils/walkBuddies";
+import { coarseLocation } from "@/utils/coarseLocation";
 
 // Lost & Found (ticket 2.48): lost mode, near-me browse, sightings, resolve.
 
 // Browse active alerts (optional device location → bounding box).
-export function useLostReports(location) {
+export function useLostReports(exactLocation) {
+  // Browse only needs the area: never send the exact GPS fix (R6-1-05).
+  const location = coarseLocation(exactLocation);
   const hasLoc = !!location && isValidCoord(location.lat, location.lng);
   return useQuery({
     queryKey: ["lost-reports", hasLoc ? `${location.lat},${location.lng}` : null],

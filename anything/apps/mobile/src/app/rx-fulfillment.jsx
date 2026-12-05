@@ -304,6 +304,7 @@ function MethodChip({ Icon, label, selected, onPress, testID }) {
   return (
     <TouchableOpacity
       accessibilityRole="button"
+      accessibilityState={{ selected: !!selected }}
       testID={testID}
       onPress={onPress}
       style={{

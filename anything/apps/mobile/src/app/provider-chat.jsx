@@ -285,6 +285,7 @@ export default function ProviderChatScreen() {
           )}
         </PressableScale>
         <TextInput
+          accessibilityLabel={t("servicesUi.providerChat.typeAMessage")}
           value={draft}
           onChangeText={setDraft}
           placeholder={t("servicesUi.providerChat.typeAMessage")}

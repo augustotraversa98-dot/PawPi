@@ -481,6 +481,7 @@ export const PostCard = memo(function PostCard({
           disabled={false}
           onSingleTap={onOpenProfile}
           onDoubleTap={handleDoubleTapPaw}
+          accessibilityLabel={dogName ? t("feed.photoA11y", { name: dogName }) : undefined}
           style={{ width: mediaWidth, height: mediaHeight }}
         />
       )}

@@ -989,6 +989,7 @@ export default function PooTrackerModal({ visible, onClose }) {
                     {t("trackers.poo.notesLabel")}
                   </Text>
                   <TextInput
+                    accessibilityLabel={t("trackers.poo.notesLabel")}
                     value={notes}
                     onChangeText={setNotes}
                     placeholder={t("trackers.anythingDifferentPlaceholder")}

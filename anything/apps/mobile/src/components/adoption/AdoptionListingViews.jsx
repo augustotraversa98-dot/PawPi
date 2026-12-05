@@ -7,7 +7,6 @@ import {
   Image,
   Modal,
   Alert,
-  Linking,
   ScrollView,
   Dimensions,
   Platform,
@@ -36,6 +35,7 @@ import {
 import { isValidCoord } from "@/utils/walkBuddies";
 import { formatMoney, parseMoneyToCents } from "@/utils/money";
 import { friendlyErrorMessage } from "@/utils/appAlert";
+import { openUrlOrAlert } from "@/utils/openExternalUrl";
 
 // SHARED adoption listing views (ticket 2.97). The adoptable-dog card + the full detail/apply
 // modal, extracted verbatim from the Adoption browse screen (app/service/adoption.jsx) so the
@@ -302,7 +302,7 @@ export function ListingDetailModal({ data, onClose, router }) {
         source_ref: `adoption-listing-${listing.id}`,
       });
       if (res.checkoutUrl) {
-        Linking.openURL(res.checkoutUrl).catch(() => {});
+        openUrlOrAlert(res.checkoutUrl);
         Alert.alert(t("adoption.listing.paymentStartedTitle"), t("adoption.listing.paymentStartedBody"));
       } else {
         Alert.alert(t("adoption.listing.thankYouTitle"), t("adoption.listing.paymentProcessingBody"));
@@ -401,6 +401,7 @@ export function ListingDetailModal({ data, onClose, router }) {
                         {q}
                       </Text>
                       <TextInput
+                        accessibilityLabel={t("adoption.listing.answerPlaceholder")}
                         testID={`answer-${i}`}
                         value={responses[i] ?? ""}
                         onChangeText={(v) => setResponses((r) => ({ ...r, [i]: v }))}
@@ -508,6 +509,7 @@ export function ListingDetailModal({ data, onClose, router }) {
                     {t("adoption.listing.donateBody")}
                   </Text>
                   <TextInput
+                    accessibilityLabel={t("adoption.listing.donateBody")}
                     testID="donate-amount-input"
                     value={donateText}
                     onChangeText={setDonateText}

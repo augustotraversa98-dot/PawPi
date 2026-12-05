@@ -294,6 +294,7 @@ export const PostDetailModal = memo(function PostDetailModal({
               testID="detail-post-photo"
               photoUri={photo}
               onDoubleTap={handleDoubleTapPaw}
+              accessibilityLabel={dogName ? t("feed.photoA11y", { name: dogName }) : undefined}
               responsiveWidth={SCREEN_W}
             />
           )}
@@ -303,6 +304,7 @@ export const PostDetailModal = memo(function PostDetailModal({
             {editing ? (
               <View style={{ marginBottom: 16 }}>
                 <TextInput
+                  accessibilityLabel={t("feed.captionPlaceholder")}
                   testID="edit-caption-input"
                   value={draft}
                   onChangeText={setDraft}

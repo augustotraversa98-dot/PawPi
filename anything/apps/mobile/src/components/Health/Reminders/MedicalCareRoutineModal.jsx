@@ -1227,6 +1227,7 @@ function SegmentBtn({ selected, label, onPress }) {
   return (
     <TouchableOpacity
       accessibilityRole="button"
+      accessibilityState={{ selected: !!selected }}
       onPress={onPress}
       style={{
         flex: 1,
@@ -1353,6 +1354,7 @@ function ToggleRow({ label, value, onValueChange, color }) {
         {label}
       </Text>
       <Switch
+        accessibilityLabel={label}
         value={value}
         onValueChange={onValueChange}
         trackColor={{ false: C.sand, true: color + "60" }}

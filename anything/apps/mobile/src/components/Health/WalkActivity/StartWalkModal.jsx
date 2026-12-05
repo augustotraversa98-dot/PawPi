@@ -562,6 +562,7 @@ export default function StartWalkModal({
               </Text>
             </View>
             <TextInput
+              accessibilityLabel={t("trackers.walk.start.notesLabel")}
               value={walkNotes}
               onChangeText={setWalkNotes}
               placeholder={t("trackers.walk.start.notesPlaceholder")}

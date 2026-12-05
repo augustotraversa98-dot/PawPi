@@ -936,6 +936,7 @@ export default function PeeTrackerModal({ visible, onClose }) {
                     {t("trackers.pee.notesLabel")}
                   </Text>
                   <TextInput
+                    accessibilityLabel={t("trackers.pee.notesLabel")}
                     value={notes}
                     onChangeText={setNotes}
                     placeholder={t("trackers.anythingDifferentPlaceholder")}

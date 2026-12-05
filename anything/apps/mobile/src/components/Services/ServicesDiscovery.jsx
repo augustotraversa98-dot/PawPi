@@ -1158,6 +1158,7 @@ export default function ServicesDiscovery({
         >
           <MapPin size={16} color={COLORS.mutedBrown} />
           <TextInput
+            accessibilityLabel={t("discover.searchLocationPlaceholder")}
             testID="discover-location-input"
             value={locationQuery}
             onChangeText={(v) => {

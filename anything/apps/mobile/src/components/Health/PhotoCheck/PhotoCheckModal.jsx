@@ -498,6 +498,7 @@ export default function PhotoCheckModal({ visible, onClose, onSave, onSelectArea
                 {t("healthUi.photoCheckModal.optionalNotes")}
               </Text>
               <TextInput
+                accessibilityLabel={t("healthUi.photoCheckModal.optionalNotes")}
                 value={notes}
                 onChangeText={setNotes}
                 placeholder={t("health.photoCheck.notesModalPlaceholder")}

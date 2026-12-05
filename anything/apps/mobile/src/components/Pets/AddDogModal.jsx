@@ -411,6 +411,7 @@ export function AddDogModal({ visible, onClose }) {
       >
         <View style={{ flex: 1 }}>
           <TextInput
+            accessibilityLabel={t("addDog.fieldWeight")}
             style={inputStyle}
             placeholder="0"
             placeholderTextColor={COLORS.mutedBrown}
@@ -471,6 +472,7 @@ export function AddDogModal({ visible, onClose }) {
       {/* Notes */}
       <Label>{t("addDog.fieldNotes")}</Label>
       <TextInput
+        accessibilityLabel={t("addDog.fieldNotes")}
         style={[inputStyle, { minHeight: 110, textAlignVertical: "top" }]}
         placeholder={t("addDog.notesPlaceholder")}
         placeholderTextColor={COLORS.mutedBrown}

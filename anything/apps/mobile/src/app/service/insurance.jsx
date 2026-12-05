@@ -271,6 +271,7 @@ export default function InsuranceScreen() {
               {currentPet?.breed ? ` · ${breedLabel(t, currentPet.breed)}` : ""}
             </Text>
             <TextInput
+              accessibilityLabel={t("insurance.contactEmail")}
               testID="quote-email"
               value={email}
               onChangeText={setEmail}
@@ -282,6 +283,7 @@ export default function InsuranceScreen() {
               style={{ marginTop: SPACING.md, backgroundColor: COLORS.sand, borderRadius: RADIUS.sm, padding: SPACING.sm + 2, color: COLORS.warmBrown }}
             />
             <TextInput
+              accessibilityLabel={t("insurance.contactPhoneOptional")}
               testID="quote-phone"
               value={phone}
               onChangeText={setPhone}
@@ -291,6 +293,7 @@ export default function InsuranceScreen() {
               style={{ marginTop: SPACING.sm, backgroundColor: COLORS.sand, borderRadius: RADIUS.sm, padding: SPACING.sm + 2, color: COLORS.warmBrown }}
             />
             <TextInput
+              accessibilityLabel={t("insurance.noteOptional")}
               testID="quote-note"
               value={note}
               onChangeText={setNote}

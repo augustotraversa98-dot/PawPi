@@ -199,6 +199,7 @@ export default function MessagesScreen() {
         >
           <Search size={18} color={COLORS.mutedBrown} />
           <TextInput
+            accessibilityLabel={t("messagesScreen.searchPlaceholder")}
             style={[TYPE.body, { flex: 1, color: COLORS.warmBrown, padding: 0 }]}
             placeholder={t("messagesScreen.searchPlaceholder")}
             placeholderTextColor={COLORS.mutedBrown}
@@ -222,6 +223,7 @@ export default function MessagesScreen() {
                 key={f.key}
                 onPress={() => setFilter(f.key)}
                 accessibilityRole="button"
+                accessibilityState={{ selected: active }}
                 style={{
                   paddingHorizontal: SPACING.lg,
                   paddingVertical: 7,

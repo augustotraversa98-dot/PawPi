@@ -362,6 +362,7 @@ export default function WalkActivityModal({
                   {t("trackers.walk.durationLabel")}
                 </Text>
                 <TextInput
+                  accessibilityLabel={t("trackers.walk.durationLabel")}
                   value={duration}
                   onChangeText={setDuration}
                   keyboardType="number-pad"
@@ -390,6 +391,7 @@ export default function WalkActivityModal({
                   {t("trackers.walk.distanceLabel")}
                 </Text>
                 <TextInput
+                  accessibilityLabel={t("trackers.walk.distanceLabel")}
                   value={distance}
                   onChangeText={setDistance}
                   keyboardType="decimal-pad"
@@ -602,6 +604,7 @@ export default function WalkActivityModal({
                   {t("trackers.walk.routeLabel")}
                 </Text>
                 <TextInput
+                  accessibilityLabel={t("trackers.walk.routeLabel")}
                   value={route}
                   onChangeText={setRoute}
                   placeholder={t("trackers.walk.routePlaceholder")}
@@ -631,6 +634,7 @@ export default function WalkActivityModal({
                   {t("trackers.walk.notesLabel")}
                 </Text>
                 <TextInput
+                  accessibilityLabel={t("trackers.walk.notesLabel")}
                   value={walkNotes}
                   onChangeText={setWalkNotes}
                   placeholder={t("trackers.walk.notesPlaceholder")}

@@ -600,6 +600,7 @@ export function AddDocumentModal({ visible, onClose, petId, onSaved }) {
         {t("health.vetRecord.addDoc.name")}
       </Text>
       <TextInput
+        accessibilityLabel={t("health.vetRecord.addDoc.name")}
         value={name}
         onChangeText={setName}
         placeholder={t("health.vetRecord.addDoc.namePlaceholder")}
@@ -625,6 +626,7 @@ export function AddDocumentModal({ visible, onClose, petId, onSaved }) {
           return (
             <TouchableOpacity
               accessibilityRole="button"
+              accessibilityState={{ selected: active }}
               key={cat}
               testID={`doc-category-${cat}`}
               onPress={() => setCategory(cat)}

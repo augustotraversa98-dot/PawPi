@@ -2,7 +2,7 @@
 // fetched summary + insight flags + disclaimer; range switch refetches; Share builds text.
 
 import React from "react";
-import { render, fireEvent } from "@testing-library/react-native";
+import { render, fireEvent, waitFor } from "@testing-library/react-native";
 import { Share } from "react-native";
 
 let mockSummary;
@@ -79,6 +79,18 @@ test("Share builds a text summary via the system share sheet", () => {
   expect(spy).toHaveBeenCalledTimes(1);
   expect(spy.mock.calls[0][0].message).toContain("PawPi Vet Summary — Rex");
   spy.mockRestore();
+});
+
+// R6-3-02: a share sheet that cannot open used to be a silent no-op.
+test("a share sheet that cannot open shows a message instead of nothing", async () => {
+  const { Alert } = require("react-native");
+  const spy = jest.spyOn(Share, "share").mockRejectedValue(new Error("unavailable"));
+  const alert = jest.spyOn(Alert, "alert").mockImplementation(() => {});
+  const { getByTestId } = render(<VetSummaryModal visible onClose={jest.fn()} />);
+  fireEvent.press(getByTestId("vetsummary-share"));
+  await waitFor(() => expect(alert).toHaveBeenCalledWith("Couldn't share. Please try again."));
+  spy.mockRestore();
+  alert.mockRestore();
 });
 
 test("loading state shows a spinner, not fabricated data", () => {

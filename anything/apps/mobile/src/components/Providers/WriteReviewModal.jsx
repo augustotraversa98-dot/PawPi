@@ -167,6 +167,7 @@ export default function WriteReviewModal({
       </View>
 
       <TextInput
+        accessibilityLabel={t("writeReview.bodyPlaceholder")}
         value={body}
         onChangeText={setBody}
         placeholder={t("writeReview.bodyPlaceholder")}

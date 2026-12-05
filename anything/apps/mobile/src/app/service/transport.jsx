@@ -5,7 +5,6 @@ import {
   TextInput,
   Switch,
   Alert,
-  Linking,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useRouter } from "expo-router";
@@ -39,6 +38,7 @@ import { formatMoney } from "@/utils/money";
 import { combineDateTimeToISO } from "@/utils/canonicalDateTime";
 import { formatLocalDateTime } from "@/utils/localeDateTime";
 import { isPastDateTime } from "@/utils/bookingDates";
+import { openUrlOrAlert } from "@/utils/openExternalUrl";
 
 const statusLabel = (tr, status) =>
   ({
@@ -53,6 +53,7 @@ function Chip({ selected, label, onPress, testID }) {
   return (
     <PressableScale
       accessibilityRole="button"
+      accessibilityState={{ selected: !!selected }}
       testID={testID}
       onPress={onPress}
       style={{
@@ -109,7 +110,7 @@ export default function TransportScreen() {
         source_ref: `transport:${t.id}`,
       });
       const url = res.checkoutUrl || res.deeplink;
-      if (url) Linking.openURL(url).catch(() => {});
+      if (url) openUrlOrAlert(url);
     } catch (e) {
       Alert.alert(tr("transport.couldNotStartPayment"), friendlyErrorMessage(e, "common.pleaseTryAgain"));
     } finally {
@@ -339,6 +340,7 @@ export default function TransportScreen() {
               <MapPin size={13} color={COLORS.mutedBrown} /> {tr("transport.pickup")}
             </Text>
             <TextInput
+              accessibilityLabel={tr("transport.pickup")}
               testID="pickup-address"
               value={pickupAddr}
               onChangeText={setPickupAddr}
@@ -356,6 +358,7 @@ export default function TransportScreen() {
               <MapPin size={13} color={COLORS.mutedBrown} /> {tr("transport.dropoff")}
             </Text>
             <TextInput
+              accessibilityLabel={tr("transport.dropoff")}
               testID="dropoff-address"
               value={dropoffAddr}
               onChangeText={setDropoffAddr}
@@ -376,6 +379,7 @@ export default function TransportScreen() {
             </View>
 
             <TextInput
+              accessibilityLabel={tr("transport.petSizePlaceholder")}
               testID="pet-size"
               value={petSize}
               onChangeText={setPetSize}
@@ -386,10 +390,11 @@ export default function TransportScreen() {
 
             <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginTop: SPACING.md }}>
               <Text style={[TYPE.body, { flexShrink: 1, color: COLORS.warmBrown, fontWeight: "700" }]}>{tr("transport.carrierNeeded")}</Text>
-              <Switch testID="carrier" value={carrier} onValueChange={setCarrier} />
+              <Switch testID="carrier" accessibilityLabel={tr("transport.carrierNeeded")} value={carrier} onValueChange={setCarrier} />
             </View>
 
             <TextInput
+              accessibilityLabel={tr("transport.notesPlaceholder")}
               testID="notes"
               value={notes}
               onChangeText={setNotes}

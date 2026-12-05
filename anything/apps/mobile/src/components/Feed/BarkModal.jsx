@@ -342,6 +342,7 @@ export const BarkModal = memo(function BarkModal({
             }}
           >
             <TextInput
+              accessibilityLabel={t("feed.barkModal.placeholder", { name: post.pet_name || post.dogName })}
               ref={inputRef}
               testID="bark-input"
               style={{

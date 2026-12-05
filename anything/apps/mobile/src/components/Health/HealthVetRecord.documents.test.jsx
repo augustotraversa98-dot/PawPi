@@ -120,3 +120,21 @@ test.each([
   fireEvent.press(s.getByTestId("vet-document-row"));
   await waitFor(() => expect(Alert.alert).toHaveBeenCalledWith(expect.any(String), msg));
 });
+
+// R6-1-03: a stored file_url that is not a web address never reaches the OS (javascript:, intent:, file:).
+test.each([["javascript:alert(1)"], ["intent://x#Intent;scheme=evil;end"], ["file:///data/data/x.db"]])(
+  "a document whose URL is %s is not opened; the person is told",
+  async (bad) => {
+    mockLangRef.current = "es";
+    mockResolve.mockResolvedValue(bad);
+    const open = jest.spyOn(Linking, "openURL").mockResolvedValue(true);
+    open.mockClear();
+    const s = render(<HealthVetRecord />);
+    openDocs(s);
+    fireEvent.press(s.getByTestId("vet-document-row"));
+    await waitFor(() =>
+      expect(Alert.alert).toHaveBeenCalledWith(expect.any(String), "No se pudo abrir el documento. Probá de nuevo."),
+    );
+    expect(open).not.toHaveBeenCalled();
+  },
+);

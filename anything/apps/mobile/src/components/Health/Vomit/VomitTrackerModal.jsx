@@ -1016,6 +1016,7 @@ export default function VomitTrackerModal({ visible, onClose }) {
                   {t("trackers.vomit.notesLabel")}
                 </Text>
                 <TextInput
+                  accessibilityLabel={t("trackers.vomit.notesLabel")}
                   value={notes}
                   onChangeText={setNotes}
                   placeholder={t("trackers.vomit.notesPlaceholder")}

@@ -161,6 +161,7 @@ function Pill({ label, selected, onPress, color, testID }) {
   return (
     <TouchableOpacity
       accessibilityRole="button"
+      accessibilityState={{ selected: !!selected }}
       testID={testID}
       onPress={onPress}
       style={{
@@ -262,6 +263,7 @@ export default function ScheduleBlock({
         testID={`${testID}-frequency-toggle`}
         onPress={() => setFreqExpanded((e) => !e)}
         accessibilityRole="button"
+        accessibilityState={{ expanded: !!freqExpanded }}
         activeOpacity={0.7}
         style={{
           backgroundColor: C.card,

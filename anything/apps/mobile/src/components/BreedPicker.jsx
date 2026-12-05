@@ -229,6 +229,7 @@ export default function BreedPicker({
     >
       <Search size={20} color={COLORS.mutedBrown} />
       <TextInput
+        accessibilityLabel={t("breedPicker.searchPlaceholder")}
         testID={testID}
         style={[
           TYPE.headline,

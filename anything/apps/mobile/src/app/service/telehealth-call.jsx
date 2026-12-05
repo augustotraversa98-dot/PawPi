@@ -8,6 +8,7 @@ import { X } from "lucide-react-native";
 import { COLORS } from "@/constants/colors";
 import { TYPE, SPACING, RADIUS } from "@/constants/theme";
 import { PressableScale } from "@/components/ui";
+import { readTelehealthJoinUrl } from "@/utils/telehealthCallHandoff";
 
 // In-app telehealth call screen — the video consult itself, embedded via a WebView
 // (Daily's own Prebuilt call UI at joinUrl, Option A: no native SDK, no rebuild). Reached from
@@ -17,7 +18,9 @@ export default function TelehealthCallScreen() {
   const insets = useSafeAreaInsets();
   const router = useRouter();
   const { t } = useTranslation();
-  const { joinUrl } = useLocalSearchParams();
+  // Only a URL this app stored for the `call` key is loaded (never one from the route params: R6-1-01).
+  const { call } = useLocalSearchParams();
+  const joinUrl = readTelehealthJoinUrl(Array.isArray(call) ? call[0] : call);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(false);
 
@@ -54,6 +57,7 @@ export default function TelehealthCallScreen() {
       ) : (
         <WebView
           source={{ uri: joinUrl }}
+          originWhitelist={["https://*"]}
           style={{ flex: 1 }}
           allowsInlineMediaPlayback
           mediaPlaybackRequiresUserAction={false}

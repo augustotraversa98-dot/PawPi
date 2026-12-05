@@ -674,6 +674,7 @@ function RequestWalkModal({ provider, petName, onClose, onSubmit, busy, t }) {
       </Text>
 
       <TextInput
+        accessibilityLabel={t("walkRequests.notePlaceholder", "Anything the walker should know? (optional)")}
         value={note}
         onChangeText={setNote}
         placeholder={t("walkRequests.notePlaceholder", "Anything the walker should know? (optional)")}
@@ -710,6 +711,7 @@ function RequestWalkModal({ provider, petName, onClose, onSubmit, busy, t }) {
           </Text>
         </View>
         <Switch
+          accessibilityLabel={t("walkRequests.shareLocation", "Share my pickup location")}
           value={shareLocation}
           onValueChange={setShareLocation}
           testID="request-share-location"

@@ -73,6 +73,7 @@ function FormInput({
         {label}
       </Text>
       <TextInput
+        accessibilityLabel={label}
         value={value}
         onChangeText={onChangeText}
         placeholder={placeholder}
@@ -166,6 +167,7 @@ function GenderSelector({ selected, onSelect }) {
         {["male", "female"].map((option) => (
           <PressableScale
             accessibilityRole="button"
+            accessibilityState={{ selected: selected === option }}
             key={option}
             testID={`gender-${option}`}
             onPress={() => onSelect(option)}
@@ -212,6 +214,7 @@ function WeightUnitSelector({ selected, onSelect }) {
         {["kg", "lbs"].map((unit) => (
           <PressableScale
             accessibilityRole="button"
+            accessibilityState={{ selected: selected === unit }}
             key={unit}
             onPress={() => onSelect(unit)}
             style={{
@@ -258,6 +261,7 @@ function SpayedNeuteredSelector({ selected, onSelect }) {
           (option) => (
             <PressableScale
               accessibilityRole="button"
+              accessibilityState={{ selected: selected === option }}
               key={option}
               onPress={() => onSelect(option)}
               style={{

@@ -4,7 +4,6 @@ import {
   Text,
   ScrollView,
   ActivityIndicator,
-  Linking,
   Platform,
   Alert,
 } from "react-native";
@@ -37,6 +36,7 @@ import { useMyProfileId } from "@/hooks/useUserProfile";
 import { useSavedPlaces, useSavePlace, useUnsavePlace } from "@/hooks/usePlaces";
 import { isValidCoord } from "@/utils/walkBuddies";
 import { formatLocalDate } from "@/utils/localeDateTime";
+import { openUrlOrAlert } from "@/utils/openExternalUrl";
 
 // Place DETAIL — the drill-in target of the unified Services discovery. Reads PawPi's OWN place
 // data (GET /api/places/[id]) + community reviews (GET .../reviews), NEVER Google.
@@ -57,7 +57,7 @@ function openDirections(place) {
     Platform.OS === "ios"
       ? `http://maps.apple.com/?daddr=${q}`
       : `https://www.google.com/maps/dir/?api=1&destination=${q}`;
-  Linking.openURL(url).catch(() => {});
+  openUrlOrAlert(url);
 }
 
 export default function PlaceScreen() {

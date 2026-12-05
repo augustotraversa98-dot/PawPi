@@ -143,6 +143,7 @@ export default function CreateWalkPage() {
         {/* Walk name */}
         <Text style={styles.label}>{t("createWalk.walkNameLabel")}</Text>
         <TextInput
+          accessibilityLabel={t("createWalk.walkNameLabel")}
           testID="walk-name-input"
           value={walkName}
           onChangeText={setWalkName}
@@ -208,6 +209,7 @@ export default function CreateWalkPage() {
         <Text style={[styles.label, { marginTop: 20 }]}>{t("createWalk.meetingPointLabel")}</Text>
         <WalkMapPicker coord={coord} onPick={setCoord} />
         <TextInput
+          accessibilityLabel={t("createWalk.meetingPointLabel")}
           testID="location-name-input"
           value={locationName}
           onChangeText={setLocationName}
@@ -223,6 +225,7 @@ export default function CreateWalkPage() {
             <View style={styles.searchRow}>
               <Search size={16} color={C.mutedBrown} />
               <TextInput
+                accessibilityLabel={t("createWalk.searchPlaceholder")}
                 testID="invite-search-input"
                 value={inviteQuery}
                 onChangeText={setInviteQuery}
@@ -255,6 +258,7 @@ export default function CreateWalkPage() {
               return (
                 <TouchableOpacity
                   accessibilityRole="button"
+                  accessibilityState={{ selected }}
                   key={owner.id}
                   testID={`invite-result-${owner.id}`}
                   onPress={() => toggleInvitee(owner)}
@@ -280,6 +284,7 @@ export default function CreateWalkPage() {
         {/* Notes */}
         <Text style={[styles.label, { marginTop: 20 }]}>{t("createWalk.notesLabel")}</Text>
         <TextInput
+          accessibilityLabel={t("createWalk.notesLabel")}
           testID="walk-notes-input"
           value={notes}
           onChangeText={setNotes}

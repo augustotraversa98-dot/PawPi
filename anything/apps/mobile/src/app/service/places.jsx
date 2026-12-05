@@ -1,5 +1,5 @@
 import React from "react";
-import { View, Text, Linking, Platform, Alert, ActivityIndicator } from "react-native";
+import { View, Text, Platform, Alert, ActivityIndicator } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useRouter } from "expo-router";
 import { ArrowLeft, MapPin, Navigation, Heart } from "lucide-react-native";
@@ -11,6 +11,7 @@ import { Card, PressableScale, GlassSurface, ErrorState } from "@/components/ui"
 import { RefreshableScrollView } from "@/components/RefreshableScrollView";
 import { useSavedPlaces, useUnsavePlace } from "@/hooks/usePlaces";
 import { isValidCoord } from "@/utils/walkBuddies";
+import { openUrlOrAlert } from "@/utils/openExternalUrl";
 
 // Saved pet-friendly places — the user's favorites list. Discovery itself now flows through the
 // UNIFIED Services Discover pane (providers + places over /api/services/discover), and favorites are
@@ -26,7 +27,7 @@ function openDirections(place) {
     Platform.OS === "ios"
       ? `http://maps.apple.com/?daddr=${q}`
       : `https://www.google.com/maps/dir/?api=1&destination=${q}`;
-  Linking.openURL(url).catch(() => {});
+  openUrlOrAlert(url);
 }
 
 export default function SavedPlacesScreen() {

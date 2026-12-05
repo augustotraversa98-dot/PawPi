@@ -3,7 +3,7 @@
 // and the viewer shows an "Open in Maps" card built from the real coordinates.
 
 import React from "react";
-import { render, fireEvent } from "@testing-library/react-native";
+import { render, fireEvent, waitFor } from "@testing-library/react-native";
 import { Linking } from "react-native";
 
 jest.mock("lucide-react-native", () => new Proxy({}, { get: () => () => null }));
@@ -75,6 +75,22 @@ describe("MapLocationView without a maps key (Android)", () => {
     expect(Linking.openURL).toHaveBeenCalledWith(
       "https://www.google.com/maps/search/?api=1&query=3,4",
     );
+  });
+
+  // R6-1-04 / R6-3-03: a phone with nothing that opens the link must not raise an unhandled rejection;
+  // openUrlOrAlert catches the failure and says so.
+  it("handles a failed open (no maps or browser app) with a message", async () => {
+    const { Alert } = require("react-native");
+    const alertSpy = jest.spyOn(Alert, "alert").mockImplementation(() => {});
+    const spy = jest.spyOn(Linking, "openURL");
+    spy.mockClear();
+    spy.mockRejectedValue(new Error("No Activity found"));
+    const { getByTestId } = render(<MapLocationView points={[{ lat: 1, lng: 2 }]} />);
+    fireEvent.press(getByTestId("map-location-view-open-maps"));
+    await waitFor(() => expect(alertSpy).toHaveBeenCalledTimes(1));
+    expect(spy).toHaveBeenCalledTimes(1);
+    spy.mockResolvedValue(true);
+    alertSpy.mockRestore();
   });
 
   it("keeps the neutral empty state when there are no valid points (no fake coordinates)", () => {

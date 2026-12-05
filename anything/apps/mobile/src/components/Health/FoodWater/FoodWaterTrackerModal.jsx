@@ -575,6 +575,7 @@ export default function FoodWaterTrackerModal({
                   {t("trackers.foodWater.foodNameLabel")}
                 </Text>
                 <TextInput
+                  accessibilityLabel={t("trackers.foodWater.foodNameLabel")}
                   value={foodName}
                   onChangeText={setFoodName}
                   placeholder={t("trackers.foodWater.foodNamePlaceholder")}
@@ -604,6 +605,7 @@ export default function FoodWaterTrackerModal({
                   {t("trackers.foodWater.amount")}
                 </Text>
                 <TextInput
+                  accessibilityLabel={t("trackers.foodWater.amount")}
                   value={amount}
                   onChangeText={setAmount}
                   placeholder={t("trackers.foodWater.amountPlaceholder")}
@@ -790,6 +792,7 @@ export default function FoodWaterTrackerModal({
                   {t("trackers.foodWater.notesLabel")}
                 </Text>
                 <TextInput
+                  accessibilityLabel={t("trackers.foodWater.notesLabel")}
                   value={foodNotes}
                   onChangeText={setFoodNotes}
                   placeholder={t("trackers.foodWater.notesPlaceholder")}
@@ -1055,6 +1058,7 @@ export default function FoodWaterTrackerModal({
                   {t("trackers.foodWater.notesLabel")}
                 </Text>
                 <TextInput
+                  accessibilityLabel={t("trackers.foodWater.notesLabel")}
                   value={waterNotes}
                   onChangeText={setWaterNotes}
                   placeholder={t("trackers.foodWater.notesPlaceholder")}

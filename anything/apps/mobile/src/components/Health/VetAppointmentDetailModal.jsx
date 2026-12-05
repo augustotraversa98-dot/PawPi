@@ -433,6 +433,7 @@ export default function VetAppointmentDetailModal({
             </Text>
           </View>
           <TextInput
+            accessibilityLabel={t("health.vetAppt.addNotes")}
             value={visitNotes}
             onChangeText={setVisitNotes}
             placeholder={t("health.vetAppt.notesPlaceholder")}

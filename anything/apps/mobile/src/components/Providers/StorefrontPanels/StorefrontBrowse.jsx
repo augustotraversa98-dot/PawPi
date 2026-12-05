@@ -110,6 +110,7 @@ export default function StorefrontBrowse({
       >
         <Search size={18} color={COLORS.mutedBrown} />
         <TextInput
+          accessibilityLabel={t("storefront.searchInStore")}
           testID="storefront-search"
           value={query}
           onChangeText={setQuery}

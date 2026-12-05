@@ -391,6 +391,7 @@ export default function PhotoCheckRoutineModal({
         testID="photo-bodyareas-toggle"
         onPress={() => setBodyAreasExpanded((e) => !e)}
         accessibilityRole="button"
+        accessibilityState={{ expanded: !!bodyAreasExpanded }}
         activeOpacity={0.7}
         style={{
           backgroundColor: C.card,
@@ -426,6 +427,7 @@ export default function PhotoCheckRoutineModal({
           return (
             <TouchableOpacity
               accessibilityRole="button"
+              accessibilityState={{ selected: isSelected }}
               key={area.value}
               onPress={() => toggleBodyArea(area.value)}
               style={{
@@ -581,6 +583,7 @@ export default function PhotoCheckRoutineModal({
                 {t("routinesUi.photoCheck.reminderEnabled")}
               </Text>
               <Switch
+                accessibilityLabel={t("routinesUi.photoCheck.reminderEnabled")}
                 value={sharedSchedule.reminderEnabled}
                 onValueChange={(value) =>
                   setSharedSchedule((prev) => ({
@@ -610,6 +613,7 @@ export default function PhotoCheckRoutineModal({
                 {t("routinesUi.photoCheck.timeSensitive")}
               </Text>
               <Switch
+                accessibilityLabel={t("routinesUi.photoCheck.timeSensitive")}
                 value={sharedSchedule.timeSensitive}
                 onValueChange={(value) =>
                   setSharedSchedule((prev) => ({
@@ -634,6 +638,7 @@ export default function PhotoCheckRoutineModal({
             {t("routinesUi.photoCheck.notesOptional")}
           </Text>
           <TextInput
+            accessibilityLabel={t("routinesUi.photoCheck.notesOptional")}
             value={sharedSchedule.notes}
             onChangeText={(value) =>
               setSharedSchedule((prev) => ({ ...prev, notes: value }))
@@ -778,6 +783,7 @@ export default function PhotoCheckRoutineModal({
                         {t("routinesUi.photoCheck.reminderEnabled")}
                       </Text>
                       <Switch
+                        accessibilityLabel={t("routinesUi.photoCheck.reminderEnabled")}
                         value={schedule.reminderEnabled}
                         onValueChange={(val) =>
                           updateCustomScheduleField(
@@ -809,6 +815,7 @@ export default function PhotoCheckRoutineModal({
                         {t("routinesUi.photoCheck.timeSensitive")}
                       </Text>
                       <Switch
+                        accessibilityLabel={t("routinesUi.photoCheck.timeSensitive")}
                         value={schedule.timeSensitive}
                         onValueChange={(val) =>
                           updateCustomScheduleField(
@@ -834,6 +841,7 @@ export default function PhotoCheckRoutineModal({
                       {t("routinesUi.photoCheck.notesOptional")}
                     </Text>
                     <TextInput
+                      accessibilityLabel={t("routinesUi.photoCheck.notesOptional")}
                       value={schedule.notes}
                       onChangeText={(val) =>
                         updateCustomScheduleField(areaValue, "notes", val)

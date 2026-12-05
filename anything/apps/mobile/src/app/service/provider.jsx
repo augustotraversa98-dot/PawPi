@@ -7,7 +7,6 @@ import {
   ActivityIndicator,
   ScrollView,
   Modal,
-  Linking,
   Alert,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -77,6 +76,7 @@ import { useCurrentPet } from "@/hooks/usePetProfile";
 import { formatMoney } from "@/utils/money";
 import { LinearGradient } from "expo-linear-gradient";
 import { friendlyErrorMessage } from "@/utils/appAlert";
+import { openUrlOrAlert } from "@/utils/openExternalUrl";
 
 // Storefront primary-action buckets (Services Hub P4a). A provider's capabilities[] (from
 // the public profile) decide the primary action: a SHOP (shop/pharmacy or any products)
@@ -205,7 +205,7 @@ export default function ProviderScreen() {
           rail: "mercadopago",
         });
         const url = res?.checkoutUrl || res?.deeplink;
-        if (url) Linking.openURL(url).catch(() => {});
+        if (url) openUrlOrAlert(url);
       } catch (e) {
         Alert.alert(t("walkPackages.buyErrorTitle"), friendlyErrorMessage(e));
       } finally {
