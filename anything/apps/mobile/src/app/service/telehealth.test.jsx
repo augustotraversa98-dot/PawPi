@@ -85,9 +85,12 @@ test("a scheduled consult shows Join and joining pushes the in-app call screen w
   await waitFor(() =>
     expect(mockPush).toHaveBeenCalledWith({
       pathname: "/service/telehealth-call",
-      params: { joinUrl: "https://video/room?t=abc" },
+      params: { call: expect.any(String) },
     }),
   );
+  // The join URL (and its token) is handed over in memory, never as a route param (R6-1-01).
+  const { call } = mockPush.mock.calls[0][0].params;
+  expect(require("@/utils/telehealthCallHandoff").readTelehealthJoinUrl(call)).toBe("https://video/room?t=abc");
 });
 
 test("join surfaces a clean message when the video vendor isn't configured", async () => {

@@ -8,6 +8,7 @@ import {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useRouter } from "expo-router";
 import { goBackOr } from "@/utils/navigationBack";
+import { storeTelehealthJoinUrl } from "@/utils/telehealthCallHandoff";
 import {
   ArrowLeft,
   Video,
@@ -184,11 +185,16 @@ function ConsultCard({ consult, petId }) {
         sessionId: consult.id,
         petId,
       });
-      if (res?.joinUrl) {
+      // The join URL (with its meeting token) goes through an in-memory handoff, never the route
+      // params: a pawpi:// deep link must not be able to load its own page in the call WebView (R6-1-01).
+      const call = res?.joinUrl ? storeTelehealthJoinUrl(res.joinUrl) : null;
+      if (call) {
         router.push({
           pathname: "/service/telehealth-call",
-          params: { joinUrl: res.joinUrl },
+          params: { call },
         });
+      } else if (res?.joinUrl) {
+        setError(t("telehealth.joinFailed"));
       }
     } catch (e) {
       if (e?.notReady) {
