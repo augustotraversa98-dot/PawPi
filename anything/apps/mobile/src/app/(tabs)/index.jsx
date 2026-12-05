@@ -53,6 +53,7 @@ export default function FeedScreen() {
     lockResolving,
     postsError,
     uploading,
+    uploadingVideo,
   } = useFeedData();
 
   // Posting streak for the active pet (ticket 2.37) — the 🔥 badge shows on its
@@ -471,7 +472,7 @@ export default function FeedScreen() {
           >
             <ActivityIndicator size="small" color="#FFF" />
             <Text style={[TYPE.callout, { color: "#FFF", fontWeight: "700" }]}>
-              {t("feed.uploadingPhoto")}
+              {t(uploadingVideo ? "feed.uploadingVideo" : "feed.uploadingPhoto")}
             </Text>
           </View>
         </View>
