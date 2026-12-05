@@ -41,6 +41,7 @@ import CaregiverLogWalkModal from "@/components/Pets/CaregiverLogWalkModal";
 import InviteCodePanel from "@/components/Pets/InviteCodePanel";
 import RedeemInviteCard from "@/components/Pets/RedeemInviteCard";
 import KeyboardAwareScrollView from "@/components/KeyboardAwareScrollView";
+import { ErrorState } from "@/components/ui";
 import { goBackOr } from "@/utils/navigationBack";
 
 const C = {
@@ -122,8 +123,18 @@ export default function PetSharingScreen() {
   const debounced = useDebouncedValue(query, 300);
   const { data: results, isFetching } = useSearch(debounced);
 
-  const { data: grants, isLoading: grantsLoading } = usePetGrants(canManage ? petId : null);
-  const { data: shared, isLoading: sharedLoading } = useSharedWithMe();
+  const {
+    data: grants,
+    isLoading: grantsLoading,
+    isError: grantsError,
+    refetch: refetchGrants,
+  } = usePetGrants(canManage ? petId : null);
+  const {
+    data: shared,
+    isLoading: sharedLoading,
+    isError: sharedError,
+    refetch: refetchShared,
+  } = useSharedWithMe();
   const invite = useInviteCaregiver(petId);
   const respond = useRespondGrant();
   const revoke = useRevokeGrant(petId);
@@ -330,6 +341,10 @@ export default function PetSharingScreen() {
             {/* Existing grants */}
             <Text style={styles.sectionLabel}>{t("petSharing.whoHasAccess")}</Text>
             {grantsLoading && <ActivityIndicator color={C.sage} />}
+            {/* A failed read left this section blank under "Who has access" (R4-4-13). */}
+            {!grantsLoading && grantsError && !grants && (
+              <ErrorState testID="grants-error" onRetry={() => refetchGrants()} style={{ padding: 12 }} />
+            )}
             {!grantsLoading && grants && grants.length === 0 && (
               <Text style={{ fontSize: 13, color: C.mutedBrown }}>
                 {t("petSharing.noAccessYet")}
@@ -375,6 +390,9 @@ export default function PetSharingScreen() {
             <RedeemInviteCard key={linkCode} initialCode={linkCode} />
             <Text style={styles.sectionLabel}>{t("petSharing.petsSharedWithMe")}</Text>
             {sharedLoading && <ActivityIndicator color={C.sage} />}
+            {!sharedLoading && sharedError && !shared && (
+              <ErrorState testID="shared-error" onRetry={() => refetchShared()} style={{ padding: 12 }} />
+            )}
             {!sharedLoading && shared && shared.length === 0 && (
               <Text style={{ fontSize: 13, color: C.mutedBrown }}>
                 {t("petSharing.noSharedYet")}

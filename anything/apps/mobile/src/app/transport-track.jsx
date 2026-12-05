@@ -13,6 +13,7 @@ import * as Location from "expo-location";
 import { ArrowLeft, MapPin, Navigation, Radio } from "lucide-react-native";
 import { useTranslation } from "react-i18next";
 import { COLORS } from "@/constants/colors";
+import { ErrorState } from "@/components/ui";
 import MapLocationView from "@/components/Map/MapLocationView";
 import { useTripTrack, usePostTripLocation } from "@/hooks/useTransport";
 import { isValidCoord } from "@/utils/walkBuddies";
@@ -50,7 +51,7 @@ export default function TransportTrackScreen() {
     : params.providerId;
   const isDriver = params.mode === "driver";
 
-  const { data, isLoading } = useTripTrack(tripId, { live: true });
+  const { data, isLoading, isError, refetch } = useTripTrack(tripId, { live: true });
   const trip = data?.trip;
   const locations = useMemo(
     () =>
@@ -134,6 +135,9 @@ export default function TransportTrackScreen() {
           <View style={{ paddingVertical: 60, alignItems: "center" }}>
             <ActivityIndicator color={COLORS.coral} />
           </View>
+        ) : isError && !data ? (
+          // A failed first read is not "trip not found" (R4-4-14).
+          <ErrorState testID="track-error" onRetry={() => refetch()} style={{ paddingVertical: 48 }} />
         ) : !trip ? (
           <EmptyState
             title={t("transport.notFoundTitle")}

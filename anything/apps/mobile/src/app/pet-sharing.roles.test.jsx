@@ -226,3 +226,25 @@ describe.each(["en", "es"])("Family & caregivers screen (%s)", (lang) => {
     expect(mockRouter.push).not.toHaveBeenCalled();
   });
 });
+
+// R4-4-13: a failed "who has access" read shows a translated error with Retry, not a blank section.
+describe.each([
+  ["en", "Something went wrong. Please try again."],
+  ["es", "Algo salió mal. Intentá de nuevo."],
+])("Family & caregivers load error (%s)", (lang, message) => {
+  beforeEach(() => {
+    global.__lang = lang;
+  });
+  afterAll(() => {
+    delete global.__lang;
+  });
+
+  test("OWNER: grants read failed → error + Retry", () => {
+    const refetch = jest.fn();
+    mockGrants = { data: undefined, isLoading: false, isError: true, refetch };
+    const { getByText, getByTestId } = render(<PetSharingScreen />);
+    expect(getByText(message)).toBeTruthy();
+    fireEvent.press(getByTestId("grants-error-retry"));
+    expect(refetch).toHaveBeenCalled();
+  });
+});
