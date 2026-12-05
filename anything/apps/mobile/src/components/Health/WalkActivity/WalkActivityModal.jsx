@@ -460,10 +460,9 @@ export default function WalkActivityModal({
                           fontSize: 13,
                           fontWeight: pace === p ? "700" : "600",
                           color: pace === p ? "#FFF" : C.warmBrown,
-                          textTransform: "capitalize",
                         }}
                       >
-                        {p}
+                        {t(`walkFeedback.paceOpt.${p}`)}
                       </Text>
                     </TouchableOpacity>
                   ))}
@@ -503,10 +502,9 @@ export default function WalkActivityModal({
                           fontSize: 13,
                           fontWeight: energyAfter === e ? "700" : "600",
                           color: energyAfter === e ? "#FFF" : C.warmBrown,
-                          textTransform: "capitalize",
                         }}
                       >
-                        {e}
+                        {t(`walkFeedback.level.${e}`)}
                       </Text>
                     </TouchableOpacity>
                   ))}
