@@ -9,6 +9,7 @@ import {
   Switch,
 } from "react-native";
 import KeyboardSafeSheet from "@/components/KeyboardSafeSheet";
+import useFormBaseline from "@/hooks/useFormBaseline";
 import { X } from "lucide-react-native";
 import { useTranslation } from "react-i18next";
 import { ROUTINE_TYPES, ROUTINE_FREQUENCY } from "@/data/routinesData";
@@ -79,6 +80,11 @@ export default function MedicationRoutineModal({
       setNotes("");
     }
   }, [editingRoutine, visible]);
+  // Android Back / X on a filled form asks before throwing it away (R2-F-11).
+  const isDirty = useFormBaseline(
+    { medicationName, dose, frequency, times, startDate, endDate, prescribedBy, instructions, reminderEnabled, timeSensitive, notes },
+    { visible, resetKeys: [editingRoutine] },
+  );
 
   const handleSave = () => {
     const routine = {
@@ -110,10 +116,11 @@ export default function MedicationRoutineModal({
     <KeyboardSafeSheet
       visible={visible}
       onRequestClose={onClose}
+      isDirty={isDirty}
       variant="screen"
       backgroundColor={C.cream}
       contentContainerStyle={{ padding: 20, paddingBottom: 24 }}
-      header={(
+      header={({ requestClose }) => (
         <>
           <View
             style={{
@@ -144,7 +151,7 @@ export default function MedicationRoutineModal({
               </Text>
             </View>
             <TouchableOpacity accessibilityLabel={t("common.close")} accessibilityRole="button" hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
-              onPress={onClose}
+              onPress={requestClose}
               style={{
                 width: 36,
                 height: 36,

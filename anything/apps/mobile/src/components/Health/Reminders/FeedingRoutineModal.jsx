@@ -15,6 +15,7 @@ import { useTranslation } from "react-i18next";
 import { ROUTINE_TYPES, ROUTINE_FREQUENCY } from "@/data/routinesData";
 import TimeField from "@/components/TimeField";
 import KeyboardSafeSheet from "@/components/KeyboardSafeSheet";
+import useFormBaseline from "@/hooks/useFormBaseline";
 
 const C = {
   cream: COLORS.cream,
@@ -148,6 +149,9 @@ export default function FeedingRoutineModal({
       setExpandedMeal(0);
     }
   }, [editingRoutine, visible]);
+  // Android Back / X on edited meals asks before throwing them away (R2-F-11). Picking the meal
+  // count alone (defaults) is not an edit.
+  const isDirty = useFormBaseline(meals, { visible, resetKeys: [editingRoutine] });
 
   const handleCountSelect = (count) => {
     setMealCount(count);
@@ -384,10 +388,11 @@ export default function FeedingRoutineModal({
     <KeyboardSafeSheet
       visible={visible}
       onRequestClose={onClose}
+      isDirty={isDirty}
       variant="screen"
       backgroundColor={C.cream}
       contentContainerStyle={{ padding: 20, paddingBottom: 24 }}
-      header={(
+      header={({ requestClose }) => (
         <>
           {/* Header */}
           <View
@@ -419,7 +424,7 @@ export default function FeedingRoutineModal({
               </Text>
             </View>
             <TouchableOpacity accessibilityLabel={t("common.close")} accessibilityRole="button" hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
-              onPress={onClose}
+              onPress={requestClose}
               style={{
                 width: 36,
                 height: 36,

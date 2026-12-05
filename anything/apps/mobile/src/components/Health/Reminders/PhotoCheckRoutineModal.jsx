@@ -11,6 +11,7 @@ import {
 import { Check, ChevronDown, ChevronUp } from "lucide-react-native";
 import { useTranslation } from "react-i18next";
 import KeyboardSafeFormModal from "@/components/KeyboardSafeFormModal";
+import useFormBaseline from "@/hooks/useFormBaseline";
 import { cadenceLabel } from "./CadenceFrequencySelector";
 import { dayChipLabel } from "./DayChips";
 import ScheduleBlock, {
@@ -239,6 +240,11 @@ export default function PhotoCheckRoutineModal({
       setExpandedAreas({});
     }
   }, [editingRoutine, visible]);
+  // Android Back / X on an edited photo-check schedule asks before throwing it away (R2-F-11).
+  const isDirty = useFormBaseline(
+    { selectedBodyAreas, scheduleMode, sharedSchedule, customSchedules },
+    { visible, resetKeys: [editingRoutine] },
+  );
 
   const toggleBodyArea = (areaValue) => {
     if (selectedBodyAreas.includes(areaValue)) {
@@ -361,6 +367,7 @@ export default function PhotoCheckRoutineModal({
     <KeyboardSafeFormModal
       visible={visible}
       onClose={onClose}
+      isDirty={isDirty}
       title={
         editingRoutine
           ? t("routinesUi.photoCheck.titleEdit")

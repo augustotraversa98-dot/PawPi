@@ -12,6 +12,8 @@ import {
   Alert,
 } from "react-native";
 import KeyboardSafeSheet from "@/components/KeyboardSafeSheet";
+import useFormBaseline from "@/hooks/useFormBaseline";
+import useDiscardGuard from "@/hooks/useDiscardGuard";
 import { X, Plus, Edit3, Trash2, ChevronRight } from "lucide-react-native";
 import { useTranslation } from "react-i18next";
 import {
@@ -221,6 +223,9 @@ export default function MedicalCareRoutineModal({
       setEditingItem(null);
     }
   }, [visible, editingRoutine]);
+  // Android Back / X on an edited care list asks before throwing it away (R2-F-11).
+  const isDirty = useFormBaseline(items, { visible, resetKeys: [editingRoutine] });
+  const requestClose = useDiscardGuard({ isDirty, onClose });
 
   const handleAddItem = () => {
     setEditingItem(null);
@@ -299,12 +304,12 @@ export default function MedicalCareRoutineModal({
   // ---------- LIST STEP ----------
   if (step === "list") {
     return (
-      <Modal visible={visible} animationType="slide" transparent={true} onRequestClose={onClose}>
+      <Modal visible={visible} animationType="slide" transparent={true} onRequestClose={requestClose}>
         <View style={{ flex: 1, backgroundColor: C.cream }}>
           <Header
             title={t("routinesUi.medicalCare.medicalCare")}
             subtitle={t("routinesUi.medicalCare.medicationsVaccinesPreventivesSupplements")}
-            onClose={onClose}
+            onClose={requestClose}
           />
 
           <ScrollView
@@ -712,6 +717,8 @@ function ItemFormModal({ visible, item, onCancel, onSave }) {
   useEffect(() => {
     setDraft(item);
   }, [item]);
+  // Back / X on an edited item asks first (the Cancel button stays an explicit discard).
+  const isDirty = useFormBaseline(draft, { visible, resetKeys: [item] });
 
   if (!draft) return null;
   const set = (patch) => setDraft({ ...draft, ...patch });
@@ -732,15 +739,16 @@ function ItemFormModal({ visible, item, onCancel, onSave }) {
     <KeyboardSafeSheet
       visible={visible}
       onRequestClose={onCancel}
+      isDirty={isDirty}
       variant="screen"
       backgroundColor={C.cream}
       contentContainerStyle={{ padding: 20, paddingBottom: 24 }}
-      header={(
+      header={({ requestClose }) => (
         <>
           <Header
             title={`${getSubtypeIcon(subtype)} ${getSubtypeLabel(subtype, t)}`}
             subtitle={t("routinesUi.medicalCare.careItemDetails")}
-            onClose={onCancel}
+            onClose={requestClose}
           />
         </>
       )}

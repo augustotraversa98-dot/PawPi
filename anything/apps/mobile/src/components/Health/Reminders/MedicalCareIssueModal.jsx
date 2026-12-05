@@ -7,6 +7,7 @@ import {
   TextInput,
 } from "react-native";
 import KeyboardSafeSheet from "@/components/KeyboardSafeSheet";
+import useFormBaseline from "@/hooks/useFormBaseline";
 import { X } from "lucide-react-native";
 import { useTranslation } from "react-i18next";
 
@@ -40,6 +41,11 @@ export default function MedicalCareIssueModal({
       setNotes("");
     }
   }, [visible]);
+  // Android Back / X on a filled form asks before throwing it away (R2-F-11).
+  const isDirty = useFormBaseline(
+    { givenAnswer, reactionAnswer, notes },
+    { visible },
+  );
 
   if (!reminder) return null;
 
@@ -57,11 +63,12 @@ export default function MedicalCareIssueModal({
     <KeyboardSafeSheet
       visible={visible}
       onRequestClose={onClose}
+      isDirty={isDirty}
       variant="sheet"
       fit
       backgroundColor={C.cream}
       contentContainerStyle={{ padding: 20, paddingBottom: 40 }}
-      header={(
+      header={({ requestClose }) => (
         <>
           <View
             style={{
@@ -89,7 +96,7 @@ export default function MedicalCareIssueModal({
               </Text>
             </View>
             <TouchableOpacity accessibilityLabel={t("common.close")} accessibilityRole="button" hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
-              onPress={onClose}
+              onPress={requestClose}
               style={{
                 width: 36,
                 height: 36,
