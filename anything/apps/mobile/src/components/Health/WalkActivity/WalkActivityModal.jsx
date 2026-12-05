@@ -14,6 +14,9 @@ import { X, Check, Play, Edit3, Users, AlertCircle } from "lucide-react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useLogWalk } from "@/hooks/useHealthTracking";
 import WalkTrackingSettings from "./WalkTrackingSettings";
+import StartWalkModal from "./StartWalkModal";
+import PostWalkFeedbackModal from "./PostWalkFeedbackModal";
+import { useCurrentPet } from "@/hooks/usePetProfile";
 import { WALK_TRACKING_INTEGRATIONS_ENABLED } from "@/constants/featureFlags";
 import { useTranslation } from "react-i18next";
 import {
@@ -44,6 +47,11 @@ export default function WalkActivityModal({
   const { t } = useTranslation();
   const insets = useSafeAreaInsets();
   const logWalkMutation = useLogWalk();
+  const { data: currentPet } = useCurrentPet();
+  // "Start walk" times a real walk (StartWalkModal), then PostWalkFeedbackModal saves it. It used to only say
+  // "Walk started!" and close, with nothing timed or saved.
+  const [timerVisible, setTimerVisible] = useState(false);
+  const [finishedWalk, setFinishedWalk] = useState(null);
 
   const [step, setStep] = useState(initialMode);
   const [showConfirmation, setShowConfirmation] = useState(false);
@@ -77,12 +85,18 @@ export default function WalkActivityModal({
   };
 
   const handleStartWalk = () => {
-    setConfirmationMessage(t("trackers.walk.startedMsg"));
-    setShowConfirmation(true);
-    setTimeout(() => {
-      resetForm();
-      onClose();
-    }, 1500);
+    setTimerVisible(true);
+  };
+
+  const handleTimedWalkFinished = (walkData) => {
+    setTimerVisible(false);
+    setFinishedWalk(walkData);
+  };
+
+  const handleTimedWalkSaved = () => {
+    setFinishedWalk(null);
+    resetForm();
+    onClose();
   };
 
   const handleWalkLogSubmit = async () => {
@@ -697,6 +711,18 @@ export default function WalkActivityModal({
           )}
         </KeyboardAwareScrollView>
       </View>
+      <StartWalkModal
+        visible={timerVisible}
+        onClose={() => setTimerVisible(false)}
+        petName={currentPet?.name}
+        onWalkComplete={handleTimedWalkFinished}
+      />
+      <PostWalkFeedbackModal
+        visible={!!finishedWalk}
+        onClose={() => setFinishedWalk(null)}
+        walkData={finishedWalk}
+        onComplete={handleTimedWalkSaved}
+      />
     </Modal>
   );
 }
