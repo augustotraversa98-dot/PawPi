@@ -66,11 +66,14 @@ export default function WriteReviewModal({
     <KeyboardSafeSheet
       visible={visible}
       onRequestClose={onClose}
+      // Android Back / the X ask before throwing away a typed review (F-17); ignored mid-submit.
+      isDirty={rating > 0 || body.trim().length > 0}
+      busy={submitting}
       variant="sheet"
       fit
       backgroundColor={COLORS.cream}
       contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: 12 }}
-      header={(
+      header={({ requestClose }) => (
         <View style={{ paddingHorizontal: 20 }}>
           <View
             style={{
@@ -84,7 +87,8 @@ export default function WriteReviewModal({
               {t("writeReview.title")}
             </Text>
             <TouchableOpacity accessibilityLabel={t("common.close")} accessibilityRole="button" hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
-              onPress={onClose}
+              testID="write-review-close"
+              onPress={requestClose}
               disabled={submitting}
               style={{
                 width: 34,

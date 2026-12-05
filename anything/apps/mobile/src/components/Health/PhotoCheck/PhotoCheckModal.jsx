@@ -8,7 +8,9 @@ import {
   Modal,
   TextInput,
   Image,
+  Platform,
 } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import KeyboardAwareScrollView from "@/components/KeyboardAwareScrollView";
 import {
   Camera,
@@ -91,6 +93,8 @@ const BODY_AREAS = [
 // capture/preview flow is used. `onSave` is the legacy stub path (kept for back-compat).
 export default function PhotoCheckModal({ visible, onClose, onSave, onSelectArea }) {
   const { t } = useTranslation();
+  // pageSheet is a full-screen, edge-to-edge Modal on Android: keep the header below the status bar (H-08).
+  const insets = useSafeAreaInsets();
   const [step, setStep] = useState("select"); // 'select', 'capture', 'preview'
   const [selectedArea, setSelectedArea] = useState(null);
   const [imageUri, setImageUri] = useState(null);
@@ -140,7 +144,7 @@ export default function PhotoCheckModal({ visible, onClose, onSave, onSelectArea
     }
 
     const result = await ImagePicker.launchImageLibraryAsync({
-      mediaTypes: ImagePicker.MediaTypeOptions.Images,
+      mediaTypes: ["images"],
       allowsEditing: false,
       quality: 0.8,
     });
@@ -197,7 +201,7 @@ export default function PhotoCheckModal({ visible, onClose, onSave, onSelectArea
         {/* Header */}
         <View
           style={{
-            paddingTop: 16,
+            paddingTop: (Platform.OS === "android" ? insets.top : 0) + 16,
             paddingHorizontal: 16,
             paddingBottom: 12,
             borderBottomWidth: 1,

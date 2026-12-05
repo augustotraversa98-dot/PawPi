@@ -159,7 +159,15 @@ export default function MyActivity() {
           title={t("activity.liveWalk")}
           subtitle={t("activity.liveWalkSub")}
           accent
-          onPress={() => router.push("/walk-live")}
+          onPress={() =>
+            router.push({
+              pathname: "/walk-live",
+              params: {
+                sessionId: String(liveWalk.id),
+                ...(liveWalk.pet_id != null ? { petId: String(liveWalk.pet_id) } : {}),
+              },
+            })
+          }
         />
       ) : null}
 

@@ -242,7 +242,7 @@ export default function GeneralCheckModal({
               quality: 0.8,
             })
           : await ImagePicker.launchImageLibraryAsync({
-              mediaTypes: ImagePicker.MediaTypeOptions.Images,
+              mediaTypes: ["images"],
               allowsEditing: false,
               quality: 0.8,
             });

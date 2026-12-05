@@ -11,6 +11,7 @@ import { useTranslation } from "react-i18next";
 import { X, Camera } from "lucide-react-native";
 import { useCurrentPet } from "@/hooks/usePetProfile";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { invalidateHealthGraph } from "@/hooks/useHealthReinforcement";
 import { formatLocalTime } from "@/utils/localeDateTime";
 import KeyboardSafeSheet from "@/components/KeyboardSafeSheet";
 
@@ -75,6 +76,8 @@ export default function FeedingIssueModal({
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["health", "food-logs"] });
       queryClient.invalidateQueries({ queryKey: ["health", "timeline"] });
+      // A food log fills the Care Ring's Care segment — refresh it live.
+      invalidateHealthGraph(queryClient, currentPet?.id);
 
       // Show feedback based on what was logged
       let message = t("health.feeding.loggedWithNotes", { title: reminder.title });

@@ -86,6 +86,7 @@ export default function VetSummaryDashboard() {
 
         <PressableScale
           testID="open-vetsummary"
+          accessibilityRole="button"
           onPress={() => setShowModal(true)}
           style={{
             backgroundColor: "#10B981", borderRadius: RADIUS.control, paddingVertical: 14,

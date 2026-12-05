@@ -121,6 +121,7 @@ export function PrescriptionsSection({ petId }) {
               {canRefill && (
                 <PressableScale
                   testID={`rx-refill-${rx.id}`}
+                  accessibilityRole="button"
                   onPress={() => onRequestRefill(rx)}
                   style={{ marginTop: SPACING.md - 2, backgroundColor: COLORS.coral, borderRadius: RADIUS.control, paddingVertical: 9, alignItems: "center" }}
                 >
@@ -130,6 +131,7 @@ export function PrescriptionsSection({ petId }) {
               {rx.status === "active" && rx.refills_remaining > 0 && (
                 <PressableScale
                   testID={`rx-fulfill-${rx.id}`}
+                  accessibilityRole="button"
                   onPress={() =>
                     router.push(
                       `/rx-fulfillment?prescriptionId=${rx.id}&petId=${petId}&drugName=${encodeURIComponent(rx.drug_name || "")}`,

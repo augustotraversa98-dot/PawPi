@@ -82,3 +82,19 @@ test("(es) severity chips expose role, selected state and a 44dp target", () => 
     expect.objectContaining({ selected: true }),
   );
 });
+
+// Night run 2 (R2-E): two taps on Save in the same frame post the record once.
+test("a same-frame double tap on Save posts once", () => {
+  const { act } = require("@testing-library/react-native");
+  global.fetch = jest.fn(() => new Promise(() => {}));
+  const { getByPlaceholderText, UNSAFE_root } = setup();
+  fireEvent.changeText(getByPlaceholderText("Allergen"), "Chicken");
+  const save = UNSAFE_root.findAll(
+    (n) => n.props.testID === "vet-record-save" && typeof n.props.onPress === "function",
+  )[0];
+  act(() => {
+    save.props.onPress();
+    save.props.onPress();
+  });
+  expect(global.fetch).toHaveBeenCalledTimes(1);
+});

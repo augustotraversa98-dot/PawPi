@@ -318,7 +318,7 @@ export default function MedicationModal({
       else await createMed.mutateAsync(payload);
       closeForm();
     } catch (e) {
-      Alert.alert(tc("required"), friendlyErrorMessage(e, "common.error"));
+      Alert.alert(t("common.error"), friendlyErrorMessage(e, "common.couldNotSave"));
     }
   };
 
@@ -327,7 +327,7 @@ export default function MedicationModal({
       { text: tc("cancel"), style: "cancel" },
       {
         text: tc("markCompleted"),
-        onPress: () => updateMed.mutate({ id: med.id, status: "completed" }),
+        onPress: () => updateMed.mutate({ id: med.id, status: "completed" }, { onError: showMutationError }),
       },
     ]);
   };
@@ -362,7 +362,7 @@ export default function MedicationModal({
       else await createVax.mutateAsync(payload);
       closeForm();
     } catch (e) {
-      Alert.alert(tc("required"), friendlyErrorMessage(e, "common.error"));
+      Alert.alert(t("common.error"), friendlyErrorMessage(e, "common.couldNotSave"));
     }
   };
 
@@ -398,9 +398,13 @@ export default function MedicationModal({
       else await createPrev.mutateAsync(payload);
       closeForm();
     } catch (e) {
-      Alert.alert(tc("required"), friendlyErrorMessage(e, "common.error"));
+      Alert.alert(t("common.error"), friendlyErrorMessage(e, "common.couldNotSave"));
     }
   };
+
+  // Delete / mark-complete fire-and-forget mutations: a failure (offline, server) must say so
+  // instead of leaving the row in place with no feedback.
+  const showMutationError = (e) => Alert.alert(t("common.error"), friendlyErrorMessage(e, "common.couldNotSave"));
 
   const confirmDelete = (name, onConfirm) => {
     Alert.alert(tc("deleteTitle", { name }), tc("deleteBody"), [
@@ -614,7 +618,7 @@ export default function MedicationModal({
                         </TouchableOpacity>
                         <Actions
                           onEdit={() => editMedication(med)}
-                          onDelete={() => confirmDelete(med.name, () => deleteMed.mutate(med.id))}
+                          onDelete={() => confirmDelete(med.name, () => deleteMed.mutate(med.id, { onError: showMutationError }))}
                           editLabel={tc("edit")}
                           deleteLabel={tc("delete")}
                         />
@@ -645,7 +649,7 @@ export default function MedicationModal({
                         {med.notes ? <Text style={{ ...styles.rowLine, fontStyle: "italic", marginTop: 4 }}>{med.notes}</Text> : null}
                         <Actions
                           onEdit={() => editMedication(med)}
-                          onDelete={() => confirmDelete(med.name, () => deleteMed.mutate(med.id))}
+                          onDelete={() => confirmDelete(med.name, () => deleteMed.mutate(med.id, { onError: showMutationError }))}
                           editLabel={tc("edit")}
                           deleteLabel={tc("delete")}
                         />
@@ -713,7 +717,7 @@ export default function MedicationModal({
                     {vax.notes ? <Text style={{ ...styles.rowLine, fontStyle: "italic", marginTop: 4 }}>{vax.notes}</Text> : null}
                     <Actions
                       onEdit={() => editVaccine(vax)}
-                      onDelete={() => confirmDelete(vax.name, () => deleteVax.mutate(vax.id))}
+                      onDelete={() => confirmDelete(vax.name, () => deleteVax.mutate(vax.id, { onError: showMutationError }))}
                       editLabel={tc("edit")}
                       deleteLabel={tc("delete")}
                     />
@@ -818,7 +822,7 @@ export default function MedicationModal({
                     {prev.notes ? <Text style={{ ...styles.rowLine, fontStyle: "italic", marginTop: 4 }}>{prev.notes}</Text> : null}
                     <Actions
                       onEdit={() => editPreventive(prev)}
-                      onDelete={() => confirmDelete(prev.product_name, () => deletePrev.mutate(prev.id))}
+                      onDelete={() => confirmDelete(prev.product_name, () => deletePrev.mutate(prev.id, { onError: showMutationError }))}
                       editLabel={tc("edit")}
                       deleteLabel={tc("delete")}
                     />

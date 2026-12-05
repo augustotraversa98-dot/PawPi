@@ -10,6 +10,7 @@ import {
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useRouter, useLocalSearchParams } from "expo-router";
+import { goBackOr } from "@/utils/navigationBack";
 import { ArrowLeft, Pill, Truck, Store } from "lucide-react-native";
 import { useTranslation } from "react-i18next";
 import { COLORS } from "@/constants/colors";
@@ -142,7 +143,7 @@ export default function RxFulfillmentScreen() {
           borderBottomColor: COLORS.peach,
         }}
       >
-        <TouchableOpacity accessibilityLabel={t("common.back")} accessibilityRole="button" hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }} onPress={() => router.back()} style={{ marginRight: 14 }}>
+        <TouchableOpacity accessibilityLabel={t("common.back")} accessibilityRole="button" hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }} onPress={() => goBackOr(router, "/(tabs)/health")} style={{ marginRight: 14 }}>
           <ArrowLeft size={22} color={COLORS.warmBrown} />
         </TouchableOpacity>
         <View style={{ flex: 1 }}>

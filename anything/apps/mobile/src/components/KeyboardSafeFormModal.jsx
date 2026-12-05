@@ -12,6 +12,7 @@ import {
   ELEVATION,
 } from "@/constants/theme";
 import { useTranslation } from "react-i18next";
+import useDiscardGuard from "@/hooks/useDiscardGuard";
 
 // Restyled to the 2.77 design tokens (was a local hex map). Same palette family,
 // now centralized + lighter chrome.
@@ -47,6 +48,10 @@ const C = {
  * >
  *   <YourFormFields />
  * </KeyboardSafeFormModal>
+ *
+ * Opt-in discard guard: pass `isDirty` (boolean, or a function read at close time) and Android Back
+ * or the X ask "Discard changes?" before `onClose` while the form holds unsaved input. `busy` (a save
+ * in flight) ignores Back / X and disables the CTA, so it cannot be double-submitted.
  */
 export default function KeyboardSafeFormModal({
   visible,
@@ -54,7 +59,7 @@ export default function KeyboardSafeFormModal({
   title,
   subtitle,
   icon,
-  ctaLabel = "Save",
+  ctaLabel,
   ctaColor = COLORS.coral, // brand coral (was an off-palette green #6B8E6F)
   onCtaPress,
   ctaDisabled = false,
@@ -62,15 +67,20 @@ export default function KeyboardSafeFormModal({
   backgroundColor = C.cream,
   headerPaddingTop = 16,
   scrollRef,
+  isDirty,
+  busy = false,
 }) {
   const { t } = useTranslation();
+  const guardedClose = useDiscardGuard({ isDirty, onClose, busy });
+  const requestClose = isDirty === undefined && !busy ? onClose : guardedClose;
+  const ctaOff = ctaDisabled || busy;
   // Presentation + keyboard handling live in the shared KeyboardSafeSheet (full-screen variant):
   // the footer is pinned directly above the keyboard, its home-indicator padding collapses while
   // the keyboard is up, and the focused input is scrolled into the visible area.
   return (
     <KeyboardSafeSheet
       visible={visible}
-      onRequestClose={onClose}
+      onRequestClose={requestClose}
       variant="screen"
       scrollRef={scrollRef}
       backgroundColor={backgroundColor}
@@ -99,9 +109,12 @@ export default function KeyboardSafeFormModal({
             )}
           </View>
           <PressableScale
-            onPress={onClose}
+            testID="keyboard-form-close"
+            onPress={requestClose}
             accessibilityRole="button"
             accessibilityLabel={t("feedUi.keyboardSafeFormModal.close")}
+            // 36pt circle + 4pt each side = a 44pt touch target.
+            hitSlop={{ top: 4, bottom: 4, left: 4, right: 4 }}
             style={{
               width: 36,
               height: 36,
@@ -126,20 +139,22 @@ export default function KeyboardSafeFormModal({
           }}
         >
           <PressableScale
+            testID="keyboard-form-cta"
             onPress={onCtaPress}
-            disabled={ctaDisabled}
+            disabled={ctaOff}
             accessibilityRole="button"
+            accessibilityState={{ disabled: ctaOff, busy }}
             style={{
               backgroundColor: ctaColor,
               borderRadius: RADIUS.control,
               paddingVertical: SPACING.lg,
               alignItems: "center",
-              opacity: ctaDisabled ? 0.6 : 1,
+              opacity: ctaOff ? 0.6 : 1,
               shadowColor: ctaColor,
-              ...(ctaDisabled ? ELEVATION.none : ELEVATION.sm),
+              ...(ctaOff ? ELEVATION.none : ELEVATION.sm),
             }}
           >
-            <Text style={[TYPE.headline, { color: "#FFF" }]}>{ctaLabel}</Text>
+            <Text style={[TYPE.headline, { color: "#FFF" }]}>{ctaLabel ?? t("common.save")}</Text>
           </PressableScale>
         </View>
       }

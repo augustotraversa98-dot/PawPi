@@ -34,9 +34,11 @@ jest.mock("@/components/Map/MapLocationView", () => {
 });
 jest.mock("@/hooks/usePetProfile", () => ({
   useCurrentPet: () => ({ data: { id: 5, name: "Rex" } }),
+  usePetProfile: () => ({ data: [{ id: 5, name: "Rex" }, { id: 8, name: "Luna" }] }),
 }));
+const mockUseWalkSessions = jest.fn();
 jest.mock("@/hooks/useProviders", () => ({
-  useWalkSessions: () => mockSessions,
+  useWalkSessions: (...args) => mockUseWalkSessions(...args),
 }));
 
 import WalkLiveScreen from "./walk-live";
@@ -44,6 +46,7 @@ import WalkLiveScreen from "./walk-live";
 beforeEach(() => {
   mockParams = { sessionId: "77" };
   mockSessions = { data: [], isLoading: false };
+  mockUseWalkSessions.mockImplementation(() => mockSessions);
 });
 
 test("an in_progress session shows the LIVE badge and live hint", () => {
@@ -135,4 +138,21 @@ test("opened without a sessionId and no walk in progress: Walk not found (no cra
   mockSessions = { data: [{ id: 70, status: "finished", route: [] }], isLoading: false };
   const { getByText } = render(<WalkLiveScreen />);
   expect(getByText("Walk not found")).toBeTruthy();
+});
+
+// F-12: a walk of another of the user's pets (not the active one) read only the active pet's sessions and said
+// "Walk not found". The link now carries the walk's pet; its sessions are read and its name is shown.
+test("a walk of a pet that is not the active pet: reads that pet's walks and shows its name", () => {
+  mockParams = { sessionId: "90", petId: "8" };
+  mockUseWalkSessions.mockImplementation((petId) =>
+    String(petId) === "8"
+      ? { data: [{ id: 90, status: "in_progress", walker_name: "Sam", route: [] }], isLoading: false }
+      : { data: [], isLoading: false },
+  );
+  const { getByText, queryByText } = render(<WalkLiveScreen />);
+  expect(mockUseWalkSessions).toHaveBeenCalledWith("8", { live: true });
+  expect(getByText("Walk in progress")).toBeTruthy();
+  expect(getByText(/Sam · Luna/)).toBeTruthy();
+  expect(queryByText(/Rex/)).toBeNull();
+  expect(queryByText("Walk not found")).toBeNull();
 });

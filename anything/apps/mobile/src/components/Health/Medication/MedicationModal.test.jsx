@@ -110,3 +110,20 @@ test("empty states localize across all three tabs (ES)", () => {
   fireEvent.press(getByText("Preventivos"));
   expect(getByText("Todavía no agregaste cuidados preventivos")).toBeTruthy();
 });
+
+test("a failed save (offline, ES) says Error + couldn't save, not 'Requerido'", async () => {
+  mockLocaleState.locale = "es";
+  const { Alert } = require("react-native");
+  const alertSpy = jest.spyOn(Alert, "alert").mockImplementation(() => {});
+  mockCreateMed.mockRejectedValueOnce(new Error("Network request failed"));
+  const es = require("@/i18n/locales/es.json");
+  const { getByText, getByPlaceholderText } = render(
+    <MedicationModal visible onClose={jest.fn()} petId={7} />,
+  );
+  fireEvent.press(getByText(es.health.medications.addMedication));
+  fireEvent.changeText(getByPlaceholderText(es.health.medications.phMedName), "Meloxicam");
+  fireEvent.press(getByText(es.health.medications.save));
+  await waitFor(() => expect(alertSpy).toHaveBeenCalled());
+  expect(alertSpy.mock.calls[0][0]).toBe(es.common.error);
+  alertSpy.mockRestore();
+});

@@ -75,3 +75,13 @@ describe("BreedPicker (es-AR)", () => {
     expect(getByTestId("breed-search").props.value).toBe("Bulldog Francés");
   });
 });
+
+// Round-2 J a11y: breed rows are radios with a selected state (Spanish label read as-is).
+test("breed rows expose radio role, label and selected state", () => {
+  const BreedPickerA11y = require("./BreedPicker").default;
+  const { getByTestId } = render(<BreedPickerA11y value="Mixed Breed" onChange={() => {}} />);
+  const mixed = getByTestId("breed-option-mixed");
+  expect(mixed.props.accessibilityRole).toBe("radio");
+  expect(mixed.props.accessibilityLabel).toBe("Mestizo");
+  expect(mixed.props.accessibilityState).toEqual(expect.objectContaining({ selected: true }));
+});

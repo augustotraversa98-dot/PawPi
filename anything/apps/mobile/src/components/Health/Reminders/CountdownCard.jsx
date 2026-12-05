@@ -159,6 +159,7 @@ export default function CountdownCard({
           return (
             <>
               <TouchableOpacity
+                accessibilityRole="button"
                 onPress={primaryAction}
                 style={{
                   backgroundColor: C.coral,
@@ -185,6 +186,7 @@ export default function CountdownCard({
 
               {secondaryLabel && (
                 <TouchableOpacity
+                  accessibilityRole="button"
                   onPress={secondaryHandler}
                   style={{
                     backgroundColor: C.card,
@@ -211,6 +213,7 @@ export default function CountdownCard({
               )}
 
               <TouchableOpacity
+                accessibilityRole="button"
                 onPress={() => onSnooze(reminder)}
                 style={{
                   backgroundColor: C.sand,

@@ -13,7 +13,8 @@ import { COLORS } from "@/constants/colors";
 import MapLocationView from "@/components/Map/MapLocationView";
 import { isValidCoord } from "@/utils/walkBuddies";
 import { useWalkSessions } from "@/hooks/useProviders";
-import { useCurrentPet } from "@/hooks/usePetProfile";
+import { useCurrentPet, usePetProfile } from "@/hooks/usePetProfile";
+import { goBackOr } from "@/utils/navigationBack";
 import { useTranslation } from "react-i18next";
 import { formatKmFromMetres } from "@/utils/distance";
 
@@ -28,11 +29,19 @@ export default function WalkLiveScreen() {
   const { t } = useTranslation();
   const insets = useSafeAreaInsets();
   const router = useRouter();
-  const { sessionId } = useLocalSearchParams();
+  const { sessionId, petId: petIdParam } = useLocalSearchParams();
   const sessionIdStr = Array.isArray(sessionId) ? sessionId[0] : sessionId;
+  const petIdStr = Array.isArray(petIdParam) ? petIdParam[0] : petIdParam;
 
   const { data: currentPet } = useCurrentPet();
-  const petId = currentPet?.id;
+  const { data: pets } = usePetProfile();
+  // The walk's own pet when the link names it: a walk of another of the user's pets (not the active one) used to
+  // show "Walk not found" because only the active pet's sessions were read.
+  const petId = petIdStr || currentPet?.id;
+  const watchedPet =
+    petIdStr && String(petIdStr) !== String(currentPet?.id)
+      ? (pets ?? []).find((p) => String(p.id) === String(petIdStr)) ?? null
+      : currentPet;
 
   // Live-poll the owner's sessions; isolate the one we're watching. We keep polling even
   // when finished (cheap) — the query stops being "live" naturally once the route stops
@@ -63,7 +72,8 @@ export default function WalkLiveScreen() {
       >
         <TouchableOpacity
           accessibilityLabel={t("common.back")} accessibilityRole="button"
-          onPress={() => router.back()}
+          hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
+          onPress={() => goBackOr(router, "/(tabs)/services")}
           style={{ marginRight: 14 }}
         >
           <ArrowLeft size={22} color={COLORS.warmBrown} />
@@ -78,7 +88,7 @@ export default function WalkLiveScreen() {
           </Text>
           <Text style={{ fontSize: 12, color: COLORS.mutedBrown, marginTop: 1 }}>
             {session?.walker_name || session?.provider_name || t("screensUi.walkLive.yourWalker")}
-            {currentPet?.name ? ` · ${currentPet.name}` : ""}
+            {watchedPet?.name ? ` · ${watchedPet.name}` : ""}
           </Text>
         </View>
         {isLive ? <LiveDot /> : null}
@@ -109,7 +119,7 @@ export default function WalkLiveScreen() {
                 }}
               >
                 {t("screensUi.walkLive.updatingLive", {
-                  name: currentPet?.name || t("screensUi.walkLive.yourDog"),
+                  name: watchedPet?.name || t("screensUi.walkLive.yourDog"),
                 })}
               </Text>
             ) : null}

@@ -95,7 +95,11 @@ export default function WalkingScreen() {
     });
   };
 
+  // One request per tap: reading the location takes a moment before the request is pending, and a second tap on
+  // Send / "Find a walker now" in that window sent the request twice.
+  const sendingRef = React.useRef(false);
   const submitRequest = async ({ note, shareLocation }) => {
+    if (sendingRef.current) return;
     if (!petId) {
       Alert.alert(
         t("walkRequests.needPetTitle", "Add a pet first"),
@@ -103,6 +107,7 @@ export default function WalkingScreen() {
       );
       return;
     }
+    sendingRef.current = true;
     let pickup_lat = null;
     let pickup_lng = null;
     if (shareLocation) {
@@ -135,6 +140,8 @@ export default function WalkingScreen() {
       );
     } catch (e) {
       Alert.alert(t("walkRequests.errorTitle", "Couldn't send request"), friendlyErrorMessage(e));
+    } finally {
+      sendingRef.current = false;
     }
   };
 
@@ -149,6 +156,7 @@ export default function WalkingScreen() {
   // "Find a walker now" (ticket C2) — broadcast to nearby available walkers. Needs a real pickup
   // point (the whole feature is location-based), so a denied/unavailable location aborts with a note.
   const findWalkerNow = async () => {
+    if (sendingRef.current) return;
     if (!petId) {
       Alert.alert(
         t("walkRequests.needPetTitle", "Add a pet first"),
@@ -157,6 +165,7 @@ export default function WalkingScreen() {
       return;
     }
     setFindingNow(true);
+    sendingRef.current = true;
     let lat = null;
     let lng = null;
     try {
@@ -173,6 +182,7 @@ export default function WalkingScreen() {
     }
     if (lat == null || lng == null) {
       setFindingNow(false);
+      sendingRef.current = false;
       Alert.alert(
         t("walkRequests.locationNeededTitle", "Location needed"),
         t("walkRequests.locationNeededBody", "Turn on location so nearby walkers can find you."),
@@ -196,6 +206,7 @@ export default function WalkingScreen() {
       Alert.alert(t("walkRequests.errorTitle", "Couldn't send request"), friendlyErrorMessage(e));
     } finally {
       setFindingNow(false);
+      sendingRef.current = false;
     }
   };
 
@@ -256,7 +267,7 @@ export default function WalkingScreen() {
             onPress={() =>
               router.push({
                 pathname: "/walk-live",
-                params: { sessionId: String(liveSession.id) },
+                params: { sessionId: String(liveSession.id), petId: String(liveSession.pet_id ?? petId) },
               })
             }
             style={{
@@ -417,7 +428,7 @@ export default function WalkingScreen() {
                 onPress={() =>
                   router.push({
                     pathname: "/walk-live",
-                    params: { sessionId: String(s.id) },
+                    params: { sessionId: String(s.id), petId: String(s.pet_id ?? petId) },
                   })
                 }
               />

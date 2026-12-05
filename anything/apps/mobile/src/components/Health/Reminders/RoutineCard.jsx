@@ -15,6 +15,7 @@ import {
   ROUTINE_TYPES,
 } from "@/data/routinesData";
 import { addWalksToCalendar } from "@/utils/calendarIntegration";
+import { normalizeRoutineShape } from "@/utils/routineShape";
 
 const C = {
   card: "#FFFBF7",
@@ -28,8 +29,10 @@ const C = {
 };
 
 // `readOnly`: the person may SEE this routine but not change it (a caregiver on a shared dog) — no pause switch, no edit, no delete.
-export default function RoutineCard({ routine, onEdit, onToggle, onDelete, readOnly = false }) {
+export default function RoutineCard({ routine: rawRoutine, onEdit, onToggle, onDelete, readOnly = false }) {
   const { t } = useTranslation();
+  // Stored list fields may be malformed (an object where a list belongs): read them as lists.
+  const routine = normalizeRoutineShape(rawRoutine);
   const config = ROUTINE_TYPE_CONFIG[routine.type];
   // One "Add to calendar" run at a time: a second tap while the first is still asking / writing
   // used to add every walk to the calendar twice.

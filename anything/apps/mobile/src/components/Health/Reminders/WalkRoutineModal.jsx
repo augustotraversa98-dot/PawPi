@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import {
   View,
   Text,
@@ -11,6 +11,7 @@ import {
 } from "react-native";
 import KeyboardAwareScrollView from "@/components/KeyboardAwareScrollView";
 import { X, Plus, Trash2 } from "lucide-react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useTranslation } from "react-i18next";
 import { WALK_ROUTINE_COLORS as C } from "@/constants/walkRoutineColors";
 import { ROUTINE_TYPES } from "@/data/routinesData";
@@ -31,6 +32,7 @@ export default function WalkRoutineModal({
   petName,
 }) {
   const { t } = useTranslation();
+  const insets = useSafeAreaInsets();
   const petLabel = petName || t("healthDataUi.yourPetLower");
   const {
     step,
@@ -45,14 +47,31 @@ export default function WalkRoutineModal({
 
   const [isDeleting, setIsDeleting] = useState(false);
   const [debugStatus, setDebugStatus] = useState("");
+  const [isSaving, setIsSaving] = useState(false);
+  // Any edit since the sheet opened: Back / close then asks before throwing it away.
+  const [isDirty, setIsDirty] = useState(false);
+  useEffect(() => {
+    setIsDirty(false);
+    setIsSaving(false);
+  }, [visible, editingRoutine]);
+
+  // The preset walks are named in the app language (they were saved as "Morning walk" / "Evening walk" / "Walk"
+  // in Spanish too, and those names show in reminders and notifications).
+  const localizeDefaultNames = (list) =>
+    list.map((w) => {
+      if (w.name === "Morning walk") return { ...w, name: t("walkRoutine.morningWalk") };
+      if (w.name === "Evening walk") return { ...w, name: t("walkRoutine.eveningWalk") };
+      if (w.name === "Walk") return { ...w, name: t("walkRoutine.walkName") };
+      return w;
+    });
 
   const handleCountSelect = (count) => {
     if (count === "custom") {
       setWalkCount(2);
-      setWalks(DEFAULT_WALKS[2]);
+      setWalks(localizeDefaultNames(DEFAULT_WALKS[2]));
     } else {
       setWalkCount(count);
-      setWalks(DEFAULT_WALKS[count] || DEFAULT_WALKS[2]);
+      setWalks(localizeDefaultNames(DEFAULT_WALKS[count] || DEFAULT_WALKS[2]));
     }
     setStep("details");
   };
@@ -61,11 +80,13 @@ export default function WalkRoutineModal({
     const updated = [...walks];
     updated[index] = { ...updated[index], [field]: value };
     setWalks(updated);
+    setIsDirty(true);
   };
 
   const handleAddWalk = () => {
     setWalks([...walks, { ...DEFAULT_WALK, name: t("walkRoutine.walkName"), time: "15:00" }]);
     setWalkCount(walks.length + 1);
+    setIsDirty(true);
   };
 
   const handleRemoveWalk = (index) => {
@@ -233,7 +254,8 @@ export default function WalkRoutineModal({
     setExpandedWalkIndex(expandedWalkIndex === index ? null : index);
   };
 
-  const handleSave = () => {
+  const handleSave = async () => {
+    if (isSaving) return;
     const badMinutes = walks.some(
       (w) => parseWholeNumber(w.durationMinutes, { max: WALK_MINUTES_MAX }).invalid,
     );
@@ -257,8 +279,26 @@ export default function WalkRoutineModal({
       routine.id = editingRoutine.id;
     }
 
-    onSave(routine);
-    onClose();
+    // The parent closes the sheet once the routine is stored; on a failed save it stays open with the
+    // walks as typed (closing first lost them).
+    setIsSaving(true);
+    try {
+      await onSave(routine);
+    } finally {
+      setIsSaving(false);
+    }
+  };
+
+  const handleRequestClose = () => {
+    if (isSaving || isDeleting) return;
+    if (!isDirty) {
+      onClose();
+      return;
+    }
+    Alert.alert(t("health.vetRecord.discardTitle"), t("health.vetRecord.discardBody"), [
+      { text: t("health.vetRecord.keepEditing"), style: "cancel" },
+      { text: t("health.vetRecord.discardConfirm"), style: "destructive", onPress: onClose },
+    ]);
   };
 
   if (step === "count" && !editingRoutine) {
@@ -273,7 +313,7 @@ export default function WalkRoutineModal({
   }
 
   return (
-    <Modal visible={visible} animationType="slide" transparent={true} onRequestClose={onClose}>
+    <Modal visible={visible} animationType="slide" transparent={true} onRequestClose={handleRequestClose}>
       <KeyboardAvoidingView
         style={{ flex: 1 }}
         behavior={Platform.OS === "ios" ? "padding" : undefined}
@@ -281,12 +321,13 @@ export default function WalkRoutineModal({
       >
         <View style={{ flex: 1, backgroundColor: C.cream }}>
           <View
+            testID="walk-routine-header"
             style={{
               flexDirection: "row",
               alignItems: "center",
               justifyContent: "space-between",
               padding: 20,
-              paddingTop: 60,
+              paddingTop: insets.top + 16,
               borderBottomWidth: 1,
               borderBottomColor: C.peach,
             }}
@@ -307,7 +348,7 @@ export default function WalkRoutineModal({
               </Text>
             </View>
             <TouchableOpacity accessibilityLabel={t("common.close")} accessibilityRole="button" hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
-              onPress={onClose}
+              onPress={handleRequestClose}
               style={{
                 width: 36,
                 height: 36,
@@ -353,6 +394,7 @@ export default function WalkRoutineModal({
             ))}
 
             <TouchableOpacity
+              accessibilityRole="button"
               onPress={handleAddWalk}
               style={{
                 backgroundColor: C.sand,
@@ -437,6 +479,7 @@ export default function WalkRoutineModal({
                     {t("walkRoutine.removeHint")}
                   </Text>
                   <TouchableOpacity
+                    accessibilityRole="button"
                     onPress={handleDeleteRoutinePress}
                     disabled={isDeleting}
                     style={{
@@ -474,19 +517,23 @@ export default function WalkRoutineModal({
           </KeyboardAwareScrollView>
 
           <View
+            testID="walk-routine-save-bar"
             style={{
               padding: 20,
-              paddingBottom: 30,
+              paddingBottom: Math.max(insets.bottom, 10) + 20,
               borderTopWidth: 1,
               borderTopColor: C.peach,
               backgroundColor: C.cream,
             }}
           >
             <TouchableOpacity
+              accessibilityRole="button"
+              accessibilityState={{ disabled: isDeleting || isSaving, busy: isSaving }}
+              testID="walk-routine-save"
               onPress={handleSave}
-              disabled={isDeleting}
+              disabled={isDeleting || isSaving}
               style={{
-                backgroundColor: isDeleting ? C.mutedBrown : C.sage,
+                backgroundColor: isDeleting || isSaving ? C.mutedBrown : C.sage,
                 borderRadius: 14,
                 paddingVertical: 16,
                 alignItems: "center",
@@ -497,9 +544,13 @@ export default function WalkRoutineModal({
                 elevation: 4,
               }}
             >
-              <Text style={{ fontSize: 16, fontWeight: "700", color: "#FFF" }}>
-                {editingRoutine ? t("walkRoutine.saveChanges") : t("walkRoutine.createRoutine")}
-              </Text>
+              {isSaving ? (
+                <ActivityIndicator size="small" color="#FFF" />
+              ) : (
+                <Text style={{ fontSize: 16, fontWeight: "700", color: "#FFF" }}>
+                  {editingRoutine ? t("walkRoutine.saveChanges") : t("walkRoutine.createRoutine")}
+                </Text>
+              )}
             </TouchableOpacity>
           </View>
         </View>

@@ -5,19 +5,37 @@ import { Mic } from "lucide-react-native";
 import { COLORS, TYPE, RADIUS, SPACING } from "@/constants/theme";
 import { PRIVACY_POLICY_URL } from "@/constants/legal";
 import { withAppLanguage } from "@/utils/webLinks";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+
+// Shown in a pageSheet Modal: full screen and edge-to-edge on Android (SDK 54), so the content needs the
+// status / navigation bar insets (zero when there is no SafeAreaProvider, e.g. isolated tests).
+function useInsetsOrZero() {
+  try {
+    return useSafeAreaInsets() || { top: 0, bottom: 0 };
+  } catch {
+    return { top: 0, bottom: 0 };
+  }
+}
 
 // Shown once, before the microphone is first used in Quick add (Apple 5.1.2(i): name who receives the data and ask first):
 // the phone's speech recognizer (on iPhone this can involve Apple), PawPi's server and Anthropic for the text, and that
 // PawPi stores no audio. The caller owns what each button does.
 export default function VoiceConsentScreen({ onAllow, onNotNow }) {
   const { t } = useTranslation();
+  const insets = useInsetsOrZero();
   const paragraph = [TYPE.body, { color: COLORS.mutedBrown, marginTop: SPACING.md, textAlign: "center", lineHeight: 21 }];
 
   return (
     <ScrollView
       testID="voice-consent"
       style={{ flex: 1, backgroundColor: COLORS.cream }}
-      contentContainerStyle={{ flexGrow: 1, justifyContent: "center", padding: 24, paddingBottom: 48 }}
+      contentContainerStyle={{
+        flexGrow: 1,
+        justifyContent: "center",
+        padding: 24,
+        paddingTop: 24 + (insets.top || 0),
+        paddingBottom: 48 + (insets.bottom || 0),
+      }}
     >
       <View style={{ alignItems: "center" }}>
         <Mic size={40} color={COLORS.coral} />

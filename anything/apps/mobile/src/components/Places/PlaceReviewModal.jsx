@@ -51,6 +51,14 @@ export default function PlaceReviewModal({
     );
 
   const submitting = submit.isPending;
+  // Unsaved input vs. what the sheet opened with (blank, or the existing review being edited).
+  const seedAmenities = Array.isArray(existing?.amenities) ? existing.amenities : [];
+  const isDirty =
+    rating !== (existing?.overall_rating ?? 0) ||
+    welcome !== (existing?.pet_welcome_level ?? null) ||
+    comment.trim() !== (existing?.comment ?? "").trim() ||
+    amenities.length !== seedAmenities.length ||
+    amenities.some((a) => !seedAmenities.includes(a));
   const canSubmit = rating >= 1 && welcome != null && !submitting;
 
   const handleSubmit = () => {
@@ -82,11 +90,14 @@ export default function PlaceReviewModal({
     <KeyboardSafeSheet
       visible={visible}
       onRequestClose={onClose}
+      // Android Back / the X ask before throwing away an unsaved review (F-17); ignored mid-submit.
+      isDirty={isDirty}
+      busy={submitting}
       variant="sheet"
       fit
       backgroundColor={COLORS.cream}
       contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: 12 }}
-      header={(
+      header={({ requestClose }) => (
         <View style={{ paddingHorizontal: 20 }}>
           <View
             style={{
@@ -100,8 +111,11 @@ export default function PlaceReviewModal({
               {existing ? t("placeReviews.editTitle") : t("placeReviews.modalTitle")}
             </Text>
             <TouchableOpacity
-              onPress={onClose}
+              testID="place-review-close"
+              onPress={requestClose}
               disabled={submitting}
+              accessibilityRole="button"
+              hitSlop={{ top: 5, bottom: 5, left: 5, right: 5 }}
               accessibilityLabel={t("common.close")}
               style={{
                 width: 34,

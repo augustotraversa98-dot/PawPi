@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from "react";
 import { View, Text, TextInput, ActivityIndicator, TouchableOpacity, BackHandler } from "react-native";
 import { Stack, useRouter } from "expo-router";
+import { goBackOr } from "@/utils/navigationBack";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useTranslation } from "react-i18next";
 import { useQueryClient } from "@tanstack/react-query";
@@ -150,7 +151,7 @@ export default function QuickAddScreen() {
     >
       <TouchableOpacity
         testID="quick-add-back"
-        onPress={() => router.back()}
+        onPress={() => goBackOr(router, "/(tabs)/health")}
         disabled={saving}
         accessibilityRole="button"
         accessibilityLabel={t("smartEntry.back")}
@@ -259,7 +260,7 @@ export default function QuickAddScreen() {
           </View>
         )}
         {allDone ? (
-          <Button testID="quick-add-done" title={t("smartEntry.done")} onPress={() => router.back()} />
+          <Button testID="quick-add-done" title={t("smartEntry.done")} onPress={() => goBackOr(router, "/(tabs)/health")} />
         ) : (
           <Button
             testID="quick-add-save"

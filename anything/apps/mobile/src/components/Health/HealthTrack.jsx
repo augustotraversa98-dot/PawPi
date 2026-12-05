@@ -23,6 +23,7 @@ import GeneralCheckModal from "./GeneralCheck/GeneralCheckModal";
 import MedicationModal from "./Medication/MedicationModal";
 import WeightModal from "./Weight/WeightModal";
 import { useTranslation } from "react-i18next";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useCurrentPet } from "@/hooks/usePetProfile";
 import {
   COLORS,
@@ -123,6 +124,8 @@ if (__DEV__ && !comingSoonTrackersHaveNoAction) {
 
 export default function HealthTrack() {
   const { t } = useTranslation();
+  // The chooser is a transparent Modal, edge-to-edge on Android: keep its last row above the nav bar (H-08).
+  const insets = useSafeAreaInsets();
   const { data: currentPet } = useCurrentPet();
   const petName = currentPet?.name || t("common.yourPet");
 
@@ -343,14 +346,24 @@ export default function HealthTrack() {
         onRequestClose={() => setBathroomChooserVisible(false)}
       >
         <View style={{ flex: 1, backgroundColor: MATERIALS.overlay, justifyContent: "flex-end" }}>
+          {/* Tap outside the sheet closes it. */}
+          <TouchableOpacity
+            style={{ flex: 1 }}
+            activeOpacity={1}
+            onPress={() => setBathroomChooserVisible(false)}
+            accessibilityRole="button"
+            accessibilityLabel={t("common.close")}
+            testID="bathroom-chooser-backdrop"
+          />
           <View
             style={{
               backgroundColor: MATERIALS.surface,
               borderTopLeftRadius: 24,
               borderTopRightRadius: 24,
               padding: SPACING.lg,
-              paddingBottom: SPACING.xxl,
+              paddingBottom: SPACING.xxl + insets.bottom,
             }}
+            testID="bathroom-chooser-sheet"
           >
             <View
               style={{
@@ -366,6 +379,8 @@ export default function HealthTrack() {
               <TouchableOpacity
                 onPress={() => setBathroomChooserVisible(false)}
                 accessibilityLabel={t("common.close")}
+                accessibilityRole="button"
+                hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
               >
                 <X size={22} color={COLORS.mutedBrown} />
               </TouchableOpacity>

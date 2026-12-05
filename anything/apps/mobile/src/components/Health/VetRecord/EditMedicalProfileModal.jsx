@@ -1,5 +1,5 @@
 import { normalizeWeightUnit } from "@/utils/weightUnitAlias";
-import React, { useState } from "react";
+import React, { useRef, useState } from "react";
 import {
   View,
   Text,
@@ -374,6 +374,32 @@ export default function EditMedicalProfileModal({
 
   const [errors, setErrors] = useState({});
 
+  // Back / X on an edited profile asks before discarding (same guard as AddVetRecordModal, #951).
+  // The modal mounts fresh on each open, so the first render's values are "as loaded".
+  const snapshot = JSON.stringify([
+    breed, birthday, birthdayUnknown, ageYears, ageMonths, adoptionDate, gender, currentWeight,
+    weightUnit, spayedNeuteredStatus, spayedNeuteredDate, microchipId, primaryVetName,
+    primaryClinicName, vetPhone, vetEmail, emergencyContactName, emergencyContactPhone,
+    insuranceProvider, insurancePolicyNumber, medicalNotes,
+  ]);
+  const initialSnapshotRef = useRef(snapshot);
+  const savingRef = useRef(false);
+  const requestClose = () => {
+    if (savingRef.current) return;
+    if (snapshot === initialSnapshotRef.current) {
+      onClose();
+      return;
+    }
+    Alert.alert(
+      t("health.vetRecord.discardTitle"),
+      t("health.vetRecord.discardBody"),
+      [
+        { text: t("health.vetRecord.keepEditing"), style: "cancel" },
+        { text: t("health.vetRecord.discardConfirm"), style: "destructive", onPress: onClose },
+      ],
+    );
+  };
+
   const validateEmail = (email) => {
     if (!email) return true;
     const re = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -386,6 +412,8 @@ export default function EditMedicalProfileModal({
   };
 
   const handleSave = async () => {
+    // A ref, not just `loading` state: two taps in the same frame both see loading=false.
+    if (savingRef.current) return;
     const newErrors = {};
 
     if (vetEmail && !validateEmail(vetEmail)) {
@@ -420,6 +448,7 @@ export default function EditMedicalProfileModal({
       return;
     }
 
+    savingRef.current = true;
     setLoading(true);
     setErrors({});
 
@@ -488,6 +517,7 @@ export default function EditMedicalProfileModal({
       console.error("Save medical profile error:", error);
       Alert.alert(t("common.error"), t("editMedicalProfile.saveFailedBody"));
     } finally {
+      savingRef.current = false;
       setLoading(false);
     }
   };
@@ -495,7 +525,7 @@ export default function EditMedicalProfileModal({
   return (
     <KeyboardSafeFormModal
       visible={visible}
-      onClose={onClose}
+      onClose={requestClose}
       title={t("editMedicalProfile.title")}
       onCtaPress={handleSave}
       ctaLabel={loading ? t("editMedicalProfile.saving") : t("editMedicalProfile.saveCta")}
