@@ -433,7 +433,8 @@ export default function FeedScreen() {
         onClose={() => setDetailPost(null)}
         onToggleLike={toggleDetailPaw}
         onOpenBarks={() => {
-          setBarkPost(detailPost);
+          // The live copy, so a caption just edited here shows in Barks too (QA night N-03).
+          setBarkPost(detailPostLive);
           setDetailPost(null);
         }}
         onOpenProfile={() => {

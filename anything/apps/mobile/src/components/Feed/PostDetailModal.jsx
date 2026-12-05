@@ -258,7 +258,8 @@ export const PostDetailModal = memo(function PostDetailModal({
                   </Text>
                 ) : null}
                 <Text numberOfLines={1} style={[TYPE.footnote, { color: COLORS.mutedBrown }]}>
-                  {ownerName ? `${t("search.byOwner", { name: ownerName })} · ` : ""}{timestamp}
+                  {/* No dangling " · " when the post carries no time (QA night N-01). */}
+                  {[ownerName ? t("search.byOwner", { name: ownerName }) : "", timestamp].filter(Boolean).join(" · ")}
                 </Text>
               </View>
             </View>

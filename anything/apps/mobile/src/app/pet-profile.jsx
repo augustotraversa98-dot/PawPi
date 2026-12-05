@@ -846,9 +846,13 @@ export default function PetProfileScreen({ embedded = false }) {
         canEdit={canManageDetail}
         isOwnPost={canManageDetail}
         onDelete={handleDeletePost}
-        onSaveCaption={(caption) =>
-          updateCaption.mutateAsync({ postId: detailPost.id, caption })
-        }
+        onSaveCaption={async (caption) => {
+          const postId = detailPost.id;
+          const result = await updateCaption.mutateAsync({ postId, caption });
+          // Keep the open moment in step: Barks opens from it and showed the old caption (QA night N-03).
+          setDetailPost((prev) => (prev && prev.id === postId ? { ...prev, caption } : prev));
+          return result;
+        }}
         onClose={() => setDetailPost(null)}
         onToggleLike={handleToggleLike}
         onOpenBarks={() => {
