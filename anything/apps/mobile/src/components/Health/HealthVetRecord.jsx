@@ -66,6 +66,7 @@ import {
 import { Card, PressableScale } from "@/components/ui";
 import { breedLabel } from "@/data/dogBreeds";
 import { spayNeuterLabel } from "@/utils/healthText";
+import { allergySeverityLabel, conditionStatusLabel } from "@/utils/vetRecordLabels";
 import {
   memberDisplayName,
   vetAddedLine,
@@ -1155,7 +1156,7 @@ export default function HealthVetRecord() {
                           }}
                         >
                           {t("health.vetRecord.severity", {
-                            level: allergy.severity,
+                            level: allergySeverityLabel(t, allergy.severity),
                           })}
                         </Text>
                       </View>
@@ -1258,7 +1259,7 @@ export default function HealthVetRecord() {
                                   : COLORS.sage,
                             }}
                           >
-                            {condition.status}
+                            {conditionStatusLabel(t, condition.status)}
                           </Text>
                         </View>
                         {condition.diagnosed_date && (
