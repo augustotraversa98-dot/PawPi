@@ -40,6 +40,7 @@ import { isValidCoord } from "@/utils/walkBuddies";
 import {
   DogProfileCard,
   ListingDetailModal,
+  enumLabel,
 } from "@/components/adoption/AdoptionListingViews";
 
 // ADOPTION (ticket 2.12) — REPLACES the old "Coming soon" Adoption signpost. The owner
@@ -419,12 +420,12 @@ function AdoptionFilterSheet({ visible, filters, onApply, onClear, onClose }) {
         <RefreshableScrollView inPageSheet contentContainerStyle={{ padding: SPACING.lg, paddingBottom: 40 }}>
           <FilterGroup label={t("adoption.filter.gender")}>
             {GENDERS.map((g) => (
-              <FilterPill key={g} label={g} active={draft.gender === g} onPress={() => toggle("gender", g)} />
+              <FilterPill key={g} label={enumLabel(t, "gender", g)} active={draft.gender === g} onPress={() => toggle("gender", g)} />
             ))}
           </FilterGroup>
           <FilterGroup label={t("adoption.filter.size")}>
             {SIZES.map((s) => (
-              <FilterPill key={s} label={s} active={draft.size === s} onPress={() => toggle("size", s)} />
+              <FilterPill key={s} label={enumLabel(t, "size", s)} active={draft.size === s} onPress={() => toggle("size", s)} />
             ))}
           </FilterGroup>
           <FilterGroup label={t("adoption.filter.age")}>
@@ -444,7 +445,7 @@ function AdoptionFilterSheet({ visible, filters, onApply, onClear, onClose }) {
           </FilterGroup>
           <FilterGroup label={t("adoption.filter.vaccination")}>
             {VACC.map((v) => (
-              <FilterPill key={v} label={v.replace(/_/g, " ")} active={draft.vaccination_status === v} onPress={() => toggle("vaccination_status", v)} />
+              <FilterPill key={v} label={enumLabel(t, "vaccination", v)} active={draft.vaccination_status === v} onPress={() => toggle("vaccination_status", v)} />
             ))}
           </FilterGroup>
         </RefreshableScrollView>
