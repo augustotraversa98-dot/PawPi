@@ -125,6 +125,9 @@ export default function VetSummaryModal({ visible, onClose }) {
             <PressableScale
               key={r.key}
               testID={`range-${r.key}`}
+              accessibilityRole="button"
+              accessibilityState={{ selected: rangeKey === r.key }}
+              hitSlop={{ top: 6, bottom: 6 }}
               onPress={() => setRangeKey(r.key)}
               style={{
                 paddingVertical: 8, paddingHorizontal: 16, borderRadius: RADIUS.chip,
@@ -279,7 +282,7 @@ export default function VetSummaryModal({ visible, onClose }) {
           </View>
 
           {/* Share */}
-          <PressableScale testID="vetsummary-share" onPress={onShare} style={styles.shareBtn}>
+          <PressableScale testID="vetsummary-share" accessibilityRole="button" onPress={onShare} style={styles.shareBtn}>
             <Share2 size={18} color="#FFF" />
             <Text style={{ fontSize: 16, fontWeight: "800", color: "#FFF" }}>{t("health.vetSummary.shareWithVet")}</Text>
           </PressableScale>

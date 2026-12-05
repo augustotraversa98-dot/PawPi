@@ -141,3 +141,15 @@ test("skipping a record excludes it from the apply", async () => {
   expect(urls).toContain("/api/pet-vaccinations");
   expect(urls).not.toContain("/api/vet-record/surgeries");
 });
+
+// Night run 2 (R2-E): the include/skip toggle is a checkbox that announces its state.
+test("the include toggle is a checkbox with checked state", () => {
+  const { getByTestId } = render(
+    <ReviewProposalModal visible proposal={proposal} petId={3} onClose={jest.fn()} onApplied={jest.fn()} />,
+  );
+  const toggle = getByTestId("toggle-surgeries-0");
+  expect(toggle.props.accessibilityRole).toBe("checkbox");
+  expect(toggle.props.accessibilityState).toMatchObject({ checked: true });
+  fireEvent.press(toggle);
+  expect(getByTestId("toggle-surgeries-0").props.accessibilityState).toMatchObject({ checked: false });
+});
