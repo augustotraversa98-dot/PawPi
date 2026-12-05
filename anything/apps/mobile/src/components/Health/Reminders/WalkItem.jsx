@@ -146,7 +146,9 @@ export default function WalkItem({
                 textTransform: "capitalize",
               }}
             >
-              {t("walkItem.pace", { pace: walk.pace || t("walkItem.paceNormal") })}
+              {t("walkItem.pace", {
+                pace: t(`walkFeedback.paceOpt.${walk.pace || "normal"}`, { defaultValue: walk.pace }),
+              })}
             </Text>
           </View>
 

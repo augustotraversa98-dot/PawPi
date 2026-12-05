@@ -2698,7 +2698,8 @@
     "searchPlaceholder": "Search by name or @handle",
     "notesLabel": "Notes for guests (optional)",
     "notesPlaceholder": "Bring water, friendly dogs only...",
-    "createButton": "Create walk"
+    "createButton": "Create walk",
+    "pastTime": "Pick a time later than now."
   },
   "pets": {
     "myDogs": "My Dogs",
@@ -3134,7 +3135,9 @@
         "walkInProgressTitle": "Walk in Progress",
         "walkInProgressBody": "Are you sure you want to cancel this walk? Progress will be lost.",
         "keepWalking": "Keep Walking",
-        "cancelWalk": "Cancel Walk"
+        "cancelWalk": "Cancel Walk",
+        "tooShortTitle": "The walk just started",
+        "tooShortBody": "This walk is too short to save yet. Keep walking, or cancel it."
       }
     },
     "weight": {
@@ -3626,7 +3629,9 @@
     "walkDeleted": "Walk deleted",
     "couldNotDelete": "Could not delete. Please try again.",
     "couldNotDeleteRoutine": "Could not delete routine. Please try again.",
-    "walkName": "Walk"
+    "walkName": "Walk",
+    "morningWalk": "Morning walk",
+    "eveningWalk": "Evening walk"
   },
   "profileEdit": {
     "title": "Edit Profile",
@@ -4447,7 +4452,14 @@
     "monitorHint": "Based on your logs, this may be worth monitoring if it continues.",
     "save": "Save Walk",
     "saving": "Saving walk...",
-    "saveError": "Could not save walk. Please try again."
+    "saveError": "Could not save walk. Please try again.",
+    "discardTitle": "Discard this walk?",
+    "discardBody": "It won't be saved to the walk history.",
+    "keepWalk": "Keep it",
+    "discardWalk": "Discard walk",
+    "noteNormalWalk": "Normal walk",
+    "noteLimping": "Limping or stiffness observed",
+    "noteUnusual": "Unusual behavior noted"
   },
   "messagesScreen": {
     "all": "All",
@@ -4968,7 +4980,8 @@
       "startWalk": "Start walk",
       "logManually": "Log manually",
       "snooze": "Snooze",
-      "summary": "{{name}} · {{minutes}} min · {{pace}}"
+      "summary": "{{name}} · {{minutes}} min · {{pace}}",
+      "timeSensitive": "TIME-SENSITIVE"
     },
     "walkerLiveMap": {
       "start": "Start",

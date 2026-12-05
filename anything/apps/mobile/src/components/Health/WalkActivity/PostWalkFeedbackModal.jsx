@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import { COLORS } from "@/constants/theme";
 import {
   View,
@@ -52,6 +52,16 @@ export default function PostWalkFeedbackModal({
   const [limping, setLimping] = useState(false);
   const [unusualBehavior, setUnusualBehavior] = useState(false);
   const [detailedNotes, setDetailedNotes] = useState("");
+  // One save per walk: two quick taps on "Normal walk" / "Save" used to log the walk twice.
+  const savingRef = useRef(false);
+
+  // The sheet stays mounted with no walk; when a timed walk arrives, start from its pace (it stayed "normal").
+  useEffect(() => {
+    if (visible && walkData) {
+      setPace(walkData.pace || "normal");
+      savingRef.current = false;
+    }
+  }, [visible, walkData]);
 
   const trackingSource = walkData?.source || "manual";
   const trackingSourceDisplay = getTrackingSourceDisplay(trackingSource);
@@ -99,6 +109,7 @@ export default function PostWalkFeedbackModal({
       }, 1500);
     },
     onError: (error) => {
+      savingRef.current = false;
       console.error("[PostWalkFeedback] Error:", error);
       Alert.alert(t("common.error"), t("walkFeedback.saveError"));
     },
@@ -115,6 +126,31 @@ export default function PostWalkFeedbackModal({
     setDetailedNotes("");
   };
 
+  const saveWalk = (walkLog) => {
+    if (savingRef.current || logWalkMutation.isPending) return;
+    savingRef.current = true;
+    logWalkMutation.mutate(walkLog);
+  };
+
+  // Closing before saving used to drop the timed walk without a word.
+  const handleClose = () => {
+    if (step === "confirmation" || logWalkMutation.isPending || !walkData) {
+      onClose();
+      return;
+    }
+    Alert.alert(t("walkFeedback.discardTitle"), t("walkFeedback.discardBody"), [
+      { text: t("walkFeedback.keepWalk"), style: "cancel" },
+      {
+        text: t("walkFeedback.discardWalk"),
+        style: "destructive",
+        onPress: () => {
+          resetForm();
+          onClose();
+        },
+      },
+    ]);
+  };
+
   const handleNormalWalk = () => {
     const normalWalkLog = {
       startTime: walkData.startTime,
@@ -124,13 +160,13 @@ export default function PostWalkFeedbackModal({
       energyAfter: "normal",
       pottyEvents: { pee: 0, poo: 0 },
       route: walkData.notes || null,
-      notes: walkData.notes || "Normal walk",
+      notes: walkData.notes || t("walkFeedback.noteNormalWalk"),
       source: trackingSource,
       sourceDevice: walkData.sourceDevice || null,
       steps: walkData.steps || null,
       averageSpeed: walkData.averageSpeed || null,
     };
-    logWalkMutation.mutate(normalWalkLog);
+    saveWalk(normalWalkLog);
   };
 
   const handleDetailedSubmit = () => {
@@ -148,13 +184,14 @@ export default function PostWalkFeedbackModal({
       steps: walkData.steps || null,
       averageSpeed: walkData.averageSpeed || null,
     };
-    logWalkMutation.mutate(detailedWalkLog);
+    saveWalk(detailedWalkLog);
   };
 
   const buildDetailedNotes = () => {
     const notes = [];
-    if (limping) notes.push("Limping or stiffness observed");
-    if (unusualBehavior) notes.push("Unusual behavior noted");
+    // Saved in the app language: the walk history shows these notes as written.
+    if (limping) notes.push(t("walkFeedback.noteLimping"));
+    if (unusualBehavior) notes.push(t("walkFeedback.noteUnusual"));
     if (detailedNotes.trim()) notes.push(detailedNotes.trim());
     if (walkData.notes) notes.push(walkData.notes);
     return notes.join(". ");
@@ -167,7 +204,7 @@ export default function PostWalkFeedbackModal({
       visible={visible}
       animationType="slide"
       presentationStyle="pageSheet"
-      onRequestClose={onClose}
+      onRequestClose={handleClose}
     >
       <View
         style={{ flex: 1, backgroundColor: C.cream, paddingTop: insets.top }}
@@ -196,7 +233,7 @@ export default function PostWalkFeedbackModal({
             </Text>
           </View>
           <TouchableOpacity accessibilityLabel={t("common.close")} accessibilityRole="button" hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
-            onPress={onClose}
+            onPress={handleClose}
             style={{
               width: 32,
               height: 32,
@@ -282,6 +319,7 @@ export default function PostWalkFeedbackModal({
           {step === "choice" && !logWalkMutation.isPending && (
             <View style={{ gap: 16 }}>
               <TouchableOpacity
+                accessibilityRole="button"
                 onPress={handleNormalWalk}
                 style={{
                   backgroundColor: C.sage,
@@ -319,6 +357,7 @@ export default function PostWalkFeedbackModal({
               </TouchableOpacity>
 
               <TouchableOpacity
+                accessibilityRole="button"
                 onPress={() => setStep("detailed")}
                 style={{
                   backgroundColor: C.card,
@@ -677,6 +716,7 @@ export default function PostWalkFeedbackModal({
               {/* Submit */}
               <View style={{ gap: 12 }}>
                 <TouchableOpacity
+                  accessibilityRole="button"
                   onPress={handleDetailedSubmit}
                   disabled={logWalkMutation.isPending}
                   style={{
