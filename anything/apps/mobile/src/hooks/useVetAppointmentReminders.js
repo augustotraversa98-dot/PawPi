@@ -10,19 +10,26 @@ export function appointmentToReminder(apt) {
   const aptDate = combineDateAndTime(apt.appointment_date, apt.appointment_time);
   if (Number.isNaN(aptDate.getTime())) return null;
 
-  let triggerDate = new Date(aptDate);
+  // "N day(s)/week before" = the same wall-clock time N calendar days earlier (setDate), not N × 24 h:
+  // across a DST change (any zone with summer time) the 24 h subtraction rang an hour early or late.
+  const daysBefore = (n) => {
+    const d = new Date(aptDate);
+    d.setDate(d.getDate() - n);
+    return d;
+  };
+  let triggerDate;
   switch (apt.reminder_timing) {
     case "1_hour_before":
       triggerDate = new Date(aptDate.getTime() - 60 * 60 * 1000);
       break;
     case "1_day_before":
-      triggerDate = new Date(aptDate.getTime() - 24 * 60 * 60 * 1000);
+      triggerDate = daysBefore(1);
       break;
     case "2_days_before":
-      triggerDate = new Date(aptDate.getTime() - 2 * 24 * 60 * 60 * 1000);
+      triggerDate = daysBefore(2);
       break;
     case "1_week_before":
-      triggerDate = new Date(aptDate.getTime() - 7 * 24 * 60 * 60 * 1000);
+      triggerDate = daysBefore(7);
       break;
     case "at_time":
     default:
