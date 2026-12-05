@@ -258,10 +258,15 @@ export function AddVetRecordModal({ visible, recordType, onClose, petId, onSaved
                       return (
                         <TouchableOpacity
                           key={opt.value}
+                          testID={`vet-record-chip-${f.key}-${opt.value}`}
                           onPress={() => setField(f.key, active ? "" : opt.value)}
+                          accessibilityRole="radio"
+                          accessibilityState={{ selected: active, checked: active }}
                           style={{
                             paddingHorizontal: 14,
                             paddingVertical: 9,
+                            minHeight: 44,
+                            justifyContent: "center",
                             borderRadius: 16,
                             backgroundColor: active
                               ? COLORS.coral

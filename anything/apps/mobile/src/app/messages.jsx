@@ -14,7 +14,7 @@ import { useRouter } from "expo-router";
 import { useTranslation } from "react-i18next";
 import { COLORS } from "@/constants/colors";
 import { TYPE, RADIUS, SPACING, MATERIALS, BLUR } from "@/constants/theme";
-import { Card, PressableScale, GlassSurface } from "@/components/ui";
+import { Card, PressableScale, GlassSurface, ErrorState } from "@/components/ui";
 import { useDMThreads } from "@/hooks/useDMs";
 import { useMyThreads } from "@/hooks/useProviders";
 import { useSearch, useDebouncedValue } from "@/hooks/useSearch";
@@ -98,8 +98,18 @@ export default function MessagesScreen() {
   const [searchQuery, setSearchQuery] = useState("");
   const [filter, setFilter] = useState("all");
 
-  const { data: dmThreads, isLoading: loadingDM } = useDMThreads();
-  const { data: bizThreads, isLoading: loadingBiz } = useMyThreads();
+  const {
+    data: dmThreads,
+    isLoading: loadingDM,
+    isError: dmError,
+    refetch: refetchDM,
+  } = useDMThreads();
+  const {
+    data: bizThreads,
+    isLoading: loadingBiz,
+    isError: bizError,
+    refetch: refetchBiz,
+  } = useMyThreads();
 
   // Owner search to start a new DM (reuses the 2.25 search; owners only here).
   const debouncedQuery = useDebouncedValue(searchQuery, 300);
@@ -126,6 +136,8 @@ export default function MessagesScreen() {
   });
 
   const isLoading = loadingDM || loadingBiz;
+  // A failed load with nothing to show is an error + Retry, never "No conversations yet".
+  const loadFailed = (dmError || bizError) && items.length === 0;
 
   // Push immediately; /chat gets-or-creates the 1:1 thread itself and shows a spinner / error (perf audit 2026-10-23,
   // F8.2). It used to await POST /api/dm-threads first, so the tap showed nothing for a round trip.
@@ -321,6 +333,15 @@ export default function MessagesScreen() {
           <View style={{ alignItems: "center", paddingVertical: 60 }}>
             <ActivityIndicator color={COLORS.coral} />
           </View>
+        ) : loadFailed ? (
+          <ErrorState
+            testID="messages-error"
+            style={{ paddingVertical: 60 }}
+            onRetry={() => {
+              if (dmError) refetchDM?.();
+              if (bizError) refetchBiz?.();
+            }}
+          />
         ) : filtered.length === 0 ? (
           <View style={{ alignItems: "center", paddingVertical: 80 }}>
             <Text style={{ fontSize: 48 }}>💬</Text>

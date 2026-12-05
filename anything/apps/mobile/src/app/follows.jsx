@@ -6,6 +6,7 @@ import {
   TextInput,
   TouchableOpacity,
   FlatList,
+  ActivityIndicator,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useRouter, useLocalSearchParams } from "expo-router";
@@ -121,6 +122,7 @@ export default function FollowsScreen() {
         <TouchableOpacity
           testID={`follow-row-${item.id}`}
           onPress={() => openProfile(item)}
+          accessibilityRole="button"
           activeOpacity={0.85}
           style={{ flexDirection: "row", alignItems: "center", gap: 12, flex: 1 }}
         >
@@ -141,6 +143,8 @@ export default function FollowsScreen() {
           <TouchableOpacity
             testID={`follow-toggle-${item.id}`}
             onPress={() => toggleFollow(item)}
+            accessibilityRole="button"
+            accessibilityState={{ selected: following }}
             activeOpacity={0.85}
             style={{
               flexDirection: "row",
@@ -148,6 +152,7 @@ export default function FollowsScreen() {
               gap: 6,
               paddingHorizontal: 14,
               paddingVertical: 8,
+              minHeight: 44,
               borderRadius: 14,
               backgroundColor: following ? C.sand : C.coral,
               borderWidth: following ? 1.5 : 0,
@@ -194,7 +199,8 @@ export default function FollowsScreen() {
       >
         <TouchableOpacity
           onPress={() => router.back()}
-          style={{ flexDirection: "row", alignItems: "center", gap: 4, padding: 6 }}
+          accessibilityRole="button"
+          style={{ flexDirection: "row", alignItems: "center", gap: 4, padding: 6, minHeight: 44 }}
         >
           <ChevronLeft size={22} color={C.coral} />
           <Text style={{ color: C.coral, fontWeight: "700", fontSize: 15 }}>
@@ -247,7 +253,9 @@ export default function FollowsScreen() {
         renderItem={renderRow}
         contentContainerStyle={{ paddingBottom: insets.bottom + 24 }}
         ListEmptyComponent={
-          isLoading ? null : isError ? (
+          isLoading ? (
+            <ActivityIndicator testID="follows-loading" color={C.coral} style={{ marginTop: 40 }} />
+          ) : isError ? (
             // (AUDIT A-33) A failed load used to read as "no follows"; show a
             // retryable error instead.
             <View testID="follows-error" style={{ alignItems: "center", marginTop: 40 }}>
@@ -257,7 +265,7 @@ export default function FollowsScreen() {
               <TouchableOpacity
                 onPress={() => refetch()}
                 accessibilityRole="button"
-                style={{ backgroundColor: C.coral, paddingHorizontal: 20, paddingVertical: 10, borderRadius: 20 }}
+                style={{ backgroundColor: C.coral, paddingHorizontal: 20, paddingVertical: 10, borderRadius: 20, minHeight: 44, justifyContent: "center" }}
               >
                 <Text style={{ color: COLORS.cream, fontWeight: "700" }}>{t("common.retry")}</Text>
               </TouchableOpacity>

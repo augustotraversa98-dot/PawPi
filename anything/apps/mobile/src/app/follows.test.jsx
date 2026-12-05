@@ -5,6 +5,7 @@ import React from "react";
 import { render, fireEvent, waitFor } from "@testing-library/react-native";
 
 let mockList;
+let mockLoading = false;
 let mockParams;
 let mockFollowArgs; // [petId, rel, viewerPetId] captured from useFollowList
 const mockPush = jest.fn();
@@ -27,7 +28,7 @@ jest.mock("@/hooks/usePetProfile", () => ({
 jest.mock("@/hooks/usePetSocialProfile", () => ({
   useFollowList: (...args) => {
     mockFollowArgs = args;
-    return { data: mockList, isLoading: false };
+    return { data: mockList, isLoading: mockLoading };
   },
 }));
 
@@ -35,6 +36,7 @@ import FollowsScreen from "./follows";
 
 beforeEach(() => {
   mockPush.mockReset();
+  mockLoading = false;
   mockFollowArgs = undefined;
   mockParams = { petId: "7", rel: "followers", petName: "Rex" };
   mockList = [
@@ -160,4 +162,22 @@ test.each([
   );
   expect(commits).toBeLessThan(5);
   spy.mockRestore();
+});
+
+// Android pass B-10 / B-11.
+test("loading shows a spinner, not a blank list or the empty copy", () => {
+  mockLoading = true;
+  mockList = undefined;
+  const { getByTestId, queryByText } = render(<FollowsScreen />);
+  expect(getByTestId("follows-loading")).toBeTruthy();
+  expect(queryByText(/No followers/i)).toBeNull();
+});
+
+test("the follow toggle is a >=44dp button with its state", () => {
+  const { getByTestId } = render(<FollowsScreen />);
+  const toggle = getByTestId("follow-toggle-10");
+  expect(toggle.props.accessibilityRole).toBe("button");
+  expect(toggle.props.accessibilityState).toEqual(expect.objectContaining({ selected: true }));
+  const flat = require("react-native").StyleSheet.flatten(toggle.props.style);
+  expect(flat.minHeight).toBeGreaterThanOrEqual(44);
 });

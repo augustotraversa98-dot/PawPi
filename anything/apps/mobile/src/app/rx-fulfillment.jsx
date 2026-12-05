@@ -122,7 +122,7 @@ export default function RxFulfillmentScreen() {
           linkRes.status,
         );
       }
-      if (data.checkoutUrl) Linking.openURL(data.checkoutUrl);
+      if (data.checkoutUrl) await Linking.openURL(data.checkoutUrl);
     } catch (e) {
       Alert.alert(t("rxf.couldNotPay"), friendlyErrorMessage(e));
     }

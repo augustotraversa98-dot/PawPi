@@ -81,3 +81,17 @@ test("Provider messages: empty list renders without crashing", () => {
   mockBiz = { data: undefined, isLoading: false, refetch: jest.fn() };
   expect(() => render(<ProviderMessagesScreen />)).not.toThrow();
 });
+
+// Android pass F-09: a failed load is an error + Retry, never "no conversations yet".
+test("Messages hub: a failed load shows a Spanish error with Retry, not the empty state", () => {
+  const { fireEvent } = require("@testing-library/react-native");
+  const es = require("@/i18n/locales/es.json");
+  const refetch = jest.fn();
+  mockDM = { data: undefined, isLoading: false, isError: true, refetch };
+  const { getByTestId, getByText, queryByText } = render(<MessagesScreen />);
+  expect(getByTestId("messages-error")).toBeTruthy();
+  expect(getByText(es.common.somethingWrong)).toBeTruthy();
+  expect(queryByText(es.messagesScreen.emptyTitle)).toBeNull();
+  fireEvent.press(getByText(es.common.retry));
+  expect(refetch).toHaveBeenCalled();
+});

@@ -75,3 +75,10 @@ test("loading shows a spinner without crashing", () => {
   mockMessages = { data: undefined, isLoading: true };
   expect(() => render(<ProviderChatScreen />)).not.toThrow();
 });
+
+// Android pass F-07: icon-only attach + send buttons carry Spanish labels for TalkBack.
+test("(es) attach and send buttons are labelled buttons", () => {
+  const { getByRole } = render(<ProviderChatScreen />);
+  expect(getByRole("button", { name: "Adjuntar una foto" })).toBeTruthy();
+  expect(getByRole("button", { name: "Enviar" })).toBeTruthy();
+});

@@ -403,7 +403,7 @@ export const PostDetailModal = memo(function PostDetailModal({
                     { fontWeight: "700", color: liked ? COLORS.coral : COLORS.mutedBrown },
                   ]}
                 >
-                  {pawsCount} paws
+                  {t("feed.pawsCount", { count: pawsCount })}
                 </Text>
               </PressableScale>
 
@@ -414,7 +414,7 @@ export const PostDetailModal = memo(function PostDetailModal({
               >
                 <Megaphone size={22} color={COLORS.mutedBrown} />
                 <Text style={[TYPE.callout, { fontWeight: "700", color: COLORS.mutedBrown }]}>
-                  {barksCount} barks
+                  {t("feed.barkModal.barksCount", { count: barksCount })}
                 </Text>
               </PressableScale>
             </View>

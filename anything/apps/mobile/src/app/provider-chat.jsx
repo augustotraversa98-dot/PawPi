@@ -238,6 +238,7 @@ export default function ProviderChatScreen() {
           onPress={onAttachImage}
           disabled={uploading}
           accessibilityRole="button"
+          accessibilityLabel={t("common.attachPhoto")}
           style={{
             width: 40,
             height: 40,
@@ -277,6 +278,7 @@ export default function ProviderChatScreen() {
           onPress={onSendText}
           disabled={isPending || !draft.trim()}
           accessibilityRole="button"
+          accessibilityLabel={t("common.send")}
           style={{
             width: 40,
             height: 40,

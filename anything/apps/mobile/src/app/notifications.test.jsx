@@ -450,6 +450,9 @@ describe("loading / error gates", () => {
     expect(queryByText("No new notifications yet")).toBeNull();
     fireEvent.press(getByText("Try again"));
     expect(mockRefetchDb).toHaveBeenCalled();
+    // Android pass E-12: the retry is a >=44dp target.
+    const { StyleSheet } = require("react-native");
+    expect(StyleSheet.flatten(getByTestId("notifications-retry").props.style).minHeight).toBeGreaterThanOrEqual(44);
   });
 });
 
