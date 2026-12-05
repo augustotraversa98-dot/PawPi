@@ -551,12 +551,18 @@ export default function MedicationModal({
                   }}
                 >
                   <Icon size={18} color={active ? "#FFF" : C.warmBrown} />
+                  {/* One line that shrinks to fit: at font scale 1.3 "Medicamentos" broke mid-word (QA night N-51). */}
                   <Text
+                    testID={`medication-tab-label-${key}`}
+                    numberOfLines={1}
+                    adjustsFontSizeToFit
+                    minimumFontScale={0.7}
                     style={{
                       fontSize: 11,
                       fontWeight: "700",
                       color: active ? "#FFF" : C.warmBrown,
                       marginTop: 4,
+                      textAlign: "center",
                     }}
                   >
                     {label}
