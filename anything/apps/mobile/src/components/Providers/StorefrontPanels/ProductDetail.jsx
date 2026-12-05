@@ -6,6 +6,7 @@ import { COLORS } from "@/constants/colors";
 import { TYPE, RADIUS, SPACING, MATERIALS, BLUR } from "@/constants/theme";
 import { RefreshableScrollView } from "@/components/RefreshableScrollView";
 import { money, RxBadge, FeaturedBadge, DiscountBadge } from "./catalogShared";
+import { useSafeInsetsOrZero } from "@/hooks/useSheetInsets";
 
 // Product detail view (carousel, price, read-more description, stock, Rx, delivery/pickup info)
 // + add-to-cart bar. Relocated VERBATIM out of StorefrontCatalog (PR-3b) so BOTH the catalog
@@ -20,6 +21,8 @@ export default function ProductDetail({
   t,
 }) {
   const [expanded, setExpanded] = useState(false);
+  // Shown inside full-screen (edge-to-edge on Android) modals: keep the add bar above the nav bar.
+  const insets = useSafeInsetsOrZero();
   const soldOut = product.stock_qty <= 0;
   const images = Array.isArray(product.image_urls) ? product.image_urls : [];
   const desc = product.description ?? "";
@@ -28,7 +31,7 @@ export default function ProductDetail({
 
   return (
     <View style={{ flex: 1 }}>
-      <RefreshableScrollView contentContainerStyle={{ padding: SPACING.lg, paddingBottom: 160 }}>
+      <RefreshableScrollView contentContainerStyle={{ padding: SPACING.lg, paddingBottom: 160 + insets.bottom }}>
         {/* Image carousel */}
         {images.length > 0 ? (
           <ScrollView
@@ -76,6 +79,8 @@ export default function ProductDetail({
           <PressableScale
             testID="storefront-detail-fav"
             onPress={onToggleFavorite}
+            accessibilityRole="button"
+            accessibilityState={{ selected: !!isFavorite }}
             accessibilityLabel={t("storefront.favorite")}
             hitSlop={8}
           >
@@ -163,6 +168,7 @@ export default function ProductDetail({
           }}
           contentStyle={{
             padding: SPACING.lg,
+            paddingBottom: SPACING.lg + insets.bottom,
             flexDirection: "row",
             alignItems: "center",
             gap: SPACING.md,
@@ -170,7 +176,12 @@ export default function ProductDetail({
         >
           {qty > 0 ? (
             <View style={{ flexDirection: "row", alignItems: "center", gap: SPACING.md }}>
-              <PressableScale onPress={onRemove} accessibilityLabel={t("storefront.removeOne")}>
+              <PressableScale
+                onPress={onRemove}
+                accessibilityRole="button"
+                accessibilityLabel={t("storefront.removeOne")}
+                hitSlop={12}
+              >
                 <Minus size={22} color={COLORS.warmBrown} />
               </PressableScale>
               <Text style={[TYPE.headline, { fontWeight: "800", color: COLORS.warmBrown }]}>
@@ -181,6 +192,7 @@ export default function ProductDetail({
           <PressableScale
             testID="storefront-detail-add"
             onPress={onAdd}
+            accessibilityRole="button"
             style={{
               flex: 1,
               backgroundColor: COLORS.coral,

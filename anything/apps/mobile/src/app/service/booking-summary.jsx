@@ -33,6 +33,7 @@ import { formatDisplayDate, formatDisplayTime } from "@/utils/canonicalDateTime"
 import { deriveOpenNow } from "@/utils/providerHours";
 import { friendlyErrorMessage } from "@/utils/appAlert";
 import { formatMoney as money } from "@/utils/money";
+import { goBackOr } from "@/utils/navigationBack";
 
 // BOOKING DETAIL (My Activity → a booking, upcoming OR past). Shows WHAT service, WHAT was done
 // (notes), status, when, provider, pet, the LOCATION (with directions + message provider), and
@@ -73,6 +74,10 @@ export default function BookingSummaryScreen() {
   const isSharedPet = !!pets?.find((p) => String(p.id) === String(petId))?.is_shared;
   const updateGrant = useUpdateGrant(petId);
   const { mutate: startThread, isPending: startingThread } = useStartThread();
+
+  const statusKey = [booking?.booking_status, booking?.status].find((s) =>
+    BOOKING_STATUSES.includes(s),
+  );
 
   const paidLabel = booking
     ? money(booking.paid?.amount_cents, booking.paid?.currency)
@@ -160,8 +165,10 @@ export default function BookingSummaryScreen() {
         }}
       >
         <PressableScale
-          onPress={() => router.back()}
+          onPress={() => goBackOr(router, "/(tabs)/services")}
+          accessibilityRole="button"
           accessibilityLabel={t("common.back")}
+          hitSlop={12}
           style={{ marginRight: SPACING.md + 2 }}
         >
           <ArrowLeft size={22} color={COLORS.warmBrown} />
@@ -211,17 +218,16 @@ export default function BookingSummaryScreen() {
           <Card level="sm" borderColor={COLORS.peach} style={{ padding: SPACING.lg }}>
             <SummaryRow label={t("bookingSummary.service")} value={booking.service_name} />
             <SummaryRow label={t("bookingSummary.whatWasDone")} value={booking.notes} />
-            {/* A recognized booking_status renders the styled status chip; a legacy/unknown
-                status falls back to its raw lifecycle value so the row is never blank. */}
+            {/* A recognized booking_status (or a legacy status with the same name) renders the
+                styled, translated status chip. An unknown value is never shown raw (it would be an
+                untranslated database word) — the row then reads "None". */}
             <SummaryRow
               label={t("bookingSummary.status")}
-              value={booking.booking_status || booking.status}
+              value={null}
+              emptyText={t("bookingSummary.none")}
               valueNode={
-                BOOKING_STATUSES.includes(booking.booking_status) ? (
-                  <BookingStatusChip
-                    status={booking.booking_status}
-                    testID="booking-summary-status-chip"
-                  />
+                statusKey ? (
+                  <BookingStatusChip status={statusKey} testID="booking-summary-status-chip" />
                 ) : undefined
               }
             />
@@ -253,7 +259,7 @@ export default function BookingSummaryScreen() {
                   {location?.name || booking.provider_name || t("bookingSummary.location")}
                 </Text>
                 {openNow === true ? (
-                  <Text style={[TYPE.caption, { color: "#3FA34D", fontWeight: "800" }]}>
+                  <Text style={[TYPE.caption, { color: COLORS.sageDark, fontWeight: "800" }]}>
                     {t("discover.openNow")}
                   </Text>
                 ) : openNow === false ? (
@@ -328,7 +334,7 @@ export default function BookingSummaryScreen() {
             <Card
               testID="booking-summary-share"
               level="sm"
-              borderColor={activeGrant ? "#3FA34D" : COLORS.peach}
+              borderColor={activeGrant ? COLORS.sageDark : COLORS.peach}
               style={{ padding: SPACING.lg, marginTop: SPACING.md }}
             >
               <View style={{ flexDirection: "row", alignItems: "center", gap: SPACING.sm }}>
@@ -349,8 +355,8 @@ export default function BookingSummaryScreen() {
                     testID="booking-summary-shared"
                     style={{ flexDirection: "row", alignItems: "center", gap: 4 }}
                   >
-                    <Check size={16} color="#3FA34D" />
-                    <Text style={[TYPE.subhead, { color: "#3FA34D", fontWeight: "800" }]}>
+                    <Check size={16} color={COLORS.sageDark} />
+                    <Text style={[TYPE.subhead, { color: COLORS.sageDark, fontWeight: "800" }]}>
                       {t("bookingSummary.shared")}
                     </Text>
                   </View>

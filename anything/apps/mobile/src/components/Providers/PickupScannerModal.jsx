@@ -5,6 +5,7 @@ import { X } from "lucide-react-native";
 import { PressableScale } from "@/components/ui";
 import { COLORS } from "@/constants/colors";
 import { TYPE, RADIUS, SPACING } from "@/constants/theme";
+import { useSafeInsetsOrZero } from "@/hooks/useSheetInsets";
 
 // Walker "Scan pickup" (ticket B3) — opens the camera to scan the owner's pickup QR. Emits the
 // scanned string via onScanned; the caller redeems it (deduct a credit + start the walk). Handles
@@ -12,6 +13,8 @@ import { TYPE, RADIUS, SPACING } from "@/constants/theme";
 // scanner while a redeem is in flight so a single QR is only submitted once.
 export default function PickupScannerModal({ visible, onClose, onScanned, busy = false, t }) {
   const [permission, requestPermission] = useCameraPermissions();
+  // Full-screen edge-to-edge modal: the close button must clear a tall status bar / notch.
+  const insets = useSafeInsetsOrZero();
   const tr = (k, fb) => (t ? t(k, fb) : fb);
 
   useEffect(() => {
@@ -34,7 +37,7 @@ export default function PickupScannerModal({ visible, onClose, onScanned, busy =
           // button (a real Pressable with generous hitSlop) captures its own taps.
           pointerEvents="box-none"
           style={{
-            paddingTop: SPACING.xxl + SPACING.md,
+            paddingTop: Math.max(SPACING.xxl + SPACING.md, insets.top + SPACING.md),
             paddingHorizontal: SPACING.xl,
             paddingBottom: SPACING.md,
             flexDirection: "row",
@@ -108,14 +111,14 @@ export default function PickupScannerModal({ visible, onClose, onScanned, busy =
                 }}
               />
               {busy ? (
-                <View style={{ position: "absolute", bottom: 80 }}>
+                <View style={{ position: "absolute", bottom: 80 + insets.bottom }}>
                   <ActivityIndicator color="#FFF" size="large" />
                 </View>
               ) : (
                 <Text
                   style={[
                     TYPE.callout,
-                    { color: "#FFF", position: "absolute", bottom: 80, textAlign: "center" },
+                    { color: "#FFF", position: "absolute", bottom: 80 + insets.bottom, textAlign: "center" },
                   ]}
                 >
                   {tr("walkPickup.scanHint", "Point at the owner's QR code")}

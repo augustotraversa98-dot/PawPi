@@ -50,7 +50,7 @@ test("renders a saved favorite row (by our own place id)", () => {
 test("remove calls useUnsavePlace with the saved row id", () => {
   const { getByTestId } = render(<SavedPlacesScreen />);
   fireEvent.press(getByTestId("place-remove-curated-oveja-negra-san-isidro"));
-  expect(mockUnsave.mutate).toHaveBeenCalledWith(55);
+  expect(mockUnsave.mutate).toHaveBeenCalledWith(55, expect.objectContaining({ onError: expect.any(Function) }));
 });
 
 test("empty state when nothing is saved", () => {

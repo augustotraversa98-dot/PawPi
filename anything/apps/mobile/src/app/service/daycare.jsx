@@ -1,5 +1,7 @@
-import React, { useState } from "react";
-import { parseDateValue } from "@/utils/canonicalDateTime";
+import React, { useRef, useState } from "react";
+import { parseDateValue, formatDisplayDate } from "@/utils/canonicalDateTime";
+import { stayNights } from "@/utils/bookingDates";
+import { usePageSheetTopInset, useSafeInsetsOrZero } from "@/hooks/useSheetInsets";
 import {
   View,
   Text,
@@ -227,9 +229,9 @@ function StayCard({ stay, petName }) {
         <StatusPill status={status} />
       </View>
       <Text style={[TYPE.subhead, { color: COLORS.mutedBrown, fontWeight: "500", marginTop: 4 }]}>
-        {stay.start_date}
+        {formatDisplayDate(stay.start_date) || stay.start_date}
         {stay.end_date && stay.end_date !== stay.start_date
-          ? ` → ${stay.end_date}`
+          ? ` → ${formatDisplayDate(stay.end_date) || stay.end_date}`
           : ""}
         {stay.location_name ? ` · ${stay.location_name}` : ""}
       </Text>
@@ -330,8 +332,8 @@ function VaccineStatus({ vax }) {
   if (vax.passed) {
     return (
       <View style={{ flexDirection: "row", alignItems: "center", gap: 6, marginTop: SPACING.sm }}>
-        <CheckCircle2 size={16} color="#3FA34D" />
-        <Text style={[TYPE.footnote, { color: "#3FA34D", fontWeight: "700" }]}>
+        <CheckCircle2 size={16} color={COLORS.sageDark} />
+        <Text style={[TYPE.footnote, { color: COLORS.sageDark, fontWeight: "700" }]}>
           {t("daycare.vaccinesUpToDate")}
         </Text>
       </View>
@@ -356,7 +358,7 @@ function StatusPill({ status }) {
   const { t } = useTranslation();
   const map = {
     booked: { label: t("daycare.statusBooked"), color: COLORS.coral },
-    checked_in: { label: t("daycare.statusCheckedIn"), color: "#3FA34D" },
+    checked_in: { label: t("daycare.statusCheckedIn"), color: COLORS.sageDark },
     checked_out: { label: t("daycare.statusCheckedOut"), color: COLORS.mutedBrown },
     cancelled: { label: t("daycare.statusCancelled"), color: COLORS.mutedBrown },
   };
@@ -434,6 +436,8 @@ function ProviderCard({ provider, onOpen, onBook }) {
       </PressableScale>
 
       <PressableScale
+        testID={`daycare-book-${provider.id}`}
+        accessibilityRole="button"
         onPress={onBook}
         style={{
           marginTop: SPACING.md,
@@ -460,6 +464,11 @@ function BookStayModal({ provider, petId, onClose }) {
   const [feeding, setFeeding] = useState("");
   const [meds, setMeds] = useState("");
   const book = useBookDaycareStay();
+  const sheetTop = usePageSheetTopInset();
+  const { bottom: bottomInset } = useSafeInsetsOrZero();
+  // A second tap before the re-render that disables the button must not book (and charge) twice.
+  const submitting = useRef(false);
+  const nights = stayNights(startDate, endDate);
 
   const reset = () => {
     setStartDate("");
@@ -468,11 +477,45 @@ function BookStayModal({ provider, petId, onClose }) {
     setMeds("");
   };
 
+  // Moving the start past the chosen end clears the end, so a stay can never run backwards.
+  const changeStart = (value) => {
+    setStartDate(value);
+    const n = stayNights(value, endDate);
+    if (n != null && n < 0) setEndDate("");
+  };
+
+  // Android Back / the X on a filled form asks before throwing the entry away.
+  const requestClose = () => {
+    if (book.isPending) return;
+    const dirty = !!(startDate || endDate || feeding.trim() || meds.trim());
+    if (!dirty) {
+      onClose();
+      return;
+    }
+    Alert.alert(t("booking.discardTitle"), t("booking.discardBody"), [
+      { text: t("booking.keepEditing"), style: "cancel" },
+      {
+        text: t("booking.discardConfirm"),
+        style: "destructive",
+        onPress: () => {
+          reset();
+          onClose();
+        },
+      },
+    ]);
+  };
+
   const submit = async () => {
+    if (submitting.current || book.isPending) return;
     if (!startDate || !endDate) {
       Alert.alert(t("daycare.pickDatesTitle"), t("daycare.pickDatesBody"));
       return;
     }
+    if (nights != null && nights < 0) {
+      Alert.alert(t("daycare.endBeforeStartTitle"), t("daycare.endBeforeStartBody"));
+      return;
+    }
+    submitting.current = true;
     try {
       const res = await book.mutateAsync({
         petId,
@@ -480,8 +523,8 @@ function BookStayModal({ provider, petId, onClose }) {
         location_id: provider.primary_location_id ?? null,
         start_date: startDate,
         end_date: endDate,
-        feeding_instructions: feeding || null,
-        med_instructions: meds || null,
+        feeding_instructions: feeding.trim() || null,
+        med_instructions: meds.trim() || null,
       });
       const vax = res?.vaccine_status;
       const needsVax = vax && vax.required?.length > 0 && !vax.passed;
@@ -505,6 +548,8 @@ function BookStayModal({ provider, petId, onClose }) {
       }
     } catch (e) {
       Alert.alert(t("daycare.couldNotBook"), friendlyErrorMessage(e, "common.pleaseTryAgain"));
+    } finally {
+      submitting.current = false;
     }
   };
 
@@ -513,7 +558,7 @@ function BookStayModal({ provider, petId, onClose }) {
       visible={!!provider}
       animationType="slide"
       presentationStyle="pageSheet"
-      onRequestClose={onClose}
+      onRequestClose={requestClose}
     >
       <View style={{ flex: 1, backgroundColor: COLORS.cream }}>
         <View
@@ -522,6 +567,7 @@ function BookStayModal({ provider, petId, onClose }) {
             alignItems: "center",
             justifyContent: "space-between",
             padding: SPACING.lg,
+            paddingTop: SPACING.lg + sheetTop,
             borderBottomWidth: 1,
             borderBottomColor: COLORS.peach,
             backgroundColor: COLORS.card,
@@ -530,12 +576,15 @@ function BookStayModal({ provider, petId, onClose }) {
           <Text style={[TYPE.title2, { fontSize: 18, lineHeight: 24, color: COLORS.warmBrown }]}>
             {t("daycare.bookAStay")}
           </Text>
-          <PressableScale accessibilityLabel={t("common.close")} accessibilityRole="button" hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }} onPress={onClose}>
+          <PressableScale accessibilityLabel={t("common.close")} accessibilityRole="button" hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }} onPress={requestClose}>
             <X size={22} color={COLORS.warmBrown} />
           </PressableScale>
         </View>
 
-        <KeyboardAwareScrollView inPageSheet contentContainerStyle={{ padding: SPACING.lg }}>
+        <KeyboardAwareScrollView
+          inPageSheet
+          contentContainerStyle={{ padding: SPACING.lg, paddingBottom: SPACING.xl + bottomInset }}
+        >
           {provider ? (
             <Text style={[TYPE.callout, { color: COLORS.mutedBrown, marginBottom: SPACING.lg }]}>
               {provider.name}
@@ -543,7 +592,7 @@ function BookStayModal({ provider, petId, onClose }) {
           ) : null}
 
           <FieldLabel>{t("daycare.startDate")}</FieldLabel>
-          <DateField value={startDate} onChange={setStartDate} placeholder={t("daycare.selectStart")} minimumDate={new Date()} />
+          <DateField value={startDate} onChange={changeStart} placeholder={t("daycare.selectStart")} minimumDate={new Date()} />
 
           <FieldLabel style={{ marginTop: SPACING.lg }}>{t("daycare.endDate")}</FieldLabel>
           <DateField
@@ -552,6 +601,14 @@ function BookStayModal({ provider, petId, onClose }) {
             placeholder={t("daycare.selectEnd")}
             minimumDate={parseDateValue(startDate) ?? undefined}
           />
+          {nights != null && nights > 0 ? (
+            <Text
+              testID="daycare-stay-nights"
+              style={[TYPE.footnote, { color: COLORS.mutedBrown, marginTop: SPACING.xs }]}
+            >
+              {t("daycare.nights", { count: nights })}
+            </Text>
+          ) : null}
 
           <FieldLabel style={{ marginTop: SPACING.lg }}>{t("daycare.feedingInstructions")}</FieldLabel>
           <TextInput
@@ -574,8 +631,11 @@ function BookStayModal({ provider, petId, onClose }) {
           />
 
           <PressableScale
+            testID="daycare-confirm-stay"
             onPress={submit}
             disabled={book.isPending}
+            accessibilityRole="button"
+            accessibilityState={{ disabled: book.isPending, busy: book.isPending }}
             style={{
               marginTop: SPACING.xxl,
               backgroundColor: COLORS.coral,

@@ -37,6 +37,7 @@ export default function ReminderSettings({
           {t("routinesUi.reminderSettings.reminderEnabled")}
         </Text>
         <Switch
+          accessibilityLabel={t("routinesUi.reminderSettings.reminderEnabled")}
           value={reminderEnabled}
           onValueChange={onReminderEnabledChange}
           trackColor={{ false: C.peach, true: C.sage + "60" }}
@@ -60,6 +61,7 @@ export default function ReminderSettings({
           {t("routinesUi.reminderSettings.timeSensitive")}
         </Text>
         <Switch
+          accessibilityLabel={t("routinesUi.reminderSettings.timeSensitive")}
           value={timeSensitive}
           onValueChange={onTimeSensitiveChange}
           trackColor={{ false: C.peach, true: C.coral + "60" }}

@@ -45,7 +45,7 @@ export default function RedeemInviteCard({ initialCode = "" }) {
           placeholder="ABCD-EFGH-JKMN"
           placeholderTextColor={COLORS.mutedBrown + "80"}
           accessibilityLabel={t("inviteCode.haveTitle")}
-          returnKeyType="join"
+          returnKeyType="go"
           onSubmitEditing={join}
           style={styles.input}
         />

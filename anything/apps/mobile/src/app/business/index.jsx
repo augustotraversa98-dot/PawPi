@@ -843,6 +843,7 @@ export default function BusinessHome() {
                     key={p.id}
                     onPress={() => pickProvider(p.id)}
                     accessibilityRole="button"
+                    accessibilityState={{ selected }}
                     testID={`business-provider-${p.id}`}
                     style={{
                       flexDirection: "row",

@@ -11,6 +11,7 @@ import {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useRouter } from "expo-router";
 import { useTranslation } from "react-i18next";
+import { friendlyErrorMessage } from "@/utils/appAlert";
 import {
   ArrowLeft,
   ShoppingBag,
@@ -304,9 +305,12 @@ function OrderCard({ order }) {
           {it.quantity} × {it.name}
         </Text>
       ))}
-      <Text style={[TYPE.caption, { color: COLORS.mutedBrown, fontWeight: "500", letterSpacing: 0, marginTop: SPACING.sm }]}>
-        {t("shop.paymentLabel", { status: order.status })}
-      </Text>
+      {/* The payment status in words ("Payment: Paid"), never the raw database value. */}
+      {SHOP_STATUSES.includes(order.status) ? (
+        <Text style={[TYPE.caption, { color: COLORS.mutedBrown, fontWeight: "500", letterSpacing: 0, marginTop: SPACING.sm }]}>
+          {t("shop.paymentLabel", { status: t(`shop.status.${order.status}`) })}
+        </Text>
+      ) : null}
     </Card>
   );
 }
@@ -322,7 +326,15 @@ function SubscriptionsTab() {
       {
         text: t("shop.cancelPlan"),
         style: "destructive",
-        onPress: () => update.mutate({ id, status: "cancelled" }),
+        // A failed cancel says so — the plan used to stay active with no message.
+        onPress: () =>
+          update.mutate(
+            { id, status: "cancelled" },
+            {
+              onError: (e) =>
+                Alert.alert(t("shop.cancelFailed"), friendlyErrorMessage(e, "common.pleaseTryAgain")),
+            },
+          ),
       },
     ]);
   };
@@ -381,11 +393,19 @@ function SubscriptionCard({ sub, onCancel }) {
         <StatusPill status={sub.status} />
       </View>
       <Text style={[TYPE.subhead, { color: COLORS.mutedBrown, fontWeight: "500", marginTop: SPACING.xs }]}>
-        {sub.quantity} × · {sub.plan} · {sub.provider_name || ""}
+        {[
+          SHOP_PLANS.includes(sub.plan) ? t(`shop.plan.${sub.plan}`) : null,
+          sub.quantity ? `× ${sub.quantity}` : null,
+          sub.provider_name || null,
+        ]
+          .filter(Boolean)
+          .join(" · ")}
       </Text>
       {sub.status !== "cancelled" ? (
         <PressableScale
           onPress={onCancel}
+          accessibilityRole="button"
+          hitSlop={12}
           style={{ marginTop: SPACING.md, alignSelf: "flex-start" }}
         >
           <Text style={[TYPE.subhead, { fontWeight: "700", color: COLORS.terracotta }]}>
@@ -397,20 +417,36 @@ function SubscriptionCard({ sub, onCancel }) {
   );
 }
 
+const SHOP_STATUSES = [
+  "placed",
+  "paid",
+  "shipped",
+  "delivered",
+  "cancelled",
+  "pending",
+  "active",
+  "paused",
+  "refunded",
+];
+// Auto-reorder cadences (web api/utils/payments/subscriptionCadence.js ALLOWED_PLANS).
+const SHOP_PLANS = ["weekly", "biweekly", "monthly", "quarterly"];
+
 function StatusPill({ status }) {
   const { t } = useTranslation();
   const map = {
     placed: { label: t("shop.status.placed"), color: COLORS.mutedBrown },
     paid: { label: t("shop.status.paid"), color: COLORS.coral },
-    shipped: { label: t("shop.status.shipped"), color: "#3FA34D" },
-    delivered: { label: t("shop.status.delivered"), color: "#3FA34D" },
+    shipped: { label: t("shop.status.shipped"), color: COLORS.sageDark },
+    delivered: { label: t("shop.status.delivered"), color: COLORS.sageDark },
     cancelled: { label: t("shop.status.cancelled"), color: COLORS.mutedBrown },
     pending: { label: t("shop.status.pending"), color: COLORS.mutedBrown },
     active: { label: t("shop.status.active"), color: COLORS.coral },
     paused: { label: t("shop.status.paused"), color: COLORS.mutedBrown },
     refunded: { label: t("shop.status.refunded"), color: COLORS.mutedBrown },
   };
-  const s = map[status] || { label: status, color: COLORS.mutedBrown };
+  // An unknown status is not shown raw (an untranslated database word): no pill.
+  const s = map[status];
+  if (!s) return null;
   return (
     <View
       style={{

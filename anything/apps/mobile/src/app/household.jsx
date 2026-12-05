@@ -90,6 +90,7 @@ export default function HouseholdScreen() {
                 </View>
                 <Switch
                   testID="family-streak-toggle"
+                  accessibilityLabel={t("household.familyStreakTitle")}
                   value={!!fs?.opted_in}
                   onValueChange={(v) => (v ? familyStreak.optIn() : familyStreak.optOut())}
                 />

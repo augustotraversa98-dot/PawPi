@@ -89,6 +89,7 @@ export default function GroomingScreen() {
         {/* Owner ↔ provider Messages inbox (ticket 2.5). */}
         <PressableScale
           onPress={() => router.push("/provider-messages")}
+          accessibilityRole="button"
           accessibilityLabel={t("servicesUi.grooming.messages")}
           style={{
             width: 40,
@@ -179,7 +180,11 @@ export default function GroomingScreen() {
 
 function ProviderCard({ provider, onPress }) {
   return (
-    <PressableScale onPress={onPress} style={{ marginBottom: SPACING.md + 2 }}>
+    <PressableScale
+      onPress={onPress}
+      accessibilityRole="button"
+      style={{ marginBottom: SPACING.md + 2 }}
+    >
       <Card
         level="sm"
         borderColor={COLORS.peach}

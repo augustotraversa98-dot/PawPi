@@ -6,10 +6,12 @@ import {
   ActivityIndicator,
   Linking,
   Platform,
+  Alert,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useRouter, useLocalSearchParams } from "expo-router";
 import { useTranslation } from "react-i18next";
+import { friendlyErrorMessage } from "@/utils/appAlert";
 import {
   ArrowLeft,
   MapPin,
@@ -91,10 +93,14 @@ export default function PlaceScreen() {
   );
 
   const savedRow = saved.find((s) => s.place_id === idStr);
+  // A failed save/unsave says so (the heart used to just not change); a tap while one is in
+  // flight is ignored so a quick double tap can't save the place twice.
+  const onSaveError = (e) =>
+    Alert.alert(t("places.saveFailed"), friendlyErrorMessage(e, "common.pleaseTryAgain"));
   const toggleSave = () => {
-    if (!place) return;
+    if (!place || save.isPending || unsave.isPending) return;
     if (savedRow) {
-      unsave.mutate(savedRow.id);
+      unsave.mutate(savedRow.id, { onError: onSaveError });
     } else {
       save.mutate({
         place_id: place.id,
@@ -103,7 +109,7 @@ export default function PlaceScreen() {
         lat: place.lat ?? null,
         lng: place.lng ?? null,
         address: place.address ?? null,
-      });
+      }, { onError: onSaveError });
     }
   };
 

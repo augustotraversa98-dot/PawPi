@@ -121,6 +121,14 @@
     "done": "Listo",
     "retry": "Reintentar",
     "openSettings": "Abrir ajustes",
+    "notNow": "Ahora no",
+    "continue": "Continuar",
+    "locationWhyTitle": "¿Usar tu ubicación?",
+    "locationWhyBody": "PawPi usa dónde estás para ordenar lugares, paseos y mascotas por distancia. Nunca se muestra a otras personas. Podés decir que no y buscar por dirección igual.",
+    "discardTitle": "¿Descartar los cambios?",
+    "discardBody": "Lo que escribiste no se va a guardar.",
+    "discardConfirm": "Descartar",
+    "keepEditing": "Seguir editando",
     "locationOffTitle": "La ubicación está desactivada",
     "locationOffBody": "Permití la ubicación para PawPi en los ajustes del teléfono para usar dónde estás. Igual podés buscar una dirección.",
     "loading": "Cargando…",
@@ -131,6 +139,7 @@
     "voteUp": "Votar a favor",
     "voteDown": "Votar en contra",
     "accept": "Aceptar",
+    "decline": "Rechazar",
     "markDone": "Marcar como hecho",
     "addEntry": "Agregar registro",
     "close": "Cerrar",
@@ -1247,6 +1256,7 @@
     "addressOrLocation": "Escribí una dirección o usá tu ubicación"
   },
   "transport": {
+    "cancelFailed": "No se pudo cancelar el viaje",
     "trackTitle": "Viaje en vivo",
     "completedTitle": "Resumen del viaje",
     "trackLive": "Seguir en vivo",
@@ -1345,6 +1355,7 @@
     "premiumContactNote": "Prima: {{insurer}} se comunicará con vos para coordinar el pago — acá no hay ningún paso de pago."
   },
   "places": {
+    "saveFailed": "No se pudieron actualizar tus lugares guardados",
     "title": "Lugares pet-friendly",
     "nearby": "Cerca",
     "saved": "Guardados",
@@ -1462,6 +1473,12 @@
     "rsvpFirst": "Confirmá \"voy\" para agregar este evento a tu calendario"
   },
   "booking": {
+    "discardTitle": "¿Descartar los cambios?",
+    "discardBody": "Lo que cargaste no se va a enviar.",
+    "keepEditing": "Seguir editando",
+    "discardConfirm": "Descartar",
+    "pastTimeTitle": "Ese horario ya pasó",
+    "pastTimeBody": "Elegí un horario posterior a ahora.",
     "reserveSlot": "Reservar turno",
     "modality": "Modalidad",
     "modalityInPerson": "Presencial",
@@ -2317,6 +2334,8 @@
     "reviewAdoption": "Fecha de adopción",
     "reviewNotes": "Notas",
     "reviewEdit": "Editar",
+    "firstMomentCaption": "¡Conocé a {{name}}! 🐾",
+    "editField": "Editar {{field}}",
     "reviewNotSet": "Sin definir",
     "reviewNotSpecified": "Sin especificar",
     "reviewNone": "Ninguna",
@@ -2875,6 +2894,13 @@
     "couldNotSend": "No se pudo enviar"
   },
   "shop": {
+    "cancelFailed": "No se pudo cancelar la recompra automática",
+    "plan": {
+      "weekly": "Semanal",
+      "biweekly": "Cada 2 semanas",
+      "monthly": "Mensual",
+      "quarterly": "Cada 3 meses"
+    },
     "title": "Tienda 🛍️",
     "subtitle": "Comida, juguetes y accesorios — con envío",
     "tabBrowse": "Explorar",
@@ -3198,6 +3224,10 @@
     }
   },
   "daycare": {
+    "endBeforeStartTitle": "Revisá las fechas",
+    "endBeforeStartBody": "La fecha de salida no puede ser anterior a la de entrada.",
+    "nights_one": "{{count}} noche",
+    "nights_other": "{{count}} noches",
     "headerTitle": "Guardería y hospedaje 🏠",
     "headerSubtitle": "Reservá una estadía y recibí reportes diarios",
     "messages": "Mensajes",
@@ -3590,6 +3620,7 @@
     "changeVideo": "Cambiar video"
   },
   "sitterVisits": {
+    "discardBody": "Tu novedad para el dueño no se va a publicar.",
     "headerTitle": "Visitas de cuidado 💛",
     "headerSubtitleDefault": "Tus visitas asignadas",
     "noWorkspaceTitle": "Sin espacio de cuidador",

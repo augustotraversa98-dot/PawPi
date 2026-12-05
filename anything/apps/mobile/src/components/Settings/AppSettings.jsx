@@ -112,6 +112,8 @@ function LanguageSelector() {
         <TouchableOpacity
           key={o.value}
           testID={`lang-${o.value}`}
+          accessibilityRole="radio"
+          accessibilityState={{ selected: pref === o.value }}
           onPress={() => choose(o.value)}
           style={{
             flexDirection: "row",
@@ -430,6 +432,7 @@ function NotificationToggles() {
             </View>
             <Switch
               testID={`notif-toggle-${row.key}`}
+              accessibilityLabel={row.label}
               value={enabled}
               onValueChange={(v) => toggle(row.key, v)}
               trackColor={{ false: C.peach, true: C.coral }}
@@ -470,6 +473,7 @@ function NotificationToggles() {
           </View>
           <Switch
             testID={`notif-owner-toggle-${row.key}`}
+            accessibilityLabel={row.label}
             value={ownerPrefs[row.key] === true}
             onValueChange={(v) => toggleOwner(row.key, v)}
             trackColor={{ false: C.peach, true: C.coral }}
@@ -612,6 +616,7 @@ function BusinessNotifRow({ row, enabled, onToggle, isLast, t }) {
       {onToggle ? (
         <Switch
           testID={`biz-notif-toggle-${row.key}`}
+          accessibilityLabel={t(row.labelKey)}
           value={enabled}
           onValueChange={(v) => onToggle(row.key, v)}
           trackColor={{ false: C.peach, true: C.coral }}
@@ -800,9 +805,10 @@ export default function AppSettings({ mode = "petOwner" }) {
 
   // Privacy Policy / Terms / EULA → the hosted pages on www.pawpi.info (constants/legal.js). A row only
   // renders when its URL is configured, so there is never a dead link.
-  const openLegalUrl = (url) => {
+  // The failure alert is titled with the link that failed (it said "Privacy Policy" for Terms / EULA too).
+  const openLegalUrl = (url, label = t("settings.privacyPolicy")) => {
     Linking.openURL(withAppLanguage(url)).catch(() =>
-      Alert.alert(t("settings.privacyPolicy"), t("common.pleaseTryAgain")),
+      Alert.alert(label, t("common.pleaseTryAgain")),
     );
   };
 
@@ -1006,7 +1012,7 @@ export default function AppSettings({ mode = "petOwner" }) {
               label={t("settings.termsOfService")}
               icon={FileText}
               value="→"
-              onPress={() => openLegalUrl(TERMS_OF_SERVICE_URL)}
+              onPress={() => openLegalUrl(TERMS_OF_SERVICE_URL, t("settings.termsOfService"))}
             />
           ) : null}
           {EULA_URL ? (
@@ -1014,7 +1020,7 @@ export default function AppSettings({ mode = "petOwner" }) {
               label={t("settings.eula")}
               icon={ScrollText}
               value="→"
-              onPress={() => openLegalUrl(EULA_URL)}
+              onPress={() => openLegalUrl(EULA_URL, t("settings.eula"))}
             />
           ) : null}
         </SectionCard>
@@ -1033,6 +1039,8 @@ export default function AppSettings({ mode = "petOwner" }) {
         <SectionCard>
           <TouchableOpacity
             testID="delete-account"
+            accessibilityRole="button"
+            accessibilityState={{ disabled: deleting || preparingDelete, busy: deleting || preparingDelete }}
             onPress={confirmDeleteAccount}
             disabled={deleting || preparingDelete}
             style={{

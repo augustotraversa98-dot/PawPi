@@ -121,6 +121,14 @@
     "done": "Done",
     "retry": "Try again",
     "openSettings": "Open settings",
+    "notNow": "Not now",
+    "continue": "Continue",
+    "locationWhyTitle": "Use your location?",
+    "locationWhyBody": "PawPi uses where you are to sort places, walks and pets by distance. It is never shown to other people. You can say no and still search by address.",
+    "discardTitle": "Discard changes?",
+    "discardBody": "What you entered won't be saved.",
+    "discardConfirm": "Discard",
+    "keepEditing": "Keep editing",
     "locationOffTitle": "Location is off",
     "locationOffBody": "Allow location for PawPi in your phone's settings to use where you are. You can still search for an address.",
     "loading": "Loading…",
@@ -131,6 +139,7 @@
     "voteUp": "Vote up",
     "voteDown": "Vote down",
     "accept": "Accept",
+    "decline": "Decline",
     "markDone": "Mark as done",
     "addEntry": "Add entry",
     "close": "Close",
@@ -1247,6 +1256,7 @@
     "addressOrLocation": "Enter an address or use your location"
   },
   "transport": {
+    "cancelFailed": "Couldn't cancel the trip",
     "trackTitle": "Live trip",
     "completedTitle": "Trip summary",
     "trackLive": "Track live",
@@ -1345,6 +1355,7 @@
     "premiumContactNote": "Premium: {{insurer}} will contact you to arrange payment — there's no payment step here."
   },
   "places": {
+    "saveFailed": "Couldn't update your saved places",
     "title": "Pet-friendly places",
     "nearby": "Nearby",
     "saved": "Saved",
@@ -1462,6 +1473,12 @@
     "rsvpFirst": "RSVP \"going\" to add this event to your calendar"
   },
   "booking": {
+    "discardTitle": "Discard changes?",
+    "discardBody": "What you entered won't be sent.",
+    "keepEditing": "Keep editing",
+    "discardConfirm": "Discard",
+    "pastTimeTitle": "That time has passed",
+    "pastTimeBody": "Pick a time later than now.",
     "reserveSlot": "Reserve appointment",
     "modality": "Modality",
     "modalityInPerson": "In person",
@@ -2317,6 +2334,8 @@
     "reviewAdoption": "Adoption date",
     "reviewNotes": "Notes",
     "reviewEdit": "Edit",
+    "firstMomentCaption": "Meet {{name}}! 🐾",
+    "editField": "Edit {{field}}",
     "reviewNotSet": "Not set",
     "reviewNotSpecified": "Not specified",
     "reviewNone": "None",
@@ -2875,6 +2894,13 @@
     "couldNotSend": "Couldn't send"
   },
   "shop": {
+    "cancelFailed": "Couldn't cancel the auto-reorder",
+    "plan": {
+      "weekly": "Weekly",
+      "biweekly": "Every 2 weeks",
+      "monthly": "Monthly",
+      "quarterly": "Every 3 months"
+    },
     "title": "Shop 🛍️",
     "subtitle": "Food, toys, and supplies — delivered",
     "tabBrowse": "Browse",
@@ -3198,6 +3224,10 @@
     }
   },
   "daycare": {
+    "endBeforeStartTitle": "Check the dates",
+    "endBeforeStartBody": "The end date can't be before the start date.",
+    "nights_one": "{{count}} night",
+    "nights_other": "{{count}} nights",
     "headerTitle": "Daycare & Boarding 🏠",
     "headerSubtitle": "Book a stay, get daily report cards",
     "messages": "Messages",
@@ -3590,6 +3620,7 @@
     "changeVideo": "Change video"
   },
   "sitterVisits": {
+    "discardBody": "Your update for the owner won't be posted.",
     "headerTitle": "Sitting Visits 💛",
     "headerSubtitleDefault": "Your assigned sitting jobs",
     "noWorkspaceTitle": "No sitter workspace",

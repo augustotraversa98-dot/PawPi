@@ -6,6 +6,7 @@ import { RADIUS, SPACING, MATERIALS, BLUR, TYPE } from "@/constants/theme";
 import { COLORS } from "@/constants/colors";
 import LocationField from "@/components/Map/LocationField";
 import { money } from "./catalogShared";
+import { useSafeInsetsOrZero } from "@/hooks/useSheetInsets";
 
 // The pinned cart bar + the pickup/delivery checkout sheet (PR-3a extraction; presentational
 // only). Both are driven entirely by useStorefrontCart's values/handlers, moved VERBATIM from
@@ -23,6 +24,7 @@ export function StorefrontCartBar({
   t,
   pinned = true,
 }) {
+  const insets = useSafeInsetsOrZero();
   if (!visible) return null;
   return (
     <GlassSurface
@@ -39,11 +41,17 @@ export function StorefrontCartBar({
             }
           : { borderTopWidth: 1, borderColor: MATERIALS.glassBorder }
       }
-      contentStyle={{ padding: SPACING.lg }}
+      // Pinned to the bottom of an edge-to-edge modal: keep the button above the nav bar / home
+      // indicator. Inline (pinned={false}) the screen's own action bar already owns that inset.
+      contentStyle={{
+        padding: SPACING.lg,
+        paddingBottom: pinned ? SPACING.lg + insets.bottom : SPACING.lg,
+      }}
     >
       <PressableScale
         testID="storefront-checkout"
         onPress={onOpenCheckout}
+        accessibilityRole="button"
         style={{
           backgroundColor: COLORS.coral,
           borderRadius: RADIUS.control,
@@ -76,6 +84,8 @@ export function StorefrontCheckoutSheet({
   onPay,
   t,
 }) {
+  const insets = useSafeInsetsOrZero();
+  const payDisabled = !canPay || isPending;
   return (
     <Modal
       visible={visible}
@@ -91,12 +101,15 @@ export function StorefrontCheckoutSheet({
         }}
       >
         <View
+          testID="storefront-checkout-sheet"
           style={{
             backgroundColor: COLORS.cream,
             borderTopLeftRadius: RADIUS.card,
             borderTopRightRadius: RADIUS.card,
             padding: SPACING.lg,
-            paddingBottom: SPACING.xxl,
+            // H-08: Modals are edge-to-edge on Android (SDK 54), so the Pay button needs the
+            // navigation-bar inset or it sits under the 3-button bar.
+            paddingBottom: SPACING.xxl + insets.bottom,
             maxHeight: "88%",
           }}
         >
@@ -114,7 +127,9 @@ export function StorefrontCheckoutSheet({
             <PressableScale
               testID="storefront-checkout-close"
               onPress={onClose}
+              accessibilityRole="button"
               accessibilityLabel={t("common.close")}
+              hitSlop={12}
             >
               <X size={22} color={COLORS.warmBrown} />
             </PressableScale>
@@ -190,13 +205,15 @@ export function StorefrontCheckoutSheet({
           <PressableScale
             testID="storefront-pay"
             onPress={onPay}
-            disabled={!canPay || isPending}
+            disabled={payDisabled}
+            accessibilityRole="button"
+            accessibilityState={{ disabled: payDisabled, busy: !!isPending }}
             style={{
               backgroundColor: COLORS.coral,
               borderRadius: RADIUS.control,
               paddingVertical: 15,
               alignItems: "center",
-              opacity: !canPay || isPending ? 0.6 : 1,
+              opacity: payDisabled ? 0.6 : 1,
             }}
           >
             <Text style={[TYPE.headline, { color: "#FFF", fontWeight: "800" }]}>

@@ -19,11 +19,11 @@ import { resolveLocation } from "@/utils/resolveLocation";
 import { alertPermissionDenied } from "@/utils/permissionAlert";
 
 const C = {
-  card: "#FFFBF7",
+  card: COLORS.card, // brand tokens (were off-palette near-duplicates)
   coral: COLORS.coral,
-  peach: "#FFE5D9",
+  peach: COLORS.peach,
   warmBrown: COLORS.warmBrown,
-  mutedBrown: "#8B7355",
+  mutedBrown: COLORS.mutedBrown,
   sage: COLORS.sage,
 };
 
@@ -363,6 +363,8 @@ export default function MapLocationPicker({
           testID={`${testID}-locate`}
           onPress={useMyLocation}
           disabled={locating}
+          accessibilityRole="button"
+          accessibilityState={{ disabled: !!locating, busy: !!locating }}
           style={{
             flexDirection: "row",
             alignItems: "center",

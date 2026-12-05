@@ -211,6 +211,7 @@ export default function SettingsTab() {
         </View>
 
         <Switch
+          accessibilityLabel={title}
           value={value}
           onValueChange={onValueChange}
           trackColor={{ false: C.sand, true: (color || C.sage) + "60" }}
