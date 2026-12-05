@@ -3359,6 +3359,7 @@
     "revoke": "Revocar"
   },
   "vetBusinessAccess": {
+    "linkOpenError": "No se pudo abrir el enlace. Probá de nuevo.",
     "capVet": "Clínica veterinaria",
     "capTelehealth": "Telemedicina (vet por video)",
     "capGroomer": "Peluquería canina",

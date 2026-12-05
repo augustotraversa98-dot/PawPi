@@ -3359,6 +3359,7 @@
     "revoke": "Revoke"
   },
   "vetBusinessAccess": {
+    "linkOpenError": "Couldn't open the link. Please try again.",
     "capVet": "Veterinary clinic",
     "capTelehealth": "Telehealth (video vet)",
     "capGroomer": "Groomer",
