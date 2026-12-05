@@ -99,11 +99,20 @@ export default function ProfileEditScreen() {
   const seededFormRef = useRef(null);
   const leavingRef = useRef(false);
   const dirtyRef = useRef(false);
+  // While a save is in flight Back is ignored: discarding then would pop this screen, and the save's own
+  // router.back() would pop the screen underneath too (R7-2-08, same as event-create / forum-compose).
+  const busyRef = useRef(false);
+  busyRef.current = isSubmitting;
   dirtyRef.current = seededFormRef.current != null && JSON.stringify(formData) !== seededFormRef.current;
   useEffect(() => {
     if (!navigation?.addListener) return undefined;
     const unsubscribe = navigation.addListener("beforeRemove", (e) => {
-      if (leavingRef.current || !dirtyRef.current) return;
+      if (leavingRef.current) return;
+      if (busyRef.current) {
+        e.preventDefault();
+        return;
+      }
+      if (!dirtyRef.current) return;
       e.preventDefault();
       Alert.alert(t("common.discardTitle"), t("common.discardBody"), [
         { text: t("common.keepEditing"), style: "cancel" },
