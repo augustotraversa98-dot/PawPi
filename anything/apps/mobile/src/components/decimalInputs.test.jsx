@@ -333,6 +333,6 @@ describe("Estimated age", () => {
     const u = render(<Host onValue={seen} />);
     typeInto(() => u.getByTestId("estimated-age-years"), "1,5");
     expect(u.getByTestId("estimated-age-years").props.value).toBe("1,5");
-    expect(u.getByText(es.common.wholeNumber)).toBeTruthy();
+    expect(u.getByText(fill(es.common.invalidAge, { max: 30 }))).toBeTruthy();
   });
 });
