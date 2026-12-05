@@ -123,9 +123,16 @@ async function runRoutinesLoad(set, get, petId, { epoch, background, silent }) {
     // batch so loading N routines fires a single reminders-store commit, not N
     // (each of which re-rendered every subscriber, e.g. HealthToday).
     const activeRoutines = transformedRoutines.filter((r) => r.isActive);
-    const allReminders = activeRoutines.flatMap((routine) =>
-      generateRemindersFromRoutine(routine),
-    );
+    // One routine whose stored schedule the generator cannot read (malformed JSONB) must not stop the
+    // reminders of every OTHER routine of the dog, nor turn the whole load into an error screen.
+    const allReminders = activeRoutines.flatMap((routine) => {
+      try {
+        return generateRemindersFromRoutine(routine);
+      } catch (genError) {
+        console.warn("[routinesStore] skipped reminders of routine", routine.id, genError?.message);
+        return [];
+      }
+    });
     await useRemindersStore.getState().syncPetReminders(petId, allReminders, transformedRoutines);
 
     // Cancel duplicate/orphan OS notifications left by earlier launches or other devices (F1-01).
