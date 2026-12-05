@@ -16,6 +16,7 @@ import { useDebouncedValue } from "@/hooks/useSearch";
 import { reverseGeocode, forwardGeocode } from "@/utils/geocoding";
 import { mapsAvailable } from "@/utils/mapsAvailable";
 import { resolveLocation } from "@/utils/resolveLocation";
+import { alertPermissionDenied } from "@/utils/permissionAlert";
 
 const C = {
   card: "#FFFBF7",
@@ -186,7 +187,12 @@ export default function MapLocationPicker({
     try {
       setLocating(true);
       const { status } = await Location.requestForegroundPermissionsAsync();
-      if (status !== "granted") return;
+      if (status !== "granted") {
+        // A tap that silently does nothing reads as a broken button; on Android a twice-refused
+        // permission never shows the system dialog again, so Settings is the only way back.
+        alertPermissionDenied(t, t("common.locationOffTitle"), t("common.locationOffBody"));
+        return;
+      }
       const pos = await Location.getCurrentPositionAsync({});
       const lat = pos?.coords?.latitude;
       const lng = pos?.coords?.longitude;

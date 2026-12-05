@@ -31,7 +31,7 @@ export default function HouseholdScreen() {
   const insets = useSafeAreaInsets();
   const router = useRouter();
   const { t } = useTranslation();
-  const { data, isLoading } = useHousehold();
+  const { data, isLoading, isError, refetch } = useHousehold();
   const familyStreak = useFamilyStreakOptIn();
   const selectedPetId = useSelectedPetStore((s) => s.selectedPetId);
   const setSelectedPetId = useSelectedPetStore((s) => s.setSelectedPetId);
@@ -57,7 +57,24 @@ export default function HouseholdScreen() {
       <ScrollView style={{ flex: 1 }} contentContainerStyle={{ padding: 20, paddingBottom: insets.bottom + 40 }}>
         {isLoading && <ActivityIndicator color={C.coral} testID="household-loading" />}
 
-        {!isLoading && (
+        {!isLoading && isError && !data ? (
+          // A failed read must not look like "no dogs": say so and offer a retry.
+          <View testID="household-error" style={{ alignItems: "center", paddingVertical: 32 }}>
+            <Text style={{ fontSize: 15, color: C.mutedBrown, textAlign: "center", lineHeight: 21 }}>
+              {t("household.loadError")}
+            </Text>
+            <TouchableOpacity
+              testID="household-retry"
+              accessibilityRole="button"
+              onPress={() => refetch()}
+              style={{ marginTop: 16, backgroundColor: C.coral, borderRadius: 14, paddingVertical: 12, paddingHorizontal: 24 }}
+            >
+              <Text style={{ color: "#FFF", fontWeight: "800" }}>{t("common.retry")}</Text>
+            </TouchableOpacity>
+          </View>
+        ) : null}
+
+        {!isLoading && !(isError && !data) && (
           <>
             {/* Family streak (opt-in, 2+ dogs) */}
             {showFamilyStreak ? (
@@ -79,13 +96,21 @@ export default function HouseholdScreen() {
               </View>
             ) : null}
 
-            <Text style={styles.sectionLabel}>{t("household.dogsLabel")}</Text>
+            {dogs.length === 0 ? (
+              <Text testID="household-empty" style={{ fontSize: 15, color: C.mutedBrown, textAlign: "center", lineHeight: 21, paddingVertical: 32 }}>
+                {t("household.emptyBody")}
+              </Text>
+            ) : (
+              <Text style={styles.sectionLabel}>{t("household.dogsLabel")}</Text>
+            )}
             {dogs.map((d) => {
               const isActive = d.id === selectedPetId;
               return (
                 <TouchableOpacity
                   key={d.id}
                   testID={`household-dog-${d.id}`}
+                  accessibilityRole="button"
+                  accessibilityState={{ selected: isActive }}
                   onPress={() => onSwitch(d.id)}
                   style={[styles.dogRow, isActive && styles.dogRowActive]}
                 >

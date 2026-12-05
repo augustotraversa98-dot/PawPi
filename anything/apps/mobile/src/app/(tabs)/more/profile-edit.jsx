@@ -10,6 +10,7 @@ import {
 } from "react-native";
 import { Image } from "expo-image";
 import * as ImagePicker from "expo-image-picker";
+import { alertPermissionDenied } from "@/utils/permissionAlert";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useRouter } from "expo-router";
 import { ArrowLeft, Check, Camera } from "lucide-react-native";
@@ -112,10 +113,7 @@ export default function ProfileEditScreen() {
     try {
       const perm = await ImagePicker.requestMediaLibraryPermissionsAsync();
       if (!perm.granted) {
-        Alert.alert(
-          t("profileEdit.photoPermTitle"),
-          t("profileEdit.photoPermBody"),
-        );
+        alertPermissionDenied(t, t("profileEdit.photoPermTitle"), t("profileEdit.photoPermBody"));
         return;
       }
       const result = await ImagePicker.launchImageLibraryAsync({

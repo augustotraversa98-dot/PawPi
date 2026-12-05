@@ -1,5 +1,6 @@
 import React, { useRef, useState } from "react";
 import { withFriendlyError } from "@/utils/withFriendlyError";
+import { alertPermissionDenied } from "@/utils/permissionAlert";
 import {
   View,
   Text,
@@ -89,10 +90,7 @@ export function AddDogModal({ visible, onClose }) {
   const takePhoto = withFriendlyError(async () => {
     const perm = await ImagePicker.requestCameraPermissionsAsync();
     if (!perm.granted) {
-      Alert.alert(
-        t("addDog.cameraPermTitle"),
-        t("addDog.cameraPermBody"),
-      );
+      alertPermissionDenied(t, t("addDog.cameraPermTitle"), t("addDog.cameraPermBody"));
       return;
     }
     const result = await ImagePicker.launchCameraAsync({

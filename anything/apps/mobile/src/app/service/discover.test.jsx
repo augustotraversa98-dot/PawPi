@@ -649,6 +649,13 @@ test("states: loading / error+retry / empty / no-results+clear / denied banner",
   scr = render(<DiscoverScreen />);
   await waitFor(() => expect(scr.getByTestId("discover-denied-banner")).toBeTruthy());
   expect(scr.getByTestId("discover-card-1")).toBeTruthy();
+  // Android: a twice-refused permission never re-prompts, so the banner offers the app's Settings page.
+  const openSettings = jest.spyOn(RN.Linking, "openSettings").mockResolvedValue(undefined);
+  await act(async () => {
+    fireEvent.press(scr.getByTestId("discover-denied-open-settings"));
+  });
+  expect(openSettings).toHaveBeenCalled();
+  openSettings.mockRestore();
 });
 
 // ─────────────────────────── P3 map behaviors ───────────────────────────

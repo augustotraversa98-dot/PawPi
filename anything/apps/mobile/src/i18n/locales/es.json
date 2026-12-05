@@ -119,6 +119,9 @@
     "edit": "Editar",
     "done": "Listo",
     "retry": "Reintentar",
+    "openSettings": "Abrir ajustes",
+    "locationOffTitle": "La ubicación está desactivada",
+    "locationOffBody": "Permití la ubicación para PawPi en los ajustes del teléfono para usar dónde estás. Igual podés buscar una dirección.",
     "loading": "Cargando…",
     "noResults": "Sin resultados",
     "somethingWrong": "Algo salió mal. Intentá de nuevo.",
@@ -2498,7 +2501,9 @@
     "streakDays": "racha de {{count}} días 🔥",
     "familyStreakTitle": "Racha familiar",
     "familyStreakActive": "{{count}} días con el aro de todos los perros cerrado 🔥",
-    "familyStreakHint": "Activá una llama del hogar — crece los días que todos tus perros cierran su aro."
+    "familyStreakHint": "Activá una llama del hogar — crece los días que todos tus perros cierran su aro.",
+    "loadError": "No pudimos cargar tus perros. Revisá tu conexión y volvé a intentar.",
+    "emptyBody": "Todavía no hay perros acá. Agregá el perfil de tu perro o aceptá una invitación familiar para verlos acá."
   },
   "lifeStage": {
     "petFallback": "tu compañero",
