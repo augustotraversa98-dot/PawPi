@@ -10,7 +10,9 @@ let mockPlans;
 const mockDiscover = jest.fn(() => ({ data: mockInsurers, isLoading: false, isError: false, refetch: jest.fn() }));
 const mockSubmit = jest.fn(() => Promise.resolve({ lead: { id: 1 } }));
 
-jest.mock("react-i18next", () => require("@/i18n/testMock").makeReactI18nextMock());
+jest.mock("react-i18next", () => ({
+  useTranslation: () => require("@/i18n/testMock").makeReactI18nextMock(global.__lang || "en").useTranslation(),
+}));
 jest.mock("expo-router", () => ({ useRouter: () => ({ back: jest.fn() }) }));
 jest.mock("lucide-react-native", () => new Proxy({}, { get: () => () => null }));
 jest.mock("react-native-safe-area-context", () => ({
@@ -95,6 +97,62 @@ test("the quote form prefills from the pet and posts a lead", async () => {
       }),
     ),
   );
+});
+
+describe("quote contact (R5-1)", () => {
+  const en = require("@/i18n/locales/en.json");
+  const es = require("@/i18n/locales/es.json");
+  let alertSpy;
+  beforeEach(() => {
+    alertSpy = jest.spyOn(Alert, "alert").mockImplementation(() => {});
+  });
+  afterEach(() => {
+    alertSpy.mockRestore();
+    delete global.__lang;
+  });
+  const openQuote = () => {
+    const screen = render(<InsuranceScreen />);
+    fireEvent.press(screen.getByTestId("insurer-10"));
+    fireEvent.press(screen.getByTestId("quote-1"));
+    return screen;
+  };
+
+  test.each([["en", en], ["es", es]])("%s: a request with no email and no phone is not sent", async (lang, catalog) => {
+    global.__lang = lang;
+    const { getByTestId } = openQuote();
+    fireEvent.changeText(getByTestId("quote-email"), "   ");
+    fireEvent.press(getByTestId("submit-quote"));
+    await waitFor(() => expect(alertSpy).toHaveBeenCalledWith(catalog.common.error, catalog.insurance.contactNeeded));
+    expect(mockSubmit).not.toHaveBeenCalled();
+  });
+
+  test.each([["en", en], ["es", es]])("%s: a mistyped email is refused", async (lang, catalog) => {
+    global.__lang = lang;
+    const { getByTestId } = openQuote();
+    fireEvent.changeText(getByTestId("quote-email"), "juan@gmail");
+    fireEvent.press(getByTestId("submit-quote"));
+    await waitFor(() => expect(alertSpy).toHaveBeenCalledWith(catalog.common.error, catalog.common.invalidEmail));
+    expect(mockSubmit).not.toHaveBeenCalled();
+  });
+
+  test("a pasted email with a trailing space is sent trimmed; a phone alone is enough", async () => {
+    const { getByTestId } = openQuote();
+    expect(getByTestId("quote-phone").props.keyboardType).toBe("phone-pad");
+    fireEvent.changeText(getByTestId("quote-email"), " me@example.com ");
+    fireEvent.press(getByTestId("submit-quote"));
+    await waitFor(() =>
+      expect(mockSubmit).toHaveBeenCalledWith(expect.objectContaining({ contact_email: "me@example.com" })),
+    );
+    mockSubmit.mockClear();
+    const second = openQuote();
+    fireEvent.changeText(second.getByTestId("quote-phone"), "+54 9 11 5555-0000");
+    fireEvent.press(second.getByTestId("submit-quote"));
+    await waitFor(() =>
+      expect(mockSubmit).toHaveBeenCalledWith(
+        expect.objectContaining({ contact_email: null, contact_phone: "+54 9 11 5555-0000" }),
+      ),
+    );
+  });
 });
 
 test("empty insurers + empty plans show empty states (no fakes)", () => {

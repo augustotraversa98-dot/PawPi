@@ -172,6 +172,11 @@ describe("computeAgeYears", () => {
   test("no years and no months stays null (birthday-only path)", () => {
     expect(computeAgeYears({ ageYears: "", ageMonths: "" })).toBeNull();
   });
+
+  test("a years field holding only a space is blank, not NaN (R5-1)", () => {
+    expect(computeAgeYears({ ageYears: " ", ageMonths: "6" })).toBe(0);
+    expect(computeAgeYears({ ageYears: " ", ageMonths: "" })).toBeNull();
+  });
 });
 
 describe("OnboardingScreen — required-field gating (step 0: name)", () => {
