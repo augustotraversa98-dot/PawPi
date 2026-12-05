@@ -120,3 +120,27 @@ it("failed plan read: error with Retry, no empty form to save", () => {
   expect(refetch).toHaveBeenCalled();
 });
 
+
+// R6-1-02: recall links come from an ingested feed. A non-web scheme must never reach Linking, and a web link
+// with no scheme still opens (as https).
+it("recall link: refuses javascript:/intent: links and opens plain web links as https", async () => {
+  const { Linking, Alert } = require("react-native");
+  const openSpy = jest.spyOn(Linking, "openURL").mockResolvedValue(true);
+  const alertSpy = jest.spyOn(Alert, "alert").mockImplementation(() => {});
+  mockRecalls = {
+    data: [
+      { id: 7, pet_id: 5, pet_name: "Rex", reason: "x", url: "javascript:alert(1)" },
+      { id: 8, pet_id: 5, pet_name: "Rex", reason: "x", url: "intent://evil#Intent;end" },
+      { id: 9, pet_id: 5, pet_name: "Rex", reason: "x", url: "www.fda.gov/recall" },
+    ],
+  };
+  const { getByTestId } = render(<NutritionScreen />);
+  fireEvent.press(getByTestId("recall-link-7"));
+  fireEvent.press(getByTestId("recall-link-8"));
+  fireEvent.press(getByTestId("recall-link-9"));
+  await waitFor(() => expect(openSpy).toHaveBeenCalledTimes(1));
+  expect(openSpy).toHaveBeenCalledWith("https://www.fda.gov/recall");
+  expect(alertSpy).toHaveBeenCalledTimes(2);
+  openSpy.mockRestore();
+  alertSpy.mockRestore();
+});

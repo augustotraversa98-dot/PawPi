@@ -77,6 +77,18 @@ describe("MapLocationView without a maps key (Android)", () => {
     );
   });
 
+  // R6-1-04: a phone with nothing that opens the link must not raise an unhandled rejection.
+  it("swallows a failed open (no maps or browser app)", async () => {
+    const rejection = Promise.reject(new Error("No Activity found"));
+    const caught = jest.fn();
+    const spy = jest.spyOn(Linking, "openURL").mockReturnValue({ catch: (fn) => { caught(); return rejection.catch(fn); } });
+    const { getByTestId } = render(<MapLocationView points={[{ lat: 1, lng: 2 }]} />);
+    fireEvent.press(getByTestId("map-location-view-open-maps"));
+    expect(caught).toHaveBeenCalledTimes(1);
+    await rejection.catch(() => {});
+    spy.mockResolvedValue(true);
+  });
+
   it("keeps the neutral empty state when there are no valid points (no fake coordinates)", () => {
     const { getByTestId, queryByTestId } = render(<MapLocationView points={[]} />);
     expect(getByTestId("map-location-view-empty")).toBeTruthy();

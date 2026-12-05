@@ -121,7 +121,7 @@ export default function MapLocationView({
       if (!target) return;
       Linking.openURL(
         `https://www.google.com/maps/search/?api=1&query=${target.lat},${target.lng}`,
-      );
+      ).catch(() => {}); // no maps/browser app: nothing to open, but never an unhandled rejection (R6-1-04)
     };
     return (
       <View

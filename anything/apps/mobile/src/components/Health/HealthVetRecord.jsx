@@ -368,7 +368,9 @@ export default function HealthVetRecord() {
     // must hand it a directly-openable URL.
     try {
       const url = await resolvePrivateMediaUrl(doc.file_url);
-      if (!url) throw new Error("no-url");
+      // Only a web address is handed to the OS: a stored value such as javascript:, intent: or file: (a
+      // document row written by someone else, or a bad import) must not open another app (R6-1-03).
+      if (!url || !/^https?:\/\//i.test(String(url).trim())) throw new Error("no-url");
       await Linking.openURL(url);
     } catch {
       // Signing or opening failed (offline, expired key, no app for the file on Android):

@@ -4,7 +4,6 @@ import {
   Text,
   TextInput,
   TouchableOpacity,
-  Linking,
   Alert,
   ActivityIndicator,
 } from "react-native";
@@ -25,6 +24,8 @@ import KeyboardAwareScrollView from "@/components/KeyboardAwareScrollView";
 import { ErrorState } from "@/components/ui";
 import { friendlyErrorMessage } from "@/utils/appAlert";
 import { parseWholeNumber } from "@/utils/decimal";
+// Recall links come from an ingested feed: only web/mail/tel links open, and a failure says so (R6-1-02).
+import { openExternalUrl } from "@/utils/openExternalUrl";
 
 // Nutrition + food-recall alerts (ticket 2.75). Owner records a per-pet nutrition plan (brand/product/
 // portion/calories/notes) with a NON-DIAGNOSTIC disclaimer; food-recall alerts matching the pet's food
@@ -152,7 +153,7 @@ export default function NutritionScreen() {
                     })}
                   </Text>
                   {r.url ? (
-                    <TouchableOpacity accessibilityRole="button" onPress={() => Linking.openURL(r.url)}>
+                    <TouchableOpacity accessibilityRole="button" onPress={() => openExternalUrl(r.url)} testID={`recall-link-${r.id}`}>
                       <Text style={{ color: COLORS.sageDark, fontWeight: "700", fontSize: 13, marginTop: 4 }}>
                         {t("nutrition.recallLink")}
                       </Text>
