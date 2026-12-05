@@ -242,6 +242,7 @@ export default function WalkingScreen() {
         </View>
         {/* Owner ↔ provider Messages inbox (ticket 2.5). */}
         <PressableScale
+          accessibilityRole="button"
           onPress={() => router.push("/provider-messages")}
           accessibilityLabel={t("walking.messages")}
           style={{
@@ -264,6 +265,7 @@ export default function WalkingScreen() {
         {/* LIVE walk — only when there is an in_progress session for the active pet. */}
         {liveSession ? (
           <PressableScale
+            accessibilityRole="button"
             onPress={() =>
               router.push({
                 pathname: "/walk-live",
@@ -453,7 +455,7 @@ export default function WalkingScreen() {
 function ProviderCard({ provider, onPress, onRequest, t }) {
   return (
     <View style={{ marginBottom: SPACING.md + 2 }}>
-    <PressableScale onPress={onPress}>
+    <PressableScale accessibilityRole="button" onPress={onPress}>
       <Card
         level="sm"
         borderColor={COLORS.peach}
@@ -579,6 +581,7 @@ function RequestStatusCard({ request, onCancel, busy, t }) {
           </Text>
         </View>
         <PressableScale
+          accessibilityRole="button"
           onPress={onCancel}
           disabled={busy}
           testID={`cancel-request-${request.id}`}
@@ -633,7 +636,7 @@ function RequestWalkModal({ provider, petName, onClose, onSubmit, busy, t }) {
             <Text style={[TYPE.title, { color: COLORS.warmBrown }]}>
               {t("walkRequests.cta", "Request a walk")}
             </Text>
-            <PressableScale onPress={onClose} accessibilityLabel={t("walkRequests.cancel", "Cancel")}>
+            <PressableScale accessibilityRole="button" onPress={onClose} accessibilityLabel={t("walkRequests.cancel", "Cancel")}>
               <X size={22} color={COLORS.mutedBrown} />
             </PressableScale>
           </View>
@@ -642,6 +645,7 @@ function RequestWalkModal({ provider, petName, onClose, onSubmit, busy, t }) {
       footer={(
         <View style={{ paddingHorizontal: SPACING.xl }}>
           <PressableScale
+            accessibilityRole="button"
             onPress={() => onSubmit({ note, shareLocation })}
             disabled={busy}
             testID="request-submit"
@@ -722,7 +726,7 @@ function WalkReportCard({ session, onPress }) {
     session.duration_s != null ? Math.round(session.duration_s / 60) : null;
   const date = session.ended_at || session.created_at;
   return (
-    <PressableScale onPress={onPress} style={{ marginBottom: SPACING.md }}>
+    <PressableScale accessibilityRole="button" onPress={onPress} style={{ marginBottom: SPACING.md }}>
       <Card level="none" radius={RADIUS.control} borderColor={COLORS.peach} style={{ padding: SPACING.lg }}>
         <View
           style={{

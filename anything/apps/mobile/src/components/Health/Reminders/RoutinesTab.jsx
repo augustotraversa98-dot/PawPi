@@ -401,6 +401,7 @@ export default function RoutinesTab({ editRoutineId } = {}) {
             </Text>
             {canEditRoutines ? (
             <TouchableOpacity
+              accessibilityRole="button"
               onPress={handleCreateRoutine}
               style={{
                 backgroundColor: C.coral,

@@ -163,6 +163,7 @@ function GenderSelector({ selected, onSelect }) {
       <View style={{ flexDirection: "row", gap: 10 }}>
         {["male", "female"].map((option) => (
           <PressableScale
+            accessibilityRole="button"
             key={option}
             testID={`gender-${option}`}
             onPress={() => onSelect(option)}
@@ -208,6 +209,7 @@ function WeightUnitSelector({ selected, onSelect }) {
       <View style={{ flexDirection: "row", gap: 10 }}>
         {["kg", "lbs"].map((unit) => (
           <PressableScale
+            accessibilityRole="button"
             key={unit}
             onPress={() => onSelect(unit)}
             style={{
@@ -253,6 +255,7 @@ function SpayedNeuteredSelector({ selected, onSelect }) {
         {SPAY_NEUTER_OPTIONS.map(
           (option) => (
             <PressableScale
+              accessibilityRole="button"
               key={option}
               onPress={() => onSelect(option)}
               style={{

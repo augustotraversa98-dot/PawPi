@@ -414,6 +414,7 @@ export default function PostWalkFeedbackModal({
                 <View style={{ flexDirection: "row", gap: 8 }}>
                   {["low", "normal", "high"].map((level) => (
                     <TouchableOpacity
+                      accessibilityRole="button"
                       key={level}
                       onPress={() => setEnergyAfter(level)}
                       style={{
@@ -457,6 +458,7 @@ export default function PostWalkFeedbackModal({
                 <View style={{ flexDirection: "row", gap: 8 }}>
                   {["relaxed", "normal", "active"].map((p) => (
                     <TouchableOpacity
+                      accessibilityRole="button"
                       key={p}
                       onPress={() => setPace(p)}
                       style={{
@@ -510,6 +512,7 @@ export default function PostWalkFeedbackModal({
                     <View style={{ flexDirection: "row", gap: 6 }}>
                       {[0, 1, 2, 3].map((count) => (
                         <TouchableOpacity
+                          accessibilityRole="button"
                           key={count}
                           onPress={() => setPottyPoo(count)}
                           style={{
@@ -550,6 +553,7 @@ export default function PostWalkFeedbackModal({
                     <View style={{ flexDirection: "row", gap: 6 }}>
                       {[0, 1, 2, 3].map((count) => (
                         <TouchableOpacity
+                          accessibilityRole="button"
                           key={count}
                           onPress={() => setPottyPee(count)}
                           style={{
@@ -589,6 +593,7 @@ export default function PostWalkFeedbackModal({
                 }}
               >
                 <TouchableOpacity
+                  accessibilityRole="button"
                   onPress={() => setLimping(!limping)}
                   style={{
                     flexDirection: "row",
@@ -623,6 +628,7 @@ export default function PostWalkFeedbackModal({
                 </TouchableOpacity>
 
                 <TouchableOpacity
+                  accessibilityRole="button"
                   onPress={() => setUnusualBehavior(!unusualBehavior)}
                   style={{
                     flexDirection: "row",
@@ -750,6 +756,7 @@ export default function PostWalkFeedbackModal({
                 </TouchableOpacity>
 
                 <TouchableOpacity
+                  accessibilityRole="button"
                   onPress={() => setStep("choice")}
                   style={{ alignItems: "center", paddingVertical: 8 }}
                 >

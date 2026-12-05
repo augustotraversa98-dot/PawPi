@@ -208,6 +208,7 @@ export const PostCard = memo(function PostCard({
           moments until the viewer posts). Only the explicit post CTA / photo /
           caption area opens the composer. */}
       <TouchableOpacity
+        accessibilityRole="button"
         testID="feed-post-header"
         onPress={onOpenProfile}
         activeOpacity={0.8}
@@ -298,6 +299,7 @@ export const PostCard = memo(function PostCard({
       >
       {locked ? (
         <Pressable
+          accessibilityRole="button"
           testID="feed-post-photo"
           onPress={onLockedPress}
           style={{ width: mediaWidth, height: mediaHeight }}
@@ -505,6 +507,7 @@ export const PostCard = memo(function PostCard({
           but not read it); the action row stays disabled as before. Tapping this
           region while locked opens the composer. */}
       <Pressable
+        accessibilityRole="button"
         style={{ padding: SPACING.lg }}
         onPress={locked ? onLockedPress : undefined}
       >
@@ -525,6 +528,7 @@ export const PostCard = memo(function PostCard({
           <>
             {post.caption && (
               <TouchableOpacity
+                accessibilityRole="button"
                 testID="feed-post-caption"
                 onPress={onOpenDetail}
                 activeOpacity={0.8}

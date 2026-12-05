@@ -375,6 +375,7 @@ export default function MedicalCareRoutineModal({
             )}
 
             <TouchableOpacity
+              accessibilityRole="button"
               onPress={handleAddItem}
               style={{
                 backgroundColor: C.card,
@@ -412,6 +413,7 @@ export default function MedicalCareRoutineModal({
             }}
           >
             <TouchableOpacity
+              accessibilityRole="button"
               onPress={handleSaveRoutine}
               disabled={items.length === 0}
               style={{
@@ -468,6 +470,7 @@ export default function MedicalCareRoutineModal({
               <View style={{ gap: 12 }}>
                 {MEDICAL_CARE_OPTIONS.map((option) => (
                   <TouchableOpacity
+                    accessibilityRole="button"
                     key={option.value}
                     onPress={() => handlePickType(option.value)}
                     style={{
@@ -755,6 +758,7 @@ function ItemFormModal({ visible, item, onCancel, onSave }) {
             }}
           >
             <TouchableOpacity
+              accessibilityRole="button"
               onPress={onCancel}
               style={{
                 flex: 1,
@@ -771,6 +775,7 @@ function ItemFormModal({ visible, item, onCancel, onSave }) {
               </Text>
             </TouchableOpacity>
             <TouchableOpacity
+              accessibilityRole="button"
               onPress={handleSubmit}
               style={{
                 flex: 1,
@@ -1209,6 +1214,7 @@ function SafetyNote({ children }) {
 function SegmentBtn({ selected, label, onPress }) {
   return (
     <TouchableOpacity
+      accessibilityRole="button"
       onPress={onPress}
       style={{
         flex: 1,
@@ -1298,6 +1304,7 @@ function DoseTimes({ draft, set }) {
         </View>
       ))}
       <TouchableOpacity
+        accessibilityRole="button"
         onPress={() => set({ times: [...times, "12:00"] })}
         style={{
           flexDirection: "row",

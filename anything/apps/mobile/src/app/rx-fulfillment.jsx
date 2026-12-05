@@ -187,6 +187,7 @@ export default function RxFulfillmentScreen() {
                   o.order_status !== "paid" &&
                   o.status !== "cancelled" && (
                     <TouchableOpacity
+                      accessibilityRole="button"
                       testID={`rxf-pay-${o.id}`}
                       onPress={() => pay(o)}
                       style={{ marginTop: 10, backgroundColor: COLORS.coral, borderRadius: 12, paddingVertical: 9, alignItems: "center" }}
@@ -215,6 +216,7 @@ export default function RxFulfillmentScreen() {
           <>
             {providers.map((p) => (
               <TouchableOpacity
+                accessibilityRole="button"
                 key={p.id}
                 testID={`rxf-provider-${p.id}`}
                 onPress={() => setProvider(p)}
@@ -266,6 +268,7 @@ export default function RxFulfillmentScreen() {
             )}
 
             <TouchableOpacity
+              accessibilityRole="button"
               testID="rxf-submit"
               onPress={submit}
               disabled={!canSubmit || request.isPending}
@@ -291,6 +294,7 @@ export default function RxFulfillmentScreen() {
 function MethodChip({ Icon, label, selected, onPress, testID }) {
   return (
     <TouchableOpacity
+      accessibilityRole="button"
       testID={testID}
       onPress={onPress}
       style={{

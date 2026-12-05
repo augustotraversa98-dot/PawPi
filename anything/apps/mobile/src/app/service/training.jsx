@@ -107,6 +107,7 @@ export default function TrainingServiceScreen() {
           </Text>
         </View>
         <PressableScale
+          accessibilityRole="button"
           onPress={() => router.push("/provider-messages")}
           accessibilityLabel={t("training.messages")}
           style={{
@@ -313,6 +314,7 @@ function ProviderCard({ provider, onOpen, onBook }) {
       style={{ padding: SPACING.lg, marginBottom: SPACING.md + 2 }}
     >
       <PressableScale
+        accessibilityRole="button"
         onPress={onOpen}
         style={{ flexDirection: "row", alignItems: "center", gap: SPACING.md + 2 }}
       >
@@ -361,6 +363,7 @@ function ProviderCard({ provider, onOpen, onBook }) {
       </PressableScale>
 
       <PressableScale
+        accessibilityRole="button"
         onPress={onBook}
         style={{
           marginTop: SPACING.md,
@@ -535,6 +538,7 @@ function BookTrainingModal({ provider, petId, onClose }) {
                     c.capacity != null && (c.attendee_count ?? 0) >= c.capacity;
                   return (
                     <PressableScale
+                      accessibilityRole="button"
                       key={c.id}
                       disabled={full}
                       onPress={() => setSelectedClassId(c.id)}
@@ -594,6 +598,7 @@ function BookTrainingModal({ provider, petId, onClose }) {
           )}
 
           <PressableScale
+            accessibilityRole="button"
             onPress={submit}
             disabled={pending}
             style={{

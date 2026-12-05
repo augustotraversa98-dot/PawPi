@@ -61,6 +61,7 @@ function StatPill({ value, label, color, onPress, testID }) {
   if (onPress) {
     return (
       <TouchableOpacity
+        accessibilityRole="button"
         testID={testID ?? `stat-${label}`}
         onPress={onPress}
         activeOpacity={0.7}

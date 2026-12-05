@@ -154,6 +154,7 @@ export function DayCard({ dayCard, likedByPostId, streak = 0, onOpenDetail }) {
       {/* Per-slide author attribution + caption. Tapping opens the shown slide's real post
           (paws/barks/comments live there) when a handler is provided. */}
       <Pressable
+        accessibilityRole="button"
         style={{ padding: 12 }}
         disabled={!onOpenDetail}
         onPress={() => onOpenDetail?.(current._post)}

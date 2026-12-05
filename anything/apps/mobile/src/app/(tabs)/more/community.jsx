@@ -66,6 +66,7 @@ export default function CommunityScreen() {
     const catStyle = CATEGORY_COLORS[thread.category] || CATEGORY_COLORS.General;
     return (
       <PressableScale
+        accessibilityRole="button"
         testID={`thread-${thread.id}`}
         onPress={() => router.push(`/forum-thread?id=${thread.id}`)}
       >
@@ -219,6 +220,7 @@ export default function CommunityScreen() {
       >
         {SORTS.map(({ key, labelKey, Icon }) => (
           <PressableScale
+            accessibilityRole="button"
             key={key}
             testID={`sort-${key}`}
             onPress={() => setSort(key)}
@@ -264,6 +266,7 @@ export default function CommunityScreen() {
         >
           {FORUM_CATEGORIES.map((cat) => (
             <PressableScale
+              accessibilityRole="button"
               key={cat}
               testID={`category-${cat}`}
               onPress={() => setActiveCategory(cat)}

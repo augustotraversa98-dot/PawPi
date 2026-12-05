@@ -75,6 +75,7 @@ export default function DurationPaceSelector({
         <View style={{ gap: 4 }}>
           {PACE_OPTIONS.map((paceOption) => (
             <TouchableOpacity
+              accessibilityRole="button"
               key={paceOption}
               onPress={() => onPaceChange(paceOption)}
               style={{

@@ -277,6 +277,7 @@ export default function BookingSummaryScreen() {
               <View style={{ flexDirection: "row", gap: SPACING.sm, marginTop: SPACING.md }}>
                 {location && (location.address || (location.lat != null && location.lng != null)) ? (
                   <PressableScale
+                    accessibilityRole="button"
                     testID="booking-summary-directions"
                     onPress={openDirections}
                     style={{
@@ -300,6 +301,7 @@ export default function BookingSummaryScreen() {
                 ) : null}
                 {providerId != null ? (
                   <PressableScale
+                    accessibilityRole="button"
                     testID="booking-summary-message"
                     onPress={messageProvider}
                     style={{
@@ -363,6 +365,7 @@ export default function BookingSummaryScreen() {
                   <GrantAccess grant={activeGrant} petName={booking.pet_name || t("dataAccess.yourPet")} />
                   <View style={{ flexDirection: "row", gap: SPACING.md, marginTop: SPACING.sm }}>
                     <PressableScale
+                      accessibilityRole="button"
                       testID="booking-summary-change"
                       onPress={() => setShowShare(true)}
                       style={{ paddingVertical: SPACING.sm, paddingRight: SPACING.md }}
@@ -372,6 +375,7 @@ export default function BookingSummaryScreen() {
                       </Text>
                     </PressableScale>
                     <PressableScale
+                      accessibilityRole="button"
                       testID="booking-summary-revoke"
                       onPress={revokeAccess}
                       style={{ paddingVertical: SPACING.sm, paddingHorizontal: SPACING.md }}
@@ -396,6 +400,7 @@ export default function BookingSummaryScreen() {
                     <GrantAccess grant={endedGrant} petName={booking.pet_name || t("dataAccess.yourPet")} />
                   ) : null}
                   <PressableScale
+                    accessibilityRole="button"
                     testID="booking-summary-share-cta"
                     onPress={() => setShowShare(true)}
                     style={{
@@ -422,6 +427,7 @@ export default function BookingSummaryScreen() {
           {/* Leave a review — completed booking with a provider only. */}
           {canReview ? (
             <PressableScale
+              accessibilityRole="button"
               testID="booking-summary-review"
               onPress={() => setShowReview(true)}
               style={{
@@ -445,6 +451,7 @@ export default function BookingSummaryScreen() {
           {/* View provider — links out to the storefront. */}
           {booking.provider_slug ? (
             <PressableScale
+              accessibilityRole="button"
               testID="booking-summary-view-provider"
               onPress={() =>
                 router.push({

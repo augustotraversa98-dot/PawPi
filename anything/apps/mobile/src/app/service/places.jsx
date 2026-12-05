@@ -112,6 +112,7 @@ export default function SavedPlacesScreen() {
                 </PressableScale>
               </View>
               <PressableScale
+                accessibilityRole="button"
                 testID={`place-directions-${p.place_id}`}
                 onPress={() => openDirections(p)}
                 style={{ flexDirection: "row", alignItems: "center", gap: 6, marginTop: SPACING.sm + 2 }}

@@ -109,6 +109,7 @@ export default function DaycareScreen() {
           </Text>
         </View>
         <PressableScale
+          accessibilityRole="button"
           onPress={() => router.push("/provider-messages")}
           accessibilityLabel={t("daycare.messages")}
           style={{
@@ -388,6 +389,7 @@ function ProviderCard({ provider, onOpen, onBook }) {
       style={{ padding: SPACING.lg, marginBottom: SPACING.md + 2 }}
     >
       <PressableScale
+        accessibilityRole="button"
         onPress={onOpen}
         style={{ flexDirection: "row", alignItems: "center", gap: SPACING.md + 2 }}
       >

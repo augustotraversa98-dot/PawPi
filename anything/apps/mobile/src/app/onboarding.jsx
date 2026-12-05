@@ -809,6 +809,7 @@ function OnboardingScreen() {
       {currentStep === 8 ? (
         // Review step - show "Create Profile" button
         <PressableScale
+          accessibilityRole="button"
           trackId="onboarding_done"
           onPress={handleComplete}
           disabled={isSubmitting}
@@ -859,6 +860,7 @@ function OnboardingScreen() {
 
           {/* Next button */}
           <PressableScale
+            accessibilityRole="button"
             testID="onboarding-next"
             onPress={nextStep}
             disabled={!canGoNext()}
@@ -888,6 +890,7 @@ function OnboardingScreen() {
           {/* Skip button for optional steps */}
           {isOptionalStep && (
             <TouchableOpacity
+              accessibilityRole="button"
               onPress={() => {
                 trackTap("onboarding_skip");
                 skipStep();
@@ -1771,6 +1774,7 @@ const StepSuccess = ({ formData, welcome, goToRoutines, goToFeed }) => {
 
       <View style={{ gap: SPACING.md }}>
         <PressableScale
+          accessibilityRole="button"
           onPress={goToRoutines}
           style={{
             backgroundColor: COLORS.coral,
@@ -1787,6 +1791,7 @@ const StepSuccess = ({ formData, welcome, goToRoutines, goToFeed }) => {
         </PressableScale>
 
         <PressableScale
+          accessibilityRole="button"
           onPress={goToFeed}
           style={{
             backgroundColor: MATERIALS.surfaceSunken,

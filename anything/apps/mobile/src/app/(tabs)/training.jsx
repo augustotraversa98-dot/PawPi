@@ -198,6 +198,7 @@ function TrainingScreenContent() {
     const diff = DIFF_COLORS[program.difficulty] || DIFF_COLORS.Beginner;
     return (
       <TouchableOpacity
+        accessibilityRole="button"
         testID={`program-${program.key}`}
         onPress={() => showProgram(program)}
         activeOpacity={0.92}
@@ -520,6 +521,7 @@ function TrainingScreenContent() {
                     );
                     return (
                       <TouchableOpacity
+                        accessibilityRole="button"
                         key={session.key}
                         testID={`session-${session.key}`}
                         onPress={() => setOpenSession(session)}
@@ -654,6 +656,7 @@ function TrainingScreenContent() {
                       );
                       return (
                         <TouchableOpacity
+                          accessibilityRole="button"
                           testID="toggle-complete"
                           onPress={() => handleToggle(openProgram, openSession)}
                           disabled={toggle.isPending || !petId}

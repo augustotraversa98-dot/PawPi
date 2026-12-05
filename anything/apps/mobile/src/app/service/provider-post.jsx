@@ -531,6 +531,7 @@ export default function ProviderPostScreen() {
               editable={!addComment.isPending}
             />
             <TouchableOpacity
+              accessibilityRole="button"
               testID="comment-send"
               onPress={handleSend}
               disabled={!text.trim() || addComment.isPending}
@@ -568,6 +569,7 @@ export default function ProviderPostScreen() {
               {t("storefront.comments.signInPrompt")}
             </Text>
             <PressableScale
+              accessibilityRole="button"
               testID="comment-signin"
               onPress={signIn}
               style={{
@@ -611,6 +613,7 @@ export default function ProviderPostScreen() {
               <X size={26} color="#FFF" />
             </PressableScale>
             <TouchableOpacity
+              accessibilityRole="button"
               activeOpacity={1}
               onPress={() => setViewerUri(null)}
               style={{ width: "100%", height: "100%", justifyContent: "center" }}

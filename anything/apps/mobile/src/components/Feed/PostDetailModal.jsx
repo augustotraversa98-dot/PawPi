@@ -193,6 +193,7 @@ export const PostDetailModal = memo(function PostDetailModal({
         >
           {/* Avatar + name row */}
           <TouchableOpacity
+            accessibilityRole="button"
             onPress={onOpenProfile}
             style={{
               flexDirection: "row",

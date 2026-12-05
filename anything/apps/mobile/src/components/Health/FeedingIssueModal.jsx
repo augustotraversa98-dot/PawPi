@@ -180,6 +180,7 @@ export default function FeedingIssueModal({
             }}
           >
             <TouchableOpacity
+              accessibilityRole="button"
               onPress={handleSave}
               disabled={logIssueMutation.isPending}
               style={{
@@ -217,6 +218,7 @@ export default function FeedingIssueModal({
             { value: "high", label: t("health.feeding.appetiteHigh") },
           ].map(({ value: level, label }) => (
             <TouchableOpacity
+              accessibilityRole="button"
               key={level}
               onPress={() => setAppetite(level)}
               style={{
@@ -263,6 +265,7 @@ export default function FeedingIssueModal({
             { value: "no", label: t("health.feeding.finishedNo") },
           ].map(({ value: option, label }) => (
             <TouchableOpacity
+              accessibilityRole="button"
               key={option}
               onPress={() => setFinishedMeal(option)}
               style={{
@@ -308,6 +311,7 @@ export default function FeedingIssueModal({
             { value: true, label: t("health.feeding.yes") },
           ].map((option) => (
             <TouchableOpacity
+              accessibilityRole="button"
               key={option.label}
               onPress={() => setVomiting(option.value)}
               style={{

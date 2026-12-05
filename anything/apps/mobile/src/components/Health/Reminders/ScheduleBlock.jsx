@@ -160,6 +160,7 @@ function Hint({ children }) {
 function Pill({ label, selected, onPress, color, testID }) {
   return (
     <TouchableOpacity
+      accessibilityRole="button"
       testID={testID}
       onPress={onPress}
       style={{

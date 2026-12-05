@@ -73,6 +73,7 @@ export function MemoryShareButton({ card, label = "Share", petName }) {
   return (
     <>
       <TouchableOpacity
+        accessibilityRole="button"
         testID="memory-share"
         onPress={onPress}
         style={{

@@ -56,6 +56,7 @@ export const BusinessPostCard = memo(function BusinessPostCard({ post, onPress }
     >
       {/* Author header — the BUSINESS (logo + name + @handle + · time). */}
       <TouchableOpacity
+        accessibilityRole="button"
         testID="business-post-card"
         onPress={onPress}
         activeOpacity={0.85}
@@ -119,7 +120,7 @@ export const BusinessPostCard = memo(function BusinessPostCard({ post, onPress }
           style={{ width: "100%", height: 320 }}
         />
       ) : photo ? (
-        <TouchableOpacity testID="business-post-photo" onPress={onPress} activeOpacity={0.95}>
+        <TouchableOpacity accessibilityRole="button" testID="business-post-photo" onPress={onPress} activeOpacity={0.95}>
           <Image
             {...FEED_IMAGE_PROPS}
             source={{ uri: photo }}
@@ -131,6 +132,7 @@ export const BusinessPostCard = memo(function BusinessPostCard({ post, onPress }
 
       {/* Caption (business name bold + body) + engagement row → detail. */}
       <TouchableOpacity
+        accessibilityRole="button"
         onPress={onPress}
         activeOpacity={0.9}
         style={{ padding: SPACING.lg }}

@@ -148,6 +148,7 @@ export default function VaccineRoutineModal({
             }}
           >
             <TouchableOpacity
+              accessibilityRole="button"
               onPress={handleSave}
               style={{
                 backgroundColor: C.coral,

@@ -165,6 +165,7 @@ export default function MedicalCareIssueModal({
       />
 
       <TouchableOpacity
+        accessibilityRole="button"
         onPress={handleSubmit}
         style={{
           backgroundColor: C.terracotta,
@@ -205,6 +206,7 @@ function ChoiceGroup({ options, value, onChange }) {
         const selected = value === opt.value;
         return (
           <TouchableOpacity
+            accessibilityRole="button"
             key={opt.value}
             onPress={() => onChange(opt.value)}
             style={{

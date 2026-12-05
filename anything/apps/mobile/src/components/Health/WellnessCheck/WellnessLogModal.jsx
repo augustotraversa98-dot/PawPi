@@ -205,6 +205,7 @@ export default function WellnessLogModal({ visible, reminder, onClose, onSaved }
             }}
           >
             <TouchableOpacity
+              accessibilityRole="button"
               onPress={() => setActiveTab("add")}
               disabled={isSaving}
               style={{
@@ -226,6 +227,7 @@ export default function WellnessLogModal({ visible, reminder, onClose, onSaved }
               </Text>
             </TouchableOpacity>
             <TouchableOpacity
+              accessibilityRole="button"
               onPress={() => setActiveTab("history")}
               style={{
                 flex: 1,
@@ -328,6 +330,7 @@ export default function WellnessLogModal({ visible, reminder, onClose, onSaved }
                   </View>
 
                   <TouchableOpacity
+                    accessibilityRole="button"
                     onPress={handleSave}
                     disabled={isSaving}
                     style={{
@@ -394,6 +397,7 @@ function renderFields({ schema, form, setValue, setUnit, t }) {
           <View style={{ flexDirection: "row", gap: 6 }}>
             {schema.units.map((u) => (
               <TouchableOpacity
+                accessibilityRole="button"
                 key={u}
                 onPress={() => setUnit(u)}
                 style={{
@@ -455,6 +459,7 @@ function renderFields({ schema, form, setValue, setUnit, t }) {
           const selected = form.value === opt.key;
           return (
             <TouchableOpacity
+              accessibilityRole="button"
               key={opt.key}
               onPress={() => setValue(opt.key)}
               style={{

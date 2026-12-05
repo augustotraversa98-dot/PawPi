@@ -164,7 +164,7 @@ function InfoRow({ text, testID }) {
 const TagQr = React.memo(function TagQr({ url, getRef, onLongPress, hint }) {
   return (
     <View testID="tag-qr" style={{ alignItems: "center", marginTop: 12 }}>
-      <Pressable testID="tag-qr-press" onLongPress={onLongPress} accessibilityHint={hint}>
+      <Pressable accessibilityRole="button" testID="tag-qr-press" onLongPress={onLongPress} accessibilityHint={hint}>
         <QRCode value={url} size={176} quietZone={10} backgroundColor="#FFFFFF" getRef={getRef} />
       </Pressable>
       <Text selectable style={{ color: COLORS.mutedBrown, fontSize: 11, marginTop: 8, textAlign: "center" }}>
@@ -550,6 +550,7 @@ export default function EmergencyCardScreen() {
             </View>
 
             <TouchableOpacity
+              accessibilityRole="button"
               testID="share-card"
               onPress={shareCard}
               activeOpacity={0.85}
@@ -730,7 +731,7 @@ export default function EmergencyCardScreen() {
                         {l.scope === "basic" ? t("emergencyCard.scopeBasic") : t("emergencyCard.scopeFull")} ·{" "}
                         {l.expires_at ? t("emergencyCard.expiresOn", { date: formatLocalDate(l.expires_at) }) : t("emergencyCard.expiryNoneShort")}
                       </Text>
-                      <TouchableOpacity testID={`share-link-${l.id}`} onPress={() => shareVetLink(l.token)}>
+                      <TouchableOpacity accessibilityRole="button" testID={`share-link-${l.id}`} onPress={() => shareVetLink(l.token)}>
                         <Text style={{ color: COLORS.coral, fontSize: 12 }} numberOfLines={1}>
                           {cardUrl(l.token)}
                         </Text>

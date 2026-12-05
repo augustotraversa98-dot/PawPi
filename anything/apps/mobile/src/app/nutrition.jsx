@@ -144,7 +144,7 @@ export default function NutritionScreen() {
                     })}
                   </Text>
                   {r.url ? (
-                    <TouchableOpacity onPress={() => Linking.openURL(r.url)}>
+                    <TouchableOpacity accessibilityRole="button" onPress={() => Linking.openURL(r.url)}>
                       <Text style={{ color: COLORS.sageDark, fontWeight: "700", fontSize: 13, marginTop: 4 }}>
                         {t("nutrition.recallLink")}
                       </Text>
@@ -177,6 +177,7 @@ export default function NutritionScreen() {
         <View style={{ flexDirection: "row", gap: 8, marginBottom: 12 }}>
           {FORMS.map((f) => (
             <TouchableOpacity
+              accessibilityRole="button"
               key={f}
               testID={`nutrition-form-${f}`}
               onPress={() => setForm(f)}
@@ -206,6 +207,7 @@ export default function NutritionScreen() {
         </Text>
 
         <TouchableOpacity
+          accessibilityRole="button"
           testID="nutrition-submit"
           onPress={submit}
           disabled={!brand.trim() || save.isPending}

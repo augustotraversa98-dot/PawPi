@@ -81,6 +81,7 @@ export default function ForumComposeScreen() {
         <View style={{ flexDirection: "row", flexWrap: "wrap", gap: SPACING.sm, marginBottom: 18 }}>
           {CATEGORIES.map((cat) => (
             <PressableScale
+              accessibilityRole="button"
               key={cat}
               testID={`compose-category-${cat}`}
               onPress={() => setCategory(cat)}
@@ -128,6 +129,7 @@ export default function ForumComposeScreen() {
         />
 
         <PressableScale
+          accessibilityRole="button"
           testID="compose-submit"
           onPress={handleSubmit}
           disabled={!canSubmit}

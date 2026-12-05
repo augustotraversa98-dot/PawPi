@@ -505,6 +505,7 @@ export default function WellnessCheckRoutineModal({
             }}
           >
             <TouchableOpacity
+              accessibilityRole="button"
               onPress={handleSave}
               style={{
                 backgroundColor: "#F4A460",
@@ -575,6 +576,7 @@ export default function WellnessCheckRoutineModal({
                 >
                   {CHECK_TYPES.map((type) => (
                     <Pressable
+                      accessibilityRole="button"
                       key={type.id}
                       onPress={() => handleSelectCheckType(type.id)}
                       style={{
@@ -604,6 +606,7 @@ export default function WellnessCheckRoutineModal({
                   ))}
                 </ScrollView>
                 <Pressable
+                  accessibilityRole="button"
                   onPress={() => setShowTypePicker(false)}
                   style={{
                     marginTop: 8,
@@ -704,6 +707,7 @@ export default function WellnessCheckRoutineModal({
               >
                 {/* Item Header - Always Visible */}
                 <TouchableOpacity
+                  accessibilityRole="button"
                   onPress={() =>
                     setExpandedItemId(isExpanded ? null : item.id)
                   }
@@ -830,6 +834,7 @@ export default function WellnessCheckRoutineModal({
                         >
                           {["kg", "lbs"].map((unit) => (
                             <TouchableOpacity
+                              accessibilityRole="button"
                               key={unit}
                               onPress={() =>
                                 handleItemChange(
@@ -995,6 +1000,7 @@ export default function WellnessCheckRoutineModal({
 
       {/* Add Check Item Button */}
       <TouchableOpacity
+        accessibilityRole="button"
         onPress={() => {
           console.log("[WellnessCheck] Add check item pressed");
           setShowTypePicker(true);

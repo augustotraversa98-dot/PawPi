@@ -296,6 +296,7 @@ function EventsContent() {
 
                 <View style={{ flexDirection: "row", gap: SPACING.md, marginTop: SPACING.sm, alignItems: "center" }}>
                   <PressableScale
+                    accessibilityRole="button"
                     testID={`event-rsvp-${e.id}`}
                     onPress={() => toggleRsvp(e)}
                     style={{
@@ -311,6 +312,7 @@ function EventsContent() {
                   </PressableScale>
                   {e.my_rsvp === "going" && (
                     <PressableScale
+                      accessibilityRole="button"
                       testID={`event-add-calendar-${e.id}`}
                       onPress={() => addToCalendar(e)}
                       style={{ flexDirection: "row", alignItems: "center", gap: 6 }}
@@ -323,6 +325,7 @@ function EventsContent() {
                   )}
                   {isValidCoord(e.lat, e.lng) && (
                     <PressableScale
+                      accessibilityRole="button"
                       testID={`event-directions-${e.id}`}
                       onPress={() => openDirections(e)}
                       style={{ flexDirection: "row", alignItems: "center", gap: 6 }}
@@ -332,7 +335,7 @@ function EventsContent() {
                     </PressableScale>
                   )}
                   {e.is_host && (
-                    <PressableScale testID={`event-cancel-${e.id}`} onPress={() => confirmCancel(e)}>
+                    <PressableScale accessibilityRole="button" testID={`event-cancel-${e.id}`} onPress={() => confirmCancel(e)}>
                       <Text style={[TYPE.callout, { color: "#C2410C", fontWeight: "700" }]}>{t("events.cancel")}</Text>
                     </PressableScale>
                   )}

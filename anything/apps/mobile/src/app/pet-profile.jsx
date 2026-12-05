@@ -282,6 +282,7 @@ export default function PetProfileScreen({ embedded = false }) {
           <View style={{ width: 70 }} />
         ) : (
           <PressableScale
+            accessibilityRole="button"
             onPress={() => router.back()}
             style={{
               flexDirection: "row",

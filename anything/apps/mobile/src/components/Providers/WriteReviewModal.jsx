@@ -107,6 +107,7 @@ export default function WriteReviewModal({
       footer={(
         <View style={{ paddingHorizontal: 20 }}>
           <TouchableOpacity
+            accessibilityRole="button"
             onPress={handleSubmit}
             disabled={submitting}
             style={{

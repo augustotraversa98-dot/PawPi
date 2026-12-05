@@ -95,6 +95,7 @@ export default function LostFoundScreen() {
           { key: "mine", label: t("lostFound.tabMine") },
         ].map(({ key, label }) => (
           <TouchableOpacity
+            accessibilityRole="button"
             key={key}
             testID={`tab-${key}`}
             onPress={() => setTab(key)}
@@ -158,6 +159,7 @@ export default function LostFoundScreen() {
                   </Text>
                 ) : null}
                 <TouchableOpacity
+                  accessibilityRole="button"
                   testID={`report-sighting-${r.id}`}
                   onPress={() => setSightingFor(r)}
                   style={styles.sightingBtn}
@@ -181,6 +183,7 @@ export default function LostFoundScreen() {
                   {t("lostFound.ifMissingHint")}
                 </Text>
                 <TouchableOpacity
+                  accessibilityRole="button"
                   testID="mark-lost-open"
                   onPress={() => setMarkVisible(true)}
                   disabled={!currentPet?.id}
@@ -229,7 +232,7 @@ function MyActiveReport({ report, onResolve, resolving }) {
             {t("lostFound.lastSeen", { area: report.last_seen_area })}
           </Text>
         ) : null}
-        <TouchableOpacity testID="resolve-lost" onPress={onResolve} disabled={resolving} style={styles.resolveBtn}>
+        <TouchableOpacity accessibilityRole="button" testID="resolve-lost" onPress={onResolve} disabled={resolving} style={styles.resolveBtn}>
           {resolving ? (
             <ActivityIndicator size="small" color="#FFF" />
           ) : (
@@ -293,6 +296,7 @@ function SightingModal({ report, onClose, insets }) {
             style={styles.input}
           />
           <TouchableOpacity
+            accessibilityRole="button"
             testID="sighting-submit"
             onPress={submit}
             disabled={!note.trim() || reportSighting.isPending}
@@ -377,6 +381,7 @@ function MarkLostModal({ visible, pet, onClose, markLost, insets }) {
             style={styles.input}
           />
           <TouchableOpacity
+            accessibilityRole="button"
             testID="mark-lost-submit"
             onPress={submit}
             disabled={markLost.isPending}

@@ -322,6 +322,7 @@ export default function FeedingRoutineModal({
             <View style={{ padding: 20, gap: 12 }}>
               {[1, 2, 3].map((count) => (
                 <TouchableOpacity
+                  accessibilityRole="button"
                   key={count}
                   onPress={() => handleCountSelect(count)}
                   style={{
@@ -346,6 +347,7 @@ export default function FeedingRoutineModal({
               ))}
 
               <TouchableOpacity
+                accessibilityRole="button"
                 onPress={() => {
                   setMealCount(2);
                   setMeals(localizeMealNames(DEFAULT_MEALS[2]));
@@ -444,6 +446,7 @@ export default function FeedingRoutineModal({
             }}
           >
             <TouchableOpacity
+              accessibilityRole="button"
               onPress={handleSave}
               style={{
                 backgroundColor: C.coral,
@@ -502,6 +505,7 @@ export default function FeedingRoutineModal({
           >
             {/* Meal Header - Always Visible */}
             <TouchableOpacity
+              accessibilityRole="button"
               onPress={() => setExpandedMeal(isExpanded ? -1 : index)}
               style={{
                 flexDirection: "row",
@@ -637,6 +641,7 @@ export default function FeedingRoutineModal({
                     },
                   ].map((option) => (
                     <TouchableOpacity
+                      accessibilityRole="button"
                       key={option.value}
                       onPress={() =>
                         handleMealChange(index, "frequency", option.value)
@@ -706,6 +711,7 @@ export default function FeedingRoutineModal({
                         );
                         return (
                           <TouchableOpacity
+                            accessibilityRole="button"
                             key={dayIndex}
                             onPress={() => toggleDay(index, dayIndex)}
                             style={{
@@ -835,6 +841,7 @@ export default function FeedingRoutineModal({
 
       {/* Add Meal Button */}
       <TouchableOpacity
+        accessibilityRole="button"
         onPress={handleAddMeal}
         style={{
           backgroundColor: C.sand,

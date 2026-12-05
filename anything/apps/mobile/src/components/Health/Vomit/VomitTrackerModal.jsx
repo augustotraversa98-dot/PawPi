@@ -465,6 +465,7 @@ export default function VomitTrackerModal({ visible, onClose }) {
               </View>
 
               <TouchableOpacity
+                accessibilityRole="button"
                 onPress={handleWarningAcknowledge}
                 style={{
                   backgroundColor: warningIsUrgent ? "#FF5733" : C.coral,
@@ -507,6 +508,7 @@ export default function VomitTrackerModal({ visible, onClose }) {
               </Text>
 
               <TouchableOpacity
+                accessibilityRole="button"
                 onPress={handleQuickLog}
                 disabled={isSaving}
                 style={{
@@ -544,6 +546,7 @@ export default function VomitTrackerModal({ visible, onClose }) {
               </TouchableOpacity>
 
               <TouchableOpacity
+                accessibilityRole="button"
                 onPress={() => setStep("detailedForm")}
                 style={{
                   backgroundColor: C.card,
@@ -608,6 +611,7 @@ export default function VomitTrackerModal({ visible, onClose }) {
                     const value = num === "4+" ? 4 : num;
                     return (
                       <TouchableOpacity
+                        accessibilityRole="button"
                         key={num}
                         onPress={() => setEpisodes(value)}
                         style={{
@@ -660,6 +664,7 @@ export default function VomitTrackerModal({ visible, onClose }) {
                     "other",
                   ].map((a) => (
                     <TouchableOpacity
+                      accessibilityRole="button"
                       key={a}
                       onPress={() => setAppearance(a)}
                       style={{
@@ -711,6 +716,7 @@ export default function VomitTrackerModal({ visible, onClose }) {
                 <View style={{ flexDirection: "row", gap: 8 }}>
                   {["before meal", "after meal", "unknown"].map((r) => (
                     <TouchableOpacity
+                      accessibilityRole="button"
                       key={r}
                       onPress={() => setRelationToFood(r)}
                       style={{
@@ -754,6 +760,7 @@ export default function VomitTrackerModal({ visible, onClose }) {
                 <View style={{ flexDirection: "row", gap: 8 }}>
                   {["normal", "reduced", "refused food"].map((a) => (
                     <TouchableOpacity
+                      accessibilityRole="button"
                       key={a}
                       onPress={() => setAppetiteAfter(a)}
                       style={{
@@ -806,6 +813,7 @@ export default function VomitTrackerModal({ visible, onClose }) {
                 <View style={{ flexDirection: "row", gap: 8 }}>
                   {["normal", "low", "very low"].map((e) => (
                     <TouchableOpacity
+                      accessibilityRole="button"
                       key={e}
                       onPress={() => setEnergy(e)}
                       style={{
@@ -861,6 +869,7 @@ export default function VomitTrackerModal({ visible, onClose }) {
                 </Text>
                 <View style={{ flexDirection: "row", gap: 8 }}>
                   <TouchableOpacity
+                    accessibilityRole="button"
                     onPress={() => setDiarrheaPresent(false)}
                     style={{
                       flex: 1,
@@ -883,6 +892,7 @@ export default function VomitTrackerModal({ visible, onClose }) {
                     </Text>
                   </TouchableOpacity>
                   <TouchableOpacity
+                    accessibilityRole="button"
                     onPress={() => setDiarrheaPresent(true)}
                     style={{
                       flex: 1,
@@ -950,6 +960,7 @@ export default function VomitTrackerModal({ visible, onClose }) {
                   </View>
                 ) : (
                   <TouchableOpacity
+                    accessibilityRole="button"
                     onPress={handlePhotoUpload}
                     disabled={uploading}
                     style={{
@@ -1011,6 +1022,7 @@ export default function VomitTrackerModal({ visible, onClose }) {
 
               {/* Submit */}
               <TouchableOpacity
+                accessibilityRole="button"
                 onPress={handleDetailedSubmit}
                 disabled={isSaving || uploading}
                 style={{
@@ -1034,6 +1046,7 @@ export default function VomitTrackerModal({ visible, onClose }) {
               </TouchableOpacity>
 
               <TouchableOpacity
+                accessibilityRole="button"
                 onPress={() => setStep("quickChoice")}
                 style={{ alignItems: "center", paddingVertical: 8 }}
               >

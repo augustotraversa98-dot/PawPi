@@ -41,6 +41,7 @@ export const AdoptionFeedCard = memo(function AdoptionFeedCard({ listing, onPres
 
   return (
     <TouchableOpacity
+      accessibilityRole="button"
       testID="adoption-feed-card"
       activeOpacity={0.9}
       onPress={onPress}

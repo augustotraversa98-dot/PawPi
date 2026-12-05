@@ -185,6 +185,7 @@ export default function NearbyWalksPage() {
           </Text>
         </View>
         <TouchableOpacity
+          accessibilityRole="button"
           testID="create-walk-button"
           onPress={() => router.push("/create-walk")}
           style={{
@@ -214,6 +215,7 @@ export default function NearbyWalksPage() {
         }}
       >
         <TouchableOpacity
+          accessibilityRole="button"
           testID="tab-nearby"
           onPress={() => setTab("nearby")}
           style={{
@@ -238,6 +240,7 @@ export default function NearbyWalksPage() {
           </Text>
         </TouchableOpacity>
         <TouchableOpacity
+          accessibilityRole="button"
           testID="tab-invited"
           onPress={() => setTab("invited")}
           style={{
@@ -510,6 +513,7 @@ export default function NearbyWalksPage() {
 
                 {/* Join Button */}
                 <TouchableOpacity
+                  accessibilityRole="button"
                   onPress={() => setSelectedWalk(walk)}
                   disabled={isFull}
                   style={{
@@ -671,6 +675,7 @@ export default function NearbyWalksPage() {
                 </View>
 
                 <TouchableOpacity
+                  accessibilityRole="button"
                   onPress={handleJoinRequest}
                   disabled={joinMutation.isPending}
                   style={{

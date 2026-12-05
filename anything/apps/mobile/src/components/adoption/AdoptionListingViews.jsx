@@ -84,7 +84,7 @@ export function DogProfileCard({ listing, onPress, grid = false }) {
     .join(" · ");
   const km = listing.distance_km;
   return (
-    <PressableScale onPress={onPress}>
+    <PressableScale accessibilityRole="button" onPress={onPress}>
       <Card
         level="sm"
         radius={grid ? RADIUS.md : RADIUS.card}
@@ -347,6 +347,7 @@ export function ListingDetailModal({ data, onClose, router }) {
                   </Text>
                   <View style={{ flexDirection: "row", gap: SPACING.sm }}>
                     <PressableScale
+                      accessibilityRole="button"
                       testID="placement-adopt"
                       onPress={() => setPlacement("adopt")}
                       style={{ paddingHorizontal: SPACING.md + 2, paddingVertical: SPACING.sm, borderRadius: RADIUS.chip, borderWidth: 1, borderColor: placement === "adopt" ? COLORS.coral : COLORS.peach, backgroundColor: placement === "adopt" ? COLORS.coral + "18" : COLORS.card }}
@@ -354,6 +355,7 @@ export function ListingDetailModal({ data, onClose, router }) {
                       <Text style={[TYPE.body, { color: placement === "adopt" ? COLORS.coral : COLORS.warmBrown, fontWeight: "700" }]}>{t("adoption.listing.adopt")}</Text>
                     </PressableScale>
                     <PressableScale
+                      accessibilityRole="button"
                       testID="placement-foster"
                       onPress={() => setPlacement("foster")}
                       style={{ paddingHorizontal: SPACING.md + 2, paddingVertical: SPACING.sm, borderRadius: RADIUS.chip, borderWidth: 1, borderColor: placement === "foster" ? COLORS.coral : COLORS.peach, backgroundColor: placement === "foster" ? COLORS.coral + "18" : COLORS.card }}
@@ -682,6 +684,7 @@ function DogProfileDetail({ listing, place }) {
 function PrimaryButton({ label, onPress, disabled, testID }) {
   return (
     <PressableScale
+      accessibilityRole="button"
       testID={testID}
       onPress={onPress}
       disabled={disabled}
@@ -701,6 +704,7 @@ function PrimaryButton({ label, onPress, disabled, testID }) {
 function SecondaryButton({ label, icon: Icon, onPress, disabled }) {
   return (
     <PressableScale
+      accessibilityRole="button"
       onPress={onPress}
       disabled={disabled}
       style={{

@@ -405,6 +405,7 @@ export default function OnboardingPhotoPreviewScreen() {
 
         {/* Skip Photo */}
         <PressableScale
+          accessibilityRole="button"
           onPress={handleSkip}
           style={{
             paddingVertical: SPACING.md,

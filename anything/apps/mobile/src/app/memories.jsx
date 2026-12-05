@@ -56,6 +56,7 @@ export default function MemoriesScreen() {
       <ScrollView style={{ flex: 1 }} contentContainerStyle={{ padding: 20, paddingBottom: insets.bottom + 40 }}>
         {/* Wrapped entry */}
         <TouchableOpacity
+          accessibilityRole="button"
           testID="open-wrapped"
           onPress={() => router.push("/wrapped")}
           style={styles.wrappedBanner}

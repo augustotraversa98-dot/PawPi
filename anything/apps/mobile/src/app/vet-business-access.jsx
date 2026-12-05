@@ -210,6 +210,7 @@ function SignedOutGate({ signIn, signUp }) {
 
       {/* Create account — gated on the Terms box (mirrors welcome.jsx). */}
       <TouchableOpacity
+        accessibilityRole="button"
         onPress={handleCreateAccount}
         accessibilityLabel={t("vetBusinessAccess.createAccount")}
         style={{
@@ -642,6 +643,7 @@ function ProviderOnboarding() {
       <View style={{ height: 24 }} />
       <FieldLabel label={t("vetBusinessAccess.priceListLabel")} hint={t("vetBusinessAccess.priceListHint")} />
       <TouchableOpacity
+        accessibilityRole="button"
         onPress={pickDocument}
         disabled={uploading}
         style={{
@@ -880,6 +882,7 @@ function SuccessState({ heading, body, providerName }) {
       </Text>
 
       <TouchableOpacity
+        accessibilityRole="button"
         onPress={() => WEB_DASHBOARD_URL && openLink(withAppLanguage(WEB_DASHBOARD_URL), t)}
         disabled={!WEB_DASHBOARD_URL}
         style={{
@@ -963,6 +966,7 @@ function FieldLabel({ label, required, hint }) {
 function PrimaryButton({ label, onPress, loading, icon }) {
   return (
     <TouchableOpacity
+      accessibilityRole="button"
       onPress={onPress}
       disabled={loading}
       style={{
@@ -992,6 +996,7 @@ function PrimaryButton({ label, onPress, loading, icon }) {
 function SecondaryButton({ label, onPress }) {
   return (
     <TouchableOpacity
+      accessibilityRole="button"
       onPress={onPress}
       style={{
         backgroundColor: COLORS.sand,

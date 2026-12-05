@@ -154,6 +154,7 @@ export default function WalkItem({
 
           {/* Edit Details Button - Full Tappable Row */}
           <TouchableOpacity
+            accessibilityRole="button"
             onPress={onToggleExpanded}
             style={{
               backgroundColor: C.sand,
@@ -423,6 +424,7 @@ export default function WalkItem({
             </Text>
 
             <TouchableOpacity
+              accessibilityRole="button"
               onPress={handleAddToCalendar}
               style={{
                 backgroundColor: C.card,
@@ -487,6 +489,7 @@ export default function WalkItem({
 
           {/* Collapse Button */}
           <TouchableOpacity
+            accessibilityRole="button"
             onPress={onToggleExpanded}
             style={{
               backgroundColor: C.sand,

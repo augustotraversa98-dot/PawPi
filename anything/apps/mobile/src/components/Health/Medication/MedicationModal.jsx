@@ -436,12 +436,14 @@ export default function MedicationModal({
   const formActions = (onSave, pending) => (
     <View style={{ flexDirection: "row", gap: 10, marginTop: 16 }}>
       <TouchableOpacity
+        accessibilityRole="button"
         onPress={closeForm}
         style={{ flex: 1, backgroundColor: C.sand, borderRadius: 12, padding: 14, alignItems: "center" }}
       >
         <Text style={{ fontSize: 15, fontWeight: "700", color: C.warmBrown }}>{tc("cancel")}</Text>
       </TouchableOpacity>
       <TouchableOpacity
+        accessibilityRole="button"
         onPress={onSave}
         disabled={pending}
         style={{ flex: 1, backgroundColor: pending ? C.mutedBrown + "60" : C.coral, borderRadius: 12, padding: 14, alignItems: "center" }}
@@ -754,6 +756,7 @@ export default function MedicationModal({
                       const sel = prevType === type.key;
                       return (
                         <TouchableOpacity
+                          accessibilityRole="button"
                           key={type.key}
                           onPress={() => setPrevType(type.key)}
                           style={{

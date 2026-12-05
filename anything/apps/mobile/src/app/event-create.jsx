@@ -164,6 +164,7 @@ function EventCreateContent() {
         />
 
         <PressableScale
+          accessibilityRole="button"
           testID="event-submit"
           onPress={submit}
           disabled={!canSubmit || create.isPending}

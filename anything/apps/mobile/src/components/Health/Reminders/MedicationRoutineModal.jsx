@@ -171,6 +171,7 @@ export default function MedicationRoutineModal({
             }}
           >
             <TouchableOpacity
+              accessibilityRole="button"
               onPress={handleSave}
               style={{
                 backgroundColor: C.terracotta,
@@ -275,6 +276,7 @@ export default function MedicationRoutineModal({
           { value: "every_12_hours", label: t("routinesUi.medication.every12Hours") },
         ].map((option) => (
           <TouchableOpacity
+            accessibilityRole="button"
             key={option.value}
             onPress={() => {
               setFrequency(option.value);

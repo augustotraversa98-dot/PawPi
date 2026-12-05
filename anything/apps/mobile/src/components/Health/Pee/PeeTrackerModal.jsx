@@ -375,6 +375,7 @@ export default function PeeTrackerModal({ visible, onClose }) {
                 </View>
 
                 <TouchableOpacity
+                  accessibilityRole="button"
                   onPress={handleWarningAcknowledge}
                   style={{
                     backgroundColor: warningIsUrgent ? "#FF5733" : C.coral,
@@ -421,6 +422,7 @@ export default function PeeTrackerModal({ visible, onClose }) {
                 </Text>
 
                 <TouchableOpacity
+                  accessibilityRole="button"
                   onPress={handleQuickLog}
                   disabled={isSaving}
                   style={{
@@ -458,6 +460,7 @@ export default function PeeTrackerModal({ visible, onClose }) {
                 </TouchableOpacity>
 
                 <TouchableOpacity
+                  accessibilityRole="button"
                   onPress={() => setStep("detailedForm")}
                   style={{
                     backgroundColor: C.card,
@@ -520,6 +523,7 @@ export default function PeeTrackerModal({ visible, onClose }) {
                   <View style={{ flexDirection: "row", gap: 8 }}>
                     {["small", "normal", "large"].map((v) => (
                       <TouchableOpacity
+                        accessibilityRole="button"
                         key={v}
                         onPress={() => setVolume(v)}
                         style={{
@@ -565,6 +569,7 @@ export default function PeeTrackerModal({ visible, onClose }) {
                     {["pale", "yellow", "dark", "red/pink", "other"].map(
                       (c) => (
                         <TouchableOpacity
+                          accessibilityRole="button"
                           key={c}
                           onPress={() => setColor(c)}
                           style={{
@@ -606,6 +611,7 @@ export default function PeeTrackerModal({ visible, onClose }) {
                   </Text>
                   <View style={{ flexDirection: "row", gap: 8 }}>
                     <TouchableOpacity
+                      accessibilityRole="button"
                       onPress={() => setAccident(false)}
                       style={{
                         flex: 1,
@@ -628,6 +634,7 @@ export default function PeeTrackerModal({ visible, onClose }) {
                       </Text>
                     </TouchableOpacity>
                     <TouchableOpacity
+                      accessibilityRole="button"
                       onPress={() => setAccident(true)}
                       style={{
                         flex: 1,
@@ -666,6 +673,7 @@ export default function PeeTrackerModal({ visible, onClose }) {
                   </Text>
                   <View style={{ flexDirection: "row", gap: 8 }}>
                     <TouchableOpacity
+                      accessibilityRole="button"
                       onPress={() => setDifficulty(false)}
                       style={{
                         flex: 1,
@@ -688,6 +696,7 @@ export default function PeeTrackerModal({ visible, onClose }) {
                       </Text>
                     </TouchableOpacity>
                     <TouchableOpacity
+                      accessibilityRole="button"
                       onPress={() => setDifficulty(true)}
                       style={{
                         flex: 1,
@@ -726,6 +735,7 @@ export default function PeeTrackerModal({ visible, onClose }) {
                   </Text>
                   <View style={{ flexDirection: "row", gap: 8 }}>
                     <TouchableOpacity
+                      accessibilityRole="button"
                       onPress={() => setPain(false)}
                       style={{
                         flex: 1,
@@ -748,6 +758,7 @@ export default function PeeTrackerModal({ visible, onClose }) {
                       </Text>
                     </TouchableOpacity>
                     <TouchableOpacity
+                      accessibilityRole="button"
                       onPress={() => setPain(true)}
                       style={{
                         flex: 1,
@@ -786,6 +797,7 @@ export default function PeeTrackerModal({ visible, onClose }) {
                   </Text>
                   <View style={{ flexDirection: "row", gap: 8 }}>
                     <TouchableOpacity
+                      accessibilityRole="button"
                       onPress={() => setBlood(false)}
                       style={{
                         flex: 1,
@@ -808,6 +820,7 @@ export default function PeeTrackerModal({ visible, onClose }) {
                       </Text>
                     </TouchableOpacity>
                     <TouchableOpacity
+                      accessibilityRole="button"
                       onPress={() => setBlood(true)}
                       style={{
                         flex: 1,
@@ -846,6 +859,7 @@ export default function PeeTrackerModal({ visible, onClose }) {
                   </Text>
                   <View style={{ flexDirection: "row", gap: 8 }}>
                     <TouchableOpacity
+                      accessibilityRole="button"
                       onPress={() => setIncreasedThirst(false)}
                       style={{
                         flex: 1,
@@ -868,6 +882,7 @@ export default function PeeTrackerModal({ visible, onClose }) {
                       </Text>
                     </TouchableOpacity>
                     <TouchableOpacity
+                      accessibilityRole="button"
                       onPress={() => setIncreasedThirst(true)}
                       style={{
                         flex: 1,
@@ -927,6 +942,7 @@ export default function PeeTrackerModal({ visible, onClose }) {
 
                 {/* Submit */}
                 <TouchableOpacity
+                  accessibilityRole="button"
                   onPress={handleDetailedSubmit}
                   disabled={isSaving}
                   style={{
@@ -950,6 +966,7 @@ export default function PeeTrackerModal({ visible, onClose }) {
                 </TouchableOpacity>
 
                 <TouchableOpacity
+                  accessibilityRole="button"
                   onPress={() => setStep("quickChoice")}
                   style={{ alignItems: "center", paddingVertical: 8 }}
                 >

@@ -155,6 +155,7 @@ export default function PreventiveCareRoutineModal({
             }}
           >
             <TouchableOpacity
+              accessibilityRole="button"
               onPress={handleSave}
               style={{
                 backgroundColor: "#F4A460",
@@ -219,6 +220,7 @@ export default function PreventiveCareRoutineModal({
           { value: "other", label: t("routinesUi.preventiveCare.other") },
         ].map((option) => (
           <TouchableOpacity
+            accessibilityRole="button"
             key={option.value}
             onPress={() => setTreatmentType(option.value)}
             style={{
@@ -298,6 +300,7 @@ export default function PreventiveCareRoutineModal({
           { value: "yearly", label: t("routinesUi.preventiveCare.yearly") },
         ].map((option) => (
           <TouchableOpacity
+            accessibilityRole="button"
             key={option.value}
             onPress={() => setRepeatInterval(option.value)}
             style={{

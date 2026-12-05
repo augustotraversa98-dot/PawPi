@@ -291,6 +291,7 @@ export default function WeightModal({ visible, onClose }) {
             }}
           >
             <TouchableOpacity
+              accessibilityRole="button"
               onPress={() => setActiveTab("add")}
               style={{
                 flex: 1,
@@ -312,6 +313,7 @@ export default function WeightModal({ visible, onClose }) {
               </Text>
             </TouchableOpacity>
             <TouchableOpacity
+              accessibilityRole="button"
               onPress={() => setActiveTab("history")}
               style={{
                 flex: 1,
@@ -438,6 +440,7 @@ export default function WeightModal({ visible, onClose }) {
                         >
                           {BODY_SHAPES.map((shape) => (
                             <TouchableOpacity
+                              accessibilityRole="button"
                               key={shape.key}
                               onPress={() => setBodyShape(shape.key)}
                               style={{
@@ -553,6 +556,7 @@ export default function WeightModal({ visible, onClose }) {
 
                     {/* Save Button */}
                     <TouchableOpacity
+                      accessibilityRole="button"
                       onPress={saveWeightLog}
                       disabled={isSaving || !weight}
                       style={{
