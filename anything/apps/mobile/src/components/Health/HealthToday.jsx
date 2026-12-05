@@ -301,6 +301,8 @@ export default function HealthToday() {
 
         queryClient.invalidateQueries({ queryKey: ["health", "food-logs"] });
         queryClient.invalidateQueries({ queryKey: ["health", "timeline"] });
+        // A food log fills the Care Ring's Care segment.
+        invalidateResolution([]);
         completeReminder(reminder.id);
         Alert.alert(`✅ ${t("health.todayView.alertLoggedTitle")}`, t("health.todayView.alertLoggedBody", { title: reminder.title }));
         return;
@@ -320,6 +322,14 @@ export default function HealthToday() {
     completeReminder(reminderId);
     invalidateResolution(["wellness-logs", "weight-logs"]);
     Alert.alert(`✅ ${t("health.todayView.alertSavedTitle")}`, t("health.todayView.alertLoggedBody", { title: wellnessReminder?.title || t("health.todayView.actionComplete") }));
+  };
+
+  // FeedingCountdownCard (and its issue sheet) already saved the food log and showed
+  // its own confirmation: only complete this instance. Routing it through
+  // handleComplete would pop the "how did it go?" choice and could log the meal twice.
+  const handleFeedingLogged = (reminder) => {
+    completeReminder(reminder.id);
+    invalidateResolution([]);
   };
 
   const handleSomethingOff = (reminder) => {
@@ -475,7 +485,7 @@ export default function HealthToday() {
         <FeedingCountdownCard
           key={reminder.id}
           reminder={reminder}
-          onComplete={handleComplete}
+          onComplete={handleFeedingLogged}
           onSnooze={handleSnooze}
         />
       );
@@ -1088,7 +1098,7 @@ export default function HealthToday() {
         petName={currentPet?.name}
         onClose={() => setFeedingIssueReminder(null)}
         onSaved={() => {
-          if (feedingIssueReminder) completeReminder(feedingIssueReminder.id);
+          if (feedingIssueReminder) handleFeedingLogged(feedingIssueReminder);
           setFeedingIssueReminder(null);
         }}
       />

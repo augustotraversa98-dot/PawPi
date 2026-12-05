@@ -26,6 +26,7 @@ import {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useCurrentPet } from "@/hooks/usePetProfile";
 import { useQueryClient, useQuery } from "@tanstack/react-query";
+import { invalidateHealthGraph } from "@/hooks/useHealthReinforcement";
 import { defaultWeightUnit } from "@/utils/weightUnit";
 import { decimalToInput, parseWeight } from "@/utils/decimal";
 import { formatLocalDate } from "@/utils/localeDateTime";
@@ -167,6 +168,7 @@ export default function WeightModal({ visible, onClose }) {
       await queryClient.invalidateQueries({
         queryKey: ["health", "weight-logs"],
       });
+      invalidateHealthGraph(queryClient, currentPet.id);
 
       resetForm();
       setActiveTab("history");

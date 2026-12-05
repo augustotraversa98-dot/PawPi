@@ -14,6 +14,7 @@ import {
   KeyboardAvoidingView,
 } from "react-native";
 import KeyboardAwareScrollView from "@/components/KeyboardAwareScrollView";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import {
   X,
   Camera,
@@ -154,6 +155,8 @@ export default function PhotoCheckCaptureModal({
   onComplete,
 }) {
   const { t } = useTranslation();
+  // Full-screen Modal: edge-to-edge on Android (SDK 54), so pad by the real status/nav bars (H-08).
+  const insets = useSafeAreaInsets();
   const { data: currentPet } = useCurrentPet();
   const queryClient = useQueryClient();
   const [upload, { loading: uploading }] = useUpload();
@@ -213,7 +216,7 @@ export default function PhotoCheckCaptureModal({
       }
 
       const result = await ImagePicker.launchImageLibraryAsync({
-        mediaTypes: ImagePicker.MediaTypeOptions.Images,
+        mediaTypes: ["images"],
         allowsEditing: false,
         quality: 0.8,
       });
@@ -333,7 +336,15 @@ export default function PhotoCheckCaptureModal({
   };
 
   return (
-    <Modal visible={visible} animationType="slide" transparent={false} onRequestClose={handleClose}>
+    <Modal
+      visible={visible}
+      animationType="slide"
+      transparent={false}
+      // Android back mid-upload/save is ignored, so the save is not orphaned behind a closed sheet.
+      onRequestClose={() => {
+        if (!saving) handleClose();
+      }}
+    >
       <KeyboardAvoidingView
         style={{ flex: 1, backgroundColor: C.cream }}
         behavior={Platform.OS === "ios" ? "padding" : undefined}
@@ -341,7 +352,7 @@ export default function PhotoCheckCaptureModal({
         {/* Header */}
         <View
           style={{
-            paddingTop: 60,
+            paddingTop: Math.max(insets.top, 20) + 16,
             paddingHorizontal: 20,
             paddingBottom: 16,
             borderBottomWidth: 1,
@@ -372,6 +383,7 @@ export default function PhotoCheckCaptureModal({
           </View>
           <TouchableOpacity accessibilityLabel={t("common.close")} accessibilityRole="button" hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
             onPress={handleClose}
+            disabled={saving}
             style={{
               width: 36,
               height: 36,
@@ -819,7 +831,7 @@ export default function PhotoCheckCaptureModal({
           <View
             style={{
               padding: 20,
-              paddingBottom: 30,
+              paddingBottom: Math.max(insets.bottom, 10) + 20,
               borderTopWidth: 1,
               borderTopColor: C.peach,
               backgroundColor: C.cream,

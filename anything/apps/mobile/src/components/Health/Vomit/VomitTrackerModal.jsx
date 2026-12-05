@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useRef, useState } from "react";
 import { COLORS } from "@/constants/theme";
 import {
   View,
@@ -23,9 +23,11 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import * as ImagePicker from "expo-image-picker";
 import { useCurrentPet } from "@/hooks/usePetProfile";
 import { useQueryClient } from "@tanstack/react-query";
+import { invalidateHealthGraph } from "@/hooks/useHealthReinforcement";
 import useUpload from "@/utils/useUpload";
 import PrivateImage from "@/components/ui/PrivateImage";
 import { useTranslation } from "react-i18next";
+import { alertPermissionDenied } from "@/utils/permissionDeniedAlert";
 
 const C = {
   cream: COLORS.cream,
@@ -51,6 +53,8 @@ export default function VomitTrackerModal({ visible, onClose }) {
   const [showWarning, setShowWarning] = useState(false);
   const [warningIsUrgent, setWarningIsUrgent] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
+  // Synchronous guard: a second tap in the same frame must not POST a duplicate log.
+  const savingRef = useRef(false);
 
   // Form state
   const [episodes, setEpisodes] = useState(1);
@@ -95,6 +99,7 @@ export default function VomitTrackerModal({ visible, onClose }) {
   };
 
   const saveVomitLog = async (logData) => {
+    if (savingRef.current) return false;
     if (!currentPet?.id) {
       console.error("[VomitTracker] No current pet found");
       alert(t("trackers.vomit.couldNotSaveNoPet"));
@@ -102,6 +107,7 @@ export default function VomitTrackerModal({ visible, onClose }) {
     }
 
     try {
+      savingRef.current = true;
       setIsSaving(true);
 
       console.log("[VomitTracker] Saving vomit log:", {
@@ -140,6 +146,7 @@ export default function VomitTrackerModal({ visible, onClose }) {
       await queryClient.invalidateQueries({
         queryKey: ["health", "vomit-logs"],
       });
+      invalidateHealthGraph(queryClient, currentPet.id);
 
       return true;
     } catch (error) {
@@ -147,6 +154,7 @@ export default function VomitTrackerModal({ visible, onClose }) {
       alert(t("trackers.vomit.couldNotSave"));
       return false;
     } finally {
+      savingRef.current = false;
       setIsSaving(false);
     }
   };
@@ -180,11 +188,16 @@ export default function VomitTrackerModal({ visible, onClose }) {
         ? await ImagePicker.requestCameraPermissionsAsync()
         : await ImagePicker.requestMediaLibraryPermissionsAsync();
       if (!permission.granted) {
-        alert(
-          fromCamera
+        alertPermissionDenied(permission, {
+          title: fromCamera
+            ? t("health.photoCheck.cameraPermissionTitle")
+            : t("health.photoCheck.libraryPermissionTitle"),
+          body: fromCamera
             ? t("trackers.vomit.cameraPermRequired")
             : t("trackers.vomit.libraryPermRequired"),
-        );
+          cancelLabel: t("common.cancel"),
+          settingsLabel: t("health.photoCheck.openSettings"),
+        });
         return;
       }
 
@@ -194,7 +207,7 @@ export default function VomitTrackerModal({ visible, onClose }) {
             quality: 0.8,
           })
         : await ImagePicker.launchImageLibraryAsync({
-            mediaTypes: ImagePicker.MediaTypeOptions.Images,
+            mediaTypes: ["images"],
             allowsEditing: true,
             quality: 0.8,
           });
@@ -495,6 +508,7 @@ export default function VomitTrackerModal({ visible, onClose }) {
 
               <TouchableOpacity
                 onPress={handleQuickLog}
+                disabled={isSaving}
                 style={{
                   backgroundColor: "#FFB74D",
                   borderRadius: 18,
@@ -998,6 +1012,7 @@ export default function VomitTrackerModal({ visible, onClose }) {
               {/* Submit */}
               <TouchableOpacity
                 onPress={handleDetailedSubmit}
+                disabled={isSaving || uploading}
                 style={{
                   backgroundColor: C.coral,
                   borderRadius: 16,
