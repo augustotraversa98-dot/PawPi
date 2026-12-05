@@ -119,6 +119,9 @@
     "edit": "Edit",
     "done": "Done",
     "retry": "Try again",
+    "openSettings": "Open settings",
+    "locationOffTitle": "Location is off",
+    "locationOffBody": "Allow location for PawPi in your phone's settings to use where you are. You can still search for an address.",
     "loading": "Loading…",
     "noResults": "No results",
     "somethingWrong": "Something went wrong. Please try again.",
@@ -2498,7 +2501,9 @@
     "streakDays": "{{count}}-day streak 🔥",
     "familyStreakTitle": "Family streak",
     "familyStreakActive": "{{count}} days with every dog's ring closed 🔥",
-    "familyStreakHint": "Turn on a household flame — it grows on days all your dogs close their ring."
+    "familyStreakHint": "Turn on a household flame — it grows on days all your dogs close their ring.",
+    "loadError": "We couldn't load your dogs. Check your connection and try again.",
+    "emptyBody": "No dogs here yet. Add your dog's profile or accept a family invite to see them here."
   },
   "lifeStage": {
     "petFallback": "your pup",

@@ -15,6 +15,7 @@ import {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useRouter } from "expo-router";
 import * as Location from "expo-location";
+import { openAppSettings } from "@/utils/permissionAlert";
 import { useTranslation } from "react-i18next";
 import BottomSheet, {
   BottomSheetScrollView,
@@ -577,6 +578,15 @@ export default function ServicesDiscovery({
       <Text style={[TYPE.footnote, { color: COLORS.mutedBrown, flex: 1, fontWeight: "500" }]}>
         {t("places.locationDenied")}
       </Text>
+      {/* Android: after two refusals the system dialog never returns, so Settings is the only way back. */}
+      <TouchableOpacity
+        testID="discover-denied-open-settings"
+        accessibilityRole="button"
+        onPress={openAppSettings}
+        hitSlop={{ top: 12, bottom: 12, left: 8, right: 8 }}
+      >
+        <Text style={[TYPE.footnote, { color: COLORS.coral, fontWeight: "700" }]}>{t("common.openSettings")}</Text>
+      </TouchableOpacity>
     </Card>
   ) : null;
 
