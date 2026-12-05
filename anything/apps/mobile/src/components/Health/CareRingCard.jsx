@@ -135,7 +135,15 @@ export function CareRingCard({ petId, petName, onPressSegment }) {
       <Text style={styles.title}>{name ? t("health.careRing.title", { name }) : t("health.careRing.titleGeneric")}</Text>
 
       <View style={styles.ringRow}>
-        <CareRing state={s} size={116} onPressSegment={handleSegment} />
+        <CareRing
+          state={s}
+          size={116}
+          onPressSegment={handleSegment}
+          accessibilityLabel={t(name ? "health.careRing.a11y" : "health.careRing.a11yGeneric", {
+            name,
+            done: [s.walk_done, s.moment_done, s.care_done].filter(Boolean).length,
+          })}
+        />
         <View style={styles.side}>
           <Text style={styles.status}>{statusText}</Text>
           <Text style={styles.progress}>{t("health.careRing.progress", { done: [s.walk_done, s.moment_done, s.care_done].filter(Boolean).length })}</Text>
@@ -165,6 +173,7 @@ export function CareRingCard({ petId, petName, onPressSegment }) {
               onPress={() => handleSegment(seg)}
               accessibilityRole="button"
               accessibilityLabel={t(`health.careRing.${SEG_HINT_KEY[seg]}`)}
+              accessibilityState={{ checked: done }}
               style={[styles.pill, done && styles.pillDone]}
             >
               <Text style={[styles.pillText, done && styles.pillTextDone]}>
@@ -240,7 +249,11 @@ export function CareRingCard({ petId, petName, onPressSegment }) {
               </Text>
             </Pressable>
             <Text style={styles.dot}>·</Text>
-            <Pressable onPress={() => setShowPause((v) => !v)} accessibilityRole="button">
+            <Pressable
+              onPress={() => setShowPause((v) => !v)}
+              accessibilityRole="button"
+              accessibilityState={{ expanded: !!showPause }}
+            >
               <Text style={styles.restLink}>{t("health.careRing.pause")}</Text>
             </Pressable>
           </>

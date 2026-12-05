@@ -19,7 +19,7 @@ import {
 } from "lucide-react-native";
 import { COLORS } from "@/constants/colors";
 import { TYPE, RADIUS, SPACING } from "@/constants/theme";
-import { Card, PressableScale } from "@/components/ui";
+import { Card, PressableScale, ErrorState } from "@/components/ui";
 import { RefreshableScrollView } from "@/components/RefreshableScrollView";
 import {
   useMyBookings,
@@ -119,6 +119,8 @@ export default function MyActivity() {
   // Spinner only while the primary aggregator loads (pet-scoped queries are disabled with no
   // pet, so they never hang; every count settles in as its query resolves).
   const loading = bookings.isLoading;
+  // A failed bookings read must not read as "no upcoming / no past bookings" (R4-4-04).
+  const bookingsFailed = bookings.isError && !bookings.data;
 
   // Return the combined promise (like the Discovery pane's single refetch) so
   // RefreshableScrollView can AWAIT it and keep the pull-to-refresh spinner up until every
@@ -204,7 +206,9 @@ export default function MyActivity() {
           (requested) bookings are pulled into their own section above; only confirmed/other
           bookings render here. */}
       <SectionHeading text={t("activity.upcoming")} />
-      {confirmedUpcoming.length === 0 ? (
+      {bookingsFailed ? (
+        <ErrorState testID="activity-bookings-error" onRetry={() => bookings.refetch()} />
+      ) : confirmedUpcoming.length === 0 ? (
         <EmptyRow testID="activity-upcoming-empty" text={t("activity.emptyBookings")} />
       ) : (
         confirmedUpcoming.slice(0, 5).map((b) => (
@@ -279,7 +283,7 @@ export default function MyActivity() {
 
       {/* Past appointments & reservations (useMyBookings().past). Collapsed by default so it
           never grows into a long list; the heading shows a real count + a chevron. */}
-      {past.length === 0 ? (
+      {bookingsFailed ? null : past.length === 0 ? (
         <>
           <SectionHeading text={t("activity.pastAndOthers")} />
           <EmptyRow testID="activity-past-empty" text={t("activity.emptyPast")} />

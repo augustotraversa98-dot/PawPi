@@ -278,6 +278,7 @@ export default function SettingsTab() {
         </View>
         {!isGranted && (
           <TouchableOpacity
+            accessibilityRole="button"
             onPress={handleNotificationPermission}
             style={{
               backgroundColor: C.coral,
@@ -320,6 +321,7 @@ export default function SettingsTab() {
       {/* DEV-only diagnostic — fastest on-device proof local notifications fire */}
       {__DEV__ && (
         <TouchableOpacity
+          accessibilityRole="button"
           onPress={handleSendTestNotification}
           style={{
             backgroundColor: C.warmBrown,
@@ -434,6 +436,7 @@ export default function SettingsTab() {
 
       {SHOW_QUIET_HOURS && quietHoursEnabled && (
         <TouchableOpacity
+          accessibilityRole="button"
           onPress={handleQuietHoursConfig}
           style={{
             backgroundColor: C.sand,

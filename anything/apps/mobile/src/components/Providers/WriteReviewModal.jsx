@@ -107,6 +107,7 @@ export default function WriteReviewModal({
       footer={(
         <View style={{ paddingHorizontal: 20 }}>
           <TouchableOpacity
+            accessibilityRole="button"
             onPress={handleSubmit}
             disabled={submitting}
             style={{
@@ -132,7 +133,7 @@ export default function WriteReviewModal({
     >
       {providerName ? (
         <Text
-          style={{ fontSize: 14, color: COLORS.mutedBrown, marginBottom: 16 }}
+          style={{ flexShrink: 1, fontSize: 14, color: COLORS.mutedBrown, marginBottom: 16 }}
         >
           {t("writeReview.prompt", { provider: providerName })}
         </Text>
@@ -166,6 +167,7 @@ export default function WriteReviewModal({
       </View>
 
       <TextInput
+        accessibilityLabel={t("writeReview.bodyPlaceholder")}
         value={body}
         onChangeText={setBody}
         placeholder={t("writeReview.bodyPlaceholder")}

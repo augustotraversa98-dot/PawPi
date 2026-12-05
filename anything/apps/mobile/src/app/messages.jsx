@@ -19,6 +19,7 @@ import { useDMThreads } from "@/hooks/useDMs";
 import { useMyThreads } from "@/hooks/useProviders";
 import { useSearch, useDebouncedValue } from "@/hooks/useSearch";
 import { formatLocalDate } from "@/utils/localeDateTime";
+import { localCalendarDaysAgo } from "@/utils/relativeTime";
 
 // Unified Messages hub (ticket 2.40): owner↔owner DMs (people) AND owner↔business
 // provider chats, side by side with an All / People / Businesses filter, plus an
@@ -32,11 +33,14 @@ const formatMessageTime = (timestamp, t) => {
   const then = new Date(timestamp);
   const diffMins = Math.floor((now - then) / 60000);
   const diffHours = Math.floor((now - then) / 3600000);
-  const diffDays = Math.floor((now - then) / 86400000);
-  if (diffMins < 60) return `${diffMins}m`;
-  if (diffHours < 24) return `${diffHours}h`;
+  const diffDays = localCalendarDaysAgo(then, now); // calendar days past the first 24 h
+  // Under a minute (or a server clock a little ahead of the phone) is "now", never "0m" / "-2m".
+  if (diffMins < 1) return t("notifications.justNow");
+  // Units come from the catalog ("5m" / "hace 5 min"), not hardcoded English letters (R2-J-14).
+  if (diffMins < 60) return t("feed.minutesShort", { count: diffMins });
+  if (diffHours < 24) return t("feed.hoursShort", { count: diffHours });
   if (diffDays === 1) return t("notifications.yesterday");
-  if (diffDays < 7) return `${diffDays}d`;
+  if (diffDays < 7) return t("feed.daysShort", { count: diffDays });
   return formatLocalDate(then, { day: "numeric", month: "numeric", year: "numeric" });
 };
 
@@ -196,6 +200,7 @@ export default function MessagesScreen() {
         >
           <Search size={18} color={COLORS.mutedBrown} />
           <TextInput
+            accessibilityLabel={t("messagesScreen.searchPlaceholder")}
             style={[TYPE.body, { flex: 1, color: COLORS.warmBrown, padding: 0 }]}
             placeholder={t("messagesScreen.searchPlaceholder")}
             placeholderTextColor={COLORS.mutedBrown}
@@ -219,6 +224,7 @@ export default function MessagesScreen() {
                 key={f.key}
                 onPress={() => setFilter(f.key)}
                 accessibilityRole="button"
+                accessibilityState={{ selected: active }}
                 style={{
                   paddingHorizontal: SPACING.lg,
                   paddingVertical: 7,
@@ -317,7 +323,7 @@ export default function MessagesScreen() {
                     <Text
                       style={[
                         TYPE.body,
-                        { fontWeight: "700", color: COLORS.warmBrown },
+                        { flexShrink: 1, fontWeight: "700", color: COLORS.warmBrown },
                       ]}
                     >
                       {owner.full_name || t("messagesScreen.petParent")}

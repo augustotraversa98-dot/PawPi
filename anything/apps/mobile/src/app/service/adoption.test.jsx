@@ -27,6 +27,9 @@ jest.mock("expo-router", () => ({
   useLocalSearchParams: () => mockParams,
 }));
 jest.mock("expo-location", () => ({
+  // H-09 helper reads the current permission first: granted → no prompt; denied → refused for good.
+  getForegroundPermissionsAsync: () =>
+    Promise.resolve({ status: mockLocationStatus, canAskAgain: mockLocationStatus !== "denied" }),
   requestForegroundPermissionsAsync: () => Promise.resolve({ status: mockLocationStatus }),
   getCurrentPositionAsync: () => Promise.resolve({ coords: { latitude: 40.7, longitude: -74 } }),
 }));
@@ -288,7 +291,7 @@ test("the filter sheet opens and applying a gender filter narrows the query", as
   await findByText("Rex");
   fireEvent.press(getByTestId("open-filters"));
   // The sheet renders its groups; pick a gender + apply.
-  fireEvent.press(getByText("female"));
+  fireEvent.press(getByText("Female"));
   fireEvent.press(getByTestId("filters-apply"));
   // Filter chip count reflects the applied filter.
   expect(getByText("Filters (1)")).toBeTruthy();

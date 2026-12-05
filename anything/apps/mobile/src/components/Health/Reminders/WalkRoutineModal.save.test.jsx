@@ -112,3 +112,15 @@ test("Back on an edited routine asks before discarding; untouched closes at once
   buttons[1].onPress();
   expect(onClose).toHaveBeenCalledTimes(2);
 });
+
+test("a walk name cleared to spaces is saved as the stock name, not blank (R5-1)", async () => {
+  const onSave = jest.fn().mockResolvedValue(undefined);
+  const { getByText, getByTestId, queryAllByPlaceholderText } = renderNew(onSave);
+  fireEvent.press(getByText("Una vez por día"));
+  fireEvent.press(getByText("Editar detalles del paseo"));
+  fireEvent.changeText(queryAllByPlaceholderText("Nombre del paseo")[0], "   ");
+  await act(async () => {
+    fireEvent.press(getByTestId("walk-routine-save"));
+  });
+  expect(onSave.mock.calls[0][0].walks[0].name).toBe("Caminata");
+});

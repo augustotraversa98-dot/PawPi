@@ -38,7 +38,9 @@ export default function InviteCodePanel({ petId, petName, role }) {
         }),
       });
     } catch {
-      // the person closed the sheet, or sharing is unavailable: the code stays on screen
+      // Closing the sheet resolves (it never lands here); a sheet that could not open says so. The code stays on
+      // screen to read out (R6-3-02).
+      Alert.alert(t("common.shareFailed"));
     }
   };
 

@@ -37,7 +37,12 @@ export function useForumThread(threadId) {
     queryKey: ["forum-thread", threadId],
     queryFn: async () => {
       const res = await fetch(`/api/forum/threads/${threadId}`);
-      if (!res.ok) throw new Error("Failed to load thread");
+      if (!res.ok) {
+        // status lets the screen tell "gone" (404) from a failed load (R2-G-23).
+        const error = new Error("Failed to load thread");
+        error.status = res.status;
+        throw error;
+      }
       return res.json(); // { thread, comments }
     },
     enabled: !!threadId,
@@ -107,6 +112,8 @@ export function useForumVote() {
       qc.invalidateQueries({ queryKey: ["forum-threads"] });
       qc.invalidateQueries({ queryKey: ["forum-thread"] });
     },
+    // A refused/failed vote used to do nothing at all (F-10): the arrow simply didn't change.
+    onError: (e) => alertError(e, "appAlerts.couldNotVote"),
   });
 }
 

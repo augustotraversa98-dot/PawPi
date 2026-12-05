@@ -18,6 +18,9 @@ import {
 } from "lucide-react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useTranslation } from "react-i18next";
+import useCloseTimer from "@/hooks/useCloseTimer";
+import useFormBaseline from "@/hooks/useFormBaseline";
+import useDiscardGuard from "@/hooks/useDiscardGuard";
 import { useLogFood } from "@/hooks/useHealthTracking";
 
 const C = {
@@ -71,6 +74,7 @@ export default function FoodWaterTrackerModal({
   initialType = "food",
 }) {
   const { t } = useTranslation();
+  const closeTimer = useCloseTimer(visible);
   const insets = useSafeAreaInsets();
   const logFoodMutation = useLogFood();
   const [step, setStep] = useState("type"); // type, quickChoice, foodForm, waterForm, confirmation
@@ -126,7 +130,7 @@ export default function FoodWaterTrackerModal({
       });
 
       setShowConfirmation(true);
-      setTimeout(() => {
+      closeTimer.schedule(() => {
         resetForm();
         onClose();
       }, 1500);
@@ -149,7 +153,7 @@ export default function FoodWaterTrackerModal({
       });
 
       setShowConfirmation(true);
-      setTimeout(() => {
+      closeTimer.schedule(() => {
         resetForm();
         onClose();
       }, 1500);
@@ -168,7 +172,7 @@ export default function FoodWaterTrackerModal({
       });
 
       setShowConfirmation(true);
-      setTimeout(() => {
+      closeTimer.schedule(() => {
         resetForm();
         onClose();
       }, 1500);
@@ -179,16 +183,28 @@ export default function FoodWaterTrackerModal({
   };
 
   const handleClose = () => {
+    closeTimer.clear();
     resetForm();
     onClose();
   };
+  // Android Back / X with typed details asks before throwing them away (R2-C-16); after the save
+  // ("Saved!" / the warning) there is nothing to lose.
+  const fieldsDirty = useFormBaseline(
+    { mealType, foodName, amount, appetite, finishedMeal, vomiting, foodNotes, waterIntake, moreThirsty, lessThirsty, waterNotes },
+    { visible },
+  );
+  const requestClose = useDiscardGuard({
+    isDirty: () => !showConfirmation && fieldsDirty(),
+    onClose: handleClose,
+    busy: logFoodMutation.isPending,
+  });
 
   return (
     <Modal
       visible={visible}
       animationType="slide"
       presentationStyle="pageSheet"
-      onRequestClose={handleClose}
+      onRequestClose={requestClose}
     >
       <View
         style={{ flex: 1, backgroundColor: C.cream, paddingTop: insets.top }}
@@ -209,7 +225,7 @@ export default function FoodWaterTrackerModal({
             {trackingType === "food" ? t("trackers.foodWater.titleFood") : t("trackers.foodWater.titleWater")}
           </Text>
           <TouchableOpacity accessibilityLabel={t("common.close")} accessibilityRole="button" hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
-            onPress={handleClose}
+            onPress={requestClose}
             style={{
               width: 32,
               height: 32,
@@ -226,7 +242,7 @@ export default function FoodWaterTrackerModal({
         <KeyboardAwareScrollView
           inPageSheet
           style={{ flex: 1 }}
-          contentContainerStyle={{ padding: 20 }}
+          contentContainerStyle={{ padding: 20, paddingBottom: 20 + insets.bottom }}
         >
           {/* Confirmation Screen */}
           {showConfirmation && (
@@ -283,6 +299,7 @@ export default function FoodWaterTrackerModal({
               </Text>
 
               <TouchableOpacity
+                accessibilityRole="button"
                 onPress={() => {
                   setTrackingType("food");
                   setStep("quickChoice");
@@ -328,6 +345,7 @@ export default function FoodWaterTrackerModal({
               </TouchableOpacity>
 
               <TouchableOpacity
+                accessibilityRole="button"
                 onPress={() => {
                   setTrackingType("water");
                   setStep("waterForm");
@@ -394,6 +412,7 @@ export default function FoodWaterTrackerModal({
               </Text>
 
               <TouchableOpacity
+                accessibilityRole="button"
                 onPress={handleQuickLog}
                 disabled={logFoodMutation.isPending}
                 style={{
@@ -439,6 +458,7 @@ export default function FoodWaterTrackerModal({
               </TouchableOpacity>
 
               <TouchableOpacity
+                accessibilityRole="button"
                 onPress={() => setStep("foodForm")}
                 style={{
                   backgroundColor: C.card,
@@ -471,6 +491,7 @@ export default function FoodWaterTrackerModal({
               </TouchableOpacity>
 
               <TouchableOpacity
+                accessibilityRole="button"
                 onPress={() => setStep("type")}
                 style={{ alignItems: "center", paddingVertical: 12 }}
               >
@@ -513,6 +534,7 @@ export default function FoodWaterTrackerModal({
                   {["breakfast", "lunch", "dinner", "snack", "treat"].map(
                     (type) => (
                       <TouchableOpacity
+                        accessibilityRole="button"
                         key={type}
                         onPress={() => setMealType(type)}
                         style={{
@@ -553,6 +575,7 @@ export default function FoodWaterTrackerModal({
                   {t("trackers.foodWater.foodNameLabel")}
                 </Text>
                 <TextInput
+                  accessibilityLabel={t("trackers.foodWater.foodNameLabel")}
                   value={foodName}
                   onChangeText={setFoodName}
                   placeholder={t("trackers.foodWater.foodNamePlaceholder")}
@@ -582,6 +605,7 @@ export default function FoodWaterTrackerModal({
                   {t("trackers.foodWater.amount")}
                 </Text>
                 <TextInput
+                  accessibilityLabel={t("trackers.foodWater.amount")}
                   value={amount}
                   onChangeText={setAmount}
                   placeholder={t("trackers.foodWater.amountPlaceholder")}
@@ -613,6 +637,7 @@ export default function FoodWaterTrackerModal({
                 <View style={{ flexDirection: "row", gap: 8 }}>
                   {["low", "normal", "high"].map((level) => (
                     <TouchableOpacity
+                      accessibilityRole="button"
                       key={level}
                       onPress={() => setAppetite(level)}
                       style={{
@@ -659,6 +684,7 @@ export default function FoodWaterTrackerModal({
                     { value: "no", label: t("trackers.shared.no") },
                   ].map((option) => (
                     <TouchableOpacity
+                      accessibilityRole="button"
                       key={option.value}
                       onPress={() => setFinishedMeal(option.value)}
                       style={{
@@ -705,6 +731,7 @@ export default function FoodWaterTrackerModal({
                 </Text>
                 <View style={{ flexDirection: "row", gap: 8 }}>
                   <TouchableOpacity
+                    accessibilityRole="button"
                     onPress={() => setVomiting(false)}
                     style={{
                       flex: 1,
@@ -727,6 +754,7 @@ export default function FoodWaterTrackerModal({
                     </Text>
                   </TouchableOpacity>
                   <TouchableOpacity
+                    accessibilityRole="button"
                     onPress={() => setVomiting(true)}
                     style={{
                       flex: 1,
@@ -764,6 +792,7 @@ export default function FoodWaterTrackerModal({
                   {t("trackers.foodWater.notesLabel")}
                 </Text>
                 <TextInput
+                  accessibilityLabel={t("trackers.foodWater.notesLabel")}
                   value={foodNotes}
                   onChangeText={setFoodNotes}
                   placeholder={t("trackers.foodWater.notesPlaceholder")}
@@ -786,6 +815,7 @@ export default function FoodWaterTrackerModal({
 
               {/* Submit */}
               <TouchableOpacity
+                accessibilityRole="button"
                 onPress={handleDetailedFoodSubmit}
                 disabled={logFoodMutation.isPending}
                 style={{
@@ -815,6 +845,7 @@ export default function FoodWaterTrackerModal({
               </TouchableOpacity>
 
               <TouchableOpacity
+                accessibilityRole="button"
                 onPress={() => setStep("quickChoice")}
                 style={{ alignItems: "center", paddingVertical: 8 }}
               >
@@ -854,6 +885,7 @@ export default function FoodWaterTrackerModal({
                 <View style={{ flexDirection: "row", gap: 8 }}>
                   {["low", "normal", "high"].map((level) => (
                     <TouchableOpacity
+                      accessibilityRole="button"
                       key={level}
                       onPress={() => setWaterIntake(level)}
                       style={{
@@ -897,6 +929,7 @@ export default function FoodWaterTrackerModal({
                 </Text>
                 <View style={{ flexDirection: "row", gap: 8 }}>
                   <TouchableOpacity
+                    accessibilityRole="button"
                     onPress={() => setMoreThirsty(false)}
                     style={{
                       flex: 1,
@@ -919,6 +952,7 @@ export default function FoodWaterTrackerModal({
                     </Text>
                   </TouchableOpacity>
                   <TouchableOpacity
+                    accessibilityRole="button"
                     onPress={() => {
                       setMoreThirsty(true);
                       setLessThirsty(false);
@@ -960,6 +994,7 @@ export default function FoodWaterTrackerModal({
                 </Text>
                 <View style={{ flexDirection: "row", gap: 8 }}>
                   <TouchableOpacity
+                    accessibilityRole="button"
                     onPress={() => setLessThirsty(false)}
                     style={{
                       flex: 1,
@@ -982,6 +1017,7 @@ export default function FoodWaterTrackerModal({
                     </Text>
                   </TouchableOpacity>
                   <TouchableOpacity
+                    accessibilityRole="button"
                     onPress={() => {
                       setLessThirsty(true);
                       setMoreThirsty(false);
@@ -1022,6 +1058,7 @@ export default function FoodWaterTrackerModal({
                   {t("trackers.foodWater.notesLabel")}
                 </Text>
                 <TextInput
+                  accessibilityLabel={t("trackers.foodWater.notesLabel")}
                   value={waterNotes}
                   onChangeText={setWaterNotes}
                   placeholder={t("trackers.foodWater.notesPlaceholder")}
@@ -1044,6 +1081,7 @@ export default function FoodWaterTrackerModal({
 
               {/* Submit */}
               <TouchableOpacity
+                accessibilityRole="button"
                 onPress={handleWaterSubmit}
                 disabled={logFoodMutation.isPending}
                 style={{
@@ -1073,6 +1111,7 @@ export default function FoodWaterTrackerModal({
               </TouchableOpacity>
 
               <TouchableOpacity
+                accessibilityRole="button"
                 onPress={() => setStep("type")}
                 style={{ alignItems: "center", paddingVertical: 8 }}
               >

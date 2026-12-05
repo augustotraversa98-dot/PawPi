@@ -40,6 +40,15 @@ function without12h(options) {
   return rest;
 }
 
+// A number with a fixed count of decimals in the APP language: 4.5 -> "4,5" in Spanish, "4.5" in English
+// (toFixed always writes "."). Non-numbers return "".
+export function formatLocalDecimal(value, digits = 1) {
+  const n = Number(value);
+  if (value === null || value === undefined || value === "" || !Number.isFinite(n)) return "";
+  const text = n.toFixed(digits); // no Intl: same output on every Hermes/ICU build, no grouping
+  return currentDateLocale() === "es-AR" ? text.replace(".", ",") : text;
+}
+
 export function formatLocalTime(value, options) {
   const d = toValidDate(value);
   if (!d) return "";

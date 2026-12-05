@@ -3,6 +3,7 @@ import { View, Text, TouchableOpacity, ActivityIndicator } from "react-native";
 import { ChevronLeft, ChevronRight } from "lucide-react-native";
 import { COLORS } from "@/constants/colors";
 import { useProviderAvailability } from "@/hooks/useProviders";
+import { ErrorState } from "@/components/ui/ErrorState";
 import {
   monthRange,
   buildMonthMatrix,
@@ -52,7 +53,7 @@ export default function BookingSlotPicker({
   });
   const { from, to } = monthRange(visible.year, visible.month);
   // serviceId in the key so switching service refetches slots at that service's duration.
-  const { data, isLoading } = useProviderAvailability(providerId, {
+  const { data, isLoading, isError, refetch } = useProviderAvailability(providerId, {
     from,
     to,
     capability,
@@ -210,6 +211,9 @@ export default function BookingSlotPicker({
       <View style={{ marginTop: 14 }}>
         {isLoading ? (
           <ActivityIndicator color={COLORS.coral} />
+        ) : isError && !data ? (
+          // A failed availability read is NOT "no free slots" — that would send the owner away (R4-4-05).
+          <ErrorState testID="booking-slots-error" onRetry={() => refetch?.()} />
         ) : byDay.size === 0 ? (
           <Text
             testID="booking-no-slots"

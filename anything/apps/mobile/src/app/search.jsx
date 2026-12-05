@@ -7,6 +7,7 @@ import {
   TextInput,
   ActivityIndicator,
   Modal,
+  Platform,
 } from "react-native";
 import { Image } from "expo-image";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -27,7 +28,7 @@ import { useTranslation } from "react-i18next";
 import { ownerDisplayName } from "@/utils/ownerDisplayName";
 import { providerTypeLabel } from "@/utils/providerTypeLabel";
 import { COLORS } from "@/constants/colors";
-import { PawMark } from "@/components/ui";
+import { PawMark, ErrorState } from "@/components/ui";
 import { useDiscover } from "@/hooks/useDiscover";
 import { useSearch, useDebouncedValue } from "@/hooks/useSearch";
 import { goBackOr } from "@/utils/navigationBack";
@@ -44,6 +45,7 @@ export default function SearchScreen() {
   const router = useGuardedRouter();
   const { t } = useTranslation();
   const [query, setQuery] = useState("");
+  const androidHint = Platform.OS === "android";
   const debounced = useDebouncedValue(query, 300);
   const searching = debounced.trim().length >= 2;
 
@@ -101,6 +103,7 @@ export default function SearchScreen() {
           </TouchableOpacity>
           <Text
             style={{
+              flexShrink: 1,
               fontSize: 18,
               fontWeight: "800",
               color: COLORS.warmBrown,
@@ -126,14 +129,29 @@ export default function SearchScreen() {
           }}
         >
           <Search size={18} color={COLORS.mutedBrown} />
-          <TextInput
-            style={{ flex: 1, fontSize: 15, color: COLORS.warmBrown, padding: 0 }}
-            placeholder={t("search.placeholder")}
-            placeholderTextColor={COLORS.mutedBrown}
-            value={query}
-            onChangeText={setQuery}
-            autoFocus
-          />
+          <View style={{ flex: 1, justifyContent: "center" }}>
+            {/* Android wraps a long hint onto a clipped second line of the one-line field (numberOfLines doesn't
+                stop it), so there the hint is a one-line Text under the empty field (QA night N-38). */}
+            {androidHint && query.length === 0 ? (
+              <Text
+                testID="search-hint"
+                pointerEvents="none"
+                numberOfLines={1}
+                style={{ position: "absolute", left: 0, right: 0, fontSize: 15, color: COLORS.mutedBrown }}
+              >
+                {t("search.placeholder")}
+              </Text>
+            ) : null}
+            <TextInput
+              style={{ fontSize: 15, color: COLORS.warmBrown, padding: 0 }}
+              placeholder={androidHint ? undefined : t("search.placeholder")}
+              placeholderTextColor={COLORS.mutedBrown}
+              accessibilityLabel={t("search.placeholder")}
+              value={query}
+              onChangeText={setQuery}
+              autoFocus
+            />
+          </View>
           {query.length > 0 && (
             <TouchableOpacity
               accessibilityRole="button"
@@ -156,6 +174,8 @@ export default function SearchScreen() {
             t={t}
             data={search.data}
             isLoading={search.isLoading}
+            isError={search.isError && !search.data}
+            onRetry={() => search.refetch()}
             onOpenPet={openPet}
             onOpenProvider={openProvider}
           />
@@ -164,6 +184,8 @@ export default function SearchScreen() {
             t={t}
             data={discover.data}
             isLoading={discover.isLoading}
+            isError={discover.isError && !discover.data}
+            onRetry={() => discover.refetch()}
             onOpenPet={openPet}
             onOpenMoment={openMoment}
           />
@@ -234,7 +256,7 @@ export default function SearchScreen() {
               }}
             >
               <Camera size={18} color="#FFF" />
-              <Text style={{ color: "#FFF", fontWeight: "800", fontSize: 15 }}>
+              <Text style={{ flexShrink: 1, color: "#FFF", fontWeight: "800", fontSize: 15 }}>
                 {t("search.lockedPromptCta")}
               </Text>
             </TouchableOpacity>
@@ -270,6 +292,7 @@ function SectionHeader({ Icon, color, label }) {
       <Icon size={14} color={color} />
       <Text
         style={{
+          flexShrink: 1,
           fontSize: 12,
           fontWeight: "800",
           color: COLORS.mutedBrown,
@@ -317,8 +340,10 @@ function EmptyState({ emoji = "🔍", mark = false, title, subtitle }) {
   );
 }
 
-function SearchResults({ t, data, isLoading, onOpenPet, onOpenProvider }) {
+// A failed read is an error with Retry, never "No results" / "Nothing here yet" (R4-4-12).
+function SearchResults({ t, data, isLoading, isError, onRetry, onOpenPet, onOpenProvider }) {
   if (isLoading) return <Loading />;
+  if (isError) return <ErrorState testID="search-error" onRetry={onRetry} style={{ paddingTop: 48 }} />;
   const pets = data?.pets ?? [];
   const owners = data?.owners ?? [];
   const providers = data?.providers ?? [];
@@ -400,8 +425,9 @@ function SearchResults({ t, data, isLoading, onOpenPet, onOpenProvider }) {
   );
 }
 
-function Discover({ t, data, isLoading, onOpenPet, onOpenMoment }) {
+function Discover({ t, data, isLoading, isError, onRetry, onOpenPet, onOpenMoment }) {
   if (isLoading) return <Loading />;
+  if (isError) return <ErrorState testID="discover-error" onRetry={onRetry} style={{ paddingTop: 48 }} />;
   const profiles = data?.profiles ?? [];
   const moments = data?.moments ?? [];
 
@@ -566,7 +592,7 @@ function Stat({ Icon, value }) {
   return (
     <View style={{ flexDirection: "row", alignItems: "center", gap: 4 }}>
       <Icon size={12} color={COLORS.coral} />
-      <Text style={{ fontSize: 12, fontWeight: "700", color: COLORS.mutedBrown }}>
+      <Text style={{ flexShrink: 1, fontSize: 12, fontWeight: "700", color: COLORS.mutedBrown }}>
         {value}
       </Text>
     </View>

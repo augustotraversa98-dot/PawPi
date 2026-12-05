@@ -35,7 +35,15 @@ export const SPAY_NEUTER_KEYS = {
   "Not spayed/neutered": "healthDataUi.spayNeuter.notSpayedNeutered",
   Unknown: "healthDataUi.spayNeuter.unknown",
 };
+// Older and seeded rows hold lowercase ids ("spayed", "neutered"), which showed raw on the emergency card
+// ("Castrado: spayed", QA night 2026-12-05). Match the id whatever its case; anything else is returned as is.
+export function canonicalSpayNeuter(value) {
+  if (typeof value !== "string") return value;
+  const wanted = value.trim().toLowerCase();
+  return SPAY_NEUTER_OPTIONS.find((option) => option.toLowerCase() === wanted) ?? value;
+}
 export function spayNeuterLabel(value) {
-  const key = SPAY_NEUTER_KEYS[value];
-  return key ? tr(key, value) : value;
+  const canonical = canonicalSpayNeuter(value);
+  const key = SPAY_NEUTER_KEYS[canonical];
+  return key ? tr(key, canonical) : value;
 }

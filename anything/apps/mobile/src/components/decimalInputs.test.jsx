@@ -333,6 +333,57 @@ describe("Estimated age", () => {
     const u = render(<Host onValue={seen} />);
     typeInto(() => u.getByTestId("estimated-age-years"), "1,5");
     expect(u.getByTestId("estimated-age-years").props.value).toBe("1,5");
-    expect(u.getByText(es.common.wholeNumber)).toBeTruthy();
+    expect(u.getByText(fill(es.common.invalidAge, { max: 30 }))).toBeTruthy();
+  });
+});
+
+// R5-2: a weight saved here must also refresh what is DERIVED from it elsewhere — Health → Today's weigh-in
+// resolution (its own ["weight-logs", petId] read in useTodayReminders) and, for the medical profile, the life stage.
+describe("weight saves refresh Today's weigh-in and the life stage", () => {
+  const seeded = () => {
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: 300000 }, mutations: { retry: false } } });
+    client.setQueryData(["weight-logs", 1], []);
+    client.setQueryData(["life-stage", 1], { effective: "adult" });
+    return client;
+  };
+  const stale = (client, key) => client.getQueryState(key).isInvalidated;
+
+  test("Track weight → Today's weight-logs read is stale", async () => {
+    const client = seeded();
+    const u = render(
+      <QueryClientProvider client={client}>
+        <WeightModal visible onClose={jest.fn()} />
+      </QueryClientProvider>,
+    );
+    typeInto(() => u.getByPlaceholderText(es.trackers.weight.modal.weightPlaceholder), "12,5");
+    fireEvent.press(u.getByText(es.trackers.weight.modal.saveEntry));
+    await waitFor(() => expect(stale(client, ["weight-logs", 1])).toBe(true));
+  });
+
+  test("a failed Track weight save refreshes nothing", async () => {
+    global.fetch = jest.fn().mockResolvedValue({ ok: false, status: 500, json: async () => ({ error: "x" }) });
+    const client = seeded();
+    const u = render(
+      <QueryClientProvider client={client}>
+        <WeightModal visible onClose={jest.fn()} />
+      </QueryClientProvider>,
+    );
+    typeInto(() => u.getByPlaceholderText(es.trackers.weight.modal.weightPlaceholder), "12,5");
+    fireEvent.press(u.getByText(es.trackers.weight.modal.saveEntry));
+    await act(async () => {});
+    expect(stale(client, ["weight-logs", 1])).toBe(false);
+  });
+
+  test("Edit medical profile → weight-logs and life stage are stale", async () => {
+    const client = seeded();
+    const u = render(
+      <QueryClientProvider client={client}>
+        <EditMedicalProfileModal visible petId={1} initialData={{ pet: {} }} onClose={jest.fn()} />
+      </QueryClientProvider>,
+    );
+    typeInto(() => u.getByPlaceholderText(es.editMedicalProfile.weightPlaceholder), "12,5");
+    fireEvent.press(u.getByText(es.editMedicalProfile.saveCta));
+    await waitFor(() => expect(stale(client, ["life-stage", 1])).toBe(true));
+    expect(stale(client, ["weight-logs", 1])).toBe(true);
   });
 });

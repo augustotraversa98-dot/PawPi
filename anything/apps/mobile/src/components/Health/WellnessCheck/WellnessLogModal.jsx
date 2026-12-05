@@ -15,6 +15,8 @@ import KeyboardAwareScrollView from "@/components/KeyboardAwareScrollView";
 import { X, History, Calendar, ClipboardCheck } from "lucide-react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useTranslation } from "react-i18next";
+import useFormBaseline from "@/hooks/useFormBaseline";
+import useDiscardGuard from "@/hooks/useDiscardGuard";
 import { useCurrentPet } from "@/hooks/usePetProfile";
 import { useQueryClient, useQuery } from "@tanstack/react-query";
 import {
@@ -95,6 +97,9 @@ export default function WellnessLogModal({ visible, reminder, onClose, onSaved }
     setActiveTab("add");
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [visible, reminder?.id]);
+  // Android Back / X with a typed value asks before throwing it away (R2-C-16); mid-save it is ignored.
+  const formDirty = useFormBaseline(form, { visible, resetKeys: [reminder?.id] });
+  const requestClose = useDiscardGuard({ isDirty: formDirty, onClose, busy: isSaving });
 
   const setValue = (value) => setForm((f) => ({ ...f, value }));
   const setUnit = (unit) => setForm((f) => ({ ...f, unit }));
@@ -149,9 +154,7 @@ export default function WellnessLogModal({ visible, reminder, onClose, onSaved }
       animationType="slide"
       presentationStyle="pageSheet"
       // Android back mid-save is ignored, like the disabled X (same as WeightModal, C-08).
-      onRequestClose={() => {
-        if (!isSaving) onClose?.();
-      }}
+      onRequestClose={requestClose}
     >
       <View style={{ flex: 1 }}>
         <View style={{ flex: 1, backgroundColor: C.cream, paddingTop: insets.top }}>
@@ -178,7 +181,7 @@ export default function WellnessLogModal({ visible, reminder, onClose, onSaved }
               </Text>
             </View>
             <TouchableOpacity accessibilityLabel={t("common.close")} accessibilityRole="button" hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
-              onPress={onClose}
+              onPress={requestClose}
               disabled={isSaving}
               style={{
                 width: 32,
@@ -205,6 +208,8 @@ export default function WellnessLogModal({ visible, reminder, onClose, onSaved }
             }}
           >
             <TouchableOpacity
+              accessibilityRole="button"
+              accessibilityState={{ selected: activeTab === "add", disabled: isSaving }}
               onPress={() => setActiveTab("add")}
               disabled={isSaving}
               style={{
@@ -226,6 +231,8 @@ export default function WellnessLogModal({ visible, reminder, onClose, onSaved }
               </Text>
             </TouchableOpacity>
             <TouchableOpacity
+              accessibilityRole="button"
+              accessibilityState={{ selected: activeTab === "history" }}
               onPress={() => setActiveTab("history")}
               style={{
                 flex: 1,
@@ -306,6 +313,7 @@ export default function WellnessLogModal({ visible, reminder, onClose, onSaved }
                         : t("health.wellness.notesOptional")}
                     </Text>
                     <TextInput
+                      accessibilityLabel={t("health.wellness.notePlaceholder")}
                       value={form.note}
                       onChangeText={setNote}
                       placeholder={t("health.wellness.notePlaceholder")}
@@ -328,6 +336,7 @@ export default function WellnessLogModal({ visible, reminder, onClose, onSaved }
                   </View>
 
                   <TouchableOpacity
+                    accessibilityRole="button"
                     onPress={handleSave}
                     disabled={isSaving}
                     style={{
@@ -374,6 +383,7 @@ function renderFields({ schema, form, setValue, setUnit, t }) {
         <Text style={fieldLabel}>{t("health.wellness.weightLabel")}</Text>
         <View style={{ flexDirection: "row", gap: 10, marginBottom: 16 }}>
           <TextInput
+            accessibilityLabel={t("health.wellness.weightLabel")}
             value={form.value ?? ""}
             onChangeText={setValue}
             placeholder={t("health.wellness.weightPlaceholder")}
@@ -394,6 +404,8 @@ function renderFields({ schema, form, setValue, setUnit, t }) {
           <View style={{ flexDirection: "row", gap: 6 }}>
             {schema.units.map((u) => (
               <TouchableOpacity
+                accessibilityRole="button"
+                accessibilityState={{ selected: form.unit === u }}
                 key={u}
                 onPress={() => setUnit(u)}
                 style={{
@@ -427,6 +439,7 @@ function renderFields({ schema, form, setValue, setUnit, t }) {
       <View>
         <Text style={fieldLabel}>{t("health.wellness.requiredField", { label: schema.label })}</Text>
         <TextInput
+          accessibilityLabel={t("health.wellness.textPlaceholder")}
           value={form.value ?? ""}
           onChangeText={setValue}
           placeholder={t("health.wellness.textPlaceholder")}
@@ -455,6 +468,8 @@ function renderFields({ schema, form, setValue, setUnit, t }) {
           const selected = form.value === opt.key;
           return (
             <TouchableOpacity
+              accessibilityRole="button"
+              accessibilityState={{ selected }}
               key={opt.key}
               onPress={() => setValue(opt.key)}
               style={{

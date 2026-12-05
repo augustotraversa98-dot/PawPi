@@ -91,3 +91,13 @@ test("empty state when there are no conversations", () => {
   const { getByText } = render(<BusinessMessages />);
   expect(getByText("No conversations yet")).toBeTruthy();
 });
+
+// R4-3-05: the "just now" stamp is app copy, not a hardcoded English "now".
+test("a message from this minute reads the localized 'Just now'", () => {
+  mockThreads.data = [
+    { id: 4, owner_user_id: 42, owner_name: "Ana", unread_count: 0, last_message_body: "hi", last_message_at: new Date().toISOString() },
+  ];
+  const { getByText, queryByText } = render(<BusinessMessages />);
+  expect(getByText("Just now")).toBeTruthy();
+  expect(queryByText("now")).toBeNull();
+});

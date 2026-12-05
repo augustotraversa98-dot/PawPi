@@ -507,6 +507,7 @@ export default function ProfileEditScreen() {
           >
             <View style={{ flex: 1 }}>
               <TextInput
+                accessibilityLabel={t("profileEdit.fieldWeight")}
                 style={inputStyle}
                 placeholder="0"
                 placeholderTextColor={COLORS.mutedBrown}
@@ -523,6 +524,7 @@ export default function ProfileEditScreen() {
                     setFormData((prev) => ({ ...prev, weightUnit: unit }))
                   }
                   accessibilityRole="button"
+                  accessibilityState={{ selected: formData.weightUnit === unit }}
                   style={{
                     paddingVertical: SPACING.md + 2,
                     paddingHorizontal: SPACING.xl,
@@ -600,6 +602,7 @@ export default function ProfileEditScreen() {
             {t("profileEdit.fieldNotes")}
           </Text>
           <TextInput
+            accessibilityLabel={t("profileEdit.fieldNotes")}
             style={{
               ...inputStyle,
               ...TYPE.callout,
@@ -683,6 +686,7 @@ const FormField = ({
       {label} {required && <Text style={{ color: COLORS.coral }}>*</Text>}
     </Text>
     <TextInput
+      accessibilityLabel={label}
       style={inputStyle}
       placeholder={placeholder}
       placeholderTextColor={COLORS.mutedBrown}

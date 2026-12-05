@@ -89,7 +89,7 @@ export default function ProductDetail({
         </View>
 
         <View style={{ flexDirection: "row", alignItems: "center", gap: SPACING.sm, marginTop: 4 }}>
-          <Text style={[TYPE.title2, { color: COLORS.coral }]}>
+          <Text style={[TYPE.title2, { flexShrink: 1, color: COLORS.coral }]}>
             {money(product.price_cents, product.currency)}
           </Text>
           {product.is_rx ? <RxBadge /> : null}
@@ -121,6 +121,8 @@ export default function ProductDetail({
             </Text>
             {isLong ? (
               <PressableScale
+                accessibilityRole="button"
+                accessibilityState={{ expanded }}
                 testID="storefront-detail-readmore"
                 onPress={() => setExpanded((v) => !v)}
                 style={{ marginTop: 4 }}
@@ -205,7 +207,7 @@ export default function ProductDetail({
             }}
           >
             <Plus size={18} color="#FFF" />
-            <Text style={[TYPE.headline, { color: "#FFF", fontWeight: "800" }]}>
+            <Text style={[TYPE.headline, { flexShrink: 1, color: "#FFF", fontWeight: "800" }]}>
               {qty > 0 ? t("storefront.inCart", { count: qty }) : t("storefront.addToCart")}
             </Text>
           </PressableScale>

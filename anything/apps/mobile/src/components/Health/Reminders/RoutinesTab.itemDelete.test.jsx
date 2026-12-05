@@ -125,6 +125,10 @@ afterEach(() => {
 });
 
 const deleteButtons = (screen) => screen.getAllByRole("button", { name: "Delete" });
+// The inner item delete buttons, by their own label. (Since R3-4 every touchable has a role, so a role+name query
+// also matched the routine card's "Delete Routine" and item rows that contain a Delete button.)
+const innerDeleteButtons = (screen) =>
+  screen.getAllByLabelText(/delete|remove/i).filter((el) => el.props.accessibilityRole === "button");
 
 describe.each(["ios", "android"])("Medical Care item delete on %s", (os) => {
   beforeEach(() => {
@@ -229,7 +233,7 @@ describe("Wellness Check / Walks / Feeding persist one inner delete without Save
     await flush();
     fireEvent.press(screen.getAllByText("Edit Routine")[0]);
     await flush();
-    const trash = screen.getAllByRole("button", { name: /delete|remove/i });
+    const trash = innerDeleteButtons(screen);
     await act(async () => {
       fireEvent.press(trash[0]);
     });
@@ -245,7 +249,7 @@ describe("Wellness Check / Walks / Feeding persist one inner delete without Save
     await flush();
     fireEvent.press(screen.getAllByText("Edit Routine")[0]);
     await flush();
-    const trash = screen.getAllByRole("button", { name: /delete|remove/i });
+    const trash = innerDeleteButtons(screen);
     await act(async () => {
       fireEvent.press(trash[0]);
     });
@@ -265,7 +269,7 @@ describe("Wellness Check / Walks / Feeding persist one inner delete without Save
     await flush();
     fireEvent.press(screen.getAllByText("Edit Routine")[0]);
     await flush();
-    const trash = screen.getAllByRole("button", { name: /delete|remove/i });
+    const trash = innerDeleteButtons(screen);
     await act(async () => {
       fireEvent.press(trash[trash.length - 1]);
     });

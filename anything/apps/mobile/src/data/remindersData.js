@@ -130,6 +130,9 @@ export function groupRemindersByTime(reminders) {
   const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
   const tomorrow = new Date(today);
   tomorrow.setDate(tomorrow.getDate() + 1);
+  // Calendar-day boundaries (setDate), not + 24 h: a 25-hour DST day would put tomorrow's 23:30 in "this week".
+  const dayAfterTomorrow = new Date(today);
+  dayAfterTomorrow.setDate(dayAfterTomorrow.getDate() + 2);
   const weekEnd = new Date(today);
   weekEnd.setDate(weekEnd.getDate() + 7);
 
@@ -160,9 +163,7 @@ export function groupRemindersByTime(reminders) {
       groups.now.push(reminder);
     } else if (triggerTime < tomorrow) {
       groups.today.push(reminder);
-    } else if (
-      triggerTime < new Date(tomorrow.getTime() + 24 * 60 * 60 * 1000)
-    ) {
+    } else if (triggerTime < dayAfterTomorrow) {
       groups.tomorrow.push(reminder);
     } else if (triggerTime < weekEnd) {
       groups.thisWeek.push(reminder);

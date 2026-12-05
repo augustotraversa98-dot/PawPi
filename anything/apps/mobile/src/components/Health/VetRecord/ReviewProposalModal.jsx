@@ -427,6 +427,7 @@ export function ReviewProposalModal({ visible, proposal, petId, onClose, onAppli
                         {rv(labelKey)}
                       </Text>
                       <TextInput
+                        accessibilityLabel={rv(labelKey)}
                         value={item.values[key]}
                         onChangeText={(txt) => setValue(item.id, key, txt)}
                         editable={item.included}

@@ -37,6 +37,7 @@ function SectionCard({ title, Icon, count, countTestID, onPress, children }) {
       }}
     >
       <TouchableOpacity
+        accessibilityRole="button"
         onPress={onPress}
         activeOpacity={onPress ? 0.85 : 1}
         disabled={!onPress}
@@ -84,6 +85,7 @@ function SectionCard({ title, Icon, count, countTestID, onPress, children }) {
 function Row({ primary, secondary, badge, onPress }) {
   return (
     <TouchableOpacity
+      accessibilityRole="button"
       onPress={onPress}
       activeOpacity={onPress ? 0.6 : 1}
       disabled={!onPress}
@@ -108,6 +110,7 @@ function Row({ primary, secondary, badge, onPress }) {
       {badge ? (
         <Text
           style={{
+            flexShrink: 1,
             fontSize: 12,
             fontWeight: "700",
             color: COLORS.terracotta,
@@ -234,7 +237,8 @@ export default function MyHubScreen() {
             title={t("screensUi.hub.savedDogs")}
             Icon={Heart}
             count={favList?.length}
-            onPress={() => router.push("/service/adoption")}
+            // Saved dogs live on Adoption's Favoritos tab, not Explorar (QA night N-43).
+            onPress={() => router.push({ pathname: "/service/adoption", params: { tab: "favorites" } })}
           >
             {!favList ? (
               listPending(favorites)
@@ -244,6 +248,16 @@ export default function MyHubScreen() {
               favList.slice(0, 4).map((f) => (
                 <Row
                   key={f.id}
+                  // A saved dog opens its own listing (Adoption's deep link fetches the full detail).
+                  onPress={
+                    f.listing_id && f.provider_id
+                      ? () =>
+                          router.push({
+                            pathname: "/service/adoption",
+                            params: { tab: "favorites", listingId: String(f.listing_id), providerId: String(f.provider_id) },
+                          })
+                      : undefined
+                  }
                   primary={f.listing_name || t("leftoverUi.hub.dog")}
                   secondary={`${breedLabel(t, f.listing_breed) || ""}${
                     f.provider_name ? ` · ${f.provider_name}` : ""

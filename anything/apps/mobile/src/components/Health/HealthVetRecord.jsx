@@ -212,6 +212,10 @@ export default function HealthVetRecord() {
       return response.json();
     },
     enabled: !!currentPet?.id,
+    // The counts come from 11 tables, several written OUTSIDE this screen (photo checks and medical-care logs from
+    // Today/Track, appointments from Routines / Smart Entry, vaccines from Track's Medications): re-read on every
+    // opening of the Vet record instead of showing up-to-5-minute-old badges.
+    refetchOnMount: "always",
   });
 
   const historyOpen = expandedSections.history;
@@ -224,6 +228,7 @@ export default function HealthVetRecord() {
     data: vaccinations = [],
     isLoading: vaccinationsLoading,
     error: vaccinationsError,
+    refetch: refetchVaccinations,
   } = usePetVaccinations(currentPet?.id);
 
   // Per-tab counts (summary drives all but vaccines, which comes from its own hook).
@@ -364,7 +369,9 @@ export default function HealthVetRecord() {
     // must hand it a directly-openable URL.
     try {
       const url = await resolvePrivateMediaUrl(doc.file_url);
-      if (!url) throw new Error("no-url");
+      // Only a web address is handed to the OS: a stored value such as javascript:, intent: or file: (a
+      // document row written by someone else, or a bad import) must not open another app (R6-1-03).
+      if (!url || !/^https?:\/\//i.test(String(url).trim())) throw new Error("no-url");
       await Linking.openURL(url);
     } catch {
       // Signing or opening failed (offline, expired key, no app for the file on Android):
@@ -432,6 +439,10 @@ export default function HealthVetRecord() {
     });
     queryClient.invalidateQueries({
       queryKey: ["vet-record-summary", currentPet?.id],
+    });
+    // The notifications bell lists recent vet-authored notes (useRecentVetNotes): a deleted one must leave it.
+    queryClient.invalidateQueries({
+      queryKey: ["recent-vet-notes", currentPet?.id],
     });
   }, [queryClient, currentPet?.id]);
 
@@ -668,6 +679,7 @@ export default function HealthVetRecord() {
 
   const SectionHeader = ({ title, icon: Icon, section, count }) => (
     <PressableScale
+      accessibilityRole="button"
       onPress={() => toggleSection(section)}
       style={[
         {
@@ -855,26 +867,12 @@ export default function HealthVetRecord() {
                 <ActivityIndicator size="small" color={COLORS.sage} />
               </View>
             ) : vaccinationsError ? (
-              <View
-                style={{
-                  backgroundColor: MATERIALS.surface,
-                  borderRadius: 16,
-                  padding: 24,
-                  borderWidth: 1.5,
-                  borderColor: MATERIALS.hairline,
-                  alignItems: "center",
-                }}
-              >
-                <Text
-                  style={{
-                    fontSize: 13,
-                    color: COLORS.mutedBrown,
-                    textAlign: "center",
-                  }}
-                >
-                  {t("health.vetRecord.vaccinesError")}
-                </Text>
-              </View>
+              // Same error + Retry as the other history tabs (R2-E-14); it used to say only "Pull to refresh".
+              <ErrorState
+                testID="vaccines-error"
+                message={t("health.vetRecord.tabLoadError")}
+                onRetry={() => refetchVaccinations?.()}
+              />
             ) : vaccinations.length === 0 ? (
               <EmptyState
                 icon={Syringe}
@@ -1002,6 +1000,7 @@ export default function HealthVetRecord() {
               items.map((item) =>
                 item.kind === "surgery" ? (
                   <TouchableOpacity
+                    accessibilityRole="button"
                     key={item.id}
                     onPress={() => setSelectedSurgery(item.data)}
                     style={{
@@ -1048,6 +1047,7 @@ export default function HealthVetRecord() {
                   </TouchableOpacity>
                 ) : (
                   <TouchableOpacity
+                    accessibilityRole="button"
                     key={item.id}
                     testID="vet-visit-row"
                     onPress={() => setSelectedAppointment(item.data)}
@@ -1158,6 +1158,7 @@ export default function HealthVetRecord() {
             ) : (
               labResultsData.labResults.map((lab) => (
                 <TouchableOpacity
+                  accessibilityRole="button"
                   key={lab.id}
                   onPress={() => setSelectedLab(lab)}
                   style={{
@@ -1401,6 +1402,7 @@ export default function HealthVetRecord() {
                         {condition.diagnosed_date && (
                           <Text
                             style={{
+                              flexShrink: 1,
                               fontSize: 11,
                               color: COLORS.mutedBrown,
                             }}
@@ -1485,6 +1487,7 @@ export default function HealthVetRecord() {
 
             {/* Owner add entry */}
             <TouchableOpacity
+              accessibilityRole="button"
               testID="add-vet-note"
               onPress={() => setAddNoteVisible(true)}
               style={{
@@ -1503,7 +1506,7 @@ export default function HealthVetRecord() {
             >
               <Plus size={18} color={COLORS.coral} />
               <Text
-                style={{ color: COLORS.coral, fontWeight: "700", fontSize: 14 }}
+                style={{ flexShrink: 1, color: COLORS.coral, fontWeight: "700", fontSize: 14 }}
               >
                 {t("health.vetRecord.addToHistory")}
               </Text>
@@ -1597,6 +1600,7 @@ export default function HealthVetRecord() {
           <View style={{ marginBottom: 16 }}>
             {/* Owner upload (ticket 2.41) */}
             <TouchableOpacity
+              accessibilityRole="button"
               testID="add-document"
               onPress={() => setAddDocVisible(true)}
               style={{
@@ -1657,6 +1661,8 @@ export default function HealthVetRecord() {
                         const active = docCategoryFilter === cat;
                         return (
                           <Pressable
+                            accessibilityRole="button"
+                            accessibilityState={{ selected: active }}
                             key={cat ?? "all"}
                             testID={`doc-filter-${cat ?? "all"}`}
                             onPress={() => setDocCategoryFilter(cat)}
@@ -1699,6 +1705,7 @@ export default function HealthVetRecord() {
                   ) : (
                     docs.map((doc) => (
                 <TouchableOpacity
+                  accessibilityRole="button"
                   key={doc.id}
                   testID="vet-document-row"
                   onPress={() => openDocument(doc)}
@@ -1863,6 +1870,7 @@ export default function HealthVetRecord() {
           }}
         >
           <PressableScale
+            accessibilityRole="button"
             onPress={handleAddRecord}
             style={{
               flex: 1,
@@ -1887,6 +1895,7 @@ export default function HealthVetRecord() {
             </Text>
           </PressableScale>
           <PressableScale
+            accessibilityRole="button"
             onPress={handleShare}
             style={{
               flex: 1,
@@ -1918,6 +1927,7 @@ export default function HealthVetRecord() {
             bulk digitizing, so it lives up top. Opens AddDocumentModal, which reads the file and
             proposes records to review. */}
         <PressableScale
+          accessibilityRole="button"
           testID="scan-upload-document"
           onPress={() => setAddDocVisible(true)}
           style={{
@@ -1935,13 +1945,14 @@ export default function HealthVetRecord() {
           }}
         >
           <Camera size={18} color={COLORS.coral} />
-          <Text style={[TYPE.callout, { fontWeight: "800", color: COLORS.coral }]}>
+          <Text style={[TYPE.callout, { flexShrink: 1, fontWeight: "800", color: COLORS.coral }]}>
             {t("health.vetRecord.scanUpload")}
           </Text>
         </PressableScale>
 
         {/* Emergency Card entry (ticket 2.51) */}
         <PressableScale
+          accessibilityRole="button"
           testID="open-emergency-card"
           onPress={handleEmergencyCard}
           style={{
@@ -1956,7 +1967,7 @@ export default function HealthVetRecord() {
           }}
         >
           <Heart size={18} color="#FFFFFF" />
-          <Text style={[TYPE.callout, { fontWeight: "800", color: "#FFFFFF" }]}>
+          <Text style={[TYPE.callout, { flexShrink: 1, fontWeight: "800", color: "#FFFFFF" }]}>
             {t("health.vetRecord.emergencyCard")}
           </Text>
         </PressableScale>
@@ -2051,6 +2062,7 @@ export default function HealthVetRecord() {
                   {t("health.vetRecord.profileEmptyDesc")}
                 </Text>
                 <TouchableOpacity
+                  accessibilityRole="button"
                   onPress={() => setShowEditMedicalProfile(true)}
                   style={{
                     backgroundColor: COLORS.coral,
@@ -2314,6 +2326,7 @@ export default function HealthVetRecord() {
                 )}
 
                 <TouchableOpacity
+                  accessibilityRole="button"
                   onPress={() => setShowEditMedicalProfile(true)}
                   style={{
                     backgroundColor: MATERIALS.surfaceSunken,
@@ -2328,6 +2341,7 @@ export default function HealthVetRecord() {
                   <Edit size={16} color={COLORS.terracotta} />
                   <Text
                     style={{
+                      flexShrink: 1,
                       fontSize: 13,
                       fontWeight: "700",
                       color: COLORS.terracotta,
@@ -2580,6 +2594,7 @@ export default function HealthVetRecord() {
                 const label = t(`health.vetRecord.${record.labelKey}`);
                 return (
                   <TouchableOpacity
+                    accessibilityRole="button"
                     key={idx}
                     testID={`add-record-${record.key}`}
                     onPress={() =>
@@ -2682,6 +2697,7 @@ export default function HealthVetRecord() {
             >
               <Text
                 style={{
+                  flexShrink: 1,
                   fontSize: 20,
                   fontWeight: "800",
                   color: COLORS.warmBrown,
@@ -2711,6 +2727,7 @@ export default function HealthVetRecord() {
               const Icon = choice.icon;
               return (
                 <TouchableOpacity
+                  accessibilityRole="button"
                   key={choice.type}
                   onPress={() => handleAllergyConditionChoice(choice.type)}
                   style={{
@@ -2774,6 +2791,7 @@ export default function HealthVetRecord() {
               borderTopLeftRadius: 24,
               borderTopRightRadius: 24,
               padding: 24,
+              paddingBottom: insets.bottom + 24,
             }}
           >
             {selectedSurgery && (
@@ -2881,6 +2899,7 @@ export default function HealthVetRecord() {
                 )}
 
                 <TouchableOpacity
+                  accessibilityRole="button"
                   onPress={() => setSelectedSurgery(null)}
                   style={{
                     backgroundColor: COLORS.coral,
@@ -2926,6 +2945,7 @@ export default function HealthVetRecord() {
               borderTopLeftRadius: 24,
               borderTopRightRadius: 24,
               padding: 24,
+              paddingBottom: insets.bottom + 24,
             }}
           >
             {selectedLab && (
@@ -3025,6 +3045,7 @@ export default function HealthVetRecord() {
                 )}
 
                 <TouchableOpacity
+                  accessibilityRole="button"
                   onPress={() => setSelectedLab(null)}
                   style={{
                     backgroundColor: COLORS.coral,

@@ -15,6 +15,9 @@ import { useTranslation } from "react-i18next";
 import { ROUTINE_TYPES, ROUTINE_FREQUENCY } from "@/data/routinesData";
 import TimeField from "@/components/TimeField";
 import KeyboardSafeSheet from "@/components/KeyboardSafeSheet";
+import useFormBaseline from "@/hooks/useFormBaseline";
+import { displayMealName } from "@/utils/mealNames";
+import { useSafeInsetsOrZero } from "@/hooks/useSheetInsets";
 
 const C = {
   cream: COLORS.cream,
@@ -101,6 +104,7 @@ export default function FeedingRoutineModal({
   petName,
 }) {
   const { t } = useTranslation();
+  const { bottom: bottomInset } = useSafeInsetsOrZero();
   const petLabel = petName || t("healthDataUi.yourPetLower");
   // The preset meals are named in the app language (they were saved as "Breakfast" / "Dinner" in Spanish too, and
   // those names show in reminders and notifications; QA night 2026-12-05 N-10). Same as WalkRoutineModal.
@@ -117,6 +121,9 @@ export default function FeedingRoutineModal({
   const [mealCount, setMealCount] = useState(2);
   const [meals, setMeals] = useState(() => localizeMealNames(DEFAULT_MEALS[2]));
   const [expandedMeal, setExpandedMeal] = useState(0); // Track which meal card is expanded
+  // A SAVED routine (or one from smart entry) may still hold the English stock names: shown in the app
+  // language when it is edited (R3-5-05).
+  const mealName = (name) => displayMealName(name, (key, en) => t(key, { defaultValue: en }));
 
   useEffect(() => {
     if (editingRoutine) {
@@ -124,7 +131,7 @@ export default function FeedingRoutineModal({
       // Migrate old routines to new structure
       const migratedMeals = (editingRoutine.meals || DEFAULT_MEALS[2]).map(
         (meal) => ({
-          name: meal.name || "Meal",
+          name: mealName(meal.name || "Meal"),
           time: meal.time || "12:00",
           frequency:
             meal.frequency ||
@@ -148,6 +155,9 @@ export default function FeedingRoutineModal({
       setExpandedMeal(0);
     }
   }, [editingRoutine, visible]);
+  // Android Back / X on edited meals asks before throwing them away (R2-F-11). Picking the meal
+  // count alone (defaults) is not an edit.
+  const isDirty = useFormBaseline(meals, { visible, resetKeys: [editingRoutine] });
 
   const handleCountSelect = (count) => {
     setMealCount(count);
@@ -165,7 +175,7 @@ export default function FeedingRoutineModal({
   const handleAddMeal = () => {
     const newMeal = {
       id: `meal_${meals.length + 1}`,
-      name: "Snack",
+      name: mealName("Snack"),
       time: "15:00",
       frequency: ROUTINE_FREQUENCY.DAILY,
       days: [],
@@ -232,19 +242,26 @@ export default function FeedingRoutineModal({
   };
 
   const handleSave = () => {
+    // A name or note of only spaces became the reminder's title or text, so the notification read blank.
+    // Trimmed, an empty name falls back to "Meal" and an empty note to "Time for <meal>" (reminderGenerator).
+    const cleanMeals = meals.map((m) => ({
+      ...m,
+      name: typeof m.name === "string" ? m.name.trim() : m.name,
+      notes: typeof m.notes === "string" ? m.notes.trim() : m.notes,
+    }));
     const routine = {
       type: ROUTINE_TYPES.FEEDING,
       petId: editingRoutine?.petId ?? null,
       // Editing keeps the routine's current state: a PAUSED routine must not silently resume on save.
       isActive: editingRoutine?.isActive ?? true,
-      meals,
-      times: meals.map((m) => m.time),
+      meals: cleanMeals,
+      times: cleanMeals.map((m) => m.time),
       // For backward compatibility with old structure
       frequency: ROUTINE_FREQUENCY.CUSTOM, // Mark as custom since each meal has its own schedule
       days: [],
-      notificationEnabled: meals.some((m) => m.reminderEnabled),
-      timeSensitive: meals.some((m) => m.timeSensitive),
-      notes: meals
+      notificationEnabled: cleanMeals.some((m) => m.reminderEnabled),
+      timeSensitive: cleanMeals.some((m) => m.timeSensitive),
+      notes: cleanMeals
         .map((m) => m.notes)
         .filter(Boolean)
         .join("; "),
@@ -276,7 +293,7 @@ export default function FeedingRoutineModal({
               backgroundColor: C.cream,
               borderTopLeftRadius: 24,
               borderTopRightRadius: 24,
-              paddingBottom: 40,
+              paddingBottom: Math.max(40, bottomInset + 16),
             }}
           >
             <View
@@ -323,6 +340,7 @@ export default function FeedingRoutineModal({
               {[1, 2, 3].map((count) => (
                 <TouchableOpacity
                   key={count}
+                  accessibilityRole="button"
                   onPress={() => handleCountSelect(count)}
                   style={{
                     backgroundColor: C.card,
@@ -346,6 +364,7 @@ export default function FeedingRoutineModal({
               ))}
 
               <TouchableOpacity
+                accessibilityRole="button"
                 onPress={() => {
                   setMealCount(2);
                   setMeals(localizeMealNames(DEFAULT_MEALS[2]));
@@ -382,10 +401,11 @@ export default function FeedingRoutineModal({
     <KeyboardSafeSheet
       visible={visible}
       onRequestClose={onClose}
+      isDirty={isDirty}
       variant="screen"
       backgroundColor={C.cream}
       contentContainerStyle={{ padding: 20, paddingBottom: 24 }}
-      header={(
+      header={({ requestClose }) => (
         <>
           {/* Header */}
           <View
@@ -417,7 +437,7 @@ export default function FeedingRoutineModal({
               </Text>
             </View>
             <TouchableOpacity accessibilityLabel={t("common.close")} accessibilityRole="button" hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
-              onPress={onClose}
+              onPress={requestClose}
               style={{
                 width: 36,
                 height: 36,
@@ -444,6 +464,7 @@ export default function FeedingRoutineModal({
             }}
           >
             <TouchableOpacity
+              accessibilityRole="button"
               onPress={handleSave}
               style={{
                 backgroundColor: C.coral,
@@ -502,6 +523,8 @@ export default function FeedingRoutineModal({
           >
             {/* Meal Header - Always Visible */}
             <TouchableOpacity
+              accessibilityRole="button"
+              accessibilityState={{ expanded: isExpanded }}
               onPress={() => setExpandedMeal(isExpanded ? -1 : index)}
               style={{
                 flexDirection: "row",
@@ -569,6 +592,7 @@ export default function FeedingRoutineModal({
                   {t("routinesUi.feeding.mealName")}
                 </Text>
                 <TextInput
+                  accessibilityLabel={t("routinesUi.feeding.mealName")}
                   value={meal.name}
                   onChangeText={(text) =>
                     handleMealChange(index, "name", text)
@@ -638,6 +662,8 @@ export default function FeedingRoutineModal({
                   ].map((option) => (
                     <TouchableOpacity
                       key={option.value}
+                      accessibilityRole="radio"
+                      accessibilityState={{ selected: meal.frequency === option.value }}
                       onPress={() =>
                         handleMealChange(index, "frequency", option.value)
                       }
@@ -707,6 +733,8 @@ export default function FeedingRoutineModal({
                         return (
                           <TouchableOpacity
                             key={dayIndex}
+                            accessibilityRole="checkbox"
+                            accessibilityState={{ checked: isSelected }}
                             onPress={() => toggleDay(index, dayIndex)}
                             style={{
                               width: 45,
@@ -754,6 +782,7 @@ export default function FeedingRoutineModal({
                   >
                     <Text
                       style={{
+                        flexShrink: 1,
                         fontSize: 14,
                         fontWeight: "600",
                         color: C.warmBrown,
@@ -762,6 +791,7 @@ export default function FeedingRoutineModal({
                       {t("routinesUi.feeding.reminderEnabled")}
                     </Text>
                     <Switch
+                      accessibilityLabel={t("routinesUi.feeding.reminderEnabled")}
                       value={meal.reminderEnabled}
                       onValueChange={(value) =>
                         handleMealChange(index, "reminderEnabled", value)
@@ -779,6 +809,7 @@ export default function FeedingRoutineModal({
                   >
                     <Text
                       style={{
+                        flexShrink: 1,
                         fontSize: 14,
                         fontWeight: "600",
                         color: C.warmBrown,
@@ -787,6 +818,7 @@ export default function FeedingRoutineModal({
                       {t("routinesUi.feeding.timeSensitive")}
                     </Text>
                     <Switch
+                      accessibilityLabel={t("routinesUi.feeding.timeSensitive")}
                       value={meal.timeSensitive}
                       onValueChange={(value) =>
                         handleMealChange(index, "timeSensitive", value)
@@ -809,6 +841,7 @@ export default function FeedingRoutineModal({
                   {t("routinesUi.feeding.notesOptional")}
                 </Text>
                 <TextInput
+                  accessibilityLabel={t("routinesUi.feeding.notesOptional")}
                   value={meal.notes}
                   onChangeText={(text) =>
                     handleMealChange(index, "notes", text)
@@ -835,6 +868,7 @@ export default function FeedingRoutineModal({
 
       {/* Add Meal Button */}
       <TouchableOpacity
+        accessibilityRole="button"
         onPress={handleAddMeal}
         style={{
           backgroundColor: C.sand,
@@ -851,7 +885,7 @@ export default function FeedingRoutineModal({
       >
         <Plus size={18} color={C.mutedBrown} />
         <Text
-          style={{ fontSize: 15, fontWeight: "600", color: C.mutedBrown }}
+          style={{ flexShrink: 1, fontSize: 15, fontWeight: "600", color: C.mutedBrown }}
         >
           {t("routinesUi.feeding.addAnotherMeal")}
         </Text>

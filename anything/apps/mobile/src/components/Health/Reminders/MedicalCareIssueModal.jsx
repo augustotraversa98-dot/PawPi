@@ -1,5 +1,5 @@
 import { COLORS } from "@/constants/theme";
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import {
   View,
   Text,
@@ -7,6 +7,7 @@ import {
   TextInput,
 } from "react-native";
 import KeyboardSafeSheet from "@/components/KeyboardSafeSheet";
+import useFormBaseline from "@/hooks/useFormBaseline";
 import { X } from "lucide-react-native";
 import { useTranslation } from "react-i18next";
 
@@ -32,6 +33,9 @@ export default function MedicalCareIssueModal({
   const [givenAnswer, setGivenAnswer] = useState("yes");
   const [reactionAnswer, setReactionAnswer] = useState("no");
   const [notes, setNotes] = useState("");
+  // R3-5-06: a double tap on Save posted the issue twice (two medical-care logs). One save at a time.
+  const [saving, setSaving] = useState(false);
+  const inFlight = useRef(false);
 
   useEffect(() => {
     if (visible) {
@@ -40,28 +44,44 @@ export default function MedicalCareIssueModal({
       setNotes("");
     }
   }, [visible]);
+  // Android Back / X on a filled form asks before throwing it away (R2-F-11).
+  const isDirty = useFormBaseline(
+    { givenAnswer, reactionAnswer, notes },
+    { visible },
+  );
 
   if (!reminder) return null;
 
-  const handleSubmit = () => {
-    onSubmit({
-      reactionOrIssue: {
-        given: givenAnswer,
-        reaction: reactionAnswer,
-      },
-      notes,
-    });
+  const handleSubmit = async () => {
+    if (inFlight.current) return;
+    inFlight.current = true;
+    setSaving(true);
+    try {
+      await onSubmit({
+        reactionOrIssue: {
+          given: givenAnswer,
+          reaction: reactionAnswer,
+        },
+        notes,
+      });
+    } catch {
+      // The screen that saves (HealthToday) reports a failed save; the form stays open to retry.
+    } finally {
+      inFlight.current = false;
+      setSaving(false);
+    }
   };
 
   return (
     <KeyboardSafeSheet
       visible={visible}
       onRequestClose={onClose}
+      isDirty={isDirty}
       variant="sheet"
       fit
       backgroundColor={C.cream}
       contentContainerStyle={{ padding: 20, paddingBottom: 40 }}
-      header={(
+      header={({ requestClose }) => (
         <>
           <View
             style={{
@@ -89,7 +109,7 @@ export default function MedicalCareIssueModal({
               </Text>
             </View>
             <TouchableOpacity accessibilityLabel={t("common.close")} accessibilityRole="button" hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
-              onPress={onClose}
+              onPress={requestClose}
               style={{
                 width: 36,
                 height: 36,
@@ -145,6 +165,7 @@ export default function MedicalCareIssueModal({
 
       <Label>{t("health.reminders.medicalCareIssue.notesLabel")}</Label>
       <TextInput
+        accessibilityLabel={t("health.reminders.medicalCareIssue.notesLabel")}
         value={notes}
         onChangeText={setNotes}
         placeholder={t("health.reminders.medicalCareIssue.notesPlaceholder")}
@@ -165,8 +186,13 @@ export default function MedicalCareIssueModal({
       />
 
       <TouchableOpacity
+        testID="medical-care-issue-save"
         onPress={handleSubmit}
+        disabled={saving}
+        accessibilityRole="button"
+        accessibilityState={{ disabled: saving, busy: saving }}
         style={{
+          opacity: saving ? 0.6 : 1,
           backgroundColor: C.terracotta,
           borderRadius: 14,
           paddingVertical: 16,
@@ -206,6 +232,8 @@ function ChoiceGroup({ options, value, onChange }) {
         return (
           <TouchableOpacity
             key={opt.value}
+            accessibilityRole="radio"
+            accessibilityState={{ selected }}
             onPress={() => onChange(opt.value)}
             style={{
               flex: 1,

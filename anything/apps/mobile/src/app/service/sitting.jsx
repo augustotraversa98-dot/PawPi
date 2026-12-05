@@ -110,6 +110,7 @@ export default function SittingScreen() {
           </Text>
         </View>
         <PressableScale
+          accessibilityRole="button"
           onPress={() => router.push("/provider-messages")}
           accessibilityLabel={t("sitting.messages")}
           style={{
@@ -214,7 +215,7 @@ function VisitCard({ visit }) {
           justifyContent: "space-between",
         }}
       >
-        <Text style={[TYPE.headline, { color: COLORS.warmBrown }]}>
+        <Text style={[TYPE.headline, { flexShrink: 1, color: COLORS.warmBrown }]}>
           {visit.provider_name || t("sitting.visit")}
         </Text>
         <StatusPill status={visit.status} />
@@ -235,7 +236,7 @@ function VisitCard({ visit }) {
       {hasLocation ? (
         <View style={{ flexDirection: "row", alignItems: "center", gap: 4, marginTop: SPACING.sm }}>
           <MapPin size={14} color={COLORS.coral} />
-          <Text style={[TYPE.footnote, { color: COLORS.mutedBrown }]}>
+          <Text style={[TYPE.footnote, { flexShrink: 1, color: COLORS.mutedBrown }]}>
             {t("sitting.checkedInAt", { lat: Number(visit.check_in_lat).toFixed(4), lng: Number(visit.check_in_lng).toFixed(4) })}
           </Text>
         </View>
@@ -294,6 +295,7 @@ function ProviderCard({ provider, onOpen, onBook }) {
       style={{ padding: SPACING.lg, marginBottom: SPACING.md + 2 }}
     >
       <PressableScale
+        accessibilityRole="button"
         onPress={onOpen}
         style={{ flexDirection: "row", alignItems: "center", gap: SPACING.md + 2 }}
       >
@@ -471,7 +473,7 @@ function BookSittingModal({ provider, petId, onClose }) {
             backgroundColor: COLORS.card,
           }}
         >
-          <Text style={[TYPE.title2, { fontSize: 18, lineHeight: 24, color: COLORS.warmBrown }]}>
+          <Text style={[TYPE.title2, { flexShrink: 1, fontSize: 18, lineHeight: 24, color: COLORS.warmBrown }]}>
             {t("sitting.bookASitter")}
           </Text>
           <PressableScale accessibilityLabel={t("common.close")} accessibilityRole="button" hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }} onPress={requestClose}>
@@ -533,6 +535,7 @@ function BookSittingModal({ provider, petId, onClose }) {
 
           <FieldLabel style={{ marginTop: SPACING.lg }}>{t("sitting.notesForSitter")}</FieldLabel>
           <TextInput
+            accessibilityLabel={t("sitting.notesForSitter")}
             value={notes}
             onChangeText={setNotes}
             placeholder={t("sitting.notesPlaceholder")}

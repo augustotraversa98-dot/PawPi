@@ -387,7 +387,12 @@ export async function addWalksToCalendar(walks, petName = yourPetLabel()) {
     } else if (added > 0) {
       Alert.alert(
         translate("permissionAlerts.addedTitle", "Added to calendar"),
-        translateVars("permissionAlerts.addedWalksBody", { count: added }, "{{count}} walk blocks added to your calendar."),
+        // _one / _other plural keys (R2-J-13: "1 walk blocks" / "Agregamos 1 bloques").
+        translateVars(
+          "permissionAlerts.addedWalksBody",
+          { count: added },
+          added === 1 ? "{{count}} walk block added to your calendar." : "{{count}} walk blocks added to your calendar.",
+        ),
       );
     } else {
       alertWalkAddFailed();
@@ -570,11 +575,14 @@ const EVENT_CALENDAR = {
 // updates that event; otherwise it creates a new one and returns its id.
 export async function addSurfaceEventToCalendar(calendar, details, existingEventId) {
   try {
-    const hasPermission = existingEventId
-      ? await isCalendarAvailable()
-      : await requestCalendarPermission();
-    if (!hasPermission) {
-      return { success: false, error: "permission_denied" };
+    // `blocked`: the OS will not ask again, so the caller offers the phone's settings (R2-F-14).
+    const permission = existingEventId
+      ? ((await isCalendarAvailable()) ? "granted" : "denied")
+      : await getCalendarPermissionState();
+    if (permission !== "granted") {
+      return permission === "blocked"
+        ? { success: false, error: "permission_denied", blocked: true }
+        : { success: false, error: "permission_denied" };
     }
 
     const calendarId = await getOrCreatePawPiCalendar(calendar);

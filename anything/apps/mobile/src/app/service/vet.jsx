@@ -83,6 +83,7 @@ export default function VetScreen() {
         </View>
         {/* Owner ↔ provider Messages inbox (ticket 2.5). */}
         <PressableScale
+          accessibilityRole="button"
           onPress={() => router.push("/provider-messages")}
           accessibilityLabel={t("servicesUi.vet.messages")}
           style={{
@@ -163,7 +164,7 @@ export default function VetScreen() {
 function ProviderCard({ provider, onPress }) {
   const { t } = useTranslation();
   return (
-    <PressableScale onPress={onPress} style={{ marginBottom: SPACING.md + 2 }}>
+    <PressableScale accessibilityRole="button" onPress={onPress} style={{ marginBottom: SPACING.md + 2 }}>
       <Card
         level="sm"
         borderColor={COLORS.peach}
@@ -213,7 +214,7 @@ function ProviderCard({ provider, onPress }) {
               <Text
                 style={[
                   TYPE.footnote,
-                  { fontWeight: "700", color: COLORS.coral },
+                  { flexShrink: 1, fontWeight: "700", color: COLORS.coral },
                 ]}
               >
                 {providerTypeLabel(t, provider.provider_type)}

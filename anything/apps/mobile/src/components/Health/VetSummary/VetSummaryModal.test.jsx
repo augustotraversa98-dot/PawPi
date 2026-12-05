@@ -2,7 +2,7 @@
 // fetched summary + insight flags + disclaimer; range switch refetches; Share builds text.
 
 import React from "react";
-import { render, fireEvent } from "@testing-library/react-native";
+import { render, fireEvent, waitFor } from "@testing-library/react-native";
 import { Share } from "react-native";
 
 let mockSummary;
@@ -81,6 +81,18 @@ test("Share builds a text summary via the system share sheet", () => {
   spy.mockRestore();
 });
 
+// R6-3-02: a share sheet that cannot open used to be a silent no-op.
+test("a share sheet that cannot open shows a message instead of nothing", async () => {
+  const { Alert } = require("react-native");
+  const spy = jest.spyOn(Share, "share").mockRejectedValue(new Error("unavailable"));
+  const alert = jest.spyOn(Alert, "alert").mockImplementation(() => {});
+  const { getByTestId } = render(<VetSummaryModal visible onClose={jest.fn()} />);
+  fireEvent.press(getByTestId("vetsummary-share"));
+  await waitFor(() => expect(alert).toHaveBeenCalledWith("Couldn't share. Please try again."));
+  spy.mockRestore();
+  alert.mockRestore();
+});
+
 test("loading state shows a spinner, not fabricated data", () => {
   mockUseVetSummary.mockReturnValue({ data: null, isLoading: true, error: null });
   const { queryByTestId } = render(<VetSummaryModal visible onClose={jest.fn()} />);
@@ -116,4 +128,14 @@ test("range chips expose a button role and the selected state", () => {
   expect(getByTestId("range-30days").props.accessibilityState).toMatchObject({ selected: true });
   expect(getByTestId("range-7days").props.accessibilityState).toMatchObject({ selected: false });
   expect(getByTestId("range-30days").props.accessibilityRole).toBe("button");
+});
+
+// R4-4-15: a failed read shows the translated message with a Retry that refetches.
+test("load error shows the message with Retry", () => {
+  const refetch = jest.fn();
+  mockUseVetSummary.mockReturnValue({ data: undefined, isLoading: false, error: new Error("x"), refetch });
+  const { getByText, getByTestId } = render(<VetSummaryModal visible onClose={jest.fn()} />);
+  expect(getByText("Couldn't load the summary. Pull the latest logs and try again.")).toBeTruthy();
+  fireEvent.press(getByTestId("vetsummary-error-retry"));
+  expect(refetch).toHaveBeenCalled();
 });

@@ -211,3 +211,30 @@ test("starting a walk with location DENIED shows the graceful no-map note (time 
   expect(queryByTestId("walker-live-map")).toBeNull();
   expect(mockWatch).not.toHaveBeenCalled();
 });
+
+// R4-4-09: slow / failed reads never read as "no workspace" / "no walks"; a failure has Retry.
+test("bookings loading → spinner, not the no-walks empty state", () => {
+  mockProviders = { data: [{ id: 3, name: "Paws" }], isLoading: false, refetch: jest.fn() };
+  mockBookings = { data: undefined, isLoading: true, refetch: jest.fn() };
+  const { getByTestId, queryByText } = render(<WalkerWalksScreen />);
+  expect(getByTestId("walker-walks-loading")).toBeTruthy();
+  expect(queryByText("No walks booked")).toBeNull();
+});
+
+test("bookings failed → translated error with Retry", () => {
+  const refetch = jest.fn();
+  mockProviders = { data: [{ id: 3, name: "Paws" }], isLoading: false, refetch: jest.fn() };
+  mockBookings = { data: undefined, isLoading: false, isError: true, refetch };
+  const { getByTestId, getByText } = render(<WalkerWalksScreen />);
+  expect(getByText("Something went wrong. Please try again.")).toBeTruthy();
+  fireEvent.press(getByTestId("walker-walks-error-retry"));
+  expect(refetch).toHaveBeenCalled();
+});
+
+test("workspace read failed → error, not the no-workspace empty state", () => {
+  const refetch = jest.fn();
+  mockProviders = { data: undefined, isLoading: false, isError: true, refetch };
+  const { getByTestId } = render(<WalkerWalksScreen />);
+  fireEvent.press(getByTestId("walker-walks-error-retry"));
+  expect(refetch).toHaveBeenCalled();
+});

@@ -1,4 +1,4 @@
-import { formatLocalTime } from "@/utils/localeDateTime";
+import { formatChatStamp } from "@/utils/chatStamp";
 import { withFriendlyError } from "@/utils/withFriendlyError";
 import React, { useState, useEffect, useRef } from "react";
 import {
@@ -6,14 +6,13 @@ import {
   Text,
   ScrollView,
   TextInput,
-  KeyboardAvoidingView,
-  Platform,
   ActivityIndicator,
 } from "react-native";
 import { Image } from "expo-image";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { ChevronLeft, Send, ImageIcon, User } from "lucide-react-native";
 import { useRouter, useLocalSearchParams } from "expo-router";
+import { goBackOr } from "@/utils/navigationBack";
 import { COLORS } from "@/constants/colors";
 import { TYPE, RADIUS, SPACING, MATERIALS, BLUR } from "@/constants/theme";
 import { PressableScale, GlassSurface } from "@/components/ui";
@@ -23,14 +22,20 @@ import { useTranslation } from "react-i18next";
 import { ModerationMenu } from "@/components/moderation/ModerationMenu";
 import useUpload from "@/utils/useUpload";
 import { alertError } from "@/utils/appAlert";
+import KeyboardAvoidingAnimatedView from "@/components/KeyboardAvoidingAnimatedView";
+import useKeyboardMetrics from "@/hooks/useKeyboardMetrics";
 
 // Owner↔owner conversation on REAL data (ticket 2.27). Messages come from the API
 // (newest-first → reversed for display); a message isMine when its sender isn't the
 // other participant. Mark-read on open; short-poll while open.
-const formatTime = (timestamp) => formatLocalTime(timestamp);
+// Older messages carry their day too ("22 ago, 13:51"), not only the time.
+const formatTime = (timestamp) => formatChatStamp(timestamp);
 
 export default function ChatScreen() {
   const insets = useSafeAreaInsets();
+  // The keyboard covers the nav-bar / home-indicator area: no bottom inset under the box while
+  // it is up (F-11, the gap above the keyboard).
+  const { keyboardVisible } = useKeyboardMetrics();
   const router = useRouter();
   const params = useLocalSearchParams();
   const { t } = useTranslation();
@@ -67,14 +72,18 @@ export default function ChatScreen() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [threadParam, otherUserId]);
   const threadId = threadParam || resolvedThreadId;
-  const resolvingThread = !threadId && !resolveFailed;
+  // A link with neither a thread nor a person has nothing to open: say so instead of spinning forever (R4-2-07).
+  const noConversation = !threadParam && !otherUserId;
+  const resolvingThread = !threadId && !resolveFailed && !noConversation;
   const otherName = params.otherName || t("common.petParent");
   const otherAvatar = params.otherAvatar;
 
   const [text, setText] = useState("");
   const scrollViewRef = useRef(null);
 
-  const { data: rawMessages, isLoading } = useDMMessages(threadId);
+  const { data: rawMessages, isLoading, isError: messagesFailed, refetch } = useDMMessages(threadId);
+  // A thread that cannot be read (someone else's, deleted, offline) is an error, not "say hello" (R4-2-07).
+  const loadFailed = messagesFailed && !rawMessages;
   const send = useSendDM(threadId);
   const markRead = useMarkDMRead();
   const [upload, { loading: uploading }] = useUpload();
@@ -131,7 +140,8 @@ export default function ChatScreen() {
         }}
       >
         <PressableScale
-          onPress={() => router.back()}
+          testID="chat-back"
+          onPress={() => goBackOr(router, "/messages")}
           accessibilityRole="button"
           accessibilityLabel={t("common.back")}
         >
@@ -172,15 +182,15 @@ export default function ChatScreen() {
         {/* Block the other participant (T4). Blocking stops messages both ways (T3). */}
         <ModerationMenu
           authorUserId={otherUserId ? Number(otherUserId) : null}
-          onBlocked={() => router.back()}
+          onBlocked={() => goBackOr(router, "/messages")}
         />
       </GlassSurface>
 
-      <KeyboardAvoidingView
-        style={{ flex: 1 }}
-        behavior={Platform.OS === "ios" ? "padding" : "height"}
-        keyboardVerticalOffset={insets.top + 60}
-      >
+      {/* The old RN KeyboardAvoidingView had keyboardVerticalOffset={insets.top + 60}, but its frame
+          is measured below the header already, so the header was counted twice and the box sat
+          ~100pt above the keyboard; on Android edge-to-edge "height" is also unreliable. Same
+          device-verified wrapper as the forum reply box and provider chat (#945, #950). */}
+      <KeyboardAvoidingAnimatedView testID="chat-keyboard-view" style={{ flex: 1 }} behavior="padding">
         <ScrollView
           ref={scrollViewRef}
           showsVerticalScrollIndicator={false}
@@ -191,11 +201,22 @@ export default function ChatScreen() {
             <View style={{ alignItems: "center", paddingVertical: 40 }}>
               <ActivityIndicator color={COLORS.coral} />
             </View>
-          ) : resolveFailed ? (
-            <View style={{ alignItems: "center", paddingVertical: 40 }}>
+          ) : resolveFailed || noConversation || loadFailed ? (
+            <View testID="chat-load-error" style={{ alignItems: "center", paddingVertical: 40 }}>
               <Text style={[TYPE.subhead, { fontWeight: "500", color: COLORS.mutedBrown, textAlign: "center" }]}>
                 {t("common.somethingWrong")}
               </Text>
+              {loadFailed ? (
+                <PressableScale
+                  testID="chat-retry"
+                  onPress={() => refetch()}
+                  accessibilityRole="button"
+                  hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
+                  style={{ marginTop: SPACING.md, paddingVertical: SPACING.sm, paddingHorizontal: SPACING.lg }}
+                >
+                  <Text style={[TYPE.subhead, { fontWeight: "700", color: COLORS.coral }]}>{t("common.retry")}</Text>
+                </PressableScale>
+              ) : null}
             </View>
           ) : messages.length === 0 ? (
             <View style={{ alignItems: "center", paddingVertical: 40 }}>
@@ -286,7 +307,7 @@ export default function ChatScreen() {
           contentStyle={{
             paddingHorizontal: SPACING.lg,
             paddingVertical: SPACING.md,
-            paddingBottom: insets.bottom + SPACING.md,
+            paddingBottom: (keyboardVisible ? 0 : insets.bottom) + SPACING.md,
             flexDirection: "row",
             alignItems: "center",
             gap: SPACING.sm,
@@ -316,6 +337,7 @@ export default function ChatScreen() {
           </PressableScale>
 
           <TextInput
+            accessibilityLabel={t("screensUi.chat.sendAMessage")}
             style={[
               TYPE.body,
               {
@@ -356,7 +378,7 @@ export default function ChatScreen() {
             <Send size={18} color="#FFF" />
           </PressableScale>
         </GlassSurface>
-      </KeyboardAvoidingView>
+      </KeyboardAvoidingAnimatedView>
     </View>
   );
 }

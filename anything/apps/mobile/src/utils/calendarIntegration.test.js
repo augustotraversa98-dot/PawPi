@@ -117,6 +117,12 @@ describe("addWalksToCalendar (Add to calendar on a walk routine card)", () => {
     expect(Alert.alert.mock.calls[0][1]).toBe("3 walk blocks added to your calendar.");
   });
 
+  it("says '1 walk block' (singular) when only one of the walks was added (R2-J-13)", async () => {
+    Calendar.createEventAsync.mockResolvedValueOnce("evt-1").mockResolvedValue(null);
+    expect(await addWalksToCalendar(WALKS, "Rex")).toBe(1);
+    expect(Alert.alert.mock.calls.at(-1)[1]).toBe("1 walk block added to your calendar.");
+  });
+
   it("asks once and shows one 'permission needed' alert when the owner says Not now", async () => {
     Calendar.getCalendarPermissionsAsync.mockResolvedValue({ status: "denied" });
     Alert.alert.mockImplementation((_t, _m, buttons) => {
@@ -441,5 +447,15 @@ describe("weekly walks land on the chosen weekdays", () => {
     const details = Calendar.createEventAsync.mock.calls[0][1];
     expect(details.recurrenceRule.daysOfTheWeek).toEqual([{ dayOfTheWeek: 2 }]);
     expect(details.startDate.getDay()).toBe(1);
+  });
+});
+
+describe("2.80 surfaces when calendar access is blocked — R2-F-14 (night 7)", () => {
+  it("a new event / trip learns it is blocked so the caller can offer settings", async () => {
+    Calendar.getCalendarPermissionsAsync.mockResolvedValue({ status: "denied", canAskAgain: false });
+    const EVENT = { title: "Puppy Social", starts_at: "2026-08-01T15:00:00Z", ends_at: "2026-08-01T17:00:00Z" };
+    expect(await addEventToCalendar(EVENT)).toEqual({ success: false, error: "permission_denied", blocked: true });
+    expect(Calendar.requestCalendarPermissionsAsync).not.toHaveBeenCalled();
+    expect(Calendar.createEventAsync).not.toHaveBeenCalled();
   });
 });

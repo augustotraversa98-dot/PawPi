@@ -56,6 +56,7 @@
   ["src/components/Health/HealthInsights.jsx", "You logged", "hidden section rendering hard-coded sample data (AUDIT A-13); not user-reachable - rewrite on real data rather than translate"],
   ["src/components/Health/HealthInsights.jsx", "entries per", "hidden section rendering hard-coded sample data (AUDIT A-13); not user-reachable - rewrite on real data rather than translate"],
   ["src/components/Health/HealthInsights.jsx", "with an average of", "hidden section rendering hard-coded sample data (AUDIT A-13); not user-reachable - rewrite on real data rather than translate"],
+  ["src/components/Health/HealthInsights.jsx", "of", "hidden section rendering hard-coded sample data (AUDIT A-13); not user-reachable - rewrite on real data rather than translate"],
   ["src/components/Health/Reminders/FeedingRoutineModal.jsx", "Feeding", "persisted routine data (stored in English by design; RoutineCard localizes by type)"],
   ["src/components/Health/Reminders/FeedingRoutineModal.jsx", "{} meal{} per day", "persisted routine data (stored in English by design; RoutineCard localizes by type)"],
   ["src/components/Health/Reminders/MedicalCareRoutineModal.jsx", "Medical Care", "persisted routine data (stored in English by design; RoutineCard localizes by type)"],

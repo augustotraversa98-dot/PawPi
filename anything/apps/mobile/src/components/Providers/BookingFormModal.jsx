@@ -5,7 +5,6 @@ import {
   TouchableOpacity,
   TextInput,
   Alert,
-  Linking,
 } from "react-native";
 import { useTranslation } from "react-i18next";
 import { COLORS } from "@/constants/colors";
@@ -30,6 +29,7 @@ import {
   slotZonedParts,
 } from "@/utils/providerSlots";
 import { friendlyErrorMessage } from "@/utils/appAlert";
+import { openUrlOrAlert } from "@/utils/openExternalUrl";
 
 // Per-capability copy so the SAME modal serves vet / grooming / walking / daycare /
 // sitting / training (ticket 2.4 — generalize the book flow to any capability). Falls
@@ -306,6 +306,10 @@ export default function BookingFormModal({
         title: selectedService?.name,
         appointment_date: appointmentDate,
         appointment_time: appointmentTime,
+        // A slot's date/time are the PROVIDER's wall clock; the absolute instant puts the event at
+        // the right moment on a phone in another time zone (travelling, or a remote telehealth vet).
+        start_at: startAt,
+        end_at: endAt,
         provider_name: provider?.name,
         notes: notes.trim() || undefined,
       };
@@ -382,7 +386,7 @@ export default function BookingFormModal({
           t("booking.completePaymentTitle"),
           t("booking.completePaymentBody", { noun, provider: provider.name }),
         );
-        Linking.openURL(checkoutUrl).catch(() => {});
+        openUrlOrAlert(checkoutUrl);
       } else if (takePayment) {
         // Payment was required but no checkout URL came back — the charge could NOT be
         // started. The booking exists but is unpaid; never imply it's a normal free
@@ -654,6 +658,7 @@ export default function BookingFormModal({
           single place the owner tells the provider what the visit is about. */}
       <SectionLabel>{t("booking.sectionNotes")}</SectionLabel>
       <TextInput
+        accessibilityLabel={t("booking.sectionNotes")}
         placeholder={t("booking.notesPlaceholder")}
         placeholderTextColor={COLORS.mutedBrown}
         style={{

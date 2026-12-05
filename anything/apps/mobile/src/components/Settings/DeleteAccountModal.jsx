@@ -40,7 +40,15 @@ export default function DeleteAccountModal({
           });
 
   return (
-    <Modal visible={!!visible} transparent animationType="fade" onRequestClose={onCancel}>
+    <Modal
+      visible={!!visible}
+      transparent
+      animationType="fade"
+      // Android Back while the deletion is running is ignored, like the disabled Cancel (R7-2-06).
+      onRequestClose={() => {
+        if (!busy) onCancel?.();
+      }}
+    >
       <View
         style={{
           flex: 1,

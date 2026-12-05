@@ -29,6 +29,9 @@ import { ownerDisplayName } from "@/utils/ownerDisplayName";
 import { friendlyErrorMessage } from "@/utils/appAlert";
 import { formatLocalDate } from "@/utils/localeDateTime";
 
+// A comment is a short reply; the API has no limit of its own, so the field keeps one.
+const MAX_BARK_LENGTH = 1000;
+
 export const BarkModal = memo(function BarkModal({
   visible,
   post,
@@ -74,19 +77,25 @@ export const BarkModal = memo(function BarkModal({
     [deleteBarkMutation, t],
   );
 
+  // Keyed on the post ID, not the post object: a caller that passes a fresh copy of the same post (a feed refetch)
+  // used to wipe the comment being typed and refetch again.
+  const postId = post?.id;
   useEffect(() => {
-    if (visible && post) {
+    if (visible && postId != null) {
       setText("");
       refetch();
       // Ticket 2.63: do NOT auto-focus. The field renders ready; tapping it
       // raises the keyboard as a deliberate second step (no jank on open).
     }
-  }, [visible, post, refetch]);
+  }, [visible, postId, refetch]);
 
+  // A double tap on Send (or Send + the keyboard's send key) before isPending re-renders posted the comment twice.
+  const sendingRef = useRef(false);
   const handleSend = useCallback(async () => {
     const trimmed = text.trim();
-    if (!trimmed || !post) return;
+    if (!trimmed || !post || sendingRef.current) return;
 
+    sendingRef.current = true;
     try {
       await createBarkMutation.mutateAsync(trimmed);
       setText("");
@@ -95,6 +104,8 @@ export const BarkModal = memo(function BarkModal({
     } catch (error) {
       console.error("Error creating bark:", error);
       Alert.alert(t("feed.errorSaveTitle"), friendlyErrorMessage(error, "feed.errorSaveBody"));
+    } finally {
+      sendingRef.current = false;
     }
   }, [text, post, createBarkMutation, barks.length, onBarkAdded, t]);
 
@@ -118,6 +129,8 @@ export const BarkModal = memo(function BarkModal({
           }}
           activeOpacity={1}
           onPress={onClose}
+          accessibilityRole="button"
+          accessibilityLabel={t("common.close")}
         />
 
         <View
@@ -267,6 +280,7 @@ export const BarkModal = memo(function BarkModal({
                     >
                       <Text
                         style={{
+                          flexShrink: 1,
                           fontSize: 12,
                           fontWeight: "800",
                           color: COLORS.coral,
@@ -328,6 +342,7 @@ export const BarkModal = memo(function BarkModal({
             }}
           >
             <TextInput
+              accessibilityLabel={t("feed.barkModal.placeholder", { name: post.pet_name || post.dogName })}
               ref={inputRef}
               testID="bark-input"
               style={{
@@ -347,6 +362,7 @@ export const BarkModal = memo(function BarkModal({
               value={text}
               onChangeText={setText}
               multiline
+              maxLength={MAX_BARK_LENGTH}
               returnKeyType="send"
               onSubmitEditing={handleSend}
               blurOnSubmit={false}

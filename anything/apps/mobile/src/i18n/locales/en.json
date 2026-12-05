@@ -106,11 +106,14 @@
     "goHome": "Go to home"
   },
   "common": {
+    "shareFailed": "Couldn't share. Please try again.",
     "invalidAmount": "Enter a valid amount (e.g. 12.50 or 1,250.00)",
     "invalidWeight": "Enter a valid weight, up to {{max}} {{unit}} (e.g. 12.5).",
     "invalidDistance": "Enter a valid distance, up to {{max}} (e.g. 2.5).",
     "invalidMinutes": "Enter the minutes as a whole number (e.g. 30).",
     "wholeNumber": "Enter a whole number, without commas or dots.",
+    "invalidAge": "Enter the age in whole numbers, up to {{max}} years.",
+    "invalidEmail": "Enter a valid email address (e.g. name@example.com).",
     "wholeNumberPositive": "Enter a whole number of 1 or more, without commas or dots.",
     "offlineBanner": "No internet connection — showing saved data",
     "petParent": "Pet parent",
@@ -375,6 +378,7 @@
         "cameraPermissionTitle": "Camera access needed",
         "cameraPermissionBody": "Allow camera access to take a photo of the document.",
         "errorBody": "Could not save the document.",
+        "fileTooLarge": "That file is over 25 MB. Choose a smaller one or take a photo of it.",
         "aiReadNote": "Only if you allow it, PawPi sends your saved document to Anthropic (Claude) to suggest records you can review before adding. See our",
         "privacyLink": "Privacy Policy",
         "reading": "Reading your document…",
@@ -673,6 +677,7 @@
       "hintCare": "Log any care action to fill this segment.",
       "progress": "{{done}} of 3",
       "a11y": "{{name}}'s care ring, {{done}} of 3 done",
+      "a11yGeneric": "Today's care ring, {{done}} of 3 done",
       "streakChip": "🔥 {{count}}",
       "streakSafe": "{{name}}'s streak is safe — 🔥 {{count}}",
       "streakRepairCta": "Restore your streak",
@@ -1361,6 +1366,7 @@
     "saved": "Saved",
     "notSetUp": "The places directory isn't set up yet.",
     "locationDenied": "Allow location to find places near you.",
+    "locationUnavailable": "We couldn't get your location. Check that location is on, or search a city or neighborhood.",
     "noResults": "No pet-friendly places found here.",
     "noSaved": "No saved places yet.",
     "openNow": "Open now",
@@ -1414,6 +1420,9 @@
     }
   },
   "events": {
+    "goingCount_one": "{{count}} going",
+    "goingCount_other": "{{count}} going",
+    "pastTime": "Pick a date and time in the future.",
     "title": "Events & meetups",
     "empty": "No upcoming events near you.",
     "going": "going",
@@ -1470,7 +1479,10 @@
     "permissionTitle": "Calendar access",
     "permissionBody": "Calendar access is needed to add this. It's optional — your booking is still saved.",
     "couldNotAdd": "Couldn't add to calendar, but it's still saved.",
-    "rsvpFirst": "RSVP \"going\" to add this event to your calendar"
+    "rsvpFirst": "RSVP \"going\" to add this event to your calendar",
+    "permissionBodyEvent": "Calendar access is needed to add this. It's optional — your RSVP is still saved.",
+    "couldNotAddEvent": "Couldn't add to calendar, but your RSVP is still saved.",
+    "linkNotSaved": "It's in your calendar, but PawPi couldn't save the link, so adding it again may create a copy."
   },
   "booking": {
     "discardTitle": "Discard changes?",
@@ -1778,7 +1790,10 @@
     "vetsHeading": "TELEHEALTH VETS",
     "videoConsult": "Video consult",
     "joinCta": "Join video consult",
-    "joinFailed": "Couldn't join the consult"
+    "joinFailed": "Couldn't join the consult",
+    "reminderTitle": "Video consult starting soon",
+    "reminderBodyWithVet": "Your video consult with {{provider}} starts in {{minutes}} minutes",
+    "reminderBody": "Your video consult starts in {{minutes}} minutes"
   },
   "bookingStatus": {
     "requested": "Pending",
@@ -1871,6 +1886,10 @@
       "declined": "Declined"
     },
     "listing": {
+      "ageYears_one": "{{count}} yr",
+      "ageYears_other": "{{count}} yrs",
+      "ageMonths_one": "{{count}} mo",
+      "ageMonths_other": "{{count}} mo",
       "free": "Free",
       "ageUnknown": "Age unknown",
       "urgent": "URGENT",
@@ -2226,6 +2245,7 @@
     "friendFallback": "a friend",
     "streakSaveTitle": "One more thing to finish {{name}}'s day 🐾",
     "streakSaveBody": "Close the ring to keep your {{count}}-day streak safe 🔥",
+    "streakSaveBody_one": "Close the ring to keep your {{count}}-day streak safe 🔥",
     "countdownBirthday": "🎂 {{name}}'s birthday is almost here",
     "countdownGotcha": "🎉 {{name}}'s gotcha day is almost here",
     "countdownBody": "Just {{count}} days to go — let's make it special",
@@ -2464,6 +2484,7 @@
     "recapStart": "Let's build {{name}}'s care story this month 🐾"
   },
   "weeklyDigest": {
+    "prefsSaveFailed": "We couldn't save that setting. Please try again.",
     "petFallback": "your pup",
     "title": "{{name}}'s Week",
     "headlineRich": "What a week, {{name}}! 🐾",
@@ -2510,6 +2531,7 @@
     "optOut": "Don't send me these"
   },
   "dayCard": {
+    "slideA11y": "{{name}}'s photo {{index}} of {{total}}",
     "postedBy": "Posted by {{name}}",
     "authors": "{{count}} caregivers shared today 🐾",
     "someone": "someone"
@@ -2525,8 +2547,10 @@
     "dogsLabel": "TAP TO SWITCH",
     "coCared": "co-cared",
     "streakDays": "{{count}}-day streak 🔥",
+    "streakDays_one": "{{count}}-day streak 🔥",
     "familyStreakTitle": "Family streak",
     "familyStreakActive": "{{count}} days with every dog's ring closed 🔥",
+    "familyStreakActive_one": "{{count}} day with every dog's ring closed 🔥",
     "familyStreakHint": "Turn on a household flame — it grows on days all your dogs close their ring.",
     "loadError": "We couldn't load your dogs. Check your connection and try again.",
     "emptyBody": "No dogs here yet. Add your dog's profile or accept a family invite to see them here."
@@ -2653,6 +2677,12 @@
     "emptyBody": "Be the first to share today's moment.",
     "loadingPosts": "Loading posts…",
     "uploadingPhoto": "Uploading photo…",
+    "uploadingVideo": "Uploading video…",
+    "photoA11y": "Photo of {{name}}",
+    "photoA11yGeneric": "Photo",
+    "pawPhotoAction": "Give a paw",
+    "playVideoA11y": "Play video",
+    "pauseVideoA11y": "Pause video",
     "deletePostTitle": "Delete post?",
     "petMomentTitle": "Pet moment",
     "deletePostLabel": "Delete post",
@@ -2858,7 +2888,7 @@
     "noAccessYet": "No one else has access yet.",
     "petsSharedWithMe": "PETS SHARED WITH ME",
     "noSharedYet": "No pets have been shared with you yet.",
-    "sharedFrom": "from @{{username}} · {{roleLabel}} · {{status}}",
+    "sharedFrom": "from {{username}} · {{roleLabel}} · {{status}}",
     "activeChip": "active",
     "noPetTitle": "Add your dog first",
     "noPetBody": "Sharing with family and caregivers is set up for each dog. Create your dog's profile, then come back here to invite someone.",
@@ -2885,6 +2915,7 @@
     "forPet": "For {{name}}",
     "contactEmail": "Contact email",
     "contactPhoneOptional": "Contact phone (optional)",
+    "contactNeeded": "Add an email or a phone so the insurer can send you the quote.",
     "noteOptional": "Anything the insurer should know? (optional)",
     "sending": "Sending…",
     "requestQuote": "Request quote",
@@ -3063,7 +3094,15 @@
       "back": "← Back",
       "photoUploadFailed": "Photo upload failed. Saving without a photo.",
       "cameraPermRequired": "Camera permission is required to take photos.",
-      "libraryPermRequired": "Photo library permission is required."
+      "libraryPermRequired": "Photo library permission is required.",
+      "size": {
+        "small": "Small",
+        "medium": "Medium",
+        "large": "Large"
+      },
+      "consistencyOptions": { "hard": "Hard", "normal": "Normal", "soft": "Soft", "liquid": "Liquid" },
+      "colorOptions": { "brown": "Brown", "yellow": "Yellow", "green": "Green", "black": "Black", "red": "Red", "other": "Other" },
+      "effortOptions": { "none": "None", "mild": "Mild", "strong": "Strong" }
     },
     "pee": {
       "title": "Log Pee",
@@ -3091,6 +3130,8 @@
       "notesLabel": "Notes (optional)",
       "submit": "Log Pee Entry",
       "back": "← Back",
+      "volumeOptions": { "small": "Small", "normal": "Normal", "large": "Large" },
+      "colorOptions": { "pale": "Pale", "yellow": "Yellow", "dark": "Dark", "redPink": "Red / pink", "other": "Other" },
       "couldNotSaveNoPet": "Could not save. Please select a pet first.",
       "couldNotSave": "Could not save. Please try again."
     },
@@ -3123,6 +3164,10 @@
       "notesPlaceholder": "What else did you notice?",
       "submit": "Log Digestive Event",
       "back": "← Back",
+      "appearanceOptions": { "food": "Food", "foam": "Foam", "bileYellow": "Bile / yellow", "clearLiquid": "Clear liquid", "blood": "Blood", "other": "Other" },
+      "relationOptions": { "beforeMeal": "Before a meal", "afterMeal": "After a meal", "unknown": "Not sure" },
+      "appetiteOptions": { "normal": "Normal", "reduced": "Ate less", "refusedFood": "Refused food" },
+      "energyOptions": { "normal": "Normal", "low": "Low", "veryLow": "Very low" },
       "couldNotSaveNoPet": "Could not save. Please select a pet first.",
       "couldNotSave": "Could not save. Please try again.",
       "cameraPermRequired": "Camera permission is required to take photos.",
@@ -3278,6 +3323,9 @@
     "confirmStay": "Confirm stay"
   },
   "lostFound": {
+    "resolveConfirmTitle": "Mark {{name}} as found?",
+    "resolveConfirmBody": "This turns off lost mode and removes the alert for people nearby.",
+    "resolveConfirm": "Yes, found",
     "title": "Lost & Found",
     "tabNear": "Alerts near me",
     "tabMine": "My pet",
@@ -3425,6 +3473,7 @@
     "createAccount": "Create account",
     "logIn": "Log in",
     "uploadFailed": "Couldn't upload that document.",
+    "fileTooLarge": "That file is over 25 MB. Choose a smaller one.",
     "pickFailed": "Couldn't pick that document.",
     "pleaseEnterName": "Please enter your business name.",
     "pleaseChooseService": "Please choose at least one service.",
@@ -3608,6 +3657,11 @@
     "rateStars_other": "Rate {{count}} stars"
   },
   "postComposer": {
+    "cameraFailed": "We couldn't open the camera. Please try again.",
+    "discardTitle": "Discard this moment?",
+    "discardBody": "Your photo and caption won't be saved.",
+    "discardConfirm": "Discard",
+    "keepEditing": "Keep editing",
     "pickerHeader": "Add a photo",
     "composeHeader": "Daily update",
     "heading": "Today's pet moment",
@@ -3953,7 +4007,8 @@
     "remindersBlockedTitle": "Notifications are off",
     "remindersBlockedBody": "Turn on notifications for PawPi in your phone's settings to get your pet's reminders.",
     "openSettings": "Open settings",
-    "addedWalksBody": "{{count}} walk blocks added to your calendar.",
+    "addedWalksBody_one": "{{count}} walk block added to your calendar.",
+    "addedWalksBody_other": "{{count}} walk blocks added to your calendar.",
     "calendarBlockedBody": "Calendar access is off for PawPi. Turn it on in your phone's settings to add events.",
     "alreadyAddedBody": "These walk blocks are already in your calendar."
   },
@@ -4527,6 +4582,7 @@
   },
   "batch15Placeholder": {},
   "appAlerts": {
+    "couldNotVote": "Couldn't save your vote.",
     "needPetProfile": "Please create your pet profile first.",
     "cameraPermRequired": "Camera permission is required to take photos.",
     "libraryPermRequired": "Photo library permission is required.",
@@ -4649,7 +4705,12 @@
     },
     "durationPaceSelector": {
       "durationMin": "Duration (min)",
-      "pace": "Pace"
+      "pace": "Pace",
+      "paceOpt": {
+        "relaxed": "Relaxed",
+        "normal": "Normal",
+        "active": "Active"
+      }
     },
     "feeding": {
       "feedingRoutine": "🍽️ Feeding Routine",
@@ -4800,7 +4861,8 @@
       "customSchedules": "Custom Schedules",
       "recommended": "Recommended: {{cadence}}",
       "titleEdit": "Edit Photo Check",
-      "titleCreate": "Create Photo Check"
+      "titleCreate": "Create Photo Check",
+      "atTime": "at {{time}}"
     },
     "preventiveCare": {
       "fleaTickHeartwormPrevention": "Flea, tick, heartworm prevention",
@@ -5232,7 +5294,8 @@
     "reviewsPanel": {
       "reviews": "Reviews",
       "noReviewsYetAfterA": "No reviews yet. After a completed appointment you can be the first to leave one.",
-      "petParent": "Pet parent"
+      "petParent": "Pet parent",
+      "withPet": "with {{name}}"
     },
     "servicesPanel": {
       "services": "Services"
@@ -5979,7 +6042,14 @@
     "dailyReturnBody": "Your pup would love to see you today 🐾",
     "meal": {
       "defaultTitle": "Meal",
-      "defaultName": "meal"
+      "defaultName": "meal",
+      "stock": {
+        "meal": "Meal",
+        "breakfast": "Breakfast",
+        "lunch": "Lunch",
+        "dinner": "Dinner",
+        "snack": "Snack"
+      }
     },
     "medication": {
       "defaultTitle": "Medication",

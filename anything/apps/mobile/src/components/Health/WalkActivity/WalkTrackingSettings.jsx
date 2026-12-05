@@ -160,6 +160,7 @@ export default function WalkTrackingSettings() {
                 >
                   <Text
                     style={{
+                      flexShrink: 1,
                       fontSize: 15,
                       fontWeight: "700",
                       color: C.warmBrown,

@@ -12,6 +12,9 @@ import {
   Alert,
 } from "react-native";
 import KeyboardSafeSheet from "@/components/KeyboardSafeSheet";
+import useFormBaseline from "@/hooks/useFormBaseline";
+import useDiscardGuard from "@/hooks/useDiscardGuard";
+import { useSafeInsetsOrZero } from "@/hooks/useSheetInsets";
 import { X, Plus, Edit3, Trash2, ChevronRight } from "lucide-react-native";
 import { useTranslation } from "react-i18next";
 import {
@@ -209,6 +212,7 @@ export default function MedicalCareRoutineModal({
   onDeleteItem,
 }) {
   const { t } = useTranslation();
+  const { bottom: bottomInset } = useSafeInsetsOrZero();
   // step: "list" | "pickType" | "itemForm"
   const [step, setStep] = useState("list");
   const [items, setItems] = useState([]);
@@ -221,6 +225,9 @@ export default function MedicalCareRoutineModal({
       setEditingItem(null);
     }
   }, [visible, editingRoutine]);
+  // Android Back / X on an edited care list asks before throwing it away (R2-F-11).
+  const isDirty = useFormBaseline(items, { visible, resetKeys: [editingRoutine] });
+  const requestClose = useDiscardGuard({ isDirty, onClose });
 
   const handleAddItem = () => {
     setEditingItem(null);
@@ -299,12 +306,12 @@ export default function MedicalCareRoutineModal({
   // ---------- LIST STEP ----------
   if (step === "list") {
     return (
-      <Modal visible={visible} animationType="slide" transparent={true} onRequestClose={onClose}>
+      <Modal visible={visible} animationType="slide" transparent={true} onRequestClose={requestClose}>
         <View style={{ flex: 1, backgroundColor: C.cream }}>
           <Header
             title={t("routinesUi.medicalCare.medicalCare")}
             subtitle={t("routinesUi.medicalCare.medicationsVaccinesPreventivesSupplements")}
-            onClose={onClose}
+            onClose={requestClose}
           />
 
           <ScrollView
@@ -375,6 +382,7 @@ export default function MedicalCareRoutineModal({
             )}
 
             <TouchableOpacity
+              accessibilityRole="button"
               onPress={handleAddItem}
               style={{
                 backgroundColor: C.card,
@@ -405,13 +413,14 @@ export default function MedicalCareRoutineModal({
           <View
             style={{
               padding: 20,
-              paddingBottom: 30,
+              paddingBottom: Math.max(30, bottomInset + 12),
               borderTopWidth: 1,
               borderTopColor: C.peach,
               backgroundColor: C.cream,
             }}
           >
             <TouchableOpacity
+              accessibilityRole="button"
               onPress={handleSaveRoutine}
               disabled={items.length === 0}
               style={{
@@ -464,10 +473,11 @@ export default function MedicalCareRoutineModal({
               onClose={() => setStep("list")}
               compact
             />
-            <ScrollView contentContainerStyle={{ padding: 16 }}>
+            <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 16 + bottomInset }}>
               <View style={{ gap: 12 }}>
                 {MEDICAL_CARE_OPTIONS.map((option) => (
                   <TouchableOpacity
+                    accessibilityRole="button"
                     key={option.value}
                     onPress={() => handlePickType(option.value)}
                     style={{
@@ -533,6 +543,7 @@ export default function MedicalCareRoutineModal({
 // =========================================================================
 function Header({ title, subtitle, onClose, compact }) {
   const { t } = useTranslation();
+  const { top: topInset } = useSafeInsetsOrZero();
   return (
     <View
       style={{
@@ -540,7 +551,8 @@ function Header({ title, subtitle, onClose, compact }) {
         alignItems: "center",
         justifyContent: "space-between",
         padding: 20,
-        paddingTop: compact ? 20 : 60,
+        // The full-window list is edge-to-edge (Android SDK 54 / iOS): clear the status bar.
+        paddingTop: compact ? 20 : Math.max(60, topInset + 16),
         borderBottomWidth: 1,
         borderBottomColor: C.peach,
       }}
@@ -709,6 +721,8 @@ function ItemFormModal({ visible, item, onCancel, onSave }) {
   useEffect(() => {
     setDraft(item);
   }, [item]);
+  // Back / X on an edited item asks first (the Cancel button stays an explicit discard).
+  const isDirty = useFormBaseline(draft, { visible, resetKeys: [item] });
 
   if (!draft) return null;
   const set = (patch) => setDraft({ ...draft, ...patch });
@@ -722,22 +736,24 @@ function ItemFormModal({ visible, item, onCancel, onSave }) {
       Alert.alert(t("medicalCare.nameRequiredTitle"), t("medicalCare.nameRequiredBody"));
       return;
     }
-    onSave(draft);
+    // Saved without the surrounding spaces typed around the name (R5-1-12).
+    onSave({ ...draft, name: draft.name.trim() });
   };
 
   return (
     <KeyboardSafeSheet
       visible={visible}
       onRequestClose={onCancel}
+      isDirty={isDirty}
       variant="screen"
       backgroundColor={C.cream}
       contentContainerStyle={{ padding: 20, paddingBottom: 24 }}
-      header={(
+      header={({ requestClose }) => (
         <>
           <Header
             title={`${getSubtypeIcon(subtype)} ${getSubtypeLabel(subtype, t)}`}
             subtitle={t("routinesUi.medicalCare.careItemDetails")}
-            onClose={onCancel}
+            onClose={requestClose}
           />
         </>
       )}
@@ -755,6 +771,7 @@ function ItemFormModal({ visible, item, onCancel, onSave }) {
             }}
           >
             <TouchableOpacity
+              accessibilityRole="button"
               onPress={onCancel}
               style={{
                 flex: 1,
@@ -771,6 +788,7 @@ function ItemFormModal({ visible, item, onCancel, onSave }) {
               </Text>
             </TouchableOpacity>
             <TouchableOpacity
+              accessibilityRole="button"
               onPress={handleSubmit}
               style={{
                 flex: 1,
@@ -1209,6 +1227,8 @@ function SafetyNote({ children }) {
 function SegmentBtn({ selected, label, onPress }) {
   return (
     <TouchableOpacity
+      accessibilityRole="button"
+      accessibilityState={{ selected: !!selected }}
       onPress={onPress}
       style={{
         flex: 1,
@@ -1298,6 +1318,7 @@ function DoseTimes({ draft, set }) {
         </View>
       ))}
       <TouchableOpacity
+        accessibilityRole="button"
         onPress={() => set({ times: [...times, "12:00"] })}
         style={{
           flexDirection: "row",
@@ -1313,7 +1334,7 @@ function DoseTimes({ draft, set }) {
         }}
       >
         <Plus size={16} color={C.terracotta} />
-        <Text style={{ fontSize: 14, fontWeight: "700", color: C.terracotta }}>
+        <Text style={{ flexShrink: 1, fontSize: 14, fontWeight: "700", color: C.terracotta }}>
           {t("routinesUi.medicalCare.addAnotherTime")}
         </Text>
       </TouchableOpacity>
@@ -1330,10 +1351,11 @@ function ToggleRow({ label, value, onValueChange, color }) {
         justifyContent: "space-between",
       }}
     >
-      <Text style={{ fontSize: 15, fontWeight: "600", color: C.warmBrown }}>
+      <Text style={{ flexShrink: 1, fontSize: 15, fontWeight: "600", color: C.warmBrown }}>
         {label}
       </Text>
       <Switch
+        accessibilityLabel={label}
         value={value}
         onValueChange={onValueChange}
         trackColor={{ false: C.sand, true: color + "60" }}

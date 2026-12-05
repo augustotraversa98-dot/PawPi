@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { alertError, alertText } from "@/utils/appAlert";
 import { isValidCoord } from "@/utils/walkBuddies";
+import { coarseLocation } from "@/utils/coarseLocation";
 
 // Create a social walk
 export function useCreateSocialWalk() {
@@ -35,7 +36,9 @@ export function useCreateSocialWalk() {
 // Get social walks (discoverable or owned).
 // options: { location: { lat, lng }, radiusKm, invited } — for ticket 2.43 map discovery.
 export function useSocialWalks(visibility = null, myWalks = false, options = {}) {
-  const { location, radiusKm = 25, invited = false } = options;
+  const { radiusKm = 25, invited = false } = options;
+  // Discovery only needs the area: never send the exact GPS fix (R6-1-05).
+  const location = coarseLocation(options.location);
   const hasLocation = !!location && isValidCoord(location.lat, location.lng);
 
   return useQuery({

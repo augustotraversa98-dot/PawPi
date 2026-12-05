@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useRef, useState } from "react";
 import {
   View,
   Text,
@@ -20,6 +20,7 @@ import {
 } from "@/constants/theme";
 import { GlassSurface, PressableScale } from "@/components/ui";
 import KeyboardAwareScrollView from "@/components/KeyboardAwareScrollView";
+import useRouteDiscardGuard from "@/hooks/useRouteDiscardGuard";
 
 // Categories minus the "All" pseudo-filter.
 const CATEGORIES = FORUM_CATEGORIES.filter((c) => c !== "All");
@@ -33,14 +34,24 @@ export default function ForumComposeScreen() {
   const [title, setTitle] = useState("");
   const [body, setBody] = useState("");
   const [category, setCategory] = useState("General");
+  const bodyRef = useRef(null);
 
   const canSubmit = title.trim().length > 0 && !createThread.isPending;
+  // Android Back / swipe / the back arrow on a half-written post asks before throwing it away.
+  const { allowLeave } = useRouteDiscardGuard(Boolean(title.trim() || body.trim()), t, {
+    busy: createThread.isPending,
+  });
 
   const handleSubmit = () => {
     if (!canSubmit) return;
     createThread.mutate(
       { title: title.trim(), body: body.trim() || null, category },
-      { onSuccess: () => router.back() },
+      {
+        onSuccess: () => {
+          allowLeave();
+          router.back();
+        },
+      },
     );
   };
 
@@ -83,6 +94,8 @@ export default function ForumComposeScreen() {
             <PressableScale
               key={cat}
               testID={`compose-category-${cat}`}
+              accessibilityRole="button"
+              accessibilityState={{ selected: category === cat }}
               onPress={() => setCategory(cat)}
               style={{
                 paddingHorizontal: SPACING.md,
@@ -100,7 +113,8 @@ export default function ForumComposeScreen() {
                   },
                 ]}
               >
-                {cat}
+                {/* Shown in the app language (it was the raw English value, "Health"/"Food", in Spanish too). */}
+                {t(`community.category.${cat}`)}
               </Text>
             </PressableScale>
           ))}
@@ -108,17 +122,23 @@ export default function ForumComposeScreen() {
 
         <Text style={styles.label}>{t("forum.titleLabel")}</Text>
         <TextInput
+          accessibilityLabel={t("forum.titleLabel")}
           testID="compose-title"
           value={title}
           onChangeText={setTitle}
           placeholder={t("forum.questionPlaceholder")}
+          returnKeyType="next"
+          blurOnSubmit={false}
+          onSubmitEditing={() => bodyRef.current?.focus?.()}
           placeholderTextColor={COLORS.mutedBrown + "90"}
           style={styles.input}
         />
 
         <Text style={[styles.label, { marginTop: SPACING.lg }]}>{t("forum.detailsLabel")}</Text>
         <TextInput
+          accessibilityLabel={t("forum.detailsLabel")}
           testID="compose-body"
+          ref={bodyRef}
           value={body}
           onChangeText={setBody}
           placeholder={t("forum.contextPlaceholder")}
@@ -131,6 +151,9 @@ export default function ForumComposeScreen() {
           testID="compose-submit"
           onPress={handleSubmit}
           disabled={!canSubmit}
+          accessibilityRole="button"
+          accessibilityLabel={t("forum.postButton")}
+          accessibilityState={{ disabled: !canSubmit, busy: createThread.isPending }}
           style={{
             backgroundColor: canSubmit ? COLORS.coral : MATERIALS.surfaceSunken,
             borderRadius: RADIUS.control,

@@ -8,6 +8,7 @@ import { render, fireEvent, waitFor } from "@testing-library/react-native";
 import { Alert, Linking } from "react-native";
 
 let mockProducts;
+let mockProductsExtra = {};
 const mockCheckout = jest.fn();
 
 jest.mock("react-i18next", () =>
@@ -31,7 +32,7 @@ jest.mock("@/components/Map/LocationField", () => {
   );
 });
 jest.mock("@/hooks/useProviders", () => ({
-  useShopProducts: () => ({ data: mockProducts, isLoading: false }),
+  useShopProducts: () => ({ data: mockProducts, isLoading: false, ...mockProductsExtra }),
   useShopCheckout: () => ({ mutateAsync: mockCheckout, isPending: false }),
 }));
 
@@ -287,4 +288,31 @@ test("H-08: the checkout sheet and the pinned cart bar keep their buttons above 
   const sheet = StyleSheet.flatten(scr.getByTestId("storefront-checkout-sheet").props.style);
   expect(sheet.paddingBottom).toBeGreaterThanOrEqual(48 + 24);
   expect(scr.getByTestId("storefront-pay").props.accessibilityRole).toBe("button");
+});
+
+// R4-4-06: a failed catalog read is an error + Retry, never "This shop has no products yet".
+test("a failed product read shows a translated error with Retry", () => {
+  const refetch = jest.fn();
+  mockProducts = undefined;
+  mockProductsExtra = { isError: true, refetch };
+  const { getByTestId, getByText } = renderCatalog();
+  expect(getByText("Something went wrong. Please try again.")).toBeTruthy();
+  fireEvent.press(getByTestId("catalog-error-retry"));
+  expect(refetch).toHaveBeenCalled();
+  mockProductsExtra = {};
+});
+
+test("R7-2-02: Android Back on a product detail returns to the list; Back on the list closes the shop", () => {
+  const { Modal } = require("react-native");
+  const onClose = jest.fn();
+  const scr = render(<StorefrontCatalog shop={{ id: 1, name: "Paws Store" }} petId={7} onClose={onClose} />);
+  const back = () => scr.UNSAFE_getAllByType(Modal)[0].props.onRequestClose();
+  fireEvent.press(scr.getByTestId("storefront-product-1"));
+  expect(scr.getByTestId("storefront-detail-carousel")).toBeTruthy();
+  require("@testing-library/react-native").act(() => back());
+  expect(onClose).not.toHaveBeenCalled();
+  expect(scr.queryByTestId("storefront-detail-carousel")).toBeNull();
+  expect(scr.getByTestId("storefront-product-1")).toBeTruthy();
+  require("@testing-library/react-native").act(() => back());
+  expect(onClose).toHaveBeenCalledTimes(1);
 });

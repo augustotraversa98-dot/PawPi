@@ -35,6 +35,7 @@ import {
 import KeyboardAwareScrollView from "@/components/KeyboardAwareScrollView";
 import { spayNeuterLabel } from "@/utils/healthText";
 import { formatLocalDate } from "@/utils/localeDateTime";
+import { announce } from "@/utils/a11yAnnounce";
 import { shareQrImage } from "@/utils/emergencyQrShare";
 import { goBackOr } from "@/utils/navigationBack";
 
@@ -141,7 +142,7 @@ function Chip({ selected, label, onPress, testID }) {
       }}
     >
       {selected ? <Check size={14} color={COLORS.coral} /> : null}
-      <Text style={{ color: selected ? COLORS.coral : COLORS.warmBrown, fontWeight: "700", fontSize: 13 }}>
+      <Text style={{ flexShrink: 1, color: selected ? COLORS.coral : COLORS.warmBrown, fontWeight: "700", fontSize: 13 }}>
         {label}
       </Text>
     </TouchableOpacity>
@@ -164,7 +165,7 @@ function InfoRow({ text, testID }) {
 const TagQr = React.memo(function TagQr({ url, getRef, onLongPress, hint }) {
   return (
     <View testID="tag-qr" style={{ alignItems: "center", marginTop: 12 }}>
-      <Pressable testID="tag-qr-press" onLongPress={onLongPress} accessibilityHint={hint}>
+      <Pressable accessibilityRole="button" testID="tag-qr-press" onLongPress={onLongPress} accessibilityHint={hint}>
         <QRCode value={url} size={176} quietZone={10} backgroundColor="#FFFFFF" getRef={getRef} />
       </Pressable>
       <Text selectable style={{ color: COLORS.mutedBrown, fontSize: 11, marginTop: 8, textAlign: "center" }}>
@@ -198,7 +199,7 @@ function SmallButton({ testID, icon: Icon, label, onPress, disabled }) {
       }}
     >
       {Icon ? <Icon size={15} color={COLORS.coral} /> : null}
-      <Text style={{ color: COLORS.coral, fontWeight: "800", fontSize: 13 }}>{label}</Text>
+      <Text style={{ flexShrink: 1, color: COLORS.coral, fontWeight: "800", fontSize: 13 }}>{label}</Text>
     </TouchableOpacity>
   );
 }
@@ -231,6 +232,7 @@ function ContactValueField({ mode, savedValue, onSave, testID = "contact" }) {
   return (
     <View style={{ marginTop: 10 }}>
       <TextInput
+        accessibilityLabel={mode === "phone" ? t("emergencyCard.phoneNumberPlaceholder") : t("emergencyCard.emailPlaceholder")}
         testID={`${testID}-value`}
         defaultValue={saved}
         onChangeText={(text) => {
@@ -403,6 +405,7 @@ export default function EmergencyCardScreen() {
     try {
       await Clipboard.setStringAsync(url);
       setCopied(key);
+      announce(t("emergencyCard.linkCopied")); // the label flip alone is silent for VoiceOver
     } catch (e) {
       Alert.alert(t("emergencyCard.copyError"));
     }
@@ -447,8 +450,9 @@ export default function EmergencyCardScreen() {
   const shareVetLink = async (token) => {
     try {
       await Share.share({ message: cardUrl(token) });
-    } catch (e) {
-      // no-op
+    } catch {
+      // Closing the sheet resolves (never lands here); a sheet that could not open says so (R6-3-02).
+      Alert.alert(t("common.shareFailed"));
     }
   };
 
@@ -475,7 +479,7 @@ export default function EmergencyCardScreen() {
         style={{ flexDirection: "row", alignItems: "center", padding: 6 }}
       >
         <ChevronLeft size={22} color={COLORS.coral} />
-        <Text style={{ color: COLORS.coral, fontWeight: "700" }}>{t("common.back")}</Text>
+        <Text style={{ flexShrink: 1, color: COLORS.coral, fontWeight: "700" }}>{t("common.back")}</Text>
       </TouchableOpacity>
       <Text style={{ flex: 1, textAlign: "center", fontSize: 17, fontWeight: "800", color: COLORS.warmBrown, marginRight: 60 }}>
         {t("emergencyCard.title")}
@@ -550,13 +554,14 @@ export default function EmergencyCardScreen() {
             </View>
 
             <TouchableOpacity
+              accessibilityRole="button"
               testID="share-card"
               onPress={shareCard}
               activeOpacity={0.85}
               style={{ flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8, marginTop: 12, backgroundColor: COLORS.coral, borderRadius: 14, paddingVertical: 12 }}
             >
               <Share2 size={18} color="#fff" />
-              <Text style={{ color: "#fff", fontWeight: "800" }}>{t("emergencyCard.shareCardImage")}</Text>
+              <Text style={{ flexShrink: 1, color: "#fff", fontWeight: "800" }}>{t("emergencyCard.shareCardImage")}</Text>
             </TouchableOpacity>
 
             {canEditCard ? (
@@ -592,6 +597,7 @@ export default function EmergencyCardScreen() {
                   {t("emergencyCard.showMedicalOnTag")}
                 </Text>
                 <Switch
+                  accessibilityLabel={t("emergencyCard.showMedicalOnTag")}
                   testID="toggle-medical"
                   value={!!card?.show_medical_on_tag}
                   onValueChange={(v) => update.mutate({ show_medical_on_tag: v })}
@@ -730,7 +736,7 @@ export default function EmergencyCardScreen() {
                         {l.scope === "basic" ? t("emergencyCard.scopeBasic") : t("emergencyCard.scopeFull")} ·{" "}
                         {l.expires_at ? t("emergencyCard.expiresOn", { date: formatLocalDate(l.expires_at) }) : t("emergencyCard.expiryNoneShort")}
                       </Text>
-                      <TouchableOpacity testID={`share-link-${l.id}`} onPress={() => shareVetLink(l.token)}>
+                      <TouchableOpacity accessibilityRole="button" testID={`share-link-${l.id}`} onPress={() => shareVetLink(l.token)}>
                         <Text style={{ color: COLORS.coral, fontSize: 12 }} numberOfLines={1}>
                           {cardUrl(l.token)}
                         </Text>

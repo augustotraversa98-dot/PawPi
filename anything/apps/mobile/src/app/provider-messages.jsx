@@ -10,11 +10,12 @@ import { ArrowLeft, MessageSquare } from "lucide-react-native";
 import { useRouter } from "expo-router";
 import { COLORS } from "@/constants/colors";
 import { TYPE, RADIUS, SPACING, MATERIALS, BLUR } from "@/constants/theme";
-import { Card, PressableScale, GlassSurface } from "@/components/ui";
+import { Card, PressableScale, GlassSurface, ErrorState } from "@/components/ui";
 import { RefreshableScrollView } from "@/components/RefreshableScrollView";
 import { useMyThreads } from "@/hooks/useProviders";
 import { useTranslation } from "react-i18next";
 import { formatLocalDate } from "@/utils/localeDateTime";
+import { localCalendarDaysAgo } from "@/utils/relativeTime";
 
 // Owner-side Messages screen (Phase 2 ticket 2.5): the list of owner ↔ provider
 // conversations. Real data only (the participant-scoped /api/threads), empty state
@@ -30,12 +31,13 @@ function formatTime(ts, t) {
   const diffMs = now - then;
   const diffMins = Math.floor(diffMs / 60000);
   const diffHours = Math.floor(diffMs / 3600000);
-  const diffDays = Math.floor(diffMs / 86400000);
+  const diffDays = localCalendarDaysAgo(then, now); // calendar days past the first 24 h
   if (diffMins < 1) return t("notifications.justNow");
-  if (diffMins < 60) return `${diffMins}m`;
-  if (diffHours < 24) return `${diffHours}h`;
+  // Units come from the catalog ("5m" / "hace 5 min"), not hardcoded English letters (R2-J-14).
+  if (diffMins < 60) return t("feed.minutesShort", { count: diffMins });
+  if (diffHours < 24) return t("feed.hoursShort", { count: diffHours });
   if (diffDays === 1) return t("notifications.yesterday");
-  if (diffDays < 7) return `${diffDays}d`;
+  if (diffDays < 7) return t("feed.daysShort", { count: diffDays });
   return formatLocalDate(then, { day: "numeric", month: "numeric", year: "numeric" });
 }
 
@@ -43,7 +45,7 @@ export default function ProviderMessagesScreen() {
   const { t } = useTranslation();
   const insets = useSafeAreaInsets();
   const router = useRouter();
-  const { data: threads, isLoading, refetch } = useMyThreads();
+  const { data: threads, isLoading, isError, refetch } = useMyThreads();
   const list = threads ?? [];
 
   const openThread = (thread) => {
@@ -86,6 +88,12 @@ export default function ProviderMessagesScreen() {
       {isLoading ? (
         <View style={{ flex: 1, justifyContent: "center", alignItems: "center" }}>
           <ActivityIndicator color={COLORS.coral} />
+        </View>
+      ) : isError && list.length === 0 ? (
+        // A failed load is an error + Try again, not "No conversations yet" (that empty state is
+        // not scrollable, so it could not even be pulled to refresh).
+        <View style={{ flex: 1, justifyContent: "center" }}>
+          <ErrorState testID="provider-messages-error" onRetry={() => refetch()} />
         </View>
       ) : list.length === 0 ? (
         <View

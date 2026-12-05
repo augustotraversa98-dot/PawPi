@@ -201,6 +201,7 @@ export default function FeedingCountdownCard({
         <View style={{ gap: 10 }}>
           {/* Primary: Log as usual */}
           <TouchableOpacity
+            accessibilityRole="button"
             onPress={handleLogAsUsual}
             disabled={quickLogMutation.isPending}
             style={{
@@ -220,13 +221,14 @@ export default function FeedingCountdownCard({
             }}
           >
             <CheckCircle size={18} color="#FFF" />
-            <Text style={{ fontSize: 15, fontWeight: "800", color: "#FFF" }}>
+            <Text style={{ flexShrink: 1, fontSize: 15, fontWeight: "800", color: "#FFF" }}>
               {quickLogMutation.isPending ? t("health.feeding.logging") : t("health.feeding.logAsUsual")}
             </Text>
           </TouchableOpacity>
 
           {/* Secondary: Something was off */}
           <TouchableOpacity
+            accessibilityRole="button"
             onPress={handleSomethingWasOff}
             style={{
               backgroundColor: C.sand,
@@ -250,6 +252,7 @@ export default function FeedingCountdownCard({
 
           {/* Tertiary: Snooze */}
           <TouchableOpacity
+            accessibilityRole="button"
             onPress={() => onSnooze(reminder)}
             style={{
               backgroundColor: C.sand,

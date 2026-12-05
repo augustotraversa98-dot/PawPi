@@ -11,9 +11,12 @@ import { render, fireEvent } from "@testing-library/react-native";
 let mockMessages;
 const mockSend = jest.fn();
 
+const DEFAULT_PARAMS = { threadId: "4", providerName: "Veterinaria Central", ownerUserId: "7" };
+let mockPCParams = DEFAULT_PARAMS;
+const mockRouter = { back: jest.fn(), push: jest.fn(), replace: jest.fn(), canGoBack: jest.fn(() => true) };
 jest.mock("expo-router", () => ({
-  useRouter: () => ({ back: jest.fn(), push: jest.fn() }),
-  useLocalSearchParams: () => ({ threadId: "4", providerName: "Veterinaria Central", ownerUserId: "7" }),
+  useRouter: () => mockRouter,
+  useLocalSearchParams: () => mockPCParams,
 }));
 jest.mock("expo-image", () => {
   const { View } = require("react-native");
@@ -38,6 +41,10 @@ import ProviderChatScreen from "./provider-chat";
 
 const originalOS = Platform.OS;
 beforeEach(() => {
+  mockPCParams = DEFAULT_PARAMS;
+  mockRouter.back.mockClear();
+  mockRouter.replace.mockClear();
+  mockRouter.canGoBack.mockImplementation(() => true);
   mockSend.mockReset();
   mockMessages = { data: [], isLoading: false };
 });
@@ -81,4 +88,37 @@ test("(es) attach and send buttons are labelled buttons", () => {
   const { getByRole } = render(<ProviderChatScreen />);
   expect(getByRole("button", { name: "Adjuntar una foto" })).toBeTruthy();
   expect(getByRole("button", { name: "Enviar" })).toBeTruthy();
+});
+
+// R4-2-06/07: opened from outside the normal flow (link, notification, stale id).
+describe("R4-2 provider chat opened from outside", () => {
+  test("a thread that cannot be read shows an error with Try again, not 'say hello'", () => {
+    const refetch = jest.fn();
+    mockMessages = { data: undefined, isLoading: false, isError: true, refetch };
+    const { getByTestId, queryByText } = render(<ProviderChatScreen />);
+    expect(getByTestId("provider-chat-load-error")).toBeTruthy();
+    expect(queryByText(/say hello/i)).toBeNull();
+    fireEvent.press(getByTestId("provider-chat-retry"));
+    expect(refetch).toHaveBeenCalled();
+  });
+
+  test("no thread id: an error without a retry", () => {
+    mockPCParams = { providerName: "Vet" };
+    const { getByTestId, queryByTestId } = render(<ProviderChatScreen />);
+    expect(getByTestId("provider-chat-load-error")).toBeTruthy();
+    expect(queryByTestId("provider-chat-retry")).toBeNull();
+  });
+
+  test("Back with no history opens the owner's provider messages (or the business inbox in business mode)", () => {
+    mockRouter.canGoBack.mockImplementation(() => false);
+    const { getByTestId, unmount } = render(<ProviderChatScreen />);
+    fireEvent.press(getByTestId("provider-chat-back"));
+    expect(mockRouter.replace).toHaveBeenCalledWith("/provider-messages");
+    unmount();
+    mockPCParams = { ...DEFAULT_PARAMS, meUserId: "3" };
+    const second = render(<ProviderChatScreen />);
+    fireEvent.press(second.getByTestId("provider-chat-back"));
+    expect(mockRouter.replace).toHaveBeenCalledWith("/business/messages");
+    expect(mockRouter.back).not.toHaveBeenCalled();
+  });
 });

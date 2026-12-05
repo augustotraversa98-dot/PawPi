@@ -16,7 +16,7 @@ import { useDebouncedValue } from "@/hooks/useSearch";
 import { reverseGeocode, forwardGeocode } from "@/utils/geocoding";
 import { mapsAvailable } from "@/utils/mapsAvailable";
 import { resolveLocation } from "@/utils/resolveLocation";
-import { alertPermissionDenied } from "@/utils/permissionAlert";
+import { requestLocationWithRationale } from "@/utils/permissionAlert";
 
 const C = {
   card: COLORS.card, // brand tokens (were off-palette near-duplicates)
@@ -186,13 +186,10 @@ export default function MapLocationPicker({
   const useMyLocation = async () => {
     try {
       setLocating(true);
-      const { status } = await Location.requestForegroundPermissionsAsync();
-      if (status !== "granted") {
-        // A tap that silently does nothing reads as a broken button; on Android a twice-refused
-        // permission never shows the system dialog again, so Settings is the only way back.
-        alertPermissionDenied(t, t("common.locationOffTitle"), t("common.locationOffBody"));
-        return;
-      }
+      // H-09: explain why before the system dialog. When the dialog can no longer appear (Android,
+      // refused twice) the helper offers Settings instead, so the tap never silently does nothing.
+      const status = await requestLocationWithRationale(Location, t, { explainBlocked: true });
+      if (status !== "granted") return;
       const pos = await Location.getCurrentPositionAsync({});
       const lat = pos?.coords?.latitude;
       const lng = pos?.coords?.longitude;
@@ -233,6 +230,7 @@ export default function MapLocationPicker({
             }}
           >
             <TextInput
+              accessibilityLabel={t("map.addressPlaceholder")}
               testID={`${testID}-address`}
               value={address}
               onChangeText={handleAddressChangeText}

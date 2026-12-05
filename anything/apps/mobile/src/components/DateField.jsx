@@ -136,6 +136,9 @@ export default function DateField({
           style={[
             TYPE.body,
             {
+              // Long Spanish dates / large font scale wrap instead of pushing the icon off the field.
+              flexShrink: 1,
+              marginRight: SPACING.sm,
               color: display ? C.warmBrown : C.mutedBrown,
             },
             textStyle,

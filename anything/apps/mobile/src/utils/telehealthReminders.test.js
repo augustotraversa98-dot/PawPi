@@ -13,6 +13,9 @@ import {
   getScheduledNotifications,
 } from "./notifications";
 
+const mockI18n = { current: undefined };
+jest.mock("react-i18next", () => ({ getI18n: () => mockI18n.current }));
+
 jest.mock("./notifications", () => ({
   scheduleReminderNotification: jest.fn(),
   cancelNotification: jest.fn(),
@@ -99,6 +102,26 @@ describe("buildTelehealthReminder", () => {
     expect(reminder.description).toContain("Dr. Jane");
     expect(reminder.nextTriggerAt).toBe(triggerAt.toISOString());
     expect(reminder.timeSensitive).toBe(true);
+  });
+
+  // R3-4: the push title/body were fixed English for Spanish users.
+  it("writes the notification in the app language", () => {
+    const es = require("@/i18n/testMock").makeReactI18nextMock("es").useTranslation();
+    mockI18n.current = { language: "es", t: es.t };
+    try {
+      const withVet = buildTelehealthReminder(BOOKING, new Date(2026, 7, 1, 10, 10));
+      expect(withVet.title).toBe("Tu videoconsulta empieza pronto");
+      expect(withVet.description).toBe(`Tu videoconsulta con Dr. Jane empieza en ${TELEHEALTH_REMINDER_LEAD_MINUTES} minutos`);
+      const noVet = buildTelehealthReminder({ ...BOOKING, provider_name: null }, new Date(2026, 7, 1, 10, 10));
+      expect(noVet.description).toBe(`Tu videoconsulta empieza en ${TELEHEALTH_REMINDER_LEAD_MINUTES} minutos`);
+    } finally {
+      mockI18n.current = undefined;
+    }
+  });
+
+  it("falls back to English when i18n is not initialised", () => {
+    const r = buildTelehealthReminder(BOOKING, new Date(2026, 7, 1, 10, 10));
+    expect(r.title).toBe("Video consult starting soon");
   });
 });
 

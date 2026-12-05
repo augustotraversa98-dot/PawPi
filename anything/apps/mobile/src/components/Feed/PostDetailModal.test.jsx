@@ -280,3 +280,27 @@ test("paw/bark counts go through the plural i18n keys, not hardcoded English", (
   expect(getByText("1 paw")).toBeTruthy();
   expect(getByText("3 barks")).toBeTruthy();
 });
+
+// R4-1-03: the owner line goes through memberDisplayName — a blank name shows no "by" line at all.
+test("a blank owner name shows no dangling 'by' line", () => {
+  const { queryByText } = render(<PostDetailModal visible post={{ ...post, username: "   " }} />);
+  expect(queryByText(/by\s/)).toBeNull();
+});
+
+test("the server's 'Former member' goes through the translated label", () => {
+  const { getByText } = render(<PostDetailModal visible post={{ ...post, username: "former member" }} />);
+  expect(getByText(/by Former member/)).toBeTruthy();
+});
+
+// QA night 2026-12-05 (Android): a moment opened from the dog-profile grid read "by Alex Rivera ·" with nothing after
+// the dot (that API sent no created_at). The byline joins only the parts it has.
+test("byline: owner and time joined by a dot; no dangling dot when the time is missing", () => {
+  const created_at = new Date(Date.now() - 2 * 3600000).toISOString();
+  const withTime = render(<PostDetailModal visible post={{ ...post, username: "Alex Rivera", created_at }} />);
+  expect(withTime.getByText(/^by Alex Rivera · 2h/)).toBeTruthy();
+  withTime.unmount();
+
+  const noTime = render(<PostDetailModal visible post={{ ...post, username: "Alex Rivera" }} />);
+  expect(noTime.getByText("by Alex Rivera")).toBeTruthy();
+  expect(noTime.queryByText(/·\s*$/)).toBeNull();
+});

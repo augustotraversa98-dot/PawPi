@@ -78,6 +78,7 @@ function ServicesScreenContent() {
                   style={[
                     TYPE.subhead,
                     {
+                      flexShrink: 1,
                       fontWeight: "800",
                       color: active ? COLORS.warmBrown : COLORS.mutedBrown,
                     },

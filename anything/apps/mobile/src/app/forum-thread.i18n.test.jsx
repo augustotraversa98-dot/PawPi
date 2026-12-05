@@ -65,3 +65,30 @@ test("(es) the comment submit button is announced as 'Enviar'", () => {
   expect(btn.props.accessibilityRole).toBe("button");
   expect(btn.props.accessibilityLabel).toBe("Enviar");
 });
+
+// R2-G-23 (night 7): a failed load read "no longer available"; it now offers Retry. Only a 404 says gone.
+test.each([
+  ["es", "Algo salió mal. Intentá de nuevo."],
+  ["en", "Something went wrong. Please try again."],
+])("(%s) a failed load shows an error with Retry, not 'no longer available'", (lang) => {
+  mockLang.current = lang;
+  const refetch = jest.fn();
+  const err = Object.assign(new Error("Failed to load thread"), { status: 500 });
+  mockData = { data: undefined, isLoading: false, isError: true, error: err, refetch };
+  const s = render(<ForumThreadScreen />);
+  const cat = require(`@/i18n/locales/${lang}.json`);
+  expect(s.getByText(cat.common.somethingWrong)).toBeTruthy();
+  expect(s.queryByText(cat.forum.threadNotAvailable)).toBeNull();
+  require("@testing-library/react-native").fireEvent.press(s.getByTestId("thread-load-error-retry"));
+  expect(refetch).toHaveBeenCalled();
+});
+
+test("a 404 still says the thread is no longer available", () => {
+  mockLang.current = "es";
+  const err = Object.assign(new Error("Failed to load thread"), { status: 404 });
+  mockData = { data: undefined, isLoading: false, isError: true, error: err, refetch: jest.fn() };
+  const s = render(<ForumThreadScreen />);
+  const es = require("@/i18n/locales/es.json");
+  expect(s.getByText(es.forum.threadNotAvailable)).toBeTruthy();
+  expect(s.queryByTestId("thread-load-error")).toBeNull();
+});

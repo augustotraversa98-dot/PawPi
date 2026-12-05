@@ -505,6 +505,7 @@ function NotificationToggles() {
               ].map(({ field, label }) => (
                 <View key={field} style={{ flex: 1, flexDirection: "row", alignItems: "center", justifyContent: "space-between", backgroundColor: C.sand, borderRadius: 12, borderWidth: 1, borderColor: C.peach, paddingHorizontal: 10, paddingVertical: 8 }}>
                   <TouchableOpacity
+                    accessibilityRole="button"
                     testID={`quiet-${field}-dec`}
                     accessibilityLabel={`${label} -1`}
                     onPress={() => stepHour(field, -1)}
@@ -519,6 +520,7 @@ function NotificationToggles() {
                     </Text>
                   </View>
                   <TouchableOpacity
+                    accessibilityRole="button"
                     testID={`quiet-${field}-inc`}
                     accessibilityLabel={`${label} +1`}
                     onPress={() => stepHour(field, 1)}
@@ -858,13 +860,17 @@ export default function AppSettings({ mode = "petOwner" }) {
       </Text>
       {isSwitch ? (
         <Switch
+          accessibilityLabel={label}
           value={value}
           onValueChange={onValueChange}
           trackColor={{ false: C.peach, true: C.coral }}
           thumbColor="#FFF"
         />
       ) : (
-        <Text style={{ color: C.mutedBrown, fontSize: 13, fontWeight: "600" }}>
+        <Text
+          numberOfLines={2}
+          style={{ flexShrink: 1, maxWidth: "50%", textAlign: "right", color: C.mutedBrown, fontSize: 13, fontWeight: "600" }}
+        >
           {value}
         </Text>
       )}
@@ -1091,7 +1097,8 @@ export default function AppSettings({ mode = "petOwner" }) {
           >
             {`PawPi ${formatAppVersion()}`.trim()}
           </Text>
-          <Text style={{ color: C.peach, fontSize: 11 }}>
+          {/* mutedBrown, not peach: peach on cream was close to invisible (QA night N-36). */}
+          <Text testID="settings-made-with" style={{ color: C.mutedBrown, fontSize: 11 }}>
             {t("settings.madeWith")}
           </Text>
         </View>

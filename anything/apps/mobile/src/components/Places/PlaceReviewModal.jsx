@@ -134,6 +134,7 @@ export default function PlaceReviewModal({
       footer={(
         <View style={{ paddingHorizontal: 20 }}>
           <TouchableOpacity
+            accessibilityRole="button"
             testID="place-review-submit"
             onPress={handleSubmit}
             disabled={!canSubmit}
@@ -203,6 +204,7 @@ export default function PlaceReviewModal({
           const active = welcome === lvl.key;
           return (
             <TouchableOpacity
+              accessibilityRole="button"
               key={lvl.key}
               testID={`place-welcome-${lvl.key}`}
               onPress={() => setWelcome(lvl.key)}
@@ -249,6 +251,7 @@ export default function PlaceReviewModal({
           const active = amenities.includes(am.key);
           return (
             <TouchableOpacity
+              accessibilityRole="button"
               key={am.key}
               testID={`place-amenity-${am.key}`}
               onPress={() => toggleAmenity(am.key)}
@@ -282,6 +285,7 @@ export default function PlaceReviewModal({
       </View>
 
       <TextInput
+        accessibilityLabel={t("placeReviews.commentPlaceholder")}
         testID="place-review-comment"
         value={comment}
         onChangeText={setComment}

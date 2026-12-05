@@ -2,6 +2,7 @@ import { ROUTINE_TYPES, ROUTINE_FREQUENCY } from "@/data/routinesData";
 import { REMINDER_STATUS } from "@/data/remindersData";
 import { formatDisplayDate } from "@/utils/canonicalDateTime";
 import { normalizeRoutineShape } from "@/utils/routineShape";
+import { displayMealName } from "@/utils/mealNames";
 import {
   gt,
   actionLabel,
@@ -237,6 +238,8 @@ function generateFeedingReminders(
     const [hours, minutes] = meal.time.split(":");
     const frequency = meal.frequency || ROUTINE_FREQUENCY.DAILY;
 
+    // Stock names are stored in English ("Breakfast"): shown in the app language (R3-5-05).
+    const mealName = displayMealName(meal.name);
     const pushMeal = (scheduledTime, id) => {
       reminders.push({
         id,
@@ -244,12 +247,12 @@ function generateFeedingReminders(
         mealId: mealId,
         petId: routine.petId,
         type: "feeding",
-        title: meal.name || gt("generatedUi.meal.defaultTitle", "Meal"),
+        title: mealName || gt("generatedUi.meal.defaultTitle", "Meal"),
         description:
           meal.notes ||
           gt("generatedUi.timeFor", "Time for {{name}}", {
             name: (
-              meal.name || gt("generatedUi.meal.defaultName", "meal")
+              mealName || gt("generatedUi.meal.defaultName", "meal")
             ).toLowerCase(),
           }),
         scheduledAt: scheduledTime.toISOString(),
@@ -364,15 +367,17 @@ function generateWalkReminders(
     const [hours, minutes] = walk.time.split(":");
     const frequency = walk.frequency || ROUTINE_FREQUENCY.DAILY;
 
+    // A walk saved without a name (or with only spaces) still gets a readable reminder.
+    const walkName = String(walk.name ?? "").trim() || gt("walkRoutine.walkName", "Walk");
     const pushWalk = (scheduledTime, id) => {
       reminders.push({
         id,
         routineId: routine.id,
         petId: routine.petId,
         type: "walk",
-        title: walk.name,
+        title: walkName,
         description: gt("generatedUi.timeFor", "Time for {{name}}", {
-          name: walk.name.toLowerCase(),
+          name: walkName.toLowerCase(),
         }),
         scheduledAt: scheduledTime.toISOString(),
         nextTriggerAt: scheduledTime.toISOString(),
@@ -385,7 +390,7 @@ function generateWalkReminders(
         primaryAction,
         // Walk-specific data for countdown card and start walk flow
         relatedWalk: {
-          name: walk.name,
+          name: walkName,
           durationMinutes: walk.durationMinutes || 30,
           pace: walk.pace || "normal",
           notes: walk.notes || "",

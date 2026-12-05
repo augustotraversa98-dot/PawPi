@@ -236,7 +236,11 @@ export default function PhotoCheckModal({ visible, onClose, onSave, onSelectArea
         </View>
 
         {/* Content */}
-        <KeyboardAwareScrollView inPageSheet style={{ flex: 1 }}>
+        <KeyboardAwareScrollView
+          inPageSheet
+          style={{ flex: 1 }}
+          contentContainerStyle={{ paddingBottom: insets.bottom }}
+        >
           {step === "select" && (
             <View style={{ padding: 16 }}>
               <Text
@@ -264,6 +268,7 @@ export default function PhotoCheckModal({ visible, onClose, onSave, onSelectArea
               <View style={{ gap: 12 }}>
                 {BODY_AREAS.map((area) => (
                   <TouchableOpacity
+                    accessibilityRole="button"
                     key={area.id}
                     onPress={() => handleAreaSelect(area)}
                     style={{
@@ -377,6 +382,7 @@ export default function PhotoCheckModal({ visible, onClose, onSave, onSelectArea
 
               {/* Photo Options */}
               <TouchableOpacity
+                accessibilityRole="button"
                 onPress={handleTakePhoto}
                 style={{
                   backgroundColor: C.coral,
@@ -417,6 +423,7 @@ export default function PhotoCheckModal({ visible, onClose, onSave, onSelectArea
               </TouchableOpacity>
 
               <TouchableOpacity
+                accessibilityRole="button"
                 onPress={handleChooseFromGallery}
                 style={{
                   backgroundColor: C.card,
@@ -443,6 +450,7 @@ export default function PhotoCheckModal({ visible, onClose, onSave, onSelectArea
                 </View>
                 <Text
                   style={{
+                    flexShrink: 1,
                     fontSize: 16,
                     fontWeight: "700",
                     color: C.warmBrown,
@@ -490,6 +498,7 @@ export default function PhotoCheckModal({ visible, onClose, onSave, onSelectArea
                 {t("healthUi.photoCheckModal.optionalNotes")}
               </Text>
               <TextInput
+                accessibilityLabel={t("healthUi.photoCheckModal.optionalNotes")}
                 value={notes}
                 onChangeText={setNotes}
                 placeholder={t("health.photoCheck.notesModalPlaceholder")}
@@ -512,6 +521,7 @@ export default function PhotoCheckModal({ visible, onClose, onSave, onSelectArea
 
               {/* Save Button */}
               <TouchableOpacity
+                accessibilityRole="button"
                 onPress={handleSave}
                 style={{
                   backgroundColor: C.coral,
@@ -531,6 +541,7 @@ export default function PhotoCheckModal({ visible, onClose, onSave, onSelectArea
                 <Check size={20} color="#FFF" />
                 <Text
                   style={{
+                    flexShrink: 1,
                     fontSize: 16,
                     fontWeight: "800",
                     color: "#FFF",

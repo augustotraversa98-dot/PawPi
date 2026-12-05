@@ -15,6 +15,10 @@ import { useCurrentPet } from "@/hooks/usePetProfile";
 import { useQueryClient } from "@tanstack/react-query";
 import { invalidateHealthGraph } from "@/hooks/useHealthReinforcement";
 import { useTranslation } from "react-i18next";
+import { trackerOptionLabel } from "@/utils/trackerOptionLabel";
+import useCloseTimer from "@/hooks/useCloseTimer";
+import useFormBaseline from "@/hooks/useFormBaseline";
+import useDiscardGuard from "@/hooks/useDiscardGuard";
 
 const C = {
   cream: COLORS.cream,
@@ -30,6 +34,7 @@ const C = {
 
 export default function PeeTrackerModal({ visible, onClose }) {
   const { t } = useTranslation();
+  const closeTimer = useCloseTimer(visible);
   const insets = useSafeAreaInsets();
   const { data: currentPet } = useCurrentPet();
   const queryClient = useQueryClient();
@@ -153,7 +158,7 @@ export default function PeeTrackerModal({ visible, onClose }) {
 
     if (success) {
       setShowConfirmation(true);
-      setTimeout(() => {
+      closeTimer.schedule(() => {
         resetForm();
         onClose();
       }, 1500);
@@ -182,7 +187,7 @@ export default function PeeTrackerModal({ visible, onClose }) {
         setShowWarning(true);
       } else {
         setShowConfirmation(true);
-        setTimeout(() => {
+        closeTimer.schedule(() => {
           resetForm();
           onClose();
         }, 1500);
@@ -193,23 +198,35 @@ export default function PeeTrackerModal({ visible, onClose }) {
   const handleWarningAcknowledge = () => {
     setShowConfirmation(true);
     setShowWarning(false);
-    setTimeout(() => {
+    closeTimer.schedule(() => {
       resetForm();
       onClose();
     }, 1500);
   };
 
   const handleClose = () => {
+    closeTimer.clear();
     resetForm();
     onClose();
   };
+  // Android Back / X with typed details asks before throwing them away (R2-C-16); after the save
+  // ("Saved!" / the warning) there is nothing to lose.
+  const fieldsDirty = useFormBaseline(
+    { volume, color, accident, difficulty, pain, blood, increasedThirst, notes },
+    { visible },
+  );
+  const requestClose = useDiscardGuard({
+    isDirty: () => !showConfirmation && !showWarning && fieldsDirty(),
+    onClose: handleClose,
+    busy: isSaving,
+  });
 
   return (
     <Modal
       visible={visible}
       animationType="slide"
       presentationStyle="pageSheet"
-      onRequestClose={handleClose}
+      onRequestClose={requestClose}
     >
       <View style={{ flex: 1 }}>
         <View
@@ -233,7 +250,7 @@ export default function PeeTrackerModal({ visible, onClose }) {
               {t("trackers.pee.title")}
             </Text>
             <TouchableOpacity accessibilityLabel={t("common.close")} accessibilityRole="button" hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
-              onPress={handleClose}
+              onPress={requestClose}
               style={{
                 width: 32,
                 height: 32,
@@ -375,6 +392,7 @@ export default function PeeTrackerModal({ visible, onClose }) {
                 </View>
 
                 <TouchableOpacity
+                  accessibilityRole="button"
                   onPress={handleWarningAcknowledge}
                   style={{
                     backgroundColor: warningIsUrgent ? "#FF5733" : C.coral,
@@ -421,6 +439,7 @@ export default function PeeTrackerModal({ visible, onClose }) {
                 </Text>
 
                 <TouchableOpacity
+                  accessibilityRole="button"
                   onPress={handleQuickLog}
                   disabled={isSaving}
                   style={{
@@ -458,6 +477,7 @@ export default function PeeTrackerModal({ visible, onClose }) {
                 </TouchableOpacity>
 
                 <TouchableOpacity
+                  accessibilityRole="button"
                   onPress={() => setStep("detailedForm")}
                   style={{
                     backgroundColor: C.card,
@@ -520,6 +540,7 @@ export default function PeeTrackerModal({ visible, onClose }) {
                   <View style={{ flexDirection: "row", gap: 8 }}>
                     {["small", "normal", "large"].map((v) => (
                       <TouchableOpacity
+                        accessibilityRole="button"
                         key={v}
                         onPress={() => setVolume(v)}
                         style={{
@@ -537,10 +558,9 @@ export default function PeeTrackerModal({ visible, onClose }) {
                             fontSize: 13,
                             fontWeight: volume === v ? "700" : "600",
                             color: volume === v ? "#FFF" : C.warmBrown,
-                            textTransform: "capitalize",
                           }}
                         >
-                          {v}
+                          {trackerOptionLabel(t, "pee.volumeOptions", v)}
                         </Text>
                       </TouchableOpacity>
                     ))}
@@ -565,6 +585,7 @@ export default function PeeTrackerModal({ visible, onClose }) {
                     {["pale", "yellow", "dark", "red/pink", "other"].map(
                       (c) => (
                         <TouchableOpacity
+                          accessibilityRole="button"
                           key={c}
                           onPress={() => setColor(c)}
                           style={{
@@ -581,10 +602,9 @@ export default function PeeTrackerModal({ visible, onClose }) {
                               fontSize: 13,
                               fontWeight: color === c ? "700" : "600",
                               color: color === c ? "#FFF" : C.warmBrown,
-                              textTransform: "capitalize",
                             }}
                           >
-                            {c}
+                            {trackerOptionLabel(t, "pee.colorOptions", c)}
                           </Text>
                         </TouchableOpacity>
                       ),
@@ -606,6 +626,7 @@ export default function PeeTrackerModal({ visible, onClose }) {
                   </Text>
                   <View style={{ flexDirection: "row", gap: 8 }}>
                     <TouchableOpacity
+                      accessibilityRole="button"
                       onPress={() => setAccident(false)}
                       style={{
                         flex: 1,
@@ -628,6 +649,7 @@ export default function PeeTrackerModal({ visible, onClose }) {
                       </Text>
                     </TouchableOpacity>
                     <TouchableOpacity
+                      accessibilityRole="button"
                       onPress={() => setAccident(true)}
                       style={{
                         flex: 1,
@@ -666,6 +688,7 @@ export default function PeeTrackerModal({ visible, onClose }) {
                   </Text>
                   <View style={{ flexDirection: "row", gap: 8 }}>
                     <TouchableOpacity
+                      accessibilityRole="button"
                       onPress={() => setDifficulty(false)}
                       style={{
                         flex: 1,
@@ -688,6 +711,7 @@ export default function PeeTrackerModal({ visible, onClose }) {
                       </Text>
                     </TouchableOpacity>
                     <TouchableOpacity
+                      accessibilityRole="button"
                       onPress={() => setDifficulty(true)}
                       style={{
                         flex: 1,
@@ -726,6 +750,7 @@ export default function PeeTrackerModal({ visible, onClose }) {
                   </Text>
                   <View style={{ flexDirection: "row", gap: 8 }}>
                     <TouchableOpacity
+                      accessibilityRole="button"
                       onPress={() => setPain(false)}
                       style={{
                         flex: 1,
@@ -748,6 +773,7 @@ export default function PeeTrackerModal({ visible, onClose }) {
                       </Text>
                     </TouchableOpacity>
                     <TouchableOpacity
+                      accessibilityRole="button"
                       onPress={() => setPain(true)}
                       style={{
                         flex: 1,
@@ -786,6 +812,7 @@ export default function PeeTrackerModal({ visible, onClose }) {
                   </Text>
                   <View style={{ flexDirection: "row", gap: 8 }}>
                     <TouchableOpacity
+                      accessibilityRole="button"
                       onPress={() => setBlood(false)}
                       style={{
                         flex: 1,
@@ -808,6 +835,7 @@ export default function PeeTrackerModal({ visible, onClose }) {
                       </Text>
                     </TouchableOpacity>
                     <TouchableOpacity
+                      accessibilityRole="button"
                       onPress={() => setBlood(true)}
                       style={{
                         flex: 1,
@@ -846,6 +874,7 @@ export default function PeeTrackerModal({ visible, onClose }) {
                   </Text>
                   <View style={{ flexDirection: "row", gap: 8 }}>
                     <TouchableOpacity
+                      accessibilityRole="button"
                       onPress={() => setIncreasedThirst(false)}
                       style={{
                         flex: 1,
@@ -868,6 +897,7 @@ export default function PeeTrackerModal({ visible, onClose }) {
                       </Text>
                     </TouchableOpacity>
                     <TouchableOpacity
+                      accessibilityRole="button"
                       onPress={() => setIncreasedThirst(true)}
                       style={{
                         flex: 1,
@@ -905,6 +935,7 @@ export default function PeeTrackerModal({ visible, onClose }) {
                     {t("trackers.pee.notesLabel")}
                   </Text>
                   <TextInput
+                    accessibilityLabel={t("trackers.pee.notesLabel")}
                     value={notes}
                     onChangeText={setNotes}
                     placeholder={t("trackers.anythingDifferentPlaceholder")}
@@ -927,6 +958,7 @@ export default function PeeTrackerModal({ visible, onClose }) {
 
                 {/* Submit */}
                 <TouchableOpacity
+                  accessibilityRole="button"
                   onPress={handleDetailedSubmit}
                   disabled={isSaving}
                   style={{
@@ -950,6 +982,7 @@ export default function PeeTrackerModal({ visible, onClose }) {
                 </TouchableOpacity>
 
                 <TouchableOpacity
+                  accessibilityRole="button"
                   onPress={() => setStep("quickChoice")}
                   style={{ alignItems: "center", paddingVertical: 8 }}
                 >

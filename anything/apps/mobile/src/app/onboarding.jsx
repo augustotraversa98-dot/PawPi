@@ -15,8 +15,8 @@ import { Image } from "expo-image";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useRouter } from "expo-router";
 import { defaultWeightUnit } from "@/utils/weightUnit";
-import { parseWeight } from "@/utils/decimal";
-import { hasInvalidAge } from "@/utils/petAgeForm";
+import { parseWeight, parseWholeNumber } from "@/utils/decimal";
+import { AGE_MAX_YEARS, hasInvalidAge } from "@/utils/petAgeForm";
 import { ChevronLeft, Check } from "lucide-react-native";
 import { useTranslation } from "react-i18next";
 import AsyncStorage from "@react-native-async-storage/async-storage";
@@ -30,7 +30,7 @@ import { formatPetAge, getDisplayAgeParts } from "@/utils/petAge";
 import useUser from "@/utils/auth/useUser";
 import useUpload from "@/utils/useUpload";
 import { useQueryClient } from "@tanstack/react-query";
-import { getLocalPostDateString } from "@/utils/dateUtils";
+import { getLocalPostDateString, normalizePostDate } from "@/utils/dateUtils";
 import { friendlyErrorMessage } from "@/utils/appAlert";
 import { postOnboardingWelcome } from "@/utils/onboardingWelcome";
 import useHandleAvailability, { canSaveHandle } from "@/hooks/useHandleAvailability";
@@ -170,8 +170,10 @@ function enteredWeight(formData) {
 // check passes and the profile checklist item completes. "" years + "" months
 // (birthday-only path) stays null and lets `birthday` satisfy the age signal.
 export function computeAgeYears(formData) {
-  if (formData.ageYears !== "") return parseInt(formData.ageYears, 10);
-  if (formData.ageMonths !== "") return 0;
+  // " " counts as blank (parseInt(" ") is NaN, sent as null).
+  const years = parseWholeNumber(formData.ageYears).value;
+  if (years !== undefined) return years;
+  if (parseWholeNumber(formData.ageMonths).value !== undefined) return 0;
   return null;
 }
 
@@ -195,7 +197,7 @@ export function ageFieldsForNewPet(formData) {
   return {
     birthday: null,
     age_years: computeAgeYears(formData),
-    age_months: formData.ageMonths ? parseInt(formData.ageMonths, 10) : null,
+    age_months: parseWholeNumber(formData.ageMonths).value ?? null,
   };
 }
 
@@ -553,7 +555,7 @@ function OnboardingScreen() {
           const checkData = await checkResponse.json();
           const existingDailyPost = checkData.posts?.find(
             (p) =>
-              p.pet_id === pet.id && p.is_daily_update && p.post_date === today,
+              p.pet_id === pet.id && p.is_daily_update && normalizePostDate(p.post_date) === today,
           );
 
           if (existingDailyPost) {
@@ -765,7 +767,7 @@ function OnboardingScreen() {
         return t("onboarding.validation.breed");
       case 3:
         return hasInvalidAge({ ...formData, birthdayUnknown: true })
-          ? t("common.wholeNumber")
+          ? t("common.invalidAge", { max: AGE_MAX_YEARS })
           : t("onboarding.validation.age");
       case 4:
         return t("onboarding.validation.gender");
@@ -809,6 +811,7 @@ function OnboardingScreen() {
       {currentStep === 8 ? (
         // Review step - show "Create Profile" button
         <PressableScale
+          accessibilityRole="button"
           trackId="onboarding_done"
           onPress={handleComplete}
           disabled={isSubmitting}
@@ -830,7 +833,7 @@ function OnboardingScreen() {
             <>
               <Text style={[TYPE.headline, { color: "#FFF" }]}>
                 {t("onboarding.createProfile", {
-                  name: formData.name || t("onboarding.yourDog"),
+                  name: formData.name.trim() || t("onboarding.yourDog"),
                 })}
               </Text>
               <Check size={22} color="#FFF" />
@@ -859,6 +862,7 @@ function OnboardingScreen() {
 
           {/* Next button */}
           <PressableScale
+            accessibilityRole="button"
             testID="onboarding-next"
             onPress={nextStep}
             disabled={!canGoNext()}
@@ -888,6 +892,7 @@ function OnboardingScreen() {
           {/* Skip button for optional steps */}
           {isOptionalStep && (
             <TouchableOpacity
+              accessibilityRole="button"
               onPress={() => {
                 trackTap("onboarding_skip");
                 skipStep();
@@ -1074,7 +1079,7 @@ const StepHandle = ({
   onSubmit,
 }) => {
   const { t } = useTranslation();
-  const dogName = formData.name || t("onboarding.yourDog");
+  const dogName = formData.name.trim() || t("onboarding.yourDog");
 
   return (
     <View style={{ flex: 1, paddingTop: SPACING.xs }}>
@@ -1124,6 +1129,7 @@ const StepHandle = ({
                     style={[
                       TYPE.callout,
                       {
+                        flexShrink: 1,
                         fontWeight: "600",
                         color: selected ? "#FFF" : COLORS.warmBrown,
                       },
@@ -1191,7 +1197,7 @@ const StepHandle = ({
 // Step 3: Breed (Optional)
 const StepBreed = ({ formData, setFormData }) => {
   const { t } = useTranslation();
-  const dogName = formData.name || t("onboarding.yourDog");
+  const dogName = formData.name.trim() || t("onboarding.yourDog");
 
   return (
     <View style={{ flex: 1, paddingTop: SPACING.xs }}>
@@ -1218,7 +1224,7 @@ const StepBreed = ({ formData, setFormData }) => {
 // Step 4: Age (Required): the birth date, or an estimated age.
 const StepAge = ({ formData, setFormData }) => {
   const { t } = useTranslation();
-  const dogName = formData.name || t("onboarding.yourDog");
+  const dogName = formData.name.trim() || t("onboarding.yourDog");
   const set = (patch) => setFormData((prev) => ({ ...prev, ...patch }));
 
   return (
@@ -1264,7 +1270,7 @@ const StepAge = ({ formData, setFormData }) => {
 // Step 5: Gender (Optional)
 const StepGender = ({ formData, setFormData }) => {
   const { t } = useTranslation();
-  const dogName = formData.name || t("onboarding.yourDog");
+  const dogName = formData.name.trim() || t("onboarding.yourDog");
 
   // Gender must be a real value — the "Set up your dog's profile" checklist
   // excludes "unknown", so onboarding offers only the GENDER_VALUES the gate
@@ -1341,7 +1347,7 @@ const StepGender = ({ formData, setFormData }) => {
 // Step 6: Weight (Optional)
 const StepWeight = ({ formData, setFormData }) => {
   const { t } = useTranslation();
-  const dogName = formData.name || t("onboarding.yourDog");
+  const dogName = formData.name.trim() || t("onboarding.yourDog");
   const inputRef = useRef(null);
 
   // Ticket 2.63: no auto-focus — the field is tappable; the keyboard opens on tap.
@@ -1355,6 +1361,7 @@ const StepWeight = ({ formData, setFormData }) => {
       />
 
       <TextInput
+        accessibilityLabel={t("onboarding.weightTitle", { name: dogName })}
         ref={inputRef}
         testID="onboarding-weight"
         style={[
@@ -1425,7 +1432,7 @@ const StepWeight = ({ formData, setFormData }) => {
 // Step 7: Adoption date (optional). Separate from the birth date; it never replaces it.
 const StepAdoption = ({ formData, setFormData }) => {
   const { t } = useTranslation();
-  const dogName = formData.name || t("onboarding.yourDog");
+  const dogName = formData.name.trim() || t("onboarding.yourDog");
 
   return (
     <View style={{ flex: 1, paddingTop: SPACING.xs }}>
@@ -1462,7 +1469,7 @@ const StepAdoption = ({ formData, setFormData }) => {
 // Step 8: Notes (Optional)
 const StepNotes = ({ formData, setFormData }) => {
   const { t } = useTranslation();
-  const dogName = formData.name || t("onboarding.yourDog");
+  const dogName = formData.name.trim() || t("onboarding.yourDog");
 
   return (
     <View style={{ flex: 1, paddingTop: SPACING.xs }}>
@@ -1473,6 +1480,7 @@ const StepNotes = ({ formData, setFormData }) => {
       />
 
       <TextInput
+        accessibilityLabel={t("onboarding.notesTitle", { name: dogName })}
         style={[
           TYPE.body,
           {
@@ -1501,7 +1509,7 @@ const StepNotes = ({ formData, setFormData }) => {
 // Step 9: Review
 const StepReview = ({ formData, goToStep }) => {
   const { t } = useTranslation();
-  const dogName = formData.name || t("onboarding.yourDogCap");
+  const dogName = formData.name.trim() || t("onboarding.yourDogCap");
 
   // The age as the profile will show it, with the birth date when it is known.
   const ageFields = ageFieldsForNewPet(formData);
@@ -1637,6 +1645,7 @@ const ReviewRow = ({ label, value, onEdit, multiline }) => {
         style={[
           TYPE.subhead,
           {
+            flexShrink: 1,
             fontWeight: "700",
             color: COLORS.mutedBrown,
             textTransform: "uppercase",
@@ -1679,7 +1688,7 @@ const ReviewRow = ({ label, value, onEdit, multiline }) => {
 const StepSuccess = ({ formData, welcome, goToRoutines, goToFeed }) => {
   const insets = useSafeAreaInsets();
   const { t } = useTranslation();
-  const dogName = formData.name || t("onboarding.yourDogCap");
+  const dogName = formData.name.trim() || t("onboarding.yourDogCap");
   const started = !!welcome?.streak;
 
   return (
@@ -1771,6 +1780,7 @@ const StepSuccess = ({ formData, welcome, goToRoutines, goToFeed }) => {
 
       <View style={{ gap: SPACING.md }}>
         <PressableScale
+          accessibilityRole="button"
           onPress={goToRoutines}
           style={{
             backgroundColor: COLORS.coral,
@@ -1787,6 +1797,7 @@ const StepSuccess = ({ formData, welcome, goToRoutines, goToFeed }) => {
         </PressableScale>
 
         <PressableScale
+          accessibilityRole="button"
           onPress={goToFeed}
           style={{
             backgroundColor: MATERIALS.surfaceSunken,

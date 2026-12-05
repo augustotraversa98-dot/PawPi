@@ -35,7 +35,13 @@ jest.mock("@/hooks/useSearch", () => ({
 import MessagesScreen from "./messages";
 import ProviderMessagesScreen from "./provider-messages";
 
-const hoursAgo = (h) => new Date(Date.now() - h * 3600000).toISOString();
+// Early yesterday: more than 24 h ago AND on the previous calendar day ("Ayer" counts calendar days, R4-3-04).
+const yesterdayEarly = () => {
+  const d = new Date();
+  d.setDate(d.getDate() - 1);
+  d.setHours(0, 0, 1, 0);
+  return d.toISOString();
+};
 
 beforeEach(() => {
   mockDM = { data: [], isLoading: false };
@@ -50,7 +56,7 @@ test("Messages hub: a conversation from yesterday reads 'Ayer', never 'Yesterday
         other_user_id: 9,
         other_name: "Juana Pérez con un nombre muy largo para la pantalla",
         last_message_body: "hola",
-        last_message_at: hoursAgo(30),
+        last_message_at: yesterdayEarly(),
         unread_count: 1,
       },
     ],
@@ -65,7 +71,7 @@ test("Provider messages: 'Recién' and 'Ayer' in Spanish", () => {
   mockBiz = {
     data: [
       { id: 7, provider_name: "Veterinaria", owner_user_id: 5, last_message_body: "ok", last_message_at: new Date().toISOString(), unread_count: 0 },
-      { id: 8, provider_name: "Paseador", owner_user_id: 5, last_message_body: "ok", last_message_at: hoursAgo(30), unread_count: 2 },
+      { id: 8, provider_name: "Paseador", owner_user_id: 5, last_message_body: "ok", last_message_at: yesterdayEarly(), unread_count: 2 },
     ],
     isLoading: false,
     refetch: jest.fn(),
@@ -94,4 +100,56 @@ test("Messages hub: a failed load shows a Spanish error with Retry, not the empt
   expect(queryByText(es.messagesScreen.emptyTitle)).toBeNull();
   fireEvent.press(getByText(es.common.retry));
   expect(refetch).toHaveBeenCalled();
+});
+
+// Night run 2 R2-G-12: the owner's business-thread list showed "no conversations yet" on a failed
+// load (a non-scrollable dead end). It is an error + Reintentar now.
+test("Provider messages: a failed load shows a Spanish error with Retry, not the empty state", () => {
+  const { fireEvent } = require("@testing-library/react-native");
+  const es = require("@/i18n/locales/es.json");
+  const refetch = jest.fn();
+  mockBiz = { data: undefined, isLoading: false, isError: true, refetch };
+  const { getByTestId, queryByText } = render(<ProviderMessagesScreen />);
+  expect(getByTestId("provider-messages-error")).toBeTruthy();
+  expect(queryByText(es.servicesUi.providerMessages.noConversationsYet)).toBeNull();
+  fireEvent.press(getByTestId("provider-messages-error-retry"));
+  expect(refetch).toHaveBeenCalled();
+});
+
+// Night run 2 R2-G-13: a message from seconds ago (or a server clock slightly ahead) read "0m" / "-1m".
+test("Messages hub: a brand-new or slightly future message reads 'Recién'", () => {
+  mockDM = {
+    data: [
+      { id: 3, other_user_id: 9, other_name: "Ana", last_message_body: "hola", last_message_at: new Date(Date.now() + 90000).toISOString(), unread_count: 0 },
+    ],
+    isLoading: false,
+  };
+  const { getByText, queryByText } = render(<MessagesScreen />);
+  expect(getByText("Recién")).toBeTruthy();
+  expect(queryByText(/^-?\d+m$/)).toBeNull();
+});
+
+// R2-J-14 (night 7): minutes / hours read "5m" / "3h" (English letters) in Spanish too.
+test("Messages hub + provider messages: minutes and hours use the Spanish units", () => {
+  const ago = (ms) => new Date(Date.now() - ms).toISOString();
+  mockDM = {
+    data: [
+      { id: 3, other_user_id: 9, other_name: "Ana", last_message_body: "hola", last_message_at: ago(5 * 60000 + 5000), unread_count: 0 },
+    ],
+    isLoading: false,
+  };
+  const hub = render(<MessagesScreen />);
+  expect(hub.getByText("hace 5 min")).toBeTruthy();
+  expect(hub.queryByText("5m")).toBeNull();
+  hub.unmount();
+  mockBiz = {
+    data: [
+      { id: 7, provider_name: "Veterinaria", owner_user_id: 5, last_message_body: "ok", last_message_at: ago(3 * 3600000 + 60000), unread_count: 0 },
+    ],
+    isLoading: false,
+    refetch: jest.fn(),
+  };
+  const biz = render(<ProviderMessagesScreen />);
+  expect(biz.getByText("hace 3 h")).toBeTruthy();
+  expect(biz.queryByText("3h")).toBeNull();
 });

@@ -245,7 +245,7 @@ export const ALLERGY = {
 
 export const MEDICAL_PROFILE = {
   microchip_id: "985141000123456",
-  spayed_neutered_status: "spayed",
+  spayed_neutered_status: "Spayed",
   spayedNeuteredDaysAgo: 700,
   primary_vet_name: "Dr. Priya Patel",
   primary_clinic_name: "Northside Veterinary Clinic",

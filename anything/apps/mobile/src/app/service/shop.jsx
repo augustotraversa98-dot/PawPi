@@ -193,7 +193,7 @@ function BrowseTab({ onOpenShop }) {
 
 function ShopCard({ shop, onPress }) {
   return (
-    <PressableScale onPress={onPress}>
+    <PressableScale accessibilityRole="button" onPress={onPress}>
       <Card
         level="sm"
         radius={RADIUS.card}
@@ -292,7 +292,7 @@ function OrderCard({ order }) {
           justifyContent: "space-between",
         }}
       >
-        <Text style={[TYPE.body, { fontWeight: "800", color: COLORS.warmBrown }]}>
+        <Text style={[TYPE.body, { flexShrink: 1, fontWeight: "800", color: COLORS.warmBrown }]}>
           {order.provider_name || t("shop.shopFallback")}
         </Text>
         <StatusPill status={order.fulfillment_status || order.status} />

@@ -6,7 +6,7 @@ import { useTranslation } from "react-i18next";
 import { ArrowLeft } from "lucide-react-native";
 import { COLORS } from "@/constants/colors";
 import { TYPE, SPACING, MATERIALS, BLUR } from "@/constants/theme";
-import { PressableScale, GlassSurface } from "@/components/ui";
+import { PressableScale, GlassSurface, ErrorState } from "@/components/ui";
 import { RefreshableScrollView } from "@/components/RefreshableScrollView";
 import { useMyBookings } from "@/hooks/useProviders";
 import { PastBookingRow, EmptyRow } from "@/components/Services/MyActivity";
@@ -20,7 +20,8 @@ export default function PastBookingsScreen() {
   const router = useRouter();
   const { t } = useTranslation();
 
-  const { data, isLoading, refetch } = useMyBookings();
+  // A failed read must not read as "No past bookings" (R4-4-03).
+  const { data, isLoading, isError, refetch } = useMyBookings();
   const past = data?.past ?? [];
 
   return (
@@ -64,7 +65,9 @@ export default function PastBookingsScreen() {
           refetch={refetch}
           contentContainerStyle={{ padding: SPACING.lg, paddingBottom: insets.bottom + 40 }}
         >
-          {past.length === 0 ? (
+          {isError && !data ? (
+            <ErrorState testID="past-bookings-error" onRetry={() => refetch()} />
+          ) : past.length === 0 ? (
             <EmptyRow testID="past-bookings-empty" text={t("activity.emptyPast")} />
           ) : (
             past.map((b) => <PastBookingRow key={b.id} booking={b} />)

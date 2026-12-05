@@ -46,7 +46,7 @@ export default function PetFriendlyScreen() {
         </PressableScale>
         <View style={{ flexDirection: "row", alignItems: "center", gap: SPACING.sm, flex: 1 }}>
           <PawPrint size={20} color={COLORS.coral} />
-          <Text style={[TYPE.title2, { color: COLORS.warmBrown }]}>{t("petFriendly.title")}</Text>
+          <Text style={[TYPE.title2, { flexShrink: 1, color: COLORS.warmBrown }]}>{t("petFriendly.title")}</Text>
         </View>
       </View>
 

@@ -30,10 +30,12 @@ import { isValidCoord } from "@/utils/walkBuddies";
 import { resolveLocation } from "@/utils/resolveLocation";
 import {
   addEventToCalendar,
+  alertCalendarPermissionNeeded,
   removeSurfaceEventFromCalendar,
 } from "@/utils/calendarIntegration";
 import { friendlyErrorMessage } from "@/utils/appAlert";
 import ScreenErrorBoundary from "@/components/ScreenErrorBoundary";
+import { openUrlOrAlert } from "@/utils/openExternalUrl";
 
 // Community Events / meetups (ticket 2.74). Upcoming published events on a 2.68 Apple map + a list;
 // RSVP toggle (going/not_going) with a live attendee count; "Directions" to Apple Maps; hosts can
@@ -53,7 +55,7 @@ function openDirections(e) {
     Platform.OS === "ios"
       ? `http://maps.apple.com/?daddr=${q}`
       : `https://www.google.com/maps/dir/?api=1&destination=${q}`;
-  Linking.openURL(url).catch(() => {});
+  openUrlOrAlert(url);
 }
 
 // A render error on this screen shows a friendly "Something went wrong" with Try again / Back
@@ -77,7 +79,7 @@ function EventsContent() {
   useEffect(() => {
     let active = true;
     const check = (prompt) =>
-      resolveLocation({ prompt }).then((next) => {
+      resolveLocation({ prompt, t }).then((next) => {
         if (active) setLoc((prev) => (prev.status === "ready" && next.status !== "ready" ? prev : next));
       });
     check(true);
@@ -139,15 +141,21 @@ function EventsContent() {
       result = { success: false };
     }
     if (result?.success) {
-      rsvp.mutate({ eventId: e.id, status: "going", calendar_event_id: result.eventId });
+      // If PawPi cannot remember the calendar entry, a later tap would add a second copy: say so (R2-G-20).
+      rsvp.mutate(
+        { eventId: e.id, status: "going", calendar_event_id: result.eventId },
+        { onError: () => Alert.alert(t("calendar.permissionTitle"), t("calendar.linkNotSaved")) },
+      );
       Alert.alert(
         e.my_calendar_event_id ? t("calendar.updated") : t("calendar.added"),
         e.title,
       );
     } else if (result?.error === "permission_denied") {
-      Alert.alert(t("calendar.permissionTitle"), t("calendar.permissionBody"));
+      // Refused for good → offer the phone's settings (R2-F-14). Event copy speaks of the RSVP, not a booking (R2-G-21).
+      if (result.blocked) alertCalendarPermissionNeeded("blocked");
+      else Alert.alert(t("calendar.permissionTitle"), t("calendar.permissionBodyEvent"));
     } else {
-      Alert.alert(t("calendar.permissionTitle"), t("calendar.couldNotAdd"));
+      Alert.alert(t("calendar.permissionTitle"), t("calendar.couldNotAddEvent"));
     }
   };
 
@@ -159,6 +167,14 @@ function EventsContent() {
         style: "destructive",
         onPress: () =>
           cancel.mutate(e.id, {
+            // The host's own phone-calendar entry for a cancelled event must not stay behind.
+            onSuccess: () => {
+              if (e.my_calendar_event_id) {
+                Promise.resolve()
+                  .then(() => removeSurfaceEventFromCalendar(e.my_calendar_event_id))
+                  .catch(() => {});
+              }
+            },
             // useCancelEvent has no error handler: a failed cancel used to do nothing at all.
             onError: (err) => Alert.alert(t("events.couldNotCancel"), friendlyErrorMessage(err)),
           }),
@@ -288,17 +304,24 @@ function EventsContent() {
                 </Text>
                 <View style={{ flexDirection: "row", alignItems: "center", gap: 6, marginTop: SPACING.xs }}>
                   <Users size={13} color={COLORS.mutedBrown} />
-                  <Text style={[TYPE.footnote, { color: COLORS.mutedBrown }]}>
-                    {e.attendee_count ?? 0} {t("events.going")}
+                  <Text style={[TYPE.footnote, { flexShrink: 1, color: COLORS.mutedBrown }]}>
+                    {t("events.goingCount", { count: Number(e.attendee_count) || 0 })}
                     {e.host_username ? ` · ${t("events.by")} @${e.host_username}` : ""}
                   </Text>
                 </View>
 
-                <View style={{ flexDirection: "row", gap: SPACING.md, marginTop: SPACING.sm, alignItems: "center" }}>
+                {/* Wraps: RSVP + "Added to your calendar" + Directions + Cancel did not fit one row on a
+                    360dp phone (worse in Spanish / large text) and the last ones were cut off. */}
+                <View style={{ flexDirection: "row", flexWrap: "wrap", columnGap: SPACING.md, marginTop: SPACING.sm, alignItems: "center" }}>
                   <PressableScale
                     testID={`event-rsvp-${e.id}`}
+                    accessibilityRole="button"
+                    accessibilityState={{ selected: e.my_rsvp === "going", busy: rsvp.isPending }}
+                    disabled={rsvp.isPending}
                     onPress={() => toggleRsvp(e)}
                     style={{
+                      minHeight: 44,
+                      justifyContent: "center",
                       backgroundColor: e.my_rsvp === "going" ? COLORS.sageDark : COLORS.coral,
                       borderRadius: RADIUS.control,
                       paddingHorizontal: SPACING.lg,
@@ -312,11 +335,12 @@ function EventsContent() {
                   {e.my_rsvp === "going" && (
                     <PressableScale
                       testID={`event-add-calendar-${e.id}`}
+                      accessibilityRole="button"
                       onPress={() => addToCalendar(e)}
-                      style={{ flexDirection: "row", alignItems: "center", gap: 6 }}
+                      style={{ flexDirection: "row", alignItems: "center", gap: 6, minHeight: 44 }}
                     >
                       <CalendarDays size={15} color={COLORS.sageDark} />
-                      <Text style={[TYPE.subhead, { color: COLORS.sageDark, fontWeight: "700" }]}>
+                      <Text style={[TYPE.subhead, { flexShrink: 1, color: COLORS.sageDark, fontWeight: "700" }]}>
                         {e.my_calendar_event_id ? t("calendar.added") : t("calendar.addToCalendar")}
                       </Text>
                     </PressableScale>
@@ -324,15 +348,22 @@ function EventsContent() {
                   {isValidCoord(e.lat, e.lng) && (
                     <PressableScale
                       testID={`event-directions-${e.id}`}
+                      accessibilityRole="button"
                       onPress={() => openDirections(e)}
-                      style={{ flexDirection: "row", alignItems: "center", gap: 6 }}
+                      style={{ flexDirection: "row", alignItems: "center", gap: 6, minHeight: 44 }}
                     >
                       <Navigation size={15} color={COLORS.sageDark} />
                       <Text style={[TYPE.callout, { color: COLORS.sageDark, fontWeight: "700" }]}>{t("events.directions")}</Text>
                     </PressableScale>
                   )}
                   {e.is_host && (
-                    <PressableScale testID={`event-cancel-${e.id}`} onPress={() => confirmCancel(e)}>
+                    <PressableScale
+                      testID={`event-cancel-${e.id}`}
+                      accessibilityRole="button"
+                      accessibilityLabel={t("events.cancelEvent")}
+                      onPress={() => confirmCancel(e)}
+                      style={{ minHeight: 44, justifyContent: "center" }}
+                    >
                       <Text style={[TYPE.callout, { color: "#C2410C", fontWeight: "700" }]}>{t("events.cancel")}</Text>
                     </PressableScale>
                   )}

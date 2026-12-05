@@ -9,6 +9,7 @@ import {
   Alert,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { usePageSheetTopInset, useSafeInsetsOrZero } from "@/hooks/useSheetInsets";
 import { useRouter } from "expo-router";
 import { useTranslation } from "react-i18next";
 import {
@@ -46,6 +47,7 @@ import ProviderListControls, {
 } from "@/components/Providers/ProviderListControls";
 import { friendlyErrorMessage } from "@/utils/appAlert";
 import { parseWholeNumber } from "@/utils/decimal";
+import { formatLocalDateTime } from "@/utils/localeDateTime";
 
 // PROVIDER Training discovery + progress (ticket 2.10) — HIRING a trainer. This is DISTINCT
 // from the consumer self-Training tab ((tabs)/training.jsx — static how-to content, no
@@ -107,6 +109,7 @@ export default function TrainingServiceScreen() {
           </Text>
         </View>
         <PressableScale
+          accessibilityRole="button"
           onPress={() => router.push("/provider-messages")}
           accessibilityLabel={t("training.messages")}
           style={{
@@ -215,7 +218,7 @@ function ProgramCard({ program }) {
           justifyContent: "space-between",
         }}
       >
-        <Text style={[TYPE.headline, { color: COLORS.warmBrown }]}>
+        <Text style={[TYPE.headline, { flexShrink: 1, color: COLORS.warmBrown }]}>
           {program.title || t("training.program")}
         </Text>
         <StatusPill status={program.status} />
@@ -313,6 +316,7 @@ function ProviderCard({ provider, onOpen, onBook }) {
       style={{ padding: SPACING.lg, marginBottom: SPACING.md + 2 }}
     >
       <PressableScale
+        accessibilityRole="button"
         onPress={onOpen}
         style={{ flexDirection: "row", alignItems: "center", gap: SPACING.md + 2 }}
       >
@@ -361,6 +365,7 @@ function ProviderCard({ provider, onOpen, onBook }) {
       </PressableScale>
 
       <PressableScale
+        accessibilityRole="button"
         onPress={onBook}
         style={{
           marginTop: SPACING.md,
@@ -391,6 +396,8 @@ const serviceTypes = (t) => [
 // new training records.
 function BookTrainingModal({ provider, petId, onClose }) {
   const { t } = useTranslation();
+  const sheetTop = usePageSheetTopInset();
+  const { bottom: bottomInset } = useSafeInsetsOrZero();
   const SERVICE_TYPES = serviceTypes(t);
   const [serviceType, setServiceType] = useState("one_on_one");
   const [title, setTitle] = useState("");
@@ -466,12 +473,13 @@ function BookTrainingModal({ provider, petId, onClose }) {
             alignItems: "center",
             justifyContent: "space-between",
             padding: SPACING.lg,
+            paddingTop: SPACING.lg + sheetTop,
             borderBottomWidth: 1,
             borderBottomColor: COLORS.peach,
             backgroundColor: COLORS.card,
           }}
         >
-          <Text style={[TYPE.title2, { fontSize: 18, lineHeight: 24, color: COLORS.warmBrown }]}>
+          <Text style={[TYPE.title2, { flexShrink: 1, fontSize: 18, lineHeight: 24, color: COLORS.warmBrown }]}>
             {t("training.bookTraining")}
           </Text>
           <PressableScale accessibilityLabel={t("common.close")} accessibilityRole="button" hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }} onPress={onClose}>
@@ -479,7 +487,7 @@ function BookTrainingModal({ provider, petId, onClose }) {
           </PressableScale>
         </View>
 
-        <KeyboardAwareScrollView inPageSheet contentContainerStyle={{ padding: SPACING.lg }}>
+        <KeyboardAwareScrollView inPageSheet contentContainerStyle={{ padding: SPACING.lg, paddingBottom: SPACING.lg + bottomInset }}>
           {provider ? (
             <Text style={[TYPE.callout, { color: COLORS.mutedBrown, marginBottom: SPACING.lg }]}>
               {provider.name}
@@ -533,9 +541,15 @@ function BookTrainingModal({ provider, petId, onClose }) {
                   const selected = selectedClassId === c.id;
                   const full =
                     c.capacity != null && (c.attendee_count ?? 0) >= c.capacity;
+                  // A group class is a date: show when it is (it used to show only title + seats).
+                  const when = c.scheduled_at ? new Date(c.scheduled_at) : null;
+                  const hasWhen = when && !Number.isNaN(when.getTime());
                   return (
                     <PressableScale
                       key={c.id}
+                      testID={`class-${c.id}`}
+                      accessibilityRole="radio"
+                      accessibilityState={{ selected, disabled: full }}
                       disabled={full}
                       onPress={() => setSelectedClassId(c.id)}
                       style={{
@@ -553,6 +567,11 @@ function BookTrainingModal({ provider, petId, onClose }) {
                       >
                         {c.title || t("training.groupClass")}
                       </Text>
+                      {hasWhen ? (
+                        <Text testID={`class-when-${c.id}`} style={[TYPE.footnote, { color: COLORS.warmBrown, marginTop: 2 }]}>
+                          {formatLocalDateTime(when)}
+                        </Text>
+                      ) : null}
                       <Text style={[TYPE.footnote, { color: COLORS.mutedBrown, marginTop: 2 }]}>
                         {c.capacity != null
                           ? t("training.seats", { attendee: c.attendee_count ?? 0, capacity: c.capacity, suffix: full ? ` · ${t("training.full")}` : "" })
@@ -567,6 +586,7 @@ function BookTrainingModal({ provider, petId, onClose }) {
             <>
               <FieldLabel style={{ marginTop: SPACING.lg }}>{t("training.titleLabel")}</FieldLabel>
               <TextInput
+                accessibilityLabel={t("training.titleLabel")}
                 value={title}
                 onChangeText={setTitle}
                 placeholder={
@@ -581,6 +601,7 @@ function BookTrainingModal({ provider, petId, onClose }) {
                 <>
                   <FieldLabel style={{ marginTop: SPACING.lg }}>{t("training.numberOfSessions")}</FieldLabel>
                   <TextInput
+                    accessibilityLabel={t("training.numberOfSessions")}
                     value={totalSessions}
                     onChangeText={setTotalSessions}
                     keyboardType="number-pad"
@@ -594,6 +615,7 @@ function BookTrainingModal({ provider, petId, onClose }) {
           )}
 
           <PressableScale
+            accessibilityRole="button"
             onPress={submit}
             disabled={pending}
             style={{

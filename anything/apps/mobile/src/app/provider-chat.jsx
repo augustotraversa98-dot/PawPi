@@ -1,4 +1,4 @@
-import { formatLocalTime } from "@/utils/localeDateTime";
+import { formatChatStamp } from "@/utils/chatStamp";
 import { withFriendlyError } from "@/utils/withFriendlyError";
 import React, { useEffect, useRef, useState } from "react";
 import {
@@ -9,10 +9,12 @@ import {
   ActivityIndicator,
 } from "react-native";
 import KeyboardAvoidingAnimatedView from "@/components/KeyboardAvoidingAnimatedView";
+import useKeyboardMetrics from "@/hooks/useKeyboardMetrics";
 import { Image } from "expo-image";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { ArrowLeft, Send, ImageIcon } from "lucide-react-native";
 import { useRouter, useLocalSearchParams } from "expo-router";
+import { goBackOr } from "@/utils/navigationBack";
 import * as ImagePicker from "expo-image-picker";
 import { COLORS } from "@/constants/colors";
 import { TYPE, RADIUS, SPACING, MATERIALS, BLUR } from "@/constants/theme";
@@ -38,12 +40,14 @@ import { alertError } from "@/utils/appAlert";
 // `mineId` prefers meUserId; falls back to ownerUserId so the owner surface is unchanged.
 function formatTime(ts) {
   if (!ts) return "";
-  return formatLocalTime(ts);
+  return formatChatStamp(ts); // older messages carry their day too
 }
 
 export default function ProviderChatScreen() {
   const { t } = useTranslation();
   const insets = useSafeAreaInsets();
+  // No nav-bar inset under the composer while the keyboard covers that area (F-11).
+  const { keyboardVisible } = useKeyboardMetrics();
   const router = useRouter();
   const params = useLocalSearchParams();
   const threadId = Array.isArray(params.threadId) ? params.threadId[0] : params.threadId;
@@ -60,7 +64,10 @@ export default function ProviderChatScreen() {
   // "Me" is the staff member when meUserId is supplied, else the owner (owner surface).
   const mineId = meUserId ?? ownerUserId;
 
-  const { data: messages, isLoading } = useThreadMessages(threadId);
+  const { data: messages, isLoading, isError, refetch } = useThreadMessages(threadId);
+  // No thread in the link, or one that cannot be read (someone else's, deleted, offline): an error with a way out,
+  // never "No messages yet, say hello" over a box whose every send fails (R4-2-07).
+  const loadFailed = !threadId || (isError && !messages);
   const { mutate: send, isPending } = useSendMessage(threadId);
   const { mutate: markRead } = useMarkThreadRead();
   const [upload, { loading: uploading }] = useUpload();
@@ -132,14 +139,16 @@ export default function ProviderChatScreen() {
         }}
       >
         <PressableScale
-          onPress={() => router.back()}
+          testID="provider-chat-back"
+          // Opened from a link or a notification with nothing behind it: the inbox it belongs to.
+          onPress={() => goBackOr(router, meUserId ? "/business/messages" : "/provider-messages")}
           accessibilityLabel={t("common.back")}
           accessibilityRole="button"
           style={{ marginRight: SPACING.md }}
         >
           <ArrowLeft size={22} color={COLORS.warmBrown} />
         </PressableScale>
-        <Text style={[TYPE.headline, { color: COLORS.warmBrown }]}>
+        <Text style={[TYPE.headline, { flexShrink: 1, color: COLORS.warmBrown }]}>
           {title || providerName || t("servicesUi.shared.provider")}
         </Text>
       </GlassSurface>
@@ -147,6 +156,26 @@ export default function ProviderChatScreen() {
       {isLoading ? (
         <View style={{ flex: 1, justifyContent: "center", alignItems: "center" }}>
           <ActivityIndicator color={COLORS.coral} />
+        </View>
+      ) : loadFailed ? (
+        <View
+          testID="provider-chat-load-error"
+          style={{ flex: 1, justifyContent: "center", alignItems: "center", padding: SPACING.xl }}
+        >
+          <Text style={[TYPE.callout, { color: COLORS.mutedBrown, textAlign: "center" }]}>
+            {t("common.somethingWrong")}
+          </Text>
+          {threadId ? (
+            <PressableScale
+              testID="provider-chat-retry"
+              onPress={() => refetch()}
+              accessibilityRole="button"
+              hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
+              style={{ marginTop: SPACING.md, paddingVertical: SPACING.sm, paddingHorizontal: SPACING.lg }}
+            >
+              <Text style={[TYPE.subhead, { fontWeight: "700", color: COLORS.coral }]}>{t("common.retry")}</Text>
+            </PressableScale>
+          ) : null}
         </View>
       ) : (
         <ScrollView
@@ -231,7 +260,7 @@ export default function ProviderChatScreen() {
           gap: SPACING.sm,
           paddingHorizontal: SPACING.md,
           paddingTop: SPACING.sm,
-          paddingBottom: insets.bottom + SPACING.sm,
+          paddingBottom: (keyboardVisible ? 0 : insets.bottom) + SPACING.sm,
         }}
       >
         <PressableScale
@@ -256,6 +285,7 @@ export default function ProviderChatScreen() {
           )}
         </PressableScale>
         <TextInput
+          accessibilityLabel={t("servicesUi.providerChat.typeAMessage")}
           value={draft}
           onChangeText={setDraft}
           placeholder={t("servicesUi.providerChat.typeAMessage")}

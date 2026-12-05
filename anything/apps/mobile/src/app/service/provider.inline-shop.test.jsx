@@ -64,7 +64,7 @@ jest.mock("@/hooks/useProviders", () => ({
   useProviderReviews: () => ({ data: [] }),
   useStartThread: () => ({ mutate: jest.fn(), isPending: false }),
   useMyBookings: () => ({ data: { upcoming: [], past: [] } }),
-  useShopProducts: () => ({ data: mockShopProducts, isLoading: false }),
+  useShopProducts: () => ({ data: mockShopProducts, isLoading: false, ...mockShopExtra }),
   useShopCheckout: () => ({ mutateAsync: mockCheckout, isPending: false }),
   useShopOrders: () => ({ data: [] }),
   useAdoptableBrowse: () => ({ data: { listings: [] } }),
@@ -91,6 +91,7 @@ function shopProfile() {
   };
 }
 
+let mockShopExtra = {};
 let alertSpy;
 let openSpy;
 beforeEach(() => {
@@ -151,4 +152,17 @@ test("the pinned bottom action bar (Shop CTA) still renders alongside the cart b
   // Cart bar + the untouched bottom action bar coexist.
   expect(getByTestId("storefront-checkout")).toBeTruthy();
   expect(getByTestId("storefront-shop-cta")).toBeTruthy();
+});
+
+// R4-4-06: a failed catalog read shows an error + Retry on the Items tab, never an empty store.
+test("Items tab: a failed product read shows a translated error with Retry", () => {
+  const refetch = jest.fn();
+  mockShopProducts = undefined;
+  mockShopExtra = { isError: true, refetch };
+  const { getByTestId, getByText, queryByTestId } = render(<ProviderScreen />);
+  expect(queryByTestId("storefront-product-5")).toBeNull();
+  expect(getByText("Something went wrong. Please try again.")).toBeTruthy();
+  fireEvent.press(getByTestId("provider-items-error-retry"));
+  expect(refetch).toHaveBeenCalled();
+  mockShopExtra = {};
 });
