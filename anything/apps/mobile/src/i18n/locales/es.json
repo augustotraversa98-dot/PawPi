@@ -925,6 +925,7 @@
       "errorTitle": "Error",
       "cameraPermissionTitle": "Se necesita permiso de cámara",
       "cameraPermissionBody": "Se necesita acceso a fotos para agregar una. Igual podés guardar una nota.",
+      "openSettings": "Abrir ajustes",
       "cameraError": "No se pudo abrir la cámara. Probá de nuevo.",
       "libraryPermissionTitle": "Se necesita permiso de galería",
       "galleryError": "No se pudo abrir la galería. Probá de nuevo.",

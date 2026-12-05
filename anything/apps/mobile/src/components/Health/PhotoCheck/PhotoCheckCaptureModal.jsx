@@ -28,6 +28,7 @@ import { useCurrentPet } from "@/hooks/usePetProfile";
 import { useQueryClient } from "@tanstack/react-query";
 import { invalidateHealthGraph } from "@/hooks/useHealthReinforcement";
 import { useTranslation } from "react-i18next";
+import { alertPermissionDenied } from "@/utils/permissionDeniedAlert";
 import { friendlyErrorMessage } from "@/utils/appAlert";
 
 const C = {
@@ -182,10 +183,7 @@ export default function PhotoCheckCaptureModal({
         await ImagePicker.requestCameraPermissionsAsync();
 
       if (permissionResult.granted === false) {
-        Alert.alert(
-          t("health.photoCheck.cameraPermissionTitle"),
-          t("health.photoCheck.cameraPermissionBody"),
-        );
+        alertPermissionDenied(permissionResult, { title: t("health.photoCheck.cameraPermissionTitle"), body: t("health.photoCheck.cameraPermissionBody"), cancelLabel: t("common.cancel"), settingsLabel: t("health.photoCheck.openSettings") });
         return;
       }
 
@@ -210,10 +208,7 @@ export default function PhotoCheckCaptureModal({
         await ImagePicker.requestMediaLibraryPermissionsAsync();
 
       if (permissionResult.granted === false) {
-        Alert.alert(
-          t("health.photoCheck.libraryPermissionTitle"),
-          t("health.photoCheck.cameraPermissionBody"),
-        );
+        alertPermissionDenied(permissionResult, { title: t("health.photoCheck.libraryPermissionTitle"), body: t("health.photoCheck.cameraPermissionBody"), cancelLabel: t("common.cancel"), settingsLabel: t("health.photoCheck.openSettings") });
         return;
       }
 

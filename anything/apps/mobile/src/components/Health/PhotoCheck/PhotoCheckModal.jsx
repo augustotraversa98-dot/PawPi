@@ -8,7 +8,6 @@ import {
   Modal,
   TextInput,
   Image,
-  Alert,
 } from "react-native";
 import KeyboardAwareScrollView from "@/components/KeyboardAwareScrollView";
 import {
@@ -21,6 +20,7 @@ import {
 } from "lucide-react-native";
 import * as ImagePicker from "expo-image-picker";
 import { useTranslation } from "react-i18next";
+import { alertPermissionDenied } from "@/utils/permissionDeniedAlert";
 
 const C = {
   cream: COLORS.cream,
@@ -115,7 +115,7 @@ export default function PhotoCheckModal({ visible, onClose, onSave, onSelectArea
     const permissionResult = await ImagePicker.requestCameraPermissionsAsync();
 
     if (permissionResult.granted === false) {
-      Alert.alert(t("common.error"), t("appAlerts.cameraPermRequired"));
+      alertPermissionDenied(permissionResult, { title: t("common.error"), body: t("appAlerts.cameraPermRequired"), cancelLabel: t("common.cancel"), settingsLabel: t("health.photoCheck.openSettings") });
       return;
     }
 
@@ -135,7 +135,7 @@ export default function PhotoCheckModal({ visible, onClose, onSave, onSelectArea
       await ImagePicker.requestMediaLibraryPermissionsAsync();
 
     if (permissionResult.granted === false) {
-      Alert.alert(t("common.error"), t("appAlerts.libraryPermRequired"));
+      alertPermissionDenied(permissionResult, { title: t("common.error"), body: t("appAlerts.libraryPermRequired"), cancelLabel: t("common.cancel"), settingsLabel: t("health.photoCheck.openSettings") });
       return;
     }
 

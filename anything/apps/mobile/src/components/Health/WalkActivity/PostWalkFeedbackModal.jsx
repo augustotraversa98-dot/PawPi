@@ -90,6 +90,8 @@ export default function PostWalkFeedbackModal({
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["health", "walk-logs"] });
       queryClient.invalidateQueries({ queryKey: ["health", "timeline"] });
+      // Fill the Care Ring's Walk segment, like a walk logged by hand (useLogWalk).
+      if (currentPet?.id) queryClient.invalidateQueries({ queryKey: ["care-ring", currentPet.id] });
       setStep("confirmation");
       setTimeout(() => {
         onComplete();

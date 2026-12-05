@@ -925,6 +925,7 @@
       "errorTitle": "Error",
       "cameraPermissionTitle": "Camera Permission Required",
       "cameraPermissionBody": "Photo access is needed to add a photo. You can still save a note.",
+      "openSettings": "Open Settings",
       "cameraError": "Could not open camera. Please try again.",
       "libraryPermissionTitle": "Photo Library Permission Required",
       "galleryError": "Could not open gallery. Please try again.",
