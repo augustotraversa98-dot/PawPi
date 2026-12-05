@@ -319,7 +319,7 @@ export default function EntryPoint() {
   // Anonymous telemetry: perf_startup from the boot trace (once per launch; never throws).
   reportStartup();
   // The redirect is now in place; a notification tap that launched the app (parked by
-  // registerNotificationTapRouting) can be delivered on top of it.
-  setTimeout(markNavigationReady, 0);
+  // registerNotificationTapRouting) can be delivered on top of it — not on top of sign-in or onboarding.
+  setTimeout(() => markNavigationReady(destination), 0);
   return <Redirect href={destination} />;
 }
