@@ -1459,7 +1459,7 @@
     "rsvpFirst": "RSVP \"going\" to add this event to your calendar"
   },
   "booking": {
-    "discardTitle": "Discard this booking?",
+    "discardTitle": "Discard changes?",
     "discardBody": "What you entered won't be sent.",
     "keepEditing": "Keep editing",
     "discardConfirm": "Discard",
@@ -3600,6 +3600,7 @@
     "changeVideo": "Change video"
   },
   "sitterVisits": {
+    "discardBody": "Your update for the owner won't be posted.",
     "headerTitle": "Sitting Visits 💛",
     "headerSubtitleDefault": "Your assigned sitting jobs",
     "noWorkspaceTitle": "No sitter workspace",

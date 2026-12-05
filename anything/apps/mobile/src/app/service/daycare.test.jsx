@@ -139,7 +139,7 @@ test("closing a filled stay form asks first", () => {
   fireEvent.press(view.getByTestId(`date-${START}`));
   fireEvent.press(view.getByLabelText("Close"));
   expect(Alert.alert).toHaveBeenCalledWith(
-    "Discard this booking?",
+    "Discard changes?",
     "What you entered won't be sent.",
     expect.any(Array),
   );

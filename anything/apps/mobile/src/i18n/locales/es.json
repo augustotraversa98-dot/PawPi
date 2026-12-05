@@ -1459,7 +1459,7 @@
     "rsvpFirst": "Confirmá \"voy\" para agregar este evento a tu calendario"
   },
   "booking": {
-    "discardTitle": "¿Descartar esta reserva?",
+    "discardTitle": "¿Descartar los cambios?",
     "discardBody": "Lo que cargaste no se va a enviar.",
     "keepEditing": "Seguir editando",
     "discardConfirm": "Descartar",
@@ -3600,6 +3600,7 @@
     "changeVideo": "Cambiar video"
   },
   "sitterVisits": {
+    "discardBody": "Tu novedad para el dueño no se va a publicar.",
     "headerTitle": "Visitas de cuidado 💛",
     "headerSubtitleDefault": "Tus visitas asignadas",
     "noWorkspaceTitle": "Sin espacio de cuidador",

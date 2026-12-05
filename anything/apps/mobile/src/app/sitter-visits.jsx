@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useRef, useState } from "react";
 import {
   View,
   Text,
@@ -22,6 +22,7 @@ import {
   useLogSittingVisit,
 } from "@/hooks/useProviders";
 import { friendlyErrorMessage } from "@/utils/appAlert";
+import { usePageSheetTopInset, useSafeInsetsOrZero } from "@/hooks/useSheetInsets";
 
 // SITTER workspace (ticket 2.9) — a provider's active sitter-staff log per-visit UPDATES
 // for booked sitting jobs (notes + photos the owner reads). MIRRORS the walker workspace
@@ -159,7 +160,9 @@ function BookingCard({ booking, visitCount, onLog }) {
           ) : null}
         </View>
         <TouchableOpacity
+          testID={`sitter-log-${booking.id}`}
           onPress={onLog}
+          accessibilityRole="button"
           style={{
             backgroundColor: COLORS.coral,
             borderRadius: 14,
@@ -187,14 +190,40 @@ function LogVisitModal({ booking, providerId, onClose, onLogged }) {
   const { t } = useTranslation();
   const [notes, setNotes] = useState("");
   const log = useLogSittingVisit();
+  const sheetTop = usePageSheetTopInset();
+  const { bottom: bottomInset } = useSafeInsetsOrZero();
+  // A second tap before the re-render that disables the button must not post the update twice.
+  const submitting = useRef(false);
 
   const reset = () => setNotes("");
 
+  // Android Back / the X with a typed update asks before throwing it away.
+  const requestClose = () => {
+    if (log.isPending) return;
+    if (!notes.trim()) {
+      onClose();
+      return;
+    }
+    Alert.alert(t("booking.discardTitle"), t("sitterVisits.discardBody"), [
+      { text: t("booking.keepEditing"), style: "cancel" },
+      {
+        text: t("booking.discardConfirm"),
+        style: "destructive",
+        onPress: () => {
+          reset();
+          onClose();
+        },
+      },
+    ]);
+  };
+
   const submit = async () => {
+    if (submitting.current || log.isPending) return;
     if (!notes.trim()) {
       Alert.alert(t("sitterVisits.addNoteTitle"), t("sitterVisits.addNoteBody"));
       return;
     }
+    submitting.current = true;
     try {
       await log.mutateAsync({
         providerId,
@@ -209,6 +238,8 @@ function LogVisitModal({ booking, providerId, onClose, onLogged }) {
       onLogged?.();
     } catch (e) {
       Alert.alert(t("sitterVisits.couldNotLog"), friendlyErrorMessage(e, "common.pleaseTryAgain"));
+    } finally {
+      submitting.current = false;
     }
   };
 
@@ -217,7 +248,7 @@ function LogVisitModal({ booking, providerId, onClose, onLogged }) {
       visible={!!booking}
       animationType="slide"
       presentationStyle="pageSheet"
-      onRequestClose={onClose}
+      onRequestClose={requestClose}
     >
       <View style={{ flex: 1, backgroundColor: COLORS.cream }}>
         <View
@@ -226,6 +257,7 @@ function LogVisitModal({ booking, providerId, onClose, onLogged }) {
             alignItems: "center",
             justifyContent: "space-between",
             padding: 16,
+            paddingTop: 16 + sheetTop,
             borderBottomWidth: 1,
             borderBottomColor: COLORS.peach,
             backgroundColor: COLORS.card,
@@ -234,12 +266,15 @@ function LogVisitModal({ booking, providerId, onClose, onLogged }) {
           <Text style={{ fontSize: 18, fontWeight: "800", color: COLORS.warmBrown }}>
             {t("sitterVisits.logVisitTitle")}
           </Text>
-          <TouchableOpacity accessibilityLabel={t("common.close")} accessibilityRole="button" hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }} onPress={onClose}>
+          <TouchableOpacity accessibilityLabel={t("common.close")} accessibilityRole="button" hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }} onPress={requestClose}>
             <X size={22} color={COLORS.warmBrown} />
           </TouchableOpacity>
         </View>
 
-        <KeyboardAwareScrollView inPageSheet contentContainerStyle={{ padding: 16 }}>
+        <KeyboardAwareScrollView
+          inPageSheet
+          contentContainerStyle={{ padding: 16, paddingBottom: 24 + bottomInset }}
+        >
           {booking ? (
             <Text style={{ fontSize: 14, color: COLORS.mutedBrown, marginBottom: 16 }}>
               {booking.pet_name || t("sitterVisits.dog")}
@@ -258,8 +293,11 @@ function LogVisitModal({ booking, providerId, onClose, onLogged }) {
           />
 
           <TouchableOpacity
+            testID="sitter-visit-post"
             onPress={submit}
             disabled={log.isPending}
+            accessibilityRole="button"
+            accessibilityState={{ disabled: log.isPending, busy: log.isPending }}
             activeOpacity={0.9}
             style={{
               marginTop: 24,

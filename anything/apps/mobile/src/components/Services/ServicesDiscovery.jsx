@@ -750,6 +750,7 @@ export default function ServicesDiscovery({
         <PressableScale
           testID="discover-clear-filters"
           onPress={clearFilters}
+          accessibilityRole="button"
           style={{
             marginTop: SPACING.md,
             paddingHorizontal: SPACING.lg,
@@ -936,7 +937,9 @@ export default function ServicesDiscovery({
           {isLanding ? null : (
             <PressableScale
               onPress={() => router.back()}
+              accessibilityRole="button"
               accessibilityLabel={t("common.back")}
+              hitSlop={12}
               style={{ marginRight: SPACING.md + 2 }}
             >
               <ArrowLeft size={22} color={COLORS.warmBrown} />
@@ -1609,6 +1612,7 @@ function ErrorState({ onRetry, t }) {
       <PressableScale
         testID="discover-retry"
         onPress={onRetry}
+        accessibilityRole="button"
         style={{
           marginTop: SPACING.md,
           paddingHorizontal: SPACING.lg,
