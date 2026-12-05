@@ -54,6 +54,10 @@ We collect only what the app needs to work. Specifically:
   other owners, reviews, adoption applications (including your answers to a shelter's questions),
   insurance leads/applications, prescription/refill requests, and the family members or caregivers
   you invite (and the access scope you grant them).
+- **Quick add (typed or dictated entries)** — if the app offers Quick add and you use it, the sentence
+  or short note you type or dictate about your dog. If you dictate, your phone's speech recognition
+  turns your voice into text; on iPhone this can involve Apple's servers. PawPi does not store your
+  audio or that text. The records and reminders you review and confirm are stored like any other record.
 - **Support communications** — anything you send us when you contact support.
 - **Messages from someone who found your dog**: if a person opens your dog's tag page and sends a
   message, we collect their name (optional), their phone number and/or email address and the message
@@ -100,6 +104,9 @@ Where data-protection law (such as the GDPR) applies, we rely on:
 - **Consent** — for optional device permissions (location, camera/photos, notifications), for
   sharing pet health data with a service business (such as a vet), and for leaderboard opt-in. You
   can withdraw consent at any time (see Section 10).
+- **Consent for voice in Quick add** — before the microphone is first used, the app asks you. You can
+  decline and type instead, and you can withdraw the permission at any time by turning off the
+  microphone or speech recognition for PawPi in your device settings.
 - **Legitimate interests** — to secure the Service, prevent abuse and fraud, and operate and improve
   core functionality, balanced against your rights.
 - **Legal obligation** — to keep records the law requires (e.g. certain transaction records) and to
@@ -114,6 +121,8 @@ We use the information to:
   adoption, and the services marketplace);
 - read the documents and document photos you upload to your dog's Vet Record, using an AI service
   (Anthropic's Claude), to suggest records you can review before anything is added (see Section 8);
+- turn a sentence you type or dictate in Quick add into suggested records and reminders, using an AI
+  service (Anthropic's Claude). Nothing is saved until you review and confirm it (see Section 8);
 - enable bookings, payments, messaging, reviews, and caregiver sharing;
 - send you the reminders and notifications you have set up or enabled (including push);
 - show location-based content when you grant location permission;
@@ -363,6 +372,9 @@ contract, only as needed:
 - **MercadoPago** — Purpose: Payment processing; Data involved: Transaction amount/status/reference; you provide payment details directly to them
 - **Resend** — Purpose: Transactional email (e.g. password reset, digests); Data involved: Your email address, message content
 - **Anthropic** (Claude, an AI model) — Purpose: Reading the documents and document photos you upload to your dog's Vet Record and suggesting records you can review before anything is added; Data involved: This happens automatically after a document is saved, whether you or a family member you invited uploads it. We send the uploaded file (large photos are resized first), with everything written, shown or embedded in it; its file type; and a fixed instruction from PawPi asking to extract only the records present in the document, with the list of record fields to fill in. PawPi does not add your name, email address, account details, your dog's name or the file name to that request, although the document itself may contain such details. [Anthropic's privacy policy](https://www.anthropic.com/legal/privacy) · [Anthropic's Commercial Terms](https://www.anthropic.com/legal/commercial-terms)
+- **Anthropic** (Claude), Quick add — Purpose: Reading the sentence you type or dictate in Quick add and suggesting records and reminders you review before anything is saved; Data involved: When you tap Review, we send the text of your entry, today's date, your time zone, the app language, and a fixed instruction from PawPi with the list of record fields to fill in. PawPi does not add your name, email address, account details or your dog's name to that request, although what you write may contain them. Audio is not sent to Anthropic.
+- **Your phone's speech recognition** (Apple on iPhone; the speech service on your Android phone) — Purpose: Turning your voice into text, only if you use the microphone in Quick add; Data involved: Your voice while you dictate and the text recognised from it, handled by that service under its own privacy policy. On iPhone this can involve Apple's servers. [Apple's privacy policy](https://www.apple.com/legal/privacy/)
+- **ElevenLabs** — Purpose: Turning a voice recording into text on our server, only if we switch this option on; the current app does not send audio to it; Data involved: The recording and the language, passed on by our server without your name or account details and not stored by PawPi. ElevenLabs handles it under [its own privacy policy](https://elevenlabs.io/privacy-policy).
 - **Apple** — Purpose: Sign in with Apple, if you choose it; and, on iPhone, the maps and address lookup built into iOS (Apple Maps); Data involved: For sign-in, the basic profile Apple shares with us (name and email, subject to your choices, including Apple's private-relay email). For maps, the area you view and any coordinates you ask to turn into a street address are handled by Apple's system services. [Apple's privacy policy](https://www.apple.com/legal/privacy/)
 - **Google** — Purpose: Sign in with Google, if you choose it; Data involved: The basic profile Google shares with us (name and email, subject to your choices). [Google's privacy policy](https://policies.google.com/privacy)
 - **Grafana Cloud** (Grafana Labs) — Purpose: Hosting and monitoring of the anonymous usage and diagnostics data described in Section 5; Data involved: Anonymous usage and diagnostics events and statistics, tied only to random identifiers — no name, email, account, pet, content, or location data
@@ -395,6 +407,11 @@ Backups are rotated on a routine schedule.
 Anthropic, which reads the documents you upload to the Vet Record (see Section 8), keeps content sent
 through its API for a limited period under [its own retention policy](https://privacy.claude.com/en/articles/7996866-how-long-do-you-store-my-organization-s-data),
 and longer where required by law or to enforce its usage policies.
+
+PawPi does not store the audio or the sentence you give Quick add, and does not write the sentence to
+its logs. Anthropic keeps content sent through its API as described above. What your phone's speech
+recognition, or ElevenLabs if that option is switched on, keeps follows that provider's own policy.
+Records and reminders you confirm are kept and deleted like any other record.
 
 For dogs that others shared with you, you can choose to delete the posts you published about them.
 Health logs and vet-record entries you added are part of that dog's care history: they stay with its
