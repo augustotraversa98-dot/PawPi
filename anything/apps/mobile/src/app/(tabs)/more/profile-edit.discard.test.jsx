@@ -117,4 +117,23 @@ describe("Night run 2 (area I): leaving Edit profile with unsaved edits asks fir
     const e = leave();
     expect(e.preventDefault).not.toHaveBeenCalled();
   });
+
+  // R7-2-08: Back while the save is in flight is ignored (no prompt). Discarding then popped this screen, and the
+  // save's own router.back() popped the screen underneath too.
+  it("Back while saving is ignored: no prompt, no navigation", async () => {
+    const { act } = require("@testing-library/react-native");
+    mockRouter.back.mockClear();
+    let finish;
+    global.fetch = jest.fn(() => new Promise((r) => (finish = r)));
+    const api = renderScreen();
+    fireEvent.changeText(api.getByDisplayValue("Rex"), "Rex II");
+    fireEvent.press(api.getByText(es.profileEdit.saveChanges ?? "Guardar cambios"));
+    await waitFor(() => expect(global.fetch).toHaveBeenCalled());
+    const e = leave();
+    expect(e.preventDefault).toHaveBeenCalled();
+    expect(require("react-native").Alert.alert).not.toHaveBeenCalled();
+    expect(mockNavigation.dispatch).not.toHaveBeenCalled();
+    await act(async () => finish({ ok: true, json: async () => ({ pet: { id: 1 } }) }));
+    await waitFor(() => expect(mockRouter.back).toHaveBeenCalledTimes(1));
+  });
 });
