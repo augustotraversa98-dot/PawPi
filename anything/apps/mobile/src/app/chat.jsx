@@ -1,4 +1,4 @@
-import { formatLocalTime } from "@/utils/localeDateTime";
+import { formatChatStamp } from "@/utils/chatStamp";
 import { withFriendlyError } from "@/utils/withFriendlyError";
 import React, { useState, useEffect, useRef } from "react";
 import {
@@ -27,7 +27,8 @@ import useKeyboardMetrics from "@/hooks/useKeyboardMetrics";
 // Owner↔owner conversation on REAL data (ticket 2.27). Messages come from the API
 // (newest-first → reversed for display); a message isMine when its sender isn't the
 // other participant. Mark-read on open; short-poll while open.
-const formatTime = (timestamp) => formatLocalTime(timestamp);
+// Older messages carry their day too ("22 ago, 13:51"), not only the time.
+const formatTime = (timestamp) => formatChatStamp(timestamp);
 
 export default function ChatScreen() {
   const insets = useSafeAreaInsets();
