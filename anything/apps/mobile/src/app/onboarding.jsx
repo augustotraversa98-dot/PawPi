@@ -833,7 +833,7 @@ function OnboardingScreen() {
             <>
               <Text style={[TYPE.headline, { color: "#FFF" }]}>
                 {t("onboarding.createProfile", {
-                  name: formData.name || t("onboarding.yourDog"),
+                  name: formData.name.trim() || t("onboarding.yourDog"),
                 })}
               </Text>
               <Check size={22} color="#FFF" />
@@ -1079,7 +1079,7 @@ const StepHandle = ({
   onSubmit,
 }) => {
   const { t } = useTranslation();
-  const dogName = formData.name || t("onboarding.yourDog");
+  const dogName = formData.name.trim() || t("onboarding.yourDog");
 
   return (
     <View style={{ flex: 1, paddingTop: SPACING.xs }}>
@@ -1197,7 +1197,7 @@ const StepHandle = ({
 // Step 3: Breed (Optional)
 const StepBreed = ({ formData, setFormData }) => {
   const { t } = useTranslation();
-  const dogName = formData.name || t("onboarding.yourDog");
+  const dogName = formData.name.trim() || t("onboarding.yourDog");
 
   return (
     <View style={{ flex: 1, paddingTop: SPACING.xs }}>
@@ -1224,7 +1224,7 @@ const StepBreed = ({ formData, setFormData }) => {
 // Step 4: Age (Required): the birth date, or an estimated age.
 const StepAge = ({ formData, setFormData }) => {
   const { t } = useTranslation();
-  const dogName = formData.name || t("onboarding.yourDog");
+  const dogName = formData.name.trim() || t("onboarding.yourDog");
   const set = (patch) => setFormData((prev) => ({ ...prev, ...patch }));
 
   return (
@@ -1270,7 +1270,7 @@ const StepAge = ({ formData, setFormData }) => {
 // Step 5: Gender (Optional)
 const StepGender = ({ formData, setFormData }) => {
   const { t } = useTranslation();
-  const dogName = formData.name || t("onboarding.yourDog");
+  const dogName = formData.name.trim() || t("onboarding.yourDog");
 
   // Gender must be a real value — the "Set up your dog's profile" checklist
   // excludes "unknown", so onboarding offers only the GENDER_VALUES the gate
@@ -1347,7 +1347,7 @@ const StepGender = ({ formData, setFormData }) => {
 // Step 6: Weight (Optional)
 const StepWeight = ({ formData, setFormData }) => {
   const { t } = useTranslation();
-  const dogName = formData.name || t("onboarding.yourDog");
+  const dogName = formData.name.trim() || t("onboarding.yourDog");
   const inputRef = useRef(null);
 
   // Ticket 2.63: no auto-focus — the field is tappable; the keyboard opens on tap.
@@ -1432,7 +1432,7 @@ const StepWeight = ({ formData, setFormData }) => {
 // Step 7: Adoption date (optional). Separate from the birth date; it never replaces it.
 const StepAdoption = ({ formData, setFormData }) => {
   const { t } = useTranslation();
-  const dogName = formData.name || t("onboarding.yourDog");
+  const dogName = formData.name.trim() || t("onboarding.yourDog");
 
   return (
     <View style={{ flex: 1, paddingTop: SPACING.xs }}>
@@ -1469,7 +1469,7 @@ const StepAdoption = ({ formData, setFormData }) => {
 // Step 8: Notes (Optional)
 const StepNotes = ({ formData, setFormData }) => {
   const { t } = useTranslation();
-  const dogName = formData.name || t("onboarding.yourDog");
+  const dogName = formData.name.trim() || t("onboarding.yourDog");
 
   return (
     <View style={{ flex: 1, paddingTop: SPACING.xs }}>
@@ -1509,7 +1509,7 @@ const StepNotes = ({ formData, setFormData }) => {
 // Step 9: Review
 const StepReview = ({ formData, goToStep }) => {
   const { t } = useTranslation();
-  const dogName = formData.name || t("onboarding.yourDogCap");
+  const dogName = formData.name.trim() || t("onboarding.yourDogCap");
 
   // The age as the profile will show it, with the birth date when it is known.
   const ageFields = ageFieldsForNewPet(formData);
@@ -1688,7 +1688,7 @@ const ReviewRow = ({ label, value, onEdit, multiline }) => {
 const StepSuccess = ({ formData, welcome, goToRoutines, goToFeed }) => {
   const insets = useSafeAreaInsets();
   const { t } = useTranslation();
-  const dogName = formData.name || t("onboarding.yourDogCap");
+  const dogName = formData.name.trim() || t("onboarding.yourDogCap");
   const started = !!welcome?.streak;
 
   return (
