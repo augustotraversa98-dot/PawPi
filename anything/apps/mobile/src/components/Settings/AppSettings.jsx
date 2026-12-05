@@ -505,6 +505,7 @@ function NotificationToggles() {
               ].map(({ field, label }) => (
                 <View key={field} style={{ flex: 1, flexDirection: "row", alignItems: "center", justifyContent: "space-between", backgroundColor: C.sand, borderRadius: 12, borderWidth: 1, borderColor: C.peach, paddingHorizontal: 10, paddingVertical: 8 }}>
                   <TouchableOpacity
+                    accessibilityRole="button"
                     testID={`quiet-${field}-dec`}
                     accessibilityLabel={`${label} -1`}
                     onPress={() => stepHour(field, -1)}
@@ -519,6 +520,7 @@ function NotificationToggles() {
                     </Text>
                   </View>
                   <TouchableOpacity
+                    accessibilityRole="button"
                     testID={`quiet-${field}-inc`}
                     accessibilityLabel={`${label} +1`}
                     onPress={() => stepHour(field, 1)}

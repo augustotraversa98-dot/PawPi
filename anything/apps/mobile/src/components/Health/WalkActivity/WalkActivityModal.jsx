@@ -234,6 +234,7 @@ export default function WalkActivityModal({
               </Text>
 
               <TouchableOpacity
+                accessibilityRole="button"
                 onPress={handleStartWalk}
                 style={{
                   backgroundColor: C.coral,
@@ -285,6 +286,7 @@ export default function WalkActivityModal({
               </TouchableOpacity>
 
               <TouchableOpacity
+                accessibilityRole="button"
                 onPress={() => setStep("walkLog")}
                 style={{
                   backgroundColor: C.card,
@@ -418,6 +420,7 @@ export default function WalkActivityModal({
                 <View style={{ flexDirection: "row", gap: 8 }}>
                   {["relaxed", "normal", "active"].map((p) => (
                     <TouchableOpacity
+                      accessibilityRole="button"
                       key={p}
                       onPress={() => setPace(p)}
                       style={{
@@ -460,6 +463,7 @@ export default function WalkActivityModal({
                 <View style={{ flexDirection: "row", gap: 8 }}>
                   {["low", "normal", "high"].map((e) => (
                     <TouchableOpacity
+                      accessibilityRole="button"
                       key={e}
                       onPress={() => setEnergyAfter(e)}
                       style={{
@@ -513,6 +517,7 @@ export default function WalkActivityModal({
                     <View style={{ flexDirection: "row", gap: 6 }}>
                       {[0, 1, 2, 3].map((count) => (
                         <TouchableOpacity
+                          accessibilityRole="button"
                           key={count}
                           onPress={() => setPottyPoo(count)}
                           style={{
@@ -553,6 +558,7 @@ export default function WalkActivityModal({
                     <View style={{ flexDirection: "row", gap: 6 }}>
                       {[0, 1, 2, 3].map((count) => (
                         <TouchableOpacity
+                          accessibilityRole="button"
                           key={count}
                           onPress={() => setPottyPee(count)}
                           style={{
@@ -671,6 +677,7 @@ export default function WalkActivityModal({
 
               {/* Submit */}
               <TouchableOpacity
+                accessibilityRole="button"
                 onPress={handleWalkLogSubmit}
                 disabled={logWalkMutation.isPending}
                 style={{
@@ -700,6 +707,7 @@ export default function WalkActivityModal({
               </TouchableOpacity>
 
               <TouchableOpacity
+                accessibilityRole="button"
                 onPress={() => setStep("quickChoice")}
                 style={{ alignItems: "center", paddingVertical: 8 }}
               >

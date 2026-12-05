@@ -237,6 +237,7 @@ export default function CreateWalkPage() {
               <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8, marginTop: 10 }}>
                 {invitees.map((i) => (
                   <TouchableOpacity
+                    accessibilityRole="button"
                     key={i.id}
                     testID={`invitee-chip-${i.id}`}
                     onPress={() => toggleInvitee(i)}
@@ -253,6 +254,7 @@ export default function CreateWalkPage() {
               const selected = invitees.some((i) => i.id === owner.id);
               return (
                 <TouchableOpacity
+                  accessibilityRole="button"
                   key={owner.id}
                   testID={`invite-result-${owner.id}`}
                   onPress={() => toggleInvitee(owner)}

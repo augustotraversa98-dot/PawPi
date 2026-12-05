@@ -12,6 +12,7 @@ import KeyboardAwareScrollView from "@/components/KeyboardAwareScrollView";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useRouter } from "expo-router";
 import * as Location from "expo-location";
+import { requestLocationWithRationale } from "@/utils/permissionAlert";
 import {
   ArrowLeft,
   MapPin,
@@ -57,7 +58,7 @@ export default function NearbyWalksPage() {
     let active = true;
     (async () => {
       try {
-        const { status } = await Location.requestForegroundPermissionsAsync();
+        const status = await requestLocationWithRationale(Location, t);
         if (status !== "granted") return;
         const pos = await Location.getCurrentPositionAsync({});
         const lat = pos?.coords?.latitude;
@@ -185,6 +186,7 @@ export default function NearbyWalksPage() {
           </Text>
         </View>
         <TouchableOpacity
+          accessibilityRole="button"
           testID="create-walk-button"
           onPress={() => router.push("/create-walk")}
           style={{
@@ -214,6 +216,7 @@ export default function NearbyWalksPage() {
         }}
       >
         <TouchableOpacity
+          accessibilityRole="button"
           testID="tab-nearby"
           onPress={() => setTab("nearby")}
           style={{
@@ -238,6 +241,7 @@ export default function NearbyWalksPage() {
           </Text>
         </TouchableOpacity>
         <TouchableOpacity
+          accessibilityRole="button"
           testID="tab-invited"
           onPress={() => setTab("invited")}
           style={{
@@ -510,6 +514,7 @@ export default function NearbyWalksPage() {
 
                 {/* Join Button */}
                 <TouchableOpacity
+                  accessibilityRole="button"
                   onPress={() => setSelectedWalk(walk)}
                   disabled={isFull}
                   style={{
@@ -671,6 +676,7 @@ export default function NearbyWalksPage() {
                 </View>
 
                 <TouchableOpacity
+                  accessibilityRole="button"
                   onPress={handleJoinRequest}
                   disabled={joinMutation.isPending}
                   style={{

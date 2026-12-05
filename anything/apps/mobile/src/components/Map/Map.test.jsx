@@ -75,6 +75,7 @@ jest.mock("@/utils/mapsAvailable", () => ({
 }));
 
 import { Platform } from "react-native";
+import { answerLocationRationale } from "@/testing/locationRationale";
 import MapLocationPicker from "./MapLocationPicker";
 import MapLocationView from "./MapLocationView";
 import LocationField from "./LocationField";
@@ -91,7 +92,9 @@ beforeEach(() => {
   // Default: location services on, but location NOT yet allowed → the picker opens on its neutral
   // "no map yet" state (never a made-up default centre).
   mockServices.mockResolvedValue(true);
-  mockGetPerm.mockResolvedValue({ status: "denied" });
+  // Not allowed yet but still askable → "My location" shows the H-09 reason first; Continue is tapped.
+  mockGetPerm.mockResolvedValue({ status: "denied", canAskAgain: true });
+  answerLocationRationale("continue");
   delete mockMapProps.region;
 });
 
@@ -154,6 +157,23 @@ describe("MapLocationPicker", () => {
     await waitFor(() =>
       expect(onChange).toHaveBeenCalledWith({ lat: 51.5, lng: -0.12 }),
     );
+  });
+
+  it("'My location' explains why first; 'Not now' asks nothing and moves nothing (H-09)", async () => {
+    answerLocationRationale("notNow");
+    const onChange = jest.fn();
+    const { getByTestId } = render(<MapLocationPicker value={null} onChange={onChange} />);
+    fireEvent.press(getByTestId("map-location-picker-locate"));
+    await waitFor(() =>
+      expect(require("react-native").Alert.alert).toHaveBeenCalledWith(
+        "common.locationWhyTitle",
+        "common.locationWhyBody",
+        expect.any(Array),
+        expect.any(Object),
+      ),
+    );
+    expect(mockReq).not.toHaveBeenCalled();
+    expect(onChange).not.toHaveBeenCalled();
   });
 
   it("does not fire onChange when location permission is denied", async () => {

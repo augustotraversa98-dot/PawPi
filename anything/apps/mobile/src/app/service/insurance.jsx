@@ -130,6 +130,7 @@ export default function InsuranceScreen() {
         ) : (
           insurers.map((p) => (
             <PressableScale
+              accessibilityRole="button"
               key={p.id}
               testID={`insurer-${p.id}`}
               onPress={() => { setInsurer(p); setCompare({}); }}
@@ -188,6 +189,7 @@ export default function InsuranceScreen() {
                   ))}
                   <View style={{ flexDirection: "row", gap: SPACING.lg, marginTop: SPACING.sm + 2, alignItems: "center" }}>
                     <PressableScale
+                      accessibilityRole="button"
                       testID={`compare-${plan.id}`}
                       onPress={() => setCompare((c) => ({ ...c, [plan.id]: !c[plan.id] }))}
                       style={{ flexDirection: "row", alignItems: "center", gap: 6 }}
@@ -196,6 +198,7 @@ export default function InsuranceScreen() {
                       <Text style={[TYPE.subhead, { color: COLORS.mutedBrown, fontWeight: "700" }]}>{t("insurance.compare")}</Text>
                     </PressableScale>
                     <PressableScale
+                      accessibilityRole="button"
                       testID={`quote-${plan.id}`}
                       onPress={() => setQuotePlan(plan)}
                       style={{ borderWidth: 1.5, borderColor: COLORS.coral, borderRadius: RADIUS.sm, paddingHorizontal: SPACING.md + 2, paddingVertical: SPACING.sm }}
@@ -203,6 +206,7 @@ export default function InsuranceScreen() {
                       <Text style={[TYPE.subhead, { color: COLORS.coral, fontWeight: "800" }]}>{t("insurance.getQuote")}</Text>
                     </PressableScale>
                     <PressableScale
+                      accessibilityRole="button"
                       testID={`apply-${plan.id}`}
                       onPress={() =>
                         router.push(
@@ -273,6 +277,7 @@ export default function InsuranceScreen() {
               style={{ marginTop: SPACING.sm, backgroundColor: COLORS.sand, borderRadius: RADIUS.sm, padding: SPACING.sm + 2, minHeight: 56, color: COLORS.warmBrown }}
             />
             <PressableScale
+              accessibilityRole="button"
               testID="submit-quote"
               onPress={sendQuote}
               disabled={submit.isPending}

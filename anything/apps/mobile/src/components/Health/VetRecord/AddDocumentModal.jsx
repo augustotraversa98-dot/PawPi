@@ -435,6 +435,7 @@ export function AddDocumentModal({ visible, onClose, petId, onSaved }) {
         {t(bodyKey)}
       </Text>
       <TouchableOpacity
+        accessibilityRole="button"
         testID="doc-status-done"
         onPress={close}
         style={{
@@ -512,11 +513,12 @@ export function AddDocumentModal({ visible, onClose, petId, onSaved }) {
     <KeyboardAwareScrollView
       inPageSheet
       style={{ flex: 1 }}
-      contentContainerStyle={{ padding: 20, paddingBottom: 60 }}
+      contentContainerStyle={{ padding: 20, paddingBottom: 60 + insets.bottom }}
     >
       {/* Paperwork preview — a photo thumbnail, a PDF chip, or the empty prompt. Tapping it
           re-opens the same chooser used by the buttons below. */}
       <TouchableOpacity
+        accessibilityRole="button"
         testID="pick-document-photo"
         onPress={openPicker}
         activeOpacity={0.9}
@@ -567,6 +569,7 @@ export function AddDocumentModal({ visible, onClose, petId, onSaved }) {
           { key: "choose-file", labelKey: "chooseFile", icon: Paperclip, onPress: pickFile },
         ].map(({ key, labelKey, icon: Icon, onPress }) => (
           <TouchableOpacity
+            accessibilityRole="button"
             key={key}
             testID={`doc-${key}`}
             onPress={onPress}
@@ -621,6 +624,7 @@ export function AddDocumentModal({ visible, onClose, petId, onSaved }) {
           const active = category === cat;
           return (
             <TouchableOpacity
+              accessibilityRole="button"
               key={cat}
               testID={`doc-category-${cat}`}
               onPress={() => setCategory(cat)}
@@ -701,6 +705,7 @@ export function AddDocumentModal({ visible, onClose, petId, onSaved }) {
       </View>
 
       <TouchableOpacity
+        accessibilityRole="button"
         testID="doc-save"
         onPress={handleSave}
         disabled={!canSave}

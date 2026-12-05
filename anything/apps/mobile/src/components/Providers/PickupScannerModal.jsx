@@ -72,6 +72,7 @@ export default function PickupScannerModal({ visible, onClose, onScanned, busy =
               </Text>
               {permission.canAskAgain ? (
                 <PressableScale
+                  accessibilityRole="button"
                   onPress={requestPermission}
                   testID="pickup-scanner-grant"
                   style={{

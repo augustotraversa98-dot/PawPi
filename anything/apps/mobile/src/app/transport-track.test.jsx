@@ -120,3 +120,66 @@ describe("driver share", () => {
     expect(getByTestId("driver-not-enroute")).toBeTruthy();
   });
 });
+
+// night3 R3-3-03: the async start must never leave an orphan GPS interval behind.
+describe("driver share — interrupted starts", () => {
+  let setSpy;
+  let clearSpy;
+  beforeEach(() => {
+    mockParams = { tripId: "7", mode: "driver", providerId: "100" };
+    mockPos.mockResolvedValue({ coords: { latitude: 40.72, longitude: -74.01 } });
+    setSpy = jest.spyOn(global, "setInterval");
+    clearSpy = jest.spyOn(global, "clearInterval");
+  });
+  afterEach(() => {
+    setSpy.mockRestore();
+    clearSpy.mockRestore();
+  });
+  const gpsIntervals = () => setSpy.mock.calls.filter((c) => c[1] === 8000).length;
+  const deferred = () => {
+    let resolve;
+    const promise = new Promise((r) => (resolve = r));
+    return { promise, resolve };
+  };
+
+  it("a double tap during the permission prompt starts one interval", async () => {
+    const perm = deferred();
+    mockReq.mockReturnValue(perm.promise);
+    const { getByTestId, unmount } = render(<TransportTrackScreen />);
+    fireEvent.press(getByTestId("driver-share-toggle"));
+    fireEvent.press(getByTestId("driver-share-toggle"));
+    perm.resolve({ status: "granted" });
+    await waitFor(() => expect(getByTestId("driver-sharing")).toBeTruthy());
+    await waitFor(() => expect(gpsIntervals()).toBe(1));
+    expect(mockReq).toHaveBeenCalledTimes(1);
+    unmount();
+  });
+
+  it("leaving the screen during the prompt starts nothing", async () => {
+    const perm = deferred();
+    mockReq.mockReturnValue(perm.promise);
+    const { getByTestId, unmount } = render(<TransportTrackScreen />);
+    fireEvent.press(getByTestId("driver-share-toggle"));
+    unmount();
+    perm.resolve({ status: "granted" });
+    await new Promise((r) => setTimeout(r, 0));
+    await new Promise((r) => setTimeout(r, 0));
+    expect(gpsIntervals()).toBe(0);
+    expect(mockPost.mutateAsync).not.toHaveBeenCalled();
+  });
+
+  it("Stop pressed before the first fix lands leaves no interval", async () => {
+    mockReq.mockResolvedValue({ status: "granted" });
+    const fix = deferred();
+    mockPos.mockReturnValue(fix.promise);
+    const { getByTestId, unmount } = render(<TransportTrackScreen />);
+    fireEvent.press(getByTestId("driver-share-toggle"));
+    await waitFor(() => expect(getByTestId("driver-sharing")).toBeTruthy());
+    fireEvent.press(getByTestId("driver-share-toggle")); // Stop
+    fix.resolve({ coords: { latitude: 40.72, longitude: -74.01 } });
+    await new Promise((r) => setTimeout(r, 0));
+    await new Promise((r) => setTimeout(r, 0));
+    expect(gpsIntervals()).toBe(0);
+    unmount();
+  });
+});

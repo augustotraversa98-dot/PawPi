@@ -299,6 +299,7 @@ export const PostCard = memo(function PostCard({
       >
       {locked ? (
         <Pressable
+          accessibilityRole="button"
           testID="feed-post-photo"
           onPress={onLockedPress}
           style={{ width: mediaWidth, height: mediaHeight }}
@@ -506,6 +507,7 @@ export const PostCard = memo(function PostCard({
           but not read it); the action row stays disabled as before. Tapping this
           region while locked opens the composer. */}
       <Pressable
+        accessibilityRole="button"
         style={{ padding: SPACING.lg }}
         onPress={locked ? onLockedPress : undefined}
       >

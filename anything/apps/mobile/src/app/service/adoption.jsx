@@ -8,9 +8,11 @@ import {
   Alert,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { usePageSheetTopInset, useSafeInsetsOrZero } from "@/hooks/useSheetInsets";
 import { useRouter, useLocalSearchParams } from "expo-router";
 import { useTranslation } from "react-i18next";
 import * as Location from "expo-location";
+import { requestLocationWithRationale } from "@/utils/permissionAlert";
 import {
   ArrowLeft,
   PawPrint,
@@ -225,7 +227,7 @@ function BrowseTab({ onOpenListing }) {
     let active = true;
     (async () => {
       try {
-        const { status } = await Location.requestForegroundPermissionsAsync();
+        const status = await requestLocationWithRationale(Location, t);
         if (status === "granted") {
           const pos = await Location.getCurrentPositionAsync({});
           const lat = pos?.coords?.latitude;
@@ -277,6 +279,7 @@ function BrowseTab({ onOpenListing }) {
           </Text>
         </View>
         <PressableScale
+          accessibilityRole="button"
           testID="open-filters"
           onPress={() => setFiltersOpen(true)}
           style={{
@@ -364,6 +367,8 @@ const VACC = ["up_to_date", "partial", "unknown"];
 
 function AdoptionFilterSheet({ visible, filters, onApply, onClear, onClose }) {
   const { t } = useTranslation();
+  const sheetTop = usePageSheetTopInset();
+  const { bottom: bottomInset } = useSafeInsetsOrZero();
   const [draft, setDraft] = useState(filters);
   useEffect(() => {
     if (visible) setDraft(filters);
@@ -385,13 +390,14 @@ function AdoptionFilterSheet({ visible, filters, onApply, onClear, onClose }) {
             alignItems: "center",
             justifyContent: "space-between",
             padding: SPACING.lg,
+            paddingTop: SPACING.lg + sheetTop,
           }}
         >
           <PressableScale accessibilityLabel={t("common.close")} accessibilityRole="button" hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }} onPress={onClose} testID="filters-close">
             <X size={22} color={COLORS.warmBrown} />
           </PressableScale>
           <Text style={[TYPE.headline, { color: COLORS.warmBrown }]}>{t("adoption.filters")}</Text>
-          <PressableScale onPress={onClear} testID="filters-clear">
+          <PressableScale accessibilityRole="button" onPress={onClear} testID="filters-clear">
             <Text style={[TYPE.body, { fontWeight: "700", color: COLORS.coral }]}>{t("adoption.clearAll")}</Text>
           </PressableScale>
         </GlassSurface>
@@ -429,8 +435,9 @@ function AdoptionFilterSheet({ visible, filters, onApply, onClear, onClose }) {
           </FilterGroup>
         </RefreshableScrollView>
 
-        <View style={{ padding: SPACING.lg, borderTopWidth: 1, borderTopColor: MATERIALS.hairline }}>
+        <View testID="filters-footer" style={{ padding: SPACING.lg, paddingBottom: SPACING.lg + bottomInset, borderTopWidth: 1, borderTopColor: MATERIALS.hairline }}>
           <PressableScale
+            accessibilityRole="button"
             testID="filters-apply"
             onPress={() => onApply(draft)}
             style={{ backgroundColor: COLORS.coral, borderRadius: RADIUS.control, paddingVertical: 16, alignItems: "center" }}
@@ -518,7 +525,7 @@ function FavoritesTab({ onOpenListing }) {
 function FavoriteRow({ fav, onPress }) {
   const photo = Array.isArray(fav.listing_photo_urls) ? fav.listing_photo_urls[0] : null;
   return (
-    <PressableScale onPress={onPress}>
+    <PressableScale accessibilityRole="button" onPress={onPress}>
       <Card
         level="sm"
         radius={RADIUS.card}

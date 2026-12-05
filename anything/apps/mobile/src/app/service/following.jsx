@@ -68,6 +68,7 @@ export default function FollowingBusinessesScreen() {
           }
           renderItem={({ item }) => (
             <PressableScale
+              accessibilityRole="button"
               testID="following-row"
               onPress={() => openProvider(item)}
               style={{ marginBottom: SPACING.sm + 2 }}

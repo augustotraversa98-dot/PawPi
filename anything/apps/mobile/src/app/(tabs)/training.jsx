@@ -7,6 +7,7 @@ import {
   Modal,
   ActivityIndicator,
   StyleSheet,
+  Platform,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useRouter, useLocalSearchParams } from "expo-router";
@@ -116,6 +117,9 @@ function ProgressNotice({ status, onRetry, style }) {
 
 function TrainingScreenContent() {
   const insets = useSafeAreaInsets();
+  // The program Modal is edge-to-edge on Android (SDK 54); iOS scroll views get the home-indicator
+  // inset from contentInsetAdjustmentBehavior="automatic" already.
+  const androidBottom = Platform.OS === "android" ? insets.bottom : 0;
   const router = useRouter();
   const {
     data: currentPet,
@@ -198,6 +202,7 @@ function TrainingScreenContent() {
     const diff = DIFF_COLORS[program.difficulty] || DIFF_COLORS.Beginner;
     return (
       <TouchableOpacity
+        accessibilityRole="button"
         testID={`program-${program.key}`}
         onPress={() => showProgram(program)}
         activeOpacity={0.92}
@@ -504,7 +509,7 @@ function TrainingScreenContent() {
 
                 <ScrollView
                   contentInsetAdjustmentBehavior="automatic"
-                  contentContainerStyle={{ padding: 16, paddingBottom: 40 }}
+                  contentContainerStyle={{ padding: 16, paddingBottom: 40 + androidBottom }}
                 >
                   <Text style={{ fontSize: 14, color: C.mutedBrown, lineHeight: 21, marginBottom: 16 }}>
                     {programSummary(t, openProgram)}
@@ -520,6 +525,7 @@ function TrainingScreenContent() {
                     );
                     return (
                       <TouchableOpacity
+                        accessibilityRole="button"
                         key={session.key}
                         testID={`session-${session.key}`}
                         onPress={() => setOpenSession(session)}
@@ -595,7 +601,7 @@ function TrainingScreenContent() {
 
                   <ScrollView
                     contentInsetAdjustmentBehavior="automatic"
-                    contentContainerStyle={{ padding: 20, paddingBottom: 40 }}
+                    contentContainerStyle={{ padding: 20, paddingBottom: 40 + androidBottom }}
                   >
                     <Text style={{ fontSize: 14, color: C.warmBrown, lineHeight: 22, marginBottom: 18 }}>
                       🎯 {sessionObjective(t, openProgram.key, openSession)}
@@ -654,6 +660,7 @@ function TrainingScreenContent() {
                       );
                       return (
                         <TouchableOpacity
+                          accessibilityRole="button"
                           testID="toggle-complete"
                           onPress={() => handleToggle(openProgram, openSession)}
                           disabled={toggle.isPending || !petId}

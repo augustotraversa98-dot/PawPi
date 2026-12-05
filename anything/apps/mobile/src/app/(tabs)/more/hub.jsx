@@ -37,6 +37,7 @@ function SectionCard({ title, Icon, count, countTestID, onPress, children }) {
       }}
     >
       <TouchableOpacity
+        accessibilityRole="button"
         onPress={onPress}
         activeOpacity={onPress ? 0.85 : 1}
         disabled={!onPress}
@@ -84,6 +85,7 @@ function SectionCard({ title, Icon, count, countTestID, onPress, children }) {
 function Row({ primary, secondary, badge, onPress }) {
   return (
     <TouchableOpacity
+      accessibilityRole="button"
       onPress={onPress}
       activeOpacity={onPress ? 0.6 : 1}
       disabled={!onPress}

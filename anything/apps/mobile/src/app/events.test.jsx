@@ -62,6 +62,8 @@ const EVENT = {
   is_host: false,
 };
 
+import { answerLocationRationale } from "@/testing/locationRationale";
+
 beforeEach(() => {
   mockEvents = { data: [EVENT], isLoading: false };
   mockRsvp = { mutate: jest.fn() };
@@ -74,6 +76,8 @@ beforeEach(() => {
   mockReqPerm.mockReset().mockResolvedValue({ status: "denied" });
   mockGetPerm.mockReset().mockResolvedValue({ status: "denied" });
   mockPos.mockReset();
+  // H-09: not allowed yet (still askable) → the in-app reason shows before the system dialog; Continue.
+  answerLocationRationale("continue");
 });
 
 const grantLocation = (coords = { latitude: -34.6037, longitude: -58.3816 }) => {
@@ -241,6 +245,7 @@ describe.each(["ios", "android"])("Events without a location (%s)", (os) => {
 // Android pass F (2026-12): useCancelEvent has no error handler, so a failed cancel did nothing.
 it("a failed host cancel shows a translated error instead of failing silently", async () => {
   const { Alert } = require("react-native");
+  grantLocation(); // already allowed: the only alerts here are the cancel ones
   mockEvents = { data: [{ ...EVENT, is_host: true }], isLoading: false };
   const alertSpy = jest.spyOn(Alert, "alert").mockImplementation(() => {});
   const { findByTestId } = render(<EventsScreen />);
@@ -251,4 +256,22 @@ it("a failed host cancel shows a translated error instead of failing silently", 
   mockCancel.mutate.mock.calls[0][1].onError(new Error("Failed to cancel event"));
   expect(alertSpy.mock.calls.map((c) => c[0])).toContain("Couldn't cancel the event");
   alertSpy.mockRestore();
+});
+
+// H-09 — the first open explains why before the system location dialog; "Not now" asks nothing.
+it("first open: the in-app reason comes before the system dialog", async () => {
+  const { Alert } = require("react-native");
+  const utils = render(<EventsScreen />);
+  await utils.findByTestId("events-location-off");
+  const whyCall = Alert.alert.mock.calls.findIndex((c) => c[0] === "Use your location?");
+  expect(whyCall).toBeGreaterThanOrEqual(0);
+  expect(Alert.alert.mock.invocationCallOrder[whyCall]).toBeLessThan(mockReqPerm.mock.invocationCallOrder[0]);
+});
+
+it("'Not now' on the reason: no system dialog, the list still browsable", async () => {
+  answerLocationRationale("notNow");
+  const utils = render(<EventsScreen />);
+  expect(await utils.findByTestId("events-location-off")).toBeTruthy();
+  expect(utils.getByTestId("event-9")).toBeTruthy();
+  expect(mockReqPerm).not.toHaveBeenCalled();
 });

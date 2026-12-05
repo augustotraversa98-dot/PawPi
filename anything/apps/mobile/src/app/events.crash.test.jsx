@@ -26,6 +26,8 @@ jest.mock("react-native-safe-area-context", () => ({
 }));
 jest.mock("react-i18next", () => require("@/i18n/testMock").makeReactI18nextMock());
 jest.mock("expo-location", () => ({
+  // Location refused for good (read first by the H-09 helper): no in-app reason, no system dialog.
+  getForegroundPermissionsAsync: jest.fn().mockResolvedValue({ status: "denied", canAskAgain: false }),
   requestForegroundPermissionsAsync: jest.fn().mockResolvedValue({ status: "denied" }),
   getCurrentPositionAsync: jest.fn(),
   reverseGeocodeAsync: jest.fn().mockResolvedValue([]),

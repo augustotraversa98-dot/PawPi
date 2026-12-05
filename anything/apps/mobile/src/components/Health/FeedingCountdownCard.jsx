@@ -201,6 +201,7 @@ export default function FeedingCountdownCard({
         <View style={{ gap: 10 }}>
           {/* Primary: Log as usual */}
           <TouchableOpacity
+            accessibilityRole="button"
             onPress={handleLogAsUsual}
             disabled={quickLogMutation.isPending}
             style={{
@@ -227,6 +228,7 @@ export default function FeedingCountdownCard({
 
           {/* Secondary: Something was off */}
           <TouchableOpacity
+            accessibilityRole="button"
             onPress={handleSomethingWasOff}
             style={{
               backgroundColor: C.sand,
@@ -250,6 +252,7 @@ export default function FeedingCountdownCard({
 
           {/* Tertiary: Snooze */}
           <TouchableOpacity
+            accessibilityRole="button"
             onPress={() => onSnooze(reminder)}
             style={{
               backgroundColor: C.sand,

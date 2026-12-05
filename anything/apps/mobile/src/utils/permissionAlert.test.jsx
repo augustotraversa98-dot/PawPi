@@ -58,6 +58,8 @@ test("openAppSettings never throws when the platform refuses", async () => {
 });
 
 test("'My location' with location refused explains it (in Spanish) and offers Settings", async () => {
+  // Refused for good (Android: twice "Don't allow"): the H-09 helper reads this before any dialog.
+  Location.getForegroundPermissionsAsync.mockResolvedValue({ status: "denied", canAskAgain: false });
   Location.requestForegroundPermissionsAsync.mockResolvedValue({ status: "denied", canAskAgain: false });
   const onChange = jest.fn();
   const { getByTestId } = render(
@@ -70,4 +72,5 @@ test("'My location' with location refused explains it (in Spanish) and offers Se
   expect(buttons[1].text).toBe(es.common.openSettings);
   expect(onChange).not.toHaveBeenCalled();
   expect(Location.getCurrentPositionAsync).not.toHaveBeenCalled();
+  expect(Location.requestForegroundPermissionsAsync).not.toHaveBeenCalled(); // the system dialog can't show anyway
 });

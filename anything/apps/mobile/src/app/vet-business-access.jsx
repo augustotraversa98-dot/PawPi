@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useRef, useState } from "react";
 import {
   View,
   Text,
@@ -44,6 +44,7 @@ import {
 } from "@/utils/enrichmentDraft";
 import { friendlyErrorMessage } from "@/utils/appAlert";
 import { withAppLanguage } from "@/utils/webLinks";
+import { goBackOr } from "@/utils/navigationBack";
 
 // The capabilities (services) a business can offer. A provider has MANY capabilities
 // (the CORE MODEL — see docs/phase2-tickets/00-README.md), so onboarding is MULTI-select:
@@ -88,7 +89,8 @@ export default function VetBusinessAccessScreen() {
     <View style={{ flex: 1, backgroundColor: COLORS.cream }}>
       {/* Close Button */}
       <TouchableOpacity accessibilityRole="button" accessibilityLabel={t("common.close")}
-        onPress={() => router.back()}
+        // Reached by a deep link there is no screen behind this one (R3-5-02).
+        onPress={() => goBackOr(router, "/")}
         style={{
           position: "absolute",
           top: insets.top + 16,
@@ -211,6 +213,7 @@ function SignedOutGate({ signIn, signUp }) {
       {/* Create account — gated on the Terms box (mirrors welcome.jsx). */}
       <TouchableOpacity
         onPress={handleCreateAccount}
+        accessibilityRole="button"
         accessibilityLabel={t("vetBusinessAccess.createAccount")}
         style={{
           flexDirection: "row",
@@ -256,6 +259,9 @@ function ProviderOnboarding() {
   const updateProvider = useUpdateProvider();
   const createService = useCreateProviderService();
   const [upload, { loading: uploading }] = useUpload();
+  // R3-5-01: `building` re-renders too late to stop a second tap in the same frame, which created the
+  // business twice (or its services twice on the review step).
+  const inFlight = useRef(false);
 
   const [name, setName] = useState("");
   const [selectedCapabilities, setSelectedCapabilities] = useState([]);
@@ -303,7 +309,8 @@ function ProviderOnboarding() {
       if (!asset) return;
       const up = await upload({ reactNativeAsset: asset });
       if (up?.error || !up?.url) {
-        setErrorMessage(up?.error || t("vetBusinessAccess.uploadFailed"));
+        // up.error is a raw "Upload failed: 500 <html…>" string: never shown (R3-5-04).
+        setErrorMessage(t("vetBusinessAccess.uploadFailed"));
         return;
       }
       setDoc({ url: up.url, filename: asset.name, mimeType: asset.mimeType });
@@ -323,6 +330,8 @@ function ProviderOnboarding() {
       setErrorMessage(t("vetBusinessAccess.pleaseChooseService"));
       return;
     }
+    if (inFlight.current) return;
+    inFlight.current = true;
     setBuilding(true);
     try {
       const provider = await createProvider.mutateAsync({
@@ -396,6 +405,7 @@ function ProviderOnboarding() {
     } catch (err) {
       setErrorMessage(friendlyErrorMessage(err, "common.somethingWrong"));
     } finally {
+      inFlight.current = false;
       setBuilding(false);
     }
   };
@@ -407,6 +417,8 @@ function ProviderOnboarding() {
     if (!review?.provider?.id) return;
     // An unreadable price or duration is shown on its row; nothing is saved until it is fixed.
     if (review.serviceRows.some((r) => hasInvalidPrice(r) || hasInvalidDuration(r))) return;
+    if (inFlight.current) return;
+    inFlight.current = true;
     setBuilding(true);
     try {
       const desc = (review.description || "").trim();
@@ -429,6 +441,7 @@ function ProviderOnboarding() {
       }
       setCreatedProvider(review.provider);
     } finally {
+      inFlight.current = false;
       setBuilding(false);
     }
   };
@@ -524,6 +537,7 @@ function ProviderOnboarding() {
               key={cap.value}
               onPress={() => toggleCapability(cap.value)}
               accessibilityRole="checkbox"
+              accessibilityLabel={cap.label}
               accessibilityState={{ checked: selected }}
               style={{
                 flexDirection: "row",
@@ -644,6 +658,8 @@ function ProviderOnboarding() {
       <TouchableOpacity
         onPress={pickDocument}
         disabled={uploading}
+        accessibilityRole="button"
+        accessibilityState={{ disabled: !!uploading, busy: !!uploading }}
         style={{
           flexDirection: "row",
           alignItems: "center",
@@ -754,6 +770,8 @@ function ReviewStep({ review, setDescription, setRow, onSave, saving }) {
                     onPress={() => setRow(row.key, { selected: !row.selected })}
                     accessibilityRole="checkbox"
                     accessibilityState={{ checked: row.selected }}
+                    accessibilityLabel={row.name || t("vetBusinessAccess.serviceNamePlaceholder")}
+                    hitSlop={{ top: 9, bottom: 9, left: 9, right: 9 }}
                     style={{
                       width: 26,
                       height: 26,
@@ -882,6 +900,8 @@ function SuccessState({ heading, body, providerName }) {
       <TouchableOpacity
         onPress={() => WEB_DASHBOARD_URL && openLink(withAppLanguage(WEB_DASHBOARD_URL), t)}
         disabled={!WEB_DASHBOARD_URL}
+        accessibilityRole="link"
+        accessibilityState={{ disabled: !WEB_DASHBOARD_URL }}
         style={{
           flexDirection: "row",
           alignItems: "center",
@@ -965,6 +985,8 @@ function PrimaryButton({ label, onPress, loading, icon }) {
     <TouchableOpacity
       onPress={onPress}
       disabled={loading}
+      accessibilityRole="button"
+      accessibilityState={{ disabled: !!loading, busy: !!loading }}
       style={{
         flexDirection: "row",
         alignItems: "center",
@@ -993,6 +1015,7 @@ function SecondaryButton({ label, onPress }) {
   return (
     <TouchableOpacity
       onPress={onPress}
+      accessibilityRole="button"
       style={{
         backgroundColor: COLORS.sand,
         borderRadius: 18,

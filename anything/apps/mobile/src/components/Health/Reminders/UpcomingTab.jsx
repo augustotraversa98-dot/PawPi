@@ -255,6 +255,7 @@ export default function UpcomingTab() {
         </View>
 
         <TouchableOpacity
+          accessibilityRole="button"
           onPress={() => handleSnooze(reminder)}
           style={{
             marginTop: 12,

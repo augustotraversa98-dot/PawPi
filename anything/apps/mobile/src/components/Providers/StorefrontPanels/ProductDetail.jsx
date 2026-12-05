@@ -121,6 +121,7 @@ export default function ProductDetail({
             </Text>
             {isLong ? (
               <PressableScale
+                accessibilityRole="button"
                 testID="storefront-detail-readmore"
                 onPress={() => setExpanded((v) => !v)}
                 style={{ marginTop: 4 }}

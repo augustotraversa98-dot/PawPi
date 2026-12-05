@@ -51,7 +51,7 @@ export default function WalkPickupQRModal({
             <Text style={[TYPE.title2, { color: COLORS.warmBrown, flex: 1 }]}>
               {tr("walkPickup.title", "Pickup code")}
             </Text>
-            <PressableScale onPress={onClose} accessibilityLabel={tr("common.close", "Close")} testID="walk-pickup-qr-close">
+            <PressableScale accessibilityRole="button" onPress={onClose} accessibilityLabel={tr("common.close", "Close")} testID="walk-pickup-qr-close">
               <X size={22} color={COLORS.mutedBrown} />
             </PressableScale>
           </View>
@@ -74,7 +74,7 @@ export default function WalkPickupQRModal({
             {isLoading ? (
               <ActivityIndicator color={COLORS.coral} />
             ) : isError || !token ? (
-              <PressableScale onPress={() => refetch()} testID="walk-pickup-qr-retry">
+              <PressableScale accessibilityRole="button" onPress={() => refetch()} testID="walk-pickup-qr-retry">
                 <Text style={[TYPE.callout, { color: COLORS.coral, fontWeight: "700" }]}>
                   {tr("common.retry", "Tap to retry")}
                 </Text>

@@ -106,7 +106,6 @@
     "goHome": "Ir al inicio"
   },
   "common": {
-    "keepEditing": "Seguir editando",
     "invalidAmount": "Ingresá un importe válido (por ejemplo, 12,50 o 1.250,00)",
     "invalidWeight": "Ingresá un peso válido, de hasta {{max}} {{unit}} (p. ej., 12,5).",
     "invalidDistance": "Ingresá una distancia válida, de hasta {{max}} (p. ej., 2,5).",
@@ -1783,7 +1782,10 @@
     "vetsHeading": "VETERINARIOS DE TELEMEDICINA",
     "videoConsult": "Videoconsulta",
     "joinCta": "Unirse a la videoconsulta",
-    "joinFailed": "No se pudo unir a la consulta"
+    "joinFailed": "No se pudo unir a la consulta",
+    "reminderTitle": "Tu videoconsulta empieza pronto",
+    "reminderBodyWithVet": "Tu videoconsulta con {{provider}} empieza en {{minutes}} minutos",
+    "reminderBody": "Tu videoconsulta empieza en {{minutes}} minutos"
   },
   "bookingStatus": {
     "requested": "Pendiente",
@@ -3073,7 +3075,12 @@
       "back": "← Atrás",
       "photoUploadFailed": "Error al subir la foto. Guardando sin foto.",
       "cameraPermRequired": "Se necesita permiso de cámara para sacar fotos.",
-      "libraryPermRequired": "Se necesita permiso de acceso a la biblioteca de fotos."
+      "libraryPermRequired": "Se necesita permiso de acceso a la biblioteca de fotos.",
+      "size": {
+        "small": "Poca",
+        "medium": "Media",
+        "large": "Mucha"
+      }
     },
     "pee": {
       "title": "Registrar pipí",
@@ -3971,7 +3978,8 @@
     "remindersBlockedTitle": "Las notificaciones están desactivadas",
     "remindersBlockedBody": "Activá las notificaciones de PawPi en los ajustes del teléfono para recibir los recordatorios de tu mascota.",
     "openSettings": "Abrir ajustes",
-    "addedWalksBody": "Agregamos {{count}} bloques de paseo a tu calendario.",
+    "addedWalksBody_one": "Agregamos {{count}} bloque de paseo a tu calendario.",
+    "addedWalksBody_other": "Agregamos {{count}} bloques de paseo a tu calendario.",
     "calendarBlockedBody": "El acceso al calendario está desactivado para PawPi. Activalo en los ajustes del teléfono para agregar eventos.",
     "alreadyAddedBody": "Estos bloques de paseo ya están en tu calendario."
   },
@@ -4668,7 +4676,12 @@
     },
     "durationPaceSelector": {
       "durationMin": "Duración (min)",
-      "pace": "Ritmo"
+      "pace": "Ritmo",
+      "paceOpt": {
+        "relaxed": "Relajado",
+        "normal": "Normal",
+        "active": "Activo"
+      }
     },
     "feeding": {
       "feedingRoutine": "🍽️ Rutina de comidas",
@@ -4819,7 +4832,8 @@
       "customSchedules": "Horarios personalizados",
       "recommended": "Recomendado: {{cadence}}",
       "titleEdit": "Editar chequeo con foto",
-      "titleCreate": "Crear chequeo con foto"
+      "titleCreate": "Crear chequeo con foto",
+      "atTime": "a las {{time}}"
     },
     "preventiveCare": {
       "fleaTickHeartwormPrevention": "Prevención de pulgas, garrapatas y gusano del corazón",
@@ -5251,7 +5265,8 @@
     "reviewsPanel": {
       "reviews": "Reseñas",
       "noReviewsYetAfterA": "Todavía no hay reseñas. Después de un turno completado podés ser el primero en dejar una.",
-      "petParent": "Dueño de mascota"
+      "petParent": "Dueño de mascota",
+      "withPet": "con {{name}}"
     },
     "servicesPanel": {
       "services": "Servicios"
@@ -5998,7 +6013,14 @@
     "dailyReturnBody": "A tu mascota le encantaría verte hoy 🐾",
     "meal": {
       "defaultTitle": "Comida",
-      "defaultName": "comida"
+      "defaultName": "comida",
+      "stock": {
+        "meal": "Comida",
+        "breakfast": "Desayuno",
+        "lunch": "Almuerzo",
+        "dinner": "Cena",
+        "snack": "Merienda"
+      }
     },
     "medication": {
       "defaultTitle": "Medicación",

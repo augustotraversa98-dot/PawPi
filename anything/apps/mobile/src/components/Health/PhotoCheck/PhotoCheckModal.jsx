@@ -236,7 +236,11 @@ export default function PhotoCheckModal({ visible, onClose, onSave, onSelectArea
         </View>
 
         {/* Content */}
-        <KeyboardAwareScrollView inPageSheet style={{ flex: 1 }}>
+        <KeyboardAwareScrollView
+          inPageSheet
+          style={{ flex: 1 }}
+          contentContainerStyle={{ paddingBottom: insets.bottom }}
+        >
           {step === "select" && (
             <View style={{ padding: 16 }}>
               <Text
@@ -264,6 +268,7 @@ export default function PhotoCheckModal({ visible, onClose, onSave, onSelectArea
               <View style={{ gap: 12 }}>
                 {BODY_AREAS.map((area) => (
                   <TouchableOpacity
+                    accessibilityRole="button"
                     key={area.id}
                     onPress={() => handleAreaSelect(area)}
                     style={{
@@ -377,6 +382,7 @@ export default function PhotoCheckModal({ visible, onClose, onSave, onSelectArea
 
               {/* Photo Options */}
               <TouchableOpacity
+                accessibilityRole="button"
                 onPress={handleTakePhoto}
                 style={{
                   backgroundColor: C.coral,
@@ -417,6 +423,7 @@ export default function PhotoCheckModal({ visible, onClose, onSave, onSelectArea
               </TouchableOpacity>
 
               <TouchableOpacity
+                accessibilityRole="button"
                 onPress={handleChooseFromGallery}
                 style={{
                   backgroundColor: C.card,
@@ -512,6 +519,7 @@ export default function PhotoCheckModal({ visible, onClose, onSave, onSelectArea
 
               {/* Save Button */}
               <TouchableOpacity
+                accessibilityRole="button"
                 onPress={handleSave}
                 style={{
                   backgroundColor: C.coral,

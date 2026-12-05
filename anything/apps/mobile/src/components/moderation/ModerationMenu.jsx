@@ -147,11 +147,13 @@ export function ModerationMenu({
         onRequestClose={() => (view === "reasons" ? setView("actions") : close())}
       >
         <Pressable
+          accessibilityRole="button"
           onPress={close}
           accessibilityLabel={t("moderation.dismissMenu")}
           style={{ flex: 1, backgroundColor: MATERIALS.overlay, justifyContent: "flex-end" }}
         >
           <Pressable
+            accessibilityRole="button"
             // Stop taps inside the sheet from dismissing it.
             onPress={() => {}}
             style={{

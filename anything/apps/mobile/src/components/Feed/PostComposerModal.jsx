@@ -402,7 +402,7 @@ export const PostComposerModal = memo(function PostComposerModal({
             inPageSheet
             ref={scrollRef}
             testID="composer-scroll"
-            contentContainerStyle={{ padding: 20, paddingBottom: 40 }}
+            contentContainerStyle={{ padding: 20, paddingBottom: 40 + insets.bottom }}
             keyboardShouldPersistTaps="handled"
             showsVerticalScrollIndicator={false}
             onContentSizeChange={handleContentSizeChange}

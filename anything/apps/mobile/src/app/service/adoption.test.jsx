@@ -27,6 +27,9 @@ jest.mock("expo-router", () => ({
   useLocalSearchParams: () => mockParams,
 }));
 jest.mock("expo-location", () => ({
+  // H-09 helper reads the current permission first: granted → no prompt; denied → refused for good.
+  getForegroundPermissionsAsync: () =>
+    Promise.resolve({ status: mockLocationStatus, canAskAgain: mockLocationStatus !== "denied" }),
   requestForegroundPermissionsAsync: () => Promise.resolve({ status: mockLocationStatus }),
   getCurrentPositionAsync: () => Promise.resolve({ coords: { latitude: 40.7, longitude: -74 } }),
 }));

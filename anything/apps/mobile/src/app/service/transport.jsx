@@ -52,6 +52,7 @@ const statusLabel = (tr, status) =>
 function Chip({ selected, label, onPress, testID }) {
   return (
     <PressableScale
+      accessibilityRole="button"
       testID={testID}
       onPress={onPress}
       style={{
@@ -283,6 +284,7 @@ export default function TransportScreen() {
         ) : (
           providers.map((p) => (
             <PressableScale
+              accessibilityRole="button"
               key={p.id}
               testID={`provider-${p.id}`}
               onPress={() => setProvider(p)}

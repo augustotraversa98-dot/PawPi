@@ -226,6 +226,7 @@ export default function VetAppointmentDetailModal({
             {/* Write a review — shown ONLY after a completed provider appointment */}
             {canReview && !showNotesInput && (
               <PressableScale
+                accessibilityRole="button"
                 onPress={() => setShowReview(true)}
                 disabled={isPending}
                 style={{
@@ -251,6 +252,7 @@ export default function VetAppointmentDetailModal({
                 so the owner can only self-complete personal vet appointments (flow audit F3-04). */}
             {appointment.status !== "completed" && appointment.provider_id == null && (
               <PressableScale
+                accessibilityRole="button"
                 onPress={handleMarkCompleted}
                 disabled={isPending}
                 style={{
@@ -282,6 +284,7 @@ export default function VetAppointmentDetailModal({
             {/* Delete */}
             {!showNotesInput && (
               <PressableScale
+                accessibilityRole="button"
                 testID="vet-appt-delete"
                 onPress={handleDelete}
                 disabled={isPending}
@@ -313,6 +316,7 @@ export default function VetAppointmentDetailModal({
             {/* Cancel (when showing notes input) */}
             {showNotesInput && (
               <PressableScale
+                accessibilityRole="button"
                 onPress={() => {
                   setShowNotesInput(false);
                   setVisitNotes("");

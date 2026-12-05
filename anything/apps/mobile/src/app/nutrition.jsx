@@ -51,16 +51,17 @@ export default function NutritionScreen() {
   const [calories, setCalories] = useState("");
   const [notes, setNotes] = useState("");
 
+  // Fill from the pet's plan, and clear when the pet changes to one without a plan (R2-C-15: the
+  // previous pet's typed values stayed on screen and could be saved onto the new pet).
   useEffect(() => {
-    if (existing) {
-      setBrand(existing.food_brand || "");
-      setProduct(existing.food_product || "");
-      setForm(existing.food_form || "");
-      setPortion(existing.daily_portion || "");
-      setCalories(existing.target_calories != null ? String(existing.target_calories) : "");
-      setNotes(existing.notes || "");
-    }
-  }, [existing?.id]);
+    setBrand(existing?.food_brand || "");
+    setProduct(existing?.food_product || "");
+    setForm(existing?.food_form || "");
+    setPortion(existing?.daily_portion || "");
+    setCalories(existing?.target_calories != null ? String(existing.target_calories) : "");
+    setNotes(existing?.notes || "");
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [petId, existing?.id]);
 
   const myRecalls = recalls.filter((r) => r.pet_id === petId);
 
@@ -144,7 +145,7 @@ export default function NutritionScreen() {
                     })}
                   </Text>
                   {r.url ? (
-                    <TouchableOpacity onPress={() => Linking.openURL(r.url)}>
+                    <TouchableOpacity accessibilityRole="button" onPress={() => Linking.openURL(r.url)}>
                       <Text style={{ color: COLORS.sageDark, fontWeight: "700", fontSize: 13, marginTop: 4 }}>
                         {t("nutrition.recallLink")}
                       </Text>
@@ -177,6 +178,7 @@ export default function NutritionScreen() {
         <View style={{ flexDirection: "row", gap: 8, marginBottom: 12 }}>
           {FORMS.map((f) => (
             <TouchableOpacity
+              accessibilityRole="button"
               key={f}
               testID={`nutrition-form-${f}`}
               onPress={() => setForm(f)}
@@ -206,6 +208,7 @@ export default function NutritionScreen() {
         </Text>
 
         <TouchableOpacity
+          accessibilityRole="button"
           testID="nutrition-submit"
           onPress={submit}
           disabled={!brand.trim() || save.isPending}

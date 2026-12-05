@@ -22,6 +22,7 @@ import {
   MapPin,
 } from "lucide-react-native";
 import MapLocationView from "@/components/Map/MapLocationView";
+import { usePageSheetTopInset, useSafeInsetsOrZero } from "@/hooks/useSheetInsets";
 import { COLORS } from "@/constants/colors";
 import { TYPE, RADIUS, SPACING, MATERIALS, BLUR } from "@/constants/theme";
 import { Card, PressableScale, GlassSurface } from "@/components/ui";
@@ -98,7 +99,7 @@ export function DogProfileCard({ listing, onPress, grid = false }) {
     .join(" · ");
   const km = listing.distance_km;
   return (
-    <PressableScale onPress={onPress}>
+    <PressableScale accessibilityRole="button" onPress={onPress}>
       <Card
         level="sm"
         radius={grid ? RADIUS.md : RADIUS.card}
@@ -192,6 +193,8 @@ function applicationStatusLabel(t, status) {
 
 export function ListingDetailModal({ data, onClose, router }) {
   const { t } = useTranslation();
+  const sheetTop = usePageSheetTopInset();
+  const { bottom: bottomInset } = useSafeInsetsOrZero();
   const listing = data?.listing;
   const place = data?.place;
   const apply = useApplyForAdoption();
@@ -327,6 +330,7 @@ export function ListingDetailModal({ data, onClose, router }) {
               alignItems: "center",
               justifyContent: "space-between",
               padding: SPACING.lg,
+              paddingTop: SPACING.lg + sheetTop,
             }}
           >
             <Text style={[TYPE.title2, { fontSize: 18, color: COLORS.warmBrown, flex: 1 }]} numberOfLines={1}>
@@ -341,7 +345,7 @@ export function ListingDetailModal({ data, onClose, router }) {
             </View>
           </GlassSurface>
 
-          <RefreshableScrollView inPageSheet contentContainerStyle={{ paddingBottom: 40 }}>
+          <RefreshableScrollView inPageSheet contentContainerStyle={{ paddingBottom: 40 + bottomInset }}>
             {listing.is_urgent ? (
               <View testID="detail-urgent" style={{ margin: SPACING.lg, marginBottom: 0, backgroundColor: "#C2410C", borderRadius: RADIUS.md - 4, padding: SPACING.md }}>
                 <Text style={[TYPE.body, { color: "#fff", fontWeight: "800" }]}>
@@ -361,6 +365,7 @@ export function ListingDetailModal({ data, onClose, router }) {
                   </Text>
                   <View style={{ flexDirection: "row", gap: SPACING.sm }}>
                     <PressableScale
+                      accessibilityRole="button"
                       testID="placement-adopt"
                       onPress={() => setPlacement("adopt")}
                       style={{ paddingHorizontal: SPACING.md + 2, paddingVertical: SPACING.sm, borderRadius: RADIUS.chip, borderWidth: 1, borderColor: placement === "adopt" ? COLORS.coral : COLORS.peach, backgroundColor: placement === "adopt" ? COLORS.coral + "18" : COLORS.card }}
@@ -368,6 +373,7 @@ export function ListingDetailModal({ data, onClose, router }) {
                       <Text style={[TYPE.body, { color: placement === "adopt" ? COLORS.coral : COLORS.warmBrown, fontWeight: "700" }]}>{t("adoption.listing.adopt")}</Text>
                     </PressableScale>
                     <PressableScale
+                      accessibilityRole="button"
                       testID="placement-foster"
                       onPress={() => setPlacement("foster")}
                       style={{ paddingHorizontal: SPACING.md + 2, paddingVertical: SPACING.sm, borderRadius: RADIUS.chip, borderWidth: 1, borderColor: placement === "foster" ? COLORS.coral : COLORS.peach, backgroundColor: placement === "foster" ? COLORS.coral + "18" : COLORS.card }}
@@ -696,6 +702,7 @@ function DogProfileDetail({ listing, place }) {
 function PrimaryButton({ label, onPress, disabled, testID }) {
   return (
     <PressableScale
+      accessibilityRole="button"
       testID={testID}
       onPress={onPress}
       disabled={disabled}
@@ -715,6 +722,7 @@ function PrimaryButton({ label, onPress, disabled, testID }) {
 function SecondaryButton({ label, icon: Icon, onPress, disabled }) {
   return (
     <PressableScale
+      accessibilityRole="button"
       onPress={onPress}
       disabled={disabled}
       style={{

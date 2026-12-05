@@ -193,7 +193,7 @@ function BrowseTab({ onOpenShop }) {
 
 function ShopCard({ shop, onPress }) {
   return (
-    <PressableScale onPress={onPress}>
+    <PressableScale accessibilityRole="button" onPress={onPress}>
       <Card
         level="sm"
         radius={RADIUS.card}

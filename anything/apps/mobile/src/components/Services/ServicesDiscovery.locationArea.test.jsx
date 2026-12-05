@@ -30,6 +30,8 @@ jest.mock("@/components/RefreshableScrollView", () => {
 });
 jest.mock("expo-location", () => ({
   requestForegroundPermissionsAsync: (...a) => mockReq(...a),
+  // H-09: the screen checks the current permission first and explains why before asking.
+  getForegroundPermissionsAsync: (...a) => mockReq(...a),
   getCurrentPositionAsync: (...a) => mockPos(...a),
 }));
 jest.mock("@/hooks/useProviders", () => ({
@@ -96,6 +98,7 @@ function renderDiscovery() {
 }
 
 beforeEach(() => {
+  require("@/testing/locationRationale").answerLocationRationale("continue");
   mockReq.mockReset();
   mockPos.mockReset();
   mockGeocode.mockReset();

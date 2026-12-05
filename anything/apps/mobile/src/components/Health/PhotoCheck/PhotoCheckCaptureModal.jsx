@@ -463,6 +463,7 @@ export default function PhotoCheckCaptureModal({
 
             {/* Primary: Take Photo */}
             <TouchableOpacity
+              accessibilityRole="button"
               onPress={handleTakePhoto}
               style={{
                 backgroundColor: C.coral,
@@ -504,6 +505,7 @@ export default function PhotoCheckCaptureModal({
 
             {/* Secondary: Choose from Gallery */}
             <TouchableOpacity
+              accessibilityRole="button"
               onPress={handleChooseFromGallery}
               style={{
                 backgroundColor: C.card,
@@ -561,6 +563,7 @@ export default function PhotoCheckCaptureModal({
                 {t("healthUi.photoCheckCaptureModal.photoRecommendedForBetterComparison")}
               </Text>
               <TouchableOpacity
+                accessibilityRole="button"
                 onPress={handleSkipPhoto}
                 style={{
                   paddingVertical: 8,
@@ -623,6 +626,7 @@ export default function PhotoCheckCaptureModal({
             </View>
 
             <TouchableOpacity
+              accessibilityRole="button"
               onPress={() => setStep("capture")}
               style={{
                 backgroundColor: C.coral,
@@ -638,6 +642,7 @@ export default function PhotoCheckCaptureModal({
             </TouchableOpacity>
 
             <TouchableOpacity
+              accessibilityRole="button"
               onPress={handleSkipConfirmed}
               style={{
                 backgroundColor: C.sand,
@@ -696,6 +701,7 @@ export default function PhotoCheckCaptureModal({
                   />
                 </View>
                 <TouchableOpacity
+                  accessibilityRole="button"
                   onPress={() => {
                     setImageUri(null);
                     setStep("capture");
@@ -742,6 +748,7 @@ export default function PhotoCheckCaptureModal({
                 const isSelected = selectedObservations.includes(obs);
                 return (
                   <TouchableOpacity
+                    accessibilityRole="button"
                     key={obs}
                     onPress={() => toggleObservation(obs)}
                     style={{
@@ -838,6 +845,7 @@ export default function PhotoCheckCaptureModal({
             }}
           >
             <TouchableOpacity
+              accessibilityRole="button"
               onPress={handleSave}
               disabled={saving || uploading}
               style={{

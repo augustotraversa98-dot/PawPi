@@ -34,12 +34,14 @@ jest.mock("@tanstack/react-query", () => {
 });
 jest.mock("@/hooks/useHealthTracking", () => ({
   useLogPoo: () => ({ mutateAsync: jest.fn(async () => ({})), isPending: false }),
+  useLogFood: () => ({ mutateAsync: jest.fn(async () => ({})), isPending: false }),
 }));
 
 import PeeTrackerModal from "./Pee/PeeTrackerModal";
 import VomitTrackerModal from "./Vomit/VomitTrackerModal";
 import PooTrackerModal from "./Poo/PooTrackerModal";
 import FeedingCountdownCard from "./FeedingCountdownCard";
+import FoodWaterTrackerModal from "./FoodWater/FoodWaterTrackerModal";
 
 // A POST that stays in flight until the test resolves it, so a second tap lands mid-save.
 let release;
@@ -118,4 +120,28 @@ test("Feeding countdown card: 'Log as usual' saves once and refreshes the Care R
   await waitFor(() => expect(onComplete).toHaveBeenCalledWith(reminder));
   expect(global.fetch).toHaveBeenCalledTimes(1);
   expect(careRingCalls().length).toBe(1);
+});
+
+// R3-4: the option chips rendered the raw stored value ("small", "low", "high"), capitalised by CSS, so
+// Spanish users read English. The stored value is unchanged; only the label is translated.
+test("Poo amount chips are in the app language (Spanish), stored value unchanged", () => {
+  mockLangRef.current = "es";
+  const { getByText, queryByText } = render(<PooTrackerModal visible onClose={jest.fn()} />);
+  fireEvent.press(getByText("Algo cambió"));
+  for (const label of ["Poca", "Media", "Mucha"]) expect(getByText(label)).toBeTruthy();
+  expect(queryByText("small")).toBeNull();
+});
+
+test("Food appetite and water level chips are in the app language (Spanish)", () => {
+  mockLangRef.current = "es";
+  const food = render(<FoodWaterTrackerModal visible onClose={jest.fn()} initialType="food" />);
+  fireEvent.press(food.getByText("Comida y premios"));
+  fireEvent.press(food.getByText("Algo cambió"));
+  for (const label of ["Bajo", "Normal", "Alto"]) expect(food.getByText(label)).toBeTruthy();
+  expect(food.queryByText("low")).toBeNull();
+  food.unmount();
+  const water = render(<FoodWaterTrackerModal visible onClose={jest.fn()} initialType="water" />);
+  fireEvent.press(water.getByText("Ingesta de agua"));
+  for (const label of ["Bajo", "Normal", "Alto"]) expect(water.getByText(label)).toBeTruthy();
+  expect(water.queryByText("high")).toBeNull();
 });

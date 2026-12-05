@@ -67,6 +67,7 @@ export default function CommunityScreen() {
     const catStyle = CATEGORY_COLORS[thread.category] || CATEGORY_COLORS.General;
     return (
       <PressableScale
+        accessibilityRole="button"
         testID={`thread-${thread.id}`}
         onPress={() => router.push(`/forum-thread?id=${thread.id}`)}
       >

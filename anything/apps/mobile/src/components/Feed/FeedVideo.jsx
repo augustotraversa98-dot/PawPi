@@ -97,7 +97,7 @@ export function FeedVideo({
   }, [clearSingleTap, onDoubleTap, playPop, togglePlay]);
 
   return (
-    <Pressable testID={testID} onPress={handlePress} style={style}>
+    <Pressable accessibilityRole="button" testID={testID} onPress={handlePress} style={style}>
       {/* Neutral placeholder behind everything, so a missing poster / first frame
           is never a broken image. */}
       <View style={[StyleSheet.absoluteFill, { backgroundColor: COLORS.sand }]} />

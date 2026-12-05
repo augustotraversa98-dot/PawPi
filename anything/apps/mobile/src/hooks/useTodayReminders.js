@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { AppState } from "react-native";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useCurrentPet } from "./usePetProfile";
 import { useVetAppointmentReminders } from "./useVetAppointmentReminders";
@@ -84,7 +85,15 @@ export function useTodayReminders({ now } = {}) {
   useEffect(() => {
     if (now != null) return; // caller pins the clock
     const id = setInterval(() => setTick(Date.now()), 60 * 1000);
-    return () => clearInterval(id);
+    // Back from the background (e.g. the next morning): re-read the clock at once instead of
+    // showing yesterday's sections until the next tick lands.
+    const sub = AppState.addEventListener?.("change", (state) => {
+      if (state === "active") setTick(Date.now());
+    });
+    return () => {
+      clearInterval(id);
+      sub?.remove?.();
+    };
   }, [now]);
   const nowMs = now != null ? new Date(now).getTime() : tick;
   const refreshNow = useCallback(() => setTick(Date.now()), []);

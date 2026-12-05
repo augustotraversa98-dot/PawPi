@@ -106,7 +106,6 @@
     "goHome": "Go to home"
   },
   "common": {
-    "keepEditing": "Keep editing",
     "invalidAmount": "Enter a valid amount (e.g. 12.50 or 1,250.00)",
     "invalidWeight": "Enter a valid weight, up to {{max}} {{unit}} (e.g. 12.5).",
     "invalidDistance": "Enter a valid distance, up to {{max}} (e.g. 2.5).",
@@ -1783,7 +1782,10 @@
     "vetsHeading": "TELEHEALTH VETS",
     "videoConsult": "Video consult",
     "joinCta": "Join video consult",
-    "joinFailed": "Couldn't join the consult"
+    "joinFailed": "Couldn't join the consult",
+    "reminderTitle": "Video consult starting soon",
+    "reminderBodyWithVet": "Your video consult with {{provider}} starts in {{minutes}} minutes",
+    "reminderBody": "Your video consult starts in {{minutes}} minutes"
   },
   "bookingStatus": {
     "requested": "Pending",
@@ -3073,7 +3075,12 @@
       "back": "← Back",
       "photoUploadFailed": "Photo upload failed. Saving without a photo.",
       "cameraPermRequired": "Camera permission is required to take photos.",
-      "libraryPermRequired": "Photo library permission is required."
+      "libraryPermRequired": "Photo library permission is required.",
+      "size": {
+        "small": "Small",
+        "medium": "Medium",
+        "large": "Large"
+      }
     },
     "pee": {
       "title": "Log Pee",
@@ -3971,7 +3978,8 @@
     "remindersBlockedTitle": "Notifications are off",
     "remindersBlockedBody": "Turn on notifications for PawPi in your phone's settings to get your pet's reminders.",
     "openSettings": "Open settings",
-    "addedWalksBody": "{{count}} walk blocks added to your calendar.",
+    "addedWalksBody_one": "{{count}} walk block added to your calendar.",
+    "addedWalksBody_other": "{{count}} walk blocks added to your calendar.",
     "calendarBlockedBody": "Calendar access is off for PawPi. Turn it on in your phone's settings to add events.",
     "alreadyAddedBody": "These walk blocks are already in your calendar."
   },
@@ -4668,7 +4676,12 @@
     },
     "durationPaceSelector": {
       "durationMin": "Duration (min)",
-      "pace": "Pace"
+      "pace": "Pace",
+      "paceOpt": {
+        "relaxed": "Relaxed",
+        "normal": "Normal",
+        "active": "Active"
+      }
     },
     "feeding": {
       "feedingRoutine": "🍽️ Feeding Routine",
@@ -4819,7 +4832,8 @@
       "customSchedules": "Custom Schedules",
       "recommended": "Recommended: {{cadence}}",
       "titleEdit": "Edit Photo Check",
-      "titleCreate": "Create Photo Check"
+      "titleCreate": "Create Photo Check",
+      "atTime": "at {{time}}"
     },
     "preventiveCare": {
       "fleaTickHeartwormPrevention": "Flea, tick, heartworm prevention",
@@ -5251,7 +5265,8 @@
     "reviewsPanel": {
       "reviews": "Reviews",
       "noReviewsYetAfterA": "No reviews yet. After a completed appointment you can be the first to leave one.",
-      "petParent": "Pet parent"
+      "petParent": "Pet parent",
+      "withPet": "with {{name}}"
     },
     "servicesPanel": {
       "services": "Services"
@@ -5998,7 +6013,14 @@
     "dailyReturnBody": "Your pup would love to see you today 🐾",
     "meal": {
       "defaultTitle": "Meal",
-      "defaultName": "meal"
+      "defaultName": "meal",
+      "stock": {
+        "meal": "Meal",
+        "breakfast": "Breakfast",
+        "lunch": "Lunch",
+        "dinner": "Dinner",
+        "snack": "Snack"
+      }
     },
     "medication": {
       "defaultTitle": "Medication",

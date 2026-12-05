@@ -468,6 +468,7 @@ export default function RoutineCard({ routine: rawRoutine, onEdit, onToggle, onD
         <>
       {/* Edit Button */}
       <TouchableOpacity
+        accessibilityRole="button"
         onPress={() => onEdit(routine)}
         style={{
           backgroundColor: C.sand,
@@ -490,6 +491,7 @@ export default function RoutineCard({ routine: rawRoutine, onEdit, onToggle, onD
 
       {/* Delete Button — consistent across every routine type */}
       <TouchableOpacity
+        accessibilityRole="button"
         onPress={handleDeletePress}
         style={{
           marginTop: 8,

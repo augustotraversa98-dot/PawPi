@@ -503,6 +503,7 @@ function BookingCard({ booking, onStart, busy, t }) {
           </Text>
         </View>
         <TouchableOpacity
+          accessibilityRole="button"
           onPress={onStart}
           disabled={busy}
           style={{

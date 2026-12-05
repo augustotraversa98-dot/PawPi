@@ -98,7 +98,7 @@ export function PawablePhoto({
   }, [clearSingleTap, disabled, onDoubleTap, onSingleTap, playPop]);
 
   return (
-    <Pressable testID={testID} onPress={handlePress}>
+    <Pressable accessibilityRole="button" testID={testID} onPress={handlePress}>
       <Image
         {...FEED_IMAGE_PROPS}
         source={{ uri: photoUri }}

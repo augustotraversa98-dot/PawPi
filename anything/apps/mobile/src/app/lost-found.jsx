@@ -13,6 +13,7 @@ import {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useRouter } from "expo-router";
 import * as Location from "expo-location";
+import { requestLocationWithRationale } from "@/utils/permissionAlert";
 import { ArrowLeft, MapPin, AlertTriangle, X, Send, CheckCircle2, Bell } from "lucide-react-native";
 import { useTranslation } from "react-i18next";
 import { useCurrentPet } from "@/hooks/usePetProfile";
@@ -57,7 +58,7 @@ export default function LostFoundScreen() {
     let active = true;
     (async () => {
       try {
-        const { status } = await Location.requestForegroundPermissionsAsync();
+        const status = await requestLocationWithRationale(Location, t);
         if (status !== "granted") return;
         const pos = await Location.getCurrentPositionAsync({});
         if (active && isValidCoord(pos?.coords?.latitude, pos?.coords?.longitude)) {
@@ -311,7 +312,7 @@ function SightingModal({ report, onClose, insets }) {
             <X size={20} color={C.warmBrown} />
           </TouchableOpacity>
         </View>
-        <KeyboardAwareScrollView inPageSheet contentContainerStyle={{ padding: 20 }}>
+        <KeyboardAwareScrollView inPageSheet contentContainerStyle={{ padding: 20, paddingBottom: 20 + insets.bottom }}>
           <Text style={{ fontSize: 14, color: C.mutedBrown, marginBottom: 14 }}>
             {t("lostFound.sightingHint", { name: report?.pet_name || "" })}
           </Text>

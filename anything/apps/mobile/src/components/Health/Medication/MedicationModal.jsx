@@ -11,6 +11,7 @@ import {
   ActivityIndicator,
 } from "react-native";
 import KeyboardSafeSheet from "@/components/KeyboardSafeSheet";
+import useFormBaseline from "@/hooks/useFormBaseline";
 import {
   X,
   Pill,
@@ -188,6 +189,12 @@ function RowActions({ onEdit, onDelete, editLabel, deleteLabel }) {
 }
 
 const canonical = (v) => canonicalizeDateValue(v);
+
+// R2-C-08: the "Enable reminders" toggle on medications / vaccines / preventives only stored
+// reminder_enabled — no app or server code schedules a notification from it, so switching it on
+// promised reminders that never came. Hidden (like the unwired Reminder Settings switches, #952)
+// until a scheduler reads the flag; the saved value is still round-tripped unchanged on edit.
+export const SHOW_UNWIRED_CARE_REMINDERS = false;
 
 export default function MedicationModal({
   visible,
@@ -436,12 +443,14 @@ export default function MedicationModal({
   const formActions = (onSave, pending) => (
     <View style={{ flexDirection: "row", gap: 10, marginTop: 16 }}>
       <TouchableOpacity
+        accessibilityRole="button"
         onPress={closeForm}
         style={{ flex: 1, backgroundColor: C.sand, borderRadius: 12, padding: 14, alignItems: "center" }}
       >
         <Text style={{ fontSize: 15, fontWeight: "700", color: C.warmBrown }}>{tc("cancel")}</Text>
       </TouchableOpacity>
       <TouchableOpacity
+        accessibilityRole="button"
         onPress={onSave}
         disabled={pending}
         style={{ flex: 1, backgroundColor: pending ? C.mutedBrown + "60" : C.coral, borderRadius: 12, padding: 14, alignItems: "center" }}
@@ -467,6 +476,20 @@ export default function MedicationModal({
     </View>
   );
 
+  // Android Back / X with an open, edited add/edit form asks before throwing it away (R2-C-16).
+  // The baseline is re-taken whenever a form opens (add or edit prefill) or the tab changes.
+  const formValues = !showAddForm
+    ? null
+    : activeTab === "medications"
+      ? [medName, medDose, medFrequency, medPrescribedBy, medNotes, medReminderEnabled]
+      : activeTab === "vaccines"
+        ? [vaxName, vaxDateGiven, vaxDueDate, vaxClinic, vaxNotes, vaxReminderEnabled]
+        : [prevProductName, prevType, prevFrequency, prevLastGiven, prevNextDue, prevNotes, prevReminderEnabled];
+  const isDirty = useFormBaseline(formValues, { visible, resetKeys: [showAddForm, editingId, activeTab] });
+  const isBusy =
+    createMed.isPending || updateMed.isPending || createVax.isPending ||
+    updateVax.isPending || createPrev.isPending || updatePrev.isPending;
+
   const TABS = [
     { key: "medications", label: tc("tabMedications"), Icon: Pill },
     ...(can("viewVaccinations") ? [{ key: "vaccines", label: tc("tabVaccines"), Icon: Syringe }] : []),
@@ -477,11 +500,13 @@ export default function MedicationModal({
     <KeyboardSafeSheet
       visible={visible}
       onRequestClose={onClose}
+      isDirty={isDirty}
+      busy={isBusy}
       variant="sheet"
       backgroundColor={C.cream}
       scrollRef={scrollViewRef}
       contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: 20 }}
-      header={(
+      header={({ requestClose }) => (
         <>
           <View
             style={{
@@ -493,7 +518,7 @@ export default function MedicationModal({
             }}
           >
             <Text style={{ fontSize: 20, fontWeight: "800", color: C.warmBrown }}>{tc("title")}</Text>
-            <TouchableOpacity onPress={onClose} accessibilityRole="button" accessibilityLabel={tc("cancel")}>
+            <TouchableOpacity onPress={requestClose} accessibilityRole="button" accessibilityLabel={tc("cancel")}>
               <X size={24} color={C.warmBrown} />
             </TouchableOpacity>
           </View>
@@ -580,11 +605,13 @@ export default function MedicationModal({
                 <Field label={tc("fieldNotes")}>
                   <Input value={medNotes} onChangeText={setMedNotes} placeholder={tc("phNotes")} multiline />
                 </Field>
+                {SHOW_UNWIRED_CARE_REMINDERS && (
                 <ReminderToggle
                   enabled={medReminderEnabled}
                   onToggle={() => setMedReminderEnabled((v) => !v)}
                   label={tc("fieldEnableReminders")}
                 />
+                )}
                 {formActions(saveMedication, createMed.isPending || updateMed.isPending)}
               </>
             ))}
@@ -690,11 +717,13 @@ export default function MedicationModal({
                 <Field label={tc("fieldNotes")}>
                   <Input value={vaxNotes} onChangeText={setVaxNotes} placeholder={tc("phNotes")} multiline />
                 </Field>
+                {SHOW_UNWIRED_CARE_REMINDERS && (
                 <ReminderToggle
                   enabled={vaxReminderEnabled}
                   onToggle={() => setVaxReminderEnabled((v) => !v)}
                   label={tc("fieldEnableReminders")}
                 />
+                )}
                 {formActions(saveVaccine, createVax.isPending || updateVax.isPending)}
               </>
             ))}
@@ -754,6 +783,7 @@ export default function MedicationModal({
                       const sel = prevType === type.key;
                       return (
                         <TouchableOpacity
+                          accessibilityRole="button"
                           key={type.key}
                           onPress={() => setPrevType(type.key)}
                           style={{
@@ -787,11 +817,13 @@ export default function MedicationModal({
                 <Field label={tc("fieldNotes")}>
                   <Input value={prevNotes} onChangeText={setPrevNotes} placeholder={tc("phNotes")} multiline />
                 </Field>
+                {SHOW_UNWIRED_CARE_REMINDERS && (
                 <ReminderToggle
                   enabled={prevReminderEnabled}
                   onToggle={() => setPrevReminderEnabled((v) => !v)}
                   label={tc("fieldEnableReminders")}
                 />
+                )}
                 {formActions(savePreventive, createPrev.isPending || updatePrev.isPending)}
               </>
             ))}

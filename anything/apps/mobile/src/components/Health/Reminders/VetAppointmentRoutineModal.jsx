@@ -60,6 +60,7 @@ import {
   alertCalendarPermissionNeeded,
 } from "@/utils/calendarIntegration";
 import KeyboardSafeSheet from "@/components/KeyboardSafeSheet";
+import useFormBaseline from "@/hooks/useFormBaseline";
 import { friendlyErrorMessage } from "@/utils/appAlert";
 
 const C = {
@@ -456,15 +457,23 @@ export default function VetAppointmentRoutineModal({
   const isEditing = editingAppointmentId !== null;
   const upcoming = upcomingAppointments(appointments);
   const isSaving = createMutation.isPending || updateMutation.isPending;
+  // Android Back / X / Done with a half-filled appointment asks before throwing it away (R2-F-11).
+  // Baseline re-taken whenever a different appointment is opened in the form.
+  const isDirty = useFormBaseline(editingAppointmentId !== null ? formData : null, {
+    visible,
+    resetKeys: [editingAppointmentId],
+  });
 
   return (
     <KeyboardSafeSheet
       visible={visible}
       onRequestClose={onClose}
+      isDirty={isDirty}
+      busy={isSaving}
       variant="screen"
       backgroundColor={C.cream}
       contentContainerStyle={{ padding: 20, paddingBottom: 24 }}
-      header={(
+      header={({ requestClose }) => (
         <>
           {/* Header */}
           <View
@@ -494,7 +503,7 @@ export default function VetAppointmentRoutineModal({
               </Text>
             </View>
             <TouchableOpacity accessibilityLabel={t("common.close")} accessibilityRole="button" hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
-              onPress={onClose}
+              onPress={requestClose}
               style={{
                 width: 36,
                 height: 36,
@@ -509,7 +518,7 @@ export default function VetAppointmentRoutineModal({
           </View>
         </>
       )}
-      footer={(
+      footer={({ requestClose }) => (
         <>
           <View
             style={{
@@ -521,7 +530,8 @@ export default function VetAppointmentRoutineModal({
             }}
           >
             <TouchableOpacity
-              onPress={onClose}
+              accessibilityRole="button"
+              onPress={requestClose}
               style={{
                 backgroundColor: C.warmBrown,
                 borderRadius: 14,
@@ -784,6 +794,7 @@ export default function VetAppointmentRoutineModal({
               <View style={{ gap: 6, marginBottom: 12 }}>
                 {REMINDER_TIMING_OPTIONS.map((option) => (
                   <TouchableOpacity
+                    accessibilityRole="button"
                     key={option.value}
                     onPress={() =>
                       setFormData((prev) => ({
@@ -926,6 +937,7 @@ export default function VetAppointmentRoutineModal({
               {/* Action Buttons */}
               <View style={{ flexDirection: "row", gap: 10 }}>
                 <TouchableOpacity
+                  accessibilityRole="button"
                   onPress={handleCancel}
                   disabled={isSaving}
                   style={{
@@ -949,6 +961,7 @@ export default function VetAppointmentRoutineModal({
                   </Text>
                 </TouchableOpacity>
                 <TouchableOpacity
+                  accessibilityRole="button"
                   onPress={handleSaveAppointment}
                   disabled={isSaving}
                   style={{
@@ -1056,6 +1069,7 @@ export default function VetAppointmentRoutineModal({
                       >
                         {/* Appointment Header */}
                         <TouchableOpacity
+                          accessibilityRole="button"
                           onPress={() =>
                             setExpandedAppointmentId(
                               isExpanded ? null : appt.id,
@@ -1234,6 +1248,7 @@ export default function VetAppointmentRoutineModal({
                               }}
                             >
                               <TouchableOpacity
+                                accessibilityRole="button"
                                 onPress={() => handleEditAppointment(appt)}
                                 style={{
                                   flex: 1,
@@ -1254,6 +1269,7 @@ export default function VetAppointmentRoutineModal({
                                 </Text>
                               </TouchableOpacity>
                               <TouchableOpacity
+                                accessibilityRole="button"
                                 onPress={() =>
                                   handleDeleteAppointment(appt.id)
                                 }
@@ -1297,6 +1313,7 @@ export default function VetAppointmentRoutineModal({
 
               {/* Add Appointment Button */}
               <TouchableOpacity
+                accessibilityRole="button"
                 onPress={handleAddAppointment}
                 style={{
                   flexDirection: "row",
