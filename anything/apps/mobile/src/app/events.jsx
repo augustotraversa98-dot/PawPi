@@ -30,6 +30,7 @@ import { isValidCoord } from "@/utils/walkBuddies";
 import { resolveLocation } from "@/utils/resolveLocation";
 import {
   addEventToCalendar,
+  alertCalendarPermissionNeeded,
   removeSurfaceEventFromCalendar,
 } from "@/utils/calendarIntegration";
 import { friendlyErrorMessage } from "@/utils/appAlert";
@@ -140,15 +141,21 @@ function EventsContent() {
       result = { success: false };
     }
     if (result?.success) {
-      rsvp.mutate({ eventId: e.id, status: "going", calendar_event_id: result.eventId });
+      // If PawPi cannot remember the calendar entry, a later tap would add a second copy: say so (R2-G-20).
+      rsvp.mutate(
+        { eventId: e.id, status: "going", calendar_event_id: result.eventId },
+        { onError: () => Alert.alert(t("calendar.permissionTitle"), t("calendar.linkNotSaved")) },
+      );
       Alert.alert(
         e.my_calendar_event_id ? t("calendar.updated") : t("calendar.added"),
         e.title,
       );
     } else if (result?.error === "permission_denied") {
-      Alert.alert(t("calendar.permissionTitle"), t("calendar.permissionBody"));
+      // Refused for good → offer the phone's settings (R2-F-14). Event copy speaks of the RSVP, not a booking (R2-G-21).
+      if (result.blocked) alertCalendarPermissionNeeded("blocked");
+      else Alert.alert(t("calendar.permissionTitle"), t("calendar.permissionBodyEvent"));
     } else {
-      Alert.alert(t("calendar.permissionTitle"), t("calendar.couldNotAdd"));
+      Alert.alert(t("calendar.permissionTitle"), t("calendar.couldNotAddEvent"));
     }
   };
 

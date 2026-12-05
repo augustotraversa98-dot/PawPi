@@ -1479,7 +1479,10 @@
     "permissionTitle": "Calendar access",
     "permissionBody": "Calendar access is needed to add this. It's optional — your booking is still saved.",
     "couldNotAdd": "Couldn't add to calendar, but it's still saved.",
-    "rsvpFirst": "RSVP \"going\" to add this event to your calendar"
+    "rsvpFirst": "RSVP \"going\" to add this event to your calendar",
+    "permissionBodyEvent": "Calendar access is needed to add this. It's optional — your RSVP is still saved.",
+    "couldNotAddEvent": "Couldn't add to calendar, but your RSVP is still saved.",
+    "linkNotSaved": "It's in your calendar, but PawPi couldn't save the link, so adding it again may create a copy."
   },
   "booking": {
     "discardTitle": "Discard changes?",

@@ -1479,7 +1479,10 @@
     "permissionTitle": "Acceso al calendario",
     "permissionBody": "Se necesita acceso al calendario para añadir esto. Es opcional: tu reserva se guarda igual.",
     "couldNotAdd": "No se pudo añadir al calendario, pero se guardó igual.",
-    "rsvpFirst": "Confirmá \"voy\" para agregar este evento a tu calendario"
+    "rsvpFirst": "Confirmá \"voy\" para agregar este evento a tu calendario",
+    "permissionBodyEvent": "Se necesita acceso al calendario para añadir esto. Es opcional: tu asistencia se guarda igual.",
+    "couldNotAddEvent": "No se pudo añadir al calendario, pero tu asistencia se guardó igual.",
+    "linkNotSaved": "Ya está en tu calendario, pero PawPi no pudo guardar el enlace, así que si lo añadís de nuevo puede quedar duplicado."
   },
   "booking": {
     "discardTitle": "¿Descartar los cambios?",
