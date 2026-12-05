@@ -228,6 +228,7 @@ export default function HealthVetRecord() {
     data: vaccinations = [],
     isLoading: vaccinationsLoading,
     error: vaccinationsError,
+    refetch: refetchVaccinations,
   } = usePetVaccinations(currentPet?.id);
 
   // Per-tab counts (summary drives all but vaccines, which comes from its own hook).
@@ -866,26 +867,12 @@ export default function HealthVetRecord() {
                 <ActivityIndicator size="small" color={COLORS.sage} />
               </View>
             ) : vaccinationsError ? (
-              <View
-                style={{
-                  backgroundColor: MATERIALS.surface,
-                  borderRadius: 16,
-                  padding: 24,
-                  borderWidth: 1.5,
-                  borderColor: MATERIALS.hairline,
-                  alignItems: "center",
-                }}
-              >
-                <Text
-                  style={{
-                    fontSize: 13,
-                    color: COLORS.mutedBrown,
-                    textAlign: "center",
-                  }}
-                >
-                  {t("health.vetRecord.vaccinesError")}
-                </Text>
-              </View>
+              // Same error + Retry as the other history tabs (R2-E-14); it used to say only "Pull to refresh".
+              <ErrorState
+                testID="vaccines-error"
+                message={t("health.vetRecord.tabLoadError")}
+                onRetry={() => refetchVaccinations?.()}
+              />
             ) : vaccinations.length === 0 ? (
               <EmptyState
                 icon={Syringe}
