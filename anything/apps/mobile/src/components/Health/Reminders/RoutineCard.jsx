@@ -346,6 +346,7 @@ export default function RoutineCard({ routine: rawRoutine, onEdit, onToggle, onD
 
         {readOnly ? null : (
           <Switch
+            accessibilityLabel={displayLabel}
             value={routine.isActive}
             onValueChange={() => onToggle(routine.id)}
             trackColor={{ false: C.sand, true: C.sage + "60" }}

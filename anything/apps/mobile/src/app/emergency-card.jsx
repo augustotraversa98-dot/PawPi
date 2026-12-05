@@ -35,6 +35,7 @@ import {
 import KeyboardAwareScrollView from "@/components/KeyboardAwareScrollView";
 import { spayNeuterLabel } from "@/utils/healthText";
 import { formatLocalDate } from "@/utils/localeDateTime";
+import { announce } from "@/utils/a11yAnnounce";
 import { shareQrImage } from "@/utils/emergencyQrShare";
 import { goBackOr } from "@/utils/navigationBack";
 
@@ -231,6 +232,7 @@ function ContactValueField({ mode, savedValue, onSave, testID = "contact" }) {
   return (
     <View style={{ marginTop: 10 }}>
       <TextInput
+        accessibilityLabel={mode === "phone" ? t("emergencyCard.phoneNumberPlaceholder") : t("emergencyCard.emailPlaceholder")}
         testID={`${testID}-value`}
         defaultValue={saved}
         onChangeText={(text) => {
@@ -403,6 +405,7 @@ export default function EmergencyCardScreen() {
     try {
       await Clipboard.setStringAsync(url);
       setCopied(key);
+      announce(t("emergencyCard.linkCopied")); // the label flip alone is silent for VoiceOver
     } catch (e) {
       Alert.alert(t("emergencyCard.copyError"));
     }
@@ -594,6 +597,7 @@ export default function EmergencyCardScreen() {
                   {t("emergencyCard.showMedicalOnTag")}
                 </Text>
                 <Switch
+                  accessibilityLabel={t("emergencyCard.showMedicalOnTag")}
                   testID="toggle-medical"
                   value={!!card?.show_medical_on_tag}
                   onValueChange={(v) => update.mutate({ show_medical_on_tag: v })}

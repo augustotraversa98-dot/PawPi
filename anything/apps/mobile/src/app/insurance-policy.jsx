@@ -191,7 +191,8 @@ export default function InsurancePolicyScreen() {
           ) : null}
 
           <TouchableOpacity
-            accessibilityRole="button"
+            accessibilityRole="checkbox"
+            accessibilityState={{ checked: !!accepted }}
             testID="ins-accept"
             onPress={() => setAccepted((v) => !v)}
             style={{ flexDirection: "row", alignItems: "center", gap: 8, marginBottom: 14 }}

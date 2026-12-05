@@ -593,7 +593,8 @@ export default function PostWalkFeedbackModal({
                 }}
               >
                 <TouchableOpacity
-                  accessibilityRole="button"
+                  accessibilityRole="checkbox"
+                  accessibilityState={{ checked: !!limping }}
                   onPress={() => setLimping(!limping)}
                   style={{
                     flexDirection: "row",
@@ -628,7 +629,8 @@ export default function PostWalkFeedbackModal({
                 </TouchableOpacity>
 
                 <TouchableOpacity
-                  accessibilityRole="button"
+                  accessibilityRole="checkbox"
+                  accessibilityState={{ checked: !!unusualBehavior }}
                   onPress={() => setUnusualBehavior(!unusualBehavior)}
                   style={{
                     flexDirection: "row",
@@ -675,6 +677,7 @@ export default function PostWalkFeedbackModal({
                   {t("walkFeedback.additionalNotes")}
                 </Text>
                 <TextInput
+                  accessibilityLabel={t("walkFeedback.additionalNotes")}
                   value={detailedNotes}
                   onChangeText={setDetailedNotes}
                   placeholder={t("walkFeedback.notesPlaceholder")}

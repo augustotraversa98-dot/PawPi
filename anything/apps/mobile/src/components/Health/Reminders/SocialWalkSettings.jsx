@@ -183,6 +183,7 @@ export default function SocialWalkSettings({ walk, onChange }) {
           </Text>
         </View>
         <TextInput
+          accessibilityLabel={t("socialWalkSettings.meetingArea")}
           value={walk.meetingArea || ""}
           onChangeText={(text) => onChange("meetingArea", text)}
           placeholder={t("socialWalkSettings.meetingAreaPlaceholder")}
@@ -234,6 +235,7 @@ export default function SocialWalkSettings({ walk, onChange }) {
           </Text>
         </View>
         <TextInput
+          accessibilityLabel={t("socialWalkSettings.meetingLocation")}
           value={walk.meetingLocationDetails || ""}
           onChangeText={(text) => onChange("meetingLocationDetails", text)}
           placeholder={t("socialWalkSettings.meetingLocationPlaceholder")}
@@ -319,6 +321,7 @@ export default function SocialWalkSettings({ walk, onChange }) {
           {t("socialWalkSettings.notesForGuests")}
         </Text>
         <TextInput
+          accessibilityLabel={t("socialWalkSettings.notesForGuests")}
           value={walk.notesForGuests || ""}
           onChangeText={(text) => onChange("notesForGuests", text)}
           placeholder={t("socialWalkSettings.notesPlaceholder")}

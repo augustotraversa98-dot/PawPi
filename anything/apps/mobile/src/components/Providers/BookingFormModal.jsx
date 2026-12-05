@@ -658,6 +658,7 @@ export default function BookingFormModal({
           single place the owner tells the provider what the visit is about. */}
       <SectionLabel>{t("booking.sectionNotes")}</SectionLabel>
       <TextInput
+        accessibilityLabel={t("booking.sectionNotes")}
         placeholder={t("booking.notesPlaceholder")}
         placeholderTextColor={COLORS.mutedBrown}
         style={{

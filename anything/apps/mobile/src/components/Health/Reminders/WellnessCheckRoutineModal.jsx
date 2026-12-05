@@ -786,6 +786,7 @@ export default function WellnessCheckRoutineModal({
                           {t("routinesUi.wellnessCheck.checkName")}
                         </Text>
                         <TextInput
+                          accessibilityLabel={t("routinesUi.wellnessCheck.checkName")}
                           value={item.customName}
                           onChangeText={(text) =>
                             handleItemChange(item.id, "customName", text)
@@ -839,6 +840,7 @@ export default function WellnessCheckRoutineModal({
                           {["kg", "lbs"].map((unit) => (
                             <TouchableOpacity
                               accessibilityRole="button"
+                              accessibilityState={{ selected: item.weightUnit === unit }}
                               key={unit}
                               onPress={() =>
                                 handleItemChange(
@@ -912,6 +914,7 @@ export default function WellnessCheckRoutineModal({
                           {t("routinesUi.wellnessCheck.reminderEnabled")}
                         </Text>
                         <Switch
+                          accessibilityLabel={t("routinesUi.wellnessCheck.reminderEnabled")}
                           value={item.reminderEnabled}
                           onValueChange={(value) =>
                             handleItemChange(
@@ -947,6 +950,7 @@ export default function WellnessCheckRoutineModal({
                           {t("routinesUi.wellnessCheck.timeSensitive")}
                         </Text>
                         <Switch
+                          accessibilityLabel={t("routinesUi.wellnessCheck.timeSensitive")}
                           value={item.timeSensitive}
                           onValueChange={(value) =>
                             handleItemChange(
@@ -978,6 +982,7 @@ export default function WellnessCheckRoutineModal({
                       {t("routinesUi.wellnessCheck.notesOptional")}
                     </Text>
                     <TextInput
+                      accessibilityLabel={t("routinesUi.wellnessCheck.notesOptional")}
                       value={item.notes}
                       onChangeText={(text) =>
                         handleItemChange(item.id, "notes", text)

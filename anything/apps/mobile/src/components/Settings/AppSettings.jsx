@@ -860,6 +860,7 @@ export default function AppSettings({ mode = "petOwner" }) {
       </Text>
       {isSwitch ? (
         <Switch
+          accessibilityLabel={label}
           value={value}
           onValueChange={onValueChange}
           trackColor={{ false: C.peach, true: C.coral }}

@@ -474,6 +474,7 @@ export const PostComposerModal = memo(function PostComposerModal({
               {t.captionLabel}
             </Text>
             <TextInput
+              accessibilityLabel={t.captionPlaceholder}
               ref={captionRef}
               style={[
                 TYPE.body,

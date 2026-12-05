@@ -591,6 +591,7 @@ export default function BusinessAdoptionScreen() {
               >
                 <Search size={18} color={COLORS.mutedBrown} />
                 <TextInput
+                  accessibilityLabel={t("business.adoption.searchPlaceholder")}
                   testID="adoption-search"
                   value={query}
                   onChangeText={setQuery}

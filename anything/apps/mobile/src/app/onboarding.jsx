@@ -1361,6 +1361,7 @@ const StepWeight = ({ formData, setFormData }) => {
       />
 
       <TextInput
+        accessibilityLabel={t("onboarding.weightTitle", { name: dogName })}
         ref={inputRef}
         testID="onboarding-weight"
         style={[
@@ -1479,6 +1480,7 @@ const StepNotes = ({ formData, setFormData }) => {
       />
 
       <TextInput
+        accessibilityLabel={t("onboarding.notesTitle", { name: dogName })}
         style={[
           TYPE.body,
           {

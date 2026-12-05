@@ -124,8 +124,19 @@ export function DayCard({ dayCard, likedByPostId, streak = 0, onOpenDetail }) {
           scrollEventThrottle={16}
           testID="day-card-carousel"
         >
-          {slides.map((s) => (
-            <View key={s.post_id} style={{ width }} testID={`day-card-slide-${s.post_id}`}>
+          {slides.map((s, i) => (
+            <View
+              key={s.post_id}
+              style={{ width }}
+              testID={`day-card-slide-${s.post_id}`}
+              accessible
+              accessibilityRole="image"
+              accessibilityLabel={t("dayCard.slideA11y", {
+                name: dayCard?.pet?.name || t("dayCard.someone"),
+                index: i + 1,
+                total: slides.length,
+              })}
+            >
               {s.image_url ? (
                 <Image {...FEED_IMAGE_PROPS} source={{ uri: s.image_url }} style={{ width, height: mediaHeight }} contentFit="cover" />
               ) : (

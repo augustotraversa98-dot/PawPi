@@ -298,6 +298,7 @@ function LogVisitModal({ booking, providerId, onClose, onLogged }) {
 
           <FieldLabel>{t("sitterVisits.updateForOwner")}</FieldLabel>
           <TextInput
+            accessibilityLabel={t("sitterVisits.updateForOwner")}
             value={notes}
             onChangeText={setNotes}
             placeholder={t("sitterVisits.notesPlaceholder")}

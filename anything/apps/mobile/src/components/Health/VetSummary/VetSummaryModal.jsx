@@ -266,6 +266,7 @@ export default function VetSummaryModal({ visible, onClose }) {
           <Text style={styles.sectionLabel}>{t("health.vetSummary.questionsForVet")}</Text>
           {questions.map((q, i) => (
             <TextInput
+              accessibilityLabel={t("health.vetSummary.questionPlaceholder", { n: i + 1 })}
               key={i}
               ref={(node) => {
                 questionRefs.current[i] = node;

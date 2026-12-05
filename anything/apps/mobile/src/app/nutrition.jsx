@@ -187,8 +187,8 @@ export default function NutritionScreen() {
           {t("nutrition.disclaimer")}
         </Text>
 
-        <TextInput testID="nutrition-brand" value={brand} onChangeText={setBrand} placeholder={t("nutrition.brand")} placeholderTextColor={COLORS.mutedBrown} style={inputStyle} />
-        <TextInput testID="nutrition-product" value={product} onChangeText={setProduct} placeholder={t("nutrition.product")} placeholderTextColor={COLORS.mutedBrown} style={inputStyle} />
+        <TextInput accessibilityLabel={t("nutrition.brand")} testID="nutrition-brand" value={brand} onChangeText={setBrand} placeholder={t("nutrition.brand")} placeholderTextColor={COLORS.mutedBrown} style={inputStyle} />
+        <TextInput accessibilityLabel={t("nutrition.product")} testID="nutrition-product" value={product} onChangeText={setProduct} placeholder={t("nutrition.product")} placeholderTextColor={COLORS.mutedBrown} style={inputStyle} />
 
         <View style={{ flexDirection: "row", gap: 8, marginBottom: 12 }}>
           {FORMS.map((f) => (
@@ -214,9 +214,9 @@ export default function NutritionScreen() {
           ))}
         </View>
 
-        <TextInput testID="nutrition-portion" value={portion} onChangeText={setPortion} placeholder={t("nutrition.portion")} placeholderTextColor={COLORS.mutedBrown} style={inputStyle} />
-        <TextInput testID="nutrition-calories" value={calories} onChangeText={setCalories} placeholder={t("nutrition.calories")} placeholderTextColor={COLORS.mutedBrown} keyboardType="number-pad" style={inputStyle} />
-        <TextInput testID="nutrition-notes" value={notes} onChangeText={setNotes} placeholder={t("nutrition.notes")} placeholderTextColor={COLORS.mutedBrown} multiline style={[inputStyle, { minHeight: 70, textAlignVertical: "top" }]} />
+        <TextInput accessibilityLabel={t("nutrition.portion")} testID="nutrition-portion" value={portion} onChangeText={setPortion} placeholder={t("nutrition.portion")} placeholderTextColor={COLORS.mutedBrown} style={inputStyle} />
+        <TextInput accessibilityLabel={t("nutrition.calories")} testID="nutrition-calories" value={calories} onChangeText={setCalories} placeholder={t("nutrition.calories")} placeholderTextColor={COLORS.mutedBrown} keyboardType="number-pad" style={inputStyle} />
+        <TextInput accessibilityLabel={t("nutrition.notes")} testID="nutrition-notes" value={notes} onChangeText={setNotes} placeholder={t("nutrition.notes")} placeholderTextColor={COLORS.mutedBrown} multiline style={[inputStyle, { minHeight: 70, textAlignVertical: "top" }]} />
 
         <Text style={{ fontSize: 12, color: COLORS.mutedBrown, marginBottom: 12 }}>
           {t("nutrition.feedingLink")}

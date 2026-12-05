@@ -592,6 +592,7 @@ export default function VetAppointmentRoutineModal({
                 {t("routinesUi.vetAppointment.appointmentTitle")}
               </Text>
               <TextInput
+                accessibilityLabel={t("routinesUi.vetAppointment.appointmentTitle")}
                 value={formData.title}
                 onChangeText={(text) =>
                   setFormData((prev) => ({ ...prev, title: text }))
@@ -674,6 +675,7 @@ export default function VetAppointmentRoutineModal({
                 {t("routinesUi.vetAppointment.clinicOptional")}
               </Text>
               <TextInput
+                accessibilityLabel={t("routinesUi.vetAppointment.clinicOptional")}
                 value={formData.clinic}
                 onChangeText={(text) =>
                   setFormData((prev) => ({ ...prev, clinic: text }))
@@ -702,6 +704,7 @@ export default function VetAppointmentRoutineModal({
                 {t("routinesUi.vetAppointment.veterinarianOptional")}
               </Text>
               <TextInput
+                accessibilityLabel={t("routinesUi.vetAppointment.veterinarianOptional")}
                 value={formData.veterinarian}
                 onChangeText={(text) =>
                   setFormData((prev) => ({ ...prev, veterinarian: text }))
@@ -730,6 +733,7 @@ export default function VetAppointmentRoutineModal({
                 {t("routinesUi.vetAppointment.reasonForVisitOptional")}
               </Text>
               <TextInput
+                accessibilityLabel={t("routinesUi.vetAppointment.reasonForVisitOptional")}
                 value={formData.reasonForVisit}
                 onChangeText={(text) =>
                   setFormData((prev) => ({ ...prev, reasonForVisit: text }))
@@ -762,6 +766,7 @@ export default function VetAppointmentRoutineModal({
                 {t("routinesUi.vetAppointment.notesOptional")}
               </Text>
               <TextInput
+                accessibilityLabel={t("routinesUi.vetAppointment.notesOptional")}
                 value={formData.notes}
                 onChangeText={(text) =>
                   setFormData((prev) => ({ ...prev, notes: text }))
@@ -865,6 +870,7 @@ export default function VetAppointmentRoutineModal({
                     {t("routinesUi.vetAppointment.reminderEnabled")}
                   </Text>
                   <Switch
+                    accessibilityLabel={t("routinesUi.vetAppointment.reminderEnabled")}
                     value={formData.reminderEnabled}
                     onValueChange={(value) =>
                       setFormData((prev) => ({
@@ -895,6 +901,7 @@ export default function VetAppointmentRoutineModal({
                     {t("routinesUi.vetAppointment.timeSensitive")}
                   </Text>
                   <Switch
+                    accessibilityLabel={t("routinesUi.vetAppointment.timeSensitive")}
                     value={formData.timeSensitive}
                     onValueChange={(value) =>
                       setFormData((prev) => ({
@@ -924,6 +931,7 @@ export default function VetAppointmentRoutineModal({
                     {t("routinesUi.vetAppointment.addToPhoneCalendar")}
                   </Text>
                   <Switch
+                    accessibilityLabel={t("routinesUi.vetAppointment.addToPhoneCalendar")}
                     value={formData.addToCalendar}
                     onValueChange={(value) =>
                       setFormData((prev) => ({

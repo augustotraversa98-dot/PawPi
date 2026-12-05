@@ -366,6 +366,7 @@ export default function FeedingIssueModal({
           {t("health.feeding.notes")}
         </Text>
         <TextInput
+          accessibilityLabel={t("health.feeding.notes")}
           value={notes}
           onChangeText={setNotes}
           placeholder={t("health.feeding.notesPlaceholder")}

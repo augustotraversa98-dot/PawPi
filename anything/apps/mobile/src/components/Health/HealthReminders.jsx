@@ -34,6 +34,7 @@ export default function HealthReminders() {
     return (
       <TouchableOpacity
         accessibilityRole="button"
+        accessibilityState={{ selected: isActive }}
         onPress={() => setActiveTab(tab)}
         style={{
           flex: 1,

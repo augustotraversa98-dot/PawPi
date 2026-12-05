@@ -535,6 +535,7 @@ function BookSittingModal({ provider, petId, onClose }) {
 
           <FieldLabel style={{ marginTop: SPACING.lg }}>{t("sitting.notesForSitter")}</FieldLabel>
           <TextInput
+            accessibilityLabel={t("sitting.notesForSitter")}
             value={notes}
             onChangeText={setNotes}
             placeholder={t("sitting.notesPlaceholder")}

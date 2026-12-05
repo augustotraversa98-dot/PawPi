@@ -1675,6 +1675,7 @@ export default function HealthVetRecord() {
                         return (
                           <Pressable
                             accessibilityRole="button"
+                            accessibilityState={{ selected: active }}
                             key={cat ?? "all"}
                             testID={`doc-filter-${cat ?? "all"}`}
                             onPress={() => setDocCategoryFilter(cat)}

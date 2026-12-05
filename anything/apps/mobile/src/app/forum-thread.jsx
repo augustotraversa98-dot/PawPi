@@ -250,6 +250,7 @@ export default function ForumThreadScreen() {
           }}
         >
           <TextInput
+            accessibilityLabel={t("forum.addCommentPlaceholder")}
             testID="comment-input"
             value={commentText}
             onChangeText={setCommentText}

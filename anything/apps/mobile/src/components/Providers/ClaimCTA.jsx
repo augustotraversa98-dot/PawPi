@@ -247,6 +247,7 @@ function ClaimModal({ visible, providerId, onClose }) {
               {t("claim.noteLabel")}
             </Text>
             <TextInput
+              accessibilityLabel={t("claim.noteLabel")}
               value={note}
               onChangeText={setNote}
               placeholder={t("claim.notePlaceholder")}

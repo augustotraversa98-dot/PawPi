@@ -752,6 +752,7 @@ export default function PhotoCheckCaptureModal({
                 return (
                   <TouchableOpacity
                     accessibilityRole="button"
+                    accessibilityState={{ selected: isSelected }}
                     key={obs}
                     onPress={() => toggleObservation(obs)}
                     style={{
@@ -789,6 +790,7 @@ export default function PhotoCheckCaptureModal({
               {t("healthUi.photoCheckCaptureModal.notesOptional")}
             </Text>
             <TextInput
+              accessibilityLabel={t("healthUi.photoCheckCaptureModal.notesOptional")}
               value={notes}
               onChangeText={setNotes}
               placeholder={t("health.photoCheck.notesPlaceholder")}

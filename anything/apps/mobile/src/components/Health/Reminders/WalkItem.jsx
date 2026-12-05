@@ -272,6 +272,7 @@ export default function WalkItem({
               {t("walkItem.walkName")}
             </Text>
             <TextInput
+              accessibilityLabel={t("walkItem.walkName")}
               value={walk.name}
               onChangeText={(text) => onChange("name", text)}
               placeholder={t("walkItem.walkName")}
@@ -469,6 +470,7 @@ export default function WalkItem({
             </Text>
 
             <TextInput
+              accessibilityLabel={t("walkItem.notes")}
               value={walk.notes}
               onChangeText={(text) => onChange("notes", text)}
               placeholder={t("walkItem.notesPlaceholder")}

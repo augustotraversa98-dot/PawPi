@@ -401,6 +401,7 @@ export function ListingDetailModal({ data, onClose, router }) {
                         {q}
                       </Text>
                       <TextInput
+                        accessibilityLabel={t("adoption.listing.answerPlaceholder")}
                         testID={`answer-${i}`}
                         value={responses[i] ?? ""}
                         onChangeText={(v) => setResponses((r) => ({ ...r, [i]: v }))}
@@ -505,6 +506,7 @@ export function ListingDetailModal({ data, onClose, router }) {
                     {t("adoption.listing.donateBody")}
                   </Text>
                   <TextInput
+                    accessibilityLabel={t("adoption.listing.donateBody")}
                     testID="donate-amount-input"
                     value={donateText}
                     onChangeText={setDonateText}

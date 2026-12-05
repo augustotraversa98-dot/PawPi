@@ -744,6 +744,7 @@ export default function GeneralCheckModal({
                   )}
 
                   <TextInput
+                    accessibilityLabel={tc("notesPlaceholder")}
                     value={ad.notes}
                     onChangeText={(text) => setQuickNotes(area.key, text)}
                     placeholder={tc("notesPlaceholder")}
@@ -1445,6 +1446,7 @@ export default function GeneralCheckModal({
           {tc("notes")}
         </Text>
         <TextInput
+          accessibilityLabel={tc("notesPlaceholder")}
           value={currentAreaData.notes}
           onChangeText={handleNotesChange}
           placeholder={tc("notesPlaceholder")}

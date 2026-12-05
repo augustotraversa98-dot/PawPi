@@ -676,6 +676,7 @@
       "hintCare": "Registrá cualquier acción de cuidado para completar este segmento.",
       "progress": "{{done}} de 3",
       "a11y": "Anillo de cuidado de {{name}}, {{done}} de 3 completados",
+      "a11yGeneric": "Anillo de cuidado de hoy, {{done}} de 3 completados",
       "streakChip": "🔥 {{count}}",
       "streakSafe": "La racha de {{name}} está a salvo — 🔥 {{count}}",
       "streakRepairCta": "Recuperá tu racha",
@@ -2526,6 +2527,7 @@
     "optOut": "No me mandes estos mensajes"
   },
   "dayCard": {
+    "slideA11y": "Foto {{index}} de {{total}} de {{name}}",
     "postedBy": "Publicado por {{name}}",
     "authors": "{{count}} cuidadores compartieron hoy 🐾",
     "someone": "alguien"
@@ -2671,6 +2673,11 @@
     "emptyBody": "Sé el primero en compartir el momento de hoy.",
     "loadingPosts": "Cargando posts…",
     "uploadingPhoto": "Subiendo foto…",
+    "photoA11y": "Foto de {{name}}",
+    "photoA11yGeneric": "Foto",
+    "pawPhotoAction": "Dar una patita",
+    "playVideoA11y": "Reproducir video",
+    "pauseVideoA11y": "Pausar video",
     "deletePostTitle": "¿Eliminar post?",
     "petMomentTitle": "Momento de la mascota",
     "deletePostLabel": "Eliminar publicación",

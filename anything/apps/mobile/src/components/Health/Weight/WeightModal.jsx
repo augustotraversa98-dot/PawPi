@@ -313,6 +313,7 @@ export default function WeightModal({ visible, onClose }) {
           >
             <TouchableOpacity
               accessibilityRole="button"
+              accessibilityState={{ selected: activeTab === "add" }}
               onPress={() => setActiveTab("add")}
               style={{
                 flex: 1,
@@ -335,6 +336,7 @@ export default function WeightModal({ visible, onClose }) {
             </TouchableOpacity>
             <TouchableOpacity
               accessibilityRole="button"
+              accessibilityState={{ selected: activeTab === "history" }}
               onPress={() => setActiveTab("history")}
               style={{
                 flex: 1,
@@ -425,6 +427,7 @@ export default function WeightModal({ visible, onClose }) {
                           {t("trackers.weight.modal.currentWeight", { unit: weightUnit })}
                         </Text>
                         <TextInput
+                          accessibilityLabel={t("trackers.weight.modal.weightPlaceholder")}
                           value={weight}
                           onChangeText={setWeight}
                           placeholder={t("trackers.weight.modal.weightPlaceholder")}
@@ -522,6 +525,7 @@ export default function WeightModal({ visible, onClose }) {
                           {t("trackers.weight.modal.notes")}
                         </Text>
                         <TextInput
+                          accessibilityLabel={t("trackers.weight.modal.notes")}
                           value={notes}
                           onChangeText={setNotes}
                           placeholder={t("trackers.weight.modal.notesPlaceholder")}

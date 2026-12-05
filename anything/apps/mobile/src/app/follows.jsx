@@ -251,6 +251,7 @@ export default function FollowsScreen() {
         >
           <Search size={18} color={C.mutedBrown} />
           <TextInput
+            accessibilityLabel={t("follows.searchPlaceholder")}
             testID="follows-search"
             value={query}
             onChangeText={setQuery}

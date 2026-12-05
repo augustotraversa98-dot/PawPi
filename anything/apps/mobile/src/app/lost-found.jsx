@@ -317,6 +317,7 @@ function SightingModal({ report, onClose, insets }) {
             {t("lostFound.sightingHint", { name: report?.pet_name || "" })}
           </Text>
           <TextInput
+            accessibilityLabel={t("lostFound.notePlaceholder")}
             testID="sighting-note"
             value={note}
             onChangeText={setNote}
@@ -394,6 +395,7 @@ function MarkLostModal({ visible, pet, onClose, markLost, insets }) {
           <Text style={styles.label}>{t("lostFound.lastSeenLocation")}</Text>
           <WalkMapPicker coord={coord} onPick={setCoord} testID="lost-map-picker" />
           <TextInput
+            accessibilityLabel={t("lostFound.lastSeenLocation")}
             testID="lost-area"
             value={area}
             onChangeText={setArea}
@@ -403,6 +405,7 @@ function MarkLostModal({ visible, pet, onClose, markLost, insets }) {
           />
           <Text style={[styles.label, { marginTop: 16 }]}>{t("lostFound.notesLabel")}</Text>
           <TextInput
+            accessibilityLabel={t("lostFound.notesLabel")}
             testID="lost-notes"
             value={notes}
             onChangeText={setNotes}
@@ -413,6 +416,7 @@ function MarkLostModal({ visible, pet, onClose, markLost, insets }) {
           />
           <Text style={[styles.label, { marginTop: 16 }]}>{t("lostFound.rewardLabel")}</Text>
           <TextInput
+            accessibilityLabel={t("lostFound.rewardLabel")}
             testID="lost-reward"
             value={reward}
             onChangeText={setReward}

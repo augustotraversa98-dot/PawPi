@@ -5,6 +5,7 @@ import { Image } from "expo-image";
 import { FEED_IMAGE_PROPS } from "@/utils/feedImageProps";
 import { PawPrint, Play } from "lucide-react-native";
 import { COLORS } from "@/constants/colors";
+import { useTranslation } from "react-i18next";
 
 // Below this gap (ms) a second tap counts as a double-tap (mirrors PawablePhoto,
 // ticket 2.64).
@@ -29,6 +30,7 @@ export function FeedVideo({
   const videoRef = useRef(null);
   const lastTapRef = useRef(0);
   const singleTapTimer = useRef(null);
+  const { t } = useTranslation();
   const [playing, setPlaying] = useState(false);
 
   // Coral paw-pop on double-tap, identical feel to PawablePhoto.
@@ -97,7 +99,20 @@ export function FeedVideo({
   }, [clearSingleTap, onDoubleTap, playPop, togglePlay]);
 
   return (
-    <Pressable accessibilityRole="button" testID={testID} onPress={handlePress} style={style}>
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={playing ? t("feed.pauseVideoA11y") : t("feed.playVideoA11y")}
+      accessibilityActions={onDoubleTap ? [{ name: "paw", label: t("feed.pawPhotoAction") }] : undefined}
+      onAccessibilityAction={(e) => {
+        if (e?.nativeEvent?.actionName === "paw") {
+          playPop();
+          onDoubleTap?.();
+        }
+      }}
+      testID={testID}
+      onPress={handlePress}
+      style={style}
+    >
       {/* Neutral placeholder behind everything, so a missing poster / first frame
           is never a broken image. */}
       <View style={[StyleSheet.absoluteFill, { backgroundColor: COLORS.sand }]} />

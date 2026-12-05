@@ -519,6 +519,7 @@ export default function ProviderPostScreen() {
             }}
           >
             <TextInput
+              accessibilityLabel={t("storefront.comments.placeholder")}
               testID="comment-input"
               style={{
                 flex: 1,

@@ -676,6 +676,7 @@
       "hintCare": "Log any care action to fill this segment.",
       "progress": "{{done}} of 3",
       "a11y": "{{name}}'s care ring, {{done}} of 3 done",
+      "a11yGeneric": "Today's care ring, {{done}} of 3 done",
       "streakChip": "🔥 {{count}}",
       "streakSafe": "{{name}}'s streak is safe — 🔥 {{count}}",
       "streakRepairCta": "Restore your streak",
@@ -2526,6 +2527,7 @@
     "optOut": "Don't send me these"
   },
   "dayCard": {
+    "slideA11y": "{{name}}'s photo {{index}} of {{total}}",
     "postedBy": "Posted by {{name}}",
     "authors": "{{count}} caregivers shared today 🐾",
     "someone": "someone"
@@ -2671,6 +2673,11 @@
     "emptyBody": "Be the first to share today's moment.",
     "loadingPosts": "Loading posts…",
     "uploadingPhoto": "Uploading photo…",
+    "photoA11y": "Photo of {{name}}",
+    "photoA11yGeneric": "Photo",
+    "pawPhotoAction": "Give a paw",
+    "playVideoA11y": "Play video",
+    "pauseVideoA11y": "Pause video",
     "deletePostTitle": "Delete post?",
     "petMomentTitle": "Pet moment",
     "deletePostLabel": "Delete post",

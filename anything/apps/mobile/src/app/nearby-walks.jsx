@@ -222,6 +222,7 @@ export default function NearbyWalksPage() {
       >
         <TouchableOpacity
           accessibilityRole="button"
+          accessibilityState={{ selected: !isInvited }}
           testID="tab-nearby"
           onPress={() => setTab("nearby")}
           style={{
@@ -247,6 +248,7 @@ export default function NearbyWalksPage() {
         </TouchableOpacity>
         <TouchableOpacity
           accessibilityRole="button"
+          accessibilityState={{ selected: isInvited }}
           testID="tab-invited"
           onPress={() => setTab("invited")}
           style={{
@@ -664,6 +666,7 @@ export default function NearbyWalksPage() {
                     {t("nearbyWalks.messageOptional", "Message (optional)")}
                   </Text>
                   <TextInput
+                    accessibilityLabel={t("nearbyWalks.messageOptional", "Message (optional)")}
                     value={joinMessage}
                     onChangeText={setJoinMessage}
                     placeholder={t("nearbyWalks.sayHello", "Say hello...")}

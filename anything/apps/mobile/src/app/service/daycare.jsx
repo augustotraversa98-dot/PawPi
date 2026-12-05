@@ -614,6 +614,7 @@ function BookStayModal({ provider, petId, onClose }) {
 
           <FieldLabel style={{ marginTop: SPACING.lg }}>{t("daycare.feedingInstructions")}</FieldLabel>
           <TextInput
+            accessibilityLabel={t("daycare.feedingInstructions")}
             value={feeding}
             onChangeText={setFeeding}
             placeholder={t("daycare.feedingPlaceholder")}
@@ -624,6 +625,7 @@ function BookStayModal({ provider, petId, onClose }) {
 
           <FieldLabel style={{ marginTop: SPACING.lg }}>{t("daycare.medInstructions")}</FieldLabel>
           <TextInput
+            accessibilityLabel={t("daycare.medInstructions")}
             value={meds}
             onChangeText={setMeds}
             placeholder={t("daycare.medPlaceholder")}

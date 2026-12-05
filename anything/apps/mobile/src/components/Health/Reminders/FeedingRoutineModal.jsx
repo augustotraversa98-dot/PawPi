@@ -592,6 +592,7 @@ export default function FeedingRoutineModal({
                   {t("routinesUi.feeding.mealName")}
                 </Text>
                 <TextInput
+                  accessibilityLabel={t("routinesUi.feeding.mealName")}
                   value={meal.name}
                   onChangeText={(text) =>
                     handleMealChange(index, "name", text)
@@ -840,6 +841,7 @@ export default function FeedingRoutineModal({
                   {t("routinesUi.feeding.notesOptional")}
                 </Text>
                 <TextInput
+                  accessibilityLabel={t("routinesUi.feeding.notesOptional")}
                   value={meal.notes}
                   onChangeText={(text) =>
                     handleMealChange(index, "notes", text)
