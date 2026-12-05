@@ -187,7 +187,7 @@ describe("create event", () => {
     const leave = { preventDefault: jest.fn(), data: { action: { type: "GO_BACK" } } };
     mockListeners.beforeRemove(leave);
     expect(leave.preventDefault).toHaveBeenCalled();
-    expect(alertSpy.mock.calls[0][0]).toBe("¿Descartar cambios?");
+    expect(alertSpy.mock.calls[0][0]).toBe("¿Descartar los cambios?");
     expect(mockNavigation.dispatch).not.toHaveBeenCalled();
     alertSpy.mock.calls[0][2][1].onPress();
     expect(mockNavigation.dispatch).toHaveBeenCalledWith({ type: "GO_BACK" });

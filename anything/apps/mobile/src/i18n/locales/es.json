@@ -106,9 +106,6 @@
     "goHome": "Ir al inicio"
   },
   "common": {
-    "discardTitle": "¿Descartar cambios?",
-    "discardBody": "Lo que cargaste no se va a guardar.",
-    "discardConfirm": "Descartar",
     "keepEditing": "Seguir editando",
     "invalidAmount": "Ingresá un importe válido (por ejemplo, 12,50 o 1.250,00)",
     "invalidWeight": "Ingresá un peso válido, de hasta {{max}} {{unit}} (p. ej., 12,5).",

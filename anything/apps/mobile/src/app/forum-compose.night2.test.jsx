@@ -64,7 +64,7 @@ test("leaving a half-written post asks; Descartar leaves", () => {
   fireEvent.changeText(getByTestId("compose-body"), "¿Algún consejo? 🐕");
   const event = leave();
   expect(event.preventDefault).toHaveBeenCalled();
-  expect(alertSpy.mock.calls[0][0]).toBe("¿Descartar cambios?");
+  expect(alertSpy.mock.calls[0][0]).toBe("¿Descartar los cambios?");
   const [keep, discard] = alertSpy.mock.calls[0][2];
   expect(keep.text).toBe("Seguir editando");
   discard.onPress();
