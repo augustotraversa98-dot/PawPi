@@ -12,6 +12,7 @@ import KeyboardAwareScrollView from "@/components/KeyboardAwareScrollView";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useRouter } from "expo-router";
 import * as Location from "expo-location";
+import { requestLocationWithRationale } from "@/utils/permissionAlert";
 import {
   ArrowLeft,
   MapPin,
@@ -57,7 +58,7 @@ export default function NearbyWalksPage() {
     let active = true;
     (async () => {
       try {
-        const { status } = await Location.requestForegroundPermissionsAsync();
+        const status = await requestLocationWithRationale(Location, t);
         if (status !== "granted") return;
         const pos = await Location.getCurrentPositionAsync({});
         const lat = pos?.coords?.latitude;

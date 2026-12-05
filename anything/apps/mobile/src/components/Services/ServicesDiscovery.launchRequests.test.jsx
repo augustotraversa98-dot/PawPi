@@ -14,6 +14,7 @@ let mockUnread = 0;
 const mockPush = jest.fn();
 const mockReq = jest.fn();
 const mockPos = jest.fn();
+const mockGetPerm = jest.fn();
 const mockEmptyQ = { data: [], isLoading: false, refetch: jest.fn() };
 
 jest.mock("expo-router", () => ({
@@ -32,6 +33,7 @@ jest.mock("@/components/RefreshableScrollView", () => {
   return { RefreshableScrollView: ({ children }) => <View>{children}</View> };
 });
 jest.mock("expo-location", () => ({
+  getForegroundPermissionsAsync: (...a) => mockGetPerm(...a),
   requestForegroundPermissionsAsync: (...a) => mockReq(...a),
   getCurrentPositionAsync: (...a) => mockPos(...a),
 }));
@@ -78,6 +80,7 @@ jest.mock("@gorhom/bottom-sheet", () => {
 
 import ServicesDiscovery from "@/components/Services/ServicesDiscovery";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { answerLocationRationale } from "@/testing/locationRationale";
 
 const discoverCalls = () => global.fetch.mock.calls.filter(([u]) => String(u).startsWith("/api/services/discover"));
 const items = [{ type: "provider", id: 1, slug: "a", name: "A Co", capabilities: ["vet"] }];
@@ -91,9 +94,13 @@ function renderDiscovery() {
   );
 }
 
+let rationaleSpy;
 beforeEach(() => {
   mockReq.mockReset();
   mockPos.mockReset();
+  // First launch: never asked yet → the in-app "why" (H-09) shows first; the person taps Continue.
+  mockGetPerm.mockReset().mockResolvedValue({ status: "undetermined", canAskAgain: true });
+  rationaleSpy = answerLocationRationale("continue");
   global.fetch = jest.fn(async () => ({ ok: true, json: async () => ({ items }) }));
 });
 
@@ -137,3 +144,33 @@ test("a location answer that never comes does not hold the list hostage (loads u
   expect(discoverCalls()).toHaveLength(1);
   expect(discoverCalls()[0][0]).toBe("/api/services/discover");
 }, 10000);
+
+// H-09 — explain why before the system location dialog.
+test("first launch: the in-app reason shows BEFORE the system dialog", async () => {
+  mockReq.mockResolvedValue({ status: "granted" });
+  mockPos.mockResolvedValue({ coords: { latitude: -34.6, longitude: -58.4 } });
+  const { findByTestId } = renderDiscovery();
+  await findByTestId("discover-card-1");
+  expect(rationaleSpy).toHaveBeenCalledTimes(1);
+  expect(rationaleSpy.mock.invocationCallOrder[0]).toBeLessThan(mockReq.mock.invocationCallOrder[0]);
+});
+
+test("'Not now' on the reason: no system dialog, the list still loads (unlocated)", async () => {
+  rationaleSpy.mockRestore();
+  answerLocationRationale("notNow");
+  const { findByTestId } = renderDiscovery();
+  await findByTestId("discover-card-1");
+  expect(mockReq).not.toHaveBeenCalled();
+  expect(discoverCalls()).toHaveLength(1);
+  expect(discoverCalls()[0][0]).toBe("/api/services/discover");
+});
+
+test("already allowed: no reason, no system dialog, located request", async () => {
+  mockGetPerm.mockResolvedValue({ status: "granted" });
+  mockPos.mockResolvedValue({ coords: { latitude: -34.6, longitude: -58.4 } });
+  const { findByTestId } = renderDiscovery();
+  await findByTestId("discover-card-1");
+  expect(rationaleSpy).not.toHaveBeenCalled();
+  expect(mockReq).not.toHaveBeenCalled();
+  expect(discoverCalls()[0][0]).toBe("/api/services/discover?lat=-34.6&lng=-58.4");
+});

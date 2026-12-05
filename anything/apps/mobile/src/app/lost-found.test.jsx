@@ -21,6 +21,8 @@ jest.mock("react-native-safe-area-context", () => ({
   useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }),
 }));
 jest.mock("expo-location", () => ({
+  // Location refused for good (H-09 helper reads this first): no in-app reason, no system dialog.
+  getForegroundPermissionsAsync: jest.fn().mockResolvedValue({ status: "denied", canAskAgain: false }),
   requestForegroundPermissionsAsync: jest.fn().mockResolvedValue({ status: "denied" }),
   getCurrentPositionAsync: jest.fn(),
 }));

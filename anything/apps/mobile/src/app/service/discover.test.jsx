@@ -36,7 +36,10 @@ jest.mock("@/components/RefreshableScrollView", () => {
   const { View } = require("react-native");
   return { RefreshableScrollView: ({ children }) => <View>{children}</View> };
 });
+// H-09: never asked yet → the in-app reason shows first; beforeEach answers it with Continue.
+const mockGetPerm = jest.fn();
 jest.mock("expo-location", () => ({
+  getForegroundPermissionsAsync: (...a) => mockGetPerm(...a),
   requestForegroundPermissionsAsync: (...a) => mockReq(...a),
   getCurrentPositionAsync: (...a) => mockPos(...a),
 }));
@@ -144,7 +147,10 @@ const pickOneCategory = (scr, key) => {
 };
 const openAreaPicker = (scr) => fireEvent.press(scr.getByTestId("discover-filter-area"));
 
+import { answerLocationRationale } from "@/testing/locationRationale";
 beforeEach(() => {
+  mockGetPerm.mockReset().mockResolvedValue({ status: "undetermined", canAskAgain: true });
+  answerLocationRationale("continue");
   mockPush.mockReset();
   mockParams = {};
   lastOpts = undefined;

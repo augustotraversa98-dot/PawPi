@@ -77,7 +77,7 @@ function EventsContent() {
   useEffect(() => {
     let active = true;
     const check = (prompt) =>
-      resolveLocation({ prompt }).then((next) => {
+      resolveLocation({ prompt, t }).then((next) => {
         if (active) setLoc((prev) => (prev.status === "ready" && next.status !== "ready" ? prev : next));
       });
     check(true);

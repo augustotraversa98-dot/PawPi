@@ -15,7 +15,7 @@ import {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useRouter } from "expo-router";
 import * as Location from "expo-location";
-import { openAppSettings } from "@/utils/permissionAlert";
+import { openAppSettings, requestLocationWithRationale } from "@/utils/permissionAlert";
 import { useTranslation } from "react-i18next";
 import { currentDateLocale } from "@/utils/localeDateTime";
 import BottomSheet, {
@@ -266,7 +266,7 @@ export default function ServicesDiscovery({
     }, LOCATION_PATIENCE_MS);
     (async () => {
       try {
-        const { status } = await Location.requestForegroundPermissionsAsync();
+        const status = await requestLocationWithRationale(Location, t);
         if (status !== "granted") {
           if (active) {
             setDenied(true);
@@ -446,7 +446,7 @@ export default function ServicesDiscovery({
   const onSelectNearMe = async () => {
     setAreaPickerOpen(false);
     try {
-      const { status } = await Location.requestForegroundPermissionsAsync();
+      const status = await requestLocationWithRationale(Location, t);
       if (status !== "granted") {
         setDenied(true);
         return;
