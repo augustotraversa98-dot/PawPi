@@ -378,6 +378,7 @@
         "cameraPermissionTitle": "Camera access needed",
         "cameraPermissionBody": "Allow camera access to take a photo of the document.",
         "errorBody": "Could not save the document.",
+        "fileTooLarge": "That file is over 25 MB. Choose a smaller one or take a photo of it.",
         "aiReadNote": "Only if you allow it, PawPi sends your saved document to Anthropic (Claude) to suggest records you can review before adding. See our",
         "privacyLink": "Privacy Policy",
         "reading": "Reading your document…",
