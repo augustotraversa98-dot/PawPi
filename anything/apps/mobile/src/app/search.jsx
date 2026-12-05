@@ -7,6 +7,7 @@ import {
   TextInput,
   ActivityIndicator,
   Modal,
+  Platform,
 } from "react-native";
 import { Image } from "expo-image";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -44,6 +45,7 @@ export default function SearchScreen() {
   const router = useRouter();
   const { t } = useTranslation();
   const [query, setQuery] = useState("");
+  const androidHint = Platform.OS === "android";
   const debounced = useDebouncedValue(query, 300);
   const searching = debounced.trim().length >= 2;
 
@@ -126,14 +128,29 @@ export default function SearchScreen() {
           }}
         >
           <Search size={18} color={COLORS.mutedBrown} />
-          <TextInput
-            style={{ flex: 1, fontSize: 15, color: COLORS.warmBrown, padding: 0 }}
-            placeholder={t("search.placeholder")}
-            placeholderTextColor={COLORS.mutedBrown}
-            value={query}
-            onChangeText={setQuery}
-            autoFocus
-          />
+          <View style={{ flex: 1, justifyContent: "center" }}>
+            {/* Android wraps a long hint onto a clipped second line of the one-line field (numberOfLines doesn't
+                stop it), so there the hint is a one-line Text under the empty field (QA night N-38). */}
+            {androidHint && query.length === 0 ? (
+              <Text
+                testID="search-hint"
+                pointerEvents="none"
+                numberOfLines={1}
+                style={{ position: "absolute", left: 0, right: 0, fontSize: 15, color: COLORS.mutedBrown }}
+              >
+                {t("search.placeholder")}
+              </Text>
+            ) : null}
+            <TextInput
+              style={{ fontSize: 15, color: COLORS.warmBrown, padding: 0 }}
+              placeholder={androidHint ? undefined : t("search.placeholder")}
+              placeholderTextColor={COLORS.mutedBrown}
+              accessibilityLabel={t("search.placeholder")}
+              value={query}
+              onChangeText={setQuery}
+              autoFocus
+            />
+          </View>
           {query.length > 0 && (
             <TouchableOpacity
               accessibilityRole="button"
