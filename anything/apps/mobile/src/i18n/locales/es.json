@@ -777,6 +777,7 @@
       "thisMeal": "esta comida"
     },
     "vetAppt": {
+      "visitNotesLabel": "Notas de la visita",
       "timeSensitive": "URGENTE",
       "todayAt": "Hoy a las {{time}}",
       "tomorrowAt": "Mañana a las {{time}}",
