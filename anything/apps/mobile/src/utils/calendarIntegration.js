@@ -1,12 +1,12 @@
 import * as Calendar from "expo-calendar";
 import { COLORS } from "@/constants/theme";
-import { Platform, Alert } from "react-native";
+import { Platform, Alert, Linking } from "react-native";
 import { translate } from "@/utils/appAlert";
 import { translateVars } from "@/utils/translateVars";
 import { gt } from "@/utils/generatedCopy";
 import {
   getRecurrenceRule,
-  parseWalkTime,
+  walkStartDate,
   formatFrequency,
   buildEventNotes,
   yourPetLabel,
@@ -53,18 +53,17 @@ const ANDROID_LOCAL_SOURCE = {
   type: Calendar.SourceType.LOCAL,
 };
 
-// Request calendar permissions (with a rationale prompt before the OS dialog).
-export async function requestCalendarPermission() {
+// Calendar permission: "granted" | "denied" | "blocked". "blocked" = the OS will not show its dialog again
+// (`canAskAgain === false`: denied twice on Android, once on iOS) — the rationale's "Allow" could do
+// nothing, so it is skipped and callers offer the phone's settings instead (round-1 E-08).
+export async function getCalendarPermissionState() {
   try {
-    const { status: existingStatus } =
-      await Calendar.getCalendarPermissionsAsync();
-
-    if (existingStatus === "granted") {
-      return true;
-    }
+    const existing = await Calendar.getCalendarPermissionsAsync();
+    if (existing?.status === "granted") return "granted";
+    if (existing?.canAskAgain === false) return "blocked";
 
     // Show rationale before requesting
-    return new Promise((resolve) => {
+    return await new Promise((resolve) => {
       Alert.alert(
         translate("permissionAlerts.calendarTitle", "Calendar access"),
         translate("permissionAlerts.calendarBody", "PawPi can add walk blocks to your calendar so your time stays protected."),
@@ -72,23 +71,56 @@ export async function requestCalendarPermission() {
           {
             text: translate("permissionAlerts.notNow", "Not now"),
             style: "cancel",
-            onPress: () => resolve(false),
+            onPress: () => resolve("denied"),
           },
           {
             text: translate("permissionAlerts.allowCalendar", "Allow calendar access"),
             onPress: async () => {
-              const { status } =
-                await Calendar.requestCalendarPermissionsAsync();
-              resolve(status === "granted");
+              try {
+                const { status } = await Calendar.requestCalendarPermissionsAsync();
+                resolve(status === "granted" ? "granted" : "denied");
+              } catch (error) {
+                console.error("[Calendar] Error requesting permission:", error);
+                resolve("denied");
+              }
             },
           },
         ],
+        // Android: dismissing the dialog (Back / tap outside) must not leave the caller waiting forever.
+        { cancelable: true, onDismiss: () => resolve("denied") },
       );
     });
   } catch (error) {
     console.error("[Calendar] Error requesting permission:", error);
-    return false;
+    return "denied";
   }
+}
+
+// Request calendar permissions (with a rationale prompt before the OS dialog). Boolean form.
+export async function requestCalendarPermission() {
+  return (await getCalendarPermissionState()) === "granted";
+}
+
+// "Permission needed" alert; when the OS will not ask again it offers the phone's settings.
+export function alertCalendarPermissionNeeded(state, body) {
+  const blocked = state === "blocked";
+  Alert.alert(
+    translate("permissionAlerts.permissionNeededTitle", "Permission needed"),
+    blocked
+      ? translate("permissionAlerts.calendarBlockedBody", "Calendar access is off for PawPi. Turn it on in your phone's settings to add events.")
+      : body || translate("permissionAlerts.calendarRequiredBody", "Calendar access is required to add walk events."),
+    blocked
+      ? [
+          { text: translate("permissionAlerts.notNow", "Not now"), style: "cancel" },
+          {
+            text: translate("permissionAlerts.openSettings", "Open settings"),
+            onPress: () => {
+              Linking.openSettings().catch(() => {});
+            },
+          },
+        ]
+      : undefined,
+  );
 }
 
 // Check if calendar access is currently granted.
@@ -215,12 +247,9 @@ export async function deleteCalendarEvent(eventId) {
 // Ask for calendar access once and find (or create) the Walks calendar. Shows the matching alert and
 // returns null when either fails.
 async function prepareWalkCalendar() {
-  const hasPermission = await requestCalendarPermission();
-  if (!hasPermission) {
-    Alert.alert(
-      translate("permissionAlerts.permissionNeededTitle", "Permission needed"),
-      translate("permissionAlerts.calendarRequiredBody", "Calendar access is required to add walk events."),
-    );
+  const permission = await getCalendarPermissionState();
+  if (permission !== "granted") {
+    alertCalendarPermissionNeeded(permission);
     return null;
   }
 
@@ -237,14 +266,22 @@ async function prepareWalkCalendar() {
 
 // Create one walk block in the given calendar. Returns { eventId, repeating }.
 async function createWalkEvent(calendarId, walk) {
-  const startDate = parseWalkTime(walk.time);
+  const startDate = walkStartDate(walk);
   const durationMinutes = walk.durationMinutes || 30;
   const endDate = new Date(startDate.getTime() + durationMinutes * 60 * 1000);
 
   const recurrenceRule = getRecurrenceRule(walk);
 
+  // Round-1 E-09: "Add to calendar" tapped again used to stack a second copy of every block. The
+  // PawPi - Walks calendar only holds PawPi's blocks, so a block already starting and ending at the
+  // same minutes is this walk: reuse it instead of creating another.
+  const existingId = await findSameWalkBlock(calendarId, startDate, endDate);
+  if (existingId) {
+    return { eventId: existingId, repeating: Boolean(recurrenceRule), existed: true };
+  }
+
   const details = {
-    // Private title shown on the owner's calendar (the walk's details stay private).
+    // Privacy-first: just "Busy" as the title.
     title: gt("generatedUi.calendar.busy", "Busy"),
     startDate,
     endDate,
@@ -259,7 +296,34 @@ async function createWalkEvent(calendarId, walk) {
   }
 
   const eventId = await upsertCalendarEvent(calendarId, details);
-  return { eventId, repeating: Boolean(recurrenceRule) };
+  return { eventId, repeating: Boolean(recurrenceRule), existed: false };
+}
+
+async function findSameWalkBlock(calendarId, startDate, endDate) {
+  try {
+    const events = await Calendar.getEventsAsync([calendarId], startDate, endDate);
+    const minute = (d) => Math.floor(new Date(d).getTime() / 60000);
+    const match = (Array.isArray(events) ? events : []).find(
+      (e) =>
+        e?.id &&
+        e.startDate != null &&
+        e.endDate != null &&
+        minute(e.startDate) === minute(startDate) &&
+        minute(e.endDate) === minute(endDate),
+    );
+    return match ? match.id : null;
+  } catch (error) {
+    // A failed lookup must never block adding the walk.
+    console.warn("[Calendar] walk block lookup failed:", error?.message);
+    return null;
+  }
+}
+
+function alertAlreadyInCalendar() {
+  Alert.alert(
+    translate("permissionAlerts.addedTitle", "Added to calendar"),
+    translate("permissionAlerts.alreadyAddedBody", "These walk blocks are already in your calendar."),
+  );
 }
 
 function alertWalkAddFailed() {
@@ -275,8 +339,12 @@ export async function addWalkToCalendar(walk, petName = yourPetLabel()) {
     const calendarId = await prepareWalkCalendar();
     if (!calendarId) return false;
 
-    const { eventId, repeating } = await createWalkEvent(calendarId, walk);
+    const { eventId, repeating, existed } = await createWalkEvent(calendarId, walk);
 
+    if (eventId && existed) {
+      alertAlreadyInCalendar();
+      return true;
+    }
     if (eventId) {
       Alert.alert(
         translate("permissionAlerts.addedTitle", "Added to calendar"),
@@ -307,12 +375,16 @@ export async function addWalksToCalendar(walks, petName = yourPetLabel()) {
     if (!calendarId) return 0;
 
     let added = 0;
+    let existing = 0;
     for (const walk of list) {
-      const { eventId } = await createWalkEvent(calendarId, walk);
-      if (eventId) added += 1;
+      const { eventId, existed } = await createWalkEvent(calendarId, walk);
+      if (eventId && existed) existing += 1;
+      else if (eventId) added += 1;
     }
 
-    if (added > 0) {
+    if (added === 0 && existing > 0) {
+      alertAlreadyInCalendar();
+    } else if (added > 0) {
       Alert.alert(
         translate("permissionAlerts.addedTitle", "Added to calendar"),
         translateVars("permissionAlerts.addedWalksBody", { count: added }, "{{count}} walk blocks added to your calendar."),
@@ -320,7 +392,7 @@ export async function addWalksToCalendar(walks, petName = yourPetLabel()) {
     } else {
       alertWalkAddFailed();
     }
-    return added;
+    return added + existing;
   } catch (error) {
     console.error("[Calendar] Error adding walks to calendar:", error);
     alertWalkAddFailed();
@@ -367,9 +439,12 @@ export async function addVetAppointmentToCalendar(
   petName = yourPetLabel(),
 ) {
   try {
-    const hasPermission = await requestCalendarPermission();
-    if (!hasPermission) {
-      return { success: false, error: "permission_denied" };
+    const permission = await getCalendarPermissionState();
+    if (permission !== "granted") {
+      // `blocked`: the OS will not ask again — the caller offers the phone's settings.
+      return permission === "blocked"
+        ? { success: false, error: "permission_denied", blocked: true }
+        : { success: false, error: "permission_denied" };
     }
 
     const calendarId = await getOrCreatePawPiCalendar(VET_CALENDAR);

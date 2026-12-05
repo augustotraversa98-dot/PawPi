@@ -3903,7 +3903,9 @@
     "remindersBlockedTitle": "Las notificaciones están desactivadas",
     "remindersBlockedBody": "Activá las notificaciones de PawPi en los ajustes del teléfono para recibir los recordatorios de tu mascota.",
     "openSettings": "Abrir ajustes",
-    "addedWalksBody": "Agregamos {{count}} bloques de paseo a tu calendario."
+    "addedWalksBody": "Agregamos {{count}} bloques de paseo a tu calendario.",
+    "calendarBlockedBody": "El acceso al calendario está desactivado para PawPi. Activalo en los ajustes del teléfono para agregar eventos.",
+    "alreadyAddedBody": "Estos bloques de paseo ya están en tu calendario."
   },
   "wellnessCheck": {
     "removeTitle": "¿Eliminar este chequeo?",

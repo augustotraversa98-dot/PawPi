@@ -21,6 +21,7 @@ import {
   addVetAppointmentToCalendar,
   updateVetAppointmentInCalendar,
   deleteVetAppointmentFromCalendar,
+  alertCalendarPermissionNeeded,
 } from "@/utils/calendarIntegration";
 import KeyboardSafeSheet from "@/components/KeyboardSafeSheet";
 import { friendlyErrorMessage } from "@/utils/appAlert";
@@ -118,6 +119,9 @@ export default function VetAppointmentRoutineModal({
 
         if (calendarResult.success) {
           calendarEventId = calendarResult.eventId;
+        } else if (calendarResult.error === "permission_denied" && calendarResult.blocked) {
+          // The OS will not ask again: offer the phone's settings (round-1 E-08). Saving goes on.
+          alertCalendarPermissionNeeded("blocked");
         } else if (calendarResult.error === "permission_denied") {
           Alert.alert(
             t("health.reminders.vetAppt.calendarPermTitle"),
