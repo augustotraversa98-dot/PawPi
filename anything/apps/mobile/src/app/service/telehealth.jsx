@@ -92,6 +92,7 @@ export default function TelehealthScreen() {
           </Text>
         </View>
         <PressableScale
+          accessibilityRole="button"
           onPress={() => router.push("/provider-messages")}
           accessibilityLabel={t("messages.title")}
           style={{
@@ -277,7 +278,7 @@ function ConsultCard({ consult, petId }) {
 
 function ProviderCard({ provider, onPress }) {
   return (
-    <PressableScale onPress={onPress} style={{ marginBottom: SPACING.md + 2 }}>
+    <PressableScale onPress={onPress} accessibilityRole="button" style={{ marginBottom: SPACING.md + 2 }}>
       <Card
         level="none"
         borderColor={COLORS.peach}

@@ -256,6 +256,7 @@ function DriverShareBar({ providerId, tripId, enRoute }) {
   return (
     <View>
       <TouchableOpacity
+        accessibilityRole="button"
         testID="driver-share-toggle"
         onPress={sharing ? stop : start}
         style={{

@@ -47,3 +47,10 @@ test("read-only (caregiver) hides the picker", () => {
   expect(getByTestId("life-stage-card")).toBeTruthy();
   expect(queryByTestId("life-stage-opt-auto")).toBeNull();
 });
+
+test("stage options are buttons that announce which one is selected", () => {
+  const { getByTestId } = render(<LifeStageCard petId={7} petName="Rex" />);
+  const auto = getByTestId("life-stage-opt-auto");
+  expect(auto.props.accessibilityRole).toBe("button");
+  expect(auto.props.accessibilityState).toEqual(expect.objectContaining({ selected: expect.any(Boolean) }));
+});

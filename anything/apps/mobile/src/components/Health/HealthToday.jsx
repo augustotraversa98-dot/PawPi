@@ -573,6 +573,8 @@ export default function HealthToday() {
       {overdueReminders.length > 0 && (
         <View style={{ marginBottom: SPACING.xxl }}>
           <TouchableOpacity
+            accessibilityRole="button"
+            accessibilityState={{ expanded: isOverdueExpanded }}
             onPress={() => setOverdueExpanded(!isOverdueExpanded)}
             activeOpacity={0.7}
             style={{
@@ -690,6 +692,8 @@ export default function HealthToday() {
       {snoozedReminders.length > 0 && (
         <View style={{ marginBottom: SPACING.xxl }}>
           <TouchableOpacity
+            accessibilityRole="button"
+            accessibilityState={{ expanded: isSnoozedExpanded }}
             onPress={() => setSnoozedExpanded(!isSnoozedExpanded)}
             activeOpacity={0.7}
             style={{
