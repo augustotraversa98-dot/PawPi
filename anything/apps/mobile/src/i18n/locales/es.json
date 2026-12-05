@@ -5018,7 +5018,8 @@
       "yesterday": "Ayer",
       "tomorrow": "Mañana",
       "duePrefix": "Vence",
-      "upcomingPrefix": "Próximo:"
+      "upcomingPrefix": "Próximo:",
+      "forPet": "{{petName}} · {{title}}"
     }
   },
   "healthUi": {
@@ -6156,6 +6157,7 @@
         "deworming": "Desparasitación",
         "heartworm": "Prevención del gusano del corazón",
         "other": "Cuidado pendiente",
+        "preventive": "Cuidado preventivo pendiente",
         "default": "Atención médica pendiente"
       }
     },

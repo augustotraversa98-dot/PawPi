@@ -121,3 +121,37 @@ describe("buildReminderNotificationContent — early (heads-up)", () => {
     expect(body).toBe(`Due ${formatScheduledTime(eventTime, triggerTime)}`);
   });
 });
+
+describe("buildReminderNotificationContent — dog name and care icon", () => {
+  const t = new Date(2026, 11, 5, 9, 0, 0);
+
+  it("leads the title with the dog's name", () => {
+    const { title, body } = buildReminderNotificationContent(
+      { ...reminder, petName: "Mango" },
+      { eventTime: t, triggerTime: t, leadMs: 0 },
+    );
+    expect(title).toBe("🍽️ Mango · Breakfast");
+    expect(body).toBe("Time for breakfast");
+  });
+
+  it("keeps the dog's name on an early heads-up", () => {
+    const { title } = buildReminderNotificationContent(
+      { ...reminder, petName: "Copete" },
+      { eventTime: t, triggerTime: new Date(t.getTime() - HOUR), leadMs: HOUR },
+    );
+    expect(title).toBe("🍽️ Upcoming: Copete · Breakfast");
+  });
+
+  it("gives medical-care reminders the icon of their kind of care", () => {
+    const content = (careType) =>
+      buildReminderNotificationContent(
+        { type: "medical_care", careType, title: "X" },
+        { eventTime: t, triggerTime: t, leadMs: 0 },
+      ).title;
+    expect(content("medication")).toBe("💊 X");
+    expect(content("vaccine")).toBe("💉 X");
+    expect(content("preventive")).toBe("🛡️ X");
+    expect(content("flea_tick")).toBe("🛡️ X");
+    expect(content("other")).toBe("📌 X");
+  });
+});

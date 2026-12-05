@@ -252,18 +252,30 @@ export function buildReminderNotificationContent(
   reminder,
   { eventTime, triggerTime, leadMs } = {},
 ) {
-  const config = getReminderConfig(reminder.type);
+  const config = getReminderConfig(reminder.type, reminder.careType);
+  // With several dogs, "Medication" alone does not say whose it is: name the dog first ("Mango · Apoquel").
+  const label = reminderLabel(reminder);
 
-  // On-time path stays exactly as before.
+  // On-time path: "<icon> <dog> · <title>", body is the raw reminder.description.
   if (!(leadMs > 0)) {
-    return { title: `${config.icon} ${reminder.title}`, body: reminder.description };
+    return { title: `${config.icon} ${label}`, body: reminder.description };
   }
 
   const dueLine = `${translate("routinesUi.scheduledTime.duePrefix", "Due")} ${formatScheduledTime(eventTime, triggerTime)}`;
   const body = reminder.description
     ? `${reminder.description}\n${dueLine}`
     : dueLine;
-  return { title: `${config.icon} ${translate("routinesUi.scheduledTime.upcomingPrefix", "Upcoming:")} ${reminder.title}`, body };
+  return { title: `${config.icon} ${translate("routinesUi.scheduledTime.upcomingPrefix", "Upcoming:")} ${label}`, body };
+}
+
+// The reminder's title, led by its dog's name when the store knows it (reminder.petName).
+function reminderLabel(reminder) {
+  const petName = typeof reminder?.petName === "string" ? reminder.petName.trim() : "";
+  if (!petName) return reminder.title;
+  return gt("routinesUi.scheduledTime.forPet", "{{petName}} · {{title}}", {
+    petName,
+    title: reminder.title ?? "",
+  });
 }
 
 /**
@@ -272,7 +284,8 @@ export function buildReminderNotificationContent(
  */
 export function reminderAlertKey(reminder, reminderTiming) {
   const fireAt = new Date(reminder?.nextTriggerAt).getTime() - resolveLeadTimeMs(reminderTiming);
-  return [fireAt, reminder?.title ?? "", reminder?.description ?? ""].join("|");
+  // The dog's name is part of the text, so an alarm armed before the name was known (or before a rename) is re-armed.
+  return [fireAt, reminder?.title ?? "", reminder?.description ?? "", reminder?.petName ?? ""].join("|");
 }
 
 /**
@@ -784,7 +797,21 @@ export function cleanUpDuplicateNudges() {
 /**
  * Helper to get reminder type configuration
  */
-function getReminderConfig(type) {
+// Medical-care reminders share one type; their icon follows the kind of care (careType).
+const CARE_TYPE_CONFIG_KEY = {
+  medication: "medication",
+  supplement: "medication",
+  vaccine: "vaccine",
+  flea_tick: "preventive",
+  deworming: "preventive",
+  heartworm: "preventive",
+  preventive: "preventive",
+};
+
+function getReminderConfig(type, careType) {
+  if (type === "medical_care" && CARE_TYPE_CONFIG_KEY[careType]) {
+    return getReminderConfig(CARE_TYPE_CONFIG_KEY[careType]);
+  }
   const configs = {
     feeding: { icon: "🍽️", actionLabel: actionLabel("logFood") },
     water: { icon: "💧", actionLabel: actionLabel("logWater") },
