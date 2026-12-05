@@ -1,5 +1,6 @@
-import { useState, useEffect, useCallback, useMemo } from "react";
-import { alertError, alertText } from "@/utils/appAlert";
+import { useState, useEffect, useCallback, useMemo, useRef } from "react";
+import { Alert } from "react-native";
+import { alertError, alertText, friendlyErrorMessage, translate } from "@/utils/appAlert";
 import {
   useFeedPosts,
   useCreatePost,
@@ -128,8 +129,15 @@ export function useFeedData() {
     [posts],
   );
 
+  // One post at a time: the composer closes as soon as Post is tapped and the upload runs here, so without this a
+  // second moment (reopened composer, or a Retry tapped twice) could start a parallel upload for the same day.
+  const postingRef = useRef(false);
+  // The latest handlePost, so the failure alert's "Try again" re-runs the CURRENT one with the same photo + caption.
+  const handlePostRef = useRef(null);
+
   const handlePost = useCallback(
     async ({ uri, caption, mediaType = "image" }) => {
+      if (postingRef.current) return;
       const isVideo = mediaType === "video";
       console.log("[useFeedData] ========================================");
       console.log("[useFeedData] Starting handlePost");
@@ -157,6 +165,7 @@ export function useFeedData() {
         return;
       }
 
+      postingRef.current = true;
       try {
         // Step 3: Upload the captured media. /api/upload is mime-agnostic and
         // useUpload streams the file straight from its uri (works for video).
@@ -257,7 +266,21 @@ export function useFeedData() {
           return;
         }
 
-        alertError(error, "appAlerts.couldNotSavePost");
+        // The composer is already closed, so a failed upload used to throw the photo and caption away (the camera
+        // shot cannot be picked again). Offer to send the same moment again instead.
+        Alert.alert(
+          translate("common.error", "Error"),
+          friendlyErrorMessage(error, "appAlerts.couldNotSavePost"),
+          [
+            { text: translate("common.cancel", "Cancel"), style: "cancel" },
+            {
+              text: translate("common.retry", "Try again"),
+              onPress: () => handlePostRef.current?.({ uri, caption, mediaType }),
+            },
+          ],
+        );
+      } finally {
+        postingRef.current = false;
       }
     },
     [
@@ -268,6 +291,8 @@ export function useFeedData() {
       createPostMutation,
     ],
   );
+
+  handlePostRef.current = handlePost;
 
   const handleToggleLike = useCallback((postId) => {
     // Handled directly in PostCard using useTogglePaw

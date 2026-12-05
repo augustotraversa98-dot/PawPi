@@ -2440,6 +2440,7 @@
     "recapStart": "Armemos la historia de cuidado de {{name}} este mes 🐾"
   },
   "weeklyDigest": {
+    "prefsSaveFailed": "No pudimos guardar ese ajuste. Intentá de nuevo.",
     "petFallback": "tu compañero",
     "title": "La semana de {{name}}",
     "headlineRich": "¡Qué semana, {{name}}! 🐾",
@@ -3562,6 +3563,11 @@
     "rateStars_other": "Puntuar con {{count}} estrellas"
   },
   "postComposer": {
+    "cameraFailed": "No pudimos abrir la cámara. Intentá de nuevo.",
+    "discardTitle": "¿Descartar este momento?",
+    "discardBody": "Tu foto y la descripción no se van a guardar.",
+    "discardConfirm": "Descartar",
+    "keepEditing": "Seguir editando",
     "pickerHeader": "Agregar una foto",
     "composeHeader": "Actualización diaria",
     "heading": "Momento del día",

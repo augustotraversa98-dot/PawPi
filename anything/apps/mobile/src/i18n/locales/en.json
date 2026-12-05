@@ -2440,6 +2440,7 @@
     "recapStart": "Let's build {{name}}'s care story this month 🐾"
   },
   "weeklyDigest": {
+    "prefsSaveFailed": "We couldn't save that setting. Please try again.",
     "petFallback": "your pup",
     "title": "{{name}}'s Week",
     "headlineRich": "What a week, {{name}}! 🐾",
@@ -3562,6 +3563,11 @@
     "rateStars_other": "Rate {{count}} stars"
   },
   "postComposer": {
+    "cameraFailed": "We couldn't open the camera. Please try again.",
+    "discardTitle": "Discard this moment?",
+    "discardBody": "Your photo and caption won't be saved.",
+    "discardConfirm": "Discard",
+    "keepEditing": "Keep editing",
     "pickerHeader": "Add a photo",
     "composeHeader": "Daily update",
     "heading": "Today's pet moment",

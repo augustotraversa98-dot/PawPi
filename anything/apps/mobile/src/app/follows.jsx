@@ -1,4 +1,6 @@
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
+import { useQueryClient } from "@tanstack/react-query";
+import { goBackOr } from "@/utils/navigationBack";
 import { COLORS } from "@/constants/theme";
 import {
   View,
@@ -75,8 +77,14 @@ export default function FollowsScreen() {
     );
   }, [pets, query]);
 
+  const queryClient = useQueryClient();
+  // Rows with a follow request in flight: a second tap used to send the opposite request in parallel, and whichever
+  // answered last won.
+  const pendingRef = useRef(new Set());
   const toggleFollow = async (row) => {
     if (!viewerPetId || row.id === viewerPetId) return; // can't follow yourself
+    if (pendingRef.current.has(row.id)) return;
+    pendingRef.current.add(row.id);
     const wasFollowing = !!followState[row.id];
     setFollowState((s) => ({ ...s, [row.id]: !wasFollowing }));
     try {
@@ -86,10 +94,17 @@ export default function FollowsScreen() {
         body: JSON.stringify({ followerPetId: viewerPetId }),
       });
       if (!res.ok) throw await followFailure(res);
+      // The dog profiles (Follow button + follower counts), the following-first feed and friend streaks all read
+      // who follows whom: refresh them so going back does not show the old state.
+      queryClient.invalidateQueries({ queryKey: ["petProfile"] });
+      queryClient.invalidateQueries({ queryKey: ["posts", "feed"] });
+      queryClient.invalidateQueries({ queryKey: ["friend-streaks"] });
     } catch (e) {
       // Revert the optimistic flip on failure, and say why.
       setFollowState((s) => ({ ...s, [row.id]: wasFollowing }));
       alertFollowFailure(t, e, currentPet?.name);
+    } finally {
+      pendingRef.current.delete(row.id);
     }
   };
 
@@ -198,7 +213,7 @@ export default function FollowsScreen() {
         }}
       >
         <TouchableOpacity
-          onPress={() => router.back()}
+          onPress={() => goBackOr(router, "/(tabs)")}
           accessibilityRole="button"
           style={{ flexDirection: "row", alignItems: "center", gap: 4, padding: 6, minHeight: 44 }}
         >

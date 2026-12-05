@@ -60,3 +60,13 @@ test("empty history → no on-this-day memories, no crash", () => {
   expect(queryByTestId("memory-1")).toBeNull();
   expect(getByText(/No memories from this day yet/)).toBeTruthy();
 });
+
+// Night run 2 (area B).
+test("a failed history load shows an error with Retry, not 'no memories today'", () => {
+  const refetch = jest.fn();
+  mockHistory = { data: undefined, isLoading: false, isError: true, refetch };
+  const { getByTestId, queryByText } = render(<MemoriesScreen />);
+  fireEvent.press(getByTestId("memories-error-retry"));
+  expect(refetch).toHaveBeenCalled();
+  expect(queryByText(/no memories/i)).toBeNull();
+});

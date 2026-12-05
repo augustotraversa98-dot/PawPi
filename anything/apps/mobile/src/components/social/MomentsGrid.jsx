@@ -52,6 +52,7 @@ export function MomentsGrid({
         <TouchableOpacity
           key={m.id}
           testID={tileTestID}
+          accessibilityRole="imagebutton"
           activeOpacity={0.88}
           onPress={() => onOpen?.(m)}
           style={{ position: "relative" }}
