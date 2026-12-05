@@ -2235,6 +2235,7 @@
     "friendFallback": "a friend",
     "streakSaveTitle": "One more thing to finish {{name}}'s day 🐾",
     "streakSaveBody": "Close the ring to keep your {{count}}-day streak safe 🔥",
+    "streakSaveBody_one": "Close the ring to keep your {{count}}-day streak safe 🔥",
     "countdownBirthday": "🎂 {{name}}'s birthday is almost here",
     "countdownGotcha": "🎉 {{name}}'s gotcha day is almost here",
     "countdownBody": "Just {{count}} days to go — let's make it special",
@@ -2535,8 +2536,10 @@
     "dogsLabel": "TAP TO SWITCH",
     "coCared": "co-cared",
     "streakDays": "{{count}}-day streak 🔥",
+    "streakDays_one": "{{count}}-day streak 🔥",
     "familyStreakTitle": "Family streak",
     "familyStreakActive": "{{count}} days with every dog's ring closed 🔥",
+    "familyStreakActive_one": "{{count}} day with every dog's ring closed 🔥",
     "familyStreakHint": "Turn on a household flame — it grows on days all your dogs close their ring.",
     "loadError": "We couldn't load your dogs. Check your connection and try again.",
     "emptyBody": "No dogs here yet. Add your dog's profile or accept a family invite to see them here."

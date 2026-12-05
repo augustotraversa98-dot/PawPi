@@ -298,6 +298,8 @@ export default function PetSharingScreen() {
                 onChangeText={setQuery}
                 placeholder={t("petSharing.searchPlaceholder")}
                 placeholderTextColor={C.mutedBrown + "90"}
+                // Android wraps a long placeholder onto a clipped 2nd line (QA night N-33): keep one line.
+                numberOfLines={1}
                 accessibilityLabel={t("petSharing.searchPlaceholder")}
                 autoCapitalize="none"
                 autoCorrect={false}
