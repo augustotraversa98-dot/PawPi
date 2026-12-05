@@ -13,6 +13,7 @@ import { getLocalPostDateString } from "@/utils/dateUtils";
 import { onThisDay, detectMilestones } from "@/utils/memoriesWrapped";
 import { MemoryShareButton } from "@/components/Feed/MemoryShareButton";
 import { goBackOr } from "@/utils/navigationBack";
+import { ErrorState } from "@/components/ui";
 
 const C = {
   cream: COLORS.cream,
@@ -33,7 +34,9 @@ export default function MemoriesScreen() {
   const petId = currentPet?.id;
   const petName = currentPet?.name;
 
-  const { data: history, isLoading } = usePetHistory(petId);
+  const { data: history, isLoading, isError, refetch } = usePetHistory(petId);
+  // A failed load is not "no memories today": show the error + Retry.
+  const failed = isError && !history;
   const { streak } = usePostingStreak(petId);
 
   const today = getLocalPostDateString();
@@ -56,8 +59,8 @@ export default function MemoriesScreen() {
       <ScrollView style={{ flex: 1 }} contentContainerStyle={{ padding: 20, paddingBottom: insets.bottom + 40 }}>
         {/* Wrapped entry */}
         <TouchableOpacity
-          accessibilityRole="button"
           testID="open-wrapped"
+          accessibilityRole="button"
           onPress={() => router.push("/wrapped")}
           style={styles.wrappedBanner}
         >
@@ -97,7 +100,8 @@ export default function MemoriesScreen() {
         {/* On this day */}
         <Text style={styles.sectionLabel}>{t("memoriesScreen.onThisDay")}</Text>
         {isLoading && <ActivityIndicator color={C.coral} />}
-        {!isLoading && memories.length === 0 && (
+        {!isLoading && failed ? <ErrorState testID="memories-error" onRetry={() => refetch()} /> : null}
+        {!isLoading && !failed && memories.length === 0 && (
           <Text style={{ fontSize: 13, color: C.mutedBrown }}>
             {t("memoriesScreen.empty")}
           </Text>

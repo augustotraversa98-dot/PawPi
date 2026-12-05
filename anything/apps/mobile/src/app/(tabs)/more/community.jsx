@@ -59,6 +59,7 @@ export default function CommunityScreen() {
   const voteMutation = useForumVote();
 
   const handleVote = (thread, value) => {
+    if (voteMutation.isPending) return; // see forum-thread: no vote from a stale my_vote
     voteMutation.mutate({ targetType: "thread", targetId: thread.id, value });
   };
 
@@ -220,9 +221,10 @@ export default function CommunityScreen() {
       >
         {SORTS.map(({ key, labelKey, Icon }) => (
           <PressableScale
-            accessibilityRole="button"
             key={key}
             testID={`sort-${key}`}
+            accessibilityRole="button"
+            accessibilityState={{ selected: sort === key }}
             onPress={() => setSort(key)}
             style={{
               flexDirection: "row",
@@ -266,9 +268,10 @@ export default function CommunityScreen() {
         >
           {FORUM_CATEGORIES.map((cat) => (
             <PressableScale
-              accessibilityRole="button"
               key={cat}
               testID={`category-${cat}`}
+              accessibilityRole="button"
+              accessibilityState={{ selected: activeCategory === cat }}
               onPress={() => setActiveCategory(cat)}
               style={{
                 paddingHorizontal: SPACING.lg,

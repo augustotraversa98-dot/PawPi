@@ -159,6 +159,14 @@ function EventsContent() {
         style: "destructive",
         onPress: () =>
           cancel.mutate(e.id, {
+            // The host's own phone-calendar entry for a cancelled event must not stay behind.
+            onSuccess: () => {
+              if (e.my_calendar_event_id) {
+                Promise.resolve()
+                  .then(() => removeSurfaceEventFromCalendar(e.my_calendar_event_id))
+                  .catch(() => {});
+              }
+            },
             // useCancelEvent has no error handler: a failed cancel used to do nothing at all.
             onError: (err) => Alert.alert(t("events.couldNotCancel"), friendlyErrorMessage(err)),
           }),
@@ -289,17 +297,23 @@ function EventsContent() {
                 <View style={{ flexDirection: "row", alignItems: "center", gap: 6, marginTop: SPACING.xs }}>
                   <Users size={13} color={COLORS.mutedBrown} />
                   <Text style={[TYPE.footnote, { color: COLORS.mutedBrown }]}>
-                    {e.attendee_count ?? 0} {t("events.going")}
+                    {t("events.goingCount", { count: Number(e.attendee_count) || 0 })}
                     {e.host_username ? ` · ${t("events.by")} @${e.host_username}` : ""}
                   </Text>
                 </View>
 
-                <View style={{ flexDirection: "row", gap: SPACING.md, marginTop: SPACING.sm, alignItems: "center" }}>
+                {/* Wraps: RSVP + "Added to your calendar" + Directions + Cancel did not fit one row on a
+                    360dp phone (worse in Spanish / large text) and the last ones were cut off. */}
+                <View style={{ flexDirection: "row", flexWrap: "wrap", columnGap: SPACING.md, marginTop: SPACING.sm, alignItems: "center" }}>
                   <PressableScale
-                    accessibilityRole="button"
                     testID={`event-rsvp-${e.id}`}
+                    accessibilityRole="button"
+                    accessibilityState={{ selected: e.my_rsvp === "going", busy: rsvp.isPending }}
+                    disabled={rsvp.isPending}
                     onPress={() => toggleRsvp(e)}
                     style={{
+                      minHeight: 44,
+                      justifyContent: "center",
                       backgroundColor: e.my_rsvp === "going" ? COLORS.sageDark : COLORS.coral,
                       borderRadius: RADIUS.control,
                       paddingHorizontal: SPACING.lg,
@@ -312,10 +326,10 @@ function EventsContent() {
                   </PressableScale>
                   {e.my_rsvp === "going" && (
                     <PressableScale
-                      accessibilityRole="button"
                       testID={`event-add-calendar-${e.id}`}
+                      accessibilityRole="button"
                       onPress={() => addToCalendar(e)}
-                      style={{ flexDirection: "row", alignItems: "center", gap: 6 }}
+                      style={{ flexDirection: "row", alignItems: "center", gap: 6, minHeight: 44 }}
                     >
                       <CalendarDays size={15} color={COLORS.sageDark} />
                       <Text style={[TYPE.subhead, { color: COLORS.sageDark, fontWeight: "700" }]}>
@@ -325,17 +339,23 @@ function EventsContent() {
                   )}
                   {isValidCoord(e.lat, e.lng) && (
                     <PressableScale
-                      accessibilityRole="button"
                       testID={`event-directions-${e.id}`}
+                      accessibilityRole="button"
                       onPress={() => openDirections(e)}
-                      style={{ flexDirection: "row", alignItems: "center", gap: 6 }}
+                      style={{ flexDirection: "row", alignItems: "center", gap: 6, minHeight: 44 }}
                     >
                       <Navigation size={15} color={COLORS.sageDark} />
                       <Text style={[TYPE.callout, { color: COLORS.sageDark, fontWeight: "700" }]}>{t("events.directions")}</Text>
                     </PressableScale>
                   )}
                   {e.is_host && (
-                    <PressableScale accessibilityRole="button" testID={`event-cancel-${e.id}`} onPress={() => confirmCancel(e)}>
+                    <PressableScale
+                      testID={`event-cancel-${e.id}`}
+                      accessibilityRole="button"
+                      accessibilityLabel={t("events.cancelEvent")}
+                      onPress={() => confirmCancel(e)}
+                      style={{ minHeight: 44, justifyContent: "center" }}
+                    >
                       <Text style={[TYPE.callout, { color: "#C2410C", fontWeight: "700" }]}>{t("events.cancel")}</Text>
                     </PressableScale>
                   )}

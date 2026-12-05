@@ -16,6 +16,7 @@ import {
   useTogglePaw,
   useCreatePost,
   useDeletePost,
+  useUpdatePostCaption,
 } from "./useFeedPosts";
 
 // useFeedPosts reads the active pet via useCurrentPet; stub it per test.
@@ -164,6 +165,18 @@ describe("useCreatePost / useDeletePost — petProfile cache refresh", () => {
       await result.current.mutateAsync({ pet_id: 4, image_url: "x" });
     });
 
+    expect(spy).toHaveBeenCalledWith({ queryKey: ["petProfile"] });
+  });
+
+  // Night run 2 (area B): an edited caption showed the old text when the moment was reopened from the dog profile.
+  test("editing a caption invalidates the petProfile query", async () => {
+    global.fetch = jest.fn(async () => ({ ok: true, json: async () => ({ success: true }) }));
+    const client = makeClient();
+    const spy = jest.spyOn(client, "invalidateQueries");
+    const { result } = renderHook(() => useUpdatePostCaption(), { wrapper: makeWrapper(client) });
+    await act(async () => {
+      await result.current.mutateAsync({ postId: 99, caption: "Nuevo título ñ 🐾" });
+    });
     expect(spy).toHaveBeenCalledWith({ queryKey: ["petProfile"] });
   });
 

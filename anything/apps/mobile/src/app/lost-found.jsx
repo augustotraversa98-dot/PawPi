@@ -8,6 +8,7 @@ import {
   TextInput,
   Modal,
   ActivityIndicator,
+  Alert,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useRouter } from "expo-router";
@@ -29,6 +30,7 @@ import {
 } from "@/hooks/useLostFound";
 import KeyboardAwareScrollView from "@/components/KeyboardAwareScrollView";
 import { goBackOr } from "@/utils/navigationBack";
+import { confirmDiscard } from "@/hooks/useRouteDiscardGuard";
 
 const C = {
   cream: COLORS.cream,
@@ -76,6 +78,19 @@ export default function LostFoundScreen() {
     (r) => r.pet_id === currentPet?.id && r.status === "active",
   );
 
+  // "Found" ends lost mode for everyone nearby: one stray tap used to do it with no question.
+  const confirmResolve = (report) => {
+    if (resolve.isPending) return;
+    Alert.alert(
+      t("lostFound.resolveConfirmTitle", { name: report.pet_name || t("lostFound.yourPet") }),
+      t("lostFound.resolveConfirmBody"),
+      [
+        { text: t("common.cancel"), style: "cancel" },
+        { text: t("lostFound.resolveConfirm"), onPress: () => resolve.mutate(report.id) },
+      ],
+    );
+  };
+
   const [sightingFor, setSightingFor] = useState(null); // a report
   const [markVisible, setMarkVisible] = useState(false);
 
@@ -96,9 +111,10 @@ export default function LostFoundScreen() {
           { key: "mine", label: t("lostFound.tabMine") },
         ].map(({ key, label }) => (
           <TouchableOpacity
-            accessibilityRole="button"
             key={key}
             testID={`tab-${key}`}
+            accessibilityRole="tab"
+            accessibilityState={{ selected: tab === key }}
             onPress={() => setTab(key)}
             style={{
               paddingVertical: 9, paddingHorizontal: 16, borderRadius: 20,
@@ -160,8 +176,8 @@ export default function LostFoundScreen() {
                   </Text>
                 ) : null}
                 <TouchableOpacity
-                  accessibilityRole="button"
                   testID={`report-sighting-${r.id}`}
+                  accessibilityRole="button"
                   onPress={() => setSightingFor(r)}
                   style={styles.sightingBtn}
                 >
@@ -173,7 +189,7 @@ export default function LostFoundScreen() {
         ) : (
           <>
             {myActive ? (
-              <MyActiveReport report={myActive} onResolve={() => resolve.mutate(myActive.id)} resolving={resolve.isPending} />
+              <MyActiveReport report={myActive} onResolve={() => confirmResolve(myActive)} resolving={resolve.isPending} />
             ) : (
               <View style={{ alignItems: "center", padding: 20 }}>
                 <Text style={{ fontSize: 40 }}>🐕</Text>
@@ -184,8 +200,8 @@ export default function LostFoundScreen() {
                   {t("lostFound.ifMissingHint")}
                 </Text>
                 <TouchableOpacity
-                  accessibilityRole="button"
                   testID="mark-lost-open"
+                  accessibilityRole="button"
                   onPress={() => setMarkVisible(true)}
                   disabled={!currentPet?.id}
                   style={[styles.markLostBtn, !currentPet?.id && { opacity: 0.5 }]}
@@ -233,7 +249,7 @@ function MyActiveReport({ report, onResolve, resolving }) {
             {t("lostFound.lastSeen", { area: report.last_seen_area })}
           </Text>
         ) : null}
-        <TouchableOpacity accessibilityRole="button" testID="resolve-lost" onPress={onResolve} disabled={resolving} style={styles.resolveBtn}>
+        <TouchableOpacity testID="resolve-lost" accessibilityRole="button" onPress={onResolve} disabled={resolving} style={styles.resolveBtn}>
           {resolving ? (
             <ActivityIndicator size="small" color="#FFF" />
           ) : (
@@ -268,18 +284,31 @@ function SightingModal({ report, onClose, insets }) {
   const { t } = useTranslation();
   const reportSighting = useReportSighting(report?.id);
   const [note, setNote] = useState("");
+  // A note typed for one dog must not show up when the sheet opens for another one.
+  useEffect(() => {
+    setNote("");
+  }, [report?.id]);
   const submit = () => {
-    if (!note.trim()) return;
+    if (!note.trim() || reportSighting.isPending) return;
     reportSighting.mutate({ note: note.trim() }, { onSuccess: () => { setNote(""); onClose(); } });
   };
+  // Back / the X with a typed note asks before throwing it away.
+  const requestClose = () => {
+    if (reportSighting.isPending) return;
+    if (!note.trim()) return onClose();
+    confirmDiscard(t, () => {
+      setNote("");
+      onClose();
+    });
+  };
   return (
-    <Modal visible={!!report} animationType="slide" presentationStyle="pageSheet" onRequestClose={onClose}>
+    <Modal visible={!!report} animationType="slide" presentationStyle="pageSheet" onRequestClose={requestClose}>
       <View style={{ flex: 1, backgroundColor: C.cream, paddingTop: insets.top }}>
         <View style={styles.header}>
           <Text style={{ flex: 1, fontSize: 18, fontWeight: "800", color: C.warmBrown }}>
             {t("lostFound.reportSightingTitle")}
           </Text>
-          <TouchableOpacity accessibilityLabel={t("common.close")} accessibilityRole="button" hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }} testID="sighting-close" onPress={onClose}>
+          <TouchableOpacity accessibilityLabel={t("common.close")} accessibilityRole="button" hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }} testID="sighting-close" onPress={requestClose}>
             <X size={20} color={C.warmBrown} />
           </TouchableOpacity>
         </View>
@@ -297,8 +326,8 @@ function SightingModal({ report, onClose, insets }) {
             style={styles.input}
           />
           <TouchableOpacity
-            accessibilityRole="button"
             testID="sighting-submit"
+            accessibilityRole="button"
             onPress={submit}
             disabled={!note.trim() || reportSighting.isPending}
             style={[styles.submitBtn, (!note.trim() || reportSighting.isPending) && { opacity: 0.6 }]}
@@ -325,8 +354,18 @@ function MarkLostModal({ visible, pet, onClose, markLost, insets }) {
   const [notes, setNotes] = useState("");
   const [reward, setReward] = useState("");
 
+  const reset = () => { setArea(""); setNotes(""); setReward(""); setCoord(null); };
+  const requestClose = () => {
+    if (markLost.isPending) return;
+    if (!(coord || area.trim() || notes.trim() || reward.trim())) return onClose();
+    confirmDiscard(t, () => {
+      reset();
+      onClose();
+    });
+  };
+
   const submit = () => {
-    if (!pet?.id) return;
+    if (!pet?.id || markLost.isPending) return;
     markLost.mutate(
       {
         petId: pet.id,
@@ -336,18 +375,18 @@ function MarkLostModal({ visible, pet, onClose, markLost, insets }) {
         notes: notes.trim() || null,
         reward: reward.trim() || null,
       },
-      { onSuccess: () => { setArea(""); setNotes(""); setReward(""); setCoord(null); onClose(); } },
+      { onSuccess: () => { reset(); onClose(); } },
     );
   };
 
   return (
-    <Modal visible={visible} animationType="slide" onRequestClose={onClose}>
+    <Modal visible={visible} animationType="slide" onRequestClose={requestClose}>
       <View style={{ flex: 1, backgroundColor: C.cream, paddingTop: insets.top }}>
         <View style={styles.header}>
           <Text style={{ flex: 1, fontSize: 18, fontWeight: "800", color: C.warmBrown }}>
             {t("lostFound.markTitle", { name: pet?.name || t("lostFound.pet") })}
           </Text>
-          <TouchableOpacity accessibilityLabel={t("common.close")} accessibilityRole="button" hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }} testID="mark-close" onPress={onClose}>
+          <TouchableOpacity accessibilityLabel={t("common.close")} accessibilityRole="button" hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }} testID="mark-close" onPress={requestClose}>
             <X size={20} color={C.warmBrown} />
           </TouchableOpacity>
         </View>
@@ -382,8 +421,8 @@ function MarkLostModal({ visible, pet, onClose, markLost, insets }) {
             style={styles.input}
           />
           <TouchableOpacity
-            accessibilityRole="button"
             testID="mark-lost-submit"
+            accessibilityRole="button"
             onPress={submit}
             disabled={markLost.isPending}
             style={[styles.markLostBtn, { marginTop: 24 }, markLost.isPending && { opacity: 0.6 }]}

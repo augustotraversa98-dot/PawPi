@@ -99,7 +99,33 @@ test("an empty week shows the honest headline and zeroed tiles (no fake numbers)
 test("toggling email PUTs the pref", () => {
   const { getByTestId } = render(<WeeklyDigestScreen />);
   fireEvent(getByTestId("pref-email"), "valueChange", true);
-  expect(mockMutate).toHaveBeenCalledWith({ email_enabled: true });
+  expect(mockMutate).toHaveBeenCalledWith(
+    { email_enabled: true },
+    expect.objectContaining({ onError: expect.any(Function) }),
+  );
+});
+
+// Night run 2 (R2-B-14/15).
+test("a failed load shows an error with Retry, not a made-up 'great week' with zeros", () => {
+  const refetch = jest.fn();
+  mockDigest = { isLoading: false, isError: true, data: undefined, refetch };
+  const { getByTestId, queryByTestId } = render(<WeeklyDigestScreen />);
+  expect(getByTestId("weekly-digest-error")).toBeTruthy();
+  expect(queryByTestId("weekly-digest-headline")).toBeNull();
+  expect(queryByTestId("tile-walks")).toBeNull();
+  fireEvent.press(getByTestId("weekly-digest-error-retry"));
+  expect(refetch).toHaveBeenCalled();
+});
+
+test("a pref that fails to save says so (Spanish-ready copy), and the switches have names", () => {
+  const { Alert } = require("react-native");
+  const alertSpy = jest.spyOn(Alert, "alert").mockImplementation(() => {});
+  mockMutate = jest.fn((_change, { onError }) => onError(new Error("Network request failed")));
+  const { getByTestId } = render(<WeeklyDigestScreen />);
+  expect(getByTestId("pref-push").props.accessibilityLabel).toBeTruthy();
+  fireEvent(getByTestId("pref-push"), "valueChange", false);
+  expect(alertSpy).toHaveBeenCalledWith("Error", "We couldn't save that setting. Please try again.");
+  alertSpy.mockRestore();
 });
 
 

@@ -47,6 +47,7 @@ import ProviderListControls, {
 } from "@/components/Providers/ProviderListControls";
 import { friendlyErrorMessage } from "@/utils/appAlert";
 import { parseWholeNumber } from "@/utils/decimal";
+import { formatLocalDateTime } from "@/utils/localeDateTime";
 
 // PROVIDER Training discovery + progress (ticket 2.10) — HIRING a trainer. This is DISTINCT
 // from the consumer self-Training tab ((tabs)/training.jsx — static how-to content, no
@@ -540,10 +541,15 @@ function BookTrainingModal({ provider, petId, onClose }) {
                   const selected = selectedClassId === c.id;
                   const full =
                     c.capacity != null && (c.attendee_count ?? 0) >= c.capacity;
+                  // A group class is a date: show when it is (it used to show only title + seats).
+                  const when = c.scheduled_at ? new Date(c.scheduled_at) : null;
+                  const hasWhen = when && !Number.isNaN(when.getTime());
                   return (
                     <PressableScale
-                      accessibilityRole="button"
                       key={c.id}
+                      testID={`class-${c.id}`}
+                      accessibilityRole="radio"
+                      accessibilityState={{ selected, disabled: full }}
                       disabled={full}
                       onPress={() => setSelectedClassId(c.id)}
                       style={{
@@ -561,6 +567,11 @@ function BookTrainingModal({ provider, petId, onClose }) {
                       >
                         {c.title || t("training.groupClass")}
                       </Text>
+                      {hasWhen ? (
+                        <Text testID={`class-when-${c.id}`} style={[TYPE.footnote, { color: COLORS.warmBrown, marginTop: 2 }]}>
+                          {formatLocalDateTime(when)}
+                        </Text>
+                      ) : null}
                       <Text style={[TYPE.footnote, { color: COLORS.mutedBrown, marginTop: 2 }]}>
                         {c.capacity != null
                           ? t("training.seats", { attendee: c.attendee_count ?? 0, capacity: c.capacity, suffix: full ? ` · ${t("training.full")}` : "" })

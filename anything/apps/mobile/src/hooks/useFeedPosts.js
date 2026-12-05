@@ -199,6 +199,9 @@ export function useUpdatePostCaption() {
           : old,
       );
       queryClient.invalidateQueries({ queryKey: ["posts"] });
+      // The dog profile grid (["petProfile", …], usePetSocialProfile) holds its own copy of each moment: without
+      // this, reopening an edited moment from the profile showed the old caption until a pull-to-refresh.
+      queryClient.invalidateQueries({ queryKey: ["petProfile"] });
     },
   });
 }

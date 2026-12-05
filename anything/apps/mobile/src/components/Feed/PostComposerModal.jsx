@@ -67,6 +67,9 @@ function LuckyDayBannerContent() {
   );
 }
 
+// Matches the caption limit of PATCH /api/posts/[id].
+export const MAX_CAPTION_LENGTH = 2000;
+
 export const PostComposerModal = memo(function PostComposerModal({
   visible,
   petName,
@@ -174,6 +177,30 @@ export const PostComposerModal = memo(function PostComposerModal({
     };
   }, [visible, allowVideo]);
 
+  // The camera can fail to open (no camera app, the activity was destroyed, storage full): say so instead of an
+  // unhandled rejection and a button that does nothing.
+  const launchCamera = useCallback(async (options) => {
+    try {
+      return await ImagePicker.launchCameraAsync(options);
+    } catch {
+      Alert.alert(i18nT("common.error"), i18nT("postComposer.cameraFailed"));
+      return null;
+    }
+  }, [i18nT]);
+
+  // Android Back / swipe-down on the preview step used to close the whole composer and drop the photo and caption
+  // without a word. With a photo picked, ask first (same pattern as the vet-record discard guard).
+  const requestClose = useCallback(() => {
+    if (step !== "compose" || !mediaUri) {
+      onClose();
+      return;
+    }
+    Alert.alert(i18nT("postComposer.discardTitle"), i18nT("postComposer.discardBody"), [
+      { text: i18nT("postComposer.keepEditing"), style: "cancel" },
+      { text: i18nT("postComposer.discardConfirm"), style: "destructive", onPress: onClose },
+    ]);
+  }, [step, mediaUri, onClose, i18nT]);
+
   const takePhoto = useCallback(async () => {
     const perm = await ImagePicker.requestCameraPermissionsAsync();
     if (!perm.granted) {
@@ -183,17 +210,18 @@ export const PostComposerModal = memo(function PostComposerModal({
       );
       return;
     }
-    const result = await ImagePicker.launchCameraAsync({
+    const result = await launchCamera({
       allowsEditing: true,
       aspect: [4, 5], // 4:5 portrait — matches the feed frame (PostCard)
       quality: 0.85,
     });
+    if (!result) return;
     if (!result.canceled) {
       setMediaUri(result.assets[0].uri);
       setMediaType("image");
       setStep("compose");
     }
-  }, []);
+  }, [launchCamera, i18nT]);
 
   const takeVideo = useCallback(async () => {
     const perm = await ImagePicker.requestCameraPermissionsAsync();
@@ -204,17 +232,18 @@ export const PostComposerModal = memo(function PostComposerModal({
       );
       return;
     }
-    const result = await ImagePicker.launchCameraAsync({
+    const result = await launchCamera({
       mediaTypes: ["videos"],
       videoMaxDuration: 15,
       quality: 0.85,
     });
+    if (!result) return;
     if (!result.canceled) {
       setMediaUri(result.assets[0].uri);
       setMediaType("video");
       setStep("compose");
     }
-  }, []);
+  }, [launchCamera, i18nT]);
 
   // Double-tap guard: a second tap before the sheet finishes closing must not post twice.
   const submittedRef = useRef(false);
@@ -233,7 +262,7 @@ export const PostComposerModal = memo(function PostComposerModal({
       visible={visible}
       animationType="slide"
       presentationStyle="pageSheet"
-      onRequestClose={onClose}
+      onRequestClose={requestClose}
     >
       {/* No KeyboardAvoidingView: it measures against the screen, not the pageSheet, so it
           under-pads by the sheet's top offset. KeyboardAwareScrollView below measures in
@@ -460,6 +489,8 @@ export const PostComposerModal = memo(function PostComposerModal({
               placeholder={t.captionPlaceholder}
               placeholderTextColor={COLORS.mutedBrown}
               multiline
+              // Same limit the server applies to a caption edit, so a long caption never fails after the upload.
+              maxLength={MAX_CAPTION_LENGTH}
               value={caption}
               onChangeText={setCaption}
             />

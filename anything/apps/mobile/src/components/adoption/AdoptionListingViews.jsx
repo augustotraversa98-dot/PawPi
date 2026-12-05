@@ -53,9 +53,19 @@ export function ageLabel(years, months, t) {
   const m = months || 0;
   if (!y && !m) return t ? t("adoption.listing.ageUnknown") : "Age unknown";
   const parts = [];
-  if (y) parts.push(`${y}y`);
-  if (m) parts.push(`${m}m`);
+  // "2y 3m" was English shorthand in Spanish too: "2 años 3 meses" / "2 yrs 3 mo".
+  if (y) parts.push(t ? t("adoption.listing.ageYears", { count: y }) : `${y}y`);
+  if (m) parts.push(t ? t("adoption.listing.ageMonths", { count: m }) : `${m}m`);
   return parts.join(" ");
+}
+
+// Listing values are stored as enum keys ("male", "xlarge", "up_to_date", "high"). Show them in the
+// app language; an unknown value stays as stored (never a raw i18n key).
+export function enumLabel(t, group, value) {
+  if (value == null || value === "") return null;
+  const key = `adoption.${group}.${value}`;
+  const label = t ? t(key) : key;
+  return typeof label === "string" && label !== key ? label : String(value).replace(/_/g, " ");
 }
 
 export function Chip({ label }) {
@@ -80,7 +90,11 @@ export function DogProfileCard({ listing, onPress, grid = false }) {
   const { t } = useTranslation();
   const photo = Array.isArray(listing.photo_urls) ? listing.photo_urls[0] : null;
   const photoH = grid ? 140 : 180;
-  const info = [ageLabel(listing.age_years, listing.age_months, t), listing.size, listing.gender]
+  const info = [
+    ageLabel(listing.age_years, listing.age_months, t),
+    enumLabel(t, "size", listing.size),
+    enumLabel(t, "gender", listing.gender),
+  ]
     .filter(Boolean)
     .join(" · ");
   const km = listing.distance_km;
@@ -148,7 +162,7 @@ export function DogProfileCard({ listing, onPress, grid = false }) {
             <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6, marginTop: SPACING.sm + 2 }}>
               {listing.placement_type === "foster" ? <Chip label={t("adoption.listing.chipFoster")} /> : null}
               {listing.placement_type === "both" ? <Chip label={t("adoption.listing.chipAdoptOrFoster")} /> : null}
-              {listing.energy_level ? <Chip label={t("adoption.listing.chipEnergy", { level: listing.energy_level })} /> : null}
+              {listing.energy_level ? <Chip label={enumLabel(t, "energy", listing.energy_level)} /> : null}
               {listing.good_with_kids === true ? <Chip label={t("adoption.listing.chipGoodWithKids")} /> : null}
             </View>
           ) : null}
@@ -628,17 +642,17 @@ function DogProfileDetail({ listing, place }) {
         {/* Key facts — only the ones we actually know. */}
         <View style={{ flexDirection: "row", flexWrap: "wrap", marginTop: SPACING.md + 2 }}>
           <Fact label={t("adoption.listing.factAge")} value={ageLabel(listing.age_years, listing.age_months, t) !== t("adoption.listing.ageUnknown") ? ageLabel(listing.age_years, listing.age_months, t) : null} />
-          <Fact label={t("adoption.listing.factGender")} value={listing.gender} />
-          <Fact label={t("adoption.listing.factSize")} value={listing.size} />
+          <Fact label={t("adoption.listing.factGender")} value={enumLabel(t, "gender", listing.gender)} />
+          <Fact label={t("adoption.listing.factSize")} value={enumLabel(t, "size", listing.size)} />
           <Fact label={t("adoption.listing.factBreed")} value={listing.breed} />
-          <Fact label={t("adoption.listing.factVaccination")} value={listing.vaccination_status ? listing.vaccination_status.replace(/_/g, " ") : null} />
+          <Fact label={t("adoption.listing.factVaccination")} value={enumLabel(t, "vaccination", listing.vaccination_status)} />
           <Fact label={t("adoption.listing.factFee")} value={money(listing.adoption_fee_cents, listing.currency, t)} />
         </View>
 
         {/* Compatibility chips. */}
         {(listing.energy_level || listing.good_with_kids === true || listing.good_with_cats === true || listing.good_with_dogs === true) ? (
           <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6, marginTop: SPACING.md }}>
-            {listing.energy_level ? <Chip label={t("adoption.listing.chipEnergy", { level: listing.energy_level })} /> : null}
+            {listing.energy_level ? <Chip label={enumLabel(t, "energy", listing.energy_level)} /> : null}
             {listing.good_with_kids === true ? <Chip label={t("adoption.listing.chipGoodWithKids")} /> : null}
             {listing.good_with_cats === true ? <Chip label={t("adoption.listing.chipGoodWithCats")} /> : null}
             {listing.good_with_dogs === true ? <Chip label={t("adoption.listing.chipGoodWithDogs")} /> : null}

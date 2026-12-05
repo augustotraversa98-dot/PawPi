@@ -50,9 +50,9 @@ export function MomentsGrid({
     <View style={{ flexDirection: "row", flexWrap: "wrap", gap: SPACING.xs }}>
       {moments.map((m) => (
         <TouchableOpacity
-          accessibilityRole="button"
           key={m.id}
           testID={tileTestID}
+          accessibilityRole="imagebutton"
           activeOpacity={0.88}
           onPress={() => onOpen?.(m)}
           style={{ position: "relative" }}

@@ -33,6 +33,8 @@ const formatMessageTime = (timestamp, t) => {
   const diffMins = Math.floor((now - then) / 60000);
   const diffHours = Math.floor((now - then) / 3600000);
   const diffDays = Math.floor((now - then) / 86400000);
+  // Under a minute (or a server clock a little ahead of the phone) is "now", never "0m" / "-2m".
+  if (diffMins < 1) return t("notifications.justNow");
   if (diffMins < 60) return `${diffMins}m`;
   if (diffHours < 24) return `${diffHours}h`;
   if (diffDays === 1) return t("notifications.yesterday");

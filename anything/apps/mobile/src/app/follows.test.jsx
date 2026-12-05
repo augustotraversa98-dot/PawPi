@@ -10,6 +10,10 @@ let mockParams;
 let mockFollowArgs; // [petId, rel, viewerPetId] captured from useFollowList
 const mockPush = jest.fn();
 
+const mockInvalidate = jest.fn();
+jest.mock("@tanstack/react-query", () => ({
+  useQueryClient: () => ({ invalidateQueries: mockInvalidate }),
+}));
 jest.mock("expo-router", () => ({
   useRouter: () => ({ back: jest.fn(), push: mockPush }),
   useLocalSearchParams: () => mockParams,
@@ -180,4 +184,19 @@ test("the follow toggle is a >=44dp button with its state", () => {
   expect(toggle.props.accessibilityState).toEqual(expect.objectContaining({ selected: true }));
   const flat = require("react-native").StyleSheet.flatten(toggle.props.style);
   expect(flat.minHeight).toBeGreaterThanOrEqual(44);
+});
+
+// Night run 2 (area B).
+test("a double tap on Follow sends one request, and success refreshes profiles, feed and streaks", async () => {
+  let resolve;
+  global.fetch = jest.fn(() => new Promise((r) => (resolve = r)));
+  mockInvalidate.mockReset();
+  const { getByTestId } = render(<FollowsScreen />);
+  fireEvent.press(getByTestId("follow-toggle-9"));
+  fireEvent.press(getByTestId("follow-toggle-9"));
+  expect(global.fetch).toHaveBeenCalledTimes(1);
+  resolve({ ok: true, json: async () => ({}) });
+  await waitFor(() => expect(mockInvalidate).toHaveBeenCalledWith({ queryKey: ["petProfile"] }));
+  expect(mockInvalidate).toHaveBeenCalledWith({ queryKey: ["posts", "feed"] });
+  expect(mockInvalidate).toHaveBeenCalledWith({ queryKey: ["friend-streaks"] });
 });

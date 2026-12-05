@@ -957,7 +957,6 @@ export default function GeneralCheckModal({
           >
             {currentAreaIndex > 0 && (
               <TouchableOpacity
-                accessibilityRole="button"
                 onPress={handleBack}
                 accessibilityRole="button"
                 style={{
@@ -982,7 +981,6 @@ export default function GeneralCheckModal({
               </TouchableOpacity>
             )}
             <TouchableOpacity
-              accessibilityRole="button"
               onPress={handleNext}
               disabled={isSaving}
               accessibilityRole="button"

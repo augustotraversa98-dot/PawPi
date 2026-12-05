@@ -20,8 +20,8 @@ export const ProviderFeedCard = memo(function ProviderFeedCard({ provider, onPre
 
   return (
     <TouchableOpacity
-      accessibilityRole="button"
       testID="provider-feed-card"
+      accessibilityRole="button"
       activeOpacity={0.85}
       onPress={onPress}
       style={{

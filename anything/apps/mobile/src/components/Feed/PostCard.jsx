@@ -208,9 +208,9 @@ export const PostCard = memo(function PostCard({
           moments until the viewer posts). Only the explicit post CTA / photo /
           caption area opens the composer. */}
       <TouchableOpacity
-        accessibilityRole="button"
         testID="feed-post-header"
         onPress={onOpenProfile}
+        accessibilityRole="button"
         activeOpacity={0.8}
         style={{
           flexDirection: "row",
@@ -528,9 +528,9 @@ export const PostCard = memo(function PostCard({
           <>
             {post.caption && (
               <TouchableOpacity
-                accessibilityRole="button"
                 testID="feed-post-caption"
                 onPress={onOpenDetail}
+                accessibilityRole="button"
                 activeOpacity={0.8}
               >
                 <Text

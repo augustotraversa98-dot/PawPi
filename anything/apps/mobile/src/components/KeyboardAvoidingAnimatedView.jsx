@@ -6,7 +6,7 @@ import Animated, { useAnimatedStyle, useSharedValue, withTiming } from 'react-na
 const KeyboardAvoidingAnimatedView = (props, ref) => {
   const {
     children,
-    behavior = Platform.OS === 'ios' ? 'padding' : 'height',
+    behavior: requestedBehavior = 'padding',
     keyboardVerticalOffset = 0,
     style,
     contentContainerStyle,
@@ -15,8 +15,15 @@ const KeyboardAvoidingAnimatedView = (props, ref) => {
     ...leftoverProps
   } = props;
 
+  // 'height' renders as 'padding' (QA night 2026-12-05, Android): the old 'height' branch set
+  // `height: initialHeightRef.current - keyboard` inside a Reanimated worklet, which captured the
+  // ref's first value (0) and dropped `flex`, so the view collapsed to zero height. Android was the
+  // default user of 'height': the dog-profile edit screen rendered blank, and the Services
+  // Category / Area pickers opened an invisible modal that swallowed every tap until Back.
+  // Padding is the path the forum reply box and provider chat already use on both platforms.
+  const behavior = requestedBehavior === 'height' ? 'padding' : requestedBehavior;
+
   const animatedViewRef = useRef(null); // ref to animated view in this polyfill
-  const initialHeightRef = useRef(0); // original height of animated view before keyboard appears
   const bottomRef = useRef(0); // current bottom offset value of animated view
   const bottomHeight = useSharedValue(0); // whats going to be added to the bottom when keyboard appears
 
@@ -77,12 +84,6 @@ const KeyboardAvoidingAnimatedView = (props, ref) => {
   }, [keyboardVerticalOffset, enabled, bottomHeight]);
 
   const animatedStyle = useAnimatedStyle(() => {
-    if (behavior === 'height') {
-      return {
-        height: initialHeightRef.current - bottomHeight.value,
-        flex: bottomHeight.value > 0 ? 0 : null,
-      };
-    }
     if (behavior === 'padding') {
       return {
         paddingBottom: bottomHeight.value,
@@ -98,11 +99,6 @@ const KeyboardAvoidingAnimatedView = (props, ref) => {
   const handleLayout = (event) => {
     const layout = event.nativeEvent.layout;
     animatedViewRef.current = layout;
-
-    // initial height before keybaord appears
-    if (!initialHeightRef.current) {
-      initialHeightRef.current = layout.height;
-    }
 
     if (onLayout) {
       onLayout(event);

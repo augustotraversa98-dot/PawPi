@@ -1,4 +1,4 @@
-import React, { memo, useEffect, useState } from "react";
+import React, { memo, useEffect, useRef, useState } from "react";
 import {
   View,
   Text,
@@ -72,6 +72,9 @@ export const PostDetailModal = memo(function PostDetailModal({
     setLocalCaption(null);
   }, [post?.id]);
 
+  // A second tap on Save before the first save re-renders must not send the caption twice.
+  const savingRef = useRef(false);
+
   if (!post) return null;
 
   // Read the real DB post fields, mirroring PostCard so the viewer matches the
@@ -122,6 +125,8 @@ export const PostDetailModal = memo(function PostDetailModal({
   };
 
   const saveEditCaption = async () => {
+    if (savingRef.current) return;
+    savingRef.current = true;
     const next = draft;
     setSavingCaption(true);
     try {
@@ -131,8 +136,26 @@ export const PostDetailModal = memo(function PostDetailModal({
     } catch (e) {
       Alert.alert(t("feed.saveFailedTitle"), t("feed.saveFailedBody"));
     } finally {
+      savingRef.current = false;
       setSavingCaption(false);
     }
+  };
+
+  // Android Back while editing the caption used to close the whole moment and drop the edit. Back now leaves the
+  // editor first; with a changed caption it asks before throwing the change away.
+  const handleRequestClose = () => {
+    if (!editing) {
+      onClose?.();
+      return;
+    }
+    if (draft === (displayCaption ?? "")) {
+      setEditing(false);
+      return;
+    }
+    Alert.alert(t("postComposer.discardTitle"), t("postComposer.discardBody"), [
+      { text: t("postComposer.keepEditing"), style: "cancel" },
+      { text: t("postComposer.discardConfirm"), style: "destructive", onPress: () => setEditing(false) },
+    ]);
   };
 
   const tagStyle = TAG_COLORS[tag] || {
@@ -145,7 +168,7 @@ export const PostDetailModal = memo(function PostDetailModal({
       visible={visible}
       animationType="slide"
       presentationStyle="pageSheet"
-      onRequestClose={onClose}
+      onRequestClose={handleRequestClose}
     >
       <View style={{ flex: 1, backgroundColor: COLORS.cream }}>
         {/* Header */}
@@ -170,7 +193,7 @@ export const PostDetailModal = memo(function PostDetailModal({
           </Text>
           <View style={{ flexDirection: "row", alignItems: "center", gap: SPACING.lg }}>
             {canDelete ? (
-              <PressableScale onPress={onDelete} accessibilityLabel={t("feed.deletePostLabel")} accessibilityRole="button">
+              <PressableScale onPress={onDelete} accessibilityLabel={t("feed.deletePostLabel")} accessibilityRole="button" hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}>
                 <Trash2 size={20} color={COLORS.coral} />
               </PressableScale>
             ) : null}
@@ -193,8 +216,8 @@ export const PostDetailModal = memo(function PostDetailModal({
         >
           {/* Avatar + name row */}
           <TouchableOpacity
-            accessibilityRole="button"
             onPress={onOpenProfile}
+            accessibilityRole="button"
             style={{
               flexDirection: "row",
               alignItems: "center",
@@ -203,7 +226,7 @@ export const PostDetailModal = memo(function PostDetailModal({
             }}
           >
             <View
-              style={{ flexDirection: "row", alignItems: "center", gap: 12 }}
+              style={{ flexDirection: "row", alignItems: "center", gap: 12, flex: 1, flexShrink: 1, marginRight: SPACING.sm }}
             >
               <View
                 style={{
@@ -217,9 +240,9 @@ export const PostDetailModal = memo(function PostDetailModal({
               >
                 <PetAvatar uri={avatar || undefined} name={dogName} size={41} />
               </View>
-              <View>
+              <View style={{ flexShrink: 1 }}>
                 <View style={{ flexDirection: "row", alignItems: "center", gap: 5 }}>
-                  <Text style={[TYPE.headline, { color: COLORS.warmBrown }]}>
+                  <Text numberOfLines={1} style={[TYPE.headline, { color: COLORS.warmBrown, flexShrink: 1 }]}>
                     {dogName}
                   </Text>
                   {streak > 0 ? (
@@ -229,11 +252,11 @@ export const PostDetailModal = memo(function PostDetailModal({
                   ) : null}
                 </View>
                 {petHandle ? (
-                  <Text style={[TYPE.footnote, { color: COLORS.mutedBrown }]}>
+                  <Text numberOfLines={1} style={[TYPE.footnote, { color: COLORS.mutedBrown }]}>
                     @{petHandle}
                   </Text>
                 ) : null}
-                <Text style={[TYPE.footnote, { color: COLORS.mutedBrown }]}>
+                <Text numberOfLines={1} style={[TYPE.footnote, { color: COLORS.mutedBrown }]}>
                   {ownerName ? `${t("search.byOwner", { name: ownerName })} · ` : ""}{timestamp}
                 </Text>
               </View>
@@ -390,8 +413,11 @@ export const PostDetailModal = memo(function PostDetailModal({
             >
               <PressableScale
                 onPress={onToggleLike}
+                testID="detail-paw"
                 accessibilityRole="button"
-                style={{ flexDirection: "row", alignItems: "center", gap: 6 }}
+                accessibilityLabel={t("feed.pawsCount", { count: pawsCount })}
+                accessibilityState={{ selected: !!liked }}
+                style={{ flexDirection: "row", alignItems: "center", gap: 6, minHeight: 44 }}
               >
                 <PawPrint
                   size={24}
@@ -411,7 +437,8 @@ export const PostDetailModal = memo(function PostDetailModal({
               <PressableScale
                 onPress={onOpenBarks}
                 accessibilityRole="button"
-                style={{ flexDirection: "row", alignItems: "center", gap: 6 }}
+                accessibilityLabel={t("feed.barkModal.barksCount", { count: barksCount })}
+                style={{ flexDirection: "row", alignItems: "center", gap: 6, minHeight: 44 }}
               >
                 <Megaphone size={22} color={COLORS.mutedBrown} />
                 <Text style={[TYPE.callout, { fontWeight: "700", color: COLORS.mutedBrown }]}>

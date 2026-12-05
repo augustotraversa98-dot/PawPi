@@ -9,6 +9,7 @@ import {
   ActivityIndicator,
 } from "react-native";
 import KeyboardAvoidingAnimatedView from "@/components/KeyboardAvoidingAnimatedView";
+import useKeyboardMetrics from "@/hooks/useKeyboardMetrics";
 import { Image } from "expo-image";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { ArrowLeft, Send, ImageIcon } from "lucide-react-native";
@@ -44,6 +45,8 @@ function formatTime(ts) {
 export default function ProviderChatScreen() {
   const { t } = useTranslation();
   const insets = useSafeAreaInsets();
+  // No nav-bar inset under the composer while the keyboard covers that area (F-11).
+  const { keyboardVisible } = useKeyboardMetrics();
   const router = useRouter();
   const params = useLocalSearchParams();
   const threadId = Array.isArray(params.threadId) ? params.threadId[0] : params.threadId;
@@ -231,7 +234,7 @@ export default function ProviderChatScreen() {
           gap: SPACING.sm,
           paddingHorizontal: SPACING.md,
           paddingTop: SPACING.sm,
-          paddingBottom: insets.bottom + SPACING.sm,
+          paddingBottom: (keyboardVisible ? 0 : insets.bottom) + SPACING.sm,
         }}
       >
         <PressableScale

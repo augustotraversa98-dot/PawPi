@@ -6,6 +6,7 @@
 
 import React from "react";
 import { render, fireEvent } from "@testing-library/react-native";
+import { Alert } from "react-native";
 
 let mockNearby;
 let mockMine;
@@ -91,12 +92,66 @@ test("the My pet tab marks the current pet lost", () => {
   });
 });
 
-test("an already-lost pet shows the resolve action", () => {
+test("an already-lost pet shows the resolve action, which asks before ending lost mode", () => {
+  const alertSpy = jest.spyOn(Alert, "alert").mockImplementation(() => {});
   mockMine = { data: [{ id: 7, pet_id: 1, pet_name: "Rex", status: "active", last_seen_area: "Park" }] };
   const { getByTestId } = render(<LostFoundScreen />);
   fireEvent.press(getByTestId("tab-mine"));
   fireEvent.press(getByTestId("resolve-lost"));
+  // Night run 2 R2-G-10: one stray tap used to resolve the alert for everyone nearby.
+  expect(mockResolve.mutate).not.toHaveBeenCalled();
+  expect(alertSpy).toHaveBeenCalledTimes(1);
+  const buttons = alertSpy.mock.calls[0][2];
+  expect(buttons[0].style).toBe("cancel");
+  buttons[1].onPress();
   expect(mockResolve.mutate).toHaveBeenCalledWith(7);
+  alertSpy.mockRestore();
+});
+
+describe("Lost & Found — unsaved forms (R2-G-09/R2-G-11)", () => {
+  let alertSpy;
+  beforeEach(() => {
+    alertSpy = jest.spyOn(Alert, "alert").mockImplementation(() => {});
+  });
+  afterEach(() => alertSpy.mockRestore());
+
+  it("closing a filled lost-mode form asks to discard; Keep editing keeps it", () => {
+    const { getByTestId } = render(<LostFoundScreen />);
+    fireEvent.press(getByTestId("tab-mine"));
+    fireEvent.press(getByTestId("mark-lost-open"));
+    fireEvent.changeText(getByTestId("lost-notes"), "Red collar, shy 🐶 ñandú");
+    fireEvent.press(getByTestId("mark-close"));
+    expect(alertSpy).toHaveBeenCalledTimes(1);
+    expect(alertSpy.mock.calls[0][0]).toBe("Discard changes?");
+    expect(getByTestId("lost-notes").props.value).toBe("Red collar, shy 🐶 ñandú");
+  });
+
+  it("closing an empty lost-mode form closes without asking", () => {
+    const { getByTestId } = render(<LostFoundScreen />);
+    fireEvent.press(getByTestId("tab-mine"));
+    fireEvent.press(getByTestId("mark-lost-open"));
+    fireEvent.changeText(getByTestId("lost-notes"), "   ");
+    fireEvent.press(getByTestId("mark-close"));
+    expect(alertSpy).not.toHaveBeenCalled();
+  });
+
+  it("a sighting note typed for one dog is not shown for another", () => {
+    mockNearby = {
+      data: [
+        { id: 5, pet_name: "Buddy", last_seen_area: "Park" },
+        { id: 6, pet_name: "Luna", last_seen_area: "Plaza" },
+      ],
+      isLoading: false,
+    };
+    const { getByTestId } = render(<LostFoundScreen />);
+    fireEvent.press(getByTestId("report-sighting-5"));
+    fireEvent.changeText(getByTestId("sighting-note"), "Near the lake");
+    // Discard via the confirmation, then open the other dog.
+    fireEvent.press(getByTestId("sighting-close"));
+    alertSpy.mock.calls[0][2][1].onPress();
+    fireEvent.press(getByTestId("report-sighting-6"));
+    expect(getByTestId("sighting-note").props.value).toBe("");
+  });
 });
 
 // Consistency audit S-02: a failed nearby fetch must not read as "no lost pets nearby".

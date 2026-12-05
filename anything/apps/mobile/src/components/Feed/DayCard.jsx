@@ -11,7 +11,7 @@
 // rather than re-inventing them; the paw toggle itself still lives in the post detail (v1 display-only).
 
 import React, { useState } from "react";
-import { View, Text, ScrollView, Dimensions, Pressable } from "react-native";
+import { View, Text, ScrollView, Pressable, useWindowDimensions } from "react-native";
 import { Image } from "expo-image";
 import { FEED_IMAGE_PROPS } from "@/utils/feedImageProps";
 import { useTranslation } from "react-i18next";
@@ -37,7 +37,9 @@ const DAILY_TAG = "Daily moment";
 export function DayCard({ dayCard, likedByPostId, streak = 0, onOpenDetail }) {
   const { t } = useTranslation();
   const [active, setActive] = useState(0);
-  const width = Dimensions.get("window").width - 40;
+  // Live window width: Dimensions.get at render missed fold / split-screen / rotation changes (B-13).
+  const { width: windowWidth } = useWindowDimensions();
+  const width = windowWidth - 40;
   // 4:5 portrait, matching PostCard's media frame (was a hardcoded 1:1 square).
   const mediaHeight = Math.round((width * 5) / 4);
   const slides = dayCard?.slides || [];
@@ -154,10 +156,10 @@ export function DayCard({ dayCard, likedByPostId, streak = 0, onOpenDetail }) {
       {/* Per-slide author attribution + caption. Tapping opens the shown slide's real post
           (paws/barks/comments live there) when a handler is provided. */}
       <Pressable
-        accessibilityRole="button"
         style={{ padding: 12 }}
         disabled={!onOpenDetail}
         onPress={() => onOpenDetail?.(current._post)}
+        accessibilityRole={onOpenDetail ? "button" : undefined}
         testID="day-card-open"
       >
         <Text testID="day-card-author" style={styles.author}>

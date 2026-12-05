@@ -1361,6 +1361,7 @@
     "saved": "Saved",
     "notSetUp": "The places directory isn't set up yet.",
     "locationDenied": "Allow location to find places near you.",
+    "locationUnavailable": "We couldn't get your location. Check that location is on, or search a city or neighborhood.",
     "noResults": "No pet-friendly places found here.",
     "noSaved": "No saved places yet.",
     "openNow": "Open now",
@@ -1414,6 +1415,9 @@
     }
   },
   "events": {
+    "goingCount_one": "{{count}} going",
+    "goingCount_other": "{{count}} going",
+    "pastTime": "Pick a date and time in the future.",
     "title": "Events & meetups",
     "empty": "No upcoming events near you.",
     "going": "going",
@@ -1874,6 +1878,10 @@
       "declined": "Declined"
     },
     "listing": {
+      "ageYears_one": "{{count}} yr",
+      "ageYears_other": "{{count}} yrs",
+      "ageMonths_one": "{{count}} mo",
+      "ageMonths_other": "{{count}} mo",
       "free": "Free",
       "ageUnknown": "Age unknown",
       "urgent": "URGENT",
@@ -2467,6 +2475,7 @@
     "recapStart": "Let's build {{name}}'s care story this month 🐾"
   },
   "weeklyDigest": {
+    "prefsSaveFailed": "We couldn't save that setting. Please try again.",
     "petFallback": "your pup",
     "title": "{{name}}'s Week",
     "headlineRich": "What a week, {{name}}! 🐾",
@@ -3286,6 +3295,9 @@
     "confirmStay": "Confirm stay"
   },
   "lostFound": {
+    "resolveConfirmTitle": "Mark {{name}} as found?",
+    "resolveConfirmBody": "This turns off lost mode and removes the alert for people nearby.",
+    "resolveConfirm": "Yes, found",
     "title": "Lost & Found",
     "tabNear": "Alerts near me",
     "tabMine": "My pet",
@@ -3616,6 +3628,11 @@
     "rateStars_other": "Rate {{count}} stars"
   },
   "postComposer": {
+    "cameraFailed": "We couldn't open the camera. Please try again.",
+    "discardTitle": "Discard this moment?",
+    "discardBody": "Your photo and caption won't be saved.",
+    "discardConfirm": "Discard",
+    "keepEditing": "Keep editing",
     "pickerHeader": "Add a photo",
     "composeHeader": "Daily update",
     "heading": "Today's pet moment",
@@ -4536,6 +4553,7 @@
   },
   "batch15Placeholder": {},
   "appAlerts": {
+    "couldNotVote": "Couldn't save your vote.",
     "needPetProfile": "Please create your pet profile first.",
     "cameraPermRequired": "Camera permission is required to take photos.",
     "libraryPermRequired": "Photo library permission is required.",
