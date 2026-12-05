@@ -309,6 +309,12 @@
       "deleteRecordTitle": "Delete record?",
       "deleteRecordBody": "Remove \"{{name}}\" from the vet record? This can't be undone.",
       "deleteRecordError": "Could not delete the record.",
+      "discardTitle": "Discard changes?",
+      "discardBody": "What you entered won't be saved.",
+      "discardConfirm": "Discard",
+      "keepEditing": "Keep editing",
+      "openDocError": "Couldn't open the document. Please try again.",
+      "documentsLoadError": "Couldn't load the documents.",
       "addedBy": "Added by {{name}} · {{role}} · {{date}}",
       "addedByNoDate": "Added by {{name}} · {{role}}",
       "addedByClinic": "Added by {{clinic}} · {{date}}",
@@ -2817,7 +2823,10 @@
     "sharedFrom": "from @{{username}} · {{roleLabel}} · {{status}}",
     "activeChip": "active",
     "noPetTitle": "Add your dog first",
-    "noPetBody": "Sharing with family and caregivers is set up for each dog. Create your dog's profile, then come back here to invite someone."
+    "noPetBody": "Sharing with family and caregivers is set up for each dog. Create your dog's profile, then come back here to invite someone.",
+    "revokeTitle": "Remove access?",
+    "revokeBody": "{{name}} will no longer have access to {{pet}}.",
+    "revokeConfirm": "Remove"
   },
   "insurance": {
     "title": "Insurance 🛡️",
@@ -3275,6 +3284,7 @@
     "linkCopied": "Link copied",
     "copyError": "Couldn't copy the link. Please try again.",
     "qrShareError": "Couldn't share the QR code. Please try again.",
+    "cardShareError": "Couldn't share the card. Please try again.",
     "qrShareTitle": "PawPi tag QR for {{name}}",
     "qrShareMessage": "QR code for {{name}}'s PawPi tag. Link:",
     "qrLongPressHint": "Press and hold to share the QR code",

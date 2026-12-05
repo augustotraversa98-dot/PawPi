@@ -112,11 +112,23 @@ test("inviting a searched user with the caregiver role fires the invite mutation
   });
 });
 
-test("an existing grant renders and can be revoked", () => {
-  const { getByText, getByTestId } = render(<PetSharingScreen />);
-  expect(getByText("@jane")).toBeTruthy();
-  fireEvent.press(getByTestId("revoke-10"));
-  expect(mockRevoke.mutate).toHaveBeenCalledWith(10);
+test("an existing grant renders and can be revoked, after a confirmation", () => {
+  const { Alert } = require("react-native");
+  const spy = jest.spyOn(Alert, "alert").mockImplementation(() => {});
+  try {
+    const { getByText, getByTestId } = render(<PetSharingScreen />);
+    expect(getByText("@jane")).toBeTruthy();
+    fireEvent.press(getByTestId("revoke-10"));
+    // One tap on the trash icon no longer removes access on its own.
+    expect(mockRevoke.mutate).not.toHaveBeenCalled();
+    const [title, , buttons] = spy.mock.calls.at(-1);
+    expect(title).toBe("petSharing.revokeTitle");
+    expect(buttons.find((b) => b.style === "cancel")).toBeTruthy();
+    buttons.find((b) => b.style === "destructive").onPress();
+    expect(mockRevoke.mutate).toHaveBeenCalledWith(10);
+  } finally {
+    spy.mockRestore();
+  }
 });
 
 test("the 'Shared with me' tab shows a pending invite with accept/decline", () => {

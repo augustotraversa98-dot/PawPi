@@ -115,6 +115,29 @@ export function AddVetRecordModal({ visible, recordType, onClose, petId, onSaved
     onClose?.();
   };
 
+  // F-17: Android hardware Back (onRequestClose) or the X used to drop a filled form with no
+  // warning. Ask before throwing typed data away; an untouched form still closes at once.
+  const isDirty =
+    !!config &&
+    config.fields.some(
+      (f) => (values[f.key] ?? "").toString() !== (initialValues[f.key] ?? "").toString(),
+    );
+  const requestClose = () => {
+    if (saving) return;
+    if (!isDirty) {
+      close();
+      return;
+    }
+    Alert.alert(
+      t("health.vetRecord.discardTitle"),
+      t("health.vetRecord.discardBody"),
+      [
+        { text: t("health.vetRecord.keepEditing"), style: "cancel" },
+        { text: t("health.vetRecord.discardConfirm"), style: "destructive", onPress: close },
+      ],
+    );
+  };
+
   const canSave =
     !!config &&
     !saving &&
@@ -160,7 +183,7 @@ export function AddVetRecordModal({ visible, recordType, onClose, petId, onSaved
       visible={visible}
       animationType="slide"
       presentationStyle="pageSheet"
-      onRequestClose={close}
+      onRequestClose={requestClose}
     >
       <View style={{ flex: 1, backgroundColor: COLORS.cream }}>
         <View
@@ -176,7 +199,13 @@ export function AddVetRecordModal({ visible, recordType, onClose, petId, onSaved
             borderBottomColor: MATERIALS.hairline,
           }}
         >
-          <TouchableOpacity onPress={close} accessibilityLabel={t("health.vetRecord.close")}>
+          <TouchableOpacity
+            testID="add-vet-record-close"
+            onPress={requestClose}
+            accessibilityRole="button"
+            accessibilityLabel={t("health.vetRecord.close")}
+            hitSlop={{ top: 11, bottom: 11, left: 11, right: 11 }}
+          >
             <X size={22} color={COLORS.mutedBrown} />
           </TouchableOpacity>
           <Text style={[TYPE.headline, { fontWeight: "800", color: COLORS.warmBrown }]}>

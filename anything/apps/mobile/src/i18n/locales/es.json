@@ -309,6 +309,12 @@
       "deleteRecordTitle": "¿Eliminar registro?",
       "deleteRecordBody": "¿Quitar \"{{name}}\" de la historia clínica? No se puede deshacer.",
       "deleteRecordError": "No se pudo eliminar el registro.",
+      "discardTitle": "¿Descartar cambios?",
+      "discardBody": "Lo que cargaste no se va a guardar.",
+      "discardConfirm": "Descartar",
+      "keepEditing": "Seguir editando",
+      "openDocError": "No se pudo abrir el documento. Probá de nuevo.",
+      "documentsLoadError": "No se pudieron cargar los documentos.",
       "addedBy": "Agregado por {{name}} · {{role}} · {{date}}",
       "addedByNoDate": "Agregado por {{name}} · {{role}}",
       "addedByClinic": "Agregado por {{clinic}} · {{date}}",
@@ -2817,7 +2823,10 @@
     "sharedFrom": "de @{{username}} · {{roleLabel}} · {{status}}",
     "activeChip": "activo",
     "noPetTitle": "Primero sumá a tu perro",
-    "noPetBody": "Compartir con familia y cuidadores se hace por cada perro. Creá el perfil de tu perro y volvé acá para invitar a alguien."
+    "noPetBody": "Compartir con familia y cuidadores se hace por cada perro. Creá el perfil de tu perro y volvé acá para invitar a alguien.",
+    "revokeTitle": "¿Quitar acceso?",
+    "revokeBody": "{{name}} ya no va a tener acceso a {{pet}}.",
+    "revokeConfirm": "Quitar"
   },
   "insurance": {
     "title": "Seguros 🛡️",
@@ -3275,6 +3284,7 @@
     "linkCopied": "Enlace copiado",
     "copyError": "No se pudo copiar el enlace. Probá de nuevo.",
     "qrShareError": "No se pudo compartir el QR. Probá de nuevo.",
+    "cardShareError": "No se pudo compartir la tarjeta. Probá de nuevo.",
     "qrShareTitle": "QR de la chapa PawPi de {{name}}",
     "qrShareMessage": "Código QR de la chapa PawPi de {{name}}. Enlace:",
     "qrLongPressHint": "Mantené presionado para compartir el QR",

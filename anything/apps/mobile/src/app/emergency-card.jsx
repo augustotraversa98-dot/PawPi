@@ -431,15 +431,16 @@ export default function EmergencyCardScreen() {
     try {
       const uri = await captureRef(cardRef, { format: "png", quality: 1 });
       const available = await Sharing.isAvailableAsync().catch(() => false);
-      if (available && uri) {
-        await Sharing.shareAsync(uri, {
-          mimeType: "image/png",
-          dialogTitle: `${pet?.name || t("emergencyCard.myPet")} — ${t("emergencyCard.title")}`,
-          UTI: "public.png",
-        });
-      }
+      if (!available || !uri) throw new Error("share-unavailable");
+      await Sharing.shareAsync(uri, {
+        mimeType: "image/png",
+        dialogTitle: `${pet?.name || t("emergencyCard.myPet")} — ${t("emergencyCard.title")}`,
+        UTI: "public.png",
+      });
     } catch (e) {
-      // Graceful no-op (capture/sharing unavailable, e.g. Expo Go).
+      // Capture or the share sheet failed (e.g. Expo Go, no share target): tell the person
+      // instead of a button that silently does nothing — same as the QR share.
+      Alert.alert(t("emergencyCard.cardShareError"));
     }
   };
 

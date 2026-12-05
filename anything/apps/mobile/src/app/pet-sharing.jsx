@@ -142,6 +142,21 @@ export default function PetSharingScreen() {
     );
   };
 
+  // Removing someone's access is one tap on a small trash icon: confirm first (Android has no undo).
+  const confirmRevoke = (g) => {
+    Alert.alert(
+      t("petSharing.revokeTitle"),
+      t("petSharing.revokeBody", {
+        name: granteeLabel(t, g.grantee_username),
+        pet: currentPet?.name || t("common.yourPet"),
+      }),
+      [
+        { text: t("common.cancel"), style: "cancel" },
+        { text: t("petSharing.revokeConfirm"), style: "destructive", onPress: () => revoke.mutate(g.id) },
+      ],
+    );
+  };
+
   const handleInvite = (owner) => {
     if (!petId || !canManage) return;
     // (AUDIT A-26) Guard against a double-tap sending two invites for the same
@@ -335,7 +350,7 @@ export default function PetSharingScreen() {
                   />
                 ) : null}
                 {g.status === "active" || g.status === "pending" ? (
-                  <TouchableOpacity accessibilityLabel={t("common.delete")} accessibilityRole="button" hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }} testID={`revoke-${g.id}`} onPress={() => revoke.mutate(g.id)}>
+                  <TouchableOpacity accessibilityLabel={t("common.delete")} accessibilityRole="button" hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }} testID={`revoke-${g.id}`} onPress={() => confirmRevoke(g)}>
                     <Trash2 size={18} color={C.terracotta} />
                   </TouchableOpacity>
                 ) : null}
