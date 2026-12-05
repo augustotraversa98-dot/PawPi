@@ -10,6 +10,10 @@ import { fetchResolvedIds, resolutionCandidates } from "@/utils/householdResolut
 import { routinesQueryKey, fetchRoutinesRaw } from "@/utils/routinesQuery";
 import { normalizeRoutineShape } from "@/utils/routineShape";
 
+// The medicine's name. Today's form saves `medicationName`; some stored rows (Aug 2026) hold it as `name`, and their
+// reminders read "Medication" instead of "Apoquel". Read-only: the row is not rewritten.
+export const medicationNameOf = (details) => details?.medicationName || details?.name || undefined;
+
 // A database routine row in the shape the app (cards, generators) uses. List fields are coerced to lists
 // (normalizeRoutineShape): a malformed stored row must not crash a screen or the reminders of other routines.
 const toAppRoutine = (routine) => normalizeRoutineShape({
@@ -27,7 +31,7 @@ const toAppRoutine = (routine) => normalizeRoutineShape({
   walks: routine.walk_schedule || [],
 
   // Medication-specific
-  medicationName: routine.medication_details?.medicationName,
+  medicationName: medicationNameOf(routine.medication_details),
   dose: routine.medication_details?.dose,
   prescribedBy: routine.medication_details?.prescribedBy,
   instructions: routine.medication_details?.instructions,
@@ -356,7 +360,7 @@ const useRoutinesStore = create((set, get) => ({
         description: newRoutine.description,
         meals: newRoutine.feeding_schedule || [],
         walks: newRoutine.walk_schedule || [],
-        medicationName: newRoutine.medication_details?.medicationName,
+        medicationName: medicationNameOf(newRoutine.medication_details),
         dose: newRoutine.medication_details?.dose,
         prescribedBy: newRoutine.medication_details?.prescribedBy,
         instructions: newRoutine.medication_details?.instructions,
@@ -517,7 +521,7 @@ const useRoutinesStore = create((set, get) => ({
         description: updatedRoutine.description,
         meals: updatedRoutine.feeding_schedule || [],
         walks: updatedRoutine.walk_schedule || [],
-        medicationName: updatedRoutine.medication_details?.medicationName,
+        medicationName: medicationNameOf(updatedRoutine.medication_details),
         dose: updatedRoutine.medication_details?.dose,
         prescribedBy: updatedRoutine.medication_details?.prescribedBy,
         instructions: updatedRoutine.medication_details?.instructions,

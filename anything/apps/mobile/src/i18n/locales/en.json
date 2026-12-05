@@ -5018,7 +5018,8 @@
       "yesterday": "Yesterday",
       "tomorrow": "Tomorrow",
       "duePrefix": "Due",
-      "upcomingPrefix": "Upcoming:"
+      "upcomingPrefix": "Upcoming:",
+      "forPet": "{{petName}} · {{title}}"
     }
   },
   "healthUi": {
@@ -6156,6 +6157,7 @@
         "deworming": "Deworming",
         "heartworm": "Heartworm prevention",
         "other": "Care due",
+        "preventive": "Preventive care due",
         "default": "Medical care due"
       }
     },

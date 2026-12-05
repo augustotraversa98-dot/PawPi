@@ -1532,6 +1532,10 @@ function buildMedicalCareDescription(item) {
       return gt("generatedUi.care.description.deworming", "Deworming");
     case "heartworm":
       return gt("generatedUi.care.description.heartworm", "Heartworm prevention");
+    // A generic preventive item (seeded and older rows) is not a medical visit: say "Preventive care due",
+    // not the catch-all "Medical care due".
+    case "preventive":
+      return gt("generatedUi.care.description.preventive", "Preventive care due");
     case "other":
       return item.description || gt("generatedUi.care.description.other", "Care due");
     default:
