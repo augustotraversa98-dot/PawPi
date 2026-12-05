@@ -106,6 +106,7 @@
     "goHome": "Ir al inicio"
   },
   "common": {
+    "keepEditing": "Seguir editando",
     "invalidAmount": "Ingresá un importe válido (por ejemplo, 12,50 o 1.250,00)",
     "invalidWeight": "Ingresá un peso válido, de hasta {{max}} {{unit}} (p. ej., 12,5).",
     "invalidDistance": "Ingresá una distancia válida, de hasta {{max}} (p. ej., 2,5).",
@@ -1415,6 +1416,9 @@
     }
   },
   "events": {
+    "goingCount_one": "{{count}} asiste",
+    "goingCount_other": "{{count}} asisten",
+    "pastTime": "Elegí una fecha y hora futuras.",
     "title": "Eventos y encuentros",
     "empty": "No hay eventos próximos cerca de vos.",
     "going": "asisten",
@@ -1872,6 +1876,10 @@
       "declined": "Rechazada"
     },
     "listing": {
+      "ageYears_one": "{{count}} año",
+      "ageYears_other": "{{count}} años",
+      "ageMonths_one": "{{count}} mes",
+      "ageMonths_other": "{{count}} meses",
       "free": "Gratis",
       "ageUnknown": "Edad desconocida",
       "urgent": "URGENTE",
@@ -2465,6 +2473,7 @@
     "recapStart": "Armemos la historia de cuidado de {{name}} este mes 🐾"
   },
   "weeklyDigest": {
+    "prefsSaveFailed": "No pudimos guardar ese ajuste. Intentá de nuevo.",
     "petFallback": "tu compañero",
     "title": "La semana de {{name}}",
     "headlineRich": "¡Qué semana, {{name}}! 🐾",
@@ -3279,6 +3288,9 @@
     "confirmStay": "Confirmar estadía"
   },
   "lostFound": {
+    "resolveConfirmTitle": "¿Marcar a {{name}} como encontrado?",
+    "resolveConfirmBody": "Esto desactiva el modo perdido y quita la alerta para las personas cercanas.",
+    "resolveConfirm": "Sí, apareció",
     "title": "Perdidos y encontrados",
     "tabNear": "Alertas cerca mío",
     "tabMine": "Mi mascota",
@@ -3609,6 +3621,11 @@
     "rateStars_other": "Puntuar con {{count}} estrellas"
   },
   "postComposer": {
+    "cameraFailed": "No pudimos abrir la cámara. Intentá de nuevo.",
+    "discardTitle": "¿Descartar este momento?",
+    "discardBody": "Tu foto y la descripción no se van a guardar.",
+    "discardConfirm": "Descartar",
+    "keepEditing": "Seguir editando",
     "pickerHeader": "Agregar una foto",
     "composeHeader": "Actualización diaria",
     "heading": "Momento del día",
@@ -4528,6 +4545,7 @@
   },
   "batch15Placeholder": {},
   "appAlerts": {
+    "couldNotVote": "No pudimos guardar tu voto.",
     "needPetProfile": "Primero creá el perfil de tu mascota.",
     "cameraPermRequired": "Necesitamos permiso de la cámara para sacar fotos.",
     "libraryPermRequired": "Necesitamos permiso para acceder a tus fotos.",

@@ -95,3 +95,30 @@ test("Messages hub: a failed load shows a Spanish error with Retry, not the empt
   fireEvent.press(getByText(es.common.retry));
   expect(refetch).toHaveBeenCalled();
 });
+
+// Night run 2 R2-G-12: the owner's business-thread list showed "no conversations yet" on a failed
+// load (a non-scrollable dead end). It is an error + Reintentar now.
+test("Provider messages: a failed load shows a Spanish error with Retry, not the empty state", () => {
+  const { fireEvent } = require("@testing-library/react-native");
+  const es = require("@/i18n/locales/es.json");
+  const refetch = jest.fn();
+  mockBiz = { data: undefined, isLoading: false, isError: true, refetch };
+  const { getByTestId, queryByText } = render(<ProviderMessagesScreen />);
+  expect(getByTestId("provider-messages-error")).toBeTruthy();
+  expect(queryByText(es.servicesUi.providerMessages.noConversationsYet)).toBeNull();
+  fireEvent.press(getByTestId("provider-messages-error-retry"));
+  expect(refetch).toHaveBeenCalled();
+});
+
+// Night run 2 R2-G-13: a message from seconds ago (or a server clock slightly ahead) read "0m" / "-1m".
+test("Messages hub: a brand-new or slightly future message reads 'Recién'", () => {
+  mockDM = {
+    data: [
+      { id: 3, other_user_id: 9, other_name: "Ana", last_message_body: "hola", last_message_at: new Date(Date.now() + 90000).toISOString(), unread_count: 0 },
+    ],
+    isLoading: false,
+  };
+  const { getByText, queryByText } = render(<MessagesScreen />);
+  expect(getByText("Recién")).toBeTruthy();
+  expect(queryByText(/^-?\d+m$/)).toBeNull();
+});

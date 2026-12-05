@@ -12,6 +12,7 @@ import SmartEntryButton from "@/components/SmartEntry/SmartEntryButton";
 import { canDoOnPetOrUnknown } from "@/utils/petPermissions";
 import { canManageMoment, canDeleteMoment } from "@/utils/postPermissions";
 import { alertFollowFailure } from "@/utils/followError";
+import { goBackOr } from "@/utils/navigationBack";
 import { useMyProfileId } from "@/hooks/useUserProfile";
 import { useMomentAuthors } from "@/hooks/useMomentAuthors";
 import { RefreshableScrollView } from "@/components/RefreshableScrollView";
@@ -189,25 +190,49 @@ export default function PetProfileScreen({ embedded = false }) {
     [pet, owner],
   );
 
+  // Has the viewer pawed this moment? This screen's own taps win; otherwise the server's flag when the profile API
+  // sends one (B-09: GET /api/pets/[id]/profile does not return user_has_pawed yet, so until it does an already-pawed
+  // moment opened here starts unfilled).
+  const isPawedHere = useCallback(
+    (post) => (post ? likedPosts[post.id] ?? post.user_has_pawed === true : false),
+    [likedPosts],
+  );
+
   const handleToggleLike = useCallback(() => {
-    if (!detailPost) return;
-    const isPawed = !!likedPosts[detailPost.id];
-    togglePaw.mutate({ isPawed });
-    setLikedPosts((m) => ({ ...m, [detailPost.id]: !isPawed }));
-    setDetailPost((prev) =>
-      prev
+    // One paw request at a time: a fast double tap sent the same POST twice and counted +2.
+    if (!detailPost || togglePaw.isPending) return;
+    const postId = detailPost.id;
+    const isPawed = isPawedHere(detailPost);
+    const bump = (pawed) => (prev) =>
+      prev && prev.id === postId
         ? {
             ...prev,
-            paw_count: isPawed
+            paw_count: pawed
               ? Math.max(0, (prev.paw_count ?? 0) - 1)
               : (prev.paw_count ?? 0) + 1,
           }
-        : prev,
+        : prev;
+    setLikedPosts((m) => ({ ...m, [postId]: !isPawed }));
+    setDetailPost(bump(isPawed));
+    togglePaw.mutate(
+      { isPawed },
+      {
+        // A failed paw used to leave the filled paw and the +1 on screen: put both back and say so.
+        onError: () => {
+          setLikedPosts((m) => ({ ...m, [postId]: isPawed }));
+          setDetailPost(bump(!isPawed));
+          Alert.alert(t("feed.errorSaveTitle"), t("feed.errorSaveBody"));
+        },
+        // The grid's copy of the moment (paw_count) comes from the profile query: refresh it so reopening the
+        // moment shows the new count.
+        onSuccess: () => refetch(),
+      },
     );
-  }, [detailPost, likedPosts, togglePaw]);
+  }, [detailPost, isPawedHere, togglePaw, refetch, t]);
 
   const handleToggleFollow = useCallback(() => {
-    if (!canFollow) return;
+    // A second tap while the first request is in flight read the not-yet-flipped state and sent it again.
+    if (!canFollow || toggleFollow.isPending) return;
     toggleFollow.mutate(
       { isFollowing, viewerPetId },
       { onError: (error) => alertFollowFailure(t, error, currentPet?.name) },
@@ -282,7 +307,9 @@ export default function PetProfileScreen({ embedded = false }) {
           <View style={{ width: 70 }} />
         ) : (
           <PressableScale
-            onPress={() => router.back()}
+            onPress={() => goBackOr(router, "/(tabs)")}
+            accessibilityRole="button"
+            accessibilityLabel={t("common.back")}
             style={{
               flexDirection: "row",
               alignItems: "center",
@@ -309,7 +336,7 @@ export default function PetProfileScreen({ embedded = false }) {
               targetId={petId ? Number(petId) : null}
               authorUserId={owner?.id}
               isOwn={!canFollow}
-              onBlocked={() => router.back()}
+              onBlocked={() => goBackOr(router, "/(tabs)")}
             />
           </View>
         )}
@@ -797,10 +824,11 @@ export default function PetProfileScreen({ embedded = false }) {
                   borderBottomColor: MATERIALS.hairline,
                 }}
               >
-                <Text style={[TYPE.subhead, { color: COLORS.mutedBrown }]}>
+                <Text style={[TYPE.subhead, { color: COLORS.mutedBrown, marginRight: SPACING.md }]}>
                   {row.label}
                 </Text>
-                <Text style={[TYPE.subhead, { color: COLORS.warmBrown, fontWeight: "700" }]}>
+                {/* A long owner name or breed wraps inside its half instead of pushing the label off the card. */}
+                <Text style={[TYPE.subhead, { color: COLORS.warmBrown, fontWeight: "700", flexShrink: 1, textAlign: "right" }]}>
                   {row.value}
                 </Text>
               </View>
@@ -813,7 +841,7 @@ export default function PetProfileScreen({ embedded = false }) {
         visible={!!detailPost}
         post={detailPost}
         streak={friendStreak}
-        liked={detailPost ? !!likedPosts[detailPost.id] : false}
+        liked={isPawedHere(detailPost)}
         canDelete={canDeleteDetail}
         canEdit={canManageDetail}
         isOwnPost={canManageDetail}

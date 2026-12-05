@@ -210,6 +210,7 @@ export const PostCard = memo(function PostCard({
       <TouchableOpacity
         testID="feed-post-header"
         onPress={onOpenProfile}
+        accessibilityRole="button"
         activeOpacity={0.8}
         style={{
           flexDirection: "row",
@@ -527,6 +528,7 @@ export const PostCard = memo(function PostCard({
               <TouchableOpacity
                 testID="feed-post-caption"
                 onPress={onOpenDetail}
+                accessibilityRole="button"
                 activeOpacity={0.8}
               >
                 <Text

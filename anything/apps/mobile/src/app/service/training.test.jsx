@@ -12,6 +12,7 @@ import { render, fireEvent } from "@testing-library/react-native";
 
 let mockDiscover;
 let mockPrograms;
+let mockClasses = { data: [] };
 let lastType;
 const mockPush = jest.fn();
 
@@ -48,7 +49,7 @@ jest.mock("@/hooks/useProviders", () => ({
     return mockDiscover;
   },
   useTrainingPrograms: () => mockPrograms,
-  useTrainingClasses: () => ({ data: [] }),
+  useTrainingClasses: () => mockClasses,
   useEnrollTrainingProgram: () => ({ mutateAsync: jest.fn(), isPending: false }),
   useJoinTrainingClass: () => ({ mutateAsync: jest.fn(), isPending: false }),
 }));
@@ -134,4 +135,29 @@ test("the pet's program progress (trainer notes + video lessons) surfaces for th
   expect(getByText("Puppy Foundations")).toBeTruthy();
   expect(getByText("Rex nailed it")).toBeTruthy();
   expect(getByText("1 of 6 sessions completed")).toBeTruthy();
+});
+
+// Night run 2 R2-G-15: a group class is a date, but the picker showed only its title + seats.
+test("the group-class picker shows each class's date and time", () => {
+  const { formatLocalDateTime } = require("@/utils/localeDateTime");
+  const at = "2030-05-10T21:30:00Z";
+  mockDiscover = {
+    data: [{ id: 1, slug: "pawsitive", name: "Pawsitive Training" }],
+    isLoading: false,
+    isError: false,
+    refetch: jest.fn(),
+  };
+  mockClasses = {
+    data: [
+      { id: 31, title: "Puppy social", scheduled_at: at, capacity: 8, attendee_count: 3 },
+      { id: 32, title: "No date yet", scheduled_at: null, capacity: null, attendee_count: 0 },
+    ],
+  };
+  const { getAllByText, getByText, getByTestId, queryByTestId } = render(<TrainingServiceScreen />);
+  fireEvent.press(getAllByText("Book training")[0]);
+  fireEvent.press(getByText("Group class"));
+  expect(getByTestId("class-when-31").props.children).toBe(formatLocalDateTime(at));
+  expect(queryByTestId("class-when-32")).toBeNull();
+  expect(getByTestId("class-31").props.accessibilityState).toMatchObject({ selected: false });
+  mockClasses = { data: [] };
 });

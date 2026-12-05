@@ -10,7 +10,7 @@ import { ArrowLeft, MessageSquare } from "lucide-react-native";
 import { useRouter } from "expo-router";
 import { COLORS } from "@/constants/colors";
 import { TYPE, RADIUS, SPACING, MATERIALS, BLUR } from "@/constants/theme";
-import { Card, PressableScale, GlassSurface } from "@/components/ui";
+import { Card, PressableScale, GlassSurface, ErrorState } from "@/components/ui";
 import { RefreshableScrollView } from "@/components/RefreshableScrollView";
 import { useMyThreads } from "@/hooks/useProviders";
 import { useTranslation } from "react-i18next";
@@ -43,7 +43,7 @@ export default function ProviderMessagesScreen() {
   const { t } = useTranslation();
   const insets = useSafeAreaInsets();
   const router = useRouter();
-  const { data: threads, isLoading, refetch } = useMyThreads();
+  const { data: threads, isLoading, isError, refetch } = useMyThreads();
   const list = threads ?? [];
 
   const openThread = (thread) => {
@@ -86,6 +86,12 @@ export default function ProviderMessagesScreen() {
       {isLoading ? (
         <View style={{ flex: 1, justifyContent: "center", alignItems: "center" }}>
           <ActivityIndicator color={COLORS.coral} />
+        </View>
+      ) : isError && list.length === 0 ? (
+        // A failed load is an error + Try again, not "No conversations yet" (that empty state is
+        // not scrollable, so it could not even be pulled to refresh).
+        <View style={{ flex: 1, justifyContent: "center" }}>
+          <ErrorState testID="provider-messages-error" onRetry={() => refetch()} />
         </View>
       ) : list.length === 0 ? (
         <View

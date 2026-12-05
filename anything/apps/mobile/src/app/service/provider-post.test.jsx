@@ -10,6 +10,7 @@ let moderationProps;
 let mockComments;
 let mockPawData;
 let mockTogglePaw;
+const mockAddComment = jest.fn();
 
 jest.mock("react-i18next", () =>
   require("@/i18n/testMock").makeReactI18nextMock(),
@@ -49,7 +50,7 @@ jest.mock("@/hooks/usePetProfile", () => ({
 }));
 jest.mock("@/hooks/useProviderPostComments", () => ({
   useProviderPostComments: () => ({ data: mockComments, isLoading: false }),
-  useAddProviderPostComment: () => ({ mutateAsync: jest.fn(), isPending: false }),
+  useAddProviderPostComment: () => ({ mutateAsync: mockAddComment, isPending: false }),
   useDeleteProviderPostComment: () => ({ mutateAsync: jest.fn() }),
 }));
 jest.mock("@/hooks/useProviderPostPaw", () => ({
@@ -236,4 +237,21 @@ test("a guest can read but is prompted to sign in to comment", () => {
   const { getByText, getByTestId } = render(<ProviderPostScreen />);
   expect(getByText("Public read")).toBeTruthy(); // reads fine
   expect(getByTestId("comment-signin")).toBeTruthy(); // gated composer
+});
+
+// Night run 2 (area B).
+describe("comment composer", () => {
+  it("a double tap on Send posts once, and Send has a spoken name", async () => {
+    const { act, render: r, fireEvent: fe } = require("@testing-library/react-native");
+    let resolve;
+    mockAddComment.mockReset().mockImplementation(() => new Promise((res) => (resolve = res)));
+    const ui = r(<ProviderPostScreen />);
+    fe.changeText(ui.getByTestId("comment-input"), "¡Qué lindo! 🐶");
+    expect(ui.getByTestId("comment-send").props.accessibilityLabel).toBe("Send bark");
+    fe.press(ui.getByTestId("comment-send"));
+    fe(ui.getByTestId("comment-input"), "submitEditing");
+    expect(mockAddComment).toHaveBeenCalledTimes(1);
+    expect(mockAddComment).toHaveBeenCalledWith("¡Qué lindo! 🐶");
+    await act(async () => resolve({}));
+  });
 });

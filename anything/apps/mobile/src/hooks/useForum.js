@@ -107,6 +107,8 @@ export function useForumVote() {
       qc.invalidateQueries({ queryKey: ["forum-threads"] });
       qc.invalidateQueries({ queryKey: ["forum-thread"] });
     },
+    // A refused/failed vote used to do nothing at all (F-10): the arrow simply didn't change.
+    onError: (e) => alertError(e, "appAlerts.couldNotVote"),
   });
 }
 
