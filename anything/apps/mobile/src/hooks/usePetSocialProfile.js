@@ -107,9 +107,15 @@ export function useToggleFollow(petId) {
       }
     },
     onSettled: () => {
-      queryClient.invalidateQueries({ queryKey: ["petProfile", petId] });
+      // Whole prefix: the followed dog's entries AND the viewer's own profile (its "following" count). Ids from route
+      // params are strings while the active pet's id is a number, so an exact [petId] key can miss an entry.
+      queryClient.invalidateQueries({ queryKey: ["petProfile"] });
       // Following decides whose streak the viewer sees.
       queryClient.invalidateQueries({ queryKey: friendStreaksKey });
+      // Same refreshes as a follow from the Followers / Following list (app/follows.jsx): the feed is
+      // following-first, and those lists carry the viewer's is_following flag.
+      queryClient.invalidateQueries({ queryKey: ["posts", "feed"] });
+      queryClient.invalidateQueries({ queryKey: ["follows"] });
     },
   });
 }

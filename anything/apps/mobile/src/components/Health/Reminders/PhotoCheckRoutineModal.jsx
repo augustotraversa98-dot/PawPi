@@ -572,6 +572,7 @@ export default function PhotoCheckRoutineModal({
             >
               <Text
                 style={{
+                  flexShrink: 1,
                   fontSize: 15,
                   fontWeight: "600",
                   color: C.warmBrown,
@@ -600,6 +601,7 @@ export default function PhotoCheckRoutineModal({
             >
               <Text
                 style={{
+                  flexShrink: 1,
                   fontSize: 15,
                   fontWeight: "600",
                   color: C.warmBrown,
@@ -767,6 +769,7 @@ export default function PhotoCheckRoutineModal({
                     >
                       <Text
                         style={{
+                          flexShrink: 1,
                           fontSize: 13,
                           fontWeight: "600",
                           color: C.warmBrown,
@@ -797,6 +800,7 @@ export default function PhotoCheckRoutineModal({
                     >
                       <Text
                         style={{
+                          flexShrink: 1,
                           fontSize: 13,
                           fontWeight: "600",
                           color: C.warmBrown,

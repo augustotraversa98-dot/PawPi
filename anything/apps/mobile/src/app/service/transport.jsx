@@ -385,7 +385,7 @@ export default function TransportScreen() {
             />
 
             <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginTop: SPACING.md }}>
-              <Text style={[TYPE.body, { color: COLORS.warmBrown, fontWeight: "700" }]}>{tr("transport.carrierNeeded")}</Text>
+              <Text style={[TYPE.body, { flexShrink: 1, color: COLORS.warmBrown, fontWeight: "700" }]}>{tr("transport.carrierNeeded")}</Text>
               <Switch testID="carrier" value={carrier} onValueChange={setCarrier} />
             </View>
 
@@ -441,7 +441,7 @@ export default function TransportScreen() {
               style={{ padding: SPACING.lg - 2, marginBottom: SPACING.sm }}
             >
               <View style={{ flexDirection: "row", justifyContent: "space-between" }}>
-                <Text style={[TYPE.headline, { fontWeight: "800", color: COLORS.warmBrown }]}>
+                <Text style={[TYPE.headline, { flex: 1, marginRight: SPACING.sm, fontWeight: "800", color: COLORS.warmBrown }]}>
                   {t.provider_name || tr("transport.provider")}
                 </Text>
                 <Text style={[TYPE.headline, { fontWeight: "800", color: COLORS.coral }]}>
@@ -511,7 +511,7 @@ export default function TransportScreen() {
                     style={{ flexDirection: "row", alignItems: "center", gap: 6 }}
                   >
                     <CalendarDays size={16} color={COLORS.sageDark} />
-                    <Text style={[TYPE.body, { color: COLORS.sageDark, fontWeight: "700" }]}>
+                    <Text style={[TYPE.body, { flexShrink: 1, color: COLORS.sageDark, fontWeight: "700" }]}>
                       {t.calendar_event_id ? tr("calendar.added") : tr("calendar.addToCalendar")}
                     </Text>
                   </PressableScale>

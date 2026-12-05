@@ -370,15 +370,17 @@ export default function VetAppointmentRoutineModal({
       return;
     }
 
+    // Trimmed: a clinic or note of only spaces was saved and shown as an empty line.
+    const text = (value) => String(value ?? "").trim() || null;
     const appointmentData = {
       petId: currentPet.id,
-      title: formData.title,
+      title: formData.title.trim(),
       appointmentDate: formData.appointmentDate,
       appointmentTime: formData.appointmentTime,
-      clinic: formData.clinic || null,
-      veterinarian: formData.veterinarian || null,
-      reasonForVisit: formData.reasonForVisit || null,
-      notes: formData.notes || null,
+      clinic: text(formData.clinic),
+      veterinarian: text(formData.veterinarian),
+      reasonForVisit: text(formData.reasonForVisit),
+      notes: text(formData.notes),
       reminderEnabled: formData.reminderEnabled,
       timeSensitive: formData.timeSensitive,
       reminderTiming: formData.reminderTiming,
@@ -854,6 +856,7 @@ export default function VetAppointmentRoutineModal({
                 >
                   <Text
                     style={{
+                      flexShrink: 1,
                       fontSize: 14,
                       fontWeight: "600",
                       color: C.warmBrown,
@@ -883,6 +886,7 @@ export default function VetAppointmentRoutineModal({
                 >
                   <Text
                     style={{
+                      flexShrink: 1,
                       fontSize: 14,
                       fontWeight: "600",
                       color: C.warmBrown,
@@ -911,6 +915,7 @@ export default function VetAppointmentRoutineModal({
                 >
                   <Text
                     style={{
+                      flexShrink: 1,
                       fontSize: 14,
                       fontWeight: "600",
                       color: C.warmBrown,

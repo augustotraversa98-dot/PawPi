@@ -350,7 +350,7 @@ export default function BusinessBookings() {
             }}
           >
             <Globe size={16} color={COLORS.sageDark} />
-            <Text style={[TYPE.footnote, { color: COLORS.mutedBrown }]}>
+            <Text style={[TYPE.footnote, { flexShrink: 1, color: COLORS.mutedBrown }]}>
               {t("business.bookings.manageOnWeb")}
             </Text>
           </View>

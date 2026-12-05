@@ -110,6 +110,7 @@ function Row({ primary, secondary, badge, onPress }) {
       {badge ? (
         <Text
           style={{
+            flexShrink: 1,
             fontSize: 12,
             fontWeight: "700",
             color: COLORS.terracotta,

@@ -96,7 +96,7 @@ function ProgressNotice({ status, onRetry, style }) {
         ]}
       >
         <ActivityIndicator size="small" color={C.coral} />
-        <Text style={{ fontSize: 13, color: C.mutedBrown }}>
+        <Text style={{ flexShrink: 1, fontSize: 13, color: C.mutedBrown }}>
           {t("screensUi.training.loadingProgress")}
         </Text>
       </View>
@@ -216,7 +216,7 @@ function TrainingScreenContent() {
         }}
       >
         <View style={{ flexDirection: "row", alignItems: "center", marginBottom: 10 }}>
-          <Text style={{ fontSize: 26, marginRight: 10 }}>{program.emoji}</Text>
+          <Text style={{ flexShrink: 1, fontSize: 26, marginRight: 10 }}>{program.emoji}</Text>
           <View style={{ flex: 1 }}>
             <Text style={{ fontSize: 18, fontWeight: "800", color: C.warmBrown }}>
               {programTitle(t, program)}
@@ -553,7 +553,7 @@ function TrainingScreenContent() {
                           </Text>
                           <View style={{ flexDirection: "row", alignItems: "center", gap: 5, marginTop: 3 }}>
                             <Clock size={12} color={C.mutedBrown} />
-                            <Text style={{ fontSize: 12, color: C.mutedBrown }}>
+                            <Text style={{ flexShrink: 1, fontSize: 12, color: C.mutedBrown }}>
                               {t("screensUi.training.sessionMeta", {
                                 minutes: session.durationMin,
                                 difficulty: difficultyLabel(t, session.difficulty),

@@ -178,7 +178,7 @@ export default function RxFulfillmentScreen() {
                 style={{ backgroundColor: COLORS.card, borderRadius: 14, padding: 14, marginBottom: 8, borderWidth: 1, borderColor: COLORS.peach }}
               >
                 <View style={{ flexDirection: "row", justifyContent: "space-between" }}>
-                  <Text style={{ fontWeight: "800", color: COLORS.warmBrown }}>
+                  <Text style={{ flex: 1, marginRight: 8, fontWeight: "800", color: COLORS.warmBrown }}>
                     {o.provider_name || t("rxf.pharmacy")}
                   </Text>
                   <Text style={{ fontWeight: "800", color: COLORS.coral }}>
@@ -242,7 +242,7 @@ export default function RxFulfillmentScreen() {
                 }}
               >
                 <Pill size={16} color={COLORS.coral} />
-                <Text style={{ fontWeight: "700", color: COLORS.warmBrown }}>
+                <Text style={{ flexShrink: 1, fontWeight: "700", color: COLORS.warmBrown }}>
                   {p.name}
                 </Text>
               </TouchableOpacity>
@@ -320,7 +320,7 @@ function MethodChip({ Icon, label, selected, onPress, testID }) {
       }}
     >
       <Icon size={16} color={selected ? "#fff" : COLORS.mutedBrown} />
-      <Text style={{ fontWeight: "700", color: selected ? "#fff" : COLORS.warmBrown }}>
+      <Text style={{ flexShrink: 1, fontWeight: "700", color: selected ? "#fff" : COLORS.warmBrown }}>
         {label}
       </Text>
     </TouchableOpacity>

@@ -214,7 +214,7 @@ function ProviderCard({ provider, onPress }) {
               <Text
                 style={[
                   TYPE.footnote,
-                  { fontWeight: "700", color: COLORS.coral },
+                  { flexShrink: 1, fontWeight: "700", color: COLORS.coral },
                 ]}
               >
                 {providerTypeLabel(t, provider.provider_type)}

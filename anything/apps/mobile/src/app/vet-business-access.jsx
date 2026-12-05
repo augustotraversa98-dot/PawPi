@@ -928,7 +928,7 @@ function SuccessState({ heading, body, providerName }) {
           opacity: WEB_DASHBOARD_URL ? 1 : 0.6,
         }}
       >
-        <Text style={{ fontSize: 17, fontWeight: "800", color: "#FFF" }}>
+        <Text style={{ flexShrink: 1, fontSize: 17, fontWeight: "800", color: "#FFF" }}>
           {t("vetBusinessAccess.openWebDashboard")}
         </Text>
         <ExternalLink size={18} color="#FFF" />
@@ -1019,7 +1019,7 @@ function PrimaryButton({ label, onPress, loading, icon }) {
       }}
     >
       {loading ? <ActivityIndicator color="#FFF" /> : icon}
-      <Text style={{ fontSize: 17, fontWeight: "800", color: "#FFF" }}>
+      <Text style={{ flexShrink: 1, fontSize: 17, fontWeight: "800", color: "#FFF" }}>
         {label}
       </Text>
     </TouchableOpacity>

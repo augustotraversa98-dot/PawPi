@@ -400,7 +400,7 @@ export default function ProviderPostScreen() {
                 </TouchableOpacity>
                 <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
                   <MessageCircle size={20} color={COLORS.mutedBrown} />
-                  <Text style={[TYPE.callout, { fontWeight: "700", color: COLORS.mutedBrown }]}>
+                  <Text style={[TYPE.callout, { flexShrink: 1, fontWeight: "700", color: COLORS.mutedBrown }]}>
                     {commentCount === 1
                       ? t("storefront.comments.countOne", { count: commentCount })
                       : t("storefront.comments.countOther", { count: commentCount })}
@@ -467,7 +467,7 @@ export default function ProviderPostScreen() {
                         marginBottom: 4,
                       }}
                     >
-                      <Text style={{ fontSize: 12, fontWeight: "800", color: COLORS.coral }}>
+                      <Text style={{ flexShrink: 1, fontSize: 12, fontWeight: "800", color: COLORS.coral }}>
                         {displayHandle ? `@${displayHandle}` : displayName}
                       </Text>
                       <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>

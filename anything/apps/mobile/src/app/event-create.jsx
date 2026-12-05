@@ -67,9 +67,10 @@ function EventCreateContent() {
 
   const submit = async () => {
     if (!canSubmit || create.isPending || submittingRef.current) return;
-    const seats = parseWholeNumber(capacity);
+    // An event with 0 spots could be published (the field took "0").
+    const seats = parseWholeNumber(capacity, { min: 1 });
     if (seats.invalid) {
-      Alert.alert(t("common.error"), t("common.wholeNumber"));
+      Alert.alert(t("common.error"), t("common.wholeNumberPositive"));
       return;
     }
     // The date picker stops at today, but today's date with an earlier hour was accepted and the

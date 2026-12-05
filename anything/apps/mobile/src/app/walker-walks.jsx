@@ -492,7 +492,7 @@ function BookingCard({ booking, onStart, busy, t }) {
         <View style={{ flex: 1 }}>
           <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
             <Text
-              style={{ fontSize: 16, fontWeight: "800", color: COLORS.warmBrown }}
+              style={{ flexShrink: 1, fontSize: 16, fontWeight: "800", color: COLORS.warmBrown }}
             >
               {booking.pet_name || t("walkerWalks.dog")}
             </Text>
@@ -588,7 +588,7 @@ function RequestCard({ request, onAccept, busy, t }) {
           </Text>
           <View style={{ flexDirection: "row", alignItems: "center", gap: 5, marginTop: 3 }}>
             <Clock size={12} color={COLORS.mutedBrown} />
-            <Text style={{ fontSize: 13, color: COLORS.mutedBrown }}>
+            <Text style={{ flexShrink: 1, fontSize: 13, color: COLORS.mutedBrown }}>
               {request.owner_name ? `${request.owner_name} · ` : ""}
               {whenLabel}
               {request.distance_km != null

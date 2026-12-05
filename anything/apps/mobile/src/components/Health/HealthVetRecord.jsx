@@ -212,6 +212,10 @@ export default function HealthVetRecord() {
       return response.json();
     },
     enabled: !!currentPet?.id,
+    // The counts come from 11 tables, several written OUTSIDE this screen (photo checks and medical-care logs from
+    // Today/Track, appointments from Routines / Smart Entry, vaccines from Track's Medications): re-read on every
+    // opening of the Vet record instead of showing up-to-5-minute-old badges.
+    refetchOnMount: "always",
   });
 
   const historyOpen = expandedSections.history;
@@ -432,6 +436,10 @@ export default function HealthVetRecord() {
     });
     queryClient.invalidateQueries({
       queryKey: ["vet-record-summary", currentPet?.id],
+    });
+    // The notifications bell lists recent vet-authored notes (useRecentVetNotes): a deleted one must leave it.
+    queryClient.invalidateQueries({
+      queryKey: ["recent-vet-notes", currentPet?.id],
     });
   }, [queryClient, currentPet?.id]);
 
@@ -1405,6 +1413,7 @@ export default function HealthVetRecord() {
                         {condition.diagnosed_date && (
                           <Text
                             style={{
+                              flexShrink: 1,
                               fontSize: 11,
                               color: COLORS.mutedBrown,
                             }}
@@ -1508,7 +1517,7 @@ export default function HealthVetRecord() {
             >
               <Plus size={18} color={COLORS.coral} />
               <Text
-                style={{ color: COLORS.coral, fontWeight: "700", fontSize: 14 }}
+                style={{ flexShrink: 1, color: COLORS.coral, fontWeight: "700", fontSize: 14 }}
               >
                 {t("health.vetRecord.addToHistory")}
               </Text>
@@ -1946,7 +1955,7 @@ export default function HealthVetRecord() {
           }}
         >
           <Camera size={18} color={COLORS.coral} />
-          <Text style={[TYPE.callout, { fontWeight: "800", color: COLORS.coral }]}>
+          <Text style={[TYPE.callout, { flexShrink: 1, fontWeight: "800", color: COLORS.coral }]}>
             {t("health.vetRecord.scanUpload")}
           </Text>
         </PressableScale>
@@ -1968,7 +1977,7 @@ export default function HealthVetRecord() {
           }}
         >
           <Heart size={18} color="#FFFFFF" />
-          <Text style={[TYPE.callout, { fontWeight: "800", color: "#FFFFFF" }]}>
+          <Text style={[TYPE.callout, { flexShrink: 1, fontWeight: "800", color: "#FFFFFF" }]}>
             {t("health.vetRecord.emergencyCard")}
           </Text>
         </PressableScale>
@@ -2342,6 +2351,7 @@ export default function HealthVetRecord() {
                   <Edit size={16} color={COLORS.terracotta} />
                   <Text
                     style={{
+                      flexShrink: 1,
                       fontSize: 13,
                       fontWeight: "700",
                       color: COLORS.terracotta,
@@ -2697,6 +2707,7 @@ export default function HealthVetRecord() {
             >
               <Text
                 style={{
+                  flexShrink: 1,
                   fontSize: 20,
                   fontWeight: "800",
                   color: COLORS.warmBrown,

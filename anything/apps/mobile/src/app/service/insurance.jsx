@@ -27,6 +27,7 @@ import { breedLabel } from "@/data/dogBreeds";
 import { useDiscoverProviders } from "@/hooks/useProviders";
 import { useInsurancePlans, useSubmitInsuranceLead } from "@/hooks/useInsurance";
 import { friendlyErrorMessage } from "@/utils/appAlert";
+import { isEmailLike } from "@/utils/email";
 import { getDisplayAgeParts } from "@/utils/petAge";
 import { formatMoney } from "@/utils/money";
 
@@ -69,6 +70,15 @@ export default function InsuranceScreen() {
 
   const sendQuote = async () => {
     if (!quotePlan || !insurer) return;
+    // The insurer answers by email or phone: a request with neither (or a mistyped email) could never be answered.
+    if (email.trim() && !isEmailLike(email)) {
+      Alert.alert(t("common.error"), t("common.invalidEmail"));
+      return;
+    }
+    if (!email.trim() && !phone.trim()) {
+      Alert.alert(t("common.error"), t("insurance.contactNeeded"));
+      return;
+    }
     try {
       await submit.mutateAsync({
         provider_id: insurer.id,
@@ -184,7 +194,7 @@ export default function InsuranceScreen() {
                   style={{ padding: SPACING.md + 2, marginBottom: SPACING.sm }}
                 >
                   <View style={{ flexDirection: "row", justifyContent: "space-between" }}>
-                    <Text style={[TYPE.body, { fontWeight: "800", color: COLORS.warmBrown }]}>
+                    <Text style={[TYPE.body, { flex: 1, marginRight: SPACING.sm, fontWeight: "800", color: COLORS.warmBrown }]}>
                       {plan.name}{plan.tier ? ` · ${plan.tier}` : ""}
                     </Text>
                     <Text style={[TYPE.body, { fontWeight: "800", color: COLORS.coral }]}>{priceRange(plan, t)}</Text>
@@ -268,6 +278,7 @@ export default function InsuranceScreen() {
               placeholderTextColor={COLORS.mutedBrown}
               keyboardType="email-address"
               autoCapitalize="none"
+              autoCorrect={false}
               style={{ marginTop: SPACING.md, backgroundColor: COLORS.sand, borderRadius: RADIUS.sm, padding: SPACING.sm + 2, color: COLORS.warmBrown }}
             />
             <TextInput
@@ -276,6 +287,7 @@ export default function InsuranceScreen() {
               onChangeText={setPhone}
               placeholder={t("insurance.contactPhoneOptional")}
               placeholderTextColor={COLORS.mutedBrown}
+              keyboardType="phone-pad"
               style={{ marginTop: SPACING.sm, backgroundColor: COLORS.sand, borderRadius: RADIUS.sm, padding: SPACING.sm + 2, color: COLORS.warmBrown }}
             />
             <TextInput

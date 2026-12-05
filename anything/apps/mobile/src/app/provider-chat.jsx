@@ -148,7 +148,7 @@ export default function ProviderChatScreen() {
         >
           <ArrowLeft size={22} color={COLORS.warmBrown} />
         </PressableScale>
-        <Text style={[TYPE.headline, { color: COLORS.warmBrown }]}>
+        <Text style={[TYPE.headline, { flexShrink: 1, color: COLORS.warmBrown }]}>
           {title || providerName || t("servicesUi.shared.provider")}
         </Text>
       </GlassSurface>

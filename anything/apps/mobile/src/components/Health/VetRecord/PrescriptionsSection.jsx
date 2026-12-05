@@ -70,7 +70,7 @@ export function PrescriptionsSection({ petId }) {
     <View style={{ marginBottom: SPACING.lg }}>
       <View style={{ flexDirection: "row", alignItems: "center", gap: SPACING.sm, marginBottom: SPACING.sm }}>
         <Pill size={18} color={COLORS.coral} />
-        <Text style={[TYPE.headline, { fontWeight: "800", color: COLORS.warmBrown }]}>
+        <Text style={[TYPE.headline, { flexShrink: 1, fontWeight: "800", color: COLORS.warmBrown }]}>
           {t("health.prescriptions.title")}
         </Text>
       </View>
@@ -97,7 +97,7 @@ export function PrescriptionsSection({ petId }) {
               }}
             >
               <View style={{ flexDirection: "row", justifyContent: "space-between" }}>
-                <Text style={[TYPE.headline, { fontWeight: "800", color: COLORS.warmBrown }]}>
+                <Text style={[TYPE.headline, { flex: 1, marginRight: SPACING.sm, fontWeight: "800", color: COLORS.warmBrown }]}>
                   {rx.drug_name}
                   {rx.strength ? ` · ${rx.strength}` : ""}
                 </Text>

@@ -717,7 +717,7 @@ export default function ServicesDiscovery({
             <Text
               style={[
                 TYPE.footnote,
-                { fontWeight: "700", color: active ? "#fff" : COLORS.mutedBrown },
+                { flexShrink: 1, fontWeight: "700", color: active ? "#fff" : COLORS.mutedBrown },
               ]}
             >
               {label}
@@ -1430,7 +1430,7 @@ function CategoryPill({ testID, label, selected, onPress }) {
       <Text
         style={[
           TYPE.footnote,
-          { fontWeight: "700", color: selected ? COLORS.coral : COLORS.mutedBrown },
+          { flexShrink: 1, fontWeight: "700", color: selected ? COLORS.coral : COLORS.mutedBrown },
         ]}
       >
         {label}

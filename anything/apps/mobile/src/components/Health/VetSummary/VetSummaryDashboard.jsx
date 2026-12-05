@@ -98,7 +98,7 @@ export default function VetSummaryDashboard() {
           }}
         >
           <FileText color="#fff" size={20} style={{ marginRight: 8 }} />
-          <Text style={{ color: "#fff", fontSize: 16, fontWeight: "600" }}>{t("healthUi.vetSummaryDashboard.createVetSummary")}</Text>
+          <Text style={{ flexShrink: 1, color: "#fff", fontSize: 16, fontWeight: "600" }}>{t("healthUi.vetSummaryDashboard.createVetSummary")}</Text>
         </PressableScale>
       </View>
 

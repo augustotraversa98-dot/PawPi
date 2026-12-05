@@ -450,6 +450,7 @@ export default function PhotoCheckModal({ visible, onClose, onSave, onSelectArea
                 </View>
                 <Text
                   style={{
+                    flexShrink: 1,
                     fontSize: 16,
                     fontWeight: "700",
                     color: C.warmBrown,
@@ -539,6 +540,7 @@ export default function PhotoCheckModal({ visible, onClose, onSave, onSelectArea
                 <Check size={20} color="#FFF" />
                 <Text
                   style={{
+                    flexShrink: 1,
                     fontSize: 16,
                     fontWeight: "800",
                     color: "#FFF",

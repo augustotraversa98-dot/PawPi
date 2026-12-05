@@ -288,7 +288,7 @@ function BrowseTab({ onOpenListing }) {
       >
         <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
           <MapPin size={14} color={COLORS.mutedBrown} />
-          <Text style={[TYPE.subhead, { fontWeight: "800", color: COLORS.mutedBrown }]}>
+          <Text style={[TYPE.subhead, { flexShrink: 1, fontWeight: "800", color: COLORS.mutedBrown }]}>
             {nearest ? t("adoption.nearestFirst") : t("adoption.recentlyAdded")}
           </Text>
         </View>
@@ -309,7 +309,7 @@ function BrowseTab({ onOpenListing }) {
           }}
         >
           <SlidersHorizontal size={15} color={count > 0 ? COLORS.coral : COLORS.warmBrown} />
-          <Text style={[TYPE.subhead, { color: count > 0 ? COLORS.coral : COLORS.warmBrown }]}>
+          <Text style={[TYPE.subhead, { flexShrink: 1, color: count > 0 ? COLORS.coral : COLORS.warmBrown }]}>
             {count > 0 ? t("adoption.filtersCount", { count }) : t("adoption.filters")}
           </Text>
         </PressableScale>
@@ -608,7 +608,7 @@ function ApplicationCard({ app }) {
       {approved ? (
         <View style={{ flexDirection: "row", alignItems: "center", gap: 6, marginTop: SPACING.sm + 2 }}>
           <Check size={16} color="#3FA34D" />
-          <Text style={[TYPE.footnote, { color: "#3FA34D", fontWeight: "700" }]}>
+          <Text style={[TYPE.footnote, { flexShrink: 1, color: "#3FA34D", fontWeight: "700" }]}>
             {t("adoption.approvedNote")}
           </Text>
         </View>

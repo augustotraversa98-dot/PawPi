@@ -29,6 +29,7 @@ export default function ReminderSettings({
       >
         <Text
           style={{
+            flexShrink: 1,
             fontSize: 14,
             fontWeight: "600",
             color: C.warmBrown,
@@ -53,6 +54,7 @@ export default function ReminderSettings({
       >
         <Text
           style={{
+            flexShrink: 1,
             fontSize: 14,
             fontWeight: "600",
             color: C.warmBrown,

@@ -303,7 +303,7 @@ function DriverShareBar({ providerId, tripId, enRoute }) {
         ) : (
           <Navigation size={18} color="#FFF" />
         )}
-        <Text style={{ color: "#FFF", fontWeight: "800", fontSize: 15 }}>
+        <Text style={{ flexShrink: 1, color: "#FFF", fontWeight: "800", fontSize: 15 }}>
           {sharing ? t("transport.stopSharing") : t("transport.shareLive")}
         </Text>
       </TouchableOpacity>
@@ -376,7 +376,7 @@ function LiveDot({ label }) {
       <View
         style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: COLORS.coral }}
       />
-      <Text style={{ fontSize: 11, fontWeight: "800", color: COLORS.coral }}>
+      <Text style={{ flexShrink: 1, fontSize: 11, fontWeight: "800", color: COLORS.coral }}>
         {label}
       </Text>
     </View>

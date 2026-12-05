@@ -27,7 +27,7 @@ function ActionButton({ testID, icon: Icon, label, accessibilityLabel, onPress }
       }}
     >
       <Icon size={16} color={COLORS.cream} />
-      <Text style={[TYPE.subhead, { fontWeight: "800", color: COLORS.cream }]}>{label}</Text>
+      <Text style={[TYPE.subhead, { flexShrink: 1, fontWeight: "800", color: COLORS.cream }]}>{label}</Text>
     </TouchableOpacity>
   );
 }

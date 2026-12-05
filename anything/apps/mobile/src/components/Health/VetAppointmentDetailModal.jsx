@@ -422,6 +422,7 @@ export default function VetAppointmentDetailModal({
             <FileText size={18} color={COLORS.sage} />
             <Text
               style={{
+                flexShrink: 1,
                 fontSize: 15,
                 fontWeight: "700",
                 color: COLORS.warmBrown,

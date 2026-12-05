@@ -193,7 +193,7 @@ export default function PetSharingScreen() {
         <TouchableOpacity accessibilityLabel={t("common.back")} accessibilityRole="button" hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }} testID="sharing-back" onPress={() => goBackOr(router, "/(tabs)/more")} style={{ marginRight: 12 }}>
           <ArrowLeft size={22} color={C.warmBrown} />
         </TouchableOpacity>
-        <Text style={{ fontSize: 20, fontWeight: "800", color: C.warmBrown }}>
+        <Text style={{ flexShrink: 1, fontSize: 20, fontWeight: "800", color: C.warmBrown }}>
           {t("petSharing.screenTitle")}
         </Text>
       </View>
@@ -429,7 +429,7 @@ export default function PetSharingScreen() {
                       }}
                     >
                       <PawPrint size={14} color={C.coral} />
-                      <Text style={{ fontSize: 12, fontWeight: "700", color: C.coral }}>
+                      <Text style={{ flexShrink: 1, fontSize: 12, fontWeight: "700", color: C.coral }}>
                         {t("caregiverLog.logWalkCta")}
                       </Text>
                     </TouchableOpacity>

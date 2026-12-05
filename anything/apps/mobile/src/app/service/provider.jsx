@@ -801,7 +801,7 @@ export default function ProviderScreen() {
                 }}
               >
                 <Calendar size={18} color="#FFF" />
-                <Text style={[TYPE.headline, { color: "#FFF", fontWeight: "800" }]}>
+                <Text style={[TYPE.headline, { flexShrink: 1, color: "#FFF", fontWeight: "800" }]}>
                   {fromPrice != null && !showShop
                     ? t("providers.bookFromPrice", { price: formatPrice(fromPrice) })
                     : t("providers.book")}

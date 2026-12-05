@@ -78,7 +78,7 @@ export default function SnoozeModal({ visible, onClose, onSelect, reminder }) {
             >
               <Clock size={24} color={C.coral} />
               <Text
-                style={{ fontSize: 20, fontWeight: "800", color: C.warmBrown }}
+                style={{ flexShrink: 1, fontSize: 20, fontWeight: "800", color: C.warmBrown }}
               >
                 {t("routinesUi.snooze.snoozeReminder")}
               </Text>

@@ -114,7 +114,7 @@ export default function ClaimCTA({ providerId, claimStatus }) {
       >
         <Icon size={16} color={disabled ? COLORS.coral : "#FFF"} />
         <Text
-          style={[TYPE.body, { fontWeight: "800", color: disabled ? COLORS.coral : "#FFF" }]}
+          style={[TYPE.body, { flexShrink: 1, fontWeight: "800", color: disabled ? COLORS.coral : "#FFF" }]}
         >
           {label}
         </Text>
@@ -231,7 +231,7 @@ function ClaimModal({ visible, providerId, onClose }) {
                     <Text
                       style={[
                         TYPE.body,
-                        { fontWeight: "700", color: selected ? "#FFF" : COLORS.warmBrown },
+                        { flexShrink: 1, fontWeight: "700", color: selected ? "#FFF" : COLORS.warmBrown },
                       ]}
                     >
                       {m.label}

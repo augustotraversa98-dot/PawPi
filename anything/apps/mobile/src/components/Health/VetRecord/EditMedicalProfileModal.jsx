@@ -14,11 +14,13 @@ import { useTranslation } from "react-i18next";
 import { SPAY_NEUTER_OPTIONS, SPAY_NEUTER_KEYS, canonicalSpayNeuter } from "@/utils/healthText";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useQueryClient } from "@tanstack/react-query";
+import { lifeStageKey } from "@/hooks/useLifeStage";
 import KeyboardSafeFormModal from "@/components/KeyboardSafeFormModal";
 import DateField from "@/components/DateField";
 import BirthdayOrAgeField from "@/components/Pets/BirthdayOrAgeField";
 import AdoptionDateField from "@/components/Pets/AdoptionDateField";
 import { ageFormFromPet, estimateToSave, hasInvalidAge, petKeepsEstimates } from "@/utils/petAgeForm";
+import { isEmailLike } from "@/utils/email";
 import { COLORS, TYPE, RADIUS, SPACING, MATERIALS } from "@/constants/theme";
 import { PressableScale } from "@/components/ui";
 import { defaultWeightUnit } from "@/utils/weightUnit";
@@ -404,23 +406,22 @@ export default function EditMedicalProfileModal({
     );
   };
 
-  const validateEmail = (email) => {
-    if (!email) return true;
-    const re = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-    return re.test(email);
-  };
 
   const validateDate = (dateStr) => {
     if (!dateStr) return true;
     return parseDateValue(dateStr) !== null;
   };
 
+  // Text as sent: without surrounding spaces, so a field holding only spaces is sent empty.
+  const clean = (value) => String(value ?? "").trim();
+
   const handleSave = async () => {
     // A ref, not just `loading` state: two taps in the same frame both see loading=false.
     if (savingRef.current) return;
     const newErrors = {};
 
-    if (vetEmail && !validateEmail(vetEmail)) {
+    // A pasted address often ends with a space: it is trimmed, not refused.
+    if (clean(vetEmail) && !isEmailLike(vetEmail)) {
       newErrors.vetEmail = t("healthDataUi.editMedicalProfileModal.validEmail");
     }
 
@@ -473,7 +474,7 @@ export default function EditMedicalProfileModal({
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           petId,
-          breed,
+          breed: clean(breed),
           birthday: birthdayUnknown ? null : birthday || null,
           ...ageFields,
           adoptionDate: adoptionDate || null,
@@ -482,16 +483,17 @@ export default function EditMedicalProfileModal({
           weightUnit,
           spayedNeuteredStatus,
           spayedNeuteredDate: spayedNeuteredDate || null,
-          microchipId,
-          primaryVetName,
-          primaryClinicName,
-          vetPhone,
-          vetEmail,
-          emergencyContactName,
-          emergencyContactPhone,
-          insuranceProvider,
-          insurancePolicyNumber,
-          medicalNotes,
+          // Trimmed: a field holding only spaces was saved as is (the server keeps any non-empty text).
+          microchipId: clean(microchipId),
+          primaryVetName: clean(primaryVetName),
+          primaryClinicName: clean(primaryClinicName),
+          vetPhone: clean(vetPhone),
+          vetEmail: clean(vetEmail),
+          emergencyContactName: clean(emergencyContactName),
+          emergencyContactPhone: clean(emergencyContactPhone),
+          insuranceProvider: clean(insuranceProvider),
+          insurancePolicyNumber: clean(insurancePolicyNumber),
+          medicalNotes: clean(medicalNotes),
         }),
       });
 
@@ -513,6 +515,10 @@ export default function EditMedicalProfileModal({
       // too, same as WeightModal.jsx does after logging a weight there.
       await queryClient.invalidateQueries({ queryKey: ["health", "weight-logs"] });
       await queryClient.invalidateQueries({ queryKey: ["health", "timeline"] });
+      // Also derived from what was just saved: Today's weigh-in resolution (its own ["weight-logs", petId] read) and the
+      // life stage (birthday / age / weight, 5-min cache), which otherwise kept the old stage and ring goals.
+      queryClient.invalidateQueries({ queryKey: ["weight-logs", petId] });
+      queryClient.invalidateQueries({ queryKey: lifeStageKey(petId) });
 
       Alert.alert(t("editMedicalProfile.savedTitle"), t("editMedicalProfile.savedBody"));
       onSave?.();

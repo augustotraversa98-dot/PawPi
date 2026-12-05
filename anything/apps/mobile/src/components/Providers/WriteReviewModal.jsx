@@ -133,7 +133,7 @@ export default function WriteReviewModal({
     >
       {providerName ? (
         <Text
-          style={{ fontSize: 14, color: COLORS.mutedBrown, marginBottom: 16 }}
+          style={{ flexShrink: 1, fontSize: 14, color: COLORS.mutedBrown, marginBottom: 16 }}
         >
           {t("writeReview.prompt", { provider: providerName })}
         </Text>

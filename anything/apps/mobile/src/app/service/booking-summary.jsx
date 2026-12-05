@@ -415,7 +415,7 @@ export default function BookingSummaryScreen() {
                     }}
                   >
                     <ShieldCheck size={16} color="#FFF" />
-                    <Text style={[TYPE.subhead, { color: "#FFF", fontWeight: "800" }]}>
+                    <Text style={[TYPE.subhead, { flexShrink: 1, color: "#FFF", fontWeight: "800" }]}>
                       {t("bookingSummary.shareRecords")}
                     </Text>
                   </PressableScale>
@@ -468,7 +468,7 @@ export default function BookingSummaryScreen() {
                 paddingVertical: SPACING.md,
               }}
             >
-              <Text style={[TYPE.subhead, { fontWeight: "800", color: COLORS.coral }]}>
+              <Text style={[TYPE.subhead, { flexShrink: 1, fontWeight: "800", color: COLORS.coral }]}>
                 {t("bookingSummary.viewProvider")}
               </Text>
               <ChevronRight size={16} color={COLORS.coral} />

@@ -242,19 +242,26 @@ export default function FeedingRoutineModal({
   };
 
   const handleSave = () => {
+    // A name or note of only spaces became the reminder's title or text, so the notification read blank.
+    // Trimmed, an empty name falls back to "Meal" and an empty note to "Time for <meal>" (reminderGenerator).
+    const cleanMeals = meals.map((m) => ({
+      ...m,
+      name: typeof m.name === "string" ? m.name.trim() : m.name,
+      notes: typeof m.notes === "string" ? m.notes.trim() : m.notes,
+    }));
     const routine = {
       type: ROUTINE_TYPES.FEEDING,
       petId: editingRoutine?.petId ?? null,
       // Editing keeps the routine's current state: a PAUSED routine must not silently resume on save.
       isActive: editingRoutine?.isActive ?? true,
-      meals,
-      times: meals.map((m) => m.time),
+      meals: cleanMeals,
+      times: cleanMeals.map((m) => m.time),
       // For backward compatibility with old structure
       frequency: ROUTINE_FREQUENCY.CUSTOM, // Mark as custom since each meal has its own schedule
       days: [],
-      notificationEnabled: meals.some((m) => m.reminderEnabled),
-      timeSensitive: meals.some((m) => m.timeSensitive),
-      notes: meals
+      notificationEnabled: cleanMeals.some((m) => m.reminderEnabled),
+      timeSensitive: cleanMeals.some((m) => m.timeSensitive),
+      notes: cleanMeals
         .map((m) => m.notes)
         .filter(Boolean)
         .join("; "),
@@ -774,6 +781,7 @@ export default function FeedingRoutineModal({
                   >
                     <Text
                       style={{
+                        flexShrink: 1,
                         fontSize: 14,
                         fontWeight: "600",
                         color: C.warmBrown,
@@ -800,6 +808,7 @@ export default function FeedingRoutineModal({
                   >
                     <Text
                       style={{
+                        flexShrink: 1,
                         fontSize: 14,
                         fontWeight: "600",
                         color: C.warmBrown,
@@ -874,7 +883,7 @@ export default function FeedingRoutineModal({
       >
         <Plus size={18} color={C.mutedBrown} />
         <Text
-          style={{ fontSize: 15, fontWeight: "600", color: C.mutedBrown }}
+          style={{ flexShrink: 1, fontSize: 15, fontWeight: "600", color: C.mutedBrown }}
         >
           {t("routinesUi.feeding.addAnotherMeal")}
         </Text>

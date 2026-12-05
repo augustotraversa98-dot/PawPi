@@ -436,7 +436,7 @@ export default function MedicationModal({
       }}
     >
       <Plus size={20} color="#FFF" />
-      <Text style={{ fontSize: 15, fontWeight: "700", color: "#FFF" }}>{label}</Text>
+      <Text style={{ flexShrink: 1, fontSize: 15, fontWeight: "700", color: "#FFF" }}>{label}</Text>
     </TouchableOpacity>
   );
 

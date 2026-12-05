@@ -41,6 +41,7 @@ export default function SocialWalkSettings({ walk, onChange }) {
         <Users size={16} color={C.sage} style={{ marginRight: 6 }} />
         <Text
           style={{
+            flexShrink: 1,
             fontSize: 14,
             fontWeight: "700",
             color: C.warmBrown,
@@ -172,6 +173,7 @@ export default function SocialWalkSettings({ walk, onChange }) {
           <MapPin size={12} color={C.mutedBrown} style={{ marginRight: 4 }} />
           <Text
             style={{
+              flexShrink: 1,
               fontSize: 12,
               fontWeight: "600",
               color: C.mutedBrown,
@@ -222,6 +224,7 @@ export default function SocialWalkSettings({ walk, onChange }) {
           />
           <Text
             style={{
+              flexShrink: 1,
               fontSize: 12,
               fontWeight: "600",
               color: C.mutedBrown,

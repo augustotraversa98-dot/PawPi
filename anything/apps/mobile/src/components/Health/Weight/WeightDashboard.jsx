@@ -480,6 +480,7 @@ export default function WeightDashboard() {
                 >
                   <Text
                     style={{
+                      flexShrink: 1,
                       fontSize: 12,
                       fontWeight: "700",
                       color: C.mutedBrown,
@@ -545,6 +546,7 @@ export default function WeightDashboard() {
               >
                 <Text
                   style={{
+                    flexShrink: 1,
                     fontSize: 13,
                     fontWeight: "700",
                     color: C.warmBrown,
@@ -657,6 +659,7 @@ export default function WeightDashboard() {
               <Plus size={16} color="#FFF" />
               <Text
                 style={{
+                  flexShrink: 1,
                   fontSize: 13,
                   fontWeight: "700",
                   color: "#FFF",

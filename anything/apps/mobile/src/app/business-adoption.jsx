@@ -267,7 +267,7 @@ function ApplicationCard({ app, t, onApprove, onDecline, onUnderReview, onMessag
               }}
             >
               <Eye size={16} color={COLORS.warmBrown} />
-              <Text style={[TYPE.callout, { color: COLORS.warmBrown, fontWeight: "700" }]}>
+              <Text style={[TYPE.callout, { flexShrink: 1, color: COLORS.warmBrown, fontWeight: "700" }]}>
                 {t("business.adoption.underReview")}
               </Text>
             </PressableScale>

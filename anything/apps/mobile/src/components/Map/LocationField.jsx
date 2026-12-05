@@ -144,7 +144,7 @@ export default function LocationField({
               <X size={22} color={C.warmBrown} />
             </TouchableOpacity>
             <Text
-              style={{ fontSize: 16, fontWeight: "800", color: C.warmBrown }}
+              style={{ flexShrink: 1, fontSize: 16, fontWeight: "800", color: C.warmBrown }}
             >
               {label || t("map.setOnMap")}
             </Text>

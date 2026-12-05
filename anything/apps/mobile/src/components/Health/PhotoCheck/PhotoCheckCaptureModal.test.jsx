@@ -36,8 +36,9 @@ jest.mock("@/hooks/usePetProfile", () => ({
   useCurrentPet: () => mockPetState,
 }));
 
+const mockInvalidate = jest.fn();
 jest.mock("@tanstack/react-query", () => ({
-  useQueryClient: () => ({ invalidateQueries: jest.fn() }),
+  useQueryClient: () => ({ invalidateQueries: mockInvalidate }),
 }));
 jest.mock("@/hooks/useHealthReinforcement", () => ({
   invalidateHealthGraph: jest.fn(),
@@ -101,4 +102,17 @@ test("save is blocked with no current pet (never POSTs a rootless photo check)",
   await waitFor(() => expect(Alert.alert).toHaveBeenCalled());
   expect(fetchSpy).not.toHaveBeenCalled();
   expect(mockUploadFn).not.toHaveBeenCalled();
+});
+
+// R5-2: Health → Today resolves a due photo check against its own ["photo-checks", petId] read
+// (useTodayReminders) — a photo saved from Track must refresh it, or the reminder stays Overdue.
+test("a saved photo check refreshes Today's photo-check read for this pet", async () => {
+  mockInvalidate.mockClear();
+  const { getByText } = render(<PhotoCheckCaptureModal visible bodyArea="paws" onClose={jest.fn()} />);
+  fireEvent.press(getByText("Choose from Gallery"));
+  await waitFor(() => expect(getByText("Save Photo Check")).toBeTruthy());
+  fireEvent.press(getByText("Save Photo Check"));
+  await waitFor(() =>
+    expect(mockInvalidate).toHaveBeenCalledWith({ queryKey: ["photo-checks", 7] }),
+  );
 });

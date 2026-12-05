@@ -103,7 +103,7 @@ export function DailyShareButton({ petName, photoUri, locked, size = 20, color, 
           }}
         >
           <Share2 size={size} color="#FFF" />
-          <Text style={{ color: "#FFF", fontWeight: "800", fontSize: 14 }}>{label}</Text>
+          <Text style={{ flexShrink: 1, color: "#FFF", fontWeight: "800", fontSize: 14 }}>{label}</Text>
         </TouchableOpacity>
       ) : (
         <TouchableOpacity accessibilityRole="button" accessibilityLabel={t("common.share")} testID="daily-share" onPress={onPress} disabled={locked}>

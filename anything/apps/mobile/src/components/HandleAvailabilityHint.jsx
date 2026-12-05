@@ -23,7 +23,7 @@ export default function HandleAvailabilityHint({
     return (
       <View style={{ flexDirection: "row", alignItems: "center", gap: SPACING.xs, marginTop: SPACING.sm }}>
         <ActivityIndicator size="small" color={COLORS.mutedBrown} />
-        <Text testID={`${testIDPrefix}-checking`} style={[TYPE.callout, { color: COLORS.mutedBrown }]}>
+        <Text testID={`${testIDPrefix}-checking`} style={[TYPE.callout, { flexShrink: 1, color: COLORS.mutedBrown }]}>
           {t("onboarding.handleChecking")}
         </Text>
       </View>

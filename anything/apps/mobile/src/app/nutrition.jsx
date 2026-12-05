@@ -177,7 +177,7 @@ export default function NutritionScreen() {
         <>
         <View style={{ flexDirection: "row", alignItems: "center", gap: 8, marginBottom: 8 }}>
           <Utensils size={18} color={COLORS.coral} />
-          <Text style={{ fontSize: 16, fontWeight: "800", color: COLORS.warmBrown }}>
+          <Text style={{ flexShrink: 1, fontSize: 16, fontWeight: "800", color: COLORS.warmBrown }}>
             {existing ? t("nutrition.yourPlan") : t("nutrition.addPlan")}
           </Text>
         </View>

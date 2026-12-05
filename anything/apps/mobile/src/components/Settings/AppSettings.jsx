@@ -866,7 +866,10 @@ export default function AppSettings({ mode = "petOwner" }) {
           thumbColor="#FFF"
         />
       ) : (
-        <Text style={{ color: C.mutedBrown, fontSize: 13, fontWeight: "600" }}>
+        <Text
+          numberOfLines={2}
+          style={{ flexShrink: 1, maxWidth: "50%", textAlign: "right", color: C.mutedBrown, fontSize: 13, fontWeight: "600" }}
+        >
           {value}
         </Text>
       )}

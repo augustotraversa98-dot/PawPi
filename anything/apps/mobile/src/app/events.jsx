@@ -296,7 +296,7 @@ function EventsContent() {
                 </Text>
                 <View style={{ flexDirection: "row", alignItems: "center", gap: 6, marginTop: SPACING.xs }}>
                   <Users size={13} color={COLORS.mutedBrown} />
-                  <Text style={[TYPE.footnote, { color: COLORS.mutedBrown }]}>
+                  <Text style={[TYPE.footnote, { flexShrink: 1, color: COLORS.mutedBrown }]}>
                     {t("events.goingCount", { count: Number(e.attendee_count) || 0 })}
                     {e.host_username ? ` · ${t("events.by")} @${e.host_username}` : ""}
                   </Text>
@@ -332,7 +332,7 @@ function EventsContent() {
                       style={{ flexDirection: "row", alignItems: "center", gap: 6, minHeight: 44 }}
                     >
                       <CalendarDays size={15} color={COLORS.sageDark} />
-                      <Text style={[TYPE.subhead, { color: COLORS.sageDark, fontWeight: "700" }]}>
+                      <Text style={[TYPE.subhead, { flexShrink: 1, color: COLORS.sageDark, fontWeight: "700" }]}>
                         {e.my_calendar_event_id ? t("calendar.added") : t("calendar.addToCalendar")}
                       </Text>
                     </PressableScale>

@@ -277,7 +277,7 @@ function LogVisitModal({ booking, providerId, onClose, onLogged }) {
             backgroundColor: COLORS.card,
           }}
         >
-          <Text style={{ fontSize: 18, fontWeight: "800", color: COLORS.warmBrown }}>
+          <Text style={{ flexShrink: 1, fontSize: 18, fontWeight: "800", color: COLORS.warmBrown }}>
             {t("sitterVisits.logVisitTitle")}
           </Text>
           <TouchableOpacity accessibilityLabel={t("common.close")} accessibilityRole="button" hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }} onPress={requestClose}>

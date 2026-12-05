@@ -103,6 +103,7 @@ export default function SearchScreen() {
           </TouchableOpacity>
           <Text
             style={{
+              flexShrink: 1,
               fontSize: 18,
               fontWeight: "800",
               color: COLORS.warmBrown,
@@ -255,7 +256,7 @@ export default function SearchScreen() {
               }}
             >
               <Camera size={18} color="#FFF" />
-              <Text style={{ color: "#FFF", fontWeight: "800", fontSize: 15 }}>
+              <Text style={{ flexShrink: 1, color: "#FFF", fontWeight: "800", fontSize: 15 }}>
                 {t("search.lockedPromptCta")}
               </Text>
             </TouchableOpacity>
@@ -291,6 +292,7 @@ function SectionHeader({ Icon, color, label }) {
       <Icon size={14} color={color} />
       <Text
         style={{
+          flexShrink: 1,
           fontSize: 12,
           fontWeight: "800",
           color: COLORS.mutedBrown,
@@ -590,7 +592,7 @@ function Stat({ Icon, value }) {
   return (
     <View style={{ flexDirection: "row", alignItems: "center", gap: 4 }}>
       <Icon size={12} color={COLORS.coral} />
-      <Text style={{ fontSize: 12, fontWeight: "700", color: COLORS.mutedBrown }}>
+      <Text style={{ flexShrink: 1, fontSize: 12, fontWeight: "700", color: COLORS.mutedBrown }}>
         {value}
       </Text>
     </View>

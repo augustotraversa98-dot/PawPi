@@ -196,7 +196,7 @@ function GlanceRow({ testID, icon, label, value, detail, onPress, last }) {
           </Text>
         ) : null}
       </View>
-      <Text style={[TYPE.title2, { color: COLORS.warmBrown }]}>{value}</Text>
+      <Text style={[TYPE.title2, { flexShrink: 1, color: COLORS.warmBrown }]}>{value}</Text>
       {onPress ? <ChevronRight size={18} color={COLORS.mutedBrown} /> : null}
     </View>
   );
@@ -727,7 +727,7 @@ export default function BusinessHome() {
           ) : (
             <Camera size={22} color="#FFF" />
           )}
-          <Text style={[TYPE.headline, { color: "#FFF" }]}>
+          <Text style={[TYPE.headline, { flexShrink: 1, color: "#FFF" }]}>
             {posting ? t("business.home.posting") : t("business.home.postMoment")}
           </Text>
         </PressableScale>

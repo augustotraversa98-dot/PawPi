@@ -123,7 +123,7 @@ export default function CommunityScreen() {
                 alignItems: "center",
               }}
             >
-              <Text style={[TYPE.footnote, { color: COLORS.mutedBrown, fontWeight: "600" }]}>
+              <Text style={[TYPE.footnote, { flexShrink: 1, color: COLORS.mutedBrown, fontWeight: "600" }]}>
                 🐾 {thread.author_username || t("forum.someone")}
               </Text>
               <View style={{ flexDirection: "row", alignItems: "center", gap: 5 }}>

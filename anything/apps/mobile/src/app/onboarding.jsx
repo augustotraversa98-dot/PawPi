@@ -15,8 +15,8 @@ import { Image } from "expo-image";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useRouter } from "expo-router";
 import { defaultWeightUnit } from "@/utils/weightUnit";
-import { parseWeight } from "@/utils/decimal";
-import { hasInvalidAge } from "@/utils/petAgeForm";
+import { parseWeight, parseWholeNumber } from "@/utils/decimal";
+import { AGE_MAX_YEARS, hasInvalidAge } from "@/utils/petAgeForm";
 import { ChevronLeft, Check } from "lucide-react-native";
 import { useTranslation } from "react-i18next";
 import AsyncStorage from "@react-native-async-storage/async-storage";
@@ -170,8 +170,10 @@ function enteredWeight(formData) {
 // check passes and the profile checklist item completes. "" years + "" months
 // (birthday-only path) stays null and lets `birthday` satisfy the age signal.
 export function computeAgeYears(formData) {
-  if (formData.ageYears !== "") return parseInt(formData.ageYears, 10);
-  if (formData.ageMonths !== "") return 0;
+  // " " counts as blank (parseInt(" ") is NaN, sent as null).
+  const years = parseWholeNumber(formData.ageYears).value;
+  if (years !== undefined) return years;
+  if (parseWholeNumber(formData.ageMonths).value !== undefined) return 0;
   return null;
 }
 
@@ -195,7 +197,7 @@ export function ageFieldsForNewPet(formData) {
   return {
     birthday: null,
     age_years: computeAgeYears(formData),
-    age_months: formData.ageMonths ? parseInt(formData.ageMonths, 10) : null,
+    age_months: parseWholeNumber(formData.ageMonths).value ?? null,
   };
 }
 
@@ -765,7 +767,7 @@ function OnboardingScreen() {
         return t("onboarding.validation.breed");
       case 3:
         return hasInvalidAge({ ...formData, birthdayUnknown: true })
-          ? t("common.wholeNumber")
+          ? t("common.invalidAge", { max: AGE_MAX_YEARS })
           : t("onboarding.validation.age");
       case 4:
         return t("onboarding.validation.gender");
@@ -1127,6 +1129,7 @@ const StepHandle = ({
                     style={[
                       TYPE.callout,
                       {
+                        flexShrink: 1,
                         fontWeight: "600",
                         color: selected ? "#FFF" : COLORS.warmBrown,
                       },
@@ -1640,6 +1643,7 @@ const ReviewRow = ({ label, value, onEdit, multiline }) => {
         style={[
           TYPE.subhead,
           {
+            flexShrink: 1,
             fontWeight: "700",
             color: COLORS.mutedBrown,
             textTransform: "uppercase",
