@@ -24,6 +24,7 @@ import { useLogPoo } from "@/hooks/useHealthTracking";
 import { useUpload } from "@/utils/useUpload";
 import { useCurrentPet } from "@/hooks/usePetProfile";
 import { useTranslation } from "react-i18next";
+import { trackerOptionLabel } from "@/utils/trackerOptionLabel";
 import useCloseTimer from "@/hooks/useCloseTimer";
 import useFormBaseline from "@/hooks/useFormBaseline";
 import useDiscardGuard from "@/hooks/useDiscardGuard";
@@ -584,10 +585,9 @@ export default function PooTrackerModal({ visible, onClose }) {
                             fontSize: 13,
                             fontWeight: shape === s ? "700" : "600",
                             color: shape === s ? "#FFF" : C.warmBrown,
-                            textTransform: "capitalize",
                           }}
                         >
-                          {s}
+                          {trackerOptionLabel(t, "poo.consistencyOptions", s)}
                         </Text>
                       </TouchableOpacity>
                     ))}
@@ -629,10 +629,9 @@ export default function PooTrackerModal({ visible, onClose }) {
                               fontSize: 13,
                               fontWeight: color === c ? "700" : "600",
                               color: color === c ? "#FFF" : C.warmBrown,
-                              textTransform: "capitalize",
                             }}
                           >
-                            {c}
+                            {trackerOptionLabel(t, "poo.colorOptions", c)}
                           </Text>
                         </TouchableOpacity>
                       ),
@@ -797,10 +796,9 @@ export default function PooTrackerModal({ visible, onClose }) {
                             fontSize: 13,
                             fontWeight: effort === e ? "700" : "600",
                             color: effort === e ? "#FFF" : C.warmBrown,
-                            textTransform: "capitalize",
                           }}
                         >
-                          {e}
+                          {trackerOptionLabel(t, "poo.effortOptions", e)}
                         </Text>
                       </TouchableOpacity>
                     ))}

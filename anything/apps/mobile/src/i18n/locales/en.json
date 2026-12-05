@@ -3099,7 +3099,10 @@
         "small": "Small",
         "medium": "Medium",
         "large": "Large"
-      }
+      },
+      "consistencyOptions": { "hard": "Hard", "normal": "Normal", "soft": "Soft", "liquid": "Liquid" },
+      "colorOptions": { "brown": "Brown", "yellow": "Yellow", "green": "Green", "black": "Black", "red": "Red", "other": "Other" },
+      "effortOptions": { "none": "None", "mild": "Mild", "strong": "Strong" }
     },
     "pee": {
       "title": "Log Pee",
@@ -3127,6 +3130,8 @@
       "notesLabel": "Notes (optional)",
       "submit": "Log Pee Entry",
       "back": "← Back",
+      "volumeOptions": { "small": "Small", "normal": "Normal", "large": "Large" },
+      "colorOptions": { "pale": "Pale", "yellow": "Yellow", "dark": "Dark", "redPink": "Red / pink", "other": "Other" },
       "couldNotSaveNoPet": "Could not save. Please select a pet first.",
       "couldNotSave": "Could not save. Please try again."
     },
@@ -3159,6 +3164,10 @@
       "notesPlaceholder": "What else did you notice?",
       "submit": "Log Digestive Event",
       "back": "← Back",
+      "appearanceOptions": { "food": "Food", "foam": "Foam", "bileYellow": "Bile / yellow", "clearLiquid": "Clear liquid", "blood": "Blood", "other": "Other" },
+      "relationOptions": { "beforeMeal": "Before a meal", "afterMeal": "After a meal", "unknown": "Not sure" },
+      "appetiteOptions": { "normal": "Normal", "reduced": "Ate less", "refusedFood": "Refused food" },
+      "energyOptions": { "normal": "Normal", "low": "Low", "veryLow": "Very low" },
       "couldNotSaveNoPet": "Could not save. Please select a pet first.",
       "couldNotSave": "Could not save. Please try again.",
       "cameraPermRequired": "Camera permission is required to take photos.",

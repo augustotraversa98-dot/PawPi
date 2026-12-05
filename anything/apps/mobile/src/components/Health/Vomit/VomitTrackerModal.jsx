@@ -27,6 +27,7 @@ import { invalidateHealthGraph } from "@/hooks/useHealthReinforcement";
 import useUpload from "@/utils/useUpload";
 import PrivateImage from "@/components/ui/PrivateImage";
 import { useTranslation } from "react-i18next";
+import { trackerOptionLabel } from "@/utils/trackerOptionLabel";
 import useCloseTimer from "@/hooks/useCloseTimer";
 import useFormBaseline from "@/hooks/useFormBaseline";
 import useDiscardGuard from "@/hooks/useDiscardGuard";
@@ -334,7 +335,12 @@ export default function VomitTrackerModal({ visible, onClose }) {
             borderBottomColor: C.peach,
           }}
         >
-          <Text style={{ fontSize: 20, fontWeight: "800", color: C.warmBrown }}>
+          {/* The long Spanish title pushed the close button off the edge (QA night N-47): let it shrink and wrap. */}
+          <Text
+            testID="vomit-title"
+            numberOfLines={2}
+            style={{ flexShrink: 1, marginRight: 12, fontSize: 20, fontWeight: "800", color: C.warmBrown }}
+          >
             {t("trackers.vomit.title")}
           </Text>
           <TouchableOpacity accessibilityLabel={t("common.close")} accessibilityRole="button" hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
@@ -707,10 +713,9 @@ export default function VomitTrackerModal({ visible, onClose }) {
                           fontSize: 13,
                           fontWeight: appearance === a ? "700" : "600",
                           color: appearance === a ? "#FFF" : C.warmBrown,
-                          textTransform: "capitalize",
                         }}
                       >
-                        {a}
+                        {trackerOptionLabel(t, "vomit.appearanceOptions", a)}
                       </Text>
                     </TouchableOpacity>
                   ))}
@@ -751,10 +756,9 @@ export default function VomitTrackerModal({ visible, onClose }) {
                           fontSize: 12,
                           fontWeight: relationToFood === r ? "700" : "600",
                           color: relationToFood === r ? "#FFF" : C.warmBrown,
-                          textTransform: "capitalize",
                         }}
                       >
-                        {r}
+                        {trackerOptionLabel(t, "vomit.relationOptions", r)}
                       </Text>
                     </TouchableOpacity>
                   ))}
@@ -804,10 +808,9 @@ export default function VomitTrackerModal({ visible, onClose }) {
                           fontSize: 11,
                           fontWeight: appetiteAfter === a ? "700" : "600",
                           color: appetiteAfter === a ? "#FFF" : C.warmBrown,
-                          textTransform: "capitalize",
                         }}
                       >
-                        {a}
+                        {trackerOptionLabel(t, "vomit.appetiteOptions", a)}
                       </Text>
                     </TouchableOpacity>
                   ))}
@@ -861,10 +864,9 @@ export default function VomitTrackerModal({ visible, onClose }) {
                           fontSize: 13,
                           fontWeight: energy === e ? "700" : "600",
                           color: energy === e ? "#FFF" : C.warmBrown,
-                          textTransform: "capitalize",
                         }}
                       >
-                        {e}
+                        {trackerOptionLabel(t, "vomit.energyOptions", e)}
                       </Text>
                     </TouchableOpacity>
                   ))}

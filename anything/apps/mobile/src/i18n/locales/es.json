@@ -3099,7 +3099,10 @@
         "small": "Poca",
         "medium": "Media",
         "large": "Mucha"
-      }
+      },
+      "consistencyOptions": { "hard": "Dura", "normal": "Normal", "soft": "Blanda", "liquid": "Líquida" },
+      "colorOptions": { "brown": "Marrón", "yellow": "Amarilla", "green": "Verde", "black": "Negra", "red": "Roja", "other": "Otro" },
+      "effortOptions": { "none": "Ninguno", "mild": "Leve", "strong": "Mucho" }
     },
     "pee": {
       "title": "Registrar pipí",
@@ -3127,6 +3130,8 @@
       "notesLabel": "Notas (opcional)",
       "submit": "Registrar pipí",
       "back": "← Atrás",
+      "volumeOptions": { "small": "Poco", "normal": "Normal", "large": "Mucho" },
+      "colorOptions": { "pale": "Claro", "yellow": "Amarillo", "dark": "Oscuro", "redPink": "Rojo / rosado", "other": "Otro" },
       "couldNotSaveNoPet": "No se pudo guardar. Seleccioná una mascota primero.",
       "couldNotSave": "No se pudo guardar. Probá de nuevo."
     },
@@ -3159,6 +3164,10 @@
       "notesPlaceholder": "¿Qué más notaste?",
       "submit": "Registrar evento digestivo",
       "back": "← Atrás",
+      "appearanceOptions": { "food": "Comida", "foam": "Espuma", "bileYellow": "Bilis / amarillo", "clearLiquid": "Líquido transparente", "blood": "Sangre", "other": "Otro" },
+      "relationOptions": { "beforeMeal": "Antes de comer", "afterMeal": "Después de comer", "unknown": "No sé" },
+      "appetiteOptions": { "normal": "Normal", "reduced": "Comió menos", "refusedFood": "No quiso comer" },
+      "energyOptions": { "normal": "Normal", "low": "Baja", "veryLow": "Muy baja" },
       "couldNotSaveNoPet": "No se pudo guardar. Seleccioná una mascota primero.",
       "couldNotSave": "No se pudo guardar. Probá de nuevo.",
       "cameraPermRequired": "Se necesita permiso de cámara para sacar fotos.",
