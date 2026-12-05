@@ -17,6 +17,7 @@ import { useRouter } from "expo-router";
 import * as Location from "expo-location";
 import { openAppSettings } from "@/utils/permissionAlert";
 import { useTranslation } from "react-i18next";
+import { currentDateLocale } from "@/utils/localeDateTime";
 import BottomSheet, {
   BottomSheetScrollView,
   BottomSheetFlatList,
@@ -129,11 +130,17 @@ function SheetBackground({ style }) {
   );
 }
 
-function formatKm(km) {
+export function formatKm(km) {
   if (km == null) return null;
   const n = Number(km);
   if (!Number.isFinite(n)) return null;
-  return n < 10 ? n.toFixed(1) : String(Math.round(n));
+  // Decimal separator of the APP language ("2,5 km" in Spanish, "2.5 km" in English).
+  return n < 10
+    ? new Intl.NumberFormat(currentDateLocale(), {
+        minimumFractionDigits: 1,
+        maximumFractionDigits: 1,
+      }).format(n)
+    : String(Math.round(n));
 }
 
 // Coords come back as numeric — porsager surfaces them as strings, so coerce and validate before
