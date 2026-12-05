@@ -136,6 +136,7 @@ export default function StorefrontBrowse({
                 key={c ?? "__all"}
                 testID={`storefront-cat-${c ?? "all"}`}
                 onPress={() => setCategory(c)}
+                accessibilityRole="button"
                 accessibilityState={{ selected }}
                 style={{
                   paddingHorizontal: SPACING.md + 2,
@@ -205,6 +206,7 @@ function ProductGridCard({
     <PressableScale
       testID={`${idPrefix}-product-${product.id}`}
       onPress={onPress}
+      accessibilityRole="button"
       style={{ width, marginBottom: SPACING.md }}
     >
       <Card
@@ -242,8 +244,10 @@ function ProductGridCard({
           <PressableScale
             testID={`${idPrefix}-fav-${product.id}`}
             onPress={onToggleFavorite}
+            accessibilityRole="button"
+            accessibilityState={{ selected: !!isFavorite }}
             accessibilityLabel={t("storefront.favorite")}
-            hitSlop={8}
+            hitSlop={12}
             style={{
               position: "absolute",
               top: 6,

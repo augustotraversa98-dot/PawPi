@@ -76,6 +76,8 @@ export default function SocialWalkSettings({ walk, onChange }) {
         ].map((option) => (
           <TouchableOpacity
             key={option.value}
+            accessibilityRole="radio"
+            accessibilityState={{ selected: walk.visibility === option.value }}
             onPress={() => onChange("visibility", option.value)}
             style={{
               backgroundColor:
@@ -129,9 +131,14 @@ export default function SocialWalkSettings({ walk, onChange }) {
         {[2, 3, 4, 5, 6].map((num) => (
           <TouchableOpacity
             key={num}
+            accessibilityRole="radio"
+            accessibilityState={{ selected: walk.maxPets === num }}
+            accessibilityLabel={`${t("socialWalkSettings.maxPets")} ${num}`}
             onPress={() => onChange("maxPets", num)}
             style={{
               flex: 1,
+              minHeight: 44,
+              justifyContent: "center",
               paddingVertical: 10,
               borderRadius: 10,
               backgroundColor: walk.maxPets === num ? C.sage : C.card,
@@ -288,6 +295,7 @@ export default function SocialWalkSettings({ walk, onChange }) {
           </Text>
         </View>
         <Switch
+          accessibilityLabel={t("socialWalkSettings.approvalRequired")}
           value={walk.approvalRequired ?? true}
           onValueChange={(val) => onChange("approvalRequired", val)}
           trackColor={{ false: C.peach, true: C.sage + "60" }}

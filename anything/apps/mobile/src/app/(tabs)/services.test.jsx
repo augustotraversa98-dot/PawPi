@@ -168,3 +168,14 @@ test("is withheld until the tab is first opened, then mounts", () => {
   act(() => fake.focus());
   expect(screen.getByTestId("services-segments")).toBeTruthy();
 });
+
+test("G-12: the segments are 44dp tabs inside a tablist, with the selected state", async () => {
+  const { getByTestId } = render(<ServicesScreen />);
+  await waitFor(() => expect(getByTestId("discover-card-1")).toBeTruthy());
+  const { StyleSheet } = require("react-native");
+  expect(getByTestId("services-segments").props.accessibilityRole).toBe("tablist");
+  const seg = getByTestId("services-seg-discover");
+  expect(seg.props.accessibilityRole).toBe("tab");
+  expect(seg.props.accessibilityState).toEqual(expect.objectContaining({ selected: true }));
+  expect(StyleSheet.flatten(seg.props.style).minHeight).toBeGreaterThanOrEqual(44);
+});

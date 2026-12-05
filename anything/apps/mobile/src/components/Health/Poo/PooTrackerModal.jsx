@@ -24,7 +24,7 @@ import { useLogPoo } from "@/hooks/useHealthTracking";
 import { useUpload } from "@/utils/useUpload";
 import { useCurrentPet } from "@/hooks/usePetProfile";
 import { useTranslation } from "react-i18next";
-import { alertPermissionDenied } from "@/utils/permissionDeniedAlert";
+import { alertPermissionRefused as alertPermissionDenied } from "@/utils/permissionAlert";
 
 const C = {
   cream: COLORS.cream,

@@ -18,6 +18,7 @@ import {
   useOpenClaim,
 } from "@/hooks/useProviderClaims";
 import KeyboardAwareScrollView from "@/components/KeyboardAwareScrollView";
+import { usePageSheetTopInset, useSafeInsetsOrZero } from "@/hooks/useSheetInsets";
 
 // "¿Es tu negocio? Reclamalo" call-to-action shown on an UNCLAIMED provider
 // storefront (claim_status='unclaimed'). Renders nothing when the provider is
@@ -133,6 +134,10 @@ export default function ClaimCTA({ providerId, claimStatus }) {
 // the parent CTA re-renders as "Solicitud enviada" via the invalidated query.
 function ClaimModal({ visible, providerId, onClose }) {
   const { t } = useTranslation();
+  // G-10: on Android a pageSheet is a full-screen edge-to-edge window — keep the header below
+  // the status bar and the submit button above the navigation bar.
+  const sheetTop = usePageSheetTopInset();
+  const { bottom: bottomInset } = useSafeInsetsOrZero();
   const [method, setMethod] = useState(null); // 'phone' | 'email' | 'document' | null
   const [note, setNote] = useState("");
   const openClaim = useOpenClaim();
@@ -173,12 +178,14 @@ function ClaimModal({ visible, providerId, onClose }) {
     <Modal visible={visible} animationType="slide" presentationStyle="pageSheet" onRequestClose={onClose}>
       <View style={{ flex: 1, backgroundColor: COLORS.cream }}>
         <View
+          testID="claim-modal-header"
           style={{
             flexDirection: "row",
             alignItems: "center",
             justifyContent: "space-between",
             paddingHorizontal: SPACING.md,
             paddingVertical: SPACING.md,
+            paddingTop: SPACING.md + sheetTop,
             borderBottomWidth: 1,
             borderBottomColor: COLORS.peach,
           }}
@@ -190,7 +197,7 @@ function ClaimModal({ visible, providerId, onClose }) {
         </View>
         <KeyboardAwareScrollView
           inPageSheet
-          contentContainerStyle={{ padding: SPACING.md, gap: SPACING.lg }}
+          contentContainerStyle={{ padding: SPACING.md, paddingBottom: SPACING.xl + bottomInset, gap: SPACING.lg }}
           keyboardShouldPersistTaps="handled"
         >
           <Text style={[TYPE.body, { color: COLORS.warmBrown }]}>{t("claim.modalIntro")}</Text>

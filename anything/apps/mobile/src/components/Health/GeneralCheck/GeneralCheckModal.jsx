@@ -27,7 +27,7 @@ import {
   Sparkles,
 } from "lucide-react-native";
 import { useTranslation } from "react-i18next";
-import { alertPermissionDenied } from "@/utils/permissionDeniedAlert";
+import { alertPermissionRefused as alertPermissionDenied } from "@/utils/permissionAlert";
 import { CHECK_AREAS, CHANGE_OPTIONS, QUICK_SUGGESTION_COUNT } from "@/data/generalCheckData";
 import { useLogGeneralCheck } from "@/hooks/useHealthTracking";
 

@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { friendlyErrorMessage } from "@/utils/appAlert";
 import { Alert, Linking } from "react-native";
 import { useTranslation } from "react-i18next";
@@ -26,6 +26,9 @@ export function useStorefrontCart(shop, petId, { onComplete } = {}) {
   const [fulfillment, setFulfillment] = useState("pickup");
   const [address, setAddress] = useState(null); // { lat, lng, address }
   const [favorites, setFavorites] = useState(() => new Set());
+  // One checkout at a time: two taps on Pay in the same frame (before isPending re-renders the
+  // button disabled) would otherwise create two MercadoPago orders.
+  const paying = useRef(false);
 
   const canPay =
     fulfillment === "pickup" ||
@@ -65,6 +68,7 @@ export function useStorefrontCart(shop, petId, { onComplete } = {}) {
     });
 
   const doCheckout = async () => {
+    if (paying.current || checkout.isPending) return;
     if (!petId) {
       Alert.alert(t("storefront.addPetTitle"), t("storefront.addPetBody"));
       return;
@@ -72,6 +76,7 @@ export function useStorefrontCart(shop, petId, { onComplete } = {}) {
     if (cartLines.length === 0) return;
     // Delivery requires an address (the server re-validates); guard here too.
     if (fulfillment === "delivery" && !address?.address?.trim()) return;
+    paying.current = true;
     try {
       // P4b: fulfillment_type + shipping_address are ADDITIVE on the SAME payload — the
       // rail (mercadopago) and every existing field are unchanged. A pickup order sends
@@ -113,6 +118,8 @@ export function useStorefrontCart(shop, petId, { onComplete } = {}) {
         t("storefront.checkoutFailedTitle"),
         friendlyErrorMessage(e, "storefront.checkoutFailedBody"),
       );
+    } finally {
+      paying.current = false;
     }
   };
 

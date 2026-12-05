@@ -183,7 +183,9 @@ export default function PlaceReviewModal({
             testID={`place-star-${n}`}
             onPress={() => setRating(n)}
             disabled={submitting}
-            accessibilityLabel={`${n}`}
+            accessibilityRole="button"
+            accessibilityState={{ selected: n === rating, disabled: !!submitting }}
+            accessibilityLabel={t("writeReview.rateStars", { count: n })}
           >
             <Star
               size={36}

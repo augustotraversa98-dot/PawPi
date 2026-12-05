@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState, useCallback } from "react";
+import React, { useEffect, useMemo, useRef, useState, useCallback } from "react";
 import { trackFunnel } from "@/telemetry/track";
 import {
   View,
@@ -11,6 +11,8 @@ import {
   Alert,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { usePageSheetTopInset } from "@/hooks/useSheetInsets";
+import { goBackOr } from "@/utils/navigationBack";
 import { useRouter, useLocalSearchParams } from "expo-router";
 import { useTranslation } from "react-i18next";
 import {
@@ -109,6 +111,7 @@ function formatPrice(cents, currency) {
 // action bar + the capability→CTA logic below are unchanged from the pre-shell screen.
 export default function ProviderScreen() {
   const insets = useSafeAreaInsets();
+  const sheetTop = usePageSheetTopInset();
   const router = useRouter();
   const { t } = useTranslation();
   const { slug, capability } = useLocalSearchParams();
@@ -175,6 +178,7 @@ export default function ProviderScreen() {
   const [pickupQROpen, setPickupQROpen] = useState(false);
   const [bookingWithCredit, setBookingWithCredit] = useState(false);
   const buyWalkPackage = useBuyWalkPackage();
+  const buyingPackRef = useRef(false);
 
   // Schedule a walk against the prepaid pack (ticket B4): open the shared booking modal for the
   // walker capability, flagged pay-with-credit (no checkout — the credit is spent at pickup).
@@ -186,10 +190,13 @@ export default function ProviderScreen() {
   }, []);
   const handleBuyWalkPackage = useCallback(
     async (pkg) => {
+      // One checkout at a time (a same-frame double tap would open two payment orders).
+      if (buyingPackRef.current) return;
       if (!provider?.id || !petId) {
         Alert.alert(t("walkPackages.needPetTitle"), t("walkPackages.needPetBody"));
         return;
       }
+      buyingPackRef.current = true;
       try {
         const res = await buyWalkPackage.mutateAsync({
           petId,
@@ -201,6 +208,8 @@ export default function ProviderScreen() {
         if (url) Linking.openURL(url).catch(() => {});
       } catch (e) {
         Alert.alert(t("walkPackages.buyErrorTitle"), friendlyErrorMessage(e));
+      } finally {
+        buyingPackRef.current = false;
       }
     },
     [provider?.id, petId, buyWalkPackage, t],
@@ -515,12 +524,12 @@ export default function ProviderScreen() {
         }}
       >
         <PressableScale accessibilityLabel={t("common.back")} accessibilityRole="button" hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
-          onPress={() => router.back()}
+          onPress={() => goBackOr(router, "/(tabs)/services")}
           style={{ marginRight: SPACING.md }}
         >
           <ArrowLeft size={22} color={COLORS.warmBrown} />
         </PressableScale>
-        <Text style={[TYPE.title2, { color: COLORS.warmBrown }]}>
+        <Text style={[TYPE.title2, { color: COLORS.warmBrown, flex: 1 }]} numberOfLines={1}>
           {provider?.name || t("servicesUi.shared.provider")}
         </Text>
       </GlassSurface>
@@ -855,12 +864,15 @@ export default function ProviderScreen() {
               alignItems: "center",
               gap: SPACING.sm,
               padding: SPACING.lg,
+              paddingTop: SPACING.lg + sheetTop,
             }}
           >
             <PressableScale
               testID="storefront-detail-back"
               onPress={() => setDetailId(null)}
+              accessibilityRole="button"
               accessibilityLabel={t("common.back")}
+              hitSlop={12}
             >
               <ArrowLeft size={22} color={COLORS.warmBrown} />
             </PressableScale>

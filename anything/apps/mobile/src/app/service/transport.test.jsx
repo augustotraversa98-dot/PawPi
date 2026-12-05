@@ -10,7 +10,7 @@ let mockTrips;
 const mockDiscover = jest.fn(() => ({ data: mockProviders, isLoading: false, isError: false, refetch: jest.fn() }));
 const mockBook = jest.fn(() => Promise.resolve({ trip: { id: 1 } }));
 const mockCheckout = jest.fn(() => Promise.resolve({ checkoutUrl: "https://mp/checkout/xyz" }));
-const mockCancel = jest.fn();
+const mockCancel = jest.fn(() => Promise.resolve({}));
 const mockStartThread = jest.fn();
 const mockSetTripCal = jest.fn();
 const mockAddTransportToCalendar = jest.fn();
@@ -36,7 +36,7 @@ jest.mock("@/components/DateField", () => {
   return {
     __esModule: true,
     default: ({ onChange, testID }) => (
-      <TouchableOpacity testID={testID} onPress={() => onChange("2026-08-01")}>
+      <TouchableOpacity testID={testID} onPress={() => onChange("2099-08-01")}>
         <Text>date</Text>
       </TouchableOpacity>
     ),
@@ -62,7 +62,7 @@ jest.mock("@/hooks/useProviders", () => ({
 jest.mock("@/hooks/useTransport", () => ({
   useTransportTrips: () => ({ data: mockTrips }),
   useBookTransport: () => ({ mutateAsync: mockBook, isPending: false }),
-  useCancelTransport: () => ({ mutate: mockCancel }),
+  useCancelTransport: () => ({ mutateAsync: mockCancel, isPending: false }),
   useSetTripCalendarEvent: () => ({ mutate: mockSetTripCal }),
 }));
 
@@ -221,4 +221,64 @@ test("message opens a provider chat thread", () => {
     expect.objectContaining({ providerId: 100 }),
     expect.any(Object),
   );
+});
+
+// ── Night run 2 (R2-H): money + cancel + display hardening ──────────────────────────────
+
+test("a double tap on Pay starts ONE checkout (no second payment order)", async () => {
+  let resolveCheckout;
+  mockCheckout.mockImplementation(
+    () => new Promise((r) => { resolveCheckout = r; }),
+  );
+  mockTrips = [
+    { id: 7, provider_id: 100, provider_name: "X", pickup_address: "A", dropoff_address: "B", status: "confirmed", fare_amount: 15, paid: false },
+  ];
+  const { getByTestId } = render(<TransportScreen />);
+  fireEvent.press(getByTestId("pay-7"));
+  fireEvent.press(getByTestId("pay-7"));
+  await waitFor(() => expect(mockCheckout).toHaveBeenCalledTimes(1));
+  resolveCheckout({ checkoutUrl: "https://mp/checkout/xyz" });
+  await waitFor(() => expect(Linking.openURL).toHaveBeenCalledTimes(1));
+  expect(mockCheckout).toHaveBeenCalledTimes(1);
+});
+
+test("a failed cancel says so and keeps the calendar event", async () => {
+  mockCancel.mockRejectedValueOnce(new Error("Failed to cancel trip"));
+  mockTrips = [
+    {
+      id: 7, booking_id: 900, provider_id: 100, provider_name: "X",
+      pickup_address: "A", dropoff_address: "B", status: "confirmed",
+      calendar_event_id: "evt-1",
+    },
+  ];
+  const alerts = [];
+  jest.spyOn(Alert, "alert").mockImplementation((title, msg, buttons) => {
+    alerts.push(title);
+    buttons?.find((b) => b.style === "destructive")?.onPress();
+  });
+  const { getByTestId } = render(<TransportScreen />);
+  fireEvent.press(getByTestId("cancel-7"));
+  await waitFor(() => expect(alerts).toContain("Couldn't cancel the trip"));
+  expect(mockRemoveSurfaceEvent).not.toHaveBeenCalled();
+});
+
+test("each trip shows when it is (app-language date + 24h time), not just the addresses", () => {
+  mockTrips = [
+    {
+      id: 7, provider_id: 100, provider_name: "X", pickup_address: "A", dropoff_address: "B",
+      status: "requested", scheduled_at: "2099-08-01T21:30:00Z",
+    },
+  ];
+  const { getByTestId } = render(<TransportScreen />);
+  const when = getByTestId("trip-when-7").props.children;
+  expect(when).toMatch(/2099/);
+  expect(when).not.toMatch(/AM|PM/);
+});
+
+test("a trip with no scheduled time renders no empty date line", () => {
+  mockTrips = [
+    { id: 7, provider_id: 100, provider_name: "X", pickup_address: "A", dropoff_address: "B", status: "requested" },
+  ];
+  const { queryByTestId } = render(<TransportScreen />);
+  expect(queryByTestId("trip-when-7")).toBeNull();
 });

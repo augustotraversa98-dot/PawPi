@@ -38,7 +38,9 @@ export default function PastBookingsScreen() {
       >
         <PressableScale
           onPress={() => router.back()}
+          accessibilityRole="button"
           accessibilityLabel={t("common.back")}
+          hitSlop={12}
           style={{ marginRight: SPACING.md + 2 }}
         >
           <ArrowLeft size={22} color={COLORS.warmBrown} />
