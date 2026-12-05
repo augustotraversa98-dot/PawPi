@@ -48,7 +48,8 @@ export default function BusinessLayout() {
           />
         ),
         tabBarActiveTintColor: COLORS.coral,
-        tabBarInactiveTintColor: "#B5947F",
+        // Muted brand brown (the old off-palette #B5947F was ~2.8:1 on cream; this is ~5:1), as the pet-owner bar.
+        tabBarInactiveTintColor: COLORS.mutedBrown,
         tabBarItemStyle: { paddingVertical: 4 },
         tabBarLabelStyle: { fontSize: 11, fontWeight: "600", letterSpacing: 0.2 },
       }}

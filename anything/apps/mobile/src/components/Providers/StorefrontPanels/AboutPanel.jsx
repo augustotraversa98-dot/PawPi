@@ -1,6 +1,7 @@
 import React from "react";
 import { useTranslation } from "react-i18next";
-import { View, Text, Linking } from "react-native";
+import { View, Text } from "react-native";
+import { openExternalUrl } from "@/utils/openExternalUrl";
 import { Globe, Instagram, Facebook, Map } from "lucide-react-native";
 import { PressableScale } from "@/components/ui";
 import { COLORS } from "@/constants/colors";
@@ -77,7 +78,7 @@ function ProviderLinks({ provider }) {
       {links.map(({ url, label, Icon }) => (
         <PressableScale
           key={label}
-          onPress={() => Linking.openURL(url.trim())}
+          onPress={() => openExternalUrl(url, { instagram: label === "Instagram" })}
           accessibilityRole="link"
           accessibilityLabel={label}
           style={{

@@ -79,14 +79,14 @@ export default function ClaimCTA({ providerId, claimStatus }) {
     >
       <View style={{ flexDirection: "row", alignItems: "center", gap: SPACING.sm }}>
         <BadgeCheck size={20} color={COLORS.coral} />
-        <Text style={[TYPE.h4, { color: COLORS.brown, flex: 1 }]}>
+        <Text style={[TYPE.headline, { color: COLORS.warmBrown, flex: 1 }]}>
           {t("claim.headline")}
         </Text>
       </View>
       <Text
         style={[
           TYPE.body,
-          { color: COLORS.brown, opacity: 0.8, marginTop: SPACING.xs, marginBottom: SPACING.md },
+          { color: COLORS.warmBrown, opacity: 0.8, marginTop: SPACING.xs, marginBottom: SPACING.md },
         ]}
       >
         {t("claim.subhead")}
@@ -183,9 +183,9 @@ function ClaimModal({ visible, providerId, onClose }) {
             borderBottomColor: COLORS.peach,
           }}
         >
-          <Text style={[TYPE.h3, { color: COLORS.brown }]}>{t("claim.modalTitle")}</Text>
-          <PressableScale onPress={onClose} accessibilityLabel={t("common.close")}>
-            <X size={22} color={COLORS.brown} />
+          <Text style={[TYPE.title2, { color: COLORS.warmBrown, flex: 1 }]}>{t("claim.modalTitle")}</Text>
+          <PressableScale onPress={onClose} hitSlop={12} accessibilityRole="button" accessibilityLabel={t("common.close")}>
+            <X size={22} color={COLORS.warmBrown} />
           </PressableScale>
         </View>
         <KeyboardAwareScrollView
@@ -193,10 +193,10 @@ function ClaimModal({ visible, providerId, onClose }) {
           contentContainerStyle={{ padding: SPACING.md, gap: SPACING.lg }}
           keyboardShouldPersistTaps="handled"
         >
-          <Text style={[TYPE.body, { color: COLORS.brown }]}>{t("claim.modalIntro")}</Text>
+          <Text style={[TYPE.body, { color: COLORS.warmBrown }]}>{t("claim.modalIntro")}</Text>
 
           <View>
-            <Text style={[TYPE.h4, { color: COLORS.brown, marginBottom: SPACING.sm }]}>
+            <Text style={[TYPE.headline, { color: COLORS.warmBrown, marginBottom: SPACING.sm }]}>
               {t("claim.methodLabel")}
             </Text>
             <View style={{ flexDirection: "row", flexWrap: "wrap", gap: SPACING.sm }}>
@@ -224,7 +224,7 @@ function ClaimModal({ visible, providerId, onClose }) {
                     <Text
                       style={[
                         TYPE.body,
-                        { fontWeight: "700", color: selected ? "#FFF" : COLORS.brown },
+                        { fontWeight: "700", color: selected ? "#FFF" : COLORS.warmBrown },
                       ]}
                     >
                       {m.label}
@@ -236,14 +236,14 @@ function ClaimModal({ visible, providerId, onClose }) {
           </View>
 
           <View>
-            <Text style={[TYPE.h4, { color: COLORS.brown, marginBottom: SPACING.sm }]}>
+            <Text style={[TYPE.headline, { color: COLORS.warmBrown, marginBottom: SPACING.sm }]}>
               {t("claim.noteLabel")}
             </Text>
             <TextInput
               value={note}
               onChangeText={setNote}
               placeholder={t("claim.notePlaceholder")}
-              placeholderTextColor={COLORS.brown + "80"}
+              placeholderTextColor={COLORS.mutedBrown}
               multiline
               maxLength={500}
               style={{
@@ -254,7 +254,7 @@ function ClaimModal({ visible, providerId, onClose }) {
                 borderWidth: 1,
                 borderColor: COLORS.peach,
                 backgroundColor: COLORS.card,
-                color: COLORS.brown,
+                color: COLORS.warmBrown,
                 fontFamily: TYPE.body.fontFamily,
               }}
             />
@@ -287,7 +287,7 @@ function ClaimModal({ visible, providerId, onClose }) {
           <Text
             style={[
               TYPE.caption,
-              { color: COLORS.brown, opacity: 0.7, textAlign: "center" },
+              { color: COLORS.warmBrown, opacity: 0.7, textAlign: "center" },
             ]}
           >
             {t("claim.reviewNote")}
