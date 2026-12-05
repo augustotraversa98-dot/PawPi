@@ -12,6 +12,7 @@ import { Image } from "expo-image";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { ChevronLeft, Send, ImageIcon, User } from "lucide-react-native";
 import { useRouter, useLocalSearchParams } from "expo-router";
+import { goBackOr } from "@/utils/navigationBack";
 import { COLORS } from "@/constants/colors";
 import { TYPE, RADIUS, SPACING, MATERIALS, BLUR } from "@/constants/theme";
 import { PressableScale, GlassSurface } from "@/components/ui";
@@ -70,14 +71,18 @@ export default function ChatScreen() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [threadParam, otherUserId]);
   const threadId = threadParam || resolvedThreadId;
-  const resolvingThread = !threadId && !resolveFailed;
+  // A link with neither a thread nor a person has nothing to open: say so instead of spinning forever (R4-2-07).
+  const noConversation = !threadParam && !otherUserId;
+  const resolvingThread = !threadId && !resolveFailed && !noConversation;
   const otherName = params.otherName || t("common.petParent");
   const otherAvatar = params.otherAvatar;
 
   const [text, setText] = useState("");
   const scrollViewRef = useRef(null);
 
-  const { data: rawMessages, isLoading } = useDMMessages(threadId);
+  const { data: rawMessages, isLoading, isError: messagesFailed, refetch } = useDMMessages(threadId);
+  // A thread that cannot be read (someone else's, deleted, offline) is an error, not "say hello" (R4-2-07).
+  const loadFailed = messagesFailed && !rawMessages;
   const send = useSendDM(threadId);
   const markRead = useMarkDMRead();
   const [upload, { loading: uploading }] = useUpload();
@@ -134,7 +139,8 @@ export default function ChatScreen() {
         }}
       >
         <PressableScale
-          onPress={() => router.back()}
+          testID="chat-back"
+          onPress={() => goBackOr(router, "/messages")}
           accessibilityRole="button"
           accessibilityLabel={t("common.back")}
         >
@@ -175,7 +181,7 @@ export default function ChatScreen() {
         {/* Block the other participant (T4). Blocking stops messages both ways (T3). */}
         <ModerationMenu
           authorUserId={otherUserId ? Number(otherUserId) : null}
-          onBlocked={() => router.back()}
+          onBlocked={() => goBackOr(router, "/messages")}
         />
       </GlassSurface>
 
@@ -194,11 +200,22 @@ export default function ChatScreen() {
             <View style={{ alignItems: "center", paddingVertical: 40 }}>
               <ActivityIndicator color={COLORS.coral} />
             </View>
-          ) : resolveFailed ? (
-            <View style={{ alignItems: "center", paddingVertical: 40 }}>
+          ) : resolveFailed || noConversation || loadFailed ? (
+            <View testID="chat-load-error" style={{ alignItems: "center", paddingVertical: 40 }}>
               <Text style={[TYPE.subhead, { fontWeight: "500", color: COLORS.mutedBrown, textAlign: "center" }]}>
                 {t("common.somethingWrong")}
               </Text>
+              {loadFailed ? (
+                <PressableScale
+                  testID="chat-retry"
+                  onPress={() => refetch()}
+                  accessibilityRole="button"
+                  hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
+                  style={{ marginTop: SPACING.md, paddingVertical: SPACING.sm, paddingHorizontal: SPACING.lg }}
+                >
+                  <Text style={[TYPE.subhead, { fontWeight: "700", color: COLORS.coral }]}>{t("common.retry")}</Text>
+                </PressableScale>
+              ) : null}
             </View>
           ) : messages.length === 0 ? (
             <View style={{ alignItems: "center", paddingVertical: 40 }}>

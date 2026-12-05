@@ -15,8 +15,9 @@ let lastDetailId;
 jest.mock("react-i18next", () =>
   require("@/i18n/testMock").makeReactI18nextMock(),
 );
+const mockRouter = { back: jest.fn(), push: jest.fn(), replace: jest.fn(), canGoBack: jest.fn(() => true) };
 jest.mock("expo-router", () => ({
-  useRouter: () => ({ back: jest.fn(), push: jest.fn() }),
+  useRouter: () => mockRouter,
   useLocalSearchParams: () => mockParams,
 }));
 jest.mock("lucide-react-native", () => new Proxy({}, { get: () => () => null }));
@@ -203,4 +204,15 @@ describe("save toggle", () => {
     fireEvent.press(getByTestId("place-save"));
     expect(mockSave.mutate).not.toHaveBeenCalled();
   });
+});
+
+// R4-2-06: a place opened from a link (unknown id) still has a way out.
+test("an unknown place shows not-found and Back with no history opens Places", () => {
+  mockDetail = { data: undefined, isLoading: false, isError: true };
+  mockRouter.canGoBack.mockImplementation(() => false);
+  const { getByTestId, getByLabelText } = render(<PlaceScreen />);
+  expect(getByTestId("place-not-found")).toBeTruthy();
+  fireEvent.press(getByLabelText("Back"));
+  expect(mockRouter.replace).toHaveBeenCalledWith("/service/places");
+  mockRouter.canGoBack.mockImplementation(() => true);
 });

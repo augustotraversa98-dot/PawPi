@@ -28,6 +28,7 @@ import {
 import { Card, GlassSurface, PressableScale, PawMark } from "@/components/ui";
 import KeyboardAvoidingAnimatedView from "@/components/KeyboardAvoidingAnimatedView";
 import useKeyboardMetrics from "@/hooks/useKeyboardMetrics";
+import { goBackOr } from "@/utils/navigationBack";
 
 export default function ForumThreadScreen() {
   const { t } = useTranslation();
@@ -87,7 +88,7 @@ export default function ForumThreadScreen() {
       >
         <PressableScale accessibilityLabel={t("common.back")} accessibilityRole="button" hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
           testID="thread-back"
-          onPress={() => router.back()}
+          onPress={() => goBackOr(router, "/(tabs)/more/community")}
           style={{ marginRight: SPACING.md }}
         >
           <ArrowLeft size={22} color={COLORS.warmBrown} />
