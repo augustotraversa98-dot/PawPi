@@ -781,6 +781,7 @@ export default function FeedingRoutineModal({
                   >
                     <Text
                       style={{
+                        flexShrink: 1,
                         fontSize: 14,
                         fontWeight: "600",
                         color: C.warmBrown,
@@ -807,6 +808,7 @@ export default function FeedingRoutineModal({
                   >
                     <Text
                       style={{
+                        flexShrink: 1,
                         fontSize: 14,
                         fontWeight: "600",
                         color: C.warmBrown,
@@ -881,7 +883,7 @@ export default function FeedingRoutineModal({
       >
         <Plus size={18} color={C.mutedBrown} />
         <Text
-          style={{ fontSize: 15, fontWeight: "600", color: C.mutedBrown }}
+          style={{ flexShrink: 1, fontSize: 15, fontWeight: "600", color: C.mutedBrown }}
         >
           {t("routinesUi.feeding.addAnotherMeal")}
         </Text>

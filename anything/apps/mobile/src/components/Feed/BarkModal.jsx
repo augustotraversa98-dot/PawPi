@@ -280,6 +280,7 @@ export const BarkModal = memo(function BarkModal({
                     >
                       <Text
                         style={{
+                          flexShrink: 1,
                           fontSize: 12,
                           fontWeight: "800",
                           color: COLORS.coral,

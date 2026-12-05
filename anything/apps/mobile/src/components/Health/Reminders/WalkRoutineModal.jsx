@@ -418,6 +418,7 @@ export default function WalkRoutineModal({
               <Plus size={18} color={C.mutedBrown} />
               <Text
                 style={{
+                  flexShrink: 1,
                   fontSize: 15,
                   fontWeight: "600",
                   color: C.mutedBrown,
@@ -507,6 +508,7 @@ export default function WalkRoutineModal({
                         <Trash2 size={18} color={C.coral} />
                         <Text
                           style={{
+                            flexShrink: 1,
                             fontSize: 15,
                             fontWeight: "700",
                             color: C.coral,

@@ -57,7 +57,7 @@ export default function PickupScannerModal({ visible, onClose, onScanned, busy =
           >
             <X size={26} color="#FFF" />
           </PressableScale>
-          <Text style={[TYPE.title2, { color: "#FFF" }]}>
+          <Text style={[TYPE.title2, { flexShrink: 1, color: "#FFF" }]}>
             {tr("walkPickup.scanTitle", "Scan pickup code")}
           </Text>
         </View>

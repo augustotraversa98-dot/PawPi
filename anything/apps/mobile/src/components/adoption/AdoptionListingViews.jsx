@@ -171,7 +171,7 @@ export function DogProfileCard({ listing, onPress, grid = false }) {
               {money(listing.adoption_fee_cents, listing.currency, t)}
             </Text>
             <View style={{ flexDirection: "row", alignItems: "center", gap: 2 }}>
-              <Text style={[TYPE.footnote, { fontWeight: "700", color: COLORS.warmBrown }]}>{t("adoption.listing.seeMore")}</Text>
+              <Text style={[TYPE.footnote, { flexShrink: 1, fontWeight: "700", color: COLORS.warmBrown }]}>{t("adoption.listing.seeMore")}</Text>
               <ChevronRight size={16} color={COLORS.warmBrown} />
             </View>
           </View>
@@ -739,7 +739,7 @@ function SecondaryButton({ label, icon: Icon, onPress, disabled }) {
       }}
     >
       {Icon ? <Icon size={18} color={COLORS.coral} /> : null}
-      <Text style={[TYPE.body, { color: COLORS.coral, fontWeight: "800" }]}>{label}</Text>
+      <Text style={[TYPE.body, { flexShrink: 1, color: COLORS.coral, fontWeight: "800" }]}>{label}</Text>
     </PressableScale>
   );
 }

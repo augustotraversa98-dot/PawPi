@@ -593,7 +593,7 @@ export default function HealthToday() {
                 color={COLORS.coral}
                 style={{ marginRight: SPACING.sm }}
               />
-              <Text style={[TYPE.headline, { color: COLORS.coral }]}>
+              <Text style={[TYPE.headline, { flexShrink: 1, color: COLORS.coral }]}>
                 {t("health.todayView.overdue", { count: overdueReminders.length })}
               </Text>
             </View>
@@ -658,7 +658,7 @@ export default function HealthToday() {
                       }}
                     >
                       <ActionIcon size={16} color="#FFF" strokeWidth={2.5} />
-                      <Text style={[TYPE.callout, { fontWeight: "700", color: "#FFF" }]}>
+                      <Text style={[TYPE.callout, { flexShrink: 1, fontWeight: "700", color: "#FFF" }]}>
                         {action.label}
                       </Text>
                     </PressableScale>
@@ -712,7 +712,7 @@ export default function HealthToday() {
                 color={COLORS.terracotta}
                 style={{ marginRight: SPACING.sm }}
               />
-              <Text style={[TYPE.headline, { color: COLORS.terracotta }]}>
+              <Text style={[TYPE.headline, { flexShrink: 1, color: COLORS.terracotta }]}>
                 {t("health.todayView.snoozed", { count: snoozedReminders.length })}
               </Text>
             </View>
@@ -783,7 +783,7 @@ export default function HealthToday() {
                         }}
                       >
                         <ActionIcon size={16} color="#FFF" strokeWidth={2.5} />
-                        <Text style={[TYPE.callout, { fontWeight: "700", color: "#FFF" }]}>
+                        <Text style={[TYPE.callout, { flexShrink: 1, fontWeight: "700", color: "#FFF" }]}>
                           {action.label}
                         </Text>
                       </PressableScale>
@@ -921,7 +921,7 @@ export default function HealthToday() {
                 gap: SPACING.xs,
               }}
             >
-              <Text style={[TYPE.subhead, { color: COLORS.terracotta }]}>
+              <Text style={[TYPE.subhead, { flexShrink: 1, color: COLORS.terracotta }]}>
                 {t("health.todayView.manageRoutines")}
               </Text>
               <ChevronRight size={14} color={COLORS.terracotta} />
@@ -986,7 +986,7 @@ export default function HealthToday() {
                     }}
                   >
                     <ActionIcon size={16} color="#FFF" strokeWidth={2.5} />
-                    <Text style={[TYPE.callout, { fontWeight: "700", color: "#FFF" }]}>
+                    <Text style={[TYPE.callout, { flexShrink: 1, fontWeight: "700", color: "#FFF" }]}>
                       {action.label}
                     </Text>
                   </PressableScale>
@@ -1031,7 +1031,7 @@ export default function HealthToday() {
                 gap: SPACING.xs,
               }}
             >
-              <Text style={[TYPE.subhead, { color: COLORS.terracotta }]}>
+              <Text style={[TYPE.subhead, { flexShrink: 1, color: COLORS.terracotta }]}>
                 {t("health.todayView.manageRoutines")}
               </Text>
               <ChevronRight size={14} color={COLORS.terracotta} />

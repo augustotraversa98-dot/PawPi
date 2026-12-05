@@ -1043,7 +1043,7 @@ export default function NotificationsScreen() {
                         <Text
                           style={[
                             TYPE.footnote,
-                            { fontWeight: "700", color: "#FFF", marginRight: SPACING.xs },
+                            { flexShrink: 1, fontWeight: "700", color: "#FFF", marginRight: SPACING.xs },
                           ]}
                         >
                           {notif.actionLabel}

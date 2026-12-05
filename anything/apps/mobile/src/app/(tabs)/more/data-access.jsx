@@ -528,7 +528,7 @@ function EmptyRow({ icon: Icon, text }) {
       }}
     >
       <Icon size={18} color={COLORS.mutedBrown} />
-      <Text style={{ fontSize: 14, color: COLORS.mutedBrown }}>{text}</Text>
+      <Text style={{ flexShrink: 1, fontSize: 14, color: COLORS.mutedBrown }}>{text}</Text>
     </View>
   );
 }

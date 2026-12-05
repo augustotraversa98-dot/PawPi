@@ -224,7 +224,7 @@ function StayCard({ stay, petName }) {
           justifyContent: "space-between",
         }}
       >
-        <Text style={[TYPE.headline, { color: COLORS.warmBrown }]}>
+        <Text style={[TYPE.headline, { flexShrink: 1, color: COLORS.warmBrown }]}>
           {stay.provider_name || t("daycare.stay")}
         </Text>
         <StatusPill status={status} />
@@ -344,7 +344,7 @@ function VaccineStatus({ vax }) {
     <View style={{ marginTop: SPACING.sm }}>
       <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
         <AlertTriangle size={16} color={COLORS.coral} />
-        <Text style={[TYPE.footnote, { color: COLORS.coral, fontWeight: "700" }]}>
+        <Text style={[TYPE.footnote, { flexShrink: 1, color: COLORS.coral, fontWeight: "700" }]}>
           {t("daycare.missingVaccines")}
         </Text>
       </View>

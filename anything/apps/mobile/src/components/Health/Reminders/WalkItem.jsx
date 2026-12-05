@@ -180,6 +180,7 @@ export default function WalkItem({
                 <Edit3 size={14} color={C.mutedBrown} />
                 <Text
                   style={{
+                    flexShrink: 1,
                     fontSize: 14,
                     fontWeight: "700",
                     color: C.warmBrown,
@@ -441,6 +442,7 @@ export default function WalkItem({
               <CalendarIcon size={16} color={C.sage} />
               <Text
                 style={{
+                  flexShrink: 1,
                   fontSize: 14,
                   fontWeight: "700",
                   color: C.sage,
@@ -506,6 +508,7 @@ export default function WalkItem({
           >
             <Text
               style={{
+                flexShrink: 1,
                 fontSize: 14,
                 fontWeight: "600",
                 color: C.mutedBrown,

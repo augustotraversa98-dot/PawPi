@@ -535,6 +535,7 @@ export default function PhotoCheckCaptureModal({
               </View>
               <Text
                 style={{
+                  flexShrink: 1,
                   fontSize: 16,
                   fontWeight: "700",
                   color: C.warmBrown,
@@ -873,6 +874,7 @@ export default function PhotoCheckCaptureModal({
               )}
               <Text
                 style={{
+                  flexShrink: 1,
                   fontSize: 16,
                   fontWeight: "800",
                   color: "#FFF",

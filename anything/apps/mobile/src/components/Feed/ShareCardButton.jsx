@@ -85,7 +85,7 @@ export function ShareCardButton({ card, pet, label, disabled }) {
       >
         <Share2 size={18} color={disabled ? COLORS.mutedBrown : "#FFF"} />
         {label ? (
-          <Text style={{ color: disabled ? COLORS.mutedBrown : "#FFF", fontWeight: "800", fontSize: 14 }}>
+          <Text style={{ flexShrink: 1, color: disabled ? COLORS.mutedBrown : "#FFF", fontWeight: "800", fontSize: 14 }}>
             {label}
           </Text>
         ) : null}

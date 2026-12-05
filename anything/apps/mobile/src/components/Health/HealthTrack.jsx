@@ -373,7 +373,7 @@ export default function HealthTrack() {
                 marginBottom: SPACING.xs,
               }}
             >
-              <Text style={[TYPE.title2, { color: COLORS.warmBrown }]}>
+              <Text style={[TYPE.title2, { flexShrink: 1, color: COLORS.warmBrown }]}>
                 {t("health.trackScreen.chooserTitle")}
               </Text>
               <TouchableOpacity

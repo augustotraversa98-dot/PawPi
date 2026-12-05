@@ -1129,6 +1129,7 @@ const StepHandle = ({
                     style={[
                       TYPE.callout,
                       {
+                        flexShrink: 1,
                         fontWeight: "600",
                         color: selected ? "#FFF" : COLORS.warmBrown,
                       },
@@ -1642,6 +1643,7 @@ const ReviewRow = ({ label, value, onEdit, multiline }) => {
         style={[
           TYPE.subhead,
           {
+            flexShrink: 1,
             fontWeight: "700",
             color: COLORS.mutedBrown,
             textTransform: "uppercase",

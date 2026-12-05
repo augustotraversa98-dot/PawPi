@@ -94,7 +94,7 @@ function ProviderLinks({ provider }) {
           }}
         >
           <Icon size={15} color={COLORS.coral} />
-          <Text style={[TYPE.subhead, { fontWeight: "700", color: COLORS.warmBrown }]}>
+          <Text style={[TYPE.subhead, { flexShrink: 1, fontWeight: "700", color: COLORS.warmBrown }]}>
             {label}
           </Text>
         </PressableScale>

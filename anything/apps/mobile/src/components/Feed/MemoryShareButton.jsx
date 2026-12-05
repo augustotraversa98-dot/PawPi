@@ -87,7 +87,7 @@ export function MemoryShareButton({ card, label = "Share", petName }) {
         }}
       >
         <Share2 size={16} color="#FFF" />
-        <Text style={{ fontSize: 14, fontWeight: "800", color: "#FFF" }}>{label}</Text>
+        <Text style={{ flexShrink: 1, fontSize: 14, fontWeight: "800", color: "#FFF" }}>{label}</Text>
       </TouchableOpacity>
 
       {capturing && (

@@ -194,7 +194,7 @@ export default function InsuranceScreen() {
                   style={{ padding: SPACING.md + 2, marginBottom: SPACING.sm }}
                 >
                   <View style={{ flexDirection: "row", justifyContent: "space-between" }}>
-                    <Text style={[TYPE.body, { fontWeight: "800", color: COLORS.warmBrown }]}>
+                    <Text style={[TYPE.body, { flex: 1, marginRight: SPACING.sm, fontWeight: "800", color: COLORS.warmBrown }]}>
                       {plan.name}{plan.tier ? ` · ${plan.tier}` : ""}
                     </Text>
                     <Text style={[TYPE.body, { fontWeight: "800", color: COLORS.coral }]}>{priceRange(plan, t)}</Text>

@@ -370,6 +370,6 @@ const styles = {
     borderWidth: 1,
     borderColor: C.peach,
   },
-  prefLabel: { fontSize: 14, color: C.warmBrown, fontWeight: "600" },
+  prefLabel: { flexShrink: 1, marginRight: 12, fontSize: 14, color: C.warmBrown, fontWeight: "600" },
   prefHint: { fontSize: 12, color: C.mutedBrown, marginTop: 4 },
 };

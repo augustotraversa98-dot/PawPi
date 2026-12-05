@@ -91,6 +91,7 @@ export const BusinessPostCard = memo(function BusinessPostCard({ post, onPress }
             <Store size={12} color={COLORS.terracotta} />
             <Text
               style={{
+                flexShrink: 1,
                 fontSize: 10,
                 fontWeight: "800",
                 letterSpacing: 0.7,

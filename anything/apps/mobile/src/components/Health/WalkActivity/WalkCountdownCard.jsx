@@ -186,6 +186,7 @@ export default function WalkCountdownCard({ reminder, onComplete, onSnooze }) {
             <CalendarIcon size={12} color={C.sage} />
             <Text
               style={{
+                flexShrink: 1,
                 fontSize: 11,
                 fontWeight: "600",
                 color: C.sage,

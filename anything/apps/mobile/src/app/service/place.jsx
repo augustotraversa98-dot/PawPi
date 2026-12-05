@@ -296,7 +296,7 @@ export default function PlaceScreen() {
               }}
             >
               <Star size={18} color="#FFF" fill="#FFF" />
-              <Text style={[TYPE.headline, { color: "#FFF", fontWeight: "800" }]}>
+              <Text style={[TYPE.headline, { flexShrink: 1, color: "#FFF", fontWeight: "800" }]}>
                 {myReview ? t("placeReviews.editCta") : t("placeReviews.rateCta")}
               </Text>
             </PressableScale>

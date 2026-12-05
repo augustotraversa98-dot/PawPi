@@ -47,6 +47,7 @@ export const ProviderFeedCard = memo(function ProviderFeedCard({ provider, onPre
         <Store size={13} color={COLORS.sageDark} />
         <Text
           style={{
+            flexShrink: 1,
             fontSize: 10,
             fontWeight: "800",
             color: COLORS.sageDark,

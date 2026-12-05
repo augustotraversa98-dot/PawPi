@@ -359,6 +359,7 @@ export default function PreventiveCareRoutineModal({
         >
           <Text
             style={{
+              flexShrink: 1,
               fontSize: 15,
               fontWeight: "600",
               color: C.warmBrown,
@@ -382,6 +383,7 @@ export default function PreventiveCareRoutineModal({
         >
           <Text
             style={{
+              flexShrink: 1,
               fontSize: 15,
               fontWeight: "600",
               color: C.warmBrown,

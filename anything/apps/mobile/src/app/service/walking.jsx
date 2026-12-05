@@ -666,7 +666,7 @@ function RequestWalkModal({ provider, petName, onClose, onSubmit, busy, t }) {
         </View>
       )}
     >
-      <Text style={[TYPE.subhead, { color: COLORS.mutedBrown, marginBottom: SPACING.lg }]}>
+      <Text style={[TYPE.subhead, { flexShrink: 1, color: COLORS.mutedBrown, marginBottom: SPACING.lg }]}>
         {t("walkRequests.modalSubtitle", {
           walker: provider?.name ?? "",
           pet: petName ?? "",
@@ -735,7 +735,7 @@ function WalkReportCard({ session, onPress }) {
             justifyContent: "space-between",
           }}
         >
-          <Text style={[TYPE.headline, { color: COLORS.warmBrown, fontWeight: "800" }]}>
+          <Text style={[TYPE.headline, { flex: 1, marginRight: SPACING.sm, color: COLORS.warmBrown, fontWeight: "800" }]}>
             {session.provider_name || t("walking.walk")}
           </Text>
           <Text style={[TYPE.footnote, { color: COLORS.mutedBrown }]}>

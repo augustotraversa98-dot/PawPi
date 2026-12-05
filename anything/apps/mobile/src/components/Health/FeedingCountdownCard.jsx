@@ -221,7 +221,7 @@ export default function FeedingCountdownCard({
             }}
           >
             <CheckCircle size={18} color="#FFF" />
-            <Text style={{ fontSize: 15, fontWeight: "800", color: "#FFF" }}>
+            <Text style={{ flexShrink: 1, fontSize: 15, fontWeight: "800", color: "#FFF" }}>
               {quickLogMutation.isPending ? t("health.feeding.logging") : t("health.feeding.logAsUsual")}
             </Text>
           </TouchableOpacity>

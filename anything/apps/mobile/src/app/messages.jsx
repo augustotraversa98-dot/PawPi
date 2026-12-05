@@ -320,7 +320,7 @@ export default function MessagesScreen() {
                     <Text
                       style={[
                         TYPE.body,
-                        { fontWeight: "700", color: COLORS.warmBrown },
+                        { flexShrink: 1, fontWeight: "700", color: COLORS.warmBrown },
                       ]}
                     >
                       {owner.full_name || t("messagesScreen.petParent")}

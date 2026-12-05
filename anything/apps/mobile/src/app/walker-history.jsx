@@ -200,7 +200,7 @@ function HistoryCard({ session, expanded, onToggle, t }) {
               }}
             >
               <MapPin size={18} color={COLORS.mutedBrown} />
-              <Text style={{ fontSize: 13, color: COLORS.mutedBrown }}>
+              <Text style={{ flexShrink: 1, fontSize: 13, color: COLORS.mutedBrown }}>
                 {t("walkHistory.noRoute", "No route recorded")}
               </Text>
             </View>
