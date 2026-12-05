@@ -29,6 +29,18 @@ export function computeKeyboardOverlap(windowHeight, keyboardScreenY) {
 }
 
 /**
+ * Android: how far the keyboard reaches into a full-window container whose frame is `frame`
+ * ({ y, height } from onLayout). Since targetSdk 35 the app is edge-to-edge and the window is NOT
+ * resized for the keyboard (adjustResize no longer applies), so a sheet must lift itself; on an
+ * older phone that still resizes, the container already ends at the keyboard's top and this is 0,
+ * so nothing is lifted twice (QA night 2026-12-05 N-44: Save under the keyboard on every form).
+ */
+export function computeFrameKeyboardOverlap(frame, keyboardScreenY) {
+  if (!frame || !finite(frame.y) || !finite(frame.height) || !finite(keyboardScreenY)) return 0;
+  return Math.max(0, Math.min(frame.height, Math.round(frame.y + frame.height - keyboardScreenY)));
+}
+
+/**
  * Height of a bottom sheet.
  *
  * - No keyboard: `ratio` of the window (but never taller than the space under the status bar).
