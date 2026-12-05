@@ -20,7 +20,7 @@ import {
 } from "@/constants/theme";
 import { GlassSurface, PressableScale } from "@/components/ui";
 import KeyboardAwareScrollView from "@/components/KeyboardAwareScrollView";
-import useDiscardGuard from "@/hooks/useDiscardGuard";
+import useRouteDiscardGuard from "@/hooks/useRouteDiscardGuard";
 
 // Categories minus the "All" pseudo-filter.
 const CATEGORIES = FORUM_CATEGORIES.filter((c) => c !== "All");
@@ -38,7 +38,7 @@ export default function ForumComposeScreen() {
 
   const canSubmit = title.trim().length > 0 && !createThread.isPending;
   // Android Back / swipe / the back arrow on a half-written post asks before throwing it away.
-  const { allowLeave } = useDiscardGuard(Boolean(title.trim() || body.trim()), t);
+  const { allowLeave } = useRouteDiscardGuard(Boolean(title.trim() || body.trim()), t);
 
   const handleSubmit = () => {
     if (!canSubmit) return;

@@ -2,6 +2,7 @@ import { useEffect, useRef } from "react";
 import { Alert } from "react-native";
 import * as ExpoRouter from "expo-router";
 
+// Route-screen discard guard (navigation `beforeRemove`). Sheets/modals use hooks/useDiscardGuard (onRequestClose).
 // "Discard changes?" for forms (same copy + order as the #951 AddVetRecordModal guard).
 // `onDiscard` runs only when the person confirms; "Keep editing" leaves everything as it is.
 export function confirmDiscard(t, onDiscard) {
@@ -17,13 +18,19 @@ export function confirmDiscard(t, onDiscard) {
  * every way out is covered by one listener. Call `allowLeave()` right before a successful save
  * navigates away, so the save itself is never stopped by the prompt.
  */
-export default function useDiscardGuard(dirty, t) {
+export default function useRouteDiscardGuard(dirty, t) {
   // Tests that mock expo-router without useNavigation simply get no guard.
   const useNav = typeof ExpoRouter.useNavigation === "function" ? ExpoRouter.useNavigation : () => null;
   const navigation = useNav();
   const dirtyRef = useRef(dirty);
   dirtyRef.current = dirty;
   const allowedRef = useRef(false);
+
+  // iOS native-stack cannot cancel an interactive swipe-back once it starts, so `beforeRemove` would only
+  // ask after the screen is gone. Turn the swipe off while there is something to lose; Back/X still ask.
+  useEffect(() => {
+    navigation?.setOptions?.({ gestureEnabled: !dirty });
+  }, [navigation, dirty]);
 
   useEffect(() => {
     if (!navigation?.addListener) return undefined;

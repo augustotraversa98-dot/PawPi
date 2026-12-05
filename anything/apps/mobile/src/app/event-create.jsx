@@ -27,7 +27,7 @@ import { friendlyErrorMessage } from "@/utils/appAlert";
 import { combineDateTimeToISO } from "@/utils/canonicalDateTime";
 import { parseWholeNumber } from "@/utils/decimal";
 import ScreenErrorBoundary from "@/components/ScreenErrorBoundary";
-import useDiscardGuard from "@/hooks/useDiscardGuard";
+import useRouteDiscardGuard from "@/hooks/useRouteDiscardGuard";
 
 // Create an event / meetup (ticket 2.74). Title + description + date/time (canonical DateField/
 // TimeField) + location via the 2.68 LocationField (Apple map) + optional capacity. The host is the
@@ -61,7 +61,7 @@ function EventCreateContent() {
 
   // Android Back / swipe / back arrow on a filled form asks before throwing it away.
   const dirty = Boolean(title.trim() || description.trim() || date || time || location || capacity.trim());
-  const { allowLeave } = useDiscardGuard(dirty, t);
+  const { allowLeave } = useRouteDiscardGuard(dirty, t);
   // isPending only flips on the next render: two quick taps could both pass the check above.
   const submittingRef = useRef(false);
 

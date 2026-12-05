@@ -29,7 +29,7 @@ import {
 } from "@/hooks/useLostFound";
 import KeyboardAwareScrollView from "@/components/KeyboardAwareScrollView";
 import { goBackOr } from "@/utils/navigationBack";
-import { confirmDiscard } from "@/hooks/useDiscardGuard";
+import { confirmDiscard } from "@/hooks/useRouteDiscardGuard";
 
 const C = {
   cream: COLORS.cream,
