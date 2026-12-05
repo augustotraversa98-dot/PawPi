@@ -28,14 +28,14 @@ import { useTranslation } from "react-i18next";
 
 const C = {
   cream: COLORS.cream,
-  card: "#FFFBF7",
+  card: COLORS.card,
   coral: COLORS.coral,
-  peach: "#FFE5D9",
+  peach: COLORS.peach,
   terracotta: COLORS.terracotta,
   warmBrown: COLORS.warmBrown,
-  mutedBrown: "#8B7355",
+  mutedBrown: COLORS.mutedBrown,
   sage: COLORS.sage,
-  sand: "#F5EDE4",
+  sand: COLORS.sand,
 };
 
 export default function SettingsTab() {
@@ -337,11 +337,11 @@ export default function SettingsTab() {
       {/* Explanation */}
       <View
         style={{
-          backgroundColor: "#E3F2FD",
+          backgroundColor: C.sand,
           borderRadius: 16,
           padding: 16,
           borderWidth: 1,
-          borderColor: "#BBDEFB",
+          borderColor: C.peach,
           marginBottom: 20,
         }}
       >
@@ -349,13 +349,13 @@ export default function SettingsTab() {
           style={{
             fontSize: 13,
             fontWeight: "700",
-            color: "#1565C0",
+            color: C.warmBrown,
             marginBottom: 8,
           }}
         >
           {t("reminderSettings.howTitle", "How reminders work")}
         </Text>
-        <Text style={{ fontSize: 13, color: "#1976D2", lineHeight: 19 }}>
+        <Text style={{ fontSize: 13, color: C.mutedBrown, lineHeight: 19 }}>
           {t(
             "reminderSettings.howBody",
             "PawPi can remind you about feeding, walks, medication, and photo checks so your pet's care routine stays on track. Routines you create automatically generate reminders.",
@@ -427,7 +427,7 @@ export default function SettingsTab() {
         )}
         value={quietHoursEnabled}
         onValueChange={setQuietHoursEnabled}
-        color="#4DB8E8"
+        color={C.terracotta}
       />
       )}
 
@@ -435,25 +435,25 @@ export default function SettingsTab() {
         <TouchableOpacity
           onPress={handleQuietHoursConfig}
           style={{
-            backgroundColor: "#E0F2FE",
+            backgroundColor: C.sand,
             borderRadius: 12,
             padding: 14,
             marginBottom: 12,
             borderWidth: 1,
-            borderColor: "#BAE6FD",
+            borderColor: C.peach,
           }}
         >
           <Text
             style={{
               fontSize: 13,
               fontWeight: "600",
-              color: "#0C4A6E",
+              color: C.warmBrown,
               marginBottom: 4,
             }}
           >
             {t("reminderSettings.configQuietHours", "Configure Quiet Hours")}
           </Text>
-          <Text style={{ fontSize: 12, color: "#0369A1" }}>
+          <Text style={{ fontSize: 12, color: C.mutedBrown }}>
             {t(
               "reminderSettings.quietHoursDefault",
               "Default: 22:00 - 07:00 · Tap to customize",
