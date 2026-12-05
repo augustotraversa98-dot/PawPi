@@ -63,7 +63,7 @@ import {
   MATERIALS,
   ELEVATION,
 } from "@/constants/theme";
-import { Card, PressableScale } from "@/components/ui";
+import { Card, ErrorState, PressableScale } from "@/components/ui";
 import { breedLabel } from "@/data/dogBreeds";
 import { spayNeuterLabel } from "@/utils/healthText";
 import { allergySeverityLabel, conditionStatusLabel } from "@/utils/vetRecordLabels";
@@ -320,7 +320,12 @@ export default function HealthVetRecord() {
   });
 
   // Fetch documents (Documents tab)
-  const { data: documentsData } = useQuery({
+  const {
+    data: documentsData,
+    isLoading: documentsLoading,
+    isError: documentsError,
+    refetch: refetchDocumentsList,
+  } = useQuery({
     queryKey: ["vet-record-documents", currentPet?.id],
     queryFn: async () => {
       if (!currentPet?.id) return { documents: [] };
@@ -355,11 +360,17 @@ export default function HealthVetRecord() {
     // must hand it a directly-openable URL.
     try {
       const url = await resolvePrivateMediaUrl(doc.file_url);
-      if (url) await Linking.openURL(url);
+      if (!url) throw new Error("no-url");
+      await Linking.openURL(url);
     } catch {
-      /* signing/open failed — surface nothing (best-effort open) */
+      // Signing or opening failed (offline, expired key, no app for the file on Android):
+      // say so instead of a tap that silently does nothing.
+      Alert.alert(
+        t("health.vetRecord.errorTitle"),
+        t("health.vetRecord.openDocError"),
+      );
     }
-  }, []);
+  }, [t]);
 
   const deleteDocument = useCallback(
     (doc) => {
@@ -1556,7 +1567,21 @@ export default function HealthVetRecord() {
               </Text>
             </TouchableOpacity>
 
-            {(() => {
+            {documentsLoading && !documentsData ? (
+              <ActivityIndicator
+                testID="documents-loading"
+                size="small"
+                color={COLORS.coral}
+                style={{ marginVertical: 24 }}
+              />
+            ) : documentsError && !documentsData ? (
+              // A failed load must not read as "no documents yet".
+              <ErrorState
+                testID="documents-error"
+                message={t("health.vetRecord.documentsLoadError")}
+                onRetry={() => refetchDocumentsList?.()}
+              />
+            ) : (() => {
               const allDocs = documentsData?.documents || [];
               // VR-C: group/filter history by canonical category. Untagged rows fall
               // under "other" so every document is reachable from some chip.

@@ -125,6 +125,25 @@ export function AddDocumentModal({ visible, onClose, petId, onSaved }) {
     onClose?.();
   };
 
+  // F-17: Android hardware Back (onRequestClose) or the X used to drop a picked file / typed name
+  // with no warning. Ask first while the form still holds unsaved input; once saved (or while a
+  // save is in flight) closing behaves as before.
+  const requestClose = () => {
+    const dirty = phase === "form" && !saving && (!!fileUri || name.trim().length > 0);
+    if (!dirty) {
+      close();
+      return;
+    }
+    Alert.alert(
+      t("health.vetRecord.discardTitle"),
+      t("health.vetRecord.discardBody"),
+      [
+        { text: t("health.vetRecord.keepEditing"), style: "cancel" },
+        { text: t("health.vetRecord.discardConfirm"), style: "destructive", onPress: close },
+      ],
+    );
+  };
+
   // Every picker funnels the chosen paperwork through here so uri/name/mimeType stay in lockstep.
   const applyPicked = (uri, pickedName, mimeType, size = {}) => {
     if (!uri) return;
@@ -708,7 +727,7 @@ export function AddDocumentModal({ visible, onClose, petId, onSaved }) {
         visible={visible}
         animationType="slide"
         presentationStyle="pageSheet"
-        onRequestClose={close}
+        onRequestClose={requestClose}
       >
         <View style={{ flex: 1, backgroundColor: COLORS.cream }}>
           <View
@@ -724,7 +743,13 @@ export function AddDocumentModal({ visible, onClose, petId, onSaved }) {
               borderBottomColor: MATERIALS.hairline,
             }}
           >
-            <TouchableOpacity onPress={close} accessibilityLabel={t("health.vetRecord.close")}>
+            <TouchableOpacity
+              testID="add-document-close"
+              onPress={requestClose}
+              accessibilityRole="button"
+              accessibilityLabel={t("health.vetRecord.close")}
+              hitSlop={{ top: 11, bottom: 11, left: 11, right: 11 }}
+            >
               <X size={22} color={COLORS.mutedBrown} />
             </TouchableOpacity>
             <Text style={[TYPE.headline, { fontWeight: "800", color: COLORS.warmBrown }]}>

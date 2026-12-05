@@ -442,3 +442,36 @@ test("Android: the file chooser has the 3 choices and can be cancelled with Back
     Platform.OS = originalOS;
   }
 });
+
+// F-17 (Android QA): Back / the X on a form that already holds a picked file or a typed name used to
+// drop it silently. Now it asks first; an untouched form closes at once.
+describe("discard guard", () => {
+  const { Alert, Modal } = require("react-native");
+  beforeEach(() => {
+    jest.spyOn(Alert, "alert").mockImplementation(() => {});
+    Alert.alert.mockClear();
+  });
+  afterEach(() => Alert.alert.mockRestore());
+
+  test("an untouched form closes on Back without asking", () => {
+    const onClose = jest.fn();
+    const utils = render(<AddDocumentModal visible petId={3} onClose={onClose} onSaved={jest.fn()} />);
+    utils.UNSAFE_getAllByType(Modal)[0].props.onRequestClose();
+    expect(Alert.alert).not.toHaveBeenCalled();
+    expect(onClose).toHaveBeenCalled();
+  });
+
+  test("a typed name asks before discarding; Discard closes", () => {
+    const onClose = jest.fn();
+    const utils = render(<AddDocumentModal visible petId={3} onClose={onClose} onSaved={jest.fn()} />);
+    fireEvent.changeText(utils.getByPlaceholderText("e.g. Rabies certificate"), "Labwork");
+    utils.UNSAFE_getAllByType(Modal)[0].props.onRequestClose();
+    expect(onClose).not.toHaveBeenCalled();
+    const [title, , buttons] = Alert.alert.mock.calls.at(-1);
+    expect(title).toBe("Discard changes?");
+    fireEvent.press(utils.getByTestId("add-document-close"));
+    expect(onClose).not.toHaveBeenCalled();
+    buttons.find((b) => b.style === "destructive").onPress();
+    expect(onClose).toHaveBeenCalled();
+  });
+});

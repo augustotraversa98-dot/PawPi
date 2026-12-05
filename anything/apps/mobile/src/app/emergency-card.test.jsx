@@ -196,3 +196,31 @@ test("typing in the contact field never remounts it, and it sits in the keyboard
   while (node && node.type !== KeyboardAwareScrollView) node = node.parent;
   expect(node).toBeTruthy();
 });
+
+describe("share the card as an image (Android: no silent dead button)", () => {
+  const { captureRef } = require("react-native-view-shot");
+  const Sharing = require("expo-sharing");
+  const { waitFor } = require("@testing-library/react-native");
+  beforeEach(() => jest.spyOn(Alert, "alert").mockImplementation(() => {}));
+  afterEach(() => Alert.alert.mockRestore());
+
+  test("captures and opens the share sheet, no error", async () => {
+    captureRef.mockResolvedValue("file:///card.png");
+    Sharing.isAvailableAsync.mockResolvedValue(true);
+    const { getByTestId } = render(<EmergencyCardScreen />);
+    fireEvent.press(getByTestId("share-card"));
+    await waitFor(() => expect(Sharing.shareAsync).toHaveBeenCalledWith("file:///card.png", expect.objectContaining({ mimeType: "image/png" })));
+    expect(Alert.alert).not.toHaveBeenCalled();
+  });
+
+  test.each([
+    ["sharing is unavailable", () => { captureRef.mockResolvedValue("file:///card.png"); Sharing.isAvailableAsync.mockResolvedValue(false); }],
+    ["the capture fails", () => { captureRef.mockRejectedValue(new Error("boom")); Sharing.isAvailableAsync.mockResolvedValue(true); }],
+  ])("tells the person when %s", async (_label, arrange) => {
+    arrange();
+    const { getByTestId } = render(<EmergencyCardScreen />);
+    fireEvent.press(getByTestId("share-card"));
+    await waitFor(() => expect(Alert.alert).toHaveBeenCalledWith("Couldn't share the card. Please try again."));
+    expect(Sharing.shareAsync).not.toHaveBeenCalled();
+  });
+});
