@@ -363,6 +363,8 @@ export default function MapLocationPicker({
           testID={`${testID}-locate`}
           onPress={useMyLocation}
           disabled={locating}
+          accessibilityRole="button"
+          accessibilityState={{ disabled: !!locating, busy: !!locating }}
           style={{
             flexDirection: "row",
             alignItems: "center",

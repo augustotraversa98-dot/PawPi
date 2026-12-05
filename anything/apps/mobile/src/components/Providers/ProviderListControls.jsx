@@ -110,8 +110,9 @@ export default function ProviderListControls({
         {query.length > 0 ? (
           <PressableScale
             onPress={() => setQuery("")}
+            accessibilityRole="button"
             accessibilityLabel={t("providers.clearSearch")}
-            hitSlop={8}
+            hitSlop={12}
           >
             <X size={18} color={COLORS.mutedBrown} />
           </PressableScale>

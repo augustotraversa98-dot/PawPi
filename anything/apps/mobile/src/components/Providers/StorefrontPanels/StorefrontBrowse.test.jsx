@@ -89,3 +89,15 @@ test("a discounted product card shows the discount badge; a plain one does not",
   expect(getByText("-20%")).toBeTruthy();
   expect(queryByTestId("storefront-discount-2")).toBeNull();
 });
+
+// Night run 2 (R2-H): TalkBack hears category chips / cards as buttons and the favourite state.
+test("category chips, product cards and the favourite toggle expose role + state", () => {
+  const { getByTestId } = renderBrowse({ favorites: new Set([1]) });
+  const chip = getByTestId("storefront-cat-Food");
+  expect(chip.props.accessibilityRole).toBe("button");
+  expect(chip.props.accessibilityState).toEqual(expect.objectContaining({ selected: false }));
+  expect(getByTestId("storefront-product-1").props.accessibilityRole).toBe("button");
+  const fav = getByTestId("storefront-fav-1");
+  expect(fav.props.accessibilityRole).toBe("button");
+  expect(fav.props.accessibilityState).toEqual(expect.objectContaining({ selected: true }));
+});
