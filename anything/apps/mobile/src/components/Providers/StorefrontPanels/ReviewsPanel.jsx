@@ -59,6 +59,7 @@ export default function ReviewsPanel({
 }
 
 function ReviewCard({ review }) {
+  const { t } = useTranslation();
   const date = review.created_at
     ? formatLocalDate(new Date(review.created_at), {
         month: "short",
@@ -96,7 +97,7 @@ function ReviewCard({ review }) {
       </View>
       {review.pet_name ? (
         <Text style={[TYPE.footnote, { color: COLORS.coral, fontWeight: "700", marginTop: 2 }]}>
-          with {review.pet_name}
+          {t("servicesUi.reviewsPanel.withPet", { name: review.pet_name })}
         </Text>
       ) : null}
       {review.body ? (

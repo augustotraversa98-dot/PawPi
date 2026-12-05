@@ -3,6 +3,7 @@ import { View, Text } from "react-native";
 import { Star } from "lucide-react-native";
 import { useTranslation } from "react-i18next";
 import { COLORS } from "@/constants/colors";
+import { formatLocalDecimal } from "@/utils/localeDateTime";
 
 // Aggregate rating + review count for a provider (ticket 2.2). Real data only: a
 // provider with no reviews (count 0 / avg null) shows a muted "New" pill instead of a
@@ -44,7 +45,7 @@ export default function RatingBadge({ avgRating, reviewCount, size = "sm" }) {
           color: COLORS.warmBrown,
         }}
       >
-        {avg.toFixed(1)}
+        {formatLocalDecimal(avg)}
       </Text>
       <Text
         style={{

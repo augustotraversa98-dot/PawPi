@@ -934,6 +934,8 @@ export default function ProviderScreen() {
         onRequestClose={() => setShowCapChooser(false)}
       >
         <PressableScale
+          testID="cap-chooser-backdrop"
+          accessible={false}
           onPress={() => setShowCapChooser(false)}
           style={{
             flex: 1,
@@ -941,7 +943,9 @@ export default function ProviderScreen() {
             justifyContent: "flex-end",
           }}
         >
+          {/* Claims the touch so a tap on the sheet itself (title, padding) doesn't fall through and close it. */}
           <View
+            onStartShouldSetResponder={() => true}
             style={{
               backgroundColor: COLORS.cream,
               borderTopLeftRadius: RADIUS.card,
@@ -960,6 +964,7 @@ export default function ProviderScreen() {
             </Text>
             {bookableCaps.map((cap) => (
               <PressableScale
+                accessibilityRole="button"
                 key={cap}
                 testID={`storefront-cap-choose-${cap}`}
                 onPress={() => pickBookingCapability(cap)}

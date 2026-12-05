@@ -1778,7 +1778,10 @@
     "vetsHeading": "VETERINARIOS DE TELEMEDICINA",
     "videoConsult": "Videoconsulta",
     "joinCta": "Unirse a la videoconsulta",
-    "joinFailed": "No se pudo unir a la consulta"
+    "joinFailed": "No se pudo unir a la consulta",
+    "reminderTitle": "Tu videoconsulta empieza pronto",
+    "reminderBodyWithVet": "Tu videoconsulta con {{provider}} empieza en {{minutes}} minutos",
+    "reminderBody": "Tu videoconsulta empieza en {{minutes}} minutos"
   },
   "bookingStatus": {
     "requested": "Pendiente",
@@ -3063,7 +3066,12 @@
       "back": "← Atrás",
       "photoUploadFailed": "Error al subir la foto. Guardando sin foto.",
       "cameraPermRequired": "Se necesita permiso de cámara para sacar fotos.",
-      "libraryPermRequired": "Se necesita permiso de acceso a la biblioteca de fotos."
+      "libraryPermRequired": "Se necesita permiso de acceso a la biblioteca de fotos.",
+      "size": {
+        "small": "Poca",
+        "medium": "Media",
+        "large": "Mucha"
+      }
     },
     "pee": {
       "title": "Registrar pipí",
@@ -4800,7 +4808,8 @@
       "customSchedules": "Horarios personalizados",
       "recommended": "Recomendado: {{cadence}}",
       "titleEdit": "Editar chequeo con foto",
-      "titleCreate": "Crear chequeo con foto"
+      "titleCreate": "Crear chequeo con foto",
+      "atTime": "a las {{time}}"
     },
     "preventiveCare": {
       "fleaTickHeartwormPrevention": "Prevención de pulgas, garrapatas y gusano del corazón",
@@ -5232,7 +5241,8 @@
     "reviewsPanel": {
       "reviews": "Reseñas",
       "noReviewsYetAfterA": "Todavía no hay reseñas. Después de un turno completado podés ser el primero en dejar una.",
-      "petParent": "Dueño de mascota"
+      "petParent": "Dueño de mascota",
+      "withPet": "con {{name}}"
     },
     "servicesPanel": {
       "services": "Servicios"

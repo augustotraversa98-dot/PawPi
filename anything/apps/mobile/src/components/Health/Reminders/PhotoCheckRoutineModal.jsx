@@ -418,6 +418,7 @@ export default function PhotoCheckRoutineModal({
           const isSelected = selectedBodyAreas.includes(area.value);
           return (
             <TouchableOpacity
+              accessibilityRole="button"
               key={area.value}
               onPress={() => toggleBodyArea(area.value)}
               style={{
@@ -483,6 +484,7 @@ export default function PhotoCheckRoutineModal({
           </Text>
           <View style={{ gap: 8, marginBottom: 20 }}>
             <TouchableOpacity
+              accessibilityRole="button"
               onPress={() => handleScheduleModeChange("same")}
               style={{
                 backgroundColor: scheduleMode === "same" ? ACCENT + "20" : C.card,
@@ -503,6 +505,7 @@ export default function PhotoCheckRoutineModal({
               </Text>
             </TouchableOpacity>
             <TouchableOpacity
+              accessibilityRole="button"
               onPress={() => handleScheduleModeChange("custom")}
               style={{
                 backgroundColor:
@@ -684,6 +687,7 @@ export default function PhotoCheckRoutineModal({
                 }}
               >
                 <TouchableOpacity
+                  accessibilityRole="button"
                   onPress={() => toggleExpandArea(areaValue)}
                   style={{
                     flexDirection: "row",
@@ -713,7 +717,7 @@ export default function PhotoCheckRoutineModal({
                       </Text>
                       <Text style={{ fontSize: 12, color: C.mutedBrown }}>
                         {cadenceLabel(t, schedule.frequency, ROUTINE_FREQUENCY.MONTHLY)}
-                        {dayLabel} at {schedule.preferredTime}
+                        {dayLabel} {t("routinesUi.photoCheck.atTime", { time: schedule.preferredTime })}
                       </Text>
                     </View>
                   </View>

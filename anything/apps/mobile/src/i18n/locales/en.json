@@ -1778,7 +1778,10 @@
     "vetsHeading": "TELEHEALTH VETS",
     "videoConsult": "Video consult",
     "joinCta": "Join video consult",
-    "joinFailed": "Couldn't join the consult"
+    "joinFailed": "Couldn't join the consult",
+    "reminderTitle": "Video consult starting soon",
+    "reminderBodyWithVet": "Your video consult with {{provider}} starts in {{minutes}} minutes",
+    "reminderBody": "Your video consult starts in {{minutes}} minutes"
   },
   "bookingStatus": {
     "requested": "Pending",
@@ -3063,7 +3066,12 @@
       "back": "← Back",
       "photoUploadFailed": "Photo upload failed. Saving without a photo.",
       "cameraPermRequired": "Camera permission is required to take photos.",
-      "libraryPermRequired": "Photo library permission is required."
+      "libraryPermRequired": "Photo library permission is required.",
+      "size": {
+        "small": "Small",
+        "medium": "Medium",
+        "large": "Large"
+      }
     },
     "pee": {
       "title": "Log Pee",
@@ -4800,7 +4808,8 @@
       "customSchedules": "Custom Schedules",
       "recommended": "Recommended: {{cadence}}",
       "titleEdit": "Edit Photo Check",
-      "titleCreate": "Create Photo Check"
+      "titleCreate": "Create Photo Check",
+      "atTime": "at {{time}}"
     },
     "preventiveCare": {
       "fleaTickHeartwormPrevention": "Flea, tick, heartworm prevention",
@@ -5232,7 +5241,8 @@
     "reviewsPanel": {
       "reviews": "Reviews",
       "noReviewsYetAfterA": "No reviews yet. After a completed appointment you can be the first to leave one.",
-      "petParent": "Pet parent"
+      "petParent": "Pet parent",
+      "withPet": "with {{name}}"
     },
     "servicesPanel": {
       "services": "Services"
