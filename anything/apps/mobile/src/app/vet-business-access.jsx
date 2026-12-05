@@ -317,7 +317,7 @@ function ProviderOnboarding() {
       const up = await upload({ reactNativeAsset: asset });
       if (up?.error || !up?.url) {
         // up.error is a raw "Upload failed: 500 <html…>" string: never shown (R3-5-04).
-        setErrorMessage(t("vetBusinessAccess.uploadFailed"));
+        setErrorMessage(t(up?.tooLarge ? "vetBusinessAccess.fileTooLarge" : "vetBusinessAccess.uploadFailed"));
         return;
       }
       setDoc({ url: up.url, filename: asset.name, mimeType: asset.mimeType });
