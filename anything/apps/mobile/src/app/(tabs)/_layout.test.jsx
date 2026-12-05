@@ -13,6 +13,7 @@ import React from "react";
 import { render } from "@testing-library/react-native";
 import { Platform } from "react-native";
 import en from "@/i18n/locales/en.json";
+import es from "@/i18n/locales/es.json";
 import { TABS } from "@/constants/tabsConfig";
 
 // --- Android JS <Tabs> capture ---------------------------------------------
@@ -106,10 +107,17 @@ describe("tabsConfig (single source of truth)", () => {
     ]);
   });
 
-  test("Services is a primary tab labelled 'Stores & Vets'; Community is gone", () => {
+  test("Services is a primary tab with a short 'Stores' label; Community is gone", () => {
     const services = TABS.find((t) => t.name === "services");
     expect(services).toBeTruthy();
-    expect(en.tabs[services.titleKey.split(".")[1]]).toBe("Stores & Vets");
+    // Tab-only short label: "Tiendas y Veterinarias" truncated in the 11pt bar (F-11 / A-04).
+    const key = services.titleKey.split(".")[1];
+    expect(en.tabs[key]).toBe("Stores");
+    expect(es.tabs[key]).toBe("Tiendas");
+    // The full hub name stays available as the accessible name.
+    const a11yKey = services.a11yTitleKey.split(".")[1];
+    expect(en.tabs[a11yKey]).toBe("Stores & Vets");
+    expect(es.tabs[a11yKey]).toBe("Tiendas y Veterinarias");
     expect(TABS.map((t) => t.name)).not.toContain("community");
   });
 
@@ -200,6 +208,17 @@ describe("Android JS tab bar", () => {
     expect(titles[titles.length - 1]).toBe("Profile");
     expect(titles).not.toContain("More");
     expect(titles).not.toContain("Community");
+  });
+
+  test("Stores tab shows the short label but announces the full name", () => {
+    Platform.OS = "android";
+    render(<TabLayout />);
+    const services = androidScreens.find((s) => s.name === "services");
+    expect(services.title).toBe("Stores");
+    expect(services.options.tabBarAccessibilityLabel).toBe("Stores & Vets");
+    // Other tabs keep their visible label as the accessible name.
+    const health = androidScreens.find((s) => s.name === "health");
+    expect(health.options.tabBarAccessibilityLabel).toBeUndefined();
   });
 
   test("Services / More keep popToTopOnBlur (ticket 2.19)", () => {

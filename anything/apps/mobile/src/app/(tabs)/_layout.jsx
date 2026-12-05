@@ -171,6 +171,9 @@ function AndroidGlassTabs() {
             name={tab.name}
             options={{
               title: t(tab.titleKey),
+              ...(tab.a11yTitleKey
+                ? { tabBarAccessibilityLabel: t(tab.a11yTitleKey) }
+                : {}),
               tabBarIcon:
                 tab.name === "more"
                   ? ({ focused }) => <ProfileTabIcon focused={focused} />
