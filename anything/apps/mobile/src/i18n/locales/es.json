@@ -3885,7 +3885,11 @@
     "remindersChannel": "Recordatorios",
     "remindersBody": "PawPi puede recordarte las comidas, los paseos, los medicamentos y los controles con foto para que la rutina de cuidado de tu mascota siga al día.",
     "maybeLater": "Más tarde",
-    "enableReminders": "Activar recordatorios"
+    "enableReminders": "Activar recordatorios",
+    "remindersBlockedTitle": "Las notificaciones están desactivadas",
+    "remindersBlockedBody": "Activá las notificaciones de PawPi en los ajustes del teléfono para recibir los recordatorios de tu mascota.",
+    "openSettings": "Abrir ajustes",
+    "addedWalksBody": "Agregamos {{count}} bloques de paseo a tu calendario."
   },
   "wellnessCheck": {
     "removeTitle": "¿Eliminar este chequeo?",

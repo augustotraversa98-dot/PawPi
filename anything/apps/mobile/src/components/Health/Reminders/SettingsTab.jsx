@@ -10,6 +10,7 @@ import {
   Alert,
   Platform,
   Linking,
+  AppState,
 } from "react-native";
 import {
   Bell,
@@ -44,16 +45,30 @@ export default function SettingsTab() {
   const [timeSensitiveEnabled, setTimeSensitiveEnabled] = useState(true);
   const [quietHoursEnabled, setQuietHoursEnabled] = useState(false);
   const SHOW_QUIET_HOURS = false;
+  // Push / time-sensitive / sound switches were screen-local state that nothing read: turning
+  // "Push Notifications" off still delivered every reminder, and all three reset on reopen. Hidden
+  // (like quiet hours) until they are wired to the scheduler; per-dog switches below are real.
+  const SHOW_UNWIRED_PREFS = false;
   const [soundEnabled, setSoundEnabled] = useState(true);
   const [permissionStatus, setPermissionStatus] = useState(null);
 
   useEffect(() => {
     checkPermissionStatus();
+    // Coming back from the phone's settings ("Open Settings" below) must show the new state:
+    // the card used to keep saying "disabled" after the owner switched notifications on.
+    const sub = AppState.addEventListener("change", (next) => {
+      if (next === "active") checkPermissionStatus();
+    });
+    return () => sub?.remove?.();
   }, []);
 
   const checkPermissionStatus = async () => {
-    const { status } = await Notifications.getPermissionsAsync();
-    setPermissionStatus(status);
+    try {
+      const { status } = await Notifications.getPermissionsAsync();
+      setPermissionStatus(status);
+    } catch {
+      // Unknown state: keep whatever the card shows (the card hides itself while null).
+    }
   };
 
   const handleNotificationPermission = withFriendlyError(async () => {
@@ -351,6 +366,8 @@ export default function SettingsTab() {
       {/* Per dog, on this phone only (PR5b 1D) */}
       <DogReminderSwitches />
 
+      {SHOW_UNWIRED_PREFS && (
+        <>
       {/* Notification Settings */}
       <Text
         style={{
@@ -394,6 +411,9 @@ export default function SettingsTab() {
         onValueChange={setSoundEnabled}
         color={C.sage}
       />
+
+        </>
+      )}
 
       {/* Quiet hours is not built yet (its only action was a "coming soon" alert —
           AUDIT_2026-09 A-33). Hidden until it does something; flip to re-enable. */}

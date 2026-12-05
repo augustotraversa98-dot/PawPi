@@ -18,6 +18,7 @@ import {
   Footprints,
 } from "lucide-react-native";
 import { useRouter } from "expo-router";
+import { goBackOr } from "@/utils/navigationBack";
 import { useTranslation } from "react-i18next";
 import { ownerDisplayName } from "@/utils/ownerDisplayName";
 import { parseFinderContact } from "@/utils/finderContact";
@@ -42,6 +43,8 @@ import useActiveProviderStore from "@/store/activeProviderStore";
 import { formatDisplayDate, formatDisplayTime } from "@/utils/canonicalDateTime";
 import { formatLocalDate } from "@/utils/localeDateTime";
 
+// Opened from a push with no screen under it, "back" lands on the feed instead of doing nothing.
+const HOME_ROUTE = "/(tabs)";
 // A vet-authored note stays in the bell for this long, then ages out (there is no
 // read-state store yet — see useRecentVetNotes). Keeps the signal fresh, not spammy.
 const VET_NOTE_WINDOW_MS = 1000 * 60 * 60 * 24 * 14;
@@ -711,7 +714,7 @@ export default function NotificationsScreen() {
           params: { petId: String(notif.relatedPetId) },
         });
       } else {
-        router.back(); // paw/bark → back to the feed where the post lives
+        goBackOr(router, HOME_ROUTE); // paw/bark → back to the feed where the post lives
       }
       return;
     }
@@ -723,7 +726,7 @@ export default function NotificationsScreen() {
     if (notif.reminderId) {
       handleNotificationTap(notif);
     } else if (notif.relatedWalkId) {
-      router.back();
+      goBackOr(router, HOME_ROUTE);
     }
   };
 
@@ -751,7 +754,7 @@ export default function NotificationsScreen() {
             justifyContent: "space-between",
           }}
         >
-          <PressableScale testID="notifications-back" accessibilityLabel={t("common.back")} hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }} onPress={() => router.back()} accessibilityRole="button">
+          <PressableScale testID="notifications-back" accessibilityLabel={t("common.back")} hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }} onPress={() => goBackOr(router, HOME_ROUTE)} accessibilityRole="button">
             <ArrowLeft size={22} color={COLORS.mutedBrown} />
           </PressableScale>
           <Text

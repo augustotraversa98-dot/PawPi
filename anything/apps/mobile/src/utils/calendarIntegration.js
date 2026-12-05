@@ -2,6 +2,7 @@ import * as Calendar from "expo-calendar";
 import { COLORS } from "@/constants/theme";
 import { Platform, Alert } from "react-native";
 import { translate } from "@/utils/appAlert";
+import { translateVars } from "@/utils/translateVars";
 import { gt } from "@/utils/generatedCopy";
 import {
   getRecurrenceRule,
@@ -211,54 +212,75 @@ export async function deleteCalendarEvent(eventId) {
 
 // ===== WALK CALENDAR (thin wrappers — unchanged return shape: boolean) =====
 
+// Ask for calendar access once and find (or create) the Walks calendar. Shows the matching alert and
+// returns null when either fails.
+async function prepareWalkCalendar() {
+  const hasPermission = await requestCalendarPermission();
+  if (!hasPermission) {
+    Alert.alert(
+      translate("permissionAlerts.permissionNeededTitle", "Permission needed"),
+      translate("permissionAlerts.calendarRequiredBody", "Calendar access is required to add walk events."),
+    );
+    return null;
+  }
+
+  const calendarId = await getOrCreatePawPiCalendar(WALK_CALENDAR);
+  if (!calendarId) {
+    Alert.alert(
+      translate("permissionAlerts.calendarUnavailableTitle", "Calendar unavailable"),
+      translate("permissionAlerts.calendarUnavailableBody", "Could not access or create the calendar. Please try again."),
+    );
+    return null;
+  }
+  return calendarId;
+}
+
+// Create one walk block in the given calendar. Returns { eventId, repeating }.
+async function createWalkEvent(calendarId, walk) {
+  const startDate = parseWalkTime(walk.time);
+  const durationMinutes = walk.durationMinutes || 30;
+  const endDate = new Date(startDate.getTime() + durationMinutes * 60 * 1000);
+
+  const recurrenceRule = getRecurrenceRule(walk);
+
+  const details = {
+    // Private title shown on the owner's calendar (the walk's details stay private).
+    title: gt("generatedUi.calendar.busy", "Busy"),
+    startDate,
+    endDate,
+    timeZone: "default",
+    calendarId,
+    notes: buildEventNotes("walk"),
+    alarms: [],
+    availability: Calendar.Availability.BUSY,
+  };
+  if (recurrenceRule) {
+    details.recurrenceRule = recurrenceRule;
+  }
+
+  const eventId = await upsertCalendarEvent(calendarId, details);
+  return { eventId, repeating: Boolean(recurrenceRule) };
+}
+
+function alertWalkAddFailed() {
+  Alert.alert(
+    translate("common.error", "Error"),
+    translate("permissionAlerts.addFailedBody", "Could not add the walk to your calendar. Please try again."),
+  );
+}
+
 // Add a (possibly recurring) walk block to the Walks calendar. Returns true on success.
 export async function addWalkToCalendar(walk, petName = yourPetLabel()) {
   try {
-    const hasPermission = await requestCalendarPermission();
-    if (!hasPermission) {
-      Alert.alert(
-        translate("permissionAlerts.permissionNeededTitle", "Permission needed"),
-        translate("permissionAlerts.calendarRequiredBody", "Calendar access is required to add walk events."),
-      );
-      return false;
-    }
+    const calendarId = await prepareWalkCalendar();
+    if (!calendarId) return false;
 
-    const calendarId = await getOrCreatePawPiCalendar(WALK_CALENDAR);
-    if (!calendarId) {
-      Alert.alert(
-        translate("permissionAlerts.calendarUnavailableTitle", "Calendar unavailable"),
-        translate("permissionAlerts.calendarUnavailableBody", "Could not access or create the calendar. Please try again."),
-      );
-      return false;
-    }
-
-    const startDate = parseWalkTime(walk.time);
-    const durationMinutes = walk.durationMinutes || 30;
-    const endDate = new Date(startDate.getTime() + durationMinutes * 60 * 1000);
-
-    const recurrenceRule = getRecurrenceRule(walk);
-
-    const details = {
-      // Private title shown on the owner's calendar (the walk's details stay private).
-      title: gt("generatedUi.calendar.busy", "Busy"),
-      startDate,
-      endDate,
-      timeZone: "default",
-      calendarId,
-      notes: buildEventNotes("walk"),
-      alarms: [],
-      availability: Calendar.Availability.BUSY,
-    };
-    if (recurrenceRule) {
-      details.recurrenceRule = recurrenceRule;
-    }
-
-    const eventId = await upsertCalendarEvent(calendarId, details);
+    const { eventId, repeating } = await createWalkEvent(calendarId, walk);
 
     if (eventId) {
       Alert.alert(
         translate("permissionAlerts.addedTitle", "Added to calendar"),
-        recurrenceRule
+        repeating
           ? translate("permissionAlerts.addedBodyRepeating", "Walk block added to your calendar as a repeating event.")
           : translate("permissionAlerts.addedBody", "Walk block added to your calendar."),
       );
@@ -268,11 +290,41 @@ export async function addWalkToCalendar(walk, petName = yourPetLabel()) {
     return false;
   } catch (error) {
     console.error("[Calendar] Error adding walk to calendar:", error);
-    Alert.alert(
-      translate("common.error", "Error"),
-      translate("permissionAlerts.addFailedBody", "Could not add the walk to your calendar. Please try again."),
-    );
+    alertWalkAddFailed();
     return false;
+  }
+}
+
+// Add every walk of a routine in one go: ONE permission ask, ONE result alert. Calling
+// addWalkToCalendar in a loop asked for access again for every walk after a "Not now" and stacked
+// one "Added to calendar" dialog per walk. Returns the number of walk blocks added.
+export async function addWalksToCalendar(walks, petName = yourPetLabel()) {
+  const list = (Array.isArray(walks) ? walks : []).filter(Boolean);
+  if (list.length === 0) return 0;
+  if (list.length === 1) return (await addWalkToCalendar(list[0], petName)) ? 1 : 0;
+  try {
+    const calendarId = await prepareWalkCalendar();
+    if (!calendarId) return 0;
+
+    let added = 0;
+    for (const walk of list) {
+      const { eventId } = await createWalkEvent(calendarId, walk);
+      if (eventId) added += 1;
+    }
+
+    if (added > 0) {
+      Alert.alert(
+        translate("permissionAlerts.addedTitle", "Added to calendar"),
+        translateVars("permissionAlerts.addedWalksBody", { count: added }, "{{count}} walk blocks added to your calendar."),
+      );
+    } else {
+      alertWalkAddFailed();
+    }
+    return added;
+  } catch (error) {
+    console.error("[Calendar] Error adding walks to calendar:", error);
+    alertWalkAddFailed();
+    return 0;
   }
 }
 

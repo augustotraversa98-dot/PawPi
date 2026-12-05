@@ -42,6 +42,7 @@ import * as Calendar from "expo-calendar";
 import { Alert } from "react-native";
 import {
   addWalkToCalendar,
+  addWalksToCalendar,
   getWalkEvents,
   isCalendarAvailable,
   addVetAppointmentToCalendar,
@@ -102,6 +103,49 @@ describe("addWalkToCalendar", () => {
       buttons?.find((b) => b.text === "Allow calendar access")?.onPress?.();
     });
     expect(await addWalkToCalendar(WALK, "Rex")).toBe(false);
+  });
+});
+
+describe("addWalksToCalendar (Add to calendar on a walk routine card)", () => {
+  const WALKS = [WALK, { ...WALK, time: "13:00" }, { ...WALK, time: "19:30" }];
+
+  it("adds every walk with ONE permission check and ONE result alert", async () => {
+    expect(await addWalksToCalendar(WALKS, "Rex")).toBe(3);
+    expect(Calendar.createEventAsync).toHaveBeenCalledTimes(3);
+    expect(Calendar.getCalendarPermissionsAsync).toHaveBeenCalledTimes(1);
+    expect(Alert.alert).toHaveBeenCalledTimes(1);
+    expect(Alert.alert.mock.calls[0][1]).toBe("3 walk blocks added to your calendar.");
+  });
+
+  it("asks once and shows one 'permission needed' alert when the owner says Not now", async () => {
+    Calendar.getCalendarPermissionsAsync.mockResolvedValue({ status: "denied" });
+    Alert.alert.mockImplementation((_t, _m, buttons) => {
+      buttons?.find((b) => b.text === "Not now")?.onPress?.();
+    });
+    expect(await addWalksToCalendar(WALKS, "Rex")).toBe(0);
+    expect(Calendar.createEventAsync).not.toHaveBeenCalled();
+    // rationale + "Permission needed" — not 2 per walk.
+    expect(Alert.alert).toHaveBeenCalledTimes(2);
+  });
+
+  it("shows the friendly failure alert (no raw error) when the native write throws", async () => {
+    Calendar.createEventAsync.mockRejectedValue(new Error("SQLiteException: boom"));
+    jest.spyOn(console, "error").mockImplementation(() => {});
+    expect(await addWalksToCalendar(WALKS, "Rex")).toBe(0);
+    expect(Alert.alert).toHaveBeenCalledTimes(1);
+    expect(Alert.alert.mock.calls[0][1]).toBe("Could not add the walk to your calendar. Please try again.");
+  });
+
+  it("no walks → nothing asked, nothing added", async () => {
+    expect(await addWalksToCalendar(undefined)).toBe(0);
+    expect(await addWalksToCalendar([])).toBe(0);
+    expect(Calendar.getCalendarPermissionsAsync).not.toHaveBeenCalled();
+  });
+
+  it("a single walk keeps the single-walk wording", async () => {
+    expect(await addWalksToCalendar([WALK], "Rex")).toBe(1);
+    expect(Alert.alert).toHaveBeenCalledTimes(1);
+    expect(Alert.alert.mock.calls[0][0]).toBe("Added to calendar");
   });
 });
 
