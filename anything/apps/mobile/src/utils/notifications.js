@@ -52,7 +52,8 @@ export async function initNotifications() {
       // Android shows nothing for scheduled notifications without a channel.
       if (Platform.OS === "android") {
         await Notifications.setNotificationChannelAsync("default", {
-          name: "Reminders",
+          // The name people see in Android's notification settings, in their language.
+          name: translate("permissionAlerts.remindersChannel", "Reminders"),
           importance: Notifications.AndroidImportance.HIGH,
           sound: "default",
         });

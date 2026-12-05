@@ -11,6 +11,7 @@ import BusinessHeader from "@/components/Business/BusinessHeader";
 import { useActiveProvider } from "@/hooks/useActiveProvider";
 import { useProviderThreads } from "@/hooks/useProviders";
 import { useMyProfileId } from "@/hooks/useUserProfile";
+import { formatLocalDate } from "@/utils/localeDateTime";
 
 // Business mode v2 → Messages tab. The active provider's conversation inbox (its message threads),
 // reusing the existing messaging infra from the PROVIDER perspective (useProviderThreads →
@@ -29,7 +30,7 @@ function formatTime(ts) {
   if (diffHours < 24) return `${diffHours}h`;
   if (diffDays === 1) return "1d";
   if (diffDays < 7) return `${diffDays}d`;
-  return then.toLocaleDateString();
+  return formatLocalDate(then, { day: "numeric", month: "numeric", year: "numeric" });
 }
 
 export default function BusinessMessages() {

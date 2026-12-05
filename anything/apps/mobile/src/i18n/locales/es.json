@@ -2638,6 +2638,7 @@
     "comment_other": "COMENTARIOS",
     "noComments": "Sin comentarios todavía — iniciá la conversación.",
     "addCommentPlaceholder": "Agregá un comentario...",
+    "someone": "alguien",
     "composeTitle": "Nueva discusión",
     "categoryLabel": "Categoría",
     "titleLabel": "Título",
@@ -3869,6 +3870,7 @@
     "addedBodyRepeating": "Agregamos el bloque de paseo a tu calendario como evento repetido.",
     "addFailedBody": "No pudimos agregar el paseo a tu calendario. Probá de nuevo.",
     "remindersTitle": "Activar recordatorios",
+    "remindersChannel": "Recordatorios",
     "remindersBody": "PawPi puede recordarte las comidas, los paseos, los medicamentos y los controles con foto para que la rutina de cuidado de tu mascota siga al día.",
     "maybeLater": "Más tarde",
     "enableReminders": "Activar recordatorios"

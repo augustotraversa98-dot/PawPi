@@ -122,7 +122,7 @@ export default function CommunityScreen() {
               }}
             >
               <Text style={[TYPE.footnote, { color: COLORS.mutedBrown, fontWeight: "600" }]}>
-                🐾 {thread.author_username || "someone"}
+                🐾 {thread.author_username || t("forum.someone")}
               </Text>
               <View style={{ flexDirection: "row", alignItems: "center", gap: 5 }}>
                 <Megaphone size={14} color={COLORS.mutedBrown} />

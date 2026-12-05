@@ -18,6 +18,7 @@ import { Card, PressableScale, GlassSurface } from "@/components/ui";
 import { useDMThreads } from "@/hooks/useDMs";
 import { useMyThreads } from "@/hooks/useProviders";
 import { useSearch, useDebouncedValue } from "@/hooks/useSearch";
+import { formatLocalDate } from "@/utils/localeDateTime";
 
 // Unified Messages hub (ticket 2.40): owner↔owner DMs (people) AND owner↔business
 // provider chats, side by side with an All / People / Businesses filter, plus an
@@ -35,7 +36,7 @@ const formatMessageTime = (timestamp) => {
   if (diffHours < 24) return `${diffHours}h`;
   if (diffDays === 1) return "Yesterday";
   if (diffDays < 7) return `${diffDays}d`;
-  return then.toLocaleDateString();
+  return formatLocalDate(then, { day: "numeric", month: "numeric", year: "numeric" });
 };
 
 // Normalize a people DM thread + a business provider thread into one row shape.

@@ -10,6 +10,7 @@ import MapLocationView from "@/components/Map/MapLocationView";
 import { useMyProviders, useWalkerWalkHistory } from "@/hooks/useProviders";
 import { isValidCoord } from "@/utils/walkBuddies";
 import { formatKmFromMetres } from "@/utils/distance";
+import { formatLocalDate } from "@/utils/localeDateTime";
 
 // WALKER walk history (ticket B5) — a walker's finished walks, newest-first: dog + date + duration
 // + distance, expandable to the real route drawn on the map (MapLocationView), the pickup marker
@@ -151,7 +152,7 @@ function HistoryCard({ session, expanded, onToggle, t }) {
             {session.pet_name || t("walkHistory.dog", "Dog")}
           </Text>
           <Text style={{ fontSize: 13, color: COLORS.mutedBrown, marginTop: 2 }}>
-            {date ? new Date(date).toLocaleDateString() : ""}
+            {date ? formatLocalDate(date, { day: "numeric", month: "numeric", year: "numeric" }) : ""}
             {mins != null ? ` · ${mins} min` : ""}
             {distance != null ? ` · ${distance}` : ""}
           </Text>

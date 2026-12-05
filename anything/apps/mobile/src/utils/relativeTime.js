@@ -9,6 +9,8 @@
 // either a number (the `now` epoch, back-compat) or an options object `{ now, t }` where `t` is
 // react-i18next's translate fn. Without `t`, English literals are returned (back-compat for the
 // pure unit tests + any untranslated caller). Keys live under `feed.*` in the locale files.
+import { formatLocalDate } from "./localeDateTime";
+
 export function formatRelativeTime(input, nowOrOpts = Date.now()) {
   // Back-compat: 2nd arg may be the `now` epoch (number) or an options object.
   const opts =
@@ -39,5 +41,7 @@ export function formatRelativeTime(input, nowOrOpts = Date.now()) {
   if (hr < 24) return label("hoursShort", `${hr}h`, { count: hr });
   if (day === 1) return label("yesterday", "yesterday");
   if (day < 7) return label("daysShort", `${day}d`, { count: day });
-  return new Date(then).toLocaleDateString();
+  // Older posts: a day-first date in the app's language (es-AR / en-GB), not the phone's
+  // locale (an English phone with the app in Spanish showed "9/15/2026"; QA 2026-12-04).
+  return formatLocalDate(then, { day: "numeric", month: "numeric", year: "numeric" });
 }

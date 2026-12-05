@@ -31,6 +31,12 @@ import KeyboardAvoidingAnimatedView from "@/components/KeyboardAvoidingAnimatedV
 export default function ForumThreadScreen() {
   const { t } = useTranslation();
   const insets = useSafeAreaInsets();
+  // The list shows the category translated (community.category.*); an unknown one stays as stored.
+  const categoryLabel = (category) => {
+    const key = `community.category.${category}`;
+    const label = t(key);
+    return label === key ? category : label;
+  };
   const router = useRouter();
   const { id } = useLocalSearchParams();
   const threadId = id ? parseInt(id) : null;
@@ -130,7 +136,8 @@ export default function ForumThreadScreen() {
                       { flex: 1, color: COLORS.mutedBrown, fontWeight: "700", letterSpacing: 0 },
                     ]}
                   >
-                    {thread.category} · 🐾 {thread.author_username || "someone"}
+                    {categoryLabel(thread.category)} · 🐾{" "}
+                    {thread.author_username || t("forum.someone")}
                   </Text>
                   {/* Report/Block the thread author (T4) — hidden on your own thread. */}
                   <ModerationMenu
@@ -196,7 +203,7 @@ export default function ForumThreadScreen() {
                     <Text
                       style={[TYPE.footnote, { flex: 1, color: COLORS.mutedBrown, fontWeight: "700" }]}
                     >
-                      🐾 {c.author_username || "someone"}
+                      🐾 {c.author_username || t("forum.someone")}
                     </Text>
                     {/* Report/Block the comment author (T4) — hidden on your own comment. */}
                     <ModerationMenu
