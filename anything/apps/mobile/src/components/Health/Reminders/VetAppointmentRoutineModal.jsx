@@ -16,7 +16,43 @@ import { useTranslation } from "react-i18next";
 import DateField from "@/components/DateField";
 import TimeField from "@/components/TimeField";
 import { useCurrentPet } from "@/hooks/usePetProfile";
-import { formatDisplayDate, parseDateValue } from "@/utils/canonicalDateTime";
+import {
+  canonicalizeDateValue,
+  formatDisplayDate,
+  parseDateValue,
+  parseTimeValue,
+  toCanonicalDate,
+  toCanonicalTime,
+} from "@/utils/canonicalDateTime";
+
+// The API sends appointment_date as a timestamp ("2026-12-20T00:00:00.000Z") and appointment_time as "HH:MM:SS".
+// The form (and its validation) works in canonical "YYYY-MM-DD" / "HH:MM": seeding it with the raw values made every
+// edit fail with "Choose a valid date" (QA night 2026-12-05, N-20).
+export function appointmentToForm(appointment) {
+  const time = parseTimeValue(appointment.appointment_time);
+  return {
+    title: appointment.title || "",
+    appointmentDate: canonicalizeDateValue(appointment.appointment_date),
+    appointmentTime: time ? toCanonicalTime(time) : "10:00",
+    clinic: appointment.clinic || "",
+    veterinarian: appointment.veterinarian || "",
+    reasonForVisit: appointment.reason_for_visit || "",
+    notes: appointment.notes || "",
+    reminderEnabled: appointment.reminder_enabled ?? true,
+    timeSensitive: appointment.time_sensitive ?? true,
+    reminderTiming: appointment.reminder_timing || "1_day_before",
+    addToCalendar: appointment.add_to_calendar ?? false,
+  };
+}
+
+// "Upcoming appointments" lists today and later only; past visits live in the Vet Record history (N-18).
+export function upcomingAppointments(appointments, now = new Date()) {
+  const today = toCanonicalDate(now);
+  return (appointments || []).filter((a) => {
+    const day = canonicalizeDateValue(a?.appointment_date);
+    return day !== "" && day >= today;
+  });
+}
 import {
   addVetAppointmentToCalendar,
   updateVetAppointmentInCalendar,
@@ -156,6 +192,9 @@ export default function VetAppointmentRoutineModal({
       });
       Alert.alert(t("health.reminders.vetAppt.successTitle"), t("health.reminders.vetAppt.createdBody"));
       resetForm();
+      // Back to the list, where the new appointment shows (the sheet used to stay on a blank "New appointment"
+      // form, even after closing and reopening it, which invited a duplicate).
+      setEditingAppointmentId(null);
     },
     onError: (error) => {
       console.error("[VetAppt] Create error:", error);
@@ -295,19 +334,7 @@ export default function VetAppointmentRoutineModal({
   };
 
   const handleEditAppointment = (appointment) => {
-    setFormData({
-      title: appointment.title || "",
-      appointmentDate: appointment.appointment_date || "",
-      appointmentTime: appointment.appointment_time || "10:00",
-      clinic: appointment.clinic || "",
-      veterinarian: appointment.veterinarian || "",
-      reasonForVisit: appointment.reason_for_visit || "",
-      notes: appointment.notes || "",
-      reminderEnabled: appointment.reminder_enabled ?? true,
-      timeSensitive: appointment.time_sensitive ?? true,
-      reminderTiming: appointment.reminder_timing || "1_day_before",
-      addToCalendar: appointment.add_to_calendar ?? false,
-    });
+    setFormData(appointmentToForm(appointment));
     setEditingAppointmentId(appointment.id);
     setExpandedAppointmentId(appointment.id);
   };
@@ -427,6 +454,7 @@ export default function VetAppointmentRoutineModal({
   };
 
   const isEditing = editingAppointmentId !== null;
+  const upcoming = upcomingAppointments(appointments);
   const isSaving = createMutation.isPending || updateMutation.isPending;
 
   return (
@@ -954,7 +982,7 @@ export default function VetAppointmentRoutineModal({
           {/* Appointments List */}
           {!isEditing && (
             <>
-              {appointments.length === 0 ? (
+              {upcoming.length === 0 ? (
                 // Empty State
                 <View
                   style={{
@@ -1012,7 +1040,7 @@ export default function VetAppointmentRoutineModal({
                   </View>
 
                   {/* Appointment Cards */}
-                  {appointments.map((appt) => {
+                  {upcoming.map((appt) => {
                     const isExpanded = expandedAppointmentId === appt.id;
                     return (
                       <View
