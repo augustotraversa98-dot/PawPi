@@ -190,6 +190,12 @@ function RowActions({ onEdit, onDelete, editLabel, deleteLabel }) {
 
 const canonical = (v) => canonicalizeDateValue(v);
 
+// R2-C-08: the "Enable reminders" toggle on medications / vaccines / preventives only stored
+// reminder_enabled — no app or server code schedules a notification from it, so switching it on
+// promised reminders that never came. Hidden (like the unwired Reminder Settings switches, #952)
+// until a scheduler reads the flag; the saved value is still round-tripped unchanged on edit.
+export const SHOW_UNWIRED_CARE_REMINDERS = false;
+
 export default function MedicationModal({
   visible,
   onClose,
@@ -599,11 +605,13 @@ export default function MedicationModal({
                 <Field label={tc("fieldNotes")}>
                   <Input value={medNotes} onChangeText={setMedNotes} placeholder={tc("phNotes")} multiline />
                 </Field>
+                {SHOW_UNWIRED_CARE_REMINDERS && (
                 <ReminderToggle
                   enabled={medReminderEnabled}
                   onToggle={() => setMedReminderEnabled((v) => !v)}
                   label={tc("fieldEnableReminders")}
                 />
+                )}
                 {formActions(saveMedication, createMed.isPending || updateMed.isPending)}
               </>
             ))}
@@ -709,11 +717,13 @@ export default function MedicationModal({
                 <Field label={tc("fieldNotes")}>
                   <Input value={vaxNotes} onChangeText={setVaxNotes} placeholder={tc("phNotes")} multiline />
                 </Field>
+                {SHOW_UNWIRED_CARE_REMINDERS && (
                 <ReminderToggle
                   enabled={vaxReminderEnabled}
                   onToggle={() => setVaxReminderEnabled((v) => !v)}
                   label={tc("fieldEnableReminders")}
                 />
+                )}
                 {formActions(saveVaccine, createVax.isPending || updateVax.isPending)}
               </>
             ))}
@@ -807,11 +817,13 @@ export default function MedicationModal({
                 <Field label={tc("fieldNotes")}>
                   <Input value={prevNotes} onChangeText={setPrevNotes} placeholder={tc("phNotes")} multiline />
                 </Field>
+                {SHOW_UNWIRED_CARE_REMINDERS && (
                 <ReminderToggle
                   enabled={prevReminderEnabled}
                   onToggle={() => setPrevReminderEnabled((v) => !v)}
                   label={tc("fieldEnableReminders")}
                 />
+                )}
                 {formActions(savePreventive, createPrev.isPending || updatePrev.isPending)}
               </>
             ))}
