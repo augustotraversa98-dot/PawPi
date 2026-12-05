@@ -258,6 +258,7 @@
       "fieldPolicy": "N.° de póliza",
       "nextVisitEmptyTitle": "Sin próxima cita",
       "nextVisitEmptyDesc": "Programá una visita al veterinario para que PawPi te lo recuerde.",
+      "nextVisitSchedule": "Programar una visita",
       "apptAt": "{{date}} a las {{time}}",
       "tabVaccines": "Vacunas",
       "tabVisits": "Visitas y procedimientos",

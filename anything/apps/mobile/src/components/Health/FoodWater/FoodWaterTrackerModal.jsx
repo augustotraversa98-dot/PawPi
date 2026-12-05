@@ -17,6 +17,7 @@ import {
   Droplet,
 } from "lucide-react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { usePageSheetTopInset } from "@/hooks/useSheetInsets";
 import { useTranslation } from "react-i18next";
 import useCloseTimer from "@/hooks/useCloseTimer";
 import useFormBaseline from "@/hooks/useFormBaseline";
@@ -76,6 +77,8 @@ export default function FoodWaterTrackerModal({
   const { t } = useTranslation();
   const closeTimer = useCloseTimer(visible);
   const insets = useSafeAreaInsets();
+  // iOS pageSheets already start below the status bar; only Android (full-screen, edge-to-edge) needs it.
+  const sheetTop = usePageSheetTopInset();
   const logFoodMutation = useLogFood();
   const [step, setStep] = useState("type"); // type, quickChoice, foodForm, waterForm, confirmation
   const [trackingType, setTrackingType] = useState(initialType);
@@ -207,7 +210,7 @@ export default function FoodWaterTrackerModal({
       onRequestClose={requestClose}
     >
       <View
-        style={{ flex: 1, backgroundColor: C.cream, paddingTop: insets.top }}
+        style={{ flex: 1, backgroundColor: C.cream, paddingTop: sheetTop }}
       >
         {/* Header */}
         <View

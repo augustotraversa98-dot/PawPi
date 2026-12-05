@@ -12,6 +12,7 @@ import {
 import KeyboardAwareScrollView from "@/components/KeyboardAwareScrollView";
 import { X, Check, Play, Edit3, Users, AlertCircle } from "lucide-react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { usePageSheetTopInset } from "@/hooks/useSheetInsets";
 import { useLogWalk } from "@/hooks/useHealthTracking";
 import useDiscardGuard from "@/hooks/useDiscardGuard";
 import WalkTrackingSettings from "./WalkTrackingSettings";
@@ -47,6 +48,8 @@ export default function WalkActivityModal({
 }) {
   const { t } = useTranslation();
   const insets = useSafeAreaInsets();
+  // iOS pageSheets already start below the status bar; only Android (full-screen, edge-to-edge) needs it.
+  const sheetTop = usePageSheetTopInset();
   const logWalkMutation = useLogWalk();
   const { data: currentPet } = useCurrentPet();
   // "Start walk" times a real walk (StartWalkModal), then PostWalkFeedbackModal saves it. It used to only say
@@ -169,7 +172,7 @@ export default function WalkActivityModal({
       onRequestClose={handleClose}
     >
       <View
-        style={{ flex: 1, backgroundColor: C.cream, paddingTop: insets.top }}
+        style={{ flex: 1, backgroundColor: C.cream, paddingTop: sheetTop }}
       >
         {/* Header */}
         <View
@@ -460,10 +463,9 @@ export default function WalkActivityModal({
                           fontSize: 13,
                           fontWeight: pace === p ? "700" : "600",
                           color: pace === p ? "#FFF" : C.warmBrown,
-                          textTransform: "capitalize",
                         }}
                       >
-                        {p}
+                        {t(`walkFeedback.paceOpt.${p}`)}
                       </Text>
                     </TouchableOpacity>
                   ))}
@@ -503,10 +505,9 @@ export default function WalkActivityModal({
                           fontSize: 13,
                           fontWeight: energyAfter === e ? "700" : "600",
                           color: energyAfter === e ? "#FFF" : C.warmBrown,
-                          textTransform: "capitalize",
                         }}
                       >
-                        {e}
+                        {t(`walkFeedback.level.${e}`)}
                       </Text>
                     </TouchableOpacity>
                   ))}

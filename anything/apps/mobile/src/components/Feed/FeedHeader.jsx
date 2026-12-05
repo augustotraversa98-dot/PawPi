@@ -2,7 +2,7 @@ import React from "react";
 import { View, Text } from "react-native";
 import { Bell, Search, MessageCircle } from "lucide-react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { useRouter } from "expo-router";
+import { useGuardedRouter } from "@/hooks/useGuardedRouter";
 import { useTranslation } from "react-i18next";
 import { COLORS, TYPE, RADIUS, SPACING, MATERIALS, BLUR } from "@/constants/theme";
 import { GlassSurface, PressableScale, PawMark } from "@/components/ui";
@@ -41,7 +41,7 @@ function HeaderIconButton({ onPress, accessibilityLabel, testID, children }) {
 export function FeedHeader() {
   const { t } = useTranslation();
   const insets = useSafeAreaInsets();
-  const router = useRouter();
+  const router = useGuardedRouter();
   const unreadReminderCount = useSocialPetStore(
     (state) => state.unreadNotificationCount,
   );

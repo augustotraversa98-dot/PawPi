@@ -13,7 +13,7 @@ import {
   useWindowDimensions,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { useRouter } from "expo-router";
+import { useGuardedRouter } from "@/hooks/useGuardedRouter";
 import * as Location from "expo-location";
 import { openAppSettings, requestLocationWithRationale } from "@/utils/permissionAlert";
 import { useTranslation } from "react-i18next";
@@ -222,7 +222,7 @@ export default function ServicesDiscovery({
   allowedCategories = STORES_VETS_ALLOWED,
 }) {
   const insets = useSafeAreaInsets();
-  const router = useRouter();
+  const router = useGuardedRouter();
   const { t } = useTranslation();
   const { height: winHeight } = useWindowDimensions();
   const isWide = useIsWideScreen();

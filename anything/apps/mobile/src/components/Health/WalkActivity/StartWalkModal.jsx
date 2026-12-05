@@ -14,6 +14,7 @@ import {
 import KeyboardAwareScrollView from "@/components/KeyboardAwareScrollView";
 import { X, Pause, Play, StopCircle, Plus, Edit3 } from "lucide-react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { usePageSheetTopInset } from "@/hooks/useSheetInsets";
 
 const C = {
   cream: COLORS.cream,
@@ -41,6 +42,8 @@ export default function StartWalkModal({
 }) {
   const { t } = useTranslation();
   const insets = useSafeAreaInsets();
+  // iOS pageSheets already start below the status bar; only Android (full-screen, edge-to-edge) needs it.
+  const sheetTop = usePageSheetTopInset();
   const [elapsedSeconds, setElapsedSeconds] = useState(0);
   const [isPaused, setIsPaused] = useState(false);
   const [walkNotes, setWalkNotes] = useState("");
@@ -244,7 +247,7 @@ export default function StartWalkModal({
       onRequestClose={handleClose}
     >
       <View
-        style={{ flex: 1, backgroundColor: C.cream, paddingTop: insets.top }}
+        style={{ flex: 1, backgroundColor: C.cream, paddingTop: sheetTop }}
       >
         {/* Header */}
         <View

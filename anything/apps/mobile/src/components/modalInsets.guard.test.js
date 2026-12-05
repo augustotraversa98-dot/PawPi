@@ -19,6 +19,9 @@
 //     transparent modal (bottom sheet / full-window overlay) uses a bottom inset (or is listed).
 //  3. full-screen modal (neither): uses a top inset AND a bottom inset (or is listed).
 //  4. Allowlist is honest: every entry exists and still trips the rule it excuses.
+//  5. A pageSheet never pads by a bare `insets.top`: on iOS the sheet already starts below the status
+//     bar and the root SafeAreaProvider's top inset (~59pt) would open a blank band above the header.
+//     Use usePageSheetTopInset() (Android only), or gate it on Platform.OS === "android".
 
 const fs = require("fs");
 const path = require("path");
@@ -99,6 +102,9 @@ function modalsIn(src) {
         top: TOP.test(body),
         bottom: BOTTOM.test(body),
         dialog: /justifyContent: "center"/.test(backdropOpen),
+        bareTop:
+          kind === "pageSheet" &&
+          /\binsets\??\.top\b/.test(body.replace(/Platform\.OS === "android" \? insets\??\.top/g, "")),
       });
     },
   });
@@ -145,7 +151,20 @@ describe("edge-to-edge modal inset guard", () => {
     expect(stale).toEqual([]);
   });
 
+  it("rule 5: no pageSheet pads by a bare insets.top (iOS double inset)", () => {
+    const offenders = MODALS.filter((m) => m.bareTop).map((m) => m.at);
+    expect(offenders).toEqual([]);
+  });
+
   describe("analyzer sanity", () => {
+    it("rule 5 flags a bare insets.top in a pageSheet only", () => {
+      expect(modalsIn(`<Modal presentationStyle="pageSheet"><View style={{ paddingTop: insets.top }} /></Modal>`)[0].bareTop).toBe(true);
+      expect(modalsIn(`<Modal presentationStyle="pageSheet"><View style={{ paddingTop: sheetTop }} /></Modal>`)[0].bareTop).toBe(false);
+      expect(
+        modalsIn(`<Modal presentationStyle="pageSheet"><View style={{ paddingTop: (Platform.OS === "android" ? insets.top : 0) }} /></Modal>`)[0].bareTop,
+      ).toBe(false);
+      expect(modalsIn(`<Modal><View style={{ paddingTop: insets.top }} /></Modal>`)[0].bareTop).toBe(false);
+    });
     const one = (code) => modalsIn(code)[0];
     it("flags a pageSheet with no insets and clears one with both", () => {
       expect(violation(one(`<Modal presentationStyle="pageSheet"><View /></Modal>`))).toMatch(/top bottom/);

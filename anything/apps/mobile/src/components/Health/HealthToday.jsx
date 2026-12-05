@@ -31,7 +31,7 @@ import {
   Eye,
   X,
 } from "lucide-react-native";
-import { useRouter } from "expo-router";
+import { useGuardedRouter } from "@/hooks/useGuardedRouter";
 import { useQueryClient } from "@tanstack/react-query";
 import useRemindersStore from "@/store/remindersStore";
 import useRoutinesStore from "@/store/routinesStore";
@@ -68,7 +68,7 @@ const OVERDUE_COLLAPSE_THRESHOLD = 5;
 
 export default function HealthToday() {
   const { t } = useTranslation();
-  const router = useRouter();
+  const router = useGuardedRouter();
   const queryClient = useQueryClient();
   const { data: currentPet } = useCurrentPet();
   // (AUDIT A-17) Subscribe with per-field selectors instead of the whole store,

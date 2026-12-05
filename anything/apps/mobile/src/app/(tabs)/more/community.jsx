@@ -7,7 +7,7 @@ import {
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import useBottomClearance from "@/hooks/useBottomClearance";
-import { useRouter } from "expo-router";
+import { useGuardedRouter } from "@/hooks/useGuardedRouter";
 import { useTranslation } from "react-i18next";
 import { ArrowLeft, Megaphone, Plus, Flame, Clock, TrendingUp, CalendarDays, RotateCcw } from "lucide-react-native";
 import {
@@ -45,7 +45,7 @@ const SORTS = [
 export default function CommunityScreen() {
   const insets = useSafeAreaInsets();
   const bottomClearance = useBottomClearance();
-  const router = useRouter();
+  const router = useGuardedRouter();
   const { t } = useTranslation();
   const [activeCategory, setActiveCategory] = useState("All");
   const [sort, setSort] = useState("hot");

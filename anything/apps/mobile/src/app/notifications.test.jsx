@@ -623,3 +623,52 @@ describe("record invitation notifications", () => {
   });
 });
 
+
+// R4-2: rows whose only action used to be "go back to the feed" open the screen where they are answered.
+describe("R4-2 rows that open their own screen", () => {
+  const row = (id, type, subject_ref, body) => ({
+    id,
+    type,
+    subject_ref,
+    body,
+    read_at: null,
+    created_at: "2026-06-17T12:00:00.000Z",
+    actor_username: "ana",
+    actor_avatar: null,
+  });
+
+  test("a family-sharing invite opens Shared with me (where it is accepted) and marks it read", () => {
+    mockDbNotifications = [row(31, "pet_share_invite", "12", "Ana invited you to help care for Rex.")];
+    const { getByText } = render(<NotificationsScreen />);
+    fireEvent.press(getByText("Ana invited you to help care for Rex."));
+    expect(mockMarkRead).toHaveBeenCalledWith({ ids: [31] });
+    expect(mockPush).toHaveBeenCalledWith({ pathname: "/pet-sharing", params: { tab: "shared" } });
+  });
+
+  test("an accepted invite opens that dog's sharing; a lost alert opens the lost & found board", () => {
+    mockDbNotifications = [
+      row(32, "pet_share_accepted", "12", "Ana accepted your invitation to care for Rex."),
+      row(33, "lost_alert", "7", "Luna is missing. Keep an eye out!"),
+    ];
+    const { getByText } = render(<NotificationsScreen />);
+    fireEvent.press(getByText("Ana accepted your invitation to care for Rex."));
+    expect(mockPush).toHaveBeenCalledWith({ pathname: "/pet-sharing", params: { petId: "12" } });
+    fireEvent.press(getByText("Luna is missing. Keep an eye out!"));
+    expect(mockPush).toHaveBeenCalledWith({ pathname: "/lost-found" });
+  });
+
+  test("a business booking row opens the business Bookings tab", () => {
+    mockDbNotifications = [row(34, "biz_booking", "88", null)];
+    const { getAllByText } = render(<NotificationsScreen />);
+    const en = require("@/i18n/locales/en.json");
+    fireEvent.press(getAllByText(en.bizNotifBell.biz_booking)[0]);
+    expect(mockPush).toHaveBeenCalledWith({ pathname: "/business/bookings" });
+  });
+
+  test("paw rows still go back to the feed (unchanged)", () => {
+    mockDbNotifications = [dbPaw];
+    const { getByText } = render(<NotificationsScreen />);
+    fireEvent.press(getByText(/pawed your post/));
+    expect(mockPush).not.toHaveBeenCalled();
+  });
+});

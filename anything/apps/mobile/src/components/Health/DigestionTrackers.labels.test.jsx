@@ -79,3 +79,13 @@ test("poo details: consistency, colour and effort chips are Spanish", () => {
   }
   expectAbsent(screen, ["hard", "soft", "liquid", "brown", "yellow", "green", "black", "red", "none", "mild", "strong"]);
 });
+
+// N-51 (font scale 1.3): a relation/appetite chip label that wraps ("No quiso comer") stays centred.
+test("vomit details: wrapped chip labels are centred", () => {
+  const screen = render(<VomitTrackerModal visible onClose={jest.fn()} />);
+  fireEvent.press(screen.getByText("Algo cambió / agregar detalles"));
+  for (const label of ["Antes de comer", "Después de comer", "Comió menos", "No quiso comer"]) {
+    const style = Object.assign({}, ...[screen.getByText(label).props.style].flat());
+    expect(style.textAlign).toBe("center");
+  }
+});

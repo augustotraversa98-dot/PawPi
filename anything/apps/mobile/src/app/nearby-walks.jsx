@@ -11,6 +11,7 @@ import {
 } from "react-native";
 import KeyboardAwareScrollView from "@/components/KeyboardAwareScrollView";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { usePageSheetTopInset } from "@/hooks/useSheetInsets";
 import { useRouter } from "expo-router";
 import * as Location from "expo-location";
 import { requestLocationWithRationale } from "@/utils/permissionAlert";
@@ -49,6 +50,8 @@ const C = {
 export default function NearbyWalksPage() {
   const { t } = useTranslation();
   const insets = useSafeAreaInsets();
+  // iOS pageSheets already start below the status bar; only Android (full-screen, edge-to-edge) needs it.
+  const sheetTop = usePageSheetTopInset();
   const router = useRouter();
   const { data: currentPet } = useCurrentPet();
   const [tab, setTab] = useState("nearby"); // 'nearby' (public) | 'invited' (private)
@@ -566,7 +569,7 @@ export default function NearbyWalksPage() {
           style={{
             flex: 1,
             backgroundColor: C.cream,
-            paddingTop: insets.top,
+            paddingTop: sheetTop,
           }}
         >
           <View

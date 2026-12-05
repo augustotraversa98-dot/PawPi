@@ -150,6 +150,8 @@ function EventsContent() {
         e.my_calendar_event_id ? t("calendar.updated") : t("calendar.added"),
         e.title,
       );
+    } else if (result?.declined) {
+      // "Not now" on the calendar prompt: nothing more to say (QA night N-12).
     } else if (result?.error === "permission_denied") {
       // Refused for good → offer the phone's settings (R2-F-14). Event copy speaks of the RSVP, not a booking (R2-G-21).
       if (result.blocked) alertCalendarPermissionNeeded("blocked");

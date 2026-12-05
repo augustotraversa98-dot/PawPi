@@ -11,6 +11,7 @@ import {
   useWindowDimensions,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { usePageSheetTopInset } from "@/hooks/useSheetInsets";
 import { Camera, ChevronLeft, Video as VideoIcon, X } from "lucide-react-native";
 import { useTranslation } from "react-i18next";
 import * as ImagePicker from "expo-image-picker";
@@ -90,6 +91,8 @@ export const PostComposerModal = memo(function PostComposerModal({
 }) {
   const { t: i18nT } = useTranslation();
   const insets = useSafeAreaInsets();
+  // iOS pageSheets already start below the status bar; only Android (full-screen, edge-to-edge) needs it.
+  const sheetTop = usePageSheetTopInset();
   // Preview mirrors the feed frame: 4:5 portrait (height = 1.25 × width) so what you
   // crop is what the card will show. Width = screen minus the ScrollView's 20pt gutters.
   // Live window width (not read once at load: on Android it can be stale, and it changes on rotate / split screen / foldables).
@@ -278,7 +281,7 @@ export const PostComposerModal = memo(function PostComposerModal({
         {/* Header */}
         <View
           style={{
-            paddingTop: insets.top + 6,
+            paddingTop: sheetTop + 6,
             paddingHorizontal: 20,
             paddingBottom: 14,
             backgroundColor: COLORS.card,

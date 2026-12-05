@@ -17,8 +17,9 @@ import {
   Dog,
   Footprints,
 } from "lucide-react-native";
-import { useRouter } from "expo-router";
+import { useGuardedRouter } from "@/hooks/useGuardedRouter";
 import { goBackOr } from "@/utils/navigationBack";
+import { serverNotificationRoute } from "@/utils/notificationDeepLink";
 import { useTranslation } from "react-i18next";
 import { ownerDisplayName } from "@/utils/ownerDisplayName";
 import { parseFinderContact } from "@/utils/finderContact";
@@ -477,7 +478,9 @@ function mapDbNotification(n, t) {
       read: !!n.read_at,
       avatar: n.actor_avatar || null,
       // subject_ref meaning varies by type (booking/application/post/provider id); the business
-      // hub surfaces the detail — the bell renders the localized headline + marks read.
+      // hub surfaces the detail — the bell renders the localized headline, marks read and opens the hub tab that
+      // lists it (bookings / messages) when there is one.
+      opensRoute: serverNotificationRoute(n.type, n.subject_ref),
       relatedBookingId: null,
       relatedPetId: null,
       relatedPostId: null,
@@ -501,6 +504,8 @@ function mapDbNotification(n, t) {
     timestamp: n.created_at,
     read: !!n.read_at,
     avatar: n.actor_avatar || null,
+    // Family sharing, lost & found and pack streaks open their own screen (utils/notificationDeepLink).
+    opensRoute: serverNotificationRoute(n.type, n.subject_ref),
     // follow taps to the pet; paw/bark relate to a post (returns to the feed).
     relatedPetId: n.type === "follow" ? n.subject_ref : null,
     relatedPostId: n.type === "follow" ? null : n.subject_ref,
@@ -586,7 +591,7 @@ function filterLabel(filter, t) {
 
 export default function NotificationsScreen() {
   const insets = useSafeAreaInsets();
-  const router = useRouter();
+  const router = useGuardedRouter();
   const { t } = useTranslation();
   const [selectedFilter, setSelectedFilter] = useState("All");
 
@@ -688,6 +693,10 @@ export default function NotificationsScreen() {
       if (notif.opensShareOffersFor != null) {
         setActiveProvider(notif.opensShareOffersFor);
         router.push(SHARE_OFFERS_ROUTE);
+        return;
+      }
+      if (notif.opensRoute) {
+        router.push(notif.opensRoute);
         return;
       }
       if (notif.relatedBookingId) {

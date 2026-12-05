@@ -50,6 +50,7 @@ import { AddVetNoteModal } from "./VetRecord/AddVetNoteModal";
 import { AddVetRecordModal } from "./VetRecord/AddVetRecordModal";
 import MedicationModal from "./Medication/MedicationModal";
 import VetAppointmentDetailModal from "./VetAppointmentDetailModal";
+import VetAppointmentRoutineModal from "./Reminders/VetAppointmentRoutineModal";
 import PhotoHistory from "./PhotoCheck/PhotoHistory";
 import VetSummaryDashboard from "./VetSummary/VetSummaryDashboard";
 import { PrescriptionsSection } from "./VetRecord/PrescriptionsSection";
@@ -113,6 +114,9 @@ export default function HealthVetRecord() {
   // Deleting a vet-record entry is the owner's (the server filters on the owner); a family member can add and edit but not delete.
   const { can } = usePetPermissions();
   const canDeleteRecords = can("deleteVetRecord");
+  const canEditAppointments = can("editAppointments");
+  // "No upcoming appointment" offers the same form as Routines → Vet visit (QA night N-08: the card was a dead end).
+  const [showScheduleVisit, setShowScheduleVisit] = useState(false);
 
   // Localized "N items" for section count badges (explicit key select so it works
   // under the test i18n resolver, which doesn't do i18next plural suffixing).
@@ -2417,11 +2421,35 @@ export default function HealthVetRecord() {
                 )}
               </View>
             ) : (
-              <EmptyState
-                icon={Calendar}
-                title={t("health.vetRecord.nextVisitEmptyTitle")}
-                description={t("health.vetRecord.nextVisitEmptyDesc")}
-              />
+              <>
+                <EmptyState
+                  icon={Calendar}
+                  title={t("health.vetRecord.nextVisitEmptyTitle")}
+                  description={t("health.vetRecord.nextVisitEmptyDesc")}
+                />
+                {canEditAppointments && (
+                  <TouchableOpacity
+                    testID="schedule-vet-visit"
+                    accessibilityRole="button"
+                    onPress={() => setShowScheduleVisit(true)}
+                    style={{
+                      backgroundColor: MATERIALS.surfaceSunken,
+                      borderRadius: 12,
+                      paddingVertical: 12,
+                      minHeight: 44,
+                      flexDirection: "row",
+                      alignItems: "center",
+                      justifyContent: "center",
+                      gap: 8,
+                    }}
+                  >
+                    <Calendar size={16} color={COLORS.terracotta} />
+                    <Text style={{ flexShrink: 1, fontSize: 13, fontWeight: "700", color: COLORS.terracotta }}>
+                      {t("health.vetRecord.nextVisitSchedule")}
+                    </Text>
+                  </TouchableOpacity>
+                )}
+              </>
             )}
           </View>
         )}
@@ -3075,6 +3103,11 @@ export default function HealthVetRecord() {
           Today's countdown card. Marking complete / deleting inside it invalidates
           the appointments query; we also refresh the summary so the badge count
           stays in sync with the list. */}
+      {/* Saves on its own and refreshes ["vet-appointments"], the query the Next visit card reads. */}
+      {showScheduleVisit && (
+        <VetAppointmentRoutineModal visible onClose={() => setShowScheduleVisit(false)} onSave={() => {}} />
+      )}
+
       <VetAppointmentDetailModal
         visible={selectedAppointment !== null}
         appointment={selectedAppointment}

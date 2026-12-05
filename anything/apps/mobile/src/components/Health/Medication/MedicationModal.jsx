@@ -289,6 +289,14 @@ export default function MedicationModal({
     scrollViewRef.current?.scrollTo({ y: 0, animated: false });
   };
 
+  // Edit opens the form at the TOP of the sheet; from a card further down the list nothing visible
+  // happened (the form appeared off-screen above). Bring it into view (QA night 2026-12-05 N-48).
+  const openEdit = (id) => {
+    setEditingId(id);
+    setShowAddForm(true);
+    scrollViewRef.current?.scrollTo({ y: 0, animated: true });
+  };
+
   const openAdd = () => {
     setEditingId(null);
     resetActiveForm();
@@ -303,8 +311,7 @@ export default function MedicationModal({
     setMedPrescribedBy(med.prescribed_by || "");
     setMedNotes(med.notes || "");
     setMedReminderEnabled(!!med.reminder_enabled);
-    setEditingId(med.id);
-    setShowAddForm(true);
+    openEdit(med.id);
   };
 
   const saveMedication = async () => {
@@ -347,8 +354,7 @@ export default function MedicationModal({
     setVaxClinic(vax.clinic_name || "");
     setVaxNotes(vax.notes || "");
     setVaxReminderEnabled(!!vax.reminder_enabled);
-    setEditingId(vax.id);
-    setShowAddForm(true);
+    openEdit(vax.id);
   };
 
   const saveVaccine = async () => {
@@ -382,8 +388,7 @@ export default function MedicationModal({
     setPrevNextDue(canonical(prev.next_due));
     setPrevNotes(prev.notes || "");
     setPrevReminderEnabled(!!prev.reminder_enabled);
-    setEditingId(prev.id);
-    setShowAddForm(true);
+    openEdit(prev.id);
   };
 
   const savePreventive = async () => {
@@ -546,12 +551,18 @@ export default function MedicationModal({
                   }}
                 >
                   <Icon size={18} color={active ? "#FFF" : C.warmBrown} />
+                  {/* One line that shrinks to fit: at font scale 1.3 "Medicamentos" broke mid-word (QA night N-51). */}
                   <Text
+                    testID={`medication-tab-label-${key}`}
+                    numberOfLines={1}
+                    adjustsFontSizeToFit
+                    minimumFontScale={0.7}
                     style={{
                       fontSize: 11,
                       fontWeight: "700",
                       color: active ? "#FFF" : C.warmBrown,
                       marginTop: 4,
+                      textAlign: "center",
                     }}
                   >
                     {label}

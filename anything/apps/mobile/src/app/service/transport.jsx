@@ -195,6 +195,8 @@ export default function TransportScreen() {
         trip.calendar_event_id ? tr("calendar.updated") : tr("calendar.added"),
         trip.provider_name || "",
       );
+    } else if (result.declined) {
+      // "Not now" on the calendar prompt: nothing more to say (QA night N-12).
     } else if (result.error === "permission_denied") {
       // Refused for good → offer the phone's settings instead of a dead end (R2-F-14).
       if (result.blocked) alertCalendarPermissionNeeded("blocked");

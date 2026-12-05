@@ -12,7 +12,7 @@ import { Image } from "expo-image";
 import * as ImagePicker from "expo-image-picker";
 import { alertPermissionDenied } from "@/utils/permissionAlert";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { useRouter } from "expo-router";
+import { useRouter, useNavigation } from "expo-router";
 import { ArrowLeft, Check, Camera } from "lucide-react-native";
 import { useTranslation } from "react-i18next";
 import { useCurrentPet } from "@/hooks/usePetProfile";
@@ -93,6 +93,32 @@ export default function ProfileEditScreen() {
   });
 
   const [isSubmitting, setIsSubmitting] = useState(false);
+  // Leaving with unsaved edits (header Back, Android Back) asks first — the form as loaded is the baseline; a
+  // finished save leaves freely. (Pattern of the AddVetRecordModal discard guard, #951.)
+  const navigation = typeof useNavigation === "function" ? useNavigation() : null;
+  const seededFormRef = useRef(null);
+  const leavingRef = useRef(false);
+  const dirtyRef = useRef(false);
+  dirtyRef.current = seededFormRef.current != null && JSON.stringify(formData) !== seededFormRef.current;
+  useEffect(() => {
+    if (!navigation?.addListener) return undefined;
+    const unsubscribe = navigation.addListener("beforeRemove", (e) => {
+      if (leavingRef.current || !dirtyRef.current) return;
+      e.preventDefault();
+      Alert.alert(t("common.discardTitle"), t("common.discardBody"), [
+        { text: t("common.keepEditing"), style: "cancel" },
+        {
+          text: t("common.discardConfirm"),
+          style: "destructive",
+          onPress: () => {
+            leavingRef.current = true;
+            navigation.dispatch(e.data.action);
+          },
+        },
+      ]);
+    });
+    return unsubscribe;
+  }, [navigation, t]);
   // The age answers as loaded, so a save only sends an estimate the owner changed.
   const seededAge = useRef(null);
   // Same availability logic as onboarding: the pet's OWN current handle is fine; a taken or
@@ -136,7 +162,7 @@ export default function ProfileEditScreen() {
       console.log("[Profile Edit] Pre-filling form with pet data:", currentPet);
 
       seededAge.current = ageFormFromPet(currentPet);
-      setFormData({
+      const seeded = {
         photo: currentPet.avatar_url || null,
         name: currentPet.name || "",
         handle: currentPet.handle || "",
@@ -150,7 +176,9 @@ export default function ProfileEditScreen() {
         birthday: canonicalizeDateValue(currentPet.birthday),
         adoptionDate: canonicalizeDateValue(currentPet.adoption_date),
         notes: currentPet.notes || "",
-      });
+      };
+      seededFormRef.current = JSON.stringify(seeded);
+      setFormData(seeded);
     }
   }, [currentPet]);
 
@@ -217,7 +245,7 @@ export default function ProfileEditScreen() {
       // estimate the owner entered or changed (utils/petAgeForm.js), so saving
       // something else never restarts an estimate.
       const updatePayload = {
-        name: formData.name,
+        name: formData.name.trim(),
         handle: formData.handle || null,
         avatar_url: uploadedAvatarUrl,
         breed: formData.breed || null,
@@ -281,6 +309,7 @@ export default function ProfileEditScreen() {
       formTelemetry.complete();
       trackFeature("edit_profile");
       Alert.alert(t("profileEdit.successTitle"), t("profileEdit.successBody"));
+      leavingRef.current = true; // saved: leaving is not "discarding"
       goBackOr(router, "/(tabs)/more");
     } catch (error) {
       console.error("[Profile Edit] ========================================");
