@@ -14,6 +14,7 @@ import { useTranslation } from "react-i18next";
 import { SPAY_NEUTER_OPTIONS, SPAY_NEUTER_KEYS, canonicalSpayNeuter } from "@/utils/healthText";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useQueryClient } from "@tanstack/react-query";
+import { lifeStageKey } from "@/hooks/useLifeStage";
 import KeyboardSafeFormModal from "@/components/KeyboardSafeFormModal";
 import DateField from "@/components/DateField";
 import BirthdayOrAgeField from "@/components/Pets/BirthdayOrAgeField";
@@ -514,6 +515,10 @@ export default function EditMedicalProfileModal({
       // too, same as WeightModal.jsx does after logging a weight there.
       await queryClient.invalidateQueries({ queryKey: ["health", "weight-logs"] });
       await queryClient.invalidateQueries({ queryKey: ["health", "timeline"] });
+      // Also derived from what was just saved: Today's weigh-in resolution (its own ["weight-logs", petId] read) and the
+      // life stage (birthday / age / weight, 5-min cache), which otherwise kept the old stage and ring goals.
+      queryClient.invalidateQueries({ queryKey: ["weight-logs", petId] });
+      queryClient.invalidateQueries({ queryKey: lifeStageKey(petId) });
 
       Alert.alert(t("editMedicalProfile.savedTitle"), t("editMedicalProfile.savedBody"));
       onSave?.();

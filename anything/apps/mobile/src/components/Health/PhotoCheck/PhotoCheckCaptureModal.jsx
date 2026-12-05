@@ -312,6 +312,8 @@ export default function PhotoCheckCaptureModal({
       // readiness so the capture shows up immediately (previously invalidated
       // nothing — the new photo only appeared after a manual reload).
       queryClient.invalidateQueries({ queryKey: ["health", "photo-checks"] });
+      // Health → Today resolves a due photo check against its own ["photo-checks", petId] read (useTodayReminders).
+      queryClient.invalidateQueries({ queryKey: ["photo-checks", currentPet.id] });
       invalidateHealthGraph(queryClient, currentPet.id);
 
       // Mark reminder as complete

@@ -169,6 +169,9 @@ export default function WeightModal({ visible, onClose }) {
       await queryClient.invalidateQueries({
         queryKey: ["health", "weight-logs"],
       });
+      // Health → Today resolves a due weigh-in against its OWN ["weight-logs", petId] read (useTodayReminders):
+      // without this, a weight logged here left "Weigh-in" in Overdue/Due soon on Today.
+      queryClient.invalidateQueries({ queryKey: ["weight-logs", currentPet.id] });
       invalidateHealthGraph(queryClient, currentPet.id);
 
       resetForm();
@@ -209,6 +212,11 @@ export default function WeightModal({ visible, onClose }) {
             await queryClient.invalidateQueries({
               queryKey: ["health", "weight-logs"],
             });
+            // Today's weigh-in resolution and the Care Ring read this log too.
+            if (currentPet?.id != null) {
+              queryClient.invalidateQueries({ queryKey: ["weight-logs", currentPet.id] });
+              invalidateHealthGraph(queryClient, currentPet.id);
+            }
           } catch (e) {
             Alert.alert(t("trackers.weight.modal.deleteError"), friendlyErrorMessage(e, "trackers.weight.modal.pleaseTryAgain"));
           }
