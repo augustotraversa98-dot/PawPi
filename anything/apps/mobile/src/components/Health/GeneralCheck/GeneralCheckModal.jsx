@@ -31,6 +31,10 @@ import { alertPermissionRefused as alertPermissionDenied } from "@/utils/permiss
 import { CHECK_AREAS, CHANGE_OPTIONS, QUICK_SUGGESTION_COUNT } from "@/data/generalCheckData";
 import { useLogGeneralCheck } from "@/hooks/useHealthTracking";
 
+// "Ask AI — coming soon" was a locked, off-palette (purple) placeholder with nothing behind it. Hidden like
+// the other "coming soon" controls (QA 2026-10-16) until the feature ships; flip to bring it back.
+const SHOW_ASK_AI_PLACEHOLDER = false;
+
 const C = {
   cream: COLORS.cream,
   card: "#FFFBF7",
@@ -75,6 +79,9 @@ export default function GeneralCheckModal({
 
   const scrollViewRef = useRef(null);
   const logGeneralCheckMutation = useLogGeneralCheck();
+  // R3-5-09: isPending flips only after a re-render, so a double tap on Save / Complete logged the check
+  // twice (two rows on the health timeline). One save at a time.
+  const savingRef = useRef(false);
   const [upload, { loading: uploading }] = useUpload();
   const { data: currentPet } = useCurrentPet();
 
@@ -298,7 +305,8 @@ export default function GeneralCheckModal({
   };
 
   const handleComplete = async () => {
-    if (logGeneralCheckMutation.isPending) return;
+    if (logGeneralCheckMutation.isPending || savingRef.current) return;
+    savingRef.current = true;
 
     const changedCount = Object.values(checkData).filter(
       (area) => area.status === "changed",
@@ -336,6 +344,8 @@ export default function GeneralCheckModal({
     } catch (error) {
       // The mutation's onError already alerts; keep the modal open so the owner can retry.
       return;
+    } finally {
+      savingRef.current = false;
     }
 
     // Hand the created row back so a caller (the Care Ring) can offer Undo. No-op for the
@@ -949,6 +959,7 @@ export default function GeneralCheckModal({
               <TouchableOpacity
                 accessibilityRole="button"
                 onPress={handleBack}
+                accessibilityRole="button"
                 style={{
                   flex: 1,
                   backgroundColor: C.card,
@@ -974,6 +985,8 @@ export default function GeneralCheckModal({
               accessibilityRole="button"
               onPress={handleNext}
               disabled={isSaving}
+              accessibilityRole="button"
+              accessibilityState={{ disabled: isSaving, busy: isSaving }}
               style={{
                 flex: currentAreaIndex > 0 ? 2 : 1,
                 backgroundColor: isSaving ? C.mutedBrown + "40" : C.coral,
@@ -1375,6 +1388,7 @@ export default function GeneralCheckModal({
         )}
 
         {/* AI Placeholder */}
+        {SHOW_ASK_AI_PLACEHOLDER && (
         <View
           style={{
             backgroundColor: "#F3E5F5",
@@ -1417,6 +1431,7 @@ export default function GeneralCheckModal({
             {tc("askAiSoon")}
           </Text>
         </View>
+        )}
       </View>
 
       {/* Notes */}

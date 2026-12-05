@@ -460,3 +460,36 @@ describe.each([
     expect(onClose).toHaveBeenCalledTimes(1);
   });
 });
+
+// R3-5-09 — a double tap on Complete (before React re-renders) logged the check twice; the "Ask AI —
+// coming soon" placeholder (locked, off-palette) is hidden like the other coming-soon controls.
+describe.each(["en", "es"])("round 3 (%s)", (locale) => {
+  const L = () => require(`@/i18n/locales/${locale}.json`).health.generalCheck;
+  beforeEach(() => {
+    mockLocaleState.locale = locale;
+  });
+
+  test("two quick taps on Complete log ONE check", async () => {
+    let finish;
+    mockMutateAsync.mockImplementationOnce(() => new Promise((r) => (finish = r)));
+    const { getAllByText, getByText } = render(<GeneralCheckModal visible onClose={jest.fn()} />);
+    fireEvent.press(getAllByText(L().areas.energy.label)[0]);
+    let press;
+    for (let n = getByText(L().complete); n && !press; n = n.parent) {
+      if (typeof n.props?.onPress === "function") press = n.props.onPress;
+    }
+    const { act } = require("@testing-library/react-native");
+    await act(async () => {
+      press();
+      press();
+    });
+    expect(mockMutateAsync).toHaveBeenCalledTimes(1);
+    await act(async () => finish({ check: { id: 1 } }));
+  });
+
+  test("no 'Ask AI — coming soon' placeholder", () => {
+    const { queryByText } = render(<GeneralCheckModal visible onClose={jest.fn()} />);
+    expect(queryByText(L().askAi)).toBeNull();
+    expect(queryByText(L().askAiSoon)).toBeNull();
+  });
+});
