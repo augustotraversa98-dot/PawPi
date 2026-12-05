@@ -8,6 +8,7 @@ import {
   Alert,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { usePageSheetTopInset, useSafeInsetsOrZero } from "@/hooks/useSheetInsets";
 import { useRouter, useLocalSearchParams } from "expo-router";
 import { useTranslation } from "react-i18next";
 import * as Location from "expo-location";
@@ -366,6 +367,8 @@ const VACC = ["up_to_date", "partial", "unknown"];
 
 function AdoptionFilterSheet({ visible, filters, onApply, onClear, onClose }) {
   const { t } = useTranslation();
+  const sheetTop = usePageSheetTopInset();
+  const { bottom: bottomInset } = useSafeInsetsOrZero();
   const [draft, setDraft] = useState(filters);
   useEffect(() => {
     if (visible) setDraft(filters);
@@ -387,6 +390,7 @@ function AdoptionFilterSheet({ visible, filters, onApply, onClear, onClose }) {
             alignItems: "center",
             justifyContent: "space-between",
             padding: SPACING.lg,
+            paddingTop: SPACING.lg + sheetTop,
           }}
         >
           <PressableScale accessibilityLabel={t("common.close")} accessibilityRole="button" hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }} onPress={onClose} testID="filters-close">
@@ -431,7 +435,7 @@ function AdoptionFilterSheet({ visible, filters, onApply, onClear, onClose }) {
           </FilterGroup>
         </RefreshableScrollView>
 
-        <View style={{ padding: SPACING.lg, borderTopWidth: 1, borderTopColor: MATERIALS.hairline }}>
+        <View testID="filters-footer" style={{ padding: SPACING.lg, paddingBottom: SPACING.lg + bottomInset, borderTopWidth: 1, borderTopColor: MATERIALS.hairline }}>
           <PressableScale
             accessibilityRole="button"
             testID="filters-apply"

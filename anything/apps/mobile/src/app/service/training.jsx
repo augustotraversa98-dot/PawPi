@@ -9,6 +9,7 @@ import {
   Alert,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { usePageSheetTopInset, useSafeInsetsOrZero } from "@/hooks/useSheetInsets";
 import { useRouter } from "expo-router";
 import { useTranslation } from "react-i18next";
 import {
@@ -394,6 +395,8 @@ const serviceTypes = (t) => [
 // new training records.
 function BookTrainingModal({ provider, petId, onClose }) {
   const { t } = useTranslation();
+  const sheetTop = usePageSheetTopInset();
+  const { bottom: bottomInset } = useSafeInsetsOrZero();
   const SERVICE_TYPES = serviceTypes(t);
   const [serviceType, setServiceType] = useState("one_on_one");
   const [title, setTitle] = useState("");
@@ -469,6 +472,7 @@ function BookTrainingModal({ provider, petId, onClose }) {
             alignItems: "center",
             justifyContent: "space-between",
             padding: SPACING.lg,
+            paddingTop: SPACING.lg + sheetTop,
             borderBottomWidth: 1,
             borderBottomColor: COLORS.peach,
             backgroundColor: COLORS.card,
@@ -482,7 +486,7 @@ function BookTrainingModal({ provider, petId, onClose }) {
           </PressableScale>
         </View>
 
-        <KeyboardAwareScrollView inPageSheet contentContainerStyle={{ padding: SPACING.lg }}>
+        <KeyboardAwareScrollView inPageSheet contentContainerStyle={{ padding: SPACING.lg, paddingBottom: SPACING.lg + bottomInset }}>
           {provider ? (
             <Text style={[TYPE.callout, { color: COLORS.mutedBrown, marginBottom: SPACING.lg }]}>
               {provider.name}

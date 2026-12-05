@@ -14,6 +14,7 @@ import {
 import KeyboardSafeSheet from "@/components/KeyboardSafeSheet";
 import useFormBaseline from "@/hooks/useFormBaseline";
 import useDiscardGuard from "@/hooks/useDiscardGuard";
+import { useSafeInsetsOrZero } from "@/hooks/useSheetInsets";
 import { X, Plus, Edit3, Trash2, ChevronRight } from "lucide-react-native";
 import { useTranslation } from "react-i18next";
 import {
@@ -211,6 +212,7 @@ export default function MedicalCareRoutineModal({
   onDeleteItem,
 }) {
   const { t } = useTranslation();
+  const { bottom: bottomInset } = useSafeInsetsOrZero();
   // step: "list" | "pickType" | "itemForm"
   const [step, setStep] = useState("list");
   const [items, setItems] = useState([]);
@@ -411,7 +413,7 @@ export default function MedicalCareRoutineModal({
           <View
             style={{
               padding: 20,
-              paddingBottom: 30,
+              paddingBottom: Math.max(30, bottomInset + 12),
               borderTopWidth: 1,
               borderTopColor: C.peach,
               backgroundColor: C.cream,
@@ -471,7 +473,7 @@ export default function MedicalCareRoutineModal({
               onClose={() => setStep("list")}
               compact
             />
-            <ScrollView contentContainerStyle={{ padding: 16 }}>
+            <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 16 + bottomInset }}>
               <View style={{ gap: 12 }}>
                 {MEDICAL_CARE_OPTIONS.map((option) => (
                   <TouchableOpacity
@@ -541,6 +543,7 @@ export default function MedicalCareRoutineModal({
 // =========================================================================
 function Header({ title, subtitle, onClose, compact }) {
   const { t } = useTranslation();
+  const { top: topInset } = useSafeInsetsOrZero();
   return (
     <View
       style={{
@@ -548,7 +551,8 @@ function Header({ title, subtitle, onClose, compact }) {
         alignItems: "center",
         justifyContent: "space-between",
         padding: 20,
-        paddingTop: compact ? 20 : 60,
+        // The full-window list is edge-to-edge (Android SDK 54 / iOS): clear the status bar.
+        paddingTop: compact ? 20 : Math.max(60, topInset + 16),
         borderBottomWidth: 1,
         borderBottomColor: C.peach,
       }}

@@ -2790,6 +2790,7 @@ export default function HealthVetRecord() {
               borderTopLeftRadius: 24,
               borderTopRightRadius: 24,
               padding: 24,
+              paddingBottom: insets.bottom + 24,
             }}
           >
             {selectedSurgery && (
@@ -2943,6 +2944,7 @@ export default function HealthVetRecord() {
               borderTopLeftRadius: 24,
               borderTopRightRadius: 24,
               padding: 24,
+              paddingBottom: insets.bottom + 24,
             }}
           >
             {selectedLab && (

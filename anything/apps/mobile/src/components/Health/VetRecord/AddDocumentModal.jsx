@@ -513,7 +513,7 @@ export function AddDocumentModal({ visible, onClose, petId, onSaved }) {
     <KeyboardAwareScrollView
       inPageSheet
       style={{ flex: 1 }}
-      contentContainerStyle={{ padding: 20, paddingBottom: 60 }}
+      contentContainerStyle={{ padding: 20, paddingBottom: 60 + insets.bottom }}
     >
       {/* Paperwork preview — a photo thumbnail, a PDF chip, or the empty prompt. Tapping it
           re-opens the same chooser used by the buttons below. */}

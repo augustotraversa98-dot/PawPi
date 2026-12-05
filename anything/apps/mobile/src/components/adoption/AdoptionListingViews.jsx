@@ -22,6 +22,7 @@ import {
   MapPin,
 } from "lucide-react-native";
 import MapLocationView from "@/components/Map/MapLocationView";
+import { usePageSheetTopInset, useSafeInsetsOrZero } from "@/hooks/useSheetInsets";
 import { COLORS } from "@/constants/colors";
 import { TYPE, RADIUS, SPACING, MATERIALS, BLUR } from "@/constants/theme";
 import { Card, PressableScale, GlassSurface } from "@/components/ui";
@@ -178,6 +179,8 @@ function applicationStatusLabel(t, status) {
 
 export function ListingDetailModal({ data, onClose, router }) {
   const { t } = useTranslation();
+  const sheetTop = usePageSheetTopInset();
+  const { bottom: bottomInset } = useSafeInsetsOrZero();
   const listing = data?.listing;
   const place = data?.place;
   const apply = useApplyForAdoption();
@@ -313,6 +316,7 @@ export function ListingDetailModal({ data, onClose, router }) {
               alignItems: "center",
               justifyContent: "space-between",
               padding: SPACING.lg,
+              paddingTop: SPACING.lg + sheetTop,
             }}
           >
             <Text style={[TYPE.title2, { fontSize: 18, color: COLORS.warmBrown, flex: 1 }]} numberOfLines={1}>
@@ -327,7 +331,7 @@ export function ListingDetailModal({ data, onClose, router }) {
             </View>
           </GlassSurface>
 
-          <RefreshableScrollView inPageSheet contentContainerStyle={{ paddingBottom: 40 }}>
+          <RefreshableScrollView inPageSheet contentContainerStyle={{ paddingBottom: 40 + bottomInset }}>
             {listing.is_urgent ? (
               <View testID="detail-urgent" style={{ margin: SPACING.lg, marginBottom: 0, backgroundColor: "#C2410C", borderRadius: RADIUS.md - 4, padding: SPACING.md }}>
                 <Text style={[TYPE.body, { color: "#fff", fontWeight: "800" }]}>

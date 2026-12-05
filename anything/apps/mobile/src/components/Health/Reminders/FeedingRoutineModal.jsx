@@ -17,6 +17,7 @@ import TimeField from "@/components/TimeField";
 import KeyboardSafeSheet from "@/components/KeyboardSafeSheet";
 import useFormBaseline from "@/hooks/useFormBaseline";
 import { displayMealName } from "@/utils/mealNames";
+import { useSafeInsetsOrZero } from "@/hooks/useSheetInsets";
 
 const C = {
   cream: COLORS.cream,
@@ -103,6 +104,7 @@ export default function FeedingRoutineModal({
   petName,
 }) {
   const { t } = useTranslation();
+  const { bottom: bottomInset } = useSafeInsetsOrZero();
   const petLabel = petName || t("healthDataUi.yourPetLower");
   // The preset meals are named in the app language (they were saved as "Breakfast" / "Dinner" in Spanish too, and
   // those names show in reminders and notifications; QA night 2026-12-05 N-10). Same as WalkRoutineModal.
@@ -284,7 +286,7 @@ export default function FeedingRoutineModal({
               backgroundColor: C.cream,
               borderTopLeftRadius: 24,
               borderTopRightRadius: 24,
-              paddingBottom: 40,
+              paddingBottom: Math.max(40, bottomInset + 16),
             }}
           >
             <View

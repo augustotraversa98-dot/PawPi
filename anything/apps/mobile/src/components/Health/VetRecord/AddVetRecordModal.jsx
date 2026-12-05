@@ -221,7 +221,7 @@ export function AddVetRecordModal({ visible, recordType, onClose, petId, onSaved
         <KeyboardAwareScrollView
           inPageSheet
           style={{ flex: 1 }}
-          contentContainerStyle={{ padding: 20, paddingBottom: 60 }}
+          contentContainerStyle={{ padding: 20, paddingBottom: 60 + insets.bottom }}
         >
           {config.fields.map((f) => {
             const label = t(`health.vetRecord.${f.labelKey}`);

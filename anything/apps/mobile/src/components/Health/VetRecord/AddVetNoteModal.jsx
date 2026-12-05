@@ -120,7 +120,7 @@ export function AddVetNoteModal({ visible, onClose, petId, onSaved }) {
         <KeyboardAwareScrollView
           inPageSheet
           style={{ flex: 1 }}
-          contentContainerStyle={{ padding: 20, paddingBottom: 60 }}
+          contentContainerStyle={{ padding: 20, paddingBottom: 60 + insets.bottom }}
         >
           <Text style={{ fontSize: 13, fontWeight: "700", color: COLORS.mutedBrown, marginBottom: 8 }}>
             {t("health.addNote.date")}

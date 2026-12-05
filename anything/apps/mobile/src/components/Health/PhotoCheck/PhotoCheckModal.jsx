@@ -236,7 +236,11 @@ export default function PhotoCheckModal({ visible, onClose, onSave, onSelectArea
         </View>
 
         {/* Content */}
-        <KeyboardAwareScrollView inPageSheet style={{ flex: 1 }}>
+        <KeyboardAwareScrollView
+          inPageSheet
+          style={{ flex: 1 }}
+          contentContainerStyle={{ paddingBottom: insets.bottom }}
+        >
           {step === "select" && (
             <View style={{ padding: 16 }}>
               <Text
