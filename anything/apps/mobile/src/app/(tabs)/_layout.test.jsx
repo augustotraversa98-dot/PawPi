@@ -232,6 +232,12 @@ describe("Android JS tab bar", () => {
     expect(capturedScreenOptions.tabBarInactiveTintColor).toBe("#7A6254");
   });
 
+  test("the bar hides while the soft keyboard is up (Android window resize)", () => {
+    Platform.OS = "android";
+    render(<TabLayout />);
+    expect(capturedScreenOptions.tabBarHideOnKeyboard).toBe(true);
+  });
+
   test("does not render the iOS NativeTabs on Android", () => {
     Platform.OS = "android";
     render(<TabLayout />);
