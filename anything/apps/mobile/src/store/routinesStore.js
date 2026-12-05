@@ -8,9 +8,11 @@ import { isPetLost } from "./petAccessStore";
 import { liveSnoozedIds } from "@/utils/snoozedAlarms";
 import { fetchResolvedIds, resolutionCandidates } from "@/utils/householdResolution";
 import { routinesQueryKey, fetchRoutinesRaw } from "@/utils/routinesQuery";
+import { normalizeRoutineShape } from "@/utils/routineShape";
 
-// A database routine row in the shape the app (cards, generators) uses.
-const toAppRoutine = (routine) => ({
+// A database routine row in the shape the app (cards, generators) uses. List fields are coerced to lists
+// (normalizeRoutineShape): a malformed stored row must not crash a screen or the reminders of other routines.
+const toAppRoutine = (routine) => normalizeRoutineShape({
   id: routine.id.toString(),
   petId: routine.pet_id.toString(),
   type: routine.routine_type,
@@ -338,7 +340,7 @@ const useRoutinesStore = create((set, get) => ({
       const newRoutine = data.routine;
 
       // Transform back to app format
-      const transformedRoutine = {
+      const transformedRoutine = normalizeRoutineShape({
         id: newRoutine.id.toString(),
         petId: newRoutine.pet_id.toString(),
         type: newRoutine.routine_type,
@@ -383,7 +385,7 @@ const useRoutinesStore = create((set, get) => ({
         notes: newRoutine.notes,
         createdAt: newRoutine.created_at,
         updatedAt: newRoutine.updated_at,
-      };
+      });
 
       set((state) => ({
         routines: [...state.routines, transformedRoutine],
@@ -499,7 +501,7 @@ const useRoutinesStore = create((set, get) => ({
       const updatedRoutine = data.routine;
 
       // Transform back to app format
-      const transformedRoutine = {
+      const transformedRoutine = normalizeRoutineShape({
         id: updatedRoutine.id.toString(),
         petId: updatedRoutine.pet_id.toString(),
         type: updatedRoutine.routine_type,
@@ -542,7 +544,7 @@ const useRoutinesStore = create((set, get) => ({
         notes: updatedRoutine.notes,
         createdAt: updatedRoutine.created_at,
         updatedAt: updatedRoutine.updated_at,
-      };
+      });
 
       set((state) => ({
         routines: state.routines.map((r) =>

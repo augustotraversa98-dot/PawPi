@@ -242,7 +242,12 @@ export function ReviewProposalModal({ visible, proposal, petId, onClose, onAppli
               borderBottomColor: MATERIALS.hairline,
             }}
           >
-            <TouchableOpacity onPress={onClose} accessibilityLabel={t("health.vetRecord.close")}>
+            <TouchableOpacity
+              onPress={onClose}
+              accessibilityRole="button"
+              accessibilityLabel={t("health.vetRecord.close")}
+              hitSlop={{ top: 11, bottom: 11, left: 11, right: 11 }}
+            >
               <X size={22} color={COLORS.mutedBrown} />
             </TouchableOpacity>
             <Text style={[TYPE.headline, { fontWeight: "800", color: COLORS.warmBrown }]}>
@@ -269,6 +274,8 @@ export function ReviewProposalModal({ visible, proposal, petId, onClose, onAppli
               testID="apply-records"
               onPress={handleApply}
               disabled={includedCount === 0 || applying}
+              accessibilityRole="button"
+              accessibilityState={{ disabled: includedCount === 0 || applying, busy: applying }}
               style={{
                 backgroundColor: includedCount > 0 ? COLORS.coral : MATERIALS.surfaceSunken,
                 borderRadius: RADIUS.control,
@@ -297,7 +304,12 @@ export function ReviewProposalModal({ visible, proposal, petId, onClose, onAppli
                 </Text>
               )}
             </TouchableOpacity>
-            <TouchableOpacity onPress={onClose} disabled={applying} style={{ alignItems: "center", paddingVertical: 6 }}>
+            <TouchableOpacity
+              onPress={onClose}
+              disabled={applying}
+              accessibilityRole="button"
+              style={{ alignItems: "center", justifyContent: "center", minHeight: 44 }}
+            >
               <Text style={{ fontSize: 14, fontWeight: "700", color: COLORS.mutedBrown }}>
                 {rv("notNow")}
               </Text>
@@ -372,6 +384,9 @@ export function ReviewProposalModal({ visible, proposal, petId, onClose, onAppli
                     <TouchableOpacity
                       testID={`toggle-${item.id}`}
                       onPress={() => toggle(item.id)}
+                      accessibilityRole="checkbox"
+                      accessibilityState={{ checked: !!item.included }}
+                      hitSlop={{ top: 10, bottom: 10, left: 6, right: 6 }}
                       style={{
                         flexDirection: "row",
                         alignItems: "center",

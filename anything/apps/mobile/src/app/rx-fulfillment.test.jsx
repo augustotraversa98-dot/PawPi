@@ -12,9 +12,10 @@ let mockParams;
 let mockProviders;
 let mockOrders;
 let mockRequest;
+let mockRouter;
 
 jest.mock("expo-router", () => ({
-  useRouter: () => ({ back: jest.fn(), push: jest.fn() }),
+  useRouter: () => mockRouter,
   useLocalSearchParams: () => mockParams,
 }));
 jest.mock("lucide-react-native", () => new Proxy({}, { get: () => () => null }));
@@ -44,6 +45,7 @@ jest.mock("@/hooks/useRxFulfillment", () => ({
 import RxFulfillmentScreen from "./rx-fulfillment";
 
 beforeEach(() => {
+  mockRouter = { back: jest.fn(), push: jest.fn(), replace: jest.fn(), canGoBack: () => true };
   mockParams = { prescriptionId: "3", petId: "5", drugName: "Amoxicillin" };
   mockProviders = { data: [{ id: 100, name: "Pet Pharmacy" }], isLoading: false };
   mockOrders = { data: [] };
@@ -133,4 +135,20 @@ it("alerts when the checkout URL can't be opened", async () => {
   expect(open).toHaveBeenCalledWith("https://pay");
   open.mockRestore();
   alert.mockRestore();
+});
+
+// Night run 2 (R2-E): opened with no history (deep link / notification), Back opens Health instead
+// of dead-ending; with history it goes back.
+it("Back falls back to Health when there is no history", () => {
+  mockRouter.canGoBack = () => false;
+  const { getByLabelText } = render(<RxFulfillmentScreen />);
+  fireEvent.press(getByLabelText("common.back"));
+  expect(mockRouter.replace).toHaveBeenCalledWith("/(tabs)/health");
+  expect(mockRouter.back).not.toHaveBeenCalled();
+});
+
+it("Back goes back when there is history", () => {
+  const { getByLabelText } = render(<RxFulfillmentScreen />);
+  fireEvent.press(getByLabelText("common.back"));
+  expect(mockRouter.back).toHaveBeenCalled();
 });

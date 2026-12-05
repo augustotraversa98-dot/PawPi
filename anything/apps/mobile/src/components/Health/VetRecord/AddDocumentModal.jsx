@@ -320,8 +320,20 @@ export function AddDocumentModal({ visible, onClose, petId, onSaved }) {
     await setAiDocConsent(userId, false);
   };
 
+  // A ref, not just `saving` state: two taps in the same frame both see saving=false and would
+  // upload the file twice.
+  const savingRef = useRef(false);
   const handleSave = async () => {
-    if (!canSave || !petId) return;
+    if (!canSave || !petId || savingRef.current) return;
+    savingRef.current = true;
+    try {
+      await saveDocument();
+    } finally {
+      savingRef.current = false;
+    }
+  };
+
+  const saveDocument = async () => {
     const sheet = sheetRef.current;
     setSaving(true);
     try {
@@ -689,6 +701,7 @@ export function AddDocumentModal({ visible, onClose, petId, onSaved }) {
       </View>
 
       <TouchableOpacity
+        testID="doc-save"
         onPress={handleSave}
         disabled={!canSave}
         style={{

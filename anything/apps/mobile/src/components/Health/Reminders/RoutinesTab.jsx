@@ -30,6 +30,7 @@ import MedicalCareRoutineModal from "./MedicalCareRoutineModal";
 import WellnessCheckRoutineModal from "./WellnessCheckRoutineModal";
 import { trackFunnel, trackFeature, trackTap } from "@/telemetry/track";
 import { routinesQueryKey } from "@/utils/routinesQuery";
+import { asItemList } from "@/utils/routineShape";
 import { useFormTelemetry } from "@/telemetry/useFormTelemetry";
 
 const C = {
@@ -129,7 +130,7 @@ export default function RoutinesTab({ editRoutineId } = {}) {
 
     // Filter walk routines with no active walks
     if (routine.type === "walk") {
-      const activeWalks = (routine.walks || []).filter(
+      const activeWalks = asItemList(routine.walks).filter(
         (w) => w.reminderEnabled !== false,
       );
       if (activeWalks.length === 0) {
@@ -140,7 +141,7 @@ export default function RoutinesTab({ editRoutineId } = {}) {
 
     // Filter feeding routines with no active meals
     if (routine.type === "feeding") {
-      const activeMeals = (routine.meals || []).filter(
+      const activeMeals = asItemList(routine.meals).filter(
         (m) => m.reminderEnabled !== false,
       );
       if (activeMeals.length === 0) {

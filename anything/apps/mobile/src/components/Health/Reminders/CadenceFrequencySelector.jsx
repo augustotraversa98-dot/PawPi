@@ -90,6 +90,8 @@ export default function CadenceFrequencySelector({
           <TouchableOpacity
             key={freq}
             testID={`${testID}-${freq}`}
+            accessibilityRole="radio"
+            accessibilityState={{ selected }}
             onPress={() => onChange(freq)}
             style={{
               backgroundColor: selected ? color + "20" : C.card,

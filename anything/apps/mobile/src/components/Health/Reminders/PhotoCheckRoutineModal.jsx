@@ -12,7 +12,7 @@ import { Check, ChevronDown, ChevronUp } from "lucide-react-native";
 import { useTranslation } from "react-i18next";
 import KeyboardSafeFormModal from "@/components/KeyboardSafeFormModal";
 import { cadenceLabel } from "./CadenceFrequencySelector";
-import { DAY_CHIP_LABELS } from "./DayChips";
+import { dayChipLabel } from "./DayChips";
 import ScheduleBlock, {
   scheduleFromItem,
   defaultSchedule,
@@ -668,7 +668,7 @@ export default function PhotoCheckRoutineModal({
               schedule.frequency === ROUTINE_FREQUENCY.BIWEEKLY;
             const dayLabel =
               isDayCadence && schedule.days?.length
-                ? ` · ${schedule.days.map((d) => DAY_CHIP_LABELS[d]).join(", ")}`
+                ? ` · ${schedule.days.map((d) => dayChipLabel(t, d)).join(", ")}`
                 : "";
 
             return (

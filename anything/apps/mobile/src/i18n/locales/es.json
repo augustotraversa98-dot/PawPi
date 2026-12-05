@@ -322,6 +322,7 @@
       "keepEditing": "Seguir editando",
       "openDocError": "No se pudo abrir el documento. Probá de nuevo.",
       "documentsLoadError": "No se pudieron cargar los documentos.",
+      "tabLoadError": "No se pudo cargar esta sección. Revisá tu conexión e intentá de nuevo.",
       "addedBy": "Agregado por {{name}} · {{role}} · {{date}}",
       "addedByNoDate": "Agregado por {{name}} · {{role}}",
       "addedByClinic": "Agregado por {{clinic}} · {{date}}",
@@ -779,6 +780,7 @@
       "thisMeal": "esta comida"
     },
     "vetAppt": {
+      "visitNotesLabel": "Notas de la visita",
       "timeSensitive": "URGENTE",
       "todayAt": "Hoy a las {{time}}",
       "tomorrowAt": "Mañana a las {{time}}",
@@ -3363,6 +3365,7 @@
     "revoke": "Revocar"
   },
   "vetBusinessAccess": {
+    "linkOpenError": "No se pudo abrir el enlace. Probá de nuevo.",
     "capVet": "Clínica veterinaria",
     "capTelehealth": "Telemedicina (vet por video)",
     "capGroomer": "Peluquería canina",
@@ -3908,7 +3911,9 @@
     "remindersBlockedTitle": "Las notificaciones están desactivadas",
     "remindersBlockedBody": "Activá las notificaciones de PawPi en los ajustes del teléfono para recibir los recordatorios de tu mascota.",
     "openSettings": "Abrir ajustes",
-    "addedWalksBody": "Agregamos {{count}} bloques de paseo a tu calendario."
+    "addedWalksBody": "Agregamos {{count}} bloques de paseo a tu calendario.",
+    "calendarBlockedBody": "El acceso al calendario está desactivado para PawPi. Activalo en los ajustes del teléfono para agregar eventos.",
+    "alreadyAddedBody": "Estos bloques de paseo ya están en tu calendario."
   },
   "wellnessCheck": {
     "removeTitle": "¿Eliminar este chequeo?",

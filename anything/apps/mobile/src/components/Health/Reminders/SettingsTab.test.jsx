@@ -40,6 +40,16 @@ describe.each(["en", "es"])("Reminder SettingsTab (%s)", (lang) => {
     delete global.__lang;
   });
 
+  test("E-13: the explanation box uses brand tokens, not Material blue", async () => {
+    Notifications.getPermissionsAsync.mockResolvedValue({ status: "granted" });
+    const { toJSON } = render(<SettingsTab />);
+    await act(async () => {});
+    const json = JSON.stringify(toJSON());
+    for (const hex of ["#E3F2FD", "#BBDEFB", "#1565C0", "#1976D2", "#4DB8E8", "#E0F2FE"]) {
+      expect(json).not.toContain(hex);
+    }
+  });
+
   test("no switches that do nothing", async () => {
     Notifications.getPermissionsAsync.mockResolvedValue({ status: "granted" });
     render(<SettingsTab />);

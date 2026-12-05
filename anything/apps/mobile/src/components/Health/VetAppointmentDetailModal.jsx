@@ -17,6 +17,7 @@ import { combineDateAndTime } from "@/utils/calendarFormat";
 import { Card, PressableScale } from "@/components/ui";
 import { formatLocalDateTime } from "@/utils/localeDateTime";
 import { friendlyErrorMessage } from "@/utils/appAlert";
+import { deleteVetAppointmentFromCalendar } from "@/utils/calendarIntegration";
 
 export default function VetAppointmentDetailModal({
   visible,
@@ -30,13 +31,11 @@ export default function VetAppointmentDetailModal({
   const [showNotesInput, setShowNotesInput] = useState(false);
   const [showReview, setShowReview] = useState(false);
 
-  if (!appointment) return null;
-
   // A review can only be written after a COMPLETED appointment that was booked with a
   // provider (provider_id set). The backend re-checks (completed booking + one-per-booking),
   // so this is just the entry point — shown only when both conditions hold.
   const canReview =
-    appointment.status === "completed" && appointment.provider_id != null;
+    appointment?.status === "completed" && appointment?.provider_id != null;
 
   // Mark as completed mutation
   const completeMutation = useMutation({
@@ -48,7 +47,7 @@ export default function VetAppointmentDetailModal({
           id: appointment.id,
           status: "completed",
           notes: visitNotes
-            ? `${appointment.notes || ""}\n\nVisit notes: ${visitNotes}`.trim()
+            ? `${appointment.notes || ""}\n\n${t("health.vetAppt.visitNotesLabel")}: ${visitNotes}`.trim()
             : appointment.notes,
         }),
       });
@@ -63,6 +62,8 @@ export default function VetAppointmentDetailModal({
       queryClient.invalidateQueries({
         queryKey: ["vet-appointment-reminders"],
       });
+      // Vet Record's Visits count/badge reads the summary.
+      queryClient.invalidateQueries({ queryKey: ["vet-record-summary"] });
       Alert.alert(
         `✅ ${t("health.vetAppt.completedTitle")}`,
         t("health.vetAppt.completedBody"),
@@ -98,6 +99,12 @@ export default function VetAppointmentDetailModal({
       queryClient.invalidateQueries({
         queryKey: ["vet-appointment-reminders"],
       });
+      queryClient.invalidateQueries({ queryKey: ["vet-record-summary"] });
+      // The appointment is gone, so its phone-calendar event must not stay behind (best effort:
+      // deleteVetAppointmentFromCalendar never throws and a denied permission just skips it).
+      if (appointment?.calendar_event_id) {
+        deleteVetAppointmentFromCalendar(appointment.calendar_event_id);
+      }
       Alert.alert(t("health.vetAppt.deletedTitle"), t("health.vetAppt.deletedBody"));
       onComplete?.();
       onClose();
@@ -144,11 +151,18 @@ export default function VetAppointmentDetailModal({
         day: "numeric",
       });
     } catch {
-      return `${appointment.appointment_date} at ${formatDisplayTime(appointment.appointment_time)}`;
+      return t("health.vetAppt.dateAt", {
+        date: appointment.appointment_date,
+        time: formatDisplayTime(appointment.appointment_time),
+      });
     }
   };
 
   const isPending = completeMutation.isPending || deleteMutation.isPending;
+
+  // After every hook: returning before useMutation broke the hook order when `appointment`
+  // went from null to set while mounted.
+  if (!appointment) return null;
 
   return (
     <KeyboardSafeSheet
@@ -268,6 +282,7 @@ export default function VetAppointmentDetailModal({
             {/* Delete */}
             {!showNotesInput && (
               <PressableScale
+                testID="vet-appt-delete"
                 onPress={handleDelete}
                 disabled={isPending}
                 style={{

@@ -322,6 +322,7 @@
       "keepEditing": "Keep editing",
       "openDocError": "Couldn't open the document. Please try again.",
       "documentsLoadError": "Couldn't load the documents.",
+      "tabLoadError": "Couldn't load this section. Check your connection and try again.",
       "addedBy": "Added by {{name}} · {{role}} · {{date}}",
       "addedByNoDate": "Added by {{name}} · {{role}}",
       "addedByClinic": "Added by {{clinic}} · {{date}}",
@@ -779,6 +780,7 @@
       "thisMeal": "this meal"
     },
     "vetAppt": {
+      "visitNotesLabel": "Visit notes",
       "timeSensitive": "TIME-SENSITIVE",
       "todayAt": "Today at {{time}}",
       "tomorrowAt": "Tomorrow at {{time}}",
@@ -3363,6 +3365,7 @@
     "revoke": "Revoke"
   },
   "vetBusinessAccess": {
+    "linkOpenError": "Couldn't open the link. Please try again.",
     "capVet": "Veterinary clinic",
     "capTelehealth": "Telehealth (video vet)",
     "capGroomer": "Groomer",
@@ -3908,7 +3911,9 @@
     "remindersBlockedTitle": "Notifications are off",
     "remindersBlockedBody": "Turn on notifications for PawPi in your phone's settings to get your pet's reminders.",
     "openSettings": "Open settings",
-    "addedWalksBody": "{{count}} walk blocks added to your calendar."
+    "addedWalksBody": "{{count}} walk blocks added to your calendar.",
+    "calendarBlockedBody": "Calendar access is off for PawPi. Turn it on in your phone's settings to add events.",
+    "alreadyAddedBody": "These walk blocks are already in your calendar."
   },
   "wellnessCheck": {
     "removeTitle": "Remove this check?",

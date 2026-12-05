@@ -383,3 +383,63 @@ describe("iOS keeps its calendar source and event details", () => {
     }
   });
 });
+
+// Night run 2, area F (round-1 E-08 / E-09 + weekday mapping).
+describe("calendar permission blocked (don't ask again) — E-08", () => {
+  it("skips the useless rationale and offers Open settings", async () => {
+    const { Linking } = require("react-native");
+    const open = jest.spyOn(Linking, "openSettings").mockResolvedValue(undefined);
+    Calendar.getCalendarPermissionsAsync.mockResolvedValue({ status: "denied", canAskAgain: false });
+    expect(await addWalksToCalendar([WALK, { ...WALK, time: "18:00" }], "Rex")).toBe(0);
+    expect(Calendar.requestCalendarPermissionsAsync).not.toHaveBeenCalled();
+    expect(Alert.alert).toHaveBeenCalledTimes(1);
+    const buttons = Alert.alert.mock.calls[0][2];
+    expect(buttons.map((b) => b.text)).toEqual(["Not now", "Open settings"]);
+    buttons[1].onPress();
+    expect(open).toHaveBeenCalled();
+  });
+
+  it("the vet flow learns it is blocked (caller offers settings) and creates nothing", async () => {
+    Calendar.getCalendarPermissionsAsync.mockResolvedValue({ status: "denied", canAskAgain: false });
+    const res = await addVetAppointmentToCalendar(APPT, "Rex");
+    expect(res).toEqual({ success: false, error: "permission_denied", blocked: true });
+    expect(Calendar.createEventAsync).not.toHaveBeenCalled();
+  });
+
+  it("dismissing the rationale (Android Back / tap outside) resolves as denied instead of hanging", async () => {
+    Calendar.getCalendarPermissionsAsync.mockResolvedValue({ status: "denied", canAskAgain: true });
+    Alert.alert.mockImplementation((_t, _m, _b, options) => options?.onDismiss?.());
+    expect(await addWalkToCalendar(WALK, "Rex")).toBe(false);
+  });
+});
+
+describe("repeated Add to calendar — E-09", () => {
+  it("reuses a block already in the PawPi - Walks calendar at the same minutes", async () => {
+    Calendar.getEventsAsync.mockImplementation(async (_ids, start, end) => [
+      { id: "evt-old", startDate: new Date(start).toISOString(), endDate: new Date(end).toISOString() },
+    ]);
+    expect(await addWalksToCalendar([WALK, { ...WALK, time: "18:00" }], "Rex")).toBe(2);
+    expect(Calendar.createEventAsync).not.toHaveBeenCalled();
+    expect(Alert.alert).toHaveBeenCalledTimes(1);
+    expect(Alert.alert.mock.calls[0][1]).toBe("These walk blocks are already in your calendar.");
+  });
+
+  it("a block at another time does not count; a failed lookup never blocks adding", async () => {
+    Calendar.getEventsAsync.mockResolvedValueOnce([
+      { id: "other", startDate: "2001-01-01T08:00:00Z", endDate: "2001-01-01T08:30:00Z" },
+    ]);
+    Calendar.getEventsAsync.mockRejectedValueOnce(new Error("boom"));
+    jest.spyOn(console, "warn").mockImplementation(() => {});
+    expect(await addWalksToCalendar([WALK, { ...WALK, time: "18:00" }], "Rex")).toBe(2);
+    expect(Calendar.createEventAsync).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe("weekly walks land on the chosen weekdays", () => {
+  it("a Monday (0) walk recurs on expo Monday (2) and starts on a Monday", async () => {
+    await addWalkToCalendar({ ...WALK, frequency: ROUTINE_FREQUENCY.WEEKLY, days: [0] }, "Rex");
+    const details = Calendar.createEventAsync.mock.calls[0][1];
+    expect(details.recurrenceRule.daysOfTheWeek).toEqual([{ dayOfTheWeek: 2 }]);
+    expect(details.startDate.getDay()).toBe(1);
+  });
+});

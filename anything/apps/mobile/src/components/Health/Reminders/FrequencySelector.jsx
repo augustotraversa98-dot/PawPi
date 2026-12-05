@@ -29,6 +29,8 @@ export default function FrequencySelector({ frequency, onFrequencyChange }) {
         {FREQUENCY_OPTIONS.map((option) => (
           <TouchableOpacity
             key={option.value}
+            accessibilityRole="radio"
+            accessibilityState={{ selected: frequency === option.value }}
             onPress={() => onFrequencyChange(option.value)}
             style={{
               backgroundColor:

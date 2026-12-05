@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from "react";
+import React, { useMemo, useRef, useState } from "react";
 import {
   Modal,
   View,
@@ -145,8 +145,11 @@ export function AddVetRecordModal({ visible, recordType, onClose, petId, onSaved
       .filter((f) => f.required)
       .every((f) => (values[f.key] || "").toString().trim().length > 0);
 
+  // A ref, not just `saving` state: two taps in the same frame both see saving=false.
+  const savingRef = useRef(false);
   const handleSave = async () => {
-    if (!canSave || !petId || !config) return;
+    if (!canSave || !petId || !config || savingRef.current) return;
+    savingRef.current = true;
     setSaving(true);
     try {
       const body = { petId };
@@ -172,6 +175,7 @@ export function AddVetRecordModal({ visible, recordType, onClose, petId, onSaved
         t("health.vetRecord.addForm.error"),
       );
     } finally {
+      savingRef.current = false;
       setSaving(false);
     }
   };
@@ -315,8 +319,11 @@ export function AddVetRecordModal({ visible, recordType, onClose, petId, onSaved
           })}
 
           <PressableScale
+            testID="vet-record-save"
             onPress={handleSave}
             disabled={!canSave}
+            accessibilityRole="button"
+            accessibilityState={{ disabled: !canSave, busy: saving }}
             style={{
               marginTop: SPACING.lg,
               backgroundColor: canSave ? COLORS.coral : MATERIALS.surfaceSunken,

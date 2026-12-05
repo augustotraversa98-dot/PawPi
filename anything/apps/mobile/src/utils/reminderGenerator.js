@@ -1,6 +1,7 @@
 import { ROUTINE_TYPES, ROUTINE_FREQUENCY } from "@/data/routinesData";
 import { REMINDER_STATUS } from "@/data/remindersData";
 import { formatDisplayDate } from "@/utils/canonicalDateTime";
+import { normalizeRoutineShape } from "@/utils/routineShape";
 import {
   gt,
   actionLabel,
@@ -81,7 +82,9 @@ function assertCadenceHonored(routine) {
  * Generate reminders from a routine
  * Creates reminders for the next 7-14 days based on routine schedule
  */
-export function generateRemindersFromRoutine(routine, daysAhead = 14) {
+export function generateRemindersFromRoutine(rawRoutine, daysAhead = 14) {
+  // Malformed stored lists (e.g. an object where a list belongs) read as empty instead of throwing.
+  const routine = normalizeRoutineShape(rawRoutine);
   assertCadenceHonored(routine);
   if (isRoutineDeleted(routine) || !routine.isActive || !routine.notificationEnabled) {
     return [];
@@ -2178,9 +2181,10 @@ function getRelatedTrackerForRoutineType(type) {
 // enumerated — they are today-only/transient (handled separately).
 // =========================================================================
 export function generateOverdueInstances(
-  routine,
+  rawRoutine,
   { lookbackDays = 30, now = new Date() } = {},
 ) {
+  const routine = normalizeRoutineShape(rawRoutine);
   assertCadenceHonored(routine);
   if (
     !routine ||
