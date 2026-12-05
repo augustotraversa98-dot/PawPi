@@ -152,3 +152,13 @@ it("Back goes back when there is history", () => {
   fireEvent.press(getByLabelText("common.back"));
   expect(mockRouter.back).toHaveBeenCalled();
 });
+
+// R4-4-18: a failed pharmacy read is an error with Retry, not "no pharmacies".
+it("a failed pharmacy read shows Retry instead of the no-providers state", () => {
+  const refetch = jest.fn();
+  mockProviders = { data: undefined, isLoading: false, isError: true, refetch };
+  const { getByTestId, queryByTestId } = render(<RxFulfillmentScreen />);
+  expect(queryByTestId("rxf-no-providers")).toBeNull();
+  fireEvent.press(getByTestId("rxf-providers-error-retry"));
+  expect(refetch).toHaveBeenCalled();
+});

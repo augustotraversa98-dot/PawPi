@@ -25,11 +25,13 @@ jest.mock("@/hooks/usePetProfile", () => ({
 }));
 jest.mock("@/hooks/useProviders", () => ({ useDiscoverProviders: (...a) => mockDiscover(...a) }));
 jest.mock("@/hooks/useInsurance", () => ({
-  useInsurancePlans: () => ({ data: mockPlans }),
+  useInsurancePlans: () => ({ data: mockPlans, ...mockPlansExtra }),
   useSubmitInsuranceLead: () => ({ mutateAsync: mockSubmit, isPending: false }),
 }));
 
 import InsuranceScreen from "./insurance";
+
+let mockPlansExtra = {};
 
 beforeEach(() => {
   jest.clearAllMocks();
@@ -99,4 +101,17 @@ test("empty insurers + empty plans show empty states (no fakes)", () => {
   mockInsurers = [];
   const { getByTestId } = render(<InsuranceScreen />);
   expect(getByTestId("insurers-empty")).toBeTruthy();
+});
+
+// R4-4-19: a failed plans read is an error with Retry, not "no plans yet".
+test("a failed plans read shows Retry instead of 'no plans yet'", () => {
+  const refetch = jest.fn();
+  mockPlans = undefined;
+  mockPlansExtra = { isError: true, refetch };
+  const { getByTestId, queryByTestId, getByText } = render(<InsuranceScreen />);
+  fireEvent.press(getByText("PawSure"));
+  expect(queryByTestId("plans-empty")).toBeNull();
+  fireEvent.press(getByTestId("plans-error-retry"));
+  expect(refetch).toHaveBeenCalled();
+  mockPlansExtra = {};
 });

@@ -5,6 +5,7 @@ import {
   TextInput,
   ScrollView,
   Alert,
+  ActivityIndicator,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useRouter } from "expo-router";
@@ -19,7 +20,7 @@ import {
   MATERIALS,
   BLUR,
 } from "@/constants/theme";
-import { Card, PressableScale, GlassSurface } from "@/components/ui";
+import { Card, PressableScale, GlassSurface, ErrorState } from "@/components/ui";
 import { RefreshableScrollView } from "@/components/RefreshableScrollView";
 import { useCurrentPet } from "@/hooks/usePetProfile";
 import { breedLabel } from "@/data/dogBreeds";
@@ -50,7 +51,12 @@ export default function InsuranceScreen() {
   const { data: currentPet } = useCurrentPet();
   const { data: insurers = [], isLoading, isError, refetch } = useDiscoverProviders("insurance");
   const [insurer, setInsurer] = useState(null);
-  const { data: plans = [] } = useInsurancePlans(insurer?.id ?? null);
+  const {
+    data: plans = [],
+    isLoading: plansLoading,
+    isError: plansError,
+    refetch: refetchPlans,
+  } = useInsurancePlans(insurer?.id ?? null);
   const submit = useSubmitInsuranceLead();
 
   const [compare, setCompare] = useState({}); // planId -> bool
@@ -122,7 +128,7 @@ export default function InsuranceScreen() {
         {isLoading ? (
           <Text style={[TYPE.body, { color: COLORS.mutedBrown }]}>{t("common.loading")}</Text>
         ) : isError ? (
-          <Text style={[TYPE.body, { color: COLORS.mutedBrown }]}>{t("insurance.couldNotLoadInsurers")}</Text>
+          <ErrorState testID="insurers-error" message={t("insurance.couldNotLoadInsurers")} onRetry={() => refetch()} />
         ) : insurers.length === 0 ? (
           <Text testID="insurers-empty" style={[TYPE.body, { color: COLORS.mutedBrown }]}>
             {t("insurance.noInsurersYet")}
@@ -158,7 +164,12 @@ export default function InsuranceScreen() {
             <Text style={[TYPE.subhead, { fontWeight: "800", color: COLORS.mutedBrown, marginTop: SPACING.lg, marginBottom: SPACING.sm }]}>
               {t("insurance.plans")}
             </Text>
-            {plans.length === 0 ? (
+            {/* Loading / a failed read is not "no plans yet" (R4-4-19). */}
+            {plansLoading ? (
+              <ActivityIndicator testID="plans-loading" color={COLORS.coral} />
+            ) : plansError && plans.length === 0 ? (
+              <ErrorState testID="plans-error" onRetry={() => refetchPlans()} style={{ padding: SPACING.sm }} />
+            ) : plans.length === 0 ? (
               <Text testID="plans-empty" style={[TYPE.body, { color: COLORS.mutedBrown }]}>
                 {t("insurance.noPlansYet")}
               </Text>
