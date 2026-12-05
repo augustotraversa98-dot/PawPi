@@ -7,7 +7,6 @@ import {
   TextInput,
   TouchableOpacity,
   ActivityIndicator,
-  KeyboardAvoidingView,
   Platform,
   Alert,
   useWindowDimensions,
@@ -50,8 +49,7 @@ import { goBackOr } from "@/utils/navigationBack";
 import KeyboardAvoidingAnimatedView from "@/components/KeyboardAvoidingAnimatedView";
 
 // Android draws edge-to-edge (SDK 54), so the window is not resized for the keyboard and a plain KeyboardAvoidingView
-// with no behavior left the comment box under it (same fix as the forum reply box, #945). iOS keeps the RN one.
-const CommentKeyboardAvoider = Platform.OS === "ios" ? KeyboardAvoidingView : KeyboardAvoidingAnimatedView;
+// with no behavior left the comment box under it. Same wrapper as the forum reply box (#945), on both platforms.
 
 // Provider-post DETAIL — the drill-in from a tappable storefront Posts tile. Mirrors the PET post
 // detail (Feed/PostDetailModal): a business author row (logo + name + @handle + · time), the post
@@ -264,7 +262,7 @@ export default function ProviderPostScreen() {
         ) : null}
       </View>
 
-      <CommentKeyboardAvoider
+      <KeyboardAvoidingAnimatedView
         style={{ flex: 1 }}
         behavior="padding"
         keyboardVerticalOffset={Platform.OS === "ios" ? insets.top + 44 : 0}
@@ -598,7 +596,7 @@ export default function ProviderPostScreen() {
             </PressableScale>
           </View>
         )}
-      </CommentKeyboardAvoider>
+      </KeyboardAvoidingAnimatedView>
 
       {/* Full-screen image viewer (ticket 2.93) — tapping a post image opens it enlarged; tap
           anywhere or the ✕ to close. Mounted only while open so it never counts as a stray Image. */}
