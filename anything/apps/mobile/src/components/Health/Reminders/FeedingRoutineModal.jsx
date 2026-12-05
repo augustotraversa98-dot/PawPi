@@ -102,9 +102,20 @@ export default function FeedingRoutineModal({
 }) {
   const { t } = useTranslation();
   const petLabel = petName || t("healthDataUi.yourPetLower");
+  // The preset meals are named in the app language (they were saved as "Breakfast" / "Dinner" in Spanish too, and
+  // those names show in reminders and notifications; QA night 2026-12-05 N-10). Same as WalkRoutineModal.
+  const localizeMealNames = (list) =>
+    list.map((m) => {
+      if (m.name === "Meal") return { ...m, name: t("walkRoutine.mealName") };
+      if (m.name === "Breakfast") return { ...m, name: t("walkRoutine.breakfast") };
+      if (m.name === "Lunch") return { ...m, name: t("walkRoutine.lunch") };
+      if (m.name === "Dinner") return { ...m, name: t("walkRoutine.dinner") };
+      return m;
+    });
+
   const [step, setStep] = useState("count"); // 'count' or 'details'
   const [mealCount, setMealCount] = useState(2);
-  const [meals, setMeals] = useState(DEFAULT_MEALS[2]);
+  const [meals, setMeals] = useState(() => localizeMealNames(DEFAULT_MEALS[2]));
   const [expandedMeal, setExpandedMeal] = useState(0); // Track which meal card is expanded
 
   useEffect(() => {
@@ -133,14 +144,14 @@ export default function FeedingRoutineModal({
     } else {
       setStep("count");
       setMealCount(2);
-      setMeals(DEFAULT_MEALS[2]);
+      setMeals(localizeMealNames(DEFAULT_MEALS[2]));
       setExpandedMeal(0);
     }
   }, [editingRoutine, visible]);
 
   const handleCountSelect = (count) => {
     setMealCount(count);
-    setMeals(DEFAULT_MEALS[count] || DEFAULT_MEALS[2]);
+    setMeals(localizeMealNames(DEFAULT_MEALS[count] || DEFAULT_MEALS[2]));
     setStep("details");
     setExpandedMeal(0);
   };
@@ -337,7 +348,7 @@ export default function FeedingRoutineModal({
               <TouchableOpacity
                 onPress={() => {
                   setMealCount(2);
-                  setMeals(DEFAULT_MEALS[2]);
+                  setMeals(localizeMealNames(DEFAULT_MEALS[2]));
                   setStep("details");
                 }}
                 style={{
