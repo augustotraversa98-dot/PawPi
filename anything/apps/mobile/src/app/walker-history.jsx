@@ -11,6 +11,7 @@ import { useMyProviders, useWalkerWalkHistory } from "@/hooks/useProviders";
 import { isValidCoord } from "@/utils/walkBuddies";
 import { formatKmFromMetres } from "@/utils/distance";
 import { formatLocalDate } from "@/utils/localeDateTime";
+import { ErrorState } from "@/components/ui";
 
 // WALKER walk history (ticket B5) — a walker's finished walks, newest-first: dog + date + duration
 // + distance, expandable to the real route drawn on the map (MapLocationView), the pickup marker
@@ -21,7 +22,12 @@ export default function WalkerHistoryScreen() {
   const router = useRouter();
   const { t } = useTranslation();
 
-  const { data: providers, isLoading: loadingProviders } = useMyProviders();
+  const {
+    data: providers,
+    isLoading: loadingProviders,
+    isError: providersError,
+    refetch: refetchProviders,
+  } = useMyProviders();
   const provider = (providers ?? [])[0] ?? null;
   const {
     data: sessions,
@@ -61,13 +67,16 @@ export default function WalkerHistoryScreen() {
       </View>
 
       <RefreshableScrollView
-        refetch={refetch}
+        refetch={[refetchProviders, provider && refetch]}
         contentContainerStyle={{ padding: 16, paddingBottom: 80 }}
       >
         {loadingProviders || isLoading ? (
           <View style={{ paddingVertical: 48, alignItems: "center" }}>
             <ActivityIndicator color={COLORS.coral} />
           </View>
+        ) : providersError && !providers ? (
+          // A failed workspace read is not "no walker workspace" (R4-4-09).
+          <ErrorState testID="walker-history-error" onRetry={() => refetchProviders()} />
         ) : !provider ? (
           <EmptyState
             title={t("walkHistory.noWorkspaceTitle", "No walker workspace")}

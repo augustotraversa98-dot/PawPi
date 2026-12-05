@@ -6,12 +6,13 @@ import { render, fireEvent } from "@testing-library/react-native";
 import { Alert } from "react-native";
 
 let mockData;
+let mockRxExtra = {};
 const mockRefill = jest.fn();
 
 jest.mock("react-i18next", () => require("@/i18n/testMock").makeReactI18nextMock());
 jest.mock("lucide-react-native", () => new Proxy({}, { get: () => () => null }));
 jest.mock("@/hooks/usePrescriptions", () => ({
-  usePrescriptions: () => ({ data: mockData, isLoading: false }),
+  usePrescriptions: () => ({ data: mockData, isLoading: false, ...mockRxExtra }),
   useRequestRefill: () => ({ mutate: mockRefill }),
 }));
 
@@ -63,4 +64,17 @@ test("a pending refill shows the awaiting status and hides the button", () => {
   const { getByTestId, queryByTestId } = render(<PrescriptionsSection petId={5} />);
   expect(getByTestId("rx-pending-1")).toBeTruthy();
   expect(queryByTestId("rx-refill-1")).toBeNull();
+});
+
+// R4-4-07: a failed read is an error + Retry, never "No prescriptions on file".
+test("a failed prescriptions read shows a translated error with Retry", () => {
+  const refetch = jest.fn();
+  mockData = undefined;
+  mockRxExtra = { isError: true, refetch };
+  const { getByTestId, getByText, queryByTestId } = render(<PrescriptionsSection petId={7} />);
+  expect(queryByTestId("rx-empty")).toBeNull();
+  expect(getByText("Something went wrong. Please try again.")).toBeTruthy();
+  fireEvent.press(getByTestId("rx-error-retry"));
+  expect(refetch).toHaveBeenCalled();
+  mockRxExtra = {};
 });
