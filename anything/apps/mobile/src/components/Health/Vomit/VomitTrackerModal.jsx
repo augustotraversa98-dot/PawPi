@@ -756,6 +756,8 @@ export default function VomitTrackerModal({ visible, onClose }) {
                           fontSize: 12,
                           fontWeight: relationToFood === r ? "700" : "600",
                           color: relationToFood === r ? "#FFF" : C.warmBrown,
+                          // A label that wraps (Spanish, large font) stays centred like the one-line ones.
+                          textAlign: "center",
                         }}
                       >
                         {trackerOptionLabel(t, "vomit.relationOptions", r)}
@@ -808,6 +810,8 @@ export default function VomitTrackerModal({ visible, onClose }) {
                           fontSize: 11,
                           fontWeight: appetiteAfter === a ? "700" : "600",
                           color: appetiteAfter === a ? "#FFF" : C.warmBrown,
+                          // A label that wraps (Spanish, large font) stays centred like the one-line ones.
+                          textAlign: "center",
                         }}
                       >
                         {trackerOptionLabel(t, "vomit.appetiteOptions", a)}
