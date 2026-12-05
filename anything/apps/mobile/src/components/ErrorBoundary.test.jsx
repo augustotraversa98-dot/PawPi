@@ -1,5 +1,5 @@
 import React from "react";
-import { Text } from "react-native";
+import { StyleSheet, Text } from "react-native";
 import { render, fireEvent } from "@testing-library/react-native";
 
 jest.mock("react-i18next", () => require("@/i18n/testMock").makeReactI18nextMock());
@@ -64,5 +64,16 @@ describe("ErrorBoundary", () => {
 
     expect(getByText("Recovered")).toBeTruthy();
     expect(queryByText("Something went wrong")).toBeNull();
+  });
+
+  // F-12 (Android QA 2026-12-04): the button sat at the left edge under centred text.
+  it("centres the Try again button", () => {
+    const { getByRole } = render(
+      <ErrorBoundary>
+        <Bomb />
+      </ErrorBoundary>,
+    );
+    const button = getByRole("button", { name: "Try again" });
+    expect(StyleSheet.flatten(button.props.style).alignSelf).toBe("center");
   });
 });

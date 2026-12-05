@@ -28,7 +28,8 @@ function ErrorBoundaryFallback({ onReset }) {
       <Text style={[TYPE.body, { color: COLORS.mutedBrown, textAlign: "center" }]}>
         {t("errorBoundary.message")}
       </Text>
-      <Button title={t("common.retry")} onPress={onReset} fullWidth={false} />
+      {/* A non-full-width Button aligns itself to the start; centre it under the message (QA 2026-12-04, F-12). */}
+      <Button title={t("common.retry")} onPress={onReset} fullWidth={false} style={{ alignSelf: "center" }} />
     </View>
   );
 }
