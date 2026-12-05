@@ -56,8 +56,19 @@ const KeyboardAvoidingAnimatedView = (props, ref) => {
     // crashing with "Attempted to remove more RCTKeyboardObserver listeners
     // than added" (reliable on a full-stack teardown like Reset App Data /
     // logout, where several keyboard-aware components unmount together).
-    const showSubscription = Keyboard.addListener('keyboardWillShow', onKeyboardShow);
-    const hideSubscription = Keyboard.addListener('keyboardWillHide', onKeyboardHide);
+    // Android never emits keyboardWill* (iOS-only): listening only to those left every
+    // composer here (forum-thread reply box, profile edit, services search) under the
+    // keyboard on Android, where edge-to-edge means the window is not resized for it either
+    // (QA 2026-12-04, A-01). Android emits keyboardDid*; same pairing as useKeyboardMetrics.
+    const isIOS = Platform.OS === 'ios';
+    const showSubscription = Keyboard.addListener(
+      isIOS ? 'keyboardWillShow' : 'keyboardDidShow',
+      onKeyboardShow,
+    );
+    const hideSubscription = Keyboard.addListener(
+      isIOS ? 'keyboardWillHide' : 'keyboardDidHide',
+      onKeyboardHide,
+    );
 
     return () => {
       showSubscription.remove();
