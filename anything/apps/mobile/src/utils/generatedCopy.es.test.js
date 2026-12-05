@@ -172,6 +172,20 @@ describe("reminderGenerator is localized without touching identity", () => {
     expect(care.find((r) => r.careType === "supplement").description).toBe("Con el desayuno");
   });
 
+  it("a walk saved without a name (or only spaces) gets the stock name, not a blank reminder (R5-1)", () => {
+    for (const [lang, title] of [["es", "Caminata"], ["en", "Walk"]]) {
+      mockLang = lang;
+      for (const name of ["", "   ", undefined]) {
+        const walk = { ...base, type: ROUTINE_TYPES.WALK, walks: [{ id: "w1", name, time: "08:30", frequency: ROUTINE_FREQUENCY.DAILY }] };
+        const [first] = generateRemindersFromRoutine(walk, 3);
+        expect(first.title).toBe(title);
+        expect(first.description).toBe(lang === "es" ? "Es hora de caminata" : "Time for walk");
+        expect(first.relatedWalk.name).toBe(title);
+      }
+    }
+    mockLang = "es";
+  });
+
   it("never injects English into a Spanish reminder (except user-typed names)", () => {
     const english = /\b(Check|Due|Time for|Take photo|Mark as|Start|Log |Appointment|Medication|Vaccine|Meal|Preventive)\b/;
     for (const r of generateAll()) {

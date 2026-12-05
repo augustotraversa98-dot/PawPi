@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
-import { View, TouchableOpacity, Text } from "react-native";
+import { Alert, View, TouchableOpacity, Text } from "react-native";
 import { Share2 } from "lucide-react-native";
 import { captureRef } from "react-native-view-shot";
 import * as Sharing from "expo-sharing";
@@ -8,9 +8,14 @@ import ShareableMemoryCard from "./ShareableMemoryCard";
 import { translate } from "@/utils/appAlert";
 import { translateVars } from "@/utils/translateVars";
 
+// A share that could not happen (photo never loaded, snapshot failed, no share target) says so in the app
+// language instead of a tap that silently does nothing (R6-3-02). Dismissing the share sheet is not a failure.
+const alertShareFailed = () =>
+  Alert.alert(translate("common.shareFailed", "Couldn't share. Please try again."));
+
 // Share a Memory / Wrapped slide to IG/X (ticket 2.49). REUSES the 2.28 capture+share flow:
 // mounts an off-screen ShareableMemoryCard, snapshots it, opens the system share sheet. Any
-// failure (capture or sharing unavailable) is a graceful no-op — never a crash.
+// failure (capture or sharing unavailable) shows a short message — never a crash.
 // Give a slow photo slide up to this long to decode before giving up (ticket 2.62).
 const CAPTURE_TIMEOUT_MS = 5000;
 
@@ -32,6 +37,7 @@ export function MemoryShareButton({ card, label = "Share", petName }) {
     doneRef.current = true;
     clearTimer();
     setCapturing(false);
+    alertShareFailed();
   }, [clearTimer]);
 
   // Fires once the slide is ready: image decoded (photo slide) or laid out
@@ -43,19 +49,18 @@ export function MemoryShareButton({ card, label = "Share", petName }) {
     try {
       const uri = await captureRef(cardRef, { format: "png", quality: 1 });
       const available = await Sharing.isAvailableAsync().catch(() => false);
-      if (available && uri) {
-        await Sharing.shareAsync(uri, {
-          mimeType: "image/png",
-          dialogTitle: translateVars(
-            "leftoverUi.onPawpi",
-            { name: petName || translate("leftoverUi.myPup", "My pup") },
-            "{{name}} on PawPi 🐾",
-          ),
-          UTI: "public.png",
-        });
-      }
-    } catch (e) {
-      // graceful
+      if (!available || !uri) throw new Error("share-unavailable");
+      await Sharing.shareAsync(uri, {
+        mimeType: "image/png",
+        dialogTitle: translateVars(
+          "leftoverUi.onPawpi",
+          { name: petName || translate("leftoverUi.myPup", "My pup") },
+          "{{name}} on PawPi 🐾",
+        ),
+        UTI: "public.png",
+      });
+    } catch {
+      alertShareFailed();
     } finally {
       setCapturing(false);
     }
@@ -64,6 +69,9 @@ export function MemoryShareButton({ card, label = "Share", petName }) {
   useEffect(() => clearTimer, [clearTimer]);
 
   const onPress = () => {
+    // A second tap while the card is still being captured/shared would restart the timeout and later report a
+    // failure over a share that is in progress.
+    if (capturing) return;
     doneRef.current = false;
     clearTimer();
     timeoutRef.current = setTimeout(abort, CAPTURE_TIMEOUT_MS);
@@ -87,7 +95,7 @@ export function MemoryShareButton({ card, label = "Share", petName }) {
         }}
       >
         <Share2 size={16} color="#FFF" />
-        <Text style={{ fontSize: 14, fontWeight: "800", color: "#FFF" }}>{label}</Text>
+        <Text style={{ flexShrink: 1, fontSize: 14, fontWeight: "800", color: "#FFF" }}>{label}</Text>
       </TouchableOpacity>
 
       {capturing && (

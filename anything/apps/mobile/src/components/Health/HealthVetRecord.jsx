@@ -212,6 +212,10 @@ export default function HealthVetRecord() {
       return response.json();
     },
     enabled: !!currentPet?.id,
+    // The counts come from 11 tables, several written OUTSIDE this screen (photo checks and medical-care logs from
+    // Today/Track, appointments from Routines / Smart Entry, vaccines from Track's Medications): re-read on every
+    // opening of the Vet record instead of showing up-to-5-minute-old badges.
+    refetchOnMount: "always",
   });
 
   const historyOpen = expandedSections.history;
@@ -224,6 +228,7 @@ export default function HealthVetRecord() {
     data: vaccinations = [],
     isLoading: vaccinationsLoading,
     error: vaccinationsError,
+    refetch: refetchVaccinations,
   } = usePetVaccinations(currentPet?.id);
 
   // Per-tab counts (summary drives all but vaccines, which comes from its own hook).
@@ -364,7 +369,9 @@ export default function HealthVetRecord() {
     // must hand it a directly-openable URL.
     try {
       const url = await resolvePrivateMediaUrl(doc.file_url);
-      if (!url) throw new Error("no-url");
+      // Only a web address is handed to the OS: a stored value such as javascript:, intent: or file: (a
+      // document row written by someone else, or a bad import) must not open another app (R6-1-03).
+      if (!url || !/^https?:\/\//i.test(String(url).trim())) throw new Error("no-url");
       await Linking.openURL(url);
     } catch {
       // Signing or opening failed (offline, expired key, no app for the file on Android):
@@ -432,6 +439,10 @@ export default function HealthVetRecord() {
     });
     queryClient.invalidateQueries({
       queryKey: ["vet-record-summary", currentPet?.id],
+    });
+    // The notifications bell lists recent vet-authored notes (useRecentVetNotes): a deleted one must leave it.
+    queryClient.invalidateQueries({
+      queryKey: ["recent-vet-notes", currentPet?.id],
     });
   }, [queryClient, currentPet?.id]);
 
@@ -856,26 +867,12 @@ export default function HealthVetRecord() {
                 <ActivityIndicator size="small" color={COLORS.sage} />
               </View>
             ) : vaccinationsError ? (
-              <View
-                style={{
-                  backgroundColor: MATERIALS.surface,
-                  borderRadius: 16,
-                  padding: 24,
-                  borderWidth: 1.5,
-                  borderColor: MATERIALS.hairline,
-                  alignItems: "center",
-                }}
-              >
-                <Text
-                  style={{
-                    fontSize: 13,
-                    color: COLORS.mutedBrown,
-                    textAlign: "center",
-                  }}
-                >
-                  {t("health.vetRecord.vaccinesError")}
-                </Text>
-              </View>
+              // Same error + Retry as the other history tabs (R2-E-14); it used to say only "Pull to refresh".
+              <ErrorState
+                testID="vaccines-error"
+                message={t("health.vetRecord.tabLoadError")}
+                onRetry={() => refetchVaccinations?.()}
+              />
             ) : vaccinations.length === 0 ? (
               <EmptyState
                 icon={Syringe}
@@ -1405,6 +1402,7 @@ export default function HealthVetRecord() {
                         {condition.diagnosed_date && (
                           <Text
                             style={{
+                              flexShrink: 1,
                               fontSize: 11,
                               color: COLORS.mutedBrown,
                             }}
@@ -1508,7 +1506,7 @@ export default function HealthVetRecord() {
             >
               <Plus size={18} color={COLORS.coral} />
               <Text
-                style={{ color: COLORS.coral, fontWeight: "700", fontSize: 14 }}
+                style={{ flexShrink: 1, color: COLORS.coral, fontWeight: "700", fontSize: 14 }}
               >
                 {t("health.vetRecord.addToHistory")}
               </Text>
@@ -1664,6 +1662,7 @@ export default function HealthVetRecord() {
                         return (
                           <Pressable
                             accessibilityRole="button"
+                            accessibilityState={{ selected: active }}
                             key={cat ?? "all"}
                             testID={`doc-filter-${cat ?? "all"}`}
                             onPress={() => setDocCategoryFilter(cat)}
@@ -1946,7 +1945,7 @@ export default function HealthVetRecord() {
           }}
         >
           <Camera size={18} color={COLORS.coral} />
-          <Text style={[TYPE.callout, { fontWeight: "800", color: COLORS.coral }]}>
+          <Text style={[TYPE.callout, { flexShrink: 1, fontWeight: "800", color: COLORS.coral }]}>
             {t("health.vetRecord.scanUpload")}
           </Text>
         </PressableScale>
@@ -1968,7 +1967,7 @@ export default function HealthVetRecord() {
           }}
         >
           <Heart size={18} color="#FFFFFF" />
-          <Text style={[TYPE.callout, { fontWeight: "800", color: "#FFFFFF" }]}>
+          <Text style={[TYPE.callout, { flexShrink: 1, fontWeight: "800", color: "#FFFFFF" }]}>
             {t("health.vetRecord.emergencyCard")}
           </Text>
         </PressableScale>
@@ -2342,6 +2341,7 @@ export default function HealthVetRecord() {
                   <Edit size={16} color={COLORS.terracotta} />
                   <Text
                     style={{
+                      flexShrink: 1,
                       fontSize: 13,
                       fontWeight: "700",
                       color: COLORS.terracotta,
@@ -2697,6 +2697,7 @@ export default function HealthVetRecord() {
             >
               <Text
                 style={{
+                  flexShrink: 1,
                   fontSize: 20,
                   fontWeight: "800",
                   color: COLORS.warmBrown,

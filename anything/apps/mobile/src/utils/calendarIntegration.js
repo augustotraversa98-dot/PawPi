@@ -578,13 +578,15 @@ const EVENT_CALENDAR = {
 // updates that event; otherwise it creates a new one and returns its id.
 export async function addSurfaceEventToCalendar(calendar, details, existingEventId) {
   try {
+    // `blocked`: the OS will not ask again, so the caller offers the phone's settings (R2-F-14).
+    // `declined`: they chose "Not now" on our own prompt, so the caller shows no second alert (N-12).
     const permission = existingEventId
       ? ((await isCalendarAvailable()) ? "granted" : "denied")
       : await getCalendarPermissionState();
     if (permission !== "granted") {
-      return permission === "declined"
-        ? { success: false, error: "permission_denied", declined: true }
-        : { success: false, error: "permission_denied" };
+      if (permission === "blocked") return { success: false, error: "permission_denied", blocked: true };
+      if (permission === "declined") return { success: false, error: "permission_denied", declined: true };
+      return { success: false, error: "permission_denied" };
     }
 
     const calendarId = await getOrCreatePawPiCalendar(calendar);

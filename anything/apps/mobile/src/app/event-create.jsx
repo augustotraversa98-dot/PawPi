@@ -61,15 +61,17 @@ function EventCreateContent() {
 
   // Android Back / swipe / back arrow on a filled form asks before throwing it away.
   const dirty = Boolean(title.trim() || description.trim() || date || time || location || capacity.trim());
-  const { allowLeave } = useRouteDiscardGuard(dirty, t);
+  // Back mid-create is ignored (busy): leaving then let the save's router.back() pop the screen underneath too.
+  const { allowLeave } = useRouteDiscardGuard(dirty, t, { busy: create.isPending });
   // isPending only flips on the next render: two quick taps could both pass the check above.
   const submittingRef = useRef(false);
 
   const submit = async () => {
     if (!canSubmit || create.isPending || submittingRef.current) return;
-    const seats = parseWholeNumber(capacity);
+    // An event with 0 spots could be published (the field took "0").
+    const seats = parseWholeNumber(capacity, { min: 1 });
     if (seats.invalid) {
-      Alert.alert(t("common.error"), t("common.wholeNumber"));
+      Alert.alert(t("common.error"), t("common.wholeNumberPositive"));
       return;
     }
     // The date picker stops at today, but today's date with an earlier hour was accepted and the
@@ -137,6 +139,7 @@ function EventCreateContent() {
 
       <KeyboardAwareScrollView contentContainerStyle={{ padding: SPACING.lg, paddingBottom: 60 }}>
         <TextInput
+          accessibilityLabel={t("events.titlePlaceholder")}
           testID="event-title"
           value={title}
           onChangeText={setTitle}
@@ -145,6 +148,7 @@ function EventCreateContent() {
           style={inputStyle}
         />
         <TextInput
+          accessibilityLabel={t("events.descPlaceholder")}
           testID="event-description"
           value={description}
           onChangeText={setDescription}
@@ -171,6 +175,7 @@ function EventCreateContent() {
         </View>
 
         <TextInput
+          accessibilityLabel={t("events.capacity")}
           testID="event-capacity"
           value={capacity}
           onChangeText={setCapacity}

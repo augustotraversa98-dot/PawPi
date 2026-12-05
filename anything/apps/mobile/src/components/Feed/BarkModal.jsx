@@ -280,6 +280,7 @@ export const BarkModal = memo(function BarkModal({
                     >
                       <Text
                         style={{
+                          flexShrink: 1,
                           fontSize: 12,
                           fontWeight: "800",
                           color: COLORS.coral,
@@ -341,6 +342,7 @@ export const BarkModal = memo(function BarkModal({
             }}
           >
             <TextInput
+              accessibilityLabel={t("feed.barkModal.placeholder", { name: post.pet_name || post.dogName })}
               ref={inputRef}
               testID="bark-input"
               style={{

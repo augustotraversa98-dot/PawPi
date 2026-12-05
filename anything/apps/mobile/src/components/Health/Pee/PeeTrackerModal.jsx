@@ -15,6 +15,7 @@ import { useCurrentPet } from "@/hooks/usePetProfile";
 import { useQueryClient } from "@tanstack/react-query";
 import { invalidateHealthGraph } from "@/hooks/useHealthReinforcement";
 import { useTranslation } from "react-i18next";
+import { trackerOptionLabel } from "@/utils/trackerOptionLabel";
 import useCloseTimer from "@/hooks/useCloseTimer";
 import useFormBaseline from "@/hooks/useFormBaseline";
 import useDiscardGuard from "@/hooks/useDiscardGuard";
@@ -557,10 +558,9 @@ export default function PeeTrackerModal({ visible, onClose }) {
                             fontSize: 13,
                             fontWeight: volume === v ? "700" : "600",
                             color: volume === v ? "#FFF" : C.warmBrown,
-                            textTransform: "capitalize",
                           }}
                         >
-                          {v}
+                          {trackerOptionLabel(t, "pee.volumeOptions", v)}
                         </Text>
                       </TouchableOpacity>
                     ))}
@@ -602,10 +602,9 @@ export default function PeeTrackerModal({ visible, onClose }) {
                               fontSize: 13,
                               fontWeight: color === c ? "700" : "600",
                               color: color === c ? "#FFF" : C.warmBrown,
-                              textTransform: "capitalize",
                             }}
                           >
-                            {c}
+                            {trackerOptionLabel(t, "pee.colorOptions", c)}
                           </Text>
                         </TouchableOpacity>
                       ),
@@ -936,6 +935,7 @@ export default function PeeTrackerModal({ visible, onClose }) {
                     {t("trackers.pee.notesLabel")}
                   </Text>
                   <TextInput
+                    accessibilityLabel={t("trackers.pee.notesLabel")}
                     value={notes}
                     onChangeText={setNotes}
                     placeholder={t("trackers.anythingDifferentPlaceholder")}

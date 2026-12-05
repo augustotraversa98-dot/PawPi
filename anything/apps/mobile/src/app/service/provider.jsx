@@ -7,7 +7,6 @@ import {
   ActivityIndicator,
   ScrollView,
   Modal,
-  Linking,
   Alert,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -31,7 +30,7 @@ import {
   MATERIALS,
   BLUR,
 } from "@/constants/theme";
-import { PressableScale, GlassSurface } from "@/components/ui";
+import { PressableScale, GlassSurface, ErrorState } from "@/components/ui";
 import { RefreshableScrollView } from "@/components/RefreshableScrollView";
 import {
   useProviderProfile,
@@ -77,6 +76,7 @@ import { useCurrentPet } from "@/hooks/usePetProfile";
 import { formatMoney } from "@/utils/money";
 import { LinearGradient } from "expo-linear-gradient";
 import { friendlyErrorMessage } from "@/utils/appAlert";
+import { openUrlOrAlert } from "@/utils/openExternalUrl";
 
 // Storefront primary-action buckets (Services Hub P4a). A provider's capabilities[] (from
 // the public profile) decide the primary action: a SHOP (shop/pharmacy or any products)
@@ -205,7 +205,7 @@ export default function ProviderScreen() {
           rail: "mercadopago",
         });
         const url = res?.checkoutUrl || res?.deeplink;
-        if (url) Linking.openURL(url).catch(() => {});
+        if (url) openUrlOrAlert(url);
       } catch (e) {
         Alert.alert(t("walkPackages.buyErrorTitle"), friendlyErrorMessage(e));
       } finally {
@@ -410,6 +410,8 @@ export default function ProviderScreen() {
           <View style={{ paddingVertical: SPACING.xxl, alignItems: "center" }}>
             <ActivityIndicator color={COLORS.coral} />
           </View>
+        ) : cart.productsError ? (
+          <ErrorState testID="provider-items-error" onRetry={() => cart.refetchProducts?.()} />
         ) : (
           <StorefrontBrowse
             products={shopProducts}
@@ -569,7 +571,7 @@ export default function ProviderScreen() {
         </View>
       ) : (
         <RefreshableScrollView
-          refetch={adoptionEnabled ? [refetch, refetchAdoption] : refetch}
+          refetch={[refetch, adoptionEnabled && refetchAdoption, isShop && cart.refetchProducts]}
           stickyHeaderIndices={stickyHeaderIndices}
           contentContainerStyle={{ padding: SPACING.lg, paddingBottom: 120 }}
         >
@@ -799,7 +801,7 @@ export default function ProviderScreen() {
                 }}
               >
                 <Calendar size={18} color="#FFF" />
-                <Text style={[TYPE.headline, { color: "#FFF", fontWeight: "800" }]}>
+                <Text style={[TYPE.headline, { flexShrink: 1, color: "#FFF", fontWeight: "800" }]}>
                   {fromPrice != null && !showShop
                     ? t("providers.bookFromPrice", { price: formatPrice(fromPrice) })
                     : t("providers.book")}

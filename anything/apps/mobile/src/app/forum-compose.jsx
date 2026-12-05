@@ -38,7 +38,9 @@ export default function ForumComposeScreen() {
 
   const canSubmit = title.trim().length > 0 && !createThread.isPending;
   // Android Back / swipe / the back arrow on a half-written post asks before throwing it away.
-  const { allowLeave } = useRouteDiscardGuard(Boolean(title.trim() || body.trim()), t);
+  const { allowLeave } = useRouteDiscardGuard(Boolean(title.trim() || body.trim()), t, {
+    busy: createThread.isPending,
+  });
 
   const handleSubmit = () => {
     if (!canSubmit) return;
@@ -120,6 +122,7 @@ export default function ForumComposeScreen() {
 
         <Text style={styles.label}>{t("forum.titleLabel")}</Text>
         <TextInput
+          accessibilityLabel={t("forum.titleLabel")}
           testID="compose-title"
           value={title}
           onChangeText={setTitle}
@@ -133,6 +136,7 @@ export default function ForumComposeScreen() {
 
         <Text style={[styles.label, { marginTop: SPACING.lg }]}>{t("forum.detailsLabel")}</Text>
         <TextInput
+          accessibilityLabel={t("forum.detailsLabel")}
           testID="compose-body"
           ref={bodyRef}
           value={body}

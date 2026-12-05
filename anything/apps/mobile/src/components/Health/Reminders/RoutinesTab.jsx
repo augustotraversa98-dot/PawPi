@@ -414,7 +414,7 @@ export default function RoutinesTab({ editRoutineId } = {}) {
               }}
             >
               <Plus size={18} color="#FFF" strokeWidth={3} />
-              <Text style={{ fontSize: 15, fontWeight: "700", color: "#FFF" }}>
+              <Text style={{ flexShrink: 1, fontSize: 15, fontWeight: "700", color: "#FFF" }}>
                 {t("routinesUi.routinesTab.createFirstRoutine")}
               </Text>
             </TouchableOpacity>

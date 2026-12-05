@@ -209,6 +209,7 @@ export default function WellnessLogModal({ visible, reminder, onClose, onSaved }
           >
             <TouchableOpacity
               accessibilityRole="button"
+              accessibilityState={{ selected: activeTab === "add", disabled: isSaving }}
               onPress={() => setActiveTab("add")}
               disabled={isSaving}
               style={{
@@ -231,6 +232,7 @@ export default function WellnessLogModal({ visible, reminder, onClose, onSaved }
             </TouchableOpacity>
             <TouchableOpacity
               accessibilityRole="button"
+              accessibilityState={{ selected: activeTab === "history" }}
               onPress={() => setActiveTab("history")}
               style={{
                 flex: 1,
@@ -311,6 +313,7 @@ export default function WellnessLogModal({ visible, reminder, onClose, onSaved }
                         : t("health.wellness.notesOptional")}
                     </Text>
                     <TextInput
+                      accessibilityLabel={t("health.wellness.notePlaceholder")}
                       value={form.note}
                       onChangeText={setNote}
                       placeholder={t("health.wellness.notePlaceholder")}
@@ -380,6 +383,7 @@ function renderFields({ schema, form, setValue, setUnit, t }) {
         <Text style={fieldLabel}>{t("health.wellness.weightLabel")}</Text>
         <View style={{ flexDirection: "row", gap: 10, marginBottom: 16 }}>
           <TextInput
+            accessibilityLabel={t("health.wellness.weightLabel")}
             value={form.value ?? ""}
             onChangeText={setValue}
             placeholder={t("health.wellness.weightPlaceholder")}
@@ -401,6 +405,7 @@ function renderFields({ schema, form, setValue, setUnit, t }) {
             {schema.units.map((u) => (
               <TouchableOpacity
                 accessibilityRole="button"
+                accessibilityState={{ selected: form.unit === u }}
                 key={u}
                 onPress={() => setUnit(u)}
                 style={{
@@ -434,6 +439,7 @@ function renderFields({ schema, form, setValue, setUnit, t }) {
       <View>
         <Text style={fieldLabel}>{t("health.wellness.requiredField", { label: schema.label })}</Text>
         <TextInput
+          accessibilityLabel={t("health.wellness.textPlaceholder")}
           value={form.value ?? ""}
           onChangeText={setValue}
           placeholder={t("health.wellness.textPlaceholder")}
@@ -463,6 +469,7 @@ function renderFields({ schema, form, setValue, setUnit, t }) {
           return (
             <TouchableOpacity
               accessibilityRole="button"
+              accessibilityState={{ selected }}
               key={opt.key}
               onPress={() => setValue(opt.key)}
               style={{

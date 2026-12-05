@@ -70,7 +70,7 @@ export default function LostFoundScreen() {
   }, []);
 
   const { data: nearby, isLoading: nearbyLoading, isError: nearbyError, refetch: refetchNearby } = useLostReports(location);
-  const { data: mine } = useMyLostReports();
+  const { data: mine, isLoading: mineLoading } = useMyLostReports();
   const markLost = useMarkLost();
   const resolve = useResolveLost();
 
@@ -188,7 +188,10 @@ export default function LostFoundScreen() {
           </>
         ) : (
           <>
-            {myActive ? (
+            {/* While my reports load, show a spinner: "is safe" + "Mark as lost" used to flash before an active report (R2-G-22). */}
+            {mineLoading && !mine ? (
+              <ActivityIndicator testID="my-reports-loading" color={C.red} style={{ marginTop: 32 }} />
+            ) : myActive ? (
               <MyActiveReport report={myActive} onResolve={() => confirmResolve(myActive)} resolving={resolve.isPending} />
             ) : (
               <View style={{ alignItems: "center", padding: 20 }}>
@@ -317,6 +320,7 @@ function SightingModal({ report, onClose, insets }) {
             {t("lostFound.sightingHint", { name: report?.pet_name || "" })}
           </Text>
           <TextInput
+            accessibilityLabel={t("lostFound.notePlaceholder")}
             testID="sighting-note"
             value={note}
             onChangeText={setNote}
@@ -394,6 +398,7 @@ function MarkLostModal({ visible, pet, onClose, markLost, insets }) {
           <Text style={styles.label}>{t("lostFound.lastSeenLocation")}</Text>
           <WalkMapPicker coord={coord} onPick={setCoord} testID="lost-map-picker" />
           <TextInput
+            accessibilityLabel={t("lostFound.lastSeenLocation")}
             testID="lost-area"
             value={area}
             onChangeText={setArea}
@@ -403,6 +408,7 @@ function MarkLostModal({ visible, pet, onClose, markLost, insets }) {
           />
           <Text style={[styles.label, { marginTop: 16 }]}>{t("lostFound.notesLabel")}</Text>
           <TextInput
+            accessibilityLabel={t("lostFound.notesLabel")}
             testID="lost-notes"
             value={notes}
             onChangeText={setNotes}
@@ -413,6 +419,7 @@ function MarkLostModal({ visible, pet, onClose, markLost, insets }) {
           />
           <Text style={[styles.label, { marginTop: 16 }]}>{t("lostFound.rewardLabel")}</Text>
           <TextInput
+            accessibilityLabel={t("lostFound.rewardLabel")}
             testID="lost-reward"
             value={reward}
             onChangeText={setReward}

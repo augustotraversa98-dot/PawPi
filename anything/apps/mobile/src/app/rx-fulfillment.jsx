@@ -14,6 +14,7 @@ import { goBackOr } from "@/utils/navigationBack";
 import { ArrowLeft, Pill, Truck, Store } from "lucide-react-native";
 import { useTranslation } from "react-i18next";
 import { COLORS } from "@/constants/colors";
+import { ErrorState } from "@/components/ui";
 import LocationField from "@/components/Map/LocationField";
 import { useDiscoverProviders } from "@/hooks/useProviders";
 import {
@@ -51,7 +52,12 @@ export default function RxFulfillmentScreen() {
     ? params.drugName[0]
     : params.drugName;
 
-  const { data: providers = [], isLoading } = useDiscoverProviders("pharmacy");
+  const {
+    data: providers = [],
+    isLoading,
+    isError: providersError,
+    refetch: refetchProviders,
+  } = useDiscoverProviders("pharmacy");
   const { data: orders = [] } = useRxFulfillmentOrders(petId ?? null);
   const request = useRequestFulfillment(petId);
 
@@ -172,7 +178,7 @@ export default function RxFulfillmentScreen() {
                 style={{ backgroundColor: COLORS.card, borderRadius: 14, padding: 14, marginBottom: 8, borderWidth: 1, borderColor: COLORS.peach }}
               >
                 <View style={{ flexDirection: "row", justifyContent: "space-between" }}>
-                  <Text style={{ fontWeight: "800", color: COLORS.warmBrown }}>
+                  <Text style={{ flex: 1, marginRight: 8, fontWeight: "800", color: COLORS.warmBrown }}>
                     {o.provider_name || t("rxf.pharmacy")}
                   </Text>
                   <Text style={{ fontWeight: "800", color: COLORS.coral }}>
@@ -208,6 +214,9 @@ export default function RxFulfillmentScreen() {
         </Text>
         {isLoading ? (
           <ActivityIndicator color={COLORS.coral} />
+        ) : providersError && providers.length === 0 ? (
+          // A failed read is not "no pharmacies available" (R4-4-18).
+          <ErrorState testID="rxf-providers-error" onRetry={() => refetchProviders()} style={{ padding: 12 }} />
         ) : providers.length === 0 ? (
           <Text testID="rxf-no-providers" style={{ color: COLORS.mutedBrown, fontSize: 13 }}>
             {t("rxf.noProviders")}
@@ -233,7 +242,7 @@ export default function RxFulfillmentScreen() {
                 }}
               >
                 <Pill size={16} color={COLORS.coral} />
-                <Text style={{ fontWeight: "700", color: COLORS.warmBrown }}>
+                <Text style={{ flexShrink: 1, fontWeight: "700", color: COLORS.warmBrown }}>
                   {p.name}
                 </Text>
               </TouchableOpacity>
@@ -295,6 +304,7 @@ function MethodChip({ Icon, label, selected, onPress, testID }) {
   return (
     <TouchableOpacity
       accessibilityRole="button"
+      accessibilityState={{ selected: !!selected }}
       testID={testID}
       onPress={onPress}
       style={{
@@ -311,7 +321,7 @@ function MethodChip({ Icon, label, selected, onPress, testID }) {
       }}
     >
       <Icon size={16} color={selected ? "#fff" : COLORS.mutedBrown} />
-      <Text style={{ fontWeight: "700", color: selected ? "#fff" : COLORS.warmBrown }}>
+      <Text style={{ flexShrink: 1, fontWeight: "700", color: selected ? "#fff" : COLORS.warmBrown }}>
         {label}
       </Text>
     </TouchableOpacity>

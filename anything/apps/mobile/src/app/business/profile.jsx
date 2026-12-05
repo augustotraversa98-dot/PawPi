@@ -193,7 +193,7 @@ export default function BusinessProfile() {
               }}
             >
               <ExternalLink size={18} color="#FFF" />
-              <Text style={[TYPE.headline, { color: "#FFF" }]}>
+              <Text style={[TYPE.headline, { flexShrink: 1, color: "#FFF" }]}>
                 {t("business.profile.viewPublic")}
               </Text>
             </PressableScale>
@@ -287,7 +287,7 @@ export default function BusinessProfile() {
             {provider?.name ? (
               <View style={{ flexDirection: "row", alignItems: "center", gap: 6, marginTop: SPACING.sm }}>
                 <Globe size={14} color={COLORS.sageDark} />
-                <Text style={[TYPE.footnote, { color: COLORS.warmBrown, fontWeight: "700" }]}>
+                <Text style={[TYPE.footnote, { flexShrink: 1, color: COLORS.warmBrown, fontWeight: "700" }]}>
                   {provider.name}
                 </Text>
               </View>

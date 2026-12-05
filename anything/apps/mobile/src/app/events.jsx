@@ -30,10 +30,12 @@ import { isValidCoord } from "@/utils/walkBuddies";
 import { resolveLocation } from "@/utils/resolveLocation";
 import {
   addEventToCalendar,
+  alertCalendarPermissionNeeded,
   removeSurfaceEventFromCalendar,
 } from "@/utils/calendarIntegration";
 import { friendlyErrorMessage } from "@/utils/appAlert";
 import ScreenErrorBoundary from "@/components/ScreenErrorBoundary";
+import { openUrlOrAlert } from "@/utils/openExternalUrl";
 
 // Community Events / meetups (ticket 2.74). Upcoming published events on a 2.68 Apple map + a list;
 // RSVP toggle (going/not_going) with a live attendee count; "Directions" to Apple Maps; hosts can
@@ -53,7 +55,7 @@ function openDirections(e) {
     Platform.OS === "ios"
       ? `http://maps.apple.com/?daddr=${q}`
       : `https://www.google.com/maps/dir/?api=1&destination=${q}`;
-  Linking.openURL(url).catch(() => {});
+  openUrlOrAlert(url);
 }
 
 // A render error on this screen shows a friendly "Something went wrong" with Try again / Back
@@ -139,7 +141,11 @@ function EventsContent() {
       result = { success: false };
     }
     if (result?.success) {
-      rsvp.mutate({ eventId: e.id, status: "going", calendar_event_id: result.eventId });
+      // If PawPi cannot remember the calendar entry, a later tap would add a second copy: say so (R2-G-20).
+      rsvp.mutate(
+        { eventId: e.id, status: "going", calendar_event_id: result.eventId },
+        { onError: () => Alert.alert(t("calendar.permissionTitle"), t("calendar.linkNotSaved")) },
+      );
       Alert.alert(
         e.my_calendar_event_id ? t("calendar.updated") : t("calendar.added"),
         e.title,
@@ -147,9 +153,11 @@ function EventsContent() {
     } else if (result?.declined) {
       // "Not now" on the calendar prompt: nothing more to say (QA night N-12).
     } else if (result?.error === "permission_denied") {
-      Alert.alert(t("calendar.permissionTitle"), t("calendar.permissionBody"));
+      // Refused for good → offer the phone's settings (R2-F-14). Event copy speaks of the RSVP, not a booking (R2-G-21).
+      if (result.blocked) alertCalendarPermissionNeeded("blocked");
+      else Alert.alert(t("calendar.permissionTitle"), t("calendar.permissionBodyEvent"));
     } else {
-      Alert.alert(t("calendar.permissionTitle"), t("calendar.couldNotAdd"));
+      Alert.alert(t("calendar.permissionTitle"), t("calendar.couldNotAddEvent"));
     }
   };
 
@@ -298,7 +306,7 @@ function EventsContent() {
                 </Text>
                 <View style={{ flexDirection: "row", alignItems: "center", gap: 6, marginTop: SPACING.xs }}>
                   <Users size={13} color={COLORS.mutedBrown} />
-                  <Text style={[TYPE.footnote, { color: COLORS.mutedBrown }]}>
+                  <Text style={[TYPE.footnote, { flexShrink: 1, color: COLORS.mutedBrown }]}>
                     {t("events.goingCount", { count: Number(e.attendee_count) || 0 })}
                     {e.host_username ? ` · ${t("events.by")} @${e.host_username}` : ""}
                   </Text>
@@ -334,7 +342,7 @@ function EventsContent() {
                       style={{ flexDirection: "row", alignItems: "center", gap: 6, minHeight: 44 }}
                     >
                       <CalendarDays size={15} color={COLORS.sageDark} />
-                      <Text style={[TYPE.subhead, { color: COLORS.sageDark, fontWeight: "700" }]}>
+                      <Text style={[TYPE.subhead, { flexShrink: 1, color: COLORS.sageDark, fontWeight: "700" }]}>
                         {e.my_calendar_event_id ? t("calendar.added") : t("calendar.addToCalendar")}
                       </Text>
                     </PressableScale>

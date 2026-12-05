@@ -165,6 +165,7 @@ export default function MedicalCareIssueModal({
 
       <Label>{t("health.reminders.medicalCareIssue.notesLabel")}</Label>
       <TextInput
+        accessibilityLabel={t("health.reminders.medicalCareIssue.notesLabel")}
         value={notes}
         onChangeText={setNotes}
         placeholder={t("health.reminders.medicalCareIssue.notesPlaceholder")}

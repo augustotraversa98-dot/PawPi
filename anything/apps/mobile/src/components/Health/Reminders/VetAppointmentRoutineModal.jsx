@@ -372,15 +372,17 @@ export default function VetAppointmentRoutineModal({
       return;
     }
 
+    // Trimmed: a clinic or note of only spaces was saved and shown as an empty line.
+    const text = (value) => String(value ?? "").trim() || null;
     const appointmentData = {
       petId: currentPet.id,
-      title: formData.title,
+      title: formData.title.trim(),
       appointmentDate: formData.appointmentDate,
       appointmentTime: formData.appointmentTime,
-      clinic: formData.clinic || null,
-      veterinarian: formData.veterinarian || null,
-      reasonForVisit: formData.reasonForVisit || null,
-      notes: formData.notes || null,
+      clinic: text(formData.clinic),
+      veterinarian: text(formData.veterinarian),
+      reasonForVisit: text(formData.reasonForVisit),
+      notes: text(formData.notes),
       reminderEnabled: formData.reminderEnabled,
       timeSensitive: formData.timeSensitive,
       reminderTiming: formData.reminderTiming,
@@ -592,6 +594,7 @@ export default function VetAppointmentRoutineModal({
                 {t("routinesUi.vetAppointment.appointmentTitle")}
               </Text>
               <TextInput
+                accessibilityLabel={t("routinesUi.vetAppointment.appointmentTitle")}
                 value={formData.title}
                 onChangeText={(text) =>
                   setFormData((prev) => ({ ...prev, title: text }))
@@ -674,6 +677,7 @@ export default function VetAppointmentRoutineModal({
                 {t("routinesUi.vetAppointment.clinicOptional")}
               </Text>
               <TextInput
+                accessibilityLabel={t("routinesUi.vetAppointment.clinicOptional")}
                 value={formData.clinic}
                 onChangeText={(text) =>
                   setFormData((prev) => ({ ...prev, clinic: text }))
@@ -702,6 +706,7 @@ export default function VetAppointmentRoutineModal({
                 {t("routinesUi.vetAppointment.veterinarianOptional")}
               </Text>
               <TextInput
+                accessibilityLabel={t("routinesUi.vetAppointment.veterinarianOptional")}
                 value={formData.veterinarian}
                 onChangeText={(text) =>
                   setFormData((prev) => ({ ...prev, veterinarian: text }))
@@ -730,6 +735,7 @@ export default function VetAppointmentRoutineModal({
                 {t("routinesUi.vetAppointment.reasonForVisitOptional")}
               </Text>
               <TextInput
+                accessibilityLabel={t("routinesUi.vetAppointment.reasonForVisitOptional")}
                 value={formData.reasonForVisit}
                 onChangeText={(text) =>
                   setFormData((prev) => ({ ...prev, reasonForVisit: text }))
@@ -762,6 +768,7 @@ export default function VetAppointmentRoutineModal({
                 {t("routinesUi.vetAppointment.notesOptional")}
               </Text>
               <TextInput
+                accessibilityLabel={t("routinesUi.vetAppointment.notesOptional")}
                 value={formData.notes}
                 onChangeText={(text) =>
                   setFormData((prev) => ({ ...prev, notes: text }))
@@ -856,6 +863,7 @@ export default function VetAppointmentRoutineModal({
                 >
                   <Text
                     style={{
+                      flexShrink: 1,
                       fontSize: 14,
                       fontWeight: "600",
                       color: C.warmBrown,
@@ -864,6 +872,7 @@ export default function VetAppointmentRoutineModal({
                     {t("routinesUi.vetAppointment.reminderEnabled")}
                   </Text>
                   <Switch
+                    accessibilityLabel={t("routinesUi.vetAppointment.reminderEnabled")}
                     value={formData.reminderEnabled}
                     onValueChange={(value) =>
                       setFormData((prev) => ({
@@ -885,6 +894,7 @@ export default function VetAppointmentRoutineModal({
                 >
                   <Text
                     style={{
+                      flexShrink: 1,
                       fontSize: 14,
                       fontWeight: "600",
                       color: C.warmBrown,
@@ -893,6 +903,7 @@ export default function VetAppointmentRoutineModal({
                     {t("routinesUi.vetAppointment.timeSensitive")}
                   </Text>
                   <Switch
+                    accessibilityLabel={t("routinesUi.vetAppointment.timeSensitive")}
                     value={formData.timeSensitive}
                     onValueChange={(value) =>
                       setFormData((prev) => ({
@@ -913,6 +924,7 @@ export default function VetAppointmentRoutineModal({
                 >
                   <Text
                     style={{
+                      flexShrink: 1,
                       fontSize: 14,
                       fontWeight: "600",
                       color: C.warmBrown,
@@ -921,6 +933,7 @@ export default function VetAppointmentRoutineModal({
                     {t("routinesUi.vetAppointment.addToPhoneCalendar")}
                   </Text>
                   <Switch
+                    accessibilityLabel={t("routinesUi.vetAppointment.addToPhoneCalendar")}
                     value={formData.addToCalendar}
                     onValueChange={(value) =>
                       setFormData((prev) => ({

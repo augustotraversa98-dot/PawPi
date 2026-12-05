@@ -192,6 +192,7 @@ export default function PreventiveCareRoutineModal({
         {t("routinesUi.preventiveCare.productTreatmentName")}
       </Text>
       <TextInput
+        accessibilityLabel={t("routinesUi.preventiveCare.productTreatmentName")}
         value={productName}
         onChangeText={setProductName}
         placeholder={t("routinesUi.preventiveCare.exampleNexgard")}
@@ -359,6 +360,7 @@ export default function PreventiveCareRoutineModal({
         >
           <Text
             style={{
+              flexShrink: 1,
               fontSize: 15,
               fontWeight: "600",
               color: C.warmBrown,
@@ -367,6 +369,7 @@ export default function PreventiveCareRoutineModal({
             {t("routinesUi.preventiveCare.reminderEnabled")}
           </Text>
           <Switch
+            accessibilityLabel={t("routinesUi.preventiveCare.reminderEnabled")}
             value={reminderEnabled}
             onValueChange={setReminderEnabled}
             trackColor={{ false: C.sand, true: C.sage + "60" }}
@@ -382,6 +385,7 @@ export default function PreventiveCareRoutineModal({
         >
           <Text
             style={{
+              flexShrink: 1,
               fontSize: 15,
               fontWeight: "600",
               color: C.warmBrown,
@@ -390,6 +394,7 @@ export default function PreventiveCareRoutineModal({
             {t("routinesUi.preventiveCare.timeSensitive")}
           </Text>
           <Switch
+            accessibilityLabel={t("routinesUi.preventiveCare.timeSensitive")}
             value={timeSensitive}
             onValueChange={setTimeSensitive}
             trackColor={{ false: C.sand, true: C.coral + "60" }}
@@ -409,6 +414,7 @@ export default function PreventiveCareRoutineModal({
         {t("routinesUi.preventiveCare.notesOptional")}
       </Text>
       <TextInput
+        accessibilityLabel={t("routinesUi.preventiveCare.notesOptional")}
         value={notes}
         onChangeText={setNotes}
         placeholder={t("common.additionalNotesPlaceholder")}

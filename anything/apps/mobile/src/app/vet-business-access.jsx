@@ -20,6 +20,7 @@ import {
 } from "lucide-react-native";
 import { useTranslation } from "react-i18next";
 import { COLORS } from "@/constants/colors";
+import { ErrorState } from "@/components/ui";
 import { PRIVACY_POLICY_URL, TERMS_OF_SERVICE_URL } from "@/constants/legal";
 import * as DocumentPicker from "expo-document-picker";
 import KeyboardAwareScrollView from "@/components/KeyboardAwareScrollView";
@@ -251,7 +252,13 @@ function SignedOutGate({ signIn, signUp }) {
 function ProviderOnboarding() {
   const { t } = useTranslation();
   const CAPABILITIES = capabilities(t);
-  const { data: myProviders = [], isLoading } = useMyProviders();
+  const {
+    data: myProvidersData,
+    isLoading,
+    isError: providersError,
+    refetch: refetchProviders,
+  } = useMyProviders();
+  const myProviders = myProvidersData ?? [];
   const createProvider = useCreateProvider();
   const createLocation = useCreateProviderLocation();
   const enrich = useEnrichProvider();
@@ -310,7 +317,7 @@ function ProviderOnboarding() {
       const up = await upload({ reactNativeAsset: asset });
       if (up?.error || !up?.url) {
         // up.error is a raw "Upload failed: 500 <html…>" string: never shown (R3-5-04).
-        setErrorMessage(t("vetBusinessAccess.uploadFailed"));
+        setErrorMessage(t(up?.tooLarge ? "vetBusinessAccess.fileTooLarge" : "vetBusinessAccess.uploadFailed"));
         return;
       }
       setDoc({ url: up.url, filename: asset.name, mimeType: asset.mimeType });
@@ -492,6 +499,14 @@ function ProviderOnboarding() {
     );
   }
 
+  // A failed read of "my businesses" must not offer "create" to someone who already has one — that
+  // invited a duplicate business (R4-4-22). Show the error with Retry instead.
+  if (providersError && !myProvidersData) {
+    return (
+      <ErrorState testID="vba-providers-error" onRetry={() => refetchProviders()} style={{ paddingTop: 80 }} />
+    );
+  }
+
   // Already owns/works for a provider → reflect that instead of offering "create".
   if (myProviders.length > 0) {
     const primary = myProviders[0];
@@ -519,6 +534,7 @@ function ProviderOnboarding() {
       {/* Business name */}
       <FieldLabel label={t("vetBusinessAccess.businessName")} required />
       <TextInput
+        accessibilityLabel={t("vetBusinessAccess.businessName")}
         value={name}
         onChangeText={setName}
         placeholder={t("vetBusinessAccess.businessNamePlaceholder")}
@@ -587,6 +603,7 @@ function ProviderOnboarding() {
       <View style={{ height: 24 }} />
       <FieldLabel label={t("vetBusinessAccess.bioLabel")} hint={t("vetBusinessAccess.optional")} />
       <TextInput
+        accessibilityLabel={t("vetBusinessAccess.bioLabel")}
         value={bio}
         onChangeText={setBio}
         placeholder={t("vetBusinessAccess.bioPlaceholder")}
@@ -609,6 +626,7 @@ function ProviderOnboarding() {
       <View style={{ height: 24 }} />
       <FieldLabel label={t("vetBusinessAccess.linksLabel")} hint={t("vetBusinessAccess.optional")} />
       <TextInput
+        accessibilityLabel={t("vetBusinessAccess.linksLabel")}
         value={websiteUrl}
         onChangeText={setWebsiteUrl}
         placeholder={t("vetBusinessAccess.websitePlaceholder")}
@@ -620,6 +638,7 @@ function ProviderOnboarding() {
       />
       <View style={{ height: 12 }} />
       <TextInput
+        accessibilityLabel={t("vetBusinessAccess.instagramPlaceholder")}
         value={instagramUrl}
         onChangeText={setInstagramUrl}
         placeholder={t("vetBusinessAccess.instagramPlaceholder")}
@@ -631,6 +650,7 @@ function ProviderOnboarding() {
       />
       <View style={{ height: 12 }} />
       <TextInput
+        accessibilityLabel={t("vetBusinessAccess.facebookPlaceholder")}
         value={facebookUrl}
         onChangeText={setFacebookUrl}
         placeholder={t("vetBusinessAccess.facebookPlaceholder")}
@@ -642,6 +662,7 @@ function ProviderOnboarding() {
       />
       <View style={{ height: 12 }} />
       <TextInput
+        accessibilityLabel={t("vetBusinessAccess.googleMapsPlaceholder")}
         value={googleMapsUrl}
         onChangeText={setGoogleMapsUrl}
         placeholder={t("vetBusinessAccess.googleMapsPlaceholder")}
@@ -741,6 +762,7 @@ function ReviewStep({ review, setDescription, setRow, onSave, saving }) {
 
       <FieldLabel label={t("vetBusinessAccess.aboutBusiness")} hint={t("vetBusinessAccess.optional")} />
       <TextInput
+        accessibilityLabel={t("vetBusinessAccess.aboutBusiness")}
         value={description}
         onChangeText={setDescription}
         placeholder={t("vetBusinessAccess.bioPlaceholder")}
@@ -786,6 +808,7 @@ function ReviewStep({ review, setDescription, setRow, onSave, saving }) {
                     {row.selected && <Check size={16} color="#FFF" />}
                   </TouchableOpacity>
                   <TextInput
+                    accessibilityLabel={t("vetBusinessAccess.serviceNamePlaceholder")}
                     value={row.name}
                     onChangeText={(t) => setRow(row.key, { name: t })}
                     placeholder={t("vetBusinessAccess.serviceNamePlaceholder")}
@@ -795,6 +818,7 @@ function ReviewStep({ review, setDescription, setRow, onSave, saving }) {
                 </View>
                 <View style={{ flexDirection: "row", gap: 10, marginTop: 10 }}>
                   <TextInput
+                    accessibilityLabel={t("vetBusinessAccess.pricePlaceholder")}
                     value={row.price}
                     onChangeText={(t) => setRow(row.key, { price: t })}
                     placeholder={t("vetBusinessAccess.pricePlaceholder")}
@@ -803,6 +827,7 @@ function ReviewStep({ review, setDescription, setRow, onSave, saving }) {
                     style={[inputStyle, { flex: 1, paddingVertical: 10 }]}
                   />
                   <TextInput
+                    accessibilityLabel={t("vetBusinessAccess.minsPlaceholder")}
                     value={row.duration}
                     onChangeText={(t) => setRow(row.key, { duration: t })}
                     placeholder={t("vetBusinessAccess.minsPlaceholder")}
@@ -913,7 +938,7 @@ function SuccessState({ heading, body, providerName }) {
           opacity: WEB_DASHBOARD_URL ? 1 : 0.6,
         }}
       >
-        <Text style={{ fontSize: 17, fontWeight: "800", color: "#FFF" }}>
+        <Text style={{ flexShrink: 1, fontSize: 17, fontWeight: "800", color: "#FFF" }}>
           {t("vetBusinessAccess.openWebDashboard")}
         </Text>
         <ExternalLink size={18} color="#FFF" />
@@ -1004,7 +1029,7 @@ function PrimaryButton({ label, onPress, loading, icon }) {
       }}
     >
       {loading ? <ActivityIndicator color="#FFF" /> : icon}
-      <Text style={{ fontSize: 17, fontWeight: "800", color: "#FFF" }}>
+      <Text style={{ flexShrink: 1, fontSize: 17, fontWeight: "800", color: "#FFF" }}>
         {label}
       </Text>
     </TouchableOpacity>

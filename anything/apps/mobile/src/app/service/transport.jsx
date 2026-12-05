@@ -5,7 +5,6 @@ import {
   TextInput,
   Switch,
   Alert,
-  Linking,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useRouter } from "expo-router";
@@ -32,6 +31,7 @@ import {
 } from "@/hooks/useTransport";
 import {
   addTransportToCalendar,
+  alertCalendarPermissionNeeded,
   removeSurfaceEventFromCalendar,
 } from "@/utils/calendarIntegration";
 import { friendlyErrorMessage } from "@/utils/appAlert";
@@ -39,6 +39,7 @@ import { formatMoney } from "@/utils/money";
 import { combineDateTimeToISO } from "@/utils/canonicalDateTime";
 import { formatLocalDateTime } from "@/utils/localeDateTime";
 import { isPastDateTime } from "@/utils/bookingDates";
+import { openUrlOrAlert } from "@/utils/openExternalUrl";
 
 const statusLabel = (tr, status) =>
   ({
@@ -53,6 +54,7 @@ function Chip({ selected, label, onPress, testID }) {
   return (
     <PressableScale
       accessibilityRole="button"
+      accessibilityState={{ selected: !!selected }}
       testID={testID}
       onPress={onPress}
       style={{
@@ -109,7 +111,7 @@ export default function TransportScreen() {
         source_ref: `transport:${t.id}`,
       });
       const url = res.checkoutUrl || res.deeplink;
-      if (url) Linking.openURL(url).catch(() => {});
+      if (url) openUrlOrAlert(url);
     } catch (e) {
       Alert.alert(tr("transport.couldNotStartPayment"), friendlyErrorMessage(e, "common.pleaseTryAgain"));
     } finally {
@@ -196,7 +198,9 @@ export default function TransportScreen() {
     } else if (result.declined) {
       // "Not now" on the calendar prompt: nothing more to say (QA night N-12).
     } else if (result.error === "permission_denied") {
-      Alert.alert(tr("calendar.permissionTitle"), tr("calendar.permissionBody"));
+      // Refused for good → offer the phone's settings instead of a dead end (R2-F-14).
+      if (result.blocked) alertCalendarPermissionNeeded("blocked");
+      else Alert.alert(tr("calendar.permissionTitle"), tr("calendar.permissionBody"));
     } else {
       Alert.alert(tr("calendar.permissionTitle"), tr("calendar.couldNotAdd"));
     }
@@ -341,6 +345,7 @@ export default function TransportScreen() {
               <MapPin size={13} color={COLORS.mutedBrown} /> {tr("transport.pickup")}
             </Text>
             <TextInput
+              accessibilityLabel={tr("transport.pickup")}
               testID="pickup-address"
               value={pickupAddr}
               onChangeText={setPickupAddr}
@@ -358,6 +363,7 @@ export default function TransportScreen() {
               <MapPin size={13} color={COLORS.mutedBrown} /> {tr("transport.dropoff")}
             </Text>
             <TextInput
+              accessibilityLabel={tr("transport.dropoff")}
               testID="dropoff-address"
               value={dropoffAddr}
               onChangeText={setDropoffAddr}
@@ -378,6 +384,7 @@ export default function TransportScreen() {
             </View>
 
             <TextInput
+              accessibilityLabel={tr("transport.petSizePlaceholder")}
               testID="pet-size"
               value={petSize}
               onChangeText={setPetSize}
@@ -387,11 +394,12 @@ export default function TransportScreen() {
             />
 
             <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginTop: SPACING.md }}>
-              <Text style={[TYPE.body, { color: COLORS.warmBrown, fontWeight: "700" }]}>{tr("transport.carrierNeeded")}</Text>
-              <Switch testID="carrier" value={carrier} onValueChange={setCarrier} />
+              <Text style={[TYPE.body, { flexShrink: 1, color: COLORS.warmBrown, fontWeight: "700" }]}>{tr("transport.carrierNeeded")}</Text>
+              <Switch testID="carrier" accessibilityLabel={tr("transport.carrierNeeded")} value={carrier} onValueChange={setCarrier} />
             </View>
 
             <TextInput
+              accessibilityLabel={tr("transport.notesPlaceholder")}
               testID="notes"
               value={notes}
               onChangeText={setNotes}
@@ -443,7 +451,7 @@ export default function TransportScreen() {
               style={{ padding: SPACING.lg - 2, marginBottom: SPACING.sm }}
             >
               <View style={{ flexDirection: "row", justifyContent: "space-between" }}>
-                <Text style={[TYPE.headline, { fontWeight: "800", color: COLORS.warmBrown }]}>
+                <Text style={[TYPE.headline, { flex: 1, marginRight: SPACING.sm, fontWeight: "800", color: COLORS.warmBrown }]}>
                   {t.provider_name || tr("transport.provider")}
                 </Text>
                 <Text style={[TYPE.headline, { fontWeight: "800", color: COLORS.coral }]}>
@@ -513,7 +521,7 @@ export default function TransportScreen() {
                     style={{ flexDirection: "row", alignItems: "center", gap: 6 }}
                   >
                     <CalendarDays size={16} color={COLORS.sageDark} />
-                    <Text style={[TYPE.body, { color: COLORS.sageDark, fontWeight: "700" }]}>
+                    <Text style={[TYPE.body, { flexShrink: 1, color: COLORS.sageDark, fontWeight: "700" }]}>
                       {t.calendar_event_id ? tr("calendar.added") : tr("calendar.addToCalendar")}
                     </Text>
                   </PressableScale>

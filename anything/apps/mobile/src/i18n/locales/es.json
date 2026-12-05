@@ -106,11 +106,14 @@
     "goHome": "Ir al inicio"
   },
   "common": {
+    "shareFailed": "No se pudo compartir. Probá de nuevo.",
     "invalidAmount": "Ingresá un importe válido (por ejemplo, 12,50 o 1.250,00)",
     "invalidWeight": "Ingresá un peso válido, de hasta {{max}} {{unit}} (p. ej., 12,5).",
     "invalidDistance": "Ingresá una distancia válida, de hasta {{max}} (p. ej., 2,5).",
     "invalidMinutes": "Ingresá los minutos como un número entero (p. ej., 30).",
     "wholeNumber": "Ingresá un número entero, sin comas ni puntos.",
+    "invalidAge": "Ingresá la edad en números enteros, de hasta {{max}} años.",
+    "invalidEmail": "Ingresá un email válido (p. ej., nombre@ejemplo.com).",
     "wholeNumberPositive": "Ingresá un número entero de 1 o más, sin comas ni puntos.",
     "offlineBanner": "Sin conexión a internet — mostrando datos guardados",
     "petParent": "Dueño/a",
@@ -375,6 +378,7 @@
         "cameraPermissionTitle": "Se necesita acceso a la cámara",
         "cameraPermissionBody": "Permití el acceso a la cámara para sacar una foto del documento.",
         "errorBody": "No se pudo guardar el documento.",
+        "fileTooLarge": "Ese archivo pesa más de 25 MB. Elegí uno más chico o sacale una foto.",
         "aiReadNote": "Solo si vos lo permitís, PawPi envía tu documento guardado a Anthropic (Claude) para sugerir registros que podés revisar antes de agregar. Mirá nuestra",
         "privacyLink": "Política de Privacidad",
         "reading": "Leyendo tu documento…",
@@ -673,6 +677,7 @@
       "hintCare": "Registrá cualquier acción de cuidado para completar este segmento.",
       "progress": "{{done}} de 3",
       "a11y": "Anillo de cuidado de {{name}}, {{done}} de 3 completados",
+      "a11yGeneric": "Anillo de cuidado de hoy, {{done}} de 3 completados",
       "streakChip": "🔥 {{count}}",
       "streakSafe": "La racha de {{name}} está a salvo — 🔥 {{count}}",
       "streakRepairCta": "Recuperá tu racha",
@@ -1474,7 +1479,10 @@
     "permissionTitle": "Acceso al calendario",
     "permissionBody": "Se necesita acceso al calendario para añadir esto. Es opcional: tu reserva se guarda igual.",
     "couldNotAdd": "No se pudo añadir al calendario, pero se guardó igual.",
-    "rsvpFirst": "Confirmá \"voy\" para agregar este evento a tu calendario"
+    "rsvpFirst": "Confirmá \"voy\" para agregar este evento a tu calendario",
+    "permissionBodyEvent": "Se necesita acceso al calendario para añadir esto. Es opcional: tu asistencia se guarda igual.",
+    "couldNotAddEvent": "No se pudo añadir al calendario, pero tu asistencia se guardó igual.",
+    "linkNotSaved": "Ya está en tu calendario, pero PawPi no pudo guardar el enlace, así que si lo añadís de nuevo puede quedar duplicado."
   },
   "booking": {
     "discardTitle": "¿Descartar los cambios?",
@@ -2523,6 +2531,7 @@
     "optOut": "No me mandes estos mensajes"
   },
   "dayCard": {
+    "slideA11y": "Foto {{index}} de {{total}} de {{name}}",
     "postedBy": "Publicado por {{name}}",
     "authors": "{{count}} cuidadores compartieron hoy 🐾",
     "someone": "alguien"
@@ -2668,6 +2677,12 @@
     "emptyBody": "Sé el primero en compartir el momento de hoy.",
     "loadingPosts": "Cargando posts…",
     "uploadingPhoto": "Subiendo foto…",
+    "uploadingVideo": "Subiendo video…",
+    "photoA11y": "Foto de {{name}}",
+    "photoA11yGeneric": "Foto",
+    "pawPhotoAction": "Dar una patita",
+    "playVideoA11y": "Reproducir video",
+    "pauseVideoA11y": "Pausar video",
     "deletePostTitle": "¿Eliminar post?",
     "petMomentTitle": "Momento de la mascota",
     "deletePostLabel": "Eliminar publicación",
@@ -2873,7 +2888,7 @@
     "noAccessYet": "Todavía nadie más tiene acceso.",
     "petsSharedWithMe": "MASCOTAS COMPARTIDAS CONMIGO",
     "noSharedYet": "Todavía no te compartieron ninguna mascota.",
-    "sharedFrom": "de @{{username}} · {{roleLabel}} · {{status}}",
+    "sharedFrom": "de {{username}} · {{roleLabel}} · {{status}}",
     "activeChip": "activo",
     "noPetTitle": "Primero sumá a tu perro",
     "noPetBody": "Compartir con familia y cuidadores se hace por cada perro. Creá el perfil de tu perro y volvé acá para invitar a alguien.",
@@ -2900,6 +2915,7 @@
     "forPet": "Para {{name}}",
     "contactEmail": "Email de contacto",
     "contactPhoneOptional": "Teléfono de contacto (opcional)",
+    "contactNeeded": "Agregá un email o un teléfono para que la aseguradora pueda enviarte la cotización.",
     "noteOptional": "¿Algo que la aseguradora tenga que saber? (opcional)",
     "sending": "Enviando…",
     "requestQuote": "Pedir cotización",
@@ -3083,7 +3099,10 @@
         "small": "Poca",
         "medium": "Media",
         "large": "Mucha"
-      }
+      },
+      "consistencyOptions": { "hard": "Dura", "normal": "Normal", "soft": "Blanda", "liquid": "Líquida" },
+      "colorOptions": { "brown": "Marrón", "yellow": "Amarilla", "green": "Verde", "black": "Negra", "red": "Roja", "other": "Otro" },
+      "effortOptions": { "none": "Ninguno", "mild": "Leve", "strong": "Mucho" }
     },
     "pee": {
       "title": "Registrar pipí",
@@ -3111,6 +3130,8 @@
       "notesLabel": "Notas (opcional)",
       "submit": "Registrar pipí",
       "back": "← Atrás",
+      "volumeOptions": { "small": "Poco", "normal": "Normal", "large": "Mucho" },
+      "colorOptions": { "pale": "Claro", "yellow": "Amarillo", "dark": "Oscuro", "redPink": "Rojo / rosado", "other": "Otro" },
       "couldNotSaveNoPet": "No se pudo guardar. Seleccioná una mascota primero.",
       "couldNotSave": "No se pudo guardar. Probá de nuevo."
     },
@@ -3143,6 +3164,10 @@
       "notesPlaceholder": "¿Qué más notaste?",
       "submit": "Registrar evento digestivo",
       "back": "← Atrás",
+      "appearanceOptions": { "food": "Comida", "foam": "Espuma", "bileYellow": "Bilis / amarillo", "clearLiquid": "Líquido transparente", "blood": "Sangre", "other": "Otro" },
+      "relationOptions": { "beforeMeal": "Antes de comer", "afterMeal": "Después de comer", "unknown": "No sé" },
+      "appetiteOptions": { "normal": "Normal", "reduced": "Comió menos", "refusedFood": "No quiso comer" },
+      "energyOptions": { "normal": "Normal", "low": "Baja", "veryLow": "Muy baja" },
       "couldNotSaveNoPet": "No se pudo guardar. Seleccioná una mascota primero.",
       "couldNotSave": "No se pudo guardar. Probá de nuevo.",
       "cameraPermRequired": "Se necesita permiso de cámara para sacar fotos.",
@@ -3448,6 +3473,7 @@
     "createAccount": "Crear cuenta",
     "logIn": "Iniciar sesión",
     "uploadFailed": "No se pudo subir ese documento.",
+    "fileTooLarge": "Ese archivo pesa más de 25 MB. Elegí uno más chico.",
     "pickFailed": "No se pudo elegir ese documento.",
     "pleaseEnterName": "Ingresá el nombre de tu negocio.",
     "pleaseChooseService": "Elegí al menos un servicio.",

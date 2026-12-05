@@ -169,6 +169,9 @@ export default function WeightModal({ visible, onClose }) {
       await queryClient.invalidateQueries({
         queryKey: ["health", "weight-logs"],
       });
+      // Health → Today resolves a due weigh-in against its OWN ["weight-logs", petId] read (useTodayReminders):
+      // without this, a weight logged here left "Weigh-in" in Overdue/Due soon on Today.
+      queryClient.invalidateQueries({ queryKey: ["weight-logs", currentPet.id] });
       invalidateHealthGraph(queryClient, currentPet.id);
 
       resetForm();
@@ -209,6 +212,11 @@ export default function WeightModal({ visible, onClose }) {
             await queryClient.invalidateQueries({
               queryKey: ["health", "weight-logs"],
             });
+            // Today's weigh-in resolution and the Care Ring read this log too.
+            if (currentPet?.id != null) {
+              queryClient.invalidateQueries({ queryKey: ["weight-logs", currentPet.id] });
+              invalidateHealthGraph(queryClient, currentPet.id);
+            }
           } catch (e) {
             Alert.alert(t("trackers.weight.modal.deleteError"), friendlyErrorMessage(e, "trackers.weight.modal.pleaseTryAgain"));
           }
@@ -305,6 +313,7 @@ export default function WeightModal({ visible, onClose }) {
           >
             <TouchableOpacity
               accessibilityRole="button"
+              accessibilityState={{ selected: activeTab === "add" }}
               onPress={() => setActiveTab("add")}
               style={{
                 flex: 1,
@@ -327,6 +336,7 @@ export default function WeightModal({ visible, onClose }) {
             </TouchableOpacity>
             <TouchableOpacity
               accessibilityRole="button"
+              accessibilityState={{ selected: activeTab === "history" }}
               onPress={() => setActiveTab("history")}
               style={{
                 flex: 1,
@@ -417,6 +427,7 @@ export default function WeightModal({ visible, onClose }) {
                           {t("trackers.weight.modal.currentWeight", { unit: weightUnit })}
                         </Text>
                         <TextInput
+                          accessibilityLabel={t("trackers.weight.modal.weightPlaceholder")}
                           value={weight}
                           onChangeText={setWeight}
                           placeholder={t("trackers.weight.modal.weightPlaceholder")}
@@ -514,6 +525,7 @@ export default function WeightModal({ visible, onClose }) {
                           {t("trackers.weight.modal.notes")}
                         </Text>
                         <TextInput
+                          accessibilityLabel={t("trackers.weight.modal.notes")}
                           value={notes}
                           onChangeText={setNotes}
                           placeholder={t("trackers.weight.modal.notesPlaceholder")}

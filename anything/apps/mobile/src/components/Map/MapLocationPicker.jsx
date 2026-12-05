@@ -230,6 +230,7 @@ export default function MapLocationPicker({
             }}
           >
             <TextInput
+              accessibilityLabel={t("map.addressPlaceholder")}
               testID={`${testID}-address`}
               value={address}
               onChangeText={handleAddressChangeText}

@@ -26,6 +26,8 @@ export function useFeedData() {
   // ["pets"] query with useCurrentPet, so no extra fetch.
   const { data: allPets } = usePetProfile();
   const [upload, { loading: uploading }] = useUpload();
+  // Which kind of media is uploading, so the Feed's banner can say "video" vs "photo" (R2-B-23).
+  const [uploadingMediaType, setUploadingMediaType] = useState("image");
 
   // The set of pet ids the current user owns, as STRINGS for a type-safe compare
   // against post.pet_id (DB ints can arrive as number or string across payloads).
@@ -139,11 +141,13 @@ export function useFeedData() {
     async ({ uri, caption, mediaType = "image" }) => {
       if (postingRef.current) return;
       const isVideo = mediaType === "video";
+      setUploadingMediaType(isVideo ? "video" : "image");
       console.log("[useFeedData] ========================================");
       console.log("[useFeedData] Starting handlePost");
       console.log("[useFeedData] Media URI:", uri);
       console.log("[useFeedData] Media type:", mediaType);
-      console.log("[useFeedData] Caption:", caption);
+      // A caption of only spaces (or a pasted one with a trailing newline) is posted trimmed; blank → none.
+      const postCaption = (typeof caption === "string" ? caption.trim() : "") || null;
       console.log("[useFeedData] ========================================");
 
       // Step 1: Check if pet exists
@@ -234,7 +238,7 @@ export function useFeedData() {
             media_type: "video",
             video_url: mediaUrl,
             video_thumbnail_url: videoThumbnailUrl,
-            caption: caption || null,
+            caption: postCaption,
             is_daily_update: true,
             post_date: todayDate,
           };
@@ -242,7 +246,7 @@ export function useFeedData() {
           postData = {
             pet_id: promptPet.id,
             image_url: mediaUrl,
-            caption: caption || null,
+            caption: postCaption,
             is_daily_update: true,
             post_date: todayDate, // Include explicit post_date
           };
@@ -352,6 +356,7 @@ export function useFeedData() {
     // `feedUnlocked`, and a resolved "locked" answer is false here, so the locked Feed shows as before.
     lockResolving: !feedUnlocked && (loadingDailyUpdate || loadingOwnerPosted),
     uploading,
+    uploadingVideo: uploadingMediaType === "video",
     hasPet, // Add hasPet flag
   };
 }

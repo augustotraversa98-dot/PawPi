@@ -10,6 +10,7 @@ import {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { usePageSheetTopInset, useSafeInsetsOrZero } from "@/hooks/useSheetInsets";
 import { useRouter, useLocalSearchParams } from "expo-router";
+import { goBackOr } from "@/utils/navigationBack";
 import { useTranslation } from "react-i18next";
 import * as Location from "expo-location";
 import { requestLocationWithRationale } from "@/utils/permissionAlert";
@@ -39,6 +40,7 @@ import { isValidCoord } from "@/utils/walkBuddies";
 import {
   DogProfileCard,
   ListingDetailModal,
+  enumLabel,
 } from "@/components/adoption/AdoptionListingViews";
 
 // ADOPTION (ticket 2.12) — REPLACES the old "Coming soon" Adoption signpost. The owner
@@ -140,7 +142,7 @@ export default function AdoptionScreen() {
           alignItems: "center",
         }}
       >
-        <PressableScale accessibilityLabel={t("common.back")} accessibilityRole="button" hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }} onPress={() => router.back()} style={{ marginRight: SPACING.md }}>
+        <PressableScale accessibilityLabel={t("common.back")} accessibilityRole="button" hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }} onPress={() => goBackOr(router, "/(tabs)/services")} style={{ marginRight: SPACING.md }}>
           <ArrowLeft size={22} color={COLORS.warmBrown} />
         </PressableScale>
         <View style={{ flex: 1 }}>
@@ -287,7 +289,7 @@ function BrowseTab({ onOpenListing }) {
       >
         <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
           <MapPin size={14} color={COLORS.mutedBrown} />
-          <Text style={[TYPE.subhead, { fontWeight: "800", color: COLORS.mutedBrown }]}>
+          <Text style={[TYPE.subhead, { flexShrink: 1, fontWeight: "800", color: COLORS.mutedBrown }]}>
             {nearest ? t("adoption.nearestFirst") : t("adoption.recentlyAdded")}
           </Text>
         </View>
@@ -308,7 +310,7 @@ function BrowseTab({ onOpenListing }) {
           }}
         >
           <SlidersHorizontal size={15} color={count > 0 ? COLORS.coral : COLORS.warmBrown} />
-          <Text style={[TYPE.subhead, { color: count > 0 ? COLORS.coral : COLORS.warmBrown }]}>
+          <Text style={[TYPE.subhead, { flexShrink: 1, color: count > 0 ? COLORS.coral : COLORS.warmBrown }]}>
             {count > 0 ? t("adoption.filtersCount", { count }) : t("adoption.filters")}
           </Text>
         </PressableScale>
@@ -418,12 +420,12 @@ function AdoptionFilterSheet({ visible, filters, onApply, onClear, onClose }) {
         <RefreshableScrollView inPageSheet contentContainerStyle={{ padding: SPACING.lg, paddingBottom: 40 }}>
           <FilterGroup label={t("adoption.filter.gender")}>
             {GENDERS.map((g) => (
-              <FilterPill key={g} label={g} active={draft.gender === g} onPress={() => toggle("gender", g)} />
+              <FilterPill key={g} label={enumLabel(t, "gender", g)} active={draft.gender === g} onPress={() => toggle("gender", g)} />
             ))}
           </FilterGroup>
           <FilterGroup label={t("adoption.filter.size")}>
             {SIZES.map((s) => (
-              <FilterPill key={s} label={s} active={draft.size === s} onPress={() => toggle("size", s)} />
+              <FilterPill key={s} label={enumLabel(t, "size", s)} active={draft.size === s} onPress={() => toggle("size", s)} />
             ))}
           </FilterGroup>
           <FilterGroup label={t("adoption.filter.age")}>
@@ -443,7 +445,7 @@ function AdoptionFilterSheet({ visible, filters, onApply, onClear, onClose }) {
           </FilterGroup>
           <FilterGroup label={t("adoption.filter.vaccination")}>
             {VACC.map((v) => (
-              <FilterPill key={v} label={v.replace(/_/g, " ")} active={draft.vaccination_status === v} onPress={() => toggle("vaccination_status", v)} />
+              <FilterPill key={v} label={enumLabel(t, "vaccination", v)} active={draft.vaccination_status === v} onPress={() => toggle("vaccination_status", v)} />
             ))}
           </FilterGroup>
         </RefreshableScrollView>
@@ -607,7 +609,7 @@ function ApplicationCard({ app }) {
       {approved ? (
         <View style={{ flexDirection: "row", alignItems: "center", gap: 6, marginTop: SPACING.sm + 2 }}>
           <Check size={16} color="#3FA34D" />
-          <Text style={[TYPE.footnote, { color: "#3FA34D", fontWeight: "700" }]}>
+          <Text style={[TYPE.footnote, { flexShrink: 1, color: "#3FA34D", fontWeight: "700" }]}>
             {t("adoption.approvedNote")}
           </Text>
         </View>

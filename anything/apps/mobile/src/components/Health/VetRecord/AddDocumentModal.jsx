@@ -151,7 +151,8 @@ export function AddDocumentModal({ visible, onClose, petId, onSaved }) {
     setFileUri(uri);
     setFileName(pickedName || null);
     setFileMimeType(mimeType || null);
-    setFileSize({ width: size.width, height: size.height });
+    // bytes: the picker's file size, so useUpload can refuse a file over the server cap before uploading (R6-3-06).
+    setFileSize({ width: size.width, height: size.height, bytes: size.bytes ?? size.fileSize ?? size.size });
   };
 
   // Choose an existing photo from the library.
@@ -204,9 +205,10 @@ export function AddDocumentModal({ visible, onClose, petId, onSaved }) {
         : "application/octet-stream";
       const pickedMime = a.mimeType || inferred;
       // The document picker doesn't report an image's pixel size; resolve it so a big photo is still downscaled.
-      const size = pickedMime.startsWith("image/")
-        ? await resolveImageSize(a.uri)
-        : {};
+      const size = {
+        ...(pickedMime.startsWith("image/") ? await resolveImageSize(a.uri) : {}),
+        bytes: a.size,
+      };
       applyPicked(a.uri, a.name || null, pickedMime, size);
     }
   });
@@ -356,6 +358,7 @@ export function AddDocumentModal({ visible, onClose, petId, onSaved }) {
             mimeType,
             width: fileSize.width,
             height: fileSize.height,
+            size: fileSize.bytes,
           },
           downscale: DOCUMENT_UPLOAD_OPTIONS,
           visibility: "private",
@@ -363,7 +366,9 @@ export function AddDocumentModal({ visible, onClose, petId, onSaved }) {
         });
         const key = uploadResult.key ?? uploadResult.url;
         if (uploadResult.error || !key) {
-          throw new Error(uploadResult.error || "Upload failed");
+          const uploadError = new Error(uploadResult.error || "Upload failed");
+          uploadError.tooLarge = !!uploadResult.tooLarge;
+          throw uploadError;
         }
         uploaded = { storedFile: key, mimeType: uploadResult.mimeType };
         uploadedRef.current = uploaded;
@@ -409,7 +414,8 @@ export function AddDocumentModal({ visible, onClose, petId, onSaved }) {
       setSaving(false);
       Alert.alert(
         t("health.vetRecord.errorTitle"),
-        t("health.vetRecord.addDoc.errorBody"),
+        // A file over the 25 MB cap says so instead of the generic "could not save" (R6-3-06).
+        t(error?.tooLarge ? "health.vetRecord.addDoc.fileTooLarge" : "health.vetRecord.addDoc.errorBody"),
       );
     }
   };
@@ -600,6 +606,7 @@ export function AddDocumentModal({ visible, onClose, petId, onSaved }) {
         {t("health.vetRecord.addDoc.name")}
       </Text>
       <TextInput
+        accessibilityLabel={t("health.vetRecord.addDoc.name")}
         value={name}
         onChangeText={setName}
         placeholder={t("health.vetRecord.addDoc.namePlaceholder")}
@@ -625,6 +632,7 @@ export function AddDocumentModal({ visible, onClose, petId, onSaved }) {
           return (
             <TouchableOpacity
               accessibilityRole="button"
+              accessibilityState={{ selected: active }}
               key={cat}
               testID={`doc-category-${cat}`}
               onPress={() => setCategory(cat)}

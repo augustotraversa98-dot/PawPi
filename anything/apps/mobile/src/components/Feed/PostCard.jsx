@@ -35,6 +35,7 @@ import { getMilestone, postBirthday } from "@/utils/feedDelight";
 import { MilestoneRibbon } from "./MilestoneRibbon";
 import { Confetti } from "./Confetti";
 import { useTranslation } from "react-i18next";
+import { memberDisplayName } from "@/utils/sharingLabels";
 import { formatRelativeTime } from "@/utils/relativeTime";
 import { getLocalPostDateString } from "@/utils/dateUtils";
 
@@ -129,7 +130,7 @@ export const PostCard = memo(function PostCard({
   // Use database fields with fallback to old fields for compatibility
   const dogName = post.pet_name || post.dogName;
   const petHandle = post.pet_handle;
-  const ownerName = post.username || post.ownerName;
+  const rawOwnerName = post.username || post.ownerName;
   const avatar = post.pet_avatar || post.avatar;
   const photo = post.image_url || post.photo;
   // Daily video moments (step 4): a video post renders its poster + inline player
@@ -150,6 +151,8 @@ export const PostCard = memo(function PostCard({
   const tag = post.is_daily_update ? "Daily moment" : post.tag || "Moment";
 
   const { t } = useTranslation();
+  // The server's English "Former member" (a family member who deleted their account) reads in the app's language; blank → no line.
+  const ownerName = memberDisplayName(t, rawOwnerName);
   // Counts go through i18n (EN "3 paws" / ES "3 patitas"); they were hardcoded English on every feed card.
   const pawsLabel = t("feed.pawsCount", { count: pawsCount });
   const barksLabel = t("feed.barkModal.barksCount", { count: barksCount });
@@ -478,6 +481,7 @@ export const PostCard = memo(function PostCard({
           disabled={false}
           onSingleTap={onOpenProfile}
           onDoubleTap={handleDoubleTapPaw}
+          accessibilityLabel={dogName ? t("feed.photoA11y", { name: dogName }) : undefined}
           style={{ width: mediaWidth, height: mediaHeight }}
         />
       )}

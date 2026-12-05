@@ -37,7 +37,7 @@ export default function PetPolicyBadge({ policy }) {
       accessibilityLabel={t("claim.dogsAllowedBadge")}
     >
       <PawPrint size={12} color={COLORS.coral} />
-      <Text style={[TYPE.caption, { color: COLORS.warmBrown, fontWeight: "700" }]}>
+      <Text style={[TYPE.caption, { flexShrink: 1, color: COLORS.warmBrown, fontWeight: "700" }]}>
         {label}
       </Text>
     </View>

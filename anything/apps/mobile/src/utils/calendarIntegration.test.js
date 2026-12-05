@@ -475,3 +475,13 @@ describe("weekly walks land on the chosen weekdays", () => {
     expect(details.startDate.getDay()).toBe(1);
   });
 });
+
+describe("2.80 surfaces when calendar access is blocked — R2-F-14 (night 7)", () => {
+  it("a new event / trip learns it is blocked so the caller can offer settings", async () => {
+    Calendar.getCalendarPermissionsAsync.mockResolvedValue({ status: "denied", canAskAgain: false });
+    const EVENT = { title: "Puppy Social", starts_at: "2026-08-01T15:00:00Z", ends_at: "2026-08-01T17:00:00Z" };
+    expect(await addEventToCalendar(EVENT)).toEqual({ success: false, error: "permission_denied", blocked: true });
+    expect(Calendar.requestCalendarPermissionsAsync).not.toHaveBeenCalled();
+    expect(Calendar.createEventAsync).not.toHaveBeenCalled();
+  });
+});

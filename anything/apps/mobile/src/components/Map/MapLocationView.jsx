@@ -1,11 +1,12 @@
 import React from "react";
 import { COLORS } from "@/constants/theme";
-import { View, Text, TouchableOpacity, Linking } from "react-native";
+import { View, Text, TouchableOpacity } from "react-native";
 import MapView, { Marker, Polyline, PROVIDER_DEFAULT } from "react-native-maps";
 import { MapPin } from "lucide-react-native";
 import { useTranslation } from "react-i18next";
 import { isValidCoord } from "@/utils/walkBuddies";
 import { mapsAvailable } from "@/utils/mapsAvailable";
+import { openUrlOrAlert } from "@/utils/openExternalUrl";
 
 const C = {
   card: COLORS.card, // brand tokens (were off-palette near-duplicates)
@@ -119,9 +120,7 @@ export default function MapLocationView({
     const target = allMarkers[0] || line[line.length - 1] || centerPt;
     const openInMaps = () => {
       if (!target) return;
-      Linking.openURL(
-        `https://www.google.com/maps/search/?api=1&query=${target.lat},${target.lng}`,
-      );
+      openUrlOrAlert(`https://www.google.com/maps/search/?api=1&query=${target.lat},${target.lng}`);
     };
     return (
       <View

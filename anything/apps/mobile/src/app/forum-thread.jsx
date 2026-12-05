@@ -25,9 +25,10 @@ import {
   MATERIALS,
   BLUR,
 } from "@/constants/theme";
-import { Card, GlassSurface, PressableScale, PawMark } from "@/components/ui";
+import { Card, ErrorState, GlassSurface, PressableScale, PawMark } from "@/components/ui";
 import KeyboardAvoidingAnimatedView from "@/components/KeyboardAvoidingAnimatedView";
 import useKeyboardMetrics from "@/hooks/useKeyboardMetrics";
+import { goBackOr } from "@/utils/navigationBack";
 
 export default function ForumThreadScreen() {
   const { t } = useTranslation();
@@ -45,7 +46,9 @@ export default function ForumThreadScreen() {
   const { id } = useLocalSearchParams();
   const threadId = id ? parseInt(id) : null;
 
-  const { data, isLoading, refetch } = useForumThread(threadId);
+  const { data, isLoading, isError, error, refetch } = useForumThread(threadId);
+  // A failed load (offline, server error) offers Retry; only a 404 / empty answer reads as "no longer available" (R2-G-23).
+  const loadFailed = isError && !data && error?.status !== 404;
   const createComment = useCreateComment(threadId);
   const voteMutation = useForumVote();
   const [commentText, setCommentText] = useState("");
@@ -87,7 +90,7 @@ export default function ForumThreadScreen() {
       >
         <PressableScale accessibilityLabel={t("common.back")} accessibilityRole="button" hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
           testID="thread-back"
-          onPress={() => router.back()}
+          onPress={() => goBackOr(router, "/(tabs)/more/community")}
           style={{ marginRight: SPACING.md }}
         >
           <ArrowLeft size={22} color={COLORS.warmBrown} />
@@ -109,7 +112,11 @@ export default function ForumThreadScreen() {
           </View>
         )}
 
-        {!isLoading && !thread && (
+        {!isLoading && loadFailed && (
+          <ErrorState testID="thread-load-error" onRetry={() => refetch()} />
+        )}
+
+        {!isLoading && !thread && !loadFailed && (
           <View style={{ alignItems: "center", padding: 50 }}>
             <PawMark size={32} color={COLORS.warmBrown} />
             <Text style={[TYPE.callout, { color: COLORS.mutedBrown, marginTop: SPACING.sm, fontWeight: "700" }]}>
@@ -249,6 +256,7 @@ export default function ForumThreadScreen() {
           }}
         >
           <TextInput
+            accessibilityLabel={t("forum.addCommentPlaceholder")}
             testID="comment-input"
             value={commentText}
             onChangeText={setCommentText}

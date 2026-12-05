@@ -376,3 +376,40 @@ describe("EditMedicalProfileModal — discard guard", () => {
     expect(onClose).toHaveBeenCalled();
   });
 });
+
+describe("EditMedicalProfileModal — typed text is trimmed (R5-1)", () => {
+  const originalFetch = global.fetch;
+  afterEach(() => {
+    global.fetch = originalFetch;
+    jest.restoreAllMocks();
+  });
+
+  it("accepts a pasted vet email with a trailing space and sends spaces-only fields empty", async () => {
+    global.fetch = jest.fn().mockResolvedValue({ ok: true, json: async () => ({ success: true }) });
+    const alertSpy = jest.spyOn(require("react-native").Alert, "alert").mockImplementation(() => {});
+    const api = renderWithClient(
+      <EditMedicalProfileModal visible petId={1} initialData={{ pet: { breed: "Beagle" } }} onClose={jest.fn()} />,
+    );
+    fireEvent.changeText(api.getByPlaceholderText("clinic@example.com"), " vet@clinica.com.ar ");
+    fireEvent.changeText(api.getByPlaceholderText("(555) 987-6543"), "   ");
+    fireEvent.changeText(api.getByPlaceholderText("editMedicalProfile.breedPlaceholder"), "  Caniche ");
+    fireEvent.press(api.getByText("editMedicalProfile.saveCta"));
+
+    await waitFor(() => expect(global.fetch).toHaveBeenCalled());
+    const body = JSON.parse(global.fetch.mock.calls[0][1].body);
+    expect(body.vetEmail).toBe("vet@clinica.com.ar");
+    expect(body.emergencyContactPhone).toBe("");
+    expect(body.breed).toBe("Caniche");
+    expect(alertSpy).not.toHaveBeenCalledWith("editMedicalProfile.validationTitle", expect.anything());
+  });
+
+  it("still refuses a mistyped vet email", async () => {
+    global.fetch = jest.fn();
+    const alertSpy = jest.spyOn(require("react-native").Alert, "alert").mockImplementation(() => {});
+    const api = renderWithClient(<EditMedicalProfileModal visible petId={1} initialData={{}} onClose={jest.fn()} />);
+    fireEvent.changeText(api.getByPlaceholderText("clinic@example.com"), "vet@clinica");
+    fireEvent.press(api.getByText("editMedicalProfile.saveCta"));
+    await waitFor(() => expect(alertSpy).toHaveBeenCalled());
+    expect(global.fetch).not.toHaveBeenCalled();
+  });
+});

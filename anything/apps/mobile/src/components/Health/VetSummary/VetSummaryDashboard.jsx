@@ -69,11 +69,15 @@ export default function VetSummaryDashboard() {
           <Text style={{ fontSize: 13, fontWeight: "600", color: "#166534", marginBottom: 8 }}>
             {t("healthUi.vetSummaryDashboard.recentActivityLast7Days")}
           </Text>
+          {/* Counts only once the summary is read: "0 logs · 0 photos · 0 meds" while loading or after a
+              failed read was a made-up zero (R4-4-15). */}
+          {summary ? (
           <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 12 }}>
             <Text testID="dash-logs" style={{ fontSize: 12, color: "#059669" }}>📊 {t("healthUi.vetSummaryDashboard.logsCount", { count: totalLogs })}</Text>
             <Text style={{ fontSize: 12, color: "#059669" }}>📸 {t("healthUi.vetSummaryDashboard.photosCount", { count: photos })}</Text>
             <Text style={{ fontSize: 12, color: "#059669" }}>💊 {t("healthUi.vetSummaryDashboard.medsCount", { count: meds })}</Text>
           </View>
+          ) : null}
           {flags.length > 0 && (
             <View testID="dash-flags" style={{ flexDirection: "row", alignItems: "center", gap: 6, marginTop: 10 }}>
               <AlertCircle size={14} color="#B8860B" />
@@ -94,7 +98,7 @@ export default function VetSummaryDashboard() {
           }}
         >
           <FileText color="#fff" size={20} style={{ marginRight: 8 }} />
-          <Text style={{ color: "#fff", fontSize: 16, fontWeight: "600" }}>{t("healthUi.vetSummaryDashboard.createVetSummary")}</Text>
+          <Text style={{ flexShrink: 1, color: "#fff", fontSize: 16, fontWeight: "600" }}>{t("healthUi.vetSummaryDashboard.createVetSummary")}</Text>
         </PressableScale>
       </View>
 

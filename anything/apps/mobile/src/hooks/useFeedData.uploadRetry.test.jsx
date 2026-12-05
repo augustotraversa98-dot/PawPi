@@ -112,3 +112,34 @@ test("a second post while the first is still uploading is ignored (no parallel d
   expect(mockCreatePost).toHaveBeenCalledTimes(1);
   expect(mockCreatePost.mock.calls[0][0].caption).toBeNull();
 });
+
+test("a caption is posted trimmed, and one of only spaces as no caption (R5-1)", async () => {
+  mockUpload.mockReset().mockResolvedValue({ url: "https://example.com/c.jpg" });
+  const { result } = render();
+  await waitFor(() => expect(result.current.lockResolving).toBe(false));
+  await act(async () => {
+    await result.current.handlePost({ uri: "file:///c.jpg", caption: "  Paseo con Rex 🐾\n" });
+  });
+  expect(mockCreatePost.mock.calls[0][0].caption).toBe("Paseo con Rex 🐾");
+  mockCreatePost.mockClear();
+  await act(async () => {
+    await result.current.handlePost({ uri: "file:///d.jpg", caption: "   \n " });
+  });
+  expect(mockCreatePost.mock.calls[0][0].caption).toBeNull();
+});
+
+// R2-B-23 (night 7): the Feed's upload banner needs to know a VIDEO is uploading.
+test("uploadingVideo follows the media type of the post being sent", async () => {
+  mockUpload.mockReset().mockRejectedValue(new Error("Network request failed"));
+  const { result } = render();
+  await waitFor(() => expect(result.current.lockResolving).toBe(false));
+  expect(result.current.uploadingVideo).toBe(false);
+  await act(async () => {
+    await result.current.handlePost({ uri: "file:///tmp/clip.mp4", caption: "", mediaType: "video" });
+  });
+  expect(result.current.uploadingVideo).toBe(true);
+  await act(async () => {
+    await result.current.handlePost({ uri: "file:///tmp/photo.jpg", caption: "" });
+  });
+  expect(result.current.uploadingVideo).toBe(false);
+});

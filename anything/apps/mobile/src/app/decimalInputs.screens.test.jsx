@@ -232,10 +232,19 @@ describe("Dog Profile edit weight", () => {
     expect(sent("PATCH")).toHaveLength(0);
     expect(alerted()).toContain(es.common.wholeNumber);
   });
+
+  test("an estimated age past 30 years is refused, not saved as the pet's age", async () => {
+    mockPet = { id: 1, name: "Mango" };
+    const screen = render(<ProfileEditScreen />);
+    typeInto(() => screen.getByTestId("estimated-age-years"), "2019");
+    expect(screen.getByText(fill(es.common.invalidAge, { max: 30 }))).toBeTruthy();
+    await save(screen);
+    expect(sent("PATCH")).toHaveLength(0);
+  });
 });
 
 describe("whole-number fields", () => {
-  test.each(["1,5", "1.000", "diez"])("event capacity %s is refused", async (typed) => {
+  test.each(["1,5", "1.000", "diez", "0"])("event capacity %s is refused", async (typed) => {
     const screen = render(<EventCreateScreen />);
     fireEvent.changeText(screen.UNSAFE_getAllByType(TextInput)[0], "Paseo");
     fireEvent.press(screen.getByTestId("event-date"));
@@ -244,7 +253,22 @@ describe("whole-number fields", () => {
     fireEvent.press(screen.getByTestId("event-submit"));
     await act(async () => {});
     expect(mockCreateEvent).not.toHaveBeenCalled();
-    expect(alerted()).toContain(es.common.wholeNumber);
+    expect(alerted()).toContain(es.common.wholeNumberPositive);
+  });
+
+  test("event capacity 12 is sent as 12; a blank one as null", async () => {
+    for (const [typed, expected] of [["12", 12], [" ", null]]) {
+      mockCreateEvent.mockClear();
+      const screen = render(<EventCreateScreen />);
+      fireEvent.changeText(screen.UNSAFE_getAllByType(TextInput)[0], "Paseo");
+      fireEvent.press(screen.getByTestId("event-date"));
+      fireEvent.press(screen.getByTestId("event-time"));
+      fireEvent.changeText(screen.getByTestId("event-capacity"), typed);
+      fireEvent.press(screen.getByTestId("event-submit"));
+      await act(async () => {});
+      expect(mockCreateEvent).toHaveBeenCalledWith(expect.objectContaining({ capacity: expected }));
+      screen.unmount();
+    }
   });
 
   test.each(["1,5", "1.200"])("nutrition calories %s are refused, not dropped or cut", async (typed) => {

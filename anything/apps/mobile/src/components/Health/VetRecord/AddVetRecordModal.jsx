@@ -296,6 +296,7 @@ export function AddVetRecordModal({ visible, recordType, onClose, petId, onSaved
 
                 {(f.type === "text" || f.type === "textarea") && (
                   <TextInput
+                    accessibilityLabel={label}
                     value={val}
                     onChangeText={(txt) => setField(f.key, txt)}
                     placeholder={label}

@@ -9,6 +9,7 @@ import HealthVetRecord from "./HealthVetRecord";
 
 const mockLangRef = { current: "en" };
 let mockQueryData;
+const mockQueryOpts = {};
 let mockPet;
 
 jest.mock("react-native-safe-area-context", () => ({ useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }) }));
@@ -20,6 +21,7 @@ jest.mock("lucide-react-native", () => new Proxy({}, { get: () => () => null }))
 jest.mock("@tanstack/react-query", () => ({
   useQuery: (opts) => {
     const key = Array.isArray(opts?.queryKey) ? opts.queryKey[0] : opts?.queryKey;
+    mockQueryOpts[key] = opts;
     return { data: mockQueryData[key], isLoading: false, refetch: jest.fn() };
   },
   useMutation: () => ({ mutate: jest.fn(), mutateAsync: jest.fn(), isPending: false }),
@@ -143,4 +145,26 @@ test("severity and status chips read in Spanish (F-15)", () => {
   expect(s.getByText("Severidad Leve")).toBeTruthy();
   expect(s.getByText("Controlada")).toBeTruthy();
   expect(s.queryByText(/Mild/)).toBeNull();
+});
+
+// R5-2: the notifications bell lists recent vet-authored notes from its own ["recent-vet-notes", petId] read —
+// deleting a note here must refresh it, or the deleted note stays in the bell.
+test("deleting a vet note also refreshes the bell's recent vet notes", async () => {
+  jest.spyOn(Alert, "alert").mockImplementation(() => {});
+  mockQueryData["vet-record-notes"] = { notes: [{ id: 21, note: "Revisión", note_date: "2026-11-30", vet_name: "Dra. Pérez" }] };
+  const s = render(<HealthVetRecord />);
+  openTab(s, "notes");
+  fireEvent.press(s.getByTestId("delete-vet-note"));
+  await confirmDelete();
+  expect(global.fetch).toHaveBeenCalledWith("/api/vet-record/notes?id=21", { method: "DELETE" });
+  expect(mockInvalidate).toHaveBeenCalledWith({ queryKey: ["vet-record-notes", 7] });
+  expect(mockInvalidate).toHaveBeenCalledWith({ queryKey: ["recent-vet-notes", 7] });
+  Alert.alert.mockRestore();
+});
+
+// R5-2: the summary counts include rows written outside this screen (photo checks, medical-care logs, appointments,
+// vaccines from Track): every opening of the Vet record re-reads them.
+test("the summary counts are re-read on every opening", () => {
+  render(<HealthVetRecord />);
+  expect(mockQueryOpts["vet-record-summary"].refetchOnMount).toBe("always");
 });

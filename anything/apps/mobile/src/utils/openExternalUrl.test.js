@@ -80,3 +80,52 @@ describe("Instagram handles and failure feedback (round 2)", () => {
     expect(alert).not.toHaveBeenCalled();
   });
 });
+
+// R6-3-03/04: links the app builds itself (maps directions, checkout pages, mailto:/tel:) were opened with
+// `.catch(() => {})` or no catch at all - a tap with no Maps/mail/phone app did nothing (or raised an unhandled
+// rejection). openUrlOrAlert opens them as-is and otherwise says so in the app language.
+describe("openUrlOrAlert (system hand-offs)", () => {
+  const { Alert } = require("react-native");
+  const { openUrlOrAlert } = require("./openExternalUrl");
+  afterEach(() => jest.restoreAllMocks());
+
+  test("opens the URL untouched (custom checkout deeplinks too) and resolves true, no message", async () => {
+    const spy = jest.spyOn(Linking, "openURL").mockResolvedValue();
+    spy.mockClear();
+    const alert = jest.spyOn(Alert, "alert").mockImplementation(() => {});
+    await expect(openUrlOrAlert("mercadopago://checkout?id=1")).resolves.toBe(true);
+    await expect(openUrlOrAlert("http://maps.apple.com/?daddr=-34.6,-58.4")).resolves.toBe(true);
+    expect(spy.mock.calls.map((c) => c[0])).toEqual(["mercadopago://checkout?id=1", "http://maps.apple.com/?daddr=-34.6,-58.4"]);
+    expect(alert).not.toHaveBeenCalled();
+  });
+
+  test("no app for the link: a translated message, the email/phone shown to copy, never a rejection", async () => {
+    jest.spyOn(Linking, "openURL").mockRejectedValue(new Error("No Activity found to handle Intent"));
+    const alert = jest.spyOn(Alert, "alert").mockImplementation(() => {});
+    await expect(openUrlOrAlert("mailto:ana@example.com", { value: "ana@example.com" })).resolves.toBe(false);
+    expect(alert).toHaveBeenCalledWith("Couldn't open this link.", "ana@example.com");
+  });
+
+  test("an empty URL never reaches the OS", async () => {
+    const spy = jest.spyOn(Linking, "openURL").mockResolvedValue();
+    spy.mockClear();
+    jest.spyOn(Alert, "alert").mockImplementation(() => {});
+    await expect(openUrlOrAlert("  ")).resolves.toBe(false);
+    await expect(openUrlOrAlert(undefined)).resolves.toBe(false);
+    expect(spy).not.toHaveBeenCalled();
+  });
+
+  test("a tel: link with digits right after the scheme stays a phone link (not https://tel:…)", () => {
+    expect(normalizeExternalUrl("tel:1155551234")).toBe("tel:1155551234");
+    expect(normalizeExternalUrl("tel:+541155551234")).toBe("tel:+541155551234");
+    expect(normalizeExternalUrl("shop.example:8080")).toBe("https://shop.example:8080");
+  });
+
+  test("the message exists in English and Spanish", () => {
+    const en = require("@/i18n/locales/en.json");
+    const es = require("@/i18n/locales/es.json");
+    expect(en.leftoverUi.linkOpenError).toBeTruthy();
+    expect(es.leftoverUi.linkOpenError).toBeTruthy();
+    expect(es.leftoverUi.linkOpenError).not.toBe(en.leftoverUi.linkOpenError);
+  });
+});

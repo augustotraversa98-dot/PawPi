@@ -9,7 +9,8 @@ let mockData;
 let mockRepair;
 let mockOptOut;
 
-jest.mock("expo-router", () => ({ useRouter: () => ({ back: jest.fn(), push: jest.fn() }) }));
+const mockRouter = { back: jest.fn(), push: jest.fn(), replace: jest.fn(), canGoBack: jest.fn(() => true) };
+jest.mock("expo-router", () => ({ useRouter: () => mockRouter }));
 jest.mock("lucide-react-native", () => new Proxy({}, { get: () => () => null }));
 jest.mock("expo-image", () => ({ Image: () => null }));
 jest.mock("react-native-safe-area-context", () => ({
@@ -64,4 +65,14 @@ test("no repair CTA when not available; empty friends shows a clean empty line",
   const { queryByTestId, getByText } = render(<WelcomeBackScreen />);
   expect(queryByTestId("welcome-back-repair")).toBeNull();
   expect(getByText("When Rex's friends post, you'll see them here 🐾")).toBeTruthy();
+});
+
+// R4-2-08: opened straight from a win-back push with nothing behind it, the close button opens home.
+test("close with no history opens home instead of doing nothing", () => {
+  mockRouter.canGoBack.mockImplementation(() => false);
+  const { getByTestId } = render(<WelcomeBackScreen />);
+  fireEvent.press(getByTestId("welcome-back-close"));
+  expect(mockRouter.replace).toHaveBeenCalledWith("/(tabs)");
+  expect(mockRouter.back).not.toHaveBeenCalled();
+  mockRouter.canGoBack.mockImplementation(() => true);
 });

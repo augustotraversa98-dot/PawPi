@@ -1094,9 +1094,10 @@ function calculateNextOccurrence(time, frequency, days, fromDate) {
  */
 function formatReminderPreview(label, nextOccurrence, now) {
   const isToday = nextOccurrence.toDateString() === now.toDateString();
-  const isTomorrow =
-    nextOccurrence.toDateString() ===
-    new Date(now.getTime() + 86400000).toDateString();
+  // The next calendar day (setDate), not now + 24 h: on a 23-hour DST day, 23:30 + 24 h is the day after.
+  const tomorrow = new Date(now);
+  tomorrow.setDate(tomorrow.getDate() + 1);
+  const isTomorrow = nextOccurrence.toDateString() === tomorrow.toDateString();
 
   const timeStr = formatLocalTime(nextOccurrence, {
     hour: "numeric",

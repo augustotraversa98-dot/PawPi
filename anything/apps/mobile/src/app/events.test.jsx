@@ -132,6 +132,8 @@ it("shows add-to-calendar when going, and persists the device event id", async (
   await waitFor(() =>
     expect(mockRsvp.mutate).toHaveBeenCalledWith(
       expect.objectContaining({ eventId: 9, status: "going", calendar_event_id: "evt-1" }),
+      // R2-G-20: a failed save of the calendar id is reported (onError).
+      expect.objectContaining({ onError: expect.any(Function) }),
     ),
   );
 });

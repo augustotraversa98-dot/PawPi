@@ -318,12 +318,12 @@ export default function PetProfileScreen({ embedded = false }) {
             }}
           >
             <ChevronLeft size={22} color={COLORS.coral} />
-            <Text style={[TYPE.headline, { color: COLORS.coral }]}>
+            <Text style={[TYPE.headline, { flexShrink: 1, color: COLORS.coral }]}>
               {t("common.back")}
             </Text>
           </PressableScale>
         )}
-        <Text style={[TYPE.headline, { color: COLORS.warmBrown, fontWeight: "800" }]}>
+        <Text style={[TYPE.headline, { flexShrink: 1, color: COLORS.warmBrown, fontWeight: "800" }]}>
           {embedded ? t("tabs.profile") : t("petProfile.petProfile")}
         </Text>
         {embedded ? (
@@ -502,7 +502,7 @@ export default function PetProfileScreen({ embedded = false }) {
               }}
             >
               <Share2 size={16} color="#FFF" />
-              <Text style={{ color: "#FFF", fontWeight: "800", fontSize: 13 }}>
+              <Text style={{ flexShrink: 1, color: "#FFF", fontWeight: "800", fontSize: 13 }}>
                 {t("share.openDeck")}
               </Text>
             </TouchableOpacity>
@@ -513,6 +513,7 @@ export default function PetProfileScreen({ embedded = false }) {
             <View
               style={{
                 flexDirection: "row",
+                flexWrap: "wrap",
                 alignItems: "center",
                 gap: SPACING.xs + 2,
                 marginTop: SPACING.xs,
@@ -729,7 +730,7 @@ export default function PetProfileScreen({ embedded = false }) {
                 }}
               >
                 <Camera size={18} color={COLORS.cream} />
-                <Text style={[TYPE.subhead, { color: COLORS.cream, fontWeight: "800" }]}>
+                <Text style={[TYPE.subhead, { flexShrink: 1, color: COLORS.cream, fontWeight: "800" }]}>
                   {t("petProfile.momentsLockedCta")}
                 </Text>
               </PressableScale>
@@ -846,9 +847,13 @@ export default function PetProfileScreen({ embedded = false }) {
         canEdit={canManageDetail}
         isOwnPost={canManageDetail}
         onDelete={handleDeletePost}
-        onSaveCaption={(caption) =>
-          updateCaption.mutateAsync({ postId: detailPost.id, caption })
-        }
+        onSaveCaption={async (caption) => {
+          const postId = detailPost.id;
+          const result = await updateCaption.mutateAsync({ postId, caption });
+          // Keep the open moment in step: Barks opens from it and showed the old caption (QA night N-03).
+          setDetailPost((prev) => (prev && prev.id === postId ? { ...prev, caption } : prev));
+          return result;
+        }}
         onClose={() => setDetailPost(null)}
         onToggleLike={handleToggleLike}
         onOpenBarks={() => {

@@ -25,7 +25,7 @@ import { useTranslation } from "react-i18next";
 import { useCurrentPet, usePetProfile } from "@/hooks/usePetProfile";
 import { usePetPermissions } from "@/hooks/usePetPermissions";
 import { SharedPetBadge } from "@/components/Pets/SharedPetBadge";
-import { grantStatusLabel, granteeLabel } from "@/utils/sharingLabels";
+import { grantStatusLabel, granteeLabel, ownerHandleLabel } from "@/utils/sharingLabels";
 import { useSearch, useDebouncedValue } from "@/hooks/useSearch";
 import {
   usePetGrants,
@@ -41,6 +41,7 @@ import CaregiverLogWalkModal from "@/components/Pets/CaregiverLogWalkModal";
 import InviteCodePanel from "@/components/Pets/InviteCodePanel";
 import RedeemInviteCard from "@/components/Pets/RedeemInviteCard";
 import KeyboardAwareScrollView from "@/components/KeyboardAwareScrollView";
+import { ErrorState } from "@/components/ui";
 import { goBackOr } from "@/utils/navigationBack";
 
 const C = {
@@ -122,8 +123,18 @@ export default function PetSharingScreen() {
   const debounced = useDebouncedValue(query, 300);
   const { data: results, isFetching } = useSearch(debounced);
 
-  const { data: grants, isLoading: grantsLoading } = usePetGrants(canManage ? petId : null);
-  const { data: shared, isLoading: sharedLoading } = useSharedWithMe();
+  const {
+    data: grants,
+    isLoading: grantsLoading,
+    isError: grantsError,
+    refetch: refetchGrants,
+  } = usePetGrants(canManage ? petId : null);
+  const {
+    data: shared,
+    isLoading: sharedLoading,
+    isError: sharedError,
+    refetch: refetchShared,
+  } = useSharedWithMe();
   const invite = useInviteCaregiver(petId);
   const respond = useRespondGrant();
   const revoke = useRevokeGrant(petId);
@@ -182,7 +193,7 @@ export default function PetSharingScreen() {
         <TouchableOpacity accessibilityLabel={t("common.back")} accessibilityRole="button" hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }} testID="sharing-back" onPress={() => goBackOr(router, "/(tabs)/more")} style={{ marginRight: 12 }}>
           <ArrowLeft size={22} color={C.warmBrown} />
         </TouchableOpacity>
-        <Text style={{ fontSize: 20, fontWeight: "800", color: C.warmBrown }}>
+        <Text style={{ flexShrink: 1, fontSize: 20, fontWeight: "800", color: C.warmBrown }}>
           {t("petSharing.screenTitle")}
         </Text>
       </View>
@@ -332,6 +343,10 @@ export default function PetSharingScreen() {
             {/* Existing grants */}
             <Text style={styles.sectionLabel}>{t("petSharing.whoHasAccess")}</Text>
             {grantsLoading && <ActivityIndicator color={C.sage} />}
+            {/* A failed read left this section blank under "Who has access" (R4-4-13). */}
+            {!grantsLoading && grantsError && !grants && (
+              <ErrorState testID="grants-error" onRetry={() => refetchGrants()} style={{ padding: 12 }} />
+            )}
             {!grantsLoading && grants && grants.length === 0 && (
               <Text style={{ fontSize: 13, color: C.mutedBrown }}>
                 {t("petSharing.noAccessYet")}
@@ -377,6 +392,9 @@ export default function PetSharingScreen() {
             <RedeemInviteCard key={linkCode} initialCode={linkCode} />
             <Text style={styles.sectionLabel}>{t("petSharing.petsSharedWithMe")}</Text>
             {sharedLoading && <ActivityIndicator color={C.sage} />}
+            {!sharedLoading && sharedError && !shared && (
+              <ErrorState testID="shared-error" onRetry={() => refetchShared()} style={{ padding: 12 }} />
+            )}
             {!sharedLoading && shared && shared.length === 0 && (
               <Text style={{ fontSize: 13, color: C.mutedBrown }}>
                 {t("petSharing.noSharedYet")}
@@ -389,7 +407,7 @@ export default function PetSharingScreen() {
                     {g.pet_name}
                   </Text>
                   <Text style={{ fontSize: 12, color: C.mutedBrown }}>
-                    {t("petSharing.sharedFrom", { username: g.owner_username, roleLabel: ROLE_LABEL[g.role], status: grantStatusLabel(t, g.status) })}
+                    {t("petSharing.sharedFrom", { username: ownerHandleLabel(t, g.owner_username), roleLabel: ROLE_LABEL[g.role], status: grantStatusLabel(t, g.status) })}
                   </Text>
                   {/* FF2: a FAMILY caregiver on an ACTIVE grant can log day-to-day care (a Viewer
                       cannot — the server rejects a health write, and 0049 keeps it read-only). */}
@@ -411,7 +429,7 @@ export default function PetSharingScreen() {
                       }}
                     >
                       <PawPrint size={14} color={C.coral} />
-                      <Text style={{ fontSize: 12, fontWeight: "700", color: C.coral }}>
+                      <Text style={{ flexShrink: 1, fontSize: 12, fontWeight: "700", color: C.coral }}>
                         {t("caregiverLog.logWalkCta")}
                       </Text>
                     </TouchableOpacity>

@@ -13,6 +13,7 @@ import {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useTranslation } from "react-i18next";
 import { ownerDisplayName } from "@/utils/ownerDisplayName";
+import { memberDisplayName } from "@/utils/sharingLabels";
 import { PawPrint, Megaphone, Trash2, X, Pencil } from "lucide-react-native";
 import {
   COLORS,
@@ -82,7 +83,7 @@ export const PostDetailModal = memo(function PostDetailModal({
   // only as a compatibility fallback — no mock store, no placeholder images.
   const dogName = post.pet_name || post.dogName;
   const petHandle = post.pet_handle;
-  const ownerName = post.username || post.ownerName;
+  const ownerName = memberDisplayName(t, post.username || post.ownerName);
   const avatar = post.pet_avatar || post.avatar;
   const photo = post.image_url || post.photo;
   // Daily video moments (step 4): play video posts inline (poster + tap-to-play),
@@ -257,7 +258,8 @@ export const PostDetailModal = memo(function PostDetailModal({
                   </Text>
                 ) : null}
                 <Text numberOfLines={1} style={[TYPE.footnote, { color: COLORS.mutedBrown }]}>
-                  {ownerName ? `${t("search.byOwner", { name: ownerName })} · ` : ""}{timestamp}
+                  {/* No dangling " · " when the post carries no time (QA night N-01). */}
+                  {[ownerName ? t("search.byOwner", { name: ownerName }) : "", timestamp].filter(Boolean).join(" · ")}
                 </Text>
               </View>
             </View>
@@ -292,6 +294,7 @@ export const PostDetailModal = memo(function PostDetailModal({
               testID="detail-post-photo"
               photoUri={photo}
               onDoubleTap={handleDoubleTapPaw}
+              accessibilityLabel={dogName ? t("feed.photoA11y", { name: dogName }) : undefined}
               responsiveWidth={SCREEN_W}
             />
           )}
@@ -301,6 +304,7 @@ export const PostDetailModal = memo(function PostDetailModal({
             {editing ? (
               <View style={{ marginBottom: 16 }}>
                 <TextInput
+                  accessibilityLabel={t("feed.captionPlaceholder")}
                   testID="edit-caption-input"
                   value={draft}
                   onChangeText={setDraft}

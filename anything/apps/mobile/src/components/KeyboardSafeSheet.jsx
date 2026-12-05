@@ -62,12 +62,16 @@ const resolve = (slot, state) => (typeof slot === "function" ? slot(state) : slo
  * footer function slots also receive `requestClose` so the host's X goes through the same guard. Without
  * `isDirty` Back behaves exactly as before.
  *
- * Props: visible, onRequestClose, variant ("sheet" | "screen"), header, subheader, footer, overlay, children,
+ * `onBackPress` (optional): Android Back only. Called first; return true when it closed an inner layer of
+ * the form (a picker in `overlay`, a sub-step), and the sheet stays open. The header X never calls it.
+ *
+ * Props: visible, onRequestClose, onBackPress, variant ("sheet" | "screen"), header, subheader, footer, overlay, children,
  * scrollRef, contentContainerStyle, backgroundColor, ratio, animationType, fit, isDirty, busy, testID.
  */
 export default function KeyboardSafeSheet({
   visible,
   onRequestClose,
+  onBackPress,
   variant = "sheet",
   header,
   subheader,
@@ -91,6 +95,12 @@ export default function KeyboardSafeSheet({
   // No guard requested: hand the caller's handler through untouched (no behaviour change).
   const requestClose = isDirty === undefined && !busy ? onRequestClose : guarded;
   const state = { keyboardVisible, keyboardOverlap, requestClose };
+  const handleBack = onBackPress
+    ? () => {
+        if (onBackPress()) return;
+        requestClose?.();
+      }
+    : requestClose;
   const isScreen = variant === "screen";
 
   const footerNode = resolve(footer, state);
@@ -150,7 +160,7 @@ export default function KeyboardSafeSheet({
       visible={visible}
       animationType={animationType}
       transparent
-      onRequestClose={requestClose}
+      onRequestClose={handleBack}
       testID={testID}
     >
       <View

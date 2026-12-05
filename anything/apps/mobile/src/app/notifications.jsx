@@ -42,6 +42,7 @@ import { useCurrentPet } from "@/hooks/usePetProfile";
 import useActiveProviderStore from "@/store/activeProviderStore";
 import { formatDisplayDate, formatDisplayTime } from "@/utils/canonicalDateTime";
 import { formatLocalDate } from "@/utils/localeDateTime";
+import { localCalendarDaysAgo } from "@/utils/relativeTime";
 
 // Opened from a push with no screen under it, "back" lands on the feed instead of doing nothing.
 const HOME_ROUTE = "/(tabs)";
@@ -557,7 +558,7 @@ const formatTimestamp = (timestamp, t) => {
   const diffMs = now - then;
   const diffMins = Math.floor(diffMs / 60000);
   const diffHours = Math.floor(diffMs / 3600000);
-  const diffDays = Math.floor(diffMs / 86400000);
+  const diffDays = localCalendarDaysAgo(then, now); // calendar days past the first 24 h
 
   if (diffMins < 1) return t("notifications.justNow");
   if (diffMins < 60) return t("notifications.minutesAgo", { n: diffMins });
@@ -1042,7 +1043,7 @@ export default function NotificationsScreen() {
                         <Text
                           style={[
                             TYPE.footnote,
-                            { fontWeight: "700", color: "#FFF", marginRight: SPACING.xs },
+                            { flexShrink: 1, fontWeight: "700", color: "#FFF", marginRight: SPACING.xs },
                           ]}
                         >
                           {notif.actionLabel}

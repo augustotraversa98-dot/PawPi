@@ -141,3 +141,31 @@ describe("KeyboardSafeFormModal", () => {
     expect(s.onClose).toHaveBeenCalledTimes(1);
   });
 });
+
+describe("KeyboardSafeSheet onBackPress (R7-2-03)", () => {
+  test("Back closes the inner layer first when onBackPress returns true; the sheet stays", () => {
+    const onBackPress = jest.fn(() => true);
+    const s = sheet({ onBackPress, isDirty: true });
+    back(s);
+    expect(onBackPress).toHaveBeenCalledTimes(1);
+    expect(s.onRequestClose).not.toHaveBeenCalled();
+    expect(Alert.alert).not.toHaveBeenCalled();
+  });
+
+  test("onBackPress returning false falls through to the guarded close", () => {
+    const s = sheet({ onBackPress: () => false, isDirty: true });
+    back(s);
+    expect(Alert.alert).toHaveBeenCalledTimes(1);
+    const s2 = sheet({ onBackPress: () => false });
+    back(s2);
+    expect(s2.onRequestClose).toHaveBeenCalledTimes(1);
+  });
+
+  test("the header X never goes through onBackPress", () => {
+    const onBackPress = jest.fn(() => true);
+    const s = sheet({ onBackPress });
+    fireEvent.press(s.getByTestId("x"));
+    expect(onBackPress).not.toHaveBeenCalled();
+    expect(s.onRequestClose).toHaveBeenCalledTimes(1);
+  });
+});

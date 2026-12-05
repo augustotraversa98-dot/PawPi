@@ -187,3 +187,17 @@ test("once the dog exists, a failing first moment / profile update still ends on
   await waitFor(() => expect(screen.getByText(en.onboarding.successReady.replace("{{name}}", "Buddy"))).toBeTruthy());
   expect(alertSpy).not.toHaveBeenCalled();
 });
+
+// R2-I-20 (night 7): step titles used the untrimmed name ("What breed is   Buddy ?").
+test("step titles show the name without the spaces typed around it", async () => {
+  global.fetch = jest.fn().mockResolvedValue({ ok: true, json: async () => ({ available: true }) });
+  const screen = render(<OnboardingScreen />);
+  fireEvent.changeText(screen.getByTestId("onboarding-name"), "  Buddy  ");
+  fireEvent.press(screen.getByTestId("onboarding-next"));
+  fireEvent.changeText(screen.getByTestId("onboarding-handle-input"), "buddy_the_dog");
+  await waitFor(() =>
+    expect(screen.getByTestId("onboarding-next").props.accessibilityState?.disabled).toBe(false),
+  );
+  fireEvent.press(screen.getByTestId("onboarding-next"));
+  expect(screen.getByText(en.onboarding.breedTitle.replace("{{name}}", "Buddy"))).toBeTruthy();
+});

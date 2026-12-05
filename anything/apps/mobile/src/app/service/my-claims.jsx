@@ -106,7 +106,7 @@ function ClaimStatusChip({ status }) {
   return (
     <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
       <Icon size={14} color={color} />
-      <Text style={[TYPE.caption, { color, fontWeight: "700" }]}>{label}</Text>
+      <Text style={[TYPE.caption, { flexShrink: 1, color, fontWeight: "700" }]}>{label}</Text>
     </View>
   );
 }

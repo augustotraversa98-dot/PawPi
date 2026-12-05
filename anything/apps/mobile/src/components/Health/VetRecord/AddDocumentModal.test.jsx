@@ -493,3 +493,29 @@ test("a same-frame double tap on Save uploads once", async () => {
   });
   expect(mockUpload).toHaveBeenCalledTimes(1);
 });
+
+// ── Night 7: R6-3-06 (file over the 25 MB cap) ──
+describe("night 7 size guard", () => {
+  const { Alert } = require("react-native");
+  let alertSpy;
+  beforeEach(() => {
+    wireFetch();
+    alertSpy = jest.spyOn(Alert, "alert").mockImplementation(() => {});
+  });
+  afterEach(() => alertSpy.mockRestore());
+
+  test("a picked file over 25 MB passes its size to the upload and says it is too big", async () => {
+    mockPickFile.mockResolvedValue({
+      canceled: false,
+      assets: [{ uri: "file:///scan.pdf", name: "scan.pdf", mimeType: "application/pdf", size: 40 * 1024 * 1024 }],
+    });
+    mockUpload.mockResolvedValue({ error: "Upload failed: File too large.", tooLarge: true });
+    const utils = render(<AddDocumentModal visible petId={3} onClose={jest.fn()} onSaved={jest.fn()} />);
+    fireEvent.changeText(utils.getByPlaceholderText("e.g. Rabies certificate"), "Scan");
+    await waitFor(() => fireEvent.press(utils.getByTestId("doc-choose-file")));
+    fireEvent.press(utils.getByText("Save document"));
+    await waitFor(() => expect(alertSpy).toHaveBeenCalled());
+    expect(mockUpload.mock.calls[0][0].reactNativeAsset.size).toBe(40 * 1024 * 1024);
+    expect(alertSpy.mock.calls[0][1]).toBe("That file is over 25 MB. Choose a smaller one or take a photo of it.");
+  });
+});

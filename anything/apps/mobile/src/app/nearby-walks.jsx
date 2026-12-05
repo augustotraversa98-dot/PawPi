@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from "react";
 import { COLORS } from "@/constants/theme";
+import { ErrorState } from "@/components/ui";
 import {
   View,
   Text,
@@ -76,17 +77,21 @@ export default function NearbyWalksPage() {
   const {
     data: nearbyWalks,
     isLoading: nearbyLoading,
+    isError: nearbyError,
     refetch: refetchNearbyWalks,
   } = useSocialWalks("nearby_pets", false, { location });
   const {
     data: invitedWalks,
     isLoading: invitedLoading,
+    isError: invitedError,
     refetch: refetchInvited,
   } = useSocialWalks(null, false, { invited: true });
 
   const isInvited = tab === "invited";
   const walks = isInvited ? invitedWalks : nearbyWalks;
   const isLoading = isInvited ? invitedLoading : nearbyLoading;
+  // A failed read showed nothing at all under the tabs (R4-4-10): show an error with Retry.
+  const loadFailed = (isInvited ? invitedError : nearbyError) && !walks;
   const refetchWalks = isInvited ? refetchInvited : refetchNearbyWalks;
 
   const [selectedWalk, setSelectedWalk] = useState(null);
@@ -217,6 +222,7 @@ export default function NearbyWalksPage() {
       >
         <TouchableOpacity
           accessibilityRole="button"
+          accessibilityState={{ selected: !isInvited }}
           testID="tab-nearby"
           onPress={() => setTab("nearby")}
           style={{
@@ -242,6 +248,7 @@ export default function NearbyWalksPage() {
         </TouchableOpacity>
         <TouchableOpacity
           accessibilityRole="button"
+          accessibilityState={{ selected: isInvited }}
           testID="tab-invited"
           onPress={() => setTab("invited")}
           style={{
@@ -280,6 +287,10 @@ export default function NearbyWalksPage() {
           <View style={{ alignItems: "center", paddingVertical: 40 }}>
             <ActivityIndicator size="large" color={C.sage} />
           </View>
+        )}
+
+        {!isLoading && loadFailed && (
+          <ErrorState testID="nearby-walks-error" onRetry={() => refetchWalks()} />
         )}
 
         {!isLoading && walks && walks.length === 0 && (
@@ -655,6 +666,7 @@ export default function NearbyWalksPage() {
                     {t("nearbyWalks.messageOptional", "Message (optional)")}
                   </Text>
                   <TextInput
+                    accessibilityLabel={t("nearbyWalks.messageOptional", "Message (optional)")}
                     value={joinMessage}
                     onChangeText={setJoinMessage}
                     placeholder={t("nearbyWalks.sayHello", "Say hello...")}

@@ -4,8 +4,8 @@ import {
   Text,
   TextInput,
   TouchableOpacity,
-  Linking,
   Alert,
+  ActivityIndicator,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useRouter } from "expo-router";
@@ -21,8 +21,11 @@ import {
   useDismissRecall,
 } from "@/hooks/useNutrition";
 import KeyboardAwareScrollView from "@/components/KeyboardAwareScrollView";
+import { ErrorState } from "@/components/ui";
 import { friendlyErrorMessage } from "@/utils/appAlert";
 import { parseWholeNumber } from "@/utils/decimal";
+// Recall links come from an ingested feed: only web/mail/tel links open, and a failure says so (R6-1-02).
+import { openExternalUrl } from "@/utils/openExternalUrl";
 
 // Nutrition + food-recall alerts (ticket 2.75). Owner records a per-pet nutrition plan (brand/product/
 // portion/calories/notes) with a NON-DIAGNOSTIC disclaimer; food-recall alerts matching the pet's food
@@ -38,7 +41,12 @@ export default function NutritionScreen() {
   const { data: currentPet } = useCurrentPet();
   const petId = currentPet?.id;
 
-  const { data: plans = [] } = useNutritionPlans(petId ?? null);
+  const {
+    data: plans = [],
+    isLoading: plansLoading,
+    isError: plansError,
+    refetch: refetchPlans,
+  } = useNutritionPlans(petId ?? null);
   const { data: recalls = [] } = useRecallMatches();
   const save = useSaveNutritionPlan(petId);
   const dismiss = useDismissRecall();
@@ -140,12 +148,12 @@ export default function NutritionScreen() {
                   </Text>
                   <Text style={{ color: COLORS.warmBrown, fontSize: 13, marginTop: 2 }}>
                     {t("nutrition.recallBody", {
-                      pet: r.pet_name || "your pet",
+                      pet: r.pet_name || t("common.yourPet"),
                       reason: r.reason || r.brand || "",
                     })}
                   </Text>
                   {r.url ? (
-                    <TouchableOpacity accessibilityRole="button" onPress={() => Linking.openURL(r.url)}>
+                    <TouchableOpacity accessibilityRole="button" onPress={() => openExternalUrl(r.url)} testID={`recall-link-${r.id}`}>
                       <Text style={{ color: COLORS.sageDark, fontWeight: "700", fontSize: 13, marginTop: 4 }}>
                         {t("nutrition.recallLink")}
                       </Text>
@@ -160,10 +168,17 @@ export default function NutritionScreen() {
           </View>
         ))}
 
-        {/* Nutrition plan */}
+        {/* Nutrition plan. Until the saved plan is read the form must not show: an empty "Add a
+            plan" form looked like the plan was lost, and saving it created a second plan (R4-4-17). */}
+        {plansLoading ? (
+          <ActivityIndicator testID="nutrition-loading" color={COLORS.coral} style={{ marginTop: 24 }} />
+        ) : plansError && !existing ? (
+          <ErrorState testID="nutrition-error" onRetry={() => refetchPlans()} />
+        ) : (
+        <>
         <View style={{ flexDirection: "row", alignItems: "center", gap: 8, marginBottom: 8 }}>
           <Utensils size={18} color={COLORS.coral} />
-          <Text style={{ fontSize: 16, fontWeight: "800", color: COLORS.warmBrown }}>
+          <Text style={{ flexShrink: 1, fontSize: 16, fontWeight: "800", color: COLORS.warmBrown }}>
             {existing ? t("nutrition.yourPlan") : t("nutrition.addPlan")}
           </Text>
         </View>
@@ -172,8 +187,8 @@ export default function NutritionScreen() {
           {t("nutrition.disclaimer")}
         </Text>
 
-        <TextInput testID="nutrition-brand" value={brand} onChangeText={setBrand} placeholder={t("nutrition.brand")} placeholderTextColor={COLORS.mutedBrown} style={inputStyle} />
-        <TextInput testID="nutrition-product" value={product} onChangeText={setProduct} placeholder={t("nutrition.product")} placeholderTextColor={COLORS.mutedBrown} style={inputStyle} />
+        <TextInput accessibilityLabel={t("nutrition.brand")} testID="nutrition-brand" value={brand} onChangeText={setBrand} placeholder={t("nutrition.brand")} placeholderTextColor={COLORS.mutedBrown} style={inputStyle} />
+        <TextInput accessibilityLabel={t("nutrition.product")} testID="nutrition-product" value={product} onChangeText={setProduct} placeholder={t("nutrition.product")} placeholderTextColor={COLORS.mutedBrown} style={inputStyle} />
 
         <View style={{ flexDirection: "row", gap: 8, marginBottom: 12 }}>
           {FORMS.map((f) => (
@@ -199,9 +214,9 @@ export default function NutritionScreen() {
           ))}
         </View>
 
-        <TextInput testID="nutrition-portion" value={portion} onChangeText={setPortion} placeholder={t("nutrition.portion")} placeholderTextColor={COLORS.mutedBrown} style={inputStyle} />
-        <TextInput testID="nutrition-calories" value={calories} onChangeText={setCalories} placeholder={t("nutrition.calories")} placeholderTextColor={COLORS.mutedBrown} keyboardType="number-pad" style={inputStyle} />
-        <TextInput testID="nutrition-notes" value={notes} onChangeText={setNotes} placeholder={t("nutrition.notes")} placeholderTextColor={COLORS.mutedBrown} multiline style={[inputStyle, { minHeight: 70, textAlignVertical: "top" }]} />
+        <TextInput accessibilityLabel={t("nutrition.portion")} testID="nutrition-portion" value={portion} onChangeText={setPortion} placeholder={t("nutrition.portion")} placeholderTextColor={COLORS.mutedBrown} style={inputStyle} />
+        <TextInput accessibilityLabel={t("nutrition.calories")} testID="nutrition-calories" value={calories} onChangeText={setCalories} placeholder={t("nutrition.calories")} placeholderTextColor={COLORS.mutedBrown} keyboardType="number-pad" style={inputStyle} />
+        <TextInput accessibilityLabel={t("nutrition.notes")} testID="nutrition-notes" value={notes} onChangeText={setNotes} placeholder={t("nutrition.notes")} placeholderTextColor={COLORS.mutedBrown} multiline style={[inputStyle, { minHeight: 70, textAlignVertical: "top" }]} />
 
         <Text style={{ fontSize: 12, color: COLORS.mutedBrown, marginBottom: 12 }}>
           {t("nutrition.feedingLink")}
@@ -224,6 +239,8 @@ export default function NutritionScreen() {
             {existing ? t("nutrition.update") : t("nutrition.save")}
           </Text>
         </TouchableOpacity>
+        </>
+        )}
       </KeyboardAwareScrollView>
     </View>
   );

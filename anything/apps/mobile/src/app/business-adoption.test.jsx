@@ -300,3 +300,23 @@ test("a non-409 review failure shows friendly copy, never the raw error text", (
   expect(typeof bodies[0]).toBe("string");
   alertSpy.mockRestore();
 });
+
+// R6-3-03: tapping the applicant's email / phone with no mail or phone app used to raise an unhandled rejection
+// and do nothing. Now the person gets a message with the address/number to copy.
+test("email/phone rows open mail/phone; with no app for them the value is shown to copy", async () => {
+  const { Linking } = require("react-native");
+  mockAppsState.data = [APP_OPEN];
+  const open = jest.spyOn(Linking, "openURL").mockRejectedValue(new Error("No Activity found"));
+  const alert = jest.spyOn(Alert, "alert").mockImplementation(() => {});
+  const { getByText } = render(<BusinessAdoptionScreen />);
+
+  fireEvent.press(getByText("ana@example.com"));
+  await waitFor(() => expect(alert).toHaveBeenCalledWith(expect.any(String), "ana@example.com"));
+  expect(open).toHaveBeenCalledWith("mailto:ana@example.com");
+
+  fireEvent.press(getByText("+54 11 5555 1234"));
+  await waitFor(() => expect(alert).toHaveBeenCalledWith(expect.any(String), "+54 11 5555 1234"));
+  expect(open).toHaveBeenCalledWith("tel:+541155551234");
+  open.mockRestore();
+  alert.mockRestore();
+});

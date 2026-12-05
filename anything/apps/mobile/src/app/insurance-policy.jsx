@@ -123,7 +123,7 @@ export default function InsurancePolicyScreen() {
                 style={{ backgroundColor: COLORS.card, borderRadius: 14, padding: 14, marginBottom: 8, borderWidth: 1, borderColor: COLORS.peach }}
               >
                 <View style={{ flexDirection: "row", justifyContent: "space-between" }}>
-                  <Text style={{ fontWeight: "800", color: COLORS.warmBrown }}>
+                  <Text style={{ flex: 1, marginRight: 8, fontWeight: "800", color: COLORS.warmBrown }}>
                     {p.plan_name || p.provider_name || t("ins.policy")}
                   </Text>
                   <Text style={{ fontWeight: "800", color: COLORS.coral }}>
@@ -163,7 +163,7 @@ export default function InsurancePolicyScreen() {
         <View style={{ backgroundColor: COLORS.card, borderRadius: 16, padding: 16, borderWidth: 1, borderColor: COLORS.peach }}>
           <View style={{ flexDirection: "row", alignItems: "center", gap: 8, marginBottom: 8 }}>
             <Shield size={18} color={COLORS.coral} />
-            <Text style={{ fontSize: 16, fontWeight: "800", color: COLORS.warmBrown }}>
+            <Text style={{ flexShrink: 1, fontSize: 16, fontWeight: "800", color: COLORS.warmBrown }}>
               {t("ins.apply")}
             </Text>
           </View>
@@ -184,14 +184,15 @@ export default function InsurancePolicyScreen() {
               style={{ flexDirection: "row", alignItems: "center", gap: 6, marginBottom: 12 }}
             >
               <ExternalLink size={14} color={COLORS.sageDark} />
-              <Text style={{ color: COLORS.sageDark, fontWeight: "700", fontSize: 13 }}>
+              <Text style={{ flexShrink: 1, color: COLORS.sageDark, fontWeight: "700", fontSize: 13 }}>
                 {t("ins.readTerms")}
               </Text>
             </TouchableOpacity>
           ) : null}
 
           <TouchableOpacity
-            accessibilityRole="button"
+            accessibilityRole="checkbox"
+            accessibilityState={{ checked: !!accepted }}
             testID="ins-accept"
             onPress={() => setAccepted((v) => !v)}
             style={{ flexDirection: "row", alignItems: "center", gap: 8, marginBottom: 14 }}

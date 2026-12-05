@@ -218,7 +218,7 @@ export default function FollowsScreen() {
           style={{ flexDirection: "row", alignItems: "center", gap: 4, padding: 6, minHeight: 44 }}
         >
           <ChevronLeft size={22} color={C.coral} />
-          <Text style={{ color: C.coral, fontWeight: "700", fontSize: 15 }}>
+          <Text style={{ flexShrink: 1, color: C.coral, fontWeight: "700", fontSize: 15 }}>
             {t("common.back")}
           </Text>
         </TouchableOpacity>
@@ -251,6 +251,7 @@ export default function FollowsScreen() {
         >
           <Search size={18} color={C.mutedBrown} />
           <TextInput
+            accessibilityLabel={t("follows.searchPlaceholder")}
             testID="follows-search"
             value={query}
             onChangeText={setQuery}

@@ -7,7 +7,6 @@ import {
   Image,
   Modal,
   Alert,
-  Linking,
   ScrollView,
   Dimensions,
   Platform,
@@ -36,6 +35,7 @@ import {
 import { isValidCoord } from "@/utils/walkBuddies";
 import { formatMoney, parseMoneyToCents } from "@/utils/money";
 import { friendlyErrorMessage } from "@/utils/appAlert";
+import { openUrlOrAlert } from "@/utils/openExternalUrl";
 
 // SHARED adoption listing views (ticket 2.97). The adoptable-dog card + the full detail/apply
 // modal, extracted verbatim from the Adoption browse screen (app/service/adoption.jsx) so the
@@ -171,7 +171,7 @@ export function DogProfileCard({ listing, onPress, grid = false }) {
               {money(listing.adoption_fee_cents, listing.currency, t)}
             </Text>
             <View style={{ flexDirection: "row", alignItems: "center", gap: 2 }}>
-              <Text style={[TYPE.footnote, { fontWeight: "700", color: COLORS.warmBrown }]}>{t("adoption.listing.seeMore")}</Text>
+              <Text style={[TYPE.footnote, { flexShrink: 1, fontWeight: "700", color: COLORS.warmBrown }]}>{t("adoption.listing.seeMore")}</Text>
               <ChevronRight size={16} color={COLORS.warmBrown} />
             </View>
           </View>
@@ -302,7 +302,7 @@ export function ListingDetailModal({ data, onClose, router }) {
         source_ref: `adoption-listing-${listing.id}`,
       });
       if (res.checkoutUrl) {
-        Linking.openURL(res.checkoutUrl).catch(() => {});
+        openUrlOrAlert(res.checkoutUrl);
         Alert.alert(t("adoption.listing.paymentStartedTitle"), t("adoption.listing.paymentStartedBody"));
       } else {
         Alert.alert(t("adoption.listing.thankYouTitle"), t("adoption.listing.paymentProcessingBody"));
@@ -401,6 +401,7 @@ export function ListingDetailModal({ data, onClose, router }) {
                         {q}
                       </Text>
                       <TextInput
+                        accessibilityLabel={t("adoption.listing.answerPlaceholder")}
                         testID={`answer-${i}`}
                         value={responses[i] ?? ""}
                         onChangeText={(v) => setResponses((r) => ({ ...r, [i]: v }))}
@@ -471,18 +472,21 @@ export function ListingDetailModal({ data, onClose, router }) {
                 onPress={doChat}
                 disabled={startingThread}
               />
-              <SecondaryButton
-                label={
-                  listing.adoption_fee_cents > 0
-                    ? t("adoption.listing.payFee", { amount: money(listing.adoption_fee_cents, listing.currency, t) })
-                    : t("adoption.listing.noFee")
-                }
-                onPress={() =>
-                  listing.adoption_fee_cents > 0 &&
-                  doPay("adoption_fee", listing.adoption_fee_cents)
-                }
-                disabled={checkout.isPending || listing.adoption_fee_cents <= 0}
-              />
+              {listing.adoption_fee_cents > 0 ? (
+                <SecondaryButton
+                  label={t("adoption.listing.payFee", { amount: money(listing.adoption_fee_cents, listing.currency, t) })}
+                  onPress={() => doPay("adoption_fee", listing.adoption_fee_cents)}
+                  disabled={checkout.isPending}
+                />
+              ) : (
+                // No fee is information, not an action: a faded button here read as broken (QA night N-42).
+                <Text
+                  testID="adoption-no-fee"
+                  style={[TYPE.footnote, { color: COLORS.mutedBrown, textAlign: "center", paddingVertical: SPACING.xs }]}
+                >
+                  {t("adoption.listing.noFee")}
+                </Text>
+              )}
               <SecondaryButton
                 label={t("adoption.listing.donate")}
                 onPress={() =>
@@ -505,6 +509,7 @@ export function ListingDetailModal({ data, onClose, router }) {
                     {t("adoption.listing.donateBody")}
                   </Text>
                   <TextInput
+                    accessibilityLabel={t("adoption.listing.donateBody")}
                     testID="donate-amount-input"
                     value={donateText}
                     onChangeText={setDonateText}
@@ -739,7 +744,7 @@ function SecondaryButton({ label, icon: Icon, onPress, disabled }) {
       }}
     >
       {Icon ? <Icon size={18} color={COLORS.coral} /> : null}
-      <Text style={[TYPE.body, { color: COLORS.coral, fontWeight: "800" }]}>{label}</Text>
+      <Text style={[TYPE.body, { flexShrink: 1, color: COLORS.coral, fontWeight: "800" }]}>{label}</Text>
     </PressableScale>
   );
 }

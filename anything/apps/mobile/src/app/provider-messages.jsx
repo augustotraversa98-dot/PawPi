@@ -15,6 +15,7 @@ import { RefreshableScrollView } from "@/components/RefreshableScrollView";
 import { useMyThreads } from "@/hooks/useProviders";
 import { useTranslation } from "react-i18next";
 import { formatLocalDate } from "@/utils/localeDateTime";
+import { localCalendarDaysAgo } from "@/utils/relativeTime";
 
 // Owner-side Messages screen (Phase 2 ticket 2.5): the list of owner ↔ provider
 // conversations. Real data only (the participant-scoped /api/threads), empty state
@@ -30,12 +31,13 @@ function formatTime(ts, t) {
   const diffMs = now - then;
   const diffMins = Math.floor(diffMs / 60000);
   const diffHours = Math.floor(diffMs / 3600000);
-  const diffDays = Math.floor(diffMs / 86400000);
+  const diffDays = localCalendarDaysAgo(then, now); // calendar days past the first 24 h
   if (diffMins < 1) return t("notifications.justNow");
-  if (diffMins < 60) return `${diffMins}m`;
-  if (diffHours < 24) return `${diffHours}h`;
+  // Units come from the catalog ("5m" / "hace 5 min"), not hardcoded English letters (R2-J-14).
+  if (diffMins < 60) return t("feed.minutesShort", { count: diffMins });
+  if (diffHours < 24) return t("feed.hoursShort", { count: diffHours });
   if (diffDays === 1) return t("notifications.yesterday");
-  if (diffDays < 7) return `${diffDays}d`;
+  if (diffDays < 7) return t("feed.daysShort", { count: diffDays });
   return formatLocalDate(then, { day: "numeric", month: "numeric", year: "numeric" });
 }
 

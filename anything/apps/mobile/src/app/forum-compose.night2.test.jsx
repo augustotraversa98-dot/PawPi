@@ -80,3 +80,12 @@ test("a successful post leaves without the discard prompt", () => {
   const event = leave();
   expect(event.preventDefault).not.toHaveBeenCalled();
 });
+
+test("R7-2-01: Back while the post is sending is ignored (no prompt, screen stays)", () => {
+  mockCreate = { mutate: jest.fn(), isPending: true };
+  const { getByTestId } = render(<ForumComposeScreen />);
+  fireEvent.changeText(getByTestId("compose-title"), "Tirones con la correa");
+  const event = leave();
+  expect(event.preventDefault).toHaveBeenCalled();
+  expect(alertSpy).not.toHaveBeenCalled();
+});

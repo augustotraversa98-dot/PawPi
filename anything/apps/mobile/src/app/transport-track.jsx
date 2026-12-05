@@ -13,6 +13,7 @@ import * as Location from "expo-location";
 import { ArrowLeft, MapPin, Navigation, Radio } from "lucide-react-native";
 import { useTranslation } from "react-i18next";
 import { COLORS } from "@/constants/colors";
+import { ErrorState } from "@/components/ui";
 import MapLocationView from "@/components/Map/MapLocationView";
 import { useTripTrack, usePostTripLocation } from "@/hooks/useTransport";
 import { isValidCoord } from "@/utils/walkBuddies";
@@ -50,7 +51,7 @@ export default function TransportTrackScreen() {
     : params.providerId;
   const isDriver = params.mode === "driver";
 
-  const { data, isLoading } = useTripTrack(tripId, { live: true });
+  const { data, isLoading, isError, refetch } = useTripTrack(tripId, { live: true });
   const trip = data?.trip;
   const locations = useMemo(
     () =>
@@ -134,6 +135,9 @@ export default function TransportTrackScreen() {
           <View style={{ paddingVertical: 60, alignItems: "center" }}>
             <ActivityIndicator color={COLORS.coral} />
           </View>
+        ) : isError && !data ? (
+          // A failed first read is not "trip not found" (R4-4-14).
+          <ErrorState testID="track-error" onRetry={() => refetch()} style={{ paddingVertical: 48 }} />
         ) : !trip ? (
           <EmptyState
             title={t("transport.notFoundTitle")}
@@ -299,7 +303,7 @@ function DriverShareBar({ providerId, tripId, enRoute }) {
         ) : (
           <Navigation size={18} color="#FFF" />
         )}
-        <Text style={{ color: "#FFF", fontWeight: "800", fontSize: 15 }}>
+        <Text style={{ flexShrink: 1, color: "#FFF", fontWeight: "800", fontSize: 15 }}>
           {sharing ? t("transport.stopSharing") : t("transport.shareLive")}
         </Text>
       </TouchableOpacity>
@@ -372,7 +376,7 @@ function LiveDot({ label }) {
       <View
         style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: COLORS.coral }}
       />
-      <Text style={{ fontSize: 11, fontWeight: "800", color: COLORS.coral }}>
+      <Text style={{ flexShrink: 1, fontSize: 11, fontWeight: "800", color: COLORS.coral }}>
         {label}
       </Text>
     </View>

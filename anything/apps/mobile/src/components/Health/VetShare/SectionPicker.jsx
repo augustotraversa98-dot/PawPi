@@ -86,7 +86,7 @@ function CanAddToggle({ testID, selected, onPress, label, accessibilityLabel }) 
       }}
     >
       <Icon size={14} color={selected ? COLORS.card : COLORS.mutedBrown} />
-      <Text style={[title, { color: selected ? COLORS.card : COLORS.mutedBrown }]}>{label}</Text>
+      <Text style={[title, { flexShrink: 1, color: selected ? COLORS.card : COLORS.mutedBrown }]}>{label}</Text>
     </TouchableOpacity>
   );
 }

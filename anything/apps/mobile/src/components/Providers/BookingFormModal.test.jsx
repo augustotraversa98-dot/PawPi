@@ -331,6 +331,25 @@ test("toggling add-to-calendar creates the event and persists the id on the book
   expect(mockMutateAsync.mock.calls[0][0].calendar_event_id).toBe("evt-1");
 });
 
+// R4-3-06: a slot's date/time are the provider's wall clock (Buenos Aires here); this suite runs in
+// Europe/Rome. The calendar event must sit at the slot's absolute instant, not at "09:00 Rome".
+test("the calendar event for a slot uses the slot's absolute start/end, whatever the phone's zone", async () => {
+  mockCurrentPet = { id: 7, name: "Rex" };
+  const view = renderForm();
+  selectSlot(view);
+  fireEvent.press(view.getByTestId("booking-add-calendar"));
+  fireEvent.press(view.getByText(/booking\.reserveSlot/));
+  await waitFor(() => expect(mockAddBookingToCalendar).toHaveBeenCalled());
+  const item = mockAddBookingToCalendar.mock.calls[0][0];
+  expect(item.appointment_time).toBe("09:00"); // provider wall clock, for the record
+  expect(item.start_at).toBe(SLOT_START);
+  expect(item.end_at).toBe(SLOT_END);
+  const { buildBookingCalendarDetails } = jest.requireActual("@/utils/calendarFormat");
+  const details = buildBookingCalendarDetails(item, "Rex");
+  expect(details.startDate.toISOString()).toBe(SLOT_START);
+  expect(details.endDate.toISOString()).toBe(SLOT_END);
+});
+
 test("a denied calendar permission still books (no calendar_event_id)", async () => {
   mockCurrentPet = { id: 7, name: "Rex" };
   mockAddBookingToCalendar.mockResolvedValue({ success: false, error: "permission_denied" });

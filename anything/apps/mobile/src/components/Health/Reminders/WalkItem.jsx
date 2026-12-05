@@ -180,6 +180,7 @@ export default function WalkItem({
                 <Edit3 size={14} color={C.mutedBrown} />
                 <Text
                   style={{
+                    flexShrink: 1,
                     fontSize: 14,
                     fontWeight: "700",
                     color: C.warmBrown,
@@ -271,6 +272,7 @@ export default function WalkItem({
               {t("walkItem.walkName")}
             </Text>
             <TextInput
+              accessibilityLabel={t("walkItem.walkName")}
               value={walk.name}
               onChangeText={(text) => onChange("name", text)}
               placeholder={t("walkItem.walkName")}
@@ -441,6 +443,7 @@ export default function WalkItem({
               <CalendarIcon size={16} color={C.sage} />
               <Text
                 style={{
+                  flexShrink: 1,
                   fontSize: 14,
                   fontWeight: "700",
                   color: C.sage,
@@ -467,6 +470,7 @@ export default function WalkItem({
             </Text>
 
             <TextInput
+              accessibilityLabel={t("walkItem.notes")}
               value={walk.notes}
               onChangeText={(text) => onChange("notes", text)}
               placeholder={t("walkItem.notesPlaceholder")}
@@ -506,6 +510,7 @@ export default function WalkItem({
           >
             <Text
               style={{
+                flexShrink: 1,
                 fontSize: 14,
                 fontWeight: "600",
                 color: C.mutedBrown,

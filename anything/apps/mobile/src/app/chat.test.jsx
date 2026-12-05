@@ -14,8 +14,9 @@ const mockSend = jest.fn();
 const mockMarkRead = jest.fn();
 const mockStartDM = jest.fn();
 
+const mockRouter = { back: jest.fn(), push: jest.fn(), replace: jest.fn(), canGoBack: jest.fn(() => true) };
 jest.mock("expo-router", () => ({
-  useRouter: () => ({ back: jest.fn(), push: jest.fn() }),
+  useRouter: () => mockRouter,
   useLocalSearchParams: () => mockParams,
 }));
 jest.mock("expo-image", () => {
@@ -131,4 +132,40 @@ test("a failed send shows an error and keeps the draft", () => {
 test("the attach-photo button is labelled for TalkBack", () => {
   const { getByRole } = render(<ChatScreen />);
   expect(getByRole("button", { name: "Attach a photo" })).toBeTruthy();
+});
+
+// R4-2-06/07: opened from outside the normal flow (link, notification, stale id).
+describe("R4-2 chat opened from outside", () => {
+  beforeEach(() => {
+    mockRouter.back.mockClear();
+    mockRouter.replace.mockClear();
+    mockRouter.canGoBack.mockImplementation(() => true);
+  });
+
+  test("a thread that cannot be read shows an error with Try again, not 'say hello'", () => {
+    const refetch = jest.fn();
+    mockMessages = { data: undefined, isLoading: false, isError: true, refetch };
+    const { getByTestId, queryByText } = render(<ChatScreen />);
+    expect(getByTestId("chat-load-error")).toBeTruthy();
+    expect(queryByText(/say hello/i)).toBeNull();
+    fireEvent.press(getByTestId("chat-retry"));
+    expect(refetch).toHaveBeenCalled();
+  });
+
+  test("a link with neither a thread nor a person shows an error instead of spinning forever", () => {
+    mockParams = {};
+    mockMessages = { data: undefined, isLoading: false };
+    const { getByTestId } = render(<ChatScreen />);
+    expect(getByTestId("chat-load-error")).toBeTruthy();
+    expect(mockStartDM).not.toHaveBeenCalled();
+  });
+
+  test("Back with no history opens Messages; with history it goes back", () => {
+    const { getByTestId } = render(<ChatScreen />);
+    fireEvent.press(getByTestId("chat-back"));
+    expect(mockRouter.back).toHaveBeenCalled();
+    mockRouter.canGoBack.mockImplementation(() => false);
+    fireEvent.press(getByTestId("chat-back"));
+    expect(mockRouter.replace).toHaveBeenCalledWith("/messages");
+  });
 });

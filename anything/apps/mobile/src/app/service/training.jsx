@@ -218,7 +218,7 @@ function ProgramCard({ program }) {
           justifyContent: "space-between",
         }}
       >
-        <Text style={[TYPE.headline, { color: COLORS.warmBrown }]}>
+        <Text style={[TYPE.headline, { flexShrink: 1, color: COLORS.warmBrown }]}>
           {program.title || t("training.program")}
         </Text>
         <StatusPill status={program.status} />
@@ -479,7 +479,7 @@ function BookTrainingModal({ provider, petId, onClose }) {
             backgroundColor: COLORS.card,
           }}
         >
-          <Text style={[TYPE.title2, { fontSize: 18, lineHeight: 24, color: COLORS.warmBrown }]}>
+          <Text style={[TYPE.title2, { flexShrink: 1, fontSize: 18, lineHeight: 24, color: COLORS.warmBrown }]}>
             {t("training.bookTraining")}
           </Text>
           <PressableScale accessibilityLabel={t("common.close")} accessibilityRole="button" hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }} onPress={onClose}>
@@ -586,6 +586,7 @@ function BookTrainingModal({ provider, petId, onClose }) {
             <>
               <FieldLabel style={{ marginTop: SPACING.lg }}>{t("training.titleLabel")}</FieldLabel>
               <TextInput
+                accessibilityLabel={t("training.titleLabel")}
                 value={title}
                 onChangeText={setTitle}
                 placeholder={
@@ -600,6 +601,7 @@ function BookTrainingModal({ provider, petId, onClose }) {
                 <>
                   <FieldLabel style={{ marginTop: SPACING.lg }}>{t("training.numberOfSessions")}</FieldLabel>
                   <TextInput
+                    accessibilityLabel={t("training.numberOfSessions")}
                     value={totalSessions}
                     onChangeText={setTotalSessions}
                     keyboardType="number-pad"

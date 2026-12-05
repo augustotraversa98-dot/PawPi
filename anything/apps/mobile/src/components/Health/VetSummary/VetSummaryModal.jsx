@@ -7,6 +7,7 @@ import {
   TextInput,
   ActivityIndicator,
   Share,
+  Alert,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useTranslation } from "react-i18next";
@@ -20,7 +21,7 @@ import { useCurrentPet } from "@/hooks/usePetProfile";
 import { useVetSummary } from "@/hooks/useVetSummary";
 import { getLocalPostDateString } from "@/utils/dateUtils";
 import { RADIUS } from "@/constants/theme";
-import { PressableScale } from "@/components/ui";
+import { PressableScale, ErrorState } from "@/components/ui";
 import {
   detectHealthFlags,
   buildRecap,
@@ -80,7 +81,7 @@ export default function VetSummaryModal({ visible, onClose }) {
   const days = RANGES.find((r) => r.key === rangeKey)?.days || 7;
   const from = minusDays(today, days);
 
-  const { data: summary, isLoading, error } = useVetSummary(petId, from, today, visible);
+  const { data: summary, isLoading, error, refetch } = useVetSummary(petId, from, today, visible);
 
   // `t` in the deps re-derives the flag/recap sentences when the app language changes.
   const flags = useMemo(() => (summary ? detectHealthFlags(summary) : []), [summary, t]);
@@ -90,8 +91,9 @@ export default function VetSummaryModal({ visible, onClose }) {
     if (!summary) return;
     try {
       await Share.share({ message: summaryToText(summary, flags, questions) });
-    } catch (e) {
-      // graceful no-op
+    } catch {
+      // Closing the sheet resolves (never lands here); a sheet that could not open says so (R6-3-02).
+      Alert.alert(t("common.shareFailed"));
     }
   };
 
@@ -143,10 +145,14 @@ export default function VetSummaryModal({ visible, onClose }) {
       }
     >
       {isLoading && <ActivityIndicator color={C.coral} style={{ marginTop: 30 }} />}
-      {error && (
-        <Text testID="vetsummary-error" style={{ color: C.mutedBrown, marginTop: 20 }}>
-          {t("health.vetSummary.loadError")}
-        </Text>
+      {error && !summary && (
+        // Translated error WITH Retry (R4-4-15); a stale summary stays visible on a failed refetch.
+        <ErrorState
+          testID="vetsummary-error"
+          message={t("health.vetSummary.loadError")}
+          onRetry={() => refetch?.()}
+          style={{ marginTop: 8 }}
+        />
       )}
 
       {!isLoading && summary && (
@@ -260,6 +266,7 @@ export default function VetSummaryModal({ visible, onClose }) {
           <Text style={styles.sectionLabel}>{t("health.vetSummary.questionsForVet")}</Text>
           {questions.map((q, i) => (
             <TextInput
+              accessibilityLabel={t("health.vetSummary.questionPlaceholder", { n: i + 1 })}
               key={i}
               ref={(node) => {
                 questionRefs.current[i] = node;

@@ -598,3 +598,16 @@ describe("bottom padding clears the tab bar", () => {
     expect(mockContentStyle.paddingBottom).toBe(expected);
   });
 });
+
+// R4-4-04: a failed bookings read shows an error + Retry instead of "No active bookings yet" / "No past bookings".
+test("bookings error: translated message + Retry, no empty booking rows", async () => {
+  const refetch = jest.fn();
+  mockMyBookings = { data: undefined, isLoading: false, isError: true, refetch };
+  const { getByTestId, queryByTestId, getByText } = render(<MyActivity />);
+  await waitFor(() => expect(getByTestId("activity-bookings-error")).toBeTruthy());
+  expect(queryByTestId("activity-upcoming-empty")).toBeNull();
+  expect(queryByTestId("activity-past-empty")).toBeNull();
+  expect(getByText("Something went wrong. Please try again.")).toBeTruthy();
+  fireEvent.press(getByTestId("activity-bookings-error-retry"));
+  expect(refetch).toHaveBeenCalled();
+});

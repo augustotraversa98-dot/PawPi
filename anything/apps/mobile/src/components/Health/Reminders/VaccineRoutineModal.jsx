@@ -185,6 +185,7 @@ export default function VaccineRoutineModal({
         {t("routinesUi.vaccine.vaccineName")}
       </Text>
       <TextInput
+        accessibilityLabel={t("routinesUi.vaccine.vaccineName")}
         value={vaccineName}
         onChangeText={setVaccineName}
         placeholder={t("health.reminders.vaccine.namePlaceholder")}
@@ -242,6 +243,7 @@ export default function VaccineRoutineModal({
         {t("routinesUi.vaccine.vetClinic")}
       </Text>
       <TextInput
+        accessibilityLabel={t("routinesUi.vaccine.vetClinic")}
         value={vetClinic}
         onChangeText={setVetClinic}
         placeholder={t("health.reminders.vaccine.clinicPlaceholder")}
@@ -278,6 +280,7 @@ export default function VaccineRoutineModal({
         >
           <Text
             style={{
+              flexShrink: 1,
               fontSize: 15,
               fontWeight: "600",
               color: C.warmBrown,
@@ -286,6 +289,7 @@ export default function VaccineRoutineModal({
             {t("routinesUi.vaccine.reminderEnabled")}
           </Text>
           <Switch
+            accessibilityLabel={t("routinesUi.vaccine.reminderEnabled")}
             value={reminderEnabled}
             onValueChange={setReminderEnabled}
             trackColor={{ false: C.sand, true: C.sage + "60" }}
@@ -301,6 +305,7 @@ export default function VaccineRoutineModal({
         >
           <Text
             style={{
+              flexShrink: 1,
               fontSize: 15,
               fontWeight: "600",
               color: C.warmBrown,
@@ -309,6 +314,7 @@ export default function VaccineRoutineModal({
             {t("routinesUi.vaccine.timeSensitive")}
           </Text>
           <Switch
+            accessibilityLabel={t("routinesUi.vaccine.timeSensitive")}
             value={timeSensitive}
             onValueChange={setTimeSensitive}
             trackColor={{ false: C.sand, true: C.coral + "60" }}
@@ -328,6 +334,7 @@ export default function VaccineRoutineModal({
         {t("routinesUi.vaccine.notesOptional")}
       </Text>
       <TextInput
+        accessibilityLabel={t("routinesUi.vaccine.notesOptional")}
         value={notes}
         onChangeText={setNotes}
         placeholder={t("health.reminders.vaccine.notesPlaceholder")}

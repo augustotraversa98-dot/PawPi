@@ -285,6 +285,7 @@ export default function PlaceReviewModal({
       </View>
 
       <TextInput
+        accessibilityLabel={t("placeReviews.commentPlaceholder")}
         testID="place-review-comment"
         value={comment}
         onChangeText={setComment}

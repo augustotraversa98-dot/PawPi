@@ -10,7 +10,6 @@ import {
   Modal,
   TextInput,
   Alert,
-  Linking,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useRouter } from "expo-router";
@@ -47,6 +46,7 @@ import ProviderListControls, {
   useProviderListFilter,
 } from "@/components/Providers/ProviderListControls";
 import { friendlyErrorMessage } from "@/utils/appAlert";
+import { openUrlOrAlert } from "@/utils/openExternalUrl";
 
 // Daycare & Boarding discovery + stays (ticket 2.8) — browse PUBLISHED daycare providers
 // (real data, no mocks) and manage the active pet's STAYS: book a multi-day stay with
@@ -224,7 +224,7 @@ function StayCard({ stay, petName }) {
           justifyContent: "space-between",
         }}
       >
-        <Text style={[TYPE.headline, { color: COLORS.warmBrown }]}>
+        <Text style={[TYPE.headline, { flexShrink: 1, color: COLORS.warmBrown }]}>
           {stay.provider_name || t("daycare.stay")}
         </Text>
         <StatusPill status={status} />
@@ -344,7 +344,7 @@ function VaccineStatus({ vax }) {
     <View style={{ marginTop: SPACING.sm }}>
       <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
         <AlertTriangle size={16} color={COLORS.coral} />
-        <Text style={[TYPE.footnote, { color: COLORS.coral, fontWeight: "700" }]}>
+        <Text style={[TYPE.footnote, { flexShrink: 1, color: COLORS.coral, fontWeight: "700" }]}>
           {t("daycare.missingVaccines")}
         </Text>
       </View>
@@ -539,7 +539,7 @@ function BookStayModal({ provider, petId, onClose }) {
           t("daycare.bookedPayTitle"),
           t("daycare.bookedPayBody"),
         );
-        Linking.openURL(res.checkoutUrl).catch(() => {});
+        openUrlOrAlert(res.checkoutUrl);
       } else if (needsVax) {
         Alert.alert(
           t("daycare.bookedVaxTitle"),
@@ -614,6 +614,7 @@ function BookStayModal({ provider, petId, onClose }) {
 
           <FieldLabel style={{ marginTop: SPACING.lg }}>{t("daycare.feedingInstructions")}</FieldLabel>
           <TextInput
+            accessibilityLabel={t("daycare.feedingInstructions")}
             value={feeding}
             onChangeText={setFeeding}
             placeholder={t("daycare.feedingPlaceholder")}
@@ -624,6 +625,7 @@ function BookStayModal({ provider, petId, onClose }) {
 
           <FieldLabel style={{ marginTop: SPACING.lg }}>{t("daycare.medInstructions")}</FieldLabel>
           <TextInput
+            accessibilityLabel={t("daycare.medInstructions")}
             value={meds}
             onChangeText={setMeds}
             placeholder={t("daycare.medPlaceholder")}

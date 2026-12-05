@@ -13,6 +13,7 @@ import KeyboardAwareScrollView from "@/components/KeyboardAwareScrollView";
 import { X, Check, Play, Edit3, Users, AlertCircle } from "lucide-react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useLogWalk } from "@/hooks/useHealthTracking";
+import useDiscardGuard from "@/hooks/useDiscardGuard";
 import WalkTrackingSettings from "./WalkTrackingSettings";
 import StartWalkModal from "./StartWalkModal";
 import PostWalkFeedbackModal from "./PostWalkFeedbackModal";
@@ -136,10 +137,29 @@ export default function WalkActivityModal({
     }
   };
 
-  const handleClose = () => {
+  const closeAndReset = () => {
     resetForm();
     onClose();
   };
+  // Android Back / X on a filled manual walk log asks before throwing it away (R2-D-22), like the other
+  // health logs. Untouched form, the quick-choice step or the "logged" confirmation close at once; Back
+  // mid-save is ignored.
+  const handleClose = useDiscardGuard({
+    isDirty: () =>
+      !showConfirmation &&
+      step === "walkLog" &&
+      (duration !== "20" ||
+        distance !== decimalToInput(1) ||
+        pace !== "normal" ||
+        energyAfter !== "normal" ||
+        pottyPoo !== 0 ||
+        pottyPee !== 0 ||
+        route.trim() !== "" ||
+        location.trim() !== "" ||
+        walkNotes.trim() !== ""),
+    onClose: closeAndReset,
+    busy: !!logWalkMutation.isPending,
+  });
 
   return (
     <Modal
@@ -362,6 +382,7 @@ export default function WalkActivityModal({
                   {t("trackers.walk.durationLabel")}
                 </Text>
                 <TextInput
+                  accessibilityLabel={t("trackers.walk.durationLabel")}
                   value={duration}
                   onChangeText={setDuration}
                   keyboardType="number-pad"
@@ -390,6 +411,7 @@ export default function WalkActivityModal({
                   {t("trackers.walk.distanceLabel")}
                 </Text>
                 <TextInput
+                  accessibilityLabel={t("trackers.walk.distanceLabel")}
                   value={distance}
                   onChangeText={setDistance}
                   keyboardType="decimal-pad"
@@ -438,10 +460,9 @@ export default function WalkActivityModal({
                           fontSize: 13,
                           fontWeight: pace === p ? "700" : "600",
                           color: pace === p ? "#FFF" : C.warmBrown,
-                          textTransform: "capitalize",
                         }}
                       >
-                        {p}
+                        {t(`walkFeedback.paceOpt.${p}`)}
                       </Text>
                     </TouchableOpacity>
                   ))}
@@ -481,10 +502,9 @@ export default function WalkActivityModal({
                           fontSize: 13,
                           fontWeight: energyAfter === e ? "700" : "600",
                           color: energyAfter === e ? "#FFF" : C.warmBrown,
-                          textTransform: "capitalize",
                         }}
                       >
-                        {e}
+                        {t(`walkFeedback.level.${e}`)}
                       </Text>
                     </TouchableOpacity>
                   ))}
@@ -602,6 +622,7 @@ export default function WalkActivityModal({
                   {t("trackers.walk.routeLabel")}
                 </Text>
                 <TextInput
+                  accessibilityLabel={t("trackers.walk.routeLabel")}
                   value={route}
                   onChangeText={setRoute}
                   placeholder={t("trackers.walk.routePlaceholder")}
@@ -631,6 +652,7 @@ export default function WalkActivityModal({
                   {t("trackers.walk.notesLabel")}
                 </Text>
                 <TextInput
+                  accessibilityLabel={t("trackers.walk.notesLabel")}
                   value={walkNotes}
                   onChangeText={setWalkNotes}
                   placeholder={t("trackers.walk.notesPlaceholder")}

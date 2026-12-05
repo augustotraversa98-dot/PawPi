@@ -159,6 +159,8 @@ async function GET(request, { params }) {
         p.image_url,
         p.caption,
         p.post_date,
+        -- The moment's byline shows how long ago it was posted (QA night N-01: it read "by Alex Rivera ·" with no time).
+        p.created_at,
         p.is_daily_update,
         COALESCE(paw.count, 0)::int as paw_count,
         COALESCE(bark.count, 0)::int as bark_count

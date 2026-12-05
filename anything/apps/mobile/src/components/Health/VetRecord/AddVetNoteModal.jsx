@@ -142,6 +142,7 @@ export function AddVetNoteModal({ visible, onClose, petId, onSaved }) {
             {t("health.addNote.note")}
           </Text>
           <TextInput
+            accessibilityLabel={t("health.addNote.note")}
             value={note}
             onChangeText={setNote}
             placeholder={t("health.addNote.notePlaceholder")}

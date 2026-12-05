@@ -5,11 +5,15 @@
 import React, { useEffect, useRef } from "react";
 import { COLORS } from "@/constants/theme";
 import { Animated, View, Easing, StyleSheet } from "react-native";
+import { useReducedMotion } from "@/hooks/useAccessibilityPrefs";
 
 // Brand-approved colours only (pawpi-brand-kit §4).
 const PALETTE = [COLORS.coral, COLORS.peach, COLORS.warmBrown, COLORS.cream, COLORS.sand];
 
+// Reduce Motion on: renders nothing (falling, spinning pieces are exactly what that setting asks to avoid).
+// Always hidden from screen readers — it is decoration.
 export function Confetti({ count = 14, duration = 1600, height = 240 }) {
+  const reduceMotion = useReducedMotion();
   const pieces = useRef(
     Array.from({ length: count }, (_, i) => ({
       key: i,
@@ -22,6 +26,7 @@ export function Confetti({ count = 14, duration = 1600, height = 240 }) {
   ).current;
 
   useEffect(() => {
+    if (reduceMotion) return undefined;
     const anims = pieces.map((p) =>
       Animated.timing(p.anim, {
         toValue: 1,
@@ -31,11 +36,20 @@ export function Confetti({ count = 14, duration = 1600, height = 240 }) {
         useNativeDriver: true,
       }),
     );
-    Animated.parallel(anims).start();
-  }, [pieces, duration]);
+    const run = Animated.parallel(anims);
+    run.start();
+    return () => run.stop();
+  }, [pieces, duration, reduceMotion]);
+
+  if (reduceMotion) return null;
 
   return (
-    <View pointerEvents="none" style={[StyleSheet.absoluteFill, { overflow: "hidden" }]}>
+    <View
+      testID="confetti"
+      pointerEvents="none"
+      accessibilityElementsHidden
+      importantForAccessibility="no-hide-descendants"
+      style={[StyleSheet.absoluteFill, { overflow: "hidden" }]}>
       {pieces.map((p) => {
         const translateY = p.anim.interpolate({ inputRange: [0, 1], outputRange: [-16, height] });
         const rotate = p.anim.interpolate({ inputRange: [0, 1], outputRange: ["0deg", "540deg"] });

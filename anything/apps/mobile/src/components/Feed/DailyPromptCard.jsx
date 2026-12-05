@@ -89,7 +89,7 @@ export function DailyPromptCard({
             }}
           >
             <Camera size={20} color="#FFF" />
-            <Text style={[TYPE.headline, { color: "#FFF" }]}>
+            <Text style={[TYPE.headline, { flexShrink: 1, color: "#FFF" }]}>
               {t("feed.promptPostToday")}
             </Text>
           </PressableScale>
@@ -106,7 +106,7 @@ export function DailyPromptCard({
             }}
           >
             <PawPrint size={13} color={COLORS.terracotta} />
-            <Text style={[TYPE.footnote, { color: COLORS.terracotta, fontWeight: "600" }]}>
+            <Text style={[TYPE.footnote, { flexShrink: 1, color: COLORS.terracotta, fontWeight: "600" }]}>
               {t("feed.promptReminder", { petName })}
             </Text>
           </View>

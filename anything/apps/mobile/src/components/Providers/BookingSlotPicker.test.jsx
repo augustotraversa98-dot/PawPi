@@ -71,3 +71,18 @@ describe("BookingSlotPicker — service-duration slots", () => {
     expect(getByTestId(`booking-slot-${SLOT_START}`)).toBeTruthy();
   });
 });
+
+// R4-4-05: a failed availability read shows an error + Retry, never "No available times".
+describe("BookingSlotPicker — load error", () => {
+  it("shows Retry (not the no-slots empty state) and refetches", () => {
+    const refetch = jest.fn();
+    mockUseProviderAvailability.mockReturnValue({ data: undefined, isLoading: false, isError: true, refetch });
+    const { getByTestId, queryByTestId } = render(
+      <BookingSlotPicker providerId={3} capability="vet" selected={null} onSelect={jest.fn()} t={(k) => k} />,
+    );
+    expect(queryByTestId("booking-no-slots")).toBeNull();
+    expect(getByTestId("booking-slots-error")).toBeTruthy();
+    fireEvent.press(getByTestId("booking-slots-error-retry"));
+    expect(refetch).toHaveBeenCalled();
+  });
+});

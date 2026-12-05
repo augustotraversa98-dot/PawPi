@@ -92,8 +92,20 @@ describe("MyHubScreen (slimmed)", () => {
     fireEvent.press(render(<MyHubScreen />).getByText("Who has access"));
     expect(mockPush).toHaveBeenCalledWith("/(tabs)/more/data-access");
 
+    // QA night 2026-12-05 N-43: saved dogs open Adoption on its Favoritos tab, not Explorar.
     fireEvent.press(render(<MyHubScreen />).getByText("Saved dogs"));
-    expect(mockPush).toHaveBeenCalledWith("/service/adoption");
+    expect(mockPush).toHaveBeenCalledWith({ pathname: "/service/adoption", params: { tab: "favorites" } });
+  });
+
+  it("a saved dog's row opens that dog's listing", () => {
+    mockFavorites = stub([
+      { id: 7, listing_id: 31, provider_id: 4, listing_name: "Buddy", listing_breed: "Lab", provider_name: "Shelter" },
+    ]);
+    fireEvent.press(render(<MyHubScreen />).getByText("Buddy"));
+    expect(mockPush).toHaveBeenCalledWith({
+      pathname: "/service/adoption",
+      params: { tab: "favorites", listingId: "31", providerId: "4" },
+    });
   });
 
   it("shows empty states with no data (no fake metrics)", () => {

@@ -346,6 +346,7 @@ export default function RoutineCard({ routine: rawRoutine, onEdit, onToggle, onD
 
         {readOnly ? null : (
           <Switch
+            accessibilityLabel={displayLabel}
             value={routine.isActive}
             onValueChange={() => onToggle(routine.id)}
             trackColor={{ false: C.sand, true: C.sage + "60" }}
@@ -452,6 +453,7 @@ export default function RoutineCard({ routine: rawRoutine, onEdit, onToggle, onD
               <CalendarIcon size={14} color={C.sage} />
               <Text
                 style={{
+                  flexShrink: 1,
                   fontSize: 13,
                   fontWeight: "700",
                   color: C.sage,
@@ -483,7 +485,7 @@ export default function RoutineCard({ routine: rawRoutine, onEdit, onToggle, onD
         }}
       >
         <Edit3 size={14} color={C.mutedBrown} />
-        <Text style={{ fontSize: 13, fontWeight: "600", color: C.mutedBrown }}>
+        <Text style={{ flexShrink: 1, fontSize: 13, fontWeight: "600", color: C.mutedBrown }}>
           {t("routineCard.editRoutine")}
         </Text>
         <ChevronRight size={14} color={C.mutedBrown} />

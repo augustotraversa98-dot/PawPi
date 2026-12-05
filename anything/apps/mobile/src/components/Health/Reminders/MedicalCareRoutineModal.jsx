@@ -736,7 +736,8 @@ function ItemFormModal({ visible, item, onCancel, onSave }) {
       Alert.alert(t("medicalCare.nameRequiredTitle"), t("medicalCare.nameRequiredBody"));
       return;
     }
-    onSave(draft);
+    // Saved without the surrounding spaces typed around the name (R5-1-12).
+    onSave({ ...draft, name: draft.name.trim() });
   };
 
   return (
@@ -1227,6 +1228,7 @@ function SegmentBtn({ selected, label, onPress }) {
   return (
     <TouchableOpacity
       accessibilityRole="button"
+      accessibilityState={{ selected: !!selected }}
       onPress={onPress}
       style={{
         flex: 1,
@@ -1332,7 +1334,7 @@ function DoseTimes({ draft, set }) {
         }}
       >
         <Plus size={16} color={C.terracotta} />
-        <Text style={{ fontSize: 14, fontWeight: "700", color: C.terracotta }}>
+        <Text style={{ flexShrink: 1, fontSize: 14, fontWeight: "700", color: C.terracotta }}>
           {t("routinesUi.medicalCare.addAnotherTime")}
         </Text>
       </TouchableOpacity>
@@ -1349,10 +1351,11 @@ function ToggleRow({ label, value, onValueChange, color }) {
         justifyContent: "space-between",
       }}
     >
-      <Text style={{ fontSize: 15, fontWeight: "600", color: C.warmBrown }}>
+      <Text style={{ flexShrink: 1, fontSize: 15, fontWeight: "600", color: C.warmBrown }}>
         {label}
       </Text>
       <Switch
+        accessibilityLabel={label}
         value={value}
         onValueChange={onValueChange}
         trackColor={{ false: C.sand, true: color + "60" }}
