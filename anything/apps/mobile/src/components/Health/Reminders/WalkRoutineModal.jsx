@@ -264,13 +264,19 @@ export default function WalkRoutineModal({
       return;
     }
 
+    // A walk whose name was cleared (or is only spaces) made a reminder titled "" saying "Time for ".
+    const cleanWalks = walks.map((w) => ({
+      ...w,
+      name: String(w.name ?? "").trim() || t("walkRoutine.walkName"),
+      notes: typeof w.notes === "string" ? w.notes.trim() : w.notes,
+    }));
     const routine = {
       type: ROUTINE_TYPES.WALK,
       petId: editingRoutine?.petId ?? null,
       // Editing keeps the routine's current state: a PAUSED routine must not silently resume on save.
       isActive: editingRoutine?.isActive ?? true,
-      walks,
-      times: walks.map((w) => w.time),
+      walks: cleanWalks,
+      times: cleanWalks.map((w) => w.time),
       title: "Walks",
       description: `${walks.length} walk${walks.length > 1 ? "s" : ""} per day`,
     };

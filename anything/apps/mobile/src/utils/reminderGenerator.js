@@ -367,15 +367,17 @@ function generateWalkReminders(
     const [hours, minutes] = walk.time.split(":");
     const frequency = walk.frequency || ROUTINE_FREQUENCY.DAILY;
 
+    // A walk saved without a name (or with only spaces) still gets a readable reminder.
+    const walkName = String(walk.name ?? "").trim() || gt("walkRoutine.walkName", "Walk");
     const pushWalk = (scheduledTime, id) => {
       reminders.push({
         id,
         routineId: routine.id,
         petId: routine.petId,
         type: "walk",
-        title: walk.name,
+        title: walkName,
         description: gt("generatedUi.timeFor", "Time for {{name}}", {
-          name: walk.name.toLowerCase(),
+          name: walkName.toLowerCase(),
         }),
         scheduledAt: scheduledTime.toISOString(),
         nextTriggerAt: scheduledTime.toISOString(),
@@ -388,7 +390,7 @@ function generateWalkReminders(
         primaryAction,
         // Walk-specific data for countdown card and start walk flow
         relatedWalk: {
-          name: walk.name,
+          name: walkName,
           durationMinutes: walk.durationMinutes || 30,
           pace: walk.pace || "normal",
           notes: walk.notes || "",
