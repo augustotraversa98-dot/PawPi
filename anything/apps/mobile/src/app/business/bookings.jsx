@@ -109,7 +109,8 @@ function BookingCard({ booking, t, onConfirm, onDecline, onStartWalk, acting }) 
         <View style={{ flexDirection: "row", alignItems: "center", gap: 4, flexShrink: 1 }}>
           <User size={14} color={COLORS.mutedBrown} />
           <Text style={[TYPE.subhead, { color: COLORS.mutedBrown }]} numberOfLines={1}>
-            {booking.owner_name || ""}
+            {/* The API sends owner_name = NULLIF(BTRIM(full_name), ''): null for a blank name → the neutral word (R4-1-05). */}
+            {booking.owner_name || t("business.messages.customer")}
           </Text>
         </View>
       </View>
