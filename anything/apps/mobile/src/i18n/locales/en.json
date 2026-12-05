@@ -3094,7 +3094,10 @@
         "small": "Small",
         "medium": "Medium",
         "large": "Large"
-      }
+      },
+      "consistencyOptions": { "hard": "Hard", "normal": "Normal", "soft": "Soft", "liquid": "Liquid" },
+      "colorOptions": { "brown": "Brown", "yellow": "Yellow", "green": "Green", "black": "Black", "red": "Red", "other": "Other" },
+      "effortOptions": { "none": "None", "mild": "Mild", "strong": "Strong" }
     },
     "pee": {
       "title": "Log Pee",

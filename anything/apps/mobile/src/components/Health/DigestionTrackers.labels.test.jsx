@@ -1,4 +1,4 @@
-// QA night 2026-12-05 (Android, app in Spanish) N-46: the pee form's volume/colour chips and the vomit form's
+// QA night 2026-12-05 (Android, app in Spanish) N-46: the pee and poo forms's volume/colour chips and the vomit form's
 // appearance / relation to food / appetite / energy chips printed their stored English values
 // ("small", "red/pink", "refused food", "very low"). They now show words in the app's language; the stored
 // values (used by the warning rules and saved logs) are unchanged.
@@ -8,13 +8,18 @@ jest.mock("expo-image-picker", () => ({}));
 jest.mock("@/hooks/usePetProfile", () => ({ useCurrentPet: () => ({ data: { id: 1, name: "Mango" } }) }));
 jest.mock("@tanstack/react-query", () => ({ useQueryClient: () => ({ invalidateQueries: jest.fn() }) }));
 jest.mock("@/hooks/useHealthReinforcement", () => ({ invalidateHealthGraph: jest.fn() }));
-jest.mock("@/utils/useUpload", () => () => [jest.fn(), { loading: false }]);
+jest.mock("@/utils/useUpload", () => {
+  const hook = () => [jest.fn(), { loading: false }];
+  return { __esModule: true, default: hook, useUpload: hook };
+});
+jest.mock("@/hooks/useHealthTracking", () => ({ useLogPoo: () => ({ mutate: jest.fn(), mutateAsync: jest.fn(), isPending: false }) }));
 jest.mock("@/components/ui/PrivateImage", () => () => null);
 
 import React from "react";
 import { render, fireEvent } from "@testing-library/react-native";
 import PeeTrackerModal from "./Pee/PeeTrackerModal";
 import VomitTrackerModal from "./Vomit/VomitTrackerModal";
+import PooTrackerModal from "./Poo/PooTrackerModal";
 import { trackerOptionKey, trackerOptionLabel } from "@/utils/trackerOptionLabel";
 
 const { useTranslation } = require("react-i18next");
@@ -64,4 +69,13 @@ test("vomit header: the long title can shrink and wrap so the close button stays
   expect(style.flexShrink).toBe(1);
   expect(title.props.numberOfLines).toBe(2);
   expect(screen.getByLabelText("Cerrar")).toBeTruthy();
+});
+
+test("poo details: consistency, colour and effort chips are Spanish", () => {
+  const screen = render(<PooTrackerModal visible onClose={jest.fn()} />);
+  fireEvent.press(screen.getByText("Algo cambió"));
+  for (const label of ["Dura", "Blanda", "Líquida", "Marrón", "Amarilla", "Verde", "Negra", "Roja", "Ninguno", "Leve"]) {
+    expect(screen.getByText(label)).toBeTruthy();
+  }
+  expectAbsent(screen, ["hard", "soft", "liquid", "brown", "yellow", "green", "black", "red", "none", "mild", "strong"]);
 });

@@ -60,6 +60,7 @@ const SAME_ON_PURPOSE = {
   "trackers.pee.volumeOptions.normal": "same word (Normal)",
   "trackers.vomit.appetiteOptions.normal": "same word (Normal)",
   "trackers.vomit.energyOptions.normal": "same word (Normal)",
+  "trackers.poo.consistencyOptions.normal": "same word (Normal)",
   "health.feeding.finishedNo": "same word (No)",
   "health.feeding.no": "same word (No)",
   "trackers.shared.no": "same word (No)",
