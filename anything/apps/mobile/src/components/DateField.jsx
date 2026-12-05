@@ -40,6 +40,11 @@ const C = {
  * the picker is only ever handed a valid Date; a dismissed, empty, invalid or
  * epoch-timestamp pick is ignored and keeps the previous value; min/max are
  * normalised (valid + stable per day) before they reach the native picker.
+ *
+ * Language: the closed field always shows the value in the APP language (formatDisplayDate reads
+ * i18n). iOS gets `locale`. Android's native calendar dialog ignores `locale` and draws month / day
+ * names in the PHONE's language (platform limitation, device finding F-18); we can only set its
+ * buttons, so OK / Cancel are passed in the app language and brand coral.
  */
 export default function DateField({
   value,
@@ -110,6 +115,9 @@ export default function DateField({
       <Pressable
         testID={testID}
         onPress={() => setOpen(!isOpen)}
+        accessibilityRole="button"
+        accessibilityLabel={display || placeholder || t("leftoverUi.selectDate")}
+        accessibilityState={{ expanded: !!isOpen }}
         style={[
           {
             backgroundColor: C.card,
@@ -150,6 +158,9 @@ export default function DateField({
           maximumDate={maxDate}
           accentColor={accentColor}
           themeVariant="light"
+          // Android dialog buttons in the app language (its month names follow the phone; see above).
+          positiveButton={{ label: t("leftoverUi.pickerConfirm"), textColor: accentColor }}
+          negativeButton={{ label: t("common.cancel"), textColor: accentColor }}
         />
       )}
     </View>

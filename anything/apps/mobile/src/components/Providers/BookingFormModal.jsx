@@ -374,6 +374,8 @@ export default function BookingFormModal({
     <KeyboardSafeFormModal
       visible={visible}
       onClose={resetAndClose}
+      // Android Back / the X ask before dropping a picked date, slot or typed notes (F-17).
+      isDirty={!!(date || time || selectedSlot || notes.trim())}
       title={
         provider
           ? t("leftoverUi.booking.bookWith", { name: provider.name })

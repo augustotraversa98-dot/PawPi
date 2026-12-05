@@ -180,3 +180,15 @@ describe("every menu item opens its own screen", () => {
     expect(mockReplace).not.toHaveBeenCalled(); // no navigation other than the one push
   });
 });
+
+// Round-2 J a11y: the trigger, close X and every row are labelled buttons with >=44pt targets.
+test("menu trigger, close and rows are accessible buttons", () => {
+  const s = render(<OwnerMenu />);
+  const trigger = s.getByLabelText("Open menu");
+  expect(trigger.props.accessibilityRole).toBe("button");
+  fireEvent.press(trigger);
+  const close = s.getByTestId("owner-menu-close");
+  expect(close.props.accessibilityRole).toBe("button");
+  expect(close.props.hitSlop).toEqual({ top: 11, bottom: 11, left: 11, right: 11 });
+  expect(s.getByRole("button", { name: "Log out" })).toBeTruthy();
+});

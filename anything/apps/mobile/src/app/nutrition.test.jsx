@@ -12,7 +12,8 @@ let mockRecalls;
 let mockSave;
 let mockDismiss;
 
-jest.mock("expo-router", () => ({ useRouter: () => ({ back: jest.fn(), push: jest.fn() }) }));
+const mockRouter = { back: jest.fn(), push: jest.fn(), replace: jest.fn(), canGoBack: jest.fn(() => true) };
+jest.mock("expo-router", () => ({ useRouter: () => mockRouter }));
 jest.mock("lucide-react-native", () => new Proxy({}, { get: () => () => null }));
 jest.mock("react-native-safe-area-context", () => ({
   useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }),
@@ -70,4 +71,12 @@ it("renders a recall alert for the pet and dismisses it", () => {
   expect(getByTestId("recall-3")).toBeTruthy();
   fireEvent.press(getByTestId("recall-dismiss-3"));
   expect(mockDismiss.mutate).toHaveBeenCalledWith(3);
+});
+
+it("Back opened from a deep link (no history) goes to Health instead of dead-ending", () => {
+  mockRouter.canGoBack.mockReturnValueOnce(false);
+  const { getByLabelText } = render(<NutritionScreen />);
+  fireEvent.press(getByLabelText("common.back"));
+  expect(mockRouter.replace).toHaveBeenCalledWith("/(tabs)/health");
+  expect(mockRouter.back).not.toHaveBeenCalled();
 });

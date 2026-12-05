@@ -148,7 +148,10 @@ export default function WellnessLogModal({ visible, reminder, onClose, onSaved }
       visible={visible}
       animationType="slide"
       presentationStyle="pageSheet"
-      onRequestClose={onClose}
+      // Android back mid-save is ignored, like the disabled X (same as WeightModal, C-08).
+      onRequestClose={() => {
+        if (!isSaving) onClose?.();
+      }}
     >
       <View style={{ flex: 1 }}>
         <View style={{ flex: 1, backgroundColor: C.cream, paddingTop: insets.top }}>

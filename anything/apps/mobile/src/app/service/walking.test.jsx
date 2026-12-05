@@ -124,7 +124,7 @@ test("a live in_progress session surfaces a banner that opens the live watch", (
   fireEvent.press(getByText("Walk in progress"));
   expect(mockPush).toHaveBeenCalledWith({
     pathname: "/walk-live",
-    params: { sessionId: "77" },
+    params: { sessionId: "77", petId: "5" },
   });
 });
 
@@ -201,4 +201,22 @@ test("a live request shows a waiting-for-a-walker status card", () => {
   // Cancel wires to the cancel mutation.
   fireEvent.press(getByTestId("cancel-request-42"));
   expect(mockCancelAsync).toHaveBeenCalledWith({ requestId: 42 });
+});
+
+// Round 2 (area D): reading the location takes a moment before the request is pending; a second tap on Send in that
+// window sent the walk request twice.
+test("a double tap on Send (while the location is read) sends one request", async () => {
+  mockDiscover = {
+    data: [{ id: 1, slug: "paw-walks", name: "Paw Walks" }],
+    isLoading: false,
+    isError: false,
+    refetch: jest.fn(),
+  };
+  const { getByTestId } = render(<WalkingScreen />);
+  fireEvent.press(getByTestId("request-walk-1"));
+  fireEvent.press(getByTestId("request-submit"));
+  fireEvent.press(getByTestId("request-submit"));
+  await waitFor(() => expect(mockCreateAsync).toHaveBeenCalled());
+  await new Promise((r) => setTimeout(r, 0));
+  expect(mockCreateAsync).toHaveBeenCalledTimes(1);
 });

@@ -52,3 +52,31 @@ describe("openExternalUrl", () => {
     expect(spy).not.toHaveBeenCalled();
   });
 });
+
+describe("Instagram handles and failure feedback (round 2)", () => {
+  const { Alert } = require("react-native");
+  afterEach(() => jest.restoreAllMocks());
+
+  test("a bare handle without @ opens Instagram; a dotted value stays a website", () => {
+    expect(normalizeExternalUrl("pawshop_ba", { instagram: true })).toBe("https://www.instagram.com/pawshop_ba");
+    expect(normalizeExternalUrl("pawshop.com.ar", { instagram: true })).toBe("https://pawshop.com.ar");
+    expect(normalizeExternalUrl("pawshop")).toBe("https://pawshop");
+  });
+
+  test("a link that cannot open tells the person (never a silent dead chip)", async () => {
+    jest.spyOn(Linking, "openURL").mockRejectedValue(new Error("No Activity found"));
+    const alert = jest.spyOn(Alert, "alert").mockImplementation(() => {});
+    await expect(openExternalUrl("https://shop.example")).resolves.toBe(false);
+    expect(alert).toHaveBeenCalledTimes(1);
+    alert.mockClear();
+    await expect(openExternalUrl("javascript:alert(1)")).resolves.toBe(false);
+    expect(alert).toHaveBeenCalledTimes(1);
+  });
+
+  test("silent: true leaves the message to the caller", async () => {
+    jest.spyOn(Linking, "openURL").mockRejectedValue(new Error("x"));
+    const alert = jest.spyOn(Alert, "alert").mockImplementation(() => {});
+    await expect(openExternalUrl("https://shop.example", { silent: true })).resolves.toBe(false);
+    expect(alert).not.toHaveBeenCalled();
+  });
+});

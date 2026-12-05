@@ -300,7 +300,9 @@ describe("calendar event text", () => {
 
   it("formatFrequency is Spanish", () => {
     expect(formatFrequency({ frequency: ROUTINE_FREQUENCY.DAILY })).toBe("todos los días");
-    expect(formatFrequency({ frequency: ROUTINE_FREQUENCY.WEEKLY, days: [1, 3] })).toBe("cada Lun, Mié");
+    // Routine days are Monday = 0 (DayChips, reminderGenerator); [1, 3] used to be read as Sunday = 0.
+    expect(formatFrequency({ frequency: ROUTINE_FREQUENCY.WEEKLY, days: [0, 2] })).toBe("cada Lun, Mié");
+    expect(formatFrequency({ frequency: ROUTINE_FREQUENCY.WEEKLY, days: [1, 3] })).toBe("cada Mar, Jue");
     expect(formatFrequency({ frequency: ROUTINE_FREQUENCY.MONTHLY, preferredDay: 5 })).toBe("mensual, el día 5");
     expect(formatFrequency({})).toBe("una sola vez");
   });

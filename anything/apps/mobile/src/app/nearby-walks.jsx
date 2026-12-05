@@ -110,6 +110,12 @@ export default function NearbyWalksPage() {
     );
   };
 
+  // The message typed for one walk must not ride along with the next walk's request.
+  const closeJoinSheet = () => {
+    setSelectedWalk(null);
+    setJoinMessage("");
+  };
+
   const formatWalkDate = (isoString) => {
     const date = new Date(isoString);
     const today = new Date();
@@ -442,7 +448,9 @@ export default function NearbyWalksPage() {
                     <Text style={{ fontSize: 13, color: C.warmBrown }}>
                       {t("nearbyWalks.durationPace", {
                         mins: walk.duration_minutes || 30,
-                        pace: walk.pace || t("nearbyWalks.paceNormal", "Normal"),
+                        pace: walk.pace
+                          ? t(`walkFeedback.paceOpt.${walk.pace}`, { defaultValue: walk.pace })
+                          : t("nearbyWalks.paceNormal", "Normal"),
                       })}
                     </Text>
                   </View>
@@ -536,7 +544,7 @@ export default function NearbyWalksPage() {
         visible={!!selectedWalk}
         animationType="slide"
         presentationStyle="pageSheet"
-        onRequestClose={() => setSelectedWalk(null)}
+        onRequestClose={closeJoinSheet}
       >
         <View
           style={{
@@ -562,7 +570,7 @@ export default function NearbyWalksPage() {
               {t("nearbyWalks.requestToJoin", "Request to join")}
             </Text>
             <TouchableOpacity accessibilityLabel={t("common.close")} accessibilityRole="button" hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
-              onPress={() => setSelectedWalk(null)}
+              onPress={closeJoinSheet}
               style={{
                 width: 32,
                 height: 32,
@@ -620,9 +628,9 @@ export default function NearbyWalksPage() {
                     {"\n"}
                     {t("nearbyWalks.durationPace", {
                       mins: selectedWalk.duration_minutes || 30,
-                      pace:
-                        selectedWalk.pace ||
-                        t("nearbyWalks.paceNormal", "Normal"),
+                      pace: selectedWalk.pace
+                        ? t(`walkFeedback.paceOpt.${selectedWalk.pace}`, { defaultValue: selectedWalk.pace })
+                        : t("nearbyWalks.paceNormal", "Normal"),
                     })}
                     {"\n"}
                     {selectedWalk.meeting_area ||

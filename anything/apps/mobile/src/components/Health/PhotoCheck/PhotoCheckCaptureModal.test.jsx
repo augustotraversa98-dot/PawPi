@@ -9,6 +9,7 @@ import { render, fireEvent, waitFor } from "@testing-library/react-native";
 import { Alert } from "react-native";
 
 jest.mock("lucide-react-native", () => new Proxy({}, { get: () => () => null }));
+jest.mock("react-native-safe-area-context", () => ({ useSafeAreaInsets: () => ({ top: 24, bottom: 48, left: 0, right: 0 }) }));
 jest.mock("react-i18next", () => require("@/i18n/testMock").makeReactI18nextMock());
 
 // Gallery pick returns a local asset; permission granted.
@@ -20,7 +21,6 @@ jest.mock("expo-image-picker", () => ({
     canceled: false,
     assets: [{ uri: "file:///tmp/ears.jpg" }],
   })),
-  MediaTypeOptions: { Images: "Images" },
 }));
 
 // The private-upload hook — returns a KEY (A-04), the shape the modal stores in image_url.

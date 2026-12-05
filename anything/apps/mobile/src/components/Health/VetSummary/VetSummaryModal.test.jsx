@@ -107,3 +107,13 @@ test("typing never remounts a question field; Return moves on without closing th
   expect(getByTestId("question-2").props.blurOnSubmit).toBe(true);
   expect(() => fireEvent(getByTestId("question-0"), "submitEditing")).not.toThrow();
 });
+
+// Night run 2 (R2-E): the range chips announce which one is selected.
+test("range chips expose a button role and the selected state", () => {
+  const { getByTestId } = render(<VetSummaryModal visible onClose={jest.fn()} />);
+  expect(getByTestId("range-7days").props.accessibilityState).toMatchObject({ selected: true });
+  fireEvent.press(getByTestId("range-30days"));
+  expect(getByTestId("range-30days").props.accessibilityState).toMatchObject({ selected: true });
+  expect(getByTestId("range-7days").props.accessibilityState).toMatchObject({ selected: false });
+  expect(getByTestId("range-30days").props.accessibilityRole).toBe("button");
+});

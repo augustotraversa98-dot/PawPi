@@ -86,6 +86,9 @@ export function OwnerMenu() {
     <TouchableOpacity
       onPress={onPress}
       activeOpacity={0.9}
+      // Read as one button with its title (the decorative emoji is not announced).
+      accessibilityRole="button"
+      accessibilityLabel={title}
       style={{
         flexDirection: "row",
         alignItems: "center",
@@ -128,6 +131,9 @@ export function OwnerMenu() {
     <>
       <TouchableOpacity
         accessibilityLabel={t("ownerMenu.openMenu")}
+        accessibilityRole="button"
+        // 40pt circle + 2pt each side = a 44pt touch target.
+        hitSlop={{ top: 2, bottom: 2, left: 2, right: 2 }}
         onPress={() => setMenuVisible(true)}
         style={{
           width: 40,
@@ -151,6 +157,7 @@ export function OwnerMenu() {
           <TouchableOpacity
             style={{ flex: 1 }}
             activeOpacity={1}
+            accessible={false}
             onPress={() => setMenuVisible(false)}
           />
           <View
@@ -177,6 +184,10 @@ export function OwnerMenu() {
               </Text>
               <TouchableOpacity
                 accessibilityLabel={t("ownerMenu.closeMenu")}
+                accessibilityRole="button"
+                testID="owner-menu-close"
+                // 22pt icon: pad the target to 44pt.
+                hitSlop={{ top: 11, bottom: 11, left: 11, right: 11 }}
                 onPress={() => setMenuVisible(false)}
               >
                 <X size={22} color={C.mutedBrown} />

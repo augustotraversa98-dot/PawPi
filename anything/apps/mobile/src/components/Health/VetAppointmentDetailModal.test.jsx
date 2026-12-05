@@ -36,3 +36,45 @@ describe("VetAppointmentDetailModal — Mark completed", () => {
     expect(api.queryByText(/mark completed/i)).toBeNull();
   });
 });
+
+// Night run 2 (R2-E): deleting an appointment also removes its phone-calendar event and refreshes
+// the Vet Record summary; a null appointment does not break the hook order.
+describe("VetAppointmentDetailModal — delete + stability", () => {
+  const { Alert } = require("react-native");
+  const { fireEvent, waitFor } = require("@testing-library/react-native");
+  const mockCal = require("@/utils/calendarIntegration");
+  beforeEach(() => {
+    jest.spyOn(Alert, "alert").mockImplementation(() => {});
+    jest.spyOn(mockCal, "deleteVetAppointmentFromCalendar").mockResolvedValue({ success: true });
+    global.fetch = jest.fn(() => Promise.resolve({ ok: true, json: () => Promise.resolve({}) }));
+  });
+  afterEach(() => jest.restoreAllMocks());
+
+  test("delete removes the calendar event and invalidates the vet record summary", async () => {
+    const qc = new QueryClient();
+    const inv = jest.spyOn(qc, "invalidateQueries");
+    const api = render(
+      <QueryClientProvider client={qc}>
+        <VetAppointmentDetailModal visible onClose={jest.fn()} appointment={{ ...base, calendar_event_id: "ev-9" }} />
+      </QueryClientProvider>,
+    );
+    fireEvent.press(api.getByTestId("vet-appt-delete"));
+    const buttons = Alert.alert.mock.calls[0][2];
+    buttons.find((b) => b.style === "destructive").onPress();
+    await waitFor(() => expect(mockCal.deleteVetAppointmentFromCalendar).toHaveBeenCalledWith("ev-9"));
+    expect(global.fetch).toHaveBeenCalledWith("/api/vet-appointments?id=1", { method: "DELETE" });
+    expect(inv).toHaveBeenCalledWith({ queryKey: ["vet-record-summary"] });
+  });
+
+  test("going from no appointment to one while mounted does not crash", () => {
+    const qc = new QueryClient();
+    const ui = (a) => (
+      <QueryClientProvider client={qc}>
+        <VetAppointmentDetailModal visible onClose={jest.fn()} appointment={a} />
+      </QueryClientProvider>
+    );
+    const api = render(ui(null));
+    expect(() => api.rerender(ui(base))).not.toThrow();
+    expect(api.getByText("Checkup")).toBeTruthy();
+  });
+});

@@ -33,6 +33,10 @@ function BreedRow({ label, selected, onPress, testID }) {
     <PressableScale
       testID={testID}
       onPress={onPress}
+      // A single-choice list: screen readers announce "selected" (it was a plain unlabelled pressable).
+      accessibilityRole="radio"
+      accessibilityLabel={label}
+      accessibilityState={{ selected: !!selected, checked: !!selected }}
       style={{
         flexDirection: "row",
         alignItems: "center",

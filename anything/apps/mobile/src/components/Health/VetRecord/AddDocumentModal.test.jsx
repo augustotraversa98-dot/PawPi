@@ -6,7 +6,7 @@
 // who already allowed it; the "permission gate" block covers never asked / Not now / switched off.
 
 import React from "react";
-import { render, fireEvent, waitFor } from "@testing-library/react-native";
+import { render, fireEvent, waitFor, act } from "@testing-library/react-native";
 
 const mockUpload = jest.fn();
 const mockLaunch = jest.fn();
@@ -474,4 +474,22 @@ describe("discard guard", () => {
     buttons.find((b) => b.style === "destructive").onPress();
     expect(onClose).toHaveBeenCalled();
   });
+});
+
+// Night run 2 (R2-E): two taps on Save in the same frame upload the file once.
+test("a same-frame double tap on Save uploads once", async () => {
+  mockLaunch.mockResolvedValue({ canceled: false, assets: [{ uri: "file:///paper.jpg" }] });
+  mockUpload.mockReturnValue(new Promise(() => {}));
+  const utils = render(<AddDocumentModal visible petId={3} onClose={jest.fn()} onSaved={jest.fn()} />);
+  fireEvent.changeText(utils.getByPlaceholderText("e.g. Rabies certificate"), "Labwork");
+  await waitFor(() => fireEvent.press(utils.getByTestId("doc-choose-photo")));
+  await waitFor(() => expect(utils.getByText("Save document")).toBeTruthy());
+  const save = utils.UNSAFE_root.findAll(
+    (n) => n.props.testID === "doc-save" && typeof n.props.onPress === "function",
+  )[0];
+  await act(async () => {
+    save.props.onPress();
+    save.props.onPress();
+  });
+  expect(mockUpload).toHaveBeenCalledTimes(1);
 });

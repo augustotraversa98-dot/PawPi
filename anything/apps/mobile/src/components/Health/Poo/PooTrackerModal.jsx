@@ -24,6 +24,7 @@ import { useLogPoo } from "@/hooks/useHealthTracking";
 import { useUpload } from "@/utils/useUpload";
 import { useCurrentPet } from "@/hooks/usePetProfile";
 import { useTranslation } from "react-i18next";
+import { alertPermissionDenied } from "@/utils/permissionDeniedAlert";
 
 const C = {
   cream: COLORS.cream,
@@ -175,7 +176,7 @@ export default function PooTrackerModal({ visible, onClose }) {
   const handleTakePhoto = withFriendlyError(async () => {
     const permission = await ImagePicker.requestCameraPermissionsAsync();
     if (!permission.granted) {
-      alert(t("trackers.poo.cameraPermRequired"));
+      alertPermissionDenied(permission, { title: t("health.photoCheck.cameraPermissionTitle"), body: t("trackers.poo.cameraPermRequired"), cancelLabel: t("common.cancel"), settingsLabel: t("health.photoCheck.openSettings") });
       return;
     }
 
@@ -192,12 +193,12 @@ export default function PooTrackerModal({ visible, onClose }) {
   const handleChoosePhoto = withFriendlyError(async () => {
     const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
     if (!permission.granted) {
-      alert(t("trackers.poo.libraryPermRequired"));
+      alertPermissionDenied(permission, { title: t("health.photoCheck.libraryPermissionTitle"), body: t("trackers.poo.libraryPermRequired"), cancelLabel: t("common.cancel"), settingsLabel: t("health.photoCheck.openSettings") });
       return;
     }
 
     const result = await ImagePicker.launchImageLibraryAsync({
-      mediaTypes: ImagePicker.MediaTypeOptions.Images,
+      mediaTypes: ["images"],
       allowsEditing: true,
       quality: 0.8,
     });

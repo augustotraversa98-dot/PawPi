@@ -30,7 +30,8 @@ jest.mock("@/components/RefreshableScrollView", () => {
 });
 jest.mock("@/hooks/useProviders", () => ({
   useAdoptionFavorites: () => mockFavorites,
-  useFollowedProviders: () => ({ data: mockFollowed, isLoading: false }),
+  useFollowedProviders: () =>
+    mockFollowed && mockFollowed.__query ? mockFollowed.__query : { data: mockFollowed, isLoading: false },
 }));
 jest.mock("@/hooks/useWhoHasAccess", () => ({ useWhoHasAccess: () => mockAccess }));
 jest.mock("@/hooks/usePetProfile", () => ({ useCurrentPet: () => ({ data: { id: 1 } }) }));
@@ -131,5 +132,24 @@ describe("MyHubScreen (slimmed)", () => {
     const { getByText, queryByText } = render(<MyHubScreen />);
     expect(getByText("Couldn't load who has access.")).toBeTruthy();
     expect(queryByText("No one has access to your pets.")).toBeNull();
+  });
+});
+
+// Round-1 A-07: a slow or failed read must never claim "no saved listings" / "not following anyone".
+describe("MyHubScreen saved dogs / followed: loading and error states", () => {
+  it("shows no empty copy while the lists load", () => {
+    mockFavorites = { data: undefined, isLoading: true, isError: false, refetch: jest.fn() };
+    mockFollowed = { __query: { data: undefined, isLoading: true, isError: false } };
+    const { queryByText } = render(<MyHubScreen />);
+    expect(queryByText("No saved adoption listings.")).toBeNull();
+    expect(queryByText("You're not following any businesses yet.")).toBeNull();
+  });
+
+  it("shows a friendly load error (not the empty state) when the reads fail", () => {
+    mockFavorites = { data: undefined, isLoading: false, isError: true, refetch: jest.fn() };
+    mockFollowed = { __query: { data: undefined, isLoading: false, isError: true } };
+    const { getAllByText, queryByText } = render(<MyHubScreen />);
+    expect(getAllByText("Couldn't load this list. Pull down to try again.")).toHaveLength(2);
+    expect(queryByText("No saved adoption listings.")).toBeNull();
   });
 });

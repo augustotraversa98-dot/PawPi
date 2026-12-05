@@ -67,6 +67,10 @@ const capabilities = (t) => [
 // Where to finish setup. Provider management/publishing is web-primary for now, so
 // after creating the draft we point owners at the web dashboard. Prefer the public
 // app domain; fall back to the dev base URL.
+// Opens an external link; a phone with nothing to open it says so instead of an unhandled rejection.
+const openLink = (url, t) =>
+  Linking.openURL(url).catch(() => Alert.alert(t("vetBusinessAccess.linkOpenError")));
+
 const WEB_BASE = (
   process.env.EXPO_PUBLIC_APP_URL ||
   process.env.EXPO_PUBLIC_BASE_URL ||
@@ -186,7 +190,7 @@ function SignedOutGate({ signIn, signUp }) {
           <Text
             style={{ fontWeight: "800", color: COLORS.coral }}
             onPress={
-              TERMS_OF_SERVICE_URL ? () => Linking.openURL(TERMS_OF_SERVICE_URL) : undefined
+              TERMS_OF_SERVICE_URL ? () => openLink(TERMS_OF_SERVICE_URL, t) : undefined
             }
           >
             {t("vetBusinessAccess.termsOfService")}
@@ -195,7 +199,7 @@ function SignedOutGate({ signIn, signUp }) {
           <Text
             style={{ fontWeight: "800", color: COLORS.coral }}
             onPress={
-              PRIVACY_POLICY_URL ? () => Linking.openURL(PRIVACY_POLICY_URL) : undefined
+              PRIVACY_POLICY_URL ? () => openLink(PRIVACY_POLICY_URL, t) : undefined
             }
           >
             {t("vetBusinessAccess.privacyPolicy")}
@@ -876,7 +880,7 @@ function SuccessState({ heading, body, providerName }) {
       </Text>
 
       <TouchableOpacity
-        onPress={() => WEB_DASHBOARD_URL && Linking.openURL(withAppLanguage(WEB_DASHBOARD_URL))}
+        onPress={() => WEB_DASHBOARD_URL && openLink(withAppLanguage(WEB_DASHBOARD_URL), t)}
         disabled={!WEB_DASHBOARD_URL}
         style={{
           flexDirection: "row",

@@ -16,6 +16,7 @@ jest.mock("lucide-react-native", () =>
 
 // Locale is switchable so we can assert the same screen renders in EN and ES.
 const mockLocaleState = { locale: "en" };
+jest.mock("react-native-safe-area-context", () => ({ useSafeAreaInsets: () => ({ top: 24, bottom: 48, left: 0, right: 0 }) }));
 jest.mock("react-i18next", () => {
   const dicts = {
     en: require("@/i18n/locales/en.json"),
@@ -156,6 +157,16 @@ test("Bathroom & Digestion folds pee/poo/vomit behind one chooser", () => {
   // Chooser is shown; picking Pee opens the (already-persisting) pee modal.
   fireEvent.press(getByText("Pee"));
   expect(modalVisibility.pee).toBe(true);
+});
+
+test("Bathroom chooser sits above the Android nav bar and closes on a tap outside", () => {
+  const { getByText, getByTestId, queryByTestId } = render(<HealthTrack />);
+  fireEvent.press(getByText("Bathroom & Digestion"));
+  const { StyleSheet } = require("react-native");
+  // 48 = the bottom inset (3-button nav) added to the sheet's own padding.
+  expect(StyleSheet.flatten(getByTestId("bathroom-chooser-sheet").props.style).paddingBottom).toBeGreaterThanOrEqual(48);
+  fireEvent.press(getByTestId("bathroom-chooser-backdrop"));
+  expect(queryByTestId("bathroom-chooser-sheet")).toBeNull();
 });
 
 // Photo Check must PERSIST (was a silent data-loss dead-end): tapping the tile opens

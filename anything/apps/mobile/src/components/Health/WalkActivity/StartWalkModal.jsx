@@ -54,6 +54,9 @@ export default function StartWalkModal({
   // the running one.
   const walkedMsRef = useRef(0);
   const runningSinceRef = useRef(null);
+  // One finish per walk: a double tap on "Finish walk" used to hand the walk over twice (the walker's report was
+  // sent twice). Cleared when the sheet closes, or when an async onWalkComplete settles (a failed save can retry).
+  const finishingRef = useRef(false);
 
   const plannedMinutes = walk?.durationMinutes || 30;
   const scheduledDurationMinutes = plannedMinutes + extraMinutes;
@@ -87,6 +90,7 @@ export default function StartWalkModal({
     }
 
     if (!visible) {
+      finishingRef.current = false;
       if (intervalRef.current) {
         clearInterval(intervalRef.current);
       }
@@ -169,15 +173,48 @@ export default function StartWalkModal({
     setIsPaused(false);
   };
 
-  const handleFinishWalk = () => {
+  const completeWalk = () => {
+    if (finishingRef.current) return;
+    finishingRef.current = true;
     const actualDurationMinutes = Math.round(readClock() / 60);
-    onWalkComplete({
+    const result = onWalkComplete({
       walk,
       startTime: startTimeRef.current,
       durationMinutes: actualDurationMinutes,
       pace,
       notes: walkNotes,
     });
+    if (result && typeof result.then === "function") {
+      result.then(
+        () => {
+          finishingRef.current = false;
+        },
+        () => {
+          finishingRef.current = false;
+        },
+      );
+    }
+  };
+
+  const handleFinishWalk = () => {
+    if (finishingRef.current) return;
+    // Under 30 seconds rounds to 0 min: an accidental start, not a walk to log (it used to save an empty walk).
+    if (readClock() < 30) {
+      Alert.alert(
+        t("trackers.walk.start.tooShortTitle"),
+        t("trackers.walk.start.tooShortBody"),
+        [
+          { text: t("trackers.walk.start.keepWalking"), style: "cancel" },
+          {
+            text: t("trackers.walk.start.cancelWalk"),
+            style: "destructive",
+            onPress: () => onClose(),
+          },
+        ],
+      );
+      return;
+    }
+    completeWalk();
   };
 
   const handleClose = () => {
@@ -367,6 +404,7 @@ export default function StartWalkModal({
               {/* Pause/Resume Button */}
               {!isPaused && (
                 <TouchableOpacity
+                  accessibilityRole="button"
                   onPress={handlePause}
                   style={{
                     backgroundColor: C.sand,
@@ -396,6 +434,7 @@ export default function StartWalkModal({
 
               {isPaused && !showExtendOptions && (
                 <TouchableOpacity
+                  accessibilityRole="button"
                   onPress={handleResume}
                   style={{
                     backgroundColor: C.sage,
@@ -470,6 +509,7 @@ export default function StartWalkModal({
                 {[10, 15, 30].map((mins) => (
                   <TouchableOpacity
                     key={mins}
+                    accessibilityRole="button"
                     onPress={() => handleExtend(mins)}
                     style={{
                       backgroundColor: C.sage,
@@ -544,6 +584,8 @@ export default function StartWalkModal({
 
           {/* Finish Walk Button */}
           <TouchableOpacity
+            accessibilityRole="button"
+            testID="finish-walk"
             onPress={handleFinishWalk}
             style={{
               backgroundColor: C.coral,

@@ -100,3 +100,32 @@ test("the form scrolls in the shared KeyboardAwareScrollView, with the comment f
   expect(() => scroller.findByProps({ testID: "place-review-submit" })).toThrow();
   expect(getByTestId("place-review-submit")).toBeTruthy();
 });
+
+// F-17 discard guard (shared KeyboardSafeSheet isDirty): compared with what the sheet opened with.
+describe("discard guard", () => {
+  const { Alert, Modal } = require("react-native");
+  beforeEach(() => jest.spyOn(Alert, "alert").mockImplementation(() => {}));
+  afterEach(() => jest.restoreAllMocks());
+
+  test("reopening an existing review unchanged closes at once", () => {
+    const onClose = jest.fn();
+    const existing = { overall_rating: 4, pet_welcome_level: "very_welcoming", amenities: ["water_bowl"], comment: "Nice" };
+    const s = renderModal({ onClose, existing });
+    s.UNSAFE_getByType(Modal).props.onRequestClose();
+    expect(Alert.alert).not.toHaveBeenCalled();
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  test("a picked star asks before discarding (Back and X)", () => {
+    const onClose = jest.fn();
+    const s = renderModal({ onClose });
+    fireEvent.press(s.getByTestId("place-star-4"));
+    s.UNSAFE_getByType(Modal).props.onRequestClose();
+    expect(onClose).not.toHaveBeenCalled();
+    expect(Alert.alert.mock.calls.at(-1)[0]).toBe("Discard changes?");
+    Alert.alert.mock.calls.at(-1)[2][0].onPress();
+    fireEvent.press(s.getByTestId("place-review-close"));
+    Alert.alert.mock.calls.at(-1)[2].find((b) => b.style === "destructive").onPress();
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+});

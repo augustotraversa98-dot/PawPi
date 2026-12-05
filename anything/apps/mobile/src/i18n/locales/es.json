@@ -6,6 +6,7 @@
     "care": "Cuidado",
     "services": "Servicios",
     "storesVets": "Tiendas y Veterinarias",
+    "storesTab": "Tiendas",
     "more": "Más",
     "profile": "Perfil"
   },
@@ -148,7 +149,9 @@
   },
   "errorBoundary": {
     "title": "Algo salió mal",
-    "message": "Tuvimos un problema al cargar esta pantalla. Tu información está a salvo — probá de nuevo."
+    "message": "Tuvimos un problema al cargar esta pantalla. Tu información está a salvo — probá de nuevo.",
+    "goHome": "Ir al inicio",
+    "restart": "Reiniciar PawPi"
   },
   "settings": {
     "title": "Ajustes",
@@ -323,6 +326,7 @@
       "keepEditing": "Seguir editando",
       "openDocError": "No se pudo abrir el documento. Probá de nuevo.",
       "documentsLoadError": "No se pudieron cargar los documentos.",
+      "tabLoadError": "No se pudo cargar esta sección. Revisá tu conexión e intentá de nuevo.",
       "addedBy": "Agregado por {{name}} · {{role}} · {{date}}",
       "addedByNoDate": "Agregado por {{name}} · {{role}}",
       "addedByClinic": "Agregado por {{clinic}} · {{date}}",
@@ -780,6 +784,7 @@
       "thisMeal": "esta comida"
     },
     "vetAppt": {
+      "visitNotesLabel": "Notas de la visita",
       "timeSensitive": "URGENTE",
       "todayAt": "Hoy a las {{time}}",
       "tomorrowAt": "Mañana a las {{time}}",
@@ -2710,7 +2715,8 @@
     "searchPlaceholder": "Buscá por nombre o @usuario",
     "notesLabel": "Notas para los invitados (opcional)",
     "notesPlaceholder": "Traé agua, solo perros amigables...",
-    "createButton": "Crear paseo"
+    "createButton": "Crear paseo",
+    "pastTime": "Elegí un horario posterior a ahora."
   },
   "pets": {
     "myDogs": "Mis perros",
@@ -3146,7 +3152,9 @@
         "walkInProgressTitle": "Paseo en progreso",
         "walkInProgressBody": "¿Seguro que querés cancelar este paseo? Se perderá el progreso.",
         "keepWalking": "Seguir caminando",
-        "cancelWalk": "Cancelar paseo"
+        "cancelWalk": "Cancelar paseo",
+        "tooShortTitle": "El paseo recién empieza",
+        "tooShortBody": "El paseo todavía es demasiado corto para guardarlo. Seguí caminando o cancelalo."
       }
     },
     "weight": {
@@ -3372,6 +3380,7 @@
     "revoke": "Revocar"
   },
   "vetBusinessAccess": {
+    "linkOpenError": "No se pudo abrir el enlace. Probá de nuevo.",
     "capVet": "Clínica veterinaria",
     "capTelehealth": "Telemedicina (vet por video)",
     "capGroomer": "Peluquería canina",
@@ -3646,7 +3655,9 @@
     "walkDeleted": "Caminata eliminada",
     "couldNotDelete": "No se pudo eliminar. Probá de nuevo.",
     "couldNotDeleteRoutine": "No se pudo eliminar la rutina. Probá de nuevo.",
-    "walkName": "Caminata"
+    "walkName": "Caminata",
+    "morningWalk": "Caminata de la mañana",
+    "eveningWalk": "Caminata de la tarde"
   },
   "profileEdit": {
     "title": "Editar perfil",
@@ -3920,7 +3931,9 @@
     "remindersBlockedTitle": "Las notificaciones están desactivadas",
     "remindersBlockedBody": "Activá las notificaciones de PawPi en los ajustes del teléfono para recibir los recordatorios de tu mascota.",
     "openSettings": "Abrir ajustes",
-    "addedWalksBody": "Agregamos {{count}} bloques de paseo a tu calendario."
+    "addedWalksBody": "Agregamos {{count}} bloques de paseo a tu calendario.",
+    "calendarBlockedBody": "El acceso al calendario está desactivado para PawPi. Activalo en los ajustes del teléfono para agregar eventos.",
+    "alreadyAddedBody": "Estos bloques de paseo ya están en tu calendario."
   },
   "wellnessCheck": {
     "removeTitle": "¿Eliminar este chequeo?",
@@ -4467,7 +4480,14 @@
     "monitorHint": "Según tus registros, puede valer la pena monitorear si continúa.",
     "save": "Guardar paseo",
     "saving": "Guardando paseo...",
-    "saveError": "No se pudo guardar el paseo. Intentá de nuevo."
+    "saveError": "No se pudo guardar el paseo. Intentá de nuevo.",
+    "discardTitle": "¿Descartar este paseo?",
+    "discardBody": "No se guardará en el historial de paseos.",
+    "keepWalk": "Conservarlo",
+    "discardWalk": "Descartar paseo",
+    "noteNormalWalk": "Paseo normal",
+    "noteLimping": "Se observó cojera o rigidez",
+    "noteUnusual": "Se notó un comportamiento inusual"
   },
   "messagesScreen": {
     "all": "Todos",
@@ -4989,7 +5009,8 @@
       "startWalk": "Empezar paseo",
       "logManually": "Registrar a mano",
       "snooze": "Posponer",
-      "summary": "{{name}} · {{minutes}} min · {{pace}}"
+      "summary": "{{name}} · {{minutes}} min · {{pace}}",
+      "timeSensitive": "URGENTE"
     },
     "walkerLiveMap": {
       "start": "Inicio",
@@ -5205,6 +5226,7 @@
   "leftoverUi": {
     "hub": {
       "noAccess": "Nadie tiene acceso a tus mascotas.",
+      "listLoadError": "No se pudo cargar esta lista. Deslizá hacia abajo para reintentar.",
       "accessTo": "Acceso a {{name}}",
       "noSavedListings": "No hay publicaciones de adopción guardadas.",
       "dog": "Perro"
@@ -5239,6 +5261,12 @@
     },
     "selectDate": "Elegí una fecha",
     "selectTime": "Elegí una hora",
+    "pickerConfirm": "Aceptar",
+    "discardTitle": "¿Descartar cambios?",
+    "discardBody": "Lo que cargaste no se va a guardar.",
+    "discardConfirm": "Descartar",
+    "keepEditing": "Seguir editando",
+    "linkOpenError": "No pudimos abrir este enlace.",
     "myPup": "Mi perro",
     "myPupLower": "mi perro",
     "myDog": "Mi perro",

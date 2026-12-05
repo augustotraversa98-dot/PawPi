@@ -52,7 +52,6 @@ jest.mock("expo-image-picker", () => ({
   requestMediaLibraryPermissionsAsync: jest.fn(),
   launchCameraAsync: jest.fn(),
   launchImageLibraryAsync: jest.fn(),
-  MediaTypeOptions: { Images: "Images" },
 }));
 
 // Switchable locale — same shape as the HealthTrack suite — so the modal can be

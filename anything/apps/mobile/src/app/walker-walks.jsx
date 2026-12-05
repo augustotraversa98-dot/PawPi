@@ -29,6 +29,8 @@ import StartWalkModal from "@/components/Health/WalkActivity/StartWalkModal";
 import WalkerLiveMap from "@/components/Health/WalkActivity/WalkerLiveMap";
 import PickupScannerModal from "@/components/Providers/PickupScannerModal";
 import { friendlyErrorMessage } from "@/utils/appAlert";
+import { formatLocalDateTime } from "@/utils/localeDateTime";
+import { formatKmFromMetres } from "@/utils/distance";
 
 // WALKER workspace (ticket 2.7) — a provider's active walker-staff start, GPS-track, and
 // finish a booked walk. REUSES the existing walk-activity UI (StartWalkModal — the same
@@ -83,6 +85,13 @@ export default function WalkerWalksScreen() {
         setPermissionDenied(true);
         return;
       }
+      // Location services switched off (permission granted): the watch never delivers a point, so the walker saw
+      // "Waiting for GPS" forever. Show the "location is off — time still tracks" note instead.
+      const servicesOn = await Location.hasServicesEnabledAsync?.();
+      if (servicesOn === false) {
+        setPermissionDenied(true);
+        return;
+      }
       watchRef.current = await Location.watchPositionAsync(
         {
           accuracy: Location.Accuracy.Balanced,
@@ -106,6 +115,7 @@ export default function WalkerWalksScreen() {
       );
     } catch (e) {
       console.error("[walker-walks] location watch failed:", e?.message);
+      setPermissionDenied(true);
     }
   };
 
@@ -180,10 +190,10 @@ export default function WalkerWalksScreen() {
     }
   };
 
+  // The walk stays open (timer + GPS) until the report is stored: a failed finish used to close it, so the
+  // walker could not send it again and the session stayed "in progress" for the owner.
   const handleComplete = async (walkData) => {
-    stopTracking();
     const a = active;
-    setActive(null);
     if (!a) return;
     try {
       await finish.mutateAsync({
@@ -192,6 +202,8 @@ export default function WalkerWalksScreen() {
         duration_s: (walkData?.durationMinutes ?? 0) * 60,
         notes: walkData?.notes || null,
       });
+      stopTracking();
+      setActive(null);
       Alert.alert(
         t("walkerWalks.finishedTitle"),
         t("walkerWalks.finishedBody"),
@@ -517,7 +529,15 @@ function BookingCard({ booking, onStart, busy, t }) {
 function RequestCard({ request, onAccept, busy, t }) {
   const scheduled = request.when_type === "scheduled" && request.scheduled_at;
   const whenLabel = scheduled
-    ? String(request.scheduled_at).slice(0, 16).replace("T", " ")
+    ? // Local time in the app language (the raw ISO slice showed UTC: 3 h off in Buenos Aires).
+      formatLocalDateTime(request.scheduled_at, {
+        weekday: "short",
+        day: "numeric",
+        month: "short",
+        year: undefined,
+        hour: "numeric",
+        minute: "2-digit",
+      })
     : t("walkRequests.now", "Now");
   return (
     <View
@@ -548,7 +568,7 @@ function RequestCard({ request, onAccept, busy, t }) {
               {request.owner_name ? `${request.owner_name} · ` : ""}
               {whenLabel}
               {request.distance_km != null
-                ? ` · ${Math.round(request.distance_km * 10) / 10} km`
+                ? ` · ${formatKmFromMetres(Number(request.distance_km) * 1000)}`
                 : ""}
             </Text>
           </View>

@@ -7,6 +7,7 @@ import { getTimeDisplay } from "@/data/remindersData";
 import { formatScheduledTime } from "@/utils/scheduledTimeFormat";
 import { useCurrentPet } from "@/hooks/usePetProfile";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { invalidateHealthGraph } from "@/hooks/useHealthReinforcement";
 import { buildQuickFoodLogPayload } from "@/utils/reminderLogFlow";
 import FeedingIssueModal from "./FeedingIssueModal";
 
@@ -65,6 +66,10 @@ export default function FeedingCountdownCard({
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["health", "food-logs"] });
       queryClient.invalidateQueries({ queryKey: ["health", "timeline"] });
+      // A food log fills the Care Ring's Care segment — refresh it live.
+      invalidateHealthGraph(queryClient, currentPet?.id);
+      // The log is already saved: onComplete only completes this instance (it must not
+      // re-route through the "how did it go?" choice, which would offer to log it again).
       onComplete(reminder);
       Alert.alert(`✅ ${t("health.feeding.loggedTitle")}`, t("health.feeding.loggedBody", { title: reminder.title }));
     },

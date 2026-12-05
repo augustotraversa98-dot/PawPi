@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useRef, useState } from "react";
 import { COLORS } from "@/constants/theme";
 import {
   View,
@@ -13,6 +13,7 @@ import { X, Check, AlertCircle, AlertTriangle } from "lucide-react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useCurrentPet } from "@/hooks/usePetProfile";
 import { useQueryClient } from "@tanstack/react-query";
+import { invalidateHealthGraph } from "@/hooks/useHealthReinforcement";
 import { useTranslation } from "react-i18next";
 
 const C = {
@@ -38,6 +39,8 @@ export default function PeeTrackerModal({ visible, onClose }) {
   const [showWarning, setShowWarning] = useState(false);
   const [warningIsUrgent, setWarningIsUrgent] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
+  // Synchronous guard: a second tap in the same frame must not POST a duplicate log.
+  const savingRef = useRef(false);
 
   // Form state
   const [volume, setVolume] = useState("normal");
@@ -66,6 +69,7 @@ export default function PeeTrackerModal({ visible, onClose }) {
   };
 
   const savePeeLog = async (logData) => {
+    if (savingRef.current) return false;
     if (!currentPet?.id) {
       console.error("[PeeTracker] No current pet found");
       alert(t("trackers.pee.couldNotSaveNoPet"));
@@ -73,6 +77,7 @@ export default function PeeTrackerModal({ visible, onClose }) {
     }
 
     try {
+      savingRef.current = true;
       setIsSaving(true);
 
       console.log("[PeeTracker] Saving pee log:", {
@@ -110,6 +115,7 @@ export default function PeeTrackerModal({ visible, onClose }) {
       // Refetch timeline and pee logs
       await queryClient.invalidateQueries({ queryKey: ["health", "timeline"] });
       await queryClient.invalidateQueries({ queryKey: ["health", "pee-logs"] });
+      invalidateHealthGraph(queryClient, currentPet.id);
 
       return true;
     } catch (error) {
@@ -117,6 +123,7 @@ export default function PeeTrackerModal({ visible, onClose }) {
       alert(t("trackers.pee.couldNotSave"));
       return false;
     } finally {
+      savingRef.current = false;
       setIsSaving(false);
     }
   };
@@ -415,6 +422,7 @@ export default function PeeTrackerModal({ visible, onClose }) {
 
                 <TouchableOpacity
                   onPress={handleQuickLog}
+                  disabled={isSaving}
                   style={{
                     backgroundColor: C.sage,
                     borderRadius: 18,
@@ -920,6 +928,7 @@ export default function PeeTrackerModal({ visible, onClose }) {
                 {/* Submit */}
                 <TouchableOpacity
                   onPress={handleDetailedSubmit}
+                  disabled={isSaving}
                   style={{
                     backgroundColor: C.coral,
                     borderRadius: 16,
