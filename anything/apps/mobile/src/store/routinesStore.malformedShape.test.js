@@ -61,3 +61,30 @@ test("a wellness row with an object schedule loads as an empty list; the walk ro
   expect(reminders.some((r) => String(r.routineId) === "38")).toBe(true);
   expect(global.fetch.mock.calls.every(([, opts]) => !opts || !opts.method || opts.method === "GET")).toBe(true);
 });
+
+test("RISKY guard: a routine the generator throws on is skipped; the others still get their reminders", async () => {
+  jest.spyOn(console, "log").mockImplementation(() => {});
+  const warn = jest.spyOn(console, "warn").mockImplementation(() => {});
+  useRemindersStore.setState({ reminders: [] });
+  // A walk item whose time is a number (`.split` is not a function) used to fail the whole load.
+  const broken = row({
+    id: 40,
+    routine_type: "walk",
+    walk_schedule: [{ id: "w9", name: "Bad", time: 800, frequency: "daily", reminderEnabled: true }],
+  });
+  const feeding = row({
+    id: 41,
+    routine_type: "feeding",
+    feeding_schedule: [{ id: "m1", name: "Breakfast", time: "07:30", frequency: "daily", reminderEnabled: true }],
+  });
+  const body = { routines: [broken, feeding] };
+  global.fetch = jest.fn(async () => ({ ok: true, json: async () => body }));
+
+  const result = await useRoutinesStore.getState().loadRoutines(8);
+
+  expect(useRoutinesStore.getState().error).toBeNull();
+  expect(result).toHaveLength(2);
+  const reminders = useRemindersStore.getState().reminders;
+  expect(reminders.some((r) => String(r.routineId) === "41")).toBe(true);
+  warn.mockRestore();
+});
