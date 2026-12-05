@@ -157,7 +157,11 @@ function EventsContent() {
       {
         text: t("events.cancelEvent"),
         style: "destructive",
-        onPress: () => cancel.mutate(e.id),
+        onPress: () =>
+          cancel.mutate(e.id, {
+            // useCancelEvent has no error handler: a failed cancel used to do nothing at all.
+            onError: (err) => Alert.alert(t("events.couldNotCancel"), friendlyErrorMessage(err)),
+          }),
       },
     ]);
   };

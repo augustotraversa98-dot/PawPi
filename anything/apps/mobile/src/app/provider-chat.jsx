@@ -6,10 +6,9 @@ import {
   Text,
   ScrollView,
   TextInput,
-  KeyboardAvoidingView,
-  Platform,
   ActivityIndicator,
 } from "react-native";
+import KeyboardAvoidingAnimatedView from "@/components/KeyboardAvoidingAnimatedView";
 import { Image } from "expo-image";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { ArrowLeft, Send, ImageIcon } from "lucide-react-native";
@@ -114,9 +113,12 @@ export default function ProviderChatScreen() {
   });
 
   return (
-    <KeyboardAvoidingView
+    // No `behavior` on Android left the composer under the soft keyboard (edge-to-edge: the
+    // window is not resized for it). Same keyboard-aware wrapper as the forum reply box (#945).
+    <KeyboardAvoidingAnimatedView
+      testID="provider-chat-root"
       style={{ flex: 1, backgroundColor: COLORS.cream }}
-      behavior={Platform.OS === "ios" ? "padding" : undefined}
+      behavior="padding"
     >
       <GlassSurface
         intensity={BLUR.thick}
@@ -292,6 +294,6 @@ export default function ProviderChatScreen() {
           )}
         </PressableScale>
       </GlassSurface>
-    </KeyboardAvoidingView>
+    </KeyboardAvoidingAnimatedView>
   );
 }

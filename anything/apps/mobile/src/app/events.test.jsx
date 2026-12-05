@@ -237,3 +237,18 @@ describe.each(["ios", "android"])("Events without a location (%s)", (os) => {
     expect(mockReqPerm).toHaveBeenCalledTimes(1);
   });
 });
+
+// Android pass F (2026-12): useCancelEvent has no error handler, so a failed cancel did nothing.
+it("a failed host cancel shows a translated error instead of failing silently", async () => {
+  const { Alert } = require("react-native");
+  mockEvents = { data: [{ ...EVENT, is_host: true }], isLoading: false };
+  const alertSpy = jest.spyOn(Alert, "alert").mockImplementation(() => {});
+  const { findByTestId } = render(<EventsScreen />);
+  fireEvent.press(await findByTestId("event-cancel-9"));
+  const buttons = alertSpy.mock.calls[0][2];
+  buttons.find((b) => b.style === "destructive").onPress();
+  expect(mockCancel.mutate).toHaveBeenCalledWith(9, expect.objectContaining({ onError: expect.any(Function) }));
+  mockCancel.mutate.mock.calls[0][1].onError(new Error("Failed to cancel event"));
+  expect(alertSpy.mock.calls.map((c) => c[0])).toContain("Couldn't cancel the event");
+  alertSpy.mockRestore();
+});
