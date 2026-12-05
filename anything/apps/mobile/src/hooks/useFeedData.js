@@ -26,6 +26,8 @@ export function useFeedData() {
   // ["pets"] query with useCurrentPet, so no extra fetch.
   const { data: allPets } = usePetProfile();
   const [upload, { loading: uploading }] = useUpload();
+  // Which kind of media is uploading, so the Feed's banner can say "video" vs "photo" (R2-B-23).
+  const [uploadingMediaType, setUploadingMediaType] = useState("image");
 
   // The set of pet ids the current user owns, as STRINGS for a type-safe compare
   // against post.pet_id (DB ints can arrive as number or string across payloads).
@@ -139,6 +141,7 @@ export function useFeedData() {
     async ({ uri, caption, mediaType = "image" }) => {
       if (postingRef.current) return;
       const isVideo = mediaType === "video";
+      setUploadingMediaType(isVideo ? "video" : "image");
       console.log("[useFeedData] ========================================");
       console.log("[useFeedData] Starting handlePost");
       console.log("[useFeedData] Media URI:", uri);
@@ -353,6 +356,7 @@ export function useFeedData() {
     // `feedUnlocked`, and a resolved "locked" answer is false here, so the locked Feed shows as before.
     lockResolving: !feedUnlocked && (loadingDailyUpdate || loadingOwnerPosted),
     uploading,
+    uploadingVideo: uploadingMediaType === "video",
     hasPet, // Add hasPet flag
   };
 }

@@ -31,6 +31,7 @@ import {
 } from "@/hooks/useTransport";
 import {
   addTransportToCalendar,
+  alertCalendarPermissionNeeded,
   removeSurfaceEventFromCalendar,
 } from "@/utils/calendarIntegration";
 import { friendlyErrorMessage } from "@/utils/appAlert";
@@ -195,7 +196,9 @@ export default function TransportScreen() {
         trip.provider_name || "",
       );
     } else if (result.error === "permission_denied") {
-      Alert.alert(tr("calendar.permissionTitle"), tr("calendar.permissionBody"));
+      // Refused for good → offer the phone's settings instead of a dead end (R2-F-14).
+      if (result.blocked) alertCalendarPermissionNeeded("blocked");
+      else Alert.alert(tr("calendar.permissionTitle"), tr("calendar.permissionBody"));
     } else {
       Alert.alert(tr("calendar.permissionTitle"), tr("calendar.couldNotAdd"));
     }

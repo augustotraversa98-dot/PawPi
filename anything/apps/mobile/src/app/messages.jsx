@@ -36,10 +36,11 @@ const formatMessageTime = (timestamp, t) => {
   const diffDays = localCalendarDaysAgo(then, now); // calendar days past the first 24 h
   // Under a minute (or a server clock a little ahead of the phone) is "now", never "0m" / "-2m".
   if (diffMins < 1) return t("notifications.justNow");
-  if (diffMins < 60) return `${diffMins}m`;
-  if (diffHours < 24) return `${diffHours}h`;
+  // Units come from the catalog ("5m" / "hace 5 min"), not hardcoded English letters (R2-J-14).
+  if (diffMins < 60) return t("feed.minutesShort", { count: diffMins });
+  if (diffHours < 24) return t("feed.hoursShort", { count: diffHours });
   if (diffDays === 1) return t("notifications.yesterday");
-  if (diffDays < 7) return `${diffDays}d`;
+  if (diffDays < 7) return t("feed.daysShort", { count: diffDays });
   return formatLocalDate(then, { day: "numeric", month: "numeric", year: "numeric" });
 };
 

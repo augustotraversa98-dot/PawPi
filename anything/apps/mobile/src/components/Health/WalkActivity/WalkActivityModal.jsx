@@ -13,6 +13,7 @@ import KeyboardAwareScrollView from "@/components/KeyboardAwareScrollView";
 import { X, Check, Play, Edit3, Users, AlertCircle } from "lucide-react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useLogWalk } from "@/hooks/useHealthTracking";
+import useDiscardGuard from "@/hooks/useDiscardGuard";
 import WalkTrackingSettings from "./WalkTrackingSettings";
 import StartWalkModal from "./StartWalkModal";
 import PostWalkFeedbackModal from "./PostWalkFeedbackModal";
@@ -136,10 +137,29 @@ export default function WalkActivityModal({
     }
   };
 
-  const handleClose = () => {
+  const closeAndReset = () => {
     resetForm();
     onClose();
   };
+  // Android Back / X on a filled manual walk log asks before throwing it away (R2-D-22), like the other
+  // health logs. Untouched form, the quick-choice step or the "logged" confirmation close at once; Back
+  // mid-save is ignored.
+  const handleClose = useDiscardGuard({
+    isDirty: () =>
+      !showConfirmation &&
+      step === "walkLog" &&
+      (duration !== "20" ||
+        distance !== decimalToInput(1) ||
+        pace !== "normal" ||
+        energyAfter !== "normal" ||
+        pottyPoo !== 0 ||
+        pottyPee !== 0 ||
+        route.trim() !== "" ||
+        location.trim() !== "" ||
+        walkNotes.trim() !== ""),
+    onClose: closeAndReset,
+    busy: !!logWalkMutation.isPending,
+  });
 
   return (
     <Modal

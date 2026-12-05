@@ -736,7 +736,8 @@ function ItemFormModal({ visible, item, onCancel, onSave }) {
       Alert.alert(t("medicalCare.nameRequiredTitle"), t("medicalCare.nameRequiredBody"));
       return;
     }
-    onSave(draft);
+    // Saved without the surrounding spaces typed around the name (R5-1-12).
+    onSave({ ...draft, name: draft.name.trim() });
   };
 
   return (

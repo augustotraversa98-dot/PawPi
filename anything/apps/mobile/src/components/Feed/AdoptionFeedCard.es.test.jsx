@@ -26,3 +26,12 @@ test("an unknown stored value falls back to itself instead of a raw key", () => 
   );
   expect(getByText(/giant/)).toBeTruthy();
 });
+
+// R2-G-25 (night 7): age read "2y 3m" (English shorthand) in Spanish too.
+test("age reads in Spanish with plurals", () => {
+  const { getByText, queryByText } = render(
+    <AdoptionFeedCard listing={{ id: 3, name: "Rex", age_years: 2, age_months: 1, photo_urls: [] }} onPress={jest.fn()} />,
+  );
+  expect(getByText(/2 años 1 mes/)).toBeTruthy();
+  expect(queryByText(/2y|1m\b/)).toBeNull();
+});

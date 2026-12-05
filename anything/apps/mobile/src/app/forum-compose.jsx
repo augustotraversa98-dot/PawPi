@@ -38,7 +38,9 @@ export default function ForumComposeScreen() {
 
   const canSubmit = title.trim().length > 0 && !createThread.isPending;
   // Android Back / swipe / the back arrow on a half-written post asks before throwing it away.
-  const { allowLeave } = useRouteDiscardGuard(Boolean(title.trim() || body.trim()), t);
+  const { allowLeave } = useRouteDiscardGuard(Boolean(title.trim() || body.trim()), t, {
+    busy: createThread.isPending,
+  });
 
   const handleSubmit = () => {
     if (!canSubmit) return;

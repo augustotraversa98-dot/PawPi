@@ -63,3 +63,13 @@ describe("WalkPackagesSection", () => {
     expect(withBal.getByTestId("walk-show-pickup-qr")).toBeTruthy();
   });
 });
+
+// R2-D-24 (night 7): the "Show QR" pill was ~30dp tall; with its hitSlop the target reaches 44dp.
+it("Show QR pill has a 44dp touch target", () => {
+  const { StyleSheet } = require("react-native");
+  const s = render(<WalkPackagesSection packages={PACKS} remaining={3} onBuy={jest.fn()} onShowQR={jest.fn()} />);
+  const pill = s.getByTestId("walk-show-pickup-qr");
+  const minHeight = StyleSheet.flatten(pill.props.style)?.minHeight ?? 0;
+  const slop = pill.props.hitSlop || {};
+  expect(minHeight + (slop.top || 0) + (slop.bottom || 0)).toBeGreaterThanOrEqual(44);
+});

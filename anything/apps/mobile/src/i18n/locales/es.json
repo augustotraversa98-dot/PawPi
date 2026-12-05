@@ -378,6 +378,7 @@
         "cameraPermissionTitle": "Se necesita acceso a la cámara",
         "cameraPermissionBody": "Permití el acceso a la cámara para sacar una foto del documento.",
         "errorBody": "No se pudo guardar el documento.",
+        "fileTooLarge": "Ese archivo pesa más de 25 MB. Elegí uno más chico o sacale una foto.",
         "aiReadNote": "Solo si vos lo permitís, PawPi envía tu documento guardado a Anthropic (Claude) para sugerir registros que podés revisar antes de agregar. Mirá nuestra",
         "privacyLink": "Política de Privacidad",
         "reading": "Leyendo tu documento…",
@@ -1478,7 +1479,10 @@
     "permissionTitle": "Acceso al calendario",
     "permissionBody": "Se necesita acceso al calendario para añadir esto. Es opcional: tu reserva se guarda igual.",
     "couldNotAdd": "No se pudo añadir al calendario, pero se guardó igual.",
-    "rsvpFirst": "Confirmá \"voy\" para agregar este evento a tu calendario"
+    "rsvpFirst": "Confirmá \"voy\" para agregar este evento a tu calendario",
+    "permissionBodyEvent": "Se necesita acceso al calendario para añadir esto. Es opcional: tu asistencia se guarda igual.",
+    "couldNotAddEvent": "No se pudo añadir al calendario, pero tu asistencia se guardó igual.",
+    "linkNotSaved": "Ya está en tu calendario, pero PawPi no pudo guardar el enlace, así que si lo añadís de nuevo puede quedar duplicado."
   },
   "booking": {
     "discardTitle": "¿Descartar los cambios?",
@@ -2673,6 +2677,7 @@
     "emptyBody": "Sé el primero en compartir el momento de hoy.",
     "loadingPosts": "Cargando posts…",
     "uploadingPhoto": "Subiendo foto…",
+    "uploadingVideo": "Subiendo video…",
     "photoA11y": "Foto de {{name}}",
     "photoA11yGeneric": "Foto",
     "pawPhotoAction": "Dar una patita",

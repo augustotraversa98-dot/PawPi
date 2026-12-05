@@ -152,6 +152,20 @@ describe.each(["en", "es"])("%s", (lang) => {
     expect(Alert.alert.mock.calls[0][0]).toBe(catalog.leftoverUi.discardTitle);
   });
 
+  test("R7-2-03 Wellness check: Back with the check-type picker open closes only the picker", () => {
+    const onClose = jest.fn();
+    const api = render(<WellnessCheckRoutineModal visible onClose={onClose} onSave={jest.fn()} editingRoutine={WELLNESS} />);
+    const pickerHint = catalog.routinesUi.wellnessCheck.chooseWhatYouWantTo;
+    fireEvent.press(api.getByText(catalog.routinesUi.wellnessCheck.addCheckItem));
+    expect(api.getByText(pickerHint)).toBeTruthy();
+    back(api);
+    expect(api.queryByText(pickerHint)).toBeNull();
+    expect(onClose).not.toHaveBeenCalled();
+    expect(Alert.alert).not.toHaveBeenCalled();
+    back(api); // untouched form: the next Back closes the sheet
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
   test("Vet appointments: a half-filled new appointment asks on Back; Done goes through the guard", () => {
     const onClose = jest.fn();
     const api = render(<VetAppointmentRoutineModal visible onClose={onClose} onSave={jest.fn()} />);

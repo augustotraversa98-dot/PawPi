@@ -378,6 +378,7 @@
         "cameraPermissionTitle": "Camera access needed",
         "cameraPermissionBody": "Allow camera access to take a photo of the document.",
         "errorBody": "Could not save the document.",
+        "fileTooLarge": "That file is over 25 MB. Choose a smaller one or take a photo of it.",
         "aiReadNote": "Only if you allow it, PawPi sends your saved document to Anthropic (Claude) to suggest records you can review before adding. See our",
         "privacyLink": "Privacy Policy",
         "reading": "Reading your document…",
@@ -1478,7 +1479,10 @@
     "permissionTitle": "Calendar access",
     "permissionBody": "Calendar access is needed to add this. It's optional — your booking is still saved.",
     "couldNotAdd": "Couldn't add to calendar, but it's still saved.",
-    "rsvpFirst": "RSVP \"going\" to add this event to your calendar"
+    "rsvpFirst": "RSVP \"going\" to add this event to your calendar",
+    "permissionBodyEvent": "Calendar access is needed to add this. It's optional — your RSVP is still saved.",
+    "couldNotAddEvent": "Couldn't add to calendar, but your RSVP is still saved.",
+    "linkNotSaved": "It's in your calendar, but PawPi couldn't save the link, so adding it again may create a copy."
   },
   "booking": {
     "discardTitle": "Discard changes?",
@@ -2673,6 +2677,7 @@
     "emptyBody": "Be the first to share today's moment.",
     "loadingPosts": "Loading posts…",
     "uploadingPhoto": "Uploading photo…",
+    "uploadingVideo": "Uploading video…",
     "photoA11y": "Photo of {{name}}",
     "photoA11yGeneric": "Photo",
     "pawPhotoAction": "Give a paw",

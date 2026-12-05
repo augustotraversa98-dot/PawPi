@@ -66,13 +66,19 @@ export default function StorefrontCatalog({ shop, petId, onClose }) {
     setDetailId(null);
     onClose();
   };
+  // Android Back: an open product detail goes back to the product list first (like the header's back
+  // arrow); only Back on the list closes the shop. Before, Back on a product closed the whole shop.
+  const handleBack = () => {
+    if (detailProduct) setDetailId(null);
+    else closeAll();
+  };
 
   return (
     <Modal
       visible={!!shop}
       animationType="slide"
       presentationStyle="pageSheet"
-      onRequestClose={closeAll}
+      onRequestClose={handleBack}
     >
       <View style={{ flex: 1, backgroundColor: COLORS.cream }}>
         <GlassSurface

@@ -446,6 +446,12 @@ export default function WellnessCheckRoutineModal({
     <KeyboardSafeSheet
       visible={visible}
       onRequestClose={onClose}
+      // Android Back with the type picker open closes the picker, not the whole form (R7-2-03).
+      onBackPress={() => {
+        if (!showTypePicker) return false;
+        setShowTypePicker(false);
+        return true;
+      }}
       isDirty={isDirty}
       variant="screen"
       backgroundColor={C.cream}

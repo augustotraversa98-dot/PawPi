@@ -39,13 +39,15 @@ jest.mock("./Medication/MedicationModal", () => ({ __esModule: true, default: ()
 jest.mock("./VetRecord/AddDocumentModal", () => ({ AddDocumentModal: () => null }));
 jest.mock("./VetShare/ShareWithVetSheet", () => ({ __esModule: true, default: () => null }));
 jest.mock("@/hooks/usePetVaccinations", () => ({
-  usePetVaccinations: () => ({ data: [], isLoading: false, error: null }),
+  usePetVaccinations: () => ({ data: [], isLoading: false, error: null, refetch: mockRefetch, ...mockVaccState }),
 }));
+let mockVaccState = {};
 
 beforeEach(() => {
   mockLangRef.current = "en";
   mockRefetch.mockClear();
   mockQueryState = {};
+  mockVaccState = {};
   mockQueryData = {
     "vet-record-summary": {},
     "pet-medical-profile": {},
@@ -102,4 +104,19 @@ describe.each(TABS)("%s tab", (tab, keys, emptyTitle) => {
     fireEvent.press(s.getByTestId(`${tab}-error-retry`));
     expect(mockRefetch).toHaveBeenCalled();
   });
+});
+
+// R2-E-14 (night 7): the Vaccines tab's failed load said only "Pull to refresh"; it now has the same
+// error + Retry as the other tabs. EN + ES.
+test.each([
+  ["en", "Couldn't load this section. Check your connection and try again."],
+  ["es", "No se pudo cargar esta sección. Revisá tu conexión e intentá de nuevo."],
+])("vaccines: a failed load (%s) shows an error with Retry", (lang, msg) => {
+  mockLangRef.current = lang;
+  mockVaccState = { error: new Error("Network request failed") };
+  const s = render(<HealthVetRecord />);
+  openTab(s, "vaccines");
+  expect(s.getByText(msg)).toBeTruthy();
+  fireEvent.press(s.getByTestId("vaccines-error-retry"));
+  expect(mockRefetch).toHaveBeenCalled();
 });

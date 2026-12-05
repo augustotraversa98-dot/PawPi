@@ -22,7 +22,9 @@ jest.mock("react-i18next", () => require("@/i18n/testMock").makeReactI18nextMock
 jest.mock("@/utils/calendarIntegration", () => ({
   addTransportToCalendar: (...a) => mockAddTransportToCalendar(...a),
   removeSurfaceEventFromCalendar: (...a) => mockRemoveSurfaceEvent(...a),
+  alertCalendarPermissionNeeded: (...a) => mockAlertCalendarNeeded(...a),
 }));
+const mockAlertCalendarNeeded = jest.fn();
 jest.mock("react-native-safe-area-context", () => ({
   useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }),
 }));
@@ -281,4 +283,22 @@ test("a trip with no scheduled time renders no empty date line", () => {
   ];
   const { queryByTestId } = render(<TransportScreen />);
   expect(queryByTestId("trip-when-7")).toBeNull();
+});
+
+// R2-F-14 (night 7): calendar refused for good → "Open settings", not the dead-end alert.
+test("add-to-calendar with calendar access blocked offers the phone's settings", async () => {
+  mockTrips = [
+    {
+      id: 7, booking_id: 900, provider_id: 100, provider_name: "Pet Taxi Co",
+      pickup_address: "A", dropoff_address: "B", scheduled_at: "2026-08-01T09:00:00Z",
+      status: "confirmed",
+    },
+  ];
+  mockAddTransportToCalendar.mockResolvedValue({ success: false, error: "permission_denied", blocked: true });
+  const alertSpy = jest.spyOn(Alert, "alert").mockImplementation(() => {});
+  const { getByTestId } = render(<TransportScreen />);
+  fireEvent.press(getByTestId("add-calendar-7"));
+  await waitFor(() => expect(mockAlertCalendarNeeded).toHaveBeenCalledWith("blocked"));
+  expect(alertSpy).not.toHaveBeenCalled();
+  expect(mockSetTripCal).not.toHaveBeenCalled();
 });

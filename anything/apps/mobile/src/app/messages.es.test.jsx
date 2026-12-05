@@ -128,3 +128,28 @@ test("Messages hub: a brand-new or slightly future message reads 'Recién'", () 
   expect(getByText("Recién")).toBeTruthy();
   expect(queryByText(/^-?\d+m$/)).toBeNull();
 });
+
+// R2-J-14 (night 7): minutes / hours read "5m" / "3h" (English letters) in Spanish too.
+test("Messages hub + provider messages: minutes and hours use the Spanish units", () => {
+  const ago = (ms) => new Date(Date.now() - ms).toISOString();
+  mockDM = {
+    data: [
+      { id: 3, other_user_id: 9, other_name: "Ana", last_message_body: "hola", last_message_at: ago(5 * 60000 + 5000), unread_count: 0 },
+    ],
+    isLoading: false,
+  };
+  const hub = render(<MessagesScreen />);
+  expect(hub.getByText("hace 5 min")).toBeTruthy();
+  expect(hub.queryByText("5m")).toBeNull();
+  hub.unmount();
+  mockBiz = {
+    data: [
+      { id: 7, provider_name: "Veterinaria", owner_user_id: 5, last_message_body: "ok", last_message_at: ago(3 * 3600000 + 60000), unread_count: 0 },
+    ],
+    isLoading: false,
+    refetch: jest.fn(),
+  };
+  const biz = render(<ProviderMessagesScreen />);
+  expect(biz.getByText("hace 3 h")).toBeTruthy();
+  expect(biz.queryByText("3h")).toBeNull();
+});
