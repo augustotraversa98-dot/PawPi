@@ -50,6 +50,8 @@ export function PetPickerSheet({ visible, onClose, onAddDog }) {
           }}
           activeOpacity={1}
           onPress={onClose}
+          accessibilityRole="button"
+          accessibilityLabel={t("common.close")}
         />
 
         <View
@@ -98,6 +100,7 @@ export function PetPickerSheet({ visible, onClose, onAddDog }) {
             ) : isError && !(pets && pets.length) ? (
               <TouchableOpacity
                 testID="pet-picker-error"
+                accessibilityRole="button"
                 onPress={() => refetch?.()}
                 style={{ padding: 16, alignItems: "center" }}
               >
@@ -114,6 +117,8 @@ export function PetPickerSheet({ visible, onClose, onAddDog }) {
                 return (
                   <TouchableOpacity
                     key={pet.id}
+                    accessibilityRole="radio"
+                    accessibilityState={{ selected: active }}
                     onPress={() => handleSelect(pet.id)}
                     activeOpacity={0.85}
                     style={{
@@ -160,6 +165,7 @@ export function PetPickerSheet({ visible, onClose, onAddDog }) {
             {/* Add a dog */}
             <TouchableOpacity
               onPress={onAddDog}
+              accessibilityRole="button"
               activeOpacity={0.85}
               style={{
                 flexDirection: "row",

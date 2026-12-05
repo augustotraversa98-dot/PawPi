@@ -196,6 +196,8 @@ export default function PetSharingScreen() {
           <TouchableOpacity
             key={key}
             testID={`tab-${key}`}
+            accessibilityRole="tab"
+            accessibilityState={{ selected: tab === key }}
             onPress={() => setTab(key)}
             style={{
               paddingVertical: 9,
@@ -265,6 +267,8 @@ export default function PetSharingScreen() {
             <View style={{ flexDirection: "row", gap: 10, marginBottom: 14 }}>
               <TouchableOpacity
                 testID="role-family"
+                accessibilityRole="radio"
+                accessibilityState={{ selected: role === "family" }}
                 onPress={() => setRole("family")}
                 style={[styles.roleBtn, role === "family" && styles.roleActive]}
               >
@@ -273,6 +277,8 @@ export default function PetSharingScreen() {
               </TouchableOpacity>
               <TouchableOpacity
                 testID="role-caregiver"
+                accessibilityRole="radio"
+                accessibilityState={{ selected: role === "caregiver" }}
                 onPress={() => setRole("caregiver")}
                 style={[styles.roleBtn, role === "caregiver" && styles.roleActive]}
               >
@@ -292,6 +298,10 @@ export default function PetSharingScreen() {
                 onChangeText={setQuery}
                 placeholder={t("petSharing.searchPlaceholder")}
                 placeholderTextColor={C.mutedBrown + "90"}
+                accessibilityLabel={t("petSharing.searchPlaceholder")}
+                autoCapitalize="none"
+                autoCorrect={false}
+                returnKeyType="search"
                 style={{ flex: 1, fontSize: 15, color: C.warmBrown }}
               />
               {isFetching && <ActivityIndicator size="small" color={C.sage} />}
@@ -301,6 +311,9 @@ export default function PetSharingScreen() {
               <TouchableOpacity
                 key={owner.id}
                 testID={`invite-${owner.id}`}
+                accessibilityRole="button"
+                accessibilityLabel={`${t("petSharing.invite")} @${owner.username}`}
+                disabled={invite.isPending}
                 onPress={() => handleInvite(owner)}
                 style={styles.resultRow}
               >
@@ -381,6 +394,7 @@ export default function PetSharingScreen() {
                   {g.status === "active" && g.role === "family" ? (
                     <TouchableOpacity
                       testID={`log-walk-${g.id}`}
+                      accessibilityRole="button"
                       onPress={() => setLogWalkPet({ id: g.pet_id, name: g.pet_name })}
                       style={{
                         flexDirection: "row",
@@ -403,17 +417,23 @@ export default function PetSharingScreen() {
                 </View>
                 {g.status === "pending" ? (
                   <View style={{ flexDirection: "row", gap: 8 }}>
+                    {/* H-06: 44dp targets side by side (overlapping hitSlops made the 32dp Accept easy to miss), and
+                        one answer at a time — a double tap used to send two responses. */}
                     <TouchableOpacity accessibilityRole="button" accessibilityLabel={t("common.accept")}
+                      accessibilityState={{ disabled: respond.isPending }}
                       testID={`accept-${g.id}`}
+                      disabled={respond.isPending}
                       onPress={() => respond.mutate({ grantId: g.id, accept: true })}
-                      style={{ backgroundColor: C.sageDark, borderRadius: 10, padding: 8 }}
+                      style={[styles.answerBtn, { backgroundColor: C.sageDark, opacity: respond.isPending ? 0.5 : 1 }]}
                     >
                       <Check size={16} color="#FFF" />
                     </TouchableOpacity>
-                    <TouchableOpacity accessibilityLabel={t("common.close")} accessibilityRole="button" hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
+                    <TouchableOpacity accessibilityLabel={t("common.decline")} accessibilityRole="button"
+                      accessibilityState={{ disabled: respond.isPending }}
                       testID={`decline-${g.id}`}
+                      disabled={respond.isPending}
                       onPress={() => respond.mutate({ grantId: g.id, accept: false })}
-                      style={{ backgroundColor: C.sand, borderRadius: 10, padding: 8 }}
+                      style={[styles.answerBtn, { backgroundColor: C.sand, opacity: respond.isPending ? 0.5 : 1 }]}
                     >
                       <X size={16} color={C.terracotta} />
                     </TouchableOpacity>
@@ -450,6 +470,7 @@ export default function PetSharingScreen() {
 }
 
 const styles = {
+  answerBtn: { minWidth: 44, minHeight: 44, borderRadius: 10, alignItems: "center", justifyContent: "center" },
   roleBtn: {
     flex: 1,
     flexDirection: "row",
