@@ -27,7 +27,7 @@ import { invalidateHealthGraph } from "@/hooks/useHealthReinforcement";
 import useUpload from "@/utils/useUpload";
 import PrivateImage from "@/components/ui/PrivateImage";
 import { useTranslation } from "react-i18next";
-import { alertPermissionDenied } from "@/utils/permissionDeniedAlert";
+import { alertPermissionRefused as alertPermissionDenied } from "@/utils/permissionAlert";
 
 const C = {
   cream: COLORS.cream,
