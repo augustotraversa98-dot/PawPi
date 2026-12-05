@@ -3025,7 +3025,14 @@
       "moreThirsty": "More thirsty than usual?",
       "lessThirsty": "Less thirsty than usual?",
       "submitWater": "Log Water Intake",
-      "snacksLabel": "Snacks"
+      "snacksLabel": "Snacks",
+      "mealTypes": {
+        "breakfast": "Breakfast",
+        "lunch": "Lunch",
+        "dinner": "Dinner",
+        "snack": "Snack",
+        "treat": "Treat"
+      }
     },
     "poo": {
       "title": "Log Poo",
@@ -3668,7 +3675,11 @@
     "couldNotDeleteRoutine": "Could not delete routine. Please try again.",
     "walkName": "Walk",
     "morningWalk": "Morning walk",
-    "eveningWalk": "Evening walk"
+    "eveningWalk": "Evening walk",
+    "mealName": "Meal",
+    "breakfast": "Breakfast",
+    "lunch": "Lunch",
+    "dinner": "Dinner"
   },
   "profileEdit": {
     "title": "Edit Profile",

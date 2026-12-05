@@ -3025,7 +3025,14 @@
       "moreThirsty": "¿Más sed que de costumbre?",
       "lessThirsty": "¿Menos sed que de costumbre?",
       "submitWater": "Registrar agua",
-      "snacksLabel": "Snacks"
+      "snacksLabel": "Snacks",
+      "mealTypes": {
+        "breakfast": "Desayuno",
+        "lunch": "Almuerzo",
+        "dinner": "Cena",
+        "snack": "Colación",
+        "treat": "Premio"
+      }
     },
     "poo": {
       "title": "Registrar caca",
@@ -3668,7 +3675,11 @@
     "couldNotDeleteRoutine": "No se pudo eliminar la rutina. Probá de nuevo.",
     "walkName": "Caminata",
     "morningWalk": "Caminata de la mañana",
-    "eveningWalk": "Caminata de la tarde"
+    "eveningWalk": "Caminata de la tarde",
+    "mealName": "Comida",
+    "breakfast": "Desayuno",
+    "lunch": "Almuerzo",
+    "dinner": "Cena"
   },
   "profileEdit": {
     "title": "Editar perfil",

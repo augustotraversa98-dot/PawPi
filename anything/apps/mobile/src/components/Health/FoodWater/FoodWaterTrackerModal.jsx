@@ -57,6 +57,14 @@ const defaultMeal = {
   },
 };
 
+// Appetite and water-intake chips store "low" / "normal" / "high"; the label is the app language (it printed the raw
+// English key; QA night 2026-12-05 N-05).
+const LEVEL_LABEL_KEYS = {
+  low: "health.feeding.appetiteLow",
+  normal: "health.feeding.appetiteNormal",
+  high: "health.feeding.appetiteHigh",
+};
+
 export default function FoodWaterTrackerModal({
   visible,
   onClose,
@@ -524,7 +532,7 @@ export default function FoodWaterTrackerModal({
                             textTransform: "capitalize",
                           }}
                         >
-                          {type}
+                          {t(`trackers.foodWater.mealTypes.${type}`)}
                         </Text>
                       </TouchableOpacity>
                     ),
@@ -625,7 +633,7 @@ export default function FoodWaterTrackerModal({
                           textTransform: "capitalize",
                         }}
                       >
-                        {level}
+                        {t(LEVEL_LABEL_KEYS[level])}
                       </Text>
                     </TouchableOpacity>
                   ))}
@@ -868,7 +876,7 @@ export default function FoodWaterTrackerModal({
                           textTransform: "capitalize",
                         }}
                       >
-                        {level}
+                        {t(LEVEL_LABEL_KEYS[level])}
                       </Text>
                     </TouchableOpacity>
                   ))}
