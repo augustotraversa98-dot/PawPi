@@ -452,36 +452,51 @@ export default function EmergencyCardScreen() {
     }
   };
 
+  // One header for every state (D-10: the no-pet state used to have no way back but hardware Back).
+  const header = (
+    <View
+      style={{
+        paddingTop: insets.top,
+        paddingHorizontal: 16,
+        paddingBottom: 12,
+        backgroundColor: COLORS.card,
+        flexDirection: "row",
+        alignItems: "center",
+        borderBottomWidth: 1,
+        borderBottomColor: COLORS.peach,
+      }}
+    >
+      <TouchableOpacity
+        testID="emergency-back"
+        accessibilityRole="button"
+        accessibilityLabel={t("common.back")}
+        onPress={() => goBackOr(router, "/(tabs)/health")}
+        hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+        style={{ flexDirection: "row", alignItems: "center", padding: 6 }}
+      >
+        <ChevronLeft size={22} color={COLORS.coral} />
+        <Text style={{ color: COLORS.coral, fontWeight: "700" }}>{t("common.back")}</Text>
+      </TouchableOpacity>
+      <Text style={{ flex: 1, textAlign: "center", fontSize: 17, fontWeight: "800", color: COLORS.warmBrown, marginRight: 60 }}>
+        {t("emergencyCard.title")}
+      </Text>
+    </View>
+  );
+
   if (!petId) {
     return (
-      <View style={{ flex: 1, backgroundColor: COLORS.cream, alignItems: "center", justifyContent: "center" }}>
-        <Text style={{ color: COLORS.mutedBrown }}>{t("emergencyCard.noPetSelected")}</Text>
+      <View style={{ flex: 1, backgroundColor: COLORS.cream }}>
+        {header}
+        <View style={{ flex: 1, alignItems: "center", justifyContent: "center", padding: 24 }}>
+          <Text style={{ color: COLORS.mutedBrown, textAlign: "center" }}>{t("emergencyCard.noPetSelected")}</Text>
+        </View>
       </View>
     );
   }
 
   return (
     <View style={{ flex: 1, backgroundColor: COLORS.cream }}>
-      <View
-        style={{
-          paddingTop: insets.top,
-          paddingHorizontal: 16,
-          paddingBottom: 12,
-          backgroundColor: COLORS.card,
-          flexDirection: "row",
-          alignItems: "center",
-          borderBottomWidth: 1,
-          borderBottomColor: COLORS.peach,
-        }}
-      >
-        <TouchableOpacity onPress={() => goBackOr(router, "/(tabs)/health")} style={{ flexDirection: "row", alignItems: "center", padding: 6 }}>
-          <ChevronLeft size={22} color={COLORS.coral} />
-          <Text style={{ color: COLORS.coral, fontWeight: "700" }}>{t("common.back")}</Text>
-        </TouchableOpacity>
-        <Text style={{ flex: 1, textAlign: "center", fontSize: 17, fontWeight: "800", color: COLORS.warmBrown, marginRight: 60 }}>
-          {t("emergencyCard.title")}
-        </Text>
-      </View>
+      {header}
 
       <KeyboardAwareScrollView contentContainerStyle={{ padding: 16, paddingBottom: insets.bottom + 40 }}>
         {isLoading ? (
