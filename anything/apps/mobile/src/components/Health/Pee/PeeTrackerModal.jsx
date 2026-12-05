@@ -10,7 +10,7 @@ import {
 } from "react-native";
 import KeyboardAwareScrollView from "@/components/KeyboardAwareScrollView";
 import { X, Check, AlertCircle, AlertTriangle } from "lucide-react-native";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { usePageSheetTopInset } from "@/hooks/useSheetInsets";
 import { useCurrentPet } from "@/hooks/usePetProfile";
 import { useQueryClient } from "@tanstack/react-query";
 import { invalidateHealthGraph } from "@/hooks/useHealthReinforcement";
@@ -34,7 +34,8 @@ const C = {
 export default function PeeTrackerModal({ visible, onClose }) {
   const { t } = useTranslation();
   const closeTimer = useCloseTimer(visible);
-  const insets = useSafeAreaInsets();
+  // iOS pageSheets already start below the status bar; only Android (full-screen, edge-to-edge) needs it.
+  const sheetTop = usePageSheetTopInset();
   const { data: currentPet } = useCurrentPet();
   const queryClient = useQueryClient();
 
@@ -229,7 +230,7 @@ export default function PeeTrackerModal({ visible, onClose }) {
     >
       <View style={{ flex: 1 }}>
         <View
-          style={{ flex: 1, backgroundColor: C.cream, paddingTop: insets.top }}
+          style={{ flex: 1, backgroundColor: C.cream, paddingTop: sheetTop }}
         >
           {/* Header */}
           <View

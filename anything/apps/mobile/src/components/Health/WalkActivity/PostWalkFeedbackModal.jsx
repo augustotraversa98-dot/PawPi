@@ -12,6 +12,7 @@ import {
 import KeyboardAwareScrollView from "@/components/KeyboardAwareScrollView";
 import { X, Check, AlertCircle } from "lucide-react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { usePageSheetTopInset } from "@/hooks/useSheetInsets";
 import { useTranslation } from "react-i18next";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useCurrentPet } from "@/hooks/usePetProfile";
@@ -41,6 +42,8 @@ export default function PostWalkFeedbackModal({
 }) {
   const { t } = useTranslation();
   const insets = useSafeAreaInsets();
+  // iOS pageSheets already start below the status bar; only Android (full-screen, edge-to-edge) needs it.
+  const sheetTop = usePageSheetTopInset();
   const queryClient = useQueryClient();
   const { data: currentPet } = useCurrentPet();
 
@@ -207,7 +210,7 @@ export default function PostWalkFeedbackModal({
       onRequestClose={handleClose}
     >
       <View
-        style={{ flex: 1, backgroundColor: C.cream, paddingTop: insets.top }}
+        style={{ flex: 1, backgroundColor: C.cream, paddingTop: sheetTop }}
       >
         {/* Header */}
         <View

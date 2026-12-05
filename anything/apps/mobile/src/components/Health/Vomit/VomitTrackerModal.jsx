@@ -20,6 +20,7 @@ import {
   Trash2,
 } from "lucide-react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { usePageSheetTopInset } from "@/hooks/useSheetInsets";
 import * as ImagePicker from "expo-image-picker";
 import { useCurrentPet } from "@/hooks/usePetProfile";
 import { useQueryClient } from "@tanstack/react-query";
@@ -48,6 +49,8 @@ export default function VomitTrackerModal({ visible, onClose }) {
   const { t } = useTranslation();
   const closeTimer = useCloseTimer(visible);
   const insets = useSafeAreaInsets();
+  // iOS pageSheets already start below the status bar; only Android (full-screen, edge-to-edge) needs it.
+  const sheetTop = usePageSheetTopInset();
   const [upload, { loading: uploading }] = useUpload();
   const { data: currentPet } = useCurrentPet();
   const queryClient = useQueryClient();
@@ -320,7 +323,7 @@ export default function VomitTrackerModal({ visible, onClose }) {
       onRequestClose={requestClose}
     >
       <View
-        style={{ flex: 1, backgroundColor: C.cream, paddingTop: insets.top }}
+        style={{ flex: 1, backgroundColor: C.cream, paddingTop: sheetTop }}
       >
         {/* Header */}
         <View
