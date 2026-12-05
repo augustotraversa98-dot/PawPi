@@ -319,6 +319,7 @@
       "keepEditing": "Seguir editando",
       "openDocError": "No se pudo abrir el documento. Probá de nuevo.",
       "documentsLoadError": "No se pudieron cargar los documentos.",
+      "tabLoadError": "No se pudo cargar esta sección. Revisá tu conexión e intentá de nuevo.",
       "addedBy": "Agregado por {{name}} · {{role}} · {{date}}",
       "addedByNoDate": "Agregado por {{name}} · {{role}}",
       "addedByClinic": "Agregado por {{clinic}} · {{date}}",
