@@ -5187,6 +5187,7 @@
   "leftoverUi": {
     "hub": {
       "noAccess": "Nadie tiene acceso a tus mascotas.",
+      "listLoadError": "No se pudo cargar esta lista. Deslizá hacia abajo para reintentar.",
       "accessTo": "Acceso a {{name}}",
       "noSavedListings": "No hay publicaciones de adopción guardadas.",
       "dog": "Perro"

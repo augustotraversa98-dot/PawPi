@@ -5187,6 +5187,7 @@
   "leftoverUi": {
     "hub": {
       "noAccess": "No one has access to your pets.",
+      "listLoadError": "Couldn't load this list. Pull down to try again.",
       "accessTo": "Access to {{name}}",
       "noSavedListings": "No saved adoption listings.",
       "dog": "Dog"

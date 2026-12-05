@@ -146,14 +146,23 @@ export default function MyHubScreen() {
 
   // Not known until read: no count and no "no one has access" before then.
   const entries = access.data ? orderForDog(access.data.entries, currentPet?.id) : null;
-  const favList = favorites.data ?? [];
-  const followedList = followed.data ?? [];
+  // Same for saved dogs / followed businesses (round-1 A-07): null until read, so a failed or slow
+  // read never shows "no saved listings".
+  const favList = favorites.data ?? null;
+  const followedList = followed.data ?? null;
+  const listPending = (query) =>
+    query.isError ? (
+      <Empty text={t("leftoverUi.hub.listLoadError")} />
+    ) : (
+      <ActivityIndicator color={COLORS.coral} />
+    );
 
   const loading = access.isLoading && favorites.isLoading;
 
   const refetch = () => {
     access.refetch();
     favorites.refetch();
+    followed.refetch?.();
   };
 
   return (
@@ -224,10 +233,12 @@ export default function MyHubScreen() {
           <SectionCard
             title={t("screensUi.hub.savedDogs")}
             Icon={Heart}
-            count={favList.length}
+            count={favList?.length}
             onPress={() => router.push("/service/adoption")}
           >
-            {favList.length === 0 ? (
+            {!favList ? (
+              listPending(favorites)
+            ) : favList.length === 0 ? (
               <Empty text={t("leftoverUi.hub.noSavedListings")} />
             ) : (
               favList.slice(0, 4).map((f) => (
@@ -253,10 +264,12 @@ export default function MyHubScreen() {
           <SectionCard
             title={t("storefront.follow.listTitle")}
             Icon={Store}
-            count={followedList.length}
+            count={followedList?.length}
             onPress={() => router.push("/service/following")}
           >
-            {followedList.length === 0 ? (
+            {!followedList ? (
+              listPending(followed)
+            ) : followedList.length === 0 ? (
               <Empty text={t("storefront.follow.listEmpty")} />
             ) : (
               followedList.slice(0, 4).map((p) => (
