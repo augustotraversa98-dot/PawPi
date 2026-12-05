@@ -23,7 +23,7 @@ import {
   Lock,
   Camera,
 } from "lucide-react-native";
-import { useRouter } from "expo-router";
+import { useGuardedRouter } from "@/hooks/useGuardedRouter";
 import { useTranslation } from "react-i18next";
 import { ownerDisplayName } from "@/utils/ownerDisplayName";
 import { providerTypeLabel } from "@/utils/providerTypeLabel";
@@ -42,7 +42,7 @@ export { RouteErrorBoundary as ErrorBoundary } from "@/components/ErrorBoundary"
 // otherwise we show real Search results (pets / owners / businesses).
 export default function SearchScreen() {
   const insets = useSafeAreaInsets();
-  const router = useRouter();
+  const router = useGuardedRouter();
   const { t } = useTranslation();
   const [query, setQuery] = useState("");
   const androidHint = Platform.OS === "android";

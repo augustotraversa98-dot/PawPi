@@ -3,7 +3,7 @@ import { COLORS } from "@/constants/theme";
 import React, { useContext, useEffect, useRef, useState } from "react";
 import { View, Text, ScrollView, TouchableOpacity, Modal, Alert } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { useRouter } from "expo-router";
+import { useGuardedRouter } from "@/hooks/useGuardedRouter";
 import { NavigationContext } from "@react-navigation/native";
 import { useTranslation } from "react-i18next";
 import { ChevronRight, LogOut, Menu, X } from "lucide-react-native";
@@ -35,7 +35,7 @@ const C = {
 // from the chosen screen opens the sheet again (utils/menuReturn.js).
 export function OwnerMenu() {
   const insets = useSafeAreaInsets();
-  const router = useRouter();
+  const router = useGuardedRouter();
   const { t } = useTranslation();
   const { setAuth } = useAuth();
   const [menuVisible, setMenuVisible] = useState(false);
