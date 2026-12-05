@@ -8,14 +8,23 @@ jest.mock("expo-notifications", () => ({
     return { remove: jest.fn() };
   }),
   getLastNotificationResponseAsync: (...a) => mockGetLast(...a),
+  addNotificationReceivedListener: jest.fn((cb) => {
+    mockReceived.current = cb;
+    return { remove: jest.fn() };
+  }),
 }));
+const mockReceived = { current: null };
 const mockPush = jest.fn();
 jest.mock("expo-router", () => ({ router: { push: (...a) => mockPush(...a) } }));
+const mockInvalidate = jest.fn();
+jest.mock("@/utils/queryClient", () => ({ queryClient: { invalidateQueries: (...a) => mockInvalidate(...a) } }));
 
 import {
   reminderTapRoute,
   pushTapRoute,
   registerNotificationTapRouting,
+  registerSharingNotificationRefresh,
+  serverNotificationRoute,
   markNavigationReady,
   __resetNotificationDeepLinkForTests,
 } from "./notificationDeepLink";
@@ -26,6 +35,7 @@ const flush = () => new Promise((r) => setTimeout(r, 0));
 beforeEach(() => {
   __resetNotificationDeepLinkForTests();
   mockPush.mockClear();
+  mockInvalidate.mockClear();
   mockGetLast.mockReset().mockResolvedValue(null);
 });
 
@@ -146,5 +156,97 @@ describe("reminder-setup nudge tap", () => {
     registerNotificationTapRouting();
     responseListener(response("n-1", { category: "care", nudge: "reminder_setup", petId: 5 }));
     expect(mockPush).toHaveBeenCalledWith({ pathname: "/(tabs)/more/reminders" });
+  });
+});
+
+// R4-2: every notification the app or the server sends opens the screen where it can be acted on.
+describe("R4-2 outside-the-flow taps", () => {
+  test("a video consult reminder opens Telehealth (its Join button), not Health > Today", () => {
+    const data = { reminderId: "telehealth_42_1767225600000", type: "telehealth" };
+    expect(pushTapRoute(data)).toEqual({ pathname: "/service/telehealth" });
+    expect(reminderTapRoute({ type: "telehealth" })).toEqual({ pathname: "/service/telehealth" });
+  });
+
+  test("the streak-save nudge opens Health > Today; the daily return nudge opens home", () => {
+    expect(pushTapRoute({ category: "streak", petId: 3 })).toEqual({
+      pathname: "/(tabs)/health",
+      params: { section: "today" },
+    });
+    expect(pushTapRoute({ category: "streak" })).toEqual({ pathname: "/(tabs)/health", params: { section: "today" } });
+    expect(pushTapRoute({ kind: "daily_return" })).toEqual({ pathname: "/(tabs)" });
+  });
+
+  test("family sharing: an invite opens Shared with me; an answer opens that dog's sharing", () => {
+    expect(pushTapRoute({ type: "pet_share_invite", subjectRef: "12" })).toEqual({
+      pathname: "/pet-sharing",
+      params: { tab: "shared" },
+    });
+    for (const type of ["pet_share_accepted", "pet_share_declined", "pet_share_left"]) {
+      expect(pushTapRoute({ type, subjectRef: 12 })).toEqual({ pathname: "/pet-sharing", params: { petId: "12" } });
+      expect(pushTapRoute({ type, subjectRef: null })).toEqual({ pathname: "/pet-sharing" });
+    }
+    // Access is gone: nothing to open but the inbox sentence.
+    expect(pushTapRoute({ type: "pet_share_revoked", subjectRef: "12" })).toEqual({ pathname: "/notifications" });
+    expect(pushTapRoute({ type: "pet_share_owner_deleted", subjectRef: "12" })).toEqual({ pathname: "/notifications" });
+  });
+
+  test("lost alerts open the lost & found board; business pushes open the hub tab", () => {
+    expect(pushTapRoute({ type: "lost_alert", subjectRef: "9" })).toEqual({ pathname: "/lost-found" });
+    expect(pushTapRoute({ type: "biz_booking", subjectRef: "5" })).toEqual({ pathname: "/business/bookings" });
+    expect(pushTapRoute({ type: "biz_booking_change" })).toEqual({ pathname: "/business/bookings" });
+    expect(pushTapRoute({ type: "biz_message" })).toEqual({ pathname: "/business/messages" });
+    // Types with no screen of their own keep the inbox.
+    for (const type of ["biz_order", "biz_review", "biz_payout", "emergency_contact", "weekly_digest", "winback"]) {
+      expect(pushTapRoute({ type })).toEqual({ pathname: "/notifications" });
+    }
+  });
+
+  test("serverNotificationRoute: pack streak rows open Health > Today; others null", () => {
+    for (const type of ["pack_invite", "pack_accepted", "boop"]) {
+      expect(serverNotificationRoute(type, "1")).toEqual({ pathname: "/(tabs)/health", params: { section: "today" } });
+    }
+    for (const type of ["paw", "bark", "follow", undefined, null, "anything_new"]) {
+      expect(serverNotificationRoute(type, "1")).toBeNull();
+    }
+  });
+
+  test("a parked launch tap is dropped when the EntryPoint sends the person to sign-in or onboarding", async () => {
+    for (const destination of ["/welcome", "/onboarding-photo"]) {
+      __resetNotificationDeepLinkForTests();
+      mockPush.mockClear();
+      mockGetLast.mockResolvedValue(response(`l-${destination}`, { type: "booking_confirmed" }));
+      registerNotificationTapRouting();
+      await flush();
+      markNavigationReady(destination);
+      expect(mockPush).not.toHaveBeenCalled();
+    }
+    for (const destination of ["/(tabs)", "/business", undefined]) {
+      __resetNotificationDeepLinkForTests();
+      mockPush.mockClear();
+      mockGetLast.mockResolvedValue(response(`ok-${destination}`, { type: "booking_confirmed" }));
+      registerNotificationTapRouting();
+      await flush();
+      markNavigationReady(destination);
+      expect(mockPush).toHaveBeenCalledWith({ pathname: "/notifications" });
+    }
+  });
+
+  test("a family-sharing tap marks the sharing lists and pets stale before opening the screen", () => {
+    markNavigationReady();
+    registerNotificationTapRouting();
+    responseListener(response("share-1", { type: "pet_share_invite", subjectRef: "4" }));
+    const keys = mockInvalidate.mock.calls.map(([arg]) => arg.queryKey[0]);
+    expect(keys).toEqual(expect.arrayContaining(["shared-with-me", "pet-grants", "pets"]));
+    expect(mockPush).toHaveBeenCalledWith({ pathname: "/pet-sharing", params: { tab: "shared" } });
+  });
+
+  test("a family-sharing push received while open refreshes too; an unrelated one does not", () => {
+    const qc = { invalidateQueries: jest.fn() };
+    registerSharingNotificationRefresh(qc);
+    const received = mockReceived.current;
+    received({ request: { content: { data: { type: "paw" } } } });
+    expect(qc.invalidateQueries).not.toHaveBeenCalled();
+    received({ request: { content: { data: { type: "pet_share_revoked", subjectRef: "4" } } } });
+    expect(qc.invalidateQueries).toHaveBeenCalledWith({ queryKey: ["pets"] });
   });
 });
