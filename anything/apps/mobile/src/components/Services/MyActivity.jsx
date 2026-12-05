@@ -1,7 +1,7 @@
 import React, { useState } from "react";
 import { View, Text, ActivityIndicator } from "react-native";
 import useBottomClearance from "@/hooks/useBottomClearance";
-import { useRouter } from "expo-router";
+import { useGuardedRouter } from "@/hooks/useGuardedRouter";
 import { useTranslation } from "react-i18next";
 import {
   MessageSquare,
@@ -76,7 +76,7 @@ export default function MyActivity() {
   // Services → My activity sits inside the tabs: the iOS tab bar floats over the end of the list, so
   // pad by the tab-bar clearance, not just the home-indicator inset (night run 2026-12-02).
   const bottomClearance = useBottomClearance();
-  const router = useRouter();
+  const router = useGuardedRouter();
   const { t } = useTranslation();
 
   const { data: currentPet } = useCurrentPet();
@@ -339,7 +339,7 @@ export default function MyActivity() {
 // it's self-contained.
 export function UpcomingBookingRow({ booking }) {
   const { t } = useTranslation();
-  const router = useRouter();
+  const router = useGuardedRouter();
   return (
     <HubRow
       testID={`activity-booking-${booking.id}`}
@@ -364,7 +364,7 @@ export function UpcomingBookingRow({ booking }) {
 // subtitle and routing). Carries the same status chip so a cancelled/declined/completed row is
 // clearly labelled. Pulls router itself so it's self-contained.
 export function PastBookingRow({ booking }) {
-  const router = useRouter();
+  const router = useGuardedRouter();
   const { t } = useTranslation();
   // Cancelled/declined bookings share this section (per #321) but aren't genuinely past — show
   // just the date, never a misleading "Past ·" prefix. Real past-dated rows keep the prefix.

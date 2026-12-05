@@ -12,7 +12,7 @@ import {
 } from "react-native";
 import * as Location from "expo-location";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { useRouter } from "expo-router";
+import { useGuardedRouter } from "@/hooks/useGuardedRouter";
 import { useTranslation } from "react-i18next";
 import {
   Store,
@@ -304,7 +304,7 @@ function AcceptingWalksCard({ providerId, t }) {
 
 export default function BusinessHome() {
   const insets = useSafeAreaInsets();
-  const router = useRouter();
+  const router = useGuardedRouter();
   const { t } = useTranslation();
 
   // The active business is resolved by the shared hook so all four tabs follow the switcher in

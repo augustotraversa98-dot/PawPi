@@ -17,7 +17,7 @@ import {
   Dog,
   Footprints,
 } from "lucide-react-native";
-import { useRouter } from "expo-router";
+import { useGuardedRouter } from "@/hooks/useGuardedRouter";
 import { goBackOr } from "@/utils/navigationBack";
 import { useTranslation } from "react-i18next";
 import { ownerDisplayName } from "@/utils/ownerDisplayName";
@@ -585,7 +585,7 @@ function filterLabel(filter, t) {
 
 export default function NotificationsScreen() {
   const insets = useSafeAreaInsets();
-  const router = useRouter();
+  const router = useGuardedRouter();
   const { t } = useTranslation();
   const [selectedFilter, setSelectedFilter] = useState("All");
 

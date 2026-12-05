@@ -10,7 +10,7 @@ import {
 import { Image } from "expo-image";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { X, ArrowLeft, Search, User, Store } from "lucide-react-native";
-import { useRouter } from "expo-router";
+import { useGuardedRouter } from "@/hooks/useGuardedRouter";
 import { useTranslation } from "react-i18next";
 import { COLORS } from "@/constants/colors";
 import { TYPE, RADIUS, SPACING, MATERIALS, BLUR } from "@/constants/theme";
@@ -89,7 +89,7 @@ function providerToItem(th, t) {
 export default function MessagesScreen() {
   const { t } = useTranslation();
   const insets = useSafeAreaInsets();
-  const router = useRouter();
+  const router = useGuardedRouter();
   const FILTERS_I = [
     { key: "all", label: t("messagesScreen.all") },
     { key: "people", label: t("messagesScreen.people") },
