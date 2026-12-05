@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useCallback } from "react";
 import { View, Text, TouchableOpacity, Alert } from "react-native";
+import { formatLocalDate } from "@/utils/localeDateTime";
 import { useTranslation } from "react-i18next";
 import { RefreshableScrollView } from "@/components/RefreshableScrollView";
 import {
@@ -66,7 +67,7 @@ import {
 const OVERDUE_COLLAPSE_THRESHOLD = 5;
 
 export default function HealthToday() {
-  const { t, i18n } = useTranslation();
+  const { t } = useTranslation();
   const router = useRouter();
   const queryClient = useQueryClient();
   const { data: currentPet } = useCurrentPet();
@@ -532,10 +533,12 @@ export default function HealthToday() {
           {t("health.todayView.title")}
         </Text>
         <Text style={[TYPE.callout, { color: COLORS.mutedBrown }]}>
-          {new Date().toLocaleDateString(i18n?.language || "en-US", {
+          {/* The app-wide date locale (es-AR / en-GB), like every other date: i18n.language ("en") gave US order. */}
+          {formatLocalDate(new Date(), {
             weekday: "long",
             month: "long",
             day: "numeric",
+            year: undefined,
           })}
         </Text>
       </View>
