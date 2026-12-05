@@ -18,7 +18,7 @@ import {
   Image as ImageIcon,
   AlertCircle,
 } from "lucide-react-native";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { usePageSheetTopInset } from "@/hooks/useSheetInsets";
 import * as ImagePicker from "expo-image-picker";
 import { useLogPoo } from "@/hooks/useHealthTracking";
 import { useUpload } from "@/utils/useUpload";
@@ -45,7 +45,8 @@ const C = {
 export default function PooTrackerModal({ visible, onClose }) {
   const { t } = useTranslation();
   const closeTimer = useCloseTimer(visible);
-  const insets = useSafeAreaInsets();
+  // iOS pageSheets already start below the status bar; only Android (full-screen, edge-to-edge) needs it.
+  const sheetTop = usePageSheetTopInset();
   const logPooMutation = useLogPoo();
   const [upload, { loading: uploading }] = useUpload();
   const { data: currentPet } = useCurrentPet();
@@ -241,7 +242,7 @@ export default function PooTrackerModal({ visible, onClose }) {
     >
       <View style={{ flex: 1 }}>
         <View
-          style={{ flex: 1, backgroundColor: C.cream, paddingTop: insets.top }}
+          style={{ flex: 1, backgroundColor: C.cream, paddingTop: sheetTop }}
         >
           {/* Header */}
           <View

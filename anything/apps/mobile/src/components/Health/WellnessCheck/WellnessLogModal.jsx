@@ -13,7 +13,7 @@ import {
 } from "react-native";
 import KeyboardAwareScrollView from "@/components/KeyboardAwareScrollView";
 import { X, History, Calendar, ClipboardCheck } from "lucide-react-native";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { usePageSheetTopInset } from "@/hooks/useSheetInsets";
 import { useTranslation } from "react-i18next";
 import useFormBaseline from "@/hooks/useFormBaseline";
 import useDiscardGuard from "@/hooks/useDiscardGuard";
@@ -56,7 +56,8 @@ const formatDate = (timestamp) => {
 // buildWellnessLogPayload (weight → weight-logs, everything else → wellness-logs).
 export default function WellnessLogModal({ visible, reminder, onClose, onSaved }) {
   const { t } = useTranslation();
-  const insets = useSafeAreaInsets();
+  // iOS pageSheets already start below the status bar; only Android (full-screen, edge-to-edge) needs it.
+  const sheetTop = usePageSheetTopInset();
   const { data: currentPet } = useCurrentPet();
   const queryClient = useQueryClient();
 
@@ -157,7 +158,7 @@ export default function WellnessLogModal({ visible, reminder, onClose, onSaved }
       onRequestClose={requestClose}
     >
       <View style={{ flex: 1 }}>
-        <View style={{ flex: 1, backgroundColor: C.cream, paddingTop: insets.top }}>
+        <View style={{ flex: 1, backgroundColor: C.cream, paddingTop: sheetTop }}>
           {/* Header */}
           <View
             style={{

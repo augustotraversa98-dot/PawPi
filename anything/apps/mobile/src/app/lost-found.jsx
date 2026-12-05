@@ -11,6 +11,7 @@ import {
   Alert,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { usePageSheetTopInset } from "@/hooks/useSheetInsets";
 import { useRouter } from "expo-router";
 import * as Location from "expo-location";
 import { requestLocationWithRationale } from "@/utils/permissionAlert";
@@ -285,6 +286,8 @@ function MyActiveReport({ report, onResolve, resolving }) {
 
 function SightingModal({ report, onClose, insets }) {
   const { t } = useTranslation();
+  // iOS pageSheets already start below the status bar; only Android (full-screen, edge-to-edge) needs it.
+  const sheetTop = usePageSheetTopInset();
   const reportSighting = useReportSighting(report?.id);
   const [note, setNote] = useState("");
   // A note typed for one dog must not show up when the sheet opens for another one.
@@ -306,7 +309,7 @@ function SightingModal({ report, onClose, insets }) {
   };
   return (
     <Modal visible={!!report} animationType="slide" presentationStyle="pageSheet" onRequestClose={requestClose}>
-      <View style={{ flex: 1, backgroundColor: C.cream, paddingTop: insets.top }}>
+      <View style={{ flex: 1, backgroundColor: C.cream, paddingTop: sheetTop }}>
         <View style={styles.header}>
           <Text style={{ flex: 1, fontSize: 18, fontWeight: "800", color: C.warmBrown }}>
             {t("lostFound.reportSightingTitle")}

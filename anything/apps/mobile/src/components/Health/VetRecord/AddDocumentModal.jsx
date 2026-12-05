@@ -14,6 +14,7 @@ import {
   Linking,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { usePageSheetTopInset } from "@/hooks/useSheetInsets";
 import { useTranslation } from "react-i18next";
 import {
   X,
@@ -73,6 +74,8 @@ const hasAnyRecords = (records) =>
 
 export function AddDocumentModal({ visible, onClose, petId, onSaved }) {
   const insets = useSafeAreaInsets();
+  // iOS pageSheets already start below the status bar; only Android (full-screen, edge-to-edge) needs it.
+  const sheetTop = usePageSheetTopInset();
   const { t } = useTranslation();
   const [upload, { loading: uploading }] = useUpload();
 
@@ -758,7 +761,7 @@ export function AddDocumentModal({ visible, onClose, petId, onSaved }) {
         <View style={{ flex: 1, backgroundColor: COLORS.cream }}>
           <View
             style={{
-              paddingTop: insets.top + 6,
+              paddingTop: sheetTop + 6,
               paddingHorizontal: 20,
               paddingBottom: 14,
               backgroundColor: MATERIALS.surface,
