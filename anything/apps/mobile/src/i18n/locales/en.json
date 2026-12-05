@@ -1361,6 +1361,7 @@
     "saved": "Saved",
     "notSetUp": "The places directory isn't set up yet.",
     "locationDenied": "Allow location to find places near you.",
+    "locationUnavailable": "We couldn't get your location. Check that location is on, or search a city or neighborhood.",
     "noResults": "No pet-friendly places found here.",
     "noSaved": "No saved places yet.",
     "openNow": "Open now",

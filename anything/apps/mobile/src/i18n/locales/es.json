@@ -1361,6 +1361,7 @@
     "saved": "Guardados",
     "notSetUp": "El directorio de lugares aún no está configurado.",
     "locationDenied": "Permití la ubicación para encontrar lugares cerca de vos.",
+    "locationUnavailable": "No pudimos obtener tu ubicación. Revisá que esté activada o buscá una ciudad o barrio.",
     "noResults": "No se encontraron lugares pet-friendly aquí.",
     "noSaved": "Aún no hay lugares guardados.",
     "openNow": "Abierto ahora",
