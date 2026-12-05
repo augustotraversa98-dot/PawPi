@@ -291,3 +291,16 @@ test("the server's 'Former member' goes through the translated label", () => {
   const { getByText } = render(<PostDetailModal visible post={{ ...post, username: "former member" }} />);
   expect(getByText(/by Former member/)).toBeTruthy();
 });
+
+// QA night 2026-12-05 (Android): a moment opened from the dog-profile grid read "by Alex Rivera ·" with nothing after
+// the dot (that API sent no created_at). The byline joins only the parts it has.
+test("byline: owner and time joined by a dot; no dangling dot when the time is missing", () => {
+  const created_at = new Date(Date.now() - 2 * 3600000).toISOString();
+  const withTime = render(<PostDetailModal visible post={{ ...post, username: "Alex Rivera", created_at }} />);
+  expect(withTime.getByText(/^by Alex Rivera · 2h/)).toBeTruthy();
+  withTime.unmount();
+
+  const noTime = render(<PostDetailModal visible post={{ ...post, username: "Alex Rivera" }} />);
+  expect(noTime.getByText("by Alex Rivera")).toBeTruthy();
+  expect(noTime.queryByText(/·\s*$/)).toBeNull();
+});
