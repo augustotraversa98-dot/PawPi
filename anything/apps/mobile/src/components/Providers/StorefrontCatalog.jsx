@@ -7,6 +7,7 @@ import { TYPE, SPACING, MATERIALS, BLUR } from "@/constants/theme";
 import { PressableScale, GlassSurface } from "@/components/ui";
 import { RefreshableScrollView } from "@/components/RefreshableScrollView";
 import { useStorefrontCart } from "@/hooks/useStorefrontCart";
+import { usePageSheetTopInset } from "@/hooks/useSheetInsets";
 import StorefrontBrowse from "@/components/Providers/StorefrontPanels/StorefrontBrowse";
 import ProductDetail from "@/components/Providers/StorefrontPanels/ProductDetail";
 import {
@@ -28,6 +29,8 @@ import { CatalogEmptyState } from "@/components/Providers/StorefrontPanels/catal
 // modal, exactly as before).
 export default function StorefrontCatalog({ shop, petId, onClose }) {
   const { t } = useTranslation();
+  // G-10/H-08: on Android this pageSheet is a full-screen edge-to-edge window.
+  const sheetTop = usePageSheetTopInset();
 
   const {
     products,
@@ -78,6 +81,7 @@ export default function StorefrontCatalog({ shop, petId, onClose }) {
             alignItems: "center",
             justifyContent: "space-between",
             padding: SPACING.lg,
+            paddingTop: SPACING.lg + sheetTop,
           }}
         >
           <View style={{ flexDirection: "row", alignItems: "center", flex: 1, gap: SPACING.sm }}>
@@ -85,7 +89,9 @@ export default function StorefrontCatalog({ shop, petId, onClose }) {
               <PressableScale
                 testID="storefront-detail-back"
                 onPress={() => setDetailId(null)}
+                accessibilityRole="button"
                 accessibilityLabel={t("common.back")}
+                hitSlop={12}
               >
                 <ArrowLeft size={22} color={COLORS.warmBrown} />
               </PressableScale>
@@ -97,7 +103,12 @@ export default function StorefrontCatalog({ shop, petId, onClose }) {
               {shop?.name || t("storefront.shop")}
             </Text>
           </View>
-          <PressableScale onPress={closeAll} accessibilityLabel={t("common.close")}>
+          <PressableScale
+            onPress={closeAll}
+            accessibilityRole="button"
+            accessibilityLabel={t("common.close")}
+            hitSlop={12}
+          >
             <X size={22} color={COLORS.warmBrown} />
           </PressableScale>
         </GlassSurface>

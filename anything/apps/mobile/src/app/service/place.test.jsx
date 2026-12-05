@@ -33,10 +33,11 @@ jest.mock("@/hooks/usePlaceReviews", () => ({
 jest.mock("@/hooks/useUserProfile", () => ({
   useMyProfileId: () => ({ data: mockProfileId }),
 }));
+const mockSave = { mutate: jest.fn(), isPending: false };
 jest.mock("@/hooks/usePlaces", () => ({
   useSavedPlaces: () => ({ data: [] }),
-  useSavePlace: () => ({ mutate: jest.fn() }),
-  useUnsavePlace: () => ({ mutate: jest.fn() }),
+  useSavePlace: () => mockSave,
+  useUnsavePlace: () => ({ mutate: jest.fn(), isPending: false }),
 }));
 // Stub the modal: reflect `visible` + whether an existing review was handed in (edit vs new).
 jest.mock("@/components/Places/PlaceReviewModal", () => {
@@ -170,4 +171,36 @@ test("not-found state when the place fails to load", () => {
   const { getByTestId, getByText } = render(<PlaceScreen />);
   expect(getByTestId("place-not-found")).toBeTruthy();
   expect(getByText("Place not found")).toBeTruthy();
+});
+
+// Night run 2 (R2-H): a failed save says so; a tap while a save is in flight is ignored.
+describe("save toggle", () => {
+  const { Alert } = require("react-native");
+  beforeEach(() => {
+    mockParams = { id: "curated-x" };
+    mockDetail = { data: PLACE, isLoading: false, isError: false };
+    mockReviews = { data: { reviews: [], aggregates: null } };
+    mockSave.mutate = jest.fn();
+    mockSave.isPending = false;
+    jest.spyOn(Alert, "alert").mockImplementation(() => {});
+  });
+  afterEach(() => jest.restoreAllMocks());
+
+  test("a failed save shows an error", () => {
+    mockSave.mutate.mockImplementation((vars, opts) => opts.onError(new Error("offline")));
+    const { getByTestId } = render(<PlaceScreen />);
+    fireEvent.press(getByTestId("place-save"));
+    expect(mockSave.mutate).toHaveBeenCalledWith(
+      expect.objectContaining({ place_id: "curated-x" }),
+      expect.objectContaining({ onError: expect.any(Function) }),
+    );
+    expect(Alert.alert).toHaveBeenCalledWith("Couldn't update your saved places", expect.any(String));
+  });
+
+  test("a tap while a save is pending does not send a second save", () => {
+    mockSave.isPending = true;
+    const { getByTestId } = render(<PlaceScreen />);
+    fireEvent.press(getByTestId("place-save"));
+    expect(mockSave.mutate).not.toHaveBeenCalled();
+  });
 });

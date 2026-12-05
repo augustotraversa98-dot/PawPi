@@ -17,7 +17,9 @@ import { useBookProvider, useBookingCheckout } from "@/hooks/useProviders";
 import {
   addBookingToCalendar,
   addTelehealthToCalendar,
+  removeSurfaceEventFromCalendar,
 } from "@/utils/calendarIntegration";
+import { isPastDateTime } from "@/utils/bookingDates";
 import BookingSlotPicker from "@/components/Providers/BookingSlotPicker";
 import { formatMoney } from "@/utils/money";
 import { trackFunnel, trackFeature } from "@/telemetry/track";
@@ -156,6 +158,11 @@ export default function BookingFormModal({
   const [notes, setNotes] = useState("");
   const [repeat, setRepeat] = useState(false); // recurring cycle (2.6 grooming)
   const [addCal, setAddCal] = useState(false); // add to phone calendar (2.80)
+  // Double-submit guard. book.isPending only turns on once the booking POST starts — AFTER the
+  // calendar prompt and the payment checkout — so a second tap in that window created a second
+  // payment order and a second booking. The ref blocks a same-frame tap; the state disables the CTA.
+  const submittingRef = useRef(false);
+  const [submitting, setSubmitting] = useState(false);
 
   // Pay-at-request policy of the chosen service (migration 0070): drives both the heads-up in the
   // form and the checkout in handleConfirm. A 'none' policy — or a deposit/full policy with no
@@ -225,7 +232,23 @@ export default function BookingFormModal({
     onClose?.();
   };
 
+  // Android Back / the X on a filled form asks before throwing the entry away (same pattern as
+  // AddVetRecordModal, #951). Nothing typed or picked → closes straight away.
+  const requestClose = () => {
+    if (submittingRef.current) return;
+    const dirty = !!(date || time || selectedSlot || notes.trim());
+    if (!dirty) {
+      resetAndClose();
+      return;
+    }
+    Alert.alert(t("booking.discardTitle"), t("booking.discardBody"), [
+      { text: t("booking.keepEditing"), style: "cancel" },
+      { text: t("booking.discardConfirm"), style: "destructive", onPress: resetAndClose },
+    ]);
+  };
+
   const handleConfirm = async () => {
+    if (submittingRef.current || book.isPending) return;
     // No active pet → block with a friendly message, never POST.
     if (!currentPet?.id) {
       Alert.alert(
@@ -262,9 +285,16 @@ export default function BookingFormModal({
         );
         return;
       }
+      if (isPastDateTime(date, time)) {
+        Alert.alert(t("booking.pastTimeTitle"), t("booking.pastTimeBody"));
+        return;
+      }
       appointmentDate = date;
       appointmentTime = time;
     }
+
+    submittingRef.current = true;
+    setSubmitting(true);
 
     // Add-to-calendar (2.80): OPTIONAL and best-effort. Create the device event up front
     // so its id is persisted with the booking; a denied permission or failure must NEVER
@@ -277,13 +307,17 @@ export default function BookingFormModal({
         appointment_date: appointmentDate,
         appointment_time: appointmentTime,
         provider_name: provider?.name,
-        notes: notes || undefined,
+        notes: notes.trim() || undefined,
       };
-      const result =
-        activeCapability === "telehealth"
-          ? await addTelehealthToCalendar(item, currentPet.name)
-          : await addBookingToCalendar(item, currentPet.name);
-      if (result.success) calendarEventId = result.eventId;
+      try {
+        const result =
+          activeCapability === "telehealth"
+            ? await addTelehealthToCalendar(item, currentPet.name)
+            : await addBookingToCalendar(item, currentPet.name);
+        if (result?.success) calendarEventId = result.eventId;
+      } catch {
+        /* the calendar is optional — book without it */
+      }
     }
 
     // A pay-with-credit walk (B4) never takes a checkout — the credit is spent at pickup (B3).
@@ -319,7 +353,7 @@ export default function BookingFormModal({
         // Free-form capabilities send neither, exactly as before.
         start_at: startAt,
         end_at: endAt,
-        notes: notes || undefined,
+        notes: notes.trim() || undefined,
         // Recurring cycle (2.6): when the owner opts in, carry the capability's RRULE so
         // the booking recurs and the existing reminder engine nudges a re-book.
         recurrence_rule:
@@ -365,15 +399,27 @@ export default function BookingFormModal({
       }
     } catch (err) {
       formTelemetry.error();
+      // The booking did not go through: drop the phone-calendar event created for it above, or
+      // the owner keeps a reminder for an appointment that doesn't exist.
+      if (calendarEventId) {
+        try {
+          await removeSurfaceEventFromCalendar(calendarEventId);
+        } catch {
+          /* best-effort */
+        }
+      }
       // Surface backend 400/403/404 messages instead of swallowing them.
       Alert.alert(t("booking.couldntBook"), friendlyErrorMessage(err, "common.pleaseTryAgain"));
+    } finally {
+      submittingRef.current = false;
+      setSubmitting(false);
     }
   };
 
   return (
     <KeyboardSafeFormModal
       visible={visible}
-      onClose={resetAndClose}
+      onClose={requestClose}
       title={
         provider
           ? t("leftoverUi.booking.bookWith", { name: provider.name })
@@ -386,7 +432,7 @@ export default function BookingFormModal({
       }
       icon={copy.icon}
       ctaLabel={(() => {
-        if (book.isPending) return t("leftoverUi.booking.sending");
+        if (book.isPending || submitting) return t("leftoverUi.booking.sending");
         const base = slotBased ? t("booking.reserveSlot") : t("leftoverUi.booking.confirmNoun", { noun });
         // Show the selected service's amount on the CTA (charge for deposit/full, price for
         // pay-later); no amount when no priced service is selected.
@@ -397,7 +443,7 @@ export default function BookingFormModal({
       ctaColor={COLORS.coral}
       onCtaPress={handleConfirm}
       // Slot-based: the CTA stays disabled until a discrete slot is chosen (OSDE flow).
-      ctaDisabled={book.isPending || (slotBased && !selectedSlot)}
+      ctaDisabled={book.isPending || submitting || (slotBased && !selectedSlot)}
       backgroundColor={COLORS.cream}
     >
       {!currentPet?.id && (
@@ -633,6 +679,8 @@ export default function BookingFormModal({
           <TouchableOpacity
             testID="booking-recurrence"
             onPress={() => setRepeat((v) => !v)}
+            accessibilityRole="checkbox"
+            accessibilityState={{ checked: repeat }}
             style={{
               flexDirection: "row",
               alignItems: "center",
@@ -668,6 +716,8 @@ export default function BookingFormModal({
         <TouchableOpacity
           testID="booking-add-calendar"
           onPress={() => setAddCal((v) => !v)}
+          accessibilityRole="checkbox"
+          accessibilityState={{ checked: addCal }}
           style={{
             flexDirection: "row",
             alignItems: "center",
@@ -703,6 +753,8 @@ function Chip({ label, selected, onPress, testID }) {
     <TouchableOpacity
       testID={testID}
       onPress={onPress}
+      accessibilityRole="button"
+      accessibilityState={{ selected: !!selected }}
       style={{
         paddingHorizontal: 14,
         paddingVertical: 9,

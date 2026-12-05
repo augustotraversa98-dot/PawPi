@@ -1,9 +1,10 @@
 import React from "react";
-import { View, Text, ScrollView, Linking, Platform } from "react-native";
+import { View, Text, ScrollView, Linking, Platform, Alert } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useRouter } from "expo-router";
 import { ArrowLeft, MapPin, Navigation, Heart } from "lucide-react-native";
 import { useTranslation } from "react-i18next";
+import { friendlyErrorMessage } from "@/utils/appAlert";
 import { COLORS } from "@/constants/colors";
 import { TYPE, RADIUS, SPACING, MATERIALS, BLUR } from "@/constants/theme";
 import { Card, PressableScale, GlassSurface } from "@/components/ui";
@@ -96,7 +97,14 @@ export default function SavedPlacesScreen() {
                 </View>
                 <PressableScale
                   testID={`place-remove-${p.place_id}`}
-                  onPress={() => unsave.mutate(p.id)}
+                  onPress={() => {
+                    if (unsave.isPending) return;
+                    unsave.mutate(p.id, {
+                      onError: (e) =>
+                        Alert.alert(t("places.saveFailed"), friendlyErrorMessage(e, "common.pleaseTryAgain")),
+                    });
+                  }}
+                  accessibilityRole="button"
                   accessibilityLabel={t("places.remove")}
                   hitSlop={8}
                 >

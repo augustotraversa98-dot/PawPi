@@ -54,7 +54,7 @@ export default function WriteReviewModal({
           onClose();
         },
         onError: (error) => {
-          Alert.alert(t("writeReview.errorTitle"), friendlyErrorMessage(error, "common.retry"));
+          Alert.alert(t("writeReview.errorTitle"), friendlyErrorMessage(error, "common.pleaseTryAgain"));
         },
       },
     );
@@ -149,6 +149,8 @@ export default function WriteReviewModal({
             onPress={() => setRating(n)}
             disabled={submitting}
             accessibilityLabel={t("writeReview.rateStars", { count: n })}
+            accessibilityRole="button"
+            accessibilityState={{ selected: n === rating }}
           >
             <Star
               size={36}

@@ -8,10 +8,10 @@ import { isValidCoord } from "@/utils/walkBuddies";
 import { mapsAvailable } from "@/utils/mapsAvailable";
 
 const C = {
-  card: "#FFFBF7",
+  card: COLORS.card, // brand tokens (were off-palette near-duplicates)
   coral: COLORS.coral,
-  peach: "#FFE5D9",
-  mutedBrown: "#8B7355",
+  peach: COLORS.peach,
+  mutedBrown: COLORS.mutedBrown,
 };
 
 function toPoints(points) {

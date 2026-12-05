@@ -1242,6 +1242,7 @@
     "addressOrLocation": "Escribí una dirección o usá tu ubicación"
   },
   "transport": {
+    "cancelFailed": "No se pudo cancelar el viaje",
     "trackTitle": "Viaje en vivo",
     "completedTitle": "Resumen del viaje",
     "trackLive": "Seguir en vivo",
@@ -1340,6 +1341,7 @@
     "premiumContactNote": "Prima: {{insurer}} se comunicará con vos para coordinar el pago — acá no hay ningún paso de pago."
   },
   "places": {
+    "saveFailed": "No se pudieron actualizar tus lugares guardados",
     "title": "Lugares pet-friendly",
     "nearby": "Cerca",
     "saved": "Guardados",
@@ -1457,6 +1459,12 @@
     "rsvpFirst": "Confirmá \"voy\" para agregar este evento a tu calendario"
   },
   "booking": {
+    "discardTitle": "¿Descartar esta reserva?",
+    "discardBody": "Lo que cargaste no se va a enviar.",
+    "keepEditing": "Seguir editando",
+    "discardConfirm": "Descartar",
+    "pastTimeTitle": "Ese horario ya pasó",
+    "pastTimeBody": "Elegí un horario posterior a ahora.",
     "reserveSlot": "Reservar turno",
     "modality": "Modalidad",
     "modalityInPerson": "Presencial",
@@ -2869,6 +2877,13 @@
     "couldNotSend": "No se pudo enviar"
   },
   "shop": {
+    "cancelFailed": "No se pudo cancelar la recompra automática",
+    "plan": {
+      "weekly": "Semanal",
+      "biweekly": "Cada 2 semanas",
+      "monthly": "Mensual",
+      "quarterly": "Cada 3 meses"
+    },
     "title": "Tienda 🛍️",
     "subtitle": "Comida, juguetes y accesorios — con envío",
     "tabBrowse": "Explorar",
@@ -3190,6 +3205,10 @@
     }
   },
   "daycare": {
+    "endBeforeStartTitle": "Revisá las fechas",
+    "endBeforeStartBody": "La fecha de salida no puede ser anterior a la de entrada.",
+    "nights_one": "{{count}} noche",
+    "nights_other": "{{count}} noches",
     "headerTitle": "Guardería y hospedaje 🏠",
     "headerSubtitle": "Reservá una estadía y recibí reportes diarios",
     "messages": "Mensajes",

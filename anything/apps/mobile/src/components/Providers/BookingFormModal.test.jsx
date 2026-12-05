@@ -40,9 +40,11 @@ jest.mock("react-i18next", () => ({
 }));
 const mockAddBookingToCalendar = jest.fn();
 const mockAddTelehealthToCalendar = jest.fn();
+const mockRemoveCalendarEvent = jest.fn(() => Promise.resolve({ success: true }));
 jest.mock("@/utils/calendarIntegration", () => ({
   addBookingToCalendar: (...a) => mockAddBookingToCalendar(...a),
   addTelehealthToCalendar: (...a) => mockAddTelehealthToCalendar(...a),
+  removeSurfaceEventFromCalendar: (...a) => mockRemoveCalendarEvent(...a),
 }));
 jest.mock("lucide-react-native", () =>
   new Proxy({}, { get: () => () => null }),
@@ -53,7 +55,7 @@ jest.mock("@/components/DateField", () => {
   return {
     __esModule: true,
     default: ({ onChange, testID }) => (
-      <Pressable testID={testID} onPress={() => onChange("2026-07-01")}>
+      <Pressable testID={testID} onPress={() => onChange("2099-07-01")}>
         <Text>date</Text>
       </Pressable>
     ),
@@ -299,7 +301,7 @@ test("a non-slot capability (sitter) keeps the free-form DateField/TimeField flo
   const arg = mockMutateAsync.mock.calls[0][0];
   expect(arg).toMatchObject({
     capability: "sitter",
-    appointment_date: "2026-07-01",
+    appointment_date: "2099-07-01",
     appointment_time: "09:30",
   });
   // No slot for the free-form flow.
@@ -655,4 +657,103 @@ test("the reason chips are gone and reason_for_visit is no longer sent", async (
   fireEvent.press(view.getByText(/booking\.reserveSlot/));
   await waitFor(() => expect(mockMutateAsync).toHaveBeenCalledTimes(1));
   expect(mockMutateAsync.mock.calls[0][0].reason_for_visit).toBeUndefined();
+});
+
+// ── Night run 2 (R2-H): double submit, orphaned calendar events, past times, discard ─────
+
+test("a double tap while checkout is in flight creates ONE payment order and ONE booking", async () => {
+  mockCurrentPet = { id: 7, name: "Rex" };
+  let resolveCheckout;
+  mockCheckoutMutateAsync.mockImplementation(
+    () => new Promise((r) => { resolveCheckout = r; }),
+  );
+  const view = render(
+    <BookingFormModal visible onClose={jest.fn()} provider={PROVIDER} locations={[]} services={PAID_FULL} />,
+  );
+  selectSlot(view);
+  fireEvent.press(view.getByTestId("booking-service-5"));
+  const cta = view.getByText(/booking\.reserveSlot/);
+  fireEvent.press(cta);
+  fireEvent.press(cta);
+  await waitFor(() => expect(mockCheckoutMutateAsync).toHaveBeenCalledTimes(1));
+  resolveCheckout({ order: { id: 900 }, checkoutUrl: "https://mp/checkout/900" });
+  await waitFor(() => expect(mockMutateAsync).toHaveBeenCalledTimes(1));
+  expect(mockCheckoutMutateAsync).toHaveBeenCalledTimes(1);
+});
+
+test("a booking that fails removes the phone-calendar event it just created", async () => {
+  mockCurrentPet = { id: 7, name: "Rex" };
+  mockMutateAsync.mockRejectedValueOnce(new Error("slot taken"));
+  const view = renderForm();
+  selectSlot(view);
+  fireEvent.press(view.getByTestId("booking-add-calendar"));
+  fireEvent.press(view.getByText(/booking\.reserveSlot/));
+  await waitFor(() => expect(mockRemoveCalendarEvent).toHaveBeenCalledWith("evt-1"));
+  expect(Alert.alert).toHaveBeenCalledWith("booking.couldntBook", expect.any(String));
+});
+
+test("a free-form booking for a time that has already passed is blocked (no POST)", async () => {
+  mockCurrentPet = { id: 7, name: "Rex" };
+  jest.useFakeTimers({ now: new Date(2099, 6, 1, 15, 0), doNotFake: ["nextTick", "setImmediate"] });
+  try {
+    const view = render(
+      <BookingFormModal
+        visible
+        onClose={jest.fn()}
+        provider={{ id: 3, name: "Sunny Sitters" }}
+        locations={[]}
+        services={[]}
+        capability="sitter"
+      />,
+    );
+    fireEvent.press(view.getByTestId("booking-date")); // 2099-07-01
+    fireEvent.press(view.getByTestId("booking-time")); // 09:30, before "now" (15:00)
+    fireEvent.press(view.getByText("leftoverUi.booking.confirmNoun"));
+    expect(Alert.alert).toHaveBeenCalledWith("booking.pastTimeTitle", "booking.pastTimeBody");
+    expect(mockMutateAsync).not.toHaveBeenCalled();
+  } finally {
+    jest.useRealTimers();
+  }
+});
+
+test("closing a filled form asks before discarding; an untouched form closes at once", () => {
+  mockCurrentPet = { id: 7, name: "Rex" };
+  const onClose = jest.fn();
+  const view = render(
+    <BookingFormModal
+      visible
+      onClose={onClose}
+      provider={{ id: 3, name: "Sunny Sitters" }}
+      locations={[]}
+      services={[]}
+      capability="sitter"
+    />,
+  );
+  const close = view.getByLabelText("feedUi.keyboardSafeFormModal.close");
+  fireEvent.press(close);
+  expect(onClose).toHaveBeenCalledTimes(1);
+  expect(Alert.alert).not.toHaveBeenCalled();
+
+  fireEvent.press(view.getByTestId("booking-date"));
+  fireEvent.press(close);
+  expect(onClose).toHaveBeenCalledTimes(1);
+  expect(Alert.alert).toHaveBeenCalledWith(
+    "booking.discardTitle",
+    "booking.discardBody",
+    expect.any(Array),
+  );
+  const buttons = Alert.alert.mock.calls[0][2];
+  buttons.find((b) => b.style === "destructive").onPress();
+  expect(onClose).toHaveBeenCalledTimes(2);
+});
+
+test("service chips and toggles expose their selected / checked state to TalkBack", () => {
+  mockCurrentPet = { id: 7, name: "Rex" };
+  const view = renderForm();
+  fireEvent.press(view.getByTestId("booking-service-5"));
+  expect(view.getByTestId("booking-service-5").props.accessibilityState).toEqual({ selected: true });
+  const cal = view.getByTestId("booking-add-calendar");
+  expect(cal.props.accessibilityState).toEqual({ checked: false });
+  fireEvent.press(cal);
+  expect(view.getByTestId("booking-add-calendar").props.accessibilityState).toEqual({ checked: true });
 });

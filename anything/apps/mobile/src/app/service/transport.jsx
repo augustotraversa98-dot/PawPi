@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useRef, useState } from "react";
 import {
   View,
   Text,
@@ -37,6 +37,8 @@ import {
 import { friendlyErrorMessage } from "@/utils/appAlert";
 import { formatMoney } from "@/utils/money";
 import { combineDateTimeToISO } from "@/utils/canonicalDateTime";
+import { formatLocalDateTime } from "@/utils/localeDateTime";
+import { isPastDateTime } from "@/utils/bookingDates";
 
 const statusLabel = (tr, status) =>
   ({
@@ -79,17 +81,23 @@ export default function TransportScreen() {
   const book = useBookTransport();
   const checkout = useBookingCheckout();
   const [payingId, setPayingId] = useState(null);
+  const payingRef = useRef(false);
+  const bookingRef = useRef(false);
   const cancel = useCancelTransport();
 
   // Pay the provider-set fare of a confirmed trip via MercadoPago (pay-on-confirm).
   // Links the payment to the trip through the order's source_ref = "transport:<id>";
   // the trip's `paid` flag (from GET /api/transport-trips) flips once the payment lands.
   const payTrip = async (t) => {
+    // One checkout at a time: a second tap while MercadoPago is opening must not create a
+    // second payment order for the same trip.
+    if (payingId != null || payingRef.current) return;
     const cents = Math.round(Number(t.fare_amount) * 100);
     if (!Number.isFinite(cents) || cents <= 0) {
       Alert.alert(tr("transport.noFareTitle"), tr("transport.noFareBody"));
       return;
     }
+    payingRef.current = true;
     setPayingId(t.id);
     try {
       // The server derives the amount from the trip's fare (source_ref "transport:<id>") — we send
@@ -104,6 +112,7 @@ export default function TransportScreen() {
     } catch (e) {
       Alert.alert(tr("transport.couldNotStartPayment"), friendlyErrorMessage(e, "common.pleaseTryAgain"));
     } finally {
+      payingRef.current = false;
       setPayingId(null);
     }
   };
@@ -126,9 +135,14 @@ export default function TransportScreen() {
     provider && currentPet?.id && date && time && pickupAddr.trim() && dropoffAddr.trim();
 
   const submit = async () => {
-    if (!canBook) return;
+    if (!canBook || bookingRef.current || book.isPending) return;
     const scheduledAt = combineDateTimeToISO(date, time);
     if (!scheduledAt) return; // never throw on an incomplete / invalid date-time
+    if (isPastDateTime(date, time)) {
+      Alert.alert(tr("booking.pastTimeTitle"), tr("booking.pastTimeBody"));
+      return;
+    }
+    bookingRef.current = true;
     try {
       await book.mutateAsync({
         providerId: provider.id,
@@ -146,12 +160,22 @@ export default function TransportScreen() {
         notes: notes.trim() || null,
       });
       Alert.alert(tr("transport.tripRequestedTitle"), tr("transport.tripRequestedBody"));
+      // Clear the whole form (the map pins, size and carrier too) so the next trip starts clean.
       setProvider(null);
+      setDate("");
+      setTime("");
       setPickupAddr("");
+      setPickupCoord(null);
       setDropoffAddr("");
+      setDropoffCoord(null);
+      setTripType("one_way");
+      setPetSize("");
+      setCarrier(false);
       setNotes("");
     } catch (e) {
       Alert.alert(tr("transport.couldNotBook"), friendlyErrorMessage(e, "common.pleaseTryAgain"));
+    } finally {
+      bookingRef.current = false;
     }
   };
 
@@ -177,7 +201,16 @@ export default function TransportScreen() {
 
   // Cancel a trip; first remove any device calendar event (the server also clears the
   // stored id on cancel). Calendar removal is best-effort and never blocks the cancel.
+  // Cancel first: removing the calendar event before a cancel that then fails would leave a
+  // live trip with no reminder. A failed cancel now says so instead of doing nothing.
   const cancelTrip = async (trip) => {
+    if (cancel.isPending) return;
+    try {
+      await cancel.mutateAsync(trip.id);
+    } catch (e) {
+      Alert.alert(tr("transport.cancelFailed"), friendlyErrorMessage(e, "common.pleaseTryAgain"));
+      return;
+    }
     if (trip.calendar_event_id) {
       try {
         await removeSurfaceEventFromCalendar(trip.calendar_event_id);
@@ -185,7 +218,6 @@ export default function TransportScreen() {
         /* best-effort */
       }
     }
-    cancel.mutate(trip.id);
   };
 
   const messageProvider = (t) => {
@@ -221,7 +253,7 @@ export default function TransportScreen() {
           alignItems: "center",
         }}
       >
-        <PressableScale accessibilityRole="button" accessibilityLabel={tr("common.back")} onPress={() => router.back()} style={{ marginRight: SPACING.md }}>
+        <PressableScale accessibilityRole="button" accessibilityLabel={tr("common.back")} hitSlop={12} onPress={() => router.back()} style={{ marginRight: SPACING.md }}>
           <ArrowLeft size={22} color={COLORS.warmBrown} />
         </PressableScale>
         <View style={{ flex: 1 }}>
@@ -367,6 +399,8 @@ export default function TransportScreen() {
 
             <PressableScale
               testID="book-transport"
+              accessibilityRole="button"
+              accessibilityState={{ disabled: !canBook || book.isPending }}
               onPress={submit}
               disabled={!canBook || book.isPending}
               style={{
@@ -412,6 +446,14 @@ export default function TransportScreen() {
                   {statusLabel(tr, t.status)}
                 </Text>
               </View>
+              {formatLocalDateTime(t.scheduled_at) ? (
+                <Text
+                  testID={`trip-when-${t.id}`}
+                  style={[TYPE.subhead, { color: COLORS.warmBrown, fontWeight: "700", marginTop: SPACING.xs }]}
+                >
+                  {formatLocalDateTime(t.scheduled_at, { weekday: "short" })}
+                </Text>
+              ) : null}
               <Text style={[TYPE.subhead, { color: COLORS.mutedBrown, fontWeight: "500", marginTop: SPACING.xs }]}>
                 {t.pickup_address} → {t.dropoff_address}
               </Text>
@@ -432,7 +474,11 @@ export default function TransportScreen() {
                 <PressableScale
                   testID={`pay-${t.id}`}
                   onPress={() => payTrip(t)}
+                  disabled={payingId != null}
+                  accessibilityRole="button"
+                  accessibilityState={{ disabled: payingId != null, busy: payingId === t.id }}
                   style={{
+                    opacity: payingId != null ? 0.6 : 1,
                     backgroundColor: COLORS.coral,
                     borderRadius: RADIUS.control,
                     paddingVertical: 10,
@@ -448,6 +494,7 @@ export default function TransportScreen() {
               <View style={{ flexDirection: "row", gap: SPACING.sm, marginTop: SPACING.sm }}>
                 <PressableScale
                   testID={`message-${t.id}`}
+                    accessibilityRole="button"
                   onPress={() => messageProvider(t)}
                   style={{ flexDirection: "row", alignItems: "center", gap: 6 }}
                 >
@@ -457,6 +504,7 @@ export default function TransportScreen() {
                 {(t.status === "requested" || t.status === "confirmed" || t.status === "en_route") && (
                   <PressableScale
                     testID={`add-calendar-${t.id}`}
+                    accessibilityRole="button"
                     onPress={() => addTripToCalendar(t)}
                     style={{ flexDirection: "row", alignItems: "center", gap: 6 }}
                   >
@@ -469,6 +517,7 @@ export default function TransportScreen() {
                 {t.status === "en_route" && (
                   <PressableScale
                     testID={`track-${t.id}`}
+                    accessibilityRole="button"
                     onPress={() => router.push(`/transport-track?tripId=${t.id}`)}
                     style={{ flexDirection: "row", alignItems: "center", gap: 6 }}
                   >
@@ -479,6 +528,7 @@ export default function TransportScreen() {
                 {(t.status === "requested" || t.status === "confirmed") && (
                   <PressableScale
                     testID={`cancel-${t.id}`}
+                    accessibilityRole="button"
                     onPress={() =>
                       Alert.alert(tr("transport.cancelTripTitle"), "", [
                         { text: tr("transport.keep"), style: "cancel" },
@@ -486,7 +536,7 @@ export default function TransportScreen() {
                       ])
                     }
                   >
-                    <Text style={[TYPE.body, { color: "#C2410C", fontWeight: "700" }]}>{tr("common.cancel")}</Text>
+                    <Text style={[TYPE.body, { color: COLORS.terracotta, fontWeight: "700" }]}>{tr("common.cancel")}</Text>
                   </PressableScale>
                 )}
               </View>

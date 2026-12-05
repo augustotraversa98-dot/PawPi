@@ -252,3 +252,39 @@ test("checkout strings are translated (no hardcoded English key leaks)", () => {
   expect(scr.queryByText("storefront.checkoutTotal")).toBeNull();
   expect(scr.getByTestId("storefront-checkout")).toBeTruthy();
 });
+
+// ─────────────── Night run 2 (R2-H): double tap on Pay + edge-to-edge insets ───────────────
+test("a double tap on Pay starts ONE checkout (no second MercadoPago order)", async () => {
+  let resolve;
+  mockCheckout.mockImplementation(() => new Promise((r) => { resolve = r; }));
+  const alertSpy = jest.spyOn(Alert, "alert").mockImplementation(() => {});
+  const openSpy = jest.spyOn(Linking, "openURL").mockResolvedValue();
+  try {
+    const scr = renderCatalog();
+    openCheckoutSheet(scr);
+    fireEvent.press(scr.getByTestId("storefront-pay"));
+    fireEvent.press(scr.getByTestId("storefront-pay"));
+    expect(mockCheckout).toHaveBeenCalledTimes(1);
+    resolve({ checkoutUrl: "https://mp/checkout" });
+    await waitFor(() => expect(openSpy).toHaveBeenCalledTimes(1));
+    expect(mockCheckout).toHaveBeenCalledTimes(1);
+  } finally {
+    alertSpy.mockRestore();
+    openSpy.mockRestore();
+  }
+});
+
+test("H-08: the checkout sheet and the pinned cart bar keep their buttons above the nav bar", () => {
+  const { SafeAreaInsetsContext } = require("react-native-safe-area-context");
+  const insets = { top: 24, bottom: 48, left: 0, right: 0 };
+  const scr = render(
+    <SafeAreaInsetsContext.Provider value={insets}>
+      <StorefrontCatalog shop={{ id: 1, name: "Paws Store" }} petId={7} onClose={jest.fn()} />
+    </SafeAreaInsetsContext.Provider>,
+  );
+  openCheckoutSheet(scr);
+  const { StyleSheet } = require("react-native");
+  const sheet = StyleSheet.flatten(scr.getByTestId("storefront-checkout-sheet").props.style);
+  expect(sheet.paddingBottom).toBeGreaterThanOrEqual(48 + 24);
+  expect(scr.getByTestId("storefront-pay").props.accessibilityRole).toBe("button");
+});
