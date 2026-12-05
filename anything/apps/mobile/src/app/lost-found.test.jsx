@@ -166,3 +166,16 @@ describe("Lost & Found — failed load", () => {
     expect(refetch).toHaveBeenCalled();
   });
 });
+
+// R2-G-22 (night 7): while my reports load, "is safe" + "Mark as lost" must not flash.
+test("My pet tab shows a spinner while my reports load, then the active report", () => {
+  mockMine = { data: undefined, isLoading: true };
+  const s = render(<LostFoundScreen />);
+  fireEvent.press(s.getByTestId("tab-mine"));
+  expect(s.getByTestId("my-reports-loading")).toBeTruthy();
+  expect(s.queryByTestId("mark-lost-open")).toBeNull();
+  mockMine = { data: [{ id: 7, pet_id: 1, pet_name: "Rex", status: "active", last_seen_area: "Park" }], isLoading: false };
+  s.rerender(<LostFoundScreen />);
+  expect(s.queryByTestId("my-reports-loading")).toBeNull();
+  expect(s.getByTestId("resolve-lost")).toBeTruthy();
+});

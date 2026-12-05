@@ -70,7 +70,7 @@ export default function LostFoundScreen() {
   }, []);
 
   const { data: nearby, isLoading: nearbyLoading, isError: nearbyError, refetch: refetchNearby } = useLostReports(location);
-  const { data: mine } = useMyLostReports();
+  const { data: mine, isLoading: mineLoading } = useMyLostReports();
   const markLost = useMarkLost();
   const resolve = useResolveLost();
 
@@ -188,7 +188,10 @@ export default function LostFoundScreen() {
           </>
         ) : (
           <>
-            {myActive ? (
+            {/* While my reports load, show a spinner: "is safe" + "Mark as lost" used to flash before an active report (R2-G-22). */}
+            {mineLoading && !mine ? (
+              <ActivityIndicator testID="my-reports-loading" color={C.red} style={{ marginTop: 32 }} />
+            ) : myActive ? (
               <MyActiveReport report={myActive} onResolve={() => confirmResolve(myActive)} resolving={resolve.isPending} />
             ) : (
               <View style={{ alignItems: "center", padding: 20 }}>
