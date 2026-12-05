@@ -8,6 +8,7 @@ import {
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useRouter } from "expo-router";
+import { goBackOr } from "@/utils/navigationBack";
 import * as Location from "expo-location";
 import { useTranslation } from "react-i18next";
 import { ArrowLeft, Footprints, Play, QrCode, History, ChevronRight, Check, Clock } from "lucide-react-native";
@@ -265,7 +266,7 @@ export default function WalkerWalksScreen() {
         }}
       >
         <TouchableOpacity accessibilityLabel={t("common.back")} accessibilityRole="button" hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
-          onPress={() => router.back()}
+          onPress={() => goBackOr(router, "/business")}
           style={{ marginRight: 14 }}
         >
           <ArrowLeft size={22} color={COLORS.warmBrown} />
