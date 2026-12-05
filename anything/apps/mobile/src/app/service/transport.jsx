@@ -5,7 +5,6 @@ import {
   TextInput,
   Switch,
   Alert,
-  Linking,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useRouter } from "expo-router";
@@ -39,6 +38,7 @@ import { formatMoney } from "@/utils/money";
 import { combineDateTimeToISO } from "@/utils/canonicalDateTime";
 import { formatLocalDateTime } from "@/utils/localeDateTime";
 import { isPastDateTime } from "@/utils/bookingDates";
+import { openUrlOrAlert } from "@/utils/openExternalUrl";
 
 const statusLabel = (tr, status) =>
   ({
@@ -109,7 +109,7 @@ export default function TransportScreen() {
         source_ref: `transport:${t.id}`,
       });
       const url = res.checkoutUrl || res.deeplink;
-      if (url) Linking.openURL(url).catch(() => {});
+      if (url) openUrlOrAlert(url);
     } catch (e) {
       Alert.alert(tr("transport.couldNotStartPayment"), friendlyErrorMessage(e, "common.pleaseTryAgain"));
     } finally {

@@ -6,7 +6,6 @@ import {
   TouchableOpacity,
   ActivityIndicator,
   Alert,
-  Linking,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useRouter } from "expo-router";
@@ -34,6 +33,7 @@ import {
 import { useMyProfileId } from "@/hooks/useUserProfile";
 import { formatDisplayDate } from "@/utils/canonicalDateTime";
 import { friendlyErrorMessage } from "@/utils/appAlert";
+import { openUrlOrAlert } from "@/utils/openExternalUrl";
 
 // Business hub → Adoption applications review (ticket A2, extended by A3). A root-level pushed
 // screen (mirrors walker-walks) — NOT a 5th business tab. Lists the active shelter's incoming
@@ -173,14 +173,14 @@ function ApplicationCard({ app, t, onApprove, onDecline, onUnderReview, onMessag
         <ContactRow
           icon={<Mail size={14} color={COLORS.coral} />}
           value={email}
-          onPress={() => Linking.openURL(`mailto:${email}`)}
+          onPress={() => openUrlOrAlert(`mailto:${email}`, { value: email })}
         />
       ) : null}
       {phone ? (
         <ContactRow
           icon={<Phone size={14} color={COLORS.coral} />}
           value={phone}
-          onPress={() => Linking.openURL(`tel:${phone.replace(/[^\d+]/g, "")}`)}
+          onPress={() => openUrlOrAlert(`tel:${phone.replace(/[^\d+]/g, "")}`, { value: phone })}
         />
       ) : null}
 

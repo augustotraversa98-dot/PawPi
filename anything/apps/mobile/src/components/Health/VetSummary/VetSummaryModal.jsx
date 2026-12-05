@@ -7,6 +7,7 @@ import {
   TextInput,
   ActivityIndicator,
   Share,
+  Alert,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useTranslation } from "react-i18next";
@@ -90,8 +91,9 @@ export default function VetSummaryModal({ visible, onClose }) {
     if (!summary) return;
     try {
       await Share.share({ message: summaryToText(summary, flags, questions) });
-    } catch (e) {
-      // graceful no-op
+    } catch {
+      // Closing the sheet resolves (never lands here); a sheet that could not open says so (R6-3-02).
+      Alert.alert(t("common.shareFailed"));
     }
   };
 

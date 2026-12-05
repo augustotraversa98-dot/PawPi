@@ -34,6 +34,7 @@ import {
 } from "@/utils/calendarIntegration";
 import { friendlyErrorMessage } from "@/utils/appAlert";
 import ScreenErrorBoundary from "@/components/ScreenErrorBoundary";
+import { openUrlOrAlert } from "@/utils/openExternalUrl";
 
 // Community Events / meetups (ticket 2.74). Upcoming published events on a 2.68 Apple map + a list;
 // RSVP toggle (going/not_going) with a live attendee count; "Directions" to Apple Maps; hosts can
@@ -53,7 +54,7 @@ function openDirections(e) {
     Platform.OS === "ios"
       ? `http://maps.apple.com/?daddr=${q}`
       : `https://www.google.com/maps/dir/?api=1&destination=${q}`;
-  Linking.openURL(url).catch(() => {});
+  openUrlOrAlert(url);
 }
 
 // A render error on this screen shows a friendly "Something went wrong" with Try again / Back

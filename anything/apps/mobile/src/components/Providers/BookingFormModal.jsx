@@ -5,7 +5,6 @@ import {
   TouchableOpacity,
   TextInput,
   Alert,
-  Linking,
 } from "react-native";
 import { useTranslation } from "react-i18next";
 import { COLORS } from "@/constants/colors";
@@ -30,6 +29,7 @@ import {
   slotZonedParts,
 } from "@/utils/providerSlots";
 import { friendlyErrorMessage } from "@/utils/appAlert";
+import { openUrlOrAlert } from "@/utils/openExternalUrl";
 
 // Per-capability copy so the SAME modal serves vet / grooming / walking / daycare /
 // sitting / training (ticket 2.4 — generalize the book flow to any capability). Falls
@@ -386,7 +386,7 @@ export default function BookingFormModal({
           t("booking.completePaymentTitle"),
           t("booking.completePaymentBody", { noun, provider: provider.name }),
         );
-        Linking.openURL(checkoutUrl).catch(() => {});
+        openUrlOrAlert(checkoutUrl);
       } else if (takePayment) {
         // Payment was required but no checkout URL came back — the charge could NOT be
         // started. The booking exists but is unpaid; never imply it's a normal free

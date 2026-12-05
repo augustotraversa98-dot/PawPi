@@ -10,7 +10,6 @@ import {
   Modal,
   TextInput,
   Alert,
-  Linking,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useRouter } from "expo-router";
@@ -47,6 +46,7 @@ import ProviderListControls, {
   useProviderListFilter,
 } from "@/components/Providers/ProviderListControls";
 import { friendlyErrorMessage } from "@/utils/appAlert";
+import { openUrlOrAlert } from "@/utils/openExternalUrl";
 
 // Daycare & Boarding discovery + stays (ticket 2.8) — browse PUBLISHED daycare providers
 // (real data, no mocks) and manage the active pet's STAYS: book a multi-day stay with
@@ -539,7 +539,7 @@ function BookStayModal({ provider, petId, onClose }) {
           t("daycare.bookedPayTitle"),
           t("daycare.bookedPayBody"),
         );
-        Linking.openURL(res.checkoutUrl).catch(() => {});
+        openUrlOrAlert(res.checkoutUrl);
       } else if (needsVax) {
         Alert.alert(
           t("daycare.bookedVaxTitle"),

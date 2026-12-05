@@ -106,6 +106,7 @@
     "goHome": "Go to home"
   },
   "common": {
+    "shareFailed": "Couldn't share. Please try again.",
     "invalidAmount": "Enter a valid amount (e.g. 12.50 or 1,250.00)",
     "invalidWeight": "Enter a valid weight, up to {{max}} {{unit}} (e.g. 12.5).",
     "invalidDistance": "Enter a valid distance, up to {{max}} (e.g. 2.5).",
@@ -3451,6 +3452,7 @@
     "createAccount": "Create account",
     "logIn": "Log in",
     "uploadFailed": "Couldn't upload that document.",
+    "fileTooLarge": "That file is over 25 MB. Choose a smaller one.",
     "pickFailed": "Couldn't pick that document.",
     "pleaseEnterName": "Please enter your business name.",
     "pleaseChooseService": "Please choose at least one service.",

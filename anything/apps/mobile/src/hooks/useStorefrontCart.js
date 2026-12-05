@@ -1,8 +1,9 @@
 import { useMemo, useRef, useState } from "react";
 import { friendlyErrorMessage } from "@/utils/appAlert";
-import { Alert, Linking } from "react-native";
+import { Alert } from "react-native";
 import { useTranslation } from "react-i18next";
 import { useShopProducts, useShopCheckout } from "@/hooks/useProviders";
+import { openUrlOrAlert } from "@/utils/openExternalUrl";
 
 // Cart + checkout logic for a store's storefront (PR-3a behavior-preserving extraction), moved
 // VERBATIM out of StorefrontCatalog so BOTH the modal and (PR-3b) the inline browse surface can
@@ -108,7 +109,7 @@ export function useStorefrontCart(shop, petId, { onComplete } = {}) {
       if (payUrl) {
         // Send the buyer to MercadoPago. The order stays PENDING until the payment
         // webhook confirms it — so we must NOT tell them it's "placed"/on its way yet.
-        Linking.openURL(payUrl).catch(() => {});
+        openUrlOrAlert(payUrl);
         Alert.alert(t("appAlerts.completePaymentTitle"), t("appAlerts.completePaymentBody"));
         reset();
         setShowCheckout(false);

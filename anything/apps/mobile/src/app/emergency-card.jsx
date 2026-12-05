@@ -447,8 +447,9 @@ export default function EmergencyCardScreen() {
   const shareVetLink = async (token) => {
     try {
       await Share.share({ message: cardUrl(token) });
-    } catch (e) {
-      // no-op
+    } catch {
+      // Closing the sheet resolves (never lands here); a sheet that could not open says so (R6-3-02).
+      Alert.alert(t("common.shareFailed"));
     }
   };
 
