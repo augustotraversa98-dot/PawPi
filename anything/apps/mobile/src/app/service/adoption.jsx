@@ -56,6 +56,7 @@ import {
 // copy changed.
 
 const TAB_KEYS = ["browse", "favorites", "applications"];
+const LOCATION_PATIENCE_MS = 3000;
 
 export default function AdoptionScreen() {
   const insets = useSafeAreaInsets();
@@ -225,6 +226,11 @@ function BrowseTab({ onOpenListing }) {
 
   useEffect(() => {
     let active = true;
+    // Never hold the list on a slow GPS fix: after this long show the most-recent list; a fix that arrives
+    // later re-sorts it by distance. With no fix (indoors, emulator) the spinner used to stay ~25 s (QA night N-40).
+    const patience = setTimeout(() => {
+      if (active) setLocated(true);
+    }, LOCATION_PATIENCE_MS);
     (async () => {
       try {
         const status = await requestLocationWithRationale(Location, t);
@@ -237,11 +243,13 @@ function BrowseTab({ onOpenListing }) {
       } catch {
         /* denied / unavailable → fall back to most-recent */
       } finally {
+        clearTimeout(patience);
         if (active) setLocated(true);
       }
     })();
     return () => {
       active = false;
+      clearTimeout(patience);
     };
   }, []);
 
