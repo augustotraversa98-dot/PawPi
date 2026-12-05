@@ -4,6 +4,12 @@ import { fileURLToPath } from 'node:url';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
+/** Heap ceiling (MB) for the single test fork. Default 6144 = the whole suite in one process; CI shards it and passes less. */
+function forkHeapMb(): number {
+  const n = Number(process.env.PAWPI_INTEGRATION_FORK_HEAP_MB);
+  return Number.isInteger(n) && n >= 512 ? n : 6144;
+}
+
 // SEPARATE project from the fast mocked unit suite (vitest.config.ts). This one
 // runs the real-Postgres integration tests (RLS R0 / Phase C) against a
 // throwaway embedded Postgres booted in test/integration/globalSetup.ts.
@@ -25,7 +31,8 @@ export default defineConfig({
     // grows over the run. With the Node default (~4 GB on a 16 GB runner) the CI job died near the end with "FATAL ERROR:
     // Ineffective mark-compacts near heap limit ... JavaScript heap out of memory" (PR #749, and main after #748). Give the
     // fork explicit headroom; this is a ceiling, not a reservation.
-    poolOptions: { forks: { singleFork: true, execArgv: ['--max-old-space-size=6144'] } },
+    // CI runs the suite as 4 sequential shards and lowers this through PAWPI_INTEGRATION_FORK_HEAP_MB (.github/workflows/ci.yml).
+    poolOptions: { forks: { singleFork: true, execArgv: [`--max-old-space-size=${forkHeapMb()}`] } },
     // First run may extract the Postgres binary; give boot + migrations room.
     testTimeout: 30_000,
     // The process-wide auth->profile id cache (utils/requestIdentity) is off here: these tests reseed the same
