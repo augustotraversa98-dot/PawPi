@@ -61,7 +61,12 @@ export const BarkModal = memo(function BarkModal({
           {
             text: t("common.delete"),
             style: "destructive",
-            onPress: () => deleteBarkMutation.mutate(barkId),
+            // A failed delete used to do nothing at all (the comment just stayed); say so.
+            onPress: () =>
+              deleteBarkMutation.mutate(barkId, {
+                onError: (error) =>
+                  Alert.alert(t("common.error"), friendlyErrorMessage(error, "feed.deleteBarkFailed")),
+              }),
           },
         ],
       );
@@ -91,7 +96,7 @@ export const BarkModal = memo(function BarkModal({
       console.error("Error creating bark:", error);
       Alert.alert(t("feed.errorSaveTitle"), friendlyErrorMessage(error, "feed.errorSaveBody"));
     }
-  }, [text, post, createBarkMutation, barks.length, onBarkAdded]);
+  }, [text, post, createBarkMutation, barks.length, onBarkAdded, t]);
 
   if (!post) return null;
 
@@ -350,6 +355,10 @@ export const BarkModal = memo(function BarkModal({
             <TouchableOpacity
               onPress={handleSend}
               disabled={!text.trim() || createBarkMutation.isPending}
+              testID="bark-send"
+              accessibilityRole="button"
+              accessibilityLabel={t("feed.barkModal.sendA11y")}
+              accessibilityState={{ disabled: !text.trim() || createBarkMutation.isPending }}
               style={{
                 width: 44,
                 height: 44,

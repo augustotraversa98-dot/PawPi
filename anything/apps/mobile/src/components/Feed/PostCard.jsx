@@ -150,6 +150,9 @@ export const PostCard = memo(function PostCard({
   const tag = post.is_daily_update ? "Daily moment" : post.tag || "Moment";
 
   const { t } = useTranslation();
+  // Counts go through i18n (EN "3 paws" / ES "3 patitas"); they were hardcoded English on every feed card.
+  const pawsLabel = t("feed.pawsCount", { count: pawsCount });
+  const barksLabel = t("feed.barkModal.barksCount", { count: barksCount });
   const tagLabel =
     tag === "Daily moment"
       ? t("feed.dailyMomentTag")
@@ -215,7 +218,9 @@ export const PostCard = memo(function PostCard({
           justifyContent: "space-between",
         }}
       >
-        <View style={{ flexDirection: "row", alignItems: "center" }}>
+        {/* flex + shrink so a long name / "de <owner>" (Spanish, large font) truncates instead of pushing the tag
+            chip and time off the card. */}
+        <View style={{ flexDirection: "row", alignItems: "center", flex: 1, flexShrink: 1, marginRight: SPACING.sm }}>
           <View
             style={{
               borderWidth: 2.5,
@@ -230,9 +235,9 @@ export const PostCard = memo(function PostCard({
               style={{ width: 42, height: 42, borderRadius: 21 }}
             />
           </View>
-          <View>
+          <View style={{ flexShrink: 1 }}>
             <View style={{ flexDirection: "row", alignItems: "center", gap: 5 }}>
-              <Text style={[TYPE.headline, { color: COLORS.warmBrown }]}>
+              <Text numberOfLines={1} style={[TYPE.headline, { color: COLORS.warmBrown, flexShrink: 1 }]}>
                 {dogName}
               </Text>
               {isBirthday ? (
@@ -247,12 +252,12 @@ export const PostCard = memo(function PostCard({
               ) : null}
             </View>
             {petHandle ? (
-              <Text style={[TYPE.footnote, { color: COLORS.mutedBrown }]}>
+              <Text numberOfLines={1} style={[TYPE.footnote, { color: COLORS.mutedBrown }]}>
                 @{petHandle}
               </Text>
             ) : null}
             {ownerName ? (
-              <Text style={[TYPE.footnote, { color: COLORS.mutedBrown }]}>
+              <Text numberOfLines={1} style={[TYPE.footnote, { color: COLORS.mutedBrown }]}>
                 {t("search.byOwner", { name: ownerName })}
               </Text>
             ) : null}
@@ -547,8 +552,12 @@ export const PostCard = memo(function PostCard({
             >
               <PressableScale
                 onPress={handlePawPress}
-                style={{ flexDirection: "row", alignItems: "center", gap: 6 }}
+                style={{ flexDirection: "row", alignItems: "center", gap: 6, minHeight: 44 }}
                 disabled={togglePawMutation.isPending}
+                testID="feed-post-paw"
+                accessibilityRole="button"
+                accessibilityLabel={pawsLabel}
+                accessibilityState={{ selected: !!liked }}
               >
                 <PawPrint
                   size={22}
@@ -561,17 +570,20 @@ export const PostCard = memo(function PostCard({
                     { color: liked ? COLORS.coral : COLORS.mutedBrown },
                   ]}
                 >
-                  {pawsCount} paws
+                  {pawsLabel}
                 </Text>
               </PressableScale>
 
               <PressableScale
                 onPress={onOpenBarks}
-                style={{ flexDirection: "row", alignItems: "center", gap: 6 }}
+                style={{ flexDirection: "row", alignItems: "center", gap: 6, minHeight: 44 }}
+                testID="feed-post-barks"
+                accessibilityRole="button"
+                accessibilityLabel={barksLabel}
               >
                 <Megaphone size={20} color={COLORS.mutedBrown} />
                 <Text style={[TYPE.subhead, { color: COLORS.mutedBrown }]}>
-                  {barksCount} barks
+                  {barksLabel}
                 </Text>
               </PressableScale>
 

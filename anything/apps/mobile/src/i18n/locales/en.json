@@ -2632,7 +2632,11 @@
     "deletePostBody": "This permanently removes the post. You can post a new daily photo afterwards.",
     "deletePostBodyShort": "This permanently removes the post.",
     "deletePostFailed": "Couldn't delete the post. Please try again.",
+    "pawsCount_one": "{{count}} paw",
+    "pawsCount_other": "{{count}} paws",
+    "deleteBarkFailed": "Couldn't delete the comment. Please try again.",
     "barkModal": {
+      "sendA11y": "Send bark",
       "barksCount_one": "{{count}} bark",
       "barksCount_other": "{{count}} barks",
       "beFirst": "Be the first to bark!",

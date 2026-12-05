@@ -198,6 +198,18 @@ test("a refused follow says why instead of only switching back", () => {
   alert.mockRestore();
 });
 
+test("Follow + Message wrap onto a second line instead of running off a narrow phone (Android pass B)", () => {
+  mockViewer = { id: 4 };
+  mockProfile = { ...mockProfile, isFollowing: true, owner: { id: 55, full_name: "María Fernanda González" } };
+  const { getByTestId, getByText } = render(<PetProfileScreen />);
+  const row = getByTestId("pet-profile-actions");
+  const style = Object.assign({}, ...[row.props.style].flat());
+  expect(style.flexWrap).toBe("wrap");
+  expect(style.justifyContent).toBe("center");
+  expect(getByText("Following ✓")).toBeTruthy();
+  expect(getByTestId("message-owner")).toBeTruthy();
+});
+
 test("hides the Follow button on your own pet's profile", () => {
   mockViewer = { id: 7 }; // viewer pet === profile pet
   const { queryByText } = render(<PetProfileScreen />);
