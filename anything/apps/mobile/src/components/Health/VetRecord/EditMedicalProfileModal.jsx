@@ -11,7 +11,7 @@ import {
 } from "react-native";
 import { X } from "lucide-react-native";
 import { useTranslation } from "react-i18next";
-import { SPAY_NEUTER_OPTIONS, SPAY_NEUTER_KEYS } from "@/utils/healthText";
+import { SPAY_NEUTER_OPTIONS, SPAY_NEUTER_KEYS, canonicalSpayNeuter } from "@/utils/healthText";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useQueryClient } from "@tanstack/react-query";
 import KeyboardSafeFormModal from "@/components/KeyboardSafeFormModal";
@@ -336,7 +336,8 @@ export default function EditMedicalProfileModal({
 
   // Medical-only fields (from pet_medical_profiles)
   const [spayedNeuteredStatus, setSpayedNeuteredStatus] = useState(
-    initialData?.medicalProfile?.spayed_neutered_status || "",
+    // A lowercase stored id ("spayed") still selects its chip, and saving writes the canonical id.
+    canonicalSpayNeuter(initialData?.medicalProfile?.spayed_neutered_status) || "",
   );
   // Canonical "YYYY-MM-DD" on its LOCAL day ("" when empty or unreadable). The old
   // new Date(x).toISOString() threw on a malformed stored value (the sheet would not open) and moved
