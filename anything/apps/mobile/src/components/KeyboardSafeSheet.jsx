@@ -1,4 +1,4 @@
-import React from "react";
+import React, { useCallback, useState } from "react";
 import { Keyboard, Modal, Platform, Pressable, StyleSheet, View, useWindowDimensions } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import KeyboardAwareScrollView from "./KeyboardAwareScrollView";
@@ -7,6 +7,7 @@ import useDiscardGuard from "@/hooks/useDiscardGuard";
 import { COLORS, MATERIALS } from "@/constants/theme";
 import {
   computeFooterBottomPadding,
+  computeFrameKeyboardOverlap,
   computeSheetHeight,
   SHEET_DEFAULT_RATIO,
 } from "@/utils/keyboardLayout";
@@ -90,7 +91,19 @@ export default function KeyboardSafeSheet({
 }) {
   const insets = useInsetsOrZero();
   const { height: windowHeight } = useWindowDimensions();
-  const { keyboardVisible, keyboardOverlap } = useKeyboardMetrics();
+  const { keyboardVisible, keyboardOverlap: iosOverlap, keyboardScreenY } = useKeyboardMetrics();
+  // Android: the root's own frame decides how far the keyboard reaches into it. Edge-to-edge
+  // (targetSdk 35+) does not resize the window, so without this the footer (Save) sat under the
+  // keyboard on every form (QA night 2026-12-05 N-44); a phone that still resizes gives 0 here.
+  const [rootFrame, setRootFrame] = useState(null);
+  const onRootLayout = useCallback((event) => {
+    const { y, height } = event?.nativeEvent?.layout || {};
+    setRootFrame((prev) => (prev && prev.y === y && prev.height === height ? prev : { y, height }));
+  }, []);
+  const keyboardOverlap =
+    Platform.OS === "android"
+      ? computeFrameKeyboardOverlap(rootFrame, keyboardVisible ? keyboardScreenY : null)
+      : iosOverlap;
   const guarded = useDiscardGuard({ isDirty, onClose: onRequestClose, busy });
   // No guard requested: hand the caller's handler through untouched (no behaviour change).
   const requestClose = isDirty === undefined && !busy ? onRequestClose : guarded;
@@ -110,8 +123,9 @@ export default function KeyboardSafeSheet({
   });
 
   // iOS: explicit pixel height (definite, so the flex:1 scroll body never collapses to 0 — see the
-  // quickcheck zero-height gotcha). Android: the window resizes under adjustResize, so a percentage
-  // of the resized container is right.
+  // quickcheck zero-height gotcha). Android with the keyboard reaching into the sheet: the same rule,
+  // measured against the root's own height. Otherwise (no keyboard, or a window that resized for it)
+  // a percentage of the container is right.
   const sheetHeight =
     Platform.OS === "ios"
       ? computeSheetHeight({
@@ -120,7 +134,14 @@ export default function KeyboardSafeSheet({
           insetTop: insets.top,
           ratio,
         })
-      : `${Math.round(ratio * 100)}%`;
+      : keyboardOverlap > 0 && rootFrame
+        ? computeSheetHeight({
+            windowHeight: rootFrame.height,
+            keyboardOverlap,
+            insetTop: insets.top,
+            ratio,
+          })
+        : `${Math.round(ratio * 100)}%`;
 
   const body = (
     <>
@@ -165,11 +186,13 @@ export default function KeyboardSafeSheet({
     >
       <View
         testID="keyboard-sheet-root"
+        onLayout={onRootLayout}
         style={{
           flex: 1,
           justifyContent: "flex-end",
           backgroundColor: isScreen ? backgroundColor : MATERIALS.overlay,
-          // Lift everything by the real keyboard overlap (0 on Android / no keyboard).
+          // Lift everything by the real keyboard overlap (0 with no keyboard, or on an Android
+          // phone whose window already resized for it).
           paddingBottom: keyboardOverlap,
         }}
       >

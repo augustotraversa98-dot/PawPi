@@ -104,7 +104,9 @@ covers the whole window, where keyboard coordinates are exact, so the layout is 
 * Body is `KeyboardAwareScrollView`: `keyboardShouldPersistTaps="handled"`, `keyboardDismissMode="on-drag"` (iOS), focused
   input scrolled into the visible area. Tapping the dimmed backdrop dismisses the keyboard (it never closes the form).
 * `overlay` slot for absolutely-positioned layers (pickers) that must cover the whole form.
-* Android: the window resizes (adjustResize), so no extra padding is added there; the chrome still collapses.
+* Android: the app is edge-to-edge (targetSdk 35+), so the window is NOT resized for the keyboard. The sheet measures
+  its own frame and lifts itself by the part the keyboard covers (`computeFrameKeyboardOverlap`); on an older phone
+  whose window still resizes that is 0, so nothing is lifted twice (QA night 2026-12-05, N-44).
 
 ## Migrated vs deliberately left
 

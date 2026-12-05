@@ -1,5 +1,6 @@
 import {
   computeKeyboardOverlap,
+  computeFrameKeyboardOverlap,
   computeSheetHeight,
   computeFooterBottomPadding,
   computeVisibleBottom,
@@ -25,6 +26,23 @@ describe("computeKeyboardOverlap", () => {
     expect(computeKeyboardOverlap(852, -50)).toBe(852);
     expect(computeKeyboardOverlap(undefined, 516)).toBe(0);
     expect(computeKeyboardOverlap(852, NaN)).toBe(0);
+  });
+});
+
+describe("computeFrameKeyboardOverlap (Android, edge-to-edge: the window is not resized)", () => {
+  it("is how far the keyboard reaches into the container", () => {
+    expect(computeFrameKeyboardOverlap({ y: 0, height: 640 }, 376)).toBe(264);
+    expect(computeFrameKeyboardOverlap({ y: 20, height: 620 }, 376)).toBe(264);
+  });
+  it("is 0 when the container already ends at the keyboard (an older phone that resized)", () => {
+    expect(computeFrameKeyboardOverlap({ y: 0, height: 376 }, 376)).toBe(0);
+    expect(computeFrameKeyboardOverlap({ y: 0, height: 300 }, 376)).toBe(0);
+  });
+  it("is 0 with no frame or no keyboard, never NaN or more than the container", () => {
+    expect(computeFrameKeyboardOverlap(null, 376)).toBe(0);
+    expect(computeFrameKeyboardOverlap({ y: 0, height: 640 }, null)).toBe(0);
+    expect(computeFrameKeyboardOverlap({ y: NaN, height: 640 }, 376)).toBe(0);
+    expect(computeFrameKeyboardOverlap({ y: 0, height: 640 }, -100)).toBe(640);
   });
 });
 
