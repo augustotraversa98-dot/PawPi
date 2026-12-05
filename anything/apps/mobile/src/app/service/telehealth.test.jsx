@@ -15,8 +15,11 @@ let mockConsults;
 const mockJoin = jest.fn();
 const mockPush = jest.fn();
 
+const mockBack = jest.fn();
+const mockReplace = jest.fn();
+let mockCanGoBack = true;
 jest.mock("expo-router", () => ({
-  useRouter: () => ({ back: jest.fn(), push: mockPush }),
+  useRouter: () => ({ back: mockBack, push: mockPush, replace: mockReplace, canGoBack: () => mockCanGoBack }),
 }));
 jest.mock("lucide-react-native", () => new Proxy({}, { get: () => () => null }));
 jest.mock("react-native-safe-area-context", () => ({
@@ -200,4 +203,14 @@ test("a server 425 (not ready) response shows a friendly wait message, not a gen
   );
   expect(getByText(/once your vet starts the call/i)).toBeTruthy();
   expect(mockPush).not.toHaveBeenCalled();
+});
+
+// R4-2-01/08: a video-consult reminder tap opens this screen; with nothing behind it Back opens Services.
+test("Back with no history opens Services", () => {
+  mockCanGoBack = false;
+  const { getByLabelText } = render(<TelehealthScreen />);
+  fireEvent.press(getByLabelText("Back"));
+  expect(mockReplace).toHaveBeenCalledWith("/(tabs)/services");
+  expect(mockBack).not.toHaveBeenCalled();
+  mockCanGoBack = true;
 });

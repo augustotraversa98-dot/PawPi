@@ -150,3 +150,15 @@ describe("HealthToday — Upcoming heads-up section", () => {
     expect(queryByText("Upcoming")).toBeNull();
   });
 });
+
+// R4-3-07: the Today header date uses the app-wide date locale (es-AR / en-GB) like every other
+// date, not i18n.language ("en" → US order "Saturday, December 5").
+describe("HealthToday — header date", () => {
+  it("renders today's date through formatLocalDate", () => {
+    const { formatLocalDate } = require("@/utils/localeDateTime");
+    const expected = formatLocalDate(new Date(), { weekday: "long", month: "long", day: "numeric", year: undefined });
+    const { getByText } = render(<HealthToday />);
+    expect(expected).not.toBe("");
+    getByText(expected);
+  });
+});

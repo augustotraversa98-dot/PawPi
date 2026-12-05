@@ -280,3 +280,14 @@ test("paw/bark counts go through the plural i18n keys, not hardcoded English", (
   expect(getByText("1 paw")).toBeTruthy();
   expect(getByText("3 barks")).toBeTruthy();
 });
+
+// R4-1-03: the owner line goes through memberDisplayName — a blank name shows no "by" line at all.
+test("a blank owner name shows no dangling 'by' line", () => {
+  const { queryByText } = render(<PostDetailModal visible post={{ ...post, username: "   " }} />);
+  expect(queryByText(/by\s/)).toBeNull();
+});
+
+test("the server's 'Former member' goes through the translated label", () => {
+  const { getByText } = render(<PostDetailModal visible post={{ ...post, username: "former member" }} />);
+  expect(getByText(/by Former member/)).toBeTruthy();
+});

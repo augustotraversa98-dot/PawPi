@@ -31,7 +31,7 @@ import {
   MATERIALS,
   BLUR,
 } from "@/constants/theme";
-import { PressableScale, GlassSurface } from "@/components/ui";
+import { PressableScale, GlassSurface, ErrorState } from "@/components/ui";
 import { RefreshableScrollView } from "@/components/RefreshableScrollView";
 import {
   useProviderProfile,
@@ -410,6 +410,8 @@ export default function ProviderScreen() {
           <View style={{ paddingVertical: SPACING.xxl, alignItems: "center" }}>
             <ActivityIndicator color={COLORS.coral} />
           </View>
+        ) : cart.productsError ? (
+          <ErrorState testID="provider-items-error" onRetry={() => cart.refetchProducts?.()} />
         ) : (
           <StorefrontBrowse
             products={shopProducts}
@@ -569,7 +571,7 @@ export default function ProviderScreen() {
         </View>
       ) : (
         <RefreshableScrollView
-          refetch={adoptionEnabled ? [refetch, refetchAdoption] : refetch}
+          refetch={[refetch, adoptionEnabled && refetchAdoption, isShop && cart.refetchProducts]}
           stickyHeaderIndices={stickyHeaderIndices}
           contentContainerStyle={{ padding: SPACING.lg, paddingBottom: 120 }}
         >

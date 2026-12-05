@@ -183,3 +183,14 @@ describe("driver share — interrupted starts", () => {
     unmount();
   });
 });
+
+// R4-4-14: a failed first read is an error with Retry, not "trip not found".
+test("a failed first read shows Retry instead of the not-found state", () => {
+  const refetch = jest.fn();
+  mockTrack = { data: undefined, isLoading: false, isError: true, refetch };
+  const { getByTestId, queryByText } = render(<TransportTrackScreen />);
+  expect(queryByText("transport.notFoundTitle")).toBeNull();
+  expect(getByTestId("track-error")).toBeTruthy();
+  fireEvent.press(getByTestId("track-error-retry"));
+  expect(refetch).toHaveBeenCalled();
+});

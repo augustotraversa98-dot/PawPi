@@ -306,6 +306,10 @@ export default function BookingFormModal({
         title: selectedService?.name,
         appointment_date: appointmentDate,
         appointment_time: appointmentTime,
+        // A slot's date/time are the PROVIDER's wall clock; the absolute instant puts the event at
+        // the right moment on a phone in another time zone (travelling, or a remote telehealth vet).
+        start_at: startAt,
+        end_at: endAt,
         provider_name: provider?.name,
         notes: notes.trim() || undefined,
       };

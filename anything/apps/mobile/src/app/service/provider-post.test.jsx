@@ -214,21 +214,34 @@ test("attributes comments to the commenting PET (@handle), falling back to the a
       pet_handle: "mango",
       pet_avatar_url: "https://x/mango.jpg",
     },
-    // Legacy / pet-less comment (pet_* null) → falls back to the account handle.
+    // Legacy / pet-less comment (pet_* null) → falls back to the account's display name. The comments
+    // route sends author_username = NULLIF(BTRIM(full_name), '') (a NAME, not a handle) — R4-1-02.
     {
       id: 2,
       author_user_id: 51,
       body: "Nice",
       created_at: "2026-08-11T00:00:00Z",
-      author_username: "olduser",
+      author_username: "Old User",
       author_name: "Old User",
+    },
+    // Pet-less commenter with a blank name: the API sends author_username null and author_name "  ".
+    {
+      id: 3,
+      author_user_id: 52,
+      body: "Hi",
+      created_at: "2026-08-11T00:00:00Z",
+      author_username: null,
+      author_name: "  ",
     },
   ];
   stashProviderPost("42", "9", { id: 9, body: "Post", image_urls: [] });
-  const { getByText, queryByText } = render(<ProviderPostScreen />);
+  const { getByText, getAllByTestId, queryByText } = render(<ProviderPostScreen />);
   expect(getByText("@mango")).toBeTruthy(); // pet, not @demo
   expect(queryByText("@demo")).toBeNull();
-  expect(getByText("@olduser")).toBeTruthy(); // legacy row → account fallback
+  expect(getByText("Old User")).toBeTruthy(); // legacy row → account display name…
+  expect(queryByText("@Old User")).toBeNull(); // …never dressed up as an @handle
+  expect(getByText("Pet parent")).toBeTruthy(); // blank name → the neutral localized word
+  expect(getAllByTestId("provider-post-comment")).toHaveLength(3);
 });
 
 test("a guest can read but is prompted to sign in to comment", () => {

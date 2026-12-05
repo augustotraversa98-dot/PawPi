@@ -14,6 +14,7 @@ import { ArrowLeft, Heart, PlusCircle, X } from "lucide-react-native";
 import { useTranslation } from "react-i18next";
 import { COLORS } from "@/constants/colors";
 import { RefreshableScrollView } from "@/components/RefreshableScrollView";
+import { ErrorState } from "@/components/ui";
 import KeyboardAwareScrollView from "@/components/KeyboardAwareScrollView";
 import {
   useMyProviders,
@@ -35,10 +36,20 @@ export default function SitterVisitsScreen() {
   const router = useRouter();
   const { t } = useTranslation();
 
-  const { data: providers, isLoading } = useMyProviders();
+  const {
+    data: providers,
+    isLoading,
+    isError: providersError,
+    refetch: refetchProviders,
+  } = useMyProviders();
   // The first provider the sitter works for (most sitters are staff of one business).
   const provider = (providers ?? [])[0] ?? null;
-  const { data: bookings, refetch } = useProviderBookings(provider?.id);
+  const {
+    data: bookings,
+    isLoading: bookingsLoading,
+    isError: bookingsError,
+    refetch,
+  } = useProviderBookings(provider?.id);
   const sitterBookings = (bookings ?? []).filter(
     (b) => b.capability === "sitter" && b.booking_status !== "cancelled",
   );
@@ -74,16 +85,19 @@ export default function SitterVisitsScreen() {
       </View>
 
       <RefreshableScrollView
-        refetch={() => {
-          refetch();
-          refetchVisits();
-        }}
+        refetch={[refetchProviders, provider && refetch, provider && refetchVisits]}
         contentContainerStyle={{ padding: 16, paddingBottom: 80 }}
       >
-        {isLoading ? (
-          <View style={{ paddingVertical: 48, alignItems: "center" }}>
+        {/* Loading/failed reads never read as "no workspace" / "no jobs" (R4-4-08). */}
+        {isLoading || (provider && bookingsLoading) ? (
+          <View testID="sitter-visits-loading" style={{ paddingVertical: 48, alignItems: "center" }}>
             <ActivityIndicator color={COLORS.coral} />
           </View>
+        ) : (providersError && !providers) || (provider && bookingsError && !bookings) ? (
+          <ErrorState
+            testID="sitter-visits-error"
+            onRetry={() => (providersError && !providers ? refetchProviders() : refetch())}
+          />
         ) : !provider ? (
           <EmptyState
             title={t("sitterVisits.noWorkspaceTitle")}

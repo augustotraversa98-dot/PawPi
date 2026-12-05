@@ -10,6 +10,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useRouter, useLocalSearchParams } from "expo-router";
 import { ArrowLeft, MapPin } from "lucide-react-native";
 import { COLORS } from "@/constants/colors";
+import { ErrorState } from "@/components/ui";
 import MapLocationView from "@/components/Map/MapLocationView";
 import { isValidCoord } from "@/utils/walkBuddies";
 import { useWalkSessions } from "@/hooks/useProviders";
@@ -33,7 +34,7 @@ export default function WalkLiveScreen() {
   const sessionIdStr = Array.isArray(sessionId) ? sessionId[0] : sessionId;
   const petIdStr = Array.isArray(petIdParam) ? petIdParam[0] : petIdParam;
 
-  const { data: currentPet } = useCurrentPet();
+  const { data: currentPet, isLoading: petLoading } = useCurrentPet();
   const { data: pets } = usePetProfile();
   // The walk's own pet when the link names it: a walk of another of the user's pets (not the active one) used to
   // show "Walk not found" because only the active pet's sessions were read.
@@ -46,7 +47,10 @@ export default function WalkLiveScreen() {
   // Live-poll the owner's sessions; isolate the one we're watching. We keep polling even
   // when finished (cheap) — the query stops being "live" naturally once the route stops
   // changing, but the simplest correct behaviour is to poll while this screen is open.
-  const { data: sessions, isLoading } = useWalkSessions(petId, { live: true });
+  const { data: sessions, isLoading: sessionsLoading, isError, refetch } = useWalkSessions(petId, { live: true });
+  // With no petId in the link the query waits for the active pet (disabled → isLoading false), which
+  // flashed "Walk not found"; a failed first read also said "not found" instead of offering Retry (R4-4-14).
+  const isLoading = sessionsLoading || (petId == null && petLoading);
   // The Services "Live walk" row opens this screen without a sessionId: watch the active pet's
   // in-progress walk then, instead of always showing "Walk not found".
   const session = sessionIdStr
@@ -99,6 +103,8 @@ export default function WalkLiveScreen() {
           <View style={{ paddingVertical: 60, alignItems: "center" }}>
             <ActivityIndicator color={COLORS.coral} />
           </View>
+        ) : isError && !sessions ? (
+          <ErrorState testID="walk-live-error" onRetry={() => refetch()} style={{ paddingVertical: 48 }} />
         ) : !session ? (
           <EmptyState
             title={t("screensUi.walkLive.walkNotFound")}

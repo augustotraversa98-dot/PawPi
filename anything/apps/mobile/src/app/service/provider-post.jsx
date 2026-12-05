@@ -32,6 +32,7 @@ import { useAuth } from "@/utils/auth/useAuth";
 import { useMyProfileId } from "@/hooks/useUserProfile";
 import { useCurrentPet } from "@/hooks/usePetProfile";
 import { formatRelativeTime } from "@/utils/relativeTime";
+import { ownerDisplayName } from "@/utils/ownerDisplayName";
 import { getProviderPost } from "@/utils/providerPostHandoff";
 import {
   useProviderPostComments,
@@ -430,9 +431,11 @@ export default function ProviderPostScreen() {
               const mine =
                 myProfileId != null && String(c.author_user_id) === String(myProfileId);
               // Attribute to the commenting PET (name/@handle/avatar), mirroring the pet feed.
-              // Legacy rows / pet-less commenters (no pet_* fields) fall back to the account.
-              const displayHandle = c.pet_handle || c.author_username;
-              const displayName = c.pet_name || c.author_name;
+              // Legacy rows / pet-less commenters (no pet_* fields) fall back to the account's DISPLAY
+              // name: the API's author_username is NULLIF(BTRIM(full_name)) — a name, never an @handle —
+              // and is null when blank, so it gets the neutral localized word (R4-1-02).
+              const displayHandle = c.pet_handle || null;
+              const displayName = c.pet_name || ownerDisplayName(c.author_username, t);
               const displayAvatar = c.pet_avatar_url || c.author_avatar_url;
               return (
                 <View

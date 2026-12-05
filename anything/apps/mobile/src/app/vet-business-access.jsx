@@ -20,6 +20,7 @@ import {
 } from "lucide-react-native";
 import { useTranslation } from "react-i18next";
 import { COLORS } from "@/constants/colors";
+import { ErrorState } from "@/components/ui";
 import { PRIVACY_POLICY_URL, TERMS_OF_SERVICE_URL } from "@/constants/legal";
 import * as DocumentPicker from "expo-document-picker";
 import KeyboardAwareScrollView from "@/components/KeyboardAwareScrollView";
@@ -251,7 +252,13 @@ function SignedOutGate({ signIn, signUp }) {
 function ProviderOnboarding() {
   const { t } = useTranslation();
   const CAPABILITIES = capabilities(t);
-  const { data: myProviders = [], isLoading } = useMyProviders();
+  const {
+    data: myProvidersData,
+    isLoading,
+    isError: providersError,
+    refetch: refetchProviders,
+  } = useMyProviders();
+  const myProviders = myProvidersData ?? [];
   const createProvider = useCreateProvider();
   const createLocation = useCreateProviderLocation();
   const enrich = useEnrichProvider();
@@ -489,6 +496,14 @@ function ProviderOnboarding() {
         onSave={saveReviewed}
         saving={building}
       />
+    );
+  }
+
+  // A failed read of "my businesses" must not offer "create" to someone who already has one — that
+  // invited a duplicate business (R4-4-22). Show the error with Retry instead.
+  if (providersError && !myProvidersData) {
+    return (
+      <ErrorState testID="vba-providers-error" onRetry={() => refetchProviders()} style={{ paddingTop: 80 }} />
     );
   }
 

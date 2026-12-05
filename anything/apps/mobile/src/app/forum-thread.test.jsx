@@ -8,8 +8,9 @@ let mockData;
 let mockComment;
 let mockVote;
 
+const mockRouter = { back: jest.fn(), push: jest.fn(), replace: jest.fn(), canGoBack: jest.fn(() => true) };
 jest.mock("expo-router", () => ({
-  useRouter: () => ({ back: jest.fn(), push: jest.fn() }),
+  useRouter: () => mockRouter,
   useLocalSearchParams: () => ({ id: "5" }),
 }));
 jest.mock("lucide-react-native", () =>
@@ -110,4 +111,13 @@ test("a second vote tap while one is pending is ignored", () => {
   const { getByTestId } = render(<ForumThreadScreen />);
   fireEvent.press(getByTestId("comment-vote-9-up"));
   expect(mockVote.mutate).not.toHaveBeenCalled();
+});
+
+// R4-2-06: a thread opened from a link has nothing behind it.
+test("Back with no history opens Community instead of doing nothing", () => {
+  mockRouter.canGoBack.mockImplementation(() => false);
+  const { getByTestId } = render(<ForumThreadScreen />);
+  fireEvent.press(getByTestId("thread-back"));
+  expect(mockRouter.replace).toHaveBeenCalledWith("/(tabs)/more/community");
+  mockRouter.canGoBack.mockImplementation(() => true);
 });

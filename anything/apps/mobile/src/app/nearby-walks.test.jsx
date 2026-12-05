@@ -102,3 +102,13 @@ test("closing the join sheet clears the typed message; the pace is shown as word
   fireEvent.press(getByText("Send Request"));
   expect(mockJoin.mutate.mock.calls[0][0].message).toBeNull();
 });
+
+// R4-4-10: a failed read shows an error with Retry instead of a blank list.
+test("a failed Nearby read shows a translated error with Retry", () => {
+  const refetch = jest.fn();
+  mockNearby = { data: undefined, isLoading: false, isError: true, refetch };
+  const { getByTestId, getByText } = render(<NearbyWalksPage />);
+  expect(getByText("Something went wrong. Please try again.")).toBeTruthy();
+  fireEvent.press(getByTestId("nearby-walks-error-retry"));
+  expect(refetch).toHaveBeenCalled();
+});

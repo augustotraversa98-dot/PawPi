@@ -4,7 +4,8 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useRouter } from "expo-router";
 import { useTranslation } from "react-i18next";
 import { ArrowLeft, Store, ChevronRight } from "lucide-react-native";
-import { Card, PressableScale } from "@/components/ui";
+import { Card, PressableScale, ErrorState } from "@/components/ui";
+import { useRefresh } from "@/hooks/useRefresh";
 import { COLORS } from "@/constants/colors";
 import { TYPE, RADIUS, SPACING } from "@/constants/theme";
 import { useFollowedProviders } from "@/hooks/useProviders";
@@ -17,7 +18,9 @@ export default function FollowingBusinessesScreen() {
   const insets = useSafeAreaInsets();
   const router = useRouter();
   const { t } = useTranslation();
-  const { data: providers = [], isLoading } = useFollowedProviders();
+  // A failed read must not read as "You don't follow any businesses yet"; pull refetches (R4-4-02).
+  const { data: providers = [], isLoading, isError, refetch } = useFollowedProviders();
+  const { refreshing, onRefresh } = useRefresh(refetch);
 
   const openProvider = (p) => {
     if (!p?.slug) return;
@@ -48,9 +51,13 @@ export default function FollowingBusinessesScreen() {
 
       {isLoading ? (
         <ActivityIndicator color={COLORS.coral} style={{ marginTop: SPACING.xl }} />
+      ) : isError && providers.length === 0 ? (
+        <ErrorState testID="following-error" onRetry={() => refetch()} style={{ marginTop: SPACING.xl }} />
       ) : (
         <FlatList
           data={providers}
+          refreshing={refreshing}
+          onRefresh={onRefresh}
           keyExtractor={(p) => String(p.id)}
           contentContainerStyle={{ padding: SPACING.xl, paddingBottom: insets.bottom + SPACING.xl }}
           ListEmptyComponent={

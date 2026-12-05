@@ -18,7 +18,12 @@ import { useShopProducts, useShopCheckout } from "@/hooks/useProviders";
 // else changed.
 export function useStorefrontCart(shop, petId, { onComplete } = {}) {
   const { t } = useTranslation();
-  const { data: products, isLoading } = useShopProducts(shop?.id);
+  const {
+    data: products,
+    isLoading,
+    isError: productsError,
+    refetch: refetchProducts,
+  } = useShopProducts(shop?.id);
   const checkout = useShopCheckout();
 
   const [cart, setCart] = useState({}); // productId -> qty
@@ -126,6 +131,9 @@ export function useStorefrontCart(shop, petId, { onComplete } = {}) {
   return {
     products,
     isLoading,
+    // A failed catalog read must not read as "no products" (R4-4-06); pull/Retry refetch it.
+    productsError: !!productsError && !products,
+    refetchProducts,
     cart,
     cartLines,
     total,

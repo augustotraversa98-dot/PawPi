@@ -28,7 +28,7 @@ import { useTranslation } from "react-i18next";
 import { ownerDisplayName } from "@/utils/ownerDisplayName";
 import { providerTypeLabel } from "@/utils/providerTypeLabel";
 import { COLORS } from "@/constants/colors";
-import { PawMark } from "@/components/ui";
+import { PawMark, ErrorState } from "@/components/ui";
 import { useDiscover } from "@/hooks/useDiscover";
 import { useSearch, useDebouncedValue } from "@/hooks/useSearch";
 import { goBackOr } from "@/utils/navigationBack";
@@ -173,6 +173,8 @@ export default function SearchScreen() {
             t={t}
             data={search.data}
             isLoading={search.isLoading}
+            isError={search.isError && !search.data}
+            onRetry={() => search.refetch()}
             onOpenPet={openPet}
             onOpenProvider={openProvider}
           />
@@ -181,6 +183,8 @@ export default function SearchScreen() {
             t={t}
             data={discover.data}
             isLoading={discover.isLoading}
+            isError={discover.isError && !discover.data}
+            onRetry={() => discover.refetch()}
             onOpenPet={openPet}
             onOpenMoment={openMoment}
           />
@@ -334,8 +338,10 @@ function EmptyState({ emoji = "🔍", mark = false, title, subtitle }) {
   );
 }
 
-function SearchResults({ t, data, isLoading, onOpenPet, onOpenProvider }) {
+// A failed read is an error with Retry, never "No results" / "Nothing here yet" (R4-4-12).
+function SearchResults({ t, data, isLoading, isError, onRetry, onOpenPet, onOpenProvider }) {
   if (isLoading) return <Loading />;
+  if (isError) return <ErrorState testID="search-error" onRetry={onRetry} style={{ paddingTop: 48 }} />;
   const pets = data?.pets ?? [];
   const owners = data?.owners ?? [];
   const providers = data?.providers ?? [];
@@ -417,8 +423,9 @@ function SearchResults({ t, data, isLoading, onOpenPet, onOpenProvider }) {
   );
 }
 
-function Discover({ t, data, isLoading, onOpenPet, onOpenMoment }) {
+function Discover({ t, data, isLoading, isError, onRetry, onOpenPet, onOpenMoment }) {
   if (isLoading) return <Loading />;
+  if (isError) return <ErrorState testID="discover-error" onRetry={onRetry} style={{ paddingTop: 48 }} />;
   const profiles = data?.profiles ?? [];
   const moments = data?.moments ?? [];
 

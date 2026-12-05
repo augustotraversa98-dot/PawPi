@@ -19,6 +19,7 @@ import { useDMThreads } from "@/hooks/useDMs";
 import { useMyThreads } from "@/hooks/useProviders";
 import { useSearch, useDebouncedValue } from "@/hooks/useSearch";
 import { formatLocalDate } from "@/utils/localeDateTime";
+import { localCalendarDaysAgo } from "@/utils/relativeTime";
 
 // Unified Messages hub (ticket 2.40): owner↔owner DMs (people) AND owner↔business
 // provider chats, side by side with an All / People / Businesses filter, plus an
@@ -32,7 +33,7 @@ const formatMessageTime = (timestamp, t) => {
   const then = new Date(timestamp);
   const diffMins = Math.floor((now - then) / 60000);
   const diffHours = Math.floor((now - then) / 3600000);
-  const diffDays = Math.floor((now - then) / 86400000);
+  const diffDays = localCalendarDaysAgo(then, now); // calendar days past the first 24 h
   // Under a minute (or a server clock a little ahead of the phone) is "now", never "0m" / "-2m".
   if (diffMins < 1) return t("notifications.justNow");
   if (diffMins < 60) return `${diffMins}m`;

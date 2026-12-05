@@ -8,12 +8,14 @@ import {
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useRouter } from "expo-router";
+import { goBackOr } from "@/utils/navigationBack";
 import * as Location from "expo-location";
 import { useTranslation } from "react-i18next";
 import { ArrowLeft, Footprints, Play, QrCode, History, ChevronRight, Check, Clock } from "lucide-react-native";
 import { COLORS } from "@/constants/colors";
 import { formatDisplayDate, formatDisplayTime } from "@/utils/canonicalDateTime";
 import { RefreshableScrollView } from "@/components/RefreshableScrollView";
+import { ErrorState } from "@/components/ui";
 import {
   useMyProviders,
   useProviderBookings,
@@ -44,11 +46,21 @@ export default function WalkerWalksScreen() {
   const insets = useSafeAreaInsets();
   const router = useRouter();
 
-  const { data: providers, isLoading } = useMyProviders();
+  const {
+    data: providers,
+    isLoading,
+    isError: providersError,
+    refetch: refetchProviders,
+  } = useMyProviders();
   // The first provider the walker works for (most walkers are staff of one business). The
   // bookings query filters to walker bookings below.
   const provider = (providers ?? [])[0] ?? null;
-  const { data: bookings, refetch } = useProviderBookings(provider?.id);
+  const {
+    data: bookings,
+    isLoading: bookingsLoading,
+    isError: bookingsError,
+    refetch,
+  } = useProviderBookings(provider?.id);
   const walkerBookings = (bookings ?? []).filter(
     (b) => b.capability === "walker" && b.booking_status !== "cancelled",
   );
@@ -61,9 +73,9 @@ export default function WalkerWalksScreen() {
   const [scanOpen, setScanOpen] = useState(false);
 
   // Incoming "request a walk" requests targeted at this walker (ticket C1).
-  const { data: walkRequests } = useProviderWalkRequests(provider?.id);
+  const { data: walkRequests, refetch: refetchWalkRequests } = useProviderWalkRequests(provider?.id);
   // Nearby "find a walker now" broadcasts (ticket C2).
-  const { data: nearbyRequests } = useNearbyWalkRequests(provider?.id);
+  const { data: nearbyRequests, refetch: refetchNearbyRequests } = useNearbyWalkRequests(provider?.id);
   const accept = useAcceptWalkRequest(provider?.id);
   const [acceptingId, setAcceptingId] = useState(null);
 
@@ -265,7 +277,7 @@ export default function WalkerWalksScreen() {
         }}
       >
         <TouchableOpacity accessibilityLabel={t("common.back")} accessibilityRole="button" hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
-          onPress={() => router.back()}
+          onPress={() => goBackOr(router, "/business")}
           style={{ marginRight: 14 }}
         >
           <ArrowLeft size={22} color={COLORS.warmBrown} />
@@ -306,7 +318,12 @@ export default function WalkerWalksScreen() {
       </View>
 
       <RefreshableScrollView
-        refetch={refetch}
+        refetch={[
+          refetchProviders,
+          provider && refetch,
+          provider && refetchWalkRequests,
+          provider && refetchNearbyRequests,
+        ]}
         contentContainerStyle={{ padding: 16, paddingBottom: 80 }}
       >
         {/* Incoming requests (ticket C1) — owners asking THIS walker for a walk. Accept creates a
@@ -388,10 +405,16 @@ export default function WalkerWalksScreen() {
           </TouchableOpacity>
         ) : null}
 
-        {isLoading ? (
-          <View style={{ paddingVertical: 48, alignItems: "center" }}>
+        {/* Loading/failed reads never read as "no workspace" / "no walks" (R4-4-09). */}
+        {isLoading || (provider && bookingsLoading) ? (
+          <View testID="walker-walks-loading" style={{ paddingVertical: 48, alignItems: "center" }}>
             <ActivityIndicator color={COLORS.coral} />
           </View>
+        ) : (providersError && !providers) || (provider && bookingsError && !bookings) ? (
+          <ErrorState
+            testID="walker-walks-error"
+            onRetry={() => (providersError && !providers ? refetchProviders() : refetch())}
+          />
         ) : !provider ? (
           <EmptyState
             title={t("walkerWalks.noWorkspaceTitle")}

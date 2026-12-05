@@ -4,7 +4,7 @@ import { useRouter } from "expo-router";
 import { useTranslation } from "react-i18next";
 import { Pill, Truck } from "lucide-react-native";
 import { COLORS, TYPE, RADIUS, SPACING, MATERIALS } from "@/constants/theme";
-import { Card, PressableScale } from "@/components/ui";
+import { Card, PressableScale, ErrorState } from "@/components/ui";
 import { usePrescriptions, useRequestRefill } from "@/hooks/usePrescriptions";
 import { friendlyErrorMessage } from "@/utils/appAlert";
 
@@ -27,7 +27,7 @@ function Field({ label, value }) {
 export function PrescriptionsSection({ petId }) {
   const { t } = useTranslation();
   const router = useRouter();
-  const { data, isLoading } = usePrescriptions(petId ?? null);
+  const { data, isLoading, isError, refetch } = usePrescriptions(petId ?? null);
   const requestRefill = useRequestRefill(petId);
 
   const prescriptions = data?.prescriptions || [];
@@ -75,7 +75,10 @@ export function PrescriptionsSection({ petId }) {
         </Text>
       </View>
 
-      {isLoading ? null : prescriptions.length === 0 ? (
+      {isLoading ? null : isError && !data ? (
+        // A failed read must not say "No prescriptions on file" (R4-4-07).
+        <ErrorState testID="rx-error" onRetry={() => refetch?.()} style={{ padding: SPACING.sm }} />
+      ) : prescriptions.length === 0 ? (
         <Text testID="rx-empty" style={[TYPE.subhead, { fontWeight: "500", color: COLORS.mutedBrown }]}>
           {t("health.prescriptions.empty")}
         </Text>

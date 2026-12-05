@@ -35,7 +35,13 @@ jest.mock("@/hooks/useSearch", () => ({
 import MessagesScreen from "./messages";
 import ProviderMessagesScreen from "./provider-messages";
 
-const hoursAgo = (h) => new Date(Date.now() - h * 3600000).toISOString();
+// Early yesterday: more than 24 h ago AND on the previous calendar day ("Ayer" counts calendar days, R4-3-04).
+const yesterdayEarly = () => {
+  const d = new Date();
+  d.setDate(d.getDate() - 1);
+  d.setHours(0, 0, 1, 0);
+  return d.toISOString();
+};
 
 beforeEach(() => {
   mockDM = { data: [], isLoading: false };
@@ -50,7 +56,7 @@ test("Messages hub: a conversation from yesterday reads 'Ayer', never 'Yesterday
         other_user_id: 9,
         other_name: "Juana Pérez con un nombre muy largo para la pantalla",
         last_message_body: "hola",
-        last_message_at: hoursAgo(30),
+        last_message_at: yesterdayEarly(),
         unread_count: 1,
       },
     ],
@@ -65,7 +71,7 @@ test("Provider messages: 'Recién' and 'Ayer' in Spanish", () => {
   mockBiz = {
     data: [
       { id: 7, provider_name: "Veterinaria", owner_user_id: 5, last_message_body: "ok", last_message_at: new Date().toISOString(), unread_count: 0 },
-      { id: 8, provider_name: "Paseador", owner_user_id: 5, last_message_body: "ok", last_message_at: hoursAgo(30), unread_count: 2 },
+      { id: 8, provider_name: "Paseador", owner_user_id: 5, last_message_body: "ok", last_message_at: yesterdayEarly(), unread_count: 2 },
     ],
     isLoading: false,
     refetch: jest.fn(),

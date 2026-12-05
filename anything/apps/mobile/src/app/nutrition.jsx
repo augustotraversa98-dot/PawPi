@@ -6,6 +6,7 @@ import {
   TouchableOpacity,
   Linking,
   Alert,
+  ActivityIndicator,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useRouter } from "expo-router";
@@ -21,6 +22,7 @@ import {
   useDismissRecall,
 } from "@/hooks/useNutrition";
 import KeyboardAwareScrollView from "@/components/KeyboardAwareScrollView";
+import { ErrorState } from "@/components/ui";
 import { friendlyErrorMessage } from "@/utils/appAlert";
 import { parseWholeNumber } from "@/utils/decimal";
 
@@ -38,7 +40,12 @@ export default function NutritionScreen() {
   const { data: currentPet } = useCurrentPet();
   const petId = currentPet?.id;
 
-  const { data: plans = [] } = useNutritionPlans(petId ?? null);
+  const {
+    data: plans = [],
+    isLoading: plansLoading,
+    isError: plansError,
+    refetch: refetchPlans,
+  } = useNutritionPlans(petId ?? null);
   const { data: recalls = [] } = useRecallMatches();
   const save = useSaveNutritionPlan(petId);
   const dismiss = useDismissRecall();
@@ -140,7 +147,7 @@ export default function NutritionScreen() {
                   </Text>
                   <Text style={{ color: COLORS.warmBrown, fontSize: 13, marginTop: 2 }}>
                     {t("nutrition.recallBody", {
-                      pet: r.pet_name || "your pet",
+                      pet: r.pet_name || t("common.yourPet"),
                       reason: r.reason || r.brand || "",
                     })}
                   </Text>
@@ -160,7 +167,14 @@ export default function NutritionScreen() {
           </View>
         ))}
 
-        {/* Nutrition plan */}
+        {/* Nutrition plan. Until the saved plan is read the form must not show: an empty "Add a
+            plan" form looked like the plan was lost, and saving it created a second plan (R4-4-17). */}
+        {plansLoading ? (
+          <ActivityIndicator testID="nutrition-loading" color={COLORS.coral} style={{ marginTop: 24 }} />
+        ) : plansError && !existing ? (
+          <ErrorState testID="nutrition-error" onRetry={() => refetchPlans()} />
+        ) : (
+        <>
         <View style={{ flexDirection: "row", alignItems: "center", gap: 8, marginBottom: 8 }}>
           <Utensils size={18} color={COLORS.coral} />
           <Text style={{ fontSize: 16, fontWeight: "800", color: COLORS.warmBrown }}>
@@ -224,6 +238,8 @@ export default function NutritionScreen() {
             {existing ? t("nutrition.update") : t("nutrition.save")}
           </Text>
         </TouchableOpacity>
+        </>
+        )}
       </KeyboardAwareScrollView>
     </View>
   );

@@ -162,3 +162,13 @@ test("a non-walker booking has no 'Start walk' affordance", () => {
   const { queryByTestId } = render(<BusinessBookings />);
   expect(queryByTestId("business-booking-start-walk-6")).toBeNull();
 });
+
+// R4-1-05: the bookings route sends owner_name = NULLIF(BTRIM(full_name), '') — null for a customer with no name.
+// The row's person icon must not sit next to an empty label.
+test("a booking whose customer has no name shows the neutral 'Customer' label", () => {
+  mockBookings.data = [
+    { id: 7, appointment_date: "2026-08-20", appointment_time: "10:00", booking_status: "confirmed", service_name: "Grooming", pet_name: "Rex", owner_name: null },
+  ];
+  const { getByTestId } = render(<BusinessBookings />);
+  expect(getByTestId("business-booking-7")).toHaveTextContent(/Customer/);
+});

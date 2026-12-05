@@ -101,3 +101,22 @@ it("keeps typed values for an unsaved plan while the pet stays the same", () => 
   view.rerender(<NutritionScreen />);
   expect(view.getByTestId("nutrition-brand").props.value).toBe("Ñandú Foods");
 });
+
+// R4-4-17: the plan form never shows (empty) before the saved plan is read — saving it created a
+// second plan, and a failed read looked like the plan was lost.
+it("while the plan loads: spinner, no empty form to save", () => {
+  mockPlans = { data: undefined, isLoading: true };
+  const { getByTestId, queryByTestId } = render(<NutritionScreen />);
+  expect(getByTestId("nutrition-loading")).toBeTruthy();
+  expect(queryByTestId("nutrition-submit")).toBeNull();
+});
+
+it("failed plan read: error with Retry, no empty form to save", () => {
+  const refetch = jest.fn();
+  mockPlans = { data: undefined, isLoading: false, isError: true, refetch };
+  const { getByTestId, queryByTestId } = render(<NutritionScreen />);
+  expect(queryByTestId("nutrition-submit")).toBeNull();
+  fireEvent.press(getByTestId("nutrition-error-retry"));
+  expect(refetch).toHaveBeenCalled();
+});
+

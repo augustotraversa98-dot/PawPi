@@ -14,6 +14,7 @@ import { goBackOr } from "@/utils/navigationBack";
 import { ArrowLeft, Pill, Truck, Store } from "lucide-react-native";
 import { useTranslation } from "react-i18next";
 import { COLORS } from "@/constants/colors";
+import { ErrorState } from "@/components/ui";
 import LocationField from "@/components/Map/LocationField";
 import { useDiscoverProviders } from "@/hooks/useProviders";
 import {
@@ -51,7 +52,12 @@ export default function RxFulfillmentScreen() {
     ? params.drugName[0]
     : params.drugName;
 
-  const { data: providers = [], isLoading } = useDiscoverProviders("pharmacy");
+  const {
+    data: providers = [],
+    isLoading,
+    isError: providersError,
+    refetch: refetchProviders,
+  } = useDiscoverProviders("pharmacy");
   const { data: orders = [] } = useRxFulfillmentOrders(petId ?? null);
   const request = useRequestFulfillment(petId);
 
@@ -208,6 +214,9 @@ export default function RxFulfillmentScreen() {
         </Text>
         {isLoading ? (
           <ActivityIndicator color={COLORS.coral} />
+        ) : providersError && providers.length === 0 ? (
+          // A failed read is not "no pharmacies available" (R4-4-18).
+          <ErrorState testID="rxf-providers-error" onRetry={() => refetchProviders()} style={{ padding: 12 }} />
         ) : providers.length === 0 ? (
           <Text testID="rxf-no-providers" style={{ color: COLORS.mutedBrown, fontSize: 13 }}>
             {t("rxf.noProviders")}

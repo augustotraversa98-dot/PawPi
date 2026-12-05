@@ -11,10 +11,11 @@
 jest.mock("react-i18next", () => require("@/i18n/testMock").makeReactI18nextMock());
 
 import React from "react";
-import { render } from "@testing-library/react-native";
+import { render, fireEvent } from "@testing-library/react-native";
 
 let mockSessions;
 let mockParams;
+let mockCurrentPet;
 
 jest.mock("expo-router", () => ({
   useRouter: () => ({ back: jest.fn(), push: jest.fn() }),
@@ -33,7 +34,7 @@ jest.mock("@/components/Map/MapLocationView", () => {
   );
 });
 jest.mock("@/hooks/usePetProfile", () => ({
-  useCurrentPet: () => ({ data: { id: 5, name: "Rex" } }),
+  useCurrentPet: () => mockCurrentPet ?? { data: { id: 5, name: "Rex" } },
   usePetProfile: () => ({ data: [{ id: 5, name: "Rex" }, { id: 8, name: "Luna" }] }),
 }));
 const mockUseWalkSessions = jest.fn();
@@ -45,6 +46,7 @@ import WalkLiveScreen from "./walk-live";
 
 beforeEach(() => {
   mockParams = { sessionId: "77" };
+  mockCurrentPet = undefined;
   mockSessions = { data: [], isLoading: false };
   mockUseWalkSessions.mockImplementation(() => mockSessions);
 });
@@ -155,4 +157,24 @@ test("a walk of a pet that is not the active pet: reads that pet's walks and sho
   expect(getByText(/Sam · Luna/)).toBeTruthy();
   expect(queryByText(/Rex/)).toBeNull();
   expect(queryByText("Walk not found")).toBeNull();
+});
+
+// R4-4-14: no "Walk not found" flash while the active pet is still loading, and a failed first read
+// is an error with Retry, not "not found".
+test("opened without a petId while the active pet loads: spinner, not 'Walk not found'", () => {
+  mockParams = {};
+  mockCurrentPet = { data: undefined, isLoading: true };
+  mockSessions = { data: undefined, isLoading: false };
+  const { queryByText } = render(<WalkLiveScreen />);
+  expect(queryByText("Walk not found")).toBeNull();
+});
+
+test("a failed first read shows a translated error with Retry", () => {
+  const refetch = jest.fn();
+  mockSessions = { data: undefined, isLoading: false, isError: true, refetch };
+  const { getByText, getByTestId, queryByText } = render(<WalkLiveScreen />);
+  expect(queryByText("Walk not found")).toBeNull();
+  expect(getByText("Something went wrong. Please try again.")).toBeTruthy();
+  fireEvent.press(getByTestId("walk-live-error-retry"));
+  expect(refetch).toHaveBeenCalled();
 });

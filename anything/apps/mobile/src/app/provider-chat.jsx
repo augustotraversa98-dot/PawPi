@@ -14,6 +14,7 @@ import { Image } from "expo-image";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { ArrowLeft, Send, ImageIcon } from "lucide-react-native";
 import { useRouter, useLocalSearchParams } from "expo-router";
+import { goBackOr } from "@/utils/navigationBack";
 import * as ImagePicker from "expo-image-picker";
 import { COLORS } from "@/constants/colors";
 import { TYPE, RADIUS, SPACING, MATERIALS, BLUR } from "@/constants/theme";
@@ -63,7 +64,10 @@ export default function ProviderChatScreen() {
   // "Me" is the staff member when meUserId is supplied, else the owner (owner surface).
   const mineId = meUserId ?? ownerUserId;
 
-  const { data: messages, isLoading } = useThreadMessages(threadId);
+  const { data: messages, isLoading, isError, refetch } = useThreadMessages(threadId);
+  // No thread in the link, or one that cannot be read (someone else's, deleted, offline): an error with a way out,
+  // never "No messages yet, say hello" over a box whose every send fails (R4-2-07).
+  const loadFailed = !threadId || (isError && !messages);
   const { mutate: send, isPending } = useSendMessage(threadId);
   const { mutate: markRead } = useMarkThreadRead();
   const [upload, { loading: uploading }] = useUpload();
@@ -135,7 +139,9 @@ export default function ProviderChatScreen() {
         }}
       >
         <PressableScale
-          onPress={() => router.back()}
+          testID="provider-chat-back"
+          // Opened from a link or a notification with nothing behind it: the inbox it belongs to.
+          onPress={() => goBackOr(router, meUserId ? "/business/messages" : "/provider-messages")}
           accessibilityLabel={t("common.back")}
           accessibilityRole="button"
           style={{ marginRight: SPACING.md }}
@@ -150,6 +156,26 @@ export default function ProviderChatScreen() {
       {isLoading ? (
         <View style={{ flex: 1, justifyContent: "center", alignItems: "center" }}>
           <ActivityIndicator color={COLORS.coral} />
+        </View>
+      ) : loadFailed ? (
+        <View
+          testID="provider-chat-load-error"
+          style={{ flex: 1, justifyContent: "center", alignItems: "center", padding: SPACING.xl }}
+        >
+          <Text style={[TYPE.callout, { color: COLORS.mutedBrown, textAlign: "center" }]}>
+            {t("common.somethingWrong")}
+          </Text>
+          {threadId ? (
+            <PressableScale
+              testID="provider-chat-retry"
+              onPress={() => refetch()}
+              accessibilityRole="button"
+              hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
+              style={{ marginTop: SPACING.md, paddingVertical: SPACING.sm, paddingHorizontal: SPACING.lg }}
+            >
+              <Text style={[TYPE.subhead, { fontWeight: "700", color: COLORS.coral }]}>{t("common.retry")}</Text>
+            </PressableScale>
+          ) : null}
         </View>
       ) : (
         <ScrollView

@@ -47,7 +47,9 @@ export function getDaysUntil(value) {
   if (!date) return null;
   const today = new Date();
   today.setHours(0, 0, 0, 0);
-  return Math.ceil((date.getTime() - today.getTime()) / (24 * 60 * 60 * 1000));
+  // Both are local midnights, so the gap is whole days except across a DST change (23 h / 25 h):
+  // round, never ceil (ceil turned 3 days + the 25th hour into 4, so "due soon" read "on schedule").
+  return Math.round((date.getTime() - today.getTime()) / (24 * 60 * 60 * 1000));
 }
 
 // Status derivation for a vaccine's due/expiration date (pet_vaccinations.expires_on).

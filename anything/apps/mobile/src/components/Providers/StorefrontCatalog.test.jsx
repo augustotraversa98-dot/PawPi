@@ -8,6 +8,7 @@ import { render, fireEvent, waitFor } from "@testing-library/react-native";
 import { Alert, Linking } from "react-native";
 
 let mockProducts;
+let mockProductsExtra = {};
 const mockCheckout = jest.fn();
 
 jest.mock("react-i18next", () =>
@@ -31,7 +32,7 @@ jest.mock("@/components/Map/LocationField", () => {
   );
 });
 jest.mock("@/hooks/useProviders", () => ({
-  useShopProducts: () => ({ data: mockProducts, isLoading: false }),
+  useShopProducts: () => ({ data: mockProducts, isLoading: false, ...mockProductsExtra }),
   useShopCheckout: () => ({ mutateAsync: mockCheckout, isPending: false }),
 }));
 
@@ -287,4 +288,16 @@ test("H-08: the checkout sheet and the pinned cart bar keep their buttons above 
   const sheet = StyleSheet.flatten(scr.getByTestId("storefront-checkout-sheet").props.style);
   expect(sheet.paddingBottom).toBeGreaterThanOrEqual(48 + 24);
   expect(scr.getByTestId("storefront-pay").props.accessibilityRole).toBe("button");
+});
+
+// R4-4-06: a failed catalog read is an error + Retry, never "This shop has no products yet".
+test("a failed product read shows a translated error with Retry", () => {
+  const refetch = jest.fn();
+  mockProducts = undefined;
+  mockProductsExtra = { isError: true, refetch };
+  const { getByTestId, getByText } = renderCatalog();
+  expect(getByText("Something went wrong. Please try again.")).toBeTruthy();
+  fireEvent.press(getByTestId("catalog-error-retry"));
+  expect(refetch).toHaveBeenCalled();
+  mockProductsExtra = {};
 });
