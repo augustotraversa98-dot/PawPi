@@ -46,6 +46,7 @@ import ProviderListControls, {
 import KeyboardSafeSheet from "@/components/KeyboardSafeSheet";
 import { friendlyErrorMessage } from "@/utils/appAlert";
 import { formatKmFromMetres } from "@/utils/distance";
+import { formatLocalDate } from "@/utils/localeDateTime";
 
 // Dog Walking discovery + live (ticket 2.7) — browse PUBLISHED walker providers (real
 // data, no mocks) and watch the active pet's LIVE walk / read past reports. Discovery is
@@ -723,7 +724,7 @@ function WalkReportCard({ session, onPress }) {
             {session.provider_name || t("walking.walk")}
           </Text>
           <Text style={[TYPE.footnote, { color: COLORS.mutedBrown }]}>
-            {date ? new Date(date).toLocaleDateString() : ""}
+            {date ? formatLocalDate(date, { day: "numeric", month: "numeric", year: "numeric" }) : ""}
           </Text>
         </View>
         <Text style={[TYPE.subhead, { color: COLORS.mutedBrown, fontWeight: "500", marginTop: SPACING.xs + 2 }]}>

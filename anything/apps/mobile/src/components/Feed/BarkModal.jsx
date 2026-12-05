@@ -27,6 +27,7 @@ import { ModerationMenu } from "@/components/moderation/ModerationMenu";
 import { useTranslation } from "react-i18next";
 import { ownerDisplayName } from "@/utils/ownerDisplayName";
 import { friendlyErrorMessage } from "@/utils/appAlert";
+import { formatLocalDate } from "@/utils/localeDateTime";
 
 export const BarkModal = memo(function BarkModal({
   visible,
@@ -270,7 +271,7 @@ export const BarkModal = memo(function BarkModal({
                       </Text>
                       <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
                         <Text style={{ fontSize: 11, color: COLORS.mutedBrown }}>
-                          {new Date(bark.created_at).toLocaleDateString()}
+                          {formatLocalDate(bark.created_at, { day: "numeric", month: "numeric", year: "numeric" })}
                         </Text>
                         {myProfileId != null && bark.user_id === myProfileId ? (
                           // My own comment: Delete-your-own-content (A3).

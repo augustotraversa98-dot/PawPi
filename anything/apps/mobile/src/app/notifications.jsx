@@ -40,6 +40,7 @@ import { useRecentVetNotes } from "@/hooks/useRecentVetNotes";
 import { useCurrentPet } from "@/hooks/usePetProfile";
 import useActiveProviderStore from "@/store/activeProviderStore";
 import { formatDisplayDate, formatDisplayTime } from "@/utils/canonicalDateTime";
+import { formatLocalDate } from "@/utils/localeDateTime";
 
 // A vet-authored note stays in the bell for this long, then ages out (there is no
 // read-state store yet — see useRecentVetNotes). Keeps the signal fresh, not spammy.
@@ -560,7 +561,7 @@ const formatTimestamp = (timestamp, t) => {
   if (diffHours < 24) return t("notifications.hoursAgo", { n: diffHours });
   if (diffDays === 1) return t("notifications.yesterday");
   if (diffDays < 7) return t("notifications.daysAgo", { n: diffDays });
-  return then.toLocaleDateString();
+  return formatLocalDate(then, { day: "numeric", month: "numeric", year: "numeric" });
 };
 
 // Filter ids stay English (they key the filtering logic); every chip label is localized.

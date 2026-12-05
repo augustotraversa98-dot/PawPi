@@ -14,6 +14,7 @@ import { Card, PressableScale, GlassSurface } from "@/components/ui";
 import { RefreshableScrollView } from "@/components/RefreshableScrollView";
 import { useMyThreads } from "@/hooks/useProviders";
 import { useTranslation } from "react-i18next";
+import { formatLocalDate } from "@/utils/localeDateTime";
 
 // Owner-side Messages screen (Phase 2 ticket 2.5): the list of owner ↔ provider
 // conversations. Real data only (the participant-scoped /api/threads), empty state
@@ -34,7 +35,7 @@ function formatTime(ts) {
   if (diffHours < 24) return `${diffHours}h`;
   if (diffDays === 1) return "Yesterday";
   if (diffDays < 7) return `${diffDays}d`;
-  return then.toLocaleDateString();
+  return formatLocalDate(then, { day: "numeric", month: "numeric", year: "numeric" });
 }
 
 export default function ProviderMessagesScreen() {
