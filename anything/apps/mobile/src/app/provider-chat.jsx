@@ -1,4 +1,4 @@
-import { formatLocalTime } from "@/utils/localeDateTime";
+import { formatChatStamp } from "@/utils/chatStamp";
 import { withFriendlyError } from "@/utils/withFriendlyError";
 import React, { useEffect, useRef, useState } from "react";
 import {
@@ -39,7 +39,7 @@ import { alertError } from "@/utils/appAlert";
 // `mineId` prefers meUserId; falls back to ownerUserId so the owner surface is unchanged.
 function formatTime(ts) {
   if (!ts) return "";
-  return formatLocalTime(ts);
+  return formatChatStamp(ts); // older messages carry their day too
 }
 
 export default function ProviderChatScreen() {
