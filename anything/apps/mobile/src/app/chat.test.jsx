@@ -111,3 +111,18 @@ test("opened WITH a threadId: no thread request", () => {
   render(<ChatScreen />);
   expect(mockStartDM).not.toHaveBeenCalled();
 });
+
+// Android pass F (2026-12): a refused/failed send used to do nothing at all.
+test("a failed send shows an error and keeps the draft", () => {
+  const { Alert } = require("react-native");
+  const alertSpy = jest.spyOn(Alert, "alert").mockImplementation(() => {});
+  const { getByPlaceholderText } = render(<ChatScreen />);
+  const input = getByPlaceholderText("Send a message…");
+  fireEvent.changeText(input, "Are you there?");
+  fireEvent(input, "submitEditing");
+  const [, opts] = mockSend.mock.calls[0];
+  act(() => opts.onError(new Error("Failed to send message")));
+  expect(alertSpy).toHaveBeenCalledTimes(1);
+  expect(input.props.value).toBe("Are you there?");
+  alertSpy.mockRestore();
+});

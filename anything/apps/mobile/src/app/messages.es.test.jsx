@@ -1,0 +1,83 @@
+// Android pass F (2026-12): the Messages hub and the owner's business-thread list printed a
+// hardcoded English "Yesterday" / "now" next to each conversation, also with the app in Spanish.
+// Spanish catalog + hooks mocked; asserts the relative-time labels localize and nothing throws.
+
+import React from "react";
+import { render } from "@testing-library/react-native";
+
+let mockDM;
+let mockBiz;
+
+jest.mock("react-i18next", () => require("@/i18n/testMock").makeReactI18nextMock("es"));
+jest.mock("expo-router", () => ({
+  useRouter: () => ({ back: jest.fn(), push: jest.fn() }),
+}));
+jest.mock("expo-image", () => {
+  const { View } = require("react-native");
+  return { Image: (props) => <View {...props} /> };
+});
+jest.mock("lucide-react-native", () => new Proxy({}, { get: () => () => null }));
+jest.mock("react-native-safe-area-context", () => ({
+  useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }),
+}));
+jest.mock("@/hooks/useDMs", () => ({
+  useDMThreads: () => mockDM,
+  useStartDM: () => ({ mutateAsync: jest.fn() }),
+}));
+jest.mock("@/hooks/useProviders", () => ({
+  useMyThreads: () => mockBiz,
+}));
+jest.mock("@/hooks/useSearch", () => ({
+  useSearch: () => ({ data: { owners: [] }, isFetching: false }),
+  useDebouncedValue: (v) => v,
+}));
+
+import MessagesScreen from "./messages";
+import ProviderMessagesScreen from "./provider-messages";
+
+const hoursAgo = (h) => new Date(Date.now() - h * 3600000).toISOString();
+
+beforeEach(() => {
+  mockDM = { data: [], isLoading: false };
+  mockBiz = { data: [], isLoading: false };
+});
+
+test("Messages hub: a conversation from yesterday reads 'Ayer', never 'Yesterday'", () => {
+  mockDM = {
+    data: [
+      {
+        id: 3,
+        other_user_id: 9,
+        other_name: "Juana Pérez con un nombre muy largo para la pantalla",
+        last_message_body: "hola",
+        last_message_at: hoursAgo(30),
+        unread_count: 1,
+      },
+    ],
+    isLoading: false,
+  };
+  const { getByText, queryByText } = render(<MessagesScreen />);
+  expect(getByText("Ayer")).toBeTruthy();
+  expect(queryByText("Yesterday")).toBeNull();
+});
+
+test("Provider messages: 'Recién' and 'Ayer' in Spanish", () => {
+  mockBiz = {
+    data: [
+      { id: 7, provider_name: "Veterinaria", owner_user_id: 5, last_message_body: "ok", last_message_at: new Date().toISOString(), unread_count: 0 },
+      { id: 8, provider_name: "Paseador", owner_user_id: 5, last_message_body: "ok", last_message_at: hoursAgo(30), unread_count: 2 },
+    ],
+    isLoading: false,
+    refetch: jest.fn(),
+  };
+  const { getByText, queryByText } = render(<ProviderMessagesScreen />);
+  expect(getByText("Recién")).toBeTruthy();
+  expect(getByText("Ayer")).toBeTruthy();
+  expect(queryByText("now")).toBeNull();
+  expect(queryByText("Yesterday")).toBeNull();
+});
+
+test("Provider messages: empty list renders without crashing", () => {
+  mockBiz = { data: undefined, isLoading: false, refetch: jest.fn() };
+  expect(() => render(<ProviderMessagesScreen />)).not.toThrow();
+});

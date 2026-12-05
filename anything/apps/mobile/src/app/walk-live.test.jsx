@@ -113,3 +113,26 @@ test("an unknown session id shows Walk not found", () => {
   const { getByText } = render(<WalkLiveScreen />);
   expect(getByText("Walk not found")).toBeTruthy();
 });
+
+// Android pass F (2026-12): the Services "Live walk" row opens /walk-live with no sessionId; it used
+// to always say "Walk not found". It now watches the active pet's in-progress walk.
+test("opened without a sessionId: shows the in-progress walk, not 'Walk not found'", () => {
+  mockParams = {};
+  mockSessions = {
+    data: [
+      { id: 70, status: "finished", route: [] },
+      { id: 77, status: "in_progress", route: [] },
+    ],
+    isLoading: false,
+  };
+  const { getByText, queryByText } = render(<WalkLiveScreen />);
+  expect(getByText("Walk in progress")).toBeTruthy();
+  expect(queryByText("Walk not found")).toBeNull();
+});
+
+test("opened without a sessionId and no walk in progress: Walk not found (no crash)", () => {
+  mockParams = {};
+  mockSessions = { data: [{ id: 70, status: "finished", route: [] }], isLoading: false };
+  const { getByText } = render(<WalkLiveScreen />);
+  expect(getByText("Walk not found")).toBeTruthy();
+});

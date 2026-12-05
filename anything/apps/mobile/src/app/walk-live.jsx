@@ -38,9 +38,11 @@ export default function WalkLiveScreen() {
   // when finished (cheap) — the query stops being "live" naturally once the route stops
   // changing, but the simplest correct behaviour is to poll while this screen is open.
   const { data: sessions, isLoading } = useWalkSessions(petId, { live: true });
-  const session = (sessions ?? []).find(
-    (s) => String(s.id) === String(sessionIdStr),
-  );
+  // The Services "Live walk" row opens this screen without a sessionId: watch the active pet's
+  // in-progress walk then, instead of always showing "Walk not found".
+  const session = sessionIdStr
+    ? (sessions ?? []).find((s) => String(s.id) === String(sessionIdStr))
+    : (sessions ?? []).find((s) => s.status === "in_progress");
 
   const isLive = session?.status === "in_progress";
   const isFinished = session?.status === "finished";

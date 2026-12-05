@@ -438,7 +438,8 @@ export default function BusinessAdoptionScreen() {
               already
                 ? t("business.adoption.alreadyDecidedTitle")
                 : t("business.adoption.actionError"),
-              already ? t("business.adoption.alreadyDecidedBody") : err?.message,
+              // Never the raw server/network text (it could be English or technical).
+              already ? t("business.adoption.alreadyDecidedBody") : friendlyErrorMessage(err),
             );
           },
         },

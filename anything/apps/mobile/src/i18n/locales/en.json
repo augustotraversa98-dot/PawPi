@@ -1405,6 +1405,7 @@
     "capacity": "Capacity (optional)",
     "publish": "Publish event",
     "couldNotCreate": "Couldn't create the event",
+    "couldNotCancel": "Couldn't cancel the event",
     "locationOffTitle": "Turn on location to see events near you",
     "locationOffBody": "You can still browse all upcoming events below.",
     "openSettings": "Open Settings"

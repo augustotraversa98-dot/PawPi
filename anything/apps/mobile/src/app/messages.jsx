@@ -25,7 +25,8 @@ import { formatLocalDate } from "@/utils/localeDateTime";
 // owner search to start a new DM. The two backends stay SEPARATE (dm_threads vs
 // message_threads) — this screen only presents them together. No mock data.
 
-const formatMessageTime = (timestamp) => {
+// `t` keeps "Yesterday" in the app language (it was hardcoded English in Spanish too).
+const formatMessageTime = (timestamp, t) => {
   if (!timestamp) return "";
   const now = new Date();
   const then = new Date(timestamp);
@@ -34,7 +35,7 @@ const formatMessageTime = (timestamp) => {
   const diffDays = Math.floor((now - then) / 86400000);
   if (diffMins < 60) return `${diffMins}m`;
   if (diffHours < 24) return `${diffHours}h`;
-  if (diffDays === 1) return "Yesterday";
+  if (diffDays === 1) return t("notifications.yesterday");
   if (diffDays < 7) return `${diffDays}d`;
   return formatLocalDate(then, { day: "numeric", month: "numeric", year: "numeric" });
 };
@@ -435,7 +436,7 @@ export default function MessagesScreen() {
                           },
                         ]}
                       >
-                        {formatMessageTime(it.at)}
+                        {formatMessageTime(it.at, t)}
                       </Text>
                     </View>
                     <Text

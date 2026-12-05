@@ -22,6 +22,7 @@ import { useDMMessages, useSendDM, useMarkDMRead, useStartDM } from "@/hooks/use
 import { useTranslation } from "react-i18next";
 import { ModerationMenu } from "@/components/moderation/ModerationMenu";
 import useUpload from "@/utils/useUpload";
+import { alertError } from "@/utils/appAlert";
 
 // Owner↔owner conversation on REAL data (ticket 2.27). Messages come from the API
 // (newest-first → reversed for display); a message isMine when its sender isn't the
@@ -91,10 +92,13 @@ export default function ChatScreen() {
     setTimeout(() => scrollViewRef.current?.scrollToEnd({ animated: true }), 100);
   }, [messages.length]);
 
+  const onSendFailed = (error) => alertError(error, "common.pleaseTryAgain");
+
   const handleSend = () => {
     const trimmed = text.trim();
     if (!trimmed || !threadId) return;
-    send.mutate({ body: trimmed }, { onSuccess: () => setText("") });
+    // A refused/failed message used to do nothing at all; say so (the draft stays in the box).
+    send.mutate({ body: trimmed }, { onSuccess: () => setText(""), onError: onSendFailed });
   };
 
   const handleImagePick = withFriendlyError(async () => {
@@ -109,7 +113,7 @@ export default function ChatScreen() {
     const res = await upload({ reactNativeAsset: asset });
     // A failed upload used to do nothing at all; say so (the wrapper shows the friendly message).
     if (!res?.url) throw new Error("upload failed");
-    send.mutate({ image_url: res.url });
+    send.mutate({ image_url: res.url }, { onError: onSendFailed });
   });
 
   return (

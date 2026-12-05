@@ -22,7 +22,8 @@ import { formatLocalDate } from "@/utils/localeDateTime";
 //
 // This is DISTINCT from the existing social-pet "messages"/"chat" screens (pet-friend
 // chat) — owner↔provider messaging is its own surface.
-function formatTime(ts) {
+// `t` keeps "now" / "Yesterday" in the app language (they were hardcoded English).
+function formatTime(ts, t) {
   if (!ts) return "";
   const then = new Date(ts);
   const now = new Date();
@@ -30,10 +31,10 @@ function formatTime(ts) {
   const diffMins = Math.floor(diffMs / 60000);
   const diffHours = Math.floor(diffMs / 3600000);
   const diffDays = Math.floor(diffMs / 86400000);
-  if (diffMins < 1) return "now";
+  if (diffMins < 1) return t("notifications.justNow");
   if (diffMins < 60) return `${diffMins}m`;
   if (diffHours < 24) return `${diffHours}h`;
-  if (diffDays === 1) return "Yesterday";
+  if (diffDays === 1) return t("notifications.yesterday");
   if (diffDays < 7) return `${diffDays}d`;
   return formatLocalDate(then, { day: "numeric", month: "numeric", year: "numeric" });
 }
@@ -182,7 +183,7 @@ export default function ProviderMessagesScreen() {
                       { letterSpacing: 0, fontWeight: "500", color: COLORS.mutedBrown },
                     ]}
                   >
-                    {formatTime(thread.last_message_at)}
+                    {formatTime(thread.last_message_at, t)}
                   </Text>
                 </View>
                 <View
