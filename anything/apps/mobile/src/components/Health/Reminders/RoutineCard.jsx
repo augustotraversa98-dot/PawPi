@@ -1,4 +1,4 @@
-import React from "react";
+import React, { useRef, useState } from "react";
 import { COLORS } from "@/constants/theme";
 import { View, Text, TouchableOpacity, Switch, Alert } from "react-native";
 import { useTranslation } from "react-i18next";
@@ -14,7 +14,7 @@ import {
   getNextReminderPreview,
   ROUTINE_TYPES,
 } from "@/data/routinesData";
-import { addWalkToCalendar } from "@/utils/calendarIntegration";
+import { addWalksToCalendar } from "@/utils/calendarIntegration";
 
 const C = {
   card: "#FFFBF7",
@@ -31,6 +31,24 @@ const C = {
 export default function RoutineCard({ routine, onEdit, onToggle, onDelete, readOnly = false }) {
   const { t } = useTranslation();
   const config = ROUTINE_TYPE_CONFIG[routine.type];
+  // One "Add to calendar" run at a time: a second tap while the first is still asking / writing
+  // used to add every walk to the calendar twice.
+  const [addingToCalendar, setAddingToCalendar] = useState(false);
+  const addingRef = useRef(false);
+  const handleAddToCalendar = async () => {
+    if (addingRef.current) return;
+    addingRef.current = true;
+    setAddingToCalendar(true);
+    try {
+      await addWalksToCalendar(routine.walks, routine.petName || t("routineCard.yourPet"));
+    } catch (error) {
+      // addWalksToCalendar alerts on its own failures; never leave an unhandled rejection here.
+      console.error("[RoutineCard] Add to calendar failed:", error);
+    } finally {
+      addingRef.current = false;
+      setAddingToCalendar(false);
+    }
+  };
 
   // Delete is a SOFT delete (handled by the store): the routine leaves every
   // listing and its future reminders/heads-up acks are cleared, but past health
@@ -408,13 +426,14 @@ export default function RoutineCard({ routine, onEdit, onToggle, onDelete, readO
           {/* Add to Calendar - Walk Routines Only */}
           {routine.type === ROUTINE_TYPES.WALK && routine.walks?.length > 0 && (
             <TouchableOpacity
-              onPress={async () => {
-                // Add all walks to calendar
-                for (const walk of routine.walks) {
-                  await addWalkToCalendar(walk, routine.petName || t("routineCard.yourPet"));
-                }
-              }}
+              testID="routine-add-to-calendar"
+              accessibilityRole="button"
+              accessibilityState={{ disabled: addingToCalendar, busy: addingToCalendar }}
+              disabled={addingToCalendar}
+              onPress={handleAddToCalendar}
               style={{
+                opacity: addingToCalendar ? 0.6 : 1,
+                minHeight: 44,
                 backgroundColor: C.card,
                 borderRadius: 12,
                 paddingVertical: 10,

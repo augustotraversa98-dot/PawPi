@@ -133,7 +133,7 @@ export function useGettingStarted() {
   }, [petId, pet?.name, hasReminder, notificationsGranted, t]);
 
   const enableNotifications = useCallback(async () => {
-    const granted = await requestNotificationPermissions();
+    const granted = await requestNotificationPermissions({ fromUserAction: true });
     setNotificationsGranted(granted); // the effect above then schedules the daily reminder
     return granted;
   }, []);

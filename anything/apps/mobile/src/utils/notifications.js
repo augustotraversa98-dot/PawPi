@@ -4,7 +4,7 @@
  */
 
 import * as Notifications from "expo-notifications";
-import { Platform, Alert } from "react-native";
+import { Platform, Alert, Linking } from "react-native";
 import { translate } from "@/utils/appAlert";
 import { gt, actionLabel } from "@/utils/generatedCopy";
 import AsyncStorage from "@react-native-async-storage/async-storage";
@@ -71,13 +71,40 @@ export async function initNotifications() {
 
 /**
  * Request notification permissions from the user
- * Shows an explanation first, then requests permission
+ * Shows an explanation first, then requests permission.
+ *
+ * When the OS will no longer show its own dialog (`canAskAgain === false`: denied twice on
+ * Android 13+, once on iOS, or notifications switched off in Android settings), the explainer's
+ * "Enable reminders" button could do nothing. Then: at startup stay silent (no alert on every
+ * launch that cannot work); after a tap (`fromUserAction`) offer the phone's settings instead.
+ *
+ * @param {{fromUserAction?: boolean}} [options]
  */
-export async function requestNotificationPermissions() {
+export async function requestNotificationPermissions({ fromUserAction = false } = {}) {
   try {
-    const { status: existingStatus } =
-      await Notifications.getPermissionsAsync();
+    const existing = await Notifications.getPermissionsAsync();
+    if (isNotificationPermissionGranted(existing)) return true;
+    const existingStatus = existing?.status;
     let finalStatus = existingStatus;
+
+    if (existing?.canAskAgain === false) {
+      if (fromUserAction) {
+        Alert.alert(
+          translate("permissionAlerts.remindersBlockedTitle", "Notifications are off"),
+          translate("permissionAlerts.remindersBlockedBody", "Turn on notifications for PawPi in your phone's settings to get your pet's reminders."),
+          [
+            { text: translate("permissionAlerts.maybeLater", "Maybe later"), style: "cancel" },
+            {
+              text: translate("permissionAlerts.openSettings", "Open settings"),
+              onPress: () => {
+                Linking.openSettings().catch(() => {});
+              },
+            },
+          ],
+        );
+      }
+      return false;
+    }
 
     if (existingStatus !== "granted") {
       // Show explanation modal first
@@ -94,10 +121,15 @@ export async function requestNotificationPermissions() {
             {
               text: translate("permissionAlerts.enableReminders", "Enable reminders"),
               onPress: async () => {
-                const { status } =
-                  await Notifications.requestPermissionsAsync();
-                finalStatus = status;
-                resolve(finalStatus === "granted");
+                try {
+                  const result = await Notifications.requestPermissionsAsync();
+                  finalStatus = result?.status;
+                  resolve(isNotificationPermissionGranted(result));
+                } catch (error) {
+                  // A native failure here used to leave this promise (and the caller) hanging.
+                  console.error("Error requesting notification permissions:", error);
+                  resolve(false);
+                }
               },
             },
           ],

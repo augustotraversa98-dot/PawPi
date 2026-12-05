@@ -7,7 +7,7 @@ import { render } from "@testing-library/react-native";
 jest.mock("react-i18next", () => ({
   useTranslation: () => require("@/i18n/testMock").makeReactI18nextMock(global.__lang || "en").useTranslation(),
 }));
-jest.mock("@/utils/calendarIntegration", () => ({ addWalkToCalendar: jest.fn() }));
+jest.mock("@/utils/calendarIntegration", () => ({ addWalkToCalendar: jest.fn(), addWalksToCalendar: jest.fn() }));
 
 import RoutineCard from "./RoutineCard";
 

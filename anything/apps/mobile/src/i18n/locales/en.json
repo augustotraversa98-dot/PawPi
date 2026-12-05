@@ -3885,7 +3885,11 @@
     "remindersChannel": "Reminders",
     "remindersBody": "PawPi can remind you about feeding, walks, medication, and photo checks so your pet's care routine stays on track.",
     "maybeLater": "Maybe later",
-    "enableReminders": "Enable reminders"
+    "enableReminders": "Enable reminders",
+    "remindersBlockedTitle": "Notifications are off",
+    "remindersBlockedBody": "Turn on notifications for PawPi in your phone's settings to get your pet's reminders.",
+    "openSettings": "Open settings",
+    "addedWalksBody": "{{count}} walk blocks added to your calendar."
   },
   "wellnessCheck": {
     "removeTitle": "Remove this check?",

@@ -12,12 +12,14 @@ let mockVetNotes;
 let mockCurrentPet;
 const mockPush = jest.fn();
 const mockBack = jest.fn();
+const mockReplace = jest.fn();
+let mockCanGoBack;
 const mockMarkRead = jest.fn();
 const mockHandleTap = jest.fn();
 const mockSetActiveProvider = jest.fn();
 
 jest.mock("expo-router", () => ({
-  useRouter: () => ({ back: mockBack, push: mockPush }),
+  useRouter: () => ({ back: mockBack, push: mockPush, replace: mockReplace, canGoBack: mockCanGoBack }),
 }));
 // Resolve t() against the real English catalog (with {{var}} interpolation) so
 // assertions stay in English AND a typo'd key surfaces as a failing test.
@@ -158,6 +160,20 @@ test("the header has a visible BACK button (card, not a modal) that pops to wher
   expect(getByLabelText("Back")).toBeTruthy();
   fireEvent.press(getByTestId("notifications-back"));
   expect(mockBack).toHaveBeenCalledTimes(1);
+});
+
+test("opened from a push with nothing underneath, BACK opens the feed instead of doing nothing", () => {
+  mockBack.mockClear();
+  mockReplace.mockClear();
+  mockCanGoBack = () => false;
+  try {
+    const { getByTestId } = render(<NotificationsScreen />);
+    fireEvent.press(getByTestId("notifications-back"));
+    expect(mockBack).not.toHaveBeenCalled();
+    expect(mockReplace).toHaveBeenCalledWith("/(tabs)");
+  } finally {
+    mockCanGoBack = undefined;
+  }
 });
 
 test("filtering by Paws shows only paw notifications", () => {
