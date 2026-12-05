@@ -193,6 +193,8 @@ export default function TransportScreen() {
         trip.calendar_event_id ? tr("calendar.updated") : tr("calendar.added"),
         trip.provider_name || "",
       );
+    } else if (result.declined) {
+      // "Not now" on the calendar prompt: nothing more to say (QA night N-12).
     } else if (result.error === "permission_denied") {
       Alert.alert(tr("calendar.permissionTitle"), tr("calendar.permissionBody"));
     } else {

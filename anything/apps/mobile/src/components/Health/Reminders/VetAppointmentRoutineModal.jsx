@@ -156,6 +156,8 @@ export default function VetAppointmentRoutineModal({
 
         if (calendarResult.success) {
           calendarEventId = calendarResult.eventId;
+        } else if (calendarResult.declined) {
+          // They chose "Not now" on the calendar prompt: save without the event, no second alert (QA night N-12).
         } else if (calendarResult.error === "permission_denied" && calendarResult.blocked) {
           // The OS will not ask again: offer the phone's settings (round-1 E-08). Saving goes on.
           alertCalendarPermissionNeeded("blocked");
