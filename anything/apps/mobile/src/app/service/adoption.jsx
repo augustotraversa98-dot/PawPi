@@ -85,16 +85,22 @@ export default function AdoptionScreen() {
   // it's already cached. A published+available dog opens; a gone/adopted/removed one
   // returns null (404) → a graceful "no longer available" notice, no crash. No param
   // → the normal hub. No param → the single fetch stays disabled.
-  const deepListingId = params.listingId ? String(params.listingId) : null;
-  const deepProviderId = params.providerId ? String(params.providerId) : null;
+  // A saved dog (Favoritos) opens through the same full fetch: the favorites row only carries name, breed and
+  // photos, so its detail used to lack age/sex/size/vaccination and always said "Gratis" (QA night N-41).
+  const [pendingOpen, setPendingOpen] = useState(() =>
+    params.listingId && params.providerId
+      ? { listingId: String(params.listingId), providerId: String(params.providerId) }
+      : null,
+  );
+  const deepListingId = pendingOpen?.listingId ?? null;
+  const deepProviderId = pendingOpen?.providerId ?? null;
   // Shares the same query key as BrowseTab's discover (cached, no extra fetch).
   const { data: deepPlaces } = useDiscoverProviders("adoption");
   const { data: deepListing, isLoading: deepLoading, isFetched: deepFetched } =
     useAdoptableListing(deepProviderId, deepListingId);
-  const [deepHandled, setDeepHandled] = useState(false);
 
   useEffect(() => {
-    if (deepHandled || !deepListingId || !deepProviderId) return;
+    if (!deepListingId || !deepProviderId) return;
     if (deepLoading || !deepFetched) return; // wait for the single-listing fetch
     if (deepListing) {
       const place =
@@ -111,9 +117,8 @@ export default function AdoptionScreen() {
         t("adoption.noLongerAvailableBody"),
       );
     }
-    setDeepHandled(true);
+    setPendingOpen(null);
   }, [
-    deepHandled,
     deepListingId,
     deepProviderId,
     deepListing,
@@ -182,7 +187,7 @@ export default function AdoptionScreen() {
       {tab === "browse" ? (
         <BrowseTab onOpenListing={setOpenListing} />
       ) : tab === "favorites" ? (
-        <FavoritesTab onOpenListing={setOpenListing} />
+        <FavoritesTab onOpenSaved={setPendingOpen} />
       ) : (
         <ApplicationsTab />
       )}
@@ -491,7 +496,7 @@ function FilterPill({ label, active, onPress }) {
   );
 }
 
-function FavoritesTab({ onOpenListing }) {
+function FavoritesTab({ onOpenSaved }) {
   const { t } = useTranslation();
   const { data: favorites, isLoading, isError, refetch } = useAdoptionFavorites();
   return (
@@ -512,16 +517,7 @@ function FavoritesTab({ onOpenListing }) {
             key={fav.id}
             fav={fav}
             onPress={() =>
-              onOpenListing({
-                listing: {
-                  id: fav.listing_id,
-                  name: fav.listing_name,
-                  breed: fav.listing_breed,
-                  photo_urls: fav.listing_photo_urls,
-                  adoption_fee_cents: 0,
-                },
-                place: { id: fav.provider_id, name: fav.provider_name },
-              })
+              onOpenSaved({ listingId: String(fav.listing_id), providerId: String(fav.provider_id) })
             }
           />
         ))
