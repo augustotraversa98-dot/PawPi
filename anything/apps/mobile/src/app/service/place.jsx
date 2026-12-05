@@ -54,7 +54,7 @@ function openDirections(place) {
     Platform.OS === "ios"
       ? `http://maps.apple.com/?daddr=${q}`
       : `https://www.google.com/maps/dir/?api=1&destination=${q}`;
-  Linking.openURL(url);
+  Linking.openURL(url).catch(() => {});
 }
 
 export default function PlaceScreen() {

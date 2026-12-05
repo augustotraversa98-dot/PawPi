@@ -1404,6 +1404,7 @@ function ResultCard({ item, onPress, t, selected }) {
     <PressableScale
       testID={`discover-card-${item.id}`}
       onPress={onPress}
+      accessibilityRole="button"
       accessibilityState={{ selected: !!selected }}
       style={{ marginBottom: SPACING.md + 2 }}
     >

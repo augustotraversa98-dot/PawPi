@@ -95,7 +95,7 @@ export default function BookingSummaryScreen() {
     if (!query) return;
     Linking.openURL(
       `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(query)}`,
-    );
+    ).catch(() => {});
   };
 
   const messageProvider = () => {

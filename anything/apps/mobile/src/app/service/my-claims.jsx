@@ -4,7 +4,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useRouter } from "expo-router";
 import { useTranslation } from "react-i18next";
 import { ArrowLeft, BadgeCheck, Clock, CheckCircle, XCircle } from "lucide-react-native";
-import { PressableScale } from "@/components/ui";
+import { PressableScale, ErrorState } from "@/components/ui";
 import { COLORS } from "@/constants/colors";
 import { TYPE, RADIUS, SPACING } from "@/constants/theme";
 import { useMyClaims } from "@/hooks/useProviderClaims";
@@ -16,7 +16,7 @@ export default function MyClaimsScreen() {
   const insets = useSafeAreaInsets();
   const router = useRouter();
   const { t } = useTranslation();
-  const { data: claims, isLoading, refetch, isRefetching } = useMyClaims();
+  const { data: claims, isLoading, isError, refetch, isRefetching } = useMyClaims();
 
   return (
     <View style={{ flex: 1, backgroundColor: COLORS.cream, paddingTop: insets.top }}>
@@ -31,25 +31,28 @@ export default function MyClaimsScreen() {
       >
         <PressableScale
           onPress={() => router.back()}
+          hitSlop={12}
           accessibilityRole="button"
           accessibilityLabel={t("common.back")}
         >
-          <ArrowLeft size={22} color={COLORS.brown} />
+          <ArrowLeft size={22} color={COLORS.warmBrown} />
         </PressableScale>
-        <Text style={[TYPE.h3, { color: COLORS.brown }]}>{t("claim.myClaimsTitle")}</Text>
+        <Text style={[TYPE.title2, { color: COLORS.warmBrown }]}>{t("claim.myClaimsTitle")}</Text>
       </View>
 
       {isLoading ? (
         <View style={{ flex: 1, alignItems: "center", justifyContent: "center" }}>
           <ActivityIndicator size="large" color={COLORS.coral} />
         </View>
+      ) : isError && (claims ?? []).length === 0 ? (
+        <ErrorState onRetry={() => refetch()} style={{ marginTop: SPACING.xl }} />
       ) : (claims ?? []).length === 0 ? (
         <View style={{ padding: SPACING.xl, alignItems: "center", gap: SPACING.md }}>
           <BadgeCheck size={40} color={COLORS.coral} />
-          <Text style={[TYPE.h4, { color: COLORS.brown, textAlign: "center" }]}>
+          <Text style={[TYPE.headline, { color: COLORS.warmBrown, textAlign: "center" }]}>
             {t("claim.myClaimsEmptyTitle")}
           </Text>
-          <Text style={[TYPE.body, { color: COLORS.brown, opacity: 0.7, textAlign: "center" }]}>
+          <Text style={[TYPE.body, { color: COLORS.warmBrown, opacity: 0.7, textAlign: "center" }]}>
             {t("claim.myClaimsEmptyBody")}
           </Text>
         </View>
@@ -80,7 +83,7 @@ export default function MyClaimsScreen() {
                 gap: SPACING.xs,
               }}
             >
-              <Text style={[TYPE.h4, { color: COLORS.brown }]}>{item.provider_name}</Text>
+              <Text style={[TYPE.headline, { color: COLORS.warmBrown }]}>{item.provider_name}</Text>
               <ClaimStatusChip status={item.status} />
             </PressableScale>
           )}
@@ -96,7 +99,7 @@ function ClaimStatusChip({ status }) {
     pending: { Icon: Clock, color: COLORS.coral, label: t("claim.statusPending") },
     approved: { Icon: CheckCircle, color: "#2FA84F", label: t("claim.statusApproved") },
     rejected: { Icon: XCircle, color: "#B33A3A", label: t("claim.statusRejected") },
-    withdrawn: { Icon: XCircle, color: COLORS.brown, label: t("claim.statusWithdrawn") },
+    withdrawn: { Icon: XCircle, color: COLORS.warmBrown, label: t("claim.statusWithdrawn") },
   };
   const spec = map[status] || map.pending;
   const { Icon, color, label } = spec;
