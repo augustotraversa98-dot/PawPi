@@ -7,7 +7,7 @@ import {
   Modal,
   ActivityIndicator,
   Alert,
-  Dimensions,
+  useWindowDimensions,
   Switch,
 } from "react-native";
 import * as Location from "expo-location";
@@ -62,9 +62,6 @@ import { friendlyErrorMessage } from "@/utils/appAlert";
 // Pending adoption-application statuses (the shelter's open queue) — counted for the Today glance.
 const PENDING_APP_STATUSES = ["submitted", "under_review", "pending"];
 
-const { width: SCREEN_W } = Dimensions.get("window");
-const TILE = (SCREEN_W - SPACING.xl * 2 - SPACING.md) / 2;
-
 // Business logo (round) or a Store fallback tile.
 function BusinessLogo({ uri, size = 48 }) {
   if (uri) {
@@ -94,6 +91,9 @@ function BusinessLogo({ uri, size = 48 }) {
 // One recent-moment tile: thumbnail (video poster or first image), a video badge, and the
 // paw + comment counts. Taps through to the shared provider-post detail.
 function MomentTile({ post, onPress, t }) {
+  // Live window width (not read once at load: on Android it can be stale, and it changes on rotate / split screen / foldables).
+  const { width: SCREEN_W } = useWindowDimensions();
+  const TILE = (SCREEN_W - SPACING.xl * 2 - SPACING.md) / 2;
   const isVideo = post?.media_type === "video";
   const images = Array.isArray(post?.image_urls) ? post.image_urls : [];
   const thumb = isVideo ? post?.video_thumbnail_url : images[0];

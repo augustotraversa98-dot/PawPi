@@ -6,6 +6,12 @@ import { Text } from "react-native";
 import { render, fireEvent } from "@testing-library/react-native";
 import { MomentsGrid } from "./MomentsGrid";
 
+let mockWindowWidth = 400;
+jest.mock("react-native/Libraries/Utilities/useWindowDimensions", () => ({
+  __esModule: true,
+  default: () => ({ width: mockWindowWidth, height: 844, scale: 2, fontScale: 1 }),
+}));
+
 jest.mock("expo-image", () => {
   const { View } = require("react-native");
   return { Image: (props) => <View {...props} /> };
@@ -55,3 +61,13 @@ test("grid thumbnails use the shared memory-disk cache + cross-fade", () => {
   });
 });
 
+// Tiles follow the live window width (not one read at app load): 3 across, minus 32 of gutters and 8 of gaps.
+test("sizes the tiles from the live window width", () => {
+  mockWindowWidth = 400;
+  const screen = render(<MomentsGrid moments={MOMENTS} tileTestID="tile" />);
+  expect(screen.getByTestId("moments-grid-image").props.style.width).toBe(120);
+  mockWindowWidth = 700;
+  screen.rerender(<MomentsGrid moments={MOMENTS} tileTestID="tile" />);
+  expect(screen.getByTestId("moments-grid-image").props.style.width).toBe(220);
+  mockWindowWidth = 400;
+});

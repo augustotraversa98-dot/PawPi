@@ -6,7 +6,7 @@ import {
   TextInput,
   Image,
   Modal,
-  Dimensions,
+  useWindowDimensions,
   ActivityIndicator,
   Alert,
 } from "react-native";
@@ -32,8 +32,6 @@ import { FeedVideo } from "./FeedVideo";
 import { formatRelativeTime } from "@/utils/relativeTime";
 import KeyboardAwareScrollView from "@/components/KeyboardAwareScrollView";
 
-const { width: SCREEN_W } = Dimensions.get("window");
-
 export const PostDetailModal = memo(function PostDetailModal({
   visible,
   post,
@@ -54,6 +52,8 @@ export const PostDetailModal = memo(function PostDetailModal({
 }) {
   const insets = useSafeAreaInsets();
   const { t } = useTranslation();
+  // Live window width (not read once at load: on Android it can be stale, and it changes on rotate / split screen / foldables).
+  const { width: SCREEN_W } = useWindowDimensions();
 
   // Real bark thread for this post, scoped by post.id (same hook the BarkModal
   // uses). Called before the early return so hook order stays stable.

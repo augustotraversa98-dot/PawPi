@@ -8,7 +8,7 @@ import {
   Platform,
   Alert,
   Keyboard,
-  Dimensions,
+  useWindowDimensions,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Camera, ChevronLeft, Video as VideoIcon, X } from "lucide-react-native";
@@ -25,12 +25,6 @@ import {
 } from "@/constants/theme";
 import { PawMark, PressableScale } from "@/components/ui";
 import KeyboardAwareScrollView from "@/components/KeyboardAwareScrollView";
-
-const { width: SCREEN_W } = Dimensions.get("window");
-// Preview mirrors the feed frame: 4:5 portrait (height = 1.25 × width) so what you
-// crop is what the card will show. Width = screen minus the ScrollView's 20pt gutters.
-const PREVIEW_W = SCREEN_W - 40;
-const PREVIEW_H = Math.round((PREVIEW_W * 5) / 4);
 
 // Celebratory treatment for the daily "lucky" user. Shown above the capture
 // buttons ONLY when the server says they're eligible today. Pure presentation —
@@ -92,6 +86,12 @@ export const PostComposerModal = memo(function PostComposerModal({
 }) {
   const { t: i18nT } = useTranslation();
   const insets = useSafeAreaInsets();
+  // Preview mirrors the feed frame: 4:5 portrait (height = 1.25 × width) so what you
+  // crop is what the card will show. Width = screen minus the ScrollView's 20pt gutters.
+  // Live window width (not read once at load: on Android it can be stale, and it changes on rotate / split screen / foldables).
+  const { width: SCREEN_W } = useWindowDimensions();
+  const PREVIEW_W = SCREEN_W - 40;
+  const PREVIEW_H = Math.round((PREVIEW_W * 5) / 4);
   const [step, setStep] = useState("picker"); // "picker" | "compose"
   const [mediaUri, setMediaUri] = useState(null);
   const [mediaType, setMediaType] = useState("image"); // "image" | "video"

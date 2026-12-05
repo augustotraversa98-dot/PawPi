@@ -57,6 +57,14 @@ jest.mock("./DailyShareButton", () => {
   };
 });
 
+// The live window size (useWindowDimensions); tests change it to check the photo follows it.
+let mockWindowWidth = 390;
+jest.mock("react-native/Libraries/Utilities/useWindowDimensions", () => ({
+  __esModule: true,
+  default: () => ({ width: mockWindowWidth, height: 844, scale: 2, fontScale: 1 }),
+}));
+
+import { StyleSheet } from "react-native";
 import { PostDetailModal } from "./PostDetailModal";
 
 beforeEach(() => mockPlayAsync.mockClear());
@@ -246,4 +254,21 @@ test("a friend's streak shows by the name; no streak shows nothing extra", () =>
   expect(getByText("🔥14")).toBeTruthy();
   expect(getByLabelText("14 day streak")).toBeTruthy();
   expect(render(<PostDetailModal visible post={post} />).queryByText(/🔥/)).toBeNull();
+});
+
+// 2026-12-04 (Android): the photo was sized from a width read once at app load, so it filled only ~72% of the
+// screen. It must span the CURRENT window width, and follow it when the window changes.
+test("sizes the photo to the live window width", () => {
+  const photoWidth = (screen) =>
+    screen
+      .getByTestId("detail-post-photo")
+      .findAll((n) => typeof n.type === "string" && StyleSheet.flatten(n.props.style)?.width != null)
+      .map((n) => StyleSheet.flatten(n.props.style).width)[0];
+  mockWindowWidth = 412;
+  const screen = render(<PostDetailModal visible post={{ ...post, image_url: "u.jpg" }} />);
+  expect(photoWidth(screen)).toBe(412);
+  mockWindowWidth = 600;
+  screen.rerender(<PostDetailModal visible post={{ ...post, image_url: "u.jpg" }} />);
+  expect(photoWidth(screen)).toBe(600);
+  mockWindowWidth = 390;
 });
