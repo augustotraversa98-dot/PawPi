@@ -387,7 +387,12 @@ export async function addWalksToCalendar(walks, petName = yourPetLabel()) {
     } else if (added > 0) {
       Alert.alert(
         translate("permissionAlerts.addedTitle", "Added to calendar"),
-        translateVars("permissionAlerts.addedWalksBody", { count: added }, "{{count}} walk blocks added to your calendar."),
+        // _one / _other plural keys (R2-J-13: "1 walk blocks" / "Agregamos 1 bloques").
+        translateVars(
+          "permissionAlerts.addedWalksBody",
+          { count: added },
+          added === 1 ? "{{count}} walk block added to your calendar." : "{{count}} walk blocks added to your calendar.",
+        ),
       );
     } else {
       alertWalkAddFailed();

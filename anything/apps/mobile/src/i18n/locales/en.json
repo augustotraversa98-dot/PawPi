@@ -3961,7 +3961,8 @@
     "remindersBlockedTitle": "Notifications are off",
     "remindersBlockedBody": "Turn on notifications for PawPi in your phone's settings to get your pet's reminders.",
     "openSettings": "Open settings",
-    "addedWalksBody": "{{count}} walk blocks added to your calendar.",
+    "addedWalksBody_one": "{{count}} walk block added to your calendar.",
+    "addedWalksBody_other": "{{count}} walk blocks added to your calendar.",
     "calendarBlockedBody": "Calendar access is off for PawPi. Turn it on in your phone's settings to add events.",
     "alreadyAddedBody": "These walk blocks are already in your calendar."
   },

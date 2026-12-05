@@ -117,6 +117,12 @@ describe("addWalksToCalendar (Add to calendar on a walk routine card)", () => {
     expect(Alert.alert.mock.calls[0][1]).toBe("3 walk blocks added to your calendar.");
   });
 
+  it("says '1 walk block' (singular) when only one of the walks was added (R2-J-13)", async () => {
+    Calendar.createEventAsync.mockResolvedValueOnce("evt-1").mockResolvedValue(null);
+    expect(await addWalksToCalendar(WALKS, "Rex")).toBe(1);
+    expect(Alert.alert.mock.calls.at(-1)[1]).toBe("1 walk block added to your calendar.");
+  });
+
   it("asks once and shows one 'permission needed' alert when the owner says Not now", async () => {
     Calendar.getCalendarPermissionsAsync.mockResolvedValue({ status: "denied" });
     Alert.alert.mockImplementation((_t, _m, buttons) => {
