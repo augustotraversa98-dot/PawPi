@@ -102,3 +102,12 @@ test("voting a comment fires with the comment target", () => {
     value: 1,
   });
 });
+
+// Night run 2 R2-G-01: while a vote is in flight a second tap is ignored (it would be computed
+// from the stale my_vote and undo the first one).
+test("a second vote tap while one is pending is ignored", () => {
+  mockVote = { mutate: jest.fn(), isPending: true };
+  const { getByTestId } = render(<ForumThreadScreen />);
+  fireEvent.press(getByTestId("comment-vote-9-up"));
+  expect(mockVote.mutate).not.toHaveBeenCalled();
+});

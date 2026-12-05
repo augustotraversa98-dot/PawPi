@@ -27,10 +27,14 @@ import {
 } from "@/constants/theme";
 import { Card, GlassSurface, PressableScale, PawMark } from "@/components/ui";
 import KeyboardAvoidingAnimatedView from "@/components/KeyboardAvoidingAnimatedView";
+import useKeyboardMetrics from "@/hooks/useKeyboardMetrics";
 
 export default function ForumThreadScreen() {
   const { t } = useTranslation();
   const insets = useSafeAreaInsets();
+  // With the keyboard up it already covers the nav-bar / home-indicator area: adding the bottom
+  // inset there left a gap between the reply box and the keyboard (F-11).
+  const { keyboardVisible } = useKeyboardMetrics();
   // The list shows the category translated (community.category.*); an unknown one stays as stored.
   const categoryLabel = (category) => {
     const key = `community.category.${category}`;
@@ -49,8 +53,12 @@ export default function ForumThreadScreen() {
   const thread = data?.thread;
   const comments = data?.comments || [];
 
-  const vote = (targetType, targetId, value) =>
+  // One vote at a time: a second tap before the first answer would send a value computed from
+  // the stale `my_vote` (e.g. up, then "clear" instead of up again).
+  const vote = (targetType, targetId, value) => {
+    if (voteMutation.isPending) return;
     voteMutation.mutate({ targetType, targetId, value });
+  };
 
   const submitComment = () => {
     const body = commentText.trim();
@@ -237,7 +245,7 @@ export default function ForumThreadScreen() {
             gap: SPACING.sm,
             paddingHorizontal: SPACING.lg,
             paddingTop: SPACING.sm,
-            paddingBottom: insets.bottom + SPACING.sm,
+            paddingBottom: (keyboardVisible ? 0 : insets.bottom) + SPACING.sm,
           }}
         >
           <TextInput

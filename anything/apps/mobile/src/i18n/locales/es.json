@@ -105,6 +105,10 @@
     "goHome": "Ir al inicio"
   },
   "common": {
+    "discardTitle": "¿Descartar cambios?",
+    "discardBody": "Lo que cargaste no se va a guardar.",
+    "discardConfirm": "Descartar",
+    "keepEditing": "Seguir editando",
     "invalidAmount": "Ingresá un importe válido (por ejemplo, 12,50 o 1.250,00)",
     "invalidWeight": "Ingresá un peso válido, de hasta {{max}} {{unit}} (p. ej., 12,5).",
     "invalidDistance": "Ingresá una distancia válida, de hasta {{max}} (p. ej., 2,5).",
@@ -1398,6 +1402,9 @@
     }
   },
   "events": {
+    "goingCount_one": "{{count}} asiste",
+    "goingCount_other": "{{count}} asisten",
+    "pastTime": "Elegí una fecha y hora futuras.",
     "title": "Eventos y encuentros",
     "empty": "No hay eventos próximos cerca de vos.",
     "going": "asisten",
@@ -1849,6 +1856,10 @@
       "declined": "Rechazada"
     },
     "listing": {
+      "ageYears_one": "{{count}} año",
+      "ageYears_other": "{{count}} años",
+      "ageMonths_one": "{{count}} mes",
+      "ageMonths_other": "{{count}} meses",
       "free": "Gratis",
       "ageUnknown": "Edad desconocida",
       "urgent": "URGENTE",
@@ -3234,6 +3245,9 @@
     "confirmStay": "Confirmar estadía"
   },
   "lostFound": {
+    "resolveConfirmTitle": "¿Marcar a {{name}} como encontrado?",
+    "resolveConfirmBody": "Esto desactiva el modo perdido y quita la alerta para las personas cercanas.",
+    "resolveConfirm": "Sí, apareció",
     "title": "Perdidos y encontrados",
     "tabNear": "Alertas cerca mío",
     "tabMine": "Mi mascota",
@@ -4471,6 +4485,7 @@
   },
   "batch15Placeholder": {},
   "appAlerts": {
+    "couldNotVote": "No pudimos guardar tu voto.",
     "needPetProfile": "Primero creá el perfil de tu mascota.",
     "cameraPermRequired": "Necesitamos permiso de la cámara para sacar fotos.",
     "libraryPermRequired": "Necesitamos permiso para acceder a tus fotos.",

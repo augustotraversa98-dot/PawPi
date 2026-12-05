@@ -6,8 +6,6 @@ import {
   Text,
   ScrollView,
   TextInput,
-  KeyboardAvoidingView,
-  Platform,
   ActivityIndicator,
 } from "react-native";
 import { Image } from "expo-image";
@@ -23,6 +21,8 @@ import { useTranslation } from "react-i18next";
 import { ModerationMenu } from "@/components/moderation/ModerationMenu";
 import useUpload from "@/utils/useUpload";
 import { alertError } from "@/utils/appAlert";
+import KeyboardAvoidingAnimatedView from "@/components/KeyboardAvoidingAnimatedView";
+import useKeyboardMetrics from "@/hooks/useKeyboardMetrics";
 
 // Owner↔owner conversation on REAL data (ticket 2.27). Messages come from the API
 // (newest-first → reversed for display); a message isMine when its sender isn't the
@@ -31,6 +31,9 @@ const formatTime = (timestamp) => formatLocalTime(timestamp);
 
 export default function ChatScreen() {
   const insets = useSafeAreaInsets();
+  // The keyboard covers the nav-bar / home-indicator area: no bottom inset under the box while
+  // it is up (F-11, the gap above the keyboard).
+  const { keyboardVisible } = useKeyboardMetrics();
   const router = useRouter();
   const params = useLocalSearchParams();
   const { t } = useTranslation();
@@ -176,11 +179,11 @@ export default function ChatScreen() {
         />
       </GlassSurface>
 
-      <KeyboardAvoidingView
-        style={{ flex: 1 }}
-        behavior={Platform.OS === "ios" ? "padding" : "height"}
-        keyboardVerticalOffset={insets.top + 60}
-      >
+      {/* The old RN KeyboardAvoidingView had keyboardVerticalOffset={insets.top + 60}, but its frame
+          is measured below the header already, so the header was counted twice and the box sat
+          ~100pt above the keyboard; on Android edge-to-edge "height" is also unreliable. Same
+          device-verified wrapper as the forum reply box and provider chat (#945, #950). */}
+      <KeyboardAvoidingAnimatedView testID="chat-keyboard-view" style={{ flex: 1 }} behavior="padding">
         <ScrollView
           ref={scrollViewRef}
           showsVerticalScrollIndicator={false}
@@ -286,7 +289,7 @@ export default function ChatScreen() {
           contentStyle={{
             paddingHorizontal: SPACING.lg,
             paddingVertical: SPACING.md,
-            paddingBottom: insets.bottom + SPACING.md,
+            paddingBottom: (keyboardVisible ? 0 : insets.bottom) + SPACING.md,
             flexDirection: "row",
             alignItems: "center",
             gap: SPACING.sm,
@@ -356,7 +359,7 @@ export default function ChatScreen() {
             <Send size={18} color="#FFF" />
           </PressableScale>
         </GlassSurface>
-      </KeyboardAvoidingView>
+      </KeyboardAvoidingAnimatedView>
     </View>
   );
 }
