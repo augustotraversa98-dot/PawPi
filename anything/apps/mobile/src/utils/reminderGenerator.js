@@ -2,6 +2,7 @@ import { ROUTINE_TYPES, ROUTINE_FREQUENCY } from "@/data/routinesData";
 import { REMINDER_STATUS } from "@/data/remindersData";
 import { formatDisplayDate } from "@/utils/canonicalDateTime";
 import { normalizeRoutineShape } from "@/utils/routineShape";
+import { displayMealName } from "@/utils/mealNames";
 import {
   gt,
   actionLabel,
@@ -237,6 +238,8 @@ function generateFeedingReminders(
     const [hours, minutes] = meal.time.split(":");
     const frequency = meal.frequency || ROUTINE_FREQUENCY.DAILY;
 
+    // Stock names are stored in English ("Breakfast"): shown in the app language (R3-5-05).
+    const mealName = displayMealName(meal.name);
     const pushMeal = (scheduledTime, id) => {
       reminders.push({
         id,
@@ -244,12 +247,12 @@ function generateFeedingReminders(
         mealId: mealId,
         petId: routine.petId,
         type: "feeding",
-        title: meal.name || gt("generatedUi.meal.defaultTitle", "Meal"),
+        title: mealName || gt("generatedUi.meal.defaultTitle", "Meal"),
         description:
           meal.notes ||
           gt("generatedUi.timeFor", "Time for {{name}}", {
             name: (
-              meal.name || gt("generatedUi.meal.defaultName", "meal")
+              mealName || gt("generatedUi.meal.defaultName", "meal")
             ).toLowerCase(),
           }),
         scheduledAt: scheduledTime.toISOString(),

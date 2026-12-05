@@ -16,6 +16,7 @@ import { ROUTINE_TYPES, ROUTINE_FREQUENCY } from "@/data/routinesData";
 import TimeField from "@/components/TimeField";
 import KeyboardSafeSheet from "@/components/KeyboardSafeSheet";
 import useFormBaseline from "@/hooks/useFormBaseline";
+import { displayMealName } from "@/utils/mealNames";
 
 const C = {
   cream: COLORS.cream,
@@ -118,6 +119,9 @@ export default function FeedingRoutineModal({
   const [mealCount, setMealCount] = useState(2);
   const [meals, setMeals] = useState(() => localizeMealNames(DEFAULT_MEALS[2]));
   const [expandedMeal, setExpandedMeal] = useState(0); // Track which meal card is expanded
+  // A SAVED routine (or one from smart entry) may still hold the English stock names: shown in the app
+  // language when it is edited (R3-5-05).
+  const mealName = (name) => displayMealName(name, (key, en) => t(key, { defaultValue: en }));
 
   useEffect(() => {
     if (editingRoutine) {
@@ -125,7 +129,7 @@ export default function FeedingRoutineModal({
       // Migrate old routines to new structure
       const migratedMeals = (editingRoutine.meals || DEFAULT_MEALS[2]).map(
         (meal) => ({
-          name: meal.name || "Meal",
+          name: mealName(meal.name || "Meal"),
           time: meal.time || "12:00",
           frequency:
             meal.frequency ||
@@ -169,7 +173,7 @@ export default function FeedingRoutineModal({
   const handleAddMeal = () => {
     const newMeal = {
       id: `meal_${meals.length + 1}`,
-      name: "Snack",
+      name: mealName("Snack"),
       time: "15:00",
       frequency: ROUTINE_FREQUENCY.DAILY,
       days: [],
@@ -326,8 +330,8 @@ export default function FeedingRoutineModal({
             <View style={{ padding: 20, gap: 12 }}>
               {[1, 2, 3].map((count) => (
                 <TouchableOpacity
-                  accessibilityRole="button"
                   key={count}
+                  accessibilityRole="button"
                   onPress={() => handleCountSelect(count)}
                   style={{
                     backgroundColor: C.card,
@@ -511,6 +515,7 @@ export default function FeedingRoutineModal({
             {/* Meal Header - Always Visible */}
             <TouchableOpacity
               accessibilityRole="button"
+              accessibilityState={{ expanded: isExpanded }}
               onPress={() => setExpandedMeal(isExpanded ? -1 : index)}
               style={{
                 flexDirection: "row",
@@ -646,8 +651,9 @@ export default function FeedingRoutineModal({
                     },
                   ].map((option) => (
                     <TouchableOpacity
-                      accessibilityRole="button"
                       key={option.value}
+                      accessibilityRole="radio"
+                      accessibilityState={{ selected: meal.frequency === option.value }}
                       onPress={() =>
                         handleMealChange(index, "frequency", option.value)
                       }
@@ -716,8 +722,9 @@ export default function FeedingRoutineModal({
                         );
                         return (
                           <TouchableOpacity
-                            accessibilityRole="button"
                             key={dayIndex}
+                            accessibilityRole="checkbox"
+                            accessibilityState={{ checked: isSelected }}
                             onPress={() => toggleDay(index, dayIndex)}
                             style={{
                               width: 45,
@@ -773,6 +780,7 @@ export default function FeedingRoutineModal({
                       {t("routinesUi.feeding.reminderEnabled")}
                     </Text>
                     <Switch
+                      accessibilityLabel={t("routinesUi.feeding.reminderEnabled")}
                       value={meal.reminderEnabled}
                       onValueChange={(value) =>
                         handleMealChange(index, "reminderEnabled", value)
@@ -798,6 +806,7 @@ export default function FeedingRoutineModal({
                       {t("routinesUi.feeding.timeSensitive")}
                     </Text>
                     <Switch
+                      accessibilityLabel={t("routinesUi.feeding.timeSensitive")}
                       value={meal.timeSensitive}
                       onValueChange={(value) =>
                         handleMealChange(index, "timeSensitive", value)

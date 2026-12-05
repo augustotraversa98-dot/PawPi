@@ -5990,7 +5990,14 @@
     "dailyReturnBody": "Your pup would love to see you today 🐾",
     "meal": {
       "defaultTitle": "Meal",
-      "defaultName": "meal"
+      "defaultName": "meal",
+      "stock": {
+        "meal": "Meal",
+        "breakfast": "Breakfast",
+        "lunch": "Lunch",
+        "dinner": "Dinner",
+        "snack": "Snack"
+      }
     },
     "medication": {
       "defaultTitle": "Medication",

@@ -5990,7 +5990,14 @@
     "dailyReturnBody": "A tu mascota le encantaría verte hoy 🐾",
     "meal": {
       "defaultTitle": "Comida",
-      "defaultName": "comida"
+      "defaultName": "comida",
+      "stock": {
+        "meal": "Comida",
+        "breakfast": "Desayuno",
+        "lunch": "Almuerzo",
+        "dinner": "Cena",
+        "snack": "Merienda"
+      }
     },
     "medication": {
       "defaultTitle": "Medicación",
