@@ -272,3 +272,11 @@ test("sizes the photo to the live window width", () => {
   expect(photoWidth(screen)).toBe(600);
   mockWindowWidth = 390;
 });
+
+test("paw/bark counts go through the plural i18n keys, not hardcoded English", () => {
+  const { getByText } = render(
+    <PostDetailModal visible post={{ ...post, paw_count: 1, bark_count: 3 }} />,
+  );
+  expect(getByText("1 paw")).toBeTruthy();
+  expect(getByText("3 barks")).toBeTruthy();
+});

@@ -296,6 +296,7 @@ export default function ChatScreen() {
             onPress={handleImagePick}
             disabled={uploading}
             accessibilityRole="button"
+            accessibilityLabel={t("common.attachPhoto")}
             style={{
               width: 40,
               height: 40,

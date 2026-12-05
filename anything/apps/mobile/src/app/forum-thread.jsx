@@ -262,6 +262,8 @@ export default function ForumThreadScreen() {
             testID="comment-submit"
             onPress={submitComment}
             disabled={createComment.isPending || !commentText.trim()}
+            accessibilityRole="button"
+            accessibilityLabel={t("common.send")}
             style={{
               width: 42,
               height: 42,

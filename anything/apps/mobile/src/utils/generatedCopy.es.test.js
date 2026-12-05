@@ -322,8 +322,8 @@ describe("reminder log flow option labels", () => {
       { action: "log_as_usual", label: "Registrar como siempre" },
       { action: "issue", label: "Algo estuvo raro" },
     ]);
-    // the persisted note is a stored value — deliberately not localized
-    expect(routeReminderLog({ type: "medical_care", careType: "vaccine" }, { action: "add_vet_record" }).notes).toBe("Added to vet record");
+    // no UI text is persisted as the log note (it would show untranslated in history)
+    expect(routeReminderLog({ type: "medical_care", careType: "vaccine" }, { action: "add_vet_record" }).notes).toBeNull();
   });
 });
 

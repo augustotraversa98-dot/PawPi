@@ -67,3 +67,18 @@ test("the close button has a 44pt touch target and a button role", () => {
   expect(x.props.accessibilityRole).toBe("button");
   expect(x.props.hitSlop).toEqual({ top: 11, bottom: 11, left: 11, right: 11 });
 });
+
+// Android pass D-11: severity chips are radios with a selected state and a >=44dp target (Spanish).
+test("(es) severity chips expose role, selected state and a 44dp target", () => {
+  mockLangRef.current = "es";
+  const { StyleSheet } = require("react-native");
+  const { getByTestId, getAllByRole } = setup();
+  expect(getAllByRole("radio")).toHaveLength(3);
+  const mild = getByTestId("vet-record-chip-severity-Mild");
+  expect(mild.props.accessibilityState).toEqual(expect.objectContaining({ selected: false }));
+  expect(StyleSheet.flatten(mild.props.style).minHeight).toBeGreaterThanOrEqual(44);
+  fireEvent.press(mild);
+  expect(getByTestId("vet-record-chip-severity-Mild").props.accessibilityState).toEqual(
+    expect.objectContaining({ selected: true }),
+  );
+});

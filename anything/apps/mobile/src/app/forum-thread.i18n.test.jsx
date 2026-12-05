@@ -55,3 +55,13 @@ test("an unknown category is shown as stored", () => {
   const s = render(<ForumThreadScreen />);
   expect(s.getByText(/^Viajes · 🐾/)).toBeTruthy();
 });
+
+// Android pass F-08: the icon-only comment send button is a labelled button (Spanish).
+test("(es) the comment submit button is announced as 'Enviar'", () => {
+  mockLang.current = "es";
+  mockData = thread();
+  const s = render(<ForumThreadScreen />);
+  const btn = s.getByTestId("comment-submit");
+  expect(btn.props.accessibilityRole).toBe("button");
+  expect(btn.props.accessibilityLabel).toBe("Enviar");
+});

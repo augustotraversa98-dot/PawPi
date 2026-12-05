@@ -261,6 +261,7 @@ export default function EntryPoint() {
         </Text>
         <Pressable
           onPress={() => determineRoute({ force: true })}
+          accessibilityRole="button"
           style={{
             backgroundColor: COLORS.coral,
             paddingHorizontal: 32,

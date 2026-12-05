@@ -854,10 +854,13 @@ export default function NotificationsScreen() {
             <PressableScale
               onPress={() => refetchDb()}
               accessibilityRole="button"
+              testID="notifications-retry"
               style={{
                 backgroundColor: COLORS.coral,
                 paddingHorizontal: SPACING.xl,
                 paddingVertical: SPACING.sm,
+                minHeight: 44,
+                justifyContent: "center",
                 borderRadius: 24,
               }}
             >

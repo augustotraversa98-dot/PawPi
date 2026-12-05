@@ -109,3 +109,28 @@ it("renders an existing order with a Pay entry when priced", () => {
   expect(getByTestId("rxf-order-9")).toBeTruthy();
   expect(getByTestId("rxf-pay-9")).toBeTruthy();
 });
+
+// Android pass D-09: a checkout URL that fails to open lands in the pay catch (alert), not an unhandled rejection.
+it("alerts when the checkout URL can't be opened", async () => {
+  const { Linking, Alert } = require("react-native");
+  mockOrders = {
+    data: [
+      { id: 9, prescription_id: 3, provider_id: 100, provider_name: "Pet Pharmacy", method: "pickup", price_cents: 2500, status: "ready", order_status: null },
+    ],
+  };
+  global.fetch = jest.fn((url) =>
+    Promise.resolve({
+      ok: true,
+      status: 200,
+      json: () => Promise.resolve(url === "/api/payments/checkout" ? { checkoutUrl: "https://pay", order: { id: 1 } } : {}),
+    }),
+  );
+  const open = jest.spyOn(Linking, "openURL").mockRejectedValueOnce(new Error("no handler"));
+  const alert = jest.spyOn(Alert, "alert").mockImplementation(() => {});
+  const { getByTestId } = render(<RxFulfillmentScreen />);
+  fireEvent.press(getByTestId("rxf-pay-9"));
+  await waitFor(() => expect(alert).toHaveBeenCalledWith("rxf.couldNotPay", expect.any(String)));
+  expect(open).toHaveBeenCalledWith("https://pay");
+  open.mockRestore();
+  alert.mockRestore();
+});

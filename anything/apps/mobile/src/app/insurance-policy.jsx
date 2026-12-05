@@ -174,7 +174,12 @@ export default function InsurancePolicyScreen() {
           {termsUrl ? (
             <TouchableOpacity
               testID="ins-terms-link"
-              onPress={() => Linking.openURL(termsUrl)}
+              onPress={() =>
+                Linking.openURL(termsUrl).catch(() =>
+                  Alert.alert(t("ins.termsOpenError")),
+                )
+              }
+              accessibilityRole="link"
               style={{ flexDirection: "row", alignItems: "center", gap: 6, marginBottom: 12 }}
             >
               <ExternalLink size={14} color={COLORS.sageDark} />

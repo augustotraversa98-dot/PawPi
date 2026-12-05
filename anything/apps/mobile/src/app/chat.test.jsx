@@ -126,3 +126,9 @@ test("a failed send shows an error and keeps the draft", () => {
   expect(input.props.value).toBe("Are you there?");
   alertSpy.mockRestore();
 });
+
+// Android pass F-07: the icon-only attach button is a labelled button.
+test("the attach-photo button is labelled for TalkBack", () => {
+  const { getByRole } = render(<ChatScreen />);
+  expect(getByRole("button", { name: "Attach a photo" })).toBeTruthy();
+});

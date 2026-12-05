@@ -140,6 +140,36 @@ describe("Track weight", () => {
     expect(alerted()).toContain(badWeight(es));
   });
 
+  // Android pass C-08: Android back is ignored while the save is in flight (the X is disabled too).
+  test("Android back does not close the sheet mid-save", async () => {
+    const { Modal } = require("react-native");
+    let finish;
+    global.fetch = jest.fn((url, init) =>
+      init?.method === "POST"
+        ? new Promise((resolve) => {
+            finish = () => resolve({ ok: true, json: async () => ({ log: { id: 1 } }) });
+          })
+        : Promise.resolve({ ok: true, json: async () => ({ logs: [] }) }),
+    );
+    const onClose = jest.fn();
+    const u = withClient(<WeightModal visible onClose={onClose} />);
+    typeInto(() => u.getByPlaceholderText(es.trackers.weight.modal.weightPlaceholder), "12,5");
+    fireEvent.press(u.getByText(es.trackers.weight.modal.saveEntry));
+    await act(async () => {});
+    expect(posted()).toHaveLength(1);
+    act(() => u.UNSAFE_getByType(Modal).props.onRequestClose());
+    expect(onClose).not.toHaveBeenCalled();
+    await act(async () => finish());
+  });
+
+  test("Android back closes the sheet when not saving", () => {
+    const { Modal } = require("react-native");
+    const onClose = jest.fn();
+    const u = withClient(<WeightModal visible onClose={onClose} />);
+    act(() => u.UNSAFE_getByType(Modal).props.onRequestClose());
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
   test("history shows the viewer's decimal separator", async () => {
     global.fetch = jest.fn().mockResolvedValue({
       ok: true,

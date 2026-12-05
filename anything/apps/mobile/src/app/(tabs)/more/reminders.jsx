@@ -42,6 +42,8 @@ export default function RemindersRoutinesScreen() {
     return (
       <TouchableOpacity
         onPress={() => setActiveTab(tab)}
+        accessibilityRole="tab"
+        accessibilityState={{ selected: isActive }}
         style={{
           flex: 1,
           paddingVertical: 12,
