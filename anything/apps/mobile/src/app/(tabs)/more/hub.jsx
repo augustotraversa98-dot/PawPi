@@ -2,7 +2,7 @@ import React from "react";
 import { View, Text, TouchableOpacity, ActivityIndicator } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import useBottomClearance from "@/hooks/useBottomClearance";
-import { useRouter } from "expo-router";
+import { useGuardedRouter } from "@/hooks/useGuardedRouter";
 import { ArrowLeft, ShieldCheck, Heart, ChevronRight, Store } from "lucide-react-native";
 import { useTranslation } from "react-i18next";
 import { COLORS } from "@/constants/colors";
@@ -137,7 +137,7 @@ function Empty({ text }) {
 export default function MyHubScreen() {
   const insets = useSafeAreaInsets();
   const bottomClearance = useBottomClearance();
-  const router = useRouter();
+  const router = useGuardedRouter();
 
   const { t } = useTranslation();
   const access = useWhoHasAccess();
