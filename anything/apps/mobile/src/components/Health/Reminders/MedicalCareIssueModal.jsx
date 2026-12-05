@@ -1,5 +1,5 @@
 import { COLORS } from "@/constants/theme";
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import {
   View,
   Text,
@@ -33,6 +33,9 @@ export default function MedicalCareIssueModal({
   const [givenAnswer, setGivenAnswer] = useState("yes");
   const [reactionAnswer, setReactionAnswer] = useState("no");
   const [notes, setNotes] = useState("");
+  // R3-5-06: a double tap on Save posted the issue twice (two medical-care logs). One save at a time.
+  const [saving, setSaving] = useState(false);
+  const inFlight = useRef(false);
 
   useEffect(() => {
     if (visible) {
@@ -49,14 +52,24 @@ export default function MedicalCareIssueModal({
 
   if (!reminder) return null;
 
-  const handleSubmit = () => {
-    onSubmit({
-      reactionOrIssue: {
-        given: givenAnswer,
-        reaction: reactionAnswer,
-      },
-      notes,
-    });
+  const handleSubmit = async () => {
+    if (inFlight.current) return;
+    inFlight.current = true;
+    setSaving(true);
+    try {
+      await onSubmit({
+        reactionOrIssue: {
+          given: givenAnswer,
+          reaction: reactionAnswer,
+        },
+        notes,
+      });
+    } catch {
+      // The screen that saves (HealthToday) reports a failed save; the form stays open to retry.
+    } finally {
+      inFlight.current = false;
+      setSaving(false);
+    }
   };
 
   return (
@@ -172,9 +185,13 @@ export default function MedicalCareIssueModal({
       />
 
       <TouchableOpacity
-        accessibilityRole="button"
+        testID="medical-care-issue-save"
         onPress={handleSubmit}
+        disabled={saving}
+        accessibilityRole="button"
+        accessibilityState={{ disabled: saving, busy: saving }}
         style={{
+          opacity: saving ? 0.6 : 1,
           backgroundColor: C.terracotta,
           borderRadius: 14,
           paddingVertical: 16,
@@ -213,8 +230,9 @@ function ChoiceGroup({ options, value, onChange }) {
         const selected = value === opt.value;
         return (
           <TouchableOpacity
-            accessibilityRole="button"
             key={opt.value}
+            accessibilityRole="radio"
+            accessibilityState={{ selected }}
             onPress={() => onChange(opt.value)}
             style={{
               flex: 1,
