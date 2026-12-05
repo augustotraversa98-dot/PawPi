@@ -33,7 +33,11 @@ const TABLES: Record<string, [string, string][]> = {
   health_medical_care_logs: [["status", "'given'"]],
   health_mobility_logs: [],
   health_pee_logs: [],
-  health_photo_checks: [["body_area", "'paws'"], ["image_url", "'u'"]],
+  // image_url is a key under the pet's own media folder: since 0150 a caregiver's photo-check insert must reference
+  // `pets/<pet_id>/<file>`. 'u' only passed when another file had re-applied 0139 (older policy) earlier in the same process,
+  // so the result depended on file order and failed once the suite was sharded. The caregiver inserts here all target pet 1
+  // (the other rows are seeded as superuser or by the owner, where the path check does not apply).
+  health_photo_checks: [["body_area", "'paws'"], ["image_url", "'pets/1/check.jpg'"]],
   health_poo_logs: [],
   health_vomit_logs: [],
   health_walk_logs: [],
