@@ -19,8 +19,9 @@ jest.mock("react-native-safe-area-context", () => ({
   useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }),
 }));
 jest.mock("react-i18next", () => ({ useTranslation: () => ({ t: (k) => k }) }));
+let mockPet = { id: 5, name: "Rex" };
 jest.mock("@/hooks/usePetProfile", () => ({
-  useCurrentPet: () => ({ data: { id: 5, name: "Rex" } }),
+  useCurrentPet: () => ({ data: mockPet }),
 }));
 jest.mock("@/hooks/useNutrition", () => ({
   useNutritionPlans: () => mockPlans,
@@ -32,6 +33,7 @@ jest.mock("@/hooks/useNutrition", () => ({
 import NutritionScreen from "./nutrition";
 
 beforeEach(() => {
+  mockPet = { id: 5, name: "Rex" };
   mockPlans = { data: [] };
   mockRecalls = { data: [] };
   mockSave = { mutateAsync: jest.fn().mockResolvedValue({}), isPending: false };
@@ -79,4 +81,23 @@ it("Back opened from a deep link (no history) goes to Health instead of dead-end
   fireEvent.press(getByLabelText("common.back"));
   expect(mockRouter.replace).toHaveBeenCalledWith("/(tabs)/health");
   expect(mockRouter.back).not.toHaveBeenCalled();
+});
+
+// R2-C-15: switching to a pet without a plan must not keep (and later save) the previous pet's values.
+it("clears the previous pet's values when switching to a pet without a plan", () => {
+  mockPlans = { data: [{ id: 1, pet_id: 5, food_brand: "Acme", food_product: "Pollo", daily_portion: "2 tazas", target_calories: 900, notes: "sin granos" }] };
+  const view = render(<NutritionScreen />);
+  expect(view.getByTestId("nutrition-brand").props.value).toBe("Acme");
+  mockPet = { id: 6, name: "Luna" };
+  mockPlans = { data: [] };
+  view.rerender(<NutritionScreen />);
+  expect(view.getByTestId("nutrition-brand").props.value).toBe("");
+  expect(view.getByTestId("nutrition-product").props.value).toBe("");
+});
+
+it("keeps typed values for an unsaved plan while the pet stays the same", () => {
+  const view = render(<NutritionScreen />);
+  fireEvent.changeText(view.getByTestId("nutrition-brand"), "Ñandú Foods");
+  view.rerender(<NutritionScreen />);
+  expect(view.getByTestId("nutrition-brand").props.value).toBe("Ñandú Foods");
 });
