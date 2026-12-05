@@ -262,4 +262,26 @@ describe("Android JS tab bar", () => {
     render(<TabLayout />);
     expect(nativeTriggers).toHaveLength(0);
   });
+
+  // R5-3-01: the pill is a fixed 62dp tall, so a label that grows with Android font scale 2.0 was cut
+  // off at its bottom edge. The label is capped at 1.3x, stays on one line, and keeps the tint colour.
+  test("tab labels are capped at 1.3x font scale and stay on one line (fixed-height bar)", () => {
+    Platform.OS = "android";
+    render(<TabLayout />);
+    expect(capturedScreenOptions.tabBarStyle.height).toBe(62);
+    const label = capturedScreenOptions.tabBarLabel({
+      focused: true,
+      color: "#FF6F61",
+      position: "below-icon",
+      children: es.tabs.storesTab,
+    });
+    const { getByText } = render(label);
+    const text = getByText(es.tabs.storesTab);
+    expect(text.props.maxFontSizeMultiplier).toBe(1.3);
+    expect(text.props.numberOfLines).toBe(1);
+    expect(text.props.allowFontScaling).not.toBe(false); // still scales up to the cap
+    const style = Object.assign({}, ...[text.props.style].flat(Infinity).filter(Boolean));
+    expect(style.color).toBe("#FF6F61");
+    expect(style.fontSize).toBe(11);
+  });
 });
