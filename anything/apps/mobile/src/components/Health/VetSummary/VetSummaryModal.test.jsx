@@ -117,3 +117,13 @@ test("range chips expose a button role and the selected state", () => {
   expect(getByTestId("range-7days").props.accessibilityState).toMatchObject({ selected: false });
   expect(getByTestId("range-30days").props.accessibilityRole).toBe("button");
 });
+
+// R4-4-15: a failed read shows the translated message with a Retry that refetches.
+test("load error shows the message with Retry", () => {
+  const refetch = jest.fn();
+  mockUseVetSummary.mockReturnValue({ data: undefined, isLoading: false, error: new Error("x"), refetch });
+  const { getByText, getByTestId } = render(<VetSummaryModal visible onClose={jest.fn()} />);
+  expect(getByText("Couldn't load the summary. Pull the latest logs and try again.")).toBeTruthy();
+  fireEvent.press(getByTestId("vetsummary-error-retry"));
+  expect(refetch).toHaveBeenCalled();
+});

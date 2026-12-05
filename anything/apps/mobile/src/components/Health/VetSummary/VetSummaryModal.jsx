@@ -20,7 +20,7 @@ import { useCurrentPet } from "@/hooks/usePetProfile";
 import { useVetSummary } from "@/hooks/useVetSummary";
 import { getLocalPostDateString } from "@/utils/dateUtils";
 import { RADIUS } from "@/constants/theme";
-import { PressableScale } from "@/components/ui";
+import { PressableScale, ErrorState } from "@/components/ui";
 import {
   detectHealthFlags,
   buildRecap,
@@ -80,7 +80,7 @@ export default function VetSummaryModal({ visible, onClose }) {
   const days = RANGES.find((r) => r.key === rangeKey)?.days || 7;
   const from = minusDays(today, days);
 
-  const { data: summary, isLoading, error } = useVetSummary(petId, from, today, visible);
+  const { data: summary, isLoading, error, refetch } = useVetSummary(petId, from, today, visible);
 
   // `t` in the deps re-derives the flag/recap sentences when the app language changes.
   const flags = useMemo(() => (summary ? detectHealthFlags(summary) : []), [summary, t]);
@@ -143,10 +143,14 @@ export default function VetSummaryModal({ visible, onClose }) {
       }
     >
       {isLoading && <ActivityIndicator color={C.coral} style={{ marginTop: 30 }} />}
-      {error && (
-        <Text testID="vetsummary-error" style={{ color: C.mutedBrown, marginTop: 20 }}>
-          {t("health.vetSummary.loadError")}
-        </Text>
+      {error && !summary && (
+        // Translated error WITH Retry (R4-4-15); a stale summary stays visible on a failed refetch.
+        <ErrorState
+          testID="vetsummary-error"
+          message={t("health.vetSummary.loadError")}
+          onRetry={() => refetch?.()}
+          style={{ marginTop: 8 }}
+        />
       )}
 
       {!isLoading && summary && (
