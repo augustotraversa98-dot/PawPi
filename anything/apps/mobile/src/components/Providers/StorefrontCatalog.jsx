@@ -4,7 +4,7 @@ import { useTranslation } from "react-i18next";
 import { X, ArrowLeft } from "lucide-react-native";
 import { COLORS } from "@/constants/colors";
 import { TYPE, SPACING, MATERIALS, BLUR } from "@/constants/theme";
-import { PressableScale, GlassSurface } from "@/components/ui";
+import { PressableScale, GlassSurface, ErrorState } from "@/components/ui";
 import { RefreshableScrollView } from "@/components/RefreshableScrollView";
 import { useStorefrontCart } from "@/hooks/useStorefrontCart";
 import { usePageSheetTopInset } from "@/hooks/useSheetInsets";
@@ -35,6 +35,8 @@ export default function StorefrontCatalog({ shop, petId, onClose }) {
   const {
     products,
     isLoading,
+    productsError,
+    refetchProducts,
     cart,
     cartLines,
     total,
@@ -127,12 +129,14 @@ export default function StorefrontCatalog({ shop, petId, onClose }) {
             onAdd={() => setQty(detailProduct.id, 1, detailProduct.stock_qty)}
             onRemove={() => setQty(detailProduct.id, -1, detailProduct.stock_qty)}
           />
+        ) : productsError ? (
+          <ErrorState testID="catalog-error" onRetry={() => refetchProducts?.()} />
         ) : !products || products.length === 0 ? (
           <View style={{ padding: SPACING.lg }}>
             <CatalogEmptyState body={t("storefront.noProducts")} />
           </View>
         ) : (
-          <RefreshableScrollView inPageSheet contentContainerStyle={{ padding: SPACING.lg, paddingBottom: 140 }}>
+          <RefreshableScrollView inPageSheet refetch={refetchProducts} contentContainerStyle={{ padding: SPACING.lg, paddingBottom: 140 }}>
             <StorefrontBrowse
               products={products}
               favorites={favorites}
