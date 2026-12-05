@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback, useMemo } from "react";
+import React, { useState, useEffect, useCallback, useMemo, useRef } from "react";
 import { View, ActivityIndicator, Text, Alert } from "react-native";
 import { useRouter, useLocalSearchParams } from "expo-router";
 import { useTranslation } from "react-i18next";
@@ -91,9 +91,15 @@ export default function FeedScreen() {
   }, [canPostMoment, petName, t]);
   // Other screens (e.g. the weekly-digest "post a daily moment" prompt) ask the Feed to open the
   // composer by navigating here with a fresh `compose` param.
+  // Handle each `compose` value ONCE: the param stays on the route after the composer closes, and openComposer
+  // changes identity whenever the pet / permission / language loads or changes, which used to reopen the
+  // composer (or re-show the caregiver alert) the user had already dismissed.
   const { compose } = useLocalSearchParams();
+  const handledComposeRef = useRef(null);
   useEffect(() => {
-    if (compose) openComposer();
+    if (!compose || handledComposeRef.current === compose) return;
+    handledComposeRef.current = compose;
+    openComposer();
   }, [compose, openComposer]);
   const [barkPost, setBarkPost] = useState(null);
   const [detailPost, setDetailPost] = useState(null);

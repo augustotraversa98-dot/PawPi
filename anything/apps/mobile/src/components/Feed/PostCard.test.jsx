@@ -281,11 +281,12 @@ describe("PostCard — locked variant (BeReal tease, 2.77)", () => {
   });
 
   it("shows a name-aware post CTA instead of a paw button while locked", () => {
-    const { getByTestId, getByText, queryByText } = render(
+    const { getByTestId, getByText, queryByText, queryByTestId } = render(
       <PostCard post={basePost} locked liked={false} />,
     );
     // No paw button/count on a locked card — it's replaced by the CTA cluster.
     expect(queryByText("0 paws")).toBeNull();
+    expect(queryByTestId("feed-post-paw")).toBeNull();
     // A real accessible primary button that invites posting today's moment.
     expect(getByTestId("feed-post-locked-cta")).toBeTruthy();
     expect(getByText("Post today's moment")).toBeTruthy();

@@ -2632,7 +2632,11 @@
     "deletePostBody": "Esto elimina el post para siempre. Podés publicar una nueva foto diaria después.",
     "deletePostBodyShort": "Esto elimina el post para siempre.",
     "deletePostFailed": "No pudimos eliminar el post. Probá de nuevo.",
+    "pawsCount_one": "{{count}} patita",
+    "pawsCount_other": "{{count}} patitas",
+    "deleteBarkFailed": "No pudimos eliminar el comentario. Probá de nuevo.",
     "barkModal": {
+      "sendA11y": "Enviar ladrido",
       "barksCount_one": "{{count}} ladrido",
       "barksCount_other": "{{count}} ladridos",
       "beFirst": "¡Sé el primero en ladrar!",

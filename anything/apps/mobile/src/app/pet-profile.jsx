@@ -518,9 +518,14 @@ export default function PetProfileScreen({ embedded = false }) {
               active pet (the server rejects both too). */}
           {canFollow && (
             <View
+              testID="pet-profile-actions"
               style={{
                 marginTop: SPACING.lg + 2,
                 flexDirection: "row",
+                // Wrap: "Siguiendo ✓" + "Mensaje" (~330dp) is wider than the hero on a 360dp phone; without
+                // wrapping the Message button ran off the screen (worse at a larger font size).
+                flexWrap: "wrap",
+                justifyContent: "center",
                 alignItems: "center",
                 gap: SPACING.sm + 2,
               }}

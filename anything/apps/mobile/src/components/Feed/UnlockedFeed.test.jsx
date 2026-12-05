@@ -190,9 +190,9 @@ describe("UnlockedFeed — FF3 day card grouping", () => {
     const { getByText } = render(
       <UnlockedFeed {...baseProps} posts={posts} likedPosts={{ 1: true }} suggestions={undefined} />,
     );
-    // PostCard renders "<count> paws" in coral when liked — a liked post reads ≥1, never
-    // the old "red paw but 0" mismatch.
-    expect(getByText("1 paws")).toBeTruthy();
+    // PostCard renders the localized "<count> paw(s)" in coral when liked — a liked post reads ≥1, never
+    // the old "red paw but 0" mismatch. (Was the hardcoded, unpluralized "1 paws" before the Android pass.)
+    expect(getByText("1 paw")).toBeTruthy();
   });
 
   it("tapping a lone moment's caption opens its real post detail", () => {
