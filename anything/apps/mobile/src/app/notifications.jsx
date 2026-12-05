@@ -649,6 +649,8 @@ export default function NotificationsScreen() {
   const filteredNotifications = merged.filter((notif) => {
     if (selectedFilter === "All") return true;
     if (selectedFilter === "Bookings") return BOOKING_TYPES.has(notif.type);
+    // Walk requests (a walker's incoming requests, an owner's accepted one) are walks too (R3-5-08).
+    if (selectedFilter === "Walks" && WALK_REQUEST_TYPES.has(notif.type)) return true;
     const typeMap = {
       Requests: "access",
       Walks: "walk",

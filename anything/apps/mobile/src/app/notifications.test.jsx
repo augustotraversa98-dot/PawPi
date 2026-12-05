@@ -413,6 +413,27 @@ test("a targeted walk-request notification opens the walker workspace", () => {
   expect(mockPush).toHaveBeenCalledWith("/walker-walks");
 });
 
+// R3-5-08: the Walks chip hid every walk request (only reminder type "walk" matched).
+test("walk-request notifications are listed under the Walks filter", () => {
+  mockDbNotifications = [
+    {
+      id: 89,
+      type: "walk_request_targeted",
+      subject_ref: "42",
+      body: JSON.stringify({ when_type: "now", note: null }),
+      read_at: null,
+      created_at: "2026-08-13T12:05:00.000Z",
+      actor_username: null,
+      actor_avatar: null,
+    },
+  ];
+  const { getByText, getByTestId, queryByText } = render(<NotificationsScreen />);
+  fireEvent.press(getByTestId("notifications-filter-Walks"));
+  expect(getByText("New walk request")).toBeTruthy();
+  fireEvent.press(getByTestId("notifications-filter-Paws"));
+  expect(queryByText("New walk request")).toBeNull();
+});
+
 test("empty state when there are no notifications", () => {
   mockStoreState = {
     notifications: [],
