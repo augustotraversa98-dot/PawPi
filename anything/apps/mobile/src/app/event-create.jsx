@@ -61,7 +61,8 @@ function EventCreateContent() {
 
   // Android Back / swipe / back arrow on a filled form asks before throwing it away.
   const dirty = Boolean(title.trim() || description.trim() || date || time || location || capacity.trim());
-  const { allowLeave } = useRouteDiscardGuard(dirty, t);
+  // Back mid-create is ignored (busy): leaving then let the save's router.back() pop the screen underneath too.
+  const { allowLeave } = useRouteDiscardGuard(dirty, t, { busy: create.isPending });
   // isPending only flips on the next render: two quick taps could both pass the check above.
   const submittingRef = useRef(false);
 

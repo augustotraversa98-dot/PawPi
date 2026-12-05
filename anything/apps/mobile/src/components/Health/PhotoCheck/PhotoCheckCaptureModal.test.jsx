@@ -116,3 +116,36 @@ test("a saved photo check refreshes Today's photo-check read for this pet", asyn
     expect(mockInvalidate).toHaveBeenCalledWith({ queryKey: ["photo-checks", 7] }),
   );
 });
+
+describe("R7-2-04: Android Back / X with a photo taken asks before discarding it", () => {
+  const { Modal } = require("react-native");
+  const { act } = require("@testing-library/react-native");
+  const back = (api) => act(() => api.UNSAFE_getByType(Modal).props.onRequestClose());
+
+  test("nothing taken yet: Back closes at once", () => {
+    const onClose = jest.fn();
+    const api = render(<PhotoCheckCaptureModal visible bodyArea="ears" onClose={onClose} />);
+    back(api);
+    expect(Alert.alert).not.toHaveBeenCalled();
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  test("a picked photo: Back and X ask; Keep editing keeps it, Discard closes", async () => {
+    const onClose = jest.fn();
+    const api = render(<PhotoCheckCaptureModal visible bodyArea="ears" onClose={onClose} />);
+    fireEvent.press(api.getByText("Choose from Gallery"));
+    await waitFor(() => expect(api.getByText("Save Photo Check")).toBeTruthy());
+    back(api);
+    expect(onClose).not.toHaveBeenCalled();
+    expect(Alert.alert).toHaveBeenCalledTimes(1);
+    const [keep, discard] = Alert.alert.mock.calls[0][2];
+    act(() => keep.onPress());
+    expect(onClose).not.toHaveBeenCalled();
+    expect(api.getByText("Save Photo Check")).toBeTruthy();
+    fireEvent.press(api.getByLabelText("Close"));
+    expect(Alert.alert).toHaveBeenCalledTimes(2);
+    act(() => Alert.alert.mock.calls[1][2][1].onPress());
+    expect(onClose).toHaveBeenCalledTimes(1);
+    expect(discard.style).toBe("destructive");
+  });
+});

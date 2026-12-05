@@ -31,6 +31,7 @@ import { invalidateHealthGraph } from "@/hooks/useHealthReinforcement";
 import { useTranslation } from "react-i18next";
 import { alertPermissionRefused as alertPermissionDenied } from "@/utils/permissionAlert";
 import { friendlyErrorMessage } from "@/utils/appAlert";
+import useDiscardGuard from "@/hooks/useDiscardGuard";
 
 const C = {
   cream: COLORS.cream,
@@ -179,6 +180,14 @@ export default function PhotoCheckCaptureModal({
     setSelectedObservations([]);
     onClose();
   };
+
+  // Android Back / the X with a photo taken (or notes / observations picked) asks before throwing it
+  // away (R7-2-04, #951 pattern); ignored while the save is in flight. A successful save closes directly.
+  const requestClose = useDiscardGuard({
+    isDirty: () => !!imageUri || notes.trim().length > 0 || selectedObservations.length > 0,
+    onClose: handleClose,
+    busy: saving,
+  });
 
   const handleTakePhoto = async () => {
     try {
@@ -342,10 +351,8 @@ export default function PhotoCheckCaptureModal({
       visible={visible}
       animationType="slide"
       transparent={false}
-      // Android back mid-upload/save is ignored, so the save is not orphaned behind a closed sheet.
-      onRequestClose={() => {
-        if (!saving) handleClose();
-      }}
+      // Android back mid-upload/save is ignored (busy), so the save is not orphaned behind a closed sheet.
+      onRequestClose={requestClose}
     >
       <KeyboardAvoidingView
         style={{ flex: 1, backgroundColor: C.cream }}
@@ -384,7 +391,7 @@ export default function PhotoCheckCaptureModal({
             </Text>
           </View>
           <TouchableOpacity accessibilityLabel={t("common.close")} accessibilityRole="button" hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
-            onPress={handleClose}
+            onPress={requestClose}
             disabled={saving}
             style={{
               width: 36,

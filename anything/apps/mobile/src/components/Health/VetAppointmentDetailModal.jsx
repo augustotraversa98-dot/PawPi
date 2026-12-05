@@ -168,10 +168,14 @@ export default function VetAppointmentDetailModal({
     <KeyboardSafeSheet
       visible={visible}
       onRequestClose={onClose}
+      // R7-2-05: Android Back mid complete/delete is ignored like the disabled X, and typed visit
+      // notes ask before they are thrown away.
+      busy={isPending}
+      isDirty={() => showNotesInput && visitNotes.trim().length > 0}
       variant="screen"
       backgroundColor={COLORS.cream}
       contentContainerStyle={{ padding: 20, paddingBottom: 24 }}
-      header={(
+      header={({ requestClose }) => (
         <>
           {/* Header */}
           <View
@@ -196,7 +200,7 @@ export default function VetAppointmentDetailModal({
               </Text>
             </View>
             <PressableScale accessibilityLabel={t("common.close")} accessibilityRole="button" hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
-              onPress={onClose}
+              onPress={requestClose}
               disabled={isPending}
               style={{
                 width: 36,

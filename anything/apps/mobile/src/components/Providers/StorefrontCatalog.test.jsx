@@ -301,3 +301,18 @@ test("a failed product read shows a translated error with Retry", () => {
   expect(refetch).toHaveBeenCalled();
   mockProductsExtra = {};
 });
+
+test("R7-2-02: Android Back on a product detail returns to the list; Back on the list closes the shop", () => {
+  const { Modal } = require("react-native");
+  const onClose = jest.fn();
+  const scr = render(<StorefrontCatalog shop={{ id: 1, name: "Paws Store" }} petId={7} onClose={onClose} />);
+  const back = () => scr.UNSAFE_getAllByType(Modal)[0].props.onRequestClose();
+  fireEvent.press(scr.getByTestId("storefront-product-1"));
+  expect(scr.getByTestId("storefront-detail-carousel")).toBeTruthy();
+  require("@testing-library/react-native").act(() => back());
+  expect(onClose).not.toHaveBeenCalled();
+  expect(scr.queryByTestId("storefront-detail-carousel")).toBeNull();
+  expect(scr.getByTestId("storefront-product-1")).toBeTruthy();
+  require("@testing-library/react-native").act(() => back());
+  expect(onClose).toHaveBeenCalledTimes(1);
+});
