@@ -1093,7 +1093,8 @@ export default function AppSettings({ mode = "petOwner" }) {
           >
             {`PawPi ${formatAppVersion()}`.trim()}
           </Text>
-          <Text style={{ color: C.peach, fontSize: 11 }}>
+          {/* mutedBrown, not peach: peach on cream was close to invisible (QA night N-36). */}
+          <Text testID="settings-made-with" style={{ color: C.mutedBrown, fontSize: 11 }}>
             {t("settings.madeWith")}
           </Text>
         </View>
