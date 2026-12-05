@@ -49,6 +49,7 @@ import ProviderListControls, {
 } from "@/components/Providers/ProviderListControls";
 import { deriveOpenNow } from "@/utils/providerHours";
 import { geocodeLocation } from "@/utils/geocoding";
+import { useDebouncedValue } from "@/hooks/useSearch";
 import {
   SERVICE_CATEGORIES,
   STORES_VETS_CATEGORIES,
@@ -114,6 +115,23 @@ const MAX_MAP_MARKERS = 60;
 
 // Background of the map results sheet. Module scope: declared inline it was a new
 // component on every keystroke of the search field above it.
+const SERVER_SEARCH_DEBOUNCE_MS = 350;
+
+// Base page + whole-directory name matches, without duplicates. Extra rows keep the server's own
+// ordering rule: nearest first when distances exist, otherwise by name.
+export function mergeDiscoverItems(base, extra) {
+  const list = Array.isArray(base) ? base : [];
+  if (!Array.isArray(extra) || extra.length === 0) return list;
+  const seen = new Set(list.map((it) => `${it?.type}-${it?.id}`));
+  const added = extra.filter((it) => !seen.has(`${it?.type}-${it?.id}`));
+  if (added.length === 0) return list;
+  return [...list, ...added].sort(
+    (a, b) =>
+      (a?.distance_km ?? Infinity) - (b?.distance_km ?? Infinity) ||
+      String(a?.name ?? "").localeCompare(String(b?.name ?? "")),
+  );
+}
+
 function SheetBackground({ style }) {
   return (
     <GlassSurface
@@ -311,23 +329,37 @@ export default function ServicesDiscovery({
   // Categories are MULTI-SELECT and filtered CLIENT-side (see categoryFiltered), so we fetch the BASE
   // set (category 'all' = both sources) once and let the union filter drive the list AND the map pins
   // instantly. lat/lng attach distance_km + nearest ordering.
+  const geoParams = {
+    ...(coord ? { lat: coord.lat, lng: coord.lng } : {}),
+    // A searched location bounds results to its radius; device/near-me geo stays unbounded.
+    ...(locationLabel && coord ? { radius: LOCATION_SEARCH_RADIUS_KM } : {}),
+  };
   const {
     data: items,
     isLoading: discoverLoading,
     isError,
     refetch,
-  } = useServicesDiscover({
-    enabled: locationSettled,
-    ...(coord ? { lat: coord.lat, lng: coord.lng } : {}),
-    // A searched location bounds results to its radius; device/near-me geo stays unbounded.
-    ...(locationLabel && coord ? { radius: LOCATION_SEARCH_RADIUS_KM } : {}),
+  } = useServicesDiscover({ enabled: locationSettled, ...geoParams });
+
+  // The base read is ONE page (≤200 per source, name order without location), so a typed name past
+  // that page could never be found (QA night N-30: "Northside…" / anything after "Ar…" in a 3,600-row
+  // directory). The typed text (debounced, ≥2 chars, synced below from the search box) also asks
+  // the server, which matches names across the WHOLE directory; its rows join the base page.
+  const [serverQ, setServerQ] = useState("");
+  const { data: searchItems } = useServicesDiscover({
+    enabled: locationSettled && serverQ.length >= 2,
+    q: serverQ,
+    ...geoParams,
   });
 
   // While we wait for the location answer the query is idle (isLoading false, no data) — that must
   // read as "loading", never as an empty list.
   const isLoading = discoverLoading || !locationSettled;
 
-  const raw = useMemo(() => items ?? [], [items]);
+  const raw = useMemo(
+    () => mergeDiscoverItems(items, serverQ.length >= 2 ? searchItems : null),
+    [items, searchItems, serverQ],
+  );
 
   // Multi-select UNION: no selection = All = everything; otherwise a PROVIDER matches when any of its
   // capabilities is in a selected provider-category, and a PLACE matches when its category is a
@@ -376,6 +408,10 @@ export default function ServicesDiscovery({
     preFiltered,
     { extraText },
   );
+  const debouncedQuery = useDebouncedValue(query.trim(), SERVER_SEARCH_DEBOUNCE_MS);
+  useEffect(() => {
+    setServerQ(debouncedQuery.length >= 2 ? debouncedQuery : "");
+  }, [debouncedQuery]);
 
   const sorts = useMemo(
     () =>
