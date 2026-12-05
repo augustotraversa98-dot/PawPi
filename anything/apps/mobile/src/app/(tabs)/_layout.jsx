@@ -112,6 +112,10 @@ function AndroidGlassTabs() {
     <Tabs
       screenOptions={{
         headerShown: false,
+        // Android resizes the window for the soft keyboard, which lifts this in-flow bar
+        // (62dp + margin) on top of the keyboard and squeezes the form being typed into
+        // (Edit profile, Stores search). Hide it while the keyboard is up, as iOS does.
+        tabBarHideOnKeyboard: true,
         // Floating Instagram-style pill (ticket 2.59): a rounded bar with side
         // margins lifted off the bottom edge (above the home indicator). Kept
         // IN-FLOW (margins reserve its footprint) rather than position:absolute,
