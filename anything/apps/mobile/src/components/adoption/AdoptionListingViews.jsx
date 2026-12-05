@@ -471,18 +471,21 @@ export function ListingDetailModal({ data, onClose, router }) {
                 onPress={doChat}
                 disabled={startingThread}
               />
-              <SecondaryButton
-                label={
-                  listing.adoption_fee_cents > 0
-                    ? t("adoption.listing.payFee", { amount: money(listing.adoption_fee_cents, listing.currency, t) })
-                    : t("adoption.listing.noFee")
-                }
-                onPress={() =>
-                  listing.adoption_fee_cents > 0 &&
-                  doPay("adoption_fee", listing.adoption_fee_cents)
-                }
-                disabled={checkout.isPending || listing.adoption_fee_cents <= 0}
-              />
+              {listing.adoption_fee_cents > 0 ? (
+                <SecondaryButton
+                  label={t("adoption.listing.payFee", { amount: money(listing.adoption_fee_cents, listing.currency, t) })}
+                  onPress={() => doPay("adoption_fee", listing.adoption_fee_cents)}
+                  disabled={checkout.isPending}
+                />
+              ) : (
+                // No fee is information, not an action: a faded button here read as broken (QA night N-42).
+                <Text
+                  testID="adoption-no-fee"
+                  style={[TYPE.footnote, { color: COLORS.mutedBrown, textAlign: "center", paddingVertical: SPACING.xs }]}
+                >
+                  {t("adoption.listing.noFee")}
+                </Text>
+              )}
               <SecondaryButton
                 label={t("adoption.listing.donate")}
                 onPress={() =>
