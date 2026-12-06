@@ -444,8 +444,8 @@ shared it with added. We tell them before it happens.
 
 ## 12. Children's privacy
 
-PawPi is not directed to children under 16, and we do not knowingly collect personal information from
-them. If you believe a child has provided us information, contact us and we will delete it.
+PawPi is not directed to anyone under 18, and we do not knowingly collect personal information from
+them. If you believe someone under 18 has provided us information, contact us and we will delete it.
 
 ## 13. International transfers
 
