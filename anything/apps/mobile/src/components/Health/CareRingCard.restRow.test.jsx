@@ -1,5 +1,6 @@
-// The "Taking a rest day? · Pause for a while" row must wrap inside the card, never run off it
-// (reported on "El día de Mango" in ES). Checked on iOS and Android, EN and ES.
+// The day card's rest row offers only "Pause for a while" (TestFlight 1.0.7 dropped the separate "Taking a rest day?"
+// link). A rest day already on still shows "Not a rest day · Pause for a while", and that row must wrap inside the
+// card, never run off it (reported on "El día de Mango" in ES). Checked on iOS and Android, EN and ES.
 import React from "react";
 import { render } from "@testing-library/react-native";
 import { Platform, StyleSheet } from "react-native";
@@ -18,9 +19,10 @@ jest.mock("@/hooks/useFetchHealthData", () => ({ useGeneralChecks: () => ({ data
 jest.mock("@/hooks/useHealthReinforcement", () => ({
   useDeleteGeneralCheck: () => ({ mutateAsync: jest.fn() }),
 }));
+let mockRestDay = false;
 jest.mock("@/hooks/useCareRing", () => ({
   useCareRing: () => ({
-    data: { walk_done: false, moment_done: false, care_done: false, ring_closed: false, rest_day: false, paused: false },
+    data: { walk_done: false, moment_done: false, care_done: false, ring_closed: false, rest_day: mockRestDay, paused: false },
   }),
   useSetRestDay: () => ({ mutate: jest.fn() }),
   useSetPause: () => ({ mutate: jest.fn() }),
@@ -53,19 +55,34 @@ const pressableOf = (textNode) => {
 const originalOS = Platform.OS;
 afterEach(() => {
   Platform.OS = originalOS;
+  mockRestDay = false;
+});
+
+describe.each(["es", "en"])("pause only (%s)", (locale) => {
+  test("no rest-day link, just Pause for a while", () => {
+    mockLocale = locale;
+    const dict = require(`@/i18n/locales/${locale}.json`).health.careRing;
+    const screen = render(<CareRingCard petId={7} petName="Mango" />);
+    expect(screen.getByText(dict.pause)).toBeTruthy();
+    expect(screen.queryByText(dict.endRest)).toBeNull();
+    expect(screen.queryByText("·")).toBeNull();
+    expect(screen.queryByText("¿Te tomás un día de descanso?")).toBeNull();
+    expect(screen.queryByText("Taking a rest day?")).toBeNull();
+  });
 });
 
 describe.each(["ios", "android"])("rest row on %s", (os) => {
   test.each([
-    ["es", "¿Te tomás un día de descanso?", "Pausar por un tiempo"],
+    ["es", "No es un día de descanso", "Pausar por un tiempo"],
     ["en", null, null],
   ])("wraps inside the card (%s)", (locale, restText, pauseText) => {
     Platform.OS = os;
     mockLocale = locale;
+    mockRestDay = true;
     const dict = require(`@/i18n/locales/${locale}.json`).health.careRing;
     const screen = render(<CareRingCard petId={7} petName="Mango" />);
 
-    const rest = screen.getByText(restText ?? dict.restToday);
+    const rest = screen.getByText(restText ?? dict.endRest);
     const pause = screen.getByText(pauseText ?? dict.pause);
 
     // Each link's text may shrink and wrap instead of being pushed past the card edge.
