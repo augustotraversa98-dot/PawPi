@@ -70,7 +70,9 @@ describe("panel shell in Spanish", () => {
     for (const header of ["Agenda", "Tienda", "Cuidado", "Negocio"]) {
       expect(screen.getByText(header)).toBeInTheDocument();
     }
-    expect(await screen.findByLabelText("1 denuncia abierta")).toBeInTheDocument();
+    // No admin entry in the business panel any more (the console has its own host); the way back to the site is there.
+    expect(screen.queryByLabelText("1 denuncia abierta")).not.toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Sitio de PawPi" })).toHaveAttribute("href", "/");
     expect(screen.getByRole("group", { name: "Idioma" })).toBeInTheDocument();
     expect(document.documentElement.lang).toBe("es-AR");
 
@@ -88,7 +90,7 @@ describe("panel shell in Spanish", () => {
     expect(await screen.findByRole("link", { name: "Reservas" })).toBeInTheDocument();
   });
 
-  it("offers an account with no business the Spanish onboarding, invitations and admin entry", async () => {
+  it("offers an account with no business the Spanish onboarding and invitations (no admin entry)", async () => {
     serve({
       "moderation-summary": { is_admin: true, open_count: 2 },
       "provider-invites": { invites: [{ id: 5, provider_id: 100 }, { id: 6, provider_id: 101 }] },
@@ -98,7 +100,7 @@ describe("panel shell in Spanish", () => {
 
     expect(await screen.findByRole("heading", { name: "Creá tu negocio" })).toBeInTheDocument();
     expect(await screen.findByText("Tenés 2 invitaciones pendientes")).toBeInTheDocument();
-    expect(await screen.findByText("Tenés acceso de administración: 2 denuncias abiertas")).toBeInTheDocument();
+    expect(screen.queryByText("Tenés acceso de administración: 2 denuncias abiertas")).not.toBeInTheDocument();
     expect(screen.getByRole("option", { name: "Clínica veterinaria" })).toBeInTheDocument();
     expect(screen.getByText("Veterinaria y salud")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Paseo de perros" })).toBeInTheDocument();

@@ -130,7 +130,7 @@ Railway applies the variables with one redeploy (if it asks, choose "Deploy"). D
 `docs/night-run/2026-12-02/REPORT-admin-console.md`.
 
 **Roll back** (any time, ~2 minutes): delete `ADMIN_CONSOLE_HOST` (leave the other two, they do nothing without it) and let
-Railway redeploy. The console is then back on `www.pawpi.info/moderation` (and `/admin/moderation`), behind the same admin
+Railway redeploy. The console is then back on `www.pawpi.info/moderation`, behind the same admin
 sign-in at `/signin`. Nothing in the database depends on the switch, so there is nothing to undo there.
 
 **After 30 days:** delete `ADMIN_LEGACY_REDIRECT_UNTIL` (the redirect has stopped by itself on that date anyway).

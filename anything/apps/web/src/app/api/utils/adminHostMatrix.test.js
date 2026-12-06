@@ -179,8 +179,8 @@ describe("gate OFF (ADMIN_CONSOLE_HOST unset): every host is the public site, as
       }
     });
 
-    it(`${host}: the console pages need an admin session (old path too); nobody is signed out`, async () => {
-      for (const path of ["/moderation", "/business-requests", "/admin/moderation"]) {
+    it(`${host}: the console pages need an admin session; nobody is signed out`, async () => {
+      for (const path of ["/moderation", "/business-requests"]) {
         expect((await visit(OFF, host, path, "admin")).served, path).toBe(true);
         const out = await visit(OFF, host, path, "signedOut");
         expect(out.status, path).toBe(302);

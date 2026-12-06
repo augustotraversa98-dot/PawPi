@@ -102,14 +102,12 @@ async function emailAdmins(admins, report, request) {
   const reason = report.reason ?? "no reason given";
   const subject = `New PawPi report: ${targetType} — ${reason}`;
   // The console lives on its own host (ADMIN_CONSOLE_HOST / ADMIN_CONSOLE_URL). While none is configured it is still
-  // served on the app origin at the old path, so fall back to that.
+  // served on the app origin, at the same path (the old /admin/moderation page is gone).
   const adminOrigin = adminConsoleUrl();
   const origin = adminOrigin ? "" : resolveAppOrigin(request);
   const consoleUrl = adminOrigin
     ? `${adminOrigin}${ADMIN_HOME_PATH}`
-    : origin
-      ? `${origin}/admin/moderation`
-      : "/admin/moderation";
+    : `${origin || ""}${ADMIN_HOME_PATH}`;
   const text = [
     "A new content report was filed on PawPi and is waiting in the moderation queue.",
     "",
