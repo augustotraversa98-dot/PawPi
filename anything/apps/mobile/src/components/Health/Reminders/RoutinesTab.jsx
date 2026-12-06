@@ -10,11 +10,11 @@ import {
 } from "react-native";
 import { useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
-import { Plus } from "lucide-react-native";
+import { Plus, ChevronDown, ChevronRight } from "lucide-react-native";
 import useBottomClearance from "@/hooks/useBottomClearance";
 import { RefreshableScrollView } from "@/components/RefreshableScrollView";
 import useRoutinesStore from "@/store/routinesStore";
-import { ROUTINE_TYPES } from "@/data/routinesData";
+import { ROUTINE_TYPES, ROUTINE_TYPE_CONFIG } from "@/data/routinesData";
 import { useCurrentPet } from "@/hooks/usePetProfile";
 import { usePetPermissions } from "@/hooks/usePetPermissions";
 import RoutineCard from "./RoutineCard";
@@ -31,6 +31,7 @@ import WellnessCheckRoutineModal from "./WellnessCheckRoutineModal";
 import { trackFunnel, trackFeature, trackTap } from "@/telemetry/track";
 import { routinesQueryKey } from "@/utils/routinesQuery";
 import { asItemList } from "@/utils/routineShape";
+import { groupRoutinesByCategory } from "./routineGroups";
 import { useFormTelemetry } from "@/telemetry/useFormTelemetry";
 
 const C = {
@@ -92,6 +93,8 @@ export default function RoutinesTab({ editRoutineId } = {}) {
   }, [currentPet?.id, queryClient]);
 
   const [typeSelectorVisible, setTypeSelectorVisible] = useState(false);
+  // Which category sections the person opened / closed (missing → the default in isGroupOpen).
+  const [openGroups, setOpenGroups] = useState({});
   const [selectedType, setSelectedType] = useState(null);
   const [editingRoutine, setEditingRoutine] = useState(null);
   const [loadedPetId, setLoadedPetId] = useState(null);
@@ -159,10 +162,11 @@ export default function RoutinesTab({ editRoutineId } = {}) {
   const handleEdit = (routine) => {
     setEditingRoutine(routine);
 
-    // Map legacy types to new grouped types
+    // Map legacy types to new grouped types. A legacy MEDICATION routine (e.g. Mango's "Apoquel") keeps its details in
+    // medication_details, not in a care-items list, so the Medical Care editor opened it as "No medical care added
+    // yet" (TestFlight 1.0.7). It opens in its own Medication editor, which reads and saves exactly those fields.
     let displayType = routine.type;
     if (
-      routine.type === ROUTINE_TYPES.MEDICATION ||
       routine.type === ROUTINE_TYPES.VACCINE ||
       routine.type === ROUTINE_TYPES.PREVENTIVE
     ) {
@@ -304,6 +308,12 @@ export default function RoutinesTab({ editRoutineId } = {}) {
   };
 
   const hasAnyRoutines = validRoutines.length > 0;
+  // One collapsible section per category (TestFlight 1.0.7). Sections start closed so the screen reads as a short
+  // list of categories; with a single category there is nothing to scan, so it starts open.
+  const routineGroups = groupRoutinesByCategory(validRoutines);
+  const isGroupOpen = (category) => openGroups[category] ?? routineGroups.length === 1;
+  const toggleGroup = (category) =>
+    setOpenGroups((prev) => ({ ...prev, [category]: !isGroupOpen(category) }));
   // With 0 routines the empty state has its own "Create first routine" button.
   const showFab = hasAnyRoutines && canEditRoutines;
   const petName = currentPet?.name || t("healthDataUi.yourPetLower");
@@ -353,17 +363,61 @@ export default function RoutinesTab({ editRoutineId } = {}) {
 
         {/* Routine Cards */}
         {hasAnyRoutines ? (
-          <View style={{ gap: 16 }}>
-            {validRoutines.map((routine) => (
-              <RoutineCard
-                key={routine.id}
-                routine={routine}
-                onEdit={handleEdit}
-                onToggle={handleToggle}
-                onDelete={handleDelete}
-                readOnly={!canEditRoutines}
-              />
-            ))}
+          <View style={{ gap: 12 }}>
+            {routineGroups.map(({ category, routines: groupRoutines }) => {
+              const config = ROUTINE_TYPE_CONFIG[category];
+              const open = isGroupOpen(category);
+              const label = config?.label || category;
+              return (
+                <View key={category} testID={`routine-group-${category}`}>
+                  <TouchableOpacity
+                    testID={`routine-group-toggle-${category}`}
+                    accessibilityRole="button"
+                    accessibilityState={{ expanded: open }}
+                    accessibilityLabel={`${label}, ${t("routinesUi.routinesTab.groupCount", { count: groupRoutines.length })}`}
+                    onPress={() => toggleGroup(category)}
+                    style={{
+                      flexDirection: "row",
+                      alignItems: "center",
+                      backgroundColor: C.card,
+                      borderRadius: 14,
+                      paddingVertical: 12,
+                      paddingHorizontal: 14,
+                      borderWidth: 1,
+                      borderColor: C.peach,
+                      gap: 10,
+                    }}
+                  >
+                    <Text style={{ fontSize: 20 }}>{config?.icon || "📋"}</Text>
+                    <View style={{ flex: 1 }}>
+                      <Text style={{ fontSize: 16, fontWeight: "800", color: C.warmBrown }}>{label}</Text>
+                      <Text style={{ fontSize: 13, color: C.mutedBrown }}>
+                        {t("routinesUi.routinesTab.groupCount", { count: groupRoutines.length })}
+                      </Text>
+                    </View>
+                    {open ? (
+                      <ChevronDown size={20} color={C.mutedBrown} />
+                    ) : (
+                      <ChevronRight size={20} color={C.mutedBrown} />
+                    )}
+                  </TouchableOpacity>
+                  {open ? (
+                    <View style={{ gap: 16, marginTop: 12 }}>
+                      {groupRoutines.map((routine) => (
+                        <RoutineCard
+                          key={routine.id}
+                          routine={routine}
+                          onEdit={handleEdit}
+                          onToggle={handleToggle}
+                          onDelete={handleDelete}
+                          readOnly={!canEditRoutines}
+                        />
+                      ))}
+                    </View>
+                  ) : null}
+                </View>
+              );
+            })}
           </View>
         ) : (
           /* Empty State */
