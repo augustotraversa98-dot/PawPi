@@ -35,6 +35,7 @@ import {
   mergeCreated,
   createdAnything,
   loadRecap,
+  saveOnboardingFocus,
 } from "@/utils/onboardingQuickSetup";
 
 const FOCUS_ICONS = { health: "📋", tracking: "⏰", social: "🐕", training: "🎾" };
@@ -851,6 +852,8 @@ export default function QuickSetupFlow({ pet, dogName, welcome, addRoutine, fetc
         dogName={dogName}
         onSkip={() => setPhase("recap")}
         onContinue={(focus) => {
+          // Remember the picks on the owner's profile (not awaited: onboarding never waits on it). Skip saves nothing.
+          saveOnboardingFocus(focus, fetchImpl);
           const next = setupStepsFor(focus);
           setSteps(next);
           setPhase(next[0] || "recap");

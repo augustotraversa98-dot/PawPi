@@ -18,6 +18,11 @@ commits. Keep this file in step with the master plan every time priorities chang
 
 ---
 
+## 2026-12-06 — Onboarding focus picks saved per owner — migration 0170 to HAND-APPLY (verify_0170), server route + mobile wiring; needs the next EAS build
+- **New column** `user_profiles.onboarding_focus text[]` (0170): the Health / Tracking / Social / Training picks from the Focus step. NULL = never answered or skipped; existing owners stay NULL (no backfill). Not read by any feature yet; kept for future personalisation.
+- **Written by** `PUT /api/user-profile/onboarding-focus` (own row only, `WHERE auth_user_id` = session user; known keys only; 200 no-op before 0170 is applied). The app sends it when the Focus step is completed with at least one pick; Skip sends nothing. Nothing else in the onboarding flow changed.
+- **To do by hand:** apply `supabase/migrations/0170_onboarding_focus.sql`, run `supabase/verify_0170.sql` (all rows PASS), then run the Supabase Security advisor and confirm nothing new.
+
 ## 2026-12-06 — Onboarding: "What's your focus?" + Tracking / Health quick-setup + activation recap — mobile only, needs the next EAS build; no migration, no server change
 - **Flow** (after the dog is created, replacing the old 🎉 screen): Focus (Health / Tracking / Social / Training, multi-select, none pre-selected, Skip) → Tracking quick-setup if picked → Health quick-setup if picked → Recap. Social / Training add no step and write nothing (kept on-device only for now).
 - **Real data only, existing paths:** routines via `routinesStore.addRoutine` (same shapes as the More → Reminders forms, fully editable afterwards); vet visit via `/api/vet-appointments`; "already done" via `/api/health/medical-care-logs` (a vaccine also lands in `pet_vaccinations`); clinic history via the Vet Record conditions / allergies and `/api/health/medications`. The recap reads the created rows back and counts only those.

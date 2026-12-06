@@ -81,14 +81,32 @@ test("no focus is pre-selected; Skip goes straight to the zero-state with nothin
   expect(fetchImpl).not.toHaveBeenCalled();
 });
 
-test("Social + Training: no follow-up screen, nothing created", () => {
+test("Social + Training: no follow-up screen, nothing created; only the picks are saved on the profile", () => {
   const { screen, addRoutine, fetchImpl } = setup();
   fireEvent.press(screen.getByTestId("focus-social"));
   fireEvent.press(screen.getByTestId("focus-training"));
   fireEvent.press(screen.getByTestId("focus-continue"));
   expect(screen.getByText(zeroTitle)).toBeTruthy();
   expect(addRoutine).not.toHaveBeenCalled();
-  expect(fetchImpl).not.toHaveBeenCalled();
+  expect(fetchImpl).toHaveBeenCalledTimes(1);
+  const [url, init] = fetchImpl.mock.calls[0];
+  expect(url).toBe("/api/user-profile/onboarding-focus");
+  expect(init.method).toBe("PUT");
+  expect(JSON.parse(init.body)).toEqual({ focus: ["social", "training"] });
+});
+
+test.each([
+  [["health"]],
+  [["tracking", "health"]],
+  [["health", "tracking", "social", "training"]],
+])("completing the focus step with %j saves exactly that combination", (picked) => {
+  const { screen, fetchImpl } = setup();
+  for (const key of picked) fireEvent.press(screen.getByTestId(`focus-${key}`));
+  fireEvent.press(screen.getByTestId("focus-continue"));
+  const puts = fetchImpl.mock.calls.filter(([u]) => u === "/api/user-profile/onboarding-focus");
+  expect(puts).toHaveLength(1);
+  const order = ["health", "tracking", "social", "training"];
+  expect(JSON.parse(puts[0][1].body).focus).toEqual(order.filter((k) => picked.includes(k)));
 });
 
 test("Health only shows the Health step (not Tracking)", () => {
@@ -121,7 +139,8 @@ test("Tracking only shows Tracking; both show Tracking then Health; skipping bot
   fireEvent.press(screen.getByTestId("health-skip"));
   expect(screen.getByText(zeroTitle)).toBeTruthy();
   expect(addRoutine).not.toHaveBeenCalled();
-  expect(fetchImpl).not.toHaveBeenCalled();
+  // Only the focus picks were saved; the skipped steps wrote nothing.
+  expect(fetchImpl.mock.calls.map(([u]) => u)).toEqual(["/api/user-profile/onboarding-focus"]);
 });
 
 test("partial flow (2 tracking categories + 2 checklist items): the recap shows exactly those", async () => {

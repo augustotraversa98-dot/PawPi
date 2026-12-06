@@ -406,6 +406,14 @@ ACTION 1).
 > policy or function. Idempotent. Verify: `supabase/verify_0162.sql`. Behaviour proven in
 > `directory-enrichment.integration.test.ts`.
 
+> **0170** stores the onboarding "What's your focus?" picks per owner: `user_profiles.onboarding_focus text[]`,
+> NULLABLE with no default (NULL = never answered / skipped; no backfill), CHECK = NULL or 1–4 distinct keys from
+> `health`|`tracking`|`social`|`training`. user_profiles stays the documented RLS-exempt identity table (0026 §1);
+> owner scoping is done by its only writer, `PUT /api/user-profile/onboarding-focus` (`WHERE auth_user_id` = the
+> session's user), as for `timezone` / `preferred_locale`. No grant change. Idempotent; the route degrades to a 200
+> no-op before it is applied. Verify: `supabase/verify_0170.sql`. Proven in `onboarding-focus.integration.test.ts`.
+> HAND-APPLIED after merge.
+
 Still deferred: **no seed data.**
 
 ---
