@@ -170,7 +170,7 @@ test("the dog is created with a trimmed name, and the first moment's caption com
   expect(es.onboarding.firstMomentCaption).not.toBe(en.onboarding.firstMomentCaption);
 });
 
-test("once the dog exists, a failing first moment / profile update still ends on the success screen (no 'could not save')", async () => {
+test("once the dog exists, a failing first moment / profile update still ends on the focus step (no 'could not save')", async () => {
   await storage().setItem("onboarding_pet_photo", "file:///dog.jpg");
   await storage().setItem("create_first_moment", "true");
   global.fetch = jest.fn((url, init) => {
@@ -184,7 +184,10 @@ test("once the dog exists, a failing first moment / profile update still ends on
   });
   const screen = render(<OnboardingScreen />);
   await walkToReviewAndCreate(screen, "Buddy");
-  await waitFor(() => expect(screen.getByText(en.onboarding.successReady.replace("{{name}}", "Buddy"))).toBeTruthy());
+  // The dog exists: onboarding goes on to the focus step (and Skip lands on the ready screen), never an error.
+  await waitFor(() => expect(screen.getByText(en.onboardingSetup.focus.title)).toBeTruthy());
+  fireEvent.press(screen.getByTestId("focus-skip"));
+  expect(screen.getByText(en.onboardingSetup.recap.zeroTitle.replace("{{name}}", "Buddy"))).toBeTruthy();
   expect(alertSpy).not.toHaveBeenCalled();
 });
 

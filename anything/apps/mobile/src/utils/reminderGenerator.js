@@ -2245,9 +2245,15 @@ function startOfDay(date) {
 // freshly-created routine backfills a full window of phantom OVERDUE instances.
 // Returns a precise timestamp (not floored) so the creation-day, pre-creation-time
 // occurrence is also excluded.
+//
+// Exception: an item saved as owed NOW (`dueImmediately`, onboarding's "Still needs doing") was missed before it was
+// saved, so its due day is NOT clamped to the save moment — only to the lookback window and the item's own start
+// day. Without it, such an item saved after its 09:00 would not show in Health → Today until its next repeat
+// (a year later for a vaccine). Opt-in per item: every other routine is clamped exactly as before.
 function clampOverdueStart(windowStart, routine, item) {
   let start = windowStart.getTime();
-  for (const candidate of [routine?.createdAt, item?.startDate]) {
+  const floors = item?.dueImmediately ? [item?.startDate] : [routine?.createdAt, item?.startDate];
+  for (const candidate of floors) {
     if (!candidate) continue;
     const t = new Date(candidate).getTime();
     if (!Number.isNaN(t) && t > start) start = t;

@@ -6831,5 +6831,157 @@
         "yearly": "Yearly"
       }
     }
+  },
+  "onboardingSetup": {
+    "continue": "Continue",
+    "saveContinue": "Save and continue",
+    "saveFailed": "We couldn't save that right now. Check your connection and try again, or skip for now.",
+    "focus": {
+      "title": "What's your focus?",
+      "subtitle": "Pick what matters most for {{name}}. You can choose more than one.",
+      "skip": "Skip for now",
+      "health": {
+        "title": "Digitize my dog's health records",
+        "subtitle": "Add vaccines, meds and vet visits — no more paper booklet."
+      },
+      "tracking": {
+        "title": "Stay on top of care with reminders",
+        "subtitle": "Set reminders so you never miss a walk, meal, or check-up."
+      },
+      "social": {
+        "title": "Social & community",
+        "subtitle": "Share moments and connect with other dog owners."
+      },
+      "training": {
+        "title": "Training",
+        "subtitle": "Follow training routines and track progress."
+      }
+    },
+    "tracking": {
+      "title": "Stop relying on memory",
+      "subtitle": "Pick what you want to track for {{name}}. We'll remind you, so it's not all on you or a paper calendar.",
+      "skipAll": "Skip for now — I'll set this up later",
+      "skipOne": "Skip this for now",
+      "time": "Time",
+      "vet": {
+        "title": "Vet appointments",
+        "subtitle": "Your next visit, with a reminder the day before",
+        "date": "Date",
+        "time": "Time",
+        "clinic": "Clinic (optional)",
+        "clinicPlaceholder": "e.g. Veterinaria San Martín",
+        "reason": "Reason (optional)",
+        "reasonPlaceholder": "e.g. Yearly check-up",
+        "defaultTitle": "Vet visit",
+        "dateRequired": "Pick a date for the vet appointment, or skip it."
+      },
+      "checks": {
+        "title": "Health checks",
+        "subtitle": "A quick look at eyes, ears, skin and mood",
+        "howOften": "How often",
+        "weekly": "Every week",
+        "monthly": "Every month"
+      },
+      "vaccines": {
+        "title": "Vaccines",
+        "subtitle": "Never miss a booster",
+        "handoff": "You'll set these up in the next step, with {{name}}'s vaccine booklet."
+      },
+      "walks": {
+        "title": "Walks",
+        "subtitle": "A nudge when it's walk time",
+        "perDay": "Walks per day",
+        "howOften": "Which days",
+        "daily": "Every day",
+        "weekdays": "Weekdays",
+        "weekends": "Weekends"
+      },
+      "food": {
+        "title": "Food",
+        "subtitle": "Meal reminders, so nobody feeds twice",
+        "meal": "Meal {{n}}",
+        "namePlaceholder": "e.g. Breakfast",
+        "add": "Add a meal",
+        "remove": "Remove this meal"
+      }
+    },
+    "health": {
+      "title": "Your dog's health, all in one place",
+      "intro": "Got a paper vaccine booklet for {{name}}? Let's get it all digital so you never lose it.",
+      "skipAll": "Skip this step — I'll add it later",
+      "clinic": {
+        "title": "Quick clinic history (optional)",
+        "subtitle": "Known conditions, allergies and current medications",
+        "conditions": "Known conditions",
+        "conditionsPlaceholder": "e.g. Hip dysplasia",
+        "allergies": "Allergies",
+        "allergiesPlaceholder": "e.g. Chicken, pollen",
+        "medications": "Current medications",
+        "medicationsPlaceholder": "e.g. Apoquel",
+        "hint": "Separate several with commas. Leave blank to skip.",
+        "skip": "Skip this part"
+      },
+      "checklistTitle": "Vaccines & checks",
+      "checklistSubtitle": "Mark what's already done (with the date from the booklet) or what still needs doing. Skip anything you're not sure about.",
+      "tagLegal": "Required by law",
+      "tagRecommended": "Vet-recommended",
+      "state": {
+        "skip": "Skip",
+        "done": "Already done",
+        "todo": "Still needs doing"
+      },
+      "whenLabel": "When was it done?",
+      "pickDate": "Pick a date",
+      "todoHint": "We'll add it to Today so you can book it.",
+      "dateRequired": "Pick the date for each item marked \"Already done\".",
+      "puppyNote": "Puppies usually need multiple doses a few weeks apart — confirm the exact schedule with your vet.",
+      "items": {
+        "rabies": {
+          "title": "Rabies vaccine",
+          "detail": "Required by Argentine law (Ley 22.953) for dogs over 3 months. Yearly booster."
+        },
+        "core_combo": {
+          "title": "Core combination vaccine (5-in-1 / 6-in-1)",
+          "detail": "Distemper, hepatitis, parainfluenza, parvovirus and leptospirosis. Yearly booster for adult dogs."
+        },
+        "deworming": {
+          "title": "Internal deworming",
+          "detail": "Every 3 months for adult dogs (more often for puppies — ask your vet)."
+        },
+        "flea_tick": {
+          "title": "Flea & tick prevention",
+          "detail": "Every month."
+        },
+        "checkup": {
+          "title": "Annual wellness checkup",
+          "detail": "A general check with your vet once a year."
+        }
+      }
+    },
+    "recap": {
+      "title": "{{name}} is all set!",
+      "zeroTitle": "{{name}} is ready!",
+      "zeroBody": "You can add reminders and health records anytime from Health and More → Reminders & Routines.",
+      "remindersCount_one": "{{count}} reminder set up",
+      "remindersCount_other": "{{count}} reminders set up",
+      "done_one": "{{count}} record logged as already done",
+      "done_other": "{{count}} records logged as already done",
+      "awaiting_one": "{{count}} item waiting for you in Today",
+      "awaiting_other": "{{count}} items waiting for you in Today",
+      "history_one": "{{count}} entry added to the Vet Record",
+      "history_other": "{{count}} entries added to the Vet Record",
+      "unverified": "Everything you added is saved. You'll find it in Health and More → Reminders & Routines.",
+      "someFailed": "A few items couldn't be saved. You can add them anytime from Health.",
+      "seeReminders": "See {{name}}'s reminders",
+      "goToApp": "Go to the app",
+      "category": {
+        "food": "Feeding",
+        "walks": "Walks",
+        "checks": "Health checks",
+        "vaccines": "Vaccines",
+        "preventives": "Deworming & flea/tick",
+        "vet": "Vet appointment"
+      }
+    }
   }
 }

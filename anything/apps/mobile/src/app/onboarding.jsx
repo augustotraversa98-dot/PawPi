@@ -59,6 +59,7 @@ import { trackFunnel, trackTap } from "@/telemetry/track";
 import { useFormTelemetry } from "@/telemetry/useFormTelemetry";
 import { breedLabel } from "@/data/dogBreeds";
 import { uuidv4 } from "@/telemetry/uuid";
+import QuickSetupFlow from "@/components/onboarding/QuickSetupFlow";
 
 const TOTAL_STEPS = 9;
 
@@ -256,6 +257,8 @@ function OnboardingScreen() {
   const [isSubmitting, setIsSubmitting] = useState(false);
   // E6: the "ring started" payoff shown on the success screen (streak day 1 + welcome paw).
   const [welcome, setWelcome] = useState(null);
+  // The dog just created: the focus / quick-setup / recap steps run against it (QuickSetupFlow).
+  const [createdPet, setCreatedPet] = useState(null);
 
   // Load saved photo from photo onboarding step
   useEffect(() => {
@@ -502,6 +505,7 @@ function OnboardingScreen() {
       }
 
       const { pet } = await petResponse.json();
+      setCreatedPet(pet);
       console.log("[Onboarding] ✅ Pet profile created successfully");
       console.log("[Onboarding] Pet ID:", pet.id);
       console.log("[Onboarding] Pet name:", pet.name);
@@ -659,8 +663,16 @@ function OnboardingScreen() {
     }
   };
 
-  const goToRoutines = () => {
-    router.replace("/(tabs)/health");
+  // Recap → "See {dog}'s reminders": Health → Today, with the routines / vet reminders just created read fresh.
+  const goToRoutines = async () => {
+    if (createdPet?.id != null) {
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ["routines", String(createdPet.id)] }),
+        queryClient.invalidateQueries({ queryKey: ["vet-appointments"] }),
+        queryClient.invalidateQueries({ queryKey: ["vet-appointment-reminders"] }),
+      ]).catch(() => {});
+    }
+    router.replace("/(tabs)/health?section=today");
   };
 
   const goToFeed = async () => {
@@ -716,7 +728,19 @@ function OnboardingScreen() {
       case 8:
         return <StepReview formData={formData} goToStep={goToStep} />;
       case TOTAL_STEPS:
-        return (
+        // Focus → optional Tracking / Health quick-setup → recap. Without the created pet (should not happen) the
+        // plain success screen still lands the owner in the app.
+        return createdPet?.id != null ? (
+          <QuickSetupFlow
+            pet={createdPet}
+            dogName={formData.name.trim() || createdPet.name || t("onboarding.yourDogCap")}
+            welcome={welcome}
+            // Required lazily: the store pulls in the shared query client, which this screen does not otherwise need.
+            addRoutine={(routine) => require("@/store/routinesStore").default.getState().addRoutine(routine)}
+            onSeeReminders={goToRoutines}
+            onGoToApp={goToFeed}
+          />
+        ) : (
           <StepSuccess
             formData={formData}
             welcome={welcome}

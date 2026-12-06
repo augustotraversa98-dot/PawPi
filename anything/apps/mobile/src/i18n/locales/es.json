@@ -6831,5 +6831,157 @@
         "yearly": "Cada año"
       }
     }
+  },
+  "onboardingSetup": {
+    "continue": "Continuar",
+    "saveContinue": "Guardar y continuar",
+    "saveFailed": "No pudimos guardarlo ahora. Revisá tu conexión y probá de nuevo, o salteá este paso.",
+    "focus": {
+      "title": "¿En qué te querés enfocar?",
+      "subtitle": "Elegí lo más importante para {{name}}. Podés elegir más de una opción.",
+      "skip": "Saltear por ahora",
+      "health": {
+        "title": "Pasar la libreta sanitaria a digital",
+        "subtitle": "Cargá vacunas, medicación y visitas al vet — adiós a la libreta de papel."
+      },
+      "tracking": {
+        "title": "Seguimiento y recordatorios",
+        "subtitle": "Activá recordatorios para no olvidarte de paseos, comidas ni controles."
+      },
+      "social": {
+        "title": "Social y comunidad",
+        "subtitle": "Compartí momentos y conectá con otros dueños."
+      },
+      "training": {
+        "title": "Entrenamiento",
+        "subtitle": "Seguí rutinas de entrenamiento y registrá el progreso."
+      }
+    },
+    "tracking": {
+      "title": "Dejá de depender de la memoria",
+      "subtitle": "Elegí qué querés seguir de {{name}}. Te lo recordamos nosotros, así no depende todo de vos ni de un calendario de papel.",
+      "skipAll": "Saltear por ahora — lo configuro después",
+      "skipOne": "Saltear esto por ahora",
+      "time": "Hora",
+      "vet": {
+        "title": "Turnos con el vet",
+        "subtitle": "Tu próxima visita, con un aviso el día anterior",
+        "date": "Fecha",
+        "time": "Hora",
+        "clinic": "Veterinaria (opcional)",
+        "clinicPlaceholder": "ej. Veterinaria San Martín",
+        "reason": "Motivo (opcional)",
+        "reasonPlaceholder": "ej. Control anual",
+        "defaultTitle": "Visita al vet",
+        "dateRequired": "Elegí una fecha para el turno, o salteálo."
+      },
+      "checks": {
+        "title": "Controles de salud",
+        "subtitle": "Un vistazo rápido a ojos, orejas, piel y ánimo",
+        "howOften": "Cada cuánto",
+        "weekly": "Cada semana",
+        "monthly": "Cada mes"
+      },
+      "vaccines": {
+        "title": "Vacunas",
+        "subtitle": "Que no se pase ningún refuerzo",
+        "handoff": "Las vas a cargar en el próximo paso, con la libreta sanitaria de {{name}}."
+      },
+      "walks": {
+        "title": "Paseos",
+        "subtitle": "Un aviso a la hora del paseo",
+        "perDay": "Paseos por día",
+        "howOften": "Qué días",
+        "daily": "Todos los días",
+        "weekdays": "Días de semana",
+        "weekends": "Fines de semana"
+      },
+      "food": {
+        "title": "Comida",
+        "subtitle": "Avisos de comida, para que nadie le dé dos veces",
+        "meal": "Comida {{n}}",
+        "namePlaceholder": "ej. Desayuno",
+        "add": "Agregar una comida",
+        "remove": "Quitar esta comida"
+      }
+    },
+    "health": {
+      "title": "La salud de tu perro, toda en un lugar",
+      "intro": "¿Tenés la libreta sanitaria de {{name}}? Pasemos todo a digital para que no la pierdas más.",
+      "skipAll": "Saltear este paso — lo cargo después",
+      "clinic": {
+        "title": "Historia clínica rápida (opcional)",
+        "subtitle": "Enfermedades conocidas, alergias y medicación actual",
+        "conditions": "Enfermedades conocidas",
+        "conditionsPlaceholder": "ej. Displasia de cadera",
+        "allergies": "Alergias",
+        "allergiesPlaceholder": "ej. Pollo, polen",
+        "medications": "Medicación actual",
+        "medicationsPlaceholder": "ej. Apoquel",
+        "hint": "Separá varias con comas. Dejalo vacío para saltearlo.",
+        "skip": "Saltear esta parte"
+      },
+      "checklistTitle": "Vacunas y controles",
+      "checklistSubtitle": "Marcá lo que ya está hecho (con la fecha de la libreta) o lo que falta hacer. Salteá lo que no sepas.",
+      "tagLegal": "Obligatoria por ley",
+      "tagRecommended": "Recomendada por veterinarios",
+      "state": {
+        "skip": "Saltear",
+        "done": "Ya está hecho",
+        "todo": "Falta hacerlo"
+      },
+      "whenLabel": "¿Cuándo se hizo?",
+      "pickDate": "Elegí una fecha",
+      "todoHint": "Lo agregamos a Hoy para que lo agendes.",
+      "dateRequired": "Elegí la fecha de cada ítem marcado como \"Ya está hecho\".",
+      "puppyNote": "Los cachorros suelen necesitar varias dosis con algunas semanas de diferencia — confirmá el calendario exacto con tu veterinario.",
+      "items": {
+        "rabies": {
+          "title": "Vacuna antirrábica",
+          "detail": "Obligatoria por ley en Argentina (Ley 22.953) para perros de más de 3 meses. Refuerzo anual."
+        },
+        "core_combo": {
+          "title": "Vacuna quíntuple / séxtuple",
+          "detail": "Moquillo, hepatitis, parainfluenza, parvovirus y leptospirosis. Refuerzo anual en perros adultos."
+        },
+        "deworming": {
+          "title": "Desparasitación interna",
+          "detail": "Cada 3 meses en adultos (más seguido en cachorros — consultá a tu veterinario)."
+        },
+        "flea_tick": {
+          "title": "Desparasitación externa (pulgas y garrapatas)",
+          "detail": "Todos los meses."
+        },
+        "checkup": {
+          "title": "Chequeo general anual",
+          "detail": "Un control general con tu veterinario una vez por año."
+        }
+      }
+    },
+    "recap": {
+      "title": "¡{{name}} ya está list@!",
+      "zeroTitle": "¡{{name}} ya está list@!",
+      "zeroBody": "Podés agregar recordatorios y registros de salud cuando quieras desde Salud y Más → Recordatorios y rutinas.",
+      "remindersCount_one": "{{count}} recordatorio configurado",
+      "remindersCount_other": "{{count}} recordatorios configurados",
+      "done_one": "{{count}} registro cargado como ya hecho",
+      "done_other": "{{count}} registros cargados como ya hechos",
+      "awaiting_one": "{{count}} pendiente esperándote en Hoy",
+      "awaiting_other": "{{count}} pendientes esperándote en Hoy",
+      "history_one": "{{count}} dato agregado a la Historia clínica",
+      "history_other": "{{count}} datos agregados a la Historia clínica",
+      "unverified": "Todo lo que cargaste quedó guardado. Lo encontrás en Salud y en Más → Recordatorios y rutinas.",
+      "someFailed": "Algunos ítems no se pudieron guardar. Podés agregarlos cuando quieras desde Salud.",
+      "seeReminders": "Ver los recordatorios de {{name}}",
+      "goToApp": "Ir a la app",
+      "category": {
+        "food": "Comidas",
+        "walks": "Paseos",
+        "checks": "Controles de salud",
+        "vaccines": "Vacunas",
+        "preventives": "Desparasitación interna y externa",
+        "vet": "Turno con el vet"
+      }
+    }
   }
 }
