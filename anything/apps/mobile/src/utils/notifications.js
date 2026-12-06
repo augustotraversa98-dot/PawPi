@@ -14,17 +14,31 @@ import { largestSameText, selectRepeatingCopies } from "./repeatingNotifications
 
 // Configure notification behavior
 /**
- * Every notification PawPi schedules on the phone respects Do Not Disturb / Focus.
+ * Do Not Disturb / Focus policy for notifications PawPi schedules on the phone.
  *
- * iOS: "active" is the normal level: sound + banner, but a Focus or Do Not Disturb silences it unless the
- * owner allowed PawPi in that Focus. We never ask for "timeSensitive" or "critical" on a routine reminder
- * (meals, walks, meds, grooming…), even though the app carries the time-sensitive entitlement for the
- * emergency lost-pet push (api/utils/emergencyPush.js). Pinned explicitly so the iOS default can't drift
- * and so the per-reminder "time-sensitive" switch (which drives the in-app countdown, not the OS) can never
- * start breaking through a Focus by accident.
- * Android: the "default" channel never sets bypassDnd, so the phone's DND rules apply.
+ * Everything respects DND by default: iOS level "active" (sound + banner, silenced by a Focus unless the
+ * owner allowed PawPi in it) on the Android "default" channel (never bypasses DND). Engagement nudges and
+ * the daily return reminder are always this.
+ *
+ * A reminder the OWNER marked urgent (the per-reminder "time-sensitive" switch) is the one exception: iOS
+ * level "timeSensitive" (the app has the entitlement; iOS lets it through a Focus unless the owner turned
+ * Time Sensitive off for PawPi) on the Android "urgent_reminders" channel. Android only lets a channel
+ * override DND once the owner allows it in the phone's settings, so bypassDnd there is a request, not a
+ * guarantee. Same idea as the lost-pet emergency push (api/utils/emergencyPush.js).
  */
 export const REMINDER_INTERRUPTION_LEVEL = "active";
+export const URGENT_INTERRUPTION_LEVEL = "timeSensitive";
+export const DEFAULT_CHANNEL_ID = "default";
+export const URGENT_CHANNEL_ID = "urgent_reminders";
+
+/** Pure: the iOS interruption level + Android channel for one reminder. Only an explicit `true` is urgent. */
+export function reminderDeliveryFor(reminder) {
+  const urgent = reminder?.timeSensitive === true;
+  return {
+    interruptionLevel: urgent ? URGENT_INTERRUPTION_LEVEL : REMINDER_INTERRUPTION_LEVEL,
+    channelId: urgent ? URGENT_CHANNEL_ID : DEFAULT_CHANNEL_ID,
+  };
+}
 
 Notifications.setNotificationHandler({
   handleNotification: async () => ({
@@ -71,6 +85,14 @@ export async function initNotifications() {
           sound: "default",
           // Never break through the phone's Do Not Disturb for a routine reminder.
           bypassDnd: false,
+        });
+        // Reminders the owner marked urgent. Android honours bypassDnd only once the owner allows
+        // "Override Do Not Disturb" for this channel in the phone's settings.
+        await Notifications.setNotificationChannelAsync(URGENT_CHANNEL_ID, {
+          name: translate("permissionAlerts.urgentRemindersChannel", "Urgent reminders"),
+          importance: Notifications.AndroidImportance.MAX,
+          sound: "default",
+          bypassDnd: true,
         });
       }
       // Ask once (the explainer Alert lives in requestNotificationPermissions,
@@ -352,6 +374,7 @@ export async function scheduleReminderNotification(reminder, reminderTiming) {
     // each launch stacked a duplicate set and the earlier ids were lost (so pause/delete/complete
     // could not cancel them). Re-scheduling the same id now REPLACES the pending request, and any
     // code can cancel by `reminder.id` after a restart.
+    const delivery = reminderDeliveryFor(reminder);
     const notificationId = await Notifications.scheduleNotificationAsync({
       ...(reminder.id ? { identifier: String(reminder.id) } : {}),
       content: {
@@ -369,8 +392,8 @@ export async function scheduleReminderNotification(reminder, reminderTiming) {
         priority: reminder.timeSensitive
           ? Notifications.AndroidNotificationPriority.HIGH
           : Notifications.AndroidNotificationPriority.DEFAULT,
-        // iOS: respect Focus / Do Not Disturb (see REMINDER_INTERRUPTION_LEVEL).
-        interruptionLevel: REMINDER_INTERRUPTION_LEVEL,
+        // iOS: respect Focus / DND unless the owner marked this reminder urgent (see reminderDeliveryFor).
+        interruptionLevel: delivery.interruptionLevel,
         categoryIdentifier: reminder.type,
       },
       // SDK 54 (expo-notifications 0.32) rejects a bare Date — the trigger must
@@ -379,7 +402,7 @@ export async function scheduleReminderNotification(reminder, reminderTiming) {
       trigger: {
         type: Notifications.SchedulableTriggerInputTypes.DATE,
         date: triggerTime,
-        channelId: "default",
+        channelId: delivery.channelId,
       },
     });
 

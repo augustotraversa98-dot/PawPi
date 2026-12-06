@@ -39,7 +39,7 @@ const DEFAULT_MEALS = {
       frequency: ROUTINE_FREQUENCY.DAILY,
       days: [],
       reminderEnabled: true,
-      timeSensitive: true,
+      timeSensitive: false,
       notes: "",
     },
   ],
@@ -50,7 +50,7 @@ const DEFAULT_MEALS = {
       frequency: ROUTINE_FREQUENCY.DAILY,
       days: [],
       reminderEnabled: true,
-      timeSensitive: true,
+      timeSensitive: false,
       notes: "",
     },
     {
@@ -59,7 +59,7 @@ const DEFAULT_MEALS = {
       frequency: ROUTINE_FREQUENCY.DAILY,
       days: [],
       reminderEnabled: true,
-      timeSensitive: true,
+      timeSensitive: false,
       notes: "",
     },
   ],
@@ -70,7 +70,7 @@ const DEFAULT_MEALS = {
       frequency: ROUTINE_FREQUENCY.DAILY,
       days: [],
       reminderEnabled: true,
-      timeSensitive: true,
+      timeSensitive: false,
       notes: "",
     },
     {
@@ -79,7 +79,7 @@ const DEFAULT_MEALS = {
       frequency: ROUTINE_FREQUENCY.DAILY,
       days: [],
       reminderEnabled: true,
-      timeSensitive: true,
+      timeSensitive: false,
       notes: "",
     },
     {
@@ -88,7 +88,7 @@ const DEFAULT_MEALS = {
       frequency: ROUTINE_FREQUENCY.DAILY,
       days: [],
       reminderEnabled: true,
-      timeSensitive: true,
+      timeSensitive: false,
       notes: "",
     },
   ],
@@ -141,7 +141,7 @@ export default function FeedingRoutineModal({
           reminderEnabled:
             meal.reminderEnabled ?? editingRoutine.notificationEnabled ?? true,
           timeSensitive:
-            meal.timeSensitive ?? editingRoutine.timeSensitive ?? true,
+            meal.timeSensitive ?? editingRoutine.timeSensitive ?? false,
           notes: meal.notes || "",
         }),
       );
@@ -180,7 +180,7 @@ export default function FeedingRoutineModal({
       frequency: ROUTINE_FREQUENCY.DAILY,
       days: [],
       reminderEnabled: true,
-      timeSensitive: true,
+      timeSensitive: false,
       notes: "",
     };
     setMeals([...meals, newMeal]);
