@@ -13,6 +13,19 @@ import { formatScheduledTime } from "./scheduledTimeFormat";
 import { largestSameText, selectRepeatingCopies } from "./repeatingNotifications";
 
 // Configure notification behavior
+/**
+ * Every notification PawPi schedules on the phone respects Do Not Disturb / Focus.
+ *
+ * iOS: "active" is the normal level: sound + banner, but a Focus or Do Not Disturb silences it unless the
+ * owner allowed PawPi in that Focus. We never ask for "timeSensitive" or "critical" on a routine reminder
+ * (meals, walks, meds, grooming…), even though the app carries the time-sensitive entitlement for the
+ * emergency lost-pet push (api/utils/emergencyPush.js). Pinned explicitly so the iOS default can't drift
+ * and so the per-reminder "time-sensitive" switch (which drives the in-app countdown, not the OS) can never
+ * start breaking through a Focus by accident.
+ * Android: the "default" channel never sets bypassDnd, so the phone's DND rules apply.
+ */
+export const REMINDER_INTERRUPTION_LEVEL = "active";
+
 Notifications.setNotificationHandler({
   handleNotification: async () => ({
     shouldShowAlert: true,
@@ -56,6 +69,8 @@ export async function initNotifications() {
           name: translate("permissionAlerts.remindersChannel", "Reminders"),
           importance: Notifications.AndroidImportance.HIGH,
           sound: "default",
+          // Never break through the phone's Do Not Disturb for a routine reminder.
+          bypassDnd: false,
         });
       }
       // Ask once (the explainer Alert lives in requestNotificationPermissions,
@@ -354,6 +369,8 @@ export async function scheduleReminderNotification(reminder, reminderTiming) {
         priority: reminder.timeSensitive
           ? Notifications.AndroidNotificationPriority.HIGH
           : Notifications.AndroidNotificationPriority.DEFAULT,
+        // iOS: respect Focus / Do Not Disturb (see REMINDER_INTERRUPTION_LEVEL).
+        interruptionLevel: REMINDER_INTERRUPTION_LEVEL,
         categoryIdentifier: reminder.type,
       },
       // SDK 54 (expo-notifications 0.32) rejects a bare Date — the trigger must
@@ -646,6 +663,7 @@ async function doEnsureDailyReturnReminder(body) {
         title: "PawPi",
         body: resolvedBody,
         sound: true,
+        interruptionLevel: REMINDER_INTERRUPTION_LEVEL,
         data: DAILY_RETURN_DATA,
       },
       // Repeats every day at the given local time. Typed trigger (SDK 54); channelId routes
