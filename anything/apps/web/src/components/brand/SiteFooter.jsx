@@ -3,6 +3,7 @@ import AppStoreButton from "@/components/brand/AppStoreButton";
 import BrandLockup from "@/components/brand/BrandLockup";
 import { BRAND, FONT_SANS, PAGE_MAX_WIDTH, SUPPORT_EMAIL } from "@/lib/brand/tokens";
 import { SECTION_IDS } from "@/lib/home/copy";
+import { LANDING_GROUPS, landingsInGroup } from "@/lib/landings/pages";
 import { useLang } from "@/lib/legal/useLang";
 
 const LABELS = {
@@ -95,8 +96,9 @@ function Column({ id, title, items }) {
   );
 }
 
-// Shared footer for the public pages: brand + download button, homepage anchors, business entry points,
-// legal & help; then the copyright and Apple credit lines. Every link keeps the language.
+// Shared footer for the public pages: every use-case landing page (for dog owners, for businesses) as plain
+// links, so crawlers reach them without the header menu; then brand + download button, homepage anchors,
+// business entry points, legal & help; then the copyright and Apple credit lines. Every link keeps the language.
 export default function SiteFooter() {
   const { lang } = useLang();
   const t = LABELS[lang];
@@ -120,6 +122,16 @@ export default function SiteFooter() {
       }}
     >
       <div style={{ maxWidth: PAGE_MAX_WIDTH, margin: "0 auto", padding: "40px 20px 32px" }}>
+        <div style={{ ...pairGrid, marginBottom: 32 }}>
+          {["owners", "business"].map((group) => (
+            <Column
+              key={group}
+              id={`footer-landings-${group}`}
+              title={LANDING_GROUPS[group][lang]}
+              items={landingsInGroup(group).map((p) => page(p.path, p[lang].menu))}
+            />
+          ))}
+        </div>
         <div style={pairGrid}>
           <div style={columnGrid}>
             <div

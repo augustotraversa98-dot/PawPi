@@ -141,10 +141,13 @@ describe("/ homepage (session-aware, WEB1 PR2)", () => {
     );
   });
 
-  it("loading: renders nothing (no flash) and does not redirect yet", () => {
+  it("loading: renders the page (server-rendered for crawlers) but keeps the business links invisible", () => {
     mockSession = { user: null, loading: true };
-    const { container } = renderPage();
-    expect(container).toBeEmptyDOMElement();
+    renderPage();
+    expect(screen.getByRole("heading", { level: 1 }).textContent).toContain("Tu perro.");
+    // Neither "Ingreso negocios" nor "Mi panel de negocio" is exposed until the session is known.
+    expect(within(screen.getByRole("banner")).queryByRole("link", { name: /negocio/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: /Iniciá sesión|Ir a tu panel/ })).not.toBeInTheDocument();
     expect(navigateSpy).not.toHaveBeenCalled();
   });
 });

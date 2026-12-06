@@ -2,14 +2,16 @@ import AppStoreButton from "@/components/brand/AppStoreButton";
 import BrandLockup from "@/components/brand/BrandLockup";
 import BusinessLoginButton from "@/components/brand/BusinessLoginButton";
 import LangToggle from "@/components/brand/LangToggle";
+import SiteMenu from "@/components/brand/SiteMenu";
 import { BRAND, PAGE_MAX_WIDTH } from "@/lib/brand/tokens";
 import { useLang } from "@/lib/legal/useLang";
 
 const HOME_LABELS = { es: "PawPi — inicio", en: "PawPi — home" };
 
 // Shared top bar for the public pages: brand lockup (→ home) on the left; the business login (or panel, when
-// signedIn), the download button (hidden on phones, see .pp-header-cta in global.css) and the
-// ES/EN toggle on the right. Cream background, hairline bottom border.
+// signedIn; hidden while the session is unknown), the download button (hidden on phones, see .pp-header-cta in
+// global.css), the ES/EN toggle (moved into the menu on phones, see .pp-header-lang) and the site menu on the
+// right. Cream background, hairline bottom border.
 export default function SiteHeader({ showLangToggle = true, signedIn = false }) {
   const { lang } = useLang();
   const search = lang === "en" ? "?lang=en" : "";
@@ -45,7 +47,12 @@ export default function SiteHeader({ showLangToggle = true, signedIn = false }) 
           <span className="pp-header-cta">
             <AppStoreButton />
           </span>
-          {showLangToggle ? <LangToggle /> : null}
+          {showLangToggle ? (
+            <span className="pp-header-lang">
+              <LangToggle />
+            </span>
+          ) : null}
+          <SiteMenu />
         </div>
       </div>
     </header>

@@ -38,7 +38,7 @@ import '../__create/design-mode';
 // @ts-expect-error -- plain JS component, no type declarations
 import PublicHead from '@/components/brand/PublicHead';
 // @ts-expect-error -- plain JS module, no type declarations
-import { documentLang } from '@/lib/home/meta';
+import { documentLang, isPublicPath } from '@/lib/home/meta';
 // @ts-expect-error -- plain JS module, no type declarations
 import { NonceContext } from '@/lib/csp/NonceContext';
 // @ts-expect-error -- plain JS module, no type declarations
@@ -459,7 +459,13 @@ export function Layout({ children }: { children: ReactNode }) {
         {LoadFontsSSR ? <LoadFontsSSR /> : null}
       </head>
       <body>
-        <ClientOnly loader={() => children} />
+        {/* The public marketing, legal and landing pages render on the server too, so search engines and AI
+            agents that never run scripts read their text. Every other screen stays client-only. */}
+        {isPublicPath(pathname) ? (
+          <ErrorBoundaryWrapper>{children}</ErrorBoundaryWrapper>
+        ) : (
+          <ClientOnly loader={() => children} />
+        )}
         <Toaster position={isMobile ? 'top-center' : 'bottom-right'} />
         <ScrollRestoration nonce={nonce} />
         <Scripts nonce={nonce} />

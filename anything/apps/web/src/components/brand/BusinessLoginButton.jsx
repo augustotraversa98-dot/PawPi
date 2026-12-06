@@ -10,8 +10,10 @@ const LABELS = {
 };
 
 // The header's way in for businesses: sign-in when signed out, the panel when signed in. Outlined, so the coral
-// download button stays the main call to action.
+// download button stays the main call to action. signedIn null means the session is still loading (a
+// server-rendered page): the button keeps its place but stays invisible, so neither label flashes.
 export default function BusinessLoginButton({ signedIn = false }) {
+  const unknown = signedIn === null;
   const { lang } = useLang();
   const search = lang === "en" ? "?lang=en" : "";
   const label = LABELS[lang][signedIn ? "panel" : "signin"];
@@ -21,7 +23,10 @@ export default function BusinessLoginButton({ signedIn = false }) {
       to={{ pathname: signedIn ? "/provider" : "/account/signin", search }}
       className="pp-focus"
       aria-label={label.long}
+      aria-hidden={unknown || undefined}
+      tabIndex={unknown ? -1 : undefined}
       style={{
+        visibility: unknown ? "hidden" : "visible",
         display: "inline-block",
         border: `1.5px solid ${BRAND.brown}`,
         color: BRAND.brown,
