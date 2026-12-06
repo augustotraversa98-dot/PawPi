@@ -1,6 +1,7 @@
 import { getToken as authGetToken, encode as authEncode } from '@auth/core/jwt';
 import { isValidAuthUserId } from './authUserId.js';
 import { SESSION_EXPIRED_CODE } from './sessionExpiredCode.js';
+import { bearerFirstRequest, hasBearerToken } from './bearerFirst.js';
 
 // Session JWT lifetime + rolling refresh, and the per-request session guard that enforces both.
 //
@@ -45,10 +46,7 @@ export function resolveJwtLifetimes(env = process.env) {
   return { maxAge, refreshAfter };
 }
 
-const hasBearer = (headers) => {
-  const value = headers?.get?.('authorization') ?? '';
-  return value.split(' ')[0] === 'Bearer' && value.split(' ')[1]?.length > 0;
-};
+const hasBearer = hasBearerToken;
 
 const isSecureRequest = (c, env) =>
   Boolean(env.AUTH_URL?.startsWith('https') || c.req.header('x-forwarded-proto') === 'https');
@@ -92,9 +90,10 @@ export function sessionGuard({
     let sub;
     let iat;
     try {
-      // Read the token exactly as the per-route auth() shim does (Bearer header OR cookie),
-      // so a mobile Bearer ghost token can't slip past a guard that reads a different source.
-      payload = await getToken({ req: c.req.raw, secret: env.AUTH_SECRET, secureCookie });
+      // Read the token exactly as the per-route auth() shim does (the Bearer header when there is one,
+      // otherwise the cookie: bearerFirst.js), so a mobile Bearer ghost token can't slip past a guard that
+      // reads a different source, and a leftover cookie can never be refreshed into the app's token.
+      payload = await getToken({ req: bearerFirstRequest(c.req.raw), secret: env.AUTH_SECRET, secureCookie });
       sub = payload?.sub ?? undefined;
       iat = typeof payload?.iat === 'number' ? payload.iat : undefined;
     } catch {

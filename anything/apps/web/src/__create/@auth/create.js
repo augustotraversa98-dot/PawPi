@@ -1,6 +1,7 @@
 import { getToken } from '@auth/core/jwt';
 import { getContext } from 'hono/context-storage';
 import { isValidAuthUserId } from '../../app/api/utils/authUserId.js';
+import { bearerFirstRequest } from '../../app/api/utils/bearerFirst.js';
 
 export default function CreateAuth() {
 	const auth = async () => {
@@ -9,8 +10,9 @@ export default function CreateAuth() {
 		// was worse: AUTH_URL unset made secureCookie always false, so this shim
 		// (used by every server-side auth() check) never found the real session
 		// cookie on the live https deploy.
+		// A Bearer token wins over a leftover session cookie (see bearerFirst.js).
 		const token = await getToken({
-			req: c.req.raw,
+			req: bearerFirstRequest(c.req.raw),
 			secret: process.env.AUTH_SECRET,
 			secureCookie:
 				process.env.AUTH_URL?.startsWith('https') || c.req.header('x-forwarded-proto') === 'https',
