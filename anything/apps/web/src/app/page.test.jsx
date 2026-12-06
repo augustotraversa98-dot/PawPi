@@ -117,6 +117,30 @@ describe("/ homepage (session-aware, WEB1 PR2)", () => {
     expect(screen.queryByRole("link", { name: "Ir a tu panel de negocio" })).not.toBeInTheDocument();
   });
 
+  it("logged out: the header carries a business login button (ES + EN)", () => {
+    renderPage();
+    const header = within(screen.getByRole("banner"));
+    expect(header.getByRole("link", { name: "Ingreso negocios" })).toHaveAttribute("href", "/account/signin");
+    fireEvent.click(screen.getByRole("button", { name: "EN" }));
+    expect(within(screen.getByRole("banner")).getByRole("link", { name: "Business login" })).toHaveAttribute(
+      "href",
+      "/account/signin?lang=en",
+    );
+  });
+
+  it("logged in: the header button goes to the business panel instead (ES + EN)", () => {
+    mockSession = { user: { id: "u1" }, loading: false };
+    renderPage();
+    const header = within(screen.getByRole("banner"));
+    expect(header.getByRole("link", { name: "Mi panel de negocio" })).toHaveAttribute("href", "/provider");
+    expect(header.queryByRole("link", { name: "Ingreso negocios" })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "EN" }));
+    expect(within(screen.getByRole("banner")).getByRole("link", { name: "My business panel" })).toHaveAttribute(
+      "href",
+      "/provider?lang=en",
+    );
+  });
+
   it("loading: renders nothing (no flash) and does not redirect yet", () => {
     mockSession = { user: null, loading: true };
     const { container } = renderPage();

@@ -108,7 +108,7 @@ export default function HomePage({ signedIn = false }) {
         flexDirection: "column",
       }}
     >
-      <SiteHeader />
+      <SiteHeader signedIn={signedIn} />
 
       <main style={{ flex: 1, width: "100%" }}>
         {/* Hero: words + badge beside a device; stacked on narrow screens. */}

@@ -62,7 +62,21 @@
 .pp-header-cta {
   display: none;
 }
-@media (min-width: 360px) {
+/* Business login label: short on phones, long from 560px (BusinessLoginButton). */
+.pp-biz-long {
+  display: none;
+}
+@media (min-width: 560px) {
+  .pp-biz-long {
+    display: inline;
+  }
+  .pp-biz-short {
+    display: none;
+  }
+}
+/* From 480px: below that the header holds the lockup, the business login and the ES/EN toggle, and the
+   download stays one scroll away in the hero badge. */
+@media (min-width: 480px) {
   .pp-header-cta {
     display: inline-flex;
   }
