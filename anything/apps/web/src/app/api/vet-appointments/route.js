@@ -60,6 +60,7 @@ async function GET(request) {
         staff_user_id,
         booking_status,
         source,
+        capability,
         created_at,
         updated_at
       FROM vet_appointments

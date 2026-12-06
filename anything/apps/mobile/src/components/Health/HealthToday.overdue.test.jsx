@@ -11,7 +11,8 @@
 // not the card internals.
 
 import React from "react";
-import { render } from "@testing-library/react-native";
+import { render, fireEvent } from "@testing-library/react-native";
+import { Alert } from "react-native";
 
 jest.mock("react-i18next", () => require("@/i18n/testMock").makeReactI18nextMock());
 jest.mock("@/components/Health/CareRingCard", () => ({ CareRingCard: () => null }));
@@ -19,7 +20,14 @@ jest.mock("@/components/Health/PackStreaksCard", () => ({ PackStreaksCard: () =>
 jest.mock("@/components/Health/LeaderboardCard", () => ({ LeaderboardCard: () => null }));
 jest.mock("@/components/Health/ActivityInsightCard", () => ({ ActivityInsightCard: () => null }));
 jest.mock("@/components/Health/VetSummaryReadinessCard", () => ({ VetSummaryReadinessCard: () => null }));
-jest.mock("expo-router", () => ({ useRouter: () => ({ push: jest.fn() }) }));
+jest.mock("expo-router", () => ({
+  useRouter: () => ({ push: mockPush }),
+  router: { setParams: jest.fn() },
+  useLocalSearchParams: () => mockSearchParams,
+}));
+let mockSearchParams = {};
+const mockPush = jest.fn();
+const mockDetailProps = { current: null };
 jest.mock("lucide-react-native", () =>
   new Proxy({}, { get: () => () => null }),
 );
@@ -27,7 +35,8 @@ jest.mock("@tanstack/react-query", () => ({
   useQueryClient: () => ({ invalidateQueries: jest.fn() }),
 }));
 jest.mock("@/hooks/usePetProfile", () => ({
-  useCurrentPet: () => ({ data: { id: 2, name: "Carly" } }),
+  useCurrentPet: () => ({ data: { id: 2, name: "Carly" }, setCurrentPet: jest.fn() }),
+  usePetProfile: () => ({ data: [{ id: 2, name: "Carly" }] }),
 }));
 jest.mock("@/hooks/useVetAppointmentReminders", () => ({
   useVetAppointmentReminders: () => ({ data: [] }),
@@ -61,6 +70,13 @@ jest.mock("./FeedingCountdownCard", () => ({
 jest.mock("./WalkActivity/WalkCountdownCard", () => ({
   __esModule: true,
   default: () => null,
+}));
+jest.mock("./VetAppointmentDetailModal", () => ({
+  __esModule: true,
+  default: (props) => {
+    mockDetailProps.current = props;
+    return null;
+  },
 }));
 jest.mock("./VetAppointmentCountdownCard", () => ({
   __esModule: true,
@@ -141,5 +157,73 @@ describe("HealthToday — Overdue section render contract", () => {
     mockToday.overdue = [];
     const { queryByText } = render(<HealthToday />);
     expect(queryByText(/Overdue/)).toBeNull();
+  });
+});
+
+// TestFlight 1.0.7: a med push opened Today but the dose sat collapsed under Overdue with nothing ready to log.
+describe("HealthToday — opening one reminder from a push (?reminderId=)", () => {
+  afterEach(() => {
+    mockToday.overdue = [];
+    mockSearchParams = {};
+    jest.restoreAllMocks();
+  });
+
+  it("expands Overdue and opens that dose's log choice", () => {
+    const alert = jest.spyOn(Alert, "alert").mockImplementation(() => {});
+    mockToday.overdue = Array.from({ length: 6 }, (_, i) => overdueItem(i)); // long → collapsed by default
+    const target = mockToday.overdue[3];
+    mockSearchParams = { section: "today", reminderId: target.id, petId: "2" };
+    const { getByText } = render(<HealthToday />);
+    getByText(target.title); // expanded although the list is long
+    expect(alert).toHaveBeenCalledTimes(1);
+    expect(alert.mock.calls[0][0]).toBe(target.title);
+  });
+
+  it("does nothing for an id that is not listed (already logged)", () => {
+    const alert = jest.spyOn(Alert, "alert").mockImplementation(() => {});
+    mockToday.overdue = [overdueItem(0)];
+    mockSearchParams = { section: "today", reminderId: "reminder_gone" };
+    render(<HealthToday />);
+    expect(alert).not.toHaveBeenCalled();
+  });
+});
+
+// TestFlight 1.0.7: "Ver turno" on a July consult in Vencidos said "marked as completed" and changed nothing.
+describe("HealthToday — Overdue vet appointment opens the appointment", () => {
+  const apt = (capability, iso) => ({
+    id: "vet_apt_9",
+    vetAppointmentId: 9,
+    petId: "2",
+    type: "vet_appointment",
+    title: "Video consult",
+    scheduledAt: iso,
+    nextTriggerAt: iso,
+    appointmentDateTime: iso,
+    appointmentData: { id: 9, capability, status: "scheduled", title: "Video consult" },
+  });
+
+  afterEach(() => {
+    mockToday.overdue = [];
+    mockDetailProps.current = null;
+    mockPush.mockClear();
+    jest.restoreAllMocks();
+  });
+
+  it("a past consult opens its summary, never a fake 'completed' alert", () => {
+    const alert = jest.spyOn(Alert, "alert").mockImplementation(() => {});
+    mockToday.overdue = [apt("telehealth", "2026-07-22T10:00:00.000Z")];
+    const { getByText } = render(<HealthToday />);
+    fireEvent.press(getByText("View appointment"));
+    expect(alert).not.toHaveBeenCalled();
+    expect(mockPush).not.toHaveBeenCalled();
+    expect(mockDetailProps.current.visible).toBe(true);
+    expect(mockDetailProps.current.appointment.id).toBe(9);
+  });
+
+  it("a consult that is about to start opens Telehealth (Join)", () => {
+    mockToday.overdue = [apt("telehealth", new Date(Date.now() - 10 * 60 * 1000).toISOString())];
+    const { getByText } = render(<HealthToday />);
+    fireEvent.press(getByText("View appointment"));
+    expect(mockPush).toHaveBeenCalledWith("/service/telehealth");
   });
 });

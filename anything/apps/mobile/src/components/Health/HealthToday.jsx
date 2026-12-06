@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback } from "react";
+import React, { useState, useEffect, useCallback, useRef } from "react";
 import { View, Text, TouchableOpacity, Alert } from "react-native";
 import { formatLocalDate } from "@/utils/localeDateTime";
 import { useTranslation } from "react-i18next";
@@ -32,10 +32,11 @@ import {
   X,
 } from "lucide-react-native";
 import { useGuardedRouter } from "@/hooks/useGuardedRouter";
+import { useLocalSearchParams } from "expo-router";
 import { useQueryClient } from "@tanstack/react-query";
 import useRemindersStore from "@/store/remindersStore";
 import useRoutinesStore from "@/store/routinesStore";
-import { useCurrentPet } from "@/hooks/usePetProfile";
+import { useCurrentPet, usePetProfile } from "@/hooks/usePetProfile";
 import {
   getTimeDisplay,
   REMINDER_TYPE_CONFIG,
@@ -46,6 +47,7 @@ import HeadsUpReminderCard from "./Reminders/HeadsUpReminderCard";
 import FeedingCountdownCard from "./FeedingCountdownCard";
 import WalkCountdownCard from "./WalkActivity/WalkCountdownCard";
 import VetAppointmentCountdownCard from "./VetAppointmentCountdownCard";
+import VetAppointmentDetailModal from "./VetAppointmentDetailModal";
 import SnoozeModal from "./Reminders/SnoozeModal";
 import PhotoCheckCaptureModal from "./PhotoCheck/PhotoCheckCaptureModal";
 import MedicalCareIssueModal from "./Reminders/MedicalCareIssueModal";
@@ -61,6 +63,11 @@ import {
   buildMedicalCareLogPayload,
   buildQuickFoodLogPayload,
 } from "@/utils/reminderLogFlow";
+import {
+  findFocusReminder,
+  opensOnFocus,
+  vetAppointmentOpenTarget,
+} from "@/utils/reminderFocus";
 
 // When Overdue holds more than this many items it defaults to collapsed so it
 // doesn't push "Due Soon"/"Next Up" off-screen; the user can still expand it.
@@ -70,7 +77,13 @@ export default function HealthToday() {
   const { t } = useTranslation();
   const router = useGuardedRouter();
   const queryClient = useQueryClient();
-  const { data: currentPet } = useCurrentPet();
+  const { data: currentPet, setCurrentPet } = useCurrentPet();
+  const { data: pets } = usePetProfile();
+  // A reminder push / bell row opens Today on ONE reminder: `?reminderId=…&petId=…` (utils/notificationDeepLink).
+  const params = useLocalSearchParams();
+  const focusReminderId = typeof params?.reminderId === "string" ? params.reminderId : null;
+  const focusPetId = typeof params?.petId === "string" ? params.petId : null;
+  const handledFocusRef = useRef(null);
   // (AUDIT A-17) Subscribe with per-field selectors instead of the whole store,
   // so this screen only re-renders when the data it actually reads (reminders /
   // snoozes) changes — not on every unrelated store commit (e.g. the N commits
@@ -154,6 +167,8 @@ export default function HealthToday() {
   // One config-driven modal handles every wellness check type.
   const [wellnessReminder, setWellnessReminder] = useState(null);
   const [feedingIssueReminder, setFeedingIssueReminder] = useState(null);
+  // The appointment whose summary sheet is open ("Ver turno" on an Overdue vet appointment).
+  const [detailAppointment, setDetailAppointment] = useState(null);
 
   // (AUDIT A-17) The per-minute setRefreshKey that used to remount EVERY countdown
   // card each minute (via key={id-refreshKey}) is gone: each countdown card already
@@ -213,10 +228,15 @@ export default function HealthToday() {
     const route = routeReminderLog(reminder, extra);
 
     switch (route.flow) {
+      // "Ver turno": OPEN the appointment. A video consult that is upcoming or running opens Telehealth (its Join
+      // button); anything else opens the appointment's summary, where it can be completed, edited or removed. It used
+      // to show a "marked as completed" alert and change nothing (TestFlight 1.0.7: a July consult in Vencidos).
       case LOG_FLOWS.VET_APPOINTMENT:
-        // Vet appointment completion is handled in VetAppointmentDetailModal
-        // Just acknowledge here
-        Alert.alert(`✅ ${t("health.todayView.alertDoneTitle")}`, t("health.todayView.alertVetCompleted"));
+        if (vetAppointmentOpenTarget(reminder, Date.now()) === "telehealth") {
+          router.push("/service/telehealth");
+        } else if (reminder.appointmentData) {
+          setDetailAppointment(reminder.appointmentData);
+        }
         return;
 
       case LOG_FLOWS.PHOTO_CAPTURE:
@@ -331,6 +351,11 @@ export default function HealthToday() {
   const handleFeedingLogged = (reminder) => {
     completeReminder(reminder.id);
     invalidateResolution([]);
+  };
+
+  // The appointment sheet completed or deleted it: read the list again (the sheet already confirmed it).
+  const handleVetAppointmentChanged = () => {
+    invalidateResolution(["vet-appointment-reminders"]);
   };
 
   const handleSomethingOff = (reminder) => {
@@ -450,6 +475,33 @@ export default function HealthToday() {
     setSelectedReminder(null);
   };
 
+  // Open the reminder a push / bell row pointed at (once per id): switch to its dog first, expand Overdue when it lives
+  // there, then open its log flow when that flow only asks (a choice, a sheet, a camera); a flow that would save at
+  // once is left to the card's own button. Until the dog and its lists have loaded this simply waits for the next
+  // render; an id that never shows up (already logged, or the routine is gone) leaves Today as it is.
+  useEffect(() => {
+    if (!focusReminderId || handledFocusRef.current === focusReminderId) return;
+    if (focusPetId && activePetId !== focusPetId) {
+      const pet = (pets || []).find((p) => String(p.id) === focusPetId);
+      if (pet) {
+        setCurrentPet(pet.id);
+        return;
+      }
+      if (!pets) return; // the dog list is still loading
+    }
+    const target = findFocusReminder(
+      focusReminderId,
+      overdueReminders,
+      allReminders,
+      headsUpReminders,
+    );
+    if (!target) return;
+    handledFocusRef.current = focusReminderId;
+    if (overdueIds.has(target.id)) setOverdueExpanded(true);
+    if (opensOnFocus(routeReminderLog(target).flow)) handleComplete(target);
+    // handleComplete is recreated every render, so it is left out of the deps; the id ref guards re-runs.
+  }, [focusReminderId, focusPetId, activePetId, pets, overdueReminders, allReminders, headsUpReminders]);
+
   // Get action icon and label for reminder type
   const getReminderAction = (reminder) => {
     const type = reminder.type;
@@ -504,7 +556,7 @@ export default function HealthToday() {
         <VetAppointmentCountdownCard
           key={reminder.id}
           reminder={reminder}
-          onComplete={handleComplete}
+          onComplete={handleVetAppointmentChanged}
           onSnooze={handleSnooze}
         />
       );
@@ -1108,6 +1160,14 @@ export default function HealthToday() {
           if (feedingIssueReminder) handleFeedingLogged(feedingIssueReminder);
           setFeedingIssueReminder(null);
         }}
+      />
+
+      {/* Appointment summary ("Ver turno" on an Overdue vet appointment) */}
+      <VetAppointmentDetailModal
+        visible={!!detailAppointment}
+        appointment={detailAppointment}
+        onClose={() => setDetailAppointment(null)}
+        onComplete={handleVetAppointmentChanged}
       />
     </RefreshableScrollView>
   );

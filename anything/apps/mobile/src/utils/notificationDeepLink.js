@@ -17,6 +17,7 @@ import { router } from "expo-router";
 import { ROUTINE_TYPES } from "@/data/routinesData";
 import { refreshSharing } from "@/utils/sharingRefresh";
 import { queryClient as appQueryClient } from "@/utils/queryClient";
+import { recordReminderPush } from "@/utils/reminderBell";
 
 const HEALTH_ROUTE = "/(tabs)/health";
 const INBOX_ROUTE = "/notifications";
@@ -94,8 +95,16 @@ export function reminderTapRoute(notification) {
   const type = notification?.type;
   // A video consult reminder (utils/telehealthReminders): the consult and its Join button live on Telehealth.
   if (type === "telehealth") return { pathname: "/service/telehealth" };
-  const section = VET_RECORD_TYPES.has(type) ? "vet-record" : "today";
-  return { pathname: HEALTH_ROUTE, params: { section } };
+  if (VET_RECORD_TYPES.has(type)) return { pathname: HEALTH_ROUTE, params: { section: "vet-record" } };
+  // Today opens THIS reminder ready to log (Health > Today reads `reminderId`, switches to its dog and opens its log
+  // flow), instead of a list where a past-due item sits collapsed under Overdue (TestFlight 1.0.7 feedback).
+  const params = { section: "today" };
+  const reminderId = notification?.reminderId;
+  if (typeof reminderId === "string" && reminderId !== "") {
+    params.reminderId = reminderId;
+    if (notification?.petId != null && notification.petId !== "") params.petId = String(notification.petId);
+  }
+  return { pathname: HEALTH_ROUTE, params };
 }
 
 /**
@@ -170,6 +179,12 @@ function deliver(response) {
     delivered.add(id);
   }
   const data = request?.content?.data;
+  // A reminder push the person opened is listed in the bell too (read: they have just seen it).
+  try {
+    recordReminderPush(response?.notification, { read: true });
+  } catch {
+    // The bell row is best effort; the tap must still navigate.
+  }
   // The screen a tap opens may still hold a list read before this change (5-minute staleTime): read it again.
   refreshForNotification(appQueryClient, data);
   const route = pushTapRoute(data);
