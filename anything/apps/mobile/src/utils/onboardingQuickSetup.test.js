@@ -319,3 +319,21 @@ describe("dueImmediately reminders show in Today right away", () => {
     expect(generateOverdueInstances({ ...routine, wellnessCheckItems: [plain] }, { now: NOW })).toHaveLength(0);
   });
 });
+
+describe("saving the focus picks", () => {
+  const { saveOnboardingFocus } = require("./onboardingQuickSetup");
+  it("sends exactly the picked keys, in a fixed order", async () => {
+    const fetchImpl = jest.fn(async () => ({ ok: true }));
+    expect(await saveOnboardingFocus(["training", "health"], fetchImpl)).toBe(true);
+    expect(fetchImpl).toHaveBeenCalledWith("/api/user-profile/onboarding-focus", expect.objectContaining({ method: "PUT" }));
+    expect(JSON.parse(fetchImpl.mock.calls[0][1].body)).toEqual({ focus: ["health", "training"] });
+  });
+  it("no pick sends nothing; a failure never throws", async () => {
+    const fetchImpl = jest.fn(async () => {
+      throw new Error("offline");
+    });
+    expect(await saveOnboardingFocus([], fetchImpl)).toBe(false);
+    expect(fetchImpl).not.toHaveBeenCalled();
+    expect(await saveOnboardingFocus(["health"], fetchImpl)).toBe(false);
+  });
+});

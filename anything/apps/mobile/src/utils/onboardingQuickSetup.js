@@ -27,6 +27,26 @@ export function setupStepsFor(focus = []) {
   return steps;
 }
 
+/**
+ * Save the owner's focus picks on their profile (PUT /api/user-profile/onboarding-focus, migration 0170) for later
+ * personalisation. Only called when the step is completed with at least one pick: a skipped step sends nothing, so the
+ * stored value stays empty. Fire-and-forget: it never throws and never holds up onboarding.
+ */
+export async function saveOnboardingFocus(focus, fetchImpl = fetch) {
+  const picked = FOCUS_OPTIONS.filter((k) => Array.isArray(focus) && focus.includes(k));
+  if (picked.length === 0) return false;
+  try {
+    const res = await fetchImpl("/api/user-profile/onboarding-focus", {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ focus: picked }),
+    });
+    return !!res?.ok;
+  } catch {
+    return false;
+  }
+}
+
 export function isPuppy(pet, now = new Date()) {
   const parts = getDisplayAgeParts(pet, now);
   if (!parts) return false;
