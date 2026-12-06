@@ -20,7 +20,7 @@ export function useWalkRoutineState(editingRoutine, visible) {
           durationMinutes: walk.durationMinutes || 30,
           pace: walk.pace || "normal",
           reminderEnabled: walk.reminderEnabled ?? true,
-          timeSensitive: walk.timeSensitive ?? true,
+          timeSensitive: walk.timeSensitive ?? false,
           socialWalkEnabled: walk.socialWalkEnabled || false,
           visibility: walk.visibility || "friends",
           notes: walk.notes || "",

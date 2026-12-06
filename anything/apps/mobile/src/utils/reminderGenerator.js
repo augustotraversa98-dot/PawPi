@@ -259,7 +259,7 @@ function generateFeedingReminders(
         nextTriggerAt: scheduledTime.toISOString(),
         status: REMINDER_STATUS.UPCOMING,
         priority: "medium",
-        timeSensitive: meal.timeSensitive ?? true,
+        timeSensitive: meal.timeSensitive ?? false,
         notificationEnabled: meal.reminderEnabled ?? true,
         relatedTracker: relatedTracker,
         primaryAction,
@@ -383,7 +383,7 @@ function generateWalkReminders(
         nextTriggerAt: scheduledTime.toISOString(),
         status: REMINDER_STATUS.UPCOMING,
         priority: "medium",
-        timeSensitive: walk.timeSensitive ?? routine.timeSensitive ?? true,
+        timeSensitive: walk.timeSensitive ?? routine.timeSensitive ?? false,
         notificationEnabled:
           walk.reminderEnabled ?? routine.notificationEnabled ?? true,
         relatedTracker: relatedTracker,
