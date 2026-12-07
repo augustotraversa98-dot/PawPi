@@ -327,6 +327,8 @@ describe('the limit catalog', () => {
       'report_create',
       'search_query',
       'share_offer_create',
+      'site_assistant',
+      'site_assistant_daily',
       'smart_entry_parse',
       'smart_entry_parse_daily',
       'smart_entry_transcribe',

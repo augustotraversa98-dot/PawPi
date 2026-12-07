@@ -28,6 +28,13 @@ Update this doc whenever the business surface changes (Rule 6 — docs always mi
   "Mi sitio web" (`/provider/site`): theme, tagline, about, WhatsApp, live preview, publish. Table `provider_sites`
   (0173). Free during the beta; Phase 2 adds the AI editor, Mercado Pago subscription (ARS 49.900 / 74.900) and
   `nombre.pawpi.info` subdomains; Phase 3 own domains via Cloudflare for SaaS.
+- **PawPi Sites, Phase 2a: AI editor (2026-12).** On "Mi sitio web" the owner writes what to change ("hacé más
+  profesional la descripción y subí 10% el baño"). `POST /api/providers/[id]/site/assistant` (owner|admin, rate limits
+  `site_assistant` 20/10 min and `site_assistant_daily` 60/day, needs `ANTHROPIC_API_KEY`) sends the current site as
+  data to one Claude call with a JSON-schema answer and returns a validated PROPOSAL; it writes nothing
+  (`src/lib/sites/assistant.js`). The panel shows each change before → after and applies the accepted ones through
+  `PATCH /site` and `PATCH /services/[serviceId]`. It can change look, tagline, about, WhatsApp and a service's name,
+  description, price and duration; anything else is answered with a note.
 - **Deep provider management** (services/products/hours/adoption listings) lives on the PawPi web
   dashboard, not the mobile shell.
 

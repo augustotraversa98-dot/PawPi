@@ -7,6 +7,7 @@ import siteCopy from "../i18n/site";
 import { useProviderCopy } from "../i18n/lib/useProviderCopy";
 import { plural } from "../i18n/lib/format";
 import { serverErrorMessage } from "../i18n/lib/serverError";
+import ProviderSiteAssistant from "./ProviderSiteAssistant";
 
 // /provider/site — PawPi Sites, Phase 1. The business's website is generated from its PawPi data (services,
 // products, hours, reviews); here the owner picks a look, adds a tagline / about text / WhatsApp, previews it and
@@ -126,6 +127,16 @@ export default function ProviderSite({ providerId }) {
             providerPublished={providerPublished}
             busy={save.isPending}
             onToggle={toggleLive}
+          />
+          <ProviderSiteAssistant
+            t={t}
+            lang={lang}
+            providerId={providerId}
+            errorText={errorText}
+            onApplied={() => {
+              queryClient.invalidateQueries({ queryKey: siteKey(providerId) });
+              setPreviewNonce((n) => n + 1);
+            }}
           />
           <Checklist t={t} lang={lang} counts={data.counts} />
           <ThemePicker

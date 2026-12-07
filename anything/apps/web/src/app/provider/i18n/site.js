@@ -1,6 +1,6 @@
 // The website screen (/provider/site): PawPi Sites, the business's own website generated from its PawPi data.
 
-export const SAME_IN_BOTH = ["checklist.logo", "form.whatsappPlaceholder"];
+export const SAME_IN_BOTH = ["checklist.logo", "form.whatsappPlaceholder", "assistant.fields.whatsapp", "assistant.minutes"];
 
 export default {
   en: {
@@ -56,6 +56,36 @@ export default {
       saved: "Saved",
       saveError: "Could not save. Try again.",
     },
+    assistant: {
+      heading: "Edit by chatting",
+      intro: "Tell us what to change, in your own words. You see every change before anything is saved.",
+      placeholder: "e.g. Make the about text more professional and raise the bath price by 10%",
+      label: "What do you want to change?",
+      send: "Suggest changes",
+      thinking: "Thinking…",
+      proposal: "Proposed changes",
+      none: "Nothing to change on the site.",
+      apply: "Apply changes",
+      applying: "Applying…",
+      discard: "Discard",
+      applied: "Changes saved. Check the preview.",
+      applyError: "Some changes could not be saved. Try again.",
+      degraded: "The assistant couldn't answer right now. Try again in a moment.",
+      error: "The assistant isn't available right now.",
+      service: "Service: {name}",
+      empty: "(empty)",
+      minutes: "{count} min",
+      fields: {
+        theme: "Look",
+        tagline: "Tagline",
+        about: "About us",
+        whatsapp: "WhatsApp",
+        name: "Name",
+        description: "Description",
+        price_cents: "Price",
+        duration_min: "Duration",
+      },
+    },
     preview: {
       heading: "Preview",
       spanish: "Spanish",
@@ -69,6 +99,8 @@ export default {
       whatsapp: "Invalid WhatsApp number",
       profileFirst: "Publish your business profile first",
       notAvailable: "Websites are not available yet",
+      assistantNotSetUp: "The website assistant isn't set up yet",
+      tooLong: "message is longer than {max} characters",
     },
   },
   es: {
@@ -124,6 +156,36 @@ export default {
       saved: "Guardado",
       saveError: "No pudimos guardar. Probá de nuevo.",
     },
+    assistant: {
+      heading: "Editá hablando",
+      intro: "Contanos qué querés cambiar, con tus palabras. Ves cada cambio antes de que se guarde nada.",
+      placeholder: "Ej.: Hacé más profesional el texto de Sobre nosotros y subí 10% el precio del baño",
+      label: "¿Qué querés cambiar?",
+      send: "Proponer cambios",
+      thinking: "Pensando…",
+      proposal: "Cambios propuestos",
+      none: "No hay nada para cambiar en el sitio.",
+      apply: "Aplicar cambios",
+      applying: "Aplicando…",
+      discard: "Descartar",
+      applied: "Cambios guardados. Mirá la vista previa.",
+      applyError: "No pudimos guardar algunos cambios. Probá de nuevo.",
+      degraded: "El asistente no pudo responder ahora. Probá de nuevo en un rato.",
+      error: "El asistente no está disponible ahora.",
+      service: "Servicio: {name}",
+      empty: "(vacío)",
+      minutes: "{count} min",
+      fields: {
+        theme: "Estilo",
+        tagline: "Frase principal",
+        about: "Sobre nosotros",
+        whatsapp: "WhatsApp",
+        name: "Nombre",
+        description: "Descripción",
+        price_cents: "Precio",
+        duration_min: "Duración",
+      },
+    },
     preview: {
       heading: "Vista previa",
       spanish: "Español",
@@ -137,6 +199,8 @@ export default {
       whatsapp: "El número de WhatsApp no es válido",
       profileFirst: "Primero publicá tu perfil de negocio",
       notAvailable: "Los sitios web todavía no están disponibles",
+      assistantNotSetUp: "El asistente del sitio todavía no está configurado",
+      tooLong: "El mensaje tiene más de {max} caracteres",
     },
   },
 };
