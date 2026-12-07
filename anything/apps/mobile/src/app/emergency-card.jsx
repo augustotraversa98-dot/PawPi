@@ -5,12 +5,12 @@ import {
   Text,
   TextInput,
   TouchableOpacity,
-  Switch,
   Share,
   Alert,
   Pressable,
   Keyboard,
 } from "react-native";
+import { Switch } from "@/components/ui/Switch";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useRouter, useLocalSearchParams } from "expo-router";
 import { ChevronLeft, Share2, Trash2, ShieldAlert, Info, Copy, Check } from "lucide-react-native";

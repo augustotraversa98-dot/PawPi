@@ -1,6 +1,7 @@
 import React, { useRef, useState } from "react";
 import { COLORS } from "@/constants/theme";
-import { View, Text, TouchableOpacity, Switch, Alert } from "react-native";
+import { View, Text, TouchableOpacity, Alert } from "react-native";
+import { Switch } from "@/components/ui/Switch";
 import { useTranslation } from "react-i18next";
 import {
   Edit3,

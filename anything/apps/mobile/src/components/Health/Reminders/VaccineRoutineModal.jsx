@@ -5,8 +5,8 @@ import {
   Text,
   TouchableOpacity,
   TextInput,
-  Switch,
 } from "react-native";
+import { Switch } from "@/components/ui/Switch";
 import KeyboardSafeSheet from "@/components/KeyboardSafeSheet";
 import useFormBaseline from "@/hooks/useFormBaseline";
 import { X } from "lucide-react-native";

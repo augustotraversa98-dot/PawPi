@@ -56,6 +56,25 @@ export function useUpdateWeeklyDigestPrefs() {
       }
       return data;
     },
-    onSuccess: (data) => queryClient.setQueryData(weeklyDigestPrefsKey(), data),
+    // Optimistic: the switch moves on tap; a refused save puts back what was there before.
+    scope: { id: "weekly-digest-prefs" },
+    onMutate: async (body) => {
+      await queryClient.cancelQueries({ queryKey: weeklyDigestPrefsKey() });
+      const previous = queryClient.getQueryData(weeklyDigestPrefsKey());
+      queryClient.setQueryData(weeklyDigestPrefsKey(), (old) => ({ ...(old || {}), ...body }));
+      return { previous };
+    },
+    onError: (_err, body, context) => {
+      // Undo only the fields this save changed.
+      queryClient.setQueryData(weeklyDigestPrefsKey(), (old) => {
+        const next = { ...(old || {}) };
+        for (const field of Object.keys(body)) {
+          if (context?.previous && field in context.previous) next[field] = context.previous[field];
+          else delete next[field];
+        }
+        return next;
+      });
+    },
+    onSuccess: (data) => queryClient.setQueryData(weeklyDigestPrefsKey(), (old) => ({ ...(old || {}), ...data })),
   });
 }

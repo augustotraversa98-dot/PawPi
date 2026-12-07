@@ -6,12 +6,12 @@ import {
   Text,
   TouchableOpacity,
   ScrollView,
-  Switch,
   Alert,
   Platform,
   Linking,
   AppState,
 } from "react-native";
+import { Switch } from "@/components/ui/Switch";
 import {
   Bell,
   Moon,
