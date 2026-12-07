@@ -4,6 +4,7 @@ import { resolveUserId } from "@/app/api/utils/currentUser";
 import { withRequestContext, withSavepoint } from "@/app/api/utils/requestContext";
 import { isBlockedBetween } from "@/app/api/utils/moderation";
 import { pushForOwnerNotification } from "@/app/api/utils/ownerNotifications";
+import { sightingBody, toLocale } from "@/app/api/utils/lostAlertCopy";
 
 // Report a sighting on a lost pet (ticket 2.48). Any authed user can submit; RLS pins the
 // reporter to the caller and requires the report to be active. On success, best-effort notify
@@ -55,11 +56,11 @@ async function POST(request, { params }) {
 
     // Best-effort: notify the report owner. Never blocks the sighting.
     try {
-      const owner = await sql`SELECT owner_user_id FROM lost_reports WHERE id = ${reportId}`;
+      const owner = await sql`SELECT app_recipient_locale(owner_user_id) AS locale, owner_user_id FROM lost_reports WHERE id = ${reportId}`;
       if (owner.length > 0 && owner[0].owner_user_id !== userId) {
         const [alert] = await sql`
           SELECT app_notify(${owner[0].owner_user_id}, ${userId}, 'lost_alert', ${String(reportId)},
-            'New sighting reported for your lost pet') AS id
+            ${sightingBody(toLocale(owner[0].locale))}) AS id
         `;
         // Phone push (flag NOTIF_V2_ENABLED; owner prefs / quiet hours / cap) after the bell row.
         if (alert?.id != null) {
