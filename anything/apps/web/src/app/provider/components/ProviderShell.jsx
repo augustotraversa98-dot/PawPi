@@ -99,6 +99,13 @@ const NAV_ITEMS = [
     group: "store",
   },
   {
+    key: "site",
+    Icon: Globe,
+    enabled: true,
+    href: "/provider/site",
+    group: "store",
+  },
+  {
     key: "services",
     Icon: Tag,
     enabled: true,
