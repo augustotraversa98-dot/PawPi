@@ -8,11 +8,13 @@ describe("bookingActions", () => {
     expect(a.canDecline).toBe(true);
     expect(a.canAssign).toBe(true);
     expect(a.canCancel).toBe(false);
+    expect(a.canComplete).toBe(false);
     expect(a.canOpenRecord).toBe(true);
   });
 
-  it("confirmed → Cancel + Assign, never Confirm/Decline", () => {
+  it("confirmed → Mark as completed + Cancel + Assign, never Confirm/Decline", () => {
     const a = bookingActions({ booking_status: "confirmed", pet_id: 1 });
+    expect(a.canComplete).toBe(true);
     expect(a.canCancel).toBe(true);
     expect(a.canAssign).toBe(true);
     expect(a.canConfirm).toBe(false);
@@ -33,6 +35,7 @@ describe("bookingActions", () => {
       expect(a.canDecline).toBe(false);
       expect(a.canCancel).toBe(false);
       expect(a.canAssign).toBe(false);
+      expect(a.canComplete).toBe(false);
       expect(a.canJoinConsult).toBe(false);
       expect(a.canEndConsult).toBe(false);
       expect(a.canOpenRecord).toBe(true);
