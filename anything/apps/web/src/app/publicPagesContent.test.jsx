@@ -203,6 +203,25 @@ describe("server-rendered head", () => {
     expect(html(path)).toContain('<meta name="apple-itunes-app" content="app-id=6785949610"/>');
   });
 
+  it("home and legal pages carry description, canonical and hreflang in the server HTML", () => {
+    const es = html("/privacy");
+    expect(es).toContain("<title>Política de Privacidad | PawPi</title>");
+    expect(es).toMatch(/<meta name="description" content="Cómo PawPi recopila/);
+    expect(es).toContain('<link rel="canonical" href="https://www.pawpi.info/privacy"/>');
+    expect(es).toContain('<link rel="alternate" hrefLang="en" href="https://www.pawpi.info/privacy?lang=en"/>');
+    expect(es).toContain('<link rel="alternate" hrefLang="x-default" href="https://www.pawpi.info/privacy"/>');
+    const home = html("/", "?lang=en");
+    expect(home).toContain('<link rel="canonical" href="https://www.pawpi.info/?lang=en"/>');
+    expect(home).toContain('<link rel="alternate" hrefLang="es-AR" href="https://www.pawpi.info/"/>');
+    expect(home).toMatch(/<meta name="description" content="[^"]+"\/>/);
+    for (const [path] of PAGES) {
+      const head = html(path);
+      expect(head.match(/<title>/g) ?? []).toHaveLength(1);
+      expect(head.match(/rel="canonical"/g) ?? []).toHaveLength(1);
+      expect(head.match(/name="description"/g) ?? []).toHaveLength(1);
+    }
+  });
+
   it("stays out of the rest of the web app", () => {
     expect(html("/provider")).toBe("");
     expect(html("/account/signin")).toBe("");

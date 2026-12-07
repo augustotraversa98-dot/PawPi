@@ -5,13 +5,10 @@ import SiteFooter from "@/components/brand/SiteFooter";
 import AppStoreBadge from "@/components/brand/AppStoreBadge";
 import PawMark from "@/components/brand/PawMark";
 import { useLang } from "@/lib/legal/useLang";
-import { buildPageMeta } from "@/lib/legal/lang";
-import { useDocumentHead, useBrandFonts, usePublicChrome } from "@/lib/legal/head";
+import { useBrandFonts, usePublicChrome } from "@/lib/legal/head";
 import { HOME_COPY, HOME_IMAGES, SECTION_IDS } from "@/lib/home/copy";
 import { appStoreUrl, BRAND, FONT_MONO, FONT_SANS, PAGE_MAX_WIDTH } from "@/lib/brand/tokens";
 
-const TITLES = { es: HOME_COPY.es.title, en: HOME_COPY.en.title };
-const DESCRIPTIONS = { es: HOME_COPY.es.description, en: HOME_COPY.en.description };
 
 // Clears the sticky header when jumping to an anchor.
 const ANCHOR_OFFSET = 76;
@@ -94,9 +91,6 @@ export default function HomePage({ signedIn = false }) {
   useBrandFonts();
   usePublicChrome();
   useScrollToHash();
-  useDocumentHead(
-    buildPageMeta({ path: "/", search, titles: TITLES, descriptions: DESCRIPTIONS }),
-  );
 
   return (
     <div

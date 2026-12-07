@@ -50,6 +50,8 @@ export function buildLlmsTxt() {
     "",
     `Every page below is available in Spanish (es-AR, the default URL) and English (the same URL with ?lang=en). App Store: ${appStoreUrl("en")}`,
     "",
+    "Every page below also answers in Markdown (the same URL, requested with the header Accept: text/markdown), for agents that prefer plain text. Businesses that use PawPi can publish their own site at /sitio/<business>, each with its own llms.txt; the live ones are listed in https://www.pawpi.info/sitemap-sitios.xml.",
+    "",
   ];
   const about = landingBySlug("que-es-pawpi");
   lines.push(
