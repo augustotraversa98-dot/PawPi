@@ -4,6 +4,8 @@ export default {
   en: {
     brand: "PawPi Provider",
     publicSite: "PawPi website",
+    openMenu: "Open menu",
+    closeMenu: "Close menu",
     languageLabel: "Language",
     nav: {
       dashboard: "Dashboard",
@@ -63,6 +65,8 @@ export default {
   es: {
     brand: "PawPi Negocios",
     publicSite: "Sitio de PawPi",
+    openMenu: "Abrir menú",
+    closeMenu: "Cerrar menú",
     languageLabel: "Idioma",
     nav: {
       dashboard: "Panel",
