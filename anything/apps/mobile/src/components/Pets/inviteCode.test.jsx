@@ -149,6 +149,6 @@ describe("joining", () => {
   test("onboarding offers it, so a new account without a dog can reach it", () => {
     const screen = wrap(<HaveInviteCodeLink />);
     fireEvent.press(screen.getByText("I have an invite code"));
-    expect(mockRouter.push).toHaveBeenCalledWith("/pet-sharing?tab=shared");
+    expect(mockRouter.push).toHaveBeenCalledWith("/pet-sharing?tab=shared&from=onboarding");
   });
 });

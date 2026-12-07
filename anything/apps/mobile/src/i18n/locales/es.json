@@ -2535,7 +2535,8 @@
     "friendsTitle": "LO QUE HIZO TU GRUPO",
     "friendPosted": "{{name}} compartió un momento",
     "friendsEmpty": "Cuando los amigos de {{name}} publiquen, los vas a ver acá 🐾",
-    "optOut": "No me mandes estos mensajes"
+    "optOut": "No me mandes estos mensajes",
+    "optedOut": "Listo. No te enviaremos más estos recordatorios."
   },
   "dayCard": {
     "slideA11y": "Foto {{index}} de {{total}} de {{name}}",

@@ -2535,7 +2535,8 @@
     "friendsTitle": "WHAT YOUR PACK DID",
     "friendPosted": "{{name}} shared a moment",
     "friendsEmpty": "When {{name}}'s friends post, you'll see them here 🐾",
-    "optOut": "Don't send me these"
+    "optOut": "Don't send me these",
+    "optedOut": "Done. We won't send you these reminders anymore."
   },
   "dayCard": {
     "slideA11y": "{{name}}'s photo {{index}} of {{total}}",

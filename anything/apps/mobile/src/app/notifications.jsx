@@ -106,6 +106,9 @@ const CARE_ACCESS_TYPES = new Set([
 // owner's language; there is no subject_ref. A tap opens Data access, where the owner answers.
 const ACCESS_REQUEST_TYPE = "care_access_requested";
 const DATA_ACCESS_ROUTE = "/(tabs)/more/data-access";
+// Data access for one dog (?petId=), or the active dog's when the dog is unknown.
+const dataAccessFor = (petId) =>
+  petId != null ? { pathname: DATA_ACCESS_ROUTE, params: { petId: String(petId) } } : DATA_ACCESS_ROUTE;
 
 // A business answered the owner's invitation to see a record: a ready sentence, and a tap opens Data access.
 const SHARE_ANSWER_TYPES = new Set(["care_share_accepted", "care_share_declined"]);
@@ -147,6 +150,9 @@ function mapAccessGrant(g, t) {
     }),
     timestamp: g.created_at,
     read: false, // a pending request is always unread until acted on
+    // The dog it is about: Data access lists requests for ONE dog, so the tap must say which
+    // (it used to open the active dog's, "No pending requests", for a request about another dog).
+    petId: g.pet_id ?? null,
   };
 }
 
@@ -636,9 +642,10 @@ export default function NotificationsScreen() {
   // newest first. No mock data.
   const reminderNotifs = (storeNotifications || []).filter((n) => n.reminderId);
   const socialNotifs = (dbNotifications || []).map((n) => mapDbNotification(n, t));
-  const accessNotifs = (careGrants || [])
-    .filter((g) => g.status === "pending")
-    .map((g) => mapAccessGrant(g, t));
+  const pendingGrants = (careGrants || []).filter((g) => g.status === "pending");
+  const accessNotifs = pendingGrants.map((g) => mapAccessGrant(g, t));
+  const pendingPetIds = [...new Set(pendingGrants.map((g) => g.pet_id).filter((id) => id != null))];
+  const singlePendingPetId = pendingPetIds.length === 1 ? pendingPetIds[0] : null;
   const nowMs = Date.now();
   const vetNoteNotifs = (vetNotes || [])
     .filter(
@@ -675,8 +682,8 @@ export default function NotificationsScreen() {
 
   const handleNotifTap = (notif) => {
     if (notif._source === "access") {
-      // Take the owner to the trust screen to approve/deny the request.
-      router.push(DATA_ACCESS_ROUTE);
+      // Take the owner to the trust screen to approve/deny the request, for the dog it is about.
+      router.push(dataAccessFor(notif.petId));
       return;
     }
 
@@ -691,7 +698,8 @@ export default function NotificationsScreen() {
       // Everything about a finder, or a change of record access, is on the card itself: stay here.
       if (notif.isEmergency || notif.staysOnScreen) return;
       if (notif.opensDataAccess) {
-        router.push(DATA_ACCESS_ROUTE);
+        // The server's request row names no dog: when every pending request is about one dog, open that one.
+        router.push(dataAccessFor(notif.type === ACCESS_REQUEST_TYPE ? singlePendingPetId : null));
         return;
       }
       if (notif.opensShareOffersFor != null) {

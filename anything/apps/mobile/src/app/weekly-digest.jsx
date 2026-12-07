@@ -10,12 +10,12 @@ import { View, Text, ScrollView, TouchableOpacity, ActivityIndicator, Alert } fr
 import { Switch } from "@/components/ui/Switch";
 import { Image } from "expo-image";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { useRouter } from "expo-router";
+import { useRouter, useLocalSearchParams } from "expo-router";
 import { goBackOr } from "@/utils/navigationBack";
 import { ErrorState } from "@/components/ui";
 import { useTranslation } from "react-i18next";
 import { ArrowLeft, Footprints, Sparkles, Heart, Flame, Cake } from "lucide-react-native";
-import { useCurrentPet } from "@/hooks/usePetProfile";
+import { useCurrentPet, usePetProfile } from "@/hooks/usePetProfile";
 import { useWeeklyDigest, useWeeklyDigestPrefs, useUpdateWeeklyDigestPrefs } from "@/hooks/useWeeklyDigest";
 import { MemoryShareButton } from "@/components/Feed/MemoryShareButton";
 import {
@@ -49,7 +49,12 @@ export default function WeeklyDigestScreen() {
   const insets = useSafeAreaInsets();
   const router = useRouter();
   const { t } = useTranslation();
-  const { data: currentPet } = useCurrentPet();
+  // Opened from a push / inbox row about one dog (?petId=): show THAT dog, not whichever is active.
+  const params = useLocalSearchParams();
+  const { data: activePet } = useCurrentPet();
+  const { data: pets } = usePetProfile();
+  const askedPet = params?.petId ? (pets?.find((p) => String(p.id) === String(params.petId)) ?? null) : null;
+  const currentPet = askedPet ?? activePet;
   const petId = currentPet?.id;
   const petName = currentPet?.name || t("weeklyDigest.petFallback");
 
