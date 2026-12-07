@@ -15,7 +15,8 @@ import {
 
 // One hand-added calendar entry (migration 0174):
 //   PATCH  — edit fields and/or move it (starts_at + ends_at together: drag / resize on the grid).
-//            notify_client:true + a client email → the client gets a "moved" email when the time changed.
+//            notify_client:true + a client email → the client gets a "moved" email when the time changed,
+//            or the full appointment details when the email was just added or changed.
 //   DELETE — soft-delete (deleted_at), so it frees the slot for PawPi booking again.
 // Any active staff. Every read/write is scoped to BOTH ids: another provider's entry id → 404.
 
@@ -103,13 +104,22 @@ async function PATCH(request, { params }) {
     const moved =
       new Date(updated.starts_at).getTime() !== new Date(current.starts_at).getTime() ||
       new Date(updated.ends_at).getTime() !== new Date(current.ends_at).getTime();
+    // An email added (or changed) on an edit has never had the details: send them in full.
+    const emailIsNew =
+      !!updated.client_email &&
+      (updated.client_email ?? "").toLowerCase() !== (current.client_email ?? "").toLowerCase();
     let emailed = null;
-    if (body.notify_client === true && moved && updated.kind === "appointment" && updated.client_email) {
+    if (
+      body.notify_client === true &&
+      (moved || emailIsNew) &&
+      updated.kind === "appointment" &&
+      updated.client_email
+    ) {
       emailed = await emailClientAboutEntry({
         providerId,
         entry: updated,
         serviceName,
-        event: "moved",
+        event: emailIsNew ? "created" : "moved",
         lang: body.lang,
       });
     }

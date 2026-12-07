@@ -204,6 +204,26 @@ describe("PATCH / DELETE calendar-entries/[entryId]", () => {
     expect(sendEmail).not.toHaveBeenCalled();
   });
 
+  it("adding an email on an edit sends the full details (no move needed)", async () => {
+    const before = { ...ROW, client_email: null };
+    arrange([before], [ROW], [{ name: "Northside Vet", time_zone: "America/Argentina/Buenos_Aires" }]);
+    const res = await PATCH(
+      req("PATCH", { client_email: "ana@example.com", notify_client: true, lang: "en" }),
+      ENTRY_PARAMS,
+    );
+    const json = await res.json();
+    expect(json.emailed).toEqual({ sent: true, id: "m1" });
+    expect(sendEmail).toHaveBeenCalledWith(
+      expect.objectContaining({ to: "ana@example.com", subject: "Your appointment at Northside Vet" }),
+    );
+  });
+
+  it("adding an email without notify_client sends nothing", async () => {
+    arrange([{ ...ROW, client_email: null }], [ROW]);
+    await PATCH(req("PATCH", { client_email: "ana@example.com" }), ENTRY_PARAMS);
+    expect(sendEmail).not.toHaveBeenCalled();
+  });
+
   it("DELETE soft-deletes, scoped by both ids", async () => {
     arrange([{ id: 5 }]);
     const res = await DELETE(req("DELETE"), ENTRY_PARAMS);
