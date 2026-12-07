@@ -9,8 +9,16 @@
 //
 // Screenshots are the store screenshots already on the homepage (HOME_IMAGES). A page with no matching
 // real screen has image: null and shows no device rather than a wrong one.
+//
+// Benefits and step-by-step guides live in ./extras.js and are merged in below. Relative imports only:
+// scripts/generate-public-seo.mjs loads this file with plain Node.
+import { LANDING_EXTRAS } from "./extras.js";
+
+// Shown on every page and sent as dateModified: bump it when the content changes.
+export const LANDING_UPDATED = "2026-12-06";
 
 export const LANDING_GROUPS = {
+  about: { es: "PawPi", en: "PawPi" },
   owners: { es: "Para dueños de perros", en: "For dog owners" },
   business: { es: "Para negocios", en: "For businesses" },
 };
@@ -27,7 +35,124 @@ const HEALTH_NOTE = {
   en: "PawPi helps you track changes and prepare for better conversations with your vet. It does not diagnose or replace professional veterinary care.",
 };
 
-export const LANDING_PAGES = [
+const BASE_PAGES = [
+  // ───────────────────────────── About ─────────────────────────────
+  // The plain definition of PawPi: one page an agent or a person can quote. Facts only (docs/legal for the
+  // company and privacy lines; tokens.js for the App Store listing).
+  {
+    slug: "que-es-pawpi",
+    path: "/que-es-pawpi",
+    group: "about",
+    image: "profile",
+    related: ["salud", "historia-clinica", "servicios", "negocios"],
+    es: {
+      menu: "Qué es PawPi",
+      title: "Qué es PawPi: la app para cuidar a tu perro, toda su vida en un solo lugar",
+      description:
+        "PawPi es una app para iPhone, en español y en inglés, que reúne la salud, la historia clínica, la comunidad, la adopción y los servicios para tu perro, con un panel web para negocios de mascotas.",
+      eyebrow: "Sobre PawPi",
+      h1: "PawPi es la app para la vida de tu perro, en un solo lugar",
+      intro:
+        "Salud y recordatorios, historia clínica, chapita QR, familia y cuidadores, comunidad, adopción y servicios: todo lo de tu perro en una sola app para iPhone. Y un panel web para los negocios que lo cuidan.",
+      what: "PawPi es una aplicación para iPhone pensada para personas con perros. Organiza las rutinas y los recordatorios de salud, guarda la historia clínica y la comparte con la veterinaria con permiso, imprime un QR para la chapita, suma a la familia y a los cuidadores, y conecta con la comunidad, la adopción y los servicios cercanos. Los negocios de mascotas (veterinarias, paseadores, guarderías, peluquerías, adiestradores, refugios y tiendas) usan el panel web de PawPi para recibir reservas y mensajes. Está en español (Argentina) y en inglés.",
+      steps: [
+        { title: "Bajá la app", body: "PawPi está en el App Store para iPhone." },
+        { title: "Creá el perfil de tu perro", body: "Nombre, foto, raza y lo básico de su salud." },
+        { title: "Armá sus rutinas", body: "Comidas, paseos y medicación, con recordatorios." },
+        { title: "Sumá a quien lo cuida", body: "Familia, cuidadores y tu veterinaria, con el acceso que elijas." },
+      ],
+      bullets: [
+        "Salud y rutinas: comidas, paseos, medicación, controles y turnos, con recordatorios.",
+        "Historia clínica: vacunas, visitas, estudios y documentos, para compartir con tu veterinaria.",
+        "Chapita QR: si tu perro se pierde, quien lo encuentra te avisa sin descargar nada.",
+        "Familia y cuidadores: el cuidado compartido, con el acceso que elijas.",
+        "Feed y comunidad: momentos diarios, foro, eventos, paseos y perros perdidos y encontrados.",
+        "Adopción: perros en adopción o tránsito publicados por refugios.",
+        "Servicios: veterinarias, paseadores, peluquerías, guarderías, adiestradores, tiendas y lugares pet friendly.",
+        "Para negocios: un panel web con ficha, reservas, calendario, mensajes, catálogo y equipo.",
+      ],
+      faq: [
+        {
+          q: "¿Qué es PawPi?",
+          a: "PawPi es una app para iPhone que reúne todo lo de tu perro: salud y recordatorios, historia clínica, chapita QR, familia y cuidadores, comunidad, adopción y servicios cercanos.",
+        },
+        {
+          q: "¿En qué teléfonos funciona PawPi?",
+          a: "PawPi está en el App Store para iPhone. Quien escanea la chapita QR o abre un enlace de historia clínica no necesita la app: se abre en cualquier navegador.",
+        },
+        {
+          q: "¿En qué idiomas está PawPi?",
+          a: "En español (Argentina) y en inglés.",
+        },
+        {
+          q: "¿PawPi vende mis datos?",
+          a: "No. PawPi no vende tu información personal ni te rastrea en otras apps o sitios para publicidad. Los detalles están en la Política de Privacidad.",
+        },
+        {
+          q: "¿Quién hace PawPi?",
+          a: "PawPi es un servicio de Tanquetats 2022. Podés escribir a support@pawpi.info.",
+        },
+        {
+          q: "¿PawPi reemplaza al veterinario?",
+          a: "No. PawPi te ayuda a organizar el cuidado y a compartir la información con tu veterinaria, pero no diagnostica ni reemplaza la atención veterinaria.",
+        },
+      ],
+    },
+    en: {
+      menu: "What is PawPi",
+      title: "What is PawPi: the app for your dog's whole life, in one place",
+      description:
+        "PawPi is an iPhone app, in Spanish and English, that brings together your dog's health, vet record, community, adoption and services, with a web panel for pet businesses.",
+      eyebrow: "About PawPi",
+      h1: "PawPi is the app for your dog's whole life, in one place",
+      intro:
+        "Health and reminders, vet records, a QR tag, family and caregivers, community, adoption and services: everything about your dog in one iPhone app. And a web panel for the businesses that care for them.",
+      what: "PawPi is an iPhone app for people with dogs. It organises health routines and reminders, keeps the vet record and shares it with your vet with your permission, prints a QR code for the tag, brings in family and caregivers, and connects you with the community, adoption and services nearby. Pet businesses (vets, walkers, daycare, groomers, trainers, shelters and shops) use PawPi's web panel to receive bookings and messages. It is available in Spanish (Argentina) and English.",
+      steps: [
+        { title: "Get the app", body: "PawPi is on the App Store for iPhone." },
+        { title: "Create your dog's profile", body: "Name, photo, breed and the health basics." },
+        { title: "Set up routines", body: "Meals, walks and medication, with reminders." },
+        { title: "Bring in their people", body: "Family, caregivers and your vet, with the access you choose." },
+      ],
+      bullets: [
+        "Health & routines: meals, walks, medication, check-ups and appointments, with reminders.",
+        "Vet record: vaccines, visits, results and documents, to share with your vet.",
+        "QR tag: if your dog gets lost, whoever finds them can reach you without downloading anything.",
+        "Family & caregivers: shared care, with the access you choose.",
+        "Feed & community: daily moments, forum, events, walks, and lost and found dogs.",
+        "Adoption: dogs for adoption or fostering, listed by shelters.",
+        "Services: vets, walkers, groomers, daycare, trainers, shops and pet-friendly places.",
+        "For businesses: a web panel with profile, bookings, calendar, messages, catalogue and staff.",
+      ],
+      faq: [
+        {
+          q: "What is PawPi?",
+          a: "PawPi is an iPhone app that brings together everything about your dog: health and reminders, vet records, a QR tag, family and caregivers, community, adoption and nearby services.",
+        },
+        {
+          q: "Which phones does PawPi work on?",
+          a: "PawPi is on the App Store for iPhone. Someone who scans the QR tag or opens a vet record link doesn't need the app: it opens in any browser.",
+        },
+        {
+          q: "Which languages is PawPi in?",
+          a: "Spanish (Argentina) and English.",
+        },
+        {
+          q: "Does PawPi sell my data?",
+          a: "No. PawPi does not sell your personal information or track you across other apps or websites for advertising. The details are in the Privacy Policy.",
+        },
+        {
+          q: "Who makes PawPi?",
+          a: "PawPi is a service of Tanquetats 2022. You can write to support@pawpi.info.",
+        },
+        {
+          q: "Does PawPi replace my vet?",
+          a: "No. PawPi helps you organise care and share information with your vet, but it does not diagnose or replace veterinary care.",
+        },
+      ],
+    },
+  },
+
   // ───────────────────────────── For dog owners ─────────────────────────────
   {
     slug: "salud",
@@ -291,9 +416,9 @@ export const LANDING_PAGES = [
       h1: "Todos los que cuidan a tu perro, en la misma página",
       intro:
         "Invitá a tu pareja, a tus hijos, a un paseador o a quien lo cuide cuando viajás. Cada uno tiene el acceso que vos elegís, y lo podés quitar en cualquier momento.",
-      what: "En PawPi un perro puede tener varias personas a cargo. Invitás a alguien con un código, elegís cuánto puede ver y hacer, y desde ese momento comparten las rutinas, los recordatorios y la historia clínica. Si el perro se pierde y alguien escanea su chapita, el aviso les llega a todos.",
+      what: "En PawPi un perro puede tener varias personas a cargo. Buscás a alguien por nombre o @usuario, elegís cuánto puede ver y hacer, y desde ese momento comparten las rutinas, los recordatorios y la historia clínica. Si el perro se pierde y alguien escanea su chapita, el aviso les llega a todos.",
       steps: [
-        { title: "Invitá con un código", body: "Desde el perfil de tu perro en la app." },
+        { title: "Invitá a alguien", body: "Desde Menú → Familia y cuidadores, por nombre o @usuario." },
         { title: "Elegí el acceso", body: "Familia o cuidador, con lo que cada uno puede ver y hacer." },
         { title: "Cuiden en equipo", body: "Todos ven la misma vista de Hoy y marcan lo que hicieron." },
         { title: "Quitá el acceso", body: "Cuando un cuidador termina, lo revocás en un toque." },
@@ -307,7 +432,7 @@ export const LANDING_PAGES = [
       faq: [
         {
           q: "¿Puedo compartir a mi perro con otra persona en PawPi?",
-          a: "Sí. Desde el perfil de tu perro invitás a alguien con un código y elegís su nivel de acceso.",
+          a: "Sí. En Menú → Familia y cuidadores buscás a la persona por nombre o @usuario, elegís si es Familia o Cuidador y tocás Invitar.",
         },
         {
           q: "¿Puedo darle acceso temporal a un cuidador?",
@@ -328,9 +453,9 @@ export const LANDING_PAGES = [
       h1: "Everyone who cares for your dog, on the same page",
       intro:
         "Invite your partner, your kids, a walker or whoever looks after your dog when you travel. Each person gets the access you choose, and you can remove it at any time.",
-      what: "In PawPi a dog can have several people looking after them. You invite someone with a code, choose how much they can see and do, and from then on you share routines, reminders and the vet record. If the dog gets lost and someone scans their tag, everyone is alerted.",
+      what: "In PawPi a dog can have several people looking after them. You find someone by name or @handle, choose how much they can see and do, and from then on you share routines, reminders and the vet record. If the dog gets lost and someone scans their tag, everyone is alerted.",
       steps: [
-        { title: "Invite with a code", body: "From your dog's profile in the app." },
+        { title: "Invite someone", body: "From Menu → Family & Caregivers, by name or @handle." },
         { title: "Choose the access", body: "Family or caregiver, with what each can see and do." },
         { title: "Care as a team", body: "Everyone sees the same Today view and ticks off what they did." },
         { title: "Remove access", body: "When a sitter is done, revoke it in one tap." },
@@ -344,7 +469,7 @@ export const LANDING_PAGES = [
       faq: [
         {
           q: "Can I share my dog with someone else in PawPi?",
-          a: "Yes. From your dog's profile you invite someone with a code and choose their access level.",
+          a: "Yes. In Menu → Family & Caregivers, search for the person by name or @handle, choose Family or Caregiver and tap Invite.",
         },
         {
           q: "Can I give a sitter temporary access?",
@@ -1041,6 +1166,15 @@ export const LANDING_PAGES = [
     },
   },
 ];
+
+export const LANDING_PAGES = BASE_PAGES.map((page) => {
+  const extras = LANDING_EXTRAS[page.slug] ?? {};
+  return {
+    ...page,
+    es: { ...page.es, ...extras.es },
+    en: { ...page.en, ...extras.en },
+  };
+});
 
 const BY_SLUG = new Map(LANDING_PAGES.map((p) => [p.slug, p]));
 const BY_PATH = new Map(LANDING_PAGES.map((p) => [p.path, p]));

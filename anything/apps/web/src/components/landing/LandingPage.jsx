@@ -6,7 +6,7 @@ import { useLang } from "@/lib/legal/useLang";
 import { usePublicChrome } from "@/lib/legal/head";
 import { HOME_IMAGES } from "@/lib/home/copy";
 import { BRAND, FONT_MONO, FONT_SANS, PAGE_MAX_WIDTH } from "@/lib/brand/tokens";
-import { CTA, landingBreadcrumb, landingBySlug } from "@/lib/landings/pages";
+import { LANDING_UPDATED, landingBreadcrumb, landingBySlug } from "@/lib/landings/pages";
 import useUser from "@/utils/useUser";
 
 // One template for every use-case landing page (lib/landings/pages.js). The page is server-rendered (see
@@ -17,7 +17,10 @@ const UI = {
   es: {
     breadcrumb: "Ruta de navegación",
     what: "Qué es",
+    benefits: "Por qué te sirve",
     how: "Cómo funciona",
+    guides: "Paso a paso",
+    updated: "Última actualización:",
     can: "Qué podés hacer",
     faq: "Preguntas frecuentes",
     related: "Seguí explorando",
@@ -33,7 +36,10 @@ const UI = {
   en: {
     breadcrumb: "Breadcrumb",
     what: "What it is",
+    benefits: "Why it helps",
     how: "How it works",
+    guides: "Step by step",
+    updated: "Last updated:",
     can: "What you can do",
     faq: "Frequently asked questions",
     related: "Keep exploring",
@@ -73,6 +79,17 @@ const h2Style = {
   lineHeight: 1.2,
   margin: "0 0 16px",
 };
+
+// "6 de diciembre de 2026" / "6 December 2026", fixed (no time zone or locale data), so server and
+// browser render the same text.
+const MONTHS = {
+  es: ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre"],
+  en: ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"],
+};
+function formatDate(iso, lang) {
+  const [y, m, d] = iso.split("-").map(Number);
+  return lang === "en" ? `${d} ${MONTHS.en[m - 1]} ${y}` : `${d} de ${MONTHS.es[m - 1]} de ${y}`;
+}
 
 function Eyebrow({ children }) {
   return (
@@ -232,6 +249,29 @@ export default function LandingPage({ slug }) {
           </div>
         </section>
 
+        {t.benefits?.length ? (
+          <section style={{ ...container, paddingTop: 20, paddingBottom: 28 }}>
+            <h2 style={h2Style}>{ui.benefits}</h2>
+            <ul
+              style={{
+                listStyle: "none",
+                margin: 0,
+                padding: 0,
+                display: "grid",
+                gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 240px), 1fr))",
+                gap: 16,
+              }}
+            >
+              {t.benefits.map((b) => (
+                <li key={b.title} style={{ background: BRAND.sand, borderRadius: 20, padding: "20px 18px" }}>
+                  <h3 style={{ fontSize: 17, fontWeight: 800, margin: "0 0 6px" }}>{b.title}</h3>
+                  <p style={{ fontSize: 15, lineHeight: 1.55, margin: 0 }}>{b.body}</p>
+                </li>
+              ))}
+            </ul>
+          </section>
+        ) : null}
+
         <section style={{ ...container, paddingTop: 20, paddingBottom: 28 }}>
           <h2 style={h2Style}>{ui.how}</h2>
           <ol
@@ -296,6 +336,60 @@ export default function LandingPage({ slug }) {
           ) : null}
         </section>
 
+        {/* Step-by-step guides: real ordered lists naming the app's own buttons, each with its own id so a
+            guide can be linked to directly. */}
+        {t.guides?.length ? (
+          <section style={{ ...container, paddingTop: 20, paddingBottom: 28 }}>
+            <h2 style={h2Style}>{ui.guides}</h2>
+            <div style={{ display: "flex", flexDirection: "column", gap: 20 }}>
+              {t.guides.map((guide, gi) => {
+                const shot = guide.image ? HOME_IMAGES[guide.image] ?? null : null;
+                return (
+                  <article
+                    key={guide.title}
+                    id={`guia-${gi + 1}`}
+                    style={{
+                      ...card,
+                      padding: "22px 20px",
+                      display: "flex",
+                      flexWrap: "wrap",
+                      gap: 28,
+                      alignItems: "flex-start",
+                      scrollMarginTop: 76,
+                    }}
+                  >
+                    <div style={{ flex: "1 1 380px", minWidth: 0 }}>
+                      <h3 style={{ fontSize: 19, fontWeight: 800, margin: "0 0 14px", lineHeight: 1.3 }}>
+                        {guide.title}
+                      </h3>
+                      <ol className="pp-steps" style={{ margin: 0, paddingLeft: 26, fontSize: 16, lineHeight: 1.6, listStyleType: "decimal" }}>
+                        {guide.steps.map((step) => (
+                          <li key={step} style={{ marginBottom: 8, paddingLeft: 4 }}>
+                            {step}
+                          </li>
+                        ))}
+                      </ol>
+                    </div>
+                    {shot ? (
+                      <div style={{ flex: "0 1 240px", minWidth: 0, margin: "0 auto" }}>
+                        <img
+                          src={shot.src}
+                          alt={guide.alt ?? guide.title}
+                          width={shot.width}
+                          height={shot.height}
+                          loading="lazy"
+                          decoding="async"
+                          style={{ display: "block", width: "100%", maxWidth: 240, height: "auto", margin: "0 auto" }}
+                        />
+                      </div>
+                    ) : null}
+                  </article>
+                );
+              })}
+            </div>
+          </section>
+        ) : null}
+
         {/* FAQ: plain headings and paragraphs (not collapsed), so every answer is visible text. */}
         <section style={{ ...container, paddingTop: 20, paddingBottom: 28 }}>
           <h2 style={h2Style}>{ui.faq}</h2>
@@ -350,6 +444,10 @@ export default function LandingPage({ slug }) {
             })}
           </ul>
         </nav>
+
+        <p style={{ ...container, margin: "0 auto 16px", fontSize: 13, color: BRAND.muted }}>
+          {ui.updated} <time dateTime={LANDING_UPDATED}>{formatDate(LANDING_UPDATED, lang)}</time>
+        </p>
 
         <section style={{ ...container, paddingTop: 8, paddingBottom: 56 }}>
           <div

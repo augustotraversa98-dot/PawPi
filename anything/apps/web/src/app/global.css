@@ -103,6 +103,11 @@
     display: inline;
   }
 }
+/* Numbered step-by-step guides (LandingPage): bold numbers in the brand brown. */
+.pp-steps li::marker {
+  font-weight: 800;
+  color: #3B241B;
+}
 .pp-menu-link:hover {
   text-decoration: underline;
   text-underline-offset: 2px;

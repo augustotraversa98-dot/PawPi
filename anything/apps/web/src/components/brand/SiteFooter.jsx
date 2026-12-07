@@ -3,7 +3,7 @@ import AppStoreButton from "@/components/brand/AppStoreButton";
 import BrandLockup from "@/components/brand/BrandLockup";
 import { BRAND, FONT_SANS, PAGE_MAX_WIDTH, SUPPORT_EMAIL } from "@/lib/brand/tokens";
 import { SECTION_IDS } from "@/lib/home/copy";
-import { LANDING_GROUPS, landingsInGroup } from "@/lib/landings/pages";
+import { LANDING_GROUPS, landingBySlug, landingsInGroup } from "@/lib/landings/pages";
 import { useLang } from "@/lib/legal/useLang";
 
 const LABELS = {
@@ -152,6 +152,7 @@ export default function SiteFooter() {
               id="footer-explore"
               title={t.explore}
               items={[
+                page(landingBySlug("que-es-pawpi").path, landingBySlug("que-es-pawpi")[lang].menu),
                 section(SECTION_IDS.features, t.features),
                 section(SECTION_IDS.screenshots, t.screenshots),
                 section(SECTION_IDS.audiences, t.audiences),
