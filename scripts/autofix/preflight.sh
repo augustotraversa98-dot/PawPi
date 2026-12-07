@@ -47,8 +47,12 @@ if [ "$SOURCE" != "manual" ]; then
 fi
 
 # 2. dedupe: an OPEN autofix PR for the same alertname means the fix is already in flight
-OPEN_PRS="$(gh api "repos/$REPO/pulls?state=open&per_page=100")"
-RES="$(jq -n --arg a "$ALERT" --argjson p "$OPEN_PRS" '{alertname:$a, openPrs:$p}' | node "$GATE" preflight --kill "${AUTOFIX_ENABLED:-}")"
+#    The PR list goes through a pipe, never a command-line argument: 100 full PR objects (bodies included) exceed the kernel's
+#    argument-size limit ("jq: Argument list too long", which broke the P1-ServerMetricsSilent run of 2026-12-07). Only the
+#    fields the dedupe reads are kept.
+RES="$(gh api "repos/$REPO/pulls?state=open&per_page=100" \
+  | jq --arg a "$ALERT" '{alertname:$a, openPrs:[.[] | {number, head:{ref:.head.ref}, labels:[(.labels // [])[] | {name}]}]}' \
+  | node "$GATE" preflight --kill "${AUTOFIX_ENABLED:-}")"
 DUP="$(jq -r '.duplicate // ""' <<<"$RES")"
 ISSUE_ONLY="$(jq -r .issueOnly <<<"$RES")"
 emit killed false; emit duplicate "$DUP"; emit issue_only "$ISSUE_ONLY"
