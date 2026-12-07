@@ -1,5 +1,6 @@
 // @vitest-environment node
 import { describe, it, expect } from "vitest";
+import { createHash } from "node:crypto";
 import { existsSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { Hono } from "hono";
@@ -19,6 +20,7 @@ import { securityHeaders } from "./securityHeaders.js";
 import { HOME_COPY } from "@/lib/home/copy";
 import { appStoreUrl } from "@/lib/brand/tokens";
 import { LEGAL_TITLES } from "@/lib/legal/titles";
+import { AGENT_SKILLS } from "@/lib/agent/skills";
 
 const web = resolve(__dirname, "../../../..");
 const SPA_HTML = "<!doctype html><html><body>spa</body></html>";
@@ -288,13 +290,37 @@ describe("/.well-known documents", () => {
     expect(existsSync(resolve(web, "src/app/api/health/deep/route.js"))).toBe(true);
   });
 
-  it("agent skills index: valid and empty", async () => {
+  it("agent skills index: v0.2.0 entries whose digests match the served SKILL.md bytes", async () => {
     const res = await get(SKILLS_INDEX_PATH);
     expect(res.headers.get("content-type")).toBe("application/json");
-    expect(await res.json()).toEqual({
-      $schema: "https://schemas.agentskills.io/discovery/0.2.0/schema.json",
-      skills: [],
-    });
+    const body = await res.json();
+    expect(body.$schema).toBe("https://schemas.agentskills.io/discovery/0.2.0/schema.json");
+    expect(body.skills.length).toBeGreaterThan(0);
+    expect(new Set(body.skills.map((s) => s.name)).size).toBe(body.skills.length);
+    for (const entry of body.skills) {
+      expect(Object.keys(entry).sort()).toEqual(["description", "digest", "name", "type", "url"]);
+      expect(entry.name).toMatch(/^[a-z0-9]+(-[a-z0-9]+)*$/);
+      expect(entry.name.length).toBeLessThanOrEqual(64);
+      expect(entry.type).toBe("skill-md");
+      expect(entry.description.length).toBeGreaterThan(0);
+      expect(entry.description.length).toBeLessThanOrEqual(1024);
+      expect(entry.url).toBe(`/.well-known/agent-skills/${entry.name}/SKILL.md`);
+      expect(entry.digest).toMatch(/^sha256:[0-9a-f]{64}$/);
+
+      const skill = await get(entry.url);
+      expect(skill.headers.get("content-type")).toBe("text/markdown; charset=utf-8");
+      const bytes = Buffer.from(await skill.arrayBuffer());
+      expect(`sha256:${createHash("sha256").update(bytes).digest("hex")}`).toBe(entry.digest);
+      // Frontmatter name and description match the index entry.
+      const text = bytes.toString("utf8");
+      expect(text.startsWith(`---\nname: ${entry.name}\ndescription: ${entry.description}\n---\n`)).toBe(true);
+    }
+  });
+
+  it.each(AGENT_SKILLS.map((s) => [s.name, s]))("skill %s claims nothing PawPi does not have", (_name, skill) => {
+    expect(skill.markdown).not.toMatch(/\b(mcp|a2a|openapi|android)\b/i);
+    expect(skill.markdown).not.toContain("🐾");
+    expect(skill.markdown.length / 4).toBeLessThan(5000);
   });
 
   it("ARD manifest: host, and entries that follow the schema", async () => {
@@ -321,7 +347,7 @@ describe("/.well-known documents", () => {
     expect(body).toEqual(AI_CATALOG);
   });
 
-  it.each([API_CATALOG_PATH, SKILLS_INDEX_PATH, AI_CATALOG_PATH])("HEAD %s works", async (path) => {
+  it.each([API_CATALOG_PATH, SKILLS_INDEX_PATH, AI_CATALOG_PATH, ...AGENT_SKILLS.map((s) => s.path)])("HEAD %s works", async (path) => {
     const res = await get(path, { method: "HEAD" });
     expect(await res.text()).toBe("");
   });

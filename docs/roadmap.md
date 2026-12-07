@@ -222,7 +222,7 @@ Report: [`night-run/2026-11-26/REPORT-build34-vet-sharing.md`](night-run/2026-11
 
 ## 2026-11-25 — Website agent discovery (isitagentready.com checks) — web-only, Railway deploy on merge, no EAS build, no migration
 - New `utils/agentDiscovery.js` middleware (GET/HEAD only, exact paths only; `/api/*` byte-identical, pinned by test): RFC 8288 `Link` headers on the five public pages; `text/markdown` versions when `Accept` asks (`Vary: Accept`, `x-markdown-tokens`), built from `lib/home/copy.js` and `content/legal`.
-- `/.well-known/api-catalog` (one real entry: `/api/health/deep`), `/.well-known/agent-skills/index.json` (empty: none published), `/.well-known/ai-catalog.json` (one entry: the API catalog).
+- `/.well-known/api-catalog` (one real entry: `/api/health/deep`), `/.well-known/agent-skills/index.json` (two `skill-md` skills, `pawpi-overview` and `pawpi-lost-dog-qr-tag`, from `src/lib/agent/skills.js`), `/.well-known/ai-catalog.json` (one entry: the API catalog).
 - Skipped on purpose: MCP server card (no MCP server), WebMCP (would expose signed-in actions), DNS-AID + DNSSEC (DNS work, owner). No cache rules, no change to CSP or probe-path exemptions.
 
 ---

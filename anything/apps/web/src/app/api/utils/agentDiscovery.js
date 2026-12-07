@@ -7,13 +7,15 @@
 // goes straight to the next handler untouched. Registered in __create/index.ts after blockProbePaths()
 // and before the API routes / React Router handler.
 //
-// PUBLISH ONLY WHAT EXISTS. PawPi has no public third-party API, no OpenAPI document, no MCP server, no
-// A2A agent and no agent skills; nothing here may claim otherwise.
+// PUBLISH ONLY WHAT EXISTS. PawPi has no public third-party API, no OpenAPI document, no MCP server and
+// no A2A agent; nothing here may claim otherwise. The agent skills (lib/agent/skills.js) are read-only
+// SKILL.md descriptions of the public app, served at /.well-known/agent-skills/<name>/SKILL.md.
 //
 // No cache headers on purpose: Cloudflare sits in front and these responses stay uncached (DYNAMIC).
 import { MARKDOWN_PATHS, markdownPage } from "@/lib/agent/markdown";
 import { SITE_URL } from "@/lib/brand/tokens";
 import { langFromSearch } from "@/lib/legal/lang";
+import { AGENT_SKILLS } from "@/lib/agent/skills";
 
 export const API_CATALOG_PATH = "/.well-known/api-catalog";
 export const SKILLS_INDEX_PATH = "/.well-known/agent-skills/index.json";
@@ -32,10 +34,16 @@ export const API_CATALOG = {
   ],
 };
 
-// Agent Skills Discovery RFC v0.2.0. PawPi publishes no agent skills.
+// Agent Skills Discovery RFC v0.2.0. Each digest is the SHA-256 of the SKILL.md bytes served below.
 export const SKILLS_INDEX = {
   $schema: "https://schemas.agentskills.io/discovery/0.2.0/schema.json",
-  skills: [],
+  skills: AGENT_SKILLS.map(({ name, description, path, digest }) => ({
+    name,
+    type: "skill-md",
+    description,
+    url: path,
+    digest,
+  })),
 };
 
 // ARD / ai-catalog manifest. Its single entry is the API catalog above.
@@ -69,6 +77,10 @@ const DOCUMENTS = new Map([
   ],
   [SKILLS_INDEX_PATH, { type: "application/json", body: SKILLS_INDEX }],
   [AI_CATALOG_PATH, { type: "application/json", body: AI_CATALOG }],
+  ...AGENT_SKILLS.map((skill) => [
+    skill.path,
+    { type: "text/markdown; charset=utf-8", body: skill.markdown },
+  ]),
 ]);
 
 // Accept header -> [{ type, q }]. A missing q is 1; an unreadable or out-of-range one counts as 0.
@@ -127,7 +139,8 @@ export function agentDiscovery() {
 
     const document = DOCUMENTS.get(c.req.path);
     if (document) {
-      return c.body(JSON.stringify(document.body), 200, {
+      const body = typeof document.body === "string" ? document.body : JSON.stringify(document.body);
+      return c.body(body, 200, {
         "Content-Type": document.type,
         "Access-Control-Allow-Origin": "*",
         ...(document.link ? { Link: document.link } : {}),
