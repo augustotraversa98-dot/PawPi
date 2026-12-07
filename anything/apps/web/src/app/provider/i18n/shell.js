@@ -6,6 +6,7 @@ export default {
     publicSite: "PawPi website",
     openMenu: "Open menu",
     closeMenu: "Close menu",
+    signOut: "Sign out",
     languageLabel: "Language",
     nav: {
       dashboard: "Dashboard",
@@ -67,6 +68,7 @@ export default {
     publicSite: "Sitio de PawPi",
     openMenu: "Abrir menú",
     closeMenu: "Cerrar menú",
+    signOut: "Cerrar sesión",
     languageLabel: "Idioma",
     nav: {
       dashboard: "Panel",
