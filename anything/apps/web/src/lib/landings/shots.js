@@ -41,7 +41,8 @@ export const LANDING_SHOTS = {
 };
 
 /**
- * The image for `key` in `lang`: { src, width, height, kind, localized }. `localized` is false when the
+ * The image for `key` in `lang`: { src, width, height, kind, framed?, localized }. `framed` marks a homepage
+ * store screenshot, whose device frame is part of the image (Screenshot draws none around it). `localized` is false when the
  * screen shown is not in the page's language (a Spanish-only shot, or a legacy home screenshot on the
  * English page). Returns null for an unknown key.
  */
@@ -51,9 +52,9 @@ export function landingShot(key, lang) {
   const home = HOME_IMAGES[key];
   if (shot && shot.langs.includes(lang)) return fileShot(key, shot, lang, true);
   // The homepage screenshots are Spanish screens.
-  if (home && lang === "es") return { ...home, kind: "phone", localized: true };
+  if (home && lang === "es") return { ...home, kind: "phone", framed: true, localized: true };
   if (shot) return fileShot(key, shot, shot.langs[0], false);
-  if (home) return { ...home, kind: "phone", localized: false };
+  if (home) return { ...home, kind: "phone", framed: true, localized: false };
   return null;
 }
 
