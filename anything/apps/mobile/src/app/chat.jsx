@@ -196,6 +196,9 @@ export default function ChatScreen() {
           showsVerticalScrollIndicator={false}
           contentContainerStyle={{ paddingVertical: 16, paddingHorizontal: 16 }}
           keyboardShouldPersistTaps="handled"
+          keyboardDismissMode="on-drag"
+          // The list shrinks when the keyboard lifts the composer: keep the newest message in view.
+          onLayout={() => scrollViewRef.current?.scrollToEnd({ animated: false })}
         >
           {isLoading || resolvingThread ? (
             <View style={{ alignItems: "center", paddingVertical: 40 }}>

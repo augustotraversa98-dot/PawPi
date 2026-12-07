@@ -10,10 +10,10 @@ import {
   Image,
   Alert,
   ActivityIndicator,
-  Platform,
-  KeyboardAvoidingView,
 } from "react-native";
 import KeyboardAwareScrollView from "@/components/KeyboardAwareScrollView";
+import KeyboardAvoidingAnimatedView from "@/components/KeyboardAvoidingAnimatedView";
+import useKeyboardMetrics from "@/hooks/useKeyboardMetrics";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import {
   X,
@@ -158,6 +158,7 @@ export default function PhotoCheckCaptureModal({
   const { t } = useTranslation();
   // Full-screen Modal: edge-to-edge on Android (SDK 54), so pad by the real status/nav bars (H-08).
   const insets = useSafeAreaInsets();
+  const { keyboardVisible } = useKeyboardMetrics();
   const { data: currentPet } = useCurrentPet();
   const queryClient = useQueryClient();
   const [upload, { loading: uploading }] = useUpload();
@@ -354,10 +355,9 @@ export default function PhotoCheckCaptureModal({
       // Android back mid-upload/save is ignored (busy), so the save is not orphaned behind a closed sheet.
       onRequestClose={requestClose}
     >
-      <KeyboardAvoidingView
-        style={{ flex: 1, backgroundColor: C.cream }}
-        behavior={Platform.OS === "ios" ? "padding" : undefined}
-      >
+      {/* Lifts the Save footer above the keyboard on BOTH platforms (RN KeyboardAvoidingView with behavior
+          undefined left it under the keyboard on Android, where edge-to-edge does not resize the window). */}
+      <KeyboardAvoidingAnimatedView style={{ flex: 1, backgroundColor: C.cream }} behavior="padding">
         {/* Header */}
         <View
           style={{
@@ -850,7 +850,7 @@ export default function PhotoCheckCaptureModal({
           <View
             style={{
               padding: 20,
-              paddingBottom: Math.max(insets.bottom, 10) + 20,
+              paddingBottom: keyboardVisible ? 12 : Math.max(insets.bottom, 10) + 20,
               borderTopWidth: 1,
               borderTopColor: C.peach,
               backgroundColor: C.cream,
@@ -898,7 +898,7 @@ export default function PhotoCheckCaptureModal({
             </TouchableOpacity>
           </View>
         )}
-      </KeyboardAvoidingView>
+      </KeyboardAvoidingAnimatedView>
     </Modal>
   );
 }

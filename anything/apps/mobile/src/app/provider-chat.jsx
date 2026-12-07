@@ -182,6 +182,10 @@ export default function ProviderChatScreen() {
           ref={scrollRef}
           contentContainerStyle={{ padding: 16, paddingBottom: 16 }}
           showsVerticalScrollIndicator={false}
+          keyboardShouldPersistTaps="handled"
+          keyboardDismissMode="on-drag"
+          // The list shrinks when the keyboard lifts the composer: keep the newest message in view.
+          onLayout={() => scrollRef.current?.scrollToEnd({ animated: false })}
         >
           {ordered.length === 0 ? (
             <View style={{ alignItems: "center", paddingVertical: 60 }}>

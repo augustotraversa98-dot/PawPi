@@ -4,12 +4,12 @@ import {
   Text,
   TouchableOpacity,
   Modal,
-  KeyboardAvoidingView,
-  Platform,
   Alert,
   ActivityIndicator,
 } from "react-native";
 import KeyboardAwareScrollView from "@/components/KeyboardAwareScrollView";
+import KeyboardAvoidingAnimatedView from "@/components/KeyboardAvoidingAnimatedView";
+import useKeyboardMetrics from "@/hooks/useKeyboardMetrics";
 import { X, Plus, Trash2 } from "lucide-react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useTranslation } from "react-i18next";
@@ -33,6 +33,7 @@ export default function WalkRoutineModal({
 }) {
   const { t } = useTranslation();
   const insets = useSafeAreaInsets();
+  const { keyboardVisible } = useKeyboardMetrics();
   const petLabel = petName || t("healthDataUi.yourPetLower");
   const {
     step,
@@ -320,11 +321,10 @@ export default function WalkRoutineModal({
 
   return (
     <Modal visible={visible} animationType="slide" transparent={true} onRequestClose={handleRequestClose}>
-      <KeyboardAvoidingView
-        style={{ flex: 1 }}
-        behavior={Platform.OS === "ios" ? "padding" : undefined}
-        keyboardVerticalOffset={0}
-      >
+      {/* Lifts the pinned Save bar above the keyboard on BOTH platforms. RN's KeyboardAvoidingView with
+          behavior undefined did nothing on Android (edge-to-edge: the window is not resized), so the
+          Save bar stayed under the keyboard. See docs/keyboard-convention.md. */}
+      <KeyboardAvoidingAnimatedView style={{ flex: 1 }} behavior="padding">
         <View style={{ flex: 1, backgroundColor: C.cream }}>
           <View
             testID="walk-routine-header"
@@ -528,7 +528,8 @@ export default function WalkRoutineModal({
             testID="walk-routine-save-bar"
             style={{
               padding: 20,
-              paddingBottom: Math.max(insets.bottom, 10) + 20,
+              // The keyboard covers the home indicator: drop that padding while typing (more form visible).
+              paddingBottom: keyboardVisible ? 12 : Math.max(insets.bottom, 10) + 20,
               borderTopWidth: 1,
               borderTopColor: C.peach,
               backgroundColor: C.cream,
@@ -562,7 +563,7 @@ export default function WalkRoutineModal({
             </TouchableOpacity>
           </View>
         </View>
-      </KeyboardAvoidingView>
+      </KeyboardAvoidingAnimatedView>
     </Modal>
   );
 }

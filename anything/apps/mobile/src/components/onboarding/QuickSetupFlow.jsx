@@ -16,6 +16,7 @@ import {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useTranslation } from "react-i18next";
 import KeyboardAwareScrollView from "@/components/KeyboardAwareScrollView";
+import useKeyboardMetrics from "@/hooks/useKeyboardMetrics";
 import DateField from "@/components/DateField";
 import TimeField from "@/components/TimeField";
 import { PressableScale } from "@/components/ui";
@@ -48,6 +49,7 @@ const TRACKING_ICONS = { vet: "🩺", checks: "✅", vaccines: "💉", walks: "�
 
 function Screen({ children, footer }) {
   const insets = useSafeAreaInsets();
+  const { keyboardVisible } = useKeyboardMetrics();
   return (
     <KeyboardAvoidingView
       style={{ flex: 1, backgroundColor: COLORS.cream }}
@@ -67,7 +69,8 @@ function Screen({ children, footer }) {
             backgroundColor: COLORS.cream,
             paddingHorizontal: SPACING.xxl,
             paddingTop: SPACING.md,
-            paddingBottom: insets.bottom + SPACING.md,
+            // The keyboard covers the home indicator: no gap between Continue and the keyboard.
+            paddingBottom: (keyboardVisible ? 0 : insets.bottom) + SPACING.md,
             borderTopWidth: 1,
             borderTopColor: MATERIALS.hairline,
           }}

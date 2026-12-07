@@ -252,6 +252,7 @@ export default function MessagesScreen() {
         showsVerticalScrollIndicator={false}
         contentContainerStyle={{ paddingBottom: insets.bottom + 20 }}
         keyboardShouldPersistTaps="handled"
+        keyboardDismissMode="on-drag"
       >
         {/* Owner search results — tap to start a DM (people only). */}
         {q.length >= 2 && (
