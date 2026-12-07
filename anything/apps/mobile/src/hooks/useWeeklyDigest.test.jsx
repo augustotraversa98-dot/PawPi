@@ -55,4 +55,19 @@ describe("weekly digest prefs", () => {
     expect(opts.method).toBe("PUT");
     expect(JSON.parse(opts.body)).toEqual({ email_enabled: true });
   });
+
+  it("flips the cached pref at once (before the server answers) and rolls it back when the save fails", async () => {
+    const client = makeClient();
+    client.setQueryData(["weekly-digest-prefs"], { push_enabled: true, email_enabled: false });
+    let fail;
+    global.fetch.mockReturnValue(new Promise((resolve) => { fail = () => resolve({ ok: false, status: 500, json: async () => ({}) }); }));
+    const { result } = renderHook(() => useUpdateWeeklyDigestPrefs(), { wrapper: makeWrapper(client) });
+    const saving = result.current.mutateAsync({ email_enabled: true }).catch(() => "failed");
+    await waitFor(() =>
+      expect(client.getQueryData(["weekly-digest-prefs"])).toEqual({ push_enabled: true, email_enabled: true }),
+    );
+    fail();
+    expect(await saving).toBe("failed");
+    expect(client.getQueryData(["weekly-digest-prefs"])).toEqual({ push_enabled: true, email_enabled: false });
+  });
 });

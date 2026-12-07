@@ -3,7 +3,7 @@
 // present; toggling a channel PUTs the pref. i18n resolves against the real English catalog.
 
 import React from "react";
-import { render, fireEvent } from "@testing-library/react-native";
+import { render, fireEvent, act } from "@testing-library/react-native";
 
 let mockDigest;
 let mockPrefs;
@@ -38,7 +38,7 @@ jest.mock("@/hooks/usePetProfile", () => ({
 jest.mock("@/hooks/useWeeklyDigest", () => ({
   useWeeklyDigest: () => mockDigest,
   useWeeklyDigestPrefs: () => mockPrefs,
-  useUpdateWeeklyDigestPrefs: () => ({ mutate: mockMutate }),
+  useUpdateWeeklyDigestPrefs: () => ({ mutateAsync: mockMutate }),
 }));
 
 import WeeklyDigestScreen from "./weekly-digest";
@@ -46,7 +46,7 @@ import WeeklyDigestScreen from "./weekly-digest";
 beforeEach(() => {
   mockShareProps = undefined;
   mockRouterPush.mockReset();
-  mockMutate = jest.fn();
+  mockMutate = jest.fn(() => Promise.resolve({}));
   mockPrefs = { data: { push_enabled: true, email_enabled: false } };
   mockDigest = {
     isLoading: false,
@@ -96,13 +96,11 @@ test("an empty week shows the honest headline and zeroed tiles (no fake numbers)
   expect(queryByTestId("friends-strip")).toBeNull();
 });
 
-test("toggling email PUTs the pref", () => {
+test("toggling email PUTs the pref and the switch moves at once", () => {
   const { getByTestId } = render(<WeeklyDigestScreen />);
   fireEvent(getByTestId("pref-email"), "valueChange", true);
-  expect(mockMutate).toHaveBeenCalledWith(
-    { email_enabled: true },
-    expect.objectContaining({ onError: expect.any(Function) }),
-  );
+  expect(mockMutate).toHaveBeenCalledWith({ email_enabled: true });
+  expect(getByTestId("pref-email").props.value).toBe(true);
 });
 
 // Night run 2 (R2-B-14/15).
@@ -117,14 +115,17 @@ test("a failed load shows an error with Retry, not a made-up 'great week' with z
   expect(refetch).toHaveBeenCalled();
 });
 
-test("a pref that fails to save says so (Spanish-ready copy), and the switches have names", () => {
+test("a pref that fails to save says so (Spanish-ready copy), goes back, and the switches have names", async () => {
   const { Alert } = require("react-native");
   const alertSpy = jest.spyOn(Alert, "alert").mockImplementation(() => {});
-  mockMutate = jest.fn((_change, { onError }) => onError(new Error("Network request failed")));
+  mockMutate = jest.fn(() => Promise.reject(new Error("Network request failed")));
   const { getByTestId } = render(<WeeklyDigestScreen />);
   expect(getByTestId("pref-push").props.accessibilityLabel).toBeTruthy();
-  fireEvent(getByTestId("pref-push"), "valueChange", false);
+  await act(async () => {
+    fireEvent(getByTestId("pref-push"), "valueChange", false);
+  });
   expect(alertSpy).toHaveBeenCalledWith("Error", "We couldn't save that setting. Please try again.");
+  expect(getByTestId("pref-push").props.value).toBe(true);
   alertSpy.mockRestore();
 });
 

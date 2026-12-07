@@ -6,7 +6,8 @@
 
 import React, { useState } from "react";
 import { COLORS } from "@/constants/theme";
-import { View, Text, ScrollView, TouchableOpacity, Switch, ActivityIndicator, Alert } from "react-native";
+import { View, Text, ScrollView, TouchableOpacity, ActivityIndicator, Alert } from "react-native";
+import { Switch } from "@/components/ui/Switch";
 import { Image } from "expo-image";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useRouter } from "expo-router";
@@ -56,10 +57,15 @@ export default function WeeklyDigestScreen() {
   const { data: prefs } = useWeeklyDigestPrefs();
   const updatePrefs = useUpdateWeeklyDigestPrefs();
   // A failed save used to do nothing visible: the switch just slid back. Say so.
+  // The switch moves on tap (optimistic in useUpdateWeeklyDigestPrefs); a failed save puts it back and says so.
   const savePref = (change) =>
-    updatePrefs.mutate(change, {
-      onError: () => Alert.alert(t("common.error"), t("weeklyDigest.prefsSaveFailed")),
-    });
+    updatePrefs.mutateAsync(change).then(
+      () => true,
+      () => {
+        Alert.alert(t("common.error"), t("weeklyDigest.prefsSaveFailed"));
+        return false;
+      },
+    );
 
   const state = data?.state || "rich";
   const headline =

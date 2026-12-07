@@ -8,9 +8,9 @@ import {
   ScrollView,
   Modal,
   TextInput,
-  Switch,
   Alert,
 } from "react-native";
+import { Switch } from "@/components/ui/Switch";
 import KeyboardSafeSheet from "@/components/KeyboardSafeSheet";
 import useFormBaseline from "@/hooks/useFormBaseline";
 import useDiscardGuard from "@/hooks/useDiscardGuard";
@@ -29,13 +29,13 @@ import { getLocalPostDateString } from "@/utils/dateUtils";
 import { CADENCE_OPTIONS_FULL } from "./CadenceFrequencySelector";
 import ScheduleBlock, { scheduleFromItem } from "./ScheduleBlock";
 
-// Dose-course (medication / supplement) cadence list = the full ScheduleBlock
-// set MINUS Once: the dose-course generator branch has no Once handling (Once
-// would fall through to the day-pattern path and fire daily), so it is not
-// offered for these two subtypes. Every other subtype keeps its own UI.
-export const MED_CADENCE_OPTIONS = CADENCE_OPTIONS_FULL.filter(
-  (f) => f !== ROUTINE_FREQUENCY.ONCE,
-);
+// Dose-course (medication / supplement) cadence list = the full ScheduleBlock set, Once included ("just today's
+// dose", TestFlight 1.0.7): the dose-course generator fires a Once item's dose times on its Date only.
+export const MED_CADENCE_OPTIONS = CADENCE_OPTIONS_FULL;
+
+// A one-time dose has no course to end: picking Once clears "End date" and the field is disabled.
+export const applyDoseSchedule = (schedule) =>
+  schedule.frequency === ROUTINE_FREQUENCY.ONCE ? { ...schedule, endDate: "" } : schedule;
 
 const C = {
   cream: COLORS.cream,
@@ -220,8 +220,11 @@ export default function MedicalCareRoutineModal({
 
   useEffect(() => {
     if (visible) {
-      setItems(itemsFromRoutine(editingRoutine));
-      setStep("list");
+      const initial = itemsFromRoutine(editingRoutine);
+      setItems(initial);
+      // A brand-new Medical Care routine opens straight on "What type of care?": the empty list with its lone
+      // "Add care" button was an extra tap (TestFlight 1.0.7). An existing routine still opens on its list.
+      setStep(initial.length === 0 && !editingRoutine ? "pickType" : "list");
       setEditingItem(null);
     }
   }, [visible, editingRoutine]);
@@ -232,6 +235,18 @@ export default function MedicalCareRoutineModal({
   const handleAddItem = () => {
     setEditingItem(null);
     setStep("pickType");
+  };
+
+  // Closing "What type of care?" goes back to the list, or, when there is nothing on it yet (the new-routine
+  // shortcut above), closes the whole flow instead of showing an empty list.
+  const leavePickType = () => {
+    if (items.length === 0 && !editingRoutine) onClose();
+    else setStep("list");
+  };
+  // Cancelling a care item's form returns to where it came from: the type picker when the list is still empty.
+  const leaveItemForm = () => {
+    setEditingItem(null);
+    setStep(items.length === 0 && !editingRoutine ? "pickType" : "list");
   };
 
   const handlePickType = (subtype) => {
@@ -451,7 +466,7 @@ export default function MedicalCareRoutineModal({
   // ---------- PICK TYPE STEP ----------
   if (step === "pickType") {
     return (
-      <Modal visible={visible} animationType="slide" transparent={true} onRequestClose={() => setStep("list")}>
+      <Modal visible={visible} animationType="slide" transparent={true} onRequestClose={leavePickType}>
         <View
           style={{
             flex: 1,
@@ -470,7 +485,7 @@ export default function MedicalCareRoutineModal({
             <Header
               title={t("routinesUi.medicalCare.addCareItem")}
               subtitle={t("routinesUi.medicalCare.whatTypeOfCareDo")}
-              onClose={() => setStep("list")}
+              onClose={leavePickType}
               compact
             />
             <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 16 + bottomInset }}>
@@ -529,10 +544,7 @@ export default function MedicalCareRoutineModal({
     <ItemFormModal
       visible={visible}
       item={editingItem}
-      onCancel={() => {
-        setEditingItem(null);
-        setStep("list");
-      }}
+      onCancel={leaveItemForm}
       onSave={handleSaveItem}
     />
   );
@@ -868,7 +880,7 @@ function ItemFormModal({ visible, item, onCancel, onSave }) {
               in the multi-add Time(s) field below (DoseTimes). */}
           <ScheduleBlock
             value={scheduleFromItem(draft)}
-            onChange={(schedule) => set(schedule)}
+            onChange={(schedule) => set(applyDoseSchedule(schedule))}
             hideTime
             cadenceOptions={MED_CADENCE_OPTIONS}
             color={C.terracotta}
@@ -882,8 +894,10 @@ function ItemFormModal({ visible, item, onCancel, onSave }) {
           <Label small>{t("routinesUi.medicalCare.endDateOptional")}</Label>
           <View style={{ marginBottom: 10 }}>
             <DateField
-              value={draft.endDate}
+              value={draft.frequency === ROUTINE_FREQUENCY.ONCE ? "" : draft.endDate}
               onChange={(v) => set({ endDate: v })}
+              disabled={draft.frequency === ROUTINE_FREQUENCY.ONCE}
+              testID="medication-end-date"
             />
           </View>
 

@@ -1781,6 +1781,12 @@ function medicalCareOccurrences(item, frequency, anchor, rangeStart, rangeEnd) {
   if (rangeEnd < start) return out;
   const anchorDay = startOfDay(anchor);
 
+  // Once ("just today's dose"): the item's Date alone, when it falls in the range. Without this a Once dose course
+  // fell through to the day-pattern walk below and rang every day.
+  if (isOnceFrequency(frequency)) {
+    return anchorDay >= start && anchorDay <= rangeEnd ? [anchorDay] : out;
+  }
+
   if (isMonthCadenceFrequency(frequency)) {
     const step = MONTH_CADENCE_STEPS[frequency];
     let n = 0;

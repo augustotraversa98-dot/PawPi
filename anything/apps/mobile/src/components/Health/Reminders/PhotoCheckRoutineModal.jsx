@@ -5,9 +5,9 @@ import {
   Text,
   TouchableOpacity,
   TextInput,
-  Switch,
   Alert,
 } from "react-native";
+import { Switch } from "@/components/ui/Switch";
 import { Check, ChevronDown, ChevronUp } from "lucide-react-native";
 import { useTranslation } from "react-i18next";
 import KeyboardSafeFormModal from "@/components/KeyboardSafeFormModal";

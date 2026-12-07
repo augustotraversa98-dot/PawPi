@@ -9,10 +9,10 @@ import {
   ScrollView,
   Modal,
   TextInput,
-  Switch,
   Alert,
   Pressable,
 } from "react-native";
+import { Switch } from "@/components/ui/Switch";
 import { X, Plus, Trash2, ChevronDown, ChevronUp } from "lucide-react-native";
 import {
   ROUTINE_TYPES,

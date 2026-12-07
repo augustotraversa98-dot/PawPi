@@ -4,6 +4,7 @@ import {
   buildHomeSocialMeta,
   isPrivateLinkPath,
   isPublicPath,
+  publicPageTitle,
 } from "@/lib/home/meta";
 import { buildLandingHead } from "@/lib/landings/meta";
 
@@ -16,10 +17,12 @@ export default function PublicHead({ pathname, search }) {
   if (!isPublicPath(pathname)) return null;
   const isHome = pathname === "/";
   const landing = buildLandingHead(pathname, search);
+  const title = landing ? null : publicPageTitle(pathname, search);
 
   return (
     <>
       <meta name="apple-itunes-app" content={appleItunesAppContent()} />
+      {title ? <title>{title}</title> : null}
       {isHome
         ? buildHomeSocialMeta({ search }).map((tag) => (
             <meta key={tag.property || tag.name} {...tag} />

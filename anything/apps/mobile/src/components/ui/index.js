@@ -8,3 +8,4 @@ export { Button } from "./Button";
 export { PressableScale } from "./PressableScale";
 export { PawMark } from "./PawMark";
 export { ErrorState } from "./ErrorState";
+export { Switch } from "./Switch";

@@ -1,6 +1,7 @@
 import React from "react";
 import { COLORS } from "@/constants/theme";
-import { View, Text, TouchableOpacity, TextInput, Switch } from "react-native";
+import { View, Text, TouchableOpacity, TextInput } from "react-native";
+import { Switch } from "@/components/ui/Switch";
 import { Users, MapPin, ShieldCheck } from "lucide-react-native";
 import { useTranslation } from "react-i18next";
 

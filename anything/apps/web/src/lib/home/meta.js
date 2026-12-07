@@ -1,7 +1,9 @@
 import { langFromSearch } from "@/lib/legal/lang";
 import { APP_STORE_ID, SITE_URL, appStoreUrl } from "@/lib/brand/tokens";
 import { HOME_COPY } from "@/lib/home/copy";
+import { LEGAL_TITLES } from "@/lib/legal/titles";
 import { landingByPath } from "@/lib/landings/pages";
+import { ORGANIZATION } from "@/lib/landings/meta";
 import { DEFAULT_VISITOR_LANG, htmlLang, isVisitorLangPath, langParam } from "@/lib/publicPet/lang";
 
 // <head> data for the public pages that must be in the SERVER-rendered HTML: link-preview crawlers and
@@ -34,6 +36,17 @@ export function documentLang(pathname, search, visitorLang) {
   }
   if (!isPublicPath(pathname)) return "en";
   return langFromSearch(search) === "en" ? "en" : "es-AR";
+}
+
+// The <title> of the homepage and the legal/support pages, in the server-rendered HTML so crawlers that never
+// run scripts still read it. useDocumentHead (client) sets document.title to the same string, which updates
+// this element rather than adding one. Landing pages get theirs from lib/landings/meta.js instead.
+export function publicPageTitle(pathname, search) {
+  const lang = langFromSearch(search);
+  const path = String(pathname || "").replace(/(.)\/+$/, "$1");
+  if (path === "/") return HOME_COPY[lang].title;
+  const legal = LEGAL_TITLES[path.slice(1)];
+  return legal ? legal[lang] : null;
 }
 
 export function appleItunesAppContent() {
@@ -78,6 +91,8 @@ export function buildHomeJsonLd({ search }) {
     applicationCategory: "LifestyleApplication",
     url: lang === "en" ? `${SITE_URL}/?lang=en` : `${SITE_URL}/`,
     downloadUrl: appStoreUrl(lang),
+    inLanguage: ["es-AR", "en"],
+    publisher: ORGANIZATION,
   };
   // "<" is escaped so no value can ever close the surrounding <script> element.
   return JSON.stringify(data).replace(/</g, "\\u003c");

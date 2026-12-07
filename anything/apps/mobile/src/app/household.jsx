@@ -7,7 +7,8 @@
 
 import React from "react";
 import { COLORS } from "@/constants/theme";
-import { View, Text, ScrollView, TouchableOpacity, Switch, ActivityIndicator } from "react-native";
+import { View, Text, ScrollView, TouchableOpacity, ActivityIndicator } from "react-native";
+import { Switch } from "@/components/ui/Switch";
 import { Image } from "expo-image";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useRouter } from "expo-router";
@@ -92,7 +93,7 @@ export default function HouseholdScreen() {
                   testID="family-streak-toggle"
                   accessibilityLabel={t("household.familyStreakTitle")}
                   value={!!fs?.opted_in}
-                  onValueChange={(v) => (v ? familyStreak.optIn() : familyStreak.optOut())}
+                  onValueChange={(v) => (v ? familyStreak.optIn() : familyStreak.optOut()).then(() => true, () => false)}
                 />
               </View>
             ) : null}

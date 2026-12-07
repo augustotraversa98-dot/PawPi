@@ -29,9 +29,8 @@ function apiReq(path: string, method = "GET") {
 }
 const insightOf = (petId: number, min = 5) => apiReq(`/pets/${petId}/activity-insight?min=${min}`);
 
-// weeks ago → Thursday midday of that week in the OWNER's timezone (the route's default, America/Buenos_Aires).
-// Anchored on the owner-tz week, not the UTC one: between Monday 00:00 and 03:00 UTC the two weeks differ and a
-// UTC-anchored walk landed a week off (CI went red on PR #1006 at Monday 00:08 UTC).
+// weeks ago → a timestamp in the middle of that owner-tz week. The week is taken in the owner's timezone
+// (Buenos Aires by default, like the route), not UTC: between Monday 00:00 and 03:00 UTC the two differ.
 async function seedWalk(pet: number, owner: number, weeksAgo: number) {
   await raw`insert into health_walk_logs (pet_id, owner_user_id, start_time)
             values (${pet}, ${owner}, ((date_trunc('week', now() AT TIME ZONE 'America/Buenos_Aires') - make_interval(weeks => ${weeksAgo})) + interval '3 days 12 hours') AT TIME ZONE 'America/Buenos_Aires')`;

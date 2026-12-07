@@ -6,10 +6,10 @@ import {
   Text,
   TouchableOpacity,
   TextInput,
-  Switch,
   Alert,
   ActivityIndicator,
 } from "react-native";
+import { Switch } from "@/components/ui/Switch";
 import { X, Plus, ChevronDown, ChevronUp, Calendar } from "lucide-react-native";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
