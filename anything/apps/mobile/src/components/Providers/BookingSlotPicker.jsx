@@ -115,7 +115,8 @@ export default function BookingSlotPicker({
           onPress={() => goMonth(-1)}
           accessibilityRole="button"
           accessibilityLabel={t("booking.prevMonth")}
-          style={{ padding: 8 }}
+          // 44pt target (was a 22pt icon + 8 padding = 38pt).
+          style={{ minWidth: 44, minHeight: 44, alignItems: "center", justifyContent: "center" }}
         >
           <ChevronLeft size={22} color={COLORS.warmBrown} />
         </TouchableOpacity>
@@ -127,7 +128,8 @@ export default function BookingSlotPicker({
           onPress={() => goMonth(1)}
           accessibilityRole="button"
           accessibilityLabel={t("booking.nextMonth")}
-          style={{ padding: 8 }}
+          // 44pt target (was a 22pt icon + 8 padding = 38pt).
+          style={{ minWidth: 44, minHeight: 44, alignItems: "center", justifyContent: "center" }}
         >
           <ChevronRight size={22} color={COLORS.warmBrown} />
         </TouchableOpacity>
@@ -170,6 +172,8 @@ export default function BookingSlotPicker({
                     disabled: !available,
                     selected: isSelectedDay,
                   }}
+                  // The 3pt margin around the 38pt circle is tappable too: a 44pt target per day.
+                  hitSlop={3}
                   style={{
                     width: 38,
                     height: 38,
