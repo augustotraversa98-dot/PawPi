@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { useSearchParams } from "react-router";
-import { MessageSquare, Send, Loader2, Image as ImageIcon } from "lucide-react";
+import { MessageSquare, Send, Loader2, Image as ImageIcon, ArrowLeft } from "lucide-react";
 import { toast } from "sonner";
 import {
   useProviderThreads,
@@ -73,7 +73,7 @@ function ThreadRow({ thread, active, onClick }) {
   );
 }
 
-function Conversation({ providerId, thread }) {
+function Conversation({ providerId, thread, onBack }) {
   const { t, lang } = useProviderCopy(chatsCopy);
   const { data: messages, isLoading } = useThreadMessages(thread.id);
   const { mutate: send, isPending } = useSendMessage(providerId, thread.id);
@@ -111,8 +111,20 @@ function Conversation({ providerId, thread }) {
 
   return (
     <div className="flex h-full flex-col">
-      <div className="border-b border-[#FFD9B3] px-5 py-4">
-        <p className="text-base font-bold text-[#3B241B]">
+      <div className="flex items-center gap-2 border-b border-[#FFD9B3] px-3 py-3 md:px-5 md:py-4">
+        {/* Phone only: the list and the conversation take turns on screen, so the conversation needs a way back. */}
+        {onBack && (
+          <button
+            type="button"
+            onClick={onBack}
+            aria-label={t.backToChats}
+            className="flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-xl text-[#3B241B] hover:bg-[#FFF7EF] md:hidden"
+          >
+            <ArrowLeft className="h-5 w-5" aria-hidden="true" />
+          </button>
+        )}
+        <div className="min-w-0">
+        <p className="truncate text-base font-bold text-[#3B241B]">
           {thread.owner_name || t.petOwner}
         </p>
         {thread.booking_id && (
@@ -120,6 +132,7 @@ function Conversation({ providerId, thread }) {
             {fill(t.aboutBooking, { id: thread.booking_id })}
           </p>
         )}
+        </div>
       </div>
 
       <div ref={scrollRef} className="flex-1 space-y-3 overflow-y-auto px-5 py-4">
@@ -221,7 +234,7 @@ export default function ProviderChats({ providerId }) {
     list.find((thread) => String(thread.id) === String(activeId)) || null;
 
   return (
-    <div className="px-8 py-7">
+    <div className="px-4 py-5 md:px-8 md:py-7">
       <div className="mb-6 flex items-center gap-3">
         <div
           className="flex h-10 w-10 items-center justify-center rounded-xl"
@@ -235,9 +248,13 @@ export default function ProviderChats({ providerId }) {
         </div>
       </div>
 
-      <div className="flex h-[70vh] overflow-hidden rounded-2xl border border-[#FFD9B3] bg-white">
+      {/* Desktop: list and conversation side by side. Phone: one at a time (two panes left the conversation a
+          sliver), the list until a chat is picked, then the conversation with a back arrow. */}
+      <div className="flex h-[70dvh] overflow-hidden rounded-2xl border border-[#FFD9B3] bg-white">
         {/* Thread list */}
-        <div className="w-72 flex-shrink-0 overflow-y-auto border-r border-[#FFD9B3]">
+        <div
+          className={`${active ? "hidden md:block" : "block"} w-full flex-shrink-0 overflow-y-auto border-[#FFD9B3] md:w-72 md:border-r`}
+        >
           {isLoading ? (
             <div className="flex items-center justify-center gap-2 px-4 py-16 text-[#7A6254]">
               <Loader2 className="h-5 w-5 animate-spin" style={{ color: COLORS.coral }} />
@@ -268,9 +285,9 @@ export default function ProviderChats({ providerId }) {
         </div>
 
         {/* Conversation */}
-        <div className="flex-1">
+        <div className={`${active ? "block" : "hidden md:block"} min-w-0 flex-1`}>
           {active ? (
-            <Conversation providerId={providerId} thread={active} />
+            <Conversation providerId={providerId} thread={active} onBack={() => setActiveId(null)} />
           ) : (
             <div className="flex h-full flex-col items-center justify-center gap-2 text-[#7A6254]">
               <ImageIcon className="h-8 w-8" style={{ color: COLORS.peach }} />

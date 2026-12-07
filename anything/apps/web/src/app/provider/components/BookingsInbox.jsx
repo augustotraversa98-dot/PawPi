@@ -446,7 +446,7 @@ export default function BookingsInbox({ providerId }) {
   });
 
   return (
-    <div className="px-8 py-7">
+    <div className="px-4 py-5 md:px-8 md:py-7">
       <div className="mb-6 flex flex-wrap items-center justify-between gap-4">
         <div className="flex items-center gap-3">
           <div
@@ -469,7 +469,7 @@ export default function BookingsInbox({ providerId }) {
             <CalendarDays className="h-4 w-4" />
             {t.calendarView}
           </Link>
-          <div className="relative">
+          <div className="relative w-full sm:w-56">
             <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#B8A99D]" />
             <input
               type="search"
@@ -477,7 +477,7 @@ export default function BookingsInbox({ providerId }) {
               placeholder={t.searchPlaceholder}
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              className="w-56 rounded-xl border-2 border-[#FFD9B3] bg-white py-2 pl-9 pr-3 text-sm font-medium text-[#3B241B] outline-none focus:border-[#FF6F61]"
+              className="w-full rounded-xl border-2 border-[#FFD9B3] bg-white py-2 pl-9 pr-3 text-sm font-medium text-[#3B241B] outline-none focus:border-[#FF6F61]"
             />
           </div>
           <label htmlFor="booking-sort" className="text-sm font-semibold text-[#7A6254]">
@@ -541,8 +541,10 @@ export default function BookingsInbox({ providerId }) {
             </p>
           </div>
         ) : (
-          <table className="w-full border-collapse text-left text-sm">
-            <thead>
+          // Phone: the 9-column table ran off screen (actions out of reach, rows hundreds of px tall). Below md each
+          // row stacks as a card, every cell labelled with its column name (data-label); md and up it is the table.
+          <table className="block w-full border-collapse text-left text-sm md:table">
+            <thead className="hidden md:table-header-group">
               {table.getHeaderGroups().map((hg) => (
                 <tr key={hg.id} className="border-b border-[#FFF1E2] bg-[#FFFBF6]">
                   {hg.headers.map((header) => (
@@ -559,14 +561,22 @@ export default function BookingsInbox({ providerId }) {
                 </tr>
               ))}
             </thead>
-            <tbody>
+            <tbody className="block md:table-row-group">
               {table.getRowModel().rows.map((row) => (
                 <tr
                   key={row.id}
-                  className="border-b border-[#FFF7EF] last:border-0 hover:bg-[#FFFBF6]"
+                  className="block border-b border-[#FFF1E2] py-2 last:border-0 hover:bg-[#FFFBF6] md:table-row md:py-0"
                 >
                   {row.getVisibleCells().map((cell) => (
-                    <td key={cell.id} className="px-4 py-3 align-middle text-[#3B241B]">
+                    <td
+                      key={cell.id}
+                      data-label={
+                        typeof cell.column.columnDef.header === "string"
+                          ? cell.column.columnDef.header
+                          : ""
+                      }
+                      className="flex items-start gap-3 px-4 py-1.5 align-middle text-[#3B241B] before:w-24 before:flex-shrink-0 before:text-xs before:font-bold before:uppercase before:tracking-wide before:text-[#7A6254] before:content-[attr(data-label)] empty:hidden md:table-cell md:py-3 md:before:content-none md:empty:table-cell"
+                    >
                       {flexRender(cell.column.columnDef.cell, cell.getContext())}
                     </td>
                   ))}

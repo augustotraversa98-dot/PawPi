@@ -23,7 +23,7 @@ import { fill } from "../i18n/lib/format";
 const ITEM_SCREEN = {
   profile: "/provider/profile",
   offering: "/provider/services",
-  hours: "/provider/profile",
+  hours: "/provider/profile#hours",
   location: "/provider/locations",
   post: "/provider/storefront",
 };

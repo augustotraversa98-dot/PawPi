@@ -198,7 +198,7 @@ function AnswerLines({ answers }) {
 export default function ProviderAdoption({ providerId }) {
   const { t } = useProviderCopy(adoptionCopy);
   return (
-    <div className="mx-auto w-full max-w-5xl px-6 py-8">
+    <div className="mx-auto w-full max-w-5xl px-4 py-5 md:px-6 md:py-8">
       <div className="mb-6 flex items-center gap-3">
         <div
           className="flex h-10 w-10 items-center justify-center rounded-xl"
@@ -774,7 +774,7 @@ function ListingEditModal({ listing, onClose, onSave, saving }) {
       aria-modal="true"
       aria-label={fill(t.edit.title, { name: listing.name })}
     >
-      <div className="max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-3xl bg-white p-7 shadow-xl">
+      <div className="max-h-[90dvh] w-full max-w-lg overflow-y-auto rounded-3xl bg-white p-7 shadow-xl">
         <div className="mb-5 flex items-center justify-between">
           <h2 className="text-xl font-bold text-[#3B241B]">{fill(t.edit.title, { name: listing.name })}</h2>
           <button type="button" onClick={onClose} aria-label={t.edit.close} className="p-1.5 text-[#7A6254]">

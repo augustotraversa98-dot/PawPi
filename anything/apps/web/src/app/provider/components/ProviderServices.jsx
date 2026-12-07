@@ -94,7 +94,7 @@ export default function ProviderServices({ providerId }) {
   const saving = create.isPending || update.isPending;
 
   return (
-    <div className="px-8 py-7">
+    <div className="px-4 py-5 md:px-8 md:py-7">
       <div className="mb-6 flex flex-wrap items-center justify-between gap-4">
         <div className="flex items-center gap-3">
           <div
@@ -368,7 +368,7 @@ function ServiceFormModal({ service, onClose, onSubmit, saving }) {
       aria-modal="true"
       aria-label={isEdit ? t.form.editTitle : t.form.addTitle}
     >
-      <div className="max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-3xl bg-white p-7 shadow-xl">
+      <div className="max-h-[90dvh] w-full max-w-lg overflow-y-auto rounded-3xl bg-white p-7 shadow-xl">
         <div className="mb-5 flex items-center justify-between">
           <h2 className="text-xl font-bold text-[#3B241B]">
             {isEdit ? t.form.editTitle : t.form.addTitle}
