@@ -755,6 +755,8 @@
       "title": "{{name}}'s day",
       "titleGeneric": "Today's ring",
       "segmentWalk": "Walk",
+      "segmentWalk_pet": "Activity",
+      "segmentWalk_cat": "Play",
       "segmentMoment": "Moment",
       "segmentCare": "Care",
       "complete": "{{name}}'s day is complete 🎉",
@@ -769,6 +771,8 @@
       "pauseHint": "Away for a bit? Pick a day to resume — the streak stays safe.",
       "resume": "Resume now",
       "hintWalk": "Log a walk to fill this segment.",
+      "hintWalk_pet": "Log an activity to fill this segment.",
+      "hintWalk_cat": "Log a play session to fill this segment.",
       "hintMoment": "Post today's moment to fill this segment.",
       "hintCare": "Log any care action to fill this segment.",
       "progress": "{{done}} of 3",
@@ -795,7 +799,11 @@
       "bathroomLabel": "Bathroom & Digestion",
       "bathroomDesc": "Pee, poo, and vomit or digestive events",
       "walkLabel": "Walk & Activity",
+      "walkLabel_pet": "Activity",
+      "walkLabel_cat": "Play & activity",
       "walkDesc": "Activity level, duration, and intensity",
+      "walkDesc_pet": "Activity: duration and energy",
+      "walkDesc_cat": "Play sessions: duration and energy",
       "weightLabel": "Weight",
       "weightDesc": "Track weight over time",
       "quickCheckLabel": "Quick Check",
@@ -2407,8 +2415,14 @@
     "skip": "Skip",
     "createProfile": "Create {{name}}'s profile",
     "yourDog": "your dog",
+    "yourDog_pet": "your pet",
+    "yourDog_cat": "your cat",
     "yourDogCap": "Your dog",
+    "yourDogCap_pet": "Your pet",
+    "yourDogCap_cat": "Your cat",
     "nameTitle": "What's your dog's name?",
+    "nameTitle_pet": "What's your pet's name?",
+    "nameTitle_cat": "What's your cat's name?",
     "nameSubtitle": "Let's set up the basics — name, breed, age, gender and weight.",
     "namePlaceholder": "e.g. Buddy",
     "handleTitle": "Choose {{name}}'s pet handle",
@@ -2506,6 +2520,8 @@
     "previewLibraryPermBody": "Please enable photo library access to choose photos.",
     "validation": {
       "name": "Add your dog's name to continue",
+      "name_pet": "Add your pet's name to continue",
+      "name_cat": "Add your cat's name to continue",
       "breed": "Add a breed to continue",
       "age": "Pick a birth date or enter an estimated age to continue",
       "gender": "Pick male or female to continue",
@@ -2520,6 +2536,53 @@
     "keepTyping": "Keep typing to narrow the list…",
     "commonHeading": "Common breeds",
     "searchHint": "Don’t see yours? Search above — {{count}} breeds to find."
+  },
+  "species": {
+    "names": {
+      "dog": "Dog",
+      "cat": "Cat",
+      "bird": "Bird",
+      "horse": "Horse",
+      "reptile": "Reptile",
+      "small_mammal": "Small pet",
+      "fish": "Fish",
+      "other": "Other"
+    },
+    "pickerTitle": "What kind of pet is joining you?",
+    "pickerLabel": "Kind of pet",
+    "moreKinds": "Another kind of pet",
+    "fewerKinds": "Show fewer",
+    "kindTitle": "What kind of animal is {{name}}?",
+    "kindSubtitle": "For example: budgie, bearded dragon, rabbit.",
+    "kindPlaceholder": "e.g. Budgie",
+    "kindLabel": "Kind of animal",
+    "changeTitle": "Change the kind of pet?",
+    "changeBody": "{{name}}'s care lists will change to fit: {{species}}. Routines and records you already have stay as they are.",
+    "changeConfirm": "Change",
+    "trainingUnavailableTitle": "Training is for dogs for now",
+    "trainingUnavailableBody": "We're preparing content for {{name}}. Everything else in PawPi works the same.",
+    "catBreeds": {
+      "Abyssinian": "Abyssinian",
+      "British Shorthair": "British Shorthair",
+      "British Longhair": "British Longhair",
+      "Burmese": "Burmese",
+      "Domestic Longhair": "Domestic Longhair",
+      "Domestic Shorthair": "Domestic Shorthair",
+      "Egyptian Mau": "Egyptian Mau",
+      "European Shorthair": "European Shorthair",
+      "Exotic Shorthair": "Exotic Shorthair",
+      "Himalayan": "Himalayan",
+      "Japanese Bobtail": "Japanese Bobtail",
+      "Norwegian Forest Cat": "Norwegian Forest Cat",
+      "Oriental Shorthair": "Oriental Shorthair",
+      "Persian": "Persian",
+      "Russian Blue": "Russian Blue",
+      "Siamese": "Siamese",
+      "Siberian": "Siberian",
+      "Sphynx": "Sphynx",
+      "Turkish Angora": "Turkish Angora",
+      "Turkish Van": "Turkish Van"
+    }
   },
   "packStreaks": {
     "title": "Pack streaks 🐾",
@@ -2788,6 +2851,8 @@
     "photoA11y": "Photo of {{name}}",
     "photoA11yGeneric": "Photo",
     "pawPhotoAction": "Give a paw",
+    "pawPhotoAction_pet": "Give a heart",
+    "pawPhotoAction_cat": "Give a purr",
     "playVideoA11y": "Play video",
     "pauseVideoA11y": "Pause video",
     "deletePostTitle": "Delete post?",
@@ -2796,19 +2861,35 @@
     "editCaptionLabel": "Edit caption",
     "addCaptionLabel": "Add caption",
     "noBarksYet": "No barks yet",
+    "noBarksYet_pet": "No comments yet",
+    "noBarksYet_cat": "No meows yet",
     "birthdayLabel": "Birthday",
     "deletePostBody": "This permanently removes the post. You can post a new daily photo afterwards.",
     "deletePostBodyShort": "This permanently removes the post.",
     "deletePostFailed": "Couldn't delete the post. Please try again.",
     "pawsCount_one": "{{count}} paw",
+    "pawsCount_pet_one": "{{count}} heart",
+    "pawsCount_cat_one": "{{count}} purr",
     "pawsCount_other": "{{count}} paws",
+    "pawsCount_pet_other": "{{count}} hearts",
+    "pawsCount_cat_other": "{{count}} purrs",
     "deleteBarkFailed": "Couldn't delete the comment. Please try again.",
     "barkModal": {
       "sendA11y": "Send bark",
+      "sendA11y_pet": "Send comment",
+      "sendA11y_cat": "Send meow",
       "barksCount_one": "{{count}} bark",
+      "barksCount_pet_one": "{{count}} comment",
+      "barksCount_cat_one": "{{count}} meow",
       "barksCount_other": "{{count}} barks",
+      "barksCount_pet_other": "{{count}} comments",
+      "barksCount_cat_other": "{{count}} meows",
       "beFirst": "Be the first to bark!",
-      "placeholder": "Leave a bark for {{name}}…"
+      "beFirst_pet": "Be the first to comment!",
+      "beFirst_cat": "Be the first to meow!",
+      "placeholder": "Leave a bark for {{name}}…",
+      "placeholder_pet": "Leave a comment for {{name}}…",
+      "placeholder_cat": "Leave a meow for {{name}}…"
     }
   },
   "forum": {
@@ -2863,14 +2944,14 @@
     "pastTime": "Pick a time later than now."
   },
   "pets": {
-    "myDogs": "My Dogs",
-    "addYourFirstDog": "Add your first dog",
-    "addYourDog": "Add your dog",
+    "myDogs": "My pets",
+    "addYourFirstDog": "Add your first pet",
+    "addYourDog": "Add your pet",
     "activePrefix": "Active: {{name}}",
-    "addADog": "Add a dog"
+    "addADog": "Add a pet"
   },
   "addDog": {
-    "title": "Add a dog",
+    "title": "Add a pet",
     "addPhotoTitle": "Add a photo",
     "addPhotoBody": "How would you like to add a photo?",
     "takePhoto": "Take a photo",
@@ -2880,13 +2961,13 @@
     "cameraPermTitle": "Camera access needed",
     "cameraPermBody": "Please allow camera access in settings.",
     "nameNeededTitle": "Name needed",
-    "nameNeededBody": "Please enter your dog's name.",
+    "nameNeededBody": "Please enter your pet's name.",
     "savedTitle": "Saved",
     "savedBody": "{{name}} is ready to go!",
     "dupTitle": "You already have {{name}}",
-    "dupBodyShared": "{{name}} is already in your list (shared with you). Adding another dog with the same name would make a duplicate. Is this a different dog?",
-    "dupBodyOwn": "You already have a dog called {{name}}. Is this a different dog?",
-    "dupDifferent": "It's a different dog",
+    "dupBodyShared": "{{name}} is already in your list (shared with you). Adding another pet with the same name would make a duplicate. Is this a different one?",
+    "dupBodyOwn": "You already have a pet called {{name}}. Is this a different one?",
+    "dupDifferent": "It's a different pet",
     "dupCancel": "No, cancel",
     "errorTitle": "Could not save",
     "errorBody": "Could not save. Please try again.",
@@ -3284,8 +3365,12 @@
     "walk": {
       "titleActivity": "Walk & Activity",
       "titleLog": "Log Walk",
+      "titleLog_pet": "Log activity",
+      "titleLog_cat": "Log play",
       "startedMsg": "Walk started! Have fun!",
       "loggedMsg": "Walk logged!",
+      "loggedMsg_pet": "Activity logged!",
+      "loggedMsg_cat": "Play session logged!",
       "choosePrompt": "What would you like to do?",
       "startWalk": "Start walk",
       "startWalkDesc": "Begin tracking a walk now",
@@ -3343,6 +3428,8 @@
       "footerInfo": "Weight changes over time can be useful to discuss with your vet.",
       "emptyTitle": "No weight entries yet",
       "emptyBody": "Track your dog's weight to monitor changes over time",
+      "emptyBody_pet": "Track your pet's weight to monitor changes over time",
+      "emptyBody_cat": "Track your cat's weight to monitor changes over time",
       "addFirst": "Add first entry",
       "modal": {
         "addEntry": "Add entry",
@@ -3995,6 +4082,7 @@
     },
     "areas": {
       "paws": "Paws",
+      "paws_cat": "Paws & claws",
       "ears": "Ears",
       "eyes": "Eyes",
       "teeth": "Teeth",
@@ -5268,7 +5356,11 @@
     "postDetailModal": {
       "addACaption": "Add a caption ✍️",
       "addABark": "Add a bark 🐾",
+      "addABark_pet": "Add a comment",
+      "addABark_cat": "Add a meow 🐱",
       "barksCount": "Barks ({{count}})",
+      "barksCount_pet": "Comments ({{count}})",
+      "barksCount_cat": "Meows ({{count}})",
       "saving": "Saving…"
     },
     "shareableDailyCard": {
@@ -6428,7 +6520,9 @@
       },
       "photo_check": {
         "label": "Photo Check",
-        "description": "Recurring photos of paws, ears, teeth, eyes, and more"
+        "description": "Recurring photos of paws, ears, teeth, eyes, and more",
+        "description_pet": "Recurring photos of eyes, skin, body, and more",
+        "description_cat": "Recurring photos of paws, claws, ears, teeth, eyes, and more"
       },
       "medical_care": {
         "label": "Medical Care",
@@ -6946,6 +7040,8 @@
       "skip": "Skip for now",
       "health": {
         "title": "Digitize my dog's health records",
+        "title_pet": "Digitize my pet's health records",
+        "title_cat": "Digitize my cat's health records",
         "subtitle": "Add vaccines, meds and vet visits — no more paper booklet."
       },
       "tracking": {
@@ -6954,7 +7050,9 @@
       },
       "social": {
         "title": "Social & community",
-        "subtitle": "Share moments and connect with other dog owners."
+        "subtitle": "Share moments and connect with other dog owners.",
+        "subtitle_pet": "Share moments and connect with other pet owners.",
+        "subtitle_cat": "Share moments and connect with other cat owners."
       },
       "training": {
         "title": "Training",
@@ -7011,6 +7109,8 @@
     },
     "health": {
       "title": "Your dog's health, all in one place",
+      "title_pet": "Your pet's health, all in one place",
+      "title_cat": "Your cat's health, all in one place",
       "intro": "Got a paper vaccine booklet for {{name}}? Let's get it all digital so you never lose it.",
       "skipAll": "Skip this step — I'll add it later",
       "clinic": {
@@ -7039,18 +7139,24 @@
       "todoHint": "We'll add it to Today so you can book it.",
       "dateRequired": "Pick the date for each item marked \"Already done\".",
       "puppyNote": "Puppies usually need multiple doses a few weeks apart — confirm the exact schedule with your vet.",
+      "puppyNote_cat": "Kittens usually need multiple doses a few weeks apart — confirm the exact schedule with your vet.",
       "items": {
         "rabies": {
           "title": "Rabies vaccine",
-          "detail": "Required by Argentine law (Ley 22.953) for dogs over 3 months. Yearly booster."
+          "detail": "Required by Argentine law (Ley 22.953) for dogs over 3 months. Yearly booster.",
+          "detail_cat": "Required by Argentine law (Ley 22.953) for dogs and cats over 3 months. Yearly booster."
         },
         "core_combo": {
           "title": "Core combination vaccine (5-in-1 / 6-in-1)",
-          "detail": "Distemper, hepatitis, parainfluenza, parvovirus and leptospirosis. Yearly booster for adult dogs."
+          "title_cat": "Core feline vaccine (triple)",
+          "detail": "Distemper, hepatitis, parainfluenza, parvovirus and leptospirosis. Yearly booster for adult dogs.",
+          "detail_cat": "Panleukopenia, calicivirus and rhinotracheitis. Yearly booster for adult cats, or as your vet advises."
         },
         "deworming": {
           "title": "Internal deworming",
-          "detail": "Every 3 months for adult dogs (more often for puppies — ask your vet)."
+          "detail": "Every 3 months for adult dogs (more often for puppies — ask your vet).",
+          "detail_pet": "How often depends on the animal — ask your vet.",
+          "detail_cat": "Every 3 months for adult cats (more often for kittens — ask your vet)."
         },
         "flea_tick": {
           "title": "Flea & tick prevention",

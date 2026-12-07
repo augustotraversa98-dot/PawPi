@@ -17,7 +17,7 @@ vi.mock('@opentelemetry/api', () => otel.api);
 
 import { recordClientEvent, recordIngest, appVersionLabel, MAX_APP_VERSIONS, MS_BUCKET_SECONDS, INGEST_RESULTS, __resetAppVersionsForTests } from './clientMetrics.js';
 import { validateEvent } from './ingestSchema.js';
-import { AREAS, SCREENS, MS_BUCKETS, ERROR_KINDS, AUTH_DIAG_KINDS, STATUS_CLASSES, FUNNELS, PLATFORMS, EVENT_NAMES } from './registry.js';
+import { AREAS, SCREENS, MS_BUCKETS, ERROR_KINDS, AUTH_DIAG_KINDS, STATUS_CLASSES, FUNNELS, PLATFORMS, EVENT_NAMES, SPECIES, FEATURES } from './registry.js';
 
 const ENV = { platform: 'ios', app_version: '1.4.2' };
 const ev = (name, props) => ({ name, t: 5, props });
@@ -41,9 +41,13 @@ describe('recordClientEvent -> contract metrics', () => {
     expect(only('pawpi_client_sessions_total')[0].attrs).toEqual({ app_version: '1.4.2' });
   });
 
-  it('screen_view -> pawpi_client_screen_views_total{screen,app_version}', () => {
+  it('screen_view -> pawpi_client_screen_views_total{screen,species,app_version}', () => {
     recordClientEvent(ev('screen_view', { screen: '/health' }), ENV);
-    expect(only('pawpi_client_screen_views_total')[0].attrs).toEqual({ screen: '/health', app_version: '1.4.2' });
+    recordClientEvent(ev('screen_view', { screen: '/health', species: 'cat' }), ENV);
+    expect(only('pawpi_client_screen_views_total').map((c) => c.attrs)).toEqual([
+      { screen: '/health', species: 'none', app_version: '1.4.2' },
+      { screen: '/health', species: 'cat', app_version: '1.4.2' },
+    ]);
   });
 
   it('error -> pawpi_client_errors_total{kind,screen,app_version} (code stays out of the metric)', () => {
@@ -66,18 +70,27 @@ describe('recordClientEvent -> contract metrics', () => {
     expect(only('pawpi_client_startup_seconds')[0]).toMatchObject({ v: 0.05, attrs: { app_version: '1.4.2' } });
   });
 
-  it('funnel_step -> pawpi_funnel_step_total{funnel,step} (no app_version)', () => {
+  it('funnel_step -> pawpi_funnel_step_total{funnel,step,species} (no app_version)', () => {
     recordClientEvent(ev('funnel_step', { funnel: 'services', step: 'booking_done' }), ENV);
-    expect(only('pawpi_funnel_step_total')[0].attrs).toEqual({ funnel: 'services', step: 'booking_done' });
+    recordClientEvent(ev('funnel_step', { funnel: 'services', step: 'booking_done', species: 'dog' }), ENV);
+    expect(only('pawpi_funnel_step_total').map((c) => c.attrs)).toEqual([
+      { funnel: 'services', step: 'booking_done', species: 'none' },
+      { funnel: 'services', step: 'booking_done', species: 'dog' },
+    ]);
   });
 
-  it('events with no dedicated metric (tap, feature_used, form_step, nav redirect, session_end) only bump the events counter', () => {
+  it('feature_used -> pawpi_client_features_total{feature,species}', () => {
+    recordClientEvent(ev('feature_used', { feature: 'search', species: 'cat' }), ENV);
+    expect(only('pawpi_client_features_total')[0].attrs).toEqual({ feature: 'search', species: 'cat' });
+  });
+
+  it('events with no dedicated metric (tap, form_step, nav redirect, session_end) only bump the events counter', () => {
     for (const e of [
-      ev('tap', { target: 'back', screen: '/' }), ev('feature_used', { feature: 'search' }),
+      ev('tap', { target: 'back', screen: '/' }),
       ev('form_step', { form: 'booking', step: 'a', action: 'view' }), ev('session_end', { duration_s_bucket: 'lt10' }),
       ev('nav_unexpected_redirect', { from: '/services', to: '/onboarding', reason: 'other' }),
     ]) recordClientEvent(e, ENV);
-    expect(otel.calls.map((c) => c.name)).toEqual(Array(5).fill('pawpi_client_events_total'));
+    expect(otel.calls.map((c) => c.name)).toEqual(Array(4).fill('pawpi_client_events_total'));
   });
 
   it('histogram boundaries are the bucket edges and representatives fall in their own bucket', () => {
@@ -140,7 +153,8 @@ describe('client metric label cardinality', () => {
           ev('screen_view', { screen }), ev('error', { kind: 'js', screen }), ev('perf_screen_ready', { screen, ms_bucket: 'lt100' }),
           ev('api_call', { area: screen, route: '/api/x', status_class: screen, ms_bucket: 'lt100' }),
           ev('funnel_step', { funnel: screen, step: screen }), ev('tap', { target: screen, screen }),
-          ev('auth_diag', { kind: screen }),
+          ev('auth_diag', { kind: screen }), ev('screen_view', { screen: '/health', species: screen }),
+          ev('feature_used', { feature: 'search', species: screen }),
         ];
         // route through the REAL validator first (as the endpoint does): only accepted events are recorded
         for (const e of events) {
@@ -154,7 +168,7 @@ describe('client metric label cardinality', () => {
       event: new Set(EVENT_NAMES), platform: new Set(PLATFORMS), screen: new Set(SCREENS), kind: new Set(ERROR_KINDS),
       area: new Set(AREAS), status_class: new Set(STATUS_CLASSES), funnel: new Set(Object.keys(FUNNELS)),
       step: new Set(Object.values(FUNNELS).flat()), result: new Set(INGEST_RESULTS),
-      diag: new Set(AUTH_DIAG_KINDS),
+      diag: new Set(AUTH_DIAG_KINDS), species: new Set([...SPECIES, 'none']), feature: new Set(FEATURES),
     };
     const versions = new Set();
     for (const { attrs } of otel.calls) {

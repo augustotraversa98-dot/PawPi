@@ -165,6 +165,7 @@ async function GET(request) {
             up.avatar_url as user_avatar,
             pet.name as pet_name,
             pet.handle as pet_handle,
+        pet.species as pet_species,
             pet.avatar_url as pet_avatar,
             to_char(pet.birthday, 'MM-DD') as pet_birthday_md,
             to_char(pet.birthday, '"9996-"MM-DD') as pet_birthday,
@@ -203,6 +204,7 @@ async function GET(request) {
         up.avatar_url as user_avatar,
         pet.name as pet_name,
         pet.handle as pet_handle,
+        pet.species as pet_species,
         pet.avatar_url as pet_avatar,
         to_char(pet.birthday, 'MM-DD') as pet_birthday_md,
         to_char(pet.birthday, '"9996-"MM-DD') as pet_birthday,
@@ -473,6 +475,7 @@ async function POST(request) {
         up.avatar_url as user_avatar,
         pet.name as pet_name,
         pet.handle as pet_handle,
+        pet.species as pet_species,
         pet.avatar_url as pet_avatar,
         to_char(pet.birthday, 'MM-DD') as pet_birthday_md,
         to_char(pet.birthday, '"9996-"MM-DD') as pet_birthday,
@@ -487,7 +490,7 @@ async function POST(request) {
     `;
 
 
-    recordBusinessEvent("post_created");
+    recordBusinessEvent("post_created", "ok", "none", fullPost[0]?.pet_species);
     return Response.json({ post: fullPost[0] }, { status: 201 });
   } catch (error) {
     console.error("[POST /api/posts] ========================================");

@@ -7,6 +7,7 @@
 import React, { useEffect, useState } from "react";
 import { View, Text, Pressable, StyleSheet } from "react-native";
 import { useTranslation } from "react-i18next";
+import { speciesT } from "@/utils/speciesCopy";
 import { maybeScheduleStreakSave } from "@/utils/engagementNotifications";
 import { useDeleteGeneralCheck } from "@/hooks/useHealthReinforcement";
 import { Card } from "@/components/ui/Card";
@@ -32,7 +33,7 @@ import { getLocalPostDateString } from "@/utils/dateUtils";
 const SEG_LABEL_KEY = { walk: "segmentWalk", moment: "segmentMoment", care: "segmentCare" };
 const SEG_HINT_KEY = { walk: "hintWalk", moment: "hintMoment", care: "hintCare" };
 
-export function CareRingCard({ petId, petName, onPressSegment }) {
+export function CareRingCard({ petId, petName, species, onPressSegment }) {
   const { t } = useTranslation();
   const name = petName || "";
   const { data } = useCareRing(petId);
@@ -157,13 +158,13 @@ export function CareRingCard({ petId, petName, onPressSegment }) {
               key={seg}
               onPress={() => handleSegment(seg)}
               accessibilityRole="button"
-              accessibilityLabel={t(`health.careRing.${SEG_HINT_KEY[seg]}`)}
+              accessibilityLabel={speciesT(t, species, `health.careRing.${SEG_HINT_KEY[seg]}`)}
               accessibilityState={{ checked: done }}
               style={[styles.pill, done && styles.pillDone]}
             >
               <Text style={[styles.pillText, done && styles.pillTextDone]}>
                 {done ? "✓ " : ""}
-                {t(`health.careRing.${SEG_LABEL_KEY[seg]}`)}
+                {speciesT(t, species, `health.careRing.${SEG_LABEL_KEY[seg]}`)}
               </Text>
             </Pressable>
           );

@@ -755,6 +755,8 @@
       "title": "El día de {{name}}",
       "titleGeneric": "El anillo de hoy",
       "segmentWalk": "Paseo",
+      "segmentWalk_pet": "Actividad",
+      "segmentWalk_cat": "Juego",
       "segmentMoment": "Momento",
       "segmentCare": "Cuidado",
       "complete": "¡El día de {{name}} está completo! 🎉",
@@ -769,6 +771,8 @@
       "pauseHint": "¿Te vas unos días? Elegí cuándo retomar: la racha queda a salvo.",
       "resume": "Retomar ahora",
       "hintWalk": "Registrá un paseo para completar este segmento.",
+      "hintWalk_pet": "Registrá una actividad para completar este segmento.",
+      "hintWalk_cat": "Registrá un rato de juego para completar este segmento.",
       "hintMoment": "Publicá el momento de hoy para completar este segmento.",
       "hintCare": "Registrá cualquier acción de cuidado para completar este segmento.",
       "progress": "{{done}} de 3",
@@ -795,7 +799,11 @@
       "bathroomLabel": "Baño y digestión",
       "bathroomDesc": "Pis, caca y vómitos o eventos digestivos",
       "walkLabel": "Paseo y actividad",
+      "walkLabel_pet": "Actividad",
+      "walkLabel_cat": "Juego y actividad",
       "walkDesc": "Nivel de actividad, duración e intensidad",
+      "walkDesc_pet": "Actividad: duración y energía",
+      "walkDesc_cat": "Ratos de juego: duración y energía",
       "weightLabel": "Peso",
       "weightDesc": "Seguí el peso a lo largo del tiempo",
       "quickCheckLabel": "Chequeo rápido",
@@ -2407,8 +2415,14 @@
     "skip": "Omitir",
     "createProfile": "Crear el perfil de {{name}}",
     "yourDog": "tu perro",
+    "yourDog_pet": "tu mascota",
+    "yourDog_cat": "tu gato",
     "yourDogCap": "Tu perro",
+    "yourDogCap_pet": "Tu mascota",
+    "yourDogCap_cat": "Tu gato",
     "nameTitle": "¿Cómo se llama tu perro?",
+    "nameTitle_pet": "¿Cómo se llama tu mascota?",
+    "nameTitle_cat": "¿Cómo se llama tu gato?",
     "nameSubtitle": "Configuremos lo básico: nombre, raza, edad, sexo y peso.",
     "namePlaceholder": "ej. Firulais",
     "handleTitle": "Elegí el usuario de {{name}}",
@@ -2506,6 +2520,8 @@
     "previewLibraryPermBody": "Activá el acceso a las fotos para elegir fotos.",
     "validation": {
       "name": "Agregá el nombre de tu perro para continuar",
+      "name_pet": "Agregá el nombre de tu mascota para continuar",
+      "name_cat": "Agregá el nombre de tu gato para continuar",
       "breed": "Agregá una raza para continuar",
       "age": "Elegí la fecha de nacimiento o ingresá una edad estimada para continuar",
       "gender": "Elegí macho o hembra para continuar",
@@ -2520,6 +2536,53 @@
     "keepTyping": "Seguí escribiendo para acotar la lista…",
     "commonHeading": "Razas comunes",
     "searchHint": "¿No ves la tuya? Buscá arriba — hay {{count}} razas para encontrar."
+  },
+  "species": {
+    "names": {
+      "dog": "Perro",
+      "cat": "Gato",
+      "bird": "Ave",
+      "horse": "Caballo",
+      "reptile": "Reptil",
+      "small_mammal": "Mascota pequeña",
+      "fish": "Pez",
+      "other": "Otro"
+    },
+    "pickerTitle": "¿Qué tipo de mascota se suma?",
+    "pickerLabel": "Tipo de mascota",
+    "moreKinds": "Otro tipo de mascota",
+    "fewerKinds": "Ver menos",
+    "kindTitle": "¿Qué animal es {{name}}?",
+    "kindSubtitle": "Por ejemplo: periquito, dragón barbudo, conejo.",
+    "kindPlaceholder": "p. ej., Periquito",
+    "kindLabel": "Tipo de animal",
+    "changeTitle": "¿Cambiar el tipo de mascota?",
+    "changeBody": "Las listas de cuidados de {{name}} se van a adaptar a: {{species}}. Las rutinas y registros que ya tenés no cambian.",
+    "changeConfirm": "Cambiar",
+    "trainingUnavailableTitle": "Por ahora, el entrenamiento es para perros",
+    "trainingUnavailableBody": "Estamos preparando contenido para {{name}}. Todo lo demás en PawPi funciona igual.",
+    "catBreeds": {
+      "Abyssinian": "Abisinio",
+      "British Shorthair": "Británico de pelo corto",
+      "British Longhair": "Británico de pelo largo",
+      "Burmese": "Burmés",
+      "Domestic Longhair": "Doméstico de pelo largo",
+      "Domestic Shorthair": "Doméstico de pelo corto",
+      "Egyptian Mau": "Mau egipcio",
+      "European Shorthair": "Europeo común",
+      "Exotic Shorthair": "Exótico de pelo corto",
+      "Himalayan": "Himalayo",
+      "Japanese Bobtail": "Bobtail japonés",
+      "Norwegian Forest Cat": "Bosque de Noruega",
+      "Oriental Shorthair": "Oriental de pelo corto",
+      "Persian": "Persa",
+      "Russian Blue": "Azul ruso",
+      "Siamese": "Siamés",
+      "Siberian": "Siberiano",
+      "Sphynx": "Esfinge",
+      "Turkish Angora": "Angora turco",
+      "Turkish Van": "Van turco"
+    }
   },
   "packStreaks": {
     "title": "Rachas en manada 🐾",
@@ -2788,6 +2851,8 @@
     "photoA11y": "Foto de {{name}}",
     "photoA11yGeneric": "Foto",
     "pawPhotoAction": "Dar una patita",
+    "pawPhotoAction_pet": "Dar un corazón",
+    "pawPhotoAction_cat": "Dar un ronroneo",
     "playVideoA11y": "Reproducir video",
     "pauseVideoA11y": "Pausar video",
     "deletePostTitle": "¿Eliminar post?",
@@ -2796,19 +2861,35 @@
     "editCaptionLabel": "Editar descripción",
     "addCaptionLabel": "Agregar descripción",
     "noBarksYet": "Todavía no hay ladridos",
+    "noBarksYet_pet": "Todavía no hay comentarios",
+    "noBarksYet_cat": "Todavía no hay maullidos",
     "birthdayLabel": "Cumpleaños",
     "deletePostBody": "Esto elimina el post para siempre. Podés publicar una nueva foto diaria después.",
     "deletePostBodyShort": "Esto elimina el post para siempre.",
     "deletePostFailed": "No pudimos eliminar el post. Probá de nuevo.",
     "pawsCount_one": "{{count}} patita",
+    "pawsCount_pet_one": "{{count}} corazón",
+    "pawsCount_cat_one": "{{count}} ronroneo",
     "pawsCount_other": "{{count}} patitas",
+    "pawsCount_pet_other": "{{count}} corazones",
+    "pawsCount_cat_other": "{{count}} ronroneos",
     "deleteBarkFailed": "No pudimos eliminar el comentario. Probá de nuevo.",
     "barkModal": {
       "sendA11y": "Enviar ladrido",
+      "sendA11y_pet": "Enviar comentario",
+      "sendA11y_cat": "Enviar maullido",
       "barksCount_one": "{{count}} ladrido",
+      "barksCount_pet_one": "{{count}} comentario",
+      "barksCount_cat_one": "{{count}} maullido",
       "barksCount_other": "{{count}} ladridos",
+      "barksCount_pet_other": "{{count}} comentarios",
+      "barksCount_cat_other": "{{count}} maullidos",
       "beFirst": "¡Sé el primero en ladrar!",
-      "placeholder": "Dejale un ladrido a {{name}}…"
+      "beFirst_pet": "¡Sé el primero en comentar!",
+      "beFirst_cat": "¡Sé el primero en maullar!",
+      "placeholder": "Dejale un ladrido a {{name}}…",
+      "placeholder_pet": "Dejale un comentario a {{name}}…",
+      "placeholder_cat": "Dejale un maullido a {{name}}…"
     }
   },
   "forum": {
@@ -2863,14 +2944,14 @@
     "pastTime": "Elegí un horario posterior a ahora."
   },
   "pets": {
-    "myDogs": "Mis perros",
-    "addYourFirstDog": "Agregá tu primer perro",
-    "addYourDog": "Agregá tu perro",
+    "myDogs": "Mis mascotas",
+    "addYourFirstDog": "Agregá tu primera mascota",
+    "addYourDog": "Agregá tu mascota",
     "activePrefix": "Activo: {{name}}",
-    "addADog": "Agregar un perro"
+    "addADog": "Agregar una mascota"
   },
   "addDog": {
-    "title": "Agregar un perro",
+    "title": "Agregar una mascota",
     "addPhotoTitle": "Agregar una foto",
     "addPhotoBody": "¿Cómo querés agregar la foto?",
     "takePhoto": "Sacar una foto",
@@ -2880,13 +2961,13 @@
     "cameraPermTitle": "Se necesita acceso a la cámara",
     "cameraPermBody": "Permití el acceso a la cámara en ajustes.",
     "nameNeededTitle": "Falta el nombre",
-    "nameNeededBody": "Ingresá el nombre de tu perro.",
+    "nameNeededBody": "Ingresá el nombre de tu mascota.",
     "savedTitle": "Guardado",
     "savedBody": "¡{{name}} está listo!",
     "dupTitle": "Ya tenés a {{name}}",
-    "dupBodyShared": "{{name}} ya está en tu lista (te lo compartieron). Si sumás otro perro con el mismo nombre quedaría duplicado. ¿Es otro perro?",
-    "dupBodyOwn": "Ya tenés un perro que se llama {{name}}. ¿Es otro perro?",
-    "dupDifferent": "Es otro perro",
+    "dupBodyShared": "{{name}} ya está en tu lista (te lo compartieron). Si sumás otra mascota con el mismo nombre quedaría duplicada. ¿Es otra?",
+    "dupBodyOwn": "Ya tenés una mascota que se llama {{name}}. ¿Es otra?",
+    "dupDifferent": "Es otra mascota",
     "dupCancel": "No, cancelar",
     "errorTitle": "No se pudo guardar",
     "errorBody": "No se pudo guardar. Probá de nuevo.",
@@ -3284,8 +3365,12 @@
     "walk": {
       "titleActivity": "Paseo y actividad",
       "titleLog": "Registrar paseo",
+      "titleLog_pet": "Registrar actividad",
+      "titleLog_cat": "Registrar juego",
       "startedMsg": "¡Paseo iniciado! ¡Que lo disfruten!",
       "loggedMsg": "¡Paseo registrado!",
+      "loggedMsg_pet": "¡Actividad registrada!",
+      "loggedMsg_cat": "¡Rato de juego registrado!",
       "choosePrompt": "¿Qué querés hacer?",
       "startWalk": "Iniciar paseo",
       "startWalkDesc": "Empezar a registrar un paseo ahora",
@@ -3343,6 +3428,8 @@
       "footerInfo": "Los cambios de peso en el tiempo pueden servir para hablar con tu vet.",
       "emptyTitle": "Aún no hay registros de peso",
       "emptyBody": "Registrá el peso de tu perro para seguir los cambios en el tiempo",
+      "emptyBody_pet": "Registrá el peso de tu mascota para seguir los cambios en el tiempo",
+      "emptyBody_cat": "Registrá el peso de tu gato para seguir los cambios en el tiempo",
       "addFirst": "Agregar primer registro",
       "modal": {
         "addEntry": "Agregar registro",
@@ -3995,6 +4082,7 @@
     },
     "areas": {
       "paws": "Patas",
+      "paws_cat": "Patas y uñas",
       "ears": "Orejas",
       "eyes": "Ojos",
       "teeth": "Dientes",
@@ -5268,7 +5356,11 @@
     "postDetailModal": {
       "addACaption": "Agregá un epígrafe ✍️",
       "addABark": "Agregá un ladrido 🐾",
+      "addABark_pet": "Agregá un comentario",
+      "addABark_cat": "Agregá un maullido 🐱",
       "barksCount": "Ladridos ({{count}})",
+      "barksCount_pet": "Comentarios ({{count}})",
+      "barksCount_cat": "Maullidos ({{count}})",
       "saving": "Guardando…"
     },
     "shareableDailyCard": {
@@ -6428,7 +6520,9 @@
       },
       "photo_check": {
         "label": "Chequeo con foto",
-        "description": "Fotos periódicas de patas, orejas, dientes, ojos y más"
+        "description": "Fotos periódicas de patas, orejas, dientes, ojos y más",
+        "description_pet": "Fotos periódicas de ojos, piel, cuerpo y más",
+        "description_cat": "Fotos periódicas de patas, uñas, orejas, dientes, ojos y más"
       },
       "medical_care": {
         "label": "Atención médica",
@@ -6946,6 +7040,8 @@
       "skip": "Saltear por ahora",
       "health": {
         "title": "Pasar la libreta sanitaria a digital",
+        "title_pet": "Pasar la libreta sanitaria a digital",
+        "title_cat": "Pasar la libreta sanitaria a digital",
         "subtitle": "Cargá vacunas, medicación y visitas al vet — adiós a la libreta de papel."
       },
       "tracking": {
@@ -6954,7 +7050,9 @@
       },
       "social": {
         "title": "Social y comunidad",
-        "subtitle": "Compartí momentos y conectá con otros dueños."
+        "subtitle": "Compartí momentos y conectá con otros dueños.",
+        "subtitle_pet": "Compartí momentos y conectá con otros dueños de mascotas.",
+        "subtitle_cat": "Compartí momentos y conectá con otros dueños de gatos."
       },
       "training": {
         "title": "Entrenamiento",
@@ -7011,6 +7109,8 @@
     },
     "health": {
       "title": "La salud de tu perro, toda en un lugar",
+      "title_pet": "La salud de tu mascota, toda en un lugar",
+      "title_cat": "La salud de tu gato, toda en un lugar",
       "intro": "¿Tenés la libreta sanitaria de {{name}}? Pasemos todo a digital para que no la pierdas más.",
       "skipAll": "Saltear este paso — lo cargo después",
       "clinic": {
@@ -7039,18 +7139,24 @@
       "todoHint": "Lo agregamos a Hoy para que lo agendes.",
       "dateRequired": "Elegí la fecha de cada ítem marcado como \"Ya está hecho\".",
       "puppyNote": "Los cachorros suelen necesitar varias dosis con algunas semanas de diferencia — confirmá el calendario exacto con tu veterinario.",
+      "puppyNote_cat": "Los gatitos suelen necesitar varias dosis con algunas semanas de diferencia — confirmá el calendario exacto con tu veterinario.",
       "items": {
         "rabies": {
           "title": "Vacuna antirrábica",
-          "detail": "Obligatoria por ley en Argentina (Ley 22.953) para perros de más de 3 meses. Refuerzo anual."
+          "detail": "Obligatoria por ley en Argentina (Ley 22.953) para perros de más de 3 meses. Refuerzo anual.",
+          "detail_cat": "Obligatoria por ley en Argentina (Ley 22.953) para perros y gatos de más de 3 meses. Refuerzo anual."
         },
         "core_combo": {
           "title": "Vacuna quíntuple / séxtuple",
-          "detail": "Moquillo, hepatitis, parainfluenza, parvovirus y leptospirosis. Refuerzo anual en perros adultos."
+          "title_cat": "Vacuna triple felina",
+          "detail": "Moquillo, hepatitis, parainfluenza, parvovirus y leptospirosis. Refuerzo anual en perros adultos.",
+          "detail_cat": "Panleucopenia, calicivirus y rinotraqueítis. Refuerzo anual en gatos adultos, o según indique tu veterinario."
         },
         "deworming": {
           "title": "Desparasitación interna",
-          "detail": "Cada 3 meses en adultos (más seguido en cachorros — consultá a tu veterinario)."
+          "detail": "Cada 3 meses en adultos (más seguido en cachorros — consultá a tu veterinario).",
+          "detail_pet": "La frecuencia depende del animal — consultá a tu veterinario.",
+          "detail_cat": "Cada 3 meses en adultos (más seguido en gatitos — consultá a tu veterinario)."
         },
         "flea_tick": {
           "title": "Desparasitación externa (pulgas y garrapatas)",

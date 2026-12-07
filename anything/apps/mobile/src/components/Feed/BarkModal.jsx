@@ -25,6 +25,7 @@ import { useMyProfileId } from "@/hooks/useUserProfile";
 import { PetAvatar } from "@/components/Pets/PetAvatar";
 import { ModerationMenu } from "@/components/moderation/ModerationMenu";
 import { useTranslation } from "react-i18next";
+import { speciesT } from "@/utils/speciesCopy";
 import { ownerDisplayName } from "@/utils/ownerDisplayName";
 import { friendlyErrorMessage } from "@/utils/appAlert";
 import { formatLocalDate } from "@/utils/localeDateTime";
@@ -219,7 +220,7 @@ export const BarkModal = memo(function BarkModal({
                   color: COLORS.terracotta,
                 }}
               >
-                {t("feed.barkModal.barksCount", { count: barks.length })}
+                {speciesT(t, post.pet_species, "feed.barkModal.barksCount", { count: barks.length })}
               </Text>
             </View>
           </View>
@@ -246,7 +247,7 @@ export const BarkModal = memo(function BarkModal({
                     fontWeight: "600",
                   }}
                 >
-                  {t("feed.barkModal.beFirst")}
+                  {speciesT(t, post.pet_species, "feed.barkModal.beFirst")}
                 </Text>
               </View>
             ) : (
@@ -342,7 +343,7 @@ export const BarkModal = memo(function BarkModal({
             }}
           >
             <TextInput
-              accessibilityLabel={t("feed.barkModal.placeholder", { name: post.pet_name || post.dogName })}
+              accessibilityLabel={speciesT(t, post.pet_species, "feed.barkModal.placeholder", { name: post.pet_name || post.dogName })}
               ref={inputRef}
               testID="bark-input"
               style={{
@@ -357,7 +358,7 @@ export const BarkModal = memo(function BarkModal({
                 borderColor: COLORS.peach,
                 maxHeight: 90,
               }}
-              placeholder={t("feed.barkModal.placeholder", { name: post.pet_name || post.dogName })}
+              placeholder={speciesT(t, post.pet_species, "feed.barkModal.placeholder", { name: post.pet_name || post.dogName })}
               placeholderTextColor={COLORS.mutedBrown}
               value={text}
               onChangeText={setText}
@@ -373,7 +374,7 @@ export const BarkModal = memo(function BarkModal({
               disabled={!text.trim() || createBarkMutation.isPending}
               testID="bark-send"
               accessibilityRole="button"
-              accessibilityLabel={t("feed.barkModal.sendA11y")}
+              accessibilityLabel={speciesT(t, post.pet_species, "feed.barkModal.sendA11y")}
               accessibilityState={{ disabled: !text.trim() || createBarkMutation.isPending }}
               style={{
                 width: 44,

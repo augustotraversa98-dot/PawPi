@@ -79,9 +79,9 @@ async function POST(request) {
         ${treatmentType || null}, ${frequency || null},
         ${lastGiven || null}, ${nextDue || null}, ${notes || null}, ${reminderEnabled || false}
       )
-      RETURNING *
+      RETURNING *, (SELECT species FROM pets WHERE pets.id = pet_id) AS pet_species
     `;
-    recordBusinessEvent("health_log_created");
+    recordBusinessEvent("health_log_created", "ok", "none", rows[0]?.pet_species);
     return Response.json({ treatment: rows[0] }, { status: 201 });
   } catch (error) {
     console.error("[POST /api/health/preventive-treatments] Error:", error?.message);

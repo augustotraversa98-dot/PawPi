@@ -553,6 +553,7 @@ export default function RoutinesTab({ editRoutineId } = {}) {
         visible={typeSelectorVisible}
         onClose={() => setTypeSelectorVisible(false)}
         onSelectType={handleSelectType}
+        species={currentPet?.species}
       />
 
       {/* Routine Modals */}
@@ -578,6 +579,7 @@ export default function RoutinesTab({ editRoutineId } = {}) {
         onClose={closeAllModals}
         onSave={handleSaveRoutine}
         editingRoutine={editingRoutine}
+        species={currentPet?.species}
       />
       <MedicalCareRoutineModal
         visible={selectedType === ROUTINE_TYPES.MEDICAL_CARE}
@@ -585,6 +587,7 @@ export default function RoutinesTab({ editRoutineId } = {}) {
         onSave={handleSaveRoutine}
         onDeleteItem={handleDeleteItem}
         editingRoutine={editingRoutine}
+        species={currentPet?.species}
       />
       <WellnessCheckRoutineModal
         visible={selectedType === ROUTINE_TYPES.WELLNESS_CHECK}

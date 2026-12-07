@@ -13,6 +13,7 @@ import {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { usePageSheetTopInset } from "@/hooks/useSheetInsets";
 import { useTranslation } from "react-i18next";
+import { speciesT } from "@/utils/speciesCopy";
 import { ownerDisplayName } from "@/utils/ownerDisplayName";
 import { memberDisplayName } from "@/utils/sharingLabels";
 import { PawPrint, Megaphone, Trash2, X, Pencil } from "lucide-react-native";
@@ -307,6 +308,7 @@ export const PostDetailModal = memo(function PostDetailModal({
               videoUri={videoUri}
               posterUri={posterUri}
               onDoubleTap={handleDoubleTapPaw}
+              species={post.pet_species}
               style={{ width: SCREEN_W, height: SCREEN_W }}
             />
           ) : (
@@ -316,6 +318,7 @@ export const PostDetailModal = memo(function PostDetailModal({
               testID="detail-post-photo"
               photoUri={photo}
               onDoubleTap={handleDoubleTapPaw}
+              species={post.pet_species}
               accessibilityLabel={dogName ? t("feed.photoA11y", { name: dogName }) : undefined}
               responsiveWidth={SCREEN_W}
             />
@@ -441,7 +444,7 @@ export const PostDetailModal = memo(function PostDetailModal({
                 onPress={onToggleLike}
                 testID="detail-paw"
                 accessibilityRole="button"
-                accessibilityLabel={t("feed.pawsCount", { count: pawsCount })}
+                accessibilityLabel={speciesT(t, post.pet_species, "feed.pawsCount", { count: pawsCount })}
                 accessibilityState={{ selected: !!liked }}
                 style={{ flexDirection: "row", alignItems: "center", gap: 6, minHeight: 44 }}
               >
@@ -456,19 +459,19 @@ export const PostDetailModal = memo(function PostDetailModal({
                     { fontWeight: "700", color: liked ? COLORS.coral : COLORS.mutedBrown },
                   ]}
                 >
-                  {t("feed.pawsCount", { count: pawsCount })}
+                  {speciesT(t, post.pet_species, "feed.pawsCount", { count: pawsCount })}
                 </Text>
               </PressableScale>
 
               <PressableScale
                 onPress={onOpenBarks}
                 accessibilityRole="button"
-                accessibilityLabel={t("feed.barkModal.barksCount", { count: barksCount })}
+                accessibilityLabel={speciesT(t, post.pet_species, "feed.barkModal.barksCount", { count: barksCount })}
                 style={{ flexDirection: "row", alignItems: "center", gap: 6, minHeight: 44 }}
               >
                 <Megaphone size={22} color={COLORS.mutedBrown} />
                 <Text style={[TYPE.callout, { fontWeight: "700", color: COLORS.mutedBrown }]}>
-                  {t("feed.barkModal.barksCount", { count: barksCount })}
+                  {speciesT(t, post.pet_species, "feed.barkModal.barksCount", { count: barksCount })}
                 </Text>
               </PressableScale>
             </View>
@@ -484,7 +487,7 @@ export const PostDetailModal = memo(function PostDetailModal({
             }}
           >
             <Text style={[TYPE.callout, { fontWeight: "800", color: COLORS.warmBrown, marginBottom: SPACING.md }]}>
-              {t("feedUi.postDetailModal.barksCount", { count: barksCount })}
+              {speciesT(t, post.pet_species, "feedUi.postDetailModal.barksCount", { count: barksCount })}
             </Text>
             {loadingBarks ? (
               <View style={{ alignItems: "center", paddingVertical: SPACING.xl }}>
@@ -494,7 +497,7 @@ export const PostDetailModal = memo(function PostDetailModal({
               <View style={{ alignItems: "center", paddingVertical: SPACING.xl }}>
                 <PawMark size={28} color={COLORS.coral} />
                 <Text style={[TYPE.subhead, { color: COLORS.mutedBrown, marginTop: SPACING.sm }]}>
-                  {t("feed.noBarksYet")}
+                  {speciesT(t, post.pet_species, "feed.noBarksYet")}
                 </Text>
               </View>
             ) : (
@@ -543,7 +546,7 @@ export const PostDetailModal = memo(function PostDetailModal({
               }}
             >
               <Text style={[TYPE.callout, { color: COLORS.coral, fontWeight: "700" }]}>
-                {t("feedUi.postDetailModal.addABark")}
+                {speciesT(t, post.pet_species, "feedUi.postDetailModal.addABark")}
               </Text>
             </PressableScale>
           </View>

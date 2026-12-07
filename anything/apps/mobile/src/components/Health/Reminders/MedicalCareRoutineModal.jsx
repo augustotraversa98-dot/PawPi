@@ -17,6 +17,7 @@ import useDiscardGuard from "@/hooks/useDiscardGuard";
 import { useSafeInsetsOrZero } from "@/hooks/useSheetInsets";
 import { X, Plus, Edit3, Trash2, ChevronRight } from "lucide-react-native";
 import { useTranslation } from "react-i18next";
+import { medicalCareTypesFor } from "@/constants/species";
 import {
   ROUTINE_TYPES,
   ROUTINE_FREQUENCY,
@@ -210,8 +211,11 @@ export default function MedicalCareRoutineModal({
   editingRoutine,
   // Persists removing one care item of a SAVED routine right away (RoutinesTab.handleDeleteItem).
   onDeleteItem,
+  // The active pet's species (0177): care types that don't fit it are not offered (no heartworm for a cat).
+  species,
 }) {
   const { t } = useTranslation();
+  const careTypes = medicalCareTypesFor(species);
   const { bottom: bottomInset } = useSafeInsetsOrZero();
   // step: "list" | "pickType" | "itemForm"
   const [step, setStep] = useState("list");
@@ -491,7 +495,7 @@ export default function MedicalCareRoutineModal({
             />
             <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 16 + bottomInset }}>
               <View style={{ gap: 12 }}>
-                {MEDICAL_CARE_OPTIONS.map((option) => (
+                {MEDICAL_CARE_OPTIONS.filter((option) => careTypes.includes(option.value)).map((option) => (
                   <TouchableOpacity
                     accessibilityRole="button"
                     key={option.value}

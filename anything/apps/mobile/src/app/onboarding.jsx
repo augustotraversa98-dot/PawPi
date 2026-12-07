@@ -25,6 +25,9 @@ import KeyboardAwareScrollView from "@/components/KeyboardAwareScrollView";
 import BirthdayOrAgeField from "@/components/Pets/BirthdayOrAgeField";
 import AdoptionDateField from "@/components/Pets/AdoptionDateField";
 import BreedPicker from "@/components/BreedPicker";
+import SpeciesPicker from "@/components/Pets/SpeciesPicker";
+import { breedListFor, DEFAULT_SPECIES, normalizeSpecies } from "@/constants/species";
+import { speciesT } from "@/utils/speciesCopy";
 import { formatDisplayDate } from "@/utils/canonicalDateTime";
 import { formatPetAge, getDisplayAgeParts } from "@/utils/petAge";
 import useUser from "@/utils/auth/useUser";
@@ -230,6 +233,8 @@ function OnboardingScreen() {
   }, [currentStep, formTelemetry]);
   const [formData, setFormData] = useState({
     photo: null,
+    // The kind of pet (0177): asked first, on the name step. Dog is pre-selected (one tap less for most owners).
+    species: DEFAULT_SPECIES,
     name: "",
     handle: "",
     breed: "",
@@ -465,7 +470,7 @@ function OnboardingScreen() {
         name: formData.name.trim(),
         handle: formData.handle || suggestedHandles[0] || `user${Date.now()}`,
         avatar_url: uploadedAvatarUrl,
-        species: "dog",
+        species: normalizeSpecies(formData.species),
         breed: formData.breed || null,
         ...ageFieldsForNewPet(formData),
         gender: formData.gender || null,
@@ -733,7 +738,7 @@ function OnboardingScreen() {
         return createdPet?.id != null ? (
           <QuickSetupFlow
             pet={createdPet}
-            dogName={formData.name.trim() || createdPet.name || t("onboarding.yourDogCap")}
+            dogName={formData.name.trim() || createdPet.name || speciesT(t, formData.species, "onboarding.yourDogCap")}
             welcome={welcome}
             // Required lazily: the store pulls in the shared query client, which this screen does not otherwise need.
             addRoutine={(routine) => require("@/store/routinesStore").default.getState().addRoutine(routine)}
@@ -786,7 +791,7 @@ function OnboardingScreen() {
     if (canGoNext()) return "";
     switch (currentStep) {
       case 0:
-        return t("onboarding.validation.name");
+        return speciesT(t, formData.species, "onboarding.validation.name");
       case 2:
         return t("onboarding.validation.breed");
       case 3:
@@ -857,7 +862,7 @@ function OnboardingScreen() {
             <>
               <Text style={[TYPE.headline, { color: "#FFF" }]}>
                 {t("onboarding.createProfile", {
-                  name: formData.name.trim() || t("onboarding.yourDog"),
+                  name: formData.name.trim() || speciesT(t, formData.species, "onboarding.yourDog"),
                 })}
               </Text>
               <Check size={22} color="#FFF" />
@@ -1058,9 +1063,21 @@ const StepName = ({ formData, setFormData, onSubmit }) => {
 
   return (
     <View style={{ flex: 1, paddingTop: SPACING.xs }}>
+      <View style={{ marginBottom: SPACING.lg }}>
+        <SpeciesPicker
+          title={t("species.pickerTitle")}
+          value={formData.species}
+          onChange={(species) =>
+            // A breed from the other species' list would be wrong: clear it when the kind of pet changes.
+            setFormData((prev) =>
+              prev.species === species ? prev : { ...prev, species, breed: "" },
+            )
+          }
+        />
+      </View>
       <StepHeader
         icon="🐕"
-        title={t("onboarding.nameTitle")}
+        title={speciesT(t, formData.species, "onboarding.nameTitle")}
         subtitle={t("onboarding.nameSubtitle")}
       />
       <TextInput
@@ -1088,7 +1105,7 @@ const StepName = ({ formData, setFormData, onSubmit }) => {
         autoCapitalize="words"
         returnKeyType="next"
         onSubmitEditing={onSubmit}
-        accessibilityLabel={t("onboarding.nameTitle")}
+        accessibilityLabel={speciesT(t, formData.species, "onboarding.nameTitle")}
       />
     </View>
   );
@@ -1103,7 +1120,7 @@ const StepHandle = ({
   onSubmit,
 }) => {
   const { t } = useTranslation();
-  const dogName = formData.name.trim() || t("onboarding.yourDog");
+  const dogName = formData.name.trim() || speciesT(t, formData.species, "onboarding.yourDog");
 
   return (
     <View style={{ flex: 1, paddingTop: SPACING.xs }}>
@@ -1218,29 +1235,62 @@ const StepHandle = ({
   );
 };
 
-// Step 3: Breed (Optional)
+// Step 3: Breed (dog / cat list) or the kind of animal (other species)
 const StepBreed = ({ formData, setFormData }) => {
   const { t } = useTranslation();
-  const dogName = formData.name.trim() || t("onboarding.yourDog");
+  const hasBreedList = breedListFor(formData.species) !== null;
+  const dogName = formData.name.trim() || speciesT(t, formData.species, "onboarding.yourDog");
 
   return (
     <View style={{ flex: 1, paddingTop: SPACING.xs }}>
       <StepHeader
         icon={<PawMark size={24} color={COLORS.warmBrown} />}
-        title={t("onboarding.breedTitle", { name: dogName })}
-        subtitle={t("onboarding.breedSubtitle")}
+        title={
+          hasBreedList
+            ? t("onboarding.breedTitle", { name: dogName })
+            : t("species.kindTitle", { name: dogName })
+        }
+        subtitle={hasBreedList ? t("onboarding.breedSubtitle") : t("species.kindSubtitle")}
       />
 
-      {/* Searchable breed picker (canonical list + Mixed breed + type-your-own).
+      {/* Dog / cat: searchable breed picker (canonical list + Mixed breed + type-your-own).
           Constrains breed to consistent values while still allowing a rare
-          breed/cross to be saved deliberately. Breed stays required to continue. */}
-      <BreedPicker
-        scrollable
-        value={formData.breed}
-        onChange={(value) =>
-          setFormData((prev) => ({ ...prev, breed: value }))
-        }
-      />
+          breed/cross to be saved deliberately. Other species: free text for the
+          specific animal ("Budgie"). Stays required to continue. */}
+      {hasBreedList ? (
+        <BreedPicker
+          scrollable
+          species={formData.species}
+          value={formData.breed}
+          onChange={(value) =>
+            setFormData((prev) => ({ ...prev, breed: value }))
+          }
+        />
+      ) : (
+        <TextInput
+          testID="onboarding-kind"
+          style={[
+            TYPE.title,
+            {
+              backgroundColor: MATERIALS.surfaceSunken,
+              borderRadius: RADIUS.control,
+              padding: SPACING.lg,
+              fontSize: 20,
+              fontWeight: "600",
+              color: COLORS.warmBrown,
+              borderWidth: 2,
+              borderColor: formData.breed ? COLORS.coral : MATERIALS.hairline,
+            },
+          ]}
+          placeholder={t("species.kindPlaceholder")}
+          placeholderTextColor={COLORS.mutedBrown}
+          value={formData.breed}
+          onChangeText={(text) => setFormData((prev) => ({ ...prev, breed: text }))}
+          autoCapitalize="sentences"
+          maxLength={60}
+          accessibilityLabel={t("species.kindLabel")}
+        />
+      )}
     </View>
   );
 };
@@ -1248,7 +1298,7 @@ const StepBreed = ({ formData, setFormData }) => {
 // Step 4: Age (Required): the birth date, or an estimated age.
 const StepAge = ({ formData, setFormData }) => {
   const { t } = useTranslation();
-  const dogName = formData.name.trim() || t("onboarding.yourDog");
+  const dogName = formData.name.trim() || speciesT(t, formData.species, "onboarding.yourDog");
   const set = (patch) => setFormData((prev) => ({ ...prev, ...patch }));
 
   return (
@@ -1294,7 +1344,7 @@ const StepAge = ({ formData, setFormData }) => {
 // Step 5: Gender (Optional)
 const StepGender = ({ formData, setFormData }) => {
   const { t } = useTranslation();
-  const dogName = formData.name.trim() || t("onboarding.yourDog");
+  const dogName = formData.name.trim() || speciesT(t, formData.species, "onboarding.yourDog");
 
   // Gender must be a real value — the "Set up your dog's profile" checklist
   // excludes "unknown", so onboarding offers only the GENDER_VALUES the gate
@@ -1371,7 +1421,7 @@ const StepGender = ({ formData, setFormData }) => {
 // Step 6: Weight (Optional)
 const StepWeight = ({ formData, setFormData }) => {
   const { t } = useTranslation();
-  const dogName = formData.name.trim() || t("onboarding.yourDog");
+  const dogName = formData.name.trim() || speciesT(t, formData.species, "onboarding.yourDog");
   const inputRef = useRef(null);
 
   // Ticket 2.63: no auto-focus — the field is tappable; the keyboard opens on tap.
@@ -1456,7 +1506,7 @@ const StepWeight = ({ formData, setFormData }) => {
 // Step 7: Adoption date (optional). Separate from the birth date; it never replaces it.
 const StepAdoption = ({ formData, setFormData }) => {
   const { t } = useTranslation();
-  const dogName = formData.name.trim() || t("onboarding.yourDog");
+  const dogName = formData.name.trim() || speciesT(t, formData.species, "onboarding.yourDog");
 
   return (
     <View style={{ flex: 1, paddingTop: SPACING.xs }}>
@@ -1493,7 +1543,7 @@ const StepAdoption = ({ formData, setFormData }) => {
 // Step 8: Notes (Optional)
 const StepNotes = ({ formData, setFormData }) => {
   const { t } = useTranslation();
-  const dogName = formData.name.trim() || t("onboarding.yourDog");
+  const dogName = formData.name.trim() || speciesT(t, formData.species, "onboarding.yourDog");
 
   return (
     <View style={{ flex: 1, paddingTop: SPACING.xs }}>
@@ -1533,7 +1583,7 @@ const StepNotes = ({ formData, setFormData }) => {
 // Step 9: Review
 const StepReview = ({ formData, goToStep }) => {
   const { t } = useTranslation();
-  const dogName = formData.name.trim() || t("onboarding.yourDogCap");
+  const dogName = formData.name.trim() || speciesT(t, formData.species, "onboarding.yourDogCap");
 
   // The age as the profile will show it, with the birth date when it is known.
   const ageFields = ageFieldsForNewPet(formData);
@@ -1712,7 +1762,7 @@ const ReviewRow = ({ label, value, onEdit, multiline }) => {
 const StepSuccess = ({ formData, welcome, goToRoutines, goToFeed }) => {
   const insets = useSafeAreaInsets();
   const { t } = useTranslation();
-  const dogName = formData.name.trim() || t("onboarding.yourDogCap");
+  const dogName = formData.name.trim() || speciesT(t, formData.species, "onboarding.yourDogCap");
   const started = !!welcome?.streak;
 
   return (

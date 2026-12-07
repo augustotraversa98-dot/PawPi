@@ -1,0 +1,76 @@
+// Canonical cat-breed list for the searchable BreedPicker (species "cat", 0177).
+//
+// Same rules as dogBreeds.js: the STORED value is the canonical English name (never translated); breedLabel() shows a
+// Spanish name from `species.catBreeds.<english name>` when one is established (Siamés, Persa, Europeo común…) and the
+// international name otherwise. "Mixed Breed" is the picker's pinned option and is NOT in this array.
+//
+// Sorted alphabetically (see the catBreeds test sort guard).
+
+export const CAT_BREEDS = [
+  "Abyssinian",
+  "American Bobtail",
+  "American Curl",
+  "American Shorthair",
+  "American Wirehair",
+  "Balinese",
+  "Bengal",
+  "Birman",
+  "Bombay",
+  "British Longhair",
+  "British Shorthair",
+  "Burmese",
+  "Burmilla",
+  "Chartreux",
+  "Cornish Rex",
+  "Devon Rex",
+  "Domestic Longhair",
+  "Domestic Shorthair",
+  "Egyptian Mau",
+  "European Shorthair",
+  "Exotic Shorthair",
+  "Havana Brown",
+  "Himalayan",
+  "Japanese Bobtail",
+  "Korat",
+  "LaPerm",
+  "Maine Coon",
+  "Manx",
+  "Munchkin",
+  "Norwegian Forest Cat",
+  "Ocicat",
+  "Oriental Shorthair",
+  "Persian",
+  "Peterbald",
+  "Pixie-bob",
+  "Ragamuffin",
+  "Ragdoll",
+  "Russian Blue",
+  "Savannah",
+  "Scottish Fold",
+  "Selkirk Rex",
+  "Siamese",
+  "Siberian",
+  "Singapura",
+  "Snowshoe",
+  "Somali",
+  "Sphynx",
+  "Tonkinese",
+  "Turkish Angora",
+  "Turkish Van",
+];
+
+// Short default shown before the user types. Every entry must also exist in CAT_BREEDS.
+export const COMMON_CAT_BREEDS = [
+  "European Shorthair",
+  "Domestic Shorthair",
+  "Domestic Longhair",
+  "Siamese",
+  "Persian",
+  "Maine Coon",
+  "British Shorthair",
+  "Ragdoll",
+  "Bengal",
+  "Sphynx",
+  "Siberian",
+  "Russian Blue",
+];

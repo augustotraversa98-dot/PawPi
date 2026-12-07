@@ -690,6 +690,41 @@ describe("OnboardingScreen — never creates a duplicate dog for an existing own
     expect(mockNoteBounce).not.toHaveBeenCalled();
   });
 
+  // Any-pet (0177): the kind of pet is asked first; a cat reads cat copy, searches cat breeds and is created as "cat".
+  test("a cat: the name step speaks of a cat and the create sends species cat", async () => {
+    global.fetch = jest.fn((url, init) => {
+      if (url === "/api/pets" && init?.method === "POST") {
+        return Promise.resolve({ ok: true, status: 201, json: async () => ({ pet: { id: 1, name: "Buddy", species: "cat" } }) });
+      }
+      return Promise.resolve({ ok: true, status: 200, json: async () => ({ available: true }) });
+    });
+    const screen = render(<OnboardingScreen />);
+    expect(screen.getByText("What's your dog's name?")).toBeTruthy(); // dog is pre-selected
+    fireEvent.press(screen.getByTestId("species-option-cat"));
+    expect(screen.getByText("What's your cat's name?")).toBeTruthy();
+    await walkToReview(screen);
+
+    mockHasPets.mockResolvedValue(false);
+    fireEvent.press(screen.getByText("Create Buddy's profile"));
+    await waitFor(() => expect(postsToPets()).toHaveLength(1));
+    expect(JSON.parse(postsToPets()[0][1].body).species).toBe("cat");
+  });
+
+  test("a dog (the default) is still created as species dog", async () => {
+    global.fetch = jest.fn((url, init) => {
+      if (url === "/api/pets" && init?.method === "POST") {
+        return Promise.resolve({ ok: true, status: 201, json: async () => ({ pet: { id: 1, name: "Buddy" } }) });
+      }
+      return Promise.resolve({ ok: true, status: 200, json: async () => ({ available: true }) });
+    });
+    const screen = render(<OnboardingScreen />);
+    await walkToReview(screen);
+    mockHasPets.mockResolvedValue(false);
+    fireEvent.press(screen.getByText("Create Buddy's profile"));
+    await waitFor(() => expect(postsToPets()).toHaveLength(1));
+    expect(JSON.parse(postsToPets()[0][1].body).species).toBe("dog");
+  });
+
   // Family sharing: every create carries an Idempotency-Key, and a retry of the SAME attempt (a lost response, a 500, a flaky connection) reuses it,
   // so the server answers with the first dog instead of creating a second row.
   test("the create sends an Idempotency-Key, and a retry after a failure reuses the same one", async () => {

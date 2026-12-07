@@ -19,7 +19,15 @@ function makeReactI18nextMock(lang = "en") {
   return {
     useTranslation: () => ({
       t: (key, vars) => {
-        let s = resolve(key);
+        let s;
+        // i18next-style context (species copy): `${key}_${context}` first, falling back to the base key.
+        if (vars && typeof vars.context === "string" && vars.context) {
+          s = resolve(`${key}_${vars.context}`);
+          if (typeof s !== "string" && typeof vars.count === "number") {
+            s = resolve(`${key}_${vars.context}${vars.count === 1 ? "_one" : "_other"}`);
+          }
+        }
+        if (typeof s !== "string") s = resolve(key);
         // i18next-style plural resolution: when vars.count is provided and the
         // base key isn't a string, try `${key}_one` / `${key}_other`.
         if (typeof s !== "string" && vars && typeof vars.count === "number") {

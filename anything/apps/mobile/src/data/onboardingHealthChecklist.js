@@ -11,6 +11,8 @@
 // `cadence` is a ROUTINE_FREQUENCY value the reminder generator already understands; `months` is the same interval
 // used to work out the next due date from an "already done" date.
 
+import { normalizeSpecies, speciesCan } from "@/constants/species";
+
 export const HEALTH_CHECKLIST_VERSION = "ar-2026-12";
 
 export const HEALTH_CHECKLIST = [
@@ -26,3 +28,14 @@ export const VACCINE_ITEM_IDS = ["rabies", "core_combo"];
 
 // "Puppy" for the checklist's inline dose note: under ~6 months by the dog's known age.
 export const PUPPY_MONTHS = 6;
+
+// Which checklist items fit a species (0177). Dogs and cats get the whole list (rabies is required by law for both;
+// the cat copy names the feline core vaccine). Every other species gets only what is not dog/cat-specific: deworming,
+// the yearly checkup, and flea & tick where that applies. No vaccine is suggested for them: owners add one as needed.
+export function checklistIdsFor(species, ids) {
+  const key = normalizeSpecies(species);
+  if (key === "dog" || key === "cat") return ids;
+  return ids.filter(
+    (id) => id === "deworming" || id === "checkup" || (id === "flea_tick" && speciesCan(key, "flea_tick")),
+  );
+}

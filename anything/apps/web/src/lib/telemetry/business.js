@@ -1,8 +1,13 @@
 // pawpi_business_events_total -- the product-health counter ("did anyone sign up / create a pet / book
 // today?"). ANONYMOUS by design: labels are event + outcome + method from CLOSED lists (contract). No user,
 // pet or provider ids, ever. Unknown values are dropped, never thrown; with no OTel SDK this is a no-op.
+//
+// `species` (0177, "any-pet"): the pet's species key for events about a pet (pet_created, post_created,
+// health_log_created, routine_created, booking_created, walk_logged), "none" otherwise. A closed list
+// (lib/species.js SPECIES_METRIC_LABELS), so it cannot mint an unbounded series.
 
 import { metrics } from '@opentelemetry/api';
+import { speciesMetricLabel } from '../species.js';
 
 export const BUSINESS_EVENTS = Object.freeze([
   'signup',
@@ -22,14 +27,14 @@ export const BUSINESS_METHODS = Object.freeze(['credentials', 'google', 'apple',
 const counter = metrics
   .getMeter('pawpi-business', '1.0.0')
   .createCounter('pawpi_business_events_total', {
-    description: 'Product events (signups, pets, posts, bookings, orders, ...) by outcome and auth method',
+    description: 'Product events (signups, pets, posts, bookings, orders, ...) by outcome, auth method and pet species',
   });
 
 /**
  * Count one business event. Fire-and-forget: validates against the contract lists, never throws.
  * @returns {boolean} whether the event was recorded (false = dropped as invalid)
  */
-export function recordBusinessEvent(event, outcome = 'ok', method = 'none') {
+export function recordBusinessEvent(event, outcome = 'ok', method = 'none', species) {
   try {
     if (
       !BUSINESS_EVENTS.includes(event) ||
@@ -38,7 +43,7 @@ export function recordBusinessEvent(event, outcome = 'ok', method = 'none') {
     ) {
       return false;
     }
-    counter.add(1, { event, outcome, method });
+    counter.add(1, { event, outcome, method, species: speciesMetricLabel(species) });
     return true;
   } catch {
     return false;

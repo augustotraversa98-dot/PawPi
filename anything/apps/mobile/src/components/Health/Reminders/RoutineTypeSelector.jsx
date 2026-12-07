@@ -5,6 +5,8 @@ import { View, Text, TouchableOpacity, ScrollView, Modal } from "react-native";
 import { X } from "lucide-react-native";
 import { ROUTINE_TYPES, ROUTINE_TYPE_CONFIG } from "@/data/routinesData";
 import { useTranslation } from "react-i18next";
+import { routineTypesFor } from "@/constants/species";
+import { speciesT } from "@/utils/speciesCopy";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 const C = {
@@ -23,6 +25,8 @@ export default function RoutineTypeSelector({
   visible,
   onClose,
   onSelectType,
+  // The active pet's species (0177): types that don't fit it are not offered (no Walks for a cat).
+  species,
 }) {
   const { t } = useTranslation();
   // Modals are edge-to-edge on Android (SDK 54): keep the last option clear of the navigation bar.
@@ -33,6 +37,7 @@ export default function RoutineTypeSelector({
   } catch {
     bottomInset = 0;
   }
+  const fitsSpecies = routineTypesFor(species);
   const routineTypes = [
     ROUTINE_TYPES.FEEDING,
     ROUTINE_TYPES.WALK,
@@ -40,7 +45,7 @@ export default function RoutineTypeSelector({
     ROUTINE_TYPES.MEDICAL_CARE,
     ROUTINE_TYPES.WELLNESS_CHECK,
     ROUTINE_TYPES.VET_APPOINTMENT,
-  ];
+  ].filter((type) => fitsSpecies.includes(type));
 
   const handleSelect = (type) => {
     onSelectType(type);
@@ -159,7 +164,9 @@ export default function RoutineTypeSelector({
                         {config.label}
                       </Text>
                       <Text style={{ fontSize: 13, color: C.mutedBrown }}>
-                        {config.description}
+                        {type === ROUTINE_TYPES.PHOTO_CHECK
+                          ? speciesT(t, species, "healthDataUi.routineType.photo_check.description")
+                          : config.description}
                       </Text>
                     </View>
                   </TouchableOpacity>

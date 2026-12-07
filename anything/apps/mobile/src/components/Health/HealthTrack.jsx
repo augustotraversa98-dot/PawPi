@@ -25,6 +25,7 @@ import WeightModal from "./Weight/WeightModal";
 import { useTranslation } from "react-i18next";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useCurrentPet } from "@/hooks/usePetProfile";
+import { speciesT } from "@/utils/speciesCopy";
 import {
   COLORS,
   TYPE,
@@ -151,8 +152,9 @@ export default function HealthTrack() {
   const [medicationTab, setMedicationTab] = useState("medications");
   const [weightModalVisible, setWeightModalVisible] = useState(false);
 
-  const labelFor = (id) => t(`health.trackScreen.${id}Label`);
-  const descFor = (id) => t(`health.trackScreen.${id}Desc`);
+  // The walk tile reads "Play & activity" for a cat, "Activity" for other species without walks (0177).
+  const labelFor = (id) => speciesT(t, currentPet?.species, `health.trackScreen.${id}Label`);
+  const descFor = (id) => speciesT(t, currentPet?.species, `health.trackScreen.${id}Desc`);
 
   // Registrar Photo Check now PERSISTS: the picker (PhotoCheckModal) hands the chosen
   // body area to PhotoCheckCaptureModal, which uploads the photo privately (per pet)

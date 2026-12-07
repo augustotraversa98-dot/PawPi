@@ -12,7 +12,7 @@ export const PET_PAGE_COPY = {
     species: "Especie",
     breed: "Raza",
     microchip: "Microchip",
-    speciesValues: { dog: "Perro", cat: "Gato" },
+    speciesValues: { dog: "Perro", cat: "Gato", bird: "Ave", horse: "Caballo", reptile: "Reptil", small_mammal: "Mascota pequeña", fish: "Pez", other: "Mascota" },
     spayValues: {
       Spayed: "Esterilizada",
       Neutered: "Castrado",
@@ -91,7 +91,7 @@ export const PET_PAGE_COPY = {
     species: "Species",
     breed: "Breed",
     microchip: "Microchip",
-    speciesValues: { dog: "Dog", cat: "Cat" },
+    speciesValues: { dog: "Dog", cat: "Cat", bird: "Bird", horse: "Horse", reptile: "Reptile", small_mammal: "Small pet", fish: "Fish", other: "Pet" },
     spayValues: {
       Spayed: "Spayed",
       Neutered: "Neutered",

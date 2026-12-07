@@ -19,6 +19,8 @@ import WalkTrackingSettings from "./WalkTrackingSettings";
 import StartWalkModal from "./StartWalkModal";
 import PostWalkFeedbackModal from "./PostWalkFeedbackModal";
 import { useCurrentPet } from "@/hooks/usePetProfile";
+import { speciesCan } from "@/constants/species";
+import { speciesT } from "@/utils/speciesCopy";
 import { WALK_TRACKING_INTEGRATIONS_ENABLED } from "@/constants/featureFlags";
 import { useTranslation } from "react-i18next";
 import {
@@ -52,12 +54,14 @@ export default function WalkActivityModal({
   const sheetTop = usePageSheetTopInset();
   const logWalkMutation = useLogWalk();
   const { data: currentPet } = useCurrentPet();
+  // Species without walks (a cat, a rabbit…) log an activity / play session by hand: no "Start walk" timer (0177).
+  const canWalk = speciesCan(currentPet?.species, "walks");
   // "Start walk" times a real walk (StartWalkModal), then PostWalkFeedbackModal saves it. It used to only say
   // "Walk started!" and close, with nothing timed or saved.
   const [timerVisible, setTimerVisible] = useState(false);
   const [finishedWalk, setFinishedWalk] = useState(null);
 
-  const [step, setStep] = useState(initialMode);
+  const [step, setStep] = useState(canWalk ? initialMode : "walkLog");
   const [showConfirmation, setShowConfirmation] = useState(false);
   const [confirmationMessage, setConfirmationMessage] = useState("");
 
@@ -74,7 +78,7 @@ export default function WalkActivityModal({
   const [walkNotes, setWalkNotes] = useState("");
 
   const resetForm = () => {
-    setStep("quickChoice");
+    setStep(canWalk ? "quickChoice" : "walkLog");
     setShowConfirmation(false);
     setConfirmationMessage("");
     setDuration("20");
@@ -129,7 +133,7 @@ export default function WalkActivityModal({
         notes: walkNotes,
       });
 
-      setConfirmationMessage(t("trackers.walk.loggedMsg"));
+      setConfirmationMessage(speciesT(t, currentPet?.species, "trackers.walk.loggedMsg"));
       setShowConfirmation(true);
       setTimeout(() => {
         resetForm();
@@ -187,7 +191,7 @@ export default function WalkActivityModal({
           }}
         >
           <Text style={{ fontSize: 20, fontWeight: "800", color: C.warmBrown }}>
-            {step === "walkLog" && t("trackers.walk.titleLog")}
+            {step === "walkLog" && speciesT(t, currentPet?.species, "trackers.walk.titleLog")}
             {step === "quickChoice" && t("trackers.walk.titleActivity")}
           </Text>
           <TouchableOpacity accessibilityLabel={t("common.close")} accessibilityRole="button" hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
@@ -731,15 +735,17 @@ export default function WalkActivityModal({
                 )}
               </TouchableOpacity>
 
-              <TouchableOpacity
-                accessibilityRole="button"
-                onPress={() => setStep("quickChoice")}
-                style={{ alignItems: "center", paddingVertical: 8 }}
-              >
-                <Text style={{ fontSize: 14, color: C.mutedBrown }}>
-                  {t("trackers.walk.back")}
-                </Text>
-              </TouchableOpacity>
+              {canWalk ? (
+                <TouchableOpacity
+                  accessibilityRole="button"
+                  onPress={() => setStep("quickChoice")}
+                  style={{ alignItems: "center", paddingVertical: 8 }}
+                >
+                  <Text style={{ fontSize: 14, color: C.mutedBrown }}>
+                    {t("trackers.walk.back")}
+                  </Text>
+                </TouchableOpacity>
+              ) : null}
             </View>
           )}
         </KeyboardAwareScrollView>

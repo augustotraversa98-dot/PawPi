@@ -15,6 +15,8 @@
 //
 // Sorted alphabetically (see the dogBreeds.test sort guard).
 
+import { CAT_BREEDS, COMMON_CAT_BREEDS } from "./catBreeds";
+
 export const DOG_BREEDS = [
   "Affenpinscher",
   "Afghan Hound",
@@ -250,12 +252,25 @@ export const COMMON_BREEDS = [
 export function breedLabel(t, breed) {
   if (!breed || typeof t !== "function") return breed;
   try {
-    const key = breed === "Mixed Breed" ? "breedPicker.mixed" : `trainingUi.breeds.${breed}`;
-    const v = t(key);
-    return typeof v === "string" && v && v !== key ? v : breed;
+    // Dog breeds translate under trainingUi.breeds, cat breeds under species.catBreeds (0177).
+    const keys =
+      breed === "Mixed Breed"
+        ? ["breedPicker.mixed"]
+        : [`trainingUi.breeds.${breed}`, `species.catBreeds.${breed}`];
+    for (const key of keys) {
+      const v = t(key);
+      if (typeof v === "string" && v && v !== key) return v;
+    }
+    return breed;
   } catch {
     return breed;
   }
+}
+
+// The breed list for a species: dog (default) or cat. Species without a list have none (free text).
+export function breedCatalog(species) {
+  if (species === "cat") return { list: CAT_BREEDS, common: COMMON_CAT_BREEDS };
+  return { list: DOG_BREEDS, common: COMMON_BREEDS };
 }
 
 // Relevance of a name for a normalized query: 0 = name starts with it,
@@ -285,15 +300,16 @@ function breedRank(breed, q, t) {
 // An empty query returns the full list in A–Z order. `limit` (optional) caps
 // the result count so the picker can render a bounded list. `t` (optional) also
 // matches the localized display names (e.g. "caniche" finds Poodle).
-export function filterBreeds(query, limit, t) {
+export function filterBreeds(query, limit, t, species) {
+  const { list, common } = breedCatalog(species);
   const q = normalizeBreed(query);
-  let matches = DOG_BREEDS;
+  let matches = list;
   if (q) {
     const popular = (b) => {
-      const idx = COMMON_BREEDS.indexOf(b);
-      return idx === -1 ? COMMON_BREEDS.length : idx;
+      const idx = common.indexOf(b);
+      return idx === -1 ? common.length : idx;
     };
-    matches = DOG_BREEDS.map((b) => ({ b, r: breedRank(b, q, t) }))
+    matches = list.map((b) => ({ b, r: breedRank(b, q, t) }))
       .filter((x) => x.r >= 0)
       .sort(
         (x, y) =>
@@ -309,11 +325,11 @@ export function filterBreeds(query, limit, t) {
 // True when `query` exactly matches a canonical breed name (normalized), its
 // displayed name (when `t` is given) or the pinned "Mixed Breed" option — i.e.
 // there is nothing custom to "Use".
-export function hasExactBreedMatch(query, t) {
+export function hasExactBreedMatch(query, t, species) {
   const q = normalizeBreed(query);
   if (!q) return false;
   if (q === normalizeBreed("Mixed Breed")) return true;
-  return DOG_BREEDS.some(
+  return breedCatalog(species).list.some(
     (b) =>
       normalizeBreed(b) === q || (!!t && normalizeBreed(breedLabel(t, b)) === q),
   );

@@ -15,6 +15,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useRouter, useLocalSearchParams } from "expo-router";
 import { ChevronLeft, Share2, Trash2, ShieldAlert, Info, Copy, Check } from "lucide-react-native";
 import { useTranslation } from "react-i18next";
+import { speciesName } from "@/utils/speciesCopy";
 import { captureRef } from "react-native-view-shot";
 import * as Sharing from "expo-sharing";
 import * as Clipboard from "expo-clipboard";
@@ -94,11 +95,13 @@ const contactWarning = (t, mode, value, otherShown = false) => {
   return otherShown ? t("emergencyCard.contactEmailMismatchHidden") : t("emergencyCard.contactEmailMismatch");
 };
 
+// Shared species names (0177): every species key reads in the app language, never the raw stored value.
 function speciesLabel(t, species) {
-  const key = String(species || "").toLowerCase();
+  if (!species) return species;
+  const key = String(species).toLowerCase();
   if (key === "dog") return t("emergencyCard.speciesDog");
   if (key === "cat") return t("emergencyCard.speciesCat");
-  return species;
+  return speciesName(t, species);
 }
 
 function Row({ label, value }) {
