@@ -60,6 +60,23 @@ test('sends no Authorization header when nothing is stored', async () => {
   expect(init.headers.get('authorization')).toBeNull();
 });
 
+// "Every Google account lands on Mango" (1.0.7 (40)): the native cookie jar still held the previous account's session
+// cookie after sign-out, and the server reads a cookie before the Bearer token. First-party requests send no cookies.
+test('sends no cookies on first-party requests, so a previous account cookie cannot ride along', async () => {
+  await fetchToWeb('/api/pets');
+  expect(expoFetch.mock.calls[0][1].credentials).toBe('omit');
+
+  SecureStore.getItemAsync.mockResolvedValue(null);
+  resetCachedAuthForTests();
+  await fetchToWeb('/api/legal/consent', { method: 'POST', headers: { Authorization: 'Bearer new-account' } });
+  expect(expoFetch.mock.calls[1][1].credentials).toBe('omit');
+});
+
+test('keeps cookies when a caller asks for them explicitly (the sign-in WebView token read)', async () => {
+  await fetchToWeb('/api/auth/token', { credentials: 'include' });
+  expect(expoFetch.mock.calls[0][1].credentials).toBe('include');
+});
+
 test('does not leak the token to third-party hosts', async () => {
   await fetchToWeb('https://example.com/thing');
 

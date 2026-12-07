@@ -217,6 +217,11 @@ const fetchToWeb = async function fetchWithHeaders(...args: Params) {
   try {
     response = await fetchImpl(finalInput, {
       ...init,
+      // The app is signed in by the Bearer token above, never by a cookie. The native cookie jar is shared with the
+      // email sign-in WebView and outlives a sign-out, so a leftover session cookie of the PREVIOUS account rode along
+      // on every request and the server answered as that account ("every Google account lands on Mango", 1.0.7 (40)).
+      // Send no cookies unless a caller asks for them explicitly (the sign-in WebView's token read does).
+      credentials: init?.credentials ?? 'omit',
       headers: finalHeaders,
       signal: deadline.signal,
     });
