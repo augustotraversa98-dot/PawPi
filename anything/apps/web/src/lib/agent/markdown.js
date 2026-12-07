@@ -4,6 +4,7 @@
 import { APP_STORE_BADGE_LABELS, appStoreUrl, SITE_URL } from "@/lib/brand/tokens";
 import { HOME_COPY } from "@/lib/home/copy";
 import { GET_APP_TITLES, LEGAL_TITLES } from "@/lib/legal/titles";
+import { sectionLink } from "@/lib/home/sectionLinks";
 import { LANDING_PATHS, LANDING_UPDATED, landingByPath, landingBySlug } from "@/lib/landings/pages";
 import { guideShot, landingGallery, landingShot } from "@/lib/landings/shots";
 import privacyEn from "@/content/legal/privacy.en.md?raw";
@@ -43,6 +44,7 @@ function homeMarkdown(lang) {
       s.eyebrow,
       bullets(s.bullets),
       ...(s.note ? [`> ${s.note}`] : []),
+      ...[sectionLink(s.key, lang)].filter(Boolean).map((more) => `[${more.label}](${pageUrl(more.path)})`),
     ]),
     `## ${t.audienceEyebrow}`,
     ...t.audiences.flatMap((a) => [

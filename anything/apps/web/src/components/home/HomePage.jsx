@@ -7,6 +7,7 @@ import PawMark from "@/components/brand/PawMark";
 import { useLang } from "@/lib/legal/useLang";
 import { useBrandFonts, usePublicChrome } from "@/lib/legal/head";
 import { HOME_COPY, HOME_IMAGES, SECTION_IDS } from "@/lib/home/copy";
+import { sectionLink } from "@/lib/home/sectionLinks";
 import { appStoreUrl, BRAND, FONT_MONO, FONT_SANS, PAGE_MAX_WIDTH } from "@/lib/brand/tokens";
 
 
@@ -249,6 +250,16 @@ export default function HomePage({ signedIn = false }) {
                     </li>
                   ))}
                 </ul>
+                {(() => {
+                  const more = sectionLink(section.key, lang);
+                  return more ? (
+                    <p style={{ margin: "14px 0 0", fontSize: 15, fontWeight: 700 }}>
+                      <Link to={{ pathname: more.path, search }} style={{ color: BRAND.brown, textDecoration: "underline" }}>
+                        {more.label} →
+                      </Link>
+                    </p>
+                  ) : null;
+                })()}
                 {section.note ? (
                   <p
                     style={{
