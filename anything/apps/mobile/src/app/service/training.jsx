@@ -104,7 +104,7 @@ export default function TrainingServiceScreen() {
         </View>
         <PressableScale
           accessibilityRole="button"
-          onPress={() => router.push("/provider-messages")}
+          onPress={() => router.push({ pathname: "/messages", params: { filter: "businesses" } })}
           accessibilityLabel={t("training.messages")}
           style={{
             width: 40,

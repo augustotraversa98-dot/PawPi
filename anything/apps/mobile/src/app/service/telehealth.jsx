@@ -92,7 +92,7 @@ export default function TelehealthScreen() {
         </View>
         <PressableScale
           accessibilityRole="button"
-          onPress={() => router.push("/provider-messages")}
+          onPress={() => router.push({ pathname: "/messages", params: { filter: "businesses" } })}
           accessibilityLabel={t("messages.title")}
           style={{
             width: 40,

@@ -1536,6 +1536,7 @@
     "paymentFailedBody": "We couldn't open the payment window for your {{noun}}, so nothing was charged. Please try again.",
     "requestSentTitle": "Request sent!",
     "requestSentBody": "{{provider}} will confirm your {{noun}} soon.",
+    "viewBooking": "View booking",
     "payInPersonNote": "No online payment — just request the booking and pay {{provider}} in person.",
     "couldntBook": "Couldn't book"
   },
@@ -4646,6 +4647,7 @@
     "title": "Menu",
     "sectionAccount": "YOUR ACCOUNT",
     "settings": "Settings",
+    "registerBusiness": "Register your pet business",
     "community": "Community",
     "myHub": "My Hub",
     "dogProfile": "Dog Profile",

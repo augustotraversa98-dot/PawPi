@@ -6,8 +6,10 @@ import { render, fireEvent } from "@testing-library/react-native";
 
 let mockCreate;
 
+let mockComposeParams = {};
 jest.mock("expo-router", () => ({
   useRouter: () => ({ back: jest.fn(), push: jest.fn() }),
+  useLocalSearchParams: () => mockComposeParams,
 }));
 jest.mock("lucide-react-native", () =>
   new Proxy({}, { get: () => () => null }),
@@ -46,6 +48,16 @@ test("submit is a no-op until a title is entered", () => {
   const { getByTestId } = render(<ForumComposeScreen />);
   fireEvent.press(getByTestId("compose-submit"));
   expect(mockCreate.mutate).not.toHaveBeenCalled();
+});
+
+test("opened from a filtered forum (?category=Health), the post starts in that category", () => {
+  mockComposeParams = { category: "Health" };
+  try {
+    const { getByTestId } = render(<ForumComposeScreen />);
+    expect(getByTestId("compose-category-Health").props.accessibilityState?.selected).toBe(true);
+  } finally {
+    mockComposeParams = {};
+  }
 });
 
 test("posts the thread with title/body/category", () => {

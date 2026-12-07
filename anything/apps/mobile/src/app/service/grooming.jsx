@@ -83,7 +83,7 @@ export default function GroomingScreen() {
         </View>
         {/* Owner ↔ provider Messages inbox (ticket 2.5). */}
         <PressableScale
-          onPress={() => router.push("/provider-messages")}
+          onPress={() => router.push({ pathname: "/messages", params: { filter: "businesses" } })}
           accessibilityRole="button"
           accessibilityLabel={t("servicesUi.grooming.messages")}
           style={{

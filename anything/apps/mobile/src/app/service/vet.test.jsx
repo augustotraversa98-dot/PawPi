@@ -124,6 +124,6 @@ test("tapping a card navigates to the provider detail with the slug", () => {
 
   expect(mockPush).toHaveBeenCalledWith({
     pathname: "/service/provider",
-    params: { slug: "happy-paws" },
+    params: { slug: "happy-paws", capability: "vet" },
   });
 });

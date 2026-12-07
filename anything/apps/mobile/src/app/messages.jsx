@@ -11,6 +11,7 @@ import { Image } from "expo-image";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { X, ArrowLeft, Search, User, Store } from "lucide-react-native";
 import { useGuardedRouter } from "@/hooks/useGuardedRouter";
+import { useLocalSearchParams } from "expo-router";
 import { useTranslation } from "react-i18next";
 import { COLORS } from "@/constants/colors";
 import { TYPE, RADIUS, SPACING, MATERIALS, BLUR } from "@/constants/theme";
@@ -100,7 +101,12 @@ export default function MessagesScreen() {
     { key: "businesses", label: t("messagesScreen.businesses") },
   ];
   const [searchQuery, setSearchQuery] = useState("");
-  const [filter, setFilter] = useState("all");
+  // One inbox for people AND businesses: the service screens open it on the Businesses filter
+  // (?filter=businesses) instead of a second, business-only inbox with the same threads.
+  const { filter: filterParam } = useLocalSearchParams();
+  const [filter, setFilter] = useState(
+    filterParam === "businesses" || filterParam === "people" ? filterParam : "all",
+  );
 
   const {
     data: dmThreads,

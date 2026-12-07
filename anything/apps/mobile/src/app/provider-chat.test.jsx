@@ -117,7 +117,7 @@ describe("R4-2 provider chat opened from outside", () => {
     mockRouter.canGoBack.mockImplementation(() => false);
     const { getByTestId, unmount } = render(<ProviderChatScreen />);
     fireEvent.press(getByTestId("provider-chat-back"));
-    expect(mockRouter.replace).toHaveBeenCalledWith("/provider-messages");
+    expect(mockRouter.replace).toHaveBeenCalledWith("/messages");
     unmount();
     mockPCParams = { ...DEFAULT_PARAMS, meUserId: "3" };
     const second = render(<ProviderChatScreen />);

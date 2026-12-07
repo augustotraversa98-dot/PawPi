@@ -105,7 +105,7 @@ export default function SittingScreen() {
         </View>
         <PressableScale
           accessibilityRole="button"
-          onPress={() => router.push("/provider-messages")}
+          onPress={() => router.push({ pathname: "/messages", params: { filter: "businesses" } })}
           accessibilityLabel={t("sitting.messages")}
           style={{
             width: 40,

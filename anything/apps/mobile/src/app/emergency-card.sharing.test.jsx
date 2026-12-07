@@ -158,7 +158,14 @@ test("a saved link rests the button until a choice changes", () => {
 
   fireEvent.press(getByTestId("ttl-24"));
   fireEvent.press(getByTestId("create-link"));
-  expect(mockCreateState.mutate).toHaveBeenCalledWith({ scope: "full", ttlHours: 24 });
+  expect(mockCreateState.mutate).toHaveBeenCalledWith({ scope: "full", ttlHours: 24 }, expect.any(Object));
+
+  // A new link opens the share sheet straight away (no second "Share" tap).
+  const { Share } = require("react-native");
+  const shareSpy = jest.spyOn(Share, "share").mockResolvedValue({ action: "sharedAction" });
+  mockCreateState.mutate.mock.calls.at(-1)[1].onSuccess({ link: { id: 8, token: "tok123" } });
+  expect(shareSpy).toHaveBeenCalledWith({ message: expect.stringContaining("tok123") });
+  shareSpy.mockRestore();
 });
 
 test("the contact field has a Save button that wakes only when the text changes, and saves once", () => {

@@ -22,6 +22,7 @@ import {
 } from "@/constants/theme";
 import { Card, PressableScale, GlassSurface, ErrorState } from "@/components/ui";
 import { RefreshableScrollView } from "@/components/RefreshableScrollView";
+import { useAuth } from "@/utils/auth/useAuth";
 import { useCurrentPet } from "@/hooks/usePetProfile";
 import { breedLabel } from "@/data/dogBreeds";
 import { useDiscoverProviders } from "@/hooks/useProviders";
@@ -70,7 +71,9 @@ export default function InsuranceScreen() {
     const id = setTimeout(() => scrollRef.current?.scrollToEnd?.({ animated: true }), 120);
     return () => clearTimeout(id);
   }, [quotePlan]);
-  const [email, setEmail] = useState("");
+  // Prefill the signed-in owner's email (they can change it): no retyping what the app already knows.
+  const { auth } = useAuth();
+  const [email, setEmail] = useState(auth?.user?.email || "");
   const [phone, setPhone] = useState("");
   const [note, setNote] = useState("");
 

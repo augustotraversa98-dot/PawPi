@@ -113,6 +113,23 @@ test("an account that is ALSO provider staff gets a Business entry → Business 
   expect(mockPush).toHaveBeenCalledWith("/business");
 });
 
+test("a pure pet owner can register a business from the menu (no sign-out needed); staff don't see it", () => {
+  providersState.data = [];
+  providersState.isSuccess = true;
+  const first = render(<OwnerMenu />);
+  fireEvent.press(first.getByLabelText("Open menu"));
+  fireEvent.press(first.getByText("Register your pet business"));
+  expect(mockPush).toHaveBeenCalledWith("/vet-business-access");
+  first.unmount();
+
+  providersState.data = [{ id: 7, name: "Clinic" }];
+  const second = render(<OwnerMenu />);
+  fireEvent.press(second.getByLabelText("Open menu"));
+  expect(second.queryByText("Register your pet business")).toBeNull();
+  providersState.data = [];
+  delete providersState.isSuccess;
+});
+
 test("logout removes account storage but keeps language, notification prefs and the telemetry opt-out", async () => {
   const AsyncStorage = (() => { const m = require("@react-native-async-storage/async-storage"); return m.default ?? m; })();
   await AsyncStorage.clear();

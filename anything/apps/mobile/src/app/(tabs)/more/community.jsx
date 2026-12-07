@@ -194,7 +194,13 @@ export default function CommunityScreen() {
             </PressableScale>
             <PressableScale accessibilityRole="button" accessibilityLabel={t("common.newPost")}
               testID="compose-button"
-              onPress={() => router.push("/forum-compose")}
+              onPress={() =>
+                router.push(
+                  activeCategory !== "All"
+                    ? { pathname: "/forum-compose", params: { category: activeCategory } }
+                    : "/forum-compose",
+                )
+              }
               style={{
                 backgroundColor: COLORS.coral,
                 width: 42,

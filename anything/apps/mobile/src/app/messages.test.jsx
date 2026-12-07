@@ -15,7 +15,9 @@ const mockStartDM = jest.fn();
 jest.mock("react-i18next", () => require("@/i18n/testMock").makeReactI18nextMock());
 jest.mock("expo-router", () => ({
   useRouter: () => ({ back: mockBack, push: mockPush }),
+  useLocalSearchParams: () => mockMsgParams,
 }));
+let mockMsgParams = {};
 jest.mock("expo-image", () => {
   const { View } = require("react-native");
   return { Image: (props) => <View {...props} /> };
@@ -99,6 +101,19 @@ test("the People / Businesses filter scopes the list", () => {
   fireEvent.press(getByText("Businesses"));
   expect(getByText("Happy Paws Vet")).toBeTruthy();
   expect(queryByText("Jane Doe")).toBeNull();
+});
+
+test("opened from a service screen (?filter=businesses): starts on Businesses (one inbox, not two)", () => {
+  mockDM = { data: [dm], isLoading: false };
+  mockBiz = { data: [biz], isLoading: false };
+  mockMsgParams = { filter: "businesses" };
+  try {
+    const { getByText, queryByText } = render(<MessagesScreen />);
+    expect(getByText("Happy Paws Vet")).toBeTruthy();
+    expect(queryByText("Jane Doe")).toBeNull();
+  } finally {
+    mockMsgParams = {};
+  }
 });
 
 test("tapping a DM opens /chat; a business opens /provider-chat", () => {

@@ -151,13 +151,13 @@ test("refresh handler returns an awaitable that resolves only after the refetche
   expect(settled).toBe(true);
 });
 
-test("Messages row routes to /provider-messages and shows the unread badge", async () => {
+test("Messages row opens the one Messages inbox on Businesses and shows the unread badge", async () => {
   mockUnread = q(4);
   const { getByTestId } = render(<MyActivity />);
   await waitFor(() => expect(getByTestId("activity-messages")).toBeTruthy());
   expect(getByTestId("activity-messages-badge")).toBeTruthy();
   fireEvent.press(getByTestId("activity-messages"));
-  expect(mockPush).toHaveBeenCalledWith("/provider-messages");
+  expect(mockPush).toHaveBeenCalledWith({ pathname: "/messages", params: { filter: "businesses" } });
 });
 
 test("a live (in_progress) walk renders the live-walk row and routes to /walk-live", async () => {
