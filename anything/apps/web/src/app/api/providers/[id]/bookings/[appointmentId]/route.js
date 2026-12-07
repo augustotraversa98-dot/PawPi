@@ -359,7 +359,7 @@ async function PATCH(request, { params }) {
     if (action === "reschedule") {
       // The business moves a live booking (drag on the calendar). start_at + end_at are absolute instants;
       // appointment_date / appointment_time follow them in the provider's zone. The owner gets a
-      // booking_rescheduled bell (0173) — isolated, so an unapplied migration never fails the move.
+      // booking_rescheduled bell (0174) — isolated, so an unapplied migration never fails the move.
       if (currentStatus !== "requested" && currentStatus !== "confirmed") {
         return Response.json(
           { error: "Only a requested or confirmed booking can be moved" },

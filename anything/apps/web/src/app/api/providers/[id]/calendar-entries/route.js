@@ -9,17 +9,17 @@ import { withRequestContext, withSavepoint } from "@/app/api/utils/requestContex
 import { normalizeEntryInput } from "@/app/api/utils/calendarEntries";
 import { emailClientAboutEntry, isMissingEntriesTable, unavailableResponse } from "@/app/api/utils/calendarEntriesServer";
 
-// Business calendar — what the business adds BY HAND (migration 0173, provider_calendar_entries):
+// Business calendar — what the business adds BY HAND (migration 0174, provider_calendar_entries):
 //   GET  ?from=&to=           any active staff: the provider's live entries overlapping [from, to)
 //   GET  ?view=clients&q=     any active staff: past clients/pets to pre-fill a new appointment
 //                             (from this provider's own entries + its PawPi bookings; names only)
 //   POST                      any active staff: add an appointment or a block
 //
 // OPERATIONAL like booking management: front desk adds and moves things, so ALL_PROVIDER_ROLES.
-// RLS (0173) scopes every row to active staff of its provider; every query here ALSO filters by
+// RLS (0174) scopes every row to active staff of its provider; every query here ALSO filters by
 // provider_id. No pet medical data is read or written.
 //
-// Before 0173 is applied the table is missing (42P01): GET answers an empty list with available:false
+// Before 0174 is applied the table is missing (42P01): GET answers an empty list with available:false
 // (the grid keeps working, quick-add is hidden) and POST answers 503 calendar_entries_unavailable.
 
 async function authorize(params) {

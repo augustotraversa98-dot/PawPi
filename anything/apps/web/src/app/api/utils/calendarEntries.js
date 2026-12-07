@@ -1,5 +1,5 @@
 // calendarEntries — pure helpers for what a business adds to its own calendar by hand
-// (provider_calendar_entries, migration 0173): an appointment taken by phone / walk-in, or a block of
+// (provider_calendar_entries, migration 0174): an appointment taken by phone / walk-in, or a block of
 // unavailable time. Validation + the client email copy live here so the routes stay thin and this stays
 // unit-testable without a DB.
 

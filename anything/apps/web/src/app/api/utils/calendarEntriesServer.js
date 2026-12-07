@@ -2,9 +2,9 @@ import sql from "@/app/api/utils/sql";
 import { sendEmail, redactEmail } from "@/app/api/utils/email";
 import { clientEmail } from "@/app/api/utils/calendarEntries";
 
-// Server-side pieces shared by the business calendar-entry routes (migration 0173).
+// Server-side pieces shared by the business calendar-entry routes (migration 0174).
 
-// provider_calendar_entries is missing until 0173 is applied by hand.
+// provider_calendar_entries is missing until 0174 is applied by hand.
 export function isMissingEntriesTable(e) {
   return e?.code === "42P01" || /provider_calendar_entries.*does not exist/i.test(e?.message ?? "");
 }

@@ -1,5 +1,5 @@
--- Verification for migration 0173 (business calendar: hand-added appointments + blocks).
--- Run in the Supabase SQL editor AFTER 0173. EVERY row should read PASS.
+-- Verification for migration 0174 (business calendar: hand-added appointments + blocks).
+-- Run in the Supabase SQL editor AFTER 0174. EVERY row should read PASS.
 with con as (
   select conname, convalidated, pg_get_constraintdef(oid) as def
   from pg_constraint

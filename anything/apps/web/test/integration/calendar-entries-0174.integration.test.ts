@@ -1,11 +1,11 @@
-// Migration 0173 — the business calendar's hand-added appointments and blocks, proven on the REAL tables AS pawpi_app.
+// Migration 0174 — the business calendar's hand-added appointments and blocks, proven on the REAL tables AS pawpi_app.
 //
 //   A. RLS: active staff of the provider (any role) read and write its entries; another provider, a removed staff
 //      member and an outsider see 0 and can't write.
 //   B. app_provider_busy_windows (public availability / book 409 source) now also returns live entries; a deleted
 //      entry frees the time again; still only time ranges.
 //   C. notifications accept booking_rescheduled.
-//   D. verify_0173.sql reads PASS on every row (also after re-applying), and can fail.
+//   D. verify_0174.sql reads PASS on every row (also after re-applying), and can fail.
 
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -25,8 +25,8 @@ const P2 = 2;
 let raw: Sql;
 let app: Sql;
 
-const migration = () => readFileSync(join(MIGRATIONS_DIR, '0173_provider_calendar_entries.sql'), 'utf8');
-const verify = () => readFileSync(join(MIGRATIONS_DIR, '..', 'verify_0173.sql'), 'utf8');
+const migration = () => readFileSync(join(MIGRATIONS_DIR, '0174_provider_calendar_entries.sql'), 'utf8');
+const verify = () => readFileSync(join(MIGRATIONS_DIR, '..', 'verify_0174.sql'), 'utf8');
 
 function asApp<T>(userId: number | null, fn: (tx: Sql) => Promise<T>): Promise<T> {
   return app.begin(async (tx) => {
@@ -41,7 +41,7 @@ const addEntry = (tx: Sql, providerId: number, kind = 'appointment', starts = '2
 
 beforeAll(async () => {
   raw = makeTestSql();
-  // Other files re-apply older migrations on the shared database (0064 / 0154): put 0173 back on top.
+  // Other files re-apply older migrations on the shared database (0064 / 0154): put 0174 back on top.
   await raw.unsafe(migration());
   const url = new URL(inject('TEST_DATABASE_URL'));
   app = postgres({
@@ -155,8 +155,8 @@ describe('C. notification type', () => {
   });
 });
 
-describe('D. verify_0173.sql', () => {
-  it('reads PASS on every row, also after re-applying 0173', async () => {
+describe('D. verify_0174.sql', () => {
+  it('reads PASS on every row, also after re-applying 0174', async () => {
     await raw.unsafe(migration());
     const rows = (await raw.unsafe(verify())) as any[];
     expect(rows).toHaveLength(7);

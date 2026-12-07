@@ -88,7 +88,7 @@ export default function ProviderCalendar({ providerId, initialAnchor }) {
   const { from, to } = useMemo(() => rangeForView(view, anchor), [view, anchor]);
   const { data: bookings, isLoading, isError, error } =
     useProviderBookingsCalendar(providerId, from, to);
-  // What the business added by hand (0173). `available` is false until the migration is applied.
+  // What the business added by hand (0174). `available` is false until the migration is applied.
   const entriesQuery = useProviderCalendarEntries(providerId, from, to);
   const entries = entriesQuery.data?.entries ?? [];
   const entriesAvailable = entriesQuery.data?.available === true;

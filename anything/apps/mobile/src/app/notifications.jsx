@@ -69,7 +69,7 @@ const BOOKING_TYPES = new Set([
   "booking_confirmed",
   "booking_declined",
   "booking_cancelled",
-  // The business moved the booking to a new time (0173).
+  // The business moved the booking to a new time (0174).
   "booking_rescheduled",
 ]);
 

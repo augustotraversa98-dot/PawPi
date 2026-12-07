@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 
 // /api/providers/[id]/calendar-entries (+ /[entryId]) — what the business adds to its calendar by hand
-// (0173). auth() and `sql` are mocked; resolveUserId + requireProviderRole run for real against the mock.
+// (0174). auth() and `sql` are mocked; resolveUserId + requireProviderRole run for real against the mock.
 // sql order per request: 1) profile, 2) membership, then the route's own queries.
 import { GET, POST } from "./route";
 import { PATCH, DELETE } from "./[entryId]/route";
@@ -86,7 +86,7 @@ describe("GET calendar-entries", () => {
     expect(values(2)).toEqual(["100", "2026-06-15T03:00:00.000Z", "2026-06-22T03:00:00.000Z"]);
   });
 
-  it("before 0173: an empty list with available:false, not a 500", async () => {
+  it("before 0174: an empty list with available:false, not a 500", async () => {
     arrange(missingTable);
     const res = await GET(req("GET", null, "http://localhost/x?from=2026-06-15&to=2026-06-22"), PARAMS);
     expect(res.status).toBe(200);
@@ -168,7 +168,7 @@ describe("POST calendar-entries", () => {
     expect(values(2)).toEqual([99, "100"]);
   });
 
-  it("before 0173: 503 calendar_entries_unavailable", async () => {
+  it("before 0174: 503 calendar_entries_unavailable", async () => {
     arrange(missingTable);
     const res = await POST(req("POST", body), PARAMS);
     expect(res.status).toBe(503);

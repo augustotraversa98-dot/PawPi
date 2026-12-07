@@ -371,7 +371,7 @@ export function useBookingAction(providerId) {
   });
 }
 
-// --- business calendar: hand-added entries + moving bookings (0173) -----------
+// --- business calendar: hand-added entries + moving bookings (0174) -----------
 
 export const calendarEntriesPrefixKey = (providerId) => [
   "provider-calendar-entries",
@@ -390,7 +390,7 @@ export const calendarClientsUrl = (providerId, q) =>
   `/api/providers/${providerId}/calendar-entries?view=clients&q=${encodeURIComponent(q ?? "")}`;
 
 // The appointments and blocks the business added by hand in [from, to). `available` is false until
-// migration 0173 is applied (the grid then just shows PawPi bookings, without quick-add).
+// migration 0174 is applied (the grid then just shows PawPi bookings, without quick-add).
 export function useProviderCalendarEntries(providerId, from, to) {
   return useQuery({
     queryKey: calendarEntriesKey(providerId, from, to),

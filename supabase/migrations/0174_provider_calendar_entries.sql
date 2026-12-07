@@ -1,5 +1,5 @@
--- 0173_provider_calendar_entries.sql
--- HUMAN-APPLIED. NOT applied to any live database by the PR. Verify: supabase/verify_0173.sql (every row PASS).
+-- 0174_provider_calendar_entries.sql
+-- HUMAN-APPLIED. NOT applied to any live database by the PR. Verify: supabase/verify_0174.sql (every row PASS).
 --
 -- WHY. The business calendar (/provider/calendar) was view-only. Tats: tapping a time should add something
 -- (an appointment the business takes by phone / walk-in, or a block of unavailable time), and an event should

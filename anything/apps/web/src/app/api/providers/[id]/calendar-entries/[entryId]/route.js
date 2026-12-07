@@ -13,7 +13,7 @@ import {
   unavailableResponse,
 } from "@/app/api/utils/calendarEntriesServer";
 
-// One hand-added calendar entry (migration 0173):
+// One hand-added calendar entry (migration 0174):
 //   PATCH  — edit fields and/or move it (starts_at + ends_at together: drag / resize on the grid).
 //            notify_client:true + a client email → the client gets a "moved" email when the time changed.
 //   DELETE — soft-delete (deleted_at), so it frees the slot for PawPi booking again.
