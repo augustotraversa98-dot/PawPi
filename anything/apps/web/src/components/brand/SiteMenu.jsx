@@ -2,7 +2,7 @@ import { useEffect, useId, useRef, useState } from "react";
 import { Link, useLocation } from "react-router";
 import LangToggle from "@/components/brand/LangToggle";
 import { BRAND, FONT_SANS, PAGE_MAX_WIDTH } from "@/lib/brand/tokens";
-import { LANDING_GROUPS, landingsInGroup } from "@/lib/landings/pages";
+import { LANDING_GROUPS, landingBySlug, landingsInGroup } from "@/lib/landings/pages";
 import { useLang } from "@/lib/legal/useLang";
 
 const LABELS = {
@@ -163,6 +163,17 @@ export default function SiteMenu() {
               <li>
                 <Link to={{ pathname: "/", search }} className="pp-focus pp-menu-link" style={linkStyle} onClick={() => setOpen(false)}>
                   {t.home}
+                </Link>
+              </li>
+              <li>
+                <Link
+                  to={{ pathname: landingBySlug("que-es-pawpi").path, search }}
+                  className="pp-focus pp-menu-link"
+                  style={linkStyle}
+                  aria-current={pathname === landingBySlug("que-es-pawpi").path ? "page" : undefined}
+                  onClick={() => setOpen(false)}
+                >
+                  {landingBySlug("que-es-pawpi")[lang].menu}
                 </Link>
               </li>
               <li>

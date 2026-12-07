@@ -4,6 +4,10 @@
 
 Every page below is available in Spanish (es-AR, the default URL) and English (the same URL with ?lang=en). App Store: https://apps.apple.com/ar/app/pawpi/id6785949610?l=en-GB
 
+## About
+
+- [What is PawPi](https://www.pawpi.info/que-es-pawpi?lang=en): PawPi is an iPhone app, in Spanish and English, that brings together your dog's health, vet record, community, adoption and services, with a web panel for pet businesses. (Spanish: https://www.pawpi.info/que-es-pawpi)
+
 ## For dog owners
 
 - [Health & reminders](https://www.pawpi.info/salud?lang=en): Routines and reminders for your dog's meals, walks, medication, check-ups and vet appointments, with a Today view. An iPhone app. (Spanish: https://www.pawpi.info/salud)

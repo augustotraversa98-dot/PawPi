@@ -169,3 +169,49 @@ describe("sitemap.xml and llms.txt", () => {
     }
   });
 });
+
+describe("guides, benefits and agent formats", () => {
+  it.each(LANDING_PAGES.filter((p) => p.es.guides).map((p) => [p.slug, p]))(
+    "%s: every guide is an ordered list, in both languages, with matching step counts",
+    (slug, page) => {
+      expect(page.en.guides.length).toBe(page.es.guides.length);
+      page.es.guides.forEach((g, i) => expect(page.en.guides[i].steps.length).toBe(g.steps.length));
+      renderAt(slug, `${page.path}?lang=en`);
+      for (const guide of page.en.guides) {
+        const heading = screen.getByRole("heading", { name: guide.title });
+        const list = heading.parentElement.querySelector("ol");
+        expect([...list.querySelectorAll("li")].map((li) => li.textContent)).toEqual(guide.steps);
+      }
+    },
+  );
+
+  it("the vet record page explains sharing with a vet step by step, and its JSON-LD has the HowTo", () => {
+    const page = landingBySlug("historia-clinica");
+    expect(page.es.guides[0].steps.join(" ")).toMatch(/Compartir con tu veterinaria[\s\S]*Dar acceso/);
+    const graph = JSON.parse(buildLandingHead("/historia-clinica", "").jsonLd)["@graph"];
+    const howTos = graph.filter((n) => n["@type"] === "HowTo");
+    expect(howTos.map((h) => h.name)).toEqual(page.es.guides.map((g) => g.title));
+    expect(graph.find((n) => n["@type"] === "WebPage").dateModified).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+    expect(graph.find((n) => n["@type"] === "Organization").legalName).toBe("Tanquetats 2022");
+  });
+
+  it("every landing page has a markdown version for agents", async () => {
+    const { MARKDOWN_PATHS, markdownPage } = await import("@/lib/agent/markdown");
+    for (const page of LANDING_PAGES) {
+      expect(MARKDOWN_PATHS).toContain(page.path);
+      const md = markdownPage(page.path, "en");
+      expect(md.startsWith(`# ${page.en.h1}`)).toBe(true);
+      for (const { q } of page.en.faq) expect(md).toContain(`### ${q}`);
+      for (const g of page.en.guides ?? []) expect(md).toContain(`### ${g.title}`);
+    }
+  });
+
+  it("home and legal pages carry their <title> in the server HTML", () => {
+    expect(renderToStaticMarkup(<PublicHead pathname="/" search="?lang=en" />)).toContain(
+      "<title>PawPi — Your dog&#x27;s whole life. In one place.</title>",
+    );
+    expect(renderToStaticMarkup(<PublicHead pathname="/privacy" search="" />)).toContain(
+      "<title>Política de Privacidad</title>",
+    );
+  });
+});

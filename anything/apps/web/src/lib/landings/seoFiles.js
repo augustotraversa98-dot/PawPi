@@ -3,7 +3,7 @@
 // while the committed files differ from what this builds. Leaf module: relative imports only, so the
 // script can load it with plain Node.
 import { SITE_URL, appStoreUrl } from "../brand/tokens.js";
-import { LANDING_GROUPS, LANDING_PAGES, landingsInGroup } from "./pages.js";
+import { LANDING_GROUPS, LANDING_PAGES, landingBySlug, landingsInGroup } from "./pages.js";
 
 // Home and the legal/support pages, then every landing page.
 const STATIC_PATHS = ["/", "/privacy", "/terms", "/eula", "/support"];
@@ -51,6 +51,13 @@ export function buildLlmsTxt() {
     `Every page below is available in Spanish (es-AR, the default URL) and English (the same URL with ?lang=en). App Store: ${appStoreUrl("en")}`,
     "",
   ];
+  const about = landingBySlug("que-es-pawpi");
+  lines.push(
+    "## About",
+    "",
+    `- [${about.en.menu}](${SITE_URL}${about.path}?lang=en): ${about.en.description} (Spanish: ${SITE_URL}${about.path})`,
+    "",
+  );
   for (const group of ["owners", "business"]) {
     lines.push(`## ${LANDING_GROUPS[group].en}`, "");
     for (const page of landingsInGroup(group)) {

@@ -62,6 +62,18 @@
     <xhtml:link rel="alternate" hreflang="x-default" href="https://www.pawpi.info/support"/>
   </url>
   <url>
+    <loc>https://www.pawpi.info/que-es-pawpi</loc>
+    <xhtml:link rel="alternate" hreflang="es-AR" href="https://www.pawpi.info/que-es-pawpi"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://www.pawpi.info/que-es-pawpi?lang=en"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.pawpi.info/que-es-pawpi"/>
+  </url>
+  <url>
+    <loc>https://www.pawpi.info/que-es-pawpi?lang=en</loc>
+    <xhtml:link rel="alternate" hreflang="es-AR" href="https://www.pawpi.info/que-es-pawpi"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://www.pawpi.info/que-es-pawpi?lang=en"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.pawpi.info/que-es-pawpi"/>
+  </url>
+  <url>
     <loc>https://www.pawpi.info/salud</loc>
     <xhtml:link rel="alternate" hreflang="es-AR" href="https://www.pawpi.info/salud"/>
     <xhtml:link rel="alternate" hreflang="en" href="https://www.pawpi.info/salud?lang=en"/>
