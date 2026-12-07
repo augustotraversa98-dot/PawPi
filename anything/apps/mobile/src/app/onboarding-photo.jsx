@@ -2,7 +2,7 @@ import React, { useState, useEffect, useRef } from "react";
 import { View, Text, Alert, ScrollView } from "react-native";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { useRouter } from "expo-router";
+import { useRouter, useLocalSearchParams } from "expo-router";
 import { Camera as CameraIcon, Image as ImageIcon } from "lucide-react-native";
 import { useTranslation } from "react-i18next";
 import * as ImagePicker from "expo-image-picker";
@@ -14,10 +14,15 @@ import HaveInviteCodeLink from "@/components/onboarding/HaveInviteCodeLink";
 import { useLeaveOnboardingIfHasPets } from "@/utils/onboardingGuard";
 import { trackFunnel } from "@/telemetry/track";
 import { openAppSettings } from "@/utils/permissionAlert";
+import { speciesEmoji } from "@/constants/species";
+import { emitOnboardingPhoto, backToWizard } from "@/utils/onboardingPhotoBus";
 
 export default function OnboardingPhotoScreen() {
   const insets = useSafeAreaInsets();
   const router = useRouter();
+  // Comes right after the name + kind-of-pet step (Tats, 0178): greet the pet by name, with its own emoji (none for "other").
+  const { name: rawName, species } = useLocalSearchParams?.() ?? {};
+  const petName = typeof rawName === "string" ? rawName.trim() : "";
   useLeaveOnboardingIfHasPets("onboarding-photo");
   // Anonymous funnel: activation / onboarding_photo (once per install).
   useEffect(() => {
@@ -204,7 +209,8 @@ export default function OnboardingPhotoScreen() {
   // wizard does not quietly reuse it, nor post it as the first moment.
   const handleSkip = async () => {
     await AsyncStorage.multiRemove(["onboarding_pet_photo", "create_first_moment"]).catch(() => {});
-    router.push("/onboarding");
+    emitOnboardingPhoto(null);
+    backToWizard(router, 1);
   };
 
   return (
@@ -238,7 +244,9 @@ export default function OnboardingPhotoScreen() {
               },
             ]}
           >
-            {t("onboarding.photoTitle")}
+            {petName
+              ? `${t("onboarding.photoTitleNamed", { name: petName })} ${speciesEmoji(species)}`.trim()
+              : t("onboarding.photoTitle")}
           </Text>
 
           {/* Subtitle */}
@@ -254,7 +262,7 @@ export default function OnboardingPhotoScreen() {
               },
             ]}
           >
-            {t("onboarding.photoSubtitle")}
+            {petName ? t("onboarding.photoSubtitleNamed", { name: petName }) : t("onboarding.photoSubtitle")}
           </Text>
         </View>
 

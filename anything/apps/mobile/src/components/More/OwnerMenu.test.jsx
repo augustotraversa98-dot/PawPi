@@ -85,7 +85,7 @@ test("the burger opens a menu with every former More destination + My Dogs", () 
   [
     "Community",
     "My Hub",
-    "Dog Profile",
+    "Pet Profile",
     "Family & Caregivers",
     "Lost & Found",
     "Memories & Wrapped",
@@ -176,9 +176,9 @@ describe("every menu item opens its own screen", () => {
   const ITEMS = [
     ["Community", "/(tabs)/more/community"],
     ["My Hub", "/(tabs)/more/hub"],
-    ["Dog Profile", "/(tabs)/more/profile"],
+    ["Pet Profile", "/(tabs)/more/profile"],
     ["Family & Caregivers", "/pet-sharing"],
-    ["Household & dogs", "/household"], // the household screen used to have NO entry point at all (audit M10)
+    ["Household & pets", "/household"], // the household screen used to have NO entry point at all (audit M10)
     ["Lost & Found", "/lost-found"],
     ["Memories & Wrapped", "/memories"],
     ["Reminders & Routines", "/(tabs)/more/reminders"],

@@ -31,6 +31,11 @@ export const STRINGS = {
     loadError: "Couldn't load the overview.",
     retry: "Retry",
     unavailable: "The overview is not set up on this server yet.",
+    byType: "Pets by type",
+    byTypeNote: "Real accounts only (demo accounts left out). Posts are the last 30 days.",
+    byTypeCols: { type: "Type", pets: "Pets", owners: "Owners", newPets: "New (30 days)", posts: "Posts (30 days)", routines: "Active routines" },
+    byTypeEmpty: "No pets yet.",
+    species: { dog: "Dogs", cat: "Cats", bird: "Birds", horse: "Horses", reptile: "Reptiles", small_mammal: "Small pets", fish: "Fish", other: "Other" },
     langToggle: "ES",
   },
   es: {
@@ -59,6 +64,11 @@ export const STRINGS = {
     loadError: "No se pudo cargar el resumen.",
     retry: "Reintentar",
     unavailable: "El resumen todavía no está configurado en este servidor.",
+    byType: "Mascotas por tipo",
+    byTypeNote: "Solo cuentas reales (sin cuentas demo). Las publicaciones son de los últimos 30 días.",
+    byTypeCols: { type: "Tipo", pets: "Mascotas", owners: "Dueños", newPets: "Nuevas (30 días)", posts: "Publicaciones (30 días)", routines: "Rutinas activas" },
+    byTypeEmpty: "Todavía no hay mascotas.",
+    species: { dog: "Perros", cat: "Gatos", bird: "Aves", horse: "Caballos", reptile: "Reptiles", small_mammal: "Mascotas pequeñas", fish: "Peces", other: "Otras" },
     langToggle: "EN",
   },
 };
@@ -90,13 +100,66 @@ function Tile({ label, value, detail }) {
   );
 }
 
+// Pets by type (0178 app_admin_pets_by_species). Loads on its own, so it shows even while the main overview is not set up.
+export function SpeciesTable({ rows, t }) {
+  return (
+    <section className="mt-6 rounded-2xl bg-white p-5 shadow" aria-label={t.byType}>
+      <h2 className="text-lg font-bold text-[#3B241B]">{t.byType}</h2>
+      <p className="mb-3 text-sm text-[#7A6254]">{t.byTypeNote}</p>
+      {rows.length === 0 ? (
+        <p className="text-[#7A6254]">{t.byTypeEmpty}</p>
+      ) : (
+        <div className="overflow-x-auto">
+          <table className="w-full text-left text-sm">
+            <thead>
+              <tr className="text-xs uppercase tracking-wide text-[#7A6254]">
+                <th className="py-2 pr-4">{t.byTypeCols.type}</th>
+                <th className="py-2 pr-4 text-right">{t.byTypeCols.pets}</th>
+                <th className="py-2 pr-4 text-right">{t.byTypeCols.owners}</th>
+                <th className="py-2 pr-4 text-right">{t.byTypeCols.newPets}</th>
+                <th className="py-2 pr-4 text-right">{t.byTypeCols.posts}</th>
+                <th className="py-2 text-right">{t.byTypeCols.routines}</th>
+              </tr>
+            </thead>
+            <tbody>
+              {rows.map((r) => (
+                <tr key={r.species} className="border-t border-[#F5EDE4] text-[#3B241B]">
+                  <td className="py-2 pr-4 font-bold">{t.species[r.species] ?? r.species}</td>
+                  <td className="py-2 pr-4 text-right">{r.pets}</td>
+                  <td className="py-2 pr-4 text-right">{r.owners}</td>
+                  <td className="py-2 pr-4 text-right">{r.new_pets_30d}</td>
+                  <td className="py-2 pr-4 text-right">{r.posts_30d}</td>
+                  <td className="py-2 text-right">{r.active_routines}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </section>
+  );
+}
+
 export default function OverviewConsole() {
   const [lang, setLang] = useState(detectLang);
   const t = STRINGS[lang];
   const [state, setState] = useState("loading");
   const [data, setData] = useState(null);
+  const [speciesRows, setSpeciesRows] = useState(null);
+
+  const loadSpecies = useCallback(async () => {
+    try {
+      const res = await fetch("/api/admin/species");
+      if (!res.ok) return setSpeciesRows(null);
+      const body = await res.json().catch(() => ({}));
+      setSpeciesRows(Array.isArray(body.species) ? body.species : null);
+    } catch {
+      setSpeciesRows(null);
+    }
+  }, []);
 
   const load = useCallback(async () => {
+    loadSpecies();
     setState("loading");
     try {
       const res = await fetch("/api/admin/overview");
@@ -110,7 +173,7 @@ export default function OverviewConsole() {
     } catch {
       setState("error");
     }
-  }, []);
+  }, [loadSpecies]);
 
   useEffect(() => {
     load();
@@ -188,6 +251,7 @@ export default function OverviewConsole() {
             <Tile label={t.pendingRequests} value={c.pending_business_requests} />
           </div>
         )}
+        {speciesRows && <SpeciesTable rows={speciesRows} t={t} />}
       </div>
     </div>
   );

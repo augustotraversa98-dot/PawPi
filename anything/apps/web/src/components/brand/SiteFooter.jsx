@@ -8,7 +8,7 @@ import { useLang } from "@/lib/legal/useLang";
 
 const LABELS = {
   es: {
-    tagline: "Tu perro. Toda su vida, en un solo lugar.",
+    tagline: "Tu mascota. Toda su vida, en un solo lugar.",
     home: "PawPi — inicio",
     explore: "Explorá",
     features: "Funciones",
@@ -24,7 +24,7 @@ const LABELS = {
     support: "Soporte",
   },
   en: {
-    tagline: "Your dog's whole life. In one place.",
+    tagline: "Your pet's whole life. In one place.",
     home: "PawPi — home",
     explore: "Explore",
     features: "Features",
@@ -96,7 +96,7 @@ function Column({ id, title, items }) {
   );
 }
 
-// Shared footer for the public pages: every use-case landing page (for dog owners, for businesses) as plain
+// Shared footer for the public pages: every use-case landing page (for pet owners, for businesses) as plain
 // links, so crawlers reach them without the header menu; then brand + download button, homepage anchors,
 // business entry points, legal & help; then the copyright and Apple credit lines. Every link keeps the language.
 export default function SiteFooter() {

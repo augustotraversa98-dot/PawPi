@@ -54,7 +54,7 @@ export function MemoryShareButton({ card, label = "Share", petName }) {
         mimeType: "image/png",
         dialogTitle: translateVars(
           "leftoverUi.onPawpi",
-          { name: petName || translate("leftoverUi.myPup", "My pup") },
+          { name: petName || translate("leftoverUi.myPup", "My pet") },
           "{{name}} on PawPi 🐾",
         ),
         UTI: "public.png",

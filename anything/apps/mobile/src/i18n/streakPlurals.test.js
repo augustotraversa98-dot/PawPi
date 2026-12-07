@@ -14,11 +14,11 @@ const make = async (lng) => {
 test.each([
   ["es", "household.streakDays", 1, "racha de 1 día 🔥"],
   ["es", "household.streakDays", 3, "racha de 3 días 🔥"],
-  ["es", "household.familyStreakActive", 1, "1 día con el aro de todos los perros cerrado 🔥"],
-  ["es", "household.familyStreakActive", 2, "2 días con el aro de todos los perros cerrado 🔥"],
+  ["es", "household.familyStreakActive", 1, "1 día con el aro de todas las mascotas cerrado 🔥"],
+  ["es", "household.familyStreakActive", 2, "2 días con el aro de todas las mascotas cerrado 🔥"],
   ["es", "engageNotif.streakSaveBody", 1, "Cerrá el anillo y mantené tu racha de 1 día 🔥"],
-  ["en", "household.familyStreakActive", 1, "1 day with every dog's ring closed 🔥"],
-  ["en", "household.familyStreakActive", 5, "5 days with every dog's ring closed 🔥"],
+  ["en", "household.familyStreakActive", 1, "1 day with every pet's ring closed 🔥"],
+  ["en", "household.familyStreakActive", 5, "5 days with every pet's ring closed 🔥"],
   ["en", "household.streakDays", 1, "1-day streak 🔥"],
 ])("%s %s count=%i", async (lng, key, count, expected) => {
   const t = await make(lng);

@@ -282,7 +282,7 @@ test("with location granted, browse shows NEAREST FIRST + a distance label", asy
 test("empty browse shows an empty state (no crash)", async () => {
   mockBrowse = { listings: [], sort: "featured_recent" };
   const { findByText } = render(<AdoptionScreen />);
-  expect(await findByText("No dogs near you yet")).toBeTruthy();
+  expect(await findByText("No pets near you yet")).toBeTruthy();
 });
 
 test("the filter sheet opens and applying a gender filter narrows the query", async () => {

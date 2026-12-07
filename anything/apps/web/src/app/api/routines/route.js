@@ -183,10 +183,10 @@ async function POST(request) {
         ${timeSensitive ?? true},
         ${notes || null}
       )
-      RETURNING *
+      RETURNING *, (SELECT species FROM pets WHERE pets.id = pet_id) AS pet_species
     `;
 
-    recordBusinessEvent("routine_created");
+    recordBusinessEvent("routine_created", "ok", "none", result[0]?.pet_species);
     return Response.json({ routine: result[0] }, { status: 201 });
   } catch (error) {
     console.error("[routines] Error creating routine:", error);

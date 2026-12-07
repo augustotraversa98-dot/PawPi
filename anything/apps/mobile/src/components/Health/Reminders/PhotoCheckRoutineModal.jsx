@@ -10,6 +10,8 @@ import {
 import { Switch } from "@/components/ui/Switch";
 import { Check, ChevronDown, ChevronUp } from "lucide-react-native";
 import { useTranslation } from "react-i18next";
+import { bodyAreaFits, bodyAreasFor } from "@/constants/species";
+import { speciesT } from "@/utils/speciesCopy";
 import KeyboardSafeFormModal from "@/components/KeyboardSafeFormModal";
 import useFormBaseline from "@/hooks/useFormBaseline";
 import { cadenceLabel } from "./CadenceFrequencySelector";
@@ -154,10 +156,12 @@ export default function PhotoCheckRoutineModal({
   onClose,
   onSave,
   editingRoutine,
+  // The active pet's species (0178): body areas that don't fit it are not offered (an area already chosen stays).
+  species,
 }) {
   const { t } = useTranslation();
   // Multi-select body areas
-  const [selectedBodyAreas, setSelectedBodyAreas] = useState(["paws"]);
+  const [selectedBodyAreas, setSelectedBodyAreas] = useState(() => [bodyAreasFor(species)[0]]);
 
   // Schedule mode: "same" or "custom"
   const [scheduleMode, setScheduleMode] = useState("same");
@@ -233,13 +237,13 @@ export default function PhotoCheckRoutineModal({
       }
     } else {
       // New routine - reset to defaults
-      setSelectedBodyAreas(["paws"]);
+      setSelectedBodyAreas([bodyAreasFor(species)[0]]);
       setScheduleMode("same");
       setSharedSchedule(newPhotoSchedule());
       setCustomSchedules({});
       setExpandedAreas({});
     }
-  }, [editingRoutine, visible]);
+  }, [editingRoutine, visible, species]);
   // Android Back / X on an edited photo-check schedule asks before throwing it away (R2-F-11).
   const isDirty = useFormBaseline(
     { selectedBodyAreas, scheduleMode, sharedSchedule, customSchedules },
@@ -423,7 +427,9 @@ export default function PhotoCheckRoutineModal({
       </TouchableOpacity>
       {bodyAreasExpanded && (
       <View style={{ gap: 10, marginBottom: 24 }}>
-        {BODY_AREAS.map((area) => {
+        {BODY_AREAS.filter(
+          (area) => bodyAreaFits(species, area.value) || selectedBodyAreas.includes(area.value),
+        ).map((area) => {
           const isSelected = selectedBodyAreas.includes(area.value);
           return (
             <TouchableOpacity
@@ -465,7 +471,7 @@ export default function PhotoCheckRoutineModal({
                     color: isSelected ? ACCENT : C.warmBrown,
                   }}
                 >
-                  {t(`routineCard.areas.${area.value}`)}
+                  {speciesT(t, species, `routineCard.areas.${area.value}`)}
                 </Text>
                 <Text style={{ fontSize: 12, color: C.mutedBrown }}>
                   {t("routinesUi.photoCheck.recommended", {

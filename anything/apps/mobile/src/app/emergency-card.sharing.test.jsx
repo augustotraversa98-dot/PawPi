@@ -63,7 +63,7 @@ test.each([
   mockData.card.contact_mode = mode;
   const { getByTestId, getByText } = render(<EmergencyCardScreen />);
   expect(getByTestId("contact-hint")).toBeTruthy();
-  expect(getByText(es[key])).toBeTruthy();
+  expect(getByText(es[key].replaceAll("{{kind}}", "perro"))).toBeTruthy();
 });
 
 test.each([

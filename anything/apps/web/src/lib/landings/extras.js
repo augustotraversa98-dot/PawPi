@@ -15,7 +15,7 @@ export const LANDING_EXTRAS = {
       ],
       guides: [
         {
-          title: "Cómo armar la rutina de tu perro",
+          title: "Cómo armar la rutina de tu mascota",
           steps: [
             "Abrí PawPi y tocá Menú → Recordatorios y rutinas.",
             "Elegí qué querés programar: comida, paseo, medicación o un cuidado.",
@@ -33,7 +33,7 @@ export const LANDING_EXTRAS = {
       ],
       guides: [
         {
-          title: "How to set up your dog's routine",
+          title: "How to set up your pet's routine",
           steps: [
             "Open PawPi and tap Menu → Reminders & Routines.",
             "Choose what to schedule: a meal, a walk, medication or a care task.",
@@ -55,7 +55,7 @@ export const LANDING_EXTRAS = {
         {
           title: "Cómo compartir la historia clínica con tu veterinaria (si usa PawPi)",
           steps: [
-            "En Salud, abrí la Historia clínica de tu perro y tocá Compartir con tu veterinaria.",
+            "En Salud, abrí la Historia clínica de tu mascota y tocá Compartir con tu veterinaria.",
             "Elegí tu veterinaria. Revisá que el nombre sea el correcto.",
             "En Qué compartir, marcá las partes: perfil médico, vacunas, notas del veterinario, documentos, estudios, fotos o seguro. No viene nada marcado.",
             "En Por cuánto tiempo, elegí 7 días, 30 días, 1 año o hasta que lo revoques.",
@@ -84,7 +84,7 @@ export const LANDING_EXTRAS = {
         {
           title: "How to share the vet record with your vet (if they use PawPi)",
           steps: [
-            "In Health, open your dog's Vet Record and tap Share with your vet.",
+            "In Health, open your pet's Vet Record and tap Share with your vet.",
             "Choose your vet. Check that the name is the right one.",
             "Under What to share, tick the parts: medical profile, vaccinations, vet notes, documents, lab results, photo checks or insurance. Nothing is ticked for you.",
             "Under For how long, pick 7 days, 30 days, 1 year or until you revoke it.",
@@ -109,13 +109,13 @@ export const LANDING_EXTRAS = {
       benefits: [
         { title: "Lo encuentran más rápido", body: "Cualquier celular lo escanea, sin descargar nada." },
         { title: "Tus datos protegidos", body: "Con el mensaje privado no mostrás tu teléfono ni tu email." },
-        { title: "Avisa a todos", body: "Te llega a vos y a la familia y cuidadores de tu perro." },
+        { title: "Avisa a todos", body: "Te llega a vos y a la familia y cuidadores de tu mascota." },
       ],
       guides: [
         {
-          title: "Cómo poner el QR en la chapita de tu perro",
+          title: "Cómo poner el QR en la chapita de tu mascota",
           steps: [
-            "En Salud, abrí la Historia clínica de tu perro y tocá Tarjeta de emergencia.",
+            "En Salud, abrí la Historia clínica de tu mascota y tocá Tarjeta de emergencia.",
             "Elegí cómo te pueden contactar: teléfono, email o mensaje privado.",
             "Bajá hasta QR imprimible para la chapa y tocá Compartir QR (o mantenelo apretado).",
             "Mandalo a imprimir o grabar en la chapita.",
@@ -128,13 +128,13 @@ export const LANDING_EXTRAS = {
       benefits: [
         { title: "Found faster", body: "Any phone can scan it, with nothing to download." },
         { title: "Your details protected", body: "With the private message, your phone and email stay hidden." },
-        { title: "Alerts everyone", body: "It reaches you and your dog's family and caregivers." },
+        { title: "Alerts everyone", body: "It reaches you and your pet's family and caregivers." },
       ],
       guides: [
         {
-          title: "How to put the QR on your dog's tag",
+          title: "How to put the QR on your pet's tag",
           steps: [
-            "In Health, open your dog's Vet Record and tap Emergency Card.",
+            "In Health, open your pet's Vet Record and tap Emergency Card.",
             "Choose how people can contact you: phone, email or a private message.",
             "Scroll to Printable tag QR and tap Share QR (or press and hold it).",
             "Send it to be printed or engraved on the tag.",
@@ -153,7 +153,7 @@ export const LANDING_EXTRAS = {
       ],
       guides: [
         {
-          title: "Cómo sumar a alguien al cuidado de tu perro",
+          title: "Cómo sumar a alguien al cuidado de tu mascota",
           steps: [
             "Tocá Menú → Familia y cuidadores.",
             "Buscá a la persona por nombre o @usuario.",
@@ -172,7 +172,7 @@ export const LANDING_EXTRAS = {
       ],
       guides: [
         {
-          title: "How to add someone to your dog's care",
+          title: "How to add someone to your pet's care",
           steps: [
             "Tap Menu → Family & Caregivers.",
             "Search for the person by name or @handle.",
@@ -225,34 +225,34 @@ export const LANDING_EXTRAS = {
   comunidad: {
     es: {
       benefits: [
-        { title: "Respuestas de gente con perros", body: "Preguntá en el foro por tema." },
-        { title: "Planes con tu perro", body: "Eventos, encuentros y paseos cerca tuyo." },
-        { title: "Una red para los perdidos", body: "Alertas de perros perdidos y encontrados." },
+        { title: "Respuestas de gente con mascotas", body: "Preguntá en el foro por tema." },
+        { title: "Planes con tu mascota", body: "Eventos, encuentros y paseos cerca tuyo." },
+        { title: "Una red de búsqueda", body: "Alertas de mascotas perdidas y encontradas." },
       ],
       guides: [
         {
-          title: "Cómo avisar que perdiste o encontraste un perro",
+          title: "Cómo avisar que perdiste o encontraste una mascota",
           steps: [
             "Tocá Menú → Perdidos y encontrados.",
             "Publicá la alerta con foto, zona y cómo contactarte.",
-            "Si encontraste un perro con chapita QR de PawPi, escaneala: el aviso le llega directo al dueño.",
+            "Si encontraste una mascota con chapita QR de PawPi, escaneala: el aviso le llega directo al dueño.",
           ],
         },
       ],
     },
     en: {
       benefits: [
-        { title: "Answers from dog people", body: "Ask in the forum, by topic." },
-        { title: "Plans with your dog", body: "Events, meet-ups and walks near you." },
-        { title: "A network for lost dogs", body: "Lost and found dog alerts." },
+        { title: "Answers from pet people", body: "Ask in the forum, by topic." },
+        { title: "Plans with your pet", body: "Events, meet-ups and walks near you." },
+        { title: "A network for lost pets", body: "Lost and found pet alerts." },
       ],
       guides: [
         {
-          title: "How to report a lost or found dog",
+          title: "How to report a lost or found pet",
           steps: [
             "Tap Menu → Lost & Found.",
             "Post the alert with a photo, the area and how to reach you.",
-            "If you found a dog with a PawPi QR tag, scan it: the alert goes straight to the owner.",
+            "If you found a pet with a PawPi QR tag, scan it: the alert goes straight to the owner.",
           ],
         },
       ],
@@ -261,7 +261,7 @@ export const LANDING_EXTRAS = {
   adopcion: {
     es: {
       benefits: [
-        { title: "Perros cerca tuyo", body: "Los más cercanos primero, con filtros." },
+        { title: "Mascotas cerca tuyo", body: "Las más cercanas primero, con filtros." },
         { title: "Una postulación clara", body: "Respondés las preguntas de cada refugio desde la app." },
         { title: "Sabés en qué está", body: "Seguís el estado de tu solicitud." },
       ],
@@ -269,9 +269,9 @@ export const LANDING_EXTRAS = {
         {
           title: "Cómo postularte para adoptar o ser tránsito",
           steps: [
-            "Abrí Adopción y mirá los perros disponibles cerca tuyo.",
+            "Abrí Adopción y mirá las mascotas disponibles cerca tuyo.",
             "Guardá tus favoritos y filtrá por lo que buscás.",
-            "Abrí el perro y tocá Postularte para adoptar o Postularte para acoger.",
+            "Abrí la mascota y tocá Postularte para adoptar o Postularte para acoger.",
             "Respondé las preguntas del refugio y enviá la solicitud.",
             "Seguí el estado: El centro está revisando tu solicitud, aprobada o rechazada.",
           ],
@@ -280,7 +280,7 @@ export const LANDING_EXTRAS = {
     },
     en: {
       benefits: [
-        { title: "Dogs near you", body: "Nearest first, with filters." },
+        { title: "Pets near you", body: "Nearest first, with filters." },
         { title: "A clear application", body: "Answer each shelter's questions in the app." },
         { title: "Know where it stands", body: "Follow your application's status." },
       ],
@@ -288,9 +288,9 @@ export const LANDING_EXTRAS = {
         {
           title: "How to apply to adopt or foster",
           steps: [
-            "Open Adoption and browse the dogs available near you.",
+            "Open Adoption and browse the pets available near you.",
             "Save favourites and filter by what you're looking for.",
-            "Open a dog and tap Apply to adopt or Apply to foster.",
+            "Open a pet and tap Apply to adopt or Apply to foster.",
             "Answer the shelter's questions and send the application.",
             "Follow its status: under review, approved or declined.",
           ],
@@ -301,7 +301,7 @@ export const LANDING_EXTRAS = {
   negocios: {
     es: {
       benefits: [
-        { title: "Clientes que ya cuidan a su perro", body: "Tu ficha aparece en la app que usan para su día a día." },
+        { title: "Clientes que ya cuidan a su mascota", body: "Tu ficha aparece en la app que usan para su día a día." },
         { title: "Menos WhatsApp, más orden", body: "Reservas, calendario y mensajes en un solo panel." },
         { title: "Empezás rápido", body: "Importá tu lista de precios y tu calendario actual." },
       ],
@@ -320,7 +320,7 @@ export const LANDING_EXTRAS = {
     },
     en: {
       benefits: [
-        { title: "Clients who already care for their dog", body: "Your profile shows up in the app they use every day." },
+        { title: "Clients who already care for their pet", body: "Your profile shows up in the app they use every day." },
         { title: "Less WhatsApp, more order", body: "Bookings, calendar and messages in one panel." },
         { title: "Quick to start", body: "Import your price list and your current calendar." },
       ],
@@ -380,12 +380,12 @@ export const LANDING_EXTRAS = {
     es: {
       benefits: [
         { title: "Cobrás por adelantado", body: "Paquetes prepagos de paseos con el descuento incluido." },
-        { title: "Retiros seguros", body: "Escaneás el QR del dueño al retirar al perro." },
+        { title: "Retiros seguros", body: "Escaneás el QR del dueño al retirar a la mascota." },
         { title: "Dueños tranquilos", body: "Reportes diarios y control de vacunas en la guardería." },
       ],
       guides: [
         {
-          title: "Cómo retirar a un perro con el QR del dueño",
+          title: "Cómo retirar a una mascota con el QR del dueño",
           steps: [
             "El dueño abre su reserva en la app y toca Mostrar QR.",
             "Desde el modo negocio de la app, escaneás el código.",
@@ -397,12 +397,12 @@ export const LANDING_EXTRAS = {
     en: {
       benefits: [
         { title: "Get paid up front", body: "Prepaid walk packages with the discount built in." },
-        { title: "Safe pickups", body: "Scan the owner's QR when you collect the dog." },
+        { title: "Safe pickups", body: "Scan the owner's QR when you collect the pet." },
         { title: "Relaxed owners", body: "Daily report cards and vaccine checks at daycare." },
       ],
       guides: [
         {
-          title: "How to pick up a dog with the owner's QR",
+          title: "How to pick up a pet with the owner's QR",
           steps: [
             "The owner opens their booking in the app and taps Show QR.",
             "In the app's business mode, you scan the code.",
@@ -417,7 +417,7 @@ export const LANDING_EXTRAS = {
       benefits: [
         { title: "Agenda sin superposiciones", body: "Importá tu calendario actual y PawPi bloquea esos horarios." },
         { title: "Clases ordenadas", body: "Sesiones, clases grupales y programas en un lugar." },
-        { title: "Avance a la vista", body: "Registrás el progreso de cada perro." },
+        { title: "Avance a la vista", body: "Registrás el progreso de cada mascota." },
       ],
       guides: [
         {
@@ -434,7 +434,7 @@ export const LANDING_EXTRAS = {
       benefits: [
         { title: "No double-booking", body: "Import your current calendar and PawPi blocks those times." },
         { title: "Organised classes", body: "Sessions, group classes and programs in one place." },
-        { title: "Progress in view", body: "Record each dog's progress." },
+        { title: "Progress in view", body: "Record each pet's progress." },
       ],
       guides: [
         {
@@ -451,17 +451,17 @@ export const LANDING_EXTRAS = {
   "negocios/refugios": {
     es: {
       benefits: [
-        { title: "Más ojos en cada perro", body: "Aparecen a quienes buscan adoptar o ser tránsito cerca." },
+        { title: "Más ojos en cada mascota", body: "Aparecen a quienes buscan adoptar o ser tránsito cerca." },
         { title: "Postulaciones a tu medida", body: "Vos elegís las preguntas." },
-        { title: "Todo en un lugar", body: "Las solicitudes, junto a cada perro publicado." },
+        { title: "Todo en un lugar", body: "Las solicitudes, junto a cada mascota publicada." },
       ],
       guides: [
         {
-          title: "Cómo publicar un perro en adopción",
+          title: "Cómo publicar una mascota en adopción",
           steps: [
             "En el panel web, entrá a Adopción.",
             "Armá tus Preguntas de la solicitud.",
-            "Publicá el perro con fotos, datos y si busca adopción o tránsito.",
+            "Publicá la mascota con fotos, datos y si busca adopción o tránsito.",
             "Revisá las solicitudes que llegan y aprobalas o rechazalas.",
           ],
         },
@@ -469,17 +469,17 @@ export const LANDING_EXTRAS = {
     },
     en: {
       benefits: [
-        { title: "More eyes on every dog", body: "Shown to people near you who want to adopt or foster." },
+        { title: "More eyes on every pet", body: "Shown to people near you who want to adopt or foster." },
         { title: "Applications your way", body: "You choose the questions." },
-        { title: "All in one place", body: "Applications next to each listed dog." },
+        { title: "All in one place", body: "Applications next to each listed pet." },
       ],
       guides: [
         {
-          title: "How to list a dog for adoption",
+          title: "How to list a pet for adoption",
           steps: [
             "In the web panel, open Adoption.",
             "Set up your Application questions.",
-            "List the dog with photos, details and whether they need adoption or fostering.",
+            "List the pet with photos, details and whether they need adoption or fostering.",
             "Review the applications that arrive and approve or decline them.",
           ],
         },

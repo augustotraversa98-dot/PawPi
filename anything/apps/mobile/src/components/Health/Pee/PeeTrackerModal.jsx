@@ -19,6 +19,7 @@ import { trackerOptionLabel } from "@/utils/trackerOptionLabel";
 import useCloseTimer from "@/hooks/useCloseTimer";
 import useFormBaseline from "@/hooks/useFormBaseline";
 import useDiscardGuard from "@/hooks/useDiscardGuard";
+import { petT } from "@/utils/speciesCopy";
 
 const C = {
   cream: COLORS.cream,
@@ -388,7 +389,7 @@ export default function PeeTrackerModal({ visible, onClose }) {
                       textAlign: "center",
                     }}
                   >
-                    {t("trackers.pee.warningBody")}
+                    {petT(t, currentPet?.species, "trackers.pee.warningBody")}
                   </Text>
                 </View>
 
@@ -427,7 +428,7 @@ export default function PeeTrackerModal({ visible, onClose }) {
                     marginBottom: 4,
                   }}
                 >
-                  {t("trackers.pee.quickPrompt")}
+                  {petT(t, currentPet?.species, "trackers.pee.quickPrompt")}
                 </Text>
                 <Text
                   style={{

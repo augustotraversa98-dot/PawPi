@@ -347,6 +347,10 @@ export const ERROR_CODE_PATTERN = '^[A-Za-z0-9_.-]{1,32}$';
 // api_call.route: a ROUTE TEMPLATE ("/api/pets/:id/profile", params spelled :id) or a bounded fallback token.
 export const ROUTE_PATTERN = '^(?:(?:/[a-z0-9_:*.-]{1,40}){1,8}|unknown|unmatched|overflow)$';
 
+// species: the ACTIVE pet's species key (0178, "any-pet"), so screen views, features and funnels can be split by pet type.
+// Optional everywhere (a session before the first pet has none). Mirrors lib/species.js SPECIES_KEYS (a test checks).
+export const SPECIES = ['dog', 'cat', 'bird', 'horse', 'reptile', 'small_mammal', 'fish', 'other'];
+
 // -- per-event prop schema ---------------------------------------------------------------------------
 // type: 'bool' | 'enum' (value must be in `values`) | 'pattern' (short safe string matching `pattern`).
 // Every listed prop is REQUIRED unless `optional: true`. Any prop not listed => the event is dropped.
@@ -355,7 +359,10 @@ export const ROUTE_PATTERN = '^(?:(?:/[a-z0-9_:*.-]{1,40}){1,8}|unknown|unmatche
 export const PROP_SCHEMA = {
   session_start: { cold: { type: 'bool' } },
   session_end: { duration_s_bucket: { type: 'enum', values: DURATION_S_BUCKETS } },
-  screen_view: { screen: { type: 'enum', values: SCREENS } },
+  screen_view: {
+    screen: { type: 'enum', values: SCREENS },
+    species: { type: 'enum', values: SPECIES, optional: true },
+  },
   tap: { target: { type: 'enum', values: TAP_TARGETS }, screen: { type: 'enum', values: SCREENS } },
   form_step: {
     form: { type: 'enum', values: FORMS },
@@ -383,11 +390,15 @@ export const PROP_SCHEMA = {
     screen: { type: 'enum', values: SCREENS },
     ms_bucket: { type: 'enum', values: MS_BUCKETS },
   },
-  feature_used: { feature: { type: 'enum', values: FEATURES } },
+  feature_used: {
+    feature: { type: 'enum', values: FEATURES },
+    species: { type: 'enum', values: SPECIES, optional: true },
+  },
   // funnel/step pair is cross-checked against FUNNELS by the validator.
   funnel_step: {
     funnel: { type: 'enum', values: Object.keys(FUNNELS) },
     step: { type: 'pattern', pattern: '^[a-z][a-z0-9_]{0,39}$' },
+    species: { type: 'enum', values: SPECIES, optional: true },
   },
   opt_out: {},
   auth_diag: { kind: { type: 'enum', values: AUTH_DIAG_KINDS } },

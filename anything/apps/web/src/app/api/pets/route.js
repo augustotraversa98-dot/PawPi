@@ -1,3 +1,4 @@
+import { readSpecies, DEFAULT_SPECIES } from "@/lib/species";
 import { normalizeWeightUnit } from "@/app/api/utils/weightUnitAlias";
 import sql from "@/app/api/utils/sql";
 import { usernameBaseFor } from "@/app/api/utils/ownerDisplay";
@@ -197,7 +198,7 @@ async function POST(request) {
       name,
       handle,
       avatar_url,
-      species = "dog",
+      species: rawSpecies,
       breed,
       age_years,
       age_months,
@@ -213,6 +214,14 @@ async function POST(request) {
     if (!name) {
       return Response.json({ error: "Pet name is required" }, { status: 400 });
     }
+
+    // Species (0178): a stable key from lib/species.js. Not sent (builds before the species step) -> "dog"; a synonym or
+    // a capitalised value is normalised ("Gato" -> "cat"); anything else -> "other". Only a non-string is refused.
+    const speciesField = readSpecies(rawSpecies);
+    if (speciesField.invalid) {
+      return Response.json({ error: "Invalid species", code: "species_invalid" }, { status: 400 });
+    }
+    const species = speciesField.value ?? DEFAULT_SPECIES;
 
     // Content filter (T7): reject objectionable pet name / breed / bio text before insert.
     const blockedPet = moderationResponse(name, breed, notes);
@@ -339,7 +348,7 @@ async function POST(request) {
 
     if (idem.key) await rememberPetIdempotencyKey(userId, idem.key, created.id);
 
-    recordBusinessEvent("pet_created");
+    recordBusinessEvent("pet_created", "ok", "none", created.species);
     return Response.json({ pet: presentPet(created) }, { status: 201 });
   } catch (error) {
     console.error("[POST /api/pets] Error:", error.message);

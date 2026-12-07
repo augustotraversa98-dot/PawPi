@@ -35,6 +35,7 @@ import { getMilestone, postBirthday } from "@/utils/feedDelight";
 import { MilestoneRibbon } from "./MilestoneRibbon";
 import { Confetti } from "./Confetti";
 import { useTranslation } from "react-i18next";
+import { speciesT } from "@/utils/speciesCopy";
 import { memberDisplayName } from "@/utils/sharingLabels";
 import { formatRelativeTime } from "@/utils/relativeTime";
 import { getLocalPostDateString } from "@/utils/dateUtils";
@@ -154,7 +155,7 @@ export const PostCard = memo(function PostCard({
   // The server's English "Former member" (a family member who deleted their account) reads in the app's language; blank → no line.
   const ownerName = memberDisplayName(t, rawOwnerName);
   // Counts go through i18n (EN "3 paws" / ES "3 patitas"); they were hardcoded English on every feed card.
-  const pawsLabel = t("feed.pawsCount", { count: pawsCount });
+  const pawsLabel = speciesT(t, post.pet_species, "feed.pawsCount", { count: pawsCount });
   const barksLabel = t("feed.barkModal.barksCount", { count: barksCount });
   const tagLabel =
     tag === "Daily moment"
@@ -472,6 +473,7 @@ export const PostCard = memo(function PostCard({
           videoUri={videoUri}
           posterUri={posterUri}
           onDoubleTap={handleDoubleTapPaw}
+          species={post.pet_species}
           style={{ width: mediaWidth, height: mediaHeight }}
         />
       ) : (

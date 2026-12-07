@@ -238,7 +238,7 @@ export function OwnerMenu() {
               </Text>
               <MenuItem
                 title={t("ownerMenu.community")}
-                emoji="🐕"
+                emoji="👥"
                 color={C.sageDark}
                 onPress={() => goMenu("/(tabs)/more/community")}
               />

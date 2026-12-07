@@ -11,6 +11,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useRouter } from "expo-router";
 import { goBackOr } from "@/utils/navigationBack";
 import { useTranslation } from "react-i18next";
+import { speciesName } from "@/utils/speciesCopy";
 import { ArrowLeft, ShieldCheck, CheckSquare, Square } from "lucide-react-native";
 import { COLORS } from "@/constants/colors";
 import {
@@ -278,7 +279,7 @@ export default function InsuranceScreen() {
             </Text>
             <Text style={[TYPE.subhead, { color: COLORS.mutedBrown, fontWeight: "500", marginTop: SPACING.xs }]}>
               {t("insurance.forPet", { name: currentPet?.name || t("common.yourPet") })}
-              {currentPet?.species ? ` · ${currentPet.species}` : ""}
+              {currentPet?.species ? ` · ${speciesName(t, currentPet.species)}` : ""}
               {currentPet?.breed ? ` · ${breedLabel(t, currentPet.breed)}` : ""}
             </Text>
             <TextInput

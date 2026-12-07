@@ -79,6 +79,7 @@ import {
   vetNoteSummaryAuthor,
 } from "@/utils/sharingLabels";
 import { usePetPermissions } from "@/hooks/usePetPermissions";
+import { petT } from "@/utils/speciesCopy";
 
 // Ordered sub-tabs of the "Medical history" group. Each key drives its own
 // list/query/modal below; the parent chip sub-nav renders in this order and the
@@ -937,7 +938,7 @@ export default function HealthVetRecord() {
               <EmptyState
                 icon={Syringe}
                 title={t("health.vetRecord.vaccinesEmptyTitle")}
-                description={t("health.vetRecord.vaccinesEmptyDesc")}
+                description={petT(t, currentPet?.species, "health.vetRecord.vaccinesEmptyDesc")}
               />
             ) : (
               vaccinations.map((vaccine) => (
@@ -1202,7 +1203,7 @@ export default function HealthVetRecord() {
               <EmptyState
                 icon={Pill}
                 title={t("health.vetRecord.medsEmptyTitle")}
-                description={t("health.vetRecord.medsEmptyDesc")}
+                description={petT(t, currentPet?.species, "health.vetRecord.medsEmptyDesc")}
               />
             ) : (
               meds.map((med) => (
@@ -2175,7 +2176,7 @@ export default function HealthVetRecord() {
                     marginBottom: 20,
                   }}
                 >
-                  {t("health.vetRecord.profileEmptyDesc")}
+                  {petT(t, currentPet?.species, "health.vetRecord.profileEmptyDesc")}
                 </Text>
                 <TouchableOpacity
                   accessibilityRole="button"

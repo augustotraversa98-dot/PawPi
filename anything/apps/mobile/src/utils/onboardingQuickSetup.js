@@ -9,6 +9,7 @@
 //   • clinic history→ POST /api/vet-record/conditions, /api/vet-record/allergies, /api/health/medications.
 // Nothing here is onboarding-only storage. Skipped categories / items produce no operation at all.
 
+import { speciesT } from "@/utils/speciesCopy";
 import { defaultItemFor } from "@/components/Health/Reminders/MedicalCareRoutineModal";
 import { DEFAULT_WALK } from "@/constants/walkRoutineDefaults";
 import { getLocalPostDateString } from "@/utils/dateUtils";
@@ -336,11 +337,12 @@ export async function runTrackingSetup(tracking, { petId, t, addRoutine, fetchIm
  * checklist items are considered. Every non-skipped medical item goes into ONE Medical Care routine (as the manual form
  * groups them); each "done" one is then logged on its date. The checkup is its own Wellness Check routine. NEVER throws.
  */
-export async function runHealthChecklist(entries, { petId, t, addRoutine, fetchImpl = fetch, now = new Date(), ids }) {
+export async function runHealthChecklist(entries, { petId, t, addRoutine, fetchImpl = fetch, now = new Date(), ids, species }) {
   const created = emptyCreated();
   const today = getLocalPostDateString(now);
   const defs = HEALTH_CHECKLIST.filter((d) => (!ids || ids.includes(d.id)) && ["done", "todo"].includes(entries?.[d.id]?.state));
-  const label = (def) => t(`onboardingSetup.health.items.${def.id}.title`);
+  // The item name in the pet's own words (a cat's core vaccine is the feline triple, 0178).
+  const label = (def) => speciesT(t, species, `onboardingSetup.health.items.${def.id}.title`);
 
   const medical = defs
     .filter((d) => d.kind === "medical")

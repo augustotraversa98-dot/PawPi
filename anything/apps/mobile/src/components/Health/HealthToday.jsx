@@ -630,6 +630,7 @@ export default function HealthToday() {
             <CareRingCard
               petId={currentPet.id}
               petName={currentPet.name}
+              species={currentPet.species}
               onPressSegment={(seg) =>
                 router.push(seg === "moment" ? "/(tabs)" : "/(tabs)/health")
               }

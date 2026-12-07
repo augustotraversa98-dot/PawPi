@@ -62,7 +62,7 @@ test("'Omitir por ahora' forgets a photo saved on an earlier pass, then opens th
   await storage().setItem("create_first_moment", "true");
   const screen = render(<OnboardingPhotoScreen />);
   fireEvent.press(screen.getByText(es.onboarding.photoSkipForNow));
-  await waitFor(() => expect(mockRouter.push).toHaveBeenCalledWith("/onboarding"));
+  await waitFor(() => expect(mockRouter.replace).toHaveBeenCalledWith({ pathname: "/onboarding", params: { step: "1" } }));
   expect(await storage().getItem("onboarding_pet_photo")).toBeNull();
   expect(await storage().getItem("create_first_moment")).toBeNull();
 });
@@ -72,7 +72,7 @@ test("preview: 'Omitir foto' also forgets the saved photo", async () => {
   const screen = render(<OnboardingPhotoPreviewScreen />);
   expect(screen.getByTestId("onboarding-photo-preview-scroll")).toBeTruthy();
   fireEvent.press(screen.getByText(es.onboarding.previewSkipPhoto));
-  await waitFor(() => expect(mockRouter.push).toHaveBeenCalledWith("/onboarding"));
+  await waitFor(() => expect(mockRouter.replace).toHaveBeenCalledWith({ pathname: "/onboarding", params: { step: "1" } }));
   expect(await storage().getItem("onboarding_pet_photo")).toBeNull();
 });
 

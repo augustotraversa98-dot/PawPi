@@ -110,6 +110,7 @@ async function GET(request) {
         up.avatar_url as user_avatar,
         pet.name as pet_name,
         pet.handle as pet_handle,
+        pet.species as pet_species,
         pet.avatar_url as pet_avatar,
         COALESCE(paw_count.count, 0)::int as paw_count,
         COALESCE(bark_count.count, 0)::int as bark_count

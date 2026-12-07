@@ -214,7 +214,7 @@ describe("guides, benefits and agent formats", () => {
 
   it("home and legal pages carry their <title> in the server HTML", () => {
     expect(renderToStaticMarkup(<PublicHead pathname="/" search="?lang=en" />)).toContain(
-      "<title>PawPi — Your dog&#x27;s whole life. In one place.</title>",
+      "<title>PawPi — Your pet&#x27;s whole life. In one place.</title>",
     );
     expect(renderToStaticMarkup(<PublicHead pathname="/privacy" search="" />)).toContain(
       "<title>Política de Privacidad | PawPi</title>",
