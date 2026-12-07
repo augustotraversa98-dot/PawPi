@@ -16,6 +16,7 @@ import PublicHead from "@/components/brand/PublicHead";
 import { appStoreUrl } from "@/lib/brand/tokens";
 import { HOME_COPY, HOME_IMAGES, SECTION_IDS } from "@/lib/home/copy";
 import { documentLang } from "@/lib/home/meta";
+import { markdownPage } from "@/lib/agent/markdown";
 
 const root = resolve(__dirname, "../..");
 const PAGES = [
@@ -264,6 +265,21 @@ describe("server-rendered head", () => {
     });
     for (const key of ["aggregateRating", "review", "offers", "interactionStatistic"]) {
       expect(ld).not.toHaveProperty(key);
+    }
+  });
+
+  it.each(LANGS)("homepage (%s): each feature section links to its guide page", (lang, search) => {
+    render(
+      <MemoryRouter initialEntries={[`/${search}`]}>
+        <HomePage />
+      </MemoryRouter>,
+    );
+    for (const path of ["/salud", "/historia-clinica", "/servicios", "/comunidad", "/adopcion"]) {
+      const links = screen
+        .getAllByRole("link")
+        .filter((a) => a.getAttribute("href") === `${path}${search}` && a.closest("main"));
+      expect(links.length).toBeGreaterThan(0);
+      expect(markdownPage("/", lang)).toContain(`(https://www.pawpi.info${path}${search})`);
     }
   });
 
