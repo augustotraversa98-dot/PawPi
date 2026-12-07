@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useCallback, useRef } from "react";
 import { View, Text, TouchableOpacity, Alert } from "react-native";
+import useBottomClearance from "@/hooks/useBottomClearance";
 import { formatLocalDate } from "@/utils/localeDateTime";
 import { useTranslation } from "react-i18next";
 import { RefreshableScrollView } from "@/components/RefreshableScrollView";
@@ -75,6 +76,9 @@ const OVERDUE_COLLAPSE_THRESHOLD = 5;
 
 export default function HealthToday() {
   const { t } = useTranslation();
+  // iOS: the native glass tab bar floats over the content (inset + 56pt); a fixed 80 left the last
+  // card under the bar on phones with a home indicator. Same as HealthVetRecord.
+  const bottomClearance = useBottomClearance();
   const router = useGuardedRouter();
   const queryClient = useQueryClient();
   const { data: currentPet, setCurrentPet } = useCurrentPet();
@@ -576,7 +580,7 @@ export default function HealthToday() {
   return (
     <RefreshableScrollView
       refetch={handleRefresh}
-      contentContainerStyle={{ padding: SPACING.lg, paddingBottom: 80 }}
+      contentContainerStyle={{ padding: SPACING.lg, paddingBottom: Math.max(80, bottomClearance + SPACING.xl) }}
       showsVerticalScrollIndicator={false}
     >
       {/* Section Title */}
@@ -967,6 +971,8 @@ export default function HealthToday() {
             <PressableScale
               onPress={() => router.push("/(tabs)/more/reminders")}
               accessibilityRole="button"
+              // The text link alone was ~18pt tall; 44pt target.
+              hitSlop={{ top: 13, bottom: 13, left: 8, right: 8 }}
               style={{
                 flexDirection: "row",
                 alignItems: "center",
@@ -1077,6 +1083,8 @@ export default function HealthToday() {
             <PressableScale
               onPress={() => router.push("/(tabs)/more/reminders")}
               accessibilityRole="button"
+              // The text link alone was ~18pt tall; 44pt target.
+              hitSlop={{ top: 13, bottom: 13, left: 8, right: 8 }}
               style={{
                 flexDirection: "row",
                 alignItems: "center",

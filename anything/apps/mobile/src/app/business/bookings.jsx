@@ -89,7 +89,11 @@ function BookingCard({ booking, t, onConfirm, onDecline, onStartWalk, acting }) 
       }}
     >
       <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center" }}>
-        <Text style={[TYPE.footnote, { color: COLORS.mutedBrown, fontWeight: "700" }]}>
+        {/* Shrinks / wraps so a long Spanish date never pushes the status chip off the card. */}
+        <Text
+          numberOfLines={2}
+          style={[TYPE.footnote, { color: COLORS.mutedBrown, fontWeight: "700", flexShrink: 1, marginRight: SPACING.sm }]}
+        >
           {when}
         </Text>
         <StatusChip status={booking.booking_status} t={t} />

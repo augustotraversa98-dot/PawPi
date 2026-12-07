@@ -654,14 +654,16 @@ function ItemRow({ item, onEdit, onDelete }) {
         accessibilityLabel={t("common.edit")} accessibilityRole="button"
         onPress={onEdit}
         style={{
-          width: 34,
-          height: 34,
-          borderRadius: 17,
+          width: 40,
+          height: 40,
+          borderRadius: 20,
           backgroundColor: C.sand,
           justifyContent: "center",
           alignItems: "center",
-          marginLeft: 6,
+          // 40pt + 2pt slop = 44pt targets, 8pt apart (were 34pt, 6pt apart: edit/delete mis-taps).
+          marginLeft: 8,
         }}
+        hitSlop={2}
       >
         <Edit3 size={16} color={C.mutedBrown} />
       </TouchableOpacity>
@@ -669,14 +671,16 @@ function ItemRow({ item, onEdit, onDelete }) {
         accessibilityLabel={t("common.delete")} accessibilityRole="button"
         onPress={onDelete}
         style={{
-          width: 34,
-          height: 34,
-          borderRadius: 17,
+          width: 40,
+          height: 40,
+          borderRadius: 20,
           backgroundColor: C.sand,
           justifyContent: "center",
           alignItems: "center",
-          marginLeft: 6,
+          // 40pt + 2pt slop = 44pt targets, 8pt apart (were 34pt, 6pt apart: edit/delete mis-taps).
+          marginLeft: 8,
         }}
+        hitSlop={2}
       >
         <Trash2 size={16} color={C.coral} />
       </TouchableOpacity>
