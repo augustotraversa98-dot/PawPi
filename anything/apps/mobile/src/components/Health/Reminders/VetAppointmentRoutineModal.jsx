@@ -62,6 +62,7 @@ import {
 import KeyboardSafeSheet from "@/components/KeyboardSafeSheet";
 import useFormBaseline from "@/hooks/useFormBaseline";
 import { friendlyErrorMessage } from "@/utils/appAlert";
+import { petT } from "@/utils/speciesCopy";
 
 const C = {
   cream: COLORS.cream,
@@ -1043,7 +1044,7 @@ export default function VetAppointmentRoutineModal({
                       lineHeight: 20,
                     }}
                   >
-                    {t("routinesUi.vetAppointment.addUpcomingVisitsSoPawpi")}
+                    {petT(t, currentPet?.species, "routinesUi.vetAppointment.addUpcomingVisitsSoPawpi")}
                   </Text>
                 </View>
               ) : (

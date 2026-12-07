@@ -26,7 +26,7 @@ import BirthdayOrAgeField from "@/components/Pets/BirthdayOrAgeField";
 import AdoptionDateField from "@/components/Pets/AdoptionDateField";
 import BreedPicker from "@/components/BreedPicker";
 import SpeciesPicker from "@/components/Pets/SpeciesPicker";
-import { breedListFor, DEFAULT_SPECIES, normalizeSpecies } from "@/constants/species";
+import { breedListFor, DEFAULT_SPECIES, normalizeSpecies, speciesEmoji } from "@/constants/species";
 import { speciesT } from "@/utils/speciesCopy";
 import { formatDisplayDate } from "@/utils/canonicalDateTime";
 import { formatPetAge, getDisplayAgeParts } from "@/utils/petAge";
@@ -1076,7 +1076,7 @@ const StepName = ({ formData, setFormData, onSubmit }) => {
         />
       </View>
       <StepHeader
-        icon="🐕"
+        icon={speciesEmoji(formData.species)}
         title={speciesT(t, formData.species, "onboarding.nameTitle")}
         subtitle={t("onboarding.nameSubtitle")}
       />
@@ -1639,7 +1639,7 @@ const StepReview = ({ formData, goToStep }) => {
                 alignItems: "center",
               }}
             >
-              <Text style={{ fontSize: 60 }}>🐕</Text>
+              <Text style={{ fontSize: 60 }}>{speciesEmoji(formData.species)}</Text>
             </View>
           )}
         </View>

@@ -25,7 +25,7 @@ import useUpload from "@/utils/useUpload";
 import DateField from "@/components/DateField";
 import BreedPicker from "@/components/BreedPicker";
 import SpeciesPicker from "@/components/Pets/SpeciesPicker";
-import { breedListFor, DEFAULT_SPECIES } from "@/constants/species";
+import { breedListFor, DEFAULT_SPECIES, speciesEmoji } from "@/constants/species";
 import KeyboardSafeSheet from "@/components/KeyboardSafeSheet";
 import { defaultWeightUnit } from "@/utils/weightUnit";
 import { parseWeight } from "@/utils/decimal";
@@ -320,7 +320,7 @@ export function AddDogModal({ visible, onClose }) {
               alignItems: "center",
             }}
           >
-            <Text style={{ fontSize: 60 }}>🐕</Text>
+            <Text style={{ fontSize: 60 }}>{speciesEmoji(form.species)}</Text>
           </View>
         )}
         <TouchableOpacity

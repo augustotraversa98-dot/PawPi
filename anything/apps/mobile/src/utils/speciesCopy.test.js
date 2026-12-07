@@ -1,5 +1,6 @@
 // Species copy resolves in each pet's own words, in English and Spanish, with the dog copy unchanged.
-import { speciesT, speciesName } from "./speciesCopy";
+import { speciesT, speciesName, petT } from "./speciesCopy";
+import { speciesEmoji } from "@/constants/species";
 
 const mockT = (lang) => require("@/i18n/testMock").makeReactI18nextMock(lang).useTranslation().t;
 
@@ -35,4 +36,24 @@ describe("speciesT", () => {
     expect(speciesName(mockT("es"), "cat")).toBe("Gato");
     expect(speciesName(mockT("es"), "whatever")).toBe("Otro");
   });
+});
+
+describe("petT: lines that name the pet's kind", () => {
+  test.each([
+    ["en", "dog", "What did your dog eat?"],
+    ["en", "cat", "What did your cat eat?"],
+    ["en", "small_mammal", "What did your pet eat?"],
+    ["en", undefined, "What did your pet eat?"],
+    ["es", "cat", "¿Qué comió tu gato?"],
+    ["es", "bird", "¿Qué comió tu ave?"],
+    ["es", "other", "¿Qué comió tu mascota?"],
+  ])("%s / %s", (lang, species, text) => {
+    expect(petT(mockT(lang), species, "trackers.foodWater.quickPrompt")).toBe(text);
+  });
+});
+
+test("speciesEmoji: the pet's own emoji, none for other", () => {
+  expect(speciesEmoji("dog")).toBe("🐶");
+  expect(speciesEmoji("cat")).toBe("🐱");
+  expect(speciesEmoji("other")).toBe("");
 });

@@ -33,6 +33,7 @@ import KeyboardAwareScrollView from "@/components/KeyboardAwareScrollView";
 import { goBackOr } from "@/utils/navigationBack";
 import { confirmDiscard } from "@/hooks/useRouteDiscardGuard";
 import { rewardLine } from "@/utils/rewardText";
+import { speciesEmoji } from "@/constants/species";
 
 const C = {
   cream: COLORS.cream,
@@ -197,7 +198,7 @@ export default function LostFoundScreen() {
               <MyActiveReport report={myActive} onResolve={() => confirmResolve(myActive)} resolving={resolve.isPending} />
             ) : (
               <View style={{ alignItems: "center", padding: 20 }}>
-                <Text style={{ fontSize: 40 }}>🐕</Text>
+                {speciesEmoji(currentPet?.species) ? <Text style={{ fontSize: 40 }}>{speciesEmoji(currentPet?.species)}</Text> : null}
                 <Text style={{ fontSize: 16, fontWeight: "800", color: C.warmBrown, marginTop: 12 }}>
                   {t("lostFound.petIsSafe", { name: currentPet?.name || t("lostFound.yourPet") })}
                 </Text>

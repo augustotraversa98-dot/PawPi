@@ -15,3 +15,15 @@ export function speciesT(t, rawSpecies, key, opts) {
 export function speciesName(t, rawSpecies) {
   return t(`species.names.${normalizeSpecies(rawSpecies)}`);
 }
+
+/** The pet's kind as a plain noun for "your {{kind}}" lines: "dog" / "cat" / "bird" (EN), "perro" / "gato" / "ave" (ES).
+ *  Small mammals, "other" and an unknown pet read "pet" / "mascota". */
+export function speciesNoun(t, rawSpecies) {
+  if (rawSpecies == null || rawSpecies === "") return t("species.nouns.other");
+  return t(`species.nouns.${normalizeSpecies(rawSpecies)}`);
+}
+
+/** t() for a line that names the pet's kind with {{kind}} ("What did your {{kind}} eat?"). */
+export function petT(t, rawSpecies, key, opts) {
+  return t(key, { kind: speciesNoun(t, rawSpecies), ...(opts || {}) });
+}

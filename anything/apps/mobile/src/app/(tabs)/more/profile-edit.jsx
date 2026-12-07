@@ -25,7 +25,7 @@ import { ageFormFromPet, estimateToSave, hasInvalidAge, petKeepsEstimates } from
 import { decimalToInput, parseWeight } from "@/utils/decimal";
 import BreedPicker from "@/components/BreedPicker";
 import SpeciesPicker from "@/components/Pets/SpeciesPicker";
-import { breedListFor, DEFAULT_SPECIES, normalizeSpecies } from "@/constants/species";
+import { breedListFor, DEFAULT_SPECIES, normalizeSpecies, speciesEmoji } from "@/constants/species";
 import { canonicalizeDateValue } from "@/utils/canonicalDateTime";
 import {
   COLORS,
@@ -430,7 +430,7 @@ export default function ProfileEditScreen() {
                   alignItems: "center",
                 }}
               >
-                <Text style={{ fontSize: 60 }}>🐕</Text>
+                <Text style={{ fontSize: 60 }}>{speciesEmoji(formData.species)}</Text>
               </View>
             )}
             <PressableScale

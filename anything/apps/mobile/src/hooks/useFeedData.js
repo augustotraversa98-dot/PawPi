@@ -53,6 +53,7 @@ export function useFeedData() {
 
   const petId = promptPet?.id;
   const petName = promptPet?.name || "your pet";
+  const petSpecies = promptPet?.species ?? null;
 
   // Fetch posts from database
   const {
@@ -332,6 +333,7 @@ export function useFeedData() {
     ownedPetIds, // Set<string> of every pet id the user owns (delete/edit gating)
     householdPetIds, // Set<string> of every dog the user owns OR is an active family/caregiver on (never locked)
     petName,
+    petSpecies, // the prompt pet's species: its emoji and words in the prompt and composer
     hasPostedToday, // per active pet (DailyPromptCard prompt)
     feedUnlocked, // per owner (feed lock)
     todayPostId,

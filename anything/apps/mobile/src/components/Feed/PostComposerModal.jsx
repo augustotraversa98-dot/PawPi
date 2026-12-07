@@ -27,6 +27,7 @@ import {
 import { PawMark, PressableScale } from "@/components/ui";
 import KeyboardAwareScrollView from "@/components/KeyboardAwareScrollView";
 import { alertPermissionRefused } from "@/utils/permissionAlert";
+import { speciesEmoji } from "@/constants/species";
 
 // Celebratory treatment for the daily "lucky" user. Shown above the capture
 // buttons ONLY when the server says they're eligible today. Pure presentation —
@@ -75,6 +76,7 @@ export const MAX_CAPTION_LENGTH = 2000;
 export const PostComposerModal = memo(function PostComposerModal({
   visible,
   petName,
+  petSpecies,
   onClose,
   onPost,
   // ── Reuse controls (default = the pet daily-moment behavior, unchanged) ──
@@ -145,7 +147,7 @@ export const PostComposerModal = memo(function PostComposerModal({
       c.captionLabel ?? i18nT("postComposer.captionLabel", { petName }),
     captionPlaceholder:
       c.captionPlaceholder ??
-      i18nT("postComposer.captionPlaceholder", { petName }),
+      i18nT("postComposer.captionPlaceholder", { petName, emoji: speciesEmoji(petSpecies) }).trim(),
     submit: c.submit ?? i18nT("postComposer.submit"),
   };
 

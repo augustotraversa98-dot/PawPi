@@ -38,6 +38,7 @@ export default function FeedScreen() {
     ownedPetIds,
     householdPetIds,
     petName,
+    petSpecies,
     hasPostedToday,
     feedUnlocked,
     todayPostId,
@@ -347,6 +348,7 @@ export default function FeedScreen() {
               <GettingStartedCard onSharePost={openComposer} />
               <DailyPromptCard
                 petName={petName}
+                petSpecies={petSpecies}
                 hasPostedToday={hasPostedToday}
                 todayPostId={todayPostId}
                 onPostPress={openComposer}
@@ -405,6 +407,7 @@ export default function FeedScreen() {
       <PostComposerModal
         visible={composerVisible}
         petName={petName}
+        petSpecies={petSpecies}
         onClose={() => setComposerVisible(false)}
         onPost={handlePost}
       />

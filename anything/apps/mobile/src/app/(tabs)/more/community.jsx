@@ -168,7 +168,7 @@ export default function CommunityScreen() {
             </PressableScale>
             <View style={{ flex: 1 }}>
               <Text style={[TYPE.title, { color: COLORS.warmBrown }]}>
-                {t("community.title")} 🐕
+                {t("community.title")}
               </Text>
               <Text style={[TYPE.subhead, { color: COLORS.mutedBrown, fontWeight: "500", marginTop: 2 }]}>
                 {t("community.subtitle")}

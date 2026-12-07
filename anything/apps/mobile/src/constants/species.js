@@ -189,3 +189,11 @@ export const SPECIES_EMOJI = Object.freeze({
   fish: "🐠",
   other: "✨",
 });
+
+// The emoji that stands for this pet in titles, avatars and empty states. Only a real animal emoji: "other" (and
+// anything unknown) gets none, so the screen shows no emoji rather than a wrong one. The ✨ above is only for the
+// "Other" tile in the species picker.
+export function speciesEmoji(species) {
+  const key = normalizeSpecies(species);
+  return key === "other" ? "" : SPECIES_EMOJI[key] || "";
+}

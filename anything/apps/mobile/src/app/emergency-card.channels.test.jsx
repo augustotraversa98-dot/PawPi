@@ -100,7 +100,7 @@ test.each([
   expect(!!api.queryByTestId("contact-phone-value")).toBe(phoneField);
   expect(!!api.queryByTestId("contact-email-value")).toBe(emailField);
   expect(!!api.queryByTestId("toggle-contact-message")).toBe(messageSwitch);
-  expect(api.getByText(es[hint])).toBeTruthy();
+  expect(api.getByText(es[hint].replaceAll("{{kind}}", "perro"))).toBeTruthy();
 });
 
 test("the message switch shows the saved choice and saves it", () => {
