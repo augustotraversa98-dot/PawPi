@@ -80,6 +80,11 @@ export const ACCOUNT_COPY = {
         WeakPassword: "That password is too weak. Use at least 8 characters and mix letters, numbers, and symbols.",
       },
     },
+    logout: {
+      title: "Sign Out",
+      question: "Are you sure you want to sign out?",
+      button: "Sign Out",
+    },
     forgot: {
       title: "Forgot Password?",
       subtitle: "Enter your email to receive reset instructions",
@@ -185,6 +190,11 @@ export const ACCOUNT_COPY = {
         OAuthCreateAccount: "No pudimos crear la cuenta. Probá de nuevo.",
         WeakPassword: "Esa contraseña es muy débil. Usá al menos 8 caracteres y combiná letras, números y símbolos.",
       },
+    },
+    logout: {
+      title: "Cerrar sesión",
+      question: "¿Seguro que querés cerrar sesión?",
+      button: "Cerrar sesión",
     },
     forgot: {
       title: "¿Olvidaste tu contraseña?",

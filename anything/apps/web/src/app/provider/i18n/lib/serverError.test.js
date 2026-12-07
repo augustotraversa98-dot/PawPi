@@ -46,7 +46,13 @@ describe("serverErrorMessage", () => {
     );
   });
 
-  it("shows a message nobody listed as sent", () => {
-    expect(serverErrorMessage(new Error("Something specific"), "es", FALLBACK)).toBe("Something specific");
+  it("never shows an unlisted (English) server message to a Spanish reader", () => {
+    expect(serverErrorMessage(new Error("Something specific"), "es", FALLBACK)).toBe(FALLBACK);
+    expect(serverErrorMessage(new Error("Something specific"), "en", FALLBACK)).toBe("Something specific");
+  });
+
+  it("translates the clinical-record messages", () => {
+    expect(serverErrorMessage(new Error("Notes cannot be edited yet"), "es", FALLBACK)).toBe(serverErrors.es.noteEditUnavailable);
+    expect(serverErrorMessage(new Error("Invitation not found"), "es", FALLBACK)).toBe(serverErrors.es.invitationNotFound);
   });
 });

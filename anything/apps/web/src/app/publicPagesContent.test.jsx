@@ -226,7 +226,9 @@ describe("server-rendered head", () => {
   it("stays out of the rest of the web app", () => {
     expect(html("/provider")).toBe("");
     expect(html("/account/signin")).toBe("");
-    expect(documentLang("/account/logout", "")).toBe("en");
+    expect(documentLang("/admin/moderation", "")).toBe("en");
+    // Sign-out follows the viewer too (it is linked from Spanish pages such as the vet invite).
+    expect(documentLang("/account/logout", "")).toBe("es-AR");
     // The sign-in pages carry no public head, but they do speak the viewer's language (Spanish unless asked).
     expect(documentLang("/account/signin", "")).toBe("es-AR");
   });
