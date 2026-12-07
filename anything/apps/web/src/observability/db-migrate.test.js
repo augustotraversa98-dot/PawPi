@@ -21,7 +21,7 @@ describe('selectMigrations', () => {
       'supabase/verify_0178.sql': '',
       'supabase/migrations/TEMPLATE.sql': '',
     };
-    const r = selectMigrations(['supabase/migrations/0178_b.sql', 'supabase/migrations/TEMPLATE.sql', 'docs/x.md', 'supabase/migrations/0177_a.sql'], fakeFs(files));
+    const r = selectMigrations(['supabase/migrations/0178_b.sql', 'supabase/migrations/TEMPLATE.sql', 'notes.txt', 'supabase/migrations/0177_a.sql'], fakeFs(files));
     expect(r.ok).toBe(true);
     expect(r.migrations.map((m) => [m.number, m.concurrently])).toEqual([['0177', false], ['0178', true]]);
   });
