@@ -1346,6 +1346,8 @@
     "care_share_offeredFallback": "A pet owner invited your business to see a dog's vet record.",
     "care_share_acceptedTitle": "Your invitation was accepted",
     "care_share_acceptedFallback": "A vet accepted your invitation to see the record.",
+    "care_plan_sentTitle": "A treatment to review",
+    "care_plan_sentFallback": "Your vet sent a treatment. Review it to turn on the reminders.",
     "care_share_declinedTitle": "Your invitation was declined",
     "care_share_declinedFallback": "A vet declined your invitation. Nothing was shared."
   },
@@ -2720,6 +2722,8 @@
     "biz_bookingMessage": "A client requested a booking",
     "biz_booking_change": "Booking changed",
     "biz_booking_changeMessage": "A client cancelled or rescheduled",
+    "care_plan_answered": "Treatment answered",
+    "care_plan_answeredMessage": "A client answered a treatment your team sent",
     "biz_order": "New order",
     "biz_orderMessage": "You received a new order",
     "biz_message": "New message",
@@ -7087,5 +7091,40 @@
         "vet": "Vet appointment"
       }
     }
+  }
+,
+  "carePlans": {
+    "sentTitle": "{{vet}} sent a treatment for {{name}}",
+    "yourVet": "Your vet",
+    "yourDog": "your dog",
+    "scheduleDays_one": "{{times}} · for {{count}} day",
+    "scheduleDays_other": "{{times}} · for {{count}} days",
+    "scheduleOngoing": "{{times}} · no end date",
+    "sentBy": "Sent by {{name}}",
+    "firstDoseAt": "First dose at (the rest move with it)",
+    "nothingUntilAccept": "Nothing reminds you until you accept. Later you can pause or delete it in Reminders.",
+    "accept": "Accept",
+    "changeTimes": "Change times",
+    "decline": "Decline",
+    "accepted": "Added to {{name}}'s reminders",
+    "acceptedSilent": "Added to your reminders, but notifications are off on this phone",
+    "declined": "Declined. Your vet will see it.",
+    "declineTitle": "Decline this treatment?",
+    "declineBody": "Your vet will see your answer.",
+    "reason": {
+      "already_giving": "I already give it",
+      "wrong_pet": "It's for another dog",
+      "other": "Other reason"
+    },
+    "refusedTitle": "Couldn't answer",
+    "refused": {
+      "expired": "This treatment expired. Ask your vet to send it again.",
+      "access_ended": "This vet no longer has access to the record, so the treatment was withdrawn.",
+      "not_waiting": "Someone already answered this treatment.",
+      "failed": "Something went wrong. Please try again."
+    },
+    "offTitle": "Reminders are off on this phone",
+    "offBody": "The treatment won't ring until you turn on notifications: {{items}}.",
+    "turnOn": "Turn on"
   }
 }
