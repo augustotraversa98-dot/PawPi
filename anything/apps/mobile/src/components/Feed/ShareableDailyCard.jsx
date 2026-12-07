@@ -16,7 +16,7 @@ const ShareableDailyCard = forwardRef(function ShareableDailyCard(
   ref,
 ) {
   const { t } = useTranslation();
-  const name = petName || translate("leftoverUi.myPup", "My pup");
+  const name = petName || translate("leftoverUi.myPup", "My pet");
   // The card is "ready" to capture only once the hero image has decoded. When
   // there's no photo, it's ready as soon as it lays out (nothing to wait for).
   return (

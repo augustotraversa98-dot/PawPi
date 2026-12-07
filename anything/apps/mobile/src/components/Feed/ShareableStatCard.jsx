@@ -18,7 +18,7 @@ const ShareableStatCard = forwardRef(function ShareableStatCard(
   ref,
 ) {
   const { t } = useTranslation();
-  const name = pet?.name || translate("leftoverUi.myPup", "My pup");
+  const name = pet?.name || translate("leftoverUi.myPup", "My pet");
   const avatar = pet?.avatar_url || null;
   const handleLabel = petHandleLabel(pet?.handle);
   const link = petShareUrl(pet?.handle);

@@ -52,7 +52,7 @@ export function useFeedData() {
   const canPostMoment = !currentPet || !!postingPet;
 
   const petId = promptPet?.id;
-  const petName = promptPet?.name || "your pup";
+  const petName = promptPet?.name || "your pet";
 
   // Fetch posts from database
   const {

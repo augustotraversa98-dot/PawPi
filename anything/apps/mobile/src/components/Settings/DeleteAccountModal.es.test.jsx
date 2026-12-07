@@ -15,10 +15,10 @@ it("member: ES body, switch label and the off hint", () => {
     <DeleteAccountModal visible isMember sharedDogNames={[]} onCancel={noop} onConfirm={noop} />,
   );
   expect(getByText("¿Eliminar cuenta?")).toBeTruthy();
-  expect(getByText("Esto elimina para siempre tu cuenta, tus perros y sus registros. No se puede deshacer.")).toBeTruthy();
-  expect(getByText("Borrar también mis publicaciones sobre perros compartidos conmigo")).toBeTruthy();
+  expect(getByText("Esto elimina para siempre tu cuenta, tus mascotas y sus registros. No se puede deshacer.")).toBeTruthy();
+  expect(getByText("Borrar también mis publicaciones sobre mascotas compartidas conmigo")).toBeTruthy();
   expect(
-    getByText('Quedan como "Ex integrante". Los registros de cuidado y las notas veterinarias siempre quedan con el perro.'),
+    getByText('Quedan como "Ex integrante". Los registros de cuidado y las notas veterinarias siempre quedan con la mascota.'),
   ).toBeTruthy();
   expect(getByText("Eliminar cuenta")).toBeTruthy();
   expect(getByTestId("delete-contributions-switch").props.value).toBe(false);

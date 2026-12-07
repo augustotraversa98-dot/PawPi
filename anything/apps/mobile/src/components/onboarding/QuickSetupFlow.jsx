@@ -41,7 +41,7 @@ import {
   saveOnboardingFocus,
 } from "@/utils/onboardingQuickSetup";
 
-const FOCUS_ICONS = { health: "📋", tracking: "⏰", social: "🐕", training: "🎾" };
+const FOCUS_ICONS = { health: "📋", tracking: "⏰", social: "📸", training: "🎾" };
 const TRACKING_CATEGORIES = ["vet", "checks", "vaccines", "walks", "food"];
 const TRACKING_ICONS = { vet: "🩺", checks: "✅", vaccines: "💉", walks: "🚶", food: "🍽️" };
 
@@ -231,7 +231,7 @@ export function StepFocus({ dogName, onContinue, onSkip, species }) {
       }
     >
       <Title subtitle={t("onboardingSetup.focus.subtitle", { name: dogName })}>{t("onboardingSetup.focus.title")}</Title>
-      {FOCUS_OPTIONS.map((key) => {
+      {FOCUS_OPTIONS.filter((key) => key !== "training" || speciesCan(species, "training")).map((key) => {
         const on = selected.includes(key);
         return (
           <TouchableOpacity

@@ -39,21 +39,21 @@ const C = {
 // Default meal configuration
 const defaultMeal = {
   breakfast: {
-    foodName: "Regular dog food",
+    foodName: "Regular food",
     amount: "1 cup",
     appetite: "normal",
     finishedMeal: "yes",
     vomiting: false,
   },
   lunch: {
-    foodName: "Regular dog food",
+    foodName: "Regular food",
     amount: "0.5 cup",
     appetite: "normal",
     finishedMeal: "yes",
     vomiting: false,
   },
   dinner: {
-    foodName: "Regular dog food",
+    foodName: "Regular food",
     amount: "1 cup",
     appetite: "normal",
     finishedMeal: "yes",

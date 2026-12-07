@@ -654,7 +654,7 @@ async function doEnsureDailyReturnReminder(body) {
 
     const resolvedBody =
       body ||
-      gt("generatedUi.dailyReturnBody", "Your pup would love to see you today 🐾");
+      gt("generatedUi.dailyReturnBody", "Your pet would love to see you today 🐾");
 
     const existing = await AsyncStorage.getItem(DAILY_RETURN_KEY);
     if (existing === DAILY_RETURN_IDENTIFIER) {

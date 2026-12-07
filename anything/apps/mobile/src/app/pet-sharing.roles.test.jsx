@@ -50,7 +50,7 @@ const sharedPet = (role) => ({
 const T = {
   en: {
     ownerOnlyTitle: "Only the owner manages sharing",
-    noPetTitle: "Add your dog first",
+    noPetTitle: "Add your pet first",
     familyBadge: "Family",
     caregiverBadge: "Caregiver",
     sharedBySam: "Shared by Sam",
@@ -64,7 +64,7 @@ const T = {
   },
   es: {
     ownerOnlyTitle: "Solo el dueño administra quién tiene acceso",
-    noPetTitle: "Primero sumá a tu perro",
+    noPetTitle: "Primero sumá a tu mascota",
     familyBadge: "Familia",
     caregiverBadge: "Cuidador",
     sharedBySam: "Compartido por Sam",
@@ -130,7 +130,7 @@ describe.each(["en", "es"])("Family & caregivers screen (%s)", (lang) => {
   test.each([
     ["family", "familyBadge"],
     ["caregiver", "caregiverBadge"],
-  ])("%s on a SHARED dog: no invite / revoke controls, who the owner is, their own role, a way to the household — and NEVER 'Add your dog first'", (role, badgeKey) => {
+  ])("%s on a SHARED dog: no invite / revoke controls, who the owner is, their own role, a way to the household — and NEVER 'Add your pet first'", (role, badgeKey) => {
     mockCurrentPet = { data: sharedPet(role), isLoading: false };
     const { getByTestId, queryByTestId, getByText, queryByText } = render(<PetSharingScreen />);
     expect(getByTestId("pet-sharing-owner-only")).toBeTruthy();
@@ -199,7 +199,7 @@ describe.each(["en", "es"])("Family & caregivers screen (%s)", (lang) => {
     expect(queryByTestId("leave-21")).toBeNull();
   });
 
-  test("a person with NO dog at all: the plain no-dog state (this is the ONLY place 'Add your dog first' appears), no redirect", () => {
+  test("a person with NO dog at all: the plain no-dog state (this is the ONLY place 'Add your pet first' appears), no redirect", () => {
     mockCurrentPet = { data: null, isLoading: false };
     const { getByTestId, getByText } = render(<PetSharingScreen />);
     expect(getByTestId("pet-sharing-no-pet")).toBeTruthy();
