@@ -566,6 +566,16 @@ maybe('preflight.sh: kill switch, dedupe, labels', () => {
     expect(creates(r.calls, /\/labels$/).map((c) => c.fields.name)).toEqual(['autofix', 'needs-human', 'autofix-revert']);
   });
 
+  it('a large open-PR list (bodies over the argument-size limit) does not break preflight (2026-12-07 regression)', () => {
+    const body = 'x'.repeat(40000);
+    const open = Array.from({ length: 100 }, (_, i) => ({ number: 1000 + i, body, labels: [{ name: 'docs' }], head: { ref: `feat/x-${i}` } }));
+    open.push({ number: 7, body, labels: [{ name: 'autofix' }], head: { ref: 'autofix/ManualTest-77' } });
+    const w = world({ rules: [R(`^GET repos/${REPO}/pulls\\?state=open`, open), R(`^POST repos/${REPO}/labels$`, {})] });
+    const r = w.runScript('preflight.sh', { PAYLOAD: 'null', IN_NAME: 'ManualTest', AUTOFIX_ENABLED: '' });
+    expect(r.code).toBe(0);
+    expect(r.outputs).toMatchObject({ run: 'false', duplicate: '7' });
+  });
+
   it('manual runs never auto-merge unless allow_merge=true; relay dispatches may; issue-only alerts are flagged', () => {
     expect(pre({}).outputs.allow_merge).toBe('false');
     expect(pre({ IN_ALLOW: 'true' }).outputs.allow_merge).toBe('true');
