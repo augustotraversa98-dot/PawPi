@@ -58,7 +58,7 @@ Synthetic checks        ─┘                            ─┘                
 |---|---|---|---|---|
 | L1 | Incident autofix | On P1 alert | One alert, one minimal fix (users are hurt) | **Live** |
 | L2 | Health sweep | Every 6 h | **Only user-hurting breakage**: main red, failed deploy, P1-level error spike. Minor findings go to the weekly report, not to fix PRs or issues | **Live**; narrowed on 2026-12-07 |
-| L3 | **Nightly enhancement run** | Daily 03:00 (Tats's time), one lane per day | Enhancements only, at most 1 PR per night | **Proposed** (needs Tats's yes: it uses plan usage) |
+| L3 | **Nightly enhancement run** | Daily 03:00 (Tats's time), one lane per day | Enhancements only, at most 1 PR per night | **Live** from 2026-12-08, all lanes (Tats chose this), Mon to Fri at 02:34 Buenos Aires time |
 | L4 | Weekly report | Mondays | What merged, what was reverted, open `needs-human`, trend of the digest numbers | Proposed, folded into L3's Monday run |
 
 **L3 enhancement lanes (rotating so each night is small and reviewable; never "fix the backlog"):**
@@ -145,6 +145,5 @@ giving an agent a database URL (no human gate at all).
 1. **Now (this PR):** the read-only digest, the approval-gated migration workflow and this plan.
 2. **Tats (about 10 minutes, steps in the PR):** Viewer token; `production-db` environment + secret; branch ruleset; security toggles.
 3. **Next PR (Tats reviews, because it touches the autofix workflow):** the autofix investigation receives the digest as data.
-4. **Then:** the health sweep reads the digest every run; the nightly enhancement run starts with the Tuesday (speed) and
-   Thursday (design) lanes only, for two weeks; then all lanes.
+4. **Then:** the health sweep reads the digest every run. The nightly enhancement run is live with all lanes (Tats chose this on 2026-12-07).
 5. **After a month:** review the merged and reverted counts. Widen tier A only if no auto-merge was reverted.
