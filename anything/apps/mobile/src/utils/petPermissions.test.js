@@ -36,6 +36,7 @@ const MATRIX = {
   smartEntry: [true, true, false],
   viewVetRecord: [true, true, false],
   addVetRecord: [true, true, false],
+  editVetRecord: [true, true, false],
   postMoment: [true, true, false],
   useMedia: [true, true, false],
   deleteVetRecord: [true, false, false],

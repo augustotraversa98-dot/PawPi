@@ -75,7 +75,7 @@ beforeEach(() => {
 });
 
 const openTab = (s, key) => {
-  fireEvent.press(s.getByText(/Medical history|Historial médico/));
+  void s /* the Medical history group is open from the start */;
   fireEvent.press(s.getByTestId(`history-tab-${key}`));
 };
 
