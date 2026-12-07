@@ -7,13 +7,21 @@ import {
 import { resolveUserId } from "@/app/api/utils/currentUser";
 import { withRequestContext, withSavepoint } from "@/app/api/utils/requestContext";
 import { normalizeEntryInput } from "@/app/api/utils/calendarEntries";
-import { emailClientAboutEntry, isMissingEntriesTable, unavailableResponse } from "@/app/api/utils/calendarEntriesServer";
+import {
+  bookForPawpiClient,
+  emailClientAboutEntry,
+  isMissingEntriesTable,
+  unavailableResponse,
+} from "@/app/api/utils/calendarEntriesServer";
 
 // Business calendar — what the business adds BY HAND (migration 0174, provider_calendar_entries):
 //   GET  ?from=&to=           any active staff: the provider's live entries overlapping [from, to)
 //   GET  ?view=clients&q=     any active staff: past clients/pets to pre-fill a new appointment
 //                             (from this provider's own entries + its PawPi bookings; names only)
-//   POST                      any active staff: add an appointment or a block
+//   POST                      any active staff: add an appointment or a block. An appointment whose
+//                             client email + pet name match ONE pet of a PawPi account (0175) is
+//                             booked onto that pet as a confirmed PawPi booking instead ({ booking,
+//                             linked: true }), so it shows in the owner's app and they are notified.
 //
 // OPERATIONAL like booking management: front desk adds and moves things, so ALL_PROVIDER_ROLES.
 // RLS (0174) scopes every row to active staff of its provider; every query here ALSO filters by
@@ -158,6 +166,22 @@ async function POST(request, { params }) {
         return Response.json({ error: "service_invalid", code: "service_invalid" }, { status: 400 });
       }
       serviceName = s[0].name ?? null;
+    }
+
+    // The client is on PawPi (their email + this pet): book it straight into their app.
+    const booking = await bookForPawpiClient({ providerId, userId, entry, serviceName });
+    if (booking) {
+      let emailed = null;
+      if (body.notify_client === true) {
+        emailed = await emailClientAboutEntry({
+          providerId,
+          entry: { ...entry, starts_at: booking.start_at ?? entry.starts_at, ends_at: booking.end_at ?? entry.ends_at },
+          serviceName,
+          event: "created",
+          lang: body.lang,
+        });
+      }
+      return Response.json({ booking, linked: true, emailed }, { status: 201 });
     }
 
     let created;
