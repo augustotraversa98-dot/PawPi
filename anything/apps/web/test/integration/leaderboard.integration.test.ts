@@ -116,9 +116,10 @@ describe("E8 — promotion / relegation", () => {
   it("reports a promotion vs last week's tier", async () => {
     await befriend(A, B);
     await befriend(A, C);
-    // Last week A finished in bronze.
+    // Last week A finished in bronze. "Last week" in the owner's timezone (the route's default, America/Buenos_Aires):
+    // a UTC week is a different week between Monday 00:00 and 03:00 UTC.
     await raw`insert into pet_leaderboard_weeks (pet_id, owner_user_id, flavor, week_start, xp, rank, tier)
-              values (${A.petId}, ${A.profileId}, 'friends', (date_trunc('week', now()) - interval '7 days')::date, 5, 3, 'bronze')`;
+              values (${A.petId}, ${A.profileId}, 'friends', (date_trunc('week', now() AT TIME ZONE 'America/Buenos_Aires') - interval '7 days')::date, 5, 3, 'bronze')`;
     // This week A tops the friends cohort (rank 1 → gold).
     await raw`insert into health_walk_logs (pet_id, owner_user_id, start_time) values (${A.petId}, ${A.profileId}, now())`;
 
