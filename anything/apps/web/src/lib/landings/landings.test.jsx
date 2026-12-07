@@ -1,0 +1,171 @@
+import { describe, it, expect, vi } from "vitest";
+import { existsSync, readFileSync } from "node:fs";
+import { resolve } from "node:path";
+import { fireEvent, render, screen, within } from "@testing-library/react";
+import { MemoryRouter } from "react-router";
+import { renderToStaticMarkup } from "react-dom/server";
+
+vi.mock("@/utils/useUser", () => ({ default: () => ({ user: null, loading: false }) }));
+
+import LandingPage from "@/components/landing/LandingPage";
+import PublicHead from "@/components/brand/PublicHead";
+import { HOME_IMAGES } from "@/lib/home/copy";
+import { documentLang, isPublicPath } from "@/lib/home/meta";
+import { buildLandingHead } from "@/lib/landings/meta";
+import { LANDING_PAGES, landingByPath, landingBySlug } from "@/lib/landings/pages";
+import { buildLlmsTxt, buildSitemap } from "@/lib/landings/seoFiles";
+
+const root = resolve(__dirname, "../../..");
+const SITE = "https://www.pawpi.info";
+const LANGS = ["es", "en"];
+const FIELDS = ["menu", "title", "description", "eyebrow", "h1", "intro", "what", "steps", "bullets", "faq"];
+
+function renderAt(slug, url) {
+  return render(
+    <MemoryRouter initialEntries={[url]}>
+      <LandingPage slug={slug} />
+    </MemoryRouter>,
+  );
+}
+
+describe("landing page list", () => {
+  it("has unique slugs and paths, and a route file for each page", () => {
+    expect(new Set(LANDING_PAGES.map((p) => p.slug)).size).toBe(LANDING_PAGES.length);
+    expect(new Set(LANDING_PAGES.map((p) => p.path)).size).toBe(LANDING_PAGES.length);
+    for (const page of LANDING_PAGES) {
+      expect(page.path).toBe(`/${page.slug}`);
+      const file = resolve(root, `src/app${page.path}/page.jsx`);
+      expect(existsSync(file)).toBe(true);
+      expect(readFileSync(file, "utf8")).toContain(`slug="${page.slug}"`);
+    }
+  });
+
+  it.each(LANDING_PAGES.map((p) => [p.slug, p]))("%s: complete in both languages", (_, page) => {
+    for (const lang of LANGS) {
+      for (const field of FIELDS) expect(page[lang][field], `${lang}.${field}`).toBeTruthy();
+      expect(page[lang].steps.length).toBe(page[lang === "es" ? "en" : "es"].steps.length);
+      expect(page[lang].faq.length).toBeGreaterThanOrEqual(2);
+      expect(page[lang].description.length).toBeLessThanOrEqual(200);
+    }
+    expect(page.es.title).not.toBe(page.en.title);
+    for (const slug of page.related) expect(landingBySlug(slug), slug).not.toBeNull();
+    if (page.image) expect(HOME_IMAGES[page.image]).toBeTruthy();
+  });
+
+  it("finds a page by path however it is slashed or cased", () => {
+    expect(landingByPath("/salud/")).toBe(landingBySlug("salud"));
+    expect(landingByPath("/Negocios/Veterinarias")).toBe(landingBySlug("negocios/veterinarias"));
+    expect(landingByPath("/nope")).toBeNull();
+  });
+
+  it("titles are unique across the site", () => {
+    const titles = LANDING_PAGES.flatMap((p) => [p.es.title, p.en.title]);
+    expect(new Set(titles).size).toBe(titles.length);
+  });
+});
+
+describe("landing page <head> (server-rendered)", () => {
+  it.each(LANDING_PAGES.map((p) => p.path))("%s: public, Spanish by default, full head", (path) => {
+    expect(isPublicPath(path)).toBe(true);
+    expect(documentLang(path, "")).toBe("es-AR");
+    expect(documentLang(path, "?lang=en")).toBe("en");
+
+    const html = renderToStaticMarkup(<PublicHead pathname={path} search="?lang=en" />);
+    const page = landingByPath(path);
+    expect(html).toContain(`<title>${page.en.title.replace(/&/g, "&amp;").replace(/'/g, "&#x27;")}</title>`);
+    expect(html).toContain(`<link rel="canonical" href="${SITE}${path}?lang=en"/>`);
+    expect(html).toContain(`hrefLang="es-AR" href="${SITE}${path}"`);
+    expect(html).toContain(`hrefLang="en" href="${SITE}${path}?lang=en"`);
+    expect(html).toContain('type="application/ld+json"');
+  });
+
+  it("JSON-LD carries the page's own FAQ and breadcrumb", () => {
+    const head = buildLandingHead("/negocios/veterinarias", "");
+    const graph = JSON.parse(head.jsonLd)["@graph"];
+    const faq = graph.find((n) => n["@type"] === "FAQPage");
+    expect(faq.mainEntity.map((q) => q.name)).toEqual(
+      landingBySlug("negocios/veterinarias").es.faq.map((f) => f.q),
+    );
+    const crumbs = graph.find((n) => n["@type"] === "BreadcrumbList").itemListElement;
+    expect(crumbs.map((c) => c.item)).toEqual([
+      `${SITE}/`,
+      `${SITE}/negocios`,
+      `${SITE}/negocios/veterinarias`,
+    ]);
+    expect(head.jsonLd).not.toMatch(/aggregateRating|review|ratingValue/i);
+  });
+});
+
+describe.each(LANGS)("landing pages render (%s)", (lang) => {
+  const search = lang === "en" ? "?lang=en" : "";
+
+  it.each(LANDING_PAGES.map((p) => [p.slug, p]))("%s", (slug, page) => {
+    renderAt(slug, `${page.path}${search}`);
+    const t = page[lang];
+    expect(screen.getByRole("heading", { level: 1 }).textContent).toBe(t.h1);
+    for (const { q, a } of t.faq) {
+      expect(screen.getByRole("heading", { name: q })).toBeInTheDocument();
+      expect(screen.getByText(a)).toBeInTheDocument();
+    }
+    for (const step of t.steps) expect(screen.getByRole("heading", { name: step.title })).toBeInTheDocument();
+    // Business pages lead with the account, owner pages with the App Store.
+    const main = within(screen.getByRole("main"));
+    if (page.group === "business") {
+      expect(main.getAllByRole("link", { name: lang === "en" ? "Create a business account" : "Creá tu cuenta de negocio" })[0])
+        .toHaveAttribute("href", `/account/signup${search}`);
+    } else {
+      expect(main.getAllByRole("link", { name: lang === "en" ? "Download on the App Store" : "Descárgalo en el App Store" }).length)
+        .toBeGreaterThan(0);
+    }
+    // Every landing page is linked from the footer, in the page's language.
+    const footer = within(screen.getByRole("contentinfo"));
+    for (const other of LANDING_PAGES) {
+      expect(footer.getByRole("link", { name: other[lang].menu })).toHaveAttribute("href", `${other.path}${search}`);
+    }
+  });
+});
+
+describe("site menu", () => {
+  it("opens from the header, lists every landing page, and closes with Escape", () => {
+    renderAt("salud", "/salud?lang=en");
+    const header = within(screen.getByRole("banner"));
+    const button = header.getByRole("button", { name: "Open menu" });
+    expect(button).toHaveAttribute("aria-expanded", "false");
+    expect(header.queryByRole("link", { name: "Adoption" })).not.toBeInTheDocument();
+
+    fireEvent.click(button);
+    expect(header.getByRole("button", { name: "Close menu" })).toHaveAttribute("aria-expanded", "true");
+    for (const page of LANDING_PAGES) {
+      expect(header.getByRole("link", { name: page.en.menu })).toHaveAttribute("href", `${page.path}?lang=en`);
+    }
+    expect(header.getByRole("link", { name: page => page === "Health & reminders" })).toHaveAttribute("aria-current", "page");
+
+    fireEvent.keyDown(document, { key: "Escape" });
+    expect(header.getByRole("button", { name: "Open menu" })).toHaveAttribute("aria-expanded", "false");
+  });
+
+  it("keeps the business login outside the menu", () => {
+    renderAt("negocios", "/negocios");
+    expect(within(screen.getByRole("banner")).getByRole("link", { name: "Ingreso negocios" })).toHaveAttribute(
+      "href",
+      "/account/signin",
+    );
+  });
+});
+
+describe("sitemap.xml and llms.txt", () => {
+  it("are up to date (run: node scripts/generate-public-seo.mjs)", () => {
+    expect(readFileSync(resolve(root, "public/sitemap.xml"), "utf8")).toBe(buildSitemap());
+    expect(readFileSync(resolve(root, "public/llms.txt"), "utf8")).toBe(buildLlmsTxt());
+  });
+
+  it("list every landing page in both languages", () => {
+    const sitemap = buildSitemap();
+    const llms = buildLlmsTxt();
+    for (const page of LANDING_PAGES) {
+      expect(sitemap).toContain(`<loc>${SITE}${page.path}</loc>`);
+      expect(sitemap).toContain(`<loc>${SITE}${page.path}?lang=en</loc>`);
+      expect(llms).toContain(`(${SITE}${page.path}?lang=en)`);
+    }
+  });
+});

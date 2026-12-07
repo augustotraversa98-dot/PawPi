@@ -117,10 +117,37 @@ describe("/ homepage (session-aware, WEB1 PR2)", () => {
     expect(screen.queryByRole("link", { name: "Ir a tu panel de negocio" })).not.toBeInTheDocument();
   });
 
-  it("loading: renders nothing (no flash) and does not redirect yet", () => {
+  it("logged out: the header carries a business login button (ES + EN)", () => {
+    renderPage();
+    const header = within(screen.getByRole("banner"));
+    expect(header.getByRole("link", { name: "Ingreso negocios" })).toHaveAttribute("href", "/account/signin");
+    fireEvent.click(screen.getByRole("button", { name: "EN" }));
+    expect(within(screen.getByRole("banner")).getByRole("link", { name: "Business login" })).toHaveAttribute(
+      "href",
+      "/account/signin?lang=en",
+    );
+  });
+
+  it("logged in: the header button goes to the business panel instead (ES + EN)", () => {
+    mockSession = { user: { id: "u1" }, loading: false };
+    renderPage();
+    const header = within(screen.getByRole("banner"));
+    expect(header.getByRole("link", { name: "Mi panel de negocio" })).toHaveAttribute("href", "/provider");
+    expect(header.queryByRole("link", { name: "Ingreso negocios" })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "EN" }));
+    expect(within(screen.getByRole("banner")).getByRole("link", { name: "My business panel" })).toHaveAttribute(
+      "href",
+      "/provider?lang=en",
+    );
+  });
+
+  it("loading: renders the page (server-rendered for crawlers) but keeps the business links invisible", () => {
     mockSession = { user: null, loading: true };
-    const { container } = renderPage();
-    expect(container).toBeEmptyDOMElement();
+    renderPage();
+    expect(screen.getByRole("heading", { level: 1 }).textContent).toContain("Tu perro.");
+    // Neither "Ingreso negocios" nor "Mi panel de negocio" is exposed until the session is known.
+    expect(within(screen.getByRole("banner")).queryByRole("link", { name: /negocio/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: /Iniciá sesión|Ir a tu panel/ })).not.toBeInTheDocument();
     expect(navigateSpy).not.toHaveBeenCalled();
   });
 });
