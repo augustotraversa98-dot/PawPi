@@ -1,7 +1,7 @@
 import { create } from "zustand";
 import { persist, createJSONStorage } from "zustand/middleware";
 import AsyncStorage from "@react-native-async-storage/async-storage";
-import { getReminderStatus, REMINDER_STATUS } from "@/data/remindersData";
+import { getReminderStatus, REMINDER_STATUS, snoozeUntilFor } from "@/data/remindersData";
 import useSocialPetStore from "./socialPetStore";
 import useRoutinesStore from "./routinesStore";
 import { isPetLost } from "./petAccessStore";
@@ -468,22 +468,8 @@ const useRemindersStore = create(
   },
 
   snoozeReminder: async (id, snoozeOption) => {
-    let snoozeUntil;
-    const snoozeMinutes = snoozeOption.value;
-
-    if (snoozeMinutes === "tonight") {
-      snoozeUntil = new Date();
-      snoozeUntil.setHours(20, 0, 0, 0);
-      if (snoozeUntil < new Date()) {
-        snoozeUntil.setDate(snoozeUntil.getDate() + 1);
-      }
-    } else if (snoozeMinutes === "tomorrow") {
-      snoozeUntil = new Date();
-      snoozeUntil.setDate(snoozeUntil.getDate() + 1);
-      snoozeUntil.setHours(9, 0, 0, 0);
-    } else {
-      snoozeUntil = new Date(Date.now() + snoozeMinutes * 60 * 1000);
-    }
+    // One rule for every snooze (Today, Upcoming); it lives in data/remindersData (snoozeUntilFor).
+    const snoozeUntil = snoozeUntilFor(snoozeOption);
 
     set((state) => ({
       snoozes: { ...state.snoozes, [id]: snoozeUntil.toISOString() },

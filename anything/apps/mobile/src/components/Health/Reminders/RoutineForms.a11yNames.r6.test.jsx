@@ -35,8 +35,8 @@ describe.each(["en", "es"])("%s", (lang) => {
 
   test("MedicationRoutineModal: the chosen frequency is announced as selected", () => {
     const s = render(<MedicationRoutineModal visible onClose={jest.fn()} onSave={jest.fn()} petName="Mango" />);
-    fireEvent.press(s.getByText(m.every12Hours));
-    expect(s.getByRole("button", { name: new RegExp(m.every12Hours), selected: true })).toBeTruthy();
+    fireEvent.press(s.getByText(m.twiceDaily));
+    expect(s.getByRole("button", { name: new RegExp(m.twiceDaily), selected: true })).toBeTruthy();
   });
 
   test("ScheduleBlock: frequency header exposes expanded, options expose selected", () => {

@@ -4855,6 +4855,8 @@
       "onceDaily": "Una vez al día",
       "twiceDaily": "Dos veces al día",
       "every12Hours": "Cada 12 horas",
+      "noEndDate": "Sin fecha de fin (continuo)",
+      "endBeforeStart": "La fecha de fin es anterior a la de inicio. Elegí una fecha igual o posterior.",
       "timeS": "Horario(s)",
       "startDate": "Fecha de inicio",
       "endDate": "Fecha de fin",
