@@ -22,6 +22,12 @@ Update this doc whenever the business surface changes (Rule 6 — docs always mi
   recipient disabled it. **Audit finding that motivated Notifications v2 below:** the ONLY notification
   PawPi emits to a business today is a walk/job request — regular bookings notify only the pet owner,
   chat fires nothing, orders/adoption applications don't notify the provider at all.
+- **PawPi Sites, Phase 1 (2026-12).** Each business can publish its own website, generated from its PawPi data
+  (services, products, hours, reviews), at `www.pawpi.info/sitio/<slug>`: server-rendered HTML with schema.org JSON-LD,
+  plus `/index.md` and `/llms.txt` for AI agents (`src/lib/sites/`, served by `api/utils/businessSites.js`). Panel screen
+  "Mi sitio web" (`/provider/site`): theme, tagline, about, WhatsApp, live preview, publish. Table `provider_sites`
+  (0173). Free during the beta; Phase 2 adds the AI editor, Mercado Pago subscription (ARS 49.900 / 74.900) and
+  `nombre.pawpi.info` subdomains; Phase 3 own domains via Cloudflare for SaaS.
 - **Deep provider management** (services/products/hours/adoption listings) lives on the PawPi web
   dashboard, not the mobile shell.
 
