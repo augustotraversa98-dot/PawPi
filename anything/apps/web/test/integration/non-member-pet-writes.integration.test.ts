@@ -190,6 +190,19 @@ describe("the two API paths that could reach the gap before are closed at the ro
     expect((await req("/routines", "PUT", { id: mine, title: "fine2" })).status).toBe(200);
   });
 
+  it("PUT /api/routines clears notes sent empty, keeps notes not sent, and answers 404 for a deleted routine", async () => {
+    const mine = await seedRow("routines", OTHER.petId, OTHER.profileId);
+    as(OTHER);
+    expect((await req("/routines", "PUT", { id: mine, notes: "give with food" })).status).toBe(200);
+    expect((await req("/routines", "PUT", { id: mine, isActive: true })).status).toBe(200);
+    expect((await raw`select notes from routines where id = ${mine}`)[0].notes).toBe("give with food");
+    expect((await req("/routines", "PUT", { id: mine, notes: "" })).status).toBe(200);
+    expect((await raw`select notes from routines where id = ${mine}`)[0].notes).toBeNull();
+    await raw`update routines set deleted_at = now() where id = ${mine}`;
+    expect((await req("/routines", "PUT", { id: mine, notes: "revived?" })).status).toBe(404);
+    expect((await raw`select notes from routines where id = ${mine}`)[0].notes).toBeNull();
+  });
+
   it("POST /api/health/reminder-dismissals refuses a pet the caller does not own (403) and writes nothing; own pet works", async () => {
     as(OTHER);
     const bad = await req("/health/reminder-dismissals", "POST", { petId: OWNER.petId, reminderType: "feeding", instanceKey: "k1", scheduledDate: "2026-11-20" });
