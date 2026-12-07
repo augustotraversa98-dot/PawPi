@@ -97,7 +97,7 @@ export function normalizeEntryInput(body, { partial = false, kind: storedKind } 
 }
 
 // The business's wall-clock for an instant, in its own zone and language.
-export function formatWhen(isoStart, isoEnd, timeZone, lang = "en") {
+export function formatWhen(isoStart, isoEnd, timeZone, lang = "es") {
   const locale = lang === "es" ? "es-AR" : "en-US";
   const zone = timeZone || "America/Argentina/Buenos_Aires";
   let dateFmt;
@@ -122,7 +122,7 @@ export function formatWhen(isoStart, isoEnd, timeZone, lang = "en") {
  * send arbitrary text from PawPi's domain). Returns { subject, text }.
  */
 export function clientEmail({ event, providerName, clientName, petName, serviceName, startsAt, endsAt, timeZone, lang }) {
-  const es = lang === "es";
+  const es = lang !== "en";
   const biz = providerName || (es ? "Tu veterinaria" : "Your vet");
   const when = formatWhen(startsAt, endsAt, timeZone, lang);
   const hi = clientName ? (es ? `Hola ${clientName},` : `Hi ${clientName},`) : es ? "Hola," : "Hi,";

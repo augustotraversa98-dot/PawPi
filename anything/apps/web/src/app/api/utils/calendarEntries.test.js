@@ -115,3 +115,17 @@ describe("client email", () => {
     expect(es.text).toContain("contactá directamente a Northside Vet");
   });
 });
+
+describe("client email language", () => {
+  it("is Spanish (es-AR dates) when no language was sent", () => {
+    const { subject, text } = clientEmail({
+      event: "created",
+      providerName: "Vet Sur",
+      startsAt: "2026-12-10T13:00:00Z",
+      endsAt: "2026-12-10T13:30:00Z",
+      timeZone: "America/Argentina/Buenos_Aires",
+    });
+    expect(subject).toBe("Tu turno en Vet Sur");
+    expect(text).toContain("jueves, 10 de diciembre, 10:00–10:30");
+  });
+});
