@@ -58,7 +58,7 @@ Synthetic checks        ─┘                            ─┘                
 |---|---|---|---|---|
 | L1 | Incident autofix | On P1 alert | One alert, one minimal fix (users are hurt) | **Live** |
 | L2 | Health sweep | Every 6 h | **Only user-hurting breakage**: main red, failed deploy, P1-level error spike. Minor findings go to the weekly report, not to fix PRs or issues | **Live**; narrowed on 2026-12-07 |
-| L3 | **Nightly enhancement run** | Daily 03:00 (Tats's time), one lane per day | Enhancements only, at most 1 PR per night | **Live** from 2026-12-08, all lanes (Tats chose this), Mon to Fri at 02:34 Buenos Aires time |
+| L3 | **Nightly enhancement run** | Weeknights, one lane per day | Enhancements only, at most 1 PR per night | **Live** from 2026-12-08, all lanes (Tats chose this), Mon to Fri at 02:34 Buenos Aires time |
 | L4 | Weekly report | Mondays | What merged, what was reverted, open `needs-human`, trend of the digest numbers | Proposed, folded into L3's Monday run |
 
 **L3 enhancement lanes (rotating so each night is small and reviewable; never "fix the backlog"):**
