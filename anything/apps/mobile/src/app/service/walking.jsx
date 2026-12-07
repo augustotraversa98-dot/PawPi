@@ -5,9 +5,9 @@ import {
   Image,
   ActivityIndicator,
   TextInput,
-  Switch,
   Alert,
 } from "react-native";
+import { Switch } from "@/components/ui/Switch";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useRouter } from "expo-router";
 import * as Location from "expo-location";

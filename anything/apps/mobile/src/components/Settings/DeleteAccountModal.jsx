@@ -8,7 +8,8 @@
 // onConfirm(deleteContributions) hands the choice back to the caller, which sends the request.
 
 import React, { useEffect, useState } from "react";
-import { Modal, View, Text, Switch, ScrollView, TouchableOpacity } from "react-native";
+import { Modal, View, Text, ScrollView, TouchableOpacity } from "react-native";
+import { Switch } from "@/components/ui/Switch";
 import { useTranslation } from "react-i18next";
 import { COLORS } from "@/constants/theme";
 import { joinNames } from "@/utils/deleteAccountContext";
