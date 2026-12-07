@@ -61,7 +61,7 @@ it("Change password asks first, then emails the link to the signed-in address", 
   const [url, init] = global.fetch.mock.calls[0];
   expect(url).toBe(FORGOT_PASSWORD_PATH);
   expect(init.method).toBe("POST");
-  expect(JSON.parse(init.body)).toEqual({ email: "alex@example.com" });
+  expect(JSON.parse(init.body)).toEqual({ email: "alex@example.com", lang: global.__lang === "es" ? "es" : "en" });
   await waitFor(() => expect(alerts).toHaveBeenCalledTimes(2));
   expect(alerts.mock.calls[1][1]).toContain("alex@example.com");
 });

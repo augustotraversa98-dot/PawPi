@@ -63,7 +63,8 @@ export function resolveAppOrigin(request) {
   }
 }
 
-/** The full link emailed to the user. */
-export function buildResetLink(origin, token) {
-  return `${origin}/account/reset-password?token=${encodeURIComponent(token)}`;
+/** The full link emailed to the user; `lang` (es|en) makes the reset page open in the email's language. */
+export function buildResetLink(origin, token, lang) {
+  const langPart = lang === "en" || lang === "es" ? `&lang=${lang}` : "";
+  return `${origin}/account/reset-password?token=${encodeURIComponent(token)}${langPart}`;
 }
