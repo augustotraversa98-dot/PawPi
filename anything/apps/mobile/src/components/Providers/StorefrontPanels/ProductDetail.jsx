@@ -39,7 +39,11 @@ export default function ProductDetail({
           <ScrollView
             testID="storefront-detail-carousel"
             horizontal
-            pagingEnabled
+            // Snap per image (300 + gap). pagingEnabled paged by the scroll view's width (screen - 32),
+            // which is not the image pitch, so from the 2nd swipe on it stopped between two images.
+            snapToInterval={300 + SPACING.sm}
+            decelerationRate="fast"
+            disableIntervalMomentum
             showsHorizontalScrollIndicator={false}
             style={{ marginBottom: SPACING.md }}
           >

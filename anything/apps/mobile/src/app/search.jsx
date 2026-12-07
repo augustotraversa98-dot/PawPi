@@ -168,6 +168,8 @@ export default function SearchScreen() {
         showsVerticalScrollIndicator={false}
         contentContainerStyle={{ paddingBottom: insets.bottom + 20 }}
         keyboardShouldPersistTaps="handled"
+        // The field auto-focuses: dragging the results closes the keyboard so the last ones are reachable.
+        keyboardDismissMode="on-drag"
       >
         {searching ? (
           <SearchResults

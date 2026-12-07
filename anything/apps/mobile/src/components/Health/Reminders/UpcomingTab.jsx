@@ -229,27 +229,29 @@ export default function UpcomingTab() {
             </View>
           </View>
 
+          {/* 44pt each, 8pt apart. Delete used to carry a 12pt hitSlop that overlapped the bottom of
+              Done, so a slightly low tap on Done opened the delete confirm. */}
           <View style={{ gap: 8 }}>
             <TouchableOpacity accessibilityRole="button" accessibilityLabel={t("common.markDone")}
               onPress={() => handleComplete(reminder)}
               style={{
                 backgroundColor: C.sage,
                 borderRadius: 12,
-                width: 36,
-                height: 36,
+                width: 44,
+                height: 44,
                 justifyContent: "center",
                 alignItems: "center",
               }}
             >
               <CheckCircle size={18} color="#FFF" />
             </TouchableOpacity>
-            <TouchableOpacity accessibilityLabel={t("common.delete")} accessibilityRole="button" hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
+            <TouchableOpacity accessibilityLabel={t("common.delete")} accessibilityRole="button"
               onPress={() => handleDelete(reminder)}
               style={{
                 backgroundColor: C.sand,
                 borderRadius: 12,
-                width: 36,
-                height: 36,
+                width: 44,
+                height: 44,
                 justifyContent: "center",
                 alignItems: "center",
                 borderWidth: 1,

@@ -1,5 +1,5 @@
 import React, { useMemo, useRef, useState } from "react";
-import { View, Text, ScrollView, TextInput, TouchableOpacity, ActivityIndicator, Platform, Alert, useWindowDimensions, Modal } from "react-native";
+import { View, Text, ScrollView, TextInput, TouchableOpacity, ActivityIndicator, Alert, useWindowDimensions, Modal } from "react-native";
 // Network photos: cached, downsampled, retried (see RemoteImage).
 import Image from "@/components/ui/RemoteImage";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -38,6 +38,7 @@ import { FeedVideo } from "@/components/Feed/FeedVideo";
 import { friendlyErrorMessage } from "@/utils/appAlert";
 import { goBackOr } from "@/utils/navigationBack";
 import KeyboardAvoidingAnimatedView from "@/components/KeyboardAvoidingAnimatedView";
+import useKeyboardMetrics from "@/hooks/useKeyboardMetrics";
 
 // Android draws edge-to-edge (SDK 54), so the window is not resized for the keyboard and a plain KeyboardAvoidingView
 // with no behavior left the comment box under it. Same wrapper as the forum reply box (#945), on both platforms.
@@ -103,6 +104,7 @@ function Avatar({ uri, name }) {
 
 export default function ProviderPostScreen() {
   const insets = useSafeAreaInsets();
+  const { keyboardVisible } = useKeyboardMetrics();
   // Live window width (not read once at load: on Android it can be stale, and it changes on rotate / split screen / foldables).
   const { width: SCREEN_W } = useWindowDimensions();
   const router = useRouter();
@@ -253,11 +255,10 @@ export default function ProviderPostScreen() {
         ) : null}
       </View>
 
-      <KeyboardAvoidingAnimatedView
-        style={{ flex: 1 }}
-        behavior="padding"
-        keyboardVerticalOffset={Platform.OS === "ios" ? insets.top + 44 : 0}
-      >
+      {/* No keyboardVerticalOffset: this view's frame is already measured below the header, so an
+          offset of insets.top + 44 counted the header twice and floated the comment box ~100pt above
+          the keyboard (same fix as chat.jsx, #945/#950). */}
+      <KeyboardAvoidingAnimatedView style={{ flex: 1 }} behavior="padding">
         <ScrollView
           style={{ flex: 1 }}
           contentContainerStyle={{ padding: SPACING.xl, paddingBottom: SPACING.xl }}
@@ -501,7 +502,7 @@ export default function ProviderPostScreen() {
               alignItems: "center",
               paddingHorizontal: SPACING.xl,
               paddingTop: SPACING.md,
-              paddingBottom: insets.bottom + SPACING.md,
+              paddingBottom: (keyboardVisible ? 0 : insets.bottom) + SPACING.md,
               borderTopWidth: 1,
               borderTopColor: COLORS.peach,
               gap: 10,
@@ -563,7 +564,7 @@ export default function ProviderPostScreen() {
             style={{
               paddingHorizontal: SPACING.xl,
               paddingTop: SPACING.md,
-              paddingBottom: insets.bottom + SPACING.md,
+              paddingBottom: (keyboardVisible ? 0 : insets.bottom) + SPACING.md,
               borderTopWidth: 1,
               borderTopColor: COLORS.peach,
               backgroundColor: COLORS.card,

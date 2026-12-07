@@ -779,6 +779,7 @@ export default function HealthInsights() {
                   </View>
                   <PressableScale
                     onPress={() => setExpandedInsight(null)}
+                    hitSlop={4}
                     accessibilityRole="button"
                     accessibilityLabel={t("health.insightsView.close")}
                     style={{

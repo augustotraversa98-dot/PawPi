@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from "react";
+import React, { useContext, useMemo, useRef, useState } from "react";
 import { View, Text, Pressable, Platform } from "react-native";
 import DateTimePicker from "@react-native-community/datetimepicker";
 import { Calendar } from "lucide-react-native";
@@ -12,6 +12,7 @@ import {
 import { currentDateLocale } from "../utils/localeDateTime";
 import { COLORS, MATERIALS, RADIUS, SPACING, TYPE } from "@/constants/theme";
 import { useTranslation } from "react-i18next";
+import { ScrollRevealContext } from "./scrollRevealContext";
 
 // 2.77: sourced from the design tokens (was a local hex map) — same hues, softer
 // radius + the shared input look.
@@ -65,6 +66,14 @@ export default function DateField({
   disabled = false,
 }) {
   const { t } = useTranslation();
+  // iOS draws the calendar / wheel INLINE under the field; near the bottom of a form it opened
+  // off-screen. Once it has a size, the enclosing KeyboardAwareScrollView scrolls it into view.
+  const scrollReveal = useContext(ScrollRevealContext);
+  const pickerWrapRef = useRef(null);
+  const revealPicker = () => {
+    if (Platform.OS !== "ios" || !scrollReveal) return;
+    setTimeout(() => scrollReveal.reveal(pickerWrapRef.current), 60);
+  };
   const [internalOpen, setInternalOpen] = useState(false);
   const isControlled = open !== undefined;
   const isOpen = isControlled ? open : internalOpen;
@@ -153,6 +162,7 @@ export default function DateField({
         <Calendar size={16} color={C.mutedBrown} />
       </Pressable>
       {isOpen && !disabled && (
+        <View ref={pickerWrapRef} collapsable={false} onLayout={revealPicker}>
         <DateTimePicker
           testID={testID ? `${testID}-picker` : undefined}
           value={pickerValue}
@@ -169,6 +179,7 @@ export default function DateField({
           positiveButton={{ label: t("leftoverUi.pickerConfirm"), textColor: accentColor }}
           negativeButton={{ label: t("common.cancel"), textColor: accentColor }}
         />
+        </View>
       )}
     </View>
   );

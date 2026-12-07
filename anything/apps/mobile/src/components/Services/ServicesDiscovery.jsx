@@ -1221,6 +1221,9 @@ function FilterButton({ testID, label, active, onPress, onClear, clearLabel, acc
         flexDirection: "row",
         alignItems: "center",
         gap: 4,
+        // Shrinks (label truncates) instead of pushing the Area button off a 360pt screen; 44pt tall.
+        flexShrink: 1,
+        minHeight: 44,
         paddingHorizontal: SPACING.md,
         paddingVertical: SPACING.sm,
         borderRadius: RADIUS.chip,
@@ -1232,7 +1235,7 @@ function FilterButton({ testID, label, active, onPress, onClear, clearLabel, acc
       <Text
         style={[
           TYPE.footnote,
-          { fontWeight: "700", color: active ? "#fff" : COLORS.warmBrown },
+          { flexShrink: 1, fontWeight: "700", color: active ? "#fff" : COLORS.warmBrown },
         ]}
         numberOfLines={1}
       >

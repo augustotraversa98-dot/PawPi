@@ -5,7 +5,6 @@ import { Switch } from "@/components/ui/Switch";
 import { useTranslation } from "react-i18next";
 import {
   Edit3,
-  ChevronRight,
   Calendar as CalendarIcon,
   Trash2,
 } from "lucide-react-native";
@@ -469,14 +468,19 @@ export default function RoutineCard({ routine: rawRoutine, onEdit, onToggle, onD
 
       {readOnly ? null : (
         <>
-      {/* Edit Button */}
+      {/* Edit + Delete side by side (were two stacked full-width buttons under the calendar
+          button: three equal-weight bars per card), each at least 44pt tall. */}
+      <View style={{ flexDirection: "row", gap: 8 }}>
       <TouchableOpacity
         accessibilityRole="button"
         onPress={() => onEdit(routine)}
         style={{
+          flex: 1,
+          minHeight: 44,
           backgroundColor: C.sand,
           borderRadius: 12,
           paddingVertical: 10,
+          paddingHorizontal: 8,
           flexDirection: "row",
           alignItems: "center",
           justifyContent: "center",
@@ -486,10 +490,9 @@ export default function RoutineCard({ routine: rawRoutine, onEdit, onToggle, onD
         }}
       >
         <Edit3 size={14} color={C.mutedBrown} />
-        <Text style={{ flexShrink: 1, fontSize: 13, fontWeight: "600", color: C.mutedBrown }}>
+        <Text numberOfLines={1} style={{ flexShrink: 1, fontSize: 13, fontWeight: "600", color: C.mutedBrown }}>
           {t("routineCard.editRoutine")}
         </Text>
-        <ChevronRight size={14} color={C.mutedBrown} />
       </TouchableOpacity>
 
       {/* Delete Button — consistent across every routine type */}
@@ -497,10 +500,12 @@ export default function RoutineCard({ routine: rawRoutine, onEdit, onToggle, onD
         accessibilityRole="button"
         onPress={handleDeletePress}
         style={{
-          marginTop: 8,
+          flex: 1,
+          minHeight: 44,
           backgroundColor: C.card,
           borderRadius: 12,
           paddingVertical: 10,
+          paddingHorizontal: 8,
           flexDirection: "row",
           alignItems: "center",
           justifyContent: "center",
@@ -510,10 +515,11 @@ export default function RoutineCard({ routine: rawRoutine, onEdit, onToggle, onD
         }}
       >
         <Trash2 size={14} color={C.coral} />
-        <Text style={{ fontSize: 13, fontWeight: "600", color: C.coral }}>
+        <Text numberOfLines={1} style={{ flexShrink: 1, fontSize: 13, fontWeight: "600", color: C.coral }}>
           {t("routineCard.deleteRoutine")}
         </Text>
       </TouchableOpacity>
+      </View>
         </>
       )}
     </View>

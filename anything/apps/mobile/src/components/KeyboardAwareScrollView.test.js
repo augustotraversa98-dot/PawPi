@@ -5,6 +5,8 @@ import KeyboardAwareScrollView, {
   KEYBOARD_INPUT_MARGIN,
   computeKeyboardPadding,
   computeScrollDelta,
+  computeRevealDelta,
+  ScrollRevealContext,
 } from "./KeyboardAwareScrollView";
 
 // All coordinates are window coordinates, the same space the keyboard frame
@@ -339,5 +341,43 @@ describe("KeyboardAwareScrollView — follows the focused field while the keyboa
 
     expect(innerScroll).toHaveBeenCalled();
     expect(outerScroll).not.toHaveBeenCalled();
+  });
+});
+
+describe("computeRevealDelta (inline pickers opening below their field)", () => {
+  it("does nothing when the node is already fully visible", () => {
+    expect(computeRevealDelta(100, 200, 0, 700)).toBe(0);
+  });
+  it("scrolls just enough to show the node's bottom edge plus the margin", () => {
+    // calendar 500..850 in a view ending at 700 → 850 + 16 - 700
+    expect(computeRevealDelta(500, 350, 0, 700)).toBe(166);
+  });
+  it("never pushes the node's top out of view (taller than the view → aligned to the top)", () => {
+    expect(computeRevealDelta(300, 900, 100, 700)).toBe(300 - 16 - 100);
+  });
+  it("returns 0 for missing / non-finite measurements", () => {
+    expect(computeRevealDelta(undefined, 300, 0, 700)).toBe(0);
+    expect(computeRevealDelta(500, NaN, 0, 700)).toBe(0);
+  });
+});
+
+describe("KeyboardAwareScrollView — reveal context", () => {
+  it("exposes reveal() to every child and keeps one direct child per child (sticky headers)", () => {
+    const seen = [];
+    const Probe = () => {
+      seen.push(React.useContext(ScrollRevealContext));
+      return null;
+    };
+    render(
+      <KeyboardAwareScrollView>
+        <Probe />
+        <Probe />
+      </KeyboardAwareScrollView>,
+    );
+    expect(seen).toHaveLength(2);
+    seen.forEach((ctx) => expect(typeof ctx?.reveal).toBe("function"));
+    // A node that cannot be measured is ignored, never a crash.
+    expect(() => seen[0].reveal(null)).not.toThrow();
+    expect(() => seen[0].reveal({})).not.toThrow();
   });
 });

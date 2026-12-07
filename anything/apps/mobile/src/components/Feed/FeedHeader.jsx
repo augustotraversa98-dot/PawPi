@@ -80,8 +80,9 @@ export function FeedHeader() {
           alignItems: "center",
         }}
       >
-        <View style={{ flexDirection: "row", alignItems: "center", gap: SPACING.sm }}>
-          <Text style={[TYPE.largeTitle, { color: COLORS.coral }]}>
+        {/* Left side may shrink: at larger font sizes on a 360pt phone it pushed the bell off-screen. */}
+        <View style={{ flexDirection: "row", alignItems: "center", gap: SPACING.sm, flexShrink: 1, marginRight: SPACING.sm }}>
+          <Text numberOfLines={1} maxFontSizeMultiplier={1.2} style={[TYPE.largeTitle, { color: COLORS.coral, flexShrink: 1 }]}>
             PawPi
           </Text>
           <PawMark size={24} color={COLORS.coral} />
