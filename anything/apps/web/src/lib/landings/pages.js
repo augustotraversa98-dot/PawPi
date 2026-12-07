@@ -7,8 +7,8 @@
 // apps/web/src/app/provider, docs/emergency-finder.md, docs/business-provider.md). No ratings, counts,
 // testimonials or invented businesses. Spanish is es-AR (voseo), like the homepage.
 //
-// Screenshots are the store screenshots already on the homepage (HOME_IMAGES). A page with no matching
-// real screen has image: null and shows no device rather than a wrong one.
+// Screenshots are real screens from the app and the business panel (./shots.js, in both languages) or
+// the homepage store screenshots (HOME_IMAGES). A page with no matching real screen has image: null.
 //
 // Benefits and step-by-step guides live in ./extras.js and are merged in below. Relative imports only:
 // scripts/generate-public-seo.mjs loads this file with plain Node.
@@ -322,7 +322,7 @@ const BASE_PAGES = [
     slug: "chapita-qr",
     path: "/chapita-qr",
     group: "owners",
-    image: null,
+    image: "emergency",
     related: ["historia-clinica", "comunidad", "familia-y-cuidadores"],
     es: {
       menu: "Chapita QR y perros perdidos",
@@ -405,7 +405,7 @@ const BASE_PAGES = [
     slug: "familia-y-cuidadores",
     path: "/familia-y-cuidadores",
     group: "owners",
-    image: null,
+    image: "family",
     related: ["salud", "chapita-qr", "servicios"],
     es: {
       menu: "Familia y cuidadores",
@@ -565,7 +565,7 @@ const BASE_PAGES = [
     slug: "comunidad",
     path: "/comunidad",
     group: "owners",
-    image: "community",
+    image: "lost-found",
     related: ["chapita-qr", "adopcion", "servicios"],
     es: {
       menu: "Comunidad y perdidos",
@@ -718,7 +718,7 @@ const BASE_PAGES = [
     slug: "negocios",
     path: "/negocios",
     group: "business",
-    image: "services",
+    image: "biz-dashboard",
     hub: true,
     related: [
       "negocios/veterinarias",
@@ -808,7 +808,7 @@ const BASE_PAGES = [
     slug: "negocios/veterinarias",
     path: "/negocios/veterinarias",
     group: "business",
-    image: "vet",
+    image: "biz-patients",
     related: ["negocios", "historia-clinica", "negocios/pet-shops"],
     es: {
       menu: "Veterinarias",
@@ -881,7 +881,7 @@ const BASE_PAGES = [
     slug: "negocios/paseadores-y-cuidadores",
     path: "/negocios/paseadores-y-cuidadores",
     group: "business",
-    image: "services",
+    image: "biz-calendar",
     related: ["negocios", "servicios", "familia-y-cuidadores"],
     es: {
       menu: "Paseadores, guarderías y cuidadores",
@@ -956,7 +956,7 @@ const BASE_PAGES = [
     slug: "negocios/peluquerias-y-adiestradores",
     path: "/negocios/peluquerias-y-adiestradores",
     group: "business",
-    image: "services",
+    image: "biz-services",
     related: ["negocios", "servicios", "negocios/paseadores-y-cuidadores"],
     es: {
       menu: "Peluquerías y adiestradores",
@@ -1098,7 +1098,7 @@ const BASE_PAGES = [
     slug: "negocios/pet-shops",
     path: "/negocios/pet-shops",
     group: "business",
-    image: "services",
+    image: "biz-storefront",
     related: ["negocios", "servicios", "negocios/veterinarias"],
     es: {
       menu: "Pet shops y tiendas",
