@@ -3524,7 +3524,8 @@
     "candidatePhotos": "Se encontraron {{count}} fotos candidatas — agregalas más tarde desde el panel web.",
     "saving": "Guardando…",
     "saveAndFinish": "Guardar y finalizar",
-    "openWebDashboard": "Abrir el panel web"
+    "openWebDashboard": "Abrir el panel web",
+    "openBusinessApp": "Abrir mi negocio en la app"
   },
   "walking": {
     "headerTitle": "Paseo de perros 🐾",

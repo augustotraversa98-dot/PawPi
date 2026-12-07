@@ -3524,7 +3524,8 @@
     "candidatePhotos": "{{count}} candidate photos found — add them later from the web dashboard.",
     "saving": "Saving…",
     "saveAndFinish": "Save & finish",
-    "openWebDashboard": "Open web dashboard"
+    "openWebDashboard": "Open web dashboard",
+    "openBusinessApp": "Open my business in the app"
   },
   "walking": {
     "headerTitle": "Dog Walking 🐾",

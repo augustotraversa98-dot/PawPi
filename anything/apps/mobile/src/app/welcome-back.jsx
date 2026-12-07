@@ -148,3 +148,7 @@ const styles = {
   empty: { fontSize: 13, color: C.mutedBrown, marginTop: 12 },
   optOut: { fontSize: 13, color: C.mutedBrown, textAlign: "center", textDecorationLine: "underline" },
 };
+
+// Route-level crash fallback: a render error here shows "Try again" / "Go home" for this screen
+// instead of the whole-app root boundary (which re-mounts the same crashing screen).
+export { RouteErrorBoundary as ErrorBoundary } from "@/components/ErrorBoundary";

@@ -46,6 +46,8 @@ import {
 import { friendlyErrorMessage } from "@/utils/appAlert";
 import { withAppLanguage } from "@/utils/webLinks";
 import { goBackOr } from "@/utils/navigationBack";
+import { queryClient } from "@/utils/queryClient";
+import { MY_PROVIDERS_QUERY_KEY } from "@/utils/launchQueries";
 
 // The capabilities (services) a business can offer. A provider has MANY capabilities
 // (the CORE MODEL — see docs/phase2-tickets/00-README.md), so onboarding is MULTI-select:
@@ -882,6 +884,13 @@ function ReviewStep({ review, setDescription, setRow, onSave, saving }) {
 // Shared success / already-onboarded panel with the web dashboard hand-off.
 function SuccessState({ heading, body, providerName }) {
   const { t } = useTranslation();
+  const router = useRouter();
+  // The business is set up: take the owner straight into the business app. Before, the only way
+  // on was the web dashboard (or the small X back to Welcome, then the launch gate).
+  const openBusinessApp = () => {
+    queryClient.invalidateQueries({ queryKey: MY_PROVIDERS_QUERY_KEY });
+    router.replace("/business");
+  };
   return (
     <View>
       <View
@@ -923,6 +932,27 @@ function SuccessState({ heading, body, providerName }) {
       </Text>
 
       <TouchableOpacity
+        testID="vba-open-business-app"
+        onPress={openBusinessApp}
+        accessibilityRole="button"
+        style={{
+          flexDirection: "row",
+          alignItems: "center",
+          justifyContent: "center",
+          gap: 8,
+          backgroundColor: COLORS.coral,
+          borderRadius: 18,
+          paddingVertical: 18,
+          marginBottom: 12,
+        }}
+      >
+        <Text style={{ flexShrink: 1, fontSize: 17, fontWeight: "800", color: "#FFF" }}>
+          {t("vetBusinessAccess.openBusinessApp")}
+        </Text>
+        <Building2 size={18} color="#FFF" />
+      </TouchableOpacity>
+
+      <TouchableOpacity
         onPress={() => WEB_DASHBOARD_URL && openLink(withAppLanguage(WEB_DASHBOARD_URL), t)}
         disabled={!WEB_DASHBOARD_URL}
         accessibilityRole="link"
@@ -932,16 +962,18 @@ function SuccessState({ heading, body, providerName }) {
           alignItems: "center",
           justifyContent: "center",
           gap: 8,
-          backgroundColor: COLORS.coral,
+          backgroundColor: COLORS.card,
+          borderWidth: 1.5,
+          borderColor: COLORS.coral,
           borderRadius: 18,
-          paddingVertical: 18,
+          paddingVertical: 16,
           opacity: WEB_DASHBOARD_URL ? 1 : 0.6,
         }}
       >
-        <Text style={{ flexShrink: 1, fontSize: 17, fontWeight: "800", color: "#FFF" }}>
+        <Text style={{ flexShrink: 1, fontSize: 17, fontWeight: "800", color: COLORS.coral }}>
           {t("vetBusinessAccess.openWebDashboard")}
         </Text>
-        <ExternalLink size={18} color="#FFF" />
+        <ExternalLink size={18} color={COLORS.coral} />
       </TouchableOpacity>
 
       {WEB_DASHBOARD_URL && (
@@ -1073,3 +1105,7 @@ const inputStyle = {
   fontSize: 16,
   color: COLORS.warmBrown,
 };
+
+// Route-level crash fallback: a render error here shows "Try again" / "Go home" for this screen
+// instead of the whole-app root boundary (which re-mounts the same crashing screen).
+export { RouteErrorBoundary as ErrorBoundary } from "@/components/ErrorBoundary";

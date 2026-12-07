@@ -20,8 +20,9 @@ const mockUpload = jest.fn();
 const mockPickDocument = jest.fn();
 
 jest.mock("react-i18next", () => require("@/i18n/testMock").makeReactI18nextMock());
+const mockRouterReplace = jest.fn();
 jest.mock("expo-router", () => ({
-  useRouter: () => ({ back: jest.fn(), push: jest.fn() }),
+  useRouter: () => ({ back: jest.fn(), push: jest.fn(), replace: mockRouterReplace }),
 }));
 jest.mock("lucide-react-native", () =>
   new Proxy({}, { get: () => () => null }),
@@ -166,6 +167,10 @@ test("empty/keyless enrichment goes straight to the created-business success sta
 
   expect(await screen.findByText("Your business is created!")).toBeTruthy();
   await waitFor(() => expect(mockEnrich).toHaveBeenCalledWith(7));
+
+  // The success screen leads straight into the business app (no hunting for the X → Welcome).
+  fireEvent.press(screen.getByTestId("vba-open-business-app"));
+  expect(mockRouterReplace).toHaveBeenCalledWith("/business");
 });
 
 test("a 503 from enrichment still finishes onboarding (degrades to manual)", async () => {

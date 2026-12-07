@@ -379,3 +379,7 @@ const styles = {
   prefLabel: { flexShrink: 1, marginRight: 12, fontSize: 14, color: C.warmBrown, fontWeight: "600" },
   prefHint: { fontSize: 12, color: C.mutedBrown, marginTop: 4 },
 };
+
+// Route-level crash fallback: a render error here shows "Try again" / "Go home" for this screen
+// instead of the whole-app root boundary (which re-mounts the same crashing screen).
+export { RouteErrorBoundary as ErrorBoundary } from "@/components/ErrorBoundary";
