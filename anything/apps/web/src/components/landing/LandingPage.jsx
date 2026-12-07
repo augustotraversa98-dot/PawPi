@@ -2,6 +2,7 @@ import { Link } from "react-router";
 import SiteHeader from "@/components/brand/SiteHeader";
 import SiteFooter from "@/components/brand/SiteFooter";
 import AppStoreBadge from "@/components/brand/AppStoreBadge";
+import Screenshot from "@/components/landing/Screenshot";
 import { useLang } from "@/lib/legal/useLang";
 import { usePublicChrome } from "@/lib/legal/head";
 import { guideShot, landingGallery, landingShot } from "@/lib/landings/shots";
@@ -57,8 +58,6 @@ const UI = {
 };
 
 const container = { maxWidth: PAGE_MAX_WIDTH, margin: "0 auto", paddingLeft: 20, paddingRight: 20 };
-// Business-panel screenshots are flat (no device frame): a hairline border and soft shadow set them apart.
-const panelFrame = { borderRadius: 16, border: `1px solid ${BRAND.border}`, boxShadow: "0 8px 24px rgba(59, 36, 27, 0.08)" };
 const card = { background: BRAND.card, border: `1px solid ${BRAND.border}`, borderRadius: 20 };
 const pillButton = {
   display: "inline-block",
@@ -234,21 +233,7 @@ export default function LandingPage({ slug }) {
           </div>
           {image ? (
             <div style={{ flex: image.kind === "panel" ? "1 1 420px" : "1 1 260px", minWidth: 0 }}>
-              <img
-                src={image.src}
-                alt={t.h1}
-                width={image.width}
-                height={image.height}
-                loading="eager"
-                style={{
-                  display: "block",
-                  width: "100%",
-                  maxWidth: image.kind === "panel" ? 640 : 300,
-                  height: "auto",
-                  margin: "0 auto",
-                  ...(image.kind === "panel" ? panelFrame : null),
-                }}
-              />
+              <Screenshot shot={image} alt={t.h1} maxWidth={image.kind === "panel" ? 640 : 300} eager />
             </div>
           ) : null}
         </section>
@@ -385,22 +370,7 @@ export default function LandingPage({ slug }) {
                     </div>
                     {shot ? (
                       <div style={{ flex: panel ? "1 1 100%" : "0 1 240px", minWidth: 0, margin: "0 auto" }}>
-                        <img
-                          src={shot.src}
-                          alt={guide.alt ?? guide.title}
-                          width={shot.width}
-                          height={shot.height}
-                          loading="lazy"
-                          decoding="async"
-                          style={{
-                            display: "block",
-                            width: "100%",
-                            maxWidth: panel ? 760 : 240,
-                            height: "auto",
-                            margin: "0 auto",
-                            ...(panel ? panelFrame : null),
-                          }}
-                        />
+                        <Screenshot shot={shot} alt={guide.alt ?? guide.title} maxWidth={panel ? 760 : 240} />
                       </div>
                     ) : null}
                   </article>
@@ -432,22 +402,7 @@ export default function LandingPage({ slug }) {
                     gridColumn: shot.kind === "panel" ? "1 / -1" : undefined,
                   }}
                 >
-                  <img
-                    src={shot.src}
-                    alt={caption}
-                    width={shot.width}
-                    height={shot.height}
-                    loading="lazy"
-                    decoding="async"
-                    style={{
-                      display: "block",
-                      width: "100%",
-                      maxWidth: shot.kind === "panel" ? 760 : 240,
-                      height: "auto",
-                      margin: "0 auto",
-                      ...(shot.kind === "panel" ? panelFrame : null),
-                    }}
-                  />
+                  <Screenshot shot={shot} alt={caption} maxWidth={shot.kind === "panel" ? 760 : 240} />
                   <figcaption style={{ marginTop: 12, fontSize: 15, lineHeight: 1.5, color: BRAND.muted, textAlign: "center" }}>
                     {caption}
                   </figcaption>
