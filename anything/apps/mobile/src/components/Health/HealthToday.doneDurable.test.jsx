@@ -141,12 +141,16 @@ afterEach(() => jest.restoreAllMocks());
 
 test("Done on a reminder without a matching health log is stored (survives a restart), then completed", async () => {
   mockDismiss.mockResolvedValue(undefined);
-  render(<HealthToday />);
+  const screen = render(<HealthToday />);
   await act(async () => {
     await mockCountdownProps.current.onComplete(medication);
   });
   expect(mockDismiss).toHaveBeenCalledWith(medication);
   expect(mockComplete).toHaveBeenCalledWith(medication.id);
+  // Confirmed on screen, with no pop-up to tap OK on.
+  expect(screen.getByTestId("today-notice")).toBeTruthy();
+  expect(screen.getByText("Apoquel marked as complete")).toBeTruthy();
+  expect(Alert.alert).not.toHaveBeenCalled();
 });
 
 test("if the done mark cannot be stored, the reminder stays and the person is told", async () => {
