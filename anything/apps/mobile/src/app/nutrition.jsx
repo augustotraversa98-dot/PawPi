@@ -22,7 +22,7 @@ import {
 } from "@/hooks/useNutrition";
 import KeyboardAwareScrollView from "@/components/KeyboardAwareScrollView";
 import { ErrorState } from "@/components/ui";
-import { friendlyErrorMessage } from "@/utils/appAlert";
+import { friendlyErrorMessage, alertError } from "@/utils/appAlert";
 import { parseWholeNumber } from "@/utils/decimal";
 // Recall links come from an ingested feed: only web/mail/tel links open, and a failure says so (R6-1-02).
 import { openExternalUrl } from "@/utils/openExternalUrl";
@@ -161,7 +161,7 @@ export default function NutritionScreen() {
                   ) : null}
                 </View>
               </View>
-              <TouchableOpacity accessibilityLabel={t("common.close")} accessibilityRole="button" testID={`recall-dismiss-${r.id}`} onPress={() => dismiss.mutate(r.id)} hitSlop={8}>
+              <TouchableOpacity accessibilityLabel={t("common.close")} accessibilityRole="button" testID={`recall-dismiss-${r.id}`} disabled={dismiss.isPending} onPress={() => dismiss.mutate(r.id, { onError: (e) => alertError(e, "common.pleaseTryAgain") })} hitSlop={8}>
                 <X size={18} color="#B23A2E" />
               </TouchableOpacity>
             </View>

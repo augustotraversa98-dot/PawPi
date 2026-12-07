@@ -188,7 +188,7 @@ test("daycare row routes to /service/daycare and counts only active stays", asyn
   expect(mockPush).toHaveBeenCalledWith("/service/daycare");
 });
 
-test("sitting row routes to /sitter-visits and counts only active visits", async () => {
+test("sitting row opens the owner's Pet sitting screen (not the sitter workspace) and counts only active visits", async () => {
   mockSittingVisits = q([
     { id: 1, status: "scheduled" },
     { id: 2, status: "completed" }, // not active
@@ -197,7 +197,7 @@ test("sitting row routes to /sitter-visits and counts only active visits", async
   const { getByTestId } = render(<MyActivity />);
   await waitFor(() => expect(getByTestId("activity-sitting")).toBeTruthy());
   fireEvent.press(getByTestId("activity-sitting"));
-  expect(mockPush).toHaveBeenCalledWith("/sitter-visits");
+  expect(mockPush).toHaveBeenCalledWith("/service/sitting");
 });
 
 test("upcoming bookings render from useMyBookings and route to the booking detail (not the storefront)", async () => {

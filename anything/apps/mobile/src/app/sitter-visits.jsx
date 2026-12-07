@@ -12,6 +12,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useRouter } from "expo-router";
 import { ArrowLeft, Heart, PlusCircle, X } from "lucide-react-native";
 import { useTranslation } from "react-i18next";
+import { isWorkableBooking } from "@/utils/workableBooking";
 import { COLORS } from "@/constants/colors";
 import { RefreshableScrollView } from "@/components/RefreshableScrollView";
 import { ErrorState } from "@/components/ui";
@@ -50,9 +51,10 @@ export default function SitterVisitsScreen() {
     isError: bookingsError,
     refetch,
   } = useProviderBookings(provider?.id);
-  const sitterBookings = (bookings ?? []).filter(
-    (b) => b.capability === "sitter" && b.booking_status !== "cancelled",
-  );
+  // Only work that can still happen: CONFIRMED bookings dated today or later. Every booking ever made
+  // (requested, declined, completed, and past days') used to show a Start / Log button, so a walk
+  // done last week could be started again.
+  const sitterBookings = (bookings ?? []).filter((b) => b.capability === "sitter" && isWorkableBooking(b));
   const { data: visits, refetch: refetchVisits } = useMySittingVisits(provider?.id);
 
   const [logFor, setLogFor] = useState(null); // the booking being logged against
