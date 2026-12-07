@@ -133,7 +133,7 @@ export default function ProviderPetRecord({
   };
 
   return (
-    <div className="px-8 py-7">
+    <div className="px-4 py-5 md:px-8 md:py-7">
       <div className="mb-2">
         <Link
           to="/provider/bookings"

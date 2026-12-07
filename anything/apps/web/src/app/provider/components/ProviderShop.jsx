@@ -61,7 +61,7 @@ export default function ProviderShop({ providerId }) {
   }
 
   return (
-    <div className="mx-auto w-full max-w-5xl px-6 py-8">
+    <div className="mx-auto w-full max-w-5xl px-4 py-5 md:px-6 md:py-8">
       <div className="mb-6 flex items-center gap-3">
         <div
           className="flex h-10 w-10 items-center justify-center rounded-xl"

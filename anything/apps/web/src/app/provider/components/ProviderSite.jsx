@@ -75,7 +75,7 @@ export default function ProviderSite({ providerId }) {
 
   if (site.isLoading) {
     return (
-      <div className="mx-auto w-full max-w-5xl px-6 py-8">
+      <div className="mx-auto w-full max-w-5xl px-4 py-5 md:px-6 md:py-8">
         {header}
         <p className="flex items-center gap-2 text-sm text-[#7A6254]">
           <Loader2 className="h-4 w-4 animate-spin" /> {t.loading}
@@ -85,7 +85,7 @@ export default function ProviderSite({ providerId }) {
   }
   if (site.isError || !site.data) {
     return (
-      <div className="mx-auto w-full max-w-5xl px-6 py-8">
+      <div className="mx-auto w-full max-w-5xl px-4 py-5 md:px-6 md:py-8">
         {header}
         <p className="text-sm text-[#3B241B]">{errorText(site.error, t.preview.error)}</p>
       </div>
@@ -95,7 +95,7 @@ export default function ProviderSite({ providerId }) {
   const data = site.data;
   if (!data.available) {
     return (
-      <div className="mx-auto w-full max-w-5xl px-6 py-8">
+      <div className="mx-auto w-full max-w-5xl px-4 py-5 md:px-6 md:py-8">
         {header}
         <p className="rounded-2xl border border-[#F0E0D0] bg-[#FFFCF8] p-5 text-sm text-[#3B241B]">{t.notAvailable}</p>
       </div>
@@ -115,7 +115,7 @@ export default function ProviderSite({ providerId }) {
     );
 
   return (
-    <div className="mx-auto w-full max-w-5xl px-6 py-8">
+    <div className="mx-auto w-full max-w-5xl px-4 py-5 md:px-6 md:py-8">
       {header}
 
       <div className="grid gap-6 lg:grid-cols-[minmax(0,380px)_minmax(0,1fr)]">

@@ -52,7 +52,7 @@ function Modal({ label, onClose, children, closeLabel }) {
         if (e.target === e.currentTarget) onClose();
       }}
     >
-      <div className="relative max-h-[92vh] w-full max-w-md overflow-y-auto rounded-3xl bg-white p-6 shadow-xl">
+      <div className="relative max-h-[92dvh] w-full max-w-md overflow-y-auto rounded-3xl bg-white p-5 shadow-xl sm:p-6">
         <button
           type="button"
           onClick={onClose}
@@ -220,16 +220,19 @@ export function EntryForm({ providerId, timeZone, initial, entry, onClose }) {
           </div>
         )}
 
-        <div className="grid grid-cols-3 gap-2">
-          <Field label={q.date}>
-            <input
-              type="date"
-              required
-              value={form.date}
-              onChange={(e) => set({ date: e.target.value })}
-              className={inputClass}
-            />
-          </Field>
+        {/* On a phone three columns cut the date off ("12/07/2"), so the date takes its own row there. */}
+        <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+          <div className="col-span-2 sm:col-span-1">
+            <Field label={q.date}>
+              <input
+                type="date"
+                required
+                value={form.date}
+                onChange={(e) => set({ date: e.target.value })}
+                className={inputClass}
+              />
+            </Field>
+          </div>
           <Field label={q.start}>
             <input
               type="time"

@@ -66,6 +66,12 @@ function speciesName(value, t, lang) {
 
 const VIEWS = ["week", "day"];
 
+function isPhoneWidth() {
+  return typeof window !== "undefined" && typeof window.matchMedia === "function"
+    ? window.matchMedia("(max-width: 767px)").matches
+    : false;
+}
+
 const STATUS_COLOR = {
   requested: "#B75D32",
   confirmed: "#1F7A4D",
@@ -75,7 +81,8 @@ const STATUS_COLOR = {
 
 export default function ProviderCalendar({ providerId, initialAnchor }) {
   const { t, lang } = useProviderCopy(calendarCopy);
-  const [view, setView] = useState("week");
+  // On a phone seven columns do not fit (only three show and the rest scroll sideways), so it opens on Day.
+  const [view, setView] = useState(() => (isPhoneWidth() ? "day" : "week"));
   const [anchor, setAnchor] = useState(() => initialAnchor ?? new Date());
   const [selected, setSelected] = useState(null);
   // Editing state: a new/edited hand-added entry (form), one opened for detail, and a drag to confirm.
@@ -217,19 +224,19 @@ export default function ProviderCalendar({ providerId, initialAnchor }) {
       : null;
 
   return (
-    <div className="px-8 py-7">
+    <div className="px-4 py-5 md:px-8 md:py-7">
       <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="text-2xl font-bold text-[#3B241B]">{t.title}</h1>
           <p className="text-sm text-[#7A6254] first-letter:uppercase">{rangeLabel}</p>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <Link
             to="/provider/bookings"
             className="inline-flex items-center gap-1.5 rounded-lg border-2 border-[#FFD9B3] bg-white px-3 py-1.5 text-sm font-semibold text-[#7A6254]"
           >
-            <List className="h-4 w-4" />
-            {t.listView}
+            <List className="h-4 w-4 flex-shrink-0" />
+            <span className="whitespace-nowrap">{t.listView}</span>
           </Link>
           <div className="flex overflow-hidden rounded-xl border-2 border-[#FFD9B3]">
             {VIEWS.map((v) => (
@@ -250,29 +257,32 @@ export default function ProviderCalendar({ providerId, initialAnchor }) {
               </button>
             ))}
           </div>
-          <button
-            type="button"
-            aria-label={t.previous}
-            onClick={() => shift(-1)}
-            className="rounded-lg border-2 border-[#FFD9B3] bg-white p-1.5 text-[#7A6254]"
-          >
-            <ChevronLeft className="h-4 w-4" />
-          </button>
-          <button
-            type="button"
-            onClick={() => setAnchor(new Date())}
-            className="rounded-lg border-2 border-[#FFD9B3] bg-white px-3 py-1.5 text-sm font-semibold text-[#7A6254]"
-          >
-            {t.today}
-          </button>
-          <button
-            type="button"
-            aria-label={t.next}
-            onClick={() => shift(1)}
-            className="rounded-lg border-2 border-[#FFD9B3] bg-white p-1.5 text-[#7A6254]"
-          >
-            <ChevronRight className="h-4 w-4" />
-          </button>
+          {/* Previous / Today / Next stay together when the toolbar wraps on a phone. */}
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              aria-label={t.previous}
+              onClick={() => shift(-1)}
+              className="rounded-lg border-2 border-[#FFD9B3] bg-white p-1.5 text-[#7A6254]"
+            >
+              <ChevronLeft className="h-4 w-4" />
+            </button>
+            <button
+              type="button"
+              onClick={() => setAnchor(new Date())}
+              className="rounded-lg border-2 border-[#FFD9B3] bg-white px-3 py-1.5 text-sm font-semibold text-[#7A6254]"
+            >
+              {t.today}
+            </button>
+            <button
+              type="button"
+              aria-label={t.next}
+              onClick={() => shift(1)}
+              className="rounded-lg border-2 border-[#FFD9B3] bg-white p-1.5 text-[#7A6254]"
+            >
+              <ChevronRight className="h-4 w-4" />
+            </button>
+          </div>
         </div>
       </div>
 
@@ -294,7 +304,7 @@ export default function ProviderCalendar({ providerId, initialAnchor }) {
             <p className="mb-2 text-xs text-[#7A6254]">{t.hint}</p>
           )}
           <div className="overflow-x-auto rounded-2xl border border-[#FFD9B3] bg-white">
-            <div className="min-w-[640px]">
+            <div className={view === "week" ? "min-w-[640px]" : undefined}>
               {/* Day headers, aligned over the columns (left gutter = the time axis). */}
               <div className="flex border-b border-[#FFF1E2] bg-[#FFFBF6]">
                 <div className="w-14 flex-shrink-0" />
