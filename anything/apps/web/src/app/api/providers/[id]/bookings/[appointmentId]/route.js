@@ -9,7 +9,7 @@ import { withRequestContext } from "@/app/api/utils/requestContext";
 import { refund } from "@/app/api/utils/payments";
 import { safeNotify, safeNotifyIsolated, bookingNotifyBody } from "@/app/api/utils/notify";
 import { withSavepoint } from "@/app/api/utils/requestContext";
-import { validateRange } from "@/app/api/utils/calendarEntries";
+import { validateRange, wallClockIn } from "@/app/api/utils/calendarEntries";
 
 // PATCH /api/providers/[id]/bookings/[appointmentId] — act on ONE booking.
 // Ticket 6b (docs/provider-design.md §4 item 6, provider half). The provider's
@@ -33,21 +33,6 @@ import { validateRange } from "@/app/api/utils/calendarEntries";
 // query is a tagged template; params bind via `${}`.
 
 const VALID_ACTIONS = ["confirm", "decline", "cancel", "assign", "complete", "reschedule"];
-
-// The wall-clock date + time of an instant in the provider's zone — the naive appointment_date /
-// appointment_time columns the owner's app and the reminder engine read. Invalid zone → Buenos Aires.
-function wallClockIn(instant, timeZone) {
-  const opts = { year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hourCycle: "h23" };
-  let dtf;
-  try {
-    dtf = new Intl.DateTimeFormat("en-CA", { timeZone: timeZone || "America/Argentina/Buenos_Aires", ...opts });
-  } catch {
-    dtf = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Argentina/Buenos_Aires", ...opts });
-  }
-  const p = {};
-  for (const part of dtf.formatToParts(instant)) p[part.type] = part.value;
-  return { date: `${p.year}-${p.month}-${p.day}`, time: `${p.hour}:${p.minute}:00` };
-}
 
 async function PATCH(request, { params }) {
   try {

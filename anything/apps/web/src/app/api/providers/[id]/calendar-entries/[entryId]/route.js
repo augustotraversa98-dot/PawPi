@@ -8,6 +8,7 @@ import { resolveUserId } from "@/app/api/utils/currentUser";
 import { withRequestContext, withSavepoint } from "@/app/api/utils/requestContext";
 import { normalizeEntryInput } from "@/app/api/utils/calendarEntries";
 import {
+  bookForPawpiClient,
   emailClientAboutEntry,
   isMissingEntriesTable,
   unavailableResponse,
@@ -17,6 +18,8 @@ import {
 //   PATCH  — edit fields and/or move it (starts_at + ends_at together: drag / resize on the grid).
 //            notify_client:true + a client email → the client gets a "moved" email when the time changed,
 //            or the full appointment details when the email was just added or changed.
+//            When the new email / pet name matches ONE pet of a PawPi account (0175), the
+//            appointment becomes a confirmed PawPi booking on that pet and this entry is retired.
 //   DELETE — soft-delete (deleted_at), so it frees the slot for PawPi booking again.
 // Any active staff. Every read/write is scoped to BOTH ids: another provider's entry id → 404.
 
@@ -48,7 +51,7 @@ async function PATCH(request, { params }) {
   try {
     const a = await authorize(params);
     if (a.response) return a.response;
-    const { providerId, entryId } = a;
+    const { providerId, entryId, userId } = a;
 
     let current;
     try {
@@ -108,6 +111,30 @@ async function PATCH(request, { params }) {
     const emailIsNew =
       !!updated.client_email &&
       (updated.client_email ?? "").toLowerCase() !== (current.client_email ?? "").toLowerCase();
+    // A client email (or pet name) added on an edit may now match a PawPi account: move the
+    // appointment into the owner's app as a booking and retire this entry (0175).
+    const petIsNew = (updated.pet_name ?? "") !== (current.pet_name ?? "");
+    if (updated.kind === "appointment" && updated.client_email && (emailIsNew || petIsNew)) {
+      const booking = await bookForPawpiClient({ providerId, userId, entry: updated, serviceName });
+      if (booking) {
+        await sql`
+          UPDATE provider_calendar_entries SET deleted_at = NOW(), updated_at = NOW()
+          WHERE id = ${entryId} AND provider_id = ${providerId}
+        `;
+        let emailed = null;
+        if (body.notify_client === true && (emailIsNew || moved)) {
+          emailed = await emailClientAboutEntry({
+            providerId,
+            entry: updated,
+            serviceName,
+            event: emailIsNew ? "created" : "moved",
+            lang: body.lang,
+          });
+        }
+        return Response.json({ booking, linked: true, emailed });
+      }
+    }
+
     let emailed = null;
     if (
       body.notify_client === true &&

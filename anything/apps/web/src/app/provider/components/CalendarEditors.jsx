@@ -173,6 +173,11 @@ export function EntryForm({ providerId, timeZone, initial, entry, onClose }) {
       {
         onSuccess: (res) => {
           toast.success(editing ? q.saved : q.added);
+          if (res?.linked) {
+            toast.success(
+              fill(q.linked, { name: form.client_name.trim() || form.pet_name.trim() || q.clientFallback }),
+            );
+          }
           if (body.notify_client && res?.emailed) {
             if (res.emailed.sent) toast.success(q.emailed);
             else toast.error(q.emailNotSent);

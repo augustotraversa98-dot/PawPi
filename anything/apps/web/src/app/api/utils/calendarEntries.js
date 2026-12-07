@@ -155,3 +155,18 @@ export function clientEmail({ event, providerName, clientName, petName, serviceN
   );
   return { subject, text: lines.join("\n") };
 }
+
+// The wall-clock date + time (HH:MM:00) of an instant in a business's time zone, for the
+// legacy appointment_date / appointment_time columns of vet_appointments.
+export function wallClockIn(instant, timeZone) {
+  const opts = { year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hourCycle: "h23" };
+  let dtf;
+  try {
+    dtf = new Intl.DateTimeFormat("en-CA", { timeZone: timeZone || "America/Argentina/Buenos_Aires", ...opts });
+  } catch {
+    dtf = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Argentina/Buenos_Aires", ...opts });
+  }
+  const p = {};
+  for (const part of dtf.formatToParts(instant)) p[part.type] = part.value;
+  return { date: `${p.year}-${p.month}-${p.day}`, time: `${p.hour}:${p.minute}:00` };
+}

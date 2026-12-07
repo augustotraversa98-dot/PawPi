@@ -8,12 +8,20 @@ import { PATCH, DELETE } from "./[entryId]/route";
 import { auth } from "@/auth";
 import sql from "@/app/api/utils/sql";
 import { sendEmail } from "@/app/api/utils/email";
+import { bookForPawpiClient } from "@/app/api/utils/calendarEntriesServer";
 
 vi.mock("@/auth", () => ({ auth: vi.fn() }));
 vi.mock("@/app/api/utils/sql", () => ({ default: vi.fn(), getActiveTx: () => null, runWithTx: (_tx, fn) => fn() }));
 vi.mock("@/app/api/utils/email", () => ({
   sendEmail: vi.fn(async () => ({ sent: true, id: "m1" })),
   redactEmail: (a) => a,
+}));
+
+// The PawPi-account match (0175) is unit-tested in utils/calendarEntriesServer.test.js; here it
+// answers "no match" unless a test says otherwise, so the plain-entry paths keep their sql order.
+vi.mock("@/app/api/utils/calendarEntriesServer", async (importOriginal) => ({
+  ...(await importOriginal()),
+  bookForPawpiClient: vi.fn(async () => null),
 }));
 
 const SESSION = { user: { id: 42 }, expires: "9999999999" };
@@ -54,6 +62,7 @@ const ROW = {
 
 beforeEach(() => {
   vi.clearAllMocks();
+  bookForPawpiClient.mockResolvedValue(null);
   vi.spyOn(console, "error").mockImplementation(() => {});
 });
 
@@ -142,6 +151,22 @@ describe("POST calendar-entries", () => {
     expect(sendEmail).not.toHaveBeenCalled();
   });
 
+  it("a PawPi client's appointment becomes a booking in their app; no entry is inserted", async () => {
+    bookForPawpiClient.mockResolvedValueOnce({ id: 900, pet_id: 3, owner_user_id: 55 });
+    arrange([{ name: "Northside Vet", time_zone: "America/Argentina/Buenos_Aires" }]);
+    const res = await POST(req("POST", { ...body, notify_client: true, lang: "en" }), PARAMS);
+    expect(res.status).toBe(201);
+    const json = await res.json();
+    expect(json.linked).toBe(true);
+    expect(json.booking.id).toBe(900);
+    expect(bookForPawpiClient).toHaveBeenCalledWith(
+      expect.objectContaining({ providerId: "100", userId: 7, entry: expect.objectContaining({ client_email: "ana@example.com", pet_name: "Toby" }) }),
+    );
+    const allSql = sql.mock.calls.map((c) => c[0].join(" ")).join("\n");
+    expect(allSql).not.toContain("INSERT INTO provider_calendar_entries");
+    expect(sendEmail).toHaveBeenCalledTimes(1);
+  });
+
   it("notify_client:true emails the client, in the business's zone", async () => {
     arrange([ROW], [{ name: "Northside Vet", time_zone: "America/Argentina/Buenos_Aires" }]);
     const res = await POST(req("POST", { ...body, notify_client: true, lang: "es" }), PARAMS);
@@ -216,6 +241,17 @@ describe("PATCH / DELETE calendar-entries/[entryId]", () => {
     expect(sendEmail).toHaveBeenCalledWith(
       expect.objectContaining({ to: "ana@example.com", subject: "Your appointment at Northside Vet" }),
     );
+  });
+
+  it("an email added on an edit that matches a PawPi pet moves it into their app and retires the entry", async () => {
+    bookForPawpiClient.mockResolvedValueOnce({ id: 901, pet_id: 3, owner_user_id: 55 });
+    arrange([{ ...ROW, client_email: null }], [ROW], []);
+    const res = await PATCH(req("PATCH", { client_email: "ana@example.com" }), ENTRY_PARAMS);
+    const json = await res.json();
+    expect(json.linked).toBe(true);
+    expect(text(4)).toContain("SET deleted_at = NOW()");
+    expect(values(4)).toEqual(["5", "100"]);
+    expect(sendEmail).not.toHaveBeenCalled();
   });
 
   it("adding an email without notify_client sends nothing", async () => {
