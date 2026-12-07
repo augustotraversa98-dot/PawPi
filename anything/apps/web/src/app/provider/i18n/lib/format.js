@@ -20,13 +20,28 @@ export function formatNumber(value, lang, options) {
   return new Intl.NumberFormat(NUMBER_LOCALE[lang], options).format(Number(value) || 0);
 }
 
-/** Integer cents → "ARS 1.250,00" (es) / "ARS 1,250.00" (en). */
+/**
+ * THE price format of the panel (every screen goes through here, so a price reads the same everywhere).
+ * Integer cents → pesos as "$ 1.250" / "$ 1.250,50" (es) and "$1,250" / "$1,250.50" (en): the "$" sign, the
+ * language's grouping, and decimals only when there are cents, like the app and the public site. Another currency
+ * keeps its code so it is never mistaken for pesos: "USD 1.250" (es) / "USD 1,250" (en). Missing currency = ARS.
+ */
 export function formatMoney(cents, currency, lang) {
-  const amount = formatNumber((Number(cents) || 0) / 100, lang, {
-    minimumFractionDigits: 2,
-    maximumFractionDigits: 2,
-  });
-  return `${currency || "ARS"} ${amount}`;
+  const code = String(currency || "ARS").toUpperCase(); // i18n-ok: currency code
+  const value = (Number(cents) || 0) / 100;
+  const decimals = Math.round(Number(cents) || 0) % 100 === 0 ? 0 : 2;
+  try {
+    return new Intl.NumberFormat(NUMBER_LOCALE[lang] ?? NUMBER_LOCALE.es, {
+      style: "currency",
+      currency: code,
+      currencyDisplay: code === "ARS" ? "narrowSymbol" : "code", // i18n-ok: Intl option
+      minimumFractionDigits: decimals,
+      maximumFractionDigits: decimals,
+    }).format(value);
+  } catch {
+    // An unknown currency code: plain number after the code.
+    return `${code} ${formatNumber(value, lang, { minimumFractionDigits: decimals, maximumFractionDigits: decimals })}`;
+  }
 }
 
 const DATE_ONLY = /^\d{4}-\d{2}-\d{2}$/;

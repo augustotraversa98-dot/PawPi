@@ -30,8 +30,13 @@ describe("numbers and money", () => {
   it("uses es-AR separators in Spanish", () => {
     expect(formatNumber(1234567.5, "es")).toBe("1.234.567,5");
     expect(formatNumber(1234567.5, "en")).toBe("1,234,567.5");
-    expect(formatMoney(125000, "ARS", "es")).toBe("ARS 1.250,00");
-    expect(formatMoney(125000, null, "en")).toBe("ARS 1,250.00");
+    // One format for every price in the panel: "$", the language's grouping, decimals only when there are cents.
+    expect(formatMoney(125000, "ARS", "es")).toBe("$\u00a01.250");
+    expect(formatMoney(125050, "ARS", "es")).toBe("$\u00a01.250,50");
+    expect(formatMoney(125000, null, "en")).toBe("$1,250");
+    expect(formatMoney(125050, "ars", "en")).toBe("$1,250.50");
+    // Another currency keeps its code so it is never read as pesos.
+    expect(formatMoney(125000, "USD", "es")).toBe("USD\u00a01.250");
   });
 });
 
