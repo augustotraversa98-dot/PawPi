@@ -1,16 +1,24 @@
-# PawPi as a self-fixing, self-improving system: plan
+# PawPi as a self-improving system (enhancements first): plan
 
 _Written 2026-12-07. Owner: Tats. This is the source of truth for every agent loop that changes PawPi without a person in the
-middle (the Grafana autofix workflow, the 6-hourly health sweep, the nightly improvement run). Agents: read this before acting._
+middle (the Grafana autofix workflow, the 6-hourly health sweep, the nightly enhancement run). Agents: read this before acting._
 
-## 1. The goal, stated honestly
+## 1. The goal: enhancements first, fixes only when users are hurt
 
-PawPi should notice its own problems (errors, slowness, security gaps, design drift), fix the small ones by itself, ship the fix
-safely, and roll back if the fix makes things worse. A person is needed only for decisions that cannot be undone or that change
-the product: database migrations, secrets, money, App Store builds, and anything the safety gate refuses.
+**Owner's rule (Tats, 2026-12-07): the agents' job is to enhance PawPi. Fixes are kept to the minimum.** Concretely:
 
-"Fully autonomous" is not the target, and should not be. The target is: **every change is either small, tested and reversible (the
-machine merges it), or it lands as a ready-to-approve item for Tats (one tap).** Everything below is built to keep that line sharp.
+- **Agent time goes to enhancements**: faster screens and endpoints, better security posture, smoother design, more complete
+  translations, fewer bottlenecks. Each enhancement is a small PR that makes the app better, not a reaction to a ticket.
+- **A fix is made only when users are hurt right now**: a P1 alert, `main` red, a failed or crashed deploy, or a real error spike
+  in the digest. Everything else that looks "wrong" (a warning, a minor advisor note, a flaky-looking log line) is **not** turned
+  into a fix PR or a `needs-human` issue. It is noted once in the weekly report, and a later enhancement lane may pick it up.
+- **Fewer fixes over time is the measure of success.** Enhancement lanes favour changes that prevent bugs (tests around fragile
+  flows, stricter validation, clearer empty and error states), so the fix loops have less to do each month.
+- A person is needed only for decisions that cannot be undone or that change the product: database migrations, secrets, money,
+  App Store builds, and anything the safety gate refuses.
+
+Every change is either small, tested and reversible (the machine merges it), or it lands as a ready-to-approve item for Tats
+(one tap).
 
 ## 2. What already runs today
 
@@ -48,27 +56,27 @@ Synthetic checks        ─┘                            ─┘                
 
 | # | Loop | Cadence | Scope | Status |
 |---|---|---|---|---|
-| L1 | Incident autofix | On P1 alert | One alert, one minimal fix | **Live** |
-| L2 | Health sweep | Every 6 h | Regressions: CI, deploys, errors, slow endpoints, advisors | **Live**; gains the Grafana digest (section 4) |
-| L3 | **Nightly improvement run** | Daily 03:00 (Tats's time), one lane per day | Proactive improvements, at most 1 PR per night | **Proposed** (needs Tats's yes: it uses plan usage) |
+| L1 | Incident autofix | On P1 alert | One alert, one minimal fix (users are hurt) | **Live** |
+| L2 | Health sweep | Every 6 h | **Only user-hurting breakage**: main red, failed deploy, P1-level error spike. Minor findings go to the weekly report, not to fix PRs or issues | **Live**; narrowed on 2026-12-07 |
+| L3 | **Nightly enhancement run** | Daily 03:00 (Tats's time), one lane per day | Enhancements only, at most 1 PR per night | **Proposed** (needs Tats's yes: it uses plan usage) |
 | L4 | Weekly report | Mondays | What merged, what was reverted, open `needs-human`, trend of the digest numbers | Proposed, folded into L3's Monday run |
 
-**L3 lanes (rotating so each night is small and reviewable):**
+**L3 enhancement lanes (rotating so each night is small and reviewable; never "fix the backlog"):**
 
 | Day | Lane | Inputs | Typical output |
 |---|---|---|---|
-| Mon | **Weekly report** + reliability | Digest (168 h), merged/reverted PRs, flaky CI runs | Report issue; fix one flaky test or noisy alert |
-| Tue | **Performance** | Digest: slowest routes p95, DB p95, slow screens; Supabase performance advisors | One index proposal (as a migration PR for approval) or one query/N+1 fix |
-| Wed | **Security** | Supabase security advisors, `npm audit`/`bun audit`, CodeQL + Dependabot alerts (once on), gitleaks | Patch-level dependency bump or a hardening fix; RLS/grant findings as migration PRs |
-| Thu | **Design and UX** | `pawpi-brand-kit/BRAND-GUIDELINES.md`, EN/ES locale parity, client error top 10 by screen | Brand-rule fixes, missing ES strings, empty-state/error-state polish |
-| Fri | **Bottlenecks and cost** | Event-loop lag, Grafana usage vs free tier, Railway metrics, bundle size | One bottleneck fix or a cardinality trim |
+| Mon | **Weekly report** + resilience | Digest (168 h), merged/reverted PRs, minor findings noted during the week | Report for Tats; one change that makes a fragile flow sturdier (a guard, a test, a clearer error state) |
+| Tue | **Speed** | Digest: slowest routes p95, DB p95, slow screens; Supabase performance advisors | Make one slow screen or endpoint faster (caching, fewer round trips, an index proposal as a migration PR) |
+| Wed | **Security hardening** | Supabase security advisors, `bun audit`, CodeQL + Dependabot alerts (once on) | One hardening step (stricter input validation, a patch-level dependency bump, tighter grants as a migration PR) |
+| Thu | **Design and UX** | `pawpi-brand-kit/BRAND-GUIDELINES.md`, EN/ES locale parity, screens users visit most | One visible polish: brand consistency, ES copy, empty and loading states, accessibility labels |
+| Fri | **Bottlenecks and cost** | Event-loop lag, Grafana usage vs free tier, Railway metrics, bundle size | Remove one bottleneck or shrink one cost (bundle size, query count, metric cardinality) |
 | Sat/Sun | Off | | Keeps weekend changes at zero unless an alert fires (L1 still runs) |
 
 ### 3.2 Autonomy tiers (what may merge without a person)
 
 | Tier | Examples | Who merges |
 |---|---|---|
-| **A: auto** | Small code fixes with tests, inside the autofix gate's limits or (for the sweep and L3) ≤ 300 lines, no migration, no secret, no workflow change; translations; brand-rule fixes | The loop, once the 3 required checks are green; then verify the deploy, revert on failure |
+| **A: auto** | Small enhancements and user-hurting fixes, with tests, inside the autofix gate's limits or (for the sweep and L3) ≤ 300 lines, no migration, no secret, no workflow change; translations; brand polish | The loop, once the 3 required checks are green; then verify the deploy, revert on failure |
 | **B: one tap** | Migrations (via the approval-gated workflow, section 5), dependency **major** bumps, anything touching auth, payments, RLS, `scripts/autofix/`, `.github/workflows/` | Opened ready; Tats approves (GitHub app) |
 | **C: never by an agent** | Secrets and env vars, paid plans, deleting data, App Store/Play submissions, branch-protection changes, force pushes | Tats only, from a ready-to-paste instruction |
 
@@ -137,6 +145,6 @@ giving an agent a database URL (no human gate at all).
 1. **Now (this PR):** the read-only digest, the approval-gated migration workflow and this plan.
 2. **Tats (about 10 minutes, steps in the PR):** Viewer token; `production-db` environment + secret; branch ruleset; security toggles.
 3. **Next PR (Tats reviews, because it touches the autofix workflow):** the autofix investigation receives the digest as data.
-4. **Then:** the health sweep reads the digest every run; the nightly improvement run starts with the Tuesday (performance) and
+4. **Then:** the health sweep reads the digest every run; the nightly enhancement run starts with the Tuesday (speed) and
    Thursday (design) lanes only, for two weeks; then all lanes.
 5. **After a month:** review the merged and reverted counts. Widen tier A only if no auto-merge was reverted.
