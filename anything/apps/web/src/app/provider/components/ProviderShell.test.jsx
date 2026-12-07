@@ -109,7 +109,7 @@ describe("ProviderShell foundation", () => {
     expect(screen.getByText("active:1")).toBeInTheDocument();
   });
 
-  it("renders all 18 nav items, still one flat set of links", async () => {
+  it("renders all 19 nav items, still one flat set of links", async () => {
     // A provider holding every capability sees every section (nothing filtered out).
     mockProviders([
       { id: 1, name: "Happy Paws", provider_type: "vet", capabilities: ALL_CAPS },
@@ -130,6 +130,7 @@ describe("ProviderShell foundation", () => {
       "Calendar",
       "Calendar import",
       "Storefront",
+      "My website",
       "Services",
       "Products",
       "Locations",

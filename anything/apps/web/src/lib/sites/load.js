@@ -1,0 +1,132 @@
+// PawPi Sites: read the site model (provider + its live PawPi data) from the database.
+//
+// Two readers:
+//   • loadPublicSite(slug): the public page. Runs with NO identity in scope, so RLS returns only a PUBLISHED provider
+//     with a LIVE site, its active services/products and its visible reviews (0024 / 0028 / 0037 / 0173 policies).
+//   • loadSiteForProvider(providerId): the panel preview. Runs inside the panel request's identity scope, so active
+//     staff also see a draft site (and a draft provider).
+// Both return null when there is nothing to show. undefined_table (42P01, provider_sites not applied yet) → null.
+
+import sql from "@/app/api/utils/sql";
+import { withSavepoint } from "@/app/api/utils/requestContext";
+
+const UNDEFINED_TABLE = "42P01";
+
+export const SITE_SLUG_RE = /^[a-z0-9][a-z0-9-]{0,79}$/;
+
+async function loadContent(provider) {
+  const [locations, services, products, reviews] = await Promise.all([
+    sql`
+      SELECT name, address, lat, lng, hours_json, phone
+      FROM provider_locations
+      WHERE provider_id = ${provider.id}
+      ORDER BY created_at ASC
+    `,
+    sql`
+      SELECT id, name, description, duration_min, price_cents
+      FROM provider_services
+      WHERE provider_id = ${provider.id} AND active = true
+      ORDER BY is_featured DESC, sort_order ASC, created_at ASC
+      LIMIT 60
+    `,
+    sql`
+      SELECT id, name, description, image_urls[1] AS image_url, price_cents, currency
+      FROM shop_products
+      WHERE provider_id = ${provider.id} AND active = true AND is_rx = false
+      ORDER BY is_featured DESC, sort_order ASC, created_at ASC
+      LIMIT 24
+    `,
+    sql`
+      SELECT rating, body, created_at
+      FROM provider_reviews
+      WHERE provider_id = ${provider.id} AND hidden_at IS NULL AND body IS NOT NULL AND body <> ''
+      ORDER BY created_at DESC
+      LIMIT 6
+    `,
+  ]);
+  return { locations, services, products, reviews };
+}
+
+export async function loadPublicSite(slug) {
+  if (typeof slug !== "string" || !SITE_SLUG_RE.test(slug)) return null;
+  try {
+    const rows = await sql`
+      SELECT
+        p.id, p.slug, p.name, p.provider_type, p.bio, p.logo_url, p.cover_image_url,
+        p.website_url, p.instagram_url, p.facebook_url, p.google_maps_url,
+        (SELECT ROUND(AVG(r.rating)::numeric, 1) FROM provider_reviews r WHERE r.provider_id = p.id AND r.hidden_at IS NULL) AS avg_rating,
+        (SELECT COUNT(*)::int FROM provider_reviews r WHERE r.provider_id = p.id AND r.hidden_at IS NULL) AS review_count,
+        s.status AS site_status, s.theme, s.tagline, s.about, s.whatsapp
+      FROM providers p
+      JOIN provider_sites s ON s.provider_id = p.id
+      WHERE p.slug = ${slug} AND p.status = 'published' AND s.status = 'live'
+      LIMIT 1
+    `;
+    if (rows.length === 0) return null;
+    return toModel(rows[0], await loadContent(rows[0]));
+  } catch (e) {
+    if (e?.code === UNDEFINED_TABLE) return null;
+    throw e;
+  }
+}
+
+export async function loadSiteForProvider(providerId) {
+  const rows = await sql`
+    SELECT
+      p.id, p.slug, p.name, p.provider_type, p.bio, p.logo_url, p.cover_image_url,
+      p.website_url, p.instagram_url, p.facebook_url, p.google_maps_url, p.status AS provider_status,
+      (SELECT ROUND(AVG(r.rating)::numeric, 1) FROM provider_reviews r WHERE r.provider_id = p.id AND r.hidden_at IS NULL) AS avg_rating,
+      (SELECT COUNT(*)::int FROM provider_reviews r WHERE r.provider_id = p.id AND r.hidden_at IS NULL) AS review_count
+    FROM providers p
+    WHERE p.id = ${providerId}
+    LIMIT 1
+  `;
+  if (rows.length === 0) return null;
+  let site = null;
+  try {
+    // In a SAVEPOINT: a missing table must not abort the request's transaction (the content reads follow).
+    const siteRows = await withSavepoint(
+      () => sql`
+        SELECT status AS site_status, theme, tagline, about, whatsapp, published_at, updated_at
+        FROM provider_sites
+        WHERE provider_id = ${providerId}
+        LIMIT 1
+      `,
+    );
+    site = siteRows[0] ?? null;
+  } catch (e) {
+    if (e?.code !== UNDEFINED_TABLE) throw e;
+    return { ...toModel(rows[0], await loadContent(rows[0])), available: false };
+  }
+  return { ...toModel({ ...rows[0], ...(site ?? {}) }, await loadContent(rows[0])), available: true, exists: site !== null };
+}
+
+function toModel(row, content) {
+  return {
+    provider: {
+      id: row.id,
+      slug: row.slug,
+      name: row.name,
+      provider_type: row.provider_type,
+      bio: row.bio,
+      logo_url: row.logo_url,
+      cover_image_url: row.cover_image_url,
+      website_url: row.website_url,
+      instagram_url: row.instagram_url,
+      facebook_url: row.facebook_url,
+      google_maps_url: row.google_maps_url,
+      status: row.provider_status ?? "published",
+      avg_rating: row.avg_rating,
+      review_count: row.review_count,
+    },
+    site: {
+      status: row.site_status ?? "draft",
+      theme: row.theme ?? "calido",
+      tagline: row.tagline ?? null,
+      about: row.about ?? null,
+      whatsapp: row.whatsapp ?? null,
+      published_at: row.published_at ?? null,
+    },
+    ...content,
+  };
+}
