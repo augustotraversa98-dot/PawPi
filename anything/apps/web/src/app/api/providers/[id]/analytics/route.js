@@ -62,17 +62,19 @@ async function GET(request, { params }) {
       FROM orders
       WHERE provider_id = ${providerId} AND status = 'paid'
     `;
+    // Argentina months (a paid order on the 31st at 22:30 is in that month, not the next UTC one).
     const revenueByMonth = await sql`
       SELECT
-        to_char(date_trunc('month', created_at), 'YYYY-MM') AS month,
+        to_char(date_trunc('month', created_at AT TIME ZONE 'America/Argentina/Buenos_Aires'), 'YYYY-MM') AS month,
         COALESCE(SUM(amount_cents), 0)::bigint AS revenue_cents,
         COUNT(*)::int AS order_count
       FROM orders
       WHERE provider_id = ${providerId}
         AND status = 'paid'
-        AND created_at >= date_trunc('month', now()) - interval '5 months'
-      GROUP BY date_trunc('month', created_at)
-      ORDER BY date_trunc('month', created_at) ASC
+        AND created_at AT TIME ZONE 'America/Argentina/Buenos_Aires'
+          >= date_trunc('month', now() AT TIME ZONE 'America/Argentina/Buenos_Aires') - interval '5 months'
+      GROUP BY 1
+      ORDER BY 1 ASC
     `;
     const currencyRows = await sql`
       SELECT currency, COUNT(*)::int AS n

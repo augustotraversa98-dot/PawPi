@@ -23,7 +23,7 @@ import salesCopy from "../i18n/sales";
 import { useProviderCopy } from "../i18n/lib/useProviderCopy";
 import {
   fill,
-  formatDate,
+  formatDay,
   formatMoney,
   formatMonth,
   formatNumber,
@@ -43,10 +43,10 @@ const METRICS = ["net", "gross"];
 const named = (names, value) =>
   Object.hasOwn(names, value) ? names[value] : value;
 
-// The day part of a timestamp: "2026-12-31" (es: "31/12/2026").
+// The day a payment or sale happened, in Argentina: "2026-12-31" (es: "31/12/2026"). Cutting the UTC timestamp put a
+// 22:30 payment on the next day.
 function dayOf(value, lang) {
-  const day = String(value).slice(0, 10);
-  return formatDate(day, lang) || day;
+  return formatDay(value, lang) || String(value).slice(0, 10);
 }
 
 function StatCard({ Icon, label, value, sub, accent }) {

@@ -73,6 +73,27 @@ export function formatDate(value, lang, options = {}) {
     : `${parts.year}-${parts.month}-${parts.day}`;
 }
 
+// PawPi's businesses are in Argentina: the day a moment falls on, unless the business set another zone.
+export const PANEL_TIME_ZONE = "America/Argentina/Buenos_Aires"; // i18n-ok: IANA zone
+
+// A date column the API sent as midnight UTC ("2026-06-16T00:00:00.000Z" is how a DATE serializes): a calendar day.
+const MIDNIGHT_UTC = /^(\d{4}-\d{2}-\d{2})T00:00:00(\.0+)?(Z|\+00:?00)$/;
+
+/**
+ * The calendar day of a stored value, in the business's own time zone: "16/06/2026" (es) / "2026-06-16" (en).
+ * A moment (a timestamp such as created_at) is turned into the day it was THERE: a payment at 22:30 in Buenos Aires
+ * is 01:30 UTC the next day, and cutting the UTC text ("…T01:30Z".slice(0, 10)) showed that next day. A plain date
+ * ("2026-06-16", or a DATE sent as midnight UTC) is a wall-clock day and never moves. "" when unreadable.
+ */
+export function formatDay(value, lang, timeZone = PANEL_TIME_ZONE) {
+  if (value == null || value === "") return "";
+  const text = String(value);
+  if (DATE_ONLY.test(text)) return formatDate(text, lang);
+  const midnight = MIDNIGHT_UTC.exec(text);
+  if (midnight) return formatDate(midnight[1], lang);
+  return formatDate(value, lang, { timeZone: timeZone || PANEL_TIME_ZONE });
+}
+
 /** "14:30". A "14:30[:00]" string is a wall-clock time and is kept as written. */
 export function formatTime(value, { timeZone } = {}) {
   if (value == null || value === "") return "";

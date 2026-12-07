@@ -3,6 +3,7 @@ import {
   fill,
   formatDate,
   formatDateTime,
+  formatDay,
   formatMoney,
   formatMonth,
   formatNumber,
@@ -37,6 +38,23 @@ describe("numbers and money", () => {
     expect(formatMoney(125050, "ars", "en")).toBe("$1,250.50");
     // Another currency keeps its code so it is never read as pesos.
     expect(formatMoney(125000, "USD", "es")).toBe("USD\u00a01.250");
+  });
+});
+
+describe("the day a stored value falls on (formatDay)", () => {
+  it("puts a timestamp on the Argentina day, not the UTC day", () => {
+    // 22:30 in Buenos Aires on 16 June is 01:30 UTC on the 17th.
+    expect(formatDay("2026-06-17T01:30:00.000Z", "es")).toBe("16/06/2026");
+    expect(formatDay("2026-06-17T01:30:00Z", "en")).toBe("2026-06-16");
+    expect(formatDay("2026-06-17T15:00:00Z", "es")).toBe("17/06/2026");
+  });
+  it("keeps a plain date, and a DATE sent as midnight UTC, on its own day", () => {
+    expect(formatDay("2026-06-16", "es")).toBe("16/06/2026");
+    expect(formatDay("2026-06-16T00:00:00.000Z", "es")).toBe("16/06/2026");
+  });
+  it("is empty for no value", () => {
+    expect(formatDay(null, "es")).toBe("");
+    expect(formatDay("", "en")).toBe("");
   });
 });
 
