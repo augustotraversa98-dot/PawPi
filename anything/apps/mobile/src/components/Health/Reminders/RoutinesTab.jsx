@@ -17,6 +17,7 @@ import useRoutinesStore from "@/store/routinesStore";
 import { ROUTINE_TYPES, ROUTINE_TYPE_CONFIG } from "@/data/routinesData";
 import { useCurrentPet } from "@/hooks/usePetProfile";
 import { usePetPermissions } from "@/hooks/usePetPermissions";
+import InlineNotice, { useInlineNotice } from "@/components/ui/InlineNotice";
 import RoutineCard from "./RoutineCard";
 import RoutineTypeSelector from "./RoutineTypeSelector";
 import FeedingRoutineModal from "./FeedingRoutineModal";
@@ -72,6 +73,10 @@ export default function RoutinesTab({ editRoutineId } = {}) {
   // After an edit / toggle clears this routine's `${id}::early` acks server-side,
   // refetch the dismissals query so Health → Today re-derives heads-up without
   // the stale keys (the cleared occurrences surface again in their early window).
+  // A short confirmation after a save or delete. It used to be a pop-up the person had to dismiss with OK after every
+  // single save (an extra tap on the core flow); the sheet closing and the card updating already show it worked.
+  const [notice, showNotice] = useInlineNotice();
+
   const invalidateDismissals = useCallback(() => {
     if (currentPet?.id != null) {
       queryClient.invalidateQueries({
@@ -234,11 +239,11 @@ export default function RoutinesTab({ editRoutineId } = {}) {
       if (editingRoutine) {
         await updateRoutine(routineToSave.id, routineToSave);
         invalidateDismissals();
-        Alert.alert(t("routines.toast.saved"));
+        showNotice(t("routines.toast.saved"));
       } else {
         await addRoutine(routineToSave);
         invalidateRoutinesExist(); // tick Home's "Set your first reminder" item
-        Alert.alert(t("routines.toast.created"));
+        showNotice(t("routines.toast.created"));
       }
       formTelemetry.complete();
       trackFunnel("routines", "routine_saved");
@@ -264,7 +269,7 @@ export default function RoutinesTab({ editRoutineId } = {}) {
       // If that was the last routine, Home's "Set your first reminder" item must
       // un-tick — refresh the existence query.
       invalidateRoutinesExist();
-      Alert.alert(t("routines.toast.deleted"));
+      showNotice(t("routines.toast.deleted"));
     } catch (error) {
       console.error("[RoutinesTab] Error deleting routine:", error);
       Alert.alert(t("routines.errors.deleteFailed"));
@@ -290,7 +295,7 @@ export default function RoutinesTab({ editRoutineId } = {}) {
       if (status === "deletedRoutine") {
         invalidateRoutinesExist(); // Home's "Set your first reminder" may un-tick
         closeAllModals();
-        Alert.alert(t("routines.toast.deleted"));
+        showNotice(t("routines.toast.deleted"));
       } else {
         Alert.alert(t(ITEM_REMOVED_TOAST[type] || "routines.toast.saved"));
       }
@@ -535,6 +540,13 @@ export default function RoutinesTab({ editRoutineId } = {}) {
           <Plus size={28} color="#FFF" strokeWidth={3} />
         </TouchableOpacity>
       )}
+
+      <InlineNotice
+        notice={notice}
+        testID="routines-notice"
+        right={showFab ? 20 + FAB_SIZE + 12 : 20}
+        bottom={bottomClearance + FAB_GAP + 8}
+      />
 
       {/* Routine Type Selector */}
       <RoutineTypeSelector

@@ -273,8 +273,9 @@ export default function FeedingRoutineModal({
       routine.id = editingRoutine.id;
     }
 
+    // The routines screen closes this sheet once the routine is stored. A failed save leaves it open with
+    // everything as typed (closing first threw the person's input away behind the error message).
     onSave(routine);
-    onClose();
   };
 
   // Step 1: Meal Count Selection
