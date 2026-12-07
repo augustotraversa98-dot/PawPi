@@ -77,6 +77,18 @@ export default function ProviderProfile({ providerId }) {
     defaultValues: seedFrom(null),
   });
 
+  // Read once at mount (provider pages render client-only, after hydration).
+  const hoursLinked = typeof window !== "undefined" && window.location.hash === "#hours";
+  // Once the page has rendered (the provider has loaded), bring the linked hours section into view.
+  useEffect(() => {
+    if (!hoursLinked || !provider) return;
+    const go = () => document.getElementById("hours")?.scrollIntoView?.({ block: "start" });
+    go();
+    // Cards above it (capabilities, settings) finish loading a moment later and push it down: scroll again.
+    const later = setTimeout(go, 600);
+    return () => clearTimeout(later);
+  }, [hoursLinked, provider]);
+
   // Seed the form once the provider loads (and whenever it changes after a save).
   useEffect(() => {
     if (provider) {
@@ -234,8 +246,10 @@ export default function ProviderProfile({ providerId }) {
       {/* Open hours (Phase 2) — the availability editor, relocated from its own nav page into
           a collapsible section here. Collapsed by default to keep Profile scannable; the editor
           manages its own hooks/mutations (its data loads when the section mounts). */}
-      <div className="mt-4 rounded-2xl border border-[#FFD9B3] bg-white p-6">
-        <AdvancedSection label={t.openHours}>
+      {/* /provider/profile#hours (the dashboard's "Set your hours" step, the old /provider/availability link) opens
+          this section and scrolls to it, instead of landing at the top with the hours collapsed further down. */}
+      <div id="hours" className="mt-4 scroll-mt-20 rounded-2xl border border-[#FFD9B3] bg-white p-6">
+        <AdvancedSection label={t.openHours} defaultOpen={hoursLinked}>
           <ProviderAvailability providerId={providerId} />
         </AdvancedSection>
       </div>
