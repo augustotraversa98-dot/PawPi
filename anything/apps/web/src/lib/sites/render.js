@@ -140,7 +140,7 @@ export function siteDescription(model, lang) {
 // ─── schema.org JSON-LD ─────────────────────────────────────────────────────────────────────────────────────────
 
 export function buildJsonLd(model, url) {
-  const { provider, site, locations = [], services = [], products = [], reviews = [] } = model;
+  const { provider, site, locations = [], services = [], products = [] } = model;
   const location = locations[0];
   const data = {
     "@context": "https://schema.org",
@@ -199,26 +199,9 @@ export function buildJsonLd(model, url) {
   if (offers.length > 0) {
     data.hasOfferCatalog = { "@type": "OfferCatalog", name: provider.name, itemListElement: offers };
   }
-  const count = Number(provider.review_count) || 0;
-  if (count > 0 && provider.avg_rating != null) {
-    data.aggregateRating = {
-      "@type": "AggregateRating",
-      ratingValue: Number(provider.avg_rating),
-      reviewCount: count,
-      bestRating: 5,
-      worstRating: 1,
-    };
-    const withText = reviews.filter((r) => r.body);
-    if (withText.length > 0) {
-      data.review = withText.map((r) => ({
-        "@type": "Review",
-        reviewRating: { "@type": "Rating", ratingValue: Number(r.rating), bestRating: 5 },
-        reviewBody: r.body,
-        author: { "@type": "Person", name: SITE_COPY.es.reviewer },
-        ...(r.created_at ? { datePublished: String(new Date(r.created_at).toISOString()).slice(0, 10) } : {}),
-      }));
-    }
-  }
+  // No aggregateRating / review here: Google treats reviews of a business marked up on that business's own site as
+  // "self-serving" (no star rich results, and it can read as spammy markup). The reviews stay visible on the page and in
+  // index.md / llms.txt.
   return data;
 }
 

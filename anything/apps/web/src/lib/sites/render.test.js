@@ -143,7 +143,9 @@ describe("buildJsonLd", () => {
     expect(ld.name).toBe("Northside Veterinary Clinic");
     expect(ld.address.streetAddress).toBe("Av. Siempreviva 742, CABA");
     expect(ld.geo).toEqual({ "@type": "GeoCoordinates", latitude: -34.58, longitude: -58.42 });
-    expect(ld.aggregateRating).toMatchObject({ ratingValue: 4.7, reviewCount: 12 });
+    // Self-serving reviews are not marked up (Google review-snippet policy); they stay visible on the page.
+    expect(ld.aggregateRating).toBeUndefined();
+    expect(ld.review).toBeUndefined();
     expect(ld.openingHoursSpecification).toHaveLength(2);
     expect(ld.hasOfferCatalog.itemListElement).toHaveLength(2);
     expect(ld.hasOfferCatalog.itemListElement[0]).toMatchObject({ price: "25000.00", priceCurrency: "ARS" });
