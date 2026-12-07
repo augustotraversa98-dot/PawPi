@@ -43,3 +43,17 @@ describe("winbackEmail — warm, real hook, EN + ES", () => {
     expect(text).not.toMatch(NO_SHAME);
   });
 });
+
+describe("win-back milestone day counts", () => {
+  const birthday = (locale, inDays) =>
+    winbackEmail({ locale, hook: "milestone", milestoneKind: "birthday", petName: "Rex", inDays }).text;
+  it("says hoy / mañana instead of 'en 0 días' / 'en 1 días'", () => {
+    expect(birthday("es", 0)).toContain("El cumple de Rex es hoy");
+    expect(birthday("es", 1)).toContain("El cumple de Rex es mañana");
+    expect(birthday("es", 5)).toContain("El cumple de Rex es en 5 días");
+    expect(birthday("en", 1)).toContain("Rex's birthday is tomorrow");
+    const gotcha = winbackEmail({ locale: "es", hook: "milestone", petName: "Rex", inDays: 0 }).text;
+    expect(gotcha).toContain("¡Hoy es el día de adopción de Rex!");
+    expect(gotcha).not.toMatch(/en \d+ días?/);
+  });
+});
