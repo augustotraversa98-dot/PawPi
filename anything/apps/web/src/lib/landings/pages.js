@@ -15,7 +15,7 @@
 import { LANDING_EXTRAS } from "./extras.js";
 
 // Shown on every page and sent as dateModified: bump it when the content changes.
-export const LANDING_UPDATED = "2026-12-06";
+export const LANDING_UPDATED = "2026-12-07";
 
 export const LANDING_GROUPS = {
   about: { es: "PawPi", en: "PawPi" },
@@ -77,6 +77,10 @@ const BASE_PAGES = [
           a: "PawPi es una app para iPhone que reúne todo lo de tu perro: salud y recordatorios, historia clínica, chapita QR, familia y cuidadores, comunidad, adopción y servicios cercanos.",
         },
         {
+          q: "¿PawPi es gratis?",
+          a: "Sí. PawPi es gratis para descargar y usar, para todos. Más adelante va a sumar algunas funciones pagas, pero la app sigue siendo gratis.",
+        },
+        {
           q: "¿En qué teléfonos funciona PawPi?",
           a: "PawPi está en el App Store para iPhone. Quien escanea la chapita QR o abre un enlace de historia clínica no necesita la app: se abre en cualquier navegador.",
         },
@@ -128,6 +132,10 @@ const BASE_PAGES = [
         {
           q: "What is PawPi?",
           a: "PawPi is an iPhone app that brings together everything about your dog: health and reminders, vet records, a QR tag, family and caregivers, community, adoption and nearby services.",
+        },
+        {
+          q: "Is PawPi free?",
+          a: "Yes. PawPi is free to download and use, for everyone. Some paid features will be added later, but the app stays free.",
         },
         {
           q: "Which phones does PawPi work on?",
