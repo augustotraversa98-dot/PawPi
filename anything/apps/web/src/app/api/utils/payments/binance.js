@@ -12,6 +12,7 @@
 import { createHmac, randomUUID, timingSafeEqual } from 'node:crypto';
 import { binanceConfig, PaymentsNotConfiguredError } from './config';
 import { thirdPartySignal } from '../thirdPartyFetch';
+import { asciiOnly, orderKindLabel, orderTitle } from './orderLabel';
 
 export const RAIL = 'binance';
 
@@ -45,8 +46,8 @@ export async function createCheckout({ order, idempotencyKey }) {
     merchantTradeNo: idempotencyKey || `pawpi-${order.id}`,
     orderAmount: (order.amount_cents / 100).toFixed(2),
     currency: 'USDT',
-    description: `PawPi ${order.kind} #${order.id}`,
-    goods: { goodsType: '02', goodsName: `PawPi ${order.kind}` },
+    description: asciiOnly(orderTitle(order)),
+    goods: { goodsType: '02', goodsName: asciiOnly(`PawPi ${orderKindLabel(order.kind)}`) },
   });
   const res = await fetch(`${BASE}/binancepay/openapi/v3/order`, {
     signal: thirdPartySignal(), method: 'POST',

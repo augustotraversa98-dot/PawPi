@@ -23,7 +23,7 @@ export function useSignedInEmail() {
 }
 
 export default function AccountIdentityRows() {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const email = useSignedInEmail();
   const [sending, setSending] = useState(false);
 
@@ -36,7 +36,8 @@ export default function AccountIdentityRows() {
       const res = await fetch(FORGOT_PASSWORD_PATH, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ email }),
+        // The email (and the reset page it links to) follow the app language.
+        body: JSON.stringify({ email, lang: String(i18n?.language || "").startsWith("en") ? "en" : "es" }),
       });
       if (!res.ok) throw new Error("reset link request failed");
       Alert.alert(t("settings.changePasswordSentTitle"), t("settings.changePasswordSentBody", { email }));

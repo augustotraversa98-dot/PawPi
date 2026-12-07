@@ -32,6 +32,7 @@ function makeReactI18nextMock(lang = "en") {
             s = s.replace(new RegExp(`{{${name}}}`, "g"), String(val));
         return s;
       },
+      i18n: { language: lang },
     }),
   };
 }

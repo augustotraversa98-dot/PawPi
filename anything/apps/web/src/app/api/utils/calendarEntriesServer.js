@@ -41,7 +41,8 @@ export async function emailClientAboutEntry({ providerId, entry, serviceName, ev
       startsAt: entry.starts_at,
       endsAt: entry.ends_at,
       timeZone: provider.time_zone ?? null,
-      lang: lang === "es" ? "es" : "en",
+      // The client is almost always in Argentina: Spanish unless the business works in English.
+      lang: lang === "en" ? "en" : "es",
     });
     return await sendEmail({ to: entry.client_email, subject, text });
   } catch (error) {

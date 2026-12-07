@@ -173,7 +173,7 @@ describe("POST /api/account/forgot-password — the token", () => {
 
     const { text } = sendEmail.mock.calls[0][0];
     const raw = decodeURIComponent(
-      text.match(/reset-password\?token=([^\s]+)/)[1],
+      text.match(/reset-password\?token=([^\s&]+)/)[1],
     );
     expect(hashResetToken(raw)).toBe(storedHash);
     // …and the stored value is emphatically not the token itself.
@@ -231,11 +231,21 @@ describe("POST /api/account/forgot-password — the email", () => {
   });
 
   it("sends both a text and an HTML part, and says the link is single-use + expiring", async () => {
-    await POST(post({ email: "owner@example.com" }));
+    await POST(post({ email: "owner@example.com", lang: "en" }));
     const message = sendEmail.mock.calls[0][0];
     expect(message.subject).toBe("Reset your PawPi password");
     expect(message.text).toContain("works once and expires in 30 minutes");
     expect(message.html).toContain("expires in 30 minutes");
     expect(message.text).toContain("you can ignore this email");
+    expect(message.text).toContain("&lang=en");
+  });
+
+  it("writes the email in Spanish (es-AR) when no English was asked for", async () => {
+    await POST(post({ email: "owner@example.com" }));
+    const message = sendEmail.mock.calls[0][0];
+    expect(message.subject).toBe("Restablecé tu contraseña de PawPi");
+    expect(message.text).toContain("vence en 30 minutos");
+    expect(message.text).toContain("&lang=es");
+    expect(message.html).not.toContain("Set a new password");
   });
 });
