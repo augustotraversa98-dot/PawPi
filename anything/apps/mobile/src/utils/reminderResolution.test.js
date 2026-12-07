@@ -356,6 +356,26 @@ describe("buildOverdueReminders — deterministic, store-independent (regression
       }),
     ).toEqual([]);
   });
+
+  it("drops a vet appointment older than the lookback (a July consult must not sit in Overdue in December)", () => {
+    const at = (d) => ({
+      id: `vet_apt_${d.getTime()}`,
+      type: "vet_appointment",
+      petId: "42",
+      scheduledAt: d.toISOString(),
+      appointmentDateTime: d.toISOString(),
+    });
+    const now = new Date(2026, 11, 6, 18, 0, 0);
+    const old = at(new Date(2026, 6, 22, 10, 0, 0));
+    const recent = at(new Date(2026, 11, 1, 10, 0, 0));
+    const overdue = buildOverdueReminders({
+      vetReminders: [old, recent],
+      index: buildResolutionIndex({}),
+      now,
+      petId: "42",
+    });
+    expect(overdue.map((r) => r.id)).toEqual([recent.id]);
+  });
 });
 
 describe("helpers", () => {

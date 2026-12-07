@@ -56,6 +56,19 @@ describe("reminderTapRoute", () => {
       });
     }
   });
+
+  test("a reminder push opens Today on THAT reminder (and its dog), ready to log", () => {
+    expect(
+      reminderTapRoute({ reminderId: "reminder_7_0_2026-12-06_0900", petId: 12, type: "medical_care" }),
+    ).toEqual({
+      pathname: "/(tabs)/health",
+      params: { section: "today", reminderId: "reminder_7_0_2026-12-06_0900", petId: "12" },
+    });
+    expect(pushTapRoute({ reminderId: "reminder_7_x", type: "medication" }).params).toEqual({
+      section: "today",
+      reminderId: "reminder_7_x",
+    });
+  });
 });
 
 describe("pushTapRoute", () => {
@@ -147,7 +160,7 @@ describe("reminder-setup nudge tap", () => {
   test("a normal reminder tap is unchanged", () => {
     expect(pushTapRoute({ reminderId: "r1", type: "feeding" })).toEqual({
       pathname: "/(tabs)/health",
-      params: { section: "today" },
+      params: { section: "today", reminderId: "r1" },
     });
   });
 

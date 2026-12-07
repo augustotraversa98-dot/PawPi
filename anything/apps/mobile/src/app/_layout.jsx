@@ -9,6 +9,7 @@ import { startReminderNotificationSync } from "@/utils/reminderNotificationSync"
 import { startTelehealthReminderSync } from "@/utils/telehealthReminderSync";
 import { initNotifications } from "@/utils/notifications";
 import { registerPushTokenAsync } from "@/utils/registerPushToken";
+import { registerReminderBellCapture } from "@/utils/reminderBell";
 import {
   registerNotificationTapRouting,
   registerSharingNotificationRefresh,
@@ -85,6 +86,12 @@ export default function RootLayout() {
   useEffect(() => {
     if (!isAuthenticated) return undefined;
     return registerNotificationTapRouting();
+  }, [isAuthenticated]);
+
+  // Reminder pushes are listed in the bell: the ones shown from now on and those still in the notification centre.
+  useEffect(() => {
+    if (!isAuthenticated) return undefined;
+    return registerReminderBellCapture();
   }, [isAuthenticated]);
 
   // A sharing notification that arrives while the app is open refreshes who can see what.
