@@ -347,7 +347,7 @@ export const ERROR_CODE_PATTERN = '^[A-Za-z0-9_.-]{1,32}$';
 // api_call.route: a ROUTE TEMPLATE ("/api/pets/:id/profile", params spelled :id) or a bounded fallback token.
 export const ROUTE_PATTERN = '^(?:(?:/[a-z0-9_:*.-]{1,40}){1,8}|unknown|unmatched|overflow)$';
 
-// species: the ACTIVE pet's species key (0177, "any-pet"), so screen views, features and funnels can be split by pet type.
+// species: the ACTIVE pet's species key (0178, "any-pet"), so screen views, features and funnels can be split by pet type.
 // Optional everywhere (a session before the first pet has none). Mirrors lib/species.js SPECIES_KEYS (a test checks).
 export const SPECIES = ['dog', 'cat', 'bird', 'horse', 'reptile', 'small_mammal', 'fish', 'other'];
 

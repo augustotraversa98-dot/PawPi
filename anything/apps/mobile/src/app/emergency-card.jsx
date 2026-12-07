@@ -95,7 +95,7 @@ const contactWarning = (t, mode, value, otherShown = false) => {
   return otherShown ? t("emergencyCard.contactEmailMismatchHidden") : t("emergencyCard.contactEmailMismatch");
 };
 
-// Shared species names (0177): every species key reads in the app language, never the raw stored value.
+// Shared species names (0178): every species key reads in the app language, never the raw stored value.
 function speciesLabel(t, species) {
   if (!species) return species;
   const key = String(species).toLowerCase();

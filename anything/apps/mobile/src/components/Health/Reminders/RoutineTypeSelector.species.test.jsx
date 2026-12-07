@@ -1,4 +1,4 @@
-// Any-pet (0177): routine types follow the pet's species.
+// Any-pet (0178): routine types follow the pet's species.
 import React from "react";
 import { render } from "@testing-library/react-native";
 import RoutineTypeSelector from "./RoutineTypeSelector";
@@ -16,7 +16,7 @@ test("a dog is offered Walks; a cat is not", () => {
   expect(cat.getByText("Recurring photos of paws, claws, ears, teeth, eyes, and more")).toBeTruthy();
 });
 
-test("no species (a pet from before 0177) reads as a dog", () => {
+test("no species (a pet from before 0178) reads as a dog", () => {
   const { getByTestId } = render(<RoutineTypeSelector visible onClose={() => {}} onSelectType={() => {}} />);
   expect(getByTestId("routine-type-walk")).toBeTruthy();
 });

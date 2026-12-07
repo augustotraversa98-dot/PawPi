@@ -88,7 +88,7 @@ export default function BreedPicker({
   autoFocus = false,
   testID = "breed-search",
   scrollable = false,
-  // "dog" (default) or "cat": which breed list to search (0177).
+  // "dog" (default) or "cat": which breed list to search (0178).
   species = "dog",
 }) {
   const { t } = useTranslation();

@@ -3,9 +3,9 @@ import { withRequestContext } from "@/app/api/utils/requestContext";
 import { adminOnly, functionExists } from "@/app/api/utils/adminOnly";
 import { SPECIES_KEYS } from "@/lib/species";
 
-// GET /api/admin/species — the console's "Pets by type": counts per species from app_admin_pets_by_species() (0177,
+// GET /api/admin/species — the console's "Pets by type": counts per species from app_admin_pets_by_species() (0178,
 // SECURITY DEFINER with its own app_is_admin() check). Admin-only, counts only (no names, ids or content). Demo accounts
-// are left out. Before 0177 is applied: { unavailable: true }, never a 500.
+// are left out. Before 0178 is applied: { unavailable: true }, never a 500.
 // → { species: [{ species, pets, owners, new_pets_30d, posts_30d, active_routines }], generated_at }
 
 const COUNT_KEYS = ["pets", "owners", "new_pets_30d", "posts_30d", "active_routines"];

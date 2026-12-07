@@ -23,7 +23,7 @@ describe("GET /api/admin/species", () => {
     expect((await GET(req())).status).toBe(403);
   });
 
-  it("before 0177: unavailable", async () => {
+  it("before 0178: unavailable", async () => {
     sql.mockResolvedValueOnce([{ is_admin: true }]).mockResolvedValueOnce([{ ready: false }]);
     expect(await (await GET(req())).json()).toEqual({ unavailable: true });
   });

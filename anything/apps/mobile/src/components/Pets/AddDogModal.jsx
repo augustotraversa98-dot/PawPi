@@ -346,7 +346,7 @@ export function AddDogModal({ visible, onClose }) {
         </TouchableOpacity>
       </View>
 
-      {/* Kind of pet (0177): dog and cat first, the rest one tap away. A breed from the other list is cleared. */}
+      {/* Kind of pet (0178): dog and cat first, the rest one tap away. A breed from the other list is cleared. */}
       <View style={{ marginBottom: 20 }}>
         <SpeciesPicker
           title={t("species.pickerLabel")}

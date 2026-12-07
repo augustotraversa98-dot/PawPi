@@ -20,7 +20,7 @@ import { emitOnboardingPhoto, backToWizard } from "@/utils/onboardingPhotoBus";
 export default function OnboardingPhotoScreen() {
   const insets = useSafeAreaInsets();
   const router = useRouter();
-  // Comes right after the name + kind-of-pet step (Tats, 0177): greet the pet by name, with its own emoji (none for "other").
+  // Comes right after the name + kind-of-pet step (Tats, 0178): greet the pet by name, with its own emoji (none for "other").
   const { name: rawName, species } = useLocalSearchParams?.() ?? {};
   const petName = typeof rawName === "string" ? rawName.trim() : "";
   useLeaveOnboardingIfHasPets("onboarding-photo");

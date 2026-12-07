@@ -11,7 +11,7 @@ import {
 
 const REPO = path.resolve(__dirname, '../../../../..');
 const MOBILE = path.join(REPO, 'anything/apps/mobile/src/constants/species.js');
-const MIGRATION = path.join(REPO, 'supabase/migrations/0177_pet_species.sql');
+const MIGRATION = path.join(REPO, 'supabase/migrations/0178_pet_species.sql');
 
 function keysFromArrayLiteral(source, name) {
   const m = source.match(new RegExp(`${name}\\s*=\\s*Object\\.freeze\\(\\[([^\\]]*)\\]`));
@@ -25,7 +25,7 @@ describe('species keys', () => {
     expect(mobile).toEqual([...SPECIES_KEYS]);
   });
 
-  it('match the 0177 CHECK constraint', () => {
+  it('match the 0178 CHECK constraint', () => {
     const sql = fs.readFileSync(MIGRATION, 'utf8');
     const m = sql.match(/check \(species in \(([^)]*)\)\)/);
     expect(m).not.toBeNull();

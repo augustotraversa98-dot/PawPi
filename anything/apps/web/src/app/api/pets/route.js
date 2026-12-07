@@ -215,7 +215,7 @@ async function POST(request) {
       return Response.json({ error: "Pet name is required" }, { status: 400 });
     }
 
-    // Species (0177): a stable key from lib/species.js. Not sent (builds before the species step) -> "dog"; a synonym or
+    // Species (0178): a stable key from lib/species.js. Not sent (builds before the species step) -> "dog"; a synonym or
     // a capitalised value is normalised ("Gato" -> "cat"); anything else -> "other". Only a non-string is refused.
     const speciesField = readSpecies(rawSpecies);
     if (speciesField.invalid) {

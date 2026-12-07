@@ -367,7 +367,7 @@ function TrainingScreenContent() {
         </View>
       ) : currentPet && !speciesCan(currentPet.species, "training") ? (
         // The curriculum is written for dogs. A cat or any other pet gets a friendly empty state (never dog lessons),
-        // and the Hire pane stays one tap away. Cat content comes once it is written and reviewed (0177 plan).
+        // and the Hire pane stays one tap away. Cat content comes once it is written and reviewed (0178 plan).
         <View
           testID="training-species-empty"
           style={{ flex: 1, alignItems: "center", justifyContent: "center", padding: SPACING.xxl }}

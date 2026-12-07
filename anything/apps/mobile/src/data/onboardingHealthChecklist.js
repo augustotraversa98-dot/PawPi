@@ -29,7 +29,7 @@ export const VACCINE_ITEM_IDS = ["rabies", "core_combo"];
 // "Puppy" for the checklist's inline dose note: under ~6 months by the dog's known age.
 export const PUPPY_MONTHS = 6;
 
-// Which checklist items fit a species (0177). Dogs and cats get the whole list (rabies is required by law for both;
+// Which checklist items fit a species (0178). Dogs and cats get the whole list (rabies is required by law for both;
 // the cat copy names the feline core vaccine). Every other species gets only what is not dog/cat-specific: deworming,
 // the yearly checkup, and flea & tick where that applies. No vaccine is suggested for them: owners add one as needed.
 export function checklistIdsFor(species, ids) {

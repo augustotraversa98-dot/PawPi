@@ -54,7 +54,7 @@ export default function WalkActivityModal({
   const sheetTop = usePageSheetTopInset();
   const logWalkMutation = useLogWalk();
   const { data: currentPet } = useCurrentPet();
-  // Species without walks (a cat, a rabbit…) log an activity / play session by hand: no "Start walk" timer (0177).
+  // Species without walks (a cat, a rabbit…) log an activity / play session by hand: no "Start walk" timer (0178).
   const canWalk = speciesCan(currentPet?.species, "walks");
   // "Start walk" times a real walk (StartWalkModal), then PostWalkFeedbackModal saves it. It used to only say
   // "Walk started!" and close, with nothing timed or saved.

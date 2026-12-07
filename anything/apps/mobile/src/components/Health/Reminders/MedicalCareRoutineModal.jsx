@@ -211,7 +211,7 @@ export default function MedicalCareRoutineModal({
   editingRoutine,
   // Persists removing one care item of a SAVED routine right away (RoutinesTab.handleDeleteItem).
   onDeleteItem,
-  // The active pet's species (0177): care types that don't fit it are not offered (no heartworm for a cat).
+  // The active pet's species (0178): care types that don't fit it are not offered (no heartworm for a cat).
   species,
 }) {
   const { t } = useTranslation();

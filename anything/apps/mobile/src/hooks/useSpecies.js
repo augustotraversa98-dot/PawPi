@@ -1,7 +1,7 @@
 // useSpecies(pet): everything a screen needs to know about a pet's species, from ONE config (constants/species.js).
 // Screens ask `can("walks")` or take the lists below; they never compare species names themselves.
 //
-//   species           the stable key ("dog", "cat", …); a pet without one reads as "dog" (every pet before 0177)
+//   species           the stable key ("dog", "cat", …); a pet without one reads as "dog" (every pet before 0178)
 //   context           i18next context for copy that names the animal: undefined (dog, base key) | "cat" | "pet"
 //   tx(key, opts)     t() with that context: `<key>_cat` / `<key>_pet` when the variant exists, else the base key
 //   name              the species' display name ("Cat" / "Gato")

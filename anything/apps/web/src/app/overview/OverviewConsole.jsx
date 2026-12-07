@@ -100,7 +100,7 @@ function Tile({ label, value, detail }) {
   );
 }
 
-// Pets by type (0177 app_admin_pets_by_species). Loads on its own, so it shows even while the main overview is not set up.
+// Pets by type (0178 app_admin_pets_by_species). Loads on its own, so it shows even while the main overview is not set up.
 export function SpeciesTable({ rows, t }) {
   return (
     <section className="mt-6 rounded-2xl bg-white p-5 shadow" aria-label={t.byType}>

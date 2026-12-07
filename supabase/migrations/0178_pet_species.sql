@@ -1,4 +1,4 @@
--- 0177_pet_species.sql — every pet has a species from a fixed list ("any-pet" foundation, Phase 0).
+-- 0178_pet_species.sql — every pet has a species from a fixed list ("any-pet" foundation, Phase 0).
 --
 -- WHY: pets.species was free text with no default. The app always wrote "dog", so nothing stopped typos, mixed casing or
 -- translated values. The app now asks what kind of pet it is (dog and cat first, then bird, horse, reptile, small
@@ -17,7 +17,7 @@
 -- The key list is mirrored in anything/apps/web/src/lib/species.js and anything/apps/mobile/src/constants/species.js
 -- (a web test fails if the three drift).
 --
--- HAND-APPLIED: run in the Supabase SQL editor after merge, then supabase/verify_0177.sql (every row PASS).
+-- HAND-APPLIED: run in the Supabase SQL editor after merge, then supabase/verify_0178.sql (every row PASS).
 -- Idempotent: safe to run twice.
 
 -- ─────────────────────────────────────────────────────────────────────────────
@@ -57,7 +57,7 @@ end
 $$;
 
 comment on column pets.species is
-  'Stable species key: dog | cat | bird | horse | reptile | small_mammal | fish | other (0177). Never translated text; '
+  'Stable species key: dog | cat | bird | horse | reptile | small_mammal | fish | other (0178). Never translated text; '
   'the breed column holds the specific animal ("Siamese", "Bearded dragon").';
 
 -- ─────────────────────────────────────────────────────────────────────────────

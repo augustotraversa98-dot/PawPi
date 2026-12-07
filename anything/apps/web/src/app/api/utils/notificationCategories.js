@@ -69,6 +69,8 @@ export const NOTIFICATION_TYPE_TO_BUSINESS_CATEGORY = {
   care_access_revoked: "biz_booking_change",
   // An owner invites the business to see a dog's record.
   care_share_offered: "biz_booking",
+  // An owner accepted or declined a treatment reminder the team sent (0177).
+  care_plan_answered: "biz_booking_change",
 };
 
 export function isBusinessNotificationCategory(category) {

@@ -152,7 +152,7 @@ export default function HealthTrack() {
   const [medicationTab, setMedicationTab] = useState("medications");
   const [weightModalVisible, setWeightModalVisible] = useState(false);
 
-  // The walk tile reads "Play & activity" for a cat, "Activity" for other species without walks (0177).
+  // The walk tile reads "Play & activity" for a cat, "Activity" for other species without walks (0178).
   const labelFor = (id) => speciesT(t, currentPet?.species, `health.trackScreen.${id}Label`);
   const descFor = (id) => speciesT(t, currentPet?.species, `health.trackScreen.${id}Desc`);
 

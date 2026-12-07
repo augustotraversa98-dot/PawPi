@@ -487,7 +487,7 @@ export default function ProfileEditScreen() {
             />
           </View>
 
-          {/* Kind of pet (0177). Changing it is allowed (a mistaken tap must not strand the owner) but asks first,
+          {/* Kind of pet (0178). Changing it is allowed (a mistaken tap must not strand the owner) but asks first,
               because routines and care lists follow the species. The breed from the other list is cleared. */}
           <View style={{ marginBottom: SPACING.xl }}>
             <SpeciesPicker

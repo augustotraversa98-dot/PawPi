@@ -1,4 +1,4 @@
-// Any-pet (0177): the training curriculum is written for dogs. A cat gets a friendly empty state, never dog lessons.
+// Any-pet (0178): the training curriculum is written for dogs. A cat gets a friendly empty state, never dog lessons.
 import React from "react";
 import { render } from "@testing-library/react-native";
 

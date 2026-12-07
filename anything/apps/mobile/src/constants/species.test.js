@@ -32,7 +32,7 @@ describe("species config", () => {
 
   test("a dog keeps every capability it has today", () => {
     for (const cap of CAPABILITY_KEYS) expect(speciesCan("dog", cap)).toBe(true);
-    expect(speciesCan(undefined, "walks")).toBe(true); // a pet without a species is a dog (pre-0177)
+    expect(speciesCan(undefined, "walks")).toBe(true); // a pet without a species is a dog (pre-0178)
   });
 
   test("a cat has no walks, social walks, training or heartworm, but keeps vaccines and flea & tick", () => {

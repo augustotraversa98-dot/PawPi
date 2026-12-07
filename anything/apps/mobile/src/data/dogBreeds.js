@@ -252,7 +252,7 @@ export const COMMON_BREEDS = [
 export function breedLabel(t, breed) {
   if (!breed || typeof t !== "function") return breed;
   try {
-    // Dog breeds translate under trainingUi.breeds, cat breeds under species.catBreeds (0177).
+    // Dog breeds translate under trainingUi.breeds, cat breeds under species.catBreeds (0178).
     const keys =
       breed === "Mixed Breed"
         ? ["breedPicker.mixed"]

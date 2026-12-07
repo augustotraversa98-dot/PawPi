@@ -5,9 +5,9 @@
 // routine types / care types / body areas for the pet.
 //
 // Rules:
-//   • `pets.species` stores a STABLE lowercase key (migration 0177 CHECKs it). Display names come from i18n
+//   • `pets.species` stores a STABLE lowercase key (migration 0178 CHECKs it). Display names come from i18n
 //     (`species.names.<key>`), never from here, so English and Spanish stay in step.
-//   • The key list is mirrored in anything/apps/web/src/lib/species.js and in the 0177 CHECK; a web test fails if
+//   • The key list is mirrored in anything/apps/web/src/lib/species.js and in the 0178 CHECK; a web test fails if
 //     the three drift.
 //   • Copy that names the animal uses i18next context: t(key, { context: copyContext(species) }). The dog copy is the
 //     base key (unchanged), cats read `<key>_cat`, every other species the neutral `<key>_pet`. A missing variant
@@ -31,7 +31,7 @@ export const SPECIES_KEYS = Object.freeze([
 export const PRIMARY_SPECIES = Object.freeze(["dog", "cat"]);
 export const DEFAULT_SPECIES = "dog";
 
-// English + Spanish words people (or older data) may have typed, mapped to their key. Mirrors the 0177 backfill.
+// English + Spanish words people (or older data) may have typed, mapped to their key. Mirrors the 0178 backfill.
 const SYNONYMS = {
   perro: "dog",
   perra: "dog",
@@ -73,7 +73,7 @@ const SYNONYMS = {
   peces: "fish",
 };
 
-/** Any stored / typed value -> a species key. Empty -> "dog" (what every pet before 0177 was); unknown -> "other". */
+/** Any stored / typed value -> a species key. Empty -> "dog" (what every pet before 0178 was); unknown -> "other". */
 export function normalizeSpecies(raw) {
   const v = String(raw ?? "")
     .trim()

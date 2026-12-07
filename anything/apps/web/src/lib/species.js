@@ -3,7 +3,7 @@
 // The full configuration (words, capabilities, care lists) lives in the mobile app,
 // anything/apps/mobile/src/constants/species.js. The API needs only the valid keys, their synonyms and a label for
 // the few places the server writes the species out (public pet pages, emails). species.test.js fails if the keys here,
-// the mobile file and the 0177 CHECK ever drift apart.
+// the mobile file and the 0178 CHECK ever drift apart.
 
 export const SPECIES_KEYS = Object.freeze([
   'dog',

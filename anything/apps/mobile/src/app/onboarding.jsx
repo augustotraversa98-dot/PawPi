@@ -226,7 +226,7 @@ function OnboardingScreen() {
   const [upload, { loading: uploading }] = useUpload();
   const queryClient = useQueryClient();
 
-  // Order (0177): name + kind of pet (step 0) → the photo screen opens on top ("Let's meet Mango 🐱") while this
+  // Order (0178): name + kind of pet (step 0) → the photo screen opens on top ("Let's meet Mango 🐱") while this
   // wizard moves to step 1 underneath; the photo screen comes back here and hands over the photo (onboardingPhotoBus).
   // Opened fresh from the photo screen (restart / deep link: no wizard underneath) → resume after the name step.
   const { step: stepParam } = useLocalSearchParams?.() ?? {};
@@ -238,7 +238,7 @@ function OnboardingScreen() {
   }, [currentStep, formTelemetry]);
   const [formData, setFormData] = useState({
     photo: null,
-    // The kind of pet (0177): asked first, on the name step. Dog is pre-selected (one tap less for most owners).
+    // The kind of pet (0178): asked first, on the name step. Dog is pre-selected (one tap less for most owners).
     species: DEFAULT_SPECIES,
     name: "",
     handle: "",

@@ -19,6 +19,7 @@ import { PackStreaksCard } from "@/components/Health/PackStreaksCard";
 import { LeaderboardCard } from "@/components/Health/LeaderboardCard";
 import { ActivityInsightCard } from "@/components/Health/ActivityInsightCard";
 import { VetSummaryReadinessCard } from "@/components/Health/VetSummaryReadinessCard";
+import { CarePlansSection } from "@/components/Health/CarePlans/CarePlansSection";
 import {
   Calendar,
   AlertCircle,
@@ -619,6 +620,9 @@ export default function HealthToday() {
             })}
           </Text>
         </View>
+
+        {/* Treatments a vet sent, waiting for an answer (and a warning while the phone can't ring for one) */}
+        <CarePlansSection currentPetId={currentPet?.id} />
 
         {/* Care Ring — the daily "Rex's Day" habit (E1), derived over existing logs */}
         {currentPet?.id != null && (

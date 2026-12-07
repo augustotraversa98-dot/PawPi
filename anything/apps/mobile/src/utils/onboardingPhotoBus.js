@@ -1,4 +1,4 @@
-// Hands the onboarding photo from the photo screens back to the wizard (0177 order: name + kind of pet → photo → rest).
+// Hands the onboarding photo from the photo screens back to the wizard (0178 order: name + kind of pet → photo → rest).
 // The wizard stays mounted underneath the photo screens, so it cannot rely on a mount-time AsyncStorage read; the
 // photo is still saved to AsyncStorage ("onboarding_pet_photo") for a restart.
 const listeners = new Set();

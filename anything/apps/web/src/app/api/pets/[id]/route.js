@@ -170,7 +170,7 @@ async function PATCH(request, { params }) {
       updates.push(`avatar_url = $${paramIndex++}`);
       values.push(avatar_url);
     }
-    // Species (0177): changing it is allowed (a mistaken tile tap must not strand the owner); the app warns first that
+    // Species (0178): changing it is allowed (a mistaken tile tap must not strand the owner); the app warns first that
     // care lists will change. Only a non-string is refused; values are normalised to a key.
     const speciesField = readSpecies(rawSpecies);
     if (speciesField.invalid) {

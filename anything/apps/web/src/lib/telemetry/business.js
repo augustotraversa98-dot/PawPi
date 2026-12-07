@@ -2,7 +2,7 @@
 // today?"). ANONYMOUS by design: labels are event + outcome + method from CLOSED lists (contract). No user,
 // pet or provider ids, ever. Unknown values are dropped, never thrown; with no OTel SDK this is a no-op.
 //
-// `species` (0177, "any-pet"): the pet's species key for events about a pet (pet_created, post_created,
+// `species` (0178, "any-pet"): the pet's species key for events about a pet (pet_created, post_created,
 // health_log_created, routine_created, booking_created, walk_logged), "none" otherwise. A closed list
 // (lib/species.js SPECIES_METRIC_LABELS), so it cannot mint an unbounded series.
 

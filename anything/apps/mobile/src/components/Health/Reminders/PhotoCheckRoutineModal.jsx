@@ -156,7 +156,7 @@ export default function PhotoCheckRoutineModal({
   onClose,
   onSave,
   editingRoutine,
-  // The active pet's species (0177): body areas that don't fit it are not offered (an area already chosen stays).
+  // The active pet's species (0178): body areas that don't fit it are not offered (an area already chosen stays).
   species,
 }) {
   const { t } = useTranslation();

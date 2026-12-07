@@ -341,7 +341,7 @@ export async function runHealthChecklist(entries, { petId, t, addRoutine, fetchI
   const created = emptyCreated();
   const today = getLocalPostDateString(now);
   const defs = HEALTH_CHECKLIST.filter((d) => (!ids || ids.includes(d.id)) && ["done", "todo"].includes(entries?.[d.id]?.state));
-  // The item name in the pet's own words (a cat's core vaccine is the feline triple, 0177).
+  // The item name in the pet's own words (a cat's core vaccine is the feline triple, 0178).
   const label = (def) => speciesT(t, species, `onboardingSetup.health.items.${def.id}.title`);
 
   const medical = defs

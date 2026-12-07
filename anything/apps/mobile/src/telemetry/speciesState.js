@@ -1,4 +1,4 @@
-// The ACTIVE pet's species key (0177, "any-pet"), stamped on screen_view / feature_used / funnel_step so analytics can be
+// The ACTIVE pet's species key (0178, "any-pet"), stamped on screen_view / feature_used / funnel_step so analytics can be
 // split by pet type. Memory only; set by useSpecies' telemetry sync (hooks/useSpecies.js). PURE.
 // Only a registry SPECIES value is kept; anything else clears it (the event then carries no species).
 

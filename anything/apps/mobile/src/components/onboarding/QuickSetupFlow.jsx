@@ -381,7 +381,7 @@ export function StepTracking({ dogName, pet, healthNext, run, onDone }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const puppy = useMemo(() => isPuppy(pet), [pet]);
-  // Species (0177): no walk routine for a pet without walks; vaccines only where the checklist has some.
+  // Species (0178): no walk routine for a pet without walks; vaccines only where the checklist has some.
   const vaccineIds = checklistIdsFor(pet?.species, VACCINE_ITEM_IDS);
   const categories = TRACKING_CATEGORIES.filter(
     (c) => (c !== "walks" || speciesCan(pet?.species, "walks")) && (c !== "vaccines" || vaccineIds.length > 0),

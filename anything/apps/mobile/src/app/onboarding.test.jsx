@@ -699,7 +699,7 @@ describe("OnboardingScreen — never creates a duplicate dog for an existing own
     expect(mockNoteBounce).not.toHaveBeenCalled();
   });
 
-  // Any-pet (0177): the kind of pet is asked first; a cat reads cat copy, searches cat breeds and is created as "cat".
+  // Any-pet (0178): the kind of pet is asked first; a cat reads cat copy, searches cat breeds and is created as "cat".
   test("a cat: the name step speaks of a cat and the create sends species cat", async () => {
     global.fetch = jest.fn((url, init) => {
       if (url === "/api/pets" && init?.method === "POST") {

@@ -25,7 +25,7 @@ export default function RoutineTypeSelector({
   visible,
   onClose,
   onSelectType,
-  // The active pet's species (0177): types that don't fit it are not offered (no Walks for a cat).
+  // The active pet's species (0178): types that don't fit it are not offered (no Walks for a cat).
   species,
 }) {
   const { t } = useTranslation();
