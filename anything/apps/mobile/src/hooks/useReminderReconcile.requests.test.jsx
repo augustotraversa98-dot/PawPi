@@ -149,43 +149,51 @@ const returnToApp = async () => {
 
 const OWN = (id) => ({ id, name: `Dog${id}`, is_shared: false });
 
-test("a dog with only feeding routines: 1 request at launch, 1 per return to the app", async () => {
+test("a dog with only feeding routines: 2 requests at launch (routines + done marks), 2 per return to the app", async () => {
   mockPets = [OWN(1)];
   mockCurrent = mockPets[0];
   serve({ 1: [feeding(1)] });
   renderHook(() => useReminderReconcile());
   await settle();
-  expect(counts()).toEqual({ 1: 1 });
+  expect(counts()).toEqual({ 1: 2 });
   requests.length = 0;
   await returnToApp();
-  expect(counts()).toEqual({ 1: 1 });
-  expect(perDog()[1]).toEqual(["routines"]);
+  expect(counts()).toEqual({ 1: 2 });
+  // Dec 2026: a meal / walk / medicine marked done is stored as a dismissal, read back so its alarm does not ring again.
+  expect(perDog()[1].slice().sort()).toEqual(["health/reminder-dismissals", "routines"]);
 });
 
-test("worst case (wellness + weight + medical care + photo checks): 5 requests per dog, at launch and at each return", async () => {
+test("worst case (wellness + weight + medical care + photo checks): 6 requests per dog, at launch and at each return", async () => {
   mockPets = [OWN(1)];
   mockCurrent = mockPets[0];
   serve({ 1: [feeding(1), ...persistent(1)] });
   renderHook(() => useReminderReconcile());
   await settle();
   expect(perDog()[1].slice().sort()).toEqual(
-    ["health/medical-care-logs", "health/photo-checks", "health/weight-logs", "health/wellness-logs", "routines"].sort(),
+    [
+      "health/medical-care-logs",
+      "health/photo-checks",
+      "health/reminder-dismissals",
+      "health/weight-logs",
+      "health/wellness-logs",
+      "routines",
+    ].sort(),
   );
   requests.length = 0;
   await returnToApp();
-  expect(counts()).toEqual({ 1: 5 });
+  expect(counts()).toEqual({ 1: 6 });
 });
 
-test("three dogs, worst case: 15 requests at launch and 15 per return; the requests scale with the dogs, not with the returns' timing", async () => {
+test("three dogs, worst case: 18 requests at launch and 18 per return; the requests scale with the dogs, not with the returns' timing", async () => {
   mockPets = [OWN(1), OWN(2), OWN(3)];
   mockCurrent = mockPets[0];
   serve({ 1: [feeding(1), ...persistent(1)], 2: [feeding(2), ...persistent(2)], 3: [feeding(3), ...persistent(3)] });
   renderHook(() => useReminderReconcile());
   await settle();
-  expect(counts()).toEqual({ 1: 5, 2: 5, 3: 5 });
+  expect(counts()).toEqual({ 1: 6, 2: 6, 3: 6 });
   requests.length = 0;
   await returnToApp();
-  expect(counts()).toEqual({ 1: 5, 2: 5, 3: 5 });
+  expect(counts()).toEqual({ 1: 6, 2: 6, 3: 6 });
 });
 
 test("returns closer together than FOREGROUND_MIN_GAP_MS send nothing", async () => {
@@ -204,7 +212,7 @@ test("returns closer together than FOREGROUND_MIN_GAP_MS send nothing", async ()
   expect(requests).toEqual([]);
 });
 
-test("one of the three dogs has reminders switched OFF and is not on screen: its 5 requests are gone, launch and every return (15 -> 10)", async () => {
+test("one of the three dogs has reminders switched OFF and is not on screen: its 6 requests are gone, launch and every return (18 -> 12)", async () => {
   useAuthStore.setState({ auth: { jwt: "a", user: { id: 1 } } });
   useReminderMuteStore.setState({ mutedByUser: { 1: ["3"] } });
   await useReminderMuteStore.persist.rehydrate();
@@ -216,10 +224,10 @@ test("one of the three dogs has reminders switched OFF and is not on screen: its
     serve({ 1: [feeding(1), ...persistent(1)], 2: [feeding(2), ...persistent(2)], 3: [feeding(3), ...persistent(3)] });
     renderHook(() => useReminderReconcile());
     await settle();
-    expect(counts()).toEqual({ 1: 5, 2: 5 });
+    expect(counts()).toEqual({ 1: 6, 2: 6 });
     requests.length = 0;
     await returnToApp();
-    expect(counts()).toEqual({ 1: 5, 2: 5 });
+    expect(counts()).toEqual({ 1: 6, 2: 6 });
   } finally {
     useReminderMuteStore.setState({ mutedByUser: {} });
   }

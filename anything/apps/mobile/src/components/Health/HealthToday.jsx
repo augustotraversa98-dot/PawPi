@@ -224,6 +224,14 @@ export default function HealthToday() {
   const isSnoozedExpanded =
     snoozedExpanded ?? snoozedReminders.length <= OVERDUE_COLLAPSE_THRESHOLD;
 
+  // A food log has no link to the meal's reminder instance: also store the instance as done, so the meal's alarm does
+  // not ring after a restart (or on the next load). Best effort: the log itself is already saved.
+  const rememberDone = (reminder) => {
+    Promise.resolve()
+      .then(() => dismiss(reminder))
+      .catch((err) => console.warn("[HealthToday] could not store the done mark", err?.message));
+  };
+
   // Single entry point for "log/done" on ANY reminder card — today's and Overdue
   // alike. routeReminderLog owns the per-type decision; this switch only executes
   // the flow it picks, so an overdue item can never take a per-type shortcut past
@@ -328,13 +336,26 @@ export default function HealthToday() {
         queryClient.invalidateQueries({ queryKey: ["health", "timeline"] });
         // A food log fills the Care Ring's Care segment.
         invalidateResolution([]);
+        rememberDone(reminder);
         completeReminder(reminder.id);
         Alert.alert(`✅ ${t("health.todayView.alertLoggedTitle")}`, t("health.todayView.alertLoggedBody", { title: reminder.title }));
         return;
       }
 
-      // For other types, mark as complete immediately
+      // Other types (walk, a legacy medication, preventive, vaccine…) have no health log that matches an instance, so
+      // the Done mark is stored as this instance's dismissal. It used to live only in memory: after a restart the dose
+      // marked done showed again and its alarm still rang.
       default:
+        try {
+          await dismiss(reminder);
+        } catch (err) {
+          console.error("[HealthToday] done mark save failed", err);
+          Alert.alert(
+            t("health.todayView.alertCouldNotSaveTitle"),
+            t("health.todayView.alertCouldNotSaveBody"),
+          );
+          return;
+        }
         completeReminder(reminder.id);
         Alert.alert(`✅ ${t("health.todayView.alertDoneTitle")}`, t("health.todayView.alertMarkedComplete", { title: reminder.title }));
     }
@@ -353,6 +374,7 @@ export default function HealthToday() {
   // its own confirmation: only complete this instance. Routing it through
   // handleComplete would pop the "how did it go?" choice and could log the meal twice.
   const handleFeedingLogged = (reminder) => {
+    rememberDone(reminder);
     completeReminder(reminder.id);
     invalidateResolution([]);
   };
