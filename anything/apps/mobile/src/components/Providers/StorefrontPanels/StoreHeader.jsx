@@ -1,5 +1,7 @@
 import React from "react";
-import { View, Text, Image } from "react-native";
+import { View, Text } from "react-native";
+// Network photos: cached, downsampled, retried (see RemoteImage).
+import Image from "@/components/ui/RemoteImage";
 import { openExternalUrl } from "@/utils/openExternalUrl";
 import { Stethoscope, Instagram, Clock } from "lucide-react-native";
 import { Card, PressableScale } from "@/components/ui";

@@ -3339,6 +3339,7 @@
     "badgeLost": "PERDIDO",
     "lastSeen": "Visto por última vez: {{area}}",
     "reward": "Recompensa",
+    "rewardOffered": "Se ofrece recompensa",
     "seenThis": "Vi a esta mascota",
     "yourPet": "Tu mascota",
     "petIsSafe": "{{name}} está a salvo",

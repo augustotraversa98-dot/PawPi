@@ -126,7 +126,7 @@ export default function ProviderDashboard({ providerId }) {
   const currency = data?.revenue?.currency ?? "ARS";
   const monthLabel = (month) => formatMonth(month, lang);
   // Spanish axes use es-AR separators; English keeps the chart's own numbers.
-  const numberLabel = (value) => (lang === "es" ? formatNumber(value, lang) : value);
+  const numberLabel = (value) => formatNumber(value, lang);
   const avgRating = data?.rating?.avg_rating ?? 0;
   const reviewCount = data?.rating?.review_count ?? 0;
 

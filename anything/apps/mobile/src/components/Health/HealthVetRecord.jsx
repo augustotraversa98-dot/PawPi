@@ -1782,7 +1782,9 @@ export default function HealthVetRecord() {
                           }}
                         >
                           {doc.category
-                            ? t(`health.vetRecord.docCategory.${doc.category}`)
+                            ? t(`health.vetRecord.docCategory.${doc.category}`, {
+                                defaultValue: t("health.vetRecord.docCategory.other"),
+                              })
                             : doc.document_type ||
                               t("health.vetRecord.docCategory.other")}
                         </Text>

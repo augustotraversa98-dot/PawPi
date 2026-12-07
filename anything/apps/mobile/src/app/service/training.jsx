@@ -1,13 +1,7 @@
 import React, { useState } from "react";
-import {
-  View,
-  Text,
-  Image,
-  ActivityIndicator,
-  Modal,
-  TextInput,
-  Alert,
-} from "react-native";
+import { View, Text, ActivityIndicator, Modal, TextInput, Alert } from "react-native";
+// Network photos: cached, downsampled, retried (see RemoteImage).
+import Image from "@/components/ui/RemoteImage";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { usePageSheetTopInset, useSafeInsetsOrZero } from "@/hooks/useSheetInsets";
 import { useRouter } from "expo-router";

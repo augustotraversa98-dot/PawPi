@@ -4,7 +4,9 @@
 // renders unless a followed pet has a real milestone today.
 
 import React, { useState } from "react";
-import { View, Text, Image, Pressable, StyleSheet } from "react-native";
+import { View, Text, Pressable, StyleSheet } from "react-native";
+// Network photos: cached, downsampled, retried (see RemoteImage).
+import Image from "@/components/ui/RemoteImage";
 import { useTranslation } from "react-i18next";
 import { useGuardedRouter } from "@/hooks/useGuardedRouter";
 import { Card } from "@/components/ui/Card";

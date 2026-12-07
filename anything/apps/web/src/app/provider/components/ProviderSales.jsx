@@ -95,8 +95,7 @@ export default function ProviderSales({ providerId }) {
   const { t, lang } = useProviderCopy(salesCopy);
   const money = (cents, currency) => formatMoney(cents, currency, lang);
   const monthLabel = (month) => formatMonth(month, lang);
-  const numberLabel = (value) =>
-    lang === "es" ? formatNumber(value, lang) : value;
+  const numberLabel = (value) => formatNumber(value, lang);
   const { data, isLoading, isError, error } = useProviderSales(providerId);
   const [metric, setMetric] = useState("net"); // "net" | "gross"
 

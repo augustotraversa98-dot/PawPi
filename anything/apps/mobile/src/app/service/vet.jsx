@@ -1,12 +1,7 @@
 import React from "react";
-import {
-  View,
-  Text,
-  Image,
-  ActivityIndicator,
-  FlatList,
-  RefreshControl,
-} from "react-native";
+import { View, Text, ActivityIndicator, FlatList, RefreshControl } from "react-native";
+// Network photos: cached, downsampled, retried (see RemoteImage).
+import Image from "@/components/ui/RemoteImage";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useRouter } from "expo-router";
 import { goBackOr } from "@/utils/navigationBack";

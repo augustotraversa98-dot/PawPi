@@ -395,7 +395,7 @@ export default function ServicesDiscovery({
       if (it.type === "place") {
         return [
           it.category,
-          it.category ? t(`discover.placeCat.${it.category}`) : null,
+          it.category ? t(`discover.placeCat.${it.category}`, { defaultValue: it.category }) : null,
         ].filter(Boolean);
       }
       const caps = Array.isArray(it.capabilities) ? it.capabilities : [];
@@ -1569,7 +1569,7 @@ function ResultCard({ item, onPress, t, selected }) {
                   }}
                 >
                   <Text style={[TYPE.caption, { color: COLORS.coral, fontWeight: "700" }]}>
-                    {t(`discover.placeCat.${item.category}`)}
+                    {t(`discover.placeCat.${item.category}`, { defaultValue: item.category })}
                   </Text>
                 </View>
               </View>

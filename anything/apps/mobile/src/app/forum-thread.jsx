@@ -29,6 +29,7 @@ import { Card, ErrorState, GlassSurface, PressableScale, PawMark } from "@/compo
 import KeyboardAvoidingAnimatedView from "@/components/KeyboardAvoidingAnimatedView";
 import useKeyboardMetrics from "@/hooks/useKeyboardMetrics";
 import { goBackOr } from "@/utils/navigationBack";
+import { forumCategoryLabel } from "@/utils/forumCategory";
 
 export default function ForumThreadScreen() {
   const { t } = useTranslation();
@@ -36,12 +37,8 @@ export default function ForumThreadScreen() {
   // With the keyboard up it already covers the nav-bar / home-indicator area: adding the bottom
   // inset there left a gap between the reply box and the keyboard (F-11).
   const { keyboardVisible } = useKeyboardMetrics();
-  // The list shows the category translated (community.category.*); an unknown one stays as stored.
-  const categoryLabel = (category) => {
-    const key = `community.category.${category}`;
-    const label = t(key);
-    return label === key ? category : label;
-  };
+  // The category translated (community.category.*), also when stored in Spanish ("Salud"); an unknown one stays as stored.
+  const categoryLabel = (category) => forumCategoryLabel(category, t);
   const router = useRouter();
   const { id } = useLocalSearchParams();
   const threadId = id ? parseInt(id) : null;

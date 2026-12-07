@@ -71,6 +71,21 @@ describe("POST /api/forum/threads", () => {
     expect(text).toContain("INSERT INTO forum_threads");
   });
 
+  // A thread stored as "Salud" showed the raw key "community.category.Salud" in the app.
+  it("stores a Spanish category as the app's key", async () => {
+    auth.mockResolvedValue(SESSION);
+    mockSql({ insert: [{ id: 11 }] });
+    await POST(
+      new Request("http://localhost/api/forum/threads", {
+        method: "POST",
+        body: JSON.stringify({ title: "Vacunas", category: "Salud" }),
+      }),
+    );
+    const insert = sql.mock.calls.find((c) => (c?.[0] ?? []).join(" ").includes("INSERT INTO forum_threads"));
+    expect(insert.slice(1)).toContain("Health");
+    expect(insert.slice(1)).not.toContain("Salud");
+  });
+
   it("400 when the title is blank", async () => {
     auth.mockResolvedValue(SESSION);
     mockSql();

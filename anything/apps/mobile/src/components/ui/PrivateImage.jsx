@@ -1,5 +1,7 @@
 import * as React from "react";
-import { Image, View } from "react-native";
+import { View } from "react-native";
+// Network photos: cached, downsampled, retried (see RemoteImage).
+import Image from "@/components/ui/RemoteImage";
 import { usePrivateMediaUri } from "@/utils/privateMedia";
 
 // AUDIT A-04 — render primitive for medical/chat media stored as a PRIVATE key.

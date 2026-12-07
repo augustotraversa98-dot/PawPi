@@ -32,6 +32,7 @@ import {
 import KeyboardAwareScrollView from "@/components/KeyboardAwareScrollView";
 import { goBackOr } from "@/utils/navigationBack";
 import { confirmDiscard } from "@/hooks/useRouteDiscardGuard";
+import { rewardLine } from "@/utils/rewardText";
 
 const C = {
   cream: COLORS.cream,
@@ -171,9 +172,9 @@ export default function LostFoundScreen() {
                 {r.notes ? (
                   <Text style={{ fontSize: 13, color: C.mutedBrown, marginBottom: 10 }}>{r.notes}</Text>
                 ) : null}
-                {r.reward ? (
+                {rewardLine(r.reward, t) ? (
                   <Text style={{ fontSize: 13, fontWeight: "700", color: C.sageDark, marginBottom: 10 }}>
-                    {t("lostFound.reward")}: {r.reward}
+                    {rewardLine(r.reward, t)}
                   </Text>
                 ) : null}
                 <TouchableOpacity

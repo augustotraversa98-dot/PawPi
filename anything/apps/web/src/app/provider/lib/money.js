@@ -24,11 +24,11 @@ import { MAX_PRICE_CENTS, splitTypedNumber } from "../../../lib/decimal";
 
 const THOUSANDS = { es: ".", en: "," };
 
-// Format integer cents as "$12.50" (en) or "$ 12,50" (es). null/undefined → em-dash.
+// Format integer cents as "$1,234.50" (en) or "$ 1.234,50" (es), grouped in both languages. null/undefined → em-dash.
 export function centsToCurrency(cents, lang = "en") {
   if (cents == null) return "—";
-  if (lang !== "es") return `$${(cents / 100).toFixed(2)}`;
   const options = { minimumFractionDigits: 2, maximumFractionDigits: 2 };
+  if (lang !== "es") return `$${formatNumber(cents / 100, "en", options)}`;
   return `$ ${formatNumber(cents / 100, lang, options)}`;
 }
 
