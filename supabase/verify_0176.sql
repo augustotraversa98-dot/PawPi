@@ -64,21 +64,21 @@ checks as (
               then 'PASS' else 'FAIL' end
 
   union all
-  select 7, 'the 4 new functions: pawpi_app may execute, anon/authenticated/PUBLIC may not',
+  select 7, 'the 5 new functions: pawpi_app may execute, anon/authenticated/PUBLIC may not',
          (select string_agg(p.proname || '=' || has_function_privilege('pawpi_app', p.oid, 'execute')
                    || '/' || coalesce((select bool_or(has_function_privilege(r.rolname, p.oid, 'execute'))::text
                                        from pg_roles r where r.rolname in ('anon', 'authenticated')), 'n/a'), ', ')
           from pg_proc p join pg_namespace n on n.oid = p.pronamespace
           where n.nspname = 'public'
-            and p.proname in ('app_record_change_log', 'app_record_stamp_edit', 'app_record_stamp_edit_nodel', 'app_record_editable_fields')),
+            and p.proname in ('app_record_change_log', 'app_record_stamp_edit', 'app_record_stamp_edit_nodel', 'app_record_editable_fields', 'app_record_actor')),
          case when (select count(*) from pg_proc p join pg_namespace n on n.oid = p.pronamespace
                     where n.nspname = 'public'
-                      and p.proname in ('app_record_change_log', 'app_record_stamp_edit', 'app_record_stamp_edit_nodel', 'app_record_editable_fields')
+                      and p.proname in ('app_record_change_log', 'app_record_stamp_edit', 'app_record_stamp_edit_nodel', 'app_record_editable_fields', 'app_record_actor')
                       and has_function_privilege('pawpi_app', p.oid, 'execute')
                       and not exists (select 1 from pg_roles r where r.rolname in ('anon', 'authenticated')
                                         and has_function_privilege(r.rolname, p.oid, 'execute'))
                       and not exists (select 1 from aclexplode(coalesce(p.proacl, acldefault('f', p.proowner))) a
-                                      where a.grantee = 0 and a.privilege_type = 'EXECUTE')) = 4
+                                      where a.grantee = 0 and a.privilege_type = 'EXECUTE')) = 5
               then 'PASS' else 'FAIL' end
 
   union all

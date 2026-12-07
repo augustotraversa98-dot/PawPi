@@ -241,11 +241,22 @@ describe("deleting the pet", () => {
   it("deleting the author's account keeps the entry as a former member", async () => {
     authState.session = sessionFor(EDITOR.authUserId);
     await apiReq("/vet-record/allergies", "POST", { petId: OWNER.petId, allergen: "Beef" });
+    authState.session = sessionFor(OWNER.authUserId);
+    const { allergy } = await (await apiReq("/vet-record/allergies", "POST", { petId: OWNER.petId, allergen: "Corn" })).json();
+    authState.session = sessionFor(EDITOR.authUserId);
+    expect((await apiReq("/vet-record/allergies", "PATCH", { id: allergy.id, severity: "Mild" })).status).toBe(200);
     await raw`delete from pet_caregivers where grantee_user_id = ${EDITOR.profileId}`;
     await raw`delete from user_profiles where id = ${EDITOR.profileId}`;
     authState.session = sessionFor(OWNER.authUserId);
     const log = await changes();
-    expect(log.map((c) => [c.action, c.actorKind, c.actorGone])).toEqual([["added", "family", true]]);
+    expect(log.map((c) => [c.action, c.actorKind, c.actorGone])).toEqual([
+      ["edited", "family", true],
+      ["added", "owner", false],
+      ["added", "family", true],
+    ]);
+    // The foreign key cleared who edited it (the trigger does not put the deleted account back).
+    const [row] = await raw`select updated_by_user_id from pet_allergies where id = ${allergy.id}`;
+    expect(row.updated_by_user_id).toBeNull();
   });
 });
 

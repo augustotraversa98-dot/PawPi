@@ -138,6 +138,33 @@ end
 $$;
 grant execute on function app_record_editable_fields(jsonb) to pawpi_app;
 
+-- The person making this change: current_app_user_id(), but only while their account exists. While an account is being
+-- deleted its id is still in scope, and the clean-up that follows (a record link note's author becoming "Former
+-- member", foreign keys set to null) must neither point at the deleted account nor read as that person's edit.
+-- DEFINER so the lookup is not filtered by user_profiles' own policies.
+create or replace function app_record_actor()
+returns integer
+language sql
+volatile -- a fresh snapshot: inside a delete's own clean-up the account must already read as gone
+security definer
+set search_path = public, pg_temp
+as $$
+  select up.id from user_profiles up where up.id = current_app_user_id()
+$$;
+
+revoke execute on function app_record_actor() from public;
+do $$
+declare r text;
+begin
+  foreach r in array array['anon', 'authenticated'] loop
+    if exists (select 1 from pg_roles where rolname = r) then
+      execute format('revoke execute on function app_record_actor() from %I', r);
+    end if;
+  end loop;
+end
+$$;
+grant execute on function app_record_actor() to pawpi_app;
+
 -- BEFORE INSERT OR UPDATE: the database, not the app, says who edited a row last.
 create or replace function app_record_stamp_edit()
 returns trigger
@@ -151,11 +178,17 @@ begin
   end if;
   if app_record_editable_fields(to_jsonb(new)) is distinct from app_record_editable_fields(to_jsonb(old))
      or new.deleted_at is distinct from old.deleted_at then
-    new.updated_by_user_id := current_app_user_id();
+    if current_app_user_id() is not null and app_record_actor() is null then
+      -- Clean-up after an account is deleted: not an edit. Keep who edited it last (or the foreign key's clear to null).
+      new.updated_by_user_id := case when new.updated_by_user_id is null then null else old.updated_by_user_id end;
+      return new;
+    end if;
+    new.updated_by_user_id := app_record_actor();
     new.updated_at := now();
   else
-    -- Nothing a person edits changed (an account deleted, a pet handed over): keep who edited it last.
-    new.updated_by_user_id := old.updated_by_user_id;
+    -- Nothing a person edits changed (an account deleted, a pet handed over): keep who edited it last. Only a clear to
+    -- null goes through: the foreign key's own ON DELETE SET NULL, which this trigger must not undo.
+    new.updated_by_user_id := case when new.updated_by_user_id is null then null else old.updated_by_user_id end;
   end if;
   return new;
 end
@@ -186,7 +219,7 @@ declare
   v_row       jsonb := to_jsonb(coalesce(new, old));
   v_old       jsonb := case when tg_op = 'INSERT' then null else to_jsonb(old) end;
   v_pet_id    integer := (v_row ->> 'pet_id')::int;
-  v_actor     integer := current_app_user_id();
+  v_actor     integer := app_record_actor();
   v_owner     integer;
   v_type      text;
   v_label     text;
@@ -241,6 +274,10 @@ begin
     end if;
   end if;
   if v_action is null then
+    return null;
+  end if;
+  -- An account being deleted: the clean-up of its rows (names, foreign keys) is not an edit of the record.
+  if tg_op = 'UPDATE' and v_action = 'edited' and current_app_user_id() is not null and v_actor is null then
     return null;
   end if;
 
@@ -320,10 +357,16 @@ begin
     return new;
   end if;
   if app_record_editable_fields(to_jsonb(new)) is distinct from app_record_editable_fields(to_jsonb(old)) then
-    new.updated_by_user_id := current_app_user_id();
+    if current_app_user_id() is not null and app_record_actor() is null then
+      -- Clean-up after an account is deleted: not an edit. Keep who edited it last (or the foreign key's clear to null).
+      new.updated_by_user_id := case when new.updated_by_user_id is null then null else old.updated_by_user_id end;
+      return new;
+    end if;
+    new.updated_by_user_id := app_record_actor();
     new.updated_at := now();
   else
-    new.updated_by_user_id := old.updated_by_user_id;
+    -- Keep who edited it last (only the foreign key's own clear to null goes through).
+    new.updated_by_user_id := case when new.updated_by_user_id is null then null else old.updated_by_user_id end;
   end if;
   return new;
 end
