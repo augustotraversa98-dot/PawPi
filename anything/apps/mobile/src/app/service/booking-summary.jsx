@@ -16,7 +16,7 @@ import {
 } from "lucide-react-native";
 import { COLORS } from "@/constants/colors";
 import { TYPE, RADIUS, SPACING, MATERIALS, BLUR } from "@/constants/theme";
-import { Card, PressableScale, GlassSurface } from "@/components/ui";
+import { Card, PressableScale, GlassSurface, RetryButton } from "@/components/ui";
 import { RefreshableScrollView } from "@/components/RefreshableScrollView";
 import { useBookingDetail, useStartThread } from "@/hooks/useProviders";
 import { useCareAccessGrants, useUpdateGrant } from "@/hooks/useCareAccessGrants";
@@ -109,7 +109,10 @@ export default function BookingSummaryScreen() {
       {
         onSuccess: (res) => {
           const thread = res?.thread;
-          if (!thread) return;
+          if (!thread?.id) {
+            Alert.alert(t("adoption.listing.chatErrorTitle"), friendlyErrorMessage(null));
+            return;
+          }
           router.push({
             pathname: "/provider-chat",
             params: {
@@ -119,6 +122,8 @@ export default function BookingSummaryScreen() {
             },
           });
         },
+        // A failed start used to just stop the spinner: the button looked dead.
+        onError: (e) => Alert.alert(t("adoption.listing.chatErrorTitle"), friendlyErrorMessage(e)),
       },
     );
   };
@@ -208,6 +213,7 @@ export default function BookingSummaryScreen() {
           >
             {t("bookingSummary.errorBody")}
           </Text>
+          {isError ? <RetryButton testID="booking-summary-retry" onPress={() => refetch()} /> : null}
         </View>
       ) : (
         <RefreshableScrollView

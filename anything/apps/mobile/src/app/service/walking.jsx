@@ -144,7 +144,8 @@ export default function WalkingScreen() {
     try {
       await cancelRequest.mutateAsync({ requestId: id });
     } catch (e) {
-      Alert.alert(t("walkRequests.errorTitle", "Couldn't send request"), friendlyErrorMessage(e));
+      // Not "Couldn't send request": this is the cancel failing.
+      Alert.alert(t("common.error"), friendlyErrorMessage(e));
     }
   };
 

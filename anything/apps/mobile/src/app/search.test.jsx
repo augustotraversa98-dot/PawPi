@@ -272,6 +272,23 @@ test("owner results never show an (e-mail-derived) username — real name or neu
   expect(queryByText(/qa-core/)).toBeNull();
 });
 
+test("tapping a pet-parent result opens a 1:1 chat with them (the row used to do nothing)", async () => {
+  mockSearch = {
+    data: { pets: [], owners: [{ id: 5, full_name: "Jane Doe", avatar_url: "https://x/a.jpg" }], providers: [] },
+    isLoading: false,
+  };
+  const { getByPlaceholderText, getByText, getByTestId } = render(<SearchScreen />);
+  await act(async () => {
+    fireEvent.changeText(getByPlaceholderText("Search pets, breeds, owners, or businesses…"), "ja");
+  });
+  await waitFor(() => expect(getByText("Jane Doe")).toBeTruthy());
+  fireEvent.press(getByTestId("search-owner"));
+  expect(mockPush).toHaveBeenCalledWith({
+    pathname: "/chat",
+    params: { otherUserId: "5", otherName: "Jane Doe", otherAvatar: "https://x/a.jpg" },
+  });
+});
+
 test("Discover profiles with no owner name show no 'by …' line (never a username)", () => {
   mockDiscover = {
     data: {

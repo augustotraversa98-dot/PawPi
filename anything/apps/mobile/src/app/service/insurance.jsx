@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import {
   View,
   Text,
@@ -62,6 +62,14 @@ export default function InsuranceScreen() {
 
   const [compare, setCompare] = useState({}); // planId -> bool
   const [quotePlan, setQuotePlan] = useState(null);
+  // "Get quote" opens the form at the very bottom of the list, below every plan: scroll to it, or the
+  // button seemed to do nothing.
+  const scrollRef = useRef(null);
+  useEffect(() => {
+    if (!quotePlan) return undefined;
+    const id = setTimeout(() => scrollRef.current?.scrollToEnd?.({ animated: true }), 120);
+    return () => clearTimeout(id);
+  }, [quotePlan]);
   const [email, setEmail] = useState("");
   const [phone, setPhone] = useState("");
   const [note, setNote] = useState("");
@@ -131,7 +139,7 @@ export default function InsuranceScreen() {
         </View>
       </GlassSurface>
 
-      <RefreshableScrollView refetch={refetch} contentContainerStyle={{ padding: SPACING.lg, paddingBottom: insets.bottom + 60 }}>
+      <RefreshableScrollView ref={scrollRef} refetch={refetch} contentContainerStyle={{ padding: SPACING.lg, paddingBottom: insets.bottom + 60 }}>
         <Text style={[TYPE.subhead, { fontWeight: "800", color: COLORS.mutedBrown, marginBottom: SPACING.sm }]}>
           {t("insurance.insurers")}
         </Text>
@@ -316,6 +324,14 @@ export default function InsuranceScreen() {
             <Text style={[TYPE.caption, { color: COLORS.mutedBrown, fontWeight: "500", letterSpacing: 0, marginTop: SPACING.sm, textAlign: "center" }]}>
               {t("insurance.privacyNote")}
             </Text>
+            <PressableScale
+              accessibilityRole="button"
+              testID="cancel-quote"
+              onPress={() => setQuotePlan(null)}
+              style={{ marginTop: SPACING.sm, paddingVertical: SPACING.sm, alignItems: "center" }}
+            >
+              <Text style={[TYPE.subhead, { color: COLORS.mutedBrown, fontWeight: "700" }]}>{t("common.cancel")}</Text>
+            </PressableScale>
           </Card>
         )}
       </RefreshableScrollView>

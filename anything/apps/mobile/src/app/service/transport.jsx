@@ -228,12 +228,16 @@ export default function TransportScreen() {
   };
 
   const messageProvider = (t) => {
+    if (startThread.isPending) return; // a double tap must not open the chat twice
     startThread.mutate(
       { providerId: t.provider_id, booking_id: t.booking_id ?? undefined },
       {
         onSuccess: (res) => {
           const thread = res?.thread;
-          if (!thread) return;
+          if (!thread?.id) {
+            Alert.alert(tr("adoption.listing.chatErrorTitle"), friendlyErrorMessage(null));
+            return;
+          }
           router.push({
             pathname: "/provider-chat",
             params: {
@@ -243,6 +247,8 @@ export default function TransportScreen() {
             },
           });
         },
+        // A failed start used to just stop the spinner: the button looked dead.
+        onError: (e) => Alert.alert(tr("adoption.listing.chatErrorTitle"), friendlyErrorMessage(e)),
       },
     );
   };

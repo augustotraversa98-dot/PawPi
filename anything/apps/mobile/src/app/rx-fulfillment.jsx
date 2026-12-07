@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useRef, useState } from "react";
 import {
   View,
   Text,
@@ -94,8 +94,14 @@ export default function RxFulfillmentScreen() {
     }
   };
 
+  // One checkout at a time: a second tap while the first is in flight created a second
+  // payment order and opened MercadoPago twice.
+  const payingRef = useRef(false);
+  const [payingId, setPayingId] = useState(null);
   const pay = async (order) => {
-    if (!order.price_cents) return;
+    if (!order.price_cents || payingRef.current) return;
+    payingRef.current = true;
+    setPayingId(order.id);
     try {
       const res = await fetch(`/api/payments/checkout`, {
         method: "POST",
@@ -132,6 +138,9 @@ export default function RxFulfillmentScreen() {
       if (data.checkoutUrl) await Linking.openURL(data.checkoutUrl);
     } catch (e) {
       Alert.alert(t("rxf.couldNotPay"), friendlyErrorMessage(e));
+    } finally {
+      payingRef.current = false;
+      setPayingId(null);
     }
   };
 
@@ -189,18 +198,25 @@ export default function RxFulfillmentScreen() {
                   {o.method === "pickup" ? t("rxf.pickup") : t("rxf.delivery")}
                   {o.price_cents != null ? ` · ${money(o.price_cents)}` : ""}
                 </Text>
-                {o.price_cents != null &&
+                {/* A $0 order has nothing to pay: the button used to show "Pay $0.00" and do nothing. */}
+                {o.price_cents > 0 &&
                   o.order_status !== "paid" &&
                   o.status !== "cancelled" && (
                     <TouchableOpacity
                       accessibilityRole="button"
                       testID={`rxf-pay-${o.id}`}
                       onPress={() => pay(o)}
-                      style={{ marginTop: 10, backgroundColor: COLORS.coral, borderRadius: 12, paddingVertical: 9, alignItems: "center" }}
+                      disabled={payingId != null}
+                      accessibilityState={{ disabled: payingId != null, busy: payingId === o.id }}
+                      style={{ marginTop: 10, backgroundColor: COLORS.coral, borderRadius: 12, paddingVertical: 9, alignItems: "center", opacity: payingId != null && payingId !== o.id ? 0.6 : 1 }}
                     >
-                      <Text style={{ color: "#fff", fontWeight: "800" }}>
-                        {t("rxf.pay")} {money(o.price_cents)}
-                      </Text>
+                      {payingId === o.id ? (
+                        <ActivityIndicator color="#fff" />
+                      ) : (
+                        <Text style={{ color: "#fff", fontWeight: "800" }}>
+                          {t("rxf.pay")} {money(o.price_cents)}
+                        </Text>
+                      )}
                     </TouchableOpacity>
                   )}
               </View>
