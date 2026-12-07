@@ -43,7 +43,8 @@ export default function VetScreen() {
   const { refreshing, onRefresh } = useRefresh(refetch);
 
   const openProvider = (slug) => {
-    router.push({ pathname: "/service/provider", params: { slug } });
+    // Say the owner came for a vet visit (as grooming / walking do), so the storefront does not ask again.
+    router.push({ pathname: "/service/provider", params: { slug, capability: "vet" } });
   };
 
   return (
@@ -79,7 +80,7 @@ export default function VetScreen() {
         {/* Owner ↔ provider Messages inbox (ticket 2.5). */}
         <PressableScale
           accessibilityRole="button"
-          onPress={() => router.push("/provider-messages")}
+          onPress={() => router.push({ pathname: "/messages", params: { filter: "businesses" } })}
           accessibilityLabel={t("servicesUi.vet.messages")}
           style={{
             width: 40,

@@ -15,6 +15,8 @@ import { Alert, Linking } from "react-native";
 let mockCurrentPet;
 let mockAvailability;
 const mockMutateAsync = jest.fn(() => Promise.resolve({ appointment: { id: 1 } }));
+const mockRouterPush = jest.fn();
+jest.mock("expo-router", () => ({ router: { push: (...a) => mockRouterPush(...a) } }));
 const mockCheckoutMutateAsync = jest.fn(() =>
   Promise.resolve({ order: { id: 900 }, checkoutUrl: "https://mp/checkout/900" }),
 );
@@ -231,6 +233,31 @@ test("Confirm books with petId, provider id, the slot, and the derived provider-
   // No service/location chosen → those ids are omitted.
   expect(arg.service_id).toBeUndefined();
   expect(arg.provider_location_id).toBeUndefined();
+});
+
+test("after a free booking, the 'Request sent' alert offers View booking, which opens it", async () => {
+  mockCurrentPet = { id: 7, name: "Rex" };
+  mockRouterPush.mockClear();
+  const view = render(
+    <BookingFormModal
+      visible
+      onClose={jest.fn()}
+      provider={PROVIDER}
+      locations={LOCATIONS}
+      services={[
+        { id: 5, name: "Checkup", price_cents: 5000, active: true },
+        { id: 6, name: "Consulta", price_cents: 3000, active: true },
+      ]}
+    />,
+  );
+  selectSlot(view);
+  fireEvent.press(view.getByText(/booking\.reserveSlot/));
+  await waitFor(() =>
+    expect(Alert.alert).toHaveBeenCalledWith("booking.requestSentTitle", expect.anything(), expect.any(Array)),
+  );
+  const call = Alert.alert.mock.calls.find((c) => c[0] === "booking.requestSentTitle");
+  call[2].find((b) => b.text === "booking.viewBooking").onPress();
+  expect(mockRouterPush).toHaveBeenCalledWith({ pathname: "/service/booking-summary", params: { id: "1" } });
 });
 
 test("only sends service/location ids that belong to this provider", async () => {

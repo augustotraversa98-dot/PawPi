@@ -104,7 +104,7 @@ export default function DaycareScreen() {
         </View>
         <PressableScale
           accessibilityRole="button"
-          onPress={() => router.push("/provider-messages")}
+          onPress={() => router.push({ pathname: "/messages", params: { filter: "businesses" } })}
           accessibilityLabel={t("daycare.messages")}
           style={{
             width: 40,

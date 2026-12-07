@@ -96,7 +96,7 @@ test("creating a vet link uses the selected scope + expiry", () => {
   fireEvent.press(getByTestId("scope-basic"));
   fireEvent.press(getByTestId("ttl-24"));
   fireEvent.press(getByTestId("create-link"));
-  expect(mockCreate).toHaveBeenCalledWith({ scope: "basic", ttlHours: 24 });
+  expect(mockCreate).toHaveBeenCalledWith({ scope: "basic", ttlHours: 24 }, expect.any(Object));
 });
 
 test("opened for the owner's other dog while a shared dog is on screen, its links can still be managed", () => {

@@ -184,7 +184,7 @@ export default function MyActivity() {
             : t("activity.emptyMessages")
         }
         badge={unreadCount > 0 ? unreadCount : null}
-        onPress={() => router.push("/provider-messages")}
+        onPress={() => router.push({ pathname: "/messages", params: { filter: "businesses" } })}
       />
 
       {/* Pending requests — bookings the owner made that the provider hasn't confirmed yet.

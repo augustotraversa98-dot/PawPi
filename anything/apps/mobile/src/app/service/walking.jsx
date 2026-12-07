@@ -239,7 +239,7 @@ export default function WalkingScreen() {
         {/* Owner ↔ provider Messages inbox (ticket 2.5). */}
         <PressableScale
           accessibilityRole="button"
-          onPress={() => router.push("/provider-messages")}
+          onPress={() => router.push({ pathname: "/messages", params: { filter: "businesses" } })}
           accessibilityLabel={t("walking.messages")}
           style={{
             width: 40,

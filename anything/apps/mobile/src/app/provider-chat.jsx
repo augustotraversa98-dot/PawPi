@@ -149,7 +149,7 @@ export default function ProviderChatScreen() {
         <PressableScale
           testID="provider-chat-back"
           // Opened from a link or a notification with nothing behind it: the inbox it belongs to.
-          onPress={() => goBackOr(router, isBusinessSide ? "/business/messages" : "/provider-messages")}
+          onPress={() => goBackOr(router, isBusinessSide ? "/business/messages" : "/messages")}
           accessibilityLabel={t("common.back")}
           accessibilityRole="button"
           style={{ marginRight: SPACING.md }}

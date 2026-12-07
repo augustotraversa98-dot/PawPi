@@ -6,7 +6,7 @@ import {
   ActivityIndicator,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { useRouter } from "expo-router";
+import { useRouter, useLocalSearchParams } from "expo-router";
 import { useTranslation } from "react-i18next";
 import { ArrowLeft } from "lucide-react-native";
 import { useCreateThread, FORUM_CATEGORIES } from "@/hooks/useForum";
@@ -33,7 +33,12 @@ export default function ForumComposeScreen() {
 
   const [title, setTitle] = useState("");
   const [body, setBody] = useState("");
-  const [category, setCategory] = useState("General");
+  // Start in the category the user was browsing (it always reset to General, and after posting the
+  // new thread was missing from the filtered list they returned to).
+  const { category: categoryParam } = useLocalSearchParams();
+  const [category, setCategory] = useState(
+    FORUM_CATEGORIES.includes(categoryParam) && categoryParam !== "All" ? categoryParam : "General",
+  );
   const bodyRef = useRef(null);
 
   const canSubmit = title.trim().length > 0 && !createThread.isPending;

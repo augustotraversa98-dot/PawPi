@@ -703,7 +703,12 @@ export default function EmergencyCardScreen() {
                 accessibilityState={{ disabled: createDisabled }}
                 onPress={() => {
                   if (createDisabled) return;
-                  createLink.mutate({ scope: linkScope, ttlHours: linkTtl });
+                  // Open the share sheet as soon as the link exists: making a link is always to send it.
+                  // (It used to say "share it with your vet below" and wait for a second tap.)
+                  createLink.mutate(
+                    { scope: linkScope, ttlHours: linkTtl },
+                    { onSuccess: (res) => res?.link?.token && shareVetLink(res.link.token) },
+                  );
                 }}
                 activeOpacity={0.85}
                 style={{ marginTop: 14, backgroundColor: COLORS.sageDark, borderRadius: 14, paddingVertical: 12, alignItems: "center", opacity: createDisabled ? 0.6 : 1 }}

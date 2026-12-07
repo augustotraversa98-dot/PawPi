@@ -1536,6 +1536,7 @@
     "paymentFailedBody": "No pudimos abrir la ventana de pago para tu {{noun}}, así que no se cobró nada. Intentá de nuevo.",
     "requestSentTitle": "¡Solicitud enviada!",
     "requestSentBody": "{{provider}} confirmará tu {{noun}} pronto.",
+    "viewBooking": "Ver reserva",
     "payInPersonNote": "Sin pago online: solo solicitá la reserva y pagale a {{provider}} en persona.",
     "couldntBook": "No se pudo reservar"
   },
@@ -4646,6 +4647,7 @@
     "title": "Menú",
     "sectionAccount": "TU CUENTA",
     "settings": "Configuración",
+    "registerBusiness": "Registrá tu negocio de mascotas",
     "community": "Comunidad",
     "myHub": "Mi centro",
     "dogProfile": "Perfil del perro",
