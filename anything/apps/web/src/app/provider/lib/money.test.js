@@ -15,6 +15,13 @@ describe("centsToCurrency", () => {
     expect(centsToCurrency(null)).toBe("—");
     expect(centsToCurrency(undefined)).toBe("—");
   });
+
+  // English showed "$35000.00" on the clinic dashboard: amounts are grouped in both languages.
+  it("groups thousands in English and Spanish", () => {
+    expect(centsToCurrency(3500000, "en")).toBe("$35,000.00");
+    expect(centsToCurrency(123456789, "en")).toBe("$1,234,567.89");
+    expect(centsToCurrency(3500000, "es")).toMatch(/^\$\s35\.000,00$/);
+  });
 });
 
 // parseFloat("49,90") is 49: the bug this module exists to prevent.

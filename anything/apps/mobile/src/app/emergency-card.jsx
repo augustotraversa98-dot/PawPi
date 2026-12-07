@@ -38,6 +38,7 @@ import { formatLocalDate } from "@/utils/localeDateTime";
 import { announce } from "@/utils/a11yAnnounce";
 import { shareQrImage } from "@/utils/emergencyQrShare";
 import { goBackOr } from "@/utils/navigationBack";
+import { rewardLine } from "@/utils/rewardText";
 
 const contactModes = (t) => [
   { key: "relay", label: t("emergencyCard.contactRelay") },
@@ -517,7 +518,7 @@ export default function EmergencyCardScreen() {
               >
                 <ShieldAlert size={18} color="#fff" />
                 <Text style={{ color: "#fff", fontWeight: "700", flex: 1 }}>
-                  {t("emergencyCard.lostBanner")}{lost.reward ? ` · ${t("emergencyCard.reward")}: ${lost.reward}` : ""}
+                  {[t("emergencyCard.lostBanner"), rewardLine(lost.reward, t, "emergencyCard.reward")].filter(Boolean).join(" · ")}
                 </Text>
               </View>
             )}

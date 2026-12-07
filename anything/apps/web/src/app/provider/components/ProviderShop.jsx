@@ -31,8 +31,7 @@ const FULFILLMENT_OPTIONS = ["placed", "shipped", "delivered", "cancelled"];
 
 function money(cents, currency = "ARS", lang = "en") {
   if (cents == null) return "";
-  if (lang === "es") return formatMoney(cents, currency, lang);
-  return `${currency} ${(cents / 100).toFixed(2)}`;
+  return formatMoney(cents, currency, lang);
 }
 
 // A stored order value in the viewer's language; a value without a name is shown as stored.

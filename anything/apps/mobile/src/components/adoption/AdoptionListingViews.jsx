@@ -1,16 +1,8 @@
 import React, { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
-import {
-  View,
-  Text,
-  TextInput,
-  Image,
-  Modal,
-  Alert,
-  ScrollView,
-  Dimensions,
-  Platform,
-} from "react-native";
+import { View, Text, TextInput, Modal, Alert, ScrollView, Dimensions, Platform } from "react-native";
+// Network photos: cached, downsampled, retried (see RemoteImage).
+import Image from "@/components/ui/RemoteImage";
 import { Video, ResizeMode } from "expo-av";
 import {
   PawPrint,

@@ -46,8 +46,7 @@ import { centsToInput, dollarsToCents } from "../lib/money";
 function money(cents, currency = "ARS", lang = "en") {
   if (cents == null) return "";
   if (cents === 0) return adoptionCopy[lang].free;
-  if (lang === "es") return formatMoney(cents, currency, lang);
-  return `${currency} ${(cents / 100).toFixed(2)}`;
+  return formatMoney(cents, currency, lang);
 }
 
 // Parse the editor's age inputs (years + optional months) into DB values so a listing

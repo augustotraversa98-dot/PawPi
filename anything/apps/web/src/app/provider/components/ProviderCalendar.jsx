@@ -47,8 +47,7 @@ import { serverErrorMessage } from "../i18n/lib/serverError";
 // ACTIVE provider only. NO medical data is read on this path.
 function money(cents, currency = "ARS", lang = "en") {
   if (cents == null) return null;
-  if (lang === "es") return formatMoney(cents, currency, lang);
-  return `${currency} ${(cents / 100).toFixed(2)}`;
+  return formatMoney(cents, currency, lang);
 }
 
 // A species the app stores, named in Spanish; anything else as stored.

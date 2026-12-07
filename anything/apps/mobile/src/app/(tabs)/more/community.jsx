@@ -27,6 +27,7 @@ import {
 } from "@/constants/theme";
 import { Card, GlassSurface, PressableScale, PawMark } from "@/components/ui";
 import { goBackOr } from "@/utils/navigationBack";
+import { forumCategoryKey, forumCategoryLabel } from "@/utils/forumCategory";
 
 const CATEGORY_COLORS = {
   Health: { bg: "#EEF4FF", text: "#3B5CC4" },
@@ -64,7 +65,7 @@ export default function CommunityScreen() {
   };
 
   const ThreadCard = ({ thread }) => {
-    const catStyle = CATEGORY_COLORS[thread.category] || CATEGORY_COLORS.General;
+    const catStyle = CATEGORY_COLORS[forumCategoryKey(thread.category)] || CATEGORY_COLORS.General;
     return (
       <PressableScale
         accessibilityRole="button"
@@ -104,7 +105,7 @@ export default function CommunityScreen() {
                 }}
               >
                 <Text style={[TYPE.caption, { color: catStyle.text, fontWeight: "700", letterSpacing: 0 }]}>
-                  {t(`community.category.${thread.category}`)}
+                  {forumCategoryLabel(thread.category, t)}
                 </Text>
               </View>
             </View>

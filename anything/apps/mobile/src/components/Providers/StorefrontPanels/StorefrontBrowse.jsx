@@ -1,5 +1,7 @@
 import React, { useMemo, useState } from "react";
-import { View, Text, Image, ScrollView, TextInput } from "react-native";
+import { View, Text, ScrollView, TextInput } from "react-native";
+// Network photos: cached, downsampled, retried (see RemoteImage).
+import Image from "@/components/ui/RemoteImage";
 import { Search, Heart, Package, Plus } from "lucide-react-native";
 import { Card, PressableScale } from "@/components/ui";
 import { COLORS } from "@/constants/colors";

@@ -1,14 +1,7 @@
 import React, { useMemo, useState, useCallback } from "react";
-import {
-  View,
-  Text,
-  Image,
-  ScrollView,
-  Modal,
-  ActivityIndicator,
-  Alert,
-  useWindowDimensions,
-} from "react-native";
+import { View, Text, ScrollView, Modal, ActivityIndicator, Alert, useWindowDimensions } from "react-native";
+// Network photos: cached, downsampled, retried (see RemoteImage).
+import Image from "@/components/ui/RemoteImage";
 import { Switch } from "@/components/ui/Switch";
 import * as Location from "expo-location";
 import { useSafeAreaInsets } from "react-native-safe-area-context";

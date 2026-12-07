@@ -1,14 +1,8 @@
 import React, { useEffect, useMemo, useRef, useState, useCallback } from "react";
 import { trackFunnel } from "@/telemetry/track";
-import {
-  View,
-  Text,
-  Image,
-  ActivityIndicator,
-  ScrollView,
-  Modal,
-  Alert,
-} from "react-native";
+import { View, Text, ActivityIndicator, ScrollView, Modal, Alert } from "react-native";
+// Network photos: cached, downsampled, retried (see RemoteImage).
+import Image from "@/components/ui/RemoteImage";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { usePageSheetTopInset } from "@/hooks/useSheetInsets";
 import { goBackOr } from "@/utils/navigationBack";

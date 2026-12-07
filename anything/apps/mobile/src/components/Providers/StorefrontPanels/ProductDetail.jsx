@@ -1,5 +1,7 @@
 import React, { useState } from "react";
-import { View, Text, Image, ScrollView } from "react-native";
+import { View, Text, ScrollView } from "react-native";
+// Network photos: cached, downsampled, retried (see RemoteImage).
+import Image from "@/components/ui/RemoteImage";
 import { Package, Heart, Truck, Plus, Minus } from "lucide-react-native";
 import { PressableScale, GlassSurface } from "@/components/ui";
 import { COLORS } from "@/constants/colors";
