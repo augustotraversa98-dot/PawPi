@@ -7,7 +7,9 @@ import {
 import { resolveUserId } from "@/app/api/utils/currentUser";
 import { withRequestContext } from "@/app/api/utils/requestContext";
 import { refund } from "@/app/api/utils/payments";
-import { safeNotify, bookingNotifyBody } from "@/app/api/utils/notify";
+import { safeNotify, safeNotifyIsolated, bookingNotifyBody } from "@/app/api/utils/notify";
+import { withSavepoint } from "@/app/api/utils/requestContext";
+import { validateRange } from "@/app/api/utils/calendarEntries";
 
 // PATCH /api/providers/[id]/bookings/[appointmentId] — act on ONE booking.
 // Ticket 6b (docs/provider-design.md §4 item 6, provider half). The provider's
@@ -30,7 +32,22 @@ import { safeNotify, bookingNotifyBody } from "@/app/api/utils/notify";
 // DB is porsager's tagged-template `sql` (SCHEMA_NOTES "neon→porsager"): every
 // query is a tagged template; params bind via `${}`.
 
-const VALID_ACTIONS = ["confirm", "decline", "cancel", "assign", "complete"];
+const VALID_ACTIONS = ["confirm", "decline", "cancel", "assign", "complete", "reschedule"];
+
+// The wall-clock date + time of an instant in the provider's zone — the naive appointment_date /
+// appointment_time columns the owner's app and the reminder engine read. Invalid zone → Buenos Aires.
+function wallClockIn(instant, timeZone) {
+  const opts = { year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hourCycle: "h23" };
+  let dtf;
+  try {
+    dtf = new Intl.DateTimeFormat("en-CA", { timeZone: timeZone || "America/Argentina/Buenos_Aires", ...opts });
+  } catch {
+    dtf = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Argentina/Buenos_Aires", ...opts });
+  }
+  const p = {};
+  for (const part of dtf.formatToParts(instant)) p[part.type] = part.value;
+  return { date: `${p.year}-${p.month}-${p.day}`, time: `${p.hour}:${p.minute}:00` };
+}
 
 async function PATCH(request, { params }) {
   try {
@@ -56,7 +73,7 @@ async function PATCH(request, { params }) {
       return Response.json(
         {
           error:
-            "action must be one of confirm, decline, cancel, assign, complete",
+            "action must be one of confirm, decline, cancel, assign, complete, reschedule",
         },
         { status: 400 },
       );
@@ -75,7 +92,10 @@ async function PATCH(request, { params }) {
         va.owner_user_id,
         va.appointment_date,
         va.appointment_time,
+        va.start_at,
+        va.end_at,
         p.name AS provider_name,
+        p.time_zone AS provider_time_zone,
         s.name AS service_name
       FROM vet_appointments va
       LEFT JOIN providers p ON p.id = va.provider_id
@@ -333,6 +353,72 @@ async function PATCH(request, { params }) {
         RETURNING *
       `;
       if (updated.length === 0) return staleResponse();
+      return Response.json({ booking: updated[0] });
+    }
+
+    if (action === "reschedule") {
+      // The business moves a live booking (drag on the calendar). start_at + end_at are absolute instants;
+      // appointment_date / appointment_time follow them in the provider's zone. The owner gets a
+      // booking_rescheduled bell (0174) — isolated, so an unapplied migration never fails the move.
+      if (currentStatus !== "requested" && currentStatus !== "confirmed") {
+        return Response.json(
+          { error: "Only a requested or confirmed booking can be moved" },
+          { status: 409 },
+        );
+      }
+      const range = validateRange(body.start_at, body.end_at);
+      if (range.error) {
+        return Response.json(
+          { error: "A valid new start and end time are required", code: range.error },
+          { status: 400 },
+        );
+      }
+      const startIso = range.start.toISOString();
+      const endIso = range.end.toISOString();
+      const wall = wallClockIn(range.start, rows[0].provider_time_zone);
+      let updated;
+      try {
+        updated = await withSavepoint(
+          () => sql`
+            UPDATE vet_appointments
+            SET start_at = ${startIso},
+                end_at = ${endIso},
+                appointment_date = ${wall.date},
+                appointment_time = ${wall.time},
+                updated_at = NOW()
+            WHERE id = ${appointmentId} AND provider_id = ${providerId}
+              AND booking_status IN ('requested', 'confirmed') AND deleted_at IS NULL
+            RETURNING *
+          `,
+        );
+      } catch (e) {
+        // idx_vet_appointments_no_double_book (0030): the assigned staff member already has a booking then.
+        if (e?.code === "23505") {
+          return Response.json(
+            { error: "That time is already taken by another booking.", code: "slot_taken" },
+            { status: 409 },
+          );
+        }
+        throw e;
+      }
+      if (updated.length === 0) return staleResponse();
+      const unchanged =
+        rows[0].start_at && new Date(rows[0].start_at).getTime() === range.start.getTime() &&
+        rows[0].end_at && new Date(rows[0].end_at).getTime() === range.end.getTime();
+      if (!unchanged) {
+        await safeNotifyIsolated({
+          recipient: rows[0].owner_user_id,
+          actor: userId,
+          type: "booking_rescheduled",
+          subjectRef: String(appointmentId),
+          body: bookingNotifyBody({
+            service: rows[0].service_name ?? null,
+            provider: rows[0].provider_name ?? null,
+            date: wall.date,
+            time: wall.time,
+          }),
+        });
+      }
       return Response.json({ booking: updated[0] });
     }
 

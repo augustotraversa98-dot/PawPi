@@ -21,6 +21,7 @@ export const OWNER_PUSH_TYPES = {
   booking_confirmed: { category: "owner_bookings", promotional: false },
   booking_declined: { category: "owner_bookings", promotional: false },
   booking_cancelled: { category: "owner_bookings", promotional: false },
+  booking_rescheduled: { category: "owner_bookings", promotional: false },
   adoption_approved: { category: "owner_adoption", promotional: false },
   adoption_declined: { category: "owner_adoption", promotional: false },
   walk_request_accepted: { category: "owner_walk_requests", promotional: false },
@@ -75,6 +76,10 @@ const COPY = {
   booking_cancelled: {
     en: () => ({ title: "Booking cancelled", body: "A booking was cancelled. Tap to see what's next." }),
     es: () => ({ title: "Reserva cancelada", body: "Se canceló una reserva. Tocá para ver cómo seguir." }),
+  },
+  booking_rescheduled: {
+    en: () => ({ title: "Booking moved 🗓️", body: "Your booking has a new time. Tap to see the details." }),
+    es: () => ({ title: "Reserva reprogramada 🗓️", body: "Tu reserva tiene un nuevo horario. Tocá para ver los detalles." }),
   },
   adoption_approved: {
     en: () => ({ title: "Good news about your application 🐾", body: "Your adoption application was approved. Tap to see the next steps." }),

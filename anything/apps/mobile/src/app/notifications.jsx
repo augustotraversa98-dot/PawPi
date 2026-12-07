@@ -71,6 +71,8 @@ const BOOKING_TYPES = new Set([
   "booking_confirmed",
   "booking_declined",
   "booking_cancelled",
+  // The business moved the booking to a new time (0174).
+  "booking_rescheduled",
 ]);
 
 // Adoption-application lifecycle types (0086). The shelter moved the owner's application to

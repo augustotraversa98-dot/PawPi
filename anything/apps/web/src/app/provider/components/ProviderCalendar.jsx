@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useCallback, useMemo, useRef, useState } from "react";
 import { Link } from "react-router";
 import {
   ChevronLeft,
@@ -16,7 +16,10 @@ import {
   useBookingAction,
   useProviderStaff,
   useProvider,
+  useProviderCalendarEntries,
 } from "../hooks/useProviders";
+import { useCalendarDrag } from "../hooks/useCalendarDrag";
+import { EntryForm, EntryDetail, MoveConfirm } from "./CalendarEditors";
 import { COLORS } from "../lib/colors";
 import { bookingActions } from "../lib/bookingActions";
 import { formatBookingWhen } from "../lib/bookingTime";
@@ -30,7 +33,12 @@ import {
   gridHours,
   layoutDay,
   zonedMinutes,
+  entryPieces,
+  minutesAtY,
+  hhmm,
   HOUR_PX,
+  PX_PER_MIN,
+  DEFAULT_ENTRY_MIN,
 } from "../lib/calendar";
 import calendarCopy from "../i18n/calendar";
 import bookingsCopy from "../i18n/bookings";
@@ -70,10 +78,19 @@ export default function ProviderCalendar({ providerId, initialAnchor }) {
   const [view, setView] = useState("week");
   const [anchor, setAnchor] = useState(() => initialAnchor ?? new Date());
   const [selected, setSelected] = useState(null);
+  // Editing state: a new/edited hand-added entry (form), one opened for detail, and a drag to confirm.
+  const [form, setForm] = useState(null); // { initial } | { entry }
+  const [openEntry, setOpenEntry] = useState(null);
+  const [pendingMove, setPendingMove] = useState(null);
+  const columnsRef = useRef([]);
 
   const { from, to } = useMemo(() => rangeForView(view, anchor), [view, anchor]);
   const { data: bookings, isLoading, isError, error } =
     useProviderBookingsCalendar(providerId, from, to);
+  // What the business added by hand (0174). `available` is false until the migration is applied.
+  const entriesQuery = useProviderCalendarEntries(providerId, from, to);
+  const entries = entriesQuery.data?.entries ?? [];
+  const entriesAvailable = entriesQuery.data?.available === true;
 
   // The provider's IANA zone (providers.time_zone) so the popover renders in the
   // provider's own wall-clock — same source the inbox / ProviderAvailability use.
@@ -92,31 +109,86 @@ export default function ProviderCalendar({ providerId, initialAnchor }) {
       ),
     [bookings],
   );
+  // Hand-added entries, one piece per provider-zone day (a day-off block can span several).
+  const pieces = useMemo(
+    () => entries.flatMap((e) => entryPieces(e, timeZone)),
+    [entries, timeZone],
+  );
 
   const days = useMemo(() => viewDays(view, anchor), [view, anchor]);
-  // Visible hour band (provider zone), the axis rows, and the grid's pixel height.
+  // Visible hour band (provider zone), the axis rows, and the grid's pixel height. Blocks don't widen it
+  // (an all-day block would stretch the grid to midnight); they are clipped to the band instead.
   const { startHour, endHour } = useMemo(
-    () => gridHours(visibleBookings, timeZone),
-    [visibleBookings, timeZone],
+    () =>
+      gridHours(
+        [...visibleBookings, ...pieces.filter((p) => p.kind !== "block")],
+        timeZone,
+      ),
+    [visibleBookings, pieces, timeZone],
   );
   const hours = useMemo(
     () => Array.from({ length: endHour - startHour }, (_, i) => startHour + i),
     [startHour, endHour],
   );
   const gridStartMin = startHour * 60;
+  const gridEndMin = endHour * 60;
   const gridHeightPx = (endHour - startHour) * HOUR_PX;
-  // Group bookings into day columns by their PROVIDER-zone calendar date (so a late/early
-  // booking lands in the right column); each column is laid out proportionally below.
+  // Group bookings + entry pieces into day columns by their PROVIDER-zone calendar date (so a
+  // late/early booking lands in the right column); each column is laid out proportionally below.
   const byDay = useMemo(() => {
     const m = new Map();
-    for (const b of visibleBookings) {
+    for (const b of [...visibleBookings, ...pieces]) {
       const z = zonedMinutes(b.start_at, timeZone);
       if (!z) continue;
       if (!m.has(z.date)) m.set(z.date, []);
       m.get(z.date).push(b);
     }
     return m;
-  }, [visibleBookings, timeZone]);
+  }, [visibleBookings, pieces, timeZone]);
+
+  const onDrop = useCallback(
+    (d) =>
+      setPendingMove({
+        item: d.item,
+        fromDate: ymd(days[d.fromDay]),
+        toDate: ymd(days[d.toDay]),
+        fromDay: d.fromDay,
+        toDay: d.toDay,
+        fromStart: d.fromStart,
+        fromEnd: d.fromEnd,
+        toStart: d.toStart,
+        toEnd: d.toEnd,
+      }),
+    [days],
+  );
+  const { drag, start: startDrag, consumeClick } = useCalendarDrag({
+    getColumns: () => columnsRef.current,
+    bounds: { min: gridStartMin, max: gridEndMin },
+    onDrop,
+  });
+
+  // A tap / click on an empty part of a day column: add something at that time.
+  const onColumnClick = (event, dayIndex) => {
+    if (consumeClick()) return;
+    if (event.target.closest?.("[data-calendar-item]")) return;
+    if (!entriesAvailable) {
+      if (entriesQuery.data) toast.error(t.quickAdd.unavailable);
+      return;
+    }
+    const rect = event.currentTarget.getBoundingClientRect();
+    const startMin = Math.min(
+      minutesAtY(event.clientY - rect.top, gridStartMin, 30),
+      gridEndMin - 30,
+    );
+    setForm({
+      initial: {
+        kind: "appointment",
+        date: ymd(days[dayIndex]),
+        startMin,
+        endMin: startMin + DEFAULT_ENTRY_MIN,
+      },
+    });
+  };
 
   const shift = (dir) =>
     setAnchor((a) => addDays(a, dir * (view === "day" ? 1 : 7)));
@@ -130,6 +202,19 @@ export default function ProviderCalendar({ providerId, initialAnchor }) {
           lang,
           shortDay,
         )}`;
+
+  // The block being dragged (live) or waiting for confirmation: drawn as a ghost at its new place.
+  const ghost = drag
+    ? { key: drag.key, item: drag.item, day: drag.toDay, start: drag.toStart, end: drag.toEnd }
+    : pendingMove
+      ? {
+          key: keyOf(pendingMove.item),
+          item: pendingMove.item,
+          day: pendingMove.toDay,
+          start: pendingMove.toStart,
+          end: pendingMove.toEnd,
+        }
+      : null;
 
   return (
     <div className="px-8 py-7">
@@ -204,82 +289,142 @@ export default function ProviderCalendar({ providerId, initialAnchor }) {
           </p>
         </div>
       ) : (
-        <div className="overflow-x-auto rounded-2xl border border-[#FFD9B3] bg-white">
-          <div className="min-w-[640px]">
-            {/* Day headers, aligned over the columns (left gutter = the time axis). */}
-            <div className="flex border-b border-[#FFF1E2] bg-[#FFFBF6]">
-              <div className="w-14 flex-shrink-0" />
-              {days.map((d) => (
-                <div
-                  key={ymd(d)}
-                  className="flex-1 px-2 py-2 text-center text-xs font-bold uppercase tracking-wide text-[#7A6254]"
-                >
-                  {dayHeader(d, lang)}
-                </div>
-              ))}
-            </div>
-
-            {/* Proportional grid: a time axis + one relative-positioned column per day. */}
-            <div className="flex">
-              {/* Time axis — one labeled row per hour. */}
-              <div className="w-14 flex-shrink-0" style={{ height: gridHeightPx }}>
-                {hours.map((h) => (
+        <>
+          {entriesAvailable && (
+            <p className="mb-2 text-xs text-[#7A6254]">{t.hint}</p>
+          )}
+          <div className="overflow-x-auto rounded-2xl border border-[#FFD9B3] bg-white">
+            <div className="min-w-[640px]">
+              {/* Day headers, aligned over the columns (left gutter = the time axis). */}
+              <div className="flex border-b border-[#FFF1E2] bg-[#FFFBF6]">
+                <div className="w-14 flex-shrink-0" />
+                {days.map((d) => (
                   <div
-                    key={h}
-                    className="relative border-t border-[#FFF1E2]"
-                    style={{ height: HOUR_PX }}
+                    key={ymd(d)}
+                    className="flex-1 px-2 py-2 text-center text-xs font-bold uppercase tracking-wide text-[#7A6254]"
                   >
-                    <span className="absolute right-1.5 top-0.5 text-[10px] text-[#B8A99D]">
-                      {hourLabel(h, lang)}
-                    </span>
+                    {dayHeader(d, lang)}
                   </div>
                 ))}
               </div>
 
-              {/* Day columns — each booking is a duration-sized, absolutely-placed block. */}
-              {days.map((d) => {
-                const items = layoutDay(
-                  byDay.get(ymd(d)) ?? [],
-                  gridStartMin,
-                  timeZone,
-                );
-                return (
-                  <div
-                    key={ymd(d)}
-                    className="relative flex-1 border-l border-[#FFF7EF]"
-                    style={{ height: gridHeightPx }}
-                  >
-                    {/* Hour gridlines. */}
-                    {hours.map((h, i) => (
-                      <div
-                        key={h}
-                        className="absolute inset-x-0 border-t border-[#FFF7EF]"
-                        style={{ top: i * HOUR_PX }}
-                      />
-                    ))}
-                    {/* Duration-sized booking blocks. */}
-                    {items.map((it) => (
-                      <BookingBlock
-                        key={it.booking.id}
-                        item={it}
-                        onClick={() => setSelected(it.booking)}
-                      />
-                    ))}
-                  </div>
-                );
-              })}
-            </div>
-          </div>
+              {/* Proportional grid: a time axis + one relative-positioned column per day. */}
+              <div className="flex">
+                {/* Time axis — one labeled row per hour. */}
+                <div className="w-14 flex-shrink-0" style={{ height: gridHeightPx }}>
+                  {hours.map((h) => (
+                    <div
+                      key={h}
+                      className="relative border-t border-[#FFF1E2]"
+                      style={{ height: HOUR_PX }}
+                    >
+                      <span className="absolute right-1.5 top-0.5 text-[10px] text-[#B8A99D]">
+                        {hourLabel(h, lang)}
+                      </span>
+                    </div>
+                  ))}
+                </div>
 
-          {visibleBookings.length === 0 && (
-            <div className="px-6 py-12 text-center">
-              <p className="text-sm font-semibold text-[#3B241B]">
-                {t.empty[view]}
-              </p>
-              <p className="mt-1 text-sm text-[#7A6254]">{t.emptyBody}</p>
+                {/* Day columns — each booking / entry is a duration-sized, absolutely-placed block. */}
+                {days.map((d, dayIndex) => {
+                  const items = layoutDay(
+                    byDay.get(ymd(d)) ?? [],
+                    gridStartMin,
+                    timeZone,
+                  );
+                  return (
+                    <div
+                      key={ymd(d)}
+                      ref={(el) => {
+                        columnsRef.current[dayIndex] = el;
+                      }}
+                      data-testid="calendar-day"
+                      onClick={(e) => onColumnClick(e, dayIndex)}
+                      className={`relative flex-1 overflow-hidden border-l border-[#FFF7EF]${
+                        entriesAvailable ? " cursor-cell" : ""
+                      }`}
+                      style={{ height: gridHeightPx }}
+                    >
+                      {/* Hour gridlines (+ a faint half-hour line). */}
+                      {hours.map((h, i) => (
+                        <div key={h}>
+                          <div
+                            className="pointer-events-none absolute inset-x-0 border-t border-[#FFF7EF]"
+                            style={{ top: i * HOUR_PX }}
+                          />
+                          <div
+                            className="pointer-events-none absolute inset-x-0 border-t border-dashed border-[#FFFBF6]"
+                            style={{ top: i * HOUR_PX + HOUR_PX / 2 }}
+                          />
+                        </div>
+                      ))}
+                      {/* Duration-sized blocks. */}
+                      {items.map((it) => {
+                        const key = keyOf(it.booking);
+                        const movable = canMove(it.booking);
+                        const dragging = ghost?.key === key;
+                        const grab = (mode) => (e) =>
+                          movable &&
+                          startDrag(e, {
+                            item: it.booking,
+                            key,
+                            dayIndex,
+                            startMin: it.startMin,
+                            endMin: it.endMin,
+                            mode,
+                          });
+                        const open = () => {
+                          if (consumeClick()) return;
+                          if (it.booking._entry) {
+                            setOpenEntry(entries.find((e) => e.id === it.booking.id) ?? it.booking);
+                          } else {
+                            setSelected(it.booking);
+                          }
+                        };
+                        const Block = it.booking._entry ? EntryBlock : BookingBlock;
+                        return (
+                          <Block
+                            key={key}
+                            item={clipToBand(it, gridHeightPx)}
+                            movable={movable}
+                            dimmed={dragging}
+                            onPointerDown={grab("move")}
+                            onResizeStart={grab("resize")}
+                            onClick={open}
+                          />
+                        );
+                      })}
+                      {ghost && ghost.day === dayIndex && (
+                        <div
+                          data-testid="calendar-ghost"
+                          className="pointer-events-none absolute inset-x-0.5 z-20 rounded-md border-2 border-dashed px-1.5 py-0.5 text-[10px] font-bold shadow-md"
+                          style={{
+                            top: (ghost.start - gridStartMin) * PX_PER_MIN,
+                            height: Math.max(22, (ghost.end - ghost.start) * PX_PER_MIN),
+                            borderColor: COLORS.coral,
+                            backgroundColor: "rgba(255,111,97,0.12)",
+                            color: "#3B241B",
+                          }}
+                        >
+                          {`${hhmm(ghost.start)}–${hhmm(ghost.end)}`}
+                        </div>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
             </div>
-          )}
-        </div>
+
+            {visibleBookings.length === 0 && pieces.length === 0 && (
+              <div className="px-6 py-12 text-center">
+                <p className="text-sm font-semibold text-[#3B241B]">
+                  {t.empty[view]}
+                </p>
+                <p className="mt-1 text-sm text-[#7A6254]">{t.emptyBody}</p>
+              </div>
+            )}
+          </div>
+        </>
       )}
 
       {selected && (
@@ -290,6 +435,128 @@ export default function ProviderCalendar({ providerId, initialAnchor }) {
           onClose={() => setSelected(null)}
         />
       )}
+      {openEntry && (
+        <EntryDetail
+          providerId={providerId}
+          entry={openEntry}
+          timeZone={timeZone}
+          onClose={() => setOpenEntry(null)}
+          onEdit={() => {
+            setForm({ entry: openEntry });
+            setOpenEntry(null);
+          }}
+        />
+      )}
+      {form && (
+        <EntryForm
+          providerId={providerId}
+          timeZone={timeZone}
+          initial={form.initial}
+          entry={form.entry}
+          onClose={() => setForm(null)}
+        />
+      )}
+      {pendingMove && (
+        <MoveConfirm
+          providerId={providerId}
+          timeZone={timeZone}
+          move={pendingMove}
+          onDone={() => setPendingMove(null)}
+          onCancel={() => setPendingMove(null)}
+        />
+      )}
+    </div>
+  );
+}
+
+// Stable grid key: bookings and hand-added entries share one grid but not one id space.
+function keyOf(item) {
+  return item._entry ? item._key : `booking-${item.id}`;
+}
+
+// What can be dragged: a live PawPi booking (requested / confirmed) or a hand-added entry that sits within
+// one day (a multi-day block is edited from its detail instead).
+function canMove(item) {
+  if (item._entry) return !item._clippedStart && !item._clippedEnd;
+  return item.booking_status === "requested" || item.booking_status === "confirmed";
+}
+
+// Keep a block inside the visible band (an all-day block starts before and ends after it).
+function clipToBand(it, gridHeightPx) {
+  if (it.top >= 0 && it.top + it.height <= gridHeightPx) return it;
+  const top = Math.max(0, it.top);
+  const bottom = Math.min(gridHeightPx, it.top + it.height);
+  return { ...it, top, height: Math.max(22, bottom - top) };
+}
+
+// The bottom-edge handle that resizes a block (changes its end time).
+function ResizeHandle({ onPointerDown }) {
+  return (
+    <span
+      aria-hidden="true"
+      onPointerDown={onPointerDown}
+      onClick={(e) => e.stopPropagation()}
+      className="absolute inset-x-0 bottom-0 h-2 cursor-ns-resize"
+    />
+  );
+}
+
+const dragStyle = { touchAction: "manipulation", WebkitTouchCallout: "none", WebkitUserSelect: "none" };
+
+// A block the business added by hand: an appointment (coral) or blocked time (grey, striped).
+function EntryBlock({ item, movable, dimmed, onPointerDown, onResizeStart, onClick }) {
+  const { t } = useProviderCopy(calendarCopy);
+  const e = item.booking;
+  const isBlock = e.kind === "block";
+  const label = isBlock
+    ? e.title || t.blockFallback
+    : e.pet_name || e.client_name || t.entryFallback;
+  const sub = isBlock ? null : e.pet_name && e.client_name ? e.client_name : e.service_name;
+  const widthPct = 100 / item.laneCount;
+  return (
+    <div
+      role="button"
+      tabIndex={0}
+      data-calendar-item=""
+      data-testid={isBlock ? "calendar-block" : "calendar-entry"}
+      onPointerDown={onPointerDown}
+      onContextMenu={(ev) => ev.preventDefault()}
+      onClick={(ev) => {
+        ev.stopPropagation();
+        onClick();
+      }}
+      onKeyDown={(ev) => {
+        if (ev.key === "Enter" || ev.key === " ") {
+          ev.preventDefault();
+          onClick();
+        }
+      }}
+      title={`${item.timeLabel} · ${label}`}
+      className={`absolute select-none overflow-hidden rounded-md border-l-4 px-1.5 py-0.5 text-left leading-tight${
+        movable ? " cursor-grab active:cursor-grabbing" : " cursor-pointer"
+      }${dimmed ? " opacity-40" : ""}`}
+      style={{
+        ...dragStyle,
+        top: item.top,
+        height: item.height,
+        left: `${item.lane * widthPct}%`,
+        width: `calc(${widthPct}% - 3px)`,
+        borderColor: isBlock ? "#7A6254" : COLORS.coral,
+        background: isBlock
+          ? "repeating-linear-gradient(135deg, #F3ECE6, #F3ECE6 6px, #FBF7F3 6px, #FBF7F3 12px)"
+          : "#FFE9E6",
+      }}
+    >
+      <span className="block truncate text-[10px] font-semibold text-[#7A6254]">
+        {item.timeLabel}
+      </span>
+      {item.height >= 24 && (
+        <span className="block truncate text-xs font-semibold text-[#3B241B]">{label}</span>
+      )}
+      {item.height >= 46 && sub && (
+        <span className="block truncate text-[11px] text-[#7A6254]">{sub}</span>
+      )}
+      {movable && <ResizeHandle onPointerDown={onResizeStart} />}
     </div>
   );
 }
@@ -298,7 +565,7 @@ export default function ProviderCalendar({ providerId, initialAnchor }) {
 // duration, placed into an overlap lane (left/width from lane/laneCount). Content scales
 // to the block — the time range always; the pet on a normal block; the service on a
 // taller one. A completed booking is muted; full detail is in the popover on click.
-function BookingBlock({ item, onClick }) {
+function BookingBlock({ item, movable, dimmed, onPointerDown, onResizeStart, onClick }) {
   const { t, lang } = useProviderCopy(calendarCopy);
   const b = item.booking;
   const color = STATUS_COLOR[b.booking_status] || "#7A6254";
@@ -311,12 +578,19 @@ function BookingBlock({ item, onClick }) {
     <button
       type="button"
       data-testid="calendar-booking"
-      onClick={onClick}
+      data-calendar-item=""
+      onPointerDown={onPointerDown}
+      onContextMenu={(ev) => ev.preventDefault()}
+      onClick={(ev) => {
+        ev.stopPropagation();
+        onClick();
+      }}
       title={`${item.timeLabel} · ${b.pet_name || t.bookingFallback}`}
-      className={`absolute overflow-hidden rounded-md border-l-4 bg-[#FFF7EF] px-1.5 py-0.5 text-left leading-tight${
+      className={`absolute select-none overflow-hidden rounded-md border-l-4 bg-[#FFF7EF] px-1.5 py-0.5 text-left leading-tight${
         isMuted ? " opacity-70" : ""
-      }`}
+      }${movable ? " cursor-grab active:cursor-grabbing" : ""}${dimmed ? " opacity-40" : ""}`}
       style={{
+        ...dragStyle,
         top: item.top,
         height: item.height,
         left: `${leftPct}%`,
@@ -342,6 +616,7 @@ function BookingBlock({ item, onClick }) {
           {b.service_name || providerTypeName(b.capability, lang) || "—"}
         </span>
       )}
+      {movable && <ResizeHandle onPointerDown={onResizeStart} />}
     </button>
   );
 }
