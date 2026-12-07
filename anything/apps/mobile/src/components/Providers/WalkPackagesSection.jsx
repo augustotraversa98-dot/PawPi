@@ -53,11 +53,15 @@ export default function WalkPackagesSection({
               testID="walk-show-pickup-qr"
               onPress={onShowQR}
               accessibilityRole="button"
+              // 44dp touch target (R2-D-24): the pill looked right but was ~30dp tall.
+              hitSlop={{ top: 8, bottom: 8, left: 4, right: 4 }}
               style={{
                 backgroundColor: COLORS.coral,
                 borderRadius: RADIUS.control,
                 paddingHorizontal: SPACING.md,
                 paddingVertical: SPACING.xs + 2,
+                minHeight: 36,
+                justifyContent: "center",
               }}
             >
               <Text style={[TYPE.footnote, { color: "#FFF", fontWeight: "800" }]}>

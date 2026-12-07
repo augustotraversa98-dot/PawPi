@@ -5,7 +5,7 @@
 // Map (2.68), DateField/TimeField/LocationField, expo-location, and hooks are mocked.
 
 import React from "react";
-import { render, fireEvent, waitFor } from "@testing-library/react-native";
+import { render, fireEvent, waitFor, act } from "@testing-library/react-native";
 
 let mockEvents;
 let mockRsvp;
@@ -18,9 +18,15 @@ jest.mock("react-native-safe-area-context", () => ({
   useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }),
 }));
 jest.mock("react-i18next", () => require("@/i18n/testMock").makeReactI18nextMock());
+const mockServices = jest.fn();
+const mockReqPerm = jest.fn();
+const mockGetPerm = jest.fn();
+const mockPos = jest.fn();
 jest.mock("expo-location", () => ({
-  requestForegroundPermissionsAsync: jest.fn().mockResolvedValue({ status: "denied" }),
-  getCurrentPositionAsync: jest.fn(),
+  hasServicesEnabledAsync: (...a) => mockServices(...a),
+  requestForegroundPermissionsAsync: (...a) => mockReqPerm(...a),
+  getForegroundPermissionsAsync: (...a) => mockGetPerm(...a),
+  getCurrentPositionAsync: (...a) => mockPos(...a),
 }));
 jest.mock("@/components/Map/MapLocationView", () => {
   const { Text } = require("react-native");
@@ -40,6 +46,7 @@ jest.mock("@/utils/calendarIntegration", () => ({
   removeSurfaceEventFromCalendar: (...a) => mockRemoveSurfaceEvent(...a),
 }));
 
+import { AppState, Linking, Platform } from "react-native";
 import EventsScreen from "./events";
 
 const EVENT = {
@@ -55,6 +62,8 @@ const EVENT = {
   is_host: false,
 };
 
+import { answerLocationRationale } from "@/testing/locationRationale";
+
 beforeEach(() => {
   mockEvents = { data: [EVENT], isLoading: false };
   mockRsvp = { mutate: jest.fn() };
@@ -62,12 +71,26 @@ beforeEach(() => {
   mockCreate = { mutateAsync: jest.fn().mockResolvedValue({}), isPending: false };
   mockAddEventToCalendar.mockResolvedValue({ success: true, eventId: "evt-1" });
   mockRemoveSurfaceEvent.mockResolvedValue({ success: true });
+  // Default: services on, permission denied (no position).
+  mockServices.mockReset().mockResolvedValue(true);
+  mockReqPerm.mockReset().mockResolvedValue({ status: "denied" });
+  mockGetPerm.mockReset().mockResolvedValue({ status: "denied" });
+  mockPos.mockReset();
+  // H-09: not allowed yet (still askable) → the in-app reason shows before the system dialog; Continue.
+  answerLocationRationale("continue");
 });
 
+const grantLocation = (coords = { latitude: -34.6037, longitude: -58.3816 }) => {
+  mockReqPerm.mockResolvedValue({ status: "granted" });
+  mockGetPerm.mockResolvedValue({ status: "granted" });
+  mockPos.mockResolvedValue({ coords });
+};
+
 it("renders the map + an event row and RSVPs", async () => {
+  grantLocation();
   const { findByTestId, getByTestId } = render(<EventsScreen />);
   expect(await findByTestId("event-9")).toBeTruthy();
-  expect(getByTestId("map-view").props.children).toBe("m:1");
+  expect((await findByTestId("map-view")).props.children).toBe("m:1");
   fireEvent.press(getByTestId("event-rsvp-9"));
   expect(mockRsvp.mutate).toHaveBeenCalledWith(
     expect.objectContaining({ eventId: 9, status: "going" }),
@@ -109,6 +132,8 @@ it("shows add-to-calendar when going, and persists the device event id", async (
   await waitFor(() =>
     expect(mockRsvp.mutate).toHaveBeenCalledWith(
       expect.objectContaining({ eventId: 9, status: "going", calendar_event_id: "evt-1" }),
+      // R2-G-20: a failed save of the calendar id is reported (onError).
+      expect.objectContaining({ onError: expect.any(Function) }),
     ),
   );
 });
@@ -127,4 +152,128 @@ it("un-RSVP removes the device calendar event and clears the stored id", async (
       expect.anything(),
     ),
   );
+});
+
+// night-run 2026-12-02 follow-up: without a real location the screen shows NO map (it could start on
+// New York before), a friendly "turn on location" card with Open Settings, and the list stays browsable.
+describe.each(["ios", "android"])("Events without a location (%s)", (os) => {
+  const realOS = Platform.OS;
+  beforeEach(() => {
+    Platform.OS = os;
+    jest.spyOn(Linking, "openSettings").mockResolvedValue(true);
+  });
+  afterEach(() => {
+    Platform.OS = realOS;
+    jest.restoreAllMocks();
+  });
+
+  const expectNoLocationState = async (utils) => {
+    expect(await utils.findByTestId("events-location-off")).toBeTruthy();
+    expect(utils.getByText("Turn on location to see events near you")).toBeTruthy();
+    expect(utils.getByText("You can still browse all upcoming events below.")).toBeTruthy();
+    expect(utils.queryByTestId("map-view")).toBeNull();
+    // The list is still there to browse.
+    expect(utils.getByTestId("event-9")).toBeTruthy();
+  };
+
+  it("permission denied → no map, friendly card, list still browsable; Open Settings opens the OS settings", async () => {
+    const utils = render(<EventsScreen />);
+    await expectNoLocationState(utils);
+    fireEvent.press(utils.getByTestId("events-open-settings"));
+    expect(Linking.openSettings).toHaveBeenCalled();
+  });
+
+  it("location services off → same friendly state (no permission dialog)", async () => {
+    mockServices.mockResolvedValue(false);
+    const utils = render(<EventsScreen />);
+    await expectNoLocationState(utils);
+    expect(mockReqPerm).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ["null", { latitude: null, longitude: null }],
+    ["NaN", { latitude: NaN, longitude: NaN }],
+    ["missing", {}],
+  ])("granted but %s coordinates → no map, friendly state", async (_l, coords) => {
+    grantLocation(coords);
+    const utils = render(<EventsScreen />);
+    await waitFor(() => expect(mockPos).toHaveBeenCalled());
+    await expectNoLocationState(utils);
+  });
+
+  it("a location error (e.g. services turned off mid-request) → friendly state, never a crash", async () => {
+    mockReqPerm.mockResolvedValue({ status: "granted" });
+    mockPos.mockRejectedValue(new Error("Location services are disabled"));
+    const utils = render(<EventsScreen />);
+    await expectNoLocationState(utils);
+  });
+
+  it("valid coordinates → the map shows the nearby events and no location card", async () => {
+    grantLocation();
+    const utils = render(<EventsScreen />);
+    expect((await utils.findByTestId("map-view")).props.children).toBe("m:1");
+    expect(utils.queryByTestId("events-location-off")).toBeNull();
+  });
+
+  it("no location + no events → the card and the empty state, still no map", async () => {
+    mockEvents = { data: [], isLoading: false };
+    const utils = render(<EventsScreen />);
+    expect(await utils.findByTestId("events-location-off")).toBeTruthy();
+    expect(utils.getByTestId("events-empty")).toBeTruthy();
+    expect(utils.queryByTestId("map-view")).toBeNull();
+  });
+
+  it("coming back from Settings with location on shows the map — the re-check never prompts", async () => {
+    let onAppState;
+    jest.spyOn(AppState, "addEventListener").mockImplementation((_type, fn) => {
+      onAppState = fn;
+      return { remove: jest.fn() };
+    });
+    const utils = render(<EventsScreen />);
+    await utils.findByTestId("events-location-off");
+    expect(mockReqPerm).toHaveBeenCalledTimes(1);
+    // The user allowed location in Settings and returns to the app.
+    mockGetPerm.mockResolvedValue({ status: "granted" });
+    mockPos.mockResolvedValue({ coords: { latitude: -34.6, longitude: -58.4 } });
+    await act(async () => {
+      onAppState("active");
+    });
+    expect(await utils.findByTestId("map-view")).toBeTruthy();
+    expect(utils.queryByTestId("events-location-off")).toBeNull();
+    expect(mockReqPerm).toHaveBeenCalledTimes(1);
+  });
+});
+
+// Android pass F (2026-12): useCancelEvent has no error handler, so a failed cancel did nothing.
+it("a failed host cancel shows a translated error instead of failing silently", async () => {
+  const { Alert } = require("react-native");
+  grantLocation(); // already allowed: the only alerts here are the cancel ones
+  mockEvents = { data: [{ ...EVENT, is_host: true }], isLoading: false };
+  const alertSpy = jest.spyOn(Alert, "alert").mockImplementation(() => {});
+  const { findByTestId } = render(<EventsScreen />);
+  fireEvent.press(await findByTestId("event-cancel-9"));
+  const buttons = alertSpy.mock.calls[0][2];
+  buttons.find((b) => b.style === "destructive").onPress();
+  expect(mockCancel.mutate).toHaveBeenCalledWith(9, expect.objectContaining({ onError: expect.any(Function) }));
+  mockCancel.mutate.mock.calls[0][1].onError(new Error("Failed to cancel event"));
+  expect(alertSpy.mock.calls.map((c) => c[0])).toContain("Couldn't cancel the event");
+  alertSpy.mockRestore();
+});
+
+// H-09 — the first open explains why before the system location dialog; "Not now" asks nothing.
+it("first open: the in-app reason comes before the system dialog", async () => {
+  const { Alert } = require("react-native");
+  const utils = render(<EventsScreen />);
+  await utils.findByTestId("events-location-off");
+  const whyCall = Alert.alert.mock.calls.findIndex((c) => c[0] === "Use your location?");
+  expect(whyCall).toBeGreaterThanOrEqual(0);
+  expect(Alert.alert.mock.invocationCallOrder[whyCall]).toBeLessThan(mockReqPerm.mock.invocationCallOrder[0]);
+});
+
+it("'Not now' on the reason: no system dialog, the list still browsable", async () => {
+  answerLocationRationale("notNow");
+  const utils = render(<EventsScreen />);
+  expect(await utils.findByTestId("events-location-off")).toBeTruthy();
+  expect(utils.getByTestId("event-9")).toBeTruthy();
+  expect(mockReqPerm).not.toHaveBeenCalled();
 });

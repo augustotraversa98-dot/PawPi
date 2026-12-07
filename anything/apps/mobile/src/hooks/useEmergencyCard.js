@@ -29,6 +29,10 @@ export function useEmergencyCard(petId) {
   return useQuery({
     queryKey: cardKey(petId),
     enabled: petId != null,
+    // The card is assembled server-side from LIVE sources other screens write (allergies, conditions, the medical
+    // profile's vet / emergency contact, the pet row, an active lost report) and none of them knows this key (whose
+    // petId is the route's STRING). So every opening reads it again; the cached card still shows at once meanwhile.
+    refetchOnMount: "always",
     queryFn: async () => {
       const res = await fetch(`/api/emergency-card?petId=${encodeURIComponent(petId)}`);
       if (!res.ok) throw new Error("Failed to load emergency card");

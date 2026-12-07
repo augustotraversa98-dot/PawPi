@@ -10,32 +10,38 @@ import {
 import { Image } from "expo-image";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { X, ArrowLeft, Search, User, Store } from "lucide-react-native";
-import { useRouter } from "expo-router";
+import { useGuardedRouter } from "@/hooks/useGuardedRouter";
 import { useTranslation } from "react-i18next";
 import { COLORS } from "@/constants/colors";
 import { TYPE, RADIUS, SPACING, MATERIALS, BLUR } from "@/constants/theme";
-import { Card, PressableScale, GlassSurface } from "@/components/ui";
+import { Card, PressableScale, GlassSurface, ErrorState } from "@/components/ui";
 import { useDMThreads } from "@/hooks/useDMs";
 import { useMyThreads } from "@/hooks/useProviders";
 import { useSearch, useDebouncedValue } from "@/hooks/useSearch";
+import { formatLocalDate } from "@/utils/localeDateTime";
+import { localCalendarDaysAgo } from "@/utils/relativeTime";
 
 // Unified Messages hub (ticket 2.40): owner↔owner DMs (people) AND owner↔business
 // provider chats, side by side with an All / People / Businesses filter, plus an
 // owner search to start a new DM. The two backends stay SEPARATE (dm_threads vs
 // message_threads) — this screen only presents them together. No mock data.
 
-const formatMessageTime = (timestamp) => {
+// `t` keeps "Yesterday" in the app language (it was hardcoded English in Spanish too).
+const formatMessageTime = (timestamp, t) => {
   if (!timestamp) return "";
   const now = new Date();
   const then = new Date(timestamp);
   const diffMins = Math.floor((now - then) / 60000);
   const diffHours = Math.floor((now - then) / 3600000);
-  const diffDays = Math.floor((now - then) / 86400000);
-  if (diffMins < 60) return `${diffMins}m`;
-  if (diffHours < 24) return `${diffHours}h`;
-  if (diffDays === 1) return "Yesterday";
-  if (diffDays < 7) return `${diffDays}d`;
-  return then.toLocaleDateString();
+  const diffDays = localCalendarDaysAgo(then, now); // calendar days past the first 24 h
+  // Under a minute (or a server clock a little ahead of the phone) is "now", never "0m" / "-2m".
+  if (diffMins < 1) return t("notifications.justNow");
+  // Units come from the catalog ("5m" / "hace 5 min"), not hardcoded English letters (R2-J-14).
+  if (diffMins < 60) return t("feed.minutesShort", { count: diffMins });
+  if (diffHours < 24) return t("feed.hoursShort", { count: diffHours });
+  if (diffDays === 1) return t("notifications.yesterday");
+  if (diffDays < 7) return t("feed.daysShort", { count: diffDays });
+  return formatLocalDate(then, { day: "numeric", month: "numeric", year: "numeric" });
 };
 
 // Normalize a people DM thread + a business provider thread into one row shape.
@@ -87,7 +93,7 @@ function providerToItem(th, t) {
 export default function MessagesScreen() {
   const { t } = useTranslation();
   const insets = useSafeAreaInsets();
-  const router = useRouter();
+  const router = useGuardedRouter();
   const FILTERS_I = [
     { key: "all", label: t("messagesScreen.all") },
     { key: "people", label: t("messagesScreen.people") },
@@ -96,8 +102,18 @@ export default function MessagesScreen() {
   const [searchQuery, setSearchQuery] = useState("");
   const [filter, setFilter] = useState("all");
 
-  const { data: dmThreads, isLoading: loadingDM } = useDMThreads();
-  const { data: bizThreads, isLoading: loadingBiz } = useMyThreads();
+  const {
+    data: dmThreads,
+    isLoading: loadingDM,
+    isError: dmError,
+    refetch: refetchDM,
+  } = useDMThreads();
+  const {
+    data: bizThreads,
+    isLoading: loadingBiz,
+    isError: bizError,
+    refetch: refetchBiz,
+  } = useMyThreads();
 
   // Owner search to start a new DM (reuses the 2.25 search; owners only here).
   const debouncedQuery = useDebouncedValue(searchQuery, 300);
@@ -124,6 +140,8 @@ export default function MessagesScreen() {
   });
 
   const isLoading = loadingDM || loadingBiz;
+  // A failed load with nothing to show is an error + Retry, never "No conversations yet".
+  const loadFailed = (dmError || bizError) && items.length === 0;
 
   // Push immediately; /chat gets-or-creates the 1:1 thread itself and shows a spinner / error (perf audit 2026-10-23,
   // F8.2). It used to await POST /api/dm-threads first, so the tap showed nothing for a round trip.
@@ -182,6 +200,7 @@ export default function MessagesScreen() {
         >
           <Search size={18} color={COLORS.mutedBrown} />
           <TextInput
+            accessibilityLabel={t("messagesScreen.searchPlaceholder")}
             style={[TYPE.body, { flex: 1, color: COLORS.warmBrown, padding: 0 }]}
             placeholder={t("messagesScreen.searchPlaceholder")}
             placeholderTextColor={COLORS.mutedBrown}
@@ -205,6 +224,7 @@ export default function MessagesScreen() {
                 key={f.key}
                 onPress={() => setFilter(f.key)}
                 accessibilityRole="button"
+                accessibilityState={{ selected: active }}
                 style={{
                   paddingHorizontal: SPACING.lg,
                   paddingVertical: 7,
@@ -303,7 +323,7 @@ export default function MessagesScreen() {
                     <Text
                       style={[
                         TYPE.body,
-                        { fontWeight: "700", color: COLORS.warmBrown },
+                        { flexShrink: 1, fontWeight: "700", color: COLORS.warmBrown },
                       ]}
                     >
                       {owner.full_name || t("messagesScreen.petParent")}
@@ -319,6 +339,15 @@ export default function MessagesScreen() {
           <View style={{ alignItems: "center", paddingVertical: 60 }}>
             <ActivityIndicator color={COLORS.coral} />
           </View>
+        ) : loadFailed ? (
+          <ErrorState
+            testID="messages-error"
+            style={{ paddingVertical: 60 }}
+            onRetry={() => {
+              if (dmError) refetchDM?.();
+              if (bizError) refetchBiz?.();
+            }}
+          />
         ) : filtered.length === 0 ? (
           <View style={{ alignItems: "center", paddingVertical: 80 }}>
             <Text style={{ fontSize: 48 }}>💬</Text>
@@ -434,7 +463,7 @@ export default function MessagesScreen() {
                           },
                         ]}
                       >
-                        {formatMessageTime(it.at)}
+                        {formatMessageTime(it.at, t)}
                       </Text>
                     </View>
                     <Text

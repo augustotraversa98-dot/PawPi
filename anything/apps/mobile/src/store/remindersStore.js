@@ -16,6 +16,9 @@ import {
   reminderAlertKey,
 } from "@/utils/notifications";
 import { selectAlarmsToArm } from "@/utils/alarmBudget";
+import { actionLabel } from "@/utils/generatedCopy";
+import { queryClient } from "@/utils/queryClient";
+import { PETS_QUERY_KEY } from "@/utils/launchQueries";
 
 // The OS notification id for a reminder. Notifications are now scheduled with the reminder's own
 // (deterministic) id, so `reminder.id` is a valid cancel handle even after an app restart, when the
@@ -56,6 +59,21 @@ function requestAlarmPass(pass) {
 const isQuiet = (r) =>
   r.status === REMINDER_STATUS.COMPLETED || r.status === REMINDER_STATUS.DISABLED;
 
+// The dog's name from the pets list the app already holds (own and shared dogs). null when it is not loaded yet:
+// the alert then reads as before, and the next pass re-arms it with the name (the name is part of its alertKey).
+function petNameOf(petId) {
+  if (petId == null) return null;
+  try {
+    const pets = queryClient.getQueryData(PETS_QUERY_KEY);
+    if (!Array.isArray(pets)) return null;
+    const pet = pets.find((p) => p && String(p.id) === String(petId));
+    const name = typeof pet?.name === "string" ? pet.name.trim() : "";
+    return name || null;
+  } catch {
+    return null;
+  }
+}
+
 // Should this stored reminder ring, and if so when and how? null = it must not have an alarm.
 function alarmFor(reminder, snoozes, now) {
   if (!reminder?.notificationEnabled || isQuiet(reminder) || isPetLost(reminder.petId)) return null;
@@ -64,7 +82,10 @@ function alarmFor(reminder, snoozes, now) {
   const snoozedUntil = snoozes[reminder.id];
   const snoozed = new Date(snoozedUntil ?? 0).getTime() > now;
   const { reminderTiming, ...instance } = reminder;
-  const target = snoozed ? { ...instance, nextTriggerAt: snoozedUntil } : instance;
+  // The dog's name goes into the alert text ("Mango · Medication"), so a household with several dogs knows whose it is.
+  const petName = petNameOf(reminder.petId);
+  const named = petName ? { ...instance, petName } : instance;
+  const target = snoozed ? { ...named, nextTriggerAt: snoozedUntil } : named;
   const timing = snoozed ? null : reminderTiming ?? null;
   const fireAt = new Date(target.nextTriggerAt).getTime() - resolveLeadTimeMs(timing);
   if (!(fireAt > now)) return null;

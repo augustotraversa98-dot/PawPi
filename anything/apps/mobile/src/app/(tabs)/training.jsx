@@ -7,6 +7,7 @@ import {
   Modal,
   ActivityIndicator,
   StyleSheet,
+  Platform,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useRouter, useLocalSearchParams } from "expo-router";
@@ -95,7 +96,7 @@ function ProgressNotice({ status, onRetry, style }) {
         ]}
       >
         <ActivityIndicator size="small" color={C.coral} />
-        <Text style={{ fontSize: 13, color: C.mutedBrown }}>
+        <Text style={{ flexShrink: 1, fontSize: 13, color: C.mutedBrown }}>
           {t("screensUi.training.loadingProgress")}
         </Text>
       </View>
@@ -116,6 +117,9 @@ function ProgressNotice({ status, onRetry, style }) {
 
 function TrainingScreenContent() {
   const insets = useSafeAreaInsets();
+  // The program Modal is edge-to-edge on Android (SDK 54); iOS scroll views get the home-indicator
+  // inset from contentInsetAdjustmentBehavior="automatic" already.
+  const androidBottom = Platform.OS === "android" ? insets.bottom : 0;
   const router = useRouter();
   const {
     data: currentPet,
@@ -198,6 +202,7 @@ function TrainingScreenContent() {
     const diff = DIFF_COLORS[program.difficulty] || DIFF_COLORS.Beginner;
     return (
       <TouchableOpacity
+        accessibilityRole="button"
         testID={`program-${program.key}`}
         onPress={() => showProgram(program)}
         activeOpacity={0.92}
@@ -211,7 +216,7 @@ function TrainingScreenContent() {
         }}
       >
         <View style={{ flexDirection: "row", alignItems: "center", marginBottom: 10 }}>
-          <Text style={{ fontSize: 26, marginRight: 10 }}>{program.emoji}</Text>
+          <Text style={{ flexShrink: 1, fontSize: 26, marginRight: 10 }}>{program.emoji}</Text>
           <View style={{ flex: 1 }}>
             <Text style={{ fontSize: 18, fontWeight: "800", color: C.warmBrown }}>
               {programTitle(t, program)}
@@ -504,7 +509,7 @@ function TrainingScreenContent() {
 
                 <ScrollView
                   contentInsetAdjustmentBehavior="automatic"
-                  contentContainerStyle={{ padding: 16, paddingBottom: 40 }}
+                  contentContainerStyle={{ padding: 16, paddingBottom: 40 + androidBottom }}
                 >
                   <Text style={{ fontSize: 14, color: C.mutedBrown, lineHeight: 21, marginBottom: 16 }}>
                     {programSummary(t, openProgram)}
@@ -520,6 +525,7 @@ function TrainingScreenContent() {
                     );
                     return (
                       <TouchableOpacity
+                        accessibilityRole="button"
                         key={session.key}
                         testID={`session-${session.key}`}
                         onPress={() => setOpenSession(session)}
@@ -547,7 +553,7 @@ function TrainingScreenContent() {
                           </Text>
                           <View style={{ flexDirection: "row", alignItems: "center", gap: 5, marginTop: 3 }}>
                             <Clock size={12} color={C.mutedBrown} />
-                            <Text style={{ fontSize: 12, color: C.mutedBrown }}>
+                            <Text style={{ flexShrink: 1, fontSize: 12, color: C.mutedBrown }}>
                               {t("screensUi.training.sessionMeta", {
                                 minutes: session.durationMin,
                                 difficulty: difficultyLabel(t, session.difficulty),
@@ -595,7 +601,7 @@ function TrainingScreenContent() {
 
                   <ScrollView
                     contentInsetAdjustmentBehavior="automatic"
-                    contentContainerStyle={{ padding: 20, paddingBottom: 40 }}
+                    contentContainerStyle={{ padding: 20, paddingBottom: 40 + androidBottom }}
                   >
                     <Text style={{ fontSize: 14, color: C.warmBrown, lineHeight: 22, marginBottom: 18 }}>
                       🎯 {sessionObjective(t, openProgram.key, openSession)}
@@ -654,6 +660,7 @@ function TrainingScreenContent() {
                       );
                       return (
                         <TouchableOpacity
+                          accessibilityRole="button"
                           testID="toggle-complete"
                           onPress={() => handleToggle(openProgram, openSession)}
                           disabled={toggle.isPending || !petId}

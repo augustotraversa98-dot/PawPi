@@ -1,7 +1,7 @@
 import React, { useState } from "react";
 import { View, Text, ActivityIndicator } from "react-native";
 import useBottomClearance from "@/hooks/useBottomClearance";
-import { useRouter } from "expo-router";
+import { useGuardedRouter } from "@/hooks/useGuardedRouter";
 import { useTranslation } from "react-i18next";
 import {
   MessageSquare,
@@ -19,7 +19,7 @@ import {
 } from "lucide-react-native";
 import { COLORS } from "@/constants/colors";
 import { TYPE, RADIUS, SPACING } from "@/constants/theme";
-import { Card, PressableScale } from "@/components/ui";
+import { Card, PressableScale, ErrorState } from "@/components/ui";
 import { RefreshableScrollView } from "@/components/RefreshableScrollView";
 import {
   useMyBookings,
@@ -76,7 +76,7 @@ export default function MyActivity() {
   // Services → My activity sits inside the tabs: the iOS tab bar floats over the end of the list, so
   // pad by the tab-bar clearance, not just the home-indicator inset (night run 2026-12-02).
   const bottomClearance = useBottomClearance();
-  const router = useRouter();
+  const router = useGuardedRouter();
   const { t } = useTranslation();
 
   const { data: currentPet } = useCurrentPet();
@@ -119,6 +119,8 @@ export default function MyActivity() {
   // Spinner only while the primary aggregator loads (pet-scoped queries are disabled with no
   // pet, so they never hang; every count settles in as its query resolves).
   const loading = bookings.isLoading;
+  // A failed bookings read must not read as "no upcoming / no past bookings" (R4-4-04).
+  const bookingsFailed = bookings.isError && !bookings.data;
 
   // Return the combined promise (like the Discovery pane's single refetch) so
   // RefreshableScrollView can AWAIT it and keep the pull-to-refresh spinner up until every
@@ -159,7 +161,15 @@ export default function MyActivity() {
           title={t("activity.liveWalk")}
           subtitle={t("activity.liveWalkSub")}
           accent
-          onPress={() => router.push("/walk-live")}
+          onPress={() =>
+            router.push({
+              pathname: "/walk-live",
+              params: {
+                sessionId: String(liveWalk.id),
+                ...(liveWalk.pet_id != null ? { petId: String(liveWalk.pet_id) } : {}),
+              },
+            })
+          }
         />
       ) : null}
 
@@ -196,7 +206,9 @@ export default function MyActivity() {
           (requested) bookings are pulled into their own section above; only confirmed/other
           bookings render here. */}
       <SectionHeading text={t("activity.upcoming")} />
-      {confirmedUpcoming.length === 0 ? (
+      {bookingsFailed ? (
+        <ErrorState testID="activity-bookings-error" onRetry={() => bookings.refetch()} />
+      ) : confirmedUpcoming.length === 0 ? (
         <EmptyRow testID="activity-upcoming-empty" text={t("activity.emptyBookings")} />
       ) : (
         confirmedUpcoming.slice(0, 5).map((b) => (
@@ -271,7 +283,7 @@ export default function MyActivity() {
 
       {/* Past appointments & reservations (useMyBookings().past). Collapsed by default so it
           never grows into a long list; the heading shows a real count + a chevron. */}
-      {past.length === 0 ? (
+      {bookingsFailed ? null : past.length === 0 ? (
         <>
           <SectionHeading text={t("activity.pastAndOthers")} />
           <EmptyRow testID="activity-past-empty" text={t("activity.emptyPast")} />
@@ -331,7 +343,7 @@ export default function MyActivity() {
 // it's self-contained.
 export function UpcomingBookingRow({ booking }) {
   const { t } = useTranslation();
-  const router = useRouter();
+  const router = useGuardedRouter();
   return (
     <HubRow
       testID={`activity-booking-${booking.id}`}
@@ -356,7 +368,7 @@ export function UpcomingBookingRow({ booking }) {
 // subtitle and routing). Carries the same status chip so a cancelled/declined/completed row is
 // clearly labelled. Pulls router itself so it's self-contained.
 export function PastBookingRow({ booking }) {
-  const router = useRouter();
+  const router = useGuardedRouter();
   const { t } = useTranslation();
   // Cancelled/declined bookings share this section (per #321) but aren't genuinely past — show
   // just the date, never a misleading "Past ·" prefix. Real past-dated rows keep the prefix.

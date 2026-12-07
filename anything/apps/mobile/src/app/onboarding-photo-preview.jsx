@@ -1,5 +1,5 @@
 import React, { useState, useRef } from "react";
-import { View, Text, Alert, Platform } from "react-native";
+import { View, Text, Alert, Platform, ScrollView } from "react-native";
 import { Image } from "expo-image";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useRouter, useLocalSearchParams } from "expo-router";
@@ -11,6 +11,7 @@ import * as ExpoCamera from "expo-camera";
 import { COLORS, TYPE, RADIUS, SPACING, ELEVATION } from "@/constants/theme";
 import { PressableScale } from "@/components/ui";
 import { useLeaveOnboardingIfHasPets } from "@/utils/onboardingGuard";
+import { alertPermissionRefused } from "@/utils/permissionAlert";
 
 // On web, expo-image-picker returns a transient blob: URL (URL.createObjectURL)
 // that is revoked on page reload and can't be turned into an upload file. Convert
@@ -83,15 +84,17 @@ export default function OnboardingPhotoPreviewScreen() {
 
       // Request permission if not granted (shouldn't happen since we already had it)
       if (permissionStatus !== "granted") {
-        const { status } =
-          await ExpoCamera.Camera.requestCameraPermissionsAsync();
-        permissionStatus = status;
+        const asked = await ExpoCamera.Camera.requestCameraPermissionsAsync();
+        permissionStatus = asked.status;
 
-        if (status !== "granted") {
-          Alert.alert(
-            t("onboarding.previewCameraPermTitle"),
-            t("onboarding.previewCameraPermBody"),
-          );
+        if (asked.status !== "granted") {
+          // Refused for good ("Don't ask again"): offer the app's Settings instead of a dead end.
+          alertPermissionRefused(asked, {
+            title: t("onboarding.previewCameraPermTitle"),
+            body: t("onboarding.previewCameraPermBody"),
+            cancelLabel: t("common.cancel"),
+            settingsLabel: t("common.openSettings"),
+          });
           return;
         }
       }
@@ -140,15 +143,16 @@ export default function OnboardingPhotoPreviewScreen() {
 
       // Request permission if not granted (shouldn't happen since we already had it)
       if (permissionStatus !== "granted" && permissionStatus !== "limited") {
-        const { status } =
-          await ImagePicker.requestMediaLibraryPermissionsAsync();
-        permissionStatus = status;
+        const asked = await ImagePicker.requestMediaLibraryPermissionsAsync();
+        permissionStatus = asked.status;
 
-        if (status !== "granted" && status !== "limited") {
-          Alert.alert(
-            t("onboarding.previewLibraryPermTitle"),
-            t("onboarding.previewLibraryPermBody"),
-          );
+        if (asked.status !== "granted" && asked.status !== "limited") {
+          alertPermissionRefused(asked, {
+            title: t("onboarding.previewLibraryPermTitle"),
+            body: t("onboarding.previewLibraryPermBody"),
+            cancelLabel: t("common.cancel"),
+            settingsLabel: t("common.openSettings"),
+          });
           return;
         }
       }
@@ -180,16 +184,19 @@ export default function OnboardingPhotoPreviewScreen() {
     }
   };
 
-  const handleSkip = () => {
-    console.log("[PhotoPreview] Skipping photo");
+  // "Skip photo" means no photo: also forget one saved on an earlier pass, and the first-moment flag.
+  const handleSkip = async () => {
+    await AsyncStorage.multiRemove(["onboarding_pet_photo", "create_first_moment"]).catch(() => {});
     router.push("/onboarding");
   };
 
   return (
-    <View
-      style={{
-        flex: 1,
-        backgroundColor: COLORS.cream,
+    // Scrolls when it does not fit (280dp photo + 4 buttons on a small phone / large font).
+    <ScrollView
+      testID="onboarding-photo-preview-scroll"
+      style={{ flex: 1, backgroundColor: COLORS.cream }}
+      contentContainerStyle={{
+        flexGrow: 1,
         paddingTop: insets.top + SPACING.xl,
         paddingBottom: insets.bottom + SPACING.huge,
         paddingHorizontal: SPACING.xxl,
@@ -398,6 +405,7 @@ export default function OnboardingPhotoPreviewScreen() {
 
         {/* Skip Photo */}
         <PressableScale
+          accessibilityRole="button"
           onPress={handleSkip}
           style={{
             paddingVertical: SPACING.md,
@@ -433,6 +441,6 @@ export default function OnboardingPhotoPreviewScreen() {
       >
         {t("onboarding.photoChangeLater")}
       </Text>
-    </View>
+    </ScrollView>
   );
 }

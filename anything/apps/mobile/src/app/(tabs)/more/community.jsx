@@ -7,7 +7,7 @@ import {
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import useBottomClearance from "@/hooks/useBottomClearance";
-import { useRouter } from "expo-router";
+import { useGuardedRouter } from "@/hooks/useGuardedRouter";
 import { useTranslation } from "react-i18next";
 import { ArrowLeft, Megaphone, Plus, Flame, Clock, TrendingUp, CalendarDays, RotateCcw } from "lucide-react-native";
 import {
@@ -45,7 +45,7 @@ const SORTS = [
 export default function CommunityScreen() {
   const insets = useSafeAreaInsets();
   const bottomClearance = useBottomClearance();
-  const router = useRouter();
+  const router = useGuardedRouter();
   const { t } = useTranslation();
   const [activeCategory, setActiveCategory] = useState("All");
   const [sort, setSort] = useState("hot");
@@ -59,6 +59,7 @@ export default function CommunityScreen() {
   const voteMutation = useForumVote();
 
   const handleVote = (thread, value) => {
+    if (voteMutation.isPending) return; // see forum-thread: no vote from a stale my_vote
     voteMutation.mutate({ targetType: "thread", targetId: thread.id, value });
   };
 
@@ -66,6 +67,7 @@ export default function CommunityScreen() {
     const catStyle = CATEGORY_COLORS[thread.category] || CATEGORY_COLORS.General;
     return (
       <PressableScale
+        accessibilityRole="button"
         testID={`thread-${thread.id}`}
         onPress={() => router.push(`/forum-thread?id=${thread.id}`)}
       >
@@ -121,8 +123,8 @@ export default function CommunityScreen() {
                 alignItems: "center",
               }}
             >
-              <Text style={[TYPE.footnote, { color: COLORS.mutedBrown, fontWeight: "600" }]}>
-                🐾 {thread.author_username || "someone"}
+              <Text style={[TYPE.footnote, { flexShrink: 1, color: COLORS.mutedBrown, fontWeight: "600" }]}>
+                🐾 {thread.author_username || t("forum.someone")}
               </Text>
               <View style={{ flexDirection: "row", alignItems: "center", gap: 5 }}>
                 <Megaphone size={14} color={COLORS.mutedBrown} />
@@ -221,6 +223,8 @@ export default function CommunityScreen() {
           <PressableScale
             key={key}
             testID={`sort-${key}`}
+            accessibilityRole="button"
+            accessibilityState={{ selected: sort === key }}
             onPress={() => setSort(key)}
             style={{
               flexDirection: "row",
@@ -266,6 +270,8 @@ export default function CommunityScreen() {
             <PressableScale
               key={cat}
               testID={`category-${cat}`}
+              accessibilityRole="button"
+              accessibilityState={{ selected: activeCategory === cat }}
               onPress={() => setActiveCategory(cat)}
               style={{
                 paddingHorizontal: SPACING.lg,

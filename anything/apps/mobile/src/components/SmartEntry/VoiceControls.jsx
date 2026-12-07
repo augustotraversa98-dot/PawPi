@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useRef, useState } from "react";
 import { View, Text, TouchableOpacity, Modal, Linking } from "react-native";
 import { useTranslation } from "react-i18next";
 import { Check, Mic, Square } from "lucide-react-native";
@@ -18,6 +18,8 @@ export default function VoiceControls({ voice, text, disabled, defaultLanguage }
   const userId = useAuthStore((s) => s.auth?.user?.id);
   const [language, setLanguage] = useState(defaultLanguage === "en" ? "en" : "es");
   const [asking, setAsking] = useState(false);
+  // The consent lookup is async: a second tap before it resolves used to start dictation twice.
+  const checkingRef = useRef(false);
 
   if (!voice.available) return null;
 
@@ -27,13 +29,26 @@ export default function VoiceControls({ voice, text, disabled, defaultLanguage }
       voice.stop();
       return;
     }
+    if (checkingRef.current) return;
+    checkingRef.current = true;
     voice.clearProblem();
-    if (await hasVoiceConsent(userId)) record();
-    else setAsking(true);
+    try {
+      if (await hasVoiceConsent(userId)) record();
+      else setAsking(true);
+    } catch {
+      // Storage unreadable: ask again rather than an unhandled rejection and a dead mic button.
+      setAsking(true);
+    } finally {
+      checkingRef.current = false;
+    }
   };
   const allow = async () => {
     setAsking(false);
-    await grantVoiceConsent(userId);
+    try {
+      await grantVoiceConsent(userId);
+    } catch {
+      // Not remembered this time; the person just agreed, so dictation still starts.
+    }
     record();
   };
 
@@ -119,7 +134,13 @@ export default function VoiceControls({ voice, text, disabled, defaultLanguage }
             <TouchableOpacity
               testID="voice-open-settings"
               accessibilityRole="link"
-              onPress={() => Linking.openSettings()}
+              onPress={() => {
+                try {
+                  Linking.openSettings()?.catch?.(() => {});
+                } catch {
+                  // no settings screen to open: nothing else to offer
+                }
+              }}
               style={{ minHeight: 44, justifyContent: "center" }}
             >
               <Text style={[TYPE.subhead, { color: COLORS.warmBrown, fontWeight: "800", textDecorationLine: "underline" }]}>

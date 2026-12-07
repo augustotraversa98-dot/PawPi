@@ -4,9 +4,10 @@ import { useTranslation } from "react-i18next";
 import { X, ArrowLeft } from "lucide-react-native";
 import { COLORS } from "@/constants/colors";
 import { TYPE, SPACING, MATERIALS, BLUR } from "@/constants/theme";
-import { PressableScale, GlassSurface } from "@/components/ui";
+import { PressableScale, GlassSurface, ErrorState } from "@/components/ui";
 import { RefreshableScrollView } from "@/components/RefreshableScrollView";
 import { useStorefrontCart } from "@/hooks/useStorefrontCart";
+import { usePageSheetTopInset } from "@/hooks/useSheetInsets";
 import StorefrontBrowse from "@/components/Providers/StorefrontPanels/StorefrontBrowse";
 import ProductDetail from "@/components/Providers/StorefrontPanels/ProductDetail";
 import {
@@ -28,10 +29,14 @@ import { CatalogEmptyState } from "@/components/Providers/StorefrontPanels/catal
 // modal, exactly as before).
 export default function StorefrontCatalog({ shop, petId, onClose }) {
   const { t } = useTranslation();
+  // G-10/H-08: on Android this pageSheet is a full-screen edge-to-edge window.
+  const sheetTop = usePageSheetTopInset();
 
   const {
     products,
     isLoading,
+    productsError,
+    refetchProducts,
     cart,
     cartLines,
     total,
@@ -61,13 +66,19 @@ export default function StorefrontCatalog({ shop, petId, onClose }) {
     setDetailId(null);
     onClose();
   };
+  // Android Back: an open product detail goes back to the product list first (like the header's back
+  // arrow); only Back on the list closes the shop. Before, Back on a product closed the whole shop.
+  const handleBack = () => {
+    if (detailProduct) setDetailId(null);
+    else closeAll();
+  };
 
   return (
     <Modal
       visible={!!shop}
       animationType="slide"
       presentationStyle="pageSheet"
-      onRequestClose={closeAll}
+      onRequestClose={handleBack}
     >
       <View style={{ flex: 1, backgroundColor: COLORS.cream }}>
         <GlassSurface
@@ -78,6 +89,7 @@ export default function StorefrontCatalog({ shop, petId, onClose }) {
             alignItems: "center",
             justifyContent: "space-between",
             padding: SPACING.lg,
+            paddingTop: SPACING.lg + sheetTop,
           }}
         >
           <View style={{ flexDirection: "row", alignItems: "center", flex: 1, gap: SPACING.sm }}>
@@ -85,7 +97,9 @@ export default function StorefrontCatalog({ shop, petId, onClose }) {
               <PressableScale
                 testID="storefront-detail-back"
                 onPress={() => setDetailId(null)}
+                accessibilityRole="button"
                 accessibilityLabel={t("common.back")}
+                hitSlop={12}
               >
                 <ArrowLeft size={22} color={COLORS.warmBrown} />
               </PressableScale>
@@ -97,7 +111,12 @@ export default function StorefrontCatalog({ shop, petId, onClose }) {
               {shop?.name || t("storefront.shop")}
             </Text>
           </View>
-          <PressableScale onPress={closeAll} accessibilityLabel={t("common.close")}>
+          <PressableScale
+            onPress={closeAll}
+            accessibilityRole="button"
+            accessibilityLabel={t("common.close")}
+            hitSlop={12}
+          >
             <X size={22} color={COLORS.warmBrown} />
           </PressableScale>
         </GlassSurface>
@@ -116,12 +135,14 @@ export default function StorefrontCatalog({ shop, petId, onClose }) {
             onAdd={() => setQty(detailProduct.id, 1, detailProduct.stock_qty)}
             onRemove={() => setQty(detailProduct.id, -1, detailProduct.stock_qty)}
           />
+        ) : productsError ? (
+          <ErrorState testID="catalog-error" onRetry={() => refetchProducts?.()} />
         ) : !products || products.length === 0 ? (
           <View style={{ padding: SPACING.lg }}>
             <CatalogEmptyState body={t("storefront.noProducts")} />
           </View>
         ) : (
-          <RefreshableScrollView inPageSheet contentContainerStyle={{ padding: SPACING.lg, paddingBottom: 140 }}>
+          <RefreshableScrollView inPageSheet refetch={refetchProducts} contentContainerStyle={{ padding: SPACING.lg, paddingBottom: 140 }}>
             <StorefrontBrowse
               products={products}
               favorites={favorites}

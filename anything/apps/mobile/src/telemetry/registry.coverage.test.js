@@ -29,8 +29,7 @@ function screenFiles() {
       else if (
         /\.(jsx|tsx|js|ts)$/.test(e.name) &&
         !/\.test\./.test(e.name) &&
-        !/^_layout\./.test(e.name) &&
-        r !== '(tabs)/tabsConfig.js'
+        !/^_layout\./.test(e.name)
       )
         out.push(r);
     }

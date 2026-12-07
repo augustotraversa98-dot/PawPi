@@ -209,6 +209,7 @@ export default function VetAppointmentCountdownCard({
         <View style={{ gap: 10 }}>
           {/* Primary: View appointment */}
           <TouchableOpacity
+            accessibilityRole="button"
             onPress={handleViewAppointment}
             style={{
               backgroundColor: "#4DB8E8",
@@ -233,6 +234,7 @@ export default function VetAppointmentCountdownCard({
 
           {/* Secondary: Snooze */}
           <TouchableOpacity
+            accessibilityRole="button"
             onPress={() => onSnooze(reminder)}
             style={{
               backgroundColor: C.sand,

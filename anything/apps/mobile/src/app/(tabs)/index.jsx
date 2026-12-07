@@ -1,6 +1,7 @@
-import React, { useState, useEffect, useCallback, useMemo } from "react";
+import React, { useState, useEffect, useCallback, useMemo, useRef } from "react";
 import { View, ActivityIndicator, Text, Alert } from "react-native";
-import { useRouter, useLocalSearchParams } from "expo-router";
+import { useLocalSearchParams } from "expo-router";
+import { useGuardedRouter } from "@/hooks/useGuardedRouter";
 import { useTranslation } from "react-i18next";
 import { RotateCcw } from "lucide-react-native";
 import { COLORS, TYPE, RADIUS, SPACING, ELEVATION } from "@/constants/theme";
@@ -29,7 +30,7 @@ import FeedSkeleton from "@/components/Feed/FeedSkeleton";
 
 export default function FeedScreen() {
   const bottomClearance = useBottomClearance();
-  const router = useRouter();
+  const router = useGuardedRouter();
   const { t } = useTranslation();
   const {
     petProfile,
@@ -53,6 +54,7 @@ export default function FeedScreen() {
     lockResolving,
     postsError,
     uploading,
+    uploadingVideo,
   } = useFeedData();
 
   // Posting streak for the active pet (ticket 2.37) — the 🔥 badge shows on its
@@ -91,9 +93,15 @@ export default function FeedScreen() {
   }, [canPostMoment, petName, t]);
   // Other screens (e.g. the weekly-digest "post a daily moment" prompt) ask the Feed to open the
   // composer by navigating here with a fresh `compose` param.
+  // Handle each `compose` value ONCE: the param stays on the route after the composer closes, and openComposer
+  // changes identity whenever the pet / permission / language loads or changes, which used to reopen the
+  // composer (or re-show the caregiver alert) the user had already dismissed.
   const { compose } = useLocalSearchParams();
+  const handledComposeRef = useRef(null);
   useEffect(() => {
-    if (compose) openComposer();
+    if (!compose || handledComposeRef.current === compose) return;
+    handledComposeRef.current = compose;
+    openComposer();
   }, [compose, openComposer]);
   const [barkPost, setBarkPost] = useState(null);
   const [detailPost, setDetailPost] = useState(null);
@@ -427,7 +435,8 @@ export default function FeedScreen() {
         onClose={() => setDetailPost(null)}
         onToggleLike={toggleDetailPaw}
         onOpenBarks={() => {
-          setBarkPost(detailPost);
+          // The live copy, so a caption just edited here shows in Barks too (QA night N-03).
+          setBarkPost(detailPostLive);
           setDetailPost(null);
         }}
         onOpenProfile={() => {
@@ -464,7 +473,7 @@ export default function FeedScreen() {
           >
             <ActivityIndicator size="small" color="#FFF" />
             <Text style={[TYPE.callout, { color: "#FFF", fontWeight: "700" }]}>
-              {t("feed.uploadingPhoto")}
+              {t(uploadingVideo ? "feed.uploadingVideo" : "feed.uploadingPhoto")}
             </Text>
           </View>
         </View>

@@ -4,7 +4,7 @@
  */
 
 import * as Notifications from "expo-notifications";
-import { Platform, Alert } from "react-native";
+import { Platform, Alert, Linking } from "react-native";
 import { translate } from "@/utils/appAlert";
 import { gt, actionLabel } from "@/utils/generatedCopy";
 import AsyncStorage from "@react-native-async-storage/async-storage";
@@ -13,6 +13,33 @@ import { formatScheduledTime } from "./scheduledTimeFormat";
 import { largestSameText, selectRepeatingCopies } from "./repeatingNotifications";
 
 // Configure notification behavior
+/**
+ * Do Not Disturb / Focus policy for notifications PawPi schedules on the phone.
+ *
+ * Everything respects DND by default: iOS level "active" (sound + banner, silenced by a Focus unless the
+ * owner allowed PawPi in it) on the Android "default" channel (never bypasses DND). Engagement nudges and
+ * the daily return reminder are always this.
+ *
+ * A reminder the OWNER marked urgent (the per-reminder "time-sensitive" switch) is the one exception: iOS
+ * level "timeSensitive" (the app has the entitlement; iOS lets it through a Focus unless the owner turned
+ * Time Sensitive off for PawPi) on the Android "urgent_reminders" channel. Android only lets a channel
+ * override DND once the owner allows it in the phone's settings, so bypassDnd there is a request, not a
+ * guarantee. Same idea as the lost-pet emergency push (api/utils/emergencyPush.js).
+ */
+export const REMINDER_INTERRUPTION_LEVEL = "active";
+export const URGENT_INTERRUPTION_LEVEL = "timeSensitive";
+export const DEFAULT_CHANNEL_ID = "default";
+export const URGENT_CHANNEL_ID = "urgent_reminders";
+
+/** Pure: the iOS interruption level + Android channel for one reminder. Only an explicit `true` is urgent. */
+export function reminderDeliveryFor(reminder) {
+  const urgent = reminder?.timeSensitive === true;
+  return {
+    interruptionLevel: urgent ? URGENT_INTERRUPTION_LEVEL : REMINDER_INTERRUPTION_LEVEL,
+    channelId: urgent ? URGENT_CHANNEL_ID : DEFAULT_CHANNEL_ID,
+  };
+}
+
 Notifications.setNotificationHandler({
   handleNotification: async () => ({
     shouldShowAlert: true,
@@ -52,9 +79,20 @@ export async function initNotifications() {
       // Android shows nothing for scheduled notifications without a channel.
       if (Platform.OS === "android") {
         await Notifications.setNotificationChannelAsync("default", {
-          name: "Reminders",
+          // The name people see in Android's notification settings, in their language.
+          name: translate("permissionAlerts.remindersChannel", "Reminders"),
           importance: Notifications.AndroidImportance.HIGH,
           sound: "default",
+          // Never break through the phone's Do Not Disturb for a routine reminder.
+          bypassDnd: false,
+        });
+        // Reminders the owner marked urgent. Android honours bypassDnd only once the owner allows
+        // "Override Do Not Disturb" for this channel in the phone's settings.
+        await Notifications.setNotificationChannelAsync(URGENT_CHANNEL_ID, {
+          name: translate("permissionAlerts.urgentRemindersChannel", "Urgent reminders"),
+          importance: Notifications.AndroidImportance.MAX,
+          sound: "default",
+          bypassDnd: true,
         });
       }
       // Ask once (the explainer Alert lives in requestNotificationPermissions,
@@ -70,13 +108,40 @@ export async function initNotifications() {
 
 /**
  * Request notification permissions from the user
- * Shows an explanation first, then requests permission
+ * Shows an explanation first, then requests permission.
+ *
+ * When the OS will no longer show its own dialog (`canAskAgain === false`: denied twice on
+ * Android 13+, once on iOS, or notifications switched off in Android settings), the explainer's
+ * "Enable reminders" button could do nothing. Then: at startup stay silent (no alert on every
+ * launch that cannot work); after a tap (`fromUserAction`) offer the phone's settings instead.
+ *
+ * @param {{fromUserAction?: boolean}} [options]
  */
-export async function requestNotificationPermissions() {
+export async function requestNotificationPermissions({ fromUserAction = false } = {}) {
   try {
-    const { status: existingStatus } =
-      await Notifications.getPermissionsAsync();
+    const existing = await Notifications.getPermissionsAsync();
+    if (isNotificationPermissionGranted(existing)) return true;
+    const existingStatus = existing?.status;
     let finalStatus = existingStatus;
+
+    if (existing?.canAskAgain === false) {
+      if (fromUserAction) {
+        Alert.alert(
+          translate("permissionAlerts.remindersBlockedTitle", "Notifications are off"),
+          translate("permissionAlerts.remindersBlockedBody", "Turn on notifications for PawPi in your phone's settings to get your pet's reminders."),
+          [
+            { text: translate("permissionAlerts.maybeLater", "Maybe later"), style: "cancel" },
+            {
+              text: translate("permissionAlerts.openSettings", "Open settings"),
+              onPress: () => {
+                Linking.openSettings().catch(() => {});
+              },
+            },
+          ],
+        );
+      }
+      return false;
+    }
 
     if (existingStatus !== "granted") {
       // Show explanation modal first
@@ -93,10 +158,15 @@ export async function requestNotificationPermissions() {
             {
               text: translate("permissionAlerts.enableReminders", "Enable reminders"),
               onPress: async () => {
-                const { status } =
-                  await Notifications.requestPermissionsAsync();
-                finalStatus = status;
-                resolve(finalStatus === "granted");
+                try {
+                  const result = await Notifications.requestPermissionsAsync();
+                  finalStatus = result?.status;
+                  resolve(isNotificationPermissionGranted(result));
+                } catch (error) {
+                  // A native failure here used to leave this promise (and the caller) hanging.
+                  console.error("Error requesting notification permissions:", error);
+                  resolve(false);
+                }
               },
             },
           ],
@@ -219,18 +289,30 @@ export function buildReminderNotificationContent(
   reminder,
   { eventTime, triggerTime, leadMs } = {},
 ) {
-  const config = getReminderConfig(reminder.type);
+  const config = getReminderConfig(reminder.type, reminder.careType);
+  // With several dogs, "Medication" alone does not say whose it is: name the dog first ("Mango · Apoquel").
+  const label = reminderLabel(reminder);
 
-  // On-time path stays exactly as before.
+  // On-time path: "<icon> <dog> · <title>", body is the raw reminder.description.
   if (!(leadMs > 0)) {
-    return { title: `${config.icon} ${reminder.title}`, body: reminder.description };
+    return { title: `${config.icon} ${label}`, body: reminder.description };
   }
 
   const dueLine = `${translate("routinesUi.scheduledTime.duePrefix", "Due")} ${formatScheduledTime(eventTime, triggerTime)}`;
   const body = reminder.description
     ? `${reminder.description}\n${dueLine}`
     : dueLine;
-  return { title: `${config.icon} ${translate("routinesUi.scheduledTime.upcomingPrefix", "Upcoming:")} ${reminder.title}`, body };
+  return { title: `${config.icon} ${translate("routinesUi.scheduledTime.upcomingPrefix", "Upcoming:")} ${label}`, body };
+}
+
+// The reminder's title, led by its dog's name when the store knows it (reminder.petName).
+function reminderLabel(reminder) {
+  const petName = typeof reminder?.petName === "string" ? reminder.petName.trim() : "";
+  if (!petName) return reminder.title;
+  return gt("routinesUi.scheduledTime.forPet", "{{petName}} · {{title}}", {
+    petName,
+    title: reminder.title ?? "",
+  });
 }
 
 /**
@@ -239,7 +321,8 @@ export function buildReminderNotificationContent(
  */
 export function reminderAlertKey(reminder, reminderTiming) {
   const fireAt = new Date(reminder?.nextTriggerAt).getTime() - resolveLeadTimeMs(reminderTiming);
-  return [fireAt, reminder?.title ?? "", reminder?.description ?? ""].join("|");
+  // The dog's name is part of the text, so an alarm armed before the name was known (or before a rename) is re-armed.
+  return [fireAt, reminder?.title ?? "", reminder?.description ?? "", reminder?.petName ?? ""].join("|");
 }
 
 /**
@@ -291,6 +374,7 @@ export async function scheduleReminderNotification(reminder, reminderTiming) {
     // each launch stacked a duplicate set and the earlier ids were lost (so pause/delete/complete
     // could not cancel them). Re-scheduling the same id now REPLACES the pending request, and any
     // code can cancel by `reminder.id` after a restart.
+    const delivery = reminderDeliveryFor(reminder);
     const notificationId = await Notifications.scheduleNotificationAsync({
       ...(reminder.id ? { identifier: String(reminder.id) } : {}),
       content: {
@@ -308,6 +392,8 @@ export async function scheduleReminderNotification(reminder, reminderTiming) {
         priority: reminder.timeSensitive
           ? Notifications.AndroidNotificationPriority.HIGH
           : Notifications.AndroidNotificationPriority.DEFAULT,
+        // iOS: respect Focus / DND unless the owner marked this reminder urgent (see reminderDeliveryFor).
+        interruptionLevel: delivery.interruptionLevel,
         categoryIdentifier: reminder.type,
       },
       // SDK 54 (expo-notifications 0.32) rejects a bare Date — the trigger must
@@ -316,7 +402,7 @@ export async function scheduleReminderNotification(reminder, reminderTiming) {
       trigger: {
         type: Notifications.SchedulableTriggerInputTypes.DATE,
         date: triggerTime,
-        channelId: "default",
+        channelId: delivery.channelId,
       },
     });
 
@@ -600,6 +686,7 @@ async function doEnsureDailyReturnReminder(body) {
         title: "PawPi",
         body: resolvedBody,
         sound: true,
+        interruptionLevel: REMINDER_INTERRUPTION_LEVEL,
         data: DAILY_RETURN_DATA,
       },
       // Repeats every day at the given local time. Typed trigger (SDK 54); channelId routes
@@ -751,7 +838,21 @@ export function cleanUpDuplicateNudges() {
 /**
  * Helper to get reminder type configuration
  */
-function getReminderConfig(type) {
+// Medical-care reminders share one type; their icon follows the kind of care (careType).
+const CARE_TYPE_CONFIG_KEY = {
+  medication: "medication",
+  supplement: "medication",
+  vaccine: "vaccine",
+  flea_tick: "preventive",
+  deworming: "preventive",
+  heartworm: "preventive",
+  preventive: "preventive",
+};
+
+function getReminderConfig(type, careType) {
+  if (type === "medical_care" && CARE_TYPE_CONFIG_KEY[careType]) {
+    return getReminderConfig(CARE_TYPE_CONFIG_KEY[careType]);
+  }
   const configs = {
     feeding: { icon: "🍽️", actionLabel: actionLabel("logFood") },
     water: { icon: "💧", actionLabel: actionLabel("logWater") },

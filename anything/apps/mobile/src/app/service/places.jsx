@@ -1,14 +1,17 @@
 import React from "react";
-import { View, Text, ScrollView, Linking, Platform } from "react-native";
+import { View, Text, Platform, Alert, ActivityIndicator } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useRouter } from "expo-router";
 import { ArrowLeft, MapPin, Navigation, Heart } from "lucide-react-native";
 import { useTranslation } from "react-i18next";
+import { friendlyErrorMessage } from "@/utils/appAlert";
 import { COLORS } from "@/constants/colors";
 import { TYPE, RADIUS, SPACING, MATERIALS, BLUR } from "@/constants/theme";
-import { Card, PressableScale, GlassSurface } from "@/components/ui";
+import { Card, PressableScale, GlassSurface, ErrorState } from "@/components/ui";
+import { RefreshableScrollView } from "@/components/RefreshableScrollView";
 import { useSavedPlaces, useUnsavePlace } from "@/hooks/usePlaces";
 import { isValidCoord } from "@/utils/walkBuddies";
+import { openUrlOrAlert } from "@/utils/openExternalUrl";
 
 // Saved pet-friendly places — the user's favorites list. Discovery itself now flows through the
 // UNIFIED Services Discover pane (providers + places over /api/services/discover), and favorites are
@@ -24,7 +27,7 @@ function openDirections(place) {
     Platform.OS === "ios"
       ? `http://maps.apple.com/?daddr=${q}`
       : `https://www.google.com/maps/dir/?api=1&destination=${q}`;
-  Linking.openURL(url);
+  openUrlOrAlert(url);
 }
 
 export default function SavedPlacesScreen() {
@@ -32,7 +35,8 @@ export default function SavedPlacesScreen() {
   const router = useRouter();
   const { t } = useTranslation();
 
-  const { data: saved = [] } = useSavedPlaces();
+  // Loading and a failed read must not read as "No saved places yet." (R4-4-01).
+  const { data: saved = [], isLoading, isError, refetch } = useSavedPlaces();
   const unsave = useUnsavePlace();
 
   return (
@@ -56,8 +60,12 @@ export default function SavedPlacesScreen() {
         </Text>
       </GlassSurface>
 
-      <ScrollView contentContainerStyle={{ padding: SPACING.lg, paddingBottom: 60 }}>
-        {saved.length === 0 ? (
+      <RefreshableScrollView refetch={refetch} contentContainerStyle={{ padding: SPACING.lg, paddingBottom: 60 }}>
+        {isLoading ? (
+          <ActivityIndicator testID="places-saved-loading" color={COLORS.coral} style={{ marginTop: SPACING.xl }} />
+        ) : isError && saved.length === 0 ? (
+          <ErrorState testID="places-saved-error" onRetry={() => refetch()} />
+        ) : saved.length === 0 ? (
           <Card
             testID="places-saved-empty"
             level="none"
@@ -96,7 +104,14 @@ export default function SavedPlacesScreen() {
                 </View>
                 <PressableScale
                   testID={`place-remove-${p.place_id}`}
-                  onPress={() => unsave.mutate(p.id)}
+                  onPress={() => {
+                    if (unsave.isPending) return;
+                    unsave.mutate(p.id, {
+                      onError: (e) =>
+                        Alert.alert(t("places.saveFailed"), friendlyErrorMessage(e, "common.pleaseTryAgain")),
+                    });
+                  }}
+                  accessibilityRole="button"
                   accessibilityLabel={t("places.remove")}
                   hitSlop={8}
                 >
@@ -104,6 +119,7 @@ export default function SavedPlacesScreen() {
                 </PressableScale>
               </View>
               <PressableScale
+                accessibilityRole="button"
                 testID={`place-directions-${p.place_id}`}
                 onPress={() => openDirections(p)}
                 style={{ flexDirection: "row", alignItems: "center", gap: 6, marginTop: SPACING.sm + 2 }}
@@ -116,7 +132,7 @@ export default function SavedPlacesScreen() {
             </Card>
           ))
         )}
-      </ScrollView>
+      </RefreshableScrollView>
     </View>
   );
 }

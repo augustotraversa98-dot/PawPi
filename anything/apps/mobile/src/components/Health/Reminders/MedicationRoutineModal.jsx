@@ -9,6 +9,7 @@ import {
   Switch,
 } from "react-native";
 import KeyboardSafeSheet from "@/components/KeyboardSafeSheet";
+import useFormBaseline from "@/hooks/useFormBaseline";
 import { X } from "lucide-react-native";
 import { useTranslation } from "react-i18next";
 import { ROUTINE_TYPES, ROUTINE_FREQUENCY } from "@/data/routinesData";
@@ -79,6 +80,11 @@ export default function MedicationRoutineModal({
       setNotes("");
     }
   }, [editingRoutine, visible]);
+  // Android Back / X on a filled form asks before throwing it away (R2-F-11).
+  const isDirty = useFormBaseline(
+    { medicationName, dose, frequency, times, startDate, endDate, prescribedBy, instructions, reminderEnabled, timeSensitive, notes },
+    { visible, resetKeys: [editingRoutine] },
+  );
 
   const handleSave = () => {
     const routine = {
@@ -110,10 +116,11 @@ export default function MedicationRoutineModal({
     <KeyboardSafeSheet
       visible={visible}
       onRequestClose={onClose}
+      isDirty={isDirty}
       variant="screen"
       backgroundColor={C.cream}
       contentContainerStyle={{ padding: 20, paddingBottom: 24 }}
-      header={(
+      header={({ requestClose }) => (
         <>
           <View
             style={{
@@ -144,7 +151,7 @@ export default function MedicationRoutineModal({
               </Text>
             </View>
             <TouchableOpacity accessibilityLabel={t("common.close")} accessibilityRole="button" hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
-              onPress={onClose}
+              onPress={requestClose}
               style={{
                 width: 36,
                 height: 36,
@@ -171,6 +178,7 @@ export default function MedicationRoutineModal({
             }}
           >
             <TouchableOpacity
+              accessibilityRole="button"
               onPress={handleSave}
               style={{
                 backgroundColor: C.terracotta,
@@ -215,6 +223,7 @@ export default function MedicationRoutineModal({
         {t("routinesUi.medication.medicationName")}
       </Text>
       <TextInput
+        accessibilityLabel={t("routinesUi.medication.medicationName")}
         value={medicationName}
         onChangeText={setMedicationName}
         placeholder={t("routinesUi.medication.exampleApoquel")}
@@ -242,6 +251,7 @@ export default function MedicationRoutineModal({
         {t("routinesUi.medication.dose")}
       </Text>
       <TextInput
+        accessibilityLabel={t("routinesUi.medication.dose")}
         value={dose}
         onChangeText={setDose}
         placeholder={t("routinesUi.medication.example1Tablet")}
@@ -275,6 +285,8 @@ export default function MedicationRoutineModal({
           { value: "every_12_hours", label: t("routinesUi.medication.every12Hours") },
         ].map((option) => (
           <TouchableOpacity
+            accessibilityRole="button"
+            accessibilityState={{ selected: frequency === option.value }}
             key={option.value}
             onPress={() => {
               setFrequency(option.value);
@@ -372,6 +384,7 @@ export default function MedicationRoutineModal({
         {t("routinesUi.medication.prescribedBy")}
       </Text>
       <TextInput
+        accessibilityLabel={t("routinesUi.medication.prescribedBy")}
         value={prescribedBy}
         onChangeText={setPrescribedBy}
         placeholder={t("health.reminders.medication.vetPlaceholder")}
@@ -399,6 +412,7 @@ export default function MedicationRoutineModal({
         {t("routinesUi.medication.instructions")}
       </Text>
       <TextInput
+        accessibilityLabel={t("routinesUi.medication.instructions")}
         value={instructions}
         onChangeText={setInstructions}
         placeholder={t("routinesUi.medication.exampleGiveWithFood")}
@@ -438,6 +452,7 @@ export default function MedicationRoutineModal({
         >
           <Text
             style={{
+              flexShrink: 1,
               fontSize: 15,
               fontWeight: "600",
               color: C.warmBrown,
@@ -446,6 +461,7 @@ export default function MedicationRoutineModal({
             {t("routinesUi.medication.reminderEnabled")}
           </Text>
           <Switch
+            accessibilityLabel={t("routinesUi.medication.reminderEnabled")}
             value={reminderEnabled}
             onValueChange={setReminderEnabled}
             trackColor={{ false: C.sand, true: C.sage + "60" }}
@@ -461,6 +477,7 @@ export default function MedicationRoutineModal({
         >
           <Text
             style={{
+              flexShrink: 1,
               fontSize: 15,
               fontWeight: "600",
               color: C.warmBrown,
@@ -469,6 +486,7 @@ export default function MedicationRoutineModal({
             {t("routinesUi.medication.timeSensitive")}
           </Text>
           <Switch
+            accessibilityLabel={t("routinesUi.medication.timeSensitive")}
             value={timeSensitive}
             onValueChange={setTimeSensitive}
             trackColor={{ false: C.sand, true: C.coral + "60" }}
@@ -488,6 +506,7 @@ export default function MedicationRoutineModal({
         {t("routinesUi.medication.notesOptional")}
       </Text>
       <TextInput
+        accessibilityLabel={t("routinesUi.medication.notesOptional")}
         value={notes}
         onChangeText={setNotes}
         placeholder={t("health.reminders.medication.notesPlaceholder")}

@@ -1,6 +1,7 @@
-import React, { useRef, useState } from "react";
-import { View, Text, TextInput, ActivityIndicator, TouchableOpacity } from "react-native";
+import React, { useEffect, useRef, useState } from "react";
+import { View, Text, TextInput, ActivityIndicator, TouchableOpacity, BackHandler } from "react-native";
 import { Stack, useRouter } from "expo-router";
+import { goBackOr } from "@/utils/navigationBack";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useTranslation } from "react-i18next";
 import { useQueryClient } from "@tanstack/react-query";
@@ -55,6 +56,14 @@ export default function QuickAddScreen() {
 
   // Dictation writes into the same box; the words stay editable and nothing is sent until Review.
   const voice = useVoiceInput({ onText: setText, maxLength: MAX_TEXT_LENGTH });
+
+  // No leaving while items are being created: the header arrow is disabled and iOS swipe-back is off (Stack.Screen
+  // below); this covers the Android back button / back gesture too.
+  useEffect(() => {
+    if (!saving) return undefined;
+    const sub = BackHandler.addEventListener("hardwareBackPress", () => true);
+    return () => sub.remove();
+  }, [saving]);
 
   const allowed = !!pet && canDoOnPet(pet, "smartEntry");
   const canReview = enabled && allowed && online && !reading && !voice.active && text.trim().length > 0;
@@ -142,7 +151,7 @@ export default function QuickAddScreen() {
     >
       <TouchableOpacity
         testID="quick-add-back"
-        onPress={() => router.back()}
+        onPress={() => goBackOr(router, "/(tabs)/health")}
         disabled={saving}
         accessibilityRole="button"
         accessibilityLabel={t("smartEntry.back")}
@@ -251,7 +260,7 @@ export default function QuickAddScreen() {
           </View>
         )}
         {allDone ? (
-          <Button testID="quick-add-done" title={t("smartEntry.done")} onPress={() => router.back()} />
+          <Button testID="quick-add-done" title={t("smartEntry.done")} onPress={() => goBackOr(router, "/(tabs)/health")} />
         ) : (
           <Button
             testID="quick-add-save"

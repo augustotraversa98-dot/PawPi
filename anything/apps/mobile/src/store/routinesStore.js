@@ -8,9 +8,15 @@ import { isPetLost } from "./petAccessStore";
 import { liveSnoozedIds } from "@/utils/snoozedAlarms";
 import { fetchResolvedIds, resolutionCandidates } from "@/utils/householdResolution";
 import { routinesQueryKey, fetchRoutinesRaw } from "@/utils/routinesQuery";
+import { normalizeRoutineShape } from "@/utils/routineShape";
 
-// A database routine row in the shape the app (cards, generators) uses.
-const toAppRoutine = (routine) => ({
+// The medicine's name. Today's form saves `medicationName`; some stored rows (Aug 2026) hold it as `name`, and their
+// reminders read "Medication" instead of "Apoquel". Read-only: the row is not rewritten.
+export const medicationNameOf = (details) => details?.medicationName || details?.name || undefined;
+
+// A database routine row in the shape the app (cards, generators) uses. List fields are coerced to lists
+// (normalizeRoutineShape): a malformed stored row must not crash a screen or the reminders of other routines.
+const toAppRoutine = (routine) => normalizeRoutineShape({
   id: routine.id.toString(),
   petId: routine.pet_id.toString(),
   type: routine.routine_type,
@@ -25,7 +31,7 @@ const toAppRoutine = (routine) => ({
   walks: routine.walk_schedule || [],
 
   // Medication-specific
-  medicationName: routine.medication_details?.medicationName,
+  medicationName: medicationNameOf(routine.medication_details),
   dose: routine.medication_details?.dose,
   prescribedBy: routine.medication_details?.prescribedBy,
   instructions: routine.medication_details?.instructions,
@@ -121,9 +127,16 @@ async function runRoutinesLoad(set, get, petId, { epoch, background, silent }) {
     // batch so loading N routines fires a single reminders-store commit, not N
     // (each of which re-rendered every subscriber, e.g. HealthToday).
     const activeRoutines = transformedRoutines.filter((r) => r.isActive);
-    const allReminders = activeRoutines.flatMap((routine) =>
-      generateRemindersFromRoutine(routine),
-    );
+    // One routine whose stored schedule the generator cannot read (malformed JSONB) must not stop the
+    // reminders of every OTHER routine of the dog, nor turn the whole load into an error screen.
+    const allReminders = activeRoutines.flatMap((routine) => {
+      try {
+        return generateRemindersFromRoutine(routine);
+      } catch (genError) {
+        console.warn("[routinesStore] skipped reminders of routine", routine.id, genError?.message);
+        return [];
+      }
+    });
     await useRemindersStore.getState().syncPetReminders(petId, allReminders, transformedRoutines);
 
     // Cancel duplicate/orphan OS notifications left by earlier launches or other devices (F1-01).
@@ -338,7 +351,7 @@ const useRoutinesStore = create((set, get) => ({
       const newRoutine = data.routine;
 
       // Transform back to app format
-      const transformedRoutine = {
+      const transformedRoutine = normalizeRoutineShape({
         id: newRoutine.id.toString(),
         petId: newRoutine.pet_id.toString(),
         type: newRoutine.routine_type,
@@ -347,7 +360,7 @@ const useRoutinesStore = create((set, get) => ({
         description: newRoutine.description,
         meals: newRoutine.feeding_schedule || [],
         walks: newRoutine.walk_schedule || [],
-        medicationName: newRoutine.medication_details?.medicationName,
+        medicationName: medicationNameOf(newRoutine.medication_details),
         dose: newRoutine.medication_details?.dose,
         prescribedBy: newRoutine.medication_details?.prescribedBy,
         instructions: newRoutine.medication_details?.instructions,
@@ -383,7 +396,7 @@ const useRoutinesStore = create((set, get) => ({
         notes: newRoutine.notes,
         createdAt: newRoutine.created_at,
         updatedAt: newRoutine.updated_at,
-      };
+      });
 
       set((state) => ({
         routines: [...state.routines, transformedRoutine],
@@ -499,7 +512,7 @@ const useRoutinesStore = create((set, get) => ({
       const updatedRoutine = data.routine;
 
       // Transform back to app format
-      const transformedRoutine = {
+      const transformedRoutine = normalizeRoutineShape({
         id: updatedRoutine.id.toString(),
         petId: updatedRoutine.pet_id.toString(),
         type: updatedRoutine.routine_type,
@@ -508,7 +521,7 @@ const useRoutinesStore = create((set, get) => ({
         description: updatedRoutine.description,
         meals: updatedRoutine.feeding_schedule || [],
         walks: updatedRoutine.walk_schedule || [],
-        medicationName: updatedRoutine.medication_details?.medicationName,
+        medicationName: medicationNameOf(updatedRoutine.medication_details),
         dose: updatedRoutine.medication_details?.dose,
         prescribedBy: updatedRoutine.medication_details?.prescribedBy,
         instructions: updatedRoutine.medication_details?.instructions,
@@ -542,7 +555,7 @@ const useRoutinesStore = create((set, get) => ({
         notes: updatedRoutine.notes,
         createdAt: updatedRoutine.created_at,
         updatedAt: updatedRoutine.updated_at,
-      };
+      });
 
       set((state) => ({
         routines: state.routines.map((r) =>

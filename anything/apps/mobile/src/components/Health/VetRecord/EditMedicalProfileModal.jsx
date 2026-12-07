@@ -1,5 +1,5 @@
 import { normalizeWeightUnit } from "@/utils/weightUnitAlias";
-import React, { useState } from "react";
+import React, { useRef, useState } from "react";
 import {
   View,
   Text,
@@ -11,14 +11,16 @@ import {
 } from "react-native";
 import { X } from "lucide-react-native";
 import { useTranslation } from "react-i18next";
-import { SPAY_NEUTER_OPTIONS, SPAY_NEUTER_KEYS } from "@/utils/healthText";
+import { SPAY_NEUTER_OPTIONS, SPAY_NEUTER_KEYS, canonicalSpayNeuter } from "@/utils/healthText";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useQueryClient } from "@tanstack/react-query";
+import { lifeStageKey } from "@/hooks/useLifeStage";
 import KeyboardSafeFormModal from "@/components/KeyboardSafeFormModal";
 import DateField from "@/components/DateField";
 import BirthdayOrAgeField from "@/components/Pets/BirthdayOrAgeField";
 import AdoptionDateField from "@/components/Pets/AdoptionDateField";
 import { ageFormFromPet, estimateToSave, hasInvalidAge, petKeepsEstimates } from "@/utils/petAgeForm";
+import { isEmailLike } from "@/utils/email";
 import { COLORS, TYPE, RADIUS, SPACING, MATERIALS } from "@/constants/theme";
 import { PressableScale } from "@/components/ui";
 import { defaultWeightUnit } from "@/utils/weightUnit";
@@ -71,6 +73,7 @@ function FormInput({
         {label}
       </Text>
       <TextInput
+        accessibilityLabel={label}
         value={value}
         onChangeText={onChangeText}
         placeholder={placeholder}
@@ -163,6 +166,8 @@ function GenderSelector({ selected, onSelect }) {
       <View style={{ flexDirection: "row", gap: 10 }}>
         {["male", "female"].map((option) => (
           <PressableScale
+            accessibilityRole="button"
+            accessibilityState={{ selected: selected === option }}
             key={option}
             testID={`gender-${option}`}
             onPress={() => onSelect(option)}
@@ -208,6 +213,8 @@ function WeightUnitSelector({ selected, onSelect }) {
       <View style={{ flexDirection: "row", gap: 10 }}>
         {["kg", "lbs"].map((unit) => (
           <PressableScale
+            accessibilityRole="button"
+            accessibilityState={{ selected: selected === unit }}
             key={unit}
             onPress={() => onSelect(unit)}
             style={{
@@ -253,6 +260,8 @@ function SpayedNeuteredSelector({ selected, onSelect }) {
         {SPAY_NEUTER_OPTIONS.map(
           (option) => (
             <PressableScale
+              accessibilityRole="button"
+              accessibilityState={{ selected: selected === option }}
               key={option}
               onPress={() => onSelect(option)}
               style={{
@@ -333,7 +342,8 @@ export default function EditMedicalProfileModal({
 
   // Medical-only fields (from pet_medical_profiles)
   const [spayedNeuteredStatus, setSpayedNeuteredStatus] = useState(
-    initialData?.medicalProfile?.spayed_neutered_status || "",
+    // A lowercase stored id ("spayed") still selects its chip, and saving writes the canonical id.
+    canonicalSpayNeuter(initialData?.medicalProfile?.spayed_neutered_status) || "",
   );
   // Canonical "YYYY-MM-DD" on its LOCAL day ("" when empty or unreadable). The old
   // new Date(x).toISOString() threw on a malformed stored value (the sheet would not open) and moved
@@ -374,21 +384,48 @@ export default function EditMedicalProfileModal({
 
   const [errors, setErrors] = useState({});
 
-  const validateEmail = (email) => {
-    if (!email) return true;
-    const re = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-    return re.test(email);
+  // Back / X on an edited profile asks before discarding (same guard as AddVetRecordModal, #951).
+  // The modal mounts fresh on each open, so the first render's values are "as loaded".
+  const snapshot = JSON.stringify([
+    breed, birthday, birthdayUnknown, ageYears, ageMonths, adoptionDate, gender, currentWeight,
+    weightUnit, spayedNeuteredStatus, spayedNeuteredDate, microchipId, primaryVetName,
+    primaryClinicName, vetPhone, vetEmail, emergencyContactName, emergencyContactPhone,
+    insuranceProvider, insurancePolicyNumber, medicalNotes,
+  ]);
+  const initialSnapshotRef = useRef(snapshot);
+  const savingRef = useRef(false);
+  const requestClose = () => {
+    if (savingRef.current) return;
+    if (snapshot === initialSnapshotRef.current) {
+      onClose();
+      return;
+    }
+    Alert.alert(
+      t("health.vetRecord.discardTitle"),
+      t("health.vetRecord.discardBody"),
+      [
+        { text: t("health.vetRecord.keepEditing"), style: "cancel" },
+        { text: t("health.vetRecord.discardConfirm"), style: "destructive", onPress: onClose },
+      ],
+    );
   };
+
 
   const validateDate = (dateStr) => {
     if (!dateStr) return true;
     return parseDateValue(dateStr) !== null;
   };
 
+  // Text as sent: without surrounding spaces, so a field holding only spaces is sent empty.
+  const clean = (value) => String(value ?? "").trim();
+
   const handleSave = async () => {
+    // A ref, not just `loading` state: two taps in the same frame both see loading=false.
+    if (savingRef.current) return;
     const newErrors = {};
 
-    if (vetEmail && !validateEmail(vetEmail)) {
+    // A pasted address often ends with a space: it is trimmed, not refused.
+    if (clean(vetEmail) && !isEmailLike(vetEmail)) {
       newErrors.vetEmail = t("healthDataUi.editMedicalProfileModal.validEmail");
     }
 
@@ -420,6 +457,7 @@ export default function EditMedicalProfileModal({
       return;
     }
 
+    savingRef.current = true;
     setLoading(true);
     setErrors({});
 
@@ -440,7 +478,7 @@ export default function EditMedicalProfileModal({
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           petId,
-          breed,
+          breed: clean(breed),
           birthday: birthdayUnknown ? null : birthday || null,
           ...ageFields,
           adoptionDate: adoptionDate || null,
@@ -449,16 +487,17 @@ export default function EditMedicalProfileModal({
           weightUnit,
           spayedNeuteredStatus,
           spayedNeuteredDate: spayedNeuteredDate || null,
-          microchipId,
-          primaryVetName,
-          primaryClinicName,
-          vetPhone,
-          vetEmail,
-          emergencyContactName,
-          emergencyContactPhone,
-          insuranceProvider,
-          insurancePolicyNumber,
-          medicalNotes,
+          // Trimmed: a field holding only spaces was saved as is (the server keeps any non-empty text).
+          microchipId: clean(microchipId),
+          primaryVetName: clean(primaryVetName),
+          primaryClinicName: clean(primaryClinicName),
+          vetPhone: clean(vetPhone),
+          vetEmail: clean(vetEmail),
+          emergencyContactName: clean(emergencyContactName),
+          emergencyContactPhone: clean(emergencyContactPhone),
+          insuranceProvider: clean(insuranceProvider),
+          insurancePolicyNumber: clean(insurancePolicyNumber),
+          medicalNotes: clean(medicalNotes),
         }),
       });
 
@@ -480,6 +519,10 @@ export default function EditMedicalProfileModal({
       // too, same as WeightModal.jsx does after logging a weight there.
       await queryClient.invalidateQueries({ queryKey: ["health", "weight-logs"] });
       await queryClient.invalidateQueries({ queryKey: ["health", "timeline"] });
+      // Also derived from what was just saved: Today's weigh-in resolution (its own ["weight-logs", petId] read) and the
+      // life stage (birthday / age / weight, 5-min cache), which otherwise kept the old stage and ring goals.
+      queryClient.invalidateQueries({ queryKey: ["weight-logs", petId] });
+      queryClient.invalidateQueries({ queryKey: lifeStageKey(petId) });
 
       Alert.alert(t("editMedicalProfile.savedTitle"), t("editMedicalProfile.savedBody"));
       onSave?.();
@@ -488,6 +531,7 @@ export default function EditMedicalProfileModal({
       console.error("Save medical profile error:", error);
       Alert.alert(t("common.error"), t("editMedicalProfile.saveFailedBody"));
     } finally {
+      savingRef.current = false;
       setLoading(false);
     }
   };
@@ -495,7 +539,7 @@ export default function EditMedicalProfileModal({
   return (
     <KeyboardSafeFormModal
       visible={visible}
-      onClose={onClose}
+      onClose={requestClose}
       title={t("editMedicalProfile.title")}
       onCtaPress={handleSave}
       ctaLabel={loading ? t("editMedicalProfile.saving") : t("editMedicalProfile.saveCta")}

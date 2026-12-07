@@ -17,6 +17,7 @@ const TAGS = [
   "FlatList",
   "SectionList",
   "KeyboardAvoidingView",
+  "KeyboardAvoidingAnimatedView", // the #945 wrapper: lifts a full-screen composer like KeyboardAvoidingView
   "Modal",
   "KeyboardAwareScrollView",
   "RefreshableScrollView",

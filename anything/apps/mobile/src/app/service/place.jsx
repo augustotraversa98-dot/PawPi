@@ -4,12 +4,14 @@ import {
   Text,
   ScrollView,
   ActivityIndicator,
-  Linking,
   Platform,
+  Alert,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useRouter, useLocalSearchParams } from "expo-router";
+import { goBackOr } from "@/utils/navigationBack";
 import { useTranslation } from "react-i18next";
+import { friendlyErrorMessage } from "@/utils/appAlert";
 import {
   ArrowLeft,
   MapPin,
@@ -21,7 +23,7 @@ import {
 import { LinearGradient } from "expo-linear-gradient";
 import { COLORS } from "@/constants/colors";
 import { TYPE, RADIUS, SPACING, MATERIALS, BLUR } from "@/constants/theme";
-import { Card, PressableScale, GlassSurface } from "@/components/ui";
+import { Card, PressableScale, GlassSurface, ErrorState } from "@/components/ui";
 import RatingBadge from "@/components/Providers/RatingBadge";
 import PlaceReviewModal from "@/components/Places/PlaceReviewModal";
 import {
@@ -34,6 +36,7 @@ import { useMyProfileId } from "@/hooks/useUserProfile";
 import { useSavedPlaces, useSavePlace, useUnsavePlace } from "@/hooks/usePlaces";
 import { isValidCoord } from "@/utils/walkBuddies";
 import { formatLocalDate } from "@/utils/localeDateTime";
+import { openUrlOrAlert } from "@/utils/openExternalUrl";
 
 // Place DETAIL — the drill-in target of the unified Services discovery. Reads PawPi's OWN place
 // data (GET /api/places/[id]) + community reviews (GET .../reviews), NEVER Google.
@@ -54,7 +57,7 @@ function openDirections(place) {
     Platform.OS === "ios"
       ? `http://maps.apple.com/?daddr=${q}`
       : `https://www.google.com/maps/dir/?api=1&destination=${q}`;
-  Linking.openURL(url);
+  openUrlOrAlert(url);
 }
 
 export default function PlaceScreen() {
@@ -64,7 +67,7 @@ export default function PlaceScreen() {
   const { id } = useLocalSearchParams();
   const idStr = Array.isArray(id) ? id[0] : id;
 
-  const { data: place, isLoading, isError } = usePlaceDetail(idStr);
+  const { data: place, isLoading, isError, refetch } = usePlaceDetail(idStr);
   const { data: reviewData } = usePlaceReviews(idStr);
   const { data: myProfileId } = useMyProfileId();
   const { data: saved = [] } = useSavedPlaces();
@@ -91,10 +94,14 @@ export default function PlaceScreen() {
   );
 
   const savedRow = saved.find((s) => s.place_id === idStr);
+  // A failed save/unsave says so (the heart used to just not change); a tap while one is in
+  // flight is ignored so a quick double tap can't save the place twice.
+  const onSaveError = (e) =>
+    Alert.alert(t("places.saveFailed"), friendlyErrorMessage(e, "common.pleaseTryAgain"));
   const toggleSave = () => {
-    if (!place) return;
+    if (!place || save.isPending || unsave.isPending) return;
     if (savedRow) {
-      unsave.mutate(savedRow.id);
+      unsave.mutate(savedRow.id, { onError: onSaveError });
     } else {
       save.mutate({
         place_id: place.id,
@@ -103,7 +110,7 @@ export default function PlaceScreen() {
         lat: place.lat ?? null,
         lng: place.lng ?? null,
         address: place.address ?? null,
-      });
+      }, { onError: onSaveError });
     }
   };
 
@@ -125,7 +132,7 @@ export default function PlaceScreen() {
           alignItems: "center",
         }}
       >
-        <PressableScale accessibilityLabel={t("common.back")} accessibilityRole="button" hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }} onPress={() => router.back()} style={{ marginRight: SPACING.md }}>
+        <PressableScale accessibilityLabel={t("common.back")} accessibilityRole="button" hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }} onPress={() => goBackOr(router, "/service/places")} style={{ marginRight: SPACING.md }}>
           <ArrowLeft size={22} color={COLORS.warmBrown} />
         </PressableScale>
         <Text style={[TYPE.title2, { color: COLORS.warmBrown }]} numberOfLines={1}>
@@ -140,7 +147,9 @@ export default function PlaceScreen() {
         >
           <ActivityIndicator color={COLORS.coral} />
         </View>
-      ) : isError || !place ? (
+      ) : isError && !place ? (
+        <ErrorState testID="place-error" onRetry={() => refetch()} style={{ flex: 1, justifyContent: "center" }} />
+      ) : !place ? (
         <View
           testID="place-not-found"
           style={{
@@ -287,7 +296,7 @@ export default function PlaceScreen() {
               }}
             >
               <Star size={18} color="#FFF" fill="#FFF" />
-              <Text style={[TYPE.headline, { color: "#FFF", fontWeight: "800" }]}>
+              <Text style={[TYPE.headline, { flexShrink: 1, color: "#FFF", fontWeight: "800" }]}>
                 {myReview ? t("placeReviews.editCta") : t("placeReviews.rateCta")}
               </Text>
             </PressableScale>

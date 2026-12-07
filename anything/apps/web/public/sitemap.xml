@@ -61,4 +61,160 @@
     <xhtml:link rel="alternate" hreflang="en" href="https://www.pawpi.info/support?lang=en"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://www.pawpi.info/support"/>
   </url>
+  <url>
+    <loc>https://www.pawpi.info/salud</loc>
+    <xhtml:link rel="alternate" hreflang="es-AR" href="https://www.pawpi.info/salud"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://www.pawpi.info/salud?lang=en"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.pawpi.info/salud"/>
+  </url>
+  <url>
+    <loc>https://www.pawpi.info/salud?lang=en</loc>
+    <xhtml:link rel="alternate" hreflang="es-AR" href="https://www.pawpi.info/salud"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://www.pawpi.info/salud?lang=en"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.pawpi.info/salud"/>
+  </url>
+  <url>
+    <loc>https://www.pawpi.info/historia-clinica</loc>
+    <xhtml:link rel="alternate" hreflang="es-AR" href="https://www.pawpi.info/historia-clinica"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://www.pawpi.info/historia-clinica?lang=en"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.pawpi.info/historia-clinica"/>
+  </url>
+  <url>
+    <loc>https://www.pawpi.info/historia-clinica?lang=en</loc>
+    <xhtml:link rel="alternate" hreflang="es-AR" href="https://www.pawpi.info/historia-clinica"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://www.pawpi.info/historia-clinica?lang=en"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.pawpi.info/historia-clinica"/>
+  </url>
+  <url>
+    <loc>https://www.pawpi.info/chapita-qr</loc>
+    <xhtml:link rel="alternate" hreflang="es-AR" href="https://www.pawpi.info/chapita-qr"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://www.pawpi.info/chapita-qr?lang=en"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.pawpi.info/chapita-qr"/>
+  </url>
+  <url>
+    <loc>https://www.pawpi.info/chapita-qr?lang=en</loc>
+    <xhtml:link rel="alternate" hreflang="es-AR" href="https://www.pawpi.info/chapita-qr"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://www.pawpi.info/chapita-qr?lang=en"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.pawpi.info/chapita-qr"/>
+  </url>
+  <url>
+    <loc>https://www.pawpi.info/familia-y-cuidadores</loc>
+    <xhtml:link rel="alternate" hreflang="es-AR" href="https://www.pawpi.info/familia-y-cuidadores"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://www.pawpi.info/familia-y-cuidadores?lang=en"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.pawpi.info/familia-y-cuidadores"/>
+  </url>
+  <url>
+    <loc>https://www.pawpi.info/familia-y-cuidadores?lang=en</loc>
+    <xhtml:link rel="alternate" hreflang="es-AR" href="https://www.pawpi.info/familia-y-cuidadores"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://www.pawpi.info/familia-y-cuidadores?lang=en"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.pawpi.info/familia-y-cuidadores"/>
+  </url>
+  <url>
+    <loc>https://www.pawpi.info/servicios</loc>
+    <xhtml:link rel="alternate" hreflang="es-AR" href="https://www.pawpi.info/servicios"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://www.pawpi.info/servicios?lang=en"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.pawpi.info/servicios"/>
+  </url>
+  <url>
+    <loc>https://www.pawpi.info/servicios?lang=en</loc>
+    <xhtml:link rel="alternate" hreflang="es-AR" href="https://www.pawpi.info/servicios"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://www.pawpi.info/servicios?lang=en"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.pawpi.info/servicios"/>
+  </url>
+  <url>
+    <loc>https://www.pawpi.info/comunidad</loc>
+    <xhtml:link rel="alternate" hreflang="es-AR" href="https://www.pawpi.info/comunidad"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://www.pawpi.info/comunidad?lang=en"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.pawpi.info/comunidad"/>
+  </url>
+  <url>
+    <loc>https://www.pawpi.info/comunidad?lang=en</loc>
+    <xhtml:link rel="alternate" hreflang="es-AR" href="https://www.pawpi.info/comunidad"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://www.pawpi.info/comunidad?lang=en"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.pawpi.info/comunidad"/>
+  </url>
+  <url>
+    <loc>https://www.pawpi.info/adopcion</loc>
+    <xhtml:link rel="alternate" hreflang="es-AR" href="https://www.pawpi.info/adopcion"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://www.pawpi.info/adopcion?lang=en"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.pawpi.info/adopcion"/>
+  </url>
+  <url>
+    <loc>https://www.pawpi.info/adopcion?lang=en</loc>
+    <xhtml:link rel="alternate" hreflang="es-AR" href="https://www.pawpi.info/adopcion"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://www.pawpi.info/adopcion?lang=en"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.pawpi.info/adopcion"/>
+  </url>
+  <url>
+    <loc>https://www.pawpi.info/negocios</loc>
+    <xhtml:link rel="alternate" hreflang="es-AR" href="https://www.pawpi.info/negocios"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://www.pawpi.info/negocios?lang=en"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.pawpi.info/negocios"/>
+  </url>
+  <url>
+    <loc>https://www.pawpi.info/negocios?lang=en</loc>
+    <xhtml:link rel="alternate" hreflang="es-AR" href="https://www.pawpi.info/negocios"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://www.pawpi.info/negocios?lang=en"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.pawpi.info/negocios"/>
+  </url>
+  <url>
+    <loc>https://www.pawpi.info/negocios/veterinarias</loc>
+    <xhtml:link rel="alternate" hreflang="es-AR" href="https://www.pawpi.info/negocios/veterinarias"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://www.pawpi.info/negocios/veterinarias?lang=en"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.pawpi.info/negocios/veterinarias"/>
+  </url>
+  <url>
+    <loc>https://www.pawpi.info/negocios/veterinarias?lang=en</loc>
+    <xhtml:link rel="alternate" hreflang="es-AR" href="https://www.pawpi.info/negocios/veterinarias"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://www.pawpi.info/negocios/veterinarias?lang=en"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.pawpi.info/negocios/veterinarias"/>
+  </url>
+  <url>
+    <loc>https://www.pawpi.info/negocios/paseadores-y-cuidadores</loc>
+    <xhtml:link rel="alternate" hreflang="es-AR" href="https://www.pawpi.info/negocios/paseadores-y-cuidadores"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://www.pawpi.info/negocios/paseadores-y-cuidadores?lang=en"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.pawpi.info/negocios/paseadores-y-cuidadores"/>
+  </url>
+  <url>
+    <loc>https://www.pawpi.info/negocios/paseadores-y-cuidadores?lang=en</loc>
+    <xhtml:link rel="alternate" hreflang="es-AR" href="https://www.pawpi.info/negocios/paseadores-y-cuidadores"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://www.pawpi.info/negocios/paseadores-y-cuidadores?lang=en"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.pawpi.info/negocios/paseadores-y-cuidadores"/>
+  </url>
+  <url>
+    <loc>https://www.pawpi.info/negocios/peluquerias-y-adiestradores</loc>
+    <xhtml:link rel="alternate" hreflang="es-AR" href="https://www.pawpi.info/negocios/peluquerias-y-adiestradores"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://www.pawpi.info/negocios/peluquerias-y-adiestradores?lang=en"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.pawpi.info/negocios/peluquerias-y-adiestradores"/>
+  </url>
+  <url>
+    <loc>https://www.pawpi.info/negocios/peluquerias-y-adiestradores?lang=en</loc>
+    <xhtml:link rel="alternate" hreflang="es-AR" href="https://www.pawpi.info/negocios/peluquerias-y-adiestradores"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://www.pawpi.info/negocios/peluquerias-y-adiestradores?lang=en"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.pawpi.info/negocios/peluquerias-y-adiestradores"/>
+  </url>
+  <url>
+    <loc>https://www.pawpi.info/negocios/refugios</loc>
+    <xhtml:link rel="alternate" hreflang="es-AR" href="https://www.pawpi.info/negocios/refugios"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://www.pawpi.info/negocios/refugios?lang=en"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.pawpi.info/negocios/refugios"/>
+  </url>
+  <url>
+    <loc>https://www.pawpi.info/negocios/refugios?lang=en</loc>
+    <xhtml:link rel="alternate" hreflang="es-AR" href="https://www.pawpi.info/negocios/refugios"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://www.pawpi.info/negocios/refugios?lang=en"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.pawpi.info/negocios/refugios"/>
+  </url>
+  <url>
+    <loc>https://www.pawpi.info/negocios/pet-shops</loc>
+    <xhtml:link rel="alternate" hreflang="es-AR" href="https://www.pawpi.info/negocios/pet-shops"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://www.pawpi.info/negocios/pet-shops?lang=en"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.pawpi.info/negocios/pet-shops"/>
+  </url>
+  <url>
+    <loc>https://www.pawpi.info/negocios/pet-shops?lang=en</loc>
+    <xhtml:link rel="alternate" hreflang="es-AR" href="https://www.pawpi.info/negocios/pet-shops"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://www.pawpi.info/negocios/pet-shops?lang=en"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.pawpi.info/negocios/pet-shops"/>
+  </url>
 </urlset>

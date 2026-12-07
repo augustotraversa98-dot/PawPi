@@ -50,6 +50,61 @@ test("a PDF or an already-small image goes up exactly as picked", async () => {
   expect(sentParts[1][1]).toMatchObject({ uri: "file:///s.jpg" });
 });
 
+// R6-3-01: the trackers, the dog avatar and provider chat pass only { uri, name, mimeType } (no width/height), so the
+// downscale above never ran for them and a 12 MP photo went up whole. The size is now read from the file first.
+describe("an asset without width/height (most callers)", () => {
+  const { Image } = require("react-native");
+  let getSizeSpy;
+  afterEach(() => getSizeSpy?.mockRestore());
+
+  test("a big camera photo is still shrunk: its size is read from the file", async () => {
+    getSizeSpy = jest.spyOn(Image, "getSize").mockImplementation((_uri, ok) => ok(3024, 4032));
+    mockManipulate.mockResolvedValue({ uri: "file:///tmp/small.jpg", width: 1080, height: 1440 });
+    await upload({ uri: "file:///cam/vomit.jpg", name: "vomit_1.jpg", mimeType: "image/jpeg" });
+
+    expect(getSizeSpy).toHaveBeenCalledWith("file:///cam/vomit.jpg", expect.any(Function), expect.any(Function));
+    expect(mockManipulate).toHaveBeenCalledWith("file:///cam/vomit.jpg", [{ resize: { height: 1440 } }], expect.any(Object));
+    expect(sentParts[0][1]).toMatchObject({ uri: "file:///tmp/small.jpg", type: "image/jpeg" });
+  });
+
+  test("a size that cannot be read leaves the photo exactly as picked", async () => {
+    getSizeSpy = jest.spyOn(Image, "getSize").mockImplementation((_uri, _ok, fail) => fail(new Error("no")));
+    await upload({ uri: "file:///cam/p.jpg", name: "p.jpg", mimeType: "image/jpeg" });
+
+    expect(mockManipulate).not.toHaveBeenCalled();
+    expect(sentParts[0][1]).toMatchObject({ uri: "file:///cam/p.jpg" });
+  });
+
+  test("a PDF or a video is never probed", async () => {
+    getSizeSpy = jest.spyOn(Image, "getSize");
+    await upload({ uri: "file:///d.pdf", name: "d.pdf", mimeType: "application/pdf" });
+    await upload({ uri: "file:///v.mp4", name: "v.mp4", mimeType: "video/mp4" });
+    expect(getSizeSpy).not.toHaveBeenCalled();
+    expect(mockManipulate).not.toHaveBeenCalled();
+  });
+});
+
+// R6-3-05: a picked file already known to be over the server's 25 MB cap is refused before minutes of upload.
+test("a file the picker reports as over 25 MB is refused before uploading (tooLarge); a 413 says the same", async () => {
+  const res = await upload({ uri: "file:///scan.pdf", name: "scan.pdf", mimeType: "application/pdf", size: 30 * 1024 * 1024 });
+  expect(res).toMatchObject({ tooLarge: true });
+  expect(global.fetch).not.toHaveBeenCalled();
+
+  const ok = await upload({ uri: "file:///small.pdf", name: "small.pdf", mimeType: "application/pdf", size: 2 * 1024 * 1024 });
+  expect(ok.url).toBe("https://cdn/x.jpg");
+
+  global.fetch = jest.fn(async () => ({ ok: false, status: 413, text: async () => "" }));
+  jest.spyOn(console, "error").mockImplementation(() => {});
+  expect(await upload({ uri: "file:///x.pdf", name: "x.pdf", mimeType: "application/pdf" })).toMatchObject({ tooLarge: true });
+});
+
+test("a big photo that is shrunk below the cap still uploads (the picker size is the original's)", async () => {
+  mockManipulate.mockResolvedValue({ uri: "file:///tmp/small.jpg", width: 1080, height: 1440 });
+  const res = await upload({ uri: "file:///cam/huge.jpg", name: "huge.jpg", width: 6000, height: 8000, fileSize: 30 * 1024 * 1024, mimeType: "image/jpeg", type: "image" });
+  expect(res.url).toBe("https://cdn/x.jpg");
+  expect(sentParts[0][1]).toMatchObject({ uri: "file:///tmp/small.jpg" });
+});
+
 test("if resizing fails the original photo is still uploaded", async () => {
   mockManipulate.mockRejectedValue(new Error("out of memory"));
   const res = await upload({ uri: "file:///cam/big.jpg", name: "big.jpg", width: 3024, height: 4032, mimeType: "image/jpeg", type: "image" });

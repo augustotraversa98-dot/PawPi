@@ -344,3 +344,72 @@ describe("EditMedicalProfileModal — stored spay/neuter date", () => {
     expect(open(stored)).toContain(shown);
   });
 });
+
+// Night run 2 (R2-E): Back / X on an edited profile asks before discarding; untouched closes at once.
+describe("EditMedicalProfileModal — discard guard", () => {
+  const { Alert } = require("react-native");
+  beforeEach(() => jest.spyOn(Alert, "alert").mockImplementation(() => {}));
+  afterEach(() => jest.restoreAllMocks());
+  const data = { pet: { breed: "Beagle", gender: "male" }, medicalProfile: { microchip_id: "985" } };
+  const closeBtn = (api) =>
+    api.UNSAFE_root.findAll(
+      (n) => typeof n.props.onPress === "function" && /close|cerrar/i.test(n.props.accessibilityLabel || ""),
+    )[0];
+
+  it("closes right away when nothing changed", () => {
+    const onClose = jest.fn();
+    const api = renderWithClient(<EditMedicalProfileModal visible petId={1} initialData={data} onClose={onClose} />);
+    closeBtn(api).props.onPress();
+    expect(onClose).toHaveBeenCalled();
+    expect(Alert.alert).not.toHaveBeenCalled();
+  });
+
+  it("asks before discarding an edit; Discard closes", () => {
+    const onClose = jest.fn();
+    const api = renderWithClient(<EditMedicalProfileModal visible petId={1} initialData={data} onClose={onClose} />);
+    fireEvent.changeText(api.getByDisplayValue("Beagle"), "Beagle mix — ñandú 🐾");
+    closeBtn(api).props.onPress();
+    expect(onClose).not.toHaveBeenCalled();
+    const buttons = Alert.alert.mock.calls[0][2];
+    expect(buttons.map((b) => b.style)).toEqual(["cancel", "destructive"]);
+    buttons[1].onPress();
+    expect(onClose).toHaveBeenCalled();
+  });
+});
+
+describe("EditMedicalProfileModal — typed text is trimmed (R5-1)", () => {
+  const originalFetch = global.fetch;
+  afterEach(() => {
+    global.fetch = originalFetch;
+    jest.restoreAllMocks();
+  });
+
+  it("accepts a pasted vet email with a trailing space and sends spaces-only fields empty", async () => {
+    global.fetch = jest.fn().mockResolvedValue({ ok: true, json: async () => ({ success: true }) });
+    const alertSpy = jest.spyOn(require("react-native").Alert, "alert").mockImplementation(() => {});
+    const api = renderWithClient(
+      <EditMedicalProfileModal visible petId={1} initialData={{ pet: { breed: "Beagle" } }} onClose={jest.fn()} />,
+    );
+    fireEvent.changeText(api.getByPlaceholderText("clinic@example.com"), " vet@clinica.com.ar ");
+    fireEvent.changeText(api.getByPlaceholderText("(555) 987-6543"), "   ");
+    fireEvent.changeText(api.getByPlaceholderText("editMedicalProfile.breedPlaceholder"), "  Caniche ");
+    fireEvent.press(api.getByText("editMedicalProfile.saveCta"));
+
+    await waitFor(() => expect(global.fetch).toHaveBeenCalled());
+    const body = JSON.parse(global.fetch.mock.calls[0][1].body);
+    expect(body.vetEmail).toBe("vet@clinica.com.ar");
+    expect(body.emergencyContactPhone).toBe("");
+    expect(body.breed).toBe("Caniche");
+    expect(alertSpy).not.toHaveBeenCalledWith("editMedicalProfile.validationTitle", expect.anything());
+  });
+
+  it("still refuses a mistyped vet email", async () => {
+    global.fetch = jest.fn();
+    const alertSpy = jest.spyOn(require("react-native").Alert, "alert").mockImplementation(() => {});
+    const api = renderWithClient(<EditMedicalProfileModal visible petId={1} initialData={{}} onClose={jest.fn()} />);
+    fireEvent.changeText(api.getByPlaceholderText("clinic@example.com"), "vet@clinica");
+    fireEvent.press(api.getByText("editMedicalProfile.saveCta"));
+    await waitFor(() => expect(alertSpy).toHaveBeenCalled());
+    expect(global.fetch).not.toHaveBeenCalled();
+  });
+});

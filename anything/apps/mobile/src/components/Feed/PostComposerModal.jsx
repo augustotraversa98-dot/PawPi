@@ -8,9 +8,10 @@ import {
   Platform,
   Alert,
   Keyboard,
-  Dimensions,
+  useWindowDimensions,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { usePageSheetTopInset } from "@/hooks/useSheetInsets";
 import { Camera, ChevronLeft, Video as VideoIcon, X } from "lucide-react-native";
 import { useTranslation } from "react-i18next";
 import * as ImagePicker from "expo-image-picker";
@@ -25,12 +26,7 @@ import {
 } from "@/constants/theme";
 import { PawMark, PressableScale } from "@/components/ui";
 import KeyboardAwareScrollView from "@/components/KeyboardAwareScrollView";
-
-const { width: SCREEN_W } = Dimensions.get("window");
-// Preview mirrors the feed frame: 4:5 portrait (height = 1.25 × width) so what you
-// crop is what the card will show. Width = screen minus the ScrollView's 20pt gutters.
-const PREVIEW_W = SCREEN_W - 40;
-const PREVIEW_H = Math.round((PREVIEW_W * 5) / 4);
+import { alertPermissionRefused } from "@/utils/permissionAlert";
 
 // Celebratory treatment for the daily "lucky" user. Shown above the capture
 // buttons ONLY when the server says they're eligible today. Pure presentation —
@@ -73,6 +69,9 @@ function LuckyDayBannerContent() {
   );
 }
 
+// Matches the caption limit of PATCH /api/posts/[id].
+export const MAX_CAPTION_LENGTH = 2000;
+
 export const PostComposerModal = memo(function PostComposerModal({
   visible,
   petName,
@@ -92,6 +91,14 @@ export const PostComposerModal = memo(function PostComposerModal({
 }) {
   const { t: i18nT } = useTranslation();
   const insets = useSafeAreaInsets();
+  // iOS pageSheets already start below the status bar; only Android (full-screen, edge-to-edge) needs it.
+  const sheetTop = usePageSheetTopInset();
+  // Preview mirrors the feed frame: 4:5 portrait (height = 1.25 × width) so what you
+  // crop is what the card will show. Width = screen minus the ScrollView's 20pt gutters.
+  // Live window width (not read once at load: on Android it can be stale, and it changes on rotate / split screen / foldables).
+  const { width: SCREEN_W } = useWindowDimensions();
+  const PREVIEW_W = SCREEN_W - 40;
+  const PREVIEW_H = Math.round((PREVIEW_W * 5) / 4);
   const [step, setStep] = useState("picker"); // "picker" | "compose"
   const [mediaUri, setMediaUri] = useState(null);
   const [mediaType, setMediaType] = useState("image"); // "image" | "video"
@@ -174,47 +181,79 @@ export const PostComposerModal = memo(function PostComposerModal({
     };
   }, [visible, allowVideo]);
 
+  // The camera can fail to open (no camera app, the activity was destroyed, storage full): say so instead of an
+  // unhandled rejection and a button that does nothing.
+  const launchCamera = useCallback(async (options) => {
+    try {
+      return await ImagePicker.launchCameraAsync(options);
+    } catch {
+      Alert.alert(i18nT("common.error"), i18nT("postComposer.cameraFailed"));
+      return null;
+    }
+  }, [i18nT]);
+
+  // Android Back / swipe-down on the preview step used to close the whole composer and drop the photo and caption
+  // without a word. With a photo picked, ask first (same pattern as the vet-record discard guard).
+  const requestClose = useCallback(() => {
+    if (step !== "compose" || !mediaUri) {
+      onClose();
+      return;
+    }
+    Alert.alert(i18nT("postComposer.discardTitle"), i18nT("postComposer.discardBody"), [
+      { text: i18nT("postComposer.keepEditing"), style: "cancel" },
+      { text: i18nT("postComposer.discardConfirm"), style: "destructive", onPress: onClose },
+    ]);
+  }, [step, mediaUri, onClose, i18nT]);
+
   const takePhoto = useCallback(async () => {
     const perm = await ImagePicker.requestCameraPermissionsAsync();
     if (!perm.granted) {
-      Alert.alert(
-        i18nT("postComposer.cameraDeniedTitle"),
-        i18nT("postComposer.cameraDeniedBody"),
-      );
+      // Once Android stops showing the system prompt, Settings is the only way back (QA night N-28).
+      alertPermissionRefused(perm, {
+        title: i18nT("postComposer.cameraDeniedTitle"),
+        body: i18nT("postComposer.cameraDeniedBody"),
+        cancelLabel: i18nT("common.cancel"),
+        settingsLabel: i18nT("common.openSettings"),
+      });
       return;
     }
-    const result = await ImagePicker.launchCameraAsync({
+    const result = await launchCamera({
       allowsEditing: true,
       aspect: [4, 5], // 4:5 portrait — matches the feed frame (PostCard)
       quality: 0.85,
     });
+    if (!result) return;
     if (!result.canceled) {
       setMediaUri(result.assets[0].uri);
       setMediaType("image");
       setStep("compose");
     }
-  }, []);
+  }, [launchCamera, i18nT]);
 
   const takeVideo = useCallback(async () => {
     const perm = await ImagePicker.requestCameraPermissionsAsync();
     if (!perm.granted) {
-      Alert.alert(
-        i18nT("postComposer.cameraDeniedTitle"),
-        i18nT("postComposer.cameraDeniedVideoBody"),
-      );
+      // Once Android stops showing the system prompt, Settings is the only way back (QA night N-28).
+      alertPermissionRefused(perm, {
+        title: i18nT("postComposer.cameraDeniedTitle"),
+        body: i18nT("postComposer.cameraDeniedVideoBody"),
+        cancelLabel: i18nT("common.cancel"),
+        settingsLabel: i18nT("common.openSettings"),
+      });
       return;
     }
-    const result = await ImagePicker.launchCameraAsync({
+    const result = await launchCamera({
       mediaTypes: ["videos"],
       videoMaxDuration: 15,
       quality: 0.85,
     });
+    if (!result) return;
     if (!result.canceled) {
       setMediaUri(result.assets[0].uri);
       setMediaType("video");
       setStep("compose");
     }
-  }, []);
+  }, [launchCamera, i18nT]);
 
   // Double-tap guard: a second tap before the sheet finishes closing must not post twice.
   const submittedRef = useRef(false);
@@ -233,7 +272,7 @@ export const PostComposerModal = memo(function PostComposerModal({
       visible={visible}
       animationType="slide"
       presentationStyle="pageSheet"
-      onRequestClose={onClose}
+      onRequestClose={requestClose}
     >
       {/* No KeyboardAvoidingView: it measures against the screen, not the pageSheet, so it
           under-pads by the sheet's top offset. KeyboardAwareScrollView below measures in
@@ -242,7 +281,7 @@ export const PostComposerModal = memo(function PostComposerModal({
         {/* Header */}
         <View
           style={{
-            paddingTop: insets.top + 6,
+            paddingTop: sheetTop + 6,
             paddingHorizontal: 20,
             paddingBottom: 14,
             backgroundColor: COLORS.card,
@@ -373,7 +412,7 @@ export const PostComposerModal = memo(function PostComposerModal({
             inPageSheet
             ref={scrollRef}
             testID="composer-scroll"
-            contentContainerStyle={{ padding: 20, paddingBottom: 40 }}
+            contentContainerStyle={{ padding: 20, paddingBottom: 40 + insets.bottom }}
             keyboardShouldPersistTaps="handled"
             showsVerticalScrollIndicator={false}
             onContentSizeChange={handleContentSizeChange}
@@ -438,6 +477,7 @@ export const PostComposerModal = memo(function PostComposerModal({
               {t.captionLabel}
             </Text>
             <TextInput
+              accessibilityLabel={t.captionPlaceholder}
               ref={captionRef}
               style={[
                 TYPE.body,
@@ -460,6 +500,8 @@ export const PostComposerModal = memo(function PostComposerModal({
               placeholder={t.captionPlaceholder}
               placeholderTextColor={COLORS.mutedBrown}
               multiline
+              // Same limit the server applies to a caption edit, so a long caption never fails after the upload.
+              maxLength={MAX_CAPTION_LENGTH}
               value={caption}
               onChangeText={setCaption}
             />

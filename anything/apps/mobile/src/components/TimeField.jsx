@@ -32,6 +32,10 @@ const C = {
  * `value` accepts canonical "HH:MM" plus legacy "HH:MM:SS". Displays per
  * 24-hour HH:MM, e.g. "20:00".
  * `onChange` ALWAYS receives canonical "HH:MM" (24h).
+ *
+ * Android: the native dialog ignores `locale` (it follows the phone's language) and, without
+ * `is24Hour`, the phone's 12/24h setting, so a field that shows "20:00" opened an AM/PM wheel.
+ * It gets is24Hour plus OK / Cancel in the app language and brand coral.
  */
 export default function TimeField({
   value,
@@ -77,6 +81,9 @@ export default function TimeField({
       <Pressable
         testID={testID}
         onPress={handleOpenToggle}
+        accessibilityRole="button"
+        accessibilityLabel={display || placeholder || t("leftoverUi.selectTime")}
+        accessibilityState={{ expanded: !!open }}
         style={[
           {
             backgroundColor: C.card,
@@ -95,6 +102,9 @@ export default function TimeField({
           style={[
             TYPE.body,
             {
+              // Long Spanish dates / large font scale wrap instead of pushing the icon off the field.
+              flexShrink: 1,
+              marginRight: SPACING.sm,
               color: display ? C.warmBrown : C.mutedBrown,
             },
             textStyle,
@@ -117,6 +127,9 @@ export default function TimeField({
           display="spinner"
           onChange={handleChange}
           themeVariant="light"
+          is24Hour
+          positiveButton={{ label: t("leftoverUi.pickerConfirm"), textColor: COLORS.coral }}
+          negativeButton={{ label: t("common.cancel"), textColor: COLORS.coral }}
         />
       )}
     </View>

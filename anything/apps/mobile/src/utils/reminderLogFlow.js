@@ -75,7 +75,9 @@ export function routeReminderLog(reminder, extra) {
       return {
         flow: LOG_FLOWS.MEDICAL_SAVE,
         status: savedToVetRecord || action === "completed" ? "completed" : "given",
-        notes: savedToVetRecord ? "Added to vet record" : null,
+        // No note: an English UI string stored as data showed up untranslated in Spanish
+        // history (Android pass C-07). savedToVetRecord drives the confirmation copy instead.
+        notes: null,
         savedToVetRecord,
       };
     }

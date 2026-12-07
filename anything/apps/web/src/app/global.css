@@ -62,10 +62,50 @@
 .pp-header-cta {
   display: none;
 }
-@media (min-width: 360px) {
+/* Business login label: short on phones, long from 560px (BusinessLoginButton). */
+.pp-biz-long {
+  display: none;
+}
+@media (min-width: 560px) {
+  .pp-biz-long {
+    display: inline;
+  }
+  .pp-biz-short {
+    display: none;
+  }
+}
+/* From 480px: below that the header holds the lockup, the business login and the ES/EN toggle, and the
+   download stays one scroll away in the hero badge. */
+@media (min-width: 480px) {
   .pp-header-cta {
     display: inline-flex;
   }
+}
+
+/* Site menu (SiteMenu): below 480px the ES/EN toggle moves from the header into the menu panel, and below 560px
+   the menu button shows only its icon, so the header fits the lockup, business login and menu at 360px. */
+.pp-header-lang {
+  display: none;
+}
+.pp-menu-label {
+  display: none;
+}
+@media (min-width: 480px) {
+  .pp-header-lang {
+    display: inline-flex;
+  }
+  .pp-menu-lang {
+    display: none;
+  }
+}
+@media (min-width: 560px) {
+  .pp-menu-label {
+    display: inline;
+  }
+}
+.pp-menu-link:hover {
+  text-decoration: underline;
+  text-underline-offset: 2px;
 }
 
 @layer base {

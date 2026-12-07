@@ -1,6 +1,7 @@
 import { langFromSearch } from "@/lib/legal/lang";
 import { APP_STORE_ID, SITE_URL, appStoreUrl } from "@/lib/brand/tokens";
 import { HOME_COPY } from "@/lib/home/copy";
+import { landingByPath } from "@/lib/landings/pages";
 import { DEFAULT_VISITOR_LANG, htmlLang, isVisitorLangPath, langParam } from "@/lib/publicPet/lang";
 
 // <head> data for the public pages that must be in the SERVER-rendered HTML: link-preview crawlers and
@@ -8,12 +9,12 @@ import { DEFAULT_VISITOR_LANG, htmlLang, isVisitorLangPath, langParam } from "@/
 // renders it from root.tsx. Title/description/canonical/hreflang stay client-managed (useDocumentHead),
 // so each tag has exactly one owner.
 
-// The public marketing/legal pages.
+// The public marketing/legal pages, plus every use-case landing page (lib/landings/pages.js).
 const PUBLIC_PATHS = ["/", "/privacy", "/terms", "/eula", "/support"];
 
 export function isPublicPath(pathname) {
   const path = String(pathname || "").replace(/(.)\/+$/, "$1");
-  return PUBLIC_PATHS.includes(path);
+  return PUBLIC_PATHS.includes(path) || landingByPath(path) != null;
 }
 
 // Pages under /p/ (pet tag, vet card) open for anyone holding the private link and show one pet's data,

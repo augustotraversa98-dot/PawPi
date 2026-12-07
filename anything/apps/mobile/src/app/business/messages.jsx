@@ -11,25 +11,27 @@ import BusinessHeader from "@/components/Business/BusinessHeader";
 import { useActiveProvider } from "@/hooks/useActiveProvider";
 import { useProviderThreads } from "@/hooks/useProviders";
 import { useMyProfileId } from "@/hooks/useUserProfile";
+import { formatLocalDate } from "@/utils/localeDateTime";
+import { localCalendarDaysAgo } from "@/utils/relativeTime";
 
 // Business mode v2 → Messages tab. The active provider's conversation inbox (its message threads),
 // reusing the existing messaging infra from the PROVIDER perspective (useProviderThreads →
 // /api/threads?side=provider). The other party on each row is the CUSTOMER (owner). Tapping a
 // thread opens the SHARED provider-chat screen with the staff member's own id (meUserId) so their
 // replies right-align, and the customer name as the header title.
-function formatTime(ts) {
+function formatTime(ts, t) {
   if (!ts) return "";
   const then = new Date(ts);
   const now = new Date();
   const diffMins = Math.floor((now - then) / 60000);
   const diffHours = Math.floor((now - then) / 3600000);
-  const diffDays = Math.floor((now - then) / 86400000);
-  if (diffMins < 1) return "now";
+  const diffDays = localCalendarDaysAgo(then, now); // calendar days past the first 24 h
+  if (diffMins < 1) return t("notifications.justNow");
   if (diffMins < 60) return `${diffMins}m`;
   if (diffHours < 24) return `${diffHours}h`;
   if (diffDays === 1) return "1d";
   if (diffDays < 7) return `${diffDays}d`;
-  return then.toLocaleDateString();
+  return formatLocalDate(then, { day: "numeric", month: "numeric", year: "numeric" });
 }
 
 export default function BusinessMessages() {
@@ -153,7 +155,7 @@ export default function BusinessMessages() {
                         {thread.owner_name || t("business.messages.customer")}
                       </Text>
                       <Text style={[TYPE.caption, { letterSpacing: 0, fontWeight: "500", color: COLORS.mutedBrown }]}>
-                        {formatTime(thread.last_message_at)}
+                        {formatTime(thread.last_message_at, t)}
                       </Text>
                     </View>
                     <View

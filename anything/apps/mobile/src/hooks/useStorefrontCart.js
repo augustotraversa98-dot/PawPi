@@ -1,8 +1,9 @@
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { friendlyErrorMessage } from "@/utils/appAlert";
-import { Alert, Linking } from "react-native";
+import { Alert } from "react-native";
 import { useTranslation } from "react-i18next";
 import { useShopProducts, useShopCheckout } from "@/hooks/useProviders";
+import { openUrlOrAlert } from "@/utils/openExternalUrl";
 
 // Cart + checkout logic for a store's storefront (PR-3a behavior-preserving extraction), moved
 // VERBATIM out of StorefrontCatalog so BOTH the modal and (PR-3b) the inline browse surface can
@@ -18,7 +19,12 @@ import { useShopProducts, useShopCheckout } from "@/hooks/useProviders";
 // else changed.
 export function useStorefrontCart(shop, petId, { onComplete } = {}) {
   const { t } = useTranslation();
-  const { data: products, isLoading } = useShopProducts(shop?.id);
+  const {
+    data: products,
+    isLoading,
+    isError: productsError,
+    refetch: refetchProducts,
+  } = useShopProducts(shop?.id);
   const checkout = useShopCheckout();
 
   const [cart, setCart] = useState({}); // productId -> qty
@@ -26,6 +32,9 @@ export function useStorefrontCart(shop, petId, { onComplete } = {}) {
   const [fulfillment, setFulfillment] = useState("pickup");
   const [address, setAddress] = useState(null); // { lat, lng, address }
   const [favorites, setFavorites] = useState(() => new Set());
+  // One checkout at a time: two taps on Pay in the same frame (before isPending re-renders the
+  // button disabled) would otherwise create two MercadoPago orders.
+  const paying = useRef(false);
 
   const canPay =
     fulfillment === "pickup" ||
@@ -65,6 +74,7 @@ export function useStorefrontCart(shop, petId, { onComplete } = {}) {
     });
 
   const doCheckout = async () => {
+    if (paying.current || checkout.isPending) return;
     if (!petId) {
       Alert.alert(t("storefront.addPetTitle"), t("storefront.addPetBody"));
       return;
@@ -72,6 +82,7 @@ export function useStorefrontCart(shop, petId, { onComplete } = {}) {
     if (cartLines.length === 0) return;
     // Delivery requires an address (the server re-validates); guard here too.
     if (fulfillment === "delivery" && !address?.address?.trim()) return;
+    paying.current = true;
     try {
       // P4b: fulfillment_type + shipping_address are ADDITIVE on the SAME payload — the
       // rail (mercadopago) and every existing field are unchanged. A pickup order sends
@@ -98,7 +109,7 @@ export function useStorefrontCart(shop, petId, { onComplete } = {}) {
       if (payUrl) {
         // Send the buyer to MercadoPago. The order stays PENDING until the payment
         // webhook confirms it — so we must NOT tell them it's "placed"/on its way yet.
-        Linking.openURL(payUrl).catch(() => {});
+        openUrlOrAlert(payUrl);
         Alert.alert(t("appAlerts.completePaymentTitle"), t("appAlerts.completePaymentBody"));
         reset();
         setShowCheckout(false);
@@ -113,12 +124,17 @@ export function useStorefrontCart(shop, petId, { onComplete } = {}) {
         t("storefront.checkoutFailedTitle"),
         friendlyErrorMessage(e, "storefront.checkoutFailedBody"),
       );
+    } finally {
+      paying.current = false;
     }
   };
 
   return {
     products,
     isLoading,
+    // A failed catalog read must not read as "no products" (R4-4-06); pull/Retry refetch it.
+    productsError: !!productsError && !products,
+    refetchProducts,
     cart,
     cartLines,
     total,

@@ -23,6 +23,7 @@ import {
   CalendarClock,
   Pill,
   Shield,
+  Globe,
 } from "lucide-react";
 import useUser from "@/utils/useUser";
 import { getProviderQueryClient } from "../lib/queryClient";
@@ -338,12 +339,14 @@ function Sidebar({ active, providers, activeProviderId, onSelect, capabilities }
 
   return (
     <aside className="flex w-64 flex-shrink-0 flex-col border-r border-[#FFD9B3] bg-white">
-      {/* The brand is the way back to the public site: a signed-in business must always be able to reach it. */}
+      {/* The brand also leads back to the public site (people click logos), but it carries no label, so it is a
+          mouse-only duplicate: the labelled "PawPi website" link below is the one that is seen and read. */}
       <Link
         to="/"
-        aria-label={t.publicSite}
+        aria-hidden="true"
+        tabIndex={-1}
         title={t.publicSite}
-        className="flex items-center gap-2 px-5 py-5 hover:bg-[#FFFBF6]"
+        className="flex items-center gap-2 px-5 pb-2 pt-5 hover:bg-[#FFFBF6]"
       >
         <div
           className="flex h-9 w-9 items-center justify-center rounded-xl"
@@ -353,6 +356,17 @@ function Sidebar({ active, providers, activeProviderId, onSelect, capabilities }
         </div>
         <span className="text-lg font-bold text-[#3B241B]">{t.brand}</span>
       </Link>
+
+      {/* A signed-in business must always be able to reach the public site, with a link it can see. */}
+      <div className="px-5 pb-3">
+        <Link
+          to="/"
+          className="inline-flex items-center gap-1.5 text-sm font-semibold text-[#7A6254] underline underline-offset-2 hover:text-[#3B241B]"
+        >
+          <Globe className="h-4 w-4" aria-hidden="true" />
+          {t.publicSite}
+        </Link>
+      </div>
 
       <div className="px-5 pb-4">
         <PanelLanguageSwitch />

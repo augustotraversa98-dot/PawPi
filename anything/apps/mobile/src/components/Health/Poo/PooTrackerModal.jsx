@@ -18,12 +18,17 @@ import {
   Image as ImageIcon,
   AlertCircle,
 } from "lucide-react-native";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { usePageSheetTopInset } from "@/hooks/useSheetInsets";
 import * as ImagePicker from "expo-image-picker";
 import { useLogPoo } from "@/hooks/useHealthTracking";
 import { useUpload } from "@/utils/useUpload";
 import { useCurrentPet } from "@/hooks/usePetProfile";
 import { useTranslation } from "react-i18next";
+import { trackerOptionLabel } from "@/utils/trackerOptionLabel";
+import useCloseTimer from "@/hooks/useCloseTimer";
+import useFormBaseline from "@/hooks/useFormBaseline";
+import useDiscardGuard from "@/hooks/useDiscardGuard";
+import { alertPermissionRefused as alertPermissionDenied } from "@/utils/permissionAlert";
 
 const C = {
   cream: COLORS.cream,
@@ -39,7 +44,9 @@ const C = {
 
 export default function PooTrackerModal({ visible, onClose }) {
   const { t } = useTranslation();
-  const insets = useSafeAreaInsets();
+  const closeTimer = useCloseTimer(visible);
+  // iOS pageSheets already start below the status bar; only Android (full-screen, edge-to-edge) needs it.
+  const sheetTop = usePageSheetTopInset();
   const logPooMutation = useLogPoo();
   const [upload, { loading: uploading }] = useUpload();
   const { data: currentPet } = useCurrentPet();
@@ -100,7 +107,7 @@ export default function PooTrackerModal({ visible, onClose }) {
       });
 
       setShowConfirmation(true);
-      setTimeout(() => {
+      closeTimer.schedule(() => {
         resetForm();
         onClose();
       }, 1500);
@@ -153,7 +160,7 @@ export default function PooTrackerModal({ visible, onClose }) {
         setShowWarning(true);
       } else {
         setShowConfirmation(true);
-        setTimeout(() => {
+        closeTimer.schedule(() => {
           resetForm();
           onClose();
         }, 1500);
@@ -166,7 +173,7 @@ export default function PooTrackerModal({ visible, onClose }) {
   const handleWarningAcknowledge = () => {
     setShowConfirmation(true);
     setShowWarning(false);
-    setTimeout(() => {
+    closeTimer.schedule(() => {
       resetForm();
       onClose();
     }, 1500);
@@ -175,7 +182,7 @@ export default function PooTrackerModal({ visible, onClose }) {
   const handleTakePhoto = withFriendlyError(async () => {
     const permission = await ImagePicker.requestCameraPermissionsAsync();
     if (!permission.granted) {
-      alert(t("trackers.poo.cameraPermRequired"));
+      alertPermissionDenied(permission, { title: t("health.photoCheck.cameraPermissionTitle"), body: t("trackers.poo.cameraPermRequired"), cancelLabel: t("common.cancel"), settingsLabel: t("health.photoCheck.openSettings") });
       return;
     }
 
@@ -192,12 +199,12 @@ export default function PooTrackerModal({ visible, onClose }) {
   const handleChoosePhoto = withFriendlyError(async () => {
     const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
     if (!permission.granted) {
-      alert(t("trackers.poo.libraryPermRequired"));
+      alertPermissionDenied(permission, { title: t("health.photoCheck.libraryPermissionTitle"), body: t("trackers.poo.libraryPermRequired"), cancelLabel: t("common.cancel"), settingsLabel: t("health.photoCheck.openSettings") });
       return;
     }
 
     const result = await ImagePicker.launchImageLibraryAsync({
-      mediaTypes: ImagePicker.MediaTypeOptions.Images,
+      mediaTypes: ["images"],
       allowsEditing: true,
       quality: 0.8,
     });
@@ -207,23 +214,35 @@ export default function PooTrackerModal({ visible, onClose }) {
     }
   });
 
+  const isBusy = logPooMutation.isPending || uploading;
   const handleClose = () => {
+    closeTimer.clear();
     resetForm();
     onClose();
   };
+  // Android Back / X with typed details asks before throwing them away (R2-C-16); after the save
+  // ("Saved!" / the warning) there is nothing to lose.
+  const fieldsDirty = useFormBaseline(
+    { amount, shape, color, blood, mucus, effort, accident, photoUrl, localPhotoUri, notes },
+    { visible },
+  );
+  const requestClose = useDiscardGuard({
+    isDirty: () => !showConfirmation && !showWarning && fieldsDirty(),
+    onClose: handleClose,
+    busy: isBusy,
+  });
 
-  const isBusy = logPooMutation.isPending || uploading;
 
   return (
     <Modal
       visible={visible}
       animationType="slide"
       presentationStyle="pageSheet"
-      onRequestClose={handleClose}
+      onRequestClose={requestClose}
     >
       <View style={{ flex: 1 }}>
         <View
-          style={{ flex: 1, backgroundColor: C.cream, paddingTop: insets.top }}
+          style={{ flex: 1, backgroundColor: C.cream, paddingTop: sheetTop }}
         >
           {/* Header */}
           <View
@@ -243,7 +262,7 @@ export default function PooTrackerModal({ visible, onClose }) {
               {t("trackers.poo.title")}
             </Text>
             <TouchableOpacity accessibilityLabel={t("common.close")} accessibilityRole="button" hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
-              onPress={handleClose}
+              onPress={requestClose}
               style={{
                 width: 32,
                 height: 32,
@@ -351,6 +370,7 @@ export default function PooTrackerModal({ visible, onClose }) {
                 </View>
 
                 <TouchableOpacity
+                  accessibilityRole="button"
                   onPress={handleWarningAcknowledge}
                   style={{
                     backgroundColor: C.coral,
@@ -397,6 +417,7 @@ export default function PooTrackerModal({ visible, onClose }) {
                 </Text>
 
                 <TouchableOpacity
+                  accessibilityRole="button"
                   onPress={handleQuickLog}
                   disabled={isBusy}
                   style={{
@@ -440,6 +461,7 @@ export default function PooTrackerModal({ visible, onClose }) {
                 </TouchableOpacity>
 
                 <TouchableOpacity
+                  accessibilityRole="button"
                   onPress={() => setStep("detailedForm")}
                   style={{
                     backgroundColor: C.card,
@@ -502,6 +524,7 @@ export default function PooTrackerModal({ visible, onClose }) {
                   <View style={{ flexDirection: "row", gap: 8 }}>
                     {["small", "medium", "large"].map((size) => (
                       <TouchableOpacity
+                        accessibilityRole="button"
                         key={size}
                         onPress={() => setAmount(size)}
                         style={{
@@ -522,7 +545,7 @@ export default function PooTrackerModal({ visible, onClose }) {
                             textTransform: "capitalize",
                           }}
                         >
-                          {size}
+                          {t(`trackers.poo.size.${size}`)}
                         </Text>
                       </TouchableOpacity>
                     ))}
@@ -546,6 +569,7 @@ export default function PooTrackerModal({ visible, onClose }) {
                   >
                     {["hard", "normal", "soft", "liquid"].map((s) => (
                       <TouchableOpacity
+                        accessibilityRole="button"
                         key={s}
                         onPress={() => setShape(s)}
                         style={{
@@ -562,10 +586,9 @@ export default function PooTrackerModal({ visible, onClose }) {
                             fontSize: 13,
                             fontWeight: shape === s ? "700" : "600",
                             color: shape === s ? "#FFF" : C.warmBrown,
-                            textTransform: "capitalize",
                           }}
                         >
-                          {s}
+                          {trackerOptionLabel(t, "poo.consistencyOptions", s)}
                         </Text>
                       </TouchableOpacity>
                     ))}
@@ -590,6 +613,7 @@ export default function PooTrackerModal({ visible, onClose }) {
                     {["brown", "yellow", "green", "black", "red", "other"].map(
                       (c) => (
                         <TouchableOpacity
+                          accessibilityRole="button"
                           key={c}
                           onPress={() => setColor(c)}
                           style={{
@@ -606,10 +630,9 @@ export default function PooTrackerModal({ visible, onClose }) {
                               fontSize: 13,
                               fontWeight: color === c ? "700" : "600",
                               color: color === c ? "#FFF" : C.warmBrown,
-                              textTransform: "capitalize",
                             }}
                           >
-                            {c}
+                            {trackerOptionLabel(t, "poo.colorOptions", c)}
                           </Text>
                         </TouchableOpacity>
                       ),
@@ -631,6 +654,7 @@ export default function PooTrackerModal({ visible, onClose }) {
                   </Text>
                   <View style={{ flexDirection: "row", gap: 8 }}>
                     <TouchableOpacity
+                      accessibilityRole="button"
                       onPress={() => setBlood(false)}
                       style={{
                         flex: 1,
@@ -653,6 +677,7 @@ export default function PooTrackerModal({ visible, onClose }) {
                       </Text>
                     </TouchableOpacity>
                     <TouchableOpacity
+                      accessibilityRole="button"
                       onPress={() => setBlood(true)}
                       style={{
                         flex: 1,
@@ -691,6 +716,7 @@ export default function PooTrackerModal({ visible, onClose }) {
                   </Text>
                   <View style={{ flexDirection: "row", gap: 8 }}>
                     <TouchableOpacity
+                      accessibilityRole="button"
                       onPress={() => setMucus(false)}
                       style={{
                         flex: 1,
@@ -713,6 +739,7 @@ export default function PooTrackerModal({ visible, onClose }) {
                       </Text>
                     </TouchableOpacity>
                     <TouchableOpacity
+                      accessibilityRole="button"
                       onPress={() => setMucus(true)}
                       style={{
                         flex: 1,
@@ -752,6 +779,7 @@ export default function PooTrackerModal({ visible, onClose }) {
                   <View style={{ flexDirection: "row", gap: 8 }}>
                     {["none", "mild", "strong"].map((e) => (
                       <TouchableOpacity
+                        accessibilityRole="button"
                         key={e}
                         onPress={() => setEffort(e)}
                         style={{
@@ -769,10 +797,9 @@ export default function PooTrackerModal({ visible, onClose }) {
                             fontSize: 13,
                             fontWeight: effort === e ? "700" : "600",
                             color: effort === e ? "#FFF" : C.warmBrown,
-                            textTransform: "capitalize",
                           }}
                         >
-                          {e}
+                          {trackerOptionLabel(t, "poo.effortOptions", e)}
                         </Text>
                       </TouchableOpacity>
                     ))}
@@ -793,6 +820,7 @@ export default function PooTrackerModal({ visible, onClose }) {
                   </Text>
                   <View style={{ flexDirection: "row", gap: 8 }}>
                     <TouchableOpacity
+                      accessibilityRole="button"
                       onPress={() => setAccident(false)}
                       style={{
                         flex: 1,
@@ -815,6 +843,7 @@ export default function PooTrackerModal({ visible, onClose }) {
                       </Text>
                     </TouchableOpacity>
                     <TouchableOpacity
+                      accessibilityRole="button"
                       onPress={() => setAccident(true)}
                       style={{
                         flex: 1,
@@ -893,6 +922,7 @@ export default function PooTrackerModal({ visible, onClose }) {
                   ) : (
                     <View style={{ flexDirection: "row", gap: 10 }}>
                       <TouchableOpacity
+                        accessibilityRole="button"
                         onPress={handleTakePhoto}
                         style={{
                           flex: 1,
@@ -917,6 +947,7 @@ export default function PooTrackerModal({ visible, onClose }) {
                         </Text>
                       </TouchableOpacity>
                       <TouchableOpacity
+                        accessibilityRole="button"
                         onPress={handleChoosePhoto}
                         style={{
                           flex: 1,
@@ -957,6 +988,7 @@ export default function PooTrackerModal({ visible, onClose }) {
                     {t("trackers.poo.notesLabel")}
                   </Text>
                   <TextInput
+                    accessibilityLabel={t("trackers.poo.notesLabel")}
                     value={notes}
                     onChangeText={setNotes}
                     placeholder={t("trackers.anythingDifferentPlaceholder")}
@@ -979,6 +1011,7 @@ export default function PooTrackerModal({ visible, onClose }) {
 
                 {/* Submit */}
                 <TouchableOpacity
+                  accessibilityRole="button"
                   onPress={handleDetailedSubmit}
                   disabled={isBusy}
                   style={{
@@ -1006,6 +1039,7 @@ export default function PooTrackerModal({ visible, onClose }) {
                 </TouchableOpacity>
 
                 <TouchableOpacity
+                  accessibilityRole="button"
                   onPress={() => setStep("quickChoice")}
                   style={{ alignItems: "center", paddingVertical: 8 }}
                 >

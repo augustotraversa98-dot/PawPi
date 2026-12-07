@@ -54,7 +54,7 @@ export default function WriteReviewModal({
           onClose();
         },
         onError: (error) => {
-          Alert.alert(t("writeReview.errorTitle"), friendlyErrorMessage(error, "common.retry"));
+          Alert.alert(t("writeReview.errorTitle"), friendlyErrorMessage(error, "common.pleaseTryAgain"));
         },
       },
     );
@@ -66,11 +66,14 @@ export default function WriteReviewModal({
     <KeyboardSafeSheet
       visible={visible}
       onRequestClose={onClose}
+      // Android Back / the X ask before throwing away a typed review (F-17); ignored mid-submit.
+      isDirty={rating > 0 || body.trim().length > 0}
+      busy={submitting}
       variant="sheet"
       fit
       backgroundColor={COLORS.cream}
       contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: 12 }}
-      header={(
+      header={({ requestClose }) => (
         <View style={{ paddingHorizontal: 20 }}>
           <View
             style={{
@@ -84,7 +87,8 @@ export default function WriteReviewModal({
               {t("writeReview.title")}
             </Text>
             <TouchableOpacity accessibilityLabel={t("common.close")} accessibilityRole="button" hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
-              onPress={onClose}
+              testID="write-review-close"
+              onPress={requestClose}
               disabled={submitting}
               style={{
                 width: 34,
@@ -103,6 +107,7 @@ export default function WriteReviewModal({
       footer={(
         <View style={{ paddingHorizontal: 20 }}>
           <TouchableOpacity
+            accessibilityRole="button"
             onPress={handleSubmit}
             disabled={submitting}
             style={{
@@ -128,7 +133,7 @@ export default function WriteReviewModal({
     >
       {providerName ? (
         <Text
-          style={{ fontSize: 14, color: COLORS.mutedBrown, marginBottom: 16 }}
+          style={{ flexShrink: 1, fontSize: 14, color: COLORS.mutedBrown, marginBottom: 16 }}
         >
           {t("writeReview.prompt", { provider: providerName })}
         </Text>
@@ -149,6 +154,8 @@ export default function WriteReviewModal({
             onPress={() => setRating(n)}
             disabled={submitting}
             accessibilityLabel={t("writeReview.rateStars", { count: n })}
+            accessibilityRole="button"
+            accessibilityState={{ selected: n === rating }}
           >
             <Star
               size={36}
@@ -160,6 +167,7 @@ export default function WriteReviewModal({
       </View>
 
       <TextInput
+        accessibilityLabel={t("writeReview.bodyPlaceholder")}
         value={body}
         onChangeText={setBody}
         placeholder={t("writeReview.bodyPlaceholder")}

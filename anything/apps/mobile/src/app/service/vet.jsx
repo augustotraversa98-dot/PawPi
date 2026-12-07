@@ -9,6 +9,7 @@ import {
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useRouter } from "expo-router";
+import { goBackOr } from "@/utils/navigationBack";
 import { useTranslation } from "react-i18next";
 import {
   ArrowLeft,
@@ -67,7 +68,7 @@ export default function VetScreen() {
         }}
       >
         <PressableScale accessibilityLabel={t("common.back")} accessibilityRole="button" hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
-          onPress={() => router.back()}
+          onPress={() => goBackOr(router, "/(tabs)/services")}
           style={{ marginRight: SPACING.md + 2 }}
         >
           <ArrowLeft size={22} color={COLORS.warmBrown} />
@@ -82,6 +83,7 @@ export default function VetScreen() {
         </View>
         {/* Owner ↔ provider Messages inbox (ticket 2.5). */}
         <PressableScale
+          accessibilityRole="button"
           onPress={() => router.push("/provider-messages")}
           accessibilityLabel={t("servicesUi.vet.messages")}
           style={{
@@ -162,7 +164,7 @@ export default function VetScreen() {
 function ProviderCard({ provider, onPress }) {
   const { t } = useTranslation();
   return (
-    <PressableScale onPress={onPress} style={{ marginBottom: SPACING.md + 2 }}>
+    <PressableScale accessibilityRole="button" onPress={onPress} style={{ marginBottom: SPACING.md + 2 }}>
       <Card
         level="sm"
         borderColor={COLORS.peach}
@@ -212,7 +214,7 @@ function ProviderCard({ provider, onPress }) {
               <Text
                 style={[
                   TYPE.footnote,
-                  { fontWeight: "700", color: COLORS.coral },
+                  { flexShrink: 1, fontWeight: "700", color: COLORS.coral },
                 ]}
               >
                 {providerTypeLabel(t, provider.provider_type)}

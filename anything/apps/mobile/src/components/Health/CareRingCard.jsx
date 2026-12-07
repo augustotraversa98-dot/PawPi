@@ -135,7 +135,15 @@ export function CareRingCard({ petId, petName, onPressSegment }) {
       <Text style={styles.title}>{name ? t("health.careRing.title", { name }) : t("health.careRing.titleGeneric")}</Text>
 
       <View style={styles.ringRow}>
-        <CareRing state={s} size={116} onPressSegment={handleSegment} />
+        <CareRing
+          state={s}
+          size={116}
+          onPressSegment={handleSegment}
+          accessibilityLabel={t(name ? "health.careRing.a11y" : "health.careRing.a11yGeneric", {
+            name,
+            done: [s.walk_done, s.moment_done, s.care_done].filter(Boolean).length,
+          })}
+        />
         <View style={styles.side}>
           <Text style={styles.status}>{statusText}</Text>
           <Text style={styles.progress}>{t("health.careRing.progress", { done: [s.walk_done, s.moment_done, s.care_done].filter(Boolean).length })}</Text>
@@ -165,6 +173,7 @@ export function CareRingCard({ petId, petName, onPressSegment }) {
               onPress={() => handleSegment(seg)}
               accessibilityRole="button"
               accessibilityLabel={t(`health.careRing.${SEG_HINT_KEY[seg]}`)}
+              accessibilityState={{ checked: done }}
               style={[styles.pill, done && styles.pillDone]}
             >
               <Text style={[styles.pillText, done && styles.pillTextDone]}>
@@ -231,6 +240,7 @@ export function CareRingCard({ petId, petName, onPressSegment }) {
         ) : (
           <>
             <Pressable
+              style={styles.restItem}
               onPress={toggleRestDay}
               accessibilityRole="switch"
               accessibilityState={{ checked: s.rest_day }}
@@ -239,10 +249,20 @@ export function CareRingCard({ petId, petName, onPressSegment }) {
                 {s.rest_day ? t("health.careRing.endRest") : t("health.careRing.restToday")}
               </Text>
             </Pressable>
-            <Text style={styles.dot}>·</Text>
-            <Pressable onPress={() => setShowPause((v) => !v)} accessibilityRole="button">
-              <Text style={styles.restLink}>{t("health.careRing.pause")}</Text>
-            </Pressable>
+            {/* The "·" travels with the second link, so a wrapped row never ends on a dangling dot. */}
+            <View style={styles.restItem}>
+              <Text style={styles.dot} accessibilityElementsHidden importantForAccessibility="no">
+                ·
+              </Text>
+              <Pressable
+                style={styles.restItem}
+                onPress={() => setShowPause((v) => !v)}
+                accessibilityRole="button"
+                accessibilityState={{ expanded: !!showPause }}
+              >
+                <Text style={styles.restLink}>{t("health.careRing.pause")}</Text>
+              </Pressable>
+            </View>
           </>
         )}
       </View>
@@ -301,8 +321,10 @@ const styles = StyleSheet.create({
   },
   loggedText: { fontSize: 14, fontWeight: "800", color: COLORS.sageDark },
   undoText: { fontSize: 14, fontWeight: "700", color: COLORS.coral },
-  restRow: { flexDirection: "row", alignItems: "center", marginTop: 14 },
-  restLink: { fontSize: 13, fontWeight: "600", color: COLORS.coral },
+  // Wraps inside the card (never overflows) on narrow screens, long ES copy and large text. iOS + Android.
+  restRow: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", rowGap: 6, marginTop: 14 },
+  restItem: { flexDirection: "row", alignItems: "center", flexShrink: 1, maxWidth: "100%" },
+  restLink: { flexShrink: 1, fontSize: 13, fontWeight: "600", color: COLORS.coral },
   dot: { marginHorizontal: 8, color: COLORS.mutedBrown },
   pauseBox: { marginTop: 10 },
   pauseHint: { fontSize: 13, color: COLORS.mutedBrown, marginBottom: 8, lineHeight: 18 },

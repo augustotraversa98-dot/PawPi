@@ -3,6 +3,8 @@ import { COLORS } from "@/constants/theme";
 import { View, Text, ScrollView, TouchableOpacity, ActivityIndicator } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useRouter } from "expo-router";
+import { goBackOr } from "@/utils/navigationBack";
+import { ErrorState } from "@/components/ui";
 import { ArrowLeft } from "lucide-react-native";
 import { useCurrentPet } from "@/hooks/usePetProfile";
 import { usePetHistory } from "@/hooks/useMemories";
@@ -28,7 +30,9 @@ export default function WrappedScreen() {
   const { data: currentPet } = useCurrentPet();
   const petName = currentPet?.name;
 
-  const { data: history, isLoading } = usePetHistory(currentPet?.id);
+  const { data: history, isLoading, isError, refetch } = usePetHistory(currentPet?.id);
+  // A failed load is not "not enough moments yet": show the error + Retry instead of the growing message.
+  const failed = isError && !history;
   const today = getLocalPostDateString();
   const wrapped = buildWrapped(currentPet, {
     postDates: (history || []).map((p) => p.post_date),
@@ -39,10 +43,10 @@ export default function WrappedScreen() {
   return (
     <View style={{ flex: 1, backgroundColor: C.cream, paddingTop: insets.top }}>
       <View style={styles.header}>
-        <TouchableOpacity testID="wrapped-back" accessibilityLabel={t("common.back")} accessibilityRole="button" onPress={() => router.back()} style={{ marginRight: 12 }}>
+        <TouchableOpacity testID="wrapped-back" accessibilityLabel={t("common.back")} accessibilityRole="button" hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }} onPress={() => goBackOr(router, "/memories")} style={{ marginRight: 12 }}>
           <ArrowLeft size={22} color={C.warmBrown} />
         </TouchableOpacity>
-        <Text style={{ fontSize: 20, fontWeight: "800", color: C.warmBrown }}>
+        <Text numberOfLines={1} style={{ fontSize: 20, fontWeight: "800", color: C.warmBrown, flexShrink: 1 }}>
           {petName
             ? t("screensUi.wrapped.titleWithPet", { name: petName })
             : t("screensUi.wrapped.title")}
@@ -52,7 +56,9 @@ export default function WrappedScreen() {
       <ScrollView style={{ flex: 1 }} contentContainerStyle={{ padding: 20, paddingBottom: insets.bottom + 40 }}>
         {isLoading && <ActivityIndicator color={C.coral} />}
 
-        {!isLoading && !wrapped.hasEnough && (
+        {!isLoading && failed ? <ErrorState testID="wrapped-error" onRetry={() => refetch()} /> : null}
+
+        {!isLoading && !failed && !wrapped.hasEnough && (
           <View testID="wrapped-empty" style={{ alignItems: "center", padding: 30 }}>
             <Text style={{ fontSize: 44 }}>🌱</Text>
             <Text style={{ fontSize: 17, fontWeight: "800", color: C.warmBrown, marginTop: 14, textAlign: "center" }}>
@@ -64,7 +70,7 @@ export default function WrappedScreen() {
           </View>
         )}
 
-        {!isLoading && wrapped.hasEnough &&
+        {!isLoading && !failed && wrapped.hasEnough &&
           slides.map((s) => (
             <View key={s.key} testID={`slide-${s.key}`} style={styles.slide}>
               <Text style={{ fontSize: 52, marginBottom: 10 }}>{s.emoji}</Text>

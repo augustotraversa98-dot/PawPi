@@ -3,17 +3,20 @@
     "name": "PawPi",
     "slug": "pawpi",
     "scheme": "pawpi",
-    "version": "1.0.6",
+    "version": "1.0.7",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
     "userInterfaceStyle": "automatic",
+    "primaryColor": "#FF6F61",
     "newArchEnabled": true,
     "updates": {
       "enabled": true,
       "url": "https://u.expo.dev/e1ab38b2-5f41-4d15-bc18-64c8b0717a3d",
       "fallbackToCacheTimeout": 0
     },
-    "runtimeVersion": "1.0.0",
+    "runtimeVersion": {
+      "policy": "appVersion"
+    },
     "locales": {
       "en": "./locales/en.json",
       "es": "./locales/es.json"

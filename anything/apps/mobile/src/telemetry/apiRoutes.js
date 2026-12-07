@@ -309,6 +309,7 @@ export const API_ROUTE_TEMPLATES = [
   '/api/upload',
   '/api/user-profile',
   '/api/user-profile/locale',
+  '/api/user-profile/onboarding-focus',
   '/api/vet-appointments',
   '/api/vet-record/allergies',
   '/api/vet-record/conditions',

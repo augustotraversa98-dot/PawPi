@@ -5,7 +5,7 @@ import {
   Label,
 } from "expo-router/unstable-native-tabs";
 import { useEffect } from "react";
-import { View, StyleSheet, Platform, PlatformColor } from "react-native";
+import { View, Text, StyleSheet, Platform, PlatformColor } from "react-native";
 import { useTranslation } from "react-i18next";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useCurrentPet } from "@/hooks/usePetProfile";
@@ -18,7 +18,7 @@ import {
   ELEVATION,
   BLUR,
 } from "@/constants/theme";
-import { TABS } from "./tabsConfig";
+import { TABS } from "@/constants/tabsConfig";
 import { legacyTabBarBlur } from "@/utils/tabBarGlass";
 import "@/i18n"; // ensure i18n is initialized wherever the tabs render (ticket 2.29)
 
@@ -60,6 +60,10 @@ import { syncLocaleToServer } from "@/i18n/localePreference";
 import { syncTimezoneToServer } from "@/i18n/timezoneSync";
 import { useAuthStore } from "@/utils/auth/store";
 import { ReminderReconciler } from "@/components/Pets/ReminderReconciler";
+
+// Route-level crash fallback (round-2 A-03): renders inside the root Stack, so besides "Try again"
+// it can offer "Go home" (back through the launch gate) instead of looping on the root boundary.
+export { RouteErrorBoundary as ErrorBoundary } from "@/components/ErrorBoundary";
 
 // popToTopOnBlur (ticket 2.19) only applies to the Android JS bar. On iOS the
 // native tab bar uses Apple's standard behavior (re-tap an active tab to pop its
@@ -103,6 +107,9 @@ function NativeGlassTabs() {
   );
 }
 
+const TAB_LABEL_MAX_FONT_SCALE = 1.3;
+const TAB_LABEL_STYLE = { fontSize: 11, fontWeight: "600", letterSpacing: 0.2 };
+
 // Android keeps the existing floating-pill JS bar (expo-blur GlassSurface). Do
 // NOT ship NativeTabs on Android. The Profile tab keeps its live pet-photo avatar.
 function AndroidGlassTabs() {
@@ -112,6 +119,10 @@ function AndroidGlassTabs() {
     <Tabs
       screenOptions={{
         headerShown: false,
+        // Android resizes the window for the soft keyboard, which lifts this in-flow bar
+        // (62dp + margin) on top of the keyboard and squeezes the form being typed into
+        // (Edit profile, Stores search). Hide it while the keyboard is up, as iOS does.
+        tabBarHideOnKeyboard: true,
         // Floating Instagram-style pill (ticket 2.59): a rounded bar with side
         // margins lifted off the bottom edge (above the home indicator). Kept
         // IN-FLOW (margins reserve its footprint) rather than position:absolute,
@@ -152,11 +163,23 @@ function AndroidGlassTabs() {
         tabBarItemStyle: {
           paddingVertical: 4,
         },
-        tabBarLabelStyle: {
-          fontSize: 11,
-          fontWeight: "600",
-          letterSpacing: 0.2,
-        },
+        tabBarLabelStyle: TAB_LABEL_STYLE,
+        // The bar has a fixed 62dp height, so its label can't grow with the system font size: at
+        // Android font scale ~1.4+ the label was cut off at the bottom of the pill. Cap it like the
+        // native iOS bar does (labels still scale up to 1.3x) and keep it on one line.
+        tabBarLabel: ({ color, children, position }) => (
+          <Text
+            numberOfLines={1}
+            maxFontSizeMultiplier={TAB_LABEL_MAX_FONT_SCALE}
+            style={[
+              TAB_LABEL_STYLE,
+              { color, textAlign: "center" },
+              position === "beside-icon" ? { marginStart: 5 } : null,
+            ]}
+          >
+            {children}
+          </Text>
+        ),
       }}
     >
       {TABS.map((tab) => {
@@ -167,6 +190,9 @@ function AndroidGlassTabs() {
             name={tab.name}
             options={{
               title: t(tab.titleKey),
+              ...(tab.a11yTitleKey
+                ? { tabBarAccessibilityLabel: t(tab.a11yTitleKey) }
+                : {}),
               tabBarIcon:
                 tab.name === "more"
                   ? ({ focused }) => <ProfileTabIcon focused={focused} />

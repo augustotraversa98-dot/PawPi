@@ -25,6 +25,7 @@ import ScheduleBlock, { scheduleFromItem } from "./ScheduleBlock";
 import useRoutinesStore from "@/store/routinesStore";
 import { useTranslation } from "react-i18next";
 import KeyboardSafeSheet from "@/components/KeyboardSafeSheet";
+import useFormBaseline from "@/hooks/useFormBaseline";
 import { defaultWeightUnit } from "@/utils/weightUnit";
 
 const C = {
@@ -226,6 +227,8 @@ export default function WellnessCheckRoutineModal({
       }
     }
   }, [visible, editingRoutine]);
+  // Android Back / X on an edited schedule asks before throwing it away (R2-F-11).
+  const isDirty = useFormBaseline(items, { visible, resetKeys: [editingRoutine] });
 
   const handleAddCheckType = (checkType) => {
     try {
@@ -443,10 +446,17 @@ export default function WellnessCheckRoutineModal({
     <KeyboardSafeSheet
       visible={visible}
       onRequestClose={onClose}
+      // Android Back with the type picker open closes the picker, not the whole form (R7-2-03).
+      onBackPress={() => {
+        if (!showTypePicker) return false;
+        setShowTypePicker(false);
+        return true;
+      }}
+      isDirty={isDirty}
       variant="screen"
       backgroundColor={C.cream}
       contentContainerStyle={{ padding: 20, paddingBottom: 24 }}
-      header={(
+      header={({ requestClose }) => (
         <>
           {/* Header */}
           <View
@@ -478,7 +488,7 @@ export default function WellnessCheckRoutineModal({
               </Text>
             </View>
             <TouchableOpacity accessibilityLabel={t("common.close")} accessibilityRole="button" hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
-              onPress={onClose}
+              onPress={requestClose}
               style={{
                 width: 36,
                 height: 36,
@@ -505,6 +515,7 @@ export default function WellnessCheckRoutineModal({
             }}
           >
             <TouchableOpacity
+              accessibilityRole="button"
               onPress={handleSave}
               style={{
                 backgroundColor: "#F4A460",
@@ -575,6 +586,7 @@ export default function WellnessCheckRoutineModal({
                 >
                   {CHECK_TYPES.map((type) => (
                     <Pressable
+                      accessibilityRole="button"
                       key={type.id}
                       onPress={() => handleSelectCheckType(type.id)}
                       style={{
@@ -604,6 +616,7 @@ export default function WellnessCheckRoutineModal({
                   ))}
                 </ScrollView>
                 <Pressable
+                  accessibilityRole="button"
                   onPress={() => setShowTypePicker(false)}
                   style={{
                     marginTop: 8,
@@ -704,6 +717,7 @@ export default function WellnessCheckRoutineModal({
               >
                 {/* Item Header - Always Visible */}
                 <TouchableOpacity
+                  accessibilityRole="button"
                   onPress={() =>
                     setExpandedItemId(isExpanded ? null : item.id)
                   }
@@ -778,6 +792,7 @@ export default function WellnessCheckRoutineModal({
                           {t("routinesUi.wellnessCheck.checkName")}
                         </Text>
                         <TextInput
+                          accessibilityLabel={t("routinesUi.wellnessCheck.checkName")}
                           value={item.customName}
                           onChangeText={(text) =>
                             handleItemChange(item.id, "customName", text)
@@ -830,6 +845,8 @@ export default function WellnessCheckRoutineModal({
                         >
                           {["kg", "lbs"].map((unit) => (
                             <TouchableOpacity
+                              accessibilityRole="button"
+                              accessibilityState={{ selected: item.weightUnit === unit }}
                               key={unit}
                               onPress={() =>
                                 handleItemChange(
@@ -894,6 +911,7 @@ export default function WellnessCheckRoutineModal({
                       >
                         <Text
                           style={{
+                            flexShrink: 1,
                             fontSize: 14,
                             fontWeight: "600",
                             color: C.warmBrown,
@@ -902,6 +920,7 @@ export default function WellnessCheckRoutineModal({
                           {t("routinesUi.wellnessCheck.reminderEnabled")}
                         </Text>
                         <Switch
+                          accessibilityLabel={t("routinesUi.wellnessCheck.reminderEnabled")}
                           value={item.reminderEnabled}
                           onValueChange={(value) =>
                             handleItemChange(
@@ -928,6 +947,7 @@ export default function WellnessCheckRoutineModal({
                       >
                         <Text
                           style={{
+                            flexShrink: 1,
                             fontSize: 14,
                             fontWeight: "600",
                             color: C.warmBrown,
@@ -936,6 +956,7 @@ export default function WellnessCheckRoutineModal({
                           {t("routinesUi.wellnessCheck.timeSensitive")}
                         </Text>
                         <Switch
+                          accessibilityLabel={t("routinesUi.wellnessCheck.timeSensitive")}
                           value={item.timeSensitive}
                           onValueChange={(value) =>
                             handleItemChange(
@@ -967,6 +988,7 @@ export default function WellnessCheckRoutineModal({
                       {t("routinesUi.wellnessCheck.notesOptional")}
                     </Text>
                     <TextInput
+                      accessibilityLabel={t("routinesUi.wellnessCheck.notesOptional")}
                       value={item.notes}
                       onChangeText={(text) =>
                         handleItemChange(item.id, "notes", text)
@@ -995,6 +1017,7 @@ export default function WellnessCheckRoutineModal({
 
       {/* Add Check Item Button */}
       <TouchableOpacity
+        accessibilityRole="button"
         onPress={() => {
           console.log("[WellnessCheck] Add check item pressed");
           setShowTypePicker(true);

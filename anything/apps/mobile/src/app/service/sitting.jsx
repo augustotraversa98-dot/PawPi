@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useRef, useState } from "react";
 import {
   View,
   Text,
@@ -32,6 +32,9 @@ import { Card, PressableScale, GlassSurface } from "@/components/ui";
 import { RefreshableScrollView } from "@/components/RefreshableScrollView";
 import KeyboardAwareScrollView from "@/components/KeyboardAwareScrollView";
 import DateField from "@/components/DateField";
+import TimeField from "@/components/TimeField";
+import { isPastDateTime } from "@/utils/bookingDates";
+import { usePageSheetTopInset, useSafeInsetsOrZero } from "@/hooks/useSheetInsets";
 import {
   useDiscoverProviders,
   useSittingVisits,
@@ -107,6 +110,7 @@ export default function SittingScreen() {
           </Text>
         </View>
         <PressableScale
+          accessibilityRole="button"
           onPress={() => router.push("/provider-messages")}
           accessibilityLabel={t("sitting.messages")}
           style={{
@@ -211,7 +215,7 @@ function VisitCard({ visit }) {
           justifyContent: "space-between",
         }}
       >
-        <Text style={[TYPE.headline, { color: COLORS.warmBrown }]}>
+        <Text style={[TYPE.headline, { flexShrink: 1, color: COLORS.warmBrown }]}>
           {visit.provider_name || t("sitting.visit")}
         </Text>
         <StatusPill status={visit.status} />
@@ -232,7 +236,7 @@ function VisitCard({ visit }) {
       {hasLocation ? (
         <View style={{ flexDirection: "row", alignItems: "center", gap: 4, marginTop: SPACING.sm }}>
           <MapPin size={14} color={COLORS.coral} />
-          <Text style={[TYPE.footnote, { color: COLORS.mutedBrown }]}>
+          <Text style={[TYPE.footnote, { flexShrink: 1, color: COLORS.mutedBrown }]}>
             {t("sitting.checkedInAt", { lat: Number(visit.check_in_lat).toFixed(4), lng: Number(visit.check_in_lng).toFixed(4) })}
           </Text>
         </View>
@@ -262,7 +266,7 @@ function StatusPill({ status }) {
   const { t } = useTranslation();
   const map = {
     scheduled: { label: t("sitting.statusScheduled"), color: COLORS.coral },
-    completed: { label: t("sitting.statusDone"), color: "#3FA34D" },
+    completed: { label: t("sitting.statusDone"), color: COLORS.sageDark },
     cancelled: { label: t("sitting.statusCancelled"), color: COLORS.mutedBrown },
   };
   const s = map[status] || { label: status, color: COLORS.mutedBrown };
@@ -291,6 +295,7 @@ function ProviderCard({ provider, onOpen, onBook }) {
       style={{ padding: SPACING.lg, marginBottom: SPACING.md + 2 }}
     >
       <PressableScale
+        accessibilityRole="button"
         onPress={onOpen}
         style={{ flexDirection: "row", alignItems: "center", gap: SPACING.md + 2 }}
       >
@@ -339,6 +344,8 @@ function ProviderCard({ provider, onOpen, onBook }) {
       </PressableScale>
 
       <PressableScale
+        testID={`sitting-book-${provider.id}`}
+        accessibilityRole="button"
         onPress={onBook}
         style={{
           marginTop: SPACING.md,
@@ -370,6 +377,10 @@ function BookSittingModal({ provider, petId, onClose }) {
   const [recurring, setRecurring] = useState(false);
   const [notes, setNotes] = useState("");
   const book = useBookProvider();
+  const sheetTop = usePageSheetTopInset();
+  const { bottom: bottomInset } = useSafeInsetsOrZero();
+  // A second tap before the re-render that disables the button must not book twice.
+  const submitting = useRef(false);
 
   const reset = () => {
     setServiceType("drop_in");
@@ -380,11 +391,37 @@ function BookSittingModal({ provider, petId, onClose }) {
     setNotes("");
   };
 
+  // Android Back / the X on a filled form asks before throwing the entry away.
+  const requestClose = () => {
+    if (book.isPending) return;
+    if (!date && !notes.trim()) {
+      onClose();
+      return;
+    }
+    Alert.alert(t("booking.discardTitle"), t("booking.discardBody"), [
+      { text: t("booking.keepEditing"), style: "cancel" },
+      {
+        text: t("booking.discardConfirm"),
+        style: "destructive",
+        onPress: () => {
+          reset();
+          onClose();
+        },
+      },
+    ]);
+  };
+
   const submit = async () => {
+    if (submitting.current || book.isPending) return;
     if (!date) {
       Alert.alert(t("sitting.pickDateTitle"), t("sitting.pickDateBody"));
       return;
     }
+    if (isPastDateTime(date, time || "09:00")) {
+      Alert.alert(t("booking.pastTimeTitle"), t("booking.pastTimeBody"));
+      return;
+    }
+    submitting.current = true;
     const typeLabel =
       SERVICE_TYPES.find((row) => row.key === serviceType)?.label || t("sitting.visit");
     try {
@@ -395,7 +432,7 @@ function BookSittingModal({ provider, petId, onClose }) {
         appointment_date: date,
         appointment_time: time || "09:00",
         title: meetAndGreet ? t("sitting.meetGreetTitle", { type: typeLabel }) : typeLabel,
-        notes: notes || null,
+        notes: notes.trim() || null,
         meet_and_greet: meetAndGreet,
         // A recurring drop-in pack is one booking carrying a weekly RRULE (2.4).
         recurrence_rule:
@@ -411,6 +448,8 @@ function BookSittingModal({ provider, petId, onClose }) {
       onClose();
     } catch (e) {
       Alert.alert(t("sitting.couldNotBook"), friendlyErrorMessage(e, "common.pleaseTryAgain"));
+    } finally {
+      submitting.current = false;
     }
   };
 
@@ -419,7 +458,7 @@ function BookSittingModal({ provider, petId, onClose }) {
       visible={!!provider}
       animationType="slide"
       presentationStyle="pageSheet"
-      onRequestClose={onClose}
+      onRequestClose={requestClose}
     >
       <View style={{ flex: 1, backgroundColor: COLORS.cream }}>
         <View
@@ -428,20 +467,24 @@ function BookSittingModal({ provider, petId, onClose }) {
             alignItems: "center",
             justifyContent: "space-between",
             padding: SPACING.lg,
+            paddingTop: SPACING.lg + sheetTop,
             borderBottomWidth: 1,
             borderBottomColor: COLORS.peach,
             backgroundColor: COLORS.card,
           }}
         >
-          <Text style={[TYPE.title2, { fontSize: 18, lineHeight: 24, color: COLORS.warmBrown }]}>
+          <Text style={[TYPE.title2, { flexShrink: 1, fontSize: 18, lineHeight: 24, color: COLORS.warmBrown }]}>
             {t("sitting.bookASitter")}
           </Text>
-          <PressableScale accessibilityLabel={t("common.close")} accessibilityRole="button" hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }} onPress={onClose}>
+          <PressableScale accessibilityLabel={t("common.close")} accessibilityRole="button" hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }} onPress={requestClose}>
             <X size={22} color={COLORS.warmBrown} />
           </PressableScale>
         </View>
 
-        <KeyboardAwareScrollView inPageSheet contentContainerStyle={{ padding: SPACING.lg }}>
+        <KeyboardAwareScrollView
+          inPageSheet
+          contentContainerStyle={{ padding: SPACING.lg, paddingBottom: SPACING.xl + bottomInset }}
+        >
           {provider ? (
             <Text style={[TYPE.callout, { color: COLORS.mutedBrown, marginBottom: SPACING.lg }]}>
               {provider.name}
@@ -484,10 +527,15 @@ function BookSittingModal({ provider, petId, onClose }) {
           </View>
 
           <FieldLabel style={{ marginTop: SPACING.lg }}>{t("sitting.date")}</FieldLabel>
-          <DateField value={date} onChange={setDate} placeholder={t("sitting.selectDate")} minimumDate={new Date()} />
+          <DateField value={date} onChange={setDate} placeholder={t("sitting.selectDate")} minimumDate={new Date()} testID="sitting-date" />
+
+          {/* The visit time was fixed at 09:00 with no way to change it (an overnight at 9 am). */}
+          <FieldLabel style={{ marginTop: SPACING.lg }}>{t("booking.sectionTime")}</FieldLabel>
+          <TimeField value={time} onChange={setTime} testID="sitting-time" />
 
           <FieldLabel style={{ marginTop: SPACING.lg }}>{t("sitting.notesForSitter")}</FieldLabel>
           <TextInput
+            accessibilityLabel={t("sitting.notesForSitter")}
             value={notes}
             onChangeText={setNotes}
             placeholder={t("sitting.notesPlaceholder")}
@@ -513,8 +561,11 @@ function BookSittingModal({ provider, petId, onClose }) {
           ) : null}
 
           <PressableScale
+            testID="sitting-confirm"
             onPress={submit}
             disabled={book.isPending}
+            accessibilityRole="button"
+            accessibilityState={{ disabled: book.isPending, busy: book.isPending }}
             style={{
               marginTop: SPACING.xxl,
               backgroundColor: COLORS.coral,
@@ -562,6 +613,7 @@ function ToggleRow({ label, help, value, onValueChange }) {
       <Switch
         value={value}
         onValueChange={onValueChange}
+        accessibilityLabel={label}
         trackColor={{ true: COLORS.coral }}
       />
     </View>

@@ -27,8 +27,13 @@ import {
   Sparkles,
 } from "lucide-react-native";
 import { useTranslation } from "react-i18next";
+import { alertPermissionRefused as alertPermissionDenied } from "@/utils/permissionAlert";
 import { CHECK_AREAS, CHANGE_OPTIONS, QUICK_SUGGESTION_COUNT } from "@/data/generalCheckData";
 import { useLogGeneralCheck } from "@/hooks/useHealthTracking";
+
+// "Ask AI — coming soon" was a locked, off-palette (purple) placeholder with nothing behind it. Hidden like
+// the other "coming soon" controls (QA 2026-10-16) until the feature ships; flip to bring it back.
+const SHOW_ASK_AI_PLACEHOLDER = false;
 
 const C = {
   cream: COLORS.cream,
@@ -74,6 +79,9 @@ export default function GeneralCheckModal({
 
   const scrollViewRef = useRef(null);
   const logGeneralCheckMutation = useLogGeneralCheck();
+  // R3-5-09: isPending flips only after a re-render, so a double tap on Save / Complete logged the check
+  // twice (two rows on the health timeline). One save at a time.
+  const savingRef = useRef(false);
   const [upload, { loading: uploading }] = useUpload();
   const { data: currentPet } = useCurrentPet();
 
@@ -230,7 +238,7 @@ export default function GeneralCheckModal({
           ? await ImagePicker.requestCameraPermissionsAsync()
           : await ImagePicker.requestMediaLibraryPermissionsAsync();
       if (permission?.granted === false) {
-        Alert.alert(tc("photoPermissionTitle"), tc("photoPermissionBody"));
+        alertPermissionDenied(permission, { title: tc("photoPermissionTitle"), body: tc("photoPermissionBody"), cancelLabel: t("common.cancel"), settingsLabel: t("health.photoCheck.openSettings") });
         return;
       }
 
@@ -241,7 +249,7 @@ export default function GeneralCheckModal({
               quality: 0.8,
             })
           : await ImagePicker.launchImageLibraryAsync({
-              mediaTypes: ImagePicker.MediaTypeOptions.Images,
+              mediaTypes: ["images"],
               allowsEditing: false,
               quality: 0.8,
             });
@@ -297,7 +305,8 @@ export default function GeneralCheckModal({
   };
 
   const handleComplete = async () => {
-    if (logGeneralCheckMutation.isPending) return;
+    if (logGeneralCheckMutation.isPending || savingRef.current) return;
+    savingRef.current = true;
 
     const changedCount = Object.values(checkData).filter(
       (area) => area.status === "changed",
@@ -335,6 +344,8 @@ export default function GeneralCheckModal({
     } catch (error) {
       // The mutation's onError already alerts; keep the modal open so the owner can retry.
       return;
+    } finally {
+      savingRef.current = false;
     }
 
     // Hand the created row back so a caller (the Care Ring) can offer Undo. No-op for the
@@ -366,6 +377,10 @@ export default function GeneralCheckModal({
   // is in flight on the final area.
   const isLastArea = currentAreaIndex === CHECK_AREAS.length - 1;
   const isSaving = logGeneralCheckMutation.isPending;
+  // Android Back / X after answering any area asks before throwing the check away (R2-C-16).
+  const hasAnswers = Object.values(checkData).some(
+    (a) => !!a && (!!a.status || a.changes?.length > 0 || !!a.notes?.trim() || a.photos?.length > 0),
+  );
   // Progress reflects what the owner has actually ASSESSED (areas with a chosen
   // status), NOT which area they're currently viewing. Otherwise jumping to the
   // last area would falsely read "100% complete" with nothing checked.
@@ -398,10 +413,12 @@ export default function GeneralCheckModal({
       <KeyboardSafeSheet
         visible={visible}
         onRequestClose={handleCloseModal}
+        isDirty={hasAnswers}
+        busy={isSaving}
         variant="sheet"
         backgroundColor={C.cream}
         contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: 20 }}
-        header={(
+        header={({ requestClose }) => (
           <>
             <View
               style={{
@@ -416,7 +433,7 @@ export default function GeneralCheckModal({
                 {tc("title")}
               </Text>
               <TouchableOpacity
-                onPress={handleCloseModal}
+                onPress={requestClose}
                 accessibilityRole="button"
                 accessibilityLabel={tc("back")}
               >
@@ -727,6 +744,7 @@ export default function GeneralCheckModal({
                   )}
 
                   <TextInput
+                    accessibilityLabel={tc("notesPlaceholder")}
                     value={ad.notes}
                     onChangeText={(text) => setQuickNotes(area.key, text)}
                     placeholder={tc("notesPlaceholder")}
@@ -794,11 +812,13 @@ export default function GeneralCheckModal({
     <KeyboardSafeSheet
       visible={visible}
       onRequestClose={handleCloseModal}
+      isDirty={hasAnswers}
+      busy={isSaving}
       variant="sheet"
       backgroundColor={C.cream}
       scrollRef={scrollViewRef}
       contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: 20 }}
-      header={(
+      header={({ requestClose }) => (
         <>
           <View
             style={{
@@ -814,7 +834,7 @@ export default function GeneralCheckModal({
             >
               {tc("title")}
             </Text>
-            <TouchableOpacity accessibilityLabel={t("common.close")} accessibilityRole="button" hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }} onPress={handleCloseModal}>
+            <TouchableOpacity accessibilityLabel={t("common.close")} accessibilityRole="button" hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }} onPress={requestClose}>
               <X size={24} color={C.warmBrown} />
             </TouchableOpacity>
           </View>
@@ -939,6 +959,7 @@ export default function GeneralCheckModal({
             {currentAreaIndex > 0 && (
               <TouchableOpacity
                 onPress={handleBack}
+                accessibilityRole="button"
                 style={{
                   flex: 1,
                   backgroundColor: C.card,
@@ -963,6 +984,8 @@ export default function GeneralCheckModal({
             <TouchableOpacity
               onPress={handleNext}
               disabled={isSaving}
+              accessibilityRole="button"
+              accessibilityState={{ disabled: isSaving, busy: isSaving }}
               style={{
                 flex: currentAreaIndex > 0 ? 2 : 1,
                 backgroundColor: isSaving ? C.mutedBrown + "40" : C.coral,
@@ -1364,6 +1387,7 @@ export default function GeneralCheckModal({
         )}
 
         {/* AI Placeholder */}
+        {SHOW_ASK_AI_PLACEHOLDER && (
         <View
           style={{
             backgroundColor: "#F3E5F5",
@@ -1406,6 +1430,7 @@ export default function GeneralCheckModal({
             {tc("askAiSoon")}
           </Text>
         </View>
+        )}
       </View>
 
       {/* Notes */}
@@ -1421,6 +1446,7 @@ export default function GeneralCheckModal({
           {tc("notes")}
         </Text>
         <TextInput
+          accessibilityLabel={tc("notesPlaceholder")}
           value={currentAreaData.notes}
           onChangeText={handleNotesChange}
           placeholder={tc("notesPlaceholder")}

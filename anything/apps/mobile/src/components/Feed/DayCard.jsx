@@ -11,10 +11,11 @@
 // rather than re-inventing them; the paw toggle itself still lives in the post detail (v1 display-only).
 
 import React, { useState } from "react";
-import { View, Text, ScrollView, Dimensions, Pressable } from "react-native";
+import { View, Text, ScrollView, Pressable, useWindowDimensions } from "react-native";
 import { Image } from "expo-image";
 import { FEED_IMAGE_PROPS } from "@/utils/feedImageProps";
 import { useTranslation } from "react-i18next";
+import { memberDisplayName } from "@/utils/sharingLabels";
 import { PawPrint, MessageCircle } from "lucide-react-native";
 import { COLORS, TAG_COLORS } from "@/constants/theme";
 import { formatRelativeTime } from "@/utils/relativeTime";
@@ -37,7 +38,9 @@ const DAILY_TAG = "Daily moment";
 export function DayCard({ dayCard, likedByPostId, streak = 0, onOpenDetail }) {
   const { t } = useTranslation();
   const [active, setActive] = useState(0);
-  const width = Dimensions.get("window").width - 40;
+  // Live window width: Dimensions.get at render missed fold / split-screen / rotation changes (B-13).
+  const { width: windowWidth } = useWindowDimensions();
+  const width = windowWidth - 40;
   // 4:5 portrait, matching PostCard's media frame (was a hardcoded 1:1 square).
   const mediaHeight = Math.round((width * 5) / 4);
   const slides = dayCard?.slides || [];
@@ -121,8 +124,19 @@ export function DayCard({ dayCard, likedByPostId, streak = 0, onOpenDetail }) {
           scrollEventThrottle={16}
           testID="day-card-carousel"
         >
-          {slides.map((s) => (
-            <View key={s.post_id} style={{ width }} testID={`day-card-slide-${s.post_id}`}>
+          {slides.map((s, i) => (
+            <View
+              key={s.post_id}
+              style={{ width }}
+              testID={`day-card-slide-${s.post_id}`}
+              accessible
+              accessibilityRole="image"
+              accessibilityLabel={t("dayCard.slideA11y", {
+                name: dayCard?.pet?.name || t("dayCard.someone"),
+                index: i + 1,
+                total: slides.length,
+              })}
+            >
               {s.image_url ? (
                 <Image {...FEED_IMAGE_PROPS} source={{ uri: s.image_url }} style={{ width, height: mediaHeight }} contentFit="cover" />
               ) : (
@@ -157,10 +171,11 @@ export function DayCard({ dayCard, likedByPostId, streak = 0, onOpenDetail }) {
         style={{ padding: 12 }}
         disabled={!onOpenDetail}
         onPress={() => onOpenDetail?.(current._post)}
+        accessibilityRole={onOpenDetail ? "button" : undefined}
         testID="day-card-open"
       >
         <Text testID="day-card-author" style={styles.author}>
-          {t("dayCard.postedBy", { name: current.author?.username || t("dayCard.someone") })}
+          {t("dayCard.postedBy", { name: memberDisplayName(t, current.author?.username) || t("dayCard.someone") })}
         </Text>
         {current.caption ? <Text style={styles.caption}>{current.caption}</Text> : null}
 

@@ -12,9 +12,10 @@ let mockParams;
 let mockProviders;
 let mockOrders;
 let mockRequest;
+let mockRouter;
 
 jest.mock("expo-router", () => ({
-  useRouter: () => ({ back: jest.fn(), push: jest.fn() }),
+  useRouter: () => mockRouter,
   useLocalSearchParams: () => mockParams,
 }));
 jest.mock("lucide-react-native", () => new Proxy({}, { get: () => () => null }));
@@ -44,6 +45,7 @@ jest.mock("@/hooks/useRxFulfillment", () => ({
 import RxFulfillmentScreen from "./rx-fulfillment";
 
 beforeEach(() => {
+  mockRouter = { back: jest.fn(), push: jest.fn(), replace: jest.fn(), canGoBack: () => true };
   mockParams = { prescriptionId: "3", petId: "5", drugName: "Amoxicillin" };
   mockProviders = { data: [{ id: 100, name: "Pet Pharmacy" }], isLoading: false };
   mockOrders = { data: [] };
@@ -108,4 +110,55 @@ it("renders an existing order with a Pay entry when priced", () => {
   const { getByTestId } = render(<RxFulfillmentScreen />);
   expect(getByTestId("rxf-order-9")).toBeTruthy();
   expect(getByTestId("rxf-pay-9")).toBeTruthy();
+});
+
+// Android pass D-09: a checkout URL that fails to open lands in the pay catch (alert), not an unhandled rejection.
+it("alerts when the checkout URL can't be opened", async () => {
+  const { Linking, Alert } = require("react-native");
+  mockOrders = {
+    data: [
+      { id: 9, prescription_id: 3, provider_id: 100, provider_name: "Pet Pharmacy", method: "pickup", price_cents: 2500, status: "ready", order_status: null },
+    ],
+  };
+  global.fetch = jest.fn((url) =>
+    Promise.resolve({
+      ok: true,
+      status: 200,
+      json: () => Promise.resolve(url === "/api/payments/checkout" ? { checkoutUrl: "https://pay", order: { id: 1 } } : {}),
+    }),
+  );
+  const open = jest.spyOn(Linking, "openURL").mockRejectedValueOnce(new Error("no handler"));
+  const alert = jest.spyOn(Alert, "alert").mockImplementation(() => {});
+  const { getByTestId } = render(<RxFulfillmentScreen />);
+  fireEvent.press(getByTestId("rxf-pay-9"));
+  await waitFor(() => expect(alert).toHaveBeenCalledWith("rxf.couldNotPay", expect.any(String)));
+  expect(open).toHaveBeenCalledWith("https://pay");
+  open.mockRestore();
+  alert.mockRestore();
+});
+
+// Night run 2 (R2-E): opened with no history (deep link / notification), Back opens Health instead
+// of dead-ending; with history it goes back.
+it("Back falls back to Health when there is no history", () => {
+  mockRouter.canGoBack = () => false;
+  const { getByLabelText } = render(<RxFulfillmentScreen />);
+  fireEvent.press(getByLabelText("common.back"));
+  expect(mockRouter.replace).toHaveBeenCalledWith("/(tabs)/health");
+  expect(mockRouter.back).not.toHaveBeenCalled();
+});
+
+it("Back goes back when there is history", () => {
+  const { getByLabelText } = render(<RxFulfillmentScreen />);
+  fireEvent.press(getByLabelText("common.back"));
+  expect(mockRouter.back).toHaveBeenCalled();
+});
+
+// R4-4-18: a failed pharmacy read is an error with Retry, not "no pharmacies".
+it("a failed pharmacy read shows Retry instead of the no-providers state", () => {
+  const refetch = jest.fn();
+  mockProviders = { data: undefined, isLoading: false, isError: true, refetch };
+  const { getByTestId, queryByTestId } = render(<RxFulfillmentScreen />);
+  expect(queryByTestId("rxf-no-providers")).toBeNull();
+  fireEvent.press(getByTestId("rxf-providers-error-retry"));
+  expect(refetch).toHaveBeenCalled();
 });

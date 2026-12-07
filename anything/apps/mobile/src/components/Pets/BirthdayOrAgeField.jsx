@@ -5,7 +5,7 @@ import DateField from "@/components/DateField";
 import { COLORS, TYPE, RADIUS, SPACING, MATERIALS } from "@/constants/theme";
 import { PressableScale } from "@/components/ui";
 import { useTranslation } from "react-i18next";
-import { hasInvalidAge } from "@/utils/petAgeForm";
+import { AGE_MAX_YEARS, hasInvalidAge } from "@/utils/petAgeForm";
 
 const inputStyle = {
   backgroundColor: MATERIALS.surfaceSunken,
@@ -136,7 +136,7 @@ export default function BirthdayOrAgeField({
           </View>
           {hasInvalidAge({ birthdayUnknown, ageYears, ageMonths }) ? (
             <Text accessibilityRole="alert" style={[...captionStyle, { marginTop: SPACING.sm, color: COLORS.terracotta }]}>
-              {t("common.wholeNumber")}
+              {t("common.invalidAge", { max: AGE_MAX_YEARS })}
             </Text>
           ) : null}
           <Text style={[...captionStyle, { marginTop: SPACING.sm }]}>

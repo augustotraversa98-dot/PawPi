@@ -56,3 +56,11 @@ test("surfaces a 'worth discussing' badge when flags exist", () => {
   const { getByTestId } = render(<VetSummaryDashboard />);
   expect(getByTestId("dash-flags")).toBeTruthy();
 });
+
+// R4-4-15: no made-up "0 logs" while the summary loads or after a failed read.
+test("no counts until the summary is read", () => {
+  mockSummary = undefined;
+  const { queryByTestId, getByTestId } = render(<VetSummaryDashboard />);
+  expect(queryByTestId("dash-logs")).toBeNull();
+  expect(getByTestId("open-vetsummary")).toBeTruthy();
+});

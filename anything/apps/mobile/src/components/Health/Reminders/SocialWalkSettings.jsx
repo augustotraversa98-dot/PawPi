@@ -41,6 +41,7 @@ export default function SocialWalkSettings({ walk, onChange }) {
         <Users size={16} color={C.sage} style={{ marginRight: 6 }} />
         <Text
           style={{
+            flexShrink: 1,
             fontSize: 14,
             fontWeight: "700",
             color: C.warmBrown,
@@ -76,6 +77,8 @@ export default function SocialWalkSettings({ walk, onChange }) {
         ].map((option) => (
           <TouchableOpacity
             key={option.value}
+            accessibilityRole="radio"
+            accessibilityState={{ selected: walk.visibility === option.value }}
             onPress={() => onChange("visibility", option.value)}
             style={{
               backgroundColor:
@@ -129,9 +132,14 @@ export default function SocialWalkSettings({ walk, onChange }) {
         {[2, 3, 4, 5, 6].map((num) => (
           <TouchableOpacity
             key={num}
+            accessibilityRole="radio"
+            accessibilityState={{ selected: walk.maxPets === num }}
+            accessibilityLabel={`${t("socialWalkSettings.maxPets")} ${num}`}
             onPress={() => onChange("maxPets", num)}
             style={{
               flex: 1,
+              minHeight: 44,
+              justifyContent: "center",
               paddingVertical: 10,
               borderRadius: 10,
               backgroundColor: walk.maxPets === num ? C.sage : C.card,
@@ -165,6 +173,7 @@ export default function SocialWalkSettings({ walk, onChange }) {
           <MapPin size={12} color={C.mutedBrown} style={{ marginRight: 4 }} />
           <Text
             style={{
+              flexShrink: 1,
               fontSize: 12,
               fontWeight: "600",
               color: C.mutedBrown,
@@ -174,6 +183,7 @@ export default function SocialWalkSettings({ walk, onChange }) {
           </Text>
         </View>
         <TextInput
+          accessibilityLabel={t("socialWalkSettings.meetingArea")}
           value={walk.meetingArea || ""}
           onChangeText={(text) => onChange("meetingArea", text)}
           placeholder={t("socialWalkSettings.meetingAreaPlaceholder")}
@@ -215,6 +225,7 @@ export default function SocialWalkSettings({ walk, onChange }) {
           />
           <Text
             style={{
+              flexShrink: 1,
               fontSize: 12,
               fontWeight: "600",
               color: C.mutedBrown,
@@ -224,6 +235,7 @@ export default function SocialWalkSettings({ walk, onChange }) {
           </Text>
         </View>
         <TextInput
+          accessibilityLabel={t("socialWalkSettings.meetingLocation")}
           value={walk.meetingLocationDetails || ""}
           onChangeText={(text) => onChange("meetingLocationDetails", text)}
           placeholder={t("socialWalkSettings.meetingLocationPlaceholder")}
@@ -288,6 +300,7 @@ export default function SocialWalkSettings({ walk, onChange }) {
           </Text>
         </View>
         <Switch
+          accessibilityLabel={t("socialWalkSettings.approvalRequired")}
           value={walk.approvalRequired ?? true}
           onValueChange={(val) => onChange("approvalRequired", val)}
           trackColor={{ false: C.peach, true: C.sage + "60" }}
@@ -308,6 +321,7 @@ export default function SocialWalkSettings({ walk, onChange }) {
           {t("socialWalkSettings.notesForGuests")}
         </Text>
         <TextInput
+          accessibilityLabel={t("socialWalkSettings.notesForGuests")}
           value={walk.notesForGuests || ""}
           onChangeText={(text) => onChange("notesForGuests", text)}
           placeholder={t("socialWalkSettings.notesPlaceholder")}

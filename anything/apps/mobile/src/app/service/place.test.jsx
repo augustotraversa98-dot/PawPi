@@ -15,8 +15,9 @@ let lastDetailId;
 jest.mock("react-i18next", () =>
   require("@/i18n/testMock").makeReactI18nextMock(),
 );
+const mockRouter = { back: jest.fn(), push: jest.fn(), replace: jest.fn(), canGoBack: jest.fn(() => true) };
 jest.mock("expo-router", () => ({
-  useRouter: () => ({ back: jest.fn(), push: jest.fn() }),
+  useRouter: () => mockRouter,
   useLocalSearchParams: () => mockParams,
 }));
 jest.mock("lucide-react-native", () => new Proxy({}, { get: () => () => null }));
@@ -33,10 +34,11 @@ jest.mock("@/hooks/usePlaceReviews", () => ({
 jest.mock("@/hooks/useUserProfile", () => ({
   useMyProfileId: () => ({ data: mockProfileId }),
 }));
+const mockSave = { mutate: jest.fn(), isPending: false };
 jest.mock("@/hooks/usePlaces", () => ({
   useSavedPlaces: () => ({ data: [] }),
-  useSavePlace: () => ({ mutate: jest.fn() }),
-  useUnsavePlace: () => ({ mutate: jest.fn() }),
+  useSavePlace: () => mockSave,
+  useUnsavePlace: () => ({ mutate: jest.fn(), isPending: false }),
 }));
 // Stub the modal: reflect `visible` + whether an existing review was handed in (edit vs new).
 jest.mock("@/components/Places/PlaceReviewModal", () => {
@@ -165,9 +167,64 @@ test("deep-link render of /service/place?id=<real seeded id>", () => {
   expect(getAllByText("Oveja Negra").length).toBeGreaterThanOrEqual(1);
 });
 
-test("not-found state when the place fails to load", () => {
-  mockDetail = { data: null, isLoading: false, isError: true };
+test("not-found state when the place does not exist (404 → null)", () => {
+  mockDetail = { data: null, isLoading: false, isError: false };
   const { getByTestId, getByText } = render(<PlaceScreen />);
   expect(getByTestId("place-not-found")).toBeTruthy();
   expect(getByText("Place not found")).toBeTruthy();
+});
+
+// R4-4-20: a failed read (network/server) is an error with Retry, not "Place not found".
+test("a failed read shows a translated error with Retry", () => {
+  const refetch = jest.fn();
+  mockDetail = { data: undefined, isLoading: false, isError: true, refetch };
+  const { getByTestId, getByText, queryByTestId } = render(<PlaceScreen />);
+  expect(queryByTestId("place-not-found")).toBeNull();
+  expect(getByText("Something went wrong. Please try again.")).toBeTruthy();
+  fireEvent.press(getByTestId("place-error-retry"));
+  expect(refetch).toHaveBeenCalled();
+});
+
+// Night run 2 (R2-H): a failed save says so; a tap while a save is in flight is ignored.
+describe("save toggle", () => {
+  const { Alert } = require("react-native");
+  beforeEach(() => {
+    mockParams = { id: "curated-x" };
+    mockDetail = { data: PLACE, isLoading: false, isError: false };
+    mockReviews = { data: { reviews: [], aggregates: null } };
+    mockSave.mutate = jest.fn();
+    mockSave.isPending = false;
+    jest.spyOn(Alert, "alert").mockImplementation(() => {});
+  });
+  afterEach(() => jest.restoreAllMocks());
+
+  test("a failed save shows an error", () => {
+    mockSave.mutate.mockImplementation((vars, opts) => opts.onError(new Error("offline")));
+    const { getByTestId } = render(<PlaceScreen />);
+    fireEvent.press(getByTestId("place-save"));
+    expect(mockSave.mutate).toHaveBeenCalledWith(
+      expect.objectContaining({ place_id: "curated-x" }),
+      expect.objectContaining({ onError: expect.any(Function) }),
+    );
+    expect(Alert.alert).toHaveBeenCalledWith("Couldn't update your saved places", expect.any(String));
+  });
+
+  test("a tap while a save is pending does not send a second save", () => {
+    mockSave.isPending = true;
+    const { getByTestId } = render(<PlaceScreen />);
+    fireEvent.press(getByTestId("place-save"));
+    expect(mockSave.mutate).not.toHaveBeenCalled();
+  });
+});
+
+// R4-2-06: a place opened from a link (unknown id) still has a way out.
+test("an unknown place shows not-found and Back with no history opens Places", () => {
+  // usePlaceDetail resolves a 404 to null (R4-4-20); a failed read is the separate Retry state.
+  mockDetail = { data: null, isLoading: false, isError: false };
+  mockRouter.canGoBack.mockImplementation(() => false);
+  const { getByTestId, getByLabelText } = render(<PlaceScreen />);
+  expect(getByTestId("place-not-found")).toBeTruthy();
+  fireEvent.press(getByLabelText("Back"));
+  expect(mockRouter.replace).toHaveBeenCalledWith("/service/places");
+  mockRouter.canGoBack.mockImplementation(() => true);
 });

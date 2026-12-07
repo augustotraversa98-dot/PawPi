@@ -245,3 +245,14 @@ test("tapping a selected service again de-selects it", () => {
   fireEvent.press(screen.getByText("Groomer"));
   expect(screen.queryByText("Selected: Groomer")).toBeNull();
 });
+
+// R4-4-22: a failed "my businesses" read shows error + Retry, never the create form (duplicate risk).
+test("providers read failed → error with Retry, no create form", () => {
+  const refetch = jest.fn();
+  mockProviders = { data: undefined, isLoading: false, isError: true, refetch };
+  const screen = render(<VetBusinessAccessScreen />);
+  expect(screen.queryByText("Build my profile")).toBeNull();
+  expect(screen.getByText("Something went wrong. Please try again.")).toBeTruthy();
+  fireEvent.press(screen.getByTestId("vba-providers-error-retry"));
+  expect(refetch).toHaveBeenCalled();
+});

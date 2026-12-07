@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from "react";
+import React, { useMemo, useRef, useState } from "react";
 import {
   Modal,
   View,
@@ -9,6 +9,7 @@ import {
   Alert,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { usePageSheetTopInset } from "@/hooks/useSheetInsets";
 import { useTranslation } from "react-i18next";
 import { X, Plus } from "lucide-react-native";
 import { COLORS, TYPE, RADIUS, SPACING, MATERIALS } from "@/constants/theme";
@@ -89,6 +90,8 @@ const TYPE_CONFIG = {
 
 export function AddVetRecordModal({ visible, recordType, onClose, petId, onSaved }) {
   const insets = useSafeAreaInsets();
+  // iOS pageSheets already start below the status bar; only Android (full-screen, edge-to-edge) needs it.
+  const sheetTop = usePageSheetTopInset();
   const { t } = useTranslation();
   const config = recordType ? TYPE_CONFIG[recordType] : null;
 
@@ -115,6 +118,29 @@ export function AddVetRecordModal({ visible, recordType, onClose, petId, onSaved
     onClose?.();
   };
 
+  // F-17: Android hardware Back (onRequestClose) or the X used to drop a filled form with no
+  // warning. Ask before throwing typed data away; an untouched form still closes at once.
+  const isDirty =
+    !!config &&
+    config.fields.some(
+      (f) => (values[f.key] ?? "").toString() !== (initialValues[f.key] ?? "").toString(),
+    );
+  const requestClose = () => {
+    if (saving) return;
+    if (!isDirty) {
+      close();
+      return;
+    }
+    Alert.alert(
+      t("health.vetRecord.discardTitle"),
+      t("health.vetRecord.discardBody"),
+      [
+        { text: t("health.vetRecord.keepEditing"), style: "cancel" },
+        { text: t("health.vetRecord.discardConfirm"), style: "destructive", onPress: close },
+      ],
+    );
+  };
+
   const canSave =
     !!config &&
     !saving &&
@@ -122,8 +148,11 @@ export function AddVetRecordModal({ visible, recordType, onClose, petId, onSaved
       .filter((f) => f.required)
       .every((f) => (values[f.key] || "").toString().trim().length > 0);
 
+  // A ref, not just `saving` state: two taps in the same frame both see saving=false.
+  const savingRef = useRef(false);
   const handleSave = async () => {
-    if (!canSave || !petId || !config) return;
+    if (!canSave || !petId || !config || savingRef.current) return;
+    savingRef.current = true;
     setSaving(true);
     try {
       const body = { petId };
@@ -149,6 +178,7 @@ export function AddVetRecordModal({ visible, recordType, onClose, petId, onSaved
         t("health.vetRecord.addForm.error"),
       );
     } finally {
+      savingRef.current = false;
       setSaving(false);
     }
   };
@@ -160,12 +190,12 @@ export function AddVetRecordModal({ visible, recordType, onClose, petId, onSaved
       visible={visible}
       animationType="slide"
       presentationStyle="pageSheet"
-      onRequestClose={close}
+      onRequestClose={requestClose}
     >
       <View style={{ flex: 1, backgroundColor: COLORS.cream }}>
         <View
           style={{
-            paddingTop: insets.top + 6,
+            paddingTop: sheetTop + 6,
             paddingHorizontal: 20,
             paddingBottom: 14,
             backgroundColor: MATERIALS.surface,
@@ -176,7 +206,13 @@ export function AddVetRecordModal({ visible, recordType, onClose, petId, onSaved
             borderBottomColor: MATERIALS.hairline,
           }}
         >
-          <TouchableOpacity onPress={close} accessibilityLabel={t("health.vetRecord.close")}>
+          <TouchableOpacity
+            testID="add-vet-record-close"
+            onPress={requestClose}
+            accessibilityRole="button"
+            accessibilityLabel={t("health.vetRecord.close")}
+            hitSlop={{ top: 11, bottom: 11, left: 11, right: 11 }}
+          >
             <X size={22} color={COLORS.mutedBrown} />
           </TouchableOpacity>
           <Text style={[TYPE.headline, { fontWeight: "800", color: COLORS.warmBrown }]}>
@@ -188,7 +224,7 @@ export function AddVetRecordModal({ visible, recordType, onClose, petId, onSaved
         <KeyboardAwareScrollView
           inPageSheet
           style={{ flex: 1 }}
-          contentContainerStyle={{ padding: 20, paddingBottom: 60 }}
+          contentContainerStyle={{ padding: 20, paddingBottom: 60 + insets.bottom }}
         >
           {config.fields.map((f) => {
             const label = t(`health.vetRecord.${f.labelKey}`);
@@ -229,10 +265,15 @@ export function AddVetRecordModal({ visible, recordType, onClose, petId, onSaved
                       return (
                         <TouchableOpacity
                           key={opt.value}
+                          testID={`vet-record-chip-${f.key}-${opt.value}`}
                           onPress={() => setField(f.key, active ? "" : opt.value)}
+                          accessibilityRole="radio"
+                          accessibilityState={{ selected: active, checked: active }}
                           style={{
                             paddingHorizontal: 14,
                             paddingVertical: 9,
+                            minHeight: 44,
+                            justifyContent: "center",
                             borderRadius: 16,
                             backgroundColor: active
                               ? COLORS.coral
@@ -258,6 +299,7 @@ export function AddVetRecordModal({ visible, recordType, onClose, petId, onSaved
 
                 {(f.type === "text" || f.type === "textarea") && (
                   <TextInput
+                    accessibilityLabel={label}
                     value={val}
                     onChangeText={(txt) => setField(f.key, txt)}
                     placeholder={label}
@@ -281,8 +323,11 @@ export function AddVetRecordModal({ visible, recordType, onClose, petId, onSaved
           })}
 
           <PressableScale
+            testID="vet-record-save"
             onPress={handleSave}
             disabled={!canSave}
+            accessibilityRole="button"
+            accessibilityState={{ disabled: !canSave, busy: saving }}
             style={{
               marginTop: SPACING.lg,
               backgroundColor: canSave ? COLORS.coral : MATERIALS.surfaceSunken,

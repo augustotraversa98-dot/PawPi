@@ -4,6 +4,18 @@ import {
   getScheduledNotifications,
 } from "./notifications";
 import { resolveTelehealthAppointmentMoment } from "./telehealthJoinGate";
+import { getI18n } from "react-i18next";
+
+// The notification text in the APP language at scheduling time; English when i18n isn't initialised (unit tests).
+function reminderText(key, fallback, vars) {
+  try {
+    const value = getI18n()?.t?.(key, vars);
+    if (typeof value === "string" && value && value !== key) return value;
+  } catch {
+    // fall through to the English text
+  }
+  return fallback;
+}
 
 /**
  * Local (on-device) reminder for an upcoming telehealth consult — fires 5 minutes before the
@@ -71,10 +83,18 @@ export function buildTelehealthReminder(booking, triggerAt) {
   return {
     id: buildTelehealthReminderId(booking.id, triggerAt),
     type: "telehealth",
-    title: "Video consult starting soon",
+    title: reminderText("telehealth.reminderTitle", "Video consult starting soon"),
     description: booking.provider_name
-      ? `Your video consult with ${booking.provider_name} starts in ${TELEHEALTH_REMINDER_LEAD_MINUTES} minutes`
-      : `Your video consult starts in ${TELEHEALTH_REMINDER_LEAD_MINUTES} minutes`,
+      ? reminderText(
+          "telehealth.reminderBodyWithVet",
+          `Your video consult with ${booking.provider_name} starts in ${TELEHEALTH_REMINDER_LEAD_MINUTES} minutes`,
+          { provider: booking.provider_name, minutes: TELEHEALTH_REMINDER_LEAD_MINUTES },
+        )
+      : reminderText(
+          "telehealth.reminderBody",
+          `Your video consult starts in ${TELEHEALTH_REMINDER_LEAD_MINUTES} minutes`,
+          { minutes: TELEHEALTH_REMINDER_LEAD_MINUTES },
+        ),
     nextTriggerAt: triggerAt.toISOString(),
     timeSensitive: true,
   };

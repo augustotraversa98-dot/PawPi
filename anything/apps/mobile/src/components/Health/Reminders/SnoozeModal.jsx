@@ -1,21 +1,21 @@
 import { MATERIALS } from "@/constants/theme";
 import { COLORS } from "@/constants/theme";
 import React from "react";
-import { View, Text, TouchableOpacity, Modal } from "react-native";
+import { View, Text, TouchableOpacity, Modal, ScrollView, Pressable } from "react-native";
 import { X, Clock } from "lucide-react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { SNOOZE_OPTIONS } from "@/data/remindersData";
 import { useTranslation } from "react-i18next";
 
+// Brand tokens only (R2-F E-10: the local hex shades were off the kit).
 const C = {
   cream: COLORS.cream,
-  card: "#FFFBF7",
+  card: COLORS.card,
   coral: COLORS.coral,
-  peach: "#FFE5D9",
-  terracotta: COLORS.terracotta,
+  peach: COLORS.peach,
   warmBrown: COLORS.warmBrown,
-  mutedBrown: "#8B7355",
-  sand: "#F5EDE4",
+  mutedBrown: COLORS.mutedBrown,
+  sand: COLORS.sand,
 };
 
 export default function SnoozeModal({ visible, onClose, onSelect, reminder }) {
@@ -35,6 +35,9 @@ export default function SnoozeModal({ visible, onClose, onSelect, reminder }) {
       transparent
       animationType="slide"
       onRequestClose={onClose}
+      // Edge-to-edge: the dim also covers the Android status bar.
+      statusBarTranslucent
+      navigationBarTranslucent
     >
       <View
         style={{
@@ -43,6 +46,13 @@ export default function SnoozeModal({ visible, onClose, onSelect, reminder }) {
           justifyContent: "flex-end",
         }}
       >
+        {/* Tap outside the sheet closes it. */}
+        <Pressable
+          testID="snooze-backdrop"
+          accessible={false}
+          onPress={onClose}
+          style={{ position: "absolute", top: 0, left: 0, right: 0, bottom: 0 }}
+        />
         <View
           style={{
             backgroundColor: C.cream,
@@ -68,7 +78,7 @@ export default function SnoozeModal({ visible, onClose, onSelect, reminder }) {
             >
               <Clock size={24} color={C.coral} />
               <Text
-                style={{ fontSize: 20, fontWeight: "800", color: C.warmBrown }}
+                style={{ flexShrink: 1, fontSize: 20, fontWeight: "800", color: C.warmBrown }}
               >
                 {t("routinesUi.snooze.snoozeReminder")}
               </Text>
@@ -76,10 +86,11 @@ export default function SnoozeModal({ visible, onClose, onSelect, reminder }) {
             <TouchableOpacity
               accessibilityLabel={t("common.close")} accessibilityRole="button"
               onPress={onClose}
+              hitSlop={4}
               style={{
-                width: 32,
-                height: 32,
-                borderRadius: 16,
+                width: 44,
+                height: 44,
+                borderRadius: 22,
                 backgroundColor: C.sand,
                 alignItems: "center",
                 justifyContent: "center",
@@ -89,6 +100,8 @@ export default function SnoozeModal({ visible, onClose, onSelect, reminder }) {
             </TouchableOpacity>
           </View>
 
+          {/* Scrolls at large font sizes so every option and Cancel stay reachable. */}
+          <ScrollView bounces={false} showsVerticalScrollIndicator={false}>
           {/* Reminder info */}
           <View
             style={{
@@ -126,6 +139,8 @@ export default function SnoozeModal({ visible, onClose, onSelect, reminder }) {
             {SNOOZE_OPTIONS.map((option, index) => (
               <TouchableOpacity
                 key={index}
+                accessibilityRole="button"
+                accessibilityLabel={option.label}
                 onPress={() => handleSelect(option)}
                 style={{
                   backgroundColor: C.card,
@@ -152,10 +167,13 @@ export default function SnoozeModal({ visible, onClose, onSelect, reminder }) {
 
           {/* Cancel */}
           <TouchableOpacity
+            accessibilityRole="button"
             onPress={onClose}
             style={{
               marginTop: 16,
               paddingVertical: 12,
+              minHeight: 44,
+              justifyContent: "center",
             }}
           >
             <Text
@@ -169,6 +187,7 @@ export default function SnoozeModal({ visible, onClose, onSelect, reminder }) {
               {t("routinesUi.snooze.cancel")}
             </Text>
           </TouchableOpacity>
+          </ScrollView>
         </View>
       </View>
     </Modal>

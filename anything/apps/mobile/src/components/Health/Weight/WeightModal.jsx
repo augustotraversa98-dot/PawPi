@@ -2,6 +2,7 @@ import { normalizeWeightUnit } from "@/utils/weightUnitAlias";
 import { COLORS } from "@/constants/theme";
 import React, { useState } from "react";
 import { useTranslation } from "react-i18next";
+import useDiscardGuard from "@/hooks/useDiscardGuard";
 import {
   View,
   Text,
@@ -23,9 +24,10 @@ import {
   History,
   Trash2,
 } from "lucide-react-native";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { usePageSheetTopInset } from "@/hooks/useSheetInsets";
 import { useCurrentPet } from "@/hooks/usePetProfile";
 import { useQueryClient, useQuery } from "@tanstack/react-query";
+import { invalidateHealthGraph } from "@/hooks/useHealthReinforcement";
 import { defaultWeightUnit } from "@/utils/weightUnit";
 import { decimalToInput, parseWeight } from "@/utils/decimal";
 import { formatLocalDate } from "@/utils/localeDateTime";
@@ -74,7 +76,8 @@ const getBodyShapeLabel = (key, t) => {
 
 export default function WeightModal({ visible, onClose }) {
   const { t } = useTranslation();
-  const insets = useSafeAreaInsets();
+  // iOS pageSheets already start below the status bar; only Android (full-screen, edge-to-edge) needs it.
+  const sheetTop = usePageSheetTopInset();
   const { data: currentPet } = useCurrentPet();
   // Log in the pet's own unit (set at onboarding); metric unless the device locale is US.
   const weightUnit = normalizeWeightUnit(currentPet?.weight_unit) || defaultWeightUnit();
@@ -167,6 +170,10 @@ export default function WeightModal({ visible, onClose }) {
       await queryClient.invalidateQueries({
         queryKey: ["health", "weight-logs"],
       });
+      // Health → Today resolves a due weigh-in against its OWN ["weight-logs", petId] read (useTodayReminders):
+      // without this, a weight logged here left "Weigh-in" in Overdue/Due soon on Today.
+      queryClient.invalidateQueries({ queryKey: ["weight-logs", currentPet.id] });
+      invalidateHealthGraph(queryClient, currentPet.id);
 
       resetForm();
       setActiveTab("history");
@@ -206,6 +213,11 @@ export default function WeightModal({ visible, onClose }) {
             await queryClient.invalidateQueries({
               queryKey: ["health", "weight-logs"],
             });
+            // Today's weigh-in resolution and the Care Ring read this log too.
+            if (currentPet?.id != null) {
+              queryClient.invalidateQueries({ queryKey: ["weight-logs", currentPet.id] });
+              invalidateHealthGraph(queryClient, currentPet.id);
+            }
           } catch (e) {
             Alert.alert(t("trackers.weight.modal.deleteError"), friendlyErrorMessage(e, "trackers.weight.modal.pleaseTryAgain"));
           }
@@ -215,20 +227,35 @@ export default function WeightModal({ visible, onClose }) {
   };
 
   const weightEntries = weightHistory?.logs || [];
+  // Android Back / X with a typed weight or notes asks before throwing them away (R2-C-16). The form
+  // is "dirty" whenever it differs from the empty form resetForm() leaves; Back mid-save is ignored.
+  const requestClose = useDiscardGuard({
+    isDirty: () =>
+      weight.trim() !== "" ||
+      notes.trim() !== "" ||
+      bodyShape !== "ideal" ||
+      String(bodyConditionScore).trim() !== "" ||
+      muscleConditionScore !== "normal" ||
+      String(targetWeight).trim() !== "" ||
+      vetNotes.trim() !== "",
+    onClose,
+    busy: isSaving,
+  });
 
   return (
     <Modal
       visible={visible}
       animationType="slide"
       presentationStyle="pageSheet"
-      onRequestClose={onClose}
+      // Android back mid-save is ignored, like the disabled X (Android pass C-08).
+      onRequestClose={requestClose}
     >
       <View style={{ flex: 1 }}>
         <View
           style={{
             flex: 1,
             backgroundColor: C.cream,
-            paddingTop: insets.top,
+            paddingTop: sheetTop,
           }}
         >
           {/* Header */}
@@ -258,7 +285,7 @@ export default function WeightModal({ visible, onClose }) {
                 {t("trackers.weight.title")}
               </Text>
               <TouchableOpacity accessibilityLabel={t("common.close")} accessibilityRole="button" hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
-                onPress={onClose}
+                onPress={requestClose}
                 style={{
                   width: 32,
                   height: 32,
@@ -286,6 +313,8 @@ export default function WeightModal({ visible, onClose }) {
             }}
           >
             <TouchableOpacity
+              accessibilityRole="button"
+              accessibilityState={{ selected: activeTab === "add" }}
               onPress={() => setActiveTab("add")}
               style={{
                 flex: 1,
@@ -307,6 +336,8 @@ export default function WeightModal({ visible, onClose }) {
               </Text>
             </TouchableOpacity>
             <TouchableOpacity
+              accessibilityRole="button"
+              accessibilityState={{ selected: activeTab === "history" }}
               onPress={() => setActiveTab("history")}
               style={{
                 flex: 1,
@@ -397,6 +428,7 @@ export default function WeightModal({ visible, onClose }) {
                           {t("trackers.weight.modal.currentWeight", { unit: weightUnit })}
                         </Text>
                         <TextInput
+                          accessibilityLabel={t("trackers.weight.modal.weightPlaceholder")}
                           value={weight}
                           onChangeText={setWeight}
                           placeholder={t("trackers.weight.modal.weightPlaceholder")}
@@ -433,6 +465,7 @@ export default function WeightModal({ visible, onClose }) {
                         >
                           {BODY_SHAPES.map((shape) => (
                             <TouchableOpacity
+                              accessibilityRole="button"
                               key={shape.key}
                               onPress={() => setBodyShape(shape.key)}
                               style={{
@@ -493,6 +526,7 @@ export default function WeightModal({ visible, onClose }) {
                           {t("trackers.weight.modal.notes")}
                         </Text>
                         <TextInput
+                          accessibilityLabel={t("trackers.weight.modal.notes")}
                           value={notes}
                           onChangeText={setNotes}
                           placeholder={t("trackers.weight.modal.notesPlaceholder")}
@@ -548,6 +582,7 @@ export default function WeightModal({ visible, onClose }) {
 
                     {/* Save Button */}
                     <TouchableOpacity
+                      accessibilityRole="button"
                       onPress={saveWeightLog}
                       disabled={isSaving || !weight}
                       style={{

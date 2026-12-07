@@ -14,6 +14,7 @@ import {
   KeyboardAvoidingView,
 } from "react-native";
 import KeyboardAwareScrollView from "@/components/KeyboardAwareScrollView";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import {
   X,
   Camera,
@@ -28,7 +29,9 @@ import { useCurrentPet } from "@/hooks/usePetProfile";
 import { useQueryClient } from "@tanstack/react-query";
 import { invalidateHealthGraph } from "@/hooks/useHealthReinforcement";
 import { useTranslation } from "react-i18next";
+import { alertPermissionRefused as alertPermissionDenied } from "@/utils/permissionAlert";
 import { friendlyErrorMessage } from "@/utils/appAlert";
+import useDiscardGuard from "@/hooks/useDiscardGuard";
 
 const C = {
   cream: COLORS.cream,
@@ -153,6 +156,8 @@ export default function PhotoCheckCaptureModal({
   onComplete,
 }) {
   const { t } = useTranslation();
+  // Full-screen Modal: edge-to-edge on Android (SDK 54), so pad by the real status/nav bars (H-08).
+  const insets = useSafeAreaInsets();
   const { data: currentPet } = useCurrentPet();
   const queryClient = useQueryClient();
   const [upload, { loading: uploading }] = useUpload();
@@ -176,16 +181,21 @@ export default function PhotoCheckCaptureModal({
     onClose();
   };
 
+  // Android Back / the X with a photo taken (or notes / observations picked) asks before throwing it
+  // away (R7-2-04, #951 pattern); ignored while the save is in flight. A successful save closes directly.
+  const requestClose = useDiscardGuard({
+    isDirty: () => !!imageUri || notes.trim().length > 0 || selectedObservations.length > 0,
+    onClose: handleClose,
+    busy: saving,
+  });
+
   const handleTakePhoto = async () => {
     try {
       const permissionResult =
         await ImagePicker.requestCameraPermissionsAsync();
 
       if (permissionResult.granted === false) {
-        Alert.alert(
-          t("health.photoCheck.cameraPermissionTitle"),
-          t("health.photoCheck.cameraPermissionBody"),
-        );
+        alertPermissionDenied(permissionResult, { title: t("health.photoCheck.cameraPermissionTitle"), body: t("health.photoCheck.cameraPermissionBody"), cancelLabel: t("common.cancel"), settingsLabel: t("health.photoCheck.openSettings") });
         return;
       }
 
@@ -210,15 +220,12 @@ export default function PhotoCheckCaptureModal({
         await ImagePicker.requestMediaLibraryPermissionsAsync();
 
       if (permissionResult.granted === false) {
-        Alert.alert(
-          t("health.photoCheck.libraryPermissionTitle"),
-          t("health.photoCheck.cameraPermissionBody"),
-        );
+        alertPermissionDenied(permissionResult, { title: t("health.photoCheck.libraryPermissionTitle"), body: t("health.photoCheck.cameraPermissionBody"), cancelLabel: t("common.cancel"), settingsLabel: t("health.photoCheck.openSettings") });
         return;
       }
 
       const result = await ImagePicker.launchImageLibraryAsync({
-        mediaTypes: ImagePicker.MediaTypeOptions.Images,
+        mediaTypes: ["images"],
         allowsEditing: false,
         quality: 0.8,
       });
@@ -314,6 +321,8 @@ export default function PhotoCheckCaptureModal({
       // readiness so the capture shows up immediately (previously invalidated
       // nothing — the new photo only appeared after a manual reload).
       queryClient.invalidateQueries({ queryKey: ["health", "photo-checks"] });
+      // Health → Today resolves a due photo check against its own ["photo-checks", petId] read (useTodayReminders).
+      queryClient.invalidateQueries({ queryKey: ["photo-checks", currentPet.id] });
       invalidateHealthGraph(queryClient, currentPet.id);
 
       // Mark reminder as complete
@@ -338,7 +347,13 @@ export default function PhotoCheckCaptureModal({
   };
 
   return (
-    <Modal visible={visible} animationType="slide" transparent={false} onRequestClose={handleClose}>
+    <Modal
+      visible={visible}
+      animationType="slide"
+      transparent={false}
+      // Android back mid-upload/save is ignored (busy), so the save is not orphaned behind a closed sheet.
+      onRequestClose={requestClose}
+    >
       <KeyboardAvoidingView
         style={{ flex: 1, backgroundColor: C.cream }}
         behavior={Platform.OS === "ios" ? "padding" : undefined}
@@ -346,7 +361,7 @@ export default function PhotoCheckCaptureModal({
         {/* Header */}
         <View
           style={{
-            paddingTop: 60,
+            paddingTop: Math.max(insets.top, 20) + 16,
             paddingHorizontal: 20,
             paddingBottom: 16,
             borderBottomWidth: 1,
@@ -376,7 +391,8 @@ export default function PhotoCheckCaptureModal({
             </Text>
           </View>
           <TouchableOpacity accessibilityLabel={t("common.close")} accessibilityRole="button" hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
-            onPress={handleClose}
+            onPress={requestClose}
+            disabled={saving}
             style={{
               width: 36,
               height: 36,
@@ -456,6 +472,7 @@ export default function PhotoCheckCaptureModal({
 
             {/* Primary: Take Photo */}
             <TouchableOpacity
+              accessibilityRole="button"
               onPress={handleTakePhoto}
               style={{
                 backgroundColor: C.coral,
@@ -497,6 +514,7 @@ export default function PhotoCheckCaptureModal({
 
             {/* Secondary: Choose from Gallery */}
             <TouchableOpacity
+              accessibilityRole="button"
               onPress={handleChooseFromGallery}
               style={{
                 backgroundColor: C.card,
@@ -524,6 +542,7 @@ export default function PhotoCheckCaptureModal({
               </View>
               <Text
                 style={{
+                  flexShrink: 1,
                   fontSize: 16,
                   fontWeight: "700",
                   color: C.warmBrown,
@@ -554,6 +573,7 @@ export default function PhotoCheckCaptureModal({
                 {t("healthUi.photoCheckCaptureModal.photoRecommendedForBetterComparison")}
               </Text>
               <TouchableOpacity
+                accessibilityRole="button"
                 onPress={handleSkipPhoto}
                 style={{
                   paddingVertical: 8,
@@ -616,6 +636,7 @@ export default function PhotoCheckCaptureModal({
             </View>
 
             <TouchableOpacity
+              accessibilityRole="button"
               onPress={() => setStep("capture")}
               style={{
                 backgroundColor: C.coral,
@@ -631,6 +652,7 @@ export default function PhotoCheckCaptureModal({
             </TouchableOpacity>
 
             <TouchableOpacity
+              accessibilityRole="button"
               onPress={handleSkipConfirmed}
               style={{
                 backgroundColor: C.sand,
@@ -689,6 +711,7 @@ export default function PhotoCheckCaptureModal({
                   />
                 </View>
                 <TouchableOpacity
+                  accessibilityRole="button"
                   onPress={() => {
                     setImageUri(null);
                     setStep("capture");
@@ -735,6 +758,8 @@ export default function PhotoCheckCaptureModal({
                 const isSelected = selectedObservations.includes(obs);
                 return (
                   <TouchableOpacity
+                    accessibilityRole="button"
+                    accessibilityState={{ selected: isSelected }}
                     key={obs}
                     onPress={() => toggleObservation(obs)}
                     style={{
@@ -772,6 +797,7 @@ export default function PhotoCheckCaptureModal({
               {t("healthUi.photoCheckCaptureModal.notesOptional")}
             </Text>
             <TextInput
+              accessibilityLabel={t("healthUi.photoCheckCaptureModal.notesOptional")}
               value={notes}
               onChangeText={setNotes}
               placeholder={t("health.photoCheck.notesPlaceholder")}
@@ -824,13 +850,14 @@ export default function PhotoCheckCaptureModal({
           <View
             style={{
               padding: 20,
-              paddingBottom: 30,
+              paddingBottom: Math.max(insets.bottom, 10) + 20,
               borderTopWidth: 1,
               borderTopColor: C.peach,
               backgroundColor: C.cream,
             }}
           >
             <TouchableOpacity
+              accessibilityRole="button"
               onPress={handleSave}
               disabled={saving || uploading}
               style={{
@@ -856,6 +883,7 @@ export default function PhotoCheckCaptureModal({
               )}
               <Text
                 style={{
+                  flexShrink: 1,
                   fontSize: 16,
                   fontWeight: "800",
                   color: "#FFF",

@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useRef, useState } from "react";
 import {
   Modal,
   View,
@@ -9,6 +9,7 @@ import {
   Alert,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { usePageSheetTopInset } from "@/hooks/useSheetInsets";
 import { useTranslation } from "react-i18next";
 import { X, Plus } from "lucide-react-native";
 import { COLORS, TYPE, RADIUS, SPACING, MATERIALS } from "@/constants/theme";
@@ -24,6 +25,8 @@ import { friendlyErrorMessage } from "@/utils/appAlert";
 export function AddVetNoteModal({ visible, onClose, petId, onSaved }) {
   const { t } = useTranslation();
   const insets = useSafeAreaInsets();
+  // iOS pageSheets already start below the status bar; only Android (full-screen, edge-to-edge) needs it.
+  const sheetTop = usePageSheetTopInset();
   const [noteDate, setNoteDate] = useState(getLocalPostDateString());
   const [note, setNote] = useState("");
   const [saving, setSaving] = useState(false);
@@ -36,11 +39,30 @@ export function AddVetNoteModal({ visible, onClose, petId, onSaved }) {
     reset();
     onClose?.();
   };
+  // Back / X on a typed entry asks before discarding it (same guard as AddVetRecordModal, #951).
+  const requestClose = () => {
+    if (saving) return;
+    if (!note.trim()) {
+      close();
+      return;
+    }
+    Alert.alert(
+      t("health.vetRecord.discardTitle"),
+      t("health.vetRecord.discardBody"),
+      [
+        { text: t("health.vetRecord.keepEditing"), style: "cancel" },
+        { text: t("health.vetRecord.discardConfirm"), style: "destructive", onPress: close },
+      ],
+    );
+  };
 
   const canSave = note.trim().length > 0 && !!noteDate && !saving;
+  // A ref, not just `saving` state: two taps in the same frame both see saving=false.
+  const savingRef = useRef(false);
 
   const handleSave = async () => {
-    if (!canSave || !petId) return;
+    if (!canSave || !petId || savingRef.current) return;
+    savingRef.current = true;
     setSaving(true);
     try {
       const res = await fetch("/api/vet-record/notes", {
@@ -57,6 +79,7 @@ export function AddVetNoteModal({ visible, onClose, petId, onSaved }) {
     } catch (error) {
       Alert.alert(t("health.addNote.errorTitle"), friendlyErrorMessage(error, "health.addNote.errorBody"));
     } finally {
+      savingRef.current = false;
       setSaving(false);
     }
   };
@@ -66,12 +89,12 @@ export function AddVetNoteModal({ visible, onClose, petId, onSaved }) {
       visible={visible}
       animationType="slide"
       presentationStyle="pageSheet"
-      onRequestClose={close}
+      onRequestClose={requestClose}
     >
       <View style={{ flex: 1, backgroundColor: COLORS.cream }}>
         <View
           style={{
-            paddingTop: insets.top + 6,
+            paddingTop: sheetTop + 6,
             paddingHorizontal: 20,
             paddingBottom: 14,
             backgroundColor: MATERIALS.surface,
@@ -82,7 +105,13 @@ export function AddVetNoteModal({ visible, onClose, petId, onSaved }) {
             borderBottomColor: MATERIALS.hairline,
           }}
         >
-          <TouchableOpacity onPress={close} accessibilityLabel={t("health.addNote.close")}>
+          <TouchableOpacity
+            testID="add-note-close"
+            onPress={requestClose}
+            accessibilityRole="button"
+            accessibilityLabel={t("health.addNote.close")}
+            hitSlop={{ top: 11, bottom: 11, left: 11, right: 11 }}
+          >
             <X size={22} color={COLORS.mutedBrown} />
           </TouchableOpacity>
           <Text style={[TYPE.headline, { fontWeight: "800", color: COLORS.warmBrown }]}>
@@ -94,7 +123,7 @@ export function AddVetNoteModal({ visible, onClose, petId, onSaved }) {
         <KeyboardAwareScrollView
           inPageSheet
           style={{ flex: 1 }}
-          contentContainerStyle={{ padding: 20, paddingBottom: 60 }}
+          contentContainerStyle={{ padding: 20, paddingBottom: 60 + insets.bottom }}
         >
           <Text style={{ fontSize: 13, fontWeight: "700", color: COLORS.mutedBrown, marginBottom: 8 }}>
             {t("health.addNote.date")}
@@ -116,6 +145,7 @@ export function AddVetNoteModal({ visible, onClose, petId, onSaved }) {
             {t("health.addNote.note")}
           </Text>
           <TextInput
+            accessibilityLabel={t("health.addNote.note")}
             value={note}
             onChangeText={setNote}
             placeholder={t("health.addNote.notePlaceholder")}
@@ -141,6 +171,9 @@ export function AddVetNoteModal({ visible, onClose, petId, onSaved }) {
           <PressableScale
             onPress={handleSave}
             disabled={!canSave}
+            accessibilityRole="button"
+            accessibilityLabel={t("health.addNote.addEntry")}
+            accessibilityState={{ disabled: !canSave, busy: saving }}
             style={{
               marginTop: SPACING.xxl,
               backgroundColor: canSave ? COLORS.coral : MATERIALS.surfaceSunken,

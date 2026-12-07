@@ -14,6 +14,7 @@ import {
   Linking,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { usePageSheetTopInset } from "@/hooks/useSheetInsets";
 import { useTranslation } from "react-i18next";
 import {
   X,
@@ -73,6 +74,8 @@ const hasAnyRecords = (records) =>
 
 export function AddDocumentModal({ visible, onClose, petId, onSaved }) {
   const insets = useSafeAreaInsets();
+  // iOS pageSheets already start below the status bar; only Android (full-screen, edge-to-edge) needs it.
+  const sheetTop = usePageSheetTopInset();
   const { t } = useTranslation();
   const [upload, { loading: uploading }] = useUpload();
 
@@ -125,6 +128,25 @@ export function AddDocumentModal({ visible, onClose, petId, onSaved }) {
     onClose?.();
   };
 
+  // F-17: Android hardware Back (onRequestClose) or the X used to drop a picked file / typed name
+  // with no warning. Ask first while the form still holds unsaved input; once saved (or while a
+  // save is in flight) closing behaves as before.
+  const requestClose = () => {
+    const dirty = phase === "form" && !saving && (!!fileUri || name.trim().length > 0);
+    if (!dirty) {
+      close();
+      return;
+    }
+    Alert.alert(
+      t("health.vetRecord.discardTitle"),
+      t("health.vetRecord.discardBody"),
+      [
+        { text: t("health.vetRecord.keepEditing"), style: "cancel" },
+        { text: t("health.vetRecord.discardConfirm"), style: "destructive", onPress: close },
+      ],
+    );
+  };
+
   // Every picker funnels the chosen paperwork through here so uri/name/mimeType stay in lockstep.
   const applyPicked = (uri, pickedName, mimeType, size = {}) => {
     if (!uri) return;
@@ -132,7 +154,8 @@ export function AddDocumentModal({ visible, onClose, petId, onSaved }) {
     setFileUri(uri);
     setFileName(pickedName || null);
     setFileMimeType(mimeType || null);
-    setFileSize({ width: size.width, height: size.height });
+    // bytes: the picker's file size, so useUpload can refuse a file over the server cap before uploading (R6-3-06).
+    setFileSize({ width: size.width, height: size.height, bytes: size.bytes ?? size.fileSize ?? size.size });
   };
 
   // Choose an existing photo from the library.
@@ -185,9 +208,10 @@ export function AddDocumentModal({ visible, onClose, petId, onSaved }) {
         : "application/octet-stream";
       const pickedMime = a.mimeType || inferred;
       // The document picker doesn't report an image's pixel size; resolve it so a big photo is still downscaled.
-      const size = pickedMime.startsWith("image/")
-        ? await resolveImageSize(a.uri)
-        : {};
+      const size = {
+        ...(pickedMime.startsWith("image/") ? await resolveImageSize(a.uri) : {}),
+        bytes: a.size,
+      };
       applyPicked(a.uri, a.name || null, pickedMime, size);
     }
   });
@@ -212,6 +236,8 @@ export function AddDocumentModal({ visible, onClose, petId, onSaved }) {
         },
       );
     } else {
+      // Android dialogs show at most 3 buttons (a 4th "Cancel" was silently dropped and Back could not
+      // close the dialog), so keep the 3 choices and let Back / a tap outside cancel.
       Alert.alert(
         t("health.vetRecord.addDoc.pickTitle"),
         t("health.vetRecord.addDoc.pickBody"),
@@ -219,8 +245,8 @@ export function AddDocumentModal({ visible, onClose, petId, onSaved }) {
           { text: t("health.vetRecord.addDoc.takePhoto"), onPress: takePhoto },
           { text: t("health.vetRecord.addDoc.choosePhoto"), onPress: pickFromLibrary },
           { text: t("health.vetRecord.addDoc.chooseFile"), onPress: pickFile },
-          { text: t("health.vetRecord.addDoc.pickCancel"), style: "cancel" },
         ],
+        { cancelable: true },
       );
     }
   };
@@ -299,8 +325,20 @@ export function AddDocumentModal({ visible, onClose, petId, onSaved }) {
     await setAiDocConsent(userId, false);
   };
 
+  // A ref, not just `saving` state: two taps in the same frame both see saving=false and would
+  // upload the file twice.
+  const savingRef = useRef(false);
   const handleSave = async () => {
-    if (!canSave || !petId) return;
+    if (!canSave || !petId || savingRef.current) return;
+    savingRef.current = true;
+    try {
+      await saveDocument();
+    } finally {
+      savingRef.current = false;
+    }
+  };
+
+  const saveDocument = async () => {
     const sheet = sheetRef.current;
     setSaving(true);
     try {
@@ -323,6 +361,7 @@ export function AddDocumentModal({ visible, onClose, petId, onSaved }) {
             mimeType,
             width: fileSize.width,
             height: fileSize.height,
+            size: fileSize.bytes,
           },
           downscale: DOCUMENT_UPLOAD_OPTIONS,
           visibility: "private",
@@ -330,7 +369,9 @@ export function AddDocumentModal({ visible, onClose, petId, onSaved }) {
         });
         const key = uploadResult.key ?? uploadResult.url;
         if (uploadResult.error || !key) {
-          throw new Error(uploadResult.error || "Upload failed");
+          const uploadError = new Error(uploadResult.error || "Upload failed");
+          uploadError.tooLarge = !!uploadResult.tooLarge;
+          throw uploadError;
         }
         uploaded = { storedFile: key, mimeType: uploadResult.mimeType };
         uploadedRef.current = uploaded;
@@ -376,7 +417,8 @@ export function AddDocumentModal({ visible, onClose, petId, onSaved }) {
       setSaving(false);
       Alert.alert(
         t("health.vetRecord.errorTitle"),
-        t("health.vetRecord.addDoc.errorBody"),
+        // A file over the 25 MB cap says so instead of the generic "could not save" (R6-3-06).
+        t(error?.tooLarge ? "health.vetRecord.addDoc.fileTooLarge" : "health.vetRecord.addDoc.errorBody"),
       );
     }
   };
@@ -402,6 +444,7 @@ export function AddDocumentModal({ visible, onClose, petId, onSaved }) {
         {t(bodyKey)}
       </Text>
       <TouchableOpacity
+        accessibilityRole="button"
         testID="doc-status-done"
         onPress={close}
         style={{
@@ -479,11 +522,12 @@ export function AddDocumentModal({ visible, onClose, petId, onSaved }) {
     <KeyboardAwareScrollView
       inPageSheet
       style={{ flex: 1 }}
-      contentContainerStyle={{ padding: 20, paddingBottom: 60 }}
+      contentContainerStyle={{ padding: 20, paddingBottom: 60 + insets.bottom }}
     >
       {/* Paperwork preview — a photo thumbnail, a PDF chip, or the empty prompt. Tapping it
           re-opens the same chooser used by the buttons below. */}
       <TouchableOpacity
+        accessibilityRole="button"
         testID="pick-document-photo"
         onPress={openPicker}
         activeOpacity={0.9}
@@ -534,6 +578,7 @@ export function AddDocumentModal({ visible, onClose, petId, onSaved }) {
           { key: "choose-file", labelKey: "chooseFile", icon: Paperclip, onPress: pickFile },
         ].map(({ key, labelKey, icon: Icon, onPress }) => (
           <TouchableOpacity
+            accessibilityRole="button"
             key={key}
             testID={`doc-${key}`}
             onPress={onPress}
@@ -564,6 +609,7 @@ export function AddDocumentModal({ visible, onClose, petId, onSaved }) {
         {t("health.vetRecord.addDoc.name")}
       </Text>
       <TextInput
+        accessibilityLabel={t("health.vetRecord.addDoc.name")}
         value={name}
         onChangeText={setName}
         placeholder={t("health.vetRecord.addDoc.namePlaceholder")}
@@ -588,6 +634,8 @@ export function AddDocumentModal({ visible, onClose, petId, onSaved }) {
           const active = category === cat;
           return (
             <TouchableOpacity
+              accessibilityRole="button"
+              accessibilityState={{ selected: active }}
               key={cat}
               testID={`doc-category-${cat}`}
               onPress={() => setCategory(cat)}
@@ -668,6 +716,8 @@ export function AddDocumentModal({ visible, onClose, petId, onSaved }) {
       </View>
 
       <TouchableOpacity
+        accessibilityRole="button"
+        testID="doc-save"
         onPress={handleSave}
         disabled={!canSave}
         style={{
@@ -706,12 +756,12 @@ export function AddDocumentModal({ visible, onClose, petId, onSaved }) {
         visible={visible}
         animationType="slide"
         presentationStyle="pageSheet"
-        onRequestClose={close}
+        onRequestClose={requestClose}
       >
         <View style={{ flex: 1, backgroundColor: COLORS.cream }}>
           <View
             style={{
-              paddingTop: insets.top + 6,
+              paddingTop: sheetTop + 6,
               paddingHorizontal: 20,
               paddingBottom: 14,
               backgroundColor: MATERIALS.surface,
@@ -722,7 +772,13 @@ export function AddDocumentModal({ visible, onClose, petId, onSaved }) {
               borderBottomColor: MATERIALS.hairline,
             }}
           >
-            <TouchableOpacity onPress={close} accessibilityLabel={t("health.vetRecord.close")}>
+            <TouchableOpacity
+              testID="add-document-close"
+              onPress={requestClose}
+              accessibilityRole="button"
+              accessibilityLabel={t("health.vetRecord.close")}
+              hitSlop={{ top: 11, bottom: 11, left: 11, right: 11 }}
+            >
               <X size={22} color={COLORS.mutedBrown} />
             </TouchableOpacity>
             <Text style={[TYPE.headline, { fontWeight: "800", color: COLORS.warmBrown }]}>

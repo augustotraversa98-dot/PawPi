@@ -1,4 +1,4 @@
-import React from "react";
+import React, { useRef, useState } from "react";
 import { COLORS } from "@/constants/theme";
 import { View, Text, TouchableOpacity, Switch, Alert } from "react-native";
 import { useTranslation } from "react-i18next";
@@ -14,7 +14,8 @@ import {
   getNextReminderPreview,
   ROUTINE_TYPES,
 } from "@/data/routinesData";
-import { addWalkToCalendar } from "@/utils/calendarIntegration";
+import { addWalksToCalendar } from "@/utils/calendarIntegration";
+import { normalizeRoutineShape } from "@/utils/routineShape";
 
 const C = {
   card: "#FFFBF7",
@@ -28,9 +29,29 @@ const C = {
 };
 
 // `readOnly`: the person may SEE this routine but not change it (a caregiver on a shared dog) — no pause switch, no edit, no delete.
-export default function RoutineCard({ routine, onEdit, onToggle, onDelete, readOnly = false }) {
+export default function RoutineCard({ routine: rawRoutine, onEdit, onToggle, onDelete, readOnly = false }) {
   const { t } = useTranslation();
+  // Stored list fields may be malformed (an object where a list belongs): read them as lists.
+  const routine = normalizeRoutineShape(rawRoutine);
   const config = ROUTINE_TYPE_CONFIG[routine.type];
+  // One "Add to calendar" run at a time: a second tap while the first is still asking / writing
+  // used to add every walk to the calendar twice.
+  const [addingToCalendar, setAddingToCalendar] = useState(false);
+  const addingRef = useRef(false);
+  const handleAddToCalendar = async () => {
+    if (addingRef.current) return;
+    addingRef.current = true;
+    setAddingToCalendar(true);
+    try {
+      await addWalksToCalendar(routine.walks, routine.petName || t("routineCard.yourPet"));
+    } catch (error) {
+      // addWalksToCalendar alerts on its own failures; never leave an unhandled rejection here.
+      console.error("[RoutineCard] Add to calendar failed:", error);
+    } finally {
+      addingRef.current = false;
+      setAddingToCalendar(false);
+    }
+  };
 
   // Delete is a SOFT delete (handled by the store): the routine leaves every
   // listing and its future reminders/heads-up acks are cleared, but past health
@@ -84,7 +105,10 @@ export default function RoutineCard({ routine, onEdit, onToggle, onDelete, readO
     displayLabel = routine.name ? `${routine.name} · ${careLabel}` : careLabel;
   } else if (
     routine.type === ROUTINE_TYPES.WELLNESS_CHECK &&
-    routine.wellnessCheckItems
+    // A list of checks. Old rows can hold a schedule object ({ day, time, frequency }) here instead:
+    // `.map` on it crashed the whole Reminders & routines screen (QA 2026-12-04). Such a routine
+    // falls through to the generic label, like the summary below already does.
+    Array.isArray(routine.wellnessCheckItems)
   ) {
     const itemLabels = {
       general: t("routineCard.wellness.general"),
@@ -322,6 +346,7 @@ export default function RoutineCard({ routine, onEdit, onToggle, onDelete, readO
 
         {readOnly ? null : (
           <Switch
+            accessibilityLabel={displayLabel}
             value={routine.isActive}
             onValueChange={() => onToggle(routine.id)}
             trackColor={{ false: C.sand, true: C.sage + "60" }}
@@ -405,13 +430,14 @@ export default function RoutineCard({ routine, onEdit, onToggle, onDelete, readO
           {/* Add to Calendar - Walk Routines Only */}
           {routine.type === ROUTINE_TYPES.WALK && routine.walks?.length > 0 && (
             <TouchableOpacity
-              onPress={async () => {
-                // Add all walks to calendar
-                for (const walk of routine.walks) {
-                  await addWalkToCalendar(walk, routine.petName || t("routineCard.yourPet"));
-                }
-              }}
+              testID="routine-add-to-calendar"
+              accessibilityRole="button"
+              accessibilityState={{ disabled: addingToCalendar, busy: addingToCalendar }}
+              disabled={addingToCalendar}
+              onPress={handleAddToCalendar}
               style={{
+                opacity: addingToCalendar ? 0.6 : 1,
+                minHeight: 44,
                 backgroundColor: C.card,
                 borderRadius: 12,
                 paddingVertical: 10,
@@ -427,6 +453,7 @@ export default function RoutineCard({ routine, onEdit, onToggle, onDelete, readO
               <CalendarIcon size={14} color={C.sage} />
               <Text
                 style={{
+                  flexShrink: 1,
                   fontSize: 13,
                   fontWeight: "700",
                   color: C.sage,
@@ -443,6 +470,7 @@ export default function RoutineCard({ routine, onEdit, onToggle, onDelete, readO
         <>
       {/* Edit Button */}
       <TouchableOpacity
+        accessibilityRole="button"
         onPress={() => onEdit(routine)}
         style={{
           backgroundColor: C.sand,
@@ -457,7 +485,7 @@ export default function RoutineCard({ routine, onEdit, onToggle, onDelete, readO
         }}
       >
         <Edit3 size={14} color={C.mutedBrown} />
-        <Text style={{ fontSize: 13, fontWeight: "600", color: C.mutedBrown }}>
+        <Text style={{ flexShrink: 1, fontSize: 13, fontWeight: "600", color: C.mutedBrown }}>
           {t("routineCard.editRoutine")}
         </Text>
         <ChevronRight size={14} color={C.mutedBrown} />
@@ -465,6 +493,7 @@ export default function RoutineCard({ routine, onEdit, onToggle, onDelete, readO
 
       {/* Delete Button — consistent across every routine type */}
       <TouchableOpacity
+        accessibilityRole="button"
         onPress={handleDeletePress}
         style={{
           marginTop: 8,

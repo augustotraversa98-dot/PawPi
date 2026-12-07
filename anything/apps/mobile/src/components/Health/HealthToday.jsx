@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useCallback } from "react";
 import { View, Text, TouchableOpacity, Alert } from "react-native";
+import { formatLocalDate } from "@/utils/localeDateTime";
 import { useTranslation } from "react-i18next";
 import { RefreshableScrollView } from "@/components/RefreshableScrollView";
 import {
@@ -30,7 +31,7 @@ import {
   Eye,
   X,
 } from "lucide-react-native";
-import { useRouter } from "expo-router";
+import { useGuardedRouter } from "@/hooks/useGuardedRouter";
 import { useQueryClient } from "@tanstack/react-query";
 import useRemindersStore from "@/store/remindersStore";
 import useRoutinesStore from "@/store/routinesStore";
@@ -66,8 +67,8 @@ import {
 const OVERDUE_COLLAPSE_THRESHOLD = 5;
 
 export default function HealthToday() {
-  const { t, i18n } = useTranslation();
-  const router = useRouter();
+  const { t } = useTranslation();
+  const router = useGuardedRouter();
   const queryClient = useQueryClient();
   const { data: currentPet } = useCurrentPet();
   // (AUDIT A-17) Subscribe with per-field selectors instead of the whole store,
@@ -301,6 +302,8 @@ export default function HealthToday() {
 
         queryClient.invalidateQueries({ queryKey: ["health", "food-logs"] });
         queryClient.invalidateQueries({ queryKey: ["health", "timeline"] });
+        // A food log fills the Care Ring's Care segment.
+        invalidateResolution([]);
         completeReminder(reminder.id);
         Alert.alert(`✅ ${t("health.todayView.alertLoggedTitle")}`, t("health.todayView.alertLoggedBody", { title: reminder.title }));
         return;
@@ -320,6 +323,14 @@ export default function HealthToday() {
     completeReminder(reminderId);
     invalidateResolution(["wellness-logs", "weight-logs"]);
     Alert.alert(`✅ ${t("health.todayView.alertSavedTitle")}`, t("health.todayView.alertLoggedBody", { title: wellnessReminder?.title || t("health.todayView.actionComplete") }));
+  };
+
+  // FeedingCountdownCard (and its issue sheet) already saved the food log and showed
+  // its own confirmation: only complete this instance. Routing it through
+  // handleComplete would pop the "how did it go?" choice and could log the meal twice.
+  const handleFeedingLogged = (reminder) => {
+    completeReminder(reminder.id);
+    invalidateResolution([]);
   };
 
   const handleSomethingOff = (reminder) => {
@@ -475,7 +486,7 @@ export default function HealthToday() {
         <FeedingCountdownCard
           key={reminder.id}
           reminder={reminder}
-          onComplete={handleComplete}
+          onComplete={handleFeedingLogged}
           onSnooze={handleSnooze}
         />
       );
@@ -522,10 +533,12 @@ export default function HealthToday() {
           {t("health.todayView.title")}
         </Text>
         <Text style={[TYPE.callout, { color: COLORS.mutedBrown }]}>
-          {new Date().toLocaleDateString(i18n?.language || "en-US", {
+          {/* The app-wide date locale (es-AR / en-GB), like every other date: i18n.language ("en") gave US order. */}
+          {formatLocalDate(new Date(), {
             weekday: "long",
             month: "long",
             day: "numeric",
+            year: undefined,
           })}
         </Text>
       </View>
@@ -563,6 +576,8 @@ export default function HealthToday() {
       {overdueReminders.length > 0 && (
         <View style={{ marginBottom: SPACING.xxl }}>
           <TouchableOpacity
+            accessibilityRole="button"
+            accessibilityState={{ expanded: isOverdueExpanded }}
             onPress={() => setOverdueExpanded(!isOverdueExpanded)}
             activeOpacity={0.7}
             style={{
@@ -578,7 +593,7 @@ export default function HealthToday() {
                 color={COLORS.coral}
                 style={{ marginRight: SPACING.sm }}
               />
-              <Text style={[TYPE.headline, { color: COLORS.coral }]}>
+              <Text style={[TYPE.headline, { flexShrink: 1, color: COLORS.coral }]}>
                 {t("health.todayView.overdue", { count: overdueReminders.length })}
               </Text>
             </View>
@@ -643,7 +658,7 @@ export default function HealthToday() {
                       }}
                     >
                       <ActionIcon size={16} color="#FFF" strokeWidth={2.5} />
-                      <Text style={[TYPE.callout, { fontWeight: "700", color: "#FFF" }]}>
+                      <Text style={[TYPE.callout, { flexShrink: 1, fontWeight: "700", color: "#FFF" }]}>
                         {action.label}
                       </Text>
                     </PressableScale>
@@ -680,6 +695,8 @@ export default function HealthToday() {
       {snoozedReminders.length > 0 && (
         <View style={{ marginBottom: SPACING.xxl }}>
           <TouchableOpacity
+            accessibilityRole="button"
+            accessibilityState={{ expanded: isSnoozedExpanded }}
             onPress={() => setSnoozedExpanded(!isSnoozedExpanded)}
             activeOpacity={0.7}
             style={{
@@ -695,7 +712,7 @@ export default function HealthToday() {
                 color={COLORS.terracotta}
                 style={{ marginRight: SPACING.sm }}
               />
-              <Text style={[TYPE.headline, { color: COLORS.terracotta }]}>
+              <Text style={[TYPE.headline, { flexShrink: 1, color: COLORS.terracotta }]}>
                 {t("health.todayView.snoozed", { count: snoozedReminders.length })}
               </Text>
             </View>
@@ -766,7 +783,7 @@ export default function HealthToday() {
                         }}
                       >
                         <ActionIcon size={16} color="#FFF" strokeWidth={2.5} />
-                        <Text style={[TYPE.callout, { fontWeight: "700", color: "#FFF" }]}>
+                        <Text style={[TYPE.callout, { flexShrink: 1, fontWeight: "700", color: "#FFF" }]}>
                           {action.label}
                         </Text>
                       </PressableScale>
@@ -904,7 +921,7 @@ export default function HealthToday() {
                 gap: SPACING.xs,
               }}
             >
-              <Text style={[TYPE.subhead, { color: COLORS.terracotta }]}>
+              <Text style={[TYPE.subhead, { flexShrink: 1, color: COLORS.terracotta }]}>
                 {t("health.todayView.manageRoutines")}
               </Text>
               <ChevronRight size={14} color={COLORS.terracotta} />
@@ -969,7 +986,7 @@ export default function HealthToday() {
                     }}
                   >
                     <ActionIcon size={16} color="#FFF" strokeWidth={2.5} />
-                    <Text style={[TYPE.callout, { fontWeight: "700", color: "#FFF" }]}>
+                    <Text style={[TYPE.callout, { flexShrink: 1, fontWeight: "700", color: "#FFF" }]}>
                       {action.label}
                     </Text>
                   </PressableScale>
@@ -1014,7 +1031,7 @@ export default function HealthToday() {
                 gap: SPACING.xs,
               }}
             >
-              <Text style={[TYPE.subhead, { color: COLORS.terracotta }]}>
+              <Text style={[TYPE.subhead, { flexShrink: 1, color: COLORS.terracotta }]}>
                 {t("health.todayView.manageRoutines")}
               </Text>
               <ChevronRight size={14} color={COLORS.terracotta} />
@@ -1088,7 +1105,7 @@ export default function HealthToday() {
         petName={currentPet?.name}
         onClose={() => setFeedingIssueReminder(null)}
         onSaved={() => {
-          if (feedingIssueReminder) completeReminder(feedingIssueReminder.id);
+          if (feedingIssueReminder) handleFeedingLogged(feedingIssueReminder);
           setFeedingIssueReminder(null);
         }}
       />

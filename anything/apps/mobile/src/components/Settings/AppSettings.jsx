@@ -71,6 +71,7 @@ import { readTelemetryEnabled, setTelemetryEnabled } from "@/telemetry/telemetry
 import { markExpectedNavigation } from "@/telemetry/navExpect";
 import { clearAccountStorage } from "@/utils/accountStorage";
 import DeleteAccountModal from "@/components/Settings/DeleteAccountModal";
+import AccountIdentityRows from "@/components/Settings/AccountIdentityRows";
 import { loadDeleteAccountContext, accountDeletionRequest } from "@/utils/deleteAccountContext";
 import { goBackOr } from "@/utils/navigationBack";
 
@@ -112,6 +113,8 @@ function LanguageSelector() {
         <TouchableOpacity
           key={o.value}
           testID={`lang-${o.value}`}
+          accessibilityRole="radio"
+          accessibilityState={{ selected: pref === o.value }}
           onPress={() => choose(o.value)}
           style={{
             flexDirection: "row",
@@ -430,6 +433,7 @@ function NotificationToggles() {
             </View>
             <Switch
               testID={`notif-toggle-${row.key}`}
+              accessibilityLabel={row.label}
               value={enabled}
               onValueChange={(v) => toggle(row.key, v)}
               trackColor={{ false: C.peach, true: C.coral }}
@@ -470,6 +474,7 @@ function NotificationToggles() {
           </View>
           <Switch
             testID={`notif-owner-toggle-${row.key}`}
+            accessibilityLabel={row.label}
             value={ownerPrefs[row.key] === true}
             onValueChange={(v) => toggleOwner(row.key, v)}
             trackColor={{ false: C.peach, true: C.coral }}
@@ -501,6 +506,7 @@ function NotificationToggles() {
               ].map(({ field, label }) => (
                 <View key={field} style={{ flex: 1, flexDirection: "row", alignItems: "center", justifyContent: "space-between", backgroundColor: C.sand, borderRadius: 12, borderWidth: 1, borderColor: C.peach, paddingHorizontal: 10, paddingVertical: 8 }}>
                   <TouchableOpacity
+                    accessibilityRole="button"
                     testID={`quiet-${field}-dec`}
                     accessibilityLabel={`${label} -1`}
                     onPress={() => stepHour(field, -1)}
@@ -515,6 +521,7 @@ function NotificationToggles() {
                     </Text>
                   </View>
                   <TouchableOpacity
+                    accessibilityRole="button"
                     testID={`quiet-${field}-inc`}
                     accessibilityLabel={`${label} +1`}
                     onPress={() => stepHour(field, 1)}
@@ -612,6 +619,7 @@ function BusinessNotifRow({ row, enabled, onToggle, isLast, t }) {
       {onToggle ? (
         <Switch
           testID={`biz-notif-toggle-${row.key}`}
+          accessibilityLabel={t(row.labelKey)}
           value={enabled}
           onValueChange={(v) => onToggle(row.key, v)}
           trackColor={{ false: C.peach, true: C.coral }}
@@ -800,9 +808,10 @@ export default function AppSettings({ mode = "petOwner" }) {
 
   // Privacy Policy / Terms / EULA → the hosted pages on www.pawpi.info (constants/legal.js). A row only
   // renders when its URL is configured, so there is never a dead link.
-  const openLegalUrl = (url) => {
+  // The failure alert is titled with the link that failed (it said "Privacy Policy" for Terms / EULA too).
+  const openLegalUrl = (url, label = t("settings.privacyPolicy")) => {
     Linking.openURL(withAppLanguage(url)).catch(() =>
-      Alert.alert(t("settings.privacyPolicy"), t("common.pleaseTryAgain")),
+      Alert.alert(label, t("common.pleaseTryAgain")),
     );
   };
 
@@ -852,13 +861,17 @@ export default function AppSettings({ mode = "petOwner" }) {
       </Text>
       {isSwitch ? (
         <Switch
+          accessibilityLabel={label}
           value={value}
           onValueChange={onValueChange}
           trackColor={{ false: C.peach, true: C.coral }}
           thumbColor="#FFF"
         />
       ) : (
-        <Text style={{ color: C.mutedBrown, fontSize: 13, fontWeight: "600" }}>
+        <Text
+          numberOfLines={2}
+          style={{ flexShrink: 1, maxWidth: "50%", textAlign: "right", color: C.mutedBrown, fontSize: 13, fontWeight: "600" }}
+        >
           {value}
         </Text>
       )}
@@ -1006,7 +1019,7 @@ export default function AppSettings({ mode = "petOwner" }) {
               label={t("settings.termsOfService")}
               icon={FileText}
               value="→"
-              onPress={() => openLegalUrl(TERMS_OF_SERVICE_URL)}
+              onPress={() => openLegalUrl(TERMS_OF_SERVICE_URL, t("settings.termsOfService"))}
             />
           ) : null}
           {EULA_URL ? (
@@ -1014,7 +1027,7 @@ export default function AppSettings({ mode = "petOwner" }) {
               label={t("settings.eula")}
               icon={ScrollText}
               value="→"
-              onPress={() => openLegalUrl(EULA_URL)}
+              onPress={() => openLegalUrl(EULA_URL, t("settings.eula"))}
             />
           ) : null}
         </SectionCard>
@@ -1031,8 +1044,12 @@ export default function AppSettings({ mode = "petOwner" }) {
 {t("settings.accountSection")}
         </Text>
         <SectionCard>
+          {/* Which email this phone is signed in with, and Change password (an emailed reset link). */}
+          <AccountIdentityRows />
           <TouchableOpacity
             testID="delete-account"
+            accessibilityRole="button"
+            accessibilityState={{ disabled: deleting || preparingDelete, busy: deleting || preparingDelete }}
             onPress={confirmDeleteAccount}
             disabled={deleting || preparingDelete}
             style={{
@@ -1083,7 +1100,8 @@ export default function AppSettings({ mode = "petOwner" }) {
           >
             {`PawPi ${formatAppVersion()}`.trim()}
           </Text>
-          <Text style={{ color: C.peach, fontSize: 11 }}>
+          {/* mutedBrown, not peach: peach on cream was close to invisible (QA night N-36). */}
+          <Text testID="settings-made-with" style={{ color: C.mutedBrown, fontSize: 11 }}>
             {t("settings.madeWith")}
           </Text>
         </View>

@@ -8,11 +8,11 @@ import {
   Platform,
   ActivityIndicator,
   Alert,
+  AppState,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useRouter } from "expo-router";
-import * as Location from "expo-location";
-import { ArrowLeft, Plus, Users, Navigation, CalendarDays } from "lucide-react-native";
+import { ArrowLeft, Plus, Users, Navigation, CalendarDays, MapPin } from "lucide-react-native";
 import { useTranslation } from "react-i18next";
 import {
   COLORS,
@@ -27,12 +27,15 @@ import MapLocationView from "@/components/Map/MapLocationView";
 import { useEvents, useRsvpEvent, useCancelEvent } from "@/hooks/useEvents";
 import { ModerationMenu } from "@/components/moderation/ModerationMenu";
 import { isValidCoord } from "@/utils/walkBuddies";
+import { resolveLocation } from "@/utils/resolveLocation";
 import {
   addEventToCalendar,
+  alertCalendarPermissionNeeded,
   removeSurfaceEventFromCalendar,
 } from "@/utils/calendarIntegration";
 import { friendlyErrorMessage } from "@/utils/appAlert";
 import ScreenErrorBoundary from "@/components/ScreenErrorBoundary";
+import { openUrlOrAlert } from "@/utils/openExternalUrl";
 
 // Community Events / meetups (ticket 2.74). Upcoming published events on a 2.68 Apple map + a list;
 // RSVP toggle (going/not_going) with a live attendee count; "Directions" to Apple Maps; hosts can
@@ -52,7 +55,7 @@ function openDirections(e) {
     Platform.OS === "ios"
       ? `http://maps.apple.com/?daddr=${q}`
       : `https://www.google.com/maps/dir/?api=1&destination=${q}`;
-  Linking.openURL(url).catch(() => {});
+  openUrlOrAlert(url);
 }
 
 // A render error on this screen shows a friendly "Something went wrong" with Try again / Back
@@ -69,26 +72,29 @@ function EventsContent() {
   const insets = useSafeAreaInsets();
   const router = useRouter();
   const { t } = useTranslation();
-  const [coord, setCoord] = useState(null);
+  // { status: "checking" | "ready" | "off" | "denied" | "unavailable", coord }
+  const [loc, setLoc] = useState({ status: "checking", coord: null });
+  const coord = loc.coord;
 
   useEffect(() => {
     let active = true;
-    (async () => {
-      try {
-        const { status } = await Location.requestForegroundPermissionsAsync();
-        if (status !== "granted") return;
-        const pos = await Location.getCurrentPositionAsync({});
-        if (active && isValidCoord(pos?.coords?.latitude, pos?.coords?.longitude)) {
-          setCoord({ lat: pos.coords.latitude, lng: pos.coords.longitude });
-        }
-      } catch {
-        /* location is optional — fall back to the un-filtered list */
-      }
-    })();
+    const check = (prompt) =>
+      resolveLocation({ prompt, t }).then((next) => {
+        if (active) setLoc((prev) => (prev.status === "ready" && next.status !== "ready" ? prev : next));
+      });
+    check(true);
+    // Coming back from Settings with location turned on picks it up without leaving the screen.
+    // Re-checks never prompt (no permission dialog every time the app comes to the front).
+    const sub = AppState.addEventListener?.("change", (state) => {
+      if (state === "active") check(false);
+    });
     return () => {
       active = false;
+      sub?.remove?.();
     };
   }, []);
+
+  const noLocation = loc.status === "off" || loc.status === "denied" || loc.status === "unavailable";
 
   const { data, isLoading, isError, refetch } = useEvents(coord || {});
   // Only a real array is a list; anything else (null, an object from an odd response) is "no events".
@@ -135,15 +141,23 @@ function EventsContent() {
       result = { success: false };
     }
     if (result?.success) {
-      rsvp.mutate({ eventId: e.id, status: "going", calendar_event_id: result.eventId });
+      // If PawPi cannot remember the calendar entry, a later tap would add a second copy: say so (R2-G-20).
+      rsvp.mutate(
+        { eventId: e.id, status: "going", calendar_event_id: result.eventId },
+        { onError: () => Alert.alert(t("calendar.permissionTitle"), t("calendar.linkNotSaved")) },
+      );
       Alert.alert(
         e.my_calendar_event_id ? t("calendar.updated") : t("calendar.added"),
         e.title,
       );
+    } else if (result?.declined) {
+      // "Not now" on the calendar prompt: nothing more to say (QA night N-12).
     } else if (result?.error === "permission_denied") {
-      Alert.alert(t("calendar.permissionTitle"), t("calendar.permissionBody"));
+      // Refused for good → offer the phone's settings (R2-F-14). Event copy speaks of the RSVP, not a booking (R2-G-21).
+      if (result.blocked) alertCalendarPermissionNeeded("blocked");
+      else Alert.alert(t("calendar.permissionTitle"), t("calendar.permissionBodyEvent"));
     } else {
-      Alert.alert(t("calendar.permissionTitle"), t("calendar.couldNotAdd"));
+      Alert.alert(t("calendar.permissionTitle"), t("calendar.couldNotAddEvent"));
     }
   };
 
@@ -153,7 +167,19 @@ function EventsContent() {
       {
         text: t("events.cancelEvent"),
         style: "destructive",
-        onPress: () => cancel.mutate(e.id),
+        onPress: () =>
+          cancel.mutate(e.id, {
+            // The host's own phone-calendar entry for a cancelled event must not stay behind.
+            onSuccess: () => {
+              if (e.my_calendar_event_id) {
+                Promise.resolve()
+                  .then(() => removeSurfaceEventFromCalendar(e.my_calendar_event_id))
+                  .catch(() => {});
+              }
+            },
+            // useCancelEvent has no error handler: a failed cancel used to do nothing at all.
+            onError: (err) => Alert.alert(t("events.couldNotCancel"), friendlyErrorMessage(err)),
+          }),
       },
     ]);
   };
@@ -192,6 +218,29 @@ function EventsContent() {
       </GlassSurface>
 
       <ScrollView contentContainerStyle={{ padding: SPACING.lg, paddingBottom: 60 }}>
+        {noLocation && (
+          <Card
+            testID="events-location-off"
+            radius={RADIUS.card}
+            style={{ padding: SPACING.lg, alignItems: "center", marginBottom: SPACING.md }}
+          >
+            <MapPin size={24} color={COLORS.mutedBrown} />
+            <Text style={[TYPE.headline, { color: COLORS.warmBrown, fontWeight: "800", marginTop: SPACING.sm, textAlign: "center" }]}>
+              {t("events.locationOffTitle")}
+            </Text>
+            <Text style={[TYPE.subhead, { color: COLORS.mutedBrown, fontWeight: "500", marginTop: SPACING.xs, marginBottom: SPACING.md, textAlign: "center" }]}>
+              {t("events.locationOffBody")}
+            </Text>
+            <PressableScale
+              testID="events-open-settings"
+              accessibilityRole="button"
+              onPress={() => Promise.resolve(Linking.openSettings?.()).catch(() => {})}
+              style={{ backgroundColor: COLORS.coral, paddingHorizontal: 20, paddingVertical: 10, borderRadius: RADIUS.chip }}
+            >
+              <Text style={{ color: COLORS.cream, fontWeight: "700" }}>{t("events.openSettings")}</Text>
+            </PressableScale>
+          </Card>
+        )}
         {isLoading ? (
           <ActivityIndicator color={COLORS.coral} style={{ marginTop: SPACING.xxl }} />
         ) : isError ? (
@@ -225,7 +274,8 @@ function EventsContent() {
           </Card>
         ) : (
           <>
-            {markers.length > 0 && (
+            {/* The map only appears with a REAL position (it fits the nearby events, as before). */}
+            {loc.status === "ready" && markers.length > 0 && (
               <View style={{ marginBottom: SPACING.lg }}>
                 <MapLocationView points={markers} height={200} />
               </View>
@@ -256,17 +306,24 @@ function EventsContent() {
                 </Text>
                 <View style={{ flexDirection: "row", alignItems: "center", gap: 6, marginTop: SPACING.xs }}>
                   <Users size={13} color={COLORS.mutedBrown} />
-                  <Text style={[TYPE.footnote, { color: COLORS.mutedBrown }]}>
-                    {e.attendee_count ?? 0} {t("events.going")}
+                  <Text style={[TYPE.footnote, { flexShrink: 1, color: COLORS.mutedBrown }]}>
+                    {t("events.goingCount", { count: Number(e.attendee_count) || 0 })}
                     {e.host_username ? ` · ${t("events.by")} @${e.host_username}` : ""}
                   </Text>
                 </View>
 
-                <View style={{ flexDirection: "row", gap: SPACING.md, marginTop: SPACING.sm, alignItems: "center" }}>
+                {/* Wraps: RSVP + "Added to your calendar" + Directions + Cancel did not fit one row on a
+                    360dp phone (worse in Spanish / large text) and the last ones were cut off. */}
+                <View style={{ flexDirection: "row", flexWrap: "wrap", columnGap: SPACING.md, marginTop: SPACING.sm, alignItems: "center" }}>
                   <PressableScale
                     testID={`event-rsvp-${e.id}`}
+                    accessibilityRole="button"
+                    accessibilityState={{ selected: e.my_rsvp === "going", busy: rsvp.isPending }}
+                    disabled={rsvp.isPending}
                     onPress={() => toggleRsvp(e)}
                     style={{
+                      minHeight: 44,
+                      justifyContent: "center",
                       backgroundColor: e.my_rsvp === "going" ? COLORS.sageDark : COLORS.coral,
                       borderRadius: RADIUS.control,
                       paddingHorizontal: SPACING.lg,
@@ -280,11 +337,12 @@ function EventsContent() {
                   {e.my_rsvp === "going" && (
                     <PressableScale
                       testID={`event-add-calendar-${e.id}`}
+                      accessibilityRole="button"
                       onPress={() => addToCalendar(e)}
-                      style={{ flexDirection: "row", alignItems: "center", gap: 6 }}
+                      style={{ flexDirection: "row", alignItems: "center", gap: 6, minHeight: 44 }}
                     >
                       <CalendarDays size={15} color={COLORS.sageDark} />
-                      <Text style={[TYPE.subhead, { color: COLORS.sageDark, fontWeight: "700" }]}>
+                      <Text style={[TYPE.subhead, { flexShrink: 1, color: COLORS.sageDark, fontWeight: "700" }]}>
                         {e.my_calendar_event_id ? t("calendar.added") : t("calendar.addToCalendar")}
                       </Text>
                     </PressableScale>
@@ -292,15 +350,22 @@ function EventsContent() {
                   {isValidCoord(e.lat, e.lng) && (
                     <PressableScale
                       testID={`event-directions-${e.id}`}
+                      accessibilityRole="button"
                       onPress={() => openDirections(e)}
-                      style={{ flexDirection: "row", alignItems: "center", gap: 6 }}
+                      style={{ flexDirection: "row", alignItems: "center", gap: 6, minHeight: 44 }}
                     >
                       <Navigation size={15} color={COLORS.sageDark} />
                       <Text style={[TYPE.callout, { color: COLORS.sageDark, fontWeight: "700" }]}>{t("events.directions")}</Text>
                     </PressableScale>
                   )}
                   {e.is_host && (
-                    <PressableScale testID={`event-cancel-${e.id}`} onPress={() => confirmCancel(e)}>
+                    <PressableScale
+                      testID={`event-cancel-${e.id}`}
+                      accessibilityRole="button"
+                      accessibilityLabel={t("events.cancelEvent")}
+                      onPress={() => confirmCancel(e)}
+                      style={{ minHeight: 44, justifyContent: "center" }}
+                    >
                       <Text style={[TYPE.callout, { color: "#C2410C", fontWeight: "700" }]}>{t("events.cancel")}</Text>
                     </PressableScale>
                   )}

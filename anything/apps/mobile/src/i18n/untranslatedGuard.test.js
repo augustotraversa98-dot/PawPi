@@ -18,6 +18,7 @@ const esFlat = flatten(es);
 
 // key -> why the Spanish value is legitimately the same as the English one.
 const SAME_ON_PURPOSE = {
+  "routinesUi.scheduledTime.forPet": "{{petName}} · {{title}} — names and a separator only, no words",
   "smartEntry.choice.weight_unit.kg": "unit",
   "smartEntry.choice.weight_unit.lbs": "unit",
   "smartEntry.choice.log_kind.wellness": "same word (General)",
@@ -55,7 +56,12 @@ const SAME_ON_PURPOSE = {
   "health.feeding.appetiteNormal": "same word (Normal)",
   "walkFeedback.level.normal": "same word (Normal)",
   "walkFeedback.paceOpt.normal": "same word (Normal)",
+  "routinesUi.durationPaceSelector.paceOpt.normal": "same word (Normal)",
   "walkItem.paceNormal": "same word (normal)",
+  "trackers.pee.volumeOptions.normal": "same word (Normal)",
+  "trackers.vomit.appetiteOptions.normal": "same word (Normal)",
+  "trackers.vomit.energyOptions.normal": "same word (Normal)",
+  "trackers.poo.consistencyOptions.normal": "same word (Normal)",
   "health.feeding.finishedNo": "same word (No)",
   "health.feeding.no": "same word (No)",
   "trackers.shared.no": "same word (No)",

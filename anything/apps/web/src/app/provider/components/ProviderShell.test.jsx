@@ -146,9 +146,12 @@ describe("ProviderShell foundation", () => {
     for (const label of labels) {
       expect(screen.getByRole("link", { name: label })).toBeInTheDocument();
     }
-    // The nav items, plus the brand link back to the public site.
+    // The nav items, plus the labelled link back to the public site (the logo duplicate is aria-hidden).
     expect(screen.getAllByRole("link")).toHaveLength(labels.length + 1);
-    expect(screen.getByRole("link", { name: "PawPi website" })).toHaveAttribute("href", "/");
+    const site = screen.getByRole("link", { name: "PawPi website" });
+    expect(site).toHaveAttribute("href", "/");
+    // Visible text, not just an aria-label on the logo: a signed-in business has to be able to see the way out.
+    expect(site).toHaveTextContent("PawPi website");
   });
 
   it("renders the group headers in order and marks the active item", async () => {

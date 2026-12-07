@@ -29,6 +29,8 @@ export function PetSwitcher({ variant = "pill" }) {
     variant === "row" ? (
       <TouchableOpacity
         onPress={() => setPickerVisible(true)}
+        accessibilityRole="button"
+        accessibilityLabel={t("pets.myDogs")}
         activeOpacity={0.9}
         style={{
           flexDirection: "row",
@@ -64,6 +66,9 @@ export function PetSwitcher({ variant = "pill" }) {
     ) : (
       <TouchableOpacity
         onPress={() => setPickerVisible(true)}
+        accessibilityRole="button"
+        accessibilityLabel={currentPet?.name ? `${t("pets.myDogs")}: ${currentPet.name}` : t("pets.myDogs")}
+        hitSlop={{ top: 4, bottom: 4, left: 0, right: 0 }}
         activeOpacity={0.85}
         style={{
           flexDirection: "row",

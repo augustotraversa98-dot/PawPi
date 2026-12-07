@@ -56,6 +56,8 @@ export function LifeStageCard({ petId, petName, canEdit = true }) {
                 o.key === data.override;
               return (
                 <TouchableOpacity
+                  accessibilityRole="button"
+                  accessibilityState={{ selected }}
                   key={o.i18n}
                   testID={`life-stage-opt-${o.key ?? "auto"}`}
                   onPress={() => onPick(o.key)}

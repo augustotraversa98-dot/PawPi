@@ -1,6 +1,7 @@
 import { MATERIALS } from "@/constants/theme";
 import React from "react";
-import { View, Text, TouchableOpacity, Modal } from "react-native";
+import { View, Text, TouchableOpacity, Modal, Pressable } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { X } from "lucide-react-native";
 import { WALK_ROUTINE_COLORS as C } from "@/constants/walkRoutineColors";
 import { useTranslation } from "react-i18next";
@@ -12,6 +13,8 @@ export default function WalkCountSelector({
   petName,
 }) {
   const { t } = useTranslation();
+  // Modals are edge-to-edge on Android (SDK 54): keep the last option above the navigation bar.
+  const insets = useSafeAreaInsets();
   const petLabel = petName || t("healthDataUi.yourPetLower");
   return (
     <Modal visible={visible} animationType="slide" transparent={true} onRequestClose={onClose}>
@@ -22,12 +25,20 @@ export default function WalkCountSelector({
           justifyContent: "flex-end",
         }}
       >
+        <Pressable
+          style={{ flex: 1 }}
+          onPress={onClose}
+          accessibilityRole="button"
+          accessibilityLabel={t("common.close")}
+          testID="walk-count-backdrop"
+        />
         <View
+          testID="walk-count-sheet"
           style={{
             backgroundColor: C.cream,
             borderTopLeftRadius: 24,
             borderTopRightRadius: 24,
-            paddingBottom: 40,
+            paddingBottom: Math.max(insets.bottom, 16) + 24,
           }}
         >
           <View
@@ -57,6 +68,7 @@ export default function WalkCountSelector({
             </View>
             <TouchableOpacity
               accessibilityLabel={t("common.close")} accessibilityRole="button"
+              hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
               onPress={onClose}
               style={{
                 width: 36,
@@ -75,6 +87,7 @@ export default function WalkCountSelector({
             {[1, 2].map((count) => (
               <TouchableOpacity
                 key={count}
+                accessibilityRole="button"
                 onPress={() => onSelectCount(count)}
                 style={{
                   backgroundColor: C.card,
@@ -100,6 +113,7 @@ export default function WalkCountSelector({
             ))}
 
             <TouchableOpacity
+              accessibilityRole="button"
               onPress={() => onSelectCount("custom")}
               style={{
                 backgroundColor: C.sand,

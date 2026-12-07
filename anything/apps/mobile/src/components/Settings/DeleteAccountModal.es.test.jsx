@@ -44,3 +44,15 @@ it("failure message is about DELETING, es-AR voseo, never \"guardar\" (night run
   expect(es.settings.deleteErrorBody).toBe("No se pudo eliminar tu cuenta. Probá de nuevo.");
   expect(es.settings.deleteErrorBody).not.toMatch(/guardar/i);
 });
+
+test("R7-2-06: Android Back cancels when idle, and is ignored while the deletion is running", () => {
+  const { Modal } = require("react-native");
+  const onCancel = jest.fn();
+  const idle = render(<DeleteAccountModal visible onCancel={onCancel} onConfirm={() => {}} />);
+  idle.UNSAFE_getByType(Modal).props.onRequestClose();
+  expect(onCancel).toHaveBeenCalledTimes(1);
+  idle.unmount();
+  const busy = render(<DeleteAccountModal visible busy onCancel={onCancel} onConfirm={() => {}} />);
+  busy.UNSAFE_getByType(Modal).props.onRequestClose();
+  expect(onCancel).toHaveBeenCalledTimes(1);
+});

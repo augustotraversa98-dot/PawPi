@@ -4,9 +4,11 @@
 import React from "react";
 import { render } from "@testing-library/react-native";
 
-jest.mock("react-i18next", () =>
-  require("@/i18n/testMock").makeReactI18nextMock(),
-);
+const mockLang = { current: "en" };
+jest.mock("react-i18next", () => ({
+  ...require("@/i18n/testMock").makeReactI18nextMock(),
+  getI18n: () => ({ language: mockLang.current }),
+}));
 
 jest.mock("lucide-react-native", () =>
   new Proxy({}, { get: () => () => null }),
@@ -44,5 +46,13 @@ describe("RatingBadge", () => {
       <RatingBadge avgRating={null} reviewCount={5} />,
     );
     expect(getByText("New")).toBeTruthy();
+  });
+
+  // R3-4: toFixed always wrote "4.5"; Spanish writes a decimal comma.
+  it("writes the average with the decimal separator of the app language", () => {
+    mockLang.current = "es";
+    const { getByText } = render(<RatingBadge avgRating={4.5} reviewCount={12} />);
+    expect(getByText("4,5")).toBeTruthy();
+    mockLang.current = "en";
   });
 });

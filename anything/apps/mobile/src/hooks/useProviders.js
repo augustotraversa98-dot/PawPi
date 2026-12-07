@@ -65,6 +65,9 @@ export function useDiscoverProviders(arg = "vet") {
 export function useMyBookings() {
   return useQuery({
     queryKey: ["my-bookings", "owner"],
+    // Booking status is changed by the PROVIDER (confirm / decline / complete, on their device) and by the owner's
+    // Health → vet appointment edits, none of which can invalidate this cache: read it again on every opening.
+    refetchOnMount: "always",
     queryFn: async () => {
       // The upcoming/past split happens server-side against this DATE, so it must be the
       // device's own local calendar day (see route.js) — not left for the server to guess.
@@ -89,6 +92,8 @@ export function useBookingDetail(id) {
   return useQuery({
     queryKey: ["my-bookings", "detail", id],
     enabled: id != null,
+    refetchOnMount: "always", // same reason as useMyBookings: the provider changes the status remotely
+
     queryFn: async () => {
       const response = await fetch(`/api/me/bookings/${encodeURIComponent(id)}`);
       if (!response.ok) {

@@ -6,6 +6,7 @@
     "care": "Cuidado",
     "services": "Servicios",
     "storesVets": "Tiendas y Veterinarias",
+    "storesTab": "Tiendas",
     "more": "Más",
     "profile": "Perfil"
   },
@@ -99,12 +100,20 @@
     "blockFailedTitle": "No pudimos bloquear",
     "pleaseTryAgain": "Intentá de nuevo."
   },
+  "notFoundScreen": {
+    "title": "No encontramos esta pantalla",
+    "body": "Puede que el enlace esté roto o que esta página ya no exista.",
+    "goHome": "Ir al inicio"
+  },
   "common": {
+    "shareFailed": "No se pudo compartir. Probá de nuevo.",
     "invalidAmount": "Ingresá un importe válido (por ejemplo, 12,50 o 1.250,00)",
     "invalidWeight": "Ingresá un peso válido, de hasta {{max}} {{unit}} (p. ej., 12,5).",
     "invalidDistance": "Ingresá una distancia válida, de hasta {{max}} (p. ej., 2,5).",
     "invalidMinutes": "Ingresá los minutos como un número entero (p. ej., 30).",
     "wholeNumber": "Ingresá un número entero, sin comas ni puntos.",
+    "invalidAge": "Ingresá la edad en números enteros, de hasta {{max}} años.",
+    "invalidEmail": "Ingresá un email válido (p. ej., nombre@ejemplo.com).",
     "wholeNumberPositive": "Ingresá un número entero de 1 o más, sin comas ni puntos.",
     "offlineBanner": "Sin conexión a internet — mostrando datos guardados",
     "petParent": "Dueño/a",
@@ -114,6 +123,17 @@
     "edit": "Editar",
     "done": "Listo",
     "retry": "Reintentar",
+    "openSettings": "Abrir ajustes",
+    "notNow": "Ahora no",
+    "continue": "Continuar",
+    "locationWhyTitle": "¿Usar tu ubicación?",
+    "locationWhyBody": "PawPi usa dónde estás para ordenar lugares, paseos y mascotas por distancia. Nunca se muestra a otras personas. Podés decir que no y buscar por dirección igual.",
+    "discardTitle": "¿Descartar los cambios?",
+    "discardBody": "Lo que escribiste no se va a guardar.",
+    "discardConfirm": "Descartar",
+    "keepEditing": "Seguir editando",
+    "locationOffTitle": "La ubicación está desactivada",
+    "locationOffBody": "Permití la ubicación para PawPi en los ajustes del teléfono para usar dónde estás. Igual podés buscar una dirección.",
     "loading": "Cargando…",
     "noResults": "Sin resultados",
     "somethingWrong": "Algo salió mal. Intentá de nuevo.",
@@ -122,11 +142,13 @@
     "voteUp": "Votar a favor",
     "voteDown": "Votar en contra",
     "accept": "Aceptar",
+    "decline": "Rechazar",
     "markDone": "Marcar como hecho",
     "addEntry": "Agregar registro",
     "close": "Cerrar",
     "share": "Compartir",
     "send": "Enviar",
+    "attachPhoto": "Adjuntar una foto",
     "yourPet": "tu mascota",
     "pleaseTryAgain": "Probá de nuevo.",
     "error": "Error",
@@ -135,7 +157,9 @@
   },
   "errorBoundary": {
     "title": "Algo salió mal",
-    "message": "Tuvimos un problema al cargar esta pantalla. Tu información está a salvo — probá de nuevo."
+    "message": "Tuvimos un problema al cargar esta pantalla. Tu información está a salvo — probá de nuevo.",
+    "goHome": "Ir al inicio",
+    "restart": "Reiniciar PawPi"
   },
   "settings": {
     "title": "Ajustes",
@@ -179,6 +203,16 @@
     "privacyPolicy": "Política de privacidad",
     "termsOfService": "Términos del servicio",
     "eula": "Contrato de licencia (EULA)",
+    "signedInAs": "Sesión iniciada como",
+    "changePassword": "Cambiar contraseña",
+    "changePasswordHint": "Te enviamos un enlace por email para crear una nueva.",
+    "changePasswordSending": "Enviando enlace…",
+    "changePasswordConfirmTitle": "¿Cambiar tu contraseña?",
+    "changePasswordConfirmBody": "Vamos a enviar un enlace a {{email}}. Abrilo en este teléfono o en una computadora para elegir una contraseña nueva. El enlace vence en 30 minutos.",
+    "changePasswordSend": "Enviar enlace",
+    "changePasswordSentTitle": "Revisá tu email",
+    "changePasswordSentBody": "Si en unos minutos no ves el email de PawPi en {{email}}, revisá la carpeta de spam.",
+    "changePasswordErrorTitle": "No pudimos enviar el enlace",
     "accountSection": "CUENTA",
     "deleting": "Eliminando…",
     "deleteAccount": "Eliminar cuenta",
@@ -234,6 +268,7 @@
       "fieldPolicy": "N.° de póliza",
       "nextVisitEmptyTitle": "Sin próxima cita",
       "nextVisitEmptyDesc": "Programá una visita al veterinario para que PawPi te lo recuerde.",
+      "nextVisitSchedule": "Programar una visita",
       "apptAt": "{{date}} a las {{time}}",
       "tabVaccines": "Vacunas",
       "tabVisits": "Visitas y procedimientos",
@@ -301,6 +336,16 @@
       "errorTitle": "Error",
       "deleteDocError": "No se pudo eliminar el documento.",
       "deleteNoteError": "No se pudo eliminar la entrada.",
+      "deleteRecordTitle": "¿Eliminar registro?",
+      "deleteRecordBody": "¿Quitar \"{{name}}\" de la historia clínica? No se puede deshacer.",
+      "deleteRecordError": "No se pudo eliminar el registro.",
+      "discardTitle": "¿Descartar cambios?",
+      "discardBody": "Lo que cargaste no se va a guardar.",
+      "discardConfirm": "Descartar",
+      "keepEditing": "Seguir editando",
+      "openDocError": "No se pudo abrir el documento. Probá de nuevo.",
+      "documentsLoadError": "No se pudieron cargar los documentos.",
+      "tabLoadError": "No se pudo cargar esta sección. Revisá tu conexión e intentá de nuevo.",
       "addedBy": "Agregado por {{name}} · {{role}} · {{date}}",
       "addedByNoDate": "Agregado por {{name}} · {{role}}",
       "addedByClinic": "Agregado por {{clinic}} · {{date}}",
@@ -344,6 +389,7 @@
         "cameraPermissionTitle": "Se necesita acceso a la cámara",
         "cameraPermissionBody": "Permití el acceso a la cámara para sacar una foto del documento.",
         "errorBody": "No se pudo guardar el documento.",
+        "fileTooLarge": "Ese archivo pesa más de 25 MB. Elegí uno más chico o sacale una foto.",
         "aiReadNote": "Solo si vos lo permitís, PawPi envía tu documento guardado a Anthropic (Claude) para sugerir registros que podés revisar antes de agregar. Mirá nuestra",
         "privacyLink": "Política de Privacidad",
         "reading": "Leyendo tu documento…",
@@ -642,6 +688,7 @@
       "hintCare": "Registrá cualquier acción de cuidado para completar este segmento.",
       "progress": "{{done}} de 3",
       "a11y": "Anillo de cuidado de {{name}}, {{done}} de 3 completados",
+      "a11yGeneric": "Anillo de cuidado de hoy, {{done}} de 3 completados",
       "streakChip": "🔥 {{count}}",
       "streakSafe": "La racha de {{name}} está a salvo — 🔥 {{count}}",
       "streakRepairCta": "Recuperá tu racha",
@@ -758,6 +805,7 @@
       "thisMeal": "esta comida"
     },
     "vetAppt": {
+      "visitNotesLabel": "Notas de la visita",
       "timeSensitive": "URGENTE",
       "todayAt": "Hoy a las {{time}}",
       "tomorrowAt": "Mañana a las {{time}}",
@@ -917,6 +965,7 @@
       "errorTitle": "Error",
       "cameraPermissionTitle": "Se necesita permiso de cámara",
       "cameraPermissionBody": "Se necesita acceso a fotos para agregar una. Igual podés guardar una nota.",
+      "openSettings": "Abrir ajustes",
       "cameraError": "No se pudo abrir la cámara. Probá de nuevo.",
       "libraryPermissionTitle": "Se necesita permiso de galería",
       "galleryError": "No se pudo abrir la galería. Probá de nuevo.",
@@ -1213,7 +1262,9 @@
     "pinned": "Fijado",
     "noLocation": "Sin ubicación",
     "addressPlaceholder": "Escribí una dirección",
-    "addressNotFound": "No se encontró esa dirección"
+    "addressNotFound": "No se encontró esa dirección",
+    "noMapYet": "Usá \"Mi ubicación\" o escribí una dirección para marcar el punto.",
+    "browseMap": "Explorar el mapa"
   },
   "mapFallback": {
     "unavailable": "El mapa dentro de la app todavía no está disponible en este dispositivo.",
@@ -1221,6 +1272,7 @@
     "addressOrLocation": "Escribí una dirección o usá tu ubicación"
   },
   "transport": {
+    "cancelFailed": "No se pudo cancelar el viaje",
     "trackTitle": "Viaje en vivo",
     "completedTitle": "Resumen del viaje",
     "trackLive": "Seguir en vivo",
@@ -1311,6 +1363,7 @@
     "theInsurer": "la aseguradora",
     "disclaimer": "PawPi facilita esta solicitud — {{insurer}} emite y suscribe la póliza según sus propios términos. PawPi no es la aseguradora ni brinda asesoramiento de seguros.",
     "readTerms": "Leer los términos de la aseguradora",
+    "termsOpenError": "No pudimos abrir los términos. Probá de nuevo.",
     "acceptTerms": "He leído y acepto los términos y el aviso de la aseguradora.",
     "appliedTitle": "Solicitud enviada",
     "appliedBody": "La aseguradora revisará y fijará tu prima.",
@@ -1318,11 +1371,13 @@
     "premiumContactNote": "Prima: {{insurer}} se comunicará con vos para coordinar el pago — acá no hay ningún paso de pago."
   },
   "places": {
+    "saveFailed": "No se pudieron actualizar tus lugares guardados",
     "title": "Lugares pet-friendly",
     "nearby": "Cerca",
     "saved": "Guardados",
     "notSetUp": "El directorio de lugares aún no está configurado.",
     "locationDenied": "Permití la ubicación para encontrar lugares cerca de vos.",
+    "locationUnavailable": "No pudimos obtener tu ubicación. Revisá que esté activada o buscá una ciudad o barrio.",
     "noResults": "No se encontraron lugares pet-friendly aquí.",
     "noSaved": "Aún no hay lugares guardados.",
     "openNow": "Abierto ahora",
@@ -1376,6 +1431,9 @@
     }
   },
   "events": {
+    "goingCount_one": "{{count}} asiste",
+    "goingCount_other": "{{count}} asisten",
+    "pastTime": "Elegí una fecha y hora futuras.",
     "title": "Eventos y encuentros",
     "empty": "No hay eventos próximos cerca de vos.",
     "going": "asisten",
@@ -1394,7 +1452,11 @@
     "location": "Ubicación",
     "capacity": "Capacidad (opcional)",
     "publish": "Publicar evento",
-    "couldNotCreate": "No se pudo crear el evento"
+    "couldNotCreate": "No se pudo crear el evento",
+    "couldNotCancel": "No se pudo cancelar el evento",
+    "locationOffTitle": "Activá la ubicación para ver eventos cerca tuyo",
+    "locationOffBody": "Igual podés ver todos los próximos eventos abajo.",
+    "openSettings": "Abrir ajustes"
   },
   "nutrition": {
     "title": "Nutrición",
@@ -1428,9 +1490,18 @@
     "permissionTitle": "Acceso al calendario",
     "permissionBody": "Se necesita acceso al calendario para añadir esto. Es opcional: tu reserva se guarda igual.",
     "couldNotAdd": "No se pudo añadir al calendario, pero se guardó igual.",
-    "rsvpFirst": "Confirmá \"voy\" para agregar este evento a tu calendario"
+    "rsvpFirst": "Confirmá \"voy\" para agregar este evento a tu calendario",
+    "permissionBodyEvent": "Se necesita acceso al calendario para añadir esto. Es opcional: tu asistencia se guarda igual.",
+    "couldNotAddEvent": "No se pudo añadir al calendario, pero tu asistencia se guardó igual.",
+    "linkNotSaved": "Ya está en tu calendario, pero PawPi no pudo guardar el enlace, así que si lo añadís de nuevo puede quedar duplicado."
   },
   "booking": {
+    "discardTitle": "¿Descartar los cambios?",
+    "discardBody": "Lo que cargaste no se va a enviar.",
+    "keepEditing": "Seguir editando",
+    "discardConfirm": "Descartar",
+    "pastTimeTitle": "Ese horario ya pasó",
+    "pastTimeBody": "Elegí un horario posterior a ahora.",
     "reserveSlot": "Reservar turno",
     "modality": "Modalidad",
     "modalityInPerson": "Presencial",
@@ -1730,7 +1801,10 @@
     "vetsHeading": "VETERINARIOS DE TELEMEDICINA",
     "videoConsult": "Videoconsulta",
     "joinCta": "Unirse a la videoconsulta",
-    "joinFailed": "No se pudo unir a la consulta"
+    "joinFailed": "No se pudo unir a la consulta",
+    "reminderTitle": "Tu videoconsulta empieza pronto",
+    "reminderBodyWithVet": "Tu videoconsulta con {{provider}} empieza en {{minutes}} minutos",
+    "reminderBody": "Tu videoconsulta empieza en {{minutes}} minutos"
   },
   "bookingStatus": {
     "requested": "Pendiente",
@@ -1823,6 +1897,10 @@
       "declined": "Rechazada"
     },
     "listing": {
+      "ageYears_one": "{{count}} año",
+      "ageYears_other": "{{count}} años",
+      "ageMonths_one": "{{count}} mes",
+      "ageMonths_other": "{{count}} meses",
       "free": "Gratis",
       "ageUnknown": "Edad desconocida",
       "urgent": "URGENTE",
@@ -2178,6 +2256,7 @@
     "friendFallback": "un amigo",
     "streakSaveTitle": "Una cosa más para completar el día de {{name}} 🐾",
     "streakSaveBody": "Cerrá el anillo y mantené tu racha de {{count}} días 🔥",
+    "streakSaveBody_one": "Cerrá el anillo y mantené tu racha de {{count}} día 🔥",
     "countdownBirthday": "🎂 Se acerca el cumple de {{name}}",
     "countdownGotcha": "🎉 Se acerca el día de adopción de {{name}}",
     "countdownBody": "Faltan solo {{count}} días — hagámoslo especial",
@@ -2286,6 +2365,8 @@
     "reviewAdoption": "Fecha de adopción",
     "reviewNotes": "Notas",
     "reviewEdit": "Editar",
+    "firstMomentCaption": "¡Conocé a {{name}}! 🐾",
+    "editField": "Editar {{field}}",
     "reviewNotSet": "Sin definir",
     "reviewNotSpecified": "Sin especificar",
     "reviewNone": "Ninguna",
@@ -2414,6 +2495,7 @@
     "recapStart": "Armemos la historia de cuidado de {{name}} este mes 🐾"
   },
   "weeklyDigest": {
+    "prefsSaveFailed": "No pudimos guardar ese ajuste. Intentá de nuevo.",
     "petFallback": "tu compañero",
     "title": "La semana de {{name}}",
     "headlineRich": "¡Qué semana, {{name}}! 🐾",
@@ -2460,6 +2542,7 @@
     "optOut": "No me mandes estos mensajes"
   },
   "dayCard": {
+    "slideA11y": "Foto {{index}} de {{total}} de {{name}}",
     "postedBy": "Publicado por {{name}}",
     "authors": "{{count}} cuidadores compartieron hoy 🐾",
     "someone": "alguien"
@@ -2475,9 +2558,13 @@
     "dogsLabel": "TOCÁ PARA CAMBIAR",
     "coCared": "compartido",
     "streakDays": "racha de {{count}} días 🔥",
+    "streakDays_one": "racha de {{count}} día 🔥",
     "familyStreakTitle": "Racha familiar",
     "familyStreakActive": "{{count}} días con el aro de todos los perros cerrado 🔥",
-    "familyStreakHint": "Activá una llama del hogar — crece los días que todos tus perros cierran su aro."
+    "familyStreakActive_one": "{{count}} día con el aro de todos los perros cerrado 🔥",
+    "familyStreakHint": "Activá una llama del hogar — crece los días que todos tus perros cierran su aro.",
+    "loadError": "No pudimos cargar tus perros. Revisá tu conexión y volvé a intentar.",
+    "emptyBody": "Todavía no hay perros acá. Agregá el perfil de tu perro o aceptá una invitación familiar para verlos acá."
   },
   "lifeStage": {
     "petFallback": "tu compañero",
@@ -2601,6 +2688,12 @@
     "emptyBody": "Sé el primero en compartir el momento de hoy.",
     "loadingPosts": "Cargando posts…",
     "uploadingPhoto": "Subiendo foto…",
+    "uploadingVideo": "Subiendo video…",
+    "photoA11y": "Foto de {{name}}",
+    "photoA11yGeneric": "Foto",
+    "pawPhotoAction": "Dar una patita",
+    "playVideoA11y": "Reproducir video",
+    "pauseVideoA11y": "Pausar video",
     "deletePostTitle": "¿Eliminar post?",
     "petMomentTitle": "Momento de la mascota",
     "deletePostLabel": "Eliminar publicación",
@@ -2611,7 +2704,11 @@
     "deletePostBody": "Esto elimina el post para siempre. Podés publicar una nueva foto diaria después.",
     "deletePostBodyShort": "Esto elimina el post para siempre.",
     "deletePostFailed": "No pudimos eliminar el post. Probá de nuevo.",
+    "pawsCount_one": "{{count}} patita",
+    "pawsCount_other": "{{count}} patitas",
+    "deleteBarkFailed": "No pudimos eliminar el comentario. Probá de nuevo.",
     "barkModal": {
+      "sendA11y": "Enviar ladrido",
       "barksCount_one": "{{count}} ladrido",
       "barksCount_other": "{{count}} ladridos",
       "beFirst": "¡Sé el primero en ladrar!",
@@ -2625,6 +2722,7 @@
     "comment_other": "COMENTARIOS",
     "noComments": "Sin comentarios todavía — iniciá la conversación.",
     "addCommentPlaceholder": "Agregá un comentario...",
+    "someone": "alguien",
     "composeTitle": "Nueva discusión",
     "categoryLabel": "Categoría",
     "titleLabel": "Título",
@@ -2665,7 +2763,8 @@
     "searchPlaceholder": "Buscá por nombre o @usuario",
     "notesLabel": "Notas para los invitados (opcional)",
     "notesPlaceholder": "Traé agua, solo perros amigables...",
-    "createButton": "Crear paseo"
+    "createButton": "Crear paseo",
+    "pastTime": "Elegí un horario posterior a ahora."
   },
   "pets": {
     "myDogs": "Mis perros",
@@ -2794,16 +2893,19 @@
     "roleCaregiver": "Cuidador",
     "roleFamilyLabel": "Familia · co-administra",
     "roleCaregiverLabel": "Cuidador · vista acotada",
-    "searchPlaceholder": "Buscá personas por nombre o @usuario",
+    "searchPlaceholder": "Buscá por nombre o @usuario",
     "invite": "Invitar",
     "whoHasAccess": "QUIÉN TIENE ACCESO",
     "noAccessYet": "Todavía nadie más tiene acceso.",
     "petsSharedWithMe": "MASCOTAS COMPARTIDAS CONMIGO",
     "noSharedYet": "Todavía no te compartieron ninguna mascota.",
-    "sharedFrom": "de @{{username}} · {{roleLabel}} · {{status}}",
+    "sharedFrom": "de {{username}} · {{roleLabel}} · {{status}}",
     "activeChip": "activo",
     "noPetTitle": "Primero sumá a tu perro",
-    "noPetBody": "Compartir con familia y cuidadores se hace por cada perro. Creá el perfil de tu perro y volvé acá para invitar a alguien."
+    "noPetBody": "Compartir con familia y cuidadores se hace por cada perro. Creá el perfil de tu perro y volvé acá para invitar a alguien.",
+    "revokeTitle": "¿Quitar acceso?",
+    "revokeBody": "{{name}} ya no va a tener acceso a {{pet}}.",
+    "revokeConfirm": "Quitar"
   },
   "insurance": {
     "title": "Seguros 🛡️",
@@ -2824,6 +2926,7 @@
     "forPet": "Para {{name}}",
     "contactEmail": "Email de contacto",
     "contactPhoneOptional": "Teléfono de contacto (opcional)",
+    "contactNeeded": "Agregá un email o un teléfono para que la aseguradora pueda enviarte la cotización.",
     "noteOptional": "¿Algo que la aseguradora tenga que saber? (opcional)",
     "sending": "Enviando…",
     "requestQuote": "Pedir cotización",
@@ -2833,6 +2936,13 @@
     "couldNotSend": "No se pudo enviar"
   },
   "shop": {
+    "cancelFailed": "No se pudo cancelar la recompra automática",
+    "plan": {
+      "weekly": "Semanal",
+      "biweekly": "Cada 2 semanas",
+      "monthly": "Mensual",
+      "quarterly": "Cada 3 meses"
+    },
     "title": "Tienda 🛍️",
     "subtitle": "Comida, juguetes y accesorios — con envío",
     "tabBrowse": "Explorar",
@@ -2957,7 +3067,14 @@
       "moreThirsty": "¿Más sed que de costumbre?",
       "lessThirsty": "¿Menos sed que de costumbre?",
       "submitWater": "Registrar agua",
-      "snacksLabel": "Snacks"
+      "snacksLabel": "Snacks",
+      "mealTypes": {
+        "breakfast": "Desayuno",
+        "lunch": "Almuerzo",
+        "dinner": "Cena",
+        "snack": "Colación",
+        "treat": "Premio"
+      }
     },
     "poo": {
       "title": "Registrar caca",
@@ -2988,7 +3105,15 @@
       "back": "← Atrás",
       "photoUploadFailed": "Error al subir la foto. Guardando sin foto.",
       "cameraPermRequired": "Se necesita permiso de cámara para sacar fotos.",
-      "libraryPermRequired": "Se necesita permiso de acceso a la biblioteca de fotos."
+      "libraryPermRequired": "Se necesita permiso de acceso a la biblioteca de fotos.",
+      "size": {
+        "small": "Poca",
+        "medium": "Media",
+        "large": "Mucha"
+      },
+      "consistencyOptions": { "hard": "Dura", "normal": "Normal", "soft": "Blanda", "liquid": "Líquida" },
+      "colorOptions": { "brown": "Marrón", "yellow": "Amarilla", "green": "Verde", "black": "Negra", "red": "Roja", "other": "Otro" },
+      "effortOptions": { "none": "Ninguno", "mild": "Leve", "strong": "Mucho" }
     },
     "pee": {
       "title": "Registrar pipí",
@@ -3016,6 +3141,8 @@
       "notesLabel": "Notas (opcional)",
       "submit": "Registrar pipí",
       "back": "← Atrás",
+      "volumeOptions": { "small": "Poco", "normal": "Normal", "large": "Mucho" },
+      "colorOptions": { "pale": "Claro", "yellow": "Amarillo", "dark": "Oscuro", "redPink": "Rojo / rosado", "other": "Otro" },
       "couldNotSaveNoPet": "No se pudo guardar. Seleccioná una mascota primero.",
       "couldNotSave": "No se pudo guardar. Probá de nuevo."
     },
@@ -3048,6 +3175,10 @@
       "notesPlaceholder": "¿Qué más notaste?",
       "submit": "Registrar evento digestivo",
       "back": "← Atrás",
+      "appearanceOptions": { "food": "Comida", "foam": "Espuma", "bileYellow": "Bilis / amarillo", "clearLiquid": "Líquido transparente", "blood": "Sangre", "other": "Otro" },
+      "relationOptions": { "beforeMeal": "Antes de comer", "afterMeal": "Después de comer", "unknown": "No sé" },
+      "appetiteOptions": { "normal": "Normal", "reduced": "Comió menos", "refusedFood": "No quiso comer" },
+      "energyOptions": { "normal": "Normal", "low": "Baja", "veryLow": "Muy baja" },
       "couldNotSaveNoPet": "No se pudo guardar. Seleccioná una mascota primero.",
       "couldNotSave": "No se pudo guardar. Probá de nuevo.",
       "cameraPermRequired": "Se necesita permiso de cámara para sacar fotos.",
@@ -3098,7 +3229,9 @@
         "walkInProgressTitle": "Paseo en progreso",
         "walkInProgressBody": "¿Seguro que querés cancelar este paseo? Se perderá el progreso.",
         "keepWalking": "Seguir caminando",
-        "cancelWalk": "Cancelar paseo"
+        "cancelWalk": "Cancelar paseo",
+        "tooShortTitle": "El paseo recién empieza",
+        "tooShortBody": "El paseo todavía es demasiado corto para guardarlo. Seguí caminando o cancelalo."
       }
     },
     "weight": {
@@ -3154,6 +3287,10 @@
     }
   },
   "daycare": {
+    "endBeforeStartTitle": "Revisá las fechas",
+    "endBeforeStartBody": "La fecha de salida no puede ser anterior a la de entrada.",
+    "nights_one": "{{count}} noche",
+    "nights_other": "{{count}} noches",
     "headerTitle": "Guardería y hospedaje 🏠",
     "headerSubtitle": "Reservá una estadía y recibí reportes diarios",
     "messages": "Mensajes",
@@ -3197,6 +3334,9 @@
     "confirmStay": "Confirmar estadía"
   },
   "lostFound": {
+    "resolveConfirmTitle": "¿Marcar a {{name}} como encontrado?",
+    "resolveConfirmBody": "Esto desactiva el modo perdido y quita la alerta para las personas cercanas.",
+    "resolveConfirm": "Sí, apareció",
     "title": "Perdidos y encontrados",
     "tabNear": "Alertas cerca mío",
     "tabMine": "Mi mascota",
@@ -3261,6 +3401,7 @@
     "linkCopied": "Enlace copiado",
     "copyError": "No se pudo copiar el enlace. Probá de nuevo.",
     "qrShareError": "No se pudo compartir el QR. Probá de nuevo.",
+    "cardShareError": "No se pudo compartir la tarjeta. Probá de nuevo.",
     "qrShareTitle": "QR de la chapa PawPi de {{name}}",
     "qrShareMessage": "Código QR de la chapa PawPi de {{name}}. Enlace:",
     "qrLongPressHint": "Mantené presionado para compartir el QR",
@@ -3320,6 +3461,7 @@
     "revoke": "Revocar"
   },
   "vetBusinessAccess": {
+    "linkOpenError": "No se pudo abrir el enlace. Probá de nuevo.",
     "capVet": "Clínica veterinaria",
     "capTelehealth": "Telemedicina (vet por video)",
     "capGroomer": "Peluquería canina",
@@ -3342,6 +3484,7 @@
     "createAccount": "Crear cuenta",
     "logIn": "Iniciar sesión",
     "uploadFailed": "No se pudo subir ese documento.",
+    "fileTooLarge": "Ese archivo pesa más de 25 MB. Elegí uno más chico.",
     "pickFailed": "No se pudo elegir ese documento.",
     "pleaseEnterName": "Ingresá el nombre de tu negocio.",
     "pleaseChooseService": "Elegí al menos un servicio.",
@@ -3525,6 +3668,11 @@
     "rateStars_other": "Puntuar con {{count}} estrellas"
   },
   "postComposer": {
+    "cameraFailed": "No pudimos abrir la cámara. Intentá de nuevo.",
+    "discardTitle": "¿Descartar este momento?",
+    "discardBody": "Tu foto y la descripción no se van a guardar.",
+    "discardConfirm": "Descartar",
+    "keepEditing": "Seguir editando",
     "pickerHeader": "Agregar una foto",
     "composeHeader": "Actualización diaria",
     "heading": "Momento del día",
@@ -3544,6 +3692,7 @@
     "changeVideo": "Cambiar video"
   },
   "sitterVisits": {
+    "discardBody": "Tu novedad para el dueño no se va a publicar.",
     "headerTitle": "Visitas de cuidado 💛",
     "headerSubtitleDefault": "Tus visitas asignadas",
     "noWorkspaceTitle": "Sin espacio de cuidador",
@@ -3589,7 +3738,13 @@
     "walkDeleted": "Caminata eliminada",
     "couldNotDelete": "No se pudo eliminar. Probá de nuevo.",
     "couldNotDeleteRoutine": "No se pudo eliminar la rutina. Probá de nuevo.",
-    "walkName": "Caminata"
+    "walkName": "Caminata",
+    "morningWalk": "Caminata de la mañana",
+    "eveningWalk": "Caminata de la tarde",
+    "mealName": "Comida",
+    "breakfast": "Desayuno",
+    "lunch": "Almuerzo",
+    "dinner": "Cena"
   },
   "profileEdit": {
     "title": "Editar perfil",
@@ -3856,9 +4011,18 @@
     "addedBodyRepeating": "Agregamos el bloque de paseo a tu calendario como evento repetido.",
     "addFailedBody": "No pudimos agregar el paseo a tu calendario. Probá de nuevo.",
     "remindersTitle": "Activar recordatorios",
+    "remindersChannel": "Recordatorios",
+    "urgentRemindersChannel": "Recordatorios urgentes",
     "remindersBody": "PawPi puede recordarte las comidas, los paseos, los medicamentos y los controles con foto para que la rutina de cuidado de tu mascota siga al día.",
     "maybeLater": "Más tarde",
-    "enableReminders": "Activar recordatorios"
+    "enableReminders": "Activar recordatorios",
+    "remindersBlockedTitle": "Las notificaciones están desactivadas",
+    "remindersBlockedBody": "Activá las notificaciones de PawPi en los ajustes del teléfono para recibir los recordatorios de tu mascota.",
+    "openSettings": "Abrir ajustes",
+    "addedWalksBody_one": "Agregamos {{count}} bloque de paseo a tu calendario.",
+    "addedWalksBody_other": "Agregamos {{count}} bloques de paseo a tu calendario.",
+    "calendarBlockedBody": "El acceso al calendario está desactivado para PawPi. Activalo en los ajustes del teléfono para agregar eventos.",
+    "alreadyAddedBody": "Estos bloques de paseo ya están en tu calendario."
   },
   "wellnessCheck": {
     "removeTitle": "¿Eliminar este chequeo?",
@@ -4405,7 +4569,14 @@
     "monitorHint": "Según tus registros, puede valer la pena monitorear si continúa.",
     "save": "Guardar paseo",
     "saving": "Guardando paseo...",
-    "saveError": "No se pudo guardar el paseo. Intentá de nuevo."
+    "saveError": "No se pudo guardar el paseo. Intentá de nuevo.",
+    "discardTitle": "¿Descartar este paseo?",
+    "discardBody": "No se guardará en el historial de paseos.",
+    "keepWalk": "Conservarlo",
+    "discardWalk": "Descartar paseo",
+    "noteNormalWalk": "Paseo normal",
+    "noteLimping": "Se observó cojera o rigidez",
+    "noteUnusual": "Se notó un comportamiento inusual"
   },
   "messagesScreen": {
     "all": "Todos",
@@ -4423,6 +4594,7 @@
   },
   "batch15Placeholder": {},
   "appAlerts": {
+    "couldNotVote": "No pudimos guardar tu voto.",
     "needPetProfile": "Primero creá el perfil de tu mascota.",
     "cameraPermRequired": "Necesitamos permiso de la cámara para sacar fotos.",
     "libraryPermRequired": "Necesitamos permiso para acceder a tus fotos.",
@@ -4545,7 +4717,12 @@
     },
     "durationPaceSelector": {
       "durationMin": "Duración (min)",
-      "pace": "Ritmo"
+      "pace": "Ritmo",
+      "paceOpt": {
+        "relaxed": "Relajado",
+        "normal": "Normal",
+        "active": "Activo"
+      }
     },
     "feeding": {
       "feedingRoutine": "🍽️ Rutina de comidas",
@@ -4563,7 +4740,7 @@
       "customDays": "Días personalizados",
       "selectDays": "Elegí los días",
       "reminderEnabled": "Recordatorio activado",
-      "timeSensitive": "Alerta urgente",
+      "timeSensitive": "Urgente, incluso en No molestar",
       "notesOptional": "Notas (opcional)",
       "exampleMorningKibbleWithSupplement": "Ej.: Alimento balanceado de la mañana con suplemento",
       "addAnotherMeal": "Agregar otra comida",
@@ -4633,7 +4810,7 @@
       "date": "Fecha",
       "time": "Hora",
       "reminderEnabled": "Recordatorio activado",
-      "timeSensitive": "Alerta urgente",
+      "timeSensitive": "Urgente, incluso en No molestar",
       "notesOptional": "Notas (opcional)",
       "additionalNotes": "Notas adicionales...",
       "cancel": "Cancelar",
@@ -4679,7 +4856,7 @@
       "instructions": "Indicaciones",
       "exampleGiveWithFood": "Ej.: Darlo con comida",
       "reminderEnabled": "Recordatorio activado",
-      "timeSensitive": "Alerta urgente",
+      "timeSensitive": "Urgente, incluso en No molestar",
       "notesOptional": "Notas (opcional)",
       "titleEdit": "💊 Editar medicamento",
       "titleCreate": "💊 Crear medicamento",
@@ -4691,12 +4868,13 @@
       "useSameScheduleForAll": "Usar el mismo horario para todas las zonas elegidas",
       "customizePerArea": "Personalizar por zona",
       "reminderEnabled": "Recordatorio activado",
-      "timeSensitive": "Alerta urgente",
+      "timeSensitive": "Urgente, incluso en No molestar",
       "notesOptional": "Notas (opcional)",
       "customSchedules": "Horarios personalizados",
       "recommended": "Recomendado: {{cadence}}",
       "titleEdit": "Editar chequeo con foto",
-      "titleCreate": "Crear chequeo con foto"
+      "titleCreate": "Crear chequeo con foto",
+      "atTime": "a las {{time}}"
     },
     "preventiveCare": {
       "fleaTickHeartwormPrevention": "Prevención de pulgas, garrapatas y gusano del corazón",
@@ -4716,14 +4894,14 @@
       "every6Months": "Cada 6 meses",
       "yearly": "Anual",
       "reminderEnabled": "Recordatorio activado",
-      "timeSensitive": "Alerta urgente",
+      "timeSensitive": "Urgente, incluso en No molestar",
       "notesOptional": "Notas (opcional)",
       "titleEdit": "🛡️ Editar cuidado preventivo",
       "titleCreate": "🛡️ Crear cuidado preventivo"
     },
     "reminderSettings": {
       "reminderEnabled": "Recordatorio activado",
-      "timeSensitive": "Alerta urgente"
+      "timeSensitive": "Urgente, incluso en No molestar"
     },
     "routineTypeSelector": {
       "createRoutine": "Crear rutina",
@@ -4762,7 +4940,7 @@
       "nextDue": "Próxima aplicación",
       "vetClinic": "Veterinaria",
       "reminderEnabled": "Recordatorio activado",
-      "timeSensitive": "Alerta urgente",
+      "timeSensitive": "Urgente, incluso en No molestar",
       "notesOptional": "Notas (opcional)",
       "titleEdit": "💉 Editar vacuna",
       "titleCreate": "💉 Crear vacuna"
@@ -4781,7 +4959,7 @@
       "notesOptional": "Notas (opcional)",
       "reminderTiming": "Cuándo avisarte",
       "reminderEnabled": "Recordatorio activado",
-      "timeSensitive": "Alerta urgente",
+      "timeSensitive": "Urgente, incluso en No molestar",
       "addToPhoneCalendar": "Agregar al calendario del teléfono",
       "cancel": "Cancelar",
       "noVetAppointmentsYet": "Todavía no hay turnos veterinarios",
@@ -4820,7 +4998,7 @@
       "exampleAllergyCheck": "Ej.: Control de alergias",
       "unit": "Unidad",
       "reminderEnabled": "Recordatorio activado",
-      "timeSensitive": "Alerta urgente",
+      "timeSensitive": "Urgente, incluso en No molestar",
       "notesOptional": "Notas (opcional)",
       "addCheckItem": "Agregar control",
       "chooseWhatYouWantTo": "Elegí qué querés controlar.",
@@ -4851,7 +5029,8 @@
       "yesterday": "Ayer",
       "tomorrow": "Mañana",
       "duePrefix": "Vence",
-      "upcomingPrefix": "Próximo:"
+      "upcomingPrefix": "Próximo:",
+      "forPet": "{{petName}} · {{title}}"
     }
   },
   "healthUi": {
@@ -4926,7 +5105,8 @@
       "startWalk": "Empezar paseo",
       "logManually": "Registrar a mano",
       "snooze": "Posponer",
-      "summary": "{{name}} · {{minutes}} min · {{pace}}"
+      "summary": "{{name}} · {{minutes}} min · {{pace}}",
+      "timeSensitive": "URGENTE"
     },
     "walkerLiveMap": {
       "start": "Inicio",
@@ -5127,7 +5307,8 @@
     "reviewsPanel": {
       "reviews": "Reseñas",
       "noReviewsYetAfterA": "Todavía no hay reseñas. Después de un turno completado podés ser el primero en dejar una.",
-      "petParent": "Dueño de mascota"
+      "petParent": "Dueño de mascota",
+      "withPet": "con {{name}}"
     },
     "servicesPanel": {
       "services": "Servicios"
@@ -5142,6 +5323,7 @@
   "leftoverUi": {
     "hub": {
       "noAccess": "Nadie tiene acceso a tus mascotas.",
+      "listLoadError": "No se pudo cargar esta lista. Deslizá hacia abajo para reintentar.",
       "accessTo": "Acceso a {{name}}",
       "noSavedListings": "No hay publicaciones de adopción guardadas.",
       "dog": "Perro"
@@ -5176,6 +5358,12 @@
     },
     "selectDate": "Elegí una fecha",
     "selectTime": "Elegí una hora",
+    "pickerConfirm": "Aceptar",
+    "discardTitle": "¿Descartar cambios?",
+    "discardBody": "Lo que cargaste no se va a guardar.",
+    "discardConfirm": "Descartar",
+    "keepEditing": "Seguir editando",
+    "linkOpenError": "No pudimos abrir este enlace.",
     "myPup": "Mi perro",
     "myPupLower": "mi perro",
     "myDog": "Mi perro",
@@ -5867,7 +6055,14 @@
     "dailyReturnBody": "A tu mascota le encantaría verte hoy 🐾",
     "meal": {
       "defaultTitle": "Comida",
-      "defaultName": "comida"
+      "defaultName": "comida",
+      "stock": {
+        "meal": "Comida",
+        "breakfast": "Desayuno",
+        "lunch": "Almuerzo",
+        "dinner": "Cena",
+        "snack": "Merienda"
+      }
     },
     "medication": {
       "defaultTitle": "Medicación",
@@ -5973,6 +6168,7 @@
         "deworming": "Desparasitación",
         "heartworm": "Prevención del gusano del corazón",
         "other": "Cuidado pendiente",
+        "preventive": "Cuidado preventivo pendiente",
         "default": "Atención médica pendiente"
       }
     },
@@ -6634,6 +6830,158 @@
         "every_3_months": "Cada 3 meses",
         "every_6_months": "Cada 6 meses",
         "yearly": "Cada año"
+      }
+    }
+  },
+  "onboardingSetup": {
+    "continue": "Continuar",
+    "saveContinue": "Guardar y continuar",
+    "saveFailed": "No pudimos guardarlo ahora. Revisá tu conexión y probá de nuevo, o salteá este paso.",
+    "focus": {
+      "title": "¿En qué te querés enfocar?",
+      "subtitle": "Elegí lo más importante para {{name}}. Podés elegir más de una opción.",
+      "skip": "Saltear por ahora",
+      "health": {
+        "title": "Pasar la libreta sanitaria a digital",
+        "subtitle": "Cargá vacunas, medicación y visitas al vet — adiós a la libreta de papel."
+      },
+      "tracking": {
+        "title": "Seguimiento y recordatorios",
+        "subtitle": "Activá recordatorios para no olvidarte de paseos, comidas ni controles."
+      },
+      "social": {
+        "title": "Social y comunidad",
+        "subtitle": "Compartí momentos y conectá con otros dueños."
+      },
+      "training": {
+        "title": "Entrenamiento",
+        "subtitle": "Seguí rutinas de entrenamiento y registrá el progreso."
+      }
+    },
+    "tracking": {
+      "title": "Dejá de depender de la memoria",
+      "subtitle": "Elegí qué querés seguir de {{name}}. Te lo recordamos nosotros, así no depende todo de vos ni de un calendario de papel.",
+      "skipAll": "Saltear por ahora — lo configuro después",
+      "skipOne": "Saltear esto por ahora",
+      "time": "Hora",
+      "vet": {
+        "title": "Turnos con el vet",
+        "subtitle": "Tu próxima visita, con un aviso el día anterior",
+        "date": "Fecha",
+        "time": "Hora",
+        "clinic": "Veterinaria (opcional)",
+        "clinicPlaceholder": "ej. Veterinaria San Martín",
+        "reason": "Motivo (opcional)",
+        "reasonPlaceholder": "ej. Control anual",
+        "defaultTitle": "Visita al vet",
+        "dateRequired": "Elegí una fecha para el turno, o salteálo."
+      },
+      "checks": {
+        "title": "Controles de salud",
+        "subtitle": "Un vistazo rápido a ojos, orejas, piel y ánimo",
+        "howOften": "Cada cuánto",
+        "weekly": "Cada semana",
+        "monthly": "Cada mes"
+      },
+      "vaccines": {
+        "title": "Vacunas",
+        "subtitle": "Que no se pase ningún refuerzo",
+        "handoff": "Las vas a cargar en el próximo paso, con la libreta sanitaria de {{name}}."
+      },
+      "walks": {
+        "title": "Paseos",
+        "subtitle": "Un aviso a la hora del paseo",
+        "perDay": "Paseos por día",
+        "howOften": "Qué días",
+        "daily": "Todos los días",
+        "weekdays": "Días de semana",
+        "weekends": "Fines de semana"
+      },
+      "food": {
+        "title": "Comida",
+        "subtitle": "Avisos de comida, para que nadie le dé dos veces",
+        "meal": "Comida {{n}}",
+        "namePlaceholder": "ej. Desayuno",
+        "add": "Agregar una comida",
+        "remove": "Quitar esta comida"
+      }
+    },
+    "health": {
+      "title": "La salud de tu perro, toda en un lugar",
+      "intro": "¿Tenés la libreta sanitaria de {{name}}? Pasemos todo a digital para que no la pierdas más.",
+      "skipAll": "Saltear este paso — lo cargo después",
+      "clinic": {
+        "title": "Historia clínica rápida (opcional)",
+        "subtitle": "Enfermedades conocidas, alergias y medicación actual",
+        "conditions": "Enfermedades conocidas",
+        "conditionsPlaceholder": "ej. Displasia de cadera",
+        "allergies": "Alergias",
+        "allergiesPlaceholder": "ej. Pollo, polen",
+        "medications": "Medicación actual",
+        "medicationsPlaceholder": "ej. Apoquel",
+        "hint": "Separá varias con comas. Dejalo vacío para saltearlo.",
+        "skip": "Saltear esta parte"
+      },
+      "checklistTitle": "Vacunas y controles",
+      "checklistSubtitle": "Marcá lo que ya está hecho (con la fecha de la libreta) o lo que falta hacer. Salteá lo que no sepas.",
+      "tagLegal": "Obligatoria por ley",
+      "tagRecommended": "Recomendada por veterinarios",
+      "state": {
+        "skip": "Saltear",
+        "done": "Ya está hecho",
+        "todo": "Falta hacerlo"
+      },
+      "whenLabel": "¿Cuándo se hizo?",
+      "pickDate": "Elegí una fecha",
+      "todoHint": "Lo agregamos a Hoy para que lo agendes.",
+      "dateRequired": "Elegí la fecha de cada ítem marcado como \"Ya está hecho\".",
+      "puppyNote": "Los cachorros suelen necesitar varias dosis con algunas semanas de diferencia — confirmá el calendario exacto con tu veterinario.",
+      "items": {
+        "rabies": {
+          "title": "Vacuna antirrábica",
+          "detail": "Obligatoria por ley en Argentina (Ley 22.953) para perros de más de 3 meses. Refuerzo anual."
+        },
+        "core_combo": {
+          "title": "Vacuna quíntuple / séxtuple",
+          "detail": "Moquillo, hepatitis, parainfluenza, parvovirus y leptospirosis. Refuerzo anual en perros adultos."
+        },
+        "deworming": {
+          "title": "Desparasitación interna",
+          "detail": "Cada 3 meses en adultos (más seguido en cachorros — consultá a tu veterinario)."
+        },
+        "flea_tick": {
+          "title": "Desparasitación externa (pulgas y garrapatas)",
+          "detail": "Todos los meses."
+        },
+        "checkup": {
+          "title": "Chequeo general anual",
+          "detail": "Un control general con tu veterinario una vez por año."
+        }
+      }
+    },
+    "recap": {
+      "title": "¡{{name}} ya está list@!",
+      "zeroTitle": "¡{{name}} ya está list@!",
+      "zeroBody": "Podés agregar recordatorios y registros de salud cuando quieras desde Salud y Más → Recordatorios y rutinas.",
+      "remindersCount_one": "{{count}} recordatorio configurado",
+      "remindersCount_other": "{{count}} recordatorios configurados",
+      "done_one": "{{count}} registro cargado como ya hecho",
+      "done_other": "{{count}} registros cargados como ya hechos",
+      "awaiting_one": "{{count}} pendiente esperándote en Hoy",
+      "awaiting_other": "{{count}} pendientes esperándote en Hoy",
+      "history_one": "{{count}} dato agregado a la Historia clínica",
+      "history_other": "{{count}} datos agregados a la Historia clínica",
+      "unverified": "Todo lo que cargaste quedó guardado. Lo encontrás en Salud y en Más → Recordatorios y rutinas.",
+      "someFailed": "Algunos ítems no se pudieron guardar. Podés agregarlos cuando quieras desde Salud.",
+      "seeReminders": "Ver los recordatorios de {{name}}",
+      "goToApp": "Ir a la app",
+      "category": {
+        "food": "Comidas",
+        "walks": "Paseos",
+        "checks": "Controles de salud",
+        "vaccines": "Vacunas",
+        "preventives": "Desparasitación interna y externa",
+        "vet": "Turno con el vet"
       }
     }
   }

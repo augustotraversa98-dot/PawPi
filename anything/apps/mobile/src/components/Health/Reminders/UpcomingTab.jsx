@@ -1,10 +1,11 @@
 import React, { useState, useEffect, useCallback } from "react";
 import { COLORS } from "@/constants/theme";
-import { View, Text, TouchableOpacity, Alert } from "react-native";
+import { View, Text, TouchableOpacity, Alert, ActivityIndicator } from "react-native";
 import { Bell, Clock, CheckCircle, Trash2 } from "lucide-react-native";
 import { useRouter } from "expo-router";
 import { useTranslation } from "react-i18next";
 import { RefreshableScrollView } from "@/components/RefreshableScrollView";
+import { ErrorState } from "@/components/ui";
 import { useCurrentPet } from "@/hooks/usePetProfile";
 import useRemindersStore from "@/store/remindersStore";
 import useRoutinesStore from "@/store/routinesStore";
@@ -36,7 +37,13 @@ export default function UpcomingTab() {
   const { data: currentPet } = useCurrentPet();
   const { reminders, completeReminder, snoozeReminder, deleteReminder } =
     useRemindersStore();
-  const { routines, initializeReminders, loadRoutines } = useRoutinesStore();
+  const {
+    routines,
+    initializeReminders,
+    loadRoutines,
+    loading: routinesLoading,
+    error: routinesError,
+  } = useRoutinesStore();
 
   const [snoozeModalVisible, setSnoozeModalVisible] = useState(false);
   const [selectedReminder, setSelectedReminder] = useState(null);
@@ -255,6 +262,7 @@ export default function UpcomingTab() {
         </View>
 
         <TouchableOpacity
+          accessibilityRole="button"
           onPress={() => handleSnooze(reminder)}
           style={{
             marginTop: 12,
@@ -369,8 +377,16 @@ export default function UpcomingTab() {
         />
         <ReminderGroup title={t("health.reminders.upcoming.groupLater")} reminders={grouped.later} emoji="🗓️" />
 
+        {/* While routines load, or after a failed load, "No reminders scheduled" would be false (R4-4-16). */}
+        {activeReminders.length === 0 && routinesLoading && (
+          <ActivityIndicator testID="upcoming-loading" color={C.coral} style={{ marginTop: 24 }} />
+        )}
+        {activeReminders.length === 0 && !routinesLoading && routinesError && (
+          <ErrorState testID="upcoming-error" onRetry={handleRefresh} />
+        )}
+
         {/* Empty State */}
-        {activeReminders.length === 0 && (
+        {activeReminders.length === 0 && !routinesLoading && !routinesError && (
           <View
             style={{
               backgroundColor: C.sand,

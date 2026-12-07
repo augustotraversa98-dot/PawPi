@@ -8,12 +8,14 @@ import {
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useRouter } from "expo-router";
+import { goBackOr } from "@/utils/navigationBack";
 import * as Location from "expo-location";
 import { useTranslation } from "react-i18next";
 import { ArrowLeft, Footprints, Play, QrCode, History, ChevronRight, Check, Clock } from "lucide-react-native";
 import { COLORS } from "@/constants/colors";
 import { formatDisplayDate, formatDisplayTime } from "@/utils/canonicalDateTime";
 import { RefreshableScrollView } from "@/components/RefreshableScrollView";
+import { ErrorState } from "@/components/ui";
 import {
   useMyProviders,
   useProviderBookings,
@@ -29,6 +31,8 @@ import StartWalkModal from "@/components/Health/WalkActivity/StartWalkModal";
 import WalkerLiveMap from "@/components/Health/WalkActivity/WalkerLiveMap";
 import PickupScannerModal from "@/components/Providers/PickupScannerModal";
 import { friendlyErrorMessage } from "@/utils/appAlert";
+import { formatLocalDateTime } from "@/utils/localeDateTime";
+import { formatKmFromMetres } from "@/utils/distance";
 
 // WALKER workspace (ticket 2.7) — a provider's active walker-staff start, GPS-track, and
 // finish a booked walk. REUSES the existing walk-activity UI (StartWalkModal — the same
@@ -42,11 +46,21 @@ export default function WalkerWalksScreen() {
   const insets = useSafeAreaInsets();
   const router = useRouter();
 
-  const { data: providers, isLoading } = useMyProviders();
+  const {
+    data: providers,
+    isLoading,
+    isError: providersError,
+    refetch: refetchProviders,
+  } = useMyProviders();
   // The first provider the walker works for (most walkers are staff of one business). The
   // bookings query filters to walker bookings below.
   const provider = (providers ?? [])[0] ?? null;
-  const { data: bookings, refetch } = useProviderBookings(provider?.id);
+  const {
+    data: bookings,
+    isLoading: bookingsLoading,
+    isError: bookingsError,
+    refetch,
+  } = useProviderBookings(provider?.id);
   const walkerBookings = (bookings ?? []).filter(
     (b) => b.capability === "walker" && b.booking_status !== "cancelled",
   );
@@ -59,9 +73,9 @@ export default function WalkerWalksScreen() {
   const [scanOpen, setScanOpen] = useState(false);
 
   // Incoming "request a walk" requests targeted at this walker (ticket C1).
-  const { data: walkRequests } = useProviderWalkRequests(provider?.id);
+  const { data: walkRequests, refetch: refetchWalkRequests } = useProviderWalkRequests(provider?.id);
   // Nearby "find a walker now" broadcasts (ticket C2).
-  const { data: nearbyRequests } = useNearbyWalkRequests(provider?.id);
+  const { data: nearbyRequests, refetch: refetchNearbyRequests } = useNearbyWalkRequests(provider?.id);
   const accept = useAcceptWalkRequest(provider?.id);
   const [acceptingId, setAcceptingId] = useState(null);
 
@@ -80,6 +94,13 @@ export default function WalkerWalksScreen() {
       const { status } = await Location.requestForegroundPermissionsAsync();
       if (status !== "granted") {
         // Time still tracks; the route map shows a graceful "no map" note (real data only).
+        setPermissionDenied(true);
+        return;
+      }
+      // Location services switched off (permission granted): the watch never delivers a point, so the walker saw
+      // "Waiting for GPS" forever. Show the "location is off — time still tracks" note instead.
+      const servicesOn = await Location.hasServicesEnabledAsync?.();
+      if (servicesOn === false) {
         setPermissionDenied(true);
         return;
       }
@@ -106,6 +127,7 @@ export default function WalkerWalksScreen() {
       );
     } catch (e) {
       console.error("[walker-walks] location watch failed:", e?.message);
+      setPermissionDenied(true);
     }
   };
 
@@ -180,10 +202,10 @@ export default function WalkerWalksScreen() {
     }
   };
 
+  // The walk stays open (timer + GPS) until the report is stored: a failed finish used to close it, so the
+  // walker could not send it again and the session stayed "in progress" for the owner.
   const handleComplete = async (walkData) => {
-    stopTracking();
     const a = active;
-    setActive(null);
     if (!a) return;
     try {
       await finish.mutateAsync({
@@ -192,6 +214,8 @@ export default function WalkerWalksScreen() {
         duration_s: (walkData?.durationMinutes ?? 0) * 60,
         notes: walkData?.notes || null,
       });
+      stopTracking();
+      setActive(null);
       Alert.alert(
         t("walkerWalks.finishedTitle"),
         t("walkerWalks.finishedBody"),
@@ -253,7 +277,7 @@ export default function WalkerWalksScreen() {
         }}
       >
         <TouchableOpacity accessibilityLabel={t("common.back")} accessibilityRole="button" hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
-          onPress={() => router.back()}
+          onPress={() => goBackOr(router, "/business")}
           style={{ marginRight: 14 }}
         >
           <ArrowLeft size={22} color={COLORS.warmBrown} />
@@ -294,7 +318,12 @@ export default function WalkerWalksScreen() {
       </View>
 
       <RefreshableScrollView
-        refetch={refetch}
+        refetch={[
+          refetchProviders,
+          provider && refetch,
+          provider && refetchWalkRequests,
+          provider && refetchNearbyRequests,
+        ]}
         contentContainerStyle={{ padding: 16, paddingBottom: 80 }}
       >
         {/* Incoming requests (ticket C1) — owners asking THIS walker for a walk. Accept creates a
@@ -376,10 +405,16 @@ export default function WalkerWalksScreen() {
           </TouchableOpacity>
         ) : null}
 
-        {isLoading ? (
-          <View style={{ paddingVertical: 48, alignItems: "center" }}>
+        {/* Loading/failed reads never read as "no workspace" / "no walks" (R4-4-09). */}
+        {isLoading || (provider && bookingsLoading) ? (
+          <View testID="walker-walks-loading" style={{ paddingVertical: 48, alignItems: "center" }}>
             <ActivityIndicator color={COLORS.coral} />
           </View>
+        ) : (providersError && !providers) || (provider && bookingsError && !bookings) ? (
+          <ErrorState
+            testID="walker-walks-error"
+            onRetry={() => (providersError && !providers ? refetchProviders() : refetch())}
+          />
         ) : !provider ? (
           <EmptyState
             title={t("walkerWalks.noWorkspaceTitle")}
@@ -457,7 +492,7 @@ function BookingCard({ booking, onStart, busy, t }) {
         <View style={{ flex: 1 }}>
           <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
             <Text
-              style={{ fontSize: 16, fontWeight: "800", color: COLORS.warmBrown }}
+              style={{ flexShrink: 1, fontSize: 16, fontWeight: "800", color: COLORS.warmBrown }}
             >
               {booking.pet_name || t("walkerWalks.dog")}
             </Text>
@@ -491,6 +526,7 @@ function BookingCard({ booking, onStart, busy, t }) {
           </Text>
         </View>
         <TouchableOpacity
+          accessibilityRole="button"
           onPress={onStart}
           disabled={busy}
           style={{
@@ -517,7 +553,15 @@ function BookingCard({ booking, onStart, busy, t }) {
 function RequestCard({ request, onAccept, busy, t }) {
   const scheduled = request.when_type === "scheduled" && request.scheduled_at;
   const whenLabel = scheduled
-    ? String(request.scheduled_at).slice(0, 16).replace("T", " ")
+    ? // Local time in the app language (the raw ISO slice showed UTC: 3 h off in Buenos Aires).
+      formatLocalDateTime(request.scheduled_at, {
+        weekday: "short",
+        day: "numeric",
+        month: "short",
+        year: undefined,
+        hour: "numeric",
+        minute: "2-digit",
+      })
     : t("walkRequests.now", "Now");
   return (
     <View
@@ -544,11 +588,11 @@ function RequestCard({ request, onAccept, busy, t }) {
           </Text>
           <View style={{ flexDirection: "row", alignItems: "center", gap: 5, marginTop: 3 }}>
             <Clock size={12} color={COLORS.mutedBrown} />
-            <Text style={{ fontSize: 13, color: COLORS.mutedBrown }}>
+            <Text style={{ flexShrink: 1, fontSize: 13, color: COLORS.mutedBrown }}>
               {request.owner_name ? `${request.owner_name} · ` : ""}
               {whenLabel}
               {request.distance_km != null
-                ? ` · ${Math.round(request.distance_km * 10) / 10} km`
+                ? ` · ${formatKmFromMetres(Number(request.distance_km) * 1000)}`
                 : ""}
             </Text>
           </View>

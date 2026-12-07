@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from "react";
+import React, { useMemo, useRef, useState } from "react";
 import {
   View,
   Text,
@@ -7,10 +7,9 @@ import {
   TextInput,
   TouchableOpacity,
   ActivityIndicator,
-  KeyboardAvoidingView,
   Platform,
   Alert,
-  Dimensions,
+  useWindowDimensions,
   Modal,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -33,6 +32,7 @@ import { useAuth } from "@/utils/auth/useAuth";
 import { useMyProfileId } from "@/hooks/useUserProfile";
 import { useCurrentPet } from "@/hooks/usePetProfile";
 import { formatRelativeTime } from "@/utils/relativeTime";
+import { ownerDisplayName } from "@/utils/ownerDisplayName";
 import { getProviderPost } from "@/utils/providerPostHandoff";
 import {
   useProviderPostComments,
@@ -46,8 +46,11 @@ import {
 import { PawablePhoto } from "@/components/Feed/PawablePhoto";
 import { FeedVideo } from "@/components/Feed/FeedVideo";
 import { friendlyErrorMessage } from "@/utils/appAlert";
+import { goBackOr } from "@/utils/navigationBack";
+import KeyboardAvoidingAnimatedView from "@/components/KeyboardAvoidingAnimatedView";
 
-const { width: SCREEN_W } = Dimensions.get("window");
+// Android draws edge-to-edge (SDK 54), so the window is not resized for the keyboard and a plain KeyboardAvoidingView
+// with no behavior left the comment box under it. Same wrapper as the forum reply box (#945), on both platforms.
 
 // Provider-post DETAIL — the drill-in from a tappable storefront Posts tile. Mirrors the PET post
 // detail (Feed/PostDetailModal): a business author row (logo + name + @handle + · time), the post
@@ -110,6 +113,8 @@ function Avatar({ uri, name }) {
 
 export default function ProviderPostScreen() {
   const insets = useSafeAreaInsets();
+  // Live window width (not read once at load: on Android it can be stale, and it changes on rotate / split screen / foldables).
+  const { width: SCREEN_W } = useWindowDimensions();
   const router = useRouter();
   const { t } = useTranslation();
   const params = useLocalSearchParams();
@@ -148,14 +153,19 @@ export default function ProviderPostScreen() {
 
   const [text, setText] = useState("");
 
+  // isPending only turns true after a re-render: a fast double tap (or Send + the keyboard's send key) posted twice.
+  const sendingRef = useRef(false);
   const handleSend = async () => {
     const trimmed = text.trim();
-    if (!trimmed || addComment.isPending) return;
+    if (!trimmed || addComment.isPending || sendingRef.current) return;
+    sendingRef.current = true;
     try {
       await addComment.mutateAsync(trimmed);
       setText("");
     } catch (e) {
       Alert.alert(t("storefront.comments.postError"), friendlyErrorMessage(e));
+    } finally {
+      sendingRef.current = false;
     }
   };
 
@@ -231,7 +241,7 @@ export default function ProviderPostScreen() {
           backgroundColor: COLORS.card,
         }}
       >
-        <PressableScale accessibilityLabel={t("common.back")} accessibilityRole="button" hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }} onPress={() => router.back()} style={{ marginRight: SPACING.md }}>
+        <PressableScale accessibilityLabel={t("common.back")} accessibilityRole="button" hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }} onPress={() => goBackOr(router, "/(tabs)/services")} style={{ marginRight: SPACING.md }}>
           <ArrowLeft size={22} color={COLORS.warmBrown} />
         </PressableScale>
         <Text
@@ -253,10 +263,10 @@ export default function ProviderPostScreen() {
         ) : null}
       </View>
 
-      <KeyboardAvoidingView
+      <KeyboardAvoidingAnimatedView
         style={{ flex: 1 }}
-        behavior={Platform.OS === "ios" ? "padding" : undefined}
-        keyboardVerticalOffset={insets.top + 44}
+        behavior="padding"
+        keyboardVerticalOffset={Platform.OS === "ios" ? insets.top + 44 : 0}
       >
         <ScrollView
           style={{ flex: 1 }}
@@ -390,7 +400,7 @@ export default function ProviderPostScreen() {
                 </TouchableOpacity>
                 <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
                   <MessageCircle size={20} color={COLORS.mutedBrown} />
-                  <Text style={[TYPE.callout, { fontWeight: "700", color: COLORS.mutedBrown }]}>
+                  <Text style={[TYPE.callout, { flexShrink: 1, fontWeight: "700", color: COLORS.mutedBrown }]}>
                     {commentCount === 1
                       ? t("storefront.comments.countOne", { count: commentCount })
                       : t("storefront.comments.countOther", { count: commentCount })}
@@ -421,9 +431,11 @@ export default function ProviderPostScreen() {
               const mine =
                 myProfileId != null && String(c.author_user_id) === String(myProfileId);
               // Attribute to the commenting PET (name/@handle/avatar), mirroring the pet feed.
-              // Legacy rows / pet-less commenters (no pet_* fields) fall back to the account.
-              const displayHandle = c.pet_handle || c.author_username;
-              const displayName = c.pet_name || c.author_name;
+              // Legacy rows / pet-less commenters (no pet_* fields) fall back to the account's DISPLAY
+              // name: the API's author_username is NULLIF(BTRIM(full_name)) — a name, never an @handle —
+              // and is null when blank, so it gets the neutral localized word (R4-1-02).
+              const displayHandle = c.pet_handle || null;
+              const displayName = c.pet_name || ownerDisplayName(c.author_username, t);
               const displayAvatar = c.pet_avatar_url || c.author_avatar_url;
               return (
                 <View
@@ -455,7 +467,7 @@ export default function ProviderPostScreen() {
                         marginBottom: 4,
                       }}
                     >
-                      <Text style={{ fontSize: 12, fontWeight: "800", color: COLORS.coral }}>
+                      <Text style={{ flexShrink: 1, fontSize: 12, fontWeight: "800", color: COLORS.coral }}>
                         {displayHandle ? `@${displayHandle}` : displayName}
                       </Text>
                       <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
@@ -507,6 +519,7 @@ export default function ProviderPostScreen() {
             }}
           >
             <TextInput
+              accessibilityLabel={t("storefront.comments.placeholder")}
               testID="comment-input"
               style={{
                 flex: 1,
@@ -525,6 +538,7 @@ export default function ProviderPostScreen() {
               value={text}
               onChangeText={setText}
               multiline
+              maxLength={1000}
               returnKeyType="send"
               onSubmitEditing={handleSend}
               blurOnSubmit={false}
@@ -534,6 +548,9 @@ export default function ProviderPostScreen() {
               testID="comment-send"
               onPress={handleSend}
               disabled={!text.trim() || addComment.isPending}
+              accessibilityRole="button"
+              accessibilityLabel={t("feed.barkModal.sendA11y")}
+              accessibilityState={{ disabled: !text.trim() || addComment.isPending }}
               style={{
                 width: 44,
                 height: 44,
@@ -568,6 +585,7 @@ export default function ProviderPostScreen() {
               {t("storefront.comments.signInPrompt")}
             </Text>
             <PressableScale
+              accessibilityRole="button"
               testID="comment-signin"
               onPress={signIn}
               style={{
@@ -583,7 +601,7 @@ export default function ProviderPostScreen() {
             </PressableScale>
           </View>
         )}
-      </KeyboardAvoidingView>
+      </KeyboardAvoidingAnimatedView>
 
       {/* Full-screen image viewer (ticket 2.93) — tapping a post image opens it enlarged; tap
           anywhere or the ✕ to close. Mounted only while open so it never counts as a stray Image. */}
@@ -611,6 +629,7 @@ export default function ProviderPostScreen() {
               <X size={26} color="#FFF" />
             </PressableScale>
             <TouchableOpacity
+              accessibilityRole="button"
               activeOpacity={1}
               onPress={() => setViewerUri(null)}
               style={{ width: "100%", height: "100%", justifyContent: "center" }}

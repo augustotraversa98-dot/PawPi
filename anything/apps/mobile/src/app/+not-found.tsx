@@ -11,6 +11,7 @@ import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import { ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { ErrorBoundaryWrapper } from '../../__create/SharedErrorBoundary';
+import { NotFoundScreen as FriendlyNotFoundScreen } from '@/components/NotFoundScreen';
 
 interface ParentSitemap {
   expoPages?: Array<{
@@ -125,7 +126,7 @@ function NotFoundScreen() {
       <SafeAreaView style={styles.safeArea}>
         <ScrollView style={styles.container} contentContainerStyle={styles.contentContainer}>
           <View style={styles.header}>
-            <TouchableOpacity onPress={handleBack} style={styles.backButton}>
+            <TouchableOpacity accessibilityRole="button" onPress={handleBack} style={styles.backButton}>
               <Ionicons name="arrow-back" size={18} color="#666" />
             </TouchableOpacity>
             <View style={styles.pathContainer}>
@@ -159,6 +160,7 @@ function NotFoundScreen() {
                   </View>
                   <View style={styles.createPageButtonContainer}>
                     <TouchableOpacity
+                      accessibilityRole="button"
                       onPress={() => handleCreatePage()}
                       style={styles.createPageButton}
                     >
@@ -176,6 +178,7 @@ function NotFoundScreen() {
                   <Text style={styles.pagesLabel}>MOBILE</Text>
                   {((sitemap as ParentSitemap).expoPages || []).map((route, index: number) => (
                     <TouchableOpacity
+                      accessibilityRole="button"
                       key={route.id}
                       onPress={() => handleNavigate(route.cleanRoute || '')}
                       style={styles.pageButton}
@@ -205,6 +208,7 @@ function NotFoundScreen() {
                             : childUrl.replace(/^\//, '').replace(/^\(tabs\)\//, '');
                         return (
                           <TouchableOpacity
+                            accessibilityRole="button"
                             key={childRoute.contextKey}
                             onPress={() => handleNavigate(childUrl)}
                             style={styles.pageButton}
@@ -219,6 +223,7 @@ function NotFoundScreen() {
 
                     return (
                       <TouchableOpacity
+                        accessibilityRole="button"
                         key={route.contextKey}
                         onPress={() => handleNavigate(url)}
                         style={styles.pageButton}
@@ -443,10 +448,12 @@ const styles = StyleSheet.create({
 // Track if this module has been initialized - this flag persists across Fast Refresh
 let hasInitialized = false;
 
+// Release builds: a friendly, translated "not found" with a way home. The route list below is a
+// developer tool (English, lists every internal screen) and stays in development builds only.
 export default () => {
   return (
     <ErrorBoundaryWrapper>
-      <NotFoundScreen />
+      {__DEV__ ? <NotFoundScreen /> : <FriendlyNotFoundScreen />}
     </ErrorBoundaryWrapper>
   );
 };

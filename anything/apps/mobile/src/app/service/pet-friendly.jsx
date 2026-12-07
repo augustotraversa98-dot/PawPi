@@ -4,7 +4,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useRouter } from "expo-router";
 import { useTranslation } from "react-i18next";
 import { ArrowLeft, PawPrint, MapPin } from "lucide-react-native";
-import { PressableScale } from "@/components/ui";
+import { PressableScale, ErrorState } from "@/components/ui";
 import { COLORS } from "@/constants/colors";
 import { TYPE, RADIUS, SPACING } from "@/constants/theme";
 import { useDiscoverProviders } from "@/hooks/useProviders";
@@ -18,7 +18,7 @@ export default function PetFriendlyScreen() {
   const insets = useSafeAreaInsets();
   const router = useRouter();
   const { t } = useTranslation();
-  const { data: providers, isLoading, refetch, isRefetching } = useDiscoverProviders({
+  const { data: providers, isLoading, isError, refetch, isRefetching } = useDiscoverProviders({
     provider_type: "pet_friendly",
     // The directory is large (thousands of seeded rows) and this list has no geo, so ask for
     // the server's maximum page. Infinite paging is the follow-up (AUDIT_2026-09 A-14).
@@ -38,14 +38,15 @@ export default function PetFriendlyScreen() {
       >
         <PressableScale
           onPress={() => router.back()}
+          hitSlop={12}
           accessibilityRole="button"
           accessibilityLabel={t("common.back")}
         >
-          <ArrowLeft size={22} color={COLORS.brown} />
+          <ArrowLeft size={22} color={COLORS.warmBrown} />
         </PressableScale>
         <View style={{ flexDirection: "row", alignItems: "center", gap: SPACING.sm, flex: 1 }}>
           <PawPrint size={20} color={COLORS.coral} />
-          <Text style={[TYPE.h3, { color: COLORS.brown }]}>{t("petFriendly.title")}</Text>
+          <Text style={[TYPE.title2, { flexShrink: 1, color: COLORS.warmBrown }]}>{t("petFriendly.title")}</Text>
         </View>
       </View>
 
@@ -53,13 +54,15 @@ export default function PetFriendlyScreen() {
         <View style={{ flex: 1, alignItems: "center", justifyContent: "center" }}>
           <ActivityIndicator size="large" color={COLORS.coral} />
         </View>
+      ) : isError && (providers ?? []).length === 0 ? (
+        <ErrorState onRetry={() => refetch()} style={{ marginTop: SPACING.xl }} />
       ) : (providers ?? []).length === 0 ? (
         <View style={{ padding: SPACING.xl, alignItems: "center", gap: SPACING.md }}>
           <PawPrint size={40} color={COLORS.coral} />
-          <Text style={[TYPE.h4, { color: COLORS.brown, textAlign: "center" }]}>
+          <Text style={[TYPE.headline, { color: COLORS.warmBrown, textAlign: "center" }]}>
             {t("petFriendly.emptyTitle")}
           </Text>
-          <Text style={[TYPE.body, { color: COLORS.brown, opacity: 0.7, textAlign: "center" }]}>
+          <Text style={[TYPE.body, { color: COLORS.warmBrown, opacity: 0.7, textAlign: "center" }]}>
             {t("petFriendly.emptyBody")}
           </Text>
         </View>
@@ -88,12 +91,12 @@ export default function PetFriendlyScreen() {
                 gap: SPACING.xs,
               }}
             >
-              <Text style={[TYPE.h4, { color: COLORS.brown }]}>{item.name}</Text>
+              <Text style={[TYPE.headline, { color: COLORS.warmBrown }]}>{item.name}</Text>
               {item.location_address ? (
                 <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
-                  <MapPin size={12} color={COLORS.brown} />
+                  <MapPin size={12} color={COLORS.warmBrown} />
                   <Text
-                    style={[TYPE.caption, { color: COLORS.brown, opacity: 0.7, flex: 1 }]}
+                    style={[TYPE.caption, { color: COLORS.warmBrown, opacity: 0.7, flex: 1 }]}
                     numberOfLines={1}
                   >
                     {item.location_address}

@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from "react";
 import { COLORS } from "@/constants/theme";
+import { ErrorState } from "@/components/ui";
 import {
   View,
   Text,
@@ -10,8 +11,10 @@ import {
 } from "react-native";
 import KeyboardAwareScrollView from "@/components/KeyboardAwareScrollView";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { usePageSheetTopInset } from "@/hooks/useSheetInsets";
 import { useRouter } from "expo-router";
 import * as Location from "expo-location";
+import { requestLocationWithRationale } from "@/utils/permissionAlert";
 import {
   ArrowLeft,
   MapPin,
@@ -47,6 +50,8 @@ const C = {
 export default function NearbyWalksPage() {
   const { t } = useTranslation();
   const insets = useSafeAreaInsets();
+  // iOS pageSheets already start below the status bar; only Android (full-screen, edge-to-edge) needs it.
+  const sheetTop = usePageSheetTopInset();
   const router = useRouter();
   const { data: currentPet } = useCurrentPet();
   const [tab, setTab] = useState("nearby"); // 'nearby' (public) | 'invited' (private)
@@ -57,7 +62,7 @@ export default function NearbyWalksPage() {
     let active = true;
     (async () => {
       try {
-        const { status } = await Location.requestForegroundPermissionsAsync();
+        const status = await requestLocationWithRationale(Location, t);
         if (status !== "granted") return;
         const pos = await Location.getCurrentPositionAsync({});
         const lat = pos?.coords?.latitude;
@@ -75,17 +80,21 @@ export default function NearbyWalksPage() {
   const {
     data: nearbyWalks,
     isLoading: nearbyLoading,
+    isError: nearbyError,
     refetch: refetchNearbyWalks,
   } = useSocialWalks("nearby_pets", false, { location });
   const {
     data: invitedWalks,
     isLoading: invitedLoading,
+    isError: invitedError,
     refetch: refetchInvited,
   } = useSocialWalks(null, false, { invited: true });
 
   const isInvited = tab === "invited";
   const walks = isInvited ? invitedWalks : nearbyWalks;
   const isLoading = isInvited ? invitedLoading : nearbyLoading;
+  // A failed read showed nothing at all under the tabs (R4-4-10): show an error with Retry.
+  const loadFailed = (isInvited ? invitedError : nearbyError) && !walks;
   const refetchWalks = isInvited ? refetchInvited : refetchNearbyWalks;
 
   const [selectedWalk, setSelectedWalk] = useState(null);
@@ -108,6 +117,12 @@ export default function NearbyWalksPage() {
         },
       },
     );
+  };
+
+  // The message typed for one walk must not ride along with the next walk's request.
+  const closeJoinSheet = () => {
+    setSelectedWalk(null);
+    setJoinMessage("");
   };
 
   const formatWalkDate = (isoString) => {
@@ -179,6 +194,7 @@ export default function NearbyWalksPage() {
           </Text>
         </View>
         <TouchableOpacity
+          accessibilityRole="button"
           testID="create-walk-button"
           onPress={() => router.push("/create-walk")}
           style={{
@@ -208,6 +224,8 @@ export default function NearbyWalksPage() {
         }}
       >
         <TouchableOpacity
+          accessibilityRole="button"
+          accessibilityState={{ selected: !isInvited }}
           testID="tab-nearby"
           onPress={() => setTab("nearby")}
           style={{
@@ -232,6 +250,8 @@ export default function NearbyWalksPage() {
           </Text>
         </TouchableOpacity>
         <TouchableOpacity
+          accessibilityRole="button"
+          accessibilityState={{ selected: isInvited }}
           testID="tab-invited"
           onPress={() => setTab("invited")}
           style={{
@@ -270,6 +290,10 @@ export default function NearbyWalksPage() {
           <View style={{ alignItems: "center", paddingVertical: 40 }}>
             <ActivityIndicator size="large" color={C.sage} />
           </View>
+        )}
+
+        {!isLoading && loadFailed && (
+          <ErrorState testID="nearby-walks-error" onRetry={() => refetchWalks()} />
         )}
 
         {!isLoading && walks && walks.length === 0 && (
@@ -442,7 +466,9 @@ export default function NearbyWalksPage() {
                     <Text style={{ fontSize: 13, color: C.warmBrown }}>
                       {t("nearbyWalks.durationPace", {
                         mins: walk.duration_minutes || 30,
-                        pace: walk.pace || t("nearbyWalks.paceNormal", "Normal"),
+                        pace: walk.pace
+                          ? t(`walkFeedback.paceOpt.${walk.pace}`, { defaultValue: walk.pace })
+                          : t("nearbyWalks.paceNormal", "Normal"),
                       })}
                     </Text>
                   </View>
@@ -502,6 +528,7 @@ export default function NearbyWalksPage() {
 
                 {/* Join Button */}
                 <TouchableOpacity
+                  accessibilityRole="button"
                   onPress={() => setSelectedWalk(walk)}
                   disabled={isFull}
                   style={{
@@ -536,13 +563,13 @@ export default function NearbyWalksPage() {
         visible={!!selectedWalk}
         animationType="slide"
         presentationStyle="pageSheet"
-        onRequestClose={() => setSelectedWalk(null)}
+        onRequestClose={closeJoinSheet}
       >
         <View
           style={{
             flex: 1,
             backgroundColor: C.cream,
-            paddingTop: insets.top,
+            paddingTop: sheetTop,
           }}
         >
           <View
@@ -562,7 +589,7 @@ export default function NearbyWalksPage() {
               {t("nearbyWalks.requestToJoin", "Request to join")}
             </Text>
             <TouchableOpacity accessibilityLabel={t("common.close")} accessibilityRole="button" hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
-              onPress={() => setSelectedWalk(null)}
+              onPress={closeJoinSheet}
               style={{
                 width: 32,
                 height: 32,
@@ -620,9 +647,9 @@ export default function NearbyWalksPage() {
                     {"\n"}
                     {t("nearbyWalks.durationPace", {
                       mins: selectedWalk.duration_minutes || 30,
-                      pace:
-                        selectedWalk.pace ||
-                        t("nearbyWalks.paceNormal", "Normal"),
+                      pace: selectedWalk.pace
+                        ? t(`walkFeedback.paceOpt.${selectedWalk.pace}`, { defaultValue: selectedWalk.pace })
+                        : t("nearbyWalks.paceNormal", "Normal"),
                     })}
                     {"\n"}
                     {selectedWalk.meeting_area ||
@@ -642,6 +669,7 @@ export default function NearbyWalksPage() {
                     {t("nearbyWalks.messageOptional", "Message (optional)")}
                   </Text>
                   <TextInput
+                    accessibilityLabel={t("nearbyWalks.messageOptional", "Message (optional)")}
                     value={joinMessage}
                     onChangeText={setJoinMessage}
                     placeholder={t("nearbyWalks.sayHello", "Say hello...")}
@@ -663,6 +691,7 @@ export default function NearbyWalksPage() {
                 </View>
 
                 <TouchableOpacity
+                  accessibilityRole="button"
                   onPress={handleJoinRequest}
                   disabled={joinMutation.isPending}
                   style={{

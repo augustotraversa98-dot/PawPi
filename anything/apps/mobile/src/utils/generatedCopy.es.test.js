@@ -172,6 +172,20 @@ describe("reminderGenerator is localized without touching identity", () => {
     expect(care.find((r) => r.careType === "supplement").description).toBe("Con el desayuno");
   });
 
+  it("a walk saved without a name (or only spaces) gets the stock name, not a blank reminder (R5-1)", () => {
+    for (const [lang, title] of [["es", "Caminata"], ["en", "Walk"]]) {
+      mockLang = lang;
+      for (const name of ["", "   ", undefined]) {
+        const walk = { ...base, type: ROUTINE_TYPES.WALK, walks: [{ id: "w1", name, time: "08:30", frequency: ROUTINE_FREQUENCY.DAILY }] };
+        const [first] = generateRemindersFromRoutine(walk, 3);
+        expect(first.title).toBe(title);
+        expect(first.description).toBe(lang === "es" ? "Es hora de caminata" : "Time for walk");
+        expect(first.relatedWalk.name).toBe(title);
+      }
+    }
+    mockLang = "es";
+  });
+
   it("never injects English into a Spanish reminder (except user-typed names)", () => {
     const english = /\b(Check|Due|Time for|Take photo|Mark as|Start|Log |Appointment|Medication|Vaccine|Meal|Preventive)\b/;
     for (const r of generateAll()) {
@@ -300,7 +314,9 @@ describe("calendar event text", () => {
 
   it("formatFrequency is Spanish", () => {
     expect(formatFrequency({ frequency: ROUTINE_FREQUENCY.DAILY })).toBe("todos los días");
-    expect(formatFrequency({ frequency: ROUTINE_FREQUENCY.WEEKLY, days: [1, 3] })).toBe("cada Lun, Mié");
+    // Routine days are Monday = 0 (DayChips, reminderGenerator); [1, 3] used to be read as Sunday = 0.
+    expect(formatFrequency({ frequency: ROUTINE_FREQUENCY.WEEKLY, days: [0, 2] })).toBe("cada Lun, Mié");
+    expect(formatFrequency({ frequency: ROUTINE_FREQUENCY.WEEKLY, days: [1, 3] })).toBe("cada Mar, Jue");
     expect(formatFrequency({ frequency: ROUTINE_FREQUENCY.MONTHLY, preferredDay: 5 })).toBe("mensual, el día 5");
     expect(formatFrequency({})).toBe("una sola vez");
   });
@@ -322,8 +338,8 @@ describe("reminder log flow option labels", () => {
       { action: "log_as_usual", label: "Registrar como siempre" },
       { action: "issue", label: "Algo estuvo raro" },
     ]);
-    // the persisted note is a stored value — deliberately not localized
-    expect(routeReminderLog({ type: "medical_care", careType: "vaccine" }, { action: "add_vet_record" }).notes).toBe("Added to vet record");
+    // no UI text is persisted as the log note (it would show untranslated in history)
+    expect(routeReminderLog({ type: "medical_care", careType: "vaccine" }, { action: "add_vet_record" }).notes).toBeNull();
   });
 });
 

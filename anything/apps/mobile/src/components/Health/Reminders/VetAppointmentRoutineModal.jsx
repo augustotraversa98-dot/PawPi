@@ -16,13 +16,51 @@ import { useTranslation } from "react-i18next";
 import DateField from "@/components/DateField";
 import TimeField from "@/components/TimeField";
 import { useCurrentPet } from "@/hooks/usePetProfile";
-import { formatDisplayDate, parseDateValue } from "@/utils/canonicalDateTime";
+import {
+  canonicalizeDateValue,
+  formatDisplayDate,
+  parseDateValue,
+  parseTimeValue,
+  toCanonicalDate,
+  toCanonicalTime,
+} from "@/utils/canonicalDateTime";
+
+// The API sends appointment_date as a timestamp ("2026-12-20T00:00:00.000Z") and appointment_time as "HH:MM:SS".
+// The form (and its validation) works in canonical "YYYY-MM-DD" / "HH:MM": seeding it with the raw values made every
+// edit fail with "Choose a valid date" (QA night 2026-12-05, N-20).
+export function appointmentToForm(appointment) {
+  const time = parseTimeValue(appointment.appointment_time);
+  return {
+    title: appointment.title || "",
+    appointmentDate: canonicalizeDateValue(appointment.appointment_date),
+    appointmentTime: time ? toCanonicalTime(time) : "10:00",
+    clinic: appointment.clinic || "",
+    veterinarian: appointment.veterinarian || "",
+    reasonForVisit: appointment.reason_for_visit || "",
+    notes: appointment.notes || "",
+    reminderEnabled: appointment.reminder_enabled ?? true,
+    timeSensitive: appointment.time_sensitive ?? true,
+    reminderTiming: appointment.reminder_timing || "1_day_before",
+    addToCalendar: appointment.add_to_calendar ?? false,
+  };
+}
+
+// "Upcoming appointments" lists today and later only; past visits live in the Vet Record history (N-18).
+export function upcomingAppointments(appointments, now = new Date()) {
+  const today = toCanonicalDate(now);
+  return (appointments || []).filter((a) => {
+    const day = canonicalizeDateValue(a?.appointment_date);
+    return day !== "" && day >= today;
+  });
+}
 import {
   addVetAppointmentToCalendar,
   updateVetAppointmentInCalendar,
   deleteVetAppointmentFromCalendar,
+  alertCalendarPermissionNeeded,
 } from "@/utils/calendarIntegration";
 import KeyboardSafeSheet from "@/components/KeyboardSafeSheet";
+import useFormBaseline from "@/hooks/useFormBaseline";
 import { friendlyErrorMessage } from "@/utils/appAlert";
 
 const C = {
@@ -118,6 +156,11 @@ export default function VetAppointmentRoutineModal({
 
         if (calendarResult.success) {
           calendarEventId = calendarResult.eventId;
+        } else if (calendarResult.declined) {
+          // They chose "Not now" on the calendar prompt: save without the event, no second alert (QA night N-12).
+        } else if (calendarResult.error === "permission_denied" && calendarResult.blocked) {
+          // The OS will not ask again: offer the phone's settings (round-1 E-08). Saving goes on.
+          alertCalendarPermissionNeeded("blocked");
         } else if (calendarResult.error === "permission_denied") {
           Alert.alert(
             t("health.reminders.vetAppt.calendarPermTitle"),
@@ -152,6 +195,9 @@ export default function VetAppointmentRoutineModal({
       });
       Alert.alert(t("health.reminders.vetAppt.successTitle"), t("health.reminders.vetAppt.createdBody"));
       resetForm();
+      // Back to the list, where the new appointment shows (the sheet used to stay on a blank "New appointment"
+      // form, even after closing and reopening it, which invited a duplicate).
+      setEditingAppointmentId(null);
     },
     onError: (error) => {
       console.error("[VetAppt] Create error:", error);
@@ -291,19 +337,7 @@ export default function VetAppointmentRoutineModal({
   };
 
   const handleEditAppointment = (appointment) => {
-    setFormData({
-      title: appointment.title || "",
-      appointmentDate: appointment.appointment_date || "",
-      appointmentTime: appointment.appointment_time || "10:00",
-      clinic: appointment.clinic || "",
-      veterinarian: appointment.veterinarian || "",
-      reasonForVisit: appointment.reason_for_visit || "",
-      notes: appointment.notes || "",
-      reminderEnabled: appointment.reminder_enabled ?? true,
-      timeSensitive: appointment.time_sensitive ?? true,
-      reminderTiming: appointment.reminder_timing || "1_day_before",
-      addToCalendar: appointment.add_to_calendar ?? false,
-    });
+    setFormData(appointmentToForm(appointment));
     setEditingAppointmentId(appointment.id);
     setExpandedAppointmentId(appointment.id);
   };
@@ -338,15 +372,17 @@ export default function VetAppointmentRoutineModal({
       return;
     }
 
+    // Trimmed: a clinic or note of only spaces was saved and shown as an empty line.
+    const text = (value) => String(value ?? "").trim() || null;
     const appointmentData = {
       petId: currentPet.id,
-      title: formData.title,
+      title: formData.title.trim(),
       appointmentDate: formData.appointmentDate,
       appointmentTime: formData.appointmentTime,
-      clinic: formData.clinic || null,
-      veterinarian: formData.veterinarian || null,
-      reasonForVisit: formData.reasonForVisit || null,
-      notes: formData.notes || null,
+      clinic: text(formData.clinic),
+      veterinarian: text(formData.veterinarian),
+      reasonForVisit: text(formData.reasonForVisit),
+      notes: text(formData.notes),
       reminderEnabled: formData.reminderEnabled,
       timeSensitive: formData.timeSensitive,
       reminderTiming: formData.reminderTiming,
@@ -423,16 +459,25 @@ export default function VetAppointmentRoutineModal({
   };
 
   const isEditing = editingAppointmentId !== null;
+  const upcoming = upcomingAppointments(appointments);
   const isSaving = createMutation.isPending || updateMutation.isPending;
+  // Android Back / X / Done with a half-filled appointment asks before throwing it away (R2-F-11).
+  // Baseline re-taken whenever a different appointment is opened in the form.
+  const isDirty = useFormBaseline(editingAppointmentId !== null ? formData : null, {
+    visible,
+    resetKeys: [editingAppointmentId],
+  });
 
   return (
     <KeyboardSafeSheet
       visible={visible}
       onRequestClose={onClose}
+      isDirty={isDirty}
+      busy={isSaving}
       variant="screen"
       backgroundColor={C.cream}
       contentContainerStyle={{ padding: 20, paddingBottom: 24 }}
-      header={(
+      header={({ requestClose }) => (
         <>
           {/* Header */}
           <View
@@ -462,7 +507,7 @@ export default function VetAppointmentRoutineModal({
               </Text>
             </View>
             <TouchableOpacity accessibilityLabel={t("common.close")} accessibilityRole="button" hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
-              onPress={onClose}
+              onPress={requestClose}
               style={{
                 width: 36,
                 height: 36,
@@ -477,7 +522,7 @@ export default function VetAppointmentRoutineModal({
           </View>
         </>
       )}
-      footer={(
+      footer={({ requestClose }) => (
         <>
           <View
             style={{
@@ -489,7 +534,8 @@ export default function VetAppointmentRoutineModal({
             }}
           >
             <TouchableOpacity
-              onPress={onClose}
+              accessibilityRole="button"
+              onPress={requestClose}
               style={{
                 backgroundColor: C.warmBrown,
                 borderRadius: 14,
@@ -548,6 +594,7 @@ export default function VetAppointmentRoutineModal({
                 {t("routinesUi.vetAppointment.appointmentTitle")}
               </Text>
               <TextInput
+                accessibilityLabel={t("routinesUi.vetAppointment.appointmentTitle")}
                 value={formData.title}
                 onChangeText={(text) =>
                   setFormData((prev) => ({ ...prev, title: text }))
@@ -630,6 +677,7 @@ export default function VetAppointmentRoutineModal({
                 {t("routinesUi.vetAppointment.clinicOptional")}
               </Text>
               <TextInput
+                accessibilityLabel={t("routinesUi.vetAppointment.clinicOptional")}
                 value={formData.clinic}
                 onChangeText={(text) =>
                   setFormData((prev) => ({ ...prev, clinic: text }))
@@ -658,6 +706,7 @@ export default function VetAppointmentRoutineModal({
                 {t("routinesUi.vetAppointment.veterinarianOptional")}
               </Text>
               <TextInput
+                accessibilityLabel={t("routinesUi.vetAppointment.veterinarianOptional")}
                 value={formData.veterinarian}
                 onChangeText={(text) =>
                   setFormData((prev) => ({ ...prev, veterinarian: text }))
@@ -686,6 +735,7 @@ export default function VetAppointmentRoutineModal({
                 {t("routinesUi.vetAppointment.reasonForVisitOptional")}
               </Text>
               <TextInput
+                accessibilityLabel={t("routinesUi.vetAppointment.reasonForVisitOptional")}
                 value={formData.reasonForVisit}
                 onChangeText={(text) =>
                   setFormData((prev) => ({ ...prev, reasonForVisit: text }))
@@ -718,6 +768,7 @@ export default function VetAppointmentRoutineModal({
                 {t("routinesUi.vetAppointment.notesOptional")}
               </Text>
               <TextInput
+                accessibilityLabel={t("routinesUi.vetAppointment.notesOptional")}
                 value={formData.notes}
                 onChangeText={(text) =>
                   setFormData((prev) => ({ ...prev, notes: text }))
@@ -752,6 +803,7 @@ export default function VetAppointmentRoutineModal({
               <View style={{ gap: 6, marginBottom: 12 }}>
                 {REMINDER_TIMING_OPTIONS.map((option) => (
                   <TouchableOpacity
+                    accessibilityRole="button"
                     key={option.value}
                     onPress={() =>
                       setFormData((prev) => ({
@@ -811,6 +863,7 @@ export default function VetAppointmentRoutineModal({
                 >
                   <Text
                     style={{
+                      flexShrink: 1,
                       fontSize: 14,
                       fontWeight: "600",
                       color: C.warmBrown,
@@ -819,6 +872,7 @@ export default function VetAppointmentRoutineModal({
                     {t("routinesUi.vetAppointment.reminderEnabled")}
                   </Text>
                   <Switch
+                    accessibilityLabel={t("routinesUi.vetAppointment.reminderEnabled")}
                     value={formData.reminderEnabled}
                     onValueChange={(value) =>
                       setFormData((prev) => ({
@@ -840,6 +894,7 @@ export default function VetAppointmentRoutineModal({
                 >
                   <Text
                     style={{
+                      flexShrink: 1,
                       fontSize: 14,
                       fontWeight: "600",
                       color: C.warmBrown,
@@ -848,6 +903,7 @@ export default function VetAppointmentRoutineModal({
                     {t("routinesUi.vetAppointment.timeSensitive")}
                   </Text>
                   <Switch
+                    accessibilityLabel={t("routinesUi.vetAppointment.timeSensitive")}
                     value={formData.timeSensitive}
                     onValueChange={(value) =>
                       setFormData((prev) => ({
@@ -868,6 +924,7 @@ export default function VetAppointmentRoutineModal({
                 >
                   <Text
                     style={{
+                      flexShrink: 1,
                       fontSize: 14,
                       fontWeight: "600",
                       color: C.warmBrown,
@@ -876,6 +933,7 @@ export default function VetAppointmentRoutineModal({
                     {t("routinesUi.vetAppointment.addToPhoneCalendar")}
                   </Text>
                   <Switch
+                    accessibilityLabel={t("routinesUi.vetAppointment.addToPhoneCalendar")}
                     value={formData.addToCalendar}
                     onValueChange={(value) =>
                       setFormData((prev) => ({
@@ -894,6 +952,7 @@ export default function VetAppointmentRoutineModal({
               {/* Action Buttons */}
               <View style={{ flexDirection: "row", gap: 10 }}>
                 <TouchableOpacity
+                  accessibilityRole="button"
                   onPress={handleCancel}
                   disabled={isSaving}
                   style={{
@@ -917,6 +976,7 @@ export default function VetAppointmentRoutineModal({
                   </Text>
                 </TouchableOpacity>
                 <TouchableOpacity
+                  accessibilityRole="button"
                   onPress={handleSaveAppointment}
                   disabled={isSaving}
                   style={{
@@ -950,7 +1010,7 @@ export default function VetAppointmentRoutineModal({
           {/* Appointments List */}
           {!isEditing && (
             <>
-              {appointments.length === 0 ? (
+              {upcoming.length === 0 ? (
                 // Empty State
                 <View
                   style={{
@@ -1008,7 +1068,7 @@ export default function VetAppointmentRoutineModal({
                   </View>
 
                   {/* Appointment Cards */}
-                  {appointments.map((appt) => {
+                  {upcoming.map((appt) => {
                     const isExpanded = expandedAppointmentId === appt.id;
                     return (
                       <View
@@ -1024,6 +1084,7 @@ export default function VetAppointmentRoutineModal({
                       >
                         {/* Appointment Header */}
                         <TouchableOpacity
+                          accessibilityRole="button"
                           onPress={() =>
                             setExpandedAppointmentId(
                               isExpanded ? null : appt.id,
@@ -1202,6 +1263,7 @@ export default function VetAppointmentRoutineModal({
                               }}
                             >
                               <TouchableOpacity
+                                accessibilityRole="button"
                                 onPress={() => handleEditAppointment(appt)}
                                 style={{
                                   flex: 1,
@@ -1222,6 +1284,7 @@ export default function VetAppointmentRoutineModal({
                                 </Text>
                               </TouchableOpacity>
                               <TouchableOpacity
+                                accessibilityRole="button"
                                 onPress={() =>
                                   handleDeleteAppointment(appt.id)
                                 }
@@ -1265,6 +1328,7 @@ export default function VetAppointmentRoutineModal({
 
               {/* Add Appointment Button */}
               <TouchableOpacity
+                accessibilityRole="button"
                 onPress={handleAddAppointment}
                 style={{
                   flexDirection: "row",

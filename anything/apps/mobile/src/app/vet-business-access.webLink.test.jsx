@@ -59,3 +59,21 @@ test("the dashboard link carries the app's language", () => {
   process.env.EXPO_PUBLIC_APP_URL = previous;
   open.mockRestore();
 });
+
+// Night run 2 (R2-E): a phone with nothing to open the link says so (no unhandled rejection).
+test("a link that can't open shows a Spanish message", async () => {
+  const previous = process.env.EXPO_PUBLIC_APP_URL;
+  process.env.EXPO_PUBLIC_APP_URL = "https://web.example.test";
+  const { Alert } = require("react-native");
+  const { waitFor } = require("@testing-library/react-native");
+  const alert = jest.spyOn(Alert, "alert").mockImplementation(() => {});
+  const VetBusinessAccessScreen = require("./vet-business-access").default;
+  const open = jest.spyOn(Linking, "openURL").mockRejectedValue(new Error("no handler"));
+
+  const screen = render(<VetBusinessAccessScreen />);
+  fireEvent.press(screen.getByText(es.vetBusinessAccess.openWebDashboard));
+  await waitFor(() => expect(alert).toHaveBeenCalledWith(es.vetBusinessAccess.linkOpenError));
+  process.env.EXPO_PUBLIC_APP_URL = previous;
+  open.mockRestore();
+  alert.mockRestore();
+});

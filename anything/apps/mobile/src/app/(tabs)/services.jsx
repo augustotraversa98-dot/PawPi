@@ -44,6 +44,7 @@ function ServicesScreenContent() {
       >
         <View
           testID="services-segments"
+          accessibilityRole="tablist"
           style={{
             flexDirection: "row",
             backgroundColor: COLORS.sand,
@@ -58,12 +59,14 @@ function ServicesScreenContent() {
                 key={s.key}
                 testID={`services-seg-${s.key}`}
                 onPress={() => setPane(s.key)}
-                accessibilityRole="button"
+                accessibilityRole="tab"
                 accessibilityState={{ selected: active }}
                 style={{
                   flex: 1,
                   flexDirection: "row",
                   gap: 6,
+                  // G-12: a 44dp touch target (was ~38dp).
+                  minHeight: 44,
                   paddingVertical: SPACING.sm + 1,
                   borderRadius: RADIUS.chip - 2,
                   backgroundColor: active ? COLORS.card : "transparent",
@@ -75,6 +78,7 @@ function ServicesScreenContent() {
                   style={[
                     TYPE.subhead,
                     {
+                      flexShrink: 1,
                       fontWeight: "800",
                       color: active ? COLORS.warmBrown : COLORS.mutedBrown,
                     },

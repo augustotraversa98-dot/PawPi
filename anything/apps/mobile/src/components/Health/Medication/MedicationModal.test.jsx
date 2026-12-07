@@ -110,3 +110,64 @@ test("empty states localize across all three tabs (ES)", () => {
   fireEvent.press(getByText("Preventivos"));
   expect(getByText("Todavía no agregaste cuidados preventivos")).toBeTruthy();
 });
+
+test("a failed save (offline, ES) says Error + couldn't save, not 'Requerido'", async () => {
+  mockLocaleState.locale = "es";
+  const { Alert } = require("react-native");
+  const alertSpy = jest.spyOn(Alert, "alert").mockImplementation(() => {});
+  mockCreateMed.mockRejectedValueOnce(new Error("Network request failed"));
+  const es = require("@/i18n/locales/es.json");
+  const { getByText, getByPlaceholderText } = render(
+    <MedicationModal visible onClose={jest.fn()} petId={7} />,
+  );
+  fireEvent.press(getByText(es.health.medications.addMedication));
+  fireEvent.changeText(getByPlaceholderText(es.health.medications.phMedName), "Meloxicam");
+  fireEvent.press(getByText(es.health.medications.save));
+  await waitFor(() => expect(alertSpy).toHaveBeenCalled());
+  expect(alertSpy.mock.calls[0][0]).toBe(es.common.error);
+  alertSpy.mockRestore();
+});
+
+// Night run 3 (R2-C-16): Android Back / the X with an open, edited add form asks before throwing it away;
+// an open but untouched form (or no form) closes at once. EN + ES.
+describe.each(["en", "es"])("discard guard (%s)", (locale) => {
+  const { Alert, Modal } = require("react-native");
+  const { act } = require("@testing-library/react-native");
+  const dict = require(`@/i18n/locales/${locale}.json`);
+  beforeEach(() => {
+    mockLocaleState.locale = locale;
+    jest.spyOn(Alert, "alert").mockImplementation(() => {});
+  });
+  afterEach(() => {
+    jest.restoreAllMocks();
+    mockLocaleState.locale = "en";
+  });
+  const back = (api) => act(() => api.UNSAFE_getByType(Modal).props.onRequestClose());
+  const addLabel = locale === "es" ? "Agregar medicamento" : "Add medication";
+
+  test("untouched add form: Back closes with no prompt", () => {
+    const onClose = jest.fn();
+    const api = render(<MedicationModal visible onClose={onClose} petId={7} />);
+    fireEvent.press(api.getByText(addLabel));
+    back(api);
+    expect(Alert.alert).not.toHaveBeenCalled();
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  test("typed medication name: Back / X ask first; Keep editing keeps it, Discard closes", () => {
+    const onClose = jest.fn();
+    const api = render(<MedicationModal visible onClose={onClose} petId={7} />);
+    fireEvent.press(api.getByText(addLabel));
+    const { TextInput } = require("react-native");
+    fireEvent.changeText(api.UNSAFE_getAllByType(TextInput)[0], "Meloxicam");
+    back(api);
+    expect(onClose).not.toHaveBeenCalled();
+    expect(Alert.alert.mock.calls[0][0]).toBe(dict.leftoverUi.discardTitle);
+    act(() => Alert.alert.mock.calls[0][2][0].onPress());
+    expect(api.getByDisplayValue("Meloxicam")).toBeTruthy();
+    fireEvent.press(api.getAllByRole("button")[0]); // header X
+    expect(Alert.alert).toHaveBeenCalledTimes(2);
+    act(() => Alert.alert.mock.calls[1][2][1].onPress());
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+});

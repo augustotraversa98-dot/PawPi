@@ -17,7 +17,9 @@ import {
   Dog,
   Footprints,
 } from "lucide-react-native";
-import { useRouter } from "expo-router";
+import { useGuardedRouter } from "@/hooks/useGuardedRouter";
+import { goBackOr } from "@/utils/navigationBack";
+import { serverNotificationRoute } from "@/utils/notificationDeepLink";
 import { useTranslation } from "react-i18next";
 import { ownerDisplayName } from "@/utils/ownerDisplayName";
 import { parseFinderContact } from "@/utils/finderContact";
@@ -40,7 +42,11 @@ import { useRecentVetNotes } from "@/hooks/useRecentVetNotes";
 import { useCurrentPet } from "@/hooks/usePetProfile";
 import useActiveProviderStore from "@/store/activeProviderStore";
 import { formatDisplayDate, formatDisplayTime } from "@/utils/canonicalDateTime";
+import { formatLocalDate } from "@/utils/localeDateTime";
+import { localCalendarDaysAgo } from "@/utils/relativeTime";
 
+// Opened from a push with no screen under it, "back" lands on the feed instead of doing nothing.
+const HOME_ROUTE = "/(tabs)";
 // A vet-authored note stays in the bell for this long, then ages out (there is no
 // read-state store yet — see useRecentVetNotes). Keeps the signal fresh, not spammy.
 const VET_NOTE_WINDOW_MS = 1000 * 60 * 60 * 24 * 14;
@@ -472,7 +478,9 @@ function mapDbNotification(n, t) {
       read: !!n.read_at,
       avatar: n.actor_avatar || null,
       // subject_ref meaning varies by type (booking/application/post/provider id); the business
-      // hub surfaces the detail — the bell renders the localized headline + marks read.
+      // hub surfaces the detail — the bell renders the localized headline, marks read and opens the hub tab that
+      // lists it (bookings / messages) when there is one.
+      opensRoute: serverNotificationRoute(n.type, n.subject_ref),
       relatedBookingId: null,
       relatedPetId: null,
       relatedPostId: null,
@@ -496,6 +504,8 @@ function mapDbNotification(n, t) {
     timestamp: n.created_at,
     read: !!n.read_at,
     avatar: n.actor_avatar || null,
+    // Family sharing, lost & found and pack streaks open their own screen (utils/notificationDeepLink).
+    opensRoute: serverNotificationRoute(n.type, n.subject_ref),
     // follow taps to the pet; paw/bark relate to a post (returns to the feed).
     relatedPetId: n.type === "follow" ? n.subject_ref : null,
     relatedPostId: n.type === "follow" ? null : n.subject_ref,
@@ -553,14 +563,14 @@ const formatTimestamp = (timestamp, t) => {
   const diffMs = now - then;
   const diffMins = Math.floor(diffMs / 60000);
   const diffHours = Math.floor(diffMs / 3600000);
-  const diffDays = Math.floor(diffMs / 86400000);
+  const diffDays = localCalendarDaysAgo(then, now); // calendar days past the first 24 h
 
   if (diffMins < 1) return t("notifications.justNow");
   if (diffMins < 60) return t("notifications.minutesAgo", { n: diffMins });
   if (diffHours < 24) return t("notifications.hoursAgo", { n: diffHours });
   if (diffDays === 1) return t("notifications.yesterday");
   if (diffDays < 7) return t("notifications.daysAgo", { n: diffDays });
-  return then.toLocaleDateString();
+  return formatLocalDate(then, { day: "numeric", month: "numeric", year: "numeric" });
 };
 
 // Filter ids stay English (they key the filtering logic); every chip label is localized.
@@ -581,7 +591,7 @@ function filterLabel(filter, t) {
 
 export default function NotificationsScreen() {
   const insets = useSafeAreaInsets();
-  const router = useRouter();
+  const router = useGuardedRouter();
   const { t } = useTranslation();
   const [selectedFilter, setSelectedFilter] = useState("All");
 
@@ -645,6 +655,8 @@ export default function NotificationsScreen() {
   const filteredNotifications = merged.filter((notif) => {
     if (selectedFilter === "All") return true;
     if (selectedFilter === "Bookings") return BOOKING_TYPES.has(notif.type);
+    // Walk requests (a walker's incoming requests, an owner's accepted one) are walks too (R3-5-08).
+    if (selectedFilter === "Walks" && WALK_REQUEST_TYPES.has(notif.type)) return true;
     const typeMap = {
       Requests: "access",
       Walks: "walk",
@@ -683,6 +695,10 @@ export default function NotificationsScreen() {
         router.push(SHARE_OFFERS_ROUTE);
         return;
       }
+      if (notif.opensRoute) {
+        router.push(notif.opensRoute);
+        return;
+      }
       if (notif.relatedBookingId) {
         // Booking lifecycle → open the booking summary (id = appointment id).
         router.push({
@@ -710,7 +726,7 @@ export default function NotificationsScreen() {
           params: { petId: String(notif.relatedPetId) },
         });
       } else {
-        router.back(); // paw/bark → back to the feed where the post lives
+        goBackOr(router, HOME_ROUTE); // paw/bark → back to the feed where the post lives
       }
       return;
     }
@@ -722,7 +738,7 @@ export default function NotificationsScreen() {
     if (notif.reminderId) {
       handleNotificationTap(notif);
     } else if (notif.relatedWalkId) {
-      router.back();
+      goBackOr(router, HOME_ROUTE);
     }
   };
 
@@ -750,7 +766,7 @@ export default function NotificationsScreen() {
             justifyContent: "space-between",
           }}
         >
-          <PressableScale testID="notifications-back" accessibilityLabel={t("common.back")} hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }} onPress={() => router.back()} accessibilityRole="button">
+          <PressableScale testID="notifications-back" accessibilityLabel={t("common.back")} hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }} onPress={() => goBackOr(router, HOME_ROUTE)} accessibilityRole="button">
             <ArrowLeft size={22} color={COLORS.mutedBrown} />
           </PressableScale>
           <Text
@@ -850,10 +866,13 @@ export default function NotificationsScreen() {
             <PressableScale
               onPress={() => refetchDb()}
               accessibilityRole="button"
+              testID="notifications-retry"
               style={{
                 backgroundColor: COLORS.coral,
                 paddingHorizontal: SPACING.xl,
                 paddingVertical: SPACING.sm,
+                minHeight: 44,
+                justifyContent: "center",
                 borderRadius: 24,
               }}
             >
@@ -1033,7 +1052,7 @@ export default function NotificationsScreen() {
                         <Text
                           style={[
                             TYPE.footnote,
-                            { fontWeight: "700", color: "#FFF", marginRight: SPACING.xs },
+                            { flexShrink: 1, fontWeight: "700", color: "#FFF", marginRight: SPACING.xs },
                           ]}
                         >
                           {notif.actionLabel}

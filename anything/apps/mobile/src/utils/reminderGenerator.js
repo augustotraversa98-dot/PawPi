@@ -1,6 +1,8 @@
 import { ROUTINE_TYPES, ROUTINE_FREQUENCY } from "@/data/routinesData";
 import { REMINDER_STATUS } from "@/data/remindersData";
 import { formatDisplayDate } from "@/utils/canonicalDateTime";
+import { normalizeRoutineShape } from "@/utils/routineShape";
+import { displayMealName } from "@/utils/mealNames";
 import {
   gt,
   actionLabel,
@@ -81,7 +83,9 @@ function assertCadenceHonored(routine) {
  * Generate reminders from a routine
  * Creates reminders for the next 7-14 days based on routine schedule
  */
-export function generateRemindersFromRoutine(routine, daysAhead = 14) {
+export function generateRemindersFromRoutine(rawRoutine, daysAhead = 14) {
+  // Malformed stored lists (e.g. an object where a list belongs) read as empty instead of throwing.
+  const routine = normalizeRoutineShape(rawRoutine);
   assertCadenceHonored(routine);
   if (isRoutineDeleted(routine) || !routine.isActive || !routine.notificationEnabled) {
     return [];
@@ -234,6 +238,8 @@ function generateFeedingReminders(
     const [hours, minutes] = meal.time.split(":");
     const frequency = meal.frequency || ROUTINE_FREQUENCY.DAILY;
 
+    // Stock names are stored in English ("Breakfast"): shown in the app language (R3-5-05).
+    const mealName = displayMealName(meal.name);
     const pushMeal = (scheduledTime, id) => {
       reminders.push({
         id,
@@ -241,19 +247,19 @@ function generateFeedingReminders(
         mealId: mealId,
         petId: routine.petId,
         type: "feeding",
-        title: meal.name || gt("generatedUi.meal.defaultTitle", "Meal"),
+        title: mealName || gt("generatedUi.meal.defaultTitle", "Meal"),
         description:
           meal.notes ||
           gt("generatedUi.timeFor", "Time for {{name}}", {
             name: (
-              meal.name || gt("generatedUi.meal.defaultName", "meal")
+              mealName || gt("generatedUi.meal.defaultName", "meal")
             ).toLowerCase(),
           }),
         scheduledAt: scheduledTime.toISOString(),
         nextTriggerAt: scheduledTime.toISOString(),
         status: REMINDER_STATUS.UPCOMING,
         priority: "medium",
-        timeSensitive: meal.timeSensitive ?? true,
+        timeSensitive: meal.timeSensitive ?? false,
         notificationEnabled: meal.reminderEnabled ?? true,
         relatedTracker: relatedTracker,
         primaryAction,
@@ -361,28 +367,30 @@ function generateWalkReminders(
     const [hours, minutes] = walk.time.split(":");
     const frequency = walk.frequency || ROUTINE_FREQUENCY.DAILY;
 
+    // A walk saved without a name (or with only spaces) still gets a readable reminder.
+    const walkName = String(walk.name ?? "").trim() || gt("walkRoutine.walkName", "Walk");
     const pushWalk = (scheduledTime, id) => {
       reminders.push({
         id,
         routineId: routine.id,
         petId: routine.petId,
         type: "walk",
-        title: walk.name,
+        title: walkName,
         description: gt("generatedUi.timeFor", "Time for {{name}}", {
-          name: walk.name.toLowerCase(),
+          name: walkName.toLowerCase(),
         }),
         scheduledAt: scheduledTime.toISOString(),
         nextTriggerAt: scheduledTime.toISOString(),
         status: REMINDER_STATUS.UPCOMING,
         priority: "medium",
-        timeSensitive: walk.timeSensitive ?? routine.timeSensitive ?? true,
+        timeSensitive: walk.timeSensitive ?? routine.timeSensitive ?? false,
         notificationEnabled:
           walk.reminderEnabled ?? routine.notificationEnabled ?? true,
         relatedTracker: relatedTracker,
         primaryAction,
         // Walk-specific data for countdown card and start walk flow
         relatedWalk: {
-          name: walk.name,
+          name: walkName,
           durationMinutes: walk.durationMinutes || 30,
           pace: walk.pace || "normal",
           notes: walk.notes || "",
@@ -1524,6 +1532,10 @@ function buildMedicalCareDescription(item) {
       return gt("generatedUi.care.description.deworming", "Deworming");
     case "heartworm":
       return gt("generatedUi.care.description.heartworm", "Heartworm prevention");
+    // A generic preventive item (seeded and older rows) is not a medical visit: say "Preventive care due",
+    // not the catch-all "Medical care due".
+    case "preventive":
+      return gt("generatedUi.care.description.preventive", "Preventive care due");
     case "other":
       return item.description || gt("generatedUi.care.description.other", "Care due");
     default:
@@ -2178,9 +2190,10 @@ function getRelatedTrackerForRoutineType(type) {
 // enumerated — they are today-only/transient (handled separately).
 // =========================================================================
 export function generateOverdueInstances(
-  routine,
+  rawRoutine,
   { lookbackDays = 30, now = new Date() } = {},
 ) {
+  const routine = normalizeRoutineShape(rawRoutine);
   assertCadenceHonored(routine);
   if (
     !routine ||
@@ -2232,9 +2245,15 @@ function startOfDay(date) {
 // freshly-created routine backfills a full window of phantom OVERDUE instances.
 // Returns a precise timestamp (not floored) so the creation-day, pre-creation-time
 // occurrence is also excluded.
+//
+// Exception: an item saved as owed NOW (`dueImmediately`, onboarding's "Still needs doing") was missed before it was
+// saved, so its due day is NOT clamped to the save moment — only to the lookback window and the item's own start
+// day. Without it, such an item saved after its 09:00 would not show in Health → Today until its next repeat
+// (a year later for a vaccine). Opt-in per item: every other routine is clamped exactly as before.
 function clampOverdueStart(windowStart, routine, item) {
   let start = windowStart.getTime();
-  for (const candidate of [routine?.createdAt, item?.startDate]) {
+  const floors = item?.dueImmediately ? [item?.startDate] : [routine?.createdAt, item?.startDate];
+  for (const candidate of floors) {
     if (!candidate) continue;
     const t = new Date(candidate).getTime();
     if (!Number.isNaN(t) && t > start) start = t;

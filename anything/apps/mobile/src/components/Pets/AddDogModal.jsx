@@ -1,5 +1,6 @@
 import React, { useRef, useState } from "react";
 import { withFriendlyError } from "@/utils/withFriendlyError";
+import { alertPermissionDenied } from "@/utils/permissionAlert";
 import {
   View,
   Text,
@@ -68,6 +69,21 @@ export function AddDogModal({ visible, onClose }) {
     onClose();
   };
 
+  // X / Android Back: a filled form asks before throwing the typed dog away (pattern from AddVetRecordModal, #951);
+  // an untouched form closes at once. While saving, closing is ignored (the save would land on a reset form).
+  const isDirty = JSON.stringify(form) !== JSON.stringify({ ...makeEmpty(), weightUnit: form.weightUnit });
+  const requestClose = () => {
+    if (submitting || uploading) return;
+    if (!isDirty) {
+      close();
+      return;
+    }
+    Alert.alert(t("common.discardTitle"), t("common.discardBody"), [
+      { text: t("common.keepEditing"), style: "cancel" },
+      { text: t("common.discardConfirm"), style: "destructive", onPress: close },
+    ]);
+  };
+
   const keyForName = (name) => {
     const norm = name.trim().toLowerCase();
     if (!attemptRef.current || attemptRef.current.name !== norm) {
@@ -89,10 +105,7 @@ export function AddDogModal({ visible, onClose }) {
   const takePhoto = withFriendlyError(async () => {
     const perm = await ImagePicker.requestCameraPermissionsAsync();
     if (!perm.granted) {
-      Alert.alert(
-        t("addDog.cameraPermTitle"),
-        t("addDog.cameraPermBody"),
-      );
+      alertPermissionDenied(t, t("addDog.cameraPermTitle"), t("addDog.cameraPermBody"));
       return;
     }
     const result = await ImagePicker.launchCameraAsync({
@@ -206,7 +219,7 @@ export function AddDogModal({ visible, onClose }) {
   return (
     <KeyboardSafeSheet
       visible={visible}
-      onRequestClose={close}
+      onRequestClose={requestClose}
       variant="screen"
       backgroundColor={COLORS.cream}
       contentContainerStyle={{ padding: 20, paddingBottom: 24 }}
@@ -226,7 +239,7 @@ export function AddDogModal({ visible, onClose }) {
               borderBottomColor: COLORS.peach,
             }}
           >
-            <TouchableOpacity accessibilityLabel={t("common.close")} accessibilityRole="button" hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }} onPress={close}>
+            <TouchableOpacity accessibilityLabel={t("common.close")} accessibilityRole="button" hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }} testID="add-dog-close" onPress={requestClose}>
               <X size={22} color={COLORS.warmBrown} />
             </TouchableOpacity>
             <Text
@@ -252,6 +265,9 @@ export function AddDogModal({ visible, onClose }) {
             }}
           >
             <TouchableOpacity
+              testID="add-dog-save"
+              accessibilityRole="button"
+              accessibilityState={{ disabled: !canSave }}
               onPress={handleSave}
               disabled={!canSave}
               style={{
@@ -305,6 +321,7 @@ export function AddDogModal({ visible, onClose }) {
         )}
         <TouchableOpacity
           onPress={handlePickPhoto}
+          accessibilityRole="button"
           style={{
             marginTop: 12,
             paddingVertical: 10,
@@ -355,6 +372,8 @@ export function AddDogModal({ visible, onClose }) {
           return (
             <TouchableOpacity
               key={option}
+              accessibilityRole="radio"
+              accessibilityState={{ selected }}
               onPress={() => setField("gender", option)}
               style={{
                 flex: 1,
@@ -392,6 +411,7 @@ export function AddDogModal({ visible, onClose }) {
       >
         <View style={{ flex: 1 }}>
           <TextInput
+            accessibilityLabel={t("addDog.fieldWeight")}
             style={inputStyle}
             placeholder="0"
             placeholderTextColor={COLORS.mutedBrown}
@@ -406,6 +426,8 @@ export function AddDogModal({ visible, onClose }) {
             return (
               <TouchableOpacity
                 key={unit}
+                accessibilityRole="radio"
+                accessibilityState={{ selected }}
                 onPress={() => setField("weightUnit", unit)}
                 style={{
                   paddingVertical: 14,
@@ -450,6 +472,7 @@ export function AddDogModal({ visible, onClose }) {
       {/* Notes */}
       <Label>{t("addDog.fieldNotes")}</Label>
       <TextInput
+        accessibilityLabel={t("addDog.fieldNotes")}
         style={[inputStyle, { minHeight: 110, textAlignVertical: "top" }]}
         placeholder={t("addDog.notesPlaceholder")}
         placeholderTextColor={COLORS.mutedBrown}

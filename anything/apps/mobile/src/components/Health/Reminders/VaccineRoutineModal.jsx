@@ -8,6 +8,7 @@ import {
   Switch,
 } from "react-native";
 import KeyboardSafeSheet from "@/components/KeyboardSafeSheet";
+import useFormBaseline from "@/hooks/useFormBaseline";
 import { X } from "lucide-react-native";
 import { useTranslation } from "react-i18next";
 import { ROUTINE_TYPES } from "@/data/routinesData";
@@ -59,6 +60,11 @@ export default function VaccineRoutineModal({
       setNotes("");
     }
   }, [editingRoutine, visible]);
+  // Android Back / X on a filled form asks before throwing it away (R2-F-11).
+  const isDirty = useFormBaseline(
+    { vaccineName, lastGiven, nextDue, vetClinic, reminderEnabled, timeSensitive, notes },
+    { visible, resetKeys: [editingRoutine] },
+  );
 
   const handleSave = () => {
     const routine = {
@@ -87,10 +93,11 @@ export default function VaccineRoutineModal({
     <KeyboardSafeSheet
       visible={visible}
       onRequestClose={onClose}
+      isDirty={isDirty}
       variant="screen"
       backgroundColor={C.cream}
       contentContainerStyle={{ padding: 20, paddingBottom: 24 }}
-      header={(
+      header={({ requestClose }) => (
         <>
           <View
             style={{
@@ -121,7 +128,7 @@ export default function VaccineRoutineModal({
               </Text>
             </View>
             <TouchableOpacity accessibilityLabel={t("common.close")} accessibilityRole="button" hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
-              onPress={onClose}
+              onPress={requestClose}
               style={{
                 width: 36,
                 height: 36,
@@ -148,6 +155,7 @@ export default function VaccineRoutineModal({
             }}
           >
             <TouchableOpacity
+              accessibilityRole="button"
               onPress={handleSave}
               style={{
                 backgroundColor: C.coral,
@@ -177,6 +185,7 @@ export default function VaccineRoutineModal({
         {t("routinesUi.vaccine.vaccineName")}
       </Text>
       <TextInput
+        accessibilityLabel={t("routinesUi.vaccine.vaccineName")}
         value={vaccineName}
         onChangeText={setVaccineName}
         placeholder={t("health.reminders.vaccine.namePlaceholder")}
@@ -234,6 +243,7 @@ export default function VaccineRoutineModal({
         {t("routinesUi.vaccine.vetClinic")}
       </Text>
       <TextInput
+        accessibilityLabel={t("routinesUi.vaccine.vetClinic")}
         value={vetClinic}
         onChangeText={setVetClinic}
         placeholder={t("health.reminders.vaccine.clinicPlaceholder")}
@@ -270,6 +280,7 @@ export default function VaccineRoutineModal({
         >
           <Text
             style={{
+              flexShrink: 1,
               fontSize: 15,
               fontWeight: "600",
               color: C.warmBrown,
@@ -278,6 +289,7 @@ export default function VaccineRoutineModal({
             {t("routinesUi.vaccine.reminderEnabled")}
           </Text>
           <Switch
+            accessibilityLabel={t("routinesUi.vaccine.reminderEnabled")}
             value={reminderEnabled}
             onValueChange={setReminderEnabled}
             trackColor={{ false: C.sand, true: C.sage + "60" }}
@@ -293,6 +305,7 @@ export default function VaccineRoutineModal({
         >
           <Text
             style={{
+              flexShrink: 1,
               fontSize: 15,
               fontWeight: "600",
               color: C.warmBrown,
@@ -301,6 +314,7 @@ export default function VaccineRoutineModal({
             {t("routinesUi.vaccine.timeSensitive")}
           </Text>
           <Switch
+            accessibilityLabel={t("routinesUi.vaccine.timeSensitive")}
             value={timeSensitive}
             onValueChange={setTimeSensitive}
             trackColor={{ false: C.sand, true: C.coral + "60" }}
@@ -320,6 +334,7 @@ export default function VaccineRoutineModal({
         {t("routinesUi.vaccine.notesOptional")}
       </Text>
       <TextInput
+        accessibilityLabel={t("routinesUi.vaccine.notesOptional")}
         value={notes}
         onChangeText={setNotes}
         placeholder={t("health.reminders.vaccine.notesPlaceholder")}

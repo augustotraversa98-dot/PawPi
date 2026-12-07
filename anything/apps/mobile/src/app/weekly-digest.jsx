@@ -6,10 +6,12 @@
 
 import React, { useState } from "react";
 import { COLORS } from "@/constants/theme";
-import { View, Text, ScrollView, TouchableOpacity, Switch, ActivityIndicator } from "react-native";
+import { View, Text, ScrollView, TouchableOpacity, Switch, ActivityIndicator, Alert } from "react-native";
 import { Image } from "expo-image";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useRouter } from "expo-router";
+import { goBackOr } from "@/utils/navigationBack";
+import { ErrorState } from "@/components/ui";
 import { useTranslation } from "react-i18next";
 import { ArrowLeft, Footprints, Sparkles, Heart, Flame, Cake } from "lucide-react-native";
 import { useCurrentPet } from "@/hooks/usePetProfile";
@@ -50,9 +52,14 @@ export default function WeeklyDigestScreen() {
   const petId = currentPet?.id;
   const petName = currentPet?.name || t("weeklyDigest.petFallback");
 
-  const { data, isLoading } = useWeeklyDigest(petId);
+  const { data, isLoading, isError, refetch } = useWeeklyDigest(petId);
   const { data: prefs } = useWeeklyDigestPrefs();
   const updatePrefs = useUpdateWeeklyDigestPrefs();
+  // A failed save used to do nothing visible: the switch just slid back. Say so.
+  const savePref = (change) =>
+    updatePrefs.mutate(change, {
+      onError: () => Alert.alert(t("common.error"), t("weeklyDigest.prefsSaveFailed")),
+    });
 
   const state = data?.state || "rich";
   const headline =
@@ -82,10 +89,10 @@ export default function WeeklyDigestScreen() {
   return (
     <View style={{ flex: 1, backgroundColor: C.cream, paddingTop: insets.top }}>
       <View style={styles.header}>
-        <TouchableOpacity accessibilityLabel={t("common.back")} accessibilityRole="button" hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }} testID="weekly-digest-back" onPress={() => router.back()} style={{ marginRight: 12 }}>
+        <TouchableOpacity accessibilityLabel={t("common.back")} accessibilityRole="button" hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }} testID="weekly-digest-back" onPress={() => goBackOr(router, "/(tabs)")} style={{ marginRight: 12 }}>
           <ArrowLeft size={22} color={C.warmBrown} />
         </TouchableOpacity>
-        <Text style={{ fontSize: 20, fontWeight: "800", color: C.warmBrown }}>
+        <Text numberOfLines={1} style={{ fontSize: 20, fontWeight: "800", color: C.warmBrown, flexShrink: 1 }}>
           {t("weeklyDigest.title", { name: petName })}
         </Text>
       </View>
@@ -93,7 +100,12 @@ export default function WeeklyDigestScreen() {
       <ScrollView style={{ flex: 1 }} contentContainerStyle={{ padding: 20, paddingBottom: insets.bottom + 40 }}>
         {isLoading && <ActivityIndicator color={C.coral} testID="weekly-digest-loading" />}
 
-        {!isLoading && (
+        {/* A failed load used to fall through to the "rich" week copy with every stat at 0 — a made-up week. */}
+        {!isLoading && isError && !data ? (
+          <ErrorState testID="weekly-digest-error" onRetry={() => refetch()} />
+        ) : null}
+
+        {!isLoading && (data || !isError) && (
           <>
             <View style={styles.hero}>
               <Text testID="weekly-digest-headline" style={styles.heroText}>{headline}</Text>
@@ -238,16 +250,18 @@ export default function WeeklyDigestScreen() {
               <Text style={styles.prefLabel}>{t("weeklyDigest.pushToggle")}</Text>
               <Switch
                 testID="pref-push"
+                accessibilityLabel={t("weeklyDigest.pushToggle")}
                 value={prefs?.push_enabled ?? true}
-                onValueChange={(v) => updatePrefs.mutate({ push_enabled: v })}
+                onValueChange={(v) => savePref({ push_enabled: v })}
               />
             </View>
             <View style={styles.prefRow}>
               <Text style={styles.prefLabel}>{t("weeklyDigest.emailToggle")}</Text>
               <Switch
                 testID="pref-email"
+                accessibilityLabel={t("weeklyDigest.emailToggle")}
                 value={prefs?.email_enabled ?? false}
-                onValueChange={(v) => updatePrefs.mutate({ email_enabled: v })}
+                onValueChange={(v) => savePref({ email_enabled: v })}
               />
             </View>
             <Text style={styles.prefHint}>{t("weeklyDigest.prefsHint")}</Text>
@@ -356,6 +370,6 @@ const styles = {
     borderWidth: 1,
     borderColor: C.peach,
   },
-  prefLabel: { fontSize: 14, color: C.warmBrown, fontWeight: "600" },
+  prefLabel: { flexShrink: 1, marginRight: 12, fontSize: 14, color: C.warmBrown, fontWeight: "600" },
   prefHint: { fontSize: 12, color: C.mutedBrown, marginTop: 4 },
 };

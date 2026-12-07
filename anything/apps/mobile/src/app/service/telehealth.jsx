@@ -7,6 +7,8 @@ import {
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useRouter } from "expo-router";
+import { goBackOr } from "@/utils/navigationBack";
+import { storeTelehealthJoinUrl } from "@/utils/telehealthCallHandoff";
 import {
   ArrowLeft,
   Video,
@@ -80,7 +82,7 @@ export default function TelehealthScreen() {
           alignItems: "center",
         }}
       >
-        <PressableScale accessibilityLabel={t("common.back")} accessibilityRole="button" hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }} onPress={() => router.back()} style={{ marginRight: SPACING.md + 2 }}>
+        <PressableScale accessibilityLabel={t("common.back")} accessibilityRole="button" hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }} onPress={() => goBackOr(router, "/(tabs)/services")} style={{ marginRight: SPACING.md + 2 }}>
           <ArrowLeft size={22} color={COLORS.warmBrown} />
         </PressableScale>
         <View style={{ flex: 1 }}>
@@ -92,6 +94,7 @@ export default function TelehealthScreen() {
           </Text>
         </View>
         <PressableScale
+          accessibilityRole="button"
           onPress={() => router.push("/provider-messages")}
           accessibilityLabel={t("messages.title")}
           style={{
@@ -182,11 +185,16 @@ function ConsultCard({ consult, petId }) {
         sessionId: consult.id,
         petId,
       });
-      if (res?.joinUrl) {
+      // The join URL (with its meeting token) goes through an in-memory handoff, never the route
+      // params: a pawpi:// deep link must not be able to load its own page in the call WebView (R6-1-01).
+      const call = res?.joinUrl ? storeTelehealthJoinUrl(res.joinUrl) : null;
+      if (call) {
         router.push({
           pathname: "/service/telehealth-call",
-          params: { joinUrl: res.joinUrl },
+          params: { call },
         });
+      } else if (res?.joinUrl) {
+        setError(t("telehealth.joinFailed"));
       }
     } catch (e) {
       if (e?.notReady) {
@@ -277,7 +285,7 @@ function ConsultCard({ consult, petId }) {
 
 function ProviderCard({ provider, onPress }) {
   return (
-    <PressableScale onPress={onPress} style={{ marginBottom: SPACING.md + 2 }}>
+    <PressableScale onPress={onPress} accessibilityRole="button" style={{ marginBottom: SPACING.md + 2 }}>
       <Card
         level="none"
         borderColor={COLORS.peach}

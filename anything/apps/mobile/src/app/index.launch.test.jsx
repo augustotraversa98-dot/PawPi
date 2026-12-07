@@ -123,9 +123,11 @@ const noBearer401 = () => httpError(401, { bearerSent: false, sessionExpired: fa
 test("a 401 on a request that sent NO token never clears the session by itself: re-check says alive -> retry screen", async () => {
   mockFetchPets.mockRejectedValue(noBearer401());
   recheckAnswers({ ok: true, status: 200 });
-  const { findByText, queryByText } = render(<EntryPoint />);
+  const { findByText, queryByText, getByRole } = render(<EntryPoint />);
 
   await findByText("Try again");
+  // A-05 (Android pass): the retry Pressable is announced as a button like its siblings.
+  expect(getByRole("button", { name: "Try again" })).toBeTruthy();
 
   expect(recheckCalls()).toHaveLength(1);
   expect(useAuthStore.getState().auth).toEqual(AUTH);
