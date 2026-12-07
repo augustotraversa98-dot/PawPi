@@ -211,7 +211,7 @@ describe("guides, benefits and agent formats", () => {
       "<title>PawPi — Your dog&#x27;s whole life. In one place.</title>",
     );
     expect(renderToStaticMarkup(<PublicHead pathname="/privacy" search="" />)).toContain(
-      "<title>Política de Privacidad</title>",
+      "<title>Política de Privacidad | PawPi</title>",
     );
   });
 });

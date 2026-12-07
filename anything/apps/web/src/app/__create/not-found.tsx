@@ -1,11 +1,13 @@
 import fg from 'fast-glob';
 import type { Route } from './+types/not-found';
-import { useNavigate } from 'react-router';
+import { data, useNavigate } from 'react-router';
 import { useCallback, useEffect, useState } from 'react';
 
+// An unknown URL answers HTTP 404 (it used to answer 200 with an empty page: a "soft 404" that search engines
+// may index and keep re-crawling). The page itself is unchanged; data() only sets the response status.
 export async function loader({ params }: Route.LoaderArgs) {
   const matches = await fg('src/**/page.{js,jsx,ts,tsx}');
-  return {
+  return data({
     path: `/${params['*']}`,
     pages: matches
       .sort((a, b) => a.length - b.length)
@@ -15,7 +17,7 @@ export async function loader({ params }: Route.LoaderArgs) {
         const displayPath = path === '/' ? 'Homepage' : path;
         return { url, path: displayPath };
       }),
-  };
+  }, { status: 404 });
 }
 
 interface ParentSitemap {
@@ -30,7 +32,7 @@ interface ParentSitemap {
 export default function CreateDefaultNotFoundPage({
   loaderData,
 }: {
-  loaderData: Awaited<ReturnType<typeof loader>>;
+  loaderData: Route.ComponentProps['loaderData'];
 }) {
   const [siteMap, setSitemap] = useState<ParentSitemap | null>(null);
   const navigate = useNavigate();

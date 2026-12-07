@@ -56,8 +56,8 @@ describe("robots.txt", () => {
     expect(values("user-agent")).toEqual(["*"]);
   });
 
-  it("points at the sitemap", () => {
-    expect(values("sitemap")).toEqual([`${SITE}/sitemap.xml`]);
+  it("points at the sitemaps (pages + business sites)", () => {
+    expect(values("sitemap")).toEqual([`${SITE}/sitemap.xml`, `${SITE}/sitemap-sitios.xml`]);
   });
 
   it("disallows exactly the private areas, never the whole site", () => {

@@ -7,5 +7,26 @@ export const LEGAL_TITLES = {
   support: { es: "Soporte de PawPi", en: "PawPi Support" },
 };
 
+// Meta descriptions of the same pages. Server-rendered in <head> by components/brand/PublicHead.jsx (via
+// lib/home/meta.js publicPageHead), so crawlers that never run scripts read them.
+export const LEGAL_DESCRIPTIONS = {
+  privacy: {
+    es: "Cómo PawPi recopila, usa y protege tus datos y los de tu perro.",
+    en: "How PawPi collects, uses, and protects your data and your dog's.",
+  },
+  terms: {
+    es: "Los términos que rigen el uso de la app PawPi y sus servicios.",
+    en: "The terms that govern your use of the PawPi app and services.",
+  },
+  eula: {
+    es: "Los términos de licencia para usar la aplicación móvil PawPi.",
+    en: "The license terms for using the PawPi mobile app.",
+  },
+  support: {
+    es: "¿Necesitás ayuda con PawPi? Escribinos y mirá las preguntas frecuentes.",
+    en: "Need help with PawPi? Contact us and browse the FAQ.",
+  },
+};
+
 // Heading of the "get the app" block on /support.
 export const GET_APP_TITLES = { es: "Descargá la app", en: "Get the app" };
