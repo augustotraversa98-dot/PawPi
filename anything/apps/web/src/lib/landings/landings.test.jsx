@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from "vitest";
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readFileSync, statSync } from "node:fs";
 import { resolve } from "node:path";
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router";
@@ -9,11 +9,17 @@ vi.mock("@/utils/useUser", () => ({ default: () => ({ user: null, loading: false
 
 import LandingPage from "@/components/landing/LandingPage";
 import PublicHead from "@/components/brand/PublicHead";
-import { HOME_IMAGES } from "@/lib/home/copy";
 import { documentLang, isPublicPath } from "@/lib/home/meta";
 import { buildLandingHead } from "@/lib/landings/meta";
 import { LANDING_PAGES, landingByPath, landingBySlug } from "@/lib/landings/pages";
 import { buildLlmsTxt, buildSitemap } from "@/lib/landings/seoFiles";
+import {
+  LANDING_GALLERIES,
+  LANDING_GUIDE_SHOTS,
+  landingGallery,
+  landingShot,
+  landingShotFiles,
+} from "@/lib/landings/shots";
 
 const root = resolve(__dirname, "../../..");
 const SITE = "https://www.pawpi.info";
@@ -49,7 +55,7 @@ describe("landing page list", () => {
     }
     expect(page.es.title).not.toBe(page.en.title);
     for (const slug of page.related) expect(landingBySlug(slug), slug).not.toBeNull();
-    if (page.image) expect(HOME_IMAGES[page.image]).toBeTruthy();
+    if (page.image) for (const lang of LANGS) expect(landingShot(page.image, lang), `${lang} ${page.image}`).toBeTruthy();
   });
 
   it("finds a page by path however it is slashed or cased", () => {
@@ -213,5 +219,67 @@ describe("guides, benefits and agent formats", () => {
     expect(renderToStaticMarkup(<PublicHead pathname="/privacy" search="" />)).toContain(
       "<title>Política de Privacidad</title>",
     );
+  });
+});
+
+describe("real screenshots (ES + EN)", () => {
+  it("every screenshot file exists and stays small", () => {
+    for (const src of landingShotFiles()) {
+      const file = resolve(root, `public${src}`);
+      expect(existsSync(file), src).toBe(true);
+      expect(statSync(file).size, src).toBeLessThanOrEqual(120_000);
+    }
+  });
+
+  it("guide and gallery entries point at real pages and screenshots", () => {
+    for (const [slug, keys] of Object.entries(LANDING_GUIDE_SHOTS)) {
+      const page = landingBySlug(slug);
+      expect(page, slug).not.toBeNull();
+      expect(keys.length).toBeLessThanOrEqual(page.es.guides.length);
+      for (const key of keys) expect(landingShot(key, "es"), key).toBeTruthy();
+    }
+    for (const [slug, items] of Object.entries(LANDING_GALLERIES)) {
+      expect(landingBySlug(slug), slug).not.toBeNull();
+      for (const item of items) {
+        expect(landingShot(item.key, "es"), item.key).toBeTruthy();
+        expect(item.es && item.en, item.key).toBeTruthy();
+      }
+    }
+  });
+
+  it("the English page shows the English screen with no 'shown in Spanish' note", () => {
+    renderAt("familia-y-cuidadores", "/familia-y-cuidadores?lang=en");
+    const hero = screen.getByRole("img", { name: landingBySlug("familia-y-cuidadores").en.h1 });
+    expect(hero).toHaveAttribute("src", "/images/landing/en/family.webp");
+    expect(screen.queryByText("App screens are shown in Spanish.")).toBeNull();
+  });
+
+  it("the Spanish page shows the Spanish screen", () => {
+    renderAt("familia-y-cuidadores", "/familia-y-cuidadores");
+    expect(screen.getByRole("img", { name: landingBySlug("familia-y-cuidadores").es.h1 })).toHaveAttribute(
+      "src",
+      "/images/landing/es/family.webp",
+    );
+  });
+
+  it("a guide gets its screenshot only in the page's language", () => {
+    renderAt("historia-clinica", "/historia-clinica?lang=en");
+    expect(document.querySelector('img[src="/images/landing/es/share-link.webp"]')).toBeNull();
+    expect(document.querySelector('img[src="/images/landing/en/share-sections.webp"]')).not.toBeNull();
+  });
+
+  it("business pages show the clinic panel and a captioned gallery", () => {
+    renderAt("negocios", "/negocios");
+    expect(document.querySelector('img[src="/images/landing/es/biz-dashboard.webp"]')).not.toBeNull();
+    for (const { caption } of landingGallery("negocios", "es")) {
+      expect(screen.getByText(caption).tagName).toBe("FIGCAPTION");
+    }
+  });
+
+  it("JSON-LD points at the screenshots", () => {
+    const head = buildLandingHead("/historia-clinica", "?lang=en");
+    const graph = JSON.parse(head.jsonLd)["@graph"];
+    expect(graph[0].primaryImageOfPage.url).toBe(`${SITE}/images/landing/en/vet.webp`);
+    expect(graph.find((n) => n["@type"] === "HowTo").image).toBe(`${SITE}/images/landing/en/share-sections.webp`);
   });
 });

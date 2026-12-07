@@ -5,6 +5,7 @@ import { APP_STORE_BADGE_LABELS, appStoreUrl, SITE_URL } from "@/lib/brand/token
 import { HOME_COPY } from "@/lib/home/copy";
 import { GET_APP_TITLES, LEGAL_TITLES } from "@/lib/legal/titles";
 import { LANDING_PATHS, LANDING_UPDATED, landingByPath, landingBySlug } from "@/lib/landings/pages";
+import { guideShot, landingGallery, landingShot } from "@/lib/landings/shots";
 import privacyEn from "@/content/legal/privacy.en.md?raw";
 import privacyEs from "@/content/legal/privacy.es.md?raw";
 import termsEn from "@/content/legal/terms.en.md?raw";
@@ -81,6 +82,7 @@ function landingMarkdown(page, lang) {
   return [
     `# ${t.h1}`,
     t.intro,
+    ...(landingShot(page.image, lang)?.localized ? [`![${t.h1}](${SITE_URL}${landingShot(page.image, lang).src})`] : []),
     cta,
     `## ${L.what}`,
     t.what,
@@ -91,8 +93,19 @@ function landingMarkdown(page, lang) {
     bullets(t.bullets),
     ...(t.note ? [`> ${t.note}`] : []),
     ...(t.guides?.length
-      ? [`## ${L.guides}`, ...t.guides.flatMap((g) => [`### ${g.title}`, g.steps.map((s, i) => `${i + 1}. ${s}`).join("\n")])]
+      ? [
+          `## ${L.guides}`,
+          ...t.guides.flatMap((g, gi) => {
+            const shot = guideShot(page.slug, gi, lang);
+            return [
+              `### ${g.title}`,
+              g.steps.map((s, i) => `${i + 1}. ${s}`).join("\n"),
+              ...(shot ? [`![${g.title}](${SITE_URL}${shot.src})`] : []),
+            ];
+          }),
+        ]
       : []),
+    ...landingGallery(page.slug, lang).map(({ shot, caption }) => `![${caption}](${SITE_URL}${shot.src})`),
     `## ${L.faq}`,
     ...t.faq.flatMap(({ q, a }) => [`### ${q}`, a]),
     `## ${L.related}`,

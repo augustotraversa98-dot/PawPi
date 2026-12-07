@@ -4,7 +4,7 @@ import SiteFooter from "@/components/brand/SiteFooter";
 import AppStoreBadge from "@/components/brand/AppStoreBadge";
 import { useLang } from "@/lib/legal/useLang";
 import { usePublicChrome } from "@/lib/legal/head";
-import { HOME_IMAGES } from "@/lib/home/copy";
+import { guideShot, landingGallery, landingShot } from "@/lib/landings/shots";
 import { BRAND, FONT_MONO, FONT_SANS, PAGE_MAX_WIDTH } from "@/lib/brand/tokens";
 import { LANDING_UPDATED, landingBreadcrumb, landingBySlug } from "@/lib/landings/pages";
 import useUser from "@/utils/useUser";
@@ -24,7 +24,8 @@ const UI = {
     can: "Qué podés hacer",
     faq: "Preguntas frecuentes",
     related: "Seguí explorando",
-    screensNote: null,
+    screensNote: "La pantalla se muestra en inglés.",
+    gallery: "Así se ve",
     closingOwners: { title: "Descargá PawPi", body: "Disponible para iPhone en el App Store." },
     closingBusiness: {
       title: "Sumá tu negocio a PawPi",
@@ -44,6 +45,7 @@ const UI = {
     faq: "Frequently asked questions",
     related: "Keep exploring",
     screensNote: "App screens are shown in Spanish.",
+    gallery: "What it looks like",
     closingOwners: { title: "Download PawPi", body: "Available for iPhone on the App Store." },
     closingBusiness: {
       title: "Add your business to PawPi",
@@ -55,6 +57,8 @@ const UI = {
 };
 
 const container = { maxWidth: PAGE_MAX_WIDTH, margin: "0 auto", paddingLeft: 20, paddingRight: 20 };
+// Business-panel screenshots are flat (no device frame): a hairline border and soft shadow set them apart.
+const panelFrame = { borderRadius: 16, border: `1px solid ${BRAND.border}`, boxShadow: "0 8px 24px rgba(59, 36, 27, 0.08)" };
 const card = { background: BRAND.card, border: `1px solid ${BRAND.border}`, borderRadius: 20 };
 const pillButton = {
   display: "inline-block",
@@ -132,7 +136,8 @@ export default function LandingPage({ slug }) {
   const ui = UI[lang];
   const search = lang === "en" ? "?lang=en" : "";
   const business = page.group === "business";
-  const image = page.image ? HOME_IMAGES[page.image] : null;
+  const image = landingShot(page.image, lang);
+  const gallery = landingGallery(slug, lang);
   const crumbs = landingBreadcrumb(page, lang);
   const closing = business ? ui.closingBusiness : ui.closingOwners;
 
@@ -223,19 +228,26 @@ export default function LandingPage({ slug }) {
               {t.intro}
             </p>
             <PrimaryCta business={business} lang={lang} search={search} />
-            {image && ui.screensNote ? (
+            {image && !image.localized ? (
               <p style={{ margin: "18px 0 0", fontSize: 13, color: BRAND.muted }}>{ui.screensNote}</p>
             ) : null}
           </div>
           {image ? (
-            <div style={{ flex: "1 1 260px", minWidth: 0 }}>
+            <div style={{ flex: image.kind === "panel" ? "1 1 420px" : "1 1 260px", minWidth: 0 }}>
               <img
                 src={image.src}
                 alt={t.h1}
                 width={image.width}
                 height={image.height}
                 loading="eager"
-                style={{ display: "block", width: "100%", maxWidth: 300, height: "auto", margin: "0 auto" }}
+                style={{
+                  display: "block",
+                  width: "100%",
+                  maxWidth: image.kind === "panel" ? 640 : 300,
+                  height: "auto",
+                  margin: "0 auto",
+                  ...(image.kind === "panel" ? panelFrame : null),
+                }}
               />
             </div>
           ) : null}
@@ -343,7 +355,8 @@ export default function LandingPage({ slug }) {
             <h2 style={h2Style}>{ui.guides}</h2>
             <div style={{ display: "flex", flexDirection: "column", gap: 20 }}>
               {t.guides.map((guide, gi) => {
-                const shot = guide.image ? HOME_IMAGES[guide.image] ?? null : null;
+                const shot = guideShot(slug, gi, lang);
+                const panel = shot?.kind === "panel";
                 return (
                   <article
                     key={guide.title}
@@ -371,7 +384,7 @@ export default function LandingPage({ slug }) {
                       </ol>
                     </div>
                     {shot ? (
-                      <div style={{ flex: "0 1 240px", minWidth: 0, margin: "0 auto" }}>
+                      <div style={{ flex: panel ? "1 1 100%" : "0 1 240px", minWidth: 0, margin: "0 auto" }}>
                         <img
                           src={shot.src}
                           alt={guide.alt ?? guide.title}
@@ -379,13 +392,67 @@ export default function LandingPage({ slug }) {
                           height={shot.height}
                           loading="lazy"
                           decoding="async"
-                          style={{ display: "block", width: "100%", maxWidth: 240, height: "auto", margin: "0 auto" }}
+                          style={{
+                            display: "block",
+                            width: "100%",
+                            maxWidth: panel ? 760 : 240,
+                            height: "auto",
+                            margin: "0 auto",
+                            ...(panel ? panelFrame : null),
+                          }}
                         />
                       </div>
                     ) : null}
                   </article>
                 );
               })}
+            </div>
+          </section>
+        ) : null}
+
+        {/* Gallery: more real screens, each with a caption saying what it shows. */}
+        {gallery.length ? (
+          <section style={{ ...container, paddingTop: 20, paddingBottom: 28 }}>
+            <h2 style={h2Style}>{ui.gallery}</h2>
+            <div
+              style={{
+                display: "grid",
+                gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 260px), 1fr))",
+                gap: 20,
+                alignItems: "start",
+              }}
+            >
+              {gallery.map(({ shot, caption }) => (
+                <figure
+                  key={shot.src}
+                  style={{
+                    ...card,
+                    margin: 0,
+                    padding: 16,
+                    gridColumn: shot.kind === "panel" ? "1 / -1" : undefined,
+                  }}
+                >
+                  <img
+                    src={shot.src}
+                    alt={caption}
+                    width={shot.width}
+                    height={shot.height}
+                    loading="lazy"
+                    decoding="async"
+                    style={{
+                      display: "block",
+                      width: "100%",
+                      maxWidth: shot.kind === "panel" ? 760 : 240,
+                      height: "auto",
+                      margin: "0 auto",
+                      ...(shot.kind === "panel" ? panelFrame : null),
+                    }}
+                  />
+                  <figcaption style={{ marginTop: 12, fontSize: 15, lineHeight: 1.5, color: BRAND.muted, textAlign: "center" }}>
+                    {caption}
+                  </figcaption>
+                </figure>
+              ))}
             </div>
           </section>
         ) : null}

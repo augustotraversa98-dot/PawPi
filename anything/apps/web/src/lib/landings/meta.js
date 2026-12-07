@@ -1,6 +1,7 @@
 import { langFromSearch } from "@/lib/legal/lang";
 import { SITE_URL, SUPPORT_EMAIL, appStoreUrl } from "@/lib/brand/tokens";
 import { LANDING_UPDATED, landingBreadcrumb, landingByPath } from "@/lib/landings/pages";
+import { guideShot, landingShot } from "@/lib/landings/shots";
 
 // Server-rendered <head> for the use-case landing pages (components/brand/PublicHead.jsx renders it in
 // root.tsx). Unlike the homepage and legal pages, these pages do NOT call useDocumentHead: every tag below
@@ -60,6 +61,7 @@ export const ORGANIZATION = {
 export function buildLandingJsonLd(page, lang) {
   const t = page[lang];
   const pageUrl = url(page.path, lang);
+  const hero = landingShot(page.image, lang);
   const data = {
     "@context": "https://schema.org",
     "@graph": [
@@ -71,6 +73,7 @@ export function buildLandingJsonLd(page, lang) {
         description: t.description,
         inLanguage: lang === "en" ? "en" : "es-AR",
         dateModified: LANDING_UPDATED,
+        ...(hero ? { primaryImageOfPage: { "@type": "ImageObject", url: `${SITE_URL}${hero.src}` } } : {}),
         publisher: { "@id": ORGANIZATION["@id"] },
         isPartOf: { "@type": "WebSite", name: "PawPi", url: `${SITE_URL}/` },
         about: {
@@ -103,6 +106,7 @@ export function buildLandingJsonLd(page, lang) {
         "@id": `${pageUrl}#guia-${i + 1}`,
         name: guide.title,
         inLanguage: lang === "en" ? "en" : "es-AR",
+        ...(guideShot(page.slug, i, lang) ? { image: `${SITE_URL}${guideShot(page.slug, i, lang).src}` } : {}),
         step: guide.steps.map((text, n) => ({ "@type": "HowToStep", position: n + 1, text })),
       })),
       ORGANIZATION,
