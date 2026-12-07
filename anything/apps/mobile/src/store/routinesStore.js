@@ -284,21 +284,6 @@ const useRoutinesStore = create((set, get) => ({
     );
   },
 
-  // Initialize reminders (call once on app start)
-  initializeReminders: () => {
-    if (get().initialized) return;
-
-    const activeRoutines = get().routines.filter((r) => r.isActive);
-    const remindersStore = useRemindersStore.getState();
-
-    activeRoutines.forEach((routine) => {
-      const reminders = generateRemindersFromRoutine(routine);
-      remindersStore.addRemindersFromRoutine(reminders);
-    });
-
-    set({ initialized: true });
-  },
-
   // Actions
   addRoutine: async (routine) => {
     try {
