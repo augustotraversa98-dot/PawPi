@@ -12,6 +12,7 @@ jest.mock("@/components/Health/PackStreaksCard", () => ({ PackStreaksCard: () =>
 jest.mock("@/components/Health/LeaderboardCard", () => ({ LeaderboardCard: () => null }));
 jest.mock("@/components/Health/ActivityInsightCard", () => ({ ActivityInsightCard: () => null }));
 jest.mock("@/components/Health/VetSummaryReadinessCard", () => ({ VetSummaryReadinessCard: () => null }));
+jest.mock("@/components/Health/CarePlans/CarePlansSection", () => ({ CarePlansSection: () => null }));
 jest.mock("expo-router", () => ({
   useRouter: () => ({ push: jest.fn() }),
   useLocalSearchParams: () => mockSearchParams,

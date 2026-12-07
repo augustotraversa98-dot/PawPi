@@ -75,6 +75,8 @@ export function serverNotificationRoute(type, subjectRef) {
   if (type === "lost_alert") return { pathname: "/lost-found" };
   // Pack streak invites, answers and boops are answered on the Pack streaks card in Health > Today.
   if (type === "pack_invite" || type === "pack_accepted" || type === "boop") return HEALTH_TODAY;
+  // A vet sent a treatment reminder (0177): it is reviewed and accepted on Health > Today.
+  if (type === "care_plan_sent") return HEALTH_TODAY;
   // Business (staff) pushes: the business hub tab that lists it.
   if (type === "biz_booking" || type === "biz_booking_change") return { pathname: "/business/bookings" };
   if (type === "biz_message") return { pathname: "/business/messages" };
@@ -174,6 +176,8 @@ export function refreshForNotification(queryClient, data) {
     if (PET_SHARE_TYPES.has(type)) {
       for (const queryKey of PET_SHARE_KEYS) queryClient.invalidateQueries({ queryKey });
     }
+    // A vet sent a treatment: Health > Today lists it for review.
+    if (type === "care_plan_sent") queryClient.invalidateQueries({ queryKey: ["care-plans"] });
   } catch {
     // A refresh is best effort.
   }

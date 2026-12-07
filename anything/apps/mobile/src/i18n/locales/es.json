@@ -1346,6 +1346,8 @@
     "care_share_offeredFallback": "Un dueño invitó a tu negocio a ver la ficha veterinaria de un perro.",
     "care_share_acceptedTitle": "Aceptaron tu invitación",
     "care_share_acceptedFallback": "Una veterinaria aceptó tu invitación para ver la ficha.",
+    "care_plan_sentTitle": "Un tratamiento para revisar",
+    "care_plan_sentFallback": "Tu veterinaria te mandó un tratamiento. Revisalo para activar los recordatorios.",
     "care_share_declinedTitle": "Rechazaron tu invitación",
     "care_share_declinedFallback": "Una veterinaria rechazó tu invitación. No se compartió nada."
   },
@@ -2720,6 +2722,8 @@
     "biz_bookingMessage": "Un cliente solicitó una reserva",
     "biz_booking_change": "Reserva modificada",
     "biz_booking_changeMessage": "Un cliente canceló o reprogramó",
+    "care_plan_answered": "Respondieron un tratamiento",
+    "care_plan_answeredMessage": "Un cliente respondió un tratamiento que mandó tu equipo",
     "biz_order": "Nuevo pedido",
     "biz_orderMessage": "Recibiste un nuevo pedido",
     "biz_message": "Nuevo mensaje",
@@ -7087,5 +7091,40 @@
         "vet": "Turno con el vet"
       }
     }
+  }
+,
+  "carePlans": {
+    "sentTitle": "{{vet}} te mandó un tratamiento para {{name}}",
+    "yourVet": "Tu veterinaria",
+    "yourDog": "tu perro",
+    "scheduleDays_one": "{{times}} · durante {{count}} día",
+    "scheduleDays_other": "{{times}} · durante {{count}} días",
+    "scheduleOngoing": "{{times}} · sin fecha de fin",
+    "sentBy": "Lo mandó {{name}}",
+    "firstDoseAt": "Primera toma a las (las demás se mueven igual)",
+    "nothingUntilAccept": "No te recuerda nada hasta que lo aceptes. Después podés pausarlo o borrarlo en Recordatorios.",
+    "accept": "Aceptar",
+    "changeTimes": "Cambiar horarios",
+    "decline": "Rechazar",
+    "accepted": "Agregado a los recordatorios de {{name}}",
+    "acceptedSilent": "Agregado a tus recordatorios, pero las notificaciones están apagadas en este teléfono",
+    "declined": "Rechazado. Tu veterinaria lo va a ver.",
+    "declineTitle": "¿Rechazar este tratamiento?",
+    "declineBody": "Tu veterinaria va a ver tu respuesta.",
+    "reason": {
+      "already_giving": "Ya se lo doy",
+      "wrong_pet": "Es para otro perro",
+      "other": "Otro motivo"
+    },
+    "refusedTitle": "No se pudo responder",
+    "refused": {
+      "expired": "Este tratamiento venció. Pedile a tu veterinaria que lo mande de nuevo.",
+      "access_ended": "Esta veterinaria ya no tiene acceso a la historia clínica, así que el tratamiento se retiró.",
+      "not_waiting": "Alguien ya respondió este tratamiento.",
+      "failed": "Algo salió mal. Probá de nuevo."
+    },
+    "offTitle": "Los recordatorios están apagados en este teléfono",
+    "offBody": "El tratamiento no va a sonar hasta que actives las notificaciones: {{items}}.",
+    "turnOn": "Activar"
   }
 }

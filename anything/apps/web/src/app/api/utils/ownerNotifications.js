@@ -38,6 +38,8 @@ export const OWNER_PUSH_TYPES = {
   // A business accepted or declined the owner's invitation to see the record.
   care_share_accepted: { category: "owner_sharing", promotional: false },
   care_share_declined: { category: "owner_sharing", promotional: false },
+  // A vet sent a treatment reminder to review (0177): nothing reminds until the owner accepts it.
+  care_plan_sent: { category: "owner_sharing", promotional: false },
 };
 
 export function ownerPushTypeInfo(type) {
@@ -134,6 +136,11 @@ const COPY = {
   care_share_declined: {
     en: () => ({ title: "Your invitation was declined", body: "Nothing was shared. Tap to see who has access." }),
     es: () => ({ title: "Rechazaron tu invitación", body: "No se compartió nada. Tocá para ver quién tiene acceso." }),
+  },
+  // Generic on purpose: no medicine names on a lock screen.
+  care_plan_sent: {
+    en: () => ({ title: "A treatment to review 💊", body: "Your vet sent reminders to review. Nothing starts until you accept." }),
+    es: () => ({ title: "Un tratamiento para revisar 💊", body: "Tu veterinaria te mandó recordatorios para revisar. No empieza nada hasta que los aceptes." }),
   },
 };
 

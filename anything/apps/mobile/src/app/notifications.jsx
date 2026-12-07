@@ -327,6 +327,7 @@ const BUSINESS_TYPES = new Set([
   "biz_payout",
   "biz_post_engagement",
   "biz_follow",
+  "care_plan_answered",
 ]);
 function mapDbNotification(n, t) {
   if (n.type === "emergency_contact") return mapEmergencyNotification(n, t);
@@ -358,6 +359,23 @@ function mapDbNotification(n, t) {
       message: n.body || t(`notifications.${n.type}Fallback`),
       opensDataAccess: !offered,
       opensShareOffersFor: offered ? n.subject_ref : null,
+      timestamp: n.created_at,
+      read: !!n.read_at,
+      avatar: n.actor_avatar || null,
+      relatedBookingId: null,
+      relatedPetId: null,
+      relatedPostId: null,
+    };
+  }
+  if (n.type === "care_plan_sent") {
+    return {
+      id: `db-${n.id}`,
+      _source: "db",
+      _dbId: n.id,
+      type: n.type,
+      title: t("notifications.care_plan_sentTitle"),
+      message: n.body || t("notifications.care_plan_sentFallback"),
+      opensRoute: serverNotificationRoute(n.type, n.subject_ref),
       timestamp: n.created_at,
       read: !!n.read_at,
       avatar: n.actor_avatar || null,
