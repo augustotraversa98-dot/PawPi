@@ -1,5 +1,8 @@
 # Complete Routine → Reminder → Notification → Countdown System
 
+> **Dec 2026:** the old `HealthReminders` / `UpcomingTab` screen (and `routinesStore.initializeReminders`) were unused and have been removed. Reminders are shown in Health → Today (`HealthToday.jsx`) and managed in More → Reminders (`RoutinesTab` + `SettingsTab`). Sections below that mention them are historical.
+
+
 ## ✅ State Architecture
 
 ### **Source of Truth: Routines**
