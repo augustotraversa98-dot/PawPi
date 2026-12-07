@@ -82,9 +82,10 @@ Synthetic checks        ─┘                            ─┘                
 | **C: Tats decides** | New features (what to build next) | Tats asks for it; agents build it |
 | **Never by an agent** | Deleting user data, force pushes, disabling tests, weakening the safety gates in `scripts/autofix/` or `.github/workflows/` | Nobody: these are not done |
 
-Limits for every loop (L1 enforces these in code today; L2 and L3 adopt them when L3 starts): at most 3 auto-merges per 24 h per loop, none for 24 h after a revert (as the autofix gate already does),
-no merges Friday 18:00 to Monday 08:00 except L1, and the kill switch `AUTOFIX_ENABLED=false` stops L1 while pausing the scheduled
-tasks stops L2 and L3.
+Safety nets instead of human review: every merge is sha-pinned and needs the 3 required checks green; every deploy is verified
+and reverted automatically if production gets worse; after a revert, auto-merges pause for 24 h for that loop and the next run
+must add the missing test first (a revert is a gap in the tests, not a task for Tats). The kill switch `AUTOFIX_ENABLED=false`
+stops L1, and pausing the scheduled tasks stops L2 and L3.
 
 ## 4. Reading the telemetry (built in this PR)
 
