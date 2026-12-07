@@ -85,6 +85,7 @@ function useScrollToHash() {
   }, [hash, key]);
 }
 
+// signedIn: true / false, or null while the session is loading (the business links then stay invisible).
 export default function HomePage({ signedIn = false }) {
   const { lang } = useLang();
   const t = HOME_COPY[lang];
@@ -108,7 +109,7 @@ export default function HomePage({ signedIn = false }) {
         flexDirection: "column",
       }}
     >
-      <SiteHeader />
+      <SiteHeader signedIn={signedIn} />
 
       <main style={{ flex: 1, width: "100%" }}>
         {/* Hero: words + badge beside a device; stacked on narrow screens. */}
@@ -321,7 +322,10 @@ export default function HomePage({ signedIn = false }) {
               </div>
             ))}
           </div>
-          <p style={{ marginTop: 20, fontSize: 14 }}>
+          <p
+            style={{ marginTop: 20, fontSize: 14, visibility: signedIn === null ? "hidden" : "visible" }}
+            aria-hidden={signedIn === null || undefined}
+          >
             <Link
               to={{ pathname: signedIn ? "/provider" : "/account/signin", search }}
               className="pp-focus"
