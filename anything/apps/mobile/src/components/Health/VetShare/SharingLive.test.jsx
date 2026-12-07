@@ -16,7 +16,7 @@ import { SHARING_POLL_MS, useSharingLive } from "@/hooks/useSharingLive";
 import { registerSharingNotificationRefresh } from "@/utils/notificationDeepLink";
 
 jest.mock("react-i18next", () => require("@/i18n/testMock").makeReactI18nextMock());
-jest.mock("expo-router", () => ({ useRouter: () => ({ back: jest.fn(), push: jest.fn() }), router: { push: jest.fn() } }));
+jest.mock("expo-router", () => ({ useRouter: () => ({ back: jest.fn(), push: jest.fn() }), useLocalSearchParams: () => ({}), router: { push: jest.fn() } }));
 jest.mock("expo-notifications", () => ({ addNotificationReceivedListener: jest.fn() }));
 jest.mock("lucide-react-native", () => new Proxy({}, { get: () => () => null }));
 jest.mock("react-native-safe-area-context", () => ({ useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }) }));
@@ -45,7 +45,7 @@ const mockBookings = mockQuery({
   upcoming: [{ id: 1, pet_id: 7, provider_id: 3, provider_name: "North Clinic", booking_status: "confirmed", capability: "vet" }],
   past: [],
 });
-jest.mock("@/hooks/usePetProfile", () => ({ useCurrentPet: () => mockPet }));
+jest.mock("@/hooks/usePetProfile", () => ({ useCurrentPet: () => mockPet, usePetProfile: () => ({ data: undefined }) }));
 jest.mock("@/hooks/useProviders", () => ({ useMyBookings: () => mockBookings }));
 
 const day = 86_400_000;

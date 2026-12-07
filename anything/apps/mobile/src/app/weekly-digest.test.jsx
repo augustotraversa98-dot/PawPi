@@ -9,8 +9,10 @@ let mockDigest;
 let mockPrefs;
 let mockMutate;
 
+let mockParams = {};
 jest.mock("expo-router", () => ({
   useRouter: () => ({ back: jest.fn(), push: (...a) => mockRouterPush(...a) }),
+  useLocalSearchParams: () => mockParams,
 }));
 jest.mock("lucide-react-native", () => new Proxy({}, { get: () => () => null }));
 jest.mock("expo-image", () => {
@@ -34,9 +36,14 @@ jest.mock("@/components/Feed/MemoryShareButton", () => {
 });
 jest.mock("@/hooks/usePetProfile", () => ({
   useCurrentPet: () => ({ data: { id: 7, name: "Rex" } }),
+  usePetProfile: () => ({ data: [{ id: 7, name: "Rex" }, { id: 9, name: "Luna" }] }),
 }));
+let mockDigestPetId;
 jest.mock("@/hooks/useWeeklyDigest", () => ({
-  useWeeklyDigest: () => mockDigest,
+  useWeeklyDigest: (petId) => {
+    mockDigestPetId = petId;
+    return mockDigest;
+  },
   useWeeklyDigestPrefs: () => mockPrefs,
   useUpdateWeeklyDigestPrefs: () => ({ mutateAsync: mockMutate }),
 }));
@@ -186,4 +193,11 @@ describe("share card", () => {
       expect.objectContaining({ pathname: "/(tabs)", params: expect.objectContaining({ compose: expect.any(String) }) }),
     );
   });
+});
+
+test("opened from Luna's digest push (?petId=9) while Rex is active: shows Luna's week", () => {
+  mockParams = { petId: "9" };
+  render(<WeeklyDigestScreen />);
+  expect(mockDigestPetId).toBe(9);
+  mockParams = {};
 });

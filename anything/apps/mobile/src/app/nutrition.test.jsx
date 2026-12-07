@@ -72,7 +72,7 @@ it("renders a recall alert for the pet and dismisses it", () => {
   const { getByTestId } = render(<NutritionScreen />);
   expect(getByTestId("recall-3")).toBeTruthy();
   fireEvent.press(getByTestId("recall-dismiss-3"));
-  expect(mockDismiss.mutate).toHaveBeenCalledWith(3);
+  expect(mockDismiss.mutate).toHaveBeenCalledWith(3, expect.objectContaining({ onError: expect.any(Function) }));
 });
 
 it("Back opened from a deep link (no history) goes to Health instead of dead-ending", () => {

@@ -162,6 +162,25 @@ export const PostDetailModal = memo(function PostDetailModal({
     ]);
   };
 
+  // The close X with a changed caption asks first too (it dropped the edit silently); otherwise it just closes.
+  const handleCloseX = () => {
+    if (editing && draft !== (displayCaption ?? "")) {
+      Alert.alert(t("postComposer.discardTitle"), t("postComposer.discardBody"), [
+        { text: t("postComposer.keepEditing"), style: "cancel" },
+        {
+          text: t("postComposer.discardConfirm"),
+          style: "destructive",
+          onPress: () => {
+            setEditing(false);
+            onClose?.();
+          },
+        },
+      ]);
+      return;
+    }
+    onClose?.();
+  };
+
   const tagStyle = TAG_COLORS[tag] || {
     bg: COLORS.peach,
     text: COLORS.terracotta,
@@ -189,7 +208,7 @@ export const PostDetailModal = memo(function PostDetailModal({
             borderBottomColor: COLORS.peach,
           }}
         >
-          <PressableScale accessibilityLabel={t("common.close")} hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }} onPress={onClose} accessibilityRole="button">
+          <PressableScale accessibilityLabel={t("common.close")} hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }} onPress={handleCloseX} accessibilityRole="button">
             <X size={22} color={COLORS.mutedBrown} />
           </PressableScale>
           <Text style={[TYPE.headline, { color: COLORS.warmBrown }]}>

@@ -115,7 +115,7 @@ describe("registerNotificationTapRouting", () => {
     registerNotificationTapRouting();
     markNavigationReady();
 
-    responseListener(response("n1", { type: "walk_request_targeted" }));
+    responseListener(response("n1", { type: "biz_order" }));
 
     expect(mockPush).toHaveBeenCalledTimes(1);
     expect(mockPush).toHaveBeenCalledWith({ pathname: "/notifications" });
@@ -209,9 +209,17 @@ describe("R4-2 outside-the-flow taps", () => {
     expect(pushTapRoute({ type: "biz_booking_change" })).toEqual({ pathname: "/business/bookings" });
     expect(pushTapRoute({ type: "biz_message" })).toEqual({ pathname: "/business/messages" });
     // Types with no screen of their own keep the inbox.
-    for (const type of ["biz_order", "biz_review", "biz_payout", "emergency_contact", "weekly_digest", "winback"]) {
+    for (const type of ["biz_order", "biz_review", "biz_payout", "emergency_contact"]) {
       expect(pushTapRoute({ type })).toEqual({ pathname: "/notifications" });
     }
+  });
+
+  test("weekly digest / win-back open their screen for the dog in the push; walk requests open the walker workspace", () => {
+    expect(pushTapRoute({ type: "weekly_digest", subjectRef: "12" })).toEqual({ pathname: "/weekly-digest", params: { petId: "12" } });
+    expect(pushTapRoute({ type: "winback", subjectRef: "12" })).toEqual({ pathname: "/welcome-back", params: { petId: "12" } });
+    expect(pushTapRoute({ type: "weekly_digest" })).toEqual({ pathname: "/weekly-digest" });
+    expect(pushTapRoute({ type: "walk_request_targeted", subjectRef: "3" })).toEqual({ pathname: "/walker-walks" });
+    expect(pushTapRoute({ type: "walk_request_broadcast" })).toEqual({ pathname: "/walker-walks" });
   });
 
   test("serverNotificationRoute: pack streak rows open Health > Today; others null", () => {

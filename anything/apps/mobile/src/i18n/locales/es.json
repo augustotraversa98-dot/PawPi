@@ -2540,7 +2540,8 @@
     "friendsTitle": "LO QUE HIZO TU GRUPO",
     "friendPosted": "{{name}} compartió un momento",
     "friendsEmpty": "Cuando los amigos de {{name}} publiquen, los vas a ver acá 🐾",
-    "optOut": "No me mandes estos mensajes"
+    "optOut": "No me mandes estos mensajes",
+    "optedOut": "Listo. No te enviaremos más estos recordatorios."
   },
   "dayCard": {
     "slideA11y": "Foto {{index}} de {{total}} de {{name}}",
@@ -3529,7 +3530,8 @@
     "candidatePhotos": "Se encontraron {{count}} fotos candidatas — agregalas más tarde desde el panel web.",
     "saving": "Guardando…",
     "saveAndFinish": "Guardar y finalizar",
-    "openWebDashboard": "Abrir el panel web"
+    "openWebDashboard": "Abrir el panel web",
+    "openBusinessApp": "Abrir mi negocio en la app"
   },
   "walking": {
     "headerTitle": "Paseo de perros 🐾",

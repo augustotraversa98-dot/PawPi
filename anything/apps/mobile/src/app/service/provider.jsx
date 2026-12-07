@@ -24,7 +24,7 @@ import {
   MATERIALS,
   BLUR,
 } from "@/constants/theme";
-import { PressableScale, GlassSurface, ErrorState } from "@/components/ui";
+import { PressableScale, GlassSurface, ErrorState, RetryButton } from "@/components/ui";
 import { RefreshableScrollView } from "@/components/RefreshableScrollView";
 import {
   useProviderProfile,
@@ -562,6 +562,8 @@ export default function ProviderScreen() {
           >
             {t("servicesUi.provider.thisProviderIsnTAvailable")}
           </Text>
+          {/* A dropped connection lands here too: offer a way out other than Back. */}
+          {isError ? <RetryButton testID="provider-load-retry" onPress={() => refetch()} /> : null}
         </View>
       ) : (
         <RefreshableScrollView
@@ -644,7 +646,10 @@ export default function ProviderScreen() {
                         {
                           onSuccess: (res) => {
                             const thread = res?.thread;
-                            if (!thread) return;
+                            if (!thread?.id) {
+                              Alert.alert(t("adoption.listing.chatErrorTitle"), friendlyErrorMessage(null));
+                              return;
+                            }
                             router.push({
                               pathname: "/provider-chat",
                               params: {
@@ -654,6 +659,8 @@ export default function ProviderScreen() {
                               },
                             });
                           },
+                          // A failed start used to just stop the spinner: the button looked dead.
+                          onError: (e) => Alert.alert(t("adoption.listing.chatErrorTitle"), friendlyErrorMessage(e)),
                         },
                       );
                     }}

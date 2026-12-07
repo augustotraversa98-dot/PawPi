@@ -34,6 +34,7 @@ jest.mock("@/hooks/useDMs", () => ({
   useMarkDMRead: () => ({ mutate: jest.fn() }),
   useStartDM: () => ({ mutateAsync: jest.fn() }),
 }));
+jest.mock("@/hooks/useUserProfile", () => ({ useMyProfileId: () => ({ data: undefined }) }));
 jest.mock("@/hooks/useProviders", () => ({
   useThreadMessages: () => ({ data: [], isLoading: false }),
   useSendMessage: () => ({ mutate: jest.fn(), isPending: false }),

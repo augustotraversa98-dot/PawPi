@@ -86,7 +86,7 @@ const walkerBooking = {
   booking_status: "confirmed",
   pet_name: "Rex",
   owner_name: "Ana",
-  appointment_date: "2026-06-20",
+  appointment_date: "2099-06-20",
 };
 
 beforeEach(() => {
@@ -138,7 +138,7 @@ test("renders a Start card per walker booking and filters out non-walker booking
         booking_status: "confirmed",
         pet_name: "Rex",
         owner_name: "Ana",
-        appointment_date: "2026-06-20",
+        appointment_date: "2099-06-20",
       },
       // A vet booking on the same inbox must NOT appear here.
       { id: 2, capability: "vet", booking_status: "confirmed", pet_name: "Milo" },
@@ -237,4 +237,20 @@ test("workspace read failed → error, not the no-workspace empty state", () => 
   const { getByTestId } = render(<WalkerWalksScreen />);
   fireEvent.press(getByTestId("walker-walks-error-retry"));
   expect(refetch).toHaveBeenCalled();
+});
+
+test("only confirmed walks from today on can be started (no Start on past, requested or done bookings)", () => {
+  mockProviders = { data: [{ id: 1, name: "Walkies" }], isLoading: false };
+  mockBookings = {
+    data: [
+      { ...walkerBooking, id: 1, pet_name: "Rex" },
+      { ...walkerBooking, id: 2, pet_name: "Past", appointment_date: "2020-01-01" },
+      { ...walkerBooking, id: 3, pet_name: "Asked", booking_status: "requested" },
+      { ...walkerBooking, id: 4, pet_name: "Done", booking_status: "completed" },
+    ],
+    refetch: jest.fn(),
+  };
+  const { queryByText } = render(<WalkerWalksScreen />);
+  expect(queryByText("Rex")).toBeTruthy();
+  for (const name of ["Past", "Asked", "Done"]) expect(queryByText(name)).toBeNull();
 });

@@ -249,6 +249,13 @@ test("only pending grants surface (active/revoked are excluded)", () => {
   expect(queryByText("Old Vet")).toBeNull();
 });
 
+test("a pending request about a non-active dog opens Data access FOR THAT DOG", () => {
+  mockCareGrants = [{ ...pendingGrant, pet_id: 12 }];
+  const { getByText } = render(<NotificationsScreen />);
+  fireEvent.press(getByText("wants access to Mango's records"));
+  expect(mockPush).toHaveBeenCalledWith({ pathname: "/(tabs)/more/data-access", params: { petId: "12" } });
+});
+
 test("Requests filter shows only care-access requests", () => {
   mockCareGrants = [pendingGrant];
   const { getByText, queryByText } = render(<NotificationsScreen />);

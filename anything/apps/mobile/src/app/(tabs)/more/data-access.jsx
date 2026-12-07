@@ -2,7 +2,7 @@ import React, { useEffect, useRef, useState } from "react";
 import { View, Text, TouchableOpacity, Alert, ActivityIndicator } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import useBottomClearance from "@/hooks/useBottomClearance";
-import { useRouter } from "expo-router";
+import { useRouter, useLocalSearchParams } from "expo-router";
 import { useTranslation } from "react-i18next";
 import {
   ArrowLeft,
@@ -15,7 +15,7 @@ import {
 } from "lucide-react-native";
 import { COLORS } from "@/constants/colors";
 import { RefreshableScrollView } from "@/components/RefreshableScrollView";
-import { useCurrentPet } from "@/hooks/usePetProfile";
+import { useCurrentPet, usePetProfile } from "@/hooks/usePetProfile";
 import {
   useCareAccessGrants,
   useUpdateGrant,
@@ -49,7 +49,15 @@ export default function DataAccessScreen() {
   const insets = useSafeAreaInsets();
   const bottomClearance = useBottomClearance();
   const router = useRouter();
-  const { data: currentPet } = useCurrentPet();
+  const params = useLocalSearchParams();
+  const { data: activePet } = useCurrentPet();
+  // Opened from a request about one of the owner's OWN dogs (?petId=, e.g. from the bell): show that
+  // dog's requests whichever dog is active, so Approve / Deny are right there.
+  const { data: pets } = usePetProfile();
+  const askedPet = params?.petId
+    ? (pets?.find((p) => String(p.id) === String(params.petId) && !p.is_shared) ?? null)
+    : null;
+  const currentPet = askedPet ?? activePet;
   const petId = currentPet?.id;
 
   const { data: grants, isLoading, isError, refetch, editAccessAvailable } =

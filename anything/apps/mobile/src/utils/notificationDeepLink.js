@@ -78,6 +78,14 @@ export function serverNotificationRoute(type, subjectRef) {
   // Business (staff) pushes: the business hub tab that lists it.
   if (type === "biz_booking" || type === "biz_booking_change") return { pathname: "/business/bookings" };
   if (type === "biz_message") return { pathname: "/business/messages" };
+  // "Rex's week" / "We miss you, Rex": open that screen for THAT dog (subject_ref = pet id) instead of the inbox,
+  // where a second tap then opened the ACTIVE dog's — the wrong dog for a multi-dog owner.
+  if (type === "weekly_digest" || type === "winback") {
+    const pathname = type === "weekly_digest" ? "/weekly-digest" : "/welcome-back";
+    return subjectRef != null && subjectRef !== "" ? { pathname, params: { petId: String(subjectRef) } } : { pathname };
+  }
+  // A walker's incoming request ("walk now"): straight to the walker workspace where it is answered.
+  if (type === "walk_request_targeted" || type === "walk_request_broadcast") return { pathname: "/walker-walks" };
   return null;
 }
 

@@ -56,6 +56,16 @@ export default function SearchScreen() {
     router.push({ pathname: "/pet-profile", params: { petId: String(petId) } });
   const openProvider = (slug) =>
     router.push({ pathname: "/service/provider", params: { slug } });
+  // Pet-parent rows looked tappable but did nothing: open a 1:1 chat (same push as Messages search).
+  const openOwner = (owner) =>
+    router.push({
+      pathname: "/chat",
+      params: {
+        otherUserId: String(owner.id),
+        otherName: owner.full_name || t("messagesScreen.petParent"),
+        otherAvatar: owner.avatar_url || "",
+      },
+    });
 
   // Discover tiles are a sneak peek: the thumbnail is always visible, but until the viewer has
   // posted their own daily moment (the server tags the tile `locked`) a tap prompts instead of
@@ -180,6 +190,7 @@ export default function SearchScreen() {
             onRetry={() => search.refetch()}
             onOpenPet={openPet}
             onOpenProvider={openProvider}
+            onOpenOwner={openOwner}
           />
         ) : (
           <Discover
@@ -343,7 +354,7 @@ function EmptyState({ emoji = "🔍", mark = false, title, subtitle }) {
 }
 
 // A failed read is an error with Retry, never "No results" / "Nothing here yet" (R4-4-12).
-function SearchResults({ t, data, isLoading, isError, onRetry, onOpenPet, onOpenProvider }) {
+function SearchResults({ t, data, isLoading, isError, onRetry, onOpenPet, onOpenProvider, onOpenOwner }) {
   if (isLoading) return <Loading />;
   if (isError) return <ErrorState testID="search-error" onRetry={onRetry} style={{ paddingTop: 48 }} />;
   const pets = data?.pets ?? [];
@@ -419,6 +430,7 @@ function SearchResults({ t, data, isLoading, isError, onRetry, onOpenPet, onOpen
               avatar={o.avatar_url}
               fallbackIcon={User}
               title={ownerDisplayName(o.full_name, t)}
+              onPress={onOpenOwner ? () => onOpenOwner(o) : undefined}
             />
           ))}
         </>

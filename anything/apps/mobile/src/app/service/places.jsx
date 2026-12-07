@@ -94,14 +94,21 @@ export default function SavedPlacesScreen() {
               style={{ padding: SPACING.md + 2, marginBottom: SPACING.sm }}
             >
               <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "flex-start" }}>
-                <View style={{ flex: 1, paddingRight: SPACING.sm }}>
+                {/* Tap the place to open its page (reviews, rating, hours); the row used to only offer
+                    remove + directions. */}
+                <PressableScale
+                  testID={`place-open-${p.place_id}`}
+                  accessibilityRole="button"
+                  onPress={() => router.push({ pathname: "/service/place", params: { id: String(p.place_id) } })}
+                  style={{ flex: 1, paddingRight: SPACING.sm }}
+                >
                   <Text style={[TYPE.body, { fontWeight: "800", color: COLORS.warmBrown }]}>{p.name}</Text>
                   {p.address ? (
                     <Text style={[TYPE.subhead, { color: COLORS.mutedBrown, fontWeight: "500", marginTop: 2 }]}>
                       {p.address}
                     </Text>
                   ) : null}
-                </View>
+                </PressableScale>
                 <PressableScale
                   testID={`place-remove-${p.place_id}`}
                   onPress={() => {

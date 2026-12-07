@@ -53,6 +53,8 @@ export default function ChatScreen() {
   const startDM = useStartDM();
   const [resolvedThreadId, setResolvedThreadId] = useState(null);
   const [resolveFailed, setResolveFailed] = useState(false);
+  // Bumped by Retry after a failed get-or-create: re-runs the effect below (there was no Retry before).
+  const [resolveAttempt, setResolveAttempt] = useState(0);
   useEffect(() => {
     if (threadParam || !otherUserId) return undefined;
     let cancelled = false;
@@ -70,7 +72,7 @@ export default function ChatScreen() {
       cancelled = true;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [threadParam, otherUserId]);
+  }, [threadParam, otherUserId, resolveAttempt]);
   const threadId = threadParam || resolvedThreadId;
   // A link with neither a thread nor a person has nothing to open: say so instead of spinning forever (R4-2-07).
   const noConversation = !threadParam && !otherUserId;
@@ -209,10 +211,17 @@ export default function ChatScreen() {
               <Text style={[TYPE.subhead, { fontWeight: "500", color: COLORS.mutedBrown, textAlign: "center" }]}>
                 {t("common.somethingWrong")}
               </Text>
-              {loadFailed ? (
+              {loadFailed || resolveFailed ? (
                 <PressableScale
                   testID="chat-retry"
-                  onPress={() => refetch()}
+                  onPress={() => {
+                    if (resolveFailed) {
+                      setResolveFailed(false);
+                      setResolveAttempt((n) => n + 1);
+                    } else {
+                      refetch();
+                    }
+                  }}
                   accessibilityRole="button"
                   hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
                   style={{ marginTop: SPACING.md, paddingVertical: SPACING.sm, paddingHorizontal: SPACING.lg }}
@@ -367,7 +376,8 @@ export default function ChatScreen() {
 
           <PressableScale accessibilityLabel={t("common.send")}
             onPress={handleSend}
-            disabled={!text.trim() || send.isPending}
+            // No thread yet (still opening, or it failed): Send would silently do nothing.
+            disabled={!text.trim() || send.isPending || !threadId}
             accessibilityRole="button"
             style={{
               width: 40,
@@ -385,3 +395,7 @@ export default function ChatScreen() {
     </View>
   );
 }
+
+// Route-level crash fallback: a render error here shows "Try again" / "Go home" for this screen
+// instead of the whole-app root boundary (which re-mounts the same crashing screen).
+export { RouteErrorBoundary as ErrorBoundary } from "@/components/ErrorBoundary";

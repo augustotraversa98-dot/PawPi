@@ -11,6 +11,7 @@ import { useRouter } from "expo-router";
 import { goBackOr } from "@/utils/navigationBack";
 import * as Location from "expo-location";
 import { useTranslation } from "react-i18next";
+import { isWorkableBooking } from "@/utils/workableBooking";
 import { ArrowLeft, Footprints, Play, QrCode, History, ChevronRight, Check, Clock } from "lucide-react-native";
 import { COLORS } from "@/constants/colors";
 import { formatDisplayDate, formatDisplayTime } from "@/utils/canonicalDateTime";
@@ -61,9 +62,10 @@ export default function WalkerWalksScreen() {
     isError: bookingsError,
     refetch,
   } = useProviderBookings(provider?.id);
-  const walkerBookings = (bookings ?? []).filter(
-    (b) => b.capability === "walker" && b.booking_status !== "cancelled",
-  );
+  // Only work that can still happen: CONFIRMED bookings dated today or later. Every booking ever made
+  // (requested, declined, completed, and past days') used to show a Start / Log button, so a walk
+  // done last week could be started again.
+  const walkerBookings = (bookings ?? []).filter((b) => b.capability === "walker" && isWorkableBooking(b));
 
   const { t } = useTranslation();
   const checkIn = useCheckInWalk();
@@ -665,3 +667,7 @@ function EmptyState({ title, body }) {
     </View>
   );
 }
+
+// Route-level crash fallback: a render error here shows "Try again" / "Go home" for this screen
+// instead of the whole-app root boundary (which re-mounts the same crashing screen).
+export { RouteErrorBoundary as ErrorBoundary } from "@/components/ErrorBoundary";

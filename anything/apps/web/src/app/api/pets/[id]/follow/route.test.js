@@ -83,6 +83,9 @@ describe('POST /api/pets/[id]/follow', () => {
     expect(values).toContain(9); // recipient = followed pet owner
     expect(values).toContain(7); // actor = caller
     expect(values).toContain("follow");
+    // subject = the FOLLOWER's dog (1), so the tap opens who followed — not the recipient's own dog (2).
+    expect(values).toContain("1");
+    expect(values).not.toContain("2");
   });
 
   it('is idempotent — a repeat follow 200s, no new row, and does NOT notify', async () => {

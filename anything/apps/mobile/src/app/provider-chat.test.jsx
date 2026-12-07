@@ -37,6 +37,9 @@ jest.mock("@/hooks/useProviders", () => ({
   useMarkThreadRead: () => ({ mutate: jest.fn() }),
 }));
 
+let mockMyProfileId;
+jest.mock("@/hooks/useUserProfile", () => ({ useMyProfileId: () => ({ data: mockMyProfileId }) }));
+
 import ProviderChatScreen from "./provider-chat";
 
 const originalOS = Platform.OS;
@@ -47,6 +50,7 @@ beforeEach(() => {
   mockRouter.canGoBack.mockImplementation(() => true);
   mockSend.mockReset();
   mockMessages = { data: [], isLoading: false };
+  mockMyProfileId = undefined;
 });
 afterEach(() => {
   Platform.OS = originalOS;
@@ -120,5 +124,34 @@ describe("R4-2 provider chat opened from outside", () => {
     fireEvent.press(second.getByTestId("provider-chat-back"));
     expect(mockRouter.replace).toHaveBeenCalledWith("/business/messages");
     expect(mockRouter.back).not.toHaveBeenCalled();
+  });
+});
+
+describe("business side opened before the staff profile id loaded (meUserId: \"\")", () => {
+  const msgs = [
+    { id: 1, sender_user_id: 7, body: "Hola, ¿tienen turno?", created_at: "2026-12-01T10:00:00Z" },
+    { id: 2, sender_user_id: 3, body: "Sí, mañana a las 10", created_at: "2026-12-01T10:01:00Z" },
+  ];
+  test("the staff member's own reply is still drawn as theirs, the customer's is not", () => {
+    mockMyProfileId = 3;
+    mockMessages = { data: msgs, isLoading: false };
+    mockPCParams = { ...DEFAULT_PARAMS, meUserId: "" };
+    const { getByText } = render(<ProviderChatScreen />);
+    const mine = getByText("Sí, mañana a las 10");
+    const theirs = getByText("Hola, ¿tienen turno?");
+    // Same rendering with an explicit meUserId is the reference for "mine".
+    mockPCParams = { ...DEFAULT_PARAMS, meUserId: "3" };
+    const ref = render(<ProviderChatScreen />);
+    expect(JSON.stringify(mine.props.style)).toBe(JSON.stringify(ref.getByText("Sí, mañana a las 10").props.style));
+    expect(JSON.stringify(theirs.props.style)).toBe(JSON.stringify(ref.getByText("Hola, ¿tienen turno?").props.style));
+    expect(JSON.stringify(mine.props.style)).not.toBe(JSON.stringify(theirs.props.style));
+  });
+
+  test("Back with no history still returns to the business inbox", () => {
+    mockRouter.canGoBack.mockImplementation(() => false);
+    mockPCParams = { ...DEFAULT_PARAMS, meUserId: "" };
+    const { getByTestId } = render(<ProviderChatScreen />);
+    fireEvent.press(getByTestId("provider-chat-back"));
+    expect(mockRouter.replace).toHaveBeenCalledWith("/business/messages");
   });
 });

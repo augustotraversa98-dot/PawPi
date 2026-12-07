@@ -2540,7 +2540,8 @@
     "friendsTitle": "WHAT YOUR PACK DID",
     "friendPosted": "{{name}} shared a moment",
     "friendsEmpty": "When {{name}}'s friends post, you'll see them here 🐾",
-    "optOut": "Don't send me these"
+    "optOut": "Don't send me these",
+    "optedOut": "Done. We won't send you these reminders anymore."
   },
   "dayCard": {
     "slideA11y": "{{name}}'s photo {{index}} of {{total}}",
@@ -3529,7 +3530,8 @@
     "candidatePhotos": "{{count}} candidate photos found — add them later from the web dashboard.",
     "saving": "Saving…",
     "saveAndFinish": "Save & finish",
-    "openWebDashboard": "Open web dashboard"
+    "openWebDashboard": "Open web dashboard",
+    "openBusinessApp": "Open my business in the app"
   },
   "walking": {
     "headerTitle": "Dog Walking 🐾",

@@ -27,6 +27,7 @@ import {
 import useUpload from "@/utils/useUpload";
 import { useTranslation } from "react-i18next";
 import { alertError } from "@/utils/appAlert";
+import { useMyProfileId } from "@/hooks/useUserProfile";
 
 // Shared owner↔provider conversation view (Phase 2 ticket 2.5; generalized for business mode
 // v2). Reads one thread's messages (polled), sends text, and attaches an image via the SHARED
@@ -61,8 +62,15 @@ export default function ProviderChatScreen() {
   // own profile id, and the counterparty (customer) name for the header.
   const meUserId = Array.isArray(params.meUserId) ? params.meUserId[0] : params.meUserId;
   const title = Array.isArray(params.title) ? params.title[0] : params.title;
-  // "Me" is the staff member when meUserId is supplied, else the owner (owner surface).
-  const mineId = meUserId ?? ownerUserId;
+  // Business side = the link carries a meUserId param at all (even an empty one, when the staff
+  // member's profile id had not loaded yet at tap time). Then "me" is the staff member: use the
+  // passed id, else look it up here, so their replies are never drawn as the customer's.
+  // Owner side (no meUserId param): "me" is the owner.
+  const isBusinessSide = meUserId !== undefined;
+  const { data: myProfileId } = useMyProfileId({ enabled: isBusinessSide && !meUserId });
+  const mineId = isBusinessSide
+    ? meUserId || (myProfileId != null ? String(myProfileId) : undefined)
+    : ownerUserId;
 
   const { data: messages, isLoading, isError, refetch } = useThreadMessages(threadId);
   // No thread in the link, or one that cannot be read (someone else's, deleted, offline): an error with a way out,
@@ -141,7 +149,7 @@ export default function ProviderChatScreen() {
         <PressableScale
           testID="provider-chat-back"
           // Opened from a link or a notification with nothing behind it: the inbox it belongs to.
-          onPress={() => goBackOr(router, meUserId ? "/business/messages" : "/provider-messages")}
+          onPress={() => goBackOr(router, isBusinessSide ? "/business/messages" : "/provider-messages")}
           accessibilityLabel={t("common.back")}
           accessibilityRole="button"
           style={{ marginRight: SPACING.md }}
@@ -333,3 +341,7 @@ export default function ProviderChatScreen() {
     </KeyboardAvoidingAnimatedView>
   );
 }
+
+// Route-level crash fallback: a render error here shows "Try again" / "Go home" for this screen
+// instead of the whole-app root boundary (which re-mounts the same crashing screen).
+export { RouteErrorBoundary as ErrorBoundary } from "@/components/ErrorBoundary";
