@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { render, screen, fireEvent, within } from "@testing-library/react";
+import { act, render, screen, fireEvent, within } from "@testing-library/react";
 
 // ProviderCalendar (ticket 2.24): the data + action hooks are mocked so this isolates
 // grid placement and the detail-popover actions (no DB / react-query / router).
@@ -15,6 +15,12 @@ vi.mock("../hooks/useProviders", () => ({
   useBookingAction: vi.fn(),
   useProviderStaff: vi.fn(),
   useProvider: vi.fn(),
+  useProviderCalendarEntries: vi.fn(),
+  useSaveCalendarEntry: vi.fn(),
+  useDeleteCalendarEntry: vi.fn(),
+  useRescheduleBooking: vi.fn(),
+  useCalendarClients: vi.fn(),
+  useProviderServices: vi.fn(),
 }));
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 
@@ -23,10 +29,27 @@ import {
   useBookingAction,
   useProviderStaff,
   useProvider,
+  useProviderCalendarEntries,
+  useSaveCalendarEntry,
+  useDeleteCalendarEntry,
+  useRescheduleBooking,
+  useCalendarClients,
+  useProviderServices,
 } from "../hooks/useProviders";
 import ProviderCalendar from "./ProviderCalendar";
 
 const ANCHOR = new Date(2026, 5, 17, 9, 0); // Wed 2026-06-17
+
+// jsdom has no PointerEvent: a MouseEvent that also carries pointerId / pointerType, so drags can be driven.
+if (typeof window.PointerEvent === "undefined") {
+  window.PointerEvent = class PointerEvent extends MouseEvent {
+    constructor(type, init = {}) {
+      super(type, init);
+      this.pointerId = init.pointerId ?? 1;
+      this.pointerType = init.pointerType ?? "mouse";
+    }
+  };
+}
 
 const BOOKING = {
   id: 9,
@@ -57,6 +80,9 @@ function bookingWith(id, status, hour, pet) {
 }
 
 const mutateMock = vi.fn();
+const saveMock = vi.fn();
+const deleteMock = vi.fn();
+const rescheduleMock = vi.fn();
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -65,6 +91,12 @@ beforeEach(() => {
   useProvider.mockReturnValue({
     data: { provider: { time_zone: "America/Argentina/Buenos_Aires" } },
   });
+  useProviderCalendarEntries.mockReturnValue({ data: { entries: [], available: true } });
+  useSaveCalendarEntry.mockReturnValue({ mutate: saveMock, isPending: false });
+  useDeleteCalendarEntry.mockReturnValue({ mutate: deleteMock, isPending: false });
+  useRescheduleBooking.mockReturnValue({ mutate: rescheduleMock, isPending: false });
+  useCalendarClients.mockReturnValue({ data: [] });
+  useProviderServices.mockReturnValue({ data: [] });
 });
 
 describe("ProviderCalendar", () => {
@@ -307,5 +339,197 @@ describe("ProviderCalendar", () => {
     // 15:00Z in America/Argentina/Buenos_Aires (−03) is 12:00.
     expect(within(dialog).getByText("16 Jun 2026 · 12:00")).toBeTruthy();
     expect(within(dialog).getByText("#42")).toBeTruthy();
+  });
+
+  // ── editing: quick-add, hand-added entries, drag to move ────────────────────
+  const noBookings = () =>
+    useProviderBookingsCalendar.mockReturnValue({ data: [], isLoading: false, isError: false });
+  const withBooking = (overrides = {}) =>
+    useProviderBookingsCalendar.mockReturnValue({
+      data: [
+        {
+          ...BOOKING,
+          booking_status: "confirmed",
+          start_at: "2026-06-16T15:00:00.000Z", // 12:00 in Buenos Aires
+          end_at: "2026-06-16T15:30:00.000Z",
+          ...overrides,
+        },
+      ],
+      isLoading: false,
+      isError: false,
+    });
+
+  it("a click on an empty time opens quick-add at that time and saves an appointment", () => {
+    noBookings();
+    render(<ProviderCalendar providerId={100} initialAnchor={ANCHOR} />);
+    // Tue 16 (column 1), at the top of the grid = 07:00 provider time.
+    fireEvent.click(screen.getAllByTestId("calendar-day")[1], { clientY: 0 });
+    const dialog = within(screen.getByRole("dialog", { name: "Add to the calendar" }));
+    expect(dialog.getByDisplayValue("2026-06-16")).toBeTruthy();
+    expect(dialog.getByDisplayValue("07:00")).toBeTruthy();
+    expect(dialog.getByDisplayValue("07:30")).toBeTruthy();
+
+    fireEvent.change(dialog.getByPlaceholderText("Name, or search past clients"), {
+      target: { value: "Ana Pérez" },
+    });
+    fireEvent.change(dialog.getByLabelText("Email"), { target: { value: "ana@example.com" } });
+    fireEvent.change(dialog.getByPlaceholderText("Pet's name"), { target: { value: "Toby" } });
+    expect(dialog.getByLabelText("Email Ana Pérez the appointment details")).toBeChecked();
+    fireEvent.click(dialog.getByRole("button", { name: "Save" }));
+
+    expect(saveMock).toHaveBeenCalledTimes(1);
+    expect(saveMock.mock.calls[0][0]).toMatchObject({
+      kind: "appointment",
+      starts_at: "2026-06-16T10:00:00.000Z",
+      ends_at: "2026-06-16T10:30:00.000Z",
+      client_name: "Ana Pérez",
+      client_email: "ana@example.com",
+      pet_name: "Toby",
+      notify_client: true,
+      lang: "en",
+    });
+  });
+
+  it("can block time instead", () => {
+    noBookings();
+    render(<ProviderCalendar providerId={100} initialAnchor={ANCHOR} />);
+    fireEvent.click(screen.getAllByTestId("calendar-day")[2], { clientY: 0 });
+    const dialog = within(screen.getByRole("dialog", { name: "Add to the calendar" }));
+    fireEvent.click(dialog.getByRole("tab", { name: "Block time" }));
+    fireEvent.change(dialog.getByPlaceholderText("Lunch, surgery, day off…"), {
+      target: { value: "Surgery" },
+    });
+    fireEvent.click(dialog.getByLabelText("All day"));
+    fireEvent.click(dialog.getByRole("button", { name: "Save" }));
+    expect(saveMock.mock.calls[0][0]).toMatchObject({
+      kind: "block",
+      title: "Surgery",
+      starts_at: "2026-06-17T03:00:00.000Z",
+      ends_at: "2026-06-18T03:00:00.000Z",
+    });
+    expect(saveMock.mock.calls[0][0]).not.toHaveProperty("client_name");
+  });
+
+  it("does not open quick-add before the calendar can store entries", async () => {
+    const { toast } = await import("sonner");
+    noBookings();
+    useProviderCalendarEntries.mockReturnValue({ data: { entries: [], available: false } });
+    render(<ProviderCalendar providerId={100} initialAnchor={ANCHOR} />);
+    fireEvent.click(screen.getAllByTestId("calendar-day")[1], { clientY: 0 });
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(toast.error).toHaveBeenCalledWith("Adding to the calendar isn't switched on yet.");
+  });
+
+  it("shows hand-added appointments and blocks, and deletes one after a second tap", () => {
+    noBookings();
+    useProviderCalendarEntries.mockReturnValue({
+      data: {
+        available: true,
+        entries: [
+          {
+            id: 5,
+            kind: "appointment",
+            starts_at: "2026-06-16T13:00:00.000Z",
+            ends_at: "2026-06-16T14:00:00.000Z",
+            client_name: "Ana Pérez",
+            client_email: "ana@example.com",
+            pet_name: "Toby",
+            pet_species: "dog",
+          },
+          {
+            id: 6,
+            kind: "block",
+            starts_at: "2026-06-17T15:00:00.000Z",
+            ends_at: "2026-06-17T16:00:00.000Z",
+            title: "Lunch",
+          },
+        ],
+      },
+    });
+    render(<ProviderCalendar providerId={100} initialAnchor={ANCHOR} />);
+    expect(within(screen.getByTestId("calendar-block")).getByText("Lunch")).toBeTruthy();
+    const entry = screen.getByTestId("calendar-entry");
+    expect(within(entry).getByText("10:00–11:00")).toBeTruthy();
+
+    fireEvent.click(entry);
+    const dialog = within(screen.getByRole("dialog", { name: "Calendar entry" }));
+    expect(dialog.getByText("ana@example.com")).toBeTruthy();
+    expect(dialog.getByText("Toby · Dog")).toBeTruthy();
+    fireEvent.click(dialog.getByRole("button", { name: "Delete" }));
+    expect(deleteMock).not.toHaveBeenCalled();
+    fireEvent.click(dialog.getByRole("button", { name: "Tap again to delete" }));
+    expect(deleteMock.mock.calls[0][0]).toEqual({ id: 5 });
+  });
+
+  it("drag a booking down an hour with the mouse → confirm → reschedule", () => {
+    withBooking();
+    render(<ProviderCalendar providerId={100} initialAnchor={ANCHOR} />);
+    const chip = screen.getByTestId("calendar-booking");
+    fireEvent.pointerDown(chip, { pointerId: 1, pointerType: "mouse", button: 0, clientX: 10, clientY: 100 });
+    fireEvent.pointerMove(window, { pointerId: 1, pointerType: "mouse", clientX: 10, clientY: 130 });
+    expect(screen.getByTestId("calendar-ghost")).toBeTruthy();
+    fireEvent.pointerMove(window, { pointerId: 1, pointerType: "mouse", clientX: 10, clientY: 154 });
+    fireEvent.pointerUp(window, { pointerId: 1, pointerType: "mouse", clientX: 10, clientY: 154 });
+
+    const dialog = within(screen.getByRole("dialog", { name: "Confirm the new time" }));
+    expect(dialog.getByText(/12:00–12:30/)).toBeTruthy();
+    expect(dialog.getByText(/13:00–13:30/)).toBeTruthy();
+    expect(dialog.getByText("Jane Doe gets a notification in PawPi.")).toBeTruthy();
+    fireEvent.click(dialog.getByRole("button", { name: "Move" }));
+    expect(rescheduleMock.mock.calls[0][0]).toEqual({
+      appointmentId: 9,
+      start_at: "2026-06-16T16:00:00.000Z",
+      end_at: "2026-06-16T16:30:00.000Z",
+    });
+  });
+
+  it("resizing from the bottom edge changes only the end", () => {
+    withBooking();
+    render(<ProviderCalendar providerId={100} initialAnchor={ANCHOR} />);
+    const handle = screen.getByTestId("calendar-booking").querySelector(".cursor-ns-resize");
+    fireEvent.pointerDown(handle, { pointerId: 2, pointerType: "mouse", button: 0, clientX: 10, clientY: 100 });
+    fireEvent.pointerMove(window, { pointerId: 2, pointerType: "mouse", clientX: 10, clientY: 127 });
+    fireEvent.pointerUp(window, { pointerId: 2, pointerType: "mouse", clientX: 10, clientY: 127 });
+    fireEvent.click(screen.getByRole("button", { name: "Move" }));
+    expect(rescheduleMock.mock.calls[0][0]).toMatchObject({
+      start_at: "2026-06-16T15:00:00.000Z",
+      end_at: "2026-06-16T16:00:00.000Z",
+    });
+  });
+
+  it("on touch, a quick swipe scrolls; press-and-hold then move drags", () => {
+    vi.useFakeTimers();
+    try {
+      withBooking();
+      render(<ProviderCalendar providerId={100} initialAnchor={ANCHOR} />);
+      const chip = screen.getByTestId("calendar-booking");
+      // Swipe right away: no drag.
+      fireEvent.pointerDown(chip, { pointerId: 3, pointerType: "touch", clientX: 10, clientY: 100 });
+      fireEvent.pointerMove(window, { pointerId: 3, pointerType: "touch", clientX: 10, clientY: 160 });
+      act(() => vi.advanceTimersByTime(500));
+      fireEvent.pointerUp(window, { pointerId: 3, pointerType: "touch", clientX: 10, clientY: 160 });
+      expect(screen.queryByTestId("calendar-ghost")).toBeNull();
+      expect(screen.queryByRole("dialog", { name: "Confirm the new time" })).toBeNull();
+
+      // Hold, then move.
+      fireEvent.pointerDown(chip, { pointerId: 4, pointerType: "touch", clientX: 10, clientY: 100 });
+      act(() => vi.advanceTimersByTime(400));
+      fireEvent.pointerMove(window, { pointerId: 4, pointerType: "touch", clientX: 10, clientY: 127 });
+      fireEvent.pointerUp(window, { pointerId: 4, pointerType: "touch", clientX: 10, clientY: 127 });
+      expect(screen.getByRole("dialog", { name: "Confirm the new time" })).toBeTruthy();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("a completed booking can't be dragged", () => {
+    withBooking({ booking_status: "completed" });
+    render(<ProviderCalendar providerId={100} initialAnchor={ANCHOR} />);
+    const chip = screen.getByTestId("calendar-booking");
+    fireEvent.pointerDown(chip, { pointerId: 5, pointerType: "mouse", button: 0, clientX: 10, clientY: 100 });
+    fireEvent.pointerMove(window, { pointerId: 5, pointerType: "mouse", clientX: 10, clientY: 200 });
+    fireEvent.pointerUp(window, { pointerId: 5, pointerType: "mouse", clientX: 10, clientY: 200 });
+    expect(screen.queryByTestId("calendar-ghost")).toBeNull();
+    expect(screen.queryByRole("dialog", { name: "Confirm the new time" })).toBeNull();
   });
 });

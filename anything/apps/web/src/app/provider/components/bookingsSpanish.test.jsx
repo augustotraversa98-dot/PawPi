@@ -33,6 +33,12 @@ vi.mock("../hooks/useProviders", () =>
       "useProviderSales",
       "usePaymentAccounts",
       "useDisconnectMercadoPago",
+      "useProviderCalendarEntries",
+      "useSaveCalendarEntry",
+      "useDeleteCalendarEntry",
+      "useRescheduleBooking",
+      "useCalendarClients",
+      "useProviderServices",
     ].map((name) => [name, (...args) => hooks[name](...args)]),
   ),
 );
@@ -98,6 +104,12 @@ beforeEach(() => {
   hooks.useProviderStaff = query([]);
   hooks.useEndTelehealthConsult = () => mutation();
   hooks.useBookingAction = () => mutation();
+  hooks.useProviderCalendarEntries = query({ entries: [], available: true });
+  hooks.useSaveCalendarEntry = () => mutation();
+  hooks.useDeleteCalendarEntry = () => mutation();
+  hooks.useRescheduleBooking = () => mutation();
+  hooks.useCalendarClients = query([]);
+  hooks.useProviderServices = query([]);
 });
 afterEach(() => vi.restoreAllMocks());
 
@@ -210,6 +222,27 @@ describe("calendar in Spanish", () => {
     }
     fireEvent.click(dialog.getByRole("button", { name: "Confirmar" }));
     expect(toast.success).toHaveBeenCalledWith("Reserva confirmada");
+  });
+
+  it("adds an appointment from a tap on the grid, in Spanish", () => {
+    const save = mutation({ data: { entry: { id: 1 } } });
+    hooks.useSaveCalendarEntry = () => save;
+    hooks.useProviderBookingsCalendar = query([]);
+    inRouter(<ProviderCalendar providerId={1} initialAnchor={new Date(2026, 5, 16)} />);
+    say(/Arrastrá para mover/);
+    fireEvent.click(screen.getAllByTestId("calendar-day")[1], { clientY: 0 });
+    const dialog = within(screen.getByRole("dialog", { name: "Agregar al calendario" }));
+    expect(dialog.getByRole("tab", { name: "Turno" })).toBeInTheDocument();
+    expect(dialog.getByRole("tab", { name: "Bloquear horario" })).toBeInTheDocument();
+    fireEvent.click(dialog.getByRole("button", { name: "Guardar" }));
+    expect(dialog.getByRole("alert")).toHaveTextContent("Agregá el nombre del cliente o de la mascota.");
+    fireEvent.change(dialog.getByPlaceholderText("Nombre de la mascota"), { target: { value: "Rex" } });
+    fireEvent.click(dialog.getByRole("button", { name: "Guardar" }));
+    expect(save.mutate).toHaveBeenCalledWith(
+      expect.objectContaining({ kind: "appointment", pet_name: "Rex", lang: "es" }),
+      expect.anything(),
+    );
+    expect(toast.success).toHaveBeenCalledWith("Agregado al calendario");
   });
 
   it("says an empty day is empty", () => {

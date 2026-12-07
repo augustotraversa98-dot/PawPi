@@ -371,6 +371,99 @@ export function useBookingAction(providerId) {
   });
 }
 
+// --- business calendar: hand-added entries + moving bookings (0173) -----------
+
+export const calendarEntriesPrefixKey = (providerId) => [
+  "provider-calendar-entries",
+  String(providerId ?? ""),
+];
+export const calendarEntriesKey = (providerId, from, to) => [
+  ...calendarEntriesPrefixKey(providerId),
+  from ?? "",
+  to ?? "",
+];
+export const calendarEntriesUrl = (providerId, from, to) =>
+  `/api/providers/${providerId}/calendar-entries?from=${encodeURIComponent(
+    from,
+  )}&to=${encodeURIComponent(to)}`;
+export const calendarClientsUrl = (providerId, q) =>
+  `/api/providers/${providerId}/calendar-entries?view=clients&q=${encodeURIComponent(q ?? "")}`;
+
+// The appointments and blocks the business added by hand in [from, to). `available` is false until
+// migration 0173 is applied (the grid then just shows PawPi bookings, without quick-add).
+export function useProviderCalendarEntries(providerId, from, to) {
+  return useQuery({
+    queryKey: calendarEntriesKey(providerId, from, to),
+    queryFn: async () => {
+      const data = await getJson(calendarEntriesUrl(providerId, from, to));
+      return { entries: data.entries ?? [], available: data.available !== false };
+    },
+    enabled: providerId != null && providerId !== "" && Boolean(from) && Boolean(to),
+  });
+}
+
+// Past clients/pets matching `q`, to pre-fill a new appointment.
+export function useCalendarClients(providerId, q) {
+  const query = (q ?? "").trim();
+  return useQuery({
+    queryKey: [...calendarEntriesPrefixKey(providerId), "clients", query],
+    queryFn: async () => {
+      const data = await getJson(calendarClientsUrl(providerId, query));
+      return data.clients ?? [];
+    },
+    enabled: providerId != null && providerId !== "" && query.length >= 2,
+    staleTime: 30_000,
+  });
+}
+
+function invalidateCalendar(queryClient, providerId) {
+  queryClient.invalidateQueries({ queryKey: calendarEntriesPrefixKey(providerId) });
+  queryClient.invalidateQueries({ queryKey: ["provider-bookings-calendar", String(providerId ?? "")] });
+  queryClient.invalidateQueries({ queryKey: bookingsPrefixKey(providerId) });
+}
+
+// Add (POST), change or move (PATCH with id) and remove (DELETE with id) a hand-added entry.
+export function useSaveCalendarEntry(providerId) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ id, ...body }) =>
+      getJson(
+        id
+          ? `/api/providers/${providerId}/calendar-entries/${id}`
+          : `/api/providers/${providerId}/calendar-entries`,
+        {
+          method: id ? "PATCH" : "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(body),
+        },
+      ),
+    onSettled: () => invalidateCalendar(queryClient, providerId),
+  });
+}
+
+export function useDeleteCalendarEntry(providerId) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ id }) =>
+      getJson(`/api/providers/${providerId}/calendar-entries/${id}`, { method: "DELETE" }),
+    onSettled: () => invalidateCalendar(queryClient, providerId),
+  });
+}
+
+// Move a PawPi booking (drag on the grid). The owner is notified by the server.
+export function useRescheduleBooking(providerId) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ appointmentId, start_at, end_at }) =>
+      getJson(`/api/providers/${providerId}/bookings/${appointmentId}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "reschedule", start_at, end_at }),
+      }),
+    onSettled: () => invalidateCalendar(queryClient, providerId),
+  });
+}
+
 // End a telehealth consult (ticket: telehealth "End consult" gap). The vet's deliberate
 // action — PATCHes the EXISTING telehealth session lifecycle endpoint with action='end',
 // which the bookings inbox SELECT already surfaced as telehealth_session_id per row
