@@ -3,22 +3,23 @@
 _Written 2026-12-07. Owner: Tats. This is the source of truth for every agent loop that changes PawPi without a person in the
 middle (the Grafana autofix workflow, the 6-hourly health sweep, the nightly enhancement run). Agents: read this before acting._
 
-## 1. The goal: enhancements first, fixes only when users are hurt
+## 1. The goal: the machine maintains PawPi, people only decide new features
 
-**Owner's rule (Tats, 2026-12-07): the agents' job is to enhance PawPi. Fixes are kept to the minimum.** Concretely:
+**Owner's rules (Tats, 2026-12-07):**
 
-- **Agent time goes to enhancements**: faster screens and endpoints, better security posture, smoother design, more complete
-  translations, fewer bottlenecks. Each enhancement is a small PR that makes the app better, not a reaction to a ticket.
-- **A fix is made only when users are hurt right now**: a P1 alert, `main` red, a failed or crashed deploy, or a real error spike
-  in the digest. Everything else that looks "wrong" (a warning, a minor advisor note, a flaky-looking log line) is **not** turned
-  into a fix PR or a `needs-human` issue. It is noted once in the weekly report, and a later enhancement lane may pick it up.
-- **Fewer fixes over time is the measure of success.** Enhancement lanes favour changes that prevent bugs (tests around fragile
-  flows, stricter validation, clearer empty and error states), so the fix loops have less to do each month.
-- A person is needed only for decisions that cannot be undone or that change the product: database migrations, secrets, money,
-  App Store builds, and anything the safety gate refuses.
+- **PawPi has no engineer.** The stack must be run by a marketing person. Nobody reads stack traces, reviews diffs or applies SQL.
+- **Bugs, crashes, bottlenecks (current and potential), security gaps and regressions are always prevented, fixed and deployed
+  automatically.** No agent asks Tats to approve, review or "look at" a fix. Fixes are not "prompted": they just happen, and Tats
+  sees a plain-language summary.
+- **Only new features are decided by a person.** Agents may propose a feature idea in the weekly report, but they never build one
+  on their own.
+- **Prevention beats repair.** The nightly enhancement lanes (section 3.1) look for problems before users hit them: slow queries
+  before they time out, fragile flows before they break, dependency risks before they are exploited.
 
-Every change is either small, tested and reversible (the machine merges it), or it lands as a ready-to-approve item for Tats
-(one tap).
+What still needs Tats, and only as one tap with a plain-language explanation: a database migration (it changes live data and
+cannot be undone by a revert), anything that costs money or needs a new account or secret, and App Store / Play submissions.
+Everything else that the machine cannot do safely by itself is a **gap in the machine**, and the fix is to improve the loop or
+its tests, not to hand the problem to Tats.
 
 ## 2. What already runs today
 
@@ -57,7 +58,7 @@ Synthetic checks        ─┘                            ─┘                
 | # | Loop | Cadence | Scope | Status |
 |---|---|---|---|---|
 | L1 | Incident autofix | On P1 alert | One alert, one minimal fix (users are hurt) | **Live** |
-| L2 | Health sweep | Every 6 h | **Only user-hurting breakage**: main red, failed deploy, P1-level error spike. Minor findings go to the weekly report, not to fix PRs or issues | **Live**; narrowed on 2026-12-07 |
+| L2 | Health sweep | Every 6 h | Finds and fixes bugs, crashes, errors, slow endpoints and bottlenecks (current and emerging) and merges the fixes itself; never asks Tats | **Live** |
 | L3 | **Nightly enhancement run** | Weeknights, one lane per day | Enhancements only, at most 1 PR per night | **Live** from 2026-12-08, all lanes (Tats chose this), Mon to Fri at 02:34 Buenos Aires time |
 | L4 | Weekly report | Mondays | What merged, what was reverted, open `needs-human`, trend of the digest numbers | Proposed, folded into L3's Monday run |
 
@@ -76,9 +77,10 @@ Synthetic checks        ─┘                            ─┘                
 
 | Tier | Examples | Who merges |
 |---|---|---|
-| **A: auto** | Small enhancements and user-hurting fixes, with tests, inside the autofix gate's limits or (for the sweep and L3) ≤ 300 lines, no migration, no secret, no workflow change; translations; brand polish | The loop, once the 3 required checks are green; then verify the deploy, revert on failure |
-| **B: one tap** | Migrations (via the approval-gated workflow, section 5), dependency **major** bumps, anything touching auth, payments, RLS, `scripts/autofix/`, `.github/workflows/` | Opened ready; Tats approves (GitHub app) |
-| **C: never by an agent** | Secrets and env vars, paid plans, deleting data, App Store/Play submissions, branch-protection changes, force pushes | Tats only, from a ready-to-paste instruction |
+| **A: auto (the default)** | Every fix and enhancement: bugs, crashes, performance, bottlenecks, security hardening, dependency patch/minor bumps, translations, design polish, test and alert improvements. Changes to auth, payments or RLS code too, when the full CI suite (including the real-Postgres integration tests) is green | The loop, once the 3 required checks are green; then verify the deploy, revert automatically on failure |
+| **B: one tap for Tats** | Database migrations (approval-gated workflow, section 5), anything that costs money or needs a new account or secret, App Store / Play submissions, dependency **major** bumps | Agent prepares everything and explains it in one plain sentence; Tats taps Approve |
+| **C: Tats decides** | New features (what to build next) | Tats asks for it; agents build it |
+| **Never by an agent** | Deleting user data, force pushes, disabling tests, weakening the safety gates in `scripts/autofix/` or `.github/workflows/` | Nobody: these are not done |
 
 Limits for every loop (L1 enforces these in code today; L2 and L3 adopt them when L3 starts): at most 3 auto-merges per 24 h per loop, none for 24 h after a revert (as the autofix gate already does),
 no merges Friday 18:00 to Monday 08:00 except L1, and the kill switch `AUTOFIX_ENABLED=false` stops L1 while pausing the scheduled
