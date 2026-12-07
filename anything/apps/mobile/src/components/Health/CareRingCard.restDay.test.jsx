@@ -1,4 +1,4 @@
-// Rest day asks before turning ON (it used to be a silent one-tap link); turning it OFF does not ask. EN + ES.
+// The day card's rest-day controls. EN + ES.
 import React from "react";
 import { render, fireEvent } from "@testing-library/react-native";
 import { Alert } from "react-native";
@@ -53,31 +53,18 @@ beforeEach(() => {
 });
 afterEach(() => jest.restoreAllMocks());
 
-const buttons = () => alertSpy.mock.calls[0][2];
-
-test("tapping the link only asks; nothing is saved yet", () => {
-  const screen = render(<CareRingCard petId={7} petName="Mango" />);
-  fireEvent.press(screen.getByText("Taking a rest day?"));
+// TestFlight 1.0.7: the card no longer offers "Taking a rest day?" — "Pause for a while" covers it. A rest day that is
+// already on can still be ended, with no confirmation.
+test("no rest-day link is offered (EN + ES)", () => {
+  for (const locale of ["en", "es"]) {
+    mockLocale = locale;
+    const screen = render(<CareRingCard petId={7} petName="Mango" />);
+    expect(screen.queryByText("Taking a rest day?")).toBeNull();
+    expect(screen.queryByText("¿Te tomás un día de descanso?")).toBeNull();
+    expect(screen.getByText(locale === "es" ? "Pausar por un tiempo" : "Pause for a while")).toBeTruthy();
+    screen.unmount();
+  }
   expect(mockSetRest).not.toHaveBeenCalled();
-  const [title, body] = alertSpy.mock.calls[0];
-  expect(title).toBe("Rest day for Mango?");
-  expect(body).toContain("streak stays safe");
-  expect(buttons().map((b) => b.text)).toEqual(["Not today", "Yes, rest day"]);
-});
-
-test("cancelling saves nothing", () => {
-  const screen = render(<CareRingCard petId={7} petName="Mango" />);
-  fireEvent.press(screen.getByText("Taking a rest day?"));
-  expect(buttons()[0].style).toBe("cancel");
-  buttons()[0].onPress?.();
-  expect(mockSetRest).not.toHaveBeenCalled();
-});
-
-test("confirming turns the rest day on", () => {
-  const screen = render(<CareRingCard petId={7} petName="Mango" />);
-  fireEvent.press(screen.getByText("Taking a rest day?"));
-  buttons()[1].onPress();
-  expect(mockSetRest).toHaveBeenCalledWith(true);
 });
 
 test("turning it off needs no confirmation", () => {
@@ -88,18 +75,10 @@ test("turning it off needs no confirmation", () => {
   expect(mockSetRest).toHaveBeenCalledWith(false);
 });
 
-test("without a dog name the title is generic", () => {
-  const screen = render(<CareRingCard petId={7} />);
-  fireEvent.press(screen.getByText("Taking a rest day?"));
-  expect(alertSpy.mock.calls[0][0]).toBe("Take a rest day?");
-});
-
-test("Spanish (voseo)", () => {
+test("Spanish: ending a rest day", () => {
   mockLocale = "es";
+  mockRing = { ...base, rest_day: true };
   const screen = render(<CareRingCard petId={7} petName="Mango" />);
-  fireEvent.press(screen.getByText("¿Te tomás un día de descanso?"));
-  const [title, body] = alertSpy.mock.calls[0];
-  expect(title).toBe("¿Día de descanso para Mango?");
-  expect(body).toContain("Podés deshacerlo");
-  expect(buttons().map((b) => b.text)).toEqual(["Hoy no", "Sí, a descansar"]);
+  fireEvent.press(screen.getByText("No es un día de descanso"));
+  expect(mockSetRest).toHaveBeenCalledWith(false);
 });

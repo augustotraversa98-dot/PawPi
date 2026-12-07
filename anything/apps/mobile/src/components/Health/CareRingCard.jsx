@@ -5,7 +5,7 @@
 // pause-until date). A rest/paused day keeps the ring and streak intact — the copy stays gentle.
 
 import React, { useEffect, useState } from "react";
-import { Alert, View, Text, Pressable, StyleSheet } from "react-native";
+import { View, Text, Pressable, StyleSheet } from "react-native";
 import { useTranslation } from "react-i18next";
 import { maybeScheduleStreakSave } from "@/utils/engagementNotifications";
 import { useDeleteGeneralCheck } from "@/hooks/useHealthReinforcement";
@@ -78,24 +78,9 @@ export function CareRingCard({ petId, petName, onPressSegment }) {
   // Walk / Care pills there was a silent no-op — they now open their quick log in place.
   // A completed segment behaves the same way (log another walk / another quick check), so
   // a tap is never swallowed. Moment lives on the feed tab, so it still navigates there.
-  // Turning a rest day ON asks first (it was a one-tap link, easy to hit by accident and quiet about it). Turning it
-  // off is a plain tap.
-  const toggleRestDay = () => {
-    if (s.rest_day) {
-      setRest.mutate(false);
-      return;
-    }
-    Alert.alert(
-      name
-        ? t("health.careRing.restConfirmTitle", { name })
-        : t("health.careRing.restConfirmTitleGeneric"),
-      t("health.careRing.restConfirmBody"),
-      [
-        { text: t("health.careRing.restConfirmNo"), style: "cancel" },
-        { text: t("health.careRing.restConfirmYes"), onPress: () => setRest.mutate(true) },
-      ],
-    );
-  };
+  // The day card offers only "Pause for a while" (TestFlight 1.0.7: the separate "Taking a rest day?" link said the
+  // same thing twice). A rest day that is already on can still be ended here.
+  const endRestDay = () => setRest.mutate(false);
 
   const handleSegment = (seg) => {
     if (seg === "walk") setWalkOpen(true);
@@ -239,21 +224,23 @@ export function CareRingCard({ petId, petName, onPressSegment }) {
           </Pressable>
         ) : (
           <>
-            <Pressable
-              style={styles.restItem}
-              onPress={toggleRestDay}
-              accessibilityRole="switch"
-              accessibilityState={{ checked: s.rest_day }}
-            >
-              <Text style={styles.restLink}>
-                {s.rest_day ? t("health.careRing.endRest") : t("health.careRing.restToday")}
-              </Text>
-            </Pressable>
+            {s.rest_day ? (
+              <Pressable
+                style={styles.restItem}
+                onPress={endRestDay}
+                accessibilityRole="switch"
+                accessibilityState={{ checked: true }}
+              >
+                <Text style={styles.restLink}>{t("health.careRing.endRest")}</Text>
+              </Pressable>
+            ) : null}
             {/* The "·" travels with the second link, so a wrapped row never ends on a dangling dot. */}
             <View style={styles.restItem}>
-              <Text style={styles.dot} accessibilityElementsHidden importantForAccessibility="no">
-                ·
-              </Text>
+              {s.rest_day ? (
+                <Text style={styles.dot} accessibilityElementsHidden importantForAccessibility="no">
+                  ·
+                </Text>
+              ) : null}
               <Pressable
                 style={styles.restItem}
                 onPress={() => setShowPause((v) => !v)}

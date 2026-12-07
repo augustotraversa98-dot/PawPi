@@ -61,6 +61,8 @@ export default function DateField({
   // otherwise the field manages its own inline calendar.
   open,
   onToggle,
+  // Greyed out and not tappable (e.g. "End date" on a one-time medication: a single dose has no end).
+  disabled = false,
 }) {
   const { t } = useTranslation();
   const [internalOpen, setInternalOpen] = useState(false);
@@ -115,9 +117,10 @@ export default function DateField({
       <Pressable
         testID={testID}
         onPress={() => setOpen(!isOpen)}
+        disabled={disabled}
         accessibilityRole="button"
         accessibilityLabel={display || placeholder || t("leftoverUi.selectDate")}
-        accessibilityState={{ expanded: !!isOpen }}
+        accessibilityState={{ expanded: !!isOpen && !disabled, disabled }}
         style={[
           {
             backgroundColor: C.card,
@@ -130,6 +133,7 @@ export default function DateField({
             justifyContent: "space-between",
           },
           fieldStyle,
+          disabled ? { opacity: 0.45 } : null,
         ]}
       >
         <Text
@@ -148,7 +152,7 @@ export default function DateField({
         </Text>
         <Calendar size={16} color={C.mutedBrown} />
       </Pressable>
-      {isOpen && (
+      {isOpen && !disabled && (
         <DateTimePicker
           testID={testID ? `${testID}-picker` : undefined}
           value={pickerValue}
