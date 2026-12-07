@@ -424,8 +424,9 @@ export default function WellnessCheckRoutineModal({
     };
 
     if (editingRoutine?.id) routine.id = editingRoutine.id;
+    // The routines screen closes this sheet once the routine is stored. A failed save leaves it open with
+    // everything as typed (closing first threw the person's input away behind the error message).
     onSave(routine);
-    onClose();
   };
 
   const getItemLabel = (item) => {
