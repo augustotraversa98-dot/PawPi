@@ -84,6 +84,9 @@ describe("renderSiteHtml", () => {
     expect(html).toContain("Av. Siempreviva 742, CABA");
     expect(html).toContain("https://wa.me/5491112345678");
     expect(html).toContain(`<link rel="canonical" href="${URL_}">`);
+    expect(html).toContain(`<link rel="alternate" hreflang="x-default" href="${URL_}">`);
+    expect(html).toContain(`<meta property="og:url" content="${URL_}">`);
+    expect(html).toContain('<meta property="og:locale" content="es_AR">');
     expect(html).toContain('<script type="application/ld+json">');
     expect(html).not.toContain("noindex");
     // No client JavaScript besides the JSON-LD data block.
@@ -95,6 +98,8 @@ describe("renderSiteHtml", () => {
     expect(html).toContain('<html lang="en">');
     expect(html).toContain("Veterinary clinic");
     expect(html).toContain(`<link rel="canonical" href="${URL_}?lang=en">`);
+    expect(html).toContain(`<meta property="og:url" content="${URL_}?lang=en">`);
+    expect(html).toContain('<meta property="og:locale" content="en_US">');
   });
 
   it("escapes business text and drops unsafe links", () => {

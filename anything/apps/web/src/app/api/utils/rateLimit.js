@@ -119,6 +119,10 @@ export const RATE_LIMITS = {
   // Voice transcription through ElevenLabs (dormant: also needs ELEVENLABS_API_KEY). Paid per minute of audio.
   smart_entry_transcribe: { limit: 10, windowSeconds: 600 },
   smart_entry_transcribe_daily: { limit: 40, windowSeconds: 86400 },
+  // PawPi Sites AI editor: each request is a paid model call, per account. An owner editing their site by chat stays
+  // far below these; the daily bucket caps the cost of one account.
+  site_assistant: { limit: 20, windowSeconds: 600 },
+  site_assistant_daily: { limit: 60, windowSeconds: 86400 },
 };
 
 const RATE_LIMITED_CODE = 'rate_limited';
