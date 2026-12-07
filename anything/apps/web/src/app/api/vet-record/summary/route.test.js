@@ -80,5 +80,12 @@ describe("GET /api/vet-record/summary — vaccines count from pet_vaccinations",
       queryText(c).includes("care_type = 'vaccine'"),
     );
     expect(anyVaccineLogCount).toBe(false);
+
+    // Medications: the active list the tab shows (pet_medications), not doses logged in the last 30 days.
+    expect(body.medicationsCount).toBe(3);
+    const medQuery = sql.mock.calls.find((c) => queryText(c).includes("FROM pet_medications"));
+    expect(medQuery).toBeTruthy();
+    expect(queryText(medQuery)).toContain("status = 'active'");
+    expect(sql.mock.calls.some((c) => queryText(c).includes("care_type = 'medication'"))).toBe(false);
   });
 });

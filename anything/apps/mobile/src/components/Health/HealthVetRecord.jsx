@@ -44,10 +44,14 @@ import {
   X,
   ClipboardList,
   Trash2,
+  Pencil,
+  History,
 } from "lucide-react-native";
 import { AddDocumentModal } from "./VetRecord/AddDocumentModal";
 import { AddVetNoteModal } from "./VetRecord/AddVetNoteModal";
 import { AddVetRecordModal } from "./VetRecord/AddVetRecordModal";
+import { RecordChangesModal } from "./VetRecord/RecordChangesModal";
+import { usePetMedications } from "@/hooks/usePetMedications";
 import MedicationModal from "./Medication/MedicationModal";
 import VetAppointmentDetailModal from "./VetAppointmentDetailModal";
 import VetAppointmentRoutineModal from "./Reminders/VetAppointmentRoutineModal";
@@ -114,6 +118,8 @@ export default function HealthVetRecord() {
   // Deleting a vet-record entry is the owner's (the server filters on the owner); a family member can add and edit but not delete.
   const { can } = usePetPermissions();
   const canDeleteRecords = can("deleteVetRecord");
+  // Owner and family correct an entry in place (PATCH); an entry a vet added stays the vet's (the server answers 409).
+  const canEditRecords = can("editVetRecord");
   const canEditAppointments = can("editAppointments");
   // "No upcoming appointment" offers the same form as Routines → Vet visit (QA night N-08: the card was a dead end).
   const [showScheduleVisit, setShowScheduleVisit] = useState(false);
@@ -142,6 +148,8 @@ export default function HealthVetRecord() {
         "vet-record-notes",
         "vet-appointments",
         "pet-vaccinations",
+        "pet-medications",
+        "vet-record-changes",
       ].map((key) =>
         queryClient.invalidateQueries({ queryKey: [key, currentPet.id] }),
       ),
@@ -152,7 +160,8 @@ export default function HealthVetRecord() {
   const [expandedSections, setExpandedSections] = useState({
     profile: false,
     nextVisit: true,
-    history: false,
+    // The history is what the owner comes here for: open from the start (it was one more tap every time).
+    history: true,
   });
 
   // Active sub-tab of the Medical history group. `null` = auto (first non-empty);
@@ -172,6 +181,9 @@ export default function HealthVetRecord() {
   // vetRecordModalType drives the shared AddVetRecordModal (allergy/condition/surgery/lab);
   // medicationModalTab drives the reused MedicationModal ("medications"|"vaccines").
   const [vetRecordModalType, setVetRecordModalType] = useState(null);
+  // An entry being corrected in place: { type: "allergy"|"condition"|"surgery"|"lab", record }.
+  const [editingRecord, setEditingRecord] = useState(null);
+  const [showChanges, setShowChanges] = useState(false);
   const [medicationModalTab, setMedicationModalTab] = useState(null);
 
   // Localized "Added by {name} · {role} · {date}" line for a record row (VR-B, 0120). A row a vet added, through
@@ -190,6 +202,16 @@ export default function HealthVetRecord() {
         ? t("health.vetRecord.addedBy", { name, role, date })
         : t("health.vetRecord.addedByNoDate", { name, role });
     }
+    // Who corrected it last, when someone did (0176: written by the database, never by the app). A vet's own correction
+    // of their note already reads "edited" in the line above.
+    const edited =
+      row.updated_by_user_id != null && !row.vet_edited_at
+        ? t("health.vetRecord.editedBy", {
+            name:
+              memberDisplayName(t, row.updated_by_name) || t("health.vetRecord.changes.aFamilyMember"),
+            date: row.updated_at ? addedOn(row.updated_at) : "",
+          }).replace(/\s*·\s*$/, "")
+        : null;
     return (
       <Text
         style={{
@@ -200,6 +222,7 @@ export default function HealthVetRecord() {
         }}
       >
         {line}
+        {edited ? `\n${edited}` : ""}
       </Text>
     );
   };
@@ -434,9 +457,15 @@ export default function HealthVetRecord() {
   });
   const vetNotesData = vetNotesQ.data;
 
+  // Medications tab (pet_medications). Same query as Track → Medications, so a change there shows here at once.
+  const medicationsQ = usePetMedications(
+    historyOpen && activeTab === "medications" ? currentPet?.id : null,
+  );
+
   // Append-only clinical history log (ticket 2.42): owner can add + delete; vets
   // append via their clinical route and can't edit/delete (RLS-enforced).
   const [addNoteVisible, setAddNoteVisible] = useState(false);
+  const [editingNote, setEditingNote] = useState(null);
   const refetchVetNotes = useCallback(() => {
     queryClient.invalidateQueries({
       queryKey: ["vet-record-notes", currentPet?.id],
@@ -523,19 +552,46 @@ export default function HealthVetRecord() {
     [queryClient, currentPet?.id, t],
   );
 
-  const renderRecordDelete = (kind, record, name) =>
-    canDeleteRecords ? (
-      <TouchableOpacity
-        accessibilityLabel={t("common.delete")}
-        accessibilityRole="button"
-        testID={`delete-${kind}`}
-        onPress={() => deleteRecord(kind, record.id, name)}
-        hitSlop={8}
-        style={{ position: "absolute", top: 14, right: 14 }}
+  // An entry a vet added (through their business or a record link) is the vet's: no pencil on it.
+  const isVetEntry = (record) =>
+    record?.added_by_provider_id != null || record?.via_record_link === true;
+  const canEditRecord = (record) => canEditRecords && !isVetEntry(record);
+  // Room to leave on the right of a row for its icons.
+  const actionsWidth = (record) =>
+    16 + (canDeleteRecords ? 28 : 0) + (canEditRecord(record) ? 28 : 0);
+
+  const renderRecordActions = (kind, record, name) => {
+    const showEdit = canEditRecord(record);
+    if (!canDeleteRecords && !showEdit) return null;
+    return (
+      <View
+        style={{ position: "absolute", top: 14, right: 14, flexDirection: "row", gap: 12, zIndex: 1 }}
       >
-        <Trash2 size={16} color={COLORS.mutedBrown} />
-      </TouchableOpacity>
-    ) : null;
+        {showEdit && (
+          <TouchableOpacity
+            accessibilityLabel={t("health.vetRecord.editForm.a11y", { name: name || "" })}
+            accessibilityRole="button"
+            testID={`edit-${kind}`}
+            onPress={() => setEditingRecord({ type: kind, record })}
+            hitSlop={8}
+          >
+            <Pencil size={16} color={COLORS.mutedBrown} />
+          </TouchableOpacity>
+        )}
+        {canDeleteRecords && (
+          <TouchableOpacity
+            accessibilityLabel={t("common.delete")}
+            accessibilityRole="button"
+            testID={`delete-${kind}`}
+            onPress={() => deleteRecord(kind, record.id, name)}
+            hitSlop={8}
+          >
+            <Trash2 size={16} color={COLORS.mutedBrown} />
+          </TouchableOpacity>
+        )}
+      </View>
+    );
+  };
 
   const historyNotes = vetNotesData?.notes || [];
 
@@ -674,7 +730,7 @@ export default function HealthVetRecord() {
   const invalidateRecordKeys = useCallback(
     (keys) => {
       if (currentPet?.id == null) return;
-      [...keys, "vet-record-summary"].forEach((k) =>
+      [...keys, "vet-record-summary", "vet-record-changes"].forEach((k) =>
         queryClient.invalidateQueries({ queryKey: [k, currentPet.id] }),
       );
     },
@@ -1011,13 +1067,13 @@ export default function HealthVetRecord() {
                       backgroundColor: MATERIALS.surface,
                       borderRadius: 16,
                       padding: 16,
-                      paddingRight: canDeleteRecords ? 44 : 16,
+                      paddingRight: actionsWidth(item.data),
                       marginBottom: 12,
                       borderWidth: 1.5,
                       borderColor: MATERIALS.hairline,
                     }}
                   >
-                    {renderRecordDelete("surgery", item.data, item.data.procedure)}
+                    {renderRecordActions("surgery", item.data, item.data.procedure)}
                     <Text
                       style={{
                         fontSize: 15,
@@ -1133,19 +1189,62 @@ export default function HealthVetRecord() {
         );
       }
 
-      case "medications":
+      case "medications": {
+        // The pet's medications (pet_medications: what the owner, family or Quick add recorded), current first. This tab
+        // always showed "No current medications", even with medications saved, so they never appeared in the history.
+        const medsLoadState = renderTabLoadState([medicationsQ], "medications");
+        const meds = medicationsQ.data || [];
         return (
           <View style={{ marginBottom: 16 }}>
-            <EmptyState
-              icon={Pill}
-              title={t("health.vetRecord.medsEmptyTitle")}
-              description={t("health.vetRecord.medsEmptyDesc")}
-            />
+            {medsLoadState ? (
+              medsLoadState
+            ) : meds.length === 0 ? (
+              <EmptyState
+                icon={Pill}
+                title={t("health.vetRecord.medsEmptyTitle")}
+                description={t("health.vetRecord.medsEmptyDesc")}
+              />
+            ) : (
+              meds.map((med) => (
+                <View
+                  key={med.id}
+                  testID={`medication-${med.id}`}
+                  style={{
+                    backgroundColor: MATERIALS.surface,
+                    borderRadius: 16,
+                    padding: 16,
+                    marginBottom: 12,
+                    borderWidth: 1.5,
+                    borderColor: MATERIALS.hairline,
+                    opacity: med.status === "active" ? 1 : 0.75,
+                  }}
+                >
+                  <Text style={{ fontSize: 15, fontWeight: "700", color: COLORS.warmBrown, marginBottom: 4 }}>
+                    {med.name}
+                  </Text>
+                  {[med.dose, med.frequency].filter(Boolean).length > 0 && (
+                    <Text style={{ fontSize: 13, color: COLORS.warmBrown, marginBottom: 4 }}>
+                      {[med.dose, med.frequency].filter(Boolean).join(" · ")}
+                    </Text>
+                  )}
+                  <Text style={{ fontSize: 12, color: COLORS.mutedBrown }}>
+                    {med.status === "active"
+                      ? t("health.vetRecord.medCurrent")
+                      : med.end_date
+                        ? t("health.vetRecord.medEnded", { date: formatDisplayDate(med.end_date) })
+                        : t("health.vetRecord.medCompleted")}
+                    {med.prescribed_by ? ` · ${t("health.vetRecord.medPrescribedBy", { name: med.prescribed_by })}` : ""}
+                  </Text>
+                  {renderAttribution(med)}
+                </View>
+              ))
+            )}
             {/* Prescriptions (ticket 2.53) — owner read-only Rx a vet issued +
                 request refill. Lives under Medications now (VR cleanup). */}
             <PrescriptionsSection petId={currentPet?.id} />
           </View>
         );
+      }
 
       case "labs": {
         const labsLoadState = renderTabLoadState([labResultsQ], "labs");
@@ -1169,13 +1268,13 @@ export default function HealthVetRecord() {
                     backgroundColor: MATERIALS.surface,
                     borderRadius: 16,
                     padding: 16,
-                    paddingRight: canDeleteRecords ? 44 : 16,
+                    paddingRight: actionsWidth(lab),
                     marginBottom: 12,
                     borderWidth: 1.5,
                     borderColor: MATERIALS.hairline,
                   }}
                 >
-                  {renderRecordDelete("lab", lab, lab.test_name)}
+                  {renderRecordActions("lab", lab, lab.test_name)}
                   <Text
                     style={{
                       fontSize: 15,
@@ -1257,7 +1356,7 @@ export default function HealthVetRecord() {
                       backgroundColor: MATERIALS.surface,
                       borderRadius: 16,
                       padding: 16,
-                      paddingRight: canDeleteRecords ? 44 : 16,
+                      paddingRight: actionsWidth(allergy),
                       marginBottom: 12,
                       borderWidth: 1.5,
                       borderColor: "#FFE0B2",
@@ -1265,7 +1364,7 @@ export default function HealthVetRecord() {
                       borderLeftColor: "#FFB74D",
                     }}
                   >
-                    {renderRecordDelete("allergy", allergy, allergy.allergen)}
+                    {renderRecordActions("allergy", allergy, allergy.allergen)}
                     <Text
                       style={{
                         fontSize: 15,
@@ -1353,13 +1452,13 @@ export default function HealthVetRecord() {
                       backgroundColor: MATERIALS.surface,
                       borderRadius: 16,
                       padding: 16,
-                      paddingRight: canDeleteRecords ? 44 : 16,
+                      paddingRight: actionsWidth(condition),
                       marginBottom: 12,
                       borderWidth: 1.5,
                       borderColor: MATERIALS.hairline,
                     }}
                   >
-                    {renderRecordDelete("condition", condition, condition.condition)}
+                    {renderRecordActions("condition", condition, condition.condition)}
                     <Text
                       style={{
                         fontSize: 15,
@@ -1572,6 +1671,17 @@ export default function HealthVetRecord() {
                       >
                         {formatDisplayDate(note.note_date)}
                       </Text>
+                      {canEditRecord(note) && !note.vet_name ? (
+                        <TouchableOpacity
+                          accessibilityLabel={t("health.addNote.editTitle")}
+                          accessibilityRole="button"
+                          testID="edit-vet-note"
+                          onPress={() => setEditingNote(note)}
+                          hitSlop={8}
+                        >
+                          <Pencil size={15} color={COLORS.mutedBrown} />
+                        </TouchableOpacity>
+                      ) : null}
                       {canDeleteRecords ? (
                         <TouchableOpacity accessibilityLabel={t("common.delete")} accessibilityRole="button"
                           testID="delete-vet-note"
@@ -2465,6 +2575,26 @@ export default function HealthVetRecord() {
         />
         {expandedSections.history && (
           <View style={{ marginBottom: 16 }}>
+            {/* Who added, edited and removed what (0176), one tap from the history. */}
+            <TouchableOpacity
+              testID="open-record-changes"
+              onPress={() => setShowChanges(true)}
+              accessibilityRole="button"
+              hitSlop={6}
+              style={{
+                flexDirection: "row",
+                alignItems: "center",
+                alignSelf: "flex-start",
+                gap: 6,
+                marginBottom: 12,
+                minHeight: 32,
+              }}
+            >
+              <History size={15} color={COLORS.terracotta} />
+              <Text style={{ fontSize: 13, fontWeight: "700", color: COLORS.terracotta }}>
+                {t("health.vetRecord.changes.open")}
+              </Text>
+            </TouchableOpacity>
             {/* Compact, scrollable segmented sub-nav (like the Quick Check stepper) */}
             <ScrollView
               horizontal
@@ -3152,18 +3282,26 @@ export default function HealthVetRecord() {
 
       {/* Add History Entry Modal (ticket 2.42) */}
       <AddVetNoteModal
-        visible={addNoteVisible}
-        onClose={() => setAddNoteVisible(false)}
+        visible={addNoteVisible || editingNote !== null}
+        note={editingNote}
+        onClose={() => {
+          setAddNoteVisible(false);
+          setEditingNote(null);
+        }}
         petId={currentPet?.id}
         onSaved={refetchVetNotes}
       />
 
-      {/* VR-B: allergy / condition / surgery / lab add form (shared modal). */}
+      {/* VR-B: allergy / condition / surgery / lab add form (shared modal); also corrects one in place. */}
       <AddVetRecordModal
-        visible={vetRecordModalType !== null}
-        recordType={vetRecordModalType}
+        visible={vetRecordModalType !== null || editingRecord !== null}
+        recordType={editingRecord?.type ?? vetRecordModalType}
+        record={editingRecord?.record ?? null}
         petId={currentPet?.id}
-        onClose={() => setVetRecordModalType(null)}
+        onClose={() => {
+          setVetRecordModalType(null);
+          setEditingRecord(null);
+        }}
         onSaved={() =>
           invalidateRecordKeys([
             "vet-record-allergies",
@@ -3182,8 +3320,16 @@ export default function HealthVetRecord() {
           petId={currentPet?.id}
           onClose={() => {
             setMedicationModalTab(null);
-            invalidateRecordKeys(["pet-vaccinations"]);
+            invalidateRecordKeys(["pet-vaccinations", "pet-medications"]);
           }}
+        />
+      )}
+      {showChanges && (
+        <RecordChangesModal
+          visible={showChanges}
+          onClose={() => setShowChanges(false)}
+          petId={currentPet?.id}
+          petName={currentPet?.name}
         />
       )}
     </RefreshableScrollView>

@@ -88,20 +88,31 @@ const TYPE_CONFIG = {
   },
 };
 
-export function AddVetRecordModal({ visible, recordType, onClose, petId, onSaved }) {
+// The column a form field edits (allergen → allergen, diagnosedDate → diagnosed_date). Dates keep their day only.
+const columnOf = (key) => key.replace(/[A-Z]/g, (c) => `_${c.toLowerCase()}`);
+const valueFromRecord = (field, record) => {
+  const v = record?.[columnOf(field.key)];
+  if (v == null) return "";
+  return field.type === "date" ? String(v).slice(0, 10) : String(v);
+};
+
+// `record` (optional): an entry to correct in place. The form starts from its values and saves with PATCH; who edited it
+// and when is recorded by the server (0176).
+export function AddVetRecordModal({ visible, recordType, onClose, petId, onSaved, record = null }) {
   const insets = useSafeAreaInsets();
   // iOS pageSheets already start below the status bar; only Android (full-screen, edge-to-edge) needs it.
   const sheetTop = usePageSheetTopInset();
   const { t } = useTranslation();
   const config = recordType ? TYPE_CONFIG[recordType] : null;
 
+  const isEdit = !!record?.id;
   const initialValues = useMemo(() => {
     const v = {};
     config?.fields.forEach((f) => {
-      v[f.key] = f.default || "";
+      v[f.key] = record ? valueFromRecord(f, record) : f.default || "";
     });
     return v;
-  }, [config]);
+  }, [config, record]);
 
   const [values, setValues] = useState(initialValues);
   const [saving, setSaving] = useState(false);
@@ -155,27 +166,29 @@ export function AddVetRecordModal({ visible, recordType, onClose, petId, onSaved
     savingRef.current = true;
     setSaving(true);
     try {
-      const body = { petId };
+      const body = isEdit ? { id: record.id } : { petId };
       config.fields.forEach((f) => {
         const raw = (values[f.key] ?? "").toString().trim();
         body[f.key] = raw.length > 0 ? raw : null;
       });
 
       const res = await fetch(config.endpoint, {
-        method: "POST",
+        method: isEdit ? "PATCH" : "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(body),
       });
       if (!res.ok) {
         const e = await res.json().catch(() => ({}));
-        throw new Error(e.error || "save-failed");
+        const err = new Error(e.error || "save-failed");
+        err.code = e.code;
+        throw err;
       }
       onSaved?.();
       close();
     } catch (error) {
       Alert.alert(
         t("health.vetRecord.errorTitle"),
-        t("health.vetRecord.addForm.error"),
+        t(error?.code === "vet_entry" ? "health.vetRecord.editForm.vetEntry" : "health.vetRecord.addForm.error"),
       );
     } finally {
       savingRef.current = false;
@@ -216,7 +229,9 @@ export function AddVetRecordModal({ visible, recordType, onClose, petId, onSaved
             <X size={22} color={COLORS.mutedBrown} />
           </TouchableOpacity>
           <Text style={[TYPE.headline, { fontWeight: "800", color: COLORS.warmBrown }]}>
-            {t(`health.vetRecord.${config.titleKey}`)}
+            {isEdit
+              ? t(`health.vetRecord.${config.titleKey.replace("addForm.", "editForm.")}`)
+              : t(`health.vetRecord.${config.titleKey}`)}
           </Text>
           <View style={{ width: 22 }} />
         </View>
@@ -343,14 +358,14 @@ export function AddVetRecordModal({ visible, recordType, onClose, petId, onSaved
               <ActivityIndicator color="#FFF" />
             ) : (
               <>
-                <Plus size={18} color={canSave ? "#FFF" : COLORS.mutedBrown} />
+                {!isEdit && <Plus size={18} color={canSave ? "#FFF" : COLORS.mutedBrown} />}
                 <Text
                   style={[
                     TYPE.headline,
                     { color: canSave ? "#FFF" : COLORS.mutedBrown, fontWeight: "800" },
                   ]}
                 >
-                  {t("health.vetRecord.addForm.save")}
+                  {t(isEdit ? "health.vetRecord.editForm.save" : "health.vetRecord.addForm.save")}
                 </Text>
               </>
             )}
