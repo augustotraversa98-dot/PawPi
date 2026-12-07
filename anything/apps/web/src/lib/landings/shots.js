@@ -25,7 +25,7 @@ export const LANDING_SHOTS = {
   services: { ...PHONE, langs: BOTH },
   "lost-found": { ...PHONE, langs: BOTH },
   "lost-mode": { ...PHONE, langs: BOTH },
-  // The Spanish adoption screens were captured before the dog photos loaded, so Spanish uses the
+  // The Spanish adoption screens were captured before the pet photos loaded, so Spanish uses the
   // homepage's adoption screenshot for the hero and skips the detail screen.
   adoption: { ...PHONE, langs: ["en"] },
   "adoption-detail": { ...PHONE, langs: ["en"] },
@@ -103,7 +103,7 @@ export const LANDING_GUIDE_SHOTS = {
 export const LANDING_GALLERIES = {
   "historia-clinica": [
     { key: "share-review", es: "Antes de compartir, revisás qué ve la veterinaria y por cuánto tiempo.", en: "Before sharing, you review what the vet will see and for how long." },
-    { key: "hub-access", es: "En Mi espacio ves quién tiene acceso a los datos de tu perro.", en: "My Hub shows who has access to your dog's data." },
+    { key: "hub-access", es: "En Mi espacio ves quién tiene acceso a los datos de tu mascota.", en: "My Hub shows who has access to your pet's data." },
   ],
   adopcion: [
     { key: "adoption-apps", es: "Seguís el estado de cada postulación desde la app.", en: "Track each application's status from the app." },

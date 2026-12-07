@@ -2526,7 +2526,9 @@
       "age": "Pick a birth date or enter an estimated age to continue",
       "gender": "Pick male or female to continue",
       "weight": "Add a weight to continue"
-    }
+    },
+    "photoTitleNamed": "Let's meet {{name}}",
+    "photoSubtitleNamed": "Start with a photo. You can use it as {{name}}'s first moment."
   },
   "breedPicker": {
     "searchPlaceholder": "Search breeds…",

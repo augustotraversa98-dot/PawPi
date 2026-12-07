@@ -82,7 +82,7 @@ export function determinePetsRoute({
     return { action: 'business', destination: '/business' };
   }
 
-  return { action: 'onboarding', destination: '/onboarding-photo' };
+  return { action: 'onboarding', destination: '/onboarding' };
 }
 
 export default determinePetsRoute;

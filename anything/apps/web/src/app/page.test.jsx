@@ -35,7 +35,7 @@ describe("/ homepage (session-aware, WEB1 PR2)", () => {
     renderPage();
 
     const h1 = screen.getByRole("heading", { level: 1 });
-    expect(h1.textContent).toContain("Tu perro.");
+    expect(h1.textContent).toContain("Tu mascota.");
     expect(h1.textContent).toContain("Toda su vida, en un solo lugar.");
 
     expect(navigateSpy).not.toHaveBeenCalled();
@@ -74,7 +74,7 @@ describe("/ homepage (session-aware, WEB1 PR2)", () => {
     renderPage();
     fireEvent.click(screen.getByRole("button", { name: "EN" }));
     const h1 = screen.getByRole("heading", { level: 1 });
-    expect(h1.textContent).toContain("Your dog's whole life.");
+    expect(h1.textContent).toContain("Your pet's whole life.");
     expect(
       screen.getAllByRole("link", { name: "Download on the App Store" }).length,
     ).toBeGreaterThan(0);
@@ -83,7 +83,7 @@ describe("/ homepage (session-aware, WEB1 PR2)", () => {
   it("honors ?lang=en on initial load", () => {
     renderPage("/?lang=en");
     const h1 = screen.getByRole("heading", { level: 1 });
-    expect(h1.textContent).toContain("Your dog's whole life.");
+    expect(h1.textContent).toContain("Your pet's whole life.");
   });
 
   // Admin-console night run, problem 1: "signed in as a business I can no longer reach pawpi.info". Root cause: this
@@ -93,7 +93,7 @@ describe("/ homepage (session-aware, WEB1 PR2)", () => {
     mockSession = { user: { id: "u1" }, loading: false };
     renderPage();
     const h1 = screen.getByRole("heading", { level: 1 });
-    expect(h1.textContent).toContain("Tu perro.");
+    expect(h1.textContent).toContain("Tu mascota.");
     expect(navigateSpy).not.toHaveBeenCalled();
   });
 
@@ -144,7 +144,7 @@ describe("/ homepage (session-aware, WEB1 PR2)", () => {
   it("loading: renders the page (server-rendered for crawlers) but keeps the business links invisible", () => {
     mockSession = { user: null, loading: true };
     renderPage();
-    expect(screen.getByRole("heading", { level: 1 }).textContent).toContain("Tu perro.");
+    expect(screen.getByRole("heading", { level: 1 }).textContent).toContain("Tu mascota.");
     // Neither "Ingreso negocios" nor "Mi panel de negocio" is exposed until the session is known.
     expect(within(screen.getByRole("banner")).queryByRole("link", { name: /negocio/i })).not.toBeInTheDocument();
     expect(screen.queryByRole("link", { name: /Iniciá sesión|Ir a tu panel/ })).not.toBeInTheDocument();

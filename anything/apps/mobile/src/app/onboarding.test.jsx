@@ -210,6 +210,15 @@ describe("OnboardingScreen — required-field gating (step 0: name)", () => {
     // Step 1 (handle) is now on screen.
     expect(screen.getByText("Choose Buddy's pet handle")).toBeTruthy();
   });
+
+  test("after the name, the photo screen opens on top and greets the pet by name and kind", () => {
+    mockRouter.push.mockClear();
+    const screen = render(<OnboardingScreen />);
+    fireEvent.press(screen.getByTestId("species-option-cat"));
+    fireEvent.changeText(screen.getByTestId("onboarding-name"), "Mishi");
+    fireEvent.press(screen.getByTestId("onboarding-next"));
+    expect(mockRouter.push).toHaveBeenCalledWith({ pathname: "/onboarding-photo", params: { name: "Mishi", species: "cat" } });
+  });
 });
 
 // BUG 2: the header back arrow was disabled on step 0 (the name step), leaving
@@ -235,13 +244,13 @@ describe("OnboardingScreen — step-0 back arrow returns to the photo screen", (
     expect(mockRouter.replace).not.toHaveBeenCalled();
   });
 
-  test("falls back to an explicit navigation to /onboarding-photo with no history", () => {
+  test("with no history, Back on the name step (now the first screen) stays put", () => {
     mockRouter.canGoBack.mockReturnValue(false);
     const screen = render(<OnboardingScreen />);
 
     fireEvent.press(screen.getByTestId("onboarding-back"));
     expect(mockRouter.back).not.toHaveBeenCalled();
-    expect(mockRouter.replace).toHaveBeenCalledWith("/onboarding-photo");
+    expect(mockRouter.replace).not.toHaveBeenCalled();
   });
 });
 

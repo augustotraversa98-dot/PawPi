@@ -46,7 +46,7 @@ export function buildLlmsTxt() {
   const lines = [
     "# PawPi",
     "",
-    "> PawPi is a free iPhone app for dog owners, in Spanish and English: health routines and reminders, vet records and vaccines, a printable QR tag for lost dogs, family and caregiver sharing, a social feed and community, adoption, and a directory of vets, walkers, groomers, daycare, trainers and pet shops. Pet businesses manage their listing, bookings, messages and sales from a web panel at www.pawpi.info.",
+    "> PawPi is a free iPhone app for pet owners, in Spanish and English: health routines and reminders, vet records and vaccines, a printable QR tag for lost pets, family and caregiver sharing, a social feed and community, adoption, and a directory of vets, walkers, groomers, daycare, trainers and pet shops. Pet businesses manage their listing, bookings, messages and sales from a web panel at www.pawpi.info.",
     "",
     `Every page below is available in Spanish (es-AR, the default URL) and English (the same URL with ?lang=en). App Store: ${appStoreUrl("en")}`,
     "",

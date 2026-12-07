@@ -13,13 +13,14 @@ import {
 } from "react-native";
 import { Image } from "expo-image";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { useRouter } from "expo-router";
+import { useRouter, useLocalSearchParams } from "expo-router";
 import { defaultWeightUnit } from "@/utils/weightUnit";
 import { parseWeight, parseWholeNumber } from "@/utils/decimal";
 import { AGE_MAX_YEARS, hasInvalidAge } from "@/utils/petAgeForm";
 import { ChevronLeft, Check } from "lucide-react-native";
 import { useTranslation } from "react-i18next";
 import AsyncStorage from "@react-native-async-storage/async-storage";
+import { onOnboardingPhoto } from "@/utils/onboardingPhotoBus";
 import UseDifferentAccountLink from "@/components/onboarding/UseDifferentAccountLink";
 import KeyboardAwareScrollView from "@/components/KeyboardAwareScrollView";
 import BirthdayOrAgeField from "@/components/Pets/BirthdayOrAgeField";
@@ -225,7 +226,11 @@ function OnboardingScreen() {
   const [upload, { loading: uploading }] = useUpload();
   const queryClient = useQueryClient();
 
-  const [currentStep, setCurrentStep] = useState(0);
+  // Order (0177): name + kind of pet (step 0) → the photo screen opens on top ("Let's meet Mango 🐱") while this
+  // wizard moves to step 1 underneath; the photo screen comes back here and hands over the photo (onboardingPhotoBus).
+  // Opened fresh from the photo screen (restart / deep link: no wizard underneath) → resume after the name step.
+  const { step: stepParam } = useLocalSearchParams?.() ?? {};
+  const [currentStep, setCurrentStep] = useState(stepParam === "1" ? 1 : 0);
   useEffect(() => {
     if (currentStep > 0 && currentStep < TOTAL_STEPS) {
       formTelemetry.step(`step_${currentStep}`);
@@ -270,7 +275,7 @@ function OnboardingScreen() {
     async function loadSavedData() {
       try {
         const savedPhoto = await AsyncStorage.getItem("onboarding_pet_photo");
-        if (savedPhoto) {
+        if (savedPhoto && !cancelledLoad) {
           setFormData((prev) => ({ ...prev, photo: savedPhoto }));
         }
 
@@ -293,7 +298,14 @@ function OnboardingScreen() {
         console.error("Error loading saved data:", error);
       }
     }
+    let cancelledLoad = false;
     loadSavedData();
+    // The photo screen (opened on top after the name step) hands its choice back here: a photo, or null on Skip.
+    const unsubscribe = onOnboardingPhoto((photo) => {
+      cancelledLoad = true;
+      setFormData((prev) => ({ ...prev, photo: photo || null }));
+    });
+    return unsubscribe;
   }, []);
 
   // Save progress, debounced so typing in a field (name, weight, notes, a
@@ -357,6 +369,13 @@ function OnboardingScreen() {
       return;
     }
 
+    if (currentStep === 0) {
+      // The photo screen comes next and greets the pet by name; this wizard waits at step 1 underneath.
+      setCurrentStep(1);
+      router.push({ pathname: "/onboarding-photo", params: { name: formData.name.trim(), species: formData.species } });
+      return;
+    }
+
     if (currentStep < TOTAL_STEPS - 1) {
       setCurrentStep(currentStep + 1);
     }
@@ -367,14 +386,10 @@ function OnboardingScreen() {
       setCurrentStep(currentStep - 1);
       return;
     }
-    // Step 0 (name) is the first wizard step, so there's no earlier step to go
-    // to — but the user still needs a way back to the photo screen they came
-    // from (previously the arrow was disabled here, stranding them). Pop to it
-    // when there's history; fall back to an explicit navigation otherwise.
+    // Step 0 (name) is the first screen of onboarding: Back pops to whatever opened it (or the photo screen when
+    // this wizard was reopened from it), and does nothing when there is no history.
     if (router.canGoBack?.()) {
       router.back();
-    } else {
-      router.replace("/onboarding-photo");
     }
   };
 

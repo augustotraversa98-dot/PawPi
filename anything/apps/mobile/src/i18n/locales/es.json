@@ -2526,7 +2526,9 @@
       "age": "Elegí la fecha de nacimiento o ingresá una edad estimada para continuar",
       "gender": "Elegí macho o hembra para continuar",
       "weight": "Agregá un peso para continuar"
-    }
+    },
+    "photoTitleNamed": "Conozcamos a {{name}}",
+    "photoSubtitleNamed": "Empezá con una foto. Podés usarla como el primer momento de {{name}}."
   },
   "breedPicker": {
     "searchPlaceholder": "Buscar razas…",

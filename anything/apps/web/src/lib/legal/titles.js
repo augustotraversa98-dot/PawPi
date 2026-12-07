@@ -11,8 +11,8 @@ export const LEGAL_TITLES = {
 // lib/home/meta.js publicPageHead), so crawlers that never run scripts read them.
 export const LEGAL_DESCRIPTIONS = {
   privacy: {
-    es: "Cómo PawPi recopila, usa y protege tus datos y los de tu perro.",
-    en: "How PawPi collects, uses, and protects your data and your dog's.",
+    es: "Cómo PawPi recopila, usa y protege tus datos y los de tu mascota.",
+    en: "How PawPi collects, uses, and protects your data and your pet's.",
   },
   terms: {
     es: "Los términos que rigen el uso de la app PawPi y sus servicios.",
