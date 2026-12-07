@@ -57,6 +57,14 @@ describe.each(["en", "es"])("Reminder SettingsTab (%s)", (lang) => {
     expect(screen.UNSAFE_queryAllByType(require("react-native").Switch)).toHaveLength(0);
   });
 
+  test("no read-only 'Default Snooze Duration' card that looks like a setting but cannot be changed", async () => {
+    Notifications.getPermissionsAsync.mockResolvedValue({ status: "granted" });
+    render(<SettingsTab />);
+    await act(async () => {});
+    const L = require(`@/i18n/locales/${lang}.json`).reminderSettings;
+    expect(screen.queryByText(L.snoozeDurationTitle)).toBeNull();
+  });
+
   test("returning to the app re-reads the permission (enabled in phone settings)", async () => {
     Notifications.getPermissionsAsync.mockResolvedValue({ status: "denied" });
     render(<SettingsTab />);

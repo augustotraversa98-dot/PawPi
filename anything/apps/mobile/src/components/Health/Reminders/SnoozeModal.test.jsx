@@ -16,6 +16,11 @@ const reminder = { id: "r1", title: "Paseo de la mañana con un título muy, muy
 describe.each(["en", "es"])("SnoozeModal (%s)", (lang) => {
   beforeEach(() => {
     global.__lang = lang;
+    // Morning: every option, "Tonight" included, is offered (it is left out from 19:00, see below).
+    jest.useFakeTimers({ now: new Date(2026, 5, 10, 10, 0, 0) });
+  });
+  afterEach(() => {
+    jest.useRealTimers();
   });
   afterAll(() => {
     delete global.__lang;
@@ -62,4 +67,19 @@ describe.each(["en", "es"])("SnoozeModal (%s)", (lang) => {
 test("renders nothing without a reminder", () => {
   const { toJSON } = render(<SnoozeModal visible reminder={null} onClose={jest.fn()} onSelect={jest.fn()} />);
   expect(toJSON()).toBeNull();
+});
+
+describe("SnoozeModal offers only choices that make sense now", () => {
+  afterEach(() => jest.useRealTimers());
+
+  test("from 19:00 'Tonight' is not offered (it would be under an hour away, or tomorrow night)", () => {
+    jest.useFakeTimers({ now: new Date(2026, 5, 10, 19, 30, 0) });
+    const { queryByText, getByText } = render(
+      <SnoozeModal visible reminder={reminder} onClose={jest.fn()} onSelect={jest.fn()} />,
+    );
+    const tonight = SNOOZE_OPTIONS.find((o) => o.value === "tonight");
+    const tomorrow = SNOOZE_OPTIONS.find((o) => o.value === "tomorrow");
+    expect(queryByText(tonight.label)).toBeNull();
+    expect(getByText(tomorrow.label)).toBeTruthy();
+  });
 });
