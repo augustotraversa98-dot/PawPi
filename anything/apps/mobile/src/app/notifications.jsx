@@ -46,6 +46,7 @@ import useActiveProviderStore from "@/store/activeProviderStore";
 import { formatDisplayDate, formatDisplayTime } from "@/utils/canonicalDateTime";
 import { formatLocalDate } from "@/utils/localeDateTime";
 import { localCalendarDaysAgo } from "@/utils/relativeTime";
+import { localizeServerBody } from "@/utils/serverNotificationBody";
 
 // Opened from a push with no screen under it, "back" lands on the feed instead of doing nothing.
 const HOME_ROUTE = "/(tabs)";
@@ -504,7 +505,7 @@ function mapDbNotification(n, t) {
       ? t(`notifications.${n.type}`)
       : LOCALIZED_TYPES.has(n.type)
         ? t(`notifications.type_${n.type}`)
-        : n.body || t("notifications.newActivity"),
+        : localizeServerBody(n, t),
     timestamp: n.created_at,
     read: !!n.read_at,
     avatar: n.actor_avatar || null,
