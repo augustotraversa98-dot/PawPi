@@ -65,7 +65,7 @@ describe("StorefrontPreview", () => {
     expect(screen.getByText("Featured")).toBeTruthy();
     expect(screen.getByText("-20%")).toBeTruthy();
     // Struck-through "was" price.
-    expect(screen.getByText("$1.000")).toBeTruthy();
+    expect(screen.getByText("$1,000")).toBeTruthy();
   });
 
   it("bookable provider: renders a Services panel with a Featured badge on a featured service", () => {

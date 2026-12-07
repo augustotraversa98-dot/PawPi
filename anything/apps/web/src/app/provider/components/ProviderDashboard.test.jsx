@@ -81,7 +81,7 @@ describe("ProviderDashboard", () => {
     render(<ProviderDashboard providerId={100} />);
 
     // revenue formatted in the provider's currency
-    expect(screen.getByText(/ARS 15,000\.00/)).toBeTruthy();
+    expect(screen.getByText(/\$15,000(?![\d.,])/)).toBeTruthy();
     expect(screen.getByText("12 paid orders")).toBeTruthy();
     // bookings + occupancy + rating
     expect(screen.getByText("30")).toBeTruthy();

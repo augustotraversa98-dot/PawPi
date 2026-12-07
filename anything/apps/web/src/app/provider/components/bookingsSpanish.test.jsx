@@ -216,7 +216,7 @@ describe("calendar in Spanish", () => {
       "Perro",
       "Visita a domicilio",
       "Solicitada",
-      "ARS 1.250,00 · Sin pagar",
+      "$ 1.250 · Sin pagar",
     ]) {
       expect(dialog.getByText(text)).toBeInTheDocument();
     }
@@ -401,8 +401,8 @@ describe("sales and payments in Spanish", () => {
     for (const text of [
       "Ingresos netos",
       "1 transacción pagada",
-      "ARS 1.500,00",
-      "ARS 250,00",
+      "$\u00a01.500",
+      "$\u00a0250",
       "Liquidaciones",
       "20/06/2026 · MercadoPago",
       "Pagada",

@@ -2,7 +2,7 @@ import { useState } from "react";
 import { Sparkles, Loader2, ArrowRight } from "lucide-react";
 import { toast } from "sonner";
 import { COLORS } from "../lib/colors";
-import { fill } from "../i18n/lib/format";
+import { fill, formatMoney } from "../i18n/lib/format";
 
 // PawPi Sites, Phase 2: the AI editor card on /provider/site. The owner writes what to change; the server answers with
 // a PROPOSAL (POST /site/assistant writes nothing). Each change is shown before → after, and "Apply" saves the accepted
@@ -37,11 +37,7 @@ export function formatValue(field, value, { t, lang }) {
   if (value === null || value === undefined || value === "") return t.assistant.empty;
   if (field === "theme") return t.look[value] ?? value;
   if (field === "price_cents") {
-    return new Intl.NumberFormat(lang === "en" ? "en-US" : "es-AR", {
-      style: "currency",
-      currency: "ARS", // i18n-ok: currency code
-      maximumFractionDigits: 0,
-    }).format(Number(value) / 100);
+    return formatMoney(Number(value), "ARS", lang); // i18n-ok: currency code
   }
   if (field === "duration_min") return fill(t.assistant.minutes, { count: value });
   return String(value);

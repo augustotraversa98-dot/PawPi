@@ -18,18 +18,17 @@
 //   - Thousands groups are 1-3 digits (not starting with 0) then exactly 3 each.
 //   - Anything else ("49,", "49.905", "0.500") is invalid. Nothing is ever rounded or cut off.
 import shared from "../i18n/shared";
-import { formatNumber } from "../i18n/lib/format";
+import { formatMoney } from "../i18n/lib/format";
 // The separator rules above, shared with the panel's other numbers and the API.
 import { MAX_PRICE_CENTS, splitTypedNumber } from "../../../lib/decimal";
 
 const THOUSANDS = { es: ".", en: "," };
 
-// Format integer cents as "$1,234.50" (en) or "$ 1.234,50" (es), grouped in both languages. null/undefined → em-dash.
+// Integer pesos cents in the panel's one price format (formatMoney): "$1,234.50" (en) / "$ 1.234,50" (es),
+// "$55" / "$ 55" when whole. null/undefined → em-dash.
 export function centsToCurrency(cents, lang = "en") {
   if (cents == null) return "—";
-  const options = { minimumFractionDigits: 2, maximumFractionDigits: 2 };
-  if (lang !== "es") return `$${formatNumber(cents / 100, "en", options)}`;
-  return `$ ${formatNumber(cents / 100, lang, options)}`;
+  return formatMoney(cents, "ARS", lang); // i18n-ok: currency code
 }
 
 // Seed a currency text input from stored cents: "12.50" (en) / "12,50" (es). null/undefined → "" (so an

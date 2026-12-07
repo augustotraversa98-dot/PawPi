@@ -27,8 +27,10 @@ import {
   Globe,
   Menu,
   X,
+  LogOut,
 } from "lucide-react";
 import useUser from "@/utils/useUser";
+import useAuth from "@/utils/useAuth";
 import { getProviderQueryClient } from "../lib/queryClient";
 import { COLORS } from "../lib/colors";
 import {
@@ -503,7 +505,28 @@ function Sidebar({
 
       {/* Admin-only moderation entry point (hidden for everyone else). */}
       <AdminModerationNav />
+
+      <div className="border-t border-[#FFF1E2] px-3 py-3">
+        <SignOutButton className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-semibold text-[#7A6254] hover:bg-[#FFF7EF] hover:text-[#3B241B]" />
+      </div>
     </aside>
+  );
+}
+
+// Signs out in one tap and returns to the public home page. The panel had no way out at all (only typing
+// /account/logout), so a business on a shared computer stayed signed in.
+function SignOutButton({ className }) {
+  const { t } = useProviderCopy(shellCopy);
+  const { signOut } = useAuth();
+  return (
+    <button
+      type="button"
+      onClick={() => signOut({ callbackUrl: "/", redirect: true })}
+      className={className}
+    >
+      <LogOut className="h-4 w-4" aria-hidden="true" />
+      {t.signOut}
+    </button>
   );
 }
 
@@ -523,7 +546,10 @@ function NoProviderState() {
         <Link to="/" className="text-sm font-semibold text-[#7A6254] underline underline-offset-2">
           {t.publicSite}
         </Link>
-        <PanelLanguageSwitch />
+        <div className="flex items-center gap-2">
+          <PanelLanguageSwitch />
+          <SignOutButton className="flex items-center gap-2 rounded-xl px-3 py-2 text-sm font-semibold text-[#7A6254] hover:bg-white" />
+        </div>
       </div>
       {/* Admin? Offer the console prominently — never force an admin through business setup. */}
       <AdminModerationBanner />

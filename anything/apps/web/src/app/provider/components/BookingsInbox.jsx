@@ -18,6 +18,7 @@ import {
   Video,
   PhoneOff,
   Search,
+  CheckCheck,
 } from "lucide-react";
 import { toast } from "sonner";
 import {
@@ -193,6 +194,11 @@ export default function BookingsInbox({ providerId }) {
       runAction(b.id, "cancel");
     }
   };
+  const onComplete = (b) => {
+    if (askAbout(t.prompts.complete, b)) {
+      runAction(b.id, "complete");
+    }
+  };
   // Open the staff picker for this booking; the actual assign fires when a member
   // is chosen (see AssignModal → onPick).
   const onAssign = (b) => setAssigning(b);
@@ -347,6 +353,7 @@ export default function BookingsInbox({ providerId }) {
             canConfirm,
             canDecline,
             canCancel,
+            canComplete,
             canAssign,
             canOpenRecord,
             canJoinConsult,
@@ -400,6 +407,15 @@ export default function BookingsInbox({ providerId }) {
                   variant="danger"
                 />
               )}
+              {canComplete && (
+                <ActionButton
+                  label={t.actions.complete}
+                  Icon={CheckCheck}
+                  onClick={() => onComplete(b)}
+                  disabled={busy}
+                  variant="primary"
+                />
+              )}
               {canCancel && (
                 <ActionButton
                   label={t.actions.cancel}
@@ -421,6 +437,7 @@ export default function BookingsInbox({ providerId }) {
               {!canConfirm &&
                 !canDecline &&
                 !canCancel &&
+                !canComplete &&
                 !canAssign &&
                 !canOpenRecord &&
                 !canJoinConsult &&

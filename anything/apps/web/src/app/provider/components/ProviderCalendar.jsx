@@ -9,6 +9,7 @@ import {
   Ban,
   UserPlus,
   List,
+  CheckCheck,
 } from "lucide-react";
 import { toast } from "sonner";
 import {
@@ -659,7 +660,7 @@ function BookingDetail({ providerId, booking: b, timeZone, onClose }) {
   // popover only wires confirm/decline/cancel/assign — telehealth Join/End consult
   // live in the inbox — so it reads just those flags. A completed booking yields
   // none, leaving a graceful read-only view (the details below).
-  const { canConfirm, canDecline, canCancel, canAssign } = bookingActions(b);
+  const { canConfirm, canDecline, canCancel, canComplete, canAssign } = bookingActions(b);
   const value = money(b.value_cents, b.value_currency, lang);
   // Provider-zone wall-clock (not the browser zone).
   const when = formatBookingWhen(b, timeZone, lang);
@@ -751,6 +752,9 @@ function BookingDetail({ providerId, booking: b, timeZone, onClose }) {
             {canDecline && (
               <Action label={bookingText.actions.decline} Icon={X} variant="danger" disabled={isPending} onClick={() => run("decline")} />
             )}
+            {canComplete && (
+              <Action label={bookingText.actions.complete} Icon={CheckCheck} variant="primary" disabled={isPending} onClick={() => run("complete")} />
+            )}
             {canCancel && (
               <Action label={bookingText.actions.cancel} Icon={Ban} variant="muted" disabled={isPending} onClick={() => run("cancel")} />
             )}
@@ -760,7 +764,7 @@ function BookingDetail({ providerId, booking: b, timeZone, onClose }) {
             {/* Declined/cancelled never reach the grid; a completed booking is a
                 read-only record (the details above ARE the view), so it shows a
                 muted note rather than the old "No actions available" dead-end. */}
-            {!canConfirm && !canDecline && !canCancel && !canAssign && (
+            {!canConfirm && !canDecline && !canCancel && !canComplete && !canAssign && (
               <span className="text-xs text-[#B8A99D]">{t.details.readOnly}</span>
             )}
           </div>
