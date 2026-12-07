@@ -72,3 +72,21 @@ it("follows the value prop when it changes", () => {
   utils.rerender(<Switch accessibilityLabel="x" value={true} onValueChange={() => {}} />);
   expect(shown(utils)).toBe(true);
 });
+
+it("after the screen is gone, a late native change is dropped and a late failed save touches nothing", async () => {
+  const save = deferred();
+  const onValueChange = jest.fn(() => save.promise);
+  const utils = render(<Switch accessibilityLabel="x" value={false} onValueChange={onValueChange} />);
+  const lateNativeChange = utils.UNSAFE_getByType(RNSwitch).props.onValueChange;
+  tap(utils, true);
+  const errors = jest.spyOn(console, "error").mockImplementation(() => {});
+  utils.unmount();
+  lateNativeChange(false); // a UISwitch event arriving after unmount
+  expect(onValueChange).toHaveBeenCalledTimes(1);
+  await act(async () => {
+    save.reject(new Error("late"));
+    await save.promise.catch(() => {});
+  });
+  expect(errors).not.toHaveBeenCalled();
+  errors.mockRestore();
+});

@@ -9,6 +9,10 @@
 //   - if onValueChange returns a promise that rejects or resolves to `false`, puts the switch back to the `value` prop
 //     (only for the latest tap, so a slow failed save cannot undo a newer tap).
 // Callers should still save optimistically and roll back on error in their data layer; this is the visual guarantee.
+//
+// After unmount it does nothing: a late native change event is dropped (it must not call the screen's handler once the
+// screen is gone), and a save that settles later never touches state. The native side of that crash (a UISwitch event
+// arriving after its view was recycled → null event emitter → SIGSEGV) is guarded in patches/react-native+0.81.5.patch.
 
 import React, { useEffect, useRef, useState } from "react";
 import { Switch as RNSwitch } from "react-native";
@@ -17,6 +21,14 @@ export function Switch({ value, onValueChange, ...rest }) {
   const [shown, setShown] = useState(value === true);
   const latestValue = useRef(value === true);
   const tapSeq = useRef(0);
+  const mounted = useRef(true);
+
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+    };
+  }, []);
 
   useEffect(() => {
     latestValue.current = value === true;
@@ -24,11 +36,12 @@ export function Switch({ value, onValueChange, ...rest }) {
   }, [value]);
 
   const handleChange = (next) => {
+    if (!mounted.current) return;
     setShown(next);
     if (!onValueChange) return;
     const seq = ++tapSeq.current;
     const revert = () => {
-      if (seq === tapSeq.current) setShown(latestValue.current);
+      if (mounted.current && seq === tapSeq.current) setShown(latestValue.current);
     };
     let result;
     try {
