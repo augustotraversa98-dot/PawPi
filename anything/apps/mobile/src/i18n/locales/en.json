@@ -857,7 +857,15 @@
       "alertCouldNotDismissTitle": "Could not dismiss",
       "alertCouldNotDismissBody": "We couldn't dismiss this heads-up. Please try again.",
       "alertSnoozedTitle": "Snoozed",
-      "alertSnoozedBody": "{{title}} has been snoozed for {{duration}}"
+      "alertSnoozedBody": "{{title}} has been snoozed for {{duration}}",
+      "doneToday": "Done today",
+      "doneTodayHint": "Noticed something after a dose? Add a note to it.",
+      "doneGivenAt": "Given · {{time}}",
+      "doneIssueAt": "Something was off · {{time}}",
+      "doneNote": "Note: {{note}}",
+      "addNote": "Add a note",
+      "addNoteA11y": "Add a note to {{title}}",
+      "noteSaved": "Note saved to {{title}}"
     },
     "remindersTabs": {
       "upcoming": "Upcoming",
@@ -1358,7 +1366,16 @@
     "care_plan_sentTitle": "A treatment to review",
     "care_plan_sentFallback": "Your vet sent a treatment. Review it to turn on the reminders.",
     "care_share_declinedTitle": "Your invitation was declined",
-    "care_share_declinedFallback": "A vet declined your invitation. Nothing was shared."
+    "care_share_declinedFallback": "A vet declined your invitation. Nothing was shared.",
+    "reminderStatus": {
+      "given": "Given · {{time}}",
+      "done": "Done · {{time}}",
+      "skipped": "Skipped · {{time}}",
+      "snoozed": "Snoozed until {{time}}",
+      "issue": "Something was off · {{time}}",
+      "noteAdded": "Note added",
+      "addNote": "Add a note"
+    }
   },
   "map": {
     "setOnMap": "Set location on map",
@@ -4956,13 +4973,20 @@
       "close": "Close",
       "edit": "Edit"
     },
+    "notificationActions": {
+      "markGiven": "Mark given",
+      "logAsUsual": "Ate as usual",
+      "snooze": "Snooze 15 min"
+    },
     "medicalCareIssue": {
       "somethingWasOff": "Something was off?",
       "contactYourVeterinarianIfYou": "⚠️ Contact your veterinarian if you notice concerning reactions or symptoms.",
       "yes": "Yes",
       "partially": "Partially",
       "no": "No",
-      "saveIssue": "Save issue"
+      "saveIssue": "Save issue",
+      "followUpTitle": "Add a note",
+      "saveNote": "Save note"
     },
     "medicalCare": {
       "medicalCare": "💊 Medical Care",

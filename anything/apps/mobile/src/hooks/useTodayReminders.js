@@ -19,6 +19,7 @@ import { toDateStr } from "@/utils/wellnessLog";
 // Lookback for past-due ("Overdue") enumeration. Instances older than this age out
 // of Overdue silently. Configurable here; the resolver bounds the DB fetch to match.
 export const OVERDUE_LOOKBACK_DAYS = 30;
+const EMPTY_LOGS = [];
 
 // Fetch a pet-scoped list from an API route, returning [] when no pet / on the
 // guard. Mirrors the project's React Query convention (see useVetAppointmentReminders).
@@ -301,5 +302,7 @@ export function useTodayReminders({ now } = {}) {
     isLoading,
     now: nowMs,
     refreshNow,
+    // The dog's recent medical-care logs (last 30 days): Today lists the doses logged today ("Done today").
+    medicalLogs: medicalQuery.data || EMPTY_LOGS,
   };
 }

@@ -85,6 +85,28 @@ function editedOr(updates, routine, key) {
 
 // Put a saved routine's upcoming reminders (and their alarms) in place. Never throws: the routine is already stored,
 // and a reminder that could not be built must not make the save look failed (the next load tries again).
+// Pure: { instanceId → scheduled time (ms) } of one routine's instances in the store.
+export function instanceTimes(reminders, routineId) {
+  const out = new Map();
+  for (const r of reminders || []) {
+    if (!r || String(r.routineId) !== String(routineId)) continue;
+    const t = new Date(r.scheduledAt ?? r.nextTriggerAt ?? NaN).getTime();
+    if (!Number.isNaN(t)) out.set(r.id, t);
+  }
+  return out;
+}
+
+// Pure: the routine's instances that kept their id but now ring at another time that is still ahead.
+export function movedInstanceIds(timesBefore, remindersAfter, routineId, now = Date.now()) {
+  const after = instanceTimes(remindersAfter, routineId);
+  const moved = [];
+  for (const [id, t] of after) {
+    const before = timesBefore?.get(id);
+    if (before != null && before !== t && t > now) moved.push(id);
+  }
+  return moved;
+}
+
 async function armRoutineReminders(routine) {
   try {
     await useRemindersStore.getState().addRemindersFromRoutine(generateRemindersFromRoutine(routine));
@@ -388,6 +410,9 @@ const useRoutinesStore = create((set, get) => ({
       if (!routine) {
         throw new Error("Routine not found");
       }
+      // When each of this routine's instances is due before the edit (TestFlight 1.0.7, item 2.1: a dose done, then
+      // moved to a later time, must come back at its new time).
+      const timesBefore = instanceTimes(useRemindersStore.getState().reminders, id);
 
       // Transform app format to database format
       const payload = {
@@ -509,12 +534,41 @@ const useRoutinesStore = create((set, get) => ({
       // Awaited AFTER the regenerate (PR #52 ordering lesson); best-effort inside.
       // This also covers toggleRoutineActive re-enable, which routes through here.
       await get().clearEarlyDismissalsByRoutine(transformedRoutine.petId, id);
+      // A done/skip mark is stored per instance id, and the id does not carry the clock time: a dose moved to a later
+      // time would stay hidden (and its alarm unarmed) by the mark of the old time. Clear those marks.
+      const moved = movedInstanceIds(timesBefore, useRemindersStore.getState().reminders, id);
+      if (moved.length > 0) {
+        await get().clearDismissalsForInstances(transformedRoutine.petId, id, moved);
+      }
 
       return transformedRoutine;
     } catch (error) {
       console.error("[routinesStore] Error updating routine:", error);
       set({ error: error.message, loading: false });
       throw error;
+    }
+  },
+
+  // Best-effort clear of the done/skip marks of these instances (a time edit moved them; see updateRoutine), then
+  // re-read the marks so Today and the alarms see the dose again. A failed clear never blocks the save.
+  clearDismissalsForInstances: async (petId, routineId, instanceKeys) => {
+    if (petId == null || routineId == null || !instanceKeys?.length) return;
+    try {
+      const qs = instanceKeys.map((k) => `&instanceKey=${encodeURIComponent(k)}`).join("");
+      const response = await fetch(
+        `/api/health/reminder-dismissals?petId=${petId}&routineId=${routineId}${qs}`,
+        { method: "DELETE" },
+      );
+      if (!response.ok) {
+        console.warn("[routinesStore] Failed to clear moved dismissals:", response.status);
+      }
+    } catch (error) {
+      console.warn("[routinesStore] Error clearing moved dismissals:", error);
+    }
+    try {
+      queryClient.invalidateQueries({ queryKey: ["reminder-dismissals", petId] });
+    } catch {
+      // best effort
     }
   },
 

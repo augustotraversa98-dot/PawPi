@@ -11,7 +11,7 @@
 // not the card internals.
 
 import React from "react";
-import { render, fireEvent } from "@testing-library/react-native";
+import { render, fireEvent, act } from "@testing-library/react-native";
 import { Alert } from "react-native";
 
 jest.mock("react-i18next", () => require("@/i18n/testMock").makeReactI18nextMock());
@@ -169,15 +169,44 @@ describe("HealthToday — opening one reminder from a push (?reminderId=)", () =
     jest.restoreAllMocks();
   });
 
-  it("expands Overdue and opens that dose's log choice", () => {
+  it("expands Overdue and shows that dose's choices on its card, with no pop-up (item 2.8)", () => {
     const alert = jest.spyOn(Alert, "alert").mockImplementation(() => {});
     mockToday.overdue = Array.from({ length: 6 }, (_, i) => overdueItem(i)); // long → collapsed by default
     const target = mockToday.overdue[3];
     mockSearchParams = { section: "today", reminderId: target.id, petId: "2" };
-    const { getByText } = render(<HealthToday />);
+    const { getByText, getAllByText } = render(<HealthToday />);
     getByText(target.title); // expanded although the list is long
-    expect(alert).toHaveBeenCalledTimes(1);
-    expect(alert.mock.calls[0][0]).toBe(target.title);
+    expect(getAllByText("Mark as given").length).toBe(6);
+    expect(getAllByText("Something was off").length).toBe(6);
+    expect(alert).not.toHaveBeenCalled();
+  });
+
+  it("an overdue dose is marked given on screen: no pop-up, a log is saved, the card is completed", async () => {
+    const alert = jest.spyOn(Alert, "alert").mockImplementation(() => {});
+    const fetchMock = jest.fn(async () => ({ ok: true, json: async () => ({ log: { id: 1 } }) }));
+    global.fetch = fetchMock;
+    mockToday.overdue = [overdueItem(0)];
+    const { getByText } = render(<HealthToday />);
+    await act(async () => {
+      fireEvent.press(getByText("Mark as given"));
+    });
+    expect(alert).not.toHaveBeenCalled();
+    expect(fetchMock).toHaveBeenCalledWith("/api/health/medical-care-logs", expect.objectContaining({ method: "POST" }));
+    const body = JSON.parse(fetchMock.mock.calls[0][1].body);
+    expect(body.status).toBe("given");
+    expect(body.givenAt).toBe("2026-06-10T15:34:00.000Z");
+    getByText("Heart pill 1 logged");
+  });
+
+  it("the alert's 'Mark given' button logs that dose as soon as Today finds it", async () => {
+    const fetchMock = jest.fn(async () => ({ ok: true, json: async () => ({ log: { id: 1 } }) }));
+    global.fetch = fetchMock;
+    mockToday.overdue = [overdueItem(0)];
+    mockSearchParams = { section: "today", reminderId: mockToday.overdue[0].id, petId: "2", logAction: "given" };
+    render(<HealthToday />);
+    await act(async () => {});
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(JSON.parse(fetchMock.mock.calls[0][1].body).status).toBe("given");
   });
 
   it("does nothing for an id that is not listed (already logged)", () => {
