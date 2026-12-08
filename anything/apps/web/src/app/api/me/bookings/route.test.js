@@ -115,4 +115,34 @@ describe('GET /api/me/bookings', () => {
       },
     );
   });
+
+  // Speed (health sweep 2026-12-08): the database is in another region, so each sequential round
+  // trip adds real latency to the owner hub, which polls this route. The two lists are fetched
+  // together and the credit flags come from ONE lookup over both lists.
+  it('issues upcoming + past together and looks up credit flags once for both lists', async () => {
+    auth.mockResolvedValue(SESSION);
+    let release;
+    const gate = new Promise((r) => { release = r; });
+    sql
+      .mockImplementationOnce(() => gate.then(() => [{ id: 1 }]))
+      .mockImplementationOnce(() => gate.then(() => [{ id: 2 }]))
+      .mockResolvedValueOnce([{ id: 2, pay_with_credit: true }]);
+
+    const pending = GET(req());
+    await new Promise((r) => setTimeout(r, 0));
+    // Both main SELECTs are in flight before either has answered.
+    expect(sql).toHaveBeenCalledTimes(2);
+    release();
+
+    const res = await pending;
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual({
+      upcoming: [{ id: 1, pay_with_credit: false }],
+      past: [{ id: 2, pay_with_credit: true }],
+    });
+    expect(sql).toHaveBeenCalledTimes(3);
+    const flagCall = sql.mock.calls[2];
+    expect((flagCall[0] ?? []).join(' ')).toContain('pay_with_credit');
+    expect(flagCall.slice(1)).toEqual([[1, 2]]);
+  });
 });
