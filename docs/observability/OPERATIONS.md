@@ -647,6 +647,7 @@ Grafana P1 rule fires (contact point Augusto webhook)
   -> GitHub repository_dispatch "grafana-alert"
   -> workflow "Claude autofix (Grafana alert)"
        1. preflight    kill switch? unknown alert name (ignored)? duplicate open autofix PR for this alert? ensure labels
+       1b. snapshot    (no model) read-only Grafana digest of the last 6 h with GRAFANA_READ_TOKEN, handed to step 2 as text (job output)
        2. investigate  Claude (read-only token, no PAT, no Grafana token, command allow-list, no alert free text) reads the rule from the repo + code,
                        writes /tmp/incident.md and maybe a patch (only changes under anything/apps/web/src are packaged)
        3. deliver      issue-only | PR -> merge gate -> wait for the 3 required checks -> sha-pinned squash merge
