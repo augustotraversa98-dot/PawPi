@@ -137,7 +137,12 @@ describe("answering", () => {
   it("accept creates the medication routine with the course dates; the vet is told", async () => {
     const plan = await sendOne();
     as(OWNER);
-    const res = await req(`/care-plans/${plan.id}`, "POST", { action: "accept", today: "2026-12-07" });
+    // The vet's plan starts on the server's (UTC) day; the owner accepts that same day. A fixed date here broke the
+    // test from the day after it was written (the plan then started later than the "today" sent).
+    const today = new Date().toISOString().slice(0, 10);
+    const lastDay = new Date(`${today}T00:00:00Z`);
+    lastDay.setUTCDate(lastDay.getUTCDate() + 6); // a 7-day course
+    const res = await req(`/care-plans/${plan.id}`, "POST", { action: "accept", today });
     expect(res.status).toBe(200);
     const body = await res.json();
     expect(body.plan.status).toBe("accepted");
@@ -146,7 +151,7 @@ describe("answering", () => {
     expect(r).toMatchObject({ routine_type: "medication", times: ["08:00", "20:00"], frequency: "twice_daily", notification_enabled: true, is_active: true });
     expect(r.medication_details).toMatchObject({
       medicationName: "Amoxicillin", dose: "250 mg", prescribedBy: "clinica-norte", instructions: "With food",
-      startDate: "2026-12-07", endDate: "2026-12-13", carePlanId: plan.id,
+      startDate: today, endDate: lastDay.toISOString().slice(0, 10), carePlanId: plan.id,
     });
     const told = await raw`select recipient_user_id as r, body from notifications where type = 'care_plan_answered'`;
     expect(told.map((n) => n.r)).toEqual([VET.profileId]);
