@@ -8,7 +8,7 @@ name: DB migration (approval-gated)
 #          Each must ship supabase/verify_NNNN.sql (scripts/db/migrate-plan.mjs). Refuses to continue unless the
 #          `production-db` environment exists AND requires a reviewer (otherwise GitHub would create it unprotected).
 #   apply  runs in environment `production-db` -> waits for the owner's approval. Per migration: verify BEFORE (all PASS =
-#          already applied, skip) -> apply (single transaction unless it uses CONCURRENTLY; lock_timeout 5 s so it never
+#          already applied, skip; a psql error or no rows = STOP, apply nothing) -> apply (single transaction unless it uses CONCURRENTLY; lock_timeout 5 s so it never
 #          queues behind live traffic) -> verify AFTER (must be all PASS, else the job fails and says what to do).
 #
 # Secret (ENVIRONMENT secret of `production-db`, never a repository secret): SUPABASE_MIGRATION_DB_URL = the Supabase
@@ -127,13 +127,28 @@ jobs:
           fi
           echo "::add-mask::$DB_URL"
           sudo apt-get install -y -qq postgresql-client >/dev/null 2>&1 || true
-          verify() { psql "$DB_URL" -X -q --csv -v ON_ERROR_STOP=1 -f "$1" > /tmp/verify.csv 2>/tmp/verify.err && node scripts/db/migrate-plan.mjs verify < /tmp/verify.csv; }
+          # verify: 0 = all PASS | 1 = verify ran and some row is not PASS | anything else = could not tell
+          # (psql failed: connection, auth, SQL error -> 3; no rows -> 2; checker crashed -> 3).
+          verify() {
+            : > /tmp/verify.csv
+            if ! psql "$DB_URL" -X -q --csv -v ON_ERROR_STOP=1 -f "$1" > /tmp/verify.csv 2>/tmp/verify.err; then
+              cat /tmp/verify.err >&2 || true
+              return 3
+            fi
+            node scripts/db/migrate-plan.mjs verify < /tmp/verify.csv
+          }
           while read -r number file vfile mode; do
             [ -n "$number" ] || continue
             echo "== $number ($file)"
-            if verify "$vfile"; then
+            verify "$vfile"; rc=$?
+            if [ "$rc" -eq 0 ]; then
               echo "$number: verify already all PASS before applying, so it is already live. Skipped." | tee -a "$GITHUB_STEP_SUMMARY"
               continue
+            fi
+            # Only "verify ran and some row is not PASS" means "not applied yet". Anything else: stop, apply nothing.
+            if [ "$rc" -ne 1 ]; then
+              echo "::error::$number: could not run its verify before applying (exit $rc: psql error or no rows; see above). Nothing was applied for $number or anything after it."
+              exit 1
             fi
             tx=--single-transaction; [ "$mode" = "no-tx" ] && tx=
             if ! psql "$DB_URL" -X -q -v ON_ERROR_STOP=1 $tx -f "$file"; then
@@ -141,7 +156,7 @@ jobs:
               exit 1
             fi
             if ! verify "$vfile"; then
-              cat /tmp/verify.csv || true
+              cat /tmp/verify.csv /tmp/verify.err 2>/dev/null || true
               echo "::error::$number was APPLIED but its verify is not all PASS. Look at the rows above and fix forward (or use supabase/rollback_$number.sql if it exists)."
               exit 1
             fi
