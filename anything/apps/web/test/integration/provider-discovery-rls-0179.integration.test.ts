@@ -136,14 +136,14 @@ describe('0179 keeps the same access', () => {
   it('provider_capabilities writes stay owner|admin only', async () => {
     for (const who of [STAFF.profileId, OUTSIDER.profileId]) {
       await expect(
-        asApp(who, (tx) => tx`insert into provider_capabilities (provider_id, capability) values (${PUBLISHED}, 'grooming')`),
+        asApp(who, (tx) => tx`insert into provider_capabilities (provider_id, capability) values (${PUBLISHED}, 'groomer')`),
       ).rejects.toThrow(/row-level security/);
       const del = await asApp(who, (tx) => tx`delete from provider_capabilities where provider_id = ${PUBLISHED} returning provider_id`);
       expect(del.length).toBe(0);
     }
     await asApp(OWNER.profileId, async (tx) => {
-      await tx`insert into provider_capabilities (provider_id, capability) values (${PUBLISHED}, 'grooming')`;
-      const del = await tx`delete from provider_capabilities where provider_id = ${PUBLISHED} and capability = 'grooming' returning provider_id`;
+      await tx`insert into provider_capabilities (provider_id, capability) values (${PUBLISHED}, 'groomer')`;
+      const del = await tx`delete from provider_capabilities where provider_id = ${PUBLISHED} and capability = 'groomer' returning provider_id`;
       expect(del.length).toBe(1);
     });
   });
