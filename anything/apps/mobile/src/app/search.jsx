@@ -56,8 +56,10 @@ export default function SearchScreen() {
     router.push({ pathname: "/pet-profile", params: { petId: String(petId) } });
   const openProvider = (slug) =>
     router.push({ pathname: "/service/provider", params: { slug } });
-  // Pet-parent rows looked tappable but did nothing: open a 1:1 chat (same push as Messages search).
-  const openOwner = (owner) =>
+  // A pet-parent result opens their pet's profile (any species: Shadow the cat like any dog). The search API sends
+  // each owner's pets; with several, the row expands to list them (SearchResults). Only an owner with no pet yet
+  // falls back to a 1:1 chat (same push as Messages search), so the row is never a dead tap.
+  const openOwnerChat = (owner) =>
     router.push({
       pathname: "/chat",
       params: {
@@ -190,7 +192,7 @@ export default function SearchScreen() {
             onRetry={() => search.refetch()}
             onOpenPet={openPet}
             onOpenProvider={openProvider}
-            onOpenOwner={openOwner}
+            onOpenOwnerChat={openOwnerChat}
           />
         ) : (
           <Discover
@@ -354,7 +356,9 @@ function EmptyState({ emoji = "🔍", mark = false, title, subtitle }) {
 }
 
 // A failed read is an error with Retry, never "No results" / "Nothing here yet" (R4-4-12).
-function SearchResults({ t, data, isLoading, isError, onRetry, onOpenPet, onOpenProvider, onOpenOwner }) {
+function SearchResults({ t, data, isLoading, isError, onRetry, onOpenPet, onOpenProvider, onOpenOwnerChat }) {
+  // The pet-parent row whose pets are listed under it (an owner with more than one pet).
+  const [expandedOwnerId, setExpandedOwnerId] = useState(null);
   if (isLoading) return <Loading />;
   if (isError) return <ErrorState testID="search-error" onRetry={onRetry} style={{ paddingTop: 48 }} />;
   const pets = data?.pets ?? [];
@@ -423,16 +427,47 @@ function SearchResults({ t, data, isLoading, isError, onRetry, onOpenPet, onOpen
             color={COLORS.sage}
             label={t("search.petParents")}
           />
-          {owners.map((o) => (
-            <ResultRow
-              key={`owner-${o.id}`}
-              testID="search-owner"
-              avatar={o.avatar_url}
-              fallbackIcon={User}
-              title={ownerDisplayName(o.full_name, t)}
-              onPress={onOpenOwner ? () => onOpenOwner(o) : undefined}
-            />
-          ))}
+          {owners.map((o) => {
+            const ownerPets = (o.pets ?? []).filter((p) => p?.id != null);
+            const expanded = ownerPets.length > 1 && String(expandedOwnerId) === String(o.id);
+            const onPress = () => {
+              if (ownerPets.length === 1) return onOpenPet(ownerPets[0].id);
+              if (ownerPets.length > 1) {
+                return setExpandedOwnerId(expanded ? null : o.id);
+              }
+              return onOpenOwnerChat(o);
+            };
+            return (
+              <React.Fragment key={`owner-${o.id}`}>
+                <ResultRow
+                  testID="search-owner"
+                  avatar={o.avatar_url}
+                  fallbackIcon={User}
+                  title={ownerDisplayName(o.full_name, t)}
+                  subtitle={
+                    ownerPets.length > 0
+                      ? ownerPets.map((p) => p.name).filter(Boolean).join(" • ")
+                      : t("search.ownerNoPets")
+                  }
+                  accessibilityState={ownerPets.length > 1 ? { expanded } : undefined}
+                  onPress={onPress}
+                />
+                {expanded
+                  ? ownerPets.map((p) => (
+                      <ResultRow
+                        key={`owner-${o.id}-pet-${p.id}`}
+                        testID="search-owner-pet"
+                        indent
+                        avatar={p.avatar_url}
+                        fallbackIcon={PawPrint}
+                        title={p.name}
+                        onPress={() => onOpenPet(p.id)}
+                      />
+                    ))
+                  : null}
+              </React.Fragment>
+            );
+          })}
         </>
       )}
     </View>
@@ -620,6 +655,8 @@ function ResultRow({
   title,
   subtitle,
   stats,
+  indent = false,
+  accessibilityState,
   onPress,
 }) {
   const Wrapper = onPress ? TouchableOpacity : View;
@@ -627,9 +664,11 @@ function ResultRow({
     <Wrapper
       testID={testID}
       accessibilityRole={onPress ? "button" : undefined}
+      accessibilityState={accessibilityState}
       onPress={onPress}
       style={{
         marginHorizontal: 16,
+        marginLeft: indent ? 40 : 16,
         marginBottom: 12,
         backgroundColor: COLORS.card,
         borderRadius: 20,

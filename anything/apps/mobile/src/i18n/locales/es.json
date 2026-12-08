@@ -1236,7 +1236,8 @@
     "lockedPromptTitle": "Posteá tu momento diario para ver esto",
     "lockedPromptBody": "Compartí el tuyo de hoy y se desbloquea este, junto con todos los demás.",
     "lockedPromptCta": "Postear el momento de hoy",
-    "lockedPromptDismiss": "Ahora no"
+    "lockedPromptDismiss": "Ahora no",
+    "ownerNoPets": "Sin mascotas aún · tocá para escribirle"
   },
   "messages": {
     "title": "Mensajes",
