@@ -107,7 +107,7 @@ GRAFANA_URL=https://<stack>.grafana.net GRAFANA_READ_TOKEN=glsa_... node scripts
 | Place | Name | Used by |
 |---|---|---|
 | GitHub secret | `GRAFANA_READ_TOKEN` (+ the existing `GRAFANA_URL`) | The autofix workflow's `snapshot` job (no model) runs the digest and passes the text to the investigation as a job output, so the model gets numbers, never the token. **Live since 2026-12-08** |
-| Claude cloud environment used by the scheduled tasks | env vars `GRAFANA_URL`, `GRAFANA_READ_TOKEN` | L2 and L3 run the digest directly |
+| (no token) the scheduled tasks L2 and L3 | `node scripts/observability/fetch-digest.mjs --hours 6` | Dispatches `.github/workflows/health-digest.yml` with a one-time public key; the run prints the digest **sealed** to that key (RSA-OAEP + AES-GCM, `digest-seal.mjs`), and only the session that made the key can open it. Nothing readable lands in the public log, and the session never sees the token |
 
 The digest is never posted to a public issue: the repo is public, so it stays in the agent's session and in private summaries.
 
