@@ -32,6 +32,8 @@ import {
 import KeyboardAwareScrollView from "@/components/KeyboardAwareScrollView";
 import { goBackOr } from "@/utils/navigationBack";
 import { confirmDiscard } from "@/hooks/useRouteDiscardGuard";
+import { rewardLine } from "@/utils/rewardText";
+import { speciesEmoji } from "@/constants/species";
 
 const C = {
   cream: COLORS.cream,
@@ -171,9 +173,9 @@ export default function LostFoundScreen() {
                 {r.notes ? (
                   <Text style={{ fontSize: 13, color: C.mutedBrown, marginBottom: 10 }}>{r.notes}</Text>
                 ) : null}
-                {r.reward ? (
+                {rewardLine(r.reward, t) ? (
                   <Text style={{ fontSize: 13, fontWeight: "700", color: C.sageDark, marginBottom: 10 }}>
-                    {t("lostFound.reward")}: {r.reward}
+                    {rewardLine(r.reward, t)}
                   </Text>
                 ) : null}
                 <TouchableOpacity
@@ -196,7 +198,7 @@ export default function LostFoundScreen() {
               <MyActiveReport report={myActive} onResolve={() => confirmResolve(myActive)} resolving={resolve.isPending} />
             ) : (
               <View style={{ alignItems: "center", padding: 20 }}>
-                <Text style={{ fontSize: 40 }}>🐕</Text>
+                {speciesEmoji(currentPet?.species) ? <Text style={{ fontSize: 40 }}>{speciesEmoji(currentPet?.species)}</Text> : null}
                 <Text style={{ fontSize: 16, fontWeight: "800", color: C.warmBrown, marginTop: 12 }}>
                   {t("lostFound.petIsSafe", { name: currentPet?.name || t("lostFound.yourPet") })}
                 </Text>
@@ -229,6 +231,7 @@ export default function LostFoundScreen() {
         onClose={() => setMarkVisible(false)}
         markLost={markLost}
         insets={insets}
+        startCoord={location}
       />
     </View>
   );
@@ -354,9 +357,15 @@ function SightingModal({ report, onClose, insets }) {
   );
 }
 
-function MarkLostModal({ visible, pet, onClose, markLost, insets }) {
+function MarkLostModal({ visible, pet, onClose, markLost, insets, startCoord }) {
   const { t } = useTranslation();
   const [coord, setCoord] = useState(null);
+  // Start the pin where the owner is (the screen already has their location): a panicking owner
+  // should not have to find themselves on a map first. They can still move it.
+  useEffect(() => {
+    if (visible && !coord && startCoord) setCoord(startCoord);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [visible, startCoord]);
   const [area, setArea] = useState("");
   const [notes, setNotes] = useState("");
   const [reward, setReward] = useState("");
@@ -364,7 +373,11 @@ function MarkLostModal({ visible, pet, onClose, markLost, insets }) {
   const reset = () => { setArea(""); setNotes(""); setReward(""); setCoord(null); };
   const requestClose = () => {
     if (markLost.isPending) return;
-    if (!(coord || area.trim() || notes.trim() || reward.trim())) return onClose();
+    const movedPin = coord && coord !== startCoord;
+    if (!(movedPin || area.trim() || notes.trim() || reward.trim())) {
+      setCoord(null);
+      return onClose();
+    }
     confirmDiscard(t, () => {
       reset();
       onClose();
@@ -546,3 +559,7 @@ const styles = {
     marginTop: 20,
   },
 };
+
+// Route-level crash fallback: a render error here shows "Try again" / "Go home" for this screen
+// instead of the whole-app root boundary (which re-mounts the same crashing screen).
+export { RouteErrorBoundary as ErrorBoundary } from "@/components/ErrorBoundary";

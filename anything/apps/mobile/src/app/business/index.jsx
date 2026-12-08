@@ -1,15 +1,8 @@
 import React, { useMemo, useState, useCallback } from "react";
-import {
-  View,
-  Text,
-  Image,
-  ScrollView,
-  Modal,
-  ActivityIndicator,
-  Alert,
-  useWindowDimensions,
-  Switch,
-} from "react-native";
+import { View, Text, ScrollView, Modal, ActivityIndicator, Alert, useWindowDimensions } from "react-native";
+// Network photos: cached, downsampled, retried (see RemoteImage).
+import Image from "@/components/ui/RemoteImage";
+import { Switch } from "@/components/ui/Switch";
 import * as Location from "expo-location";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useGuardedRouter } from "@/hooks/useGuardedRouter";
@@ -242,8 +235,10 @@ function AcceptingWalksCard({ providerId, t }) {
       }
       try {
         await setLive.mutateAsync({ accepting: next, lat, lng });
+        return true;
       } catch (e) {
         Alert.alert(t("business.available.error"), friendlyErrorMessage(e));
+        return false; // the switch goes back to the saved value
       }
     },
     [setLive, t],
@@ -293,7 +288,6 @@ function AcceptingWalksCard({ providerId, t }) {
       <Switch
         value={accepting}
         onValueChange={onToggle}
-        disabled={setLive.isPending}
         trackColor={{ true: COLORS.sageDark, false: COLORS.peach }}
         accessibilityLabel={t("business.available.title")}
         testID="business-accepting-walks-switch"

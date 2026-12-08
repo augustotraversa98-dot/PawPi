@@ -192,3 +192,74 @@ export function dayHeader(date, lang = "en") {
   const idx = (d.getDay() + 6) % 7;
   return `${weekdayName(WEEKDAYS[idx].key, lang)} ${d.getDate()}`;
 }
+
+// ── Editing (quick-add, drag to move / resize) ─────────────────────────────────
+export const SNAP_MIN = 15; // drag / resize granularity
+export const DEFAULT_ENTRY_MIN = 30; // a new appointment or block from a tap
+
+export { hhmm };
+
+// "HH:MM" → minutes since midnight (null when malformed).
+export function parseHhmm(value) {
+  const m = typeof value === "string" && value.match(/^(\d{1,2}):(\d{2})$/);
+  if (!m) return null;
+  const h = Number(m[1]);
+  const min = Number(m[2]);
+  if (h > 23 || min > 59) return null;
+  return h * 60 + min;
+}
+
+function offsetMs(timeZone, instant) {
+  const z = zonedMinutes(instant, timeZone);
+  const [y, mo, d] = z.date.split("-").map(Number);
+  const asUtc = Date.UTC(y, mo - 1, d, Math.floor(z.minutes / 60), z.minutes % 60);
+  const floored = Math.floor(instant.getTime() / 60000) * 60000;
+  return asUtc - floored;
+}
+
+// 'YYYY-MM-DD' + minutes since midnight as WALL-CLOCK time in `timeZone` → the absolute ISO instant.
+// Same two-pass correction as the server's composeIso (api/utils/availability.js), so a time picked on
+// the grid means exactly what the booking flow means by it, across DST too. minutes may be ≥ 1440
+// (rolls into the next day).
+export function zonedToIso(dateStr, minutes, timeZone) {
+  const [y, mo, d] = String(dateStr).split("-").map(Number);
+  const guess = new Date(Date.UTC(y, mo - 1, d, 0, 0) + minutes * 60000);
+  const pass1 = new Date(guess.getTime() - offsetMs(timeZone, guess));
+  return new Date(guess.getTime() - offsetMs(timeZone, pass1)).toISOString();
+}
+
+// Round minutes to the nearest step (default SNAP_MIN).
+export function snapMinutes(minutes, step = SNAP_MIN) {
+  return Math.round(minutes / step) * step;
+}
+
+// The grid minute (provider wall-clock) at a y offset inside a day column, floored to `step`.
+export function minutesAtY(y, gridStartMin, step = 30) {
+  return gridStartMin + Math.floor(y / PX_PER_MIN / step) * step;
+}
+
+// A hand-added entry (provider_calendar_entries) shaped like a booking so the grid lays both out the
+// same way. A multi-day entry (a day-off block) is split into one piece per provider-zone day.
+export function entryPieces(entry, timeZone) {
+  const start = new Date(entry.starts_at);
+  const end = new Date(entry.ends_at);
+  if (Number.isNaN(start.getTime()) || Number.isNaN(end.getTime()) || end <= start) return [];
+  const pieces = [];
+  let cursor = start;
+  for (let guard = 0; guard < 40 && cursor < end; guard += 1) {
+    const z = zonedMinutes(cursor, timeZone);
+    const nextMidnight = new Date(zonedToIso(z.date, 1440, timeZone));
+    const pieceEnd = nextMidnight < end ? nextMidnight : end;
+    pieces.push({
+      ...entry,
+      _entry: true,
+      _key: `entry-${entry.id}-${z.date}`,
+      start_at: cursor.toISOString(),
+      end_at: pieceEnd.toISOString(),
+      _clippedStart: cursor > start,
+      _clippedEnd: pieceEnd < end,
+    });
+    cursor = pieceEnd;
+  }
+  return pieces;
+}

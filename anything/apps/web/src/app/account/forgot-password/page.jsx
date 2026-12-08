@@ -35,7 +35,7 @@ export default function ForgotPasswordPage() {
       const res = await fetch("/api/account/forgot-password", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ email: email.trim() }),
+        body: JSON.stringify({ email: email.trim(), lang }),
       });
 
       if (!res.ok) {

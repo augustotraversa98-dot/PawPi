@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { render, screen } from "@testing-library/react";
+import { render, screen, within, waitFor } from "@testing-library/react";
 import { MemoryRouter } from "react-router";
 
 // Every capability — a provider holding all of these sees every nav section.
@@ -104,12 +104,28 @@ describe("ProviderShell foundation", () => {
     expect(await screen.findByText("Happy Paws")).toBeInTheDocument();
     // shell chrome
     expect(screen.getByText("PawPi Provider")).toBeInTheDocument();
-    expect(screen.getByText("Bookings")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Bookings" })).toBeInTheDocument();
     // render-prop received the resolved active provider id
     expect(screen.getByText("active:1")).toBeInTheDocument();
   });
 
-  it("renders all 18 nav items, still one flat set of links", async () => {
+  it("on a phone, the menu button opens the sidebar as a drawer and the close button shuts it", async () => {
+    mockProviders([{ id: 1, name: "Happy Paws", provider_type: "vet" }]);
+    render(
+      <MemoryRouter>
+        <ProviderShell active="bookings">{() => <div />}</ProviderShell>
+      </MemoryRouter>,
+    );
+    await screen.findByText("Happy Paws");
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    screen.getByRole("button", { name: "Open menu" }).click();
+    const drawer = await screen.findByRole("dialog");
+    expect(within(drawer).getByRole("link", { name: "Bookings" })).toBeInTheDocument();
+    within(drawer).getAllByRole("button", { name: "Close menu" })[0].click();
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+  });
+
+  it("renders all 19 nav items, still one flat set of links", async () => {
     // A provider holding every capability sees every section (nothing filtered out).
     mockProviders([
       { id: 1, name: "Happy Paws", provider_type: "vet", capabilities: ALL_CAPS },
@@ -130,6 +146,7 @@ describe("ProviderShell foundation", () => {
       "Calendar",
       "Calendar import",
       "Storefront",
+      "My website",
       "Services",
       "Products",
       "Locations",

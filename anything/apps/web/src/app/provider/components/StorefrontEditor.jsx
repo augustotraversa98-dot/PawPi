@@ -37,7 +37,7 @@ import { centsToInput, dollarsToCents } from "../lib/money";
 import { COLORS } from "../lib/colors";
 import storefrontCopy from "../i18n/storefront";
 import { useProviderCopy } from "../i18n/lib/useProviderCopy";
-import { fill } from "../i18n/lib/format";
+import { fill, formatMoney } from "../i18n/lib/format";
 import { serverErrorMessage } from "../i18n/lib/serverError";
 
 // /provider/storefront → "View as customer" → "Edit storefront" (Storefront Phase 2c-ii). The
@@ -59,17 +59,9 @@ const dragAccessibility = (drag) => ({
   },
 });
 
-const money = (cents, currency = "ARS") => {
-  if (cents == null || Number.isNaN(cents)) return "";
-  const code = (currency || "ARS").toUpperCase();
-  const whole = Math.trunc(Math.abs(cents) / 100);
-  const frac = Math.abs(cents) % 100;
-  if (code === "ARS") {
-    const grouped = String(whole).replace(/\B(?=(\d{3})+(?!\d))/g, ".");
-    return `$${grouped}${frac === 0 ? "" : `,${String(frac).padStart(2, "0")}`}`;
-  }
-  return `${code} ${whole}.${String(frac).padStart(2, "0")}`;
-};
+// The panel's one price format (i18n/lib/format formatMoney). Blank when there is no price.
+const money = (cents, currency, lang) =>
+  cents == null || Number.isNaN(cents) ? "" : formatMoney(cents, currency, lang);
 
 // Customer-facing service order (matches the public read: featured → sort_order → created_at).
 const byMerchandising = (a, b) => {
@@ -452,7 +444,7 @@ function SortableProductRow({ product, saleRaw, onToggleFeatured, onChangeSale }
         <span className="min-w-0 flex-1 truncate text-sm font-bold" style={{ color: COLORS.brown }}>
           {product.name}
         </span>
-        <span className="text-sm font-bold" style={{ color: COLORS.coral }}>{money(product.price_cents, product.currency)}</span>
+        <span className="text-sm font-bold" style={{ color: COLORS.coral }}>{money(product.price_cents, product.currency, lang)}</span>
         <button
           type="button"
           onClick={onToggleFeatured}
@@ -514,7 +506,7 @@ function ServiceEditor({ services, sensors, onDragEnd, onToggleFeatured, accessi
 }
 
 function SortableServiceRow({ service, onToggleFeatured }) {
-  const { t } = useProviderCopy(storefrontCopy);
+  const { t, lang } = useProviderCopy(storefrontCopy);
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({
     id: service.id,
     attributes: { roleDescription: t.drag.role },
@@ -539,7 +531,7 @@ function SortableServiceRow({ service, onToggleFeatured }) {
       </button>
       <span className="min-w-0 flex-1 truncate text-sm font-bold" style={{ color: COLORS.brown }}>{service.name}</span>
       {service.price_cents != null ? (
-        <span className="text-sm font-bold" style={{ color: COLORS.coral }}>{money(service.price_cents)}</span>
+        <span className="text-sm font-bold" style={{ color: COLORS.coral }}>{money(service.price_cents, "ARS", lang)}</span>
       ) : null}
       <button
         type="button"

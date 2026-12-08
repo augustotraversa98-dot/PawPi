@@ -172,16 +172,13 @@ function HealthScreenContent() {
         intensity={BLUR.regular}
         style={{ borderBottomWidth: 1, borderColor: MATERIALS.glassBorder }}
         contentStyle={{
-          paddingHorizontal: SPACING.md,
-          paddingVertical: SPACING.md,
+          paddingHorizontal: SPACING.sm,
+          paddingVertical: SPACING.sm,
         }}
       >
-        <ScrollView
-          horizontal
-          showsHorizontalScrollIndicator={false}
-          style={{ flexGrow: 0 }}
-          contentContainerStyle={{ gap: SPACING.sm }}
-        >
+        {/* Four equal segments that always fit (was a horizontal scroll with the indicator hidden:
+            "Vet Record" / "Historia clínica" sat off-screen on every phone and nothing hinted at it). */}
+        <View style={{ flexDirection: "row", gap: SPACING.xs }}>
           {SECTIONS.map((section) => {
             const isActive = activeSection === section.id;
             const Icon = section.icon;
@@ -192,11 +189,13 @@ function HealthScreenContent() {
                 accessibilityRole="button"
                 accessibilityState={{ selected: isActive }}
                 style={{
-                  flexDirection: "row",
+                  flex: 1,
+                  minHeight: 44,
                   alignItems: "center",
-                  gap: 6,
-                  paddingHorizontal: SPACING.lg,
-                  paddingVertical: SPACING.sm + 2,
+                  justifyContent: "center",
+                  gap: 2,
+                  paddingHorizontal: SPACING.xs,
+                  paddingVertical: SPACING.xs + 2,
                   borderRadius: RADIUS.control,
                   backgroundColor: isActive ? COLORS.coral : MATERIALS.glassTintLight,
                   borderWidth: 1,
@@ -205,9 +204,15 @@ function HealthScreenContent() {
               >
                 <Icon size={16} color={isActive ? "#FFF" : COLORS.terracotta} />
                 <Text
+                  // Two lines + shrink: "Historia clínica" wraps, a long single word ("Estadísticas") shrinks a little.
+                  numberOfLines={2}
+                  adjustsFontSizeToFit
+                  minimumFontScale={0.75}
+                  maxFontSizeMultiplier={1.3}
                   style={[
-                    TYPE.callout,
+                    TYPE.footnote,
                     {
+                      textAlign: "center",
                       fontWeight: isActive ? "800" : "600",
                       color: isActive ? "#FFF" : COLORS.warmBrown,
                     },
@@ -218,7 +223,7 @@ function HealthScreenContent() {
               </PressableScale>
             );
           })}
-        </ScrollView>
+        </View>
       </GlassSurface>
 
       {/* Content Area */}

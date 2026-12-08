@@ -48,7 +48,7 @@ describe("ensureDailyReturnReminder", () => {
   });
 
   it("re-schedules ONCE (same identifier, so it replaces) when the body changes - e.g. the owner switched language", async () => {
-    await ensureDailyReturnReminder("Your pup would love to see you today");
+    await ensureDailyReturnReminder("Your pet would love to see you today");
     Notifications.scheduleNotificationAsync.mockClear();
     Notifications.cancelScheduledNotificationAsync.mockClear();
     const id = await ensureDailyReturnReminder("A tu mascota le encantaría verte hoy");
@@ -66,7 +66,7 @@ describe("ensureDailyReturnReminder", () => {
   it("falls back to the localized default body when the caller passes none", async () => {
     await ensureDailyReturnReminder();
     expect(Notifications.scheduleNotificationAsync.mock.calls[0][0].content.body).toBe(
-      "Your pup would love to see you today 🐾",
+      "Your pet would love to see you today 🐾",
     );
   });
 

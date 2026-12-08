@@ -6,7 +6,7 @@
 jest.mock("react-i18next", () => require("@/i18n/testMock").makeReactI18nextMock());
 
 import React from "react";
-import { render, fireEvent, act } from "@testing-library/react-native";
+import { render, fireEvent, act, waitFor } from "@testing-library/react-native";
 
 let mockMessages;
 let mockParams = { threadId: "5", otherUserId: "9", otherName: "Jane Doe", otherAvatar: "" };
@@ -106,6 +106,17 @@ test("opened without a threadId and the thread cannot be started: a message, not
   mockStartDM.mockRejectedValue(new Error("nope"));
   const { findByText } = render(<ChatScreen />);
   expect(await findByText("Something went wrong. Please try again.")).toBeTruthy();
+});
+
+test("a thread that could not be started offers Retry, which tries again and opens the chat", async () => {
+  mockParams = { otherUserId: "9", otherName: "Jane Doe", otherAvatar: "" };
+  mockStartDM.mockReset();
+  mockStartDM.mockRejectedValueOnce(new Error("offline")).mockResolvedValueOnce({ thread: { id: 78 } });
+  const { findByTestId } = render(<ChatScreen />);
+  const retry = await findByTestId("chat-retry");
+  await act(async () => fireEvent.press(retry));
+  expect(mockStartDM).toHaveBeenCalledTimes(2);
+  await waitFor(() => expect(mockMarkRead).toHaveBeenCalledWith("78"));
 });
 
 test("opened WITH a threadId: no thread request", () => {

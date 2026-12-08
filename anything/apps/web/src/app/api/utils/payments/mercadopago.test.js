@@ -312,8 +312,8 @@ describe('createCheckout quality enrichment', () => {
     const body = bodyOfLastCall();
     expect(body.items[0]).toMatchObject({
       id: '7',
-      title: 'PawPi booking #7',
-      description: 'PawPi booking order #7',
+      title: 'PawPi · Turno #7',
+      description: 'Turno a través de PawPi (pedido #7)',
       category_id: 'services',
     });
     expect(body.statement_descriptor).toBe('PAWPI');

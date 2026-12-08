@@ -65,10 +65,12 @@ describe("owner", () => {
   // resolves). Now it says so, in the app language; closing the sheet stays quiet.
   test("a share sheet that cannot open says so (ES); closing the sheet does not", async () => {
     await i18n.changeLanguage("es");
-    const share = jest.spyOn(Share, "share").mockResolvedValueOnce({ action: Share.dismissedAction });
+    const share = jest.spyOn(Share, "share").mockResolvedValue({ action: Share.dismissedAction });
     const screen = panel();
     await act(async () => fireEvent.press(screen.getByTestId("invite-code-create")));
     await waitFor(() => screen.getByTestId("invite-code-share"));
+    // Creating the code opens the share sheet by itself (no second tap needed).
+    expect(share).toHaveBeenCalledTimes(1);
     await act(async () => fireEvent.press(screen.getByTestId("invite-code-share")));
     expect(alertSpy).not.toHaveBeenCalled();
 
@@ -149,6 +151,6 @@ describe("joining", () => {
   test("onboarding offers it, so a new account without a dog can reach it", () => {
     const screen = wrap(<HaveInviteCodeLink />);
     fireEvent.press(screen.getByText("I have an invite code"));
-    expect(mockRouter.push).toHaveBeenCalledWith("/pet-sharing?tab=shared");
+    expect(mockRouter.push).toHaveBeenCalledWith("/pet-sharing?tab=shared&from=onboarding");
   });
 });

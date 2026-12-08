@@ -24,6 +24,8 @@ import AdoptionDateField from "@/components/Pets/AdoptionDateField";
 import { ageFormFromPet, estimateToSave, hasInvalidAge, petKeepsEstimates } from "@/utils/petAgeForm";
 import { decimalToInput, parseWeight } from "@/utils/decimal";
 import BreedPicker from "@/components/BreedPicker";
+import SpeciesPicker from "@/components/Pets/SpeciesPicker";
+import { breedListFor, DEFAULT_SPECIES, normalizeSpecies, speciesEmoji } from "@/constants/species";
 import { canonicalizeDateValue } from "@/utils/canonicalDateTime";
 import {
   COLORS,
@@ -75,6 +77,7 @@ export default function ProfileEditScreen() {
 
   const [formData, setFormData] = useState({
     photo: null,
+    species: DEFAULT_SPECIES,
     name: "",
     handle: "",
     breed: "",
@@ -173,6 +176,7 @@ export default function ProfileEditScreen() {
       seededAge.current = ageFormFromPet(currentPet);
       const seeded = {
         photo: currentPet.avatar_url || null,
+        species: normalizeSpecies(currentPet.species),
         name: currentPet.name || "",
         handle: currentPet.handle || "",
         breed: currentPet.breed || "",
@@ -257,6 +261,7 @@ export default function ProfileEditScreen() {
         name: formData.name.trim(),
         handle: formData.handle || null,
         avatar_url: uploadedAvatarUrl,
+        species: normalizeSpecies(formData.species),
         breed: formData.breed || null,
         gender: formData.gender || null,
         weight: weight.value ?? null,
@@ -425,7 +430,7 @@ export default function ProfileEditScreen() {
                   alignItems: "center",
                 }}
               >
-                <Text style={{ fontSize: 60 }}>🐕</Text>
+                <Text style={{ fontSize: 60 }}>{speciesEmoji(formData.species)}</Text>
               </View>
             )}
             <PressableScale
@@ -482,17 +487,67 @@ export default function ProfileEditScreen() {
             />
           </View>
 
-          {/* Breed — searchable picker (canonical list + Mixed breed + custom) */}
+          {/* Kind of pet (0178). Changing it is allowed (a mistaken tap must not strand the owner) but asks first,
+              because routines and care lists follow the species. The breed from the other list is cleared. */}
+          <View style={{ marginBottom: SPACING.xl }}>
+            <SpeciesPicker
+              title={t("species.pickerLabel")}
+              value={formData.species}
+              onChange={(species) => {
+                if (species === formData.species) return;
+                const apply = () =>
+                  setFormData((prev) => ({ ...prev, species, breed: "" }));
+                const saved = normalizeSpecies(currentPet?.species);
+                if (species === saved) return apply();
+                Alert.alert(
+                  t("species.changeTitle"),
+                  t("species.changeBody", {
+                    name: formData.name.trim() || currentPet?.name || "",
+                    species: t(`species.names.${species}`),
+                  }),
+                  [
+                    { text: t("common.cancel"), style: "cancel" },
+                    { text: t("species.changeConfirm"), onPress: apply },
+                  ],
+                );
+              }}
+            />
+          </View>
+
+          {/* Breed — dog / cat: searchable picker (canonical list + Mixed breed + custom); other species: free text */}
           <View style={{ marginBottom: SPACING.xl }}>
             <Text style={[fieldLabelStyle, { marginBottom: SPACING.sm }]}>
-              {t("profileEdit.fieldBreed")}
+              {breedListFor(formData.species) ? t("profileEdit.fieldBreed") : t("species.kindLabel")}
             </Text>
-            <BreedPicker
-              value={formData.breed}
-              onChange={(value) =>
-                setFormData((prev) => ({ ...prev, breed: value }))
-              }
-            />
+            {breedListFor(formData.species) ? (
+              <BreedPicker
+                key={formData.species}
+                species={formData.species}
+                value={formData.breed}
+                onChange={(value) =>
+                  setFormData((prev) => ({ ...prev, breed: value }))
+                }
+              />
+            ) : (
+              <TextInput
+                testID="profile-edit-kind"
+                value={formData.breed}
+                onChangeText={(text) => setFormData((prev) => ({ ...prev, breed: text }))}
+                placeholder={t("species.kindPlaceholder")}
+                placeholderTextColor={COLORS.mutedBrown}
+                maxLength={60}
+                accessibilityLabel={t("species.kindLabel")}
+                style={[
+                  TYPE.body,
+                  {
+                    backgroundColor: MATERIALS.surfaceSunken,
+                    borderRadius: RADIUS.control,
+                    padding: SPACING.lg,
+                    color: COLORS.warmBrown,
+                  },
+                ]}
+              />
+            )}
           </View>
 
           {/* Gender */}

@@ -59,8 +59,16 @@ export default function BusinessProfile() {
     router.push("/business/settings");
   }, [router]);
 
+  // Back to the pet app. Reached from the pet app's More menu (business pushed on top of the pet
+  // tabs): pop back to that SAME pet app. A replace here stacked a second copy of the pet tabs on
+  // the first, so Back from the pet home landed on another pet app and each round trip added one.
+  // A staff-only launch has no pet app behind it: replace as before.
   const switchToPetApp = useCallback(() => {
-    router.replace("/(tabs)");
+    if (typeof router.dismissTo === "function" && router.canGoBack?.()) {
+      router.dismissTo("/(tabs)");
+    } else {
+      router.replace("/(tabs)");
+    }
   }, [router]);
 
   // Log out — mirrors the pet-owner OwnerMenu logout exactly: clear local

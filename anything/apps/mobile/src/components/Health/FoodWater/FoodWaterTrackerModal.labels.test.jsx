@@ -5,6 +5,7 @@ import { render, fireEvent } from "@testing-library/react-native";
 // ("low", "normal", "high", "breakfast"…) instead of words in the app's language.
 jest.mock("react-i18next", () => ({ useTranslation: () => ({ t: (key) => key, i18n: { language: "es" } }) }));
 jest.mock("react-native-safe-area-context", () => ({ useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }) }));
+jest.mock("@/hooks/usePetProfile", () => ({ useCurrentPet: () => ({ data: { id: 1, species: "dog" } }) }));
 jest.mock("@/hooks/useHealthTracking", () => ({ useLogFood: () => ({ mutate: jest.fn(), mutateAsync: jest.fn(), isPending: false }) }));
 
 import FoodWaterTrackerModal from "./FoodWaterTrackerModal";

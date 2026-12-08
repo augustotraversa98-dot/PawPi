@@ -4,7 +4,7 @@ describe("determinePetsRoute — the EntryPoint gate's three outcomes", () => {
   it("200 + empty array → genuinely new user → onboarding", () => {
     expect(determinePetsRoute({ ok: true, status: 200, pets: [] })).toEqual({
       action: "onboarding",
-      destination: "/onboarding-photo",
+      destination: "/onboarding",
     });
   });
 
@@ -28,7 +28,7 @@ describe("determinePetsRoute — the EntryPoint gate's three outcomes", () => {
   it("non-staff account (no pets, no providers) → normal pet onboarding", () => {
     expect(
       determinePetsRoute({ ok: true, status: 200, pets: [], providers: [] }),
-    ).toEqual({ action: "onboarding", destination: "/onboarding-photo" });
+    ).toEqual({ action: "onboarding", destination: "/onboarding" });
   });
 
   it("BOTH staff AND a pet owner → keep the pet app (home), never Business home here", () => {
@@ -47,7 +47,7 @@ describe("determinePetsRoute — the EntryPoint gate's three outcomes", () => {
     // providers undefined (fetch failed / not run) with empty pets → still onboarding, never business.
     expect(determinePetsRoute({ ok: true, status: 200, pets: [] })).toEqual({
       action: "onboarding",
-      destination: "/onboarding-photo",
+      destination: "/onboarding",
     });
   });
 
@@ -113,7 +113,7 @@ describe("determinePetsRoute — pets already known this session (launch hardeni
     for (const knownPets of [undefined, null, []]) {
       expect(determinePetsRoute({ ok: true, status: 200, pets: [], knownPets })).toEqual({
         action: "onboarding",
-        destination: "/onboarding-photo",
+        destination: "/onboarding",
       });
     }
   });
@@ -147,7 +147,7 @@ describe("determinePetsRoute — a person whose only dog is SHARED with them", (
   it("a person with NO dog at all (own or shared) still gets onboarding", () => {
     expect(determinePetsRoute({ ok: true, status: 200, pets: [] })).toEqual({
       action: "onboarding",
-      destination: "/onboarding-photo",
+      destination: "/onboarding",
     });
   });
 

@@ -202,7 +202,9 @@ describe.each(["ios", "android"])("Medical Care item delete on %s", (os) => {
     const keys = invalidateSpy.mock.calls.map(([arg]) => JSON.stringify(arg.queryKey));
     expect(keys).toContain(JSON.stringify(["reminder-dismissals", 2]));
     expect(keys.some((k) => k.startsWith('["routines"'))).toBe(true);
-    expect(alertSpy).toHaveBeenCalledWith("Routine deleted");
+    expect(screen.getByTestId("routines-notice")).toBeTruthy(); // a short on-screen "Routine deleted", no pop-up to dismiss
+    expect(screen.getByText("Routine deleted")).toBeTruthy();
+    expect(alertSpy).not.toHaveBeenCalledWith("Routine deleted");
   });
 
   it("a failed save keeps the item visible and says so", async () => {

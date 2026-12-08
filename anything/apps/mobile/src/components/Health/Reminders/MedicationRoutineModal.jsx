@@ -6,8 +6,9 @@ import {
   Text,
   TouchableOpacity,
   TextInput,
-  Switch,
+  Alert,
 } from "react-native";
+import { Switch } from "@/components/ui/Switch";
 import KeyboardSafeSheet from "@/components/KeyboardSafeSheet";
 import useFormBaseline from "@/hooks/useFormBaseline";
 import { X } from "lucide-react-native";
@@ -55,7 +56,11 @@ export default function MedicationRoutineModal({
     if (editingRoutine) {
       setMedicationName(editingRoutine.medicationName || "");
       setDose(editingRoutine.dose || "");
-      setFrequency(editingRoutine.frequency || ROUTINE_FREQUENCY.DAILY);
+      // "Every 12 hours" was a second button for the same thing as "Twice daily" (same two times, same reminders):
+      // stored rows with it open as "Twice daily".
+      setFrequency(
+        editingRoutine.frequency === "every_12_hours" ? "twice_daily" : editingRoutine.frequency || ROUTINE_FREQUENCY.DAILY,
+      );
       setTimes(editingRoutine.times || ["21:00"]);
       setStartDate(
         editingRoutine.startDate || getLocalPostDateString(),
@@ -87,6 +92,11 @@ export default function MedicationRoutineModal({
   );
 
   const handleSave = () => {
+    // An end date before the start date saved fine and then silently never reminded.
+    if (endDate && startDate && endDate < startDate) {
+      Alert.alert(t("routinesUi.medication.endDate"), t("routinesUi.medication.endBeforeStart"));
+      return;
+    }
     const routine = {
       type: ROUTINE_TYPES.MEDICATION,
       petId: editingRoutine?.petId ?? null,
@@ -108,8 +118,9 @@ export default function MedicationRoutineModal({
     };
 
     if (editingRoutine) routine.id = editingRoutine.id;
+    // The routines screen closes this sheet once the routine is stored. A failed save leaves it open with
+    // everything as typed (closing first threw the person's input away behind the error message).
     onSave(routine);
-    onClose();
   };
 
   return (
@@ -282,19 +293,16 @@ export default function MedicationRoutineModal({
         {[
           { value: ROUTINE_FREQUENCY.DAILY, label: t("routinesUi.medication.onceDaily") },
           { value: "twice_daily", label: t("routinesUi.medication.twiceDaily") },
-          { value: "every_12_hours", label: t("routinesUi.medication.every12Hours") },
         ].map((option) => (
           <TouchableOpacity
             accessibilityRole="button"
             accessibilityState={{ selected: frequency === option.value }}
             key={option.value}
             onPress={() => {
+              // Tapping the choice already selected keeps the times the person set.
+              if (option.value === frequency) return;
               setFrequency(option.value);
-              if (option.value === "twice_daily")
-                setTimes(["09:00", "21:00"]);
-              else if (option.value === "every_12_hours")
-                setTimes(["09:00", "21:00"]);
-              else setTimes(["21:00"]);
+              setTimes(option.value === "twice_daily" ? ["09:00", "21:00"] : ["21:00"]);
             }}
             style={{
               backgroundColor:
@@ -370,6 +378,18 @@ export default function MedicationRoutineModal({
             {t("routinesUi.medication.endDate")}
           </Text>
           <DateField value={endDate} onChange={setEndDate} />
+          {/* Once an end date was picked there was no way back to an ongoing medicine. */}
+          {!!endDate && (
+            <TouchableOpacity
+              accessibilityRole="button"
+              onPress={() => setEndDate("")}
+              style={{ alignSelf: "flex-start", paddingVertical: 10 }}
+            >
+              <Text style={{ fontSize: 14, fontWeight: "600", color: C.terracotta }}>
+                {t("routinesUi.medication.noEndDate")}
+              </Text>
+            </TouchableOpacity>
+          )}
         </View>
       </View>
 

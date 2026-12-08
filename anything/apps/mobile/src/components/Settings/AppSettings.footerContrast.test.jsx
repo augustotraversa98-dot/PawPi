@@ -1,4 +1,4 @@
-// QA night 2026-12-05 (Android): the Settings footer "Made with 🐾 for dog parents" was peach on cream — close to
+// QA night 2026-12-05 (Android): the Settings footer "Made with 🐾 for pet parents" was peach on cream — close to
 // invisible. It now uses the muted brown body tone; this checks the WCAG contrast against the screen background.
 import React from "react";
 import { render } from "@testing-library/react-native";
@@ -49,7 +49,7 @@ function contrast(a, b) {
 it("the 'Made with' footer is readable on the cream background (WCAG AA for small text)", () => {
   const { getByTestId } = render(<AppSettings />);
   const footer = getByTestId("settings-made-with");
-  expect(footer.props.children).toBe("Made with 🐾 for dog parents");
+  expect(footer.props.children).toBe("Made with 🐾 for pet parents");
   const color = StyleSheet.flatten(footer.props.style).color;
   expect(contrast(color, COLORS.cream)).toBeGreaterThanOrEqual(4.5);
 });

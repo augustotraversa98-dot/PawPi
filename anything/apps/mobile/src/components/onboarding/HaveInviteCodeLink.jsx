@@ -13,7 +13,7 @@ export default function HaveInviteCodeLink({ style }) {
     <PressableScale
       testID="onboarding-have-invite-code"
       accessibilityRole="button"
-      onPress={() => router.push("/pet-sharing?tab=shared")}
+      onPress={() => router.push("/pet-sharing?tab=shared&from=onboarding")}
       style={[{ paddingVertical: SPACING.md, alignItems: "center" }, style]}
     >
       <Text style={[TYPE.callout, { color: COLORS.coral, fontWeight: "700" }]}>

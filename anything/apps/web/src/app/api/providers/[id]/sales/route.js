@@ -67,19 +67,21 @@ async function GET(request, { params }) {
       WHERE o.provider_id = ${providerId}
     `;
 
-    // ── REVENUE BY MONTH (approved payments, last 6 months, oldest→newest) for the chart.
+    // ── REVENUE BY MONTH (approved payments, last 6 months, oldest→newest) for the chart. Months are Argentina
+    // months: grouping the UTC timestamp put a payment made on the 31st at 22:30 into the next month.
     const byMonth = await sql`
       SELECT
-        to_char(date_trunc('month', p.created_at), 'YYYY-MM') AS month,
+        to_char(date_trunc('month', p.created_at AT TIME ZONE 'America/Argentina/Buenos_Aires'), 'YYYY-MM') AS month,
         COALESCE(SUM(p.amount_cents), 0)::bigint AS gross_cents,
         COALESCE(SUM(p.commission_cents), 0)::bigint AS commission_cents
       FROM payments p
       JOIN orders o ON o.id = p.order_id
       WHERE o.provider_id = ${providerId}
         AND p.status = 'approved'
-        AND p.created_at >= date_trunc('month', now()) - interval '5 months'
-      GROUP BY date_trunc('month', p.created_at)
-      ORDER BY date_trunc('month', p.created_at) ASC
+        AND p.created_at AT TIME ZONE 'America/Argentina/Buenos_Aires'
+          >= date_trunc('month', now() AT TIME ZONE 'America/Argentina/Buenos_Aires') - interval '5 months'
+      GROUP BY 1
+      ORDER BY 1 ASC
     `;
 
     // ── CURRENCY (this provider's de-facto currency, from its orders; default ARS).

@@ -1,4 +1,4 @@
-import React, { useCallback, useMemo } from "react";
+import React, { useCallback, useMemo, useRef } from "react";
 import { View, Text, ActivityIndicator, Alert } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useRouter } from "expo-router";
@@ -89,7 +89,11 @@ function BookingCard({ booking, t, onConfirm, onDecline, onStartWalk, acting }) 
       }}
     >
       <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center" }}>
-        <Text style={[TYPE.footnote, { color: COLORS.mutedBrown, fontWeight: "700" }]}>
+        {/* Shrinks / wraps so a long Spanish date never pushes the status chip off the card. */}
+        <Text
+          numberOfLines={2}
+          style={[TYPE.footnote, { color: COLORS.mutedBrown, fontWeight: "700", flexShrink: 1, marginRight: SPACING.sm }]}
+        >
           {when}
         </Text>
         <StatusChip status={booking.booking_status} t={t} />
@@ -235,13 +239,21 @@ export default function BusinessBookings() {
 
   const acting = bookingAction.isPending;
 
+  // `isPending` only disables the buttons on the NEXT render, so a quick double tap on Confirm sent
+  // two PATCHes and the second (a 409) showed "Couldn't update" over a booking that had succeeded.
+  const inFlight = useRef(false);
   const runAction = useCallback(
     (appointmentId, action) => {
+      if (inFlight.current) return;
+      inFlight.current = true;
       bookingAction.mutate(
         { appointmentId, action },
         {
           onError: (err) =>
             Alert.alert(t("business.bookings.actionError"), friendlyErrorMessage(err)),
+          onSettled: () => {
+            inFlight.current = false;
+          },
         },
       );
     },

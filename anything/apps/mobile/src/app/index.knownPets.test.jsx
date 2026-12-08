@@ -84,7 +84,7 @@ test("a genuinely NEW account (nothing known, empty pets) still reaches onboardi
   mockFetchPets.mockResolvedValue([]);
   const { findByText } = render(<EntryPoint />);
 
-  await findByText("redirect:/onboarding-photo");
+  await findByText("redirect:/onboarding");
 });
 
 test("an owner whose pets are already known this session is NOT thrown into onboarding by an empty/transient pets read", async () => {
@@ -94,7 +94,7 @@ test("an owner whose pets are already known this session is NOT thrown into onbo
 
   await findByText("redirect:/(tabs)");
 
-  expect(queryByText("redirect:/onboarding-photo")).toBeNull();
+  expect(queryByText("redirect:/onboarding")).toBeNull();
   // the tabs keep showing the dog (the empty answer must not wipe the cache entry)
   expect(queryClient.getQueryData(["pets"])).toEqual([DOG]);
 });
@@ -106,7 +106,7 @@ test("known pets + a FAILED read → retry screen, never onboarding", async () =
 
   await findByText("Try again");
 
-  expect(queryByText("redirect:/onboarding-photo")).toBeNull();
+  expect(queryByText("redirect:/onboarding")).toBeNull();
 });
 
 test("known pets + a normal answer with pets → home (unchanged)", async () => {
@@ -129,7 +129,7 @@ test("an EMPTY cache entry ([]) is not 'known pets': a new account still reaches
   mockFetchPets.mockResolvedValue([]);
   const { findByText } = render(<EntryPoint />);
 
-  await findByText("redirect:/onboarding-photo");
+  await findByText("redirect:/onboarding");
 });
 
 test("an unusable cache entry (null / not an array) is not 'known pets'", async () => {
@@ -138,7 +138,7 @@ test("an unusable cache entry (null / not an array) is not 'known pets'", async 
     queryClient.setQueryData(["pets"], junk);
     mockFetchPets.mockResolvedValue([]);
     const { findByText, unmount } = render(<EntryPoint />);
-    await findByText("redirect:/onboarding-photo");
+    await findByText("redirect:/onboarding");
     unmount();
   }
 });
@@ -152,7 +152,7 @@ test("SWITCHING account through the real auth store drops the previous account's
   mockFetchPets.mockResolvedValue([]);
   const { findByText, queryByText } = render(<EntryPoint />);
 
-  await findByText("redirect:/onboarding-photo");
+  await findByText("redirect:/onboarding");
   expect(queryByText("redirect:/(tabs)")).toBeNull();
 });
 
@@ -167,7 +167,7 @@ test("logout / account DELETION (setAuth(null)) wipes known pets: the next sign-
   mockFetchPets.mockResolvedValue([]);
   const { findByText } = render(<EntryPoint />);
 
-  await findByText("redirect:/onboarding-photo");
+  await findByText("redirect:/onboarding");
 });
 
 test("a same-user rolling token refresh KEEPS the known pets (it is not an identity change)", () => {

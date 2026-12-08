@@ -1,5 +1,6 @@
 import {
   MED_CADENCE_OPTIONS,
+  applyDoseSchedule,
   defaultItemFor,
 } from "./MedicalCareRoutineModal";
 import { scheduleFromItem } from "./ScheduleBlock";
@@ -15,8 +16,8 @@ import {
 // (medication / supplement) only. These tests pin the same contract the wellness
 // and photo modals pin, adapted to the verbatim-JSONB persistence of
 // medicalCareItems: (a) the canonical ScheduleBlock fields round-trip through an
-// item and drive the generator on the right days/times, (b) Once is never offered
-// for these subtypes (the dose-course branch has no Once handling), and (c) the
+// item and drive the generator on the right days/times, (b) Once ("just today's dose",
+// TestFlight 1.0.7) is offered and rings that one day only, and (c) the
 // notification layer resolves the dose-course lead-time but not vaccine/preventive.
 
 const NOW = new Date(2026, 5, 10, 8, 0, 0); // Wed 2026-06-10 08:00 local
@@ -54,11 +55,11 @@ function medicalRoutine(item) {
   };
 }
 
-describe("cadence options exclude Once for dose-course subtypes", () => {
-  it("MED_CADENCE_OPTIONS is the full list minus Once", () => {
-    expect(MED_CADENCE_OPTIONS).not.toContain(ROUTINE_FREQUENCY.ONCE);
+describe("Once is offered for dose-course subtypes and rings one day only", () => {
+  it("MED_CADENCE_OPTIONS includes Once alongside the recurring cadences", () => {
     expect(MED_CADENCE_OPTIONS).toEqual(
       expect.arrayContaining([
+        ROUTINE_FREQUENCY.ONCE,
         ROUTINE_FREQUENCY.HOURLY,
         ROUTINE_FREQUENCY.DAILY,
         ROUTINE_FREQUENCY.WEEKLY,
@@ -67,6 +68,38 @@ describe("cadence options exclude Once for dose-course subtypes", () => {
         ROUTINE_FREQUENCY.CUSTOM,
       ]),
     );
+  });
+
+  it("picking Once clears the end date; a recurring cadence keeps it", () => {
+    expect(applyDoseSchedule({ frequency: ROUTINE_FREQUENCY.ONCE, endDate: "2026-06-20" }).endDate).toBe("");
+    expect(applyDoseSchedule({ frequency: ROUTINE_FREQUENCY.DAILY, endDate: "2026-06-20" }).endDate).toBe("2026-06-20");
+  });
+
+  it("a Once medication today fires each dose time today and never again", () => {
+    const item = {
+      ...defaultItemFor(MEDICAL_CARE_SUBTYPES.MEDICATION),
+      id: "mc_once",
+      name: "Apoquel",
+      frequency: ROUTINE_FREQUENCY.ONCE,
+      startDate: TODAY,
+      times: ["12:00", "20:00"],
+    };
+    const reminders = generateRemindersFromRoutine(medicalRoutine(item), 14);
+    expect(reminders.map((r) => hhmm(r.scheduledAt))).toEqual(["12:00", "20:00"]);
+    for (const r of reminders) expect(new Date(r.scheduledAt).getDate()).toBe(NOW.getDate());
+  });
+
+  it("a Once medication on a later day fires only on that day", () => {
+    const item = {
+      ...defaultItemFor(MEDICAL_CARE_SUBTYPES.MEDICATION),
+      id: "mc_once_later",
+      frequency: ROUTINE_FREQUENCY.ONCE,
+      startDate: "2026-06-13",
+      times: ["09:00"],
+    };
+    const reminders = generateRemindersFromRoutine(medicalRoutine(item), 14);
+    expect(reminders).toHaveLength(1);
+    expect(new Date(reminders[0].scheduledAt).getDate()).toBe(13);
   });
 });
 

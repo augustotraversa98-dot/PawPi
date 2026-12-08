@@ -2,6 +2,7 @@ import sql from "@/app/api/utils/sql";
 import { auth } from "@/auth";
 import { resolveUserId } from "@/app/api/utils/currentUser";
 import { withRequestContext } from "@/app/api/utils/requestContext";
+import { normalizeForumCategory } from "@/lib/forumCategory";
 
 // A single forum thread + its comments (ticket 2.44). GET = detail; PATCH = author edit;
 // DELETE = author soft-delete (sets deleted_at). RLS enforces author-only writes; the route
@@ -82,7 +83,7 @@ async function PATCH(request, { params }) {
     const title = body.title !== undefined ? (body.title || "").trim() : undefined;
     const text = body.body !== undefined ? (body.body || "").trim() || null : undefined;
     const category =
-      body.category !== undefined ? (body.category || "General").trim() : undefined;
+      body.category !== undefined ? normalizeForumCategory(body.category) : undefined;
 
     if (title !== undefined && !title) {
       return Response.json({ error: "Title cannot be empty" }, { status: 400 });

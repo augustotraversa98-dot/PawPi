@@ -3,6 +3,7 @@ import { View, Text, Alert, Platform, ScrollView } from "react-native";
 import { Image } from "expo-image";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useRouter, useLocalSearchParams } from "expo-router";
+import { emitOnboardingPhoto, backToWizard } from "@/utils/onboardingPhotoBus";
 import { RefreshCw, Image as ImageIcon } from "lucide-react-native";
 import { useTranslation } from "react-i18next";
 import AsyncStorage from "@react-native-async-storage/async-storage";
@@ -57,7 +58,8 @@ export default function OnboardingPhotoPreviewScreen() {
       }
 
       console.log("[PhotoPreview] Navigating to onboarding");
-      router.push("/onboarding");
+      emitOnboardingPhoto(persistentUri);
+      backToWizard(router, 2);
     } catch (error) {
       console.error("[PhotoPreview] Error saving photo:", error);
       Alert.alert(
@@ -187,7 +189,8 @@ export default function OnboardingPhotoPreviewScreen() {
   // "Skip photo" means no photo: also forget one saved on an earlier pass, and the first-moment flag.
   const handleSkip = async () => {
     await AsyncStorage.multiRemove(["onboarding_pet_photo", "create_first_moment"]).catch(() => {});
-    router.push("/onboarding");
+    emitOnboardingPhoto(null);
+    backToWizard(router, 2);
   };
 
   return (
@@ -444,3 +447,7 @@ export default function OnboardingPhotoPreviewScreen() {
     </ScrollView>
   );
 }
+
+// Route-level crash fallback: a render error here shows "Try again" / "Go home" for this screen
+// instead of the whole-app root boundary (which re-mounts the same crashing screen).
+export { RouteErrorBoundary as ErrorBoundary } from "@/components/ErrorBoundary";

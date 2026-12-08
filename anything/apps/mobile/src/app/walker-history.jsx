@@ -1,5 +1,7 @@
 import React, { useState } from "react";
-import { View, Text, TouchableOpacity, Image, ActivityIndicator, ScrollView } from "react-native";
+import { View, Text, TouchableOpacity, ActivityIndicator, ScrollView } from "react-native";
+// Network photos: cached, downsampled, retried (see RemoteImage).
+import Image from "@/components/ui/RemoteImage";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useRouter } from "expo-router";
 import { useTranslation } from "react-i18next";
@@ -251,3 +253,7 @@ function EmptyState({ title, body }) {
     </View>
   );
 }
+
+// Route-level crash fallback: a render error here shows "Try again" / "Go home" for this screen
+// instead of the whole-app root boundary (which re-mounts the same crashing screen).
+export { RouteErrorBoundary as ErrorBoundary } from "@/components/ErrorBoundary";

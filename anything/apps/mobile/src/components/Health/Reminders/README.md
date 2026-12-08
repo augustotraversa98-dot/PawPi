@@ -1,5 +1,8 @@
 # Health Reminders System
 
+> **Dec 2026:** the old `HealthReminders` / `UpcomingTab` screen (and `routinesStore.initializeReminders`) were unused and have been removed. Reminders are shown in Health → Today (`HealthToday.jsx`) and managed in More → Reminders (`RoutinesTab` + `SettingsTab`). Sections below that mention them are historical.
+
+
 A comprehensive reminder and notification system for Social Pet that helps owners never miss important pet care tasks.
 
 ## Overview

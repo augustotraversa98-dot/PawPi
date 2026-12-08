@@ -7,7 +7,8 @@
 
 import React from "react";
 import { COLORS } from "@/constants/theme";
-import { View, Text, ScrollView, TouchableOpacity, Switch, ActivityIndicator } from "react-native";
+import { View, Text, ScrollView, TouchableOpacity, ActivityIndicator } from "react-native";
+import { Switch } from "@/components/ui/Switch";
 import { Image } from "expo-image";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useRouter } from "expo-router";
@@ -92,7 +93,7 @@ export default function HouseholdScreen() {
                   testID="family-streak-toggle"
                   accessibilityLabel={t("household.familyStreakTitle")}
                   value={!!fs?.opted_in}
-                  onValueChange={(v) => (v ? familyStreak.optIn() : familyStreak.optOut())}
+                  onValueChange={(v) => (v ? familyStreak.optIn() : familyStreak.optOut()).then(() => true, () => false)}
                 />
               </View>
             ) : null}
@@ -189,3 +190,7 @@ const styles = {
   dogStreak: { fontSize: 12, color: C.mutedBrown, marginTop: 2 },
   ring: { width: 32, height: 32, borderRadius: 16, alignItems: "center", justifyContent: "center" },
 };
+
+// Route-level crash fallback: a render error here shows "Try again" / "Go home" for this screen
+// instead of the whole-app root boundary (which re-mounts the same crashing screen).
+export { RouteErrorBoundary as ErrorBoundary } from "@/components/ErrorBoundary";

@@ -131,12 +131,27 @@ test("an existing grant renders and can be revoked, after a confirmation", () =>
   }
 });
 
+test("accepting an invite reached from onboarding goes home, not back into the create-a-dog wizard", () => {
+  globalThis.__sharingParams = { tab: "shared", from: "onboarding" };
+  try {
+    mockRouter.replace.mockClear();
+    const { getByTestId } = render(<PetSharingScreen />);
+    fireEvent.press(getByTestId("tab-shared"));
+    fireEvent.press(getByTestId("accept-20"));
+    const [, opts] = mockRespond.mutate.mock.calls[0];
+    opts.onSuccess();
+    expect(mockRouter.replace).toHaveBeenCalledWith("/(tabs)");
+  } finally {
+    globalThis.__sharingParams = undefined;
+  }
+});
+
 test("the 'Shared with me' tab shows a pending invite with accept/decline", () => {
   const { getByTestId, getByText } = render(<PetSharingScreen />);
   fireEvent.press(getByTestId("tab-shared"));
   expect(getByText("Bella")).toBeTruthy();
   fireEvent.press(getByTestId("accept-20"));
-  expect(mockRespond.mutate).toHaveBeenCalledWith({ grantId: 20, accept: true });
+  expect(mockRespond.mutate).toHaveBeenCalledWith({ grantId: 20, accept: true }, expect.any(Object));
   fireEvent.press(getByTestId("decline-20"));
   expect(mockRespond.mutate).toHaveBeenCalledWith({ grantId: 20, accept: false });
 });

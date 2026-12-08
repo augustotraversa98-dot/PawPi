@@ -73,7 +73,10 @@ export default function InsurancePolicyScreen() {
         terms_accepted: true,
         terms_url: termsUrl || null,
       });
-      Alert.alert(t("ins.appliedTitle"), t("ins.appliedBody"));
+      // Applied: leave the form (it used to stay open, inviting a second application).
+      Alert.alert(t("ins.appliedTitle"), t("ins.appliedBody"), [
+        { text: t("common.done"), onPress: () => goBackOr(router, "/service/insurance") },
+      ]);
       setAccepted(false);
     } catch (e) {
       Alert.alert(t("ins.couldNotApply"), friendlyErrorMessage(e));
@@ -238,3 +241,7 @@ export default function InsurancePolicyScreen() {
     </View>
   );
 }
+
+// Route-level crash fallback: a render error here shows "Try again" / "Go home" for this screen
+// instead of the whole-app root boundary (which re-mounts the same crashing screen).
+export { RouteErrorBoundary as ErrorBoundary } from "@/components/ErrorBoundary";

@@ -210,6 +210,15 @@ describe("OnboardingScreen — required-field gating (step 0: name)", () => {
     // Step 1 (handle) is now on screen.
     expect(screen.getByText("Choose Buddy's pet handle")).toBeTruthy();
   });
+
+  test("after the name, the photo screen opens on top and greets the pet by name and kind", () => {
+    mockRouter.push.mockClear();
+    const screen = render(<OnboardingScreen />);
+    fireEvent.press(screen.getByTestId("species-option-cat"));
+    fireEvent.changeText(screen.getByTestId("onboarding-name"), "Mishi");
+    fireEvent.press(screen.getByTestId("onboarding-next"));
+    expect(mockRouter.push).toHaveBeenCalledWith({ pathname: "/onboarding-photo", params: { name: "Mishi", species: "cat" } });
+  });
 });
 
 // BUG 2: the header back arrow was disabled on step 0 (the name step), leaving
@@ -235,13 +244,13 @@ describe("OnboardingScreen — step-0 back arrow returns to the photo screen", (
     expect(mockRouter.replace).not.toHaveBeenCalled();
   });
 
-  test("falls back to an explicit navigation to /onboarding-photo with no history", () => {
+  test("with no history, Back on the name step (now the first screen) stays put", () => {
     mockRouter.canGoBack.mockReturnValue(false);
     const screen = render(<OnboardingScreen />);
 
     fireEvent.press(screen.getByTestId("onboarding-back"));
     expect(mockRouter.back).not.toHaveBeenCalled();
-    expect(mockRouter.replace).toHaveBeenCalledWith("/onboarding-photo");
+    expect(mockRouter.replace).not.toHaveBeenCalled();
   });
 });
 
@@ -688,6 +697,41 @@ describe("OnboardingScreen — never creates a duplicate dog for an existing own
     await waitFor(() => expect(postsToPets()).toHaveLength(1));
     expect(mockRouter.replace).not.toHaveBeenCalledWith("/(tabs)");
     expect(mockNoteBounce).not.toHaveBeenCalled();
+  });
+
+  // Any-pet (0178): the kind of pet is asked first; a cat reads cat copy, searches cat breeds and is created as "cat".
+  test("a cat: the name step speaks of a cat and the create sends species cat", async () => {
+    global.fetch = jest.fn((url, init) => {
+      if (url === "/api/pets" && init?.method === "POST") {
+        return Promise.resolve({ ok: true, status: 201, json: async () => ({ pet: { id: 1, name: "Buddy", species: "cat" } }) });
+      }
+      return Promise.resolve({ ok: true, status: 200, json: async () => ({ available: true }) });
+    });
+    const screen = render(<OnboardingScreen />);
+    expect(screen.getByText("What's your dog's name?")).toBeTruthy(); // dog is pre-selected
+    fireEvent.press(screen.getByTestId("species-option-cat"));
+    expect(screen.getByText("What's your cat's name?")).toBeTruthy();
+    await walkToReview(screen);
+
+    mockHasPets.mockResolvedValue(false);
+    fireEvent.press(screen.getByText("Create Buddy's profile"));
+    await waitFor(() => expect(postsToPets()).toHaveLength(1));
+    expect(JSON.parse(postsToPets()[0][1].body).species).toBe("cat");
+  });
+
+  test("a dog (the default) is still created as species dog", async () => {
+    global.fetch = jest.fn((url, init) => {
+      if (url === "/api/pets" && init?.method === "POST") {
+        return Promise.resolve({ ok: true, status: 201, json: async () => ({ pet: { id: 1, name: "Buddy" } }) });
+      }
+      return Promise.resolve({ ok: true, status: 200, json: async () => ({ available: true }) });
+    });
+    const screen = render(<OnboardingScreen />);
+    await walkToReview(screen);
+    mockHasPets.mockResolvedValue(false);
+    fireEvent.press(screen.getByText("Create Buddy's profile"));
+    await waitFor(() => expect(postsToPets()).toHaveLength(1));
+    expect(JSON.parse(postsToPets()[0][1].body).species).toBe("dog");
   });
 
   // Family sharing: every create carries an Idempotency-Key, and a retry of the SAME attempt (a lost response, a 500, a flaky connection) reuses it,

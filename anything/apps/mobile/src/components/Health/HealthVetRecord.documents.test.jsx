@@ -68,7 +68,7 @@ beforeEach(() => {
 afterEach(() => jest.restoreAllMocks());
 
 const openDocs = (s) => {
-  fireEvent.press(s.getByText(/Medical history|Historial médico/));
+  void s /* the Medical history group is open from the start */;
   fireEvent.press(s.getByTestId("history-tab-documents"));
 };
 

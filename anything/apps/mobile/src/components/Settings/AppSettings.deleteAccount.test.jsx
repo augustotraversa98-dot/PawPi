@@ -259,7 +259,7 @@ describe("copy never over-promises", () => {
     mockNetwork({ pets: [] });
     const u = render(<AppSettings />);
     await openConfirm(u);
-    expect(u.getByText("This permanently deletes your account, your dogs and their records. This cannot be undone.")).toBeTruthy();
+    expect(u.getByText("This permanently deletes your account, your pets and their records. This cannot be undone.")).toBeTruthy();
     for (const k of ["deleteAccountBody", "deleteAccountHint", "deletePermanentBody", "deleteContributionsHintOff", "deleteContributionsHintOn"]) {
       expect(en.settings[k]).not.toMatch(/all your|all data|photo/i);
     }

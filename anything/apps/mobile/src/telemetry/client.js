@@ -10,6 +10,7 @@
 //   - opt-out: capture stops at once, queue cleared, ONE opt_out event is sent, install_id is deleted;
 //     opting back in creates a NEW random install_id.
 
+import { withSpecies } from './speciesState';
 import { durationSecondsBucket } from './bucket';
 import { sanitizeEvent } from './validate';
 import { createQueue } from './queue';
@@ -106,7 +107,8 @@ export function createTelemetry({
   });
 
   // Validate, apply the gates, stamp with the session and queue. Returns true when the event was queued.
-  function enqueue(name, props) {
+  function enqueue(name, rawProps) {
+    const props = withSpecies(name, rawProps);
     const clean = sanitizeEvent(name, props);
     if (!clean) return false;
     if (state.pref === false) return false;

@@ -15,13 +15,18 @@ export function winbackPushBody({ hook, petName, friendName = null, milestoneKin
   });
 }
 
+// "hoy" / "mañana" / "en 3 días" — the run sends on the day itself (0) and the day before (1), which read
+// "en 0 días" / "en 1 días" before.
+export const whenEs = (d) => (d <= 0 ? "hoy" : d === 1 ? "mañana" : `en ${d} días`);
+export const whenEn = (d) => (d <= 0 ? "today" : d === 1 ? "tomorrow" : `in ${d} days`);
+
 const EMAIL = {
   es: {
     subject: (n) => `${n} te extraña 🐾`,
     milestoneGotcha: (n, d) =>
-      `Se viene el día de adopción de ${n} en ${d} días 🎉 Un momento perfecto para volver a verse. Abrí PawPi cuando quieras.`,
+      `${d === 0 ? `¡Hoy es el día de adopción de ${n}!` : `Se viene el día de adopción de ${n}: ${whenEs(d)}.`} 🎉 Un momento perfecto para volver a verse. Abrí PawPi cuando quieras.`,
     milestoneBirthday: (n, d) =>
-      `El cumple de ${n} es en ${d} días 🎂 Sería lindo celebrarlo juntos. Te esperamos en PawPi.`,
+      `El cumple de ${n} es ${whenEs(d)} 🎂 Sería lindo celebrarlo juntos. Te esperamos en PawPi.`,
     friend: (n, f) =>
       `${f} anduvo publicando esta semana y ${n} seguro quiere saludar 🐾 Pasá por PawPi cuando tengas un ratito.`,
     memory: (n) =>
@@ -30,9 +35,9 @@ const EMAIL = {
   en: {
     subject: (n) => `${n} misses you 🐾`,
     milestoneGotcha: (n, d) =>
-      `${n}'s gotcha day is in ${d} days 🎉 A perfect moment to reconnect. Open PawPi whenever you like.`,
+      `${n}'s gotcha day is ${whenEn(d)} 🎉 A perfect moment to reconnect. Open PawPi whenever you like.`,
     milestoneBirthday: (n, d) =>
-      `${n}'s birthday is in ${d} days 🎂 It'd be lovely to celebrate together. We'll be in PawPi.`,
+      `${n}'s birthday is ${whenEn(d)} 🎂 It'd be lovely to celebrate together. We'll be in PawPi.`,
     friend: (n, f) =>
       `${f} has been posting this week and ${n} would love to say hi 🐾 Drop by PawPi when you have a minute.`,
     memory: (n) =>

@@ -3,7 +3,7 @@
 // while the committed files differ from what this builds. Leaf module: relative imports only, so the
 // script can load it with plain Node.
 import { SITE_URL, appStoreUrl } from "../brand/tokens.js";
-import { LANDING_GROUPS, LANDING_PAGES, landingsInGroup } from "./pages.js";
+import { LANDING_GROUPS, LANDING_PAGES, landingBySlug, landingsInGroup } from "./pages.js";
 
 // Home and the legal/support pages, then every landing page.
 const STATIC_PATHS = ["/", "/privacy", "/terms", "/eula", "/support"];
@@ -46,11 +46,20 @@ export function buildLlmsTxt() {
   const lines = [
     "# PawPi",
     "",
-    "> PawPi is an iPhone app for dog owners, in Spanish and English: health routines and reminders, vet records and vaccines, a printable QR tag for lost dogs, family and caregiver sharing, a social feed and community, adoption, and a directory of vets, walkers, groomers, daycare, trainers and pet shops. Pet businesses manage their listing, bookings, messages and sales from a web panel at www.pawpi.info.",
+    "> PawPi is a free iPhone app for pet owners, in Spanish and English: health routines and reminders, vet records and vaccines, a printable QR tag for lost pets, family and caregiver sharing, a social feed and community, adoption, and a directory of vets, walkers, groomers, daycare, trainers and pet shops. Pet businesses manage their listing, bookings, messages and sales from a web panel at www.pawpi.info.",
     "",
     `Every page below is available in Spanish (es-AR, the default URL) and English (the same URL with ?lang=en). App Store: ${appStoreUrl("en")}`,
     "",
+    "Every page below also answers in Markdown (the same URL, requested with the header Accept: text/markdown), for agents that prefer plain text. Businesses that use PawPi can publish their own site at /sitio/<business>, each with its own llms.txt; the live ones are listed in https://www.pawpi.info/sitemap-sitios.xml.",
+    "",
   ];
+  const about = landingBySlug("que-es-pawpi");
+  lines.push(
+    "## About",
+    "",
+    `- [${about.en.menu}](${SITE_URL}${about.path}?lang=en): ${about.en.description} (Spanish: ${SITE_URL}${about.path})`,
+    "",
+  );
   for (const group of ["owners", "business"]) {
     lines.push(`## ${LANDING_GROUPS[group].en}`, "");
     for (const page of landingsInGroup(group)) {

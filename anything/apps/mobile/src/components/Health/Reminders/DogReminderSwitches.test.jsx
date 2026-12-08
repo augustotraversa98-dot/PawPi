@@ -70,7 +70,7 @@ test("Spanish (voseo)", async () => {
   await i18n.changeLanguage("es");
   const screen = render(<DogReminderSwitches />);
   expect(screen.getByText("Avisame sobre Luna")).toBeTruthy();
-  expect(screen.getByText("De qué perros te avisamos")).toBeTruthy();
+  expect(screen.getByText("De qué mascotas te avisamos")).toBeTruthy();
 });
 
 test("nothing to show without a dog", () => {

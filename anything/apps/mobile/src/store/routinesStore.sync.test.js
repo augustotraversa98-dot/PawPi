@@ -84,7 +84,8 @@ it("two reads at the same time still store each reminder once", async () => {
 it("an automatic read joins the one already on its way", async () => {
   serve({ 7: [row(5, 7)] });
   await Promise.all([load(7, { coalesce: true }), load(7, { coalesce: true })]);
-  expect(global.fetch).toHaveBeenCalledTimes(1);
+  const routineReads = global.fetch.mock.calls.filter(([u]) => String(u).startsWith("/api/routines"));
+  expect(routineReads).toHaveLength(1);
 });
 
 it("a time changed on another phone moves the alarm", async () => {
@@ -163,7 +164,8 @@ describe("another dog", () => {
   it("a slower answer about the previous dog does not replace the dog now selected", async () => {
     let release;
     global.fetch = jest.fn((url) =>
-      String(url).includes("petId=1")
+      // Only the ROUTINES read of dog 1 is slow (the done-marks read of the same dog is not part of this race).
+      String(url).startsWith("/api/routines") && String(url).includes("petId=1")
         ? new Promise((resolve) => {
             release = () => resolve({ ok: true, json: async () => ({ routines: [row(9, 1)] }) });
           })

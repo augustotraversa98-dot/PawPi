@@ -180,7 +180,7 @@ describe("dashboard in Spanish", () => {
       </QueryClientProvider>,
     );
 
-    expect(await screen.findByText("ARS 1.250,00")).toBeInTheDocument();
+    expect(await screen.findByText("$ 1.250")).toBeInTheDocument();
     for (const text of [
       "Ingresos (cobrados)",
       "1 orden pagada",

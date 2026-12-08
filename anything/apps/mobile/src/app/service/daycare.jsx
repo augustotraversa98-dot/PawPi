@@ -2,15 +2,9 @@ import React, { useRef, useState } from "react";
 import { parseDateValue, formatDisplayDate } from "@/utils/canonicalDateTime";
 import { stayNights } from "@/utils/bookingDates";
 import { usePageSheetTopInset, useSafeInsetsOrZero } from "@/hooks/useSheetInsets";
-import {
-  View,
-  Text,
-  Image,
-  ActivityIndicator,
-  Modal,
-  TextInput,
-  Alert,
-} from "react-native";
+import { View, Text, ActivityIndicator, Modal, TextInput, Alert } from "react-native";
+// Network photos: cached, downsampled, retried (see RemoteImage).
+import Image from "@/components/ui/RemoteImage";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useRouter } from "expo-router";
 import { useTranslation } from "react-i18next";
@@ -110,7 +104,7 @@ export default function DaycareScreen() {
         </View>
         <PressableScale
           accessibilityRole="button"
-          onPress={() => router.push("/provider-messages")}
+          onPress={() => router.push({ pathname: "/messages", params: { filter: "businesses" } })}
           accessibilityLabel={t("daycare.messages")}
           style={{
             width: 40,

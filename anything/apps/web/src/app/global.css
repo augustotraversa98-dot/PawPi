@@ -103,6 +103,11 @@
     display: inline;
   }
 }
+/* Numbered step-by-step guides (LandingPage): bold numbers in the brand brown. */
+.pp-steps li::marker {
+  font-weight: 800;
+  color: #3B241B;
+}
 .pp-menu-link:hover {
   text-decoration: underline;
   text-underline-offset: 2px;
@@ -111,5 +116,15 @@
 @layer base {
   input, textarea, select, button {
     @apply outline-none focus:outline-none;
+  }
+}
+
+/* iPhone Safari zooms the whole page in when a text field under 16px gets focus, and leaves it zoomed (the panel
+   and forms use 14px inputs). On phone widths every text field is at least 16px, so tapping one no longer zooms. */
+@media (max-width: 767px) {
+  input:not([type='checkbox']):not([type='radio']):not([type='range']):not([type='file']):not([type='color']),
+  textarea,
+  select {
+    font-size: max(16px, 1em) !important;
   }
 }

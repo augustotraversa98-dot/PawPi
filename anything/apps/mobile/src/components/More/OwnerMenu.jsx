@@ -41,7 +41,7 @@ export function OwnerMenu() {
   const [menuVisible, setMenuVisible] = useState(false);
   // Business mode: an account that is ALSO active staff of ≥1 provider keeps the pet app but gets a
   // clear way to switch into Business home. Empty for a pure pet owner → the item never renders.
-  const { data: myProviders = [] } = useMyProviders();
+  const { data: myProviders = [], isSuccess: providersLoaded } = useMyProviders();
   const isBusiness = (myProviders?.length ?? 0) > 0;
 
   const navigation = useContext(NavigationContext); // undefined outside a navigator
@@ -238,7 +238,7 @@ export function OwnerMenu() {
               </Text>
               <MenuItem
                 title={t("ownerMenu.community")}
-                emoji="🐕"
+                emoji="👥"
                 color={C.sageDark}
                 onPress={() => goMenu("/(tabs)/more/community")}
               />
@@ -304,6 +304,17 @@ export function OwnerMenu() {
                 color={C.mutedBrown}
                 onPress={() => goMenu("/(tabs)/more/settings")}
               />
+
+              {/* An owner who also runs a pet business could only register it from the signed-OUT
+                  Welcome screen (sign out first). Offer it here once we know they have none. */}
+              {providersLoaded && !isBusiness ? (
+                <MenuItem
+                  title={t("ownerMenu.registerBusiness")}
+                  emoji="🏪"
+                  color={C.coral}
+                  onPress={() => goMenu("/vet-business-access")}
+                />
+              ) : null}
 
               <TouchableOpacity
                 onPress={confirmLogout}

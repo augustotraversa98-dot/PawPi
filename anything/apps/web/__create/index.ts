@@ -21,6 +21,8 @@ import { apiNotFound } from '../src/app/api/utils/apiNotFound.js';
 import { stampSessionExpired } from '../src/app/api/utils/sessionExpiredCode.js';
 import { blockProbePaths } from '../src/app/api/utils/probePaths.js';
 import { agentDiscovery } from '../src/app/api/utils/agentDiscovery.js';
+import { businessSites } from '../src/app/api/utils/businessSites.js';
+import { siteSitemap } from '../src/app/api/utils/siteSitemap.js';
 import { sharedRecordHeaders } from '../src/app/api/utils/sharedRecordHeaders.js';
 import { serializeError } from 'serialize-error';
 import { metrics } from '@opentelemetry/api';
@@ -179,6 +181,13 @@ app.use('*', blockProbePaths());
 // /.well-known catalog documents. GET/HEAD on those exact paths only; /api/* is never touched. Must stay
 // ahead of the static-file and React Router handlers. See src/app/api/utils/agentDiscovery.js.
 app.use('*', agentDiscovery());
+
+// PawPi Sites: each business's server-rendered website at /sitio/<slug> (+ index.md, llms.txt). GET/HEAD on those
+// paths only; anything that is not a live site falls through. See src/app/api/utils/businessSites.js.
+app.use('*', businessSites());
+// The sitemap of the live business sites (/sitemap-sitios.xml), named in public/robots.txt. See
+// src/app/api/utils/siteSitemap.js.
+app.use('*', siteSitemap());
 
 // The shared record page (a pet owner's record link) is never cached or indexed. See
 // src/app/api/utils/sharedRecordHeaders.js.

@@ -216,6 +216,34 @@ export const SNOOZE_OPTIONS = [
   },
 ];
 
+// When a snooze option ends, from `now`. "Tonight" is 20:00 today; "Tomorrow" is 09:00 the next day.
+export const TONIGHT_HOUR = 20;
+export const TOMORROW_HOUR = 9;
+export function snoozeUntilFor(option, now = new Date()) {
+  const value = option?.value ?? option;
+  if (value === "tonight") {
+    const until = new Date(now);
+    until.setHours(TONIGHT_HOUR, 0, 0, 0);
+    // Only offered before 19:00 (snoozeOptionsAt); a stale tap later than 20:00 must not jump to TOMORROW night.
+    return until > now ? until : new Date(now.getTime() + 60 * 60 * 1000);
+  }
+  if (value === "tomorrow") {
+    const until = new Date(now);
+    until.setDate(until.getDate() + 1);
+    until.setHours(TOMORROW_HOUR, 0, 0, 0);
+    return until;
+  }
+  const minutes = Number(value);
+  return new Date(now.getTime() + (Number.isFinite(minutes) && minutes > 0 ? minutes : 10) * 60 * 1000);
+}
+
+// The snooze choices that make sense right now. "Tonight" is left out from 19:00: 20:00 is then less than the
+// "1 hour" choice away (and after 20:00 it used to snooze to TOMORROW night, later than "Tomorrow" itself).
+export function snoozeOptionsAt(now = new Date()) {
+  const hourFromNow = new Date(now.getTime() + 60 * 60 * 1000);
+  return SNOOZE_OPTIONS.filter((option) => option.value !== "tonight" || snoozeUntilFor(option, now) > hourFromNow);
+}
+
 // Reminder type labels and icons. `label`/`actionLabel` are getters: this is a module-level constant
 // (no hooks), and a getter resolves the wording in the CURRENT language at each read.
 export const REMINDER_TYPE_CONFIG = {

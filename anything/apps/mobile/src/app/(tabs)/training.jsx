@@ -30,6 +30,7 @@ import { PressableScale, GlassSurface, ErrorState } from "@/components/ui";
 import ServicesDiscovery from "@/components/Services/ServicesDiscovery";
 import { CARE_CATEGORIES } from "@/constants/servicesCategories";
 import { useCurrentPet } from "@/hooks/usePetProfile";
+import { speciesCan, SPECIES_EMOJI, normalizeSpecies } from "@/constants/species";
 import {
   useSelfTrainingProgress,
   useToggleSession,
@@ -363,6 +364,21 @@ function TrainingScreenContent() {
               initialCategory={careParam ?? undefined}
             />
           </View>
+        </View>
+      ) : currentPet && !speciesCan(currentPet.species, "training") ? (
+        // The curriculum is written for dogs. A cat or any other pet gets a friendly empty state (never dog lessons),
+        // and the Hire pane stays one tap away. Cat content comes once it is written and reviewed (0178 plan).
+        <View
+          testID="training-species-empty"
+          style={{ flex: 1, alignItems: "center", justifyContent: "center", padding: SPACING.xxl }}
+        >
+          <Text style={{ fontSize: 40, marginBottom: SPACING.md }}>{SPECIES_EMOJI[normalizeSpecies(currentPet.species)]}</Text>
+          <Text style={{ fontSize: 18, fontWeight: "800", color: C.warmBrown, textAlign: "center" }}>
+            {t("species.trainingUnavailableTitle")}
+          </Text>
+          <Text style={{ fontSize: 14, color: C.mutedBrown, textAlign: "center", marginTop: SPACING.sm }}>
+            {t("species.trainingUnavailableBody", { name: currentPet.name || "" })}
+          </Text>
         </View>
       ) : (
       <ScrollView

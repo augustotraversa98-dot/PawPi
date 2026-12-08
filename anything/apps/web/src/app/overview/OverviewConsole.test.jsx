@@ -31,6 +31,32 @@ describe("OverviewConsole", () => {
     expect(await screen.findByText(STRINGS.en.unavailable)).toBeInTheDocument();
   });
 
+  it("shows pets by type from its own endpoint, even while the overview is not set up", async () => {
+    global.fetch = vi.fn(async (url) =>
+      url === "/api/admin/species"
+        ? jsonRes(200, { species: [
+            { species: "dog", pets: 48, owners: 40, new_pets_30d: 6, posts_30d: 90, active_routines: 70 },
+            { species: "cat", pets: 3, owners: 3, new_pets_30d: 1, posts_30d: 2, active_routines: 1 },
+          ] })
+        : jsonRes(200, { unavailable: true }),
+    );
+    render(<OverviewConsole />);
+    expect(await screen.findByText(STRINGS.en.byType)).toBeInTheDocument();
+    expect(screen.getByText("Dogs")).toBeInTheDocument();
+    expect(screen.getByText("Cats")).toBeInTheDocument();
+    expect(screen.getByText("48")).toBeInTheDocument();
+    expect(screen.getByText(STRINGS.en.unavailable)).toBeInTheDocument();
+  });
+
+  it("hides pets by type when its endpoint is not set up", async () => {
+    global.fetch = vi.fn(async (url) =>
+      url === "/api/admin/species" ? jsonRes(200, { unavailable: true }) : jsonRes(200, { counts: ZERO }),
+    );
+    render(<OverviewConsole />);
+    expect(await screen.findByText(STRINGS.en.newUsers)).toBeInTheDocument();
+    expect(screen.queryByText(STRINGS.en.byType)).toBeNull();
+  });
+
   it("ages read as minutes, hours, then days", () => {
     const now = Date.parse("2026-12-03T12:00:00Z");
     expect(ageText("2026-12-03T11:45:00Z", STRINGS.en, now)).toBe("15 min");

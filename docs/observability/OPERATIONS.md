@@ -629,7 +629,7 @@ one triggers a Railway deploy. **Reviewing an autofix PR:** read Claude's incide
 **Maintenance:**
 - This repo's `docs/*.md` are version-controlled — when the observability setup changes, update the relevant doc in the same commit so the repo stays the source of truth.
 - Tokens have expirations (the GitHub PAT). Regenerate before expiry and update both `AUTOFIX_PAT` (GitHub) and `GITHUB_DISPATCH_TOKEN` (Railway) with the new value.
-- Related docs: `docs/observability/GRAFANA_SETUP.md` (legacy alert setup), `docs/observability/PawPi_Observability_and_SelfHealing_Loop.md` (original design plan), `docs/observability/night-run/` (contract, step prompts, PROGRESS.md with every decision), `observability/README.md`, `docs/privacy/telemetry.md`.
+- Related docs: `docs/ops/self-improving-loop.md` (plan for all agent loops, read-only digest, approval-gated migrations), `docs/observability/GRAFANA_SETUP.md` (legacy alert setup), `docs/observability/PawPi_Observability_and_SelfHealing_Loop.md` (original design plan), `docs/observability/night-run/` (contract, step prompts, PROGRESS.md with every decision), `observability/README.md`, `docs/privacy/telemetry.md`.
 
 ---
 

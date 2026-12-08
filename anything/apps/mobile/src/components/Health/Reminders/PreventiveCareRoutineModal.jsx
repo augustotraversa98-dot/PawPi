@@ -5,8 +5,8 @@ import {
   Text,
   TouchableOpacity,
   TextInput,
-  Switch,
 } from "react-native";
+import { Switch } from "@/components/ui/Switch";
 import KeyboardSafeSheet from "@/components/KeyboardSafeSheet";
 import useFormBaseline from "@/hooks/useFormBaseline";
 import { X } from "lucide-react-native";
@@ -92,8 +92,9 @@ export default function PreventiveCareRoutineModal({
     };
 
     if (editingRoutine) routine.id = editingRoutine.id;
+    // The routines screen closes this sheet once the routine is stored. A failed save leaves it open with
+    // everything as typed (closing first threw the person's input away behind the error message).
     onSave(routine);
-    onClose();
   };
 
   return (

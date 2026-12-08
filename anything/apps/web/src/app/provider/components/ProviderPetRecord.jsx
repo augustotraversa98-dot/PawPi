@@ -28,6 +28,7 @@ import {
   useAddDocument,
 } from "../hooks/useProviders";
 import { DocumentForm, EditableNoteBody, LabResultForm } from "./RecordWriteForms";
+import CarePlansCard from "./CarePlansCard";
 import { COLORS } from "../lib/colors";
 import recordCopy from "../i18n/record";
 import { useProviderCopy } from "../i18n/lib/useProviderCopy";
@@ -133,7 +134,7 @@ export default function ProviderPetRecord({
   };
 
   return (
-    <div className="px-8 py-7">
+    <div className="px-4 py-5 md:px-8 md:py-7">
       <div className="mb-2">
         <Link
           to="/provider/bookings"
@@ -195,6 +196,7 @@ export default function ProviderPetRecord({
           </p>
         </div>
       ) : sharedSections ? (
+        <>
         <SharedRecord
           t={t}
           lang={lang}
@@ -204,6 +206,10 @@ export default function ProviderPetRecord({
           writes={{ addNote, addVaccination, editNote, addLabResult, addDocument }}
           onWriteError={handleWriteError}
         />
+        <div className="mt-6">
+          <CarePlansCard providerId={providerId} petId={petId} />
+        </div>
+        </>
       ) : (
         <div className="space-y-6">
           <MedicalProfileCard
@@ -226,6 +232,7 @@ export default function ProviderPetRecord({
             addVaccination={addVaccination}
             onWriteError={handleWriteError}
           />
+          <CarePlansCard providerId={providerId} petId={petId} />
         </div>
       )}
     </div>

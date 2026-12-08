@@ -184,7 +184,7 @@ export default function MyActivity() {
             : t("activity.emptyMessages")
         }
         badge={unreadCount > 0 ? unreadCount : null}
-        onPress={() => router.push("/provider-messages")}
+        onPress={() => router.push({ pathname: "/messages", params: { filter: "businesses" } })}
       />
 
       {/* Pending requests — bookings the owner made that the provider hasn't confirmed yet.
@@ -229,8 +229,9 @@ export default function MyActivity() {
         />
       ) : null}
 
-      {/* Sitting visits doorway → the sitter-visits screen. Hidden when there are no active
-          visits. */}
+      {/* Sitting visits doorway → the owner's Pet sitting screen, which lists these visits at the top.
+          (It used to open /sitter-visits, the SITTER's staff workspace: "No sitter workspace".) Hidden
+          when there are no active visits. */}
       {activeVisits.length > 0 ? (
         <HubRow
           testID="activity-sitting"
@@ -238,7 +239,7 @@ export default function MyActivity() {
           title={t("activity.sitting")}
           subtitle={t("activity.active", { count: activeVisits.length })}
           badge={activeVisits.length}
-          onPress={() => router.push("/sitter-visits")}
+          onPress={() => router.push("/service/sitting")}
         />
       ) : null}
 

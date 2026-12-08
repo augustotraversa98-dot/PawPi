@@ -1,14 +1,8 @@
 import React, { useEffect, useMemo, useRef, useState, useCallback } from "react";
 import { trackFunnel } from "@/telemetry/track";
-import {
-  View,
-  Text,
-  Image,
-  ActivityIndicator,
-  ScrollView,
-  Modal,
-  Alert,
-} from "react-native";
+import { View, Text, ActivityIndicator, ScrollView, Modal, Alert } from "react-native";
+// Network photos: cached, downsampled, retried (see RemoteImage).
+import Image from "@/components/ui/RemoteImage";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { usePageSheetTopInset } from "@/hooks/useSheetInsets";
 import { goBackOr } from "@/utils/navigationBack";
@@ -30,7 +24,7 @@ import {
   MATERIALS,
   BLUR,
 } from "@/constants/theme";
-import { PressableScale, GlassSurface, ErrorState } from "@/components/ui";
+import { PressableScale, GlassSurface, ErrorState, RetryButton } from "@/components/ui";
 import { RefreshableScrollView } from "@/components/RefreshableScrollView";
 import {
   useProviderProfile,
@@ -568,6 +562,8 @@ export default function ProviderScreen() {
           >
             {t("servicesUi.provider.thisProviderIsnTAvailable")}
           </Text>
+          {/* A dropped connection lands here too: offer a way out other than Back. */}
+          {isError ? <RetryButton testID="provider-load-retry" onPress={() => refetch()} /> : null}
         </View>
       ) : (
         <RefreshableScrollView
@@ -650,7 +646,10 @@ export default function ProviderScreen() {
                         {
                           onSuccess: (res) => {
                             const thread = res?.thread;
-                            if (!thread) return;
+                            if (!thread?.id) {
+                              Alert.alert(t("adoption.listing.chatErrorTitle"), friendlyErrorMessage(null));
+                              return;
+                            }
                             router.push({
                               pathname: "/provider-chat",
                               params: {
@@ -660,6 +659,8 @@ export default function ProviderScreen() {
                               },
                             });
                           },
+                          // A failed start used to just stop the spinner: the button looked dead.
+                          onError: (e) => Alert.alert(t("adoption.listing.chatErrorTitle"), friendlyErrorMessage(e)),
                         },
                       );
                     }}

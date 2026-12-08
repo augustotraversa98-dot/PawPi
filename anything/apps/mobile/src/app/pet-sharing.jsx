@@ -137,6 +137,7 @@ export default function PetSharingScreen() {
   } = useSharedWithMe();
   const invite = useInviteCaregiver(petId);
   const respond = useRespondGrant();
+  const fromOnboarding = params?.from === "onboarding";
   const revoke = useRevokeGrant(petId);
   const leave = useLeaveGrant();
   const resend = useResendInvite(petId);
@@ -443,7 +444,14 @@ export default function PetSharingScreen() {
                       accessibilityState={{ disabled: respond.isPending }}
                       testID={`accept-${g.id}`}
                       disabled={respond.isPending}
-                      onPress={() => respond.mutate({ grantId: g.id, accept: true })}
+                      onPress={() =>
+                        respond.mutate(
+                          { grantId: g.id, accept: true },
+                          // Reached from onboarding ("I have an invite"): the dog they help with is
+                          // their way in — go home instead of back into the create-a-dog wizard.
+                          { onSuccess: () => fromOnboarding && router.replace("/(tabs)") },
+                        )
+                      }
                       style={[styles.answerBtn, { backgroundColor: C.sageDark, opacity: respond.isPending ? 0.5 : 1 }]}
                     >
                       <Check size={16} color="#FFF" />
@@ -547,3 +555,7 @@ const styles = {
     borderColor: C.peach,
   },
 };
+
+// Route-level crash fallback: a render error here shows "Try again" / "Go home" for this screen
+// instead of the whole-app root boundary (which re-mounts the same crashing screen).
+export { RouteErrorBoundary as ErrorBoundary } from "@/components/ErrorBoundary";

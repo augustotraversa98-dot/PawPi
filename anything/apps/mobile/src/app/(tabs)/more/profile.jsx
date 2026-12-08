@@ -201,6 +201,7 @@ export default function ProfileScreen() {
         {canEditProfile ? (
         <PressableScale accessibilityRole="button" accessibilityLabel={t("common.edit")}
           testID="dog-profile-edit"
+          hitSlop={4}
           onPress={() => {
             console.log("[Dog Profile] Edit button tapped");
             router.push("/more/profile-edit");

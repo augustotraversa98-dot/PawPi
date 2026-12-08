@@ -1,14 +1,8 @@
 import React, { useRef, useState } from "react";
-import {
-  View,
-  Text,
-  Image,
-  ActivityIndicator,
-  Modal,
-  TextInput,
-  Switch,
-  Alert,
-} from "react-native";
+import { View, Text, ActivityIndicator, Modal, TextInput, Alert } from "react-native";
+// Network photos: cached, downsampled, retried (see RemoteImage).
+import Image from "@/components/ui/RemoteImage";
+import { Switch } from "@/components/ui/Switch";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useRouter } from "expo-router";
 import { useTranslation } from "react-i18next";
@@ -111,7 +105,7 @@ export default function SittingScreen() {
         </View>
         <PressableScale
           accessibilityRole="button"
-          onPress={() => router.push("/provider-messages")}
+          onPress={() => router.push({ pathname: "/messages", params: { filter: "businesses" } })}
           accessibilityLabel={t("sitting.messages")}
           style={{
             width: 40,

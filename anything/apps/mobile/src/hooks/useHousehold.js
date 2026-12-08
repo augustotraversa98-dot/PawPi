@@ -39,7 +39,20 @@ export function useFamilyStreakOptIn() {
       }
       return data;
     },
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: householdKey() }),
+    // Optimistic: the family-streak switch moves on tap; a refused save puts back the previous value.
+    onMutate: async (body) => {
+      await queryClient.cancelQueries({ queryKey: householdKey() });
+      const previous = queryClient.getQueryData(householdKey());
+      const optedIn = body?.action === "family_streak_opt_in";
+      queryClient.setQueryData(householdKey(), (old) =>
+        old ? { ...old, family_streak: { ...(old.family_streak || {}), opted_in: optedIn } } : old,
+      );
+      return { previous };
+    },
+    onError: (_err, _body, context) => {
+      if (context?.previous !== undefined) queryClient.setQueryData(householdKey(), context.previous);
+    },
+    onSettled: () => queryClient.invalidateQueries({ queryKey: householdKey() }),
   });
   return {
     ...action,

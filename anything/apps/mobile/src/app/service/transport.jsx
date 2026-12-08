@@ -3,9 +3,9 @@ import {
   View,
   Text,
   TextInput,
-  Switch,
   Alert,
 } from "react-native";
+import { Switch } from "@/components/ui/Switch";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useRouter } from "expo-router";
 import { ArrowLeft, Car, MapPin, MessageCircle, Navigation, CalendarDays } from "lucide-react-native";
@@ -228,12 +228,16 @@ export default function TransportScreen() {
   };
 
   const messageProvider = (t) => {
+    if (startThread.isPending) return; // a double tap must not open the chat twice
     startThread.mutate(
       { providerId: t.provider_id, booking_id: t.booking_id ?? undefined },
       {
         onSuccess: (res) => {
           const thread = res?.thread;
-          if (!thread) return;
+          if (!thread?.id) {
+            Alert.alert(tr("adoption.listing.chatErrorTitle"), friendlyErrorMessage(null));
+            return;
+          }
           router.push({
             pathname: "/provider-chat",
             params: {
@@ -243,6 +247,8 @@ export default function TransportScreen() {
             },
           });
         },
+        // A failed start used to just stop the spinner: the button looked dead.
+        onError: (e) => Alert.alert(tr("adoption.listing.chatErrorTitle"), friendlyErrorMessage(e)),
       },
     );
   };

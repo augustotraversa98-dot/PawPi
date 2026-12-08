@@ -6,6 +6,7 @@ import { FEED_IMAGE_PROPS } from "@/utils/feedImageProps";
 import { PawPrint, Play } from "lucide-react-native";
 import { COLORS } from "@/constants/colors";
 import { useTranslation } from "react-i18next";
+import { speciesT } from "@/utils/speciesCopy";
 
 // Below this gap (ms) a second tap counts as a double-tap (mirrors PawablePhoto,
 // ticket 2.64).
@@ -26,6 +27,7 @@ export function FeedVideo({
   onDoubleTap,
   style,
   testID = "feed-video",
+  species,
 }) {
   const videoRef = useRef(null);
   const lastTapRef = useRef(0);
@@ -102,7 +104,7 @@ export function FeedVideo({
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={playing ? t("feed.pauseVideoA11y") : t("feed.playVideoA11y")}
-      accessibilityActions={onDoubleTap ? [{ name: "paw", label: t("feed.pawPhotoAction") }] : undefined}
+      accessibilityActions={onDoubleTap ? [{ name: "paw", label: speciesT(t, species, "feed.pawPhotoAction") }] : undefined}
       onAccessibilityAction={(e) => {
         if (e?.nativeEvent?.actionName === "paw") {
           playPop();

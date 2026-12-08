@@ -30,6 +30,7 @@ jest.mock("@/utils/notificationDeepLink", () => ({
   registerNotificationTapRouting: jest.fn(() => () => {}),
   registerSharingNotificationRefresh: jest.fn(() => () => {}),
 }));
+jest.mock("@/utils/reminderBell", () => ({ registerReminderBellCapture: jest.fn(() => () => {}) }));
 jest.mock("@/utils/notificationPreferences", () => ({ recordAppOpenHour: jest.fn() }));
 jest.mock("@/utils/auth/useAuthModal", () => ({ AuthModal: () => null }));
 jest.mock("@/components/OfflineBanner", () => ({ OfflineBanner: () => null }));

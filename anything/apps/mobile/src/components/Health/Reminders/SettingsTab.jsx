@@ -6,12 +6,12 @@ import {
   Text,
   TouchableOpacity,
   ScrollView,
-  Switch,
   Alert,
   Platform,
   Linking,
   AppState,
 } from "react-native";
+import { Switch } from "@/components/ui/Switch";
 import {
   Bell,
   Moon,
@@ -466,48 +466,8 @@ export default function SettingsTab() {
         </TouchableOpacity>
       )}
 
-      {/* Snooze Options */}
-      <Text
-        style={{
-          fontSize: 13,
-          fontWeight: "700",
-          color: C.mutedBrown,
-          marginBottom: 12,
-          marginTop: 20,
-          textTransform: "uppercase",
-          letterSpacing: 0.5,
-        }}
-      >
-        {t("reminderSettings.snooze", "Snooze")}
-      </Text>
-
-      <View
-        style={{
-          backgroundColor: C.card,
-          borderRadius: 16,
-          padding: 16,
-          borderWidth: 1,
-          borderColor: C.peach,
-          marginBottom: 12,
-        }}
-      >
-        <Text
-          style={{
-            fontSize: 15,
-            fontWeight: "700",
-            color: C.warmBrown,
-            marginBottom: 8,
-          }}
-        >
-          {t("reminderSettings.snoozeDurationTitle", "Default Snooze Duration")}
-        </Text>
-        <Text style={{ fontSize: 13, color: C.mutedBrown, lineHeight: 19 }}>
-          {t(
-            "reminderSettings.snoozeDurationOptions",
-            "10 minutes, 30 minutes, 1 hour, Tonight, Tomorrow",
-          )}
-        </Text>
-      </View>
+      {/* A "Default Snooze Duration" card used to sit here: it only listed the snooze choices and could not be changed,
+          so it read as a broken setting. The choices are offered where they are used (Snooze on a reminder). */}
 
       {/* Info */}
       <View

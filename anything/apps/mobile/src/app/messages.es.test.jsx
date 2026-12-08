@@ -11,6 +11,7 @@ let mockBiz;
 jest.mock("react-i18next", () => require("@/i18n/testMock").makeReactI18nextMock("es"));
 jest.mock("expo-router", () => ({
   useRouter: () => ({ back: jest.fn(), push: jest.fn() }),
+  useLocalSearchParams: () => ({}),
 }));
 jest.mock("expo-image", () => {
   const { View } = require("react-native");

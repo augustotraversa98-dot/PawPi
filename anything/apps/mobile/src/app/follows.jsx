@@ -265,6 +265,7 @@ export default function FollowsScreen() {
       <FlatList
         data={filtered}
         keyboardShouldPersistTaps="handled"
+        keyboardDismissMode="on-drag"
         keyExtractor={(item) => String(item.id)}
         renderItem={renderRow}
         contentContainerStyle={{ paddingBottom: insets.bottom + 24 }}
@@ -304,3 +305,7 @@ export default function FollowsScreen() {
     </View>
   );
 }
+
+// Route-level crash fallback: a render error here shows "Try again" / "Go home" for this screen
+// instead of the whole-app root boundary (which re-mounts the same crashing screen).
+export { RouteErrorBoundary as ErrorBoundary } from "@/components/ErrorBoundary";

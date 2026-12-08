@@ -2,7 +2,7 @@
 // auto-reorder and pet-friendly places moved to the Services tab's "My Activity" pane, so My
 // Hub now keeps only the account-scoped sections:
 //   - Who has access (the same list Data Access shows → /(tabs)/more/data-access)
-//   - Saved dogs     (adoption favorites → /service/adoption)
+//   - Saved pets     (adoption favorites → /service/adoption)
 // This asserts the kept sections render + link, empty states show, the count is the number of
 // entries in that list, and the moved sections are GONE. Data hooks, router and chrome are mocked.
 
@@ -63,7 +63,7 @@ describe("MyHubScreen (slimmed)", () => {
     const { getByText } = render(<MyHubScreen />);
     expect(getByText("Who has access")).toBeTruthy();
     expect(getByText("Dr. Smith")).toBeTruthy();
-    expect(getByText("Saved dogs")).toBeTruthy();
+    expect(getByText("Saved pets")).toBeTruthy();
     expect(getByText("Buddy")).toBeTruthy();
   });
 
@@ -93,7 +93,7 @@ describe("MyHubScreen (slimmed)", () => {
     expect(mockPush).toHaveBeenCalledWith("/(tabs)/more/data-access");
 
     // QA night 2026-12-05 N-43: saved dogs open Adoption on its Favoritos tab, not Explorar.
-    fireEvent.press(render(<MyHubScreen />).getByText("Saved dogs"));
+    fireEvent.press(render(<MyHubScreen />).getByText("Saved pets"));
     expect(mockPush).toHaveBeenCalledWith({ pathname: "/service/adoption", params: { tab: "favorites" } });
   });
 

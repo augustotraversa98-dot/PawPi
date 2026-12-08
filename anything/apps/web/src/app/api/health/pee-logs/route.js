@@ -116,10 +116,10 @@ async function POST(request) {
         ${increasedThirst || false},
         ${notes || null}
       )
-      RETURNING *
+      RETURNING *, (SELECT species FROM pets WHERE pets.id = pet_id) AS pet_species
     `;
 
-    recordBusinessEvent("health_log_created");
+    recordBusinessEvent("health_log_created", "ok", "none", result[0]?.pet_species);
     return Response.json({ log: result[0] }, { status: 201 });
   } catch (error) {
     console.error("Error creating pee log:", error);

@@ -89,6 +89,9 @@ const SAME_ON_PURPOSE = {
   "screensUi.wrapped.title": "product feature name (Wrapped)",
   "screensUi.training.sessionMeta": "placeholders and the min abbreviation only",
   "healthUi.walkCountdownCard.summary": "placeholders and the min abbreviation only",
+  "health.vetRecord.changes.automatic": "product name (PawPi)",
+  "health.vetRecord.changes.whatNamed": "placeholders and quotation marks only",
+  "health.vetRecord.changes.field.microchip": "same word (microchip)",
 };
 
 describe("es.json is actually translated", () => {

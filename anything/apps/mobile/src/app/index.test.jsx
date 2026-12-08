@@ -105,7 +105,7 @@ describe("EntryPoint routes once per session", () => {
     await waitFor(() => expect(queryByText("redirect:/(tabs)")).toBeTruthy());
 
     expect(petsCalls()).toBe(1);
-    expect(queryByText("redirect:/onboarding-photo")).toBeNull();
+    expect(queryByText("redirect:/onboarding")).toBeNull();
   });
 
   test("a rolling token refresh (same user, NEW jwt) does not re-run the gate", async () => {
@@ -120,7 +120,7 @@ describe("EntryPoint routes once per session", () => {
     await waitFor(() => expect(queryByText("redirect:/(tabs)")).toBeTruthy());
 
     expect(petsCalls()).toBe(1);
-    expect(queryByText("redirect:/onboarding-photo")).toBeNull();
+    expect(queryByText("redirect:/onboarding")).toBeNull();
   });
 
   test("a DIFFERENT user's session (new jwt, other id) routes again", async () => {
@@ -157,7 +157,7 @@ describe("EntryPoint routes once per session", () => {
     queryClient.clear(); // the real auth store clears the query cache on every identity change (store.js)
     mockAuth = { isReady: true, auth: { jwt: JWT_B }, setAuth: mockSetAuth };
     rerender(<EntryPoint />);
-    await findByText("redirect:/onboarding-photo");
+    await findByText("redirect:/onboarding");
     expect(petsCalls()).toBe(2);
   });
 
@@ -170,7 +170,7 @@ describe("EntryPoint routes once per session", () => {
     queryClient.clear(); // the real auth store clears the query cache on every identity change (store.js)
     mockAuth = { isReady: true, auth: { jwt: JWT_B }, setAuth: mockSetAuth };
     rerender(<EntryPoint />);
-    await findByText("redirect:/onboarding-photo");
+    await findByText("redirect:/onboarding");
   });
 
   test("a failed attempt is not 'routed': Try again re-fetches and then routes", async () => {

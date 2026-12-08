@@ -249,6 +249,13 @@ test("only pending grants surface (active/revoked are excluded)", () => {
   expect(queryByText("Old Vet")).toBeNull();
 });
 
+test("a pending request about a non-active dog opens Data access FOR THAT DOG", () => {
+  mockCareGrants = [{ ...pendingGrant, pet_id: 12 }];
+  const { getByText } = render(<NotificationsScreen />);
+  fireEvent.press(getByText("wants access to Mango's records"));
+  expect(mockPush).toHaveBeenCalledWith({ pathname: "/(tabs)/more/data-access", params: { petId: "12" } });
+});
+
 test("Requests filter shows only care-access requests", () => {
   mockCareGrants = [pendingGrant];
   const { getByText, queryByText } = render(<NotificationsScreen />);
@@ -357,7 +364,7 @@ test("an adoption notification renders the localized title with the dog name", (
 test("an adoption notification falls back to a generic dog name when the payload is absent", () => {
   mockDbNotifications = [{ ...dbAdoption, type: "adoption_under_review", body: null }];
   const { getByText } = render(<NotificationsScreen />);
-  expect(getByText(/application for a dog is under review/)).toBeTruthy();
+  expect(getByText(/application for a pet is under review/)).toBeTruthy();
 });
 
 test("tapping an adoption notification opens the Applications tab and marks it read", () => {
@@ -520,8 +527,8 @@ describe("record access notifications", () => {
   );
 
   test.each([
-    ["care_access_granted", "A pet owner gave your team access to a dog's records."],
-    ["care_access_revoked", "A pet owner ended your team's access to a dog's records."],
+    ["care_access_granted", "A pet owner gave your team access to a pet's records."],
+    ["care_access_revoked", "A pet owner ended your team's access to a pet's records."],
   ])("%s without a body shows the localized fallback", (type, fallback) => {
     mockDbNotifications = [dbAccess(type, null)];
     const { getByText } = render(<NotificationsScreen />);
@@ -565,7 +572,7 @@ describe("record access request notification", () => {
     mockDbNotifications = [asked(null)];
     const { getByText } = render(<NotificationsScreen />);
     expect(
-      getByText("A vet asks to see your dog's record. Nothing is shared unless you approve it in Data access."),
+      getByText("A vet asks to see your pet's record. Nothing is shared unless you approve it in Data access."),
     ).toBeTruthy();
   });
 

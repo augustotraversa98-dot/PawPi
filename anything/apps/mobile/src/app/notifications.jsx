@@ -1,5 +1,7 @@
 import React, { useState } from "react";
-import { View, Text, ScrollView, Image, ActivityIndicator } from "react-native";
+import { View, Text, ScrollView, ActivityIndicator } from "react-native";
+// Network photos: cached, downsampled, retried (see RemoteImage).
+import Image from "@/components/ui/RemoteImage";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import {
   ArrowLeft,
@@ -44,6 +46,7 @@ import useActiveProviderStore from "@/store/activeProviderStore";
 import { formatDisplayDate, formatDisplayTime } from "@/utils/canonicalDateTime";
 import { formatLocalDate } from "@/utils/localeDateTime";
 import { localCalendarDaysAgo } from "@/utils/relativeTime";
+import { localizeServerBody } from "@/utils/serverNotificationBody";
 
 // Opened from a push with no screen under it, "back" lands on the feed instead of doing nothing.
 const HOME_ROUTE = "/(tabs)";
@@ -69,6 +72,8 @@ const BOOKING_TYPES = new Set([
   "booking_confirmed",
   "booking_declined",
   "booking_cancelled",
+  // The business moved the booking to a new time (0174).
+  "booking_rescheduled",
 ]);
 
 // Adoption-application lifecycle types (0086). The shelter moved the owner's application to
@@ -102,6 +107,9 @@ const CARE_ACCESS_TYPES = new Set([
 // owner's language; there is no subject_ref. A tap opens Data access, where the owner answers.
 const ACCESS_REQUEST_TYPE = "care_access_requested";
 const DATA_ACCESS_ROUTE = "/(tabs)/more/data-access";
+// Data access for one dog (?petId=), or the active dog's when the dog is unknown.
+const dataAccessFor = (petId) =>
+  petId != null ? { pathname: DATA_ACCESS_ROUTE, params: { petId: String(petId) } } : DATA_ACCESS_ROUTE;
 
 // A business answered the owner's invitation to see a record: a ready sentence, and a tap opens Data access.
 const SHARE_ANSWER_TYPES = new Set(["care_share_accepted", "care_share_declined"]);
@@ -143,6 +151,9 @@ function mapAccessGrant(g, t) {
     }),
     timestamp: g.created_at,
     read: false, // a pending request is always unread until acted on
+    // The dog it is about: Data access lists requests for ONE dog, so the tap must say which
+    // (it used to open the active dog's, "No pending requests", for a request about another dog).
+    petId: g.pet_id ?? null,
   };
 }
 
@@ -316,6 +327,7 @@ const BUSINESS_TYPES = new Set([
   "biz_payout",
   "biz_post_engagement",
   "biz_follow",
+  "care_plan_answered",
 ]);
 function mapDbNotification(n, t) {
   if (n.type === "emergency_contact") return mapEmergencyNotification(n, t);
@@ -347,6 +359,23 @@ function mapDbNotification(n, t) {
       message: n.body || t(`notifications.${n.type}Fallback`),
       opensDataAccess: !offered,
       opensShareOffersFor: offered ? n.subject_ref : null,
+      timestamp: n.created_at,
+      read: !!n.read_at,
+      avatar: n.actor_avatar || null,
+      relatedBookingId: null,
+      relatedPetId: null,
+      relatedPostId: null,
+    };
+  }
+  if (n.type === "care_plan_sent") {
+    return {
+      id: `db-${n.id}`,
+      _source: "db",
+      _dbId: n.id,
+      type: n.type,
+      title: t("notifications.care_plan_sentTitle"),
+      message: n.body || t("notifications.care_plan_sentFallback"),
+      opensRoute: serverNotificationRoute(n.type, n.subject_ref),
       timestamp: n.created_at,
       read: !!n.read_at,
       avatar: n.actor_avatar || null,
@@ -500,7 +529,7 @@ function mapDbNotification(n, t) {
       ? t(`notifications.${n.type}`)
       : LOCALIZED_TYPES.has(n.type)
         ? t(`notifications.type_${n.type}`)
-        : n.body || t("notifications.newActivity"),
+        : localizeServerBody(n, t),
     timestamp: n.created_at,
     read: !!n.read_at,
     avatar: n.actor_avatar || null,
@@ -632,9 +661,10 @@ export default function NotificationsScreen() {
   // newest first. No mock data.
   const reminderNotifs = (storeNotifications || []).filter((n) => n.reminderId);
   const socialNotifs = (dbNotifications || []).map((n) => mapDbNotification(n, t));
-  const accessNotifs = (careGrants || [])
-    .filter((g) => g.status === "pending")
-    .map((g) => mapAccessGrant(g, t));
+  const pendingGrants = (careGrants || []).filter((g) => g.status === "pending");
+  const accessNotifs = pendingGrants.map((g) => mapAccessGrant(g, t));
+  const pendingPetIds = [...new Set(pendingGrants.map((g) => g.pet_id).filter((id) => id != null))];
+  const singlePendingPetId = pendingPetIds.length === 1 ? pendingPetIds[0] : null;
   const nowMs = Date.now();
   const vetNoteNotifs = (vetNotes || [])
     .filter(
@@ -671,8 +701,8 @@ export default function NotificationsScreen() {
 
   const handleNotifTap = (notif) => {
     if (notif._source === "access") {
-      // Take the owner to the trust screen to approve/deny the request.
-      router.push(DATA_ACCESS_ROUTE);
+      // Take the owner to the trust screen to approve/deny the request, for the dog it is about.
+      router.push(dataAccessFor(notif.petId));
       return;
     }
 
@@ -687,7 +717,8 @@ export default function NotificationsScreen() {
       // Everything about a finder, or a change of record access, is on the card itself: stay here.
       if (notif.isEmergency || notif.staysOnScreen) return;
       if (notif.opensDataAccess) {
-        router.push(DATA_ACCESS_ROUTE);
+        // The server's request row names no dog: when every pending request is about one dog, open that one.
+        router.push(dataAccessFor(notif.type === ACCESS_REQUEST_TYPE ? singlePendingPetId : null));
         return;
       }
       if (notif.opensShareOffersFor != null) {
@@ -1086,3 +1117,7 @@ export default function NotificationsScreen() {
     </View>
   );
 }
+
+// Route-level crash fallback: a render error here shows "Try again" / "Go home" for this screen
+// instead of the whole-app root boundary (which re-mounts the same crashing screen).
+export { RouteErrorBoundary as ErrorBoundary } from "@/components/ErrorBoundary";

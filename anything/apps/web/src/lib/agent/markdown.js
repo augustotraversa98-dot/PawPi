@@ -4,6 +4,9 @@
 import { APP_STORE_BADGE_LABELS, appStoreUrl, SITE_URL } from "@/lib/brand/tokens";
 import { HOME_COPY } from "@/lib/home/copy";
 import { GET_APP_TITLES, LEGAL_TITLES } from "@/lib/legal/titles";
+import { sectionLink } from "@/lib/home/sectionLinks";
+import { LANDING_PATHS, LANDING_UPDATED, landingByPath, landingBySlug } from "@/lib/landings/pages";
+import { guideShot, landingGallery, landingShot } from "@/lib/landings/shots";
 import privacyEn from "@/content/legal/privacy.en.md?raw";
 import privacyEs from "@/content/legal/privacy.es.md?raw";
 import termsEn from "@/content/legal/terms.en.md?raw";
@@ -41,6 +44,7 @@ function homeMarkdown(lang) {
       s.eyebrow,
       bullets(s.bullets),
       ...(s.note ? [`> ${s.note}`] : []),
+      ...[sectionLink(s.key, lang)].filter(Boolean).map((more) => `[${more.label}](${pageUrl(more.path)})`),
     ]),
     `## ${t.audienceEyebrow}`,
     ...t.audiences.flatMap((a) => [
@@ -65,10 +69,65 @@ function legalMarkdown(page, lang) {
   ].join("\n\n");
 }
 
+// A use-case landing page, from the same entry the HTML page renders (lib/landings/pages.js).
+function landingMarkdown(page, lang) {
+  const t = page[lang];
+  const query = lang === "en" ? "?lang=en" : "";
+  const bullets = (items) => items.map((item) => `- ${item}`).join("\n");
+  const L = lang === "en"
+    ? { what: "What it is", benefits: "Why it helps", how: "How it works", can: "What you can do", guides: "Step by step", faq: "Frequently asked questions", related: "Related", updated: "Last updated" }
+    : { what: "Qué es", benefits: "Por qué te sirve", how: "Cómo funciona", can: "Qué podés hacer", guides: "Paso a paso", faq: "Preguntas frecuentes", related: "Relacionado", updated: "Última actualización" };
+  const cta =
+    page.group === "business"
+      ? `[${lang === "en" ? "Create a business account" : "Creá tu cuenta de negocio"}](${SITE_URL}/account/signup${query})`
+      : storeLink(lang);
+  return [
+    `# ${t.h1}`,
+    t.intro,
+    ...(landingShot(page.image, lang)?.localized ? [`![${t.h1}](${SITE_URL}${landingShot(page.image, lang).src})`] : []),
+    cta,
+    `## ${L.what}`,
+    t.what,
+    ...(t.benefits?.length ? [`## ${L.benefits}`, bullets(t.benefits.map((b) => `**${b.title}**: ${b.body}`))] : []),
+    `## ${L.how}`,
+    t.steps.map((s, i) => `${i + 1}. **${s.title}**: ${s.body}`).join("\n"),
+    `## ${L.can}`,
+    bullets(t.bullets),
+    ...(t.note ? [`> ${t.note}`] : []),
+    ...(t.guides?.length
+      ? [
+          `## ${L.guides}`,
+          ...t.guides.flatMap((g, gi) => {
+            const shot = guideShot(page.slug, gi, lang);
+            return [
+              `### ${g.title}`,
+              g.steps.map((s, i) => `${i + 1}. ${s}`).join("\n"),
+              ...(shot ? [`![${g.title}](${SITE_URL}${shot.src})`] : []),
+            ];
+          }),
+        ]
+      : []),
+    ...landingGallery(page.slug, lang).map(({ shot, caption }) => `![${caption}](${SITE_URL}${shot.src})`),
+    `## ${L.faq}`,
+    ...t.faq.flatMap(({ q, a }) => [`### ${q}`, a]),
+    `## ${L.related}`,
+    bullets(page.related.map((slug) => {
+      const r = landingBySlug(slug);
+      return `[${r[lang].menu}](${SITE_URL}${r.path}${query})`;
+    })),
+    `_${L.updated}: ${LANDING_UPDATED}_`,
+  ].join("\n\n");
+}
+
 // Pages that have a markdown version, by path.
-export const MARKDOWN_PATHS = ["/", "/privacy", "/terms", "/eula", "/support"];
+export const MARKDOWN_PATHS = ["/", "/privacy", "/terms", "/eula", "/support", ...LANDING_PATHS];
 
 export function markdownPage(path, lang) {
-  const body = path === "/" ? homeMarkdown(lang) : legalMarkdown(path.slice(1), lang);
+  const landing = landingByPath(path);
+  const body = landing
+    ? landingMarkdown(landing, lang)
+    : path === "/"
+      ? homeMarkdown(lang)
+      : legalMarkdown(path.slice(1), lang);
   return `${body}\n`;
 }

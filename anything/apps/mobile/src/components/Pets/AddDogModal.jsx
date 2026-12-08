@@ -24,6 +24,8 @@ import { findSamePet } from "@/utils/findSamePet";
 import useUpload from "@/utils/useUpload";
 import DateField from "@/components/DateField";
 import BreedPicker from "@/components/BreedPicker";
+import SpeciesPicker from "@/components/Pets/SpeciesPicker";
+import { breedListFor, DEFAULT_SPECIES, speciesEmoji } from "@/constants/species";
 import KeyboardSafeSheet from "@/components/KeyboardSafeSheet";
 import { defaultWeightUnit } from "@/utils/weightUnit";
 import { parseWeight } from "@/utils/decimal";
@@ -32,6 +34,7 @@ import { useFormTelemetry } from "@/telemetry/useFormTelemetry";
 
 const makeEmpty = () => ({
   photo: null,
+  species: DEFAULT_SPECIES,
   name: "",
   breed: "",
   gender: "",
@@ -187,6 +190,7 @@ export function AddDogModal({ visible, onClose }) {
 
       const result = await createPet.mutateAsync({
         name: form.name.trim(),
+        species: form.species,
         breed: form.breed.trim() || null,
         gender: form.gender || null,
         weight: parseWeight(form.weight, form.weightUnit).value ?? null,
@@ -316,7 +320,7 @@ export function AddDogModal({ visible, onClose }) {
               alignItems: "center",
             }}
           >
-            <Text style={{ fontSize: 60 }}>🐕</Text>
+            <Text style={{ fontSize: 60 }}>{speciesEmoji(form.species)}</Text>
           </View>
         )}
         <TouchableOpacity
@@ -342,6 +346,17 @@ export function AddDogModal({ visible, onClose }) {
         </TouchableOpacity>
       </View>
 
+      {/* Kind of pet (0178): dog and cat first, the rest one tap away. A breed from the other list is cleared. */}
+      <View style={{ marginBottom: 20 }}>
+        <SpeciesPicker
+          title={t("species.pickerLabel")}
+          value={form.species}
+          onChange={(species) =>
+            setForm((prev) => (prev.species === species ? prev : { ...prev, species, breed: "" }))
+          }
+        />
+      </View>
+
       {/* Name */}
       <Field
         label={t("addDog.fieldName")}
@@ -351,14 +366,25 @@ export function AddDogModal({ visible, onClose }) {
         placeholder={t("addDog.namePlaceholder")}
       />
 
-      {/* Breed — searchable picker (canonical list + Mixed breed + custom) */}
-      <View style={{ marginBottom: 20 }}>
-        <Label>{t("addDog.fieldBreed")}</Label>
-        <BreedPicker
+      {/* Breed — dog / cat: searchable picker (canonical list + Mixed breed + custom); other species: free text */}
+      {breedListFor(form.species) ? (
+        <View style={{ marginBottom: 20 }}>
+          <Label>{t("addDog.fieldBreed")}</Label>
+          <BreedPicker
+            key={form.species}
+            species={form.species}
+            value={form.breed}
+            onChange={(value) => setField("breed", value)}
+          />
+        </View>
+      ) : (
+        <Field
+          label={t("species.kindLabel")}
           value={form.breed}
-          onChange={(value) => setField("breed", value)}
+          onChangeText={(v) => setField("breed", v)}
+          placeholder={t("species.kindPlaceholder")}
         />
-      </View>
+      )}
 
       {/* Gender */}
       <Label>{t("addDog.fieldGender")}</Label>

@@ -366,6 +366,8 @@ export function useMarkThreadRead() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["threads", "owner"] });
       queryClient.invalidateQueries({ queryKey: ["threads", "unread"] });
+      // Business inbox too: else the thread keeps its unread border/count until the next poll.
+      queryClient.invalidateQueries({ queryKey: ["threads", "provider"] });
     },
   });
 }

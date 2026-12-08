@@ -41,8 +41,15 @@ describe('recordBusinessEvent', () => {
   it('defaults to outcome ok / method none and counts 1', () => {
     expect(recordBusinessEvent('pet_created')).toBe(true);
     expect(otel.calls).toEqual([
-      { name: 'pawpi_business_events_total', v: 1, attrs: { event: 'pet_created', outcome: 'ok', method: 'none' } },
+      { name: 'pawpi_business_events_total', v: 1, attrs: { event: 'pet_created', outcome: 'ok', method: 'none', species: 'none' } },
     ]);
+  });
+
+  it('labels the pet species from a closed list', () => {
+    recordBusinessEvent('pet_created', 'ok', 'none', 'cat');
+    recordBusinessEvent('post_created', 'ok', 'none', 'Gato');
+    recordBusinessEvent('health_log_created', 'ok', 'none', 'some free text');
+    expect(otel.calls.map((c) => c.attrs.species)).toEqual(['cat', 'cat', 'other']);
   });
 
   it('accepts every valid combination', () => {
@@ -86,12 +93,12 @@ describe('observeAuthorize', () => {
     const user = { id: 7 };
     const fn = observeAuthorize('signin', 'credentials', async (c) => (c.ok ? user : null));
     await expect(fn({ ok: true })).resolves.toBe(user);
-    expect(otel.calls.at(-1).attrs).toEqual({ event: 'signin', outcome: 'ok', method: 'credentials' });
+    expect(otel.calls.at(-1).attrs).toEqual({ event: 'signin', outcome: 'ok', method: 'credentials', species: 'none' });
   });
   it('null -> fail, still returns null', async () => {
     const fn = observeAuthorize('signup', 'credentials', async () => null);
     await expect(fn({})).resolves.toBeNull();
-    expect(otel.calls.at(-1).attrs).toEqual({ event: 'signup', outcome: 'fail', method: 'credentials' });
+    expect(otel.calls.at(-1).attrs).toEqual({ event: 'signup', outcome: 'fail', method: 'credentials', species: 'none' });
   });
   it('a throw -> fail and the SAME error propagates', async () => {
     const err = new Error('db down');
@@ -99,7 +106,7 @@ describe('observeAuthorize', () => {
       throw err;
     });
     await expect(fn({})).rejects.toBe(err);
-    expect(otel.calls.at(-1).attrs).toEqual({ event: 'signin', outcome: 'fail', method: 'apple' });
+    expect(otel.calls.at(-1).attrs).toEqual({ event: 'signin', outcome: 'fail', method: 'apple', species: 'none' });
   });
   it('forwards all arguments', async () => {
     const inner = vi.fn(async () => ({ id: 1 }));

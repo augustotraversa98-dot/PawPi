@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from "react";
 import { COLORS } from "@/constants/theme";
-import { View, Text, ScrollView, TouchableOpacity, Switch, Alert, Linking } from "react-native";
+import { View, Text, ScrollView, TouchableOpacity, Alert, Linking } from "react-native";
+import { Switch } from "@/components/ui/Switch";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useRouter } from "expo-router";
 import { useTranslation } from "react-i18next";
@@ -504,13 +505,15 @@ function NotificationToggles() {
                 { field: "start", label: t("notifPrefs.quietFrom") },
                 { field: "end", label: t("notifPrefs.quietUntil") },
               ].map(({ field, label }) => (
-                <View key={field} style={{ flex: 1, flexDirection: "row", alignItems: "center", justifyContent: "space-between", backgroundColor: C.sand, borderRadius: 12, borderWidth: 1, borderColor: C.peach, paddingHorizontal: 10, paddingVertical: 8 }}>
+                <View key={field} style={{ flex: 1, flexDirection: "row", alignItems: "center", justifyContent: "space-between", backgroundColor: C.sand, borderRadius: 12, borderWidth: 1, borderColor: C.peach, paddingHorizontal: 4, paddingVertical: 4 }}>
                   <TouchableOpacity
                     accessibilityRole="button"
                     testID={`quiet-${field}-dec`}
                     accessibilityLabel={`${label} -1`}
                     onPress={() => stepHour(field, -1)}
-                    hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                    hitSlop={4}
+                    // 36pt + 4pt slop = 44pt target (was the bare 20px glyph).
+                    style={{ minWidth: 36, minHeight: 36, alignItems: "center", justifyContent: "center" }}
                   >
                     <Text style={{ fontSize: 20, color: C.warmBrown, fontWeight: "700" }}>−</Text>
                   </TouchableOpacity>
@@ -525,7 +528,9 @@ function NotificationToggles() {
                     testID={`quiet-${field}-inc`}
                     accessibilityLabel={`${label} +1`}
                     onPress={() => stepHour(field, 1)}
-                    hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                    hitSlop={4}
+                    // 36pt + 4pt slop = 44pt target (was the bare 20px glyph).
+                    style={{ minWidth: 36, minHeight: 36, alignItems: "center", justifyContent: "center" }}
                   >
                     <Text style={{ fontSize: 20, color: C.warmBrown, fontWeight: "700" }}>+</Text>
                   </TouchableOpacity>

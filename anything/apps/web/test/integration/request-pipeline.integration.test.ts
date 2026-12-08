@@ -233,7 +233,8 @@ describe('round-trip budgets (warm identity cache; BEGIN/COMMIT not counted)', (
               values (${B.petId}, ${B.profileId}, 9.9, 'kg', now())`;
     const r = await flights(A.authUserId, '/pets');
     expect(r.body.pets.map((p: { id: number }) => p.id)).toEqual([A.petId]);
-    expect(JSON.stringify(r.body)).not.toContain('9.9');
+    // Check the weight field itself: a substring check on the whole body also matched timestamps such as ":59.983Z".
+    expect(r.body.pets.map((p: { weight: unknown }) => Number(p.weight))).not.toContain(9.9);
   });
 
   it('GET /discover: profiles + moments + viewer status in ONE flight', async () => {

@@ -27,6 +27,7 @@ import {
 } from "@/constants/theme";
 import { Card, GlassSurface, PressableScale, PawMark } from "@/components/ui";
 import { goBackOr } from "@/utils/navigationBack";
+import { forumCategoryKey, forumCategoryLabel } from "@/utils/forumCategory";
 
 const CATEGORY_COLORS = {
   Health: { bg: "#EEF4FF", text: "#3B5CC4" },
@@ -64,7 +65,7 @@ export default function CommunityScreen() {
   };
 
   const ThreadCard = ({ thread }) => {
-    const catStyle = CATEGORY_COLORS[thread.category] || CATEGORY_COLORS.General;
+    const catStyle = CATEGORY_COLORS[forumCategoryKey(thread.category)] || CATEGORY_COLORS.General;
     return (
       <PressableScale
         accessibilityRole="button"
@@ -104,7 +105,7 @@ export default function CommunityScreen() {
                 }}
               >
                 <Text style={[TYPE.caption, { color: catStyle.text, fontWeight: "700", letterSpacing: 0 }]}>
-                  {t(`community.category.${thread.category}`)}
+                  {forumCategoryLabel(thread.category, t)}
                 </Text>
               </View>
             </View>
@@ -167,7 +168,7 @@ export default function CommunityScreen() {
             </PressableScale>
             <View style={{ flex: 1 }}>
               <Text style={[TYPE.title, { color: COLORS.warmBrown }]}>
-                {t("community.title")} 🐕
+                {t("community.title")}
               </Text>
               <Text style={[TYPE.subhead, { color: COLORS.mutedBrown, fontWeight: "500", marginTop: 2 }]}>
                 {t("community.subtitle")}
@@ -193,7 +194,13 @@ export default function CommunityScreen() {
             </PressableScale>
             <PressableScale accessibilityRole="button" accessibilityLabel={t("common.newPost")}
               testID="compose-button"
-              onPress={() => router.push("/forum-compose")}
+              onPress={() =>
+                router.push(
+                  activeCategory !== "All"
+                    ? { pathname: "/forum-compose", params: { category: activeCategory } }
+                    : "/forum-compose",
+                )
+              }
               style={{
                 backgroundColor: COLORS.coral,
                 width: 42,

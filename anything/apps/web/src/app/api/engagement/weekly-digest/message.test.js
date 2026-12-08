@@ -50,3 +50,16 @@ describe("digestEmail — EN + ES, warm not shaming", () => {
     expect(text).not.toMatch(noShame);
   });
 });
+
+describe("digest email counts read naturally", () => {
+  it("uses the singular for one walk and a one-day streak", () => {
+    const es = digestEmail({ locale: "es", petName: "Rex", walks: 1, ringDays: 2, streak: 1 }).text;
+    expect(es).toContain("1 paseo,");
+    expect(es).toContain("una racha de 1 día.");
+    const en = digestEmail({ locale: "en", petName: "Rex", walks: 1, ringDays: 2, streak: 1 }).text;
+    expect(en).toContain("1 walk,");
+  });
+  it("keeps the plural otherwise", () => {
+    expect(digestEmail({ locale: "es", petName: "Rex", walks: 3, streak: 4 }).text).toMatch(/3 paseos,.*racha de 4 días/);
+  });
+});

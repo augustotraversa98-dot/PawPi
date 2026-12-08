@@ -17,6 +17,7 @@ import { router } from "expo-router";
 import { ROUTINE_TYPES } from "@/data/routinesData";
 import { refreshSharing } from "@/utils/sharingRefresh";
 import { queryClient as appQueryClient } from "@/utils/queryClient";
+import { recordReminderPush } from "@/utils/reminderBell";
 
 const HEALTH_ROUTE = "/(tabs)/health";
 const INBOX_ROUTE = "/notifications";
@@ -74,9 +75,19 @@ export function serverNotificationRoute(type, subjectRef) {
   if (type === "lost_alert") return { pathname: "/lost-found" };
   // Pack streak invites, answers and boops are answered on the Pack streaks card in Health > Today.
   if (type === "pack_invite" || type === "pack_accepted" || type === "boop") return HEALTH_TODAY;
+  // A vet sent a treatment reminder (0177): it is reviewed and accepted on Health > Today.
+  if (type === "care_plan_sent") return HEALTH_TODAY;
   // Business (staff) pushes: the business hub tab that lists it.
   if (type === "biz_booking" || type === "biz_booking_change") return { pathname: "/business/bookings" };
   if (type === "biz_message") return { pathname: "/business/messages" };
+  // "Rex's week" / "We miss you, Rex": open that screen for THAT dog (subject_ref = pet id) instead of the inbox,
+  // where a second tap then opened the ACTIVE dog's — the wrong dog for a multi-dog owner.
+  if (type === "weekly_digest" || type === "winback") {
+    const pathname = type === "weekly_digest" ? "/weekly-digest" : "/welcome-back";
+    return subjectRef != null && subjectRef !== "" ? { pathname, params: { petId: String(subjectRef) } } : { pathname };
+  }
+  // A walker's incoming request ("walk now"): straight to the walker workspace where it is answered.
+  if (type === "walk_request_targeted" || type === "walk_request_broadcast") return { pathname: "/walker-walks" };
   return null;
 }
 
@@ -94,8 +105,16 @@ export function reminderTapRoute(notification) {
   const type = notification?.type;
   // A video consult reminder (utils/telehealthReminders): the consult and its Join button live on Telehealth.
   if (type === "telehealth") return { pathname: "/service/telehealth" };
-  const section = VET_RECORD_TYPES.has(type) ? "vet-record" : "today";
-  return { pathname: HEALTH_ROUTE, params: { section } };
+  if (VET_RECORD_TYPES.has(type)) return { pathname: HEALTH_ROUTE, params: { section: "vet-record" } };
+  // Today opens THIS reminder ready to log (Health > Today reads `reminderId`, switches to its dog and opens its log
+  // flow), instead of a list where a past-due item sits collapsed under Overdue (TestFlight 1.0.7 feedback).
+  const params = { section: "today" };
+  const reminderId = notification?.reminderId;
+  if (typeof reminderId === "string" && reminderId !== "") {
+    params.reminderId = reminderId;
+    if (notification?.petId != null && notification.petId !== "") params.petId = String(notification.petId);
+  }
+  return { pathname: HEALTH_ROUTE, params };
 }
 
 /**
@@ -157,6 +176,8 @@ export function refreshForNotification(queryClient, data) {
     if (PET_SHARE_TYPES.has(type)) {
       for (const queryKey of PET_SHARE_KEYS) queryClient.invalidateQueries({ queryKey });
     }
+    // A vet sent a treatment: Health > Today lists it for review.
+    if (type === "care_plan_sent") queryClient.invalidateQueries({ queryKey: ["care-plans"] });
   } catch {
     // A refresh is best effort.
   }
@@ -170,6 +191,12 @@ function deliver(response) {
     delivered.add(id);
   }
   const data = request?.content?.data;
+  // A reminder push the person opened is listed in the bell too (read: they have just seen it).
+  try {
+    recordReminderPush(response?.notification, { read: true });
+  } catch {
+    // The bell row is best effort; the tap must still navigate.
+  }
   // The screen a tap opens may still hold a list read before this change (5-minute staleTime): read it again.
   refreshForNotification(appQueryClient, data);
   const route = pushTapRoute(data);

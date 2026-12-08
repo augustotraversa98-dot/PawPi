@@ -1,13 +1,8 @@
 import React, { useState } from "react";
-import {
-  View,
-  Text,
-  Image,
-  ActivityIndicator,
-  TextInput,
-  Switch,
-  Alert,
-} from "react-native";
+import { View, Text, ActivityIndicator, TextInput, Alert } from "react-native";
+// Network photos: cached, downsampled, retried (see RemoteImage).
+import Image from "@/components/ui/RemoteImage";
+import { Switch } from "@/components/ui/Switch";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useRouter } from "expo-router";
 import * as Location from "expo-location";
@@ -149,7 +144,8 @@ export default function WalkingScreen() {
     try {
       await cancelRequest.mutateAsync({ requestId: id });
     } catch (e) {
-      Alert.alert(t("walkRequests.errorTitle", "Couldn't send request"), friendlyErrorMessage(e));
+      // Not "Couldn't send request": this is the cancel failing.
+      Alert.alert(t("common.error"), friendlyErrorMessage(e));
     }
   };
 
@@ -243,7 +239,7 @@ export default function WalkingScreen() {
         {/* Owner ↔ provider Messages inbox (ticket 2.5). */}
         <PressableScale
           accessibilityRole="button"
-          onPress={() => router.push("/provider-messages")}
+          onPress={() => router.push({ pathname: "/messages", params: { filter: "businesses" } })}
           accessibilityLabel={t("walking.messages")}
           style={{
             width: 40,

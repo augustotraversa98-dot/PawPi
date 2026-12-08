@@ -24,7 +24,12 @@ jest.mock("@/components/Health/PackStreaksCard", () => ({ PackStreaksCard: () =>
 jest.mock("@/components/Health/LeaderboardCard", () => ({ LeaderboardCard: () => null }));
 jest.mock("@/components/Health/ActivityInsightCard", () => ({ ActivityInsightCard: () => null }));
 jest.mock("@/components/Health/VetSummaryReadinessCard", () => ({ VetSummaryReadinessCard: () => null }));
-jest.mock("expo-router", () => ({ useRouter: () => ({ push: jest.fn() }) }));
+jest.mock("@/components/Health/CarePlans/CarePlansSection", () => ({ CarePlansSection: () => null }));
+jest.mock("expo-router", () => ({
+  useRouter: () => ({ push: jest.fn() }),
+  useLocalSearchParams: () => mockSearchParams,
+}));
+let mockSearchParams = {};
 jest.mock("lucide-react-native", () =>
   new Proxy({}, { get: () => () => null }),
 );
@@ -32,7 +37,8 @@ jest.mock("@tanstack/react-query", () => ({
   useQueryClient: () => ({ invalidateQueries: jest.fn() }),
 }));
 jest.mock("@/hooks/usePetProfile", () => ({
-  useCurrentPet: () => ({ data: { id: 2, name: "Carly" } }),
+  useCurrentPet: () => ({ data: { id: 2, name: "Carly" }, setCurrentPet: jest.fn() }),
+  usePetProfile: () => ({ data: [{ id: 2, name: "Carly" }] }),
 }));
 
 // Controlled per-test vet reminders.
@@ -66,6 +72,10 @@ jest.mock("./FeedingCountdownCard", () => ({
   default: () => null,
 }));
 jest.mock("./WalkActivity/WalkCountdownCard", () => ({
+  __esModule: true,
+  default: () => null,
+}));
+jest.mock("./VetAppointmentDetailModal", () => ({
   __esModule: true,
   default: () => null,
 }));

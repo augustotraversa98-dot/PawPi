@@ -21,6 +21,7 @@ export const OWNER_PUSH_TYPES = {
   booking_confirmed: { category: "owner_bookings", promotional: false },
   booking_declined: { category: "owner_bookings", promotional: false },
   booking_cancelled: { category: "owner_bookings", promotional: false },
+  booking_rescheduled: { category: "owner_bookings", promotional: false },
   adoption_approved: { category: "owner_adoption", promotional: false },
   adoption_declined: { category: "owner_adoption", promotional: false },
   walk_request_accepted: { category: "owner_walk_requests", promotional: false },
@@ -37,6 +38,8 @@ export const OWNER_PUSH_TYPES = {
   // A business accepted or declined the owner's invitation to see the record.
   care_share_accepted: { category: "owner_sharing", promotional: false },
   care_share_declined: { category: "owner_sharing", promotional: false },
+  // A vet sent a treatment reminder to review (0177): nothing reminds until the owner accepts it.
+  care_plan_sent: { category: "owner_sharing", promotional: false },
 };
 
 export function ownerPushTypeInfo(type) {
@@ -75,6 +78,10 @@ const COPY = {
   booking_cancelled: {
     en: () => ({ title: "Booking cancelled", body: "A booking was cancelled. Tap to see what's next." }),
     es: () => ({ title: "Reserva cancelada", body: "Se canceló una reserva. Tocá para ver cómo seguir." }),
+  },
+  booking_rescheduled: {
+    en: () => ({ title: "Booking moved 🗓️", body: "Your booking has a new time. Tap to see the details." }),
+    es: () => ({ title: "Reserva reprogramada 🗓️", body: "Tu reserva tiene un nuevo horario. Tocá para ver los detalles." }),
   },
   adoption_approved: {
     en: () => ({ title: "Good news about your application 🐾", body: "Your adoption application was approved. Tap to see the next steps." }),
@@ -129,6 +136,11 @@ const COPY = {
   care_share_declined: {
     en: () => ({ title: "Your invitation was declined", body: "Nothing was shared. Tap to see who has access." }),
     es: () => ({ title: "Rechazaron tu invitación", body: "No se compartió nada. Tocá para ver quién tiene acceso." }),
+  },
+  // Generic on purpose: no medicine names on a lock screen.
+  care_plan_sent: {
+    en: () => ({ title: "A treatment to review 💊", body: "Your vet sent reminders to review. Nothing starts until you accept." }),
+    es: () => ({ title: "Un tratamiento para revisar 💊", body: "Tu veterinaria te mandó recordatorios para revisar. No empieza nada hasta que los aceptes." }),
   },
 };
 

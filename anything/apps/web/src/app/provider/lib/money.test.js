@@ -9,11 +9,19 @@ import {
 
 describe("centsToCurrency", () => {
   it("formats cents as a dollar string and em-dashes null", () => {
-    expect(centsToCurrency(5000)).toBe("$50.00");
+    expect(centsToCurrency(5000)).toBe("$50");
     expect(centsToCurrency(7550)).toBe("$75.50");
-    expect(centsToCurrency(0)).toBe("$0.00");
+    expect(centsToCurrency(0)).toBe("$0");
     expect(centsToCurrency(null)).toBe("—");
     expect(centsToCurrency(undefined)).toBe("—");
+  });
+
+  // English showed "$35000" on the clinic dashboard: amounts are grouped in both languages.
+  it("groups thousands in English and Spanish", () => {
+    expect(centsToCurrency(3500000, "en")).toBe("$35,000");
+    expect(centsToCurrency(123456789, "en")).toBe("$1,234,567.89");
+    expect(centsToCurrency(3500000, "es")).toMatch(/^\$\s35\.000$/);
+    expect(centsToCurrency(3500050, "es")).toMatch(/^\$\s35\.000,50$/);
   });
 });
 

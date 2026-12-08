@@ -23,13 +23,11 @@ function lookup(messages, message) {
   return null;
 }
 
-// The generic texts the server and our fetch helper use for a failure with nothing more to say.
-const GENERIC = /^(Failed to |Request failed \()/;
-
 /**
  * What to show for a failed request. English is the message as sent, else `fallback`. Spanish translates the
- * messages listed in `area.en.server` or the shared serverErrors dictionary, uses `fallback` for generic failures,
- * and shows any other message as sent.
+ * messages listed in `area.en.server` or the shared serverErrors dictionary and uses `fallback` for anything else:
+ * an unlisted server message is English, and showing it as sent put English toasts in front of Spanish users
+ * every time a route gained a new message.
  */
 export function serverErrorMessage(error, lang, fallback, area) {
   const message = typeof error === "string" ? error : error?.message;
@@ -40,5 +38,5 @@ export function serverErrorMessage(error, lang, fallback, area) {
     const found = lookup(dictionary.en, message);
     if (found) return fill(dictionary.es[found.key], found.values);
   }
-  return GENERIC.test(message) ? fallback : message;
+  return fallback || message;
 }

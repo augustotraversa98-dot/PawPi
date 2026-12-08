@@ -33,6 +33,7 @@ import { decimalToInput, parseWeight } from "@/utils/decimal";
 import { formatLocalDate } from "@/utils/localeDateTime";
 import { friendlyErrorMessage } from "@/utils/appAlert";
 import LoggedByLine from "@/components/Health/LoggedByLine";
+import { speciesEmoji } from "@/constants/species";
 
 const C = {
   cream: COLORS.cream,
@@ -49,7 +50,7 @@ const C = {
 // Body shape constants
 const BODY_SHAPES = [
   { key: "very_thin", emoji: "🦴", color: "#FF5733" },
-  { key: "thin", emoji: "🐕", color: "#FFB74D" },
+  { key: "thin", emoji: null, color: "#FFB74D" }, // the pet's own emoji (speciesEmoji), none when it has none
   { key: "ideal", emoji: "✅", color: "#66BB6A" },
   { key: "overweight", emoji: "🍖", color: "#FFB74D" },
   { key: "obese", emoji: "🎈", color: "#FF5733" },
@@ -64,8 +65,9 @@ const formatDate = (timestamp) => {
   });
 };
 
-const getBodyShapeEmoji = (key) => {
+const getBodyShapeEmoji = (key, species) => {
   const shape = BODY_SHAPES.find((s) => s.key === key);
+  if (shape?.key === "thin") return speciesEmoji(species);
   return shape?.emoji || "✅";
 };
 
@@ -486,7 +488,7 @@ export default function WeightModal({ visible, onClose }) {
                               }}
                             >
                               <Text style={{ fontSize: 22, marginBottom: 4 }}>
-                                {shape.emoji}
+                                {shape.emoji ?? speciesEmoji(currentPet?.species)}
                               </Text>
                               <Text
                                 style={{
@@ -697,7 +699,7 @@ export default function WeightModal({ visible, onClose }) {
                             }}
                           >
                             <Text style={{ fontSize: 18 }}>
-                              {getBodyShapeEmoji(entry.body_shape_estimate)}
+                              {getBodyShapeEmoji(entry.body_shape_estimate, currentPet?.species)}
                             </Text>
                             <Text
                               style={{

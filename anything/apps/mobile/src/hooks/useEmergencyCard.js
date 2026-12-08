@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { refreshWhoHasAccess, showAccessEnded } from "@/hooks/useWhoHasAccess";
+import { PUBLIC_WEB_BASE } from "@/constants/publicWeb";
 
 // Emergency Card (ticket 2.51) — the OWNER hooks. The card assembles from the LIVE medical
 // sources server-side; the public surfaces (tag/link) are read elsewhere via DEFINER fns. All
@@ -8,10 +9,10 @@ import { refreshWhoHasAccess, showAccessEnded } from "@/hooks/useWhoHasAccess";
 // Writes are OPTIMISTIC: the tap shows at once, the server's answer is written straight into the cache (no
 // refetch of the whole card, which costs several seconds in production), and a refused write is rolled back.
 
-// The web host that serves the PUBLIC /p/tag and /p/card pages (same origin as the API).
-const WEB_BASE = (process.env.EXPO_PUBLIC_BASE_URL || "").replace(/\/$/, "");
-export const tagUrl = (token) => `${WEB_BASE}/p/tag/${token}`;
-export const cardUrl = (token) => `${WEB_BASE}/p/card/${token}`;
+// The PUBLIC /p/tag and /p/card pages, always on PawPi's own domain (never the API host: a QR is printed and
+// lives for years — see constants/publicWeb.js).
+export const tagUrl = (token) => `${PUBLIC_WEB_BASE}/p/tag/${token}`;
+export const cardUrl = (token) => `${PUBLIC_WEB_BASE}/p/card/${token}`;
 
 const cardKey = (petId) => ["emergency-card", petId];
 

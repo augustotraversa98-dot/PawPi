@@ -4,7 +4,7 @@ import React from "react";
 import { View, Text, TouchableOpacity, Modal, ScrollView, Pressable } from "react-native";
 import { X, Clock } from "lucide-react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { SNOOZE_OPTIONS } from "@/data/remindersData";
+import { snoozeOptionsAt } from "@/data/remindersData";
 import { useTranslation } from "react-i18next";
 
 // Brand tokens only (R2-F E-10: the local hex shades were off the kit).
@@ -136,9 +136,9 @@ export default function SnoozeModal({ visible, onClose, onSelect, reminder }) {
           </Text>
 
           <View style={{ gap: 10 }}>
-            {SNOOZE_OPTIONS.map((option, index) => (
+            {snoozeOptionsAt().map((option) => (
               <TouchableOpacity
-                key={index}
+                key={String(option.value)}
                 accessibilityRole="button"
                 accessibilityLabel={option.label}
                 onPress={() => handleSelect(option)}

@@ -1,5 +1,7 @@
-import React, { useState, useEffect, useCallback } from "react";
+import React, { useState, useEffect, useCallback, useRef } from "react";
+import InlineNotice, { useInlineNotice } from "@/components/ui/InlineNotice";
 import { View, Text, TouchableOpacity, Alert } from "react-native";
+import useBottomClearance from "@/hooks/useBottomClearance";
 import { formatLocalDate } from "@/utils/localeDateTime";
 import { useTranslation } from "react-i18next";
 import { RefreshableScrollView } from "@/components/RefreshableScrollView";
@@ -17,6 +19,7 @@ import { PackStreaksCard } from "@/components/Health/PackStreaksCard";
 import { LeaderboardCard } from "@/components/Health/LeaderboardCard";
 import { ActivityInsightCard } from "@/components/Health/ActivityInsightCard";
 import { VetSummaryReadinessCard } from "@/components/Health/VetSummaryReadinessCard";
+import { CarePlansSection } from "@/components/Health/CarePlans/CarePlansSection";
 import {
   Calendar,
   AlertCircle,
@@ -32,10 +35,11 @@ import {
   X,
 } from "lucide-react-native";
 import { useGuardedRouter } from "@/hooks/useGuardedRouter";
+import { useLocalSearchParams } from "expo-router";
 import { useQueryClient } from "@tanstack/react-query";
 import useRemindersStore from "@/store/remindersStore";
 import useRoutinesStore from "@/store/routinesStore";
-import { useCurrentPet } from "@/hooks/usePetProfile";
+import { useCurrentPet, usePetProfile } from "@/hooks/usePetProfile";
 import {
   getTimeDisplay,
   REMINDER_TYPE_CONFIG,
@@ -46,6 +50,7 @@ import HeadsUpReminderCard from "./Reminders/HeadsUpReminderCard";
 import FeedingCountdownCard from "./FeedingCountdownCard";
 import WalkCountdownCard from "./WalkActivity/WalkCountdownCard";
 import VetAppointmentCountdownCard from "./VetAppointmentCountdownCard";
+import VetAppointmentDetailModal from "./VetAppointmentDetailModal";
 import SnoozeModal from "./Reminders/SnoozeModal";
 import PhotoCheckCaptureModal from "./PhotoCheck/PhotoCheckCaptureModal";
 import MedicalCareIssueModal from "./Reminders/MedicalCareIssueModal";
@@ -61,6 +66,11 @@ import {
   buildMedicalCareLogPayload,
   buildQuickFoodLogPayload,
 } from "@/utils/reminderLogFlow";
+import {
+  findFocusReminder,
+  opensOnFocus,
+  vetAppointmentOpenTarget,
+} from "@/utils/reminderFocus";
 
 // When Overdue holds more than this many items it defaults to collapsed so it
 // doesn't push "Due Soon"/"Next Up" off-screen; the user can still expand it.
@@ -68,9 +78,18 @@ const OVERDUE_COLLAPSE_THRESHOLD = 5;
 
 export default function HealthToday() {
   const { t } = useTranslation();
+  // iOS: the native glass tab bar floats over the content (inset + 56pt); a fixed 80 left the last
+  // card under the bar on phones with a home indicator. Same as HealthVetRecord.
+  const bottomClearance = useBottomClearance();
   const router = useGuardedRouter();
   const queryClient = useQueryClient();
-  const { data: currentPet } = useCurrentPet();
+  const { data: currentPet, setCurrentPet } = useCurrentPet();
+  const { data: pets } = usePetProfile();
+  // A reminder push / bell row opens Today on ONE reminder: `?reminderId=…&petId=…` (utils/notificationDeepLink).
+  const params = useLocalSearchParams();
+  const focusReminderId = typeof params?.reminderId === "string" ? params.reminderId : null;
+  const focusPetId = typeof params?.petId === "string" ? params.petId : null;
+  const handledFocusRef = useRef(null);
   // (AUDIT A-17) Subscribe with per-field selectors instead of the whole store,
   // so this screen only re-renders when the data it actually reads (reminders /
   // snoozes) changes — not on every unrelated store commit (e.g. the N commits
@@ -154,6 +173,8 @@ export default function HealthToday() {
   // One config-driven modal handles every wellness check type.
   const [wellnessReminder, setWellnessReminder] = useState(null);
   const [feedingIssueReminder, setFeedingIssueReminder] = useState(null);
+  // The appointment whose summary sheet is open ("Ver turno" on an Overdue vet appointment).
+  const [detailAppointment, setDetailAppointment] = useState(null);
 
   // (AUDIT A-17) The per-minute setRefreshKey that used to remount EVERY countdown
   // card each minute (via key={id-refreshKey}) is gone: each countdown card already
@@ -205,6 +226,17 @@ export default function HealthToday() {
   const isSnoozedExpanded =
     snoozedExpanded ?? snoozedReminders.length <= OVERDUE_COLLAPSE_THRESHOLD;
 
+  // Logged / done / snoozed: a short on-screen confirmation instead of a pop-up to tap OK on after every reminder.
+  const [notice, showNotice] = useInlineNotice();
+
+  // A food log has no link to the meal's reminder instance: also store the instance as done, so the meal's alarm does
+  // not ring after a restart (or on the next load). Best effort: the log itself is already saved.
+  const rememberDone = (reminder) => {
+    Promise.resolve()
+      .then(() => dismiss(reminder))
+      .catch((err) => console.warn("[HealthToday] could not store the done mark", err?.message));
+  };
+
   // Single entry point for "log/done" on ANY reminder card — today's and Overdue
   // alike. routeReminderLog owns the per-type decision; this switch only executes
   // the flow it picks, so an overdue item can never take a per-type shortcut past
@@ -213,10 +245,15 @@ export default function HealthToday() {
     const route = routeReminderLog(reminder, extra);
 
     switch (route.flow) {
+      // "Ver turno": OPEN the appointment. A video consult that is upcoming or running opens Telehealth (its Join
+      // button); anything else opens the appointment's summary, where it can be completed, edited or removed. It used
+      // to show a "marked as completed" alert and change nothing (TestFlight 1.0.7: a July consult in Vencidos).
       case LOG_FLOWS.VET_APPOINTMENT:
-        // Vet appointment completion is handled in VetAppointmentDetailModal
-        // Just acknowledge here
-        Alert.alert(`✅ ${t("health.todayView.alertDoneTitle")}`, t("health.todayView.alertVetCompleted"));
+        if (vetAppointmentOpenTarget(reminder, Date.now()) === "telehealth") {
+          router.push("/service/telehealth");
+        } else if (reminder.appointmentData) {
+          setDetailAppointment(reminder.appointmentData);
+        }
         return;
 
       case LOG_FLOWS.PHOTO_CAPTURE:
@@ -267,8 +304,7 @@ export default function HealthToday() {
 
         completeReminder(reminder.id);
         invalidateResolution(["medical-care-logs"]);
-        Alert.alert(
-          `✅ ${t("health.todayView.alertSavedTitle")}`,
+        showNotice(
           route.savedToVetRecord
             ? t("health.todayView.alertSavedVetRecord", { title: reminder.title })
             : t("health.todayView.alertLoggedBody", { title: reminder.title }),
@@ -304,15 +340,28 @@ export default function HealthToday() {
         queryClient.invalidateQueries({ queryKey: ["health", "timeline"] });
         // A food log fills the Care Ring's Care segment.
         invalidateResolution([]);
+        rememberDone(reminder);
         completeReminder(reminder.id);
-        Alert.alert(`✅ ${t("health.todayView.alertLoggedTitle")}`, t("health.todayView.alertLoggedBody", { title: reminder.title }));
+        showNotice(t("health.todayView.alertLoggedBody", { title: reminder.title }));
         return;
       }
 
-      // For other types, mark as complete immediately
+      // Other types (walk, a legacy medication, preventive, vaccine…) have no health log that matches an instance, so
+      // the Done mark is stored as this instance's dismissal. It used to live only in memory: after a restart the dose
+      // marked done showed again and its alarm still rang.
       default:
+        try {
+          await dismiss(reminder);
+        } catch (err) {
+          console.error("[HealthToday] done mark save failed", err);
+          Alert.alert(
+            t("health.todayView.alertCouldNotSaveTitle"),
+            t("health.todayView.alertCouldNotSaveBody"),
+          );
+          return;
+        }
         completeReminder(reminder.id);
-        Alert.alert(`✅ ${t("health.todayView.alertDoneTitle")}`, t("health.todayView.alertMarkedComplete", { title: reminder.title }));
+        showNotice(t("health.todayView.alertMarkedComplete", { title: reminder.title }));
     }
   };
 
@@ -322,15 +371,21 @@ export default function HealthToday() {
   const handleWellnessSaved = (reminderId) => {
     completeReminder(reminderId);
     invalidateResolution(["wellness-logs", "weight-logs"]);
-    Alert.alert(`✅ ${t("health.todayView.alertSavedTitle")}`, t("health.todayView.alertLoggedBody", { title: wellnessReminder?.title || t("health.todayView.actionComplete") }));
+    showNotice(t("health.todayView.alertLoggedBody", { title: wellnessReminder?.title || t("health.todayView.actionComplete") }));
   };
 
   // FeedingCountdownCard (and its issue sheet) already saved the food log and showed
   // its own confirmation: only complete this instance. Routing it through
   // handleComplete would pop the "how did it go?" choice and could log the meal twice.
   const handleFeedingLogged = (reminder) => {
+    rememberDone(reminder);
     completeReminder(reminder.id);
     invalidateResolution([]);
+  };
+
+  // The appointment sheet completed or deleted it: read the list again (the sheet already confirmed it).
+  const handleVetAppointmentChanged = () => {
+    invalidateResolution(["vet-appointment-reminders"]);
   };
 
   const handleSomethingOff = (reminder) => {
@@ -350,7 +405,7 @@ export default function HealthToday() {
       invalidateResolution(["medical-care-logs"]);
       setIssueModalVisible(false);
       setIssueReminder(null);
-      Alert.alert(t("health.todayView.alertSavedTitle"), t("health.todayView.alertIssueSaved"));
+      showNotice(t("health.todayView.alertIssueSaved"));
     } catch (err) {
       console.error("[HealthToday] medical care issue save failed", err);
       Alert.alert(t("common.error"), t("common.couldNotSave"));
@@ -438,17 +493,39 @@ export default function HealthToday() {
   const handleSnoozeSelect = (option) => {
     if (selectedReminder) {
       snoozeReminder(selectedReminder.id, option);
-      Alert.alert(
-        `⏰ ${t("health.todayView.alertSnoozedTitle")}`,
-        t("health.todayView.alertSnoozedBody", {
-          title: selectedReminder.title,
-          duration: option.label.toLowerCase(),
-        }),
-      );
+      // "Snoozed · Apoquel": the card moves to Snoozed with its new time, no pop-up to dismiss.
+      showNotice(`${t("health.todayView.alertSnoozedTitle")} · ${selectedReminder.title}`);
     }
     setSnoozeModalVisible(false);
     setSelectedReminder(null);
   };
+
+  // Open the reminder a push / bell row pointed at (once per id): switch to its dog first, expand Overdue when it lives
+  // there, then open its log flow when that flow only asks (a choice, a sheet, a camera); a flow that would save at
+  // once is left to the card's own button. Until the dog and its lists have loaded this simply waits for the next
+  // render; an id that never shows up (already logged, or the routine is gone) leaves Today as it is.
+  useEffect(() => {
+    if (!focusReminderId || handledFocusRef.current === focusReminderId) return;
+    if (focusPetId && activePetId !== focusPetId) {
+      const pet = (pets || []).find((p) => String(p.id) === focusPetId);
+      if (pet) {
+        setCurrentPet(pet.id);
+        return;
+      }
+      if (!pets) return; // the dog list is still loading
+    }
+    const target = findFocusReminder(
+      focusReminderId,
+      overdueReminders,
+      allReminders,
+      headsUpReminders,
+    );
+    if (!target) return;
+    handledFocusRef.current = focusReminderId;
+    if (overdueIds.has(target.id)) setOverdueExpanded(true);
+    if (opensOnFocus(routeReminderLog(target).flow)) handleComplete(target);
+    // handleComplete is recreated every render, so it is left out of the deps; the id ref guards re-runs.
+  }, [focusReminderId, focusPetId, activePetId, pets, overdueReminders, allReminders, headsUpReminders]);
 
   // Get action icon and label for reminder type
   const getReminderAction = (reminder) => {
@@ -504,7 +581,7 @@ export default function HealthToday() {
         <VetAppointmentCountdownCard
           key={reminder.id}
           reminder={reminder}
-          onComplete={handleComplete}
+          onComplete={handleVetAppointmentChanged}
           onSnooze={handleSnooze}
         />
       );
@@ -522,210 +599,96 @@ export default function HealthToday() {
   };
 
   return (
-    <RefreshableScrollView
-      refetch={handleRefresh}
-      contentContainerStyle={{ padding: SPACING.lg, paddingBottom: 80 }}
-      showsVerticalScrollIndicator={false}
-    >
-      {/* Section Title */}
-      <View style={{ marginBottom: SPACING.xl }}>
-        <Text style={[TYPE.title2, { color: COLORS.warmBrown, marginBottom: SPACING.xs }]}>
-          {t("health.todayView.title")}
-        </Text>
-        <Text style={[TYPE.callout, { color: COLORS.mutedBrown }]}>
-          {/* The app-wide date locale (es-AR / en-GB), like every other date: i18n.language ("en") gave US order. */}
-          {formatLocalDate(new Date(), {
-            weekday: "long",
-            month: "long",
-            day: "numeric",
-            year: undefined,
-          })}
-        </Text>
-      </View>
-
-      {/* Care Ring — the daily "Rex's Day" habit (E1), derived over existing logs */}
-      {currentPet?.id != null && (
-        <View style={{ marginBottom: SPACING.xxl }}>
-          <CareRingCard
-            petId={currentPet.id}
-            petName={currentPet.name}
-            onPressSegment={(seg) =>
-              router.push(seg === "moment" ? "/(tabs)" : "/(tabs)/health")
-            }
-          />
-          {/* Activity insight — a positive, behavioral reward (E9) */}
-          <View style={{ marginTop: SPACING.lg }}>
-            <ActivityInsightCard petId={currentPet.id} petName={currentPet.name} />
-          </View>
-          {/* Pack streaks — shared flame with a dog friend (E7) */}
-          <View style={{ marginTop: SPACING.lg }}>
-            <PackStreaksCard petId={currentPet.id} />
-          </View>
-          {/* Care-effort leagues — density-gated, empty-safe (E8) */}
-          <View style={{ marginTop: SPACING.lg }}>
-            <LeaderboardCard petId={currentPet.id} />
-          </View>
-          {/* Vet-Summary readiness + monthly care recap — positive payoff loop (E10) */}
-          <View style={{ marginTop: SPACING.lg }}>
-            <VetSummaryReadinessCard petId={currentPet.id} petName={currentPet.name} />
-          </View>
-        </View>
-      )}
-
-      {/* Overdue — past-due persistent items, distinct + above everything else */}
-      {overdueReminders.length > 0 && (
-        <View style={{ marginBottom: SPACING.xxl }}>
-          <TouchableOpacity
-            accessibilityRole="button"
-            accessibilityState={{ expanded: isOverdueExpanded }}
-            onPress={() => setOverdueExpanded(!isOverdueExpanded)}
-            activeOpacity={0.7}
-            style={{
-              flexDirection: "row",
-              alignItems: "center",
-              justifyContent: "space-between",
-              marginBottom: SPACING.md,
-            }}
-          >
-            <View style={{ flexDirection: "row", alignItems: "center" }}>
-              <AlertCircle
-                size={18}
-                color={COLORS.coral}
-                style={{ marginRight: SPACING.sm }}
-              />
-              <Text style={[TYPE.headline, { flexShrink: 1, color: COLORS.coral }]}>
-                {t("health.todayView.overdue", { count: overdueReminders.length })}
-              </Text>
-            </View>
-            {isOverdueExpanded ? (
-              <ChevronDown size={20} color={COLORS.coral} />
-            ) : (
-              <ChevronRight size={20} color={COLORS.coral} />
-            )}
-          </TouchableOpacity>
-
-          {isOverdueExpanded && (
-            <View style={{ gap: SPACING.sm + 2 }}>
-              {overdueReminders.map((reminder) => {
-              const config = REMINDER_TYPE_CONFIG[reminder.type];
-              const action = getReminderAction(reminder);
-              const ActionIcon = action.icon;
-
-              return (
-                <Card
-                  key={reminder.id}
-                  level="none"
-                  radius={RADIUS.card}
-                  borderColor={COLORS.coral + "55"}
-                  style={{ padding: SPACING.lg - 2, borderWidth: 1.5 }}
-                >
-                  <View
-                    style={{
-                      flexDirection: "row",
-                      alignItems: "center",
-                      marginBottom: SPACING.sm + 2,
-                    }}
-                  >
-                    <Text style={{ fontSize: 22, marginRight: SPACING.md }}>
-                      {config?.icon || "📌"}
-                    </Text>
-                    <View style={{ flex: 1 }}>
-                      <Text style={[TYPE.headline, { color: COLORS.warmBrown, marginBottom: 2 }]}>
-                        {reminder.title}
-                      </Text>
-                      <Text style={[TYPE.footnote, { color: COLORS.coral, fontWeight: "700" }]}>
-                        {formatScheduledTime(
-                          reminder.scheduledAt ?? reminder.nextTriggerAt,
-                          reminderNowMs,
-                        )}
-                      </Text>
-                    </View>
-                  </View>
-
-                  <View style={{ flexDirection: "row", gap: SPACING.sm }}>
-                    <PressableScale
-                      onPress={() => handleComplete(reminder)}
-                      accessibilityRole="button"
-                      style={{
-                        flex: 1,
-                        backgroundColor: config?.color || COLORS.sage,
-                        borderRadius: RADIUS.control,
-                        paddingVertical: SPACING.sm + 2,
-                        flexDirection: "row",
-                        alignItems: "center",
-                        justifyContent: "center",
-                        gap: 6,
-                      }}
-                    >
-                      <ActionIcon size={16} color="#FFF" strokeWidth={2.5} />
-                      <Text style={[TYPE.callout, { flexShrink: 1, fontWeight: "700", color: "#FFF" }]}>
-                        {action.label}
-                      </Text>
-                    </PressableScale>
-                    <PressableScale
-                      onPress={() => handleSkipOverdue(reminder)}
-                      accessibilityRole="button"
-                      style={{
-                        paddingHorizontal: SPACING.lg - 2,
-                        borderRadius: RADIUS.control,
-                        borderWidth: 1.5,
-                        borderColor: MATERIALS.hairline,
-                        flexDirection: "row",
-                        alignItems: "center",
-                        justifyContent: "center",
-                        gap: SPACING.xs,
-                      }}
-                    >
-                      <X size={15} color={COLORS.mutedBrown} strokeWidth={2.5} />
-                      <Text style={[TYPE.callout, { fontWeight: "700", color: COLORS.mutedBrown }]}>
-                        {t("health.todayView.skip")}
-                      </Text>
-                    </PressableScale>
-                  </View>
-                </Card>
-              );
+    <View style={{ flex: 1 }}>
+      <RefreshableScrollView
+        refetch={handleRefresh}
+        contentContainerStyle={{ padding: SPACING.lg, paddingBottom: Math.max(80, bottomClearance + SPACING.xl) }}
+        showsVerticalScrollIndicator={false}
+      >
+        {/* Section Title */}
+        <View style={{ marginBottom: SPACING.xl }}>
+          <Text style={[TYPE.title2, { color: COLORS.warmBrown, marginBottom: SPACING.xs }]}>
+            {t("health.todayView.title")}
+          </Text>
+          <Text style={[TYPE.callout, { color: COLORS.mutedBrown }]}>
+            {/* The app-wide date locale (es-AR / en-GB), like every other date: i18n.language ("en") gave US order. */}
+            {formatLocalDate(new Date(), {
+              weekday: "long",
+              month: "long",
+              day: "numeric",
+              year: undefined,
             })}
-          </View>
-          )}
+          </Text>
         </View>
-      )}
 
-      {/* Snoozed — actively snoozed items keep a visible home so they can be
-          logged/skipped during the snooze window instead of disappearing */}
-      {snoozedReminders.length > 0 && (
-        <View style={{ marginBottom: SPACING.xxl }}>
-          <TouchableOpacity
-            accessibilityRole="button"
-            accessibilityState={{ expanded: isSnoozedExpanded }}
-            onPress={() => setSnoozedExpanded(!isSnoozedExpanded)}
-            activeOpacity={0.7}
-            style={{
-              flexDirection: "row",
-              alignItems: "center",
-              justifyContent: "space-between",
-              marginBottom: SPACING.md,
-            }}
-          >
-            <View style={{ flexDirection: "row", alignItems: "center" }}>
-              <Clock
-                size={18}
-                color={COLORS.terracotta}
-                style={{ marginRight: SPACING.sm }}
-              />
-              <Text style={[TYPE.headline, { flexShrink: 1, color: COLORS.terracotta }]}>
-                {t("health.todayView.snoozed", { count: snoozedReminders.length })}
-              </Text>
+        {/* Treatments a vet sent, waiting for an answer (and a warning while the phone can't ring for one) */}
+        <CarePlansSection currentPetId={currentPet?.id} />
+
+        {/* Care Ring — the daily "Rex's Day" habit (E1), derived over existing logs */}
+        {currentPet?.id != null && (
+          <View style={{ marginBottom: SPACING.xxl }}>
+            <CareRingCard
+              petId={currentPet.id}
+              petName={currentPet.name}
+              species={currentPet.species}
+              onPressSegment={(seg) =>
+                router.push(seg === "moment" ? "/(tabs)" : "/(tabs)/health")
+              }
+            />
+            {/* Activity insight — a positive, behavioral reward (E9) */}
+            <View style={{ marginTop: SPACING.lg }}>
+              <ActivityInsightCard petId={currentPet.id} petName={currentPet.name} />
             </View>
-            {isSnoozedExpanded ? (
-              <ChevronDown size={20} color={COLORS.terracotta} />
-            ) : (
-              <ChevronRight size={20} color={COLORS.terracotta} />
-            )}
-          </TouchableOpacity>
+            {/* Pack streaks — shared flame with a dog friend (E7) */}
+            <View style={{ marginTop: SPACING.lg }}>
+              <PackStreaksCard petId={currentPet.id} />
+            </View>
+            {/* Care-effort leagues — density-gated, empty-safe (E8) */}
+            <View style={{ marginTop: SPACING.lg }}>
+              <LeaderboardCard petId={currentPet.id} />
+            </View>
+            {/* Vet-Summary readiness + monthly care recap — positive payoff loop (E10) */}
+            <View style={{ marginTop: SPACING.lg }}>
+              <VetSummaryReadinessCard petId={currentPet.id} petName={currentPet.name} />
+            </View>
+          </View>
+        )}
 
-          {isSnoozedExpanded && (
-            <View style={{ gap: SPACING.sm + 2 }}>
-              {snoozedReminders.map((reminder) => {
+        {/* Overdue — past-due persistent items, distinct + above everything else */}
+        {overdueReminders.length > 0 && (
+          <View style={{ marginBottom: SPACING.xxl }}>
+            <TouchableOpacity
+              accessibilityRole="button"
+              accessibilityState={{ expanded: isOverdueExpanded }}
+              onPress={() => setOverdueExpanded(!isOverdueExpanded)}
+              activeOpacity={0.7}
+              style={{
+                flexDirection: "row",
+                alignItems: "center",
+                justifyContent: "space-between",
+                marginBottom: SPACING.md,
+              }}
+            >
+              <View style={{ flexDirection: "row", alignItems: "center" }}>
+                <AlertCircle
+                  size={18}
+                  color={COLORS.coral}
+                  style={{ marginRight: SPACING.sm }}
+                />
+                <Text style={[TYPE.headline, { flexShrink: 1, color: COLORS.coral }]}>
+                  {t("health.todayView.overdue", { count: overdueReminders.length })}
+                </Text>
+              </View>
+              {isOverdueExpanded ? (
+                <ChevronDown size={20} color={COLORS.coral} />
+              ) : (
+                <ChevronRight size={20} color={COLORS.coral} />
+              )}
+            </TouchableOpacity>
+
+            {isOverdueExpanded && (
+              <View style={{ gap: SPACING.sm + 2 }}>
+                {overdueReminders.map((reminder) => {
                 const config = REMINDER_TYPE_CONFIG[reminder.type];
                 const action = getReminderAction(reminder);
                 const ActionIcon = action.icon;
@@ -735,7 +698,7 @@ export default function HealthToday() {
                     key={reminder.id}
                     level="none"
                     radius={RADIUS.card}
-                    borderColor={COLORS.terracotta + "55"}
+                    borderColor={COLORS.coral + "55"}
                     style={{ padding: SPACING.lg - 2, borderWidth: 1.5 }}
                   >
                     <View
@@ -752,17 +715,11 @@ export default function HealthToday() {
                         <Text style={[TYPE.headline, { color: COLORS.warmBrown, marginBottom: 2 }]}>
                           {reminder.title}
                         </Text>
-                        <Text style={[TYPE.footnote, { color: COLORS.terracotta, fontWeight: "700" }]}>
-                          {t("health.todayView.snoozedUntil", {
-                            scheduled: formatScheduledTime(
-                              reminder.scheduledAt ?? reminder.nextTriggerAt,
-                              reminderNowMs,
-                            ),
-                            until: formatScheduledTime(
-                              reminder.snoozedUntil,
-                              reminderNowMs,
-                            ),
-                          })}
+                        <Text style={[TYPE.footnote, { color: COLORS.coral, fontWeight: "700" }]}>
+                          {formatScheduledTime(
+                            reminder.scheduledAt ?? reminder.nextTriggerAt,
+                            reminderNowMs,
+                          )}
                         </Text>
                       </View>
                     </View>
@@ -803,7 +760,7 @@ export default function HealthToday() {
                       >
                         <X size={15} color={COLORS.mutedBrown} strokeWidth={2.5} />
                         <Text style={[TYPE.callout, { fontWeight: "700", color: COLORS.mutedBrown }]}>
-                          {t("healthUi.healthToday.skip")}
+                          {t("health.todayView.skip")}
                         </Text>
                       </PressableScale>
                     </View>
@@ -811,304 +768,443 @@ export default function HealthToday() {
                 );
               })}
             </View>
-          )}
-        </View>
-      )}
-
-      {/* Time-Sensitive Countdown Cards */}
-      {timeSensitiveReminders.length > 0 && (
-        <View style={{ marginBottom: SPACING.xxl }}>
-          <View
-            style={{
-              flexDirection: "row",
-              alignItems: "center",
-              marginBottom: SPACING.md,
-            }}
-          >
-            <AlertCircle size={18} color={COLORS.coral} style={{ marginRight: SPACING.sm }} />
-            <Text style={[TYPE.headline, { color: COLORS.warmBrown }]}>
-              {t("health.todayView.dueSoon")}
-            </Text>
-            <View
-              style={{
-                backgroundColor: COLORS.coral,
-                borderRadius: RADIUS.chip,
-                paddingHorizontal: SPACING.sm,
-                paddingVertical: 2,
-                marginLeft: SPACING.sm,
-              }}
-            >
-              <Text style={[TYPE.caption, { color: "#FFF", letterSpacing: 0 }]}>
-                {timeSensitiveReminders.length}
-              </Text>
-            </View>
+            )}
           </View>
-          {timeSensitiveReminders.slice(0, 2).map(renderCountdownCard)}
-        </View>
-      )}
+        )}
 
-      {/* Upcoming — heads-up for early (lead-time) reminders. Distinct, NON-actionable
-          cards covering the whole early window, regardless of the 6h Next Up horizon. */}
-      {headsUpReminders.length > 0 && (
-        <View style={{ marginBottom: SPACING.xxl }}>
-          <View
-            style={{
-              flexDirection: "row",
-              alignItems: "center",
-              marginBottom: SPACING.md,
-            }}
-          >
-            <Bell size={18} color={COLORS.terracotta} style={{ marginRight: SPACING.sm }} />
-            <Text style={[TYPE.headline, { color: COLORS.warmBrown }]}>
-              {t("health.todayView.upcoming")}
-            </Text>
-            <View
-              style={{
-                backgroundColor: COLORS.terracotta,
-                borderRadius: RADIUS.chip,
-                paddingHorizontal: SPACING.sm,
-                paddingVertical: 2,
-                marginLeft: SPACING.sm,
-              }}
-            >
-              <Text style={[TYPE.caption, { color: "#FFF", letterSpacing: 0 }]}>
-                {headsUpReminders.length}
-              </Text>
-            </View>
-          </View>
-
-          <View style={{ gap: SPACING.sm + 2 }}>
-            {headsUpReminders.map((reminder) => (
-              <HeadsUpReminderCard
-                key={reminder.id}
-                reminder={reminder}
-                now={reminderNowMs}
-                onClose={handleCloseHeadsUp}
-                onEdit={handleEditHeadsUp}
-              />
-            ))}
-          </View>
-        </View>
-      )}
-
-      {/* Next Up - Actionable Reminders */}
-      {nextUpReminders.length > 0 && (
-        <View style={{ marginBottom: SPACING.xxl }}>
-          <View
-            style={{
-              flexDirection: "row",
-              alignItems: "center",
-              justifyContent: "space-between",
-              marginBottom: SPACING.md,
-            }}
-          >
-            <View style={{ flexDirection: "row", alignItems: "center" }}>
-              <Calendar
-                size={18}
-                color={COLORS.terracotta}
-                style={{ marginRight: SPACING.sm }}
-              />
-              <Text style={[TYPE.headline, { color: COLORS.warmBrown }]}>
-                {t("health.todayView.nextUp")}
-              </Text>
-            </View>
-            <PressableScale
-              onPress={() => router.push("/(tabs)/more/reminders")}
+        {/* Snoozed — actively snoozed items keep a visible home so they can be
+            logged/skipped during the snooze window instead of disappearing */}
+        {snoozedReminders.length > 0 && (
+          <View style={{ marginBottom: SPACING.xxl }}>
+            <TouchableOpacity
               accessibilityRole="button"
+              accessibilityState={{ expanded: isSnoozedExpanded }}
+              onPress={() => setSnoozedExpanded(!isSnoozedExpanded)}
+              activeOpacity={0.7}
               style={{
                 flexDirection: "row",
                 alignItems: "center",
-                gap: SPACING.xs,
+                justifyContent: "space-between",
+                marginBottom: SPACING.md,
               }}
             >
-              <Text style={[TYPE.subhead, { flexShrink: 1, color: COLORS.terracotta }]}>
-                {t("health.todayView.manageRoutines")}
-              </Text>
-              <ChevronRight size={14} color={COLORS.terracotta} />
-            </PressableScale>
+              <View style={{ flexDirection: "row", alignItems: "center" }}>
+                <Clock
+                  size={18}
+                  color={COLORS.terracotta}
+                  style={{ marginRight: SPACING.sm }}
+                />
+                <Text style={[TYPE.headline, { flexShrink: 1, color: COLORS.terracotta }]}>
+                  {t("health.todayView.snoozed", { count: snoozedReminders.length })}
+                </Text>
+              </View>
+              {isSnoozedExpanded ? (
+                <ChevronDown size={20} color={COLORS.terracotta} />
+              ) : (
+                <ChevronRight size={20} color={COLORS.terracotta} />
+              )}
+            </TouchableOpacity>
+
+            {isSnoozedExpanded && (
+              <View style={{ gap: SPACING.sm + 2 }}>
+                {snoozedReminders.map((reminder) => {
+                  const config = REMINDER_TYPE_CONFIG[reminder.type];
+                  const action = getReminderAction(reminder);
+                  const ActionIcon = action.icon;
+
+                  return (
+                    <Card
+                      key={reminder.id}
+                      level="none"
+                      radius={RADIUS.card}
+                      borderColor={COLORS.terracotta + "55"}
+                      style={{ padding: SPACING.lg - 2, borderWidth: 1.5 }}
+                    >
+                      <View
+                        style={{
+                          flexDirection: "row",
+                          alignItems: "center",
+                          marginBottom: SPACING.sm + 2,
+                        }}
+                      >
+                        <Text style={{ fontSize: 22, marginRight: SPACING.md }}>
+                          {config?.icon || "📌"}
+                        </Text>
+                        <View style={{ flex: 1 }}>
+                          <Text style={[TYPE.headline, { color: COLORS.warmBrown, marginBottom: 2 }]}>
+                            {reminder.title}
+                          </Text>
+                          <Text style={[TYPE.footnote, { color: COLORS.terracotta, fontWeight: "700" }]}>
+                            {t("health.todayView.snoozedUntil", {
+                              scheduled: formatScheduledTime(
+                                reminder.scheduledAt ?? reminder.nextTriggerAt,
+                                reminderNowMs,
+                              ),
+                              until: formatScheduledTime(
+                                reminder.snoozedUntil,
+                                reminderNowMs,
+                              ),
+                            })}
+                          </Text>
+                        </View>
+                      </View>
+
+                      <View style={{ flexDirection: "row", gap: SPACING.sm }}>
+                        <PressableScale
+                          onPress={() => handleComplete(reminder)}
+                          accessibilityRole="button"
+                          style={{
+                            flex: 1,
+                            backgroundColor: config?.color || COLORS.sage,
+                            borderRadius: RADIUS.control,
+                            paddingVertical: SPACING.sm + 2,
+                            flexDirection: "row",
+                            alignItems: "center",
+                            justifyContent: "center",
+                            gap: 6,
+                          }}
+                        >
+                          <ActionIcon size={16} color="#FFF" strokeWidth={2.5} />
+                          <Text style={[TYPE.callout, { flexShrink: 1, fontWeight: "700", color: "#FFF" }]}>
+                            {action.label}
+                          </Text>
+                        </PressableScale>
+                        <PressableScale
+                          onPress={() => handleSkipOverdue(reminder)}
+                          accessibilityRole="button"
+                          style={{
+                            paddingHorizontal: SPACING.lg - 2,
+                            borderRadius: RADIUS.control,
+                            borderWidth: 1.5,
+                            borderColor: MATERIALS.hairline,
+                            flexDirection: "row",
+                            alignItems: "center",
+                            justifyContent: "center",
+                            gap: SPACING.xs,
+                          }}
+                        >
+                          <X size={15} color={COLORS.mutedBrown} strokeWidth={2.5} />
+                          <Text style={[TYPE.callout, { fontWeight: "700", color: COLORS.mutedBrown }]}>
+                            {t("healthUi.healthToday.skip")}
+                          </Text>
+                        </PressableScale>
+                      </View>
+                    </Card>
+                  );
+                })}
+              </View>
+            )}
           </View>
+        )}
 
-          <View style={{ gap: SPACING.sm + 2 }}>
-            {nextUpReminders.map((reminder) => {
-              const config = REMINDER_TYPE_CONFIG[reminder.type];
-              // Scheduled clock time first (the card's anchor), relative
-              // countdown as secondary context.
-              const scheduledDisplay = formatScheduledTime(
-                reminder.scheduledAt ?? reminder.nextTriggerAt,
-                reminderNowMs,
-              );
-              const relativeDisplay = getTimeDisplay(reminder);
-              const timeDisplay = scheduledDisplay
-                ? `${scheduledDisplay} · ${relativeDisplay}`
-                : relativeDisplay;
-              const action = getReminderAction(reminder);
-              const ActionIcon = action.icon;
+        {/* Time-Sensitive Countdown Cards */}
+        {timeSensitiveReminders.length > 0 && (
+          <View style={{ marginBottom: SPACING.xxl }}>
+            <View
+              style={{
+                flexDirection: "row",
+                alignItems: "center",
+                marginBottom: SPACING.md,
+              }}
+            >
+              <AlertCircle size={18} color={COLORS.coral} style={{ marginRight: SPACING.sm }} />
+              <Text style={[TYPE.headline, { color: COLORS.warmBrown }]}>
+                {t("health.todayView.dueSoon")}
+              </Text>
+              <View
+                style={{
+                  backgroundColor: COLORS.coral,
+                  borderRadius: RADIUS.chip,
+                  paddingHorizontal: SPACING.sm,
+                  paddingVertical: 2,
+                  marginLeft: SPACING.sm,
+                }}
+              >
+                <Text style={[TYPE.caption, { color: "#FFF", letterSpacing: 0 }]}>
+                  {timeSensitiveReminders.length}
+                </Text>
+              </View>
+            </View>
+            {timeSensitiveReminders.slice(0, 2).map(renderCountdownCard)}
+          </View>
+        )}
 
-              return (
-                <Card
+        {/* Upcoming — heads-up for early (lead-time) reminders. Distinct, NON-actionable
+            cards covering the whole early window, regardless of the 6h Next Up horizon. */}
+        {headsUpReminders.length > 0 && (
+          <View style={{ marginBottom: SPACING.xxl }}>
+            <View
+              style={{
+                flexDirection: "row",
+                alignItems: "center",
+                marginBottom: SPACING.md,
+              }}
+            >
+              <Bell size={18} color={COLORS.terracotta} style={{ marginRight: SPACING.sm }} />
+              <Text style={[TYPE.headline, { color: COLORS.warmBrown }]}>
+                {t("health.todayView.upcoming")}
+              </Text>
+              <View
+                style={{
+                  backgroundColor: COLORS.terracotta,
+                  borderRadius: RADIUS.chip,
+                  paddingHorizontal: SPACING.sm,
+                  paddingVertical: 2,
+                  marginLeft: SPACING.sm,
+                }}
+              >
+                <Text style={[TYPE.caption, { color: "#FFF", letterSpacing: 0 }]}>
+                  {headsUpReminders.length}
+                </Text>
+              </View>
+            </View>
+
+            <View style={{ gap: SPACING.sm + 2 }}>
+              {headsUpReminders.map((reminder) => (
+                <HeadsUpReminderCard
                   key={reminder.id}
-                  level="sm"
-                  radius={RADIUS.card}
-                  borderColor={(config?.color || COLORS.sage) + "40"}
-                  style={{ padding: SPACING.lg - 2, borderWidth: 1.5 }}
-                >
-                  <View
-                    style={{
-                      flexDirection: "row",
-                      alignItems: "center",
-                      marginBottom: SPACING.sm + 2,
-                    }}
-                  >
-                    <Text style={{ fontSize: 22, marginRight: SPACING.md }}>
-                      {config?.icon || "📌"}
-                    </Text>
-                    <View style={{ flex: 1 }}>
-                      <Text style={[TYPE.headline, { color: COLORS.warmBrown, marginBottom: 2 }]}>
-                        {reminder.title}
-                      </Text>
-                      <Text style={[TYPE.footnote, { color: COLORS.mutedBrown, fontWeight: "600" }]}>
-                        {timeDisplay}
-                      </Text>
-                    </View>
-                  </View>
-
-                  <PressableScale
-                    onPress={() => handleComplete(reminder)}
-                    accessibilityRole="button"
-                    style={{
-                      backgroundColor: config?.color || COLORS.sage,
-                      borderRadius: RADIUS.control,
-                      paddingVertical: SPACING.sm + 2,
-                      flexDirection: "row",
-                      alignItems: "center",
-                      justifyContent: "center",
-                      gap: 6,
-                    }}
-                  >
-                    <ActionIcon size={16} color="#FFF" strokeWidth={2.5} />
-                    <Text style={[TYPE.callout, { flexShrink: 1, fontWeight: "700", color: "#FFF" }]}>
-                      {action.label}
-                    </Text>
-                  </PressableScale>
-                </Card>
-              );
-            })}
-          </View>
-        </View>
-      )}
-
-      {/* Empty State for Next Up */}
-      {nextUpReminders.length === 0 &&
-        timeSensitiveReminders.length === 0 &&
-        overdueReminders.length === 0 &&
-        snoozedReminders.length === 0 &&
-        headsUpReminders.length === 0 && (
-        <View style={{ marginBottom: SPACING.xxl }}>
-          <View
-            style={{
-              flexDirection: "row",
-              alignItems: "center",
-              justifyContent: "space-between",
-              marginBottom: SPACING.md,
-            }}
-          >
-            <View style={{ flexDirection: "row", alignItems: "center" }}>
-              <Calendar
-                size={18}
-                color={COLORS.terracotta}
-                style={{ marginRight: SPACING.sm }}
-              />
-              <Text style={[TYPE.headline, { color: COLORS.warmBrown }]}>
-                {t("health.todayView.nextUp")}
-              </Text>
+                  reminder={reminder}
+                  now={reminderNowMs}
+                  onClose={handleCloseHeadsUp}
+                  onEdit={handleEditHeadsUp}
+                />
+              ))}
             </View>
-            <PressableScale
-              onPress={() => router.push("/(tabs)/more/reminders")}
-              accessibilityRole="button"
+          </View>
+        )}
+
+        {/* Next Up - Actionable Reminders */}
+        {nextUpReminders.length > 0 && (
+          <View style={{ marginBottom: SPACING.xxl }}>
+            <View
               style={{
                 flexDirection: "row",
                 alignItems: "center",
-                gap: SPACING.xs,
+                justifyContent: "space-between",
+                marginBottom: SPACING.md,
               }}
             >
-              <Text style={[TYPE.subhead, { flexShrink: 1, color: COLORS.terracotta }]}>
-                {t("health.todayView.manageRoutines")}
-              </Text>
-              <ChevronRight size={14} color={COLORS.terracotta} />
-            </PressableScale>
+              <View style={{ flexDirection: "row", alignItems: "center" }}>
+                <Calendar
+                  size={18}
+                  color={COLORS.terracotta}
+                  style={{ marginRight: SPACING.sm }}
+                />
+                <Text style={[TYPE.headline, { color: COLORS.warmBrown }]}>
+                  {t("health.todayView.nextUp")}
+                </Text>
+              </View>
+              <PressableScale
+                onPress={() => router.push("/(tabs)/more/reminders")}
+                accessibilityRole="button"
+                // The text link alone was ~18pt tall; 44pt target.
+                hitSlop={{ top: 13, bottom: 13, left: 8, right: 8 }}
+                style={{
+                  flexDirection: "row",
+                  alignItems: "center",
+                  gap: SPACING.xs,
+                }}
+              >
+                <Text style={[TYPE.subhead, { flexShrink: 1, color: COLORS.terracotta }]}>
+                  {t("health.todayView.manageRoutines")}
+                </Text>
+                <ChevronRight size={14} color={COLORS.terracotta} />
+              </PressableScale>
+            </View>
+
+            <View style={{ gap: SPACING.sm + 2 }}>
+              {nextUpReminders.map((reminder) => {
+                const config = REMINDER_TYPE_CONFIG[reminder.type];
+                // Scheduled clock time first (the card's anchor), relative
+                // countdown as secondary context.
+                const scheduledDisplay = formatScheduledTime(
+                  reminder.scheduledAt ?? reminder.nextTriggerAt,
+                  reminderNowMs,
+                );
+                const relativeDisplay = getTimeDisplay(reminder);
+                const timeDisplay = scheduledDisplay
+                  ? `${scheduledDisplay} · ${relativeDisplay}`
+                  : relativeDisplay;
+                const action = getReminderAction(reminder);
+                const ActionIcon = action.icon;
+
+                return (
+                  <Card
+                    key={reminder.id}
+                    level="sm"
+                    radius={RADIUS.card}
+                    borderColor={(config?.color || COLORS.sage) + "40"}
+                    style={{ padding: SPACING.lg - 2, borderWidth: 1.5 }}
+                  >
+                    <View
+                      style={{
+                        flexDirection: "row",
+                        alignItems: "center",
+                        marginBottom: SPACING.sm + 2,
+                      }}
+                    >
+                      <Text style={{ fontSize: 22, marginRight: SPACING.md }}>
+                        {config?.icon || "📌"}
+                      </Text>
+                      <View style={{ flex: 1 }}>
+                        <Text style={[TYPE.headline, { color: COLORS.warmBrown, marginBottom: 2 }]}>
+                          {reminder.title}
+                        </Text>
+                        <Text style={[TYPE.footnote, { color: COLORS.mutedBrown, fontWeight: "600" }]}>
+                          {timeDisplay}
+                        </Text>
+                      </View>
+                    </View>
+
+                    <PressableScale
+                      onPress={() => handleComplete(reminder)}
+                      accessibilityRole="button"
+                      style={{
+                        backgroundColor: config?.color || COLORS.sage,
+                        borderRadius: RADIUS.control,
+                        paddingVertical: SPACING.sm + 2,
+                        flexDirection: "row",
+                        alignItems: "center",
+                        justifyContent: "center",
+                        gap: 6,
+                      }}
+                    >
+                      <ActionIcon size={16} color="#FFF" strokeWidth={2.5} />
+                      <Text style={[TYPE.callout, { flexShrink: 1, fontWeight: "700", color: "#FFF" }]}>
+                        {action.label}
+                      </Text>
+                    </PressableScale>
+                  </Card>
+                );
+              })}
+            </View>
           </View>
+        )}
 
-          <Card
-            level="none"
-            radius={RADIUS.card}
-            color={MATERIALS.surfaceSunken}
-            borderColor={MATERIALS.hairline}
-            style={{ padding: SPACING.xl, alignItems: "center" }}
-          >
-            <Text style={{ fontSize: 40, marginBottom: SPACING.sm }}>📅</Text>
-            <Text style={[TYPE.callout, { fontWeight: "600", color: COLORS.warmBrown, marginBottom: SPACING.xs }]}>
-              {t("health.todayView.allClear")}
-            </Text>
-            <Text style={[TYPE.subhead, { color: COLORS.mutedBrown, textAlign: "center", fontWeight: "500" }]}>
-              {t("health.todayView.allClearHint")}
-            </Text>
-          </Card>
-        </View>
-      )}
+        {/* Empty State for Next Up */}
+        {nextUpReminders.length === 0 &&
+          timeSensitiveReminders.length === 0 &&
+          overdueReminders.length === 0 &&
+          snoozedReminders.length === 0 &&
+          headsUpReminders.length === 0 && (
+          <View style={{ marginBottom: SPACING.xxl }}>
+            <View
+              style={{
+                flexDirection: "row",
+                alignItems: "center",
+                justifyContent: "space-between",
+                marginBottom: SPACING.md,
+              }}
+            >
+              <View style={{ flexDirection: "row", alignItems: "center" }}>
+                <Calendar
+                  size={18}
+                  color={COLORS.terracotta}
+                  style={{ marginRight: SPACING.sm }}
+                />
+                <Text style={[TYPE.headline, { color: COLORS.warmBrown }]}>
+                  {t("health.todayView.nextUp")}
+                </Text>
+              </View>
+              <PressableScale
+                onPress={() => router.push("/(tabs)/more/reminders")}
+                accessibilityRole="button"
+                // The text link alone was ~18pt tall; 44pt target.
+                hitSlop={{ top: 13, bottom: 13, left: 8, right: 8 }}
+                style={{
+                  flexDirection: "row",
+                  alignItems: "center",
+                  gap: SPACING.xs,
+                }}
+              >
+                <Text style={[TYPE.subhead, { flexShrink: 1, color: COLORS.terracotta }]}>
+                  {t("health.todayView.manageRoutines")}
+                </Text>
+                <ChevronRight size={14} color={COLORS.terracotta} />
+              </PressableScale>
+            </View>
 
-      {/* Snooze Modal */}
-      <SnoozeModal
-        visible={snoozeModalVisible}
-        reminder={selectedReminder}
-        onClose={() => {
-          setSnoozeModalVisible(false);
-          setSelectedReminder(null);
-        }}
-        onSelect={handleSnoozeSelect}
-      />
+            <Card
+              level="none"
+              radius={RADIUS.card}
+              color={MATERIALS.surfaceSunken}
+              borderColor={MATERIALS.hairline}
+              style={{ padding: SPACING.xl, alignItems: "center" }}
+            >
+              <Text style={{ fontSize: 40, marginBottom: SPACING.sm }}>📅</Text>
+              <Text style={[TYPE.callout, { fontWeight: "600", color: COLORS.warmBrown, marginBottom: SPACING.xs }]}>
+                {t("health.todayView.allClear")}
+              </Text>
+              <Text style={[TYPE.subhead, { color: COLORS.mutedBrown, textAlign: "center", fontWeight: "500" }]}>
+                {t("health.todayView.allClearHint")}
+              </Text>
+            </Card>
+          </View>
+        )}
 
-      {/* Photo Check Capture Modal */}
-      <PhotoCheckCaptureModal
-        visible={photoCheckModalVisible}
-        onClose={() => {
-          setPhotoCheckModalVisible(false);
-          setPhotoCheckReminder(null);
-        }}
-        bodyArea={photoCheckReminder?.relatedBodyArea || "other"}
-        reminderId={photoCheckReminder?.id}
-        onComplete={handlePhotoCheckComplete}
-      />
+        {/* Snooze Modal */}
+        <SnoozeModal
+          visible={snoozeModalVisible}
+          reminder={selectedReminder}
+          onClose={() => {
+            setSnoozeModalVisible(false);
+            setSelectedReminder(null);
+          }}
+          onSelect={handleSnoozeSelect}
+        />
 
-      {/* Medical Care Issue Modal */}
-      <MedicalCareIssueModal
-        visible={issueModalVisible}
-        reminder={issueReminder}
-        onClose={() => {
-          setIssueModalVisible(false);
-          setIssueReminder(null);
-        }}
-        onSubmit={handleIssueSubmit}
-      />
+        {/* Photo Check Capture Modal */}
+        <PhotoCheckCaptureModal
+          visible={photoCheckModalVisible}
+          onClose={() => {
+            setPhotoCheckModalVisible(false);
+            setPhotoCheckReminder(null);
+          }}
+          bodyArea={photoCheckReminder?.relatedBodyArea || "other"}
+          reminderId={photoCheckReminder?.id}
+          onComplete={handlePhotoCheckComplete}
+        />
 
-      {/* Wellness Check Log Modal (config-driven, all check types) */}
-      <WellnessLogModal
-        visible={!!wellnessReminder}
-        reminder={wellnessReminder}
-        onClose={() => setWellnessReminder(null)}
-        onSaved={handleWellnessSaved}
-      />
+        {/* Medical Care Issue Modal */}
+        <MedicalCareIssueModal
+          visible={issueModalVisible}
+          reminder={issueReminder}
+          onClose={() => {
+            setIssueModalVisible(false);
+            setIssueReminder(null);
+          }}
+          onSubmit={handleIssueSubmit}
+        />
 
-      {/* Feeding Issue Modal (saves its own food log; completes only on save) */}
-      <FeedingIssueModal
-        visible={!!feedingIssueReminder}
-        reminder={feedingIssueReminder}
-        petName={currentPet?.name}
-        onClose={() => setFeedingIssueReminder(null)}
-        onSaved={() => {
-          if (feedingIssueReminder) handleFeedingLogged(feedingIssueReminder);
-          setFeedingIssueReminder(null);
-        }}
-      />
-    </RefreshableScrollView>
+        {/* Wellness Check Log Modal (config-driven, all check types) */}
+        <WellnessLogModal
+          visible={!!wellnessReminder}
+          reminder={wellnessReminder}
+          onClose={() => setWellnessReminder(null)}
+          onSaved={handleWellnessSaved}
+        />
+
+        {/* Feeding Issue Modal (saves its own food log; completes only on save) */}
+        <FeedingIssueModal
+          visible={!!feedingIssueReminder}
+          reminder={feedingIssueReminder}
+          petName={currentPet?.name}
+          onClose={() => setFeedingIssueReminder(null)}
+          onSaved={() => {
+            if (feedingIssueReminder) handleFeedingLogged(feedingIssueReminder);
+            setFeedingIssueReminder(null);
+          }}
+        />
+
+        {/* Appointment summary ("Ver turno" on an Overdue vet appointment) */}
+        <VetAppointmentDetailModal
+          visible={!!detailAppointment}
+          appointment={detailAppointment}
+          onClose={() => setDetailAppointment(null)}
+          onComplete={handleVetAppointmentChanged}
+        />
+      </RefreshableScrollView>
+      <InlineNotice notice={notice} testID="today-notice" bottom={bottomClearance + SPACING.lg} />
+    </View>
   );
 }

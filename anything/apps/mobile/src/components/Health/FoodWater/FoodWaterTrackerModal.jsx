@@ -23,6 +23,8 @@ import useCloseTimer from "@/hooks/useCloseTimer";
 import useFormBaseline from "@/hooks/useFormBaseline";
 import useDiscardGuard from "@/hooks/useDiscardGuard";
 import { useLogFood } from "@/hooks/useHealthTracking";
+import { useCurrentPet } from "@/hooks/usePetProfile";
+import { petT } from "@/utils/speciesCopy";
 
 const C = {
   cream: COLORS.cream,
@@ -39,21 +41,21 @@ const C = {
 // Default meal configuration
 const defaultMeal = {
   breakfast: {
-    foodName: "Regular dog food",
+    foodName: "Regular food",
     amount: "1 cup",
     appetite: "normal",
     finishedMeal: "yes",
     vomiting: false,
   },
   lunch: {
-    foodName: "Regular dog food",
+    foodName: "Regular food",
     amount: "0.5 cup",
     appetite: "normal",
     finishedMeal: "yes",
     vomiting: false,
   },
   dinner: {
-    foodName: "Regular dog food",
+    foodName: "Regular food",
     amount: "1 cup",
     appetite: "normal",
     finishedMeal: "yes",
@@ -75,6 +77,7 @@ export default function FoodWaterTrackerModal({
   initialType = "food",
 }) {
   const { t } = useTranslation();
+  const { data: currentPet } = useCurrentPet();
   const closeTimer = useCloseTimer(visible);
   const insets = useSafeAreaInsets();
   // iOS pageSheets already start below the status bar; only Android (full-screen, edge-to-edge) needs it.
@@ -406,7 +409,7 @@ export default function FoodWaterTrackerModal({
                   marginBottom: 4,
                 }}
               >
-                {t("trackers.foodWater.quickPrompt")}
+                {petT(t, currentPet?.species, "trackers.foodWater.quickPrompt")}
               </Text>
               <Text
                 style={{ fontSize: 14, color: C.mutedBrown, marginBottom: 12 }}
@@ -678,7 +681,7 @@ export default function FoodWaterTrackerModal({
                     marginBottom: 10,
                   }}
                 >
-                  {t("trackers.foodWater.finishedLabel")}
+                  {petT(t, currentPet?.species, "trackers.foodWater.finishedLabel")}
                 </Text>
                 <View style={{ flexDirection: "row", gap: 8 }}>
                   {[

@@ -7,6 +7,7 @@ import {
   Alert,
 } from "react-native";
 import { useTranslation } from "react-i18next";
+import { router } from "expo-router";
 import { COLORS } from "@/constants/colors";
 import KeyboardSafeFormModal from "@/components/KeyboardSafeFormModal";
 import DateField from "@/components/DateField";
@@ -342,7 +343,7 @@ export default function BookingFormModal({
         checkoutUrl = checkoutRes.checkoutUrl || checkoutRes.deeplink;
       }
 
-      await book.mutateAsync({
+      const booked = await book.mutateAsync({
         providerId: provider.id,
         petId: currentPet.id,
         // The capability this booking is for (default 'vet' keeps the prior behaviour); the
@@ -396,9 +397,22 @@ export default function BookingFormModal({
           t("booking.paymentFailedBody", { noun }),
         );
       } else {
+        // Offer the booking itself: it used to only say "sent", and finding it again meant
+        // Services > My Activity > the booking.
+        const bookingId = booked?.appointment?.id;
         Alert.alert(
           t("booking.requestSentTitle"),
           t("booking.requestSentBody", { noun, provider: provider.name }),
+          bookingId != null
+            ? [
+                { text: t("common.done"), style: "cancel" },
+                {
+                  text: t("booking.viewBooking"),
+                  onPress: () =>
+                    router.push({ pathname: "/service/booking-summary", params: { id: String(bookingId) } }),
+                },
+              ]
+            : undefined,
         );
       }
     } catch (err) {

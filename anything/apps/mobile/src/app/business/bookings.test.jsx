@@ -116,6 +116,20 @@ test("Confirm on a requested booking calls the status update with action 'confir
   );
 });
 
+test("a quick double tap on Confirm sends ONE update; after it settles Confirm works again", () => {
+  mockActionMutate.mockClear();
+  mockBookings.data = [
+    { id: 2, appointment_date: "2026-08-14", appointment_time: "09:00", booking_status: "requested", service_name: "Checkup", pet_name: "Milo", owner_name: "Bob" },
+  ];
+  const { getByTestId } = render(<BusinessBookings />);
+  fireEvent.press(getByTestId("business-booking-confirm-2"));
+  fireEvent.press(getByTestId("business-booking-confirm-2"));
+  expect(mockActionMutate).toHaveBeenCalledTimes(1);
+  mockActionMutate.mock.calls[0][1].onSettled();
+  fireEvent.press(getByTestId("business-booking-confirm-2"));
+  expect(mockActionMutate).toHaveBeenCalledTimes(2);
+});
+
 test("a confirmed booking shows no Confirm/Decline buttons", () => {
   mockBookings.data = [
     { id: 1, appointment_date: "2026-08-20", appointment_time: "10:00", booking_status: "confirmed", service_name: "Grooming", pet_name: "Rex", owner_name: "Ana" },

@@ -26,7 +26,7 @@ export function pickVisitorLang({ search, remembered, languages } = {}) {
 
 // The paths whose pages follow this rule. Case-insensitive because the router also matches /P/Tag/....
 export function isVisitorLangPath(pathname) {
-  return /^\/+(p|vet-invite|shared-record|provider|account\/(signin|signup|forgot-password|reset-password))(\/|$)/i.test(
+  return /^\/+(p|vet-invite|shared-record|provider|account\/(signin|signup|forgot-password|reset-password|logout))(\/|$)/i.test(
     String(pathname || ""),
   );
 }

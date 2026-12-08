@@ -11,9 +11,11 @@ import {
   ELEVATION,
 } from "@/constants/theme";
 import { Card, PressableScale } from "@/components/ui";
+import { speciesEmoji } from "@/constants/species";
 
 export function DailyPromptCard({
   petName,
+  petSpecies,
   hasPostedToday,
   todayPostId,
   onPostPress,
@@ -57,7 +59,7 @@ export function DailyPromptCard({
             {t("feed.promptTitle")}
           </Text>
           <Text style={[TYPE.subhead, { color: COLORS.mutedBrown, marginTop: 2 }]}>
-            {t("feed.promptSubtitle", { petName })}
+            {t("feed.promptSubtitle", { petName, emoji: speciesEmoji(petSpecies) }).trim()}
           </Text>
         </View>
       </View>

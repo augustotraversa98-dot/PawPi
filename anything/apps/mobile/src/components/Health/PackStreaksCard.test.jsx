@@ -61,7 +61,7 @@ const T = { timeout: 3000 };
 describe("PackStreaksCard — friend picker", () => {
   test("with no pack yet: the subtitle plus one short line with the same-day rule", () => {
     const api = renderCard();
-    expect(api.getByText("Keep the flame going with a dog friend")).toBeTruthy();
+    expect(api.getByText("Keep the flame going with a pet friend")).toBeTruthy();
     expect(api.getByText("It grows when you both close your ring the same day.")).toBeTruthy();
     expect(api.queryByText(/Start a pack streak with a friend/)).toBeNull();
   });
@@ -132,7 +132,7 @@ describe("PackStreaksCard — friend picker", () => {
     fireEvent(api.getByTestId("pack-friend-input"), "focus");
     fireEvent.press(await api.findByTestId("pack-friend-2", {}, T));
     fireEvent.press(api.getByTestId("pack-start"));
-    expect(await api.findByText("You can only start a pack streak with a dog friend.", {}, T)).toBeTruthy();
+    expect(await api.findByText("You can only start a pack streak with a pet friend.", {}, T)).toBeTruthy();
     expect(api.queryByText("raw server text")).toBeNull();
 
     postResponse = { ok: false, status: 409, json: async () => ({ error: "raw", code: "already_exists" }) };

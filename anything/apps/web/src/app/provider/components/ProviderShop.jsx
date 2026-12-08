@@ -31,8 +31,7 @@ const FULFILLMENT_OPTIONS = ["placed", "shipped", "delivered", "cancelled"];
 
 function money(cents, currency = "ARS", lang = "en") {
   if (cents == null) return "";
-  if (lang === "es") return formatMoney(cents, currency, lang);
-  return `${currency} ${(cents / 100).toFixed(2)}`;
+  return formatMoney(cents, currency, lang);
 }
 
 // A stored order value in the viewer's language; a value without a name is shown as stored.
@@ -62,7 +61,7 @@ export default function ProviderShop({ providerId }) {
   }
 
   return (
-    <div className="mx-auto w-full max-w-5xl px-6 py-8">
+    <div className="mx-auto w-full max-w-5xl px-4 py-5 md:px-6 md:py-8">
       <div className="mb-6 flex items-center gap-3">
         <div
           className="flex h-10 w-10 items-center justify-center rounded-xl"

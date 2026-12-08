@@ -16,13 +16,16 @@ import {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useTranslation } from "react-i18next";
 import KeyboardAwareScrollView from "@/components/KeyboardAwareScrollView";
+import useKeyboardMetrics from "@/hooks/useKeyboardMetrics";
 import DateField from "@/components/DateField";
 import TimeField from "@/components/TimeField";
 import { PressableScale } from "@/components/ui";
 import { COLORS, TYPE, RADIUS, SPACING, MATERIALS, ELEVATION } from "@/constants/theme";
 import { getLocalPostDateString } from "@/utils/dateUtils";
 import { getCadenceLabel } from "@/data/routinesData";
-import { HEALTH_CHECKLIST, VACCINE_ITEM_IDS } from "@/data/onboardingHealthChecklist";
+import { HEALTH_CHECKLIST, VACCINE_ITEM_IDS, checklistIdsFor } from "@/data/onboardingHealthChecklist";
+import { speciesCan } from "@/constants/species";
+import { speciesT } from "@/utils/speciesCopy";
 import {
   FOCUS,
   FOCUS_OPTIONS,
@@ -38,7 +41,7 @@ import {
   saveOnboardingFocus,
 } from "@/utils/onboardingQuickSetup";
 
-const FOCUS_ICONS = { health: "📋", tracking: "⏰", social: "🐕", training: "🎾" };
+const FOCUS_ICONS = { health: "📋", tracking: "⏰", social: "📸", training: "🎾" };
 const TRACKING_CATEGORIES = ["vet", "checks", "vaccines", "walks", "food"];
 const TRACKING_ICONS = { vet: "🩺", checks: "✅", vaccines: "💉", walks: "🚶", food: "🍽️" };
 
@@ -48,6 +51,7 @@ const TRACKING_ICONS = { vet: "🩺", checks: "✅", vaccines: "💉", walks: "�
 
 function Screen({ children, footer }) {
   const insets = useSafeAreaInsets();
+  const { keyboardVisible } = useKeyboardMetrics();
   return (
     <KeyboardAvoidingView
       style={{ flex: 1, backgroundColor: COLORS.cream }}
@@ -67,7 +71,8 @@ function Screen({ children, footer }) {
             backgroundColor: COLORS.cream,
             paddingHorizontal: SPACING.xxl,
             paddingTop: SPACING.md,
-            paddingBottom: insets.bottom + SPACING.md,
+            // The keyboard covers the home indicator: no gap between Continue and the keyboard.
+            paddingBottom: (keyboardVisible ? 0 : insets.bottom) + SPACING.md,
             borderTopWidth: 1,
             borderTopColor: MATERIALS.hairline,
           }}
@@ -207,7 +212,7 @@ function CardBox({ children, highlighted, testID }) {
 // Part 1 — focus
 // ---------------------------------------------------------------------------------------------------------------
 
-export function StepFocus({ dogName, onContinue, onSkip }) {
+export function StepFocus({ dogName, onContinue, onSkip, species }) {
   const { t } = useTranslation();
   const [selected, setSelected] = useState([]);
   const toggle = (key) => setSelected((s) => (s.includes(key) ? s.filter((k) => k !== key) : [...s, key]));
@@ -226,7 +231,7 @@ export function StepFocus({ dogName, onContinue, onSkip }) {
       }
     >
       <Title subtitle={t("onboardingSetup.focus.subtitle", { name: dogName })}>{t("onboardingSetup.focus.title")}</Title>
-      {FOCUS_OPTIONS.map((key) => {
+      {FOCUS_OPTIONS.filter((key) => key !== "training" || speciesCan(species, "training")).map((key) => {
         const on = selected.includes(key);
         return (
           <TouchableOpacity
@@ -248,9 +253,9 @@ export function StepFocus({ dogName, onContinue, onSkip }) {
           >
             <Text style={{ fontSize: 28, marginRight: SPACING.md }}>{FOCUS_ICONS[key]}</Text>
             <View style={{ flex: 1 }}>
-              <Text style={[TYPE.headline, { color: COLORS.warmBrown }]}>{t(`onboardingSetup.focus.${key}.title`)}</Text>
+              <Text style={[TYPE.headline, { color: COLORS.warmBrown }]}>{speciesT(t, species, `onboardingSetup.focus.${key}.title`)}</Text>
               <Text style={[TYPE.footnote, { color: COLORS.mutedBrown, marginTop: 2, lineHeight: 18 }]}>
-                {t(`onboardingSetup.focus.${key}.subtitle`)}
+                {speciesT(t, species, `onboardingSetup.focus.${key}.subtitle`)}
               </Text>
             </View>
           </TouchableOpacity>
@@ -264,7 +269,7 @@ export function StepFocus({ dogName, onContinue, onSkip }) {
 // Vaccine & check checklist (Part 3b; also Tracking → Vaccines when Health was not picked)
 // ---------------------------------------------------------------------------------------------------------------
 
-export function HealthChecklist({ ids, entries, setEntries, puppy }) {
+export function HealthChecklist({ ids, entries, setEntries, puppy, species }) {
   const { t } = useTranslation();
   const today = getLocalPostDateString();
   const setEntry = (id, patch) => setEntries((e) => ({ ...e, [id]: { ...(e[id] || { state: "skip" }), ...patch } }));
@@ -281,7 +286,7 @@ export function HealthChecklist({ ids, entries, setEntries, puppy }) {
           <CardBox key={def.id} highlighted={entry.state !== "skip"} testID={`checklist-${def.id}`}>
             <View style={{ flexDirection: "row", alignItems: "flex-start", justifyContent: "space-between" }}>
               <Text style={[TYPE.headline, { color: COLORS.warmBrown, flex: 1, marginRight: SPACING.sm }]}>
-                {t(`onboardingSetup.health.items.${def.id}.title`)}
+                {speciesT(t, species, `onboardingSetup.health.items.${def.id}.title`)}
               </Text>
               <View
                 style={{
@@ -300,11 +305,11 @@ export function HealthChecklist({ ids, entries, setEntries, puppy }) {
               </View>
             </View>
             <Text style={[TYPE.footnote, { color: COLORS.mutedBrown, marginTop: 4, lineHeight: 18 }]}>
-              {t(`onboardingSetup.health.items.${def.id}.detail`)}
+              {speciesT(t, species, `onboardingSetup.health.items.${def.id}.detail`)}
             </Text>
             {puppy && def.puppyNote ? (
               <Text testID={`checklist-${def.id}-puppy`} style={[TYPE.footnote, { color: COLORS.terracotta, marginTop: 6, lineHeight: 18 }]}>
-                {t("onboardingSetup.health.puppyNote")}
+                {speciesT(t, species, "onboardingSetup.health.puppyNote")}
               </Text>
             ) : null}
             <View style={{ flexDirection: "row", flexWrap: "wrap", marginTop: SPACING.md }}>
@@ -376,12 +381,17 @@ export function StepTracking({ dogName, pet, healthNext, run, onDone }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const puppy = useMemo(() => isPuppy(pet), [pet]);
+  // Species (0178): no walk routine for a pet without walks; vaccines only where the checklist has some.
+  const vaccineIds = checklistIdsFor(pet?.species, VACCINE_ITEM_IDS);
+  const categories = TRACKING_CATEGORIES.filter(
+    (c) => (c !== "walks" || speciesCan(pet?.species, "walks")) && (c !== "vaccines" || vaccineIds.length > 0),
+  );
   const set = (cat, patch) => setTracking((s) => ({ ...s, [cat]: { ...s[cat], ...patch } }));
 
-  const anyOn = TRACKING_CATEGORIES.some((c) => tracking[c].on);
+  const anyOn = categories.some((c) => tracking[c].on);
   const vaccinesInline = tracking.vaccines.on && !healthNext;
   const vetMissingDate = tracking.vet.on && !tracking.vet.date;
-  const vaccineMissingDate = vaccinesInline && missingDates(vaccineEntries, VACCINE_ITEM_IDS);
+  const vaccineMissingDate = vaccinesInline && missingDates(vaccineEntries, vaccineIds);
   const validation = vetMissingDate
     ? t("onboardingSetup.tracking.vet.dateRequired")
     : vaccineMissingDate
@@ -472,7 +482,7 @@ export function StepTracking({ dogName, pet, healthNext, run, onDone }) {
           </Text>
         ) : (
           <View style={{ marginTop: SPACING.md }}>
-            <HealthChecklist ids={VACCINE_ITEM_IDS} entries={vaccineEntries} setEntries={setVaccineEntries} puppy={puppy} />
+            <HealthChecklist ids={vaccineIds} entries={vaccineEntries} setEntries={setVaccineEntries} puppy={puppy} species={pet?.species} />
           </View>
         );
       case "walks":
@@ -564,7 +574,7 @@ export function StepTracking({ dogName, pet, healthNext, run, onDone }) {
       }
     >
       <Title subtitle={t("onboardingSetup.tracking.subtitle", { name: dogName })}>{t("onboardingSetup.tracking.title")}</Title>
-      {TRACKING_CATEGORIES.map((cat) => {
+      {categories.map((cat) => {
         const on = tracking[cat].on;
         return (
           <CardBox key={cat} highlighted={on} testID={`tracking-${cat}`}>
@@ -624,7 +634,7 @@ export function StepHealth({ dogName, pet, run, onDone }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const puppy = useMemo(() => isPuppy(pet), [pet]);
-  const ids = HEALTH_CHECKLIST.map((d) => d.id);
+  const ids = checklistIdsFor(pet?.species, HEALTH_CHECKLIST.map((d) => d.id));
 
   const clinicFilled = clinicOpen && Object.values(clinic).some((v) => v.trim());
   const anyItem = ids.some((id) => ["done", "todo"].includes(entries[id]?.state));
@@ -668,7 +678,7 @@ export function StepHealth({ dogName, pet, run, onDone }) {
         </>
       }
     >
-      <Title subtitle={t("onboardingSetup.health.intro", { name: dogName })}>{t("onboardingSetup.health.title")}</Title>
+      <Title subtitle={t("onboardingSetup.health.intro", { name: dogName })}>{speciesT(t, pet?.species, "onboardingSetup.health.title")}</Title>
 
       {/* 3a — quick clinic history (optional) */}
       <CardBox highlighted={clinicOpen} testID="health-clinic">
@@ -704,7 +714,7 @@ export function StepHealth({ dogName, pet, run, onDone }) {
       <Text style={[TYPE.footnote, { color: COLORS.mutedBrown, marginTop: 4, marginBottom: SPACING.md, lineHeight: 18 }]}>
         {t("onboardingSetup.health.checklistSubtitle")}
       </Text>
-      <HealthChecklist ids={ids} entries={entries} setEntries={setEntries} puppy={puppy} />
+      <HealthChecklist ids={ids} entries={entries} setEntries={setEntries} puppy={puppy} species={pet?.species} />
     </Screen>
   );
 }
@@ -839,7 +849,7 @@ export default function QuickSetupFlow({ pet, dogName, welcome, addRoutine, fetc
   const [phase, setPhase] = useState("focus");
   const [steps, setSteps] = useState([]);
   const [created, setCreated] = useState(emptyCreated());
-  const ctx = { petId: pet.id, t, addRoutine, fetchImpl };
+  const ctx = { petId: pet.id, species: pet.species, t, addRoutine, fetchImpl };
 
   const advance = (fromSteps, current) => {
     const i = fromSteps.indexOf(current);
@@ -849,6 +859,7 @@ export default function QuickSetupFlow({ pet, dogName, welcome, addRoutine, fetc
   if (phase === "focus") {
     return (
       <StepFocus
+        species={pet?.species}
         dogName={dogName}
         onSkip={() => setPhase("recap")}
         onContinue={(focus) => {
@@ -869,7 +880,7 @@ export default function QuickSetupFlow({ pet, dogName, welcome, addRoutine, fetc
         healthNext={steps.includes(FOCUS.HEALTH)}
         run={async (tracking, vaccineEntries) => {
           const a = await runTrackingSetup(tracking, ctx);
-          const b = vaccineEntries ? await runHealthChecklist(vaccineEntries, { ...ctx, ids: VACCINE_ITEM_IDS }) : emptyCreated();
+          const b = vaccineEntries ? await runHealthChecklist(vaccineEntries, { ...ctx, ids: checklistIdsFor(pet?.species, VACCINE_ITEM_IDS) }) : emptyCreated();
           return mergeCreated(a, b);
         }}
         onDone={(c) => {

@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import {
   View,
   Text,
@@ -11,6 +11,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useRouter } from "expo-router";
 import { goBackOr } from "@/utils/navigationBack";
 import { useTranslation } from "react-i18next";
+import { speciesName } from "@/utils/speciesCopy";
 import { ArrowLeft, ShieldCheck, CheckSquare, Square } from "lucide-react-native";
 import { COLORS } from "@/constants/colors";
 import {
@@ -22,6 +23,7 @@ import {
 } from "@/constants/theme";
 import { Card, PressableScale, GlassSurface, ErrorState } from "@/components/ui";
 import { RefreshableScrollView } from "@/components/RefreshableScrollView";
+import { useAuth } from "@/utils/auth/useAuth";
 import { useCurrentPet } from "@/hooks/usePetProfile";
 import { breedLabel } from "@/data/dogBreeds";
 import { useDiscoverProviders } from "@/hooks/useProviders";
@@ -62,7 +64,17 @@ export default function InsuranceScreen() {
 
   const [compare, setCompare] = useState({}); // planId -> bool
   const [quotePlan, setQuotePlan] = useState(null);
-  const [email, setEmail] = useState("");
+  // "Get quote" opens the form at the very bottom of the list, below every plan: scroll to it, or the
+  // button seemed to do nothing.
+  const scrollRef = useRef(null);
+  useEffect(() => {
+    if (!quotePlan) return undefined;
+    const id = setTimeout(() => scrollRef.current?.scrollToEnd?.({ animated: true }), 120);
+    return () => clearTimeout(id);
+  }, [quotePlan]);
+  // Prefill the signed-in owner's email (they can change it): no retyping what the app already knows.
+  const { auth } = useAuth();
+  const [email, setEmail] = useState(auth?.user?.email || "");
   const [phone, setPhone] = useState("");
   const [note, setNote] = useState("");
 
@@ -131,7 +143,7 @@ export default function InsuranceScreen() {
         </View>
       </GlassSurface>
 
-      <RefreshableScrollView refetch={refetch} contentContainerStyle={{ padding: SPACING.lg, paddingBottom: insets.bottom + 60 }}>
+      <RefreshableScrollView ref={scrollRef} refetch={refetch} contentContainerStyle={{ padding: SPACING.lg, paddingBottom: insets.bottom + 60 }}>
         <Text style={[TYPE.subhead, { fontWeight: "800", color: COLORS.mutedBrown, marginBottom: SPACING.sm }]}>
           {t("insurance.insurers")}
         </Text>
@@ -267,7 +279,7 @@ export default function InsuranceScreen() {
             </Text>
             <Text style={[TYPE.subhead, { color: COLORS.mutedBrown, fontWeight: "500", marginTop: SPACING.xs }]}>
               {t("insurance.forPet", { name: currentPet?.name || t("common.yourPet") })}
-              {currentPet?.species ? ` · ${currentPet.species}` : ""}
+              {currentPet?.species ? ` · ${speciesName(t, currentPet.species)}` : ""}
               {currentPet?.breed ? ` · ${breedLabel(t, currentPet.breed)}` : ""}
             </Text>
             <TextInput
@@ -316,6 +328,14 @@ export default function InsuranceScreen() {
             <Text style={[TYPE.caption, { color: COLORS.mutedBrown, fontWeight: "500", letterSpacing: 0, marginTop: SPACING.sm, textAlign: "center" }]}>
               {t("insurance.privacyNote")}
             </Text>
+            <PressableScale
+              accessibilityRole="button"
+              testID="cancel-quote"
+              onPress={() => setQuotePlan(null)}
+              style={{ marginTop: SPACING.sm, paddingVertical: SPACING.sm, alignItems: "center" }}
+            >
+              <Text style={[TYPE.subhead, { color: COLORS.mutedBrown, fontWeight: "700" }]}>{t("common.cancel")}</Text>
+            </PressableScale>
           </Card>
         )}
       </RefreshableScrollView>

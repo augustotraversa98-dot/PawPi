@@ -20,6 +20,7 @@ import {
   ProviderPaymentAccountError,
 } from './config';
 import { thirdPartySignal } from '../thirdPartyFetch';
+import { orderKindLabel, orderTitle } from './orderLabel';
 
 export const RAIL = 'mercadopago';
 
@@ -93,8 +94,8 @@ export async function createCheckout({ order, account, idempotencyKey, payer }) 
     items: [
       {
         id: String(order.id),
-        title: `PawPi ${order.kind} #${order.id}`,
-        description: `PawPi ${order.kind} order #${order.id}`,
+        title: orderTitle(order),
+        description: `${orderKindLabel(order.kind)} a través de PawPi (pedido #${order.id})`,
         category_id: itemCategory(order.kind),
         quantity: 1,
         unit_price: order.amount_cents / 100,

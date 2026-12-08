@@ -108,7 +108,7 @@ beforeEach(() => {
 
 const openVisits = (screen) => {
   // Section header label is localized (en: "Medical history", es: "Historial médico").
-  fireEvent.press(screen.getByText(/Medical history|Historial médico/));
+  void screen /* the Medical history group is open from the start */;
   fireEvent.press(screen.getByTestId("history-tab-visits"));
 };
 

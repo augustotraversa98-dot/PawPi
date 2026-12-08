@@ -16,7 +16,7 @@ const alertShareFailed = () =>
 
 // The enhanced default text for X / the share sheet (ticket 2.28).
 export function shareCaption(petName) {
-  const name = petName || translate("leftoverUi.myPupLower", "my pup");
+  const name = petName || translate("leftoverUi.myPupLower", "my pet");
   return translateVars(
     "leftoverUi.dailyShareCaption",
     { name },

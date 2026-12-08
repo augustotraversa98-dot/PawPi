@@ -82,7 +82,7 @@ async function POST(request) {
             ${faceStatus || null}, ${mood || null}, ${energy || null}, ${notes || null},
             ${areasJson ? sql.json(jsonbWriteValue(areasJson)) : null}
           )
-          RETURNING *
+          RETURNING *, (SELECT species FROM pets WHERE pets.id = pet_id) AS pet_species
         `;
       });
     } catch (e) {
@@ -100,11 +100,11 @@ async function POST(request) {
           ${teethStatus || null}, ${skinFurStatus || null}, ${pawsStatus || null},
           ${faceStatus || null}, ${mood || null}, ${energy || null}, ${notes || null}
         )
-        RETURNING *
+        RETURNING *, (SELECT species FROM pets WHERE pets.id = pet_id) AS pet_species
       `;
     }
 
-    recordBusinessEvent("health_log_created");
+    recordBusinessEvent("health_log_created", "ok", "none", result?.[0]?.pet_species);
     return Response.json({ check: result[0] }, { status: 201 });
   } catch (error) {
     console.error("[health/general-checks] Error creating check:", error);

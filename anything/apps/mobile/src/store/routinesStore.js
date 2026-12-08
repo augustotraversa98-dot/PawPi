@@ -78,6 +78,31 @@ const toAppRoutine = (routine) => normalizeRoutineShape({
   deletedAt: routine.deleted_at ?? null,
 });
 
+// An edited field the form SENT (even empty) wins; one it did not send keeps the stored value.
+function editedOr(updates, routine, key) {
+  return updates[key] !== undefined ? updates[key] : routine[key];
+}
+
+// Put a saved routine's upcoming reminders (and their alarms) in place. Never throws: the routine is already stored,
+// and a reminder that could not be built must not make the save look failed (the next load tries again).
+async function armRoutineReminders(routine) {
+  try {
+    await useRemindersStore.getState().addRemindersFromRoutine(generateRemindersFromRoutine(routine));
+  } catch (error) {
+    console.warn("[routinesStore] could not schedule reminders of routine", routine?.id, error?.message);
+  }
+}
+
+// The server says the routine no longer exists: take it and its upcoming reminders off this phone.
+async function dropDeletedRoutine(set, get, routine) {
+  set((state) => ({ routines: state.routines.filter((r) => r.id !== routine.id), loading: false }));
+  try {
+    await useRemindersStore.getState().removeFutureRemindersByRoutine(routine.id);
+  } catch (error) {
+    console.warn("[routinesStore] could not clear reminders of a deleted routine", error?.message);
+  }
+}
+
 // After the alarms are in step with the routines, take away those the household has already done (PR5b 1E). Runs after
 // arming so a slow or failed log read can never delay or lose an alarm.
 async function dropAlarmsAlreadyLogged(petId, generated, routines, epoch) {
@@ -259,21 +284,6 @@ const useRoutinesStore = create((set, get) => ({
     );
   },
 
-  // Initialize reminders (call once on app start)
-  initializeReminders: () => {
-    if (get().initialized) return;
-
-    const activeRoutines = get().routines.filter((r) => r.isActive);
-    const remindersStore = useRemindersStore.getState();
-
-    activeRoutines.forEach((routine) => {
-      const reminders = generateRemindersFromRoutine(routine);
-      remindersStore.addRemindersFromRoutine(reminders);
-    });
-
-    set({ initialized: true });
-  },
-
   // Actions
   addRoutine: async (routine) => {
     try {
@@ -351,62 +361,16 @@ const useRoutinesStore = create((set, get) => ({
       const newRoutine = data.routine;
 
       // Transform back to app format
-      const transformedRoutine = normalizeRoutineShape({
-        id: newRoutine.id.toString(),
-        petId: newRoutine.pet_id.toString(),
-        type: newRoutine.routine_type,
-        isActive: newRoutine.is_active,
-        title: newRoutine.title,
-        description: newRoutine.description,
-        meals: newRoutine.feeding_schedule || [],
-        walks: newRoutine.walk_schedule || [],
-        medicationName: medicationNameOf(newRoutine.medication_details),
-        dose: newRoutine.medication_details?.dose,
-        prescribedBy: newRoutine.medication_details?.prescribedBy,
-        instructions: newRoutine.medication_details?.instructions,
-        startDate: newRoutine.medication_details?.startDate,
-        endDate: newRoutine.medication_details?.endDate,
-        photoCheckSchedule:
-          newRoutine.photo_check_details?.photoCheckSchedule ||
-          (newRoutine.photo_check_details?.bodyArea
-            ? [
-                {
-                  bodyArea: newRoutine.photo_check_details.bodyArea,
-                  frequency: newRoutine.frequency,
-                  preferredDay: newRoutine.preferred_day,
-                  preferredTime: newRoutine.times?.[0] || "10:00",
-                  reminderEnabled: newRoutine.notification_enabled,
-                  timeSensitive: newRoutine.time_sensitive,
-                  notes: newRoutine.notes || "",
-                },
-              ]
-            : null),
-        bodyArea: newRoutine.photo_check_details?.bodyArea,
-        medicalCareItems: newRoutine.medical_care_details?.medicalCareItems || [],
-        // Use `wellnessCheckItems` to match the reminder generator and loadRoutines
-        // (the old `wellnessCheckSchedule` key meant new wellness routines generated
-        // no reminders until reload).
-        wellnessCheckItems: newRoutine.wellness_check_schedule || [],
-        frequency: newRoutine.frequency,
-        preferredDay: newRoutine.preferred_day,
-        times: newRoutine.times || [],
-        days: newRoutine.days || [],
-        notificationEnabled: newRoutine.notification_enabled,
-        timeSensitive: newRoutine.time_sensitive,
-        notes: newRoutine.notes,
-        createdAt: newRoutine.created_at,
-        updatedAt: newRoutine.updated_at,
-      });
+      const transformedRoutine = toAppRoutine(newRoutine);
 
       set((state) => ({
         routines: [...state.routines, transformedRoutine],
         loading: false,
       }));
 
-      // Generate reminders from this routine
-      useRemindersStore
-        .getState()
-        .addRemindersFromRoutine(generateRemindersFromRoutine(transformedRoutine));
+      // The routine IS saved now: arming its reminders must never turn that into "Could not save" (a retry would
+      // create the routine twice). A failure here is logged; the next load arms them.
+      await armRoutineReminders(transformedRoutine);
 
       return transformedRoutine;
     } catch (error) {
@@ -444,13 +408,15 @@ const useRoutinesStore = create((set, get) => ({
         medicationDetails:
           updates.type === "medication" || routine.type === "medication"
             ? {
+                // A field the form sent EMPTY is cleared (no end date = ongoing again, dose/instructions
+                // removed); `||` here used to bring the old value back on every save.
                 medicationName:
                   updates.medicationName || routine.medicationName,
-                dose: updates.dose || routine.dose,
-                prescribedBy: updates.prescribedBy || routine.prescribedBy,
-                instructions: updates.instructions || routine.instructions,
+                dose: editedOr(updates, routine, "dose"),
+                prescribedBy: editedOr(updates, routine, "prescribedBy"),
+                instructions: editedOr(updates, routine, "instructions"),
                 startDate: updates.startDate || routine.startDate,
-                endDate: updates.endDate || routine.endDate,
+                endDate: editedOr(updates, routine, "endDate"),
               }
             : null,
 
@@ -495,7 +461,7 @@ const useRoutinesStore = create((set, get) => ({
         notificationEnabled:
           updates.notificationEnabled ?? routine.notificationEnabled,
         timeSensitive: updates.timeSensitive ?? routine.timeSensitive,
-        notes: updates.notes !== undefined ? updates.notes : routine.notes,
+        notes: editedOr(updates, routine, "notes"),
       };
 
       const response = await fetch("/api/routines", {
@@ -504,6 +470,11 @@ const useRoutinesStore = create((set, get) => ({
         body: JSON.stringify(payload),
       });
 
+      if (response.status === 404) {
+        // Deleted meanwhile (another phone, a family member): stop showing it and its reminders.
+        await dropDeletedRoutine(set, get, routine);
+        throw new Error("Routine not found");
+      }
       if (!response.ok) {
         throw new Error(`Failed to update routine: ${response.statusText}`);
       }
@@ -512,50 +483,7 @@ const useRoutinesStore = create((set, get) => ({
       const updatedRoutine = data.routine;
 
       // Transform back to app format
-      const transformedRoutine = normalizeRoutineShape({
-        id: updatedRoutine.id.toString(),
-        petId: updatedRoutine.pet_id.toString(),
-        type: updatedRoutine.routine_type,
-        isActive: updatedRoutine.is_active,
-        title: updatedRoutine.title,
-        description: updatedRoutine.description,
-        meals: updatedRoutine.feeding_schedule || [],
-        walks: updatedRoutine.walk_schedule || [],
-        medicationName: medicationNameOf(updatedRoutine.medication_details),
-        dose: updatedRoutine.medication_details?.dose,
-        prescribedBy: updatedRoutine.medication_details?.prescribedBy,
-        instructions: updatedRoutine.medication_details?.instructions,
-        startDate: updatedRoutine.medication_details?.startDate,
-        endDate: updatedRoutine.medication_details?.endDate,
-        photoCheckSchedule:
-          updatedRoutine.photo_check_details?.photoCheckSchedule ||
-          (updatedRoutine.photo_check_details?.bodyArea
-            ? [
-                {
-                  bodyArea: updatedRoutine.photo_check_details.bodyArea,
-                  frequency: updatedRoutine.frequency,
-                  preferredDay: updatedRoutine.preferred_day,
-                  preferredTime: updatedRoutine.times?.[0] || "10:00",
-                  reminderEnabled: updatedRoutine.notification_enabled,
-                  timeSensitive: updatedRoutine.time_sensitive,
-                  notes: updatedRoutine.notes || "",
-                },
-              ]
-            : null),
-        bodyArea: updatedRoutine.photo_check_details?.bodyArea,
-        medicalCareItems:
-          updatedRoutine.medical_care_details?.medicalCareItems || [],
-        wellnessCheckItems: updatedRoutine.wellness_check_schedule || [],
-        frequency: updatedRoutine.frequency,
-        preferredDay: updatedRoutine.preferred_day,
-        times: updatedRoutine.times || [],
-        days: updatedRoutine.days || [],
-        notificationEnabled: updatedRoutine.notification_enabled,
-        timeSensitive: updatedRoutine.time_sensitive,
-        notes: updatedRoutine.notes,
-        createdAt: updatedRoutine.created_at,
-        updatedAt: updatedRoutine.updated_at,
-      });
+      const transformedRoutine = toAppRoutine(updatedRoutine);
 
       set((state) => ({
         routines: state.routines.map((r) =>
@@ -570,12 +498,8 @@ const useRoutinesStore = create((set, get) => ({
       // addReminderFromRoutine's id-based dedup runs against the not-yet-removed
       // state, early-returns on every still-present instance, and the new
       // lead-time is never scheduled — the edit-Early-reminder repro.
-      const remindersStore = useRemindersStore.getState();
-      await remindersStore.removeFutureRemindersByRoutine(id);
-
-      await remindersStore.addRemindersFromRoutine(
-        generateRemindersFromRoutine(transformedRoutine),
-      );
+      await useRemindersStore.getState().removeFutureRemindersByRoutine(id);
+      await armRoutineReminders(transformedRoutine);
 
       // Editing rebuilds the occurrences fresh, so a previously-Closed heads-up
       // for an affected (still-future) occurrence must reappear. Photo/wellness
@@ -725,26 +649,10 @@ const useRoutinesStore = create((set, get) => ({
         ),
       }));
 
-      // Update in database
+      // Update in database. updateRoutine already takes the routine's future reminders away and re-generates them
+      // from the saved row: none while paused, the full schedule (and the early heads-ups) once resumed. Doing it a
+      // second time here from the pre-save copy only raced that pass.
       await get().updateRoutine(id, { isActive: newIsActive });
-
-      const remindersStore = useRemindersStore.getState();
-
-      if (newIsActive) {
-        // Re-enable: regenerate reminders. Await the removal first for the same
-        // ordering reason as updateRoutine — otherwise the dedup runs against
-        // not-yet-removed instances and skips rescheduling (incl. lead-time).
-        // (The `${id}::early` acks were already cleared by the awaited
-        // updateRoutine call above, so the regenerated occurrences surface.)
-        await remindersStore.removeFutureRemindersByRoutine(id);
-        const updatedRoutine = { ...routine, isActive: true };
-        await remindersStore.addRemindersFromRoutine(
-          generateRemindersFromRoutine(updatedRoutine),
-        );
-      } else {
-        // Disable: disable future reminders
-        remindersStore.disableFutureRemindersByRoutine(id);
-      }
     } catch (error) {
       // Revert on error
       set((state) => ({

@@ -116,7 +116,7 @@ async function POST(request) {
         ${source || "manual"},
         ${sourceDevice || null}
       )
-      RETURNING *
+      RETURNING *, (SELECT species FROM pets WHERE pets.id = pet_id) AS pet_species
     `;
 
     const walkLog = result[0];
@@ -155,7 +155,7 @@ async function POST(request) {
       // Don't fail the whole request if timeline fails
     }
 
-    recordBusinessEvent("walk_logged");
+    recordBusinessEvent("walk_logged", "ok", "none", walkLog?.pet_species);
     return Response.json({ log: walkLog }, { status: 201 });
   } catch (error) {
     console.error("[health/walk-logs] Error creating log:", error);

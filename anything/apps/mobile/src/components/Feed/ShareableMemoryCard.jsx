@@ -13,7 +13,7 @@ const ShareableMemoryCard = forwardRef(function ShareableMemoryCard(
   { petName, headline, subtitle, emoji, photoUri, stat, statLabel, onReady, onError },
   ref,
 ) {
-  const name = petName || translate("leftoverUi.myPup", "My pup");
+  const name = petName || translate("leftoverUi.myPup", "My pet");
   // Photo slides are "ready" only once the hero image decodes; stat/emoji slides
   // (no photo) are ready as soon as they lay out.
   return (
