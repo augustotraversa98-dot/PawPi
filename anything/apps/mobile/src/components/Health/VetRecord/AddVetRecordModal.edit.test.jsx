@@ -59,3 +59,27 @@ test("an entry a vet added: the refusal says why", async () => {
     expect(Alert.alert).toHaveBeenCalledWith(expect.any(String), "A vet added this entry, so only they can correct it."),
   );
 });
+
+// Vaccines are corrected in place from Historia clínica too (the vaccine route's PATCH).
+test.each([
+  ["en", "Edit vaccine", "Vaccine", "Lot"],
+  ["es", "Editar vacuna", "Vacuna", "Lote"],
+])("(%s) a vaccine starts from the entry and saves with PATCH to the vaccine route", async (lang, title, name, lot) => {
+  mockLangRef.current = lang;
+  const vaccine = { id: 31, name: "Rabia", date_given: "2026-01-10", expires_on: "2027-01-10", lot: null, clinic_name: "Norte", notes: null };
+  const onSaved = jest.fn();
+  const s = render(
+    <AddVetRecordModal visible recordType="vaccine" record={vaccine} petId={7} onClose={() => {}} onSaved={onSaved} />,
+  );
+  expect(s.getByText(title)).toBeTruthy();
+  expect(s.getByPlaceholderText(name).props.value).toBe("Rabia");
+  fireEvent.changeText(s.getByPlaceholderText(lot), "L-42");
+  fireEvent.press(s.getByTestId("vet-record-save"));
+  await waitFor(() => expect(onSaved).toHaveBeenCalled());
+  const [url, init] = global.fetch.mock.calls[0];
+  expect(url).toBe("/api/pet-vaccinations");
+  expect(init.method).toBe("PATCH");
+  expect(JSON.parse(init.body)).toEqual({
+    id: 31, name: "Rabia", dateGiven: "2026-01-10", expiresOn: "2027-01-10", lot: "L-42", clinicName: "Norte", notes: null,
+  });
+});

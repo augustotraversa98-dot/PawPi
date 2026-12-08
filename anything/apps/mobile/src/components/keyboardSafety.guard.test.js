@@ -39,6 +39,7 @@ const SRC = path.resolve(__dirname, "..");
 const FIELD_ONLY = {
   "app/messages.jsx": "search bar pinned at the top of the conversation list; the keyboard never covers it",
   "app/follows.jsx": "search bar at the top of a list; the keyboard never covers it",
+  "components/Health/VetRecord/RecordChangesModal.jsx": "search bar pinned above the change-history list; the keyboard never covers it",
   "app/search.jsx": "search field at the top of the search overlay; results list sits below it",
   "components/BreedPicker.jsx": "searchable breed list; hosted in onboarding / profile-edit / AddDogModal (all KeyboardAwareScrollView or KeyboardSafeSheet)",
   "components/Pets/RedeemInviteCard.jsx": "invite-code field hosted in pet-sharing (KeyboardAwareScrollView)",

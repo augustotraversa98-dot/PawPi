@@ -105,6 +105,7 @@ const RECORD_DELETE = {
   condition: { path: "conditions", queryKey: "vet-record-conditions" },
   surgery: { path: "surgeries", queryKey: "vet-record-surgeries" },
   lab: { path: "lab-results", queryKey: "vet-record-lab-results" },
+  vaccine: { url: "/api/pet-vaccinations", queryKey: "pet-vaccinations" },
 };
 
 export default function HealthVetRecord() {
@@ -529,7 +530,7 @@ export default function HealthVetRecord() {
             onPress: async () => {
               try {
                 const res = await fetch(
-                  `/api/vet-record/${cfg.path}?id=${encodeURIComponent(id)}`,
+                  `${cfg.url || `/api/vet-record/${cfg.path}`}?id=${encodeURIComponent(id)}`,
                   { method: "DELETE" },
                 );
                 if (!res.ok) throw new Error("Failed");
@@ -944,15 +945,18 @@ export default function HealthVetRecord() {
               vaccinations.map((vaccine) => (
                 <View
                   key={vaccine.id}
+                  testID={`vaccine-${vaccine.id}`}
                   style={{
                     backgroundColor: MATERIALS.surface,
                     borderRadius: 16,
                     padding: 16,
+                    paddingRight: actionsWidth(vaccine),
                     marginBottom: 12,
                     borderWidth: 1.5,
                     borderColor: MATERIALS.hairline,
                   }}
                 >
+                  {renderRecordActions("vaccine", vaccine, vaccine.name)}
                   <Text
                     style={{
                       fontSize: 15,
@@ -3305,6 +3309,7 @@ export default function HealthVetRecord() {
         }}
         onSaved={() =>
           invalidateRecordKeys([
+            "pet-vaccinations",
             "vet-record-allergies",
             "vet-record-conditions",
             "vet-record-surgeries",
@@ -3331,6 +3336,19 @@ export default function HealthVetRecord() {
           onClose={() => setShowChanges(false)}
           petId={currentPet?.id}
           petName={currentPet?.name}
+          // A reverted edit changes the entry itself: re-read every list it can be on.
+          onReverted={() =>
+            invalidateRecordKeys([
+              "pet-vaccinations",
+              "pet-medications",
+              "pet-medical-profile",
+              "vet-record-notes",
+              "vet-record-allergies",
+              "vet-record-conditions",
+              "vet-record-surgeries",
+              "vet-record-lab-results",
+            ])
+          }
         />
       )}
     </RefreshableScrollView>
