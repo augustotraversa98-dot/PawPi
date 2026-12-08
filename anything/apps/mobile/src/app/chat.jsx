@@ -79,6 +79,7 @@ export default function ChatScreen() {
   const resolvingThread = !threadId && !resolveFailed && !noConversation;
   const otherName = params.otherName || t("common.petParent");
   const otherAvatar = params.otherAvatar;
+  const otherPetId = Array.isArray(params.otherPetId) ? params.otherPetId[0] : params.otherPetId;
 
   const [text, setText] = useState("");
   const scrollViewRef = useRef(null);
@@ -175,12 +176,27 @@ export default function ChatScreen() {
             <User size={20} color={COLORS.coral} />
           </View>
         )}
-        <Text
-          style={[TYPE.headline, { fontWeight: "800", color: COLORS.warmBrown, flex: 1 }]}
-          numberOfLines={1}
-        >
-          {otherName}
-        </Text>
+        {/* Tapping the person opens their profile: their (main) pet's page, a person's public face in PawPi. */}
+        {otherPetId ? (
+          <PressableScale
+            testID="chat-open-profile"
+            onPress={() => router.push({ pathname: "/pet-profile", params: { petId: String(otherPetId) } })}
+            accessibilityRole="link"
+            accessibilityLabel={t("messagesScreen.openProfile", { name: otherName })}
+            style={{ flex: 1 }}
+          >
+            <Text style={[TYPE.headline, { fontWeight: "800", color: COLORS.warmBrown }]} numberOfLines={1}>
+              {otherName}
+            </Text>
+          </PressableScale>
+        ) : (
+          <Text
+            style={[TYPE.headline, { fontWeight: "800", color: COLORS.warmBrown, flex: 1 }]}
+            numberOfLines={1}
+          >
+            {otherName}
+          </Text>
+        )}
         {/* Block the other participant (T4). Blocking stops messages both ways (T3). */}
         <ModerationMenu
           authorUserId={otherUserId ? Number(otherUserId) : null}

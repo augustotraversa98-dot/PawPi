@@ -54,6 +54,7 @@ export default function ProviderMessagesScreen() {
       params: {
         threadId: String(thread.id),
         providerName: thread.provider_name || t("servicesUi.shared.provider"),
+        providerSlug: thread.provider_slug || "",
         ownerUserId: String(thread.owner_user_id),
       },
     });

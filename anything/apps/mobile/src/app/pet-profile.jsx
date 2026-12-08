@@ -146,9 +146,10 @@ export default function PetProfileScreen({ embedded = false }) {
         otherUserId: String(owner.id),
         otherName: ownerDisplayName(owner.full_name, t),
         otherAvatar: owner.avatar_url || "",
+        otherPetId: pet?.id != null ? String(pet.id) : "",
       },
     });
-  }, [owner, router, t]);
+  }, [owner, pet?.id, router, t]);
 
   // ── Post detail / bark modals (mirror the feed) ──
   const [detailPost, setDetailPost] = useState(null);

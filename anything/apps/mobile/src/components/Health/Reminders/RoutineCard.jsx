@@ -16,6 +16,7 @@ import {
 } from "@/data/routinesData";
 import { addWalksToCalendar } from "@/utils/calendarIntegration";
 import { normalizeRoutineShape } from "@/utils/routineShape";
+import { useVetContact } from "@/components/Health/CarePlans/useVetContact";
 
 const C = {
   card: "#FFFBF7",
@@ -27,6 +28,35 @@ const C = {
   sage: COLORS.sage,
   sand: "#F5EDE4",
 };
+
+// "Prescribed by Vet X" on a routine a vet's treatment created: tapping it offers Chat or View profile.
+function PrescribedByLink({ routine }) {
+  const { t } = useTranslation();
+  const contactVet = useVetContact();
+  return (
+    <TouchableOpacity
+      testID="routine-prescribed-by"
+      accessibilityRole="button"
+      accessibilityLabel={t("carePlans.contactVetA11y", { vet: routine.prescribedBy })}
+      hitSlop={{ top: 6, bottom: 6, left: 4, right: 4 }}
+      onPress={() =>
+        contactVet({
+          providerId: routine.prescribedByProviderId ?? undefined,
+          providerName: routine.prescribedBy,
+          medicine: routine.medicationName,
+          petName: routine.petName,
+          petId: routine.petId,
+          carePlanId: routine.carePlanId,
+        })
+      }
+      style={{ alignSelf: "flex-start", marginBottom: 4 }}
+    >
+      <Text style={{ fontSize: 13, fontWeight: "700", color: C.coral, textDecorationLine: "underline" }}>
+        {t("carePlans.prescribedByVet", { vet: routine.prescribedBy })}
+      </Text>
+    </TouchableOpacity>
+  );
+}
 
 // `readOnly`: the person may SEE this routine but not change it (a caregiver on a shared dog) — no pause switch, no edit, no delete.
 export default function RoutineCard({ routine: rawRoutine, onEdit, onToggle, onDelete, readOnly = false }) {
@@ -297,6 +327,10 @@ export default function RoutineCard({ routine: rawRoutine, onEdit, onToggle, onD
           >
             {displayLabel}
           </Text>
+          {/* A vet's treatment says who prescribed it; tapping the vet offers Chat or View profile. */}
+          {routine.type === ROUTINE_TYPES.MEDICATION && routine.carePlanId != null && !!routine.prescribedBy && (
+            <PrescribedByLink routine={routine} />
+          )}
           {/* Show body areas for Photo Check */}
           {photoCheckAreas && (
             <Text

@@ -4782,6 +4782,7 @@
     "noteUnusual": "Se notó un comportamiento inusual"
   },
   "messagesScreen": {
+    "openProfile": "Abrir el perfil de {{name}}",
     "all": "Todos",
     "people": "Personas",
     "businesses": "Negocios",
@@ -7244,6 +7245,19 @@
     },
     "offTitle": "Los recordatorios están apagados en este teléfono",
     "offBody": "El tratamiento no va a sonar hasta que actives las notificaciones: {{items}}.",
-    "turnOn": "Activar"
+    "turnOn": "Activar",
+    "badge": "De tu veterinaria",
+    "sentByAt": "Lo mandó {{name}} · {{vet}}",
+    "from": "De {{vet}}",
+    "askVet": "Hacer una consulta",
+    "contactVetA11y": "Contactar a {{vet}}",
+    "contactVetBody": "Chateá con la veterinaria o mirá su perfil.",
+    "chat": "Chatear",
+    "viewProfile": "Ver perfil",
+    "vetUnavailable": "Ahora no se puede contactar a esta veterinaria desde PawPi.",
+    "chatDraft": "¡Hola! Tengo una duda sobre el tratamiento de {{name}} ({{medicine}}): ",
+    "theTreatment": "el tratamiento",
+    "prescribedByVet": "Recetado por {{vet}}",
+    "prescribedLocked": "Lo indicó la veterinaria con este tratamiento, así que no se puede cambiar."
   }
 }

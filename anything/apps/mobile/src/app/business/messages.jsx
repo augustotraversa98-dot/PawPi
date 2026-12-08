@@ -54,6 +54,8 @@ export default function BusinessMessages() {
         // own profile id so provider-chat right-aligns their replies. ownerUserId is the customer.
         meUserId: myProfileId != null ? String(myProfileId) : "",
         ownerUserId: thread.owner_user_id != null ? String(thread.owner_user_id) : "",
+        // Tapping the customer's name opens their pet's profile.
+        ownerPetId: thread.owner_pet_id != null ? String(thread.owner_pet_id) : "",
       },
     });
   };

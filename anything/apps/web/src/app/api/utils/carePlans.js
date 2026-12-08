@@ -63,6 +63,8 @@ export function presentPlan(row) {
     petName: row.pet_name ?? null,
     providerId: row.provider_id,
     providerName: row.provider_name ?? null,
+    // The business's public page (published only), for "View profile" from the treatment and its routine.
+    providerSlug: row.provider_slug ?? null,
     sentByName: row.sent_by_name ?? null,
     kind: row.kind,
     title: row.title,
@@ -88,8 +90,30 @@ export function presentPlan(row) {
   };
 }
 
+const VET_LOCKED = ["carePlanId", "prescribedBy", "prescribedByProviderId"];
+
+/** An edit of a routine a vet's treatment created keeps the vet's fields as stored. Used by PUT /api/routines. */
+export function keepVetPrescriber(incoming, stored) {
+  if (!incoming || typeof incoming !== "object") return incoming;
+  let prev = stored;
+  if (typeof prev === "string") {
+    try {
+      prev = JSON.parse(prev);
+    } catch {
+      prev = null;
+    }
+  }
+  if (!prev || typeof prev !== "object" || prev.carePlanId == null) return incoming;
+  const out = { ...incoming };
+  for (const key of VET_LOCKED) {
+    if (prev[key] !== undefined) out[key] = prev[key];
+  }
+  return out;
+}
+
 export const PLAN_SELECT = (where) => sql`
-  SELECT c.*, pr.name AS provider_name, pt.name AS pet_name,
+  SELECT c.*, pr.name AS provider_name, CASE WHEN pr.status = 'published' THEN pr.slug END AS provider_slug,
+    pt.name AS pet_name,
     NULLIF(BTRIM(sb.full_name), '') AS sent_by_name,
     NULLIF(BTRIM(rb.full_name), '') AS responded_by_name
   FROM vet_care_plans c

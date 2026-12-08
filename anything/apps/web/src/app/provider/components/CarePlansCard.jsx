@@ -4,7 +4,7 @@ import { toast } from "sonner";
 import { COLORS } from "../lib/colors";
 import carePlansCopy from "../i18n/carePlans";
 import { useProviderCopy } from "../i18n/lib/useProviderCopy";
-import { fill, formatDate, plural } from "../i18n/lib/format";
+import { PANEL_TIME_ZONE, fill, formatDate, formatDateTime, plural } from "../i18n/lib/format";
 import { useCarePlans, useSendCarePlan, useWithdrawCarePlan } from "../hooks/useCarePlans";
 
 // A pet's clinical record: send the owner a treatment schedule (e.g. "Amoxicillin, every 12 h, 7 days"). The owner
@@ -184,6 +184,16 @@ export default function CarePlansCard({ providerId, petId }) {
                   <span className="text-xs font-bold" style={{ color: STATUS_COLORS[p.status] }}>
                     {t.status[p.status] ?? p.status}
                   </span>
+                  {(p.status === "accepted" || p.status === "declined") && p.respondedAt && (
+                    <p className="text-xs text-[#7A6254]" data-testid={`care-plan-answered-${p.id}`}>
+                      {p.respondedByName
+                        ? fill(t.answeredBy, {
+                            name: p.respondedByName,
+                            when: formatDateTime(p.respondedAt, lang, { timeZone: PANEL_TIME_ZONE }),
+                          })
+                        : formatDateTime(p.respondedAt, lang, { timeZone: PANEL_TIME_ZONE })}
+                    </p>
+                  )}
                   {p.status === "declined" && p.declineReason && (
                     <p className="text-xs text-[#7A6254]">{t.declineReason[p.declineReason]}</p>
                   )}

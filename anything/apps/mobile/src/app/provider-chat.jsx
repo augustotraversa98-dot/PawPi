@@ -39,6 +39,8 @@ import { useMyProfileId } from "@/hooks/useUserProfile";
 //     user_profiles id) + `title` (the customer's name) — their messages are "mine"; the
 //     owner's are the other party.
 // `mineId` prefers meUserId; falls back to ownerUserId so the owner surface is unchanged.
+const one = (v) => (Array.isArray(v) ? v[0] : v);
+
 function formatTime(ts) {
   if (!ts) return "";
   return formatChatStamp(ts); // older messages carry their day too
@@ -62,6 +64,9 @@ export default function ProviderChatScreen() {
   // own profile id, and the counterparty (customer) name for the header.
   const meUserId = Array.isArray(params.meUserId) ? params.meUserId[0] : params.meUserId;
   const title = Array.isArray(params.title) ? params.title[0] : params.title;
+  // Who the header name opens: the business's public page (owner side) or the customer's pet (business side).
+  const providerSlug = one(params.providerSlug);
+  const ownerPetId = one(params.ownerPetId);
   // Business side = the link carries a meUserId param at all (even an empty one, when the staff
   // member's profile id had not loaded yet at tap time). Then "me" is the staff member: use the
   // passed id, else look it up here, so their replies are never drawn as the customer's.
@@ -79,7 +84,8 @@ export default function ProviderChatScreen() {
   const { mutate: send, isPending } = useSendMessage(threadId);
   const { mutate: markRead } = useMarkThreadRead();
   const [upload, { loading: uploading }] = useUpload();
-  const [draft, setDraft] = useState("");
+  // A screen can open the chat with a first line already written (a vet's treatment: "Hi! I have a question about…").
+  const [draft, setDraft] = useState(() => one(params.draft) || "");
   const scrollRef = useRef(null);
 
   // Mark read on open and whenever new messages arrive while open.
@@ -156,9 +162,31 @@ export default function ProviderChatScreen() {
         >
           <ArrowLeft size={22} color={COLORS.warmBrown} />
         </PressableScale>
-        <Text style={[TYPE.headline, { flexShrink: 1, color: COLORS.warmBrown }]}>
-          {title || providerName || t("servicesUi.shared.provider")}
-        </Text>
+        {(() => {
+          const name = title || providerName || t("servicesUi.shared.provider");
+          const target = isBusinessSide
+            ? ownerPetId
+              ? { pathname: "/pet-profile", params: { petId: String(ownerPetId) } }
+              : null
+            : providerSlug
+              ? { pathname: "/service/provider", params: { slug: String(providerSlug) } }
+              : null;
+          const label = <Text style={[TYPE.headline, { flexShrink: 1, color: COLORS.warmBrown }]}>{name}</Text>;
+          // Tapping who you are talking to opens their profile (nothing to open: plain text, never a dead tap).
+          return target ? (
+            <PressableScale
+              testID="provider-chat-open-profile"
+              onPress={() => router.push(target)}
+              accessibilityRole="link"
+              accessibilityLabel={t("messagesScreen.openProfile", { name })}
+              style={{ flexShrink: 1 }}
+            >
+              {label}
+            </PressableScale>
+          ) : (
+            label
+          );
+        })()}
       </GlassSurface>
 
       {isLoading ? (

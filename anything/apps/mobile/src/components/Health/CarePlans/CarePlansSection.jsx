@@ -5,6 +5,7 @@
 //   • Accepting checks the phone's notifications first: off → the pop-up to turn them on; still off → it is accepted
 //     anyway and a warning card stays here (with "Turn on") while the treatment runs.
 //   • The accepted treatment is an ordinary medication routine: paused, edited or deleted from Reminders.
+//   • The vet's name is tappable: Chat (with a first line already written) or View profile (useVetContact).
 
 import React, { useCallback, useEffect, useState } from "react";
 import { Alert, AppState, Pressable, Text, View } from "react-native";
@@ -19,6 +20,7 @@ import { CARE_PLANS_KEY, answerCarePlan, useCarePlans } from "@/hooks/useCarePla
 import useRoutinesStore from "@/store/routinesStore";
 import { getLocalPostDateString } from "@/utils/dateUtils";
 import { getNotificationPermissionGranted, requestNotificationPermissions } from "@/utils/notifications";
+import { useVetContact } from "./useVetContact";
 
 const REFUSALS = ["expired", "access_ended", "not_waiting"];
 
@@ -30,7 +32,7 @@ export function scheduleLine(t, plan) {
     : t("carePlans.scheduleOngoing", { times });
 }
 
-function Button({ label, onPress, primary, disabled, testID }) {
+function Button({ label, onPress, primary, block, disabled, testID }) {
   return (
     <Pressable
       accessibilityRole="button"
@@ -39,6 +41,10 @@ function Button({ label, onPress, primary, disabled, testID }) {
       onPress={onPress}
       testID={testID}
       style={{
+        flex: block ? 1 : undefined,
+        alignItems: "center",
+        minHeight: 44,
+        justifyContent: "center",
         paddingVertical: 10,
         paddingHorizontal: 14,
         borderRadius: RADIUS.control,
@@ -48,7 +54,11 @@ function Button({ label, onPress, primary, disabled, testID }) {
         opacity: disabled ? 0.6 : 1,
       }}
     >
-      <Text style={[TYPE.callout, { fontWeight: "700", color: primary ? COLORS.cream : COLORS.warmBrown }]}>
+      <Text
+        numberOfLines={1}
+        adjustsFontSizeToFit
+        style={[TYPE.callout, { fontWeight: "700", color: primary ? COLORS.cream : COLORS.warmBrown }]}
+      >
         {label}
       </Text>
     </Pressable>
@@ -64,6 +74,7 @@ export function CarePlansSection({ currentPetId }) {
   const [busyId, setBusyId] = useState(null);
   const [changing, setChanging] = useState({}); // planId → first time chosen with "Change times"
   const [granted, setGranted] = useState(null);
+  const contactVet = useVetContact();
 
   const checkPermission = useCallback(async () => {
     setGranted(await getNotificationPermissionGranted());
@@ -165,65 +176,129 @@ export function CarePlansSection({ currentPetId }) {
       {waiting.map((plan) => {
         const busy = busyId === plan.id;
         const isChanging = Object.prototype.hasOwnProperty.call(changing, plan.id);
+        const vetName = plan.providerName || t("carePlans.yourVet");
+        const petName = plan.petName || t("carePlans.yourDog");
         return (
-          <Card key={plan.id} testID={`care-plan-${plan.id}`}>
-            <View style={{ flexDirection: "row", gap: SPACING.sm, alignItems: "center", marginBottom: SPACING.xs }}>
-              <Pill size={18} color={COLORS.coral} />
-              <Text style={[TYPE.headline, { color: COLORS.warmBrown, flex: 1 }]}>
-                {t("carePlans.sentTitle", {
-                  vet: plan.providerName || t("carePlans.yourVet"),
-                  name: plan.petName || t("carePlans.yourDog"),
-                })}
-              </Text>
-            </View>
-            <Text style={[TYPE.body, { color: COLORS.warmBrown, fontWeight: "700" }]}>
-              {plan.dose ? `${plan.title} · ${plan.dose}` : plan.title}
-            </Text>
-            <Text style={[TYPE.callout, { color: COLORS.warmBrown }]}>{scheduleLine(t, plan)}</Text>
-            {!!plan.instructions && (
-              <Text style={[TYPE.callout, { color: COLORS.mutedBrown, marginTop: SPACING.xs }]}>{plan.instructions}</Text>
-            )}
-            {!!plan.sentByName && (
-              <Text style={[TYPE.footnote, { color: COLORS.mutedBrown, marginTop: SPACING.xs }]}>
-                {t("carePlans.sentBy", { name: plan.sentByName })}
-              </Text>
-            )}
-            {isChanging && (
-              <View style={{ marginTop: SPACING.md }}>
-                <Text style={[TYPE.footnote, { color: COLORS.mutedBrown, marginBottom: SPACING.xs }]}>
-                  {t("carePlans.firstDoseAt")}
-                </Text>
-                <TimeField
-                  value={changing[plan.id] || plan.times?.[0] || "08:00"}
-                  onChange={(v) => setChanging((c) => ({ ...c, [plan.id]: v }))}
-                />
+          // Stands out like a due reminder: coral edge, a tinted header band, the vet's ask on top, then the details in
+          // their own block and a full-width Accept (the cramped one-row card read like any other note).
+          <Card
+            key={plan.id}
+            testID={`care-plan-${plan.id}`}
+            borderColor={COLORS.coral + "80"}
+            style={{ borderWidth: 1.5, overflow: "hidden" }}
+          >
+            <View
+              style={{
+                backgroundColor: COLORS.coral + "14",
+                paddingHorizontal: SPACING.lg,
+                paddingTop: SPACING.md,
+                paddingBottom: SPACING.md,
+                flexDirection: "row",
+                gap: SPACING.md,
+                alignItems: "center",
+              }}
+            >
+              <View
+                style={{
+                  width: 40,
+                  height: 40,
+                  borderRadius: 20,
+                  backgroundColor: COLORS.coral,
+                  alignItems: "center",
+                  justifyContent: "center",
+                }}
+              >
+                <Pill size={20} color={COLORS.cream} />
               </View>
-            )}
-            <Text style={[TYPE.footnote, { color: COLORS.mutedBrown, marginTop: SPACING.md }]}>
-              {t("carePlans.nothingUntilAccept")}
-            </Text>
-            <View style={{ flexDirection: "row", flexWrap: "wrap", gap: SPACING.sm, marginTop: SPACING.md }}>
+              <View style={{ flex: 1 }}>
+                <Text
+                  style={[
+                    TYPE.caption,
+                    { color: COLORS.coral, fontWeight: "800", textTransform: "uppercase", letterSpacing: 0.6 },
+                  ]}
+                >
+                  {t("carePlans.badge")}
+                </Text>
+                <Text style={[TYPE.headline, { color: COLORS.warmBrown }]}>
+                  {t("carePlans.sentTitle", { vet: vetName, name: petName })}
+                </Text>
+              </View>
+            </View>
+
+            <View style={{ padding: SPACING.lg, gap: SPACING.md }}>
+              <View style={{ backgroundColor: COLORS.sand, borderRadius: RADIUS.control, padding: SPACING.md, gap: 4 }}>
+                <Text style={[TYPE.body, { color: COLORS.warmBrown, fontWeight: "700" }]}>
+                  {plan.dose ? `${plan.title} · ${plan.dose}` : plan.title}
+                </Text>
+                <Text style={[TYPE.callout, { color: COLORS.warmBrown }]}>{scheduleLine(t, plan)}</Text>
+                {!!plan.instructions && (
+                  <Text style={[TYPE.callout, { color: COLORS.mutedBrown }]}>{plan.instructions}</Text>
+                )}
+              </View>
+
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={t("carePlans.contactVetA11y", { vet: vetName })}
+                testID={`care-plan-vet-${plan.id}`}
+                onPress={() =>
+                  contactVet({
+                    providerId: plan.providerId,
+                    providerSlug: plan.providerSlug,
+                    providerName: plan.providerName,
+                    medicine: plan.title,
+                    petName: plan.petName,
+                  })
+                }
+                hitSlop={6}
+              >
+                <Text style={[TYPE.footnote, { color: COLORS.mutedBrown }]}>
+                  {plan.sentByName
+                    ? t("carePlans.sentByAt", { name: plan.sentByName, vet: vetName })
+                    : t("carePlans.from", { vet: vetName })}{" "}
+                  <Text style={{ color: COLORS.coral, fontWeight: "700" }}>{t("carePlans.askVet")}</Text>
+                </Text>
+              </Pressable>
+
+              {isChanging && (
+                <View>
+                  <Text style={[TYPE.footnote, { color: COLORS.mutedBrown, marginBottom: SPACING.xs }]}>
+                    {t("carePlans.firstDoseAt")}
+                  </Text>
+                  <TimeField
+                    value={changing[plan.id] || plan.times?.[0] || "08:00"}
+                    onChange={(v) => setChanging((c) => ({ ...c, [plan.id]: v }))}
+                  />
+                </View>
+              )}
+
+              <Text style={[TYPE.footnote, { color: COLORS.mutedBrown }]}>{t("carePlans.nothingUntilAccept")}</Text>
+
               <Button
                 primary
+                block
                 disabled={busy}
                 label={t("carePlans.accept")}
                 onPress={() => accept(plan)}
                 testID={`care-plan-accept-${plan.id}`}
               />
-              {!isChanging && (
+              <View style={{ flexDirection: "row", gap: SPACING.sm }}>
+                {!isChanging && (
+                  <Button
+                    block
+                    disabled={busy}
+                    label={t("carePlans.changeTimes")}
+                    onPress={() => setChanging((c) => ({ ...c, [plan.id]: plan.times?.[0] || "08:00" }))}
+                    testID={`care-plan-change-${plan.id}`}
+                  />
+                )}
                 <Button
+                  block
                   disabled={busy}
-                  label={t("carePlans.changeTimes")}
-                  onPress={() => setChanging((c) => ({ ...c, [plan.id]: plan.times?.[0] || "08:00" }))}
-                  testID={`care-plan-change-${plan.id}`}
+                  label={t("carePlans.decline")}
+                  onPress={() => decline(plan)}
+                  testID={`care-plan-decline-${plan.id}`}
                 />
-              )}
-              <Button
-                disabled={busy}
-                label={t("carePlans.decline")}
-                onPress={() => decline(plan)}
-                testID={`care-plan-decline-${plan.id}`}
-              />
+              </View>
             </View>
           </Card>
         );
