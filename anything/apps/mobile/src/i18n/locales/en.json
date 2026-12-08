@@ -1236,7 +1236,8 @@
     "lockedPromptTitle": "Post your daily moment to see this",
     "lockedPromptBody": "Share today's moment of your own and this one unlocks, along with the rest.",
     "lockedPromptCta": "Post today's moment",
-    "lockedPromptDismiss": "Not now"
+    "lockedPromptDismiss": "Not now",
+    "ownerNoPets": "No pets yet · tap to message"
   },
   "messages": {
     "title": "Messages",

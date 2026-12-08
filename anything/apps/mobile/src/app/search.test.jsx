@@ -272,7 +272,7 @@ test("owner results never show an (e-mail-derived) username — real name or neu
   expect(queryByText(/qa-core/)).toBeNull();
 });
 
-test("tapping a pet-parent result opens a 1:1 chat with them (the row used to do nothing)", async () => {
+test("a pet-parent with no pet yet opens a 1:1 chat with them (never a dead tap)", async () => {
   mockSearch = {
     data: { pets: [], owners: [{ id: 5, full_name: "Jane Doe", avatar_url: "https://x/a.jpg" }], providers: [] },
     isLoading: false,
