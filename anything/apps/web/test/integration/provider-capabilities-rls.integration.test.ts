@@ -247,7 +247,13 @@ describe('provider_capabilities catalog: FORCE-RLS + policied', () => {
       where schemaname = 'public' and tablename = 'provider_capabilities'
     `;
     const names = policies.map((p: any) => p.policyname);
-    for (const p of ['provider_capabilities_read', 'provider_capabilities_admin_all']) {
+    // 0179 split the FOR ALL admin policy per command (so SELECT never evaluates it).
+    for (const p of [
+      'provider_capabilities_read',
+      'provider_capabilities_admin_insert',
+      'provider_capabilities_admin_update',
+      'provider_capabilities_admin_delete',
+    ]) {
       expect(names).toContain(p);
     }
   });
