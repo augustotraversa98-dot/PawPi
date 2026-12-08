@@ -17,6 +17,7 @@ import {
 import { recordAppOpenHour } from "@/utils/notificationPreferences";
 import { AuthModal } from "@/utils/auth/useAuthModal";
 import { wireQueryConnectivity } from "@/utils/connectivity";
+import { startOfflineOutbox } from "@/utils/offlineOutbox";
 import { OfflineBanner } from "@/components/OfflineBanner";
 import { AccessLostNotice } from "@/components/Pets/AccessLostNotice";
 import { ErrorBoundary } from "@/components/ErrorBoundary";
@@ -35,6 +36,8 @@ forceLightAppearance();
 markBootStep("layout:module-evaluated");
 // Tell React-Query about offline + background BEFORE any query mounts (A-06 / A-16).
 wireQueryConnectivity();
+// Health saves made offline are kept on the phone and sent once it is back online (utils/offlineOutbox).
+startOfflineOutbox();
 
 export default function RootLayout() {
   const { initiate, isReady, isAuthenticated, auth } = useAuth();

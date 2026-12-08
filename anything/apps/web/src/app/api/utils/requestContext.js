@@ -27,6 +27,7 @@ import {
   getCachedProfileId,
   cacheProfileId,
 } from './requestIdentity';
+import { runWithReplayGuard } from './offlineReplay';
 
 /**
  * Run `fn` inside a SAVEPOINT on the active request transaction, so a query error
@@ -164,7 +165,8 @@ export function withRequestContext(handler, options = {}) {
             runWithTx(tx, () =>
               runWithIdentityScope(async () => {
                 await applyIdentity();
-                return handler(request, ctx);
+                // A save the app queued offline and is replaying runs at most once (utils/offlineReplay.js).
+                return runWithReplayGuard(request, () => handler(request, ctx));
               })
             ),
           { deferCommit }
@@ -175,7 +177,8 @@ export function withRequestContext(handler, options = {}) {
         runWithTx(tx, () =>
           runWithIdentityScope(async () => {
             await applyIdentity();
-            return handler(request, ctx);
+            // A save the app queued offline and is replaying runs at most once (utils/offlineReplay.js).
+            return runWithReplayGuard(request, () => handler(request, ctx));
           })
         )
       );
