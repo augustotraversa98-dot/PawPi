@@ -3,6 +3,7 @@
 //
 //   node scripts/db/migrate-plan.mjs select <file>...       print the migrations to apply (one per line, ordered) or exit 1
 //   node scripts/db/migrate-plan.mjs verify < psql.csv       exit 0 = every row PASS | 1 = some row is not PASS | 2 = no rows
+//                                                            (3 = the checker itself crashed). Only 1 may lead to an apply.
 //
 // Rules (covered by anything/apps/web/src/observability/db-migrate.test.js):
 //   * only supabase/migrations/NNNN_name.sql files count (TEMPLATE.sql, fixtures and anything else are ignored);
@@ -38,17 +39,57 @@ export function selectMigrations(files, { exists = (p) => fs.existsSync(p), read
 }
 
 /**
+ * RFC 4180 CSV (what psql --csv prints) -> array of records (arrays of cells). A quoted field may hold commas, line
+ * breaks and doubled quotes (""); psql quotes any value that has one, e.g. a policy expression in a verify `detail`.
+ * Blank lines are dropped.
+ */
+export function parseCsv(text) {
+  const records = [];
+  let record = [];
+  let cell = '';
+  let quoted = false;
+  const s = String(text);
+  const endRecord = () => {
+    record.push(cell);
+    if (record.length > 1 || record[0].trim() !== '') records.push(record);
+    record = [];
+    cell = '';
+  };
+  for (let i = 0; i < s.length; i++) {
+    const ch = s[i];
+    if (quoted) {
+      if (ch === '"') {
+        if (s[i + 1] === '"') {
+          cell += '"';
+          i++;
+        } else quoted = false;
+      } else cell += ch;
+    } else if (ch === '"') quoted = true;
+    else if (ch === ',') {
+      record.push(cell);
+      cell = '';
+    } else if (ch === '\n') endRecord();
+    else if (ch === '\r' && s[i + 1] === '\n') {
+      endRecord();
+      i++;
+    } else cell += ch;
+  }
+  if (cell !== '' || record.length) endRecord();
+  return records;
+}
+
+/**
  * psql --csv output of a verify script -> 0 all PASS | 1 some row not PASS | 2 no rows.
- * Every verify script ends `select ..., status from checks`: status is the LAST column, and a line whose last cell is
- * `status` is a header (psql prints one per result set). Reading the last cell keeps quoted commas in `detail` harmless.
+ * Every verify script ends `select ..., status from checks`: status is the LAST column, and a record whose last cell is
+ * `status` is a header (psql prints one per result set). Records are parsed as real CSV, so a quoted `detail` holding
+ * commas or line breaks stays one row (a multi-line `detail` once made run 48084117579 re-apply an already-live 0179).
  */
 export function evaluateVerify(csv) {
   let pass = 0;
   let fail = 0;
   let inChecks = false;
-  for (const line of String(csv).split(/\r?\n/)) {
-    if (!line.trim()) continue;
-    const last = line.slice(line.lastIndexOf(',') + 1).trim().replace(/^"|"$/g, '');
+  for (const record of parseCsv(csv)) {
+    const last = record[record.length - 1].trim();
     if (last.toLowerCase() === 'status') {
       inChecks = true;
       continue;
@@ -89,5 +130,11 @@ export async function main(argv = process.argv.slice(2)) {
 
 const isMain = process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url);
 if (isMain) {
-  main().then((code) => process.exit(code));
+  main().then(
+    (code) => process.exit(code),
+    (err) => {
+      console.error(err);
+      process.exit(3); // never 1: the workflow reads 1 as "not applied yet"
+    },
+  );
 }
