@@ -1,0 +1,60 @@
+name: Health digest (sealed)
+
+# Read-only production digest for agent sessions that hold no Grafana token (the scheduled health sweep and nightly run).
+# The caller (scripts/observability/fetch-digest.mjs) makes a one-time RSA key pair and dispatches this workflow with the PUBLIC
+# key only. This run reads Grafana with GRAFANA_READ_TOKEN (GET-only digest script) and prints the digest ONLY sealed to that key
+# (scripts/observability/digest-seal.mjs). The repo is public: the log, the summary and the run never contain the digest in
+# clear, and no artifact is uploaded. Dispatching needs write access to the repo. Plan: docs/ops/self-improving-loop.md section 4.
+
+run-name: Health digest ${{ inputs.request_id }}
+
+on:
+  workflow_dispatch:
+    inputs:
+      pubkey:
+        description: 'Base64 PEM RSA public key (>= 2048 bits) to seal the digest to'
+        required: true
+      hours:
+        description: 'Window in hours (1..168)'
+        required: false
+        default: '6'
+      request_id:
+        description: 'Caller request id (hex), used to find this run'
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  digest:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Digest, sealed to the caller's key
+        env:
+          GRAFANA_URL: ${{ secrets.GRAFANA_URL }}
+          GRAFANA_READ_TOKEN: ${{ secrets.GRAFANA_READ_TOKEN }}
+          PUBKEY: ${{ inputs.pubkey }}
+          HOURS: ${{ inputs.hours }}
+          REQUEST_ID: ${{ inputs.request_id }}
+        run: |
+          set -uo pipefail
+          [[ "$REQUEST_ID" =~ ^[0-9a-f]{8,32}$ ]] || { echo "::error::bad request_id"; exit 1; }
+          [[ "$HOURS" =~ ^[0-9]{1,3}$ ]] || { echo "::error::bad hours"; exit 1; }
+          umask 077
+          node scripts/observability/health-digest.mjs --hours "$HOURS" --out "$RUNNER_TEMP/digest.md" > /dev/null
+          rc=$?
+          [ -s "$RUNNER_TEMP/digest.md" ] || echo "Live metrics unavailable (digest exit $rc)." > "$RUNNER_TEMP/digest.md"
+          # seal or nothing: digest-seal.mjs refuses (exit 1) on a missing/weak key and never prints the digest in clear
+          node scripts/observability/digest-seal.mjs seal --pubkey-b64 "$PUBKEY" < "$RUNNER_TEMP/digest.md"
+          sealed=$?
+          rm -f "$RUNNER_TEMP/digest.md"
+          exit $sealed
