@@ -76,7 +76,7 @@ function RoutineMedRow({ item, petId, dismissals, onOpen }) {
         opacity: item.active ? 1 : 0.75,
       }}
     >
-      <Text style={{ fontSize: 22 }}>{TYPE_ICON[item.type] || TYPE_ICON.other}</Text>
+      <Text style={{ fontSize: 22 }} numberOfLines={1}>{TYPE_ICON[item.type] || TYPE_ICON.other}</Text>
       <View style={{ flex: 1 }}>
         <Text style={{ fontSize: 15, fontWeight: "800", color: C.warmBrown }}>
           {item.name}
