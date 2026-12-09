@@ -84,6 +84,7 @@
     "blockUser": "Block user",
     "reasonPrompt": "Why are you reporting this?",
     "reasonA11y": "Report reason {{reason}}",
+    "reasonNotAPet": "This isn't a pet",
     "reasonSpam": "Spam or scam",
     "reasonHarassment": "Harassment or bullying",
     "reasonHate": "Hate speech",

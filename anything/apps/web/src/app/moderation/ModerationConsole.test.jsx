@@ -133,7 +133,7 @@ describe("ModerationConsole — triage card render", () => {
     // reported author + reporter handles
     expect(c0).toHaveTextContent(/reported author:\s*@baddog/i);
     expect(c0).toHaveTextContent(/reported by:\s*@reporter_a/i);
-    expect(c0).toHaveTextContent(/reason:\s*spam/i);
+    expect(c0).toHaveTextContent(/reason:\s*spam or scam/i);
     // server-provided distinct-reporter count (pile-on) is shown
     expect(within(c0).getByText(/2 reporters on this target/i)).toBeInTheDocument();
     // an exact absolute timestamp for when the content was posted (16 Aug 2026)

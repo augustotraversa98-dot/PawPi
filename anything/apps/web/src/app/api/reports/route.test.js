@@ -82,6 +82,15 @@ describe("POST /api/reports", () => {
     expect(res.status).toBe(201);
   });
 
+  it("accepts not_a_pet (\"This isn't a pet\") on a feed post → 201 (0185)", async () => {
+    auth.mockResolvedValue(SESSION);
+    sql.mockResolvedValueOnce([]); // no existing open report
+    sql.mockResolvedValueOnce([{ id: 3, reporter_user_id: 7, target_type: "post", target_id: 5, reason: "not_a_pet" }]);
+    const res = await POST(post({ target_type: "post", target_id: 5, reason: "not_a_pet" }));
+    expect(res.status).toBe(201);
+    expect((await res.json()).report).toMatchObject({ reason: "not_a_pet" });
+  });
+
   it("provider_post is an accepted target_type → 201 (Guideline 1.2 storefront posts)", async () => {
     auth.mockResolvedValue(SESSION);
     sql.mockResolvedValueOnce([]); // no existing open report
