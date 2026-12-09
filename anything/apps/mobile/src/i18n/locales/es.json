@@ -116,6 +116,8 @@
     "invalidEmail": "Ingresá un email válido (p. ej., nombre@ejemplo.com).",
     "wholeNumberPositive": "Ingresá un número entero de 1 o más, sin comas ni puntos.",
     "offlineBanner": "Sin conexión a internet — mostrando datos guardados",
+    "offlineBannerPending_one": "Sin conexión — {{count}} registro guardado en el teléfono se sincronizará al volver la conexión",
+    "offlineBannerPending_other": "Sin conexión — {{count}} registros guardados en el teléfono se sincronizarán al volver la conexión",
     "petParent": "Dueño/a",
     "save": "Guardar",
     "cancel": "Cancelar",

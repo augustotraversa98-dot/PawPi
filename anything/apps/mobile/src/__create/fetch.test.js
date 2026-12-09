@@ -485,3 +485,47 @@ describe('in-memory session cache', () => {
     expect(expoFetch.mock.calls[1][1].headers.get('authorization')).toBe('Bearer test-jwt');
   });
 });
+
+describe('offline outbox (TestFlight 2026-12-08 item 2.5)', () => {
+  const { onlineManager } = require('@tanstack/react-query');
+  const outbox = require('@/utils/offlineOutbox');
+
+  beforeEach(() => {
+    outbox.__resetOutboxForTests();
+    setCachedAuth({ jwt: 'test-jwt', user: { id: 'u1' } });
+  });
+  afterEach(() => onlineManager.setOnline(true));
+
+  test('an online health save goes out once, carrying a replay key', async () => {
+    const res = await fetchToWeb('/api/health/food-logs', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: '{"petId":1}',
+    });
+    expect(res).toBeDefined();
+    expect(expoFetch).toHaveBeenCalledTimes(1);
+    const [, init] = expoFetch.mock.calls[0];
+    expect(init.headers.get('x-pawpi-replay-key')).toMatch(/^[0-9a-f-]{36}$/);
+    expect(init.headers.get('content-type')).toBe('application/json');
+  });
+
+  test('an offline health save is kept and answered 202 instead of failing', async () => {
+    onlineManager.setOnline(false);
+    const res = await fetchToWeb('/api/health/medical-care-logs', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: '{"petId":1,"status":"given"}',
+    });
+    expect(expoFetch).not.toHaveBeenCalled();
+    expect(res.status).toBe(202);
+    expect(outbox.pendingCount()).toBe(1);
+  });
+
+  test('a save outside the allow-list still fails offline as before', async () => {
+    onlineManager.setOnline(false);
+    expoFetch.mockRejectedValueOnce(new TypeError('Network request failed'));
+    await expect(
+      fetchToWeb('/api/routines', { method: 'POST', body: '{}' }),
+    ).rejects.toThrow('Network request failed');
+  });
+});

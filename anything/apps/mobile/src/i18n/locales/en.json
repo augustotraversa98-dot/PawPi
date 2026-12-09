@@ -116,6 +116,8 @@
     "invalidEmail": "Enter a valid email address (e.g. name@example.com).",
     "wholeNumberPositive": "Enter a whole number of 1 or more, without commas or dots.",
     "offlineBanner": "No internet connection — showing saved data",
+    "offlineBannerPending_one": "Offline — {{count}} save is on this phone and will sync when you're back online",
+    "offlineBannerPending_other": "Offline — {{count}} saves are on this phone and will sync when you're back online",
     "petParent": "Pet parent",
     "save": "Save",
     "cancel": "Cancel",
