@@ -46,7 +46,13 @@ import useActiveProviderStore from "@/store/activeProviderStore";
 import { formatDisplayDate, formatDisplayTime } from "@/utils/canonicalDateTime";
 import { formatLocalDate } from "@/utils/localeDateTime";
 import { localCalendarDaysAgo } from "@/utils/relativeTime";
+import { repairEpochIso } from "@/utils/epochMs";
 import { localizeServerBody } from "@/utils/serverNotificationBody";
+import {
+  canAddNoteFromRow,
+  reminderRowStatusLine,
+  reminderNoteRoute,
+} from "@/utils/reminderBell";
 
 // Opened from a push with no screen under it, "back" lands on the feed instead of doing nothing.
 const HOME_ROUTE = "/(tabs)";
@@ -659,7 +665,10 @@ export default function NotificationsScreen() {
   // Merge: local reminder notifications (those with a reminderId) + the real social
   // notifications from the API + pending care-access requests + recent vet notes,
   // newest first. No mock data.
-  const reminderNotifs = (storeNotifications || []).filter((n) => n.reminderId);
+  // A row captured on iOS before the seconds fix (utils/epochMs) shows its real time, not 1970.
+  const reminderNotifs = (storeNotifications || [])
+    .filter((n) => n.reminderId)
+    .map((n) => ({ ...n, timestamp: repairEpochIso(n.timestamp) }));
   const socialNotifs = (dbNotifications || []).map((n) => mapDbNotification(n, t));
   const pendingGrants = (careGrants || []).filter((g) => g.status === "pending");
   const accessNotifs = pendingGrants.map((g) => mapAccessGrant(g, t));
@@ -1067,8 +1076,44 @@ export default function NotificationsScreen() {
                       />
                     ) : null}
 
-                    {/* Action button for reminder notifications */}
-                    {isReminder && notif.actionLabel && (
+                    {/* A reminder that was answered keeps its row with the new status (TestFlight 1.0.7, item 2.4) */}
+                    {isReminder && reminderRowStatusLine(notif, t) ? (
+                      <Text
+                        testID="reminder-row-status"
+                        style={[TYPE.footnote, { fontWeight: "700", color: COLORS.warmBrown, marginBottom: SPACING.sm }]}
+                      >
+                        {reminderRowStatusLine(notif, t)}
+                        {notif.hasNote ? ` · ${t("notifications.reminderStatus.noteAdded")}` : ""}
+                      </Text>
+                    ) : null}
+
+                    {/* Given: the quick way back to that dose, to add what happened after (item 2.2) */}
+                    {isReminder && canAddNoteFromRow(notif) ? (
+                      <PressableScale
+                        onPress={() => {
+                          if (!notif.read) markNotificationRead(notif.id);
+                          router.push(reminderNoteRoute(notif));
+                        }}
+                        accessibilityRole="button"
+                        style={{
+                          flexDirection: "row",
+                          alignItems: "center",
+                          borderWidth: 1.5,
+                          borderColor: COLORS.coral,
+                          borderRadius: RADIUS.control,
+                          paddingHorizontal: SPACING.md,
+                          paddingVertical: SPACING.sm,
+                          alignSelf: "flex-start",
+                        }}
+                      >
+                        <Text style={[TYPE.footnote, { flexShrink: 1, fontWeight: "700", color: COLORS.coral }]}>
+                          {t("notifications.reminderStatus.addNote")}
+                        </Text>
+                      </PressableScale>
+                    ) : null}
+
+                    {/* Action button for reminder notifications (still waiting for an answer) */}
+                    {isReminder && notif.actionLabel && !notif.status && (
                       <View
                         style={{
                           flexDirection: "row",

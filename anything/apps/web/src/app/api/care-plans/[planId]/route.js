@@ -62,6 +62,8 @@ async function POST(request, { params }) {
         medicationName: plan.title,
         dose: plan.dose ?? undefined,
         prescribedBy: plan.provider_name ?? undefined,
+        // Who prescribed it, for the routine: locked in the editor, tappable (Chat / View profile).
+        prescribedByProviderId: plan.provider_id ?? undefined,
         instructions: plan.instructions ?? undefined,
         startDate,
         endDate: endDate ?? undefined,

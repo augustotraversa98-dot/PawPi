@@ -5,6 +5,7 @@ export const LEGAL_TITLES = {
   terms: { es: "Términos del Servicio", en: "Terms of Service" },
   eula: { es: "Contrato de Licencia (EULA)", en: "End User License Agreement (EULA)" },
   support: { es: "Soporte de PawPi", en: "PawPi Support" },
+  "child-safety": { es: "Estándares de seguridad infantil", en: "Child Safety Standards" },
 };
 
 // Meta descriptions of the same pages. Server-rendered in <head> by components/brand/PublicHead.jsx (via
@@ -25,6 +26,10 @@ export const LEGAL_DESCRIPTIONS = {
   support: {
     es: "¿Necesitás ayuda con PawPi? Escribinos y mirá las preguntas frecuentes.",
     en: "Need help with PawPi? Contact us and browse the FAQ.",
+  },
+  "child-safety": {
+    es: "Tolerancia cero con el abuso infantil: cómo denunciar y qué hace PawPi.",
+    en: "Zero tolerance for child abuse: how to report it and what PawPi does.",
   },
 };
 

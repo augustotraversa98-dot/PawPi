@@ -97,4 +97,26 @@ describe("ModerationMenu", () => {
     expect(mockBlock).toHaveBeenCalledWith({ blockedUserId: 9 });
     expect(onBlocked).toHaveBeenCalled();
   });
+
+  it("offers \"This isn't a pet\" first on a feed post and sends not_a_pet", async () => {
+    const { getByLabelText, getAllByLabelText } = open(
+      <ModerationMenu targetType="post" targetId={5} authorUserId={9} />,
+    );
+    fireEvent.press(getByLabelText("Report"));
+    const reasons = getAllByLabelText(/^Report reason /);
+    expect(reasons[0].props.accessibilityLabel).toBe("Report reason This isn't a pet");
+    await act(async () => {
+      fireEvent.press(getByLabelText("Report reason This isn't a pet"));
+    });
+    expect(mockReport).toHaveBeenCalledWith({ targetType: "post", targetId: 5, reason: "not_a_pet" });
+  });
+
+  it("does not offer \"This isn't a pet\" on other surfaces", () => {
+    const { getByLabelText, queryByLabelText } = open(
+      <ModerationMenu targetType="forum_thread" targetId={3} authorUserId={9} />,
+    );
+    fireEvent.press(getByLabelText("Report"));
+    expect(getByLabelText("Report reason Spam or scam")).toBeTruthy();
+    expect(queryByLabelText("Report reason This isn't a pet")).toBeNull();
+  });
 });

@@ -7,7 +7,7 @@ import { withRequestContext, withSavepoint } from "@/app/api/utils/requestContex
 //
 // The multi-caregiver "day card" (unit E13 PR2) — a pet's daily moments for one day, grouped as ONE card
 // with per-author slides (a horizontal carousel). Each caregiver may add one moment/day (posts route
-// cap); this endpoint returns them attributed to their authors, newest contribution last, plus the
+// cap); this endpoint returns them attributed to their authors, newest contribution FIRST, plus the
 // day-card-level paw/bark totals and `latest_contribution_at` (the feed bumps the card to the top when a
 // new caregiver contributes). Owner OR active caregiver only.
 
@@ -54,7 +54,8 @@ async function GET(request, { params }) {
 
     const [petRow] = await sql`SELECT id, name, handle, avatar_url FROM pets WHERE id = ${petId}`;
 
-    // The day's moments, attributed to their authors (oldest → newest contribution).
+    // The day's moments, attributed to their authors, NEWEST first (daily carousel, 0181: the latest
+    // photo/video leads the card and the earlier ones are a swipe away).
     const slideRows = await sql`
       SELECT p.id, p.image_url, p.caption, p.created_at, p.media_type, p.video_url, p.video_thumbnail_url,
              up.id AS author_id, NULLIF(BTRIM(up.full_name), '') AS author_username, up.avatar_url AS author_avatar,
@@ -63,7 +64,7 @@ async function GET(request, { params }) {
       FROM posts p
       JOIN user_profiles up ON up.id = p.user_id
       WHERE p.pet_id = ${petId} AND p.is_daily_update = true AND p.post_date = ${day}::date
-      ORDER BY p.created_at ASC, p.id ASC
+      ORDER BY p.created_at DESC, p.id DESC
     `;
 
     const slides = slideRows.map((r) => ({
@@ -82,7 +83,7 @@ async function GET(request, { params }) {
     // Day-card-level totals + the bump anchor.
     const pawTotal = slides.reduce((n, s) => n + (s.paws || 0), 0);
     const barkTotal = slides.reduce((n, s) => n + (s.barks || 0), 0);
-    const latest = slides.length ? slides[slides.length - 1].created_at : null;
+    const latest = slides.length ? slides[0].created_at : null; // newest first
     const authorCount = new Set(slides.map((s) => s.author.id)).size;
 
     return Response.json({

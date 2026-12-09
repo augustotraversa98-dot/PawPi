@@ -17,7 +17,9 @@ import { router } from "expo-router";
 import { ROUTINE_TYPES } from "@/data/routinesData";
 import { refreshSharing } from "@/utils/sharingRefresh";
 import { queryClient as appQueryClient } from "@/utils/queryClient";
-import { recordReminderPush } from "@/utils/reminderBell";
+import { recordReminderPush, markReminderOutcome, REMINDER_OUTCOMES } from "@/utils/reminderBell";
+import { REMINDER_ACTIONS, ACTION_SNOOZE_MINUTES } from "@/utils/reminderActions";
+import AsyncStorage from "@react-native-async-storage/async-storage";
 
 const HEALTH_ROUTE = "/(tabs)/health";
 const INBOX_ROUTE = "/notifications";
@@ -117,6 +119,20 @@ export function reminderTapRoute(notification) {
   return { pathname: HEALTH_ROUTE, params };
 }
 
+// The button on a reminder alert → the explicit log action Health > Today runs on that dose (`logAction` param).
+const LOG_ACTION_BY_BUTTON = {
+  [REMINDER_ACTIONS.GIVEN]: "given",
+  [REMINDER_ACTIONS.LOG_AS_USUAL]: "log_as_usual",
+};
+
+/** Route for a "Mark given" / "Log as usual" button: the reminder's Today route, asking Today to log it right away. */
+export function reminderActionRoute(data, actionIdentifier) {
+  const logAction = LOG_ACTION_BY_BUTTON[actionIdentifier];
+  const route = reminderTapRoute(data);
+  if (!logAction || !route?.params?.reminderId) return route;
+  return { ...route, params: { ...route.params, logAction } };
+}
+
 /**
  * Route for the `data` payload of an OS notification tap. Reminders go to Health; a request
  * to see a record goes to Data access; every other server push (bookings, walk requests,
@@ -140,6 +156,74 @@ export function pushTapRoute(data) {
 let navigationReady = false;
 let pending = null;
 const delivered = new Set();
+
+// A snooze from the alert's button must run once: the response that launched the app is handed back again by
+// getLastNotificationResponseAsync on later launches, and re-snoozing an old alert would ring it again.
+const HANDLED_SNOOZES_KEY = "pawpi:handledSnoozeActions";
+const KEPT_HANDLED_SNOOZES = 20;
+
+async function claimSnooze(key) {
+  try {
+    const raw = await AsyncStorage.getItem(HANDLED_SNOOZES_KEY);
+    const handled = raw ? JSON.parse(raw) : [];
+    if (Array.isArray(handled) && handled.includes(key)) return false;
+    const next = [key, ...(Array.isArray(handled) ? handled : [])].slice(0, KEPT_HANDLED_SNOOZES);
+    await AsyncStorage.setItem(HANDLED_SNOOZES_KEY, JSON.stringify(next));
+  } catch {
+    // Storage unavailable: snooze anyway (a repeat is rarer than a lost snooze).
+  }
+  return true;
+}
+
+/**
+ * "Snooze 15 min" on a reminder alert, without opening the app: the alert leaves the notification centre, the snooze is
+ * stored (Today lists it under Snoozed and the alarm pass re-arms it) and the same alert is scheduled again at once, so
+ * it rings even when the routines have not been read yet in this launch. The re-armed alert keeps the reminder's id,
+ * so the alarm pass replaces it instead of adding a second one.
+ */
+export async function snoozeFromNotification(response, now = new Date()) {
+  const request = response?.notification?.request;
+  const content = request?.content;
+  const data = content?.data;
+  const reminderId = data?.reminderId;
+  if (reminderId == null || reminderId === "") return null;
+  const until = new Date(now.getTime() + ACTION_SNOOZE_MINUTES * 60 * 1000);
+  try {
+    if (request?.identifier) await Notifications.dismissNotificationAsync?.(request.identifier);
+  } catch {
+    // Already gone from the notification centre.
+  }
+  try {
+    // Required here, not at the top: the reminders store pulls in the whole alarm stack, which this routing module
+    // (loaded at startup and by many tests) does not otherwise need.
+    const useRemindersStore = require("@/store/remindersStore").default;
+    await useRemindersStore.getState().snoozeReminder(String(reminderId), ACTION_SNOOZE_MINUTES);
+  } catch (error) {
+    console.warn("[notificationDeepLink] snooze could not be stored", error?.message);
+  }
+  try {
+    await Notifications.scheduleNotificationAsync({
+      identifier: String(reminderId),
+      content: {
+        title: content?.title ?? "",
+        body: content?.body ?? undefined,
+        data: { ...data, snoozedUntil: until.toISOString() },
+        sound: true,
+        ...(content?.categoryIdentifier ? { categoryIdentifier: content.categoryIdentifier } : data?.type ? { categoryIdentifier: data.type } : {}),
+        ...(content?.interruptionLevel ? { interruptionLevel: content.interruptionLevel } : {}),
+      },
+      trigger: {
+        type: Notifications.SchedulableTriggerInputTypes?.DATE ?? "date",
+        date: until,
+        ...(content?.interruptionLevel === "timeSensitive" ? { channelId: "urgent_reminders" } : { channelId: "default" }),
+      },
+    });
+  } catch (error) {
+    console.warn("[notificationDeepLink] snoozed alert could not be scheduled", error?.message);
+  }
+  markReminderOutcome(String(reminderId), REMINDER_OUTCOMES.SNOOZED, { at: now, snoozedUntil: until });
+  return until;
+}
 
 const navigate = (route) => {
   try {
@@ -183,14 +267,37 @@ export function refreshForNotification(queryClient, data) {
   }
 }
 
-function deliver(response) {
+// One key per answer to one delivery: a snoozed alert rings again under the same identifier and must still be handled.
+function responseKey(response) {
   const request = response?.notification?.request;
   const id = request?.identifier;
-  if (id) {
-    if (delivered.has(id)) return; // the launch tap can arrive via both paths
-    delivered.add(id);
+  if (!id) return null;
+  return `${id}|${response?.notification?.date ?? ""}|${response?.actionIdentifier ?? ""}`;
+}
+
+const DEFAULT_ACTION = Notifications.DEFAULT_ACTION_IDENTIFIER ?? "expo.modules.notifications.actions.DEFAULT";
+
+function deliver(response) {
+  const request = response?.notification?.request;
+  const key = responseKey(response);
+  if (key) {
+    if (delivered.has(key)) return; // the launch tap can arrive via both paths
+    delivered.add(key);
   }
   const data = request?.content?.data;
+  const action = response?.actionIdentifier;
+  if (action === REMINDER_ACTIONS.SNOOZE) {
+    // Snoozed from the alert: nothing to open. The bell row is recorded (read: the person answered it) and snoozed.
+    try {
+      recordReminderPush(response?.notification, { read: true });
+    } catch {
+      // best effort
+    }
+    Promise.resolve(claimSnooze(key ?? `${data?.reminderId}|${response?.notification?.date ?? ""}`))
+      .then((first) => (first ? snoozeFromNotification(response) : null))
+      .catch(() => {});
+    return;
+  }
   // A reminder push the person opened is listed in the bell too (read: they have just seen it).
   try {
     recordReminderPush(response?.notification, { read: true });
@@ -199,7 +306,10 @@ function deliver(response) {
   }
   // The screen a tap opens may still hold a list read before this change (5-minute staleTime): read it again.
   refreshForNotification(appQueryClient, data);
-  const route = pushTapRoute(data);
+  const route =
+    action && action !== DEFAULT_ACTION && LOG_ACTION_BY_BUTTON[action] && data?.reminderId != null
+      ? reminderActionRoute(data, action)
+      : pushTapRoute(data);
   if (!route) return;
   if (navigationReady) navigate(route);
   else pending = route;

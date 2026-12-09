@@ -47,6 +47,16 @@ describe("CarePlansCard", () => {
     expect(screen.queryByText("Withdraw")).toBeNull();
   });
 
+  it("shows when (Buenos Aires time) and by whom the owner accepted it", () => {
+    state.data = {
+      available: true,
+      canSend: false,
+      plans: [{ ...PLAN, status: "accepted", respondedAt: "2026-12-08T23:15:00Z", respondedByName: "Ana" }],
+    };
+    render(<CarePlansCard providerId={1} petId={2} />);
+    expect(screen.getByTestId("care-plan-answered-7").textContent).toBe("by Ana on 2026-12-08 · 20:15");
+  });
+
   it("sends every 12 hours for 7 days by default, with what was written", () => {
     state.data = { available: true, canSend: true, plans: [] };
     render(<CarePlansCard providerId={1} petId={2} />);

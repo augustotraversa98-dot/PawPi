@@ -1,7 +1,7 @@
 // The change history (0176): each line names who did what to which entry, which fields changed, in EN and ES.
 import React from "react";
 import { render } from "@testing-library/react-native";
-import { RecordChangesModal, changeLine, changedFieldsLine } from "./RecordChangesModal";
+import { RecordChangesModal, changeLine, changedFieldsLine, changedValueLines } from "./RecordChangesModal";
 
 const mockLangRef = { current: "en" };
 let mockData;
@@ -13,6 +13,7 @@ jest.mock("react-i18next", () => ({
 jest.mock("lucide-react-native", () => new Proxy({}, { get: () => () => null }));
 jest.mock("@tanstack/react-query", () => ({
   useQuery: () => ({ data: mockData, isLoading: false, isError: false, refetch: jest.fn() }),
+  useQueryClient: () => ({ invalidateQueries: jest.fn() }),
 }));
 
 const tFor = (lang) => require("@/i18n/testMock").makeReactI18nextMock(lang).useTranslation().t;
@@ -63,4 +64,43 @@ test("before the database has the history, it says so instead of an error", () =
   mockData = { available: false, changes: [], nextBefore: null };
   const s = render(<RecordChangesModal visible petId={7} onClose={() => {}} />);
   expect(s.getByText(/isn't available yet/)).toBeTruthy();
+});
+
+// 0180: an edit reads from what to what, and can be reverted.
+test("an edit shows old → new values (EN + ES); fields without values keep the Changed line", () => {
+  const values = { ordered_by: { old: "Dra. Reyes", new: "Dra. Reyes Maria" }, results: { omitted: true } };
+  const en = changedValueLines(tFor("en"), ["ordered_by", "results"], values);
+  expect(en.lines.map((l) => l.text)).toEqual(["Ordered by: Dra. Reyes → Dra. Reyes Maria"]);
+  expect(en.rest).toEqual(["results"]);
+  const es = changedValueLines(tFor("es"), ["ordered_by", "reminder_enabled", "notes"], {
+    ordered_by: { old: "Dra. Reyes", new: "Dra. Reyes Maria" },
+    reminder_enabled: { old: false, new: true },
+    notes: { old: null, new: "Vomitó" },
+  });
+  expect(es.lines.map((l) => l.text)).toEqual([
+    "Solicitado por: Dra. Reyes → Dra. Reyes Maria",
+    "Recordatorio: no → sí",
+    "Notas: vacío → Vomitó",
+  ]);
+});
+
+test("the list shows the values, a Revert button on revertable edits, search and filters", () => {
+  mockData = {
+    available: true,
+    nextBefore: null,
+    changes: [
+      {
+        ...base, id: 9, action: "edited", actorKind: "owner", byMe: true, recordType: "lab_result", recordLabel: "CBC",
+        changedFields: ["ordered_by"], changedValues: { ordered_by: { old: "Dra. Reyes", new: "Dra. Reyes Maria" } },
+        revertable: true,
+      },
+      { ...base, id: 8, action: "added", actorKind: "owner", byMe: true, revertable: false },
+    ],
+  };
+  const s = render(<RecordChangesModal visible petId={7} petName="Mango" onClose={() => {}} />);
+  expect(s.getByText("Ordered by: Dra. Reyes → Dra. Reyes Maria")).toBeTruthy();
+  expect(s.getByTestId("record-change-revert-9")).toBeTruthy();
+  expect(s.queryByTestId("record-change-revert-8")).toBeNull();
+  expect(s.getByTestId("record-changes-search")).toBeTruthy();
+  expect(s.getByTestId("record-changes-filter-vaccination")).toBeTruthy();
 });

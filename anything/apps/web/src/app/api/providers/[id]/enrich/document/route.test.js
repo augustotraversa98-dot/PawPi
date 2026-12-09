@@ -80,6 +80,22 @@ describe("POST enrich/document", () => {
     expect(fetchDocumentCatalog).not.toHaveBeenCalled();
   });
 
+  it("non-string url or oversized text → 400 (no adapter call)", async () => {
+    isDocumentEnrichmentConfigured.mockReturnValue(true);
+    for (const body of [
+      { url: { href: "https://store/menu.xlsx" } },
+      { url: ["https://store/menu.xlsx"] },
+      { url: "https://store/menu.xlsx", filename: 42 },
+      { text: "x".repeat(200001) },
+      { url: "https://store/" + "a".repeat(3000) },
+    ]) {
+      sql.mockResolvedValueOnce([{ id: 7 }]);
+      const res = await POST(req(body), PARAMS);
+      expect(res.status).toBe(400);
+    }
+    expect(fetchDocumentCatalog).not.toHaveBeenCalled();
+  });
+
   it("unauthorized → 401", async () => {
     auth.mockResolvedValue(null);
     const res = await POST(req(), PARAMS);

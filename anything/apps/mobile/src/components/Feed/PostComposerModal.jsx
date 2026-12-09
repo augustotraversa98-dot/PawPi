@@ -28,11 +28,12 @@ import { PawMark, PressableScale } from "@/components/ui";
 import KeyboardAwareScrollView from "@/components/KeyboardAwareScrollView";
 import { alertPermissionRefused } from "@/utils/permissionAlert";
 import { speciesEmoji } from "@/constants/species";
+import { fetchDailyAllowance } from "@/hooks/useDailyAllowance";
 
-// Celebratory treatment for the daily "lucky" user. Shown above the capture
-// buttons ONLY when the server says they're eligible today. Pure presentation —
-// it never gates capture/posting (the server re-checks on POST). Copy makes
-// clear it's a today-only, optional bonus; a photo is always still welcome.
+// Celebratory treatment for the daily "lucky" user (up to 4 photos or videos today instead of
+// 1 photo + 1 video: daily carousel, migration 0181). Shown above the capture buttons ONLY when
+// the server says they're lucky today. Pure presentation — it never gates capture/posting (the
+// server re-checks on POST).
 const LuckyDayBanner = memo(function LuckyDayBanner() {
   return (
     <View
@@ -77,10 +78,13 @@ export const PostComposerModal = memo(function PostComposerModal({
   visible,
   petName,
   petSpecies,
+  // The dog this moment is for: the server answers what is left of its day (daily carousel).
+  petId,
   onClose,
   onPost,
   // ── Reuse controls (default = the pet daily-moment behavior, unchanged) ──
-  // allowVideo: undefined → ask the pet daily "lucky" gate (/api/posts/video-eligibility);
+  // allowVideo: undefined → ask the server (/api/posts/video-eligibility?pet_id=…): everyone may add
+  //   1 photo + 1 video to the day, the day's lucky users up to 4 items (daily carousel, 0181);
   //   true → always offer video (e.g. business moments, no daily lottery);
   //   false → never offer video (photo only).
   allowVideo,
@@ -108,6 +112,11 @@ export const PostComposerModal = memo(function PostComposerModal({
   // Whether to OFFER the video option. For the pet flow only the daily "lucky" user gets it (the
   // server is the real gate, POST re-checks); a caller can force it on/off via allowVideo.
   const [videoEligible, setVideoEligible] = useState(false);
+  // Daily carousel: lucky today (up to 4 items), the server predates the carousel (video was the
+  // lucky-only "Today only" bonus), and what is left of today's allowance (null = unknown → offer all).
+  const [lucky, setLucky] = useState(false);
+  const [legacyVideo, setLegacyVideo] = useState(false);
+  const [allowance, setAllowance] = useState(null);
   const captionRef = useRef(null);
   const scrollRef = useRef(null);
   const keyboardUpRef = useRef(false);
@@ -161,6 +170,9 @@ export const PostComposerModal = memo(function PostComposerModal({
     setMediaType("image");
     setCaption("");
     setVideoEligible(false);
+    setLucky(false);
+    setLegacyVideo(false);
+    setAllowance(null);
 
     if (allowVideo !== undefined) {
       setVideoEligible(allowVideo === true);
@@ -170,10 +182,12 @@ export const PostComposerModal = memo(function PostComposerModal({
     let cancelled = false;
     (async () => {
       try {
-        const res = await fetch("/api/posts/video-eligibility");
-        if (!res.ok) return; // treat any error as not eligible → photo only
-        const data = await res.json();
-        if (!cancelled) setVideoEligible(data?.eligible === true);
+        const r = await fetchDailyAllowance(petId);
+        if (!r || cancelled) return; // any error → photo only, never block posting
+        setVideoEligible(r.videoAllowed);
+        setLucky(r.lucky);
+        setLegacyVideo(r.legacy);
+        setAllowance(r.allowance);
       } catch {
         // Network/parse failure → stay photo-only, never block posting.
       }
@@ -181,7 +195,13 @@ export const PostComposerModal = memo(function PostComposerModal({
     return () => {
       cancelled = true;
     };
-  }, [visible, allowVideo]);
+  }, [visible, allowVideo, petId]);
+
+  // What to offer. Unknown allowance → offer what the server allows in general (it re-checks on POST).
+  const offerPhoto = !allowance || allowance.can_post_photo !== false;
+  const offerVideo = videoEligible && (!allowance || allowance.can_post_video !== false);
+  // Something is already in today's post: the new item joins it as a slide.
+  const addingToToday = !!allowance && allowance.used > 0;
 
   // The camera can fail to open (no camera app, the activity was destroyed, storage full): say so instead of an
   // unhandled rejection and a button that does nothing.
@@ -342,8 +362,30 @@ export const PostComposerModal = memo(function PostComposerModal({
             {/* Celebratory treatment for the daily "lucky" user — only when the
                 server says they're eligible today. Suppressed for callers where
                 video isn't a daily bonus (e.g. business moments). */}
-            {videoEligible && showLuckyBanner ? <LuckyDayBanner /> : null}
+            {lucky && showLuckyBanner ? <LuckyDayBanner /> : null}
 
+            {addingToToday ? (
+              <Text
+                testID="composer-adding-to-today"
+                style={[
+                  TYPE.footnote,
+                  { color: COLORS.terracotta, textAlign: "center", marginBottom: SPACING.lg, fontWeight: "600" },
+                ]}
+              >
+                {i18nT("postComposer.addingToToday", { count: allowance.remaining })}
+              </Text>
+            ) : null}
+
+            {allowance && !offerPhoto && !offerVideo ? (
+              <Text
+                testID="composer-day-full"
+                style={[TYPE.callout, { color: COLORS.mutedBrown, textAlign: "center" }]}
+              >
+                {i18nT("postComposer.dayFull")}
+              </Text>
+            ) : null}
+
+            {offerPhoto ? (
             <PressableScale
               onPress={takePhoto}
               accessibilityRole="button"
@@ -363,17 +405,17 @@ export const PostComposerModal = memo(function PostComposerModal({
               <Camera size={22} color="#FFF" />
               <Text style={[TYPE.headline, { color: "#FFF" }]}>{t.takePhoto}</Text>
             </PressableScale>
+            ) : null}
 
-            {/* The daily "lucky" user also gets to record a short video. Only
-                shown when the server says they're eligible today (server still
-                re-checks on POST). */}
-            {videoEligible ? (
+            {/* Video: everyone may add one a day (daily carousel); hidden once today's video is in,
+                unless the user is lucky (up to 4 items). The server re-checks on POST. */}
+            {offerVideo ? (
               <PressableScale
                 onPress={takeVideo}
                 accessibilityRole="button"
                 testID="composer-take-video"
                 style={{
-                  marginTop: SPACING.md,
+                  marginTop: offerPhoto ? SPACING.md : 0,
                   backgroundColor: COLORS.card,
                   borderRadius: RADIUS.control,
                   padding: SPACING.lg,
@@ -391,7 +433,7 @@ export const PostComposerModal = memo(function PostComposerModal({
                 </Text>
                 {/* "Today only" tag marks the pet flow's special, time-limited option. Hidden for
                     callers where video isn't a daily bonus (e.g. business moments). */}
-                {showLuckyBanner ? (
+                {showLuckyBanner && legacyVideo ? (
                   <View
                     style={{
                       backgroundColor: COLORS.coral,

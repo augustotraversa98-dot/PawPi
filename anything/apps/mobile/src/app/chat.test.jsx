@@ -180,3 +180,13 @@ describe("R4-2 chat opened from outside", () => {
     expect(mockRouter.replace).toHaveBeenCalledWith("/messages");
   });
 });
+
+test("the person's name opens their pet's profile; without one it stays plain text", () => {
+  mockParams = { ...mockParams, otherPetId: "31" };
+  const { getByTestId, unmount } = render(<ChatScreen />);
+  fireEvent.press(getByTestId("chat-open-profile"));
+  expect(mockRouter.push).toHaveBeenCalledWith({ pathname: "/pet-profile", params: { petId: "31" } });
+  unmount();
+  mockParams = { threadId: "5", otherUserId: "9", otherName: "Jane Doe", otherAvatar: "" };
+  expect(render(<ChatScreen />).queryByTestId("chat-open-profile")).toBeNull();
+});

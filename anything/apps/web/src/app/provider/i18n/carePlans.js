@@ -30,6 +30,7 @@ export default {
     scheduleOngoing: "{times} · no end date",
     sentBy: "Sent by {name} on {date}",
     sentOn: "Sent on {date}",
+    answeredBy: "by {name} on {when}",
     status: {
       waiting: "Waiting for the owner",
       accepted: "Accepted",
@@ -91,6 +92,7 @@ export default {
     scheduleOngoing: "{times} · sin fecha de fin",
     sentBy: "Lo mandó {name} el {date}",
     sentOn: "Enviado el {date}",
+    answeredBy: "{name}, el {when}",
     status: {
       waiting: "Esperando a la familia",
       accepted: "Aceptado",

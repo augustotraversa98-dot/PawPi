@@ -92,13 +92,18 @@ export function summaryToText(summary, flags = [], questions = []) {
     L.push("");
     L.push(vt("medsHeader", "Medications:"));
     for (const m of summary.meds) {
-      L.push(
-        `• ${m.name}${m.dose ? ` (${m.dose})` : ""}: ${vt(
-          "dosesGiven",
-          "{{given}}/{{total}} doses given",
-          { given: m.given, total: m.total },
-        )}`,
-      );
+      const parts = [];
+      if (m.total > 0) {
+        parts.push(vt("dosesGiven", "{{given}}/{{total}} doses given", { given: m.given, total: m.total }));
+        if (m.missed > 0) parts.push(vt("dosesSkipped", "{{count}} skipped", { count: m.missed }));
+        if (m.issues > 0) parts.push(vt("dosesIssues", "{{count}} with issues", { count: m.issues }));
+      } else {
+        parts.push(vt("noDoses", "no doses logged in this period"));
+      }
+      L.push(`• ${m.name}${m.dose ? ` (${m.dose})` : ""}: ${parts.join(", ")}`);
+      for (const n of m.notes || []) {
+        L.push(`   - ${vt("doseNote", "Note, {{date}}: {{text}}", { date: n.date, text: n.text })}`);
+      }
     }
   }
 

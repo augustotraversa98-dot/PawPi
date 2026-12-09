@@ -1,10 +1,29 @@
 import { create } from "zustand";
+import { persist, createJSONStorage } from "zustand/middleware";
+import AsyncStorage from "@react-native-async-storage/async-storage";
+import { repairEpochIso } from "@/utils/epochMs";
+
+// Reminder rows in the bell are kept on the phone (TestFlight 1.0.7, item 2.4: a med stays in the bell with its new
+// status after it is given, skipped or snoozed). Only those rows are stored, the newest ones, for a few days.
+const KEPT_REMINDER_ROWS = 40;
+const KEPT_REMINDER_ROW_MS = 7 * 24 * 60 * 60 * 1000;
+
+/** Pure: the reminder rows worth keeping on disk (newest first, recent, capped). */
+export function keptReminderRows(notifications, now = Date.now()) {
+  return (notifications || [])
+    // Rows captured on iOS before the seconds fix carry a 1970 time: put it back so they sort and age out correctly.
+    .map((n) => (n && n.timestamp ? { ...n, timestamp: repairEpochIso(n.timestamp) } : n))
+    .filter((n) => n && n.reminderId && now - new Date(n.timestamp).getTime() < KEPT_REMINDER_ROW_MS)
+    .slice(0, KEPT_REMINDER_ROWS);
+}
 
 // ─────────────────────────────────────────────
 // CENTRAL SOCIAL PET STATE STORE
 // ─────────────────────────────────────────────
 
-const useSocialPetStore = create((set, get) => ({
+const useSocialPetStore = create(
+  persist(
+  (set, get) => ({
   // ── Current User ──
   currentUser: {
     id: "user1",
@@ -119,6 +138,15 @@ const useSocialPetStore = create((set, get) => ({
     });
   },
 
+  // Change one row in place (a reminder row's status once the dose is given, skipped or snoozed). Never touches read.
+  updateNotification: (notificationId, patch) => {
+    set((state) => ({
+      notifications: state.notifications.map((n) =>
+        n.id === notificationId ? { ...n, ...patch, id: n.id, read: n.read } : n,
+      ),
+    }));
+  },
+
   markAllNotificationsRead: () => {
     set((state) => ({
       notifications: state.notifications.map((n) => ({ ...n, read: true })),
@@ -194,6 +222,27 @@ const useSocialPetStore = create((set, get) => ({
   // ── Popular Pet Moments (for discovery) ──
   popularPetMoments: [],
   setPopularPetMoments: (moments) => set({ popularPetMoments: moments }),
-}));
+  }),
+  {
+    name: "pawpi:reminderBellRows",
+    storage: createJSONStorage(() => AsyncStorage),
+    partialize: (state) => ({ notifications: keptReminderRows(state.notifications) }),
+    // Rows captured before the stored ones were read win (same id); the badge counts the unread rows.
+    merge: (persisted, current) => {
+      const seen = new Set((current.notifications || []).map((n) => n.id));
+      const stored = keptReminderRows(persisted?.notifications).filter((n) => !seen.has(n.id));
+      const notifications = [...(current.notifications || []), ...stored].sort(
+        (a, b) => new Date(b.timestamp) - new Date(a.timestamp),
+      );
+      const addedUnread = stored.filter((n) => !n.read).length;
+      return {
+        ...current,
+        notifications,
+        unreadNotificationCount: (current.unreadNotificationCount || 0) + addedUnread,
+      };
+    },
+  },
+  ),
+);
 
 export default useSocialPetStore;

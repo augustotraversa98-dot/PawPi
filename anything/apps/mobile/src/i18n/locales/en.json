@@ -34,6 +34,7 @@
     "withOwner": "with {{name}}",
     "dailyPosts": "Daily posts",
     "aboutName": "About {{name}}",
+    "species": "Species",
     "breed": "Breed",
     "age": "Age",
     "owner": "Owner",
@@ -83,6 +84,7 @@
     "blockUser": "Block user",
     "reasonPrompt": "Why are you reporting this?",
     "reasonA11y": "Report reason {{reason}}",
+    "reasonNotAPet": "This isn't a pet",
     "reasonSpam": "Spam or scam",
     "reasonHarassment": "Harassment or bullying",
     "reasonHate": "Hate speech",
@@ -116,6 +118,8 @@
     "invalidEmail": "Enter a valid email address (e.g. name@example.com).",
     "wholeNumberPositive": "Enter a whole number of 1 or more, without commas or dots.",
     "offlineBanner": "No internet connection — showing saved data",
+    "offlineBannerPending_one": "Offline — {{count}} save is on this phone and will sync when you're back online",
+    "offlineBannerPending_other": "Offline — {{count}} saves are on this phone and will sync when you're back online",
     "petParent": "Pet parent",
     "save": "Save",
     "cancel": "Cancel",
@@ -198,6 +202,11 @@
     "aiDocsHint": "When on, documents you upload to the Vet Record are sent to Anthropic (Claude) to suggest records you review before adding.",
     "aiDocsLearnMore": "How your documents are handled",
     "aiDocsErrorTitle": "Couldn't save your choice",
+    "insightsTitle": "Help build anonymous pet insights",
+    "insightsHint": "Your logs count, with many other dogs, in anonymous statistics that make PawPi smarter. Never your name, never your pet's records, never sold.",
+    "insightsErrorTitle": "Couldn't save your choice",
+    "insightsVoiceNote": "Voice entry in Quick add is part of this: if you turn it off, you can still type and log everything by hand.",
+    "insightsLearnMore": "How anonymous insights work",
     "supportSection": "SUPPORT",
     "helpCenter": "Help Center",
     "privacyPolicy": "Privacy Policy",
@@ -239,6 +248,7 @@
         "allergyTitle": "Edit allergy",
         "conditionTitle": "Edit condition",
         "surgeryTitle": "Edit surgery",
+        "vaccineTitle": "Edit vaccine",
         "labTitle": "Edit lab result",
         "save": "Save changes",
         "vetEntry": "A vet added this entry, so only they can correct it.",
@@ -248,7 +258,7 @@
         "open": "Change history",
         "title": "Change history",
         "titleFor": "{{name}}'s change history",
-        "intro": "Who added, edited or removed each part of this history, newest first. It shows which details changed, not the old values.",
+        "intro": "Who added, edited or removed each part of this history, newest first. Edits show what changed, and you can revert one.",
         "empty": "Nothing has changed yet.",
         "unavailable": "The change history isn't available yet. Changes will be listed here soon.",
         "you": "You",
@@ -259,6 +269,34 @@
         "automatic": "PawPi",
         "whatNamed": "{{type}} “{{label}}”",
         "changedFields": "Changed: {{fields}}",
+        "emptyValue": "empty",
+        "yes": "yes",
+        "no": "no",
+        "valueLine": "{{field}}: {{from}} → {{to}}",
+        "revert": "Revert",
+        "revertA11y": "Revert: {{what}}",
+        "revertTitle": "Revert this change?",
+        "revertBody": "This puts back what it was before:",
+        "revertFailedTitle": "Not reverted",
+        "revertFailed": "Couldn't revert this change. Nothing changed. Try again.",
+        "revertChangedSince": "This entry was edited again after this change, so nothing was reverted. Edit it from the history instead.",
+        "revertVetEntry": "A vet added this entry, so only they can change it. Nothing was reverted.",
+        "revertGone": "This entry was removed, so there is nothing to revert.",
+        "searchPlaceholder": "Search the history",
+        "clearSearch": "Clear search",
+        "noMatches": "Nothing matches this search or filter.",
+        "filter": {
+          "all": "All",
+          "vaccination": "Vaccines",
+          "medication": "Medications",
+          "allergy": "Allergies",
+          "condition": "Conditions",
+          "surgery": "Surgeries",
+          "lab_result": "Lab results",
+          "vet_note": "Notes",
+          "document": "Documents",
+          "medical_profile": "Medical profile"
+        },
         "actionYou": {
           "added": "You added {{what}}",
           "edited": "You edited {{what}}",
@@ -501,6 +539,11 @@
         "conditionTitle": "Add condition",
         "surgeryTitle": "Add surgery",
         "labTitle": "Add lab result",
+        "vaccineTitle": "Add vaccine",
+        "fVaccineName": "Vaccine",
+        "fDateGiven": "Date given",
+        "fExpiresOn": "Expires on",
+        "fLot": "Lot",
         "fAllergen": "Allergen",
         "fSeverity": "Severity",
         "fReaction": "Reaction",
@@ -857,7 +900,15 @@
       "alertCouldNotDismissTitle": "Could not dismiss",
       "alertCouldNotDismissBody": "We couldn't dismiss this heads-up. Please try again.",
       "alertSnoozedTitle": "Snoozed",
-      "alertSnoozedBody": "{{title}} has been snoozed for {{duration}}"
+      "alertSnoozedBody": "{{title}} has been snoozed for {{duration}}",
+      "doneToday": "Done today",
+      "doneTodayHint": "Noticed something after a dose? Add a note to it.",
+      "doneGivenAt": "Given · {{time}}",
+      "doneIssueAt": "Something was off · {{time}}",
+      "doneNote": "Note: {{note}}",
+      "addNote": "Add a note",
+      "addNoteA11y": "Add a note to {{title}}",
+      "noteSaved": "Note saved to {{title}}"
     },
     "remindersTabs": {
       "upcoming": "Upcoming",
@@ -925,6 +976,8 @@
       "cancel": "Cancel",
       "deleteAction": "Delete appointment",
       "writeReview": "Write a review",
+      "seeYourReview_one": "Your review · {{count}} star",
+      "seeYourReview_other": "Your review · {{count}} stars",
       "markCompleted": "Mark as completed",
       "confirmMarkCompleted": "Confirm & mark completed"
     },
@@ -996,7 +1049,34 @@
       "errorTitle": "Couldn't request",
       "errorRetry": "Try again."
     },
+    "routineMeds": {
+      "sectionTitle": "From routines",
+      "sectionHint": "Meds and care you set up as routines. Tap one to see every dose.",
+      "lastGiven": "Last dose: {{date}}",
+      "noDosesYet": "No doses logged yet",
+      "countsLine": "{{given}} given · {{skipped}} skipped",
+      "issuesCount_one": "{{count}} with an issue",
+      "issuesCount_other": "{{count}} with issues",
+      "paused": "Paused",
+      "openA11y": "See the dose history of {{name}}",
+      "historyTitle": "Dose history",
+      "emptyHistory": "No doses yet. When you mark a dose as given or skipped in Today, it shows up here.",
+      "loadError": "We couldn't load the history. Try again.",
+      "reaction": "Reaction noticed",
+      "noteLabel": "Note: {{text}}",
+      "status": {
+        "given": "Given",
+        "completed": "Done",
+        "issue_reported": "Something was off",
+        "skipped": "Skipped",
+        "note_only": "Note"
+      }
+    },
     "vetSummary": {
+      "medSkipped": "{{count}} skipped",
+      "medIssues": "{{count}} with issues",
+      "medNoDoses": "No doses logged in this period",
+      "medNote": "Note, {{date}}: {{text}}",
       "title": "Vet Summary",
       "range7d": "7 days",
       "range30d": "30 days",
@@ -1358,7 +1438,16 @@
     "care_plan_sentTitle": "A treatment to review",
     "care_plan_sentFallback": "Your vet sent a treatment. Review it to turn on the reminders.",
     "care_share_declinedTitle": "Your invitation was declined",
-    "care_share_declinedFallback": "A vet declined your invitation. Nothing was shared."
+    "care_share_declinedFallback": "A vet declined your invitation. Nothing was shared.",
+    "reminderStatus": {
+      "given": "Given · {{time}}",
+      "done": "Done · {{time}}",
+      "skipped": "Skipped · {{time}}",
+      "snoozed": "Snoozed until {{time}}",
+      "issue": "Something was off · {{time}}",
+      "noteAdded": "Note added",
+      "addNote": "Add a note"
+    }
   },
   "map": {
     "setOnMap": "Set location on map",
@@ -1728,6 +1817,50 @@
       "insurance": "Insurance",
       "adoption": "Adoption",
       "pet_friendly": "Pet-friendly"
+    },
+    "freeOn": "Free on…",
+    "freeToday": "Today",
+    "freeTomorrow": "Tomorrow",
+    "nearYou": "near you",
+    "part": {
+      "any": "Any time",
+      "morning": "Morning",
+      "afternoon": "Afternoon",
+      "evening": "Evening"
+    },
+    "smartSearch": "Show free appointments: {{summary}}",
+    "freeOnClear": "Clear the free-appointment filter",
+    "noFreeTitle": "No free appointments",
+    "noFreeBody": "Nobody here has an open slot then yet. Try another day or time, or a wider area.",
+    "freeSlots": "Free {{slots}}",
+    "freeOnPickerTitle": "Free appointments on",
+    "freeOnDay": "Day",
+    "freeOnTime": "Time of day",
+    "freeOnHint": "Shows only businesses that take bookings on PawPi and still have an open slot. Tip: you can also type or say \"vet free Saturday at 10 near me\" in the search.",
+    "atTime": "at {{time}}",
+    "smartSearchBusiness": "Search: {{summary}}",
+    "smartSearchProduct": "Find in stock: {{summary}}",
+    "voice": {
+      "startLabel": "Search by voice",
+      "stopLabel": "Stop and search",
+      "listening": "Listening… say what you need, like \"walker free Monday at 9 near me\". Tap stop when done.",
+      "searching": "Searching what you said…",
+      "needsSharing": "Voice search is on while \"Help build anonymous pet insights\" is on. Open Settings"
+    },
+    "productKind": {
+      "food": "Food",
+      "treats": "Treats",
+      "toys": "Toys",
+      "meds": "Medicine",
+      "hygiene": "Hygiene",
+      "litter": "Litter",
+      "accessories": "Collars & leashes",
+      "beds": "Beds",
+      "health": "Health"
+    },
+    "species": {
+      "dog": "for dogs",
+      "cat": "for cats"
     }
   },
   "activity": {
@@ -2716,6 +2849,8 @@
     "optedOut": "Done. We won't send you these reminders anymore."
   },
   "dayCard": {
+    "slideVideoA11y": "{{name}}'s video {{index}} of {{total}}",
+    "dotsA11y": "Showing {{index}} of {{total}}. Swipe to see more.",
     "slideA11y": "{{name}}'s photo {{index}} of {{total}}",
     "postedBy": "Posted by {{name}}",
     "authors": "{{count}} caregivers shared today 🐾",
@@ -2830,6 +2965,11 @@
     "promptPostToday": "Post today's photo",
     "promptReminder": "Don't forget {{petName}}'s daily update!",
     "promptPostedTitle": "Today's update posted",
+    "promptPostedAddBody": "Add another moment later — it joins today's post and brings it back to the top.",
+    "promptAddVideo": "Add a video to today's post",
+    "promptAddPhoto": "Add a photo to today's post",
+    "promptAddMore_one": "Add more to today's post ({{count}} left)",
+    "promptAddMore_other": "Add more to today's post ({{count}} left)",
     "promptPostedBody": "Come back tomorrow for {{petName}}'s next daily moment.",
     "promptViewToday": "View today's post",
     "lockedTitle": "Share today's pet moment to unlock the feed",
@@ -3130,6 +3270,45 @@
     "couldNotSend": "Couldn't send"
   },
   "shop": {
+    "search": {
+      "title": "Find products",
+      "subtitle": "In stock at shops on PawPi",
+      "placeholder": "e.g. dog food near me",
+      "search": "Search",
+      "openSearch": "Search products in stock near you",
+      "nearMe": "Near me",
+      "removeFilter": "Remove filter {{label}}",
+      "kind": {
+        "food": "Food",
+        "treats": "Treats",
+        "toys": "Toys",
+        "health": "Health",
+        "hygiene": "Hygiene",
+        "litter": "Litter",
+        "accessories": "Accessories",
+        "beds": "Beds",
+        "clothing": "Clothing"
+      },
+      "species": {
+        "dog": "For dogs",
+        "cat": "For cats",
+        "bird": "For birds",
+        "horse": "For horses",
+        "reptile": "For reptiles",
+        "small_mammal": "For small pets",
+        "fish": "For fish",
+        "other": "For other pets"
+      },
+      "inStock": "In stock: {{count}}",
+      "updated": "updated {{date}}",
+      "rx": "Needs a prescription",
+      "away": "{{km}} km away",
+      "emptyTitle": "Nothing in stock matches yet",
+      "emptyBody": "Shops on PawPi add their products and stock here. Try fewer words, or search without the brand.",
+      "error": "Couldn't search right now. Pull down to try again.",
+      "needWhat": "Tell us what you're looking for, like \"cat litter\" or \"Royal Canin\".",
+      "locationOff": "Turn on location to see the nearest shops first."
+    },
     "cancelFailed": "Couldn't cancel the auto-reorder",
     "plan": {
       "weekly": "Weekly",
@@ -3863,6 +4042,11 @@
     "pickRatingBody": "Tap the stars to rate from 1 to 5.",
     "postedTitle": "Thanks!",
     "postedBody": "Your review has been posted.",
+    "yourReviewTitle": "Your review",
+    "update": "Update review",
+    "alreadyReviewed": "You already reviewed this visit. You can change your stars or words.",
+    "updatedBody": "Your review was updated.",
+    "updateErrorTitle": "Couldn't update the review",
     "errorTitle": "Couldn't post review",
     "bodyPlaceholder": "Share a few words about your experience (optional)",
     "submit": "Submit review",
@@ -3885,8 +4069,11 @@
     "captionLabel": "Add a caption for {{petName}} ✍️",
     "captionPlaceholder": "What's {{petName}} doing today? {{emoji}}",
     "submit": "Post daily update 🐾",
+    "addingToToday_one": "It joins today's post as a new slide · {{count}} more left today",
+    "addingToToday_other": "It joins today's post as a new slide · {{count}} more left today",
+    "dayFull": "You've shared everything for today 🐾 Come back tomorrow!",
     "luckyTitle": "🎉 You're one of today's lucky users!",
-    "luckyBody": "You can share a short video today — just for today. A photo's always welcome too.",
+    "luckyBody": "You can share up to 4 photos or videos today instead of 1 photo + 1 video. Just for today!",
     "cameraDeniedTitle": "Camera access needed",
     "cameraDeniedBody": "Please allow camera access in settings.",
     "cameraDeniedVideoBody": "Please allow camera access to record a video.",
@@ -4782,6 +4969,7 @@
     "noteUnusual": "Unusual behavior noted"
   },
   "messagesScreen": {
+    "openProfile": "Open {{name}}'s profile",
     "all": "All",
     "people": "People",
     "businesses": "Businesses",
@@ -4802,6 +4990,10 @@
     "cameraPermRequired": "Camera permission is required to take photos.",
     "libraryPermRequired": "Photo library permission is required.",
     "alreadyPostedTitle": "Already posted",
+    "dailyPhotoUsedBody": "Today's photo is already in. You can still add a video to the same post!",
+    "dailyVideoUsedBody": "Today's video is already in. You can still add a photo to the same post!",
+    "dailyLimitBody": "You've shared everything for today 🐾 Come back tomorrow!",
+    "dailyCarouselUnavailableBody": "Adding a second moment to today's post isn't available yet. Try again soon!",
     "alreadyPostedBody": "You've already posted a daily update today!",
     "dailyVideoTitle": "Daily video",
     "dailyVideoBody": "Video posting isn't available for you today 🐾 — share a photo instead!",
@@ -4956,13 +5148,35 @@
       "close": "Close",
       "edit": "Edit"
     },
+    "notificationActions": {
+      "markGiven": "Mark given",
+      "logAsUsual": "Ate as usual",
+      "snooze": "Snooze 15 min"
+    },
     "medicalCareIssue": {
       "somethingWasOff": "Something was off?",
       "contactYourVeterinarianIfYou": "⚠️ Contact your veterinarian if you notice concerning reactions or symptoms.",
       "yes": "Yes",
       "partially": "Partially",
       "no": "No",
-      "saveIssue": "Save issue"
+      "saveIssue": "Save issue",
+      "followUpTitle": "Add a note",
+      "saveNote": "Save note",
+      "savedNotesTitle": "Already saved",
+      "savedReaction": "Reaction",
+      "savedNoText": "No text",
+      "followUpPlaceholder": "Anything new? (optional)",
+      "editNoteTitle": "Edit note",
+      "editNote": "Edit",
+      "cancelEdit": "Cancel edit",
+      "deleteNote": "Delete",
+      "deleteNoteTitle": "Delete this note?",
+      "deleteNoteBody": "This note will be removed. The dose stays logged.",
+      "saveChanges": "Save changes",
+      "editNoteA11y": "Edit note: {{note}}",
+      "deleteNoteA11y": "Delete note: {{note}}",
+      "noteUpdated": "Note updated",
+      "noteDeleted": "Note deleted"
     },
     "medicalCare": {
       "medicalCare": "💊 Medical Care",
@@ -6787,6 +7001,10 @@
       "recapSome": "A few things in {{name}}'s logs may be worth mentioning at your next visit: {{titles}}. This is a tracking aid, not a diagnosis — your vet can interpret what it means."
     },
     "vetText": {
+      "dosesSkipped": "{{count}} skipped",
+      "dosesIssues": "{{count}} with issues",
+      "noDoses": "no doses logged in this period",
+      "doseNote": "Note, {{date}}: {{text}}",
       "defaultName": "Pet",
       "title": "PawPi Vet Summary — {{name}}",
       "period": "Period: {{range}}",
@@ -6864,6 +7082,8 @@
     }
   },
   "smartEntry": {
+    "voiceNeedsSharing": "Voice is on while “Help build anonymous pet insights” is on. You can still type here.",
+    "voiceNeedsSharingAction": "Open Settings",
     "voice": {
       "start": "Dictate",
       "stop": "Stop",
@@ -6879,7 +7099,12 @@
       "unavailable": "Voice isn't available on this phone right now. Check Settings, or keep typing.",
       "language_unsupported": "This phone can't dictate in that language. Try the other one, or type.",
       "network": "Voice needs a connection right now. Check it, or keep typing.",
-      "failed": "We couldn't hear that. Try again, or type it."
+      "failed": "We couldn't hear that. Try again, or type it.",
+      "transcribing": "Turning your recording into text…",
+      "recordingLeft_one": "Recording… {{count}} second left. Tap Stop when you're done.",
+      "recordingLeft_other": "Recording… {{count}} seconds left. Tap Stop when you're done.",
+      "busy": "You've used voice a lot today. Type it instead, or try again later.",
+      "tooLong": "That recording was too long. Try a shorter one."
     },
     "voiceConsent": {
       "title": "Before you use your voice",
@@ -6888,11 +7113,53 @@
       "audio": "PawPi does not store your audio. You can always type instead.",
       "privacyLink": "Read the privacy policy",
       "allow": "Allow voice",
-      "notNow": "Not now"
+      "notNow": "Not now",
+      "recorded": "Your recording goes to PawPi's server and to {{provider}}, which turns it into text.",
+      "providerFallback": "our speech-to-text provider",
+      "audioRecorded": "PawPi does not store your recording: it is deleted from your phone once it's sent. You can always type instead."
     },
     "title": "Quick add",
     "entryLabel": "Quick add for {{name}}",
     "forPet": "For {{name}}",
+    "forPets": "For {{names}}",
+    "typicalRepeat": "Repeats on the typical interval - confirm with your vet",
+    "periodNote_one": "Saved as {{count}} log, one per day.",
+    "periodNote_other": "Saved as {{count}} logs, one per day.",
+    "guided": {
+      "progress": "Question {{current}} of {{total}}",
+      "placeholder": "Say or write your answer, e.g. \"Yes, last March\"",
+      "skip": "Skip this question",
+      "next": "Next question",
+      "doneTitle": "That's everything for now",
+      "doneBody": "{{name}}'s records and reminders are in Health. You can add more any time with Quick add.",
+      "offerTitle": "Tell PawPi about {{name}}",
+      "offerBody": "Answer a few quick questions by voice or text: vaccines, food, walks, medication. Nothing is saved until you confirm.",
+      "offerStart": "Start",
+      "topic": {
+        "rabies": "Rabies vaccine: done? When?",
+        "core_vaccine": "Core vaccines (e.g. séxtuple or triple felina): done? When?",
+        "deworming": "Deworming: when was the last one?",
+        "flea_tick": "Flea and tick protection: which one, and when?",
+        "food": "Food: what does {{name}} eat, and when?",
+        "walks": "Walks: how often, when, and for how long?",
+        "weight": "Weight: how much does {{name}} weigh?",
+        "medications": "Medication: anything now? Dose, how often, for how long?",
+        "allergies": "Allergies: any? To what?",
+        "conditions": "Health conditions a vet diagnosed?"
+      },
+      "hint": {
+        "rabies": "e.g. \"Yes, in March, at Clínica Norte\" or \"Not yet\"",
+        "core_vaccine": "e.g. \"The séxtuple in January\"",
+        "deworming": "e.g. \"Drontal two months ago\"",
+        "flea_tick": "e.g. \"NexGard, last one on the 1st\"",
+        "food": "e.g. \"Dry food, 200 g at 8 and at 20\"",
+        "walks": "e.g. \"Every day at 8 and 19, 30 minutes\"",
+        "weight": "e.g. \"12.4 kg at the vet last week\"",
+        "medications": "e.g. \"Antibiotic every 12 hours for 7 days\"",
+        "allergies": "e.g. \"Chicken, it gives him itchy skin\"",
+        "conditions": "e.g. \"Hip dysplasia, diagnosed in 2024\""
+      }
+    },
     "back": "Back",
     "intro": "Write what happened in your own words. PawPi proposes records and reminders, and nothing is saved until you confirm.",
     "inputLabel": "What happened",
@@ -6934,7 +7201,8 @@
       "disabled": "Quick add isn't available right now. You can still add records the usual way.",
       "denied": "You can't add records for this pet.",
       "failed": "We couldn't read that just now. Your text is still here: try again, or add it the usual way.",
-      "nothing": "We didn't find anything to record. Try saying what happened and when."
+      "nothing": "We didn't find anything to record. Try saying what happened and when.",
+      "nothingGuided": "We didn't find anything to save in that answer. Add a date or a detail, or skip this question."
     },
     "type": {
       "vaccination": "Vaccine",
@@ -6992,7 +7260,9 @@
       "status": "Status",
       "note": "Note",
       "note_date": "Note date",
-      "vet_name": "Vet's name"
+      "vet_name": "Vet's name",
+      "pet": "Pet",
+      "end_date": "Until"
     },
     "choice": {
       "weight_unit": {
@@ -7244,6 +7514,19 @@
     },
     "offTitle": "Reminders are off on this phone",
     "offBody": "The treatment won't ring until you turn on notifications: {{items}}.",
-    "turnOn": "Turn on"
+    "turnOn": "Turn on",
+    "badge": "From your vet",
+    "sentByAt": "Sent by {{name}} · {{vet}}",
+    "from": "From {{vet}}",
+    "askVet": "Ask a question",
+    "contactVetA11y": "Contact {{vet}}",
+    "contactVetBody": "Chat with the vet or see their profile.",
+    "chat": "Chat",
+    "viewProfile": "View profile",
+    "vetUnavailable": "This vet can't be reached from PawPi right now.",
+    "chatDraft": "Hi! I have a question about {{name}}'s treatment ({{medicine}}): ",
+    "theTreatment": "the treatment",
+    "prescribedByVet": "Prescribed by {{vet}}",
+    "prescribedLocked": "Sent by the vet with this treatment, so it can't be changed."
   }
 }

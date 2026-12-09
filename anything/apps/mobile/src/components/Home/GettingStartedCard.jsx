@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { View, Text } from "react-native";
 import { useRouter } from "expo-router";
 import { useTranslation } from "react-i18next";
@@ -23,15 +23,24 @@ export function GettingStartedCard({ onSharePost }) {
     enableNotifications,
     celebrated,
     markCelebrated,
+    progressReady = true,
+    retired = false,
   } = useGettingStarted();
   const [locallyDismissed, setLocallyDismissed] = useState(false);
+  // The celebration plays only when the owner watched the card go from not-done to done in this
+  // visit. A card that is complete the first time it can render is simply never shown.
+  const shownIncompleteFor = useRef(null); // pet id the incomplete checklist was last shown for
 
   // No active pet → nothing to activate yet.
   if (!pet) return null;
 
+  // Wait until the remembered progress is read and every live read has answered, so the card never
+  // shows a state that is about to change; a pet that finished everything before never sees it again.
+  if (!progressReady || retired) return null;
+
   // Complete: play the celebration ONCE, then retire for good (derived — no manual dismiss).
   if (activation.isComplete) {
-    if (celebrated || locallyDismissed) return null;
+    if (shownIncompleteFor.current !== pet.id || celebrated || locallyDismissed) return null;
     return (
       <Celebration
         petName={pet.name}
@@ -43,6 +52,8 @@ export function GettingStartedCard({ onSharePost }) {
       />
     );
   }
+
+  shownIncompleteFor.current = pet.id;
 
   const onPressItem = (key) => {
     switch (key) {

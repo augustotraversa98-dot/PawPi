@@ -116,9 +116,15 @@ export const RATE_LIMITS = {
   // these; the daily bucket caps the cost of one account.
   smart_entry_parse: { limit: 20, windowSeconds: 600 },
   smart_entry_parse_daily: { limit: 80, windowSeconds: 86400 },
-  // Voice transcription through ElevenLabs (dormant: also needs ELEVENLABS_API_KEY). Paid per minute of audio.
+  smart_entry_parse_monthly: { limit: 400, windowSeconds: 30 * 86400 },
+  smart_entry_parse_all_daily: { limit: 6000, windowSeconds: 86400 },
+  // Voice transcription through Deepgram or ElevenLabs (dormant: also needs a provider key). Paid per minute of audio.
   smart_entry_transcribe: { limit: 10, windowSeconds: 600 },
   smart_entry_transcribe_daily: { limit: 40, windowSeconds: 86400 },
+  // A month of takes per person (~5 a day), and ONE shared bucket for everyone (subject "smart-entry:all") so a launch day
+  // or an abuser cannot spend the provider credits: at 60 s a take, 3,000 takes is at most 50 hours of audio a day.
+  smart_entry_transcribe_monthly: { limit: 150, windowSeconds: 30 * 86400 },
+  smart_entry_transcribe_all_daily: { limit: 3000, windowSeconds: 86400 },
   // PawPi Sites AI editor: each request is a paid model call, per account. An owner editing their site by chat stays
   // far below these; the daily bucket caps the cost of one account.
   site_assistant: { limit: 20, windowSeconds: 600 },

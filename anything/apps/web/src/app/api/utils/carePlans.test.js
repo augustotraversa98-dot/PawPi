@@ -4,7 +4,7 @@ vi.mock("./sql", () => ({ default: () => [] }));
 vi.mock("./requestContext", () => ({ withSavepoint: (fn) => fn() }));
 vi.mock("./notify", () => ({ safeNotifyIsolated: vi.fn() }));
 
-import { answeredBody, courseDates, presentPlan, sentBody, shiftTimes, timesEvery } from "./carePlans";
+import { answeredBody, courseDates, keepVetPrescriber, presentPlan, sentBody, shiftTimes, timesEvery } from "./carePlans";
 
 describe("care plan schedules", () => {
   it("every N hours from a first time, within one day", () => {
@@ -46,5 +46,28 @@ describe("care plan sentences", () => {
     expect(answeredBody("en", { ownerName: "Ana", petName: "Rex", accepted: false, title: "Amoxicillin" })).toBe(
       "Ana declined Rex's treatment: Amoxicillin.",
     );
+  });
+});
+
+describe("a routine a vet's treatment created", () => {
+  const stored = { medicationName: "Amoxicillin", prescribedBy: "Vet Krauss", prescribedByProviderId: 9, carePlanId: 4 };
+
+  it("keeps who prescribed it through an edit (the form can neither change nor drop it)", () => {
+    const edited = { medicationName: "Amoxicilina", dose: "1", prescribedBy: "Someone else" };
+    expect(keepVetPrescriber(edited, stored)).toEqual({
+      medicationName: "Amoxicilina",
+      dose: "1",
+      prescribedBy: "Vet Krauss",
+      prescribedByProviderId: 9,
+      carePlanId: 4,
+    });
+    expect(keepVetPrescriber(edited, JSON.stringify(stored)).prescribedBy).toBe("Vet Krauss");
+  });
+
+  it("leaves the owner's own routines alone", () => {
+    const edited = { medicationName: "X", prescribedBy: "Dr. Reyes" };
+    expect(keepVetPrescriber(edited, { prescribedBy: "Dr. R" })).toBe(edited);
+    expect(keepVetPrescriber(edited, null)).toBe(edited);
+    expect(keepVetPrescriber(null, stored)).toBeNull();
   });
 });

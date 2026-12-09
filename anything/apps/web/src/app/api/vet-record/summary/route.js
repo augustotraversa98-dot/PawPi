@@ -56,13 +56,28 @@ async function GET(request) {
       `,
       // Current medications: the list the Medications tab shows (pet_medications, active and not removed). This counted
       // doses logged in the last 30 days, which is a different thing, so the badge and the list disagreed.
+      // Plus the meds set up as routines (ibuprofen, flea & tick…), which that tab now lists too (vaccines excluded:
+      // they have their own history).
       sql`
-        SELECT COUNT(*)::int as count
-        FROM pet_medications
-        WHERE pet_id = ${petId}
-          AND owner_user_id = ${ownerUserId}
-          AND status = 'active'
-          AND deleted_at IS NULL
+        SELECT (
+          (SELECT COUNT(*) FROM pet_medications
+            WHERE pet_id = ${petId}
+              AND owner_user_id = ${ownerUserId}
+              AND status = 'active'
+              AND deleted_at IS NULL)
+          +
+          (SELECT COUNT(*) FROM routines r,
+             jsonb_array_elements(
+               CASE WHEN jsonb_typeof(r.medical_care_details -> 'medicalCareItems') = 'array'
+                    THEN r.medical_care_details -> 'medicalCareItems' ELSE '[]'::jsonb END
+             ) AS item
+            WHERE r.pet_id = ${petId}
+              AND r.owner_user_id = ${ownerUserId}
+              AND r.routine_type = 'medical_care'
+              AND r.deleted_at IS NULL
+              AND COALESCE(item ->> 'type', '') <> 'vaccine'
+              AND COALESCE(NULLIF(btrim(item ->> 'name'), ''), NULLIF(btrim(item ->> 'productName'), '')) IS NOT NULL)
+        )::int AS count
       `,
       // Vaccines — "Vaccination History" reads pet_vaccinations, the vaccination
       // SSOT (0018). This counts vaccination EVENTS/records (provider-administered +

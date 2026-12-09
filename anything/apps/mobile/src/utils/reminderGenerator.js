@@ -353,6 +353,27 @@ function generateFeedingReminders(
   return reminders;
 }
 
+
+// Preset walk names a routine was saved with before they were localized (WalkRoutineModal / useWalkRoutineState):
+// "Mango · Morning walk" in a Spanish bell (TestFlight 1.0.7). A name the owner typed is kept as is.
+const PRESET_WALK_KEYS = {
+  "morning walk": ["walkRoutine.morningWalk", "Morning walk"],
+  "evening walk": ["walkRoutine.eveningWalk", "Evening walk"],
+  walk: ["walkRoutine.walkName", "Walk"],
+};
+
+/** Pure: the walk's name for reminders, in the app language when it is one of the preset names. */
+export function localizedWalkName(name) {
+  const trimmed = String(name ?? "").trim();
+  // A walk saved without a name (or with only spaces) still gets a readable reminder.
+  if (!trimmed) return gt("walkRoutine.walkName", "Walk");
+  const preset = PRESET_WALK_KEYS[trimmed.toLowerCase()];
+  if (!preset) return trimmed;
+  const localized = gt(preset[0], preset[1]);
+  // Same words in this language ("Morning Walk" in English): keep the casing it was saved with.
+  return localized.toLowerCase() === trimmed.toLowerCase() ? trimmed : localized;
+}
+
 function generateWalkReminders(
   routine,
   now,
@@ -368,7 +389,8 @@ function generateWalkReminders(
     const frequency = walk.frequency || ROUTINE_FREQUENCY.DAILY;
 
     // A walk saved without a name (or with only spaces) still gets a readable reminder.
-    const walkName = String(walk.name ?? "").trim() || gt("walkRoutine.walkName", "Walk");
+    // The preset names were stored in English ("Morning walk") even in Spanish; show them in the app language.
+    const walkName = localizedWalkName(walk.name);
     const pushWalk = (scheduledTime, id) => {
       reminders.push({
         id,

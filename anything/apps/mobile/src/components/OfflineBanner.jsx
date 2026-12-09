@@ -4,14 +4,18 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useTranslation } from "react-i18next";
 import { COLORS, TYPE, SPACING } from "@/constants/theme";
 import { useIsOnline } from "@/utils/connectivity";
+import { useOutboxPendingCount } from "@/utils/offlineOutbox";
 
 /**
  * Thin top strip shown while the device is offline (AUDIT_2026-09 A-06). Screens keep
  * rendering whatever is cached; this explains why lists look empty or a save failed,
- * instead of leaving the user to guess. Renders nothing while online.
+ * instead of leaving the user to guess. While saves made offline are waiting to sync, it says how many.
+ * Renders nothing while online.
  */
 export function OfflineBanner() {
   const online = useIsOnline();
+  // Health saves made while offline wait on the phone (utils/offlineOutbox): say so, so the owner knows they count.
+  const pending = useOutboxPendingCount();
   const insets = useSafeAreaInsets();
   const { t } = useTranslation();
 
@@ -36,7 +40,9 @@ export function OfflineBanner() {
       }}
     >
       <Text style={[TYPE.caption, { color: COLORS.cream, textAlign: "center" }]}>
-        {t("common.offlineBanner")}
+        {pending > 0
+          ? t("common.offlineBannerPending", { count: pending })
+          : t("common.offlineBanner")}
       </Text>
     </View>
   );

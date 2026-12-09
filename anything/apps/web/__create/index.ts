@@ -22,7 +22,8 @@ import { stampSessionExpired } from '../src/app/api/utils/sessionExpiredCode.js'
 import { blockProbePaths } from '../src/app/api/utils/probePaths.js';
 import { agentDiscovery } from '../src/app/api/utils/agentDiscovery.js';
 import { businessSites } from '../src/app/api/utils/businessSites.js';
-import { siteSitemap } from '../src/app/api/utils/siteSitemap.js';
+import { agentDirectory } from '../src/app/api/utils/agentDirectory.js';
+import { mainSitemap, siteSitemap } from '../src/app/api/utils/siteSitemap.js';
 import { sharedRecordHeaders } from '../src/app/api/utils/sharedRecordHeaders.js';
 import { serializeError } from 'serialize-error';
 import { metrics } from '@opentelemetry/api';
@@ -185,8 +186,13 @@ app.use('*', agentDiscovery());
 // PawPi Sites: each business's server-rendered website at /sitio/<slug> (+ index.md, llms.txt). GET/HEAD on those
 // paths only; anything that is not a live site falls through. See src/app/api/utils/businessSites.js.
 app.use('*', businessSites());
-// The sitemap of the live business sites (/sitemap-sitios.xml), named in public/robots.txt. See
+// The public, read-only business directory for AI agents: /sitios.json, /openapi.json and the MCP server at /mcp.
+// Those exact paths only. See src/app/api/utils/agentDirectory.js.
+app.use('*', agentDirectory());
+// The main sitemap (/sitemap.xml, with a UTF-8 charset) and the sitemap of the live business sites
+// (/sitemap-sitios.xml), both named in public/robots.txt. See
 // src/app/api/utils/siteSitemap.js.
+app.use('*', mainSitemap());
 app.use('*', siteSitemap());
 
 // The shared record page (a pet owner's record link) is never cached or indexed. See

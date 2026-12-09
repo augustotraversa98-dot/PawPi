@@ -1,4 +1,4 @@
-**Last updated:** December 1, 2026
+**Last updated:** December 9, 2026
 
 This Privacy Policy explains how Tanquetats 2022 ("PawPi," "we," "us") collects, uses, and
 shares information when you use the PawPi mobile app and related services (the "Service"). PawPi is
@@ -91,7 +91,8 @@ Where data-protection law (such as the GDPR) applies, we rely on:
   sharing pet health data with a service business (such as a vet), and for leaderboard opt-in. You
   can withdraw consent at any time (see Section 10).
 - **Legitimate interests** — to secure the Service, prevent abuse and fraud, and operate and improve
-  core functionality, balanced against your rights.
+  core functionality, and to build anonymous, aggregated pet insights (Section 5), balanced against
+  your rights.
 - **Legal obligation** — to keep records the law requires (e.g. certain transaction records) and to
   respond to lawful requests.
 
@@ -110,6 +111,8 @@ We use the information to:
 - keep the Service safe: enforce our Terms, run content-moderation and blocking, detect and prevent
   abuse and fraud;
 - find and fix bugs and improve the app, using anonymous usage and diagnostics data (see
+  Section 5);
+- build anonymous, aggregated statistics from pet logs and searches (see "Anonymous pet insights" in
   Section 5);
 - comply with legal obligations and respond to lawful requests.
 
@@ -178,6 +181,37 @@ remove it.
 
 We can also switch this collection off for everyone from our servers at any time, and the app will
 stop sending.
+
+### Anonymous pet insights
+
+PawPi learns from everything owners log, so the app can get better for every dog. For that we build
+**anonymous, aggregated statistics** from the pet information and logs in Section 2 (for example
+species, breed, age range, size range, and whether a vomiting episode, a walk or a weight was logged
+in a month) and from what people search for in the app (for example "vet, Saturday morning,
+Palermo", how far ahead, and how many results were found).
+
+- **Only groups, never individuals.** A statistic is only kept when it covers at least **10
+  different owners** (or, for searches, at least 10 searches). It contains no names, accounts, pet
+  names, photos, notes, documents, exact dates, addresses or locations finer than a neighbourhood or
+  city.
+- **Searches are anonymous from the start.** We store the type of service, a neighbourhood or city
+  label, the wanted day and part of the day, simple filters and a result range, with no account,
+  device identifier or search text.
+- **What we use it for.** To improve PawPi (for example, to show you how your dog compares with
+  similar dogs, or to help more businesses with free appointments join where people are looking), and
+  to describe overall patterns, in aggregated form only, to businesses, veterinarians and insurers
+  that work with PawPi. **We never sell your personal information and never give anyone your or your
+  pet's records through this.**
+- **Your control.** This is on by default. You can turn it off at any time in **Settings → Help
+  build anonymous pet insights**. When it is off, your pets' logs are left out of every later update
+  of these statistics, including past months. Statistics already built hold no information about you.
+  Voice entry in Quick add is available while this is on; with it off you can still type and log
+  everything by hand.
+- **Legal basis.** Our legitimate interest in improving the Service with anonymous statistics
+  (GDPR art. 6(1)(f)); switching it off is your right to object. In Argentina, data is used only in
+  dissociated form (Law 25.326).
+- **Retention.** Anonymous search records are deleted after 25 months; the aggregated statistics
+  contain no personal data.
 
 ## 6. Health information disclaimer
 

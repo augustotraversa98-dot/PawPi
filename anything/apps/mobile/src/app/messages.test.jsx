@@ -129,13 +129,14 @@ test("tapping a DM opens /chat; a business opens /provider-chat", () => {
       otherUserId: "9",
       otherName: "Jane Doe",
       otherAvatar: "https://x/a.png",
+      otherPetId: "",
     },
   });
 
   fireEvent.press(getByTestId("biz-thread"));
   expect(mockPush).toHaveBeenCalledWith({
     pathname: "/provider-chat",
-    params: { threadId: "7", providerName: "Happy Paws Vet", ownerUserId: "5" },
+    params: { threadId: "7", providerName: "Happy Paws Vet", providerSlug: "", ownerUserId: "5" },
   });
 });
 
@@ -160,6 +161,7 @@ test("searching an owner and tapping opens /chat immediately (the chat screen st
       otherUserId: "42",
       otherName: "Sam Park",
       otherAvatar: "",
+      otherPetId: "",
     },
   });
 });

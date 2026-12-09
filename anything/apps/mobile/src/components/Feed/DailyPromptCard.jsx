@@ -1,6 +1,6 @@
 import React from "react";
 import { View, Text } from "react-native";
-import { Camera, Sparkles, PawPrint } from "lucide-react-native";
+import { Camera, Sparkles, PawPrint, Plus } from "lucide-react-native";
 import { useTranslation } from "react-i18next";
 import {
   COLORS,
@@ -12,12 +12,24 @@ import {
 } from "@/constants/theme";
 import { Card, PressableScale } from "@/components/ui";
 import { speciesEmoji } from "@/constants/species";
+import { canAddToToday } from "@/hooks/useDailyAllowance";
+
+// Daily carousel (0181): after the first item of the day, the card offers the next one — the video
+// after a photo, the photo after a video, or (lucky day) "add more, N left". It joins today's post.
+function addLabelKey(allowance) {
+  if (allowance.lucky) return "feed.promptAddMore";
+  if (allowance.can_post_video && !allowance.can_post_photo) return "feed.promptAddVideo";
+  if (allowance.can_post_photo && !allowance.can_post_video) return "feed.promptAddPhoto";
+  return "feed.promptAddMore";
+}
 
 export function DailyPromptCard({
   petName,
   petSpecies,
   hasPostedToday,
   todayPostId,
+  // What the viewer may still add to today's post (null/undefined = unknown → no "add" button).
+  dailyAllowance = null,
   onPostPress,
   onViewTodayPost,
   // The viewer cannot post for this dog (a caregiver): its name. No post button, only what is going on.
@@ -135,8 +147,32 @@ export function DailyPromptCard({
               { color: "#388E3C", textAlign: "center", marginBottom: SPACING.sm },
             ]}
           >
-            {t("feed.promptPostedBody", { petName })}
+            {canAddToToday(dailyAllowance)
+              ? t("feed.promptPostedAddBody", { petName })
+              : t("feed.promptPostedBody", { petName })}
           </Text>
+          {canAddToToday(dailyAllowance) && onPostPress ? (
+            <PressableScale
+              onPress={onPostPress}
+              accessibilityRole="button"
+              testID="daily-prompt-add-more"
+              style={{
+                backgroundColor: COLORS.coral,
+                borderRadius: RADIUS.control,
+                paddingVertical: SPACING.sm,
+                paddingHorizontal: SPACING.lg,
+                flexDirection: "row",
+                alignItems: "center",
+                gap: 6,
+                marginBottom: SPACING.xs,
+              }}
+            >
+              <Plus size={16} color="#FFF" />
+              <Text style={[TYPE.subhead, { color: "#FFF", flexShrink: 1 }]}>
+                {t(addLabelKey(dailyAllowance), { count: dailyAllowance.remaining })}
+              </Text>
+            </PressableScale>
+          ) : null}
           {todayPostId && onViewTodayPost && (
             <PressableScale
               onPress={onViewTodayPost}

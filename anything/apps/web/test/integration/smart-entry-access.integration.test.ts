@@ -117,13 +117,13 @@ describe("POST /smart-entry/parse", () => {
   it("with an allowlist of user_profiles ids, only those accounts get in", async () => {
     vi.stubEnv("SMART_ENTRY_ALLOWED_USERS", `${OWNER.profileId}`);
     as(FAMILY);
-    expect(await (await api.request("/smart-entry/status")).json()).toEqual({ enabled: false });
+    expect(await (await api.request("/smart-entry/status")).json()).toMatchObject({ enabled: false });
     const refused = await parse(OWNER.petId);
     expect(refused.status).toBe(403);
     expect(await refused.json()).toEqual({ error: "Quick add isn't available for this account" });
     expect(model).not.toHaveBeenCalled();
     as(OWNER);
-    expect(await (await api.request("/smart-entry/status")).json()).toEqual({ enabled: true });
+    expect(await (await api.request("/smart-entry/status")).json()).toMatchObject({ enabled: true });
     expect((await parse(OWNER.petId)).status).toBe(200);
     expect(model).toHaveBeenCalledTimes(1);
   });
@@ -131,7 +131,7 @@ describe("POST /smart-entry/parse", () => {
   it("with the switch on and no allowlist: nobody, no model call", async () => {
     vi.stubEnv("SMART_ENTRY_ALLOWED_USERS", "");
     as(OWNER);
-    expect(await (await api.request("/smart-entry/status")).json()).toEqual({ enabled: false });
+    expect(await (await api.request("/smart-entry/status")).json()).toMatchObject({ enabled: false });
     expect((await parse(OWNER.petId)).status).toBe(403);
     expect(model).not.toHaveBeenCalled();
   });

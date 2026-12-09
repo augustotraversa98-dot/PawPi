@@ -20,7 +20,10 @@ function useInsetsOrZero() {
 // Shown once, before the microphone is first used in Quick add (Apple 5.1.2(i): name who receives the data and ask first):
 // the phone's speech recognizer (on iPhone this can involve Apple), PawPi's server and Anthropic for the text, and that
 // PawPi stores no audio. The caller owns what each button does.
-export default function VoiceConsentScreen({ onAllow, onNotNow }) {
+// The provider names shown when the app records (mode "recorded"): who turns the recording into text.
+const PROVIDER_NAMES = { deepgram: "Deepgram", elevenlabs: "ElevenLabs" };
+
+export default function VoiceConsentScreen({ onAllow, onNotNow, mode = "dictation", provider = null }) {
   const { t } = useTranslation();
   const insets = useInsetsOrZero();
   const paragraph = [TYPE.body, { color: COLORS.mutedBrown, marginTop: SPACING.md, textAlign: "center", lineHeight: 21 }];
@@ -45,9 +48,19 @@ export default function VoiceConsentScreen({ onAllow, onNotNow }) {
         >
           {t("smartEntry.voiceConsent.title")}
         </Text>
-        <Text style={paragraph}>{t("smartEntry.voiceConsent.recognizer")}</Text>
+        {mode === "recorded" ? (
+          <Text testID="voice-consent-recorded" style={paragraph}>
+            {t("smartEntry.voiceConsent.recorded", {
+              provider: PROVIDER_NAMES[provider] || t("smartEntry.voiceConsent.providerFallback"),
+            })}
+          </Text>
+        ) : (
+          <Text style={paragraph}>{t("smartEntry.voiceConsent.recognizer")}</Text>
+        )}
         <Text style={paragraph}>{t("smartEntry.voiceConsent.text")}</Text>
-        <Text style={paragraph}>{t("smartEntry.voiceConsent.audio")}</Text>
+        <Text style={paragraph}>
+          {t(mode === "recorded" ? "smartEntry.voiceConsent.audioRecorded" : "smartEntry.voiceConsent.audio")}
+        </Text>
         {PRIVACY_POLICY_URL ? (
           <TouchableOpacity
             testID="voice-consent-privacy"

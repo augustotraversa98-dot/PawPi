@@ -186,6 +186,8 @@ Items marked **NEW vs. this doc before the sweep** are changes you may need to m
 | Usage Data → Product Interaction | **Not linked** | Analytics | Anonymous telemetry (build 26+); already published |
 | Diagnostics → Performance Data | **Not linked** | Analytics | Already published |
 | Diagnostics → Other Diagnostic Data | **Not linked** | Analytics | Already published |
+| Search History → **Search History** (own category in ASC, not under Usage Data) | **Not linked** | Analytics, Product Personalization | **NEW with the anonymous insights code PR (migration 0182).** Each discovery search stores an anonymous demand signal (service type, neighbourhood/city, wanted day / part of day, result range), with no account, device id or search text. Replaces the "None declared" line below once that PR ships. |
+| User Content → Other User Content (purpose) | Linked | **add Analytics** | **NEW with 0182.** Pet logs also feed k-anonymous aggregate statistics (≥ 10 owners per cell, opt-out in Settings). Aggregates are not linked; the source data is the same User Content already declared. |
 
 Not declared: Crash Data (no crash SDK), Health & Fitness (that category is the person's own HealthKit data),
 Financial Info, Advertising Data, Browsing History, Contacts, Sensitive Info.
@@ -197,7 +199,7 @@ Financial Info, Advertising Data, Browsing History, Contacts, Sensitive Info.
 | User Content → Emails or Text Messages | Linked | App Functionality | In-app messages with providers/other owners are currently covered by Other User Content; Apple's definition of this type names message content, so a reviewer could ask for it. |
 | User Content → Audio Data | Linked | App Functionality | Telehealth video calls (Daily.co) carry live audio; not recorded, so Apple's "not kept longer than needed" exclusion probably applies. |
 | Identifiers → Device ID (telemetry/updates) | Not linked | Analytics (telemetry) and App Functionality (Expo Updates) | Random `install_id` and Expo's random client id are not device identifiers, but this is the safest reading if review pushes back. |
-| Usage Data → Search History | Not linked | App Functionality | The Services "search a location" text is sent to OpenStreetMap Nominatim. |
+| Search History → Search History | Not linked | App Functionality | The Services "search a location" text is sent to OpenStreetMap Nominatim. |
 
 ## Google Play — Data safety form (added 2026-12-02)
 

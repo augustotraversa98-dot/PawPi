@@ -11,7 +11,13 @@ let mockEnabled = true;
 let mockOnline = true;
 let mockPet;
 
-jest.mock("expo-router", () => ({ useRouter: () => ({ back: mockBack, push: jest.fn() }), Stack: { Screen: () => null } }));
+let mockParams = {};
+let mockPets;
+jest.mock("expo-router", () => ({
+  useRouter: () => ({ back: mockBack, push: jest.fn() }),
+  useLocalSearchParams: () => mockParams,
+  Stack: { Screen: () => null },
+}));
 jest.mock("react-native-safe-area-context", () => ({ useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }) }));
 jest.mock("lucide-react-native", () => new Proxy({}, { get: (_, key) => (key === "then" ? undefined : () => null) }));
 jest.mock("react-i18next", () => {
@@ -25,8 +31,14 @@ jest.mock("react-i18next", () => {
   };
 });
 jest.mock("@tanstack/react-query", () => ({ useQueryClient: () => ({ invalidateQueries: mockInvalidate }) }));
-jest.mock("@/hooks/usePetProfile", () => ({ useCurrentPet: () => ({ data: mockPet }) }));
-jest.mock("@/hooks/useSmartEntryStatus", () => ({ useSmartEntryStatus: () => mockEnabled }));
+jest.mock("@/hooks/usePetProfile", () => ({
+  useCurrentPet: () => ({ data: mockPet }),
+  usePetProfile: () => ({ data: mockPets ?? (mockPet ? [mockPet] : []) }),
+}));
+jest.mock("@/hooks/useSmartEntryStatus", () => ({
+  useSmartEntryStatus: () => mockEnabled,
+  useSmartEntryInfo: () => ({ enabled: mockEnabled, voice: false, voiceProvider: null, maxSeconds: 60 }),
+}));
 jest.mock("@/utils/connectivity", () => ({ useIsOnline: () => mockOnline }));
 jest.mock("@/utils/auth/store", () => ({ useAuthStore: (select) => select({ auth: { user: { id: 3 } } }) }));
 jest.mock("@/store/routinesStore", () => ({ __esModule: true, default: { getState: () => ({ addRoutine: mockAddRoutine }) } }));
@@ -79,6 +91,8 @@ beforeEach(() => {
   mockEnabled = true;
   mockOnline = true;
   mockPet = { id: 7, name: "Rex", species: "dog", access_role: "owner" };
+  mockPets = undefined;
+  mockParams = {};
   posts = [];
   failOnce = new Set();
   mockAddRoutine.mockResolvedValue({});

@@ -5,6 +5,7 @@ import { render } from "@testing-library/react-native";
 
 jest.mock("expo-image", () => ({ Image: () => null }));
 jest.mock("react-i18next", () => require("@/i18n/testMock").makeReactI18nextMock());
+jest.mock("./FeedVideo", () => ({ FeedVideo: () => null })); // expo-av is native
 let mockWidth = 360;
 jest.mock("react-native/Libraries/Utilities/useWindowDimensions", () => ({
   __esModule: true,

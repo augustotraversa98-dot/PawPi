@@ -15,12 +15,15 @@ import eulaEn from "@/content/legal/eula.en.md?raw";
 import eulaEs from "@/content/legal/eula.es.md?raw";
 import supportEn from "@/content/legal/support.en.md?raw";
 import supportEs from "@/content/legal/support.es.md?raw";
+import childSafetyEn from "@/content/legal/child-safety.en.md?raw";
+import childSafetyEs from "@/content/legal/child-safety.es.md?raw";
 
 const LEGAL_CONTENT = {
   privacy: { es: privacyEs, en: privacyEn },
   terms: { es: termsEs, en: termsEn },
   eula: { es: eulaEs, en: eulaEn },
   support: { es: supportEs, en: supportEn },
+  "child-safety": { es: childSafetyEs, en: childSafetyEn },
 };
 
 const storeLink = (lang) => `[${APP_STORE_BADGE_LABELS[lang]}](${appStoreUrl(lang)})`;
@@ -120,7 +123,7 @@ function landingMarkdown(page, lang) {
 }
 
 // Pages that have a markdown version, by path.
-export const MARKDOWN_PATHS = ["/", "/privacy", "/terms", "/eula", "/support", ...LANDING_PATHS];
+export const MARKDOWN_PATHS = ["/", "/privacy", "/terms", "/eula", "/support", "/child-safety", ...LANDING_PATHS];
 
 export function markdownPage(path, lang) {
   const landing = landingByPath(path);

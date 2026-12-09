@@ -44,7 +44,7 @@ import {
   SNOOZE_OPTIONS,
   REMINDER_TYPE_CONFIG,
 } from "@/data/remindersData";
-import { generateRemindersFromRoutine, generateOverdueInstances } from "./reminderGenerator";
+import { generateRemindersFromRoutine, generateOverdueInstances, localizedWalkName } from "./reminderGenerator";
 import { generateNotificationFromReminder } from "./notificationGenerator";
 import {
   buildEventNotes,
@@ -139,7 +139,7 @@ describe("reminderGenerator is localized without touching identity", () => {
     expect(by((r) => r.type === "feeding").title).toBe("Comida");
     expect(by((r) => r.type === "feeding").description).toBe("Es hora de comida");
     expect(by((r) => r.type === "feeding").primaryAction).toBe("Registrar comida");
-    expect(by((r) => r.type === "walk").description).toBe("Es hora de morning walk"); // user-named walk stays as typed
+    expect(by((r) => r.type === "walk").description).toBe("Es hora de caminata de la mañana"); // the preset name, in Spanish
     expect(by((r) => r.type === "walk").primaryAction).toBe("Empezar paseo");
     const med = by((r) => r.type === "medication");
     expect(med.title).toBe("Medicación");
@@ -219,6 +219,22 @@ describe("reminderGenerator is localized without touching identity", () => {
     expect(photoCheckTitle(undefined)).toBe("Foto del cuerpo");
     expect(photoCheckDescription(undefined)).toBe("Sacá una foto de la zona del cuerpo");
     expect(photoCheckDescription("whiskers")).toBe("Sacá una foto de whiskers");
+  });
+
+  it("preset walk names saved in English show in Spanish; a name the owner typed is kept", () => {
+    expect(localizedWalkName("Morning walk")).toBe("Caminata de la mañana");
+    expect(localizedWalkName("Evening walk")).toBe("Caminata de la tarde");
+    expect(localizedWalkName("Walk")).toBe("Caminata");
+    expect(localizedWalkName("  ")).toBe("Caminata");
+    expect(localizedWalkName("Paseo al parque")).toBe("Paseo al parque");
+  });
+
+  it("an area saved as its English label is still translated (\"Paws\" → patas, 1.0.7 TestFlight)", () => {
+    expect(photoCheckTitle("Paws")).toBe("Foto de las patas");
+    expect(photoCheckDescription("Paws")).toBe("Sacá una foto de las patas");
+    expect(photoCheckTitle("PAWS")).toBe("Foto de las patas");
+    expect(photoCheckDescription("Skin & Fur")).toBe("Sacá una foto de la piel y el pelaje");
+    expect(photoCheckDescription("Full Body")).toBe("Sacá una foto de todo el cuerpo");
   });
 });
 

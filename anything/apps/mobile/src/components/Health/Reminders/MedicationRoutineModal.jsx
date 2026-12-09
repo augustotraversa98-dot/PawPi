@@ -11,7 +11,7 @@ import {
 import { Switch } from "@/components/ui/Switch";
 import KeyboardSafeSheet from "@/components/KeyboardSafeSheet";
 import useFormBaseline from "@/hooks/useFormBaseline";
-import { X } from "lucide-react-native";
+import { Lock, X } from "lucide-react-native";
 import { useTranslation } from "react-i18next";
 import { ROUTINE_TYPES, ROUTINE_FREQUENCY } from "@/data/routinesData";
 import DateField from "@/components/DateField";
@@ -47,6 +47,8 @@ export default function MedicationRoutineModal({
   );
   const [endDate, setEndDate] = useState("");
   const [prescribedBy, setPrescribedBy] = useState("");
+  // Created by accepting a vet's treatment: "Prescribed by" is the vet's and stays locked.
+  const fromVet = editingRoutine?.carePlanId != null && !!editingRoutine?.prescribedBy;
   const [instructions, setInstructions] = useState("");
   const [reminderEnabled, setReminderEnabled] = useState(true);
   const [timeSensitive, setTimeSensitive] = useState(true);
@@ -403,23 +405,47 @@ export default function MedicationRoutineModal({
       >
         {t("routinesUi.medication.prescribedBy")}
       </Text>
-      <TextInput
-        accessibilityLabel={t("routinesUi.medication.prescribedBy")}
-        value={prescribedBy}
-        onChangeText={setPrescribedBy}
-        placeholder={t("health.reminders.medication.vetPlaceholder")}
-        placeholderTextColor={C.mutedBrown}
-        style={{
-          backgroundColor: C.card,
-          borderRadius: 12,
-          padding: 12,
-          fontSize: 15,
-          color: C.warmBrown,
-          borderWidth: 1,
-          borderColor: C.peach,
-          marginBottom: 20,
-        }}
-      />
+      {fromVet ? (
+        // A treatment the vet sent: who prescribed it is part of it, so it is shown, not editable (the server keeps it too).
+        <View
+          testID="medication-prescribed-by-locked"
+          accessible
+          accessibilityLabel={`${t("routinesUi.medication.prescribedBy")}: ${prescribedBy}. ${t("carePlans.prescribedLocked")}`}
+          style={{
+            backgroundColor: C.sand,
+            borderRadius: 12,
+            padding: 12,
+            marginBottom: 20,
+            flexDirection: "row",
+            alignItems: "center",
+            gap: 8,
+          }}
+        >
+          <Lock size={16} color={C.mutedBrown} />
+          <View style={{ flex: 1 }}>
+            <Text style={{ fontSize: 15, fontWeight: "600", color: C.warmBrown }}>{prescribedBy}</Text>
+            <Text style={{ fontSize: 12, color: C.mutedBrown, marginTop: 2 }}>{t("carePlans.prescribedLocked")}</Text>
+          </View>
+        </View>
+      ) : (
+        <TextInput
+          accessibilityLabel={t("routinesUi.medication.prescribedBy")}
+          value={prescribedBy}
+          onChangeText={setPrescribedBy}
+          placeholder={t("health.reminders.medication.vetPlaceholder")}
+          placeholderTextColor={C.mutedBrown}
+          style={{
+            backgroundColor: C.card,
+            borderRadius: 12,
+            padding: 12,
+            fontSize: 15,
+            color: C.warmBrown,
+            borderWidth: 1,
+            borderColor: C.peach,
+            marginBottom: 20,
+          }}
+        />
+      )}
 
       <Text
         style={{
