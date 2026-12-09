@@ -7,7 +7,8 @@
 // goes straight to the next handler untouched. Registered in __create/index.ts after blockProbePaths()
 // and before the API routes / React Router handler.
 //
-// PUBLISH ONLY WHAT EXISTS. PawPi has no public third-party API, no OpenAPI document, no MCP server and
+// PUBLISH ONLY WHAT EXISTS. The one public third-party API is the read-only business directory
+// (/sitios.json, described by /openapi.json, also as an MCP server at /mcp; see agentDirectory.js). There is
 // no A2A agent; nothing here may claim otherwise. The agent skills (lib/agent/skills.js) are read-only
 // SKILL.md descriptions of the public app, served at /.well-known/agent-skills/<name>/SKILL.md.
 //
@@ -21,12 +22,18 @@ export const API_CATALOG_PATH = "/.well-known/api-catalog";
 export const SKILLS_INDEX_PATH = "/.well-known/agent-skills/index.json";
 export const AI_CATALOG_PATH = "/.well-known/ai-catalog.json";
 
-// RFC 9727. The one endpoint meant to be called by anyone is the liveness probe. No service-desc (there
-// is no OpenAPI document) and no service-doc (it has no documentation page). The token-based
+// RFC 9727. Two public endpoints: the read-only business directory (with its OpenAPI description and the
+// MCP server that serves the same data) and the liveness probe. The token-based
 // /api/public/emergency/* reads are deliberately absent: they serve whoever scans a dog's tag, and are
 // not an API to be discovered.
 export const API_CATALOG = {
   linkset: [
+    {
+      anchor: `${SITE_URL}/sitios.json`,
+      "service-desc": [{ href: `${SITE_URL}/openapi.json`, type: "application/openapi+json" }],
+      "service-doc": [{ href: `${SITE_URL}/llms.txt`, type: "text/plain" }],
+      alternate: [{ href: `${SITE_URL}/mcp`, type: "application/json", title: "MCP server (Streamable HTTP)" }],
+    },
     {
       anchor: `${SITE_URL}/api/health/deep`,
       status: [{ href: `${SITE_URL}/api/health/deep`, type: "application/json" }],
@@ -58,8 +65,9 @@ export const AI_CATALOG = {
       url: `${SITE_URL}${API_CATALOG_PATH}`,
       representativeQueries: [
         "which public API endpoints does PawPi publish",
+        "find a vet or pet shop near me on PawPi",
+        "which pet shops have dog food in stock",
         "is the PawPi service up",
-        "where is the PawPi health status endpoint",
       ],
     },
   ],
