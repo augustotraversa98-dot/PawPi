@@ -56,7 +56,7 @@ export async function loadPublicSite(slug) {
   try {
     const rows = await sql`
       SELECT
-        p.id, p.slug, p.name, p.provider_type, p.bio, p.logo_url, p.cover_image_url,
+        p.id, p.slug, p.name, p.provider_type, p.bio, p.logo_url, p.cover_image_url, p.time_zone,
         p.website_url, p.instagram_url, p.facebook_url, p.google_maps_url,
         (SELECT ROUND(AVG(r.rating)::numeric, 1) FROM provider_reviews r WHERE r.provider_id = p.id AND r.hidden_at IS NULL) AS avg_rating,
         (SELECT COUNT(*)::int FROM provider_reviews r WHERE r.provider_id = p.id AND r.hidden_at IS NULL) AS review_count,
@@ -119,6 +119,7 @@ function toModel(row, content) {
       instagram_url: row.instagram_url,
       facebook_url: row.facebook_url,
       google_maps_url: row.google_maps_url,
+      time_zone: row.time_zone ?? null,
       status: row.provider_status ?? "published",
       avg_rating: row.avg_rating,
       review_count: row.review_count,

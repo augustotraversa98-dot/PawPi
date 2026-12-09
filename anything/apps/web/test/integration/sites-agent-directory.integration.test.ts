@@ -147,3 +147,48 @@ describe("one business's record", () => {
     expect(await loadPublicSite('hidden-provider')).toBeNull();
   });
 });
+
+describe('free appointments', () => {
+  // The first Wednesday at least 2 days ahead: "now" never drops its slots, and it stays inside free_on's 60 days.
+  const WED = (() => {
+    const d = new Date(Date.now() + 2 * 86400000);
+    d.setUTCDate(d.getUTCDate() + ((3 - d.getUTCDay() + 7) % 7));
+    return d.toISOString().slice(0, 10);
+  })();
+  let loadOpenSlots: (p: any[], o?: any) => Promise<Map<number, any>>;
+  let makeDirectory: (d?: any) => any;
+
+  beforeAll(async () => {
+    ({ loadOpenSlots } = await import('@/lib/sites/openSlots'));
+    ({ makeDirectory } = await import('@/app/api/utils/agentDirectory'));
+  });
+
+  beforeEach(async () => {
+    await raw`update providers set time_zone = 'UTC' where id in (${SHOP}, ${VET}, ${DRAFT_SITE})`;
+    // weekday 2 = Wednesday: the vet 09:00-10:00 in 30-min slots; the hidden draft site too.
+    await raw`
+      insert into provider_availability (provider_id, staff_user_id, capability, weekday, start_time, end_time, slot_minutes, active)
+      values (${VET}, null, null, 2, '09:00', '10:00', 30, true), (${DRAFT_SITE}, null, null, 2, '09:00', '10:00', 30, true)
+    `;
+    // A business calendar block takes 09:00-09:30.
+    await raw`
+      insert into provider_calendar_entries (provider_id, kind, title, starts_at, ends_at)
+      values (${VET}, 'block', 'Cerrado', ${WED + 'T09:00:00Z'}, ${WED + 'T09:30:00Z'})
+    `;
+  });
+
+  it('reads windows minus taken time with no identity in scope', async () => {
+    const open = await loadOpenSlots([{ id: VET, time_zone: 'UTC' }, { id: SHOP, time_zone: 'UTC' }], { dates: [WED] });
+    expect(open.get(VET).slots).toEqual([{ start: `${WED}T09:30:00.000Z`, end: `${WED}T10:00:00.000Z` }]);
+    expect(open.get(SHOP).slots).toEqual([]);
+  });
+
+  it('free_on finds only live businesses with a free slot that day', async () => {
+    const directory = makeDirectory({ origin: 'https://www.pawpi.info' });
+    const out = await directory.search({ free_on: WED });
+    expect(out.results.map((r: any) => r.slug)).toEqual(['vet-cordoba']);
+    expect(out.results[0].free_appointments.slots[0]).toMatchObject({ local_date: WED, local_time: '09:30' });
+    expect((await directory.search({ free_on: WED, at_time: '09:00' })).results).toHaveLength(1);
+    expect((await directory.search({ free_on: WED, part_of_day: 'afternoon' })).results).toEqual([]);
+  });
+});

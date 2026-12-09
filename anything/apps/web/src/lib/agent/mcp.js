@@ -18,7 +18,8 @@ export const MCP_TOOLS = [
     description:
       "Find pet businesses (vets, pet shops, dog walkers, groomers, daycare, shelters) that publish a site on PawPi, mostly in Argentina. " +
       "Search by text (business name, service, product, brand or category, in Spanish or English), type, and place (lat/lng, optional radius). " +
-      "Set in_stock_only to find shops that have a matching product in stock. Results are nearest first when lat/lng are given. " +
+      "Set in_stock_only to find shops that have a matching product in stock. Set free_on (and optionally part_of_day or at_time) " +
+      "to find businesses with a free appointment that day, e.g. a dog walker free on Monday at 9:00. Results are nearest first when lat/lng are given. " +
       "Each result has the address, phone, WhatsApp, rating, matching products (price, brand, stock) and services (price, duration), " +
       "and a url to cite. Call get_pet_business with the slug for opening hours and everything else.",
     inputSchema: {
@@ -30,6 +31,13 @@ export const MCP_TOOLS = [
         lng: { type: "number", description: "Longitude of the place to search near." },
         radius_km: { type: "number", description: "Only businesses within this distance (needs lat/lng, max 200)." },
         in_stock_only: { type: "boolean", description: "Only shops with a matching product in stock." },
+        free_on: {
+          type: "string",
+          description:
+            "YYYY-MM-DD. Only businesses with a free appointment that day (in the business's local time), with their free slots. Up to 60 days ahead.",
+        },
+        part_of_day: { type: "string", enum: ["any", "morning", "afternoon", "evening"], description: "With free_on: morning < 12:00, afternoon 12-17, evening ≥ 17:00." },
+        at_time: { type: "string", description: "With free_on: HH:MM, a slot starting within that hour, e.g. '09:00'." },
         limit: { type: "integer", minimum: 1, maximum: 20, description: "Results to return (default 10)." },
       },
       additionalProperties: false,
@@ -41,7 +49,8 @@ export const MCP_TOOLS = [
     title: "Get a pet business",
     description:
       "Everything a PawPi business publishes: description, every location with address, map point, phone and opening hours, " +
-      "services with prices and durations, products with price, brand and stock, rating and recent reviews, WhatsApp and links, " +
+      "services with prices and durations, products with price, brand and stock, free appointments in the next 7 days, " +
+      "rating and recent reviews, WhatsApp and links, " +
       "plus its schema.org record. Use the slug from search_pet_businesses.",
     inputSchema: {
       type: "object",
@@ -74,6 +83,9 @@ async function callTool(name, args, { search, get }) {
       lng: args.lng,
       radius_km: args.radius_km,
       in_stock: args.in_stock_only === true,
+      free_on: args.free_on,
+      part_of_day: args.part_of_day,
+      at_time: args.at_time,
       limit: args.limit,
     });
     if (out.error) return toolText(out.error, true);

@@ -9,6 +9,7 @@
 import sql from "@/app/api/utils/sql";
 import { SITE_SLUG_RE } from "@/lib/sites/load";
 import { SITE_COPY } from "@/lib/sites/copy";
+import { isDateStr, resolveAt, resolvePart, weekdaysOf, DAY_PARTS } from "@/app/api/utils/openSlotSearch";
 
 const UNDEFINED_TABLE = "42P01";
 
@@ -18,6 +19,9 @@ const DEFAULT_RESULTS = 10;
 const MAX_QUERY = 100;
 const MAX_RADIUS_KM = 200;
 const MATCHES_PER_BUSINESS = 5;
+// How far ahead an agent may ask for free appointments.
+const MAX_FREE_DAYS_AHEAD = 60;
+export const PARTS_OF_DAY = Object.keys(DAY_PARTS);
 
 function num(value) {
   if (value === null || value === undefined || value === "") return null;
@@ -45,6 +49,27 @@ export function parseSearchParams(input = {}) {
   if (radiusKm !== null && (radiusKm <= 0 || lat === null)) return { error: "radius_km needs lat and lng and must be > 0" };
   if (radiusKm !== null) radiusKm = Math.min(radiusKm, MAX_RADIUS_KM);
 
+  let freeOn = null;
+  let part = "any";
+  let atMinute = null;
+  if (input.free_on != null && input.free_on !== "") {
+    freeOn = String(input.free_on);
+    if (!isDateStr(freeOn)) return { error: "free_on must be a YYYY-MM-DD date" };
+    const today = new Date().toISOString().slice(0, 10);
+    const latest = new Date(Date.now() + MAX_FREE_DAYS_AHEAD * 86400000).toISOString().slice(0, 10);
+    if (freeOn < addDaysUtc(today, -1) || freeOn > latest) return { error: `free_on must be from today to ${MAX_FREE_DAYS_AHEAD} days ahead` };
+    if (input.part_of_day != null && input.part_of_day !== "" && !PARTS_OF_DAY.includes(input.part_of_day)) {
+      return { error: `part_of_day must be one of: ${PARTS_OF_DAY.join(", ")}` };
+    }
+    part = resolvePart(input.part_of_day);
+    if (input.at_time != null && input.at_time !== "") {
+      atMinute = resolveAt(input.at_time);
+      if (atMinute === null) return { error: "at_time must be HH:MM (24 h)" };
+    }
+  } else if ((input.part_of_day ?? "") !== "" || (input.at_time ?? "") !== "") {
+    return { error: "part_of_day and at_time need free_on" };
+  }
+
   const limitN = Number.parseInt(input.limit ?? "", 10);
   const limit = Number.isFinite(limitN) && limitN > 0 ? Math.min(limitN, MAX_RESULTS) : DEFAULT_RESULTS;
 
@@ -57,8 +82,17 @@ export function parseSearchParams(input = {}) {
       radiusKm,
       inStock: truthy(input.in_stock),
       limit,
+      freeOn,
+      part,
+      atMinute,
     },
   };
+}
+
+function addDaysUtc(date, n) {
+  const d = new Date(`${date}T00:00:00.000Z`);
+  d.setUTCDate(d.getUTCDate() + n);
+  return d.toISOString().slice(0, 10);
 }
 
 // q → an ILIKE pattern with % and _ taken literally.
@@ -67,12 +101,16 @@ export function likePattern(q) {
 }
 
 export async function searchLiveSites(params) {
-  const { q, types, lat, lng, radiusKm, inStock, limit } = params;
+  const { q, types, lat, lng, radiusKm, inStock, limit, freeOn } = params;
+  // With free_on, only businesses that take bookings that weekday are candidates, and more of them are read: the
+  // caller drops those with no free slot left, then cuts to the limit.
+  const freeWeekday = freeOn ? weekdaysOf([freeOn])[0] : null;
+  const rowLimit = freeOn ? Math.min(limit * 3, 60) : limit;
   const like = likePattern(q);
   const hasGeo = lat !== null && lng !== null;
   try {
     const rows = await sql`
-      SELECT p.id, p.slug, p.name, p.provider_type, s.tagline, p.bio, s.whatsapp,
+      SELECT p.id, p.slug, p.name, p.provider_type, p.time_zone, s.tagline, p.bio, s.whatsapp,
         loc.name AS location_name, loc.address, loc.lat, loc.lng, loc.phone, loc.distance_km,
         (SELECT ROUND(AVG(r.rating)::numeric, 1) FROM provider_reviews r WHERE r.provider_id = p.id AND r.hidden_at IS NULL) AS avg_rating,
         (SELECT COUNT(*)::int FROM provider_reviews r WHERE r.provider_id = p.id AND r.hidden_at IS NULL) AS review_count
@@ -117,8 +155,15 @@ export async function searchLiveSites(params) {
                    OR sp.category ILIKE ${like} OR (to_jsonb(sp)->>'brand') ILIKE ${like})
           )
         )
+        AND (
+          ${freeWeekday}::int IS NULL
+          OR EXISTS (
+            SELECT 1 FROM provider_availability a
+            WHERE a.provider_id = p.id AND a.active = true AND a.weekday = ${freeWeekday}::int
+          )
+        )
       ORDER BY loc.distance_km ASC NULLS LAST, p.name ASC
-      LIMIT ${limit}
+      LIMIT ${rowLimit}
     `;
     const found = rows.filter((row) => typeof row.slug === "string" && SITE_SLUG_RE.test(row.slug));
     if (found.length === 0) return [];

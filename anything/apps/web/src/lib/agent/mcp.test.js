@@ -35,7 +35,7 @@ describe("MCP server", () => {
       call("tools/call", { name: "search_pet_businesses", arguments: { query: "alimento", in_stock_only: true, lat: -34.6, lng: -58.4 } }),
       d,
     );
-    expect(d.search).toHaveBeenCalledWith({ q: "alimento", type: undefined, lat: -34.6, lng: -58.4, radius_km: undefined, in_stock: true, limit: undefined });
+    expect(d.search).toHaveBeenCalledWith(expect.objectContaining({ q: "alimento", lat: -34.6, lng: -58.4, in_stock: true }));
     expect(res.result.structuredContent).toEqual({ results: [{ slug: "northside-vet", name: "Northside" }], count: 1 });
     expect(JSON.parse(res.result.content[0].text)).toEqual(res.result.structuredContent);
   });

@@ -46,6 +46,29 @@ const service = {
   },
 };
 
+const freeAppointments = {
+  type: "object",
+  description: "Free appointment slots (same as the PawPi booking screen). Empty when none is free or the business takes no bookings in PawPi.",
+  properties: {
+    days: { type: "integer" },
+    time_zone: { type: "string", example: "America/Argentina/Buenos_Aires" },
+    more: { type: "boolean", description: "More free slots exist than are listed." },
+    slots: {
+      type: "array",
+      items: {
+        type: "object",
+        properties: {
+          start: { type: "string", format: "date-time" },
+          end: { type: "string", format: "date-time" },
+          local_date: { type: "string", example: "2026-12-14" },
+          local_time: { type: "string", example: "09:00" },
+          weekday: { type: "string", example: "mon" },
+        },
+      },
+    },
+  },
+};
+
 const rating = nullable({ type: "object", properties: { average: { type: "number" }, count: { type: "integer" } } });
 
 export const OPENAPI = {
@@ -71,6 +94,9 @@ export const OPENAPI = {
           { name: "lng", in: "query", schema: { type: "number" } },
           { name: "radius_km", in: "query", schema: { type: "number", maximum: 200 }, description: "Needs lat and lng." },
           { name: "in_stock", in: "query", schema: { type: "boolean" }, description: "Only shops with a matching product in stock." },
+          { name: "free_on", in: "query", schema: { type: "string", format: "date" }, description: "Only businesses with a free appointment that day (business local time), up to 60 days ahead." },
+          { name: "part_of_day", in: "query", schema: { type: "string", enum: ["any", "morning", "afternoon", "evening"] }, description: "With free_on." },
+          { name: "at_time", in: "query", schema: { type: "string", pattern: "^\\d{2}:\\d{2}$" }, description: "With free_on: a slot starting within that hour, e.g. 09:00." },
           { name: "limit", in: "query", schema: { type: "integer", minimum: 1, maximum: 20, default: 10 } },
         ],
         responses: {
@@ -103,6 +129,7 @@ export const OPENAPI = {
                           rating,
                           matching_products: { type: "array", items: product },
                           matching_services: { type: "array", items: service },
+                          free_appointments: { ...freeAppointments, description: "Only with free_on: that day's free slots (up to 6)." },
                         },
                       },
                     },
@@ -152,6 +179,7 @@ export const OPENAPI = {
                     },
                     services: { type: "array", items: service },
                     products: { type: "array", items: product },
+                    free_appointments: nullable({ ...freeAppointments, type: "object", description: "Free slots in the next 7 days (up to 12)." }),
                     schema_org: { type: "object", description: "The schema.org JSON-LD record of the site." },
                   },
                 },
