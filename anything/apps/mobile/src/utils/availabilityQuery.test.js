@@ -11,6 +11,7 @@ describe("parseAvailabilityQuery", () => {
       date: "2026-12-12",
       to: null,
       part: "any",
+      time: null,
       category: "vet",
       nearMe: true,
     });
@@ -21,6 +22,7 @@ describe("parseAvailabilityQuery", () => {
       date: "2026-12-12",
       to: null,
       part: "morning",
+      time: null,
       category: "vet",
       nearMe: true,
     });
@@ -47,6 +49,52 @@ describe("parseAvailabilityQuery", () => {
     expect(parseAvailabilityQuery("trainer this weekend", WED)).toMatchObject({ date: "2026-12-12", to: "2026-12-13", category: "training" });
     expect(parseAvailabilityQuery("guardería fin de semana", SUN)).toMatchObject({ date: "2026-12-13", to: null, category: "daycare" });
     expect(parseAvailabilityQuery("paseador la semana que viene", WED)).toMatchObject({ date: "2026-12-14", to: "2026-12-20", category: "walking" });
+  });
+
+  it("Tats' example: walker free Monday 9am near me (EN + ES, spoken or typed)", () => {
+    expect(parseAvailabilityQuery("walker free Monday 9am near me", WED)).toEqual({
+      date: "2026-12-14",
+      to: null,
+      part: "any",
+      time: "09:00",
+      category: "walking",
+      nearMe: true,
+    });
+    expect(parseAvailabilityQuery("paseador libre el lunes a las 9 cerca", WED)).toMatchObject({
+      date: "2026-12-14",
+      time: "09:00",
+      category: "walking",
+      nearMe: true,
+    });
+  });
+
+  it("reads clock times the way people say them", () => {
+    const at = (q, now = WED) => parseAvailabilityQuery(q, now)?.time;
+    expect(at("vet monday at 9:30")).toBe("09:30");
+    expect(at("vet monday 9 30 am")).toBe("09:30");
+    expect(at("vet monday at 3")).toBe("15:00"); // a bare 1-7 is the afternoon
+    expect(at("vet monday at 3pm")).toBe("15:00");
+    expect(at("vet lunes 9 de la noche")).toBe("21:00");
+    expect(at("vet lunes 9 de la mañana")).toBe("09:00");
+    expect(at("peluquería mañana a las 10 y media")).toBe("10:30");
+    expect(at("groomer tomorrow at noon")).toBe("12:00");
+    expect(at("vet on monday at nine")).toBe("09:00");
+    expect(at("vet tonight at 8")).toBe("20:00");
+    expect(at("2 dogs walker saturday at 9")).toBe("09:00"); // the 2 is not a time
+    expect(at("vet saturday 5 km")).toBeNull();
+  });
+
+  it("a time without a day is today, or tomorrow once that hour has passed", () => {
+    expect(parseAvailabilityQuery("walker at 6pm", WED)).toMatchObject({ date: "2026-12-09", time: "18:00" });
+    expect(parseAvailabilityQuery("walker at 9am", WED)).toMatchObject({ date: "2026-12-10", time: "09:00" });
+  });
+
+  it("free appointments of a business type, no day → the coming week", () => {
+    expect(parseAvailabilityQuery("walkers with free appointments", WED)).toMatchObject({
+      date: "2026-12-09",
+      to: "2026-12-15",
+      category: "walking",
+    });
   });
 
   it("returns null for plain name searches", () => {

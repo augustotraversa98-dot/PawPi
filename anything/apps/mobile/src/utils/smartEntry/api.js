@@ -4,7 +4,7 @@
 export const MAX_TEXT_LENGTH = 2000;
 
 export const DEFAULT_MAX_SECONDS = 60;
-const OFF = { enabled: false, voice: false, voiceProvider: null, maxSeconds: DEFAULT_MAX_SECONDS };
+const OFF = { enabled: false, voice: false, voiceProvider: null, maxSeconds: DEFAULT_MAX_SECONDS, voiceAllowed: true };
 
 /**
  * { enabled, voice, voiceProvider, maxSeconds }. A 404 is the server's "off"; any other problem throws (the caller then
@@ -22,6 +22,8 @@ export async function fetchSmartEntryStatus() {
     voice: enabled && data?.voice === true,
     voiceProvider: enabled && typeof data?.voiceProvider === "string" ? data.voiceProvider : null,
     maxSeconds: Number.isInteger(seconds) && seconds > 0 && seconds <= DEFAULT_MAX_SECONDS ? seconds : DEFAULT_MAX_SECONDS,
+    // false after the owner turned anonymous insights sharing off (an older server omits it: allowed).
+    voiceAllowed: data?.voiceAllowed !== false,
   };
 }
 

@@ -76,6 +76,8 @@ export default function ProviderListControls({
   sorts = PROVIDER_SORTS,
   onSearchFocus,
   onSubmitSearch,
+  // Optional element inside the field, before the clear button (Services: the talk-to-search mic).
+  accessory = null,
 }) {
   const { t } = useTranslation();
   const searchPlaceholder = placeholder || t("providers.searchPlaceholder");
@@ -109,6 +111,7 @@ export default function ProviderListControls({
           accessibilityLabel={searchPlaceholder}
           style={[TYPE.subhead, { flex: 1, color: COLORS.warmBrown, padding: 0 }]}
         />
+        {accessory}
         {query.length > 0 ? (
           <PressableScale
             onPress={() => setQuery("")}

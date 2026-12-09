@@ -9,6 +9,7 @@ import {
   addDays,
   openSlotsForProvider,
   resolveDates,
+  resolveAt,
   resolvePart,
   weekdaysOf,
 } from "@/app/api/utils/openSlotSearch";
@@ -18,6 +19,7 @@ import {
 //   ?date=YYYY-MM-DD        required. The day to search (the client resolves "next Saturday" in the
 //   &to=YYYY-MM-DD          user's own zone). Optional end of an inclusive range (≤ 14 days).
 //   &part=morning|afternoon|evening   optional. By the PROVIDER's local hour of the slot start.
+//   &at=HH:MM               optional. "Monday at 9am": only slots starting HH:MM-HH:59 provider-local.
 //   &category=vet,grooming  optional. Provider category keys (utils/discoveryCategories); place keys
 //                           are ignored (places take no bookings). Given but none valid → empty list.
 //   &lat=&lng=&radius=      optional geo, same contract as /api/services/discover (radius in km).
@@ -101,6 +103,7 @@ async function GET(request) {
     if (error) return Response.json({ error }, { status: 400 });
 
     const part = resolvePart(searchParams.get("part"));
+    const atMinute = resolveAt(searchParams.get("at"));
     const capabilities = resolveCapabilities(searchParams.get("category"));
     const limit = parseLimit(searchParams.get("limit"));
     const q = searchParams.get("q") || null;
@@ -123,7 +126,9 @@ async function GET(request) {
       area: (searchParams.get("area") || "").slice(0, 60) || null,
       date: dates[0],
       part,
-      filters: ["has_slots", hasGeo ? "near_me" : null, q ? "name_query" : null].filter(Boolean),
+      filters: ["has_slots", hasGeo ? "near_me" : null, q ? "name_query" : null, atMinute != null ? "at_time" : null].filter(
+        Boolean,
+      ),
       platform: PLATFORMS.has(platformParam) ? platformParam : null,
     };
 
@@ -239,6 +244,7 @@ async function GET(request) {
         dates,
         timeZone,
         part,
+        atMinute,
         now,
       });
       if (open.length === 0) continue;

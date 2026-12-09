@@ -68,6 +68,28 @@ export function localHour(iso, timeZone) {
   return Number(h) % 24;
 }
 
+/** Local wall-clock minute of the day (0-1439) of an absolute instant in `timeZone`. */
+export function localMinuteOfDay(iso, timeZone) {
+  const parts = new Intl.DateTimeFormat("en-US", {
+    timeZone,
+    hourCycle: "h23",
+    hour: "2-digit",
+    minute: "2-digit",
+  }).formatToParts(new Date(iso));
+  const h = Number(parts.find((p) => p.type === "hour")?.value) % 24;
+  const m = Number(parts.find((p) => p.type === "minute")?.value);
+  return h * 60 + m;
+}
+
+/** How long after ?at a slot may start and still count as "at 9" (9:00-9:59). */
+export const AT_WINDOW_MINUTES = 60;
+
+/** ?at=HH:MM → minute of the day, or null (missing or not a real clock time). */
+export function resolveAt(at) {
+  const m = /^([01]\d|2[0-3]):([0-5]\d)$/.exec(String(at ?? ""));
+  return m ? Number(m[1]) * 60 + Number(m[2]) : null;
+}
+
 /** Normalise ?part to a DAY_PARTS key ('any' for missing/unknown). */
 export function resolvePart(part) {
   return Object.prototype.hasOwnProperty.call(DAY_PARTS, part) ? part : "any";
@@ -83,6 +105,7 @@ export function resolvePart(part) {
  * @param {string[]} args.dates  provider-local calendar dates 'YYYY-MM-DD'
  * @param {string} [args.timeZone]
  * @param {string} [args.part]   DAY_PARTS key
+ * @param {number|null} [args.atMinute]  only slots starting in [at, at + AT_WINDOW_MINUTES), provider-local
  * @param {Date}   [args.now]    slots starting at or before now are dropped
  * @returns {Array<{start:string,end:string}>} sorted ascending
  */
@@ -92,6 +115,7 @@ export function openSlotsForProvider({
   dates,
   timeZone = DEFAULT_TIME_ZONE,
   part = "any",
+  atMinute = null,
   now = new Date(),
 }) {
   const [fromH, toH] = DAY_PARTS[resolvePart(part)];
@@ -104,6 +128,10 @@ export function openSlotsForProvider({
       if (fromH !== 0 || toH !== 24) {
         const h = localHour(s.start, timeZone);
         if (h < fromH || h >= toH) continue;
+      }
+      if (atMinute != null) {
+        const m = localMinuteOfDay(s.start, timeZone);
+        if (m < atMinute || m >= atMinute + AT_WINDOW_MINUTES) continue;
       }
       out.push(s);
     }

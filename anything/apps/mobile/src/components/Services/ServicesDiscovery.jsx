@@ -44,11 +44,17 @@ import { Card, PressableScale, GlassSurface } from "@/components/ui";
 import MapLocationView from "@/components/Map/MapLocationView";
 import { useServicesDiscover } from "@/hooks/useServicesDiscover";
 import { useAvailableProviders } from "@/hooks/useAvailableProviders";
+import { localDateStr, addLocalDays } from "@/utils/availabilityQuery";
 import {
-  parseAvailabilityQuery,
-  localDateStr,
-  addLocalDays,
-} from "@/utils/availabilityQuery";
+  parseSearchIntent,
+  PRODUCT_SEARCH_PATH,
+  PRODUCT_SEARCH_READY,
+} from "@/utils/searchIntent";
+import {
+  SearchVoiceButton,
+  SearchVoiceStatus,
+  useSearchVoice,
+} from "@/components/Services/SearchVoiceButton";
 import { useIsWideScreen } from "@/hooks/useIsWideScreen";
 import RatingBadge from "@/components/Providers/RatingBadge";
 import ProviderListControls, {
@@ -107,6 +113,8 @@ for (const c of SERVICE_CATEGORIES) CATEGORY_CAPABILITY[c.key] = c.capability;
 // label/capability maps above stay built from the FULL taxonomy — only the RENDERED chips + counts
 // are scoped, so a stray selected key still filters correctly.
 const STORES_VETS_ALLOWED = [...STORES_VETS_CATEGORIES, ...PLACE_CATEGORIES];
+// Every hub's chips: where a typed or spoken search for a type this hub does not show is answered.
+export const ALL_SEARCH_ALLOWED = [...SERVICE_CATEGORIES, ...PLACE_CATEGORIES];
 
 // When the user searches a free-text LOCATION, bound results to this radius (km) around it so the
 // list shows what's near that place (device/near-me geo stays unbounded).
@@ -228,6 +236,7 @@ export default function ServicesDiscovery({
   initialCategory,
   showHeader = true,
   allowedCategories = STORES_VETS_ALLOWED,
+  initialQuery,
 }) {
   const insets = useSafeAreaInsets();
   const router = useGuardedRouter();
@@ -377,6 +386,7 @@ export default function ServicesDiscovery({
     date: freeOn?.date,
     to: freeOn?.to,
     part: freeOn?.part,
+    time: freeOn?.time,
     categories: selectedProviderCats,
     area: locationLabel,
     ...geoParams,
@@ -656,19 +666,71 @@ export default function ServicesDiscovery({
   // ── "Free on…" + typed availability questions ─────────────────────────────
   // What the typed text asks for, when it reads as "vets free next Saturday near me" (EN/ES). null for
   // an ordinary name search, which keeps working exactly as before.
-  const typedIntent = useMemo(() => parseAvailabilityQuery(query), [query]);
+  // Spoken searches (the mic in the search bar) land here too, as text: utils/searchIntent.js reads
+  // availability ("walker free Monday 9am"), product ("shop that sells collars") and business-type
+  // ("vets near me") asks alike.
+  const typedIntent = useMemo(() => parseSearchIntent(query), [query]);
 
-  const applyIntent = (intent) => {
+  const goNear = () => {
+    if (deviceCoordRef.current && !locationLabel) setSort("nearest");
+    else if (!deviceCoordRef.current) onSelectNearMe();
+  };
+
+  const applyIntent = (intent, text = query) => {
     if (!intent) return;
-    setFreeOn({ date: intent.date, to: intent.to, part: intent.part });
-    if (intent.category && allowedKeys.has(intent.category)) setSelectedCats([intent.category]);
+    // A type this hub doesn't show (a walker asked for on Stores & Vets): answer it on the full
+    // Services search, which runs the same text again.
+    if (intent.kind !== "product" && intent.category && !allowedKeys.has(intent.category)) {
+      setQuery("");
+      router.push({ pathname: "/service/discover", params: { q: text, all: "1" } });
+      return;
+    }
+    trackFunnel("services", `smart_search_${intent.kind}`);
+    if (intent.kind === "product") {
+      setQuery("");
+      if (PRODUCT_SEARCH_READY) {
+        router.push({ pathname: PRODUCT_SEARCH_PATH, params: { q: intent.query } });
+        return;
+      }
+      // Products search not in this build yet: show the shops, nearest first when asked.
+      if (allowedKeys.has("shop")) setSelectedCats(["shop"]);
+      setSelectedId(null);
+      if (intent.product?.nearMe) goNear();
+      return;
+    }
+    if (intent.kind === "business") {
+      if (intent.category) setSelectedCats([intent.category]);
+      setOpenNow(intent.openNow);
+      setQuery(intent.terms || "");
+      setSelectedId(null);
+      if (intent.nearMe) goNear();
+      return;
+    }
+    setFreeOn({ date: intent.date, to: intent.to, part: intent.part, time: intent.time ?? null });
+    if (intent.category) setSelectedCats([intent.category]);
     setQuery("");
     setSelectedId(null);
-    if (intent.nearMe) {
-      if (deviceCoordRef.current && !locationLabel) setSort("nearest");
-      else if (!deviceCoordRef.current) onSelectNearMe();
-    }
+    if (intent.nearMe) goNear();
   };
+
+  // What the mic heard: shown in the box, then searched straight away (no second tap).
+  const onSpokenSearch = (text) => {
+    setQuery(text);
+    applyIntent(parseSearchIntent(text), text);
+  };
+
+  const searchVoice = useSearchVoice({ onText: (text) => onSpokenSearch(text) });
+
+  // /service/discover?q=… (sent here by another hub, or by a link): run that search once.
+  const initialQueryRan = useRef(false);
+  useEffect(() => {
+    if (initialQueryRan.current || !initialQuery || !locationSettled) return;
+    initialQueryRan.current = true;
+    const intent = parseSearchIntent(initialQuery);
+    if (intent) applyIntent(intent, initialQuery);
+    else setQuery(initialQuery);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [initialQuery, locationSettled]);
 
   const freeDays = useMemo(() => {
     const now = new Date();
@@ -687,26 +749,14 @@ export default function ServicesDiscovery({
   const freeOnLabel = freeOn
     ? [
         freeOn.to ? `${dayLabel(freeOn.date)} – ${dayLabel(freeOn.to)}` : dayLabel(freeOn.date),
-        freeOn.part && freeOn.part !== "any" ? t(`discover.part.${freeOn.part}`) : null,
+        freeOn.time ? t("discover.atTime", { time: freeOn.time }) : null,
+        !freeOn.time && freeOn.part && freeOn.part !== "any" ? t(`discover.part.${freeOn.part}`) : null,
       ]
         .filter(Boolean)
         .join(" · ")
     : t("discover.freeOn");
 
-  const intentSummary = typedIntent
-    ? [
-        typedIntent.category && allowedKeys.has(typedIntent.category)
-          ? t(CATEGORY_LABEL_KEY[typedIntent.category])
-          : null,
-        typedIntent.to
-          ? `${dayLabel(typedIntent.date)} – ${dayLabel(typedIntent.to)}`
-          : dayLabel(typedIntent.date),
-        typedIntent.part !== "any" ? t(`discover.part.${typedIntent.part}`) : null,
-        typedIntent.nearMe ? t("discover.nearYou") : null,
-      ]
-        .filter(Boolean)
-        .join(" · ")
-    : null;
+  const intentSummary = summarizeIntent(typedIntent, { t, dayLabel });
 
   const clearFilters = () => {
     setFreeOn(null);
@@ -861,13 +911,15 @@ export default function ServicesDiscovery({
         // to be under the keyboard, so open the sheet fully while typing.
         onSearchFocus={() => sheetRef.current?.snapToIndex?.(snapPoints.length - 1)}
         onSubmitSearch={() => applyIntent(typedIntent)}
+        accessory={<SearchVoiceButton search={searchVoice} />}
       />
+      <SearchVoiceStatus search={searchVoice} />
       {typedIntent ? (
         <PressableScale
           testID="discover-smart-search"
           onPress={() => applyIntent(typedIntent)}
           accessibilityRole="button"
-          accessibilityLabel={t("discover.smartSearch", { summary: intentSummary })}
+          accessibilityLabel={t(SMART_SEARCH_KEY[typedIntent.kind], { summary: intentSummary })}
           style={{
             flexDirection: "row",
             alignItems: "center",
@@ -884,7 +936,7 @@ export default function ServicesDiscovery({
         >
           <Sparkles size={16} color={COLORS.coral} />
           <Text style={[TYPE.footnote, { flex: 1, color: COLORS.warmBrown, fontWeight: "700" }]}>
-            {t("discover.smartSearch", { summary: intentSummary })}
+            {t(SMART_SEARCH_KEY[typedIntent.kind], { summary: intentSummary })}
           </Text>
         </PressableScale>
       ) : null}
@@ -1303,7 +1355,7 @@ export default function ServicesDiscovery({
               testID={`discover-freeday-${d}`}
               label={dayLabel(d)}
               selected={freeOn?.date === d && !freeOn?.to}
-              onPress={() => setFreeOn((prev) => ({ date: d, to: null, part: prev?.part ?? "any" }))}
+              onPress={() => setFreeOn((prev) => ({ date: d, to: null, part: prev?.part ?? "any", time: prev?.time ?? null }))}
             />
           ))}
         </View>
@@ -1323,7 +1375,7 @@ export default function ServicesDiscovery({
               label={t(`discover.part.${p}`)}
               selected={(freeOn?.part ?? "any") === p}
               onPress={() =>
-                setFreeOn((prev) => ({ date: prev?.date ?? freeDays[0], to: prev?.to ?? null, part: p }))
+                setFreeOn((prev) => ({ date: prev?.date ?? freeDays[0], to: prev?.to ?? null, part: p, time: null }))
               }
             />
           ))}
@@ -1970,4 +2022,33 @@ function ErrorState({ onRetry, t }) {
       </PressableScale>
     </Card>
   );
+}
+
+// The smart-search banner's words, by kind of ask.
+const SMART_SEARCH_KEY = {
+  availability: "discover.smartSearch",
+  business: "discover.smartSearchBusiness",
+  product: "discover.smartSearchProduct",
+};
+
+// "Walkers · Mon 14 Dec · at 09:00 · near you" — what a typed or spoken search will look for.
+function summarizeIntent(intent, { t, dayLabel }) {
+  if (!intent) return null;
+  const near = (on) => (on ? t("discover.nearYou") : null);
+  const cat = (key) => (key && CATEGORY_LABEL_KEY[key] ? t(CATEGORY_LABEL_KEY[key]) : null);
+  let parts;
+  if (intent.kind === "product") {
+    const p = intent.product ?? {};
+    parts = [p.terms || (p.kind ? t(`discover.productKind.${p.kind}`) : null), p.species ? t(`discover.species.${p.species}`, { defaultValue: "" }) || null : null, near(p.nearMe)];
+  } else if (intent.kind === "business") {
+    parts = [cat(intent.category), intent.terms || null, intent.openNow ? t("discover.openNow") : null, near(intent.nearMe)];
+  } else {
+    parts = [
+      cat(intent.category),
+      intent.to ? `${dayLabel(intent.date)} – ${dayLabel(intent.to)}` : dayLabel(intent.date),
+      intent.time ? t("discover.atTime", { time: intent.time }) : intent.part !== "any" ? t(`discover.part.${intent.part}`) : null,
+      near(intent.nearMe),
+    ];
+  }
+  return parts.filter(Boolean).join(" · ");
 }

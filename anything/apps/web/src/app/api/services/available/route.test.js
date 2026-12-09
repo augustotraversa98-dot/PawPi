@@ -123,6 +123,15 @@ describe("GET /api/services/available", () => {
     expect(body.items).toEqual([]);
   });
 
+  it("at=10:00 keeps only the 10 o'clock slot (provider-local); a bad at is ignored", async () => {
+    auth.mockResolvedValue(SESSION);
+    mockDb({ candidates: [provider(1)], windows: [satWindow(1)] });
+    const at10 = await (await GET(req("date=2026-12-12&at=10:00"))).json();
+    expect(at10.items[0].next_slots.map((s) => s.start)).toEqual(["2026-12-12T13:00:00.000Z"]);
+    const bad = await (await GET(req("date=2026-12-12&at=10am"))).json();
+    expect(bad.items[0].next_slots).toHaveLength(2);
+  });
+
   it("falls back to the per-provider busy read before 0183 is applied", async () => {
     auth.mockResolvedValue(SESSION);
     sql.mockImplementation((strings) => {
