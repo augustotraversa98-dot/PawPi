@@ -13,6 +13,7 @@ import { SITE_URL, appStoreUrl } from "@/lib/brand/tokens";
 import { loadPublicSite } from "@/lib/sites/load";
 import { renderSiteHtml, renderSiteLlmsTxt, renderSiteMarkdown } from "@/lib/sites/render";
 import { siteToAgentJson } from "@/lib/sites/agentData";
+import { loadOpenSlots } from "@/lib/sites/openSlots";
 
 const SITE_PATH = /^\/sitio\/([a-z0-9][a-z0-9-]{0,79})(\/index\.md|\/llms\.txt|\/data\.json)?\/?$/;
 
@@ -28,7 +29,7 @@ export function matchSitePath(path) {
   };
 }
 
-export function businessSites({ load = loadPublicSite, origin = SITE_URL } = {}) {
+export function businessSites({ load = loadPublicSite, slots = loadOpenSlots, origin = SITE_URL } = {}) {
   return async (c, next) => {
     const method = c.req.method;
     if (method !== "GET" && method !== "HEAD") return next();
@@ -50,7 +51,14 @@ export function businessSites({ load = loadPublicSite, origin = SITE_URL } = {})
     const cache = { "Cache-Control": "public, max-age=60, stale-while-revalidate=300" };
 
     if (route.kind === "json") {
-      return c.body(JSON.stringify(siteToAgentJson(model, url)), 200, {
+      // Free appointments of the next 7 days; a failure leaves them out (null) rather than failing the record.
+      let openSlots = null;
+      try {
+        openSlots = (await slots([{ id: model.provider.id, time_zone: model.provider.time_zone }])).get(Number(model.provider.id)) ?? null;
+      } catch (error) {
+        console.error("[businessSites] open slots failed:", error?.message);
+      }
+      return c.body(JSON.stringify(siteToAgentJson(model, url, { openSlots })), 200, {
         "Content-Type": "application/json; charset=utf-8",
         "Access-Control-Allow-Origin": "*",
         ...cache,

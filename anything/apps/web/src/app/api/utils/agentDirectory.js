@@ -13,6 +13,7 @@ import { OPENAPI } from "@/lib/agent/openapi";
 import { handleMcpRequest } from "@/lib/agent/mcp";
 import { loadPublicSite, SITE_SLUG_RE } from "@/lib/sites/load";
 import { parseSearchParams, searchLiveSites } from "@/lib/sites/search";
+import { loadOpenSlots } from "@/lib/sites/openSlots";
 import { searchResultToAgentJson, siteToAgentJson } from "@/lib/sites/agentData";
 
 export const DIRECTORY_PATH = "/sitios.json";
@@ -30,18 +31,28 @@ const MAX_MCP_BODY = 64 * 1024;
 const json = (c, body, status = 200, headers = {}) =>
   c.body(JSON.stringify(body), status, { "Content-Type": "application/json; charset=utf-8", ...CORS, ...headers });
 
-export function makeDirectory({ search = searchLiveSites, load = loadPublicSite, origin = SITE_URL } = {}) {
+export function makeDirectory({ search = searchLiveSites, load = loadPublicSite, slots = loadOpenSlots, origin = SITE_URL } = {}) {
   return {
     async search(input) {
       const { params, error } = parseSearchParams(input);
       if (error) return { error };
-      const rows = await search(params);
+      let rows = await search(params);
+      if (params.freeOn) {
+        // Keep only businesses with a free appointment that day (in the business's own zone), up to the limit.
+        const open = await slots(rows, { dates: [params.freeOn], part: params.part, atMinute: params.atMinute });
+        rows = rows
+          .map((row) => ({ ...row, free: open.get(Number(row.id)) }))
+          .filter((row) => row.free?.slots.length > 0)
+          .slice(0, params.limit);
+      }
       return { results: rows.map((row) => searchResultToAgentJson(row, origin)) };
     },
     async get(slug) {
       if (!SITE_SLUG_RE.test(slug)) return null;
       const model = await load(slug);
-      return model ? siteToAgentJson(model, `${origin}/sitio/${slug}`) : null;
+      if (!model) return null;
+      const open = await slots([{ id: model.provider.id, time_zone: model.provider.time_zone }]);
+      return siteToAgentJson(model, `${origin}/sitio/${slug}`, { openSlots: open.get(Number(model.provider.id)) ?? null });
     },
   };
 }

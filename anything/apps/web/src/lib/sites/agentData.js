@@ -54,8 +54,40 @@ export function agentService(s) {
   };
 }
 
+// Free slots → what an agent quotes: the slot in UTC plus the business's own local day and time.
+export function agentSlots(open, max) {
+  if (!open) return null;
+  const fmt = (iso) => {
+    try {
+      const parts = Object.fromEntries(
+        new Intl.DateTimeFormat("en-CA", {
+          timeZone: open.time_zone,
+          year: "numeric",
+          month: "2-digit",
+          day: "2-digit",
+          hour: "2-digit",
+          minute: "2-digit",
+          hourCycle: "h23",
+          weekday: "short",
+        })
+          .formatToParts(new Date(iso))
+          .map((p) => [p.type, p.value]),
+      );
+      return { local_date: `${parts.year}-${parts.month}-${parts.day}`, local_time: `${parts.hour}:${parts.minute}`, weekday: parts.weekday.toLowerCase().slice(0, 3) };
+    } catch {
+      return {};
+    }
+  };
+  return {
+    time_zone: open.time_zone,
+    slots: open.slots.slice(0, max).map((s) => ({ start: s.start, end: s.end, ...fmt(s.start) })),
+    more: open.slots.length > max,
+  };
+}
+
 // model: the loadPublicSite model; url: the canonical site URL (no query).
-export function siteToAgentJson(model, url) {
+// opts.openSlots: { time_zone, slots } from openSlots.js (the next 7 days), when loaded.
+export function siteToAgentJson(model, url, { openSlots = null } = {}) {
   const { provider, site = {}, locations = [], services = [], products = [], reviews = [] } = model;
   const count = Number(provider.review_count) || 0;
   return {
@@ -80,6 +112,9 @@ export function siteToAgentJson(model, url) {
     services: services.map(agentService),
     products: products.map(agentProduct),
     reviews: reviews.filter((r) => r.body).map((r) => ({ rating: Number(r.rating) || null, text: r.body })),
+    // Free appointments in the next 7 days; null when not loaded, an empty list when none is free or the business
+    // does not take bookings in PawPi.
+    free_appointments: openSlots ? { days: 7, ...agentSlots(openSlots, 12) } : null,
     booking: "Book in the PawPi app (iPhone). Contact by WhatsApp or phone when listed.",
     source: "PawPi (www.pawpi.info). Data comes from the business's live PawPi listing.",
     schema_org: buildJsonLd(model, url),
@@ -107,5 +142,6 @@ export function searchResultToAgentJson(row, origin) {
     rating: count > 0 && row.avg_rating != null ? { average: Number(row.avg_rating), count } : null,
     matching_products: (row.products ?? []).map(agentProduct),
     matching_services: (row.services ?? []).map(agentService),
+    ...(row.free ? { free_appointments: agentSlots(row.free, 6) } : {}),
   };
 }

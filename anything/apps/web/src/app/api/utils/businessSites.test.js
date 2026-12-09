@@ -16,7 +16,7 @@ const MODEL = {
 
 function app(load) {
   const a = new Hono();
-  a.use("*", businessSites({ load, origin: "https://www.pawpi.info" }));
+  a.use("*", businessSites({ load, slots: async () => new Map(), origin: "https://www.pawpi.info" }));
   a.all("*", (c) => c.text("fallthrough", 404));
   return a;
 }
