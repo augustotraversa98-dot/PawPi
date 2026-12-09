@@ -3193,6 +3193,45 @@
     "couldNotSend": "No se pudo enviar"
   },
   "shop": {
+    "search": {
+      "title": "Buscar productos",
+      "subtitle": "Con stock en tiendas de PawPi",
+      "placeholder": "Por ejemplo: comida para perro cerca",
+      "search": "Buscar",
+      "openSearch": "Buscá productos con stock cerca tuyo",
+      "nearMe": "Cerca mío",
+      "removeFilter": "Quitar filtro {{label}}",
+      "kind": {
+        "food": "Alimento",
+        "treats": "Premios",
+        "toys": "Juguetes",
+        "health": "Salud",
+        "hygiene": "Higiene",
+        "litter": "Piedritas sanitarias",
+        "accessories": "Accesorios",
+        "beds": "Camas",
+        "clothing": "Ropa"
+      },
+      "species": {
+        "dog": "Para perros",
+        "cat": "Para gatos",
+        "bird": "Para aves",
+        "horse": "Para caballos",
+        "reptile": "Para reptiles",
+        "small_mammal": "Para mascotas pequeñas",
+        "fish": "Para peces",
+        "other": "Para otras mascotas"
+      },
+      "inStock": "En stock: {{count}}",
+      "updated": "actualizado el {{date}}",
+      "rx": "Requiere receta",
+      "away": "a {{km}} km",
+      "emptyTitle": "Todavía no hay stock que coincida",
+      "emptyBody": "Las tiendas de PawPi cargan acá sus productos y su stock. Probá con menos palabras o sin la marca.",
+      "error": "No pudimos buscar ahora. Deslizá hacia abajo para reintentar.",
+      "needWhat": "Contanos qué buscás, por ejemplo \"piedritas para gato\" o \"Royal Canin\".",
+      "locationOff": "Activá la ubicación para ver primero las tiendas más cercanas."
+    },
     "cancelFailed": "No se pudo cancelar la recompra automática",
     "plan": {
       "weekly": "Semanal",
