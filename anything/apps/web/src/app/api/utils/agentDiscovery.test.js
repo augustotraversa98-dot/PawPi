@@ -272,7 +272,7 @@ describe("/.well-known documents", () => {
     return res;
   };
 
-  it("API catalog: an RFC 9727 linkset naming only the real health endpoint", async () => {
+  it("API catalog: an RFC 9727 linkset naming the business directory and the health endpoint", async () => {
     const res = await get(API_CATALOG_PATH);
     expect(res.headers.get("content-type")).toBe("application/linkset+json");
     expect(res.headers.get("link")).toBe('</.well-known/api-catalog>; rel="api-catalog"');
@@ -280,14 +280,25 @@ describe("/.well-known documents", () => {
     expect(body).toEqual({
       linkset: [
         {
+          anchor: "https://www.pawpi.info/sitios.json",
+          "service-desc": [{ href: "https://www.pawpi.info/openapi.json", type: "application/openapi+json" }],
+          "service-doc": [{ href: "https://www.pawpi.info/llms.txt", type: "text/plain" }],
+          alternate: [{ href: "https://www.pawpi.info/mcp", type: "application/json", title: "MCP server (Streamable HTTP)" }],
+        },
+        {
           anchor: "https://www.pawpi.info/api/health/deep",
           status: [{ href: "https://www.pawpi.info/api/health/deep", type: "application/json" }],
         },
       ],
     });
-    // No OpenAPI document exists, so none may be advertised.
-    expect(JSON.stringify(API_CATALOG)).not.toMatch(/service-desc|openapi/i);
+    // Everything advertised is served: the health route, and the directory paths agentDirectory.js answers.
     expect(existsSync(resolve(web, "src/app/api/health/deep/route.js"))).toBe(true);
+    const served = ["/sitios.json", "/openapi.json", "/mcp", "/llms.txt"]; // agentDirectory.js + public/llms.txt
+    for (const href of JSON.stringify(API_CATALOG).match(/https:\/\/www\.pawpi\.info[^"]*/g)) {
+      const path = new URL(href).pathname;
+      if (path !== "/api/health/deep") expect(served).toContain(path);
+    }
+    expect(existsSync(resolve(web, "public/llms.txt"))).toBe(true);
   });
 
   it("agent skills index: v0.2.0 entries whose digests match the served SKILL.md bytes", async () => {
