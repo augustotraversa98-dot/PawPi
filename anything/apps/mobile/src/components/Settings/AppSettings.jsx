@@ -283,7 +283,7 @@ function InsightsToggle() {
             onPress={() => Linking.openURL(withAppLanguage(PRIVACY_POLICY_URL)).catch(() => {})}
             style={{ alignSelf: "flex-start", paddingVertical: 4 }}
           >
-            <Text style={{ fontSize: 12, color: C.coral, fontWeight: "700" }}>{t("settings.learnMore")}</Text>
+            <Text style={{ fontSize: 12, color: C.coral, fontWeight: "700" }}>{t("settings.insightsLearnMore")}</Text>
           </TouchableOpacity>
         ) : null}
       </View>

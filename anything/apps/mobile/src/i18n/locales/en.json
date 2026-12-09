@@ -205,6 +205,7 @@
     "insightsHint": "Your logs count, with many other dogs, in anonymous statistics that make PawPi smarter. Never your name, never your pet's records, never sold.",
     "insightsErrorTitle": "Couldn't save your choice",
     "insightsVoiceNote": "Voice entry in Quick add is part of this: if you turn it off, you can still type and log everything by hand.",
+    "insightsLearnMore": "How anonymous insights work",
     "supportSection": "SUPPORT",
     "helpCenter": "Help Center",
     "privacyPolicy": "Privacy Policy",
