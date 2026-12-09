@@ -23,11 +23,17 @@ export function GettingStartedCard({ onSharePost }) {
     enableNotifications,
     celebrated,
     markCelebrated,
+    progressReady = true,
+    retired = false,
   } = useGettingStarted();
   const [locallyDismissed, setLocallyDismissed] = useState(false);
 
   // No active pet → nothing to activate yet.
   if (!pet) return null;
+
+  // Wait for the remembered progress (a quick local read) so done items are ticked from the first
+  // frame instead of resolving one by one; a pet that finished everything before never sees it again.
+  if (!progressReady || retired) return null;
 
   // Complete: play the celebration ONCE, then retire for good (derived — no manual dismiss).
   if (activation.isComplete) {
