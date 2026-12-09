@@ -149,8 +149,12 @@ describe("one business's record", () => {
 });
 
 describe('free appointments', () => {
-  // A Wednesday well ahead, so "now" never drops its slots.
-  const WED = '2027-03-03';
+  // The first Wednesday at least 2 days ahead: "now" never drops its slots, and it stays inside free_on's 60 days.
+  const WED = (() => {
+    const d = new Date(Date.now() + 2 * 86400000);
+    d.setUTCDate(d.getUTCDate() + ((3 - d.getUTCDay() + 7) % 7));
+    return d.toISOString().slice(0, 10);
+  })();
   let loadOpenSlots: (p: any[], o?: any) => Promise<Map<number, any>>;
   let makeDirectory: (d?: any) => any;
 
