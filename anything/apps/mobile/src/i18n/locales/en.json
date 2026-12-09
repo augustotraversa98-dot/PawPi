@@ -5138,7 +5138,18 @@
       "savedNotesTitle": "Already saved",
       "savedReaction": "Reaction",
       "savedNoText": "No text",
-      "followUpPlaceholder": "Anything new? (optional)"
+      "followUpPlaceholder": "Anything new? (optional)",
+      "editNoteTitle": "Edit note",
+      "editNote": "Edit",
+      "cancelEdit": "Cancel edit",
+      "deleteNote": "Delete",
+      "deleteNoteTitle": "Delete this note?",
+      "deleteNoteBody": "This note will be removed. The dose stays logged.",
+      "saveChanges": "Save changes",
+      "editNoteA11y": "Edit note: {{note}}",
+      "deleteNoteA11y": "Delete note: {{note}}",
+      "noteUpdated": "Note updated",
+      "noteDeleted": "Note deleted"
     },
     "medicalCare": {
       "medicalCare": "💊 Medical Care",

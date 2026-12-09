@@ -5138,7 +5138,18 @@
       "savedNotesTitle": "Ya guardado",
       "savedReaction": "Reacción",
       "savedNoText": "Sin texto",
-      "followUpPlaceholder": "¿Algo nuevo? (opcional)"
+      "followUpPlaceholder": "¿Algo nuevo? (opcional)",
+      "editNoteTitle": "Editar nota",
+      "editNote": "Editar",
+      "cancelEdit": "Cancelar edición",
+      "deleteNote": "Eliminar",
+      "deleteNoteTitle": "¿Eliminar esta nota?",
+      "deleteNoteBody": "Se va a borrar esta nota. La dosis queda registrada.",
+      "saveChanges": "Guardar cambios",
+      "editNoteA11y": "Editar nota: {{note}}",
+      "deleteNoteA11y": "Eliminar nota: {{note}}",
+      "noteUpdated": "Nota actualizada",
+      "noteDeleted": "Nota eliminada"
     },
     "medicalCare": {
       "medicalCare": "💊 Cuidados médicos",
