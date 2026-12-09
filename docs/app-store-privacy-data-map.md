@@ -186,6 +186,8 @@ Items marked **NEW vs. this doc before the sweep** are changes you may need to m
 | Usage Data → Product Interaction | **Not linked** | Analytics | Anonymous telemetry (build 26+); already published |
 | Diagnostics → Performance Data | **Not linked** | Analytics | Already published |
 | Diagnostics → Other Diagnostic Data | **Not linked** | Analytics | Already published |
+| Usage Data → **Search History** | **Not linked** | Analytics, Product Personalization | **NEW with the anonymous insights code PR (migration 0182).** Each discovery search stores an anonymous demand signal (service type, neighbourhood/city, wanted day / part of day, result range), with no account, device id or search text. Replaces the "None declared" line below once that PR ships. |
+| User Content → Other User Content (purpose) | Linked | **add Analytics** | **NEW with 0182.** Pet logs also feed k-anonymous aggregate statistics (≥ 10 owners per cell, opt-out in Settings). Aggregates are not linked; the source data is the same User Content already declared. |
 
 Not declared: Crash Data (no crash SDK), Health & Fitness (that category is the person's own HealthKit data),
 Financial Info, Advertising Data, Browsing History, Contacts, Sensitive Info.

@@ -201,6 +201,11 @@
     "aiDocsHint": "When on, documents you upload to the Vet Record are sent to Anthropic (Claude) to suggest records you review before adding.",
     "aiDocsLearnMore": "How your documents are handled",
     "aiDocsErrorTitle": "Couldn't save your choice",
+    "insightsTitle": "Help build anonymous pet insights",
+    "insightsHint": "Your logs count, with many other dogs, in anonymous statistics that make PawPi smarter. Never your name, never your pet's records, never sold.",
+    "insightsErrorTitle": "Couldn't save your choice",
+    "insightsVoiceNote": "Voice entry in Quick add is part of this: if you turn it off, you can still type and log everything by hand.",
+    "insightsLearnMore": "How anonymous insights work",
     "supportSection": "SUPPORT",
     "helpCenter": "Help Center",
     "privacyPolicy": "Privacy Policy",
@@ -6970,6 +6975,8 @@
     }
   },
   "smartEntry": {
+    "voiceNeedsSharing": "Voice is on while “Help build anonymous pet insights” is on. You can still type here.",
+    "voiceNeedsSharingAction": "Open Settings",
     "voice": {
       "start": "Dictate",
       "stop": "Stop",

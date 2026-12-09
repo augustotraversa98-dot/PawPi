@@ -22,6 +22,7 @@ All schedules are **UTC** (Railway cron is UTC; minimum interval 5 min; a run is
 | `cron-push-receipts` | `node cron-trigger.mjs push-receipts` | `20 * * * *` (hourly :20) | `POST /api/notifications/push-receipts/run` | `20 * * * *` |
 | `cron-subscriptions` | `node cron-trigger.mjs subscriptions` | `0 6 * * *` (daily 06:00) | `POST /api/payments/subscriptions/run` | `0 6 * * *` |
 | `cron-calendar-sync` | `node cron-trigger.mjs calendar-sync` | `15 6 * * *` (daily 06:15) | `POST /api/providers/calendar/sync` | `15 6 * * *` |
+| `cron-insights-refresh` | `node cron-trigger.mjs insights-refresh` | `40 4 * * *` (daily 04:40) | `POST /api/insights/refresh` | `40 4 * * *` (new, never on GitHub) |
 
 ### Recreating a service (Railway dashboard, project `surprising-clarity`, env `production`)
 
