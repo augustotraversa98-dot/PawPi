@@ -5,6 +5,7 @@
 // empty list (which would tell them the sites are gone).
 import { SITE_URL } from "@/lib/brand/tokens";
 import { listLiveSites } from "@/lib/sites/list";
+import { buildSitemap } from "@/lib/landings/seoFiles";
 
 export const SITE_SITEMAP_PATH = "/sitemap-sitios.xml";
 
@@ -60,6 +61,25 @@ export function siteSitemap({ list = listLiveSites, origin = SITE_URL } = {}) {
       return c.text("Service unavailable", 503, { "Retry-After": "300" });
     }
     return c.body(buildSiteSitemap(sites, origin), 200, {
+      "Content-Type": "application/xml; charset=utf-8",
+      "Cache-Control": "public, max-age=3600",
+    });
+  };
+}
+
+// The main sitemap (/sitemap.xml): built in memory from the same page list as the committed public/sitemap.xml
+// (seoFiles.test.js keeps the two identical) and served with an explicit UTF-8 charset, the same headers as
+// /sitemap-sitios.xml. The static file went out as bare "application/xml"; Search Console read the business-sites
+// sitemap at once but kept showing "Couldn't fetch" for this one, so both now answer the same way.
+export const MAIN_SITEMAP_PATH = "/sitemap.xml";
+
+export function mainSitemap({ build = buildSitemap } = {}) {
+  let xml;
+  return async (c, next) => {
+    const method = c.req.method;
+    if ((method !== "GET" && method !== "HEAD") || c.req.path !== MAIN_SITEMAP_PATH) return next();
+    xml ??= build();
+    return c.body(xml, 200, {
       "Content-Type": "application/xml; charset=utf-8",
       "Cache-Control": "public, max-age=3600",
     });

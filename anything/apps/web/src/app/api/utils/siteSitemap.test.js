@@ -5,7 +5,7 @@ import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 
 vi.mock("@/lib/sites/list", () => ({ listLiveSites: vi.fn() }));
-import { SITE_SITEMAP_PATH, buildSiteSitemap, siteSitemap } from "./siteSitemap.js";
+import { MAIN_SITEMAP_PATH, SITE_SITEMAP_PATH, buildSiteSitemap, mainSitemap, siteSitemap } from "./siteSitemap.js";
 
 function app(list) {
   const a = new Hono();
@@ -59,5 +59,29 @@ describe("siteSitemap middleware", () => {
   it("is named in robots.txt", () => {
     const robots = readFileSync(resolve(__dirname, "../../../../public/robots.txt"), "utf8");
     expect(robots).toContain(`Sitemap: https://www.pawpi.info${SITE_SITEMAP_PATH}`);
+  });
+});
+
+describe("mainSitemap", () => {
+  function mainApp() {
+    const a = new Hono();
+    a.use("*", mainSitemap());
+    a.all("*", (c) => c.text("fallthrough", 404));
+    return a;
+  }
+
+  it("serves the same XML as the committed public/sitemap.xml, with a UTF-8 charset", async () => {
+    const res = await mainApp().request(MAIN_SITEMAP_PATH);
+    expect(res.status).toBe(200);
+    expect(res.headers.get("content-type")).toBe("application/xml; charset=utf-8");
+    expect(res.headers.get("cache-control")).toBe("public, max-age=3600");
+    const committed = readFileSync(resolve(__dirname, "../../../../public/sitemap.xml"), "utf8");
+    expect(await res.text()).toBe(committed);
+  });
+
+  it("answers HEAD and leaves other paths and methods alone", async () => {
+    expect((await mainApp().request(MAIN_SITEMAP_PATH, { method: "HEAD" })).status).toBe(200);
+    expect((await mainApp().request("/sitemap.xml.gz")).status).toBe(404);
+    expect((await mainApp().request(MAIN_SITEMAP_PATH, { method: "POST" })).status).toBe(404);
   });
 });
