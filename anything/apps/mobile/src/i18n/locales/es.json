@@ -857,7 +857,15 @@
       "alertCouldNotDismissTitle": "No se pudo descartar",
       "alertCouldNotDismissBody": "No pudimos descartar este aviso. Probá de nuevo.",
       "alertSnoozedTitle": "Pospuesto",
-      "alertSnoozedBody": "{{title}} se pospuso por {{duration}}"
+      "alertSnoozedBody": "{{title}} se pospuso por {{duration}}",
+      "doneToday": "Hecho hoy",
+      "doneTodayHint": "¿Notaste algo después de una dosis? Agregale una nota.",
+      "doneGivenAt": "Dada · {{time}}",
+      "doneIssueAt": "Algo no estuvo bien · {{time}}",
+      "doneNote": "Nota: {{note}}",
+      "addNote": "Agregar nota",
+      "addNoteA11y": "Agregar una nota a {{title}}",
+      "noteSaved": "Nota guardada en {{title}}"
     },
     "remindersTabs": {
       "upcoming": "Próximos",
@@ -1358,7 +1366,16 @@
     "care_plan_sentTitle": "Un tratamiento para revisar",
     "care_plan_sentFallback": "Tu veterinaria te mandó un tratamiento. Revisalo para activar los recordatorios.",
     "care_share_declinedTitle": "Rechazaron tu invitación",
-    "care_share_declinedFallback": "Una veterinaria rechazó tu invitación. No se compartió nada."
+    "care_share_declinedFallback": "Una veterinaria rechazó tu invitación. No se compartió nada.",
+    "reminderStatus": {
+      "given": "Dada · {{time}}",
+      "done": "Hecho · {{time}}",
+      "skipped": "Omitido · {{time}}",
+      "snoozed": "Pospuesto hasta las {{time}}",
+      "issue": "Algo no estuvo bien · {{time}}",
+      "noteAdded": "Nota agregada",
+      "addNote": "Agregar nota"
+    }
   },
   "map": {
     "setOnMap": "Marcar ubicación en el mapa",
@@ -4957,13 +4974,20 @@
       "close": "Cerrar",
       "edit": "Editar"
     },
+    "notificationActions": {
+      "markGiven": "Marcar como dada",
+      "logAsUsual": "Comió normal",
+      "snooze": "Posponer 15 min"
+    },
     "medicalCareIssue": {
       "somethingWasOff": "¿Pasó algo raro?",
       "contactYourVeterinarianIfYou": "⚠️ Consultá con tu veterinario si notás reacciones o síntomas que te preocupen.",
       "yes": "Sí",
       "partially": "En parte",
       "no": "No",
-      "saveIssue": "Guardar el aviso"
+      "saveIssue": "Guardar el aviso",
+      "followUpTitle": "Agregar una nota",
+      "saveNote": "Guardar nota"
     },
     "medicalCare": {
       "medicalCare": "💊 Cuidados médicos",

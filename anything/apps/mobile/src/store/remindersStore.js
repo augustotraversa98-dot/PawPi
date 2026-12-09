@@ -169,6 +169,18 @@ async function runAlarmPass(set, get) {
   return undefined;
 }
 
+/**
+ * Pure: is `replacement` the same instance id as the done `old` one but at another time that is still ahead? Instance
+ * ids carry the day and the dose's position, not its clock time, so editing a dose from 20:00 to 20:30 keeps the id;
+ * the done mark belonged to the 20:00 dose and must not hide the 20:30 one.
+ */
+export function movedToNewTime(old, replacement, now = Date.now()) {
+  const before = new Date(old?.scheduledAt ?? old?.nextTriggerAt ?? NaN).getTime();
+  const after = new Date(replacement?.scheduledAt ?? replacement?.nextTriggerAt ?? NaN).getTime();
+  if (Number.isNaN(before) || Number.isNaN(after)) return false;
+  return after !== before && after > now;
+}
+
 const useRemindersStore = create(
   persist(
     (set, get) => ({
@@ -222,6 +234,20 @@ const useRemindersStore = create(
   addRemindersFromRoutine: async (list) => {
     // Check for duplicates — id-based de-dup keeps refetch/sync from
     // double-scheduling the (early) notification.
+    const now = Date.now();
+    // An instance whose time was changed (A → B, still ahead) keeps its id: the regenerated one replaces the stored one
+    // instead of being dropped as a duplicate. A dose marked done at A is a new dose at B (TestFlight 1.0.7, item 2.1).
+    const moved = new Set(
+      list
+        .filter((r) => {
+          const old = get().reminders.find((o) => o.id === r.id);
+          return old && movedToNewTime(old, r, now);
+        })
+        .map((r) => r.id),
+    );
+    if (moved.size > 0) {
+      set((state) => ({ reminders: state.reminders.filter((r) => !moved.has(r.id)) }));
+    }
     const seen = new Set(get().reminders.map((r) => r.id));
     const added = [];
     for (const reminder of list) {
@@ -293,7 +319,7 @@ const useRemindersStore = create(
       fresh.delete(old.id);
       if (!replacement && (pid == null || String(old.petId) !== pid)) {
         next.push(old); // another dog
-      } else if (old.status === REMINDER_STATUS.COMPLETED) {
+      } else if (old.status === REMINDER_STATUS.COMPLETED && !(replacement && movedToNewTime(old, replacement, now))) {
         next.push(old);
       } else if (replacement) {
         if (sameAlert(old, replacement)) {
@@ -697,6 +723,11 @@ const useRemindersStore = create(
         const now = Date.now();
         const snoozes = {};
         for (const [id, until] of Object.entries(persisted?.snoozes ?? {})) {
+          if (until && new Date(until).getTime() > now) snoozes[id] = until;
+        }
+        // A snooze made before the stored ones were read (the alert's "Snooze 15 min" button can launch the app in the
+        // background) must survive the read.
+        for (const [id, until] of Object.entries(current?.snoozes ?? {})) {
           if (until && new Date(until).getTime() > now) snoozes[id] = until;
         }
         return { ...current, snoozes };

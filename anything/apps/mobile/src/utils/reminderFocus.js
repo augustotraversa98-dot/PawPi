@@ -20,9 +20,9 @@ export function findFocusReminder(reminderId, ...lists) {
 // Flows that only ASK something (a choice, a sheet, a capture screen): safe to open by themselves when the person
 // tapped the push. A flow that saves straight away (LOG_FLOWS.COMPLETE, a save with an explicit action) is never
 // started without a tap on the card itself.
+// A dose or a meal asks how it went on its own card (Mark given / Something was off), not in a pop-up (TestFlight
+// 1.0.7, item 2.8): opening it from a push expands and shows that card, the person answers there.
 const ASKING_FLOWS = new Set([
-  LOG_FLOWS.MEDICAL_CHOICE,
-  LOG_FLOWS.FEEDING_CHOICE,
   LOG_FLOWS.PHOTO_CAPTURE,
   LOG_FLOWS.WELLNESS_MODAL,
   LOG_FLOWS.VET_APPOINTMENT,

@@ -22,8 +22,9 @@ describe("findFocusReminder", () => {
 
 describe("opensOnFocus", () => {
   test("only flows that ask before saving open by themselves", () => {
-    expect(opensOnFocus(LOG_FLOWS.MEDICAL_CHOICE)).toBe(true);
-    expect(opensOnFocus(LOG_FLOWS.FEEDING_CHOICE)).toBe(true);
+    // A dose / meal answers on its own card (no pop-up, TestFlight 1.0.7 item 2.8): nothing opens by itself.
+    expect(opensOnFocus(LOG_FLOWS.MEDICAL_CHOICE)).toBe(false);
+    expect(opensOnFocus(LOG_FLOWS.FEEDING_CHOICE)).toBe(false);
     expect(opensOnFocus(LOG_FLOWS.WELLNESS_MODAL)).toBe(true);
     expect(opensOnFocus(LOG_FLOWS.PHOTO_CAPTURE)).toBe(true);
     expect(opensOnFocus(LOG_FLOWS.COMPLETE)).toBe(false);

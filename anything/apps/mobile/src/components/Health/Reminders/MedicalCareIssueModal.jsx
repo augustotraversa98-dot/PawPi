@@ -28,6 +28,9 @@ export default function MedicalCareIssueModal({
   reminder,
   onClose,
   onSubmit,
+  // "Add a note" on a dose already logged (Health > Today "Done today", or a med row in the bell): the dose was given, so
+  // only the reaction and the note are asked, and a note alone is enough to save.
+  followUp = false,
 }) {
   const { t } = useTranslation();
   const [givenAnswer, setGivenAnswer] = useState("yes");
@@ -52,8 +55,11 @@ export default function MedicalCareIssueModal({
 
   if (!reminder) return null;
 
+  // A follow-up note needs something to say: a reaction, or text.
+  const canSave = !followUp || reactionAnswer === "yes" || notes.trim().length > 0;
+
   const handleSubmit = async () => {
-    if (inFlight.current) return;
+    if (inFlight.current || !canSave) return;
     inFlight.current = true;
     setSaving(true);
     try {
@@ -102,7 +108,9 @@ export default function MedicalCareIssueModal({
                   marginBottom: 4,
                 }}
               >
-                {t("routinesUi.medicalCareIssue.somethingWasOff")}
+                {followUp
+                  ? t("routinesUi.medicalCareIssue.followUpTitle")
+                  : t("routinesUi.medicalCareIssue.somethingWasOff")}
               </Text>
               <Text style={{ fontSize: 13, color: C.mutedBrown }}>
                 {reminder.title}
@@ -142,16 +150,20 @@ export default function MedicalCareIssueModal({
         </Text>
       </View>
 
-      <Label>{t("health.reminders.medicalCareIssue.givenLabel")}</Label>
-      <ChoiceGroup
-        options={[
-          { value: "yes", label: t("routinesUi.medicalCareIssue.yes") },
-          { value: "partially", label: t("routinesUi.medicalCareIssue.partially") },
-          { value: "no", label: t("routinesUi.medicalCareIssue.no") },
-        ]}
-        value={givenAnswer}
-        onChange={setGivenAnswer}
-      />
+      {followUp ? null : (
+        <>
+          <Label>{t("health.reminders.medicalCareIssue.givenLabel")}</Label>
+          <ChoiceGroup
+            options={[
+              { value: "yes", label: t("routinesUi.medicalCareIssue.yes") },
+              { value: "partially", label: t("routinesUi.medicalCareIssue.partially") },
+              { value: "no", label: t("routinesUi.medicalCareIssue.no") },
+            ]}
+            value={givenAnswer}
+            onChange={setGivenAnswer}
+          />
+        </>
+      )}
 
       <Label>{t("health.reminders.medicalCareIssue.reactionLabel")}</Label>
       <ChoiceGroup
@@ -188,11 +200,11 @@ export default function MedicalCareIssueModal({
       <TouchableOpacity
         testID="medical-care-issue-save"
         onPress={handleSubmit}
-        disabled={saving}
+        disabled={saving || !canSave}
         accessibilityRole="button"
-        accessibilityState={{ disabled: saving, busy: saving }}
+        accessibilityState={{ disabled: saving || !canSave, busy: saving }}
         style={{
-          opacity: saving ? 0.6 : 1,
+          opacity: saving || !canSave ? 0.6 : 1,
           backgroundColor: C.terracotta,
           borderRadius: 14,
           paddingVertical: 16,
@@ -202,7 +214,9 @@ export default function MedicalCareIssueModal({
         <Text
           style={{ fontSize: 16, fontWeight: "700", color: "#FFF" }}
         >
-          {t("routinesUi.medicalCareIssue.saveIssue")}
+          {followUp
+            ? t("routinesUi.medicalCareIssue.saveNote")
+            : t("routinesUi.medicalCareIssue.saveIssue")}
         </Text>
       </TouchableOpacity>
     </KeyboardSafeSheet>

@@ -95,6 +95,8 @@ export async function initNotifications() {
           bypassDnd: true,
         });
       }
+      // The buttons on a reminder alert (Mark given / Snooze 15 min), both platforms.
+      await registerReminderActionCategories();
       // Ask once (the explainer Alert lives in requestNotificationPermissions,
       // which no-ops when permission is already granted).
       return await requestNotificationPermissions();
@@ -104,6 +106,56 @@ export async function initNotifications() {
     }
   })();
   return initNotificationsPromise;
+}
+
+// Buttons on a reminder alert (TestFlight 1.0.7, item 2.6: a time-sensitive ibuprofen alert could not be snoozed nor
+// marked as given). Every alert is scheduled with categoryIdentifier = its reminder type; the types below get buttons.
+// "Mark given" / "Log as usual" open the app on that dose and log it there (the save needs the signed-in session and
+// shows its confirmation); "Snooze 15 min" works without opening the app (utils/notificationDeepLink handles both).
+import { REMINDER_ACTIONS } from "./reminderActions";
+export { REMINDER_ACTIONS, ACTION_SNOOZE_MINUTES } from "./reminderActions";
+
+/** Pure: the category id → buttons table (titles in the phone's language). */
+export function reminderActionCategories() {
+  const snooze = {
+    identifier: REMINDER_ACTIONS.SNOOZE,
+    buttonTitle: translate("routinesUi.notificationActions.snooze", "Snooze 15 min"),
+    options: { opensAppToForeground: false },
+  };
+  const given = {
+    identifier: REMINDER_ACTIONS.GIVEN,
+    buttonTitle: translate("routinesUi.notificationActions.markGiven", "Mark given"),
+    options: { opensAppToForeground: true },
+  };
+  const asUsual = {
+    identifier: REMINDER_ACTIONS.LOG_AS_USUAL,
+    buttonTitle: translate("routinesUi.notificationActions.logAsUsual", "Ate as usual"),
+    options: { opensAppToForeground: true },
+  };
+  return {
+    medical_care: [given, snooze],
+    medication: [given, snooze],
+    feeding: [asUsual, snooze],
+    walk: [snooze],
+    wellness_check: [snooze],
+    photo_check: [snooze],
+    preventive: [snooze],
+    water: [snooze],
+    general_check: [snooze],
+    weight_check: [snooze],
+  };
+}
+
+/** Register the reminder buttons with the OS. Never throws (an old OS without categories simply shows none). */
+export async function registerReminderActionCategories() {
+  if (typeof Notifications.setNotificationCategoryAsync !== "function") return;
+  for (const [identifier, actions] of Object.entries(reminderActionCategories())) {
+    try {
+      await Notifications.setNotificationCategoryAsync(identifier, actions);
+    } catch (error) {
+      console.warn("[notifications] could not register reminder buttons", identifier, error?.message);
+    }
+  }
 }
 
 /**
@@ -386,6 +438,12 @@ export async function scheduleReminderNotification(reminder, reminderTiming) {
           type: reminder.type,
           relatedTracker: reminder.relatedTracker,
           relatedBodyArea: reminder.relatedBodyArea,
+          // The dose this alert is about, so its buttons (Mark given / Snooze) and its bell row can act on it even when
+          // the app was closed and has not read the routines yet.
+          routineId: reminder.routineId ?? null,
+          medicalCareItemId: reminder.medicalCareItemId ?? null,
+          careType: reminder.careType ?? null,
+          scheduledAt: reminder.scheduledAt ?? reminder.nextTriggerAt ?? null,
           alertKey: reminderAlertKey(reminder, reminderTiming),
         },
         sound: true,

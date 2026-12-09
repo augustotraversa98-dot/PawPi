@@ -8,6 +8,7 @@
 import * as Notifications from "expo-notifications";
 import useSocialPetStore from "@/store/socialPetStore";
 import { actionLabel } from "@/utils/generatedCopy";
+import { formatLocalTime } from "@/utils/localeDateTime";
 
 // The same verbs the Today cards use, by reminder type.
 const ACTION_BY_TYPE = {
@@ -51,6 +52,14 @@ export function reminderBellRow(notification, { read = false } = {}) {
     petId: data.petId ?? null,
     relatedTracker: data.relatedTracker ?? null,
     relatedBodyArea: data.relatedBodyArea ?? null,
+    // The dose itself (a med row in the bell is the quick way back to it, also to add a note after it was given).
+    routineId: data.routineId ?? null,
+    medicalCareItemId: data.medicalCareItemId ?? null,
+    careType: data.careType ?? null,
+    scheduledAt: data.scheduledAt ?? null,
+    // What happened to the reminder since it rang (markReminderOutcome): null while it still waits for an answer.
+    status: null,
+    statusAt: null,
     actionLabel: actionLabel(ACTION_BY_TYPE[type] ?? "done"),
     avatar: null,
   };
@@ -89,4 +98,77 @@ export function registerReminderBellCapture() {
     })
     .catch(() => {});
   return () => sub?.remove?.();
+}
+
+// What the person did with a reminder that rang. The bell keeps its row and shows this instead of the original ask.
+export const REMINDER_OUTCOMES = {
+  GIVEN: "given",
+  DONE: "done",
+  SKIPPED: "skipped",
+  SNOOZED: "snoozed",
+  ISSUE: "issue",
+  NOTE: "note",
+};
+const OUTCOME_VALUES = new Set(Object.values(REMINDER_OUTCOMES));
+
+/** Pure: the bell row changes for an outcome (status + when, and the snooze end for a snooze). */
+export function reminderRowOutcomePatch(outcome, { at = new Date(), snoozedUntil = null } = {}) {
+  if (!OUTCOME_VALUES.has(outcome)) return null;
+  const patch = { status: outcome, statusAt: new Date(at).toISOString() };
+  patch.snoozedUntil = outcome === REMINDER_OUTCOMES.SNOOZED && snoozedUntil ? new Date(snoozedUntil).toISOString() : null;
+  return patch;
+}
+
+/**
+ * The reminder was given / done / skipped / snoozed (on Today, or from the notification's own buttons): keep its bell
+ * row and show the new status. A note added afterwards keeps the dose's status and only records that a note exists.
+ * A no-op when the reminder never rang (no row).
+ */
+export function markReminderOutcome(reminderId, outcome, options) {
+  if (reminderId == null || reminderId === "") return;
+  try {
+    const store = useSocialPetStore.getState();
+    const row = (store.notifications || []).find((n) => n.reminderId === String(reminderId));
+    if (!row) return;
+    if (outcome === REMINDER_OUTCOMES.NOTE) {
+      store.updateNotification?.(row.id, { hasNote: true });
+      return;
+    }
+    const patch = reminderRowOutcomePatch(outcome, options);
+    if (patch) store.updateNotification?.(row.id, patch);
+    if (!row.read && outcome !== REMINDER_OUTCOMES.SNOOZED) store.markNotificationRead(row.id);
+  } catch {
+    // The bell is best effort: the dose itself is already saved.
+  }
+}
+
+const NOTE_TYPES = new Set(["medical_care", "medication"]);
+const NOTE_STATUSES = new Set([REMINDER_OUTCOMES.GIVEN, REMINDER_OUTCOMES.DONE, REMINDER_OUTCOMES.ISSUE]);
+
+/** Pure: may this bell row offer "Add a note"? A dose that was given (or reported), carrying the dose it is about. */
+export function canAddNoteFromRow(row) {
+  return !!row && NOTE_TYPES.has(row.type) && NOTE_STATUSES.has(row.status) && row.reminderId != null;
+}
+
+/** Pure: the status line of a reminder row ("Given · 20:03", "Snoozed until 20:15"), or null while it still waits. */
+export function reminderRowStatusLine(row, t) {
+  if (!row?.status || typeof t !== "function") return null;
+  const time = (iso) => (iso ? formatLocalTime(iso, { hour: "2-digit", minute: "2-digit" }) : "");
+  const key = {
+    [REMINDER_OUTCOMES.GIVEN]: "given",
+    [REMINDER_OUTCOMES.DONE]: "done",
+    [REMINDER_OUTCOMES.SKIPPED]: "skipped",
+    [REMINDER_OUTCOMES.SNOOZED]: "snoozed",
+    [REMINDER_OUTCOMES.ISSUE]: "issue",
+  }[row.status];
+  if (!key) return null;
+  const at = row.status === REMINDER_OUTCOMES.SNOOZED ? row.snoozedUntil ?? row.statusAt : row.statusAt;
+  return t(`notifications.reminderStatus.${key}`, { time: time(at) });
+}
+
+/** Pure: where "Add a note" on a bell row opens: Health > Today on that dose, with its note sheet open. */
+export function reminderNoteRoute(row) {
+  const params = { section: "today", reminderId: String(row.reminderId), note: "1" };
+  if (row.petId != null && row.petId !== "") params.petId = String(row.petId);
+  return { pathname: "/(tabs)/health", params };
 }
