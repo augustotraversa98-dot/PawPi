@@ -15,7 +15,7 @@ import {
   ROUTINE_TYPES,
 } from "@/data/routinesData";
 import { addWalksToCalendar } from "@/utils/calendarIntegration";
-import { normalizeRoutineShape } from "@/utils/routineShape";
+import { normalizeRoutineShape, isRoutineEmpty } from "@/utils/routineShape";
 
 const C = {
   card: "#FFFBF7",
@@ -183,73 +183,11 @@ export default function RoutineCard({ routine: rawRoutine, onEdit, onToggle, onD
     }
   }
 
-  // Safety: Don't render empty walk routines
-  if (routine.type === ROUTINE_TYPES.WALK) {
-    const activeWalks = (routine.walks || []).filter(
-      (w) => w.reminderEnabled !== false,
-    );
-    if (activeWalks.length === 0) {
-      console.log("[RoutineCard] Skipping empty walk routine:", routine.id);
-      return null;
-    }
-  }
-
-  // Safety: Don't render empty feeding routines
-  if (routine.type === ROUTINE_TYPES.FEEDING) {
-    const activeMeals = (routine.meals || []).filter(
-      (m) => m.reminderEnabled !== false,
-    );
-    if (activeMeals.length === 0) {
-      console.log("[RoutineCard] Skipping empty feeding routine:", routine.id);
-      return null;
-    }
-  }
-
-  // Safety: Don't render empty photo check routines
-  if (routine.type === ROUTINE_TYPES.PHOTO_CHECK) {
-    const photoCheckSchedules =
-      routine.photoCheckSchedule && Array.isArray(routine.photoCheckSchedule)
-        ? routine.photoCheckSchedule
-        : routine.bodyArea
-          ? [
-              {
-                bodyArea: routine.bodyArea,
-                reminderEnabled: routine.notificationEnabled,
-              },
-            ]
-          : [];
-
-    const activeSchedules = photoCheckSchedules.filter(
-      (s) => s.reminderEnabled !== false,
-    );
-
-    if (activeSchedules.length === 0) {
-      console.log(
-        "[RoutineCard] Skipping empty photo check routine:",
-        routine.id,
-      );
-      return null;
-    }
-  }
-
-  // Safety: Don't render empty wellness check routines
-  if (routine.type === ROUTINE_TYPES.WELLNESS_CHECK) {
-    const wellnessCheckItems =
-      routine.wellnessCheckItems && Array.isArray(routine.wellnessCheckItems)
-        ? routine.wellnessCheckItems
-        : [];
-
-    const activeItems = wellnessCheckItems.filter(
-      (item) => item.reminderEnabled !== false,
-    );
-
-    if (activeItems.length === 0) {
-      console.log(
-        "[RoutineCard] Skipping empty wellness check routine:",
-        routine.id,
-      );
-      return null;
-    }
+  // Safety: a routine whose items are all gone or switched off has no card. The Routines list filters these out
+  // with the same predicate, so a category's count always matches the cards it shows.
+  if (isRoutineEmpty(routine)) {
+    console.log("[RoutineCard] Skipping empty routine:", routine.id);
+    return null;
   }
 
   return (
