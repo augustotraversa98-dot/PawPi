@@ -1808,7 +1808,32 @@
     "freeOnPickerTitle": "Free appointments on",
     "freeOnDay": "Day",
     "freeOnTime": "Time of day",
-    "freeOnHint": "Shows only businesses that take bookings on PawPi and still have an open slot. Tip: you can also type \"vet free Saturday near me\" in the search."
+    "freeOnHint": "Shows only businesses that take bookings on PawPi and still have an open slot. Tip: you can also type or say \"vet free Saturday at 10 near me\" in the search.",
+    "atTime": "at {{time}}",
+    "smartSearchBusiness": "Search: {{summary}}",
+    "smartSearchProduct": "Find in stock: {{summary}}",
+    "voice": {
+      "startLabel": "Search by voice",
+      "stopLabel": "Stop and search",
+      "listening": "Listening… say what you need, like \"walker free Monday at 9 near me\". Tap stop when done.",
+      "searching": "Searching what you said…",
+      "needsSharing": "Voice search is on while \"Help build anonymous pet insights\" is on. Open Settings"
+    },
+    "productKind": {
+      "food": "Food",
+      "treats": "Treats",
+      "toys": "Toys",
+      "meds": "Medicine",
+      "hygiene": "Hygiene",
+      "litter": "Litter",
+      "accessories": "Collars & leashes",
+      "beds": "Beds",
+      "health": "Health"
+    },
+    "species": {
+      "dog": "for dogs",
+      "cat": "for cats"
+    }
   },
   "activity": {
     "title": "Activity",
