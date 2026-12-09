@@ -655,6 +655,7 @@ export default function ProviderScreen() {
                               params: {
                                 threadId: String(thread.id),
                                 providerName: provider.name || t("servicesUi.shared.provider"),
+                                providerSlug: provider.slug || "",
                                 ownerUserId: String(thread.owner_user_id),
                               },
                             });

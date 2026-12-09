@@ -4782,6 +4782,7 @@
     "noteUnusual": "Unusual behavior noted"
   },
   "messagesScreen": {
+    "openProfile": "Open {{name}}'s profile",
     "all": "All",
     "people": "People",
     "businesses": "Businesses",
@@ -7244,6 +7245,19 @@
     },
     "offTitle": "Reminders are off on this phone",
     "offBody": "The treatment won't ring until you turn on notifications: {{items}}.",
-    "turnOn": "Turn on"
+    "turnOn": "Turn on",
+    "badge": "From your vet",
+    "sentByAt": "Sent by {{name}} · {{vet}}",
+    "from": "From {{vet}}",
+    "askVet": "Ask a question",
+    "contactVetA11y": "Contact {{vet}}",
+    "contactVetBody": "Chat with the vet or see their profile.",
+    "chat": "Chat",
+    "viewProfile": "View profile",
+    "vetUnavailable": "This vet can't be reached from PawPi right now.",
+    "chatDraft": "Hi! I have a question about {{name}}'s treatment ({{medicine}}): ",
+    "theTreatment": "the treatment",
+    "prescribedByVet": "Prescribed by {{vet}}",
+    "prescribedLocked": "Sent by the vet with this treatment, so it can't be changed."
   }
 }

@@ -64,6 +64,7 @@ function dmToItem(th, t) {
           otherUserId: String(th.other_user_id),
           otherName: th.other_name || t("messagesScreen.petParent"),
           otherAvatar: th.other_avatar_url || "",
+          otherPetId: th.other_pet_id != null ? String(th.other_pet_id) : "",
         },
       }),
   };
@@ -85,6 +86,7 @@ function providerToItem(th, t) {
         params: {
           threadId: String(th.id),
           providerName: th.provider_name || t("messagesScreen.provider"),
+          providerSlug: th.provider_slug || "",
           ownerUserId: String(th.owner_user_id),
         },
       }),
@@ -159,6 +161,7 @@ export default function MessagesScreen() {
         otherUserId: String(owner.id),
         otherName: owner.full_name || t("messagesScreen.petParent"),
         otherAvatar: owner.avatar_url || "",
+        otherPetId: owner.pets?.[0]?.id != null ? String(owner.pets[0].id) : "",
       },
     });
   };

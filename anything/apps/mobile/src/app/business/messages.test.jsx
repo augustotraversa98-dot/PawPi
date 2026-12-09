@@ -82,6 +82,7 @@ test("tapping a thread opens provider-chat with meUserId + customer title + owne
       title: "Ana Gómez",
       meUserId: "99",
       ownerUserId: "42",
+      ownerPetId: "",
     },
   });
 });

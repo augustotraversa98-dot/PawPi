@@ -31,6 +31,8 @@ jest.mock("@/components/TimeField", () => {
   const { Text } = require("react-native");
   return { __esModule: true, default: ({ value }) => <Text testID="time-field">{value}</Text> };
 });
+const mockContactVet = jest.fn();
+jest.mock("./useVetContact", () => ({ useVetContact: () => mockContactVet }));
 jest.mock("@/utils/dateUtils", () => ({ getLocalPostDateString: () => "2026-12-07" }));
 
 const PLAN = {
@@ -70,7 +72,8 @@ test("shows what the vet sent and accepts it when the phone can ring", async () 
   await waitFor(() => expect(mockGranted).toHaveBeenCalled());
   expect(s.getByText("Clínica Norte sent a treatment for Rex")).toBeTruthy();
   expect(s.getByText("Amoxicilina · 250 mg")).toBeTruthy();
-  expect(s.getByText("Sent by Dra. Vega")).toBeTruthy();
+  expect(s.getByText("Sent by Dra. Vega · Clínica Norte Ask a question")).toBeTruthy();
+  expect(s.getByText("From your vet")).toBeTruthy();
   await act(async () => fireEvent.press(s.getByTestId("care-plan-accept-5")));
   expect(mockRequest).not.toHaveBeenCalled();
   const [url, init] = global.fetch.mock.calls[0];
@@ -147,4 +150,18 @@ test("Spanish", async () => {
   expect(s.getByText("Clínica Norte te mandó un tratamiento para Rex")).toBeTruthy();
   expect(s.getByText("Aceptar")).toBeTruthy();
   expect(s.getByText("Cambiar horarios")).toBeTruthy();
+});
+
+test("tapping the vet offers to contact them about this treatment", async () => {
+  mockData = { available: true, plans: [{ ...PLAN, providerId: 3, providerSlug: "clinica-norte" }] };
+  const s = render(<CarePlansSection currentPetId={9} />);
+  await waitFor(() => expect(mockGranted).toHaveBeenCalled());
+  fireEvent.press(s.getByTestId("care-plan-vet-5"));
+  expect(mockContactVet).toHaveBeenCalledWith({
+    providerId: 3,
+    providerSlug: "clinica-norte",
+    providerName: "Clínica Norte",
+    medicine: "Amoxicilina",
+    petName: "Rex",
+  });
 });

@@ -34,6 +34,9 @@ const toAppRoutine = (routine) => normalizeRoutineShape({
   medicationName: medicationNameOf(routine.medication_details),
   dose: routine.medication_details?.dose,
   prescribedBy: routine.medication_details?.prescribedBy,
+  // Set when the routine came from a treatment a vet sent (0177): "Prescribed by" is locked and tappable.
+  carePlanId: routine.medication_details?.carePlanId ?? null,
+  prescribedByProviderId: routine.medication_details?.prescribedByProviderId ?? null,
   instructions: routine.medication_details?.instructions,
   startDate: routine.medication_details?.startDate,
   endDate: routine.medication_details?.endDate,
@@ -413,10 +416,14 @@ const useRoutinesStore = create((set, get) => ({
                 medicationName:
                   updates.medicationName || routine.medicationName,
                 dose: editedOr(updates, routine, "dose"),
-                prescribedBy: editedOr(updates, routine, "prescribedBy"),
+                // A vet's treatment keeps its prescriber and link (the server enforces it too).
+                prescribedBy: routine.carePlanId != null ? routine.prescribedBy : editedOr(updates, routine, "prescribedBy"),
                 instructions: editedOr(updates, routine, "instructions"),
                 startDate: updates.startDate || routine.startDate,
                 endDate: editedOr(updates, routine, "endDate"),
+                ...(routine.carePlanId != null
+                  ? { carePlanId: routine.carePlanId, prescribedByProviderId: routine.prescribedByProviderId ?? undefined }
+                  : {}),
               }
             : null,
 

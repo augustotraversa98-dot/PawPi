@@ -4,6 +4,7 @@ import { jsonbWriteValue } from "@/app/api/utils/jsonb";
 import { auth } from "@/auth";
 import { withRequestContext } from "@/app/api/utils/requestContext";
 import { recordBusinessEvent } from "@/lib/telemetry/business";
+import { keepVetPrescriber } from "@/app/api/utils/carePlans";
 
 // GET - Fetch all routines for the authenticated user
 async function GET(request) {
@@ -257,7 +258,7 @@ async function PUT(request) {
 
     // Verify ownership
     const existingRoutines = await sql`
-      SELECT id, owner_user_id FROM routines 
+      SELECT id, owner_user_id, medication_details FROM routines 
       WHERE id = ${id} AND (owner_user_id = ${ownerUserId} OR app_user_has_pet_family(pet_id))
     `;
 
@@ -287,6 +288,10 @@ async function PUT(request) {
       }
     }
 
+    // A treatment a vet sent (0177) keeps who prescribed it: the app shows it locked, and an edit can neither change
+    // nor drop it (the app rebuilds medication details from the form, which has no field for the link).
+    const medicationToWrite = keepVetPrescriber(medicationDetails, existingRoutines[0].medication_details);
+
     // Update routine
     const result = await sql`
       UPDATE routines SET
@@ -302,7 +307,7 @@ async function PUT(request) {
           walkSchedule ? sql.json(jsonbWriteValue(walkSchedule)) : null
         }, walk_schedule),
         medication_details = COALESCE(${
-          medicationDetails ? sql.json(jsonbWriteValue(medicationDetails)) : null
+          medicationToWrite ? sql.json(jsonbWriteValue(medicationToWrite)) : null
         }, medication_details),
         photo_check_details = COALESCE(${
           photoCheckDetails ? sql.json(jsonbWriteValue(photoCheckDetails)) : null
