@@ -285,6 +285,7 @@ export const API_ROUTE_TEMPLATES = [
   '/api/saved-places',
   '/api/saved-places/:id',
   '/api/search',
+  '/api/services/available',
   '/api/services/discover',
   '/api/session',
   '/api/shop/orders',

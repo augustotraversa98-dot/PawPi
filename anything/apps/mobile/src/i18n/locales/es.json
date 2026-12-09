@@ -1784,7 +1784,26 @@
       "insurance": "Seguro",
       "adoption": "Adopción",
       "pet_friendly": "Lugar pet friendly"
-    }
+    },
+    "freeOn": "Turnos libres…",
+    "freeToday": "Hoy",
+    "freeTomorrow": "Mañana",
+    "nearYou": "cerca tuyo",
+    "part": {
+      "any": "Cualquier hora",
+      "morning": "Mañana",
+      "afternoon": "Tarde",
+      "evening": "Noche"
+    },
+    "smartSearch": "Ver turnos libres: {{summary}}",
+    "freeOnClear": "Quitar el filtro de turnos libres",
+    "noFreeTitle": "No hay turnos libres",
+    "noFreeBody": "Por ahora nadie acá tiene un turno libre en ese momento. Probá otro día u horario, o una zona más amplia.",
+    "freeSlots": "Libre {{slots}}",
+    "freeOnPickerTitle": "Turnos libres el",
+    "freeOnDay": "Día",
+    "freeOnTime": "Horario",
+    "freeOnHint": "Muestra solo negocios que reciben turnos en PawPi y todavía tienen un lugar libre. Tip: también podés escribir \"veterinaria con turno el sábado cerca\" en la búsqueda."
   },
   "activity": {
     "title": "Actividad",

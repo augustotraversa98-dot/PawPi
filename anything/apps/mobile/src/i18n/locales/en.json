@@ -1784,7 +1784,26 @@
       "insurance": "Insurance",
       "adoption": "Adoption",
       "pet_friendly": "Pet-friendly"
-    }
+    },
+    "freeOn": "Free on…",
+    "freeToday": "Today",
+    "freeTomorrow": "Tomorrow",
+    "nearYou": "near you",
+    "part": {
+      "any": "Any time",
+      "morning": "Morning",
+      "afternoon": "Afternoon",
+      "evening": "Evening"
+    },
+    "smartSearch": "Show free appointments: {{summary}}",
+    "freeOnClear": "Clear the free-appointment filter",
+    "noFreeTitle": "No free appointments",
+    "noFreeBody": "Nobody here has an open slot then yet. Try another day or time, or a wider area.",
+    "freeSlots": "Free {{slots}}",
+    "freeOnPickerTitle": "Free appointments on",
+    "freeOnDay": "Day",
+    "freeOnTime": "Time of day",
+    "freeOnHint": "Shows only businesses that take bookings on PawPi and still have an open slot. Tip: you can also type \"vet free Saturday near me\" in the search."
   },
   "activity": {
     "title": "Activity",
