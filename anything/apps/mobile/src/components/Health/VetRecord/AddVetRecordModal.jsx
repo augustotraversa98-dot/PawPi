@@ -86,6 +86,19 @@ const TYPE_CONFIG = {
       { key: "notes", labelKey: "addForm.fNotes", type: "textarea" },
     ],
   },
+  // Edit-only here: a vaccine is added from the Medications & Care modal; Historia clínica corrects one in place.
+  vaccine: {
+    titleKey: "addForm.vaccineTitle",
+    endpoint: "/api/pet-vaccinations",
+    fields: [
+      { key: "name", labelKey: "addForm.fVaccineName", type: "text", required: true },
+      { key: "dateGiven", labelKey: "addForm.fDateGiven", type: "date" },
+      { key: "expiresOn", labelKey: "addForm.fExpiresOn", type: "date", allowFuture: true },
+      { key: "lot", labelKey: "addForm.fLot", type: "text" },
+      { key: "clinicName", labelKey: "addForm.fClinic", type: "text" },
+      { key: "notes", labelKey: "addForm.fNotes", type: "textarea" },
+    ],
+  },
 };
 
 // The column a form field edits (allergen → allergen, diagnosedDate → diagnosed_date). Dates keep their day only.
@@ -262,7 +275,7 @@ export function AddVetRecordModal({ visible, recordType, onClose, petId, onSaved
                   <DateField
                     value={val}
                     onChange={(d) => setField(f.key, d)}
-                    maximumDate={new Date()}
+                    maximumDate={f.allowFuture ? undefined : new Date()}
                     fieldStyle={{
                       backgroundColor: "#FFF",
                       borderRadius: 14,

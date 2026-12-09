@@ -47,6 +47,7 @@ import {
 } from "@/constants/theme";
 import { Card, PressableScale, PawMark } from "@/components/ui";
 import { breedLabel } from "@/data/dogBreeds";
+import { speciesName } from "@/utils/speciesCopy";
 
 export default function PetProfileScreen({ embedded = false }) {
   const insets = useSafeAreaInsets();
@@ -99,6 +100,9 @@ export default function PetProfileScreen({ embedded = false }) {
     ? owner?.full_name || ""
     : params.ownerName || "";
   const breed = pet?.breed ?? params.breed ?? "";
+  // The kind of pet ("Cat" / "Gato"), so a cat's profile never reads as a dog's. Only once the profile has loaded:
+  // the route params carry no species, and guessing "dog" would be wrong for every other pet.
+  const species = pet?.species ?? null;
   const ageParts = pet ? getDisplayAgeParts(pet) : null;
 
   const posts = profile?.posts || [];
@@ -135,6 +139,7 @@ export default function PetProfileScreen({ embedded = false }) {
   // (or reuses) a 1:1 DM thread, then opens the conversation.
   const { t } = useTranslation();
   const breedText = breed === "Mixed Breed" ? t("petProfile.mixedBreed") : breedLabel(t, breed);
+  const speciesText = species ? speciesName(t, species) : "";
   const canMessage = canFollow && !!owner?.id;
   const handleMessage = useCallback(() => {
     if (!owner?.id) return;
@@ -509,8 +514,8 @@ export default function PetProfileScreen({ embedded = false }) {
             </TouchableOpacity>
           )}
 
-          {/* Breed + age */}
-          {(!!breed || !!ageText) && (
+          {/* Species + breed + age */}
+          {(!!speciesText || !!breed || !!ageText) && (
             <View
               style={{
                 flexDirection: "row",
@@ -520,6 +525,12 @@ export default function PetProfileScreen({ embedded = false }) {
                 marginTop: SPACING.xs,
               }}
             >
+              {!!speciesText && (
+                <Text testID="pet-profile-species" style={[TYPE.body, { color: COLORS.coral, fontWeight: "700" }]}>
+                  {speciesText}
+                </Text>
+              )}
+              {!!speciesText && (!!breed || !!ageText) && <Text style={{ color: COLORS.peach }}>·</Text>}
               {!!breed && (
                 <Text style={[TYPE.body, { color: COLORS.coral, fontWeight: "600" }]}>
                   {breedText}
@@ -804,6 +815,7 @@ export default function PetProfileScreen({ embedded = false }) {
             {t("petProfile.aboutName", { name })}
           </Text>
           {[
+            speciesText ? { label: t("petProfile.species"), value: speciesText } : null,
             breed
               ? {
                   label: t("petProfile.breed"),

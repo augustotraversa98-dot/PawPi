@@ -9,6 +9,8 @@ import { render, fireEvent, waitFor } from "@testing-library/react-native";
 import { Alert } from "react-native";
 
 const mockMutate = jest.fn();
+const mockUpdate = jest.fn();
+let mockMine = { data: null, isLoading: false };
 
 jest.mock("react-i18next", () =>
   require("@/i18n/testMock").makeReactI18nextMock(),
@@ -16,6 +18,8 @@ jest.mock("react-i18next", () =>
 
 jest.mock("@/hooks/useProviders", () => ({
   useWriteReview: () => ({ mutate: mockMutate, isPending: false }),
+  useUpdateReview: () => ({ mutate: mockUpdate, isPending: false }),
+  useMyVisitReview: () => mockMine,
 }));
 jest.mock("lucide-react-native", () =>
   new Proxy({}, { get: () => () => null }),
@@ -33,6 +37,8 @@ const baseProps = {
 
 beforeEach(() => {
   mockMutate.mockClear();
+  mockUpdate.mockClear();
+  mockMine = { data: null, isLoading: false };
   jest.spyOn(Alert, "alert").mockImplementation(() => {});
 });
 
@@ -84,5 +90,29 @@ describe("WriteReviewModal discard guard", () => {
     fireEvent.press(s.getByTestId("write-review-close"));
     Alert.alert.mock.calls.at(-1)[2].find((b) => b.style === "destructive").onPress();
     expect(onClose).toHaveBeenCalledTimes(1);
+  });
+});
+
+// One review per visit: a visit already reviewed opens on that review and saves changes to it.
+describe("WriteReviewModal — a visit already reviewed", () => {
+  it("shows the stars and words, and updates instead of adding another", async () => {
+    mockMine = { data: { id: 77, rating: 3, body: "Bien" }, isLoading: false };
+    const s = render(<WriteReviewModal {...baseProps} appointmentId={900} />);
+    expect(s.getByText("Your review")).toBeTruthy();
+    expect(s.getByTestId("write-review-already")).toBeTruthy();
+    expect(s.getByDisplayValue("Bien")).toBeTruthy();
+    fireEvent.press(s.getByLabelText("Rate 5 stars"));
+    fireEvent.press(s.getByText("Update review"));
+    await waitFor(() => expect(mockUpdate).toHaveBeenCalledTimes(1));
+    expect(mockUpdate.mock.calls[0][0]).toMatchObject({ providerId: 7, reviewId: 77, rating: 5, body: "Bien" });
+    expect(mockMutate).not.toHaveBeenCalled();
+  });
+
+  it("a new review of a visit sends that visit's id", async () => {
+    const s = render(<WriteReviewModal {...baseProps} appointmentId={900} />);
+    fireEvent.press(s.getByLabelText("Rate 4 stars"));
+    fireEvent.press(s.getByText("Submit review"));
+    await waitFor(() => expect(mockMutate).toHaveBeenCalledTimes(1));
+    expect(mockMutate.mock.calls[0][0]).toMatchObject({ rating: 4, appointment_id: 900 });
   });
 });
