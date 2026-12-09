@@ -33,6 +33,15 @@ const STRINGS = {
     retry: "Retry",
     emptyQueue: (status) => `Nothing here — the ${status} queue is empty.`,
     reason: "Reason",
+    reasonLabel: {
+      not_a_pet: "Not a pet",
+      spam: "Spam or scam",
+      harassment: "Harassment or bullying",
+      hate: "Hate speech",
+      sexual: "Nudity or sexual content",
+      violence: "Violence or threats",
+      other: "Something else",
+    },
     details: "Details",
     reportedAuthor: "Reported author",
     reportedBy: "Reported by",
@@ -63,6 +72,15 @@ const STRINGS = {
     retry: "Reintentar",
     emptyQueue: (status) => `Nada por acá — la cola de ${status} está vacía.`,
     reason: "Motivo",
+    reasonLabel: {
+      not_a_pet: "No es una mascota",
+      spam: "Spam o estafa",
+      harassment: "Acoso o bullying",
+      hate: "Discurso de odio",
+      sexual: "Desnudez o contenido sexual",
+      violence: "Violencia o amenazas",
+      other: "Otra cosa",
+    },
     details: "Detalle",
     reportedAuthor: "Autor reportado",
     reportedBy: "Reportado por",
@@ -378,7 +396,8 @@ function ReportCard({ report, t, lang, fallbackCount, busy, banIntent, onBanInte
 
           {/* Why: reason + reporter's note */}
           <p className="mt-1 text-sm text-[#7A6254]">
-            <span className="font-semibold text-[#3B241B]">{t.reason}:</span> {report.reason || "—"}
+            <span className="font-semibold text-[#3B241B]">{t.reason}:</span>{" "}
+            {report.reason ? t.reasonLabel[report.reason] || report.reason : "—"}
           </p>
           {report.details && (
             <p className="mt-1 break-words text-sm text-[#7A6254]">

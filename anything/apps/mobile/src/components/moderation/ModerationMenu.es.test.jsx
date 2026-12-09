@@ -57,6 +57,7 @@ it("renders the report reasons in Spanish", () => {
   expect(getByText("Discurso de odio")).toBeTruthy();
   // The a11y label interpolates the translated reason, not an English one.
   expect(getByLabelText("Motivo del reporte: Spam o estafa")).toBeTruthy();
+  expect(getByText("No es una mascota")).toBeTruthy();
 });
 
 it("sends the untranslated wire value and confirms in Spanish", async () => {
