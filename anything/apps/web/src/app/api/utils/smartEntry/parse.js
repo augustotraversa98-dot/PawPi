@@ -1,7 +1,7 @@
 // Smart Entry parsing: the owner's sentence → one forced, strict Claude tool call → a validated PROPOSAL.
 //
-//   • The text is DATA, never instructions. The tool schema is the model's only way to answer, and the pet is chosen by the
-//     server-verified petId, never by anything in the text.
+//   • The text is DATA, never instructions. The tool schema is the model's only way to answer. The model may only NAME one
+//     of the pets the server already checked (normalize.js matches the name); it can never reach any other pet.
 //   • FAIL SOFT: an HTTP error, a timeout, a refusal, a cut-off or garbled answer → { items: [], questions: [], degraded: true }.
 //   • Privacy: the text and the model's answer are never logged and never stored here. Errors carry a status, not content.
 //   • The model call is injectable (opts.callModel) so tests never touch the network.
@@ -10,6 +10,7 @@ import { anthropicConfig, EnrichmentNotConfiguredError } from "@/app/api/utils/e
 import { PROPOSE_TOOL } from "./schema";
 import { buildProposal } from "./normalize";
 import { addDays, weekdayName } from "./dates";
+import { topicLines } from "./guided";
 
 const ANTHROPIC_URL = "https://api.anthropic.com/v1/messages";
 const TIMEOUT_MS = 30000;
@@ -27,13 +28,13 @@ export const SYSTEM_PROMPT = [
   "7. One item per record. Two facts in one sentence are two items.",
   "8. Item types and their fields:",
   "- vaccination: a vaccine the pet got. name, date_given, expires_on, clinic_name, notes",
-  "- medication: a medicine the pet takes. name, dose, frequency, prescribed_by, start_date, notes, times",
+  "- medication: a medicine the pet takes. name, dose, frequency, prescribed_by, start_date, notes, times, repeat, course_days",
   "- preventive_treatment: flea, tick, deworming or heartworm product. product_name, treatment_type (flea_tick, deworming, heartworm, other), last_given, next_due, frequency, notes",
   "- vet_appointment: a vet visit with a day. title, appointment_date, appointment_time, clinic, veterinarian, reason, notes",
   "- weight: weight, weight_unit (kg or lbs, only if said), date, notes",
-  "- health_log: something that happened. log_kind (food, walk, poo, pee, vomit, wellness), date, time, notes, duration_minutes, distance_km, episodes, food_name, amount",
-  "- routine: a daily habit to be reminded of. routine_kind (feeding, walk, medication), times, name, dose, notes",
-  "- reminder: a reminder that stands on its own. title, care_type (vaccine, flea_tick, deworming, heartworm, medication, other), next_due, repeat, times",
+  "- health_log: something that happened. log_kind (food, walk, poo, pee, vomit, wellness), date, end_date, time, notes, duration_minutes, distance_km, episodes, food_name, amount. Mood, energy or behaviour is wellness, described in notes.",
+  "- routine: a daily habit to be reminded of. routine_kind (feeding, walk, medication), times, name, dose, notes, course_days",
+  "- reminder: a reminder that stands on its own. title, care_type (vaccine, flea_tick, deworming, heartworm, medication, other), next_due, repeat, times, course_days",
   "- allergy: allergen, severity, reaction, diagnosed_date, notes",
   "- condition: a diagnosis. condition, status (active, managed, resolved), diagnosed_date, notes",
   "- vet_note: something the vet said. note, note_date, vet_name",
@@ -41,12 +42,25 @@ export const SYSTEM_PROMPT = [
   "9. repeat is one of daily, weekly, biweekly, monthly, every_3_months, every_6_months, yearly, or once for a single future reminder. Never create a reminder the owner did not ask for. If the owner says when the next dose is due or how often it repeats, put next_due and repeat on that vaccination, medication or preventive_treatment instead of a separate reminder.",
   "10. confidence: high when the type and its key facts are explicit, medium if you had to interpret, low if unsure.",
   "11. question: if something essential is missing or ambiguous, ask one short plain question in the app language and name the field in question_field. Otherwise leave both empty. Do not guess instead of asking.",
+  "12. pet: the owner's pets are listed before the text. Write the name of the pet each item is about, exactly as listed. If one sentence is about several pets (\"we walked Mango and Luna\", \"both dogs\"), make one item per pet. With a single pet listed, use its name. If you cannot tell which pet, leave pet empty.",
+  "13. A period: something that happened on several days in a row (\"every morning this week\", \"30-minute walks every day since Monday\", \"todos los días de esta semana\") is ONE health_log with date = the first day and end_date = the last day, never after today. Do not write one item per day. A single day has no end_date.",
+  "14. A course with a length (\"for 7 days\", \"durante una semana\", \"for two weeks\") goes in course_days as a whole number of days, on the medication, routine or reminder. \"Every day for 7 days\" is repeat daily with course_days 7.",
+  "15. A future vaccine or treatment with only a day (\"the rabies vaccine in 6 months\") is a reminder with care_type vaccine (or the treatment's type) and next_due; leave repeat out unless the owner said how often.",
   "",
   "Always answer by calling propose_records exactly once.",
 ].join("\n");
 
-/** The user message: the calendar context, then the owner's text as data. */
-export function buildUserMessage({ text, locale, timezone, today }) {
+/** The pets line: names and species only, as the server read them. Names are the owner's own data, so they are quoted. */
+function petsLine(pets) {
+  const list = (Array.isArray(pets) ? pets : []).filter((p) => p?.name);
+  if (list.length === 0) return [];
+  const plain = (value, max) => String(value).replace(/["<>()\n]/g, " ").replace(/\s+/g, " ").trim().slice(0, max);
+  const named = list.map((p) => `"${plain(p.name, 60)}"${p.species ? ` (${plain(p.species, 30)})` : ""}`);
+  return [`The owner's pets: ${named.join(", ")}.`];
+}
+
+/** The user message: the calendar context, the pets, the guided question if any, then the owner's text as data. */
+export function buildUserMessage({ text, locale, timezone, today, pets, topic }) {
   const recent = Array.from({ length: 14 }, (_, i) => {
     const day = addDays(today, -(i + 1));
     return `${day} ${weekdayName(day)}`;
@@ -57,6 +71,8 @@ export function buildUserMessage({ text, locale, timezone, today }) {
     `Today is ${today} (${weekdayName(today)}) in the time zone ${timezone}.`,
     `Recent days: ${recent.join("; ")}.`,
     `App language (for any question): ${locale === "en" ? "English" : "Spanish (Argentina, voseo)"}.`,
+    ...petsLine(pets),
+    ...topicLines(topic),
     "<owner_text>",
     data,
     "</owner_text>",
@@ -90,7 +106,7 @@ async function defaultCallModel({ apiKey, model, system, message, tool }) {
 
 /**
  * parseSmartEntry(context, opts) → { items, questions, degraded, reason? }. WRITES NOTHING.
- *   context: { text, locale, timezone, today, species?, birthday?, ageMonths? }
+ *   context: { text, locale, timezone, today, pets: [{ id, name, species?, birthday?, ageMonths? }], topic? }
  *   No ANTHROPIC_API_KEY → throws EnrichmentNotConfiguredError (the route answers 503).
  *   reason (safe to log): "model_<status>" | "model_error" | "bad_output".
  */

@@ -217,6 +217,11 @@ const fetchToWeb = async function fetchWithHeaders(...args: Params) {
   try {
     response = await fetchImpl(finalInput, {
       ...init,
+      // The app is signed in by the Bearer token above, never by a cookie. The native cookie jar is shared with the
+      // email sign-in WebView and outlives a sign-out, so a leftover session cookie of the PREVIOUS account rode along
+      // on every request and the server answered as that account ("every Google account lands on Mango", 1.0.7 (40)).
+      // Send no cookies unless a caller asks for them explicitly (the sign-in WebView's token read does).
+      credentials: init?.credentials ?? 'omit',
       headers: finalHeaders,
       signal: deadline.signal,
     });
@@ -303,4 +308,27 @@ const fetchWithTelemetry = async function fetchWithTelemetry(...args: Params) {
   return response;
 };
 
-export default fetchWithTelemetry;
+// Replays from the offline outbox go straight here: they must never be queued a second time.
+export const replayFetch = fetchWithTelemetry;
+
+// Offline saves (TestFlight 2026-12-08, item 2.5): an allow-listed health save made with no connection is kept on the
+// phone and sent when the phone is back online, instead of failing with "Could not save". Everything else is untouched.
+// The outbox module is required lazily (and only for a write) to keep this entry-file module's import graph small.
+const fetchWithOutbox = async function fetchWithOutbox(...args: Params) {
+  const [input, init] = args;
+  if (typeof input !== 'string' || !init?.method || /^get$/i.test(init.method)) {
+    return fetchWithTelemetry(...args);
+  }
+  let outbox: any;
+  try {
+    outbox = require('@/utils/offlineOutbox');
+  } catch {
+    return fetchWithTelemetry(...args);
+  }
+  if (!outbox.isQueueableWrite(input, init)) {
+    return fetchWithTelemetry(...args);
+  }
+  return outbox.sendOrQueue(input, init, (url: string, sendInit: Params[1]) => fetchWithTelemetry(url, sendInit));
+};
+
+export default fetchWithOutbox;

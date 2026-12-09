@@ -1,3 +1,4 @@
+import { readSpecies } from "@/lib/species";
 import sql from "@/app/api/utils/sql";
 import { auth } from "@/auth";
 import { withRequestContext, withSavepoint } from "@/app/api/utils/requestContext";
@@ -86,6 +87,7 @@ async function PATCH(request, { params }) {
       name,
       handle,
       avatar_url,
+      species: rawSpecies,
       breed,
       age_years,
       age_months,
@@ -167,6 +169,16 @@ async function PATCH(request, { params }) {
     if (avatar_url !== undefined) {
       updates.push(`avatar_url = $${paramIndex++}`);
       values.push(avatar_url);
+    }
+    // Species (0178): changing it is allowed (a mistaken tile tap must not strand the owner); the app warns first that
+    // care lists will change. Only a non-string is refused; values are normalised to a key.
+    const speciesField = readSpecies(rawSpecies);
+    if (speciesField.invalid) {
+      return Response.json({ error: "Invalid species", code: "species_invalid" }, { status: 400 });
+    }
+    if (speciesField.value !== undefined) {
+      updates.push(`species = $${paramIndex++}`);
+      values.push(speciesField.value);
     }
     if (breed !== undefined) {
       updates.push(`breed = $${paramIndex++}`);

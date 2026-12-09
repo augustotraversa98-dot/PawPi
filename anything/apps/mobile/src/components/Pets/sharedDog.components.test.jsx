@@ -28,8 +28,8 @@ const family = { id: 7, name: "Luna", is_shared: true, access_role: "family", ow
 const caregiverNoName = { id: 8, name: "Rocky", is_shared: true, access_role: "caregiver", owner_display: { full_name: null, username: "pawpi_ab12" } };
 
 const W = {
-  en: { family: "Family", caregiver: "Caregiver", sharedBySam: "Shared by Sam", sharedWithYou: "Shared with you", retry: "Try again", loadError: "We couldn't load your dogs. Check your connection and try again.", lostTitle: "Access ended", lostBody: "You no longer have access to Luna. We moved you back to your other dogs." },
-  es: { family: "Familia", caregiver: "Cuidador", sharedBySam: "Compartido por Sam", sharedWithYou: "Compartido con vos", retry: "Reintentar", loadError: "No pudimos cargar tus perros. Revisá tu conexión y probá de nuevo.", lostTitle: "Se terminó el acceso", lostBody: "Ya no tenés acceso a Luna. Te pasamos a tus otros perros." },
+  en: { family: "Family", caregiver: "Caregiver", sharedBySam: "Shared by Sam", sharedWithYou: "Shared with you", retry: "Try again", loadError: "We couldn't load your pets. Check your connection and try again.", lostTitle: "Access ended", lostBody: "You no longer have access to Luna. We moved you back to your other pets." },
+  es: { family: "Familia", caregiver: "Cuidador", sharedBySam: "Compartido por Sam", sharedWithYou: "Compartido con vos", retry: "Reintentar", loadError: "No pudimos cargar tus mascotas. Revisá tu conexión y probá de nuevo.", lostTitle: "Se terminó el acceso", lostBody: "Ya no tenés acceso a Luna. Te pasamos a tus otras mascotas." },
 };
 
 beforeEach(() => {

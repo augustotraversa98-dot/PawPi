@@ -42,7 +42,8 @@ describe("formatScheduledTime", () => {
 
   it("2–6 days back → short weekday + time", () => {
     const t = new Date(2026, 5, 6, 20, 0, 0); // Saturday, 3 days before NOW
-    const weekday = t.toLocaleDateString([], { weekday: "short" });
+    // The app language (i18n not initialised here → Spanish), never the phone/CI locale.
+    const weekday = t.toLocaleDateString("es-AR", { weekday: "short" });
     expect(formatScheduledTime(t.toISOString(), NOW)).toBe(
       `${weekday} ${timePart(t)}`,
     );
@@ -50,7 +51,7 @@ describe("formatScheduledTime", () => {
 
   it("more than 6 days away → short date + time", () => {
     const t = new Date(2026, 5, 1, 9, 30, 0); // 8 days before NOW
-    const date = t.toLocaleDateString([], { month: "short", day: "numeric" });
+    const date = t.toLocaleDateString("es-AR", { month: "short", day: "numeric" });
     expect(formatScheduledTime(t.toISOString(), NOW)).toBe(
       `${date}, ${timePart(t)}`,
     );
@@ -67,5 +68,14 @@ describe("formatScheduledTime", () => {
     expect(formatScheduledTime(null, NOW)).toBe("");
     expect(formatScheduledTime(undefined, NOW)).toBe("");
     expect(formatScheduledTime("not-a-date", NOW)).toBe("");
+  });
+
+  // QA night 2026-12-05 (N-04): a Spanish app on an English phone showed "Mon 10:00" / "Nov 28, 10:00" in Overdue.
+  it("names days and months in the app's language, not the phone's", () => {
+    const sat = new Date(2026, 5, 6, 10, 0, 0);
+    const old = new Date(2026, 4, 28, 10, 0, 0);
+    expect(formatScheduledTime(sat.toISOString(), NOW)).toMatch(/^sáb\.? 10:00$/);
+    expect(formatScheduledTime(old.toISOString(), NOW)).toMatch(/^28 (de )?may\.?, 10:00$/);
+    expect(formatScheduledTime(sat.toISOString(), NOW)).not.toMatch(/Sat|Mon/);
   });
 });

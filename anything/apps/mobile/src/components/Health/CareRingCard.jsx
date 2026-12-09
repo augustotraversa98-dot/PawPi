@@ -5,8 +5,9 @@
 // pause-until date). A rest/paused day keeps the ring and streak intact — the copy stays gentle.
 
 import React, { useEffect, useState } from "react";
-import { Alert, View, Text, Pressable, StyleSheet } from "react-native";
+import { View, Text, Pressable, StyleSheet } from "react-native";
 import { useTranslation } from "react-i18next";
+import { speciesT } from "@/utils/speciesCopy";
 import { maybeScheduleStreakSave } from "@/utils/engagementNotifications";
 import { useDeleteGeneralCheck } from "@/hooks/useHealthReinforcement";
 import { Card } from "@/components/ui/Card";
@@ -32,7 +33,7 @@ import { getLocalPostDateString } from "@/utils/dateUtils";
 const SEG_LABEL_KEY = { walk: "segmentWalk", moment: "segmentMoment", care: "segmentCare" };
 const SEG_HINT_KEY = { walk: "hintWalk", moment: "hintMoment", care: "hintCare" };
 
-export function CareRingCard({ petId, petName, onPressSegment }) {
+export function CareRingCard({ petId, petName, species, onPressSegment }) {
   const { t } = useTranslation();
   const name = petName || "";
   const { data } = useCareRing(petId);
@@ -78,24 +79,9 @@ export function CareRingCard({ petId, petName, onPressSegment }) {
   // Walk / Care pills there was a silent no-op — they now open their quick log in place.
   // A completed segment behaves the same way (log another walk / another quick check), so
   // a tap is never swallowed. Moment lives on the feed tab, so it still navigates there.
-  // Turning a rest day ON asks first (it was a one-tap link, easy to hit by accident and quiet about it). Turning it
-  // off is a plain tap.
-  const toggleRestDay = () => {
-    if (s.rest_day) {
-      setRest.mutate(false);
-      return;
-    }
-    Alert.alert(
-      name
-        ? t("health.careRing.restConfirmTitle", { name })
-        : t("health.careRing.restConfirmTitleGeneric"),
-      t("health.careRing.restConfirmBody"),
-      [
-        { text: t("health.careRing.restConfirmNo"), style: "cancel" },
-        { text: t("health.careRing.restConfirmYes"), onPress: () => setRest.mutate(true) },
-      ],
-    );
-  };
+  // The day card offers only "Pause for a while" (TestFlight 1.0.7: the separate "Taking a rest day?" link said the
+  // same thing twice). A rest day that is already on can still be ended here.
+  const endRestDay = () => setRest.mutate(false);
 
   const handleSegment = (seg) => {
     if (seg === "walk") setWalkOpen(true);
@@ -135,7 +121,15 @@ export function CareRingCard({ petId, petName, onPressSegment }) {
       <Text style={styles.title}>{name ? t("health.careRing.title", { name }) : t("health.careRing.titleGeneric")}</Text>
 
       <View style={styles.ringRow}>
-        <CareRing state={s} size={116} onPressSegment={handleSegment} />
+        <CareRing
+          state={s}
+          size={116}
+          onPressSegment={handleSegment}
+          accessibilityLabel={t(name ? "health.careRing.a11y" : "health.careRing.a11yGeneric", {
+            name,
+            done: [s.walk_done, s.moment_done, s.care_done].filter(Boolean).length,
+          })}
+        />
         <View style={styles.side}>
           <Text style={styles.status}>{statusText}</Text>
           <Text style={styles.progress}>{t("health.careRing.progress", { done: [s.walk_done, s.moment_done, s.care_done].filter(Boolean).length })}</Text>
@@ -164,12 +158,13 @@ export function CareRingCard({ petId, petName, onPressSegment }) {
               key={seg}
               onPress={() => handleSegment(seg)}
               accessibilityRole="button"
-              accessibilityLabel={t(`health.careRing.${SEG_HINT_KEY[seg]}`)}
+              accessibilityLabel={speciesT(t, species, `health.careRing.${SEG_HINT_KEY[seg]}`)}
+              accessibilityState={{ checked: done }}
               style={[styles.pill, done && styles.pillDone]}
             >
               <Text style={[styles.pillText, done && styles.pillTextDone]}>
                 {done ? "✓ " : ""}
-                {t(`health.careRing.${SEG_LABEL_KEY[seg]}`)}
+                {speciesT(t, species, `health.careRing.${SEG_LABEL_KEY[seg]}`)}
               </Text>
             </Pressable>
           );
@@ -230,19 +225,32 @@ export function CareRingCard({ petId, petName, onPressSegment }) {
           </Pressable>
         ) : (
           <>
-            <Pressable
-              onPress={toggleRestDay}
-              accessibilityRole="switch"
-              accessibilityState={{ checked: s.rest_day }}
-            >
-              <Text style={styles.restLink}>
-                {s.rest_day ? t("health.careRing.endRest") : t("health.careRing.restToday")}
-              </Text>
-            </Pressable>
-            <Text style={styles.dot}>·</Text>
-            <Pressable onPress={() => setShowPause((v) => !v)} accessibilityRole="button">
-              <Text style={styles.restLink}>{t("health.careRing.pause")}</Text>
-            </Pressable>
+            {s.rest_day ? (
+              <Pressable
+                style={styles.restItem}
+                onPress={endRestDay}
+                accessibilityRole="switch"
+                accessibilityState={{ checked: true }}
+              >
+                <Text style={styles.restLink}>{t("health.careRing.endRest")}</Text>
+              </Pressable>
+            ) : null}
+            {/* The "·" travels with the second link, so a wrapped row never ends on a dangling dot. */}
+            <View style={styles.restItem}>
+              {s.rest_day ? (
+                <Text style={styles.dot} accessibilityElementsHidden importantForAccessibility="no">
+                  ·
+                </Text>
+              ) : null}
+              <Pressable
+                style={styles.restItem}
+                onPress={() => setShowPause((v) => !v)}
+                accessibilityRole="button"
+                accessibilityState={{ expanded: !!showPause }}
+              >
+                <Text style={styles.restLink}>{t("health.careRing.pause")}</Text>
+              </Pressable>
+            </View>
           </>
         )}
       </View>
@@ -301,8 +309,10 @@ const styles = StyleSheet.create({
   },
   loggedText: { fontSize: 14, fontWeight: "800", color: COLORS.sageDark },
   undoText: { fontSize: 14, fontWeight: "700", color: COLORS.coral },
-  restRow: { flexDirection: "row", alignItems: "center", marginTop: 14 },
-  restLink: { fontSize: 13, fontWeight: "600", color: COLORS.coral },
+  // Wraps inside the card (never overflows) on narrow screens, long ES copy and large text. iOS + Android.
+  restRow: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", rowGap: 6, marginTop: 14 },
+  restItem: { flexDirection: "row", alignItems: "center", flexShrink: 1, maxWidth: "100%" },
+  restLink: { flexShrink: 1, fontSize: 13, fontWeight: "600", color: COLORS.coral },
   dot: { marginHorizontal: 8, color: COLORS.mutedBrown },
   pauseBox: { marginTop: 10 },
   pauseHint: { fontSize: 13, color: COLORS.mutedBrown, marginBottom: 8, lineHeight: 18 },

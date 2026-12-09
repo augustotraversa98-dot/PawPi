@@ -21,6 +21,10 @@ const mockReq = jest.fn();
 const mockPos = jest.fn();
 let mockParams = {};
 
+// Talk-to-search mic: off here (Smart Entry status is read with React Query, which these tests don't mount).
+jest.mock("@/hooks/useSmartEntryStatus", () => ({
+  useSmartEntryInfo: () => ({ enabled: false, voice: false, voiceProvider: null, maxSeconds: 60, voiceAllowed: true }),
+}));
 jest.mock("expo-router", () => ({
   useRouter: () => ({ back: jest.fn(), push: mockPush }),
   useLocalSearchParams: () => mockParams,
@@ -36,9 +40,16 @@ jest.mock("@/components/RefreshableScrollView", () => {
   const { View } = require("react-native");
   return { RefreshableScrollView: ({ children }) => <View>{children}</View> };
 });
+// H-09: never asked yet → the in-app reason shows first; beforeEach answers it with Continue.
+const mockGetPerm = jest.fn();
 jest.mock("expo-location", () => ({
+  getForegroundPermissionsAsync: (...a) => mockGetPerm(...a),
   requestForegroundPermissionsAsync: (...a) => mockReq(...a),
   getCurrentPositionAsync: (...a) => mockPos(...a),
+}));
+// The "Free on…" read stays idle here (its own tests: ServicesDiscovery.freeOn.test.jsx).
+jest.mock("@/hooks/useAvailableProviders", () => ({
+  useAvailableProviders: () => ({ data: undefined, isLoading: false, isError: false, refetch: jest.fn() }),
 }));
 jest.mock("@/hooks/useServicesDiscover", () => ({
   useServicesDiscover: (opts) => {
@@ -144,7 +155,10 @@ const pickOneCategory = (scr, key) => {
 };
 const openAreaPicker = (scr) => fireEvent.press(scr.getByTestId("discover-filter-area"));
 
+import { answerLocationRationale } from "@/testing/locationRationale";
 beforeEach(() => {
+  mockGetPerm.mockReset().mockResolvedValue({ status: "undetermined", canAskAgain: true });
+  answerLocationRationale("continue");
   mockPush.mockReset();
   mockParams = {};
   lastOpts = undefined;
@@ -649,6 +663,13 @@ test("states: loading / error+retry / empty / no-results+clear / denied banner",
   scr = render(<DiscoverScreen />);
   await waitFor(() => expect(scr.getByTestId("discover-denied-banner")).toBeTruthy());
   expect(scr.getByTestId("discover-card-1")).toBeTruthy();
+  // Android: a twice-refused permission never re-prompts, so the banner offers the app's Settings page.
+  const openSettings = jest.spyOn(RN.Linking, "openSettings").mockResolvedValue(undefined);
+  await act(async () => {
+    fireEvent.press(scr.getByTestId("discover-denied-open-settings"));
+  });
+  expect(openSettings).toHaveBeenCalled();
+  openSettings.mockRestore();
 });
 
 // ─────────────────────────── P3 map behaviors ───────────────────────────

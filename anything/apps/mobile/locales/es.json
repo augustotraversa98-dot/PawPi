@@ -4,7 +4,7 @@
   "NSCameraUsageDescription": "PawPi usa la cámara para que puedas sacarle fotos a tu mascota para su perfil, sus momentos diarios, los chequeos de salud y la libreta veterinaria.",
   "NSPhotoLibraryUsageDescription": "PawPi accede a tu galería para que puedas elegir fotos y documentos para el perfil de tu mascota, tus publicaciones, la libreta de salud y los chats.",
   "NSPhotoLibraryAddUsageDescription": "PawPi guarda en tu galería las fotos que creás en la app, como el recuadro compartible del momento diario de tu mascota.",
-  "NSMicrophoneUsageDescription": "PawPi usa el micrófono para el audio de las videoconsultas de telemedicina veterinaria.",
+  "NSMicrophoneUsageDescription": "PawPi usa el micrófono para el audio de las videoconsultas de telemedicina veterinaria y, cuando tocas el micrófono, para convertir lo que dices en registros de salud.",
   "NSCalendarsFullAccessUsageDescription": "PawPi agrega los turnos, reservas y recordatorios de tu mascota a tu calendario para que no se te pasen.",
   "NSCalendarsUsageDescription": "PawPi agrega los turnos, reservas y recordatorios de tu mascota a tu calendario para que no se te pasen.",
   "NSMotionUsageDescription": "Permití que PawPi acceda al movimiento de tu dispositivo",

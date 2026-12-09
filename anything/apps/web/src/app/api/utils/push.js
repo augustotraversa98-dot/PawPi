@@ -328,10 +328,14 @@ const PUSH_COPY = {
     en: { title: "A record to share with you", body: "A client invited your team to see a dog's vet record." },
     es: { title: "Quieren compartirte una ficha", body: "Un cliente invitó a tu equipo a ver la ficha de un perro." },
   },
+  care_plan_answered: {
+    en: { title: "Treatment answered", body: "A client answered a treatment your team sent." },
+    es: { title: "Respondieron un tratamiento", body: "Un cliente respondió un tratamiento que mandó tu equipo." },
+  },
 };
 
 // Types whose stored body is already a sentence in the recipient's language: the banner shows it, so it names the dog.
-const BODY_IS_MESSAGE = new Set(["care_access_granted", "care_access_revoked", "care_share_offered"]);
+const BODY_IS_MESSAGE = new Set(["care_access_granted", "care_access_revoked", "care_share_offered", "care_plan_answered"]);
 
 const GENERIC_COPY = {
   en: { title: "PawPi", body: "You have a new notification." },

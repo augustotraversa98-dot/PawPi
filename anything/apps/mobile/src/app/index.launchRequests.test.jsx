@@ -123,7 +123,7 @@ test("a failing providers read still never blocks onboarding", async () => {
     throw new Error("offline");
   });
   const screen = launch();
-  await screen.findByText("redirect:/onboarding-photo");
+  await screen.findByText("redirect:/onboarding");
 });
 
 test("scoping: a different user signing in is never served the previous user's cached pets", async () => {

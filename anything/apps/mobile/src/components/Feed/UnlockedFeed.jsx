@@ -59,7 +59,7 @@ const SuggestedDivider = memo(function SuggestedDivider() {
       }}
     >
       <PawPrint size={14} color={COLORS.terracotta} />
-      <Text style={[TYPE.overline, { color: COLORS.mutedBrown }]}>
+      <Text style={[TYPE.overline, { flexShrink: 1, color: COLORS.mutedBrown }]}>
         {t("feed.suggestedForYou")}
       </Text>
     </View>
@@ -124,7 +124,7 @@ export function UnlockedFeed({
         }}
       >
         <PawPrint size={14} color={COLORS.terracotta} />
-        <Text style={[TYPE.overline, { color: COLORS.mutedBrown }]}>
+        <Text style={[TYPE.overline, { flexShrink: 1, color: COLORS.mutedBrown }]}>
           {t("feed.petFriendsMoments")}
         </Text>
       </View>

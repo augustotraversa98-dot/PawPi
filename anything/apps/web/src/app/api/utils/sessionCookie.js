@@ -11,8 +11,9 @@
 // Plain http (local / LAN development) is always Lax, as before (a non-Secure cookie cannot be SameSite=None).
 // The flag only affects cookies issued after it is switched; an existing None cookie is replaced the next time Auth.js
 // re-issues the session. Unsetting the flag reverts the same way.
-export function resolveSessionCookieSameSite({ useSecure, env = process.env }) {
-  if (!useSecure) return 'lax';
+// The admin console host (adminHost.js) is always Lax: it has no cross-site caller.
+export function resolveSessionCookieSameSite({ useSecure, adminHost = false, env = process.env }) {
+  if (!useSecure || adminHost) return 'lax';
   return String(env.AUTH_COOKIE_SAMESITE ?? '').trim().toLowerCase() === 'lax' ? 'lax' : 'none';
 }
 

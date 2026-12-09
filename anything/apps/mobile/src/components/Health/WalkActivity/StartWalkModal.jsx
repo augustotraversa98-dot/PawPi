@@ -9,10 +9,12 @@ import {
   TextInput,
   ActivityIndicator,
   Alert,
+  AppState,
 } from "react-native";
 import KeyboardAwareScrollView from "@/components/KeyboardAwareScrollView";
 import { X, Pause, Play, StopCircle, Plus, Edit3 } from "lucide-react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { usePageSheetTopInset } from "@/hooks/useSheetInsets";
 
 const C = {
   cream: COLORS.cream,
@@ -40,43 +42,77 @@ export default function StartWalkModal({
 }) {
   const { t } = useTranslation();
   const insets = useSafeAreaInsets();
+  // iOS pageSheets already start below the status bar; only Android (full-screen, edge-to-edge) needs it.
+  const sheetTop = usePageSheetTopInset();
   const [elapsedSeconds, setElapsedSeconds] = useState(0);
   const [isPaused, setIsPaused] = useState(false);
   const [walkNotes, setWalkNotes] = useState("");
   const [showExtendOptions, setShowExtendOptions] = useState(false);
+  // Minutes added with "+N min" once the planned time is up.
+  const [extraMinutes, setExtraMinutes] = useState(0);
   const startTimeRef = useRef(null);
   const intervalRef = useRef(null);
+  // The walk is timed from the clock, not by counting ticks: JS timers stop while the phone is locked or the app is in
+  // the background (a walk with the phone in a pocket used to record ~0 minutes). Walked time = finished stretches +
+  // the running one.
+  const walkedMsRef = useRef(0);
+  const runningSinceRef = useRef(null);
+  // One finish per walk: a double tap on "Finish walk" used to hand the walk over twice (the walker's report was
+  // sent twice). Cleared when the sheet closes, or when an async onWalkComplete settles (a failed save can retry).
+  const finishingRef = useRef(false);
 
-  const scheduledDurationMinutes = walk?.durationMinutes || 30;
+  const plannedMinutes = walk?.durationMinutes || 30;
+  const scheduledDurationMinutes = plannedMinutes + extraMinutes;
   const scheduledDurationSeconds = scheduledDurationMinutes * 60;
   const walkName = walk?.name || t("trackers.walk.start.walkFallback");
   const petLabel = petName || t("common.yourPet");
   const pace = walk?.pace || "normal";
 
+  const readClock = () => {
+    const running = runningSinceRef.current == null ? 0 : Date.now() - runningSinceRef.current;
+    return Math.max(0, Math.floor((walkedMsRef.current + running) / 1000));
+  };
+
+  const stopClock = () => {
+    if (runningSinceRef.current != null) {
+      walkedMsRef.current += Date.now() - runningSinceRef.current;
+      runningSinceRef.current = null;
+    }
+    setElapsedSeconds(readClock());
+  };
+
   useEffect(() => {
     if (visible && !startTimeRef.current) {
       startTimeRef.current = new Date();
+      walkedMsRef.current = 0;
+      runningSinceRef.current = Date.now();
       setElapsedSeconds(0);
       setIsPaused(false);
       setShowExtendOptions(false);
+      setExtraMinutes(0);
     }
 
     if (!visible) {
+      finishingRef.current = false;
       if (intervalRef.current) {
         clearInterval(intervalRef.current);
       }
       startTimeRef.current = null;
+      walkedMsRef.current = 0;
+      runningSinceRef.current = null;
       setElapsedSeconds(0);
       setIsPaused(false);
       setWalkNotes("");
       setShowExtendOptions(false);
+      setExtraMinutes(0);
     }
   }, [visible]);
 
   useEffect(() => {
     if (visible && !isPaused) {
+      if (runningSinceRef.current == null) runningSinceRef.current = Date.now();
       intervalRef.current = setInterval(() => {
-        setElapsedSeconds((prev) => prev + 1);
+        setElapsedSeconds(readClock());
       }, 1000);
     } else {
       if (intervalRef.current) {
@@ -91,9 +127,19 @@ export default function StartWalkModal({
     };
   }, [visible, isPaused]);
 
+  // Back from the lock screen / another app: show the real time at once.
+  useEffect(() => {
+    if (!visible) return undefined;
+    const sub = AppState.addEventListener?.("change", (state) => {
+      if (state === "active") setElapsedSeconds(readClock());
+    });
+    return () => sub?.remove?.();
+  }, [visible]);
+
   // Check if countdown finished
   useEffect(() => {
     if (elapsedSeconds >= scheduledDurationSeconds && !showExtendOptions) {
+      stopClock();
       setShowExtendOptions(true);
       setIsPaused(true);
     }
@@ -111,28 +157,67 @@ export default function StartWalkModal({
   };
 
   const handlePause = () => {
+    stopClock();
     setIsPaused(true);
   };
 
   const handleResume = () => {
+    runningSinceRef.current = Date.now();
     setIsPaused(false);
   };
 
+  // More time on the plan; the minutes already walked stay (they used to be taken off the walk).
   const handleExtend = (minutes) => {
-    setElapsedSeconds((prev) => prev - minutes * 60);
+    // Counted from now: after a long stretch in the background the walk can already be past the plan.
+    const walkedMinutes = Math.ceil(readClock() / 60);
+    setExtraMinutes((prev) => Math.max(prev, walkedMinutes - plannedMinutes) + minutes);
     setShowExtendOptions(false);
+    runningSinceRef.current = Date.now();
     setIsPaused(false);
   };
 
-  const handleFinishWalk = () => {
-    const actualDurationMinutes = Math.round(elapsedSeconds / 60);
-    onWalkComplete({
+  const completeWalk = () => {
+    if (finishingRef.current) return;
+    finishingRef.current = true;
+    const actualDurationMinutes = Math.round(readClock() / 60);
+    const result = onWalkComplete({
       walk,
       startTime: startTimeRef.current,
       durationMinutes: actualDurationMinutes,
       pace,
       notes: walkNotes,
     });
+    if (result && typeof result.then === "function") {
+      result.then(
+        () => {
+          finishingRef.current = false;
+        },
+        () => {
+          finishingRef.current = false;
+        },
+      );
+    }
+  };
+
+  const handleFinishWalk = () => {
+    if (finishingRef.current) return;
+    // Under 30 seconds rounds to 0 min: an accidental start, not a walk to log (it used to save an empty walk).
+    if (readClock() < 30) {
+      Alert.alert(
+        t("trackers.walk.start.tooShortTitle"),
+        t("trackers.walk.start.tooShortBody"),
+        [
+          { text: t("trackers.walk.start.keepWalking"), style: "cancel" },
+          {
+            text: t("trackers.walk.start.cancelWalk"),
+            style: "destructive",
+            onPress: () => onClose(),
+          },
+        ],
+      );
+      return;
+    }
+    completeWalk();
   };
 
   const handleClose = () => {
@@ -162,7 +247,7 @@ export default function StartWalkModal({
       onRequestClose={handleClose}
     >
       <View
-        style={{ flex: 1, backgroundColor: C.cream, paddingTop: insets.top }}
+        style={{ flex: 1, backgroundColor: C.cream, paddingTop: sheetTop }}
       >
         {/* Header */}
         <View
@@ -312,10 +397,9 @@ export default function StartWalkModal({
                       fontSize: 13,
                       fontWeight: "700",
                       color: C.warmBrown,
-                      textTransform: "capitalize",
                     }}
                   >
-                    {pace}
+                    {t(`walkFeedback.paceOpt.${pace}`, { defaultValue: pace })}
                   </Text>
                 </View>
               </View>
@@ -323,6 +407,7 @@ export default function StartWalkModal({
               {/* Pause/Resume Button */}
               {!isPaused && (
                 <TouchableOpacity
+                  accessibilityRole="button"
                   onPress={handlePause}
                   style={{
                     backgroundColor: C.sand,
@@ -352,6 +437,7 @@ export default function StartWalkModal({
 
               {isPaused && !showExtendOptions && (
                 <TouchableOpacity
+                  accessibilityRole="button"
                   onPress={handleResume}
                   style={{
                     backgroundColor: C.sage,
@@ -426,6 +512,7 @@ export default function StartWalkModal({
                 {[10, 15, 30].map((mins) => (
                   <TouchableOpacity
                     key={mins}
+                    accessibilityRole="button"
                     onPress={() => handleExtend(mins)}
                     style={{
                       backgroundColor: C.sage,
@@ -478,6 +565,7 @@ export default function StartWalkModal({
               </Text>
             </View>
             <TextInput
+              accessibilityLabel={t("trackers.walk.start.notesLabel")}
               value={walkNotes}
               onChangeText={setWalkNotes}
               placeholder={t("trackers.walk.start.notesPlaceholder")}
@@ -500,6 +588,8 @@ export default function StartWalkModal({
 
           {/* Finish Walk Button */}
           <TouchableOpacity
+            accessibilityRole="button"
+            testID="finish-walk"
             onPress={handleFinishWalk}
             style={{
               backgroundColor: C.coral,

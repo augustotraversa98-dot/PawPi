@@ -1,0 +1,418 @@
+import { useEffect, useState } from "react";
+import { Globe, Loader2, ExternalLink, Copy, Check, AlertCircle, RefreshCw } from "lucide-react";
+import { toast } from "sonner";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { COLORS } from "../lib/colors";
+import siteCopy from "../i18n/site";
+import { useProviderCopy } from "../i18n/lib/useProviderCopy";
+import { plural } from "../i18n/lib/format";
+import { serverErrorMessage } from "../i18n/lib/serverError";
+import ProviderSiteAssistant from "./ProviderSiteAssistant";
+
+// /provider/site — PawPi Sites, Phase 1. The business's website is generated from its PawPi data (services,
+// products, hours, reviews); here the owner picks a look, adds a tagline / about text / WhatsApp, previews it and
+// publishes it at www.pawpi.info/sitio/<slug>. The preview is the server-rendered page in a sandboxed srcdoc frame
+// (the page sends X-Frame-Options: DENY, so it cannot be framed by URL). No fake data: what is missing is listed.
+
+const THEMES = ["calido", "clinico", "jugueton"];
+const siteKey = (providerId) => ["provider-site", String(providerId ?? "")];
+
+async function getJson(url, init) {
+  const res = await fetch(url, init);
+  let data = {};
+  try {
+    data = await res.json();
+  } catch {
+    data = {};
+  }
+  if (!res.ok) {
+    // i18n-ok: serverErrorMessage shows the screen's own text for this one
+    const err = new Error(data?.error || `Request failed (${res.status})`);
+    err.status = res.status;
+    throw err;
+  }
+  return data;
+}
+
+export default function ProviderSite({ providerId }) {
+  const { t, lang } = useProviderCopy(siteCopy);
+  const queryClient = useQueryClient();
+  const site = useQuery({
+    queryKey: siteKey(providerId),
+    queryFn: () => getJson(`/api/providers/${providerId}/site`),
+    enabled: providerId != null && providerId !== "",
+  });
+  const [previewLang, setPreviewLang] = useState(lang);
+  const [previewNonce, setPreviewNonce] = useState(0);
+
+  const save = useMutation({
+    mutationFn: (changes) =>
+      getJson(`/api/providers/${providerId}/site`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(changes),
+      }),
+    onSuccess: (data) => {
+      queryClient.setQueryData(siteKey(providerId), data);
+      setPreviewNonce((n) => n + 1);
+    },
+  });
+
+  const errorText = (error, fallback) =>
+    error?.status === 403 ? t.readOnly : serverErrorMessage(error, lang, fallback, siteCopy);
+
+  const header = (
+    <div className="mb-6 flex items-center gap-3">
+      <div className="flex h-10 w-10 items-center justify-center rounded-xl" style={{ backgroundColor: COLORS.peach }}>
+        <Globe className="h-5 w-5" style={{ color: COLORS.terracotta }} />
+      </div>
+      <div>
+        <h1 className="text-xl font-bold text-[#3B241B]">{t.title}</h1>
+        <p className="text-sm text-[#7A6254]">{t.subtitle}</p>
+      </div>
+    </div>
+  );
+
+  if (site.isLoading) {
+    return (
+      <div className="mx-auto w-full max-w-5xl px-4 py-5 md:px-6 md:py-8">
+        {header}
+        <p className="flex items-center gap-2 text-sm text-[#7A6254]">
+          <Loader2 className="h-4 w-4 animate-spin" /> {t.loading}
+        </p>
+      </div>
+    );
+  }
+  if (site.isError || !site.data) {
+    return (
+      <div className="mx-auto w-full max-w-5xl px-4 py-5 md:px-6 md:py-8">
+        {header}
+        <p className="text-sm text-[#3B241B]">{errorText(site.error, t.preview.error)}</p>
+      </div>
+    );
+  }
+
+  const data = site.data;
+  if (!data.available) {
+    return (
+      <div className="mx-auto w-full max-w-5xl px-4 py-5 md:px-6 md:py-8">
+        {header}
+        <p className="rounded-2xl border border-[#F0E0D0] bg-[#FFFCF8] p-5 text-sm text-[#3B241B]">{t.notAvailable}</p>
+      </div>
+    );
+  }
+
+  const live = data.site.status === "live";
+  const providerPublished = data.provider_status === "published";
+
+  const toggleLive = () =>
+    save.mutate(
+      { status: live ? "draft" : "live" },
+      {
+        onSuccess: () => toast.success(live ? t.unpublished : t.published),
+        onError: (e) => toast.error(errorText(e, t.form.saveError)),
+      },
+    );
+
+  return (
+    <div className="mx-auto w-full max-w-5xl px-4 py-5 md:px-6 md:py-8">
+      {header}
+
+      <div className="grid gap-6 lg:grid-cols-[minmax(0,380px)_minmax(0,1fr)]">
+        <div className="space-y-5">
+          <StatusCard
+            t={t}
+            data={data}
+            live={live}
+            providerPublished={providerPublished}
+            busy={save.isPending}
+            onToggle={toggleLive}
+          />
+          <ProviderSiteAssistant
+            t={t}
+            lang={lang}
+            providerId={providerId}
+            errorText={errorText}
+            onApplied={() => {
+              queryClient.invalidateQueries({ queryKey: siteKey(providerId) });
+              setPreviewNonce((n) => n + 1);
+            }}
+          />
+          <Checklist t={t} lang={lang} counts={data.counts} />
+          <ThemePicker
+            t={t}
+            value={data.site.theme}
+            disabled={save.isPending}
+            onChange={(theme) => save.mutate({ theme }, { onError: (e) => toast.error(errorText(e, t.form.saveError)) })}
+          />
+          <TextsForm t={t} site={data.site} save={save} errorText={errorText} />
+        </div>
+        <Preview
+          t={t}
+          providerId={providerId}
+          lang={previewLang}
+          setLang={setPreviewLang}
+          nonce={previewNonce}
+          onRefresh={() => setPreviewNonce((n) => n + 1)}
+        />
+      </div>
+    </div>
+  );
+}
+
+function Card({ children }) {
+  return <div className="rounded-2xl border border-[#F0E0D0] bg-[#FFFCF8] p-5">{children}</div>;
+}
+
+function StatusCard({ t, data, live, providerPublished, busy, onToggle }) {
+  const [copied, setCopied] = useState(false);
+  const copy = async () => {
+    try {
+      await navigator.clipboard.writeText(data.url);
+      setCopied(true);
+      toast.success(t.copied);
+      setTimeout(() => setCopied(false), 1500);
+    } catch {
+      // Clipboard blocked: the link stays visible to copy by hand.
+    }
+  };
+  return (
+    <Card>
+      <div className="mb-3 flex items-center justify-between gap-2">
+        <span
+          className="rounded-full px-3 py-1 text-xs font-bold"
+          style={{ backgroundColor: live ? COLORS.coral : "#F8EBDD", color: live ? COLORS.cream : COLORS.brown }}
+        >
+          {live ? t.statusLive : t.statusDraft}
+        </span>
+        <span className="text-xs font-bold text-[#7A6254]">{t.beta}</span>
+      </div>
+      <p className="text-xs font-bold uppercase tracking-wide text-[#7A6254]">{t.address}</p>
+      <p className="mb-3 break-all text-sm font-semibold text-[#3B241B]">{data.url}</p>
+      <div className="mb-4 flex flex-wrap gap-2">
+        {live && (
+          <a
+            href={data.url}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex items-center gap-1 rounded-full border border-[#3B241B] px-3 py-1.5 text-sm font-semibold text-[#3B241B]"
+          >
+            <ExternalLink className="h-4 w-4" /> {t.open}
+          </a>
+        )}
+        <button
+          type="button"
+          onClick={copy}
+          className="inline-flex items-center gap-1 rounded-full border border-[#3B241B] px-3 py-1.5 text-sm font-semibold text-[#3B241B]"
+        >
+          {copied ? <Check className="h-4 w-4" /> : <Copy className="h-4 w-4" />} {t.copy}
+        </button>
+      </div>
+      {!providerPublished && !live ? (
+        <p className="flex items-start gap-2 text-sm text-[#3B241B]">
+          <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" style={{ color: COLORS.coral }} /> {t.publishProfileFirst}
+        </p>
+      ) : (
+        <button
+          type="button"
+          onClick={onToggle}
+          disabled={busy}
+          className="w-full rounded-full px-4 py-2.5 text-sm font-bold disabled:opacity-60"
+          style={
+            live
+              ? { border: `2px solid ${COLORS.brown}`, color: COLORS.brown, background: "transparent" }
+              : { backgroundColor: COLORS.coral, color: COLORS.cream }
+          }
+        >
+          {live ? t.unpublish : t.publish}
+        </button>
+      )}
+    </Card>
+  );
+}
+
+function Checklist({ t, lang, counts }) {
+  const c = t.checklist;
+  const items = [
+    counts.services > 0 ? { ok: true, text: plural(c.services, counts.services, lang) } : { ok: false, text: c.missingServices },
+    counts.products > 0 ? { ok: true, text: plural(c.products, counts.products, lang) } : null,
+    counts.reviews > 0 ? { ok: true, text: plural(c.reviews, counts.reviews, lang) } : null,
+    counts.locations > 0 ? { ok: true, text: c.locations } : { ok: false, text: c.missingLocations },
+    counts.hasLogo ? { ok: true, text: c.logo } : { ok: false, text: c.missingLogo },
+    counts.hasCover ? { ok: true, text: c.cover } : { ok: false, text: c.missingCover },
+    counts.hasBio ? { ok: true, text: c.bio } : { ok: false, text: c.missingBio },
+  ].filter(Boolean);
+  return (
+    <Card>
+      <h2 className="mb-3 text-sm font-bold uppercase tracking-wide text-[#7A6254]">{c.heading}</h2>
+      <ul className="space-y-1.5">
+        {items.map((item) => (
+          <li key={item.text} className="flex items-center gap-2 text-sm text-[#3B241B]">
+            {item.ok ? (
+              <Check className="h-4 w-4 shrink-0" style={{ color: COLORS.coral }} />
+            ) : (
+              <AlertCircle className="h-4 w-4 shrink-0 text-[#7A6254]" />
+            )}
+            <span className={item.ok ? "" : "text-[#7A6254]"}>{item.text}</span>
+          </li>
+        ))}
+      </ul>
+    </Card>
+  );
+}
+
+function ThemePicker({ t, value, disabled, onChange }) {
+  return (
+    <Card>
+      <h2 className="mb-3 text-sm font-bold uppercase tracking-wide text-[#7A6254]">{t.look.heading}</h2>
+      <div className="flex flex-wrap gap-2">
+        {THEMES.map((theme) => (
+          <button
+            key={theme}
+            type="button"
+            disabled={disabled}
+            aria-pressed={value === theme}
+            onClick={() => value !== theme && onChange(theme)}
+            className="rounded-full px-4 py-1.5 text-sm font-semibold disabled:opacity-60"
+            style={
+              value === theme
+                ? { backgroundColor: COLORS.brown, color: COLORS.cream }
+                : { border: "1px solid #F0E0D0", color: COLORS.brown, background: "#FFF7EF" }
+            }
+          >
+            {t.look[theme]}
+          </button>
+        ))}
+      </div>
+    </Card>
+  );
+}
+
+function TextsForm({ t, site, save, errorText }) {
+  const [tagline, setTagline] = useState(site.tagline ?? "");
+  const [about, setAbout] = useState(site.about ?? "");
+  const [whatsapp, setWhatsapp] = useState(site.whatsapp ?? "");
+  useEffect(() => {
+    setTagline(site.tagline ?? "");
+    setAbout(site.about ?? "");
+    setWhatsapp(site.whatsapp ?? "");
+  }, [site.tagline, site.about, site.whatsapp]);
+
+  const submit = (e) => {
+    e.preventDefault();
+    save.mutate(
+      { tagline, about, whatsapp },
+      {
+        onSuccess: () => toast.success(t.form.saved),
+        onError: (err) => toast.error(errorText(err, t.form.saveError)),
+      },
+    );
+  };
+  const input = "w-full rounded-xl border border-[#F0E0D0] bg-white px-3 py-2 text-sm text-[#3B241B]";
+  return (
+    <Card>
+      <form onSubmit={submit} className="space-y-3">
+        <h2 className="text-sm font-bold uppercase tracking-wide text-[#7A6254]">{t.form.heading}</h2>
+        <label className="block text-sm font-semibold text-[#3B241B]">
+          {t.form.tagline}
+          <input
+            className={`${input} mt-1`}
+            value={tagline}
+            maxLength={140}
+            placeholder={t.form.taglinePlaceholder}
+            onChange={(e) => setTagline(e.target.value)}
+          />
+        </label>
+        <label className="block text-sm font-semibold text-[#3B241B]">
+          {t.form.about}
+          <textarea
+            className={`${input} mt-1`}
+            rows={5}
+            value={about}
+            maxLength={2000}
+            placeholder={t.form.aboutPlaceholder}
+            onChange={(e) => setAbout(e.target.value)}
+          />
+        </label>
+        <label className="block text-sm font-semibold text-[#3B241B]">
+          {t.form.whatsapp}
+          <input
+            className={`${input} mt-1`}
+            value={whatsapp}
+            inputMode="tel"
+            placeholder={t.form.whatsappPlaceholder}
+            onChange={(e) => setWhatsapp(e.target.value)}
+          />
+          <span className="mt-1 block text-xs font-normal text-[#7A6254]">{t.form.whatsappHint}</span>
+        </label>
+        <button
+          type="submit"
+          disabled={save.isPending}
+          className="rounded-full px-5 py-2 text-sm font-bold disabled:opacity-60"
+          style={{ backgroundColor: COLORS.brown, color: COLORS.cream }}
+        >
+          {save.isPending ? t.form.saving : t.form.save}
+        </button>
+      </form>
+    </Card>
+  );
+}
+
+function Preview({ t, providerId, lang, setLang, nonce, onRefresh }) {
+  const [state, setState] = useState({ status: "loading", html: "" });
+  useEffect(() => {
+    let alive = true;
+    setState((s) => ({ ...s, status: "loading" }));
+    fetch(`/api/providers/${providerId}/site/preview?lang=${lang}`)
+      .then((r) => (r.ok ? r.text() : Promise.reject(r.status)))
+      .then((html) => alive && setState({ status: "ok", html }))
+      .catch(() => alive && setState({ status: "error", html: "" }));
+    return () => {
+      alive = false;
+    };
+  }, [providerId, lang, nonce]);
+
+  return (
+    <div className="flex min-h-[640px] flex-col overflow-hidden rounded-2xl border border-[#F0E0D0] bg-[#FFFCF8]">
+      <div className="flex items-center justify-between gap-2 border-b border-[#F0E0D0] px-4 py-2">
+        <span className="text-sm font-bold text-[#3B241B]">{t.preview.heading}</span>
+        <div className="flex items-center gap-1">
+          {[
+            ["es", t.preview.spanish], // i18n-ok: language code
+            ["en", t.preview.english], // i18n-ok: language code
+          ].map(([value, label]) => (
+            <button
+              key={value}
+              type="button"
+              aria-pressed={lang === value}
+              onClick={() => setLang(value)}
+              className="rounded-full px-3 py-1 text-xs font-semibold"
+              style={lang === value ? { backgroundColor: COLORS.brown, color: COLORS.cream } : { color: COLORS.brown }}
+            >
+              {label}
+            </button>
+          ))}
+          <button
+            type="button"
+            onClick={onRefresh}
+            aria-label={t.preview.refresh}
+            className="ml-1 rounded-full p-1.5 text-[#3B241B]"
+          >
+            <RefreshCw className="h-4 w-4" />
+          </button>
+        </div>
+      </div>
+      {state.status === "error" ? (
+        <p className="p-5 text-sm text-[#3B241B]">{t.preview.error}</p>
+      ) : (
+        <iframe
+          title={t.preview.frameTitle}
+          sandbox=""
+          srcDoc={state.html}
+          className="w-full flex-1"
+          style={{ minHeight: 600, border: 0, opacity: state.status === "loading" ? 0.5 : 1 }}
+        />
+      )}
+    </div>
+  );
+}

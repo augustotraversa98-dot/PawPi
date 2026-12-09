@@ -24,8 +24,8 @@ const EMAIL = {
     subjectQuiet: (n) => `Un lindo momento de ${n} esta semana 🐾`,
     subjectEmpty: (n) => `${n} te espera esta semana 🐾`,
     rich: (n, w, r, s) =>
-      `¡Qué semana la de ${n}! ${w} paseos, ${r}/7 días con el aro cerrado` +
-      (s > 0 ? `, y una racha de ${s} días` : "") +
+      `¡Qué semana la de ${n}! ${w} ${w === 1 ? "paseo" : "paseos"}, ${r}/7 días con el aro cerrado` +
+      (s > 0 ? `, y una racha de ${s} ${s === 1 ? "día" : "días"}` : "") +
       `. Abrí PawPi para ver el resumen y compartirlo. 🐾`,
     quiet: (n) =>
       `Una semana más tranquila para ${n} — y está perfecto. Guardamos un lindo momento para vos. ` +
@@ -39,7 +39,7 @@ const EMAIL = {
     subjectQuiet: (n) => `One nice moment from ${n} this week 🐾`,
     subjectEmpty: (n) => `${n} is waiting for you this week 🐾`,
     rich: (n, w, r, s) =>
-      `What a week for ${n}! ${w} walks, ${r}/7 days with the ring closed` +
+      `What a week for ${n}! ${w} ${w === 1 ? "walk" : "walks"}, ${r}/7 days with the ring closed` +
       (s > 0 ? `, and a ${s}-day streak` : "") +
       `. Open PawPi to see the recap and share it. 🐾`,
     quiet: (n) =>

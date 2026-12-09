@@ -28,10 +28,35 @@ export const RECURRENCE_FREQUENCY = {
   MONTHLY: "monthly",
 };
 
+// Routine day indexes use Monday = 0 … Sunday = 6 (DAY_CHIP_LABELS / WalkItem / the reminder generator).
+// expo-calendar's DayOfTheWeek is Sunday = 1 … Saturday = 7. Passing the app index straight through
+// put a Monday walk on Sunday (and 0 is not a valid weekday at all).
+const validDays = (days) =>
+  (Array.isArray(days) ? days : []).filter((d) => Number.isInteger(d) && d >= 0 && d <= 6);
+export const appDayToCalendarWeekday = (day) => ((day + 1) % 7) + 1;
+const WEEKDAY_DAYS = [0, 1, 2, 3, 4];
+const WEEKEND_DAYS = [5, 6];
+
+// The app-convention days a weekly-shaped schedule repeats on, or null when it is not weekly-shaped.
+function weeklyDays(schedule) {
+  if (schedule.frequency === ROUTINE_FREQUENCY.WEEKDAYS) return WEEKDAY_DAYS;
+  if (schedule.frequency === ROUTINE_FREQUENCY.WEEKENDS) return WEEKEND_DAYS;
+  if (
+    schedule.frequency === ROUTINE_FREQUENCY.WEEKLY ||
+    schedule.frequency === ROUTINE_FREQUENCY.BIWEEKLY ||
+    schedule.frequency === ROUTINE_FREQUENCY.CUSTOM
+  ) {
+    const days = validDays(schedule.days);
+    return days.length > 0 ? days : null;
+  }
+  return null;
+}
+
 // Convert a walk/routine schedule to a recurrence-rule object, or null for a one-time
-// event. Mirrors the original behavior exactly: DAILY → daily; WEEKLY (with selected
-// days, 0 = Sunday) → weekly + daysOfTheWeek; MONTHLY (with a preferred day) → monthly
-// + daysOfTheMonth; anything else → null (one-time).
+// event: DAILY → daily; WEEKLY / BIWEEKLY / CUSTOM (with selected days, Monday = 0) and
+// WEEKDAYS / WEEKENDS → weekly (interval 2 for biweekly) + daysOfTheWeek in expo's
+// Sunday = 1 numbering; MONTHLY (with a preferred day) → monthly + daysOfTheMonth;
+// anything else → null (one-time).
 export function getRecurrenceRule(schedule) {
   if (!schedule) return null;
 
@@ -39,12 +64,12 @@ export function getRecurrenceRule(schedule) {
     return { frequency: RECURRENCE_FREQUENCY.DAILY, interval: 1 };
   }
 
-  if (schedule.frequency === ROUTINE_FREQUENCY.WEEKLY && schedule.days?.length > 0) {
-    // walk.days uses 0 = Sunday, the same convention expo-calendar expects.
+  const days = weeklyDays(schedule);
+  if (days) {
     return {
       frequency: RECURRENCE_FREQUENCY.WEEKLY,
-      interval: 1,
-      daysOfTheWeek: schedule.days.map((day) => ({ dayOfTheWeek: day })),
+      interval: schedule.frequency === ROUTINE_FREQUENCY.BIWEEKLY ? 2 : 1,
+      daysOfTheWeek: days.map((day) => ({ dayOfTheWeek: appDayToCalendarWeekday(day) })),
     };
   }
 
@@ -60,11 +85,26 @@ export function getRecurrenceRule(schedule) {
   return null;
 }
 
+// First start of a walk block: today at the walk's time, moved forward to the first of the
+// walk's weekdays when it repeats on chosen days (a "Mon/Wed" walk added on a Tuesday must not
+// put a block on that Tuesday — calendars show the first event even when its day is not in the rule).
+export function walkStartDate(walk, now = new Date()) {
+  const start = parseWalkTime(walk.time, now);
+  const days = weeklyDays(walk);
+  if (!days) return start;
+  for (let i = 0; i < 7; i += 1) {
+    const appDay = (start.getDay() + 6) % 7;
+    if (days.includes(appDay)) return start;
+    start.setDate(start.getDate() + 1);
+  }
+  return start;
+}
+
 // Parse an "HH:mm" time string into a Date set to that time on today's date.
-export function parseWalkTime(timeString) {
-  const [hours, minutes] = timeString.split(":").map(Number);
-  const date = new Date();
-  date.setHours(hours, minutes, 0, 0);
+export function parseWalkTime(timeString, now = new Date()) {
+  const [hours, minutes] = String(timeString || "").split(":").map(Number);
+  const date = new Date(now);
+  date.setHours(Number.isFinite(hours) ? hours : 9, Number.isFinite(minutes) ? minutes : 0, 0, 0);
   return date;
 }
 
@@ -75,9 +115,10 @@ export function formatFrequency(walk) {
   }
 
   if (walk.frequency === ROUTINE_FREQUENCY.WEEKLY && walk.days?.length > 0) {
-    const dayNames = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
-    const dayKeys = ["sun", "mon", "tue", "wed", "thu", "fri", "sat"];
-    const selectedDays = walk.days
+    // Monday = 0, like every routine day list.
+    const dayNames = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
+    const dayKeys = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"];
+    const selectedDays = validDays(walk.days)
       .map((d) => gt(`walkItem.days.${dayKeys[d]}`, dayNames[d]))
       .join(", ");
     return gt("generatedUi.calendar.freqEvery", `every ${selectedDays}`, {

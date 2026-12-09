@@ -76,7 +76,7 @@ test("the same name as a dog SHARED with the person asks first, and creating not
   const [title, body, buttons] = alertSpy.mock.calls[0];
   expect(title).toContain("luna");
   expect(body).toContain("shared with you");
-  expect(buttons.map((b) => b.text)).toEqual(["No, cancel", "It's a different dog"]);
+  expect(buttons.map((b) => b.text)).toEqual(["No, cancel", "It's a different pet"]);
   buttons[0].onPress?.();
   expect(mockMutateAsync).not.toHaveBeenCalled();
 });
@@ -87,7 +87,7 @@ test("…and goes ahead (exactly once) when the person says it is a different do
   press(u, "Save");
   const buttons = alertSpy.mock.calls[0][2];
   await act(async () => {
-    buttons.find((b) => b.text === "It's a different dog").onPress();
+    buttons.find((b) => b.text === "It's a different pet").onPress();
   });
   await waitFor(() => expect(mockMutateAsync).toHaveBeenCalledTimes(1));
   expect(mockMutateAsync.mock.calls[0][0].idempotencyKey).toBeTruthy();
@@ -98,7 +98,7 @@ test("the same name as one of their OWN dogs asks first too", () => {
   typeName(u, "Mango");
   press(u, "Save");
   expect(mockMutateAsync).not.toHaveBeenCalled();
-  expect(alertSpy.mock.calls[0][1]).toContain("already have a dog called Mango");
+  expect(alertSpy.mock.calls[0][1]).toContain("already have a pet called Mango");
 });
 
 test("a retry after a failure reuses the SAME Idempotency-Key (a lost response cannot create a second dog)", async () => {
@@ -132,5 +132,5 @@ test("Spanish: the duplicate question is in Spanish", () => {
   typeName(u, "Luna");
   press(u, "Guardar");
   expect(alertSpy.mock.calls[0][1]).toContain("te lo compartieron");
-  expect(alertSpy.mock.calls[0][2].map((b) => b.text)).toEqual(["No, cancelar", "Es otro perro"]);
+  expect(alertSpy.mock.calls[0][2].map((b) => b.text)).toEqual(["No, cancelar", "Es otra mascota"]);
 });

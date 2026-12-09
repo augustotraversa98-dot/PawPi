@@ -1,4 +1,4 @@
-import React, { memo, useEffect, useState } from "react";
+import React, { memo, useEffect, useRef, useState } from "react";
 import {
   View,
   Text,
@@ -6,13 +6,16 @@ import {
   TextInput,
   Image,
   Modal,
-  Dimensions,
+  useWindowDimensions,
   ActivityIndicator,
   Alert,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { usePageSheetTopInset } from "@/hooks/useSheetInsets";
 import { useTranslation } from "react-i18next";
+import { speciesT } from "@/utils/speciesCopy";
 import { ownerDisplayName } from "@/utils/ownerDisplayName";
+import { memberDisplayName } from "@/utils/sharingLabels";
 import { PawPrint, Megaphone, Trash2, X, Pencil } from "lucide-react-native";
 import {
   COLORS,
@@ -31,8 +34,6 @@ import { PawablePhoto } from "./PawablePhoto";
 import { FeedVideo } from "./FeedVideo";
 import { formatRelativeTime } from "@/utils/relativeTime";
 import KeyboardAwareScrollView from "@/components/KeyboardAwareScrollView";
-
-const { width: SCREEN_W } = Dimensions.get("window");
 
 export const PostDetailModal = memo(function PostDetailModal({
   visible,
@@ -53,7 +54,11 @@ export const PostDetailModal = memo(function PostDetailModal({
   streak = 0,
 }) {
   const insets = useSafeAreaInsets();
+  // iOS pageSheets already start below the status bar; only Android (full-screen, edge-to-edge) needs it.
+  const sheetTop = usePageSheetTopInset();
   const { t } = useTranslation();
+  // Live window width (not read once at load: on Android it can be stale, and it changes on rotate / split screen / foldables).
+  const { width: SCREEN_W } = useWindowDimensions();
 
   // Real bark thread for this post, scoped by post.id (same hook the BarkModal
   // uses). Called before the early return so hook order stays stable.
@@ -72,6 +77,9 @@ export const PostDetailModal = memo(function PostDetailModal({
     setLocalCaption(null);
   }, [post?.id]);
 
+  // A second tap on Save before the first save re-renders must not send the caption twice.
+  const savingRef = useRef(false);
+
   if (!post) return null;
 
   // Read the real DB post fields, mirroring PostCard so the viewer matches the
@@ -79,7 +87,7 @@ export const PostDetailModal = memo(function PostDetailModal({
   // only as a compatibility fallback — no mock store, no placeholder images.
   const dogName = post.pet_name || post.dogName;
   const petHandle = post.pet_handle;
-  const ownerName = post.username || post.ownerName;
+  const ownerName = memberDisplayName(t, post.username || post.ownerName);
   const avatar = post.pet_avatar || post.avatar;
   const photo = post.image_url || post.photo;
   // Daily video moments (step 4): play video posts inline (poster + tap-to-play),
@@ -122,6 +130,8 @@ export const PostDetailModal = memo(function PostDetailModal({
   };
 
   const saveEditCaption = async () => {
+    if (savingRef.current) return;
+    savingRef.current = true;
     const next = draft;
     setSavingCaption(true);
     try {
@@ -131,8 +141,45 @@ export const PostDetailModal = memo(function PostDetailModal({
     } catch (e) {
       Alert.alert(t("feed.saveFailedTitle"), t("feed.saveFailedBody"));
     } finally {
+      savingRef.current = false;
       setSavingCaption(false);
     }
+  };
+
+  // Android Back while editing the caption used to close the whole moment and drop the edit. Back now leaves the
+  // editor first; with a changed caption it asks before throwing the change away.
+  const handleRequestClose = () => {
+    if (!editing) {
+      onClose?.();
+      return;
+    }
+    if (draft === (displayCaption ?? "")) {
+      setEditing(false);
+      return;
+    }
+    Alert.alert(t("postComposer.discardTitle"), t("postComposer.discardBody"), [
+      { text: t("postComposer.keepEditing"), style: "cancel" },
+      { text: t("postComposer.discardConfirm"), style: "destructive", onPress: () => setEditing(false) },
+    ]);
+  };
+
+  // The close X with a changed caption asks first too (it dropped the edit silently); otherwise it just closes.
+  const handleCloseX = () => {
+    if (editing && draft !== (displayCaption ?? "")) {
+      Alert.alert(t("postComposer.discardTitle"), t("postComposer.discardBody"), [
+        { text: t("postComposer.keepEditing"), style: "cancel" },
+        {
+          text: t("postComposer.discardConfirm"),
+          style: "destructive",
+          onPress: () => {
+            setEditing(false);
+            onClose?.();
+          },
+        },
+      ]);
+      return;
+    }
+    onClose?.();
   };
 
   const tagStyle = TAG_COLORS[tag] || {
@@ -145,13 +192,13 @@ export const PostDetailModal = memo(function PostDetailModal({
       visible={visible}
       animationType="slide"
       presentationStyle="pageSheet"
-      onRequestClose={onClose}
+      onRequestClose={handleRequestClose}
     >
       <View style={{ flex: 1, backgroundColor: COLORS.cream }}>
         {/* Header */}
         <View
           style={{
-            paddingTop: insets.top + 6,
+            paddingTop: sheetTop + 6,
             paddingHorizontal: 20,
             paddingBottom: 14,
             backgroundColor: COLORS.card,
@@ -162,7 +209,7 @@ export const PostDetailModal = memo(function PostDetailModal({
             borderBottomColor: COLORS.peach,
           }}
         >
-          <PressableScale accessibilityLabel={t("common.close")} hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }} onPress={onClose} accessibilityRole="button">
+          <PressableScale accessibilityLabel={t("common.close")} hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }} onPress={handleCloseX} accessibilityRole="button">
             <X size={22} color={COLORS.mutedBrown} />
           </PressableScale>
           <Text style={[TYPE.headline, { color: COLORS.warmBrown }]}>
@@ -170,7 +217,7 @@ export const PostDetailModal = memo(function PostDetailModal({
           </Text>
           <View style={{ flexDirection: "row", alignItems: "center", gap: SPACING.lg }}>
             {canDelete ? (
-              <PressableScale onPress={onDelete} accessibilityLabel={t("feed.deletePostLabel")} accessibilityRole="button">
+              <PressableScale onPress={onDelete} accessibilityLabel={t("feed.deletePostLabel")} accessibilityRole="button" hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}>
                 <Trash2 size={20} color={COLORS.coral} />
               </PressableScale>
             ) : null}
@@ -194,6 +241,7 @@ export const PostDetailModal = memo(function PostDetailModal({
           {/* Avatar + name row */}
           <TouchableOpacity
             onPress={onOpenProfile}
+            accessibilityRole="button"
             style={{
               flexDirection: "row",
               alignItems: "center",
@@ -202,7 +250,7 @@ export const PostDetailModal = memo(function PostDetailModal({
             }}
           >
             <View
-              style={{ flexDirection: "row", alignItems: "center", gap: 12 }}
+              style={{ flexDirection: "row", alignItems: "center", gap: 12, flex: 1, flexShrink: 1, marginRight: SPACING.sm }}
             >
               <View
                 style={{
@@ -216,9 +264,9 @@ export const PostDetailModal = memo(function PostDetailModal({
               >
                 <PetAvatar uri={avatar || undefined} name={dogName} size={41} />
               </View>
-              <View>
+              <View style={{ flexShrink: 1 }}>
                 <View style={{ flexDirection: "row", alignItems: "center", gap: 5 }}>
-                  <Text style={[TYPE.headline, { color: COLORS.warmBrown }]}>
+                  <Text numberOfLines={1} style={[TYPE.headline, { color: COLORS.warmBrown, flexShrink: 1 }]}>
                     {dogName}
                   </Text>
                   {streak > 0 ? (
@@ -228,12 +276,13 @@ export const PostDetailModal = memo(function PostDetailModal({
                   ) : null}
                 </View>
                 {petHandle ? (
-                  <Text style={[TYPE.footnote, { color: COLORS.mutedBrown }]}>
+                  <Text numberOfLines={1} style={[TYPE.footnote, { color: COLORS.mutedBrown }]}>
                     @{petHandle}
                   </Text>
                 ) : null}
-                <Text style={[TYPE.footnote, { color: COLORS.mutedBrown }]}>
-                  {ownerName ? `${t("search.byOwner", { name: ownerName })} · ` : ""}{timestamp}
+                <Text numberOfLines={1} style={[TYPE.footnote, { color: COLORS.mutedBrown }]}>
+                  {/* No dangling " · " when the post carries no time (QA night N-01). */}
+                  {[ownerName ? t("search.byOwner", { name: ownerName }) : "", timestamp].filter(Boolean).join(" · ")}
                 </Text>
               </View>
             </View>
@@ -259,6 +308,7 @@ export const PostDetailModal = memo(function PostDetailModal({
               videoUri={videoUri}
               posterUri={posterUri}
               onDoubleTap={handleDoubleTapPaw}
+              species={post.pet_species}
               style={{ width: SCREEN_W, height: SCREEN_W }}
             />
           ) : (
@@ -268,6 +318,8 @@ export const PostDetailModal = memo(function PostDetailModal({
               testID="detail-post-photo"
               photoUri={photo}
               onDoubleTap={handleDoubleTapPaw}
+              species={post.pet_species}
+              accessibilityLabel={dogName ? t("feed.photoA11y", { name: dogName }) : undefined}
               responsiveWidth={SCREEN_W}
             />
           )}
@@ -277,6 +329,7 @@ export const PostDetailModal = memo(function PostDetailModal({
             {editing ? (
               <View style={{ marginBottom: 16 }}>
                 <TextInput
+                  accessibilityLabel={t("feed.captionPlaceholder")}
                   testID="edit-caption-input"
                   value={draft}
                   onChangeText={setDraft}
@@ -389,8 +442,11 @@ export const PostDetailModal = memo(function PostDetailModal({
             >
               <PressableScale
                 onPress={onToggleLike}
+                testID="detail-paw"
                 accessibilityRole="button"
-                style={{ flexDirection: "row", alignItems: "center", gap: 6 }}
+                accessibilityLabel={speciesT(t, post.pet_species, "feed.pawsCount", { count: pawsCount })}
+                accessibilityState={{ selected: !!liked }}
+                style={{ flexDirection: "row", alignItems: "center", gap: 6, minHeight: 44 }}
               >
                 <PawPrint
                   size={24}
@@ -403,18 +459,19 @@ export const PostDetailModal = memo(function PostDetailModal({
                     { fontWeight: "700", color: liked ? COLORS.coral : COLORS.mutedBrown },
                   ]}
                 >
-                  {pawsCount} paws
+                  {speciesT(t, post.pet_species, "feed.pawsCount", { count: pawsCount })}
                 </Text>
               </PressableScale>
 
               <PressableScale
                 onPress={onOpenBarks}
                 accessibilityRole="button"
-                style={{ flexDirection: "row", alignItems: "center", gap: 6 }}
+                accessibilityLabel={speciesT(t, post.pet_species, "feed.barkModal.barksCount", { count: barksCount })}
+                style={{ flexDirection: "row", alignItems: "center", gap: 6, minHeight: 44 }}
               >
                 <Megaphone size={22} color={COLORS.mutedBrown} />
                 <Text style={[TYPE.callout, { fontWeight: "700", color: COLORS.mutedBrown }]}>
-                  {barksCount} barks
+                  {speciesT(t, post.pet_species, "feed.barkModal.barksCount", { count: barksCount })}
                 </Text>
               </PressableScale>
             </View>
@@ -430,7 +487,7 @@ export const PostDetailModal = memo(function PostDetailModal({
             }}
           >
             <Text style={[TYPE.callout, { fontWeight: "800", color: COLORS.warmBrown, marginBottom: SPACING.md }]}>
-              {t("feedUi.postDetailModal.barksCount", { count: barksCount })}
+              {speciesT(t, post.pet_species, "feedUi.postDetailModal.barksCount", { count: barksCount })}
             </Text>
             {loadingBarks ? (
               <View style={{ alignItems: "center", paddingVertical: SPACING.xl }}>
@@ -440,7 +497,7 @@ export const PostDetailModal = memo(function PostDetailModal({
               <View style={{ alignItems: "center", paddingVertical: SPACING.xl }}>
                 <PawMark size={28} color={COLORS.coral} />
                 <Text style={[TYPE.subhead, { color: COLORS.mutedBrown, marginTop: SPACING.sm }]}>
-                  {t("feed.noBarksYet")}
+                  {speciesT(t, post.pet_species, "feed.noBarksYet")}
                 </Text>
               </View>
             ) : (
@@ -489,7 +546,7 @@ export const PostDetailModal = memo(function PostDetailModal({
               }}
             >
               <Text style={[TYPE.callout, { color: COLORS.coral, fontWeight: "700" }]}>
-                {t("feedUi.postDetailModal.addABark")}
+                {speciesT(t, post.pet_species, "feedUi.postDetailModal.addABark")}
               </Text>
             </PressableScale>
           </View>

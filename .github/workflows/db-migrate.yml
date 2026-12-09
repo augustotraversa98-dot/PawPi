@@ -1,0 +1,165 @@
+name: DB migration (approval-gated)
+
+# Applies supabase/migrations/NNNN_*.sql to PRODUCTION only after the owner approves the run in GitHub (web or the GitHub
+# mobile app: "Review deployments"). Replaces the Supabase-MCP approval prompt that phones auto-cancel.
+# Full design + setup: docs/ops/self-improving-loop.md ("Safe migration path").
+#
+#   plan   (no secrets) picks the migrations: the ones ADDED by the push to main, or the numbers typed in a manual run.
+#          Each must ship supabase/verify_NNNN.sql (scripts/db/migrate-plan.mjs). Refuses to continue unless the
+#          `production-db` environment exists AND requires a reviewer (otherwise GitHub would create it unprotected).
+#   apply  runs in environment `production-db` -> waits for the owner's approval. Per migration: verify BEFORE (all PASS =
+#          already applied, skip; a psql error or no rows = STOP, apply nothing) -> apply (single transaction unless it uses CONCURRENTLY; lock_timeout 5 s so it never
+#          queues behind live traffic) -> verify AFTER (must be all PASS, else the job fails and says what to do).
+#
+# Secret (ENVIRONMENT secret of `production-db`, never a repository secret): SUPABASE_MIGRATION_DB_URL = the Supabase
+# SESSION POOLER connection string (GitHub runners have no IPv6, so not the direct db.<ref>.supabase.co host).
+# Not set or environment missing = the workflow stops in `plan` and touches nothing.
+#
+# Ordering rule: a PR that adds a migration must not also ship code that needs it (Railway deploys main right away, before
+# the approval). Ship the SQL first, approve, then merge the code. The test anything/apps/web/src/observability/db-migrate.test.js
+# pins the safety properties of this file.
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'supabase/migrations/[0-9][0-9][0-9][0-9]_*.sql'
+  workflow_dispatch:
+    inputs:
+      migrations:
+        description: 'Migration numbers to apply, space separated (e.g. 0177 0178)'
+        required: true
+
+concurrency:
+  group: db-migrate
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    outputs:
+      list: ${{ steps.pick.outputs.list }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: The production-db environment must require a reviewer
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          code=$(curl -s -o /tmp/env.json -w '%{http_code}' -H "Authorization: Bearer $GH_TOKEN" \
+            -H 'Accept: application/vnd.github+json' "https://api.github.com/repos/$REPO/environments/production-db")
+          if [ "$code" != 200 ]; then
+            echo "::error::Environment production-db does not exist (HTTP $code). Create it with a required reviewer first (docs/ops/self-improving-loop.md). Nothing was applied."
+            exit 1
+          fi
+          n=$(jq '[.protection_rules[]? | select(.type == "required_reviewers") | .reviewers[]?] | length' /tmp/env.json)
+          if [ "${n:-0}" -lt 1 ]; then
+            echo "::error::Environment production-db has no required reviewer. Add one before using this workflow. Nothing was applied."
+            exit 1
+          fi
+          echo "production-db requires approval ($n reviewer(s))"
+
+      - name: Pick the migrations
+        id: pick
+        env:
+          EVENT: ${{ github.event_name }}
+          BEFORE: ${{ github.event.before }}
+          AFTER: ${{ github.sha }}
+          INPUT: ${{ github.event.inputs.migrations }}
+        run: |
+          set -euo pipefail
+          files=()
+          if [ "$EVENT" = "push" ]; then
+            mapfile -t files < <(git diff --diff-filter=A --name-only "$BEFORE" "$AFTER" -- supabase/migrations/)
+          else
+            for n in $INPUT; do
+              [[ "$n" =~ ^[0-9]{4}$ ]] || { echo "::error::not a migration number: $n"; exit 1; }
+              for f in supabase/migrations/"$n"_*.sql; do [ -e "$f" ] && files+=("$f"); done
+            done
+          fi
+          list=$(node scripts/db/migrate-plan.mjs select "${files[@]}")
+          {
+            echo "### Migrations waiting for approval"
+            echo '```'
+            echo "$list"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+          { echo 'list<<LIST_EOF'; echo "$list"; echo 'LIST_EOF'; } >> "$GITHUB_OUTPUT"
+
+  apply:
+    needs: plan
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    environment: production-db
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Apply and verify
+        env:
+          DB_URL: ${{ secrets.SUPABASE_MIGRATION_DB_URL }}
+          LIST: ${{ needs.plan.outputs.list }}
+          PGCONNECT_TIMEOUT: '15'
+          PGOPTIONS: '-c lock_timeout=5000 -c statement_timeout=300000'
+        run: |
+          set -uo pipefail
+          if [ -z "${DB_URL:-}" ]; then
+            echo "::error::SUPABASE_MIGRATION_DB_URL is not set on the production-db environment. Nothing was applied."
+            exit 1
+          fi
+          echo "::add-mask::$DB_URL"
+          sudo apt-get install -y -qq postgresql-client >/dev/null 2>&1 || true
+          # verify: 0 = all PASS | 1 = verify ran and some row is not PASS | anything else = could not tell
+          # (psql failed: connection, auth, SQL error -> 3; no rows -> 2; checker crashed -> 3).
+          verify() {
+            : > /tmp/verify.csv
+            if ! psql "$DB_URL" -X -q --csv -v ON_ERROR_STOP=1 -f "$1" > /tmp/verify.csv 2>/tmp/verify.err; then
+              cat /tmp/verify.err >&2 || true
+              return 3
+            fi
+            node scripts/db/migrate-plan.mjs verify < /tmp/verify.csv
+          }
+          while read -r number file vfile mode; do
+            [ -n "$number" ] || continue
+            echo "== $number ($file)"
+            # `bash -e` would end the step on verify's exit 1 ("not applied yet") before rc is read, so catch it.
+            rc=0; verify "$vfile" || rc=$?
+            if [ "$rc" -eq 0 ]; then
+              echo "$number: verify already all PASS before applying, so it is already live. Skipped." | tee -a "$GITHUB_STEP_SUMMARY"
+              continue
+            fi
+            # Only "verify ran and some row is not PASS" means "not applied yet". Anything else: stop, apply nothing.
+            if [ "$rc" -ne 1 ]; then
+              echo "::error::$number: could not run its verify before applying (exit $rc: psql error or no rows; see above). Nothing was applied for $number or anything after it."
+              exit 1
+            fi
+            tx=--single-transaction; [ "$mode" = "no-tx" ] && tx=
+            if ! psql "$DB_URL" -X -q -v ON_ERROR_STOP=1 $tx -f "$file"; then
+              echo "::error::$number failed to apply. ${tx:+The transaction was rolled back, so nothing changed. }Read the error above; a lock timeout means retry at a quiet moment."
+              exit 1
+            fi
+            if ! verify "$vfile"; then
+              cat /tmp/verify.csv /tmp/verify.err 2>/dev/null || true
+              echo "::error::$number was APPLIED but its verify is not all PASS. Look at the rows above and fix forward (or use supabase/rollback_$number.sql if it exists)."
+              exit 1
+            fi
+            echo "$number: applied, verify all PASS." | tee -a "$GITHUB_STEP_SUMMARY"
+          done <<< "$LIST"

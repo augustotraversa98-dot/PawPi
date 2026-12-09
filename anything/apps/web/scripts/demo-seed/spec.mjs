@@ -245,7 +245,7 @@ export const ALLERGY = {
 
 export const MEDICAL_PROFILE = {
   microchip_id: "985141000123456",
-  spayed_neutered_status: "spayed",
+  spayed_neutered_status: "Spayed",
   spayedNeuteredDaysAgo: 700,
   primary_vet_name: "Dr. Priya Patel",
   primary_clinic_name: "Northside Veterinary Clinic",
@@ -269,7 +269,7 @@ export const WALK_SCHEDULE = [
 ];
 
 export const PHOTO_CHECK_SCHEDULE = [
-  { bodyArea: "Paws", frequency: "daily", preferredTime: "10:00", preferredDay: null, reminderEnabled: true, timeSensitive: true, notes: "Quick paw check after the morning walk." },
+  { bodyArea: "paws", frequency: "daily", preferredTime: "10:00", preferredDay: null, reminderEnabled: true, timeSensitive: true, notes: "Quick paw check after the morning walk." },
 ];
 
 export const VET_APPOINTMENT = {

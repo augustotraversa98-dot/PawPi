@@ -13,7 +13,8 @@ import React from "react";
 import { render } from "@testing-library/react-native";
 import { Platform } from "react-native";
 import en from "@/i18n/locales/en.json";
-import { TABS } from "./tabsConfig";
+import es from "@/i18n/locales/es.json";
+import { TABS } from "@/constants/tabsConfig";
 
 // --- Android JS <Tabs> capture ---------------------------------------------
 const androidScreens = [];
@@ -106,11 +107,32 @@ describe("tabsConfig (single source of truth)", () => {
     ]);
   });
 
-  test("Services is a primary tab labelled 'Stores & Vets'; Community is gone", () => {
+  test("Services is a primary tab with a short 'Stores' label; Community is gone", () => {
     const services = TABS.find((t) => t.name === "services");
     expect(services).toBeTruthy();
-    expect(en.tabs[services.titleKey.split(".")[1]]).toBe("Stores & Vets");
+    // Tab-only short label: "Tiendas y Veterinarias" truncated in the 11pt bar (F-11 / A-04).
+    const key = services.titleKey.split(".")[1];
+    expect(en.tabs[key]).toBe("Stores");
+    expect(es.tabs[key]).toBe("Tiendas");
+    // The full hub name stays available as the accessible name.
+    const a11yKey = services.a11yTitleKey.split(".")[1];
+    expect(en.tabs[a11yKey]).toBe("Stores & Vets");
+    expect(es.tabs[a11yKey]).toBe("Tiendas y Veterinarias");
     expect(TABS.map((t) => t.name)).not.toContain("community");
+  });
+
+  // Android's JS <Tabs> shows EVERY route in app/(tabs)/ as a tab (iOS NativeTabs shows only the
+  // declared triggers). A helper file left in that folder became a 6th "tabsConfig" tab on Android
+  // (first Android build, 2026-12). Only the five tab routes may live there.
+  test("app/(tabs)/ holds only the declared tab routes (no stray tab on Android)", () => {
+    const fs = require("fs");
+    const routes = fs
+      .readdirSync(__dirname, { withFileTypes: true })
+      .filter((e) => !/\.test\./.test(e.name) && !/^_layout\./.test(e.name))
+      .filter((e) => e.isDirectory() || /\.(jsx|tsx|js|ts)$/.test(e.name))
+      .map((e) => e.name.replace(/\.(jsx|tsx|js|ts)$/, ""))
+      .sort();
+    expect(routes).toEqual(TABS.map((t) => t.name).sort());
   });
 
   test("the last tab is Profile (the `more` folder route), not More", () => {
@@ -188,6 +210,17 @@ describe("Android JS tab bar", () => {
     expect(titles).not.toContain("Community");
   });
 
+  test("Stores tab shows the short label but announces the full name", () => {
+    Platform.OS = "android";
+    render(<TabLayout />);
+    const services = androidScreens.find((s) => s.name === "services");
+    expect(services.title).toBe("Stores");
+    expect(services.options.tabBarAccessibilityLabel).toBe("Stores & Vets");
+    // Other tabs keep their visible label as the accessible name.
+    const health = androidScreens.find((s) => s.name === "health");
+    expect(health.options.tabBarAccessibilityLabel).toBeUndefined();
+  });
+
   test("Services / More keep popToTopOnBlur (ticket 2.19)", () => {
     Platform.OS = "android";
     render(<TabLayout />);
@@ -218,9 +251,37 @@ describe("Android JS tab bar", () => {
     expect(capturedScreenOptions.tabBarInactiveTintColor).toBe("#7A6254");
   });
 
+  test("the bar hides while the soft keyboard is up (Android window resize)", () => {
+    Platform.OS = "android";
+    render(<TabLayout />);
+    expect(capturedScreenOptions.tabBarHideOnKeyboard).toBe(true);
+  });
+
   test("does not render the iOS NativeTabs on Android", () => {
     Platform.OS = "android";
     render(<TabLayout />);
     expect(nativeTriggers).toHaveLength(0);
+  });
+
+  // R5-3-01: the pill is a fixed 62dp tall, so a label that grows with Android font scale 2.0 was cut
+  // off at its bottom edge. The label is capped at 1.3x, stays on one line, and keeps the tint colour.
+  test("tab labels are capped at 1.3x font scale and stay on one line (fixed-height bar)", () => {
+    Platform.OS = "android";
+    render(<TabLayout />);
+    expect(capturedScreenOptions.tabBarStyle.height).toBe(62);
+    const label = capturedScreenOptions.tabBarLabel({
+      focused: true,
+      color: "#FF6F61",
+      position: "below-icon",
+      children: es.tabs.storesTab,
+    });
+    const { getByText } = render(label);
+    const text = getByText(es.tabs.storesTab);
+    expect(text.props.maxFontSizeMultiplier).toBe(1.3);
+    expect(text.props.numberOfLines).toBe(1);
+    expect(text.props.allowFontScaling).not.toBe(false); // still scales up to the cap
+    const style = Object.assign({}, ...[text.props.style].flat(Infinity).filter(Boolean));
+    expect(style.color).toBe("#FF6F61");
+    expect(style.fontSize).toBe(11);
   });
 });

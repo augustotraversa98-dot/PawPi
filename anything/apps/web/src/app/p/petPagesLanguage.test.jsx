@@ -81,7 +81,7 @@ describe("tag page language", () => {
     browserSpeaks("es-AR", "en");
     respond(TAG);
     render(<PublicTagPage />);
-    expect(await screen.findByText("Este perro tiene familia 💛")).toBeInTheDocument();
+    expect(await screen.findByText("Esta mascota tiene familia 💛")).toBeInTheDocument();
     expect(screen.getByTestId("lost-banner")).toHaveTextContent(
       "Esta mascota está reportada como PERDIDA · Recompensa: $& 100 · Vista por última vez: Plaza",
     );
@@ -98,9 +98,9 @@ describe("tag page language", () => {
     browserSpeaks("es-AR");
     respond(TAG);
     render(<PublicTagPage />);
-    await screen.findByText("Este perro tiene familia 💛");
+    await screen.findByText("Esta mascota tiene familia 💛");
     fireEvent.click(screen.getByRole("button", { name: "EN" }));
-    expect(screen.getByText("This dog has a home 💛")).toBeInTheDocument();
+    expect(screen.getByText("This pet has a home 💛")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "EN" })).toHaveAttribute("aria-pressed", "true");
     expect(window.location.search).toBe("?lang=en");
     expect(document.documentElement.lang).toBe("en");
@@ -111,7 +111,7 @@ describe("tag page language", () => {
     browserSpeaks("pt-BR");
     respond(TAG);
     render(<PublicTagPage />);
-    expect(await screen.findByText("Este perro tiene familia 💛")).toBeInTheDocument();
+    expect(await screen.findByText("Esta mascota tiene familia 💛")).toBeInTheDocument();
     expectNoEnglish();
   });
 
@@ -119,7 +119,7 @@ describe("tag page language", () => {
     browserSpeaks("en-US");
     respond(TAG);
     render(<PublicTagPage />);
-    expect(await screen.findByText("This dog has a home 💛")).toBeInTheDocument();
+    expect(await screen.findByText("This pet has a home 💛")).toBeInTheDocument();
     expect(screen.getByText(PET_PAGE_COPY.en.tag.relayHint)).toBeInTheDocument();
   });
 

@@ -16,7 +16,11 @@ jest.mock("react-i18next", () => require("@/i18n/testMock").makeReactI18nextMock
 
 const mockPush = jest.fn();
 const mockReplace = jest.fn();
-jest.mock("expo-router", () => ({ useRouter: () => ({ push: mockPush, replace: mockReplace }) }));
+const mockDismissTo = jest.fn();
+let mockCanGoBack = false;
+jest.mock("expo-router", () => ({
+  useRouter: () => ({ push: mockPush, replace: mockReplace, dismissTo: mockDismissTo, canGoBack: () => mockCanGoBack }),
+}));
 
 // Account section deps (BX1): the signed-in identity + the dual-account (also a pet owner) gate.
 let mockPets = [];
@@ -159,4 +163,23 @@ test("'Switch to Pet app' shows only when the account also owns pets", () => {
   mockPets = [{ id: 1, name: "Rex" }];
   rerender(<BusinessProfile />);
   expect(queryByTestId("business-account-switch-pet")).toBeTruthy();
+});
+
+test("'Switch to Pet app' returns to the pet app behind it instead of stacking a second copy", () => {
+  mockPets = [{ id: 1, name: "Rex" }];
+  mockReplace.mockClear();
+  mockDismissTo.mockClear();
+  mockCanGoBack = true; // business was opened from the pet app's More menu
+  const first = render(<BusinessProfile />);
+  fireEvent.press(first.getByTestId("business-account-switch-pet"));
+  expect(mockDismissTo).toHaveBeenCalledWith("/(tabs)");
+  expect(mockReplace).not.toHaveBeenCalledWith("/(tabs)");
+  first.unmount();
+
+  mockCanGoBack = false; // staff-first launch: nothing behind the business app
+  const second = render(<BusinessProfile />);
+  fireEvent.press(second.getByTestId("business-account-switch-pet"));
+  expect(mockReplace).toHaveBeenCalledWith("/(tabs)");
+  mockCanGoBack = false;
+  mockPets = [];
 });

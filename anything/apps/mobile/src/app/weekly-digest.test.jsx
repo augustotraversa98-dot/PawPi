@@ -3,14 +3,16 @@
 // present; toggling a channel PUTs the pref. i18n resolves against the real English catalog.
 
 import React from "react";
-import { render, fireEvent } from "@testing-library/react-native";
+import { render, fireEvent, act } from "@testing-library/react-native";
 
 let mockDigest;
 let mockPrefs;
 let mockMutate;
 
+let mockParams = {};
 jest.mock("expo-router", () => ({
   useRouter: () => ({ back: jest.fn(), push: (...a) => mockRouterPush(...a) }),
+  useLocalSearchParams: () => mockParams,
 }));
 jest.mock("lucide-react-native", () => new Proxy({}, { get: () => () => null }));
 jest.mock("expo-image", () => {
@@ -34,11 +36,16 @@ jest.mock("@/components/Feed/MemoryShareButton", () => {
 });
 jest.mock("@/hooks/usePetProfile", () => ({
   useCurrentPet: () => ({ data: { id: 7, name: "Rex" } }),
+  usePetProfile: () => ({ data: [{ id: 7, name: "Rex" }, { id: 9, name: "Luna" }] }),
 }));
+let mockDigestPetId;
 jest.mock("@/hooks/useWeeklyDigest", () => ({
-  useWeeklyDigest: () => mockDigest,
+  useWeeklyDigest: (petId) => {
+    mockDigestPetId = petId;
+    return mockDigest;
+  },
   useWeeklyDigestPrefs: () => mockPrefs,
-  useUpdateWeeklyDigestPrefs: () => ({ mutate: mockMutate }),
+  useUpdateWeeklyDigestPrefs: () => ({ mutateAsync: mockMutate }),
 }));
 
 import WeeklyDigestScreen from "./weekly-digest";
@@ -46,7 +53,7 @@ import WeeklyDigestScreen from "./weekly-digest";
 beforeEach(() => {
   mockShareProps = undefined;
   mockRouterPush.mockReset();
-  mockMutate = jest.fn();
+  mockMutate = jest.fn(() => Promise.resolve({}));
   mockPrefs = { data: { push_enabled: true, email_enabled: false } };
   mockDigest = {
     isLoading: false,
@@ -96,10 +103,37 @@ test("an empty week shows the honest headline and zeroed tiles (no fake numbers)
   expect(queryByTestId("friends-strip")).toBeNull();
 });
 
-test("toggling email PUTs the pref", () => {
+test("toggling email PUTs the pref and the switch moves at once", () => {
   const { getByTestId } = render(<WeeklyDigestScreen />);
   fireEvent(getByTestId("pref-email"), "valueChange", true);
   expect(mockMutate).toHaveBeenCalledWith({ email_enabled: true });
+  expect(getByTestId("pref-email").props.value).toBe(true);
+});
+
+// Night run 2 (R2-B-14/15).
+test("a failed load shows an error with Retry, not a made-up 'great week' with zeros", () => {
+  const refetch = jest.fn();
+  mockDigest = { isLoading: false, isError: true, data: undefined, refetch };
+  const { getByTestId, queryByTestId } = render(<WeeklyDigestScreen />);
+  expect(getByTestId("weekly-digest-error")).toBeTruthy();
+  expect(queryByTestId("weekly-digest-headline")).toBeNull();
+  expect(queryByTestId("tile-walks")).toBeNull();
+  fireEvent.press(getByTestId("weekly-digest-error-retry"));
+  expect(refetch).toHaveBeenCalled();
+});
+
+test("a pref that fails to save says so (Spanish-ready copy), goes back, and the switches have names", async () => {
+  const { Alert } = require("react-native");
+  const alertSpy = jest.spyOn(Alert, "alert").mockImplementation(() => {});
+  mockMutate = jest.fn(() => Promise.reject(new Error("Network request failed")));
+  const { getByTestId } = render(<WeeklyDigestScreen />);
+  expect(getByTestId("pref-push").props.accessibilityLabel).toBeTruthy();
+  await act(async () => {
+    fireEvent(getByTestId("pref-push"), "valueChange", false);
+  });
+  expect(alertSpy).toHaveBeenCalledWith("Error", "We couldn't save that setting. Please try again.");
+  expect(getByTestId("pref-push").props.value).toBe(true);
+  alertSpy.mockRestore();
 });
 
 
@@ -159,4 +193,11 @@ describe("share card", () => {
       expect.objectContaining({ pathname: "/(tabs)", params: expect.objectContaining({ compose: expect.any(String) }) }),
     );
   });
+});
+
+test("opened from Luna's digest push (?petId=9) while Rex is active: shows Luna's week", () => {
+  mockParams = { petId: "9" };
+  render(<WeeklyDigestScreen />);
+  expect(mockDigestPetId).toBe(9);
+  mockParams = {};
 });

@@ -1,5 +1,6 @@
 import React from "react";
-import { View, Text, Switch } from "react-native";
+import { View, Text } from "react-native";
+import { Switch } from "@/components/ui/Switch";
 import { WALK_ROUTINE_COLORS as C } from "@/constants/walkRoutineColors";
 import { useTranslation } from "react-i18next";
 
@@ -29,6 +30,7 @@ export default function ReminderSettings({
       >
         <Text
           style={{
+            flexShrink: 1,
             fontSize: 14,
             fontWeight: "600",
             color: C.warmBrown,
@@ -37,6 +39,7 @@ export default function ReminderSettings({
           {t("routinesUi.reminderSettings.reminderEnabled")}
         </Text>
         <Switch
+          accessibilityLabel={t("routinesUi.reminderSettings.reminderEnabled")}
           value={reminderEnabled}
           onValueChange={onReminderEnabledChange}
           trackColor={{ false: C.peach, true: C.sage + "60" }}
@@ -52,6 +55,7 @@ export default function ReminderSettings({
       >
         <Text
           style={{
+            flexShrink: 1,
             fontSize: 14,
             fontWeight: "600",
             color: C.warmBrown,
@@ -60,6 +64,7 @@ export default function ReminderSettings({
           {t("routinesUi.reminderSettings.timeSensitive")}
         </Text>
         <Switch
+          accessibilityLabel={t("routinesUi.reminderSettings.timeSensitive")}
           value={timeSensitive}
           onValueChange={onTimeSensitiveChange}
           trackColor={{ false: C.peach, true: C.coral + "60" }}

@@ -608,7 +608,13 @@ describe('RLS R2e — catalog: provider-business tables are FORCE-RLS + policied
     providers: ['providers_select', 'providers_insert', 'providers_update', 'providers_delete'],
     provider_staff: ['provider_staff_select', 'provider_staff_insert', 'provider_staff_update'],
     provider_services: ['provider_services_admin_all', 'provider_services_read'],
-    provider_locations: ['provider_locations_admin_all', 'provider_locations_read'],
+    // 0179 split the FOR ALL admin policy per command (so SELECT never evaluates it).
+    provider_locations: [
+      'provider_locations_admin_insert',
+      'provider_locations_admin_update',
+      'provider_locations_admin_delete',
+      'provider_locations_read',
+    ],
     // ticket 2.2 / 0028 replaced the R2e FOR ALL placeholder with the per-command set.
     provider_reviews: [
       'provider_reviews_select',

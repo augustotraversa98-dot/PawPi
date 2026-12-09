@@ -1,5 +1,8 @@
 # Health Reminders System
 
+> **Dec 2026:** the old `HealthReminders` / `UpcomingTab` screen (and `routinesStore.initializeReminders`) were unused and have been removed. Reminders are shown in Health → Today (`HealthToday.jsx`) and managed in More → Reminders (`RoutinesTab` + `SettingsTab`). Sections below that mention them are historical.
+
+
 A comprehensive reminder and notification system for Social Pet that helps owners never miss important pet care tasks.
 
 ## Overview
@@ -259,17 +262,6 @@ The reminder system drives retention by:
 - "CRITICAL MEDICATION ALERT"
 - "WARNING: FEEDING OVERDUE"
 - "You forgot to walk your dog"
-
-## Mock Data
-
-The system includes comprehensive mock data for testing:
-- 9 sample reminders covering all types
-- Mix of today, tomorrow, and later reminders
-- Time-sensitive and normal priority examples
-- Photo Check reminders with different body areas
-- One-time and recurring reminders
-
-Located in `/apps/mobile/src/data/remindersData.js` → `mockReminders`
 
 ## Future Enhancements
 

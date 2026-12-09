@@ -197,6 +197,66 @@ export function initialPickerDate(value, now = new Date(), bounds = {}) {
   return date;
 }
 
+// ── Safe default picker bounds (night run 2026-12-02, PR 2: "Next due" opened on 1969) ─────────────
+// Root cause: the iOS native picker (datetimepicker 8.x on the New Architecture) treats a MISSING
+// minimumDate/maximumDate as 0 ms, and its recycled views keep the previous field's props. A field with
+// no bounds opened after one with bounds (e.g. "Next due" after "Last given") was sent
+// maximumDate = 0 = 1 Jan 1970 00:00 UTC = 31 Dec 1969 21:00 in Buenos Aires, and the calendar clamped
+// to it. So every DateField now ALWAYS hands the native picker real, in-range bounds.
+
+/** Earliest date any picker can show unless the caller asks for earlier (never before HARD_MIN). */
+export const DEFAULT_MIN_PICKER_DATE = { year: 2000, month: 0, day: 1 };
+/** Default latest date: today + this many years. */
+export const DEFAULT_MAX_PICKER_YEARS = 30;
+// Absolute floor: no picker may ever reach the 1969/1970 epoch days, whatever a caller passes.
+const HARD_MIN = { year: 1971, month: 0, day: 1 };
+
+function startOfDay(y, m, d) {
+  return new Date(y, m, d);
+}
+
+/**
+ * The [min, max] a DateField hands the native picker: ALWAYS two valid Dates, min <= max, never on
+ * or before 1970. Caller bounds win (normalised to the start/end of their day); a missing, invalid or
+ * epoch bound falls back to the default (2000-01-01 .. today + 30 years). A stored `value` outside the
+ * DEFAULT range widens that default so the field can still show it (caller bounds are never widened).
+ * An impossible pair (min after max) keeps the minimum and drops the bad maximum.
+ */
+export function resolvePickerBounds({ minimumDate, maximumDate, value } = {}, now = new Date()) {
+  const today = isValidDate(now) && !isEpochArtifact(now) ? now : new Date();
+  const hardMin = startOfDay(HARD_MIN.year, HARD_MIN.month, HARD_MIN.day);
+  const defMin = startOfDay(DEFAULT_MIN_PICKER_DATE.year, DEFAULT_MIN_PICKER_DATE.month, DEFAULT_MIN_PICKER_DATE.day);
+  const defMax = new Date(today.getFullYear() + DEFAULT_MAX_PICKER_YEARS, today.getMonth(), today.getDate(), 23, 59, 59, 0);
+
+  const callerMin = normalizePickerBound(minimumDate, "start");
+  const callerMax = normalizePickerBound(maximumDate, "end");
+  const current = parseDateValue(value);
+
+  let min = callerMin || (current && current < defMin ? current : defMin);
+  let max = callerMax || (current && current > defMax
+    ? new Date(current.getFullYear(), current.getMonth(), current.getDate(), 23, 59, 59, 0)
+    : defMax);
+
+  if (min < hardMin) min = hardMin;
+  if (max < min) {
+    // Bad pair: keep the minimum, use the default maximum (or the minimum's own day if even that is earlier).
+    max = defMax >= min ? defMax : new Date(min.getFullYear(), min.getMonth(), min.getDate(), 23, 59, 59, 0);
+  }
+  return { minimumDate: min, maximumDate: max };
+}
+
+/**
+ * Bounds for a TIME picker (iOS): the whole local day of `date`. The native time wheel is the same
+ * recycled UIDatePicker, so it must never be left with a stale or 1970 bound either.
+ */
+export function timePickerBounds(date) {
+  const d = isValidDate(date) && !isEpochArtifact(date) ? date : new Date();
+  return {
+    minimumDate: new Date(d.getFullYear(), d.getMonth(), d.getDate(), 0, 0, 0, 0),
+    maximumDate: new Date(d.getFullYear(), d.getMonth(), d.getDate(), 23, 59, 59, 0),
+  };
+}
+
 /**
  * Turn a native picker callback (event, selected) into a canonical "YYYY-MM-DD", or
  * null when nothing should be committed: Android/iOS dismiss, no date, an Invalid Date,

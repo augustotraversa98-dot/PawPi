@@ -1,4 +1,4 @@
-**Última actualización:** 27 de noviembre de 2026
+**Última actualización:** 9 de diciembre de 2026
 
 Esta Política de Privacidad explica cómo Tanquetats 2022 ("PawPi", "nosotros") recopila, usa y
 comparte información cuando usás la aplicación móvil PawPi y los servicios relacionados (el
@@ -105,8 +105,9 @@ Cuando aplica la normativa de protección de datos (como el RGPD), nos basamos e
 - **Consentimiento para la voz en la carga rápida** — antes de usar el micrófono por primera vez, la app
   te lo pide. Podés no aceptar y escribir, y podés retirar el permiso en cualquier momento desactivando
   el micrófono o el reconocimiento de voz para PawPi en los ajustes de tu dispositivo.
-- **Intereses legítimos** — para proteger el Servicio, prevenir abusos y fraudes, y operar y mejorar
-  las funciones esenciales, ponderados frente a tus derechos.
+- **Intereses legítimos** — para proteger el Servicio, prevenir abusos y fraudes, operar y mejorar
+  las funciones esenciales, y crear estadísticas anónimas y agregadas sobre mascotas (Sección 5),
+  ponderados frente a tus derechos.
 - **Obligación legal** — para conservar los registros que la ley exige y responder a solicitudes
   legítimas.
 
@@ -130,6 +131,8 @@ Usamos la información para:
   prevenir abusos y fraudes;
 - encontrar y corregir errores y mejorar la app, usando datos anónimos de uso y diagnóstico (ver
   Sección 5);
+- crear estadísticas anónimas y agregadas a partir de los registros de mascotas y de las búsquedas
+  (ver "Estadísticas anónimas sobre mascotas" en la Sección 5);
 - cumplir obligaciones legales y responder a solicitudes legítimas.
 
 **No** vendemos tu información personal y **no** te rastreamos en apps o sitios de otras empresas con
@@ -153,6 +156,8 @@ cuenta**.
   servidores funcionó o falló;
 - el tipo de error técnico cuando algo falla (por ejemplo, "error de red") y la pantalla donde
   ocurrió, nunca el mensaje del error ni lo que estabas haciendo;
+- cuántas notificaciones de recordatorio están programadas o visibles en tu teléfono, cuántas repiten
+  el mismo texto y si la app pudo leer esa lista, solo como números y nunca el texto;
 - la versión de la app, la versión principal de tu sistema operativo, tu plataforma (iOS o Android) y
   el idioma configurado (por ejemplo, "es-AR").
 
@@ -198,6 +203,37 @@ en todos los dispositivos, así que el interruptor es la forma confiable de quit
 
 También podemos desactivar esta recopilación para todas las personas desde nuestros servidores en
 cualquier momento, y la app dejará de enviar.
+
+### Estadísticas anónimas sobre mascotas
+
+PawPi aprende de todo lo que registran los dueños, para que la app mejore para cada perro. Para eso
+creamos **estadísticas anónimas y agregadas** a partir de la información y los registros de las
+mascotas de la Sección 2 (por ejemplo especie, raza, rango de edad, rango de tamaño y si en un mes se
+registró un vómito, un paseo o un peso) y de lo que la gente busca en la app (por ejemplo "veterinaria,
+sábado a la mañana, Palermo", con cuánta anticipación y cuántos resultados encontró).
+
+- **Solo grupos, nunca personas.** Una estadística solo se guarda si reúne al menos **10 dueños
+  distintos** (o, en las búsquedas, al menos 10 búsquedas). No contiene nombres, cuentas, nombres de
+  mascotas, fotos, notas, documentos, fechas exactas, direcciones ni ubicaciones más precisas que un
+  barrio o ciudad.
+- **Las búsquedas son anónimas desde el inicio.** Guardamos el tipo de servicio, un barrio o ciudad, el
+  día y la franja horaria buscados, filtros simples y un rango de resultados, sin cuenta, sin
+  identificador del dispositivo y sin el texto de la búsqueda.
+- **Para qué lo usamos.** Para mejorar PawPi (por ejemplo, mostrarte cómo se compara tu perro con
+  perros parecidos, o ayudar a que se sumen más negocios con turnos libres donde la gente busca) y para
+  describir patrones generales, solo en forma agregada, a negocios, veterinarias y aseguradoras que
+  trabajan con PawPi. **Nunca vendemos tu información personal y nunca entregamos por esta vía tus
+  registros ni los de tu mascota.**
+- **Tu control.** Está activado por defecto. Podés desactivarlo cuando quieras en **Ajustes → Ayudá a
+  crear estadísticas anónimas**. Si está desactivado, los registros de tus mascotas quedan fuera de
+  todas las actualizaciones siguientes de estas estadísticas, incluidos los meses pasados. Las
+  estadísticas ya creadas no contienen información sobre vos. La carga por voz en Carga rápida está
+  disponible mientras esto esté activado; si lo desactivás, igual podés escribir y registrar todo a mano.
+- **Base legal.** Nuestro interés legítimo en mejorar el Servicio con estadísticas anónimas (art.
+  6.1.f del RGPD); desactivarlo es tu derecho de oposición. En Argentina, los datos se usan solo de
+  forma disociada (Ley 25.326).
+- **Conservación.** Los registros anónimos de búsquedas se eliminan a los 25 meses; las estadísticas
+  agregadas no contienen datos personales.
 
 ## 6. Aviso sobre información de salud
 
@@ -404,7 +440,10 @@ Conservamos tu información mientras tu cuenta esté activa o según sea necesar
 Servicio. Podés eliminar contenido individual dentro de la app en cualquier momento (publicaciones,
 comentarios, registros, mascotas). Cuando eliminás tu **cuenta**, borramos la cuenta y los datos que
 te pertenecen (tu perfil, tus mascotas y los registros asociados, incluidos tus pedidos y registros de
-pago en nuestra base de datos). Eliminar tu cuenta no borra los registros que pertenecen a otra persona
+pago en nuestra base de datos). Las fotos, los videos y los documentos que subiste para esos datos
+también se borran de nuestro almacenamiento de archivos, salvo los que todavía usa información que
+conservamos (ver abajo); las copias que un dispositivo ya mostró pueden quedar en su memoria.
+Eliminar tu cuenta no borra los registros que pertenecen a otra persona
 o a un negocio aparte: por ejemplo, el registro propio que un proveedor tiene de un turno pasado queda
 con ese proveedor (sin vínculo con tu cuenta), y un negocio que creaste es un perfil separado que no se
 elimina al borrar tu cuenta personal. También podemos conservar datos limitados cuando la ley lo exija
@@ -474,7 +513,7 @@ Económico Europeo; cuando el RGPD lo exige, usamos salvaguardas adecuadas para 
 
 Podés eliminar tu cuenta de forma permanente desde **Ajustes → Eliminar cuenta**. Esto elimina
 de forma irreversible tu cuenta y los datos que te pertenecen (tu perfil, tus mascotas y los registros
-asociados), salvo la conservación legal limitada descrita en la Sección 9. Esto es distinto de cerrar
+asociados, y los archivos que subiste para ellos), salvo la conservación legal limitada descrita en la Sección 9. Esto es distinto de cerrar
 sesión o restablecer los datos locales de la app.
 
 En los perros que otras personas compartieron con vos, podés elegir borrar las publicaciones que

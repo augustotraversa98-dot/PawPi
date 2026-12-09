@@ -2,7 +2,8 @@ import React from "react";
 import { View, Text } from "react-native";
 import { Bell, Search, MessageCircle } from "lucide-react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { useRouter } from "expo-router";
+import { useGuardedRouter } from "@/hooks/useGuardedRouter";
+import { useTranslation } from "react-i18next";
 import { COLORS, TYPE, RADIUS, SPACING, MATERIALS, BLUR } from "@/constants/theme";
 import { GlassSurface, PressableScale, PawMark } from "@/components/ui";
 import useSocialPetStore from "@/store/socialPetStore";
@@ -14,11 +15,15 @@ import { useUnreadNotificationCount } from "@/hooks/useNotifications";
 import { bellBadgeCount, bellBadgeLabel } from "@/utils/bellBadge";
 
 // A small glassy icon button used for the header actions (search/messages/bell).
-function HeaderIconButton({ onPress, children }) {
+// Icon-only, so each one needs a spoken name (they were announced as just "button").
+function HeaderIconButton({ onPress, accessibilityLabel, testID, children }) {
   return (
     <PressableScale
       onPress={onPress}
+      testID={testID}
       accessibilityRole="button"
+      accessibilityLabel={accessibilityLabel}
+      hitSlop={4}
       style={{
         padding: 9,
         backgroundColor: MATERIALS.glassTintLight,
@@ -34,8 +39,9 @@ function HeaderIconButton({ onPress, children }) {
 }
 
 export function FeedHeader() {
+  const { t } = useTranslation();
   const insets = useSafeAreaInsets();
-  const router = useRouter();
+  const router = useGuardedRouter();
   const unreadReminderCount = useSocialPetStore(
     (state) => state.unreadNotificationCount,
   );
@@ -74,8 +80,9 @@ export function FeedHeader() {
           alignItems: "center",
         }}
       >
-        <View style={{ flexDirection: "row", alignItems: "center", gap: SPACING.sm }}>
-          <Text style={[TYPE.largeTitle, { color: COLORS.coral }]}>
+        {/* Left side may shrink: at larger font sizes on a 360pt phone it pushed the bell off-screen. */}
+        <View style={{ flexDirection: "row", alignItems: "center", gap: SPACING.sm, flexShrink: 1, marginRight: SPACING.sm }}>
+          <Text numberOfLines={1} maxFontSizeMultiplier={1.2} style={[TYPE.largeTitle, { color: COLORS.coral, flexShrink: 1 }]}>
             PawPi
           </Text>
           <PawMark size={24} color={COLORS.coral} />
@@ -84,15 +91,23 @@ export function FeedHeader() {
         </View>
 
         <View style={{ flexDirection: "row", alignItems: "center", gap: SPACING.sm }}>
-          <HeaderIconButton onPress={() => router.push("/search")}>
+          <HeaderIconButton testID="feed-header-search" accessibilityLabel={t("search.title")} onPress={() => router.push("/search")}>
             <Search size={20} color={COLORS.terracotta} />
           </HeaderIconButton>
 
-          <HeaderIconButton onPress={() => router.push("/messages")}>
+          <HeaderIconButton testID="feed-header-messages" accessibilityLabel={t("messages.title")} onPress={() => router.push("/messages")}>
             <MessageCircle size={20} color={COLORS.terracotta} />
           </HeaderIconButton>
 
-          <HeaderIconButton onPress={() => router.push("/notifications")}>
+          <HeaderIconButton
+            testID="feed-header-notifications"
+            accessibilityLabel={
+              unreadNotificationCount > 0
+                ? `${t("notifications.title")}, ${bellBadgeLabel(unreadNotificationCount)}`
+                : t("notifications.title")
+            }
+            onPress={() => router.push("/notifications")}
+          >
             <Bell size={20} color={COLORS.terracotta} />
             {unreadNotificationCount > 0 && (
               <View

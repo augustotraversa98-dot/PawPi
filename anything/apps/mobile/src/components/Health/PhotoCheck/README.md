@@ -50,15 +50,6 @@ Displays all photo checks organized by body area in an expandable accordion view
 - Indicates photos included in Vet Summary
 - "Compare over time" placeholder for future feature
 
-### PhotoCheckSchedule
-Settings component for configuring photo check frequency by body area.
-
-**Features:**
-- Configure frequency for each body area (Off, Weekly, Every 2 weeks, Monthly)
-- Shows suggested frequencies
-- Color-coded by body area
-- Safety disclaimers
-
 ## Body Areas
 
 The system supports tracking these body areas:
@@ -86,15 +77,6 @@ The system supports tracking these body areas:
   notes: "Optional notes",
   createdAt: "2026-05-06T08:30:00Z",
   includedInVetSummary: false
-}
-```
-
-### Photo Check Schedule Object
-```javascript
-{
-  frequency: "weekly", // One of: off, weekly, every_2_weeks, monthly
-  nextDueDate: "2026-05-06",
-  lastUploadDate: "2026-04-29"
 }
 ```
 

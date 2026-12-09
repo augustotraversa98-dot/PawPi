@@ -79,3 +79,14 @@ test("each row routes to the booking summary by id", async () => {
     params: { id: 106 },
   });
 });
+
+// R4-4-03: a failed read is an error with Retry, never "No past bookings".
+test("error: translated message + Retry instead of the empty state", () => {
+  const refetch = jest.fn();
+  mockMyBookings = { data: undefined, isLoading: false, isError: true, refetch };
+  const { getByTestId, getByText, queryByTestId } = render(<PastBookingsScreen />);
+  expect(queryByTestId("past-bookings-empty")).toBeNull();
+  expect(getByText("Something went wrong. Please try again.")).toBeTruthy();
+  fireEvent.press(getByTestId("past-bookings-error-retry"));
+  expect(refetch).toHaveBeenCalled();
+});

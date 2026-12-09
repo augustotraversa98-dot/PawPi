@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach } from "vitest";
+import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 
 // MOD1 PR1 — alertAdminsOfReport: bell + rate-limited email to every admin on a new report,
 // best-effort and non-throwing.
@@ -18,9 +18,42 @@ vi.mock("@/app/api/utils/passwordResetToken", () => ({
 const REPORT = { id: 99, target_type: "post", target_id: 5, reason: "spam", details: "x" };
 const ALLOWED = [{ allowed: true }];
 
+afterEach(() => vi.unstubAllEnvs());
+
 beforeEach(() => {
   vi.clearAllMocks();
   vi.spyOn(console, "error").mockImplementation(() => {});
+});
+
+describe("alertAdminsOfReport — where the email link points", () => {
+  const linkOf = async () => {
+    sql.mockResolvedValueOnce([{ user_id: 3, email: "a@example.com" }]);
+    sql.mockResolvedValue(ALLOWED);
+    await alertAdminsOfReport({ report: REPORT, reporterId: 7 });
+    return sendEmail.mock.calls[0][0].text;
+  };
+
+  it("links to the admin console host's /moderation when ADMIN_CONSOLE_HOST is set, never to www", async () => {
+    vi.stubEnv("ADMIN_CONSOLE_HOST", "admin-console.pawpi.info");
+    const text = await linkOf();
+    expect(text).toContain("https://admin-console.pawpi.info/moderation");
+    expect(text).not.toContain("pawpi.info/admin/moderation");
+    expect(text).not.toContain("https://pawpi.info");
+  });
+
+  it("ADMIN_CONSOLE_URL wins over the host, trailing slash dropped", async () => {
+    vi.stubEnv("ADMIN_CONSOLE_HOST", "admin-console.pawpi.info");
+    vi.stubEnv("ADMIN_CONSOLE_URL", "https://console.example.org/");
+    const text = await linkOf();
+    expect(text).toContain("https://console.example.org/moderation");
+    expect(text).not.toContain("console.example.org//");
+  });
+
+  it("without an admin host configured the link is the old one on the app origin (the console still lives there)", async () => {
+    vi.stubEnv("ADMIN_CONSOLE_HOST", "");
+    vi.stubEnv("ADMIN_CONSOLE_URL", "");
+    expect(await linkOf()).toContain("https://pawpi.info/admin/moderation");
+  });
 });
 
 describe("alertAdminsOfReport", () => {

@@ -1,4 +1,5 @@
 import React, { useState } from "react";
+import { withFriendlyError } from "@/utils/withFriendlyError";
 import { COLORS } from "@/constants/theme";
 import {
   View,
@@ -7,8 +8,9 @@ import {
   Modal,
   TextInput,
   Image,
-  Alert,
+  Platform,
 } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import KeyboardAwareScrollView from "@/components/KeyboardAwareScrollView";
 import {
   Camera,
@@ -20,6 +22,7 @@ import {
 } from "lucide-react-native";
 import * as ImagePicker from "expo-image-picker";
 import { useTranslation } from "react-i18next";
+import { alertPermissionRefused as alertPermissionDenied } from "@/utils/permissionAlert";
 
 const C = {
   cream: COLORS.cream,
@@ -90,6 +93,8 @@ const BODY_AREAS = [
 // capture/preview flow is used. `onSave` is the legacy stub path (kept for back-compat).
 export default function PhotoCheckModal({ visible, onClose, onSave, onSelectArea }) {
   const { t } = useTranslation();
+  // pageSheet is a full-screen, edge-to-edge Modal on Android: keep the header below the status bar (H-08).
+  const insets = useSafeAreaInsets();
   const [step, setStep] = useState("select"); // 'select', 'capture', 'preview'
   const [selectedArea, setSelectedArea] = useState(null);
   const [imageUri, setImageUri] = useState(null);
@@ -110,11 +115,11 @@ export default function PhotoCheckModal({ visible, onClose, onSave, onSelectArea
     setStep("capture");
   };
 
-  const handleTakePhoto = async () => {
+  const handleTakePhoto = withFriendlyError(async () => {
     const permissionResult = await ImagePicker.requestCameraPermissionsAsync();
 
     if (permissionResult.granted === false) {
-      Alert.alert(t("common.error"), t("appAlerts.cameraPermRequired"));
+      alertPermissionDenied(permissionResult, { title: t("common.error"), body: t("appAlerts.cameraPermRequired"), cancelLabel: t("common.cancel"), settingsLabel: t("health.photoCheck.openSettings") });
       return;
     }
 
@@ -127,19 +132,19 @@ export default function PhotoCheckModal({ visible, onClose, onSave, onSelectArea
       setImageUri(result.assets[0].uri);
       setStep("preview");
     }
-  };
+  });
 
-  const handleChooseFromGallery = async () => {
+  const handleChooseFromGallery = withFriendlyError(async () => {
     const permissionResult =
       await ImagePicker.requestMediaLibraryPermissionsAsync();
 
     if (permissionResult.granted === false) {
-      Alert.alert(t("common.error"), t("appAlerts.libraryPermRequired"));
+      alertPermissionDenied(permissionResult, { title: t("common.error"), body: t("appAlerts.libraryPermRequired"), cancelLabel: t("common.cancel"), settingsLabel: t("health.photoCheck.openSettings") });
       return;
     }
 
     const result = await ImagePicker.launchImageLibraryAsync({
-      mediaTypes: ImagePicker.MediaTypeOptions.Images,
+      mediaTypes: ["images"],
       allowsEditing: false,
       quality: 0.8,
     });
@@ -148,7 +153,7 @@ export default function PhotoCheckModal({ visible, onClose, onSave, onSelectArea
       setImageUri(result.assets[0].uri);
       setStep("preview");
     }
-  };
+  });
 
   const handleSave = () => {
     if (onSave && selectedArea && imageUri) {
@@ -196,7 +201,7 @@ export default function PhotoCheckModal({ visible, onClose, onSave, onSelectArea
         {/* Header */}
         <View
           style={{
-            paddingTop: 16,
+            paddingTop: (Platform.OS === "android" ? insets.top : 0) + 16,
             paddingHorizontal: 16,
             paddingBottom: 12,
             borderBottomWidth: 1,
@@ -231,7 +236,11 @@ export default function PhotoCheckModal({ visible, onClose, onSave, onSelectArea
         </View>
 
         {/* Content */}
-        <KeyboardAwareScrollView inPageSheet style={{ flex: 1 }}>
+        <KeyboardAwareScrollView
+          inPageSheet
+          style={{ flex: 1 }}
+          contentContainerStyle={{ paddingBottom: insets.bottom }}
+        >
           {step === "select" && (
             <View style={{ padding: 16 }}>
               <Text
@@ -259,6 +268,7 @@ export default function PhotoCheckModal({ visible, onClose, onSave, onSelectArea
               <View style={{ gap: 12 }}>
                 {BODY_AREAS.map((area) => (
                   <TouchableOpacity
+                    accessibilityRole="button"
                     key={area.id}
                     onPress={() => handleAreaSelect(area)}
                     style={{
@@ -372,6 +382,7 @@ export default function PhotoCheckModal({ visible, onClose, onSave, onSelectArea
 
               {/* Photo Options */}
               <TouchableOpacity
+                accessibilityRole="button"
                 onPress={handleTakePhoto}
                 style={{
                   backgroundColor: C.coral,
@@ -412,6 +423,7 @@ export default function PhotoCheckModal({ visible, onClose, onSave, onSelectArea
               </TouchableOpacity>
 
               <TouchableOpacity
+                accessibilityRole="button"
                 onPress={handleChooseFromGallery}
                 style={{
                   backgroundColor: C.card,
@@ -438,6 +450,7 @@ export default function PhotoCheckModal({ visible, onClose, onSave, onSelectArea
                 </View>
                 <Text
                   style={{
+                    flexShrink: 1,
                     fontSize: 16,
                     fontWeight: "700",
                     color: C.warmBrown,
@@ -485,6 +498,7 @@ export default function PhotoCheckModal({ visible, onClose, onSave, onSelectArea
                 {t("healthUi.photoCheckModal.optionalNotes")}
               </Text>
               <TextInput
+                accessibilityLabel={t("healthUi.photoCheckModal.optionalNotes")}
                 value={notes}
                 onChangeText={setNotes}
                 placeholder={t("health.photoCheck.notesModalPlaceholder")}
@@ -507,6 +521,7 @@ export default function PhotoCheckModal({ visible, onClose, onSave, onSelectArea
 
               {/* Save Button */}
               <TouchableOpacity
+                accessibilityRole="button"
                 onPress={handleSave}
                 style={{
                   backgroundColor: C.coral,
@@ -526,6 +541,7 @@ export default function PhotoCheckModal({ visible, onClose, onSave, onSelectArea
                 <Check size={20} color="#FFF" />
                 <Text
                   style={{
+                    flexShrink: 1,
                     fontSize: 16,
                     fontWeight: "800",
                     color: "#FFF",

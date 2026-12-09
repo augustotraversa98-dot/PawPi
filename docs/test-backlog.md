@@ -11,14 +11,146 @@ Merged + CI-green ≠ device-verified. This list is the gap between the two.
 
 ---
 
-## Smart Entry (typed and voice entry): nothing to test yet
+## 🛡️ Admin console (night run 2026-12-02): pending migrations + browser checks (web only, no app build)
 
-Not built (2026-11-27, task text missing). The planned phone checklist is in section 3 of "Human steps" in
-[the run report](night-run/2026-11-27/REPORT-smart-entry.md).
+**Pending migrations: hand-apply in the Supabase SQL editor, in this order.** Run each verify file right after; every row
+must read PASS.
+
+| Migration | PR | Verify | State |
+|---|---|---|---|
+| `0166_admin_audit_log.sql` | #922 | `supabase/verify_0166.sql` (9 rows) | ⏳ NOT applied |
+| `0167_admin_overview_users.sql` | #923 | `supabase/verify_0167.sql` (8 rows) | ⏳ NOT applied |
+| `0168_admin_roles.sql` | #924 | `supabase/verify_0168.sql` (**9 rows** since #930) | ⏳ NOT applied |
+| `0169_admin_businesses.sql` (needs 0168) | #925 | `supabase/verify_0169.sql` (6 rows) | ⏳ NOT applied |
+
+Migration numbers re-checked 2026-12-03 on main and all remote branches: 0166–0169 are unique, sequential and claimed by
+nothing else. A unit test (`anything/apps/web/scripts/migration-numbers.test.js`, #928) now fails CI on a duplicate or
+missing number; `admin-verify-scripts.integration.test.ts` (#930) runs these four verify files on every PR.
+
+**Then the env flip** (Railway, service PawPi), in exactly this order, one at a time:
+
+| # | Variable | Value |
+|---|---|---|
+| 1 | `ADMIN_CONSOLE_URL` | `https://admin-console.pawpi.info` |
+| 2 | `ADMIN_LEGACY_REDIRECT_UNTIL` | `2027-01-02` |
+| 3 | `ADMIN_CONSOLE_HOST` (the switch, last) | `admin-console.pawpi.info` |
+
+Rollback: delete `ADMIN_CONSOLE_HOST`. Full steps: `docs/admin-console-host.md`. The same values passed a local dry run
+(43/43 gate ON, 16/16 gate OFF; see the report's "Post-merge integrity check").
+
+**Browser checks** (private window; full list in `docs/night-run/2026-12-02/REPORT-admin-console.md`):
+- [ ] `admin-console.pawpi.info` signed out: only "Iniciar sesión" with email + password. No tabs or titles flash first, and there is no Google / Apple / Create account.
+- [ ] An admin signs in and lands on Moderation. A business account gets "Sin acceso".
+- [ ] `www.pawpi.info/moderation` → 404. `www.pawpi.info/admin/moderation` → admin host (while the redirect date is set).
+- [ ] Signed in as a business on www: `pawpi.info` shows the homepage ("Ir a tu panel de negocio"), and the panel's "PawPi Negocios" goes back home.
+- [ ] A report alert email opens the admin host. After 0166, the action shows in Audit log.
+- [ ] After 0167–0169: Overview has numbers, Users finds you, Businesses finds a clinic with its request history.
+- [ ] Then merge draft #926 (business panel without admin entries).
+
+## 📦 v1.0.7 — device tests (next build, not built yet)
+
+- [ ] **Add a second routine (TestFlight build 39 bug):** More > Reminders & Routines > Routines. Add a Medical Care
+  routine (Rabies), then tap the round **"+"** and add another Medical Care routine (Flea / tick), then a Photo Check.
+  The "+" sits fully **above the tab bar** on a small iPhone (SE / mini) and on an iPhone with a home indicator; the
+  last card is never hidden under it. The Rabies card's **"Next"** line shows the real reminder (e.g. "Rabies vaccine
+  due tomorrow at 09:00"), the same one Health > Today lists, not "Not scheduled".
+- [ ] **Events "+" (TestFlight build 39 crash, night run 2026-12-02 PR 1):** Community > calendar icon (Events &
+  meetups) > **"+"**. The "Create an event" form opens and the app stays open. Date and time are now full width, one
+  under the other: tap the date (calendar opens on today, nothing before today), tap the time (wheels fully visible,
+  not cut off), tap "Set location on map" (map opens, Done closes it). Publish with a title + date + time: it appears
+  in the list. Do the same on Android. **If the app still closes on "+"**, send the crash log: iPhone Settings >
+  Privacy & Security > Analytics & Improvements > Analytics Data > the newest `PawPi-…` entry > share.
+- [ ] **Calendars never open on 1969 (TestFlight build 39, night run 2026-12-02 PR 2):** Health > Routines > Medical
+  Care > Add care item > **Vaccine**: open "Last given" (today, nothing after today), close it, then open **"Next
+  due date"**: it opens on **today** (not December 1969) and you can move to next year. Repeat for **Flea / tick**,
+  Deworming, Heartworm. Reminders > **Vet appointment** > Add appointment > date: opens on today. Pick a date and a
+  time and save: they show correctly after reopening. Time wheels open on the current time. Same on Android.
+- [ ] **Deleting one item inside a routine sticks (TestFlight build 39, night run 2026-12-02 PR 3):** Medical Care with
+  two items > Edit Routine > trash on one > confirm: "Care item removed". Close with the X (do NOT tap Save), reopen:
+  the item is gone, the other one is unchanged; Health > Today no longer lists its reminders; force-quit and reopen
+  the app: still gone. Trash the LAST item: the whole Medical Care card disappears (no empty card) and Home's "Set
+  your first reminder" un-ticks if it was your only routine. Repeat with a Wellness Check (one of two checks), Walks
+  (one of two walks) and Feeding (one of two meals: now asks "Remove this meal?"). In airplane mode a delete shows
+  "Could not save. Please try again." and the item stays. Same on Android.
+- [ ] **Last rows clear the tab bar (night run 2026-12-02):** on an iPhone, Health > Vet Record: scroll to the very
+  bottom: the last section is fully visible above the tab bar. Stores & Vets > My activity: same. Android unchanged.
+- [ ] **Bug hunt fixes (night run 2026-12-02, smoke harness PR):** (1) Your dog's profile > Followers, and Following:
+  the list opens and scrolls normally, also in airplane mode (shows the error, no frozen screen). (2) Force-quit the
+  app, then open a business's post from a notification or a shared link: the post opens (no "Something went
+  wrong"). (3) Vet Record > Edit medical profile on a dog with a spay/neuter date: the sheet opens and shows the
+  same date that was saved. Same on Android.
+- [ ] **Screen reader names icon buttons (night run 2026-12-02):** with VoiceOver (iOS) / TalkBack (Android), the
+  "+" buttons on the Health trackers say "Add entry", Community's calendar and "+" say "Events & meetups" / "New
+  post", forum arrows say "Vote up" / "Vote down", chat's send says "Send", the Today check says "Mark as done".
+  In Spanish: "Agregar registro", "Nueva publicación", "Votar a favor", "Enviar", "Marcar como hecho".
+- [ ] **Photo pickers say when they fail (night run 2026-12-02):** in airplane mode, send a photo in a chat (owner or
+  business chat): "Something went wrong. Please try again." instead of nothing. Add dog / Vet Record add document /
+  Poo log / Photo check: choosing or taking a photo still works; if the camera is unavailable you get the same
+  friendly message. Same on Android.
+
+## 📦 EAS build 39 (v1.0.6) — built 2026-11-30, test this one
+
+| Item | Value |
+|---|---|
+| Version / EAS iOS build number | 1.0.6 (**39**) |
+| EAS build | https://expo.dev/accounts/augusto-firulais/projects/pawpi/builds/4040f12f-9394-4191-a093-8197a4867d32 (FINISHED 2026-11-30 23:18 UTC) |
+| Built from commit | `349e935f` (`main`, through #893) |
+| Profile | `production` |
+| App Store Connect upload | Scheduled with the build; **result not checked yet** ([submission](https://expo.dev/accounts/augusto-firulais/projects/pawpi/submissions/7bb6bacf-31b0-47f3-84b5-097aabeaef9f)) |
+| App Review | **App Review: not submitted.** 1.0.6 was in "Prepare for Submission" before the upload (owner, 2026-11-30). |
+
+New since build 38: the reminder fixes (#886, #888, #890, #891), the unclaimed-listing and opening-hours app changes
+(#874–#877) and typed Quick add (#879–#881, #884; hidden while `SMART_ENTRY_ENABLED` is off). Voice (#882) is **not** in it.
+Before the build: full mobile jest suite on `349e935f`, 471 suites / 4625 tests plus 8 suites / 166 tests in Buenos Aires
+time, all passed. **Nothing here is device-verified yet.**
+
+**Phone checklist** (your own account and dog, never the demo account; notifications on):
+
+- [ ] **Version:** More > Settings: the footer shows `PawPi v1.0.6 (39)`.
+- [ ] **One-time vaccine for tomorrow:** Medical Care > Vaccine, "Next due date" tomorrow. Nothing today; it rings at
+  **09:00 tomorrow** and not again the day after.
+- [ ] **Flea repeat:** Medical Care > Flea / tick prevention, "Next due date" two days ahead, "Repeat interval" Monthly. It does
+  **not** ring daily: nothing tomorrow, it rings on the due date, and not the following day.
+- [ ] **"Other" care item:** Medical Care > Other, today, a time a few minutes ahead, "One time": it **creates a reminder** that
+  appears and rings at that time.
+- [ ] **Vaccine added after its advance date:** Medical Care > Vaccine, "Next due date" in 3 days, "Reminder timing" 1 week
+  before. It **still reminds**: listed as coming up, rings at 09:00 on the due day.
+
+## 📱 To test — Smart Entry / Quick add (typed is in build 39; needs `SMART_ENTRY_ENABLED` + `SMART_ENTRY_ALLOWED_USERS`, off today)
+
+Built 2026-11-28. Order and details: [the run report](night-run/2026-11-28/REPORT-smart-entry.md).
+
+**Go-live: two Railway variables on the web service, set together** (server only, no build, no migration):
+
+| Variable | Value | Meaning |
+|---|---|---|
+| `SMART_ENTRY_ENABLED` | `1` | The switch. Unset/false = nobody, whatever the list says (routes answer 404 `{ disabled: true }`). |
+| `SMART_ENTRY_ALLOWED_USERS` | `<your user_profiles.id>` (e.g. `123`, or several: `123,456`) | Who gets in while the switch is on. **Unset or empty = nobody.** `*` = everyone. user_profiles ids only, never the auth id; spaces and non-numbers are ignored. |
+
+Turn-on order: (1) intervals table reviewed, (2) set **both** variables in one change with only your own id in the list,
+(3) test on your phone, (4) add ids (comma-separated) or switch the list to `*` only when you are happy. To switch off for
+everyone, unset `SMART_ENTRY_ENABLED`; to remove one person, take their id out of the list. Someone not on the list sees no
+Quick add (status `{ enabled: false }`), and parse / transcribe refuse them before any model call.
+
+- [ ] Flag off, new build: no Quick add anywhere; Health looks as before (check the header on a small phone).
+- [ ] Flag on + only your id listed: Quick add on Health and on your pet's profile; not for a caregiver. First Review shows real proposals.
+- [ ] Flag on + only your id listed: a second account (not listed) sees no Quick add.
+- [ ] Build without #882: no microphone, no ES/EN switch, typing works.
+- [ ] Build with #882: consent screen before the first dictation; "Not now" records nothing.
+- [ ] Mic permission denied: explanation, "Open Settings" works, typing works. Granted: live text, Stop, auto-stop (pause and 60 s).
+- [ ] One Spanish, one English and one mixed sentence ("le di la rabies vaccine ayer").
+- [ ] Review: edit, tick / untick, fill a missing date, Save, check each record. A yesterday weight shows the "dated today" notice. "Book me a vet" is not added.
+- [ ] Health → Today: "he eats at <10 minutes from now>" appears today; a vaccine reminder dated tomorrow appears tomorrow at 9:00; edit it, delete it, history stays.
+- [ ] Airplane mode: calm message, text kept. Double-tap Save: one copy. VoiceOver reads microphone, language switch, checkboxes.
+
+## Existing manual reminders (found 2026-11-28; fixed in build 39)
+
+- [ ] On build 39, a **vaccine** saved earlier with a date months ahead no longer rings every day; same for a flea / deworming
+  one with a monthly repeat.
 
 ---
 
-## 📦 EAS build 37 (v1.0.5) — built 2026-11-27, test this one
+## 📦 EAS build 37 (v1.0.5) — built 2026-11-27, superseded
 
 | Item | Value |
 |---|---|
@@ -26,7 +158,8 @@ Not built (2026-11-27, task text missing). The planned phone checklist is in sec
 | EAS build | https://expo.dev/accounts/augusto-firulais/projects/pawpi/builds/0b3363d7-20b5-44f4-892f-3105a1f92fe0 (FINISHED) |
 | Built from commit | `41423911` (`main`, through #854) |
 | App Store Connect upload | **Uploaded 2026-11-27** ([submission](https://expo.dev/accounts/augusto-firulais/projects/pawpi/submissions/f4d19d44-0650-483b-a74b-79712f9124cb)); Apple processing not checked. |
-| App Review | **Not submitted.** The earlier submission was not touched. |
+| App Review | Not submitted when this was written. **1.0.5 has since been released** (public App Store listing: 2026-11-27 17:18 UTC); which build was released was not checked. |
+| Later builds | 38 (`c3d28e5b`, through #872) was created 2026-11-27 23:00 UTC, after that release, and was recorded as uploaded; its App Store Connect state was not checked. Then 39, above. |
 
 - [x] Database `0152` → `0156` **applied to production 2026-11-27**, each `verify_NNNN.sql` run right after: every row PASS
   (11, 20, 17, 5 and 10 rows). Items 1, 2, 3, 7 and the growing age estimate are on. Details in section 3 of the report.

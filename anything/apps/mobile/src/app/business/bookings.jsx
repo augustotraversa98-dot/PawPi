@@ -1,4 +1,4 @@
-import React, { useCallback, useMemo } from "react";
+import React, { useCallback, useMemo, useRef } from "react";
 import { View, Text, ActivityIndicator, Alert } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useRouter } from "expo-router";
@@ -89,7 +89,11 @@ function BookingCard({ booking, t, onConfirm, onDecline, onStartWalk, acting }) 
       }}
     >
       <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center" }}>
-        <Text style={[TYPE.footnote, { color: COLORS.mutedBrown, fontWeight: "700" }]}>
+        {/* Shrinks / wraps so a long Spanish date never pushes the status chip off the card. */}
+        <Text
+          numberOfLines={2}
+          style={[TYPE.footnote, { color: COLORS.mutedBrown, fontWeight: "700", flexShrink: 1, marginRight: SPACING.sm }]}
+        >
           {when}
         </Text>
         <StatusChip status={booking.booking_status} t={t} />
@@ -109,7 +113,8 @@ function BookingCard({ booking, t, onConfirm, onDecline, onStartWalk, acting }) 
         <View style={{ flexDirection: "row", alignItems: "center", gap: 4, flexShrink: 1 }}>
           <User size={14} color={COLORS.mutedBrown} />
           <Text style={[TYPE.subhead, { color: COLORS.mutedBrown }]} numberOfLines={1}>
-            {booking.owner_name || ""}
+            {/* The API sends owner_name = NULLIF(BTRIM(full_name), ''): null for a blank name → the neutral word (R4-1-05). */}
+            {booking.owner_name || t("business.messages.customer")}
           </Text>
         </View>
       </View>
@@ -222,24 +227,33 @@ export default function BusinessBookings() {
         (b) =>
           (b.booking_status === "requested" || b.booking_status === "confirmed") &&
           typeof b.appointment_date === "string" &&
-          b.appointment_date >= today,
+          // A DATE arrives as "YYYY-MM-DDT00:00:00.000Z": compare the day part only.
+          b.appointment_date.slice(0, 10) >= today,
       )
       .sort((a, b) => {
-        const ka = `${a.appointment_date}T${a.appointment_time || "00:00"}`;
-        const kb = `${b.appointment_date}T${b.appointment_time || "00:00"}`;
+        const ka = `${a.appointment_date.slice(0, 10)}T${a.appointment_time || "00:00"}`;
+        const kb = `${b.appointment_date.slice(0, 10)}T${b.appointment_time || "00:00"}`;
         return ka < kb ? -1 : ka > kb ? 1 : Number(a.id) - Number(b.id);
       });
   }, [bookings]);
 
   const acting = bookingAction.isPending;
 
+  // `isPending` only disables the buttons on the NEXT render, so a quick double tap on Confirm sent
+  // two PATCHes and the second (a 409) showed "Couldn't update" over a booking that had succeeded.
+  const inFlight = useRef(false);
   const runAction = useCallback(
     (appointmentId, action) => {
+      if (inFlight.current) return;
+      inFlight.current = true;
       bookingAction.mutate(
         { appointmentId, action },
         {
           onError: (err) =>
             Alert.alert(t("business.bookings.actionError"), friendlyErrorMessage(err)),
+          onSettled: () => {
+            inFlight.current = false;
+          },
         },
       );
     },
@@ -348,7 +362,7 @@ export default function BusinessBookings() {
             }}
           >
             <Globe size={16} color={COLORS.sageDark} />
-            <Text style={[TYPE.footnote, { color: COLORS.mutedBrown }]}>
+            <Text style={[TYPE.footnote, { flexShrink: 1, color: COLORS.mutedBrown }]}>
               {t("business.bookings.manageOnWeb")}
             </Text>
           </View>

@@ -4,6 +4,7 @@ import { resolveUserId } from "@/app/api/utils/currentUser";
 import { withRequestContext, withSavepoint } from "@/app/api/utils/requestContext";
 import { forgetCachedProfileId } from "@/app/api/utils/requestIdentity";
 import { notifyPetShare, actorDisplayName } from "@/app/api/utils/petShareNotify";
+import { collectAccountMedia, eraseAccountMedia } from "@/app/api/utils/accountMedia";
 
 // DELETE /api/account — in-app ACCOUNT DELETION (App Store readiness, ticket 2.78; Apple 5.1.1(v)).
 // Irreversibly deletes the CALLER's account + all owner-scoped data via the SECURITY DEFINER delete_my_account() (0062, reworked by 0142),
@@ -19,7 +20,14 @@ import { notifyPetShare, actorDisplayName } from "@/app/api/utils/petShareNotify
 //     deletes the member's POSTS on others' pets instead (the optional, stricter choice) — without migration 0142 the previous behaviour
 //     (everything the member wrote is deleted) applies either way.
 //
+// STORAGE (uploaded files): the rows above point at files in Supabase Storage. Before the delete, collectAccountMedia() reads
+// every file reference on rows the deletion can remove (read-only, savepoint-isolated, as the caller). The plan is handed to the
+// outer wrapper below, which erases the files only AFTER the transaction committed, and only the ones no surviving row still
+// uses (app_media_refs_in_use, 0165). Storage problems never fail the deletion. See utils/accountMedia.js.
+//
 // DB is porsager's tagged-template `sql`.
+const erasePlans = new WeakMap();
+
 async function DELETE(request) {
   try {
     const session = await auth();
@@ -50,6 +58,9 @@ async function DELETE(request) {
 
     await notifyBeforeDeletion(userId);
 
+    // Read-only; null on any failure (the deletion goes on, nothing is erased).
+    const mediaPlan = await collectAccountMedia(userId);
+
     let res;
     if (deleteContributions) {
       try {
@@ -65,6 +76,7 @@ async function DELETE(request) {
     if (!res[0]?.ok) {
       return Response.json({ error: "Account not found" }, { status: 404 });
     }
+    if (request && typeof request === "object") erasePlans.set(request, mediaPlan);
     return Response.json({ ok: true });
   } catch (error) {
     console.error("[DELETE /api/account] Error:", error.message);
@@ -108,5 +120,23 @@ async function notifyBeforeDeletion(userId) {
   }
 }
 
-const wrappedDELETE = withRequestContext(DELETE);
+const DELETEInTransaction = withRequestContext(DELETE);
+
+// The request transaction has COMMITTED when withRequestContext returns (a failed commit comes back as a 500 instead), so a
+// 200 here means the rows are gone: only then erase the files. eraseAccountMedia never throws; the person always gets the
+// normal success answer, whatever Storage does.
+async function wrappedDELETE(request, ctx) {
+  const response = await DELETEInTransaction(request, ctx);
+  const plan = request && typeof request === "object" ? erasePlans.get(request) : undefined;
+  if (plan !== undefined) erasePlans.delete(request);
+  if (response?.status === 200 && plan) {
+    try {
+      await eraseAccountMedia(plan);
+    } catch (e) {
+      // eraseAccountMedia is built never to throw; this only guarantees the person still gets their success answer.
+      console.error("[DELETE /api/account] file erase non-fatal:", e?.message);
+    }
+  }
+  return response;
+}
 export { wrappedDELETE as DELETE };

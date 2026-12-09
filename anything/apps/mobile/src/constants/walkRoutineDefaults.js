@@ -8,7 +8,7 @@ export const DEFAULT_WALK = {
   durationMinutes: 30,
   pace: "normal",
   reminderEnabled: true,
-  timeSensitive: true,
+  timeSensitive: false,
   socialWalkEnabled: false,
   visibility: "friends_only",
   maxPets: 4,

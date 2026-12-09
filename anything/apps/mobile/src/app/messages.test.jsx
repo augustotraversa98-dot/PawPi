@@ -15,7 +15,9 @@ const mockStartDM = jest.fn();
 jest.mock("react-i18next", () => require("@/i18n/testMock").makeReactI18nextMock());
 jest.mock("expo-router", () => ({
   useRouter: () => ({ back: mockBack, push: mockPush }),
+  useLocalSearchParams: () => mockMsgParams,
 }));
+let mockMsgParams = {};
 jest.mock("expo-image", () => {
   const { View } = require("react-native");
   return { Image: (props) => <View {...props} /> };
@@ -101,6 +103,19 @@ test("the People / Businesses filter scopes the list", () => {
   expect(queryByText("Jane Doe")).toBeNull();
 });
 
+test("opened from a service screen (?filter=businesses): starts on Businesses (one inbox, not two)", () => {
+  mockDM = { data: [dm], isLoading: false };
+  mockBiz = { data: [biz], isLoading: false };
+  mockMsgParams = { filter: "businesses" };
+  try {
+    const { getByText, queryByText } = render(<MessagesScreen />);
+    expect(getByText("Happy Paws Vet")).toBeTruthy();
+    expect(queryByText("Jane Doe")).toBeNull();
+  } finally {
+    mockMsgParams = {};
+  }
+});
+
 test("tapping a DM opens /chat; a business opens /provider-chat", () => {
   mockDM = { data: [dm], isLoading: false };
   mockBiz = { data: [biz], isLoading: false };
@@ -114,13 +129,14 @@ test("tapping a DM opens /chat; a business opens /provider-chat", () => {
       otherUserId: "9",
       otherName: "Jane Doe",
       otherAvatar: "https://x/a.png",
+      otherPetId: "",
     },
   });
 
   fireEvent.press(getByTestId("biz-thread"));
   expect(mockPush).toHaveBeenCalledWith({
     pathname: "/provider-chat",
-    params: { threadId: "7", providerName: "Happy Paws Vet", ownerUserId: "5" },
+    params: { threadId: "7", providerName: "Happy Paws Vet", providerSlug: "", ownerUserId: "5" },
   });
 });
 
@@ -145,6 +161,7 @@ test("searching an owner and tapping opens /chat immediately (the chat screen st
       otherUserId: "42",
       otherName: "Sam Park",
       otherAvatar: "",
+      otherPetId: "",
     },
   });
 });

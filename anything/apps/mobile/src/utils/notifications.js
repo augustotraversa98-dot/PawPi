@@ -4,14 +4,42 @@
  */
 
 import * as Notifications from "expo-notifications";
-import { Platform, Alert } from "react-native";
+import { Platform, Alert, Linking } from "react-native";
 import { translate } from "@/utils/appAlert";
 import { gt, actionLabel } from "@/utils/generatedCopy";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { ROUTINE_TYPES } from "@/data/routinesData";
 import { formatScheduledTime } from "./scheduledTimeFormat";
+import { largestSameText, selectRepeatingCopies } from "./repeatingNotifications";
 
 // Configure notification behavior
+/**
+ * Do Not Disturb / Focus policy for notifications PawPi schedules on the phone.
+ *
+ * Everything respects DND by default: iOS level "active" (sound + banner, silenced by a Focus unless the
+ * owner allowed PawPi in it) on the Android "default" channel (never bypasses DND). Engagement nudges and
+ * the daily return reminder are always this.
+ *
+ * A reminder the OWNER marked urgent (the per-reminder "time-sensitive" switch) is the one exception: iOS
+ * level "timeSensitive" (the app has the entitlement; iOS lets it through a Focus unless the owner turned
+ * Time Sensitive off for PawPi) on the Android "urgent_reminders" channel. Android only lets a channel
+ * override DND once the owner allows it in the phone's settings, so bypassDnd there is a request, not a
+ * guarantee. Same idea as the lost-pet emergency push (api/utils/emergencyPush.js).
+ */
+export const REMINDER_INTERRUPTION_LEVEL = "active";
+export const URGENT_INTERRUPTION_LEVEL = "timeSensitive";
+export const DEFAULT_CHANNEL_ID = "default";
+export const URGENT_CHANNEL_ID = "urgent_reminders";
+
+/** Pure: the iOS interruption level + Android channel for one reminder. Only an explicit `true` is urgent. */
+export function reminderDeliveryFor(reminder) {
+  const urgent = reminder?.timeSensitive === true;
+  return {
+    interruptionLevel: urgent ? URGENT_INTERRUPTION_LEVEL : REMINDER_INTERRUPTION_LEVEL,
+    channelId: urgent ? URGENT_CHANNEL_ID : DEFAULT_CHANNEL_ID,
+  };
+}
+
 Notifications.setNotificationHandler({
   handleNotification: async () => ({
     shouldShowAlert: true,
@@ -51,11 +79,24 @@ export async function initNotifications() {
       // Android shows nothing for scheduled notifications without a channel.
       if (Platform.OS === "android") {
         await Notifications.setNotificationChannelAsync("default", {
-          name: "Reminders",
+          // The name people see in Android's notification settings, in their language.
+          name: translate("permissionAlerts.remindersChannel", "Reminders"),
           importance: Notifications.AndroidImportance.HIGH,
           sound: "default",
+          // Never break through the phone's Do Not Disturb for a routine reminder.
+          bypassDnd: false,
+        });
+        // Reminders the owner marked urgent. Android honours bypassDnd only once the owner allows
+        // "Override Do Not Disturb" for this channel in the phone's settings.
+        await Notifications.setNotificationChannelAsync(URGENT_CHANNEL_ID, {
+          name: translate("permissionAlerts.urgentRemindersChannel", "Urgent reminders"),
+          importance: Notifications.AndroidImportance.MAX,
+          sound: "default",
+          bypassDnd: true,
         });
       }
+      // The buttons on a reminder alert (Mark given / Snooze 15 min), both platforms.
+      await registerReminderActionCategories();
       // Ask once (the explainer Alert lives in requestNotificationPermissions,
       // which no-ops when permission is already granted).
       return await requestNotificationPermissions();
@@ -67,15 +108,92 @@ export async function initNotifications() {
   return initNotificationsPromise;
 }
 
+// Buttons on a reminder alert (TestFlight 1.0.7, item 2.6: a time-sensitive ibuprofen alert could not be snoozed nor
+// marked as given). Every alert is scheduled with categoryIdentifier = its reminder type; the types below get buttons.
+// "Mark given" / "Log as usual" open the app on that dose and log it there (the save needs the signed-in session and
+// shows its confirmation); "Snooze 15 min" works without opening the app (utils/notificationDeepLink handles both).
+import { REMINDER_ACTIONS } from "./reminderActions";
+export { REMINDER_ACTIONS, ACTION_SNOOZE_MINUTES } from "./reminderActions";
+
+/** Pure: the category id → buttons table (titles in the phone's language). */
+export function reminderActionCategories() {
+  const snooze = {
+    identifier: REMINDER_ACTIONS.SNOOZE,
+    buttonTitle: translate("routinesUi.notificationActions.snooze", "Snooze 15 min"),
+    options: { opensAppToForeground: false },
+  };
+  const given = {
+    identifier: REMINDER_ACTIONS.GIVEN,
+    buttonTitle: translate("routinesUi.notificationActions.markGiven", "Mark given"),
+    options: { opensAppToForeground: true },
+  };
+  const asUsual = {
+    identifier: REMINDER_ACTIONS.LOG_AS_USUAL,
+    buttonTitle: translate("routinesUi.notificationActions.logAsUsual", "Ate as usual"),
+    options: { opensAppToForeground: true },
+  };
+  return {
+    medical_care: [given, snooze],
+    medication: [given, snooze],
+    feeding: [asUsual, snooze],
+    walk: [snooze],
+    wellness_check: [snooze],
+    photo_check: [snooze],
+    preventive: [snooze],
+    water: [snooze],
+    general_check: [snooze],
+    weight_check: [snooze],
+  };
+}
+
+/** Register the reminder buttons with the OS. Never throws (an old OS without categories simply shows none). */
+export async function registerReminderActionCategories() {
+  if (typeof Notifications.setNotificationCategoryAsync !== "function") return;
+  for (const [identifier, actions] of Object.entries(reminderActionCategories())) {
+    try {
+      await Notifications.setNotificationCategoryAsync(identifier, actions);
+    } catch (error) {
+      console.warn("[notifications] could not register reminder buttons", identifier, error?.message);
+    }
+  }
+}
+
 /**
  * Request notification permissions from the user
- * Shows an explanation first, then requests permission
+ * Shows an explanation first, then requests permission.
+ *
+ * When the OS will no longer show its own dialog (`canAskAgain === false`: denied twice on
+ * Android 13+, once on iOS, or notifications switched off in Android settings), the explainer's
+ * "Enable reminders" button could do nothing. Then: at startup stay silent (no alert on every
+ * launch that cannot work); after a tap (`fromUserAction`) offer the phone's settings instead.
+ *
+ * @param {{fromUserAction?: boolean}} [options]
  */
-export async function requestNotificationPermissions() {
+export async function requestNotificationPermissions({ fromUserAction = false } = {}) {
   try {
-    const { status: existingStatus } =
-      await Notifications.getPermissionsAsync();
+    const existing = await Notifications.getPermissionsAsync();
+    if (isNotificationPermissionGranted(existing)) return true;
+    const existingStatus = existing?.status;
     let finalStatus = existingStatus;
+
+    if (existing?.canAskAgain === false) {
+      if (fromUserAction) {
+        Alert.alert(
+          translate("permissionAlerts.remindersBlockedTitle", "Notifications are off"),
+          translate("permissionAlerts.remindersBlockedBody", "Turn on notifications for PawPi in your phone's settings to get your pet's reminders."),
+          [
+            { text: translate("permissionAlerts.maybeLater", "Maybe later"), style: "cancel" },
+            {
+              text: translate("permissionAlerts.openSettings", "Open settings"),
+              onPress: () => {
+                Linking.openSettings().catch(() => {});
+              },
+            },
+          ],
+        );
+      }
+      return false;
+    }
 
     if (existingStatus !== "granted") {
       // Show explanation modal first
@@ -92,10 +210,15 @@ export async function requestNotificationPermissions() {
             {
               text: translate("permissionAlerts.enableReminders", "Enable reminders"),
               onPress: async () => {
-                const { status } =
-                  await Notifications.requestPermissionsAsync();
-                finalStatus = status;
-                resolve(finalStatus === "granted");
+                try {
+                  const result = await Notifications.requestPermissionsAsync();
+                  finalStatus = result?.status;
+                  resolve(isNotificationPermissionGranted(result));
+                } catch (error) {
+                  // A native failure here used to leave this promise (and the caller) hanging.
+                  console.error("Error requesting notification permissions:", error);
+                  resolve(false);
+                }
               },
             },
           ],
@@ -218,18 +341,30 @@ export function buildReminderNotificationContent(
   reminder,
   { eventTime, triggerTime, leadMs } = {},
 ) {
-  const config = getReminderConfig(reminder.type);
+  const config = getReminderConfig(reminder.type, reminder.careType);
+  // With several dogs, "Medication" alone does not say whose it is: name the dog first ("Mango · Apoquel").
+  const label = reminderLabel(reminder);
 
-  // On-time path stays exactly as before.
+  // On-time path: "<icon> <dog> · <title>", body is the raw reminder.description.
   if (!(leadMs > 0)) {
-    return { title: `${config.icon} ${reminder.title}`, body: reminder.description };
+    return { title: `${config.icon} ${label}`, body: reminder.description };
   }
 
   const dueLine = `${translate("routinesUi.scheduledTime.duePrefix", "Due")} ${formatScheduledTime(eventTime, triggerTime)}`;
   const body = reminder.description
     ? `${reminder.description}\n${dueLine}`
     : dueLine;
-  return { title: `${config.icon} ${translate("routinesUi.scheduledTime.upcomingPrefix", "Upcoming:")} ${reminder.title}`, body };
+  return { title: `${config.icon} ${translate("routinesUi.scheduledTime.upcomingPrefix", "Upcoming:")} ${label}`, body };
+}
+
+// The reminder's title, led by its dog's name when the store knows it (reminder.petName).
+function reminderLabel(reminder) {
+  const petName = typeof reminder?.petName === "string" ? reminder.petName.trim() : "";
+  if (!petName) return reminder.title;
+  return gt("routinesUi.scheduledTime.forPet", "{{petName}} · {{title}}", {
+    petName,
+    title: reminder.title ?? "",
+  });
 }
 
 /**
@@ -238,7 +373,8 @@ export function buildReminderNotificationContent(
  */
 export function reminderAlertKey(reminder, reminderTiming) {
   const fireAt = new Date(reminder?.nextTriggerAt).getTime() - resolveLeadTimeMs(reminderTiming);
-  return [fireAt, reminder?.title ?? "", reminder?.description ?? ""].join("|");
+  // The dog's name is part of the text, so an alarm armed before the name was known (or before a rename) is re-armed.
+  return [fireAt, reminder?.title ?? "", reminder?.description ?? "", reminder?.petName ?? ""].join("|");
 }
 
 /**
@@ -290,6 +426,7 @@ export async function scheduleReminderNotification(reminder, reminderTiming) {
     // each launch stacked a duplicate set and the earlier ids were lost (so pause/delete/complete
     // could not cancel them). Re-scheduling the same id now REPLACES the pending request, and any
     // code can cancel by `reminder.id` after a restart.
+    const delivery = reminderDeliveryFor(reminder);
     const notificationId = await Notifications.scheduleNotificationAsync({
       ...(reminder.id ? { identifier: String(reminder.id) } : {}),
       content: {
@@ -301,12 +438,20 @@ export async function scheduleReminderNotification(reminder, reminderTiming) {
           type: reminder.type,
           relatedTracker: reminder.relatedTracker,
           relatedBodyArea: reminder.relatedBodyArea,
+          // The dose this alert is about, so its buttons (Mark given / Snooze) and its bell row can act on it even when
+          // the app was closed and has not read the routines yet.
+          routineId: reminder.routineId ?? null,
+          medicalCareItemId: reminder.medicalCareItemId ?? null,
+          careType: reminder.careType ?? null,
+          scheduledAt: reminder.scheduledAt ?? reminder.nextTriggerAt ?? null,
           alertKey: reminderAlertKey(reminder, reminderTiming),
         },
         sound: true,
         priority: reminder.timeSensitive
           ? Notifications.AndroidNotificationPriority.HIGH
           : Notifications.AndroidNotificationPriority.DEFAULT,
+        // iOS: respect Focus / DND unless the owner marked this reminder urgent (see reminderDeliveryFor).
+        interruptionLevel: delivery.interruptionLevel,
         categoryIdentifier: reminder.type,
       },
       // SDK 54 (expo-notifications 0.32) rejects a bare Date — the trigger must
@@ -315,7 +460,7 @@ export async function scheduleReminderNotification(reminder, reminderTiming) {
       trigger: {
         type: Notifications.SchedulableTriggerInputTypes.DATE,
         date: triggerTime,
-        channelId: "default",
+        channelId: delivery.channelId,
       },
     });
 
@@ -526,7 +671,39 @@ async function cancelStrayDailyReturns(keepId) {
   }
 }
 
-let dailyReturnInFlight = null;
+// Everything that adds, replaces or removes the daily nudge (ensure, cancel, cleanup) goes through this one line, so two
+// of them never interleave: a cleanup can not read the list while a schedule is half done, and a sign-out can not be
+// undone by a run that was already waiting. Tasks never throw. A task that gets no answer from the phone for
+// NUDGE_TASK_TIMEOUT_MS is given up on (it resolves to `fallback`), so one stuck call can never block a sign-out's cancel.
+const NUDGE_TASK_TIMEOUT_MS = 15 * 1000;
+let nudgeTail = Promise.resolve();
+function runOneAtATime(task, fallback = null) {
+  const run = nudgeTail.then(() => {
+    let timer;
+    const gaveUp = new Promise((resolve) => {
+      timer = setTimeout(() => resolve(fallback), NUDGE_TASK_TIMEOUT_MS);
+    });
+    return Promise.race([task(), gaveUp]).finally(() => clearTimeout(timer));
+  });
+  nudgeTail = run.then(
+    () => undefined,
+    () => undefined,
+  );
+  return run;
+}
+
+// The newest text asked for and not yet scheduled, and the run that will schedule it. A text that arrives while a run
+// is in flight is scheduled right after it (it used to be dropped, which left the generic "your pet" text when the
+// pet's name loaded a moment late).
+let dailyReturnWanted = null;
+let dailyReturnRun = null;
+
+/** Pure: the daily-return nudges to cancel so exactly one stays (the fixed id if it is there, else the first). */
+export function selectExtraDailyReturns(pending) {
+  const daily = (Array.isArray(pending) ? pending : []).filter((req) => req?.identifier && isDailyReturnRequest(req));
+  const keep = daily.find((req) => req.identifier === DAILY_RETURN_IDENTIFIER) ?? daily[0];
+  return daily.filter((req) => req !== keep).map((req) => req.identifier);
+}
 
 async function doEnsureDailyReturnReminder(body) {
   try {
@@ -535,7 +712,7 @@ async function doEnsureDailyReturnReminder(body) {
 
     const resolvedBody =
       body ||
-      gt("generatedUi.dailyReturnBody", "Your pup would love to see you today 🐾");
+      gt("generatedUi.dailyReturnBody", "Your pet would love to see you today 🐾");
 
     const existing = await AsyncStorage.getItem(DAILY_RETURN_KEY);
     if (existing === DAILY_RETURN_IDENTIFIER) {
@@ -567,6 +744,7 @@ async function doEnsureDailyReturnReminder(body) {
         title: "PawPi",
         body: resolvedBody,
         sound: true,
+        interruptionLevel: REMINDER_INTERRUPTION_LEVEL,
         data: DAILY_RETURN_DATA,
       },
       // Repeats every day at the given local time. Typed trigger (SDK 54); channelId routes
@@ -592,26 +770,34 @@ async function doEnsureDailyReturnReminder(body) {
  * already scheduled (persisted id), so calling it on every render / re-enable is safe.
  *
  * Concurrency: check-then-schedule spans several awaits, and the caller's effect re-fires (permission
- * flips true, pet name / `t` identity changes), so two calls can overlap. They are single-flighted
- * here (overlapping callers share one run) AND the OS request has a deterministic identifier, so a
+ * flips true, pet name / `t` identity changes), so two calls can overlap. They run one at a time (runOneAtATime) and
+ * share one run, with the NEWEST text winning, AND the OS request has a deterministic identifier, so a
  * duplicate can not be created even across a race the in-memory guard misses. Production bug
  * 2026-11-13: the same "…le encantaría verte hoy" notification arrived twice at 10:00.
  * @param {string} [body] pre-localized notification body (the caller passes t(...) for EN/ES)
  * @returns {Promise<string|null>} the scheduled id (existing or new), or null when not scheduled
  */
 export function ensureDailyReturnReminder(body) {
-  if (!dailyReturnInFlight) {
-    dailyReturnInFlight = doEnsureDailyReturnReminder(body).finally(() => {
-      dailyReturnInFlight = null;
+  dailyReturnWanted = { body };
+  if (!dailyReturnRun) {
+    dailyReturnRun = runOneAtATime(async () => {
+      let id = null;
+      try {
+        while (dailyReturnWanted) {
+          const { body: next } = dailyReturnWanted;
+          dailyReturnWanted = null;
+          id = await doEnsureDailyReturnReminder(next);
+        }
+      } finally {
+        dailyReturnRun = null;
+      }
+      return id;
     });
   }
-  return dailyReturnInFlight;
+  return dailyReturnRun;
 }
 
-/**
- * Cancel + forget the daily-return reminder (e.g. permission revoked). Safe to call anytime.
- */
-export async function cancelDailyReturnReminder() {
+async function doCancelDailyReturnReminder() {
   try {
     const existing = await AsyncStorage.getItem(DAILY_RETURN_KEY);
     if (existing) {
@@ -626,9 +812,105 @@ export async function cancelDailyReturnReminder() {
 }
 
 /**
+ * Cancel + forget the daily-return reminder (e.g. permission revoked, sign-out). Safe to call anytime. Drops a run that
+ * is still waiting, so the nudge does not come back after a sign-out.
+ */
+export function cancelDailyReturnReminder() {
+  dailyReturnWanted = null;
+  return runOneAtATime(doCancelDailyReturnReminder);
+}
+
+async function doCleanUpDuplicateNudges() {
+  const report = { daily_before: 0, daily_after: 0, same_pending: 0, same_shown: 0, result: "ok" };
+  try {
+    let pending = null;
+    try {
+      pending = await Notifications.getAllScheduledNotificationsAsync();
+    } catch (error) {
+      console.error("Error reading pending notifications:", error);
+    }
+    if (!Array.isArray(pending)) {
+      report.result = "list_failed";
+      return report;
+    }
+    report.daily_before = pending.filter((req) => isDailyReturnRequest(req)).length;
+    report.same_pending = largestSameText(pending);
+
+    // Exactly one daily nudge stays, and one of every other identical repeating notification (any shape, any text).
+    const extra = new Set([
+      ...selectExtraDailyReturns(pending),
+      ...selectRepeatingCopies(pending, { preferId: DAILY_RETURN_IDENTIFIER }),
+    ]);
+    for (const identifier of extra) {
+      try {
+        await Notifications.cancelScheduledNotificationAsync(identifier);
+      } catch (error) {
+        console.error("Error canceling duplicate notification:", error);
+      }
+    }
+
+    // Count what is really left, not what we meant to leave.
+    let after = pending;
+    if (extra.size > 0) {
+      try {
+        after = await Notifications.getAllScheduledNotificationsAsync();
+      } catch {
+        after = null;
+      }
+    }
+    if (Array.isArray(after)) report.daily_after = after.filter((req) => isDailyReturnRequest(req)).length;
+    else {
+      report.daily_after = report.daily_before;
+      report.result = "list_failed";
+    }
+
+    try {
+      const shown = await Notifications.getPresentedNotificationsAsync();
+      if (!Array.isArray(shown)) throw new Error("no list");
+      report.same_shown = largestSameText(shown.map((n) => n?.request));
+    } catch {
+      if (report.result === "ok") report.result = "shown_failed";
+    }
+  } catch (error) {
+    console.error("Error cleaning up duplicate notifications:", error);
+    report.result = "list_failed";
+  }
+  return report;
+}
+
+/**
+ * Remove duplicate repeating notifications: exactly one daily nudge, and one of every other identical repeating
+ * notification. Needs no permission and no screen; the app runs it at every start and return (utils/nudgeCleanup).
+ * Resolves to numbers only ({ daily_before, daily_after, same_pending, same_shown, result }); never throws.
+ */
+export function cleanUpDuplicateNudges() {
+  return runOneAtATime(doCleanUpDuplicateNudges, {
+    daily_before: 0,
+    daily_after: 0,
+    same_pending: 0,
+    same_shown: 0,
+    result: "list_failed", // the phone never answered
+  });
+}
+
+/**
  * Helper to get reminder type configuration
  */
-function getReminderConfig(type) {
+// Medical-care reminders share one type; their icon follows the kind of care (careType).
+const CARE_TYPE_CONFIG_KEY = {
+  medication: "medication",
+  supplement: "medication",
+  vaccine: "vaccine",
+  flea_tick: "preventive",
+  deworming: "preventive",
+  heartworm: "preventive",
+  preventive: "preventive",
+};
+
+function getReminderConfig(type, careType) {
+  if (type === "medical_care" && CARE_TYPE_CONFIG_KEY[careType]) {
+    return getReminderConfig(CARE_TYPE_CONFIG_KEY[careType]);
+  }
   const configs = {
     feeding: { icon: "🍽️", actionLabel: actionLabel("logFood") },
     water: { icon: "💧", actionLabel: actionLabel("logWater") },

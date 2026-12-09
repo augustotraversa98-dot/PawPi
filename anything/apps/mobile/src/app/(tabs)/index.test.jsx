@@ -233,3 +233,15 @@ describe("post entry points by role on the active dog", () => {
     expect(alertSpy).toHaveBeenCalled();
   });
 });
+
+// R2-B-23 (night 7): the upload banner named a video upload "Uploading photo…".
+test("upload banner says photo or video by what is uploading", () => {
+  mockFeed = feedData({ feedUnlocked: true, uploading: true, uploadingVideo: false });
+  const photo = render(<FeedScreen />);
+  expect(photo.getByText("Uploading photo…")).toBeTruthy();
+  photo.unmount();
+  mockFeed = feedData({ feedUnlocked: true, uploading: true, uploadingVideo: true });
+  const video = render(<FeedScreen />);
+  expect(video.getByText("Uploading video…")).toBeTruthy();
+  expect(video.queryByText("Uploading photo…")).toBeNull();
+});

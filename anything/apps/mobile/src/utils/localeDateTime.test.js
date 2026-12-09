@@ -5,6 +5,7 @@ import {
   formatLocalTime,
   formatLocalDate,
   formatLocalDateTime,
+  formatLocalDecimal,
 } from "./localeDateTime";
 
 const D = new Date("2026-03-05T15:07:00");
@@ -71,4 +72,21 @@ describe("24-hour everywhere (no AM/PM)", () => {
 it("a caller-supplied hour12:true cannot reintroduce AM/PM", () => {
   const d = new Date(2026, 5, 9, 20, 5, 0);
   expect(formatLocalTime(d, { hour12: true })).toBe("20:05");
+});
+
+// R3-4: ratings were shown with toFixed ("4.5") in Spanish too.
+describe("formatLocalDecimal", () => {
+  it("uses the decimal separator of the app language", () => {
+    i18n.language = "es";
+    expect(formatLocalDecimal(4.5)).toBe("4,5");
+    expect(formatLocalDecimal("5")).toBe("5,0");
+    expect(formatLocalDecimal(1234.56, 1)).toBe("1234,6");
+    i18n.language = "en";
+    expect(formatLocalDecimal(4.5)).toBe("4.5");
+    expect(formatLocalDecimal(4, 0)).toBe("4");
+  });
+
+  it("returns '' for missing or non-numeric values", () => {
+    for (const v of [null, undefined, "", "abc", NaN]) expect(formatLocalDecimal(v)).toBe("");
+  });
 });

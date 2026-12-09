@@ -5,10 +5,15 @@ import React from "react";
 import { render, fireEvent, waitFor } from "@testing-library/react-native";
 
 let mockList;
+let mockLoading = false;
 let mockParams;
 let mockFollowArgs; // [petId, rel, viewerPetId] captured from useFollowList
 const mockPush = jest.fn();
 
+const mockInvalidate = jest.fn();
+jest.mock("@tanstack/react-query", () => ({
+  useQueryClient: () => ({ invalidateQueries: mockInvalidate }),
+}));
 jest.mock("expo-router", () => ({
   useRouter: () => ({ back: jest.fn(), push: mockPush }),
   useLocalSearchParams: () => mockParams,
@@ -27,7 +32,7 @@ jest.mock("@/hooks/usePetProfile", () => ({
 jest.mock("@/hooks/usePetSocialProfile", () => ({
   useFollowList: (...args) => {
     mockFollowArgs = args;
-    return { data: mockList, isLoading: false };
+    return { data: mockList, isLoading: mockLoading };
   },
 }));
 
@@ -35,6 +40,7 @@ import FollowsScreen from "./follows";
 
 beforeEach(() => {
   mockPush.mockReset();
+  mockLoading = false;
   mockFollowArgs = undefined;
   mockParams = { petId: "7", rel: "followers", petName: "Rex" };
   mockList = [
@@ -137,4 +143,60 @@ test("2.67: falls back to the current pet when no petId param", () => {
   render(<FollowsScreen />);
   // Resolves to the viewer's active pet (mocked useCurrentPet → id 4).
   expect(mockFollowArgs[0]).toBe("4");
+});
+
+// Night run 2026-12-02 (smoke-render harness): with NO data yet (loading, error, or no pet) the old
+// `data: pets = []` default was a new array every render, the follow-state effect re-ran and set state,
+// and the screen re-rendered forever (frozen UI). It must settle after a handful of commits.
+test.each([
+  ["loading", { data: undefined, isLoading: true }],
+  ["error", { data: undefined, isLoading: false, isError: true, refetch: jest.fn() }],
+  ["null data", { data: null, isLoading: false }],
+])("settles without a render loop while there is no list (%s)", (_, result) => {
+  const hooks = require("@/hooks/usePetSocialProfile");
+  const spy = jest.spyOn(hooks, "useFollowList").mockReturnValue(result);
+  let commits = 0;
+  const onRender = () => {
+    commits += 1;
+  };
+  render(
+    <React.Profiler id="follows" onRender={onRender}>
+      <FollowsScreen />
+    </React.Profiler>,
+  );
+  expect(commits).toBeLessThan(5);
+  spy.mockRestore();
+});
+
+// Android pass B-10 / B-11.
+test("loading shows a spinner, not a blank list or the empty copy", () => {
+  mockLoading = true;
+  mockList = undefined;
+  const { getByTestId, queryByText } = render(<FollowsScreen />);
+  expect(getByTestId("follows-loading")).toBeTruthy();
+  expect(queryByText(/No followers/i)).toBeNull();
+});
+
+test("the follow toggle is a >=44dp button with its state", () => {
+  const { getByTestId } = render(<FollowsScreen />);
+  const toggle = getByTestId("follow-toggle-10");
+  expect(toggle.props.accessibilityRole).toBe("button");
+  expect(toggle.props.accessibilityState).toEqual(expect.objectContaining({ selected: true }));
+  const flat = require("react-native").StyleSheet.flatten(toggle.props.style);
+  expect(flat.minHeight).toBeGreaterThanOrEqual(44);
+});
+
+// Night run 2 (area B).
+test("a double tap on Follow sends one request, and success refreshes profiles, feed and streaks", async () => {
+  let resolve;
+  global.fetch = jest.fn(() => new Promise((r) => (resolve = r)));
+  mockInvalidate.mockReset();
+  const { getByTestId } = render(<FollowsScreen />);
+  fireEvent.press(getByTestId("follow-toggle-9"));
+  fireEvent.press(getByTestId("follow-toggle-9"));
+  expect(global.fetch).toHaveBeenCalledTimes(1);
+  resolve({ ok: true, json: async () => ({}) });
+  await waitFor(() => expect(mockInvalidate).toHaveBeenCalledWith({ queryKey: ["petProfile"] }));
+  expect(mockInvalidate).toHaveBeenCalledWith({ queryKey: ["posts", "feed"] });
+  expect(mockInvalidate).toHaveBeenCalledWith({ queryKey: ["friend-streaks"] });
 });

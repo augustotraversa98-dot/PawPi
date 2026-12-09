@@ -107,3 +107,9 @@ export function granteeLabel(t, username) {
   if (username.toLowerCase().startsWith(FORMER_USERNAME_PREFIX)) return t("sharedDog.formerMember");
   return `@${username}`;
 }
+
+/** The owner on a "Shared with me" row: "@sam", "Former member" for an anonymised profile, the neutral word when the API sends none (R4-1-01). */
+export function ownerHandleLabel(t, username) {
+  if (typeof username !== "string" || !username.trim()) return t("common.petParent");
+  return granteeLabel(t, username.trim());
+}

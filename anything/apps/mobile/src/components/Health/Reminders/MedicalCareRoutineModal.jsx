@@ -8,12 +8,16 @@ import {
   ScrollView,
   Modal,
   TextInput,
-  Switch,
   Alert,
 } from "react-native";
+import { Switch } from "@/components/ui/Switch";
 import KeyboardSafeSheet from "@/components/KeyboardSafeSheet";
+import useFormBaseline from "@/hooks/useFormBaseline";
+import useDiscardGuard from "@/hooks/useDiscardGuard";
+import { useSafeInsetsOrZero } from "@/hooks/useSheetInsets";
 import { X, Plus, Edit3, Trash2, ChevronRight } from "lucide-react-native";
 import { useTranslation } from "react-i18next";
+import { medicalCareTypesFor } from "@/constants/species";
 import {
   ROUTINE_TYPES,
   ROUTINE_FREQUENCY,
@@ -26,13 +30,13 @@ import { getLocalPostDateString } from "@/utils/dateUtils";
 import { CADENCE_OPTIONS_FULL } from "./CadenceFrequencySelector";
 import ScheduleBlock, { scheduleFromItem } from "./ScheduleBlock";
 
-// Dose-course (medication / supplement) cadence list = the full ScheduleBlock
-// set MINUS Once: the dose-course generator branch has no Once handling (Once
-// would fall through to the day-pattern path and fire daily), so it is not
-// offered for these two subtypes. Every other subtype keeps its own UI.
-export const MED_CADENCE_OPTIONS = CADENCE_OPTIONS_FULL.filter(
-  (f) => f !== ROUTINE_FREQUENCY.ONCE,
-);
+// Dose-course (medication / supplement) cadence list = the full ScheduleBlock set, Once included ("just today's
+// dose", TestFlight 1.0.7): the dose-course generator fires a Once item's dose times on its Date only.
+export const MED_CADENCE_OPTIONS = CADENCE_OPTIONS_FULL;
+
+// A one-time dose has no course to end: picking Once clears "End date" and the field is disabled.
+export const applyDoseSchedule = (schedule) =>
+  schedule.frequency === ROUTINE_FREQUENCY.ONCE ? { ...schedule, endDate: "" } : schedule;
 
 const C = {
   cream: COLORS.cream,
@@ -83,6 +87,20 @@ const getSubtypeLabel = (type, t) => {
 
 const getSubtypeIcon = (type) =>
   MEDICAL_CARE_OPTIONS.find((o) => o.value === type)?.icon || "📋";
+
+// Every repeat an "Other" item can hold. A `datedOnly` one is created by Quick add alone (its items carry a due date),
+// so the form offers it only on those items.
+const OTHER_REPEATS = [
+  { value: ROUTINE_FREQUENCY.DAILY, labelId: "routinesUi.medicalCare.daily" },
+  { value: ROUTINE_FREQUENCY.WEEKLY, labelId: "routinesUi.medicalCare.weekly" },
+  { value: ROUTINE_FREQUENCY.BIWEEKLY, labelId: "cadenceSelector.labels.biweekly", datedOnly: true },
+  { value: ROUTINE_FREQUENCY.MONTHLY, labelId: "routinesUi.medicalCare.monthly" },
+  { value: ROUTINE_FREQUENCY.EVERY_3_MONTHS, labelId: "routinesUi.medicalCare.every3Months", datedOnly: true },
+  { value: ROUTINE_FREQUENCY.EVERY_6_MONTHS, labelId: "routinesUi.medicalCare.every6Months", datedOnly: true },
+  { value: ROUTINE_FREQUENCY.YEARLY, labelId: "routinesUi.medicalCare.yearly", datedOnly: true },
+  { value: "one_time", labelId: "routinesUi.medicalCare.oneTime" },
+  { value: ROUTINE_FREQUENCY.CUSTOM, labelId: "routinesUi.medicalCare.custom" },
+];
 
 const makeItemId = () =>
   `mc_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
@@ -137,6 +155,25 @@ export const defaultItemFor = (subtype) => {
   return base;
 };
 
+// "Other" and vaccine items record when their schedule was last saved here (see reminderGenerator):
+//   • "Other": missed reminders count from then, and a daily one saved before these could ring stays silent until it
+//     has this stamp, so any save of an unstamped one adds it.
+//   • vaccine: a "remind me before" moment already over at that save rings on the due day instead. Saving other
+//     details must not move a reminder, so only a new or changed schedule is stamped.
+export const stampSchedule = (item, previous) => {
+  const unchanged = (...fields) => !!previous && fields.every((field) => item[field] === previous[field]);
+  let keep = true;
+  if (item.type === MEDICAL_CARE_SUBTYPES.OTHER) {
+    keep =
+      !!item.scheduleSavedAt &&
+      unchanged("frequency", "startDate", "reminderEnabled") &&
+      item.times?.[0] === previous.times?.[0];
+  } else if (item.type === MEDICAL_CARE_SUBTYPES.VACCINE) {
+    keep = unchanged("nextDue", "reminderTiming", "reminderEnabled");
+  }
+  return keep ? item : { ...item, scheduleSavedAt: new Date().toISOString() };
+};
+
 // Migrate legacy single-item medical care routine into items array
 const itemsFromRoutine = (routine) => {
   if (!routine) return [];
@@ -172,8 +209,14 @@ export default function MedicalCareRoutineModal({
   onClose,
   onSave,
   editingRoutine,
+  // Persists removing one care item of a SAVED routine right away (RoutinesTab.handleDeleteItem).
+  onDeleteItem,
+  // The active pet's species (0178): care types that don't fit it are not offered (no heartworm for a cat).
+  species,
 }) {
   const { t } = useTranslation();
+  const careTypes = medicalCareTypesFor(species);
+  const { bottom: bottomInset } = useSafeInsetsOrZero();
   // step: "list" | "pickType" | "itemForm"
   const [step, setStep] = useState("list");
   const [items, setItems] = useState([]);
@@ -181,15 +224,33 @@ export default function MedicalCareRoutineModal({
 
   useEffect(() => {
     if (visible) {
-      setItems(itemsFromRoutine(editingRoutine));
-      setStep("list");
+      const initial = itemsFromRoutine(editingRoutine);
+      setItems(initial);
+      // A brand-new Medical Care routine opens straight on "What type of care?": the empty list with its lone
+      // "Add care" button was an extra tap (TestFlight 1.0.7). An existing routine still opens on its list.
+      setStep(initial.length === 0 && !editingRoutine ? "pickType" : "list");
       setEditingItem(null);
     }
   }, [visible, editingRoutine]);
+  // Android Back / X on an edited care list asks before throwing it away (R2-F-11).
+  const isDirty = useFormBaseline(items, { visible, resetKeys: [editingRoutine] });
+  const requestClose = useDiscardGuard({ isDirty, onClose });
 
   const handleAddItem = () => {
     setEditingItem(null);
     setStep("pickType");
+  };
+
+  // Closing "What type of care?" goes back to the list, or, when there is nothing on it yet (the new-routine
+  // shortcut above), closes the whole flow instead of showing an empty list.
+  const leavePickType = () => {
+    if (items.length === 0 && !editingRoutine) onClose();
+    else setStep("list");
+  };
+  // Cancelling a care item's form returns to where it came from: the type picker when the list is still empty.
+  const leaveItemForm = () => {
+    setEditingItem(null);
+    setStep(items.length === 0 && !editingRoutine ? "pickType" : "list");
   };
 
   const handlePickType = (subtype) => {
@@ -211,18 +272,32 @@ export default function MedicalCareRoutineModal({
         {
           text: t("common.delete"),
           style: "destructive",
-          onPress: () => setItems(items.filter((i) => i.id !== itemId)),
+          // Saved routine → persisted immediately (not on the final Save); the row only leaves once
+          // the server agreed, so a failure keeps it visible (the parent shows "Could not save").
+          // A new, never-saved routine just drops it locally.
+          onPress: async () => {
+            if (editingRoutine?.id && onDeleteItem) {
+              const result = await onDeleteItem({
+                routineId: editingRoutine.id,
+                type: ROUTINE_TYPES.MEDICAL_CARE,
+                itemId,
+              });
+              if (!result?.ok || result.status === "deletedRoutine") return;
+            }
+            setItems((prev) => prev.filter((i) => i.id !== itemId));
+          },
         },
       ],
     );
   };
 
   const handleSaveItem = (item) => {
-    const exists = items.some((i) => i.id === item.id);
-    if (exists) {
-      setItems(items.map((i) => (i.id === item.id ? item : i)));
+    const previous = items.find((i) => i.id === item.id);
+    const saved = stampSchedule(item, previous);
+    if (previous) {
+      setItems(items.map((i) => (i.id === item.id ? saved : i)));
     } else {
-      setItems([...items, item]);
+      setItems([...items, saved]);
     }
     setEditingItem(null);
     setStep("list");
@@ -243,19 +318,20 @@ export default function MedicalCareRoutineModal({
       notificationEnabled: items.some((i) => i.reminderEnabled),
     };
     if (editingRoutine?.id) routine.id = editingRoutine.id;
+    // The routines screen closes this sheet once the routine is stored. A failed save leaves it open with
+    // everything as typed (closing first threw the person's input away behind the error message).
     onSave(routine);
-    onClose();
   };
 
   // ---------- LIST STEP ----------
   if (step === "list") {
     return (
-      <Modal visible={visible} animationType="slide" transparent={true} onRequestClose={onClose}>
+      <Modal visible={visible} animationType="slide" transparent={true} onRequestClose={requestClose}>
         <View style={{ flex: 1, backgroundColor: C.cream }}>
           <Header
             title={t("routinesUi.medicalCare.medicalCare")}
             subtitle={t("routinesUi.medicalCare.medicationsVaccinesPreventivesSupplements")}
-            onClose={onClose}
+            onClose={requestClose}
           />
 
           <ScrollView
@@ -326,6 +402,7 @@ export default function MedicalCareRoutineModal({
             )}
 
             <TouchableOpacity
+              accessibilityRole="button"
               onPress={handleAddItem}
               style={{
                 backgroundColor: C.card,
@@ -356,13 +433,14 @@ export default function MedicalCareRoutineModal({
           <View
             style={{
               padding: 20,
-              paddingBottom: 30,
+              paddingBottom: Math.max(30, bottomInset + 12),
               borderTopWidth: 1,
               borderTopColor: C.peach,
               backgroundColor: C.cream,
             }}
           >
             <TouchableOpacity
+              accessibilityRole="button"
               onPress={handleSaveRoutine}
               disabled={items.length === 0}
               style={{
@@ -393,7 +471,7 @@ export default function MedicalCareRoutineModal({
   // ---------- PICK TYPE STEP ----------
   if (step === "pickType") {
     return (
-      <Modal visible={visible} animationType="slide" transparent={true} onRequestClose={() => setStep("list")}>
+      <Modal visible={visible} animationType="slide" transparent={true} onRequestClose={leavePickType}>
         <View
           style={{
             flex: 1,
@@ -412,13 +490,14 @@ export default function MedicalCareRoutineModal({
             <Header
               title={t("routinesUi.medicalCare.addCareItem")}
               subtitle={t("routinesUi.medicalCare.whatTypeOfCareDo")}
-              onClose={() => setStep("list")}
+              onClose={leavePickType}
               compact
             />
-            <ScrollView contentContainerStyle={{ padding: 16 }}>
+            <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 16 + bottomInset }}>
               <View style={{ gap: 12 }}>
-                {MEDICAL_CARE_OPTIONS.map((option) => (
+                {MEDICAL_CARE_OPTIONS.filter((option) => careTypes.includes(option.value)).map((option) => (
                   <TouchableOpacity
+                    accessibilityRole="button"
                     key={option.value}
                     onPress={() => handlePickType(option.value)}
                     style={{
@@ -470,10 +549,7 @@ export default function MedicalCareRoutineModal({
     <ItemFormModal
       visible={visible}
       item={editingItem}
-      onCancel={() => {
-        setEditingItem(null);
-        setStep("list");
-      }}
+      onCancel={leaveItemForm}
       onSave={handleSaveItem}
     />
   );
@@ -483,6 +559,8 @@ export default function MedicalCareRoutineModal({
 // Header
 // =========================================================================
 function Header({ title, subtitle, onClose, compact }) {
+  const { t } = useTranslation();
+  const { top: topInset } = useSafeInsetsOrZero();
   return (
     <View
       style={{
@@ -490,7 +568,8 @@ function Header({ title, subtitle, onClose, compact }) {
         alignItems: "center",
         justifyContent: "space-between",
         padding: 20,
-        paddingTop: compact ? 20 : 60,
+        // The full-window list is edge-to-edge (Android SDK 54 / iOS): clear the status bar.
+        paddingTop: compact ? 20 : Math.max(60, topInset + 16),
         borderBottomWidth: 1,
         borderBottomColor: C.peach,
       }}
@@ -511,6 +590,9 @@ function Header({ title, subtitle, onClose, compact }) {
         )}
       </View>
       <TouchableOpacity
+        accessibilityLabel={t("common.close")}
+        accessibilityRole="button"
+        hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
         onPress={onClose}
         style={{
           width: 36,
@@ -574,16 +656,19 @@ function ItemRow({ item, onEdit, onDelete }) {
         </Text>
       </View>
       <TouchableOpacity
+        accessibilityLabel={t("common.edit")} accessibilityRole="button"
         onPress={onEdit}
         style={{
-          width: 34,
-          height: 34,
-          borderRadius: 17,
+          width: 40,
+          height: 40,
+          borderRadius: 20,
           backgroundColor: C.sand,
           justifyContent: "center",
           alignItems: "center",
-          marginLeft: 6,
+          // 40pt + 2pt slop = 44pt targets, 8pt apart (were 34pt, 6pt apart: edit/delete mis-taps).
+          marginLeft: 8,
         }}
+        hitSlop={2}
       >
         <Edit3 size={16} color={C.mutedBrown} />
       </TouchableOpacity>
@@ -591,14 +676,16 @@ function ItemRow({ item, onEdit, onDelete }) {
         accessibilityLabel={t("common.delete")} accessibilityRole="button"
         onPress={onDelete}
         style={{
-          width: 34,
-          height: 34,
-          borderRadius: 17,
+          width: 40,
+          height: 40,
+          borderRadius: 20,
           backgroundColor: C.sand,
           justifyContent: "center",
           alignItems: "center",
-          marginLeft: 6,
+          // 40pt + 2pt slop = 44pt targets, 8pt apart (were 34pt, 6pt apart: edit/delete mis-taps).
+          marginLeft: 8,
         }}
+        hitSlop={2}
       >
         <Trash2 size={16} color={C.coral} />
       </TouchableOpacity>
@@ -627,6 +714,11 @@ function buildItemSubtitle(item, t) {
       });
     return "";
   }
+  // "Other" repeats by `frequency`; its `repeatInterval` is an unused default.
+  if (item.type === MEDICAL_CARE_SUBTYPES.OTHER) {
+    const repeat = OTHER_REPEATS.find((o) => o.value === item.frequency);
+    return repeat ? t(repeat.labelId) : "";
+  }
   // preventives
   if (item.repeatInterval) {
     const map = {
@@ -650,32 +742,39 @@ function ItemFormModal({ visible, item, onCancel, onSave }) {
   useEffect(() => {
     setDraft(item);
   }, [item]);
+  // Back / X on an edited item asks first (the Cancel button stays an explicit discard).
+  const isDirty = useFormBaseline(draft, { visible, resetKeys: [item] });
 
   if (!draft) return null;
   const set = (patch) => setDraft({ ...draft, ...patch });
   const subtype = draft.type;
+  // An "Other" item made by Quick add rings from its due date; one made here has none and rings from its start date.
+  const hasDueDate = !!item?.nextDue;
+  const otherDateKey = hasDueDate ? "nextDue" : "startDate";
 
   const handleSubmit = () => {
     if (!draft.name || draft.name.trim() === "") {
       Alert.alert(t("medicalCare.nameRequiredTitle"), t("medicalCare.nameRequiredBody"));
       return;
     }
-    onSave(draft);
+    // Saved without the surrounding spaces typed around the name (R5-1-12).
+    onSave({ ...draft, name: draft.name.trim() });
   };
 
   return (
     <KeyboardSafeSheet
       visible={visible}
       onRequestClose={onCancel}
+      isDirty={isDirty}
       variant="screen"
       backgroundColor={C.cream}
       contentContainerStyle={{ padding: 20, paddingBottom: 24 }}
-      header={(
+      header={({ requestClose }) => (
         <>
           <Header
             title={`${getSubtypeIcon(subtype)} ${getSubtypeLabel(subtype, t)}`}
             subtitle={t("routinesUi.medicalCare.careItemDetails")}
-            onClose={onCancel}
+            onClose={requestClose}
           />
         </>
       )}
@@ -693,6 +792,7 @@ function ItemFormModal({ visible, item, onCancel, onSave }) {
             }}
           >
             <TouchableOpacity
+              accessibilityRole="button"
               onPress={onCancel}
               style={{
                 flex: 1,
@@ -709,6 +809,7 @@ function ItemFormModal({ visible, item, onCancel, onSave }) {
               </Text>
             </TouchableOpacity>
             <TouchableOpacity
+              accessibilityRole="button"
               onPress={handleSubmit}
               style={{
                 flex: 1,
@@ -788,7 +889,7 @@ function ItemFormModal({ visible, item, onCancel, onSave }) {
               in the multi-add Time(s) field below (DoseTimes). */}
           <ScheduleBlock
             value={scheduleFromItem(draft)}
-            onChange={(schedule) => set(schedule)}
+            onChange={(schedule) => set(applyDoseSchedule(schedule))}
             hideTime
             cadenceOptions={MED_CADENCE_OPTIONS}
             color={C.terracotta}
@@ -802,8 +903,10 @@ function ItemFormModal({ visible, item, onCancel, onSave }) {
           <Label small>{t("routinesUi.medicalCare.endDateOptional")}</Label>
           <View style={{ marginBottom: 10 }}>
             <DateField
-              value={draft.endDate}
+              value={draft.frequency === ROUTINE_FREQUENCY.ONCE ? "" : draft.endDate}
               onChange={(v) => set({ endDate: v })}
+              disabled={draft.frequency === ROUTINE_FREQUENCY.ONCE}
+              testID="medication-end-date"
             />
           </View>
 
@@ -994,17 +1097,11 @@ function ItemFormModal({ visible, item, onCancel, onSave }) {
 
           <Label>{t("routinesUi.medicalCare.frequency")}</Label>
           <View style={{ gap: 8, marginBottom: 20 }}>
-            {[
-              { value: ROUTINE_FREQUENCY.DAILY, label: t("routinesUi.medicalCare.daily") },
-              { value: ROUTINE_FREQUENCY.WEEKLY, label: t("routinesUi.medicalCare.weekly") },
-              { value: ROUTINE_FREQUENCY.MONTHLY, label: t("routinesUi.medicalCare.monthly") },
-              { value: "one_time", label: t("routinesUi.medicalCare.oneTime") },
-              { value: ROUTINE_FREQUENCY.CUSTOM, label: t("routinesUi.medicalCare.custom") },
-            ].map((option) => (
+            {OTHER_REPEATS.filter((o) => hasDueDate || !o.datedOnly).map((option) => (
               <ChoiceRow
                 key={option.value}
                 selected={draft.frequency === option.value}
-                label={option.label}
+                label={t(option.labelId)}
                 onPress={() => set({ frequency: option.value })}
               />
             ))}
@@ -1014,8 +1111,8 @@ function ItemFormModal({ visible, item, onCancel, onSave }) {
           <Label small>{t("routinesUi.medicalCare.date")}</Label>
           <View style={{ marginBottom: 10 }}>
             <DateField
-              value={draft.startDate}
-              onChange={(v) => set({ startDate: v })}
+              value={draft[otherDateKey]}
+              onChange={(v) => set({ [otherDateKey]: v })}
             />
           </View>
           <Label small>{t("routinesUi.medicalCare.time")}</Label>
@@ -1108,6 +1205,8 @@ function ChoiceRow({ selected, label, onPress }) {
   return (
     <TouchableOpacity
       onPress={onPress}
+      accessibilityRole="button"
+      accessibilityState={{ selected }}
       style={{
         backgroundColor: selected ? C.terracotta + "20" : C.card,
         borderRadius: 12,
@@ -1151,6 +1250,8 @@ function SafetyNote({ children }) {
 function SegmentBtn({ selected, label, onPress }) {
   return (
     <TouchableOpacity
+      accessibilityRole="button"
+      accessibilityState={{ selected: !!selected }}
       onPress={onPress}
       style={{
         flex: 1,
@@ -1240,6 +1341,7 @@ function DoseTimes({ draft, set }) {
         </View>
       ))}
       <TouchableOpacity
+        accessibilityRole="button"
         onPress={() => set({ times: [...times, "12:00"] })}
         style={{
           flexDirection: "row",
@@ -1255,7 +1357,7 @@ function DoseTimes({ draft, set }) {
         }}
       >
         <Plus size={16} color={C.terracotta} />
-        <Text style={{ fontSize: 14, fontWeight: "700", color: C.terracotta }}>
+        <Text style={{ flexShrink: 1, fontSize: 14, fontWeight: "700", color: C.terracotta }}>
           {t("routinesUi.medicalCare.addAnotherTime")}
         </Text>
       </TouchableOpacity>
@@ -1272,10 +1374,11 @@ function ToggleRow({ label, value, onValueChange, color }) {
         justifyContent: "space-between",
       }}
     >
-      <Text style={{ fontSize: 15, fontWeight: "600", color: C.warmBrown }}>
+      <Text style={{ flexShrink: 1, fontSize: 15, fontWeight: "600", color: C.warmBrown }}>
         {label}
       </Text>
       <Switch
+        accessibilityLabel={label}
         value={value}
         onValueChange={onValueChange}
         trackColor={{ false: C.sand, true: color + "60" }}

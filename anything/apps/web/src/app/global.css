@@ -62,14 +62,69 @@
 .pp-header-cta {
   display: none;
 }
-@media (min-width: 360px) {
+/* Business login label: short on phones, long from 560px (BusinessLoginButton). */
+.pp-biz-long {
+  display: none;
+}
+@media (min-width: 560px) {
+  .pp-biz-long {
+    display: inline;
+  }
+  .pp-biz-short {
+    display: none;
+  }
+}
+/* From 480px: below that the header holds the lockup, the business login and the ES/EN toggle, and the
+   download stays one scroll away in the hero badge. */
+@media (min-width: 480px) {
   .pp-header-cta {
     display: inline-flex;
   }
 }
 
+/* Site menu (SiteMenu): below 480px the ES/EN toggle moves from the header into the menu panel, and below 560px
+   the menu button shows only its icon, so the header fits the lockup, business login and menu at 360px. */
+.pp-header-lang {
+  display: none;
+}
+.pp-menu-label {
+  display: none;
+}
+@media (min-width: 480px) {
+  .pp-header-lang {
+    display: inline-flex;
+  }
+  .pp-menu-lang {
+    display: none;
+  }
+}
+@media (min-width: 560px) {
+  .pp-menu-label {
+    display: inline;
+  }
+}
+/* Numbered step-by-step guides (LandingPage): bold numbers in the brand brown. */
+.pp-steps li::marker {
+  font-weight: 800;
+  color: #3B241B;
+}
+.pp-menu-link:hover {
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
 @layer base {
   input, textarea, select, button {
     @apply outline-none focus:outline-none;
+  }
+}
+
+/* iPhone Safari zooms the whole page in when a text field under 16px gets focus, and leaves it zoomed (the panel
+   and forms use 14px inputs). On phone widths every text field is at least 16px, so tapping one no longer zooms. */
+@media (max-width: 767px) {
+  input:not([type='checkbox']):not([type='radio']):not([type='range']):not([type='file']):not([type='color']),
+  textarea,
+  select {
+    font-size: max(16px, 1em) !important;
   }
 }

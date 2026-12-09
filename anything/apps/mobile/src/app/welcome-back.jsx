@@ -6,13 +6,15 @@
 
 import React from "react";
 import { COLORS } from "@/constants/theme";
-import { View, Text, ScrollView, TouchableOpacity, ActivityIndicator } from "react-native";
+import { View, Text, ScrollView, TouchableOpacity, ActivityIndicator, Alert } from "react-native";
+import { alertError } from "@/utils/appAlert";
 import { Image } from "expo-image";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { useRouter } from "expo-router";
+import { useRouter, useLocalSearchParams } from "expo-router";
+import { goBackOr } from "@/utils/navigationBack";
 import { useTranslation } from "react-i18next";
 import { ArrowLeft, Cake, Flame } from "lucide-react-native";
-import { useCurrentPet } from "@/hooks/usePetProfile";
+import { useCurrentPet, usePetProfile } from "@/hooks/usePetProfile";
 import { useReengagement, useReengagementAction } from "@/hooks/useReengagement";
 
 const C = {
@@ -29,7 +31,12 @@ export default function WelcomeBackScreen() {
   const insets = useSafeAreaInsets();
   const router = useRouter();
   const { t } = useTranslation();
-  const { data: currentPet } = useCurrentPet();
+  // Opened from a push / inbox row about one dog (?petId=): show THAT dog, not whichever is active.
+  const params = useLocalSearchParams();
+  const { data: activePet } = useCurrentPet();
+  const { data: pets } = usePetProfile();
+  const askedPet = params?.petId ? (pets?.find((p) => String(p.id) === String(params.petId)) ?? null) : null;
+  const currentPet = askedPet ?? activePet;
   const petId = currentPet?.id;
   const petName = currentPet?.name || t("welcomeBack.petFallback");
 
@@ -37,14 +44,30 @@ export default function WelcomeBackScreen() {
   const action = useReengagementAction(petId);
   const wb = data?.welcome_back || {};
 
+  // Both used to fail silently (and opt-out did nothing visible even when it worked).
   const onRepair = async () => {
-    try { await action.repair(); } catch { /* friendly no-op */ }
+    if (action.isPending) return;
+    try {
+      await action.repair();
+    } catch (e) {
+      alertError(e, "common.pleaseTryAgain");
+    }
+  };
+  const onOptOut = async () => {
+    if (action.isPending) return;
+    try {
+      await action.optOut();
+      Alert.alert(t("welcomeBack.optedOut"));
+      goBackOr(router, "/(tabs)");
+    } catch (e) {
+      alertError(e, "common.pleaseTryAgain");
+    }
   };
 
   return (
     <View style={{ flex: 1, backgroundColor: C.cream, paddingTop: insets.top }}>
       <View style={styles.header}>
-        <TouchableOpacity accessibilityLabel={t("common.back")} accessibilityRole="button" hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }} testID="welcome-back-close" onPress={() => router.back()} style={{ marginRight: 12 }}>
+        <TouchableOpacity accessibilityLabel={t("common.back")} accessibilityRole="button" hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }} testID="welcome-back-close" onPress={() => goBackOr(router, "/(tabs)")} style={{ marginRight: 12 }}>
           <ArrowLeft size={22} color={C.warmBrown} />
         </TouchableOpacity>
         <Text style={{ fontSize: 20, fontWeight: "800", color: C.warmBrown }}>
@@ -105,7 +128,7 @@ export default function WelcomeBackScreen() {
             )}
 
             {/* Gentle opt-out */}
-            <TouchableOpacity testID="welcome-back-optout" onPress={() => action.optOut()} style={{ marginTop: 24 }}>
+            <TouchableOpacity testID="welcome-back-optout" accessibilityRole="button" onPress={onOptOut} disabled={action.isPending} style={{ marginTop: 24 }}>
               <Text style={styles.optOut}>{t("welcomeBack.optOut")}</Text>
             </TouchableOpacity>
           </>
@@ -147,3 +170,7 @@ const styles = {
   empty: { fontSize: 13, color: C.mutedBrown, marginTop: 12 },
   optOut: { fontSize: 13, color: C.mutedBrown, textAlign: "center", textDecorationLine: "underline" },
 };
+
+// Route-level crash fallback: a render error here shows "Try again" / "Go home" for this screen
+// instead of the whole-app root boundary (which re-mounts the same crashing screen).
+export { RouteErrorBoundary as ErrorBoundary } from "@/components/ErrorBoundary";

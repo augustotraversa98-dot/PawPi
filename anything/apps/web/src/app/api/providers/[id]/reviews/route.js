@@ -18,6 +18,9 @@ import { moderationResponse } from "@/app/api/utils/moderateText";
 //     reviews of a PUBLISHED provider are public-ish). Returns reviewer display name + pet
 //     name + rating + body + date. Paginated (?limit=&offset=).
 //
+//   GET ?appointmentId= — the caller's own review of one visit (or null).
+//   PATCH — the author updates their review. One review per visit: the visit shows it and offers to update it.
+//
 // This is an OWNER-context route (like ./book), NOT a provider-staff one: the POST gate is
 // "do I own a completed booking with this provider", not provider_staff membership. So it
 // uses resolveUserId but never requireProviderRole. Providers have NO write path to reviews
@@ -50,6 +53,25 @@ async function GET(request, { params }) {
     }
 
     const { searchParams } = new URL(request.url);
+
+    // ?appointmentId= — MY review of one visit (or null), so the visit shows its stars and words and offers to update
+    // them instead of writing another one.
+    const mineFor = searchParams.get("appointmentId");
+    if (mineFor != null) {
+      const appointmentId = Number(mineFor);
+      if (!Number.isInteger(appointmentId) || appointmentId <= 0) {
+        return Response.json({ error: "appointmentId must be an id" }, { status: 400 });
+      }
+      const userId = await resolveUserId(session.user.id);
+      const mine = await sql`
+        SELECT id, provider_id, pet_id, appointment_id, rating, body, created_at
+        FROM provider_reviews
+        WHERE provider_id = ${providerId} AND appointment_id = ${appointmentId} AND owner_user_id = ${userId}
+        LIMIT 1
+      `;
+      return Response.json({ review: mine[0] ?? null });
+    }
+
     const limit = Math.min(
       Math.max(parseInt(searchParams.get("limit"), 10) || DEFAULT_LIMIT, 1),
       MAX_LIMIT,
@@ -106,6 +128,7 @@ async function POST(request, { params }) {
 
     const body = (await request.json()) ?? {};
     const { rating, pet_id } = body;
+    const appointmentIdRaw = body.appointment_id ?? body.appointmentId;
     const reviewBody = body.body;
 
     // Content filter (T7): reject objectionable review text before insert.
@@ -132,6 +155,48 @@ async function POST(request, { params }) {
     `;
     if (providerRows.length === 0 || providerRows[0].status !== "published") {
       return Response.json({ error: "Provider not found" }, { status: 404 });
+    }
+
+    // A review FOR ONE VISIT (the visit's own "Write a review" button sends its id): that visit must be the caller's,
+    // completed, with this provider, and not reviewed yet. A visit already reviewed answers 409 `already_reviewed` with
+    // the review, which the app shows and offers to update (PATCH) instead of adding another.
+    if (appointmentIdRaw !== undefined && appointmentIdRaw !== null) {
+      const appointmentId = Number(appointmentIdRaw);
+      if (!Number.isInteger(appointmentId) || appointmentId <= 0) {
+        return Response.json({ error: "appointment_id must be an id" }, { status: 400 });
+      }
+      const [visit] = await sql`
+        SELECT va.id, va.pet_id, r.id AS review_id, r.rating AS review_rating, r.body AS review_body
+        FROM vet_appointments va
+        LEFT JOIN provider_reviews r ON r.appointment_id = va.id
+        WHERE va.id = ${appointmentId}
+          AND va.provider_id = ${providerId}
+          AND va.owner_user_id = ${userId}
+          AND va.status = 'completed'
+          AND va.deleted_at IS NULL
+      `;
+      if (!visit) {
+        return Response.json(
+          { error: "You can only review a provider after a completed appointment with them" },
+          { status: 403 },
+        );
+      }
+      if (visit.review_id != null) {
+        return Response.json(
+          {
+            error: "You already reviewed this visit",
+            code: "already_reviewed",
+            review: { id: visit.review_id, rating: visit.review_rating, body: visit.review_body },
+          },
+          { status: 409 },
+        );
+      }
+      const [created] = await sql`
+        INSERT INTO provider_reviews (provider_id, owner_user_id, pet_id, appointment_id, rating, body)
+        VALUES (${providerId}, ${userId}, ${visit.pet_id}, ${appointmentId}, ${rating}, ${reviewBody ?? null})
+        RETURNING *
+      `;
+      return Response.json({ review: created }, { status: 201 });
     }
 
     // GATE: the owner must have a COMPLETED booking with THIS provider. status='completed'
@@ -235,8 +300,53 @@ async function POST(request, { params }) {
   }
 }
 
+// PATCH — the author updates their own review (stars and words). { review_id, rating, body? }. Only the author (the
+// row's owner_user_id; 0028's UPDATE policy says the same at the database), only on this provider.
+async function PATCH(request, { params }) {
+  try {
+    const session = await auth();
+    if (!session?.user?.id) {
+      return Response.json({ error: "Unauthorized" }, { status: 401 });
+    }
+    const providerId = params.id;
+    const userId = await resolveUserId(session.user.id);
+    if (userId === null) {
+      return Response.json({ error: "User profile not found" }, { status: 404 });
+    }
+    const body = (await request.json().catch(() => null)) ?? {};
+    const reviewId = Number(body.review_id ?? body.reviewId);
+    if (!Number.isInteger(reviewId) || reviewId <= 0) {
+      return Response.json({ error: "review_id is required" }, { status: 400 });
+    }
+    const { rating } = body;
+    if (!Number.isInteger(rating) || rating < 1 || rating > 5) {
+      return Response.json(
+        { error: "rating is required and must be an integer from 1 to 5" },
+        { status: 400 },
+      );
+    }
+    const reviewBody = typeof body.body === "string" ? body.body.trim() || null : null;
+    const blocked = moderationResponse(reviewBody);
+    if (blocked) return blocked;
+
+    const [updated] = await sql`
+      UPDATE provider_reviews SET rating = ${rating}, body = ${reviewBody}
+      WHERE id = ${reviewId} AND provider_id = ${providerId} AND owner_user_id = ${userId}
+      RETURNING *
+    `;
+    if (!updated) {
+      return Response.json({ error: "Review not found" }, { status: 404 });
+    }
+    return Response.json({ review: updated });
+  } catch (error) {
+    console.error("[PATCH /api/providers/[id]/reviews] Error:", error?.message);
+    return Response.json({ error: "Failed to update review" }, { status: 500 });
+  }
+}
+
 // RLS R1-rollout: identity-scoped wrappers (docs/rls-hardening.md). Handler
 // bodies are unchanged — only their DB connection is now request-scoped.
 const wrappedGET = withRequestContext(GET);
 const wrappedPOST = withRequestContext(POST);
-export { wrappedGET as GET, wrappedPOST as POST };
+const wrappedPATCH = withRequestContext(PATCH);
+export { wrappedGET as GET, wrappedPOST as POST, wrappedPATCH as PATCH };

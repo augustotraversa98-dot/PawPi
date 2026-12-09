@@ -3,12 +3,14 @@ import { View, Text, TouchableOpacity, ActivityIndicator } from "react-native";
 import { ChevronLeft, ChevronRight } from "lucide-react-native";
 import { COLORS } from "@/constants/colors";
 import { useProviderAvailability } from "@/hooks/useProviders";
+import { ErrorState } from "@/components/ui/ErrorState";
 import {
   monthRange,
   buildMonthMatrix,
   slotZonedParts,
 } from "@/utils/providerSlots";
 import { formatDisplayTime } from "@/utils/canonicalDateTime";
+import { currentDateLocale } from "@/utils/localeDateTime";
 
 // OSDE-style slot picker (PR-2): a month calendar where only days WITH availability are
 // selectable, then discrete time-slot chips for the chosen day. Consumes PR-1's
@@ -17,18 +19,22 @@ import { formatDisplayTime } from "@/utils/canonicalDateTime";
 // parent via onSelect(slot, timeZone); the parent derives appointment_date/time + start_at.
 // No free-form entry: a range with no availability shows an empty state, never a text field.
 
-// Monday-first short weekday headers, localized (reference week starts Mon 2024-01-01).
-const WEEKDAY_LABELS = Array.from({ length: 7 }, (_, i) =>
-  new Intl.DateTimeFormat(undefined, { weekday: "narrow" }).format(
-    new Date(2024, 0, 1 + i),
-  ),
-);
+// Monday-first short weekday headers (reference week starts Mon 2024-01-01) and the month title,
+// in the APP language (es-AR / en-GB), not the phone's: a Spanish app on an English phone showed
+// "December 2026" / "M T W". Built per render so a language switch applies without a restart.
+function weekdayLabels(locale) {
+  return Array.from({ length: 7 }, (_, i) =>
+    new Intl.DateTimeFormat(locale, { weekday: "narrow" }).format(new Date(2024, 0, 1 + i)),
+  );
+}
 
-function monthLabel(year, month) {
-  return new Intl.DateTimeFormat(undefined, {
+function monthLabel(year, month, locale) {
+  const label = new Intl.DateTimeFormat(locale, {
     month: "long",
     year: "numeric",
   }).format(new Date(year, month, 1));
+  // Spanish month names are lowercase ("diciembre de 2026"); a title starts with a capital.
+  return label.charAt(0).toLocaleUpperCase(locale) + label.slice(1);
 }
 
 export default function BookingSlotPicker({
@@ -39,6 +45,7 @@ export default function BookingSlotPicker({
   onSelect,
   t,
 }) {
+  const locale = currentDateLocale();
   const now = new Date();
   const [visible, setVisible] = useState({
     year: now.getFullYear(),
@@ -46,7 +53,7 @@ export default function BookingSlotPicker({
   });
   const { from, to } = monthRange(visible.year, visible.month);
   // serviceId in the key so switching service refetches slots at that service's duration.
-  const { data, isLoading } = useProviderAvailability(providerId, {
+  const { data, isLoading, isError, refetch } = useProviderAvailability(providerId, {
     from,
     to,
     capability,
@@ -108,19 +115,21 @@ export default function BookingSlotPicker({
           onPress={() => goMonth(-1)}
           accessibilityRole="button"
           accessibilityLabel={t("booking.prevMonth")}
-          style={{ padding: 8 }}
+          // 44pt target (was a 22pt icon + 8 padding = 38pt).
+          style={{ minWidth: 44, minHeight: 44, alignItems: "center", justifyContent: "center" }}
         >
           <ChevronLeft size={22} color={COLORS.warmBrown} />
         </TouchableOpacity>
         <Text style={{ fontSize: 15, fontWeight: "800", color: COLORS.warmBrown }}>
-          {monthLabel(visible.year, visible.month)}
+          {monthLabel(visible.year, visible.month, locale)}
         </Text>
         <TouchableOpacity
           testID="booking-month-next"
           onPress={() => goMonth(1)}
           accessibilityRole="button"
           accessibilityLabel={t("booking.nextMonth")}
-          style={{ padding: 8 }}
+          // 44pt target (was a 22pt icon + 8 padding = 38pt).
+          style={{ minWidth: 44, minHeight: 44, alignItems: "center", justifyContent: "center" }}
         >
           <ChevronRight size={22} color={COLORS.warmBrown} />
         </TouchableOpacity>
@@ -128,7 +137,7 @@ export default function BookingSlotPicker({
 
       {/* Weekday header (Mon-first) */}
       <View style={{ flexDirection: "row", marginBottom: 4 }}>
-        {WEEKDAY_LABELS.map((label, i) => (
+        {weekdayLabels(locale).map((label, i) => (
           <Text
             key={i}
             style={{
@@ -163,6 +172,8 @@ export default function BookingSlotPicker({
                     disabled: !available,
                     selected: isSelectedDay,
                   }}
+                  // The 3pt margin around the 38pt circle is tappable too: a 44pt target per day.
+                  hitSlop={3}
                   style={{
                     width: 38,
                     height: 38,
@@ -204,6 +215,9 @@ export default function BookingSlotPicker({
       <View style={{ marginTop: 14 }}>
         {isLoading ? (
           <ActivityIndicator color={COLORS.coral} />
+        ) : isError && !data ? (
+          // A failed availability read is NOT "no free slots" — that would send the owner away (R4-4-05).
+          <ErrorState testID="booking-slots-error" onRetry={() => refetch?.()} />
         ) : byDay.size === 0 ? (
           <Text
             testID="booking-no-slots"

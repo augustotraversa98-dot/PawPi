@@ -30,12 +30,16 @@ export function getLocalPostDateString(date = new Date()) {
 export function normalizePostDate(value) {
   if (!value) return null;
 
-  // If already in YYYY-MM-DD format (10 characters), return as-is
-  if (typeof value === "string" && value.length === 10 && value.includes("-")) {
-    return value;
+  // post_date is a DATE column. It arrives as "YYYY-MM-DD" or, through the API driver, as that day's
+  // UTC midnight ("2026-12-05T00:00:00.000Z"). Either way the calendar day is the leading
+  // YYYY-MM-DD: reading the timestamp in local time moved it to the day before west of UTC
+  // (Buenos Aires: Dec 4, 21:00), so today's post was never recognised as today's.
+  if (typeof value === "string") {
+    const m = /^(\d{4}-\d{2}-\d{2})(?:$|[T ])/.exec(value);
+    if (m) return m[1];
   }
 
-  // If it's an ISO timestamp or Date object, extract the date part
+  // A Date object: its local calendar day
   try {
     const dateObj = typeof value === "string" ? new Date(value) : value;
     return getLocalPostDateString(dateObj);

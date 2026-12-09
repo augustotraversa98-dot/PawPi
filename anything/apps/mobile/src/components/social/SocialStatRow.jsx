@@ -63,6 +63,8 @@ function StatPill({ value, label, color, onPress, testID }) {
       <TouchableOpacity
         testID={testID ?? `stat-${label}`}
         onPress={onPress}
+        accessibilityRole="button"
+        accessibilityLabel={`${value} ${label}`}
         activeOpacity={0.7}
         style={{ alignItems: "center", flex: 1 }}
       >

@@ -11,12 +11,14 @@ import KeyboardSafeSheet from "@/components/KeyboardSafeSheet";
 import { X, CheckCircle, Edit, Trash2, FileText, Star } from "lucide-react-native";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import WriteReviewModal from "@/components/Providers/WriteReviewModal";
+import { useMyVisitReview } from "@/hooks/useProviders";
 import { COLORS, TYPE, RADIUS, SPACING, MATERIALS } from "@/constants/theme";
 import { formatDisplayTime } from "@/utils/canonicalDateTime";
 import { combineDateAndTime } from "@/utils/calendarFormat";
 import { Card, PressableScale } from "@/components/ui";
 import { formatLocalDateTime } from "@/utils/localeDateTime";
 import { friendlyErrorMessage } from "@/utils/appAlert";
+import { deleteVetAppointmentFromCalendar } from "@/utils/calendarIntegration";
 
 export default function VetAppointmentDetailModal({
   visible,
@@ -30,13 +32,14 @@ export default function VetAppointmentDetailModal({
   const [showNotesInput, setShowNotesInput] = useState(false);
   const [showReview, setShowReview] = useState(false);
 
-  if (!appointment) return null;
-
   // A review can only be written after a COMPLETED appointment that was booked with a
   // provider (provider_id set). The backend re-checks (completed booking + one-per-booking),
   // so this is just the entry point — shown only when both conditions hold.
   const canReview =
-    appointment.status === "completed" && appointment.provider_id != null;
+    appointment?.status === "completed" && appointment?.provider_id != null;
+  // One review per visit: once written, the button opens it (stars + words) to update instead of writing another.
+  const myReview = useMyVisitReview(appointment?.provider_id, appointment?.id, { enabled: !!visible && canReview });
+  const reviewed = !!myReview.data?.id;
 
   // Mark as completed mutation
   const completeMutation = useMutation({
@@ -48,7 +51,7 @@ export default function VetAppointmentDetailModal({
           id: appointment.id,
           status: "completed",
           notes: visitNotes
-            ? `${appointment.notes || ""}\n\nVisit notes: ${visitNotes}`.trim()
+            ? `${appointment.notes || ""}\n\n${t("health.vetAppt.visitNotesLabel")}: ${visitNotes}`.trim()
             : appointment.notes,
         }),
       });
@@ -63,6 +66,8 @@ export default function VetAppointmentDetailModal({
       queryClient.invalidateQueries({
         queryKey: ["vet-appointment-reminders"],
       });
+      // Vet Record's Visits count/badge reads the summary.
+      queryClient.invalidateQueries({ queryKey: ["vet-record-summary"] });
       Alert.alert(
         `✅ ${t("health.vetAppt.completedTitle")}`,
         t("health.vetAppt.completedBody"),
@@ -98,6 +103,12 @@ export default function VetAppointmentDetailModal({
       queryClient.invalidateQueries({
         queryKey: ["vet-appointment-reminders"],
       });
+      queryClient.invalidateQueries({ queryKey: ["vet-record-summary"] });
+      // The appointment is gone, so its phone-calendar event must not stay behind (best effort:
+      // deleteVetAppointmentFromCalendar never throws and a denied permission just skips it).
+      if (appointment?.calendar_event_id) {
+        deleteVetAppointmentFromCalendar(appointment.calendar_event_id);
+      }
       Alert.alert(t("health.vetAppt.deletedTitle"), t("health.vetAppt.deletedBody"));
       onComplete?.();
       onClose();
@@ -144,20 +155,31 @@ export default function VetAppointmentDetailModal({
         day: "numeric",
       });
     } catch {
-      return `${appointment.appointment_date} at ${formatDisplayTime(appointment.appointment_time)}`;
+      return t("health.vetAppt.dateAt", {
+        date: appointment.appointment_date,
+        time: formatDisplayTime(appointment.appointment_time),
+      });
     }
   };
 
   const isPending = completeMutation.isPending || deleteMutation.isPending;
 
+  // After every hook: returning before useMutation broke the hook order when `appointment`
+  // went from null to set while mounted.
+  if (!appointment) return null;
+
   return (
     <KeyboardSafeSheet
       visible={visible}
       onRequestClose={onClose}
+      // R7-2-05: Android Back mid complete/delete is ignored like the disabled X, and typed visit
+      // notes ask before they are thrown away.
+      busy={isPending}
+      isDirty={() => showNotesInput && visitNotes.trim().length > 0}
       variant="screen"
       backgroundColor={COLORS.cream}
       contentContainerStyle={{ padding: 20, paddingBottom: 24 }}
-      header={(
+      header={({ requestClose }) => (
         <>
           {/* Header */}
           <View
@@ -182,7 +204,7 @@ export default function VetAppointmentDetailModal({
               </Text>
             </View>
             <PressableScale accessibilityLabel={t("common.close")} accessibilityRole="button" hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
-              onPress={onClose}
+              onPress={requestClose}
               disabled={isPending}
               style={{
                 width: 36,
@@ -212,6 +234,7 @@ export default function VetAppointmentDetailModal({
             {/* Write a review — shown ONLY after a completed provider appointment */}
             {canReview && !showNotesInput && (
               <PressableScale
+                accessibilityRole="button"
                 onPress={() => setShowReview(true)}
                 disabled={isPending}
                 style={{
@@ -226,8 +249,10 @@ export default function VetAppointmentDetailModal({
                 }}
               >
                 <Star size={18} color="#FFF" fill="#FFF" />
-                <Text style={[TYPE.headline, { fontWeight: "700", color: "#FFF" }]}>
-                  {t("health.vetAppt.writeReview")}
+                <Text testID="visit-review-button" style={[TYPE.headline, { fontWeight: "700", color: "#FFF" }]}>
+                  {reviewed
+                    ? t("health.vetAppt.seeYourReview", { count: Number(myReview.data.rating) || 0 })
+                    : t("health.vetAppt.writeReview")}
                 </Text>
               </PressableScale>
             )}
@@ -237,6 +262,7 @@ export default function VetAppointmentDetailModal({
                 so the owner can only self-complete personal vet appointments (flow audit F3-04). */}
             {appointment.status !== "completed" && appointment.provider_id == null && (
               <PressableScale
+                accessibilityRole="button"
                 onPress={handleMarkCompleted}
                 disabled={isPending}
                 style={{
@@ -268,6 +294,8 @@ export default function VetAppointmentDetailModal({
             {/* Delete */}
             {!showNotesInput && (
               <PressableScale
+                accessibilityRole="button"
+                testID="vet-appt-delete"
                 onPress={handleDelete}
                 disabled={isPending}
                 style={{
@@ -298,6 +326,7 @@ export default function VetAppointmentDetailModal({
             {/* Cancel (when showing notes input) */}
             {showNotesInput && (
               <PressableScale
+                accessibilityRole="button"
                 onPress={() => {
                   setShowNotesInput(false);
                   setVisitNotes("");
@@ -329,6 +358,7 @@ export default function VetAppointmentDetailModal({
             providerId={appointment.provider_id}
             providerName={appointment.title}
             petId={appointment.pet_id}
+            appointmentId={appointment.id}
           />
         </>
       )}
@@ -403,6 +433,7 @@ export default function VetAppointmentDetailModal({
             <FileText size={18} color={COLORS.sage} />
             <Text
               style={{
+                flexShrink: 1,
                 fontSize: 15,
                 fontWeight: "700",
                 color: COLORS.warmBrown,
@@ -413,6 +444,7 @@ export default function VetAppointmentDetailModal({
             </Text>
           </View>
           <TextInput
+            accessibilityLabel={t("health.vetAppt.addNotes")}
             value={visitNotes}
             onChangeText={setVisitNotes}
             placeholder={t("health.vetAppt.notesPlaceholder")}

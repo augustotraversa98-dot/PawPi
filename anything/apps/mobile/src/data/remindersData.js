@@ -3,7 +3,7 @@ import { COLORS } from "@/constants/theme";
 import { gt, actionLabel } from "@/utils/generatedCopy";
 
 // ─────────────────────────────────────────────
-// REMINDERS DATA MODEL & MOCK DATA
+// REMINDERS DATA MODEL
 // ─────────────────────────────────────────────
 
 // Reminder Status
@@ -130,6 +130,9 @@ export function groupRemindersByTime(reminders) {
   const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
   const tomorrow = new Date(today);
   tomorrow.setDate(tomorrow.getDate() + 1);
+  // Calendar-day boundaries (setDate), not + 24 h: a 25-hour DST day would put tomorrow's 23:30 in "this week".
+  const dayAfterTomorrow = new Date(today);
+  dayAfterTomorrow.setDate(dayAfterTomorrow.getDate() + 2);
   const weekEnd = new Date(today);
   weekEnd.setDate(weekEnd.getDate() + 7);
 
@@ -160,9 +163,7 @@ export function groupRemindersByTime(reminders) {
       groups.now.push(reminder);
     } else if (triggerTime < tomorrow) {
       groups.today.push(reminder);
-    } else if (
-      triggerTime < new Date(tomorrow.getTime() + 24 * 60 * 60 * 1000)
-    ) {
+    } else if (triggerTime < dayAfterTomorrow) {
       groups.tomorrow.push(reminder);
     } else if (triggerTime < weekEnd) {
       groups.thisWeek.push(reminder);
@@ -173,281 +174,6 @@ export function groupRemindersByTime(reminders) {
 
   return groups;
 }
-
-// Mock Reminders Data
-const now = new Date();
-
-export const mockReminders = [
-  // Today - Dinner (time-sensitive, due soon)
-  {
-    id: "rem1",
-    petId: "sample-pet",
-    type: REMINDER_TYPES.FEEDING,
-    title: "Dinner time",
-    description: "Your pet's dinner is due at 7:00 PM",
-    date: now.toISOString().split("T")[0],
-    time: "19:00",
-    nextTriggerAt: new Date(
-      now.getFullYear(),
-      now.getMonth(),
-      now.getDate(),
-      19,
-      0,
-    ).toISOString(),
-    repeatRule: REPEAT_RULES.DAILY,
-    status: REMINDER_STATUS.UPCOMING,
-    priority: PRIORITY_LEVELS.TIME_SENSITIVE,
-    timeSensitive: true,
-    notificationEnabled: true,
-    scheduledNotificationId: "notif_rem1",
-    relatedTracker: "food_water",
-    relatedBodyArea: null,
-    notes: "Regular feeding schedule",
-    createdAt: new Date(now - 7 * 24 * 60 * 60 * 1000).toISOString(),
-    updatedAt: now.toISOString(),
-    completedAt: null,
-    snoozedUntil: null,
-  },
-
-  // Today - Evening walk (time-sensitive, due soon)
-  {
-    id: "rem2",
-    petId: "sample-pet",
-    type: REMINDER_TYPES.WALK,
-    title: "Evening walk",
-    description: "Walk reminder at 6:30 PM",
-    date: now.toISOString().split("T")[0],
-    time: "18:30",
-    nextTriggerAt: new Date(
-      now.getFullYear(),
-      now.getMonth(),
-      now.getDate(),
-      18,
-      30,
-    ).toISOString(),
-    repeatRule: REPEAT_RULES.DAILY,
-    status: REMINDER_STATUS.UPCOMING,
-    priority: PRIORITY_LEVELS.TIME_SENSITIVE,
-    timeSensitive: true,
-    notificationEnabled: true,
-    scheduledNotificationId: "notif_rem2",
-    relatedTracker: "walk_activity",
-    relatedBodyArea: null,
-    notes: "Daily evening exercise",
-    createdAt: new Date(now - 7 * 24 * 60 * 60 * 1000).toISOString(),
-    updatedAt: now.toISOString(),
-    completedAt: null,
-    snoozedUntil: null,
-  },
-
-  // Today - Medication (time-sensitive, due soon)
-  {
-    id: "rem3",
-    petId: "sample-pet",
-    type: REMINDER_TYPES.MEDICATION,
-    title: "Medication",
-    description: "Give your pet her medication",
-    date: now.toISOString().split("T")[0],
-    time: "20:00",
-    nextTriggerAt: new Date(
-      now.getFullYear(),
-      now.getMonth(),
-      now.getDate(),
-      20,
-      0,
-    ).toISOString(),
-    repeatRule: REPEAT_RULES.DAILY,
-    status: REMINDER_STATUS.UPCOMING,
-    priority: PRIORITY_LEVELS.TIME_SENSITIVE,
-    timeSensitive: true,
-    notificationEnabled: true,
-    scheduledNotificationId: "notif_rem3",
-    relatedTracker: "medication",
-    relatedBodyArea: null,
-    notes: "Arthritis medication with food",
-    createdAt: new Date(now - 14 * 24 * 60 * 60 * 1000).toISOString(),
-    updatedAt: now.toISOString(),
-    completedAt: null,
-    snoozedUntil: null,
-  },
-
-  // Today - Paws photo check (important)
-  {
-    id: "rem4",
-    petId: "sample-pet",
-    type: REMINDER_TYPES.PHOTO_CHECK,
-    title: "Weekly paws photo",
-    description:
-      "Upload your pet's paws photo to compare visible changes over time",
-    date: now.toISOString().split("T")[0],
-    time: null,
-    nextTriggerAt: new Date(
-      now.getFullYear(),
-      now.getMonth(),
-      now.getDate(),
-      23,
-      59,
-    ).toISOString(),
-    repeatRule: REPEAT_RULES.WEEKLY,
-    status: REMINDER_STATUS.UPCOMING,
-    priority: PRIORITY_LEVELS.IMPORTANT,
-    timeSensitive: false,
-    notificationEnabled: true,
-    scheduledNotificationId: "notif_rem4",
-    relatedTracker: "photo_check",
-    relatedBodyArea: PHOTO_CHECK_AREAS.PAWS,
-    notes: "Track paw pad health",
-    createdAt: new Date(now - 30 * 24 * 60 * 60 * 1000).toISOString(),
-    updatedAt: now.toISOString(),
-    completedAt: null,
-    snoozedUntil: null,
-  },
-
-  // Tomorrow - Flea prevention
-  {
-    id: "rem5",
-    petId: "sample-pet",
-    type: REMINDER_TYPES.PREVENTIVE,
-    title: "Flea prevention",
-    description: "Apply monthly flea and tick treatment",
-    date: new Date(now.getTime() + 24 * 60 * 60 * 1000)
-      .toISOString()
-      .split("T")[0],
-    time: "10:00",
-    nextTriggerAt: new Date(
-      now.getTime() + 24 * 60 * 60 * 1000 + 10 * 60 * 60 * 1000,
-    ).toISOString(),
-    repeatRule: REPEAT_RULES.MONTHLY,
-    status: REMINDER_STATUS.UPCOMING,
-    priority: PRIORITY_LEVELS.IMPORTANT,
-    timeSensitive: false,
-    notificationEnabled: true,
-    scheduledNotificationId: "notif_rem5",
-    relatedTracker: "medication",
-    relatedBodyArea: null,
-    notes: "Monthly preventive care",
-    createdAt: new Date(now - 30 * 24 * 60 * 60 * 1000).toISOString(),
-    updatedAt: now.toISOString(),
-    completedAt: null,
-    snoozedUntil: null,
-  },
-
-  // This week - General check (Sunday)
-  {
-    id: "rem6",
-    petId: "sample-pet",
-    type: REMINDER_TYPES.GENERAL_CHECK,
-    title: "General check",
-    description: "Weekly health check for your pet",
-    date: new Date(now.getTime() + 4 * 24 * 60 * 60 * 1000)
-      .toISOString()
-      .split("T")[0],
-    time: null,
-    nextTriggerAt: new Date(
-      now.getTime() + 4 * 24 * 60 * 60 * 1000 + 20 * 60 * 60 * 1000,
-    ).toISOString(),
-    repeatRule: REPEAT_RULES.WEEKLY,
-    status: REMINDER_STATUS.UPCOMING,
-    priority: PRIORITY_LEVELS.NORMAL,
-    timeSensitive: false,
-    notificationEnabled: true,
-    scheduledNotificationId: "notif_rem6",
-    relatedTracker: "general_check",
-    relatedBodyArea: null,
-    notes: "Check ears, eyes, coat, energy",
-    createdAt: new Date(now - 60 * 24 * 60 * 60 * 1000).toISOString(),
-    updatedAt: now.toISOString(),
-    completedAt: null,
-    snoozedUntil: null,
-  },
-
-  // This week - Weight check (Saturday)
-  {
-    id: "rem7",
-    petId: "sample-pet",
-    type: REMINDER_TYPES.WEIGHT_CHECK,
-    title: "Weight check",
-    description: "Weekly weight tracking",
-    date: new Date(now.getTime() + 3 * 24 * 60 * 60 * 1000)
-      .toISOString()
-      .split("T")[0],
-    time: "09:00",
-    nextTriggerAt: new Date(
-      now.getTime() + 3 * 24 * 60 * 60 * 1000 + 9 * 60 * 60 * 1000,
-    ).toISOString(),
-    repeatRule: REPEAT_RULES.WEEKLY,
-    status: REMINDER_STATUS.UPCOMING,
-    priority: PRIORITY_LEVELS.NORMAL,
-    timeSensitive: false,
-    notificationEnabled: true,
-    scheduledNotificationId: "notif_rem7",
-    relatedTracker: "weight",
-    relatedBodyArea: null,
-    notes: "Monitor weight trends",
-    createdAt: new Date(now - 90 * 24 * 60 * 60 * 1000).toISOString(),
-    updatedAt: now.toISOString(),
-    completedAt: null,
-    snoozedUntil: null,
-  },
-
-  // Later - Vet appointment
-  {
-    id: "rem8",
-    petId: "sample-pet",
-    type: REMINDER_TYPES.VET_APPOINTMENT,
-    title: "Annual vet checkup",
-    description: "Dr. Smith at Happy Paws Veterinary",
-    date: new Date(now.getTime() + 14 * 24 * 60 * 60 * 1000)
-      .toISOString()
-      .split("T")[0],
-    time: "14:30",
-    nextTriggerAt: new Date(
-      now.getTime() + 14 * 24 * 60 * 60 * 1000 + 14.5 * 60 * 60 * 1000,
-    ).toISOString(),
-    repeatRule: REPEAT_RULES.ONCE,
-    status: REMINDER_STATUS.UPCOMING,
-    priority: PRIORITY_LEVELS.IMPORTANT,
-    timeSensitive: false,
-    notificationEnabled: true,
-    scheduledNotificationId: "notif_rem8",
-    relatedTracker: "vet_record",
-    relatedBodyArea: null,
-    notes: "Bring vaccine records",
-    createdAt: new Date(now - 20 * 24 * 60 * 60 * 1000).toISOString(),
-    updatedAt: now.toISOString(),
-    completedAt: null,
-    snoozedUntil: null,
-  },
-
-  // Later - Eyes photo check
-  {
-    id: "rem9",
-    petId: "sample-pet",
-    type: REMINDER_TYPES.PHOTO_CHECK,
-    title: "Eyes photo check",
-    description: "Upload your pet's eyes photo",
-    date: new Date(now.getTime() + 5 * 24 * 60 * 60 * 1000)
-      .toISOString()
-      .split("T")[0],
-    time: null,
-    nextTriggerAt: new Date(
-      now.getTime() + 5 * 24 * 60 * 60 * 1000 + 20 * 60 * 60 * 1000,
-    ).toISOString(),
-    repeatRule: REPEAT_RULES.WEEKLY,
-    status: REMINDER_STATUS.UPCOMING,
-    priority: PRIORITY_LEVELS.NORMAL,
-    timeSensitive: false,
-    notificationEnabled: true,
-    scheduledNotificationId: "notif_rem9",
-    relatedTracker: "photo_check",
-    relatedBodyArea: PHOTO_CHECK_AREAS.EYES,
-    notes: "Watch for discharge or redness",
-    createdAt: new Date(now - 30 * 24 * 60 * 60 * 1000).toISOString(),
-    updatedAt: now.toISOString(),
-    completedAt: null,
-    snoozedUntil: null,
-  },
-];
 
 // Snooze options
 // `label` is a getter so it resolves in the CURRENT language each time the picker renders (this is a
@@ -489,6 +215,34 @@ export const SNOOZE_OPTIONS = [
     unit: "special",
   },
 ];
+
+// When a snooze option ends, from `now`. "Tonight" is 20:00 today; "Tomorrow" is 09:00 the next day.
+export const TONIGHT_HOUR = 20;
+export const TOMORROW_HOUR = 9;
+export function snoozeUntilFor(option, now = new Date()) {
+  const value = option?.value ?? option;
+  if (value === "tonight") {
+    const until = new Date(now);
+    until.setHours(TONIGHT_HOUR, 0, 0, 0);
+    // Only offered before 19:00 (snoozeOptionsAt); a stale tap later than 20:00 must not jump to TOMORROW night.
+    return until > now ? until : new Date(now.getTime() + 60 * 60 * 1000);
+  }
+  if (value === "tomorrow") {
+    const until = new Date(now);
+    until.setDate(until.getDate() + 1);
+    until.setHours(TOMORROW_HOUR, 0, 0, 0);
+    return until;
+  }
+  const minutes = Number(value);
+  return new Date(now.getTime() + (Number.isFinite(minutes) && minutes > 0 ? minutes : 10) * 60 * 1000);
+}
+
+// The snooze choices that make sense right now. "Tonight" is left out from 19:00: 20:00 is then less than the
+// "1 hour" choice away (and after 20:00 it used to snooze to TOMORROW night, later than "Tomorrow" itself).
+export function snoozeOptionsAt(now = new Date()) {
+  const hourFromNow = new Date(now.getTime() + 60 * 60 * 1000);
+  return SNOOZE_OPTIONS.filter((option) => option.value !== "tonight" || snoozeUntilFor(option, now) > hourFromNow);
+}
 
 // Reminder type labels and icons. `label`/`actionLabel` are getters: this is a module-level constant
 // (no hooks), and a getter resolves the wording in the CURRENT language at each read.

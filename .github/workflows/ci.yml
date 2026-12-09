@@ -13,6 +13,11 @@ on:
   pull_request:
   push:
     branches: [main]
+  # Nightly full run of all three jobs on main (scripts/ci/changed-areas.mjs runs everything for any event that is not a pull request or a
+  # push), so a mobile-only day still proves the web database suite at least once a day. Also startable by hand from the Actions tab.
+  schedule:
+    - cron: '17 6 * * *'
+  workflow_dispatch:
 
 # The path filter lists the PR's files through the REST API (private repos need pull-requests: read for that).
 permissions:
@@ -103,6 +108,8 @@ jobs:
   web:
     name: web (vitest)
     runs-on: ubuntu-latest
+    # The suite takes ~4-7 min; a hung run fails here instead of burning an hour.
+    timeout-minutes: 20
     defaults:
       run:
         working-directory: anything/apps/web
@@ -123,6 +130,16 @@ jobs:
 
       - uses: oven-sh/setup-bun@v2
         if: steps.areas.outputs.run == 'true'
+
+      # bun's global package cache, keyed by the lockfile (a stale key falls back to the newest cache and bun fills the gap).
+      - name: Cache bun packages
+        if: steps.areas.outputs.run == 'true'
+        uses: actions/cache@v4
+        with:
+          path: ~/.bun/install/cache
+          key: bun-${{ runner.os }}-${{ hashFiles('anything/apps/web/bun.lock') }}
+          restore-keys: |
+            bun-${{ runner.os }}-
 
       # Install with bun (only bun.lock is present); --frozen-lockfile is the
       # CI equivalent of `npm ci` — fails if the lockfile is out of date.
@@ -149,6 +166,8 @@ jobs:
   web-integration:
     name: web (integration / real Postgres)
     runs-on: ubuntu-latest
+    # The 4 shards below take ~14 min together. A run past 25 min is a hang or a dying runner: fail it rather than wait ~1 h.
+    timeout-minutes: 25
     defaults:
       run:
         working-directory: anything/apps/web
@@ -170,6 +189,16 @@ jobs:
       - uses: oven-sh/setup-bun@v2
         if: steps.areas.outputs.run == 'true'
 
+      # bun's global package cache, keyed by the lockfile (a stale key falls back to the newest cache and bun fills the gap).
+      - name: Cache bun packages
+        if: steps.areas.outputs.run == 'true'
+        uses: actions/cache@v4
+        with:
+          path: ~/.bun/install/cache
+          key: bun-${{ runner.os }}-${{ hashFiles('anything/apps/web/bun.lock') }}
+          restore-keys: |
+            bun-${{ runner.os }}-
+
       # --frozen-lockfile = `npm ci` equivalent. trustedDependencies in
       # package.json lets the @embedded-postgres/* binary postinstall run so the
       # Postgres binary is hydrated for the linux-x64 runner.
@@ -177,14 +206,29 @@ jobs:
         if: steps.areas.outputs.run == 'true'
         run: bun install --frozen-lockfile
 
-      # NODE_OPTIONS raises the heap of the Vitest MAIN process (it holds the transforms and results of every file and
-      # hit Node's ~2 GB default near the end of the run). The test fork sets its own ceiling in
-      # vitest.integration.config.ts, which takes precedence there.
-      - name: Run integration tests
+      # SHARDED, one shard after another (each with its own fresh embedded Postgres, which boots in ~1 s). As one ~14 min
+      # process the suite's heap only grew (every file imports the whole route graph): main process up to 4 GB + test fork
+      # up to 6 GB + Postgres on /dev/shm (tmpfs = RAM) on a 7 GB private-repo runner. From 2026-12-04 the runner was shut
+      # down mid-run ("The runner has received a shutdown signal" / "lost communication") 4+ times at 12-17 min with every
+      # finished test green. Four shards cap each process at about a quarter of the files, so the heaps stay small and the
+      # memory is returned between shards. Every shard runs even if an earlier one failed; the step fails if any failed.
+      # NODE_OPTIONS caps the Vitest MAIN process; PAWPI_INTEGRATION_FORK_HEAP_MB caps the test fork
+      # (vitest.integration.config.ts, default 6144 for local runs of the whole suite in one process).
+      - name: Run integration tests (4 shards, sequential)
         if: steps.areas.outputs.run == 'true'
         env:
-          NODE_OPTIONS: --max-old-space-size=4096
-        run: npm run test:integration
+          NODE_OPTIONS: --max-old-space-size=2048
+          PAWPI_INTEGRATION_FORK_HEAP_MB: '3072'
+          SHARDS: '4'
+        run: |
+          failed=""
+          for i in $(seq 1 "$SHARDS"); do
+            echo "::group::integration shard $i/$SHARDS"
+            if ! npm run test:integration -- --shard="$i/$SHARDS"; then failed="$failed $i"; fi
+            echo "::endgroup::"
+            free -m | sed -n 2p
+          done
+          if [ -n "$failed" ]; then echo "::error::integration shard(s) failed:$failed"; exit 1; fi
 
       - name: Skipped (no web or migration changes in this pull request)
         if: steps.areas.outputs.run != 'true'

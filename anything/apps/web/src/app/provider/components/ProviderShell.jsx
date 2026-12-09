@@ -1,4 +1,4 @@
-import { useEffect, useMemo } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { useNavigate, Link } from "react-router";
 import {
@@ -24,8 +24,13 @@ import {
   Pill,
   Shield,
   ShieldAlert,
+  Globe,
+  Menu,
+  X,
+  LogOut,
 } from "lucide-react";
 import useUser from "@/utils/useUser";
+import useAuth from "@/utils/useAuth";
 import { getProviderQueryClient } from "../lib/queryClient";
 import { COLORS } from "../lib/colors";
 import {
@@ -95,6 +100,13 @@ const NAV_ITEMS = [
     Icon: Store,
     enabled: true,
     href: "/provider/storefront",
+    group: "store",
+  },
+  {
+    key: "site",
+    Icon: Globe,
+    enabled: true,
+    href: "/provider/site",
     group: "store",
   },
   {
@@ -402,7 +414,15 @@ function AdminModerationBanner() {
   );
 }
 
-function Sidebar({ active, providers, activeProviderId, onSelect, capabilities }) {
+function Sidebar({
+  active,
+  providers,
+  activeProviderId,
+  onSelect,
+  capabilities,
+  className = "flex",
+  onNavigate,
+}) {
   const { t } = useProviderCopy(shellCopy);
   // The left nav lists ONLY the sections this business offers: a capability-gated
   // section shows when its offering is selected on the Business Profile, structural
@@ -416,8 +436,22 @@ function Sidebar({ active, providers, activeProviderId, onSelect, capabilities }
   );
 
   return (
-    <aside className="flex w-64 flex-shrink-0 flex-col border-r border-[#FFD9B3] bg-white">
-      <div className="flex items-center gap-2 px-5 py-5">
+    <aside
+      className={`${className} w-64 flex-shrink-0 flex-col border-r border-[#FFD9B3] bg-white`}
+      onClick={(e) => {
+        // A tap on any link in the phone drawer closes it (same-page links do not remount the shell).
+        if (onNavigate && e.target.closest("a")) onNavigate();
+      }}
+    >
+      {/* The brand also leads back to the public site (people click logos), but it carries no label, so it is a
+          mouse-only duplicate: the labelled "PawPi website" link below is the one that is seen and read. */}
+      <Link
+        to="/"
+        aria-hidden="true"
+        tabIndex={-1}
+        title={t.publicSite}
+        className="flex items-center gap-2 px-5 pb-2 pt-5 hover:bg-[#FFFBF6]"
+      >
         <div
           className="flex h-9 w-9 items-center justify-center rounded-xl"
           style={{ backgroundColor: COLORS.peach }}
@@ -425,6 +459,17 @@ function Sidebar({ active, providers, activeProviderId, onSelect, capabilities }
           <PawPrint className="h-5 w-5" style={{ color: COLORS.terracotta }} />
         </div>
         <span className="text-lg font-bold text-[#3B241B]">{t.brand}</span>
+      </Link>
+
+      {/* A signed-in business must always be able to reach the public site, with a link it can see. */}
+      <div className="px-5 pb-3">
+        <Link
+          to="/"
+          className="inline-flex items-center gap-1.5 text-sm font-semibold text-[#7A6254] underline underline-offset-2 hover:text-[#3B241B]"
+        >
+          <Globe className="h-4 w-4" aria-hidden="true" />
+          {t.publicSite}
+        </Link>
       </div>
 
       <div className="px-5 pb-4">
@@ -460,7 +505,28 @@ function Sidebar({ active, providers, activeProviderId, onSelect, capabilities }
 
       {/* Admin-only moderation entry point (hidden for everyone else). */}
       <AdminModerationNav />
+
+      <div className="border-t border-[#FFF1E2] px-3 py-3">
+        <SignOutButton className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-semibold text-[#7A6254] hover:bg-[#FFF7EF] hover:text-[#3B241B]" />
+      </div>
     </aside>
+  );
+}
+
+// Signs out in one tap and returns to the public home page. The panel had no way out at all (only typing
+// /account/logout), so a business on a shared computer stayed signed in.
+function SignOutButton({ className }) {
+  const { t } = useProviderCopy(shellCopy);
+  const { signOut } = useAuth();
+  return (
+    <button
+      type="button"
+      onClick={() => signOut({ callbackUrl: "/", redirect: true })}
+      className={className}
+    >
+      <LogOut className="h-4 w-4" aria-hidden="true" />
+      {t.signOut}
+    </button>
   );
 }
 
@@ -476,8 +542,14 @@ function NoProviderState() {
 
   return (
     <div className="min-h-screen w-full" style={{ backgroundColor: COLORS.cream }}>
-      <div className="flex justify-end px-6 pt-4">
-        <PanelLanguageSwitch />
+      <div className="flex items-center justify-between px-6 pt-4">
+        <Link to="/" className="text-sm font-semibold text-[#7A6254] underline underline-offset-2">
+          {t.publicSite}
+        </Link>
+        <div className="flex items-center gap-2">
+          <PanelLanguageSwitch />
+          <SignOutButton className="flex items-center gap-2 rounded-xl px-3 py-2 text-sm font-semibold text-[#7A6254] hover:bg-white" />
+        </div>
       </div>
       {/* Admin? Offer the console prominently — never force an admin through business setup. */}
       <AdminModerationBanner />
@@ -512,6 +584,68 @@ function NoProviderState() {
       )}
       <CreateProviderForm />
     </div>
+  );
+}
+
+// Phone only (below md): a slim bar with the brand, the current section and a menu button that opens the sidebar as
+// a drawer over the page. The drawer is only mounted while open, so the desktop sidebar stays the one in the DOM.
+function PhoneTopBar({ active, sidebarProps }) {
+  const { t } = useProviderCopy(shellCopy);
+  const [open, setOpen] = useState(false);
+
+  useEffect(() => {
+    if (!open) return undefined;
+    const onKey = (e) => {
+      if (e.key === "Escape") setOpen(false);
+    };
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    window.addEventListener("keydown", onKey);
+    return () => {
+      document.body.style.overflow = prevOverflow;
+      window.removeEventListener("keydown", onKey);
+    };
+  }, [open]);
+
+  return (
+    <>
+      <div className="sticky top-0 z-30 flex items-center gap-3 border-b border-[#FFD9B3] bg-white px-3 py-2 md:hidden">
+        <button
+          type="button"
+          onClick={() => setOpen(true)}
+          aria-label={t.openMenu}
+          aria-expanded={open}
+          className="flex h-11 w-11 items-center justify-center rounded-xl text-[#3B241B] hover:bg-[#FFF7EF]"
+        >
+          <Menu className="h-6 w-6" aria-hidden="true" />
+        </button>
+        <span className="truncate text-base font-bold text-[#3B241B]">
+          {t.nav[active] || t.brand}
+        </span>
+      </div>
+      {open && (
+        <div className="fixed inset-0 z-50 flex md:hidden" role="dialog" aria-modal="true" aria-label={t.brand}>
+          <div className="relative flex h-full max-w-[85vw] overflow-y-auto bg-white shadow-xl">
+            <Sidebar {...sidebarProps} className="flex min-h-full" onNavigate={() => setOpen(false)} />
+            <button
+              type="button"
+              onClick={() => setOpen(false)}
+              aria-label={t.closeMenu}
+              className="absolute right-2 top-3 flex h-11 w-11 items-center justify-center rounded-xl text-[#3B241B] hover:bg-[#FFF7EF]"
+            >
+              <X className="h-6 w-6" aria-hidden="true" />
+            </button>
+          </div>
+          <button
+            type="button"
+            aria-label={t.closeMenu}
+            tabIndex={-1}
+            onClick={() => setOpen(false)}
+            className="flex-1 bg-black/40"
+          />
+        </div>
+      )}
+    </>
   );
 }
 
@@ -579,19 +713,24 @@ function ProviderShellInner({ active, children }) {
   const activeProvider = providers.find((p) => p.id === activeProviderId);
   const capabilities = activeProvider?.capabilities ?? [];
 
+  const sidebarProps = {
+    active,
+    providers,
+    activeProviderId,
+    onSelect: setSelectedProviderId,
+    capabilities,
+  };
+
   return (
     <div
-      className="flex min-h-screen w-full"
+      className="flex min-h-screen w-full flex-col md:flex-row"
       style={{ backgroundColor: COLORS.cream }}
     >
-      <Sidebar
-        active={active}
-        providers={providers}
-        activeProviderId={activeProviderId}
-        onSelect={setSelectedProviderId}
-        capabilities={capabilities}
-      />
-      <main className="flex-1 overflow-x-auto">{content}</main>
+      {/* Desktop / tablet: the sidebar sits beside the page. On a phone it would take two thirds of the screen and
+          squeeze every page into a sliver, so below md it is hidden behind the menu button of PhoneTopBar. */}
+      <Sidebar {...sidebarProps} className="hidden md:flex" />
+      <PhoneTopBar active={active} sidebarProps={sidebarProps} />
+      <main className="min-w-0 flex-1 overflow-x-auto">{content}</main>
     </div>
   );
 }

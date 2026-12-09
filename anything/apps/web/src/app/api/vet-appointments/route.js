@@ -60,6 +60,7 @@ async function GET(request) {
         staff_user_id,
         booking_status,
         source,
+        capability,
         created_at,
         updated_at
       FROM vet_appointments
@@ -179,10 +180,10 @@ async function POST(request) {
         ${calendarEventId || null},
         ${status || "scheduled"}
       )
-      RETURNING *
+      RETURNING *, (SELECT species FROM pets WHERE pets.id = pet_id) AS pet_species
     `;
 
-    recordBusinessEvent("booking_created");
+    recordBusinessEvent("booking_created", "ok", "none", result[0]?.pet_species);
     return Response.json({ appointment: result[0] }, { status: 201 });
   } catch (error) {
     console.error("[POST /api/vet-appointments] Error:", error);

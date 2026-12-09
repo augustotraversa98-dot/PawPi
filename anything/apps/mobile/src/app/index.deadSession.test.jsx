@@ -37,6 +37,7 @@ import * as SecureStore from "expo-secure-store";
 import { useAuthStore, authKey, secureStoreOptions } from "@/utils/auth/store";
 import { markBearerSent } from "@/utils/auth/sessionHealth";
 import EntryPoint from "./index";
+import { markNavigationReady } from "@/utils/notificationDeepLink";
 
 const GOOD = "eyJhbGciOiJkaXIifQ..abc-_1.def.ghi";
 
@@ -59,6 +60,8 @@ test("startup 401 deletes the Keychain token and lands on Welcome (not the netwo
 
   await findByText("redirect:/welcome");
   expect(queryByText("Try again")).toBeNull();
+  // R4-2: the parked notification tap is told where the person went, so it is not opened on top of Welcome.
+  await waitFor(() => expect(markNavigationReady).toHaveBeenCalledWith("/welcome"));
   await waitFor(() =>
     expect(SecureStore.deleteItemAsync).toHaveBeenCalledWith(authKey, secureStoreOptions),
   );

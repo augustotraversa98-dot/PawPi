@@ -24,21 +24,28 @@ export default function InviteCodePanel({ petId, petName, role }) {
   const makeCode = () => {
     if (create.isPending) return;
     create.mutate(role, {
-      onSuccess: (data) => setFresh({ code: data.code, petId }),
+      // Open the share sheet straight away (a new code is always made to send); the code also stays on
+      // screen, with its Share button, to read out or send again.
+      onSuccess: (data) => {
+        setFresh({ code: data.code, petId });
+        shareCode(data.code);
+      },
       onError: fail,
     });
   };
-  const share = async () => {
+  const shareCode = async (code) => {
     try {
       await Share.share({
         message: t("inviteCode.shareMessage", {
           name: petName,
-          code: fresh.code,
-          link: `pawpi://pet-sharing?code=${fresh.code}`,
+          code,
+          link: `pawpi://pet-sharing?code=${code}`,
         }),
       });
     } catch {
-      // the person closed the sheet, or sharing is unavailable: the code stays on screen
+      // Closing the sheet resolves (it never lands here); a sheet that could not open says so. The code stays on
+      // screen to read out (R6-3-02).
+      Alert.alert(t("common.shareFailed"));
     }
   };
 
@@ -53,7 +60,7 @@ export default function InviteCodePanel({ petId, petName, role }) {
             {fresh.code}
           </Text>
           <Text style={styles.hint}>{t("inviteCode.shownOnce")}</Text>
-          <TouchableOpacity testID="invite-code-share" accessibilityRole="button" onPress={share} style={styles.primary}>
+          <TouchableOpacity testID="invite-code-share" accessibilityRole="button" onPress={() => shareCode(fresh.code)} style={styles.primary}>
             <Text style={styles.primaryText}>{t("inviteCode.share")}</Text>
           </TouchableOpacity>
         </View>

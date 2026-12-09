@@ -9,10 +9,10 @@ import {
   ScrollView,
   Modal,
   TextInput,
-  Switch,
   Alert,
   Pressable,
 } from "react-native";
+import { Switch } from "@/components/ui/Switch";
 import { X, Plus, Trash2, ChevronDown, ChevronUp } from "lucide-react-native";
 import {
   ROUTINE_TYPES,
@@ -25,6 +25,7 @@ import ScheduleBlock, { scheduleFromItem } from "./ScheduleBlock";
 import useRoutinesStore from "@/store/routinesStore";
 import { useTranslation } from "react-i18next";
 import KeyboardSafeSheet from "@/components/KeyboardSafeSheet";
+import useFormBaseline from "@/hooks/useFormBaseline";
 import { defaultWeightUnit } from "@/utils/weightUnit";
 
 const C = {
@@ -104,6 +105,8 @@ export default function WellnessCheckRoutineModal({
   onClose,
   onSave,
   editingRoutine,
+  // Persists removing one check of a SAVED routine right away (RoutinesTab.handleDeleteItem).
+  onDeleteItem,
 }) {
   const { t } = useTranslation();
   const deleteRoutine = useRoutinesStore((s) => s.deleteRoutine);
@@ -224,6 +227,8 @@ export default function WellnessCheckRoutineModal({
       }
     }
   }, [visible, editingRoutine]);
+  // Android Back / X on an edited schedule asks before throwing it away (R2-F-11).
+  const isDirty = useFormBaseline(items, { visible, resetKeys: [editingRoutine] });
 
   const handleAddCheckType = (checkType) => {
     try {
@@ -319,159 +324,61 @@ export default function WellnessCheckRoutineModal({
     });
   };
 
-  const handleRemoveItem = (itemId) => {
-    // Check if this is the last item
-    if (items.length === 1) {
-      // Last item - delete full routine or just clear for new routine
-      if (editingRoutine?.id) {
-        // Existing routine - show delete routine confirmation
-        Alert.alert(
-          t("wellnessCheck.deleteLastTitle"),
-          t("wellnessCheck.deleteLastBody"),
-          [
-            {
-              text: t("common.cancel"),
-              style: "cancel",
-            },
-            {
-              text: t("wellnessCheck.deleteRoutine"),
-              style: "destructive",
-              onPress: async () => {
-                try {
-                  // (AUDIT A-24) Route the delete through the routines store, not
-                  // an inline fetch — the store also cancels this routine's future
-                  // reminders and clears its early-dismissal acks, so wellness
-                  // reminders actually stop firing (the inline DELETE left them
-                  // scheduled locally).
-                  await deleteRoutine(editingRoutine.id);
+  // Trash on one check. A SAVED routine persists it right away through the parent
+  // (RoutinesTab.handleDeleteItem → routinesStore.removeRoutineItem): the stored list loses exactly
+  // that check, future reminders are rebuilt, Today refreshes; the last check deletes the routine like
+  // "Delete Routine". Unsaved edits to the other checks stay in the form (night run 2026-12-02, PR 3).
+  // A new, never-saved routine just drops it locally.
+  const removeLocally = (itemId) => {
+    setItems((prev) => (Array.isArray(prev) ? prev : []).filter((item) => item.id !== itemId));
+    if (expandedItemId === itemId) setExpandedItemId(null);
+  };
 
-                  Alert.alert(t("routines.toast.deleted"));
-                  setItems([]);
-                  onClose();
-                } catch (error) {
-                  console.error(
-                    "[WellnessCheck] Error deleting routine:",
-                    error,
-                  );
-                  Alert.alert(
-                    t("common.error"),
-                    t("routines.errors.deleteFailed"),
-                  );
-                }
-              },
-            },
-          ],
-        );
-      } else {
-        // New unsaved routine - just clear items
-        setItems([]);
-        setExpandedItemId(null);
+  const persistRemoval = async (itemId) => {
+    const item = items.find((i) => i.id === itemId);
+    if (editingRoutine?.id && onDeleteItem) {
+      const result = await onDeleteItem({
+        routineId: editingRoutine.id,
+        type: ROUTINE_TYPES.WELLNESS_CHECK,
+        itemId,
+        checkType: item?.checkType,
+      });
+      if (!result?.ok || result.status === "deletedRoutine") return;
+    } else if (editingRoutine?.id) {
+      // No parent handler (legacy mount): fall back to deleting the routine only for the last check.
+      if (items.length === 1) {
+        try {
+          await deleteRoutine(editingRoutine.id);
+          Alert.alert(t("routines.toast.deleted"));
+          onClose();
+        } catch {
+          Alert.alert(t("common.couldNotSave"));
+        }
+        return;
       }
-    } else {
-      // Multiple items - show remove check confirmation
-      Alert.alert(
-        t("wellnessCheck.removeTitle"),
-        t("wellnessCheck.removeBody"),
-        [
-          {
-            text: t("common.cancel"),
-            style: "cancel",
-          },
-          {
-            text: t("wellnessCheck.removeCheck"),
-            style: "destructive",
-            onPress: async () => {
-              try {
-                // Remove item from local array
-                const updatedItems = items.filter((item) => item.id !== itemId);
-
-                // If editing existing routine, save to database immediately
-                if (editingRoutine?.id) {
-                  const wellnessCheckSchedule = updatedItems.map(
-                    toWellnessScheduleEntry,
-                  );
-
-                  const response = await fetch("/api/routines", {
-                    method: "PUT",
-                    headers: { "Content-Type": "application/json" },
-                    body: JSON.stringify({
-                      id: parseInt(editingRoutine.id),
-                      wellnessCheckSchedule,
-                    }),
-                  });
-
-                  if (!response.ok) {
-                    throw new Error("Failed to update routine");
-                  }
-
-                  // Update local state
-                  setItems(updatedItems);
-                  if (expandedItemId === itemId) {
-                    setExpandedItemId(null);
-                  }
-
-                  // Notify parent to update its state
-                  const updatedRoutine = {
-                    id: editingRoutine.id,
-                    type: ROUTINE_TYPES.WELLNESS_CHECK,
-                    petId: editingRoutine.petId,
-                    // Editing keeps the routine's current state: a PAUSED routine must not silently resume on save.
-      isActive: editingRoutine?.isActive ?? true,
-                    wellnessCheckSchedule: wellnessCheckSchedule,
-                    frequency:
-                      updatedItems.length > 0
-                        ? updatedItems[0].frequency
-                        : ROUTINE_FREQUENCY.WEEKLY,
-                    preferredDay:
-                      updatedItems.length > 0
-                        ? updatedItems[0].preferredDay
-                        : 6,
-                    times:
-                      updatedItems.length > 0
-                        ? [updatedItems[0].preferredTime]
-                        : [],
-                    days:
-                      updatedItems.length > 0
-                        ? [updatedItems[0].preferredDay]
-                        : [],
-                    notificationEnabled: updatedItems.some(
-                      (item) => item.reminderEnabled,
-                    ),
-                    timeSensitive: updatedItems.some(
-                      (item) => item.timeSensitive,
-                    ),
-                    notes: updatedItems
-                      .map((item) => item.notes)
-                      .filter(Boolean)
-                      .join("; "),
-                    title: "Wellness Check",
-                    description: `${updatedItems.length} check${updatedItems.length > 1 ? "s" : ""}`,
-                  };
-
-                  if (onSave) {
-                    onSave(updatedRoutine);
-                  }
-
-                  Alert.alert(t("wellnessCheck.checkRemoved"));
-                } else {
-                  // New unsaved routine - just update local state
-                  setItems(updatedItems);
-                  if (expandedItemId === itemId) {
-                    setExpandedItemId(null);
-                  }
-                }
-              } catch (error) {
-                console.error("[WellnessCheck] Error removing check:", error);
-                Alert.alert(
-                  t("common.error"),
-                  t("wellnessCheck.removeFailed"),
-                );
-              }
-            },
-          },
-        ],
-      );
     }
+    removeLocally(itemId);
+  };
+
+  const handleRemoveItem = (itemId) => {
+    const isLast = items.length === 1;
+    if (isLast && !editingRoutine?.id) {
+      // New unsaved routine — nothing stored yet, just clear it.
+      removeLocally(itemId);
+      return;
+    }
+    Alert.alert(
+      isLast ? t("wellnessCheck.deleteLastTitle") : t("wellnessCheck.removeTitle"),
+      isLast ? t("wellnessCheck.deleteLastBody") : t("wellnessCheck.removeBody"),
+      [
+        { text: t("common.cancel"), style: "cancel" },
+        {
+          text: isLast ? t("wellnessCheck.deleteRoutine") : t("wellnessCheck.removeCheck"),
+          style: "destructive",
+          onPress: () => persistRemoval(itemId),
+        },
+      ],
+    );
   };
 
   const handleSave = () => {
@@ -517,8 +424,9 @@ export default function WellnessCheckRoutineModal({
     };
 
     if (editingRoutine?.id) routine.id = editingRoutine.id;
+    // The routines screen closes this sheet once the routine is stored. A failed save leaves it open with
+    // everything as typed (closing first threw the person's input away behind the error message).
     onSave(routine);
-    onClose();
   };
 
   const getItemLabel = (item) => {
@@ -539,10 +447,17 @@ export default function WellnessCheckRoutineModal({
     <KeyboardSafeSheet
       visible={visible}
       onRequestClose={onClose}
+      // Android Back with the type picker open closes the picker, not the whole form (R7-2-03).
+      onBackPress={() => {
+        if (!showTypePicker) return false;
+        setShowTypePicker(false);
+        return true;
+      }}
+      isDirty={isDirty}
       variant="screen"
       backgroundColor={C.cream}
       contentContainerStyle={{ padding: 20, paddingBottom: 24 }}
-      header={(
+      header={({ requestClose }) => (
         <>
           {/* Header */}
           <View
@@ -574,7 +489,7 @@ export default function WellnessCheckRoutineModal({
               </Text>
             </View>
             <TouchableOpacity accessibilityLabel={t("common.close")} accessibilityRole="button" hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
-              onPress={onClose}
+              onPress={requestClose}
               style={{
                 width: 36,
                 height: 36,
@@ -601,6 +516,7 @@ export default function WellnessCheckRoutineModal({
             }}
           >
             <TouchableOpacity
+              accessibilityRole="button"
               onPress={handleSave}
               style={{
                 backgroundColor: "#F4A460",
@@ -671,6 +587,7 @@ export default function WellnessCheckRoutineModal({
                 >
                   {CHECK_TYPES.map((type) => (
                     <Pressable
+                      accessibilityRole="button"
                       key={type.id}
                       onPress={() => handleSelectCheckType(type.id)}
                       style={{
@@ -700,6 +617,7 @@ export default function WellnessCheckRoutineModal({
                   ))}
                 </ScrollView>
                 <Pressable
+                  accessibilityRole="button"
                   onPress={() => setShowTypePicker(false)}
                   style={{
                     marginTop: 8,
@@ -800,6 +718,7 @@ export default function WellnessCheckRoutineModal({
               >
                 {/* Item Header - Always Visible */}
                 <TouchableOpacity
+                  accessibilityRole="button"
                   onPress={() =>
                     setExpandedItemId(isExpanded ? null : item.id)
                   }
@@ -874,6 +793,7 @@ export default function WellnessCheckRoutineModal({
                           {t("routinesUi.wellnessCheck.checkName")}
                         </Text>
                         <TextInput
+                          accessibilityLabel={t("routinesUi.wellnessCheck.checkName")}
                           value={item.customName}
                           onChangeText={(text) =>
                             handleItemChange(item.id, "customName", text)
@@ -926,6 +846,8 @@ export default function WellnessCheckRoutineModal({
                         >
                           {["kg", "lbs"].map((unit) => (
                             <TouchableOpacity
+                              accessibilityRole="button"
+                              accessibilityState={{ selected: item.weightUnit === unit }}
                               key={unit}
                               onPress={() =>
                                 handleItemChange(
@@ -990,6 +912,7 @@ export default function WellnessCheckRoutineModal({
                       >
                         <Text
                           style={{
+                            flexShrink: 1,
                             fontSize: 14,
                             fontWeight: "600",
                             color: C.warmBrown,
@@ -998,6 +921,7 @@ export default function WellnessCheckRoutineModal({
                           {t("routinesUi.wellnessCheck.reminderEnabled")}
                         </Text>
                         <Switch
+                          accessibilityLabel={t("routinesUi.wellnessCheck.reminderEnabled")}
                           value={item.reminderEnabled}
                           onValueChange={(value) =>
                             handleItemChange(
@@ -1024,6 +948,7 @@ export default function WellnessCheckRoutineModal({
                       >
                         <Text
                           style={{
+                            flexShrink: 1,
                             fontSize: 14,
                             fontWeight: "600",
                             color: C.warmBrown,
@@ -1032,6 +957,7 @@ export default function WellnessCheckRoutineModal({
                           {t("routinesUi.wellnessCheck.timeSensitive")}
                         </Text>
                         <Switch
+                          accessibilityLabel={t("routinesUi.wellnessCheck.timeSensitive")}
                           value={item.timeSensitive}
                           onValueChange={(value) =>
                             handleItemChange(
@@ -1063,6 +989,7 @@ export default function WellnessCheckRoutineModal({
                       {t("routinesUi.wellnessCheck.notesOptional")}
                     </Text>
                     <TextInput
+                      accessibilityLabel={t("routinesUi.wellnessCheck.notesOptional")}
                       value={item.notes}
                       onChangeText={(text) =>
                         handleItemChange(item.id, "notes", text)
@@ -1091,6 +1018,7 @@ export default function WellnessCheckRoutineModal({
 
       {/* Add Check Item Button */}
       <TouchableOpacity
+        accessibilityRole="button"
         onPress={() => {
           console.log("[WellnessCheck] Add check item pressed");
           setShowTypePicker(true);

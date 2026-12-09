@@ -16,6 +16,7 @@ import {
   isNotificationPermissionGranted,
   getNotificationPermissionGranted,
   getScheduledNotifications,
+  REMINDER_INTERRUPTION_LEVEL,
 } from "./notifications";
 import {
   NOTIF_CATEGORIES,
@@ -111,6 +112,7 @@ export async function scheduleStreakSaveNotification({ content, hour, petId, now
         title: content?.title || "PawPi",
         body: content?.body,
         sound: true,
+        interruptionLevel: REMINDER_INTERRUPTION_LEVEL,
         // petId: losing access to this dog cancels its nudge too (utils/petReminderCleanup).
         data: { category: NOTIF_CATEGORIES.STREAK, ...(petId != null ? { petId } : {}) },
       },
@@ -248,6 +250,7 @@ async function scheduleNudgeAt({ content, at, petId }) {
       title: content.title,
       body: content.body,
       sound: true,
+      interruptionLevel: REMINDER_INTERRUPTION_LEVEL,
       data: { ...REMINDER_NUDGE_DATA, petId },
     },
     trigger: {

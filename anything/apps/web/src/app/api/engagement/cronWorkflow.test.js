@@ -21,6 +21,7 @@ const JOBS = {
   "push-receipts": { cron: "20 * * * *", endpoint: "/api/notifications/push-receipts/run" },
   subscriptions: { cron: "0 6 * * *", endpoint: "/api/payments/subscriptions/run" },
   "calendar-sync": { cron: "15 6 * * *", endpoint: "/api/providers/calendar/sync" },
+  "insights-refresh": { cron: "40 4 * * *", endpoint: "/api/insights/refresh" },
 };
 const HOST = "https://pawpi-production.up.railway.app";
 

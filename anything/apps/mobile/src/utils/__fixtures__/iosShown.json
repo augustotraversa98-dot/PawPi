@@ -1,0 +1,68 @@
+[
+    {
+        "date": 1796154240,
+        "request": {
+            "content": {
+                "attachments": [],
+                "badge": null,
+                "body": "A Mango le encantar\u00eda verte hoy \ud83d\udc3e",
+                "categoryIdentifier": "",
+                "data": {
+                    "kind": "daily_return"
+                },
+                "interruptionLevel": "active",
+                "launchImageName": "",
+                "sound": "default",
+                "subtitle": null,
+                "targetContentIdentifier": null,
+                "threadIdentifier": "",
+                "title": "PawPi"
+            },
+            "identifier": "pawpi-daily-return",
+            "trigger": {
+                "class": "UNCalendarNotificationTrigger",
+                "dateComponents": {
+                    "calendar": null,
+                    "hour": 16,
+                    "isLeapMonth": false,
+                    "minute": 44,
+                    "timeZone": null
+                },
+                "repeats": true,
+                "type": "calendar"
+            }
+        }
+    },
+    {
+        "date": 1796154240,
+        "request": {
+            "content": {
+                "attachments": [],
+                "badge": null,
+                "body": "A Mango le encantar\u00eda verte hoy \ud83d\udc3e",
+                "categoryIdentifier": "",
+                "data": {},
+                "interruptionLevel": "active",
+                "launchImageName": "",
+                "sound": "default",
+                "subtitle": null,
+                "targetContentIdentifier": null,
+                "threadIdentifier": "",
+                "title": "PawPi"
+            },
+            "identifier": "d37218b9-ce15-47ea-aed9-bf0f64e8c3d2",
+            "trigger": {
+                "class": "UNCalendarNotificationTrigger",
+                "dateComponents": {
+                    "calendar": null,
+                    "hour": 16,
+                    "isLeapMonth": false,
+                    "minute": 44,
+                    "timeZone": null
+                },
+                "repeats": true,
+                "type": "calendar"
+            }
+        }
+    }
+]

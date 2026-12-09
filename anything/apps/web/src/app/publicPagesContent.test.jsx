@@ -16,6 +16,7 @@ import PublicHead from "@/components/brand/PublicHead";
 import { appStoreUrl } from "@/lib/brand/tokens";
 import { HOME_COPY, HOME_IMAGES, SECTION_IDS } from "@/lib/home/copy";
 import { documentLang } from "@/lib/home/meta";
+import { markdownPage } from "@/lib/agent/markdown";
 
 const root = resolve(__dirname, "../..");
 const PAGES = [
@@ -203,10 +204,31 @@ describe("server-rendered head", () => {
     expect(html(path)).toContain('<meta name="apple-itunes-app" content="app-id=6785949610"/>');
   });
 
+  it("home and legal pages carry description, canonical and hreflang in the server HTML", () => {
+    const es = html("/privacy");
+    expect(es).toContain("<title>Política de Privacidad | PawPi</title>");
+    expect(es).toMatch(/<meta name="description" content="Cómo PawPi recopila/);
+    expect(es).toContain('<link rel="canonical" href="https://www.pawpi.info/privacy"/>');
+    expect(es).toContain('<link rel="alternate" hrefLang="en" href="https://www.pawpi.info/privacy?lang=en"/>');
+    expect(es).toContain('<link rel="alternate" hrefLang="x-default" href="https://www.pawpi.info/privacy"/>');
+    const home = html("/", "?lang=en");
+    expect(home).toContain('<link rel="canonical" href="https://www.pawpi.info/?lang=en"/>');
+    expect(home).toContain('<link rel="alternate" hrefLang="es-AR" href="https://www.pawpi.info/"/>');
+    expect(home).toMatch(/<meta name="description" content="[^"]+"\/>/);
+    for (const [path] of PAGES) {
+      const head = html(path);
+      expect(head.match(/<title>/g) ?? []).toHaveLength(1);
+      expect(head.match(/rel="canonical"/g) ?? []).toHaveLength(1);
+      expect(head.match(/name="description"/g) ?? []).toHaveLength(1);
+    }
+  });
+
   it("stays out of the rest of the web app", () => {
     expect(html("/provider")).toBe("");
     expect(html("/account/signin")).toBe("");
-    expect(documentLang("/account/logout", "")).toBe("en");
+    expect(documentLang("/admin/moderation", "")).toBe("en");
+    // Sign-out follows the viewer too (it is linked from Spanish pages such as the vet invite).
+    expect(documentLang("/account/logout", "")).toBe("es-AR");
     // The sign-in pages carry no public head, but they do speak the viewer's language (Spanish unless asked).
     expect(documentLang("/account/signin", "")).toBe("es-AR");
   });
@@ -245,6 +267,21 @@ describe("server-rendered head", () => {
     });
     for (const key of ["aggregateRating", "review", "offers", "interactionStatistic"]) {
       expect(ld).not.toHaveProperty(key);
+    }
+  });
+
+  it.each(LANGS)("homepage (%s): each feature section links to its guide page", (lang, search) => {
+    render(
+      <MemoryRouter initialEntries={[`/${search}`]}>
+        <HomePage />
+      </MemoryRouter>,
+    );
+    for (const path of ["/salud", "/historia-clinica", "/servicios", "/comunidad", "/adopcion"]) {
+      const links = screen
+        .getAllByRole("link")
+        .filter((a) => a.getAttribute("href") === `${path}${search}` && a.closest("main"));
+      expect(links.length).toBeGreaterThan(0);
+      expect(markdownPage("/", lang)).toContain(`(https://www.pawpi.info${path}${search})`);
     }
   });
 

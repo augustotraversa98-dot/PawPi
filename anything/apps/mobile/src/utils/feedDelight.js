@@ -54,7 +54,8 @@ function parseBirthday(s) {
 
 const isLeapYear = (y) => (y % 4 === 0 && y % 100 !== 0) || y % 400 === 0;
 
-// The day of the month a birthday is celebrated on in `year`: Feb 29 moves to Feb 28 in non-leap years.
+// The day of the month a birthday (or gotcha day) is celebrated on in `year`: Feb 29 moves to Feb 28 in
+// non-leap years. Same rule for both, so a leap-day adoption is not skipped three years out of four.
 const birthdayDayIn = (b, year) => (b.m === 2 && b.d === 29 && !isLeapYear(year) ? 28 : b.d);
 
 /**
@@ -69,7 +70,7 @@ export function isBirthdayToday(pet, today) {
   if (!t || !pet) return false;
   for (const field of [pet.birthday, pet.adoption_date]) {
     const d = parseYMD(field);
-    if (d && d.m === t.m && d.d === t.d) return true;
+    if (d && d.m === t.m && birthdayDayIn(d, t.y) === t.d) return true;
   }
   return false;
 }
@@ -78,7 +79,7 @@ export function isBirthdayToday(pet, today) {
 // A milestone is a birthday (pets.birthday) or a gotcha/adoption anniversary
 // (pets.adoption_date) whose month+day matches the reference day. REAL dates only —
 // null in, null out, no fabricated milestones. Birthday wins if both fall the same day.
-// A Feb 29 birthday is celebrated on Feb 28 in non-leap years.
+// A Feb 29 birthday or gotcha day is celebrated on Feb 28 in non-leap years.
 
 /** The birthday a feed post carries: month-day, or the full date an older server sends. */
 export function postBirthday(post) {
@@ -98,7 +99,7 @@ export function getMilestone(pet, refDay) {
     return { type: "birthday", years: b.y == null ? 0 : t.y - b.y };
   }
   const a = parseYMD(pet.adoption_date);
-  if (a && a.m === t.m && a.d === t.d) return { type: "gotcha", years: t.y - a.y };
+  if (a && a.m === t.m && birthdayDayIn(a, t.y) === t.d) return { type: "gotcha", years: t.y - a.y };
   return null;
 }
 
@@ -130,7 +131,7 @@ export function getUpcomingMilestone(pet, today, withinDays = 3) {
   ]) {
     const d = parseYMD(field);
     if (!d) continue;
-    const { days, occYear } = daysToAnniversary(d, t, type === "birthday" ? birthdayDayIn : undefined);
+    const { days, occYear } = daysToAnniversary(d, t, birthdayDayIn);
     if (days >= 1 && days <= withinDays) {
       if (!best || days < best.daysUntil) {
         best = { type, years: occYear - d.y, daysUntil: days };

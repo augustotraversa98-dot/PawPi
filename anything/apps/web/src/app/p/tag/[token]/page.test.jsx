@@ -30,7 +30,7 @@ describe("public tag page", () => {
     });
     render(<PublicTagPage />);
     expect(await screen.findByText("Rex")).toBeInTheDocument();
-    expect(screen.getByText("This dog has a home 💛")).toBeInTheDocument();
+    expect(screen.getByText("This pet has a home 💛")).toBeInTheDocument();
     expect(screen.queryByTestId("medical-section")).toBeNull();
   });
 

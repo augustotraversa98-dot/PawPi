@@ -2,7 +2,7 @@
 // auto-reorder and pet-friendly places moved to the Services tab's "My Activity" pane, so My
 // Hub now keeps only the account-scoped sections:
 //   - Who has access (the same list Data Access shows → /(tabs)/more/data-access)
-//   - Saved dogs     (adoption favorites → /service/adoption)
+//   - Saved pets     (adoption favorites → /service/adoption)
 // This asserts the kept sections render + link, empty states show, the count is the number of
 // entries in that list, and the moved sections are GONE. Data hooks, router and chrome are mocked.
 
@@ -30,7 +30,8 @@ jest.mock("@/components/RefreshableScrollView", () => {
 });
 jest.mock("@/hooks/useProviders", () => ({
   useAdoptionFavorites: () => mockFavorites,
-  useFollowedProviders: () => ({ data: mockFollowed, isLoading: false }),
+  useFollowedProviders: () =>
+    mockFollowed && mockFollowed.__query ? mockFollowed.__query : { data: mockFollowed, isLoading: false },
 }));
 jest.mock("@/hooks/useWhoHasAccess", () => ({ useWhoHasAccess: () => mockAccess }));
 jest.mock("@/hooks/usePetProfile", () => ({ useCurrentPet: () => ({ data: { id: 1 } }) }));
@@ -62,7 +63,7 @@ describe("MyHubScreen (slimmed)", () => {
     const { getByText } = render(<MyHubScreen />);
     expect(getByText("Who has access")).toBeTruthy();
     expect(getByText("Dr. Smith")).toBeTruthy();
-    expect(getByText("Saved dogs")).toBeTruthy();
+    expect(getByText("Saved pets")).toBeTruthy();
     expect(getByText("Buddy")).toBeTruthy();
   });
 
@@ -91,8 +92,20 @@ describe("MyHubScreen (slimmed)", () => {
     fireEvent.press(render(<MyHubScreen />).getByText("Who has access"));
     expect(mockPush).toHaveBeenCalledWith("/(tabs)/more/data-access");
 
-    fireEvent.press(render(<MyHubScreen />).getByText("Saved dogs"));
-    expect(mockPush).toHaveBeenCalledWith("/service/adoption");
+    // QA night 2026-12-05 N-43: saved dogs open Adoption on its Favoritos tab, not Explorar.
+    fireEvent.press(render(<MyHubScreen />).getByText("Saved pets"));
+    expect(mockPush).toHaveBeenCalledWith({ pathname: "/service/adoption", params: { tab: "favorites" } });
+  });
+
+  it("a saved dog's row opens that dog's listing", () => {
+    mockFavorites = stub([
+      { id: 7, listing_id: 31, provider_id: 4, listing_name: "Buddy", listing_breed: "Lab", provider_name: "Shelter" },
+    ]);
+    fireEvent.press(render(<MyHubScreen />).getByText("Buddy"));
+    expect(mockPush).toHaveBeenCalledWith({
+      pathname: "/service/adoption",
+      params: { tab: "favorites", listingId: "31", providerId: "4" },
+    });
   });
 
   it("shows empty states with no data (no fake metrics)", () => {
@@ -131,5 +144,24 @@ describe("MyHubScreen (slimmed)", () => {
     const { getByText, queryByText } = render(<MyHubScreen />);
     expect(getByText("Couldn't load who has access.")).toBeTruthy();
     expect(queryByText("No one has access to your pets.")).toBeNull();
+  });
+});
+
+// Round-1 A-07: a slow or failed read must never claim "no saved listings" / "not following anyone".
+describe("MyHubScreen saved dogs / followed: loading and error states", () => {
+  it("shows no empty copy while the lists load", () => {
+    mockFavorites = { data: undefined, isLoading: true, isError: false, refetch: jest.fn() };
+    mockFollowed = { __query: { data: undefined, isLoading: true, isError: false } };
+    const { queryByText } = render(<MyHubScreen />);
+    expect(queryByText("No saved adoption listings.")).toBeNull();
+    expect(queryByText("You're not following any businesses yet.")).toBeNull();
+  });
+
+  it("shows a friendly load error (not the empty state) when the reads fail", () => {
+    mockFavorites = { data: undefined, isLoading: false, isError: true, refetch: jest.fn() };
+    mockFollowed = { __query: { data: undefined, isLoading: false, isError: true } };
+    const { getAllByText, queryByText } = render(<MyHubScreen />);
+    expect(getAllByText("Couldn't load this list. Pull down to try again.")).toHaveLength(2);
+    expect(queryByText("No saved adoption listings.")).toBeNull();
   });
 });

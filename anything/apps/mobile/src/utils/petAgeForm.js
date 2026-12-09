@@ -6,12 +6,24 @@
 
 import { parseWholeNumber } from "./decimal";
 
-const toNumber = (text) => (text ? parseInt(text, 10) : null);
+// The oldest dogs on record lived about 30 years. A bigger estimate is a typo ("2025" typed as years) and would be
+// saved and shown as the pet's age. Months alone may go past 11 ("18 months" for a puppy), up to the same total.
+export const AGE_MAX_YEARS = 30;
+const AGE_MAX_MONTHS = AGE_MAX_YEARS * 12 + 11;
 
-/** An estimate typed as something other than whole numbers ("1,5"): the form refuses it instead of cutting it. */
+// A typed whole number, or null when blank (" " included) or unreadable.
+const toNumber = (text) => parseWholeNumber(text).value ?? null;
+
+/**
+ * An estimate the form refuses instead of cutting or saving it: not whole numbers ("1,5"), or older than
+ * AGE_MAX_YEARS. Message: t("common.invalidAge", { max: AGE_MAX_YEARS }).
+ */
 export function hasInvalidAge(form) {
   if (!form.birthdayUnknown) return false;
-  return [form.ageYears, form.ageMonths].some((text) => parseWholeNumber(text).invalid);
+  const years = parseWholeNumber(form.ageYears, { max: AGE_MAX_YEARS });
+  const months = parseWholeNumber(form.ageMonths, { max: AGE_MAX_MONTHS });
+  if (years.invalid || months.invalid) return true;
+  return (years.value ?? 0) * 12 + (months.value ?? 0) > AGE_MAX_MONTHS;
 }
 
 /**

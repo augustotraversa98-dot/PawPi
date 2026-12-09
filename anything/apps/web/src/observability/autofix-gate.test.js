@@ -551,6 +551,20 @@ describe('workflow invariants (.github/workflows/claude-autofix.yml)', () => {
     expect(WORKFLOW).toContain('deliberately NOT included');
     expect(WORKFLOW).not.toMatch(/"runbook" is the first/);
   });
+  it('live metrics: a separate, model-free snapshot job holds the Grafana read token at STEP level and hands over text only', () => {
+    const snap = jobBlock('snapshot');
+    expect(snap).toMatch(/needs: preflight/);
+    expect(snap).toMatch(/permissions:\s*\n\s+contents: read\s*\n\s+outputs:/);
+    expect(snap).not.toMatch(/claude|ANTHROPIC_API_KEY|CLAUDE_CODE_OAUTH_TOKEN|AUTOFIX_PAT/i);
+    expect(snap).not.toMatch(/upload-artifact/); // public repo: numbers travel as a job output, never as an artifact
+    expect(snap).toContain('scripts/observability/health-digest.mjs');
+    expect(snap).not.toMatch(/^ {6}GRAFANA_/m); // never job-level env
+    expect(snap).toMatch(/^ {10}GRAFANA_READ_TOKEN: \$\{\{ secrets\.GRAFANA_READ_TOKEN \}\}/m);
+    const inv = jobBlock('investigate');
+    expect(inv).toMatch(/needs: \[preflight, snapshot\]/);
+    expect(inv).toMatch(/if: \$\{\{ always\(\) && needs\.preflight\.outputs\.run == 'true' \}\}/); // a failed snapshot never blocks the fix
+    expect(inv).toContain('DIGEST: ${{ needs.snapshot.outputs.digest }}');
+  });
   it('the deliver job still has no model: it runs trusted scripts only', () => {
     const d = jobBlock('deliver');
     expect(d).not.toMatch(/claude/i);
@@ -558,7 +572,7 @@ describe('workflow invariants (.github/workflows/claude-autofix.yml)', () => {
   });
   it('every checkout drops its credentials; deliver runs the gate from a trusted copy made before the patch exists', () => {
     const checkouts = (WORKFLOW.match(/actions\/checkout@v4/g) || []).length;
-    expect(checkouts).toBe(3);
+    expect(checkouts).toBe(4); // preflight, snapshot, investigate, deliver
     expect((WORKFLOW.match(/persist-credentials: false/g) || []).length).toBe(checkouts);
     const d = jobBlock('deliver');
     expect(d.indexOf('Trusted copy')).toBeGreaterThan(-1);

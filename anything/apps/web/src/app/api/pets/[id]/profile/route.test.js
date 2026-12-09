@@ -302,6 +302,21 @@ describe('GET /api/pets/[id]/profile', () => {
     expect(queryValues(5)).toEqual([2, 24, 0]);
   });
 
+  it('each moment carries created_at, so its byline can show how long ago it was posted (QA night N-01)', async () => {
+    auth.mockResolvedValue(SESSION);
+    sql
+      .mockResolvedValueOnce([PET_ROW])
+      .mockResolvedValueOnce([GUARD_OK])
+      .mockResolvedValueOnce([OWNER_ROW])
+      .mockResolvedValueOnce([STAT_ROW])
+      .mockResolvedValueOnce([VIEWER_OWNS_PET])
+      .mockResolvedValueOnce(POST_ROWS);
+
+    await GET(req(), { params: { id: '2' } });
+
+    expect(queryText(5).toLowerCase()).toMatch(/p\.created_at,/);
+  });
+
   // ── Daily-moments gate (server-enforced; a client-only hide can be bypassed) ──
   describe('daily-moments gate', () => {
     const seedHead = () =>

@@ -1,21 +1,17 @@
 import React, { useState } from "react";
-import {
-  View,
-  Text,
-  Image,
-  ActivityIndicator,
-  Alert,
-  FlatList,
-  RefreshControl,
-} from "react-native";
+import { View, Text, ActivityIndicator, Alert, FlatList, RefreshControl } from "react-native";
+// Network photos: cached, downsampled, retried (see RemoteImage).
+import Image from "@/components/ui/RemoteImage";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useRouter } from "expo-router";
 import { useTranslation } from "react-i18next";
+import { friendlyErrorMessage } from "@/utils/appAlert";
 import {
   ArrowLeft,
   ShoppingBag,
   ChevronRight,
   RefreshCw,
+  Search,
 } from "lucide-react-native";
 import { COLORS } from "@/constants/colors";
 import { TYPE, RADIUS, SPACING, MATERIALS, BLUR } from "@/constants/theme";
@@ -142,6 +138,7 @@ export default function ShopScreen() {
 
 function BrowseTab({ onOpenShop }) {
   const { t } = useTranslation();
+  const router = useRouter();
   const { data: shops, isLoading, isError, refetch } = useDiscoverProviders("shop");
   const { refreshing, onRefresh } = useRefresh(refetch);
   const hasShops = Array.isArray(shops) && shops.length > 0;
@@ -165,7 +162,32 @@ function BrowseTab({ onOpenShop }) {
           colors={[COLORS.coral]}
         />
       }
-      ListHeaderComponent={<SectionLabel>{t("shop.shopsNearYou")}</SectionLabel>}
+      ListHeaderComponent={
+        <>
+          {/* "Dog food in stock near me" — product search across every PawPi shop (/shop-search). */}
+          <PressableScale
+            accessibilityRole="button"
+            accessibilityLabel={t("shop.search.openSearch")}
+            onPress={() => router.push("/shop-search")}
+            style={{
+              flexDirection: "row",
+              alignItems: "center",
+              gap: SPACING.sm,
+              borderWidth: 1,
+              borderColor: COLORS.peach,
+              borderRadius: RADIUS.control,
+              backgroundColor: COLORS.card,
+              paddingHorizontal: SPACING.md,
+              paddingVertical: SPACING.md,
+              marginBottom: SPACING.lg,
+            }}
+          >
+            <Search size={18} color={COLORS.mutedBrown} />
+            <Text style={[TYPE.body, { color: COLORS.mutedBrown, flex: 1 }]}>{t("shop.search.openSearch")}</Text>
+          </PressableScale>
+          <SectionLabel>{t("shop.shopsNearYou")}</SectionLabel>
+        </>
+      }
       renderItem={({ item }) => (
         <ShopCard shop={item} onPress={() => onOpenShop(item)} />
       )}
@@ -192,7 +214,7 @@ function BrowseTab({ onOpenShop }) {
 
 function ShopCard({ shop, onPress }) {
   return (
-    <PressableScale onPress={onPress}>
+    <PressableScale accessibilityRole="button" onPress={onPress}>
       <Card
         level="sm"
         radius={RADIUS.card}
@@ -291,7 +313,7 @@ function OrderCard({ order }) {
           justifyContent: "space-between",
         }}
       >
-        <Text style={[TYPE.body, { fontWeight: "800", color: COLORS.warmBrown }]}>
+        <Text style={[TYPE.body, { flexShrink: 1, fontWeight: "800", color: COLORS.warmBrown }]}>
           {order.provider_name || t("shop.shopFallback")}
         </Text>
         <StatusPill status={order.fulfillment_status || order.status} />
@@ -304,9 +326,12 @@ function OrderCard({ order }) {
           {it.quantity} × {it.name}
         </Text>
       ))}
-      <Text style={[TYPE.caption, { color: COLORS.mutedBrown, fontWeight: "500", letterSpacing: 0, marginTop: SPACING.sm }]}>
-        {t("shop.paymentLabel", { status: order.status })}
-      </Text>
+      {/* The payment status in words ("Payment: Paid"), never the raw database value. */}
+      {SHOP_STATUSES.includes(order.status) ? (
+        <Text style={[TYPE.caption, { color: COLORS.mutedBrown, fontWeight: "500", letterSpacing: 0, marginTop: SPACING.sm }]}>
+          {t("shop.paymentLabel", { status: t(`shop.status.${order.status}`) })}
+        </Text>
+      ) : null}
     </Card>
   );
 }
@@ -322,7 +347,15 @@ function SubscriptionsTab() {
       {
         text: t("shop.cancelPlan"),
         style: "destructive",
-        onPress: () => update.mutate({ id, status: "cancelled" }),
+        // A failed cancel says so — the plan used to stay active with no message.
+        onPress: () =>
+          update.mutate(
+            { id, status: "cancelled" },
+            {
+              onError: (e) =>
+                Alert.alert(t("shop.cancelFailed"), friendlyErrorMessage(e, "common.pleaseTryAgain")),
+            },
+          ),
       },
     ]);
   };
@@ -381,11 +414,19 @@ function SubscriptionCard({ sub, onCancel }) {
         <StatusPill status={sub.status} />
       </View>
       <Text style={[TYPE.subhead, { color: COLORS.mutedBrown, fontWeight: "500", marginTop: SPACING.xs }]}>
-        {sub.quantity} × · {sub.plan} · {sub.provider_name || ""}
+        {[
+          SHOP_PLANS.includes(sub.plan) ? t(`shop.plan.${sub.plan}`) : null,
+          sub.quantity ? `× ${sub.quantity}` : null,
+          sub.provider_name || null,
+        ]
+          .filter(Boolean)
+          .join(" · ")}
       </Text>
       {sub.status !== "cancelled" ? (
         <PressableScale
           onPress={onCancel}
+          accessibilityRole="button"
+          hitSlop={12}
           style={{ marginTop: SPACING.md, alignSelf: "flex-start" }}
         >
           <Text style={[TYPE.subhead, { fontWeight: "700", color: COLORS.terracotta }]}>
@@ -397,20 +438,36 @@ function SubscriptionCard({ sub, onCancel }) {
   );
 }
 
+const SHOP_STATUSES = [
+  "placed",
+  "paid",
+  "shipped",
+  "delivered",
+  "cancelled",
+  "pending",
+  "active",
+  "paused",
+  "refunded",
+];
+// Auto-reorder cadences (web api/utils/payments/subscriptionCadence.js ALLOWED_PLANS).
+const SHOP_PLANS = ["weekly", "biweekly", "monthly", "quarterly"];
+
 function StatusPill({ status }) {
   const { t } = useTranslation();
   const map = {
     placed: { label: t("shop.status.placed"), color: COLORS.mutedBrown },
     paid: { label: t("shop.status.paid"), color: COLORS.coral },
-    shipped: { label: t("shop.status.shipped"), color: "#3FA34D" },
-    delivered: { label: t("shop.status.delivered"), color: "#3FA34D" },
+    shipped: { label: t("shop.status.shipped"), color: COLORS.sageDark },
+    delivered: { label: t("shop.status.delivered"), color: COLORS.sageDark },
     cancelled: { label: t("shop.status.cancelled"), color: COLORS.mutedBrown },
     pending: { label: t("shop.status.pending"), color: COLORS.mutedBrown },
     active: { label: t("shop.status.active"), color: COLORS.coral },
     paused: { label: t("shop.status.paused"), color: COLORS.mutedBrown },
     refunded: { label: t("shop.status.refunded"), color: COLORS.mutedBrown },
   };
-  const s = map[status] || { label: status, color: COLORS.mutedBrown };
+  // An unknown status is not shown raw (an untranslated database word): no pill.
+  const s = map[status];
+  if (!s) return null;
   return (
     <View
       style={{

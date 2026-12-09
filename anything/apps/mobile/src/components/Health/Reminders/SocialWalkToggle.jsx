@@ -1,5 +1,6 @@
 import React from "react";
-import { View, Text, Switch } from "react-native";
+import { View, Text } from "react-native";
+import { Switch } from "@/components/ui/Switch";
 import { WALK_ROUTINE_COLORS as C } from "@/constants/walkRoutineColors";
 import { useTranslation } from "react-i18next";
 
@@ -27,6 +28,8 @@ export default function SocialWalkToggle({
       >
         <Text
           style={{
+            flex: 1,
+            marginRight: 12,
             fontSize: 14,
             fontWeight: "600",
             color: C.warmBrown,
@@ -35,6 +38,7 @@ export default function SocialWalkToggle({
           {t("routinesUi.socialWalkToggle.offerAsSocialWalk")}
         </Text>
         <Switch
+          accessibilityLabel={t("routinesUi.socialWalkToggle.offerAsSocialWalk")}
           value={socialWalkEnabled}
           onValueChange={onSocialWalkEnabledChange}
           trackColor={{ false: C.peach, true: C.sage + "60" }}

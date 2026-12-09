@@ -116,7 +116,7 @@ describe("fail soft", () => {
       { ...CONTEXT },
     );
     expect(r.invalid).toBe(false);
-    expect(r.items).toEqual([{ id: "i1", type: "weight", fields: { weight: 12, weight_unit: "kg" }, source_quote: "12 kg", confidence: "low", missing: [] }]);
+    expect(r.items).toEqual([{ id: "i1", type: "weight", fields: { weight: 12, weight_unit: "kg" }, source_quote: "12 kg", confidence: "low", missing: [], pet_id: null }]);
   });
 
   it("caps the number of items", () => {
@@ -166,7 +166,8 @@ describe("helpers", () => {
 });
 
 describe("the switch and the Pro seam", () => {
-  it("is off unless SMART_ENTRY_ENABLED is a truthy word", async () => {
+  it("is off unless SMART_ENTRY_ENABLED is a truthy word (even with everyone on the allowlist)", async () => {
+    vi.stubEnv("SMART_ENTRY_ALLOWED_USERS", "*");
     for (const value of [undefined, "", "0", "false", "off", "no"]) {
       vi.stubEnv("SMART_ENTRY_ENABLED", value);
       expect(isSmartEntryEnabled(), String(value)).toBe(false);

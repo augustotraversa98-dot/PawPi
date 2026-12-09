@@ -1,7 +1,7 @@
 import { create } from "zustand";
 import { persist, createJSONStorage } from "zustand/middleware";
 import AsyncStorage from "@react-native-async-storage/async-storage";
-import { getReminderStatus, REMINDER_STATUS } from "@/data/remindersData";
+import { getReminderStatus, REMINDER_STATUS, snoozeUntilFor } from "@/data/remindersData";
 import useSocialPetStore from "./socialPetStore";
 import useRoutinesStore from "./routinesStore";
 import { isPetLost } from "./petAccessStore";
@@ -16,6 +16,9 @@ import {
   reminderAlertKey,
 } from "@/utils/notifications";
 import { selectAlarmsToArm } from "@/utils/alarmBudget";
+import { actionLabel } from "@/utils/generatedCopy";
+import { queryClient } from "@/utils/queryClient";
+import { PETS_QUERY_KEY } from "@/utils/launchQueries";
 
 // The OS notification id for a reminder. Notifications are now scheduled with the reminder's own
 // (deterministic) id, so `reminder.id` is a valid cancel handle even after an app restart, when the
@@ -56,6 +59,21 @@ function requestAlarmPass(pass) {
 const isQuiet = (r) =>
   r.status === REMINDER_STATUS.COMPLETED || r.status === REMINDER_STATUS.DISABLED;
 
+// The dog's name from the pets list the app already holds (own and shared dogs). null when it is not loaded yet:
+// the alert then reads as before, and the next pass re-arms it with the name (the name is part of its alertKey).
+function petNameOf(petId) {
+  if (petId == null) return null;
+  try {
+    const pets = queryClient.getQueryData(PETS_QUERY_KEY);
+    if (!Array.isArray(pets)) return null;
+    const pet = pets.find((p) => p && String(p.id) === String(petId));
+    const name = typeof pet?.name === "string" ? pet.name.trim() : "";
+    return name || null;
+  } catch {
+    return null;
+  }
+}
+
 // Should this stored reminder ring, and if so when and how? null = it must not have an alarm.
 function alarmFor(reminder, snoozes, now) {
   if (!reminder?.notificationEnabled || isQuiet(reminder) || isPetLost(reminder.petId)) return null;
@@ -64,7 +82,10 @@ function alarmFor(reminder, snoozes, now) {
   const snoozedUntil = snoozes[reminder.id];
   const snoozed = new Date(snoozedUntil ?? 0).getTime() > now;
   const { reminderTiming, ...instance } = reminder;
-  const target = snoozed ? { ...instance, nextTriggerAt: snoozedUntil } : instance;
+  // The dog's name goes into the alert text ("Mango · Medication"), so a household with several dogs knows whose it is.
+  const petName = petNameOf(reminder.petId);
+  const named = petName ? { ...instance, petName } : instance;
+  const target = snoozed ? { ...named, nextTriggerAt: snoozedUntil } : named;
   const timing = snoozed ? null : reminderTiming ?? null;
   const fireAt = new Date(target.nextTriggerAt).getTime() - resolveLeadTimeMs(timing);
   if (!(fireAt > now)) return null;
@@ -148,6 +169,18 @@ async function runAlarmPass(set, get) {
   return undefined;
 }
 
+/**
+ * Pure: is `replacement` the same instance id as the done `old` one but at another time that is still ahead? Instance
+ * ids carry the day and the dose's position, not its clock time, so editing a dose from 20:00 to 20:30 keeps the id;
+ * the done mark belonged to the 20:00 dose and must not hide the 20:30 one.
+ */
+export function movedToNewTime(old, replacement, now = Date.now()) {
+  const before = new Date(old?.scheduledAt ?? old?.nextTriggerAt ?? NaN).getTime();
+  const after = new Date(replacement?.scheduledAt ?? replacement?.nextTriggerAt ?? NaN).getTime();
+  if (Number.isNaN(before) || Number.isNaN(after)) return false;
+  return after !== before && after > now;
+}
+
 const useRemindersStore = create(
   persist(
     (set, get) => ({
@@ -201,6 +234,20 @@ const useRemindersStore = create(
   addRemindersFromRoutine: async (list) => {
     // Check for duplicates — id-based de-dup keeps refetch/sync from
     // double-scheduling the (early) notification.
+    const now = Date.now();
+    // An instance whose time was changed (A → B, still ahead) keeps its id: the regenerated one replaces the stored one
+    // instead of being dropped as a duplicate. A dose marked done at A is a new dose at B (TestFlight 1.0.7, item 2.1).
+    const moved = new Set(
+      list
+        .filter((r) => {
+          const old = get().reminders.find((o) => o.id === r.id);
+          return old && movedToNewTime(old, r, now);
+        })
+        .map((r) => r.id),
+    );
+    if (moved.size > 0) {
+      set((state) => ({ reminders: state.reminders.filter((r) => !moved.has(r.id)) }));
+    }
     const seen = new Set(get().reminders.map((r) => r.id));
     const added = [];
     for (const reminder of list) {
@@ -272,7 +319,7 @@ const useRemindersStore = create(
       fresh.delete(old.id);
       if (!replacement && (pid == null || String(old.petId) !== pid)) {
         next.push(old); // another dog
-      } else if (old.status === REMINDER_STATUS.COMPLETED) {
+      } else if (old.status === REMINDER_STATUS.COMPLETED && !(replacement && movedToNewTime(old, replacement, now))) {
         next.push(old);
       } else if (replacement) {
         if (sameAlert(old, replacement)) {
@@ -447,22 +494,8 @@ const useRemindersStore = create(
   },
 
   snoozeReminder: async (id, snoozeOption) => {
-    let snoozeUntil;
-    const snoozeMinutes = snoozeOption.value;
-
-    if (snoozeMinutes === "tonight") {
-      snoozeUntil = new Date();
-      snoozeUntil.setHours(20, 0, 0, 0);
-      if (snoozeUntil < new Date()) {
-        snoozeUntil.setDate(snoozeUntil.getDate() + 1);
-      }
-    } else if (snoozeMinutes === "tomorrow") {
-      snoozeUntil = new Date();
-      snoozeUntil.setDate(snoozeUntil.getDate() + 1);
-      snoozeUntil.setHours(9, 0, 0, 0);
-    } else {
-      snoozeUntil = new Date(Date.now() + snoozeMinutes * 60 * 1000);
-    }
+    // One rule for every snooze (Today, Upcoming); it lives in data/remindersData (snoozeUntilFor).
+    const snoozeUntil = snoozeUntilFor(snoozeOption);
 
     set((state) => ({
       snoozes: { ...state.snoozes, [id]: snoozeUntil.toISOString() },
@@ -690,6 +723,11 @@ const useRemindersStore = create(
         const now = Date.now();
         const snoozes = {};
         for (const [id, until] of Object.entries(persisted?.snoozes ?? {})) {
+          if (until && new Date(until).getTime() > now) snoozes[id] = until;
+        }
+        // A snooze made before the stored ones were read (the alert's "Snooze 15 min" button can launch the app in the
+        // background) must survive the read.
+        for (const [id, until] of Object.entries(current?.snoozes ?? {})) {
           if (until && new Date(until).getTime() > now) snoozes[id] = until;
         }
         return { ...current, snoozes };

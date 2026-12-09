@@ -225,7 +225,18 @@ export function buildOverdueReminders({
       generateOverdueInstances(r, { lookbackDays, now: nowDate }),
     );
 
-  const candidates = [...generated, ...(vetReminders || [])].filter(matchesPet);
+  // Appointments age out of Overdue on the same lookback as routine instances. Without it, an appointment nobody
+  // closed (a business booking the business never completed) sat in "Vencidos" for months (TestFlight 1.0.7: a
+  // 22 July video consult in December). It is still listed in the Vet Record.
+  const windowStart = new Date(nowDate);
+  windowStart.setDate(windowStart.getDate() - lookbackDays);
+  windowStart.setHours(0, 0, 0, 0);
+  const recentVet = (vetReminders || []).filter((r) => {
+    const at = new Date(r?.appointmentDateTime ?? r?.scheduledAt ?? r?.nextTriggerAt).getTime();
+    return Number.isNaN(at) || at >= windowStart.getTime();
+  });
+
+  const candidates = [...generated, ...recentVet].filter(matchesPet);
 
   return selectOverdueReminders({
     reminders: candidates,

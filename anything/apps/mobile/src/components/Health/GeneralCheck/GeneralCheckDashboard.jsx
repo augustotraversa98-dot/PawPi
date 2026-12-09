@@ -79,7 +79,7 @@ export default function GeneralCheckDashboard() {
               {t("healthUi.generalCheckDashboard.quickVisualHealthReview")}
             </Text>
           </View>
-          <TouchableOpacity
+          <TouchableOpacity accessibilityRole="button" accessibilityLabel={t("common.addEntry")}
             onPress={() => setModalVisible(true)}
             style={{
               backgroundColor: C.coral,
@@ -138,7 +138,7 @@ export default function GeneralCheckDashboard() {
               }}
             >
               <Clock size={14} color={C.mutedBrown} />
-              <Text style={{ fontSize: 12, color: C.mutedBrown }}>
+              <Text style={{ flexShrink: 1, fontSize: 12, color: C.mutedBrown }}>
                 {t("healthUi.generalCheckDashboard.lastCheck", {
                   date: formatCheckDate(lastCheck.timestamp),
                   time: formatCheckTime(lastCheck.timestamp),

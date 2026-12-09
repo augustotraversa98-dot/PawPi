@@ -19,22 +19,6 @@ Main modal for logging food and water intake.
 - `onClose` (function): Callback when modal is closed
 - `initialType` (string): "food" or "water" - sets initial tracker type
 
-### FoodWaterDashboard
-Dashboard card showing today's nutrition summary.
-
-**Displays:**
-- Last meal with time, type, and appetite
-- Meals logged today count
-- Snacks logged today count
-- Water logged today count
-- Next feeding reminder
-- Appetite trend warnings (if low appetite detected)
-
-**Features:**
-- Click-to-log: Opens tracker modal on tap
-- Color-coded stats by category
-- Safe, non-diagnostic language for warnings
-
 ## Data Model
 
 ### Food Log Entry
@@ -72,25 +56,12 @@ Dashboard card showing today's nutrition summary.
 ## Integration Points
 
 ### Today Tab (`HealthToday.jsx`)
-- **FoodWaterDashboard** displays nutrition summary at the top
 - **Today's Timeline** includes food and water logs dynamically
 - Timeline shows meal emoji, type, food name, and appetite
 
 ### Track Tab (`HealthTrack.jsx`)
 - **Food & Treats** tracker opens modal in "food" mode
 - **Water Intake** tracker opens modal in "water" mode
-
-## Helper Functions (`/apps/mobile/src/data/foodWaterData.js`)
-
-- `getTodayFoodLogs()` - Returns today's food entries
-- `getTodayWaterLogs()` - Returns today's water entries
-- `getMealsToday()` - Returns breakfast/lunch/dinner only
-- `getSnacksToday()` - Returns snacks and treats only
-- `getLastMeal()` - Returns most recent food entry
-- `getRecentAppetiteTrend()` - Analyzes last 5 meals for appetite patterns
-- `getNextFeedingTime()` - Returns next scheduled feeding
-- `addFoodLog(data)` - Adds new food entry
-- `addWaterLog(data)` - Adds new water entry
 
 ## Safety Language
 
@@ -112,37 +83,6 @@ All copy uses safe, non-diagnostic language:
 
 Default meals are defined in `defaultMeal` object for quick logging:
 
-- **Breakfast**: 1 cup Royal Canin, normal appetite, finished
-- **Lunch**: 0.5 cup Royal Canin, normal appetite, finished
-- **Dinner**: 1 cup Royal Canin, normal appetite, finished
-
-## Appetite Trend Detection
-
-The system monitors the last 5 meals and shows warnings:
-
-- **Low appetite pattern**: 3+ low appetite meals → Warning card
-- **Monitoring**: 1-2 low appetite meals → Info note
-- **Normal**: 0 low appetite meals → No warning
-
-## Usage Example
-
-```javascript
-import FoodWaterDashboard from "@/components/Health/FoodWater/FoodWaterDashboard";
-
-// In your component
-<FoodWaterDashboard />
-```
-
-```javascript
-import FoodWaterTrackerModal from "@/components/Health/FoodWater/FoodWaterTrackerModal";
-
-// In your component
-const [modalVisible, setModalVisible] = useState(false);
-const [modalType, setModalType] = useState("food");
-
-<FoodWaterTrackerModal
-  visible={modalVisible}
-  onClose={() => setModalVisible(false)}
-  initialType={modalType}
-/>
-```
+- **Breakfast**: 1 cup "Regular dog food", normal appetite, finished
+- **Lunch**: 0.5 cup "Regular dog food", normal appetite, finished
+- **Dinner**: 1 cup "Regular dog food", normal appetite, finished

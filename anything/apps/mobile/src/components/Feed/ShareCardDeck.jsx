@@ -13,6 +13,7 @@ import { getMilestone } from "@/utils/feedDelight";
 import { getLocalPostDateString } from "@/utils/dateUtils";
 import { ShareCardButton } from "./ShareCardButton";
 import { COLORS } from "@/constants/colors";
+import { useSafeInsetsOrZero } from "@/hooks/useSheetInsets";
 
 function statLine(t, card) {
   if (!card.available) return t(`share.deckEmpty.${card.template}`, { defaultValue: t("share.deckEmptyGeneric") });
@@ -26,15 +27,23 @@ function statLine(t, card) {
 
 export function ShareCardDeck({ visible, onClose, petId, petDates }) {
   const { t } = useTranslation();
+  const { bottom: bottomInset } = useSafeInsetsOrZero();
   const { data: stats } = useShareStats(petId);
   const milestone = getMilestone(petDates || {}, getLocalPostDateString());
   const cards = buildShareCards({ stats, milestone });
   const pet = stats?.pet || null;
 
   return (
-    <Modal visible={visible} animationType="slide" transparent onRequestClose={onClose}>
+    <Modal
+      visible={visible}
+      animationType="slide"
+      transparent
+      statusBarTranslucent
+      navigationBarTranslucent
+      onRequestClose={onClose}
+    >
       <View style={styles.backdrop}>
-        <View style={styles.sheet}>
+        <View testID="share-deck-sheet" style={[styles.sheet, { paddingBottom: 20 + bottomInset }]}>
           <View style={styles.headerRow}>
             <Text style={styles.title}>{t("share.deckTitle")}</Text>
             <Pressable accessibilityLabel={t("common.close")} onPress={onClose} accessibilityRole="button" hitSlop={10}>

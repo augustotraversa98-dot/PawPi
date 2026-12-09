@@ -4,6 +4,7 @@ import { Image } from "expo-image";
 import { Store, Star, ChevronRight } from "lucide-react-native";
 import { useTranslation } from "react-i18next";
 import { COLORS } from "@/constants/colors";
+import { formatLocalDecimal } from "@/utils/localeDateTime";
 import { providerTypeLabel } from "@/utils/providerTypeLabel";
 
 // Phase 2 ticket 2.13 — a provider "discover this business" suggestion card, rendered INLINE in
@@ -20,6 +21,7 @@ export const ProviderFeedCard = memo(function ProviderFeedCard({ provider, onPre
   return (
     <TouchableOpacity
       testID="provider-feed-card"
+      accessibilityRole="button"
       activeOpacity={0.85}
       onPress={onPress}
       style={{
@@ -45,6 +47,7 @@ export const ProviderFeedCard = memo(function ProviderFeedCard({ provider, onPre
         <Store size={13} color={COLORS.sageDark} />
         <Text
           style={{
+            flexShrink: 1,
             fontSize: 10,
             fontWeight: "800",
             color: COLORS.sageDark,
@@ -112,7 +115,7 @@ export const ProviderFeedCard = memo(function ProviderFeedCard({ provider, onPre
                     color: COLORS.warmBrown,
                   }}
                 >
-                  {rating.toFixed(1)}
+                  {formatLocalDecimal(rating)}
                 </Text>
                 <Text style={{ fontSize: 11, color: COLORS.mutedBrown }}>
                   ({reviewCount})

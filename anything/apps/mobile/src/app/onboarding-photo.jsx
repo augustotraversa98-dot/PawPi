@@ -1,7 +1,8 @@
 import React, { useState, useEffect, useRef } from "react";
-import { View, Text, Alert, Linking } from "react-native";
+import { View, Text, Alert, ScrollView } from "react-native";
+import AsyncStorage from "@react-native-async-storage/async-storage";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { useRouter } from "expo-router";
+import { useRouter, useLocalSearchParams } from "expo-router";
 import { Camera as CameraIcon, Image as ImageIcon } from "lucide-react-native";
 import { useTranslation } from "react-i18next";
 import * as ImagePicker from "expo-image-picker";
@@ -12,10 +13,16 @@ import UseDifferentAccountLink from "@/components/onboarding/UseDifferentAccount
 import HaveInviteCodeLink from "@/components/onboarding/HaveInviteCodeLink";
 import { useLeaveOnboardingIfHasPets } from "@/utils/onboardingGuard";
 import { trackFunnel } from "@/telemetry/track";
+import { openAppSettings } from "@/utils/permissionAlert";
+import { speciesEmoji } from "@/constants/species";
+import { emitOnboardingPhoto, backToWizard } from "@/utils/onboardingPhotoBus";
 
 export default function OnboardingPhotoScreen() {
   const insets = useSafeAreaInsets();
   const router = useRouter();
+  // Comes right after the name + kind-of-pet step (Tats, 0178): greet the pet by name, with its own emoji (none for "other").
+  const { name: rawName, species } = useLocalSearchParams?.() ?? {};
+  const petName = typeof rawName === "string" ? rawName.trim() : "";
   useLeaveOnboardingIfHasPets("onboarding-photo");
   // Anonymous funnel: activation / onboarding_photo (once per install).
   useEffect(() => {
@@ -64,9 +71,7 @@ export default function OnboardingPhotoScreen() {
         },
         {
           text: t("onboarding.photoOpenSettings"),
-          onPress: () => {
-            Linking.openSettings();
-          },
+          onPress: openAppSettings,
         },
       ],
     );
@@ -200,16 +205,21 @@ export default function OnboardingPhotoScreen() {
     }
   };
 
-  const handleSkip = () => {
-    console.log("[OnboardingPhoto] Skipping photo, navigating to onboarding");
-    router.push("/onboarding");
+  // "Skip for now" means no photo: drop one chosen on an earlier pass (Back from the wizard → here → Skip) so the
+  // wizard does not quietly reuse it, nor post it as the first moment.
+  const handleSkip = async () => {
+    await AsyncStorage.multiRemove(["onboarding_pet_photo", "create_first_moment"]).catch(() => {});
+    emitOnboardingPhoto(null);
+    backToWizard(router, 1);
   };
 
   return (
-    <View
-      style={{
-        flex: 1,
-        backgroundColor: COLORS.cream,
+    // Scrolls when it does not fit (small phone, large font): the buttons must never fall off the screen.
+    <ScrollView
+      testID="onboarding-photo-scroll"
+      style={{ flex: 1, backgroundColor: COLORS.cream }}
+      contentContainerStyle={{
+        flexGrow: 1,
         paddingTop: insets.top + SPACING.huge,
         paddingBottom: insets.bottom + SPACING.huge,
         paddingHorizontal: SPACING.xxl,
@@ -234,7 +244,9 @@ export default function OnboardingPhotoScreen() {
               },
             ]}
           >
-            {t("onboarding.photoTitle")}
+            {petName
+              ? `${t("onboarding.photoTitleNamed", { name: petName })} ${speciesEmoji(species)}`.trim()
+              : t("onboarding.photoTitle")}
           </Text>
 
           {/* Subtitle */}
@@ -250,7 +262,7 @@ export default function OnboardingPhotoScreen() {
               },
             ]}
           >
-            {t("onboarding.photoSubtitle")}
+            {petName ? t("onboarding.photoSubtitleNamed", { name: petName }) : t("onboarding.photoSubtitle")}
           </Text>
         </View>
 
@@ -284,6 +296,8 @@ export default function OnboardingPhotoScreen() {
 
           {/* Skip for now */}
           <PressableScale
+            testID="onboarding-photo-skip"
+            accessibilityRole="button"
             onPress={handleSkip}
             style={{
               paddingVertical: SPACING.lg,
@@ -322,6 +336,10 @@ export default function OnboardingPhotoScreen() {
 
       <HaveInviteCodeLink style={{ marginTop: SPACING.sm, paddingVertical: 4 }} />
       <UseDifferentAccountLink style={{ marginTop: SPACING.sm }} />
-    </View>
+    </ScrollView>
   );
 }
+
+// Route-level crash fallback: a render error here shows "Try again" / "Go home" for this screen
+// instead of the whole-app root boundary (which re-mounts the same crashing screen).
+export { RouteErrorBoundary as ErrorBoundary } from "@/components/ErrorBoundary";

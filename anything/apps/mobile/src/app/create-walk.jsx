@@ -9,6 +9,7 @@ import {
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useRouter } from "expo-router";
+import { goBackOr } from "@/utils/navigationBack";
 import { useTranslation } from "react-i18next";
 import { ArrowLeft, Globe, Lock, Check, X, Search } from "lucide-react-native";
 import DateField from "@/components/DateField";
@@ -61,10 +62,13 @@ export default function CreateWalkPage() {
 
   const scheduledAt = useMemo(() => combineDateTime(date, time), [date, time]);
   const hasPin = coord && isValidCoord(coord.lat, coord.lng);
+  // Today with an earlier hour passed the date picker's minimum and created a walk in the past.
+  const isPast = !!scheduledAt && new Date(scheduledAt).getTime() <= Date.now();
   const canSubmit =
     !!currentPet?.id &&
     walkName.trim().length > 0 &&
     !!scheduledAt &&
+    !isPast &&
     (isPublic ? hasPin : true) &&
     !createMutation.isPending;
 
@@ -93,7 +97,7 @@ export default function CreateWalkPage() {
         inviteUserIds: isPublic ? [] : invitees.map((i) => i.id),
       },
       {
-        onSuccess: () => router.back(),
+        onSuccess: () => goBackOr(router, "/nearby-walks"),
       },
     );
   };
@@ -113,7 +117,7 @@ export default function CreateWalkPage() {
       >
         <TouchableOpacity accessibilityLabel={t("common.back")} accessibilityRole="button" hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
           testID="create-walk-back"
-          onPress={() => router.back()}
+          onPress={() => goBackOr(router, "/nearby-walks")}
           style={{
             width: 32,
             height: 32,
@@ -139,9 +143,12 @@ export default function CreateWalkPage() {
         {/* Walk name */}
         <Text style={styles.label}>{t("createWalk.walkNameLabel")}</Text>
         <TextInput
+          accessibilityLabel={t("createWalk.walkNameLabel")}
           testID="walk-name-input"
           value={walkName}
           onChangeText={setWalkName}
+          maxLength={80}
+          returnKeyType="next"
           placeholder={t("createWalk.walkNamePlaceholder")}
           placeholderTextColor={C.mutedBrown + "80"}
           style={styles.input}
@@ -158,12 +165,19 @@ export default function CreateWalkPage() {
             <TimeField value={time} onChange={setTime} testID="walk-time" />
           </View>
         </View>
+        {isPast ? (
+          <Text testID="walk-time-past" style={{ fontSize: 12, color: C.terracotta, marginTop: 6 }}>
+            {t("createWalk.pastTime")}
+          </Text>
+        ) : null}
 
         {/* Public / Private toggle */}
         <Text style={[styles.label, { marginTop: 20 }]}>{t("createWalk.whoCanJoinLabel")}</Text>
         <View style={{ flexDirection: "row", gap: 12 }}>
           <TouchableOpacity
             testID="toggle-public"
+            accessibilityRole="radio"
+            accessibilityState={{ selected: isPublic, checked: isPublic }}
             onPress={() => setIsPublic(true)}
             style={[styles.toggle, isPublic && styles.toggleActive]}
           >
@@ -174,6 +188,8 @@ export default function CreateWalkPage() {
           </TouchableOpacity>
           <TouchableOpacity
             testID="toggle-private"
+            accessibilityRole="radio"
+            accessibilityState={{ selected: !isPublic, checked: !isPublic }}
             onPress={() => setIsPublic(false)}
             style={[styles.toggle, !isPublic && styles.toggleActive]}
           >
@@ -193,6 +209,7 @@ export default function CreateWalkPage() {
         <Text style={[styles.label, { marginTop: 20 }]}>{t("createWalk.meetingPointLabel")}</Text>
         <WalkMapPicker coord={coord} onPick={setCoord} />
         <TextInput
+          accessibilityLabel={t("createWalk.meetingPointLabel")}
           testID="location-name-input"
           value={locationName}
           onChangeText={setLocationName}
@@ -208,6 +225,7 @@ export default function CreateWalkPage() {
             <View style={styles.searchRow}>
               <Search size={16} color={C.mutedBrown} />
               <TextInput
+                accessibilityLabel={t("createWalk.searchPlaceholder")}
                 testID="invite-search-input"
                 value={inviteQuery}
                 onChangeText={setInviteQuery}
@@ -222,6 +240,7 @@ export default function CreateWalkPage() {
               <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8, marginTop: 10 }}>
                 {invitees.map((i) => (
                   <TouchableOpacity
+                    accessibilityRole="button"
                     key={i.id}
                     testID={`invitee-chip-${i.id}`}
                     onPress={() => toggleInvitee(i)}
@@ -238,6 +257,8 @@ export default function CreateWalkPage() {
               const selected = invitees.some((i) => i.id === owner.id);
               return (
                 <TouchableOpacity
+                  accessibilityRole="button"
+                  accessibilityState={{ selected }}
                   key={owner.id}
                   testID={`invite-result-${owner.id}`}
                   onPress={() => toggleInvitee(owner)}
@@ -263,6 +284,7 @@ export default function CreateWalkPage() {
         {/* Notes */}
         <Text style={[styles.label, { marginTop: 20 }]}>{t("createWalk.notesLabel")}</Text>
         <TextInput
+          accessibilityLabel={t("createWalk.notesLabel")}
           testID="walk-notes-input"
           value={notes}
           onChangeText={setNotes}
@@ -275,6 +297,8 @@ export default function CreateWalkPage() {
         {/* Submit */}
         <TouchableOpacity
           testID="create-walk-submit"
+          accessibilityRole="button"
+          accessibilityState={{ disabled: !canSubmit, busy: createMutation.isPending }}
           onPress={handleCreate}
           disabled={!canSubmit}
           style={{
@@ -371,3 +395,7 @@ const styles = {
     borderColor: C.peach,
   },
 };
+
+// Route-level crash fallback: a render error here shows "Try again" / "Go home" for this screen
+// instead of the whole-app root boundary (which re-mounts the same crashing screen).
+export { RouteErrorBoundary as ErrorBoundary } from "@/components/ErrorBoundary";

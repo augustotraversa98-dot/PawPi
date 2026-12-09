@@ -1,5 +1,6 @@
 // @vitest-environment node
 import { describe, it, expect } from "vitest";
+import { createHash } from "node:crypto";
 import { existsSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { Hono } from "hono";
@@ -19,6 +20,7 @@ import { securityHeaders } from "./securityHeaders.js";
 import { HOME_COPY } from "@/lib/home/copy";
 import { appStoreUrl } from "@/lib/brand/tokens";
 import { LEGAL_TITLES } from "@/lib/legal/titles";
+import { AGENT_SKILLS } from "@/lib/agent/skills";
 
 const web = resolve(__dirname, "../../../..");
 const SPA_HTML = "<!doctype html><html><body>spa</body></html>";
@@ -221,9 +223,13 @@ describe("markdown negotiation", () => {
       ["es", "?lang=fr"],
     ]) {
       const body = await (await markdown(`/${page}${q}`)).text();
-      const source = readFileSync(resolve(web, `src/content/legal/${page}.${lang}.md`), "utf8");
+      // The page's markdown minus the explicit heading anchors (`## Title {#id}`), which only the web renderer uses.
+      const source = readFileSync(resolve(web, `src/content/legal/${page}.${lang}.md`), "utf8")
+        .trim()
+        .replace(/[ \t]*\{#[a-z0-9-]+\}[ \t]*$/gm, "");
       expect(body.startsWith(`# ${LEGAL_TITLES[page][lang]}\n`)).toBe(true);
-      expect(body).toContain(source.trim());
+      expect(body).toContain(source);
+      expect(body).not.toContain("{#");
       expect(body.includes(appStoreUrl(lang))).toBe(page === "support");
     }
   });
@@ -266,7 +272,7 @@ describe("/.well-known documents", () => {
     return res;
   };
 
-  it("API catalog: an RFC 9727 linkset naming only the real health endpoint", async () => {
+  it("API catalog: an RFC 9727 linkset naming the business directory and the health endpoint", async () => {
     const res = await get(API_CATALOG_PATH);
     expect(res.headers.get("content-type")).toBe("application/linkset+json");
     expect(res.headers.get("link")).toBe('</.well-known/api-catalog>; rel="api-catalog"');
@@ -274,23 +280,58 @@ describe("/.well-known documents", () => {
     expect(body).toEqual({
       linkset: [
         {
+          anchor: "https://www.pawpi.info/sitios.json",
+          "service-desc": [{ href: "https://www.pawpi.info/openapi.json", type: "application/openapi+json" }],
+          "service-doc": [{ href: "https://www.pawpi.info/llms.txt", type: "text/plain" }],
+          alternate: [{ href: "https://www.pawpi.info/mcp", type: "application/json", title: "MCP server (Streamable HTTP)" }],
+        },
+        {
           anchor: "https://www.pawpi.info/api/health/deep",
           status: [{ href: "https://www.pawpi.info/api/health/deep", type: "application/json" }],
         },
       ],
     });
-    // No OpenAPI document exists, so none may be advertised.
-    expect(JSON.stringify(API_CATALOG)).not.toMatch(/service-desc|openapi/i);
+    // Everything advertised is served: the health route, and the directory paths agentDirectory.js answers.
     expect(existsSync(resolve(web, "src/app/api/health/deep/route.js"))).toBe(true);
+    const served = ["/sitios.json", "/openapi.json", "/mcp", "/llms.txt"]; // agentDirectory.js + public/llms.txt
+    for (const href of JSON.stringify(API_CATALOG).match(/https:\/\/www\.pawpi\.info[^"]*/g)) {
+      const path = new URL(href).pathname;
+      if (path !== "/api/health/deep") expect(served).toContain(path);
+    }
+    expect(existsSync(resolve(web, "public/llms.txt"))).toBe(true);
   });
 
-  it("agent skills index: valid and empty", async () => {
+  it("agent skills index: v0.2.0 entries whose digests match the served SKILL.md bytes", async () => {
     const res = await get(SKILLS_INDEX_PATH);
     expect(res.headers.get("content-type")).toBe("application/json");
-    expect(await res.json()).toEqual({
-      $schema: "https://schemas.agentskills.io/discovery/0.2.0/schema.json",
-      skills: [],
-    });
+    const body = await res.json();
+    expect(body.$schema).toBe("https://schemas.agentskills.io/discovery/0.2.0/schema.json");
+    expect(body.skills.length).toBeGreaterThan(0);
+    expect(new Set(body.skills.map((s) => s.name)).size).toBe(body.skills.length);
+    for (const entry of body.skills) {
+      expect(Object.keys(entry).sort()).toEqual(["description", "digest", "name", "type", "url"]);
+      expect(entry.name).toMatch(/^[a-z0-9]+(-[a-z0-9]+)*$/);
+      expect(entry.name.length).toBeLessThanOrEqual(64);
+      expect(entry.type).toBe("skill-md");
+      expect(entry.description.length).toBeGreaterThan(0);
+      expect(entry.description.length).toBeLessThanOrEqual(1024);
+      expect(entry.url).toBe(`/.well-known/agent-skills/${entry.name}/SKILL.md`);
+      expect(entry.digest).toMatch(/^sha256:[0-9a-f]{64}$/);
+
+      const skill = await get(entry.url);
+      expect(skill.headers.get("content-type")).toBe("text/markdown; charset=utf-8");
+      const bytes = Buffer.from(await skill.arrayBuffer());
+      expect(`sha256:${createHash("sha256").update(bytes).digest("hex")}`).toBe(entry.digest);
+      // Frontmatter name and description match the index entry.
+      const text = bytes.toString("utf8");
+      expect(text.startsWith(`---\nname: ${entry.name}\ndescription: ${entry.description}\n---\n`)).toBe(true);
+    }
+  });
+
+  it.each(AGENT_SKILLS.map((s) => [s.name, s]))("skill %s claims nothing PawPi does not have", (_name, skill) => {
+    expect(skill.markdown).not.toMatch(/\b(mcp|a2a|openapi|android)\b/i);
+    expect(skill.markdown).not.toContain("🐾");
+    expect(skill.markdown.length / 4).toBeLessThan(5000);
   });
 
   it("ARD manifest: host, and entries that follow the schema", async () => {
@@ -317,7 +358,7 @@ describe("/.well-known documents", () => {
     expect(body).toEqual(AI_CATALOG);
   });
 
-  it.each([API_CATALOG_PATH, SKILLS_INDEX_PATH, AI_CATALOG_PATH])("HEAD %s works", async (path) => {
+  it.each([API_CATALOG_PATH, SKILLS_INDEX_PATH, AI_CATALOG_PATH, ...AGENT_SKILLS.map((s) => s.path)])("HEAD %s works", async (path) => {
     const res = await get(path, { method: "HEAD" });
     expect(await res.text()).toBe("");
   });

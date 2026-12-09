@@ -144,7 +144,7 @@ test("eligible user sees the celebratory lucky-day treatment + emphasized video 
   expect(getByText("🎉 You're one of today's lucky users!")).toBeTruthy();
   expect(
     getByText(
-      "You can share a short video today — just for today. A photo's always welcome too.",
+      "You can share up to 4 photos or videos today instead of 1 photo + 1 video. Just for today!",
     ),
   ).toBeTruthy();
   // The video option carries a "Today only" tag marking it as special.
@@ -251,4 +251,78 @@ describe("compose step keyboard avoidance", () => {
 
     addSpy.mockRestore();
   });
+});
+
+// ── Daily carousel (0181): everyone may add 1 photo + 1 video a day, lucky users up to 4 ──
+const carouselServer = (body) => {
+  global.fetch = jest.fn().mockResolvedValue({ ok: true, json: async () => body });
+};
+const allowance = (over = {}) => ({
+  lucky: false, limit: 2, used: 0, photos: 0, videos: 0, remaining: 2,
+  can_post_photo: true, can_post_video: true, next_slot: 1, ...over,
+});
+
+test("daily carousel: a non-lucky user is offered photo AND video, with no lucky banner or 'Today only' chip", async () => {
+  carouselServer({ eligible: false, lucky: false, video_allowed: true, allowance: allowance() });
+  const { getByTestId, queryByTestId, queryByText } = render(
+    <PostComposerModal visible petId={9} petName="Rex" onClose={jest.fn()} onPost={jest.fn()} />,
+  );
+  await waitFor(() => expect(getByTestId("composer-take-video")).toBeTruthy());
+  expect(getByTestId("composer-take-photo")).toBeTruthy();
+  expect(queryByTestId("composer-lucky-banner")).toBeNull();
+  expect(queryByText("Today only")).toBeNull();
+  expect(global.fetch).toHaveBeenCalledWith("/api/posts/video-eligibility?pet_id=9");
+});
+
+test("daily carousel: after the morning photo only the video is offered, and it says it joins today's post", async () => {
+  carouselServer({
+    eligible: false, lucky: false, video_allowed: true,
+    allowance: allowance({ used: 1, photos: 1, remaining: 1, can_post_photo: false, next_slot: 2 }),
+  });
+  const { getByTestId, queryByTestId } = render(
+    <PostComposerModal visible petId={9} petName="Rex" onClose={jest.fn()} onPost={jest.fn()} />,
+  );
+  await waitFor(() => expect(getByTestId("composer-take-video")).toBeTruthy());
+  expect(queryByTestId("composer-take-photo")).toBeNull();
+  expect(getByTestId("composer-adding-to-today")).toBeTruthy();
+});
+
+test("daily carousel: video first → only the photo is offered later", async () => {
+  carouselServer({
+    eligible: false, lucky: false, video_allowed: true,
+    allowance: allowance({ used: 1, videos: 1, remaining: 1, can_post_video: false, next_slot: 2 }),
+  });
+  const { getByTestId, queryByTestId } = render(
+    <PostComposerModal visible petId={9} petName="Rex" onClose={jest.fn()} onPost={jest.fn()} />,
+  );
+  await waitFor(() => expect(getByTestId("composer-adding-to-today")).toBeTruthy());
+  expect(getByTestId("composer-take-photo")).toBeTruthy();
+  expect(queryByTestId("composer-take-video")).toBeNull();
+});
+
+test("daily carousel: a lucky user sees the banner and both options until 4 items", async () => {
+  carouselServer({
+    eligible: true, lucky: true, video_allowed: true,
+    allowance: allowance({ lucky: true, limit: 4, used: 2, photos: 1, videos: 1, remaining: 2, next_slot: 3 }),
+  });
+  const { getByTestId, queryByText } = render(
+    <PostComposerModal visible petId={9} petName="Rex" onClose={jest.fn()} onPost={jest.fn()} />,
+  );
+  await waitFor(() => expect(getByTestId("composer-lucky-banner")).toBeTruthy());
+  expect(getByTestId("composer-take-photo")).toBeTruthy();
+  expect(getByTestId("composer-take-video")).toBeTruthy();
+  expect(queryByText("Today only")).toBeNull(); // video is not a lucky-only bonus any more
+});
+
+test("daily carousel: a full day offers nothing and says so", async () => {
+  carouselServer({
+    eligible: false, lucky: false, video_allowed: true,
+    allowance: allowance({ used: 2, photos: 1, videos: 1, remaining: 0, can_post_photo: false, can_post_video: false, next_slot: null }),
+  });
+  const { getByTestId, queryByTestId } = render(
+    <PostComposerModal visible petId={9} petName="Rex" onClose={jest.fn()} onPost={jest.fn()} />,
+  );
+  await waitFor(() => expect(getByTestId("composer-day-full")).toBeTruthy());
+  expect(queryByTestId("composer-take-photo")).toBeNull();
+  expect(queryByTestId("composer-take-video")).toBeNull();
 });

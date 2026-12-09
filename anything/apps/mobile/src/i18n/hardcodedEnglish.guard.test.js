@@ -57,5 +57,8 @@ describe("hardcoded English literals in screens/components", () => {
     const texts = scanSource(bad, "x.jsx").map((f) => f.text).sort();
     expect(texts).toEqual(["Close", "Create", "No routines yet", "Save Changes", "e.g., Breakfast"].sort());
     expect(scanSource(`export const A = () => <Text>{t("a.b")}</Text>;`, "y.jsx")).toEqual([]);
+    // R3-4: lowercase connectors between values, and English inside a child template literal.
+    const glue = `export const B = () => (<View><Text>{day} at {time}</Text><Text>with {pet}</Text><Text>{\`\${n} days ago\`}</Text><Text>{\`\${n} min\`}</Text><Text>km</Text></View>);`;
+    expect(scanSource(glue, "z.jsx").map((f) => f.text).sort()).toEqual(["at", "with", "{} days ago"].sort());
   });
 });

@@ -73,6 +73,29 @@ describe("DELETE /api/health/reminder-dismissals — clear early acks", () => {
     expect(params).toEqual([1, 7, 16, "%::early"]);
   });
 
+  // TestFlight 1.0.7 (2.1): a dose marked done, then moved to a later time, must come back — its mark is cleared.
+  it("instanceKey: also clears those exact keys of THIS routine, never another routine's", async () => {
+    auth.mockResolvedValue(SESSION);
+    sql.mockResolvedValueOnce([PROFILE_ROW]).mockResolvedValueOnce([{ id: 11 }]);
+
+    const moved = "reminder_16_med1_2026-12-08_1";
+    const otherRoutine = "reminder_99_med1_2026-12-08_1";
+    const earlyAck = "reminder_16_x_2026-12-08::early";
+    const qs = new URLSearchParams([
+      ["petId", "1"],
+      ["routineId", "16"],
+      ...[moved, otherRoutine, earlyAck].map((v) => ["instanceKey", v]),
+    ]);
+    const res = await DELETE(req(`?${qs}`));
+
+    expect(res.status).toBe(200);
+    const [strings, ...params] = sql.mock.calls[1];
+    const queryText = strings.join("?");
+    expect(queryText).toContain("instance_key LIKE");
+    expect(queryText).toContain("instance_key = ANY(");
+    expect(params).toEqual([1, 7, 16, "%::early", [moved]]);
+  });
+
   it("user profile not found -> 404", async () => {
     auth.mockResolvedValue(SESSION);
     sql.mockResolvedValueOnce([]); // no profile row

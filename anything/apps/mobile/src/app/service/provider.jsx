@@ -1,16 +1,11 @@
-import React, { useEffect, useMemo, useState, useCallback } from "react";
+import React, { useEffect, useMemo, useRef, useState, useCallback } from "react";
 import { trackFunnel } from "@/telemetry/track";
-import {
-  View,
-  Text,
-  Image,
-  ActivityIndicator,
-  ScrollView,
-  Modal,
-  Linking,
-  Alert,
-} from "react-native";
+import { View, Text, ActivityIndicator, ScrollView, Modal, Alert } from "react-native";
+// Network photos: cached, downsampled, retried (see RemoteImage).
+import Image from "@/components/ui/RemoteImage";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { usePageSheetTopInset } from "@/hooks/useSheetInsets";
+import { goBackOr } from "@/utils/navigationBack";
 import { useRouter, useLocalSearchParams } from "expo-router";
 import { useTranslation } from "react-i18next";
 import {
@@ -29,7 +24,7 @@ import {
   MATERIALS,
   BLUR,
 } from "@/constants/theme";
-import { PressableScale, GlassSurface } from "@/components/ui";
+import { PressableScale, GlassSurface, ErrorState, RetryButton } from "@/components/ui";
 import { RefreshableScrollView } from "@/components/RefreshableScrollView";
 import {
   useProviderProfile,
@@ -75,6 +70,7 @@ import { useCurrentPet } from "@/hooks/usePetProfile";
 import { formatMoney } from "@/utils/money";
 import { LinearGradient } from "expo-linear-gradient";
 import { friendlyErrorMessage } from "@/utils/appAlert";
+import { openUrlOrAlert } from "@/utils/openExternalUrl";
 
 // Storefront primary-action buckets (Services Hub P4a). A provider's capabilities[] (from
 // the public profile) decide the primary action: a SHOP (shop/pharmacy or any products)
@@ -109,6 +105,7 @@ function formatPrice(cents, currency) {
 // action bar + the capability→CTA logic below are unchanged from the pre-shell screen.
 export default function ProviderScreen() {
   const insets = useSafeAreaInsets();
+  const sheetTop = usePageSheetTopInset();
   const router = useRouter();
   const { t } = useTranslation();
   const { slug, capability } = useLocalSearchParams();
@@ -175,6 +172,7 @@ export default function ProviderScreen() {
   const [pickupQROpen, setPickupQROpen] = useState(false);
   const [bookingWithCredit, setBookingWithCredit] = useState(false);
   const buyWalkPackage = useBuyWalkPackage();
+  const buyingPackRef = useRef(false);
 
   // Schedule a walk against the prepaid pack (ticket B4): open the shared booking modal for the
   // walker capability, flagged pay-with-credit (no checkout — the credit is spent at pickup).
@@ -186,10 +184,13 @@ export default function ProviderScreen() {
   }, []);
   const handleBuyWalkPackage = useCallback(
     async (pkg) => {
+      // One checkout at a time (a same-frame double tap would open two payment orders).
+      if (buyingPackRef.current) return;
       if (!provider?.id || !petId) {
         Alert.alert(t("walkPackages.needPetTitle"), t("walkPackages.needPetBody"));
         return;
       }
+      buyingPackRef.current = true;
       try {
         const res = await buyWalkPackage.mutateAsync({
           petId,
@@ -198,9 +199,11 @@ export default function ProviderScreen() {
           rail: "mercadopago",
         });
         const url = res?.checkoutUrl || res?.deeplink;
-        if (url) Linking.openURL(url).catch(() => {});
+        if (url) openUrlOrAlert(url);
       } catch (e) {
         Alert.alert(t("walkPackages.buyErrorTitle"), friendlyErrorMessage(e));
+      } finally {
+        buyingPackRef.current = false;
       }
     },
     [provider?.id, petId, buyWalkPackage, t],
@@ -401,6 +404,8 @@ export default function ProviderScreen() {
           <View style={{ paddingVertical: SPACING.xxl, alignItems: "center" }}>
             <ActivityIndicator color={COLORS.coral} />
           </View>
+        ) : cart.productsError ? (
+          <ErrorState testID="provider-items-error" onRetry={() => cart.refetchProducts?.()} />
         ) : (
           <StorefrontBrowse
             products={shopProducts}
@@ -515,12 +520,12 @@ export default function ProviderScreen() {
         }}
       >
         <PressableScale accessibilityLabel={t("common.back")} accessibilityRole="button" hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
-          onPress={() => router.back()}
+          onPress={() => goBackOr(router, "/(tabs)/services")}
           style={{ marginRight: SPACING.md }}
         >
           <ArrowLeft size={22} color={COLORS.warmBrown} />
         </PressableScale>
-        <Text style={[TYPE.title2, { color: COLORS.warmBrown }]}>
+        <Text style={[TYPE.title2, { color: COLORS.warmBrown, flex: 1 }]} numberOfLines={1}>
           {provider?.name || t("servicesUi.shared.provider")}
         </Text>
       </GlassSurface>
@@ -557,10 +562,12 @@ export default function ProviderScreen() {
           >
             {t("servicesUi.provider.thisProviderIsnTAvailable")}
           </Text>
+          {/* A dropped connection lands here too: offer a way out other than Back. */}
+          {isError ? <RetryButton testID="provider-load-retry" onPress={() => refetch()} /> : null}
         </View>
       ) : (
         <RefreshableScrollView
-          refetch={adoptionEnabled ? [refetch, refetchAdoption] : refetch}
+          refetch={[refetch, adoptionEnabled && refetchAdoption, isShop && cart.refetchProducts]}
           stickyHeaderIndices={stickyHeaderIndices}
           contentContainerStyle={{ padding: SPACING.lg, paddingBottom: 120 }}
         >
@@ -639,16 +646,22 @@ export default function ProviderScreen() {
                         {
                           onSuccess: (res) => {
                             const thread = res?.thread;
-                            if (!thread) return;
+                            if (!thread?.id) {
+                              Alert.alert(t("adoption.listing.chatErrorTitle"), friendlyErrorMessage(null));
+                              return;
+                            }
                             router.push({
                               pathname: "/provider-chat",
                               params: {
                                 threadId: String(thread.id),
                                 providerName: provider.name || t("servicesUi.shared.provider"),
+                                providerSlug: provider.slug || "",
                                 ownerUserId: String(thread.owner_user_id),
                               },
                             });
                           },
+                          // A failed start used to just stop the spinner: the button looked dead.
+                          onError: (e) => Alert.alert(t("adoption.listing.chatErrorTitle"), friendlyErrorMessage(e)),
                         },
                       );
                     }}
@@ -790,7 +803,7 @@ export default function ProviderScreen() {
                 }}
               >
                 <Calendar size={18} color="#FFF" />
-                <Text style={[TYPE.headline, { color: "#FFF", fontWeight: "800" }]}>
+                <Text style={[TYPE.headline, { flexShrink: 1, color: "#FFF", fontWeight: "800" }]}>
                   {fromPrice != null && !showShop
                     ? t("providers.bookFromPrice", { price: formatPrice(fromPrice) })
                     : t("providers.book")}
@@ -855,12 +868,15 @@ export default function ProviderScreen() {
               alignItems: "center",
               gap: SPACING.sm,
               padding: SPACING.lg,
+              paddingTop: SPACING.lg + sheetTop,
             }}
           >
             <PressableScale
               testID="storefront-detail-back"
               onPress={() => setDetailId(null)}
+              accessibilityRole="button"
               accessibilityLabel={t("common.back")}
+              hitSlop={12}
             >
               <ArrowLeft size={22} color={COLORS.warmBrown} />
             </PressableScale>
@@ -922,6 +938,8 @@ export default function ProviderScreen() {
         onRequestClose={() => setShowCapChooser(false)}
       >
         <PressableScale
+          testID="cap-chooser-backdrop"
+          accessible={false}
           onPress={() => setShowCapChooser(false)}
           style={{
             flex: 1,
@@ -929,7 +947,9 @@ export default function ProviderScreen() {
             justifyContent: "flex-end",
           }}
         >
+          {/* Claims the touch so a tap on the sheet itself (title, padding) doesn't fall through and close it. */}
           <View
+            onStartShouldSetResponder={() => true}
             style={{
               backgroundColor: COLORS.cream,
               borderTopLeftRadius: RADIUS.card,
@@ -948,6 +968,7 @@ export default function ProviderScreen() {
             </Text>
             {bookableCaps.map((cap) => (
               <PressableScale
+                accessibilityRole="button"
                 key={cap}
                 testID={`storefront-cap-choose-${cap}`}
                 onPress={() => pickBookingCapability(cap)}

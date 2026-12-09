@@ -1,11 +1,13 @@
 import { Tabs } from "expo-router";
-import { StyleSheet } from "react-native";
+import { StyleSheet, Text } from "react-native";
 import { Home, CalendarClock, MessageSquare, Store } from "lucide-react-native";
 import { useTranslation } from "react-i18next";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { GlassSurface } from "@/components/ui";
 import { COLORS, RADIUS, MATERIALS, ELEVATION, BLUR } from "@/constants/theme";
 import "@/i18n"; // ensure i18n is initialized wherever the business tabs render
+
+const BUSINESS_TAB_LABEL_STYLE = { fontSize: 11, fontWeight: "600", letterSpacing: 0.2 };
 
 // Business mode v2 tab shell — the daily hub for a provider/business account: Today · Bookings ·
 // Messages · Profile. Shown only in business mode (the post-login gate routes a staff-only account
@@ -48,9 +50,26 @@ export default function BusinessLayout() {
           />
         ),
         tabBarActiveTintColor: COLORS.coral,
-        tabBarInactiveTintColor: "#B5947F",
+        // Muted brand brown (the old off-palette #B5947F was ~2.8:1 on cream; this is ~5:1), as the pet-owner bar.
+        tabBarInactiveTintColor: COLORS.mutedBrown,
         tabBarItemStyle: { paddingVertical: 4 },
-        tabBarLabelStyle: { fontSize: 11, fontWeight: "600", letterSpacing: 0.2 },
+        tabBarLabelStyle: BUSINESS_TAB_LABEL_STYLE,
+        // Fixed 62pt bar: cap the label's font scale and keep it on one line, as the pet-owner bar does
+        // (at large system font sizes the label was cut off at the bottom of the pill).
+        tabBarLabel: ({ color, children, position }) => (
+          <Text
+            numberOfLines={1}
+            maxFontSizeMultiplier={1.3}
+            style={[
+              BUSINESS_TAB_LABEL_STYLE,
+              { color, textAlign: "center" },
+              position === "beside-icon" ? { marginStart: 5 } : null,
+            ]}
+          >
+            {children}
+          </Text>
+        ),
+        tabBarHideOnKeyboard: true,
       }}
     >
       <Tabs.Screen
@@ -90,3 +109,7 @@ export default function BusinessLayout() {
     </Tabs>
   );
 }
+
+// Route-level crash fallback: a render error here shows "Try again" / "Go home" for this screen
+// instead of the whole-app root boundary (which re-mounts the same crashing screen).
+export { RouteErrorBoundary as ErrorBoundary } from "@/components/ErrorBoundary";

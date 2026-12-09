@@ -2,6 +2,7 @@ import {
   RECURRENCE_FREQUENCY,
   getRecurrenceRule,
   parseWalkTime,
+  walkStartDate,
   formatFrequency,
   buildEventNotes,
   combineDateAndTime,
@@ -25,18 +26,37 @@ describe("getRecurrenceRule", () => {
     });
   });
 
-  it("WEEKLY with days → weekly + daysOfTheWeek (0 = Sunday preserved)", () => {
+  // Night run 2 (R2-F-05): routine days are Monday = 0 (DayChips / WalkItem / reminder generator) while
+  // expo-calendar's DayOfTheWeek is Sunday = 1 … Saturday = 7. The old assertion pinned the raw
+  // pass-through, which put a Mon/Wed/Fri walk on Sun/Tue/Thu.
+  it("WEEKLY with days → weekly + daysOfTheWeek in expo numbering (Mon=0 → 2, Sun=6 → 1)", () => {
     expect(
-      getRecurrenceRule({ frequency: ROUTINE_FREQUENCY.WEEKLY, days: [1, 3, 5] }),
+      getRecurrenceRule({ frequency: ROUTINE_FREQUENCY.WEEKLY, days: [0, 2, 4, 6] }),
     ).toEqual({
       frequency: RECURRENCE_FREQUENCY.WEEKLY,
       interval: 1,
       daysOfTheWeek: [
+        { dayOfTheWeek: 2 },
+        { dayOfTheWeek: 4 },
+        { dayOfTheWeek: 6 },
         { dayOfTheWeek: 1 },
-        { dayOfTheWeek: 3 },
-        { dayOfTheWeek: 5 },
       ],
     });
+  });
+
+  it("WEEKDAYS / WEEKENDS / BIWEEKLY repeat weekly instead of becoming a one-off block", () => {
+    expect(getRecurrenceRule({ frequency: ROUTINE_FREQUENCY.WEEKDAYS }).daysOfTheWeek).toEqual(
+      [2, 3, 4, 5, 6].map((d) => ({ dayOfTheWeek: d })),
+    );
+    expect(getRecurrenceRule({ frequency: ROUTINE_FREQUENCY.WEEKENDS }).daysOfTheWeek).toEqual(
+      [7, 1].map((d) => ({ dayOfTheWeek: d })),
+    );
+    const bi = getRecurrenceRule({ frequency: ROUTINE_FREQUENCY.BIWEEKLY, days: [3] });
+    expect(bi).toEqual({ frequency: RECURRENCE_FREQUENCY.WEEKLY, interval: 2, daysOfTheWeek: [{ dayOfTheWeek: 5 }] });
+  });
+
+  it("invalid stored days are ignored", () => {
+    expect(getRecurrenceRule({ frequency: ROUTINE_FREQUENCY.WEEKLY, days: [9, -1, "x"] })).toBeNull();
   });
 
   it("WEEKLY with no days → null (not enough to recur)", () => {
@@ -81,13 +101,33 @@ describe("parseWalkTime", () => {
   });
 });
 
+describe("walkStartDate", () => {
+  // Tuesday 2026-12-08, 07:00 local.
+  const tue = new Date(2026, 11, 8, 7, 0, 0);
+  it("a Mon/Thu walk added on a Tuesday starts on Thursday at the walk time", () => {
+    const d = walkStartDate({ time: "08:15", frequency: ROUTINE_FREQUENCY.WEEKLY, days: [0, 3] }, tue);
+    expect([d.getFullYear(), d.getMonth(), d.getDate(), d.getHours(), d.getMinutes()]).toEqual([2026, 11, 10, 8, 15]);
+  });
+  it("a walk on today's weekday starts today", () => {
+    const d = walkStartDate({ time: "18:00", frequency: ROUTINE_FREQUENCY.WEEKLY, days: [1] }, tue);
+    expect(d.getDate()).toBe(8);
+  });
+  it("daily / once start today; a weekend walk starts Saturday", () => {
+    expect(walkStartDate({ time: "08:00", frequency: ROUTINE_FREQUENCY.DAILY }, tue).getDate()).toBe(8);
+    expect(walkStartDate({ time: "08:00", frequency: ROUTINE_FREQUENCY.WEEKENDS }, tue).getDate()).toBe(12);
+  });
+  it("a malformed time does not throw", () => {
+    expect(() => walkStartDate({ time: undefined, frequency: "daily" }, tue)).not.toThrow();
+  });
+});
+
 describe("formatFrequency", () => {
   it("daily", () => {
     expect(formatFrequency({ frequency: ROUTINE_FREQUENCY.DAILY })).toBe("daily");
   });
-  it("weekly with days lists the day names", () => {
+  it("weekly with days lists the day names (Monday = 0)", () => {
     expect(
-      formatFrequency({ frequency: ROUTINE_FREQUENCY.WEEKLY, days: [1, 3] }),
+      formatFrequency({ frequency: ROUTINE_FREQUENCY.WEEKLY, days: [0, 2] }),
     ).toBe("every Mon, Wed");
   });
   it("monthly with preferred day", () => {

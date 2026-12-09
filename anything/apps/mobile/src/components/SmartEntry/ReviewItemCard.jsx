@@ -5,7 +5,16 @@ import { Check, Plus, X } from "lucide-react-native";
 import { COLORS, TYPE, RADIUS, SPACING, MATERIALS } from "@/constants/theme";
 import DateField from "@/components/DateField";
 import TimeField from "@/components/TimeField";
-import { CHOICES, datedTodayInstead, fieldsFor, isSupported, missingFields } from "@/utils/smartEntry/review";
+import {
+  CHOICES,
+  datedTodayInstead,
+  fieldsFor,
+  firstRingDay,
+  isSupported,
+  missingFields,
+  periodDays,
+  reminderDateProblem,
+} from "@/utils/smartEntry/review";
 
 // One proposed item on the Quick add review screen: tick, the owner's own words, and every field editable in place (native
 // date and time pickers, never typed dates). Nothing here saves anything.
@@ -60,6 +69,45 @@ function Chips({ id, field, value, options, onChange, disabled }) {
   );
 }
 
+// Which pet an item is about, when the owner talked about several. Names are the owner's own, so no translation.
+function PetChips({ draft, pets, onChange, disabled }) {
+  const { t } = useTranslation();
+  return (
+    <View style={{ gap: 4 }}>
+      <Text style={[TYPE.caption, { color: COLORS.mutedBrown }]}>{t("smartEntry.field.pet")}</Text>
+      <View accessibilityRole="radiogroup" style={{ flexDirection: "row", flexWrap: "wrap", gap: SPACING.sm }}>
+        {pets.map((pet) => {
+          const selected = draft.petId === pet.id;
+          return (
+            <TouchableOpacity
+              key={pet.id}
+              testID={`${draft.id}-pet-${pet.id}`}
+              disabled={disabled}
+              onPress={() => onChange(pet.id)}
+              accessibilityRole="radio"
+              accessibilityState={{ selected, disabled }}
+              style={{
+                flexDirection: "row",
+                alignItems: "center",
+                gap: 4,
+                minHeight: 44,
+                paddingHorizontal: SPACING.md,
+                borderRadius: RADIUS.chip,
+                borderWidth: 1.5,
+                borderColor: selected ? COLORS.coral : MATERIALS.hairline,
+                backgroundColor: MATERIALS.surface,
+              }}
+            >
+              {selected && <Check size={14} color={COLORS.coral} />}
+              <Text style={[TYPE.subhead, { color: COLORS.warmBrown, fontWeight: selected ? "800" : "600" }]}>{pet.name}</Text>
+            </TouchableOpacity>
+          );
+        })}
+      </View>
+    </View>
+  );
+}
+
 function Times({ id, value, onChange, disabled }) {
   const { t } = useTranslation();
   const times = Array.isArray(value) && value.length ? value : [""];
@@ -109,10 +157,12 @@ function Field({ draft, spec, onChange, disabled, today }) {
   const value = draft.fields[key];
   const label = t(`smartEntry.field.${key}`);
   const testID = `${draft.id}-${key}`;
-  const todayDate = () => {
-    const [y, m, d] = today.split("-").map(Number);
+  const asDate = (day) => {
+    const [y, m, d] = day.split("-").map(Number);
     return new Date(y, m - 1, d);
   };
+  // A dated reminder starts on a day it can still ring; a medication course may start today.
+  const earliest = draft.type === "reminder" && draft.fields.care_type !== "medication" ? firstRingDay() : today;
 
   let control;
   if (editor === "date") {
@@ -122,8 +172,8 @@ function Field({ draft, spec, onChange, disabled, today }) {
           testID={testID}
           value={value || ""}
           onChange={onChange}
-          maximumDate={extra.past ? todayDate() : undefined}
-          minimumDate={extra.future ? todayDate() : undefined}
+          maximumDate={extra.past ? asDate(today) : undefined}
+          minimumDate={extra.future ? asDate(earliest) : undefined}
         />
       </View>
     );
@@ -164,14 +214,16 @@ function Field({ draft, spec, onChange, disabled, today }) {
   );
 }
 
-export default function ReviewItemCard({ draft, today, saved, failed, disabled, onToggle, onChangeField }) {
+export default function ReviewItemCard({ draft, today, saved, failed, disabled, onToggle, onChangeField, pets = [], onChangePet }) {
   const { t } = useTranslation();
   const supported = isSupported(draft);
   const missing = supported ? missingFields(draft) : [];
+  const dateProblem = supported ? reminderDateProblem(draft) : null;
   const locked = disabled || saved;
   const checked = saved || (draft.selected && missing.length === 0);
   const checkDisabled = locked || missing.length > 0;
   const title = t(`smartEntry.type.${draft.type}`);
+  const period = draft.type === "health_log" && !!draft.fields.end_date && !missing.includes("end_date") ? periodDays(draft.fields).length : 0;
 
   return (
     <View
@@ -223,6 +275,12 @@ export default function ReviewItemCard({ draft, today, saved, failed, disabled, 
           {t(draft.basis === "owner_said" ? "smartEntry.suggestedSaid" : "smartEntry.suggestedTypical")}
         </Text>
       )}
+      {/* "Rabies vaccine in 6 months": the repeat is the typical one, not something the owner said. */}
+      {!draft.suggested && draft.basis === "typical" && (
+        <Text testID={`typical-${draft.id}`} style={[TYPE.subhead, { color: COLORS.warmBrown, fontWeight: "700" }]}>
+          {t("smartEntry.typicalRepeat")}
+        </Text>
+      )}
 
       {!!draft.quote && <Text style={[TYPE.caption, { color: COLORS.mutedBrown, fontStyle: "italic" }]}>“{draft.quote}”</Text>}
 
@@ -230,6 +288,10 @@ export default function ReviewItemCard({ draft, today, saved, failed, disabled, 
         <Text style={[TYPE.body, { color: COLORS.warmBrown }]}>
           {t(draft.fields.reason === "one_time_reminder" ? "smartEntry.oneTimeReminder" : "smartEntry.unsupportedBody")}
         </Text>
+      )}
+
+      {supported && pets.length > 1 && (
+        <PetChips draft={draft} pets={pets} disabled={locked} onChange={(petId) => onChangePet?.(draft.id, petId)} />
       )}
 
       {supported &&
@@ -248,9 +310,21 @@ export default function ReviewItemCard({ draft, today, saved, failed, disabled, 
         <Text style={[TYPE.caption, { color: COLORS.mutedBrown }]}>{t("smartEntry.vaccineLead")}</Text>
       )}
 
+      {period > 1 && !saved && (
+        <Text testID={`period-${draft.id}`} style={[TYPE.subhead, { color: COLORS.warmBrown }]}>
+          {t("smartEntry.periodNote", { count: period })}
+        </Text>
+      )}
+
       {supported && datedTodayInstead(draft, today) && !saved && (
         <Text testID={`today-notice-${draft.id}`} style={[TYPE.subhead, { color: COLORS.warmBrown }]}>
           {t("smartEntry.datedToday")}
+        </Text>
+      )}
+
+      {!!dateProblem && !saved && (
+        <Text testID={`date-problem-${draft.id}`} style={[TYPE.subhead, { color: COLORS.warmBrown }]}>
+          {t(dateProblem === "too_soon" ? "smartEntry.reminderTooSoon" : "smartEntry.reminderTooFar")}
         </Text>
       )}
 

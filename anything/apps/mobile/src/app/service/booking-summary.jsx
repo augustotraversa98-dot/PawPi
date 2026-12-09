@@ -1,5 +1,5 @@
 import React, { useRef, useState } from "react";
-import { View, Text, ActivityIndicator, Linking, Alert } from "react-native";
+import { View, Text, ActivityIndicator, Alert } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useRouter, useLocalSearchParams } from "expo-router";
 import { useTranslation } from "react-i18next";
@@ -16,7 +16,7 @@ import {
 } from "lucide-react-native";
 import { COLORS } from "@/constants/colors";
 import { TYPE, RADIUS, SPACING, MATERIALS, BLUR } from "@/constants/theme";
-import { Card, PressableScale, GlassSurface } from "@/components/ui";
+import { Card, PressableScale, GlassSurface, RetryButton } from "@/components/ui";
 import { RefreshableScrollView } from "@/components/RefreshableScrollView";
 import { useBookingDetail, useStartThread } from "@/hooks/useProviders";
 import { useCareAccessGrants, useUpdateGrant } from "@/hooks/useCareAccessGrants";
@@ -33,6 +33,8 @@ import { formatDisplayDate, formatDisplayTime } from "@/utils/canonicalDateTime"
 import { deriveOpenNow } from "@/utils/providerHours";
 import { friendlyErrorMessage } from "@/utils/appAlert";
 import { formatMoney as money } from "@/utils/money";
+import { goBackOr } from "@/utils/navigationBack";
+import { openUrlOrAlert } from "@/utils/openExternalUrl";
 
 // BOOKING DETAIL (My Activity → a booking, upcoming OR past). Shows WHAT service, WHAT was done
 // (notes), status, when, provider, pet, the LOCATION (with directions + message provider), and
@@ -74,6 +76,10 @@ export default function BookingSummaryScreen() {
   const updateGrant = useUpdateGrant(petId);
   const { mutate: startThread, isPending: startingThread } = useStartThread();
 
+  const statusKey = [booking?.booking_status, booking?.status].find((s) =>
+    BOOKING_STATUSES.includes(s),
+  );
+
   const paidLabel = booking
     ? money(booking.paid?.amount_cents, booking.paid?.currency)
     : null;
@@ -93,9 +99,7 @@ export default function BookingSummaryScreen() {
         ? `${location.lat},${location.lng}`
         : location?.address;
     if (!query) return;
-    Linking.openURL(
-      `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(query)}`,
-    );
+    openUrlOrAlert(`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(query)}`);
   };
 
   const messageProvider = () => {
@@ -105,7 +109,10 @@ export default function BookingSummaryScreen() {
       {
         onSuccess: (res) => {
           const thread = res?.thread;
-          if (!thread) return;
+          if (!thread?.id) {
+            Alert.alert(t("adoption.listing.chatErrorTitle"), friendlyErrorMessage(null));
+            return;
+          }
           router.push({
             pathname: "/provider-chat",
             params: {
@@ -115,6 +122,8 @@ export default function BookingSummaryScreen() {
             },
           });
         },
+        // A failed start used to just stop the spinner: the button looked dead.
+        onError: (e) => Alert.alert(t("adoption.listing.chatErrorTitle"), friendlyErrorMessage(e)),
       },
     );
   };
@@ -160,8 +169,10 @@ export default function BookingSummaryScreen() {
         }}
       >
         <PressableScale
-          onPress={() => router.back()}
+          onPress={() => goBackOr(router, "/(tabs)/services")}
+          accessibilityRole="button"
           accessibilityLabel={t("common.back")}
+          hitSlop={12}
           style={{ marginRight: SPACING.md + 2 }}
         >
           <ArrowLeft size={22} color={COLORS.warmBrown} />
@@ -202,6 +213,7 @@ export default function BookingSummaryScreen() {
           >
             {t("bookingSummary.errorBody")}
           </Text>
+          {isError ? <RetryButton testID="booking-summary-retry" onPress={() => refetch()} /> : null}
         </View>
       ) : (
         <RefreshableScrollView
@@ -211,17 +223,16 @@ export default function BookingSummaryScreen() {
           <Card level="sm" borderColor={COLORS.peach} style={{ padding: SPACING.lg }}>
             <SummaryRow label={t("bookingSummary.service")} value={booking.service_name} />
             <SummaryRow label={t("bookingSummary.whatWasDone")} value={booking.notes} />
-            {/* A recognized booking_status renders the styled status chip; a legacy/unknown
-                status falls back to its raw lifecycle value so the row is never blank. */}
+            {/* A recognized booking_status (or a legacy status with the same name) renders the
+                styled, translated status chip. An unknown value is never shown raw (it would be an
+                untranslated database word) — the row then reads "None". */}
             <SummaryRow
               label={t("bookingSummary.status")}
-              value={booking.booking_status || booking.status}
+              value={null}
+              emptyText={t("bookingSummary.none")}
               valueNode={
-                BOOKING_STATUSES.includes(booking.booking_status) ? (
-                  <BookingStatusChip
-                    status={booking.booking_status}
-                    testID="booking-summary-status-chip"
-                  />
+                statusKey ? (
+                  <BookingStatusChip status={statusKey} testID="booking-summary-status-chip" />
                 ) : undefined
               }
             />
@@ -253,7 +264,7 @@ export default function BookingSummaryScreen() {
                   {location?.name || booking.provider_name || t("bookingSummary.location")}
                 </Text>
                 {openNow === true ? (
-                  <Text style={[TYPE.caption, { color: "#3FA34D", fontWeight: "800" }]}>
+                  <Text style={[TYPE.caption, { color: COLORS.sageDark, fontWeight: "800" }]}>
                     {t("discover.openNow")}
                   </Text>
                 ) : openNow === false ? (
@@ -271,6 +282,7 @@ export default function BookingSummaryScreen() {
               <View style={{ flexDirection: "row", gap: SPACING.sm, marginTop: SPACING.md }}>
                 {location && (location.address || (location.lat != null && location.lng != null)) ? (
                   <PressableScale
+                    accessibilityRole="button"
                     testID="booking-summary-directions"
                     onPress={openDirections}
                     style={{
@@ -294,6 +306,7 @@ export default function BookingSummaryScreen() {
                 ) : null}
                 {providerId != null ? (
                   <PressableScale
+                    accessibilityRole="button"
                     testID="booking-summary-message"
                     onPress={messageProvider}
                     style={{
@@ -328,7 +341,7 @@ export default function BookingSummaryScreen() {
             <Card
               testID="booking-summary-share"
               level="sm"
-              borderColor={activeGrant ? "#3FA34D" : COLORS.peach}
+              borderColor={activeGrant ? COLORS.sageDark : COLORS.peach}
               style={{ padding: SPACING.lg, marginTop: SPACING.md }}
             >
               <View style={{ flexDirection: "row", alignItems: "center", gap: SPACING.sm }}>
@@ -349,14 +362,15 @@ export default function BookingSummaryScreen() {
                     testID="booking-summary-shared"
                     style={{ flexDirection: "row", alignItems: "center", gap: 4 }}
                   >
-                    <Check size={16} color="#3FA34D" />
-                    <Text style={[TYPE.subhead, { color: "#3FA34D", fontWeight: "800" }]}>
+                    <Check size={16} color={COLORS.sageDark} />
+                    <Text style={[TYPE.subhead, { color: COLORS.sageDark, fontWeight: "800" }]}>
                       {t("bookingSummary.shared")}
                     </Text>
                   </View>
                   <GrantAccess grant={activeGrant} petName={booking.pet_name || t("dataAccess.yourPet")} />
                   <View style={{ flexDirection: "row", gap: SPACING.md, marginTop: SPACING.sm }}>
                     <PressableScale
+                      accessibilityRole="button"
                       testID="booking-summary-change"
                       onPress={() => setShowShare(true)}
                       style={{ paddingVertical: SPACING.sm, paddingRight: SPACING.md }}
@@ -366,6 +380,7 @@ export default function BookingSummaryScreen() {
                       </Text>
                     </PressableScale>
                     <PressableScale
+                      accessibilityRole="button"
                       testID="booking-summary-revoke"
                       onPress={revokeAccess}
                       style={{ paddingVertical: SPACING.sm, paddingHorizontal: SPACING.md }}
@@ -390,6 +405,7 @@ export default function BookingSummaryScreen() {
                     <GrantAccess grant={endedGrant} petName={booking.pet_name || t("dataAccess.yourPet")} />
                   ) : null}
                   <PressableScale
+                    accessibilityRole="button"
                     testID="booking-summary-share-cta"
                     onPress={() => setShowShare(true)}
                     style={{
@@ -404,7 +420,7 @@ export default function BookingSummaryScreen() {
                     }}
                   >
                     <ShieldCheck size={16} color="#FFF" />
-                    <Text style={[TYPE.subhead, { color: "#FFF", fontWeight: "800" }]}>
+                    <Text style={[TYPE.subhead, { flexShrink: 1, color: "#FFF", fontWeight: "800" }]}>
                       {t("bookingSummary.shareRecords")}
                     </Text>
                   </PressableScale>
@@ -416,6 +432,7 @@ export default function BookingSummaryScreen() {
           {/* Leave a review — completed booking with a provider only. */}
           {canReview ? (
             <PressableScale
+              accessibilityRole="button"
               testID="booking-summary-review"
               onPress={() => setShowReview(true)}
               style={{
@@ -439,6 +456,7 @@ export default function BookingSummaryScreen() {
           {/* View provider — links out to the storefront. */}
           {booking.provider_slug ? (
             <PressableScale
+              accessibilityRole="button"
               testID="booking-summary-view-provider"
               onPress={() =>
                 router.push({
@@ -455,7 +473,7 @@ export default function BookingSummaryScreen() {
                 paddingVertical: SPACING.md,
               }}
             >
-              <Text style={[TYPE.subhead, { fontWeight: "800", color: COLORS.coral }]}>
+              <Text style={[TYPE.subhead, { flexShrink: 1, fontWeight: "800", color: COLORS.coral }]}>
                 {t("bookingSummary.viewProvider")}
               </Text>
               <ChevronRight size={16} color={COLORS.coral} />

@@ -119,3 +119,16 @@ test("at 100% AND already celebrated → the card is retired (renders nothing)",
   expect(queryByTestId("getting-started-celebration")).toBeNull();
   expect(queryByTestId("getting-started-card")).toBeNull();
 });
+
+test("waits for remembered progress before rendering (no 0% flash)", () => {
+  mockState = stateWith({ progressReady: false });
+  const { queryByTestId } = render(<GettingStartedCard />);
+  expect(queryByTestId("getting-started-card")).toBeNull();
+});
+
+test("retired for this pet (all done on a previous visit) → never shows again", () => {
+  mockState = stateWith({ progressReady: true, retired: true });
+  const { queryByTestId } = render(<GettingStartedCard />);
+  expect(queryByTestId("getting-started-card")).toBeNull();
+  expect(queryByTestId("getting-started-celebration")).toBeNull();
+});

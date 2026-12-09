@@ -12,8 +12,15 @@ import {
 import KeyboardAwareScrollView from "@/components/KeyboardAwareScrollView";
 import { X, Check, Play, Edit3, Users, AlertCircle } from "lucide-react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { usePageSheetTopInset } from "@/hooks/useSheetInsets";
 import { useLogWalk } from "@/hooks/useHealthTracking";
+import useDiscardGuard from "@/hooks/useDiscardGuard";
 import WalkTrackingSettings from "./WalkTrackingSettings";
+import StartWalkModal from "./StartWalkModal";
+import PostWalkFeedbackModal from "./PostWalkFeedbackModal";
+import { useCurrentPet } from "@/hooks/usePetProfile";
+import { speciesCan } from "@/constants/species";
+import { speciesT } from "@/utils/speciesCopy";
 import { WALK_TRACKING_INTEGRATIONS_ENABLED } from "@/constants/featureFlags";
 import { useTranslation } from "react-i18next";
 import {
@@ -43,9 +50,18 @@ export default function WalkActivityModal({
 }) {
   const { t } = useTranslation();
   const insets = useSafeAreaInsets();
+  // iOS pageSheets already start below the status bar; only Android (full-screen, edge-to-edge) needs it.
+  const sheetTop = usePageSheetTopInset();
   const logWalkMutation = useLogWalk();
+  const { data: currentPet } = useCurrentPet();
+  // Species without walks (a cat, a rabbit…) log an activity / play session by hand: no "Start walk" timer (0178).
+  const canWalk = speciesCan(currentPet?.species, "walks");
+  // "Start walk" times a real walk (StartWalkModal), then PostWalkFeedbackModal saves it. It used to only say
+  // "Walk started!" and close, with nothing timed or saved.
+  const [timerVisible, setTimerVisible] = useState(false);
+  const [finishedWalk, setFinishedWalk] = useState(null);
 
-  const [step, setStep] = useState(initialMode);
+  const [step, setStep] = useState(canWalk ? initialMode : "walkLog");
   const [showConfirmation, setShowConfirmation] = useState(false);
   const [confirmationMessage, setConfirmationMessage] = useState("");
 
@@ -62,7 +78,7 @@ export default function WalkActivityModal({
   const [walkNotes, setWalkNotes] = useState("");
 
   const resetForm = () => {
-    setStep("quickChoice");
+    setStep(canWalk ? "quickChoice" : "walkLog");
     setShowConfirmation(false);
     setConfirmationMessage("");
     setDuration("20");
@@ -77,12 +93,18 @@ export default function WalkActivityModal({
   };
 
   const handleStartWalk = () => {
-    setConfirmationMessage(t("trackers.walk.startedMsg"));
-    setShowConfirmation(true);
-    setTimeout(() => {
-      resetForm();
-      onClose();
-    }, 1500);
+    setTimerVisible(true);
+  };
+
+  const handleTimedWalkFinished = (walkData) => {
+    setTimerVisible(false);
+    setFinishedWalk(walkData);
+  };
+
+  const handleTimedWalkSaved = () => {
+    setFinishedWalk(null);
+    resetForm();
+    onClose();
   };
 
   const handleWalkLogSubmit = async () => {
@@ -111,7 +133,7 @@ export default function WalkActivityModal({
         notes: walkNotes,
       });
 
-      setConfirmationMessage(t("trackers.walk.loggedMsg"));
+      setConfirmationMessage(speciesT(t, currentPet?.species, "trackers.walk.loggedMsg"));
       setShowConfirmation(true);
       setTimeout(() => {
         resetForm();
@@ -122,10 +144,29 @@ export default function WalkActivityModal({
     }
   };
 
-  const handleClose = () => {
+  const closeAndReset = () => {
     resetForm();
     onClose();
   };
+  // Android Back / X on a filled manual walk log asks before throwing it away (R2-D-22), like the other
+  // health logs. Untouched form, the quick-choice step or the "logged" confirmation close at once; Back
+  // mid-save is ignored.
+  const handleClose = useDiscardGuard({
+    isDirty: () =>
+      !showConfirmation &&
+      step === "walkLog" &&
+      (duration !== "20" ||
+        distance !== decimalToInput(1) ||
+        pace !== "normal" ||
+        energyAfter !== "normal" ||
+        pottyPoo !== 0 ||
+        pottyPee !== 0 ||
+        route.trim() !== "" ||
+        location.trim() !== "" ||
+        walkNotes.trim() !== ""),
+    onClose: closeAndReset,
+    busy: !!logWalkMutation.isPending,
+  });
 
   return (
     <Modal
@@ -135,7 +176,7 @@ export default function WalkActivityModal({
       onRequestClose={handleClose}
     >
       <View
-        style={{ flex: 1, backgroundColor: C.cream, paddingTop: insets.top }}
+        style={{ flex: 1, backgroundColor: C.cream, paddingTop: sheetTop }}
       >
         {/* Header */}
         <View
@@ -150,7 +191,7 @@ export default function WalkActivityModal({
           }}
         >
           <Text style={{ fontSize: 20, fontWeight: "800", color: C.warmBrown }}>
-            {step === "walkLog" && t("trackers.walk.titleLog")}
+            {step === "walkLog" && speciesT(t, currentPet?.species, "trackers.walk.titleLog")}
             {step === "quickChoice" && t("trackers.walk.titleActivity")}
           </Text>
           <TouchableOpacity accessibilityLabel={t("common.close")} accessibilityRole="button" hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
@@ -220,6 +261,7 @@ export default function WalkActivityModal({
               </Text>
 
               <TouchableOpacity
+                accessibilityRole="button"
                 onPress={handleStartWalk}
                 style={{
                   backgroundColor: C.coral,
@@ -271,6 +313,7 @@ export default function WalkActivityModal({
               </TouchableOpacity>
 
               <TouchableOpacity
+                accessibilityRole="button"
                 onPress={() => setStep("walkLog")}
                 style={{
                   backgroundColor: C.card,
@@ -346,6 +389,7 @@ export default function WalkActivityModal({
                   {t("trackers.walk.durationLabel")}
                 </Text>
                 <TextInput
+                  accessibilityLabel={t("trackers.walk.durationLabel")}
                   value={duration}
                   onChangeText={setDuration}
                   keyboardType="number-pad"
@@ -374,6 +418,7 @@ export default function WalkActivityModal({
                   {t("trackers.walk.distanceLabel")}
                 </Text>
                 <TextInput
+                  accessibilityLabel={t("trackers.walk.distanceLabel")}
                   value={distance}
                   onChangeText={setDistance}
                   keyboardType="decimal-pad"
@@ -404,6 +449,7 @@ export default function WalkActivityModal({
                 <View style={{ flexDirection: "row", gap: 8 }}>
                   {["relaxed", "normal", "active"].map((p) => (
                     <TouchableOpacity
+                      accessibilityRole="button"
                       key={p}
                       onPress={() => setPace(p)}
                       style={{
@@ -421,10 +467,9 @@ export default function WalkActivityModal({
                           fontSize: 13,
                           fontWeight: pace === p ? "700" : "600",
                           color: pace === p ? "#FFF" : C.warmBrown,
-                          textTransform: "capitalize",
                         }}
                       >
-                        {p}
+                        {t(`walkFeedback.paceOpt.${p}`)}
                       </Text>
                     </TouchableOpacity>
                   ))}
@@ -446,6 +491,7 @@ export default function WalkActivityModal({
                 <View style={{ flexDirection: "row", gap: 8 }}>
                   {["low", "normal", "high"].map((e) => (
                     <TouchableOpacity
+                      accessibilityRole="button"
                       key={e}
                       onPress={() => setEnergyAfter(e)}
                       style={{
@@ -463,10 +509,9 @@ export default function WalkActivityModal({
                           fontSize: 13,
                           fontWeight: energyAfter === e ? "700" : "600",
                           color: energyAfter === e ? "#FFF" : C.warmBrown,
-                          textTransform: "capitalize",
                         }}
                       >
-                        {e}
+                        {t(`walkFeedback.level.${e}`)}
                       </Text>
                     </TouchableOpacity>
                   ))}
@@ -499,6 +544,7 @@ export default function WalkActivityModal({
                     <View style={{ flexDirection: "row", gap: 6 }}>
                       {[0, 1, 2, 3].map((count) => (
                         <TouchableOpacity
+                          accessibilityRole="button"
                           key={count}
                           onPress={() => setPottyPoo(count)}
                           style={{
@@ -539,6 +585,7 @@ export default function WalkActivityModal({
                     <View style={{ flexDirection: "row", gap: 6 }}>
                       {[0, 1, 2, 3].map((count) => (
                         <TouchableOpacity
+                          accessibilityRole="button"
                           key={count}
                           onPress={() => setPottyPee(count)}
                           style={{
@@ -582,6 +629,7 @@ export default function WalkActivityModal({
                   {t("trackers.walk.routeLabel")}
                 </Text>
                 <TextInput
+                  accessibilityLabel={t("trackers.walk.routeLabel")}
                   value={route}
                   onChangeText={setRoute}
                   placeholder={t("trackers.walk.routePlaceholder")}
@@ -611,6 +659,7 @@ export default function WalkActivityModal({
                   {t("trackers.walk.notesLabel")}
                 </Text>
                 <TextInput
+                  accessibilityLabel={t("trackers.walk.notesLabel")}
                   value={walkNotes}
                   onChangeText={setWalkNotes}
                   placeholder={t("trackers.walk.notesPlaceholder")}
@@ -657,6 +706,7 @@ export default function WalkActivityModal({
 
               {/* Submit */}
               <TouchableOpacity
+                accessibilityRole="button"
                 onPress={handleWalkLogSubmit}
                 disabled={logWalkMutation.isPending}
                 style={{
@@ -685,18 +735,33 @@ export default function WalkActivityModal({
                 )}
               </TouchableOpacity>
 
-              <TouchableOpacity
-                onPress={() => setStep("quickChoice")}
-                style={{ alignItems: "center", paddingVertical: 8 }}
-              >
-                <Text style={{ fontSize: 14, color: C.mutedBrown }}>
-                  {t("trackers.walk.back")}
-                </Text>
-              </TouchableOpacity>
+              {canWalk ? (
+                <TouchableOpacity
+                  accessibilityRole="button"
+                  onPress={() => setStep("quickChoice")}
+                  style={{ alignItems: "center", paddingVertical: 8 }}
+                >
+                  <Text style={{ fontSize: 14, color: C.mutedBrown }}>
+                    {t("trackers.walk.back")}
+                  </Text>
+                </TouchableOpacity>
+              ) : null}
             </View>
           )}
         </KeyboardAwareScrollView>
       </View>
+      <StartWalkModal
+        visible={timerVisible}
+        onClose={() => setTimerVisible(false)}
+        petName={currentPet?.name}
+        onWalkComplete={handleTimedWalkFinished}
+      />
+      <PostWalkFeedbackModal
+        visible={!!finishedWalk}
+        onClose={() => setFinishedWalk(null)}
+        walkData={finishedWalk}
+        onComplete={handleTimedWalkSaved}
+      />
     </Modal>
   );
 }

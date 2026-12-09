@@ -2,6 +2,8 @@ import sql from "@/app/api/utils/sql";
 import { auth } from "@/auth";
 import { resolveUserId } from "@/app/api/utils/currentUser";
 import { withRequestContext } from "@/app/api/utils/requestContext";
+import { adminAllowed } from "@/app/api/utils/adminOnly";
+import { recordAdminAction } from "@/app/api/utils/adminAudit";
 
 // POST /api/admin/provider-claims/[id]/decision — admin approves or rejects one
 // claim (0125). Body: { decision: 'approve' | 'reject', note?: string }.
@@ -12,6 +14,8 @@ import { withRequestContext } from "@/app/api/utils/requestContext";
 //   • upserts the claimant as an active 'owner' in provider_staff, and
 //   • marks THIS claim approved, and
 //   • auto-rejects every other pending claim on the same provider.
+//
+// Both decisions take an optional `note`, stored as evidence.decision_note.
 //
 // Reject is a plain UPDATE — provider_claims' UPDATE policy already opens to
 // admins via app_is_admin().
@@ -33,8 +37,8 @@ async function POST(request, { params }) {
     if (userId == null) {
       return Response.json({ error: "Forbidden" }, { status: 403 });
     }
-    const [{ is_admin }] = await sql`SELECT app_is_admin() AS is_admin`;
-    if (!is_admin) {
+    // Roles (0168): the narrower permission for this endpoint; app_is_admin() until 0168 is applied.
+    if (!(await adminAllowed("claims.decide"))) {
       return Response.json({ error: "Forbidden" }, { status: 403 });
     }
 
@@ -45,7 +49,8 @@ async function POST(request, { params }) {
       body = {};
     }
     const decision = typeof body?.decision === "string" ? body.decision : null;
-    const note = typeof body?.note === "string" ? body.note.trim().slice(0, 2000) : null;
+    const note =
+      typeof body?.note === "string" && body.note.trim() ? body.note.trim().slice(0, 2000) : null;
     if (decision !== "approve" && decision !== "reject") {
       return Response.json(
         { error: "decision must be 'approve' or 'reject'" },
@@ -72,13 +77,30 @@ async function POST(request, { params }) {
       );
     }
 
+    // The reviewer's optional note goes into evidence.decision_note (jsonb merge), never over `note`, which is what
+    // the claimant wrote. The row's own UPDATE policy already opens to admins.
+    const saveDecisionNote = async () => {
+      if (!note) return;
+      await sql`
+        UPDATE provider_claims
+        SET evidence = COALESCE(evidence, '{}'::jsonb) || jsonb_build_object('decision_note', ${note}::text)
+        WHERE id = ${claimId}
+      `;
+    };
+
     if (decision === "approve") {
       await sql`SELECT app_claim_provider(${claimId}::int, ${userId}::int)`;
+      await saveDecisionNote();
       const [claim] = await sql`
         SELECT id, provider_id, claimant_user_profile_id, status,
                decided_at, decided_by
         FROM provider_claims WHERE id = ${claimId}
       `;
+      await recordAdminAction("claim_approve", {
+        targetType: "provider_claim",
+        targetId: claimId,
+        metadata: { provider_id: existing.provider_id, with_note: Boolean(note) },
+      });
       return Response.json({ claim });
     }
 
@@ -88,10 +110,16 @@ async function POST(request, { params }) {
       SET status = 'rejected',
           decided_at = now(),
           decided_by = ${userId},
-          note = COALESCE(${note}, note)
+          evidence = CASE WHEN ${note}::text IS NULL THEN evidence
+                          ELSE COALESCE(evidence, '{}'::jsonb) || jsonb_build_object('decision_note', ${note}::text) END
       WHERE id = ${claimId}
       RETURNING id, provider_id, claimant_user_profile_id, status, decided_at, decided_by
     `;
+    await recordAdminAction("claim_reject", {
+      targetType: "provider_claim",
+      targetId: claimId,
+      metadata: { provider_id: existing.provider_id, with_note: Boolean(note) },
+    });
     return Response.json({ claim });
   } catch (error) {
     console.error(

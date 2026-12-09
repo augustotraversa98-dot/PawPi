@@ -60,9 +60,20 @@ export function actionLabel(name) {
 // Body areas a photo check can target (ids are stored on the routine; only the wording is localized).
 const PHOTO_AREAS = ["paws", "ears", "eyes", "teeth", "skin_fur", "face", "full_body", "other"];
 
+// A routine saved with the area's display label ("Paws", "Skin & Fur") instead of its id showed up untranslated as
+// "PAWS Check" / "Take photo of Paws" in Spanish too (1.0.7 TestFlight). Map labels and odd casing back to the id.
+const AREA_ALIASES = { skin_and_fur: "skin_fur", skin: "skin_fur", fur: "skin_fur", body: "full_body" };
+function areaId(bodyArea) {
+  if (bodyArea == null || bodyArea === "") return bodyArea;
+  const key = String(bodyArea).trim().toLowerCase().replace(/[\s&/-]+/g, "_").replace(/^_+|_+$/g, "");
+  const id = AREA_ALIASES[key] ?? key;
+  return PHOTO_AREAS.includes(id) ? id : bodyArea;
+}
+
 // Noun phrase for the area, e.g. "ears" / "las orejas". Unknown/missing area -> the raw id with
 // underscores replaced (the previous behaviour) or the "body area" fallback.
-export function photoAreaPhrase(bodyArea) {
+export function photoAreaPhrase(rawArea) {
+  const bodyArea = areaId(rawArea);
   if (bodyArea && PHOTO_AREAS.includes(bodyArea)) {
     return gt(`generatedUi.areas.${bodyArea}`, String(bodyArea).replace("_", " "));
   }
@@ -71,7 +82,8 @@ export function photoAreaPhrase(bodyArea) {
 }
 
 // "PAWS Check" style reminder title for a photo-check schedule.
-export function photoCheckTitle(bodyArea) {
+export function photoCheckTitle(rawArea) {
+  const bodyArea = areaId(rawArea);
   const upper = bodyArea?.toUpperCase() || "BODY";
   if (bodyArea && PHOTO_AREAS.includes(bodyArea)) {
     return gt(`generatedUi.photoCheckTitle.${bodyArea}`, `${upper} Check`);

@@ -1,5 +1,7 @@
 import React, { useMemo, useState } from "react";
-import { View, Text, Image, ScrollView, TextInput } from "react-native";
+import { View, Text, ScrollView, TextInput } from "react-native";
+// Network photos: cached, downsampled, retried (see RemoteImage).
+import Image from "@/components/ui/RemoteImage";
 import { Search, Heart, Package, Plus } from "lucide-react-native";
 import { Card, PressableScale } from "@/components/ui";
 import { COLORS } from "@/constants/colors";
@@ -110,6 +112,7 @@ export default function StorefrontBrowse({
       >
         <Search size={18} color={COLORS.mutedBrown} />
         <TextInput
+          accessibilityLabel={t("storefront.searchInStore")}
           testID="storefront-search"
           value={query}
           onChangeText={setQuery}
@@ -136,6 +139,7 @@ export default function StorefrontBrowse({
                 key={c ?? "__all"}
                 testID={`storefront-cat-${c ?? "all"}`}
                 onPress={() => setCategory(c)}
+                accessibilityRole="button"
                 accessibilityState={{ selected }}
                 style={{
                   paddingHorizontal: SPACING.md + 2,
@@ -205,6 +209,7 @@ function ProductGridCard({
     <PressableScale
       testID={`${idPrefix}-product-${product.id}`}
       onPress={onPress}
+      accessibilityRole="button"
       style={{ width, marginBottom: SPACING.md }}
     >
       <Card
@@ -242,8 +247,10 @@ function ProductGridCard({
           <PressableScale
             testID={`${idPrefix}-fav-${product.id}`}
             onPress={onToggleFavorite}
+            accessibilityRole="button"
+            accessibilityState={{ selected: !!isFavorite }}
             accessibilityLabel={t("storefront.favorite")}
-            hitSlop={8}
+            hitSlop={12}
             style={{
               position: "absolute",
               top: 6,

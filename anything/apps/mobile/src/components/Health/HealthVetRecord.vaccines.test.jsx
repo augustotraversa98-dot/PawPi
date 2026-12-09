@@ -123,7 +123,7 @@ beforeEach(() => {
 });
 
 const expandHistory = (screen) =>
-  fireEvent.press(screen.getByText("Medical history"));
+  void screen /* the Medical history group is open from the start */;
 
 describe("Vet Record — three groups", () => {
   test("renders the three group headers (English)", () => {

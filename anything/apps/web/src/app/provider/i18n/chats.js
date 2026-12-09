@@ -21,6 +21,7 @@ export default {
     emptyTitle: "No chats yet",
     emptyBody: "When a pet owner messages you, it appears here.",
     select: "Select a conversation to start chatting",
+    backToChats: "Back to chats",
     server: {
       blockedText: "Your text contains language that isn't allowed. Please edit it and try again.",
       emptyMessage: "A message must have text or an attachment",
@@ -47,6 +48,7 @@ export default {
     emptyTitle: "Todavía no hay conversaciones",
     emptyBody: "Cuando alguien te escriba, la conversación va a aparecer acá.",
     select: "Elegí una conversación para empezar a chatear",
+    backToChats: "Volver a los chats",
     server: {
       blockedText: "Tu texto tiene palabras que no están permitidas. Editalo y probá de nuevo.",
       emptyMessage: "El mensaje tiene que tener texto o un archivo adjunto.",

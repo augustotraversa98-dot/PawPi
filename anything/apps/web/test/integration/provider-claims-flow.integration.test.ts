@@ -357,8 +357,9 @@ describe('admin decision flow', () => {
 
   it('admin reject: marks the claim rejected, does NOT touch ownership', async () => {
     const [claim] = await raw<{ id: number }[]>`
-      insert into provider_claims (provider_id, claimant_user_profile_id, status)
-      values (1000, ${OWNER1.profileId}, 'pending') returning id
+      insert into provider_claims (provider_id, claimant_user_profile_id, status, note, evidence)
+      values (1000, ${OWNER1.profileId}, 'pending', 'This is my clinic', ${raw.json({ website: 'https://example.com' })})
+      returning id
     `;
     authState.session = {
       user: { id: ADMIN.authUserId, email: ADMIN.email, name: 'Admin' },
@@ -371,6 +372,13 @@ describe('admin decision flow', () => {
       { params: { id: String(claim.id) } },
     );
     expect(res.status).toBe(200);
+
+    // The reviewer's note is kept beside the claimant's evidence; the claimant's own note and evidence are untouched.
+    const [after] = await raw<{ note: string; evidence: Record<string, string> }[]>`
+      select note, evidence from provider_claims where id = ${claim.id}
+    `;
+    expect(after.note).toBe('This is my clinic');
+    expect(after.evidence).toEqual({ website: 'https://example.com', decision_note: 'Cannot verify' });
 
     const [prov] = await raw<{ owner_user_profile_id: number; claim_status: string }[]>`
       select owner_user_profile_id, claim_status from providers where id = 1000

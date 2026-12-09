@@ -78,6 +78,15 @@ function looksLikeEnglishProse(raw) {
   return hasSpace || capitalised;
 }
 
+// R3-4: lowercase connector text between expressions ("{day} at {time}", "with {pet}", "{n} of {total}") is
+// not "prose" by the rule above (no capital, often no space), but it is English the user reads.
+const CONNECTORS = new Set(["at", "with", "of", "per", "by", "ago", "and", "or", "from", "to", "on", "in", "for", "the", "left", "more", "less", "since", "until"]);
+function looksLikeEnglishConnector(raw) {
+  const s = String(raw).replace(/\s+/g, " ").trim();
+  if (!/^[a-z]{2,}( [a-z]+)*[.,:;!?]?$/.test(s)) return false;
+  return s.replace(/[.,:;!?]$/, "").split(" ").some((w) => CONNECTORS.has(w));
+}
+
 function calleeName(node) {
   if (!node) return "";
   if (node.type === "Identifier") return node.name;
@@ -128,11 +137,19 @@ function scanSource(code, filename = "file.jsx") {
   traverse(ast, {
     JSXText(path) {
       const text = path.node.value;
-      if (looksLikeEnglishProse(text)) add(path.node, "jsx-text", text);
+      if (looksLikeEnglishProse(text) || looksLikeEnglishConnector(text)) add(path.node, "jsx-text", text);
     },
     JSXExpressionContainer(path) {
       // {"Some text"} or {`Some text`} as a JSX child (not as an attribute value).
       if (path.parent.type === "JSXAttribute") return;
+      // {`${n} of ${total}`} as a child: the literal parts are rendered text too.
+      const expr = path.node.expression;
+      if (expr.type === "TemplateLiteral" && expr.expressions.length > 0) {
+        const parts = expr.quasis.map((q) => q.value.cooked).join(" ");
+        if (looksLikeEnglishProse(parts.replace(/[^A-Za-z' ]+/g, " ")) || looksLikeEnglishConnector(parts.replace(/[^a-z ]+/g, " "))) {
+          add(expr, "jsx-text", literalText(expr));
+        }
+      }
       branchLiterals(path.node.expression).forEach((lit) => {
         const text = literalText(lit);
         if (text !== null && looksLikeEnglishProse(text)) add(lit, "jsx-text", text);
@@ -172,4 +189,4 @@ function scanSource(code, filename = "file.jsx") {
   return findings;
 }
 
-module.exports = { scanSource, looksLikeEnglishProse };
+module.exports = { scanSource, looksLikeEnglishProse, looksLikeEnglishConnector };

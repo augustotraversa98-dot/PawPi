@@ -11,6 +11,7 @@ import {
   ActivityIndicator,
 } from "react-native";
 import KeyboardSafeSheet from "@/components/KeyboardSafeSheet";
+import useFormBaseline from "@/hooks/useFormBaseline";
 import {
   X,
   Pill,
@@ -189,6 +190,12 @@ function RowActions({ onEdit, onDelete, editLabel, deleteLabel }) {
 
 const canonical = (v) => canonicalizeDateValue(v);
 
+// R2-C-08: the "Enable reminders" toggle on medications / vaccines / preventives only stored
+// reminder_enabled — no app or server code schedules a notification from it, so switching it on
+// promised reminders that never came. Hidden (like the unwired Reminder Settings switches, #952)
+// until a scheduler reads the flag; the saved value is still round-tripped unchanged on edit.
+export const SHOW_UNWIRED_CARE_REMINDERS = false;
+
 export default function MedicationModal({
   visible,
   onClose,
@@ -282,6 +289,14 @@ export default function MedicationModal({
     scrollViewRef.current?.scrollTo({ y: 0, animated: false });
   };
 
+  // Edit opens the form at the TOP of the sheet; from a card further down the list nothing visible
+  // happened (the form appeared off-screen above). Bring it into view (QA night 2026-12-05 N-48).
+  const openEdit = (id) => {
+    setEditingId(id);
+    setShowAddForm(true);
+    scrollViewRef.current?.scrollTo({ y: 0, animated: true });
+  };
+
   const openAdd = () => {
     setEditingId(null);
     resetActiveForm();
@@ -296,8 +311,7 @@ export default function MedicationModal({
     setMedPrescribedBy(med.prescribed_by || "");
     setMedNotes(med.notes || "");
     setMedReminderEnabled(!!med.reminder_enabled);
-    setEditingId(med.id);
-    setShowAddForm(true);
+    openEdit(med.id);
   };
 
   const saveMedication = async () => {
@@ -318,7 +332,7 @@ export default function MedicationModal({
       else await createMed.mutateAsync(payload);
       closeForm();
     } catch (e) {
-      Alert.alert(tc("required"), friendlyErrorMessage(e, "common.error"));
+      Alert.alert(t("common.error"), friendlyErrorMessage(e, "common.couldNotSave"));
     }
   };
 
@@ -327,7 +341,7 @@ export default function MedicationModal({
       { text: tc("cancel"), style: "cancel" },
       {
         text: tc("markCompleted"),
-        onPress: () => updateMed.mutate({ id: med.id, status: "completed" }),
+        onPress: () => updateMed.mutate({ id: med.id, status: "completed" }, { onError: showMutationError }),
       },
     ]);
   };
@@ -340,8 +354,7 @@ export default function MedicationModal({
     setVaxClinic(vax.clinic_name || "");
     setVaxNotes(vax.notes || "");
     setVaxReminderEnabled(!!vax.reminder_enabled);
-    setEditingId(vax.id);
-    setShowAddForm(true);
+    openEdit(vax.id);
   };
 
   const saveVaccine = async () => {
@@ -362,7 +375,7 @@ export default function MedicationModal({
       else await createVax.mutateAsync(payload);
       closeForm();
     } catch (e) {
-      Alert.alert(tc("required"), friendlyErrorMessage(e, "common.error"));
+      Alert.alert(t("common.error"), friendlyErrorMessage(e, "common.couldNotSave"));
     }
   };
 
@@ -375,8 +388,7 @@ export default function MedicationModal({
     setPrevNextDue(canonical(prev.next_due));
     setPrevNotes(prev.notes || "");
     setPrevReminderEnabled(!!prev.reminder_enabled);
-    setEditingId(prev.id);
-    setShowAddForm(true);
+    openEdit(prev.id);
   };
 
   const savePreventive = async () => {
@@ -398,9 +410,13 @@ export default function MedicationModal({
       else await createPrev.mutateAsync(payload);
       closeForm();
     } catch (e) {
-      Alert.alert(tc("required"), friendlyErrorMessage(e, "common.error"));
+      Alert.alert(t("common.error"), friendlyErrorMessage(e, "common.couldNotSave"));
     }
   };
+
+  // Delete / mark-complete fire-and-forget mutations: a failure (offline, server) must say so
+  // instead of leaving the row in place with no feedback.
+  const showMutationError = (e) => Alert.alert(t("common.error"), friendlyErrorMessage(e, "common.couldNotSave"));
 
   const confirmDelete = (name, onConfirm) => {
     Alert.alert(tc("deleteTitle", { name }), tc("deleteBody"), [
@@ -425,19 +441,21 @@ export default function MedicationModal({
       }}
     >
       <Plus size={20} color="#FFF" />
-      <Text style={{ fontSize: 15, fontWeight: "700", color: "#FFF" }}>{label}</Text>
+      <Text style={{ flexShrink: 1, fontSize: 15, fontWeight: "700", color: "#FFF" }}>{label}</Text>
     </TouchableOpacity>
   );
 
   const formActions = (onSave, pending) => (
     <View style={{ flexDirection: "row", gap: 10, marginTop: 16 }}>
       <TouchableOpacity
+        accessibilityRole="button"
         onPress={closeForm}
         style={{ flex: 1, backgroundColor: C.sand, borderRadius: 12, padding: 14, alignItems: "center" }}
       >
         <Text style={{ fontSize: 15, fontWeight: "700", color: C.warmBrown }}>{tc("cancel")}</Text>
       </TouchableOpacity>
       <TouchableOpacity
+        accessibilityRole="button"
         onPress={onSave}
         disabled={pending}
         style={{ flex: 1, backgroundColor: pending ? C.mutedBrown + "60" : C.coral, borderRadius: 12, padding: 14, alignItems: "center" }}
@@ -463,6 +481,20 @@ export default function MedicationModal({
     </View>
   );
 
+  // Android Back / X with an open, edited add/edit form asks before throwing it away (R2-C-16).
+  // The baseline is re-taken whenever a form opens (add or edit prefill) or the tab changes.
+  const formValues = !showAddForm
+    ? null
+    : activeTab === "medications"
+      ? [medName, medDose, medFrequency, medPrescribedBy, medNotes, medReminderEnabled]
+      : activeTab === "vaccines"
+        ? [vaxName, vaxDateGiven, vaxDueDate, vaxClinic, vaxNotes, vaxReminderEnabled]
+        : [prevProductName, prevType, prevFrequency, prevLastGiven, prevNextDue, prevNotes, prevReminderEnabled];
+  const isDirty = useFormBaseline(formValues, { visible, resetKeys: [showAddForm, editingId, activeTab] });
+  const isBusy =
+    createMed.isPending || updateMed.isPending || createVax.isPending ||
+    updateVax.isPending || createPrev.isPending || updatePrev.isPending;
+
   const TABS = [
     { key: "medications", label: tc("tabMedications"), Icon: Pill },
     ...(can("viewVaccinations") ? [{ key: "vaccines", label: tc("tabVaccines"), Icon: Syringe }] : []),
@@ -473,11 +505,13 @@ export default function MedicationModal({
     <KeyboardSafeSheet
       visible={visible}
       onRequestClose={onClose}
+      isDirty={isDirty}
+      busy={isBusy}
       variant="sheet"
       backgroundColor={C.cream}
       scrollRef={scrollViewRef}
       contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: 20 }}
-      header={(
+      header={({ requestClose }) => (
         <>
           <View
             style={{
@@ -489,7 +523,7 @@ export default function MedicationModal({
             }}
           >
             <Text style={{ fontSize: 20, fontWeight: "800", color: C.warmBrown }}>{tc("title")}</Text>
-            <TouchableOpacity onPress={onClose} accessibilityRole="button" accessibilityLabel={tc("cancel")}>
+            <TouchableOpacity onPress={requestClose} accessibilityRole="button" accessibilityLabel={tc("cancel")}>
               <X size={24} color={C.warmBrown} />
             </TouchableOpacity>
           </View>
@@ -517,12 +551,18 @@ export default function MedicationModal({
                   }}
                 >
                   <Icon size={18} color={active ? "#FFF" : C.warmBrown} />
+                  {/* One line that shrinks to fit: at font scale 1.3 "Medicamentos" broke mid-word (QA night N-51). */}
                   <Text
+                    testID={`medication-tab-label-${key}`}
+                    numberOfLines={1}
+                    adjustsFontSizeToFit
+                    minimumFontScale={0.7}
                     style={{
                       fontSize: 11,
                       fontWeight: "700",
                       color: active ? "#FFF" : C.warmBrown,
                       marginTop: 4,
+                      textAlign: "center",
                     }}
                   >
                     {label}
@@ -576,11 +616,13 @@ export default function MedicationModal({
                 <Field label={tc("fieldNotes")}>
                   <Input value={medNotes} onChangeText={setMedNotes} placeholder={tc("phNotes")} multiline />
                 </Field>
+                {SHOW_UNWIRED_CARE_REMINDERS && (
                 <ReminderToggle
                   enabled={medReminderEnabled}
                   onToggle={() => setMedReminderEnabled((v) => !v)}
                   label={tc("fieldEnableReminders")}
                 />
+                )}
                 {formActions(saveMedication, createMed.isPending || updateMed.isPending)}
               </>
             ))}
@@ -614,7 +656,7 @@ export default function MedicationModal({
                         </TouchableOpacity>
                         <Actions
                           onEdit={() => editMedication(med)}
-                          onDelete={() => confirmDelete(med.name, () => deleteMed.mutate(med.id))}
+                          onDelete={() => confirmDelete(med.name, () => deleteMed.mutate(med.id, { onError: showMutationError }))}
                           editLabel={tc("edit")}
                           deleteLabel={tc("delete")}
                         />
@@ -645,7 +687,7 @@ export default function MedicationModal({
                         {med.notes ? <Text style={{ ...styles.rowLine, fontStyle: "italic", marginTop: 4 }}>{med.notes}</Text> : null}
                         <Actions
                           onEdit={() => editMedication(med)}
-                          onDelete={() => confirmDelete(med.name, () => deleteMed.mutate(med.id))}
+                          onDelete={() => confirmDelete(med.name, () => deleteMed.mutate(med.id, { onError: showMutationError }))}
                           editLabel={tc("edit")}
                           deleteLabel={tc("delete")}
                         />
@@ -686,11 +728,13 @@ export default function MedicationModal({
                 <Field label={tc("fieldNotes")}>
                   <Input value={vaxNotes} onChangeText={setVaxNotes} placeholder={tc("phNotes")} multiline />
                 </Field>
+                {SHOW_UNWIRED_CARE_REMINDERS && (
                 <ReminderToggle
                   enabled={vaxReminderEnabled}
                   onToggle={() => setVaxReminderEnabled((v) => !v)}
                   label={tc("fieldEnableReminders")}
                 />
+                )}
                 {formActions(saveVaccine, createVax.isPending || updateVax.isPending)}
               </>
             ))}
@@ -713,7 +757,7 @@ export default function MedicationModal({
                     {vax.notes ? <Text style={{ ...styles.rowLine, fontStyle: "italic", marginTop: 4 }}>{vax.notes}</Text> : null}
                     <Actions
                       onEdit={() => editVaccine(vax)}
-                      onDelete={() => confirmDelete(vax.name, () => deleteVax.mutate(vax.id))}
+                      onDelete={() => confirmDelete(vax.name, () => deleteVax.mutate(vax.id, { onError: showMutationError }))}
                       editLabel={tc("edit")}
                       deleteLabel={tc("delete")}
                     />
@@ -750,6 +794,7 @@ export default function MedicationModal({
                       const sel = prevType === type.key;
                       return (
                         <TouchableOpacity
+                          accessibilityRole="button"
                           key={type.key}
                           onPress={() => setPrevType(type.key)}
                           style={{
@@ -783,11 +828,13 @@ export default function MedicationModal({
                 <Field label={tc("fieldNotes")}>
                   <Input value={prevNotes} onChangeText={setPrevNotes} placeholder={tc("phNotes")} multiline />
                 </Field>
+                {SHOW_UNWIRED_CARE_REMINDERS && (
                 <ReminderToggle
                   enabled={prevReminderEnabled}
                   onToggle={() => setPrevReminderEnabled((v) => !v)}
                   label={tc("fieldEnableReminders")}
                 />
+                )}
                 {formActions(savePreventive, createPrev.isPending || updatePrev.isPending)}
               </>
             ))}
@@ -818,7 +865,7 @@ export default function MedicationModal({
                     {prev.notes ? <Text style={{ ...styles.rowLine, fontStyle: "italic", marginTop: 4 }}>{prev.notes}</Text> : null}
                     <Actions
                       onEdit={() => editPreventive(prev)}
-                      onDelete={() => confirmDelete(prev.product_name, () => deletePrev.mutate(prev.id))}
+                      onDelete={() => confirmDelete(prev.product_name, () => deletePrev.mutate(prev.id, { onError: showMutationError }))}
                       editLabel={tc("edit")}
                       deleteLabel={tc("delete")}
                     />

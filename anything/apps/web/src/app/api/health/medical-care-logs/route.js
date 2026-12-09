@@ -137,10 +137,10 @@ async function POST(request) {
           DO NOTHING
         RETURNING id
       )
-      SELECT * FROM new_log
+      SELECT new_log.*, (SELECT species FROM pets WHERE pets.id = new_log.pet_id) AS pet_species FROM new_log
     `;
 
-    recordBusinessEvent("health_log_created");
+    recordBusinessEvent("health_log_created", "ok", "none", result[0]?.pet_species);
     return Response.json({ log: result[0] }, { status: 201 });
   } catch (error) {
     console.error("[health/medical-care-logs] Error creating log:", error);

@@ -88,8 +88,8 @@ describe("ProviderServices", () => {
     expect(screen.getByText("Annual checkup")).toBeInTheDocument();
     expect(screen.getByText("Old grooming")).toBeInTheDocument();
     // price_cents 5000 → $50.00; null → em-dash
-    expect(screen.getByText("$50.00")).toBeInTheDocument();
-    expect(screen.getByText("$10.00")).toBeInTheDocument();
+    expect(screen.getByText("$50")).toBeInTheDocument();
+    expect(screen.getByText("$10")).toBeInTheDocument();
     expect(screen.getByText("30 min")).toBeInTheDocument();
     // status badges distinguish active vs inactive
     expect(screen.getByText("Active")).toBeInTheDocument();

@@ -9,6 +9,7 @@ import React, { useEffect, useRef, useState } from "react";
 import { Animated, View, Text, StyleSheet } from "react-native";
 import Svg, { Path, Circle } from "react-native-svg";
 import { COLORS } from "@/constants/colors";
+import { useReducedMotion } from "@/hooks/useAccessibilityPrefs";
 import {
   RING_SEGMENTS,
   RING_GAP_DEG,
@@ -37,7 +38,9 @@ function arcPath(cx, cy, r, startDeg, endDeg) {
   return `M ${start.x} ${start.y} A ${r} ${r} 0 ${large} 0 ${end.x} ${end.y}`;
 }
 
-export function CareRing({ state, size = 120, strokeWidth = 12, onPressSegment, showCenter = true }) {
+// `accessibilityLabel` (e.g. "Rex's care ring, 2 of 3 done") makes the ring one labelled image for screen
+// readers; without it the ring is hidden from them (the caller shows the same progress as text).
+export function CareRing({ state, size = 120, strokeWidth = 12, onPressSegment, showCenter = true, accessibilityLabel }) {
   const s = normalizeRing(state);
   const closed = ringClosed(s);
   const resting = isRestOrPaused(s);
@@ -46,6 +49,7 @@ export function CareRing({ state, size = 120, strokeWidth = 12, onPressSegment, 
   const scale = useRef(new Animated.Value(1)).current;
   const prevClosed = useRef(closed);
   const [celebrating, setCelebrating] = useState(false);
+  const reduceMotion = useReducedMotion();
 
   useEffect(() => {
     // Fire ONCE on the false -> true transition (closing the ring today).
@@ -56,13 +60,19 @@ export function CareRing({ state, size = 120, strokeWidth = 12, onPressSegment, 
         const Haptics = require("expo-haptics");
         Haptics.notificationAsync?.(Haptics.NotificationFeedbackType?.Success);
       } catch {}
+      // Reduce Motion: keep the haptic + 🎉, skip the bounce.
+      if (reduceMotion) {
+        setCelebrating(false);
+        prevClosed.current = closed;
+        return;
+      }
       Animated.sequence([
         Animated.spring(scale, { toValue: 1.08, useNativeDriver: true, friction: 4 }),
         Animated.spring(scale, { toValue: 1, useNativeDriver: true, friction: 5 }),
       ]).start(() => setCelebrating(false));
     }
     prevClosed.current = closed;
-  }, [closed, resting, scale]);
+  }, [closed, resting, scale, reduceMotion]);
 
   const cx = size / 2;
   const cy = size / 2;
@@ -78,7 +88,15 @@ export function CareRing({ state, size = 120, strokeWidth = 12, onPressSegment, 
   });
 
   return (
-    <Animated.View style={[styles.wrap, { width: size, height: size, transform: [{ scale }] }]}>
+    <Animated.View
+      testID="care-ring"
+      accessible={!!accessibilityLabel}
+      accessibilityRole={accessibilityLabel ? "image" : undefined}
+      accessibilityLabel={accessibilityLabel}
+      importantForAccessibility={accessibilityLabel ? "yes" : "no-hide-descendants"}
+      accessibilityElementsHidden={!accessibilityLabel}
+      style={[styles.wrap, { width: size, height: size, transform: [{ scale }] }]}
+    >
       <Svg width={size} height={size}>
         {segments.map(({ seg, d, color }) => (
           <Path

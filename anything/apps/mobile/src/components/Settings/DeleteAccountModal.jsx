@@ -8,7 +8,8 @@
 // onConfirm(deleteContributions) hands the choice back to the caller, which sends the request.
 
 import React, { useEffect, useState } from "react";
-import { Modal, View, Text, Switch, ScrollView, TouchableOpacity } from "react-native";
+import { Modal, View, Text, ScrollView, TouchableOpacity } from "react-native";
+import { Switch } from "@/components/ui/Switch";
 import { useTranslation } from "react-i18next";
 import { COLORS } from "@/constants/theme";
 import { joinNames } from "@/utils/deleteAccountContext";
@@ -40,7 +41,15 @@ export default function DeleteAccountModal({
           });
 
   return (
-    <Modal visible={!!visible} transparent animationType="fade" onRequestClose={onCancel}>
+    <Modal
+      visible={!!visible}
+      transparent
+      animationType="fade"
+      // Android Back while the deletion is running is ignored, like the disabled Cancel (R7-2-06).
+      onRequestClose={() => {
+        if (!busy) onCancel?.();
+      }}
+    >
       <View
         style={{
           flex: 1,

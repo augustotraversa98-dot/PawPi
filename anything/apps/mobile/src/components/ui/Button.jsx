@@ -113,7 +113,7 @@ export function Button({
         <>
           {icon ? <View>{icon}</View> : null}
           {children ?? (
-            <Text style={[s.type, v.label, textStyle]}>{title}</Text>
+            <Text style={[s.type, v.label, { flexShrink: 1, textAlign: "center" }, textStyle]}>{title}</Text>
           )}
         </>
       )}

@@ -10,7 +10,10 @@ import { withRateLimit } from "@/app/api/utils/rateLimit";
 //   • pets      — name/breed/handle/species match → public profile fields (pets are
 //                 any-authed read). NEVER owner_user_id or any medical column.
 //   • owners    — username/full_name match → username/full_name/avatar only (user_profiles
-//                 carries no contact/auth data — that lives in auth_users).
+//                 carries no contact/auth data — that lives in auth_users), plus each owner's
+//                 pets (id/name/avatar/species — the same public fields as a pet result) so the
+//                 app can open the pet profile a tap on the owner is for. Any species (a cat
+//                 like a dog): the pet profile screen is species-agnostic.
 //   • providers — PUBLISHED only (status='published'), name match → public business fields,
 //                 mirroring /providers/discover. Drafts never surface.
 //
@@ -76,7 +79,27 @@ async function GET(request) {
       LIMIT ${LIMIT}
     `;
 
-    return Response.json({ pets, owners, providers });
+    // Each owner's pets (public fields only), so tapping an owner opens their pet's profile
+    // instead of a dead row. Owners above are already moderation-filtered (banned / blocked /
+    // demo), so their pets are visible on the pet profile too. Oldest pet first = their "main" one.
+    const ownerIds = owners.map((o) => o.id);
+    const ownerPets = ownerIds.length
+      ? await sql`
+          SELECT id, name, avatar_url, species, owner_user_id
+          FROM pets
+          WHERE owner_user_id = ANY(${ownerIds})
+          ORDER BY created_at ASC, id ASC
+        `
+      : [];
+    const ownersWithPets = owners.map((o) => ({
+      ...o,
+      pets: ownerPets
+        .filter((p) => String(p.owner_user_id) === String(o.id))
+        .slice(0, LIMIT)
+        .map(({ owner_user_id: _owner, ...pet }) => pet),
+    }));
+
+    return Response.json({ pets, owners: ownersWithPets, providers });
   } catch (error) {
     console.error("[GET /api/search] Error:", error.message);
     return Response.json({ error: "Search failed" }, { status: 500 });

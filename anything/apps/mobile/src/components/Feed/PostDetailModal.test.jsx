@@ -57,6 +57,14 @@ jest.mock("./DailyShareButton", () => {
   };
 });
 
+// The live window size (useWindowDimensions); tests change it to check the photo follows it.
+let mockWindowWidth = 390;
+jest.mock("react-native/Libraries/Utilities/useWindowDimensions", () => ({
+  __esModule: true,
+  default: () => ({ width: mockWindowWidth, height: 844, scale: 2, fontScale: 1 }),
+}));
+
+import { StyleSheet } from "react-native";
 import { PostDetailModal } from "./PostDetailModal";
 
 beforeEach(() => mockPlayAsync.mockClear());
@@ -246,4 +254,53 @@ test("a friend's streak shows by the name; no streak shows nothing extra", () =>
   expect(getByText("🔥14")).toBeTruthy();
   expect(getByLabelText("14 day streak")).toBeTruthy();
   expect(render(<PostDetailModal visible post={post} />).queryByText(/🔥/)).toBeNull();
+});
+
+// 2026-12-04 (Android): the photo was sized from a width read once at app load, so it filled only ~72% of the
+// screen. It must span the CURRENT window width, and follow it when the window changes.
+test("sizes the photo to the live window width", () => {
+  const photoWidth = (screen) =>
+    screen
+      .getByTestId("detail-post-photo")
+      .findAll((n) => typeof n.type === "string" && StyleSheet.flatten(n.props.style)?.width != null)
+      .map((n) => StyleSheet.flatten(n.props.style).width)[0];
+  mockWindowWidth = 412;
+  const screen = render(<PostDetailModal visible post={{ ...post, image_url: "u.jpg" }} />);
+  expect(photoWidth(screen)).toBe(412);
+  mockWindowWidth = 600;
+  screen.rerender(<PostDetailModal visible post={{ ...post, image_url: "u.jpg" }} />);
+  expect(photoWidth(screen)).toBe(600);
+  mockWindowWidth = 390;
+});
+
+test("paw/bark counts go through the plural i18n keys, not hardcoded English", () => {
+  const { getByText } = render(
+    <PostDetailModal visible post={{ ...post, paw_count: 1, bark_count: 3 }} />,
+  );
+  expect(getByText("1 paw")).toBeTruthy();
+  expect(getByText("3 barks")).toBeTruthy();
+});
+
+// R4-1-03: the owner line goes through memberDisplayName — a blank name shows no "by" line at all.
+test("a blank owner name shows no dangling 'by' line", () => {
+  const { queryByText } = render(<PostDetailModal visible post={{ ...post, username: "   " }} />);
+  expect(queryByText(/by\s/)).toBeNull();
+});
+
+test("the server's 'Former member' goes through the translated label", () => {
+  const { getByText } = render(<PostDetailModal visible post={{ ...post, username: "former member" }} />);
+  expect(getByText(/by Former member/)).toBeTruthy();
+});
+
+// QA night 2026-12-05 (Android): a moment opened from the dog-profile grid read "by Alex Rivera ·" with nothing after
+// the dot (that API sent no created_at). The byline joins only the parts it has.
+test("byline: owner and time joined by a dot; no dangling dot when the time is missing", () => {
+  const created_at = new Date(Date.now() - 2 * 3600000).toISOString();
+  const withTime = render(<PostDetailModal visible post={{ ...post, username: "Alex Rivera", created_at }} />);
+  expect(withTime.getByText(/^by Alex Rivera · 2h/)).toBeTruthy();
+  withTime.unmount();
+
+  const noTime = render(<PostDetailModal visible post={{ ...post, username: "Alex Rivera" }} />);
+  expect(noTime.getByText("by Alex Rivera")).toBeTruthy();
+  expect(noTime.queryByText(/·\s*$/)).toBeNull();
 });

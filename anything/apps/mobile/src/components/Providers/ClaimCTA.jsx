@@ -18,6 +18,7 @@ import {
   useOpenClaim,
 } from "@/hooks/useProviderClaims";
 import KeyboardAwareScrollView from "@/components/KeyboardAwareScrollView";
+import { usePageSheetTopInset, useSafeInsetsOrZero } from "@/hooks/useSheetInsets";
 
 // "¿Es tu negocio? Reclamalo" call-to-action shown on an UNCLAIMED provider
 // storefront (claim_status='unclaimed'). Renders nothing when the provider is
@@ -79,14 +80,14 @@ export default function ClaimCTA({ providerId, claimStatus }) {
     >
       <View style={{ flexDirection: "row", alignItems: "center", gap: SPACING.sm }}>
         <BadgeCheck size={20} color={COLORS.coral} />
-        <Text style={[TYPE.h4, { color: COLORS.brown, flex: 1 }]}>
+        <Text style={[TYPE.headline, { color: COLORS.warmBrown, flex: 1 }]}>
           {t("claim.headline")}
         </Text>
       </View>
       <Text
         style={[
           TYPE.body,
-          { color: COLORS.brown, opacity: 0.8, marginTop: SPACING.xs, marginBottom: SPACING.md },
+          { color: COLORS.warmBrown, opacity: 0.8, marginTop: SPACING.xs, marginBottom: SPACING.md },
         ]}
       >
         {t("claim.subhead")}
@@ -113,7 +114,7 @@ export default function ClaimCTA({ providerId, claimStatus }) {
       >
         <Icon size={16} color={disabled ? COLORS.coral : "#FFF"} />
         <Text
-          style={[TYPE.body, { fontWeight: "800", color: disabled ? COLORS.coral : "#FFF" }]}
+          style={[TYPE.body, { flexShrink: 1, fontWeight: "800", color: disabled ? COLORS.coral : "#FFF" }]}
         >
           {label}
         </Text>
@@ -133,6 +134,10 @@ export default function ClaimCTA({ providerId, claimStatus }) {
 // the parent CTA re-renders as "Solicitud enviada" via the invalidated query.
 function ClaimModal({ visible, providerId, onClose }) {
   const { t } = useTranslation();
+  // G-10: on Android a pageSheet is a full-screen edge-to-edge window — keep the header below
+  // the status bar and the submit button above the navigation bar.
+  const sheetTop = usePageSheetTopInset();
+  const { bottom: bottomInset } = useSafeInsetsOrZero();
   const [method, setMethod] = useState(null); // 'phone' | 'email' | 'document' | null
   const [note, setNote] = useState("");
   const openClaim = useOpenClaim();
@@ -173,30 +178,32 @@ function ClaimModal({ visible, providerId, onClose }) {
     <Modal visible={visible} animationType="slide" presentationStyle="pageSheet" onRequestClose={onClose}>
       <View style={{ flex: 1, backgroundColor: COLORS.cream }}>
         <View
+          testID="claim-modal-header"
           style={{
             flexDirection: "row",
             alignItems: "center",
             justifyContent: "space-between",
             paddingHorizontal: SPACING.md,
             paddingVertical: SPACING.md,
+            paddingTop: SPACING.md + sheetTop,
             borderBottomWidth: 1,
             borderBottomColor: COLORS.peach,
           }}
         >
-          <Text style={[TYPE.h3, { color: COLORS.brown }]}>{t("claim.modalTitle")}</Text>
-          <PressableScale onPress={onClose} accessibilityLabel={t("common.close")}>
-            <X size={22} color={COLORS.brown} />
+          <Text style={[TYPE.title2, { color: COLORS.warmBrown, flex: 1 }]}>{t("claim.modalTitle")}</Text>
+          <PressableScale onPress={onClose} hitSlop={12} accessibilityRole="button" accessibilityLabel={t("common.close")}>
+            <X size={22} color={COLORS.warmBrown} />
           </PressableScale>
         </View>
         <KeyboardAwareScrollView
           inPageSheet
-          contentContainerStyle={{ padding: SPACING.md, gap: SPACING.lg }}
+          contentContainerStyle={{ padding: SPACING.md, paddingBottom: SPACING.xl + bottomInset, gap: SPACING.lg }}
           keyboardShouldPersistTaps="handled"
         >
-          <Text style={[TYPE.body, { color: COLORS.brown }]}>{t("claim.modalIntro")}</Text>
+          <Text style={[TYPE.body, { color: COLORS.warmBrown }]}>{t("claim.modalIntro")}</Text>
 
           <View>
-            <Text style={[TYPE.h4, { color: COLORS.brown, marginBottom: SPACING.sm }]}>
+            <Text style={[TYPE.headline, { color: COLORS.warmBrown, marginBottom: SPACING.sm }]}>
               {t("claim.methodLabel")}
             </Text>
             <View style={{ flexDirection: "row", flexWrap: "wrap", gap: SPACING.sm }}>
@@ -224,7 +231,7 @@ function ClaimModal({ visible, providerId, onClose }) {
                     <Text
                       style={[
                         TYPE.body,
-                        { fontWeight: "700", color: selected ? "#FFF" : COLORS.brown },
+                        { flexShrink: 1, fontWeight: "700", color: selected ? "#FFF" : COLORS.warmBrown },
                       ]}
                     >
                       {m.label}
@@ -236,14 +243,15 @@ function ClaimModal({ visible, providerId, onClose }) {
           </View>
 
           <View>
-            <Text style={[TYPE.h4, { color: COLORS.brown, marginBottom: SPACING.sm }]}>
+            <Text style={[TYPE.headline, { color: COLORS.warmBrown, marginBottom: SPACING.sm }]}>
               {t("claim.noteLabel")}
             </Text>
             <TextInput
+              accessibilityLabel={t("claim.noteLabel")}
               value={note}
               onChangeText={setNote}
               placeholder={t("claim.notePlaceholder")}
-              placeholderTextColor={COLORS.brown + "80"}
+              placeholderTextColor={COLORS.mutedBrown}
               multiline
               maxLength={500}
               style={{
@@ -254,7 +262,7 @@ function ClaimModal({ visible, providerId, onClose }) {
                 borderWidth: 1,
                 borderColor: COLORS.peach,
                 backgroundColor: COLORS.card,
-                color: COLORS.brown,
+                color: COLORS.warmBrown,
                 fontFamily: TYPE.body.fontFamily,
               }}
             />
@@ -287,7 +295,7 @@ function ClaimModal({ visible, providerId, onClose }) {
           <Text
             style={[
               TYPE.caption,
-              { color: COLORS.brown, opacity: 0.7, textAlign: "center" },
+              { color: COLORS.warmBrown, opacity: 0.7, textAlign: "center" },
             ]}
           >
             {t("claim.reviewNote")}

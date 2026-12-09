@@ -23,7 +23,9 @@ import GeneralCheckModal from "./GeneralCheck/GeneralCheckModal";
 import MedicationModal from "./Medication/MedicationModal";
 import WeightModal from "./Weight/WeightModal";
 import { useTranslation } from "react-i18next";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useCurrentPet } from "@/hooks/usePetProfile";
+import { speciesT } from "@/utils/speciesCopy";
 import {
   COLORS,
   TYPE,
@@ -123,6 +125,8 @@ if (__DEV__ && !comingSoonTrackersHaveNoAction) {
 
 export default function HealthTrack() {
   const { t } = useTranslation();
+  // The chooser is a transparent Modal, edge-to-edge on Android: keep its last row above the nav bar (H-08).
+  const insets = useSafeAreaInsets();
   const { data: currentPet } = useCurrentPet();
   const petName = currentPet?.name || t("common.yourPet");
 
@@ -148,8 +152,9 @@ export default function HealthTrack() {
   const [medicationTab, setMedicationTab] = useState("medications");
   const [weightModalVisible, setWeightModalVisible] = useState(false);
 
-  const labelFor = (id) => t(`health.trackScreen.${id}Label`);
-  const descFor = (id) => t(`health.trackScreen.${id}Desc`);
+  // The walk tile reads "Play & activity" for a cat, "Activity" for other species without walks (0178).
+  const labelFor = (id) => speciesT(t, currentPet?.species, `health.trackScreen.${id}Label`);
+  const descFor = (id) => speciesT(t, currentPet?.species, `health.trackScreen.${id}Desc`);
 
   // Registrar Photo Check now PERSISTS: the picker (PhotoCheckModal) hands the chosen
   // body area to PhotoCheckCaptureModal, which uploads the photo privately (per pet)
@@ -343,14 +348,24 @@ export default function HealthTrack() {
         onRequestClose={() => setBathroomChooserVisible(false)}
       >
         <View style={{ flex: 1, backgroundColor: MATERIALS.overlay, justifyContent: "flex-end" }}>
+          {/* Tap outside the sheet closes it. */}
+          <TouchableOpacity
+            style={{ flex: 1 }}
+            activeOpacity={1}
+            onPress={() => setBathroomChooserVisible(false)}
+            accessibilityRole="button"
+            accessibilityLabel={t("common.close")}
+            testID="bathroom-chooser-backdrop"
+          />
           <View
             style={{
               backgroundColor: MATERIALS.surface,
               borderTopLeftRadius: 24,
               borderTopRightRadius: 24,
               padding: SPACING.lg,
-              paddingBottom: SPACING.xxl,
+              paddingBottom: SPACING.xxl + insets.bottom,
             }}
+            testID="bathroom-chooser-sheet"
           >
             <View
               style={{
@@ -360,12 +375,14 @@ export default function HealthTrack() {
                 marginBottom: SPACING.xs,
               }}
             >
-              <Text style={[TYPE.title2, { color: COLORS.warmBrown }]}>
+              <Text style={[TYPE.title2, { flexShrink: 1, color: COLORS.warmBrown }]}>
                 {t("health.trackScreen.chooserTitle")}
               </Text>
               <TouchableOpacity
                 onPress={() => setBathroomChooserVisible(false)}
                 accessibilityLabel={t("common.close")}
+                accessibilityRole="button"
+                hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
               >
                 <X size={22} color={COLORS.mutedBrown} />
               </TouchableOpacity>

@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { AppState } from "react-native";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useCurrentPet } from "./usePetProfile";
 import { useVetAppointmentReminders } from "./useVetAppointmentReminders";
@@ -18,6 +19,7 @@ import { toDateStr } from "@/utils/wellnessLog";
 // Lookback for past-due ("Overdue") enumeration. Instances older than this age out
 // of Overdue silently. Configurable here; the resolver bounds the DB fetch to match.
 export const OVERDUE_LOOKBACK_DAYS = 30;
+const EMPTY_LOGS = [];
 
 // Fetch a pet-scoped list from an API route, returning [] when no pet / on the
 // guard. Mirrors the project's React Query convention (see useVetAppointmentReminders).
@@ -84,7 +86,15 @@ export function useTodayReminders({ now } = {}) {
   useEffect(() => {
     if (now != null) return; // caller pins the clock
     const id = setInterval(() => setTick(Date.now()), 60 * 1000);
-    return () => clearInterval(id);
+    // Back from the background (e.g. the next morning): re-read the clock at once instead of
+    // showing yesterday's sections until the next tick lands.
+    const sub = AppState.addEventListener?.("change", (state) => {
+      if (state === "active") setTick(Date.now());
+    });
+    return () => {
+      clearInterval(id);
+      sub?.remove?.();
+    };
   }, [now]);
   const nowMs = now != null ? new Date(now).getTime() : tick;
   const refreshNow = useCallback(() => setTick(Date.now()), []);
@@ -292,5 +302,7 @@ export function useTodayReminders({ now } = {}) {
     isLoading,
     now: nowMs,
     refreshNow,
+    // The dog's recent medical-care logs (last 30 days): Today lists the doses logged today ("Done today").
+    medicalLogs: medicalQuery.data || EMPTY_LOGS,
   };
 }

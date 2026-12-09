@@ -14,7 +14,10 @@
 //     NEWEST moment → a fresh contribution naturally BUMPS the card toward the top.
 //   - A single-author day yields a one-slide card (clean single card); multiple caregivers → per-author
 //     slides + an author count.
-//   - Slides are ordered chronologically (created_at ASC), matching the endpoint.
+//   - Slides are ordered NEWEST FIRST (created_at DESC), matching the endpoint: the daily carousel
+//     (0181: 1 photo + 1 video a day, up to 4 when lucky) shows the latest item, the earlier ones are a
+//     swipe away. The server sorts a day's moments together at the newest one's time (feed_sort_at), so
+//     the whole day lands on the same page.
 
 function isMomentPost(p) {
   return (
@@ -86,15 +89,18 @@ export function groupFeedDayCards(posts) {
     out.push(item);
   }
 
-  // Finalize each card: chronological slides, distinct-author count, latest contribution timestamp.
+  // Finalize each card: newest-first slides, distinct-author count, latest contribution timestamp.
+  // created_at is an ISO string from the API; Date parsing keeps mixed formats (and offsets) in order.
+  const ts = (s) => {
+    const n = new Date(s?.created_at ?? 0).getTime();
+    return Number.isFinite(n) ? n : 0;
+  };
   for (const item of out) {
     if (item.kind !== "daycard") continue;
     const card = item.dayCard;
-    card.slides.sort((a, b) => String(a.created_at || "").localeCompare(String(b.created_at || "")));
+    card.slides.sort((a, b) => ts(b) - ts(a) || (Number(b.post_id) || 0) - (Number(a.post_id) || 0));
     card.author_count = new Set(card.slides.map((s) => s.author?.id)).size;
-    card.latest_contribution_at = card.slides.length
-      ? card.slides[card.slides.length - 1].created_at
-      : null;
+    card.latest_contribution_at = card.slides.length ? card.slides[0].created_at : null;
   }
 
   return out;

@@ -9,6 +9,8 @@ import {
   safeFetch,
   allowedFetchHosts,
   BlockedFetchUrlError,
+  readCappedBody,
+  ResponseTooLargeError,
 } from "./safeFetch";
 
 const OLD_ENV = { ...process.env };
@@ -102,5 +104,45 @@ describe("safeFetch", () => {
     );
     // The first hop was fetched; the redirect target was rejected before a second fetch.
     expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("readCappedBody", () => {
+  const streamOf = (chunks) =>
+    new ReadableStream({
+      start(controller) {
+        for (const c of chunks) controller.enqueue(new Uint8Array(c));
+        controller.close();
+      },
+    });
+
+  it("returns the bytes when the body is within the cap", async () => {
+    const buf = await readCappedBody(new Response("hello"), 10);
+    expect(buf.toString("utf8")).toBe("hello");
+  });
+
+  it("refuses a declared Content-Length over the cap before reading", async () => {
+    const res = new Response("tiny", { headers: { "content-length": "999" } });
+    await expect(readCappedBody(res, 10)).rejects.toBeInstanceOf(ResponseTooLargeError);
+  });
+
+  it("cuts off an undeclared streamed body as soon as it passes the cap", async () => {
+    let pulled = 0;
+    const body = new ReadableStream({
+      pull(controller) {
+        pulled += 1;
+        controller.enqueue(new Uint8Array(8));
+        if (pulled > 100) controller.close();
+      },
+    });
+    await expect(readCappedBody(new Response(body), 20)).rejects.toBeInstanceOf(
+      ResponseTooLargeError,
+    );
+    expect(pulled).toBeLessThan(10); // stopped early, never read the whole body
+  });
+
+  it("joins multiple chunks in order", async () => {
+    const buf = await readCappedBody(new Response(streamOf([[104, 105], [33]])), 10);
+    expect(buf.toString("utf8")).toBe("hi!");
   });
 });

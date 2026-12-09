@@ -1,9 +1,10 @@
 import { auth } from "@/auth";
 import { resolveUserId } from "@/app/api/utils/currentUser";
 import { withRequestContext } from "@/app/api/utils/requestContext";
-import { isVideoEligible } from "@/app/api/utils/videoEligibility";
 import sql from "@/app/api/utils/sql";
 import { ownerTodayFrom, utcTodayStr } from "@/app/api/utils/ownerLocalDay";
+import { getDailyAllowance, isLuckyDay } from "@/app/api/utils/dailyAllowance";
+import { resolvePetLogOwner } from "@/app/api/utils/petLogAccess";
 
 /**
  * GET /api/posts/video-eligibility
@@ -13,9 +14,20 @@ import { ownerTodayFrom, utcTodayStr } from "@/app/api/utils/ownerLocalDay";
  * answer the POST /api/posts enforcement uses, so the UI and the gate never
  * disagree. This is a hint for the UI only; the real gate is the POST re-check.
  *
+ * Daily carousel (migration 0181): every user may now post 1 photo + 1 video a day, and the day's
+ * "lucky" users (the same deterministic draw) up to 4 items. The response keeps `eligible` (= lucky
+ * today) so installed builds that read it keep their old, truthful behaviour, and adds:
+ *
+ * Query params:
+ * - pet_id (optional): also return what the caller may still add to THIS pet's day.
+ *
  * Returns:
- * - eligible: Boolean — true if this user is eligible to post a video today
- * - date: The server "today" (UTC) the answer is computed for (YYYY-MM-DD)
+ * - eligible: Boolean — legacy: true when the user is one of today's lucky users
+ * - lucky: Boolean — same value, current name
+ * - video_allowed: true — everyone may post a video now (within the daily allowance)
+ * - allowance: (with pet_id) { lucky, limit, used, photos, videos, remaining,
+ *              can_post_photo, can_post_video, next_slot } — utils/dailyAllowance.js
+ * - date: The owner-local "today" the answer is computed for (YYYY-MM-DD)
  */
 async function GET(request) {
   try {
@@ -46,7 +58,21 @@ async function GET(request) {
       // keep the UTC fallback
     }
 
-    return Response.json({ eligible: isVideoEligible(userId, date), date });
+    const lucky = isLuckyDay(userId, date);
+
+    // Optional: the caller's remaining allowance for one pet's day. Only for a pet they own or are
+    // an active household member of; anything else simply gets no allowance (never an error, the
+    // composer must always open).
+    let allowance = null;
+    const rawPetId = new URL(request.url).searchParams.get("pet_id");
+    if (rawPetId) {
+      const access = await resolvePetLogOwner(userId, rawPetId, { allowCaregiver: true });
+      if (!access.error) {
+        allowance = await getDailyAllowance(Number(rawPetId), userId, date);
+      }
+    }
+
+    return Response.json({ eligible: lucky, lucky, video_allowed: true, allowance, date });
   } catch (error) {
     console.error(
       "[GET /api/posts/video-eligibility] ERROR:",

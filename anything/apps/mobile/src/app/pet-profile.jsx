@@ -12,6 +12,7 @@ import SmartEntryButton from "@/components/SmartEntry/SmartEntryButton";
 import { canDoOnPetOrUnknown } from "@/utils/petPermissions";
 import { canManageMoment, canDeleteMoment } from "@/utils/postPermissions";
 import { alertFollowFailure } from "@/utils/followError";
+import { goBackOr } from "@/utils/navigationBack";
 import { useMyProfileId } from "@/hooks/useUserProfile";
 import { useMomentAuthors } from "@/hooks/useMomentAuthors";
 import { RefreshableScrollView } from "@/components/RefreshableScrollView";
@@ -46,6 +47,7 @@ import {
 } from "@/constants/theme";
 import { Card, PressableScale, PawMark } from "@/components/ui";
 import { breedLabel } from "@/data/dogBreeds";
+import { speciesName } from "@/utils/speciesCopy";
 
 export default function PetProfileScreen({ embedded = false }) {
   const insets = useSafeAreaInsets();
@@ -98,6 +100,9 @@ export default function PetProfileScreen({ embedded = false }) {
     ? owner?.full_name || ""
     : params.ownerName || "";
   const breed = pet?.breed ?? params.breed ?? "";
+  // The kind of pet ("Cat" / "Gato"), so a cat's profile never reads as a dog's. Only once the profile has loaded:
+  // the route params carry no species, and guessing "dog" would be wrong for every other pet.
+  const species = pet?.species ?? null;
   const ageParts = pet ? getDisplayAgeParts(pet) : null;
 
   const posts = profile?.posts || [];
@@ -134,6 +139,7 @@ export default function PetProfileScreen({ embedded = false }) {
   // (or reuses) a 1:1 DM thread, then opens the conversation.
   const { t } = useTranslation();
   const breedText = breed === "Mixed Breed" ? t("petProfile.mixedBreed") : breedLabel(t, breed);
+  const speciesText = species ? speciesName(t, species) : "";
   const canMessage = canFollow && !!owner?.id;
   const handleMessage = useCallback(() => {
     if (!owner?.id) return;
@@ -145,9 +151,10 @@ export default function PetProfileScreen({ embedded = false }) {
         otherUserId: String(owner.id),
         otherName: ownerDisplayName(owner.full_name, t),
         otherAvatar: owner.avatar_url || "",
+        otherPetId: pet?.id != null ? String(pet.id) : "",
       },
     });
-  }, [owner, router, t]);
+  }, [owner, pet?.id, router, t]);
 
   // ── Post detail / bark modals (mirror the feed) ──
   const [detailPost, setDetailPost] = useState(null);
@@ -189,25 +196,49 @@ export default function PetProfileScreen({ embedded = false }) {
     [pet, owner],
   );
 
+  // Has the viewer pawed this moment? This screen's own taps win; otherwise the server's flag when the profile API
+  // sends one (B-09: GET /api/pets/[id]/profile does not return user_has_pawed yet, so until it does an already-pawed
+  // moment opened here starts unfilled).
+  const isPawedHere = useCallback(
+    (post) => (post ? likedPosts[post.id] ?? post.user_has_pawed === true : false),
+    [likedPosts],
+  );
+
   const handleToggleLike = useCallback(() => {
-    if (!detailPost) return;
-    const isPawed = !!likedPosts[detailPost.id];
-    togglePaw.mutate({ isPawed });
-    setLikedPosts((m) => ({ ...m, [detailPost.id]: !isPawed }));
-    setDetailPost((prev) =>
-      prev
+    // One paw request at a time: a fast double tap sent the same POST twice and counted +2.
+    if (!detailPost || togglePaw.isPending) return;
+    const postId = detailPost.id;
+    const isPawed = isPawedHere(detailPost);
+    const bump = (pawed) => (prev) =>
+      prev && prev.id === postId
         ? {
             ...prev,
-            paw_count: isPawed
+            paw_count: pawed
               ? Math.max(0, (prev.paw_count ?? 0) - 1)
               : (prev.paw_count ?? 0) + 1,
           }
-        : prev,
+        : prev;
+    setLikedPosts((m) => ({ ...m, [postId]: !isPawed }));
+    setDetailPost(bump(isPawed));
+    togglePaw.mutate(
+      { isPawed },
+      {
+        // A failed paw used to leave the filled paw and the +1 on screen: put both back and say so.
+        onError: () => {
+          setLikedPosts((m) => ({ ...m, [postId]: isPawed }));
+          setDetailPost(bump(!isPawed));
+          Alert.alert(t("feed.errorSaveTitle"), t("feed.errorSaveBody"));
+        },
+        // The grid's copy of the moment (paw_count) comes from the profile query: refresh it so reopening the
+        // moment shows the new count.
+        onSuccess: () => refetch(),
+      },
     );
-  }, [detailPost, likedPosts, togglePaw]);
+  }, [detailPost, isPawedHere, togglePaw, refetch, t]);
 
   const handleToggleFollow = useCallback(() => {
-    if (!canFollow) return;
+    // A second tap while the first request is in flight read the not-yet-flipped state and sent it again.
+    if (!canFollow || toggleFollow.isPending) return;
     toggleFollow.mutate(
       { isFollowing, viewerPetId },
       { onError: (error) => alertFollowFailure(t, error, currentPet?.name) },
@@ -282,7 +313,9 @@ export default function PetProfileScreen({ embedded = false }) {
           <View style={{ width: 70 }} />
         ) : (
           <PressableScale
-            onPress={() => router.back()}
+            onPress={() => goBackOr(router, "/(tabs)")}
+            accessibilityRole="button"
+            accessibilityLabel={t("common.back")}
             style={{
               flexDirection: "row",
               alignItems: "center",
@@ -291,12 +324,12 @@ export default function PetProfileScreen({ embedded = false }) {
             }}
           >
             <ChevronLeft size={22} color={COLORS.coral} />
-            <Text style={[TYPE.headline, { color: COLORS.coral }]}>
+            <Text style={[TYPE.headline, { flexShrink: 1, color: COLORS.coral }]}>
               {t("common.back")}
             </Text>
           </PressableScale>
         )}
-        <Text style={[TYPE.headline, { color: COLORS.warmBrown, fontWeight: "800" }]}>
+        <Text style={[TYPE.headline, { flexShrink: 1, color: COLORS.warmBrown, fontWeight: "800" }]}>
           {embedded ? t("tabs.profile") : t("petProfile.petProfile")}
         </Text>
         {embedded ? (
@@ -309,7 +342,7 @@ export default function PetProfileScreen({ embedded = false }) {
               targetId={petId ? Number(petId) : null}
               authorUserId={owner?.id}
               isOwn={!canFollow}
-              onBlocked={() => router.back()}
+              onBlocked={() => goBackOr(router, "/(tabs)")}
             />
           </View>
         )}
@@ -475,22 +508,29 @@ export default function PetProfileScreen({ embedded = false }) {
               }}
             >
               <Share2 size={16} color="#FFF" />
-              <Text style={{ color: "#FFF", fontWeight: "800", fontSize: 13 }}>
+              <Text style={{ flexShrink: 1, color: "#FFF", fontWeight: "800", fontSize: 13 }}>
                 {t("share.openDeck")}
               </Text>
             </TouchableOpacity>
           )}
 
-          {/* Breed + age */}
-          {(!!breed || !!ageText) && (
+          {/* Species + breed + age */}
+          {(!!speciesText || !!breed || !!ageText) && (
             <View
               style={{
                 flexDirection: "row",
+                flexWrap: "wrap",
                 alignItems: "center",
                 gap: SPACING.xs + 2,
                 marginTop: SPACING.xs,
               }}
             >
+              {!!speciesText && (
+                <Text testID="pet-profile-species" style={[TYPE.body, { color: COLORS.coral, fontWeight: "700" }]}>
+                  {speciesText}
+                </Text>
+              )}
+              {!!speciesText && (!!breed || !!ageText) && <Text style={{ color: COLORS.peach }}>·</Text>}
               {!!breed && (
                 <Text style={[TYPE.body, { color: COLORS.coral, fontWeight: "600" }]}>
                   {breedText}
@@ -518,9 +558,14 @@ export default function PetProfileScreen({ embedded = false }) {
               active pet (the server rejects both too). */}
           {canFollow && (
             <View
+              testID="pet-profile-actions"
               style={{
                 marginTop: SPACING.lg + 2,
                 flexDirection: "row",
+                // Wrap: "Siguiendo ✓" + "Mensaje" (~330dp) is wider than the hero on a 360dp phone; without
+                // wrapping the Message button ran off the screen (worse at a larger font size).
+                flexWrap: "wrap",
+                justifyContent: "center",
                 alignItems: "center",
                 gap: SPACING.sm + 2,
               }}
@@ -697,7 +742,7 @@ export default function PetProfileScreen({ embedded = false }) {
                 }}
               >
                 <Camera size={18} color={COLORS.cream} />
-                <Text style={[TYPE.subhead, { color: COLORS.cream, fontWeight: "800" }]}>
+                <Text style={[TYPE.subhead, { flexShrink: 1, color: COLORS.cream, fontWeight: "800" }]}>
                   {t("petProfile.momentsLockedCta")}
                 </Text>
               </PressableScale>
@@ -770,6 +815,7 @@ export default function PetProfileScreen({ embedded = false }) {
             {t("petProfile.aboutName", { name })}
           </Text>
           {[
+            speciesText ? { label: t("petProfile.species"), value: speciesText } : null,
             breed
               ? {
                   label: t("petProfile.breed"),
@@ -792,10 +838,11 @@ export default function PetProfileScreen({ embedded = false }) {
                   borderBottomColor: MATERIALS.hairline,
                 }}
               >
-                <Text style={[TYPE.subhead, { color: COLORS.mutedBrown }]}>
+                <Text style={[TYPE.subhead, { color: COLORS.mutedBrown, marginRight: SPACING.md }]}>
                   {row.label}
                 </Text>
-                <Text style={[TYPE.subhead, { color: COLORS.warmBrown, fontWeight: "700" }]}>
+                {/* A long owner name or breed wraps inside its half instead of pushing the label off the card. */}
+                <Text style={[TYPE.subhead, { color: COLORS.warmBrown, fontWeight: "700", flexShrink: 1, textAlign: "right" }]}>
                   {row.value}
                 </Text>
               </View>
@@ -808,14 +855,18 @@ export default function PetProfileScreen({ embedded = false }) {
         visible={!!detailPost}
         post={detailPost}
         streak={friendStreak}
-        liked={detailPost ? !!likedPosts[detailPost.id] : false}
+        liked={isPawedHere(detailPost)}
         canDelete={canDeleteDetail}
         canEdit={canManageDetail}
         isOwnPost={canManageDetail}
         onDelete={handleDeletePost}
-        onSaveCaption={(caption) =>
-          updateCaption.mutateAsync({ postId: detailPost.id, caption })
-        }
+        onSaveCaption={async (caption) => {
+          const postId = detailPost.id;
+          const result = await updateCaption.mutateAsync({ postId, caption });
+          // Keep the open moment in step: Barks opens from it and showed the old caption (QA night N-03).
+          setDetailPost((prev) => (prev && prev.id === postId ? { ...prev, caption } : prev));
+          return result;
+        }}
         onClose={() => setDetailPost(null)}
         onToggleLike={handleToggleLike}
         onOpenBarks={() => {
@@ -853,3 +904,7 @@ export default function PetProfileScreen({ embedded = false }) {
     </View>
   );
 }
+
+// Route-level crash fallback: a render error here shows "Try again" / "Go home" for this screen
+// instead of the whole-app root boundary (which re-mounts the same crashing screen).
+export { RouteErrorBoundary as ErrorBoundary } from "@/components/ErrorBoundary";

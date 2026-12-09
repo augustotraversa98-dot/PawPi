@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from "react";
+import React, { useMemo, useRef, useState } from "react";
 import {
   Modal,
   View,
@@ -9,6 +9,7 @@ import {
   Alert,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { usePageSheetTopInset } from "@/hooks/useSheetInsets";
 import { useTranslation } from "react-i18next";
 import { X, Plus } from "lucide-react-native";
 import { COLORS, TYPE, RADIUS, SPACING, MATERIALS } from "@/constants/theme";
@@ -85,20 +86,46 @@ const TYPE_CONFIG = {
       { key: "notes", labelKey: "addForm.fNotes", type: "textarea" },
     ],
   },
+  // Edit-only here: a vaccine is added from the Medications & Care modal; Historia clínica corrects one in place.
+  vaccine: {
+    titleKey: "addForm.vaccineTitle",
+    endpoint: "/api/pet-vaccinations",
+    fields: [
+      { key: "name", labelKey: "addForm.fVaccineName", type: "text", required: true },
+      { key: "dateGiven", labelKey: "addForm.fDateGiven", type: "date" },
+      { key: "expiresOn", labelKey: "addForm.fExpiresOn", type: "date", allowFuture: true },
+      { key: "lot", labelKey: "addForm.fLot", type: "text" },
+      { key: "clinicName", labelKey: "addForm.fClinic", type: "text" },
+      { key: "notes", labelKey: "addForm.fNotes", type: "textarea" },
+    ],
+  },
 };
 
-export function AddVetRecordModal({ visible, recordType, onClose, petId, onSaved }) {
+// The column a form field edits (allergen → allergen, diagnosedDate → diagnosed_date). Dates keep their day only.
+const columnOf = (key) => key.replace(/[A-Z]/g, (c) => `_${c.toLowerCase()}`);
+const valueFromRecord = (field, record) => {
+  const v = record?.[columnOf(field.key)];
+  if (v == null) return "";
+  return field.type === "date" ? String(v).slice(0, 10) : String(v);
+};
+
+// `record` (optional): an entry to correct in place. The form starts from its values and saves with PATCH; who edited it
+// and when is recorded by the server (0176).
+export function AddVetRecordModal({ visible, recordType, onClose, petId, onSaved, record = null }) {
   const insets = useSafeAreaInsets();
+  // iOS pageSheets already start below the status bar; only Android (full-screen, edge-to-edge) needs it.
+  const sheetTop = usePageSheetTopInset();
   const { t } = useTranslation();
   const config = recordType ? TYPE_CONFIG[recordType] : null;
 
+  const isEdit = !!record?.id;
   const initialValues = useMemo(() => {
     const v = {};
     config?.fields.forEach((f) => {
-      v[f.key] = f.default || "";
+      v[f.key] = record ? valueFromRecord(f, record) : f.default || "";
     });
     return v;
-  }, [config]);
+  }, [config, record]);
 
   const [values, setValues] = useState(initialValues);
   const [saving, setSaving] = useState(false);
@@ -115,6 +142,29 @@ export function AddVetRecordModal({ visible, recordType, onClose, petId, onSaved
     onClose?.();
   };
 
+  // F-17: Android hardware Back (onRequestClose) or the X used to drop a filled form with no
+  // warning. Ask before throwing typed data away; an untouched form still closes at once.
+  const isDirty =
+    !!config &&
+    config.fields.some(
+      (f) => (values[f.key] ?? "").toString() !== (initialValues[f.key] ?? "").toString(),
+    );
+  const requestClose = () => {
+    if (saving) return;
+    if (!isDirty) {
+      close();
+      return;
+    }
+    Alert.alert(
+      t("health.vetRecord.discardTitle"),
+      t("health.vetRecord.discardBody"),
+      [
+        { text: t("health.vetRecord.keepEditing"), style: "cancel" },
+        { text: t("health.vetRecord.discardConfirm"), style: "destructive", onPress: close },
+      ],
+    );
+  };
+
   const canSave =
     !!config &&
     !saving &&
@@ -122,33 +172,39 @@ export function AddVetRecordModal({ visible, recordType, onClose, petId, onSaved
       .filter((f) => f.required)
       .every((f) => (values[f.key] || "").toString().trim().length > 0);
 
+  // A ref, not just `saving` state: two taps in the same frame both see saving=false.
+  const savingRef = useRef(false);
   const handleSave = async () => {
-    if (!canSave || !petId || !config) return;
+    if (!canSave || !petId || !config || savingRef.current) return;
+    savingRef.current = true;
     setSaving(true);
     try {
-      const body = { petId };
+      const body = isEdit ? { id: record.id } : { petId };
       config.fields.forEach((f) => {
         const raw = (values[f.key] ?? "").toString().trim();
         body[f.key] = raw.length > 0 ? raw : null;
       });
 
       const res = await fetch(config.endpoint, {
-        method: "POST",
+        method: isEdit ? "PATCH" : "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(body),
       });
       if (!res.ok) {
         const e = await res.json().catch(() => ({}));
-        throw new Error(e.error || "save-failed");
+        const err = new Error(e.error || "save-failed");
+        err.code = e.code;
+        throw err;
       }
       onSaved?.();
       close();
     } catch (error) {
       Alert.alert(
         t("health.vetRecord.errorTitle"),
-        t("health.vetRecord.addForm.error"),
+        t(error?.code === "vet_entry" ? "health.vetRecord.editForm.vetEntry" : "health.vetRecord.addForm.error"),
       );
     } finally {
+      savingRef.current = false;
       setSaving(false);
     }
   };
@@ -160,12 +216,12 @@ export function AddVetRecordModal({ visible, recordType, onClose, petId, onSaved
       visible={visible}
       animationType="slide"
       presentationStyle="pageSheet"
-      onRequestClose={close}
+      onRequestClose={requestClose}
     >
       <View style={{ flex: 1, backgroundColor: COLORS.cream }}>
         <View
           style={{
-            paddingTop: insets.top + 6,
+            paddingTop: sheetTop + 6,
             paddingHorizontal: 20,
             paddingBottom: 14,
             backgroundColor: MATERIALS.surface,
@@ -176,11 +232,19 @@ export function AddVetRecordModal({ visible, recordType, onClose, petId, onSaved
             borderBottomColor: MATERIALS.hairline,
           }}
         >
-          <TouchableOpacity onPress={close} accessibilityLabel={t("health.vetRecord.close")}>
+          <TouchableOpacity
+            testID="add-vet-record-close"
+            onPress={requestClose}
+            accessibilityRole="button"
+            accessibilityLabel={t("health.vetRecord.close")}
+            hitSlop={{ top: 11, bottom: 11, left: 11, right: 11 }}
+          >
             <X size={22} color={COLORS.mutedBrown} />
           </TouchableOpacity>
           <Text style={[TYPE.headline, { fontWeight: "800", color: COLORS.warmBrown }]}>
-            {t(`health.vetRecord.${config.titleKey}`)}
+            {isEdit
+              ? t(`health.vetRecord.${config.titleKey.replace("addForm.", "editForm.")}`)
+              : t(`health.vetRecord.${config.titleKey}`)}
           </Text>
           <View style={{ width: 22 }} />
         </View>
@@ -188,7 +252,7 @@ export function AddVetRecordModal({ visible, recordType, onClose, petId, onSaved
         <KeyboardAwareScrollView
           inPageSheet
           style={{ flex: 1 }}
-          contentContainerStyle={{ padding: 20, paddingBottom: 60 }}
+          contentContainerStyle={{ padding: 20, paddingBottom: 60 + insets.bottom }}
         >
           {config.fields.map((f) => {
             const label = t(`health.vetRecord.${f.labelKey}`);
@@ -211,7 +275,7 @@ export function AddVetRecordModal({ visible, recordType, onClose, petId, onSaved
                   <DateField
                     value={val}
                     onChange={(d) => setField(f.key, d)}
-                    maximumDate={new Date()}
+                    maximumDate={f.allowFuture ? undefined : new Date()}
                     fieldStyle={{
                       backgroundColor: "#FFF",
                       borderRadius: 14,
@@ -229,10 +293,15 @@ export function AddVetRecordModal({ visible, recordType, onClose, petId, onSaved
                       return (
                         <TouchableOpacity
                           key={opt.value}
+                          testID={`vet-record-chip-${f.key}-${opt.value}`}
                           onPress={() => setField(f.key, active ? "" : opt.value)}
+                          accessibilityRole="radio"
+                          accessibilityState={{ selected: active, checked: active }}
                           style={{
                             paddingHorizontal: 14,
                             paddingVertical: 9,
+                            minHeight: 44,
+                            justifyContent: "center",
                             borderRadius: 16,
                             backgroundColor: active
                               ? COLORS.coral
@@ -258,6 +327,7 @@ export function AddVetRecordModal({ visible, recordType, onClose, petId, onSaved
 
                 {(f.type === "text" || f.type === "textarea") && (
                   <TextInput
+                    accessibilityLabel={label}
                     value={val}
                     onChangeText={(txt) => setField(f.key, txt)}
                     placeholder={label}
@@ -281,8 +351,11 @@ export function AddVetRecordModal({ visible, recordType, onClose, petId, onSaved
           })}
 
           <PressableScale
+            testID="vet-record-save"
             onPress={handleSave}
             disabled={!canSave}
+            accessibilityRole="button"
+            accessibilityState={{ disabled: !canSave, busy: saving }}
             style={{
               marginTop: SPACING.lg,
               backgroundColor: canSave ? COLORS.coral : MATERIALS.surfaceSunken,
@@ -298,14 +371,14 @@ export function AddVetRecordModal({ visible, recordType, onClose, petId, onSaved
               <ActivityIndicator color="#FFF" />
             ) : (
               <>
-                <Plus size={18} color={canSave ? "#FFF" : COLORS.mutedBrown} />
+                {!isEdit && <Plus size={18} color={canSave ? "#FFF" : COLORS.mutedBrown} />}
                 <Text
                   style={[
                     TYPE.headline,
                     { color: canSave ? "#FFF" : COLORS.mutedBrown, fontWeight: "800" },
                   ]}
                 >
-                  {t("health.vetRecord.addForm.save")}
+                  {t(isEdit ? "health.vetRecord.editForm.save" : "health.vetRecord.addForm.save")}
                 </Text>
               </>
             )}

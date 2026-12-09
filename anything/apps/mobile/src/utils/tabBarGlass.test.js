@@ -31,12 +31,16 @@ describe("tabBarGlass", () => {
     expect(legacyTabBarBlur("18.0", "android")).toBeUndefined();
   });
 
-  test("forceLightAppearance pins light on iOS only and never throws", () => {
+  test("forceLightAppearance pins light on iOS and Android and never throws", () => {
     const spy = jest.spyOn(Appearance, "setColorScheme").mockImplementation();
     expect(forceLightAppearance("ios")).toBe(true);
     expect(spy).toHaveBeenCalledWith("light");
     spy.mockClear();
-    expect(forceLightAppearance("android")).toBe(false);
+    // Android has no dark theme either: dialogs, pickers and status-bar icons must stay light.
+    expect(forceLightAppearance("android")).toBe(true);
+    expect(spy).toHaveBeenCalledWith("light");
+    spy.mockClear();
+    expect(forceLightAppearance("web")).toBe(false);
     expect(spy).not.toHaveBeenCalled();
     spy.mockImplementation(() => {
       throw new Error("boom");

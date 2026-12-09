@@ -66,6 +66,7 @@ describe('GET /api/vet-appointments', () => {
       'staff_user_id',
       'booking_status',
       'source',
+      'capability', // a video consult opens Telehealth from Health > Today
     ]) {
       expect(text).toContain(col);
     }

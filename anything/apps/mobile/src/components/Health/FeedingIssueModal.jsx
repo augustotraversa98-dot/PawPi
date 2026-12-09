@@ -11,6 +11,7 @@ import { useTranslation } from "react-i18next";
 import { X, Camera } from "lucide-react-native";
 import { useCurrentPet } from "@/hooks/usePetProfile";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { invalidateHealthGraph } from "@/hooks/useHealthReinforcement";
 import { formatLocalTime } from "@/utils/localeDateTime";
 import KeyboardSafeSheet from "@/components/KeyboardSafeSheet";
 
@@ -75,6 +76,8 @@ export default function FeedingIssueModal({
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["health", "food-logs"] });
       queryClient.invalidateQueries({ queryKey: ["health", "timeline"] });
+      // A food log fills the Care Ring's Care segment — refresh it live.
+      invalidateHealthGraph(queryClient, currentPet?.id);
 
       // Show feedback based on what was logged
       let message = t("health.feeding.loggedWithNotes", { title: reminder.title });
@@ -177,6 +180,7 @@ export default function FeedingIssueModal({
             }}
           >
             <TouchableOpacity
+              accessibilityRole="button"
               onPress={handleSave}
               disabled={logIssueMutation.isPending}
               style={{
@@ -214,6 +218,7 @@ export default function FeedingIssueModal({
             { value: "high", label: t("health.feeding.appetiteHigh") },
           ].map(({ value: level, label }) => (
             <TouchableOpacity
+              accessibilityRole="button"
               key={level}
               onPress={() => setAppetite(level)}
               style={{
@@ -260,6 +265,7 @@ export default function FeedingIssueModal({
             { value: "no", label: t("health.feeding.finishedNo") },
           ].map(({ value: option, label }) => (
             <TouchableOpacity
+              accessibilityRole="button"
               key={option}
               onPress={() => setFinishedMeal(option)}
               style={{
@@ -305,6 +311,7 @@ export default function FeedingIssueModal({
             { value: true, label: t("health.feeding.yes") },
           ].map((option) => (
             <TouchableOpacity
+              accessibilityRole="button"
               key={option.label}
               onPress={() => setVomiting(option.value)}
               style={{
@@ -359,6 +366,7 @@ export default function FeedingIssueModal({
           {t("health.feeding.notes")}
         </Text>
         <TextInput
+          accessibilityLabel={t("health.feeding.notes")}
           value={notes}
           onChangeText={setNotes}
           placeholder={t("health.feeding.notesPlaceholder")}

@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from "react";
 import { COLORS } from "@/constants/theme";
-import { View, Text, ScrollView, TouchableOpacity, Switch, Alert, Linking } from "react-native";
+import { View, Text, ScrollView, TouchableOpacity, Alert, Linking } from "react-native";
+import { Switch } from "@/components/ui/Switch";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useRouter } from "expo-router";
 import { useTranslation } from "react-i18next";
@@ -31,6 +32,8 @@ import {
 import { useAuth } from "@/utils/auth/useAuth";
 import { useAuthStore } from "@/utils/auth/store";
 import { getAiDocConsent, setAiDocConsent, subscribeAiDocConsent } from "@/utils/aiDocConsent";
+import { getInsightsContribution, setInsightsContribution } from "@/utils/insightsConsent";
+import { queryClient } from "@/utils/queryClient";
 import useBottomClearance from "@/hooks/useBottomClearance";
 import WalkTrackingSettings from "@/components/Health/WalkActivity/WalkTrackingSettings";
 import { WALK_TRACKING_INTEGRATIONS_ENABLED } from "@/constants/featureFlags";
@@ -71,6 +74,7 @@ import { readTelemetryEnabled, setTelemetryEnabled } from "@/telemetry/telemetry
 import { markExpectedNavigation } from "@/telemetry/navExpect";
 import { clearAccountStorage } from "@/utils/accountStorage";
 import DeleteAccountModal from "@/components/Settings/DeleteAccountModal";
+import AccountIdentityRows from "@/components/Settings/AccountIdentityRows";
 import { loadDeleteAccountContext, accountDeletionRequest } from "@/utils/deleteAccountContext";
 import { goBackOr } from "@/utils/navigationBack";
 
@@ -112,6 +116,8 @@ function LanguageSelector() {
         <TouchableOpacity
           key={o.value}
           testID={`lang-${o.value}`}
+          accessibilityRole="radio"
+          accessibilityState={{ selected: pref === o.value }}
           onPress={() => choose(o.value)}
           style={{
             flexDirection: "row",
@@ -204,6 +210,86 @@ function TelemetryToggle() {
       <Switch
         testID="telemetry-toggle"
         accessibilityLabel={t("settings.telemetryTitle")}
+        value={enabled}
+        onValueChange={onChange}
+        trackColor={{ false: C.peach, true: C.coral }}
+        thumbColor="#FFF"
+      />
+    </View>
+  );
+}
+
+// "Help build anonymous pet insights": whether this owner's logs may be counted in anonymous monthly statistics (migration 0182,
+// docs/insights-data-foundation.md). ON by default; the server keeps every change in an append-only ledger. Owners only.
+function InsightsToggle() {
+  const { t } = useTranslation();
+  const userId = useAuthStore((s) => s.auth?.user?.id);
+  const [enabled, setEnabled] = useState(true);
+
+  useEffect(() => {
+    let alive = true;
+    getInsightsContribution().then((value) => {
+      if (alive) setEnabled(value);
+    });
+    return () => {
+      alive = false;
+    };
+  }, [userId]);
+
+  const onChange = async (value) => {
+    setEnabled(value); // optimistic
+    if (!(await setInsightsContribution(value))) {
+      setEnabled(!value);
+      Alert.alert(t("settings.insightsErrorTitle"), t("common.pleaseTryAgain"));
+      return;
+    }
+    // Voice in Quick add follows this choice (server: smart-entry status voiceAllowed).
+    queryClient.invalidateQueries({ queryKey: ["smart-entry-status"] }).catch(() => {});
+  };
+
+  return (
+    <View
+      style={{
+        flexDirection: "row",
+        alignItems: "center",
+        paddingVertical: 14,
+        borderBottomWidth: 1,
+        borderBottomColor: C.peach,
+      }}
+    >
+      <View
+        style={{
+          width: 38,
+          height: 38,
+          borderRadius: 12,
+          backgroundColor: C.sand,
+          justifyContent: "center",
+          alignItems: "center",
+          marginRight: 14,
+          borderWidth: 1,
+          borderColor: C.peach,
+        }}
+      >
+        <ShieldCheck size={18} color={C.mutedBrown} />
+      </View>
+      <View style={{ flex: 1, marginRight: 8 }}>
+        <Text style={{ fontSize: 15, color: C.warmBrown, fontWeight: "600" }}>{t("settings.insightsTitle")}</Text>
+        <Text style={{ fontSize: 12, color: C.mutedBrown, marginTop: 2 }}>{t("settings.insightsHint")}</Text>
+        <Text style={{ fontSize: 12, color: C.mutedBrown, marginTop: 2 }}>{t("settings.insightsVoiceNote")}</Text>
+        {PRIVACY_POLICY_URL ? (
+          <TouchableOpacity
+            testID="insights-learn-more"
+            accessibilityRole="link"
+            onPress={() => Linking.openURL(withAppLanguage(PRIVACY_POLICY_URL)).catch(() => {})}
+            style={{ alignSelf: "flex-start", paddingVertical: 4 }}
+          >
+            <Text style={{ fontSize: 12, color: C.coral, fontWeight: "700" }}>{t("settings.insightsLearnMore")}</Text>
+          </TouchableOpacity>
+        ) : null}
+      </View>
+      <Switch
+        testID="insights-toggle"
+        accessibilityLabel={t("settings.insightsTitle")}
         value={enabled}
         onValueChange={onChange}
         trackColor={{ false: C.peach, true: C.coral }}
@@ -430,6 +516,7 @@ function NotificationToggles() {
             </View>
             <Switch
               testID={`notif-toggle-${row.key}`}
+              accessibilityLabel={row.label}
               value={enabled}
               onValueChange={(v) => toggle(row.key, v)}
               trackColor={{ false: C.peach, true: C.coral }}
@@ -470,6 +557,7 @@ function NotificationToggles() {
           </View>
           <Switch
             testID={`notif-owner-toggle-${row.key}`}
+            accessibilityLabel={row.label}
             value={ownerPrefs[row.key] === true}
             onValueChange={(v) => toggleOwner(row.key, v)}
             trackColor={{ false: C.peach, true: C.coral }}
@@ -499,12 +587,15 @@ function NotificationToggles() {
                 { field: "start", label: t("notifPrefs.quietFrom") },
                 { field: "end", label: t("notifPrefs.quietUntil") },
               ].map(({ field, label }) => (
-                <View key={field} style={{ flex: 1, flexDirection: "row", alignItems: "center", justifyContent: "space-between", backgroundColor: C.sand, borderRadius: 12, borderWidth: 1, borderColor: C.peach, paddingHorizontal: 10, paddingVertical: 8 }}>
+                <View key={field} style={{ flex: 1, flexDirection: "row", alignItems: "center", justifyContent: "space-between", backgroundColor: C.sand, borderRadius: 12, borderWidth: 1, borderColor: C.peach, paddingHorizontal: 4, paddingVertical: 4 }}>
                   <TouchableOpacity
+                    accessibilityRole="button"
                     testID={`quiet-${field}-dec`}
                     accessibilityLabel={`${label} -1`}
                     onPress={() => stepHour(field, -1)}
-                    hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                    hitSlop={4}
+                    // 36pt + 4pt slop = 44pt target (was the bare 20px glyph).
+                    style={{ minWidth: 36, minHeight: 36, alignItems: "center", justifyContent: "center" }}
                   >
                     <Text style={{ fontSize: 20, color: C.warmBrown, fontWeight: "700" }}>−</Text>
                   </TouchableOpacity>
@@ -515,10 +606,13 @@ function NotificationToggles() {
                     </Text>
                   </View>
                   <TouchableOpacity
+                    accessibilityRole="button"
                     testID={`quiet-${field}-inc`}
                     accessibilityLabel={`${label} +1`}
                     onPress={() => stepHour(field, 1)}
-                    hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                    hitSlop={4}
+                    // 36pt + 4pt slop = 44pt target (was the bare 20px glyph).
+                    style={{ minWidth: 36, minHeight: 36, alignItems: "center", justifyContent: "center" }}
                   >
                     <Text style={{ fontSize: 20, color: C.warmBrown, fontWeight: "700" }}>+</Text>
                   </TouchableOpacity>
@@ -612,6 +706,7 @@ function BusinessNotifRow({ row, enabled, onToggle, isLast, t }) {
       {onToggle ? (
         <Switch
           testID={`biz-notif-toggle-${row.key}`}
+          accessibilityLabel={t(row.labelKey)}
           value={enabled}
           onValueChange={(v) => onToggle(row.key, v)}
           trackColor={{ false: C.peach, true: C.coral }}
@@ -800,9 +895,10 @@ export default function AppSettings({ mode = "petOwner" }) {
 
   // Privacy Policy / Terms / EULA → the hosted pages on www.pawpi.info (constants/legal.js). A row only
   // renders when its URL is configured, so there is never a dead link.
-  const openLegalUrl = (url) => {
+  // The failure alert is titled with the link that failed (it said "Privacy Policy" for Terms / EULA too).
+  const openLegalUrl = (url, label = t("settings.privacyPolicy")) => {
     Linking.openURL(withAppLanguage(url)).catch(() =>
-      Alert.alert(t("settings.privacyPolicy"), t("common.pleaseTryAgain")),
+      Alert.alert(label, t("common.pleaseTryAgain")),
     );
   };
 
@@ -852,13 +948,17 @@ export default function AppSettings({ mode = "petOwner" }) {
       </Text>
       {isSwitch ? (
         <Switch
+          accessibilityLabel={label}
           value={value}
           onValueChange={onValueChange}
           trackColor={{ false: C.peach, true: C.coral }}
           thumbColor="#FFF"
         />
       ) : (
-        <Text style={{ color: C.mutedBrown, fontSize: 13, fontWeight: "600" }}>
+        <Text
+          numberOfLines={2}
+          style={{ flexShrink: 1, maxWidth: "50%", textAlign: "right", color: C.mutedBrown, fontSize: 13, fontWeight: "600" }}
+        >
           {value}
         </Text>
       )}
@@ -977,6 +1077,7 @@ export default function AppSettings({ mode = "petOwner" }) {
           <SettingRow label={t("settings.accountPrivacy")} icon={Lock} value={t("settings.accountPublic")} />
           <TelemetryToggle />
           {isBusiness ? null : <AiDocReadingToggle />}
+          {isBusiness ? null : <InsightsToggle />}
         </SectionCard>
 
         <Text
@@ -1006,7 +1107,7 @@ export default function AppSettings({ mode = "petOwner" }) {
               label={t("settings.termsOfService")}
               icon={FileText}
               value="→"
-              onPress={() => openLegalUrl(TERMS_OF_SERVICE_URL)}
+              onPress={() => openLegalUrl(TERMS_OF_SERVICE_URL, t("settings.termsOfService"))}
             />
           ) : null}
           {EULA_URL ? (
@@ -1014,7 +1115,7 @@ export default function AppSettings({ mode = "petOwner" }) {
               label={t("settings.eula")}
               icon={ScrollText}
               value="→"
-              onPress={() => openLegalUrl(EULA_URL)}
+              onPress={() => openLegalUrl(EULA_URL, t("settings.eula"))}
             />
           ) : null}
         </SectionCard>
@@ -1031,8 +1132,12 @@ export default function AppSettings({ mode = "petOwner" }) {
 {t("settings.accountSection")}
         </Text>
         <SectionCard>
+          {/* Which email this phone is signed in with, and Change password (an emailed reset link). */}
+          <AccountIdentityRows />
           <TouchableOpacity
             testID="delete-account"
+            accessibilityRole="button"
+            accessibilityState={{ disabled: deleting || preparingDelete, busy: deleting || preparingDelete }}
             onPress={confirmDeleteAccount}
             disabled={deleting || preparingDelete}
             style={{
@@ -1083,7 +1188,8 @@ export default function AppSettings({ mode = "petOwner" }) {
           >
             {`PawPi ${formatAppVersion()}`.trim()}
           </Text>
-          <Text style={{ color: C.peach, fontSize: 11 }}>
+          {/* mutedBrown, not peach: peach on cream was close to invisible (QA night N-36). */}
+          <Text testID="settings-made-with" style={{ color: C.mutedBrown, fontSize: 11 }}>
             {t("settings.madeWith")}
           </Text>
         </View>

@@ -5,13 +5,11 @@ import SiteFooter from "@/components/brand/SiteFooter";
 import AppStoreBadge from "@/components/brand/AppStoreBadge";
 import PawMark from "@/components/brand/PawMark";
 import { useLang } from "@/lib/legal/useLang";
-import { buildPageMeta } from "@/lib/legal/lang";
-import { useDocumentHead, useBrandFonts, usePublicChrome } from "@/lib/legal/head";
+import { useBrandFonts, usePublicChrome } from "@/lib/legal/head";
 import { HOME_COPY, HOME_IMAGES, SECTION_IDS } from "@/lib/home/copy";
+import { sectionLink } from "@/lib/home/sectionLinks";
 import { appStoreUrl, BRAND, FONT_MONO, FONT_SANS, PAGE_MAX_WIDTH } from "@/lib/brand/tokens";
 
-const TITLES = { es: HOME_COPY.es.title, en: HOME_COPY.en.title };
-const DESCRIPTIONS = { es: HOME_COPY.es.description, en: HOME_COPY.en.description };
 
 // Clears the sticky header when jumping to an anchor.
 const ANCHOR_OFFSET = 76;
@@ -85,7 +83,8 @@ function useScrollToHash() {
   }, [hash, key]);
 }
 
-export default function HomePage() {
+// signedIn: true / false, or null while the session is loading (the business links then stay invisible).
+export default function HomePage({ signedIn = false }) {
   const { lang } = useLang();
   const t = HOME_COPY[lang];
   const search = lang === "en" ? "?lang=en" : "";
@@ -93,9 +92,6 @@ export default function HomePage() {
   useBrandFonts();
   usePublicChrome();
   useScrollToHash();
-  useDocumentHead(
-    buildPageMeta({ path: "/", search, titles: TITLES, descriptions: DESCRIPTIONS }),
-  );
 
   return (
     <div
@@ -108,7 +104,7 @@ export default function HomePage() {
         flexDirection: "column",
       }}
     >
-      <SiteHeader />
+      <SiteHeader signedIn={signedIn} />
 
       <main style={{ flex: 1, width: "100%" }}>
         {/* Hero: words + badge beside a device; stacked on narrow screens. */}
@@ -254,6 +250,16 @@ export default function HomePage() {
                     </li>
                   ))}
                 </ul>
+                {(() => {
+                  const more = sectionLink(section.key, lang);
+                  return more ? (
+                    <p style={{ margin: "14px 0 0", fontSize: 15, fontWeight: 700 }}>
+                      <Link to={{ pathname: more.path, search }} style={{ color: BRAND.brown, textDecoration: "underline" }}>
+                        {more.label} →
+                      </Link>
+                    </p>
+                  ) : null;
+                })()}
                 {section.note ? (
                   <p
                     style={{
@@ -321,9 +327,12 @@ export default function HomePage() {
               </div>
             ))}
           </div>
-          <p style={{ marginTop: 20, fontSize: 14 }}>
+          <p
+            style={{ marginTop: 20, fontSize: 14, visibility: signedIn === null ? "hidden" : "visible" }}
+            aria-hidden={signedIn === null || undefined}
+          >
             <Link
-              to={{ pathname: "/account/signin", search }}
+              to={{ pathname: signedIn ? "/provider" : "/account/signin", search }}
               className="pp-focus"
               style={{
                 color: BRAND.brown,
@@ -332,7 +341,7 @@ export default function HomePage() {
                 fontWeight: 600,
               }}
             >
-              {t.businessSignin}
+              {signedIn ? t.businessPanel : t.businessSignin}
             </Link>
           </p>
         </section>

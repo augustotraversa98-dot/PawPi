@@ -33,7 +33,11 @@ const TABLES: Record<string, [string, string][]> = {
   health_medical_care_logs: [["status", "'given'"]],
   health_mobility_logs: [],
   health_pee_logs: [],
-  health_photo_checks: [["body_area", "'paws'"], ["image_url", "'u'"]],
+  // image_url is a key under the pet's own media folder: since 0150 a caregiver's photo-check insert must reference
+  // `pets/<pet_id>/<file>`. 'u' only passed when another file had re-applied 0139 (older policy) earlier in the same process,
+  // so the result depended on file order and failed once the suite was sharded. The caregiver inserts here all target pet 1
+  // (the other rows are seeded as superuser or by the owner, where the path check does not apply).
+  health_photo_checks: [["body_area", "'paws'"], ["image_url", "'pets/1/check.jpg'"]],
   health_poo_logs: [],
   health_vomit_logs: [],
   health_walk_logs: [],
@@ -184,6 +188,19 @@ describe("the two API paths that could reach the gap before are closed at the ro
     // moving onto their OWN other pet, or editing in place, still works
     expect((await req("/routines", "PUT", { id: mine, petId: OTHER.petId, title: "fine" })).status).toBe(200);
     expect((await req("/routines", "PUT", { id: mine, title: "fine2" })).status).toBe(200);
+  });
+
+  it("PUT /api/routines clears notes sent empty, keeps notes not sent, and answers 404 for a deleted routine", async () => {
+    const mine = await seedRow("routines", OTHER.petId, OTHER.profileId);
+    as(OTHER);
+    expect((await req("/routines", "PUT", { id: mine, notes: "give with food" })).status).toBe(200);
+    expect((await req("/routines", "PUT", { id: mine, isActive: true })).status).toBe(200);
+    expect((await raw`select notes from routines where id = ${mine}`)[0].notes).toBe("give with food");
+    expect((await req("/routines", "PUT", { id: mine, notes: "" })).status).toBe(200);
+    expect((await raw`select notes from routines where id = ${mine}`)[0].notes).toBeNull();
+    await raw`update routines set deleted_at = now() where id = ${mine}`;
+    expect((await req("/routines", "PUT", { id: mine, notes: "revived?" })).status).toBe(404);
+    expect((await raw`select notes from routines where id = ${mine}`)[0].notes).toBeNull();
   });
 
   it("POST /api/health/reminder-dismissals refuses a pet the caller does not own (403) and writes nothing; own pet works", async () => {

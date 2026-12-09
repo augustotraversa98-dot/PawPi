@@ -25,17 +25,27 @@ import {
   MATERIALS,
   BLUR,
 } from "@/constants/theme";
-import { Card, GlassSurface, PressableScale, PawMark } from "@/components/ui";
+import { Card, ErrorState, GlassSurface, PressableScale, PawMark } from "@/components/ui";
 import KeyboardAvoidingAnimatedView from "@/components/KeyboardAvoidingAnimatedView";
+import useKeyboardMetrics from "@/hooks/useKeyboardMetrics";
+import { goBackOr } from "@/utils/navigationBack";
+import { forumCategoryLabel } from "@/utils/forumCategory";
 
 export default function ForumThreadScreen() {
   const { t } = useTranslation();
   const insets = useSafeAreaInsets();
+  // With the keyboard up it already covers the nav-bar / home-indicator area: adding the bottom
+  // inset there left a gap between the reply box and the keyboard (F-11).
+  const { keyboardVisible } = useKeyboardMetrics();
+  // The category translated (community.category.*), also when stored in Spanish ("Salud"); an unknown one stays as stored.
+  const categoryLabel = (category) => forumCategoryLabel(category, t);
   const router = useRouter();
   const { id } = useLocalSearchParams();
   const threadId = id ? parseInt(id) : null;
 
-  const { data, isLoading, refetch } = useForumThread(threadId);
+  const { data, isLoading, isError, error, refetch } = useForumThread(threadId);
+  // A failed load (offline, server error) offers Retry; only a 404 / empty answer reads as "no longer available" (R2-G-23).
+  const loadFailed = isError && !data && error?.status !== 404;
   const createComment = useCreateComment(threadId);
   const voteMutation = useForumVote();
   const [commentText, setCommentText] = useState("");
@@ -43,8 +53,12 @@ export default function ForumThreadScreen() {
   const thread = data?.thread;
   const comments = data?.comments || [];
 
-  const vote = (targetType, targetId, value) =>
+  // One vote at a time: a second tap before the first answer would send a value computed from
+  // the stale `my_vote` (e.g. up, then "clear" instead of up again).
+  const vote = (targetType, targetId, value) => {
+    if (voteMutation.isPending) return;
     voteMutation.mutate({ targetType, targetId, value });
+  };
 
   const submitComment = () => {
     const body = commentText.trim();
@@ -73,7 +87,7 @@ export default function ForumThreadScreen() {
       >
         <PressableScale accessibilityLabel={t("common.back")} accessibilityRole="button" hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
           testID="thread-back"
-          onPress={() => router.back()}
+          onPress={() => goBackOr(router, "/(tabs)/more/community")}
           style={{ marginRight: SPACING.md }}
         >
           <ArrowLeft size={22} color={COLORS.warmBrown} />
@@ -95,7 +109,11 @@ export default function ForumThreadScreen() {
           </View>
         )}
 
-        {!isLoading && !thread && (
+        {!isLoading && loadFailed && (
+          <ErrorState testID="thread-load-error" onRetry={() => refetch()} />
+        )}
+
+        {!isLoading && !thread && !loadFailed && (
           <View style={{ alignItems: "center", padding: 50 }}>
             <PawMark size={32} color={COLORS.warmBrown} />
             <Text style={[TYPE.callout, { color: COLORS.mutedBrown, marginTop: SPACING.sm, fontWeight: "700" }]}>
@@ -130,7 +148,8 @@ export default function ForumThreadScreen() {
                       { flex: 1, color: COLORS.mutedBrown, fontWeight: "700", letterSpacing: 0 },
                     ]}
                   >
-                    {thread.category} · 🐾 {thread.author_username || "someone"}
+                    {categoryLabel(thread.category)} · 🐾{" "}
+                    {thread.author_username || t("forum.someone")}
                   </Text>
                   {/* Report/Block the thread author (T4) — hidden on your own thread. */}
                   <ModerationMenu
@@ -196,7 +215,7 @@ export default function ForumThreadScreen() {
                     <Text
                       style={[TYPE.footnote, { flex: 1, color: COLORS.mutedBrown, fontWeight: "700" }]}
                     >
-                      🐾 {c.author_username || "someone"}
+                      🐾 {c.author_username || t("forum.someone")}
                     </Text>
                     {/* Report/Block the comment author (T4) — hidden on your own comment. */}
                     <ModerationMenu
@@ -230,10 +249,11 @@ export default function ForumThreadScreen() {
             gap: SPACING.sm,
             paddingHorizontal: SPACING.lg,
             paddingTop: SPACING.sm,
-            paddingBottom: insets.bottom + SPACING.sm,
+            paddingBottom: (keyboardVisible ? 0 : insets.bottom) + SPACING.sm,
           }}
         >
           <TextInput
+            accessibilityLabel={t("forum.addCommentPlaceholder")}
             testID="comment-input"
             value={commentText}
             onChangeText={setCommentText}
@@ -255,6 +275,8 @@ export default function ForumThreadScreen() {
             testID="comment-submit"
             onPress={submitComment}
             disabled={createComment.isPending || !commentText.trim()}
+            accessibilityRole="button"
+            accessibilityLabel={t("common.send")}
             style={{
               width: 42,
               height: 42,
@@ -276,3 +298,7 @@ export default function ForumThreadScreen() {
     </View>
   );
 }
+
+// Route-level crash fallback: a render error here shows "Try again" / "Go home" for this screen
+// instead of the whole-app root boundary (which re-mounts the same crashing screen).
+export { RouteErrorBoundary as ErrorBoundary } from "@/components/ErrorBoundary";

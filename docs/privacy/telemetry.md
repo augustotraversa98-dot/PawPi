@@ -22,7 +22,9 @@ Anonymous product-analytics events, only while "Help improve PawPi" is ON (the d
   feature usage (registered feature key), funnel steps (registered funnel + step), sign-in/session diagnostics (`auth_diag`: one fixed
   key such as `session_cleared_code`, `keychain_write_failed`, `token_refreshed` or an age bucket like `cleared_age_lt1d` — the age of the
   stored sign-in token when a session was cleared, never a timestamp; never a token, id or e-mail), how many local reminder alerts
-  are pending on the phone (`reminder_alarms`: a number only, at most once an hour — no reminder, pet or text), and a single `opt_out` event.
+  are pending on the phone (`reminder_alarms`: a number only, at most once an hour — no reminder, pet or text), how many of the daily
+  "come back" nudges are pending and how many repeating notifications share the same text (`nudge_check`: numbers and one of three result words,
+  at most once an hour — never the text itself), and a single `opt_out` event.
 - Each event carries `t` (milliseconds since the session started) and the server receive time.
 - Client behaviour (mobile, build 26): events are validated against the allowlist ON THE DEVICE before they are queued (anything the server
   would drop never leaves the phone); `session_end` is sent each time the app goes to the background and carries the length of that

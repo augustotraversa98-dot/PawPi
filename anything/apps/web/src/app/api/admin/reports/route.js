@@ -2,6 +2,7 @@ import sql from "@/app/api/utils/sql";
 import { auth } from "@/auth";
 import { resolveUserId } from "@/app/api/utils/currentUser";
 import { withRequestContext } from "@/app/api/utils/requestContext";
+import { adminAllowed } from "@/app/api/utils/adminOnly";
 
 // GET /api/admin/reports — the JSON moderation queue (Guideline 1.2, T2). Admin-only.
 // Reads via the app_admin_list_reports_v2() SECURITY DEFINER helper (0116) because under FORCE RLS
@@ -22,8 +23,8 @@ async function GET(request) {
     if (!userId) {
       return Response.json({ error: "Forbidden" }, { status: 403 });
     }
-    const [{ is_admin }] = await sql`SELECT app_is_admin() AS is_admin`;
-    if (!is_admin) {
+    // Roles (0168): the narrower permission for this endpoint; app_is_admin() until 0168 is applied.
+    if (!(await adminAllowed("reports.read"))) {
       return Response.json({ error: "Forbidden" }, { status: 403 });
     }
 

@@ -61,6 +61,25 @@ describe("owner", () => {
     expect(logs.join("\n")).not.toContain("ABCD");
   });
 
+  // R6-3-02: a share sheet that cannot open used to fail silently ("the person closed the sheet" - but closing
+  // resolves). Now it says so, in the app language; closing the sheet stays quiet.
+  test("a share sheet that cannot open says so (ES); closing the sheet does not", async () => {
+    await i18n.changeLanguage("es");
+    const share = jest.spyOn(Share, "share").mockResolvedValue({ action: Share.dismissedAction });
+    const screen = panel();
+    await act(async () => fireEvent.press(screen.getByTestId("invite-code-create")));
+    await waitFor(() => screen.getByTestId("invite-code-share"));
+    // Creating the code opens the share sheet by itself (no second tap needed).
+    expect(share).toHaveBeenCalledTimes(1);
+    await act(async () => fireEvent.press(screen.getByTestId("invite-code-share")));
+    expect(alertSpy).not.toHaveBeenCalled();
+
+    share.mockRejectedValueOnce(new Error("No Activity found"));
+    await act(async () => fireEvent.press(screen.getByTestId("invite-code-share")));
+    expect(alertSpy).toHaveBeenCalledWith("No se pudo compartir. Probá de nuevo.");
+    expect(screen.getByTestId("invite-code-value").props.children).toBe(CODE);
+  });
+
   test("waiting codes can be cancelled (and are never shown again)", async () => {
     routes["GET /api/pet-invite-codes?petId=1"] = reply(200, {
       invites: [{ id: 9, role: "caregiver", expires_at: "2026-11-28T10:00:00Z" }],
@@ -132,6 +151,6 @@ describe("joining", () => {
   test("onboarding offers it, so a new account without a dog can reach it", () => {
     const screen = wrap(<HaveInviteCodeLink />);
     fireEvent.press(screen.getByText("I have an invite code"));
-    expect(mockRouter.push).toHaveBeenCalledWith("/pet-sharing?tab=shared");
+    expect(mockRouter.push).toHaveBeenCalledWith("/pet-sharing?tab=shared&from=onboarding");
   });
 });

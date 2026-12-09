@@ -76,9 +76,11 @@ export default function HeadsUpReminderCard({ reminder, now, onClose, onEdit }) 
 
       <View style={{ flexDirection: "row", gap: 8 }}>
         <TouchableOpacity
+          accessibilityRole="button"
           onPress={() => onClose?.(reminder)}
           style={{
             flex: 1,
+            minHeight: 44,
             borderRadius: 12,
             paddingVertical: 10,
             borderWidth: 1.5,
@@ -97,9 +99,11 @@ export default function HeadsUpReminderCard({ reminder, now, onClose, onEdit }) 
           </Text>
         </TouchableOpacity>
         <TouchableOpacity
+          accessibilityRole="button"
           onPress={() => onEdit?.(reminder)}
           style={{
             flex: 1,
+            minHeight: 44,
             borderRadius: 12,
             paddingVertical: 10,
             borderWidth: 1.5,

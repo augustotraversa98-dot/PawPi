@@ -34,10 +34,12 @@ jest.mock("@/components/SocialWalks/WalkMapPicker", () => {
 });
 
 // DateField/TimeField → buttons that commit canonical values.
+// A date always in the future (a fixed 2026 date became the past and the walk was rightly refused).
+let mockPickedDate = "2099-09-01";
 jest.mock("@/components/DateField", () => {
   const { Text, TouchableOpacity } = require("react-native");
   return ({ onChange, testID }) => (
-    <TouchableOpacity testID={testID} onPress={() => onChange("2026-09-01")}>
+    <TouchableOpacity testID={testID} onPress={() => onChange(mockPickedDate)}>
       <Text>date</Text>
     </TouchableOpacity>
   );
@@ -69,6 +71,7 @@ import CreateWalkPage from "./create-walk";
 
 beforeEach(() => {
   mockMutate = jest.fn();
+  mockPickedDate = "2099-09-01";
 });
 
 function fillCommon(api) {
@@ -111,4 +114,22 @@ test("public walk requires a dropped pin before it can submit", () => {
   // no pin dropped yet → submit is disabled (mutate not called)
   fireEvent.press(api.getByTestId("create-walk-submit"));
   expect(mockMutate).not.toHaveBeenCalled();
+});
+
+// Today with an hour that already passed got through the date picker's minimum and created a walk in the past.
+test("a time already past is refused with a note, and nothing is sent", () => {
+  mockPickedDate = "2001-01-01";
+  const api = render(<CreateWalkPage />);
+  fillCommon(api);
+  fireEvent.press(api.getByTestId("mock-pick-pin"));
+  expect(api.getByTestId("walk-time-past")).toBeTruthy();
+  fireEvent.press(api.getByTestId("create-walk-submit"));
+  expect(mockMutate).not.toHaveBeenCalled();
+});
+
+test("Spanish: the past-time note is translated", () => {
+  const es = require("@/i18n/locales/es.json");
+  const en = require("@/i18n/locales/en.json");
+  expect(es.createWalk.pastTime).toBeTruthy();
+  expect(es.createWalk.pastTime).not.toBe(en.createWalk.pastTime);
 });

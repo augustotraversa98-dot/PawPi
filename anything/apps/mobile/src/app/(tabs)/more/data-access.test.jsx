@@ -22,8 +22,11 @@ const mockMutate = jest.fn();
 
 jest.mock("react-i18next", () => require("@/i18n/testMock").makeReactI18nextMock());
 const mockPush = jest.fn();
+let mockParams = {};
+let mockGrantsPetId;
 jest.mock("expo-router", () => ({
   useRouter: () => ({ back: jest.fn(), push: mockPush }),
+  useLocalSearchParams: () => mockParams,
 }));
 jest.mock("lucide-react-native", () =>
   new Proxy({}, { get: () => () => null }),
@@ -35,14 +38,19 @@ jest.mock("@/components/RefreshableScrollView", () => {
   const { View } = require("react-native");
   return { RefreshableScrollView: ({ children }) => <View>{children}</View> };
 });
+let mockAllPets;
 jest.mock("@/hooks/usePetProfile", () => ({
   useCurrentPet: () => mockCurrentPet,
+  usePetProfile: () => ({ data: mockAllPets }),
 }));
 jest.mock("@/hooks/useProviders", () => ({
   useMyBookings: () => mockBookings,
 }));
 jest.mock("@/hooks/useCareAccessGrants", () => ({
-  useCareAccessGrants: () => mockGrants,
+  useCareAccessGrants: (petId) => {
+    mockGrantsPetId = petId;
+    return mockGrants;
+  },
   useUpdateGrant: () => ({ mutate: mockMutate, isPending: false }),
 }));
 
@@ -106,6 +114,8 @@ beforeEach(() => {
   mockLinkInfo = undefined;
   mockMutate.mockReset();
   mockCurrentPet = { data: { id: 7, name: "Rex" } };
+  mockParams = {};
+  mockAllPets = [{ id: 7, name: "Rex" }];
   mockGrants = { data: [], isLoading: false, isError: false, refetch: jest.fn() };
   // The requesting business of these tests (provider 5) has a booking for the dog unless a test says otherwise.
   mockBookings = booked({ pet_id: 7, provider_id: 5, booking_status: "confirmed" });
@@ -120,6 +130,20 @@ const booked = (...upcoming) => ({ data: { upcoming, past: [] }, refetch: jest.f
 
 afterEach(() => {
   jest.restoreAllMocks();
+});
+
+test("opened for another of the owner's dogs (?petId=, from the bell): shows THAT dog's requests", () => {
+  mockAllPets = [{ id: 7, name: "Rex" }, { id: 9, name: "Max" }];
+  mockParams = { petId: "9" };
+  render(<DataAccessScreen />);
+  expect(mockGrantsPetId).toBe(9);
+});
+
+test("a ?petId= that is not one of the owner's own dogs is ignored (active dog shown)", () => {
+  mockAllPets = [{ id: 7, name: "Rex" }, { id: 9, name: "Max", is_shared: true }];
+  mockParams = { petId: "9" };
+  render(<DataAccessScreen />);
+  expect(mockGrantsPetId).toBe(7);
 });
 
 test("no active pet → friendly message, no crash", () => {

@@ -40,6 +40,11 @@ async function GET(request) {
         NULLIF(BTRIM(ou.full_name), '') AS other_name,
         NULLIF(BTRIM(ou.full_name), '') AS other_username,
         ou.avatar_url AS other_avatar_url,
+        -- Tapping the person's name in the chat opens their main (oldest) pet's profile: a person's public face.
+        (
+          SELECT p.id FROM pets p
+          WHERE p.owner_user_id = ou.id ORDER BY p.created_at ASC, p.id ASC LIMIT 1
+        ) AS other_pet_id,
         (
           SELECT m.body FROM dm_messages m
           WHERE m.thread_id = t.id ORDER BY m.created_at DESC LIMIT 1

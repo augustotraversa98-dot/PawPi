@@ -400,3 +400,37 @@ describe('password reset — completeness: password_reset_tokens is FORCE-RLS wi
     }
   });
 });
+
+// ──────────────────────────────────────────────────────────────────────────────
+// 0172: the page-load check. Same predicate as the consume helper, and it burns nothing.
+async function check(token: string | null): Promise<boolean> {
+  const rows = await asApp(null, (tx) => tx<{ valid: boolean }[]>`
+    select app_check_password_reset_token(${token === null ? null : sha(token)}) as valid
+  `);
+  return rows[0].valid;
+}
+
+describe('password reset — the page-load check (0172)', () => {
+  it('a fresh token reads valid, and checking it does not use it up', async () => {
+    const token = await issueToken(A.authUserId);
+    expect(await check(token)).toBe(true);
+    expect(await check(token)).toBe(true);
+    expect(await consume(token, NEW_HASH_A)).toBe(A.authUserId);
+  });
+
+  it('an expired token reads invalid', async () => {
+    const token = await issueToken(A.authUserId, { minutes: -1 });
+    expect(await check(token)).toBe(false);
+  });
+
+  it('a used token reads invalid', async () => {
+    const token = await issueToken(A.authUserId);
+    await consume(token, NEW_HASH_A);
+    expect(await check(token)).toBe(false);
+  });
+
+  it('an unknown or missing token reads invalid', async () => {
+    expect(await check('never-issued')).toBe(false);
+    expect(await check(null)).toBe(false);
+  });
+});

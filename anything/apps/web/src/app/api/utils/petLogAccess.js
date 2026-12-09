@@ -30,9 +30,18 @@ const MISSING_TABLE = "42P01";
 // INSERT into (e.g. pet_vaccinations_family_all, added by 0141). When the caller is a family grantee (not the owner) and that policy is
 // absent — the migration is not applied yet — answer a friendly 403 `family_write_unavailable` up front instead of letting RLS abort the
 // request transaction (a blanket 500). Owners never pay for this probe.
+const INT4_MAX = 2147483647;
+export function isPetIdLike(petId) {
+  const s = String(petId).trim();
+  return /^\d{1,10}$/.test(s) && Number(s) >= 1 && Number(s) <= INT4_MAX;
+}
+
 export async function resolvePetLogOwner(callerId, petId, { allowCaregiver = false, logTable = null, familyPolicy = null } = {}) {
   if (callerId == null) return { error: "User profile not found", status: 404 };
   if (!petId) return { error: "petId is required", status: 400 };
+  // pets.id is an int4: a non-numeric or out-of-range id (e.g. "abc", "1.5", "99999999999") made Postgres reject the parameter
+  // (22P02 / 22003) inside the first SELECT, counted as a DB error and answered 500. Refuse it here with a clean 400 instead.
+  if (!isPetIdLike(petId)) return { error: "petId must be a positive integer", status: 400 };
 
   // Owner fast-path: the caller owns the pet → they are the anchor.
   const owned = await sql`

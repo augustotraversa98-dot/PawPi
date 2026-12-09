@@ -2,8 +2,10 @@ import sql from "@/app/api/utils/sql";
 import { resolvePetLogOwner } from "@/app/api/utils/petLogAccess";
 import { jsonbWriteValue } from "@/app/api/utils/jsonb";
 import { auth } from "@/auth";
+import { resolveUserId } from "@/app/api/utils/currentUser";
 import { withRequestContext } from "@/app/api/utils/requestContext";
 import { recordBusinessEvent } from "@/lib/telemetry/business";
+import { keepVetPrescriber } from "@/app/api/utils/carePlans";
 
 // GET - Fetch all routines for the authenticated user
 async function GET(request) {
@@ -13,19 +15,19 @@ async function GET(request) {
       return Response.json({ error: "Unauthorized" }, { status: 401 });
     }
 
-    // Get user profile from auth_user_id
-    const userProfiles = await sql`
-      SELECT id FROM user_profiles WHERE auth_user_id = ${session.user.id}
-    `;
+    // PERF (health sweep 2026-12-09): this list is one of the slowest app reads, and its cost is sequential
+    // round trips to a database in another region. withRequestContext already resolved the caller's profile id,
+    // so resolveUserId reuses it (no second lookup), and the pet access check and the routines read are queued
+    // together and awaited TOGETHER (one wait instead of two). The routines read finds the pet's owner itself
+    // with the SAME access condition, so it returns nothing when access is denied; the 403 comes from `pets`.
+    const ownerUserId = await resolveUserId(session.user.id);
 
-    if (userProfiles.length === 0) {
+    if (ownerUserId === null) {
       return Response.json(
         { error: "User profile not found" },
         { status: 404 },
       );
     }
-
-    const ownerUserId = userProfiles[0].id;
 
     // Get petId from query params if provided
     const { searchParams } = new URL(request.url);
@@ -36,10 +38,23 @@ async function GET(request) {
       // Read access: the pet's owner OR an active, unexpired grantee (family AND caregiver can read feeding / meds
       // instructions — owner decision 2, 2026-11-23; 0049's routines_grantee_read already allows it). Editing stays
       // owner-only here (family routine editing is a later step). Routines of a pet are anchored to its owner.
-      const pets = await sql`
-        SELECT id, owner_user_id FROM pets
-        WHERE id = ${petId} AND (owner_user_id = ${ownerUserId} OR app_user_has_pet_access(id))
-      `;
+      let pets;
+      [pets, routines] = await Promise.all([
+        sql`
+          SELECT id, owner_user_id FROM pets
+          WHERE id = ${petId} AND (owner_user_id = ${ownerUserId} OR app_user_has_pet_access(id))
+        `,
+        sql`
+          SELECT * FROM routines
+          WHERE owner_user_id = (
+              SELECT owner_user_id FROM pets
+              WHERE id = ${petId} AND (owner_user_id = ${ownerUserId} OR app_user_has_pet_access(id))
+            )
+            AND pet_id = ${petId}
+            AND deleted_at IS NULL
+          ORDER BY created_at DESC
+        `,
+      ]);
 
       if (pets.length === 0) {
         return Response.json(
@@ -47,14 +62,6 @@ async function GET(request) {
           { status: 403 },
         );
       }
-
-      routines = await sql`
-        SELECT * FROM routines 
-        WHERE owner_user_id = ${pets[0].owner_user_id} 
-          AND pet_id = ${petId}
-          AND deleted_at IS NULL
-        ORDER BY created_at DESC
-      `;
     } else {
       // Get all routines for user (excluding deleted)
       routines = await sql`
@@ -183,10 +190,10 @@ async function POST(request) {
         ${timeSensitive ?? true},
         ${notes || null}
       )
-      RETURNING *
+      RETURNING *, (SELECT species FROM pets WHERE pets.id = pet_id) AS pet_species
     `;
 
-    recordBusinessEvent("routine_created");
+    recordBusinessEvent("routine_created", "ok", "none", result[0]?.pet_species);
     return Response.json({ routine: result[0] }, { status: 201 });
   } catch (error) {
     console.error("[routines] Error creating routine:", error);
@@ -220,6 +227,11 @@ async function PUT(request) {
     const ownerUserId = userProfiles[0].id;
 
     const body = await request.json();
+    // A text field the client SENT empty is cleared; one it did not send keeps its stored value. (COALESCE alone
+    // could never clear: removing a routine's notes saved, then the old notes came back on the next load.)
+    const sent = (key) => Object.prototype.hasOwnProperty.call(body, key) && body[key] !== undefined;
+    const notesSent = sent("notes");
+    const descriptionSent = sent("description");
     const {
       id,
       petId,
@@ -252,7 +264,7 @@ async function PUT(request) {
 
     // Verify ownership
     const existingRoutines = await sql`
-      SELECT id, owner_user_id FROM routines 
+      SELECT id, owner_user_id, medication_details FROM routines 
       WHERE id = ${id} AND (owner_user_id = ${ownerUserId} OR app_user_has_pet_family(pet_id))
     `;
 
@@ -282,6 +294,10 @@ async function PUT(request) {
       }
     }
 
+    // A treatment a vet sent (0177) keeps who prescribed it: the app shows it locked, and an edit can neither change
+    // nor drop it (the app rebuilds medication details from the form, which has no field for the link).
+    const medicationToWrite = keepVetPrescriber(medicationDetails, existingRoutines[0].medication_details);
+
     // Update routine
     const result = await sql`
       UPDATE routines SET
@@ -289,7 +305,7 @@ async function PUT(request) {
         routine_type = COALESCE(${type || null}, routine_type),
         is_active = COALESCE(${isActive ?? null}, is_active),
         title = COALESCE(${title || null}, title),
-        description = COALESCE(${description || null}, description),
+        description = CASE WHEN ${descriptionSent} THEN ${description || null} ELSE description END,
         feeding_schedule = COALESCE(${
           feedingSchedule ? sql.json(jsonbWriteValue(feedingSchedule)) : null
         }, feeding_schedule),
@@ -297,7 +313,7 @@ async function PUT(request) {
           walkSchedule ? sql.json(jsonbWriteValue(walkSchedule)) : null
         }, walk_schedule),
         medication_details = COALESCE(${
-          medicationDetails ? sql.json(jsonbWriteValue(medicationDetails)) : null
+          medicationToWrite ? sql.json(jsonbWriteValue(medicationToWrite)) : null
         }, medication_details),
         photo_check_details = COALESCE(${
           photoCheckDetails ? sql.json(jsonbWriteValue(photoCheckDetails)) : null
@@ -319,11 +335,20 @@ async function PUT(request) {
           notificationEnabled ?? null
         }, notification_enabled),
         time_sensitive = COALESCE(${timeSensitive ?? null}, time_sensitive),
-        notes = COALESCE(${notes || null}, notes),
+        notes = CASE WHEN ${notesSent} THEN ${notes || null} ELSE notes END,
         updated_at = NOW()
-      WHERE id = ${id} AND owner_user_id = ${routineOwnerId}
+      WHERE id = ${id} AND owner_user_id = ${routineOwnerId} AND deleted_at IS NULL
       RETURNING *
     `;
+
+    // Deleted meanwhile (e.g. on another phone): say so instead of answering 200 with no routine, which the app read as
+    // a crash ("Cannot read properties of undefined") and a deleted routine was never brought back to life by an edit.
+    if (result.length === 0) {
+      return Response.json(
+        { error: "Routine not found" },
+        { status: 404 },
+      );
+    }
 
     return Response.json({ routine: result[0] }, { status: 200 });
   } catch (error) {

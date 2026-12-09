@@ -40,7 +40,10 @@ android/app/build/
 *.keystore
 *.pfx
 service-account*.json
+google-service-account*.json
 google-services.json
+*.aab
+*.apk
 GoogleService-Info.plist
 credentials*.json
 secrets*.json

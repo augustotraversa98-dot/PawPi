@@ -1,4 +1,4 @@
-// Another member logged it: which of this phone's instances are done (persistent types only).
+// Another member logged it, or this person marked it done: which of this phone's instances are done.
 import { fetchResolvedIds, resolutionCandidates } from "./householdResolution";
 import { generateRemindersFromRoutine } from "./reminderGenerator";
 
@@ -43,10 +43,30 @@ const weightToday = () =>
   generated().find((r) => r.type === "wellness_check" && r.checkType === "weight");
 const scheduledDay = "2026-06-10";
 
-it("only persistent types are candidates: feeding is left alone", () => {
+it("every type is a candidate (a feeding Done is stored as a dismissal)", () => {
   const candidates = resolutionCandidates(generated(), [wellness, feeding]);
-  expect(candidates.length).toBeGreaterThan(0);
-  expect(candidates.every((r) => r.type === "wellness_check")).toBe(true);
+  expect(candidates.some((r) => r.type === "wellness_check")).toBe(true);
+  expect(candidates.some((r) => r.type === "feeding")).toBe(true);
+});
+
+it("a feeding instance marked done (dismissal) is resolved after a restart; heads-up closes are not", async () => {
+  const dinner = generateRemindersFromRoutine(feeding);
+  serve({
+    "reminder-dismissals": {
+      dismissals: [{ instance_key: dinner[0].id }, { instance_key: `${dinner[1].id}::early` }],
+    },
+  });
+  const { resolved, complete } = await fetchResolvedIds(7, resolutionCandidates(dinner, [feeding]));
+  expect(complete).toBe(true);
+  expect([...resolved]).toEqual([dinner[0].id]);
+});
+
+it("a failed dismissals read resolves nothing from it and says the answer is incomplete", async () => {
+  jest.spyOn(console, "warn").mockImplementation(() => {});
+  serve({ "reminder-dismissals": null });
+  const { resolved, complete } = await fetchResolvedIds(7, resolutionCandidates(generateRemindersFromRoutine(feeding), [feeding]));
+  expect(complete).toBe(false);
+  expect(resolved.size).toBe(0);
 });
 
 it("a wellness log for today's item resolves that instance and no other", async () => {
@@ -70,12 +90,19 @@ it("asks only for the logs the instances need", async () => {
   serve({});
   await fetchResolvedIds(7, resolutionCandidates(generated(), [wellness]));
   const asked = global.fetch.mock.calls.map(([u]) => String(u).split("?")[0]).sort();
-  expect(asked).toEqual(["/api/health/weight-logs", "/api/health/wellness-logs"]);
+  expect(asked).toEqual(["/api/health/reminder-dismissals", "/api/health/weight-logs", "/api/health/wellness-logs"]);
 });
 
-it("nothing persistent, nothing fetched", async () => {
+it("nothing persistent: only the dismissals are read", async () => {
   serve({});
   await fetchResolvedIds(7, resolutionCandidates(generateRemindersFromRoutine(feeding), [feeding]));
+  const asked = global.fetch.mock.calls.map(([u]) => String(u).split("?")[0]);
+  expect(asked).toEqual(["/api/health/reminder-dismissals"]);
+});
+
+it("no instances, nothing fetched", async () => {
+  serve({});
+  await fetchResolvedIds(7, []);
   expect(global.fetch).not.toHaveBeenCalled();
 });
 

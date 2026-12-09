@@ -3,6 +3,7 @@ import { auth } from "@/auth";
 import { resolveUserId } from "@/app/api/utils/currentUser";
 import { withRequestContext } from "@/app/api/utils/requestContext";
 import { moderationResponse } from "@/app/api/utils/moderateText";
+import { forumCategorySpellings, normalizeForumCategory } from "@/lib/forumCategory";
 
 // Community forum threads (ticket 2.44). GET = browse (category filter + hot/new/top sort,
 // paginated); POST = create a thread. Any authed user can read; the author owns the row.
@@ -57,7 +58,7 @@ async function GET(request) {
         -- Moderation (T3): hide threads removed by us + threads from a blocked user.
         AND t.hidden_at IS NULL
         AND NOT app_user_is_blocked(${userId}, t.author_user_id)
-        ${category ? sql`AND t.category = ${category}` : sql``}
+        ${category ? sql`AND lower(t.category) = ANY(${forumCategorySpellings(category)})` : sql``}
       ORDER BY ${order}
       LIMIT ${PAGE} OFFSET ${offset}
     `;
@@ -82,7 +83,8 @@ async function POST(request) {
 
     const body = (await request.json().catch(() => ({}))) ?? {};
     const title = (body.title || "").trim();
-    const category = (body.category || "General").trim() || "General";
+    // "Salud" / "health" are stored as the key the app translates ("Health").
+    const category = normalizeForumCategory(body.category);
     const text = (body.body || "").trim() || null;
     const imageUrls = Array.isArray(body.imageUrls)
       ? body.imageUrls.filter((u) => typeof u === "string")

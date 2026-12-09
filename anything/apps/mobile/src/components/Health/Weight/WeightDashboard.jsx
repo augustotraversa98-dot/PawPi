@@ -113,7 +113,7 @@ export default function WeightDashboard() {
               {t("trackers.weight.subtitle")}
             </Text>
           </View>
-          <TouchableOpacity
+          <TouchableOpacity accessibilityRole="button" accessibilityLabel={t("common.addEntry")}
             onPress={handleOpenModal}
             style={{
               backgroundColor: C.coral,
@@ -480,6 +480,7 @@ export default function WeightDashboard() {
                 >
                   <Text
                     style={{
+                      flexShrink: 1,
                       fontSize: 12,
                       fontWeight: "700",
                       color: C.mutedBrown,
@@ -526,6 +527,7 @@ export default function WeightDashboard() {
 
             {/* Weight Trend Chart Placeholder */}
             <TouchableOpacity
+              accessibilityRole="button"
               onPress={handleOpenModal}
               style={{
                 backgroundColor: C.sand,
@@ -544,6 +546,7 @@ export default function WeightDashboard() {
               >
                 <Text
                   style={{
+                    flexShrink: 1,
                     fontSize: 13,
                     fontWeight: "700",
                     color: C.warmBrown,
@@ -641,6 +644,7 @@ export default function WeightDashboard() {
               {t("trackers.weight.emptyBody")}
             </Text>
             <TouchableOpacity
+              accessibilityRole="button"
               onPress={handleOpenModal}
               style={{
                 backgroundColor: C.coral,
@@ -655,6 +659,7 @@ export default function WeightDashboard() {
               <Plus size={16} color="#FFF" />
               <Text
                 style={{
+                  flexShrink: 1,
                   fontSize: 13,
                   fontWeight: "700",
                   color: "#FFF",

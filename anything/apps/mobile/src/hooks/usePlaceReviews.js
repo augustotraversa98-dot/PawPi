@@ -13,6 +13,9 @@ export function usePlaceDetail(id) {
     enabled: id != null && id !== "",
     queryFn: async () => {
       const res = await fetch(`/api/places/${encodeURIComponent(id)}`);
+      // A 404 is a real "not found" (null → the screen's not-found state); anything else is a failed
+      // read the screen offers to retry (R4-4-20).
+      if (res.status === 404) return null;
       if (!res.ok) throw new Error("Failed to load place");
       const data = await res.json();
       return data.place ?? null;
