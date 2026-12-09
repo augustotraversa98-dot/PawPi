@@ -48,31 +48,34 @@ async function requirePetAccess(session, petIdRaw) {
   if (callerId === null) return { error: "User profile not found", status: 404 };
 
   const petId = parseInt(petIdRaw, 10);
-  const owned = await sql`
-    SELECT 1 FROM pets WHERE id = ${petId} AND owner_user_id = ${callerId} LIMIT 1
+  // Owner check and the owner's timezone/today in ONE round trip (the common path): every awaited statement is a
+  // cross-region flight (~130-170 ms), and this used to be two.
+  const [owned] = await sql`
+    SELECT COALESCE(up.timezone, 'America/Buenos_Aires') AS tz,
+           (now() AT TIME ZONE COALESCE(up.timezone, 'America/Buenos_Aires'))::date AS today
+    FROM pets p
+    LEFT JOIN user_profiles up ON up.id = p.owner_user_id
+    WHERE p.id = ${petId} AND p.owner_user_id = ${callerId}
+    LIMIT 1
   `;
-  let ownerUserId = null;
-  let role = null;
-  if (owned.length > 0) {
-    ownerUserId = callerId;
-    role = "owner";
-  } else {
-    // Active caregiver? app_user_has_pet_access keys off current_app_user_id() (= callerId).
-    let hasAccess = false;
-    try {
-      await withSavepoint(async () => {
-        const [r] = await sql`SELECT app_user_has_pet_access(${petId}) AS ok`;
-        hasAccess = !!r?.ok;
-      });
-    } catch (e) {
-      if (!isMissingSchema(e)) throw e; // pre-0049 → not a caregiver
-    }
-    if (!hasAccess) return { error: "Pet not found", status: 404 };
-    const [p] = await sql`SELECT owner_user_id FROM pets WHERE id = ${petId} LIMIT 1`;
-    if (!p) return { error: "Pet not found", status: 404 };
-    ownerUserId = p.owner_user_id;
-    role = "caregiver";
+  if (owned) {
+    return { ownerUserId: callerId, petId, tz: owned.tz, today: toDayStr(owned.today), role: "owner" };
   }
+  // Active caregiver? app_user_has_pet_access keys off current_app_user_id() (= callerId).
+  let hasAccess = false;
+  try {
+    await withSavepoint(async () => {
+      const [r] = await sql`SELECT app_user_has_pet_access(${petId}) AS ok`;
+      hasAccess = !!r?.ok;
+    });
+  } catch (e) {
+    if (!isMissingSchema(e)) throw e; // pre-0049 → not a caregiver
+  }
+  if (!hasAccess) return { error: "Pet not found", status: 404 };
+  const [p] = await sql`SELECT owner_user_id FROM pets WHERE id = ${petId} LIMIT 1`;
+  if (!p) return { error: "Pet not found", status: 404 };
+  const ownerUserId = p.owner_user_id;
+  const role = "caregiver";
 
   const [prof] = await sql`
     SELECT COALESCE(timezone, 'America/Buenos_Aires') AS tz,
@@ -171,7 +174,11 @@ async function GET(request, { params }) {
     let streak = null;
     try {
       await withSavepoint(async () => {
-        await sql`
+        // These statements are QUEUED together (one round trip instead of three or four): Postgres runs them
+        // in the order they are sent on this connection, so the streak read still sees the advance. If one
+        // fails, the savepoint is aborted and the first error (the one that caused it) is what rejects.
+        const queued = [
+          sql`
           INSERT INTO pet_care_days
             (pet_id, owner_user_id, day, walk_done, moment_done, care_done, ring_closed, updated_at)
           VALUES
@@ -183,23 +190,23 @@ async function GET(request, { params }) {
             care_done = EXCLUDED.care_done,
             ring_closed = EXCLUDED.ring_closed,
             updated_at = now()
-        `;
-        const [row] = await sql`
-          SELECT rest_day FROM pet_care_days WHERE pet_id = ${petId} AND day = ${day}::date
-        `;
-        restDay = !!row?.rest_day;
-
+          RETURNING rest_day
+        `,
+        ];
         // On close, advance the streak (E2) — idempotent; freezes bridge missed days; rest/pause
         // never counts as a miss. The helper is the single source of truth for streak math.
         if (seg.ringClosed) {
-          await sql`SELECT app_advance_care_streak(${petId}, ${ownerUserId}, ${day}::date)`;
+          queued.push(sql`SELECT app_advance_care_streak(${petId}, ${ownerUserId}, ${day}::date)`);
         }
-
-        const [st] = await sql`
+        queued.push(sql`
           SELECT current_count, longest_count, freezes_available, paused_until,
                  pre_reset_count, reset_at
           FROM pet_streaks WHERE pet_id = ${petId}
-        `;
+        `);
+        const results = await Promise.all(queued);
+        const [row] = results[0];
+        restDay = !!row?.rest_day;
+        const [st] = results[results.length - 1];
         pausedUntil = toDayStr(st?.paused_until ?? null);
         if (st) {
           streak = {
