@@ -50,3 +50,11 @@ test("a follow-up is a NEW log on the same dose (same routine, item and time), n
     reactionOrIssue: { followUp: true, reaction: "yes" },
   });
 });
+
+test("the dose handed to Add a note carries the notes already saved, so the sheet can show them", () => {
+  const [entry] = buildDoneToday(
+    [log({ notes: "Todo ok", reaction_or_issue: { reaction: "no" } })],
+    { petId: 2, now: NOW },
+  );
+  expect(doseAsReminder(entry).savedNotes).toEqual([{ text: "Todo ok", reaction: "no", at: at(20, 1) }]);
+});

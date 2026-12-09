@@ -5031,7 +5031,11 @@
       "no": "No",
       "saveIssue": "Save issue",
       "followUpTitle": "Add a note",
-      "saveNote": "Save note"
+      "saveNote": "Save note",
+      "savedNotesTitle": "Already saved",
+      "savedReaction": "Reaction",
+      "savedNoText": "No text",
+      "followUpPlaceholder": "Anything new? (optional)"
     },
     "medicalCare": {
       "medicalCare": "💊 Medical Care",

@@ -46,6 +46,7 @@ import useActiveProviderStore from "@/store/activeProviderStore";
 import { formatDisplayDate, formatDisplayTime } from "@/utils/canonicalDateTime";
 import { formatLocalDate } from "@/utils/localeDateTime";
 import { localCalendarDaysAgo } from "@/utils/relativeTime";
+import { repairEpochIso } from "@/utils/epochMs";
 import { localizeServerBody } from "@/utils/serverNotificationBody";
 import {
   canAddNoteFromRow,
@@ -664,7 +665,10 @@ export default function NotificationsScreen() {
   // Merge: local reminder notifications (those with a reminderId) + the real social
   // notifications from the API + pending care-access requests + recent vet notes,
   // newest first. No mock data.
-  const reminderNotifs = (storeNotifications || []).filter((n) => n.reminderId);
+  // A row captured on iOS before the seconds fix (utils/epochMs) shows its real time, not 1970.
+  const reminderNotifs = (storeNotifications || [])
+    .filter((n) => n.reminderId)
+    .map((n) => ({ ...n, timestamp: repairEpochIso(n.timestamp) }));
   const socialNotifs = (dbNotifications || []).map((n) => mapDbNotification(n, t));
   const pendingGrants = (careGrants || []).filter((g) => g.status === "pending");
   const accessNotifs = pendingGrants.map((g) => mapAccessGrant(g, t));

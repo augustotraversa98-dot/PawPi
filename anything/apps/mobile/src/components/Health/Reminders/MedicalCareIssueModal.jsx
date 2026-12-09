@@ -10,6 +10,7 @@ import KeyboardSafeSheet from "@/components/KeyboardSafeSheet";
 import useFormBaseline from "@/hooks/useFormBaseline";
 import { X } from "lucide-react-native";
 import { useTranslation } from "react-i18next";
+import { formatLocalTime } from "@/utils/localeDateTime";
 
 const C = {
   cream: COLORS.cream,
@@ -54,6 +55,11 @@ export default function MedicalCareIssueModal({
   );
 
   if (!reminder) return null;
+
+  // "Add a note" on a dose: the notes already saved for it, so the person sees "Todo ok" was kept (1.0.7 TestFlight).
+  const savedNotes = followUp && Array.isArray(reminder.savedNotes)
+    ? reminder.savedNotes.filter((n) => n && (n.text?.trim() || n.reaction === "yes"))
+    : [];
 
   // A follow-up note needs something to say: a reaction, or text.
   const canSave = !followUp || reactionAnswer === "yes" || notes.trim().length > 0;
@@ -150,6 +156,38 @@ export default function MedicalCareIssueModal({
         </Text>
       </View>
 
+      {followUp && savedNotes.length > 0 ? (
+        <View testID="medical-care-saved-notes" style={{ marginBottom: 20 }}>
+          <Label>{t("routinesUi.medicalCareIssue.savedNotesTitle")}</Label>
+          {savedNotes.map((note, i) => {
+            const time = note.at ? formatLocalTime(note.at, { hour: "2-digit", minute: "2-digit" }) : "";
+            const text = note.text?.trim() || t("routinesUi.medicalCareIssue.savedNoText");
+            return (
+              <View
+                key={`${note.at ?? ""}-${i}`}
+                style={{
+                  backgroundColor: C.card,
+                  borderRadius: 12,
+                  padding: 12,
+                  marginBottom: 8,
+                  borderWidth: 1,
+                  borderColor: C.peach,
+                }}
+              >
+                {time || note.reaction === "yes" ? (
+                  <Text style={{ fontSize: 12, color: C.mutedBrown, marginBottom: 2 }}>
+                    {[time, note.reaction === "yes" ? t("routinesUi.medicalCareIssue.savedReaction") : null]
+                      .filter(Boolean)
+                      .join(" · ")}
+                  </Text>
+                ) : null}
+                <Text style={{ fontSize: 14, color: C.warmBrown }}>{text}</Text>
+              </View>
+            );
+          })}
+        </View>
+      ) : null}
+
       {followUp ? null : (
         <>
           <Label>{t("health.reminders.medicalCareIssue.givenLabel")}</Label>
@@ -180,7 +218,11 @@ export default function MedicalCareIssueModal({
         accessibilityLabel={t("health.reminders.medicalCareIssue.notesLabel")}
         value={notes}
         onChangeText={setNotes}
-        placeholder={t("health.reminders.medicalCareIssue.notesPlaceholder")}
+        placeholder={
+          savedNotes.length > 0
+            ? t("routinesUi.medicalCareIssue.followUpPlaceholder")
+            : t("health.reminders.medicalCareIssue.notesPlaceholder")
+        }
         placeholderTextColor={C.mutedBrown}
         multiline
         style={{

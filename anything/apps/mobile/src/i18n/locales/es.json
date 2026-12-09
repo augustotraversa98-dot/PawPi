@@ -5031,7 +5031,11 @@
       "no": "No",
       "saveIssue": "Guardar el aviso",
       "followUpTitle": "Agregar una nota",
-      "saveNote": "Guardar nota"
+      "saveNote": "Guardar nota",
+      "savedNotesTitle": "Ya guardado",
+      "savedReaction": "Reacción",
+      "savedNoText": "Sin texto",
+      "followUpPlaceholder": "¿Algo nuevo? (opcional)"
     },
     "medicalCare": {
       "medicalCare": "💊 Cuidados médicos",

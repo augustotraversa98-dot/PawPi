@@ -1,6 +1,7 @@
 import { create } from "zustand";
 import { persist, createJSONStorage } from "zustand/middleware";
 import AsyncStorage from "@react-native-async-storage/async-storage";
+import { repairEpochIso } from "@/utils/epochMs";
 
 // Reminder rows in the bell are kept on the phone (TestFlight 1.0.7, item 2.4: a med stays in the bell with its new
 // status after it is given, skipped or snoozed). Only those rows are stored, the newest ones, for a few days.
@@ -10,6 +11,8 @@ const KEPT_REMINDER_ROW_MS = 7 * 24 * 60 * 60 * 1000;
 /** Pure: the reminder rows worth keeping on disk (newest first, recent, capped). */
 export function keptReminderRows(notifications, now = Date.now()) {
   return (notifications || [])
+    // Rows captured on iOS before the seconds fix carry a 1970 time: put it back so they sort and age out correctly.
+    .map((n) => (n && n.timestamp ? { ...n, timestamp: repairEpochIso(n.timestamp) } : n))
     .filter((n) => n && n.reminderId && now - new Date(n.timestamp).getTime() < KEPT_REMINDER_ROW_MS)
     .slice(0, KEPT_REMINDER_ROWS);
 }
