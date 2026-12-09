@@ -280,13 +280,28 @@ export default function QuickAddScreen() {
               { minHeight: 140, textAlignVertical: "top", color: COLORS.warmBrown },
             ]}
           />
-          <VoiceControls
-            voice={voice}
-            text={text}
-            disabled={reading}
-            defaultLanguage={String(i18n?.language || "es").slice(0, 2)}
-            provider={info.voiceProvider}
-          />
+          {info.voiceAllowed === false ? (
+            // Owner decision 2026-12-09: voice is on while "Help build anonymous pet insights" is on; typing stays.
+            <TouchableOpacity
+              testID="quick-add-voice-needs-sharing"
+              accessibilityRole="button"
+              onPress={() => router.push("/(tabs)/more/settings")}
+              style={{ paddingVertical: SPACING.xs }}
+            >
+              <Text style={[TYPE.subhead, { color: COLORS.mutedBrown }]}>{t("smartEntry.voiceNeedsSharing")}</Text>
+              <Text style={[TYPE.subhead, { color: COLORS.coral, fontWeight: "700", marginTop: 2 }]}>
+                {t("smartEntry.voiceNeedsSharingAction")}
+              </Text>
+            </TouchableOpacity>
+          ) : (
+            <VoiceControls
+              voice={voice}
+              text={text}
+              disabled={reading}
+              defaultLanguage={String(i18n?.language || "es").slice(0, 2)}
+              provider={info.voiceProvider}
+            />
+          )}
           {!online && (
             <Text testID="quick-add-offline" style={[TYPE.subhead, { color: COLORS.warmBrown }]}>
               {t("smartEntry.problem.offline")}

@@ -201,6 +201,10 @@
     "aiDocsHint": "Si está activado, los documentos que subís a la historia clínica se envían a Anthropic (Claude) para sugerir registros que revisás antes de agregar.",
     "aiDocsLearnMore": "Cómo se tratan tus documentos",
     "aiDocsErrorTitle": "No pudimos guardar tu elección",
+    "insightsTitle": "Ayudá a crear estadísticas anónimas",
+    "insightsHint": "Tus registros se suman, junto a los de muchos otros perros, a estadísticas anónimas que hacen a PawPi más inteligente. Nunca tu nombre, nunca los registros de tu mascota, nunca se venden.",
+    "insightsErrorTitle": "No pudimos guardar tu elección",
+    "insightsVoiceNote": "La voz en Carga rápida va con esto: si lo desactivás, igual podés escribir y registrar todo a mano.",
     "supportSection": "SOPORTE",
     "helpCenter": "Centro de ayuda",
     "privacyPolicy": "Política de privacidad",
@@ -6951,6 +6955,8 @@
     }
   },
   "smartEntry": {
+    "voiceNeedsSharing": "La voz funciona mientras “Ayudá a crear estadísticas anónimas” esté activado. Igual podés escribir acá.",
+    "voiceNeedsSharingAction": "Abrir Ajustes",
     "voice": {
       "start": "Dictar",
       "stop": "Detener",

@@ -32,6 +32,8 @@ import {
 import { useAuth } from "@/utils/auth/useAuth";
 import { useAuthStore } from "@/utils/auth/store";
 import { getAiDocConsent, setAiDocConsent, subscribeAiDocConsent } from "@/utils/aiDocConsent";
+import { getInsightsContribution, setInsightsContribution } from "@/utils/insightsConsent";
+import { queryClient } from "@/utils/queryClient";
 import useBottomClearance from "@/hooks/useBottomClearance";
 import WalkTrackingSettings from "@/components/Health/WalkActivity/WalkTrackingSettings";
 import { WALK_TRACKING_INTEGRATIONS_ENABLED } from "@/constants/featureFlags";
@@ -208,6 +210,86 @@ function TelemetryToggle() {
       <Switch
         testID="telemetry-toggle"
         accessibilityLabel={t("settings.telemetryTitle")}
+        value={enabled}
+        onValueChange={onChange}
+        trackColor={{ false: C.peach, true: C.coral }}
+        thumbColor="#FFF"
+      />
+    </View>
+  );
+}
+
+// "Help build anonymous pet insights": whether this owner's logs may be counted in anonymous monthly statistics (migration 0182,
+// docs/insights-data-foundation.md). ON by default; the server keeps every change in an append-only ledger. Owners only.
+function InsightsToggle() {
+  const { t } = useTranslation();
+  const userId = useAuthStore((s) => s.auth?.user?.id);
+  const [enabled, setEnabled] = useState(true);
+
+  useEffect(() => {
+    let alive = true;
+    getInsightsContribution().then((value) => {
+      if (alive) setEnabled(value);
+    });
+    return () => {
+      alive = false;
+    };
+  }, [userId]);
+
+  const onChange = async (value) => {
+    setEnabled(value); // optimistic
+    if (!(await setInsightsContribution(value))) {
+      setEnabled(!value);
+      Alert.alert(t("settings.insightsErrorTitle"), t("common.pleaseTryAgain"));
+      return;
+    }
+    // Voice in Quick add follows this choice (server: smart-entry status voiceAllowed).
+    queryClient.invalidateQueries({ queryKey: ["smart-entry-status"] }).catch(() => {});
+  };
+
+  return (
+    <View
+      style={{
+        flexDirection: "row",
+        alignItems: "center",
+        paddingVertical: 14,
+        borderBottomWidth: 1,
+        borderBottomColor: C.peach,
+      }}
+    >
+      <View
+        style={{
+          width: 38,
+          height: 38,
+          borderRadius: 12,
+          backgroundColor: C.sand,
+          justifyContent: "center",
+          alignItems: "center",
+          marginRight: 14,
+          borderWidth: 1,
+          borderColor: C.peach,
+        }}
+      >
+        <ShieldCheck size={18} color={C.mutedBrown} />
+      </View>
+      <View style={{ flex: 1, marginRight: 8 }}>
+        <Text style={{ fontSize: 15, color: C.warmBrown, fontWeight: "600" }}>{t("settings.insightsTitle")}</Text>
+        <Text style={{ fontSize: 12, color: C.mutedBrown, marginTop: 2 }}>{t("settings.insightsHint")}</Text>
+        <Text style={{ fontSize: 12, color: C.mutedBrown, marginTop: 2 }}>{t("settings.insightsVoiceNote")}</Text>
+        {PRIVACY_POLICY_URL ? (
+          <TouchableOpacity
+            testID="insights-learn-more"
+            accessibilityRole="link"
+            onPress={() => Linking.openURL(withAppLanguage(PRIVACY_POLICY_URL)).catch(() => {})}
+            style={{ alignSelf: "flex-start", paddingVertical: 4 }}
+          >
+            <Text style={{ fontSize: 12, color: C.coral, fontWeight: "700" }}>{t("settings.learnMore")}</Text>
+          </TouchableOpacity>
+        ) : null}
+      </View>
+      <Switch
+        testID="insights-toggle"
+        accessibilityLabel={t("settings.insightsTitle")}
         value={enabled}
         onValueChange={onChange}
         trackColor={{ false: C.peach, true: C.coral }}
@@ -995,6 +1077,7 @@ export default function AppSettings({ mode = "petOwner" }) {
           <SettingRow label={t("settings.accountPrivacy")} icon={Lock} value={t("settings.accountPublic")} />
           <TelemetryToggle />
           {isBusiness ? null : <AiDocReadingToggle />}
+          {isBusiness ? null : <InsightsToggle />}
         </SectionCard>
 
         <Text

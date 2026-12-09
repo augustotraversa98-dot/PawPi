@@ -21,6 +21,7 @@ const JOBS = {
   "push-receipts": "/api/notifications/push-receipts/run",
   subscriptions: "/api/payments/subscriptions/run",
   "calendar-sync": "/api/providers/calendar/sync",
+  "insights-refresh": "/api/insights/refresh",
 };
 
 const DEFAULT_TIMEOUT_MS = 120_000;
