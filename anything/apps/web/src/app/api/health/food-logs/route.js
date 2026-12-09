@@ -1,6 +1,7 @@
 import sql from "@/app/api/utils/sql";
 import { auth } from "@/auth";
 import { withRequestContext } from "@/app/api/utils/requestContext";
+import { patchLogNote } from "@/app/api/utils/logNote";
 import { resolvePetLogOwner } from "@/app/api/utils/petLogAccess";
 import { recordBusinessEvent } from "@/lib/telemetry/business";
 import { withLoggedByNames } from "@/app/api/utils/loggedBy";
@@ -148,8 +149,19 @@ async function GET(request) {
   }
 }
 
+// PATCH ?id= - add, edit or clear the note on a logged meal ({ notes }; owner or family). See utils/logNote.js.
+async function PATCH(request) {
+  try {
+    return await patchLogNote(request, "health_food_logs");
+  } catch (error) {
+    console.error("[health/food-logs] Error editing note:", error);
+    return Response.json({ error: "Failed to edit note" }, { status: 500 });
+  }
+}
+
 // RLS R1-rollout: identity-scoped wrappers (docs/rls-hardening.md). Handler
 // bodies are unchanged — only their DB connection is now request-scoped.
 const wrappedPOST = withRequestContext(POST);
 const wrappedGET = withRequestContext(GET);
-export { wrappedPOST as POST, wrappedGET as GET };
+const wrappedPATCH = withRequestContext(PATCH);
+export { wrappedPOST as POST, wrappedGET as GET, wrappedPATCH as PATCH };

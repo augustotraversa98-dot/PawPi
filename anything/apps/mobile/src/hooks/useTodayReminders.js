@@ -25,11 +25,12 @@ const EMPTY_LOGS = [];
 // guard. Mirrors the project's React Query convention (see useVetAppointmentReminders).
 function usePetList(name, url, pick, petId) {
   return useQuery({
-    queryKey: [name, petId],
+    // A name, or a full query key (the health log lists share the ["health", …] prefix their screens invalidate).
+    queryKey: Array.isArray(name) ? name : [name, petId],
     queryFn: async () => {
       if (!petId) return [];
       const res = await fetch(url);
-      if (!res.ok) throw new Error(`Failed to fetch ${name}`);
+      if (!res.ok) throw new Error(`Failed to fetch ${Array.isArray(name) ? name[1] : name}`);
       const data = await res.json();
       return pick(data) ?? [];
     },
@@ -128,6 +129,20 @@ export function useTodayReminders({ now } = {}) {
   const medicalQuery = usePetList(
     "medical-care-logs",
     `/api/health/medical-care-logs?petId=${petId}&limit=200&since=${since30d}`,
+    (d) => d.logs,
+    petId,
+  );
+  // Meals and walks for "Done today" (and the notes history under each): the newest of each, any family member's.
+  // Keyed under ["health", "food-logs" | "walk-logs", …] so the screens that log a meal or walk refresh it too.
+  const foodQuery = usePetList(
+    ["health", "food-logs", petId, "today"],
+    `/api/health/food-logs?petId=${petId}&limit=100`,
+    (d) => d.logs,
+    petId,
+  );
+  const walkQuery = usePetList(
+    ["health", "walk-logs", petId, "today"],
+    `/api/health/walk-logs?petId=${petId}&limit=100`,
     (d) => d.logs,
     petId,
   );
@@ -304,5 +319,8 @@ export function useTodayReminders({ now } = {}) {
     refreshNow,
     // The dog's recent medical-care logs (last 30 days): Today lists the doses logged today ("Done today").
     medicalLogs: medicalQuery.data || EMPTY_LOGS,
+    // The dog's newest meals and walks: Today lists today's in "Done today", each with "Agregar nota".
+    foodLogs: foodQuery.data || EMPTY_LOGS,
+    walkLogs: walkQuery.data || EMPTY_LOGS,
   };
 }

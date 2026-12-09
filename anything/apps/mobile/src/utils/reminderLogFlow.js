@@ -26,6 +26,8 @@ export const LOG_FLOWS = {
   FEEDING_CHOICE: "feeding_choice",
   FEEDING_SAVE: "feeding_save",
   FEEDING_ISSUE: "feeding_issue",
+  // Walk marked done in Today (no timer): a quick walk log, so it shows in "Done today" and can take a note.
+  WALK_SAVE: "walk_save",
   COMPLETE: "complete",
 };
 
@@ -95,6 +97,9 @@ export function routeReminderLog(reminder, extra) {
       };
     }
 
+    case REMINDER_TYPES.WALK:
+      return { flow: LOG_FLOWS.WALK_SAVE };
+
     default:
       return { flow: LOG_FLOWS.COMPLETE };
   }
@@ -137,6 +142,8 @@ export function buildQuickFoodLogPayload(reminder, petId) {
     finishedMeal: true,
     waterIntake: null,
     vomitingOrReaction: false,
-    notes: reminder.notes || "Logged as usual",
+    // The note is the person's own ("Agregar nota" in Done today). It used to store "Logged as usual" (an English UI
+    // string as data) or the routine's notes, which then read as a note nobody wrote.
+    notes: null,
   };
 }
