@@ -21,6 +21,7 @@ const LABELS = {
     privacy: "Privacidad",
     terms: "Términos",
     eula: "EULA",
+    childSafety: "Seguridad infantil",
     support: "Soporte",
   },
   en: {
@@ -37,6 +38,7 @@ const LABELS = {
     privacy: "Privacy",
     terms: "Terms",
     eula: "EULA",
+    childSafety: "Child safety",
     support: "Support",
   },
 };
@@ -175,6 +177,7 @@ export default function SiteFooter() {
                 page("/privacy", t.privacy),
                 page("/terms", t.terms),
                 page("/eula", t.eula),
+                page("/child-safety", t.childSafety),
                 page("/support", t.support),
                 <a
                   key="email"

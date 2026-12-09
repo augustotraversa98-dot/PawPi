@@ -6,7 +6,7 @@ import { SITE_URL, appStoreUrl } from "../brand/tokens.js";
 import { LANDING_GROUPS, LANDING_PAGES, landingBySlug, landingsInGroup } from "./pages.js";
 
 // Home and the legal/support pages, then every landing page.
-const STATIC_PATHS = ["/", "/privacy", "/terms", "/eula", "/support"];
+const STATIC_PATHS = ["/", "/privacy", "/terms", "/eula", "/support", "/child-safety"];
 
 export function sitemapPaths() {
   return [...STATIC_PATHS, ...LANDING_PAGES.map((p) => p.path)];
