@@ -214,6 +214,25 @@ describe('verify_0182.sql', () => {
     expect(failing, `rows not PASS:\n${failing.join('\n')}`).toEqual([]);
   });
 
+  it('runs BEFORE 0182 is applied (the workflow does): rows 1-8 read FAIL, nothing errors', async () => {
+    const rows = await run([
+      'drop function app_refresh_insights(date)',
+      'drop function app_record_demand_signal(text, text, date, text, text[], integer, text)',
+      'drop table insights_aggregates',
+      'drop table demand_signals',
+      'drop table insights_consents',
+    ]);
+    expect(rows).toHaveLength(9);
+    for (let ord = 1; ord <= 8; ord++) expect(status(rows, ord), `row ${ord}`).toBe('FAIL');
+  });
+
+  it('row 9 FAILs when a cell under k exists', async () => {
+    expect(status(await run([
+      'alter table insights_aggregates drop constraint insights_aggregates_k_check',
+      "insert into insights_aggregates (dataset, period_month, metric, value, sample_events) values ('demand', '2026-11-01', 'searches', 3, 3)",
+    ]), 9)).toBe('FAIL');
+  });
+
   it('row 2 FAILs without FORCE RLS', async () => {
     expect(status(await run(['alter table demand_signals no force row level security']), 2)).toBe('FAIL');
   });

@@ -1,6 +1,8 @@
 -- Verification for migration 0182 (anonymized insights foundation: consent ledger, demand signals, k-anonymous aggregates).
 -- Read-only. Run in the Supabase SQL editor AFTER applying 0182 (the approval-gated workflow runs it for you).
 -- EVERY row should read PASS.
+-- Safe to run before 0182 too (the migration workflow does): rows 1-8 then read FAIL, never error. No row names a 0182
+-- table directly: to_regclass() and a query string chosen at run time keep the parser away from missing relations.
 with checks as (
   select 1 as ord, 'the three tables exist' as check_name,
          count(*)::text||' / 3' as detail,
@@ -33,8 +35,8 @@ with checks as (
 
   union all
   select 5, 'demand_signals has no user / free-text / location column',
-         coalesce(string_agg(column_name, ', '), 'none'),
-         case when count(*) = 0 then 'PASS' else 'FAIL' end
+         coalesce(string_agg(column_name, ', '), case when to_regclass('public.demand_signals') is null then 'table missing' else 'none' end),
+         case when count(*) = 0 and to_regclass('public.demand_signals') is not null then 'PASS' else 'FAIL' end
   from information_schema.columns
   where table_schema = 'public' and table_name = 'demand_signals'
     and column_name ~ '(^|_)(user|owner|pet|auth|email|name|query|text|lat|lng|lon|latitude|longitude|ip|device|install|session)(_|$)'
@@ -44,7 +46,7 @@ with checks as (
          count(*)::text||' / 1',
          case when count(*) = 1 then 'PASS' else 'FAIL' end
   from pg_constraint
-  where conrelid = 'public.insights_aggregates'::regclass and conname = 'insights_aggregates_k_check' and contype = 'c'
+  where conrelid = to_regclass('public.insights_aggregates') and conname = 'insights_aggregates_k_check' and contype = 'c'
     and pg_get_constraintdef(oid) ilike '%sample_owners >= 10%' and pg_get_constraintdef(oid) ilike '%sample_events >= 10%'
 
   union all
@@ -67,10 +69,15 @@ with checks as (
 
   union all
   select 9, 'no aggregate cell below the k threshold',
-         count(*)::text||' / 0',
-         case when count(*) = 0 then 'PASS' else 'FAIL' end
-  from insights_aggregates
-  where (dataset = 'pet_health' and coalesce(sample_owners, 0) < 10)
-     or (dataset = 'demand' and coalesce(sample_events, 0) < 10)
+         n::text||' / 0',
+         case when n = 0 then 'PASS' else 'FAIL' end
+  from (
+    select (xpath('/row/n/text()', query_to_xml(
+             case when to_regclass('public.insights_aggregates') is null then 'select 0 as n'
+                  else 'select count(*) as n from public.insights_aggregates
+                        where (dataset = ''pet_health'' and coalesce(sample_owners, 0) < 10)
+                           or (dataset = ''demand'' and coalesce(sample_events, 0) < 10)' end,
+             false, true, '')))[1]::text::int as n
+  ) k
 )
 select ord, check_name, detail, status from checks order by ord;
