@@ -1,4 +1,4 @@
-**Última actualización:** 1 de diciembre de 2026
+**Última actualización:** 9 de diciembre de 2026
 
 Esta Política de Privacidad explica cómo Tanquetats 2022 ("PawPi", "nosotros") recopila, usa y
 comparte información cuando usás la aplicación móvil PawPi y los servicios relacionados (el
@@ -98,8 +98,9 @@ Cuando aplica la normativa de protección de datos (como el RGPD), nos basamos e
   notificaciones), para compartir datos de salud con un negocio de servicios (por ejemplo, una
   veterinaria) y para la participación en tablas de posiciones. Podés retirar el consentimiento en
   cualquier momento (ver Sección 10).
-- **Intereses legítimos** — para proteger el Servicio, prevenir abusos y fraudes, y operar y mejorar
-  las funciones esenciales, ponderados frente a tus derechos.
+- **Intereses legítimos** — para proteger el Servicio, prevenir abusos y fraudes, operar y mejorar
+  las funciones esenciales, y crear estadísticas anónimas y agregadas sobre mascotas (Sección 5),
+  ponderados frente a tus derechos.
 - **Obligación legal** — para conservar los registros que la ley exige y responder a solicitudes
   legítimas.
 
@@ -120,6 +121,8 @@ Usamos la información para:
   prevenir abusos y fraudes;
 - encontrar y corregir errores y mejorar la app, usando datos anónimos de uso y diagnóstico (ver
   Sección 5);
+- crear estadísticas anónimas y agregadas a partir de los registros de mascotas y de las búsquedas
+  (ver "Estadísticas anónimas sobre mascotas" en la Sección 5);
 - cumplir obligaciones legales y responder a solicitudes legítimas.
 
 **No** vendemos tu información personal y **no** te rastreamos en apps o sitios de otras empresas con
@@ -190,6 +193,37 @@ en todos los dispositivos, así que el interruptor es la forma confiable de quit
 
 También podemos desactivar esta recopilación para todas las personas desde nuestros servidores en
 cualquier momento, y la app dejará de enviar.
+
+### Estadísticas anónimas sobre mascotas
+
+PawPi aprende de todo lo que registran los dueños, para que la app mejore para cada perro. Para eso
+creamos **estadísticas anónimas y agregadas** a partir de la información y los registros de las
+mascotas de la Sección 2 (por ejemplo especie, raza, rango de edad, rango de tamaño y si en un mes se
+registró un vómito, un paseo o un peso) y de lo que la gente busca en la app (por ejemplo "veterinaria,
+sábado a la mañana, Palermo", con cuánta anticipación y cuántos resultados encontró).
+
+- **Solo grupos, nunca personas.** Una estadística solo se guarda si reúne al menos **10 dueños
+  distintos** (o, en las búsquedas, al menos 10 búsquedas). No contiene nombres, cuentas, nombres de
+  mascotas, fotos, notas, documentos, fechas exactas, direcciones ni ubicaciones más precisas que un
+  barrio o ciudad.
+- **Las búsquedas son anónimas desde el inicio.** Guardamos el tipo de servicio, un barrio o ciudad, el
+  día y la franja horaria buscados, filtros simples y un rango de resultados, sin cuenta, sin
+  identificador del dispositivo y sin el texto de la búsqueda.
+- **Para qué lo usamos.** Para mejorar PawPi (por ejemplo, mostrarte cómo se compara tu perro con
+  perros parecidos, o ayudar a que se sumen más negocios con turnos libres donde la gente busca) y para
+  describir patrones generales, solo en forma agregada, a negocios, veterinarias y aseguradoras que
+  trabajan con PawPi. **Nunca vendemos tu información personal y nunca entregamos por esta vía tus
+  registros ni los de tu mascota.**
+- **Tu control.** Está activado por defecto. Podés desactivarlo cuando quieras en **Ajustes → Ayudá a
+  crear estadísticas anónimas**. Si está desactivado, los registros de tus mascotas quedan fuera de
+  todas las actualizaciones siguientes de estas estadísticas, incluidos los meses pasados. Las
+  estadísticas ya creadas no contienen información sobre vos. La carga por voz en Carga rápida está
+  disponible mientras esto esté activado; si lo desactivás, igual podés escribir y registrar todo a mano.
+- **Base legal.** Nuestro interés legítimo en mejorar el Servicio con estadísticas anónimas (art.
+  6.1.f del RGPD); desactivarlo es tu derecho de oposición. En Argentina, los datos se usan solo de
+  forma disociada (Ley 25.326).
+- **Conservación.** Los registros anónimos de búsquedas se eliminan a los 25 meses; las estadísticas
+  agregadas no contienen datos personales.
 
 ## 6. Aviso sobre información de salud
 

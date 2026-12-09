@@ -42,6 +42,7 @@ test("every job maps to its endpoint", async () => {
     "push-receipts": "/api/notifications/push-receipts/run",
     subscriptions: "/api/payments/subscriptions/run",
     "calendar-sync": "/api/providers/calendar/sync",
+    "insights-refresh": "/api/insights/refresh",
   };
   for (const [job, path] of Object.entries(want)) {
     reset(200);

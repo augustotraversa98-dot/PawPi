@@ -25,6 +25,7 @@ const MACHINE_AUTH = new Set([
   "providers/calendar/sync/route.js",
   "engagement/reengagement/run/route.js",
   "engagement/weekly-digest/run/route.js",
+  "insights/refresh/route.js",
   "notifications/push-receipts/run/route.js",
   "internal/grafana-alert/route.js",
   "payments/webhooks/mercadopago/route.js",

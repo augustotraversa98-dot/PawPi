@@ -13,6 +13,7 @@ import {
   DEFAULT_TIME_ZONE,
 } from "@/app/api/utils/availability";
 import { getCalendarSync } from "@/app/api/utils/calendarSync";
+import { loadProviderBusy } from "@/app/api/utils/providerBusy";
 
 // Provider availability — generalized booking (ticket 2.4).
 //   GET  — OWNER-facing read of OPEN bookable slots for a PUBLISHED provider over a
@@ -126,36 +127,12 @@ async function GET(request, { params }) {
     }
     const slotOptions = stepMinutes != null ? { stepMinutes } : {};
 
-    // Load the already-taken slots in the range (live, slot-based bookings). A booking
-    // with a staff filter only conflicts for that staff member.
-    const rangeEnd = addDays(to, 1); // exclusive upper bound (whole `to` day)
-    const taken =
-      staffUserId != null
-        ? await sql`
-            SELECT start_at AS start, end_at AS end
-            FROM vet_appointments
-            WHERE provider_id = ${providerId}
-              AND staff_user_id = ${staffUserId}
-              AND deleted_at IS NULL
-              AND booking_status = ANY (ARRAY['requested','confirmed'])
-              AND start_at IS NOT NULL
-              AND start_at >= ${from}
-              AND start_at < ${rangeEnd}
-          `
-        : await sql`
-            SELECT start_at AS start, end_at AS end
-            FROM vet_appointments
-            WHERE provider_id = ${providerId}
-              AND deleted_at IS NULL
-              AND booking_status = ANY (ARRAY['requested','confirmed'])
-              AND start_at IS NOT NULL
-              AND start_at >= ${from}
-              AND start_at < ${rangeEnd}
-          `;
-    const takenSlots = taken.map((t) => ({
-      start: new Date(t.start).toISOString(),
-      end: t.end ? new Date(t.end).toISOString() : new Date(t.start).toISOString(),
-    }));
+    // Every taken range in the window: ALL owners' live bookings (as time only: a slot someone else
+    // booked shows as taken, never who booked it), the business's hand-added entries and imported
+    // calendar blocks. With a staff filter, bookings only block that staff member (utils/providerBusy).
+    const takenSlots = (
+      await loadProviderBusy([providerId], addDays(from, -1), addDays(to, 2), { staffUserId })
+    ).map(({ start, end }) => ({ start, end }));
 
     // 2-way sync (inbound, live API) — external busy windows to also subtract. Stub returns [].
     let externalBusy = [];
@@ -173,26 +150,6 @@ async function GET(request, { params }) {
       );
     }
 
-    // IMPORTED ICS busy blocks (ticket 2.84) — the provider's synced Google/Outlook/Apple feeds.
-    // Busy rows are owner/staff RLS-scoped, so the PUBLIC availability read goes through the DEFINER
-    // app_provider_busy_windows (exposes only free/busy ranges for the viewed provider). Non-fatal.
-    let importedBusy = [];
-    try {
-      const busyRows = await sql`
-        SELECT starts_at AS start, ends_at AS end
-        FROM app_provider_busy_windows(${providerId}, ${from}, ${rangeEnd})
-      `;
-      importedBusy = busyRows.map((r) => ({
-        start: new Date(r.start).toISOString(),
-        end: new Date(r.end).toISOString(),
-      }));
-    } catch (busyErr) {
-      console.error(
-        "[GET /api/providers/[id]/availability] imported busy (non-fatal):",
-        busyErr.message,
-      );
-    }
-
     // Walk each date in the (capped) range, generate slots, subtract taken + busy.
     const days = [];
     let cursor = from;
@@ -200,7 +157,7 @@ async function GET(request, { params }) {
     while (cursor <= to && guard < MAX_RANGE_DAYS) {
       const open = subtractTaken(
         generateSlotsForDate(cursor, windows, timeZone, slotOptions),
-        [...takenSlots, ...externalBusy, ...importedBusy],
+        [...takenSlots, ...externalBusy],
       );
       days.push({ date: cursor, slots: open });
       cursor = addDays(cursor, 1);

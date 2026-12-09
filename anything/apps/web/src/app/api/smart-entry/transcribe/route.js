@@ -7,6 +7,7 @@ import { isSmartEntryEnabled, MAX_TEXT_LENGTH, smartEntryDisabledResponse } from
 import { DURATION_SLACK_SECONDS, inspectAudio, MAX_AUDIO_BYTES, maxAudioSeconds } from "@/app/api/utils/smartEntry/audio";
 import { readKeyterms } from "@/app/api/utils/smartEntry/keyterms";
 import { sttConfig, transcribe } from "@/app/api/utils/smartEntry/stt";
+import { voiceAllowedFor } from "@/app/api/utils/insights";
 
 // POST /api/smart-entry/transcribe (multipart: audio, language?: "es"|"en", keyterms?: "Mango,Luna")
 //   → { text } | { text: "", degraded: true }
@@ -35,6 +36,7 @@ const prepare = withRequestContext(async (request) => {
   if (!session?.user?.id) return Response.json({ error: "Unauthorized" }, { status: 401 });
   const userId = await resolveUserId(session.user.id);
   if (!(await canUseSmartEntry(userId))) return refuse(403, "not_available", "Quick add isn't available for this account");
+  if (!(await voiceAllowedFor(userId))) return refuse(403, "voice_needs_sharing", "Voice is on while anonymous insights sharing is on");
   const config = sttConfig();
   if (!config) return refuse(503, "not_configured", "Voice transcription isn't set up yet");
   const limited =
