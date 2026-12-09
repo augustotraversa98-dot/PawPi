@@ -41,6 +41,9 @@ beforeEach(() => {
   vi.stubEnv("SMART_ENTRY_ENABLED", "1");
   vi.stubEnv("SMART_ENTRY_ALLOWED_USERS", "7"); // the caller below (user_profiles.id 7)
   vi.stubEnv("ANTHROPIC_API_KEY", "test-key");
+  vi.stubEnv("DEEPGRAM_API_KEY", "");
+  vi.stubEnv("ELEVENLABS_API_KEY", "");
+  vi.stubEnv("SMART_ENTRY_STT_PROVIDER", "");
   model = vi.fn(async () => modelReply(vaccine));
   vi.stubGlobal("fetch", model);
   logs = ["log", "info", "warn", "error", "debug"].map((level) => vi.spyOn(console, level).mockImplementation(() => {}));
@@ -79,9 +82,9 @@ describe("the switch", () => {
     expect(auth).not.toHaveBeenCalled();
 
     vi.stubEnv("SMART_ENTRY_ENABLED", "true");
-    expect(await (await STATUS(get())).json()).toEqual({ enabled: true, voice: false, maxSeconds: 60 });
+    expect(await (await STATUS(get())).json()).toEqual({ enabled: true, voice: false, voiceProvider: null, maxSeconds: 60 });
     resolveUserId.mockResolvedValue(null);
-    expect(await (await STATUS(get())).json()).toEqual({ enabled: false, voice: false, maxSeconds: 60 });
+    expect(await (await STATUS(get())).json()).toEqual({ enabled: false, voice: false, voiceProvider: null, maxSeconds: 60 });
     auth.mockResolvedValue(null);
     expect((await STATUS(get())).status).toBe(401);
     expect(model).not.toHaveBeenCalled();
@@ -98,7 +101,7 @@ describe("the allowlist (SMART_ENTRY_ALLOWED_USERS)", () => {
     vi.stubEnv("SMART_ENTRY_ALLOWED_USERS", "1, 2");
     const status = await STATUS(get());
     expect(status.status).toBe(200);
-    expect(await status.json()).toEqual({ enabled: false, voice: false, maxSeconds: 60 });
+    expect(await status.json()).toEqual({ enabled: false, voice: false, voiceProvider: null, maxSeconds: 60 });
     await refused(await POST(post(body())));
     expect(model).toHaveBeenCalledTimes(0);
     expect(enforceRateLimit).not.toHaveBeenCalled(); // refused before a rate-limit bucket is spent
@@ -106,19 +109,19 @@ describe("the allowlist (SMART_ENTRY_ALLOWED_USERS)", () => {
 
   it.each([undefined, "", "   ", ",,"])("switch on but list=%s: nobody — status false, parse refused, no model call", async (value) => {
     vi.stubEnv("SMART_ENTRY_ALLOWED_USERS", value);
-    expect(await (await STATUS(get())).json()).toEqual({ enabled: false, voice: false, maxSeconds: 60 });
+    expect(await (await STATUS(get())).json()).toEqual({ enabled: false, voice: false, voiceProvider: null, maxSeconds: 60 });
     await refused(await POST(post(body())));
     expect(model).toHaveBeenCalledTimes(0);
   });
 
   it("a caller on the list gets status { enabled: true } and a proposal; \"*\" lets everyone in", async () => {
     vi.stubEnv("SMART_ENTRY_ALLOWED_USERS", " 3 ,7,x");
-    expect(await (await STATUS(get())).json()).toEqual({ enabled: true, voice: false, maxSeconds: 60 });
+    expect(await (await STATUS(get())).json()).toEqual({ enabled: true, voice: false, voiceProvider: null, maxSeconds: 60 });
     expect((await POST(post(body()))).status).toBe(200);
     vi.stubEnv("SMART_ENTRY_ALLOWED_USERS", "*");
     resolveUserId.mockResolvedValue(12345);
     resolvePetLogOwner.mockResolvedValue({ ownerUserId: 12345, isOwner: true, role: "owner" });
-    expect(await (await STATUS(get())).json()).toEqual({ enabled: true, voice: false, maxSeconds: 60 });
+    expect(await (await STATUS(get())).json()).toEqual({ enabled: true, voice: false, voiceProvider: null, maxSeconds: 60 });
     expect((await POST(post(body()))).status).toBe(200);
     expect(model).toHaveBeenCalledTimes(2);
   });
@@ -244,6 +247,16 @@ describe("the proposal", () => {
     expect(all).toContain('"outcome":"ok","items":1,"questions":1');
     expect(all).toContain('"outcome":"model_error"');
     expect(all).toContain('"outcome":"refused_403"');
+  });
+});
+
+describe("status: voice", () => {
+  it("names the provider (never the key) only for someone Quick add is on for", async () => {
+    vi.stubEnv("DEEPGRAM_API_KEY", "dg-secret");
+    const res = await (await STATUS(get())).json();
+    expect(res).toEqual({ enabled: true, voice: true, voiceProvider: "deepgram", maxSeconds: 60 });
+    vi.stubEnv("SMART_ENTRY_ALLOWED_USERS", "8");
+    expect(await (await STATUS(get())).json()).toEqual({ enabled: false, voice: false, voiceProvider: null, maxSeconds: 60 });
   });
 });
 
