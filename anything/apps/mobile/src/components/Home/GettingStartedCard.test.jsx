@@ -86,21 +86,32 @@ test("tapping items routes / enables / shares appropriately", () => {
   expect(mockEnable).toHaveBeenCalled();
 });
 
-test("at 100% (not yet celebrated) it shows the celebration, not the checklist", () => {
-  mockState = stateWith({
+const allDone = () =>
+  computeActivation({
     pet: fullPet,
-    activation: computeActivation({
-      pet: fullPet,
-      hasReminder: true,
-      hasMeal: true,
-      hasPost: true,
-      notificationsGranted: true,
-    }),
-    celebrated: false,
+    hasReminder: true,
+    hasMeal: true,
+    hasPost: true,
+    notificationsGranted: true,
   });
-  const { getByTestId, queryByTestId } = render(<GettingStartedCard />);
+
+test("finishing the last step while the card is on screen shows the celebration", () => {
+  const pet = { id: 1, ...fullPet };
+  mockState = stateWith({ pet });
+  const { getByTestId, queryByTestId, rerender } = render(<GettingStartedCard />);
+  expect(getByTestId("getting-started-card")).toBeTruthy();
+  mockState = stateWith({ pet, activation: allDone(), celebrated: false });
+  rerender(<GettingStartedCard />);
   expect(getByTestId("getting-started-celebration")).toBeTruthy();
   expect(queryByTestId("getting-started-card")).toBeNull();
+});
+
+test("already 100% the first time it could show → nothing at all (no flash, no celebration)", () => {
+  // The reported bug: a fully-done pet's card appeared, ticked itself off and vanished.
+  mockState = stateWith({ pet: { id: 1, ...fullPet }, activation: allDone(), celebrated: false });
+  const { queryByTestId } = render(<GettingStartedCard />);
+  expect(queryByTestId("getting-started-card")).toBeNull();
+  expect(queryByTestId("getting-started-celebration")).toBeNull();
 });
 
 test("at 100% AND already celebrated → the card is retired (renders nothing)", () => {
@@ -120,7 +131,7 @@ test("at 100% AND already celebrated → the card is retired (renders nothing)",
   expect(queryByTestId("getting-started-card")).toBeNull();
 });
 
-test("waits for remembered progress before rendering (no 0% flash)", () => {
+test("waits until progress is ready (memory + every live read) before rendering", () => {
   mockState = stateWith({ progressReady: false });
   const { queryByTestId } = render(<GettingStartedCard />);
   expect(queryByTestId("getting-started-card")).toBeNull();
