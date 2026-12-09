@@ -54,3 +54,16 @@ it("names the breed in the app's language, and keeps an unlisted one as stored",
   await i18n.changeLanguage("en");
   expect(lines("Poodle")).toContain("Poodle");
 });
+
+it("lists routine meds with skips, issues and dose notes, and meds with no doses in the period", () => {
+  const text = summaryToText({
+    ...summary,
+    meds: [
+      { name: "Ibuprofeno", dose: "1 comp", given: 4, missed: 1, issues: 1, total: 5, notes: [{ date: "2026-06-12", text: "Vomitó", issue: true }] },
+      { name: "Pipeta antipulgas", dose: null, given: 0, missed: 0, issues: 0, total: 0, notes: [] },
+    ],
+  });
+  expect(text).toContain("• Ibuprofeno (1 comp): 4/5 doses given, 1 skipped, 1 with issues");
+  expect(text).toContain("   - Note, 2026-06-12: Vomitó");
+  expect(text).toContain("• Pipeta antipulgas: no doses logged in this period");
+});

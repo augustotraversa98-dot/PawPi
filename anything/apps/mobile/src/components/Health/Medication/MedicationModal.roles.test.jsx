@@ -41,6 +41,13 @@ jest.mock("react-i18next", () => ({
   useTranslation: () => require("@/i18n/testMock").makeReactI18nextMock(global.__lang || "en").useTranslation(),
 }));
 
+// Routine meds (RoutineMedsSection) are covered by RoutineMedsSection.test.jsx; none here.
+jest.mock("@/hooks/useRoutineMeds", () => ({
+  useRoutineMeds: () => ({ data: [], isLoading: false }),
+  useRoutineMedLogs: () => ({ data: [], isLoading: false }),
+  usePetDismissals: () => ({ data: [], isLoading: false }),
+}));
+
 import MedicationModal from "./MedicationModal";
 
 const owner = { id: 7, name: "Luna", is_shared: false, access_role: "owner" };

@@ -52,6 +52,8 @@ import {
   useDeletePreventiveTreatment,
 } from "@/hooks/usePetPreventiveTreatments";
 import DateField from "@/components/DateField";
+import RoutineMedsSection from "./RoutineMedsSection";
+import { useRoutineMeds } from "@/hooks/useRoutineMeds";
 import { canonicalizeDateValue } from "@/utils/canonicalDateTime";
 import { friendlyErrorMessage } from "@/utils/appAlert";
 
@@ -224,6 +226,8 @@ export default function MedicationModal({
   const preventives = prevQuery.data || [];
   const currentMeds = medications.filter((m) => m.status !== "completed");
   const pastMeds = medications.filter((m) => m.status === "completed");
+  // Meds set up as routines (ibuprofen, flea & tick…) are listed too, each with its dose history.
+  const routineMedCount = (useRoutineMeds(petId).data || []).length;
 
   // Mutations
   const createMed = useCreateMedication(petId);
@@ -666,6 +670,8 @@ export default function MedicationModal({
                 </View>
               )}
 
+              <RoutineMedsSection petId={petId} style={{ marginBottom: 20 }} />
+
               {pastMeds.length > 0 && (
                 <View>
                   <Text style={{ fontSize: 14, fontWeight: "700", color: C.warmBrown, marginBottom: 12 }}>
@@ -697,7 +703,7 @@ export default function MedicationModal({
                 </View>
               )}
 
-              {currentMeds.length === 0 && pastMeds.length === 0 && !showAddForm && (
+              {currentMeds.length === 0 && pastMeds.length === 0 && routineMedCount === 0 && !showAddForm && (
                 <Text style={styles.empty}>{tc("emptyMeds")}</Text>
               )}
             </>

@@ -1049,7 +1049,34 @@
       "errorTitle": "No se pudo pedir",
       "errorRetry": "Probá de nuevo."
     },
+    "routineMeds": {
+      "sectionTitle": "De las rutinas",
+      "sectionHint": "Medicamentos y cuidados que cargaste como rutina. Tocá uno para ver cada dosis.",
+      "lastGiven": "Última dosis: {{date}}",
+      "noDosesYet": "Todavía no hay dosis registradas",
+      "countsLine": "{{given}} dadas · {{skipped}} omitidas",
+      "issuesCount_one": "{{count}} con una novedad",
+      "issuesCount_other": "{{count}} con novedades",
+      "paused": "En pausa",
+      "openA11y": "Ver el historial de dosis de {{name}}",
+      "historyTitle": "Historial de dosis",
+      "emptyHistory": "Todavía no hay dosis. Cuando marques una dosis como dada u omitida en Hoy, va a aparecer acá.",
+      "loadError": "No pudimos cargar el historial. Probá de nuevo.",
+      "reaction": "Hubo una reacción",
+      "noteLabel": "Nota: {{text}}",
+      "status": {
+        "given": "Dada",
+        "completed": "Hecha",
+        "issue_reported": "Algo no estuvo bien",
+        "skipped": "Omitida",
+        "note_only": "Nota"
+      }
+    },
     "vetSummary": {
+      "medSkipped": "{{count}} omitidas",
+      "medIssues": "{{count}} con novedades",
+      "medNoDoses": "Sin dosis registradas en este período",
+      "medNote": "Nota del {{date}}: {{text}}",
       "title": "Resumen para el vet",
       "range7d": "7 días",
       "range30d": "30 días",
@@ -6974,6 +7001,10 @@
       "recapSome": "Algunas cosas en los registros de {{name}} pueden valer la pena para mencionar en tu próxima visita: {{titles}}. Esto es una ayuda para el seguimiento, no un diagnóstico: tu vet puede interpretar qué significa."
     },
     "vetText": {
+      "dosesSkipped": "{{count}} omitidas",
+      "dosesIssues": "{{count}} con novedades",
+      "noDoses": "sin dosis registradas en este período",
+      "doseNote": "Nota del {{date}}: {{text}}",
       "defaultName": "Mascota",
       "title": "Resumen para el veterinario de PawPi — {{name}}",
       "period": "Período: {{range}}",
