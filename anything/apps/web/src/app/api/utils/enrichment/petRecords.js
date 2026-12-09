@@ -17,7 +17,7 @@
 // The heavy work (fetch + model call) is injectable via opts so tests never hit the network in CI.
 
 import { anthropicConfig, EnrichmentNotConfiguredError } from "./config";
-import { safeFetch } from "./safeFetch";
+import { safeFetch, readCappedBody } from "./safeFetch";
 
 // Anthropic base64 request/document limit is 32MB; refuse anything larger up front (fail soft).
 const MAX_BYTES = 32 * 1024 * 1024;
@@ -68,9 +68,9 @@ async function defaultFetchBytes(url) {
   // redirects re-validated (a client can supply this url via the extract route). See ./safeFetch.
   const res = await safeFetch(url, { signal: AbortSignal.timeout(30000) });
   if (!res?.ok) throw new Error(`fetch ${res?.status}`);
-  const buf = Buffer.from(await res.arrayBuffer());
+  // Streams with the cap applied while reading, so an oversized file is refused before it is buffered whole.
+  const buf = await readCappedBody(res, MAX_BYTES);
   if (buf.length === 0) throw new Error("empty file");
-  if (buf.length > MAX_BYTES) throw new Error("file too large");
   return buf;
 }
 

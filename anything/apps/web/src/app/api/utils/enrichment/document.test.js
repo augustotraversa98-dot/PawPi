@@ -3,6 +3,7 @@ import {
   detectDocumentKind,
   rowsToCatalog,
   fetchDocumentCatalog,
+  DOCUMENT_LIMITS,
 } from "./document";
 
 // The document enrichment adapter (ticket 2.82): extract a PDF/XLSX/CSV into a PROPOSED
@@ -106,5 +107,53 @@ describe("fetchDocumentCatalog", () => {
       services: [],
       products: [],
     });
+  });
+});
+
+describe("fetchDocumentCatalog abuse caps", () => {
+  it("a sheet with more rows than the cap proposes at most DOCUMENT_LIMITS.maxRows items", async () => {
+    const rows = Array.from({ length: DOCUMENT_LIMITS.maxRows + 500 }, (_, i) => ({
+      Name: `Item ${i}`,
+      Price: "1",
+    }));
+    const draft = await fetchDocumentCatalog(
+      { filename: "huge.xlsx" },
+      { extractors: { xlsx: async () => ({ rows }) } },
+    );
+    expect(draft.products).toHaveLength(DOCUMENT_LIMITS.maxRows);
+  });
+
+  it("text handed to the structurer is cut to DOCUMENT_LIMITS.maxTextChars", async () => {
+    let seen = 0;
+    await fetchDocumentCatalog(
+      { filename: "long.pdf" },
+      {
+        extractors: { pdf: async () => ({ text: "x".repeat(DOCUMENT_LIMITS.maxTextChars * 2) }) },
+        llm: async (text) => {
+          seen = text.length;
+          return { services: [], products: [] };
+        },
+      },
+    );
+    expect(seen).toBe(DOCUMENT_LIMITS.maxTextChars);
+  });
+
+  it("an oversized stored file fails soft (empty draft) instead of being buffered", async () => {
+    process.env.SUPABASE_URL = "https://proj123.supabase.co";
+    const realFetch = globalThis.fetch;
+    globalThis.fetch = async () =>
+      new Response("a,b\n", {
+        status: 200,
+        headers: { "content-length": String(DOCUMENT_LIMITS.maxBytes + 1) },
+      });
+    try {
+      const draft = await fetchDocumentCatalog({
+        filename: "menu.csv",
+        url: "https://proj123.supabase.co/storage/v1/object/public/media/menu.csv",
+      });
+      expect(draft).toEqual({ services: [], products: [] });
+    } finally {
+      globalThis.fetch = realFetch;
+    }
   });
 });
