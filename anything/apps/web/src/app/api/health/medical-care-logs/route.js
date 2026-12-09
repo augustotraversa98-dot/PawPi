@@ -176,6 +176,14 @@ async function GET(request) {
     // (AUDIT A-30) Optional lower time bound for the overdue derivation.
     const since = searchParams.get("since");
     const sinceClause = since ? sql`AND given_at >= ${since}` : sql``;
+    // Optional: one routine care item's full history (its doses + follow-up notes) for the medical record.
+    const routineId = parseInt(searchParams.get("routineId") || "", 10);
+    const itemId = searchParams.get("itemId");
+    const itemClause = Number.isInteger(routineId)
+      ? itemId
+        ? sql`AND routine_id = ${routineId} AND medical_care_item_id = ${itemId}`
+        : sql`AND routine_id = ${routineId}`
+      : sql``;
 
     let logs;
     if (petId) {
@@ -183,6 +191,7 @@ async function GET(request) {
         SELECT * FROM health_medical_care_logs
         WHERE pet_id = ${petId} AND owner_user_id = (SELECT p.owner_user_id FROM pets p WHERE p.id = ${petId} AND (p.owner_user_id = ${ownerUserId} OR app_user_has_pet_access(p.id)))
           ${sinceClause}
+          ${itemClause}
         ORDER BY given_at DESC
         LIMIT ${limit}
       `;

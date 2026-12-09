@@ -1049,7 +1049,34 @@
       "errorTitle": "Couldn't request",
       "errorRetry": "Try again."
     },
+    "routineMeds": {
+      "sectionTitle": "From routines",
+      "sectionHint": "Meds and care you set up as routines. Tap one to see every dose.",
+      "lastGiven": "Last dose: {{date}}",
+      "noDosesYet": "No doses logged yet",
+      "countsLine": "{{given}} given · {{skipped}} skipped",
+      "issuesCount_one": "{{count}} with an issue",
+      "issuesCount_other": "{{count}} with issues",
+      "paused": "Paused",
+      "openA11y": "See the dose history of {{name}}",
+      "historyTitle": "Dose history",
+      "emptyHistory": "No doses yet. When you mark a dose as given or skipped in Today, it shows up here.",
+      "loadError": "We couldn't load the history. Try again.",
+      "reaction": "Reaction noticed",
+      "noteLabel": "Note: {{text}}",
+      "status": {
+        "given": "Given",
+        "completed": "Done",
+        "issue_reported": "Something was off",
+        "skipped": "Skipped",
+        "note_only": "Note"
+      }
+    },
     "vetSummary": {
+      "medSkipped": "{{count}} skipped",
+      "medIssues": "{{count}} with issues",
+      "medNoDoses": "No doses logged in this period",
+      "medNote": "Note, {{date}}: {{text}}",
       "title": "Vet Summary",
       "range7d": "7 days",
       "range30d": "30 days",
@@ -6963,6 +6990,10 @@
       "recapSome": "A few things in {{name}}'s logs may be worth mentioning at your next visit: {{titles}}. This is a tracking aid, not a diagnosis — your vet can interpret what it means."
     },
     "vetText": {
+      "dosesSkipped": "{{count}} skipped",
+      "dosesIssues": "{{count}} with issues",
+      "noDoses": "no doses logged in this period",
+      "doseNote": "Note, {{date}}: {{text}}",
       "defaultName": "Pet",
       "title": "PawPi Vet Summary — {{name}}",
       "period": "Period: {{range}}",

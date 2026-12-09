@@ -95,6 +95,9 @@ describe("GET /api/vet-record/summary — vaccines count from pet_vaccinations",
     const medQuery = sql.mock.calls.find((c) => queryText(c).includes("FROM pet_medications"));
     expect(medQuery).toBeTruthy();
     expect(queryText(medQuery)).toContain("status = 'active'");
+    // ...plus the meds set up as routines (not vaccines), which the Medications tab lists too.
+    expect(queryText(medQuery)).toContain("routine_type = 'medical_care'");
+    expect(queryText(medQuery)).toContain("<> 'vaccine'");
     expect(sql.mock.calls.some((c) => queryText(c).includes("care_type = 'medication'"))).toBe(false);
   });
 });
