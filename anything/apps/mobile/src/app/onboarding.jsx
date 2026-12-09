@@ -64,6 +64,8 @@ import { useFormTelemetry } from "@/telemetry/useFormTelemetry";
 import { breedLabel } from "@/data/dogBreeds";
 import { uuidv4 } from "@/telemetry/uuid";
 import QuickSetupFlow from "@/components/onboarding/QuickSetupFlow";
+import { useSmartEntryStatus } from "@/hooks/useSmartEntryStatus";
+import useSelectedPetStore from "@/store/selectedPetStore";
 
 const TOTAL_STEPS = 9;
 
@@ -695,6 +697,15 @@ function OnboardingScreen() {
     router.replace("/(tabs)/health?section=today");
   };
 
+  // Guided Quick add about the dog just created (only offered when Quick add is on for this person).
+  const smartEntryOn = useSmartEntryStatus();
+  const goToGuidedVoice = async () => {
+    if (createdPet?.id == null) return;
+    await queryClient.invalidateQueries({ queryKey: ["pets"] }).catch(() => {});
+    useSelectedPetStore.getState().setSelectedPetId(createdPet.id);
+    router.replace("/quick-add?guided=1");
+  };
+
   const goToFeed = async () => {
     try {
       // Reset all queries (clears cache and forces fresh fetch)
@@ -759,6 +770,7 @@ function OnboardingScreen() {
             addRoutine={(routine) => require("@/store/routinesStore").default.getState().addRoutine(routine)}
             onSeeReminders={goToRoutines}
             onGoToApp={goToFeed}
+            onTalkToLog={smartEntryOn ? goToGuidedVoice : undefined}
           />
         ) : (
           <StepSuccess

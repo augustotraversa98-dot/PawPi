@@ -6952,7 +6952,12 @@
       "unavailable": "Voice isn't available on this phone right now. Check Settings, or keep typing.",
       "language_unsupported": "This phone can't dictate in that language. Try the other one, or type.",
       "network": "Voice needs a connection right now. Check it, or keep typing.",
-      "failed": "We couldn't hear that. Try again, or type it."
+      "failed": "We couldn't hear that. Try again, or type it.",
+      "transcribing": "Turning your recording into text…",
+      "recordingLeft_one": "Recording… {{count}} second left. Tap Stop when you're done.",
+      "recordingLeft_other": "Recording… {{count}} seconds left. Tap Stop when you're done.",
+      "busy": "You've used voice a lot today. Type it instead, or try again later.",
+      "tooLong": "That recording was too long. Try a shorter one."
     },
     "voiceConsent": {
       "title": "Before you use your voice",
@@ -6961,11 +6966,53 @@
       "audio": "PawPi does not store your audio. You can always type instead.",
       "privacyLink": "Read the privacy policy",
       "allow": "Allow voice",
-      "notNow": "Not now"
+      "notNow": "Not now",
+      "recorded": "Your recording goes to PawPi's server and to {{provider}}, which turns it into text.",
+      "providerFallback": "our speech-to-text provider",
+      "audioRecorded": "PawPi does not store your recording: it is deleted from your phone once it's sent. You can always type instead."
     },
     "title": "Quick add",
     "entryLabel": "Quick add for {{name}}",
     "forPet": "For {{name}}",
+    "forPets": "For {{names}}",
+    "typicalRepeat": "Repeats on the typical interval - confirm with your vet",
+    "periodNote_one": "Saved as {{count}} log, one per day.",
+    "periodNote_other": "Saved as {{count}} logs, one per day.",
+    "guided": {
+      "progress": "Question {{current}} of {{total}}",
+      "placeholder": "Say or write your answer, e.g. \"Yes, last March\"",
+      "skip": "Skip this question",
+      "next": "Next question",
+      "doneTitle": "That's everything for now",
+      "doneBody": "{{name}}'s records and reminders are in Health. You can add more any time with Quick add.",
+      "offerTitle": "Tell PawPi about {{name}}",
+      "offerBody": "Answer a few quick questions by voice or text: vaccines, food, walks, medication. Nothing is saved until you confirm.",
+      "offerStart": "Start",
+      "topic": {
+        "rabies": "Rabies vaccine: done? When?",
+        "core_vaccine": "Core vaccines (e.g. séxtuple or triple felina): done? When?",
+        "deworming": "Deworming: when was the last one?",
+        "flea_tick": "Flea and tick protection: which one, and when?",
+        "food": "Food: what does {{name}} eat, and when?",
+        "walks": "Walks: how often, when, and for how long?",
+        "weight": "Weight: how much does {{name}} weigh?",
+        "medications": "Medication: anything now? Dose, how often, for how long?",
+        "allergies": "Allergies: any? To what?",
+        "conditions": "Health conditions a vet diagnosed?"
+      },
+      "hint": {
+        "rabies": "e.g. \"Yes, in March, at Clínica Norte\" or \"Not yet\"",
+        "core_vaccine": "e.g. \"The séxtuple in January\"",
+        "deworming": "e.g. \"Drontal two months ago\"",
+        "flea_tick": "e.g. \"NexGard, last one on the 1st\"",
+        "food": "e.g. \"Dry food, 200 g at 8 and at 20\"",
+        "walks": "e.g. \"Every day at 8 and 19, 30 minutes\"",
+        "weight": "e.g. \"12.4 kg at the vet last week\"",
+        "medications": "e.g. \"Antibiotic every 12 hours for 7 days\"",
+        "allergies": "e.g. \"Chicken, it gives him itchy skin\"",
+        "conditions": "e.g. \"Hip dysplasia, diagnosed in 2024\""
+      }
+    },
     "back": "Back",
     "intro": "Write what happened in your own words. PawPi proposes records and reminders, and nothing is saved until you confirm.",
     "inputLabel": "What happened",
@@ -7007,7 +7054,8 @@
       "disabled": "Quick add isn't available right now. You can still add records the usual way.",
       "denied": "You can't add records for this pet.",
       "failed": "We couldn't read that just now. Your text is still here: try again, or add it the usual way.",
-      "nothing": "We didn't find anything to record. Try saying what happened and when."
+      "nothing": "We didn't find anything to record. Try saying what happened and when.",
+      "nothingGuided": "We didn't find anything to save in that answer. Add a date or a detail, or skip this question."
     },
     "type": {
       "vaccination": "Vaccine",
@@ -7065,7 +7113,9 @@
       "status": "Status",
       "note": "Note",
       "note_date": "Note date",
-      "vet_name": "Vet's name"
+      "vet_name": "Vet's name",
+      "pet": "Pet",
+      "end_date": "Until"
     },
     "choice": {
       "weight_unit": {

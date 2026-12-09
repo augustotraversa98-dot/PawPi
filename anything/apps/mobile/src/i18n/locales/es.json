@@ -6952,7 +6952,12 @@
       "unavailable": "La voz no está disponible en este teléfono ahora. Revisá Ajustes o seguí escribiendo.",
       "language_unsupported": "Este teléfono no puede dictar en ese idioma. Probá con el otro o escribí.",
       "network": "Ahora la voz necesita conexión. Revisala o seguí escribiendo.",
-      "failed": "No pudimos escucharlo. Probá de nuevo o escribilo."
+      "failed": "No pudimos escucharlo. Probá de nuevo o escribilo.",
+      "transcribing": "Pasando tu grabación a texto…",
+      "recordingLeft_one": "Grabando… queda {{count}} segundo. Tocá Detener cuando termines.",
+      "recordingLeft_other": "Grabando… quedan {{count}} segundos. Tocá Detener cuando termines.",
+      "busy": "Usaste mucho la voz hoy. Escribilo, o probá más tarde.",
+      "tooLong": "La grabación fue muy larga. Probá con una más corta."
     },
     "voiceConsent": {
       "title": "Antes de usar tu voz",
@@ -6961,11 +6966,53 @@
       "audio": "PawPi no guarda tu audio. Siempre podés escribir.",
       "privacyLink": "Leer la política de privacidad",
       "allow": "Permitir voz",
-      "notNow": "Ahora no"
+      "notNow": "Ahora no",
+      "recorded": "Tu grabación va al servidor de PawPi y a {{provider}}, que la pasa a texto.",
+      "providerFallback": "nuestro proveedor de voz a texto",
+      "audioRecorded": "PawPi no guarda tu grabación: se borra del teléfono apenas se envía. Siempre podés escribir."
     },
     "title": "Carga rápida",
     "entryLabel": "Carga rápida para {{name}}",
     "forPet": "Para {{name}}",
+    "forPets": "Para {{names}}",
+    "typicalRepeat": "Se repite con el intervalo habitual - confirmalo con tu veterinario",
+    "periodNote_one": "Se guarda como {{count}} registro, uno por día.",
+    "periodNote_other": "Se guarda como {{count}} registros, uno por día.",
+    "guided": {
+      "progress": "Pregunta {{current}} de {{total}}",
+      "placeholder": "Decí o escribí tu respuesta, por ejemplo \"Sí, en marzo\"",
+      "skip": "Saltar esta pregunta",
+      "next": "Siguiente pregunta",
+      "doneTitle": "Eso es todo por ahora",
+      "doneBody": "Los registros y recordatorios de {{name}} están en Salud. Podés sumar más cuando quieras con Carga rápida.",
+      "offerTitle": "Contale a PawPi sobre {{name}}",
+      "offerBody": "Respondé unas preguntas rápidas con la voz o escribiendo: vacunas, comida, paseos, medicación. No se guarda nada hasta que confirmes.",
+      "offerStart": "Empezar",
+      "topic": {
+        "rabies": "Vacuna antirrábica: ¿la tiene? ¿Cuándo?",
+        "core_vaccine": "Vacunas principales (séxtuple o triple felina): ¿las tiene? ¿Cuándo?",
+        "deworming": "Desparasitación interna: ¿cuándo fue la última?",
+        "flea_tick": "Antipulgas y garrapatas: ¿cuál usa y cuándo fue la última?",
+        "food": "Comida: ¿qué come {{name}} y a qué hora?",
+        "walks": "Paseos: ¿cada cuánto, a qué hora y cuánto duran?",
+        "weight": "Peso: ¿cuánto pesa {{name}}?",
+        "medications": "Medicación: ¿toma algo ahora? ¿Dosis, cada cuánto y por cuánto tiempo?",
+        "allergies": "Alergias: ¿tiene alguna? ¿A qué?",
+        "conditions": "¿Alguna condición de salud diagnosticada por un veterinario?"
+      },
+      "hint": {
+        "rabies": "Por ejemplo: \"Sí, en marzo, en Clínica Norte\" o \"Todavía no\"",
+        "core_vaccine": "Por ejemplo: \"La séxtuple en enero\"",
+        "deworming": "Por ejemplo: \"Drontal hace dos meses\"",
+        "flea_tick": "Por ejemplo: \"NexGard, la última el día 1\"",
+        "food": "Por ejemplo: \"Alimento balanceado, 200 g a las 8 y a las 20\"",
+        "walks": "Por ejemplo: \"Todos los días a las 8 y a las 19, 30 minutos\"",
+        "weight": "Por ejemplo: \"12,4 kg en el veterinario la semana pasada\"",
+        "medications": "Por ejemplo: \"Antibiótico cada 12 horas durante 7 días\"",
+        "allergies": "Por ejemplo: \"Al pollo, le da picazón\"",
+        "conditions": "Por ejemplo: \"Displasia de cadera, diagnosticada en 2024\""
+      }
+    },
     "back": "Volver",
     "intro": "Contá con tus palabras lo que pasó. PawPi propone registros y recordatorios, y no se guarda nada hasta que confirmes.",
     "inputLabel": "Qué pasó",
@@ -7007,7 +7054,8 @@
       "disabled": "La carga rápida no está disponible por ahora. Podés cargar registros como siempre.",
       "denied": "No podés cargar registros de esta mascota.",
       "failed": "Ahora no pudimos leerlo. Tu texto sigue acá: probá de nuevo o cargalo como siempre.",
-      "nothing": "No encontramos nada para registrar. Probá contando qué pasó y cuándo."
+      "nothing": "No encontramos nada para registrar. Probá contando qué pasó y cuándo.",
+      "nothingGuided": "No encontramos nada para guardar en esa respuesta. Sumá una fecha o un detalle, o saltá esta pregunta."
     },
     "type": {
       "vaccination": "Vacuna",
@@ -7065,7 +7113,9 @@
       "status": "Estado",
       "note": "Nota",
       "note_date": "Fecha de la nota",
-      "vet_name": "Nombre del veterinario"
+      "vet_name": "Nombre del veterinario",
+      "pet": "Mascota",
+      "end_date": "Hasta"
     },
     "choice": {
       "weight_unit": {

@@ -13,7 +13,7 @@ jest.mock("@/utils/smartEntry/speechModule", () => {
   const real = jest.requireActual("@/utils/smartEntry/speechModule");
   return { loadSpeechModule: () => (mockUseRealLookup ? real.loadSpeechModule() : mockSpeech) };
 });
-jest.mock("expo-router", () => ({ useRouter: () => ({ back: jest.fn(), push: jest.fn() }), Stack: { Screen: () => null } }));
+jest.mock("expo-router", () => ({ useRouter: () => ({ back: jest.fn(), push: jest.fn() }), useLocalSearchParams: () => ({}), Stack: { Screen: () => null } }));
 jest.mock("react-native-safe-area-context", () => ({ useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }) }));
 jest.mock("lucide-react-native", () => new Proxy({}, { get: (_, key) => (key === "then" ? undefined : () => null) }));
 jest.mock("react-i18next", () => {
@@ -27,8 +27,14 @@ jest.mock("react-i18next", () => {
   };
 });
 jest.mock("@tanstack/react-query", () => ({ useQueryClient: () => ({ invalidateQueries: jest.fn() }) }));
-jest.mock("@/hooks/usePetProfile", () => ({ useCurrentPet: () => ({ data: { id: 7, name: "Rex", species: "dog" } }) }));
-jest.mock("@/hooks/useSmartEntryStatus", () => ({ useSmartEntryStatus: () => true }));
+jest.mock("@/hooks/usePetProfile", () => ({
+  useCurrentPet: () => ({ data: { id: 7, name: "Rex", species: "dog" } }),
+  usePetProfile: () => ({ data: [{ id: 7, name: "Rex", species: "dog" }] }),
+}));
+jest.mock("@/hooks/useSmartEntryStatus", () => ({
+  useSmartEntryStatus: () => true,
+  useSmartEntryInfo: () => ({ enabled: true, voice: false, voiceProvider: null, maxSeconds: 60 }),
+}));
 jest.mock("@/utils/connectivity", () => ({ useIsOnline: () => true }));
 jest.mock("@/utils/auth/store", () => ({ useAuthStore: (select) => select({ auth: { user: { id: 42 } } }) }));
 jest.mock("@/store/routinesStore", () => ({ __esModule: true, default: { getState: () => ({ addRoutine: jest.fn() }) } }));
