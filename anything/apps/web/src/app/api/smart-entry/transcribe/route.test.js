@@ -38,10 +38,11 @@ function m4a(seconds, version = 0) {
 }
 
 // The multipart body is serialised first, so the request carries plain bytes like one that arrives from the network.
-async function post(audio, { language, field = "audio", headers = {} } = {}) {
+async function post(audio, { language, keyterms, field = "audio", headers = {} } = {}) {
   const form = new FormData();
   if (audio) form.append(field, new Blob([audio]), "secret-name.m4a");
   if (language !== undefined) form.append("language", language);
+  if (keyterms !== undefined) form.append("keyterms", keyterms);
   const encoded = new Response(form);
   const type = encoded.headers.get("content-type");
   return new Request("http://localhost/api/smart-entry/transcribe", {
@@ -62,6 +63,9 @@ beforeEach(() => {
   vi.stubEnv("SMART_ENTRY_ALLOWED_USERS", "7"); // the caller below (user_profiles.id 7)
   vi.stubEnv("ELEVENLABS_API_KEY", "test-key");
   vi.stubEnv("ELEVENLABS_STT_MODEL", "");
+  vi.stubEnv("DEEPGRAM_API_KEY", "");
+  vi.stubEnv("SMART_ENTRY_STT_PROVIDER", "");
+  vi.stubEnv("SMART_ENTRY_MAX_AUDIO_SECONDS", "");
   provider = vi.fn(async () => reply({ text: " le puse la zebra ", audio_duration_secs: 3 }));
   vi.stubGlobal("fetch", provider);
   logs = ["log", "info", "warn", "error", "debug"].map((l) => vi.spyOn(console, l).mockImplementation(() => {}));
@@ -116,7 +120,12 @@ describe("dormant", () => {
     expect((await POST(await post(wav(1)))).status).toBe(429);
     expect(provider).not.toHaveBeenCalled();
     await POST(await post(wav(1)));
-    expect(enforceRateLimit.mock.calls.slice(-2).map((c) => c[0])).toEqual(["smart_entry_transcribe", "smart_entry_transcribe_daily"]);
+    expect(enforceRateLimit.mock.calls.slice(-4).map((c) => [c[0], c[2]])).toEqual([
+      ["smart_entry_transcribe", { userId: 7 }],
+      ["smart_entry_transcribe_daily", { userId: 7 }],
+      ["smart_entry_transcribe_monthly", { userId: 7 }],
+      ["smart_entry_transcribe_all_daily", { subject: "smart-entry:all" }],
+    ]);
   });
 });
 
@@ -171,6 +180,28 @@ describe("the proxy", () => {
     const file = init.body.get("file");
     expect(file.name).toBe("audio.m4a"); // never the client's file name
     expect(file.type).toBe("audio/mp4");
+  });
+
+  it("with Deepgram chosen: the raw audio goes to Deepgram with the pets' names as keyterms", async () => {
+    vi.stubEnv("DEEPGRAM_API_KEY", "dg-key");
+    provider.mockImplementation(async () =>
+      reply({ metadata: { duration: 3 }, results: { channels: [{ alternatives: [{ transcript: "Mango comió" }] }] } }),
+    );
+    const res = await POST(await post(m4a(5), { language: "es", keyterms: "Mango, Luna" }));
+    expect(await res.json()).toEqual({ text: "Mango comió" });
+    const [url, init] = provider.mock.calls[0];
+    expect(new URL(url).searchParams.getAll("keyterm")).toEqual(["Mango", "Luna"]);
+    expect(init.headers).toEqual({ Authorization: "Token dg-key", "Content-Type": "audio/mp4" });
+    expect(logged()).toContain('"provider":"deepgram"');
+    expect(logged()).not.toContain("Mango");
+  });
+
+  it("SMART_ENTRY_MAX_AUDIO_SECONDS lowers the cap on one take", async () => {
+    vi.stubEnv("SMART_ENTRY_MAX_AUDIO_SECONDS", "20");
+    const res = await POST(await post(wav(30)));
+    expect(res.status).toBe(413);
+    expect(await res.json()).toMatchObject({ code: "too_long", error: "Recordings can be up to 20 seconds" });
+    expect(provider).not.toHaveBeenCalled();
   });
 
   it("lets the provider detect the language when none is given", async () => {

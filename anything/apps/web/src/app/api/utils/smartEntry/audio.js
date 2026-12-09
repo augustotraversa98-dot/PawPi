@@ -4,6 +4,14 @@
 
 export const MAX_AUDIO_BYTES = 3 * 1024 * 1024; // 60 s of AAC is about 1 MB; 60 s of 16 kHz mono WAV about 1.9 MB
 export const MAX_AUDIO_SECONDS = 60;
+export const MIN_AUDIO_SECONDS_SETTING = 10;
+
+/** The cap on one take: SMART_ENTRY_MAX_AUDIO_SECONDS (10–60, whole seconds) or 60. Lower it to spend fewer credits. */
+export function maxAudioSeconds() {
+  const raw = Number(process.env.SMART_ENTRY_MAX_AUDIO_SECONDS);
+  if (!Number.isInteger(raw)) return MAX_AUDIO_SECONDS;
+  return Math.min(MAX_AUDIO_SECONDS, Math.max(MIN_AUDIO_SECONDS_SETTING, raw));
+}
 // Recorders round up: a "60 second" take can measure a little over.
 export const DURATION_SLACK_SECONDS = 2;
 

@@ -10,9 +10,14 @@ import { canUseSmartEntry } from "@/app/api/utils/smartEntry/access";
 import { isSmartEntryEnabled, MAX_TEXT_LENGTH, smartEntryDisabledResponse } from "@/app/api/utils/smartEntry/config";
 import { daysBetween, realDate } from "@/app/api/utils/smartEntry/dates";
 import { parseSmartEntry } from "@/app/api/utils/smartEntry/parse";
+import { readTopic } from "@/app/api/utils/smartEntry/guided";
 
-// POST /api/smart-entry/parse — { petId, text, locale: "en"|"es", timezone, today: "YYYY-MM-DD", species? }
-//   → { items, questions, applied: false, degraded? }
+// POST /api/smart-entry/parse
+//   { petId | petIds: number[] (1–MAX_PETS), text, locale: "en"|"es", timezone, today: "YYYY-MM-DD", species?, topic? }
+//   → { items (each with pet_id), questions, applied: false, degraded? }
+//
+// Several pets: the owner can talk about all of them at once; every pet in petIds is checked exactly like petId, and the
+// model can only name one of THOSE pets. topic: a guided question key (guided.js), or absent.
 //
 // Returns a PROPOSAL and WRITES NOTHING about the pet: the owner reviews it in the app, which then creates each accepted item
 // through the existing add routes (their own owner-or-Editor gates and attribution apply there).
@@ -34,9 +39,22 @@ function validTimeZone(value) {
   }
 }
 
-function readInput(body) {
+export const MAX_PETS = 10;
+const validId = (n) => Number.isInteger(n) && n > 0 && n <= 2147483647;
+
+function readPetIds(body) {
+  if (Array.isArray(body?.petIds)) {
+    const ids = [...new Set(body.petIds.map(Number))];
+    if (ids.length === 0 || ids.length > MAX_PETS || !ids.every(validId)) return null;
+    return ids;
+  }
   const petId = Number(body?.petId);
-  if (!Number.isInteger(petId) || petId <= 0 || petId > 2147483647) return { error: "petId is required" };
+  return validId(petId) ? [petId] : null;
+}
+
+function readInput(body) {
+  const petIds = readPetIds(body);
+  if (!petIds) return { error: `petId (or petIds, 1 to ${MAX_PETS}) is required` };
   const text = typeof body.text === "string" ? body.text.trim() : "";
   if (!text) return { error: "text is required" };
   if (text.length > MAX_TEXT_LENGTH) return { error: `text is longer than ${MAX_TEXT_LENGTH} characters` };
@@ -48,7 +66,8 @@ function readInput(body) {
     return { error: "today must be the device's date as YYYY-MM-DD" };
   }
   const species = typeof body.species === "string" ? body.species.slice(0, 40) : null;
-  return { petId, text, locale: body.locale, timezone: body.timezone, today, species };
+  if (body.topic !== undefined && body.topic !== null && !readTopic(body.topic)) return { error: "topic is not valid" };
+  return { petIds, text, locale: body.locale, timezone: body.timezone, today, species, topic: readTopic(body.topic) };
 }
 
 // Everything that needs the database, in one short request transaction, finished BEFORE the model is called.
@@ -60,22 +79,38 @@ const prepare = withRequestContext(async (request, { body }) => {
   if (input.error) return ClientError(400, input.error);
 
   const callerId = await resolveUserId(session.user.id);
-  const gate = await resolvePetLogOwner(callerId, input.petId);
-  if (gate.error) {
-    return Response.json({ error: gate.error, ...(gate.code ? { code: gate.code } : {}) }, { status: gate.status });
+  // Every pet is checked the same way; one the caller may not log for refuses the whole request.
+  for (const petId of input.petIds) {
+    const gate = await resolvePetLogOwner(callerId, petId);
+    if (gate.error) {
+      return Response.json({ error: gate.error, ...(gate.code ? { code: gate.code } : {}) }, { status: gate.status });
+    }
   }
   if (!(await canUseSmartEntry(callerId))) return ClientError(403, "Quick add isn't available for this account");
   if (!anthropicConfig()) return ClientError(503, "Quick add isn't set up yet");
 
   const limited =
     (await enforceRateLimit("smart_entry_parse", request, { userId: callerId })) ||
-    (await enforceRateLimit("smart_entry_parse_daily", request, { userId: callerId }));
+    (await enforceRateLimit("smart_entry_parse_daily", request, { userId: callerId })) ||
+    (await enforceRateLimit("smart_entry_parse_monthly", request, { userId: callerId })) ||
+    (await enforceRateLimit("smart_entry_parse_all_daily", request, { subject: "smart-entry:all" }));
   if (limited) return limited;
 
-  const [row] = await sql`SELECT to_jsonb(p) AS pet FROM pets p WHERE id = ${input.petId} LIMIT 1`;
-  const pet = row?.pet;
-  if (!pet) return ClientError(403, "Pet not found or access denied");
-  const age = computePetAge(pet, input.today);
+  const pets = [];
+  for (const petId of input.petIds) {
+    const [row] = await sql`SELECT to_jsonb(p) AS pet FROM pets p WHERE id = ${petId} LIMIT 1`;
+    const pet = row?.pet;
+    if (!pet) return ClientError(403, "Pet not found or access denied");
+    const age = computePetAge(pet, input.today);
+    pets.push({
+      id: petId,
+      name: typeof pet.name === "string" ? pet.name.slice(0, 60) : "",
+      // The stored species decides; the app's value is used only for a single pet that has none.
+      species: pet.species || (input.petIds.length === 1 ? input.species : null),
+      birthday: toDateString(pet.birthday),
+      ageMonths: age ? age.years * 12 + age.months : null,
+    });
+  }
 
   return {
     context: {
@@ -83,10 +118,8 @@ const prepare = withRequestContext(async (request, { body }) => {
       locale: input.locale,
       timezone: input.timezone,
       today: input.today,
-      // The stored species decides; the app's value is used only when the pet has none.
-      species: pet.species || input.species,
-      birthday: toDateString(pet.birthday),
-      ageMonths: age ? age.years * 12 + age.months : null,
+      pets,
+      ...(input.topic ? { topic: input.topic } : {}),
     },
   };
 });
