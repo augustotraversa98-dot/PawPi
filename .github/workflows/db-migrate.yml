@@ -140,7 +140,8 @@ jobs:
           while read -r number file vfile mode; do
             [ -n "$number" ] || continue
             echo "== $number ($file)"
-            verify "$vfile"; rc=$?
+            # `bash -e` would end the step on verify's exit 1 ("not applied yet") before rc is read, so catch it.
+            rc=0; verify "$vfile" || rc=$?
             if [ "$rc" -eq 0 ]; then
               echo "$number: verify already all PASS before applying, so it is already live. Skipped." | tee -a "$GITHUB_STEP_SUMMARY"
               continue

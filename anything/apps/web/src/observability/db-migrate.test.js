@@ -143,7 +143,9 @@ describe('db-migrate workflow apply step', () => {
     ].join('\n');
     fs.writeFileSync(path.join(bin, 'psql'), psql, { mode: 0o755 });
     fs.writeFileSync(path.join(bin, 'sudo'), '#!/usr/bin/env bash\nexit 0\n', { mode: 0o755 });
-    const r = spawnSync('bash', ['-c', script], {
+    // `-e` like the runner (`shell: /usr/bin/bash -e {0}`): without it a step that dies on a non-zero exit looked fine here
+    // (run 48193495845 stopped on verify's "not applied yet" before applying 0180).
+    const r = spawnSync('bash', ['-e', '-c', script], {
       cwd: REPO_ROOT,
       encoding: 'utf8',
       env: {
