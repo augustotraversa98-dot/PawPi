@@ -95,6 +95,7 @@ const TOP_LEVEL_AREA = Object.freeze({
   'push-tokens': 'notifications',
   engagement: 'notifications', // reengagement / weekly digest
   admin: 'admin',
+  insights: 'admin', // insights/refresh cron (anonymous aggregates)
   internal: 'admin', // internal/grafana-alert relay
   'client-diagnostics': 'telemetry',
   telemetry: 'telemetry',

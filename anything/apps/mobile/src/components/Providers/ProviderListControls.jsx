@@ -75,6 +75,7 @@ export default function ProviderListControls({
   placeholder,
   sorts = PROVIDER_SORTS,
   onSearchFocus,
+  onSubmitSearch,
 }) {
   const { t } = useTranslation();
   const searchPlaceholder = placeholder || t("providers.searchPlaceholder");
@@ -100,6 +101,7 @@ export default function ProviderListControls({
           value={query}
           onChangeText={setQuery}
           onFocus={onSearchFocus}
+          onSubmitEditing={onSubmitSearch}
           placeholder={searchPlaceholder}
           placeholderTextColor={COLORS.mutedBrown}
           autoCorrect={false}

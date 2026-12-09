@@ -5,6 +5,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { POST } from "./route";
 import { auth } from "@/auth";
+import sql from "@/app/api/utils/sql";
 import { resolveUserId } from "@/app/api/utils/currentUser";
 import { enforceRateLimit } from "@/app/api/utils/rateLimit";
 import { inspectAudio, MAX_AUDIO_BYTES } from "@/app/api/utils/smartEntry/audio";
@@ -229,5 +230,22 @@ describe("the proxy", () => {
     expect(logged()).not.toMatch(/zebra|secret-name|puse|test-key/);
     expect(logged()).toContain('"outcome":"ok"');
     expect(logged()).toContain('"seconds":2');
+  });
+});
+
+describe("voice after an insights opt-out (owner decision 2026-12-09)", () => {
+  it("refuses with voice_needs_sharing and never calls the provider", async () => {
+    sql.mockResolvedValue([{ opted_in: false }]);
+    const res = await POST(await post(wav(3)));
+    expect(res.status).toBe(403);
+    expect((await res.json()).code).toBe("voice_needs_sharing");
+    expect(provider).not.toHaveBeenCalled();
+  });
+
+  it("INSIGHTS_VOICE_REQUIRES_SHARING=0 turns the link off", async () => {
+    vi.stubEnv("INSIGHTS_VOICE_REQUIRES_SHARING", "0");
+    sql.mockResolvedValue([{ opted_in: false }]);
+    const res = await POST(await post(wav(3)));
+    expect(res.status).not.toBe(403);
   });
 });

@@ -201,6 +201,11 @@
     "aiDocsHint": "Si está activado, los documentos que subís a la historia clínica se envían a Anthropic (Claude) para sugerir registros que revisás antes de agregar.",
     "aiDocsLearnMore": "Cómo se tratan tus documentos",
     "aiDocsErrorTitle": "No pudimos guardar tu elección",
+    "insightsTitle": "Ayudá a crear estadísticas anónimas",
+    "insightsHint": "Tus registros se suman, junto a los de muchos otros perros, a estadísticas anónimas que hacen a PawPi más inteligente. Nunca tu nombre, nunca los registros de tu mascota, nunca se venden.",
+    "insightsErrorTitle": "No pudimos guardar tu elección",
+    "insightsVoiceNote": "La voz en Carga rápida va con esto: si lo desactivás, igual podés escribir y registrar todo a mano.",
+    "insightsLearnMore": "Cómo funcionan las estadísticas anónimas",
     "supportSection": "SOPORTE",
     "helpCenter": "Centro de ayuda",
     "privacyPolicy": "Política de privacidad",
@@ -1784,7 +1789,26 @@
       "insurance": "Seguro",
       "adoption": "Adopción",
       "pet_friendly": "Lugar pet friendly"
-    }
+    },
+    "freeOn": "Turnos libres…",
+    "freeToday": "Hoy",
+    "freeTomorrow": "Mañana",
+    "nearYou": "cerca tuyo",
+    "part": {
+      "any": "Cualquier hora",
+      "morning": "Mañana",
+      "afternoon": "Tarde",
+      "evening": "Noche"
+    },
+    "smartSearch": "Ver turnos libres: {{summary}}",
+    "freeOnClear": "Quitar el filtro de turnos libres",
+    "noFreeTitle": "No hay turnos libres",
+    "noFreeBody": "Por ahora nadie acá tiene un turno libre en ese momento. Probá otro día u horario, o una zona más amplia.",
+    "freeSlots": "Libre {{slots}}",
+    "freeOnPickerTitle": "Turnos libres el",
+    "freeOnDay": "Día",
+    "freeOnTime": "Horario",
+    "freeOnHint": "Muestra solo negocios que reciben turnos en PawPi y todavía tienen un lugar libre. Tip: también podés escribir \"veterinaria con turno el sábado cerca\" en la búsqueda."
   },
   "activity": {
     "title": "Actividad",
@@ -6951,6 +6975,8 @@
     }
   },
   "smartEntry": {
+    "voiceNeedsSharing": "La voz funciona mientras “Ayudá a crear estadísticas anónimas” esté activado. Igual podés escribir acá.",
+    "voiceNeedsSharingAction": "Abrir Ajustes",
     "voice": {
       "start": "Dictar",
       "stop": "Detener",

@@ -37,6 +37,10 @@ jest.mock("expo-location", () => ({
   requestForegroundPermissionsAsync: (...a) => mockReq(...a),
   getCurrentPositionAsync: (...a) => mockPos(...a),
 }));
+// The "Free on…" read stays idle here (its own tests: ServicesDiscovery.freeOn.test.jsx).
+jest.mock("@/hooks/useAvailableProviders", () => ({
+  useAvailableProviders: () => ({ data: undefined, isLoading: false, isError: false, refetch: jest.fn() }),
+}));
 jest.mock("@/hooks/useServicesDiscover", () => ({
   useServicesDiscover: () => mockDiscover,
 }));
