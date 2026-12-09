@@ -35,11 +35,13 @@ export default function FeedScreen() {
   const {
     petProfile,
     canPostMoment: canPostMomentFromFeed,
+    postingPet,
     ownedPetIds,
     householdPetIds,
     petName,
     petSpecies,
     hasPostedToday,
+    dailyAllowance,
     feedUnlocked,
     todayPostId,
     todayDailyUpdatePost,
@@ -351,6 +353,7 @@ export default function FeedScreen() {
                 petSpecies={petSpecies}
                 hasPostedToday={hasPostedToday}
                 todayPostId={todayPostId}
+                dailyAllowance={dailyAllowance}
                 onPostPress={openComposer}
                 onViewTodayPost={handleViewTodayPost}
                 waitingFor={waitingFor}
@@ -408,6 +411,7 @@ export default function FeedScreen() {
         visible={composerVisible}
         petName={petName}
         petSpecies={petSpecies}
+        petId={postingPet?.id ?? petProfile?.id}
         onClose={() => setComposerVisible(false)}
         onPost={handlePost}
       />
