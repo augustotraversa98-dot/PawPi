@@ -16,16 +16,17 @@ jest.mock("@react-native-async-storage/async-storage", () => ({
 jest.mock("@/utils/auth/store", () => ({
   useAuthStore: (sel) => sel({ auth: { user: { id: "u1" } } }),
 }));
+let mockPet = { id: 7, name: "Mango" };
 jest.mock("@/hooks/usePetProfile", () => ({
-  useCurrentPet: () => ({ data: { id: 7, name: "Mango" } }),
+  useCurrentPet: () => ({ data: mockPet }),
 }));
 let mockLogs = [];
 jest.mock("@/hooks/useFetchHealthData", () => ({
   useFoodLogs: () => ({ data: { logs: mockLogs } }),
 }));
+let mockProfile; // undefined = still loading
 jest.mock("@/hooks/usePetSocialProfile", () => ({
-  // Still loading on cold start.
-  usePetSocialProfile: () => ({ data: undefined }),
+  usePetSocialProfile: () => ({ data: mockProfile, isFetched: mockProfile !== undefined }),
 }));
 jest.mock("@/utils/notifications", () => ({
   getNotificationPermissionGranted: jest.fn(async () => false),
@@ -47,15 +48,43 @@ const KEY = memoryKey("u1", 7);
 beforeEach(() => {
   for (const k of Object.keys(mockStore)) delete mockStore[k];
   mockLogs = [];
-  global.fetch = jest.fn(() => new Promise(() => {})); // reminders read never lands
+  mockProfile = { stats: { totalPosts: 0 } };
+  mockPet = { id: 7, name: "Mango" };
+  mockRoutines = [];
+  global.fetch = jest.fn(async () => ({ ok: true, json: async () => ({ routines: mockRoutines }) }));
+});
+let mockRoutines = [];
+
+test("nothing is shown while a live read is still loading (no half-ticked flash)", async () => {
+  mockProfile = undefined; // posts read still loading
+  mockStore[KEY] = JSON.stringify({ done: ["reminder", "post", "notifications"], retired: false });
+  const { result } = renderHook(() => useGettingStarted(), { wrapper });
+  await waitFor(() => expect(global.fetch).toHaveBeenCalled());
+  await new Promise((r) => setTimeout(r, 20));
+  expect(result.current.progressReady).toBe(false);
 });
 
-test("remembered items are ticked as soon as progress is ready, before live reads land", async () => {
+test("once every read has answered, remembered + live items are ticked together", async () => {
   mockStore[KEY] = JSON.stringify({ done: ["reminder", "post", "notifications"], retired: false });
   const { result } = renderHook(() => useGettingStarted(), { wrapper });
   await waitFor(() => expect(result.current.progressReady).toBe(true));
   expect(result.current.activation.completed).toBe(3);
   expect(result.current.retired).toBe(false);
+});
+
+test("the reported bug: nothing remembered (new build / reinstall / new sign-in) but the pet already did everything", async () => {
+  mockLogs = [{ id: 1 }];
+  mockProfile = { stats: { totalPosts: 2 } };
+  mockRoutines = [{ id: 1 }];
+  const notifications = require("@/utils/notifications");
+  notifications.getNotificationPermissionGranted.mockResolvedValueOnce(true);
+  mockPet = { id: 7, name: "Mango", breed: "Mix", gender: "male", weight: 10, birthday: "2022-01-01" };
+  const { result } = renderHook(() => useGettingStarted(), { wrapper });
+  await waitFor(() => expect(result.current.progressReady).toBe(true));
+  // The first state the card can see is already complete, so it renders nothing (GettingStartedCard test),
+  // and the pet is remembered as retired for every later launch.
+  expect(result.current.activation.isComplete).toBe(true);
+  await waitFor(() => expect(JSON.parse(mockStore[KEY]).retired).toBe(true));
 });
 
 test("newly-done live items are persisted for this user + pet", async () => {
