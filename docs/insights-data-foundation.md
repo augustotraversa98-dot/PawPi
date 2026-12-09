@@ -1,0 +1,59 @@
+# Anonymized insights foundation (migration 0182)
+
+**Goal.** Everything owners log (health, walks, food, weight, including voice Smart Entry) and what people search for becomes
+PawPi's core dataset: it powers better in-app features and gives us aggregate patterns to talk to businesses and insurers
+("dogs like yours", "demand for Saturday vet slots in Palermo is unmet"). The loop: more data → more businesses → more
+options → more owners → more data.
+
+**Rule that keeps it safe.** Individual rows never leave their owner-scoped tables. Only aggregate, k-anonymous cells
+are ever built, and only those may be shown outside PawPi. PawPi does not sell data (owner, 2026-12-09).
+
+## What 0182 adds
+
+| Object | What it holds | Who can read |
+|---|---|---|
+| `insights_consents` | Append-only ledger of each owner's choice. **On by default** (no row = contributing); latest row wins. | The owner (own rows), admins |
+| `demand_signals` | One row per search: service category, coarse area label, wanted weekday / part of day / lead days, filter keys, result bucket (`0`, `1-2`, `3-9`, `10+`), platform, day. **No user id, no free text, no coordinates.** Written only by `app_record_demand_signal`, which drops anything that looks like an address. Raw rows pruned after 25 months. | Admins |
+| `insights_aggregates` | Monthly cells: `dataset` (`pet_health` / `demand`), `dims` (jsonb), `metric`, `value`, sample sizes. A CHECK refuses any cell below **10 distinct owners** (health) or **10 searches** (demand). | Admins |
+| `app_refresh_insights(month)` | Rebuilds one month from the source tables, leaving out opted-out owners, demo and banned accounts. Idempotent. | Executed by the app role (cron) |
+
+### Health cells
+
+Cohort = pets of contributing owners with at least one log that month. Dimensions (grouping sets): species; species ×
+age band; species × size band; species × breed; species × breed × age band. Metrics: `active_pets`, `share_vomit`,
+`share_diarrhea`, `share_stool_blood`, `share_urinary_signs`, `share_increased_thirst`, `share_mobility_signs`,
+`share_walk_logged`, `walk_minutes_per_week`, `median_weight_kg` (only with ≥ 10 weights). Free-text notes, photos, names,
+exact dates and vet details are never read.
+
+### Demand cells
+
+Dimensions: category; category × area; category × wanted weekday; category × part of day; category × area × weekday.
+Metrics: `searches`, `share_zero_results`, `share_two_or_fewer_results`, `avg_lead_days`. These show unmet demand
+("vet, Saturday, Palermo: 40 % of searches found nothing").
+
+**For the search thread:** call `select app_record_demand_signal(category, area, wanted_date, wanted_part, filters, result_count, platform)`
+after each discovery search. `category` = `^[a-z][a-z_]{1,39}$` (e.g. `vet`, `groomer`, `walker`), `area` = a
+neighbourhood/city label (never an address or coordinates), `wanted_part` ∈ morning/afternoon/evening/any,
+`filters` = short keys (`open_now`, `has_slots`), `platform` ∈ ios/android/web. Never pass the search text.
+
+## Consent and law
+
+- **Owner decision (2026-12-09):** contribution is **on by default**, owners can turn it off in Settings at any time. Opting
+  out removes them from every later rebuild, past months included.
+- **GDPR (controller is in Spain):** legal basis is legitimate interest (art. 6(1)(f)) in improving the service with
+  anonymous statistics, compatible with the original purpose (art. 6(4)); the opt-out is the art. 21 right to object.
+  Aggregates with k ≥ 10 and no identifiers are anonymous data (recital 26). The privacy policy must say this clearly.
+- **Argentina, Ley 25.326:** data is used in dissociated form (art. 28 allows statistical use when the holder cannot be
+  identified); the policy discloses the use and the opt-out; rights of access/rectification/deletion unchanged.
+- **App Store 5.1.1(ii):** usage data needs consent "even if anonymous" plus an easy way to withdraw. The Settings switch
+  and policy text cover the withdrawal; the App Privacy label is updated with the code PR. **5.1.1(iv):** a feature must not
+  be withheld to force consent to unnecessary data use, which is why gating voice on this switch is a separate decision.
+- **Counsel review still pending** for the policy wording (same as the rest of the policy).
+
+## Still to do (code PR, after 0182 is applied)
+
+1. `GET/PUT /api/me/insights-consent` + a Settings switch "Help build anonymous pet insights" (EN + ES).
+2. Privacy policy section (EN + ES, web + docs mirror) and `PRIVACY_VERSION` bump; App Privacy data map update.
+3. Cron route `POST /api/insights/refresh` (current + previous month) on Railway.
+4. Demand signal calls from discovery search (search thread).
+5. Admin view of aggregates (later), and later still a reviewed export for partners.
