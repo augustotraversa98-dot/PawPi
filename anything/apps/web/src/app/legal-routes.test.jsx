@@ -46,8 +46,8 @@ const PAGES = [
     Page: ChildSafetyPage,
     esTitle: "Estándares de seguridad infantil",
     enTitle: "Child Safety Standards",
-    esBody: /Tolerancia cero con el abuso y la explotación sexual infantil/i,
-    enBody: /Zero tolerance for child sexual abuse and exploitation/i,
+    esBody: /^1\. Tolerancia cero con el abuso y la explotación sexual infantil$/,
+    enBody: /^1\. Zero tolerance for child sexual abuse and exploitation$/,
   },
 ];
 
