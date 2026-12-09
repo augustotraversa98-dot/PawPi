@@ -6,7 +6,10 @@ import {
 } from "@/app/api/utils/requestContext";
 import { withRateLimit } from "@/app/api/utils/rateLimit";
 import { moderationResponse } from "@/app/api/utils/moderateText";
-import { isVideoEligible } from "@/app/api/utils/videoEligibility";
+import {
+  getDailyAllowance,
+  allowanceRefusal,
+} from "@/app/api/utils/dailyAllowance";
 import { ownerTodayFrom } from "@/app/api/utils/ownerLocalDay";
 import { recordBusinessEvent } from "@/lib/telemetry/business";
 import {
@@ -58,7 +61,8 @@ export function mergeFollowingByRecency(petPosts, providerPosts, cap) {
   const a = Array.isArray(petPosts) ? petPosts : [];
   const b = Array.isArray(providerPosts) ? providerPosts : [];
   if (b.length === 0) return a.slice(0, cap);
-  const ts = (p) => new Date(p?.created_at ?? 0).getTime();
+  // feed_sort_at (pet posts) = the bump time of a daily-moment day card; business posts sort by created_at.
+  const ts = (p) => new Date(p?.feed_sort_at ?? p?.created_at ?? 0).getTime();
   const merged = [...a, ...b].sort((x, y) => ts(y) - ts(x));
   return merged.slice(0, cap);
 }
@@ -170,6 +174,13 @@ async function GET(request) {
             to_char(pet.birthday, 'MM-DD') as pet_birthday_md,
             to_char(pet.birthday, '"9996-"MM-DD') as pet_birthday,
             pet.adoption_date as pet_adoption_date,
+            -- Daily carousel bump (0181): all of a pet's daily moments of one day sort at the time of the
+            -- day's NEWEST moment, so adding the video in the afternoon lifts the whole day card (photo
+            -- included, as its second slide) back to the top instead of leaving the photo pages below.
+            CASE WHEN p.is_daily_update
+              THEN max(p.created_at) OVER (PARTITION BY p.pet_id, p.post_date, p.is_daily_update)
+              ELSE p.created_at
+            END AS feed_sort_at,
             (SELECT COUNT(*) FROM post_paws pc WHERE pc.post_id = p.id)::int as paw_count,
             (SELECT COUNT(*) FROM post_barks bc WHERE bc.post_id = p.id)::int as bark_count,
             EXISTS (
@@ -189,7 +200,7 @@ async function GET(request) {
           -- Moderation (T3): hide content removed by us + content from a blocked user.
           AND p.hidden_at IS NULL
           AND NOT app_user_is_blocked(current_app_user_id(), p.user_id)
-          ORDER BY p.created_at DESC
+          ORDER BY feed_sort_at DESC, p.created_at DESC, p.id DESC
           LIMIT ${groupLimit}
         `
       : [];
@@ -209,6 +220,11 @@ async function GET(request) {
         to_char(pet.birthday, 'MM-DD') as pet_birthday_md,
         to_char(pet.birthday, '"9996-"MM-DD') as pet_birthday,
         pet.adoption_date as pet_adoption_date,
+        -- Daily carousel bump (0181): see the Following query.
+        CASE WHEN p.is_daily_update
+          THEN max(p.created_at) OVER (PARTITION BY p.pet_id, p.post_date, p.is_daily_update)
+          ELSE p.created_at
+        END AS feed_sort_at,
         (SELECT COUNT(*) FROM post_paws pc WHERE pc.post_id = p.id)::int as paw_count,
         (SELECT COUNT(*) FROM post_barks bc WHERE bc.post_id = p.id)::int as bark_count,
         EXISTS (
@@ -233,7 +249,7 @@ async function GET(request) {
       AND NOT app_user_is_blocked(current_app_user_id(), p.user_id)
       -- Exclude demo/seed posts (0111) from the Suggested feed of real users.
       AND up.is_demo IS NOT TRUE
-      ORDER BY p.created_at DESC
+      ORDER BY feed_sort_at DESC, p.created_at DESC, p.id DESC
       LIMIT ${groupLimit}
     `;
 
@@ -395,77 +411,102 @@ async function POST(request) {
     }
 
 
-    // Daily moment cap: ONE per AUTHOR per pet per day (E13 PR2 — a caregiver adds their OWN slide, but
-    // not a second one). Was one-per-pet-per-day; now scoped to this author so the household can each
-    // contribute. (The DB index idx_posts_one_daily_per_author_per_pet_per_day backstops this.)
     // The calendar day this post belongs to: the client's local day when sent, else the
     // owner-local today — never the server's UTC date.
     const finalPostDate = post_date || ownerToday;
 
-    if (is_daily_update) {
-      const existingDaily = await sql`
-        SELECT id FROM posts
-        WHERE pet_id = ${pet_id}
-          AND user_id = ${userId}
-          AND is_daily_update = true
-          AND post_date = ${finalPostDate}
-        LIMIT 1
-      `;
-
-
-      if (existingDaily.length > 0) {
-        console.error(
-          "[POST /api/posts] ERROR: Daily update already posted today",
-        );
-        return Response.json(
-          {
-            error: "Daily update already posted today",
-          },
-          { status: 400 },
-        );
-      }
-
+    // Video posts need a playable URL. (Since the daily carousel every user may post a video;
+    // the old per-day video lottery now picks the "lucky" users instead, see below.)
+    if (media_type === "video" && !video_url) {
+      return Response.json(
+        { error: "video_url is required for a video post" },
+        { status: 400 },
+      );
     }
 
-    // Create post
-
-    // Video posts: require a playable URL and re-check eligibility SERVER-SIDE for
-    // the post's day. Never trust a client-sent eligibility flag — the gate is the
-    // deterministic server computation, computed against the SAME date we'll store.
-    if (media_type === "video") {
-      if (!video_url) {
+    // Daily carousel allowance, per AUTHOR per pet per owner-local day (utils/dailyAllowance.js):
+    // everyone gets 1 photo + 1 video, the day's lucky users up to 4 items of any kind. A household
+    // caregiver still adds their OWN items (E13 PR2). Server-authoritative: the lucky draw is
+    // recomputed here, never read from the client. The DB backs the ceiling with a UNIQUE
+    // (pet, author, day, daily_slot) index (migration 0181).
+    let dailySlot = 1;
+    if (is_daily_update) {
+      const allowance = await getDailyAllowance(pet_id, userId, finalPostDate);
+      const refusal = allowanceRefusal(allowance, media_type);
+      if (refusal) {
         return Response.json(
-          { error: "video_url is required for a video post" },
+          { error: refusal.error, code: refusal.code, allowance },
           { status: 400 },
         );
       }
-      if (!isVideoEligible(userId, finalPostDate)) {
-        return Response.json(
-          { error: "Video posting isn't available for you today" },
-          { status: 403 },
-        );
-      }
+      dailySlot = allowance.next_slot;
     }
 
     // Image posts store NULL video columns and behave exactly as before.
     const isVideo = media_type === "video";
 
-    const insertedPost = await sql`
-      INSERT INTO posts (user_id, pet_id, image_url, caption, is_daily_update, post_date, media_type, video_url, video_thumbnail_url)
-      VALUES (
-        ${userId},
-        ${pet_id},
-        ${image_url || null},
-        ${caption || null},
-        ${is_daily_update},
-        ${finalPostDate},
-        ${media_type},
-        ${isVideo ? video_url : null},
-        ${isVideo ? video_thumbnail_url || null : null}
-      )
-      RETURNING id
-    `;
+    const values = {
+      caption: caption || null,
+      image_url: image_url || null,
+      video_url: isVideo ? video_url : null,
+      video_thumbnail_url: isVideo ? video_thumbnail_url || null : null,
+    };
 
+    let insertedPost;
+    if (dailySlot === 1) {
+      // The first item of a day (and every non-daily post) never names daily_slot: the column
+      // defaults to 1, and this insert works the same before and after migration 0181.
+      insertedPost = await sql`
+        INSERT INTO posts (user_id, pet_id, image_url, caption, is_daily_update, post_date, media_type, video_url, video_thumbnail_url)
+        VALUES (
+          ${userId},
+          ${pet_id},
+          ${values.image_url},
+          ${values.caption},
+          ${is_daily_update},
+          ${finalPostDate},
+          ${media_type},
+          ${values.video_url},
+          ${values.video_thumbnail_url}
+        )
+        RETURNING id
+      `;
+    } else {
+      // A later item of the day takes the next free slot. In a savepoint, so a lost race (another
+      // request took this slot: 23505) or a database without migration 0181 yet (no daily_slot
+      // column: 42703, or the old one-per-day index: 23505) is answered cleanly, not with a 500.
+      try {
+        insertedPost = await withSavepoint(
+          () => sql`
+            INSERT INTO posts (user_id, pet_id, image_url, caption, is_daily_update, post_date, media_type, video_url, video_thumbnail_url, daily_slot)
+            VALUES (
+              ${userId},
+              ${pet_id},
+              ${values.image_url},
+              ${values.caption},
+              ${is_daily_update},
+              ${finalPostDate},
+              ${media_type},
+              ${values.video_url},
+              ${values.video_thumbnail_url},
+              ${dailySlot}
+            )
+            RETURNING id
+          `,
+        );
+      } catch (e) {
+        if (e?.code === "23505" || e?.code === "42703") {
+          return Response.json(
+            {
+              error: "Daily update already posted today",
+              code: e.code === "42703" ? "daily_carousel_unavailable" : "daily_slot_taken",
+            },
+            { status: 409 },
+          );
+        }
+        throw e;
+      }
+    }
 
     // Fetch the complete post with all joined data (same format as GET endpoint)
     const fullPost = await sql`

@@ -37,7 +37,10 @@ export default defineConfig({
     testTimeout: 30_000,
     // The process-wide auth->profile id cache (utils/requestIdentity) is off here: these tests reseed the same
     // auth ids with different profile ids between cases. Its own suite turns it on explicitly.
-    env: { IDENTITY_CACHE_TTL_MS: '0' },
+    // LUCKY_ROLLOUT_PCT=0: the daily "lucky" draw (utils/dailyAllowance.js) is a hash of (user, today), so with the default 10%
+    // a test user would be lucky (4 items instead of 1 photo + 1 video) on some days only. Pin it; a test that needs a lucky
+    // user sets it itself.
+    env: { IDENTITY_CACHE_TTL_MS: '0', LUCKY_ROLLOUT_PCT: '0' },
     hookTimeout: 120_000,
   },
   resolve: {

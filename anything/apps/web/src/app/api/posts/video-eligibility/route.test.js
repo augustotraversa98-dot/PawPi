@@ -48,7 +48,8 @@ describe("GET /api/posts/video-eligibility", () => {
     const res = await GET(req());
     expect(res.status).toBe(200);
     const body = await res.json();
-    expect(body).toEqual({ eligible: true, date: today() });
+    // `eligible` (legacy name) = lucky today; everyone may post a video now (daily carousel, 0181).
+    expect(body).toEqual({ eligible: true, lucky: true, video_allowed: true, allowance: null, date: today() });
   });
 
   it("eligible:false at 0% rollout", async () => {
@@ -60,6 +61,8 @@ describe("GET /api/posts/video-eligibility", () => {
     expect(res.status).toBe(200);
     const body = await res.json();
     expect(body.eligible).toBe(false);
+    expect(body.lucky).toBe(false);
+    expect(body.video_allowed).toBe(true); // not lucky, but a video a day is for everyone now
     expect(body.date).toBe(today());
   });
 });

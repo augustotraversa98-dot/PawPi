@@ -11,6 +11,7 @@ jest.mock("@/hooks/useAccessibilityPrefs", () => ({
   useReduceTransparency: () => false,
 }));
 jest.mock("expo-image", () => ({ Image: () => null }));
+jest.mock("./Feed/FeedVideo", () => ({ FeedVideo: () => null })); // expo-av is native (DayCard plays video slides)
 let mockLang = "en";
 jest.mock("react-i18next", () => ({
   useTranslation: () => require("@/i18n/testMock").makeReactI18nextMock(mockLang).useTranslation(),

@@ -1,5 +1,7 @@
 // DayCard — a pet's daily moments for one day, as ONE card with a horizontal carousel of per-author
-// slides (unit E13 PR2). Reserved for GENUINE multi-caregiver days (2+ slides); a lone daily moment
+// slides (unit E13 PR2). Daily carousel (0181): one person's photo + video of the day (up to 4 items on
+// a lucky day) are slides of this card too, NEWEST first with dots under the media, and a video slide
+// plays inline. Reserved for days with 2+ slides; a lone daily moment
 // is rendered by UnlockedFeed through the canonical PostCard instead (FF3 parity fix). Each slide is
 // attributed to its author ("Posted by Tats"). A new caregiver's contribution re-surfaces the card
 // (bump) — driven by the endpoint's latest_contribution_at on the feed side.
@@ -23,6 +25,7 @@ import { getMilestone, postBirthday } from "@/utils/feedDelight";
 import { getLocalPostDateString } from "@/utils/dateUtils";
 import { MilestoneRibbon } from "./MilestoneRibbon";
 import { Confetti } from "./Confetti";
+import { FeedVideo } from "./FeedVideo";
 
 const C = {
   card: COLORS.card,
@@ -47,7 +50,7 @@ export function DayCard({ dayCard, likedByPostId, streak = 0, onOpenDetail }) {
   if (slides.length === 0) return null;
 
   const onScroll = (e) => {
-    const i = Math.round(e.nativeEvent.contentOffset.x / width);
+    const i = Math.min(slides.length - 1, Math.max(0, Math.round(e.nativeEvent.contentOffset.x / width)));
     if (i !== active) setActive(i);
   };
 
@@ -129,15 +132,26 @@ export function DayCard({ dayCard, likedByPostId, streak = 0, onOpenDetail }) {
               key={s.post_id}
               style={{ width }}
               testID={`day-card-slide-${s.post_id}`}
-              accessible
+              // A video slide keeps its own play button reachable for screen readers.
+              accessible={s.media_type !== "video"}
               accessibilityRole="image"
-              accessibilityLabel={t("dayCard.slideA11y", {
+              accessibilityLabel={t(s.media_type === "video" ? "dayCard.slideVideoA11y" : "dayCard.slideA11y", {
                 name: dayCard?.pet?.name || t("dayCard.someone"),
                 index: i + 1,
                 total: slides.length,
               })}
             >
-              {s.image_url ? (
+              {s.media_type === "video" && s.video_url ? (
+                // Daily carousel (0181): a video slide plays inline like a single video post
+                // (tap to play/pause with sound). Swiping still pages the carousel.
+                <FeedVideo
+                  testID={`day-card-video-${s.post_id}`}
+                  videoUri={s.video_url}
+                  posterUri={s.video_thumbnail_url}
+                  species={s._post?.pet_species}
+                  style={{ width, height: mediaHeight }}
+                />
+              ) : s.image_url ? (
                 <Image {...FEED_IMAGE_PROPS} source={{ uri: s.image_url }} style={{ width, height: mediaHeight }} contentFit="cover" />
               ) : (
                 <View style={{ width, height: mediaHeight, backgroundColor: C.peach }} />
@@ -157,10 +171,20 @@ export function DayCard({ dayCard, likedByPostId, streak = 0, onOpenDetail }) {
       </View>
 
       {/* Dots */}
+      {/* Dots: tell the viewer there is more to swipe (newest item first, earlier ones to the right). */}
       {slides.length > 1 ? (
-        <View style={styles.dots}>
+        <View
+          style={styles.dots}
+          testID="day-card-dots"
+          accessible
+          accessibilityLabel={t("dayCard.dotsA11y", { index: active + 1, total: slides.length })}
+        >
           {slides.map((s, i) => (
-            <View key={s.post_id} style={[styles.dot, i === active && styles.dotActive]} />
+            <View
+              key={s.post_id}
+              testID={i === active ? "day-card-dot-active" : "day-card-dot"}
+              style={[styles.dot, i === active && styles.dotActive]}
+            />
           ))}
         </View>
       ) : null}
