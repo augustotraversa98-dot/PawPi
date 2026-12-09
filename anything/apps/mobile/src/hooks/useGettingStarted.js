@@ -7,6 +7,14 @@ import { useCurrentPet } from "@/hooks/usePetProfile";
 import { useFoodLogs } from "@/hooks/useFetchHealthData";
 import { usePetSocialProfile } from "@/hooks/usePetSocialProfile";
 import { computeActivation } from "@/utils/gettingStarted";
+import {
+  memoryKey,
+  parseMemory,
+  serializeMemory,
+  mergeMemory,
+  applyMemory,
+} from "@/utils/gettingStartedMemory";
+import { useAuthStore } from "@/utils/auth/store";
 import { routinesQueryKey, fetchRoutinesRaw } from "@/utils/routinesQuery";
 import {
   getNotificationPermissionGranted,
@@ -42,6 +50,7 @@ export function useGettingStarted() {
   const { t } = useTranslation();
   const { data: pet } = useCurrentPet();
   const petId = pet?.id;
+  const userId = useAuthStore((s) => s.auth?.user?.id);
 
   // Celebration flag — assume "already celebrated" until storage confirms
   // otherwise, so a returning fully-done user never flashes the celebration.
@@ -98,13 +107,51 @@ export function useGettingStarted() {
     return () => sub.remove();
   }, [refreshPermission]);
 
-  const activation = computeActivation({
+  const liveActivation = computeActivation({
     pet,
     hasReminder: !!hasReminder,
     hasMeal,
     hasPost,
     notificationsGranted,
   });
+
+  // Remembered progress (utils/gettingStartedMemory), per user + pet. The live reads above land one by
+  // one after a cold start, so without this the card opened at 0% and ticked itself off on every launch.
+  // `memory` is null until storage has answered for the CURRENT key, and the card waits for it, so a
+  // remembered item is ticked from the first frame. `retiredAtLoad` = every item was already done the
+  // last time: the card never shows for that pet again (no celebration replay either).
+  const key = memoryKey(userId, petId);
+  const [memoryState, setMemoryState] = useState({ key: null, memory: null, retiredAtLoad: false });
+  useEffect(() => {
+    if (!key) return undefined;
+    let active = true;
+    AsyncStorage.getItem(key)
+      .catch(() => null)
+      .then((raw) => {
+        if (!active) return;
+        const memory = parseMemory(raw);
+        setMemoryState({ key, memory, retiredAtLoad: memory.retired });
+      });
+    return () => {
+      active = false;
+    };
+  }, [key]);
+  const memoryLoaded = !!key && memoryState.key === key;
+  const memory = memoryLoaded ? memoryState.memory : null;
+
+  // Learn newly-done items from the live reads and persist them (only when something changed).
+  const liveSignature = liveActivation.items.map((i) => (i.done ? 1 : 0)).join("");
+  useEffect(() => {
+    if (!memoryLoaded) return;
+    const next = mergeMemory(memoryState.memory, liveActivation.items);
+    if (next === memoryState.memory) return;
+    setMemoryState((s) => (s.key === key ? { ...s, memory: next } : s));
+    AsyncStorage.setItem(key, serializeMemory(next)).catch(() => {});
+    // liveSignature captures liveActivation.items.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [memoryLoaded, key, liveSignature, memoryState.memory]);
+
+  const activation = applyMemory(liveActivation, memory);
 
   // Daily-return habit: once permission is granted, schedule the recurring daily reminder. The util
   // is idempotent (persisted id), so this effect firing on every render / name change never
@@ -145,5 +192,9 @@ export function useGettingStarted() {
     enableNotifications,
     celebrated,
     markCelebrated,
+    // false until the remembered progress for this user + pet has been read: render nothing until then.
+    progressReady: memoryLoaded,
+    // every item was already done on a previous visit: the card is retired for this pet.
+    retired: memoryLoaded && memoryState.retiredAtLoad,
   };
 }
