@@ -79,3 +79,40 @@ describe.each(["en", "es"])("MedicalCareIssueModal (%s)", (lang) => {
     expect(onSubmit).toHaveBeenCalledWith({ reactionOrIssue: { given: "partially", reaction: "no" }, notes: "" });
   });
 });
+
+describe.each(["en", "es"])("Add a note shows the notes already saved (%s)", (lang) => {
+  beforeEach(() => {
+    global.__lang = lang;
+  });
+
+  test("a dose with a saved note lists it above the new note", () => {
+    const dose = {
+      id: "dose_1",
+      title: "Heartworm Prevention",
+      savedNotes: [{ text: "Todo ok", reaction: "no", at: "2026-12-09T12:00:00.000Z" }],
+    };
+    const screen = render(
+      <MedicalCareIssueModal visible followUp reminder={dose} onClose={jest.fn()} onSubmit={jest.fn()} />,
+    );
+    expect(screen.getByTestId("medical-care-saved-notes")).toBeTruthy();
+    expect(screen.getByText(L[lang].savedNotesTitle)).toBeTruthy();
+    expect(screen.getByText("Todo ok")).toBeTruthy();
+    expect(screen.getByPlaceholderText(L[lang].followUpPlaceholder)).toBeTruthy();
+  });
+
+  test("a reaction saved without text still shows", () => {
+    const dose = { id: "dose_2", title: "Apoquel", savedNotes: [{ text: "", reaction: "yes", at: null }] };
+    const screen = render(
+      <MedicalCareIssueModal visible followUp reminder={dose} onClose={jest.fn()} onSubmit={jest.fn()} />,
+    );
+    expect(screen.getByText(L[lang].savedReaction)).toBeTruthy();
+    expect(screen.getByText(L[lang].savedNoText)).toBeTruthy();
+  });
+
+  test("no saved notes: no list, the usual placeholder", () => {
+    const screen = render(
+      <MedicalCareIssueModal visible followUp reminder={{ id: "d3", title: "X" }} onClose={jest.fn()} onSubmit={jest.fn()} />,
+    );
+    expect(screen.queryByTestId("medical-care-saved-notes")).toBeNull();
+  });
+});

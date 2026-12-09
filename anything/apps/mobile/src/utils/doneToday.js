@@ -84,6 +84,8 @@ export function doseAsReminder(entry) {
     dose: log.dose ?? null,
     scheduledAt: log.given_at,
     type: "medical_care",
+    // The notes already saved for this dose, oldest first: "Add a note" shows them, so a note is never typed twice.
+    savedNotes: Array.isArray(entry.notes) ? entry.notes : [],
   };
 }
 

@@ -81,3 +81,15 @@ describe("registerReminderBellCapture", () => {
     expect(ids).toEqual(["reminder_7_new", "reminder_7_old"]);
   });
 });
+
+describe("delivery time (iOS gives seconds, Android milliseconds)", () => {
+  test("an iOS date in seconds is not read as January 1970", () => {
+    const ms = Date.parse("2026-12-09T09:00:00.000Z");
+    const row = reminderBellRow({ ...push("r-ios"), date: ms / 1000 });
+    expect(row.timestamp).toBe("2026-12-09T09:00:00.000Z");
+  });
+  test("an Android date in milliseconds is kept", () => {
+    const row = reminderBellRow(push("r-android"));
+    expect(row.timestamp).toBe("2026-12-06T12:00:00.000Z");
+  });
+});

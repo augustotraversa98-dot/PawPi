@@ -9,6 +9,7 @@ import * as Notifications from "expo-notifications";
 import useSocialPetStore from "@/store/socialPetStore";
 import { actionLabel } from "@/utils/generatedCopy";
 import { formatLocalTime } from "@/utils/localeDateTime";
+import { toEpochMs } from "@/utils/epochMs";
 
 // The same verbs the Today cards use, by reminder type.
 const ACTION_BY_TYPE = {
@@ -38,7 +39,8 @@ export function reminderBellRow(notification, { read = false } = {}) {
   if (reminderId == null || reminderId === "") return null;
   // The telehealth consult reminder has its own screen and no Today card; it is still a reminder the person got.
   const type = data.type ?? null;
-  const deliveredAt = Number(notification?.date);
+  // iOS reports `date` in seconds, Android in milliseconds (utils/epochMs).
+  const deliveredAt = toEpochMs(notification?.date);
   return {
     id: `notif_${reminderId}`,
     type,
