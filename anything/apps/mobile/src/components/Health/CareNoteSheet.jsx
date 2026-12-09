@@ -23,7 +23,20 @@ const C = {
   sand: "#F5EDE4",
 };
 
-export default function CareNoteSheet({ visible, entry, title, history = [], onClose, onSave, onDelete }) {
+// Also Registrar > Historial: any log (a stool, a weight…), without the earlier-notes list (history null), with
+// "Eliminar registro" (onDeleteEntry) for an entry logged by mistake, and read-only for a caregiver (readOnly).
+export default function CareNoteSheet({
+  visible,
+  entry,
+  title,
+  subtitle = null,
+  history = [],
+  onClose,
+  onSave,
+  onDelete,
+  onDeleteEntry,
+  readOnly = false,
+}) {
   const { t } = useTranslation();
   const savedNote = entry?.note ?? null;
   const [editing, setEditing] = useState(false);
@@ -39,15 +52,18 @@ export default function CareNoteSheet({ visible, entry, title, history = [], onC
     }
   }, [visible]);
   useEffect(() => {
-    setText(editing ? savedNote ?? "" : "");
+    setText(editing ? (savedNote ?? "") : "");
   }, [editing, savedNote, entry?.key]);
 
-  const isDirty = useFormBaseline({ text }, { visible, resetKeys: [entry?.key ?? null, editing, savedNote] });
+  const isDirty = useFormBaseline(
+    { text },
+    { visible, resetKeys: [entry?.key ?? null, editing, savedNote] },
+  );
 
   if (!entry) return null;
 
   // With a note already saved, the box shows only while editing it (one note per meal / walk).
-  const showForm = !savedNote || editing;
+  const showForm = !readOnly && (!savedNote || editing);
   const trimmed = text.trim();
   const canSave = trimmed.length > 0 && trimmed !== (savedNote ?? "");
 
@@ -89,12 +105,30 @@ export default function CareNoteSheet({ visible, entry, title, history = [], onC
     ]);
   };
 
+  const confirmDeleteEntry = () => {
+    Alert.alert(
+      t("health.careNote.deleteEntryTitle"),
+      t("health.careNote.deleteEntryBody", { title }),
+      [
+        { text: t("common.cancel"), style: "cancel" },
+        {
+          text: t("health.careNote.deleteEntryConfirm"),
+          style: "destructive",
+          onPress: () => runOnce(() => onDeleteEntry(entry)),
+        },
+      ],
+    );
+  };
+
   const when = (at) =>
     at
-      ? `${formatLocalDate(at, { weekday: "short", day: "numeric", month: "short" })} · ${formatLocalTime(at, {
-          hour: "2-digit",
-          minute: "2-digit",
-        })}`
+      ? `${formatLocalDate(at, { weekday: "short", day: "numeric", month: "short" })} · ${formatLocalTime(
+          at,
+          {
+            hour: "2-digit",
+            minute: "2-digit",
+          },
+        )}`
       : "";
 
   return (
@@ -118,11 +152,33 @@ export default function CareNoteSheet({ visible, entry, title, history = [], onC
           }}
         >
           <View style={{ flex: 1 }}>
-            <Text style={{ fontSize: 18, fontWeight: "800", color: C.warmBrown, marginBottom: 4 }}>
-              {t(editing ? "health.careNote.editTitle" : "health.careNote.title")}
+            <Text
+              style={{
+                fontSize: 18,
+                fontWeight: "800",
+                color: C.warmBrown,
+                marginBottom: 4,
+              }}
+            >
+              {t(
+                readOnly
+                  ? "health.careNote.viewTitle"
+                  : editing
+                    ? "health.careNote.editTitle"
+                    : "health.careNote.title",
+              )}
             </Text>
             <Text style={{ fontSize: 13, color: C.mutedBrown }}>
-              {[title, entry.at ? formatLocalTime(entry.at, { hour: "2-digit", minute: "2-digit" }) : null]
+              {[
+                title,
+                subtitle,
+                entry.at
+                  ? formatLocalTime(entry.at, {
+                      hour: "2-digit",
+                      minute: "2-digit",
+                    })
+                  : null,
+              ]
                 .filter(Boolean)
                 .join(" · ")}
             </Text>
@@ -159,27 +215,47 @@ export default function CareNoteSheet({ visible, entry, title, history = [], onC
           }}
         >
           <Text style={{ fontSize: 14, color: C.warmBrown }}>{savedNote}</Text>
-          {onSave && onDelete ? (
+          {!readOnly && onSave && onDelete ? (
             <View style={{ flexDirection: "row", gap: 16, marginTop: 8 }}>
               <TouchableOpacity
                 accessibilityRole="button"
-                accessibilityLabel={t("health.careNote.editA11y", { note: savedNote })}
+                accessibilityLabel={t("health.careNote.editA11y", {
+                  note: savedNote,
+                })}
                 hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
                 disabled={saving}
                 onPress={() => setEditing((v) => !v)}
               >
-                <Text style={{ fontSize: 13, fontWeight: "700", color: C.terracotta }}>
-                  {t(editing ? "health.careNote.cancelEdit" : "health.careNote.edit")}
+                <Text
+                  style={{
+                    fontSize: 13,
+                    fontWeight: "700",
+                    color: C.terracotta,
+                  }}
+                >
+                  {t(
+                    editing
+                      ? "health.careNote.cancelEdit"
+                      : "health.careNote.edit",
+                  )}
                 </Text>
               </TouchableOpacity>
               <TouchableOpacity
                 accessibilityRole="button"
-                accessibilityLabel={t("health.careNote.deleteA11y", { note: savedNote })}
+                accessibilityLabel={t("health.careNote.deleteA11y", {
+                  note: savedNote,
+                })}
                 hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
                 disabled={saving}
                 onPress={confirmDelete}
               >
-                <Text style={{ fontSize: 13, fontWeight: "700", color: C.mutedBrown }}>
+                <Text
+                  style={{
+                    fontSize: 13,
+                    fontWeight: "700",
+                    color: C.mutedBrown,
+                  }}
+                >
                   {t("health.careNote.delete")}
                 </Text>
               </TouchableOpacity>
@@ -190,7 +266,14 @@ export default function CareNoteSheet({ visible, entry, title, history = [], onC
 
       {showForm ? (
         <>
-          <Text style={{ fontSize: 15, fontWeight: "700", color: C.warmBrown, marginBottom: 12 }}>
+          <Text
+            style={{
+              fontSize: 15,
+              fontWeight: "700",
+              color: C.warmBrown,
+              marginBottom: 12,
+            }}
+          >
             {t("health.careNote.label")}
           </Text>
           <TextInput
@@ -231,38 +314,81 @@ export default function CareNoteSheet({ visible, entry, title, history = [], onC
             }}
           >
             <Text style={{ fontSize: 16, fontWeight: "700", color: "#FFF" }}>
-              {t(editing ? "health.careNote.saveChanges" : "health.careNote.save")}
+              {t(
+                editing
+                  ? "health.careNote.saveChanges"
+                  : "health.careNote.save",
+              )}
             </Text>
           </TouchableOpacity>
         </>
       ) : null}
 
-      <View testID="care-note-history">
-        <Text style={{ fontSize: 15, fontWeight: "700", color: C.warmBrown, marginBottom: 8 }}>
-          {t("health.careNote.historyTitle")}
+      {readOnly && !savedNote ? (
+        <Text style={{ fontSize: 14, color: C.mutedBrown, marginBottom: 20 }}>
+          {t("health.careNote.noNote")}
         </Text>
-        {history.length === 0 ? (
-          <Text style={{ fontSize: 13, color: C.mutedBrown }}>{t("health.careNote.historyEmpty")}</Text>
-        ) : (
-          history.map((h) => (
-            <View
-              key={h.key}
-              testID={`care-note-history-${h.id}`}
-              style={{
-                backgroundColor: C.card,
-                borderRadius: 12,
-                padding: 12,
-                marginBottom: 8,
-                borderWidth: 1,
-                borderColor: C.peach,
-              }}
-            >
-              <Text style={{ fontSize: 12, color: C.mutedBrown, marginBottom: 2 }}>{when(h.at)}</Text>
-              <Text style={{ fontSize: 14, color: C.warmBrown }}>{h.note}</Text>
-            </View>
-          ))
-        )}
-      </View>
+      ) : null}
+
+      {history ? (
+        <View testID="care-note-history">
+          <Text
+            style={{
+              fontSize: 15,
+              fontWeight: "700",
+              color: C.warmBrown,
+              marginBottom: 8,
+            }}
+          >
+            {t("health.careNote.historyTitle")}
+          </Text>
+          {history.length === 0 ? (
+            <Text style={{ fontSize: 13, color: C.mutedBrown }}>
+              {t("health.careNote.historyEmpty")}
+            </Text>
+          ) : (
+            history.map((h) => (
+              <View
+                key={h.key}
+                testID={`care-note-history-${h.id}`}
+                style={{
+                  backgroundColor: C.card,
+                  borderRadius: 12,
+                  padding: 12,
+                  marginBottom: 8,
+                  borderWidth: 1,
+                  borderColor: C.peach,
+                }}
+              >
+                <Text
+                  style={{ fontSize: 12, color: C.mutedBrown, marginBottom: 2 }}
+                >
+                  {when(h.at)}
+                </Text>
+                <Text style={{ fontSize: 14, color: C.warmBrown }}>
+                  {h.note}
+                </Text>
+              </View>
+            ))
+          )}
+        </View>
+      ) : null}
+
+      {!readOnly && onDeleteEntry ? (
+        <TouchableOpacity
+          testID="care-note-delete-entry"
+          accessibilityRole="button"
+          disabled={saving}
+          onPress={confirmDeleteEntry}
+          style={{ alignItems: "center", paddingVertical: 12, marginTop: 8 }}
+        >
+          <Text
+            style={{ fontSize: 14, fontWeight: "700", color: COLORS.coral }}
+          >
+            {t("health.careNote.deleteEntry")}
+          </Text>
+        </TouchableOpacity>
+      ) : null}
     </KeyboardSafeSheet>
   );
 }
