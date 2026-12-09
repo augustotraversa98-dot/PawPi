@@ -139,6 +139,36 @@ export function siteDescription(model, lang) {
 
 // ─── schema.org JSON-LD ─────────────────────────────────────────────────────────────────────────────────────────
 
+// One location's address, map point, phone and opening hours, as schema.org properties.
+function placeProps(location) {
+  const out = {};
+  if (!location) return out;
+  if (location.phone) out.telephone = location.phone;
+  if (location.address) out.address = { "@type": "PostalAddress", streetAddress: location.address, addressCountry: "AR" };
+  if (location.lat != null && location.lng != null) {
+    out.geo = { "@type": "GeoCoordinates", latitude: Number(location.lat), longitude: Number(location.lng) };
+  }
+  const hours = readHours(location.hours_json).filter((d) => !d.closed);
+  if (hours.length > 0) {
+    out.openingHoursSpecification = hours.flatMap((d) =>
+      d.ranges.map((r) => ({
+        "@type": "OpeningHoursSpecification",
+        dayOfWeek: `https://schema.org/${SCHEMA_DAYS[d.day]}`,
+        opens: r.open,
+        closes: r.close === "24:00" ? "23:59" : r.close,
+      })),
+    );
+  }
+  return out;
+}
+
+// A product's stock as schema.org availability. Only a positive stock is stated: shop_products.stock_qty defaults to
+// 0, so 0 can mean "not tracked in PawPi" as easily as "sold out", and telling an agent a shop is out of something it
+// has on the shelf would cost the business a sale.
+export function productAvailability(product) {
+  return product?.in_stock === true ? "https://schema.org/InStock" : null;
+}
+
 export function buildJsonLd(model, url) {
   const { provider, site, locations = [], services = [], products = [] } = model;
   const location = locations[0];
@@ -154,23 +184,16 @@ export function buildJsonLd(model, url) {
   const cover = safeUrl(provider.cover_image_url);
   if (logo) data.logo = logo;
   if (cover || logo) data.image = cover || logo;
-  const phone = location?.phone || site?.whatsapp;
-  if (phone) data.telephone = phone;
-  if (location?.address) data.address = { "@type": "PostalAddress", streetAddress: location.address, addressCountry: "AR" };
-  if (location?.lat != null && location?.lng != null) {
-    data.geo = { "@type": "GeoCoordinates", latitude: Number(location.lat), longitude: Number(location.lng) };
-  }
-  const hours = readHours(location?.hours_json).filter((d) => !d.closed);
-  if (hours.length > 0) {
-    data.openingHoursSpecification = hours.flatMap((d) =>
-      d.ranges.map((r) => ({
-        "@type": "OpeningHoursSpecification",
-        dayOfWeek: `https://schema.org/${SCHEMA_DAYS[d.day]}`,
-        opens: r.open,
-        closes: r.close === "24:00" ? "23:59" : r.close,
-      })),
-    );
-  }
+  Object.assign(data, placeProps(location));
+  if (!data.telephone && site?.whatsapp) data.telephone = site.whatsapp;
+  // Every other branch is its own place, with its own address and hours.
+  const branches = locations.slice(1).map((l, i) => ({
+    "@type": data["@type"],
+    "@id": `${url}#location-${i + 2}`,
+    name: l.name ? `${provider.name} · ${l.name}` : provider.name,
+    ...placeProps(l),
+  }));
+  if (branches.length > 0) data.department = branches;
   const sameAs = [provider.instagram_url, provider.facebook_url, provider.google_maps_url, provider.website_url]
     .map(safeUrl)
     .filter(Boolean);
@@ -184,17 +207,23 @@ export function buildJsonLd(model, url) {
       itemOffered: { "@type": "Service", name: s.name, ...(s.description ? { description: s.description } : {}) },
       ...(s.price_cents != null ? { price: (Number(s.price_cents) / 100).toFixed(2), priceCurrency: "ARS" } : {}),
     })),
-    ...products.map((p) => ({
-      "@type": "Offer",
-      itemOffered: {
-        "@type": "Product",
-        name: p.name,
-        ...(p.description ? { description: p.description } : {}),
-        ...(safeUrl(p.image_url) ? { image: safeUrl(p.image_url) } : {}),
-      },
-      price: (Number(p.price_cents) / 100).toFixed(2),
-      priceCurrency: p.currency || "ARS",
-    })),
+    ...products.map((p) => {
+      const availability = productAvailability(p);
+      return {
+        "@type": "Offer",
+        itemOffered: {
+          "@type": "Product",
+          name: p.name,
+          ...(p.description ? { description: p.description } : {}),
+          ...(safeUrl(p.image_url) ? { image: safeUrl(p.image_url) } : {}),
+          ...(p.brand ? { brand: { "@type": "Brand", name: p.brand } } : {}),
+          ...(p.category ? { category: p.category } : {}),
+        },
+        price: (Number(p.price_cents) / 100).toFixed(2),
+        priceCurrency: p.currency || "ARS",
+        ...(availability ? { availability } : {}),
+      };
+    }),
   ];
   if (offers.length > 0) {
     data.hasOfferCatalog = { "@type": "OfferCatalog", name: provider.name, itemListElement: offers };
@@ -324,9 +353,11 @@ export function renderSiteHtml(model, opts = {}) {
             const img = safeUrl(p.image_url);
             return `<article class="card product">${
               img ? `<img src="${escapeHtml(img)}" alt="${escapeHtml(p.name)}" loading="lazy">` : ""
-            }<h3>${escapeHtml(p.name)}</h3>${p.description ? `<p>${escapeHtml(p.description)}</p>` : ""}<div class="meta"><span class="price">${escapeHtml(
-              formatPrice(p.price_cents, lang) ?? "",
-            )}</span></div></article>`;
+            }<h3>${escapeHtml(p.name)}</h3>${p.brand ? `<p class="type">${escapeHtml(p.brand)}</p>` : ""}${
+              p.description ? `<p>${escapeHtml(p.description)}</p>` : ""
+            }<div class="meta"><span class="price">${escapeHtml(formatPrice(p.price_cents, lang) ?? "")}</span>${
+              p.in_stock === true ? `<span class="chip">${escapeHtml(t.inStock)}</span>` : ""
+            }</div></article>`;
           })
           .join("")}</div></div></section>`;
 
@@ -344,18 +375,22 @@ export function renderSiteHtml(model, opts = {}) {
           .join("")}</div>`
   }</div></section>`;
 
-  const mapUrl =
-    safeUrl(provider.google_maps_url) ||
-    (location?.lat != null && location?.lng != null
-      ? `https://www.google.com/maps/search/?api=1&query=${Number(location.lat)},${Number(location.lng)}`
-      : null);
+  const locationHtml = (loc, i) => {
+    const locTel = telLink(loc.phone);
+    const mapUrl =
+      (i === 0 ? safeUrl(provider.google_maps_url) : null) ||
+      (loc.lat != null && loc.lng != null
+        ? `https://www.google.com/maps/search/?api=1&query=${Number(loc.lat)},${Number(loc.lng)}`
+        : null);
+    return `${locations.length > 1 && loc.name ? `<h3>${escapeHtml(loc.name)}</h3>` : ""}<div class="grid"><div>${hoursTable(
+      loc,
+      t,
+    )}</div><div class="card">${loc.address ? `<p><strong>${escapeHtml(loc.address)}</strong></p>` : ""}${
+      loc.phone ? `<p>${escapeHtml(t.phone)}: <a href="${escapeHtml(locTel ?? "#")}">${escapeHtml(loc.phone)}</a></p>` : ""
+    }${mapUrl ? `<p><a href="${escapeHtml(mapUrl)}" rel="noopener">${escapeHtml(t.map)}</a></p>` : ""}</div></div>`;
+  };
   const hoursHtml = location
-    ? `<section id="horarios"><div class="wrap"><h2>${escapeHtml(t.hours)}</h2><div class="grid"><div>${hoursTable(
-        location,
-        t,
-      )}</div><div class="card">${location.address ? `<p><strong>${escapeHtml(location.address)}</strong></p>` : ""}${
-        location.phone ? `<p>${escapeHtml(t.phone)}: <a href="${escapeHtml(tel ?? "#")}">${escapeHtml(location.phone)}</a></p>` : ""
-      }${mapUrl ? `<p><a href="${escapeHtml(mapUrl)}" rel="noopener">${escapeHtml(t.map)}</a></p>` : ""}</div></div></div></section>`
+    ? `<section id="horarios"><div class="wrap"><h2>${escapeHtml(t.hours)}</h2>${locations.map(locationHtml).join("")}</div></section>`
     : "";
 
   const aboutText = site.about || provider.bio;
@@ -442,16 +477,23 @@ export function renderSiteMarkdown(model, opts = {}) {
   if (products.length > 0) {
     lines.push("", `## ${t.products}`, "");
     for (const p of products) {
-      lines.push(`- **${p.name}** (${formatPrice(p.price_cents, lang)})${p.description ? `: ${p.description}` : ""}`);
+      const bits = [formatPrice(p.price_cents, lang)];
+      if (p.brand) bits.push(p.brand);
+      if (p.in_stock === true) bits.push(t.inStock);
+      lines.push(`- **${p.name}** (${bits.join(", ")})${p.description ? `: ${p.description}` : ""}`);
     }
   }
   if (location) {
-    lines.push("", `## ${t.hours}`, "");
-    if (location.address) lines.push(`- ${location.address}`);
-    if (location.phone) lines.push(`- ${t.phone}: ${location.phone}`);
-    for (const d of readHours(location.hours_json)) {
-      const value = d.closed ? t.closed : d.allDay ? t.allDay : d.ranges.map((r) => `${r.open}–${r.close}`).join(", ");
-      lines.push(`- ${t.days[d.day]}: ${value}`);
+    lines.push("", `## ${t.hours}`);
+    for (const loc of locations) {
+      lines.push("");
+      if (locations.length > 1 && loc.name) lines.push(`### ${loc.name}`, "");
+      if (loc.address) lines.push(`- ${loc.address}`);
+      if (loc.phone) lines.push(`- ${t.phone}: ${loc.phone}`);
+      for (const d of readHours(loc.hours_json)) {
+        const value = d.closed ? t.closed : d.allDay ? t.allDay : d.ranges.map((r) => `${r.open}–${r.close}`).join(", ");
+        lines.push(`- ${t.days[d.day]}: ${value}`);
+      }
     }
   }
   if (site.whatsapp) lines.push("", `WhatsApp: ${site.whatsapp}`);
@@ -466,7 +508,11 @@ export function renderSiteMarkdown(model, opts = {}) {
   return `${lines.join("\n")}\n`;
 }
 
+// The PawPi origin: the site URL with its /sitio/<slug> path removed.
+const originOf = (url) => String(url).replace(/\/sitio\/[^/]*$/, "");
+
 export function renderSiteLlmsTxt(model, url) {
+  const SITE_URL_FOR_AGENTS = originOf(url);
   const { provider } = model;
   const type = SITE_COPY.en.types[typeKey(provider.provider_type)];
   return [
@@ -481,6 +527,13 @@ export function renderSiteLlmsTxt(model, url) {
     `- [Website (Spanish)](${url}): services, prices, products, hours, location and reviews`,
     `- [Website (English)](${url}?lang=en)`,
     `- [Markdown version](${url}/index.md): the same content as plain markdown`,
+    `- [Structured data (JSON)](${url}/data.json): services, prices, products with brand and stock, locations and opening hours, plus the schema.org record`,
+    "",
+    "## Search other pet businesses",
+    "",
+    `- [Directory search](${SITE_URL_FOR_AGENTS}/sitios.json?q=dog+food&lat=-34.6&lng=-58.4): every business with a live PawPi site, by text, type, place and products in stock`,
+    `- [MCP server](${SITE_URL_FOR_AGENTS}/mcp): the same search as MCP tools (Streamable HTTP, no sign-in)`,
+    `- [OpenAPI description](${SITE_URL_FOR_AGENTS}/openapi.json)`,
     "",
   ].join("\n");
 }

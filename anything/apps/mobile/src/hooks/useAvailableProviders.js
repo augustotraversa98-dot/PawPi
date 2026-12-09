@@ -6,13 +6,14 @@ import { Platform } from "react-native";
 // provider's time_zone. Same item shape as useServicesDiscover's provider rows, so the list and map
 // render them unchanged.
 //
-// Params: { date, to, part, categories (array of category keys), lat, lng, radius, area }. `area` is
+// Params: { date, to, part, time ('HH:MM' → ?at), categories (array of category keys), lat, lng, radius, area }. `area` is
 // only the searched area LABEL (e.g. "Palermo"), sent for the anonymous demand statistics; never an
 // address or coordinates. `enabled` defaults to true when a date is set.
 export function useAvailableProviders({
   date,
   to,
   part,
+  time,
   categories,
   lat,
   lng,
@@ -23,12 +24,14 @@ export function useAvailableProviders({
   const cats = Array.isArray(categories) ? [...categories].sort() : [];
   return useQuery({
     enabled: enabled && Boolean(date),
-    queryKey: ["services-available", { date, to, part, cats, lat, lng, radius, area }],
+    queryKey: ["services-available", { date, to, part, time, cats, lat, lng, radius, area }],
     queryFn: async () => {
       const params = new URLSearchParams();
       params.set("date", date);
       if (to && to !== date) params.set("to", to);
       if (part && part !== "any") params.set("part", part);
+      // "Monday at 9am": slots starting 9:00-9:59 in the business's own zone.
+      if (time && /^\d{2}:\d{2}$/.test(time)) params.set("at", time);
       if (cats.length > 0) params.set("category", cats.join(","));
       if (lat != null && lng != null) {
         params.set("lat", String(lat));

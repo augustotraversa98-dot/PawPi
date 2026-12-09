@@ -15,6 +15,10 @@ const mockReq = jest.fn();
 const mockPos = jest.fn();
 const mockEmptyQ = { data: [], isLoading: false, refetch: jest.fn() };
 
+// Talk-to-search mic: off here (Smart Entry status is read with React Query, which these tests don't mount).
+jest.mock("@/hooks/useSmartEntryStatus", () => ({
+  useSmartEntryInfo: () => ({ enabled: false, voice: false, voiceProvider: null, maxSeconds: 60, voiceAllowed: true }),
+}));
 jest.mock("expo-router", () => ({
   useRouter: () => ({ back: jest.fn(), push: mockPush }),
   useLocalSearchParams: () => ({}),

@@ -4,6 +4,8 @@ import {
   weekdaysOf,
   localHour,
   resolvePart,
+  resolveAt,
+  localMinuteOfDay,
   openSlotsForProvider,
   MAX_SEARCH_DAYS,
 } from "./openSlotSearch";
@@ -89,5 +91,22 @@ describe("openSlotsForProvider", () => {
     expect(
       openSlotsForProvider({ windows: [SAT_WINDOW], busy: [], dates: ["2026-12-13"], timeZone: BA, now: EARLY }),
     ).toEqual([]);
+  });
+
+  it("?at keeps only slots starting in that hour (provider-local)", () => {
+    const halfHourly = { weekday: 5, start_time: "08:00", end_time: "11:00", slot_minutes: 30 };
+    const args = { windows: [halfHourly], busy: [], dates: ["2026-12-12"], timeZone: BA, now: EARLY };
+    const at9 = openSlotsForProvider({ ...args, atMinute: resolveAt("09:00") });
+    expect(at9.map((s) => localMinuteOfDay(s.start, BA))).toEqual([540, 570]);
+  });
+});
+
+describe("resolveAt", () => {
+  it("reads HH:MM, rejects anything else", () => {
+    expect(resolveAt("09:00")).toBe(540);
+    expect(resolveAt("21:30")).toBe(1290);
+    expect(resolveAt("9:00")).toBeNull();
+    expect(resolveAt("24:00")).toBeNull();
+    expect(resolveAt(null)).toBeNull();
   });
 });

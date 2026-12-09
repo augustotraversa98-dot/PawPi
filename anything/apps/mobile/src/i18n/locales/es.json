@@ -1808,7 +1808,32 @@
     "freeOnPickerTitle": "Turnos libres el",
     "freeOnDay": "Día",
     "freeOnTime": "Horario",
-    "freeOnHint": "Muestra solo negocios que reciben turnos en PawPi y todavía tienen un lugar libre. Tip: también podés escribir \"veterinaria con turno el sábado cerca\" en la búsqueda."
+    "freeOnHint": "Muestra solo negocios que reciben turnos en PawPi y todavía tienen un lugar libre. Tip: también podés escribir o decir \"veterinaria con turno el sábado a las 10 cerca\" en la búsqueda.",
+    "atTime": "a las {{time}}",
+    "smartSearchBusiness": "Buscar: {{summary}}",
+    "smartSearchProduct": "Buscar con stock: {{summary}}",
+    "voice": {
+      "startLabel": "Buscar por voz",
+      "stopLabel": "Detener y buscar",
+      "listening": "Escuchando… decí lo que necesitás, por ejemplo \"paseador libre el lunes a las 9 cerca\". Tocá detener al terminar.",
+      "searching": "Buscando lo que dijiste…",
+      "needsSharing": "La búsqueda por voz funciona mientras “Ayudá a crear estadísticas anónimas” esté activado. Abrir Ajustes"
+    },
+    "productKind": {
+      "food": "Alimento",
+      "treats": "Premios",
+      "toys": "Juguetes",
+      "meds": "Medicamentos",
+      "hygiene": "Higiene",
+      "litter": "Piedritas",
+      "accessories": "Collares y correas",
+      "beds": "Camas",
+      "health": "Salud"
+    },
+    "species": {
+      "dog": "para perros",
+      "cat": "para gatos"
+    }
   },
   "activity": {
     "title": "Actividad",
