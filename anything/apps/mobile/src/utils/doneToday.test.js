@@ -50,3 +50,26 @@ test("a follow-up is a NEW log on the same dose (same routine, item and time), n
     reactionOrIssue: { followUp: true, reaction: "yes" },
   });
 });
+
+// TestFlight 1.0.7 (12-09): "Add a note" opened an empty sheet, so "Todo ok" written earlier looked lost and was typed
+// again. The sheet now gets the dose's saved notes.
+describe("notesForDose", () => {
+  const { notesForDose, doseAsReminder } = require("./doneToday");
+  const entry = {
+    key: "k",
+    log: { pet_id: 1, routine_id: 7, medical_care_item_id: 3, name: "Heartworm", given_at: "2026-12-09T12:00:00.000Z" },
+    givenAt: "2026-12-09T12:00:00.000Z",
+    notes: [{ text: "Todo ok", reaction: "no", at: "2026-12-09T12:05:00.000Z" }],
+  };
+
+  test("a dose from Today carries its notes", () => {
+    expect(notesForDose(doseAsReminder(entry), [])).toEqual(entry.notes);
+  });
+
+  test("a dose from a bell row is matched to its Done-today entry", () => {
+    const fromBell = { routineId: 7, medicalCareItemId: 3, scheduledAt: "2026-12-09T12:00:00.000Z" };
+    expect(notesForDose(fromBell, [entry])).toEqual(entry.notes);
+    expect(notesForDose({ ...fromBell, routineId: 8 }, [entry])).toEqual([]);
+    expect(notesForDose(null, [entry])).toEqual([]);
+  });
+});

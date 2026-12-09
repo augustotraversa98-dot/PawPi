@@ -64,3 +64,24 @@ test("the production wellness shape yields no reminders and a plain summary (no 
   const summary = String(getScheduleSummary(routine));
   expect(summary).not.toMatch(/monday|\[object/i);
 });
+
+// TestFlight 1.0.7 (12-09): a photo check saved with the English label "Paws" showed "Chequeo de PAWS" / "Sacá una foto
+// de Paws" instead of "Foto de las patas".
+describe("photo check body area ids", () => {
+  const { normalizeBodyArea } = require("./routineShape");
+
+  test("labels become ids, ids and unknown values stay", () => {
+    expect(normalizeBodyArea("Paws")).toBe("paws");
+    expect(normalizeBodyArea(" Skin fur ")).toBe("skin_fur");
+    expect(normalizeBodyArea("full_body")).toBe("full_body");
+    expect(normalizeBodyArea("whiskers")).toBe("whiskers");
+    expect(normalizeBodyArea(null)).toBe(null);
+  });
+
+  test("a routine's photo schedule is read with ids", () => {
+    const out = normalizeRoutineShape({ id: 1, photoCheckSchedule: [{ bodyArea: "Paws", preferredTime: "10:00" }] });
+    expect(out.photoCheckSchedule[0]).toEqual({ bodyArea: "paws", preferredTime: "10:00" });
+    const clean = { id: 2, photoCheckSchedule: [{ bodyArea: "ears" }] };
+    expect(normalizeRoutineShape(clean)).toBe(clean);
+  });
+});

@@ -51,6 +51,7 @@ import {
   canAddNoteFromRow,
   reminderRowStatusLine,
   reminderNoteRoute,
+  bellTimestamp,
 } from "@/utils/reminderBell";
 
 // Opened from a push with no screen under it, "back" lands on the feed instead of doing nothing.
@@ -664,7 +665,10 @@ export default function NotificationsScreen() {
   // Merge: local reminder notifications (those with a reminderId) + the real social
   // notifications from the API + pending care-access requests + recent vet notes,
   // newest first. No mock data.
-  const reminderNotifs = (storeNotifications || []).filter((n) => n.reminderId);
+  // bellTimestamp mends rows saved in January 1970 by builds that read iOS's seconds as milliseconds.
+  const reminderNotifs = (storeNotifications || [])
+    .filter((n) => n.reminderId)
+    .map((n) => ({ ...n, timestamp: bellTimestamp(n.timestamp, n.scheduledAt ?? Date.now()) }));
   const socialNotifs = (dbNotifications || []).map((n) => mapDbNotification(n, t));
   const pendingGrants = (careGrants || []).filter((g) => g.status === "pending");
   const accessNotifs = pendingGrants.map((g) => mapAccessGrant(g, t));

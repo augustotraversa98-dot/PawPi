@@ -1,4 +1,7 @@
 import { getI18n } from "react-i18next";
+import { normalizeBodyArea } from "./routineShape";
+
+export { normalizeBodyArea };
 
 // Localized copy for code that GENERATES user-visible text outside React (reminder/notification
 // generators, calendar event builders, HealthKit alerts).
@@ -62,7 +65,8 @@ const PHOTO_AREAS = ["paws", "ears", "eyes", "teeth", "skin_fur", "face", "full_
 
 // Noun phrase for the area, e.g. "ears" / "las orejas". Unknown/missing area -> the raw id with
 // underscores replaced (the previous behaviour) or the "body area" fallback.
-export function photoAreaPhrase(bodyArea) {
+export function photoAreaPhrase(rawArea) {
+  const bodyArea = normalizeBodyArea(rawArea);
   if (bodyArea && PHOTO_AREAS.includes(bodyArea)) {
     return gt(`generatedUi.areas.${bodyArea}`, String(bodyArea).replace("_", " "));
   }
@@ -71,7 +75,8 @@ export function photoAreaPhrase(bodyArea) {
 }
 
 // "PAWS Check" style reminder title for a photo-check schedule.
-export function photoCheckTitle(bodyArea) {
+export function photoCheckTitle(rawArea) {
+  const bodyArea = normalizeBodyArea(rawArea);
   const upper = bodyArea?.toUpperCase() || "BODY";
   if (bodyArea && PHOTO_AREAS.includes(bodyArea)) {
     return gt(`generatedUi.photoCheckTitle.${bodyArea}`, `${upper} Check`);

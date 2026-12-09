@@ -79,3 +79,39 @@ describe.each(["en", "es"])("MedicalCareIssueModal (%s)", (lang) => {
     expect(onSubmit).toHaveBeenCalledWith({ reactionOrIssue: { given: "partially", reaction: "no" }, notes: "" });
   });
 });
+
+// TestFlight 1.0.7 (12-09): reopening "Add a note" showed an empty form, so "Todo ok" written earlier looked lost.
+describe.each(["en", "es"])("saved notes on a follow-up (%s)", (lang) => {
+  const H = {
+    en: require("@/i18n/locales/en.json").health.reminders.medicalCareIssue,
+    es: require("@/i18n/locales/es.json").health.reminders.medicalCareIssue,
+  }[lang];
+  beforeEach(() => {
+    global.__lang = lang;
+  });
+
+  test("the notes already saved are shown above the form", () => {
+    const { getByText, getByTestId } = render(
+      <MedicalCareIssueModal
+        visible
+        followUp
+        reminder={reminder}
+        onClose={() => {}}
+        onSubmit={jest.fn()}
+        savedNotes={[{ text: "Todo ok", reaction: "no", at: "2026-12-09T12:05:00.000Z" }]}
+      />,
+    );
+    expect(getByTestId("medical-care-saved-notes")).toBeTruthy();
+    expect(getByText("Todo ok")).toBeTruthy();
+    expect(getByText(H.savedNotesLabel)).toBeTruthy();
+    expect(getByText(H.addAnotherNoteLabel)).toBeTruthy();
+  });
+
+  test("no saved notes: no section, the usual label", () => {
+    const { queryByTestId, getByText } = render(
+      <MedicalCareIssueModal visible followUp reminder={reminder} onClose={() => {}} onSubmit={jest.fn()} />,
+    );
+    expect(queryByTestId("medical-care-saved-notes")).toBeNull();
+    expect(getByText(H.notesLabel)).toBeTruthy();
+  });
+});

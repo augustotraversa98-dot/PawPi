@@ -32,6 +32,7 @@ import { useTranslation } from "react-i18next";
 import { alertPermissionRefused as alertPermissionDenied } from "@/utils/permissionAlert";
 import { friendlyErrorMessage } from "@/utils/appAlert";
 import useDiscardGuard from "@/hooks/useDiscardGuard";
+import { normalizeBodyArea } from "@/utils/routineShape";
 
 const C = {
   cream: COLORS.cream,
@@ -151,10 +152,13 @@ const BODY_AREA_LABELS = {
 export default function PhotoCheckCaptureModal({
   visible,
   onClose,
-  bodyArea,
+  bodyArea: rawBodyArea,
   reminderId,
   onComplete,
 }) {
+  // "Paws" saved by older routines / the demo seed -> "paws", so the label is translated and the photo is filed
+  // under the same id the reminders use.
+  const bodyArea = normalizeBodyArea(rawBodyArea);
   const { t } = useTranslation();
   // Full-screen Modal: edge-to-edge on Android (SDK 54), so pad by the real status/nav bars (H-08).
   const insets = useSafeAreaInsets();

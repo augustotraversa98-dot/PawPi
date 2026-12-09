@@ -84,7 +84,27 @@ export function doseAsReminder(entry) {
     dose: log.dose ?? null,
     scheduledAt: log.given_at,
     type: "medical_care",
+    // What was already written on this dose ("Todo ok"), so the note sheet shows it instead of an empty form.
+    notes: entry.notes || [],
   };
+}
+
+/**
+ * Pure: the notes already saved on the dose a note sheet is open for. A dose built from Today carries them; one built
+ * from a bell row or a reminder is matched to its Done-today entry (same routine, item and given time).
+ */
+export function notesForDose(dose, doneToday) {
+  if (!dose) return [];
+  if (Array.isArray(dose.notes)) return dose.notes;
+  const at = new Date(dose.scheduledAt ?? NaN).getTime();
+  if (Number.isNaN(at)) return [];
+  const entry = (doneToday || []).find(
+    (d) =>
+      String(d.log?.routine_id ?? "") === String(dose.routineId ?? "") &&
+      String(d.log?.medical_care_item_id ?? "") === String(dose.medicalCareItemId ?? "") &&
+      new Date(d.givenAt).getTime() === at,
+  );
+  return entry?.notes || [];
 }
 
 /** Pure: the POST body of a follow-up note for a dose (a new medical-care log; the dose itself is never edited). */

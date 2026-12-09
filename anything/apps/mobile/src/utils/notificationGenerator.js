@@ -1,6 +1,6 @@
 import { ROUTINE_TYPES } from "@/data/routinesData";
 import { REMINDER_STATUS, getReminderStatus } from "@/data/remindersData";
-import { gt, actionLabel, photoAreaPhrase } from "@/utils/generatedCopy";
+import { gt, actionLabel, photoAreaPhrase, normalizeBodyArea } from "@/utils/generatedCopy";
 
 /**
  * Generate notification from reminder
@@ -158,7 +158,7 @@ function getMedicationNotification(reminder) {
 }
 
 function getPhotoCheckNotification(reminder) {
-  const bodyArea = reminder.relatedBodyArea || "body";
+  const bodyArea = normalizeBodyArea(reminder.relatedBodyArea) || "body";
   const known = [
     "paws",
     "ears",

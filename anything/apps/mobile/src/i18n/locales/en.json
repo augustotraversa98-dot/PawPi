@@ -1204,7 +1204,10 @@
         "givenLabel": "Was it given?",
         "reactionLabel": "Any reaction?",
         "notesLabel": "Notes",
-        "notesPlaceholder": "What happened? (optional)"
+        "notesPlaceholder": "What happened? (optional)",
+        "savedNotesLabel": "Saved notes",
+        "addAnotherNoteLabel": "Add another note",
+        "savedReaction": "Reaction noted"
       },
       "upcoming": {
         "doneTitle": "✅ Done!",

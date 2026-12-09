@@ -75,6 +75,7 @@ import {
   buildDoneToday,
   doseAsReminder,
   buildFollowUpPayload,
+  notesForDose,
 } from "@/utils/doneToday";
 import { markReminderOutcome, REMINDER_OUTCOMES } from "@/utils/reminderBell";
 import useSocialPetStore from "@/store/socialPetStore";
@@ -1352,6 +1353,7 @@ export default function HealthToday() {
           visible={!!followUpDose}
           reminder={followUpDose}
           followUp
+          savedNotes={notesForDose(followUpDose, doneToday)}
           onClose={() => setFollowUpDose(null)}
           onSubmit={handleFollowUpSubmit}
         />

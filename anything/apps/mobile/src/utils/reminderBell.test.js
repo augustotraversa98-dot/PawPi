@@ -81,3 +81,30 @@ describe("registerReminderBellCapture", () => {
     expect(ids).toEqual(["reminder_7_new", "reminder_7_old"]);
   });
 });
+
+// TestFlight 1.0.7 (12-09): reminder rows in the bell showed "21/1/1970". iOS gives a delivered notification's `date`
+// in SECONDS; read as milliseconds it lands in January 1970.
+describe("bellTimestamp / iOS seconds", () => {
+  const { bellTimestamp } = require("./reminderBell");
+  const real = "2026-12-06T12:00:00.000Z";
+
+  test("an iOS date in seconds becomes the real time", () => {
+    const row = reminderBellRow({ ...push("r-ios"), date: Date.parse(real) / 1000 });
+    expect(row.timestamp).toBe(real);
+  });
+
+  test("an Android date in milliseconds is kept", () => {
+    expect(reminderBellRow(push("r-android")).timestamp).toBe(real);
+  });
+
+  test("a row already saved as January 1970 is mended", () => {
+    const saved = new Date(Date.parse(real) / 1000).toISOString(); // what older builds stored
+    expect(saved.startsWith("1970-01")).toBe(true);
+    expect(bellTimestamp(saved)).toBe(real);
+  });
+
+  test("missing or junk falls back", () => {
+    expect(bellTimestamp(undefined, real)).toBe(real);
+    expect(bellTimestamp("nope", real)).toBe(real);
+  });
+});

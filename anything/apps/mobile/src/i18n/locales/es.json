@@ -1204,7 +1204,10 @@
         "givenLabel": "¿Se lo diste?",
         "reactionLabel": "¿Hubo alguna reacción?",
         "notesLabel": "Notas",
-        "notesPlaceholder": "¿Qué pasó? (opcional)"
+        "notesPlaceholder": "¿Qué pasó? (opcional)",
+        "savedNotesLabel": "Notas guardadas",
+        "addAnotherNoteLabel": "Agregar otra nota",
+        "savedReaction": "Hubo una reacción"
       },
       "upcoming": {
         "doneTitle": "✅ ¡Listo!",

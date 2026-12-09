@@ -220,6 +220,11 @@ describe("reminderGenerator is localized without touching identity", () => {
     expect(photoCheckDescription(undefined)).toBe("Sacá una foto de la zona del cuerpo");
     expect(photoCheckDescription("whiskers")).toBe("Sacá una foto de whiskers");
   });
+
+  it("an area saved as its English label (\"Paws\") is translated like its id (12-09)", () => {
+    expect(photoCheckTitle("Paws")).toBe("Foto de las patas");
+    expect(photoCheckDescription("Paws")).toBe("Sacá una foto de las patas");
+  });
 });
 
 describe("notificationGenerator (in-app reminder notifications)", () => {

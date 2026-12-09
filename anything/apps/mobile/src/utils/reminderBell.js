@@ -26,6 +26,23 @@ const ACTION_BY_TYPE = {
   photo_check: "takePhoto",
 };
 
+// Anything before this (2001-09-09 in ms) is a time in SECONDS: iOS reports a delivered notification's `date` in
+// seconds (expo-notifications EXNotificationSerializer: timeIntervalSince1970), Android in milliseconds. Read as ms,
+// the iOS value landed in January 1970 ("21/1/1970" rows in the bell).
+const MS_FLOOR = 1e12;
+
+/**
+ * Pure: a bell row's time as an ISO string, mending a seconds value (or a row already saved as January 1970 from one)
+ * into the real time. `fallback` is used when nothing usable is given.
+ */
+export function bellTimestamp(value, fallback = new Date()) {
+  let ms = typeof value === "number" ? value : value == null || value === "" ? NaN : Number(value);
+  if (!Number.isFinite(ms)) ms = new Date(value ?? NaN).getTime();
+  if (!Number.isFinite(ms) || ms <= 0) return new Date(fallback).toISOString();
+  if (ms < MS_FLOOR) ms *= 1000;
+  return new Date(ms).toISOString();
+}
+
 /**
  * Pure: the bell row for a delivered reminder notification (`notification` is expo's Notification object), or null
  * when it is not a routine reminder (server pushes are already in the bell through /api/notifications).
@@ -38,15 +55,13 @@ export function reminderBellRow(notification, { read = false } = {}) {
   if (reminderId == null || reminderId === "") return null;
   // The telehealth consult reminder has its own screen and no Today card; it is still a reminder the person got.
   const type = data.type ?? null;
-  const deliveredAt = Number(notification?.date);
+  const deliveredAt = notification?.date;
   return {
     id: `notif_${reminderId}`,
     type,
     title: content?.title ?? "",
     message: content?.body ?? "",
-    timestamp: Number.isFinite(deliveredAt) && deliveredAt > 0
-      ? new Date(deliveredAt).toISOString()
-      : new Date().toISOString(),
+    timestamp: bellTimestamp(deliveredAt),
     read,
     reminderId: String(reminderId),
     petId: data.petId ?? null,

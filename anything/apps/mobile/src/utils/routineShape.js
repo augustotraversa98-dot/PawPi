@@ -26,6 +26,17 @@ export function asDayList(v) {
     .filter((d) => Number.isInteger(d) && d >= 0 && d <= 6);
 }
 
+// Photo-check body area ids. The demo seed and older routines saved the English label ("Paws"), which read as an
+// unknown area: "Chequeo de PAWS" / "Sacá una foto de Paws" instead of "Foto de las patas".
+const BODY_AREA_IDS = ["paws", "ears", "eyes", "teeth", "skin_fur", "face", "full_body", "other", "body"];
+
+// A stored area as its id: "Paws" / "Skin fur" -> "paws" / "skin_fur". Unknown values pass through as given.
+export function normalizeBodyArea(bodyArea) {
+  if (bodyArea == null || bodyArea === "") return bodyArea;
+  const id = String(bodyArea).trim().toLowerCase().replace(/[\s/-]+/g, "_");
+  return BODY_AREA_IDS.includes(id) ? id : bodyArea;
+}
+
 const ITEM_LIST_FIELDS = ["meals", "walks", "wellnessCheckItems", "medicalCareItems"];
 
 // The routine with every list field in a shape readers can iterate. Fields that are absent stay absent
@@ -43,6 +54,16 @@ export function normalizeRoutineShape(routine) {
   if (routine.photoCheckSchedule != null && !isCleanItemList(routine.photoCheckSchedule)) {
     const list = asItemList(routine.photoCheckSchedule);
     set("photoCheckSchedule", list.length > 0 ? list : null);
+  }
+  const photoList = out.photoCheckSchedule;
+  if (Array.isArray(photoList) && photoList.some((s) => normalizeBodyArea(s.bodyArea) !== s.bodyArea)) {
+    set(
+      "photoCheckSchedule",
+      photoList.map((s) => {
+        const id = normalizeBodyArea(s.bodyArea);
+        return id === s.bodyArea ? s : { ...s, bodyArea: id };
+      }),
+    );
   }
   if (routine.times != null && !isCleanList(routine.times, (t) => typeof t === "string" && t.trim() !== "")) {
     set("times", asTimeList(routine.times));
