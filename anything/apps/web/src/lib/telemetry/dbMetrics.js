@@ -62,10 +62,26 @@ export function sqlTextOf(first) {
   return '';
 }
 
-function record(op, startedAt, failed) {
+/**
+ * SQLSTATE CLASS of a failed query (the first two characters of the Postgres error code, e.g. '42' = undefined
+ * table/function/column, '22' = bad input such as a non-numeric id, '57' = statement timeout / cancel, '08' = connection,
+ * '40' = serialization/deadlock, '53' = out of resources). A class has at most ~40 values, so the label stays bounded;
+ * the full code, message and SQL text are never labels. 'none' when the error has no SQLSTATE (network drop, client
+ * timeout). This tells a burst of failed selects from a schema-probe miss apart from pool exhaustion without log access.
+ */
+export function sqlstateClassOf(err) {
+  try {
+    const code = err?.code;
+    return typeof code === 'string' && /^[0-9A-Z]{5}$/.test(code) ? code.slice(0, 2) : 'none';
+  } catch {
+    return 'none';
+  }
+}
+
+function record(op, startedAt, failed, err) {
   try {
     queryDuration.record((performance.now() - startedAt) / 1000, { op });
-    if (failed) queryErrors.add(1, { op });
+    if (failed) queryErrors.add(1, { op, sqlstate: sqlstateClassOf(err) });
   } catch {
     // never affect a query
   }
@@ -91,7 +107,7 @@ export function observeQuery(query, text) {
           originalThen.call(
             this,
             () => record(op, startedAt, false),
-            () => record(op, startedAt, true)
+            (err) => record(op, startedAt, true, err)
           );
         } catch {
           // fall through to the unobserved original behaviour
