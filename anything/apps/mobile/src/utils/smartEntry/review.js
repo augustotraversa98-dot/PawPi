@@ -35,25 +35,42 @@ const LOG_FIELDS = {
   wellness: [past("date"), ["time", "time"], long("notes")],
 };
 
+// The longest period one Quick add can log day by day (the server's MAX_PERIOD_DAYS).
+export const MAX_PERIOD_DAYS = 31;
+
+// "Until" is shown only on an item that came with one (a period, or a course with an end); the owner can clear it.
+const hasKey = (fields, key) => Object.prototype.hasOwnProperty.call(fields, key);
+const until = (fields, key, editor) => (hasKey(fields, key) ? [editor] : []);
+
 export function fieldsFor(type, fields = {}) {
   switch (type) {
     case "vaccination":
       return [text("name"), past("date_given"), date("expires_on"), text("clinic_name"), long("notes")];
     case "medication":
-      return [text("name"), text("dose"), text("frequency"), text("prescribed_by"), date("start_date"), long("notes")];
+      return [
+        text("name"),
+        text("dose"),
+        text("frequency"),
+        text("prescribed_by"),
+        date("start_date"),
+        ...until(fields, "end_date", date("end_date")),
+        long("notes"),
+      ];
     case "preventive_treatment":
       return [text("product_name"), choice("treatment_type"), past("last_given"), date("next_due"), text("frequency"), long("notes")];
     case "vet_appointment":
       return [text("title"), date("appointment_date"), ["appointment_time", "time"], text("clinic"), text("veterinarian"), text("reason"), long("notes")];
     case "weight":
       return [["weight", "weight"], choice("weight_unit"), past("date"), long("notes")];
-    case "health_log":
-      return [choice("log_kind"), ...(LOG_FIELDS[fields.log_kind] || [past("date"), long("notes")])];
+    case "health_log": {
+      const [first, ...rest] = LOG_FIELDS[fields.log_kind] || [past("date"), long("notes")];
+      return [choice("log_kind"), first, ...until(fields, "end_date", past("end_date")), ...rest];
+    }
     case "routine":
       return [
         choice("routine_kind"),
         ["times", "times"],
-        ...(fields.routine_kind === "medication" ? [text("name"), text("dose")] : []),
+        ...(fields.routine_kind === "medication" ? [text("name"), text("dose"), ...until(fields, "end_date", date("end_date"))] : []),
         long("notes"),
       ];
     case "reminder":
@@ -62,7 +79,7 @@ export function fieldsFor(type, fields = {}) {
         choice("care_type"),
         ["next_due", "date", { future: true }],
         ["repeat", "choice", { options: fields.care_type === "medication" ? MEDICATION_REPEATS : REPEATS }],
-        ...(fields.care_type === "medication" ? [["times", "times"]] : []),
+        ...(fields.care_type === "medication" ? [["times", "times"], ...until(fields, "end_date", date("end_date"))] : []),
       ];
     case "allergy":
       return [text("allergen"), choice("severity"), text("reaction"), past("diagnosed_date"), long("notes")];
@@ -153,11 +170,34 @@ export function reminderDateProblem(draft, now = new Date()) {
   return first > latest ? "too_far" : null;
 }
 
+/** The days a period log covers, "YYYY-MM-DD" each, first to last; [date] when it is not a period. */
+export function periodDays(fields) {
+  if (isEmpty(fields.date)) return [];
+  if (isEmpty(fields.end_date)) return [fields.date];
+  const days = [];
+  for (let day = fields.date; day <= fields.end_date && days.length <= MAX_PERIOD_DAYS; day = shiftDay(day, 0, 1)) days.push(day);
+  return days;
+}
+
+/** "Until" that cannot be saved: before the start, after today (for a log), or a period longer than MAX_PERIOD_DAYS. */
+function badEnd(draft, now) {
+  const { date: start, end_date: end, start_date: courseStart, next_due: due } = draft.fields;
+  if (isEmpty(end)) return false;
+  if (draft.type === "health_log") {
+    if (isEmpty(start) || end < start || end > getLocalPostDateString(now)) return true;
+    return periodDays(draft.fields).length > MAX_PERIOD_DAYS;
+  }
+  const from = draft.type === "reminder" ? due : draft.type === "medication" ? courseStart : null;
+  return !isEmpty(from) && end < from;
+}
+
 /** Field keys that still stop this item from being saved: required and empty, or typed and unusable. */
 export function missingFields(draft, now = new Date()) {
   const required = requiredKeys(draft.type, draft.fields);
   const shown = fieldsFor(draft.type, draft.fields).map(([key]) => key);
   return [
+    ...(draft.petRequired && !draft.petId ? ["pet"] : []),
+    ...(badEnd(draft, now) ? ["end_date"] : []),
     ...required.filter((key) => isEmpty(draft.fields[key])),
     ...shown.filter((key) => isInvalid(key, draft.fields[key], draft.fields)),
     ...(reminderDateProblem(draft, now) ? ["next_due"] : []),
@@ -167,24 +207,29 @@ export function missingFields(draft, now = new Date()) {
 export const isSupported = (draft) => draft.type !== "unsupported";
 export const isSavable = (draft) => isSupported(draft) && missingFields(draft).length === 0;
 
-// Logs whose add route stores "now" and accepts no date.
-const UNDATED_LOGS = ["food", "poo", "pee", "vomit"];
-
-/** True when saving would date this record today although the owner said another day. */
+/**
+ * True when saving would date this record today although the owner said another day. Every health log can now be dated
+ * (loggedAt); only a weight's add route still stores "now".
+ */
 export function datedTodayInstead(draft, today) {
-  const undated = draft.type === "weight" || (draft.type === "health_log" && UNDATED_LOGS.includes(draft.fields.log_kind));
-  return undated && !isEmpty(draft.fields.date) && draft.fields.date !== today;
+  return draft.type === "weight" && !isEmpty(draft.fields.date) && draft.fields.date !== today;
 }
 
 function initiallySelected(draft, today) {
   if (!isSupported(draft) || datedTodayInstead(draft, today)) return false;
+  if (draft.petRequired && !draft.petId) return false;
   // A typical-interval suggestion is the app's idea, not the owner's: they opt in.
   if (draft.suggested && draft.basis !== "owner_said") return false;
   return draft.confidence === "high";
 }
 
-/** Server items → editable drafts. */
-export function toDrafts(items, today) {
+/**
+ * Server items → editable drafts.
+ *   petIds: the pets the owner was talking about. With more than one, each draft needs its pet (the server's pet_id, or
+ *   the owner's pick); with one, every draft is about it.
+ */
+export function toDrafts(items, today, { petIds = [] } = {}) {
+  const several = petIds.length > 1;
   return (Array.isArray(items) ? items : [])
     .filter((item) => item && typeof item.id === "string" && typeof item.type === "string")
     .map((item) => {
@@ -204,7 +249,10 @@ export function toDrafts(items, today) {
         confidence: item.confidence,
         suggested: item.suggested === true,
         basis: item.basis,
+        hint: typeof item.hint === "string" ? item.hint : undefined,
         linkedTo: item.linked_to,
+        petId: several ? (petIds.includes(item.pet_id) ? item.pet_id : null) : (petIds[0] ?? null),
+        petRequired: several,
       };
       return { ...draft, selected: initiallySelected(draft, today) };
     });

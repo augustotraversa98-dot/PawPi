@@ -1,6 +1,6 @@
-import React, { useEffect, useRef, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import { View, Text, TextInput, ActivityIndicator, TouchableOpacity, BackHandler } from "react-native";
-import { Stack, useRouter } from "expo-router";
+import { Stack, useLocalSearchParams, useRouter } from "expo-router";
 import { goBackOr } from "@/utils/navigationBack";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useTranslation } from "react-i18next";
@@ -11,9 +11,10 @@ import { Button } from "@/components/ui";
 import KeyboardAwareScrollView from "@/components/KeyboardAwareScrollView";
 import ReviewItemCard from "@/components/SmartEntry/ReviewItemCard";
 import VoiceControls from "@/components/SmartEntry/VoiceControls";
-import { useCurrentPet } from "@/hooks/usePetProfile";
-import { useSmartEntryStatus } from "@/hooks/useSmartEntryStatus";
+import { useCurrentPet, usePetProfile } from "@/hooks/usePetProfile";
+import { useSmartEntryInfo } from "@/hooks/useSmartEntryStatus";
 import { useVoiceInput } from "@/hooks/useVoiceInput";
+import { useRecordedVoiceInput } from "@/hooks/useRecordedVoiceInput";
 import useRoutinesStore from "@/store/routinesStore";
 import { useIsOnline } from "@/utils/connectivity";
 import { getLocalPostDateString } from "@/utils/dateUtils";
@@ -21,9 +22,16 @@ import { canDoOnPet } from "@/utils/petPermissions";
 import { MAX_TEXT_LENGTH, requestProposal } from "@/utils/smartEntry/api";
 import { itemsToSave, toDrafts } from "@/utils/smartEntry/review";
 import { saveDrafts } from "@/utils/smartEntry/save";
+import { guidedTopicsFor } from "@/utils/smartEntry/guided";
 
-// Quick add ("talk to log"): write (or dictate, when the build can) a sentence → the server PROPOSES records and reminders → the owner reviews, edits and
-// ticks → only then are they created, one by one, through the existing add routes. Nothing is saved before "Save".
+// Quick add ("talk to log"): write or say a sentence → the server PROPOSES records and reminders → the owner reviews, edits
+// and ticks → only then are they created, one by one, through the existing add routes. Nothing is saved before "Save".
+//
+// Voice: when the server can transcribe (status.voice) the app records a short take and sends it; otherwise the phone's
+// own dictation, when the build has it. Pets: the owner can talk about all the pets they may log for; each item says which
+// pet it is for and can be changed. Guided (?guided=1): one question at a time about the active pet, e.g. after onboarding.
+
+const MAX_PETS = 10;
 
 const card = {
   backgroundColor: MATERIALS.surface,
@@ -39,9 +47,28 @@ export default function QuickAddScreen() {
   const insets = useSafeAreaInsets();
   const router = useRouter();
   const queryClient = useQueryClient();
+  const params = useLocalSearchParams?.() || {};
+  const guided = params.guided === "1" || params.guided === "true";
   const { data: pet } = useCurrentPet();
-  const enabled = useSmartEntryStatus();
+  const { data: allPets } = usePetProfile();
+  const info = useSmartEntryInfo();
+  const enabled = info.enabled;
   const online = useIsOnline();
+
+  // The pets this sentence can be about: the active pet first, then every other pet the owner may log for. Guided mode
+  // asks about the active pet only.
+  const pets = useMemo(() => {
+    if (!pet || !canDoOnPet(pet, "smartEntry")) return [];
+    if (guided) return [pet];
+    const others = (Array.isArray(allPets) ? allPets : []).filter((p) => p?.id !== pet.id && canDoOnPet(p, "smartEntry"));
+    return [pet, ...others].slice(0, MAX_PETS);
+  }, [pet, allPets, guided]);
+  const petNames = pets.map((p) => p.name).filter(Boolean);
+
+  const topics = useMemo(() => (guided && pet ? guidedTopicsFor(pet.species) : []), [guided, pet]);
+  const [step, setStep] = useState(0);
+  const topic = guided ? topics[step] : undefined;
+  const finishedGuide = guided && step >= topics.length;
 
   const [text, setText] = useState("");
   const [reading, setReading] = useState(false);
@@ -54,8 +81,15 @@ export default function QuickAddScreen() {
   const busy = useRef(false);
   const savedRef = useRef(new Set());
 
-  // Dictation writes into the same box; the words stay editable and nothing is sent until Review.
-  const voice = useVoiceInput({ onText: setText, maxLength: MAX_TEXT_LENGTH });
+  // Voice writes into the same box; the words stay editable and nothing is sent until Review.
+  const dictation = useVoiceInput({ onText: setText, maxLength: MAX_TEXT_LENGTH });
+  const recorded = useRecordedVoiceInput({
+    onText: setText,
+    maxLength: MAX_TEXT_LENGTH,
+    maxSeconds: info.maxSeconds,
+    keyterms: petNames,
+  });
+  const voice = info.voice ? recorded : dictation;
 
   // No leaving while items are being created: the header arrow is disabled and iOS swipe-back is off (Stack.Screen
   // below); this covers the Android back button / back gesture too.
@@ -75,16 +109,17 @@ export default function QuickAddScreen() {
     setProblem(null);
     const today = getLocalPostDateString();
     const locale = String(i18n?.language || "es").startsWith("en") ? "en" : "es";
-    const answer = await requestProposal({ petId: pet.id, text: text.trim(), locale, today, species: pet.species });
+    const petIds = pets.map((p) => p.id);
+    const answer = await requestProposal({ petIds, text: text.trim(), locale, today, species: pet.species, topic });
     busy.current = false;
     setReading(false);
     if (!answer.ok) {
       setProblem(answer.reason);
       return;
     }
-    const drafts = toDrafts(answer.items, today);
+    const drafts = toDrafts(answer.items, today, { petIds });
     if (drafts.length === 0) {
-      setProblem("nothing");
+      setProblem(guided ? "nothingGuided" : "nothing");
       return;
     }
     savedRef.current = new Set();
@@ -93,10 +128,26 @@ export default function QuickAddScreen() {
     setReview({ petId: pet.id, today, drafts, questions: answer.questions });
   };
 
+  // Guided: on to the next question with an empty box.
+  const nextQuestion = () => {
+    if (voice.active) voice.cancel();
+    setText("");
+    setReview(null);
+    setResult(null);
+    setProblem(null);
+    setStep((current) => current + 1);
+  };
+
   const updateDraft = (id, change) =>
     setReview((current) => ({ ...current, drafts: current.drafts.map((d) => (d.id === id ? change(d) : d)) }));
   const toggle = (id) => updateDraft(id, (d) => ({ ...d, selected: !d.selected }));
   const changeField = (id, key, value) => updateDraft(id, (d) => ({ ...d, fields: { ...d.fields, [key]: value } }));
+  // A suggested reminder follows the record it came from.
+  const changePet = (id, petId) =>
+    setReview((current) => ({
+      ...current,
+      drafts: current.drafts.map((d) => (d.id === id || d.linkedTo === id ? { ...d, petId } : d)),
+    }));
 
   const chosen = review ? itemsToSave(review.drafts, saved) : [];
 
@@ -118,6 +169,8 @@ export default function QuickAddScreen() {
         savedRef.current.add(id);
         setSaved(new Set(savedRef.current));
       },
+      // A period that failed part way: the retry starts at the day that failed, so no day is logged twice.
+      onResume: (id, day) => changeField(id, "date", day),
     });
     outcome.queryKeys.forEach((queryKey) => queryClient.invalidateQueries({ queryKey }));
     busy.current = false;
@@ -162,7 +215,11 @@ export default function QuickAddScreen() {
       </TouchableOpacity>
       <View style={{ flex: 1 }}>
         <Text style={[TYPE.headline, { color: COLORS.warmBrown, fontWeight: "800" }]}>{t("smartEntry.title")}</Text>
-        {!!pet?.name && <Text style={[TYPE.caption, { color: COLORS.mutedBrown }]}>{t("smartEntry.forPet", { name: pet.name })}</Text>}
+        {petNames.length > 1 ? (
+          <Text style={[TYPE.caption, { color: COLORS.mutedBrown }]}>{t("smartEntry.forPets", { names: petNames.join(", ") })}</Text>
+        ) : (
+          !!pet?.name && <Text style={[TYPE.caption, { color: COLORS.mutedBrown }]}>{t("smartEntry.forPet", { name: pet.name })}</Text>
+        )}
       </View>
     </View>
   );
@@ -176,10 +233,32 @@ export default function QuickAddScreen() {
       );
     }
 
+    if (finishedGuide) {
+      return (
+        <View testID="quick-add-guided-done" style={card}>
+          <Text style={[TYPE.headline, { color: COLORS.warmBrown, fontWeight: "800" }]}>{t("smartEntry.guided.doneTitle")}</Text>
+          <Text style={[TYPE.body, { color: COLORS.warmBrown }]}>{t("smartEntry.guided.doneBody", { name: pet?.name || "" })}</Text>
+          <Button testID="quick-add-guided-finish" title={t("smartEntry.done")} onPress={() => goBackOr(router, "/(tabs)/health")} />
+        </View>
+      );
+    }
+
+    const guidedHeader = guided && (
+      <View testID={`quick-add-guided-${topic}`} style={card}>
+        <Text style={[TYPE.caption, { color: COLORS.mutedBrown }]}>
+          {t("smartEntry.guided.progress", { current: step + 1, total: topics.length })}
+        </Text>
+        <Text accessibilityRole="header" style={[TYPE.headline, { color: COLORS.warmBrown, fontWeight: "800" }]}>
+          {t(`smartEntry.guided.topic.${topic}`, { name: pet?.name || "" })}
+        </Text>
+        <Text style={[TYPE.subhead, { color: COLORS.mutedBrown }]}>{t(`smartEntry.guided.hint.${topic}`)}</Text>
+      </View>
+    );
+
     if (!review) {
       return (
         <>
-          <Text style={[TYPE.body, { color: COLORS.warmBrown }]}>{t("smartEntry.intro")}</Text>
+          {guided ? guidedHeader : <Text style={[TYPE.body, { color: COLORS.warmBrown }]}>{t("smartEntry.intro")}</Text>}
           <TextInput
             testID="quick-add-text"
             value={text}
@@ -192,7 +271,7 @@ export default function QuickAddScreen() {
             editable={!reading}
             multiline
             maxLength={MAX_TEXT_LENGTH}
-            placeholder={`${t("smartEntry.example1")}\n${t("smartEntry.example2")}`}
+            placeholder={guided ? t("smartEntry.guided.placeholder") : `${t("smartEntry.example1")}\n${t("smartEntry.example2")}`}
             placeholderTextColor={COLORS.mutedBrown}
             accessibilityLabel={t("smartEntry.inputLabel")}
             style={[
@@ -201,7 +280,13 @@ export default function QuickAddScreen() {
               { minHeight: 140, textAlignVertical: "top", color: COLORS.warmBrown },
             ]}
           />
-          <VoiceControls voice={voice} text={text} disabled={reading} defaultLanguage={String(i18n?.language || "es").slice(0, 2)} />
+          <VoiceControls
+            voice={voice}
+            text={text}
+            disabled={reading}
+            defaultLanguage={String(i18n?.language || "es").slice(0, 2)}
+            provider={info.voiceProvider}
+          />
           {!online && (
             <Text testID="quick-add-offline" style={[TYPE.subhead, { color: COLORS.warmBrown }]}>
               {t("smartEntry.problem.offline")}
@@ -220,6 +305,9 @@ export default function QuickAddScreen() {
           ) : (
             <Button testID="quick-add-review" title={t("smartEntry.review")} onPress={handleReview} disabled={!canReview} />
           )}
+          {guided && !reading && (
+            <Button testID="quick-add-guided-skip" variant="ghost" title={t("smartEntry.guided.skip")} onPress={nextQuestion} />
+          )}
           <Text style={[TYPE.caption, { color: COLORS.mutedBrown, textAlign: "center" }]}>{t("smartEntry.disclaimer")}</Text>
         </>
       );
@@ -227,6 +315,7 @@ export default function QuickAddScreen() {
 
     return (
       <>
+        {guidedHeader}
         <Text style={[TYPE.body, { color: COLORS.warmBrown }]}>{t("smartEntry.reviewIntro")}</Text>
         {review.questions.length > 0 && (
           <View testID="quick-add-questions" style={card}>
@@ -248,6 +337,8 @@ export default function QuickAddScreen() {
             disabled={saving}
             onToggle={toggle}
             onChangeField={changeField}
+            pets={pets.length > 1 ? pets.map((p) => ({ id: p.id, name: p.name })) : []}
+            onChangePet={changePet}
           />
         ))}
         {!!result && (
@@ -260,7 +351,11 @@ export default function QuickAddScreen() {
           </View>
         )}
         {allDone ? (
-          <Button testID="quick-add-done" title={t("smartEntry.done")} onPress={() => goBackOr(router, "/(tabs)/health")} />
+          guided ? (
+            <Button testID="quick-add-guided-next" title={t("smartEntry.guided.next")} onPress={nextQuestion} />
+          ) : (
+            <Button testID="quick-add-done" title={t("smartEntry.done")} onPress={() => goBackOr(router, "/(tabs)/health")} />
+          )
         ) : (
           <Button
             testID="quick-add-save"
@@ -278,6 +373,9 @@ export default function QuickAddScreen() {
           onPress={startOver}
           disabled={saving}
         />
+        {guided && !allDone && (
+          <Button testID="quick-add-guided-skip" variant="ghost" title={t("smartEntry.guided.skip")} onPress={nextQuestion} disabled={saving} />
+        )}
         <Text style={[TYPE.caption, { color: COLORS.mutedBrown, textAlign: "center" }]}>{t("smartEntry.disclaimer")}</Text>
       </>
     );

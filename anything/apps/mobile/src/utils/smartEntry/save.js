@@ -7,7 +7,7 @@ import { defaultItemFor } from "@/components/Health/Reminders/MedicalCareRoutine
 import { routinesQueryKey } from "@/utils/routinesQuery";
 import { formatDisplayDate } from "@/utils/canonicalDateTime";
 import { parseDistance, parseWeight } from "@/utils/decimal";
-import { datedTodayInstead, firstRingDay, shiftDay } from "./review";
+import { datedTodayInstead, firstRingDay, periodDays, shiftDay } from "./review";
 
 const str = (value) => {
   const s = value === undefined || value === null ? "" : String(value).trim();
@@ -87,7 +87,15 @@ function medicalCareRoutine(petId, item) {
 function reminderItem(draft, today, parent, now) {
   const f = draft.fields;
   if (f.care_type === "medication") {
-    return { ...defaultItemFor("medication"), name: str(f.title), frequency: f.repeat, times: f.times, startDate: f.next_due || today };
+    // A course with an end ("for 7 days") stops ringing after its last day.
+    return {
+      ...defaultItemFor("medication"),
+      name: str(f.title),
+      frequency: f.repeat,
+      times: f.times,
+      startDate: f.next_due || today,
+      endDate: str(f.end_date) || "",
+    };
   }
   const monthly = ["monthly", "every_3_months", "every_6_months", "yearly"].includes(f.repeat);
   return {
@@ -106,11 +114,36 @@ function reminderItem(draft, today, parent, now) {
 
 const LOG_ROUTES = { food: "food-logs", walk: "walk-logs", poo: "poo-logs", pee: "pee-logs", vomit: "vomit-logs", wellness: "wellness-logs" };
 
+/** The body of one health log on one day: a dated log is sent with the instant it happened (time said, else noon). */
+function logBody(kind, f, notes, when) {
+  const at = when ? instant(when, f.time) : null;
+  switch (kind) {
+    case "food":
+      return { foodName: str(f.food_name), amount: str(f.amount), ...(at ? { loggedAt: at } : {}), notes };
+    case "walk":
+      return {
+        durationMinutes: int(f.duration_minutes),
+        distance: str(f.distance_km) === null ? null : parseDistance(f.distance_km).value,
+        distanceUnit: "km",
+        ...(at ? { startTime: at } : {}),
+        notes,
+      };
+    case "wellness":
+      return { checkType: "general", ...(at ? { loggedAt: at } : {}), notes };
+    case "vomit":
+      return { numberOfEpisodes: int(f.episodes), ...(at ? { loggedAt: at } : {}), notes };
+    default:
+      return { ...(at ? { loggedAt: at } : {}), notes };
+  }
+}
+
 /**
- * What saving one draft means: { routine } or { url, body }, plus the lists to refresh.
- *   ctx: { petId, today, t, drafts }
+ * What saving one draft means: { routine }, { url, body }, or { requests: [{ url, body, day }] } for a period (one log per
+ * day), plus the lists to refresh.
+ *   ctx: { petId, today, t, drafts } — petId is the fallback for a draft that carries no pet of its own.
  */
-export function buildSave(draft, { petId, today, t, drafts = [], now = new Date() }) {
+export function buildSave(draft, { petId: fallbackPetId, today, t, drafts = [], now = new Date() }) {
+  const petId = draft.petId ?? fallbackPetId;
   const f = draft.fields;
   const record = (url, body, queryKeys) => ({ url, body: { petId, ...body }, queryKeys });
   const vetKeys = (key) => [[key, petId], ["vet-record-summary", petId], ["vet-summary-readiness", petId]];
@@ -130,7 +163,15 @@ export function buildSave(draft, { petId, today, t, drafts = [], now = new Date(
     case "medication":
       return record(
         "/api/health/medications",
-        { name: str(f.name), dose: str(f.dose), frequency: str(f.frequency), prescribedBy: str(f.prescribed_by), startDate: str(f.start_date), notes },
+        {
+          name: str(f.name),
+          dose: str(f.dose),
+          frequency: str(f.frequency),
+          prescribedBy: str(f.prescribed_by),
+          startDate: str(f.start_date),
+          ...(str(f.end_date) ? { endDate: str(f.end_date) } : {}),
+          notes,
+        },
         vetKeys("pet-medications"),
       );
     case "preventive_treatment":
@@ -173,24 +214,14 @@ export function buildSave(draft, { petId, today, t, drafts = [], now = new Date(
     case "health_log": {
       const kind = f.log_kind;
       const url = `/api/health/${LOG_ROUTES[kind]}`;
+      const queryKeys = logKeys(["health", LOG_ROUTES[kind]], [LOG_ROUTES[kind], petId]);
+      // A period ("every morning this week"): the same log on each day, each dated on its own day.
+      if (str(f.end_date) && str(f.date)) {
+        const requests = periodDays(f).map((day) => ({ url, body: { petId, ...logBody(kind, f, notes, day) }, day }));
+        return { requests, queryKeys };
+      }
       const dated = !!f.date && (f.date !== today || !!f.time);
-      const body =
-        kind === "food"
-          ? { foodName: str(f.food_name), amount: str(f.amount), notes }
-          : kind === "walk"
-            ? {
-                durationMinutes: int(f.duration_minutes),
-                distance: str(f.distance_km) === null ? null : parseDistance(f.distance_km).value,
-                distanceUnit: "km",
-                ...(dated ? { startTime: instant(f.date, f.time) } : {}),
-                notes,
-              }
-            : kind === "wellness"
-              ? { checkType: "general", ...(dated ? { loggedAt: instant(f.date, f.time) } : {}), notes }
-              : kind === "vomit"
-                ? { numberOfEpisodes: int(f.episodes), notes }
-                : { notes };
-      return record(url, body, logKeys(["health", LOG_ROUTES[kind]], [LOG_ROUTES[kind], petId]));
+      return record(url, logBody(kind, f, notes, dated ? f.date : null), queryKeys);
     }
     case "allergy":
       return record(
@@ -219,6 +250,7 @@ export function buildSave(draft, { petId, today, t, drafts = [], now = new Date(
                 frequency: "daily",
                 times: f.times,
                 startDate: today,
+                endDate: str(f.end_date) || "",
                 notes: str(f.notes) || "",
               });
       return { routine, queryKeys: [routinesQueryKey(petId)] };
@@ -232,26 +264,42 @@ export function buildSave(draft, { petId, today, t, drafts = [], now = new Date(
   }
 }
 
+async function post(url, body) {
+  const res = await fetch(url, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  });
+  if (!res.ok) throw new Error(`save ${res.status}`);
+}
+
+/** Send one plan. A period sends its days in order; if one fails, the error says which day to resume from. */
 async function send(plan, addRoutine) {
   if (plan.routine) {
     await addRoutine(plan.routine);
     return;
   }
-  const res = await fetch(plan.url, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(plan.body),
-  });
-  if (!res.ok) throw new Error(`save ${res.status}`);
+  if (plan.requests) {
+    for (const request of plan.requests) {
+      try {
+        await post(request.url, request.body);
+      } catch (error) {
+        throw Object.assign(error, { resumeFrom: request.day });
+      }
+    }
+    return;
+  }
+  await post(plan.url, plan.body);
 }
 
 /**
  * Create the given drafts one by one. NEVER throws.
  *   • onSaved(id) fires as soon as an item exists, so it is never sent again;
- *   • a suggested reminder whose own record just failed is held back (reported as failed) so it is retried with it.
+ *   • a suggested reminder whose own record just failed is held back (reported as failed) so it is retried with it;
+ *   • onResume(id, day) fires when a period failed part way: the days before `day` exist, so the retry starts there.
  * @returns {Promise<{ saved: string[], failed: string[], queryKeys: any[][] }>}
  */
-export async function saveDrafts(toSave, { petId, today, t, drafts, addRoutine, onSaved }) {
+export async function saveDrafts(toSave, { petId, today, t, drafts, addRoutine, onSaved, onResume }) {
   const saved = [];
   const failed = [];
   const queryKeys = [];
@@ -266,8 +314,10 @@ export async function saveDrafts(toSave, { petId, today, t, drafts, addRoutine, 
       saved.push(draft.id);
       queryKeys.push(...plan.queryKeys);
       onSaved?.(draft.id);
-    } catch {
+    } catch (error) {
       failed.push(draft.id);
+      // Days already logged are never sent again: a retry starts from the day that failed.
+      if (error?.resumeFrom) onResume?.(draft.id, error.resumeFrom);
     }
   }
   return { saved, failed, queryKeys };

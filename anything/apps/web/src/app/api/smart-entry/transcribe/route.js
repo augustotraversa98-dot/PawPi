@@ -4,13 +4,18 @@ import { resolveUserId } from "@/app/api/utils/currentUser";
 import { enforceRateLimit } from "@/app/api/utils/rateLimit";
 import { canUseSmartEntry } from "@/app/api/utils/smartEntry/access";
 import { isSmartEntryEnabled, MAX_TEXT_LENGTH, smartEntryDisabledResponse } from "@/app/api/utils/smartEntry/config";
-import { DURATION_SLACK_SECONDS, inspectAudio, MAX_AUDIO_BYTES, MAX_AUDIO_SECONDS } from "@/app/api/utils/smartEntry/audio";
-import { elevenLabsConfig, transcribeWithElevenLabs } from "@/app/api/utils/smartEntry/elevenlabs";
+import { DURATION_SLACK_SECONDS, inspectAudio, MAX_AUDIO_BYTES, maxAudioSeconds } from "@/app/api/utils/smartEntry/audio";
+import { readKeyterms } from "@/app/api/utils/smartEntry/keyterms";
+import { sttConfig, transcribe } from "@/app/api/utils/smartEntry/stt";
 
-// POST /api/smart-entry/transcribe (multipart: audio, language?: "es"|"en") → { text } | { text: "", degraded: true }
+// POST /api/smart-entry/transcribe (multipart: audio, language?: "es"|"en", keyterms?: "Mango,Luna")
+//   → { text } | { text: "", degraded: true }
 //
-// A server proxy to ElevenLabs speech-to-text, so the key stays on the server. DORMANT: off unless SMART_ENTRY_ENABLED,
-// 503 unless ELEVENLABS_API_KEY, and no app build records audio for it yet (the app dictates with the phone's recognizer).
+// A server proxy to the speech-to-text provider (Deepgram or ElevenLabs, chosen in stt.js), so the key stays on the server.
+// DORMANT: off unless SMART_ENTRY_ENABLED, 503 unless a provider key is set. keyterms are the pets' names, a hint only.
+//
+// Cost guard, so the credits cannot run out: every take is capped (SMART_ENTRY_MAX_AUDIO_SECONDS, at most 60), and the
+// rate limiter counts takes per person per 10 minutes, per day and per month, plus one shared daily bucket for everyone.
 //
 // Order: the switch (404 { disabled: true } before any other work), sign-in, Pro seam, key, rate limit — all BEFORE the
 // upload is read — then the size cap, the format and length caps, and only then the provider.
@@ -30,11 +35,13 @@ const prepare = withRequestContext(async (request) => {
   if (!session?.user?.id) return Response.json({ error: "Unauthorized" }, { status: 401 });
   const userId = await resolveUserId(session.user.id);
   if (!(await canUseSmartEntry(userId))) return refuse(403, "not_available", "Quick add isn't available for this account");
-  const config = elevenLabsConfig();
+  const config = sttConfig();
   if (!config) return refuse(503, "not_configured", "Voice transcription isn't set up yet");
   const limited =
     (await enforceRateLimit("smart_entry_transcribe", request, { userId })) ||
-    (await enforceRateLimit("smart_entry_transcribe_daily", request, { userId }));
+    (await enforceRateLimit("smart_entry_transcribe_daily", request, { userId })) ||
+    (await enforceRateLimit("smart_entry_transcribe_monthly", request, { userId })) ||
+    (await enforceRateLimit("smart_entry_transcribe_all_daily", request, { subject: "smart-entry:all" }));
   if (limited) return limited;
   return { config };
 });
@@ -92,18 +99,20 @@ async function handle(request, started) {
     return done(refuse(400, "bad_language", "language must be en or es"), "bad_language");
   }
   if (file.size > MAX_AUDIO_BYTES) return done(refuse(413, "too_large", "That recording is too large"), "too_large");
+  const keyterms = readKeyterms(form.get("keyterms"));
 
   const audio = Buffer.from(await file.arrayBuffer());
   try {
     const info = inspectAudio(audio);
     if (!info) return done(refuse(415, "audio_type", "Send an M4A or WAV recording"), "bad_type", { bytes: audio.length });
-    const facts = { bytes: audio.length, seconds: Math.round(info.seconds) };
-    const limit = MAX_AUDIO_SECONDS + DURATION_SLACK_SECONDS;
-    const tooLong = () => refuse(413, "too_long", `Recordings can be up to ${MAX_AUDIO_SECONDS} seconds`);
+    const facts = { bytes: audio.length, seconds: Math.round(info.seconds), provider: prepared.config.provider };
+    const maxSeconds = maxAudioSeconds();
+    const limit = maxSeconds + DURATION_SLACK_SECONDS;
+    const tooLong = () => refuse(413, "too_long", `Recordings can be up to ${maxSeconds} seconds`);
     if (info.seconds > limit) return done(tooLong(), "too_long", facts);
 
     try {
-      const result = await transcribeWithElevenLabs({ ...prepared.config, audio, mime: info.mime, extension: info.extension, language });
+      const result = await transcribe(prepared.config, { audio, mime: info.mime, extension: info.extension, language, keyterms });
       // The header said it was short; the provider measured otherwise.
       if (result.seconds !== null && result.seconds > limit) return done(tooLong(), "too_long", facts);
       return done(Response.json({ text: result.text.slice(0, MAX_TEXT_LENGTH) }), "ok", facts);

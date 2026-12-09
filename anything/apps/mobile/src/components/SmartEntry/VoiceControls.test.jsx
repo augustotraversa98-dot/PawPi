@@ -66,3 +66,22 @@ test("Open settings swallows a rejected openSettings", async () => {
   expect(spy).toHaveBeenCalled();
   spy.mockRestore();
 });
+
+test("recorded voice: its own consent (naming the provider), a countdown, and the mic waits while the text comes back", async () => {
+  mockHas.mockResolvedValue(false);
+  mockGrant.mockResolvedValue();
+  const voice = makeVoice({ mode: "recorded" });
+  const s = render(<VoiceControls voice={voice} text="" provider="deepgram" />);
+  await act(async () => fireEvent.press(s.getByTestId("voice-mic")));
+  expect(mockHas).toHaveBeenCalledWith(1, "recorded");
+  expect(s.getByTestId("voice-consent")).toBeTruthy();
+  expect(s.queryAllByText(/Deepgram/).length).toBeGreaterThan(0);
+  await act(async () => fireEvent.press(s.getByTestId("voice-consent-allow")));
+  expect(mockGrant).toHaveBeenCalledWith(1, "recorded");
+  expect(voice.start).toHaveBeenCalledTimes(1);
+
+  s.rerender(<VoiceControls voice={makeVoice({ mode: "recorded", status: "listening", listening: true, active: true, secondsLeft: 12 })} text="" />);
+  expect(s.queryAllByText(/12/).length).toBeGreaterThan(0);
+  s.rerender(<VoiceControls voice={makeVoice({ mode: "recorded", status: "transcribing", active: true })} text="" />);
+  expect(s.getByTestId("voice-mic").props.accessibilityState?.disabled).toBe(true);
+});

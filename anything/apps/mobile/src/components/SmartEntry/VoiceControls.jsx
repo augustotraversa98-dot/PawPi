@@ -13,7 +13,7 @@ import VoiceConsentScreen from "./VoiceConsentScreen";
 
 const LANGUAGES = ["es", "en"];
 
-export default function VoiceControls({ voice, text, disabled, defaultLanguage }) {
+export default function VoiceControls({ voice, text, disabled, defaultLanguage, provider = null }) {
   const { t } = useTranslation();
   const userId = useAuthStore((s) => s.auth?.user?.id);
   const [language, setLanguage] = useState(defaultLanguage === "en" ? "en" : "es");
@@ -23,6 +23,7 @@ export default function VoiceControls({ voice, text, disabled, defaultLanguage }
 
   if (!voice.available) return null;
 
+  const mode = voice.mode === "recorded" ? "recorded" : "dictation";
   const record = () => voice.start({ base: text, language });
   const onMic = async () => {
     if (voice.active) {
@@ -33,7 +34,7 @@ export default function VoiceControls({ voice, text, disabled, defaultLanguage }
     checkingRef.current = true;
     voice.clearProblem();
     try {
-      if (await hasVoiceConsent(userId)) record();
+      if (await hasVoiceConsent(userId, mode)) record();
       else setAsking(true);
     } catch {
       // Storage unreadable: ask again rather than an unhandled rejection and a dead mic button.
@@ -45,7 +46,7 @@ export default function VoiceControls({ voice, text, disabled, defaultLanguage }
   const allow = async () => {
     setAsking(false);
     try {
-      await grantVoiceConsent(userId);
+      await grantVoiceConsent(userId, mode);
     } catch {
       // Not remembered this time; the person just agreed, so dictation still starts.
     }
@@ -60,7 +61,7 @@ export default function VoiceControls({ voice, text, disabled, defaultLanguage }
         <TouchableOpacity
           testID="voice-mic"
           onPress={onMic}
-          disabled={disabled || voice.status === "starting"}
+          disabled={disabled || voice.status === "starting" || voice.status === "transcribing"}
           accessibilityRole="button"
           accessibilityLabel={
             voice.active ? t("smartEntry.voice.stopLabel") : t("smartEntry.voice.startLabel", { language: languageName })
@@ -123,7 +124,11 @@ export default function VoiceControls({ voice, text, disabled, defaultLanguage }
 
       {voice.active && (
         <Text testID="voice-status" accessibilityLiveRegion="polite" style={[TYPE.subhead, { color: COLORS.warmBrown }]}>
-          {t(voice.listening ? "smartEntry.voice.listening" : "smartEntry.voice.starting")}
+          {voice.status === "transcribing"
+            ? t("smartEntry.voice.transcribing")
+            : voice.listening && typeof voice.secondsLeft === "number"
+              ? t("smartEntry.voice.recordingLeft", { count: voice.secondsLeft })
+              : t(voice.listening ? "smartEntry.voice.listening" : "smartEntry.voice.starting")}
         </Text>
       )}
 
@@ -152,7 +157,7 @@ export default function VoiceControls({ voice, text, disabled, defaultLanguage }
       )}
 
       <Modal visible={asking} animationType="slide" presentationStyle="pageSheet" onRequestClose={() => setAsking(false)}>
-        {asking && <VoiceConsentScreen onAllow={allow} onNotNow={() => setAsking(false)} />}
+        {asking && <VoiceConsentScreen mode={mode} provider={provider} onAllow={allow} onNotNow={() => setAsking(false)} />}
       </Modal>
     </View>
   );
