@@ -20,6 +20,18 @@ describe("resolvePetLogOwner", () => {
     expect(await resolvePetLogOwner(7, undefined)).toEqual({ error: "petId is required", status: 400 });
   });
 
+  it("non-numeric / out-of-range petId → 400 before any query (was a Postgres cast error → 500)", async () => {
+    for (const bad of ["abc", "1.5", "-3", "0", "99999999999", "5; select 1", "null"]) {
+      expect(await resolvePetLogOwner(7, bad)).toEqual({ error: "petId must be a positive integer", status: 400 });
+    }
+    expect(sql).not.toHaveBeenCalled();
+  });
+
+  it("numeric-string petId from a query string is accepted", async () => {
+    sql.mockResolvedValueOnce([{ owner_user_id: 7 }]);
+    expect(await resolvePetLogOwner(7, "55")).toEqual({ ownerUserId: 7, isOwner: true, role: "owner" });
+  });
+
   it("owner → anchors to the caller", async () => {
     sql.mockResolvedValueOnce([{ owner_user_id: 7 }]); // owner fast-path hit
     expect(await resolvePetLogOwner(7, 5)).toEqual({ ownerUserId: 7, isOwner: true, role: "owner" });
