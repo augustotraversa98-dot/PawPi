@@ -3,7 +3,7 @@
 //
 //   A. A pet owner browsing sees ANOTHER owner's live booking as busy time (vet_appointments RLS hides the row
 //      itself), plus the business's own calendar entries; cancelled bookings and deleted entries free the time.
-//   B. Draft providers return nothing; only (provider_id, starts_at, ends_at) is exposed.
+//   B. Draft providers return nothing; only (provider_id, starts_at, ends_at, staff_user_id, source) is exposed.
 //   C. verify_0183.sql reads PASS on every row.
 
 import { readFileSync } from 'node:fs';
@@ -101,9 +101,12 @@ describe('A. busy time across owners', () => {
 });
 
 describe('B. what is exposed', () => {
-  it('only provider_id + time range columns, and nothing for a draft provider', async () => {
+  it('only time ranges (+ staff id and source), never owner/pet/notes, and nothing for a draft provider', async () => {
     const windows = await asApp(ANA.profileId, busy);
-    for (const w of windows) expect(Object.keys(w).sort()).toEqual(['ends_at', 'provider_id', 'starts_at']);
+    for (const w of windows) {
+      expect(Object.keys(w).sort()).toEqual(['ends_at', 'provider_id', 'source', 'staff_user_id', 'starts_at']);
+    }
+    expect(windows.map((w) => w.source)).toEqual(['booking', 'calendar']);
     expect(windows.some((w) => w.provider_id === DRAFT)).toBe(false);
   });
 });

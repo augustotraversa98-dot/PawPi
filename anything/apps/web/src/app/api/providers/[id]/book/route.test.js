@@ -342,7 +342,11 @@ describe('POST /api/providers/[id]/book', () => {
       .mockResolvedValueOnce([{ '?column?': 1 }]) // capability held
       .mockResolvedValueOnce([{ id: 11 }]) // staff active
       .mockResolvedValueOnce([]) // no availability windows → enforcement skipped
-      .mockResolvedValueOnce([{ id: 77 }]); // double-book clash found
+      // double-book clash found: another owner's booking with the same staff, returned as TIME ONLY by
+      // app_providers_busy_windows (0183) — this caller could not read that row under RLS.
+      .mockResolvedValueOnce([
+        { provider_id: 100, start: '2026-07-01T09:00:00.000Z', end: '2026-07-01T10:00:00.000Z', staff_user_id: 11, source: 'booking' },
+      ]);
 
     const res = await POST(
       bookReq({
@@ -387,7 +391,6 @@ describe('POST /api/providers/[id]/book', () => {
     auth.mockResolvedValue(SESSION);
     enforcedBase()
       .mockResolvedValueOnce([]) // taken bookings
-      .mockResolvedValueOnce([]) // imported busy
       .mockResolvedValueOnce([{ id: 1 }]); // insert
     const res = await POST(
       bookReq({ petId: 5, appointment_date: '2026-07-01', appointment_time: '09:00' }),
@@ -399,8 +402,7 @@ describe('POST /api/providers/[id]/book', () => {
   it('slot-based provider: a misaligned sub-slot time (09:03) is rejected 422', async () => {
     auth.mockResolvedValue(SESSION);
     enforcedBase()
-      .mockResolvedValueOnce([]) // taken
-      .mockResolvedValueOnce([]); // busy
+      .mockResolvedValueOnce([]); // taken
     const res = await POST(
       bookReq({ petId: 5, appointment_date: '2026-07-01', appointment_time: '09:03' }),
       PARAMS,
@@ -412,7 +414,6 @@ describe('POST /api/providers/[id]/book', () => {
   it('slot-based provider: the classic 15:03 (outside hours + misaligned) is rejected 422', async () => {
     auth.mockResolvedValue(SESSION);
     enforcedBase()
-      .mockResolvedValueOnce([])
       .mockResolvedValueOnce([]);
     const res = await POST(
       bookReq({ petId: 5, appointment_date: '2026-07-01', appointment_time: '15:03' }),
@@ -424,7 +425,6 @@ describe('POST /api/providers/[id]/book', () => {
   it('slot-based provider: a time outside working hours (12:00) is rejected 422', async () => {
     auth.mockResolvedValue(SESSION);
     enforcedBase()
-      .mockResolvedValueOnce([])
       .mockResolvedValueOnce([]);
     const res = await POST(
       bookReq({ petId: 5, appointment_date: '2026-07-01', appointment_time: '12:00' }),
@@ -438,8 +438,7 @@ describe('POST /api/providers/[id]/book', () => {
     enforcedBase()
       .mockResolvedValueOnce([
         { start: '2026-07-01T09:00:00.000Z', end: '2026-07-01T09:30:00.000Z' },
-      ]) // the 09:00 slot is already booked
-      .mockResolvedValueOnce([]); // busy
+      ]); // the 09:00 slot is already booked
     const res = await POST(
       bookReq({ petId: 5, appointment_date: '2026-07-01', appointment_time: '09:00' }),
       PARAMS,
@@ -452,7 +451,6 @@ describe('POST /api/providers/[id]/book', () => {
     auth.mockResolvedValue(SESSION);
     enforcedBase()
       .mockResolvedValueOnce([]) // taken
-      .mockResolvedValueOnce([]) // imported busy (enforcement)
       .mockResolvedValueOnce([]) // imported busy (existing start_at check)
       .mockResolvedValueOnce([{ id: 1 }]); // insert
     const res = await POST(
@@ -498,7 +496,6 @@ describe('POST /api/providers/[id]/book', () => {
       .mockResolvedValueOnce([{ id: 7, name: 'Long Consult', active: true, duration_min: 60 }]) // service
       .mockResolvedValueOnce([WINDOW]) // provider_availability: 30-min window
       .mockResolvedValueOnce([]) // taken
-      .mockResolvedValueOnce([]) // imported busy (enforcement)
       .mockResolvedValueOnce([{ id: 1 }]); // insert
     const res = await POST(
       bookReq({
@@ -523,8 +520,7 @@ describe('POST /api/providers/[id]/book', () => {
       .mockResolvedValueOnce([SLOT_PROVIDER])
       .mockResolvedValueOnce([{ id: 7, name: 'Long Consult', active: true, duration_min: 60 }]) // service
       .mockResolvedValueOnce([WINDOW]) // 30-min window
-      .mockResolvedValueOnce([]) // taken
-      .mockResolvedValueOnce([]); // imported busy (enforcement)
+      .mockResolvedValueOnce([]); // taken
     const res = await POST(
       bookReq({
         petId: 5,

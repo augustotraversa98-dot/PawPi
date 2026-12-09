@@ -4,6 +4,7 @@ import { withRequestContext, withSavepoint } from "@/app/api/utils/requestContex
 import { num } from "@/app/api/utils/placesQuery";
 import { PROVIDER_CATEGORIES } from "@/app/api/utils/discoveryCategories";
 import { DEFAULT_TIME_ZONE } from "@/app/api/utils/availability";
+import { loadProviderBusy } from "@/app/api/utils/providerBusy";
 import {
   addDays,
   openSlotsForProvider,
@@ -30,11 +31,8 @@ import {
 // Only providers with at least one open slot are returned. Empty → empty list (no fake data).
 //
 // HOW. Open slots = the provider_availability weekly windows (the same generator the booking screen
-// uses) MINUS every taken/busy range: imported calendars, the business's own calendar entries and
-// live PawPi bookings. Live bookings of OTHER owners are hidden from the caller by vet_appointments
-// RLS, so the busy ranges come from the DEFINER app_providers_busy_windows (0183), which returns
-// time ranges only. Before 0183 is applied the route falls back to the per-provider
-// app_provider_busy_windows + the bookings the caller can see (the slot picker's current behaviour).
+// uses) MINUS every taken range from utils/providerBusy (imported calendars, the business's own
+// calendar entries and EVERY owner's live PawPi booking, as time only — see that file).
 //
 // Public business info only: no owner, pet or consent data is read or returned.
 
@@ -59,39 +57,6 @@ function resolveCapabilities(raw) {
     if (c) caps.add(c);
   }
   return [...caps];
-}
-
-async function loadBusy(ids, from, to) {
-  try {
-    return await withSavepoint(
-      () => sql`
-        SELECT provider_id, starts_at AS start, ends_at AS end
-        FROM app_providers_busy_windows(${ids}::int[], ${from}, ${to})
-      `,
-    );
-  } catch (e) {
-    if (e?.code !== UNDEFINED_FUNCTION) throw e;
-  }
-  // Pre-0183 fallback: imported calendars + the business's own entries (DEFINER, per provider) and
-  // the PawPi bookings the caller's RLS lets it see.
-  const [calendar, bookings] = await Promise.all([
-    sql`
-      SELECT pid AS provider_id, w.starts_at AS start, w.ends_at AS end
-      FROM unnest(${ids}::int[]) AS pid
-      CROSS JOIN LATERAL app_provider_busy_windows(pid, ${from}, ${to}) w
-    `,
-    sql`
-      SELECT provider_id, start_at AS start, COALESCE(end_at, start_at + interval '1 minute') AS end
-      FROM vet_appointments
-      WHERE provider_id = ANY(${ids}::int[])
-        AND deleted_at IS NULL
-        AND booking_status = ANY (ARRAY['requested','confirmed'])
-        AND start_at IS NOT NULL
-        AND start_at < ${to}
-        AND COALESCE(end_at, start_at + interval '1 minute') > ${from}
-    `,
-  ]);
-  return [...calendar, ...bookings];
 }
 
 /**
@@ -250,7 +215,7 @@ async function GET(request) {
           AND weekday = ANY(${weekdays}::int[])
           AND (${caps}::text[] IS NULL OR capability IS NULL OR capability = ANY(${caps}::text[]))
       `,
-      loadBusy(ids, busyFrom, busyTo),
+      loadProviderBusy(ids, busyFrom, busyTo),
     ]);
 
     const windowsBy = new Map();
@@ -261,10 +226,7 @@ async function GET(request) {
     const busyBy = new Map();
     for (const b of busyRows) {
       if (!busyBy.has(b.provider_id)) busyBy.set(b.provider_id, []);
-      busyBy.get(b.provider_id).push({
-        start: new Date(b.start).toISOString(),
-        end: new Date(b.end).toISOString(),
-      });
+      busyBy.get(b.provider_id).push({ start: b.start, end: b.end });
     }
 
     const now = new Date();
