@@ -75,6 +75,7 @@ import {
   buildDoneToday,
   doseAsReminder,
   buildFollowUpPayload,
+  withLiveNotes,
 } from "@/utils/doneToday";
 import { markReminderOutcome, REMINDER_OUTCOMES } from "@/utils/reminderBell";
 import useSocialPetStore from "@/store/socialPetStore";
@@ -554,6 +555,40 @@ export default function HealthToday() {
     queryClient.invalidateQueries({ queryKey: ["health", "timeline"] });
     setFollowUpDose(null);
     showNotice(t("health.todayView.noteSaved", { title: dose.title }));
+  };
+
+  // Edit / delete a note already saved on a dose (TestFlight build 43: "I cannot edit that note or delete it").
+  const refreshDoseNotes = () => {
+    invalidateResolution(["medical-care-logs"]);
+    queryClient.invalidateQueries({ queryKey: ["health", "timeline"] });
+  };
+  const handleEditNote = async (note, { notes, reaction }) => {
+    try {
+      const res = await fetch(`/api/health/medical-care-logs?id=${encodeURIComponent(note.id)}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ notes, reaction }),
+      });
+      if (!res.ok) throw new Error(`Edit failed: ${res.status}`);
+    } catch (err) {
+      console.error("[HealthToday] note edit failed", err);
+      Alert.alert(t("common.error"), t("common.couldNotSave"));
+      throw err; // the sheet stays in edit mode to retry
+    }
+    refreshDoseNotes();
+    showNotice(t("routinesUi.medicalCareIssue.noteUpdated"));
+  };
+  const handleDeleteNote = async (note) => {
+    try {
+      const res = await fetch(`/api/health/medical-care-logs?id=${encodeURIComponent(note.id)}`, { method: "DELETE" });
+      if (!res.ok) throw new Error(`Delete failed: ${res.status}`);
+    } catch (err) {
+      console.error("[HealthToday] note delete failed", err);
+      Alert.alert(t("common.error"), t("common.couldNotSave"));
+      throw err;
+    }
+    refreshDoseNotes();
+    showNotice(t("routinesUi.medicalCareIssue.noteDeleted"));
   };
 
   const handleSnooze = (reminder) => {
@@ -1350,8 +1385,10 @@ export default function HealthToday() {
         {/* "Add a note" on a dose already logged (Done today, or a med row in the bell) */}
         <MedicalCareIssueModal
           visible={!!followUpDose}
-          reminder={followUpDose}
+          reminder={withLiveNotes(doneToday, followUpDose)}
           followUp
+          onEditNote={handleEditNote}
+          onDeleteNote={handleDeleteNote}
           onClose={() => setFollowUpDose(null)}
           onSubmit={handleFollowUpSubmit}
         />
