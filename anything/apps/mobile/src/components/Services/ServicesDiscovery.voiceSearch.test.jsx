@@ -165,12 +165,14 @@ test("a walker asked for on Stores & Vets opens the full Services search with wh
   });
 });
 
-test("a product ask shows shops until the products search ships", async () => {
+test("a product ask opens the products-in-stock search with what was said", async () => {
   const utils = renderDiscovery();
   await utils.findByTestId("discover-card-2");
   await say(utils, "shop that sells collars");
-  await waitFor(() => expect(utils.queryByTestId("discover-card-2")).toBeNull());
-  expect(utils.getByTestId("discover-card-3")).toBeTruthy();
+  expect(mockPush).toHaveBeenCalledWith({
+    pathname: "/shop-search",
+    params: { q: "shop that sells collars" },
+  });
 });
 
 test("voice is off while anonymous insights sharing is off: the mic opens Settings", async () => {

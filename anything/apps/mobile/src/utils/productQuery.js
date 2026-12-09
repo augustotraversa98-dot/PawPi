@@ -45,7 +45,8 @@ const BRANDS = [
 ];
 
 const STOCK_WORDS = [
-  "in stock", "available now", "available", "who sells", "who has", "where can i buy", "where to buy", "buy", "en stock",
+  "in stock", "available now", "available", "who sells", "who has", "that sells", "that sell", "sells", "sell",
+  "selling", "with availability", "availability", "que vende", "que venden", "vende", "venden", "con stock", "where can i buy", "where to buy", "buy", "en stock",
   "disponible", "disponibles", "hay stock", "donde hay", "donde compro", "donde comprar", "quien vende", "comprar",
 ];
 
