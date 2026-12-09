@@ -432,7 +432,7 @@ async function seedHealth(sql, demoProfileId, mangoPetId, providerId) {
     await insertRoutine({
       routine_type: "photo_check", title: "Paws photo check", frequency: "daily",
       times: ["10:00"],
-      photo_check_details: { photoCheckSchedule: S.PHOTO_CHECK_SCHEDULE, bodyArea: "Paws" },
+      photo_check_details: { photoCheckSchedule: S.PHOTO_CHECK_SCHEDULE, bodyArea: "paws" },
     });
     await insertRoutine({
       routine_type: "medical_care", title: "Preventive care", frequency: "monthly",
