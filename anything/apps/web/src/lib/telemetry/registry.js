@@ -116,6 +116,7 @@ export const SCREENS = [
   '/service/vet',
   '/service/walking',
   '/services',
+  '/shop-search',
   '/sitter-visits',
   '/training',
   '/transport-track',

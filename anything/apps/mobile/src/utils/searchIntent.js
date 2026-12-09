@@ -16,16 +16,16 @@
 // the seam for later readers (agents, public search): they get the same structured intent.
 
 import { normalizeText, parseAvailabilityQuery } from "./availabilityQuery";
+import { parseProductQuery } from "./productQuery";
 
 // PRODUCT_PARSER — the "products in stock" search owns the real parser (utils/productQuery.js,
-// parseProductQuery(text) → null | { kind, species, brand, terms, nearMe }). Until it ships in this
-// build, this small built-in reader returns the same shape. Swap it for the real one here, in one line.
-const parseProductQuery = builtinProductQuery;
+// parseProductQuery(text) → null | { kind, species, brand, terms, nearMe }), imported above. The small
+// built-in reader below stays as a fallback for phrasings that parser does not cover.
 
 /** Where a product ask is shown (the products-in-stock screen reads `q` itself). */
 export const PRODUCT_SEARCH_PATH = "/shop-search";
-// false until that screen ships in this build: product asks then show nearby shops instead.
-export const PRODUCT_SEARCH_READY = false;
+// The products-in-stock screen ships in this build: product asks open it.
+export const PRODUCT_SEARCH_READY = true;
 
 const PRODUCT_KINDS = [
   ["food", ["food", "kibble", "pienso", "alimento", "alimentos", "comida", "balanceado", "croquetas"]],
@@ -164,7 +164,7 @@ export function parseSearchIntent(text, now = new Date()) {
   // A bookable business TYPE without a day is a business ask, even if it says "dog": "dog walker near me".
   const [category, afterCat] = takeFrom(t, BUSINESS_WORDS);
 
-  const product = category && category !== "shop" ? null : parseProductQuery(raw);
+  const product = category && category !== "shop" ? null : parseProductQuery(raw) ?? builtinProductQuery(raw);
   if (product) return { kind: "product", query: raw, product };
 
   t = afterCat;

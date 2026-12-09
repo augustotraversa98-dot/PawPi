@@ -3242,6 +3242,45 @@
     "couldNotSend": "Couldn't send"
   },
   "shop": {
+    "search": {
+      "title": "Find products",
+      "subtitle": "In stock at shops on PawPi",
+      "placeholder": "e.g. dog food near me",
+      "search": "Search",
+      "openSearch": "Search products in stock near you",
+      "nearMe": "Near me",
+      "removeFilter": "Remove filter {{label}}",
+      "kind": {
+        "food": "Food",
+        "treats": "Treats",
+        "toys": "Toys",
+        "health": "Health",
+        "hygiene": "Hygiene",
+        "litter": "Litter",
+        "accessories": "Accessories",
+        "beds": "Beds",
+        "clothing": "Clothing"
+      },
+      "species": {
+        "dog": "For dogs",
+        "cat": "For cats",
+        "bird": "For birds",
+        "horse": "For horses",
+        "reptile": "For reptiles",
+        "small_mammal": "For small pets",
+        "fish": "For fish",
+        "other": "For other pets"
+      },
+      "inStock": "In stock: {{count}}",
+      "updated": "updated {{date}}",
+      "rx": "Needs a prescription",
+      "away": "{{km}} km away",
+      "emptyTitle": "Nothing in stock matches yet",
+      "emptyBody": "Shops on PawPi add their products and stock here. Try fewer words, or search without the brand.",
+      "error": "Couldn't search right now. Pull down to try again.",
+      "needWhat": "Tell us what you're looking for, like \"cat litter\" or \"Royal Canin\".",
+      "locationOff": "Turn on location to see the nearest shops first."
+    },
     "cancelFailed": "Couldn't cancel the auto-reorder",
     "plan": {
       "weekly": "Weekly",

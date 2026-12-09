@@ -291,6 +291,7 @@ export const API_ROUTE_TEMPLATES = [
   '/api/services/discover',
   '/api/session',
   '/api/shop/orders',
+  '/api/shop/products/search',
   '/api/shop/subscriptions',
   '/api/shop/subscriptions/:id',
   '/api/smart-entry/parse',

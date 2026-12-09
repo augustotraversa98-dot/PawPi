@@ -22,7 +22,8 @@ describe("parseSearchIntent — what an owner typed or said", () => {
     expect(parseSearchIntent("shops that sell collars near me", WED)).toEqual({
       kind: "product",
       query: "shops that sell collars near me",
-      product: { kind: "accessories", species: null, brand: null, terms: "collars", nearMe: true },
+      // the kind already matches collars ("collar" in name or category), so no extra word is required
+      product: { kind: "accessories", species: null, brand: null, terms: "", nearMe: true },
     });
     expect(parseSearchIntent("food for dogs with availability now", WED).product).toMatchObject({
       kind: "food",
@@ -33,7 +34,7 @@ describe("parseSearchIntent — what an owner typed or said", () => {
       species: "cat",
       nearMe: true,
     });
-    expect(parseSearchIntent("where can I buy Royal Canin", WED).product.terms).toBe("royal canin");
+    expect(parseSearchIntent("where can I buy Royal Canin", WED).product.brand).toBe("royal canin");
     expect(kind("correa para perro")).toBe("product");
   });
 
