@@ -11,7 +11,7 @@ import { DEFAULT_VISITOR_LANG, htmlLang, isVisitorLangPath, langParam } from "@/
 // renders it from root.tsx, and it is the only owner of these tags (no page calls useDocumentHead for them).
 
 // The public marketing/legal pages, plus every use-case landing page (lib/landings/pages.js).
-const PUBLIC_PATHS = ["/", "/privacy", "/terms", "/eula", "/support"];
+const PUBLIC_PATHS = ["/", "/privacy", "/terms", "/eula", "/support", "/child-safety"];
 
 export function isPublicPath(pathname) {
   const path = String(pathname || "").replace(/(.)\/+$/, "$1");

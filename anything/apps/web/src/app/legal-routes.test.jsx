@@ -10,6 +10,7 @@ import PrivacyPage from "./privacy/page";
 import TermsPage from "./terms/page";
 import EulaPage from "./eula/page";
 import SupportPage from "./support/page";
+import ChildSafetyPage from "./child-safety/page";
 
 const PAGES = [
   {
@@ -39,6 +40,14 @@ const PAGES = [
     enTitle: "PawPi Support",
     esBody: /Cómo contactarnos/i,
     enBody: /Contact us/i,
+  },
+  {
+    name: "child-safety",
+    Page: ChildSafetyPage,
+    esTitle: "Estándares de seguridad infantil",
+    enTitle: "Child Safety Standards",
+    esBody: /^1\. Tolerancia cero con el abuso y la explotación sexual infantil$/,
+    enBody: /^1\. Zero tolerance for child sexual abuse and exploitation$/,
   },
 ];
 
