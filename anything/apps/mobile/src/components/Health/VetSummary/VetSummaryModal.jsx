@@ -27,7 +27,8 @@ import {
   buildRecap,
   getDisclaimer,
 } from "@/utils/healthInsights";
-import { summaryToText } from "@/utils/vetSummaryText";
+import { summaryToText, ownerNoteTypeLabel } from "@/utils/vetSummaryText";
+import { toDateStr } from "@/utils/wellnessLog";
 import { allergySeverityLabel, conditionStatusLabel } from "@/utils/vetRecordLabels";
 import KeyboardSafeSheet from "@/components/KeyboardSafeSheet";
 
@@ -261,6 +262,20 @@ export default function VetSummaryModal({ visible, onClose }) {
                   ))}
                 </View>
               ))}
+            </>
+          )}
+
+          {/* The owner's notes on meals, walks and other logs (Hoy "Agregar nota", Registrar > Historial) */}
+          {(summary.ownerNotes || []).length > 0 && (
+            <>
+              <Text style={styles.sectionLabel}>{t("health.vetSummary.ownerNotes")}</Text>
+              <View style={styles.recapCard} testID="vetsummary-owner-notes">
+                {summary.ownerNotes.map((n, i) => (
+                  <Text key={`${n.type}-${n.at}-${i}`} style={{ fontSize: 14, color: C.warmBrown, marginBottom: 4 }}>
+                    • {t("health.vetSummary.ownerNote", { type: ownerNoteTypeLabel(n.type), date: toDateStr(n.at), text: n.text })}
+                  </Text>
+                ))}
+              </View>
             </>
           )}
 

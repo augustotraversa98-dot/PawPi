@@ -67,3 +67,15 @@ it("lists routine meds with skips, issues and dose notes, and meds with no doses
   expect(text).toContain("   - Note, 2026-06-12: Vomitó");
   expect(text).toContain("• Pipeta antipulgas: no doses logged in this period");
 });
+
+// The owner's notes on meals, walks and other logs reach the text the owner shares with the vet (Tats, Dec 2026).
+it("lists the owner's notes with the kind of log and its day", () => {
+  const at = new Date(2026, 5, 11, 10, 0).toISOString();
+  const text = summaryToText({ ...summary, ownerNotes: [{ type: "walk", at, text: "Tiró mucho" }] });
+  expect(text).toContain("Owner's notes:");
+  expect(text).toContain("• Walk, 2026-06-11: Tiró mucho");
+});
+
+it("no owner notes: no section", () => {
+  expect(summaryToText(summary)).not.toContain("Owner's notes:");
+});

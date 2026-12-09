@@ -932,7 +932,43 @@
       "editA11y": "Editar la nota \"{{note}}\"",
       "deleteA11y": "Eliminar la nota \"{{note}}\"",
       "historyTitle": "Notas anteriores",
-      "historyEmpty": "Todavía no hay notas anteriores."
+      "historyEmpty": "Todavía no hay notas anteriores.",
+      "viewTitle": "Nota",
+      "noNote": "Este registro no tiene nota.",
+      "deleteEntry": "Eliminar este registro",
+      "deleteEntryTitle": "¿Eliminar este registro?",
+      "deleteEntryBody": "{{title}} se va a quitar del historial y del resumen para el vet. No se puede deshacer.",
+      "deleteEntryConfirm": "Eliminar"
+    },
+    "logHistory": {
+      "title": "Historial",
+      "subtitle": "Todo lo registrado de {{pet}} en los últimos {{days}} días",
+      "openButton": "Historial",
+      "openHint": "Encontrá lo que registraste, agregá una nota o corregí un error",
+      "empty": "No hay registros en los últimos {{days}} días.",
+      "emptyFilter": "No hay registros de este tipo en los últimos {{days}} días.",
+      "loadError": "No se pudo cargar el historial.",
+      "view": "Ver",
+      "openA11y": "Abrir {{title}}",
+      "openWithNoteA11y": "Abrir {{title}}, tiene una nota",
+      "filters": {
+        "all": "Todo",
+        "food": "Comidas",
+        "walk": "Paseos",
+        "bathroom": "Baño",
+        "other": "Otros"
+      },
+      "types": {
+        "food": "Comida",
+        "water": "Agua",
+        "walk": "Paseo",
+        "poo": "Caca",
+        "pee": "Pis",
+        "vomit": "Vómito",
+        "weight": "Peso",
+        "mobility": "Movilidad",
+        "general_check": "Chequeo rápido"
+      }
     },
     "remindersTabs": {
       "upcoming": "Próximos",
@@ -1101,6 +1137,8 @@
       "medIssues": "{{count}} con novedades",
       "medNoDoses": "Sin dosis registradas en este período",
       "medNote": "Nota del {{date}}: {{text}}",
+      "ownerNotes": "NOTAS DEL DUEÑO",
+      "ownerNote": "{{type}} del {{date}}: {{text}}",
       "title": "Resumen para el vet",
       "range7d": "7 días",
       "range30d": "30 días",
@@ -7030,6 +7068,8 @@
       "dosesIssues": "{{count}} con novedades",
       "noDoses": "sin dosis registradas en este período",
       "doseNote": "Nota del {{date}}: {{text}}",
+      "ownerNotesHeader": "Notas del dueño:",
+      "ownerNote": "{{type}} del {{date}}: {{text}}",
       "defaultName": "Mascota",
       "title": "Resumen para el veterinario de PawPi — {{name}}",
       "period": "Período: {{range}}",

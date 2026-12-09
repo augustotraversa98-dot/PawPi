@@ -42,6 +42,32 @@ const asObject = (v) => {
   return {};
 };
 
+// The old Today quick meal log stored this English UI text as the note; it is not something the owner wrote.
+const AUTO_NOTES = new Set(["Logged as usual"]);
+export const OWNER_NOTES_LIMIT = 30;
+
+/** Pure: the owner's notes on the window's logs, newest first: [{ type, at, text }] (at most OWNER_NOTES_LIMIT). */
+export function buildOwnerNotes({ food = [], walks = [], poo = [], pee = [], vomit = [], weight = [], generalChecks = [] }) {
+  const out = [];
+  const add = (type, rows, timeKey = "logged_at") => {
+    for (const r of rows || []) {
+      const text = typeof r?.notes === "string" ? r.notes.trim() : "";
+      if (!text || AUTO_NOTES.has(text)) continue;
+      const at = r[timeKey];
+      out.push({ type, at: at instanceof Date ? at.toISOString() : at, text });
+    }
+  };
+  add("food", food);
+  add("walk", walks, "start_time");
+  add("poo", poo);
+  add("pee", pee);
+  add("vomit", vomit);
+  add("weight", weight);
+  add("general_check", generalChecks);
+  out.sort((a, b) => new Date(b.at) - new Date(a.at));
+  return out.slice(0, OWNER_NOTES_LIMIT);
+}
+
 async function GET(request) {
   try {
     const session = await auth();
@@ -79,15 +105,15 @@ async function GET(request) {
       sql`SELECT logged_at, amount, appetite, water_intake, notes FROM health_food_logs
           WHERE pet_id = ${petId} AND owner_user_id = ${userId} AND logged_at BETWEEN ${f} AND ${t}
           ORDER BY logged_at DESC`,
-      sql`SELECT logged_at, amount, shape, color, blood, mucus, straining FROM health_poo_logs
+      sql`SELECT logged_at, amount, shape, color, blood, mucus, straining, notes FROM health_poo_logs
           WHERE pet_id = ${petId} AND owner_user_id = ${userId} AND logged_at BETWEEN ${f} AND ${t}`,
-      sql`SELECT logged_at, frequency, color, difficulty_peeing, pain_or_crying, blood_visible, increased_thirst
+      sql`SELECT logged_at, frequency, color, difficulty_peeing, pain_or_crying, blood_visible, increased_thirst, notes
           FROM health_pee_logs
           WHERE pet_id = ${petId} AND owner_user_id = ${userId} AND logged_at BETWEEN ${f} AND ${t}`,
-      sql`SELECT logged_at, number_of_episodes, appearance, relation_to_food FROM health_vomit_logs
+      sql`SELECT logged_at, number_of_episodes, appearance, relation_to_food, notes FROM health_vomit_logs
           WHERE pet_id = ${petId} AND owner_user_id = ${userId} AND logged_at BETWEEN ${f} AND ${t}
           ORDER BY logged_at DESC`,
-      sql`SELECT logged_at, weight, weight_unit FROM health_weight_logs
+      sql`SELECT logged_at, weight, weight_unit, notes FROM health_weight_logs
           WHERE pet_id = ${petId} AND owner_user_id = ${userId} AND logged_at BETWEEN ${f} AND ${t}
           ORDER BY logged_at ASC`,
       sql`SELECT name, dose, status, given_at, notes, reaction_or_issue, routine_id, medical_care_item_id, care_type
@@ -96,7 +122,7 @@ async function GET(request) {
       sql`SELECT created_at, body_area, image_url FROM health_photo_checks
           WHERE pet_id = ${petId} AND owner_user_id = ${userId} AND created_at BETWEEN ${f} AND ${t}
           ORDER BY created_at DESC`,
-      sql`SELECT start_time, duration_minutes, distance FROM health_walk_logs
+      sql`SELECT start_time, duration_minutes, distance, notes FROM health_walk_logs
           WHERE pet_id = ${petId} AND owner_user_id = ${userId} AND start_time BETWEEN ${f} AND ${t}
           ORDER BY start_time DESC`,
       sql`SELECT logged_at, check_type FROM health_wellness_logs
@@ -226,6 +252,8 @@ async function GET(request) {
       allergies,
       conditions,
       vaccinations,
+      // What the owner wrote on meals, walks, stools… (Hoy "Agregar nota", Registrar > Historial): newest first.
+      ownerNotes: buildOwnerNotes({ food, walks, poo, pee, vomit, weight, generalChecks }),
       vetNotes: notes,
       disclaimer:
         "PawPi helps you track changes and prepare better conversations with your veterinarian. It does not diagnose or replace professional veterinary care.",

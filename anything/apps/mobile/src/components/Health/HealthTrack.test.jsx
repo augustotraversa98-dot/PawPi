@@ -62,6 +62,7 @@ jest.mock("./WalkActivity/WalkActivityModal", () => mockModal("walk"));
 jest.mock("./GeneralCheck/GeneralCheckModal", () => mockModal("general"));
 jest.mock("./Medication/MedicationModal", () => mockModal("medication"));
 jest.mock("./Weight/WeightModal", () => mockModal("weight"));
+jest.mock("./LogHistory/LogHistoryModal", () => mockModal("history"));
 
 import HealthTrack, {
   TRACKERS,
@@ -209,4 +210,13 @@ test("no coming-soon tracker exists or carries an action (Care Ring integrity)",
 test("rendering the Track screen triggers no network write", () => {
   render(<HealthTrack />);
   expect(fetchSpy).not.toHaveBeenCalled();
+});
+
+// Tats, Dec 2026: what was logged must be easy to find again, with notes. "History" sits at the top of Registrar.
+test("History opens the dog's log history", () => {
+  const { getByTestId } = render(<HealthTrack />);
+  expect(modalVisibility.history).toBe(false);
+  fireEvent.press(getByTestId("track-history-open"));
+  expect(modalVisibility.history).toBe(true);
+  expect(modalProps.history.petId).toBe(1);
 });

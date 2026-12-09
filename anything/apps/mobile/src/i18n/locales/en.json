@@ -932,7 +932,43 @@
       "editA11y": "Edit the note \"{{note}}\"",
       "deleteA11y": "Delete the note \"{{note}}\"",
       "historyTitle": "Earlier notes",
-      "historyEmpty": "No earlier notes yet."
+      "historyEmpty": "No earlier notes yet.",
+      "viewTitle": "Note",
+      "noNote": "No note on this entry.",
+      "deleteEntry": "Delete this entry",
+      "deleteEntryTitle": "Delete this entry?",
+      "deleteEntryBody": "{{title}} will be removed from the history and from the vet summary. This can't be undone.",
+      "deleteEntryConfirm": "Delete"
+    },
+    "logHistory": {
+      "title": "History",
+      "subtitle": "Everything logged for {{pet}} in the last {{days}} days",
+      "openButton": "History",
+      "openHint": "Find what you logged, add a note or fix a mistake",
+      "empty": "Nothing logged in the last {{days}} days.",
+      "emptyFilter": "Nothing of this kind in the last {{days}} days.",
+      "loadError": "Couldn't load the history.",
+      "view": "See",
+      "openA11y": "Open {{title}}",
+      "openWithNoteA11y": "Open {{title}}, has a note",
+      "filters": {
+        "all": "All",
+        "food": "Meals",
+        "walk": "Walks",
+        "bathroom": "Bathroom",
+        "other": "Other"
+      },
+      "types": {
+        "food": "Meal",
+        "water": "Water",
+        "walk": "Walk",
+        "poo": "Stool",
+        "pee": "Pee",
+        "vomit": "Vomiting",
+        "weight": "Weight",
+        "mobility": "Mobility",
+        "general_check": "Quick check"
+      }
     },
     "remindersTabs": {
       "upcoming": "Upcoming",
@@ -1101,6 +1137,8 @@
       "medIssues": "{{count}} with issues",
       "medNoDoses": "No doses logged in this period",
       "medNote": "Note, {{date}}: {{text}}",
+      "ownerNotes": "OWNER'S NOTES",
+      "ownerNote": "{{type}}, {{date}}: {{text}}",
       "title": "Vet Summary",
       "range7d": "7 days",
       "range30d": "30 days",
@@ -7030,6 +7068,8 @@
       "dosesIssues": "{{count}} with issues",
       "noDoses": "no doses logged in this period",
       "doseNote": "Note, {{date}}: {{text}}",
+      "ownerNotesHeader": "Owner's notes:",
+      "ownerNote": "{{type}}, {{date}}: {{text}}",
       "defaultName": "Pet",
       "title": "PawPi Vet Summary — {{name}}",
       "period": "Period: {{range}}",

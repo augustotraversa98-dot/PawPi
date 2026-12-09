@@ -71,6 +71,7 @@ export const API_ROUTE_TEMPLATES = [
   '/api/health/deep',
   '/api/health/food-logs',
   '/api/health/general-checks',
+  '/api/health/log-history',
   '/api/health/medical-care-logs',
   '/api/health/medications',
   '/api/health/pee-logs',

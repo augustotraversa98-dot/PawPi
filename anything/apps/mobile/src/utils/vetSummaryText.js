@@ -5,6 +5,7 @@ import { normalizeWeightUnit } from "@/utils/weightUnitAlias";
 import { getDisclaimer, quickCheckAreaLabel } from "./healthInsights";
 import { tr } from "@/utils/healthText";
 import { breedLabel } from "@/data/dogBreeds";
+import { toDateStr } from "@/utils/wellnessLog";
 
 // Localized phrase helper; the English text is the fallback (identical to the pre-i18n copy).
 const vt = (key, en, params) => tr(`healthDataUi.vetText.${key}`, en, params);
@@ -12,6 +13,22 @@ const vt = (key, en, params) => tr(`healthDataUi.vetText.${key}`, en, params);
 function fmtRange(range) {
   if (!range?.from || !range?.to) return "";
   return `${range.from} → ${range.to}`;
+}
+
+const OWNER_NOTE_TYPE_EN = {
+  food: "Meal",
+  walk: "Walk",
+  poo: "Stool",
+  pee: "Pee",
+  vomit: "Vomiting",
+  weight: "Weight",
+  mobility: "Mobility",
+  general_check: "Quick check",
+};
+
+/** The kind of log a note was written on, in words ("Paseo", "Comida"). */
+export function ownerNoteTypeLabel(type) {
+  return tr(`health.logHistory.types.${type}`, OWNER_NOTE_TYPE_EN[type] || type);
 }
 
 export function summaryToText(summary, flags = [], questions = []) {
@@ -104,6 +121,21 @@ export function summaryToText(summary, flags = [], questions = []) {
       for (const n of m.notes || []) {
         L.push(`   - ${vt("doseNote", "Note, {{date}}: {{text}}", { date: n.date, text: n.text })}`);
       }
+    }
+  }
+
+  // What the owner wrote on meals, walks and other logs (Hoy "Agregar nota", Registrar > Historial).
+  if ((summary.ownerNotes || []).length) {
+    L.push("");
+    L.push(vt("ownerNotesHeader", "Owner's notes:"));
+    for (const n of summary.ownerNotes) {
+      L.push(
+        `• ${vt("ownerNote", "{{type}}, {{date}}: {{text}}", {
+          type: ownerNoteTypeLabel(n.type),
+          date: toDateStr(n.at),
+          text: n.text,
+        })}`,
+      );
     }
   }
 
