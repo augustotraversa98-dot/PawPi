@@ -30,7 +30,10 @@ jest.mock("@/components/RefreshableScrollView", () => {
   const { View } = require("react-native");
   return { RefreshableScrollView: ({ children }) => <View>{children}</View> };
 });
+// H-09: never asked yet → the in-app reason shows first; beforeEach answers it with Continue.
+const mockGetPerm = jest.fn();
 jest.mock("expo-location", () => ({
+  getForegroundPermissionsAsync: (...a) => mockGetPerm(...a),
   requestForegroundPermissionsAsync: (...a) => mockReq(...a),
   getCurrentPositionAsync: (...a) => mockPos(...a),
 }));
@@ -81,7 +84,10 @@ import ServicesScreen from "./services";
 
 const ok = (data) => ({ data, isLoading: false, isError: false, refetch: jest.fn() });
 
+import { answerLocationRationale } from "@/testing/locationRationale";
 beforeEach(() => {
+  mockGetPerm.mockReset().mockResolvedValue({ status: "undetermined", canAskAgain: true });
+  answerLocationRationale("continue");
   mockPush.mockReset();
   mockUnread = 0;
   mockReq.mockResolvedValue({ status: "denied" }); // no location → deterministic list
@@ -167,4 +173,15 @@ test("is withheld until the tab is first opened, then mounts", () => {
   expect(mockReq).not.toHaveBeenCalled(); // no location prompt at launch
   act(() => fake.focus());
   expect(screen.getByTestId("services-segments")).toBeTruthy();
+});
+
+test("G-12: the segments are 44dp tabs inside a tablist, with the selected state", async () => {
+  const { getByTestId } = render(<ServicesScreen />);
+  await waitFor(() => expect(getByTestId("discover-card-1")).toBeTruthy());
+  const { StyleSheet } = require("react-native");
+  expect(getByTestId("services-segments").props.accessibilityRole).toBe("tablist");
+  const seg = getByTestId("services-seg-discover");
+  expect(seg.props.accessibilityRole).toBe("tab");
+  expect(seg.props.accessibilityState).toEqual(expect.objectContaining({ selected: true }));
+  expect(StyleSheet.flatten(seg.props.style).minHeight).toBeGreaterThanOrEqual(44);
 });

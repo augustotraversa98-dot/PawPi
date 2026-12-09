@@ -21,21 +21,26 @@ let mockSubs;
 let mockSavedPlaces;
 let mockCurrentPet;
 
+let mockSegments = [];
+let mockInsetBottom = 0;
+let mockContentStyle;
 jest.mock("expo-router", () => ({
   useRouter: () => ({ back: jest.fn(), push: mockPush }),
+  useSegments: () => mockSegments,
 }));
 jest.mock("react-i18next", () =>
   require("@/i18n/testMock").makeReactI18nextMock(),
 );
 jest.mock("lucide-react-native", () => new Proxy({}, { get: () => () => null }));
 jest.mock("react-native-safe-area-context", () => ({
-  useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }),
+  useSafeAreaInsets: () => ({ top: 0, bottom: mockInsetBottom, left: 0, right: 0 }),
 }));
 jest.mock("@/components/RefreshableScrollView", () => {
   const { View } = require("react-native");
   return {
-    RefreshableScrollView: ({ refetch, children }) => {
+    RefreshableScrollView: ({ refetch, children, contentContainerStyle }) => {
       mockCapturedRefetch = refetch;
+      mockContentStyle = contentContainerStyle;
       return <View>{children}</View>;
     },
   };
@@ -146,24 +151,28 @@ test("refresh handler returns an awaitable that resolves only after the refetche
   expect(settled).toBe(true);
 });
 
-test("Messages row routes to /provider-messages and shows the unread badge", async () => {
+test("Messages row opens the one Messages inbox on Businesses and shows the unread badge", async () => {
   mockUnread = q(4);
   const { getByTestId } = render(<MyActivity />);
   await waitFor(() => expect(getByTestId("activity-messages")).toBeTruthy());
   expect(getByTestId("activity-messages-badge")).toBeTruthy();
   fireEvent.press(getByTestId("activity-messages"));
-  expect(mockPush).toHaveBeenCalledWith("/provider-messages");
+  expect(mockPush).toHaveBeenCalledWith({ pathname: "/messages", params: { filter: "businesses" } });
 });
 
 test("a live (in_progress) walk renders the live-walk row and routes to /walk-live", async () => {
   mockWalkSessions = q([
     { id: 1, status: "finished" },
-    { id: 2, status: "in_progress" },
+    { id: 2, status: "in_progress", pet_id: 9 },
   ]);
   const { getByTestId } = render(<MyActivity />);
   await waitFor(() => expect(getByTestId("activity-live-walk")).toBeTruthy());
   fireEvent.press(getByTestId("activity-live-walk"));
-  expect(mockPush).toHaveBeenCalledWith("/walk-live");
+  // The exact walk and its pet: the live screen no longer guesses from the active pet (F-12).
+  expect(mockPush).toHaveBeenCalledWith({
+    pathname: "/walk-live",
+    params: { sessionId: "2", petId: "9" },
+  });
 });
 
 test("daycare row routes to /service/daycare and counts only active stays", async () => {
@@ -179,7 +188,7 @@ test("daycare row routes to /service/daycare and counts only active stays", asyn
   expect(mockPush).toHaveBeenCalledWith("/service/daycare");
 });
 
-test("sitting row routes to /sitter-visits and counts only active visits", async () => {
+test("sitting row opens the owner's Pet sitting screen (not the sitter workspace) and counts only active visits", async () => {
   mockSittingVisits = q([
     { id: 1, status: "scheduled" },
     { id: 2, status: "completed" }, // not active
@@ -188,7 +197,7 @@ test("sitting row routes to /sitter-visits and counts only active visits", async
   const { getByTestId } = render(<MyActivity />);
   await waitFor(() => expect(getByTestId("activity-sitting")).toBeTruthy());
   fireEvent.press(getByTestId("activity-sitting"));
-  expect(mockPush).toHaveBeenCalledWith("/sitter-visits");
+  expect(mockPush).toHaveBeenCalledWith("/service/sitting");
 });
 
 test("upcoming bookings render from useMyBookings and route to the booking detail (not the storefront)", async () => {
@@ -565,4 +574,40 @@ test('no "See all" link when past.length <= 5', async () => {
   await waitFor(() => expect(getByTestId("activity-past-toggle")).toBeTruthy());
   fireEvent.press(getByTestId("activity-past-toggle"));
   expect(queryByTestId("activity-past-see-all")).toBeNull();
+});
+
+// Night run 2026-12-02: inside the tabs the iOS tab bar floats over the end of the list; the bottom
+// padding must clear it (useBottomClearance), not only the home-indicator inset.
+describe("bottom padding clears the tab bar", () => {
+  const { Platform } = require("react-native");
+  const originalOS = Platform.OS;
+  afterEach(() => {
+    Platform.OS = originalOS;
+    mockSegments = [];
+    mockInsetBottom = 0;
+  });
+  test.each([
+    ["ios", ["(tabs)", "services"], 34 + 56 + 40],
+    ["ios", ["service", "activity"], 34 + 40],
+    ["android", ["(tabs)", "services"], 34 + 40],
+  ])("%s in %j → paddingBottom %d", (os, segments, expected) => {
+    Platform.OS = os;
+    mockSegments = segments;
+    mockInsetBottom = 34;
+    render(<MyActivity />);
+    expect(mockContentStyle.paddingBottom).toBe(expected);
+  });
+});
+
+// R4-4-04: a failed bookings read shows an error + Retry instead of "No active bookings yet" / "No past bookings".
+test("bookings error: translated message + Retry, no empty booking rows", async () => {
+  const refetch = jest.fn();
+  mockMyBookings = { data: undefined, isLoading: false, isError: true, refetch };
+  const { getByTestId, queryByTestId, getByText } = render(<MyActivity />);
+  await waitFor(() => expect(getByTestId("activity-bookings-error")).toBeTruthy());
+  expect(queryByTestId("activity-upcoming-empty")).toBeNull();
+  expect(queryByTestId("activity-past-empty")).toBeNull();
+  expect(getByText("Something went wrong. Please try again.")).toBeTruthy();
+  fireEvent.press(getByTestId("activity-bookings-error-retry"));
+  expect(refetch).toHaveBeenCalled();
 });

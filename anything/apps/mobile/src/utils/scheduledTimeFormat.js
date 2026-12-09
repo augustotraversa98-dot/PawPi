@@ -19,7 +19,7 @@ function startOfLocalDay(d) {
   return copy;
 }
 
-import { formatLocalTime } from "@/utils/localeDateTime";
+import { formatLocalDate, formatLocalTime } from "@/utils/localeDateTime";
 import { translate } from "@/utils/appAlert";
 
 export function formatScheduledTime(scheduledAt, now = new Date()) {
@@ -39,9 +39,10 @@ export function formatScheduledTime(scheduledAt, now = new Date()) {
   if (dayDiff === -1) return `${translate("routinesUi.scheduledTime.yesterday", "Yesterday")} ${time}`;
   if (dayDiff === 1) return `${translate("routinesUi.scheduledTime.tomorrow", "Tomorrow")} ${time}`;
   if (Math.abs(dayDiff) <= 6) {
-    const weekday = t.toLocaleDateString([], { weekday: "short" });
+    // The app's language, not the phone's ("Mon 10:00" in a Spanish app on an English phone; QA N-04).
+    const weekday = formatLocalDate(t, { weekday: "short", day: undefined, month: undefined, year: undefined });
     return `${weekday} ${time}`;
   }
-  const date = t.toLocaleDateString([], { month: "short", day: "numeric" });
+  const date = formatLocalDate(t, { month: "short", day: "numeric", year: undefined });
   return `${date}, ${time}`;
 }

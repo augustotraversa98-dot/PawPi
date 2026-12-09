@@ -4,9 +4,11 @@
 // renders unless a followed pet has a real milestone today.
 
 import React, { useState } from "react";
-import { View, Text, Image, Pressable, StyleSheet } from "react-native";
+import { View, Text, Pressable, StyleSheet } from "react-native";
+// Network photos: cached, downsampled, retried (see RemoteImage).
+import Image from "@/components/ui/RemoteImage";
 import { useTranslation } from "react-i18next";
-import { useRouter } from "expo-router";
+import { useGuardedRouter } from "@/hooks/useGuardedRouter";
 import { Card } from "@/components/ui/Card";
 import { useFollowedMilestones } from "@/hooks/useFollowedMilestones";
 import { useTogglePaw } from "@/hooks/useFeedPosts";
@@ -14,7 +16,7 @@ import { COLORS } from "@/constants/colors";
 
 function MilestoneEventCard({ milestone: m }) {
   const { t } = useTranslation();
-  const router = useRouter();
+  const router = useGuardedRouter();
   const paw = useTogglePaw(m.today_post_id);
   const [pawed, setPawed] = useState(false);
 

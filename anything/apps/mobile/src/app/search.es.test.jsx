@@ -107,3 +107,25 @@ test("locked tile prompt is localized (voseo)", () => {
   expect(getByText("Postear el momento de hoy")).toBeTruthy();
   expect(getByText("Ahora no")).toBeTruthy();
 });
+
+// R4-4-12: a failed Discover / search read is a Spanish error with Retry, never an empty state.
+it("Discover failed: error + Retry, not 'Todavía no hay nada por aquí'", () => {
+  const refetch = jest.fn();
+  mockDiscover = { data: undefined, isLoading: false, isError: true, refetch };
+  const { getByText, getByTestId, queryByText } = render(<SearchScreen />);
+  expect(queryByText("Todavía no hay nada por aquí")).toBeNull();
+  expect(getByText("Algo salió mal. Intentá de nuevo.")).toBeTruthy();
+  fireEvent.press(getByTestId("discover-error-retry"));
+  expect(refetch).toHaveBeenCalled();
+});
+
+it("search failed: error + Retry, not 'no results'", () => {
+  const refetch = jest.fn();
+  mockSearch = { data: undefined, isLoading: false, isError: true, refetch };
+  const { getByPlaceholderText, getByTestId, queryByTestId } = render(<SearchScreen />);
+  fireEvent.changeText(getByPlaceholderText("Buscá mascotas, razas, dueños o negocios…"), "rex");
+  expect(getByTestId("search-error")).toBeTruthy();
+  fireEvent.press(getByTestId("search-error-retry"));
+  expect(refetch).toHaveBeenCalled();
+  expect(queryByTestId("discover-error")).toBeNull();
+});

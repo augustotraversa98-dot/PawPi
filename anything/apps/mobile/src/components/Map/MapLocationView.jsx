@@ -1,16 +1,18 @@
 import React from "react";
 import { COLORS } from "@/constants/theme";
-import { View, Text } from "react-native";
+import { View, Text, TouchableOpacity } from "react-native";
 import MapView, { Marker, Polyline, PROVIDER_DEFAULT } from "react-native-maps";
 import { MapPin } from "lucide-react-native";
 import { useTranslation } from "react-i18next";
 import { isValidCoord } from "@/utils/walkBuddies";
+import { mapsAvailable } from "@/utils/mapsAvailable";
+import { openUrlOrAlert } from "@/utils/openExternalUrl";
 
 const C = {
-  card: "#FFFBF7",
+  card: COLORS.card, // brand tokens (were off-palette near-duplicates)
   coral: COLORS.coral,
-  peach: "#FFE5D9",
-  mutedBrown: "#8B7355",
+  peach: COLORS.peach,
+  mutedBrown: COLORS.mutedBrown,
 };
 
 function toPoints(points) {
@@ -108,6 +110,53 @@ export default function MapLocationView({
         <Text style={{ fontSize: 13, color: C.mutedBrown }}>
           {t("map.noLocation")}
         </Text>
+      </View>
+    );
+  }
+
+  // Android without a Google Maps key: a MapView would crash the app, so show a static card that
+  // hands the (real) location to the Maps app instead. Never fake coordinates.
+  if (!mapsAvailable()) {
+    const target = allMarkers[0] || line[line.length - 1] || centerPt;
+    const openInMaps = () => {
+      if (!target) return;
+      openUrlOrAlert(`https://www.google.com/maps/search/?api=1&query=${target.lat},${target.lng}`);
+    };
+    return (
+      <View
+        testID={`${testID}-fallback`}
+        style={{
+          height,
+          borderRadius: 16,
+          borderWidth: 1.5,
+          borderColor: C.peach,
+          backgroundColor: C.card,
+          alignItems: "center",
+          justifyContent: "center",
+          gap: 8,
+          padding: 12,
+        }}
+      >
+        <MapPin size={20} color={C.coral} />
+        <Text style={{ fontSize: 13, color: C.mutedBrown, textAlign: "center" }}>
+          {t("mapFallback.unavailable")}
+        </Text>
+        <TouchableOpacity
+          testID={`${testID}-open-maps`}
+          onPress={openInMaps}
+          accessibilityRole="button"
+          accessibilityLabel={t("mapFallback.openInMaps")}
+          style={{
+            backgroundColor: C.coral,
+            borderRadius: 12,
+            paddingHorizontal: 14,
+            paddingVertical: 8,
+          }}
+        >
+          <Text style={{ fontSize: 13, fontWeight: "700", color: "#FFFFFF" }}>
+            {t("mapFallback.openInMaps")}
+          </Text>
+        </TouchableOpacity>
       </View>
     );
   }

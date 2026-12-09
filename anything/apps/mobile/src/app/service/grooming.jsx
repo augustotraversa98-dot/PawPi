@@ -1,12 +1,7 @@
 import React from "react";
-import {
-  View,
-  Text,
-  Image,
-  ActivityIndicator,
-  FlatList,
-  RefreshControl,
-} from "react-native";
+import { View, Text, ActivityIndicator, FlatList, RefreshControl } from "react-native";
+// Network photos: cached, downsampled, retried (see RemoteImage).
+import Image from "@/components/ui/RemoteImage";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useRouter } from "expo-router";
 import { useTranslation } from "react-i18next";
@@ -88,7 +83,8 @@ export default function GroomingScreen() {
         </View>
         {/* Owner ↔ provider Messages inbox (ticket 2.5). */}
         <PressableScale
-          onPress={() => router.push("/provider-messages")}
+          onPress={() => router.push({ pathname: "/messages", params: { filter: "businesses" } })}
+          accessibilityRole="button"
           accessibilityLabel={t("servicesUi.grooming.messages")}
           style={{
             width: 40,
@@ -179,7 +175,11 @@ export default function GroomingScreen() {
 
 function ProviderCard({ provider, onPress }) {
   return (
-    <PressableScale onPress={onPress} style={{ marginBottom: SPACING.md + 2 }}>
+    <PressableScale
+      onPress={onPress}
+      accessibilityRole="button"
+      style={{ marginBottom: SPACING.md + 2 }}
+    >
       <Card
         level="sm"
         borderColor={COLORS.peach}

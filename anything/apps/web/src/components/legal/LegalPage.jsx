@@ -1,31 +1,45 @@
+import { useEffect } from "react";
 import SiteHeader from "@/components/brand/SiteHeader";
 import SiteFooter from "@/components/brand/SiteFooter";
 import LegalArticle from "@/components/legal/LegalArticle";
 import { useLang } from "@/lib/legal/useLang";
-import { buildPageMeta } from "@/lib/legal/lang";
-import { useDocumentHead, useBrandFonts, usePublicChrome } from "@/lib/legal/head";
+import { useBrandFonts, usePublicChrome } from "@/lib/legal/head";
 import { BRAND, FONT_MONO, FONT_SANS, PAGE_MAX_WIDTH } from "@/lib/brand/tokens";
 
 // Shared long-form page shell for /privacy /terms /eula /support. Branded header
 // (lockup + ES/EN toggle), a mono eyebrow + big title, the ported markdown body,
 // and the shared footer. es-AR is the default; the toggle swaps the copy in place.
-// Also owns the per-page <head> (title/description/canonical/hreflang) since this
-// app doesn't wire route-module meta — see lib/legal/head.js.
+// The per-page <head> (title/description/canonical/hreflang) is server-rendered by
+// components/brand/PublicHead.jsx (lib/home/meta.js publicPageHead), not set here.
 // `aside` (optional) renders between the title and the markdown body.
-export default function LegalPage({ eyebrows, titles, descriptions, path, content, aside }) {
+// A link to a section (e.g. /support#delete-account, the account-deletion URL given to Google Play) must open ON that
+// section. The body is rendered by React after the page loads, so the browser's own jump to the #fragment finds nothing:
+// scroll once the heading exists, and again when the web fonts have loaded (they change the layout).
+export function useScrollToHash() {
+  useEffect(() => {
+    if (typeof window === "undefined") return undefined;
+    const id = decodeURIComponent(window.location.hash.replace(/^#/, ""));
+    if (!id) return undefined;
+    let cancelled = false;
+    const go = () => {
+      if (cancelled) return;
+      document.getElementById(id)?.scrollIntoView?.({ block: "start" });
+    };
+    const frame = window.requestAnimationFrame ? window.requestAnimationFrame(go) : (go(), null);
+    document.fonts?.ready?.then(go).catch(() => {});
+    return () => {
+      cancelled = true;
+      if (frame !== null && window.cancelAnimationFrame) window.cancelAnimationFrame(frame);
+    };
+  }, []);
+}
+
+export default function LegalPage({ eyebrows, titles, content, aside }) {
   const { lang } = useLang();
 
   useBrandFonts();
   usePublicChrome();
-  useDocumentHead(
-    buildPageMeta({
-      path,
-      search: lang === "en" ? "?lang=en" : "",
-      titles,
-      descriptions,
-    }),
-  );
-
+  useScrollToHash();
   return (
     <div
       style={{

@@ -80,6 +80,11 @@ export const ACCOUNT_COPY = {
         WeakPassword: "That password is too weak. Use at least 8 characters and mix letters, numbers, and symbols.",
       },
     },
+    logout: {
+      title: "Sign Out",
+      question: "Are you sure you want to sign out?",
+      button: "Sign Out",
+    },
     forgot: {
       title: "Forgot Password?",
       subtitle: "Enter your email to receive reset instructions",
@@ -106,6 +111,9 @@ export const ACCOUNT_COPY = {
       incompleteTitle: "This link is incomplete",
       incompleteBody: "Open the link from your reset email, or request a new one.",
       requestNew: "Request a new link",
+      checking: "Checking your link...",
+      expiredTitle: "This link no longer works",
+      expiredBody: "Reset links work once and expire after 30 minutes. Request a new one and we'll email it to you.",
       doneTitle: "Password updated",
       doneBody: "You can log in with your new password now.",
       goToLogin: "Go to login",
@@ -183,6 +191,11 @@ export const ACCOUNT_COPY = {
         WeakPassword: "Esa contraseña es muy débil. Usá al menos 8 caracteres y combiná letras, números y símbolos.",
       },
     },
+    logout: {
+      title: "Cerrar sesión",
+      question: "¿Seguro que querés cerrar sesión?",
+      button: "Cerrar sesión",
+    },
     forgot: {
       title: "¿Olvidaste tu contraseña?",
       subtitle: "Ingresá tu email y te enviamos las instrucciones",
@@ -209,6 +222,9 @@ export const ACCOUNT_COPY = {
       incompleteTitle: "El enlace está incompleto",
       incompleteBody: "Abrí el enlace del email que te enviamos o pedí uno nuevo.",
       requestNew: "Pedir un enlace nuevo",
+      checking: "Revisando tu enlace...",
+      expiredTitle: "Este enlace ya no funciona",
+      expiredBody: "Los enlaces para cambiar la contraseña sirven una sola vez y vencen a los 30 minutos. Pedí uno nuevo y te lo mandamos por email.",
       doneTitle: "Contraseña actualizada",
       doneBody: "Ya podés iniciar sesión con tu contraseña nueva.",
       goToLogin: "Ir a iniciar sesión",

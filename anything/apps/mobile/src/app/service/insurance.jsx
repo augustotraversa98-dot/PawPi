@@ -1,14 +1,17 @@
-import React, { useState } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import {
   View,
   Text,
   TextInput,
   ScrollView,
   Alert,
+  ActivityIndicator,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useRouter } from "expo-router";
+import { goBackOr } from "@/utils/navigationBack";
 import { useTranslation } from "react-i18next";
+import { speciesName } from "@/utils/speciesCopy";
 import { ArrowLeft, ShieldCheck, CheckSquare, Square } from "lucide-react-native";
 import { COLORS } from "@/constants/colors";
 import {
@@ -18,13 +21,15 @@ import {
   MATERIALS,
   BLUR,
 } from "@/constants/theme";
-import { Card, PressableScale, GlassSurface } from "@/components/ui";
+import { Card, PressableScale, GlassSurface, ErrorState } from "@/components/ui";
 import { RefreshableScrollView } from "@/components/RefreshableScrollView";
+import { useAuth } from "@/utils/auth/useAuth";
 import { useCurrentPet } from "@/hooks/usePetProfile";
 import { breedLabel } from "@/data/dogBreeds";
 import { useDiscoverProviders } from "@/hooks/useProviders";
 import { useInsurancePlans, useSubmitInsuranceLead } from "@/hooks/useInsurance";
 import { friendlyErrorMessage } from "@/utils/appAlert";
+import { isEmailLike } from "@/utils/email";
 import { getDisplayAgeParts } from "@/utils/petAge";
 import { formatMoney } from "@/utils/money";
 
@@ -49,12 +54,27 @@ export default function InsuranceScreen() {
   const { data: currentPet } = useCurrentPet();
   const { data: insurers = [], isLoading, isError, refetch } = useDiscoverProviders("insurance");
   const [insurer, setInsurer] = useState(null);
-  const { data: plans = [] } = useInsurancePlans(insurer?.id ?? null);
+  const {
+    data: plans = [],
+    isLoading: plansLoading,
+    isError: plansError,
+    refetch: refetchPlans,
+  } = useInsurancePlans(insurer?.id ?? null);
   const submit = useSubmitInsuranceLead();
 
   const [compare, setCompare] = useState({}); // planId -> bool
   const [quotePlan, setQuotePlan] = useState(null);
-  const [email, setEmail] = useState("");
+  // "Get quote" opens the form at the very bottom of the list, below every plan: scroll to it, or the
+  // button seemed to do nothing.
+  const scrollRef = useRef(null);
+  useEffect(() => {
+    if (!quotePlan) return undefined;
+    const id = setTimeout(() => scrollRef.current?.scrollToEnd?.({ animated: true }), 120);
+    return () => clearTimeout(id);
+  }, [quotePlan]);
+  // Prefill the signed-in owner's email (they can change it): no retyping what the app already knows.
+  const { auth } = useAuth();
+  const [email, setEmail] = useState(auth?.user?.email || "");
   const [phone, setPhone] = useState("");
   const [note, setNote] = useState("");
 
@@ -62,6 +82,15 @@ export default function InsuranceScreen() {
 
   const sendQuote = async () => {
     if (!quotePlan || !insurer) return;
+    // The insurer answers by email or phone: a request with neither (or a mistyped email) could never be answered.
+    if (email.trim() && !isEmailLike(email)) {
+      Alert.alert(t("common.error"), t("common.invalidEmail"));
+      return;
+    }
+    if (!email.trim() && !phone.trim()) {
+      Alert.alert(t("common.error"), t("insurance.contactNeeded"));
+      return;
+    }
     try {
       await submit.mutateAsync({
         provider_id: insurer.id,
@@ -103,7 +132,7 @@ export default function InsuranceScreen() {
           alignItems: "center",
         }}
       >
-        <PressableScale accessibilityLabel={t("common.back")} accessibilityRole="button" hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }} onPress={() => router.back()} style={{ marginRight: SPACING.md + 2 }}>
+        <PressableScale accessibilityLabel={t("common.back")} accessibilityRole="button" hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }} onPress={() => goBackOr(router, "/(tabs)/services")} style={{ marginRight: SPACING.md + 2 }}>
           <ArrowLeft size={22} color={COLORS.warmBrown} />
         </PressableScale>
         <View style={{ flex: 1 }}>
@@ -114,14 +143,14 @@ export default function InsuranceScreen() {
         </View>
       </GlassSurface>
 
-      <RefreshableScrollView refetch={refetch} contentContainerStyle={{ padding: SPACING.lg, paddingBottom: insets.bottom + 60 }}>
+      <RefreshableScrollView ref={scrollRef} refetch={refetch} contentContainerStyle={{ padding: SPACING.lg, paddingBottom: insets.bottom + 60 }}>
         <Text style={[TYPE.subhead, { fontWeight: "800", color: COLORS.mutedBrown, marginBottom: SPACING.sm }]}>
           {t("insurance.insurers")}
         </Text>
         {isLoading ? (
           <Text style={[TYPE.body, { color: COLORS.mutedBrown }]}>{t("common.loading")}</Text>
         ) : isError ? (
-          <Text style={[TYPE.body, { color: COLORS.mutedBrown }]}>{t("insurance.couldNotLoadInsurers")}</Text>
+          <ErrorState testID="insurers-error" message={t("insurance.couldNotLoadInsurers")} onRetry={() => refetch()} />
         ) : insurers.length === 0 ? (
           <Text testID="insurers-empty" style={[TYPE.body, { color: COLORS.mutedBrown }]}>
             {t("insurance.noInsurersYet")}
@@ -129,6 +158,7 @@ export default function InsuranceScreen() {
         ) : (
           insurers.map((p) => (
             <PressableScale
+              accessibilityRole="button"
               key={p.id}
               testID={`insurer-${p.id}`}
               onPress={() => { setInsurer(p); setCompare({}); }}
@@ -156,7 +186,12 @@ export default function InsuranceScreen() {
             <Text style={[TYPE.subhead, { fontWeight: "800", color: COLORS.mutedBrown, marginTop: SPACING.lg, marginBottom: SPACING.sm }]}>
               {t("insurance.plans")}
             </Text>
-            {plans.length === 0 ? (
+            {/* Loading / a failed read is not "no plans yet" (R4-4-19). */}
+            {plansLoading ? (
+              <ActivityIndicator testID="plans-loading" color={COLORS.coral} />
+            ) : plansError && plans.length === 0 ? (
+              <ErrorState testID="plans-error" onRetry={() => refetchPlans()} style={{ padding: SPACING.sm }} />
+            ) : plans.length === 0 ? (
               <Text testID="plans-empty" style={[TYPE.body, { color: COLORS.mutedBrown }]}>
                 {t("insurance.noPlansYet")}
               </Text>
@@ -171,7 +206,7 @@ export default function InsuranceScreen() {
                   style={{ padding: SPACING.md + 2, marginBottom: SPACING.sm }}
                 >
                   <View style={{ flexDirection: "row", justifyContent: "space-between" }}>
-                    <Text style={[TYPE.body, { fontWeight: "800", color: COLORS.warmBrown }]}>
+                    <Text style={[TYPE.body, { flex: 1, marginRight: SPACING.sm, fontWeight: "800", color: COLORS.warmBrown }]}>
                       {plan.name}{plan.tier ? ` · ${plan.tier}` : ""}
                     </Text>
                     <Text style={[TYPE.body, { fontWeight: "800", color: COLORS.coral }]}>{priceRange(plan, t)}</Text>
@@ -187,6 +222,7 @@ export default function InsuranceScreen() {
                   ))}
                   <View style={{ flexDirection: "row", gap: SPACING.lg, marginTop: SPACING.sm + 2, alignItems: "center" }}>
                     <PressableScale
+                      accessibilityRole="button"
                       testID={`compare-${plan.id}`}
                       onPress={() => setCompare((c) => ({ ...c, [plan.id]: !c[plan.id] }))}
                       style={{ flexDirection: "row", alignItems: "center", gap: 6 }}
@@ -195,6 +231,7 @@ export default function InsuranceScreen() {
                       <Text style={[TYPE.subhead, { color: COLORS.mutedBrown, fontWeight: "700" }]}>{t("insurance.compare")}</Text>
                     </PressableScale>
                     <PressableScale
+                      accessibilityRole="button"
                       testID={`quote-${plan.id}`}
                       onPress={() => setQuotePlan(plan)}
                       style={{ borderWidth: 1.5, borderColor: COLORS.coral, borderRadius: RADIUS.sm, paddingHorizontal: SPACING.md + 2, paddingVertical: SPACING.sm }}
@@ -202,6 +239,7 @@ export default function InsuranceScreen() {
                       <Text style={[TYPE.subhead, { color: COLORS.coral, fontWeight: "800" }]}>{t("insurance.getQuote")}</Text>
                     </PressableScale>
                     <PressableScale
+                      accessibilityRole="button"
                       testID={`apply-${plan.id}`}
                       onPress={() =>
                         router.push(
@@ -241,10 +279,11 @@ export default function InsuranceScreen() {
             </Text>
             <Text style={[TYPE.subhead, { color: COLORS.mutedBrown, fontWeight: "500", marginTop: SPACING.xs }]}>
               {t("insurance.forPet", { name: currentPet?.name || t("common.yourPet") })}
-              {currentPet?.species ? ` · ${currentPet.species}` : ""}
+              {currentPet?.species ? ` · ${speciesName(t, currentPet.species)}` : ""}
               {currentPet?.breed ? ` · ${breedLabel(t, currentPet.breed)}` : ""}
             </Text>
             <TextInput
+              accessibilityLabel={t("insurance.contactEmail")}
               testID="quote-email"
               value={email}
               onChangeText={setEmail}
@@ -252,17 +291,21 @@ export default function InsuranceScreen() {
               placeholderTextColor={COLORS.mutedBrown}
               keyboardType="email-address"
               autoCapitalize="none"
+              autoCorrect={false}
               style={{ marginTop: SPACING.md, backgroundColor: COLORS.sand, borderRadius: RADIUS.sm, padding: SPACING.sm + 2, color: COLORS.warmBrown }}
             />
             <TextInput
+              accessibilityLabel={t("insurance.contactPhoneOptional")}
               testID="quote-phone"
               value={phone}
               onChangeText={setPhone}
               placeholder={t("insurance.contactPhoneOptional")}
               placeholderTextColor={COLORS.mutedBrown}
+              keyboardType="phone-pad"
               style={{ marginTop: SPACING.sm, backgroundColor: COLORS.sand, borderRadius: RADIUS.sm, padding: SPACING.sm + 2, color: COLORS.warmBrown }}
             />
             <TextInput
+              accessibilityLabel={t("insurance.noteOptional")}
               testID="quote-note"
               value={note}
               onChangeText={setNote}
@@ -272,6 +315,7 @@ export default function InsuranceScreen() {
               style={{ marginTop: SPACING.sm, backgroundColor: COLORS.sand, borderRadius: RADIUS.sm, padding: SPACING.sm + 2, minHeight: 56, color: COLORS.warmBrown }}
             />
             <PressableScale
+              accessibilityRole="button"
               testID="submit-quote"
               onPress={sendQuote}
               disabled={submit.isPending}
@@ -284,6 +328,14 @@ export default function InsuranceScreen() {
             <Text style={[TYPE.caption, { color: COLORS.mutedBrown, fontWeight: "500", letterSpacing: 0, marginTop: SPACING.sm, textAlign: "center" }]}>
               {t("insurance.privacyNote")}
             </Text>
+            <PressableScale
+              accessibilityRole="button"
+              testID="cancel-quote"
+              onPress={() => setQuotePlan(null)}
+              style={{ marginTop: SPACING.sm, paddingVertical: SPACING.sm, alignItems: "center" }}
+            >
+              <Text style={[TYPE.subhead, { color: COLORS.mutedBrown, fontWeight: "700" }]}>{t("common.cancel")}</Text>
+            </PressableScale>
           </Card>
         )}
       </RefreshableScrollView>

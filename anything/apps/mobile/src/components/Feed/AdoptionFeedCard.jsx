@@ -5,14 +5,20 @@ import { Image } from "expo-image";
 import { Heart, ChevronRight, Dog } from "lucide-react-native";
 import { COLORS } from "@/constants/colors";
 import { formatMoney } from "@/utils/money";
+import { breedLabel } from "@/data/dogBreeds";
 
-function ageLabel(years, months) {
+// Stored values are enums ("male", "large"): show them in the app language, never raw.
+const enumLabel = (t, group, value) => (value ? t(`adoption.${group}.${value}`, { defaultValue: value }) : null);
+
+// "2 años 3 meses" / "2 yrs 3 mo" in the app language (same keys as the adoption listing); "2y 3m" was
+// English shorthand in Spanish too (R2-G-25). Unknown age → nothing.
+function ageLabel(t, years, months) {
   const y = years || 0;
   const m = months || 0;
   if (!y && !m) return null;
   const parts = [];
-  if (y) parts.push(`${y}y`);
-  if (m) parts.push(`${m}m`);
+  if (y) parts.push(t("adoption.listing.ageYears", { count: y }));
+  if (m) parts.push(t("adoption.listing.ageMonths", { count: m }));
   return parts.join(" ");
 }
 
@@ -30,10 +36,10 @@ export const AdoptionFeedCard = memo(function AdoptionFeedCard({ listing, onPres
   const { t } = useTranslation();
   const photo = Array.isArray(listing.photo_urls) ? listing.photo_urls[0] : null;
   const meta = [
-    listing.breed,
-    ageLabel(listing.age_years, listing.age_months),
-    listing.gender,
-    listing.size,
+    breedLabel(t, listing.breed),
+    ageLabel(t, listing.age_years, listing.age_months),
+    enumLabel(t, "gender", listing.gender),
+    enumLabel(t, "size", listing.size),
   ]
     .filter(Boolean)
     .join(" · ");
@@ -42,6 +48,7 @@ export const AdoptionFeedCard = memo(function AdoptionFeedCard({ listing, onPres
   return (
     <TouchableOpacity
       testID="adoption-feed-card"
+      accessibilityRole="button"
       activeOpacity={0.9}
       onPress={onPress}
       style={{

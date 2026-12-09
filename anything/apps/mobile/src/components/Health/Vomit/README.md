@@ -26,34 +26,6 @@ Main modal for logging vomit/digestive events with two-step flow:
 - Photo (optional)
 - Notes (optional)
 
-### VomitDashboard
-Summary card showing:
-- Last event with time, episodes, appearance, notes preview
-- Events today count
-- Total episodes today
-- Related symptoms (low energy, diarrhea, refused food)
-- Concern warnings (if applicable)
-
-### Data Structure (vomitData.js)
-
-**Vomit Log:**
-```javascript
-{
-  id: "vomit001",
-  petId: "phoebe",
-  timestamp: "2026-05-06T10:30:00Z",
-  episodes: 1,
-  appearance: "foam",
-  relationToFood: "before meal",
-  appetiteAfter: "normal",
-  energy: "normal",
-  diarrheaPresent: false,
-  photoUrl: null,
-  notes: "",
-  isQuickLog: true
-}
-```
-
 ## Safety Guidelines
 
 **Concerning Patterns:**
@@ -69,38 +41,6 @@ Summary card showing:
 **Safety Message:**
 "This may need veterinary attention, especially if repeated, severe, or combined with low energy, diarrhea, pain, or refusal to eat."
 
-## Helper Functions
-
-**Data Retrieval:**
-- `getTodayVomitLogs()` - All logs from today
-- `getLastVomitLog()` - Most recent log
-- `getVomitCountToday()` - Count of events today
-- `getTotalEpisodesToday()` - Sum of all episodes today
-- `getRecentSymptoms()` - Aggregates symptoms from last 3 logs
-
-**Analysis:**
-- `hasRecentConcerns()` - Checks last 3 logs for concerning patterns
-- `getConcernMessage()` - Generates concern message with urgency level
-- `logHasUrgentConcerns()` - Checks single log for urgent concerns
-- `logHasConcerns()` - Checks single log for any concerns
-
-**Formatting:**
-- `getAppearanceLabel()` - Returns emoji + label (🍖 Food, 💨 Foam, etc.)
-- `getAppearanceIndicator()` - Returns appearance emoji only
-- `getEnergyLabel()` - Returns formatted energy level
-- `getEnergyColor()` - Returns color code for energy level
-- `formatRelationToFood()` - Returns formatted timing label
-- `formatAppetiteAfter()` - Returns formatted appetite label
-
-## Usage
-
-```javascript
-import VomitDashboard from "@/components/Health/Vomit/VomitDashboard";
-
-// In your component
-<VomitDashboard />
-```
-
 ## Timeline Integration
 
 Vomit logs appear in Today's Timeline with:
@@ -109,17 +49,6 @@ Vomit logs appear in Today's Timeline with:
 - Number of episodes
 - Appearance indicator
 - Notes (if any)
-
-## Production Considerations
-
-1. **Database Integration**: Replace mock data with real database
-2. **User Authentication**: Associate logs with specific users/pets
-3. **Notifications**: Alert on concerning patterns
-4. **Trend Analysis**: Weekly/monthly pattern visualization
-5. **Vet Export**: Generate shareable reports for veterinary visits
-6. **Multi-Pet Support**: Track multiple pets separately
-7. **Photo Gallery**: View all uploaded vomit photos in one place
-8. **Correlation Detection**: Link to food/treat logs to identify triggers
 
 ## Color Coding
 

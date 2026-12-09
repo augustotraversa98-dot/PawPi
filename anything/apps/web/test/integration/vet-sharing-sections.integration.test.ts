@@ -534,16 +534,20 @@ describe('verify_0147.sql', () => {
       .filter((r) => r.status !== 'PASS')
       .map((r) => `${r.ord} ${r.check_name} -> ${r.detail}`);
 
-  // verify_0147 lists the functions that may read the grants: the ones 0160 adds are left out while it runs.
+  // verify_0147 lists the functions that may read the grants: the ones 0160 and 0177 add are left out while it runs.
   beforeAll(async () => {
     await raw.unsafe(`
       drop function if exists app_provider_may_add(integer, integer, text);
       drop function if exists app_provider_add_record(integer, integer, text, jsonb);
       drop function if exists app_provider_update_vet_note(integer, integer, integer, text);
+      drop function if exists app_care_plan_can_send(integer, integer);
+      drop function if exists app_care_plan_access_live(integer, integer);
     `);
   });
+  // Put them back, and with 0177 the latest list of notification types (applying 0147 again replaced it with its own).
   afterAll(async () => {
     await raw.unsafe(readMigration('0160_vet_record_writes.sql'));
+    await raw.unsafe(readMigration('0177_vet_care_plans.sql'));
   });
 
   it('every row reads PASS, also after applying 0147 a second time', async () => {

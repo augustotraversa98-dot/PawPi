@@ -25,6 +25,8 @@ export default function SmartEntryButton({ pet, style, testID = "quick-add-entry
       onPress={() => router.push("/quick-add")}
       accessibilityRole="button"
       accessibilityLabel={t("smartEntry.entryLabel", { name: pet.name })}
+      // 36pt chip + 4pt each side = a 44pt touch target.
+      hitSlop={{ top: 4, bottom: 4, left: 4, right: 4 }}
       style={[
         {
           flexDirection: "row",

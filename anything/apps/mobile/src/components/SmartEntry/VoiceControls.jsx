@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useRef, useState } from "react";
 import { View, Text, TouchableOpacity, Modal, Linking } from "react-native";
 import { useTranslation } from "react-i18next";
 import { Check, Mic, Square } from "lucide-react-native";
@@ -13,27 +13,43 @@ import VoiceConsentScreen from "./VoiceConsentScreen";
 
 const LANGUAGES = ["es", "en"];
 
-export default function VoiceControls({ voice, text, disabled, defaultLanguage }) {
+export default function VoiceControls({ voice, text, disabled, defaultLanguage, provider = null }) {
   const { t } = useTranslation();
   const userId = useAuthStore((s) => s.auth?.user?.id);
   const [language, setLanguage] = useState(defaultLanguage === "en" ? "en" : "es");
   const [asking, setAsking] = useState(false);
+  // The consent lookup is async: a second tap before it resolves used to start dictation twice.
+  const checkingRef = useRef(false);
 
   if (!voice.available) return null;
 
+  const mode = voice.mode === "recorded" ? "recorded" : "dictation";
   const record = () => voice.start({ base: text, language });
   const onMic = async () => {
     if (voice.active) {
       voice.stop();
       return;
     }
+    if (checkingRef.current) return;
+    checkingRef.current = true;
     voice.clearProblem();
-    if (await hasVoiceConsent(userId)) record();
-    else setAsking(true);
+    try {
+      if (await hasVoiceConsent(userId, mode)) record();
+      else setAsking(true);
+    } catch {
+      // Storage unreadable: ask again rather than an unhandled rejection and a dead mic button.
+      setAsking(true);
+    } finally {
+      checkingRef.current = false;
+    }
   };
   const allow = async () => {
     setAsking(false);
-    await grantVoiceConsent(userId);
+    try {
+      await grantVoiceConsent(userId, mode);
+    } catch {
+      // Not remembered this time; the person just agreed, so dictation still starts.
+    }
     record();
   };
 
@@ -45,7 +61,7 @@ export default function VoiceControls({ voice, text, disabled, defaultLanguage }
         <TouchableOpacity
           testID="voice-mic"
           onPress={onMic}
-          disabled={disabled || voice.status === "starting"}
+          disabled={disabled || voice.status === "starting" || voice.status === "transcribing"}
           accessibilityRole="button"
           accessibilityLabel={
             voice.active ? t("smartEntry.voice.stopLabel") : t("smartEntry.voice.startLabel", { language: languageName })
@@ -108,7 +124,11 @@ export default function VoiceControls({ voice, text, disabled, defaultLanguage }
 
       {voice.active && (
         <Text testID="voice-status" accessibilityLiveRegion="polite" style={[TYPE.subhead, { color: COLORS.warmBrown }]}>
-          {t(voice.listening ? "smartEntry.voice.listening" : "smartEntry.voice.starting")}
+          {voice.status === "transcribing"
+            ? t("smartEntry.voice.transcribing")
+            : voice.listening && typeof voice.secondsLeft === "number"
+              ? t("smartEntry.voice.recordingLeft", { count: voice.secondsLeft })
+              : t(voice.listening ? "smartEntry.voice.listening" : "smartEntry.voice.starting")}
         </Text>
       )}
 
@@ -119,7 +139,13 @@ export default function VoiceControls({ voice, text, disabled, defaultLanguage }
             <TouchableOpacity
               testID="voice-open-settings"
               accessibilityRole="link"
-              onPress={() => Linking.openSettings()}
+              onPress={() => {
+                try {
+                  Linking.openSettings()?.catch?.(() => {});
+                } catch {
+                  // no settings screen to open: nothing else to offer
+                }
+              }}
               style={{ minHeight: 44, justifyContent: "center" }}
             >
               <Text style={[TYPE.subhead, { color: COLORS.warmBrown, fontWeight: "800", textDecorationLine: "underline" }]}>
@@ -131,7 +157,7 @@ export default function VoiceControls({ voice, text, disabled, defaultLanguage }
       )}
 
       <Modal visible={asking} animationType="slide" presentationStyle="pageSheet" onRequestClose={() => setAsking(false)}>
-        {asking && <VoiceConsentScreen onAllow={allow} onNotNow={() => setAsking(false)} />}
+        {asking && <VoiceConsentScreen mode={mode} provider={provider} onAllow={allow} onNotNow={() => setAsking(false)} />}
       </Modal>
     </View>
   );

@@ -187,7 +187,7 @@ describe("copy", () => {
         expect(`${title} ${body}`).not.toMatch(/diagnos|disease|sick|illness|enfermedad|diagn[óo]stic/i);
       }
     }
-    expect(buildReminderSetupContent(t, { step: 0 }).title).toContain("your pup");
+    expect(buildReminderSetupContent(t, { step: 0 }).title).toContain("your pet");
     expect(buildReminderSetupContent(makeT(es), { step: 1 }).title).not.toEqual(
       buildReminderSetupContent(makeT(es), { step: 0 }).title,
     );

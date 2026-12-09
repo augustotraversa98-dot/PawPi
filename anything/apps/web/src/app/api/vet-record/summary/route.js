@@ -1,6 +1,8 @@
 import { auth } from "@/auth";
 import sql from "@/app/api/utils/sql";
 import { withRequestContext } from "@/app/api/utils/requestContext";
+import { resolveUserId } from "@/app/api/utils/currentUser";
+import { resolvePetLogOwner } from "@/app/api/utils/petLogAccess";
 
 async function GET(request) {
   try {
@@ -16,29 +18,15 @@ async function GET(request) {
       return Response.json({ error: "petId is required" }, { status: 400 });
     }
 
-    // Get owner_user_id from user_profiles
-    const userProfile = await sql`
-      SELECT id FROM user_profiles WHERE auth_user_id = ${session.user.id}
-    `;
-
-    if (!userProfile || userProfile.length === 0) {
-      return Response.json(
-        { error: "User profile not found" },
-        { status: 404 },
-      );
+    // The owner and the pet's family members read the record (the same gate as every list in it). Counts are taken on
+    // the owner's rows, which is where a family member's entries are stored too. (This answered 404 to family members,
+    // so every count read 0 for them.)
+    const callerId = await resolveUserId(session.user.id);
+    const gate = await resolvePetLogOwner(callerId, petId);
+    if (gate.error) {
+      return Response.json({ error: gate.error }, { status: gate.status });
     }
-
-    const ownerUserId = userProfile[0].id;
-
-    // Verify pet ownership
-    const pet = await sql`
-      SELECT id FROM pets 
-      WHERE id = ${petId} AND owner_user_id = ${ownerUserId}
-    `;
-
-    if (!pet || pet.length === 0) {
-      return Response.json({ error: "Pet not found" }, { status: 404 });
-    }
+    const ownerUserId = gate.ownerUserId;
 
     // Fetch all counts in parallel
     const [
@@ -66,14 +54,15 @@ async function GET(request) {
         FROM pet_conditions 
         WHERE pet_id = ${petId} AND owner_user_id = ${ownerUserId}
       `,
-      // Current Medications (from medical care logs where care_type = medication)
+      // Current medications: the list the Medications tab shows (pet_medications, active and not removed). This counted
+      // doses logged in the last 30 days, which is a different thing, so the badge and the list disagreed.
       sql`
-        SELECT COUNT(DISTINCT medical_care_item_id)::int as count
-        FROM health_medical_care_logs
-        WHERE pet_id = ${petId} 
+        SELECT COUNT(*)::int as count
+        FROM pet_medications
+        WHERE pet_id = ${petId}
           AND owner_user_id = ${ownerUserId}
-          AND care_type = 'medication'
-          AND given_at >= NOW() - INTERVAL '30 days'
+          AND status = 'active'
+          AND deleted_at IS NULL
       `,
       // Vaccines — "Vaccination History" reads pet_vaccinations, the vaccination
       // SSOT (0018). This counts vaccination EVENTS/records (provider-administered +

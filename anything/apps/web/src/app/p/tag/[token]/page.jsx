@@ -14,6 +14,7 @@ import { useDocumentHead } from "@/lib/legal/head";
 import { PET_PAGE_COPY } from "@/lib/publicPet/copy";
 import { FINDER_LIMITS, cleanFinderFields, finderContactError } from "@/lib/publicPet/finder";
 import { useVisitorLang } from "@/lib/publicPet/useVisitorLang";
+import { rewardLine } from "@/lib/publicPet/rewardText";
 
 // PUBLIC pet tag page (ticket 2.51) — the permanent printed QR lands here. NO login, NO
 // app-install wall. Renders ONLY the basic fields the DEFINER fn whitelisted (+ medical iff the
@@ -158,7 +159,7 @@ export default function PublicTagPage() {
           >
             {[
               t.lost,
-              lost.reward ? t.reward.replace("{value}", () => lost.reward) : null,
+              rewardLine(lost.reward, t),
               lost.last_seen_area ? t.lastSeen.replace("{value}", () => lost.last_seen_area) : null,
             ]
               .filter(Boolean)

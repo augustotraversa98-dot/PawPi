@@ -4,6 +4,7 @@ import { withRequestContext } from "@/app/api/utils/requestContext";
 import { resolvePetLogOwner } from "@/app/api/utils/petLogAccess";
 import { recordBusinessEvent } from "@/lib/telemetry/business";
 import { withLoggedByNames } from "@/app/api/utils/loggedBy";
+import { readLoggedAt } from "@/app/api/utils/loggedAt";
 
 async function POST(request) {
   try {
@@ -39,6 +40,9 @@ async function POST(request) {
       notes,
     } = body;
 
+    const when = readLoggedAt(body.loggedAt);
+    if (when.error) return Response.json({ error: when.error }, { status: 400 });
+
     if (!petId) {
       return Response.json({ error: "petId is required" }, { status: 400 });
     }
@@ -64,7 +68,8 @@ async function POST(request) {
         finished_meal,
         water_intake,
         vomiting_or_reaction,
-        notes
+        notes,
+        logged_at
       ) VALUES (
         ${petId},
         ${ownerUserId},
@@ -75,12 +80,13 @@ async function POST(request) {
         ${finishedMeal || false},
         ${waterIntake || null},
         ${vomitingOrReaction || false},
-        ${notes || null}
+        ${notes || null},
+        COALESCE(${when.value}::timestamptz, now())
       )
-      RETURNING *
+      RETURNING *, (SELECT species FROM pets WHERE pets.id = pet_id) AS pet_species
     `;
 
-    recordBusinessEvent("health_log_created");
+    recordBusinessEvent("health_log_created", "ok", "none", result[0]?.pet_species);
     return Response.json({ log: result[0] }, { status: 201 });
   } catch (error) {
     console.error("[health/food-logs] Error creating log:", error);

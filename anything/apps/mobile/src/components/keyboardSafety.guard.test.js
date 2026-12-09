@@ -39,6 +39,7 @@ const SRC = path.resolve(__dirname, "..");
 const FIELD_ONLY = {
   "app/messages.jsx": "search bar pinned at the top of the conversation list; the keyboard never covers it",
   "app/follows.jsx": "search bar at the top of a list; the keyboard never covers it",
+  "components/Health/VetRecord/RecordChangesModal.jsx": "search bar pinned above the change-history list; the keyboard never covers it",
   "app/search.jsx": "search field at the top of the search overlay; results list sits below it",
   "components/BreedPicker.jsx": "searchable breed list; hosted in onboarding / profile-edit / AddDogModal (all KeyboardAwareScrollView or KeyboardSafeSheet)",
   "components/Pets/RedeemInviteCard.jsx": "invite-code field hosted in pet-sharing (KeyboardAwareScrollView)",
@@ -61,7 +62,7 @@ const FIELD_ONLY = {
 const LEGACY_TRANSPARENT_MODALS = {
   "app/search.jsx": "fade overlay holding only the search field (see FIELD_ONLY)",
   "app/service/provider-post.jsx": "the <Modal> is a full-screen image viewer with NO input; the comment composer is a full-screen route lifted by a KeyboardAvoidingView",
-  "components/Health/PhotoCheck/PhotoCheckCaptureModal.jsx": "full-screen (transparent={false}) multi-step capture flow; KeyboardAvoidingView + KeyboardAwareScrollView, fully lifted. TODO: move onto KeyboardSafeSheet",
+  "components/Health/PhotoCheck/PhotoCheckCaptureModal.jsx": "full-screen (transparent={false}) multi-step capture flow; KeyboardAvoidingAnimatedView (padding, both platforms) + KeyboardAwareScrollView, fully lifted. TODO: move onto KeyboardSafeSheet",
   "components/Feed/BarkModal.jsx": "list + pinned comment composer; the composer is lifted by a KeyboardAvoidingView in the full-window overlay",
   "components/Services/ServicesDiscovery.jsx": "search field inside a bottom-sheet library sheet; lifted by KeyboardAvoidingAnimatedView",
 };
@@ -287,6 +288,26 @@ describe("keyboard-safety guard", () => {
         !uses(f.src, "KeyboardSafeSheet") &&
         !uses(f.src, "KeyboardSafeFormModal") &&
         !(f.rel in LEGACY_TRANSPARENT_MODALS),
+    ).map((f) => f.rel);
+    expect(offenders).toEqual([]);
+  });
+
+  it("rule 8: no keyboard-avoiding view that does nothing on Android (behavior undefined/null off iOS)", () => {
+    // `behavior={Platform.OS === "ios" ? "padding" : undefined}` is a no-op on Android, and the app is
+    // edge-to-edge (the window is not resized for the keyboard), so a pinned Save bar stayed under it
+    // (WalkRoutineModal, PhotoCheckCaptureModal; UX sweep 2026-12-07). Use KeyboardAvoidingAnimatedView
+    // behavior="padding" or KeyboardSafeSheet.
+    const offenders = FILES.filter((f) =>
+      /behavior=\{\s*Platform\.OS\s*===\s*["']ios["']\s*\?\s*["']\w+["']\s*:\s*(undefined|null)\s*\}/.test(f.src),
+    ).map((f) => f.rel);
+    expect(offenders).toEqual([]);
+  });
+
+  it("rule 9: KeyboardAvoidingAnimatedView gets no header-sized keyboardVerticalOffset", () => {
+    // Its frame is measured below the header already; an offset of insets.top + 44 counted the header
+    // twice and floated the composer ~100pt above the keyboard (chat #945, provider-post 2026-12-07).
+    const offenders = FILES.filter((f) =>
+      /<KeyboardAvoidingAnimatedView\b[^>]*keyboardVerticalOffset=\{[^}]*insets\.top/.test(f.src),
     ).map((f) => f.rel);
     expect(offenders).toEqual([]);
   });

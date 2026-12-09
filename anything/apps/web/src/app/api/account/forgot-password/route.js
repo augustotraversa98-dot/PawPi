@@ -1,8 +1,8 @@
 import sql from "@/app/api/utils/sql";
 import { withRequestContext, withSavepoint } from "@/app/api/utils/requestContext";
 import { sendEmail } from "@/app/api/utils/email";
+import { resetEmailBody, resetLang } from "@/app/api/utils/passwordResetEmail";
 import {
-  RESET_TOKEN_TTL_MINUTES,
   buildResetLink,
   generateResetToken,
   hashResetToken,
@@ -37,47 +37,11 @@ const GENERIC_RESPONSE = {
     "If an account exists for that email, we've sent a link to reset your password.",
 };
 
-function resetEmailBody(link) {
-  const text = [
-    "Hi,",
-    "",
-    "Someone asked to reset the password for your PawPi account. If that was you, open this link to choose a new one:",
-    "",
-    link,
-    "",
-    `This link works once and expires in ${RESET_TOKEN_TTL_MINUTES} minutes.`,
-    "",
-    "If you didn't ask for this, you can ignore this email — your password stays as it is.",
-    "",
-    "— PawPi 🐾",
-  ].join("\n");
-
-  const html = `
-    <div style="font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;color:#3B241B;line-height:1.6">
-      <p>Hi,</p>
-      <p>Someone asked to reset the password for your PawPi account. If that was you, choose a new one:</p>
-      <p>
-        <a href="${link}" style="display:inline-block;background:#FF6F61;color:#fff;text-decoration:none;padding:12px 20px;border-radius:12px;font-weight:bold">
-          Set a new password
-        </a>
-      </p>
-      <p style="color:#7A6254;font-size:14px">
-        This link works once and expires in ${RESET_TOKEN_TTL_MINUTES} minutes.
-      </p>
-      <p style="color:#7A6254;font-size:14px">
-        If you didn't ask for this, you can ignore this email — your password stays as it is.
-      </p>
-      <p>— PawPi 🐾</p>
-    </div>
-  `;
-
-  return { text, html };
-}
-
 async function POST(request) {
   try {
     const body = (await request.json().catch(() => ({}))) ?? {};
     const email = typeof body.email === "string" ? body.email.trim() : "";
+    const lang = resetLang(body.lang);
 
     if (!email) {
       // The one case that can't be an oracle: no address was supplied at all, so there is nothing
@@ -117,13 +81,13 @@ async function POST(request) {
       // the caller's side this is indistinguishable from an unknown address, which is the point.
       if (created?.[0]?.id == null) return;
 
-      const link = buildResetLink(resolveAppOrigin(request), token);
-      const { text, html } = resetEmailBody(link);
+      const link = buildResetLink(resolveAppOrigin(request), token, lang);
+      const { subject, text, html } = resetEmailBody(link, lang);
       // Never throws: with EMAIL_API_KEY unset it logs the intended send and returns
       // { sent:false } (see utils/email). A dormant email vendor must not break this endpoint.
       await sendEmail({
         to: user.email,
-        subject: "Reset your PawPi password",
+        subject,
         text,
         html,
       });

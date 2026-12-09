@@ -11,6 +11,14 @@ import {
   isDocumentEnrichmentConfigured,
 } from "@/app/api/utils/enrichment/document";
 
+const MAX_URL_CHARS = 2048;
+const MAX_NAME_CHARS = 255;
+const MAX_TEXT_CHARS = 200000; // same as DOCUMENT_LIMITS.maxTextChars
+
+function isOptionalString(value, maxChars) {
+  return value == null || (typeof value === "string" && value.length <= maxChars);
+}
+
 // POST /api/providers/[id]/enrich/document — CONFIRM-FIRST document enrichment (Phase 2 ticket 2.82).
 //
 // owner|admin uploads a price-list/menu (PDF or Excel/CSV) through the existing provider Storage
@@ -43,8 +51,14 @@ async function POST(request, { params }) {
     }
 
     const body = (await request.json().catch(() => ({}))) ?? {};
-    const { url, filename, mimeType } = body;
-    if (!url && !body.text) {
+    const { url, filename, mimeType, text } = body;
+    // Strict shape: every field is an optional, bounded string. Anything else (objects, arrays, a
+    // multi-megabyte text blob) is refused before it reaches a parser.
+    if (!isOptionalString(url, MAX_URL_CHARS) || !isOptionalString(filename, MAX_NAME_CHARS) ||
+      !isOptionalString(mimeType, MAX_NAME_CHARS) || !isOptionalString(text, MAX_TEXT_CHARS)) {
+      return Response.json({ error: "Invalid document" }, { status: 400 });
+    }
+    if (!url && !text) {
       return Response.json(
         { error: "A document url is required" },
         { status: 400 },
@@ -56,7 +70,7 @@ async function POST(request, { params }) {
       url,
       filename,
       mimeType,
-      text: body.text,
+      text,
     });
 
     return Response.json({

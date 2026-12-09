@@ -13,6 +13,10 @@ jest.mock("@/hooks/usePetProfile", () => ({
   useCurrentPet: () => ({ data: mockPet, isLoading: false }),
 }));
 jest.mock("@/hooks/useBottomClearance", () => () => 0);
+// The walk routine sheet reads the safe areas (the app root provides them; this render has no provider).
+jest.mock("react-native-safe-area-context", () => ({
+  useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }),
+}));
 jest.mock("@/hooks/useSingleFlight", () => (fn) => fn);
 jest.mock("@/components/RefreshableScrollView", () => {
   const { ScrollView } = require("react-native");

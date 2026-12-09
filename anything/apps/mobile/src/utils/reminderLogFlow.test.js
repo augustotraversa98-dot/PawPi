@@ -106,7 +106,7 @@ describe("routeReminderLog — explicit actions resolve to save/issue flows", ()
     ).toMatchObject({
       flow: LOG_FLOWS.MEDICAL_SAVE,
       status: "completed",
-      notes: "Added to vet record",
+      notes: null,
       savedToVetRecord: true,
     });
   });

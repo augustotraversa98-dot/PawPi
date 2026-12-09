@@ -58,7 +58,7 @@ test.each([
   petsAnswer = pets;
   const { findByText, queryByText } = render(<EntryPoint />);
   await findByText("redirect:/(tabs)");
-  expect(queryByText("redirect:/onboarding-photo")).toBeNull();
+  expect(queryByText("redirect:/onboarding")).toBeNull();
   expect(urls()).toContain("/api/pets?include_shared=1");
   expect(urls()).not.toContain("/api/providers"); // has a dog: the business check is not even paid for
 });
@@ -79,7 +79,7 @@ test("an owner with own + shared dogs goes to the app", async () => {
 test("#747 guarantee: a brand-new account (no own, no shared dog) still reaches onboarding", async () => {
   petsAnswer = [];
   const { findByText } = render(<EntryPoint />);
-  await findByText("redirect:/onboarding-photo");
+  await findByText("redirect:/onboarding");
 });
 
 test("#747 guarantee: a business-only account (no dog of any kind) still reaches Business home", async () => {
@@ -94,5 +94,5 @@ test("#747 guarantee: a transient empty read after the session knew a shared dog
   petsAnswer = [];
   const { findByText, queryByText } = render(<EntryPoint />);
   await findByText("redirect:/(tabs)");
-  await waitFor(() => expect(queryByText("redirect:/onboarding-photo")).toBeNull());
+  await waitFor(() => expect(queryByText("redirect:/onboarding")).toBeNull());
 });

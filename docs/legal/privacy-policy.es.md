@@ -8,7 +8,7 @@
   ley aplicable.
 -->
 
-**Última actualización:** 27 de noviembre de 2026
+**Última actualización:** 1 de diciembre de 2026
 
 Esta Política de Privacidad explica cómo Tanquetats 2022 ("PawPi", "nosotros") recopila, usa y
 comparte información cuando usás la aplicación móvil PawPi y los servicios relacionados (el
@@ -153,6 +153,8 @@ cuenta**.
   servidores funcionó o falló;
 - el tipo de error técnico cuando algo falla (por ejemplo, "error de red") y la pantalla donde
   ocurrió, nunca el mensaje del error ni lo que estabas haciendo;
+- cuántas notificaciones de recordatorio están programadas o visibles en tu teléfono, cuántas repiten
+  el mismo texto y si la app pudo leer esa lista, solo como números y nunca el texto;
 - la versión de la app, la versión principal de tu sistema operativo, tu plataforma (iOS o Android) y
   el idioma configurado (por ejemplo, "es-AR").
 
@@ -401,7 +403,10 @@ Conservamos tu información mientras tu cuenta esté activa o según sea necesar
 Servicio. Podés eliminar contenido individual dentro de la app en cualquier momento (publicaciones,
 comentarios, registros, mascotas). Cuando eliminás tu **cuenta**, borramos la cuenta y los datos que
 te pertenecen (tu perfil, tus mascotas y los registros asociados, incluidos tus pedidos y registros de
-pago en nuestra base de datos). Eliminar tu cuenta no borra los registros que pertenecen a otra persona
+pago en nuestra base de datos). Las fotos, los videos y los documentos que subiste para esos datos
+también se borran de nuestro almacenamiento de archivos, salvo los que todavía usa información que
+conservamos (ver abajo); las copias que un dispositivo ya mostró pueden quedar en su memoria.
+Eliminar tu cuenta no borra los registros que pertenecen a otra persona
 o a un negocio aparte: por ejemplo, el registro propio que un proveedor tiene de un turno pasado queda
 con ese proveedor (sin vínculo con tu cuenta), y un negocio que creaste es un perfil separado que no se
 elimina al borrar tu cuenta personal. También podemos conservar datos limitados cuando la ley lo exija
@@ -465,7 +470,7 @@ Económico Europeo; cuando el RGPD lo exige, usamos salvaguardas adecuadas para 
 
 Podés eliminar tu cuenta de forma permanente desde **Ajustes → Eliminar cuenta**. Esto elimina
 de forma irreversible tu cuenta y los datos que te pertenecen (tu perfil, tus mascotas y los registros
-asociados), salvo la conservación legal limitada descrita en la Sección 9. Esto es distinto de cerrar
+asociados, y los archivos que subiste para ellos), salvo la conservación legal limitada descrita en la Sección 9. Esto es distinto de cerrar
 sesión o restablecer los datos locales de la app.
 
 En los perros que otras personas compartieron con vos, podés elegir borrar las publicaciones que

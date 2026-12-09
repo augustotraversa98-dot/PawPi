@@ -4,6 +4,7 @@ import { resolveUserId } from "@/app/api/utils/currentUser";
 import { withRequestContext } from "@/app/api/utils/requestContext";
 import { moderationResponse } from "@/app/api/utils/moderateText";
 import { pushForOwnerNotification } from "@/app/api/utils/ownerNotifications";
+import { lostAlertBody, toLocale } from "@/app/api/utils/lostAlertCopy";
 
 // Notifications v2 (flag NOTIF_V2_ENABLED): at most this many followers get a PHONE push per activation (everyone
 // still gets the in-app alert). Bounds the work done inside the request transaction.
@@ -131,7 +132,7 @@ async function POST(request) {
     try {
       const petName = pets[0].name;
       const followers = await sql`
-        SELECT DISTINCT p.owner_user_id AS uid
+        SELECT DISTINCT p.owner_user_id AS uid, app_recipient_locale(p.owner_user_id) AS locale
         FROM pet_follows pf
         JOIN pets p ON p.id = pf.follower_pet_id
         WHERE pf.followed_pet_id = ${petId} AND p.owner_user_id <> ${userId}
@@ -140,7 +141,7 @@ async function POST(request) {
       for (const f of followers) {
         const [alert] = await sql`
           SELECT app_notify(${f.uid}, ${userId}, 'lost_alert', ${String(petId)},
-            ${`${petName} is missing${body.lastSeenArea ? ` near ${body.lastSeenArea}` : ""}. Keep an eye out!`}) AS id
+            ${lostAlertBody(toLocale(f.locale), { petName, area: body.lastSeenArea })}) AS id
         `;
         // The bell row is written first; the phone push (flag-gated, owner prefs / quiet hours / cap) follows.
         if (alert?.id != null && pushed < LOST_ALERT_PUSH_LIMIT) {

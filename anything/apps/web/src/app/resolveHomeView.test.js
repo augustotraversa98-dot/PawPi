@@ -8,9 +8,9 @@ describe("resolveHomeView", () => {
     expect(resolveHomeView({ loading: true, user: { id: 1 } })).toBe("loading");
   });
 
-  it("redirects a logged-in visitor to /provider", () => {
+  it("shows the public landing to a logged-in visitor too (never redirects away from the public site)", () => {
     expect(resolveHomeView({ loading: false, user: { id: 1 } })).toBe(
-      "redirect",
+      "landing",
     );
   });
 

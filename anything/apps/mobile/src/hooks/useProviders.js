@@ -65,6 +65,9 @@ export function useDiscoverProviders(arg = "vet") {
 export function useMyBookings() {
   return useQuery({
     queryKey: ["my-bookings", "owner"],
+    // Booking status is changed by the PROVIDER (confirm / decline / complete, on their device) and by the owner's
+    // Health → vet appointment edits, none of which can invalidate this cache: read it again on every opening.
+    refetchOnMount: "always",
     queryFn: async () => {
       // The upcoming/past split happens server-side against this DATE, so it must be the
       // device's own local calendar day (see route.js) — not left for the server to guess.
@@ -89,6 +92,8 @@ export function useBookingDetail(id) {
   return useQuery({
     queryKey: ["my-bookings", "detail", id],
     enabled: id != null,
+    refetchOnMount: "always", // same reason as useMyBookings: the provider changes the status remotely
+
     queryFn: async () => {
       const response = await fetch(`/api/me/bookings/${encodeURIComponent(id)}`);
       if (!response.ok) {
@@ -145,7 +150,7 @@ export function useWriteReview() {
   const queryClient = useQueryClient();
 
   return useMutation({
-    // mutateAsync({ providerId, rating, body?, pet_id? })
+    // mutateAsync({ providerId, rating, body?, pet_id?, appointment_id? })
     mutationFn: async ({ providerId, ...body }) => {
       const response = await fetch(`/api/providers/${providerId}/reviews`, {
         method: "POST",
@@ -162,7 +167,51 @@ export function useWriteReview() {
       queryClient.invalidateQueries({
         queryKey: ["providers", "reviews", variables?.providerId],
       });
+      queryClient.invalidateQueries({ queryKey: ["providers", "my-visit-review", variables?.providerId] });
       // Aggregate rating shows on discovery cards + the provider profile.
+      queryClient.invalidateQueries({ queryKey: ["providers", "discover"] });
+      queryClient.invalidateQueries({ queryKey: ["providers", "public"] });
+    },
+  });
+}
+
+// The caller's own review of ONE visit (or null): a visit is reviewed once, then shows that review and offers to update it.
+export const myVisitReviewKey = (providerId, appointmentId) => ["providers", "my-visit-review", providerId, appointmentId];
+export function useMyVisitReview(providerId, appointmentId, { enabled = true } = {}) {
+  return useQuery({
+    queryKey: myVisitReviewKey(providerId, appointmentId),
+    queryFn: async () => {
+      const response = await fetch(
+        `/api/providers/${providerId}/reviews?appointmentId=${encodeURIComponent(appointmentId)}`,
+      );
+      if (!response.ok) throw new Error("Failed to load your review");
+      const data = await response.json();
+      return data?.review ?? null;
+    },
+    enabled: enabled && providerId != null && appointmentId != null,
+  });
+}
+
+// The author updates their own review (stars and words).
+export function useUpdateReview() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    // mutateAsync({ providerId, reviewId, rating, body? })
+    mutationFn: async ({ providerId, reviewId, rating, body }) => {
+      const response = await fetch(`/api/providers/${providerId}/reviews`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ review_id: reviewId, rating, body: body ?? null }),
+      });
+      if (!response.ok) {
+        const error = await response.json().catch(() => ({}));
+        throw new Error(error.error || "Failed to update review");
+      }
+      return response.json(); // { review }
+    },
+    onSuccess: (_data, variables) => {
+      queryClient.invalidateQueries({ queryKey: ["providers", "reviews", variables?.providerId] });
+      queryClient.invalidateQueries({ queryKey: ["providers", "my-visit-review", variables?.providerId] });
       queryClient.invalidateQueries({ queryKey: ["providers", "discover"] });
       queryClient.invalidateQueries({ queryKey: ["providers", "public"] });
     },
@@ -361,6 +410,8 @@ export function useMarkThreadRead() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["threads", "owner"] });
       queryClient.invalidateQueries({ queryKey: ["threads", "unread"] });
+      // Business inbox too: else the thread keeps its unread border/count until the next poll.
+      queryClient.invalidateQueries({ queryKey: ["threads", "provider"] });
     },
   });
 }

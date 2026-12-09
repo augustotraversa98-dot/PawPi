@@ -1,19 +1,21 @@
 import { langFromSearch } from "@/lib/legal/lang";
 import { APP_STORE_ID, SITE_URL, appStoreUrl } from "@/lib/brand/tokens";
 import { HOME_COPY } from "@/lib/home/copy";
+import { LEGAL_DESCRIPTIONS, LEGAL_TITLES } from "@/lib/legal/titles";
+import { landingByPath } from "@/lib/landings/pages";
+import { ORGANIZATION } from "@/lib/landings/meta";
 import { DEFAULT_VISITOR_LANG, htmlLang, isVisitorLangPath, langParam } from "@/lib/publicPet/lang";
 
 // <head> data for the public pages that must be in the SERVER-rendered HTML: link-preview crawlers and
 // Safari's smart banner read the raw document and never run our scripts. components/brand/PublicHead.jsx
-// renders it from root.tsx. Title/description/canonical/hreflang stay client-managed (useDocumentHead),
-// so each tag has exactly one owner.
+// renders it from root.tsx, and it is the only owner of these tags (no page calls useDocumentHead for them).
 
-// The public marketing/legal pages.
+// The public marketing/legal pages, plus every use-case landing page (lib/landings/pages.js).
 const PUBLIC_PATHS = ["/", "/privacy", "/terms", "/eula", "/support"];
 
 export function isPublicPath(pathname) {
   const path = String(pathname || "").replace(/(.)\/+$/, "$1");
-  return PUBLIC_PATHS.includes(path);
+  return PUBLIC_PATHS.includes(path) || landingByPath(path) != null;
 }
 
 // Pages under /p/ (pet tag, vet card) open for anyone holding the private link and show one pet's data,
@@ -33,6 +35,43 @@ export function documentLang(pathname, search, visitorLang) {
   }
   if (!isPublicPath(pathname)) return "en";
   return langFromSearch(search) === "en" ? "en" : "es-AR";
+}
+
+// The <title> of the homepage and the legal/support pages, in the server-rendered HTML so crawlers that never
+// run scripts still read it. Landing pages get theirs from lib/landings/meta.js instead. A legal page title
+// carries the brand ("Política de Privacidad | PawPi") so a search result says whose policy it is.
+export function publicPageTitle(pathname, search) {
+  const lang = langFromSearch(search);
+  const path = String(pathname || "").replace(/(.)\/+$/, "$1");
+  if (path === "/") return HOME_COPY[lang].title;
+  const legal = LEGAL_TITLES[path.slice(1)];
+  if (!legal) return null;
+  return /PawPi/.test(legal[lang]) ? legal[lang] : `${legal[lang]} | PawPi`;
+}
+
+// The whole SEO <head> of the homepage and the legal/support pages: title, meta description, canonical and
+// hreflang alternates (es-AR default URL, English at ?lang=en, x-default → Spanish). Server-rendered by
+// components/brand/PublicHead.jsx, so search engines and AI crawlers that never run our scripts read every tag
+// (before, description/canonical/hreflang were added by client JavaScript only). Null for any other path.
+export function publicPageHead(pathname, search) {
+  const path = String(pathname || "").replace(/(.)\/+$/, "$1");
+  const title = publicPageTitle(path, search);
+  if (!title) return null;
+  const lang = langFromSearch(search);
+  const description =
+    path === "/" ? HOME_COPY[lang].description : LEGAL_DESCRIPTIONS[path.slice(1)]?.[lang];
+  const base = `${SITE_URL}${path}`;
+  const en = `${base}?lang=en`;
+  return {
+    title,
+    description,
+    links: [
+      { rel: "canonical", href: lang === "en" ? en : base },
+      { rel: "alternate", hrefLang: "es-AR", href: base },
+      { rel: "alternate", hrefLang: "en", href: en },
+      { rel: "alternate", hrefLang: "x-default", href: base },
+    ],
+  };
 }
 
 export function appleItunesAppContent() {
@@ -77,6 +116,8 @@ export function buildHomeJsonLd({ search }) {
     applicationCategory: "LifestyleApplication",
     url: lang === "en" ? `${SITE_URL}/?lang=en` : `${SITE_URL}/`,
     downloadUrl: appStoreUrl(lang),
+    inLanguage: ["es-AR", "en"],
+    publisher: ORGANIZATION,
   };
   // "<" is escaped so no value can ever close the surrounding <script> element.
   return JSON.stringify(data).replace(/</g, "\\u003c");

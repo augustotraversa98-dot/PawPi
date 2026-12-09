@@ -18,6 +18,34 @@ commits. Keep this file in step with the master plan every time priorities chang
 
 ---
 
+## 2026-12-06 — Onboarding focus picks saved per owner — migration 0170 to HAND-APPLY (verify_0170), server route + mobile wiring; needs the next EAS build
+- **New column** `user_profiles.onboarding_focus text[]` (0170): the Health / Tracking / Social / Training picks from the Focus step. NULL = never answered or skipped; existing owners stay NULL (no backfill). Not read by any feature yet; kept for future personalisation.
+- **Written by** `PUT /api/user-profile/onboarding-focus` (own row only, `WHERE auth_user_id` = session user; known keys only; 200 no-op before 0170 is applied). The app sends it when the Focus step is completed with at least one pick; Skip sends nothing. Nothing else in the onboarding flow changed.
+- **To do by hand:** apply `supabase/migrations/0170_onboarding_focus.sql`, run `supabase/verify_0170.sql` (all rows PASS), then run the Supabase Security advisor and confirm nothing new.
+
+## 2026-12-06 — Onboarding: "What's your focus?" + Tracking / Health quick-setup + activation recap — mobile only, needs the next EAS build; no migration, no server change
+- **Flow** (after the dog is created, replacing the old 🎉 screen): Focus (Health / Tracking / Social / Training, multi-select, none pre-selected, Skip) → Tracking quick-setup if picked → Health quick-setup if picked → Recap. Social / Training add no step and write nothing (kept on-device only for now).
+- **Real data only, existing paths:** routines via `routinesStore.addRoutine` (same shapes as the More → Reminders forms, fully editable afterwards); vet visit via `/api/vet-appointments`; "already done" via `/api/health/medical-care-logs` (a vaccine also lands in `pet_vaccinations`); clinic history via the Vet Record conditions / allergies and `/api/health/medications`. The recap reads the created rows back and counts only those.
+- **Argentina checklist** (`src/data/onboardingHealthChecklist.js`, version `ar-2026-12`): rabies is tagged "Required by law" (Ley 22.953); combo vaccine, deworming, flea & tick and the annual checkup are "Vet-recommended". Puppies (< ~6 months) get a one-line dose note.
+- **Reminder engine:** new opt-in item flag `dueImmediately` so "Still needs doing" shows in Health → Today straight away (otherwise an item saved after 09:00 waited for its next repeat). Unflagged routines are unchanged.
+- **Later:** full puppy multi-dose scheduling; storing the focus choice server-side (would need a `user_profiles` column).
+
+## 2026-12-02 — Admin console night run: own sign-in, nothing before sign-in, audit log, Overview / Users / Businesses, roles — 4 migrations to hand-apply, gate still OFF
+Report: [`night-run/2026-12-02/REPORT-admin-console.md`](night-run/2026-12-02/REPORT-admin-console.md).
+- **Merged:** signed-in businesses reach the public site again (#910); admin-host sign-in of its own + server-side admin check before any console response (#913); gate verification suite + morning checklist (#920); audit log (#922, **0166**); Overview + Users (#923, **0167**); roles owner / moderator / support (#924, **0168**); Businesses screen (#925, **0169**).
+- **Draft, owner merges:** #926 removes the admin entries from the business panel and the www `/admin/moderation` page (merge after the admin host is confirmed working).
+- **To do by hand:** apply 0166 → 0169 with their verify files; set `ADMIN_CONSOLE_URL`, `ADMIN_LEGACY_REDIRECT_UNTIL`, then `ADMIN_CONSOLE_HOST` (last) on Railway (`docs/admin-console-host.md` → Morning checklist).
+- **Next (design notes only):** second factor, system health, AI cost, support inbox: [`admin-console-next.md`](admin-console-next.md).
+
+## 2026-11-28 — Smart Entry (typed and voice entry): built, OFF in production
+Report: [`night-run/2026-11-28/REPORT-smart-entry.md`](night-run/2026-11-28/REPORT-smart-entry.md).
+- **Merged:** server parse + status (#879), app Quick add and review (#880), voice dictation in JavaScript (#881), dormant ElevenLabs proxy (#883), reminder-date fix (#884). No SQL.
+- **Drafts for the owner:** native speech packaging (#882), privacy wording (#885).
+- **Off:** `SMART_ENTRY_ENABLED` is unset. Before turning it on: review `utils/smartEntry/intervals.js`, merge the privacy wording, ship a new build. Turn on with `SMART_ENTRY_ALLOWED_USERS=<your user_profiles.id>` set at the same time (unset list = nobody; `*` = everyone). No live model call or phone test has happened.
+- **Found:** existing manual vaccine and preventive reminders fire every day, and one-time ones a day early in Argentina. Not fixed by this run; separate PR #886 is open.
+
+---
+
 ## 2026-11-27 — Smart Entry (typed and voice entry), parts 1 and 2: not started
 Report: [`night-run/2026-11-27/REPORT-smart-entry.md`](night-run/2026-11-27/REPORT-smart-entry.md).
 - **Blocked:** the night-run brief arrived without the Part 1 and Part 2 task text. No code, SQL, flag or build.
@@ -194,7 +222,7 @@ Report: [`night-run/2026-11-26/REPORT-build34-vet-sharing.md`](night-run/2026-11
 
 ## 2026-11-25 — Website agent discovery (isitagentready.com checks) — web-only, Railway deploy on merge, no EAS build, no migration
 - New `utils/agentDiscovery.js` middleware (GET/HEAD only, exact paths only; `/api/*` byte-identical, pinned by test): RFC 8288 `Link` headers on the five public pages; `text/markdown` versions when `Accept` asks (`Vary: Accept`, `x-markdown-tokens`), built from `lib/home/copy.js` and `content/legal`.
-- `/.well-known/api-catalog` (one real entry: `/api/health/deep`), `/.well-known/agent-skills/index.json` (empty: none published), `/.well-known/ai-catalog.json` (one entry: the API catalog).
+- `/.well-known/api-catalog` (one real entry: `/api/health/deep`), `/.well-known/agent-skills/index.json` (two `skill-md` skills, `pawpi-overview` and `pawpi-lost-dog-qr-tag`, from `src/lib/agent/skills.js`), `/.well-known/ai-catalog.json` (one entry: the API catalog).
 - Skipped on purpose: MCP server card (no MCP server), WebMCP (would expose signed-in actions), DNS-AID + DNSSEC (DNS work, owner). No cache rules, no change to CSP or probe-path exemptions.
 
 ---

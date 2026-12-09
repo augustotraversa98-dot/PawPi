@@ -16,7 +16,7 @@ vi.mock('@opentelemetry/api', () => otel.api);
 // The REAL porsager Query class (what `sql\`...\`` returns): built by an actual `postgres` instance (lazy --
 // nothing connects until a query is awaited) and then driven by a fake handler, so no database is needed.
 import postgres from 'postgres';
-import { classifySqlOp, observeQuery, sqlTextOf, DB_OPS } from './dbMetrics.js';
+import { classifySqlOp, observeQuery, sqlTextOf, DB_OPS, sqlstateClassOf } from './dbMetrics.js';
 
 beforeEach(() => {
   otel.calls.length = 0;
@@ -96,8 +96,17 @@ describe('observeQuery', () => {
     const { q } = makeQuery('INSERT INTO pets (a) values (1)', (query) => query.reject(boom));
     observeQuery(q, q.strings);
     await expect(q).rejects.toBe(boom);
-    expect(otel.calls.find((c) => c.name === 'pawpi_db_errors_total').attrs).toEqual({ op: 'insert' });
+    expect(otel.calls.find((c) => c.name === 'pawpi_db_errors_total').attrs).toEqual({ op: 'insert', sqlstate: '23' });
     expect(otel.calls.find((c) => c.name === 'pawpi_db_query_duration_seconds').attrs).toEqual({ op: 'insert' });
+  });
+
+  it('labels the SQLSTATE class only (bounded), "none" without a Postgres code', async () => {
+    expect(sqlstateClassOf({ code: '22P02' })).toBe('22'); // invalid_text_representation (e.g. petId=abc)
+    expect(sqlstateClassOf({ code: '42883' })).toBe('42'); // undefined_function (schema probe miss)
+    expect(sqlstateClassOf({ code: '57014' })).toBe('57'); // statement timeout
+    expect(sqlstateClassOf({ code: 'ECONNRESET' })).toBe('none');
+    expect(sqlstateClassOf(new Error('x'))).toBe('none');
+    expect(sqlstateClassOf(undefined)).toBe('none');
   });
 
   it('.catch() and .finally() chains behave identically and record once', async () => {

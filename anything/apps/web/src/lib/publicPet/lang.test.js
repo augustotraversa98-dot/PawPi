@@ -50,12 +50,13 @@ describe("isVisitorLangPath", () => {
     "/account/signup",
     "/account/forgot-password",
     "/account/reset-password/",
+    "/account/logout",
   ])(
     "%s follows the viewer",
     (path) => expect(isVisitorLangPath(path)).toBe(true),
   );
 
-  it.each(["/", "/privacy", "/providers", "/account/logout", "/admin/moderation", "/vet-invites", "/pets", undefined])(
+  it.each(["/", "/privacy", "/providers", "/account/logouts", "/admin/moderation", "/vet-invites", "/pets", undefined])(
     "%s does not",
     (path) => expect(isVisitorLangPath(path)).toBe(false),
   );

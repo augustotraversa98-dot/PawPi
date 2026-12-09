@@ -1,14 +1,17 @@
 import React, { useState, useEffect } from "react";
+import { withFriendlyError } from "@/utils/withFriendlyError";
 import { COLORS } from "@/constants/theme";
 import {
   View,
   Text,
   TouchableOpacity,
   ScrollView,
-  Switch,
   Alert,
   Platform,
+  Linking,
+  AppState,
 } from "react-native";
+import { Switch } from "@/components/ui/Switch";
 import {
   Bell,
   Moon,
@@ -25,14 +28,14 @@ import { useTranslation } from "react-i18next";
 
 const C = {
   cream: COLORS.cream,
-  card: "#FFFBF7",
+  card: COLORS.card,
   coral: COLORS.coral,
-  peach: "#FFE5D9",
+  peach: COLORS.peach,
   terracotta: COLORS.terracotta,
   warmBrown: COLORS.warmBrown,
-  mutedBrown: "#8B7355",
+  mutedBrown: COLORS.mutedBrown,
   sage: COLORS.sage,
-  sand: "#F5EDE4",
+  sand: COLORS.sand,
 };
 
 export default function SettingsTab() {
@@ -42,19 +45,33 @@ export default function SettingsTab() {
   const [timeSensitiveEnabled, setTimeSensitiveEnabled] = useState(true);
   const [quietHoursEnabled, setQuietHoursEnabled] = useState(false);
   const SHOW_QUIET_HOURS = false;
+  // Push / time-sensitive / sound switches were screen-local state that nothing read: turning
+  // "Push Notifications" off still delivered every reminder, and all three reset on reopen. Hidden
+  // (like quiet hours) until they are wired to the scheduler; per-dog switches below are real.
+  const SHOW_UNWIRED_PREFS = false;
   const [soundEnabled, setSoundEnabled] = useState(true);
   const [permissionStatus, setPermissionStatus] = useState(null);
 
   useEffect(() => {
     checkPermissionStatus();
+    // Coming back from the phone's settings ("Open Settings" below) must show the new state:
+    // the card used to keep saying "disabled" after the owner switched notifications on.
+    const sub = AppState.addEventListener("change", (next) => {
+      if (next === "active") checkPermissionStatus();
+    });
+    return () => sub?.remove?.();
   }, []);
 
   const checkPermissionStatus = async () => {
-    const { status } = await Notifications.getPermissionsAsync();
-    setPermissionStatus(status);
+    try {
+      const { status } = await Notifications.getPermissionsAsync();
+      setPermissionStatus(status);
+    } catch {
+      // Unknown state: keep whatever the card shows (the card hides itself while null).
+    }
   };
 
-  const handleNotificationPermission = async () => {
+  const handleNotificationPermission = withFriendlyError(async () => {
     const { status: existingStatus } =
       await Notifications.getPermissionsAsync();
 
@@ -87,15 +104,19 @@ export default function SettingsTab() {
           {
             text: t("reminderSettings.openSettings", "Open Settings"),
             onPress: () => {
+              // iOS: the app's notification settings. Android: the app's system settings page
+              // (Notifications is one tap in) — this button used to do nothing there.
               if (Platform.OS === "ios") {
                 Notifications.openSettingsAsync();
+              } else {
+                Linking.openSettings().catch(() => {});
               }
             },
           },
         ],
       );
     }
-  };
+  });
 
   const handleQuietHoursConfig = () => {
     Alert.alert(
@@ -190,6 +211,7 @@ export default function SettingsTab() {
         </View>
 
         <Switch
+          accessibilityLabel={title}
           value={value}
           onValueChange={onValueChange}
           trackColor={{ false: C.sand, true: (color || C.sage) + "60" }}
@@ -256,6 +278,7 @@ export default function SettingsTab() {
         </View>
         {!isGranted && (
           <TouchableOpacity
+            accessibilityRole="button"
             onPress={handleNotificationPermission}
             style={{
               backgroundColor: C.coral,
@@ -298,6 +321,7 @@ export default function SettingsTab() {
       {/* DEV-only diagnostic — fastest on-device proof local notifications fire */}
       {__DEV__ && (
         <TouchableOpacity
+          accessibilityRole="button"
           onPress={handleSendTestNotification}
           style={{
             backgroundColor: C.warmBrown,
@@ -316,11 +340,11 @@ export default function SettingsTab() {
       {/* Explanation */}
       <View
         style={{
-          backgroundColor: "#E3F2FD",
+          backgroundColor: C.sand,
           borderRadius: 16,
           padding: 16,
           borderWidth: 1,
-          borderColor: "#BBDEFB",
+          borderColor: C.peach,
           marginBottom: 20,
         }}
       >
@@ -328,13 +352,13 @@ export default function SettingsTab() {
           style={{
             fontSize: 13,
             fontWeight: "700",
-            color: "#1565C0",
+            color: C.warmBrown,
             marginBottom: 8,
           }}
         >
           {t("reminderSettings.howTitle", "How reminders work")}
         </Text>
-        <Text style={{ fontSize: 13, color: "#1976D2", lineHeight: 19 }}>
+        <Text style={{ fontSize: 13, color: C.mutedBrown, lineHeight: 19 }}>
           {t(
             "reminderSettings.howBody",
             "PawPi can remind you about feeding, walks, medication, and photo checks so your pet's care routine stays on track. Routines you create automatically generate reminders.",
@@ -345,6 +369,8 @@ export default function SettingsTab() {
       {/* Per dog, on this phone only (PR5b 1D) */}
       <DogReminderSwitches />
 
+      {SHOW_UNWIRED_PREFS && (
+        <>
       {/* Notification Settings */}
       <Text
         style={{
@@ -389,6 +415,9 @@ export default function SettingsTab() {
         color={C.sage}
       />
 
+        </>
+      )}
+
       {/* Quiet hours is not built yet (its only action was a "coming soon" alert —
           AUDIT_2026-09 A-33). Hidden until it does something; flip to re-enable. */}
       {SHOW_QUIET_HOURS && (
@@ -401,33 +430,34 @@ export default function SettingsTab() {
         )}
         value={quietHoursEnabled}
         onValueChange={setQuietHoursEnabled}
-        color="#4DB8E8"
+        color={C.terracotta}
       />
       )}
 
       {SHOW_QUIET_HOURS && quietHoursEnabled && (
         <TouchableOpacity
+          accessibilityRole="button"
           onPress={handleQuietHoursConfig}
           style={{
-            backgroundColor: "#E0F2FE",
+            backgroundColor: C.sand,
             borderRadius: 12,
             padding: 14,
             marginBottom: 12,
             borderWidth: 1,
-            borderColor: "#BAE6FD",
+            borderColor: C.peach,
           }}
         >
           <Text
             style={{
               fontSize: 13,
               fontWeight: "600",
-              color: "#0C4A6E",
+              color: C.warmBrown,
               marginBottom: 4,
             }}
           >
             {t("reminderSettings.configQuietHours", "Configure Quiet Hours")}
           </Text>
-          <Text style={{ fontSize: 12, color: "#0369A1" }}>
+          <Text style={{ fontSize: 12, color: C.mutedBrown }}>
             {t(
               "reminderSettings.quietHoursDefault",
               "Default: 22:00 - 07:00 · Tap to customize",
@@ -436,48 +466,8 @@ export default function SettingsTab() {
         </TouchableOpacity>
       )}
 
-      {/* Snooze Options */}
-      <Text
-        style={{
-          fontSize: 13,
-          fontWeight: "700",
-          color: C.mutedBrown,
-          marginBottom: 12,
-          marginTop: 20,
-          textTransform: "uppercase",
-          letterSpacing: 0.5,
-        }}
-      >
-        {t("reminderSettings.snooze", "Snooze")}
-      </Text>
-
-      <View
-        style={{
-          backgroundColor: C.card,
-          borderRadius: 16,
-          padding: 16,
-          borderWidth: 1,
-          borderColor: C.peach,
-          marginBottom: 12,
-        }}
-      >
-        <Text
-          style={{
-            fontSize: 15,
-            fontWeight: "700",
-            color: C.warmBrown,
-            marginBottom: 8,
-          }}
-        >
-          {t("reminderSettings.snoozeDurationTitle", "Default Snooze Duration")}
-        </Text>
-        <Text style={{ fontSize: 13, color: C.mutedBrown, lineHeight: 19 }}>
-          {t(
-            "reminderSettings.snoozeDurationOptions",
-            "10 minutes, 30 minutes, 1 hour, Tonight, Tomorrow",
-          )}
-        </Text>
-      </View>
+      {/* A "Default Snooze Duration" card used to sit here: it only listed the snooze choices and could not be changed,
+          so it read as a broken setting. The choices are offered where they are used (Snooze on a reminder). */}
 
       {/* Info */}
       <View

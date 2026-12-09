@@ -2,6 +2,8 @@ import sql from "@/app/api/utils/sql";
 import { auth } from "@/auth";
 import { resolveUserId } from "@/app/api/utils/currentUser";
 import { withRequestContext } from "@/app/api/utils/requestContext";
+import { adminAllowed } from "@/app/api/utils/adminOnly";
+import { recordAdminAction } from "@/app/api/utils/adminAudit";
 
 // POST /api/admin/reports/[id]/action — act on a report (Guideline 1.2, T2). Admin-only.
 //   body { action: 'hide'|'remove'|'dismiss', ban?: boolean }
@@ -23,8 +25,8 @@ async function POST(request, { params }) {
     if (!userId) {
       return Response.json({ error: "Forbidden" }, { status: 403 });
     }
-    const [{ is_admin }] = await sql`SELECT app_is_admin() AS is_admin`;
-    if (!is_admin) {
+    // Roles (0168): the narrower permission for this endpoint; app_is_admin() until 0168 is applied.
+    if (!(await adminAllowed("reports.act"))) {
       return Response.json({ error: "Forbidden" }, { status: 403 });
     }
 
@@ -47,6 +49,12 @@ async function POST(request, { params }) {
       }
       throw e;
     }
+    // Audit log (0166): one row per action; a ban is recorded as report_ban with the content action as its decision.
+    await recordAdminAction(ban ? "report_ban" : `report_${action}`, {
+      targetType: "report",
+      targetId: reportId,
+      metadata: { decision: action, ban },
+    });
     return Response.json({ actioned: true, action, ban });
   } catch (error) {
     console.error("[POST /api/admin/reports/[id]/action] Error:", error.message);

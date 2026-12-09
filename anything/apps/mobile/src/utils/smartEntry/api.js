@@ -3,13 +3,26 @@
 
 export const MAX_TEXT_LENGTH = 2000;
 
-/** { enabled }. A 404 is the server's "off"; any other problem throws (the caller then shows nothing). */
+export const DEFAULT_MAX_SECONDS = 60;
+const OFF = { enabled: false, voice: false, voiceProvider: null, maxSeconds: DEFAULT_MAX_SECONDS };
+
+/**
+ * { enabled, voice, voiceProvider, maxSeconds }. A 404 is the server's "off"; any other problem throws (the caller then
+ * shows nothing). voice: the server can turn a recording into text (the app records); otherwise phone dictation is used.
+ */
 export async function fetchSmartEntryStatus() {
   const res = await fetch("/api/smart-entry/status");
-  if (res.status === 404) return { enabled: false };
+  if (res.status === 404) return OFF;
   if (!res.ok) throw new Error(`smart entry status ${res.status}`);
   const data = await res.json();
-  return { enabled: data?.enabled === true };
+  const enabled = data?.enabled === true;
+  const seconds = Number(data?.maxSeconds);
+  return {
+    enabled,
+    voice: enabled && data?.voice === true,
+    voiceProvider: enabled && typeof data?.voiceProvider === "string" ? data.voiceProvider : null,
+    maxSeconds: Number.isInteger(seconds) && seconds > 0 && seconds <= DEFAULT_MAX_SECONDS ? seconds : DEFAULT_MAX_SECONDS,
+  };
 }
 
 /** The IANA time zone of the phone, or "UTC" when the engine cannot tell. */
@@ -25,13 +38,23 @@ export function deviceTimeZone() {
  * Ask for a proposal. NEVER throws.
  * @returns {Promise<{ ok: true, items: object[], questions: object[] } | { ok: false, reason: "offline"|"busy"|"disabled"|"denied"|"failed" }>}
  */
-export async function requestProposal({ petId, text, locale, today, species }) {
+export async function requestProposal({ petId, petIds, text, locale, today, species, topic }) {
   let res;
+  // Several pets: the server checks each one and tags every item with the pet it is about.
+  const pets = Array.isArray(petIds) && petIds.length > 1 ? { petIds } : { petId: petId ?? petIds?.[0] };
   try {
     res = await fetch("/api/smart-entry/parse", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ petId, text, locale, timezone: deviceTimeZone(), today, species: species || undefined }),
+      body: JSON.stringify({
+        ...pets,
+        text,
+        locale,
+        timezone: deviceTimeZone(),
+        today,
+        species: species || undefined,
+        topic: topic || undefined,
+      }),
     });
   } catch {
     return { ok: false, reason: "offline" };
@@ -44,6 +67,37 @@ export async function requestProposal({ petId, text, locale, today, species }) {
     const data = await res.json();
     if (data?.degraded || !Array.isArray(data?.items)) return { ok: false, reason: "failed" };
     return { ok: true, items: data.items, questions: Array.isArray(data.questions) ? data.questions : [] };
+  } catch {
+    return { ok: false, reason: "failed" };
+  }
+}
+
+/**
+ * Send one recording to the server's speech-to-text proxy. NEVER throws. The file is the caller's to delete.
+ *   keyterms: the pets' names, so the provider hears "Mango" as a name.
+ * @returns {Promise<{ ok: true, text: string } | { ok: false, reason: "offline"|"busy"|"too_long"|"disabled"|"failed" }>}
+ */
+export async function transcribeRecording({ uri, language, keyterms = [] }) {
+  const form = new FormData();
+  form.append("audio", { uri, name: "voice.m4a", type: "audio/mp4" });
+  if (language === "es" || language === "en") form.append("language", language);
+  const names = keyterms.map((k) => String(k || "").replace(/,/g, " ").trim()).filter(Boolean);
+  if (names.length) form.append("keyterms", names.join(","));
+  let res;
+  try {
+    res = await fetch("/api/smart-entry/transcribe", { method: "POST", body: form });
+  } catch {
+    return { ok: false, reason: "offline" };
+  }
+  if (res.status === 429) return { ok: false, reason: "busy" };
+  if (res.status === 413) return { ok: false, reason: "too_long" };
+  if (res.status === 404 || res.status === 403 || res.status === 503) return { ok: false, reason: "disabled" };
+  if (!res.ok) return { ok: false, reason: "failed" };
+  try {
+    const data = await res.json();
+    const text = typeof data?.text === "string" ? data.text.trim() : "";
+    if (data?.degraded || !text) return { ok: false, reason: "failed" };
+    return { ok: true, text };
   } catch {
     return { ok: false, reason: "failed" };
   }

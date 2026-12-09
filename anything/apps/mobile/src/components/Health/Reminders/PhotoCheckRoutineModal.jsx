@@ -5,14 +5,17 @@ import {
   Text,
   TouchableOpacity,
   TextInput,
-  Switch,
   Alert,
 } from "react-native";
+import { Switch } from "@/components/ui/Switch";
 import { Check, ChevronDown, ChevronUp } from "lucide-react-native";
 import { useTranslation } from "react-i18next";
+import { bodyAreaFits, bodyAreasFor } from "@/constants/species";
+import { speciesT } from "@/utils/speciesCopy";
 import KeyboardSafeFormModal from "@/components/KeyboardSafeFormModal";
+import useFormBaseline from "@/hooks/useFormBaseline";
 import { cadenceLabel } from "./CadenceFrequencySelector";
-import { DAY_CHIP_LABELS } from "./DayChips";
+import { dayChipLabel } from "./DayChips";
 import ScheduleBlock, {
   scheduleFromItem,
   defaultSchedule,
@@ -153,10 +156,12 @@ export default function PhotoCheckRoutineModal({
   onClose,
   onSave,
   editingRoutine,
+  // The active pet's species (0178): body areas that don't fit it are not offered (an area already chosen stays).
+  species,
 }) {
   const { t } = useTranslation();
   // Multi-select body areas
-  const [selectedBodyAreas, setSelectedBodyAreas] = useState(["paws"]);
+  const [selectedBodyAreas, setSelectedBodyAreas] = useState(() => [bodyAreasFor(species)[0]]);
 
   // Schedule mode: "same" or "custom"
   const [scheduleMode, setScheduleMode] = useState("same");
@@ -232,13 +237,18 @@ export default function PhotoCheckRoutineModal({
       }
     } else {
       // New routine - reset to defaults
-      setSelectedBodyAreas(["paws"]);
+      setSelectedBodyAreas([bodyAreasFor(species)[0]]);
       setScheduleMode("same");
       setSharedSchedule(newPhotoSchedule());
       setCustomSchedules({});
       setExpandedAreas({});
     }
-  }, [editingRoutine, visible]);
+  }, [editingRoutine, visible, species]);
+  // Android Back / X on an edited photo-check schedule asks before throwing it away (R2-F-11).
+  const isDirty = useFormBaseline(
+    { selectedBodyAreas, scheduleMode, sharedSchedule, customSchedules },
+    { visible, resetKeys: [editingRoutine] },
+  );
 
   const toggleBodyArea = (areaValue) => {
     if (selectedBodyAreas.includes(areaValue)) {
@@ -342,8 +352,9 @@ export default function PhotoCheckRoutineModal({
     };
 
     if (editingRoutine?.id) routine.id = editingRoutine.id;
+    // The routines screen closes this sheet once the routine is stored. A failed save leaves it open with
+    // everything as typed (closing first threw the person's input away behind the error message).
     onSave(routine);
-    onClose();
   };
 
   // Live summary for the collapsed Body-areas header: list labels up to two,
@@ -361,6 +372,7 @@ export default function PhotoCheckRoutineModal({
     <KeyboardSafeFormModal
       visible={visible}
       onClose={onClose}
+      isDirty={isDirty}
       title={
         editingRoutine
           ? t("routinesUi.photoCheck.titleEdit")
@@ -384,6 +396,7 @@ export default function PhotoCheckRoutineModal({
         testID="photo-bodyareas-toggle"
         onPress={() => setBodyAreasExpanded((e) => !e)}
         accessibilityRole="button"
+        accessibilityState={{ expanded: !!bodyAreasExpanded }}
         activeOpacity={0.7}
         style={{
           backgroundColor: C.card,
@@ -414,10 +427,14 @@ export default function PhotoCheckRoutineModal({
       </TouchableOpacity>
       {bodyAreasExpanded && (
       <View style={{ gap: 10, marginBottom: 24 }}>
-        {BODY_AREAS.map((area) => {
+        {BODY_AREAS.filter(
+          (area) => bodyAreaFits(species, area.value) || selectedBodyAreas.includes(area.value),
+        ).map((area) => {
           const isSelected = selectedBodyAreas.includes(area.value);
           return (
             <TouchableOpacity
+              accessibilityRole="button"
+              accessibilityState={{ selected: isSelected }}
               key={area.value}
               onPress={() => toggleBodyArea(area.value)}
               style={{
@@ -454,7 +471,7 @@ export default function PhotoCheckRoutineModal({
                     color: isSelected ? ACCENT : C.warmBrown,
                   }}
                 >
-                  {t(`routineCard.areas.${area.value}`)}
+                  {speciesT(t, species, `routineCard.areas.${area.value}`)}
                 </Text>
                 <Text style={{ fontSize: 12, color: C.mutedBrown }}>
                   {t("routinesUi.photoCheck.recommended", {
@@ -483,6 +500,7 @@ export default function PhotoCheckRoutineModal({
           </Text>
           <View style={{ gap: 8, marginBottom: 20 }}>
             <TouchableOpacity
+              accessibilityRole="button"
               onPress={() => handleScheduleModeChange("same")}
               style={{
                 backgroundColor: scheduleMode === "same" ? ACCENT + "20" : C.card,
@@ -503,6 +521,7 @@ export default function PhotoCheckRoutineModal({
               </Text>
             </TouchableOpacity>
             <TouchableOpacity
+              accessibilityRole="button"
               onPress={() => handleScheduleModeChange("custom")}
               style={{
                 backgroundColor:
@@ -562,6 +581,7 @@ export default function PhotoCheckRoutineModal({
             >
               <Text
                 style={{
+                  flexShrink: 1,
                   fontSize: 15,
                   fontWeight: "600",
                   color: C.warmBrown,
@@ -570,6 +590,7 @@ export default function PhotoCheckRoutineModal({
                 {t("routinesUi.photoCheck.reminderEnabled")}
               </Text>
               <Switch
+                accessibilityLabel={t("routinesUi.photoCheck.reminderEnabled")}
                 value={sharedSchedule.reminderEnabled}
                 onValueChange={(value) =>
                   setSharedSchedule((prev) => ({
@@ -590,6 +611,7 @@ export default function PhotoCheckRoutineModal({
             >
               <Text
                 style={{
+                  flexShrink: 1,
                   fontSize: 15,
                   fontWeight: "600",
                   color: C.warmBrown,
@@ -598,6 +620,7 @@ export default function PhotoCheckRoutineModal({
                 {t("routinesUi.photoCheck.timeSensitive")}
               </Text>
               <Switch
+                accessibilityLabel={t("routinesUi.photoCheck.timeSensitive")}
                 value={sharedSchedule.timeSensitive}
                 onValueChange={(value) =>
                   setSharedSchedule((prev) => ({
@@ -622,6 +645,7 @@ export default function PhotoCheckRoutineModal({
             {t("routinesUi.photoCheck.notesOptional")}
           </Text>
           <TextInput
+            accessibilityLabel={t("routinesUi.photoCheck.notesOptional")}
             value={sharedSchedule.notes}
             onChangeText={(value) =>
               setSharedSchedule((prev) => ({ ...prev, notes: value }))
@@ -668,7 +692,7 @@ export default function PhotoCheckRoutineModal({
               schedule.frequency === ROUTINE_FREQUENCY.BIWEEKLY;
             const dayLabel =
               isDayCadence && schedule.days?.length
-                ? ` · ${schedule.days.map((d) => DAY_CHIP_LABELS[d]).join(", ")}`
+                ? ` · ${schedule.days.map((d) => dayChipLabel(t, d)).join(", ")}`
                 : "";
 
             return (
@@ -684,6 +708,7 @@ export default function PhotoCheckRoutineModal({
                 }}
               >
                 <TouchableOpacity
+                  accessibilityRole="button"
                   onPress={() => toggleExpandArea(areaValue)}
                   style={{
                     flexDirection: "row",
@@ -713,7 +738,7 @@ export default function PhotoCheckRoutineModal({
                       </Text>
                       <Text style={{ fontSize: 12, color: C.mutedBrown }}>
                         {cadenceLabel(t, schedule.frequency, ROUTINE_FREQUENCY.MONTHLY)}
-                        {dayLabel} at {schedule.preferredTime}
+                        {dayLabel} {t("routinesUi.photoCheck.atTime", { time: schedule.preferredTime })}
                       </Text>
                     </View>
                   </View>
@@ -756,6 +781,7 @@ export default function PhotoCheckRoutineModal({
                     >
                       <Text
                         style={{
+                          flexShrink: 1,
                           fontSize: 13,
                           fontWeight: "600",
                           color: C.warmBrown,
@@ -764,6 +790,7 @@ export default function PhotoCheckRoutineModal({
                         {t("routinesUi.photoCheck.reminderEnabled")}
                       </Text>
                       <Switch
+                        accessibilityLabel={t("routinesUi.photoCheck.reminderEnabled")}
                         value={schedule.reminderEnabled}
                         onValueChange={(val) =>
                           updateCustomScheduleField(
@@ -786,6 +813,7 @@ export default function PhotoCheckRoutineModal({
                     >
                       <Text
                         style={{
+                          flexShrink: 1,
                           fontSize: 13,
                           fontWeight: "600",
                           color: C.warmBrown,
@@ -794,6 +822,7 @@ export default function PhotoCheckRoutineModal({
                         {t("routinesUi.photoCheck.timeSensitive")}
                       </Text>
                       <Switch
+                        accessibilityLabel={t("routinesUi.photoCheck.timeSensitive")}
                         value={schedule.timeSensitive}
                         onValueChange={(val) =>
                           updateCustomScheduleField(
@@ -819,6 +848,7 @@ export default function PhotoCheckRoutineModal({
                       {t("routinesUi.photoCheck.notesOptional")}
                     </Text>
                     <TextInput
+                      accessibilityLabel={t("routinesUi.photoCheck.notesOptional")}
                       value={schedule.notes}
                       onChangeText={(val) =>
                         updateCustomScheduleField(areaValue, "notes", val)

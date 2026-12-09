@@ -1,6 +1,8 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { Animated, Pressable, View } from "react-native";
 import { Image } from "expo-image";
+import { useTranslation } from "react-i18next";
+import { speciesT } from "@/utils/speciesCopy";
 import { FEED_IMAGE_PROPS } from "@/utils/feedImageProps";
 import { PawPrint } from "lucide-react-native";
 import { COLORS } from "@/constants/colors";
@@ -30,7 +32,13 @@ export function PawablePhoto({
   // height from the image's natural aspect ratio (clamped 1:1 → 4:5). Callers
   // that don't pass it keep the legacy fixed-`style` behavior untouched.
   responsiveWidth,
+  // Screen readers: the photo is announced with this label ("Photo of Rex"); a double tap there means
+  // "activate", so the paw is offered as a named custom action instead (VoiceOver rotor / TalkBack actions).
+  accessibilityLabel,
+  // The pet's species: the reaction reads in its own words ("Give a purr" for a cat).
+  species,
 }) {
+  const { t } = useTranslation();
   const lastTapRef = useRef(0);
   const singleTapTimer = useRef(null);
   const scale = useRef(new Animated.Value(0)).current;
@@ -98,7 +106,21 @@ export function PawablePhoto({
   }, [clearSingleTap, disabled, onDoubleTap, onSingleTap, playPop]);
 
   return (
-    <Pressable testID={testID} onPress={handlePress}>
+    <Pressable
+      accessibilityRole={onSingleTap ? "button" : "image"}
+      accessibilityLabel={accessibilityLabel || t("feed.photoA11yGeneric")}
+      accessibilityActions={
+        onDoubleTap && !disabled ? [{ name: "paw", label: speciesT(t, species, "feed.pawPhotoAction") }] : undefined
+      }
+      onAccessibilityAction={(e) => {
+        if (e?.nativeEvent?.actionName === "paw" && !disabled) {
+          playPop();
+          onDoubleTap?.();
+        }
+      }}
+      testID={testID}
+      onPress={handlePress}
+    >
       <Image
         {...FEED_IMAGE_PROPS}
         source={{ uri: photoUri }}

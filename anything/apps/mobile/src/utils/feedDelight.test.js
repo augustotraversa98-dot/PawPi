@@ -156,3 +156,24 @@ describe("isBirthdayToday", () => {
     expect(isBirthdayToday(null, "2026-06-18")).toBe(false);
   });
 });
+
+// R4-3-03: a leap-day ADOPTION (gotcha day) follows the same Feb 28 rule as a leap-day birthday.
+// Before, getMilestone never fired in non-leap years and the countdown pointed at a Mar 1 that never came.
+describe("gotcha day on Feb 29", () => {
+  const pet = { adoption_date: "2024-02-29" };
+  it("is celebrated on Feb 28 in non-leap years and Feb 29 in leap years", () => {
+    expect(getMilestone(pet, "2027-02-28")).toEqual({ type: "gotcha", years: 3 });
+    expect(getMilestone(pet, "2027-03-01")).toBeNull();
+    expect(getMilestone(pet, "2028-02-29")).toEqual({ type: "gotcha", years: 4 });
+    expect(getMilestone(pet, "2028-02-28")).toBeNull();
+    expect(isBirthdayToday(pet, "2027-02-28")).toBe(true);
+    expect(isBirthdayToday(pet, "2027-03-01")).toBe(false);
+  });
+  it("the countdown points at that Feb 28", () => {
+    expect(getUpcomingMilestone(pet, "2027-02-26")).toEqual({ type: "gotcha", years: 3, daysUntil: 2 });
+    expect(getUpcomingMilestone(pet, "2027-02-28")).toBeNull(); // the day itself is getMilestone's
+  });
+  it("a full ISO timestamp date (API DATE shape) reads the same day", () => {
+    expect(getMilestone({ adoption_date: "2024-02-29T00:00:00.000Z" }, "2027-02-28")?.type).toBe("gotcha");
+  });
+});

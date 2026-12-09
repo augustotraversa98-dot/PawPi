@@ -8,10 +8,13 @@ import {
   TextInput,
   Modal,
   ActivityIndicator,
+  Alert,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { usePageSheetTopInset } from "@/hooks/useSheetInsets";
 import { useRouter } from "expo-router";
 import * as Location from "expo-location";
+import { requestLocationWithRationale } from "@/utils/permissionAlert";
 import { ArrowLeft, MapPin, AlertTriangle, X, Send, CheckCircle2, Bell } from "lucide-react-native";
 import { useTranslation } from "react-i18next";
 import { useCurrentPet } from "@/hooks/usePetProfile";
@@ -28,6 +31,9 @@ import {
 } from "@/hooks/useLostFound";
 import KeyboardAwareScrollView from "@/components/KeyboardAwareScrollView";
 import { goBackOr } from "@/utils/navigationBack";
+import { confirmDiscard } from "@/hooks/useRouteDiscardGuard";
+import { rewardLine } from "@/utils/rewardText";
+import { speciesEmoji } from "@/constants/species";
 
 const C = {
   cream: COLORS.cream,
@@ -55,7 +61,7 @@ export default function LostFoundScreen() {
     let active = true;
     (async () => {
       try {
-        const { status } = await Location.requestForegroundPermissionsAsync();
+        const status = await requestLocationWithRationale(Location, t);
         if (status !== "granted") return;
         const pos = await Location.getCurrentPositionAsync({});
         if (active && isValidCoord(pos?.coords?.latitude, pos?.coords?.longitude)) {
@@ -67,13 +73,26 @@ export default function LostFoundScreen() {
   }, []);
 
   const { data: nearby, isLoading: nearbyLoading, isError: nearbyError, refetch: refetchNearby } = useLostReports(location);
-  const { data: mine } = useMyLostReports();
+  const { data: mine, isLoading: mineLoading } = useMyLostReports();
   const markLost = useMarkLost();
   const resolve = useResolveLost();
 
   const myActive = (mine || []).find(
     (r) => r.pet_id === currentPet?.id && r.status === "active",
   );
+
+  // "Found" ends lost mode for everyone nearby: one stray tap used to do it with no question.
+  const confirmResolve = (report) => {
+    if (resolve.isPending) return;
+    Alert.alert(
+      t("lostFound.resolveConfirmTitle", { name: report.pet_name || t("lostFound.yourPet") }),
+      t("lostFound.resolveConfirmBody"),
+      [
+        { text: t("common.cancel"), style: "cancel" },
+        { text: t("lostFound.resolveConfirm"), onPress: () => resolve.mutate(report.id) },
+      ],
+    );
+  };
 
   const [sightingFor, setSightingFor] = useState(null); // a report
   const [markVisible, setMarkVisible] = useState(false);
@@ -97,6 +116,8 @@ export default function LostFoundScreen() {
           <TouchableOpacity
             key={key}
             testID={`tab-${key}`}
+            accessibilityRole="tab"
+            accessibilityState={{ selected: tab === key }}
             onPress={() => setTab(key)}
             style={{
               paddingVertical: 9, paddingHorizontal: 16, borderRadius: 20,
@@ -152,13 +173,14 @@ export default function LostFoundScreen() {
                 {r.notes ? (
                   <Text style={{ fontSize: 13, color: C.mutedBrown, marginBottom: 10 }}>{r.notes}</Text>
                 ) : null}
-                {r.reward ? (
+                {rewardLine(r.reward, t) ? (
                   <Text style={{ fontSize: 13, fontWeight: "700", color: C.sageDark, marginBottom: 10 }}>
-                    {t("lostFound.reward")}: {r.reward}
+                    {rewardLine(r.reward, t)}
                   </Text>
                 ) : null}
                 <TouchableOpacity
                   testID={`report-sighting-${r.id}`}
+                  accessibilityRole="button"
                   onPress={() => setSightingFor(r)}
                   style={styles.sightingBtn}
                 >
@@ -169,11 +191,14 @@ export default function LostFoundScreen() {
           </>
         ) : (
           <>
-            {myActive ? (
-              <MyActiveReport report={myActive} onResolve={() => resolve.mutate(myActive.id)} resolving={resolve.isPending} />
+            {/* While my reports load, show a spinner: "is safe" + "Mark as lost" used to flash before an active report (R2-G-22). */}
+            {mineLoading && !mine ? (
+              <ActivityIndicator testID="my-reports-loading" color={C.red} style={{ marginTop: 32 }} />
+            ) : myActive ? (
+              <MyActiveReport report={myActive} onResolve={() => confirmResolve(myActive)} resolving={resolve.isPending} />
             ) : (
               <View style={{ alignItems: "center", padding: 20 }}>
-                <Text style={{ fontSize: 40 }}>🐕</Text>
+                {speciesEmoji(currentPet?.species) ? <Text style={{ fontSize: 40 }}>{speciesEmoji(currentPet?.species)}</Text> : null}
                 <Text style={{ fontSize: 16, fontWeight: "800", color: C.warmBrown, marginTop: 12 }}>
                   {t("lostFound.petIsSafe", { name: currentPet?.name || t("lostFound.yourPet") })}
                 </Text>
@@ -182,6 +207,7 @@ export default function LostFoundScreen() {
                 </Text>
                 <TouchableOpacity
                   testID="mark-lost-open"
+                  accessibilityRole="button"
                   onPress={() => setMarkVisible(true)}
                   disabled={!currentPet?.id}
                   style={[styles.markLostBtn, !currentPet?.id && { opacity: 0.5 }]}
@@ -205,6 +231,7 @@ export default function LostFoundScreen() {
         onClose={() => setMarkVisible(false)}
         markLost={markLost}
         insets={insets}
+        startCoord={location}
       />
     </View>
   );
@@ -229,7 +256,7 @@ function MyActiveReport({ report, onResolve, resolving }) {
             {t("lostFound.lastSeen", { area: report.last_seen_area })}
           </Text>
         ) : null}
-        <TouchableOpacity testID="resolve-lost" onPress={onResolve} disabled={resolving} style={styles.resolveBtn}>
+        <TouchableOpacity testID="resolve-lost" accessibilityRole="button" onPress={onResolve} disabled={resolving} style={styles.resolveBtn}>
           {resolving ? (
             <ActivityIndicator size="small" color="#FFF" />
           ) : (
@@ -262,28 +289,44 @@ function MyActiveReport({ report, onResolve, resolving }) {
 
 function SightingModal({ report, onClose, insets }) {
   const { t } = useTranslation();
+  // iOS pageSheets already start below the status bar; only Android (full-screen, edge-to-edge) needs it.
+  const sheetTop = usePageSheetTopInset();
   const reportSighting = useReportSighting(report?.id);
   const [note, setNote] = useState("");
+  // A note typed for one dog must not show up when the sheet opens for another one.
+  useEffect(() => {
+    setNote("");
+  }, [report?.id]);
   const submit = () => {
-    if (!note.trim()) return;
+    if (!note.trim() || reportSighting.isPending) return;
     reportSighting.mutate({ note: note.trim() }, { onSuccess: () => { setNote(""); onClose(); } });
   };
+  // Back / the X with a typed note asks before throwing it away.
+  const requestClose = () => {
+    if (reportSighting.isPending) return;
+    if (!note.trim()) return onClose();
+    confirmDiscard(t, () => {
+      setNote("");
+      onClose();
+    });
+  };
   return (
-    <Modal visible={!!report} animationType="slide" presentationStyle="pageSheet" onRequestClose={onClose}>
-      <View style={{ flex: 1, backgroundColor: C.cream, paddingTop: insets.top }}>
+    <Modal visible={!!report} animationType="slide" presentationStyle="pageSheet" onRequestClose={requestClose}>
+      <View style={{ flex: 1, backgroundColor: C.cream, paddingTop: sheetTop }}>
         <View style={styles.header}>
           <Text style={{ flex: 1, fontSize: 18, fontWeight: "800", color: C.warmBrown }}>
             {t("lostFound.reportSightingTitle")}
           </Text>
-          <TouchableOpacity accessibilityLabel={t("common.close")} accessibilityRole="button" hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }} testID="sighting-close" onPress={onClose}>
+          <TouchableOpacity accessibilityLabel={t("common.close")} accessibilityRole="button" hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }} testID="sighting-close" onPress={requestClose}>
             <X size={20} color={C.warmBrown} />
           </TouchableOpacity>
         </View>
-        <KeyboardAwareScrollView inPageSheet contentContainerStyle={{ padding: 20 }}>
+        <KeyboardAwareScrollView inPageSheet contentContainerStyle={{ padding: 20, paddingBottom: 20 + insets.bottom }}>
           <Text style={{ fontSize: 14, color: C.mutedBrown, marginBottom: 14 }}>
             {t("lostFound.sightingHint", { name: report?.pet_name || "" })}
           </Text>
           <TextInput
+            accessibilityLabel={t("lostFound.notePlaceholder")}
             testID="sighting-note"
             value={note}
             onChangeText={setNote}
@@ -294,6 +337,7 @@ function SightingModal({ report, onClose, insets }) {
           />
           <TouchableOpacity
             testID="sighting-submit"
+            accessibilityRole="button"
             onPress={submit}
             disabled={!note.trim() || reportSighting.isPending}
             style={[styles.submitBtn, (!note.trim() || reportSighting.isPending) && { opacity: 0.6 }]}
@@ -313,15 +357,35 @@ function SightingModal({ report, onClose, insets }) {
   );
 }
 
-function MarkLostModal({ visible, pet, onClose, markLost, insets }) {
+function MarkLostModal({ visible, pet, onClose, markLost, insets, startCoord }) {
   const { t } = useTranslation();
   const [coord, setCoord] = useState(null);
+  // Start the pin where the owner is (the screen already has their location): a panicking owner
+  // should not have to find themselves on a map first. They can still move it.
+  useEffect(() => {
+    if (visible && !coord && startCoord) setCoord(startCoord);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [visible, startCoord]);
   const [area, setArea] = useState("");
   const [notes, setNotes] = useState("");
   const [reward, setReward] = useState("");
 
+  const reset = () => { setArea(""); setNotes(""); setReward(""); setCoord(null); };
+  const requestClose = () => {
+    if (markLost.isPending) return;
+    const movedPin = coord && coord !== startCoord;
+    if (!(movedPin || area.trim() || notes.trim() || reward.trim())) {
+      setCoord(null);
+      return onClose();
+    }
+    confirmDiscard(t, () => {
+      reset();
+      onClose();
+    });
+  };
+
   const submit = () => {
-    if (!pet?.id) return;
+    if (!pet?.id || markLost.isPending) return;
     markLost.mutate(
       {
         petId: pet.id,
@@ -331,18 +395,18 @@ function MarkLostModal({ visible, pet, onClose, markLost, insets }) {
         notes: notes.trim() || null,
         reward: reward.trim() || null,
       },
-      { onSuccess: () => { setArea(""); setNotes(""); setReward(""); setCoord(null); onClose(); } },
+      { onSuccess: () => { reset(); onClose(); } },
     );
   };
 
   return (
-    <Modal visible={visible} animationType="slide" onRequestClose={onClose}>
+    <Modal visible={visible} animationType="slide" onRequestClose={requestClose}>
       <View style={{ flex: 1, backgroundColor: C.cream, paddingTop: insets.top }}>
         <View style={styles.header}>
           <Text style={{ flex: 1, fontSize: 18, fontWeight: "800", color: C.warmBrown }}>
             {t("lostFound.markTitle", { name: pet?.name || t("lostFound.pet") })}
           </Text>
-          <TouchableOpacity accessibilityLabel={t("common.close")} accessibilityRole="button" hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }} testID="mark-close" onPress={onClose}>
+          <TouchableOpacity accessibilityLabel={t("common.close")} accessibilityRole="button" hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }} testID="mark-close" onPress={requestClose}>
             <X size={20} color={C.warmBrown} />
           </TouchableOpacity>
         </View>
@@ -350,6 +414,7 @@ function MarkLostModal({ visible, pet, onClose, markLost, insets }) {
           <Text style={styles.label}>{t("lostFound.lastSeenLocation")}</Text>
           <WalkMapPicker coord={coord} onPick={setCoord} testID="lost-map-picker" />
           <TextInput
+            accessibilityLabel={t("lostFound.lastSeenLocation")}
             testID="lost-area"
             value={area}
             onChangeText={setArea}
@@ -359,6 +424,7 @@ function MarkLostModal({ visible, pet, onClose, markLost, insets }) {
           />
           <Text style={[styles.label, { marginTop: 16 }]}>{t("lostFound.notesLabel")}</Text>
           <TextInput
+            accessibilityLabel={t("lostFound.notesLabel")}
             testID="lost-notes"
             value={notes}
             onChangeText={setNotes}
@@ -369,6 +435,7 @@ function MarkLostModal({ visible, pet, onClose, markLost, insets }) {
           />
           <Text style={[styles.label, { marginTop: 16 }]}>{t("lostFound.rewardLabel")}</Text>
           <TextInput
+            accessibilityLabel={t("lostFound.rewardLabel")}
             testID="lost-reward"
             value={reward}
             onChangeText={setReward}
@@ -378,6 +445,7 @@ function MarkLostModal({ visible, pet, onClose, markLost, insets }) {
           />
           <TouchableOpacity
             testID="mark-lost-submit"
+            accessibilityRole="button"
             onPress={submit}
             disabled={markLost.isPending}
             style={[styles.markLostBtn, { marginTop: 24 }, markLost.isPending && { opacity: 0.6 }]}
@@ -491,3 +559,7 @@ const styles = {
     marginTop: 20,
   },
 };
+
+// Route-level crash fallback: a render error here shows "Try again" / "Go home" for this screen
+// instead of the whole-app root boundary (which re-mounts the same crashing screen).
+export { RouteErrorBoundary as ErrorBoundary } from "@/components/ErrorBoundary";

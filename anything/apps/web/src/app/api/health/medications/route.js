@@ -83,9 +83,9 @@ async function POST(request) {
         ${notes || null}, ${startDate || null}, ${reminderEnabled || false},
         ${ownerUserId}, ${access.isOwner ? 'owner' : 'editor'}
       )
-      RETURNING *
+      RETURNING *, (SELECT species FROM pets WHERE pets.id = pet_id) AS pet_species
     `;
-    recordBusinessEvent("health_log_created");
+    recordBusinessEvent("health_log_created", "ok", "none", rows[0]?.pet_species);
     return Response.json({ medication: rows[0] }, { status: 201 });
   } catch (error) {
     console.error("[POST /api/health/medications] Error:", error?.message);

@@ -34,16 +34,16 @@ export const HOME_IMAGES = {
 
 export const HOME_COPY = {
   es: {
-    title: "PawPi — Tu perro. Toda su vida, en un solo lugar.",
+    title: "PawPi — Tu mascota. Toda su vida, en un solo lugar.",
     description:
-      "La app para personas con perros: salud y recordatorios, historia clínica, feed social, familia y cuidadores, comunidad, adopción y servicios. En el App Store.",
+      "La app para personas con mascotas: salud y recordatorios, historia clínica, feed social, familia y cuidadores, comunidad, adopción y servicios. En el App Store.",
     hero: {
-      title: ["Tu perro.", "Toda su vida, en un solo lugar."],
+      title: ["Tu mascota.", "Toda su vida, en un solo lugar."],
       sub: "Salud y recordatorios, historia clínica, momentos diarios, familia y cuidadores, comunidad, adopción y servicios — todo en una sola app para iPhone.",
       // The app screens are in Spanish, so the Spanish page needs no note.
       screensNote: null,
       image: "profile",
-      alt: "Perfil de un perro en PawPi, con sus momentos diarios, patitas y ladridos.",
+      alt: "Perfil de una mascota en PawPi, con sus momentos diarios, patitas y ladridos.",
     },
     featuresEyebrow: "Qué es PawPi",
     features: [
@@ -58,7 +58,7 @@ export const HOME_COPY = {
       },
       {
         title: "Familia y cuidadores",
-        body: "Compartí el cuidado de tu perro con el nivel de acceso que elijas, y revocalo cuando quieras.",
+        body: "Compartí el cuidado de tu mascota con el nivel de acceso que elijas, y revocalo cuando quieras.",
       },
       {
         title: "Entrenamiento y cuidado",
@@ -70,11 +70,11 @@ export const HOME_COPY = {
       },
       {
         title: "Comunidad y perdidos",
-        body: "Foro, eventos, paseos con otros y alertas de perros perdidos y encontrados.",
+        body: "Foro, eventos, paseos con otros y alertas de mascotas perdidas y encontradas.",
       },
       {
         title: "Adopción",
-        body: "Perros para adoptar o dar en tránsito, con postulación desde la app.",
+        body: "Mascotas para adoptar o dar en tránsito, con postulación desde la app.",
       },
     ],
     dailyEyebrow: "El día a día",
@@ -82,17 +82,17 @@ export const HOME_COPY = {
       {
         image: "feed",
         title: "Compartí cada momento",
-        alt: "Feed de PawPi con fotos de perros, patitas y comentarios.",
+        alt: "Feed de PawPi con fotos de mascotas, patitas y comentarios.",
       },
       {
         image: "birthday",
         title: "Cada cumpleaños, una celebración",
-        alt: "Pantalla de Recuerdos con el saludo de cumpleaños de un perro y el botón Compartir.",
+        alt: "Pantalla de Recuerdos con el saludo de cumpleaños de una mascota y el botón Compartir.",
       },
       {
         image: "share",
         title: "Compartí sus mejores momentos",
-        alt: "Tarjeta de PawPi para compartir, con la foto de un perro y su nombre de usuario.",
+        alt: "Tarjeta de PawPi para compartir, con la foto de una mascota y su nombre de usuario.",
       },
     ],
     sections: [
@@ -104,7 +104,7 @@ export const HOME_COPY = {
         bullets: [
           "Rutinas de comida, paseos, cuidados médicos, controles con foto, chequeos y turnos veterinarios.",
           "Cada ítem programado es su propio recordatorio, y la vista de Hoy muestra qué toca.",
-          "El anillo del día reúne paseo, momento y cuidado, con una racha para cada perro.",
+          "El anillo del día reúne paseo, momento y cuidado, con una racha para cada mascota.",
         ],
         // The app's own non-diagnostic wording (health.disclaimer). Keep it with this section.
         note: "PawPi te ayuda a registrar cambios y a prepararte para mejores conversaciones con tu veterinario. No diagnostica ni reemplaza la atención veterinaria profesional.",
@@ -142,7 +142,7 @@ export const HOME_COPY = {
         bullets: [
           "Un foro por temas: salud, comida, entrenamiento y más.",
           "Eventos, encuentros y paseos con otros cerca tuyo.",
-          "Alertas de perros perdidos y encontrados.",
+          "Alertas de mascotas perdidas y encontradas.",
         ],
         alt: "Foro de la comunidad de PawPi con preguntas sobre salud, comida y entrenamiento.",
       },
@@ -152,18 +152,18 @@ export const HOME_COPY = {
         eyebrow: "Adopción",
         title: "Encontrá un nuevo mejor amigo",
         bullets: [
-          "Perros para adoptar o dar en tránsito, cerca tuyo.",
+          "Mascotas para adoptar o dar en tránsito, cerca tuyo.",
           "Guardá favoritos y filtrá la búsqueda.",
           "Postulate desde la app y seguí tu postulación.",
         ],
-        alt: "Pantalla de Adopción de PawPi con dos perros disponibles cerca.",
+        alt: "Pantalla de Adopción de PawPi con dos mascotas disponibles cerca.",
       },
     ],
     audienceEyebrow: "Para quién es",
     audiences: [
       {
-        title: "Dueños de perros",
-        body: "Organizá la vida de tu perro y descubrí lugares, servicios y comunidad.",
+        title: "Dueños de mascotas",
+        body: "Organizá la vida de tu mascota y descubrí lugares, servicios y comunidad.",
         cta: { label: "Descargá la app", appStore: true },
       },
       {
@@ -178,21 +178,22 @@ export const HOME_COPY = {
       },
     ],
     businessSignin: "¿Ya tenés una cuenta de negocio? Iniciá sesión",
+    businessPanel: "Ir a tu panel de negocio",
     closing: {
       title: "Descargá PawPi",
       body: "Disponible para iPhone en el App Store.",
     },
   },
   en: {
-    title: "PawPi — Your dog's whole life. In one place.",
+    title: "PawPi — Your pet's whole life. In one place.",
     description:
-      "The app for dog people: health and reminders, vet records, a social feed, family sharing, community, adoption, and services. On the App Store.",
+      "The app for pet people: health and reminders, vet records, a social feed, family sharing, community, adoption, and services. On the App Store.",
     hero: {
-      title: ["Your dog's whole life.", "In one place."],
+      title: ["Your pet's whole life.", "In one place."],
       sub: "Health and reminders, vet records, daily moments, family sharing, community, adoption, and services — all in one iPhone app.",
       screensNote: "App screens are shown in Spanish.",
       image: "profile",
-      alt: "A dog's profile in PawPi, in Spanish, with daily moments, paws and barks.",
+      alt: "A pet's profile in PawPi, in Spanish, with daily moments, paws and barks.",
     },
     featuresEyebrow: "What PawPi is",
     features: [
@@ -207,7 +208,7 @@ export const HOME_COPY = {
       },
       {
         title: "Family & caregivers",
-        body: "Share your dog's care at the access level you choose, and revoke it any time.",
+        body: "Share your pet's care at the access level you choose, and revoke it any time.",
       },
       {
         title: "Training & care",
@@ -218,12 +219,12 @@ export const HOME_COPY = {
         body: "Discover vets, telehealth, groomers, shops, transport and pet-friendly places.",
       },
       {
-        title: "Community & lost dogs",
+        title: "Community & lost pets",
         body: "A forum, events, group walks and lost-and-found alerts.",
       },
       {
         title: "Adoption",
-        body: "Dogs to adopt or foster, with applications from the app.",
+        body: "Pets to adopt or foster, with applications from the app.",
       },
     ],
     dailyEyebrow: "Day to day",
@@ -231,17 +232,17 @@ export const HOME_COPY = {
       {
         image: "feed",
         title: "Share every wag",
-        alt: "The PawPi feed, in Spanish, with dog photos, paws and comments.",
+        alt: "The PawPi feed, in Spanish, with pet photos, paws and comments.",
       },
       {
         image: "birthday",
         title: "Every birthday, a celebration",
-        alt: "The Memories screen, in Spanish, with a dog's birthday greeting and a share button.",
+        alt: "The Memories screen, in Spanish, with a pet's birthday greeting and a share button.",
       },
       {
         image: "share",
         title: "Share their best moments",
-        alt: "A PawPi share card, in Spanish, with a dog's photo and handle.",
+        alt: "A PawPi share card, in Spanish, with a pet's photo and handle.",
       },
     ],
     sections: [
@@ -253,7 +254,7 @@ export const HOME_COPY = {
         bullets: [
           "Routines for meals, walks, medical care, photo checks, wellness checks and vet appointments.",
           "Each scheduled item is its own reminder, and the Today view shows what's due.",
-          "The daily care ring tracks walk, moment and care, with a streak for each dog.",
+          "The daily care ring tracks walk, moment and care, with a streak for each pet.",
         ],
         note: "PawPi helps you track changes and prepare better conversations with your veterinarian. It does not diagnose or replace professional veterinary care.",
         alt: "PawPi's Health Center Today view, in Spanish, with the daily care ring complete.",
@@ -286,7 +287,7 @@ export const HOME_COPY = {
         key: "community",
         image: "community",
         eyebrow: "Community",
-        title: "Find your local dog community",
+        title: "Find your local pet community",
         bullets: [
           "A forum organized by topic: health, food, training and more.",
           "Events, meetups and group walks near you.",
@@ -300,18 +301,18 @@ export const HOME_COPY = {
         eyebrow: "Adoption",
         title: "Find a new best friend",
         bullets: [
-          "Dogs to adopt or foster, near you.",
+          "Pets to adopt or foster, near you.",
           "Save favorites and filter your search.",
           "Apply from the app and follow your application.",
         ],
-        alt: "PawPi's Adoption screen, in Spanish, with two dogs available nearby.",
+        alt: "PawPi's Adoption screen, in Spanish, with two pets available nearby.",
       },
     ],
     audienceEyebrow: "Who it's for",
     audiences: [
       {
-        title: "Dog owners",
-        body: "Organize your dog's whole life and discover places, services, and community.",
+        title: "Pet owners",
+        body: "Organize your pet's whole life and discover places, services, and community.",
         cta: { label: "Get the app", appStore: true },
       },
       {
@@ -326,6 +327,7 @@ export const HOME_COPY = {
       },
     ],
     businessSignin: "Already have a business account? Sign in",
+    businessPanel: "Go to your business panel",
     closing: {
       title: "Get PawPi",
       body: "Available for iPhone on the App Store.",

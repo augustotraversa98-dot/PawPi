@@ -110,7 +110,10 @@ async function POST(request) {
   }
 }
 
-// Owner edits one of their own vaccinations (only provided fields change).
+// Owner (or an active family member) edits one of the pet's vaccinations (only provided fields change). Reached from the
+// Medications & Care modal and from the pencil on a vaccine in Historia clínica. A vaccine a vet added (their business, a
+// record link, or a vet who gave it) stays the vet's: its clinical fields are theirs to correct (409 `vet_entry`); the
+// owner may still turn its reminder on or off. Who edited it and when is written by the database (0176), never here.
 async function PATCH(request) {
   try {
     const session = await auth();
@@ -122,19 +125,43 @@ async function PATCH(request) {
       return Response.json({ error: "User profile not found" }, { status: 404 });
     }
 
-    const body = await request.json();
-    const { id, name, dateGiven, expiresOn, clinicName, notes, reminderEnabled } = body;
+    const body = (await request.json().catch(() => null)) ?? {};
+    const { id, name, dateGiven, expiresOn, clinicName, notes, reminderEnabled, lot } = body;
     if (!id) {
       return Response.json({ error: "id is required" }, { status: 400 });
     }
+    if (name !== undefined && name !== null && !String(name).trim()) {
+      return Response.json({ error: "name cannot be empty" }, { status: 400 });
+    }
+
+    const [existing] = await sql`
+      SELECT to_jsonb(v) AS j FROM pet_vaccinations v
+      WHERE v.id = ${id} AND (v.owner_user_id = ${ownerUserId} OR app_user_has_pet_family(v.pet_id)) AND v.deleted_at IS NULL
+    `;
+    if (!existing) {
+      return Response.json({ error: "Vaccination not found" }, { status: 404 });
+    }
+    const j = existing.j || {};
+    const vetEntry = j.added_by_provider_id != null || j.via_record_link === true;
+    const editsClinical = [name, dateGiven, expiresOn, clinicName, notes, lot].some((v) => v !== undefined);
+    if (vetEntry && editsClinical) {
+      return Response.json(
+        { error: "This entry was added by a vet. Only they can correct it.", code: "vet_entry" },
+        { status: 409 },
+      );
+    }
+    const text = (v) => (v === undefined ? undefined : v === null ? null : String(v).trim() || null);
+    const nameText = text(name);
+    const lotText = text(lot);
 
     const rows = await sql`
       UPDATE pet_vaccinations SET
-        name             = COALESCE(${name ?? null}, name),
+        name             = COALESCE(${nameText ?? null}, name),
         date_given       = ${dateGiven !== undefined ? dateGiven || null : sql`date_given`},
         expires_on       = ${expiresOn !== undefined ? expiresOn || null : sql`expires_on`},
         clinic_name      = ${clinicName !== undefined ? clinicName || null : sql`clinic_name`},
         notes            = ${notes !== undefined ? notes || null : sql`notes`},
+        lot              = ${lotText !== undefined ? lotText : sql`lot`},
         reminder_enabled = COALESCE(${reminderEnabled ?? null}, reminder_enabled),
         updated_at       = now()
       WHERE id = ${id} AND (owner_user_id = ${ownerUserId} OR app_user_has_pet_family(pet_id)) AND deleted_at IS NULL

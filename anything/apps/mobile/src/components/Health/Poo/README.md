@@ -35,64 +35,9 @@ Displays warning message if any of these are detected:
 **Warning Message:**
 "This may be worth discussing with a veterinarian, especially if it continues, worsens, or comes with vomiting, pain, or low energy."
 
-### PooDashboard
-Summary card showing today's poo tracking stats and recent changes.
-
-**Displays:**
-- **Last Logged**: Most recent poo entry with time, consistency, and color
-- **Today's Count**: Number of poo logs today
-- **Most Recent Consistency**: Shape label with emoji
-- **Photo Indicator**: Camera icon if photo was uploaded
-- **Concern Warnings**: Alert card if concerning patterns detected
-
-**Concern Detection:**
-Monitors last 3 poo logs for:
-- Blood
-- Black stool
-- Liquid stool
-- Strong straining
-
-## Data Layer
-
-### pooData.js
-Mock data and helper functions for poo tracking.
-
-**Helper Functions:**
-- `getTodayPooLogs()` - Returns all poo logs from today
-- `getLastPooLog()` - Returns most recent poo log
-- `getPooCountToday()` - Returns count of today's logs
-- `getRecentConsistency()` - Returns most recent shape/consistency
-- `hasRecentConcerns()` - Checks last 3 logs for concerning symptoms
-- `getConcernMessage()` - Generates warning message based on concerns
-- `addPooLog(logData)` - Adds new poo log to state
-- `getPooLogsWithPhotos()` - Returns logs that have photos
-- `getShapeLabel(shape)` - Returns shape with emoji (e.g., "✅ Normal")
-- `getColorIndicator(color)` - Returns color emoji (e.g., "🟤")
-- `logHasConcerns(log)` - Checks if single log has concerning symptoms
-
-**Data Structure:**
-```javascript
-{
-  id: "poo001",
-  petId: "phoebe",
-  timestamp: "2026-05-06T08:30:00Z",
-  amount: "medium",
-  shape: "soft",
-  color: "brown",
-  blood: false,
-  mucus: false,
-  effort: "none",
-  accident: false,
-  photoUrl: null,
-  notes: "Softer than usual",
-  isDefault: false
-}
-```
-
 ## Integration
 
 ### Today Tab (HealthToday.jsx)
-- **PooDashboard** displays in "Digestive health" section
 - **Today's Timeline** includes poo logs with emoji 💩, shape, and notes
 - Logs sorted by time (most recent first)
 
@@ -149,22 +94,6 @@ Mock data and helper functions for poo tracking.
 - Displays alert card in dashboard if any concerning symptoms found
 - Shows in-modal warning after logging concerning entry
 - Does not block logging or scare user
-
-## Production Considerations
-
-**Current Implementation:**
-- Uses mock data in `pooData.js`
-- Changes persist in session but reset on app restart
-
-**For Production:**
-1. Replace mock data with database/API calls
-2. Store photos in cloud storage (e.g., uploadcare, S3)
-3. Add state management (Zustand, React Query)
-4. Sync logs with backend
-5. Add photo history gallery
-6. Export data for vet visits (PDF, CSV)
-7. Add notifications for unusual patterns
-8. Track trends over weeks/months
 
 ## Design System
 

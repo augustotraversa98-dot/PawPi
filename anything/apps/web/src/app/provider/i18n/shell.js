@@ -3,6 +3,10 @@
 export default {
   en: {
     brand: "PawPi Provider",
+    publicSite: "PawPi website",
+    openMenu: "Open menu",
+    closeMenu: "Close menu",
+    signOut: "Sign out",
     languageLabel: "Language",
     nav: {
       dashboard: "Dashboard",
@@ -11,6 +15,7 @@ export default {
       calendar: "Calendar",
       "calendar-import": "Calendar import",
       storefront: "Storefront",
+      site: "My website",
       services: "Services",
       shop: "Products",
       locations: "Locations",
@@ -60,6 +65,10 @@ export default {
   },
   es: {
     brand: "PawPi Negocios",
+    publicSite: "Sitio de PawPi",
+    openMenu: "Abrir menú",
+    closeMenu: "Cerrar menú",
+    signOut: "Cerrar sesión",
     languageLabel: "Idioma",
     nav: {
       dashboard: "Panel",
@@ -68,6 +77,7 @@ export default {
       calendar: "Calendario",
       "calendar-import": "Importar calendario",
       storefront: "Vidriera",
+      site: "Mi sitio web",
       services: "Servicios",
       shop: "Productos",
       locations: "Ubicaciones",

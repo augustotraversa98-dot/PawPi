@@ -8,10 +8,12 @@ import {
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useRouter, useLocalSearchParams } from "expo-router";
+import { goBackOr } from "@/utils/navigationBack";
 import * as Location from "expo-location";
 import { ArrowLeft, MapPin, Navigation, Radio } from "lucide-react-native";
 import { useTranslation } from "react-i18next";
 import { COLORS } from "@/constants/colors";
+import { ErrorState } from "@/components/ui";
 import MapLocationView from "@/components/Map/MapLocationView";
 import { useTripTrack, usePostTripLocation } from "@/hooks/useTransport";
 import { isValidCoord } from "@/utils/walkBuddies";
@@ -49,7 +51,7 @@ export default function TransportTrackScreen() {
     : params.providerId;
   const isDriver = params.mode === "driver";
 
-  const { data, isLoading } = useTripTrack(tripId, { live: true });
+  const { data, isLoading, isError, refetch } = useTripTrack(tripId, { live: true });
   const trip = data?.trip;
   const locations = useMemo(
     () =>
@@ -112,7 +114,7 @@ export default function TransportTrackScreen() {
           borderBottomColor: COLORS.peach,
         }}
       >
-        <TouchableOpacity accessibilityLabel={t("common.back")} accessibilityRole="button" hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }} onPress={() => router.back()} style={{ marginRight: 14 }}>
+        <TouchableOpacity accessibilityLabel={t("common.back")} accessibilityRole="button" hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }} onPress={() => goBackOr(router, "/service/transport")} style={{ marginRight: 14 }}>
           <ArrowLeft size={22} color={COLORS.warmBrown} />
         </TouchableOpacity>
         <View style={{ flex: 1 }}>
@@ -133,6 +135,9 @@ export default function TransportTrackScreen() {
           <View style={{ paddingVertical: 60, alignItems: "center" }}>
             <ActivityIndicator color={COLORS.coral} />
           </View>
+        ) : isError && !data ? (
+          // A failed first read is not "trip not found" (R4-4-14).
+          <ErrorState testID="track-error" onRetry={() => refetch()} style={{ paddingVertical: 48 }} />
         ) : !trip ? (
           <EmptyState
             title={t("transport.notFoundTitle")}
@@ -199,8 +204,22 @@ function DriverShareBar({ providerId, tripId, enRoute }) {
   const [sharing, setSharing] = useState(false);
   const [denied, setDenied] = useState(false);
   const timer = useRef(null);
+  // A start is async (permission prompt + first fix). Without these, a second tap during the prompt, a Stop
+  // pressed before the first fix, or leaving the screen meanwhile each left an 8 s GPS interval running that
+  // nothing could clear any more (night3 R3-3-03).
+  const run = useRef(0);
+  const starting = useRef(false);
+  const alive = useRef(true);
+  useEffect(
+    () => () => {
+      alive.current = false;
+      run.current += 1;
+    },
+    [],
+  );
 
   const stop = () => {
+    run.current += 1;
     setSharing(false);
     if (timer.current) {
       clearInterval(timer.current);
@@ -222,15 +241,26 @@ function DriverShareBar({ providerId, tripId, enRoute }) {
   };
 
   const start = async () => {
-    const { status } = await Location.requestForegroundPermissionsAsync();
-    if (status !== "granted") {
-      setDenied(true);
-      return;
+    if (starting.current || timer.current) return;
+    starting.current = true;
+    const runId = ++run.current;
+    const current = () => alive.current && run.current === runId;
+    try {
+      const { status } = await Location.requestForegroundPermissionsAsync();
+      if (!current()) return;
+      if (status !== "granted") {
+        setDenied(true);
+        return;
+      }
+      setDenied(false);
+      setSharing(true);
+      await pushOnce();
+      if (!current()) return;
+      if (timer.current) clearInterval(timer.current);
+      timer.current = setInterval(pushOnce, 8000);
+    } finally {
+      starting.current = false;
     }
-    setDenied(false);
-    setSharing(true);
-    await pushOnce();
-    timer.current = setInterval(pushOnce, 8000);
   };
 
   // Stop automatically once the trip is no longer en_route, and clean up on unmount.
@@ -255,6 +285,7 @@ function DriverShareBar({ providerId, tripId, enRoute }) {
   return (
     <View>
       <TouchableOpacity
+        accessibilityRole="button"
         testID="driver-share-toggle"
         onPress={sharing ? stop : start}
         style={{
@@ -272,7 +303,7 @@ function DriverShareBar({ providerId, tripId, enRoute }) {
         ) : (
           <Navigation size={18} color="#FFF" />
         )}
-        <Text style={{ color: "#FFF", fontWeight: "800", fontSize: 15 }}>
+        <Text style={{ flexShrink: 1, color: "#FFF", fontWeight: "800", fontSize: 15 }}>
           {sharing ? t("transport.stopSharing") : t("transport.shareLive")}
         </Text>
       </TouchableOpacity>
@@ -345,7 +376,7 @@ function LiveDot({ label }) {
       <View
         style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: COLORS.coral }}
       />
-      <Text style={{ fontSize: 11, fontWeight: "800", color: COLORS.coral }}>
+      <Text style={{ flexShrink: 1, fontSize: 11, fontWeight: "800", color: COLORS.coral }}>
         {label}
       </Text>
     </View>
@@ -378,3 +409,7 @@ function EmptyState({ title, body }) {
     </View>
   );
 }
+
+// Route-level crash fallback: a render error here shows "Try again" / "Go home" for this screen
+// instead of the whole-app root boundary (which re-mounts the same crashing screen).
+export { RouteErrorBoundary as ErrorBoundary } from "@/components/ErrorBoundary";

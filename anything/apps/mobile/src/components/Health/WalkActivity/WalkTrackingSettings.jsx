@@ -120,6 +120,8 @@ export default function WalkTrackingSettings() {
               key={option.id}
               onPress={() => handleSelectTracking(option.id)}
               disabled={!option.available}
+              accessibilityRole="radio"
+              accessibilityState={{ selected: isSelected, disabled: !option.available }}
               style={{
                 backgroundColor: isSelected ? C.sage + "15" : C.card,
                 borderRadius: 16,
@@ -158,6 +160,7 @@ export default function WalkTrackingSettings() {
                 >
                   <Text
                     style={{
+                      flexShrink: 1,
                       fontSize: 15,
                       fontWeight: "700",
                       color: C.warmBrown,

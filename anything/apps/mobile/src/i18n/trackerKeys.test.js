@@ -14,7 +14,6 @@ const FILES = [
   "../components/Health/Vomit",
   "../components/Health/FoodWater",
   "../components/Health/WalkActivity",
-  "../components/Health/Reminders/UpcomingTab.jsx",
 ];
 
 function walk(p) {

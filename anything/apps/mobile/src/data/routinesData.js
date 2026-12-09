@@ -7,6 +7,7 @@ import { formatDisplayDate, formatDisplayTime } from "@/utils/canonicalDateTime"
 import { COLORS } from "@/constants/theme";
 import { formatLocalDate, formatLocalTime } from "@/utils/localeDateTime";
 import { tr } from "@/utils/healthText";
+import { normalizeRoutineShape } from "@/utils/routineShape";
 
 export const ROUTINE_TYPES = {
   FEEDING: "feeding",
@@ -348,7 +349,8 @@ const wellnessItemText = (checkType) =>
 /**
  * Get human-readable schedule summary
  */
-export function getScheduleSummary(routine) {
+export function getScheduleSummary(rawRoutine) {
+  const routine = normalizeRoutineShape(rawRoutine);
   if (!routine.isActive) return sched("inactive", "Inactive");
 
   // Handle Medical Care routine with items array
@@ -799,7 +801,8 @@ const nextPhotoLabel = (bodyArea) =>
 /**
  * Get next reminder preview
  */
-export function getNextReminderPreview(routine) {
+export function getNextReminderPreview(rawRoutine) {
+  const routine = normalizeRoutineShape(rawRoutine);
   if (!routine.isActive) return null;
 
   // Handle Feeding routine with meal-specific schedules
@@ -947,6 +950,20 @@ export function getNextReminderPreview(routine) {
     return formatReminderPreview(label, nextOccurrence, now);
   }
 
+  // Medical Care keeps its schedule per item (vaccine due date + "remind me before" lead,
+  // preventive repeat interval, dose times …), not in routine.times, so the generic path
+  // below always said "Not scheduled". Preview the first reminder Health → Today will
+  // actually show, straight from the same generator, so the card and Today never disagree.
+  if (
+    routine.type === ROUTINE_TYPES.MEDICAL_CARE &&
+    Array.isArray(routine.medicalCareItems)
+  ) {
+    const now = new Date();
+    const next = nextGeneratedReminder(routine, now);
+    if (!next) return NOT_SCHEDULED();
+    return formatReminderPreview(next.title, new Date(next.scheduledAt), now);
+  }
+
   const now = new Date();
   const times = routine.times || [];
   const frequency = routine.frequency;
@@ -981,6 +998,33 @@ export function getNextReminderPreview(routine) {
   }
 
   return formatReminderPreview(label, nextOccurrence, now);
+}
+
+// The earliest not-yet-past reminder the reminder generator produces for a routine.
+// Today looks 14 days ahead; a vaccine due months away still deserves a real preview,
+// so widen the window only when nothing turns up (daily doses stop at the first pass).
+// The generator imports this module, so it is required lazily to avoid an import cycle.
+const PREVIEW_WINDOWS_DAYS = [14, 400];
+function nextGeneratedReminder(routine, now) {
+  const { generateRemindersFromRoutine } = require("@/utils/reminderGenerator");
+  for (const days of PREVIEW_WINDOWS_DAYS) {
+    let reminders = [];
+    try {
+      reminders = generateRemindersFromRoutine(routine, days);
+    } catch (error) {
+      // A preview line must never take the Routines screen down with it.
+      console.warn("[routinesData] next-reminder preview failed:", error?.message);
+      return null;
+    }
+    let earliest = null;
+    for (const reminder of reminders) {
+      const at = new Date(reminder.scheduledAt);
+      if (Number.isNaN(at.getTime()) || at < now) continue;
+      if (!earliest || at < new Date(earliest.scheduledAt)) earliest = reminder;
+    }
+    if (earliest) return earliest;
+  }
+  return null;
 }
 
 /**
@@ -1050,9 +1094,10 @@ function calculateNextOccurrence(time, frequency, days, fromDate) {
  */
 function formatReminderPreview(label, nextOccurrence, now) {
   const isToday = nextOccurrence.toDateString() === now.toDateString();
-  const isTomorrow =
-    nextOccurrence.toDateString() ===
-    new Date(now.getTime() + 86400000).toDateString();
+  // The next calendar day (setDate), not now + 24 h: on a 23-hour DST day, 23:30 + 24 h is the day after.
+  const tomorrow = new Date(now);
+  tomorrow.setDate(tomorrow.getDate() + 1);
+  const isTomorrow = nextOccurrence.toDateString() === tomorrow.toDateString();
 
   const timeStr = formatLocalTime(nextOccurrence, {
     hour: "numeric",
@@ -1094,167 +1139,6 @@ function getTimeOfDay(date) {
   return nextText("tonight", "tonight");
 }
 
-/**
- * Mock routines data
- */
-export const mockRoutines = [
-  {
-    id: "routine_feeding_1",
-    petId: "sample-pet",
-    type: ROUTINE_TYPES.FEEDING,
-    isActive: true,
-    meals: [
-      {
-        name: "Breakfast",
-        time: "08:00",
-        frequency: ROUTINE_FREQUENCY.DAILY,
-        days: [],
-        reminderEnabled: true,
-        timeSensitive: true,
-        notes: "Morning kibble with supplement",
-      },
-      {
-        name: "Dinner",
-        time: "20:00",
-        frequency: ROUTINE_FREQUENCY.CUSTOM,
-        days: [2, 4], // Wednesday and Friday
-        reminderEnabled: true,
-        timeSensitive: true,
-        notes: "Wet food with joint supplement",
-      },
-    ],
-    times: ["08:00", "20:00"],
-    // Legacy fields for backward compatibility
-    frequency: ROUTINE_FREQUENCY.CUSTOM,
-    days: [],
-    title: "Feeding",
-    description: "2 meals with custom schedules",
-    notificationEnabled: true,
-    timeSensitive: true,
-    notes: "Morning kibble with supplement; Wet food with joint supplement",
-    createdAt: "2025-01-01T00:00:00.000Z",
-    updatedAt: "2025-01-01T00:00:00.000Z",
-  },
-  {
-    id: "routine_walk_1",
-    petId: "sample-pet",
-    type: ROUTINE_TYPES.WALK,
-    isActive: true,
-    walks: [
-      {
-        name: "Morning walk",
-        time: "07:30",
-        frequency: ROUTINE_FREQUENCY.DAILY,
-        days: [],
-        durationMinutes: 30,
-        pace: "normal",
-        reminderEnabled: true,
-        timeSensitive: true,
-        socialWalkEnabled: false,
-        visibility: "friends",
-        notes: "Quick neighborhood walk",
-      },
-      {
-        name: "Park walk",
-        time: "18:30",
-        frequency: ROUTINE_FREQUENCY.CUSTOM,
-        days: [2, 4], // Wednesday and Friday
-        durationMinutes: 45,
-        pace: "relaxed",
-        reminderEnabled: true,
-        timeSensitive: true,
-        socialWalkEnabled: true,
-        visibility: "friends",
-        notes: "Park route with friends",
-      },
-    ],
-    times: ["07:30", "18:30"],
-    // Legacy fields for backward compatibility
-    frequency: ROUTINE_FREQUENCY.CUSTOM,
-    days: [],
-    title: "Walks",
-    description: "2 walks with custom schedules",
-    notificationEnabled: true,
-    timeSensitive: true,
-    notes: "",
-    createdAt: "2025-01-01T00:00:00.000Z",
-    updatedAt: "2025-01-01T00:00:00.000Z",
-  },
-  {
-    id: "routine_photocheck_1",
-    petId: "sample-pet",
-    type: ROUTINE_TYPES.PHOTO_CHECK,
-    isActive: true,
-    bodyArea: BODY_AREAS.PAWS,
-    frequency: ROUTINE_FREQUENCY.WEEKLY,
-    preferredDay: 6, // Sunday
-    times: ["10:00"],
-    days: [6],
-    title: "Photo Check",
-    description: "Paws photo check",
-    notificationEnabled: true,
-    timeSensitive: false,
-    notes: "",
-    createdAt: "2025-01-01T00:00:00.000Z",
-    updatedAt: "2025-01-01T00:00:00.000Z",
-  },
-  {
-    id: "routine_medication_1",
-    petId: "sample-pet",
-    type: ROUTINE_TYPES.MEDICATION,
-    isActive: true,
-    medicationName: "Apoquel",
-    dose: "1 tablet",
-    frequency: ROUTINE_FREQUENCY.DAILY,
-    times: ["21:00"],
-    startDate: "2025-01-01",
-    endDate: "",
-    prescribedBy: "Dr. Smith",
-    instructions: "Give with evening meal",
-    title: "Apoquel",
-    description: "1 tablet - Give with evening meal",
-    notificationEnabled: true,
-    timeSensitive: true,
-    notes: "",
-    createdAt: "2025-01-01T00:00:00.000Z",
-    updatedAt: "2025-01-01T00:00:00.000Z",
-  },
-  {
-    id: "routine_generalcheck_1",
-    petId: "sample-pet",
-    type: ROUTINE_TYPES.GENERAL_CHECK,
-    isActive: true,
-    frequency: ROUTINE_FREQUENCY.WEEKLY,
-    preferredDay: 6, // Sunday
-    times: ["18:00"],
-    days: [6],
-    title: "General Check",
-    description: "Daily health check",
-    notificationEnabled: true,
-    timeSensitive: true,
-    notes: "",
-    createdAt: "2025-01-01T00:00:00.000Z",
-    updatedAt: "2025-01-01T00:00:00.000Z",
-  },
-  {
-    id: "routine_weight_1",
-    petId: "sample-pet",
-    type: ROUTINE_TYPES.WEIGHT_CHECK,
-    isActive: true,
-    frequency: ROUTINE_FREQUENCY.WEEKLY,
-    preferredDay: 5, // Saturday
-    times: ["09:00"],
-    days: [5],
-    title: "Weight Check",
-    description: "Weight monitoring",
-    notificationEnabled: true,
-    timeSensitive: false,
-    notes: "",
-    createdAt: "2025-01-01T00:00:00.000Z",
-    updatedAt: "2025-01-01T00:00:00.000Z",
-  },
-];
-
 export default {
   ROUTINE_TYPES,
   ROUTINE_FREQUENCY,
@@ -1263,5 +1147,4 @@ export default {
   BODY_AREA_CONFIG,
   getScheduleSummary,
   getNextReminderPreview,
-  mockRoutines,
 };

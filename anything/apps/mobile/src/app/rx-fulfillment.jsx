@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useRef, useState } from "react";
 import {
   View,
   Text,
@@ -10,9 +10,11 @@ import {
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useRouter, useLocalSearchParams } from "expo-router";
+import { goBackOr } from "@/utils/navigationBack";
 import { ArrowLeft, Pill, Truck, Store } from "lucide-react-native";
 import { useTranslation } from "react-i18next";
 import { COLORS } from "@/constants/colors";
+import { ErrorState } from "@/components/ui";
 import LocationField from "@/components/Map/LocationField";
 import { useDiscoverProviders } from "@/hooks/useProviders";
 import {
@@ -50,7 +52,12 @@ export default function RxFulfillmentScreen() {
     ? params.drugName[0]
     : params.drugName;
 
-  const { data: providers = [], isLoading } = useDiscoverProviders("pharmacy");
+  const {
+    data: providers = [],
+    isLoading,
+    isError: providersError,
+    refetch: refetchProviders,
+  } = useDiscoverProviders("pharmacy");
   const { data: orders = [] } = useRxFulfillmentOrders(petId ?? null);
   const request = useRequestFulfillment(petId);
 
@@ -87,8 +94,14 @@ export default function RxFulfillmentScreen() {
     }
   };
 
+  // One checkout at a time: a second tap while the first is in flight created a second
+  // payment order and opened MercadoPago twice.
+  const payingRef = useRef(false);
+  const [payingId, setPayingId] = useState(null);
   const pay = async (order) => {
-    if (!order.price_cents) return;
+    if (!order.price_cents || payingRef.current) return;
+    payingRef.current = true;
+    setPayingId(order.id);
     try {
       const res = await fetch(`/api/payments/checkout`, {
         method: "POST",
@@ -122,9 +135,12 @@ export default function RxFulfillmentScreen() {
           linkRes.status,
         );
       }
-      if (data.checkoutUrl) Linking.openURL(data.checkoutUrl);
+      if (data.checkoutUrl) await Linking.openURL(data.checkoutUrl);
     } catch (e) {
       Alert.alert(t("rxf.couldNotPay"), friendlyErrorMessage(e));
+    } finally {
+      payingRef.current = false;
+      setPayingId(null);
     }
   };
 
@@ -142,7 +158,7 @@ export default function RxFulfillmentScreen() {
           borderBottomColor: COLORS.peach,
         }}
       >
-        <TouchableOpacity accessibilityLabel={t("common.back")} accessibilityRole="button" hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }} onPress={() => router.back()} style={{ marginRight: 14 }}>
+        <TouchableOpacity accessibilityLabel={t("common.back")} accessibilityRole="button" hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }} onPress={() => goBackOr(router, "/(tabs)/health")} style={{ marginRight: 14 }}>
           <ArrowLeft size={22} color={COLORS.warmBrown} />
         </TouchableOpacity>
         <View style={{ flex: 1 }}>
@@ -171,7 +187,7 @@ export default function RxFulfillmentScreen() {
                 style={{ backgroundColor: COLORS.card, borderRadius: 14, padding: 14, marginBottom: 8, borderWidth: 1, borderColor: COLORS.peach }}
               >
                 <View style={{ flexDirection: "row", justifyContent: "space-between" }}>
-                  <Text style={{ fontWeight: "800", color: COLORS.warmBrown }}>
+                  <Text style={{ flex: 1, marginRight: 8, fontWeight: "800", color: COLORS.warmBrown }}>
                     {o.provider_name || t("rxf.pharmacy")}
                   </Text>
                   <Text style={{ fontWeight: "800", color: COLORS.coral }}>
@@ -182,17 +198,25 @@ export default function RxFulfillmentScreen() {
                   {o.method === "pickup" ? t("rxf.pickup") : t("rxf.delivery")}
                   {o.price_cents != null ? ` · ${money(o.price_cents)}` : ""}
                 </Text>
-                {o.price_cents != null &&
+                {/* A $0 order has nothing to pay: the button used to show "Pay $0.00" and do nothing. */}
+                {o.price_cents > 0 &&
                   o.order_status !== "paid" &&
                   o.status !== "cancelled" && (
                     <TouchableOpacity
+                      accessibilityRole="button"
                       testID={`rxf-pay-${o.id}`}
                       onPress={() => pay(o)}
-                      style={{ marginTop: 10, backgroundColor: COLORS.coral, borderRadius: 12, paddingVertical: 9, alignItems: "center" }}
+                      disabled={payingId != null}
+                      accessibilityState={{ disabled: payingId != null, busy: payingId === o.id }}
+                      style={{ marginTop: 10, backgroundColor: COLORS.coral, borderRadius: 12, paddingVertical: 9, alignItems: "center", opacity: payingId != null && payingId !== o.id ? 0.6 : 1 }}
                     >
-                      <Text style={{ color: "#fff", fontWeight: "800" }}>
-                        {t("rxf.pay")} {money(o.price_cents)}
-                      </Text>
+                      {payingId === o.id ? (
+                        <ActivityIndicator color="#fff" />
+                      ) : (
+                        <Text style={{ color: "#fff", fontWeight: "800" }}>
+                          {t("rxf.pay")} {money(o.price_cents)}
+                        </Text>
+                      )}
                     </TouchableOpacity>
                   )}
               </View>
@@ -206,6 +230,9 @@ export default function RxFulfillmentScreen() {
         </Text>
         {isLoading ? (
           <ActivityIndicator color={COLORS.coral} />
+        ) : providersError && providers.length === 0 ? (
+          // A failed read is not "no pharmacies available" (R4-4-18).
+          <ErrorState testID="rxf-providers-error" onRetry={() => refetchProviders()} style={{ padding: 12 }} />
         ) : providers.length === 0 ? (
           <Text testID="rxf-no-providers" style={{ color: COLORS.mutedBrown, fontSize: 13 }}>
             {t("rxf.noProviders")}
@@ -214,6 +241,7 @@ export default function RxFulfillmentScreen() {
           <>
             {providers.map((p) => (
               <TouchableOpacity
+                accessibilityRole="button"
                 key={p.id}
                 testID={`rxf-provider-${p.id}`}
                 onPress={() => setProvider(p)}
@@ -230,7 +258,7 @@ export default function RxFulfillmentScreen() {
                 }}
               >
                 <Pill size={16} color={COLORS.coral} />
-                <Text style={{ fontWeight: "700", color: COLORS.warmBrown }}>
+                <Text style={{ flexShrink: 1, fontWeight: "700", color: COLORS.warmBrown }}>
                   {p.name}
                 </Text>
               </TouchableOpacity>
@@ -265,6 +293,7 @@ export default function RxFulfillmentScreen() {
             )}
 
             <TouchableOpacity
+              accessibilityRole="button"
               testID="rxf-submit"
               onPress={submit}
               disabled={!canSubmit || request.isPending}
@@ -290,6 +319,8 @@ export default function RxFulfillmentScreen() {
 function MethodChip({ Icon, label, selected, onPress, testID }) {
   return (
     <TouchableOpacity
+      accessibilityRole="button"
+      accessibilityState={{ selected: !!selected }}
       testID={testID}
       onPress={onPress}
       style={{
@@ -306,9 +337,13 @@ function MethodChip({ Icon, label, selected, onPress, testID }) {
       }}
     >
       <Icon size={16} color={selected ? "#fff" : COLORS.mutedBrown} />
-      <Text style={{ fontWeight: "700", color: selected ? "#fff" : COLORS.warmBrown }}>
+      <Text style={{ flexShrink: 1, fontWeight: "700", color: selected ? "#fff" : COLORS.warmBrown }}>
         {label}
       </Text>
     </TouchableOpacity>
   );
 }
+
+// Route-level crash fallback: a render error here shows "Try again" / "Go home" for this screen
+// instead of the whole-app root boundary (which re-mounts the same crashing screen).
+export { RouteErrorBoundary as ErrorBoundary } from "@/components/ErrorBoundary";

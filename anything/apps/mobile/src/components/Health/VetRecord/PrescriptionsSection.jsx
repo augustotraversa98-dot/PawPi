@@ -4,7 +4,7 @@ import { useRouter } from "expo-router";
 import { useTranslation } from "react-i18next";
 import { Pill, Truck } from "lucide-react-native";
 import { COLORS, TYPE, RADIUS, SPACING, MATERIALS } from "@/constants/theme";
-import { Card, PressableScale } from "@/components/ui";
+import { Card, PressableScale, ErrorState } from "@/components/ui";
 import { usePrescriptions, useRequestRefill } from "@/hooks/usePrescriptions";
 import { friendlyErrorMessage } from "@/utils/appAlert";
 
@@ -27,7 +27,7 @@ function Field({ label, value }) {
 export function PrescriptionsSection({ petId }) {
   const { t } = useTranslation();
   const router = useRouter();
-  const { data, isLoading } = usePrescriptions(petId ?? null);
+  const { data, isLoading, isError, refetch } = usePrescriptions(petId ?? null);
   const requestRefill = useRequestRefill(petId);
 
   const prescriptions = data?.prescriptions || [];
@@ -70,12 +70,15 @@ export function PrescriptionsSection({ petId }) {
     <View style={{ marginBottom: SPACING.lg }}>
       <View style={{ flexDirection: "row", alignItems: "center", gap: SPACING.sm, marginBottom: SPACING.sm }}>
         <Pill size={18} color={COLORS.coral} />
-        <Text style={[TYPE.headline, { fontWeight: "800", color: COLORS.warmBrown }]}>
+        <Text style={[TYPE.headline, { flexShrink: 1, fontWeight: "800", color: COLORS.warmBrown }]}>
           {t("health.prescriptions.title")}
         </Text>
       </View>
 
-      {isLoading ? null : prescriptions.length === 0 ? (
+      {isLoading ? null : isError && !data ? (
+        // A failed read must not say "No prescriptions on file" (R4-4-07).
+        <ErrorState testID="rx-error" onRetry={() => refetch?.()} style={{ padding: SPACING.sm }} />
+      ) : prescriptions.length === 0 ? (
         <Text testID="rx-empty" style={[TYPE.subhead, { fontWeight: "500", color: COLORS.mutedBrown }]}>
           {t("health.prescriptions.empty")}
         </Text>
@@ -94,7 +97,7 @@ export function PrescriptionsSection({ petId }) {
               }}
             >
               <View style={{ flexDirection: "row", justifyContent: "space-between" }}>
-                <Text style={[TYPE.headline, { fontWeight: "800", color: COLORS.warmBrown }]}>
+                <Text style={[TYPE.headline, { flex: 1, marginRight: SPACING.sm, fontWeight: "800", color: COLORS.warmBrown }]}>
                   {rx.drug_name}
                   {rx.strength ? ` · ${rx.strength}` : ""}
                 </Text>
@@ -121,6 +124,7 @@ export function PrescriptionsSection({ petId }) {
               {canRefill && (
                 <PressableScale
                   testID={`rx-refill-${rx.id}`}
+                  accessibilityRole="button"
                   onPress={() => onRequestRefill(rx)}
                   style={{ marginTop: SPACING.md - 2, backgroundColor: COLORS.coral, borderRadius: RADIUS.control, paddingVertical: 9, alignItems: "center" }}
                 >
@@ -130,6 +134,7 @@ export function PrescriptionsSection({ petId }) {
               {rx.status === "active" && rx.refills_remaining > 0 && (
                 <PressableScale
                   testID={`rx-fulfill-${rx.id}`}
+                  accessibilityRole="button"
                   onPress={() =>
                     router.push(
                       `/rx-fulfillment?prescriptionId=${rx.id}&petId=${petId}&drugName=${encodeURIComponent(rx.drug_name || "")}`,

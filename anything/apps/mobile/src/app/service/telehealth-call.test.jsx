@@ -26,9 +26,15 @@ jest.mock("react-native-webview", () => {
 });
 
 import TelehealthCallScreen from "./telehealth-call";
+import {
+  storeTelehealthJoinUrl,
+  isAllowedJoinUrl,
+  __resetTelehealthHandoff,
+} from "@/utils/telehealthCallHandoff";
 
 beforeEach(() => {
-  mockParams = { joinUrl: "https://pawpi.daily.co/room?t=abc" };
+  __resetTelehealthHandoff();
+  mockParams = { call: storeTelehealthJoinUrl("https://pawpi.daily.co/room?t=abc") };
   mockBack.mockReset();
   mockReplace.mockReset();
   mockCanGoBack.mockReset().mockReturnValue(true);
@@ -39,7 +45,40 @@ test("renders the join URL inside a WebView", () => {
   expect(getByTestId("webview").props.source).toEqual({
     uri: "https://pawpi.daily.co/room?t=abc",
   });
+  expect(getByTestId("webview").props.originWhitelist).toEqual(["https://*"]);
 });
+
+// R6-1-01: every route is a deep link. pawpi://service/telehealth-call?joinUrl=<any page> used to load that
+// page in the WebView (camera + mic auto-granted to its own host).
+test("a deep link carrying its own joinUrl never reaches the WebView", () => {
+  mockParams = { joinUrl: "https://evil.example/cam" };
+  const { getByText, queryByTestId } = render(<TelehealthCallScreen />);
+  expect(queryByTestId("webview")).toBeNull();
+  expect(getByText("Couldn't load the video consult")).toBeTruthy();
+});
+
+test("a guessed or stale call key loads nothing", () => {
+  mockParams = { call: "not-the-key", joinUrl: "https://evil.example/cam" };
+  const { queryByTestId } = render(<TelehealthCallScreen />);
+  expect(queryByTestId("webview")).toBeNull();
+});
+
+test("only https join URLs can be stored", () => {
+  for (const bad of [
+    "javascript:alert(1)",
+    "http://pawpi.daily.co/room",
+    "file:///data/data/x",
+    "intent://x#Intent;end",
+    "data:text/html,hi",
+    "",
+    null,
+  ]) {
+    expect(isAllowedJoinUrl(bad)).toBe(false);
+    expect(storeTelehealthJoinUrl(bad)).toBeNull();
+  }
+  expect(isAllowedJoinUrl("https://pawpi.daily.co/room?t=1")).toBe(true);
+});
+
 
 test("the close affordance navigates back", () => {
   const { getByLabelText } = render(<TelehealthCallScreen />);

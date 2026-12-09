@@ -18,6 +18,9 @@ const esFlat = flatten(es);
 
 // key -> why the Spanish value is legitimately the same as the English one.
 const SAME_ON_PURPOSE = {
+  "routinesUi.scheduledTime.forPet": "{{petName}} · {{title}} — names and a separator only, no words",
+  "health.vetRecord.changes.valueLine": "{{field}}: {{from}} → {{to}} — placeholders and an arrow only, no words",
+  "health.vetRecord.changes.no": "same word (no)",
   "smartEntry.choice.weight_unit.kg": "unit",
   "smartEntry.choice.weight_unit.lbs": "unit",
   "smartEntry.choice.log_kind.wellness": "same word (General)",
@@ -55,7 +58,12 @@ const SAME_ON_PURPOSE = {
   "health.feeding.appetiteNormal": "same word (Normal)",
   "walkFeedback.level.normal": "same word (Normal)",
   "walkFeedback.paceOpt.normal": "same word (Normal)",
+  "routinesUi.durationPaceSelector.paceOpt.normal": "same word (Normal)",
   "walkItem.paceNormal": "same word (normal)",
+  "trackers.pee.volumeOptions.normal": "same word (Normal)",
+  "trackers.vomit.appetiteOptions.normal": "same word (Normal)",
+  "trackers.vomit.energyOptions.normal": "same word (Normal)",
+  "trackers.poo.consistencyOptions.normal": "same word (Normal)",
   "health.feeding.finishedNo": "same word (No)",
   "health.feeding.no": "same word (No)",
   "trackers.shared.no": "same word (No)",
@@ -83,6 +91,9 @@ const SAME_ON_PURPOSE = {
   "screensUi.wrapped.title": "product feature name (Wrapped)",
   "screensUi.training.sessionMeta": "placeholders and the min abbreviation only",
   "healthUi.walkCountdownCard.summary": "placeholders and the min abbreviation only",
+  "health.vetRecord.changes.automatic": "product name (PawPi)",
+  "health.vetRecord.changes.whatNamed": "placeholders and quotation marks only",
+  "health.vetRecord.changes.field.microchip": "same word (microchip)",
 };
 
 describe("es.json is actually translated", () => {

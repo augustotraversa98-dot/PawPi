@@ -130,6 +130,7 @@ export default function CaregiverLogWalkModal({ visible, petId, petName, onClose
         {t("caregiverLog.duration")}
       </Text>
       <TextInput
+        accessibilityLabel={t("caregiverLog.duration")}
         testID="caregiver-log-walk-duration"
         value={duration}
         onChangeText={setDuration}
@@ -143,6 +144,7 @@ export default function CaregiverLogWalkModal({ visible, petId, petName, onClose
         {t("caregiverLog.notes")}
       </Text>
       <TextInput
+        accessibilityLabel={t("caregiverLog.notes")}
         testID="caregiver-log-walk-notes"
         value={notes}
         onChangeText={setNotes}

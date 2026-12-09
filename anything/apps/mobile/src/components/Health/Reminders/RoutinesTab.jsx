@@ -10,13 +10,14 @@ import {
 } from "react-native";
 import { useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
-import { Plus } from "lucide-react-native";
+import { Plus, ChevronDown, ChevronRight } from "lucide-react-native";
 import useBottomClearance from "@/hooks/useBottomClearance";
 import { RefreshableScrollView } from "@/components/RefreshableScrollView";
 import useRoutinesStore from "@/store/routinesStore";
-import { ROUTINE_TYPES } from "@/data/routinesData";
+import { ROUTINE_TYPES, ROUTINE_TYPE_CONFIG } from "@/data/routinesData";
 import { useCurrentPet } from "@/hooks/usePetProfile";
 import { usePetPermissions } from "@/hooks/usePetPermissions";
+import InlineNotice, { useInlineNotice } from "@/components/ui/InlineNotice";
 import RoutineCard from "./RoutineCard";
 import RoutineTypeSelector from "./RoutineTypeSelector";
 import FeedingRoutineModal from "./FeedingRoutineModal";
@@ -30,6 +31,8 @@ import MedicalCareRoutineModal from "./MedicalCareRoutineModal";
 import WellnessCheckRoutineModal from "./WellnessCheckRoutineModal";
 import { trackFunnel, trackFeature, trackTap } from "@/telemetry/track";
 import { routinesQueryKey } from "@/utils/routinesQuery";
+import { asItemList } from "@/utils/routineShape";
+import { groupRoutinesByCategory } from "./routineGroups";
 import { useFormTelemetry } from "@/telemetry/useFormTelemetry";
 
 const C = {
@@ -44,6 +47,10 @@ const C = {
   sand: "#F5EDE4",
 };
 
+// The round "+" add button and its gap above the tab bar / home indicator.
+const FAB_SIZE = 56;
+const FAB_GAP = 16;
+
 export default function RoutinesTab({ editRoutineId } = {}) {
   const bottomClearance = useBottomClearance();
   const { t } = useTranslation();
@@ -57,6 +64,7 @@ export default function RoutinesTab({ editRoutineId } = {}) {
     addRoutine,
     updateRoutine,
     deleteRoutine,
+    removeRoutineItem,
     toggleRoutineActive,
     loadRoutines,
     loading,
@@ -65,6 +73,10 @@ export default function RoutinesTab({ editRoutineId } = {}) {
   // After an edit / toggle clears this routine's `${id}::early` acks server-side,
   // refetch the dismissals query so Health → Today re-derives heads-up without
   // the stale keys (the cleared occurrences surface again in their early window).
+  // A short confirmation after a save or delete. It used to be a pop-up the person had to dismiss with OK after every
+  // single save (an extra tap on the core flow); the sheet closing and the card updating already show it worked.
+  const [notice, showNotice] = useInlineNotice();
+
   const invalidateDismissals = useCallback(() => {
     if (currentPet?.id != null) {
       queryClient.invalidateQueries({
@@ -86,6 +98,8 @@ export default function RoutinesTab({ editRoutineId } = {}) {
   }, [currentPet?.id, queryClient]);
 
   const [typeSelectorVisible, setTypeSelectorVisible] = useState(false);
+  // Which category sections the person opened / closed (missing → the default in isGroupOpen).
+  const [openGroups, setOpenGroups] = useState({});
   const [selectedType, setSelectedType] = useState(null);
   const [editingRoutine, setEditingRoutine] = useState(null);
   const [loadedPetId, setLoadedPetId] = useState(null);
@@ -124,7 +138,7 @@ export default function RoutinesTab({ editRoutineId } = {}) {
 
     // Filter walk routines with no active walks
     if (routine.type === "walk") {
-      const activeWalks = (routine.walks || []).filter(
+      const activeWalks = asItemList(routine.walks).filter(
         (w) => w.reminderEnabled !== false,
       );
       if (activeWalks.length === 0) {
@@ -135,7 +149,7 @@ export default function RoutinesTab({ editRoutineId } = {}) {
 
     // Filter feeding routines with no active meals
     if (routine.type === "feeding") {
-      const activeMeals = (routine.meals || []).filter(
+      const activeMeals = asItemList(routine.meals).filter(
         (m) => m.reminderEnabled !== false,
       );
       if (activeMeals.length === 0) {
@@ -153,10 +167,11 @@ export default function RoutinesTab({ editRoutineId } = {}) {
   const handleEdit = (routine) => {
     setEditingRoutine(routine);
 
-    // Map legacy types to new grouped types
+    // Map legacy types to new grouped types. A legacy MEDICATION routine (e.g. Mango's "Apoquel") keeps its details in
+    // medication_details, not in a care-items list, so the Medical Care editor opened it as "No medical care added
+    // yet" (TestFlight 1.0.7). It opens in its own Medication editor, which reads and saves exactly those fields.
     let displayType = routine.type;
     if (
-      routine.type === ROUTINE_TYPES.MEDICATION ||
       routine.type === ROUTINE_TYPES.VACCINE ||
       routine.type === ROUTINE_TYPES.PREVENTIVE
     ) {
@@ -224,11 +239,11 @@ export default function RoutinesTab({ editRoutineId } = {}) {
       if (editingRoutine) {
         await updateRoutine(routineToSave.id, routineToSave);
         invalidateDismissals();
-        Alert.alert(t("routines.toast.saved"));
+        showNotice(t("routines.toast.saved"));
       } else {
         await addRoutine(routineToSave);
         invalidateRoutinesExist(); // tick Home's "Set your first reminder" item
-        Alert.alert(t("routines.toast.created"));
+        showNotice(t("routines.toast.created"));
       }
       formTelemetry.complete();
       trackFunnel("routines", "routine_saved");
@@ -254,10 +269,41 @@ export default function RoutinesTab({ editRoutineId } = {}) {
       // If that was the last routine, Home's "Set your first reminder" item must
       // un-tick — refresh the existence query.
       invalidateRoutinesExist();
-      Alert.alert(t("routines.toast.deleted"));
+      showNotice(t("routines.toast.deleted"));
     } catch (error) {
       console.error("[RoutinesTab] Error deleting routine:", error);
       Alert.alert(t("routines.errors.deleteFailed"));
+    }
+  };
+
+  // Trash on ONE item inside a saved routine (care item, check, walk, meal): persisted immediately,
+  // not on the form's final Save (night run 2026-12-02, PR 3). Returns what happened so the form can
+  // drop the row only once the server agreed; on failure the row stays and a friendly message shows.
+  // The last item deletes the whole routine exactly like the card's "Delete Routine".
+  const ITEM_REMOVED_TOAST = {
+    medical_care: "routines.toast.careItemRemoved",
+    wellness_check: "wellnessCheck.checkRemoved",
+    walk: "walkRoutine.walkDeleted",
+    feeding: "routines.toast.mealRemoved",
+  };
+  const handleDeleteItem = async ({ routineId, type, itemId, index, checkType }) => {
+    if (routineId == null) return { ok: true, status: "notStored" };
+    try {
+      const status = await removeRoutineItem(routineId, { type, itemId, index, checkType });
+      if (status === "notStored") return { ok: true, status };
+      invalidateDismissals();
+      if (status === "deletedRoutine") {
+        invalidateRoutinesExist(); // Home's "Set your first reminder" may un-tick
+        closeAllModals();
+        showNotice(t("routines.toast.deleted"));
+      } else {
+        Alert.alert(t(ITEM_REMOVED_TOAST[type] || "routines.toast.saved"));
+      }
+      return { ok: true, status };
+    } catch (error) {
+      console.error("[RoutinesTab] Error removing routine item:", error);
+      Alert.alert(t("common.couldNotSave"));
+      return { ok: false };
     }
   };
 
@@ -267,6 +313,14 @@ export default function RoutinesTab({ editRoutineId } = {}) {
   };
 
   const hasAnyRoutines = validRoutines.length > 0;
+  // One collapsible section per category (TestFlight 1.0.7). Sections start closed so the screen reads as a short
+  // list of categories; with a single category there is nothing to scan, so it starts open.
+  const routineGroups = groupRoutinesByCategory(validRoutines);
+  const isGroupOpen = (category) => openGroups[category] ?? routineGroups.length === 1;
+  const toggleGroup = (category) =>
+    setOpenGroups((prev) => ({ ...prev, [category]: !isGroupOpen(category) }));
+  // With 0 routines the empty state has its own "Create first routine" button.
+  const showFab = hasAnyRoutines && canEditRoutines;
   const petName = currentPet?.name || t("healthDataUi.yourPetLower");
 
   // Show loading spinner while loading routines
@@ -289,7 +343,11 @@ export default function RoutinesTab({ editRoutineId } = {}) {
       <RefreshableScrollView
         refetch={handleRefresh}
         style={{ flex: 1 }}
-        contentContainerStyle={{ padding: 16, paddingBottom: bottomClearance + 16 }}
+        // When the "+" button shows, keep room for it so it never covers the last card.
+        contentContainerStyle={{
+          padding: 16,
+          paddingBottom: bottomClearance + 16 + (showFab ? FAB_SIZE + FAB_GAP : 0),
+        }}
       >
         {/* Header */}
         <View style={{ marginBottom: 20 }}>
@@ -310,17 +368,61 @@ export default function RoutinesTab({ editRoutineId } = {}) {
 
         {/* Routine Cards */}
         {hasAnyRoutines ? (
-          <View style={{ gap: 16 }}>
-            {validRoutines.map((routine) => (
-              <RoutineCard
-                key={routine.id}
-                routine={routine}
-                onEdit={handleEdit}
-                onToggle={handleToggle}
-                onDelete={handleDelete}
-                readOnly={!canEditRoutines}
-              />
-            ))}
+          <View style={{ gap: 12 }}>
+            {routineGroups.map(({ category, routines: groupRoutines }) => {
+              const config = ROUTINE_TYPE_CONFIG[category];
+              const open = isGroupOpen(category);
+              const label = config?.label || category;
+              return (
+                <View key={category} testID={`routine-group-${category}`}>
+                  <TouchableOpacity
+                    testID={`routine-group-toggle-${category}`}
+                    accessibilityRole="button"
+                    accessibilityState={{ expanded: open }}
+                    accessibilityLabel={`${label}, ${t("routinesUi.routinesTab.groupCount", { count: groupRoutines.length })}`}
+                    onPress={() => toggleGroup(category)}
+                    style={{
+                      flexDirection: "row",
+                      alignItems: "center",
+                      backgroundColor: C.card,
+                      borderRadius: 14,
+                      paddingVertical: 12,
+                      paddingHorizontal: 14,
+                      borderWidth: 1,
+                      borderColor: C.peach,
+                      gap: 10,
+                    }}
+                  >
+                    <Text style={{ fontSize: 20 }}>{config?.icon || "📋"}</Text>
+                    <View style={{ flex: 1 }}>
+                      <Text style={{ fontSize: 16, fontWeight: "800", color: C.warmBrown }}>{label}</Text>
+                      <Text style={{ fontSize: 13, color: C.mutedBrown }}>
+                        {t("routinesUi.routinesTab.groupCount", { count: groupRoutines.length })}
+                      </Text>
+                    </View>
+                    {open ? (
+                      <ChevronDown size={20} color={C.mutedBrown} />
+                    ) : (
+                      <ChevronRight size={20} color={C.mutedBrown} />
+                    )}
+                  </TouchableOpacity>
+                  {open ? (
+                    <View style={{ gap: 16, marginTop: 12 }}>
+                      {groupRoutines.map((routine) => (
+                        <RoutineCard
+                          key={routine.id}
+                          routine={routine}
+                          onEdit={handleEdit}
+                          onToggle={handleToggle}
+                          onDelete={handleDelete}
+                          readOnly={!canEditRoutines}
+                        />
+                      ))}
+                    </View>
+                  ) : null}
+                </View>
+              );
+            })}
           </View>
         ) : (
           /* Empty State */
@@ -358,6 +460,7 @@ export default function RoutinesTab({ editRoutineId } = {}) {
             </Text>
             {canEditRoutines ? (
             <TouchableOpacity
+              accessibilityRole="button"
               onPress={handleCreateRoutine}
               style={{
                 backgroundColor: C.coral,
@@ -370,7 +473,7 @@ export default function RoutinesTab({ editRoutineId } = {}) {
               }}
             >
               <Plus size={18} color="#FFF" strokeWidth={3} />
-              <Text style={{ fontSize: 15, fontWeight: "700", color: "#FFF" }}>
+              <Text style={{ flexShrink: 1, fontSize: 15, fontWeight: "700", color: "#FFF" }}>
                 {t("routinesUi.routinesTab.createFirstRoutine")}
               </Text>
             </TouchableOpacity>
@@ -408,18 +511,23 @@ export default function RoutinesTab({ editRoutineId } = {}) {
         )}
       </RefreshableScrollView>
 
-      {/* Floating Add Button */}
-      {hasAnyRoutines && canEditRoutines && (
+      {/* Floating Add Button — sits above the tab bar. On iOS the native tab bar floats over
+          this screen, so a plain `bottom: 20` hid the button behind it and, once one routine
+          existed, there was no way to add another (TestFlight build 39). */}
+      {showFab && (
         <TouchableOpacity
+          testID="routines-add-fab"
+          accessibilityRole="button"
+          accessibilityLabel={t("routinesUi.routineTypeSelector.createRoutine")}
           onPress={handleCreateRoutine}
           style={{
             position: "absolute",
-            bottom: 20,
+            bottom: bottomClearance + FAB_GAP,
             right: 20,
             backgroundColor: C.coral,
-            borderRadius: 28,
-            width: 56,
-            height: 56,
+            borderRadius: FAB_SIZE / 2,
+            width: FAB_SIZE,
+            height: FAB_SIZE,
             justifyContent: "center",
             alignItems: "center",
             shadowColor: C.coral,
@@ -433,11 +541,19 @@ export default function RoutinesTab({ editRoutineId } = {}) {
         </TouchableOpacity>
       )}
 
+      <InlineNotice
+        notice={notice}
+        testID="routines-notice"
+        right={showFab ? 20 + FAB_SIZE + 12 : 20}
+        bottom={bottomClearance + FAB_GAP + 8}
+      />
+
       {/* Routine Type Selector */}
       <RoutineTypeSelector
         visible={typeSelectorVisible}
         onClose={() => setTypeSelectorVisible(false)}
         onSelectType={handleSelectType}
+        species={currentPet?.species}
       />
 
       {/* Routine Modals */}
@@ -445,6 +561,7 @@ export default function RoutinesTab({ editRoutineId } = {}) {
         visible={selectedType === ROUTINE_TYPES.FEEDING}
         onClose={closeAllModals}
         onSave={handleSaveRoutine}
+        onDeleteItem={handleDeleteItem}
         editingRoutine={editingRoutine}
         petName={petName}
       />
@@ -452,6 +569,7 @@ export default function RoutinesTab({ editRoutineId } = {}) {
         visible={selectedType === ROUTINE_TYPES.WALK}
         onClose={closeAllModals}
         onSave={handleSaveRoutine}
+        onDeleteItem={handleDeleteItem}
         onDelete={handleDelete}
         editingRoutine={editingRoutine}
         petName={petName}
@@ -461,17 +579,21 @@ export default function RoutinesTab({ editRoutineId } = {}) {
         onClose={closeAllModals}
         onSave={handleSaveRoutine}
         editingRoutine={editingRoutine}
+        species={currentPet?.species}
       />
       <MedicalCareRoutineModal
         visible={selectedType === ROUTINE_TYPES.MEDICAL_CARE}
         onClose={closeAllModals}
         onSave={handleSaveRoutine}
+        onDeleteItem={handleDeleteItem}
         editingRoutine={editingRoutine}
+        species={currentPet?.species}
       />
       <WellnessCheckRoutineModal
         visible={selectedType === ROUTINE_TYPES.WELLNESS_CHECK}
         onClose={closeAllModals}
         onSave={handleSaveRoutine}
+        onDeleteItem={handleDeleteItem}
         editingRoutine={editingRoutine}
       />
       <VetAppointmentRoutineModal

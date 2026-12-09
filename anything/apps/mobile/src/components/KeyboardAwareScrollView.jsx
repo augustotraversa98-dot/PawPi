@@ -3,6 +3,7 @@ import React, {
   useCallback,
   useEffect,
   useImperativeHandle,
+  useMemo,
   useRef,
   useState,
 } from "react";
@@ -19,9 +20,25 @@ import {
   computeSheetOffset,
   computeVisibleBottom,
 } from "@/utils/keyboardLayout";
+import { ScrollRevealContext } from "./scrollRevealContext";
 
 // Gap kept between the bottom of the focused input and the top of the keyboard.
 export const KEYBOARD_INPUT_MARGIN = 16;
+
+export { ScrollRevealContext };
+
+/**
+ * How far to scroll DOWN so a node [top, top + height] sits inside [viewTop, viewBottom] with
+ * `margin` around it. Never scrolls the node's top edge out of view (a node taller than the view
+ * is aligned to the top). Window coordinates. 0 when nothing to do or a value is not finite.
+ */
+export function computeRevealDelta(top, height, viewTop, viewBottom, margin = KEYBOARD_INPUT_MARGIN) {
+  if (![top, height, viewTop, viewBottom].every(Number.isFinite)) return 0;
+  const overflow = top + height + margin - viewBottom;
+  if (overflow <= 0) return 0;
+  const maxUp = top - margin - viewTop;
+  return Math.max(0, Math.min(overflow, maxUp));
+}
 
 /**
  * Extra bottom content padding needed so everything in the scroll view can be
@@ -226,6 +243,49 @@ const KeyboardAwareScrollView = forwardRef(function KeyboardAwareScrollView(
     }
   }, [inPageSheet]);
 
+  const reveal = useCallback(
+    (node) => {
+      try {
+        const scrollView = scrollRef.current;
+        if (scrollView == null || node == null || typeof node.measureInWindow !== "function") return;
+        const scrollHost = scrollView.getNativeScrollRef?.() ?? scrollView;
+        if (typeof scrollHost?.measureInWindow !== "function") return;
+        scrollHost.measureInWindow((sx, measuredY, sw, sh) => {
+          try {
+            const sheetOffset =
+              inPageSheet && Platform.OS === "ios"
+                ? computeSheetOffset(Dimensions.get("window").height, measuredY + sh)
+                : 0;
+            const viewTop = measuredY + sheetOffset;
+            const scrollBottomY = measuredY + sh + sheetOffset;
+            const keyboardTopY = keyboardTopRef.current;
+            const viewBottom =
+              typeof keyboardTopY === "number"
+                ? computeVisibleBottom(scrollBottomY, keyboardTopY)
+                : scrollBottomY;
+            node.measureInWindow((nx, ny, nw, nh) => {
+              try {
+                const delta = computeRevealDelta(ny + sheetOffset, nh, viewTop, viewBottom);
+                if (delta > 0 && typeof scrollView.scrollTo === "function") {
+                  lastScrollAtRef.current = Date.now();
+                  scrollView.scrollTo({ y: scrollOffsetYRef.current + delta, animated: true });
+                }
+              } catch {
+                // stale node — ignore
+              }
+            });
+          } catch {
+            // stale node — ignore
+          }
+        });
+      } catch {
+        // revealing is a nicety; never crash the form
+      }
+    },
+    [inPageSheet],
+  );
+  const revealValue = useMemo(() => ({ reveal }), [reveal]);
+
   const cancelFollow = useCallback(() => {
     if (followTimerRef.current != null) clearTimeout(followTimerRef.current);
     followTimerRef.current = null;
@@ -361,7 +421,11 @@ const KeyboardAwareScrollView = forwardRef(function KeyboardAwareScrollView(
           : null,
       ]}
     >
-      {children}
+      {/* One provider PER child (not one around all of them): stickyHeaderIndices count the
+          scroll view's direct children (RefreshableScrollView on the provider screen uses them). */}
+      {React.Children.map(children, (child) => (
+        <ScrollRevealContext.Provider value={revealValue}>{child}</ScrollRevealContext.Provider>
+      ))}
     </ScrollView>
   );
 });

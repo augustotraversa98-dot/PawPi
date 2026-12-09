@@ -1,16 +1,8 @@
 import React, { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
-import {
-  View,
-  Text,
-  TextInput,
-  Image,
-  Modal,
-  Alert,
-  Linking,
-  ScrollView,
-  Dimensions,
-} from "react-native";
+import { View, Text, TextInput, Modal, Alert, ScrollView, Dimensions, Platform } from "react-native";
+// Network photos: cached, downsampled, retried (see RemoteImage).
+import Image from "@/components/ui/RemoteImage";
 import { Video, ResizeMode } from "expo-av";
 import {
   PawPrint,
@@ -21,6 +13,7 @@ import {
   MapPin,
 } from "lucide-react-native";
 import MapLocationView from "@/components/Map/MapLocationView";
+import { usePageSheetTopInset, useSafeInsetsOrZero } from "@/hooks/useSheetInsets";
 import { COLORS } from "@/constants/colors";
 import { TYPE, RADIUS, SPACING, MATERIALS, BLUR } from "@/constants/theme";
 import { Card, PressableScale, GlassSurface } from "@/components/ui";
@@ -34,6 +27,7 @@ import {
 import { isValidCoord } from "@/utils/walkBuddies";
 import { formatMoney, parseMoneyToCents } from "@/utils/money";
 import { friendlyErrorMessage } from "@/utils/appAlert";
+import { openUrlOrAlert } from "@/utils/openExternalUrl";
 
 // SHARED adoption listing views (ticket 2.97). The adoptable-dog card + the full detail/apply
 // modal, extracted verbatim from the Adoption browse screen (app/service/adoption.jsx) so the
@@ -51,9 +45,19 @@ export function ageLabel(years, months, t) {
   const m = months || 0;
   if (!y && !m) return t ? t("adoption.listing.ageUnknown") : "Age unknown";
   const parts = [];
-  if (y) parts.push(`${y}y`);
-  if (m) parts.push(`${m}m`);
+  // "2y 3m" was English shorthand in Spanish too: "2 años 3 meses" / "2 yrs 3 mo".
+  if (y) parts.push(t ? t("adoption.listing.ageYears", { count: y }) : `${y}y`);
+  if (m) parts.push(t ? t("adoption.listing.ageMonths", { count: m }) : `${m}m`);
   return parts.join(" ");
+}
+
+// Listing values are stored as enum keys ("male", "xlarge", "up_to_date", "high"). Show them in the
+// app language; an unknown value stays as stored (never a raw i18n key).
+export function enumLabel(t, group, value) {
+  if (value == null || value === "") return null;
+  const key = `adoption.${group}.${value}`;
+  const label = t ? t(key) : key;
+  return typeof label === "string" && label !== key ? label : String(value).replace(/_/g, " ");
 }
 
 export function Chip({ label }) {
@@ -78,12 +82,16 @@ export function DogProfileCard({ listing, onPress, grid = false }) {
   const { t } = useTranslation();
   const photo = Array.isArray(listing.photo_urls) ? listing.photo_urls[0] : null;
   const photoH = grid ? 140 : 180;
-  const info = [ageLabel(listing.age_years, listing.age_months, t), listing.size, listing.gender]
+  const info = [
+    ageLabel(listing.age_years, listing.age_months, t),
+    enumLabel(t, "size", listing.size),
+    enumLabel(t, "gender", listing.gender),
+  ]
     .filter(Boolean)
     .join(" · ");
   const km = listing.distance_km;
   return (
-    <PressableScale onPress={onPress}>
+    <PressableScale accessibilityRole="button" onPress={onPress}>
       <Card
         level="sm"
         radius={grid ? RADIUS.md : RADIUS.card}
@@ -146,7 +154,7 @@ export function DogProfileCard({ listing, onPress, grid = false }) {
             <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6, marginTop: SPACING.sm + 2 }}>
               {listing.placement_type === "foster" ? <Chip label={t("adoption.listing.chipFoster")} /> : null}
               {listing.placement_type === "both" ? <Chip label={t("adoption.listing.chipAdoptOrFoster")} /> : null}
-              {listing.energy_level ? <Chip label={t("adoption.listing.chipEnergy", { level: listing.energy_level })} /> : null}
+              {listing.energy_level ? <Chip label={enumLabel(t, "energy", listing.energy_level)} /> : null}
               {listing.good_with_kids === true ? <Chip label={t("adoption.listing.chipGoodWithKids")} /> : null}
             </View>
           ) : null}
@@ -155,7 +163,7 @@ export function DogProfileCard({ listing, onPress, grid = false }) {
               {money(listing.adoption_fee_cents, listing.currency, t)}
             </Text>
             <View style={{ flexDirection: "row", alignItems: "center", gap: 2 }}>
-              <Text style={[TYPE.footnote, { fontWeight: "700", color: COLORS.warmBrown }]}>{t("adoption.listing.seeMore")}</Text>
+              <Text style={[TYPE.footnote, { flexShrink: 1, fontWeight: "700", color: COLORS.warmBrown }]}>{t("adoption.listing.seeMore")}</Text>
               <ChevronRight size={16} color={COLORS.warmBrown} />
             </View>
           </View>
@@ -177,6 +185,8 @@ function applicationStatusLabel(t, status) {
 
 export function ListingDetailModal({ data, onClose, router }) {
   const { t } = useTranslation();
+  const sheetTop = usePageSheetTopInset();
+  const { bottom: bottomInset } = useSafeInsetsOrZero();
   const listing = data?.listing;
   const place = data?.place;
   const apply = useApplyForAdoption();
@@ -265,6 +275,16 @@ export function ListingDetailModal({ data, onClose, router }) {
     );
   };
 
+  // Donation amount. iOS asks in a native prompt; Android has no prompt dialog (RN's Alert.prompt is a
+  // silent no-op there), so it gets an inline amount field under the button instead.
+  const [donateOpen, setDonateOpen] = useState(false);
+  const [donateText, setDonateText] = useState("");
+  const submitDonation = (val) => {
+    const { cents } = parseMoneyToCents(val);
+    if (cents > 0) doPay("donation", cents);
+    else Alert.alert(t("adoption.listing.donateTitle"), t("common.invalidAmount"));
+  };
+
   const doPay = async (kind, amountCents) => {
     try {
       const res = await checkout.mutateAsync({
@@ -274,7 +294,7 @@ export function ListingDetailModal({ data, onClose, router }) {
         source_ref: `adoption-listing-${listing.id}`,
       });
       if (res.checkoutUrl) {
-        Linking.openURL(res.checkoutUrl).catch(() => {});
+        openUrlOrAlert(res.checkoutUrl);
         Alert.alert(t("adoption.listing.paymentStartedTitle"), t("adoption.listing.paymentStartedBody"));
       } else {
         Alert.alert(t("adoption.listing.thankYouTitle"), t("adoption.listing.paymentProcessingBody"));
@@ -302,6 +322,7 @@ export function ListingDetailModal({ data, onClose, router }) {
               alignItems: "center",
               justifyContent: "space-between",
               padding: SPACING.lg,
+              paddingTop: SPACING.lg + sheetTop,
             }}
           >
             <Text style={[TYPE.title2, { fontSize: 18, color: COLORS.warmBrown, flex: 1 }]} numberOfLines={1}>
@@ -316,7 +337,7 @@ export function ListingDetailModal({ data, onClose, router }) {
             </View>
           </GlassSurface>
 
-          <RefreshableScrollView inPageSheet contentContainerStyle={{ paddingBottom: 40 }}>
+          <RefreshableScrollView inPageSheet contentContainerStyle={{ paddingBottom: 40 + bottomInset }}>
             {listing.is_urgent ? (
               <View testID="detail-urgent" style={{ margin: SPACING.lg, marginBottom: 0, backgroundColor: "#C2410C", borderRadius: RADIUS.md - 4, padding: SPACING.md }}>
                 <Text style={[TYPE.body, { color: "#fff", fontWeight: "800" }]}>
@@ -336,6 +357,7 @@ export function ListingDetailModal({ data, onClose, router }) {
                   </Text>
                   <View style={{ flexDirection: "row", gap: SPACING.sm }}>
                     <PressableScale
+                      accessibilityRole="button"
                       testID="placement-adopt"
                       onPress={() => setPlacement("adopt")}
                       style={{ paddingHorizontal: SPACING.md + 2, paddingVertical: SPACING.sm, borderRadius: RADIUS.chip, borderWidth: 1, borderColor: placement === "adopt" ? COLORS.coral : COLORS.peach, backgroundColor: placement === "adopt" ? COLORS.coral + "18" : COLORS.card }}
@@ -343,6 +365,7 @@ export function ListingDetailModal({ data, onClose, router }) {
                       <Text style={[TYPE.body, { color: placement === "adopt" ? COLORS.coral : COLORS.warmBrown, fontWeight: "700" }]}>{t("adoption.listing.adopt")}</Text>
                     </PressableScale>
                     <PressableScale
+                      accessibilityRole="button"
                       testID="placement-foster"
                       onPress={() => setPlacement("foster")}
                       style={{ paddingHorizontal: SPACING.md + 2, paddingVertical: SPACING.sm, borderRadius: RADIUS.chip, borderWidth: 1, borderColor: placement === "foster" ? COLORS.coral : COLORS.peach, backgroundColor: placement === "foster" ? COLORS.coral + "18" : COLORS.card }}
@@ -370,6 +393,7 @@ export function ListingDetailModal({ data, onClose, router }) {
                         {q}
                       </Text>
                       <TextInput
+                        accessibilityLabel={t("adoption.listing.answerPlaceholder")}
                         testID={`answer-${i}`}
                         value={responses[i] ?? ""}
                         onChangeText={(v) => setResponses((r) => ({ ...r, [i]: v }))}
@@ -440,38 +464,68 @@ export function ListingDetailModal({ data, onClose, router }) {
                 onPress={doChat}
                 disabled={startingThread}
               />
-              <SecondaryButton
-                label={
-                  listing.adoption_fee_cents > 0
-                    ? t("adoption.listing.payFee", { amount: money(listing.adoption_fee_cents, listing.currency, t) })
-                    : t("adoption.listing.noFee")
-                }
-                onPress={() =>
-                  listing.adoption_fee_cents > 0 &&
-                  doPay("adoption_fee", listing.adoption_fee_cents)
-                }
-                disabled={checkout.isPending || listing.adoption_fee_cents <= 0}
-              />
+              {listing.adoption_fee_cents > 0 ? (
+                <SecondaryButton
+                  label={t("adoption.listing.payFee", { amount: money(listing.adoption_fee_cents, listing.currency, t) })}
+                  onPress={() => doPay("adoption_fee", listing.adoption_fee_cents)}
+                  disabled={checkout.isPending}
+                />
+              ) : (
+                // No fee is information, not an action: a faded button here read as broken (QA night N-42).
+                <Text
+                  testID="adoption-no-fee"
+                  style={[TYPE.footnote, { color: COLORS.mutedBrown, textAlign: "center", paddingVertical: SPACING.xs }]}
+                >
+                  {t("adoption.listing.noFee")}
+                </Text>
+              )}
               <SecondaryButton
                 label={t("adoption.listing.donate")}
                 onPress={() =>
-                  Alert.prompt
+                  Platform.OS === "ios"
                     ? Alert.prompt(
                         t("adoption.listing.donateTitle"),
                         t("adoption.listing.donateBody"),
-                        (val) => {
-                          const { cents } = parseMoneyToCents(val);
-                          if (cents > 0) doPay("donation", cents);
-                          else Alert.alert(t("adoption.listing.donateTitle"), t("common.invalidAmount"));
-                        },
+                        submitDonation,
                         "plain-text",
                         "",
                         "decimal-pad",
                       )
-                    : doPay("donation", 1000)
+                    : setDonateOpen((open) => !open)
                 }
                 disabled={checkout.isPending}
               />
+              {donateOpen ? (
+                <View testID="donate-amount" style={{ gap: SPACING.sm }}>
+                  <Text style={[TYPE.subhead, { color: COLORS.warmBrown, fontWeight: "600" }]}>
+                    {t("adoption.listing.donateBody")}
+                  </Text>
+                  <TextInput
+                    accessibilityLabel={t("adoption.listing.donateBody")}
+                    testID="donate-amount-input"
+                    value={donateText}
+                    onChangeText={setDonateText}
+                    keyboardType="decimal-pad"
+                    placeholderTextColor={COLORS.mutedBrown}
+                    style={{
+                      borderWidth: 1,
+                      borderColor: COLORS.peach,
+                      borderRadius: RADIUS.control,
+                      paddingHorizontal: SPACING.md,
+                      paddingVertical: SPACING.sm + 2,
+                      minHeight: 44,
+                      color: COLORS.warmBrown,
+                      backgroundColor: COLORS.card,
+                      ...TYPE.body,
+                    }}
+                  />
+                  <SecondaryButton
+                    label={t("adoption.listing.donateTitle")}
+                    onPress={() => submitDonation(donateText)}
+                    disabled={checkout.isPending}
+                  />
+                </View>
+              ) : null}
             </View>
           </RefreshableScrollView>
         </View>
@@ -585,17 +639,17 @@ function DogProfileDetail({ listing, place }) {
         {/* Key facts — only the ones we actually know. */}
         <View style={{ flexDirection: "row", flexWrap: "wrap", marginTop: SPACING.md + 2 }}>
           <Fact label={t("adoption.listing.factAge")} value={ageLabel(listing.age_years, listing.age_months, t) !== t("adoption.listing.ageUnknown") ? ageLabel(listing.age_years, listing.age_months, t) : null} />
-          <Fact label={t("adoption.listing.factGender")} value={listing.gender} />
-          <Fact label={t("adoption.listing.factSize")} value={listing.size} />
+          <Fact label={t("adoption.listing.factGender")} value={enumLabel(t, "gender", listing.gender)} />
+          <Fact label={t("adoption.listing.factSize")} value={enumLabel(t, "size", listing.size)} />
           <Fact label={t("adoption.listing.factBreed")} value={listing.breed} />
-          <Fact label={t("adoption.listing.factVaccination")} value={listing.vaccination_status ? listing.vaccination_status.replace(/_/g, " ") : null} />
+          <Fact label={t("adoption.listing.factVaccination")} value={enumLabel(t, "vaccination", listing.vaccination_status)} />
           <Fact label={t("adoption.listing.factFee")} value={money(listing.adoption_fee_cents, listing.currency, t)} />
         </View>
 
         {/* Compatibility chips. */}
         {(listing.energy_level || listing.good_with_kids === true || listing.good_with_cats === true || listing.good_with_dogs === true) ? (
           <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6, marginTop: SPACING.md }}>
-            {listing.energy_level ? <Chip label={t("adoption.listing.chipEnergy", { level: listing.energy_level })} /> : null}
+            {listing.energy_level ? <Chip label={enumLabel(t, "energy", listing.energy_level)} /> : null}
             {listing.good_with_kids === true ? <Chip label={t("adoption.listing.chipGoodWithKids")} /> : null}
             {listing.good_with_cats === true ? <Chip label={t("adoption.listing.chipGoodWithCats")} /> : null}
             {listing.good_with_dogs === true ? <Chip label={t("adoption.listing.chipGoodWithDogs")} /> : null}
@@ -645,6 +699,7 @@ function DogProfileDetail({ listing, place }) {
 function PrimaryButton({ label, onPress, disabled, testID }) {
   return (
     <PressableScale
+      accessibilityRole="button"
       testID={testID}
       onPress={onPress}
       disabled={disabled}
@@ -664,6 +719,7 @@ function PrimaryButton({ label, onPress, disabled, testID }) {
 function SecondaryButton({ label, icon: Icon, onPress, disabled }) {
   return (
     <PressableScale
+      accessibilityRole="button"
       onPress={onPress}
       disabled={disabled}
       style={{
@@ -680,7 +736,7 @@ function SecondaryButton({ label, icon: Icon, onPress, disabled }) {
       }}
     >
       {Icon ? <Icon size={18} color={COLORS.coral} /> : null}
-      <Text style={[TYPE.body, { color: COLORS.coral, fontWeight: "800" }]}>{label}</Text>
+      <Text style={[TYPE.body, { flexShrink: 1, color: COLORS.coral, fontWeight: "800" }]}>{label}</Text>
     </PressableScale>
   );
 }

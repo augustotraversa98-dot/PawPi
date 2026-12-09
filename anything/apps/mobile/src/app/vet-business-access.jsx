@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useRef, useState } from "react";
 import {
   View,
   Text,
@@ -20,6 +20,7 @@ import {
 } from "lucide-react-native";
 import { useTranslation } from "react-i18next";
 import { COLORS } from "@/constants/colors";
+import { ErrorState } from "@/components/ui";
 import { PRIVACY_POLICY_URL, TERMS_OF_SERVICE_URL } from "@/constants/legal";
 import * as DocumentPicker from "expo-document-picker";
 import KeyboardAwareScrollView from "@/components/KeyboardAwareScrollView";
@@ -44,6 +45,9 @@ import {
 } from "@/utils/enrichmentDraft";
 import { friendlyErrorMessage } from "@/utils/appAlert";
 import { withAppLanguage } from "@/utils/webLinks";
+import { goBackOr } from "@/utils/navigationBack";
+import { queryClient } from "@/utils/queryClient";
+import { MY_PROVIDERS_QUERY_KEY } from "@/utils/launchQueries";
 
 // The capabilities (services) a business can offer. A provider has MANY capabilities
 // (the CORE MODEL — see docs/phase2-tickets/00-README.md), so onboarding is MULTI-select:
@@ -67,6 +71,10 @@ const capabilities = (t) => [
 // Where to finish setup. Provider management/publishing is web-primary for now, so
 // after creating the draft we point owners at the web dashboard. Prefer the public
 // app domain; fall back to the dev base URL.
+// Opens an external link; a phone with nothing to open it says so instead of an unhandled rejection.
+const openLink = (url, t) =>
+  Linking.openURL(url).catch(() => Alert.alert(t("vetBusinessAccess.linkOpenError")));
+
 const WEB_BASE = (
   process.env.EXPO_PUBLIC_APP_URL ||
   process.env.EXPO_PUBLIC_BASE_URL ||
@@ -75,6 +83,7 @@ const WEB_BASE = (
 const WEB_DASHBOARD_URL = WEB_BASE ? `${WEB_BASE}/provider` : null;
 
 export default function VetBusinessAccessScreen() {
+  const { t } = useTranslation();
   const insets = useSafeAreaInsets();
   const router = useRouter();
   const { isReady, isAuthenticated, signIn, signUp } = useAuth();
@@ -82,8 +91,9 @@ export default function VetBusinessAccessScreen() {
   return (
     <View style={{ flex: 1, backgroundColor: COLORS.cream }}>
       {/* Close Button */}
-      <TouchableOpacity
-        onPress={() => router.back()}
+      <TouchableOpacity accessibilityRole="button" accessibilityLabel={t("common.close")}
+        // Reached by a deep link there is no screen behind this one (R3-5-02).
+        onPress={() => goBackOr(router, "/")}
         style={{
           position: "absolute",
           top: insets.top + 16,
@@ -185,7 +195,7 @@ function SignedOutGate({ signIn, signUp }) {
           <Text
             style={{ fontWeight: "800", color: COLORS.coral }}
             onPress={
-              TERMS_OF_SERVICE_URL ? () => Linking.openURL(TERMS_OF_SERVICE_URL) : undefined
+              TERMS_OF_SERVICE_URL ? () => openLink(TERMS_OF_SERVICE_URL, t) : undefined
             }
           >
             {t("vetBusinessAccess.termsOfService")}
@@ -194,7 +204,7 @@ function SignedOutGate({ signIn, signUp }) {
           <Text
             style={{ fontWeight: "800", color: COLORS.coral }}
             onPress={
-              PRIVACY_POLICY_URL ? () => Linking.openURL(PRIVACY_POLICY_URL) : undefined
+              PRIVACY_POLICY_URL ? () => openLink(PRIVACY_POLICY_URL, t) : undefined
             }
           >
             {t("vetBusinessAccess.privacyPolicy")}
@@ -206,6 +216,7 @@ function SignedOutGate({ signIn, signUp }) {
       {/* Create account — gated on the Terms box (mirrors welcome.jsx). */}
       <TouchableOpacity
         onPress={handleCreateAccount}
+        accessibilityRole="button"
         accessibilityLabel={t("vetBusinessAccess.createAccount")}
         style={{
           flexDirection: "row",
@@ -243,7 +254,13 @@ function SignedOutGate({ signIn, signUp }) {
 function ProviderOnboarding() {
   const { t } = useTranslation();
   const CAPABILITIES = capabilities(t);
-  const { data: myProviders = [], isLoading } = useMyProviders();
+  const {
+    data: myProvidersData,
+    isLoading,
+    isError: providersError,
+    refetch: refetchProviders,
+  } = useMyProviders();
+  const myProviders = myProvidersData ?? [];
   const createProvider = useCreateProvider();
   const createLocation = useCreateProviderLocation();
   const enrich = useEnrichProvider();
@@ -251,6 +268,9 @@ function ProviderOnboarding() {
   const updateProvider = useUpdateProvider();
   const createService = useCreateProviderService();
   const [upload, { loading: uploading }] = useUpload();
+  // R3-5-01: `building` re-renders too late to stop a second tap in the same frame, which created the
+  // business twice (or its services twice on the review step).
+  const inFlight = useRef(false);
 
   const [name, setName] = useState("");
   const [selectedCapabilities, setSelectedCapabilities] = useState([]);
@@ -298,7 +318,8 @@ function ProviderOnboarding() {
       if (!asset) return;
       const up = await upload({ reactNativeAsset: asset });
       if (up?.error || !up?.url) {
-        setErrorMessage(up?.error || t("vetBusinessAccess.uploadFailed"));
+        // up.error is a raw "Upload failed: 500 <html…>" string: never shown (R3-5-04).
+        setErrorMessage(t(up?.tooLarge ? "vetBusinessAccess.fileTooLarge" : "vetBusinessAccess.uploadFailed"));
         return;
       }
       setDoc({ url: up.url, filename: asset.name, mimeType: asset.mimeType });
@@ -318,6 +339,8 @@ function ProviderOnboarding() {
       setErrorMessage(t("vetBusinessAccess.pleaseChooseService"));
       return;
     }
+    if (inFlight.current) return;
+    inFlight.current = true;
     setBuilding(true);
     try {
       const provider = await createProvider.mutateAsync({
@@ -391,6 +414,7 @@ function ProviderOnboarding() {
     } catch (err) {
       setErrorMessage(friendlyErrorMessage(err, "common.somethingWrong"));
     } finally {
+      inFlight.current = false;
       setBuilding(false);
     }
   };
@@ -402,6 +426,8 @@ function ProviderOnboarding() {
     if (!review?.provider?.id) return;
     // An unreadable price or duration is shown on its row; nothing is saved until it is fixed.
     if (review.serviceRows.some((r) => hasInvalidPrice(r) || hasInvalidDuration(r))) return;
+    if (inFlight.current) return;
+    inFlight.current = true;
     setBuilding(true);
     try {
       const desc = (review.description || "").trim();
@@ -424,6 +450,7 @@ function ProviderOnboarding() {
       }
       setCreatedProvider(review.provider);
     } finally {
+      inFlight.current = false;
       setBuilding(false);
     }
   };
@@ -474,6 +501,14 @@ function ProviderOnboarding() {
     );
   }
 
+  // A failed read of "my businesses" must not offer "create" to someone who already has one — that
+  // invited a duplicate business (R4-4-22). Show the error with Retry instead.
+  if (providersError && !myProvidersData) {
+    return (
+      <ErrorState testID="vba-providers-error" onRetry={() => refetchProviders()} style={{ paddingTop: 80 }} />
+    );
+  }
+
   // Already owns/works for a provider → reflect that instead of offering "create".
   if (myProviders.length > 0) {
     const primary = myProviders[0];
@@ -501,6 +536,7 @@ function ProviderOnboarding() {
       {/* Business name */}
       <FieldLabel label={t("vetBusinessAccess.businessName")} required />
       <TextInput
+        accessibilityLabel={t("vetBusinessAccess.businessName")}
         value={name}
         onChangeText={setName}
         placeholder={t("vetBusinessAccess.businessNamePlaceholder")}
@@ -519,6 +555,7 @@ function ProviderOnboarding() {
               key={cap.value}
               onPress={() => toggleCapability(cap.value)}
               accessibilityRole="checkbox"
+              accessibilityLabel={cap.label}
               accessibilityState={{ checked: selected }}
               style={{
                 flexDirection: "row",
@@ -568,6 +605,7 @@ function ProviderOnboarding() {
       <View style={{ height: 24 }} />
       <FieldLabel label={t("vetBusinessAccess.bioLabel")} hint={t("vetBusinessAccess.optional")} />
       <TextInput
+        accessibilityLabel={t("vetBusinessAccess.bioLabel")}
         value={bio}
         onChangeText={setBio}
         placeholder={t("vetBusinessAccess.bioPlaceholder")}
@@ -590,6 +628,7 @@ function ProviderOnboarding() {
       <View style={{ height: 24 }} />
       <FieldLabel label={t("vetBusinessAccess.linksLabel")} hint={t("vetBusinessAccess.optional")} />
       <TextInput
+        accessibilityLabel={t("vetBusinessAccess.linksLabel")}
         value={websiteUrl}
         onChangeText={setWebsiteUrl}
         placeholder={t("vetBusinessAccess.websitePlaceholder")}
@@ -601,6 +640,7 @@ function ProviderOnboarding() {
       />
       <View style={{ height: 12 }} />
       <TextInput
+        accessibilityLabel={t("vetBusinessAccess.instagramPlaceholder")}
         value={instagramUrl}
         onChangeText={setInstagramUrl}
         placeholder={t("vetBusinessAccess.instagramPlaceholder")}
@@ -612,6 +652,7 @@ function ProviderOnboarding() {
       />
       <View style={{ height: 12 }} />
       <TextInput
+        accessibilityLabel={t("vetBusinessAccess.facebookPlaceholder")}
         value={facebookUrl}
         onChangeText={setFacebookUrl}
         placeholder={t("vetBusinessAccess.facebookPlaceholder")}
@@ -623,6 +664,7 @@ function ProviderOnboarding() {
       />
       <View style={{ height: 12 }} />
       <TextInput
+        accessibilityLabel={t("vetBusinessAccess.googleMapsPlaceholder")}
         value={googleMapsUrl}
         onChangeText={setGoogleMapsUrl}
         placeholder={t("vetBusinessAccess.googleMapsPlaceholder")}
@@ -639,6 +681,8 @@ function ProviderOnboarding() {
       <TouchableOpacity
         onPress={pickDocument}
         disabled={uploading}
+        accessibilityRole="button"
+        accessibilityState={{ disabled: !!uploading, busy: !!uploading }}
         style={{
           flexDirection: "row",
           alignItems: "center",
@@ -720,6 +764,7 @@ function ReviewStep({ review, setDescription, setRow, onSave, saving }) {
 
       <FieldLabel label={t("vetBusinessAccess.aboutBusiness")} hint={t("vetBusinessAccess.optional")} />
       <TextInput
+        accessibilityLabel={t("vetBusinessAccess.aboutBusiness")}
         value={description}
         onChangeText={setDescription}
         placeholder={t("vetBusinessAccess.bioPlaceholder")}
@@ -749,6 +794,8 @@ function ReviewStep({ review, setDescription, setRow, onSave, saving }) {
                     onPress={() => setRow(row.key, { selected: !row.selected })}
                     accessibilityRole="checkbox"
                     accessibilityState={{ checked: row.selected }}
+                    accessibilityLabel={row.name || t("vetBusinessAccess.serviceNamePlaceholder")}
+                    hitSlop={{ top: 9, bottom: 9, left: 9, right: 9 }}
                     style={{
                       width: 26,
                       height: 26,
@@ -763,6 +810,7 @@ function ReviewStep({ review, setDescription, setRow, onSave, saving }) {
                     {row.selected && <Check size={16} color="#FFF" />}
                   </TouchableOpacity>
                   <TextInput
+                    accessibilityLabel={t("vetBusinessAccess.serviceNamePlaceholder")}
                     value={row.name}
                     onChangeText={(t) => setRow(row.key, { name: t })}
                     placeholder={t("vetBusinessAccess.serviceNamePlaceholder")}
@@ -772,6 +820,7 @@ function ReviewStep({ review, setDescription, setRow, onSave, saving }) {
                 </View>
                 <View style={{ flexDirection: "row", gap: 10, marginTop: 10 }}>
                   <TextInput
+                    accessibilityLabel={t("vetBusinessAccess.pricePlaceholder")}
                     value={row.price}
                     onChangeText={(t) => setRow(row.key, { price: t })}
                     placeholder={t("vetBusinessAccess.pricePlaceholder")}
@@ -780,6 +829,7 @@ function ReviewStep({ review, setDescription, setRow, onSave, saving }) {
                     style={[inputStyle, { flex: 1, paddingVertical: 10 }]}
                   />
                   <TextInput
+                    accessibilityLabel={t("vetBusinessAccess.minsPlaceholder")}
                     value={row.duration}
                     onChangeText={(t) => setRow(row.key, { duration: t })}
                     placeholder={t("vetBusinessAccess.minsPlaceholder")}
@@ -834,6 +884,13 @@ function ReviewStep({ review, setDescription, setRow, onSave, saving }) {
 // Shared success / already-onboarded panel with the web dashboard hand-off.
 function SuccessState({ heading, body, providerName }) {
   const { t } = useTranslation();
+  const router = useRouter();
+  // The business is set up: take the owner straight into the business app. Before, the only way
+  // on was the web dashboard (or the small X back to Welcome, then the launch gate).
+  const openBusinessApp = () => {
+    queryClient.invalidateQueries({ queryKey: MY_PROVIDERS_QUERY_KEY });
+    router.replace("/business");
+  };
   return (
     <View>
       <View
@@ -875,8 +932,9 @@ function SuccessState({ heading, body, providerName }) {
       </Text>
 
       <TouchableOpacity
-        onPress={() => WEB_DASHBOARD_URL && Linking.openURL(withAppLanguage(WEB_DASHBOARD_URL))}
-        disabled={!WEB_DASHBOARD_URL}
+        testID="vba-open-business-app"
+        onPress={openBusinessApp}
+        accessibilityRole="button"
         style={{
           flexDirection: "row",
           alignItems: "center",
@@ -885,13 +943,37 @@ function SuccessState({ heading, body, providerName }) {
           backgroundColor: COLORS.coral,
           borderRadius: 18,
           paddingVertical: 18,
+          marginBottom: 12,
+        }}
+      >
+        <Text style={{ flexShrink: 1, fontSize: 17, fontWeight: "800", color: "#FFF" }}>
+          {t("vetBusinessAccess.openBusinessApp")}
+        </Text>
+        <Building2 size={18} color="#FFF" />
+      </TouchableOpacity>
+
+      <TouchableOpacity
+        onPress={() => WEB_DASHBOARD_URL && openLink(withAppLanguage(WEB_DASHBOARD_URL), t)}
+        disabled={!WEB_DASHBOARD_URL}
+        accessibilityRole="link"
+        accessibilityState={{ disabled: !WEB_DASHBOARD_URL }}
+        style={{
+          flexDirection: "row",
+          alignItems: "center",
+          justifyContent: "center",
+          gap: 8,
+          backgroundColor: COLORS.card,
+          borderWidth: 1.5,
+          borderColor: COLORS.coral,
+          borderRadius: 18,
+          paddingVertical: 16,
           opacity: WEB_DASHBOARD_URL ? 1 : 0.6,
         }}
       >
-        <Text style={{ fontSize: 17, fontWeight: "800", color: "#FFF" }}>
+        <Text style={{ flexShrink: 1, fontSize: 17, fontWeight: "800", color: COLORS.coral }}>
           {t("vetBusinessAccess.openWebDashboard")}
         </Text>
-        <ExternalLink size={18} color="#FFF" />
+        <ExternalLink size={18} color={COLORS.coral} />
       </TouchableOpacity>
 
       {WEB_DASHBOARD_URL && (
@@ -960,6 +1042,8 @@ function PrimaryButton({ label, onPress, loading, icon }) {
     <TouchableOpacity
       onPress={onPress}
       disabled={loading}
+      accessibilityRole="button"
+      accessibilityState={{ disabled: !!loading, busy: !!loading }}
       style={{
         flexDirection: "row",
         alignItems: "center",
@@ -977,7 +1061,7 @@ function PrimaryButton({ label, onPress, loading, icon }) {
       }}
     >
       {loading ? <ActivityIndicator color="#FFF" /> : icon}
-      <Text style={{ fontSize: 17, fontWeight: "800", color: "#FFF" }}>
+      <Text style={{ flexShrink: 1, fontSize: 17, fontWeight: "800", color: "#FFF" }}>
         {label}
       </Text>
     </TouchableOpacity>
@@ -988,6 +1072,7 @@ function SecondaryButton({ label, onPress }) {
   return (
     <TouchableOpacity
       onPress={onPress}
+      accessibilityRole="button"
       style={{
         backgroundColor: COLORS.sand,
         borderRadius: 18,
@@ -1020,3 +1105,7 @@ const inputStyle = {
   fontSize: 16,
   color: COLORS.warmBrown,
 };
+
+// Route-level crash fallback: a render error here shows "Try again" / "Go home" for this screen
+// instead of the whole-app root boundary (which re-mounts the same crashing screen).
+export { RouteErrorBoundary as ErrorBoundary } from "@/components/ErrorBoundary";

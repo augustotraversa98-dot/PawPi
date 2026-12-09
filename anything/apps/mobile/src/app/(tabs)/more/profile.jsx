@@ -36,7 +36,7 @@ import {
   SPACING,
   MATERIALS,
 } from "@/constants/theme";
-import { Card, PressableScale } from "@/components/ui";
+import { Card, PressableScale, ErrorState } from "@/components/ui";
 import { formatLocalDate } from "@/utils/localeDateTime";
 import { breedLabel } from "@/data/dogBreeds";
 import { goBackOr } from "@/utils/navigationBack";
@@ -53,7 +53,12 @@ export default function ProfileScreen() {
   const { t } = useTranslation();
 
   // Fetch pet from database instead of AsyncStorage
-  const { data: currentPet, isLoading: loadingPet } = useCurrentPet();
+  const {
+    data: currentPet,
+    isLoading: loadingPet,
+    isError: petError,
+    refetch: refetchPet,
+  } = useCurrentPet();
   // Editing the dog's profile is for the owner and family; a caregiver on a shared dog just sees it.
   const { can } = usePetPermissions();
   const canEditProfile = can("editPetProfile");
@@ -138,6 +143,26 @@ export default function ProfileScreen() {
     );
   }
 
+  // A failed pets read must not render a blank "My dog" profile (R4-4-11): error + Retry + Back.
+  if (petError && !currentPet) {
+    return (
+      <View style={{ flex: 1, backgroundColor: COLORS.cream, paddingTop: insets.top }}>
+        <PressableScale
+          accessibilityLabel={t("common.back")}
+          accessibilityRole="button"
+          hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
+          onPress={() => goBackOr(router, "/(tabs)/more")}
+          style={{ padding: SPACING.lg, alignSelf: "flex-start" }}
+        >
+          <ArrowLeft size={22} color={COLORS.warmBrown} />
+        </PressableScale>
+        <View style={{ flex: 1, justifyContent: "center" }}>
+          <ErrorState testID="dog-profile-error" onRetry={() => refetchPet?.()} />
+        </View>
+      </View>
+    );
+  }
+
   // Use database values instead of AsyncStorage
   const petName = currentPet?.name || t("leftoverUi.myDog");
   const petBreed =
@@ -174,8 +199,9 @@ export default function ProfileScreen() {
           {t("dogProfile.title")} 🐾
         </Text>
         {canEditProfile ? (
-        <PressableScale
+        <PressableScale accessibilityRole="button" accessibilityLabel={t("common.edit")}
           testID="dog-profile-edit"
+          hitSlop={4}
           onPress={() => {
             console.log("[Dog Profile] Edit button tapped");
             router.push("/more/profile-edit");

@@ -11,8 +11,7 @@ import {
 } from "@/constants/theme";
 import { PressableScale } from "@/components/ui";
 import {
-  COMMON_BREEDS,
-  DOG_BREEDS,
+  breedCatalog,
   filterBreeds,
   hasExactBreedMatch,
   normalizeBreed,
@@ -33,6 +32,10 @@ function BreedRow({ label, selected, onPress, testID }) {
     <PressableScale
       testID={testID}
       onPress={onPress}
+      // A single-choice list: screen readers announce "selected" (it was a plain unlabelled pressable).
+      accessibilityRole="radio"
+      accessibilityLabel={label}
+      accessibilityState={{ selected: !!selected, checked: !!selected }}
       style={{
         flexDirection: "row",
         alignItems: "center",
@@ -85,8 +88,11 @@ export default function BreedPicker({
   autoFocus = false,
   testID = "breed-search",
   scrollable = false,
+  // "dog" (default) or "cat": which breed list to search (0178).
+  species = "dog",
 }) {
   const { t } = useTranslation();
+  const catalog = breedCatalog(species);
   // Seed the search box with the current value so edit screens show it in
   // context; the pinned "Mixed Breed" is represented by its own row, not text.
   const [query, setQuery] = useState(() =>
@@ -95,14 +101,14 @@ export default function BreedPicker({
 
   const trimmed = query.trim();
   const searching = trimmed.length > 0;
-  const matches = useMemo(() => filterBreeds(query, MAX_RESULTS, t), [query, t]);
-  const totalMatches = useMemo(() => filterBreeds(query, undefined, t).length, [query, t]);
-  const showCustom = searching && !hasExactBreedMatch(query, t);
+  const matches = useMemo(() => filterBreeds(query, MAX_RESULTS, t, species), [query, t, species]);
+  const totalMatches = useMemo(() => filterBreeds(query, undefined, t, species).length, [query, t, species]);
+  const showCustom = searching && !hasExactBreedMatch(query, t, species);
   const truncated = searching && totalMatches > matches.length;
   const showEmpty = searching && totalMatches === 0;
   // Default (not searching): a tidy short list; the full catalog appears as the
   // user types. While searching, real matches come first.
-  const data = searching ? matches : COMMON_BREEDS;
+  const data = searching ? matches : catalog.common;
 
   // "Mixed breed" leads the default view, but while searching it only shows
   // (below the real matches) when the typed text actually points at it.
@@ -189,7 +195,7 @@ export default function BreedPicker({
             },
           ]}
         >
-          {t("breedPicker.searchHint", { count: DOG_BREEDS.length })}
+          {t("breedPicker.searchHint", { count: catalog.list.length })}
         </Text>
       ) : null}
     </View>
@@ -225,6 +231,7 @@ export default function BreedPicker({
     >
       <Search size={20} color={COLORS.mutedBrown} />
       <TextInput
+        accessibilityLabel={t("breedPicker.searchPlaceholder")}
         testID={testID}
         style={[
           TYPE.headline,

@@ -1,5 +1,7 @@
 import React, { useState } from "react";
-import { View, Text, ScrollView, Image, ActivityIndicator } from "react-native";
+import { View, Text, ScrollView, ActivityIndicator } from "react-native";
+// Network photos: cached, downsampled, retried (see RemoteImage).
+import Image from "@/components/ui/RemoteImage";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import {
   ArrowLeft,
@@ -17,7 +19,9 @@ import {
   Dog,
   Footprints,
 } from "lucide-react-native";
-import { useRouter } from "expo-router";
+import { useGuardedRouter } from "@/hooks/useGuardedRouter";
+import { goBackOr } from "@/utils/navigationBack";
+import { serverNotificationRoute } from "@/utils/notificationDeepLink";
 import { useTranslation } from "react-i18next";
 import { ownerDisplayName } from "@/utils/ownerDisplayName";
 import { parseFinderContact } from "@/utils/finderContact";
@@ -40,7 +44,18 @@ import { useRecentVetNotes } from "@/hooks/useRecentVetNotes";
 import { useCurrentPet } from "@/hooks/usePetProfile";
 import useActiveProviderStore from "@/store/activeProviderStore";
 import { formatDisplayDate, formatDisplayTime } from "@/utils/canonicalDateTime";
+import { formatLocalDate } from "@/utils/localeDateTime";
+import { localCalendarDaysAgo } from "@/utils/relativeTime";
+import { repairEpochIso } from "@/utils/epochMs";
+import { localizeServerBody } from "@/utils/serverNotificationBody";
+import {
+  canAddNoteFromRow,
+  reminderRowStatusLine,
+  reminderNoteRoute,
+} from "@/utils/reminderBell";
 
+// Opened from a push with no screen under it, "back" lands on the feed instead of doing nothing.
+const HOME_ROUTE = "/(tabs)";
 // A vet-authored note stays in the bell for this long, then ages out (there is no
 // read-state store yet — see useRecentVetNotes). Keeps the signal fresh, not spammy.
 const VET_NOTE_WINDOW_MS = 1000 * 60 * 60 * 24 * 14;
@@ -63,6 +78,8 @@ const BOOKING_TYPES = new Set([
   "booking_confirmed",
   "booking_declined",
   "booking_cancelled",
+  // The business moved the booking to a new time (0174).
+  "booking_rescheduled",
 ]);
 
 // Adoption-application lifecycle types (0086). The shelter moved the owner's application to
@@ -96,6 +113,9 @@ const CARE_ACCESS_TYPES = new Set([
 // owner's language; there is no subject_ref. A tap opens Data access, where the owner answers.
 const ACCESS_REQUEST_TYPE = "care_access_requested";
 const DATA_ACCESS_ROUTE = "/(tabs)/more/data-access";
+// Data access for one dog (?petId=), or the active dog's when the dog is unknown.
+const dataAccessFor = (petId) =>
+  petId != null ? { pathname: DATA_ACCESS_ROUTE, params: { petId: String(petId) } } : DATA_ACCESS_ROUTE;
 
 // A business answered the owner's invitation to see a record: a ready sentence, and a tap opens Data access.
 const SHARE_ANSWER_TYPES = new Set(["care_share_accepted", "care_share_declined"]);
@@ -137,6 +157,9 @@ function mapAccessGrant(g, t) {
     }),
     timestamp: g.created_at,
     read: false, // a pending request is always unread until acted on
+    // The dog it is about: Data access lists requests for ONE dog, so the tap must say which
+    // (it used to open the active dog's, "No pending requests", for a request about another dog).
+    petId: g.pet_id ?? null,
   };
 }
 
@@ -310,6 +333,7 @@ const BUSINESS_TYPES = new Set([
   "biz_payout",
   "biz_post_engagement",
   "biz_follow",
+  "care_plan_answered",
 ]);
 function mapDbNotification(n, t) {
   if (n.type === "emergency_contact") return mapEmergencyNotification(n, t);
@@ -341,6 +365,23 @@ function mapDbNotification(n, t) {
       message: n.body || t(`notifications.${n.type}Fallback`),
       opensDataAccess: !offered,
       opensShareOffersFor: offered ? n.subject_ref : null,
+      timestamp: n.created_at,
+      read: !!n.read_at,
+      avatar: n.actor_avatar || null,
+      relatedBookingId: null,
+      relatedPetId: null,
+      relatedPostId: null,
+    };
+  }
+  if (n.type === "care_plan_sent") {
+    return {
+      id: `db-${n.id}`,
+      _source: "db",
+      _dbId: n.id,
+      type: n.type,
+      title: t("notifications.care_plan_sentTitle"),
+      message: n.body || t("notifications.care_plan_sentFallback"),
+      opensRoute: serverNotificationRoute(n.type, n.subject_ref),
       timestamp: n.created_at,
       read: !!n.read_at,
       avatar: n.actor_avatar || null,
@@ -472,7 +513,9 @@ function mapDbNotification(n, t) {
       read: !!n.read_at,
       avatar: n.actor_avatar || null,
       // subject_ref meaning varies by type (booking/application/post/provider id); the business
-      // hub surfaces the detail — the bell renders the localized headline + marks read.
+      // hub surfaces the detail — the bell renders the localized headline, marks read and opens the hub tab that
+      // lists it (bookings / messages) when there is one.
+      opensRoute: serverNotificationRoute(n.type, n.subject_ref),
       relatedBookingId: null,
       relatedPetId: null,
       relatedPostId: null,
@@ -492,10 +535,12 @@ function mapDbNotification(n, t) {
       ? t(`notifications.${n.type}`)
       : LOCALIZED_TYPES.has(n.type)
         ? t(`notifications.type_${n.type}`)
-        : n.body || t("notifications.newActivity"),
+        : localizeServerBody(n, t),
     timestamp: n.created_at,
     read: !!n.read_at,
     avatar: n.actor_avatar || null,
+    // Family sharing, lost & found and pack streaks open their own screen (utils/notificationDeepLink).
+    opensRoute: serverNotificationRoute(n.type, n.subject_ref),
     // follow taps to the pet; paw/bark relate to a post (returns to the feed).
     relatedPetId: n.type === "follow" ? n.subject_ref : null,
     relatedPostId: n.type === "follow" ? null : n.subject_ref,
@@ -553,14 +598,14 @@ const formatTimestamp = (timestamp, t) => {
   const diffMs = now - then;
   const diffMins = Math.floor(diffMs / 60000);
   const diffHours = Math.floor(diffMs / 3600000);
-  const diffDays = Math.floor(diffMs / 86400000);
+  const diffDays = localCalendarDaysAgo(then, now); // calendar days past the first 24 h
 
   if (diffMins < 1) return t("notifications.justNow");
   if (diffMins < 60) return t("notifications.minutesAgo", { n: diffMins });
   if (diffHours < 24) return t("notifications.hoursAgo", { n: diffHours });
   if (diffDays === 1) return t("notifications.yesterday");
   if (diffDays < 7) return t("notifications.daysAgo", { n: diffDays });
-  return then.toLocaleDateString();
+  return formatLocalDate(then, { day: "numeric", month: "numeric", year: "numeric" });
 };
 
 // Filter ids stay English (they key the filtering logic); every chip label is localized.
@@ -581,7 +626,7 @@ function filterLabel(filter, t) {
 
 export default function NotificationsScreen() {
   const insets = useSafeAreaInsets();
-  const router = useRouter();
+  const router = useGuardedRouter();
   const { t } = useTranslation();
   const [selectedFilter, setSelectedFilter] = useState("All");
 
@@ -620,11 +665,15 @@ export default function NotificationsScreen() {
   // Merge: local reminder notifications (those with a reminderId) + the real social
   // notifications from the API + pending care-access requests + recent vet notes,
   // newest first. No mock data.
-  const reminderNotifs = (storeNotifications || []).filter((n) => n.reminderId);
+  // A row captured on iOS before the seconds fix (utils/epochMs) shows its real time, not 1970.
+  const reminderNotifs = (storeNotifications || [])
+    .filter((n) => n.reminderId)
+    .map((n) => ({ ...n, timestamp: repairEpochIso(n.timestamp) }));
   const socialNotifs = (dbNotifications || []).map((n) => mapDbNotification(n, t));
-  const accessNotifs = (careGrants || [])
-    .filter((g) => g.status === "pending")
-    .map((g) => mapAccessGrant(g, t));
+  const pendingGrants = (careGrants || []).filter((g) => g.status === "pending");
+  const accessNotifs = pendingGrants.map((g) => mapAccessGrant(g, t));
+  const pendingPetIds = [...new Set(pendingGrants.map((g) => g.pet_id).filter((id) => id != null))];
+  const singlePendingPetId = pendingPetIds.length === 1 ? pendingPetIds[0] : null;
   const nowMs = Date.now();
   const vetNoteNotifs = (vetNotes || [])
     .filter(
@@ -645,6 +694,8 @@ export default function NotificationsScreen() {
   const filteredNotifications = merged.filter((notif) => {
     if (selectedFilter === "All") return true;
     if (selectedFilter === "Bookings") return BOOKING_TYPES.has(notif.type);
+    // Walk requests (a walker's incoming requests, an owner's accepted one) are walks too (R3-5-08).
+    if (selectedFilter === "Walks" && WALK_REQUEST_TYPES.has(notif.type)) return true;
     const typeMap = {
       Requests: "access",
       Walks: "walk",
@@ -659,8 +710,8 @@ export default function NotificationsScreen() {
 
   const handleNotifTap = (notif) => {
     if (notif._source === "access") {
-      // Take the owner to the trust screen to approve/deny the request.
-      router.push(DATA_ACCESS_ROUTE);
+      // Take the owner to the trust screen to approve/deny the request, for the dog it is about.
+      router.push(dataAccessFor(notif.petId));
       return;
     }
 
@@ -675,12 +726,17 @@ export default function NotificationsScreen() {
       // Everything about a finder, or a change of record access, is on the card itself: stay here.
       if (notif.isEmergency || notif.staysOnScreen) return;
       if (notif.opensDataAccess) {
-        router.push(DATA_ACCESS_ROUTE);
+        // The server's request row names no dog: when every pending request is about one dog, open that one.
+        router.push(dataAccessFor(notif.type === ACCESS_REQUEST_TYPE ? singlePendingPetId : null));
         return;
       }
       if (notif.opensShareOffersFor != null) {
         setActiveProvider(notif.opensShareOffersFor);
         router.push(SHARE_OFFERS_ROUTE);
+        return;
+      }
+      if (notif.opensRoute) {
+        router.push(notif.opensRoute);
         return;
       }
       if (notif.relatedBookingId) {
@@ -710,7 +766,7 @@ export default function NotificationsScreen() {
           params: { petId: String(notif.relatedPetId) },
         });
       } else {
-        router.back(); // paw/bark → back to the feed where the post lives
+        goBackOr(router, HOME_ROUTE); // paw/bark → back to the feed where the post lives
       }
       return;
     }
@@ -722,7 +778,7 @@ export default function NotificationsScreen() {
     if (notif.reminderId) {
       handleNotificationTap(notif);
     } else if (notif.relatedWalkId) {
-      router.back();
+      goBackOr(router, HOME_ROUTE);
     }
   };
 
@@ -750,7 +806,7 @@ export default function NotificationsScreen() {
             justifyContent: "space-between",
           }}
         >
-          <PressableScale testID="notifications-back" accessibilityLabel={t("common.back")} hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }} onPress={() => router.back()} accessibilityRole="button">
+          <PressableScale testID="notifications-back" accessibilityLabel={t("common.back")} hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }} onPress={() => goBackOr(router, HOME_ROUTE)} accessibilityRole="button">
             <ArrowLeft size={22} color={COLORS.mutedBrown} />
           </PressableScale>
           <Text
@@ -850,10 +906,13 @@ export default function NotificationsScreen() {
             <PressableScale
               onPress={() => refetchDb()}
               accessibilityRole="button"
+              testID="notifications-retry"
               style={{
                 backgroundColor: COLORS.coral,
                 paddingHorizontal: SPACING.xl,
                 paddingVertical: SPACING.sm,
+                minHeight: 44,
+                justifyContent: "center",
                 borderRadius: 24,
               }}
             >
@@ -1017,8 +1076,44 @@ export default function NotificationsScreen() {
                       />
                     ) : null}
 
-                    {/* Action button for reminder notifications */}
-                    {isReminder && notif.actionLabel && (
+                    {/* A reminder that was answered keeps its row with the new status (TestFlight 1.0.7, item 2.4) */}
+                    {isReminder && reminderRowStatusLine(notif, t) ? (
+                      <Text
+                        testID="reminder-row-status"
+                        style={[TYPE.footnote, { fontWeight: "700", color: COLORS.warmBrown, marginBottom: SPACING.sm }]}
+                      >
+                        {reminderRowStatusLine(notif, t)}
+                        {notif.hasNote ? ` · ${t("notifications.reminderStatus.noteAdded")}` : ""}
+                      </Text>
+                    ) : null}
+
+                    {/* Given: the quick way back to that dose, to add what happened after (item 2.2) */}
+                    {isReminder && canAddNoteFromRow(notif) ? (
+                      <PressableScale
+                        onPress={() => {
+                          if (!notif.read) markNotificationRead(notif.id);
+                          router.push(reminderNoteRoute(notif));
+                        }}
+                        accessibilityRole="button"
+                        style={{
+                          flexDirection: "row",
+                          alignItems: "center",
+                          borderWidth: 1.5,
+                          borderColor: COLORS.coral,
+                          borderRadius: RADIUS.control,
+                          paddingHorizontal: SPACING.md,
+                          paddingVertical: SPACING.sm,
+                          alignSelf: "flex-start",
+                        }}
+                      >
+                        <Text style={[TYPE.footnote, { flexShrink: 1, fontWeight: "700", color: COLORS.coral }]}>
+                          {t("notifications.reminderStatus.addNote")}
+                        </Text>
+                      </PressableScale>
+                    ) : null}
+
+                    {/* Action button for reminder notifications (still waiting for an answer) */}
+                    {isReminder && notif.actionLabel && !notif.status && (
                       <View
                         style={{
                           flexDirection: "row",
@@ -1033,7 +1128,7 @@ export default function NotificationsScreen() {
                         <Text
                           style={[
                             TYPE.footnote,
-                            { fontWeight: "700", color: "#FFF", marginRight: SPACING.xs },
+                            { flexShrink: 1, fontWeight: "700", color: "#FFF", marginRight: SPACING.xs },
                           ]}
                         >
                           {notif.actionLabel}
@@ -1067,3 +1162,7 @@ export default function NotificationsScreen() {
     </View>
   );
 }
+
+// Route-level crash fallback: a render error here shows "Try again" / "Go home" for this screen
+// instead of the whole-app root boundary (which re-mounts the same crashing screen).
+export { RouteErrorBoundary as ErrorBoundary } from "@/components/ErrorBoundary";

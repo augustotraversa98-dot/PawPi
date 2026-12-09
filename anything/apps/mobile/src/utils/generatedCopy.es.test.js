@@ -44,7 +44,7 @@ import {
   SNOOZE_OPTIONS,
   REMINDER_TYPE_CONFIG,
 } from "@/data/remindersData";
-import { generateRemindersFromRoutine, generateOverdueInstances } from "./reminderGenerator";
+import { generateRemindersFromRoutine, generateOverdueInstances, localizedWalkName } from "./reminderGenerator";
 import { generateNotificationFromReminder } from "./notificationGenerator";
 import {
   buildEventNotes,
@@ -139,7 +139,7 @@ describe("reminderGenerator is localized without touching identity", () => {
     expect(by((r) => r.type === "feeding").title).toBe("Comida");
     expect(by((r) => r.type === "feeding").description).toBe("Es hora de comida");
     expect(by((r) => r.type === "feeding").primaryAction).toBe("Registrar comida");
-    expect(by((r) => r.type === "walk").description).toBe("Es hora de morning walk"); // user-named walk stays as typed
+    expect(by((r) => r.type === "walk").description).toBe("Es hora de caminata de la mañana"); // the preset name, in Spanish
     expect(by((r) => r.type === "walk").primaryAction).toBe("Empezar paseo");
     const med = by((r) => r.type === "medication");
     expect(med.title).toBe("Medicación");
@@ -170,6 +170,20 @@ describe("reminderGenerator is localized without touching identity", () => {
     expect(care.find((r) => r.careType === "vaccine").title).toBe("Vacuna Rabia pendiente");
     expect(care.find((r) => r.careType === "vaccine").primaryAction).toBe("Agregar a la historia clínica");
     expect(care.find((r) => r.careType === "supplement").description).toBe("Con el desayuno");
+  });
+
+  it("a walk saved without a name (or only spaces) gets the stock name, not a blank reminder (R5-1)", () => {
+    for (const [lang, title] of [["es", "Caminata"], ["en", "Walk"]]) {
+      mockLang = lang;
+      for (const name of ["", "   ", undefined]) {
+        const walk = { ...base, type: ROUTINE_TYPES.WALK, walks: [{ id: "w1", name, time: "08:30", frequency: ROUTINE_FREQUENCY.DAILY }] };
+        const [first] = generateRemindersFromRoutine(walk, 3);
+        expect(first.title).toBe(title);
+        expect(first.description).toBe(lang === "es" ? "Es hora de caminata" : "Time for walk");
+        expect(first.relatedWalk.name).toBe(title);
+      }
+    }
+    mockLang = "es";
   });
 
   it("never injects English into a Spanish reminder (except user-typed names)", () => {
@@ -205,6 +219,22 @@ describe("reminderGenerator is localized without touching identity", () => {
     expect(photoCheckTitle(undefined)).toBe("Foto del cuerpo");
     expect(photoCheckDescription(undefined)).toBe("Sacá una foto de la zona del cuerpo");
     expect(photoCheckDescription("whiskers")).toBe("Sacá una foto de whiskers");
+  });
+
+  it("preset walk names saved in English show in Spanish; a name the owner typed is kept", () => {
+    expect(localizedWalkName("Morning walk")).toBe("Caminata de la mañana");
+    expect(localizedWalkName("Evening walk")).toBe("Caminata de la tarde");
+    expect(localizedWalkName("Walk")).toBe("Caminata");
+    expect(localizedWalkName("  ")).toBe("Caminata");
+    expect(localizedWalkName("Paseo al parque")).toBe("Paseo al parque");
+  });
+
+  it("an area saved as its English label is still translated (\"Paws\" → patas, 1.0.7 TestFlight)", () => {
+    expect(photoCheckTitle("Paws")).toBe("Foto de las patas");
+    expect(photoCheckDescription("Paws")).toBe("Sacá una foto de las patas");
+    expect(photoCheckTitle("PAWS")).toBe("Foto de las patas");
+    expect(photoCheckDescription("Skin & Fur")).toBe("Sacá una foto de la piel y el pelaje");
+    expect(photoCheckDescription("Full Body")).toBe("Sacá una foto de todo el cuerpo");
   });
 });
 
@@ -300,7 +330,9 @@ describe("calendar event text", () => {
 
   it("formatFrequency is Spanish", () => {
     expect(formatFrequency({ frequency: ROUTINE_FREQUENCY.DAILY })).toBe("todos los días");
-    expect(formatFrequency({ frequency: ROUTINE_FREQUENCY.WEEKLY, days: [1, 3] })).toBe("cada Lun, Mié");
+    // Routine days are Monday = 0 (DayChips, reminderGenerator); [1, 3] used to be read as Sunday = 0.
+    expect(formatFrequency({ frequency: ROUTINE_FREQUENCY.WEEKLY, days: [0, 2] })).toBe("cada Lun, Mié");
+    expect(formatFrequency({ frequency: ROUTINE_FREQUENCY.WEEKLY, days: [1, 3] })).toBe("cada Mar, Jue");
     expect(formatFrequency({ frequency: ROUTINE_FREQUENCY.MONTHLY, preferredDay: 5 })).toBe("mensual, el día 5");
     expect(formatFrequency({})).toBe("una sola vez");
   });
@@ -322,8 +354,8 @@ describe("reminder log flow option labels", () => {
       { action: "log_as_usual", label: "Registrar como siempre" },
       { action: "issue", label: "Algo estuvo raro" },
     ]);
-    // the persisted note is a stored value — deliberately not localized
-    expect(routeReminderLog({ type: "medical_care", careType: "vaccine" }, { action: "add_vet_record" }).notes).toBe("Added to vet record");
+    // no UI text is persisted as the log note (it would show untranslated in history)
+    expect(routeReminderLog({ type: "medical_care", careType: "vaccine" }, { action: "add_vet_record" }).notes).toBeNull();
   });
 });
 

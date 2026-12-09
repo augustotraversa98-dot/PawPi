@@ -13,9 +13,11 @@ import {
   useWindowDimensions,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { useRouter } from "expo-router";
+import { useGuardedRouter } from "@/hooks/useGuardedRouter";
 import * as Location from "expo-location";
+import { openAppSettings, requestLocationWithRationale } from "@/utils/permissionAlert";
 import { useTranslation } from "react-i18next";
+import { currentDateLocale } from "@/utils/localeDateTime";
 import BottomSheet, {
   BottomSheetScrollView,
   BottomSheetFlatList,
@@ -47,6 +49,7 @@ import ProviderListControls, {
 } from "@/components/Providers/ProviderListControls";
 import { deriveOpenNow } from "@/utils/providerHours";
 import { geocodeLocation } from "@/utils/geocoding";
+import { useDebouncedValue } from "@/hooks/useSearch";
 import {
   SERVICE_CATEGORIES,
   STORES_VETS_CATEGORIES,
@@ -112,6 +115,23 @@ const MAX_MAP_MARKERS = 60;
 
 // Background of the map results sheet. Module scope: declared inline it was a new
 // component on every keystroke of the search field above it.
+const SERVER_SEARCH_DEBOUNCE_MS = 350;
+
+// Base page + whole-directory name matches, without duplicates. Extra rows keep the server's own
+// ordering rule: nearest first when distances exist, otherwise by name.
+export function mergeDiscoverItems(base, extra) {
+  const list = Array.isArray(base) ? base : [];
+  if (!Array.isArray(extra) || extra.length === 0) return list;
+  const seen = new Set(list.map((it) => `${it?.type}-${it?.id}`));
+  const added = extra.filter((it) => !seen.has(`${it?.type}-${it?.id}`));
+  if (added.length === 0) return list;
+  return [...list, ...added].sort(
+    (a, b) =>
+      (a?.distance_km ?? Infinity) - (b?.distance_km ?? Infinity) ||
+      String(a?.name ?? "").localeCompare(String(b?.name ?? "")),
+  );
+}
+
 function SheetBackground({ style }) {
   return (
     <GlassSurface
@@ -128,11 +148,17 @@ function SheetBackground({ style }) {
   );
 }
 
-function formatKm(km) {
+export function formatKm(km) {
   if (km == null) return null;
   const n = Number(km);
   if (!Number.isFinite(n)) return null;
-  return n < 10 ? n.toFixed(1) : String(Math.round(n));
+  // Decimal separator of the APP language ("2,5 km" in Spanish, "2.5 km" in English).
+  return n < 10
+    ? new Intl.NumberFormat(currentDateLocale(), {
+        minimumFractionDigits: 1,
+        maximumFractionDigits: 1,
+      }).format(n)
+    : String(Math.round(n));
 }
 
 // Coords come back as numeric — porsager surfaces them as strings, so coerce and validate before
@@ -196,7 +222,7 @@ export default function ServicesDiscovery({
   allowedCategories = STORES_VETS_ALLOWED,
 }) {
   const insets = useSafeAreaInsets();
-  const router = useRouter();
+  const router = useGuardedRouter();
   const { t } = useTranslation();
   const { height: winHeight } = useWindowDimensions();
   const isWide = useIsWideScreen();
@@ -229,7 +255,14 @@ export default function ServicesDiscovery({
   const [locationNotFound, setLocationNotFound] = useState(false);
   const [openNow, setOpenNow] = useState(false);
   const [coord, setCoord] = useState(null);
+  // The device's own fix, kept apart from a searched place's coordinates so that leaving a searched
+  // area goes back to device distances (QA night N-27: after Clear filters, distances stayed measured
+  // from the searched place, e.g. "10553 km" after a search that resolved abroad).
+  const deviceCoordRef = useRef(null);
   const [denied, setDenied] = useState(false);
+  // Permission granted but no fix came (location switched off, GPS timeout). Not the same as denied:
+  // "allow location / Open settings" would point at a permission the user already gave.
+  const [locationUnavailable, setLocationUnavailable] = useState(false);
   // true once the one-time device-location attempt has produced an answer (coords, denied/failed) or
   // run out of patience. The discover read waits for it so it fires ONCE with the final lat/lng
   // instead of an unlocated request that is replaced a moment later by a located one.
@@ -258,7 +291,7 @@ export default function ServicesDiscovery({
     }, LOCATION_PATIENCE_MS);
     (async () => {
       try {
-        const { status } = await Location.requestForegroundPermissionsAsync();
+        const status = await requestLocationWithRationale(Location, t);
         if (status !== "granted") {
           if (active) {
             setDenied(true);
@@ -266,11 +299,18 @@ export default function ServicesDiscovery({
           }
           return;
         }
-        const pos = await Location.getCurrentPositionAsync({});
+        let pos = null;
+        try {
+          pos = await Location.getCurrentPositionAsync({});
+        } catch {
+          // Granted, but no fix (location off / timeout): load the unlocated list, no banner.
+          // QA night 2026-12-05 N-25: this used to show "Allow location… Open settings".
+        }
         const la = pos?.coords?.latitude;
         const ln = pos?.coords?.longitude;
         if (active && Number.isFinite(la) && Number.isFinite(ln)) {
-          setCoord({ lat: la, lng: ln });
+          deviceCoordRef.current = { lat: la, lng: ln };
+          setCoord(deviceCoordRef.current);
         }
         if (active) setLocationSettled(true);
       } catch {
@@ -289,23 +329,37 @@ export default function ServicesDiscovery({
   // Categories are MULTI-SELECT and filtered CLIENT-side (see categoryFiltered), so we fetch the BASE
   // set (category 'all' = both sources) once and let the union filter drive the list AND the map pins
   // instantly. lat/lng attach distance_km + nearest ordering.
+  const geoParams = {
+    ...(coord ? { lat: coord.lat, lng: coord.lng } : {}),
+    // A searched location bounds results to its radius; device/near-me geo stays unbounded.
+    ...(locationLabel && coord ? { radius: LOCATION_SEARCH_RADIUS_KM } : {}),
+  };
   const {
     data: items,
     isLoading: discoverLoading,
     isError,
     refetch,
-  } = useServicesDiscover({
-    enabled: locationSettled,
-    ...(coord ? { lat: coord.lat, lng: coord.lng } : {}),
-    // A searched location bounds results to its radius; device/near-me geo stays unbounded.
-    ...(locationLabel && coord ? { radius: LOCATION_SEARCH_RADIUS_KM } : {}),
+  } = useServicesDiscover({ enabled: locationSettled, ...geoParams });
+
+  // The base read is ONE page (≤200 per source, name order without location), so a typed name past
+  // that page could never be found (QA night N-30: "Northside…" / anything after "Ar…" in a 3,600-row
+  // directory). The typed text (debounced, ≥2 chars, synced below from the search box) also asks
+  // the server, which matches names across the WHOLE directory; its rows join the base page.
+  const [serverQ, setServerQ] = useState("");
+  const { data: searchItems } = useServicesDiscover({
+    enabled: locationSettled && serverQ.length >= 2,
+    q: serverQ,
+    ...geoParams,
   });
 
   // While we wait for the location answer the query is idle (isLoading false, no data) — that must
   // read as "loading", never as an empty list.
   const isLoading = discoverLoading || !locationSettled;
 
-  const raw = useMemo(() => items ?? [], [items]);
+  const raw = useMemo(
+    () => mergeDiscoverItems(items, serverQ.length >= 2 ? searchItems : null),
+    [items, searchItems, serverQ],
+  );
 
   // Multi-select UNION: no selection = All = everything; otherwise a PROVIDER matches when any of its
   // capabilities is in a selected provider-category, and a PLACE matches when its category is a
@@ -341,7 +395,7 @@ export default function ServicesDiscovery({
       if (it.type === "place") {
         return [
           it.category,
-          it.category ? t(`discover.placeCat.${it.category}`) : null,
+          it.category ? t(`discover.placeCat.${it.category}`, { defaultValue: it.category }) : null,
         ].filter(Boolean);
       }
       const caps = Array.isArray(it.capabilities) ? it.capabilities : [];
@@ -354,6 +408,10 @@ export default function ServicesDiscovery({
     preFiltered,
     { extraText },
   );
+  const debouncedQuery = useDebouncedValue(query.trim(), SERVER_SEARCH_DEBOUNCE_MS);
+  useEffect(() => {
+    setServerQ(debouncedQuery.length >= 2 ? debouncedQuery : "");
+  }, [debouncedQuery]);
 
   const sorts = useMemo(
     () =>
@@ -427,6 +485,8 @@ export default function ServicesDiscovery({
   };
 
   const onSelectAllAreas = () => {
+    setLocationUnavailable(false);
+    setCoord(deviceCoordRef.current);
     setNearMe(false);
     setLocationLabel(null);
     setLocationNotFound(false);
@@ -438,21 +498,31 @@ export default function ServicesDiscovery({
   const onSelectNearMe = async () => {
     setAreaPickerOpen(false);
     try {
-      const { status } = await Location.requestForegroundPermissionsAsync();
+      const status = await requestLocationWithRationale(Location, t);
       if (status !== "granted") {
         setDenied(true);
         return;
       }
-      const pos = await Location.getCurrentPositionAsync({});
+      setDenied(false);
+      let pos = null;
+      try {
+        pos = await Location.getCurrentPositionAsync({});
+      } catch {
+        pos = null;
+      }
       const la = pos?.coords?.latitude;
       const ln = pos?.coords?.longitude;
-      if (Number.isFinite(la) && Number.isFinite(ln)) {
-        setCoord({ lat: la, lng: ln });
-        setNearMe(true);
-        setLocationLabel(null);
-        setLocationNotFound(false);
-        setSort("nearest");
+      if (!Number.isFinite(la) || !Number.isFinite(ln)) {
+        setLocationUnavailable(true);
+        return;
       }
+      setLocationUnavailable(false);
+      deviceCoordRef.current = { lat: la, lng: ln };
+      setCoord(deviceCoordRef.current);
+      setNearMe(true);
+      setLocationLabel(null);
+      setLocationNotFound(false);
+      setSort("nearest");
     } catch {
       setDenied(true);
     }
@@ -549,6 +619,8 @@ export default function ServicesDiscovery({
   );
 
   const clearFilters = () => {
+    setLocationUnavailable(false);
+    setCoord(deviceCoordRef.current);
     setSelectedCats([]);
     setNearMe(false);
     setLocationLabel(null);
@@ -576,6 +648,33 @@ export default function ServicesDiscovery({
       <MapPin size={16} color={COLORS.mutedBrown} />
       <Text style={[TYPE.footnote, { color: COLORS.mutedBrown, flex: 1, fontWeight: "500" }]}>
         {t("places.locationDenied")}
+      </Text>
+      {/* Android: after two refusals the system dialog never returns, so Settings is the only way back. */}
+      <TouchableOpacity
+        testID="discover-denied-open-settings"
+        accessibilityRole="button"
+        onPress={openAppSettings}
+        hitSlop={{ top: 12, bottom: 12, left: 8, right: 8 }}
+      >
+        <Text style={[TYPE.footnote, { color: COLORS.coral, fontWeight: "700" }]}>{t("common.openSettings")}</Text>
+      </TouchableOpacity>
+    </Card>
+  ) : locationUnavailable ? (
+    <Card
+      testID="discover-location-unavailable"
+      level="none"
+      borderColor={COLORS.peach}
+      style={{
+        padding: SPACING.md,
+        marginBottom: SPACING.md,
+        flexDirection: "row",
+        alignItems: "center",
+        gap: SPACING.sm,
+      }}
+    >
+      <MapPin size={16} color={COLORS.mutedBrown} />
+      <Text style={[TYPE.footnote, { color: COLORS.mutedBrown, flex: 1, fontWeight: "500" }]}>
+        {t("places.locationUnavailable")}
       </Text>
     </Card>
   ) : null;
@@ -618,7 +717,7 @@ export default function ServicesDiscovery({
             <Text
               style={[
                 TYPE.footnote,
-                { fontWeight: "700", color: active ? "#fff" : COLORS.mutedBrown },
+                { flexShrink: 1, fontWeight: "700", color: active ? "#fff" : COLORS.mutedBrown },
               ]}
             >
               {label}
@@ -740,6 +839,7 @@ export default function ServicesDiscovery({
         <PressableScale
           testID="discover-clear-filters"
           onPress={clearFilters}
+          accessibilityRole="button"
           style={{
             marginTop: SPACING.md,
             paddingHorizontal: SPACING.lg,
@@ -794,7 +894,10 @@ export default function ServicesDiscovery({
     );
   } else if (isError) {
     body = <ErrorState onRetry={refetch} t={t} />;
-  } else if (!hasItems) {
+  } else if (!hasItems && !locationLabel) {
+    // The whole directory is empty. A searched area with no results is NOT this: it falls through to
+    // the list, which keeps the filter bar and shows "No matches" + Clear filters (QA night N-24:
+    // an empty area used to replace everything, leaving no way to change the area back).
     body = (
       <EmptyState
         testID="discover-empty"
@@ -926,7 +1029,9 @@ export default function ServicesDiscovery({
           {isLanding ? null : (
             <PressableScale
               onPress={() => router.back()}
+              accessibilityRole="button"
               accessibilityLabel={t("common.back")}
+              hitSlop={12}
               style={{ marginRight: SPACING.md + 2 }}
             >
               <ArrowLeft size={22} color={COLORS.warmBrown} />
@@ -1053,6 +1158,7 @@ export default function ServicesDiscovery({
         >
           <MapPin size={16} color={COLORS.mutedBrown} />
           <TextInput
+            accessibilityLabel={t("discover.searchLocationPlaceholder")}
             testID="discover-location-input"
             value={locationQuery}
             onChangeText={(v) => {
@@ -1115,6 +1221,9 @@ function FilterButton({ testID, label, active, onPress, onClear, clearLabel, acc
         flexDirection: "row",
         alignItems: "center",
         gap: 4,
+        // Shrinks (label truncates) instead of pushing the Area button off a 360pt screen; 44pt tall.
+        flexShrink: 1,
+        minHeight: 44,
         paddingHorizontal: SPACING.md,
         paddingVertical: SPACING.sm,
         borderRadius: RADIUS.chip,
@@ -1126,7 +1235,7 @@ function FilterButton({ testID, label, active, onPress, onClear, clearLabel, acc
       <Text
         style={[
           TYPE.footnote,
-          { fontWeight: "700", color: active ? "#fff" : COLORS.warmBrown },
+          { flexShrink: 1, fontWeight: "700", color: active ? "#fff" : COLORS.warmBrown },
         ]}
         numberOfLines={1}
       >
@@ -1325,7 +1434,7 @@ function CategoryPill({ testID, label, selected, onPress }) {
       <Text
         style={[
           TYPE.footnote,
-          { fontWeight: "700", color: selected ? COLORS.coral : COLORS.mutedBrown },
+          { flexShrink: 1, fontWeight: "700", color: selected ? COLORS.coral : COLORS.mutedBrown },
         ]}
       >
         {label}
@@ -1404,6 +1513,7 @@ function ResultCard({ item, onPress, t, selected }) {
     <PressableScale
       testID={`discover-card-${item.id}`}
       onPress={onPress}
+      accessibilityRole="button"
       accessibilityState={{ selected: !!selected }}
       style={{ marginBottom: SPACING.md + 2 }}
     >
@@ -1462,7 +1572,7 @@ function ResultCard({ item, onPress, t, selected }) {
                   }}
                 >
                   <Text style={[TYPE.caption, { color: COLORS.coral, fontWeight: "700" }]}>
-                    {t(`discover.placeCat.${item.category}`)}
+                    {t(`discover.placeCat.${item.category}`, { defaultValue: item.category })}
                   </Text>
                 </View>
               </View>
@@ -1598,6 +1708,7 @@ function ErrorState({ onRetry, t }) {
       <PressableScale
         testID="discover-retry"
         onPress={onRetry}
+        accessibilityRole="button"
         style={{
           marginTop: SPACING.md,
           paddingHorizontal: SPACING.lg,

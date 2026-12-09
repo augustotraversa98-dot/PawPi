@@ -109,7 +109,7 @@ export default function WalkCountdownCard({ reminder, onComplete, onSnooze }) {
           >
             <Zap size={12} color="#FFF" />
             <Text style={{ fontSize: 10, fontWeight: "800", color: "#FFF" }}>
-              TIME-SENSITIVE
+              {t("healthUi.walkCountdownCard.timeSensitive")}
             </Text>
           </View>
         )}
@@ -158,12 +158,13 @@ export default function WalkCountdownCard({ reminder, onComplete, onSnooze }) {
             {t("healthUi.walkCountdownCard.summary", {
               name: petName,
               minutes: walk.durationMinutes,
-              pace: walk.pace,
+              pace: t(`walkFeedback.paceOpt.${walk.pace || "normal"}`, { defaultValue: walk.pace }),
             })}
           </Text>
 
           {/* Add to Calendar */}
           <TouchableOpacity
+            accessibilityRole="button"
             onPress={async () => {
               await addWalkToCalendar(walk, petName);
             }}
@@ -185,6 +186,7 @@ export default function WalkCountdownCard({ reminder, onComplete, onSnooze }) {
             <CalendarIcon size={12} color={C.sage} />
             <Text
               style={{
+                flexShrink: 1,
                 fontSize: 11,
                 fontWeight: "600",
                 color: C.sage,
@@ -199,6 +201,7 @@ export default function WalkCountdownCard({ reminder, onComplete, onSnooze }) {
         <View style={{ gap: 10 }}>
           {/* Primary: Start walk */}
           <TouchableOpacity
+            accessibilityRole="button"
             onPress={handleStartWalk}
             style={{
               backgroundColor: C.coral,
@@ -223,6 +226,7 @@ export default function WalkCountdownCard({ reminder, onComplete, onSnooze }) {
 
           {/* Secondary: Log manually */}
           <TouchableOpacity
+            accessibilityRole="button"
             onPress={handleLogManually}
             style={{
               backgroundColor: C.sand,
@@ -246,6 +250,7 @@ export default function WalkCountdownCard({ reminder, onComplete, onSnooze }) {
 
           {/* Tertiary: Snooze */}
           <TouchableOpacity
+            accessibilityRole="button"
             onPress={() => onSnooze(reminder)}
             style={{
               backgroundColor: C.sand,

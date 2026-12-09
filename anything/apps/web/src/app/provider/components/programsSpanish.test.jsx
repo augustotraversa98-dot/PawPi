@@ -123,7 +123,7 @@ describe("adoption in Spanish", () => {
 
     expect(screen.getByRole("heading", { name: "Adopción" })).toBeInTheDocument();
     expect(text("Perros en adopción")).toBeInTheDocument();
-    expect(text("Beagle · ARS 1.250,00 · 2 fotos · video")).toBeInTheDocument();
+    expect(text("Beagle · $ 1.250 · 2 fotos · video")).toBeInTheDocument();
     expect(button("Anteriores (1)")).toBeInTheDocument();
     expect(button("Adoptados")).toBeInTheDocument();
     expect(text("Fotos (la primera es la portada)")).toBeInTheDocument();
@@ -268,8 +268,8 @@ describe("walk packages in Spanish", () => {
     render(<ProviderWalkPackages providerId={1} />);
 
     expect(text("10 paseos")).toBeInTheDocument();
-    expect(text(/90\.000,00/)).toBeInTheDocument();
-    expect(text(/9\.000,00$/)).toBeInTheDocument();
+    expect(text(/90\.000/)).toBeInTheDocument();
+    expect(text(/9\.000$/)).toBeInTheDocument();
     expect(text("+ Paseo único")).toBeInTheDocument();
     expect(text("+ Paquete de 20")).toBeInTheDocument();
     expect(screen.getByRole("columnheader", { name: "Por paseo" })).toBeInTheDocument();
@@ -349,7 +349,7 @@ describe("insurance in Spanish", () => {
 
     expect(screen.getByRole("heading", { name: "Pólizas" })).toBeInTheDocument();
     expect(text("Pendiente de pago")).toBeInTheDocument();
-    expect(screen.getByText(/Mascota · \$\s1\.500,00\/mes/)).toBeInTheDocument();
+    expect(screen.getByText(/Mascota · \$\s1\.500\/mes/)).toBeInTheDocument();
     expect(text(/Falta aceptar los términos · pago pendiente/)).toBeInTheDocument();
     expect(screen.getByRole("option", { name: "anual" })).toHaveValue("annual");
     fireEvent.click(button("Emitir / actualizar"));

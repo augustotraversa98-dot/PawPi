@@ -9,7 +9,8 @@ let mockData;
 let mockRepair;
 let mockOptOut;
 
-jest.mock("expo-router", () => ({ useRouter: () => ({ back: jest.fn(), push: jest.fn() }) }));
+const mockRouter = { back: jest.fn(), push: jest.fn(), replace: jest.fn(), canGoBack: jest.fn(() => true) };
+jest.mock("expo-router", () => ({ useRouter: () => mockRouter, useLocalSearchParams: () => ({}) }));
 jest.mock("lucide-react-native", () => new Proxy({}, { get: () => () => null }));
 jest.mock("expo-image", () => ({ Image: () => null }));
 jest.mock("react-native-safe-area-context", () => ({
@@ -18,6 +19,7 @@ jest.mock("react-native-safe-area-context", () => ({
 jest.mock("react-i18next", () => require("@/i18n/testMock").makeReactI18nextMock());
 jest.mock("@/hooks/usePetProfile", () => ({
   useCurrentPet: () => ({ data: { id: 7, name: "Rex" } }),
+  usePetProfile: () => ({ data: [{ id: 7, name: "Rex" }] }),
 }));
 jest.mock("@/hooks/useReengagement", () => ({
   useReengagement: () => mockData,
@@ -64,4 +66,40 @@ test("no repair CTA when not available; empty friends shows a clean empty line",
   const { queryByTestId, getByText } = render(<WelcomeBackScreen />);
   expect(queryByTestId("welcome-back-repair")).toBeNull();
   expect(getByText("When Rex's friends post, you'll see them here 🐾")).toBeTruthy();
+});
+
+// R4-2-08: opened straight from a win-back push with nothing behind it, the close button opens home.
+test("close with no history opens home instead of doing nothing", () => {
+  mockRouter.canGoBack.mockImplementation(() => false);
+  const { getByTestId } = render(<WelcomeBackScreen />);
+  fireEvent.press(getByTestId("welcome-back-close"));
+  expect(mockRouter.replace).toHaveBeenCalledWith("/(tabs)");
+  expect(mockRouter.back).not.toHaveBeenCalled();
+  mockRouter.canGoBack.mockImplementation(() => true);
+});
+
+describe("opt-out", () => {
+  const { Alert } = require("react-native");
+  const { act } = require("@testing-library/react-native");
+  beforeEach(() => jest.spyOn(Alert, "alert").mockImplementation(() => {}));
+  afterEach(() => Alert.alert.mockRestore());
+
+  test("success: confirms and leaves the screen (it used to look like nothing happened)", async () => {
+    mockOptOut = jest.fn(() => Promise.resolve({}));
+    mockRouter.back.mockClear();
+    const { getByTestId } = render(<WelcomeBackScreen />);
+    await act(async () => fireEvent.press(getByTestId("welcome-back-optout")));
+    expect(mockOptOut).toHaveBeenCalledTimes(1);
+    expect(Alert.alert).toHaveBeenCalledWith("Done. We won't send you these reminders anymore.");
+    expect(mockRouter.back).toHaveBeenCalled();
+  });
+
+  test("failure: says so instead of an unhandled rejection, and stays", async () => {
+    mockOptOut = jest.fn(() => Promise.reject(new Error("offline")));
+    mockRouter.back.mockClear();
+    const { getByTestId } = render(<WelcomeBackScreen />);
+    await act(async () => fireEvent.press(getByTestId("welcome-back-optout")));
+    expect(Alert.alert).toHaveBeenCalled();
+    expect(mockRouter.back).not.toHaveBeenCalled();
+  });
 });

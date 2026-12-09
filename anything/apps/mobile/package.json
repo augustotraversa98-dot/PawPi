@@ -7,7 +7,8 @@
     "postinstall": "patch-package",
     "test": "jest && jest --config jest.config.tz-negative.js",
     "test:watch": "jest --watch",
-    "lint:components": "node scripts/check-nested-components.js"
+    "lint:components": "node scripts/check-nested-components.js",
+    "icon:notification": "node scripts/render-notification-icon.js"
   },
   "expo": {
     "autolinking": {

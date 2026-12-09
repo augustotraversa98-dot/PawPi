@@ -20,8 +20,9 @@ const mockUpload = jest.fn();
 const mockPickDocument = jest.fn();
 
 jest.mock("react-i18next", () => require("@/i18n/testMock").makeReactI18nextMock());
+const mockRouterReplace = jest.fn();
 jest.mock("expo-router", () => ({
-  useRouter: () => ({ back: jest.fn(), push: jest.fn() }),
+  useRouter: () => ({ back: jest.fn(), push: jest.fn(), replace: mockRouterReplace }),
 }));
 jest.mock("lucide-react-native", () =>
   new Proxy({}, { get: () => () => null }),
@@ -166,6 +167,10 @@ test("empty/keyless enrichment goes straight to the created-business success sta
 
   expect(await screen.findByText("Your business is created!")).toBeTruthy();
   await waitFor(() => expect(mockEnrich).toHaveBeenCalledWith(7));
+
+  // The success screen leads straight into the business app (no hunting for the X → Welcome).
+  fireEvent.press(screen.getByTestId("vba-open-business-app"));
+  expect(mockRouterReplace).toHaveBeenCalledWith("/business");
 });
 
 test("a 503 from enrichment still finishes onboarding (degrades to manual)", async () => {
@@ -244,4 +249,15 @@ test("tapping a selected service again de-selects it", () => {
   expect(screen.getByText("Selected: Groomer")).toBeTruthy();
   fireEvent.press(screen.getByText("Groomer"));
   expect(screen.queryByText("Selected: Groomer")).toBeNull();
+});
+
+// R4-4-22: a failed "my businesses" read shows error + Retry, never the create form (duplicate risk).
+test("providers read failed → error with Retry, no create form", () => {
+  const refetch = jest.fn();
+  mockProviders = { data: undefined, isLoading: false, isError: true, refetch };
+  const screen = render(<VetBusinessAccessScreen />);
+  expect(screen.queryByText("Build my profile")).toBeNull();
+  expect(screen.getByText("Something went wrong. Please try again.")).toBeTruthy();
+  fireEvent.press(screen.getByTestId("vba-providers-error-retry"));
+  expect(refetch).toHaveBeenCalled();
 });

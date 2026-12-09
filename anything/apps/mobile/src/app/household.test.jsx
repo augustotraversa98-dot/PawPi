@@ -72,3 +72,29 @@ test("a single-dog account hides the family streak", () => {
   const { queryByTestId } = render(<HouseholdScreen />);
   expect(queryByTestId("family-streak")).toBeNull();
 });
+
+// Android QA pass (H): a failed read must not look like an empty household, and an empty one says why.
+test("a failed load shows a friendly error with a retry, not a blank list", () => {
+  const refetch = jest.fn();
+  mockData = { isLoading: false, isError: true, data: undefined, refetch };
+  const { getByTestId, queryByTestId } = render(<HouseholdScreen />);
+  expect(getByTestId("household-error")).toBeTruthy();
+  expect(queryByTestId("household-empty")).toBeNull();
+  fireEvent.press(getByTestId("household-retry"));
+  expect(refetch).toHaveBeenCalled();
+});
+
+test("no dogs shows an empty-state sentence instead of a bare 'tap to switch' label", () => {
+  mockData = { isLoading: false, data: { owned_count: 0, dogs: [] } };
+  const { getByTestId, queryByTestId } = render(<HouseholdScreen />);
+  expect(getByTestId("household-empty")).toBeTruthy();
+  expect(queryByTestId("family-streak")).toBeNull();
+});
+
+test("loading shows only the spinner", () => {
+  mockData = { isLoading: true, data: undefined };
+  const { getByTestId, queryByTestId } = render(<HouseholdScreen />);
+  expect(getByTestId("household-loading")).toBeTruthy();
+  expect(queryByTestId("household-empty")).toBeNull();
+  expect(queryByTestId("household-error")).toBeNull();
+});

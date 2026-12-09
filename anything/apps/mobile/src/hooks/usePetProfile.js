@@ -2,6 +2,8 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useEffect } from "react";
 import useSelectedPetStore from "@/store/selectedPetStore";
 import { PETS_QUERY_KEY, PETS_STALE_MS, fetchPets } from "@/utils/launchQueries";
+import { normalizeSpecies } from "@/constants/species";
+import { setCurrentSpecies } from "@/telemetry/speciesState";
 
 // Get all pets the current user can use: their own (newest first) THEN the ones shared with them (family / caregiver grants),
 // each carrying is_shared / access_role / owner_display (utils/launchQueries → GET /api/pets?include_shared=1).
@@ -56,6 +58,12 @@ export function useCurrentPet() {
       setSelectedPetId(currentPet.id);
     }
   }, [hasHydrated, isLoading, pets, selectedPetId, currentPet, setSelectedPetId]);
+
+  // Analytics per pet type: screen views, features and funnels carry the ACTIVE pet's species (no id, no name).
+  const activeSpecies = currentPet ? normalizeSpecies(currentPet.species) : null;
+  useEffect(() => {
+    setCurrentSpecies(activeSpecies);
+  }, [activeSpecies]);
 
   return {
     data: currentPet,

@@ -1,4 +1,3 @@
-import { router } from "expo-router";
 import { useEffect, useRef, useState } from "react";
 import { Platform } from "react-native";
 import { WebView } from "react-native-webview";
@@ -21,15 +20,8 @@ export const AuthWebView = ({ mode, proxyURL, baseURL, onPageChange }) => {
   const { auth, setAuth, isReady } = useAuthStore();
   const isAuthenticated = isReady ? !!auth : null;
   const iframeRef = useRef(null);
-  useEffect(() => {
-    if (Platform.OS === "web") {
-      return;
-    }
-    if (isAuthenticated) {
-      // Navigate to auth success handler which will route to the correct screen
-      router.replace("/auth/expo-web-success");
-    }
-  }, [isAuthenticated]);
+  // After sign-in, AuthModal (which stays mounted) closes this window and navigates; not this component, which
+  // Android unmounts with the modal before its effects can run.
   useEffect(() => {
     if (isAuthenticated) {
       return;

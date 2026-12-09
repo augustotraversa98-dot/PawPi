@@ -1,7 +1,7 @@
 import React from "react";
 import { View, Text, ScrollView } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { useRouter } from "expo-router";
+import { Redirect, useRouter } from "expo-router";
 import { useAuthModal, useAuthStore } from "@/utils/auth/store";
 import { useTranslation } from "react-i18next";
 import { COLORS, TYPE, SPACING } from "@/constants/theme";
@@ -21,6 +21,8 @@ export default function WelcomeScreen() {
   const router = useRouter();
   const { open } = useAuthModal();
   const setAuth = useAuthStore((s) => s.setAuth);
+  const auth = useAuthStore((s) => s.auth);
+  const isReady = useAuthStore((s) => s.isReady);
   const { showGoogle, showApple } = useSocialProviders();
 
   // Anonymous funnel: activation / welcome_view (once per install).
@@ -68,6 +70,13 @@ export default function WelcomeScreen() {
   const handleVetAccess = () => {
     router.push("/vet-business-access");
   };
+
+  // Welcome is for signed-out people only. A live session (e.g. back from the pawpi://auth-callback Google return,
+  // or a sign-in that finished while this screen stayed underneath) goes to the EntryPoint, which picks feed,
+  // onboarding or business. Without this the buttons here open a sign-in window that can never show.
+  if (isReady && auth) {
+    return <Redirect href="/" />;
+  }
 
   return (
     <View style={{ flex: 1, backgroundColor: COLORS.cream }}>
@@ -200,3 +209,7 @@ export default function WelcomeScreen() {
     </View>
   );
 }
+
+// Route-level crash fallback: a render error here shows "Try again" / "Go home" for this screen
+// instead of the whole-app root boundary (which re-mounts the same crashing screen).
+export { RouteErrorBoundary as ErrorBoundary } from "@/components/ErrorBoundary";

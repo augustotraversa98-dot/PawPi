@@ -47,6 +47,15 @@ describe("GET /api/vet-record/summary — vaccines count from pet_vaccinations",
     expect(res.status).toBe(400);
   });
 
+  it("400 (not a DB error / 500) when petId is not an integer", async () => {
+    auth.mockResolvedValue(SESSION);
+    sql.mockResolvedValueOnce([PROFILE_ROW]); // user_profiles lookup
+    const res = await GET(getReq("?petId=abc"));
+    expect(res.status).toBe(400);
+    // Only the profile lookup ran: the bad id never reached a pets/pet_* query.
+    expect(sql.mock.calls.some((c) => /FROM pets/.test(queryText(c)))).toBe(false);
+  });
+
   it("counts pet_vaccinations rows (deleted_at IS NULL), not vaccine logs", async () => {
     auth.mockResolvedValue(SESSION);
     sql
@@ -80,5 +89,12 @@ describe("GET /api/vet-record/summary — vaccines count from pet_vaccinations",
       queryText(c).includes("care_type = 'vaccine'"),
     );
     expect(anyVaccineLogCount).toBe(false);
+
+    // Medications: the active list the tab shows (pet_medications), not doses logged in the last 30 days.
+    expect(body.medicationsCount).toBe(3);
+    const medQuery = sql.mock.calls.find((c) => queryText(c).includes("FROM pet_medications"));
+    expect(medQuery).toBeTruthy();
+    expect(queryText(medQuery)).toContain("status = 'active'");
+    expect(sql.mock.calls.some((c) => queryText(c).includes("care_type = 'medication'"))).toBe(false);
   });
 });

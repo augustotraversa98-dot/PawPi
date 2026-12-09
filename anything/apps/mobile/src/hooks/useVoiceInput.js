@@ -158,6 +158,7 @@ export function useVoiceInput({ onText, maxLength = 2000 }) {
 
   return {
     available: !!speech,
+    mode: "dictation",
     status,
     listening: status === "listening",
     active: status !== "idle",

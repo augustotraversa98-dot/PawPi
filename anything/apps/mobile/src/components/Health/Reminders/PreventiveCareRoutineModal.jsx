@@ -5,9 +5,10 @@ import {
   Text,
   TouchableOpacity,
   TextInput,
-  Switch,
 } from "react-native";
+import { Switch } from "@/components/ui/Switch";
 import KeyboardSafeSheet from "@/components/KeyboardSafeSheet";
+import useFormBaseline from "@/hooks/useFormBaseline";
 import { X } from "lucide-react-native";
 import { ROUTINE_TYPES } from "@/data/routinesData";
 import DateField from "@/components/DateField";
@@ -62,6 +63,11 @@ export default function PreventiveCareRoutineModal({
       setNotes("");
     }
   }, [editingRoutine, visible]);
+  // Android Back / X on a filled form asks before throwing it away (R2-F-11).
+  const isDirty = useFormBaseline(
+    { productName, treatmentType, lastGiven, nextDue, repeatInterval, reminderEnabled, timeSensitive, notes },
+    { visible, resetKeys: [editingRoutine] },
+  );
 
   const handleSave = () => {
     const routine = {
@@ -86,18 +92,20 @@ export default function PreventiveCareRoutineModal({
     };
 
     if (editingRoutine) routine.id = editingRoutine.id;
+    // The routines screen closes this sheet once the routine is stored. A failed save leaves it open with
+    // everything as typed (closing first threw the person's input away behind the error message).
     onSave(routine);
-    onClose();
   };
 
   return (
     <KeyboardSafeSheet
       visible={visible}
       onRequestClose={onClose}
+      isDirty={isDirty}
       variant="screen"
       backgroundColor={C.cream}
       contentContainerStyle={{ padding: 20, paddingBottom: 24 }}
-      header={(
+      header={({ requestClose }) => (
         <>
           <View
             style={{
@@ -128,7 +136,7 @@ export default function PreventiveCareRoutineModal({
               </Text>
             </View>
             <TouchableOpacity accessibilityLabel={t("common.close")} accessibilityRole="button" hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
-              onPress={onClose}
+              onPress={requestClose}
               style={{
                 width: 36,
                 height: 36,
@@ -155,6 +163,7 @@ export default function PreventiveCareRoutineModal({
             }}
           >
             <TouchableOpacity
+              accessibilityRole="button"
               onPress={handleSave}
               style={{
                 backgroundColor: "#F4A460",
@@ -184,6 +193,7 @@ export default function PreventiveCareRoutineModal({
         {t("routinesUi.preventiveCare.productTreatmentName")}
       </Text>
       <TextInput
+        accessibilityLabel={t("routinesUi.preventiveCare.productTreatmentName")}
         value={productName}
         onChangeText={setProductName}
         placeholder={t("routinesUi.preventiveCare.exampleNexgard")}
@@ -219,6 +229,7 @@ export default function PreventiveCareRoutineModal({
           { value: "other", label: t("routinesUi.preventiveCare.other") },
         ].map((option) => (
           <TouchableOpacity
+            accessibilityRole="button"
             key={option.value}
             onPress={() => setTreatmentType(option.value)}
             style={{
@@ -298,6 +309,7 @@ export default function PreventiveCareRoutineModal({
           { value: "yearly", label: t("routinesUi.preventiveCare.yearly") },
         ].map((option) => (
           <TouchableOpacity
+            accessibilityRole="button"
             key={option.value}
             onPress={() => setRepeatInterval(option.value)}
             style={{
@@ -349,6 +361,7 @@ export default function PreventiveCareRoutineModal({
         >
           <Text
             style={{
+              flexShrink: 1,
               fontSize: 15,
               fontWeight: "600",
               color: C.warmBrown,
@@ -357,6 +370,7 @@ export default function PreventiveCareRoutineModal({
             {t("routinesUi.preventiveCare.reminderEnabled")}
           </Text>
           <Switch
+            accessibilityLabel={t("routinesUi.preventiveCare.reminderEnabled")}
             value={reminderEnabled}
             onValueChange={setReminderEnabled}
             trackColor={{ false: C.sand, true: C.sage + "60" }}
@@ -372,6 +386,7 @@ export default function PreventiveCareRoutineModal({
         >
           <Text
             style={{
+              flexShrink: 1,
               fontSize: 15,
               fontWeight: "600",
               color: C.warmBrown,
@@ -380,6 +395,7 @@ export default function PreventiveCareRoutineModal({
             {t("routinesUi.preventiveCare.timeSensitive")}
           </Text>
           <Switch
+            accessibilityLabel={t("routinesUi.preventiveCare.timeSensitive")}
             value={timeSensitive}
             onValueChange={setTimeSensitive}
             trackColor={{ false: C.sand, true: C.coral + "60" }}
@@ -399,6 +415,7 @@ export default function PreventiveCareRoutineModal({
         {t("routinesUi.preventiveCare.notesOptional")}
       </Text>
       <TextInput
+        accessibilityLabel={t("routinesUi.preventiveCare.notesOptional")}
         value={notes}
         onChangeText={setNotes}
         placeholder={t("common.additionalNotesPlaceholder")}

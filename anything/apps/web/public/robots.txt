@@ -42,3 +42,4 @@ Allow: /.well-known/
 Allow: /
 
 Sitemap: https://www.pawpi.info/sitemap.xml
+Sitemap: https://www.pawpi.info/sitemap-sitios.xml

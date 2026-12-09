@@ -19,7 +19,7 @@ export default async function seedVet(ctx) {
     if (!hasData) {
       const res = await A.post("/api/pet-medical-profiles", {
         petId,
-        spayedNeuteredStatus: "neutered",
+        spayedNeuteredStatus: "Neutered",
         spayedNeuteredDate: "2022-03-15",
         microchipId: "AR-982000411223344",
         primaryVetName: "Dra. Camila Reyes",

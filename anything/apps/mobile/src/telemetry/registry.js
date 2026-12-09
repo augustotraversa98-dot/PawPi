@@ -30,6 +30,7 @@ export const EVENT_NAMES = [
   'opt_out',
   'auth_diag',
   'reminder_alarms',
+  'nudge_check',
 ];
 
 // -- screens -------------------------------------------------------------------------------------------
@@ -337,10 +338,18 @@ export const AUTH_DIAG_KINDS = [
 // reminder_alarms.count: how many local notifications are pending on the phone (a bare number; no id, no text).
 // iOS keeps at most 64, so three digits are plenty.
 export const ALARM_COUNT_PATTERN = '^[0-9]{1,3}$';
+// nudge_check counts: how many of the phone's REPEATING local notifications look the same (bare numbers; no id, no text).
+export const NUDGE_COUNT_PATTERN = '^[0-9]{1,3}$';
+// nudge_check.result: whether the phone's list of pending / shown notifications could be read.
+export const NUDGE_CHECK_RESULTS = ['ok', 'list_failed', 'shown_failed'];
 // error.code: a short machine code (HTTP status, error class name, ...), never a message.
 export const ERROR_CODE_PATTERN = '^[A-Za-z0-9_.-]{1,32}$';
 // api_call.route: a ROUTE TEMPLATE ("/api/pets/:id/profile", params spelled :id) or a bounded fallback token.
 export const ROUTE_PATTERN = '^(?:(?:/[a-z0-9_:*.-]{1,40}){1,8}|unknown|unmatched|overflow)$';
+
+// species: the ACTIVE pet's species key (0178, "any-pet"), so screen views, features and funnels can be split by pet type.
+// Optional everywhere (a session before the first pet has none). Mirrors lib/species.js SPECIES_KEYS (a test checks).
+export const SPECIES = ['dog', 'cat', 'bird', 'horse', 'reptile', 'small_mammal', 'fish', 'other'];
 
 // -- per-event prop schema ---------------------------------------------------------------------------
 // type: 'bool' | 'enum' (value must be in `values`) | 'pattern' (short safe string matching `pattern`).
@@ -350,7 +359,10 @@ export const ROUTE_PATTERN = '^(?:(?:/[a-z0-9_:*.-]{1,40}){1,8}|unknown|unmatche
 export const PROP_SCHEMA = {
   session_start: { cold: { type: 'bool' } },
   session_end: { duration_s_bucket: { type: 'enum', values: DURATION_S_BUCKETS } },
-  screen_view: { screen: { type: 'enum', values: SCREENS } },
+  screen_view: {
+    screen: { type: 'enum', values: SCREENS },
+    species: { type: 'enum', values: SPECIES, optional: true },
+  },
   tap: { target: { type: 'enum', values: TAP_TARGETS }, screen: { type: 'enum', values: SCREENS } },
   form_step: {
     form: { type: 'enum', values: FORMS },
@@ -378,15 +390,28 @@ export const PROP_SCHEMA = {
     screen: { type: 'enum', values: SCREENS },
     ms_bucket: { type: 'enum', values: MS_BUCKETS },
   },
-  feature_used: { feature: { type: 'enum', values: FEATURES } },
+  feature_used: {
+    feature: { type: 'enum', values: FEATURES },
+    species: { type: 'enum', values: SPECIES, optional: true },
+  },
   // funnel/step pair is cross-checked against FUNNELS by the validator.
   funnel_step: {
     funnel: { type: 'enum', values: Object.keys(FUNNELS) },
     step: { type: 'pattern', pattern: '^[a-z][a-z0-9_]{0,39}$' },
+    species: { type: 'enum', values: SPECIES, optional: true },
   },
   opt_out: {},
   auth_diag: { kind: { type: 'enum', values: AUTH_DIAG_KINDS } },
   reminder_alarms: { count: { type: 'pattern', pattern: ALARM_COUNT_PATTERN } },
+  // daily_before / daily_after: daily nudges pending before / after the app removed copies; same_pending / same_shown:
+  // the largest group of repeating notifications with the same text, pending / already shown. Numbers only.
+  nudge_check: {
+    daily_before: { type: 'pattern', pattern: NUDGE_COUNT_PATTERN },
+    daily_after: { type: 'pattern', pattern: NUDGE_COUNT_PATTERN },
+    same_pending: { type: 'pattern', pattern: NUDGE_COUNT_PATTERN },
+    same_shown: { type: 'pattern', pattern: NUDGE_COUNT_PATTERN },
+    result: { type: 'enum', values: NUDGE_CHECK_RESULTS },
+  },
 };
 
 // -- envelope patterns -------------------------------------------------------------------------------

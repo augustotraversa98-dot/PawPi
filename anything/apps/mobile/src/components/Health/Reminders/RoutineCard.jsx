@@ -1,10 +1,10 @@
-import React from "react";
+import React, { useRef, useState } from "react";
 import { COLORS } from "@/constants/theme";
-import { View, Text, TouchableOpacity, Switch, Alert } from "react-native";
+import { View, Text, TouchableOpacity, Alert } from "react-native";
+import { Switch } from "@/components/ui/Switch";
 import { useTranslation } from "react-i18next";
 import {
   Edit3,
-  ChevronRight,
   Calendar as CalendarIcon,
   Trash2,
 } from "lucide-react-native";
@@ -14,7 +14,9 @@ import {
   getNextReminderPreview,
   ROUTINE_TYPES,
 } from "@/data/routinesData";
-import { addWalkToCalendar } from "@/utils/calendarIntegration";
+import { addWalksToCalendar } from "@/utils/calendarIntegration";
+import { normalizeRoutineShape } from "@/utils/routineShape";
+import { useVetContact } from "@/components/Health/CarePlans/useVetContact";
 
 const C = {
   card: "#FFFBF7",
@@ -27,10 +29,59 @@ const C = {
   sand: "#F5EDE4",
 };
 
-// `readOnly`: the person may SEE this routine but not change it (a caregiver on a shared dog) — no pause switch, no edit, no delete.
-export default function RoutineCard({ routine, onEdit, onToggle, onDelete, readOnly = false }) {
+// "Prescribed by Vet X" on a routine a vet's treatment created: tapping it offers Chat or View profile.
+function PrescribedByLink({ routine }) {
   const { t } = useTranslation();
+  const contactVet = useVetContact();
+  return (
+    <TouchableOpacity
+      testID="routine-prescribed-by"
+      accessibilityRole="button"
+      accessibilityLabel={t("carePlans.contactVetA11y", { vet: routine.prescribedBy })}
+      hitSlop={{ top: 6, bottom: 6, left: 4, right: 4 }}
+      onPress={() =>
+        contactVet({
+          providerId: routine.prescribedByProviderId ?? undefined,
+          providerName: routine.prescribedBy,
+          medicine: routine.medicationName,
+          petName: routine.petName,
+          petId: routine.petId,
+          carePlanId: routine.carePlanId,
+        })
+      }
+      style={{ alignSelf: "flex-start", marginBottom: 4 }}
+    >
+      <Text style={{ fontSize: 13, fontWeight: "700", color: C.coral, textDecorationLine: "underline" }}>
+        {t("carePlans.prescribedByVet", { vet: routine.prescribedBy })}
+      </Text>
+    </TouchableOpacity>
+  );
+}
+
+// `readOnly`: the person may SEE this routine but not change it (a caregiver on a shared dog) — no pause switch, no edit, no delete.
+export default function RoutineCard({ routine: rawRoutine, onEdit, onToggle, onDelete, readOnly = false }) {
+  const { t } = useTranslation();
+  // Stored list fields may be malformed (an object where a list belongs): read them as lists.
+  const routine = normalizeRoutineShape(rawRoutine);
   const config = ROUTINE_TYPE_CONFIG[routine.type];
+  // One "Add to calendar" run at a time: a second tap while the first is still asking / writing
+  // used to add every walk to the calendar twice.
+  const [addingToCalendar, setAddingToCalendar] = useState(false);
+  const addingRef = useRef(false);
+  const handleAddToCalendar = async () => {
+    if (addingRef.current) return;
+    addingRef.current = true;
+    setAddingToCalendar(true);
+    try {
+      await addWalksToCalendar(routine.walks, routine.petName || t("routineCard.yourPet"));
+    } catch (error) {
+      // addWalksToCalendar alerts on its own failures; never leave an unhandled rejection here.
+      console.error("[RoutineCard] Add to calendar failed:", error);
+    } finally {
+      addingRef.current = false;
+      setAddingToCalendar(false);
+    }
+  };
 
   // Delete is a SOFT delete (handled by the store): the routine leaves every
   // listing and its future reminders/heads-up acks are cleared, but past health
@@ -84,7 +135,10 @@ export default function RoutineCard({ routine, onEdit, onToggle, onDelete, readO
     displayLabel = routine.name ? `${routine.name} · ${careLabel}` : careLabel;
   } else if (
     routine.type === ROUTINE_TYPES.WELLNESS_CHECK &&
-    routine.wellnessCheckItems
+    // A list of checks. Old rows can hold a schedule object ({ day, time, frequency }) here instead:
+    // `.map` on it crashed the whole Reminders & routines screen (QA 2026-12-04). Such a routine
+    // falls through to the generic label, like the summary below already does.
+    Array.isArray(routine.wellnessCheckItems)
   ) {
     const itemLabels = {
       general: t("routineCard.wellness.general"),
@@ -273,6 +327,10 @@ export default function RoutineCard({ routine, onEdit, onToggle, onDelete, readO
           >
             {displayLabel}
           </Text>
+          {/* A vet's treatment says who prescribed it; tapping the vet offers Chat or View profile. */}
+          {routine.type === ROUTINE_TYPES.MEDICATION && routine.carePlanId != null && !!routine.prescribedBy && (
+            <PrescribedByLink routine={routine} />
+          )}
           {/* Show body areas for Photo Check */}
           {photoCheckAreas && (
             <Text
@@ -322,6 +380,7 @@ export default function RoutineCard({ routine, onEdit, onToggle, onDelete, readO
 
         {readOnly ? null : (
           <Switch
+            accessibilityLabel={displayLabel}
             value={routine.isActive}
             onValueChange={() => onToggle(routine.id)}
             trackColor={{ false: C.sand, true: C.sage + "60" }}
@@ -405,13 +464,14 @@ export default function RoutineCard({ routine, onEdit, onToggle, onDelete, readO
           {/* Add to Calendar - Walk Routines Only */}
           {routine.type === ROUTINE_TYPES.WALK && routine.walks?.length > 0 && (
             <TouchableOpacity
-              onPress={async () => {
-                // Add all walks to calendar
-                for (const walk of routine.walks) {
-                  await addWalkToCalendar(walk, routine.petName || t("routineCard.yourPet"));
-                }
-              }}
+              testID="routine-add-to-calendar"
+              accessibilityRole="button"
+              accessibilityState={{ disabled: addingToCalendar, busy: addingToCalendar }}
+              disabled={addingToCalendar}
+              onPress={handleAddToCalendar}
               style={{
+                opacity: addingToCalendar ? 0.6 : 1,
+                minHeight: 44,
                 backgroundColor: C.card,
                 borderRadius: 12,
                 paddingVertical: 10,
@@ -427,6 +487,7 @@ export default function RoutineCard({ routine, onEdit, onToggle, onDelete, readO
               <CalendarIcon size={14} color={C.sage} />
               <Text
                 style={{
+                  flexShrink: 1,
                   fontSize: 13,
                   fontWeight: "700",
                   color: C.sage,
@@ -441,13 +502,19 @@ export default function RoutineCard({ routine, onEdit, onToggle, onDelete, readO
 
       {readOnly ? null : (
         <>
-      {/* Edit Button */}
+      {/* Edit + Delete side by side (were two stacked full-width buttons under the calendar
+          button: three equal-weight bars per card), each at least 44pt tall. */}
+      <View style={{ flexDirection: "row", gap: 8 }}>
       <TouchableOpacity
+        accessibilityRole="button"
         onPress={() => onEdit(routine)}
         style={{
+          flex: 1,
+          minHeight: 44,
           backgroundColor: C.sand,
           borderRadius: 12,
           paddingVertical: 10,
+          paddingHorizontal: 8,
           flexDirection: "row",
           alignItems: "center",
           justifyContent: "center",
@@ -457,20 +524,22 @@ export default function RoutineCard({ routine, onEdit, onToggle, onDelete, readO
         }}
       >
         <Edit3 size={14} color={C.mutedBrown} />
-        <Text style={{ fontSize: 13, fontWeight: "600", color: C.mutedBrown }}>
+        <Text numberOfLines={1} style={{ flexShrink: 1, fontSize: 13, fontWeight: "600", color: C.mutedBrown }}>
           {t("routineCard.editRoutine")}
         </Text>
-        <ChevronRight size={14} color={C.mutedBrown} />
       </TouchableOpacity>
 
       {/* Delete Button — consistent across every routine type */}
       <TouchableOpacity
+        accessibilityRole="button"
         onPress={handleDeletePress}
         style={{
-          marginTop: 8,
+          flex: 1,
+          minHeight: 44,
           backgroundColor: C.card,
           borderRadius: 12,
           paddingVertical: 10,
+          paddingHorizontal: 8,
           flexDirection: "row",
           alignItems: "center",
           justifyContent: "center",
@@ -480,10 +549,11 @@ export default function RoutineCard({ routine, onEdit, onToggle, onDelete, readO
         }}
       >
         <Trash2 size={14} color={C.coral} />
-        <Text style={{ fontSize: 13, fontWeight: "600", color: C.coral }}>
+        <Text numberOfLines={1} style={{ flexShrink: 1, fontSize: 13, fontWeight: "600", color: C.coral }}>
           {t("routineCard.deleteRoutine")}
         </Text>
       </TouchableOpacity>
+      </View>
         </>
       )}
     </View>

@@ -25,7 +25,7 @@ import { useTranslation } from "react-i18next";
 import { useCurrentPet, usePetProfile } from "@/hooks/usePetProfile";
 import { usePetPermissions } from "@/hooks/usePetPermissions";
 import { SharedPetBadge } from "@/components/Pets/SharedPetBadge";
-import { grantStatusLabel, granteeLabel } from "@/utils/sharingLabels";
+import { grantStatusLabel, granteeLabel, ownerHandleLabel } from "@/utils/sharingLabels";
 import { useSearch, useDebouncedValue } from "@/hooks/useSearch";
 import {
   usePetGrants,
@@ -41,6 +41,7 @@ import CaregiverLogWalkModal from "@/components/Pets/CaregiverLogWalkModal";
 import InviteCodePanel from "@/components/Pets/InviteCodePanel";
 import RedeemInviteCard from "@/components/Pets/RedeemInviteCard";
 import KeyboardAwareScrollView from "@/components/KeyboardAwareScrollView";
+import { ErrorState } from "@/components/ui";
 import { goBackOr } from "@/utils/navigationBack";
 
 const C = {
@@ -122,10 +123,21 @@ export default function PetSharingScreen() {
   const debounced = useDebouncedValue(query, 300);
   const { data: results, isFetching } = useSearch(debounced);
 
-  const { data: grants, isLoading: grantsLoading } = usePetGrants(canManage ? petId : null);
-  const { data: shared, isLoading: sharedLoading } = useSharedWithMe();
+  const {
+    data: grants,
+    isLoading: grantsLoading,
+    isError: grantsError,
+    refetch: refetchGrants,
+  } = usePetGrants(canManage ? petId : null);
+  const {
+    data: shared,
+    isLoading: sharedLoading,
+    isError: sharedError,
+    refetch: refetchShared,
+  } = useSharedWithMe();
   const invite = useInviteCaregiver(petId);
   const respond = useRespondGrant();
+  const fromOnboarding = params?.from === "onboarding";
   const revoke = useRevokeGrant(petId);
   const leave = useLeaveGrant();
   const resend = useResendInvite(petId);
@@ -138,6 +150,21 @@ export default function PetSharingScreen() {
       [
         { text: t("common.cancel"), style: "cancel" },
         { text: t("sharedDog.leave"), style: "destructive", onPress: () => leave.mutate(g.id) },
+      ],
+    );
+  };
+
+  // Removing someone's access is one tap on a small trash icon: confirm first (Android has no undo).
+  const confirmRevoke = (g) => {
+    Alert.alert(
+      t("petSharing.revokeTitle"),
+      t("petSharing.revokeBody", {
+        name: granteeLabel(t, g.grantee_username),
+        pet: currentPet?.name || t("common.yourPet"),
+      }),
+      [
+        { text: t("common.cancel"), style: "cancel" },
+        { text: t("petSharing.revokeConfirm"), style: "destructive", onPress: () => revoke.mutate(g.id) },
       ],
     );
   };
@@ -167,7 +194,7 @@ export default function PetSharingScreen() {
         <TouchableOpacity accessibilityLabel={t("common.back")} accessibilityRole="button" hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }} testID="sharing-back" onPress={() => goBackOr(router, "/(tabs)/more")} style={{ marginRight: 12 }}>
           <ArrowLeft size={22} color={C.warmBrown} />
         </TouchableOpacity>
-        <Text style={{ fontSize: 20, fontWeight: "800", color: C.warmBrown }}>
+        <Text style={{ flexShrink: 1, fontSize: 20, fontWeight: "800", color: C.warmBrown }}>
           {t("petSharing.screenTitle")}
         </Text>
       </View>
@@ -181,6 +208,8 @@ export default function PetSharingScreen() {
           <TouchableOpacity
             key={key}
             testID={`tab-${key}`}
+            accessibilityRole="tab"
+            accessibilityState={{ selected: tab === key }}
             onPress={() => setTab(key)}
             style={{
               paddingVertical: 9,
@@ -250,6 +279,8 @@ export default function PetSharingScreen() {
             <View style={{ flexDirection: "row", gap: 10, marginBottom: 14 }}>
               <TouchableOpacity
                 testID="role-family"
+                accessibilityRole="radio"
+                accessibilityState={{ selected: role === "family" }}
                 onPress={() => setRole("family")}
                 style={[styles.roleBtn, role === "family" && styles.roleActive]}
               >
@@ -258,6 +289,8 @@ export default function PetSharingScreen() {
               </TouchableOpacity>
               <TouchableOpacity
                 testID="role-caregiver"
+                accessibilityRole="radio"
+                accessibilityState={{ selected: role === "caregiver" }}
                 onPress={() => setRole("caregiver")}
                 style={[styles.roleBtn, role === "caregiver" && styles.roleActive]}
               >
@@ -277,6 +310,12 @@ export default function PetSharingScreen() {
                 onChangeText={setQuery}
                 placeholder={t("petSharing.searchPlaceholder")}
                 placeholderTextColor={C.mutedBrown + "90"}
+                // Android wraps a long placeholder onto a clipped 2nd line (QA night N-33): keep one line.
+                numberOfLines={1}
+                accessibilityLabel={t("petSharing.searchPlaceholder")}
+                autoCapitalize="none"
+                autoCorrect={false}
+                returnKeyType="search"
                 style={{ flex: 1, fontSize: 15, color: C.warmBrown }}
               />
               {isFetching && <ActivityIndicator size="small" color={C.sage} />}
@@ -286,6 +325,9 @@ export default function PetSharingScreen() {
               <TouchableOpacity
                 key={owner.id}
                 testID={`invite-${owner.id}`}
+                accessibilityRole="button"
+                accessibilityLabel={`${t("petSharing.invite")} @${owner.username}`}
+                disabled={invite.isPending}
                 onPress={() => handleInvite(owner)}
                 style={styles.resultRow}
               >
@@ -302,6 +344,10 @@ export default function PetSharingScreen() {
             {/* Existing grants */}
             <Text style={styles.sectionLabel}>{t("petSharing.whoHasAccess")}</Text>
             {grantsLoading && <ActivityIndicator color={C.sage} />}
+            {/* A failed read left this section blank under "Who has access" (R4-4-13). */}
+            {!grantsLoading && grantsError && !grants && (
+              <ErrorState testID="grants-error" onRetry={() => refetchGrants()} style={{ padding: 12 }} />
+            )}
             {!grantsLoading && grants && grants.length === 0 && (
               <Text style={{ fontSize: 13, color: C.mutedBrown }}>
                 {t("petSharing.noAccessYet")}
@@ -335,7 +381,7 @@ export default function PetSharingScreen() {
                   />
                 ) : null}
                 {g.status === "active" || g.status === "pending" ? (
-                  <TouchableOpacity accessibilityLabel={t("common.delete")} accessibilityRole="button" hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }} testID={`revoke-${g.id}`} onPress={() => revoke.mutate(g.id)}>
+                  <TouchableOpacity accessibilityLabel={t("common.delete")} accessibilityRole="button" hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }} testID={`revoke-${g.id}`} onPress={() => confirmRevoke(g)}>
                     <Trash2 size={18} color={C.terracotta} />
                   </TouchableOpacity>
                 ) : null}
@@ -347,6 +393,9 @@ export default function PetSharingScreen() {
             <RedeemInviteCard key={linkCode} initialCode={linkCode} />
             <Text style={styles.sectionLabel}>{t("petSharing.petsSharedWithMe")}</Text>
             {sharedLoading && <ActivityIndicator color={C.sage} />}
+            {!sharedLoading && sharedError && !shared && (
+              <ErrorState testID="shared-error" onRetry={() => refetchShared()} style={{ padding: 12 }} />
+            )}
             {!sharedLoading && shared && shared.length === 0 && (
               <Text style={{ fontSize: 13, color: C.mutedBrown }}>
                 {t("petSharing.noSharedYet")}
@@ -359,13 +408,14 @@ export default function PetSharingScreen() {
                     {g.pet_name}
                   </Text>
                   <Text style={{ fontSize: 12, color: C.mutedBrown }}>
-                    {t("petSharing.sharedFrom", { username: g.owner_username, roleLabel: ROLE_LABEL[g.role], status: grantStatusLabel(t, g.status) })}
+                    {t("petSharing.sharedFrom", { username: ownerHandleLabel(t, g.owner_username), roleLabel: ROLE_LABEL[g.role], status: grantStatusLabel(t, g.status) })}
                   </Text>
                   {/* FF2: a FAMILY caregiver on an ACTIVE grant can log day-to-day care (a Viewer
                       cannot — the server rejects a health write, and 0049 keeps it read-only). */}
                   {g.status === "active" && g.role === "family" ? (
                     <TouchableOpacity
                       testID={`log-walk-${g.id}`}
+                      accessibilityRole="button"
                       onPress={() => setLogWalkPet({ id: g.pet_id, name: g.pet_name })}
                       style={{
                         flexDirection: "row",
@@ -380,7 +430,7 @@ export default function PetSharingScreen() {
                       }}
                     >
                       <PawPrint size={14} color={C.coral} />
-                      <Text style={{ fontSize: 12, fontWeight: "700", color: C.coral }}>
+                      <Text style={{ flexShrink: 1, fontSize: 12, fontWeight: "700", color: C.coral }}>
                         {t("caregiverLog.logWalkCta")}
                       </Text>
                     </TouchableOpacity>
@@ -388,17 +438,30 @@ export default function PetSharingScreen() {
                 </View>
                 {g.status === "pending" ? (
                   <View style={{ flexDirection: "row", gap: 8 }}>
-                    <TouchableOpacity
+                    {/* H-06: 44dp targets side by side (overlapping hitSlops made the 32dp Accept easy to miss), and
+                        one answer at a time — a double tap used to send two responses. */}
+                    <TouchableOpacity accessibilityRole="button" accessibilityLabel={t("common.accept")}
+                      accessibilityState={{ disabled: respond.isPending }}
                       testID={`accept-${g.id}`}
-                      onPress={() => respond.mutate({ grantId: g.id, accept: true })}
-                      style={{ backgroundColor: C.sageDark, borderRadius: 10, padding: 8 }}
+                      disabled={respond.isPending}
+                      onPress={() =>
+                        respond.mutate(
+                          { grantId: g.id, accept: true },
+                          // Reached from onboarding ("I have an invite"): the dog they help with is
+                          // their way in — go home instead of back into the create-a-dog wizard.
+                          { onSuccess: () => fromOnboarding && router.replace("/(tabs)") },
+                        )
+                      }
+                      style={[styles.answerBtn, { backgroundColor: C.sageDark, opacity: respond.isPending ? 0.5 : 1 }]}
                     >
                       <Check size={16} color="#FFF" />
                     </TouchableOpacity>
-                    <TouchableOpacity accessibilityLabel={t("common.close")} accessibilityRole="button" hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
+                    <TouchableOpacity accessibilityLabel={t("common.decline")} accessibilityRole="button"
+                      accessibilityState={{ disabled: respond.isPending }}
                       testID={`decline-${g.id}`}
+                      disabled={respond.isPending}
                       onPress={() => respond.mutate({ grantId: g.id, accept: false })}
-                      style={{ backgroundColor: C.sand, borderRadius: 10, padding: 8 }}
+                      style={[styles.answerBtn, { backgroundColor: C.sand, opacity: respond.isPending ? 0.5 : 1 }]}
                     >
                       <X size={16} color={C.terracotta} />
                     </TouchableOpacity>
@@ -435,6 +498,7 @@ export default function PetSharingScreen() {
 }
 
 const styles = {
+  answerBtn: { minWidth: 44, minHeight: 44, borderRadius: 10, alignItems: "center", justifyContent: "center" },
   roleBtn: {
     flex: 1,
     flexDirection: "row",
@@ -491,3 +555,7 @@ const styles = {
     borderColor: C.peach,
   },
 };
+
+// Route-level crash fallback: a render error here shows "Try again" / "Go home" for this screen
+// instead of the whole-app root boundary (which re-mounts the same crashing screen).
+export { RouteErrorBoundary as ErrorBoundary } from "@/components/ErrorBoundary";

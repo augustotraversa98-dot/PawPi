@@ -50,7 +50,7 @@ test("renders a saved favorite row (by our own place id)", () => {
 test("remove calls useUnsavePlace with the saved row id", () => {
   const { getByTestId } = render(<SavedPlacesScreen />);
   fireEvent.press(getByTestId("place-remove-curated-oveja-negra-san-isidro"));
-  expect(mockUnsave.mutate).toHaveBeenCalledWith(55);
+  expect(mockUnsave.mutate).toHaveBeenCalledWith(55, expect.objectContaining({ onError: expect.any(Function) }));
 });
 
 test("empty state when nothing is saved", () => {
@@ -58,4 +58,22 @@ test("empty state when nothing is saved", () => {
   const { getByTestId, getByText } = render(<SavedPlacesScreen />);
   expect(getByTestId("places-saved-empty")).toBeTruthy();
   expect(getByText("No saved places yet.")).toBeTruthy();
+});
+
+// R4-4-01: loading / failed read never reads as "No saved places yet."
+test("loading shows a spinner, not the empty state", () => {
+  mockSaved = { data: undefined, isLoading: true, refetch: jest.fn() };
+  const { getByTestId, queryByTestId } = render(<SavedPlacesScreen />);
+  expect(getByTestId("places-saved-loading")).toBeTruthy();
+  expect(queryByTestId("places-saved-empty")).toBeNull();
+});
+
+test("a failed read shows a translated error with Retry that refetches", () => {
+  const refetch = jest.fn();
+  mockSaved = { data: undefined, isLoading: false, isError: true, refetch };
+  const { getByTestId, getByText, queryByTestId } = render(<SavedPlacesScreen />);
+  expect(queryByTestId("places-saved-empty")).toBeNull();
+  expect(getByText("Something went wrong. Please try again.")).toBeTruthy();
+  fireEvent.press(getByTestId("places-saved-error-retry"));
+  expect(refetch).toHaveBeenCalled();
 });

@@ -1,4 +1,6 @@
 import React, { useRef, useState } from "react";
+import { withFriendlyError } from "@/utils/withFriendlyError";
+import { alertPermissionDenied } from "@/utils/permissionAlert";
 import {
   View,
   Text,
@@ -22,6 +24,8 @@ import { findSamePet } from "@/utils/findSamePet";
 import useUpload from "@/utils/useUpload";
 import DateField from "@/components/DateField";
 import BreedPicker from "@/components/BreedPicker";
+import SpeciesPicker from "@/components/Pets/SpeciesPicker";
+import { breedListFor, DEFAULT_SPECIES, speciesEmoji } from "@/constants/species";
 import KeyboardSafeSheet from "@/components/KeyboardSafeSheet";
 import { defaultWeightUnit } from "@/utils/weightUnit";
 import { parseWeight } from "@/utils/decimal";
@@ -30,6 +34,7 @@ import { useFormTelemetry } from "@/telemetry/useFormTelemetry";
 
 const makeEmpty = () => ({
   photo: null,
+  species: DEFAULT_SPECIES,
   name: "",
   breed: "",
   gender: "",
@@ -67,6 +72,21 @@ export function AddDogModal({ visible, onClose }) {
     onClose();
   };
 
+  // X / Android Back: a filled form asks before throwing the typed dog away (pattern from AddVetRecordModal, #951);
+  // an untouched form closes at once. While saving, closing is ignored (the save would land on a reset form).
+  const isDirty = JSON.stringify(form) !== JSON.stringify({ ...makeEmpty(), weightUnit: form.weightUnit });
+  const requestClose = () => {
+    if (submitting || uploading) return;
+    if (!isDirty) {
+      close();
+      return;
+    }
+    Alert.alert(t("common.discardTitle"), t("common.discardBody"), [
+      { text: t("common.keepEditing"), style: "cancel" },
+      { text: t("common.discardConfirm"), style: "destructive", onPress: close },
+    ]);
+  };
+
   const keyForName = (name) => {
     const norm = name.trim().toLowerCase();
     if (!attemptRef.current || attemptRef.current.name !== norm) {
@@ -75,7 +95,7 @@ export function AddDogModal({ visible, onClose }) {
     return attemptRef.current.key;
   };
 
-  const pickFromGallery = async () => {
+  const pickFromGallery = withFriendlyError(async () => {
     const result = await ImagePicker.launchImageLibraryAsync({
       mediaTypes: ImagePicker.MediaTypeOptions.Images,
       allowsEditing: true,
@@ -83,15 +103,12 @@ export function AddDogModal({ visible, onClose }) {
       quality: 0.85,
     });
     if (!result.canceled) setField("photo", result.assets[0].uri);
-  };
+  });
 
-  const takePhoto = async () => {
+  const takePhoto = withFriendlyError(async () => {
     const perm = await ImagePicker.requestCameraPermissionsAsync();
     if (!perm.granted) {
-      Alert.alert(
-        t("addDog.cameraPermTitle"),
-        t("addDog.cameraPermBody"),
-      );
+      alertPermissionDenied(t, t("addDog.cameraPermTitle"), t("addDog.cameraPermBody"));
       return;
     }
     const result = await ImagePicker.launchCameraAsync({
@@ -100,7 +117,7 @@ export function AddDogModal({ visible, onClose }) {
       quality: 0.85,
     });
     if (!result.canceled) setField("photo", result.assets[0].uri);
-  };
+  });
 
   const handlePickPhoto = () => {
     if (Platform.OS === "ios") {
@@ -173,6 +190,7 @@ export function AddDogModal({ visible, onClose }) {
 
       const result = await createPet.mutateAsync({
         name: form.name.trim(),
+        species: form.species,
         breed: form.breed.trim() || null,
         gender: form.gender || null,
         weight: parseWeight(form.weight, form.weightUnit).value ?? null,
@@ -205,7 +223,7 @@ export function AddDogModal({ visible, onClose }) {
   return (
     <KeyboardSafeSheet
       visible={visible}
-      onRequestClose={close}
+      onRequestClose={requestClose}
       variant="screen"
       backgroundColor={COLORS.cream}
       contentContainerStyle={{ padding: 20, paddingBottom: 24 }}
@@ -225,7 +243,7 @@ export function AddDogModal({ visible, onClose }) {
               borderBottomColor: COLORS.peach,
             }}
           >
-            <TouchableOpacity accessibilityLabel={t("common.close")} accessibilityRole="button" hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }} onPress={close}>
+            <TouchableOpacity accessibilityLabel={t("common.close")} accessibilityRole="button" hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }} testID="add-dog-close" onPress={requestClose}>
               <X size={22} color={COLORS.warmBrown} />
             </TouchableOpacity>
             <Text
@@ -251,6 +269,9 @@ export function AddDogModal({ visible, onClose }) {
             }}
           >
             <TouchableOpacity
+              testID="add-dog-save"
+              accessibilityRole="button"
+              accessibilityState={{ disabled: !canSave }}
               onPress={handleSave}
               disabled={!canSave}
               style={{
@@ -299,11 +320,12 @@ export function AddDogModal({ visible, onClose }) {
               alignItems: "center",
             }}
           >
-            <Text style={{ fontSize: 60 }}>🐕</Text>
+            <Text style={{ fontSize: 60 }}>{speciesEmoji(form.species)}</Text>
           </View>
         )}
         <TouchableOpacity
           onPress={handlePickPhoto}
+          accessibilityRole="button"
           style={{
             marginTop: 12,
             paddingVertical: 10,
@@ -324,6 +346,17 @@ export function AddDogModal({ visible, onClose }) {
         </TouchableOpacity>
       </View>
 
+      {/* Kind of pet (0178): dog and cat first, the rest one tap away. A breed from the other list is cleared. */}
+      <View style={{ marginBottom: 20 }}>
+        <SpeciesPicker
+          title={t("species.pickerLabel")}
+          value={form.species}
+          onChange={(species) =>
+            setForm((prev) => (prev.species === species ? prev : { ...prev, species, breed: "" }))
+          }
+        />
+      </View>
+
       {/* Name */}
       <Field
         label={t("addDog.fieldName")}
@@ -333,14 +366,25 @@ export function AddDogModal({ visible, onClose }) {
         placeholder={t("addDog.namePlaceholder")}
       />
 
-      {/* Breed — searchable picker (canonical list + Mixed breed + custom) */}
-      <View style={{ marginBottom: 20 }}>
-        <Label>{t("addDog.fieldBreed")}</Label>
-        <BreedPicker
+      {/* Breed — dog / cat: searchable picker (canonical list + Mixed breed + custom); other species: free text */}
+      {breedListFor(form.species) ? (
+        <View style={{ marginBottom: 20 }}>
+          <Label>{t("addDog.fieldBreed")}</Label>
+          <BreedPicker
+            key={form.species}
+            species={form.species}
+            value={form.breed}
+            onChange={(value) => setField("breed", value)}
+          />
+        </View>
+      ) : (
+        <Field
+          label={t("species.kindLabel")}
           value={form.breed}
-          onChange={(value) => setField("breed", value)}
+          onChangeText={(v) => setField("breed", v)}
+          placeholder={t("species.kindPlaceholder")}
         />
-      </View>
+      )}
 
       {/* Gender */}
       <Label>{t("addDog.fieldGender")}</Label>
@@ -354,6 +398,8 @@ export function AddDogModal({ visible, onClose }) {
           return (
             <TouchableOpacity
               key={option}
+              accessibilityRole="radio"
+              accessibilityState={{ selected }}
               onPress={() => setField("gender", option)}
               style={{
                 flex: 1,
@@ -391,6 +437,7 @@ export function AddDogModal({ visible, onClose }) {
       >
         <View style={{ flex: 1 }}>
           <TextInput
+            accessibilityLabel={t("addDog.fieldWeight")}
             style={inputStyle}
             placeholder="0"
             placeholderTextColor={COLORS.mutedBrown}
@@ -405,6 +452,8 @@ export function AddDogModal({ visible, onClose }) {
             return (
               <TouchableOpacity
                 key={unit}
+                accessibilityRole="radio"
+                accessibilityState={{ selected }}
                 onPress={() => setField("weightUnit", unit)}
                 style={{
                   paddingVertical: 14,
@@ -449,6 +498,7 @@ export function AddDogModal({ visible, onClose }) {
       {/* Notes */}
       <Label>{t("addDog.fieldNotes")}</Label>
       <TextInput
+        accessibilityLabel={t("addDog.fieldNotes")}
         style={[inputStyle, { minHeight: 110, textAlignVertical: "top" }]}
         placeholder={t("addDog.notesPlaceholder")}
         placeholderTextColor={COLORS.mutedBrown}

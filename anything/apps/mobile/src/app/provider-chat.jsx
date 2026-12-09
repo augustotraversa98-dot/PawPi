@@ -1,18 +1,20 @@
-import { formatLocalTime } from "@/utils/localeDateTime";
+import { formatChatStamp } from "@/utils/chatStamp";
+import { withFriendlyError } from "@/utils/withFriendlyError";
 import React, { useEffect, useRef, useState } from "react";
 import {
   View,
   Text,
   ScrollView,
   TextInput,
-  KeyboardAvoidingView,
-  Platform,
   ActivityIndicator,
 } from "react-native";
+import KeyboardAvoidingAnimatedView from "@/components/KeyboardAvoidingAnimatedView";
+import useKeyboardMetrics from "@/hooks/useKeyboardMetrics";
 import { Image } from "expo-image";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { ArrowLeft, Send, ImageIcon } from "lucide-react-native";
 import { useRouter, useLocalSearchParams } from "expo-router";
+import { goBackOr } from "@/utils/navigationBack";
 import * as ImagePicker from "expo-image-picker";
 import { COLORS } from "@/constants/colors";
 import { TYPE, RADIUS, SPACING, MATERIALS, BLUR } from "@/constants/theme";
@@ -25,6 +27,7 @@ import {
 import useUpload from "@/utils/useUpload";
 import { useTranslation } from "react-i18next";
 import { alertError } from "@/utils/appAlert";
+import { useMyProfileId } from "@/hooks/useUserProfile";
 
 // Shared owner↔provider conversation view (Phase 2 ticket 2.5; generalized for business mode
 // v2). Reads one thread's messages (polled), sends text, and attaches an image via the SHARED
@@ -36,14 +39,18 @@ import { alertError } from "@/utils/appAlert";
 //     user_profiles id) + `title` (the customer's name) — their messages are "mine"; the
 //     owner's are the other party.
 // `mineId` prefers meUserId; falls back to ownerUserId so the owner surface is unchanged.
+const one = (v) => (Array.isArray(v) ? v[0] : v);
+
 function formatTime(ts) {
   if (!ts) return "";
-  return formatLocalTime(ts);
+  return formatChatStamp(ts); // older messages carry their day too
 }
 
 export default function ProviderChatScreen() {
   const { t } = useTranslation();
   const insets = useSafeAreaInsets();
+  // No nav-bar inset under the composer while the keyboard covers that area (F-11).
+  const { keyboardVisible } = useKeyboardMetrics();
   const router = useRouter();
   const params = useLocalSearchParams();
   const threadId = Array.isArray(params.threadId) ? params.threadId[0] : params.threadId;
@@ -57,14 +64,28 @@ export default function ProviderChatScreen() {
   // own profile id, and the counterparty (customer) name for the header.
   const meUserId = Array.isArray(params.meUserId) ? params.meUserId[0] : params.meUserId;
   const title = Array.isArray(params.title) ? params.title[0] : params.title;
-  // "Me" is the staff member when meUserId is supplied, else the owner (owner surface).
-  const mineId = meUserId ?? ownerUserId;
+  // Who the header name opens: the business's public page (owner side) or the customer's pet (business side).
+  const providerSlug = one(params.providerSlug);
+  const ownerPetId = one(params.ownerPetId);
+  // Business side = the link carries a meUserId param at all (even an empty one, when the staff
+  // member's profile id had not loaded yet at tap time). Then "me" is the staff member: use the
+  // passed id, else look it up here, so their replies are never drawn as the customer's.
+  // Owner side (no meUserId param): "me" is the owner.
+  const isBusinessSide = meUserId !== undefined;
+  const { data: myProfileId } = useMyProfileId({ enabled: isBusinessSide && !meUserId });
+  const mineId = isBusinessSide
+    ? meUserId || (myProfileId != null ? String(myProfileId) : undefined)
+    : ownerUserId;
 
-  const { data: messages, isLoading } = useThreadMessages(threadId);
+  const { data: messages, isLoading, isError, refetch } = useThreadMessages(threadId);
+  // No thread in the link, or one that cannot be read (someone else's, deleted, offline): an error with a way out,
+  // never "No messages yet, say hello" over a box whose every send fails (R4-2-07).
+  const loadFailed = !threadId || (isError && !messages);
   const { mutate: send, isPending } = useSendMessage(threadId);
   const { mutate: markRead } = useMarkThreadRead();
   const [upload, { loading: uploading }] = useUpload();
-  const [draft, setDraft] = useState("");
+  // A screen can open the chat with a first line already written (a vet's treatment: "Hi! I have a question about…").
+  const [draft, setDraft] = useState(() => one(params.draft) || "");
   const scrollRef = useRef(null);
 
   // Mark read on open and whenever new messages arrive while open.
@@ -93,7 +114,7 @@ export default function ProviderChatScreen() {
     );
   };
 
-  const onAttachImage = async () => {
+  const onAttachImage = withFriendlyError(async () => {
     const result = await ImagePicker.launchImageLibraryAsync({
       mediaTypes: ImagePicker.MediaTypeOptions.Images,
       quality: 0.8,
@@ -107,14 +128,18 @@ export default function ProviderChatScreen() {
         mimeType: asset.mimeType ?? "image/jpeg",
       },
     });
-    if (uploaded?.error || !uploaded?.url) return;
+    // A failed upload used to do nothing at all; say so (the wrapper shows the friendly message).
+    if (uploaded?.error || !uploaded?.url) throw new Error("upload failed");
     send({ attachment_url: uploaded.url }, { onError: onSendFailed });
-  };
+  });
 
   return (
-    <KeyboardAvoidingView
+    // No `behavior` on Android left the composer under the soft keyboard (edge-to-edge: the
+    // window is not resized for it). Same keyboard-aware wrapper as the forum reply box (#945).
+    <KeyboardAvoidingAnimatedView
+      testID="provider-chat-root"
       style={{ flex: 1, backgroundColor: COLORS.cream }}
-      behavior={Platform.OS === "ios" ? "padding" : undefined}
+      behavior="padding"
     >
       <GlassSurface
         intensity={BLUR.thick}
@@ -128,27 +153,75 @@ export default function ProviderChatScreen() {
         }}
       >
         <PressableScale
-          onPress={() => router.back()}
+          testID="provider-chat-back"
+          // Opened from a link or a notification with nothing behind it: the inbox it belongs to.
+          onPress={() => goBackOr(router, isBusinessSide ? "/business/messages" : "/messages")}
           accessibilityLabel={t("common.back")}
           accessibilityRole="button"
           style={{ marginRight: SPACING.md }}
         >
           <ArrowLeft size={22} color={COLORS.warmBrown} />
         </PressableScale>
-        <Text style={[TYPE.headline, { color: COLORS.warmBrown }]}>
-          {title || providerName || t("servicesUi.shared.provider")}
-        </Text>
+        {(() => {
+          const name = title || providerName || t("servicesUi.shared.provider");
+          const target = isBusinessSide
+            ? ownerPetId
+              ? { pathname: "/pet-profile", params: { petId: String(ownerPetId) } }
+              : null
+            : providerSlug
+              ? { pathname: "/service/provider", params: { slug: String(providerSlug) } }
+              : null;
+          const label = <Text style={[TYPE.headline, { flexShrink: 1, color: COLORS.warmBrown }]}>{name}</Text>;
+          // Tapping who you are talking to opens their profile (nothing to open: plain text, never a dead tap).
+          return target ? (
+            <PressableScale
+              testID="provider-chat-open-profile"
+              onPress={() => router.push(target)}
+              accessibilityRole="link"
+              accessibilityLabel={t("messagesScreen.openProfile", { name })}
+              style={{ flexShrink: 1 }}
+            >
+              {label}
+            </PressableScale>
+          ) : (
+            label
+          );
+        })()}
       </GlassSurface>
 
       {isLoading ? (
         <View style={{ flex: 1, justifyContent: "center", alignItems: "center" }}>
           <ActivityIndicator color={COLORS.coral} />
         </View>
+      ) : loadFailed ? (
+        <View
+          testID="provider-chat-load-error"
+          style={{ flex: 1, justifyContent: "center", alignItems: "center", padding: SPACING.xl }}
+        >
+          <Text style={[TYPE.callout, { color: COLORS.mutedBrown, textAlign: "center" }]}>
+            {t("common.somethingWrong")}
+          </Text>
+          {threadId ? (
+            <PressableScale
+              testID="provider-chat-retry"
+              onPress={() => refetch()}
+              accessibilityRole="button"
+              hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
+              style={{ marginTop: SPACING.md, paddingVertical: SPACING.sm, paddingHorizontal: SPACING.lg }}
+            >
+              <Text style={[TYPE.subhead, { fontWeight: "700", color: COLORS.coral }]}>{t("common.retry")}</Text>
+            </PressableScale>
+          ) : null}
+        </View>
       ) : (
         <ScrollView
           ref={scrollRef}
           contentContainerStyle={{ padding: 16, paddingBottom: 16 }}
           showsVerticalScrollIndicator={false}
+          keyboardShouldPersistTaps="handled"
+          keyboardDismissMode="on-drag"
+          // The list shrinks when the keyboard lifts the composer: keep the newest message in view.
+          onLayout={() => scrollRef.current?.scrollToEnd({ animated: false })}
         >
           {ordered.length === 0 ? (
             <View style={{ alignItems: "center", paddingVertical: 60 }}>
@@ -227,13 +300,14 @@ export default function ProviderChatScreen() {
           gap: SPACING.sm,
           paddingHorizontal: SPACING.md,
           paddingTop: SPACING.sm,
-          paddingBottom: insets.bottom + SPACING.sm,
+          paddingBottom: (keyboardVisible ? 0 : insets.bottom) + SPACING.sm,
         }}
       >
         <PressableScale
           onPress={onAttachImage}
           disabled={uploading}
           accessibilityRole="button"
+          accessibilityLabel={t("common.attachPhoto")}
           style={{
             width: 40,
             height: 40,
@@ -251,6 +325,7 @@ export default function ProviderChatScreen() {
           )}
         </PressableScale>
         <TextInput
+          accessibilityLabel={t("servicesUi.providerChat.typeAMessage")}
           value={draft}
           onChangeText={setDraft}
           placeholder={t("servicesUi.providerChat.typeAMessage")}
@@ -273,6 +348,7 @@ export default function ProviderChatScreen() {
           onPress={onSendText}
           disabled={isPending || !draft.trim()}
           accessibilityRole="button"
+          accessibilityLabel={t("common.send")}
           style={{
             width: 40,
             height: 40,
@@ -290,6 +366,10 @@ export default function ProviderChatScreen() {
           )}
         </PressableScale>
       </GlassSurface>
-    </KeyboardAvoidingView>
+    </KeyboardAvoidingAnimatedView>
   );
 }
+
+// Route-level crash fallback: a render error here shows "Try again" / "Go home" for this screen
+// instead of the whole-app root boundary (which re-mounts the same crashing screen).
+export { RouteErrorBoundary as ErrorBoundary } from "@/components/ErrorBoundary";

@@ -1,4 +1,4 @@
-**Last updated:** November 27, 2026
+**Last updated:** December 1, 2026
 
 This Privacy Policy explains how Tanquetats 2022 ("PawPi," "we," "us") collects, uses, and
 shares information when you use the PawPi mobile app and related services (the "Service"). PawPi is
@@ -133,6 +133,8 @@ account**.
   into broad time ranges, and whether a request to our servers worked or failed;
 - the type of technical error when something goes wrong (for example, "network error") and the
   screen it happened on, never the error message or what you were doing;
+- how many reminder notifications are waiting or showing on your phone, how many of them repeat the
+  same text, and whether the app could read that list, as numbers only and never the text itself;
 - the app version, the major version of your operating system, your platform (iOS or Android), and
   your language setting (for example, "es-AR").
 
@@ -368,7 +370,10 @@ vendors we engage under contract to use your data for their own purposes.
 We keep your information for as long as your account is active or as needed to provide the Service.
 You can delete individual content within the app at any time (posts, comments, logs, pets). When you
 delete your **account**, we remove the account and the data you own (your profile, pets, and the
-records associated with them, including your orders and payment records in our database). Deleting
+records associated with them, including your orders and payment records in our database). The photos,
+videos and documents you uploaded for that data are erased from our file storage too, except files that
+information we keep still uses (see below); copies a device already showed can stay in that device's cache.
+Deleting
 your account does not remove records that belong to someone else or to a separate business: for
 example, a provider's own record of a past appointment stays with that provider (no longer linked to
 your account), and a business you created is a separate listing that deleting your personal account
@@ -426,7 +431,8 @@ Area; where the GDPR requires it, we use appropriate safeguards for those transf
 ## 11. Deleting your account
 
 You can permanently delete your account from **Settings → Delete account**. This irreversibly removes
-your account and the data you own (your profile, pets, and the records associated with them), subject
+your account and the data you own (your profile, pets, the records associated with them, and the files
+you uploaded for them), subject
 to the limited legal retention described in Section 9. This is separate from logging out or resetting
 local app data.
 

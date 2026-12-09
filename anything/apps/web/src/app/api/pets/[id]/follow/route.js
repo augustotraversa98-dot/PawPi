@@ -121,7 +121,9 @@ async function POST(request, { params }) {
         recipient: followedPet[0].owner_user_id,
         actor: follower.userId,
         type: "follow",
-        subjectRef: String(followedPetId),
+        // The FOLLOWER's dog: tapping "Luna started following your pet" opens Luna's profile. It used to
+        // carry the followed (recipient's own) pet, so the tap opened the recipient's own dog.
+        subjectRef: String(followerPetId),
         body: "started following your pet",
       });
     }

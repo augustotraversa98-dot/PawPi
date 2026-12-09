@@ -8,12 +8,12 @@ import MapLocationPicker from "./MapLocationPicker";
 import { isValidCoord } from "@/utils/walkBuddies";
 
 const C = {
-  card: "#FFFBF7",
-  bg: "#FFF7F0",
+  card: COLORS.card, // brand tokens (were off-palette near-duplicates)
+  bg: COLORS.cream,
   coral: COLORS.coral,
-  peach: "#FFE5D9",
+  peach: COLORS.peach,
   warmBrown: COLORS.warmBrown,
-  mutedBrown: "#8B7355",
+  mutedBrown: COLORS.mutedBrown,
 };
 
 /**
@@ -92,6 +92,8 @@ export default function LocationField({
       <TouchableOpacity
         testID={`${testID}-open`}
         onPress={openSheet}
+        accessibilityRole="button"
+        accessibilityLabel={label ? `${label}: ${summary}` : summary}
         style={{
           flexDirection: "row",
           alignItems: "center",
@@ -142,11 +144,16 @@ export default function LocationField({
               <X size={22} color={C.warmBrown} />
             </TouchableOpacity>
             <Text
-              style={{ fontSize: 16, fontWeight: "800", color: C.warmBrown }}
+              style={{ flexShrink: 1, fontSize: 16, fontWeight: "800", color: C.warmBrown }}
             >
               {label || t("map.setOnMap")}
             </Text>
-            <TouchableOpacity testID={`${testID}-done`} onPress={save}>
+            <TouchableOpacity
+              testID={`${testID}-done`}
+              onPress={save}
+              accessibilityRole="button"
+              hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
+            >
               <Text
                 style={{ fontSize: 15, fontWeight: "800", color: C.coral }}
               >

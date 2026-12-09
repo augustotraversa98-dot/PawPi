@@ -91,3 +91,20 @@ describe("TimeField", () => {
     expect(onChange).toHaveBeenCalledWith("08:05");
   });
 });
+
+describe("TimeField — iOS Done button", () => {
+  it("closes the open wheel (iOS has no confirm step of its own)", () => {
+    const { Platform } = require("react-native");
+    const prev = Platform.OS;
+    Platform.OS = "ios";
+    try {
+      const r = render({ value: "08:30", onChange: jest.fn(), testID: "t" });
+      press(r, "t");
+      expect(findPickers(r)).toHaveLength(1);
+      press(r, "t-done");
+      expect(findPickers(r)).toHaveLength(0);
+    } finally {
+      Platform.OS = prev;
+    }
+  });
+});

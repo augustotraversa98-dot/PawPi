@@ -2,7 +2,7 @@
 // sign-in inside an embedded browser), so without this the only way back to them is the Welcome screen. Signing in here
 // only stores the session: the sign-in window then closes and routes exactly as it does after email and password.
 import React, { useEffect, useState } from "react";
-import { Keyboard, Platform, View } from "react-native";
+import { Keyboard, Platform, View, useWindowDimensions } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { COLORS, SPACING } from "@/constants/theme";
 import { SocialSignInButtons } from "@/components/auth/SocialSignInButtons";
@@ -24,11 +24,16 @@ function useKeyboardOpen() {
   return open;
 }
 
+// Below this window height (e.g. a 360×640dp Android phone) the full panel took ~30% of the sign-up page.
+export const COMPACT_PANEL_MAX_HEIGHT = 720;
+
 export function AuthSocialPanel() {
   const { showGoogle, showApple } = useSocialProviders();
   const setAuth = useAuthStore((s) => s.setAuth);
   const insets = useSafeAreaInsets();
   const keyboardOpen = useKeyboardOpen();
+  const { height } = useWindowDimensions();
+  const compact = height < COMPACT_PANEL_MAX_HEIGHT;
 
   if (!showGoogle && !showApple) return null;
 
@@ -40,11 +45,11 @@ export function AuthSocialPanel() {
         display: keyboardOpen ? "none" : "flex",
         backgroundColor: COLORS.cream,
         paddingHorizontal: SPACING.xxl,
-        paddingTop: SPACING.xs,
+        paddingTop: compact ? SPACING.sm : SPACING.xs,
         paddingBottom: insets.bottom + SPACING.sm,
       }}
     >
-      <SocialSignInButtons showGoogle={showGoogle} showApple={showApple} onAuthenticated={setAuth} />
+      <SocialSignInButtons showGoogle={showGoogle} showApple={showApple} onAuthenticated={setAuth} compact={compact} />
     </View>
   );
 }

@@ -70,7 +70,15 @@ export function useRespondGrant() {
       }
       return res.json();
     },
-    onSuccess: () => qc.invalidateQueries({ queryKey: ["shared-with-me"] }),
+    onSuccess: (_data, { accept }) => {
+      qc.invalidateQueries({ queryKey: ["shared-with-me"] });
+      // An accepted dog is now one of this person's pets: refresh them, or the app (and the onboarding
+      // "already has a dog" check) keeps treating them as dog-less.
+      if (accept) {
+        qc.invalidateQueries({ queryKey: ["pets"] });
+        qc.invalidateQueries({ queryKey: ["household"] });
+      }
+    },
     onError: (e) => alertError(e, "appAlerts.couldNotRespond"),
   });
 }

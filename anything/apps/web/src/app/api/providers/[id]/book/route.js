@@ -504,7 +504,7 @@ async function POST(request, { params }) {
         ${resolvedBookingStatus},
         ${"scheduled"}
       )
-      RETURNING *
+      RETURNING *, (SELECT species FROM pets WHERE pets.id = pet_id) AS pet_species
     `;
 
     // PAY-WITH-CREDIT FLAG (ticket B4). Stamp the additive marker via a SAVEPOINT'd UPDATE so an
@@ -640,7 +640,7 @@ async function POST(request, { params }) {
       }),
     });
 
-    recordBusinessEvent("booking_created");
+    recordBusinessEvent("booking_created", "ok", "none", created[0]?.pet_species);
     return Response.json({ appointment: created[0] }, { status: 201 });
   } catch (error) {
     console.error("[POST /api/providers/[id]/book] Error:", error.message);

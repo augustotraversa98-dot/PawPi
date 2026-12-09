@@ -2,7 +2,7 @@ import React from "react";
 import { View, Text, TouchableOpacity, ActivityIndicator } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import useBottomClearance from "@/hooks/useBottomClearance";
-import { useRouter } from "expo-router";
+import { useGuardedRouter } from "@/hooks/useGuardedRouter";
 import { ArrowLeft, ShieldCheck, Heart, ChevronRight, Store } from "lucide-react-native";
 import { useTranslation } from "react-i18next";
 import { COLORS } from "@/constants/colors";
@@ -37,6 +37,7 @@ function SectionCard({ title, Icon, count, countTestID, onPress, children }) {
       }}
     >
       <TouchableOpacity
+        accessibilityRole="button"
         onPress={onPress}
         activeOpacity={onPress ? 0.85 : 1}
         disabled={!onPress}
@@ -84,6 +85,7 @@ function SectionCard({ title, Icon, count, countTestID, onPress, children }) {
 function Row({ primary, secondary, badge, onPress }) {
   return (
     <TouchableOpacity
+      accessibilityRole="button"
       onPress={onPress}
       activeOpacity={onPress ? 0.6 : 1}
       disabled={!onPress}
@@ -108,6 +110,7 @@ function Row({ primary, secondary, badge, onPress }) {
       {badge ? (
         <Text
           style={{
+            flexShrink: 1,
             fontSize: 12,
             fontWeight: "700",
             color: COLORS.terracotta,
@@ -134,7 +137,7 @@ function Empty({ text }) {
 export default function MyHubScreen() {
   const insets = useSafeAreaInsets();
   const bottomClearance = useBottomClearance();
-  const router = useRouter();
+  const router = useGuardedRouter();
 
   const { t } = useTranslation();
   const access = useWhoHasAccess();
@@ -146,14 +149,23 @@ export default function MyHubScreen() {
 
   // Not known until read: no count and no "no one has access" before then.
   const entries = access.data ? orderForDog(access.data.entries, currentPet?.id) : null;
-  const favList = favorites.data ?? [];
-  const followedList = followed.data ?? [];
+  // Same for saved dogs / followed businesses (round-1 A-07): null until read, so a failed or slow
+  // read never shows "no saved listings".
+  const favList = favorites.data ?? null;
+  const followedList = followed.data ?? null;
+  const listPending = (query) =>
+    query.isError ? (
+      <Empty text={t("leftoverUi.hub.listLoadError")} />
+    ) : (
+      <ActivityIndicator color={COLORS.coral} />
+    );
 
   const loading = access.isLoading && favorites.isLoading;
 
   const refetch = () => {
     access.refetch();
     favorites.refetch();
+    followed.refetch?.();
   };
 
   return (
@@ -224,15 +236,28 @@ export default function MyHubScreen() {
           <SectionCard
             title={t("screensUi.hub.savedDogs")}
             Icon={Heart}
-            count={favList.length}
-            onPress={() => router.push("/service/adoption")}
+            count={favList?.length}
+            // Saved dogs live on Adoption's Favoritos tab, not Explorar (QA night N-43).
+            onPress={() => router.push({ pathname: "/service/adoption", params: { tab: "favorites" } })}
           >
-            {favList.length === 0 ? (
+            {!favList ? (
+              listPending(favorites)
+            ) : favList.length === 0 ? (
               <Empty text={t("leftoverUi.hub.noSavedListings")} />
             ) : (
               favList.slice(0, 4).map((f) => (
                 <Row
                   key={f.id}
+                  // A saved dog opens its own listing (Adoption's deep link fetches the full detail).
+                  onPress={
+                    f.listing_id && f.provider_id
+                      ? () =>
+                          router.push({
+                            pathname: "/service/adoption",
+                            params: { tab: "favorites", listingId: String(f.listing_id), providerId: String(f.provider_id) },
+                          })
+                      : undefined
+                  }
                   primary={f.listing_name || t("leftoverUi.hub.dog")}
                   secondary={`${breedLabel(t, f.listing_breed) || ""}${
                     f.provider_name ? ` · ${f.provider_name}` : ""
@@ -253,10 +278,12 @@ export default function MyHubScreen() {
           <SectionCard
             title={t("storefront.follow.listTitle")}
             Icon={Store}
-            count={followedList.length}
+            count={followedList?.length}
             onPress={() => router.push("/service/following")}
           >
-            {followedList.length === 0 ? (
+            {!followedList ? (
+              listPending(followed)
+            ) : followedList.length === 0 ? (
               <Empty text={t("storefront.follow.listEmpty")} />
             ) : (
               followedList.slice(0, 4).map((p) => (

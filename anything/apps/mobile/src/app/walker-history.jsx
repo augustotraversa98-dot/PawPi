@@ -1,5 +1,7 @@
 import React, { useState } from "react";
-import { View, Text, TouchableOpacity, Image, ActivityIndicator, ScrollView } from "react-native";
+import { View, Text, TouchableOpacity, ActivityIndicator, ScrollView } from "react-native";
+// Network photos: cached, downsampled, retried (see RemoteImage).
+import Image from "@/components/ui/RemoteImage";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useRouter } from "expo-router";
 import { useTranslation } from "react-i18next";
@@ -10,6 +12,8 @@ import MapLocationView from "@/components/Map/MapLocationView";
 import { useMyProviders, useWalkerWalkHistory } from "@/hooks/useProviders";
 import { isValidCoord } from "@/utils/walkBuddies";
 import { formatKmFromMetres } from "@/utils/distance";
+import { formatLocalDate } from "@/utils/localeDateTime";
+import { ErrorState } from "@/components/ui";
 
 // WALKER walk history (ticket B5) — a walker's finished walks, newest-first: dog + date + duration
 // + distance, expandable to the real route drawn on the map (MapLocationView), the pickup marker
@@ -20,7 +24,12 @@ export default function WalkerHistoryScreen() {
   const router = useRouter();
   const { t } = useTranslation();
 
-  const { data: providers, isLoading: loadingProviders } = useMyProviders();
+  const {
+    data: providers,
+    isLoading: loadingProviders,
+    isError: providersError,
+    refetch: refetchProviders,
+  } = useMyProviders();
   const provider = (providers ?? [])[0] ?? null;
   const {
     data: sessions,
@@ -60,13 +69,16 @@ export default function WalkerHistoryScreen() {
       </View>
 
       <RefreshableScrollView
-        refetch={refetch}
+        refetch={[refetchProviders, provider && refetch]}
         contentContainerStyle={{ padding: 16, paddingBottom: 80 }}
       >
         {loadingProviders || isLoading ? (
           <View style={{ paddingVertical: 48, alignItems: "center" }}>
             <ActivityIndicator color={COLORS.coral} />
           </View>
+        ) : providersError && !providers ? (
+          // A failed workspace read is not "no walker workspace" (R4-4-09).
+          <ErrorState testID="walker-history-error" onRetry={() => refetchProviders()} />
         ) : !provider ? (
           <EmptyState
             title={t("walkHistory.noWorkspaceTitle", "No walker workspace")}
@@ -151,7 +163,7 @@ function HistoryCard({ session, expanded, onToggle, t }) {
             {session.pet_name || t("walkHistory.dog", "Dog")}
           </Text>
           <Text style={{ fontSize: 13, color: COLORS.mutedBrown, marginTop: 2 }}>
-            {date ? new Date(date).toLocaleDateString() : ""}
+            {date ? formatLocalDate(date, { day: "numeric", month: "numeric", year: "numeric" }) : ""}
             {mins != null ? ` · ${mins} min` : ""}
             {distance != null ? ` · ${distance}` : ""}
           </Text>
@@ -190,7 +202,7 @@ function HistoryCard({ session, expanded, onToggle, t }) {
               }}
             >
               <MapPin size={18} color={COLORS.mutedBrown} />
-              <Text style={{ fontSize: 13, color: COLORS.mutedBrown }}>
+              <Text style={{ flexShrink: 1, fontSize: 13, color: COLORS.mutedBrown }}>
                 {t("walkHistory.noRoute", "No route recorded")}
               </Text>
             </View>
@@ -241,3 +253,7 @@ function EmptyState({ title, body }) {
     </View>
   );
 }
+
+// Route-level crash fallback: a render error here shows "Try again" / "Go home" for this screen
+// instead of the whole-app root boundary (which re-mounts the same crashing screen).
+export { RouteErrorBoundary as ErrorBoundary } from "@/components/ErrorBoundary";

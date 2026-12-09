@@ -7,25 +7,28 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
 
 export const VOICE_CONSENT_PREFIX = "pawpi.voiceConsent.";
-export const voiceConsentKey = (userId) => `${VOICE_CONSENT_PREFIX}${userId}`;
+// Phone dictation and recorded voice are asked separately: a recording goes to a speech-to-text provider, which the
+// dictation consent never named. "dictation" keeps the original key, so nobody is asked again for what they allowed.
+export const voiceConsentKey = (userId, mode = "dictation") =>
+  `${VOICE_CONSENT_PREFIX}${userId}${mode === "recorded" ? ".recorded" : ""}`;
 
 const hasUser = (userId) => userId !== undefined && userId !== null && userId !== "";
 
 /** Never throws. @returns {Promise<boolean>} true only after this person allowed it on this phone */
-export async function hasVoiceConsent(userId) {
+export async function hasVoiceConsent(userId, mode = "dictation") {
   if (!hasUser(userId)) return false;
   try {
-    return (await AsyncStorage.getItem(voiceConsentKey(userId))) === "granted";
+    return (await AsyncStorage.getItem(voiceConsentKey(userId, mode))) === "granted";
   } catch {
     return false;
   }
 }
 
 /** Never throws. @returns {Promise<boolean>} whether it was saved */
-export async function grantVoiceConsent(userId) {
+export async function grantVoiceConsent(userId, mode = "dictation") {
   if (!hasUser(userId)) return false;
   try {
-    await AsyncStorage.setItem(voiceConsentKey(userId), "granted");
+    await AsyncStorage.setItem(voiceConsentKey(userId, mode), "granted");
     return true;
   } catch {
     return false;

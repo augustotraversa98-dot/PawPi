@@ -3,7 +3,7 @@ import { COLORS } from "@/constants/theme";
 import React, { useContext, useEffect, useRef, useState } from "react";
 import { View, Text, ScrollView, TouchableOpacity, Modal, Alert } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { useRouter } from "expo-router";
+import { useGuardedRouter } from "@/hooks/useGuardedRouter";
 import { NavigationContext } from "@react-navigation/native";
 import { useTranslation } from "react-i18next";
 import { ChevronRight, LogOut, Menu, X } from "lucide-react-native";
@@ -35,13 +35,13 @@ const C = {
 // from the chosen screen opens the sheet again (utils/menuReturn.js).
 export function OwnerMenu() {
   const insets = useSafeAreaInsets();
-  const router = useRouter();
+  const router = useGuardedRouter();
   const { t } = useTranslation();
   const { setAuth } = useAuth();
   const [menuVisible, setMenuVisible] = useState(false);
   // Business mode: an account that is ALSO active staff of ≥1 provider keeps the pet app but gets a
   // clear way to switch into Business home. Empty for a pure pet owner → the item never renders.
-  const { data: myProviders = [] } = useMyProviders();
+  const { data: myProviders = [], isSuccess: providersLoaded } = useMyProviders();
   const isBusiness = (myProviders?.length ?? 0) > 0;
 
   const navigation = useContext(NavigationContext); // undefined outside a navigator
@@ -86,6 +86,9 @@ export function OwnerMenu() {
     <TouchableOpacity
       onPress={onPress}
       activeOpacity={0.9}
+      // Read as one button with its title (the decorative emoji is not announced).
+      accessibilityRole="button"
+      accessibilityLabel={title}
       style={{
         flexDirection: "row",
         alignItems: "center",
@@ -128,6 +131,9 @@ export function OwnerMenu() {
     <>
       <TouchableOpacity
         accessibilityLabel={t("ownerMenu.openMenu")}
+        accessibilityRole="button"
+        // 40pt circle + 2pt each side = a 44pt touch target.
+        hitSlop={{ top: 2, bottom: 2, left: 2, right: 2 }}
         onPress={() => setMenuVisible(true)}
         style={{
           width: 40,
@@ -151,6 +157,7 @@ export function OwnerMenu() {
           <TouchableOpacity
             style={{ flex: 1 }}
             activeOpacity={1}
+            accessible={false}
             onPress={() => setMenuVisible(false)}
           />
           <View
@@ -177,6 +184,10 @@ export function OwnerMenu() {
               </Text>
               <TouchableOpacity
                 accessibilityLabel={t("ownerMenu.closeMenu")}
+                accessibilityRole="button"
+                testID="owner-menu-close"
+                // 22pt icon: pad the target to 44pt.
+                hitSlop={{ top: 11, bottom: 11, left: 11, right: 11 }}
                 onPress={() => setMenuVisible(false)}
               >
                 <X size={22} color={C.mutedBrown} />
@@ -227,7 +238,7 @@ export function OwnerMenu() {
               </Text>
               <MenuItem
                 title={t("ownerMenu.community")}
-                emoji="🐕"
+                emoji="👥"
                 color={C.sageDark}
                 onPress={() => goMenu("/(tabs)/more/community")}
               />
@@ -293,6 +304,17 @@ export function OwnerMenu() {
                 color={C.mutedBrown}
                 onPress={() => goMenu("/(tabs)/more/settings")}
               />
+
+              {/* An owner who also runs a pet business could only register it from the signed-OUT
+                  Welcome screen (sign out first). Offer it here once we know they have none. */}
+              {providersLoaded && !isBusiness ? (
+                <MenuItem
+                  title={t("ownerMenu.registerBusiness")}
+                  emoji="🏪"
+                  color={C.coral}
+                  onPress={() => goMenu("/vet-business-access")}
+                />
+              ) : null}
 
               <TouchableOpacity
                 onPress={confirmLogout}

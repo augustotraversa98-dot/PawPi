@@ -123,3 +123,22 @@ index 4ce5107..193ba51 100644
    });
  
    return thirdPartyComponents;
+diff --git a/node_modules/react-native/React/Fabric/Mounting/ComponentViews/Switch/RCTSwitchComponentView.mm b/node_modules/react-native/React/Fabric/Mounting/ComponentViews/Switch/RCTSwitchComponentView.mm
+index ba836bf..287bd9b 100644
+--- a/node_modules/react-native/React/Fabric/Mounting/ComponentViews/Switch/RCTSwitchComponentView.mm
++++ b/node_modules/react-native/React/Fabric/Mounting/ComponentViews/Switch/RCTSwitchComponentView.mm
+@@ -97,6 +97,14 @@ using namespace facebook::react;
+     return;
+   }
+ 
++  // PawPi patch: a UISwitch can still send UIControlEventValueChanged after its React view was unmounted (the
++  // screen closed while the thumb was animating / the touch was ending). prepareForRecycle has already reset
++  // _eventEmitter, so the upstream unconditional dereference below is a null-pointer SIGSEGV (seen leaving the
++  // Emergency Card on iOS, 2026-12-06). Nothing is listening any more, so drop the event.
++  if (!_eventEmitter) {
++    return;
++  }
++
+   static_cast<const SwitchEventEmitter &>(*_eventEmitter)
+       .onChange(SwitchEventEmitter::OnChange{.value = static_cast<bool>(sender.on)});
+ }

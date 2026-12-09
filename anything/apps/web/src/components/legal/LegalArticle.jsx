@@ -21,6 +21,22 @@ function slugify(children) {
     .replace(/(^-|-$)/g, "");
 }
 
+// A heading may end with an explicit anchor, `## Title {#some-id}`, so a link to it stays the same
+// in every language (e.g. /support#delete-account). Returns [children without the marker, id].
+const EXPLICIT_ID = /\s*\{#([a-z0-9-]+)\}\s*$/;
+export function headingAnchor(children) {
+  const parts = Array.isArray(children) ? [...children] : [children];
+  const last = parts[parts.length - 1];
+  if (typeof last === "string") {
+    const m = last.match(EXPLICIT_ID);
+    if (m) {
+      parts[parts.length - 1] = last.slice(0, m.index);
+      return [parts, m[1]];
+    }
+  }
+  return [children, slugify(children)];
+}
+
 const link = {
   color: BRAND.brown,
   textDecoration: "underline",
@@ -37,14 +53,17 @@ const components = {
       {children}
     </h1>
   ),
-  h2: ({ children }) => (
-    <h2
-      id={slugify(children)}
-      style={{ fontSize: 22, fontWeight: 800, color: BRAND.brown, letterSpacing: "-0.01em", margin: "32px 0 10px", scrollMarginTop: 80 }}
-    >
-      {children}
-    </h2>
-  ),
+  h2: ({ children }) => {
+    const [text, id] = headingAnchor(children);
+    return (
+      <h2
+        id={id}
+        style={{ fontSize: 22, fontWeight: 800, color: BRAND.brown, letterSpacing: "-0.01em", margin: "32px 0 10px", scrollMarginTop: 80 }}
+      >
+        {text}
+      </h2>
+    );
+  },
   h3: ({ children }) => (
     <h3 style={{ fontSize: 17, fontWeight: 800, color: BRAND.brown, margin: "22px 0 8px" }}>
       {children}

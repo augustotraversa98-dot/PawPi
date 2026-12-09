@@ -1,4 +1,8 @@
-// Daily video-moment eligibility — server-authoritative, deterministic, no DB.
+// Daily "lucky user" draw — server-authoritative, deterministic, no DB.
+//
+// Since the daily carousel (migration 0181) EVERY user may post one video a day; this draw now
+// picks the day's lucky users, who may post up to 4 items (utils/dailyAllowance.js → isLuckyDay).
+// The function keeps its historical name so older callers and tests stay valid.
 //
 // Each day a random slice of users is "eligible" to post a video that day; everyone
 // else can't (the daily "lucky user" moment). Eligibility is per (user, day): stable
@@ -25,7 +29,11 @@ const DEFAULT_ROLLOUT_PCT = 10;
  * DEFAULT_ROLLOUT_PCT when VIDEO_ROLLOUT_PCT is unset, non-numeric, or out of range.
  */
 export function getRolloutPct() {
-  const n = Number.parseInt(process.env.VIDEO_ROLLOUT_PCT ?? "", 10);
+  // LUCKY_ROLLOUT_PCT is the current name (the draw now picks the day's "lucky" users, who may post
+  // up to 4 items: utils/dailyAllowance.js). VIDEO_ROLLOUT_PCT is still honoured so an existing
+  // deployment keeps its percentage.
+  const raw = process.env.LUCKY_ROLLOUT_PCT ?? process.env.VIDEO_ROLLOUT_PCT ?? "";
+  const n = Number.parseInt(raw, 10);
   if (!Number.isInteger(n) || n < 0 || n > 100) return DEFAULT_ROLLOUT_PCT;
   return n;
 }

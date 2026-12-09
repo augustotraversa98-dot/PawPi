@@ -13,6 +13,12 @@ import {
   layoutDay,
   PX_PER_MIN,
   MIN_BLOCK_PX,
+  HOUR_PX,
+  zonedToIso,
+  parseHhmm,
+  snapMinutes,
+  minutesAtY,
+  entryPieces,
 } from "./calendar";
 
 // Pure grid math for the bookings calendar (ticket 2.24; Phase 3 proportional layout).
@@ -192,5 +198,54 @@ describe("labels", () => {
   it("dayHeader is weekday + date", () => {
     expect(dayHeader(WED)).toBe("Wed 17");
     expect(dayHeader(new Date(2026, 5, 15))).toBe("Mon 15");
+  });
+});
+
+describe("editing helpers (quick-add + drag)", () => {
+  const BA = "America/Argentina/Buenos_Aires";
+
+  it("zonedToIso: provider wall clock → instant, incl. a DST zone and minutes past midnight", () => {
+    expect(zonedToIso("2026-06-16", 7 * 60, BA)).toBe("2026-06-16T10:00:00.000Z");
+    expect(zonedToIso("2026-06-16", 1440, BA)).toBe("2026-06-17T03:00:00.000Z");
+    // New York is −04 in June, −05 in January.
+    expect(zonedToIso("2026-06-16", 9 * 60, "America/New_York")).toBe("2026-06-16T13:00:00.000Z");
+    expect(zonedToIso("2026-01-16", 9 * 60, "America/New_York")).toBe("2026-01-16T14:00:00.000Z");
+    // Round trip with zonedMinutes.
+    expect(zonedMinutes(zonedToIso("2026-03-08", 10 * 60, "America/New_York"), "America/New_York")).toEqual({
+      date: "2026-03-08",
+      minutes: 600,
+    });
+  });
+
+  it("parseHhmm / snapMinutes / minutesAtY", () => {
+    expect(parseHhmm("09:30")).toBe(570);
+    expect(parseHhmm("24:00")).toBeNull();
+    expect(parseHhmm("nope")).toBeNull();
+    expect(snapMinutes(22)).toBe(15);
+    expect(snapMinutes(23)).toBe(30);
+    // 1 h = HOUR_PX px; y inside the second half of the first hour floors to :30.
+    expect(minutesAtY(HOUR_PX * 0.75, 7 * 60)).toBe(7 * 60 + 30);
+    expect(minutesAtY(0, 7 * 60)).toBe(420);
+  });
+
+  it("entryPieces splits a multi-day block per provider day and keeps a same-day entry whole", () => {
+    const one = entryPieces(
+      { id: 1, kind: "appointment", starts_at: "2026-06-16T13:00:00.000Z", ends_at: "2026-06-16T14:00:00.000Z" },
+      BA,
+    );
+    expect(one).toHaveLength(1);
+    expect(one[0]).toMatchObject({ _entry: true, _clippedStart: false, _clippedEnd: false, start_at: "2026-06-16T13:00:00.000Z" });
+
+    const days = entryPieces(
+      { id: 2, kind: "block", starts_at: "2026-06-16T15:00:00.000Z", ends_at: "2026-06-18T15:00:00.000Z" },
+      BA,
+    );
+    expect(days.map((p) => [p.start_at, p.end_at])).toEqual([
+      ["2026-06-16T15:00:00.000Z", "2026-06-17T03:00:00.000Z"],
+      ["2026-06-17T03:00:00.000Z", "2026-06-18T03:00:00.000Z"],
+      ["2026-06-18T03:00:00.000Z", "2026-06-18T15:00:00.000Z"],
+    ]);
+    expect(days[1]).toMatchObject({ _clippedStart: true, _clippedEnd: true });
+    expect(entryPieces({ id: 3, starts_at: "x", ends_at: "y" }, BA)).toEqual([]);
   });
 });

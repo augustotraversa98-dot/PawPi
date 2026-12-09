@@ -46,8 +46,13 @@ function threadCards(userId, whereClause) {
       t.last_message_at,
       pr.name AS provider_name,
       pr.logo_url AS provider_logo_url,
+      -- Tapping the business's name in the chat opens its public page (only a published one has a page).
+      CASE WHEN pr.status = 'published' THEN pr.slug END AS provider_slug,
       NULLIF(BTRIM(ow.full_name), '') AS owner_name,
       ow.avatar_url AS owner_avatar_url,
+      -- The business tapping the customer's name opens their main (oldest) pet's profile: a person's public face.
+      (SELECT p.id FROM pets p WHERE p.owner_user_id = t.owner_user_id ORDER BY p.created_at ASC, p.id ASC LIMIT 1)
+        AS owner_pet_id,
       (
         SELECT m.body FROM messages m
         WHERE m.thread_id = t.id

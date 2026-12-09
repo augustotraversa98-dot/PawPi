@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useRef, useState } from "react";
 import {
   View,
   Text,
@@ -26,11 +26,23 @@ import KeyboardAwareScrollView from "@/components/KeyboardAwareScrollView";
 import { friendlyErrorMessage } from "@/utils/appAlert";
 import { combineDateTimeToISO } from "@/utils/canonicalDateTime";
 import { parseWholeNumber } from "@/utils/decimal";
+import ScreenErrorBoundary from "@/components/ScreenErrorBoundary";
+import useRouteDiscardGuard from "@/hooks/useRouteDiscardGuard";
 
 // Create an event / meetup (ticket 2.74). Title + description + date/time (canonical DateField/
 // TimeField) + location via the 2.68 LocationField (Apple map) + optional capacity. The host is the
 // caller (server-side). Real data only.
+// A render error here shows a friendly "Something went wrong" (Try again / Back), never a crash
+// (night run 2026-12-02, PR 1).
 export default function EventCreateScreen() {
+  return (
+    <ScreenErrorBoundary testID="event-create-screen-error">
+      <EventCreateContent />
+    </ScreenErrorBoundary>
+  );
+}
+
+function EventCreateContent() {
   const insets = useSafeAreaInsets();
   const router = useRouter();
   const { t } = useTranslation();
@@ -43,17 +55,32 @@ export default function EventCreateScreen() {
   const [location, setLocation] = useState(null); // { lat, lng, address }
   const [capacity, setCapacity] = useState("");
 
-  const canSubmit = title.trim() && date && time;
+  // Only a complete, valid date + time can be published (combineDateTimeToISO never throws).
+  const startsAt = combineDateTimeToISO(date, time);
+  const canSubmit = Boolean(title.trim() && startsAt);
+
+  // Android Back / swipe / back arrow on a filled form asks before throwing it away.
+  const dirty = Boolean(title.trim() || description.trim() || date || time || location || capacity.trim());
+  // Back mid-create is ignored (busy): leaving then let the save's router.back() pop the screen underneath too.
+  const { allowLeave } = useRouteDiscardGuard(dirty, t, { busy: create.isPending });
+  // isPending only flips on the next render: two quick taps could both pass the check above.
+  const submittingRef = useRef(false);
 
   const submit = async () => {
-    if (!canSubmit) return;
-    const startsAt = combineDateTimeToISO(date, time);
-    if (!startsAt) return; // never throw on an incomplete / invalid date-time
-    const seats = parseWholeNumber(capacity);
+    if (!canSubmit || create.isPending || submittingRef.current) return;
+    // An event with 0 spots could be published (the field took "0").
+    const seats = parseWholeNumber(capacity, { min: 1 });
     if (seats.invalid) {
-      Alert.alert(t("common.error"), t("common.wholeNumber"));
+      Alert.alert(t("common.error"), t("common.wholeNumberPositive"));
       return;
     }
+    // The date picker stops at today, but today's date with an earlier hour was accepted and the
+    // event dropped off the upcoming list straight away.
+    if (new Date(startsAt).getTime() <= Date.now()) {
+      Alert.alert(t("events.couldNotCreate"), t("events.pastTime"));
+      return;
+    }
+    submittingRef.current = true;
     try {
       await create.mutateAsync({
         title: title.trim(),
@@ -65,9 +92,12 @@ export default function EventCreateScreen() {
         address: location?.address ?? null,
         capacity: seats.value ?? null,
       });
+      allowLeave();
       router.back();
     } catch (e) {
       Alert.alert(t("events.couldNotCreate"), friendlyErrorMessage(e));
+    } finally {
+      submittingRef.current = false;
     }
   };
 
@@ -109,6 +139,7 @@ export default function EventCreateScreen() {
 
       <KeyboardAwareScrollView contentContainerStyle={{ padding: SPACING.lg, paddingBottom: 60 }}>
         <TextInput
+          accessibilityLabel={t("events.titlePlaceholder")}
           testID="event-title"
           value={title}
           onChangeText={setTitle}
@@ -117,6 +148,7 @@ export default function EventCreateScreen() {
           style={inputStyle}
         />
         <TextInput
+          accessibilityLabel={t("events.descPlaceholder")}
           testID="event-description"
           value={description}
           onChangeText={setDescription}
@@ -126,14 +158,12 @@ export default function EventCreateScreen() {
           style={[inputStyle, { minHeight: 80, textAlignVertical: "top" }]}
         />
 
-        <View style={{ flexDirection: "row", gap: SPACING.sm }}>
-          <View style={{ flex: 1 }}>
-            <DateField testID="event-date" value={date} onChange={setDate} minimumDate={new Date()} />
-          </View>
-          <View style={{ flex: 1 }}>
-            <TimeField testID="event-time" value={time} onChange={setTime} />
-          </View>
-        </View>
+        {/* Full width, stacked (DateField/TimeField convention: never half-width). In a half-width
+            column the iOS inline calendar and the time wheels were squeezed below their native
+            minimum width and drawn outside the field. */}
+        <DateField testID="event-date" value={date} onChange={setDate} minimumDate={new Date()} />
+        <View style={{ height: SPACING.sm }} />
+        <TimeField testID="event-time" value={time} onChange={setTime} />
 
         <View style={{ marginTop: SPACING.md, marginBottom: SPACING.md }}>
           <LocationField
@@ -145,6 +175,7 @@ export default function EventCreateScreen() {
         </View>
 
         <TextInput
+          accessibilityLabel={t("events.capacity")}
           testID="event-capacity"
           value={capacity}
           onChangeText={setCapacity}
@@ -156,6 +187,8 @@ export default function EventCreateScreen() {
 
         <PressableScale
           testID="event-submit"
+          accessibilityRole="button"
+          accessibilityState={{ disabled: !canSubmit || create.isPending, busy: create.isPending }}
           onPress={submit}
           disabled={!canSubmit || create.isPending}
           style={{
@@ -175,3 +208,7 @@ export default function EventCreateScreen() {
     </View>
   );
 }
+
+// Route-level crash fallback: a render error here shows "Try again" / "Go home" for this screen
+// instead of the whole-app root boundary (which re-mounts the same crashing screen).
+export { RouteErrorBoundary as ErrorBoundary } from "@/components/ErrorBoundary";

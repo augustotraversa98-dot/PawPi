@@ -12,7 +12,7 @@ import { useRevokeGrant } from "@/hooks/usePetSharing";
 import { refreshSharing } from "@/utils/sharingRefresh";
 
 jest.mock("react-i18next", () => require("@/i18n/testMock").makeReactI18nextMock());
-jest.mock("expo-router", () => ({ useRouter: () => ({ back: jest.fn(), push: jest.fn() }) }));
+jest.mock("expo-router", () => ({ useRouter: () => ({ back: jest.fn(), push: jest.fn() }), useLocalSearchParams: () => ({}) }));
 jest.mock("lucide-react-native", () => new Proxy({}, { get: () => () => null }));
 jest.mock("react-native-safe-area-context", () => ({ useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }) }));
 jest.mock("@/hooks/useBottomClearance", () => ({ __esModule: true, default: () => 0 }));
@@ -24,7 +24,7 @@ const mockQuery = (data) => ({ data, isLoading: false, isError: false, refetch: 
 const mockPet = mockQuery({ id: 7, name: "Luna", is_shared: false });
 const mockBookings = mockQuery({ upcoming: [], past: [] });
 const mockNone = mockQuery([]);
-jest.mock("@/hooks/usePetProfile", () => ({ useCurrentPet: () => mockPet }));
+jest.mock("@/hooks/usePetProfile", () => ({ useCurrentPet: () => mockPet, usePetProfile: () => ({ data: undefined }) }));
 jest.mock("@/hooks/useProviders", () => ({
   useMyBookings: () => mockBookings,
   useAdoptionFavorites: () => mockNone,

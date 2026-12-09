@@ -3,17 +3,20 @@
     "name": "PawPi",
     "slug": "pawpi",
     "scheme": "pawpi",
-    "version": "1.0.5",
+    "version": "1.0.7",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
     "userInterfaceStyle": "automatic",
+    "primaryColor": "#FF6F61",
     "newArchEnabled": true,
     "updates": {
       "enabled": true,
       "url": "https://u.expo.dev/e1ab38b2-5f41-4d15-bc18-64c8b0717a3d",
       "fallbackToCacheTimeout": 0
     },
-    "runtimeVersion": "1.0.0",
+    "runtimeVersion": {
+      "policy": "appVersion"
+    },
     "locales": {
       "en": "./locales/en.json",
       "es": "./locales/es.json"
@@ -32,7 +35,7 @@
         "NSCameraUsageDescription": "PawPi uses the camera so you can take photos of your pet for their profile, daily moments, health checks and vet records.",
         "NSPhotoLibraryUsageDescription": "PawPi accesses your photo library so you can choose photos and documents for your pet's profile, posts, health records and chats.",
         "NSPhotoLibraryAddUsageDescription": "PawPi saves photos you create in the app, such as your pet's shareable daily-moment frame, to your photo library.",
-        "NSMicrophoneUsageDescription": "PawPi uses the microphone for audio in vet telehealth video consultations, and to turn your voice into text when you dictate in Quick add.",
+        "NSMicrophoneUsageDescription": "PawPi uses the microphone for audio in vet telehealth video consultations and, when you tap the mic, to turn what you say into health logs.",
         "NSSpeechRecognitionUsageDescription": "PawPi uses speech recognition to turn what you say into text in Quick add, so you can check it before anything is saved.",
         "NSCalendarsFullAccessUsageDescription": "PawPi adds your pet's appointments, bookings and reminders to your calendar so you don't miss them.",
         "NSCalendarsUsageDescription": "PawPi adds your pet's appointments, bookings and reminders to your calendar so you don't miss them.",

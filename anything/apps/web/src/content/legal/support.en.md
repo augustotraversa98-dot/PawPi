@@ -11,6 +11,45 @@ The fastest way to reach us is by email. We read every message and aim to reply 
 - When you write in, it helps to include your account email, your device and iOS version,
   and a short description (or screenshot) of what you ran into.
 
+## Delete your account {#delete-account}
+
+You can delete your PawPi account at any time, with or without the app. Deleting your account is
+different from logging out, and it cannot be undone.
+
+**In the app:** open the **Profile** tab menu and go to **Settings → Delete account**.
+
+**Without the app:** email **support@pawpi.info** from the email address of your PawPi account and
+ask us to delete it. Writing from that address lets us confirm the account is yours. If you cannot
+write from it (for example, because you used Apple's Hide My Email), tell us and we will help you
+confirm it. We will respond within the time the applicable law requires.
+
+**What is deleted:** your account and sign-in, your profile, the dogs you own and everything
+recorded about them (health logs, reminders and Vet Record entries, including the list of documents
+and photos saved there), your posts, comments and reactions, your notifications and push tokens, and
+your orders and payment records in our database. The photos, videos and documents you uploaded for that
+data are erased from our file storage right after, except files that something kept still uses (below).
+
+**What is kept:**
+
+- For dogs that others shared with you, you can choose to delete the posts you published about them.
+  Health logs and vet-record entries you added are part of that dog's care history: they stay with its
+  owner, no longer linked to you and shown as "Former member". If you delete your account and you had
+  shared a dog, the dog and everything recorded about it is deleted, including what the people you
+  shared it with added. We tell them before it happens.
+- A business's own record of a past appointment stays with that business, no longer linked to your
+  account. A business you created is a separate listing that deleting your personal account does not
+  remove.
+- Limited data where the law requires it or where it is needed to resolve disputes or enforce our
+  Terms. Our payment processor (MercadoPago) keeps its own payment records under its own policy.
+  Backups are rotated on a routine schedule.
+- Documents you uploaded to the Vet Record and that were already read by Anthropic (see the
+  [Privacy Policy](/privacy)) are kept by Anthropic for a limited period under its own retention policy.
+- Uploaded files that something kept still uses stay with it: for example the photo on a post you
+  made about a dog someone shared with you (kept as "Former member"), or a photo you added to a
+  sighting on another person's lost-dog report. Copies that a phone or browser already showed can stay
+  in that device's own cache until it clears them. If you think a file of yours was left behind,
+  write to **support@pawpi.info**.
+
 ## Getting started
 
 - **Create an account** — open PawPi and sign up with your email, or use Sign in with
@@ -34,14 +73,7 @@ choose **Dog Profile**. Health and medical records live under **Health → Vet R
 can add, edit, or remove records there.
 
 **How do I delete my account?**
-Open the **Profile** tab menu and go to **Settings → Delete account**. This permanently
-removes your account and the data you own (your profile, pets, and associated records), subject to limited legal retention.
-Deleting your account is different from logging out.
-For dogs that others shared with you, you can choose to delete the posts you published about them.
-Health logs and vet-record entries you added are part of that dog's care history: they stay with its
-owner, no longer linked to you and shown as "Former member". If you delete your account and you had
-shared a dog, the dog and everything recorded about it is deleted, including what the people you
-shared it with added. We tell them before it happens.
+See [Delete your account](#delete-account) above: in the app, or by email without the app.
 
 **The app is asking for camera, photos, or location — why?**
 PawPi asks for these only to power features you use: the camera and photo library let you

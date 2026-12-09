@@ -1,5 +1,5 @@
 import { COLORS } from "@/constants/theme";
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import {
   View,
   Text,
@@ -7,8 +7,10 @@ import {
   TextInput,
 } from "react-native";
 import KeyboardSafeSheet from "@/components/KeyboardSafeSheet";
+import useFormBaseline from "@/hooks/useFormBaseline";
 import { X } from "lucide-react-native";
 import { useTranslation } from "react-i18next";
+import { formatLocalTime } from "@/utils/localeDateTime";
 
 const C = {
   cream: COLORS.cream,
@@ -27,11 +29,17 @@ export default function MedicalCareIssueModal({
   reminder,
   onClose,
   onSubmit,
+  // "Add a note" on a dose already logged (Health > Today "Done today", or a med row in the bell): the dose was given, so
+  // only the reaction and the note are asked, and a note alone is enough to save.
+  followUp = false,
 }) {
   const { t } = useTranslation();
   const [givenAnswer, setGivenAnswer] = useState("yes");
   const [reactionAnswer, setReactionAnswer] = useState("no");
   const [notes, setNotes] = useState("");
+  // R3-5-06: a double tap on Save posted the issue twice (two medical-care logs). One save at a time.
+  const [saving, setSaving] = useState(false);
+  const inFlight = useRef(false);
 
   useEffect(() => {
     if (visible) {
@@ -40,28 +48,52 @@ export default function MedicalCareIssueModal({
       setNotes("");
     }
   }, [visible]);
+  // Android Back / X on a filled form asks before throwing it away (R2-F-11).
+  const isDirty = useFormBaseline(
+    { givenAnswer, reactionAnswer, notes },
+    { visible },
+  );
 
   if (!reminder) return null;
 
-  const handleSubmit = () => {
-    onSubmit({
-      reactionOrIssue: {
-        given: givenAnswer,
-        reaction: reactionAnswer,
-      },
-      notes,
-    });
+  // "Add a note" on a dose: the notes already saved for it, so the person sees "Todo ok" was kept (1.0.7 TestFlight).
+  const savedNotes = followUp && Array.isArray(reminder.savedNotes)
+    ? reminder.savedNotes.filter((n) => n && (n.text?.trim() || n.reaction === "yes"))
+    : [];
+
+  // A follow-up note needs something to say: a reaction, or text.
+  const canSave = !followUp || reactionAnswer === "yes" || notes.trim().length > 0;
+
+  const handleSubmit = async () => {
+    if (inFlight.current || !canSave) return;
+    inFlight.current = true;
+    setSaving(true);
+    try {
+      await onSubmit({
+        reactionOrIssue: {
+          given: givenAnswer,
+          reaction: reactionAnswer,
+        },
+        notes,
+      });
+    } catch {
+      // The screen that saves (HealthToday) reports a failed save; the form stays open to retry.
+    } finally {
+      inFlight.current = false;
+      setSaving(false);
+    }
   };
 
   return (
     <KeyboardSafeSheet
       visible={visible}
       onRequestClose={onClose}
+      isDirty={isDirty}
       variant="sheet"
       fit
       backgroundColor={C.cream}
       contentContainerStyle={{ padding: 20, paddingBottom: 40 }}
-      header={(
+      header={({ requestClose }) => (
         <>
           <View
             style={{
@@ -82,14 +114,16 @@ export default function MedicalCareIssueModal({
                   marginBottom: 4,
                 }}
               >
-                {t("routinesUi.medicalCareIssue.somethingWasOff")}
+                {followUp
+                  ? t("routinesUi.medicalCareIssue.followUpTitle")
+                  : t("routinesUi.medicalCareIssue.somethingWasOff")}
               </Text>
               <Text style={{ fontSize: 13, color: C.mutedBrown }}>
                 {reminder.title}
               </Text>
             </View>
             <TouchableOpacity accessibilityLabel={t("common.close")} accessibilityRole="button" hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
-              onPress={onClose}
+              onPress={requestClose}
               style={{
                 width: 36,
                 height: 36,
@@ -122,16 +156,52 @@ export default function MedicalCareIssueModal({
         </Text>
       </View>
 
-      <Label>{t("health.reminders.medicalCareIssue.givenLabel")}</Label>
-      <ChoiceGroup
-        options={[
-          { value: "yes", label: t("routinesUi.medicalCareIssue.yes") },
-          { value: "partially", label: t("routinesUi.medicalCareIssue.partially") },
-          { value: "no", label: t("routinesUi.medicalCareIssue.no") },
-        ]}
-        value={givenAnswer}
-        onChange={setGivenAnswer}
-      />
+      {followUp && savedNotes.length > 0 ? (
+        <View testID="medical-care-saved-notes" style={{ marginBottom: 20 }}>
+          <Label>{t("routinesUi.medicalCareIssue.savedNotesTitle")}</Label>
+          {savedNotes.map((note, i) => {
+            const time = note.at ? formatLocalTime(note.at, { hour: "2-digit", minute: "2-digit" }) : "";
+            const text = note.text?.trim() || t("routinesUi.medicalCareIssue.savedNoText");
+            return (
+              <View
+                key={`${note.at ?? ""}-${i}`}
+                style={{
+                  backgroundColor: C.card,
+                  borderRadius: 12,
+                  padding: 12,
+                  marginBottom: 8,
+                  borderWidth: 1,
+                  borderColor: C.peach,
+                }}
+              >
+                {time || note.reaction === "yes" ? (
+                  <Text style={{ fontSize: 12, color: C.mutedBrown, marginBottom: 2 }}>
+                    {[time, note.reaction === "yes" ? t("routinesUi.medicalCareIssue.savedReaction") : null]
+                      .filter(Boolean)
+                      .join(" · ")}
+                  </Text>
+                ) : null}
+                <Text style={{ fontSize: 14, color: C.warmBrown }}>{text}</Text>
+              </View>
+            );
+          })}
+        </View>
+      ) : null}
+
+      {followUp ? null : (
+        <>
+          <Label>{t("health.reminders.medicalCareIssue.givenLabel")}</Label>
+          <ChoiceGroup
+            options={[
+              { value: "yes", label: t("routinesUi.medicalCareIssue.yes") },
+              { value: "partially", label: t("routinesUi.medicalCareIssue.partially") },
+              { value: "no", label: t("routinesUi.medicalCareIssue.no") },
+            ]}
+            value={givenAnswer}
+            onChange={setGivenAnswer}
+          />
+        </>
+      )}
 
       <Label>{t("health.reminders.medicalCareIssue.reactionLabel")}</Label>
       <ChoiceGroup
@@ -145,9 +215,14 @@ export default function MedicalCareIssueModal({
 
       <Label>{t("health.reminders.medicalCareIssue.notesLabel")}</Label>
       <TextInput
+        accessibilityLabel={t("health.reminders.medicalCareIssue.notesLabel")}
         value={notes}
         onChangeText={setNotes}
-        placeholder={t("health.reminders.medicalCareIssue.notesPlaceholder")}
+        placeholder={
+          savedNotes.length > 0
+            ? t("routinesUi.medicalCareIssue.followUpPlaceholder")
+            : t("health.reminders.medicalCareIssue.notesPlaceholder")
+        }
         placeholderTextColor={C.mutedBrown}
         multiline
         style={{
@@ -165,8 +240,13 @@ export default function MedicalCareIssueModal({
       />
 
       <TouchableOpacity
+        testID="medical-care-issue-save"
         onPress={handleSubmit}
+        disabled={saving || !canSave}
+        accessibilityRole="button"
+        accessibilityState={{ disabled: saving || !canSave, busy: saving }}
         style={{
+          opacity: saving || !canSave ? 0.6 : 1,
           backgroundColor: C.terracotta,
           borderRadius: 14,
           paddingVertical: 16,
@@ -176,7 +256,9 @@ export default function MedicalCareIssueModal({
         <Text
           style={{ fontSize: 16, fontWeight: "700", color: "#FFF" }}
         >
-          {t("routinesUi.medicalCareIssue.saveIssue")}
+          {followUp
+            ? t("routinesUi.medicalCareIssue.saveNote")
+            : t("routinesUi.medicalCareIssue.saveIssue")}
         </Text>
       </TouchableOpacity>
     </KeyboardSafeSheet>
@@ -206,6 +288,8 @@ function ChoiceGroup({ options, value, onChange }) {
         return (
           <TouchableOpacity
             key={opt.value}
+            accessibilityRole="radio"
+            accessibilityState={{ selected }}
             onPress={() => onChange(opt.value)}
             style={{
               flex: 1,

@@ -5,6 +5,9 @@ import { View, Text, TouchableOpacity, ScrollView, Modal } from "react-native";
 import { X } from "lucide-react-native";
 import { ROUTINE_TYPES, ROUTINE_TYPE_CONFIG } from "@/data/routinesData";
 import { useTranslation } from "react-i18next";
+import { routineTypesFor } from "@/constants/species";
+import { speciesT } from "@/utils/speciesCopy";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 const C = {
   cream: COLORS.cream,
@@ -22,8 +25,19 @@ export default function RoutineTypeSelector({
   visible,
   onClose,
   onSelectType,
+  // The active pet's species (0178): types that don't fit it are not offered (no Walks for a cat).
+  species,
 }) {
   const { t } = useTranslation();
+  // Modals are edge-to-edge on Android (SDK 54): keep the last option clear of the navigation bar.
+  // (useSafeAreaInsets throws without a provider in bare renders — same fallback as useBottomClearance.)
+  let bottomInset = 0;
+  try {
+    bottomInset = useSafeAreaInsets()?.bottom ?? 0;
+  } catch {
+    bottomInset = 0;
+  }
+  const fitsSpecies = routineTypesFor(species);
   const routineTypes = [
     ROUTINE_TYPES.FEEDING,
     ROUTINE_TYPES.WALK,
@@ -31,7 +45,7 @@ export default function RoutineTypeSelector({
     ROUTINE_TYPES.MEDICAL_CARE,
     ROUTINE_TYPES.WELLNESS_CHECK,
     ROUTINE_TYPES.VET_APPOINTMENT,
-  ];
+  ].filter((type) => fitsSpecies.includes(type));
 
   const handleSelect = (type) => {
     onSelectType(type);
@@ -39,7 +53,14 @@ export default function RoutineTypeSelector({
   };
 
   return (
-    <Modal visible={visible} animationType="slide" transparent={true} onRequestClose={onClose}>
+    <Modal
+      visible={visible}
+      animationType="slide"
+      transparent={true}
+      onRequestClose={onClose}
+      statusBarTranslucent
+      navigationBarTranslucent
+    >
       <View
         style={{
           flex: 1,
@@ -85,9 +106,9 @@ export default function RoutineTypeSelector({
               accessibilityLabel={t("common.close")} accessibilityRole="button"
               onPress={onClose}
               style={{
-                width: 36,
-                height: 36,
-                borderRadius: 18,
+                width: 44,
+                height: 44,
+                borderRadius: 22,
                 backgroundColor: C.sand,
                 justifyContent: "center",
                 alignItems: "center",
@@ -98,13 +119,15 @@ export default function RoutineTypeSelector({
           </View>
 
           {/* Routine Type Options */}
-          <ScrollView contentContainerStyle={{ padding: 16 }}>
+          <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 16 + bottomInset }}>
             <View style={{ gap: 12 }}>
               {routineTypes.map((type) => {
                 const config = ROUTINE_TYPE_CONFIG[type];
                 return (
                   <TouchableOpacity
                     key={type}
+                    testID={`routine-type-${type}`}
+                    accessibilityRole="button"
                     onPress={() => handleSelect(type)}
                     style={{
                       backgroundColor: C.card,
@@ -141,7 +164,9 @@ export default function RoutineTypeSelector({
                         {config.label}
                       </Text>
                       <Text style={{ fontSize: 13, color: C.mutedBrown }}>
-                        {config.description}
+                        {type === ROUTINE_TYPES.PHOTO_CHECK
+                          ? speciesT(t, species, "healthDataUi.routineType.photo_check.description")
+                          : config.description}
                       </Text>
                     </View>
                   </TouchableOpacity>

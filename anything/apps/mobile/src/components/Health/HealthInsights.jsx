@@ -379,7 +379,7 @@ export default function HealthInsights() {
                       {insight.subtitle}
                     </Text>
                     <View style={{ flexDirection: "row", alignItems: "center", gap: SPACING.xs }}>
-                      <Text style={[TYPE.caption, { color: COLORS.coral, fontWeight: "600", letterSpacing: 0 }]}>
+                      <Text style={[TYPE.caption, { flexShrink: 1, color: COLORS.coral, fontWeight: "600", letterSpacing: 0 }]}>
                         {t("health.insightsView.viewDetails")}
                       </Text>
                       <ChevronRight size={10} color={COLORS.coral} />
@@ -401,7 +401,7 @@ export default function HealthInsights() {
               marginBottom: SPACING.md + 2,
             }}
           >
-            <Text style={[TYPE.title2, { color: COLORS.warmBrown }]}>
+            <Text style={[TYPE.title2, { flexShrink: 1, color: COLORS.warmBrown }]}>
               {selectedRange === "7days"
                 ? t("health.insightsView.weeklySummary")
                 : selectedRange === "30days"
@@ -523,7 +523,7 @@ export default function HealthInsights() {
             }}
           >
             <MessageCircle size={20} color={COLORS.coral} />
-            <Text style={[TYPE.title2, { color: COLORS.warmBrown }]}>
+            <Text style={[TYPE.title2, { flexShrink: 1, color: COLORS.warmBrown }]}>
               {t("health.insightsView.suggestedVetQuestions")}
             </Text>
           </View>
@@ -573,7 +573,7 @@ export default function HealthInsights() {
             }}
           >
             <BarChart3 size={20} color={COLORS.sage} />
-            <Text style={[TYPE.title2, { color: COLORS.warmBrown }]}>
+            <Text style={[TYPE.title2, { flexShrink: 1, color: COLORS.warmBrown }]}>
               {t("health.insightsView.dataCompleteness")}
             </Text>
           </View>
@@ -654,7 +654,7 @@ export default function HealthInsights() {
             }}
           >
             <Camera size={20} color="#64B5F6" />
-            <Text style={[TYPE.title2, { color: COLORS.warmBrown }]}>
+            <Text style={[TYPE.title2, { flexShrink: 1, color: COLORS.warmBrown }]}>
               {t("health.insightsView.photoHighlights")}
             </Text>
           </View>
@@ -779,6 +779,7 @@ export default function HealthInsights() {
                   </View>
                   <PressableScale
                     onPress={() => setExpandedInsight(null)}
+                    hitSlop={4}
                     accessibilityRole="button"
                     accessibilityLabel={t("health.insightsView.close")}
                     style={{

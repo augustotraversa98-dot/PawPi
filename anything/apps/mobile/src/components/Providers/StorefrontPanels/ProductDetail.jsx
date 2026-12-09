@@ -1,11 +1,14 @@
 import React, { useState } from "react";
-import { View, Text, Image, ScrollView } from "react-native";
+import { View, Text, ScrollView } from "react-native";
+// Network photos: cached, downsampled, retried (see RemoteImage).
+import Image from "@/components/ui/RemoteImage";
 import { Package, Heart, Truck, Plus, Minus } from "lucide-react-native";
 import { PressableScale, GlassSurface } from "@/components/ui";
 import { COLORS } from "@/constants/colors";
 import { TYPE, RADIUS, SPACING, MATERIALS, BLUR } from "@/constants/theme";
 import { RefreshableScrollView } from "@/components/RefreshableScrollView";
 import { money, RxBadge, FeaturedBadge, DiscountBadge } from "./catalogShared";
+import { useSafeInsetsOrZero } from "@/hooks/useSheetInsets";
 
 // Product detail view (carousel, price, read-more description, stock, Rx, delivery/pickup info)
 // + add-to-cart bar. Relocated VERBATIM out of StorefrontCatalog (PR-3b) so BOTH the catalog
@@ -20,6 +23,8 @@ export default function ProductDetail({
   t,
 }) {
   const [expanded, setExpanded] = useState(false);
+  // Shown inside full-screen (edge-to-edge on Android) modals: keep the add bar above the nav bar.
+  const insets = useSafeInsetsOrZero();
   const soldOut = product.stock_qty <= 0;
   const images = Array.isArray(product.image_urls) ? product.image_urls : [];
   const desc = product.description ?? "";
@@ -28,13 +33,17 @@ export default function ProductDetail({
 
   return (
     <View style={{ flex: 1 }}>
-      <RefreshableScrollView contentContainerStyle={{ padding: SPACING.lg, paddingBottom: 160 }}>
+      <RefreshableScrollView contentContainerStyle={{ padding: SPACING.lg, paddingBottom: 160 + insets.bottom }}>
         {/* Image carousel */}
         {images.length > 0 ? (
           <ScrollView
             testID="storefront-detail-carousel"
             horizontal
-            pagingEnabled
+            // Snap per image (300 + gap). pagingEnabled paged by the scroll view's width (screen - 32),
+            // which is not the image pitch, so from the 2nd swipe on it stopped between two images.
+            snapToInterval={300 + SPACING.sm}
+            decelerationRate="fast"
+            disableIntervalMomentum
             showsHorizontalScrollIndicator={false}
             style={{ marginBottom: SPACING.md }}
           >
@@ -76,6 +85,8 @@ export default function ProductDetail({
           <PressableScale
             testID="storefront-detail-fav"
             onPress={onToggleFavorite}
+            accessibilityRole="button"
+            accessibilityState={{ selected: !!isFavorite }}
             accessibilityLabel={t("storefront.favorite")}
             hitSlop={8}
           >
@@ -84,7 +95,7 @@ export default function ProductDetail({
         </View>
 
         <View style={{ flexDirection: "row", alignItems: "center", gap: SPACING.sm, marginTop: 4 }}>
-          <Text style={[TYPE.title2, { color: COLORS.coral }]}>
+          <Text style={[TYPE.title2, { flexShrink: 1, color: COLORS.coral }]}>
             {money(product.price_cents, product.currency)}
           </Text>
           {product.is_rx ? <RxBadge /> : null}
@@ -116,6 +127,8 @@ export default function ProductDetail({
             </Text>
             {isLong ? (
               <PressableScale
+                accessibilityRole="button"
+                accessibilityState={{ expanded }}
                 testID="storefront-detail-readmore"
                 onPress={() => setExpanded((v) => !v)}
                 style={{ marginTop: 4 }}
@@ -163,6 +176,7 @@ export default function ProductDetail({
           }}
           contentStyle={{
             padding: SPACING.lg,
+            paddingBottom: SPACING.lg + insets.bottom,
             flexDirection: "row",
             alignItems: "center",
             gap: SPACING.md,
@@ -170,7 +184,12 @@ export default function ProductDetail({
         >
           {qty > 0 ? (
             <View style={{ flexDirection: "row", alignItems: "center", gap: SPACING.md }}>
-              <PressableScale onPress={onRemove} accessibilityLabel={t("storefront.removeOne")}>
+              <PressableScale
+                onPress={onRemove}
+                accessibilityRole="button"
+                accessibilityLabel={t("storefront.removeOne")}
+                hitSlop={12}
+              >
                 <Minus size={22} color={COLORS.warmBrown} />
               </PressableScale>
               <Text style={[TYPE.headline, { fontWeight: "800", color: COLORS.warmBrown }]}>
@@ -181,6 +200,7 @@ export default function ProductDetail({
           <PressableScale
             testID="storefront-detail-add"
             onPress={onAdd}
+            accessibilityRole="button"
             style={{
               flex: 1,
               backgroundColor: COLORS.coral,
@@ -193,7 +213,7 @@ export default function ProductDetail({
             }}
           >
             <Plus size={18} color="#FFF" />
-            <Text style={[TYPE.headline, { color: "#FFF", fontWeight: "800" }]}>
+            <Text style={[TYPE.headline, { flexShrink: 1, color: "#FFF", fontWeight: "800" }]}>
               {qty > 0 ? t("storefront.inCart", { count: qty }) : t("storefront.addToCart")}
             </Text>
           </PressableScale>

@@ -1,0 +1,37 @@
+# PawPi
+
+> PawPi is a free iPhone app for pet owners, in Spanish and English: health routines and reminders, vet records and vaccines, a printable QR tag for lost pets, family and caregiver sharing, a social feed and community, adoption, and a directory of vets, walkers, groomers, daycare, trainers and pet shops. Pet businesses manage their listing, bookings, messages and sales from a web panel at www.pawpi.info.
+
+Every page below is available in Spanish (es-AR, the default URL) and English (the same URL with ?lang=en). App Store: https://apps.apple.com/ar/app/pawpi/id6785949610?l=en-GB
+
+Every page below also answers in Markdown (the same URL, requested with the header Accept: text/markdown), for agents that prefer plain text. Businesses that use PawPi can publish their own site at /sitio/<business>, each with its own llms.txt; the live ones are listed in https://www.pawpi.info/sitemap-sitios.xml.
+
+## About
+
+- [What is PawPi](https://www.pawpi.info/que-es-pawpi?lang=en): PawPi is an iPhone app, in Spanish and English, that brings together your pet's health, vet record, community, adoption and services, with a web panel for pet businesses. (Spanish: https://www.pawpi.info/que-es-pawpi)
+
+## For pet owners
+
+- [Health & reminders](https://www.pawpi.info/salud?lang=en): Routines and reminders for your pet's meals, walks, medication, check-ups and vet appointments, with a Today view. An iPhone app. (Spanish: https://www.pawpi.info/salud)
+- [Vet records & vaccines](https://www.pawpi.info/historia-clinica?lang=en): Your pet's vaccines, visits, medication, allergies, results and documents in one place, with an emergency medical card to share with your vet. (Spanish: https://www.pawpi.info/historia-clinica)
+- [QR tag & lost pets](https://www.pawpi.info/chapita-qr?lang=en): Print PawPi's QR on your pet's tag. Whoever finds them scans it without downloading anything and alerts you and your family, with only the details you choose to show. (Spanish: https://www.pawpi.info/chapita-qr)
+- [Family & caregivers](https://www.pawpi.info/familia-y-cuidadores?lang=en): Invite family, a walker or a sitter to see and care for your pet in PawPi, with the access level you choose, and remove it whenever you like. (Spanish: https://www.pawpi.info/familia-y-cuidadores)
+- [Vets, walkers & services](https://www.pawpi.info/servicios?lang=en): Find vets, telehealth, groomers, shops, transport, dog walkers, daycare, sitters and trainers near you, on a list or a map, and book from PawPi. (Spanish: https://www.pawpi.info/servicios)
+- [Community & lost pets](https://www.pawpi.info/comunidad?lang=en): A forum by topic, events and walks with other pets near you, and lost and found pet alerts. Plus a feed of your pet's daily moments. (Spanish: https://www.pawpi.info/comunidad)
+- [Adoption](https://www.pawpi.info/adopcion?lang=en): Pets to adopt or foster near you, listed by shelters and rescuers. Save favourites, filter and apply in the app. (Spanish: https://www.pawpi.info/adopcion)
+
+## For businesses
+
+- [PawPi for business](https://www.pawpi.info/negocios?lang=en): List your vet clinic, dog walking, grooming, daycare, training, shelter or pet shop on PawPi and manage bookings, messages, clients and sales from a web panel. (Spanish: https://www.pawpi.info/negocios)
+- [Vet clinics](https://www.pawpi.info/negocios/veterinarias?lang=en): List your vet clinic on PawPi: receive booking requests, chat with owners and open each patient's record with their family's permission. (Spanish: https://www.pawpi.info/negocios/veterinarias)
+- [Walkers, daycare & sitters](https://www.pawpi.info/negocios/paseadores-y-cuidadores?lang=en): List your dog walking, daycare or sitting service on PawPi: walk packages, bookings, QR pickup, vaccine checks and daily report cards. (Spanish: https://www.pawpi.info/negocios/paseadores-y-cuidadores)
+- [Groomers & trainers](https://www.pawpi.info/negocios/peluquerias-y-adiestradores?lang=en): List your grooming salon or pet training on PawPi: bookings, calendar, group classes, programs and each pet's progress. (Spanish: https://www.pawpi.info/negocios/peluquerias-y-adiestradores)
+- [Shelters & rescuers](https://www.pawpi.info/negocios/refugios?lang=en): List pets for adoption or fostering on PawPi, set your application questions and review applications from a web panel. (Spanish: https://www.pawpi.info/negocios/refugios)
+- [Pet shops & stores](https://www.pawpi.info/negocios/pet-shops?lang=en): List your pet shop on PawPi: a catalogue you can import from your price list, stock, orders and a storefront with news for pet owners. (Spanish: https://www.pawpi.info/negocios/pet-shops)
+
+## Help and legal
+
+- [Home](https://www.pawpi.info/?lang=en): what PawPi is, with app screenshots.
+- [Support](https://www.pawpi.info/support?lang=en): help and contact (support@pawpi.info).
+- [Privacy policy](https://www.pawpi.info/privacy?lang=en)
+- [Terms of service](https://www.pawpi.info/terms?lang=en)

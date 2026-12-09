@@ -1,13 +1,8 @@
 import React, { useState } from "react";
-import {
-  View,
-  Text,
-  Image,
-  ActivityIndicator,
-  TextInput,
-  Switch,
-  Alert,
-} from "react-native";
+import { View, Text, ActivityIndicator, TextInput, Alert } from "react-native";
+// Network photos: cached, downsampled, retried (see RemoteImage).
+import Image from "@/components/ui/RemoteImage";
+import { Switch } from "@/components/ui/Switch";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useRouter } from "expo-router";
 import * as Location from "expo-location";
@@ -46,6 +41,7 @@ import ProviderListControls, {
 import KeyboardSafeSheet from "@/components/KeyboardSafeSheet";
 import { friendlyErrorMessage } from "@/utils/appAlert";
 import { formatKmFromMetres } from "@/utils/distance";
+import { formatLocalDate } from "@/utils/localeDateTime";
 
 // Dog Walking discovery + live (ticket 2.7) — browse PUBLISHED walker providers (real
 // data, no mocks) and watch the active pet's LIVE walk / read past reports. Discovery is
@@ -94,7 +90,11 @@ export default function WalkingScreen() {
     });
   };
 
+  // One request per tap: reading the location takes a moment before the request is pending, and a second tap on
+  // Send / "Find a walker now" in that window sent the request twice.
+  const sendingRef = React.useRef(false);
   const submitRequest = async ({ note, shareLocation }) => {
+    if (sendingRef.current) return;
     if (!petId) {
       Alert.alert(
         t("walkRequests.needPetTitle", "Add a pet first"),
@@ -102,6 +102,7 @@ export default function WalkingScreen() {
       );
       return;
     }
+    sendingRef.current = true;
     let pickup_lat = null;
     let pickup_lng = null;
     if (shareLocation) {
@@ -134,6 +135,8 @@ export default function WalkingScreen() {
       );
     } catch (e) {
       Alert.alert(t("walkRequests.errorTitle", "Couldn't send request"), friendlyErrorMessage(e));
+    } finally {
+      sendingRef.current = false;
     }
   };
 
@@ -141,13 +144,15 @@ export default function WalkingScreen() {
     try {
       await cancelRequest.mutateAsync({ requestId: id });
     } catch (e) {
-      Alert.alert(t("walkRequests.errorTitle", "Couldn't send request"), friendlyErrorMessage(e));
+      // Not "Couldn't send request": this is the cancel failing.
+      Alert.alert(t("common.error"), friendlyErrorMessage(e));
     }
   };
 
   // "Find a walker now" (ticket C2) — broadcast to nearby available walkers. Needs a real pickup
   // point (the whole feature is location-based), so a denied/unavailable location aborts with a note.
   const findWalkerNow = async () => {
+    if (sendingRef.current) return;
     if (!petId) {
       Alert.alert(
         t("walkRequests.needPetTitle", "Add a pet first"),
@@ -156,6 +161,7 @@ export default function WalkingScreen() {
       return;
     }
     setFindingNow(true);
+    sendingRef.current = true;
     let lat = null;
     let lng = null;
     try {
@@ -172,6 +178,7 @@ export default function WalkingScreen() {
     }
     if (lat == null || lng == null) {
       setFindingNow(false);
+      sendingRef.current = false;
       Alert.alert(
         t("walkRequests.locationNeededTitle", "Location needed"),
         t("walkRequests.locationNeededBody", "Turn on location so nearby walkers can find you."),
@@ -195,6 +202,7 @@ export default function WalkingScreen() {
       Alert.alert(t("walkRequests.errorTitle", "Couldn't send request"), friendlyErrorMessage(e));
     } finally {
       setFindingNow(false);
+      sendingRef.current = false;
     }
   };
 
@@ -230,7 +238,8 @@ export default function WalkingScreen() {
         </View>
         {/* Owner ↔ provider Messages inbox (ticket 2.5). */}
         <PressableScale
-          onPress={() => router.push("/provider-messages")}
+          accessibilityRole="button"
+          onPress={() => router.push({ pathname: "/messages", params: { filter: "businesses" } })}
           accessibilityLabel={t("walking.messages")}
           style={{
             width: 40,
@@ -252,10 +261,11 @@ export default function WalkingScreen() {
         {/* LIVE walk — only when there is an in_progress session for the active pet. */}
         {liveSession ? (
           <PressableScale
+            accessibilityRole="button"
             onPress={() =>
               router.push({
                 pathname: "/walk-live",
-                params: { sessionId: String(liveSession.id) },
+                params: { sessionId: String(liveSession.id), petId: String(liveSession.pet_id ?? petId) },
               })
             }
             style={{
@@ -416,7 +426,7 @@ export default function WalkingScreen() {
                 onPress={() =>
                   router.push({
                     pathname: "/walk-live",
-                    params: { sessionId: String(s.id) },
+                    params: { sessionId: String(s.id), petId: String(s.pet_id ?? petId) },
                   })
                 }
               />
@@ -441,7 +451,7 @@ export default function WalkingScreen() {
 function ProviderCard({ provider, onPress, onRequest, t }) {
   return (
     <View style={{ marginBottom: SPACING.md + 2 }}>
-    <PressableScale onPress={onPress}>
+    <PressableScale accessibilityRole="button" onPress={onPress}>
       <Card
         level="sm"
         borderColor={COLORS.peach}
@@ -567,6 +577,7 @@ function RequestStatusCard({ request, onCancel, busy, t }) {
           </Text>
         </View>
         <PressableScale
+          accessibilityRole="button"
           onPress={onCancel}
           disabled={busy}
           testID={`cancel-request-${request.id}`}
@@ -621,7 +632,7 @@ function RequestWalkModal({ provider, petName, onClose, onSubmit, busy, t }) {
             <Text style={[TYPE.title, { color: COLORS.warmBrown }]}>
               {t("walkRequests.cta", "Request a walk")}
             </Text>
-            <PressableScale onPress={onClose} accessibilityLabel={t("walkRequests.cancel", "Cancel")}>
+            <PressableScale accessibilityRole="button" onPress={onClose} accessibilityLabel={t("walkRequests.cancel", "Cancel")}>
               <X size={22} color={COLORS.mutedBrown} />
             </PressableScale>
           </View>
@@ -630,6 +641,7 @@ function RequestWalkModal({ provider, petName, onClose, onSubmit, busy, t }) {
       footer={(
         <View style={{ paddingHorizontal: SPACING.xl }}>
           <PressableScale
+            accessibilityRole="button"
             onPress={() => onSubmit({ note, shareLocation })}
             disabled={busy}
             testID="request-submit"
@@ -650,7 +662,7 @@ function RequestWalkModal({ provider, petName, onClose, onSubmit, busy, t }) {
         </View>
       )}
     >
-      <Text style={[TYPE.subhead, { color: COLORS.mutedBrown, marginBottom: SPACING.lg }]}>
+      <Text style={[TYPE.subhead, { flexShrink: 1, color: COLORS.mutedBrown, marginBottom: SPACING.lg }]}>
         {t("walkRequests.modalSubtitle", {
           walker: provider?.name ?? "",
           pet: petName ?? "",
@@ -658,6 +670,7 @@ function RequestWalkModal({ provider, petName, onClose, onSubmit, busy, t }) {
       </Text>
 
       <TextInput
+        accessibilityLabel={t("walkRequests.notePlaceholder", "Anything the walker should know? (optional)")}
         value={note}
         onChangeText={setNote}
         placeholder={t("walkRequests.notePlaceholder", "Anything the walker should know? (optional)")}
@@ -694,6 +707,7 @@ function RequestWalkModal({ provider, petName, onClose, onSubmit, busy, t }) {
           </Text>
         </View>
         <Switch
+          accessibilityLabel={t("walkRequests.shareLocation", "Share my pickup location")}
           value={shareLocation}
           onValueChange={setShareLocation}
           testID="request-share-location"
@@ -710,7 +724,7 @@ function WalkReportCard({ session, onPress }) {
     session.duration_s != null ? Math.round(session.duration_s / 60) : null;
   const date = session.ended_at || session.created_at;
   return (
-    <PressableScale onPress={onPress} style={{ marginBottom: SPACING.md }}>
+    <PressableScale accessibilityRole="button" onPress={onPress} style={{ marginBottom: SPACING.md }}>
       <Card level="none" radius={RADIUS.control} borderColor={COLORS.peach} style={{ padding: SPACING.lg }}>
         <View
           style={{
@@ -719,11 +733,11 @@ function WalkReportCard({ session, onPress }) {
             justifyContent: "space-between",
           }}
         >
-          <Text style={[TYPE.headline, { color: COLORS.warmBrown, fontWeight: "800" }]}>
+          <Text style={[TYPE.headline, { flex: 1, marginRight: SPACING.sm, color: COLORS.warmBrown, fontWeight: "800" }]}>
             {session.provider_name || t("walking.walk")}
           </Text>
           <Text style={[TYPE.footnote, { color: COLORS.mutedBrown }]}>
-            {date ? new Date(date).toLocaleDateString() : ""}
+            {date ? formatLocalDate(date, { day: "numeric", month: "numeric", year: "numeric" }) : ""}
           </Text>
         </View>
         <Text style={[TYPE.subhead, { color: COLORS.mutedBrown, fontWeight: "500", marginTop: SPACING.xs + 2 }]}>

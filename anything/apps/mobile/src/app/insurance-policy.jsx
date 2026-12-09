@@ -9,6 +9,7 @@ import {
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useRouter, useLocalSearchParams } from "expo-router";
+import { goBackOr } from "@/utils/navigationBack";
 import { ArrowLeft, Shield, Check, ExternalLink } from "lucide-react-native";
 import { useTranslation } from "react-i18next";
 import { COLORS } from "@/constants/colors";
@@ -72,7 +73,10 @@ export default function InsurancePolicyScreen() {
         terms_accepted: true,
         terms_url: termsUrl || null,
       });
-      Alert.alert(t("ins.appliedTitle"), t("ins.appliedBody"));
+      // Applied: leave the form (it used to stay open, inviting a second application).
+      Alert.alert(t("ins.appliedTitle"), t("ins.appliedBody"), [
+        { text: t("common.done"), onPress: () => goBackOr(router, "/service/insurance") },
+      ]);
       setAccepted(false);
     } catch (e) {
       Alert.alert(t("ins.couldNotApply"), friendlyErrorMessage(e));
@@ -93,7 +97,7 @@ export default function InsurancePolicyScreen() {
           borderBottomColor: COLORS.peach,
         }}
       >
-        <TouchableOpacity accessibilityLabel={t("common.back")} accessibilityRole="button" hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }} onPress={() => router.back()} style={{ marginRight: 14 }}>
+        <TouchableOpacity accessibilityLabel={t("common.back")} accessibilityRole="button" hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }} onPress={() => goBackOr(router, "/service/insurance")} style={{ marginRight: 14 }}>
           <ArrowLeft size={22} color={COLORS.warmBrown} />
         </TouchableOpacity>
         <View style={{ flex: 1 }}>
@@ -122,7 +126,7 @@ export default function InsurancePolicyScreen() {
                 style={{ backgroundColor: COLORS.card, borderRadius: 14, padding: 14, marginBottom: 8, borderWidth: 1, borderColor: COLORS.peach }}
               >
                 <View style={{ flexDirection: "row", justifyContent: "space-between" }}>
-                  <Text style={{ fontWeight: "800", color: COLORS.warmBrown }}>
+                  <Text style={{ flex: 1, marginRight: 8, fontWeight: "800", color: COLORS.warmBrown }}>
                     {p.plan_name || p.provider_name || t("ins.policy")}
                   </Text>
                   <Text style={{ fontWeight: "800", color: COLORS.coral }}>
@@ -162,7 +166,7 @@ export default function InsurancePolicyScreen() {
         <View style={{ backgroundColor: COLORS.card, borderRadius: 16, padding: 16, borderWidth: 1, borderColor: COLORS.peach }}>
           <View style={{ flexDirection: "row", alignItems: "center", gap: 8, marginBottom: 8 }}>
             <Shield size={18} color={COLORS.coral} />
-            <Text style={{ fontSize: 16, fontWeight: "800", color: COLORS.warmBrown }}>
+            <Text style={{ flexShrink: 1, fontSize: 16, fontWeight: "800", color: COLORS.warmBrown }}>
               {t("ins.apply")}
             </Text>
           </View>
@@ -174,17 +178,24 @@ export default function InsurancePolicyScreen() {
           {termsUrl ? (
             <TouchableOpacity
               testID="ins-terms-link"
-              onPress={() => Linking.openURL(termsUrl)}
+              onPress={() =>
+                Linking.openURL(termsUrl).catch(() =>
+                  Alert.alert(t("ins.termsOpenError")),
+                )
+              }
+              accessibilityRole="link"
               style={{ flexDirection: "row", alignItems: "center", gap: 6, marginBottom: 12 }}
             >
               <ExternalLink size={14} color={COLORS.sageDark} />
-              <Text style={{ color: COLORS.sageDark, fontWeight: "700", fontSize: 13 }}>
+              <Text style={{ flexShrink: 1, color: COLORS.sageDark, fontWeight: "700", fontSize: 13 }}>
                 {t("ins.readTerms")}
               </Text>
             </TouchableOpacity>
           ) : null}
 
           <TouchableOpacity
+            accessibilityRole="checkbox"
+            accessibilityState={{ checked: !!accepted }}
             testID="ins-accept"
             onPress={() => setAccepted((v) => !v)}
             style={{ flexDirection: "row", alignItems: "center", gap: 8, marginBottom: 14 }}
@@ -209,6 +220,7 @@ export default function InsurancePolicyScreen() {
           </TouchableOpacity>
 
           <TouchableOpacity
+            accessibilityRole="button"
             testID="ins-submit"
             onPress={submit}
             disabled={!accepted || apply.isPending}
@@ -229,3 +241,7 @@ export default function InsurancePolicyScreen() {
     </View>
   );
 }
+
+// Route-level crash fallback: a render error here shows "Try again" / "Go home" for this screen
+// instead of the whole-app root boundary (which re-mounts the same crashing screen).
+export { RouteErrorBoundary as ErrorBoundary } from "@/components/ErrorBoundary";

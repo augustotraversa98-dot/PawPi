@@ -42,6 +42,7 @@ import * as Calendar from "expo-calendar";
 import { Alert } from "react-native";
 import {
   addWalkToCalendar,
+  addWalksToCalendar,
   getWalkEvents,
   isCalendarAvailable,
   addVetAppointmentToCalendar,
@@ -102,6 +103,67 @@ describe("addWalkToCalendar", () => {
       buttons?.find((b) => b.text === "Allow calendar access")?.onPress?.();
     });
     expect(await addWalkToCalendar(WALK, "Rex")).toBe(false);
+  });
+});
+
+describe("addWalksToCalendar (Add to calendar on a walk routine card)", () => {
+  const WALKS = [WALK, { ...WALK, time: "13:00" }, { ...WALK, time: "19:30" }];
+
+  it("adds every walk with ONE permission check and ONE result alert", async () => {
+    expect(await addWalksToCalendar(WALKS, "Rex")).toBe(3);
+    expect(Calendar.createEventAsync).toHaveBeenCalledTimes(3);
+    expect(Calendar.getCalendarPermissionsAsync).toHaveBeenCalledTimes(1);
+    expect(Alert.alert).toHaveBeenCalledTimes(1);
+    expect(Alert.alert.mock.calls[0][1]).toBe("3 walk blocks added to your calendar.");
+  });
+
+  it("says '1 walk block' (singular) when only one of the walks was added (R2-J-13)", async () => {
+    Calendar.createEventAsync.mockResolvedValueOnce("evt-1").mockResolvedValue(null);
+    expect(await addWalksToCalendar(WALKS, "Rex")).toBe(1);
+    expect(Alert.alert.mock.calls.at(-1)[1]).toBe("1 walk block added to your calendar.");
+  });
+
+  it("asks once and shows nothing more when the owner says Not now (QA night N-12)", async () => {
+    Calendar.getCalendarPermissionsAsync.mockResolvedValue({ status: "denied" });
+    Alert.alert.mockImplementation((_t, _m, buttons) => {
+      buttons?.find((b) => b.text === "Not now")?.onPress?.();
+    });
+    expect(await addWalksToCalendar(WALKS, "Rex")).toBe(0);
+    expect(Calendar.createEventAsync).not.toHaveBeenCalled();
+    // Only the rationale: no "Permission needed" after they chose Not now, and never one per walk.
+    expect(Alert.alert).toHaveBeenCalledTimes(1);
+    expect(Alert.alert.mock.calls[0][0]).toBe("Calendar access");
+  });
+
+  it("still explains once when the system dialog itself is denied", async () => {
+    Calendar.getCalendarPermissionsAsync.mockResolvedValue({ status: "denied" });
+    Calendar.requestCalendarPermissionsAsync.mockResolvedValue({ status: "denied" });
+    Alert.alert.mockImplementation((_t, _m, buttons) => {
+      buttons?.find((b) => b.text === "Allow calendar access")?.onPress?.();
+    });
+    expect(await addWalksToCalendar(WALKS, "Rex")).toBe(0);
+    expect(Alert.alert).toHaveBeenCalledTimes(2);
+    expect(Alert.alert.mock.calls[1][0]).toBe("Permission needed");
+  });
+
+  it("shows the friendly failure alert (no raw error) when the native write throws", async () => {
+    Calendar.createEventAsync.mockRejectedValue(new Error("SQLiteException: boom"));
+    jest.spyOn(console, "error").mockImplementation(() => {});
+    expect(await addWalksToCalendar(WALKS, "Rex")).toBe(0);
+    expect(Alert.alert).toHaveBeenCalledTimes(1);
+    expect(Alert.alert.mock.calls[0][1]).toBe("Could not add the walk to your calendar. Please try again.");
+  });
+
+  it("no walks → nothing asked, nothing added", async () => {
+    expect(await addWalksToCalendar(undefined)).toBe(0);
+    expect(await addWalksToCalendar([])).toBe(0);
+    expect(Calendar.getCalendarPermissionsAsync).not.toHaveBeenCalled();
+  });
+
+  it("a single walk keeps the single-walk wording", async () => {
+    expect(await addWalksToCalendar([WALK], "Rex")).toBe(1);
+    expect(Alert.alert).toHaveBeenCalledTimes(1);
+    expect(Alert.alert.mock.calls[0][0]).toBe("Added to calendar");
   });
 });
 
@@ -259,6 +321,20 @@ describe("2.80 surface wrappers", () => {
     expect(Calendar.createEventAsync).not.toHaveBeenCalled();
   });
 
+  it("Not now on the prompt: no event, and the result says the person declined (callers stay quiet)", async () => {
+    Calendar.getCalendarPermissionsAsync.mockResolvedValue({ status: "denied" });
+    Alert.alert.mockImplementation((_t, _m, buttons) => {
+      buttons?.find((b) => b.text === "Not now")?.onPress?.();
+    });
+    expect(await addEventToCalendar(EVENT)).toEqual({ success: false, error: "permission_denied", declined: true });
+    expect(await addVetAppointmentToCalendar(APPT, "Rex")).toEqual({
+      success: false,
+      error: "permission_denied",
+      declined: true,
+    });
+    expect(Calendar.createEventAsync).not.toHaveBeenCalled();
+  });
+
   it("removeSurfaceEventFromCalendar deletes the device event", async () => {
     expect(await removeSurfaceEventFromCalendar("evt-1")).toEqual({ success: true });
     expect(Calendar.deleteEventAsync).toHaveBeenCalledWith("evt-1");
@@ -274,5 +350,138 @@ describe("re-exports", () => {
     expect(await isCalendarAvailable()).toBe(true);
     Calendar.getCalendarPermissionsAsync.mockResolvedValue({ status: "denied" });
     expect(await isCalendarAvailable()).toBe(false);
+  });
+});
+
+// First Android build (2026-12): the PawPi calendar was created inside the Google account (Google's
+// sync removes calendars it doesn't own) or not at all on a phone without calendars, and events
+// carried the literal time zone "default".
+describe("Android", () => {
+  const { Platform } = require("react-native");
+  const originalOS = Platform.OS;
+  beforeEach(() => {
+    Platform.OS = "android";
+  });
+  afterEach(() => {
+    Platform.OS = originalOS;
+  });
+
+  it("creates the PawPi calendar on the phone's local account, even with no calendars", async () => {
+    Calendar.getCalendarsAsync.mockResolvedValue([]);
+    const id = await getOrCreatePawPiCalendar({ title: "PawPi - Walks", color: "#000", name: "w" });
+    expect(id).toBe("new-cal");
+    expect(Calendar.createCalendarAsync).toHaveBeenCalledWith(
+      expect.objectContaining({
+        title: "PawPi - Walks",
+        source: expect.objectContaining({ isLocalAccount: true, name: "PawPi" }),
+        isVisible: true,
+        isSynced: true,
+      }),
+    );
+  });
+
+  it("never borrows a Google account source", async () => {
+    Calendar.getCalendarsAsync.mockResolvedValue([
+      { id: "g", title: "me@gmail.com", source: { id: "gs", name: "me@gmail.com", type: "com.google" } },
+    ]);
+    await getOrCreatePawPiCalendar({ title: "PawPi - Walks", color: "#000", name: "w" });
+    const arg = Calendar.createCalendarAsync.mock.calls[0][0];
+    expect(arg.source.type).not.toBe("com.google");
+    expect(arg.source.isLocalAccount).toBe(true);
+  });
+
+  it("reuses an existing PawPi calendar instead of creating another", async () => {
+    expect(await getOrCreatePawPiCalendar({ title: "PawPi - Walks" })).toBe("walk-cal");
+    expect(Calendar.createCalendarAsync).not.toHaveBeenCalled();
+  });
+
+  it("lets Android use the phone's time zone instead of the literal 'default'", async () => {
+    await addWalkToCalendar(WALK, "Rex");
+    const details = Calendar.createEventAsync.mock.calls[0][1];
+    expect(details).not.toHaveProperty("timeZone");
+  });
+});
+
+describe("iOS keeps its calendar source and event details", () => {
+  it("still passes timeZone through on iOS", async () => {
+    const { Platform } = require("react-native");
+    const originalOS = Platform.OS;
+    Platform.OS = "ios";
+    try {
+      await addWalkToCalendar(WALK, "Rex");
+      expect(Calendar.createEventAsync.mock.calls[0][1]).toHaveProperty("timeZone", "default");
+    } finally {
+      Platform.OS = originalOS;
+    }
+  });
+});
+
+// Night run 2, area F (round-1 E-08 / E-09 + weekday mapping).
+describe("calendar permission blocked (don't ask again) — E-08", () => {
+  it("skips the useless rationale and offers Open settings", async () => {
+    const { Linking } = require("react-native");
+    const open = jest.spyOn(Linking, "openSettings").mockResolvedValue(undefined);
+    Calendar.getCalendarPermissionsAsync.mockResolvedValue({ status: "denied", canAskAgain: false });
+    expect(await addWalksToCalendar([WALK, { ...WALK, time: "18:00" }], "Rex")).toBe(0);
+    expect(Calendar.requestCalendarPermissionsAsync).not.toHaveBeenCalled();
+    expect(Alert.alert).toHaveBeenCalledTimes(1);
+    const buttons = Alert.alert.mock.calls[0][2];
+    expect(buttons.map((b) => b.text)).toEqual(["Not now", "Open settings"]);
+    buttons[1].onPress();
+    expect(open).toHaveBeenCalled();
+  });
+
+  it("the vet flow learns it is blocked (caller offers settings) and creates nothing", async () => {
+    Calendar.getCalendarPermissionsAsync.mockResolvedValue({ status: "denied", canAskAgain: false });
+    const res = await addVetAppointmentToCalendar(APPT, "Rex");
+    expect(res).toEqual({ success: false, error: "permission_denied", blocked: true });
+    expect(Calendar.createEventAsync).not.toHaveBeenCalled();
+  });
+
+  it("dismissing the rationale (Android Back / tap outside) resolves as denied instead of hanging", async () => {
+    Calendar.getCalendarPermissionsAsync.mockResolvedValue({ status: "denied", canAskAgain: true });
+    Alert.alert.mockImplementation((_t, _m, _b, options) => options?.onDismiss?.());
+    expect(await addWalkToCalendar(WALK, "Rex")).toBe(false);
+  });
+});
+
+describe("repeated Add to calendar — E-09", () => {
+  it("reuses a block already in the PawPi - Walks calendar at the same minutes", async () => {
+    Calendar.getEventsAsync.mockImplementation(async (_ids, start, end) => [
+      { id: "evt-old", startDate: new Date(start).toISOString(), endDate: new Date(end).toISOString() },
+    ]);
+    expect(await addWalksToCalendar([WALK, { ...WALK, time: "18:00" }], "Rex")).toBe(2);
+    expect(Calendar.createEventAsync).not.toHaveBeenCalled();
+    expect(Alert.alert).toHaveBeenCalledTimes(1);
+    expect(Alert.alert.mock.calls[0][1]).toBe("These walk blocks are already in your calendar.");
+  });
+
+  it("a block at another time does not count; a failed lookup never blocks adding", async () => {
+    Calendar.getEventsAsync.mockResolvedValueOnce([
+      { id: "other", startDate: "2001-01-01T08:00:00Z", endDate: "2001-01-01T08:30:00Z" },
+    ]);
+    Calendar.getEventsAsync.mockRejectedValueOnce(new Error("boom"));
+    jest.spyOn(console, "warn").mockImplementation(() => {});
+    expect(await addWalksToCalendar([WALK, { ...WALK, time: "18:00" }], "Rex")).toBe(2);
+    expect(Calendar.createEventAsync).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe("weekly walks land on the chosen weekdays", () => {
+  it("a Monday (0) walk recurs on expo Monday (2) and starts on a Monday", async () => {
+    await addWalkToCalendar({ ...WALK, frequency: ROUTINE_FREQUENCY.WEEKLY, days: [0] }, "Rex");
+    const details = Calendar.createEventAsync.mock.calls[0][1];
+    expect(details.recurrenceRule.daysOfTheWeek).toEqual([{ dayOfTheWeek: 2 }]);
+    expect(details.startDate.getDay()).toBe(1);
+  });
+});
+
+describe("2.80 surfaces when calendar access is blocked — R2-F-14 (night 7)", () => {
+  it("a new event / trip learns it is blocked so the caller can offer settings", async () => {
+    Calendar.getCalendarPermissionsAsync.mockResolvedValue({ status: "denied", canAskAgain: false });
+    const EVENT = { title: "Puppy Social", starts_at: "2026-08-01T15:00:00Z", ends_at: "2026-08-01T17:00:00Z" };
+    expect(await addEventToCalendar(EVENT)).toEqual({ success: false, error: "permission_denied", blocked: true });
+    expect(Calendar.requestCalendarPermissionsAsync).not.toHaveBeenCalled();
+    expect(Calendar.createEventAsync).not.toHaveBeenCalled();
   });
 });

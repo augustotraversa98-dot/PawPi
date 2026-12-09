@@ -4,6 +4,7 @@ import { describe, it, expect } from "vitest";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { relative, resolve } from "node:path";
 import PublicHead from "@/components/brand/PublicHead";
+import { sitemapPaths } from "@/lib/landings/seoFiles";
 
 // What crawlers may reach: public/robots.txt, public/sitemap.xml and the noindex tag on the private-link
 // pet pages. /p/ pages show one pet's data to whoever holds the link, so they stay disallowed AND noindex.
@@ -11,7 +12,8 @@ const root = resolve(__dirname, "../..");
 const read = (p) => readFileSync(resolve(root, p), "utf8");
 
 const SITE = "https://www.pawpi.info";
-const PUBLIC_PAGES = ["/", "/privacy", "/terms", "/eula", "/support"];
+// Home, the legal/support pages and every use-case landing page (lib/landings/pages.js).
+const PUBLIC_PAGES = sitemapPaths();
 const DISALLOWED = ["/api/", "/account/", "/provider", "/admin", "/p/"];
 
 const robots = read("public/robots.txt");
@@ -54,8 +56,8 @@ describe("robots.txt", () => {
     expect(values("user-agent")).toEqual(["*"]);
   });
 
-  it("points at the sitemap", () => {
-    expect(values("sitemap")).toEqual([`${SITE}/sitemap.xml`]);
+  it("points at the sitemaps (pages + business sites)", () => {
+    expect(values("sitemap")).toEqual([`${SITE}/sitemap.xml`, `${SITE}/sitemap-sitios.xml`]);
   });
 
   it("disallows exactly the private areas, never the whole site", () => {
@@ -69,6 +71,7 @@ describe("robots.txt", () => {
       ...PUBLIC_PAGES,
       "/privacy?lang=en",
       "/sitemap.xml",
+      "/llms.txt",
       "/.well-known/api-catalog",
       "/.well-known/agent-skills/index.json",
       "/images/home/og-es.jpg",

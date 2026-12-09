@@ -19,7 +19,10 @@ import { PRIVACY_POLICY_URL, TERMS_OF_SERVICE_URL } from "@/constants/legal";
 //
 // On success it hands { jwt, user } to onAuthenticated (the caller stores it + routes). A user
 // cancel resolves to null and does nothing; a genuine failure shows a localized alert.
-export function SocialSignInButtons({ showGoogle, showApple, onAuthenticated }) {
+//
+// `compact` (the panel under the sign-in window on short phones): no "or" divider, tighter spacing and a smaller
+// Terms line, so the form above keeps most of the screen. The Terms line itself always stays.
+export function SocialSignInButtons({ showGoogle, showApple, onAuthenticated, compact = false }) {
   const { t } = useTranslation();
   const [busy, setBusy] = useState(null); // 'apple' | 'google' | null
 
@@ -49,13 +52,18 @@ export function SocialSignInButtons({ showGoogle, showApple, onAuthenticated }) 
   };
 
   return (
-    <View style={{ gap: SPACING.md }}>
+    <View style={{ gap: compact ? SPACING.sm : SPACING.md }}>
       {/* Divider */}
-      <View style={{ flexDirection: "row", alignItems: "center", gap: SPACING.md, marginVertical: SPACING.sm }}>
-        <View style={{ flex: 1, height: 1, backgroundColor: COLORS.sand }} />
-        <Text style={[TYPE.footnote, { color: COLORS.mutedBrown }]}>{t("welcome.social.dividerOr")}</Text>
-        <View style={{ flex: 1, height: 1, backgroundColor: COLORS.sand }} />
-      </View>
+      {compact ? null : (
+        <View
+          testID="social-divider"
+          style={{ flexDirection: "row", alignItems: "center", gap: SPACING.md, marginVertical: SPACING.sm }}
+        >
+          <View style={{ flex: 1, height: 1, backgroundColor: COLORS.sand }} />
+          <Text style={[TYPE.footnote, { color: COLORS.mutedBrown }]}>{t("welcome.social.dividerOr")}</Text>
+          <View style={{ flex: 1, height: 1, backgroundColor: COLORS.sand }} />
+        </View>
+      )}
 
       {showApple && Platform.OS === "ios" ? (
         <AppleAuthentication.AppleAuthenticationButton
@@ -75,7 +83,7 @@ export function SocialSignInButtons({ showGoogle, showApple, onAuthenticated }) 
           accessibilityLabel={t("welcome.social.continueGoogle")}
           disabled={!!busy}
           style={{
-            height: 52,
+            height: compact ? 48 : 52,
             borderRadius: RADIUS?.lg ?? 12,
             borderWidth: 1,
             borderColor: COLORS.sand,
@@ -99,12 +107,12 @@ export function SocialSignInButtons({ showGoogle, showApple, onAuthenticated }) 
         </PressableScale>
       ) : null}
 
-      <TermsLine />
+      <TermsLine compact={compact} />
     </View>
   );
 }
 
-function TermsLine() {
+function TermsLine({ compact = false }) {
   const { t, i18n } = useTranslation();
   // The hosted legal pages open in Spanish unless asked for English.
   const open = (url) => {
@@ -124,7 +132,11 @@ function TermsLine() {
   return (
     <Text
       testID="social-terms"
-      style={[TYPE.footnote, { color: COLORS.mutedBrown, textAlign: "center", lineHeight: 19 }]}
+      style={[
+        TYPE.footnote,
+        { color: COLORS.mutedBrown, textAlign: "center", lineHeight: 19 },
+        compact ? { fontSize: 12, lineHeight: 16 } : null,
+      ]}
     >
       {t("welcome.social.agreePrefix")} {link(TERMS_OF_SERVICE_URL, t("welcome.social.terms"))} {t("welcome.social.and")}{" "}
       {link(PRIVACY_POLICY_URL, t("welcome.social.privacy"))}

@@ -7,7 +7,7 @@ import {
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import useBottomClearance from "@/hooks/useBottomClearance";
-import { useRouter } from "expo-router";
+import { useGuardedRouter } from "@/hooks/useGuardedRouter";
 import { useTranslation } from "react-i18next";
 import { ArrowLeft, Megaphone, Plus, Flame, Clock, TrendingUp, CalendarDays, RotateCcw } from "lucide-react-native";
 import {
@@ -27,6 +27,7 @@ import {
 } from "@/constants/theme";
 import { Card, GlassSurface, PressableScale, PawMark } from "@/components/ui";
 import { goBackOr } from "@/utils/navigationBack";
+import { forumCategoryKey, forumCategoryLabel } from "@/utils/forumCategory";
 
 const CATEGORY_COLORS = {
   Health: { bg: "#EEF4FF", text: "#3B5CC4" },
@@ -45,7 +46,7 @@ const SORTS = [
 export default function CommunityScreen() {
   const insets = useSafeAreaInsets();
   const bottomClearance = useBottomClearance();
-  const router = useRouter();
+  const router = useGuardedRouter();
   const { t } = useTranslation();
   const [activeCategory, setActiveCategory] = useState("All");
   const [sort, setSort] = useState("hot");
@@ -59,13 +60,15 @@ export default function CommunityScreen() {
   const voteMutation = useForumVote();
 
   const handleVote = (thread, value) => {
+    if (voteMutation.isPending) return; // see forum-thread: no vote from a stale my_vote
     voteMutation.mutate({ targetType: "thread", targetId: thread.id, value });
   };
 
   const ThreadCard = ({ thread }) => {
-    const catStyle = CATEGORY_COLORS[thread.category] || CATEGORY_COLORS.General;
+    const catStyle = CATEGORY_COLORS[forumCategoryKey(thread.category)] || CATEGORY_COLORS.General;
     return (
       <PressableScale
+        accessibilityRole="button"
         testID={`thread-${thread.id}`}
         onPress={() => router.push(`/forum-thread?id=${thread.id}`)}
       >
@@ -102,7 +105,7 @@ export default function CommunityScreen() {
                 }}
               >
                 <Text style={[TYPE.caption, { color: catStyle.text, fontWeight: "700", letterSpacing: 0 }]}>
-                  {t(`community.category.${thread.category}`)}
+                  {forumCategoryLabel(thread.category, t)}
                 </Text>
               </View>
             </View>
@@ -121,8 +124,8 @@ export default function CommunityScreen() {
                 alignItems: "center",
               }}
             >
-              <Text style={[TYPE.footnote, { color: COLORS.mutedBrown, fontWeight: "600" }]}>
-                🐾 {thread.author_username || "someone"}
+              <Text style={[TYPE.footnote, { flexShrink: 1, color: COLORS.mutedBrown, fontWeight: "600" }]}>
+                🐾 {thread.author_username || t("forum.someone")}
               </Text>
               <View style={{ flexDirection: "row", alignItems: "center", gap: 5 }}>
                 <Megaphone size={14} color={COLORS.mutedBrown} />
@@ -165,7 +168,7 @@ export default function CommunityScreen() {
             </PressableScale>
             <View style={{ flex: 1 }}>
               <Text style={[TYPE.title, { color: COLORS.warmBrown }]}>
-                {t("community.title")} 🐕
+                {t("community.title")}
               </Text>
               <Text style={[TYPE.subhead, { color: COLORS.mutedBrown, fontWeight: "500", marginTop: 2 }]}>
                 {t("community.subtitle")}
@@ -173,7 +176,7 @@ export default function CommunityScreen() {
             </View>
           </View>
           <View style={{ flexDirection: "row", alignItems: "center", gap: SPACING.sm }}>
-            <PressableScale
+            <PressableScale accessibilityRole="button" accessibilityLabel={t("events.title")}
               testID="events-button"
               onPress={() => router.push("/events")}
               style={{
@@ -189,9 +192,15 @@ export default function CommunityScreen() {
             >
               <CalendarDays size={20} color={COLORS.coral} />
             </PressableScale>
-            <PressableScale
+            <PressableScale accessibilityRole="button" accessibilityLabel={t("common.newPost")}
               testID="compose-button"
-              onPress={() => router.push("/forum-compose")}
+              onPress={() =>
+                router.push(
+                  activeCategory !== "All"
+                    ? { pathname: "/forum-compose", params: { category: activeCategory } }
+                    : "/forum-compose",
+                )
+              }
               style={{
                 backgroundColor: COLORS.coral,
                 width: 42,
@@ -221,6 +230,8 @@ export default function CommunityScreen() {
           <PressableScale
             key={key}
             testID={`sort-${key}`}
+            accessibilityRole="button"
+            accessibilityState={{ selected: sort === key }}
             onPress={() => setSort(key)}
             style={{
               flexDirection: "row",
@@ -266,6 +277,8 @@ export default function CommunityScreen() {
             <PressableScale
               key={cat}
               testID={`category-${cat}`}
+              accessibilityRole="button"
+              accessibilityState={{ selected: activeCategory === cat }}
               onPress={() => setActiveCategory(cat)}
               style={{
                 paddingHorizontal: SPACING.lg,

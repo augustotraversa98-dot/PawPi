@@ -1,4 +1,6 @@
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
+import { useQueryClient } from "@tanstack/react-query";
+import { goBackOr } from "@/utils/navigationBack";
 import { COLORS } from "@/constants/theme";
 import {
   View,
@@ -6,6 +8,7 @@ import {
   TextInput,
   TouchableOpacity,
   FlatList,
+  ActivityIndicator,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useRouter, useLocalSearchParams } from "expo-router";
@@ -26,6 +29,12 @@ const C = {
   mutedBrown: COLORS.mutedBrown,
 };
 
+// Stable "no rows" value. A `= []` default in the destructuring below is a NEW array on every render;
+// the follow-state effect depends on it and sets state, so while the list was loading, failed, or had
+// no pet the screen re-rendered forever (frozen UI, 100% CPU; found by the smoke-render harness,
+// night run 2026-12-02).
+const NO_PETS = [];
+
 // Followers / Following list (ticket 2.61): a searchable list of pets with a paw
 // follow/unfollow toggle; each row opens that pet's social profile. Real data +
 // empty states; the toggle is optimistic and reverts on error. Reached from the
@@ -45,7 +54,8 @@ export default function FollowsScreen() {
   // viewer's active pet so the list still shows the current pet's lists (2.67).
   const petId = params.petId || (viewerPetId ? String(viewerPetId) : "");
 
-  const { data: pets = [], isLoading, isError, refetch } = useFollowList(petId, rel, viewerPetId);
+  const { data, isLoading, isError, refetch } = useFollowList(petId, rel, viewerPetId);
+  const pets = Array.isArray(data) ? data : NO_PETS;
 
   const [query, setQuery] = useState("");
   // Local follow-state map seeded from the server flag; lets the toggle update
@@ -67,8 +77,14 @@ export default function FollowsScreen() {
     );
   }, [pets, query]);
 
+  const queryClient = useQueryClient();
+  // Rows with a follow request in flight: a second tap used to send the opposite request in parallel, and whichever
+  // answered last won.
+  const pendingRef = useRef(new Set());
   const toggleFollow = async (row) => {
     if (!viewerPetId || row.id === viewerPetId) return; // can't follow yourself
+    if (pendingRef.current.has(row.id)) return;
+    pendingRef.current.add(row.id);
     const wasFollowing = !!followState[row.id];
     setFollowState((s) => ({ ...s, [row.id]: !wasFollowing }));
     try {
@@ -78,10 +94,17 @@ export default function FollowsScreen() {
         body: JSON.stringify({ followerPetId: viewerPetId }),
       });
       if (!res.ok) throw await followFailure(res);
+      // The dog profiles (Follow button + follower counts), the following-first feed and friend streaks all read
+      // who follows whom: refresh them so going back does not show the old state.
+      queryClient.invalidateQueries({ queryKey: ["petProfile"] });
+      queryClient.invalidateQueries({ queryKey: ["posts", "feed"] });
+      queryClient.invalidateQueries({ queryKey: ["friend-streaks"] });
     } catch (e) {
       // Revert the optimistic flip on failure, and say why.
       setFollowState((s) => ({ ...s, [row.id]: wasFollowing }));
       alertFollowFailure(t, e, currentPet?.name);
+    } finally {
+      pendingRef.current.delete(row.id);
     }
   };
 
@@ -114,6 +137,7 @@ export default function FollowsScreen() {
         <TouchableOpacity
           testID={`follow-row-${item.id}`}
           onPress={() => openProfile(item)}
+          accessibilityRole="button"
           activeOpacity={0.85}
           style={{ flexDirection: "row", alignItems: "center", gap: 12, flex: 1 }}
         >
@@ -134,6 +158,8 @@ export default function FollowsScreen() {
           <TouchableOpacity
             testID={`follow-toggle-${item.id}`}
             onPress={() => toggleFollow(item)}
+            accessibilityRole="button"
+            accessibilityState={{ selected: following }}
             activeOpacity={0.85}
             style={{
               flexDirection: "row",
@@ -141,6 +167,7 @@ export default function FollowsScreen() {
               gap: 6,
               paddingHorizontal: 14,
               paddingVertical: 8,
+              minHeight: 44,
               borderRadius: 14,
               backgroundColor: following ? C.sand : C.coral,
               borderWidth: following ? 1.5 : 0,
@@ -186,11 +213,12 @@ export default function FollowsScreen() {
         }}
       >
         <TouchableOpacity
-          onPress={() => router.back()}
-          style={{ flexDirection: "row", alignItems: "center", gap: 4, padding: 6 }}
+          onPress={() => goBackOr(router, "/(tabs)")}
+          accessibilityRole="button"
+          style={{ flexDirection: "row", alignItems: "center", gap: 4, padding: 6, minHeight: 44 }}
         >
           <ChevronLeft size={22} color={C.coral} />
-          <Text style={{ color: C.coral, fontWeight: "700", fontSize: 15 }}>
+          <Text style={{ flexShrink: 1, color: C.coral, fontWeight: "700", fontSize: 15 }}>
             {t("common.back")}
           </Text>
         </TouchableOpacity>
@@ -223,6 +251,7 @@ export default function FollowsScreen() {
         >
           <Search size={18} color={C.mutedBrown} />
           <TextInput
+            accessibilityLabel={t("follows.searchPlaceholder")}
             testID="follows-search"
             value={query}
             onChangeText={setQuery}
@@ -236,11 +265,14 @@ export default function FollowsScreen() {
       <FlatList
         data={filtered}
         keyboardShouldPersistTaps="handled"
+        keyboardDismissMode="on-drag"
         keyExtractor={(item) => String(item.id)}
         renderItem={renderRow}
         contentContainerStyle={{ paddingBottom: insets.bottom + 24 }}
         ListEmptyComponent={
-          isLoading ? null : isError ? (
+          isLoading ? (
+            <ActivityIndicator testID="follows-loading" color={C.coral} style={{ marginTop: 40 }} />
+          ) : isError ? (
             // (AUDIT A-33) A failed load used to read as "no follows"; show a
             // retryable error instead.
             <View testID="follows-error" style={{ alignItems: "center", marginTop: 40 }}>
@@ -250,7 +282,7 @@ export default function FollowsScreen() {
               <TouchableOpacity
                 onPress={() => refetch()}
                 accessibilityRole="button"
-                style={{ backgroundColor: C.coral, paddingHorizontal: 20, paddingVertical: 10, borderRadius: 20 }}
+                style={{ backgroundColor: C.coral, paddingHorizontal: 20, paddingVertical: 10, borderRadius: 20, minHeight: 44, justifyContent: "center" }}
               >
                 <Text style={{ color: COLORS.cream, fontWeight: "700" }}>{t("common.retry")}</Text>
               </TouchableOpacity>
@@ -273,3 +305,7 @@ export default function FollowsScreen() {
     </View>
   );
 }
+
+// Route-level crash fallback: a render error here shows "Try again" / "Go home" for this screen
+// instead of the whole-app root boundary (which re-mounts the same crashing screen).
+export { RouteErrorBoundary as ErrorBoundary } from "@/components/ErrorBoundary";

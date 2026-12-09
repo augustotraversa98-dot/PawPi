@@ -9,6 +9,7 @@ import { startReminderNotificationSync } from "@/utils/reminderNotificationSync"
 import { startTelehealthReminderSync } from "@/utils/telehealthReminderSync";
 import { initNotifications } from "@/utils/notifications";
 import { registerPushTokenAsync } from "@/utils/registerPushToken";
+import { registerReminderBellCapture } from "@/utils/reminderBell";
 import {
   registerNotificationTapRouting,
   registerSharingNotificationRefresh,
@@ -16,6 +17,7 @@ import {
 import { recordAppOpenHour } from "@/utils/notificationPreferences";
 import { AuthModal } from "@/utils/auth/useAuthModal";
 import { wireQueryConnectivity } from "@/utils/connectivity";
+import { startOfflineOutbox } from "@/utils/offlineOutbox";
 import { OfflineBanner } from "@/components/OfflineBanner";
 import { AccessLostNotice } from "@/components/Pets/AccessLostNotice";
 import { ErrorBoundary } from "@/components/ErrorBoundary";
@@ -24,15 +26,18 @@ import { initLocaleFromStorage } from "@/i18n/localePreference";
 import { markBootStep } from "../../__create/boot-trace";
 import { recordRoute } from "@/utils/navTrail";
 import { useTelemetryLifecycle } from "@/telemetry/TelemetryProvider";
+import { useNudgeCleanup } from "@/hooks/useNudgeCleanup";
 import { forceLightAppearance } from "@/utils/tabBarGlass";
 
 SplashScreen.preventAutoHideAsync();
 // PawPi is a light, cream app with no dark theme: pin the native chrome (the iOS glass tab bar,
-// keyboard, alerts) to light so it never renders as a dark/black bar in dark mode.
+// keyboard, alerts; Android dialogs, pickers, status-bar icons) to light in dark mode.
 forceLightAppearance();
 markBootStep("layout:module-evaluated");
 // Tell React-Query about offline + background BEFORE any query mounts (A-06 / A-16).
 wireQueryConnectivity();
+// Health saves made offline are kept on the phone and sent once it is back online (utils/offlineOutbox).
+startOfflineOutbox();
 
 export default function RootLayout() {
   const { initiate, isReady, isAuthenticated, auth } = useAuth();
@@ -46,6 +51,9 @@ export default function RootLayout() {
   // component) so it is mounted exactly once for the life of the app, even across the
   // `!isReady` early return. Never throws; opt-out lives in Settings.
   useTelemetryLifecycle();
+
+  // Keep the daily "come back" nudge single: at every start and return to the app, on any screen, signed in or not.
+  useNudgeCleanup();
 
   // Screen breadcrumb for client diagnostics (memory only; see utils/navTrail).
   const pathname = usePathname();
@@ -81,6 +89,12 @@ export default function RootLayout() {
   useEffect(() => {
     if (!isAuthenticated) return undefined;
     return registerNotificationTapRouting();
+  }, [isAuthenticated]);
+
+  // Reminder pushes are listed in the bell: the ones shown from now on and those still in the notification centre.
+  useEffect(() => {
+    if (!isAuthenticated) return undefined;
+    return registerReminderBellCapture();
   }, [isAuthenticated]);
 
   // A sharing notification that arrives while the app is open refreshes who can see what.

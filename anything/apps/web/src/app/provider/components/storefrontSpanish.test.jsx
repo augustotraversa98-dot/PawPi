@@ -116,7 +116,7 @@ describe("storefront in Spanish", () => {
     }
     expect(screen.getByText("Veterinaria")).toBeInTheDocument();
     expect(screen.getByText("Tienda")).toBeInTheDocument();
-    expect(screen.getByText("desde $1.500")).toBeInTheDocument();
+    expect(screen.getByText("desde $ 1.500")).toBeInTheDocument();
     expect(screen.getByText("4,5")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Servicios" }));
     expect(screen.getByText("Oculto")).toBeInTheDocument();
@@ -243,7 +243,7 @@ describe("services in Spanish", () => {
     for (const text of ["Servicio", "Duración", "Precio", "Seña", "Estado", "Acciones", "Activo", "30 min"]) {
       expect(screen.getByText(text)).toBeInTheDocument();
     }
-    expect(screen.getByText("$ 1.500,00")).toBeInTheDocument();
+    expect(screen.getByText("$ 1.500")).toBeInTheDocument();
     expect(screen.getByText("$ 10,50")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Desactivar" }));
     expect(confirm).toHaveBeenCalledWith(
@@ -307,7 +307,7 @@ describe("products in Spanish", () => {
     show(<ProviderShop providerId={1} />);
 
     expect(await screen.findByText("Pedido #12")).toBeInTheDocument();
-    expect(await screen.findByText("ARS 49,90 · 4 en stock")).toBeInTheDocument();
+    expect(await screen.findByText("$ 49,90 · 4 en stock")).toBeInTheDocument();
     expect(screen.getByText("Pago: Pagado · Entrega: Recibido")).toBeInTheDocument();
     expect(screen.getByPlaceholderText("Precio (por ejemplo, 49,90)")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Agregar producto" }));

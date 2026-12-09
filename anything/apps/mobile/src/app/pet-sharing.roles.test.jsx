@@ -50,7 +50,7 @@ const sharedPet = (role) => ({
 const T = {
   en: {
     ownerOnlyTitle: "Only the owner manages sharing",
-    noPetTitle: "Add your dog first",
+    noPetTitle: "Add your pet first",
     familyBadge: "Family",
     caregiverBadge: "Caregiver",
     sharedBySam: "Shared by Sam",
@@ -64,7 +64,7 @@ const T = {
   },
   es: {
     ownerOnlyTitle: "Solo el dueño administra quién tiene acceso",
-    noPetTitle: "Primero sumá a tu perro",
+    noPetTitle: "Primero sumá a tu mascota",
     familyBadge: "Familia",
     caregiverBadge: "Cuidador",
     sharedBySam: "Compartido por Sam",
@@ -130,7 +130,7 @@ describe.each(["en", "es"])("Family & caregivers screen (%s)", (lang) => {
   test.each([
     ["family", "familyBadge"],
     ["caregiver", "caregiverBadge"],
-  ])("%s on a SHARED dog: no invite / revoke controls, who the owner is, their own role, a way to the household — and NEVER 'Add your dog first'", (role, badgeKey) => {
+  ])("%s on a SHARED dog: no invite / revoke controls, who the owner is, their own role, a way to the household — and NEVER 'Add your pet first'", (role, badgeKey) => {
     mockCurrentPet = { data: sharedPet(role), isLoading: false };
     const { getByTestId, queryByTestId, getByText, queryByText } = render(<PetSharingScreen />);
     expect(getByTestId("pet-sharing-owner-only")).toBeTruthy();
@@ -170,6 +170,22 @@ describe.each(["en", "es"])("Family & caregivers screen (%s)", (lang) => {
     expect(mockLeave.mutate).toHaveBeenCalledWith(20);
   });
 
+  test("R4-1-01: the owner on a 'Shared with me' row is never '@' + nothing, '@null' or a raw former_member_ username", () => {
+    mockCurrentPet = { data: null, isLoading: false };
+    mockShared = {
+      data: [
+        { id: 40, pet_id: 1, pet_name: "Kira", owner_username: null, role: "family", status: "active" },
+        { id: 41, pet_id: 2, pet_name: "Toby", owner_username: "former_member_ab12cd34ef", role: "family", status: "active" },
+      ],
+      isLoading: false,
+    };
+    const { getByTestId, queryByText, getByText } = render(<PetSharingScreen />);
+    fireEvent.press(getByTestId("tab-shared"));
+    expect(queryByText(/@\s|@null|@undefined|former_member_/)).toBeNull();
+    expect(getByText(new RegExp(`^${lang === "es" ? "de Dueño/a" : "from Pet parent"} · `))).toBeTruthy();
+    expect(getByText(new RegExp(`^${lang === "es" ? "de" : "from"} ${w.former} · `))).toBeTruthy();
+  });
+
   test("a PENDING invite shows the translated 'pending' word and accept / decline, and no Leave", () => {
     mockCurrentPet = { data: null, isLoading: false };
     mockShared = {
@@ -183,7 +199,7 @@ describe.each(["en", "es"])("Family & caregivers screen (%s)", (lang) => {
     expect(queryByTestId("leave-21")).toBeNull();
   });
 
-  test("a person with NO dog at all: the plain no-dog state (this is the ONLY place 'Add your dog first' appears), no redirect", () => {
+  test("a person with NO dog at all: the plain no-dog state (this is the ONLY place 'Add your pet first' appears), no redirect", () => {
     mockCurrentPet = { data: null, isLoading: false };
     const { getByTestId, getByText } = render(<PetSharingScreen />);
     expect(getByTestId("pet-sharing-no-pet")).toBeTruthy();
@@ -208,5 +224,27 @@ describe.each(["en", "es"])("Family & caregivers screen (%s)", (lang) => {
     expect(getByTestId("pet-sharing-no-pet")).toBeTruthy();
     expect(mockRouter.replace).not.toHaveBeenCalled();
     expect(mockRouter.push).not.toHaveBeenCalled();
+  });
+});
+
+// R4-4-13: a failed "who has access" read shows a translated error with Retry, not a blank section.
+describe.each([
+  ["en", "Something went wrong. Please try again."],
+  ["es", "Algo salió mal. Intentá de nuevo."],
+])("Family & caregivers load error (%s)", (lang, message) => {
+  beforeEach(() => {
+    global.__lang = lang;
+  });
+  afterAll(() => {
+    delete global.__lang;
+  });
+
+  test("OWNER: grants read failed → error + Retry", () => {
+    const refetch = jest.fn();
+    mockGrants = { data: undefined, isLoading: false, isError: true, refetch };
+    const { getByText, getByTestId } = render(<PetSharingScreen />);
+    expect(getByText(message)).toBeTruthy();
+    fireEvent.press(getByTestId("grants-error-retry"));
+    expect(refetch).toHaveBeenCalled();
   });
 });

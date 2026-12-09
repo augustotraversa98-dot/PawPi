@@ -13,7 +13,7 @@ import sql from '@/app/api/utils/sql';
 import { refund } from '@/app/api/utils/payments';
 
 vi.mock('@/auth', () => ({ auth: vi.fn() }));
-vi.mock('@/app/api/utils/sql', () => ({ default: vi.fn() }));
+vi.mock('@/app/api/utils/sql', () => ({ default: vi.fn(), getActiveTx: () => null, runWithTx: (_tx, fn) => fn() }));
 vi.mock('@/app/api/utils/payments', () => ({ refund: vi.fn() }));
 
 const SESSION = { user: { id: 42 }, expires: '9999999999' };
@@ -482,6 +482,79 @@ describe('PATCH /api/providers/[id]/bookings/[appointmentId]', () => {
       );
       const res = await PATCH(patchReq({ action: 'complete' }), PARAMS);
       expect(res.status).toBe(200);
+      expect(notifyCall()).toBeUndefined();
+    });
+  });
+
+  describe('reschedule (drag on the business calendar)', () => {
+    const LIVE = {
+      id: 55,
+      booking_status: 'confirmed',
+      status: 'scheduled',
+      order_id: null,
+      owner_user_id: 3,
+      appointment_date: '2026-06-16',
+      appointment_time: '12:00:00',
+      start_at: new Date('2026-06-16T15:00:00.000Z'),
+      end_at: new Date('2026-06-16T15:30:00.000Z'),
+      provider_name: 'Northside Vet',
+      provider_time_zone: 'America/Argentina/Buenos_Aires',
+      service_name: 'Checkup',
+    };
+    const move = { action: 'reschedule', start_at: '2026-06-17T16:00:00.000Z', end_at: '2026-06-17T16:45:00.000Z' };
+    const updateCall = () =>
+      sql.mock.calls.find((c) => (c?.[0] ?? []).join(' ').includes('SET start_at'));
+
+    it('moves start/end and the provider-local date/time, then tells the owner', async () => {
+      arrange([LIVE], [{ id: 55 }], [{ id: 900 }]);
+      const res = await PATCH(patchReq(move), PARAMS);
+      expect(res.status).toBe(200);
+      const v = updateCall().slice(1);
+      expect(v.slice(0, 4)).toEqual([
+        '2026-06-17T16:00:00.000Z',
+        '2026-06-17T16:45:00.000Z',
+        '2026-06-17',
+        '13:00:00',
+      ]);
+      expect((updateCall()[0] ?? []).join(' ')).toContain("booking_status IN ('requested', 'confirmed')");
+      const n = notifyValues();
+      expect(n[0]).toBe(3); // recipient = the owner
+      expect(n[2]).toBe('booking_rescheduled');
+      expect(JSON.parse(n[4])).toEqual({
+        service: 'Checkup',
+        provider: 'Northside Vet',
+        date: '2026-06-17',
+        time: '13:00:00',
+      });
+    });
+
+    it('a completed booking cannot be moved', async () => {
+      arrange([{ ...LIVE, booking_status: 'completed', status: 'completed' }]);
+      const res = await PATCH(patchReq(move), PARAMS);
+      expect(res.status).toBe(409);
+      expect(updateCall()).toBeUndefined();
+    });
+
+    it('400 for a missing or backwards time', async () => {
+      arrange([LIVE]);
+      const res = await PATCH(patchReq({ ...move, end_at: '2026-06-17T15:00:00.000Z' }), PARAMS);
+      expect(res.status).toBe(400);
+      expect((await res.json()).code).toBe('end_before_start');
+    });
+
+    it('the double-booking guard answers 409 slot_taken', async () => {
+      arrange([LIVE]);
+      sql.mockRejectedValueOnce(Object.assign(new Error('duplicate key'), { code: '23505' }));
+      const res = await PATCH(patchReq(move), PARAMS);
+      expect(res.status).toBe(409);
+      expect((await res.json()).code).toBe('slot_taken');
+      expect(notifyCall()).toBeUndefined();
+    });
+
+    it('a booking that changed meanwhile → 409 booking_changed, no notification', async () => {
+      arrange([LIVE], []);
+      const res = await PATCH(patchReq(move), PARAMS);
+      expect(res.status).toBe(409);
       expect(notifyCall()).toBeUndefined();
     });
   });

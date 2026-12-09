@@ -80,3 +80,13 @@ test("a walk with no route renders the 'No route recorded' note, not a crash", (
   expect(getByTestId("history-noroute-1")).toBeTruthy();
   expect(queryByTestId("history-map-1")).toBeNull();
 });
+
+// R4-4-09: a failed workspace read shows Retry, not "No walker workspace".
+test("providers read failed → error with Retry, not the no-workspace state", () => {
+  const refetch = jest.fn();
+  mockProviders = { data: undefined, isLoading: false, isError: true, refetch };
+  const { getByTestId, queryByText } = render(<WalkerHistoryScreen />);
+  expect(queryByText("No walker workspace")).toBeNull();
+  fireEvent.press(getByTestId("walker-history-error-retry"));
+  expect(refetch).toHaveBeenCalled();
+});

@@ -9,27 +9,32 @@ import {
   KeyboardAvoidingView,
   Keyboard,
   Alert,
+  BackHandler,
 } from "react-native";
 import { Image } from "expo-image";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { useRouter } from "expo-router";
+import { useRouter, useLocalSearchParams } from "expo-router";
 import { defaultWeightUnit } from "@/utils/weightUnit";
-import { parseWeight } from "@/utils/decimal";
-import { hasInvalidAge } from "@/utils/petAgeForm";
+import { parseWeight, parseWholeNumber } from "@/utils/decimal";
+import { AGE_MAX_YEARS, hasInvalidAge } from "@/utils/petAgeForm";
 import { ChevronLeft, Check } from "lucide-react-native";
 import { useTranslation } from "react-i18next";
 import AsyncStorage from "@react-native-async-storage/async-storage";
+import { onOnboardingPhoto } from "@/utils/onboardingPhotoBus";
 import UseDifferentAccountLink from "@/components/onboarding/UseDifferentAccountLink";
 import KeyboardAwareScrollView from "@/components/KeyboardAwareScrollView";
 import BirthdayOrAgeField from "@/components/Pets/BirthdayOrAgeField";
 import AdoptionDateField from "@/components/Pets/AdoptionDateField";
 import BreedPicker from "@/components/BreedPicker";
+import SpeciesPicker from "@/components/Pets/SpeciesPicker";
+import { breedListFor, DEFAULT_SPECIES, normalizeSpecies, speciesEmoji } from "@/constants/species";
+import { speciesT } from "@/utils/speciesCopy";
 import { formatDisplayDate } from "@/utils/canonicalDateTime";
 import { formatPetAge, getDisplayAgeParts } from "@/utils/petAge";
 import useUser from "@/utils/auth/useUser";
 import useUpload from "@/utils/useUpload";
 import { useQueryClient } from "@tanstack/react-query";
-import { getLocalPostDateString } from "@/utils/dateUtils";
+import { getLocalPostDateString, normalizePostDate } from "@/utils/dateUtils";
 import { friendlyErrorMessage } from "@/utils/appAlert";
 import { postOnboardingWelcome } from "@/utils/onboardingWelcome";
 import useHandleAvailability, { canSaveHandle } from "@/hooks/useHandleAvailability";
@@ -58,6 +63,9 @@ import { trackFunnel, trackTap } from "@/telemetry/track";
 import { useFormTelemetry } from "@/telemetry/useFormTelemetry";
 import { breedLabel } from "@/data/dogBreeds";
 import { uuidv4 } from "@/telemetry/uuid";
+import QuickSetupFlow from "@/components/onboarding/QuickSetupFlow";
+import { useSmartEntryStatus } from "@/hooks/useSmartEntryStatus";
+import useSelectedPetStore from "@/store/selectedPetStore";
 
 const TOTAL_STEPS = 9;
 
@@ -169,8 +177,10 @@ function enteredWeight(formData) {
 // check passes and the profile checklist item completes. "" years + "" months
 // (birthday-only path) stays null and lets `birthday` satisfy the age signal.
 export function computeAgeYears(formData) {
-  if (formData.ageYears !== "") return parseInt(formData.ageYears, 10);
-  if (formData.ageMonths !== "") return 0;
+  // " " counts as blank (parseInt(" ") is NaN, sent as null).
+  const years = parseWholeNumber(formData.ageYears).value;
+  if (years !== undefined) return years;
+  if (parseWholeNumber(formData.ageMonths).value !== undefined) return 0;
   return null;
 }
 
@@ -194,7 +204,7 @@ export function ageFieldsForNewPet(formData) {
   return {
     birthday: null,
     age_years: computeAgeYears(formData),
-    age_months: formData.ageMonths ? parseInt(formData.ageMonths, 10) : null,
+    age_months: parseWholeNumber(formData.ageMonths).value ?? null,
   };
 }
 
@@ -218,7 +228,11 @@ function OnboardingScreen() {
   const [upload, { loading: uploading }] = useUpload();
   const queryClient = useQueryClient();
 
-  const [currentStep, setCurrentStep] = useState(0);
+  // Order (0178): name + kind of pet (step 0) → the photo screen opens on top ("Let's meet Mango 🐱") while this
+  // wizard moves to step 1 underneath; the photo screen comes back here and hands over the photo (onboardingPhotoBus).
+  // Opened fresh from the photo screen (restart / deep link: no wizard underneath) → resume after the name step.
+  const { step: stepParam } = useLocalSearchParams?.() ?? {};
+  const [currentStep, setCurrentStep] = useState(stepParam === "1" ? 1 : 0);
   useEffect(() => {
     if (currentStep > 0 && currentStep < TOTAL_STEPS) {
       formTelemetry.step(`step_${currentStep}`);
@@ -226,6 +240,8 @@ function OnboardingScreen() {
   }, [currentStep, formTelemetry]);
   const [formData, setFormData] = useState({
     photo: null,
+    // The kind of pet (0178): asked first, on the name step. Dog is pre-selected (one tap less for most owners).
+    species: DEFAULT_SPECIES,
     name: "",
     handle: "",
     breed: "",
@@ -253,13 +269,15 @@ function OnboardingScreen() {
   const [isSubmitting, setIsSubmitting] = useState(false);
   // E6: the "ring started" payoff shown on the success screen (streak day 1 + welcome paw).
   const [welcome, setWelcome] = useState(null);
+  // The dog just created: the focus / quick-setup / recap steps run against it (QuickSetupFlow).
+  const [createdPet, setCreatedPet] = useState(null);
 
   // Load saved photo from photo onboarding step
   useEffect(() => {
     async function loadSavedData() {
       try {
         const savedPhoto = await AsyncStorage.getItem("onboarding_pet_photo");
-        if (savedPhoto) {
+        if (savedPhoto && !cancelledLoad) {
           setFormData((prev) => ({ ...prev, photo: savedPhoto }));
         }
 
@@ -282,7 +300,14 @@ function OnboardingScreen() {
         console.error("Error loading saved data:", error);
       }
     }
+    let cancelledLoad = false;
     loadSavedData();
+    // The photo screen (opened on top after the name step) hands its choice back here: a photo, or null on Skip.
+    const unsubscribe = onOnboardingPhoto((photo) => {
+      cancelledLoad = true;
+      setFormData((prev) => ({ ...prev, photo: photo || null }));
+    });
+    return unsubscribe;
   }, []);
 
   // Save progress, debounced so typing in a field (name, weight, notes, a
@@ -346,6 +371,13 @@ function OnboardingScreen() {
       return;
     }
 
+    if (currentStep === 0) {
+      // The photo screen comes next and greets the pet by name; this wizard waits at step 1 underneath.
+      setCurrentStep(1);
+      router.push({ pathname: "/onboarding-photo", params: { name: formData.name.trim(), species: formData.species } });
+      return;
+    }
+
     if (currentStep < TOTAL_STEPS - 1) {
       setCurrentStep(currentStep + 1);
     }
@@ -356,20 +388,33 @@ function OnboardingScreen() {
       setCurrentStep(currentStep - 1);
       return;
     }
-    // Step 0 (name) is the first wizard step, so there's no earlier step to go
-    // to — but the user still needs a way back to the photo screen they came
-    // from (previously the arrow was disabled here, stranding them). Pop to it
-    // when there's history; fall back to an explicit navigation otherwise.
+    // Step 0 (name) is the first screen of onboarding: Back pops to whatever opened it (or the photo screen when
+    // this wizard was reopened from it), and does nothing when there is no history.
     if (router.canGoBack?.()) {
       router.back();
-    } else {
-      router.replace("/onboarding-photo");
     }
   };
 
   const skipStep = () => {
     nextStep();
   };
+
+  // Android hardware Back / back gesture inside the wizard goes to the PREVIOUS STEP (like the on-screen arrow)
+  // instead of leaving the whole wizard for the photo screen. Step 0 keeps the default (pop to the photo screen);
+  // the success screen swallows it (the dog exists; the buttons lead on).
+  const prevStepRef = useRef(null);
+  prevStepRef.current = prevStep;
+  useEffect(() => {
+    const sub = BackHandler.addEventListener("hardwareBackPress", () => {
+      if (currentStep === TOTAL_STEPS) return true;
+      if (currentStep > 0) {
+        prevStepRef.current?.();
+        return true;
+      }
+      return false;
+    });
+    return () => sub.remove();
+  }, [currentStep]);
 
   const handleComplete = async () => {
     // The review step lets the user jump back and edit any field, so re-check
@@ -439,10 +484,10 @@ function OnboardingScreen() {
       console.log("[Onboarding] Step 2: Creating pet profile...");
 
       const finalProfile = {
-        name: formData.name,
+        name: formData.name.trim(),
         handle: formData.handle || suggestedHandles[0] || `user${Date.now()}`,
         avatar_url: uploadedAvatarUrl,
-        species: "dog",
+        species: normalizeSpecies(formData.species),
         breed: formData.breed || null,
         ...ageFieldsForNewPet(formData),
         gender: formData.gender || null,
@@ -482,41 +527,41 @@ function OnboardingScreen() {
       }
 
       const { pet } = await petResponse.json();
+      setCreatedPet(pet);
       console.log("[Onboarding] ✅ Pet profile created successfully");
       console.log("[Onboarding] Pet ID:", pet.id);
       console.log("[Onboarding] Pet name:", pet.name);
 
-      // Invalidate pets query so Feed will fetch the newly created pet
-      console.log("[Onboarding] Invalidating pets query...");
-      await queryClient.invalidateQueries({ queryKey: ["pets"] });
-      await queryClient.refetchQueries({ queryKey: ["pets"] });
-      console.log("[Onboarding] ✅ Pets query invalidated and refetched");
+      // From here on the dog EXISTS. Nothing below may turn that into a "could not save" error (the owner would
+      // retry and be bounced home, thinking the dog was lost): each follow-up step is best-effort.
+      try {
+        // Invalidate pets query so Feed will fetch the newly created pet
+        await queryClient.invalidateQueries({ queryKey: ["pets"] });
+        await queryClient.refetchQueries({ queryKey: ["pets"] });
 
-      // Step 3: Mark onboarding as completed
-      console.log("[Onboarding] Step 3: Marking onboarding as completed...");
-
-      const profileResponse = await fetch("/api/user-profile", {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ onboarding_completed: true }),
-      });
-
-      if (!profileResponse.ok) {
-        console.error("[Onboarding] WARNING: Failed to update user profile");
-      } else {
-        console.log("[Onboarding] ✅ User profile updated");
+        // Step 3: Mark onboarding as completed
+        const profileResponse = await fetch("/api/user-profile", {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ onboarding_completed: true }),
+        });
+        if (!profileResponse.ok) {
+          console.error("[Onboarding] WARNING: Failed to update user profile");
+        }
+      } catch (followUpError) {
+        console.error("[Onboarding] WARNING: refresh / profile update failed:", followUpError?.message);
       }
 
       // Step 4: Save to AsyncStorage as backup/cache
       console.log("[Onboarding] Step 4: Saving to AsyncStorage...");
-      await AsyncStorage.setItem("pet_profile", JSON.stringify(pet));
-      await AsyncStorage.setItem("has_completed_onboarding", "true");
+      await AsyncStorage.setItem("pet_profile", JSON.stringify(pet)).catch(() => {});
+      await AsyncStorage.setItem("has_completed_onboarding", "true").catch(() => {});
       console.log("[Onboarding] ✅ AsyncStorage updated");
 
       // Step 5: Create first daily moment if user chose to post
       const shouldCreateMoment = await AsyncStorage.getItem(
         "create_first_moment",
-      );
+      ).catch(() => null);
       console.log(
         "[Onboarding] Step 5: Checking if should create first moment...",
       );
@@ -524,81 +569,87 @@ function OnboardingScreen() {
       console.log("[Onboarding] Has uploaded avatar:", !!uploadedAvatarUrl);
 
       if (shouldCreateMoment === "true" && uploadedAvatarUrl) {
-        console.log("[Onboarding] Creating first daily moment post...");
+        try {
+          console.log("[Onboarding] Creating first daily moment post...");
 
-        const today = getLocalPostDateString();
-        console.log("[Onboarding] Today's date:", today);
+          const today = getLocalPostDateString();
+          console.log("[Onboarding] Today's date:", today);
 
-        // Check if daily post already exists
-        console.log("[Onboarding] Checking for existing daily post...");
-        const checkResponse = await fetch("/api/posts?limit=50");
-        const checkData = await checkResponse.json();
-        const existingDailyPost = checkData.posts?.find(
-          (p) =>
-            p.pet_id === pet.id && p.is_daily_update && p.post_date === today,
-        );
-
-        if (existingDailyPost) {
-          console.log(
-            "[Onboarding] ⚠️ Daily post already exists, skipping creation",
-          );
-          console.log("[Onboarding] Existing post ID:", existingDailyPost.id);
-        } else {
-          console.log(
-            "[Onboarding] No existing daily post, creating new one...",
+          // Check if daily post already exists
+          console.log("[Onboarding] Checking for existing daily post...");
+          const checkResponse = await fetch("/api/posts?limit=50");
+          const checkData = await checkResponse.json();
+          const existingDailyPost = checkData.posts?.find(
+            (p) =>
+              p.pet_id === pet.id && p.is_daily_update && normalizePostDate(p.post_date) === today,
           );
 
-          const postPayload = {
-            pet_id: pet.id,
-            image_url: uploadedAvatarUrl,
-            caption: `Meet ${formData.name}! 🐾`,
-            is_daily_update: true,
-          };
-
-          console.log(
-            "[Onboarding] Post payload:",
-            JSON.stringify(postPayload, null, 2),
-          );
-
-          const postResponse = await fetch("/api/posts", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify(postPayload),
-          });
-
-          if (!postResponse.ok) {
-            const errorData = await postResponse.json();
-            console.error(
-              "[Onboarding] WARNING: Failed to create first post:",
-              errorData,
-            );
-          } else {
-            const postData = await postResponse.json();
-            trackFunnel("activation", "first_post", { once: true });
+          if (existingDailyPost) {
             console.log(
-              "[Onboarding] ✅ First daily moment created successfully",
+              "[Onboarding] ⚠️ Daily post already exists, skipping creation",
             );
-            console.log("[Onboarding] Post ID:", postData.post?.id);
+            console.log("[Onboarding] Existing post ID:", existingDailyPost.id);
+          } else {
+            console.log(
+              "[Onboarding] No existing daily post, creating new one...",
+            );
 
-            // E6: the moment closed today's Moment segment — now START THE RING: seed the day-1
-            // streak + the labelled "PawPi Welcome" first paw. Honest, idempotent, never blocks.
-            const welcomeResult = await postOnboardingWelcome({
-              postId: postData.post?.id,
-              petId: pet.id,
-            });
-            if (welcomeResult) setWelcome(welcomeResult);
+            const postPayload = {
+              pet_id: pet.id,
+              image_url: uploadedAvatarUrl,
+              // Stored post text: in the owner's app language, never a fixed English sentence.
+              caption: t("onboarding.firstMomentCaption", { name: finalProfile.name }),
+              is_daily_update: true,
+            };
 
-            // Refetch query caches and wait for completion to ensure Feed sees the new post
-            console.log("[Onboarding] Refetching feed query caches...");
-            await queryClient.refetchQueries({ queryKey: ["posts"] });
-            await queryClient.refetchQueries({
-              queryKey: ["today-daily-update"],
+            console.log(
+              "[Onboarding] Post payload:",
+              JSON.stringify(postPayload, null, 2),
+            );
+
+            const postResponse = await fetch("/api/posts", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify(postPayload),
             });
-            console.log("[Onboarding] ✅ Query caches refetched and updated");
+
+            if (!postResponse.ok) {
+              const errorData = await postResponse.json();
+              console.error(
+                "[Onboarding] WARNING: Failed to create first post:",
+                errorData,
+              );
+            } else {
+              const postData = await postResponse.json();
+              trackFunnel("activation", "first_post", { once: true });
+              console.log(
+                "[Onboarding] ✅ First daily moment created successfully",
+              );
+              console.log("[Onboarding] Post ID:", postData.post?.id);
+
+              // E6: the moment closed today's Moment segment — now START THE RING: seed the day-1
+              // streak + the labelled "PawPi Welcome" first paw. Honest, idempotent, never blocks.
+              const welcomeResult = await postOnboardingWelcome({
+                postId: postData.post?.id,
+                petId: pet.id,
+              });
+              if (welcomeResult) setWelcome(welcomeResult);
+
+              // Refetch query caches and wait for completion to ensure Feed sees the new post
+              console.log("[Onboarding] Refetching feed query caches...");
+              await queryClient.refetchQueries({ queryKey: ["posts"] });
+              await queryClient.refetchQueries({
+                queryKey: ["today-daily-update"],
+              });
+              console.log("[Onboarding] ✅ Query caches refetched and updated");
+            }
           }
-        }
 
-        await AsyncStorage.removeItem("create_first_moment");
+        } catch (momentError) {
+          // The first moment is a bonus: a failure here must not hide that the dog was created.
+          console.error("[Onboarding] WARNING: first moment failed:", momentError?.message);
+        }
+        await AsyncStorage.removeItem("create_first_moment").catch(() => {});
       } else {
         console.log("[Onboarding] Skipping first moment creation");
         console.log("[Onboarding]   - shouldCreateMoment:", shouldCreateMoment);
@@ -607,8 +658,8 @@ function OnboardingScreen() {
 
       // Step 6: Clean up progress
       console.log("[Onboarding] Step 6: Cleaning up...");
-      await AsyncStorage.removeItem("onboarding_progress");
-      await AsyncStorage.removeItem("onboarding_pet_photo");
+      await AsyncStorage.removeItem("onboarding_progress").catch(() => {});
+      await AsyncStorage.removeItem("onboarding_pet_photo").catch(() => {});
       console.log("[Onboarding] ✅ Cleanup complete");
 
       console.log("[Onboarding] ========================================");
@@ -634,8 +685,25 @@ function OnboardingScreen() {
     }
   };
 
-  const goToRoutines = () => {
-    router.replace("/(tabs)/health");
+  // Recap → "See {dog}'s reminders": Health → Today, with the routines / vet reminders just created read fresh.
+  const goToRoutines = async () => {
+    if (createdPet?.id != null) {
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ["routines", String(createdPet.id)] }),
+        queryClient.invalidateQueries({ queryKey: ["vet-appointments"] }),
+        queryClient.invalidateQueries({ queryKey: ["vet-appointment-reminders"] }),
+      ]).catch(() => {});
+    }
+    router.replace("/(tabs)/health?section=today");
+  };
+
+  // Guided Quick add about the dog just created (only offered when Quick add is on for this person).
+  const smartEntryOn = useSmartEntryStatus();
+  const goToGuidedVoice = async () => {
+    if (createdPet?.id == null) return;
+    await queryClient.invalidateQueries({ queryKey: ["pets"] }).catch(() => {});
+    useSelectedPetStore.getState().setSelectedPetId(createdPet.id);
+    router.replace("/quick-add?guided=1");
   };
 
   const goToFeed = async () => {
@@ -665,7 +733,7 @@ function OnboardingScreen() {
   const renderStep = () => {
     switch (currentStep) {
       case 0:
-        return <StepName formData={formData} setFormData={setFormData} />;
+        return <StepName formData={formData} setFormData={setFormData} onSubmit={nextStep} />;
       case 1:
         return (
           <StepHandle
@@ -673,6 +741,7 @@ function OnboardingScreen() {
             setFormData={setFormData}
             suggestedHandles={suggestedHandles}
             availability={handleAvail}
+            onSubmit={nextStep}
           />
         );
       case 2:
@@ -690,7 +759,20 @@ function OnboardingScreen() {
       case 8:
         return <StepReview formData={formData} goToStep={goToStep} />;
       case TOTAL_STEPS:
-        return (
+        // Focus → optional Tracking / Health quick-setup → recap. Without the created pet (should not happen) the
+        // plain success screen still lands the owner in the app.
+        return createdPet?.id != null ? (
+          <QuickSetupFlow
+            pet={createdPet}
+            dogName={formData.name.trim() || createdPet.name || speciesT(t, formData.species, "onboarding.yourDogCap")}
+            welcome={welcome}
+            // Required lazily: the store pulls in the shared query client, which this screen does not otherwise need.
+            addRoutine={(routine) => require("@/store/routinesStore").default.getState().addRoutine(routine)}
+            onSeeReminders={goToRoutines}
+            onGoToApp={goToFeed}
+            onTalkToLog={smartEntryOn ? goToGuidedVoice : undefined}
+          />
+        ) : (
           <StepSuccess
             formData={formData}
             welcome={welcome}
@@ -736,12 +818,12 @@ function OnboardingScreen() {
     if (canGoNext()) return "";
     switch (currentStep) {
       case 0:
-        return t("onboarding.validation.name");
+        return speciesT(t, formData.species, "onboarding.validation.name");
       case 2:
         return t("onboarding.validation.breed");
       case 3:
         return hasInvalidAge({ ...formData, birthdayUnknown: true })
-          ? t("common.wholeNumber")
+          ? t("common.invalidAge", { max: AGE_MAX_YEARS })
           : t("onboarding.validation.age");
       case 4:
         return t("onboarding.validation.gender");
@@ -785,6 +867,7 @@ function OnboardingScreen() {
       {currentStep === 8 ? (
         // Review step - show "Create Profile" button
         <PressableScale
+          accessibilityRole="button"
           trackId="onboarding_done"
           onPress={handleComplete}
           disabled={isSubmitting}
@@ -806,7 +889,7 @@ function OnboardingScreen() {
             <>
               <Text style={[TYPE.headline, { color: "#FFF" }]}>
                 {t("onboarding.createProfile", {
-                  name: formData.name || t("onboarding.yourDog"),
+                  name: formData.name.trim() || speciesT(t, formData.species, "onboarding.yourDog"),
                 })}
               </Text>
               <Check size={22} color="#FFF" />
@@ -835,6 +918,7 @@ function OnboardingScreen() {
 
           {/* Next button */}
           <PressableScale
+            accessibilityRole="button"
             testID="onboarding-next"
             onPress={nextStep}
             disabled={!canGoNext()}
@@ -864,6 +948,7 @@ function OnboardingScreen() {
           {/* Skip button for optional steps */}
           {isOptionalStep && (
             <TouchableOpacity
+              accessibilityRole="button"
               onPress={() => {
                 trackTap("onboarding_skip");
                 skipStep();
@@ -918,6 +1003,7 @@ function OnboardingScreen() {
               onPress={prevStep}
               accessibilityRole="button"
               accessibilityLabel={t("onboarding.back")}
+              hitSlop={{ top: 4, bottom: 4, left: 4, right: 4 }}
               style={{
                 width: 40,
                 height: 40,
@@ -996,7 +1082,7 @@ function OnboardingScreen() {
 }
 
 // Step 1: Dog Name (Required)
-const StepName = ({ formData, setFormData }) => {
+const StepName = ({ formData, setFormData, onSubmit }) => {
   const { t } = useTranslation();
   const inputRef = useRef(null);
 
@@ -1004,9 +1090,21 @@ const StepName = ({ formData, setFormData }) => {
 
   return (
     <View style={{ flex: 1, paddingTop: SPACING.xs }}>
+      <View style={{ marginBottom: SPACING.lg }}>
+        <SpeciesPicker
+          title={t("species.pickerTitle")}
+          value={formData.species}
+          onChange={(species) =>
+            // A breed from the other species' list would be wrong: clear it when the kind of pet changes.
+            setFormData((prev) =>
+              prev.species === species ? prev : { ...prev, species, breed: "" },
+            )
+          }
+        />
+      </View>
       <StepHeader
-        icon="🐕"
-        title={t("onboarding.nameTitle")}
+        icon={speciesEmoji(formData.species)}
+        title={speciesT(t, formData.species, "onboarding.nameTitle")}
         subtitle={t("onboarding.nameSubtitle")}
       />
       <TextInput
@@ -1032,6 +1130,9 @@ const StepName = ({ formData, setFormData }) => {
           setFormData((prev) => ({ ...prev, name: text }))
         }
         autoCapitalize="words"
+        returnKeyType="next"
+        onSubmitEditing={onSubmit}
+        accessibilityLabel={speciesT(t, formData.species, "onboarding.nameTitle")}
       />
     </View>
   );
@@ -1043,9 +1144,10 @@ const StepHandle = ({
   setFormData,
   suggestedHandles,
   availability,
+  onSubmit,
 }) => {
   const { t } = useTranslation();
-  const dogName = formData.name || t("onboarding.yourDog");
+  const dogName = formData.name.trim() || speciesT(t, formData.species, "onboarding.yourDog");
 
   return (
     <View style={{ flex: 1, paddingTop: SPACING.xs }}>
@@ -1073,6 +1175,9 @@ const StepHandle = ({
               return (
                 <PressableScale
                   key={index}
+                  accessibilityRole="radio"
+                  accessibilityState={{ selected }}
+                  accessibilityLabel={`@${handle}`}
                   onPress={() => {
                     setFormData((prev) => ({ ...prev, handle }));
                   }}
@@ -1092,6 +1197,7 @@ const StepHandle = ({
                     style={[
                       TYPE.callout,
                       {
+                        flexShrink: 1,
                         fontWeight: "600",
                         color: selected ? "#FFF" : COLORS.warmBrown,
                       },
@@ -1142,6 +1248,10 @@ const StepHandle = ({
           setFormData((prev) => ({ ...prev, handle: sanitizeHandleInput(text) }));
         }}
         autoCapitalize="none"
+        autoCorrect={false}
+        returnKeyType="next"
+        onSubmitEditing={onSubmit}
+        accessibilityLabel={t("onboarding.handleCreateOwn")}
       />
       <HandleAvailabilityHint
         availability={availability}
@@ -1152,29 +1262,62 @@ const StepHandle = ({
   );
 };
 
-// Step 3: Breed (Optional)
+// Step 3: Breed (dog / cat list) or the kind of animal (other species)
 const StepBreed = ({ formData, setFormData }) => {
   const { t } = useTranslation();
-  const dogName = formData.name || t("onboarding.yourDog");
+  const hasBreedList = breedListFor(formData.species) !== null;
+  const dogName = formData.name.trim() || speciesT(t, formData.species, "onboarding.yourDog");
 
   return (
     <View style={{ flex: 1, paddingTop: SPACING.xs }}>
       <StepHeader
         icon={<PawMark size={24} color={COLORS.warmBrown} />}
-        title={t("onboarding.breedTitle", { name: dogName })}
-        subtitle={t("onboarding.breedSubtitle")}
+        title={
+          hasBreedList
+            ? t("onboarding.breedTitle", { name: dogName })
+            : t("species.kindTitle", { name: dogName })
+        }
+        subtitle={hasBreedList ? t("onboarding.breedSubtitle") : t("species.kindSubtitle")}
       />
 
-      {/* Searchable breed picker (canonical list + Mixed breed + type-your-own).
+      {/* Dog / cat: searchable breed picker (canonical list + Mixed breed + type-your-own).
           Constrains breed to consistent values while still allowing a rare
-          breed/cross to be saved deliberately. Breed stays required to continue. */}
-      <BreedPicker
-        scrollable
-        value={formData.breed}
-        onChange={(value) =>
-          setFormData((prev) => ({ ...prev, breed: value }))
-        }
-      />
+          breed/cross to be saved deliberately. Other species: free text for the
+          specific animal ("Budgie"). Stays required to continue. */}
+      {hasBreedList ? (
+        <BreedPicker
+          scrollable
+          species={formData.species}
+          value={formData.breed}
+          onChange={(value) =>
+            setFormData((prev) => ({ ...prev, breed: value }))
+          }
+        />
+      ) : (
+        <TextInput
+          testID="onboarding-kind"
+          style={[
+            TYPE.title,
+            {
+              backgroundColor: MATERIALS.surfaceSunken,
+              borderRadius: RADIUS.control,
+              padding: SPACING.lg,
+              fontSize: 20,
+              fontWeight: "600",
+              color: COLORS.warmBrown,
+              borderWidth: 2,
+              borderColor: formData.breed ? COLORS.coral : MATERIALS.hairline,
+            },
+          ]}
+          placeholder={t("species.kindPlaceholder")}
+          placeholderTextColor={COLORS.mutedBrown}
+          value={formData.breed}
+          onChangeText={(text) => setFormData((prev) => ({ ...prev, breed: text }))}
+          autoCapitalize="sentences"
+          maxLength={60}
+          accessibilityLabel={t("species.kindLabel")}
+        />
+      )}
     </View>
   );
 };
@@ -1182,7 +1325,7 @@ const StepBreed = ({ formData, setFormData }) => {
 // Step 4: Age (Required): the birth date, or an estimated age.
 const StepAge = ({ formData, setFormData }) => {
   const { t } = useTranslation();
-  const dogName = formData.name || t("onboarding.yourDog");
+  const dogName = formData.name.trim() || speciesT(t, formData.species, "onboarding.yourDog");
   const set = (patch) => setFormData((prev) => ({ ...prev, ...patch }));
 
   return (
@@ -1228,7 +1371,7 @@ const StepAge = ({ formData, setFormData }) => {
 // Step 5: Gender (Optional)
 const StepGender = ({ formData, setFormData }) => {
   const { t } = useTranslation();
-  const dogName = formData.name || t("onboarding.yourDog");
+  const dogName = formData.name.trim() || speciesT(t, formData.species, "onboarding.yourDog");
 
   // Gender must be a real value — the "Set up your dog's profile" checklist
   // excludes "unknown", so onboarding offers only the GENDER_VALUES the gate
@@ -1258,6 +1401,9 @@ const StepGender = ({ formData, setFormData }) => {
             <PressableScale
               key={option.value}
               testID={`onboarding-gender-${option.value}`}
+              accessibilityRole="radio"
+              accessibilityState={{ selected }}
+              accessibilityLabel={option.label}
               onPress={() =>
                 setFormData((prev) => ({ ...prev, gender: option.value }))
               }
@@ -1302,7 +1448,7 @@ const StepGender = ({ formData, setFormData }) => {
 // Step 6: Weight (Optional)
 const StepWeight = ({ formData, setFormData }) => {
   const { t } = useTranslation();
-  const dogName = formData.name || t("onboarding.yourDog");
+  const dogName = formData.name.trim() || speciesT(t, formData.species, "onboarding.yourDog");
   const inputRef = useRef(null);
 
   // Ticket 2.63: no auto-focus — the field is tappable; the keyboard opens on tap.
@@ -1316,6 +1462,7 @@ const StepWeight = ({ formData, setFormData }) => {
       />
 
       <TextInput
+        accessibilityLabel={t("onboarding.weightTitle", { name: dogName })}
         ref={inputRef}
         testID="onboarding-weight"
         style={[
@@ -1351,6 +1498,9 @@ const StepWeight = ({ formData, setFormData }) => {
         {["kg", "lbs"].map((unit) => (
           <PressableScale
             key={unit}
+            accessibilityRole="radio"
+            accessibilityState={{ selected: formData.weightUnit === unit }}
+            accessibilityLabel={unit}
             onPress={() =>
               setFormData((prev) => ({ ...prev, weightUnit: unit }))
             }
@@ -1383,7 +1533,7 @@ const StepWeight = ({ formData, setFormData }) => {
 // Step 7: Adoption date (optional). Separate from the birth date; it never replaces it.
 const StepAdoption = ({ formData, setFormData }) => {
   const { t } = useTranslation();
-  const dogName = formData.name || t("onboarding.yourDog");
+  const dogName = formData.name.trim() || speciesT(t, formData.species, "onboarding.yourDog");
 
   return (
     <View style={{ flex: 1, paddingTop: SPACING.xs }}>
@@ -1420,7 +1570,7 @@ const StepAdoption = ({ formData, setFormData }) => {
 // Step 8: Notes (Optional)
 const StepNotes = ({ formData, setFormData }) => {
   const { t } = useTranslation();
-  const dogName = formData.name || t("onboarding.yourDog");
+  const dogName = formData.name.trim() || speciesT(t, formData.species, "onboarding.yourDog");
 
   return (
     <View style={{ flex: 1, paddingTop: SPACING.xs }}>
@@ -1431,6 +1581,7 @@ const StepNotes = ({ formData, setFormData }) => {
       />
 
       <TextInput
+        accessibilityLabel={t("onboarding.notesTitle", { name: dogName })}
         style={[
           TYPE.body,
           {
@@ -1459,7 +1610,7 @@ const StepNotes = ({ formData, setFormData }) => {
 // Step 9: Review
 const StepReview = ({ formData, goToStep }) => {
   const { t } = useTranslation();
-  const dogName = formData.name || t("onboarding.yourDogCap");
+  const dogName = formData.name.trim() || speciesT(t, formData.species, "onboarding.yourDogCap");
 
   // The age as the profile will show it, with the birth date when it is known.
   const ageFields = ageFieldsForNewPet(formData);
@@ -1515,7 +1666,7 @@ const StepReview = ({ formData, goToStep }) => {
                 alignItems: "center",
               }}
             >
-              <Text style={{ fontSize: 60 }}>🐕</Text>
+              <Text style={{ fontSize: 60 }}>{speciesEmoji(formData.species)}</Text>
             </View>
           )}
         </View>
@@ -1595,6 +1746,7 @@ const ReviewRow = ({ label, value, onEdit, multiline }) => {
         style={[
           TYPE.subhead,
           {
+            flexShrink: 1,
             fontWeight: "700",
             color: COLORS.mutedBrown,
             textTransform: "uppercase",
@@ -1603,7 +1755,12 @@ const ReviewRow = ({ label, value, onEdit, multiline }) => {
       >
         {label}
       </Text>
-      <TouchableOpacity onPress={onEdit}>
+      <TouchableOpacity
+        onPress={onEdit}
+        accessibilityRole="button"
+        accessibilityLabel={t("onboarding.editField", { field: label })}
+        hitSlop={{ top: 12, bottom: 12, left: 16, right: 16 }}
+      >
         <Text style={[TYPE.callout, { fontWeight: "700", color: COLORS.coral }]}>
           {t("onboarding.reviewEdit")}
         </Text>
@@ -1632,7 +1789,7 @@ const ReviewRow = ({ label, value, onEdit, multiline }) => {
 const StepSuccess = ({ formData, welcome, goToRoutines, goToFeed }) => {
   const insets = useSafeAreaInsets();
   const { t } = useTranslation();
-  const dogName = formData.name || t("onboarding.yourDogCap");
+  const dogName = formData.name.trim() || speciesT(t, formData.species, "onboarding.yourDogCap");
   const started = !!welcome?.streak;
 
   return (
@@ -1724,6 +1881,7 @@ const StepSuccess = ({ formData, welcome, goToRoutines, goToFeed }) => {
 
       <View style={{ gap: SPACING.md }}>
         <PressableScale
+          accessibilityRole="button"
           onPress={goToRoutines}
           style={{
             backgroundColor: COLORS.coral,
@@ -1740,6 +1898,7 @@ const StepSuccess = ({ formData, welcome, goToRoutines, goToFeed }) => {
         </PressableScale>
 
         <PressableScale
+          accessibilityRole="button"
           onPress={goToFeed}
           style={{
             backgroundColor: MATERIALS.surfaceSunken,
@@ -1769,3 +1928,7 @@ export default function OnboardingScreenWithBoundary(props) {
     </ErrorBoundary>
   );
 }
+
+// Route-level crash fallback: a render error here shows "Try again" / "Go home" for this screen
+// instead of the whole-app root boundary (which re-mounts the same crashing screen).
+export { RouteErrorBoundary as ErrorBoundary } from "@/components/ErrorBoundary";

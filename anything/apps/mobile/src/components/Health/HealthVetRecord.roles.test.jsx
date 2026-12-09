@@ -71,7 +71,7 @@ beforeEach(() => {
   };
 });
 
-const expand = (screen) => fireEvent.press(screen.getByText(/Medical history|Historial médico/));
+const expand = (screen) => void screen /* the Medical history group is open from the start */;
 const openNotes = (screen) => {
   expand(screen);
   fireEvent.press(screen.getByTestId("history-tab-notes"));

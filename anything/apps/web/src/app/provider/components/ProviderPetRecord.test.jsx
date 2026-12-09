@@ -32,6 +32,12 @@ vi.mock("../hooks/useProviders", () => ({
   useAddLabResult: () => writes.addLabResult,
   useAddDocument: () => writes.addDocument,
 }));
+// The treatment-reminders card has its own test (CarePlansCard.test.jsx); here it draws nothing.
+vi.mock("../hooks/useCarePlans", () => ({
+  useCarePlans: () => ({ isLoading: false, data: { available: false } }),
+  useSendCarePlan: () => ({ mutate: vi.fn(), isPending: false }),
+  useWithdrawCarePlan: () => ({ mutate: vi.fn(), isPending: false }),
+}));
 vi.mock("sonner", () => ({
   toast: { success: vi.fn(), error: vi.fn() },
 }));

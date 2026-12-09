@@ -1,16 +1,14 @@
 import React, { useEffect, useMemo, useState } from "react";
-import {
-  View,
-  Text,
-  Image,
-  ActivityIndicator,
-  Modal,
-  Alert,
-} from "react-native";
+import { View, Text, ActivityIndicator, Modal, Alert } from "react-native";
+// Network photos: cached, downsampled, retried (see RemoteImage).
+import Image from "@/components/ui/RemoteImage";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { usePageSheetTopInset, useSafeInsetsOrZero } from "@/hooks/useSheetInsets";
 import { useRouter, useLocalSearchParams } from "expo-router";
+import { goBackOr } from "@/utils/navigationBack";
 import { useTranslation } from "react-i18next";
 import * as Location from "expo-location";
+import { requestLocationWithRationale } from "@/utils/permissionAlert";
 import {
   ArrowLeft,
   PawPrint,
@@ -37,6 +35,7 @@ import { isValidCoord } from "@/utils/walkBuddies";
 import {
   DogProfileCard,
   ListingDetailModal,
+  enumLabel,
 } from "@/components/adoption/AdoptionListingViews";
 
 // ADOPTION (ticket 2.12) — REPLACES the old "Coming soon" Adoption signpost. The owner
@@ -54,6 +53,7 @@ import {
 // copy changed.
 
 const TAB_KEYS = ["browse", "favorites", "applications"];
+const LOCATION_PATIENCE_MS = 3000;
 
 export default function AdoptionScreen() {
   const insets = useSafeAreaInsets();
@@ -82,16 +82,22 @@ export default function AdoptionScreen() {
   // it's already cached. A published+available dog opens; a gone/adopted/removed one
   // returns null (404) → a graceful "no longer available" notice, no crash. No param
   // → the normal hub. No param → the single fetch stays disabled.
-  const deepListingId = params.listingId ? String(params.listingId) : null;
-  const deepProviderId = params.providerId ? String(params.providerId) : null;
+  // A saved dog (Favoritos) opens through the same full fetch: the favorites row only carries name, breed and
+  // photos, so its detail used to lack age/sex/size/vaccination and always said "Gratis" (QA night N-41).
+  const [pendingOpen, setPendingOpen] = useState(() =>
+    params.listingId && params.providerId
+      ? { listingId: String(params.listingId), providerId: String(params.providerId) }
+      : null,
+  );
+  const deepListingId = pendingOpen?.listingId ?? null;
+  const deepProviderId = pendingOpen?.providerId ?? null;
   // Shares the same query key as BrowseTab's discover (cached, no extra fetch).
   const { data: deepPlaces } = useDiscoverProviders("adoption");
   const { data: deepListing, isLoading: deepLoading, isFetched: deepFetched } =
     useAdoptableListing(deepProviderId, deepListingId);
-  const [deepHandled, setDeepHandled] = useState(false);
 
   useEffect(() => {
-    if (deepHandled || !deepListingId || !deepProviderId) return;
+    if (!deepListingId || !deepProviderId) return;
     if (deepLoading || !deepFetched) return; // wait for the single-listing fetch
     if (deepListing) {
       const place =
@@ -108,9 +114,8 @@ export default function AdoptionScreen() {
         t("adoption.noLongerAvailableBody"),
       );
     }
-    setDeepHandled(true);
+    setPendingOpen(null);
   }, [
-    deepHandled,
     deepListingId,
     deepProviderId,
     deepListing,
@@ -132,7 +137,7 @@ export default function AdoptionScreen() {
           alignItems: "center",
         }}
       >
-        <PressableScale accessibilityLabel={t("common.back")} accessibilityRole="button" hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }} onPress={() => router.back()} style={{ marginRight: SPACING.md }}>
+        <PressableScale accessibilityLabel={t("common.back")} accessibilityRole="button" hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }} onPress={() => goBackOr(router, "/(tabs)/services")} style={{ marginRight: SPACING.md }}>
           <ArrowLeft size={22} color={COLORS.warmBrown} />
         </PressableScale>
         <View style={{ flex: 1 }}>
@@ -179,7 +184,7 @@ export default function AdoptionScreen() {
       {tab === "browse" ? (
         <BrowseTab onOpenListing={setOpenListing} />
       ) : tab === "favorites" ? (
-        <FavoritesTab onOpenListing={setOpenListing} />
+        <FavoritesTab onOpenSaved={setPendingOpen} />
       ) : (
         <ApplicationsTab />
       )}
@@ -223,9 +228,14 @@ function BrowseTab({ onOpenListing }) {
 
   useEffect(() => {
     let active = true;
+    // Never hold the list on a slow GPS fix: after this long show the most-recent list; a fix that arrives
+    // later re-sorts it by distance. With no fix (indoors, emulator) the spinner used to stay ~25 s (QA night N-40).
+    const patience = setTimeout(() => {
+      if (active) setLocated(true);
+    }, LOCATION_PATIENCE_MS);
     (async () => {
       try {
-        const { status } = await Location.requestForegroundPermissionsAsync();
+        const status = await requestLocationWithRationale(Location, t);
         if (status === "granted") {
           const pos = await Location.getCurrentPositionAsync({});
           const lat = pos?.coords?.latitude;
@@ -235,11 +245,13 @@ function BrowseTab({ onOpenListing }) {
       } catch {
         /* denied / unavailable → fall back to most-recent */
       } finally {
+        clearTimeout(patience);
         if (active) setLocated(true);
       }
     })();
     return () => {
       active = false;
+      clearTimeout(patience);
     };
   }, []);
 
@@ -272,11 +284,12 @@ function BrowseTab({ onOpenListing }) {
       >
         <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
           <MapPin size={14} color={COLORS.mutedBrown} />
-          <Text style={[TYPE.subhead, { fontWeight: "800", color: COLORS.mutedBrown }]}>
+          <Text style={[TYPE.subhead, { flexShrink: 1, fontWeight: "800", color: COLORS.mutedBrown }]}>
             {nearest ? t("adoption.nearestFirst") : t("adoption.recentlyAdded")}
           </Text>
         </View>
         <PressableScale
+          accessibilityRole="button"
           testID="open-filters"
           onPress={() => setFiltersOpen(true)}
           style={{
@@ -292,7 +305,7 @@ function BrowseTab({ onOpenListing }) {
           }}
         >
           <SlidersHorizontal size={15} color={count > 0 ? COLORS.coral : COLORS.warmBrown} />
-          <Text style={[TYPE.subhead, { color: count > 0 ? COLORS.coral : COLORS.warmBrown }]}>
+          <Text style={[TYPE.subhead, { flexShrink: 1, color: count > 0 ? COLORS.coral : COLORS.warmBrown }]}>
             {count > 0 ? t("adoption.filtersCount", { count }) : t("adoption.filters")}
           </Text>
         </PressableScale>
@@ -364,6 +377,8 @@ const VACC = ["up_to_date", "partial", "unknown"];
 
 function AdoptionFilterSheet({ visible, filters, onApply, onClear, onClose }) {
   const { t } = useTranslation();
+  const sheetTop = usePageSheetTopInset();
+  const { bottom: bottomInset } = useSafeInsetsOrZero();
   const [draft, setDraft] = useState(filters);
   useEffect(() => {
     if (visible) setDraft(filters);
@@ -385,13 +400,14 @@ function AdoptionFilterSheet({ visible, filters, onApply, onClear, onClose }) {
             alignItems: "center",
             justifyContent: "space-between",
             padding: SPACING.lg,
+            paddingTop: SPACING.lg + sheetTop,
           }}
         >
           <PressableScale accessibilityLabel={t("common.close")} accessibilityRole="button" hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }} onPress={onClose} testID="filters-close">
             <X size={22} color={COLORS.warmBrown} />
           </PressableScale>
           <Text style={[TYPE.headline, { color: COLORS.warmBrown }]}>{t("adoption.filters")}</Text>
-          <PressableScale onPress={onClear} testID="filters-clear">
+          <PressableScale accessibilityRole="button" onPress={onClear} testID="filters-clear">
             <Text style={[TYPE.body, { fontWeight: "700", color: COLORS.coral }]}>{t("adoption.clearAll")}</Text>
           </PressableScale>
         </GlassSurface>
@@ -399,12 +415,12 @@ function AdoptionFilterSheet({ visible, filters, onApply, onClear, onClose }) {
         <RefreshableScrollView inPageSheet contentContainerStyle={{ padding: SPACING.lg, paddingBottom: 40 }}>
           <FilterGroup label={t("adoption.filter.gender")}>
             {GENDERS.map((g) => (
-              <FilterPill key={g} label={g} active={draft.gender === g} onPress={() => toggle("gender", g)} />
+              <FilterPill key={g} label={enumLabel(t, "gender", g)} active={draft.gender === g} onPress={() => toggle("gender", g)} />
             ))}
           </FilterGroup>
           <FilterGroup label={t("adoption.filter.size")}>
             {SIZES.map((s) => (
-              <FilterPill key={s} label={s} active={draft.size === s} onPress={() => toggle("size", s)} />
+              <FilterPill key={s} label={enumLabel(t, "size", s)} active={draft.size === s} onPress={() => toggle("size", s)} />
             ))}
           </FilterGroup>
           <FilterGroup label={t("adoption.filter.age")}>
@@ -424,13 +440,14 @@ function AdoptionFilterSheet({ visible, filters, onApply, onClear, onClose }) {
           </FilterGroup>
           <FilterGroup label={t("adoption.filter.vaccination")}>
             {VACC.map((v) => (
-              <FilterPill key={v} label={v.replace(/_/g, " ")} active={draft.vaccination_status === v} onPress={() => toggle("vaccination_status", v)} />
+              <FilterPill key={v} label={enumLabel(t, "vaccination", v)} active={draft.vaccination_status === v} onPress={() => toggle("vaccination_status", v)} />
             ))}
           </FilterGroup>
         </RefreshableScrollView>
 
-        <View style={{ padding: SPACING.lg, borderTopWidth: 1, borderTopColor: MATERIALS.hairline }}>
+        <View testID="filters-footer" style={{ padding: SPACING.lg, paddingBottom: SPACING.lg + bottomInset, borderTopWidth: 1, borderTopColor: MATERIALS.hairline }}>
           <PressableScale
+            accessibilityRole="button"
             testID="filters-apply"
             onPress={() => onApply(draft)}
             style={{ backgroundColor: COLORS.coral, borderRadius: RADIUS.control, paddingVertical: 16, alignItems: "center" }}
@@ -476,7 +493,7 @@ function FilterPill({ label, active, onPress }) {
   );
 }
 
-function FavoritesTab({ onOpenListing }) {
+function FavoritesTab({ onOpenSaved }) {
   const { t } = useTranslation();
   const { data: favorites, isLoading, isError, refetch } = useAdoptionFavorites();
   return (
@@ -497,16 +514,7 @@ function FavoritesTab({ onOpenListing }) {
             key={fav.id}
             fav={fav}
             onPress={() =>
-              onOpenListing({
-                listing: {
-                  id: fav.listing_id,
-                  name: fav.listing_name,
-                  breed: fav.listing_breed,
-                  photo_urls: fav.listing_photo_urls,
-                  adoption_fee_cents: 0,
-                },
-                place: { id: fav.provider_id, name: fav.provider_name },
-              })
+              onOpenSaved({ listingId: String(fav.listing_id), providerId: String(fav.provider_id) })
             }
           />
         ))
@@ -518,7 +526,7 @@ function FavoritesTab({ onOpenListing }) {
 function FavoriteRow({ fav, onPress }) {
   const photo = Array.isArray(fav.listing_photo_urls) ? fav.listing_photo_urls[0] : null;
   return (
-    <PressableScale onPress={onPress}>
+    <PressableScale accessibilityRole="button" onPress={onPress}>
       <Card
         level="sm"
         radius={RADIUS.card}
@@ -596,7 +604,7 @@ function ApplicationCard({ app }) {
       {approved ? (
         <View style={{ flexDirection: "row", alignItems: "center", gap: 6, marginTop: SPACING.sm + 2 }}>
           <Check size={16} color="#3FA34D" />
-          <Text style={[TYPE.footnote, { color: "#3FA34D", fontWeight: "700" }]}>
+          <Text style={[TYPE.footnote, { flexShrink: 1, color: "#3FA34D", fontWeight: "700" }]}>
             {t("adoption.approvedNote")}
           </Text>
         </View>

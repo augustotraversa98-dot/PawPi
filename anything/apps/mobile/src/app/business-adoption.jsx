@@ -6,7 +6,6 @@ import {
   TouchableOpacity,
   ActivityIndicator,
   Alert,
-  Linking,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useRouter } from "expo-router";
@@ -34,6 +33,7 @@ import {
 import { useMyProfileId } from "@/hooks/useUserProfile";
 import { formatDisplayDate } from "@/utils/canonicalDateTime";
 import { friendlyErrorMessage } from "@/utils/appAlert";
+import { openUrlOrAlert } from "@/utils/openExternalUrl";
 
 // Business hub → Adoption applications review (ticket A2, extended by A3). A root-level pushed
 // screen (mirrors walker-walks) — NOT a 5th business tab. Lists the active shelter's incoming
@@ -173,14 +173,14 @@ function ApplicationCard({ app, t, onApprove, onDecline, onUnderReview, onMessag
         <ContactRow
           icon={<Mail size={14} color={COLORS.coral} />}
           value={email}
-          onPress={() => Linking.openURL(`mailto:${email}`)}
+          onPress={() => openUrlOrAlert(`mailto:${email}`, { value: email })}
         />
       ) : null}
       {phone ? (
         <ContactRow
           icon={<Phone size={14} color={COLORS.coral} />}
           value={phone}
-          onPress={() => Linking.openURL(`tel:${phone.replace(/[^\d+]/g, "")}`)}
+          onPress={() => openUrlOrAlert(`tel:${phone.replace(/[^\d+]/g, "")}`, { value: phone })}
         />
       ) : null}
 
@@ -267,7 +267,7 @@ function ApplicationCard({ app, t, onApprove, onDecline, onUnderReview, onMessag
               }}
             >
               <Eye size={16} color={COLORS.warmBrown} />
-              <Text style={[TYPE.callout, { color: COLORS.warmBrown, fontWeight: "700" }]}>
+              <Text style={[TYPE.callout, { flexShrink: 1, color: COLORS.warmBrown, fontWeight: "700" }]}>
                 {t("business.adoption.underReview")}
               </Text>
             </PressableScale>
@@ -438,7 +438,8 @@ export default function BusinessAdoptionScreen() {
               already
                 ? t("business.adoption.alreadyDecidedTitle")
                 : t("business.adoption.actionError"),
-              already ? t("business.adoption.alreadyDecidedBody") : err?.message,
+              // Never the raw server/network text (it could be English or technical).
+              already ? t("business.adoption.alreadyDecidedBody") : friendlyErrorMessage(err),
             );
           },
         },
@@ -590,6 +591,7 @@ export default function BusinessAdoptionScreen() {
               >
                 <Search size={18} color={COLORS.mutedBrown} />
                 <TextInput
+                  accessibilityLabel={t("business.adoption.searchPlaceholder")}
                   testID="adoption-search"
                   value={query}
                   onChangeText={setQuery}
@@ -652,3 +654,7 @@ export default function BusinessAdoptionScreen() {
     </View>
   );
 }
+
+// Route-level crash fallback: a render error here shows "Try again" / "Go home" for this screen
+// instead of the whole-app root boundary (which re-mounts the same crashing screen).
+export { RouteErrorBoundary as ErrorBoundary } from "@/components/ErrorBoundary";

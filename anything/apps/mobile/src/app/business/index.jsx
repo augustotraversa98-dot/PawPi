@@ -1,18 +1,11 @@
 import React, { useMemo, useState, useCallback } from "react";
-import {
-  View,
-  Text,
-  Image,
-  ScrollView,
-  Modal,
-  ActivityIndicator,
-  Alert,
-  Dimensions,
-  Switch,
-} from "react-native";
+import { View, Text, ScrollView, Modal, ActivityIndicator, Alert, useWindowDimensions } from "react-native";
+// Network photos: cached, downsampled, retried (see RemoteImage).
+import Image from "@/components/ui/RemoteImage";
+import { Switch } from "@/components/ui/Switch";
 import * as Location from "expo-location";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { useRouter } from "expo-router";
+import { useGuardedRouter } from "@/hooks/useGuardedRouter";
 import { useTranslation } from "react-i18next";
 import {
   Store,
@@ -62,9 +55,6 @@ import { friendlyErrorMessage } from "@/utils/appAlert";
 // Pending adoption-application statuses (the shelter's open queue) — counted for the Today glance.
 const PENDING_APP_STATUSES = ["submitted", "under_review", "pending"];
 
-const { width: SCREEN_W } = Dimensions.get("window");
-const TILE = (SCREEN_W - SPACING.xl * 2 - SPACING.md) / 2;
-
 // Business logo (round) or a Store fallback tile.
 function BusinessLogo({ uri, size = 48 }) {
   if (uri) {
@@ -94,6 +84,9 @@ function BusinessLogo({ uri, size = 48 }) {
 // One recent-moment tile: thumbnail (video poster or first image), a video badge, and the
 // paw + comment counts. Taps through to the shared provider-post detail.
 function MomentTile({ post, onPress, t }) {
+  // Live window width (not read once at load: on Android it can be stale, and it changes on rotate / split screen / foldables).
+  const { width: SCREEN_W } = useWindowDimensions();
+  const TILE = (SCREEN_W - SPACING.xl * 2 - SPACING.md) / 2;
   const isVideo = post?.media_type === "video";
   const images = Array.isArray(post?.image_urls) ? post.image_urls : [];
   const thumb = isVideo ? post?.video_thumbnail_url : images[0];
@@ -196,7 +189,7 @@ function GlanceRow({ testID, icon, label, value, detail, onPress, last }) {
           </Text>
         ) : null}
       </View>
-      <Text style={[TYPE.title2, { color: COLORS.warmBrown }]}>{value}</Text>
+      <Text style={[TYPE.title2, { flexShrink: 1, color: COLORS.warmBrown }]}>{value}</Text>
       {onPress ? <ChevronRight size={18} color={COLORS.mutedBrown} /> : null}
     </View>
   );
@@ -242,8 +235,10 @@ function AcceptingWalksCard({ providerId, t }) {
       }
       try {
         await setLive.mutateAsync({ accepting: next, lat, lng });
+        return true;
       } catch (e) {
         Alert.alert(t("business.available.error"), friendlyErrorMessage(e));
+        return false; // the switch goes back to the saved value
       }
     },
     [setLive, t],
@@ -293,7 +288,6 @@ function AcceptingWalksCard({ providerId, t }) {
       <Switch
         value={accepting}
         onValueChange={onToggle}
-        disabled={setLive.isPending}
         trackColor={{ true: COLORS.sageDark, false: COLORS.peach }}
         accessibilityLabel={t("business.available.title")}
         testID="business-accepting-walks-switch"
@@ -304,7 +298,7 @@ function AcceptingWalksCard({ providerId, t }) {
 
 export default function BusinessHome() {
   const insets = useSafeAreaInsets();
-  const router = useRouter();
+  const router = useGuardedRouter();
   const { t } = useTranslation();
 
   // The active business is resolved by the shared hook so all four tabs follow the switcher in
@@ -347,22 +341,26 @@ export default function BusinessHome() {
 
   // Today's active bookings (requested/confirmed) + the next one up, from the same read the
   // Bookings agenda uses. Declined/cancelled/completed and past dates are excluded.
+  // appointment_date is a DATE column: the API sends it as "2026-08-12T00:00:00.000Z" (the driver's
+  // UTC-midnight Date), so compare its first 10 characters, never the whole string (an exact
+  // `=== today` never matched and the Today count always read 0).
   const { todayBookingCount, nextBooking } = useMemo(() => {
     const today = toCanonicalDate(new Date());
+    const dayOf = (b) => b.appointment_date.slice(0, 10);
     const upcoming = bookings
       .filter(
         (b) =>
           (b.booking_status === "requested" || b.booking_status === "confirmed") &&
           typeof b.appointment_date === "string" &&
-          b.appointment_date >= today,
+          dayOf(b) >= today,
       )
       .sort((a, b) => {
-        const ka = `${a.appointment_date}T${a.appointment_time || "00:00"}`;
-        const kb = `${b.appointment_date}T${b.appointment_time || "00:00"}`;
+        const ka = `${dayOf(a)}T${a.appointment_time || "00:00"}`;
+        const kb = `${dayOf(b)}T${b.appointment_time || "00:00"}`;
         return ka < kb ? -1 : ka > kb ? 1 : 0;
       });
     return {
-      todayBookingCount: upcoming.filter((b) => b.appointment_date === today).length,
+      todayBookingCount: upcoming.filter((b) => dayOf(b) === today).length,
       nextBooking: upcoming[0] ?? null,
     };
   }, [bookings]);
@@ -723,7 +721,7 @@ export default function BusinessHome() {
           ) : (
             <Camera size={22} color="#FFF" />
           )}
-          <Text style={[TYPE.headline, { color: "#FFF" }]}>
+          <Text style={[TYPE.headline, { flexShrink: 1, color: "#FFF" }]}>
             {posting ? t("business.home.posting") : t("business.home.postMoment")}
           </Text>
         </PressableScale>
@@ -843,6 +841,7 @@ export default function BusinessHome() {
                     key={p.id}
                     onPress={() => pickProvider(p.id)}
                     accessibilityRole="button"
+                    accessibilityState={{ selected }}
                     testID={`business-provider-${p.id}`}
                     style={{
                       flexDirection: "row",

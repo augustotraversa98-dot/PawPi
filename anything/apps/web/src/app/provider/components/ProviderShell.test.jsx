@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { render, screen } from "@testing-library/react";
+import { render, screen, within, waitFor } from "@testing-library/react";
 import { MemoryRouter } from "react-router";
 
 // Every capability — a provider holding all of these sees every nav section.
@@ -104,12 +104,28 @@ describe("ProviderShell foundation", () => {
     expect(await screen.findByText("Happy Paws")).toBeInTheDocument();
     // shell chrome
     expect(screen.getByText("PawPi Provider")).toBeInTheDocument();
-    expect(screen.getByText("Bookings")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Bookings" })).toBeInTheDocument();
     // render-prop received the resolved active provider id
     expect(screen.getByText("active:1")).toBeInTheDocument();
   });
 
-  it("renders all 18 nav items, still one flat set of links", async () => {
+  it("on a phone, the menu button opens the sidebar as a drawer and the close button shuts it", async () => {
+    mockProviders([{ id: 1, name: "Happy Paws", provider_type: "vet" }]);
+    render(
+      <MemoryRouter>
+        <ProviderShell active="bookings">{() => <div />}</ProviderShell>
+      </MemoryRouter>,
+    );
+    await screen.findByText("Happy Paws");
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    screen.getByRole("button", { name: "Open menu" }).click();
+    const drawer = await screen.findByRole("dialog");
+    expect(within(drawer).getByRole("link", { name: "Bookings" })).toBeInTheDocument();
+    within(drawer).getAllByRole("button", { name: "Close menu" })[0].click();
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+  });
+
+  it("renders all 19 nav items, still one flat set of links", async () => {
     // A provider holding every capability sees every section (nothing filtered out).
     mockProviders([
       { id: 1, name: "Happy Paws", provider_type: "vet", capabilities: ALL_CAPS },
@@ -130,6 +146,7 @@ describe("ProviderShell foundation", () => {
       "Calendar",
       "Calendar import",
       "Storefront",
+      "My website",
       "Services",
       "Products",
       "Locations",
@@ -146,7 +163,12 @@ describe("ProviderShell foundation", () => {
     for (const label of labels) {
       expect(screen.getByRole("link", { name: label })).toBeInTheDocument();
     }
-    expect(screen.getAllByRole("link")).toHaveLength(labels.length);
+    // The nav items, plus the labelled link back to the public site (the logo duplicate is aria-hidden).
+    expect(screen.getAllByRole("link")).toHaveLength(labels.length + 1);
+    const site = screen.getByRole("link", { name: "PawPi website" });
+    expect(site).toHaveAttribute("href", "/");
+    // Visible text, not just an aria-label on the logo: a signed-in business has to be able to see the way out.
+    expect(site).toHaveTextContent("PawPi website");
   });
 
   it("renders the group headers in order and marks the active item", async () => {
@@ -372,5 +394,39 @@ describe("ProviderShell — admin moderation entry point (MOD2 PR2)", () => {
     );
     expect(await screen.findByText("Create your provider")).toBeInTheDocument();
     expect(screen.queryByText(/you're an admin/i)).not.toBeInTheDocument();
+  });
+});
+
+// Admin-console night run, problem 1: a signed-in business must always be able to reach the public site.
+describe("ProviderShell — the way back to the public site", () => {
+  const BIZ = [{ id: 1, name: "Happy Paws", provider_type: "vet", capabilities: ["vet"] }];
+
+  it("links the brand to the public homepage", async () => {
+    mockWith({ providers: BIZ });
+    render(
+      <MemoryRouter>
+        <ProviderShell active="dashboard">{() => <div />}</ProviderShell>
+      </MemoryRouter>,
+    );
+    await screen.findByText("Happy Paws");
+    expect(screen.getByRole("link", { name: "PawPi website" })).toHaveAttribute("href", "/");
+  });
+
+  it("keeps working when the admin probe 404s (www with ADMIN_CONSOLE_HOST set) — no admin link, no error screen", async () => {
+    global.fetch = vi.fn().mockImplementation((url) => {
+      if (url.includes("/api/admin/")) {
+        return Promise.resolve({ ok: false, status: 404, json: async () => ({ error: "not_found" }) });
+      }
+      const body = url.includes("/api/provider-invites") ? { invites: [] } : { providers: BIZ };
+      return Promise.resolve({ ok: true, status: 200, json: async () => body });
+    });
+    render(
+      <MemoryRouter>
+        <ProviderShell active="dashboard">{() => <div>panel body</div>}</ProviderShell>
+      </MemoryRouter>,
+    );
+    expect(await screen.findByText("panel body")).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: /moderation/i })).not.toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "PawPi website" })).toHaveAttribute("href", "/");
   });
 });

@@ -217,6 +217,8 @@ export default function PhotoHistory() {
                 >
                   {/* Area Header */}
                   <TouchableOpacity
+                    accessibilityRole="button"
+                      accessibilityState={{ expanded: isExpanded }}
                     onPress={() => toggleArea(area)}
                     style={{
                       padding: 16,

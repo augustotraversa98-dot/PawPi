@@ -41,7 +41,8 @@ describe("groupFeedDayCards", () => {
     expect(card.slides).toHaveLength(2);
     expect(card.author_count).toBe(2);
     // Slides are chronological (oldest first).
-    expect(card.slides.map((s) => s.post_id)).toEqual([1, 3]);
+    // Newest first (daily carousel, 0181): the latest moment leads, the earlier one is a swipe away.
+    expect(card.slides.map((s) => s.post_id)).toEqual([3, 1]);
     // Day-card-level totals are summed.
     expect(card.paw_count).toBe(3);
     expect(card.bark_count).toBe(1);

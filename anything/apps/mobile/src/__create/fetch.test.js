@@ -60,6 +60,23 @@ test('sends no Authorization header when nothing is stored', async () => {
   expect(init.headers.get('authorization')).toBeNull();
 });
 
+// "Every Google account lands on Mango" (1.0.7 (40)): the native cookie jar still held the previous account's session
+// cookie after sign-out, and the server reads a cookie before the Bearer token. First-party requests send no cookies.
+test('sends no cookies on first-party requests, so a previous account cookie cannot ride along', async () => {
+  await fetchToWeb('/api/pets');
+  expect(expoFetch.mock.calls[0][1].credentials).toBe('omit');
+
+  SecureStore.getItemAsync.mockResolvedValue(null);
+  resetCachedAuthForTests();
+  await fetchToWeb('/api/legal/consent', { method: 'POST', headers: { Authorization: 'Bearer new-account' } });
+  expect(expoFetch.mock.calls[1][1].credentials).toBe('omit');
+});
+
+test('keeps cookies when a caller asks for them explicitly (the sign-in WebView token read)', async () => {
+  await fetchToWeb('/api/auth/token', { credentials: 'include' });
+  expect(expoFetch.mock.calls[0][1].credentials).toBe('include');
+});
+
 test('does not leak the token to third-party hosts', async () => {
   await fetchToWeb('https://example.com/thing');
 
@@ -466,5 +483,49 @@ describe('in-memory session cache', () => {
     await fetchToWeb('/api/pets'); // default mock now resolves to the stored session
     expect(SecureStore.getItemAsync).toHaveBeenCalledTimes(2);
     expect(expoFetch.mock.calls[1][1].headers.get('authorization')).toBe('Bearer test-jwt');
+  });
+});
+
+describe('offline outbox (TestFlight 2026-12-08 item 2.5)', () => {
+  const { onlineManager } = require('@tanstack/react-query');
+  const outbox = require('@/utils/offlineOutbox');
+
+  beforeEach(() => {
+    outbox.__resetOutboxForTests();
+    setCachedAuth({ jwt: 'test-jwt', user: { id: 'u1' } });
+  });
+  afterEach(() => onlineManager.setOnline(true));
+
+  test('an online health save goes out once, carrying a replay key', async () => {
+    const res = await fetchToWeb('/api/health/food-logs', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: '{"petId":1}',
+    });
+    expect(res).toBeDefined();
+    expect(expoFetch).toHaveBeenCalledTimes(1);
+    const [, init] = expoFetch.mock.calls[0];
+    expect(init.headers.get('x-pawpi-replay-key')).toMatch(/^[0-9a-f-]{36}$/);
+    expect(init.headers.get('content-type')).toBe('application/json');
+  });
+
+  test('an offline health save is kept and answered 202 instead of failing', async () => {
+    onlineManager.setOnline(false);
+    const res = await fetchToWeb('/api/health/medical-care-logs', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: '{"petId":1,"status":"given"}',
+    });
+    expect(expoFetch).not.toHaveBeenCalled();
+    expect(res.status).toBe(202);
+    expect(outbox.pendingCount()).toBe(1);
+  });
+
+  test('a save outside the allow-list still fails offline as before', async () => {
+    onlineManager.setOnline(false);
+    expoFetch.mockRejectedValueOnce(new TypeError('Network request failed'));
+    await expect(
+      fetchToWeb('/api/routines', { method: 'POST', body: '{}' }),
+    ).rejects.toThrow('Network request failed');
   });
 });

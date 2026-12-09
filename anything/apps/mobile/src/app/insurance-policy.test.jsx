@@ -86,3 +86,16 @@ it("renders an existing policy with a CONTACT note (no pay button) when a premiu
   expect(getByTestId("ins-premium-note-7")).toBeTruthy();
   expect(queryByTestId("ins-pay-7")).toBeNull();
 });
+
+// Android pass D-08: a terms URL nothing can open alerts instead of an unhandled rejection.
+it("alerts when the terms link can't be opened", async () => {
+  const { Linking, Alert } = require("react-native");
+  const open = jest.spyOn(Linking, "openURL").mockRejectedValueOnce(new Error("no handler"));
+  const alert = jest.spyOn(Alert, "alert").mockImplementation(() => {});
+  const { getByTestId } = render(<InsurancePolicyScreen />);
+  fireEvent.press(getByTestId("ins-terms-link"));
+  expect(open).toHaveBeenCalledWith("https://insurer/terms");
+  await waitFor(() => expect(alert).toHaveBeenCalledWith("ins.termsOpenError"));
+  open.mockRestore();
+  alert.mockRestore();
+});

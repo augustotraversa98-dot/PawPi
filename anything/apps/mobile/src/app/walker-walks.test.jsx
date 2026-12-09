@@ -86,7 +86,7 @@ const walkerBooking = {
   booking_status: "confirmed",
   pet_name: "Rex",
   owner_name: "Ana",
-  appointment_date: "2026-06-20",
+  appointment_date: "2099-06-20",
 };
 
 beforeEach(() => {
@@ -138,7 +138,7 @@ test("renders a Start card per walker booking and filters out non-walker booking
         booking_status: "confirmed",
         pet_name: "Rex",
         owner_name: "Ana",
-        appointment_date: "2026-06-20",
+        appointment_date: "2099-06-20",
       },
       // A vet booking on the same inbox must NOT appear here.
       { id: 2, capability: "vet", booking_status: "confirmed", pet_name: "Milo" },
@@ -210,4 +210,47 @@ test("starting a walk with location DENIED shows the graceful no-map note (time 
   await waitFor(() => expect(getByTestId("walker-map-denied")).toBeTruthy());
   expect(queryByTestId("walker-live-map")).toBeNull();
   expect(mockWatch).not.toHaveBeenCalled();
+});
+
+// R4-4-09: slow / failed reads never read as "no workspace" / "no walks"; a failure has Retry.
+test("bookings loading → spinner, not the no-walks empty state", () => {
+  mockProviders = { data: [{ id: 3, name: "Paws" }], isLoading: false, refetch: jest.fn() };
+  mockBookings = { data: undefined, isLoading: true, refetch: jest.fn() };
+  const { getByTestId, queryByText } = render(<WalkerWalksScreen />);
+  expect(getByTestId("walker-walks-loading")).toBeTruthy();
+  expect(queryByText("No walks booked")).toBeNull();
+});
+
+test("bookings failed → translated error with Retry", () => {
+  const refetch = jest.fn();
+  mockProviders = { data: [{ id: 3, name: "Paws" }], isLoading: false, refetch: jest.fn() };
+  mockBookings = { data: undefined, isLoading: false, isError: true, refetch };
+  const { getByTestId, getByText } = render(<WalkerWalksScreen />);
+  expect(getByText("Something went wrong. Please try again.")).toBeTruthy();
+  fireEvent.press(getByTestId("walker-walks-error-retry"));
+  expect(refetch).toHaveBeenCalled();
+});
+
+test("workspace read failed → error, not the no-workspace empty state", () => {
+  const refetch = jest.fn();
+  mockProviders = { data: undefined, isLoading: false, isError: true, refetch };
+  const { getByTestId } = render(<WalkerWalksScreen />);
+  fireEvent.press(getByTestId("walker-walks-error-retry"));
+  expect(refetch).toHaveBeenCalled();
+});
+
+test("only confirmed walks from today on can be started (no Start on past, requested or done bookings)", () => {
+  mockProviders = { data: [{ id: 1, name: "Walkies" }], isLoading: false };
+  mockBookings = {
+    data: [
+      { ...walkerBooking, id: 1, pet_name: "Rex" },
+      { ...walkerBooking, id: 2, pet_name: "Past", appointment_date: "2020-01-01" },
+      { ...walkerBooking, id: 3, pet_name: "Asked", booking_status: "requested" },
+      { ...walkerBooking, id: 4, pet_name: "Done", booking_status: "completed" },
+    ],
+    refetch: jest.fn(),
+  };
+  const { queryByText } = render(<WalkerWalksScreen />);
+  expect(queryByText("Rex")).toBeTruthy();
+  for (const name of ["Past", "Asked", "Done"]) expect(queryByText(name)).toBeNull();
 });

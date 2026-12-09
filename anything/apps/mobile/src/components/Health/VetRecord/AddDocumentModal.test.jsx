@@ -6,7 +6,7 @@
 // who already allowed it; the "permission gate" block covers never asked / Not now / switched off.
 
 import React from "react";
-import { render, fireEvent, waitFor } from "@testing-library/react-native";
+import { render, fireEvent, waitFor, act } from "@testing-library/react-native";
 
 const mockUpload = jest.fn();
 const mockLaunch = jest.fn();
@@ -418,5 +418,104 @@ describe("permission gate before a document is sent to Anthropic", () => {
     fireEvent.press(utils.getByTestId("ai-doc-consent-privacy"));
     expect(open).toHaveBeenCalledWith("https://www.pawpi.info/privacy");
     open.mockRestore();
+  });
+});
+
+// Android dialogs show at most 3 buttons: the chooser keeps camera / library / file and is cancelable
+// (Back or a tap outside), instead of a 4th "Cancel" button Android silently dropped.
+test("Android: the file chooser has the 3 choices and can be cancelled with Back", () => {
+  const { Platform, Alert } = require("react-native");
+  const originalOS = Platform.OS;
+  Platform.OS = "android";
+  try {
+    jest.spyOn(Alert, "alert").mockImplementation(() => {});
+    Alert.alert.mockClear();
+    const { getByTestId } = render(
+      <AddDocumentModal visible petId={3} onClose={jest.fn()} onSaved={jest.fn()} />,
+    );
+    fireEvent.press(getByTestId("pick-document-photo"));
+    const [, , buttons, options] = Alert.alert.mock.calls[0];
+    expect(buttons).toHaveLength(3);
+    expect(buttons.map((b) => b.text)).toEqual(["Take a photo", "Choose a photo", "Choose a file (PDF or image)"]);
+    expect(options).toEqual({ cancelable: true });
+  } finally {
+    Platform.OS = originalOS;
+  }
+});
+
+// F-17 (Android QA): Back / the X on a form that already holds a picked file or a typed name used to
+// drop it silently. Now it asks first; an untouched form closes at once.
+describe("discard guard", () => {
+  const { Alert, Modal } = require("react-native");
+  beforeEach(() => {
+    jest.spyOn(Alert, "alert").mockImplementation(() => {});
+    Alert.alert.mockClear();
+  });
+  afterEach(() => Alert.alert.mockRestore());
+
+  test("an untouched form closes on Back without asking", () => {
+    const onClose = jest.fn();
+    const utils = render(<AddDocumentModal visible petId={3} onClose={onClose} onSaved={jest.fn()} />);
+    utils.UNSAFE_getAllByType(Modal)[0].props.onRequestClose();
+    expect(Alert.alert).not.toHaveBeenCalled();
+    expect(onClose).toHaveBeenCalled();
+  });
+
+  test("a typed name asks before discarding; Discard closes", () => {
+    const onClose = jest.fn();
+    const utils = render(<AddDocumentModal visible petId={3} onClose={onClose} onSaved={jest.fn()} />);
+    fireEvent.changeText(utils.getByPlaceholderText("e.g. Rabies certificate"), "Labwork");
+    utils.UNSAFE_getAllByType(Modal)[0].props.onRequestClose();
+    expect(onClose).not.toHaveBeenCalled();
+    const [title, , buttons] = Alert.alert.mock.calls.at(-1);
+    expect(title).toBe("Discard changes?");
+    fireEvent.press(utils.getByTestId("add-document-close"));
+    expect(onClose).not.toHaveBeenCalled();
+    buttons.find((b) => b.style === "destructive").onPress();
+    expect(onClose).toHaveBeenCalled();
+  });
+});
+
+// Night run 2 (R2-E): two taps on Save in the same frame upload the file once.
+test("a same-frame double tap on Save uploads once", async () => {
+  mockLaunch.mockResolvedValue({ canceled: false, assets: [{ uri: "file:///paper.jpg" }] });
+  mockUpload.mockReturnValue(new Promise(() => {}));
+  const utils = render(<AddDocumentModal visible petId={3} onClose={jest.fn()} onSaved={jest.fn()} />);
+  fireEvent.changeText(utils.getByPlaceholderText("e.g. Rabies certificate"), "Labwork");
+  await waitFor(() => fireEvent.press(utils.getByTestId("doc-choose-photo")));
+  await waitFor(() => expect(utils.getByText("Save document")).toBeTruthy());
+  const save = utils.UNSAFE_root.findAll(
+    (n) => n.props.testID === "doc-save" && typeof n.props.onPress === "function",
+  )[0];
+  await act(async () => {
+    save.props.onPress();
+    save.props.onPress();
+  });
+  expect(mockUpload).toHaveBeenCalledTimes(1);
+});
+
+// ── Night 7: R6-3-06 (file over the 25 MB cap) ──
+describe("night 7 size guard", () => {
+  const { Alert } = require("react-native");
+  let alertSpy;
+  beforeEach(() => {
+    wireFetch();
+    alertSpy = jest.spyOn(Alert, "alert").mockImplementation(() => {});
+  });
+  afterEach(() => alertSpy.mockRestore());
+
+  test("a picked file over 25 MB passes its size to the upload and says it is too big", async () => {
+    mockPickFile.mockResolvedValue({
+      canceled: false,
+      assets: [{ uri: "file:///scan.pdf", name: "scan.pdf", mimeType: "application/pdf", size: 40 * 1024 * 1024 }],
+    });
+    mockUpload.mockResolvedValue({ error: "Upload failed: File too large.", tooLarge: true });
+    const utils = render(<AddDocumentModal visible petId={3} onClose={jest.fn()} onSaved={jest.fn()} />);
+    fireEvent.changeText(utils.getByPlaceholderText("e.g. Rabies certificate"), "Scan");
+    await waitFor(() => fireEvent.press(utils.getByTestId("doc-choose-file")));
+    fireEvent.press(utils.getByText("Save document"));
+    await waitFor(() => expect(alertSpy).toHaveBeenCalled());
+    expect(mockUpload.mock.calls[0][0].reactNativeAsset.size).toBe(40 * 1024 * 1024);
+    expect(alertSpy.mock.calls[0][1]).toBe("That file is over 25 MB. Choose a smaller one or take a photo of it.");
   });
 });

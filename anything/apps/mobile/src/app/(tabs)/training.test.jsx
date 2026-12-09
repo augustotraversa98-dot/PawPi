@@ -55,9 +55,8 @@ beforeEach(() => {
   mockParams = {};
 });
 
-test("TRAINING_LESSONS mock has been removed from mockData", () => {
-  const mockData = require("@/data/mockData");
-  expect(mockData.TRAINING_LESSONS).toBeUndefined();
+test("TRAINING_LESSONS mock is gone: the sample-data module was deleted", () => {
+  expect(() => require("@/data/mockData")).toThrow(/Could not locate module|Cannot find module/);
 });
 
 test("renders real curriculum programs", () => {

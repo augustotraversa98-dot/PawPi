@@ -1,7 +1,7 @@
 import React, { useState } from "react";
 import { View, Text, ActivityIndicator } from "react-native";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { useRouter } from "expo-router";
+import useBottomClearance from "@/hooks/useBottomClearance";
+import { useGuardedRouter } from "@/hooks/useGuardedRouter";
 import { useTranslation } from "react-i18next";
 import {
   MessageSquare,
@@ -19,7 +19,7 @@ import {
 } from "lucide-react-native";
 import { COLORS } from "@/constants/colors";
 import { TYPE, RADIUS, SPACING } from "@/constants/theme";
-import { Card, PressableScale } from "@/components/ui";
+import { Card, PressableScale, ErrorState } from "@/components/ui";
 import { RefreshableScrollView } from "@/components/RefreshableScrollView";
 import {
   useMyBookings,
@@ -73,8 +73,10 @@ function openBooking(router, booking) {
 }
 
 export default function MyActivity() {
-  const insets = useSafeAreaInsets();
-  const router = useRouter();
+  // Services → My activity sits inside the tabs: the iOS tab bar floats over the end of the list, so
+  // pad by the tab-bar clearance, not just the home-indicator inset (night run 2026-12-02).
+  const bottomClearance = useBottomClearance();
+  const router = useGuardedRouter();
   const { t } = useTranslation();
 
   const { data: currentPet } = useCurrentPet();
@@ -117,6 +119,8 @@ export default function MyActivity() {
   // Spinner only while the primary aggregator loads (pet-scoped queries are disabled with no
   // pet, so they never hang; every count settles in as its query resolves).
   const loading = bookings.isLoading;
+  // A failed bookings read must not read as "no upcoming / no past bookings" (R4-4-04).
+  const bookingsFailed = bookings.isError && !bookings.data;
 
   // Return the combined promise (like the Discovery pane's single refetch) so
   // RefreshableScrollView can AWAIT it and keep the pull-to-refresh spinner up until every
@@ -147,7 +151,7 @@ export default function MyActivity() {
   return (
     <RefreshableScrollView
       refetch={refetch}
-      contentContainerStyle={{ padding: SPACING.lg, paddingBottom: insets.bottom + 40 }}
+      contentContainerStyle={{ padding: SPACING.lg, paddingBottom: bottomClearance + 40 }}
     >
       {/* Live walk — prominent, only when a walk is actually in progress. */}
       {liveWalk ? (
@@ -157,7 +161,15 @@ export default function MyActivity() {
           title={t("activity.liveWalk")}
           subtitle={t("activity.liveWalkSub")}
           accent
-          onPress={() => router.push("/walk-live")}
+          onPress={() =>
+            router.push({
+              pathname: "/walk-live",
+              params: {
+                sessionId: String(liveWalk.id),
+                ...(liveWalk.pet_id != null ? { petId: String(liveWalk.pet_id) } : {}),
+              },
+            })
+          }
         />
       ) : null}
 
@@ -172,7 +184,7 @@ export default function MyActivity() {
             : t("activity.emptyMessages")
         }
         badge={unreadCount > 0 ? unreadCount : null}
-        onPress={() => router.push("/provider-messages")}
+        onPress={() => router.push({ pathname: "/messages", params: { filter: "businesses" } })}
       />
 
       {/* Pending requests — bookings the owner made that the provider hasn't confirmed yet.
@@ -194,7 +206,9 @@ export default function MyActivity() {
           (requested) bookings are pulled into their own section above; only confirmed/other
           bookings render here. */}
       <SectionHeading text={t("activity.upcoming")} />
-      {confirmedUpcoming.length === 0 ? (
+      {bookingsFailed ? (
+        <ErrorState testID="activity-bookings-error" onRetry={() => bookings.refetch()} />
+      ) : confirmedUpcoming.length === 0 ? (
         <EmptyRow testID="activity-upcoming-empty" text={t("activity.emptyBookings")} />
       ) : (
         confirmedUpcoming.slice(0, 5).map((b) => (
@@ -215,8 +229,9 @@ export default function MyActivity() {
         />
       ) : null}
 
-      {/* Sitting visits doorway → the sitter-visits screen. Hidden when there are no active
-          visits. */}
+      {/* Sitting visits doorway → the owner's Pet sitting screen, which lists these visits at the top.
+          (It used to open /sitter-visits, the SITTER's staff workspace: "No sitter workspace".) Hidden
+          when there are no active visits. */}
       {activeVisits.length > 0 ? (
         <HubRow
           testID="activity-sitting"
@@ -224,7 +239,7 @@ export default function MyActivity() {
           title={t("activity.sitting")}
           subtitle={t("activity.active", { count: activeVisits.length })}
           badge={activeVisits.length}
-          onPress={() => router.push("/sitter-visits")}
+          onPress={() => router.push("/service/sitting")}
         />
       ) : null}
 
@@ -269,7 +284,7 @@ export default function MyActivity() {
 
       {/* Past appointments & reservations (useMyBookings().past). Collapsed by default so it
           never grows into a long list; the heading shows a real count + a chevron. */}
-      {past.length === 0 ? (
+      {bookingsFailed ? null : past.length === 0 ? (
         <>
           <SectionHeading text={t("activity.pastAndOthers")} />
           <EmptyRow testID="activity-past-empty" text={t("activity.emptyPast")} />
@@ -329,7 +344,7 @@ export default function MyActivity() {
 // it's self-contained.
 export function UpcomingBookingRow({ booking }) {
   const { t } = useTranslation();
-  const router = useRouter();
+  const router = useGuardedRouter();
   return (
     <HubRow
       testID={`activity-booking-${booking.id}`}
@@ -354,7 +369,7 @@ export function UpcomingBookingRow({ booking }) {
 // subtitle and routing). Carries the same status chip so a cancelled/declined/completed row is
 // clearly labelled. Pulls router itself so it's self-contained.
 export function PastBookingRow({ booking }) {
-  const router = useRouter();
+  const router = useGuardedRouter();
   const { t } = useTranslation();
   // Cancelled/declined bookings share this section (per #321) but aren't genuinely past — show
   // just the date, never a misleading "Past ·" prefix. Real past-dated rows keep the prefix.

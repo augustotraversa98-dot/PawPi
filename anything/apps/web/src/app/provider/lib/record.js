@@ -1,11 +1,12 @@
 // How the record screens show a stored date and open a stored file. Leaf module: no React, no router.
 
-// A date column or timestamp as the screen shows it: YYYY-MM-DD in English, dd/MM/yyyy in Spanish.
-export function formatRecordDate(value, lang) {
+import { formatDay } from "../i18n/lib/format";
+
+// A date column or timestamp as the screen shows it: YYYY-MM-DD in English, dd/MM/yyyy in Spanish. A timestamp
+// (created_at, vet_edited_at) is the day it was in Argentina, not the UTC day: a note at 22:30 kept its own date.
+export function formatRecordDate(value, lang, timeZone) {
   if (!value) return "—";
-  const day = String(value).slice(0, 10);
-  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(day);
-  return lang === "es" && match ? `${match[3]}/${match[2]}/${match[1]}` : day;
+  return formatDay(value, lang, timeZone) || String(value).slice(0, 10);
 }
 
 const PRIVATE_KEY = /^pets\/\d+\/[a-zA-Z0-9._-]+$/;

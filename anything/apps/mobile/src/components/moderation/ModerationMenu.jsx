@@ -6,6 +6,16 @@ import { COLORS, TYPE, RADIUS, SPACING, MATERIALS } from "@/constants/theme";
 import { PressableScale } from "@/components/ui";
 import { reportContent, blockUser } from "@/hooks/useModeration";
 import { friendlyErrorMessage } from "@/utils/appAlert";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+
+// Zero insets when there is no SafeAreaProvider (isolated tests) instead of a throw.
+function useBottomInset() {
+  try {
+    return useSafeAreaInsets()?.bottom || 0;
+  } catch {
+    return 0;
+  }
+}
 
 // Shared Report + Block overflow menu (Guideline 1.2, ticket T4). Drop ONE of these into any
 // UGC surface's header/row. It renders a "···" trigger that opens a sheet with:
@@ -60,6 +70,8 @@ export function ModerationMenu({
   const { t } = useTranslation();
   const [open, setOpen] = useState(false);
   const [view, setView] = useState("actions"); // "actions" | "reasons"
+  // Modals are edge-to-edge on Android (SDK 54): the sheet's last row must clear the 3-button nav bar (H-08).
+  const bottomInset = useBottomInset();
 
   const canReport = targetType != null && targetId != null;
   const canBlock = authorUserId != null;
@@ -127,20 +139,28 @@ export function ModerationMenu({
         <MoreHorizontal size={iconSize} color={iconColor} />
       </PressableScale>
 
-      <Modal visible={open} transparent animationType="fade" onRequestClose={close}>
+      <Modal
+        visible={open}
+        transparent
+        animationType="fade"
+        // Android Back on the reason list goes back to the actions, like the on-screen Back row.
+        onRequestClose={() => (view === "reasons" ? setView("actions") : close())}
+      >
         <Pressable
+          accessibilityRole="button"
           onPress={close}
           accessibilityLabel={t("moderation.dismissMenu")}
           style={{ flex: 1, backgroundColor: MATERIALS.overlay, justifyContent: "flex-end" }}
         >
           <Pressable
+            accessibilityRole="button"
             // Stop taps inside the sheet from dismissing it.
             onPress={() => {}}
             style={{
               backgroundColor: COLORS.card,
               borderTopLeftRadius: RADIUS.sheet,
               borderTopRightRadius: RADIUS.sheet,
-              paddingBottom: SPACING.xl,
+              paddingBottom: SPACING.xl + bottomInset,
               paddingTop: SPACING.sm,
             }}
           >

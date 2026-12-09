@@ -85,7 +85,7 @@ test("the burger opens a menu with every former More destination + My Dogs", () 
   [
     "Community",
     "My Hub",
-    "Dog Profile",
+    "Pet Profile",
     "Family & Caregivers",
     "Lost & Found",
     "Memories & Wrapped",
@@ -111,6 +111,23 @@ test("an account that is ALSO provider staff gets a Business entry → Business 
   expect(item).toBeTruthy();
   fireEvent.press(item);
   expect(mockPush).toHaveBeenCalledWith("/business");
+});
+
+test("a pure pet owner can register a business from the menu (no sign-out needed); staff don't see it", () => {
+  providersState.data = [];
+  providersState.isSuccess = true;
+  const first = render(<OwnerMenu />);
+  fireEvent.press(first.getByLabelText("Open menu"));
+  fireEvent.press(first.getByText("Register your pet business"));
+  expect(mockPush).toHaveBeenCalledWith("/vet-business-access");
+  first.unmount();
+
+  providersState.data = [{ id: 7, name: "Clinic" }];
+  const second = render(<OwnerMenu />);
+  fireEvent.press(second.getByLabelText("Open menu"));
+  expect(second.queryByText("Register your pet business")).toBeNull();
+  providersState.data = [];
+  delete providersState.isSuccess;
 });
 
 test("logout removes account storage but keeps language, notification prefs and the telemetry opt-out", async () => {
@@ -159,9 +176,9 @@ describe("every menu item opens its own screen", () => {
   const ITEMS = [
     ["Community", "/(tabs)/more/community"],
     ["My Hub", "/(tabs)/more/hub"],
-    ["Dog Profile", "/(tabs)/more/profile"],
+    ["Pet Profile", "/(tabs)/more/profile"],
     ["Family & Caregivers", "/pet-sharing"],
-    ["Household & dogs", "/household"], // the household screen used to have NO entry point at all (audit M10)
+    ["Household & pets", "/household"], // the household screen used to have NO entry point at all (audit M10)
     ["Lost & Found", "/lost-found"],
     ["Memories & Wrapped", "/memories"],
     ["Reminders & Routines", "/(tabs)/more/reminders"],
@@ -179,4 +196,16 @@ describe("every menu item opens its own screen", () => {
     expect(path).not.toBe("/");
     expect(mockReplace).not.toHaveBeenCalled(); // no navigation other than the one push
   });
+});
+
+// Round-2 J a11y: the trigger, close X and every row are labelled buttons with >=44pt targets.
+test("menu trigger, close and rows are accessible buttons", () => {
+  const s = render(<OwnerMenu />);
+  const trigger = s.getByLabelText("Open menu");
+  expect(trigger.props.accessibilityRole).toBe("button");
+  fireEvent.press(trigger);
+  const close = s.getByTestId("owner-menu-close");
+  expect(close.props.accessibilityRole).toBe("button");
+  expect(close.props.hitSlop).toEqual({ top: 11, bottom: 11, left: 11, right: 11 });
+  expect(s.getByRole("button", { name: "Log out" })).toBeTruthy();
 });

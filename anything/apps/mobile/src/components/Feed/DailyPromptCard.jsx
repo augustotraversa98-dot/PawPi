@@ -1,6 +1,6 @@
 import React from "react";
 import { View, Text } from "react-native";
-import { Camera, Sparkles, PawPrint } from "lucide-react-native";
+import { Camera, Sparkles, PawPrint, Plus } from "lucide-react-native";
 import { useTranslation } from "react-i18next";
 import {
   COLORS,
@@ -11,11 +11,25 @@ import {
   ELEVATION,
 } from "@/constants/theme";
 import { Card, PressableScale } from "@/components/ui";
+import { speciesEmoji } from "@/constants/species";
+import { canAddToToday } from "@/hooks/useDailyAllowance";
+
+// Daily carousel (0181): after the first item of the day, the card offers the next one — the video
+// after a photo, the photo after a video, or (lucky day) "add more, N left". It joins today's post.
+function addLabelKey(allowance) {
+  if (allowance.lucky) return "feed.promptAddMore";
+  if (allowance.can_post_video && !allowance.can_post_photo) return "feed.promptAddVideo";
+  if (allowance.can_post_photo && !allowance.can_post_video) return "feed.promptAddPhoto";
+  return "feed.promptAddMore";
+}
 
 export function DailyPromptCard({
   petName,
+  petSpecies,
   hasPostedToday,
   todayPostId,
+  // What the viewer may still add to today's post (null/undefined = unknown → no "add" button).
+  dailyAllowance = null,
   onPostPress,
   onViewTodayPost,
   // The viewer cannot post for this dog (a caregiver): its name. No post button, only what is going on.
@@ -57,7 +71,7 @@ export function DailyPromptCard({
             {t("feed.promptTitle")}
           </Text>
           <Text style={[TYPE.subhead, { color: COLORS.mutedBrown, marginTop: 2 }]}>
-            {t("feed.promptSubtitle", { petName })}
+            {t("feed.promptSubtitle", { petName, emoji: speciesEmoji(petSpecies) }).trim()}
           </Text>
         </View>
       </View>
@@ -89,7 +103,7 @@ export function DailyPromptCard({
             }}
           >
             <Camera size={20} color="#FFF" />
-            <Text style={[TYPE.headline, { color: "#FFF" }]}>
+            <Text style={[TYPE.headline, { flexShrink: 1, color: "#FFF" }]}>
               {t("feed.promptPostToday")}
             </Text>
           </PressableScale>
@@ -106,7 +120,7 @@ export function DailyPromptCard({
             }}
           >
             <PawPrint size={13} color={COLORS.terracotta} />
-            <Text style={[TYPE.footnote, { color: COLORS.terracotta, fontWeight: "600" }]}>
+            <Text style={[TYPE.footnote, { flexShrink: 1, color: COLORS.terracotta, fontWeight: "600" }]}>
               {t("feed.promptReminder", { petName })}
             </Text>
           </View>
@@ -133,8 +147,32 @@ export function DailyPromptCard({
               { color: "#388E3C", textAlign: "center", marginBottom: SPACING.sm },
             ]}
           >
-            {t("feed.promptPostedBody", { petName })}
+            {canAddToToday(dailyAllowance)
+              ? t("feed.promptPostedAddBody", { petName })
+              : t("feed.promptPostedBody", { petName })}
           </Text>
+          {canAddToToday(dailyAllowance) && onPostPress ? (
+            <PressableScale
+              onPress={onPostPress}
+              accessibilityRole="button"
+              testID="daily-prompt-add-more"
+              style={{
+                backgroundColor: COLORS.coral,
+                borderRadius: RADIUS.control,
+                paddingVertical: SPACING.sm,
+                paddingHorizontal: SPACING.lg,
+                flexDirection: "row",
+                alignItems: "center",
+                gap: 6,
+                marginBottom: SPACING.xs,
+              }}
+            >
+              <Plus size={16} color="#FFF" />
+              <Text style={[TYPE.subhead, { color: "#FFF", flexShrink: 1 }]}>
+                {t(addLabelKey(dailyAllowance), { count: dailyAllowance.remaining })}
+              </Text>
+            </PressableScale>
+          ) : null}
           {todayPostId && onViewTodayPost && (
             <PressableScale
               onPress={onViewTodayPost}

@@ -422,12 +422,14 @@ describe('POST /api/posts — media_type + daily-video gate', () => {
     expect(insertValues).toContain('https://cdn/x.mp4');
   });
 
-  it('ineligible user is rejected 403 and NOTHING is inserted', async () => {
-    process.env.VIDEO_ROLLOUT_PCT = '0'; // nobody eligible
+  it('daily carousel: ANY user may post a video now — no lottery 403, even at 0% lucky rollout', async () => {
+    process.env.VIDEO_ROLLOUT_PCT = '0'; // nobody lucky
     auth.mockResolvedValue({ user: { id: 'auth-1' } });
     sql
       .mockResolvedValueOnce([{ id: 50 }]) // user_profiles lookup
-      .mockResolvedValueOnce([{ id: 9 }]); // pet ownership
+      .mockResolvedValueOnce([{ id: 9 }]) // pet ownership
+      .mockResolvedValueOnce([{ id: 124 }]) // INSERT ... RETURNING id
+      .mockResolvedValueOnce([{ id: 124, media_type: 'video' }]); // full fetch
 
     const res = await POST(
       postReq({
@@ -437,9 +439,7 @@ describe('POST /api/posts — media_type + daily-video gate', () => {
       }),
     );
 
-    expect(res.status).toBe(403);
-    // Only the profile + pet lookups ran — no INSERT.
-    expect(sql).toHaveBeenCalledTimes(2);
+    expect(res.status).toBe(201);
   });
 
   it('video post without video_url is rejected 400 before any eligibility check', async () => {
@@ -521,5 +521,163 @@ describe('POST /api/posts — owner-local post_date', () => {
 
     expect(queryValues(2)).toContain('2026-09-09');
     expect(queryValues(3)).toContain('2026-09-09');
+  });
+});
+
+// Daily carousel (migration 0181): per author per pet per owner-local day, everyone may add 1 photo +
+// 1 video; the day's lucky users (deterministic draw, VIDEO_ROLLOUT_PCT/LUCKY_ROLLOUT_PCT) up to 4.
+describe('POST /api/posts — daily carousel allowance', () => {
+  const daily = (extra = {}) =>
+    postReq({ pet_id: 9, image_url: 'https://cdn/p.jpg', is_daily_update: true, post_date: '2026-12-09', ...extra });
+  const dailyVideo = () =>
+    daily({ image_url: undefined, media_type: 'video', video_url: 'https://cdn/v.mp4' });
+  const setup = (existing) => {
+    auth.mockResolvedValue({ user: { id: 'auth-1' } });
+    sql
+      .mockResolvedValueOnce([{ id: 50, local_today: '2026-12-09' }]) // profile
+      .mockResolvedValueOnce([{ id: 9 }]) // pet ownership
+      .mockResolvedValueOnce(existing); // today's items for this author + pet
+  };
+
+  it('a photo in the morning, the video in the afternoon: 201, stored in slot 2 of the same day', async () => {
+    process.env.VIDEO_ROLLOUT_PCT = '0';
+    setup([{ id: 1, media_type: 'image', daily_slot: 1 }]);
+    sql
+      .mockResolvedValueOnce([{ id: 2 }]) // INSERT
+      .mockResolvedValueOnce([{ id: 2, media_type: 'video' }]); // full fetch
+
+    const res = await POST(dailyVideo());
+
+    expect(res.status).toBe(201);
+    const insertSql = queryText(3).toLowerCase();
+    expect(insertSql).toContain('daily_slot');
+    expect(queryValues(3)).toContain(2); // slot 2
+    expect(queryValues(3)).toContain('2026-12-09'); // same day → same day card
+  });
+
+  it('video first, the photo later: also allowed (either order)', async () => {
+    process.env.VIDEO_ROLLOUT_PCT = '0';
+    setup([{ id: 1, media_type: 'video', daily_slot: 1 }]);
+    sql.mockResolvedValueOnce([{ id: 2 }]).mockResolvedValueOnce([{ id: 2 }]);
+
+    const res = await POST(daily());
+
+    expect(res.status).toBe(201);
+    expect(queryValues(3)).toContain(2);
+  });
+
+  it('the first item of the day never names daily_slot (works before migration 0181 too)', async () => {
+    setup([]);
+    sql.mockResolvedValueOnce([{ id: 1 }]).mockResolvedValueOnce([{ id: 1 }]);
+
+    const res = await POST(daily());
+
+    expect(res.status).toBe(201);
+    expect(queryText(3).toLowerCase()).not.toContain('daily_slot');
+  });
+
+  it('a second photo on a normal day is refused (400 daily_photo_used) and nothing is inserted', async () => {
+    process.env.VIDEO_ROLLOUT_PCT = '0';
+    setup([{ id: 1, media_type: 'image', daily_slot: 1 }]);
+
+    const res = await POST(daily());
+    const body = await res.json();
+
+    expect(res.status).toBe(400);
+    expect(body.code).toBe('daily_photo_used');
+    expect(sql).toHaveBeenCalledTimes(3); // no INSERT
+  });
+
+  it('a second video on a normal day is refused (daily_video_used)', async () => {
+    process.env.VIDEO_ROLLOUT_PCT = '0';
+    setup([{ id: 1, media_type: 'video', daily_slot: 1 }]);
+
+    const res = await POST(dailyVideo());
+
+    expect(res.status).toBe(400);
+    expect((await res.json()).code).toBe('daily_video_used');
+  });
+
+  it('photo + video already posted on a normal day: daily_limit_reached', async () => {
+    process.env.VIDEO_ROLLOUT_PCT = '0';
+    setup([
+      { id: 1, media_type: 'image', daily_slot: 1 },
+      { id: 2, media_type: 'video', daily_slot: 2 },
+    ]);
+
+    const res = await POST(daily());
+
+    expect(res.status).toBe(400);
+    expect((await res.json()).code).toBe('daily_limit_reached');
+  });
+
+  it('a lucky user may add a 3rd item (any kind) — slot 3', async () => {
+    process.env.VIDEO_ROLLOUT_PCT = '100'; // everyone lucky
+    setup([
+      { id: 1, media_type: 'image', daily_slot: 1 },
+      { id: 2, media_type: 'video', daily_slot: 2 },
+    ]);
+    sql.mockResolvedValueOnce([{ id: 3 }]).mockResolvedValueOnce([{ id: 3 }]);
+
+    const res = await POST(daily());
+
+    expect(res.status).toBe(201);
+    expect(queryValues(3)).toContain(3);
+  });
+
+  it('a lucky user stops at 4 items', async () => {
+    process.env.VIDEO_ROLLOUT_PCT = '100';
+    setup([1, 2, 3, 4].map((n) => ({ id: n, media_type: 'image', daily_slot: n })));
+
+    const res = await POST(daily());
+
+    expect(res.status).toBe(400);
+    expect((await res.json()).code).toBe('daily_limit_reached');
+  });
+
+  it('a lost race on the slot (unique violation) is a clean 409, not a 500', async () => {
+    process.env.VIDEO_ROLLOUT_PCT = '0';
+    setup([{ id: 1, media_type: 'image', daily_slot: 1 }]);
+    sql.mockRejectedValueOnce(Object.assign(new Error('duplicate key'), { code: '23505' }));
+
+    const res = await POST(dailyVideo());
+
+    expect(res.status).toBe(409);
+    expect((await res.json()).code).toBe('daily_slot_taken');
+  });
+
+  it('a database without migration 0181 answers the second item with daily_carousel_unavailable', async () => {
+    process.env.VIDEO_ROLLOUT_PCT = '0';
+    setup([{ id: 1, media_type: 'image', daily_slot: null }]);
+    sql.mockRejectedValueOnce(Object.assign(new Error('column "daily_slot" does not exist'), { code: '42703' }));
+
+    const res = await POST(dailyVideo());
+
+    expect(res.status).toBe(409);
+    expect((await res.json()).code).toBe('daily_carousel_unavailable');
+  });
+});
+
+describe('GET /api/posts — daily carousel bump', () => {
+  it("sorts a pet's daily moments of one day at the NEWEST one's time (feed_sort_at)", async () => {
+    auth.mockResolvedValue(undefined);
+    sql.mockResolvedValueOnce([]).mockResolvedValueOnce([]);
+
+    await GET(feedReq('?viewerPetId=1'));
+
+    for (const i of [0, 1]) {
+      const text = queryText(i).toLowerCase();
+      expect(text).toContain('max(p.created_at) over (partition by p.pet_id, p.post_date, p.is_daily_update)');
+      expect(text).toMatch(/order by feed_sort_at desc/);
+    }
+  });
+
+  it('mergeFollowingByRecency orders by feed_sort_at when present (a bumped day card beats a newer business post)', () => {
+    const pet = [{ id: 1, created_at: '2026-12-09T09:00:00Z', feed_sort_at: '2026-12-09T17:00:00Z' }];
+    const biz = [{ id: 7, item_type: 'provider_post', created_at: '2026-12-09T12:00:00Z' }];
+
+    const out = mergeFollowingByRecency(pet, biz, 10);
+
+    expect(out.map((p) => p.id)).toEqual([1, 7]);
   });
 });

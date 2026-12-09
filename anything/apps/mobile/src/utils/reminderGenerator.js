@@ -1,6 +1,8 @@
 import { ROUTINE_TYPES, ROUTINE_FREQUENCY } from "@/data/routinesData";
 import { REMINDER_STATUS } from "@/data/remindersData";
 import { formatDisplayDate } from "@/utils/canonicalDateTime";
+import { normalizeRoutineShape } from "@/utils/routineShape";
+import { displayMealName } from "@/utils/mealNames";
 import {
   gt,
   actionLabel,
@@ -81,7 +83,9 @@ function assertCadenceHonored(routine) {
  * Generate reminders from a routine
  * Creates reminders for the next 7-14 days based on routine schedule
  */
-export function generateRemindersFromRoutine(routine, daysAhead = 14) {
+export function generateRemindersFromRoutine(rawRoutine, daysAhead = 14) {
+  // Malformed stored lists (e.g. an object where a list belongs) read as empty instead of throwing.
+  const routine = normalizeRoutineShape(rawRoutine);
   assertCadenceHonored(routine);
   if (isRoutineDeleted(routine) || !routine.isActive || !routine.notificationEnabled) {
     return [];
@@ -234,6 +238,8 @@ function generateFeedingReminders(
     const [hours, minutes] = meal.time.split(":");
     const frequency = meal.frequency || ROUTINE_FREQUENCY.DAILY;
 
+    // Stock names are stored in English ("Breakfast"): shown in the app language (R3-5-05).
+    const mealName = displayMealName(meal.name);
     const pushMeal = (scheduledTime, id) => {
       reminders.push({
         id,
@@ -241,19 +247,19 @@ function generateFeedingReminders(
         mealId: mealId,
         petId: routine.petId,
         type: "feeding",
-        title: meal.name || gt("generatedUi.meal.defaultTitle", "Meal"),
+        title: mealName || gt("generatedUi.meal.defaultTitle", "Meal"),
         description:
           meal.notes ||
           gt("generatedUi.timeFor", "Time for {{name}}", {
             name: (
-              meal.name || gt("generatedUi.meal.defaultName", "meal")
+              mealName || gt("generatedUi.meal.defaultName", "meal")
             ).toLowerCase(),
           }),
         scheduledAt: scheduledTime.toISOString(),
         nextTriggerAt: scheduledTime.toISOString(),
         status: REMINDER_STATUS.UPCOMING,
         priority: "medium",
-        timeSensitive: meal.timeSensitive ?? true,
+        timeSensitive: meal.timeSensitive ?? false,
         notificationEnabled: meal.reminderEnabled ?? true,
         relatedTracker: relatedTracker,
         primaryAction,
@@ -347,6 +353,27 @@ function generateFeedingReminders(
   return reminders;
 }
 
+
+// Preset walk names a routine was saved with before they were localized (WalkRoutineModal / useWalkRoutineState):
+// "Mango · Morning walk" in a Spanish bell (TestFlight 1.0.7). A name the owner typed is kept as is.
+const PRESET_WALK_KEYS = {
+  "morning walk": ["walkRoutine.morningWalk", "Morning walk"],
+  "evening walk": ["walkRoutine.eveningWalk", "Evening walk"],
+  walk: ["walkRoutine.walkName", "Walk"],
+};
+
+/** Pure: the walk's name for reminders, in the app language when it is one of the preset names. */
+export function localizedWalkName(name) {
+  const trimmed = String(name ?? "").trim();
+  // A walk saved without a name (or with only spaces) still gets a readable reminder.
+  if (!trimmed) return gt("walkRoutine.walkName", "Walk");
+  const preset = PRESET_WALK_KEYS[trimmed.toLowerCase()];
+  if (!preset) return trimmed;
+  const localized = gt(preset[0], preset[1]);
+  // Same words in this language ("Morning Walk" in English): keep the casing it was saved with.
+  return localized.toLowerCase() === trimmed.toLowerCase() ? trimmed : localized;
+}
+
 function generateWalkReminders(
   routine,
   now,
@@ -361,28 +388,31 @@ function generateWalkReminders(
     const [hours, minutes] = walk.time.split(":");
     const frequency = walk.frequency || ROUTINE_FREQUENCY.DAILY;
 
+    // A walk saved without a name (or with only spaces) still gets a readable reminder.
+    // The preset names were stored in English ("Morning walk") even in Spanish; show them in the app language.
+    const walkName = localizedWalkName(walk.name);
     const pushWalk = (scheduledTime, id) => {
       reminders.push({
         id,
         routineId: routine.id,
         petId: routine.petId,
         type: "walk",
-        title: walk.name,
+        title: walkName,
         description: gt("generatedUi.timeFor", "Time for {{name}}", {
-          name: walk.name.toLowerCase(),
+          name: walkName.toLowerCase(),
         }),
         scheduledAt: scheduledTime.toISOString(),
         nextTriggerAt: scheduledTime.toISOString(),
         status: REMINDER_STATUS.UPCOMING,
         priority: "medium",
-        timeSensitive: walk.timeSensitive ?? routine.timeSensitive ?? true,
+        timeSensitive: walk.timeSensitive ?? routine.timeSensitive ?? false,
         notificationEnabled:
           walk.reminderEnabled ?? routine.notificationEnabled ?? true,
         relatedTracker: relatedTracker,
         primaryAction,
         // Walk-specific data for countdown card and start walk flow
         relatedWalk: {
-          name: walk.name,
+          name: walkName,
           durationMinutes: walk.durationMinutes || 30,
           pace: walk.pace || "normal",
           notes: walk.notes || "",
@@ -1145,6 +1175,20 @@ function generateMedicalCareReminders(routine, now, endDate) {
       return;
     }
 
+    if (isManualOtherItem(item)) {
+      manualOtherInstances(routine, item, now, endDate).forEach(({ id, at }) => {
+        if (at >= now && at <= endDate) {
+          reminders.push({
+            ...baseFields,
+            id,
+            scheduledAt: at.toISOString(),
+            nextTriggerAt: at.toISOString(),
+          });
+        }
+      });
+      return;
+    }
+
     // --- Date-based items: vaccine, preventives, other ---
     const nextDueStr = item.nextDue;
     if (!nextDueStr) return;
@@ -1152,30 +1196,16 @@ function generateMedicalCareReminders(routine, now, endDate) {
     const nextDue = new Date(nextDueStr);
     if (isNaN(nextDue.getTime())) return;
 
-    // Back-compat / ONCE: a single occurrence at nextDue. Kept BYTE-FOR-BYTE
-    // (including the legacy UTC-parsed nextDue) — this id is a durable dismissal
-    // key, so the no-cadence path must not shift.
-    if (!frequency || isOnceFrequency(frequency)) {
-      // Vaccine reminder timing offset
-      let triggerTime = new Date(nextDue);
-      if (careType === "vaccine" && item.reminderTiming) {
-        const offsetDays = {
-          on_due: 0,
-          "1w": -7,
-          "2w": -14,
-          "1m": -30,
-        };
-        const days = offsetDays[item.reminderTiming] ?? 0;
-        triggerTime.setDate(triggerTime.getDate() + days);
-      }
-      // Default scheduled time of day for date-based items
-      triggerTime.setHours(9, 0, 0, 0);
+    const cadence = datedItemCadence(item);
+
+    // No cadence / ONCE: a single occurrence at nextDue.
+    if (!cadence || isOnceFrequency(cadence)) {
+      const { id, triggerTime } = onceDatedInstance(routine, item, nextDueStr);
 
       if (triggerTime >= now && triggerTime <= endDate) {
-        const dateStr = triggerTime.toISOString().split("T")[0];
         reminders.push({
           ...baseFields,
-          id: `reminder_${routine.id}_${item.id}_${dateStr}`,
+          id,
           scheduledAt: triggerTime.toISOString(),
           nextTriggerAt: triggerTime.toISOString(),
         });
@@ -1184,9 +1214,10 @@ function generateMedicalCareReminders(routine, now, endDate) {
     }
 
     // Recurring cadence (daily / weekly / biweekly / month-multiple / weekday /
-    // weekend / custom): occurrences are phase-anchored on nextDue and parsed as a
-    // LOCAL date so the schedule is timezone-robust. The vaccine reminder-timing
-    // offset shifts each occurrence's trigger off its due date.
+    // weekend / custom), or the due date alone: occurrences are phase-anchored on
+    // nextDue and parsed as a LOCAL date so the schedule is timezone-robust. The
+    // vaccine reminder-timing offset shifts each occurrence's trigger off its due
+    // date.
     const anchor = parseLocalDate(nextDueStr) || nextDue;
     const offsetDays = dateBasedReminderOffsetDays(item);
     // A "remind N days before due" offset can pull an occurrence just past the
@@ -1195,19 +1226,20 @@ function generateMedicalCareReminders(routine, now, endDate) {
     const occHorizon = new Date(endDate);
     occHorizon.setDate(occHorizon.getDate() + Math.max(0, -offsetDays));
 
-    medicalCareOccurrences(
+    datedItemOccurrences(
       item,
-      frequency,
+      cadence,
       anchor,
       startOfDay(now),
       occHorizon,
     ).forEach((due) => {
-      const triggerTime = new Date(due);
-      triggerTime.setDate(triggerTime.getDate() + offsetDays);
-      triggerTime.setHours(9, 0, 0, 0);
+      const nineOClock = new Date(due);
+      nineOClock.setDate(nineOClock.getDate() + ringOffsetDays(routine, item, due));
+      nineOClock.setHours(9, 0, 0, 0);
+      const triggerTime = datedRingTime(item, nineOClock);
 
       if (triggerTime >= now && triggerTime <= endDate) {
-        const dateStr = triggerTime.toISOString().split("T")[0];
+        const dateStr = nineOClock.toISOString().split("T")[0];
         reminders.push({
           ...baseFields,
           id: `reminder_${routine.id}_${item.id}_${dateStr}`,
@@ -1522,6 +1554,10 @@ function buildMedicalCareDescription(item) {
       return gt("generatedUi.care.description.deworming", "Deworming");
     case "heartworm":
       return gt("generatedUi.care.description.heartworm", "Heartworm prevention");
+    // A generic preventive item (seeded and older rows) is not a medical visit: say "Preventive care due",
+    // not the catch-all "Medical care due".
+    case "preventive":
+      return gt("generatedUi.care.description.preventive", "Preventive care due");
     case "other":
       return item.description || gt("generatedUi.care.description.other", "Care due");
     default:
@@ -1767,6 +1803,12 @@ function medicalCareOccurrences(item, frequency, anchor, rangeStart, rangeEnd) {
   if (rangeEnd < start) return out;
   const anchorDay = startOfDay(anchor);
 
+  // Once ("just today's dose"): the item's Date alone, when it falls in the range. Without this a Once dose course
+  // fell through to the day-pattern walk below and rang every day.
+  if (isOnceFrequency(frequency)) {
+    return anchorDay >= start && anchorDay <= rangeEnd ? [anchorDay] : out;
+  }
+
   if (isMonthCadenceFrequency(frequency)) {
     const step = MONTH_CADENCE_STEPS[frequency];
     let n = 0;
@@ -1830,6 +1872,152 @@ function dateBasedReminderOffsetDays(item) {
     return VACCINE_REMINDER_OFFSETS[item.reminderTiming] ?? 0;
   }
   return 0;
+}
+
+// =========================================================================
+// A vaccine's "remind me before" moment can already be over when its schedule is
+// saved (added, or re-dated, inside that window). That occurrence rings on its due
+// day instead, or it would never ring; Quick add saves "on_due" in the same case.
+// The save time is the latest of: the routine's creation, the time in the item's id
+// (`mc_<ms>_…`) and the form's `scheduleSavedAt`.
+// =========================================================================
+function itemSavedAt(routine, item) {
+  const times = [
+    routine.createdAt,
+    item.scheduleSavedAt,
+    Number(/^mc_(\d+)_/.exec(item.id)?.[1]),
+  ]
+    .map((value) => new Date(value || NaN).getTime())
+    .filter(Number.isFinite);
+  return Math.max(0, ...times);
+}
+
+// Days to move one occurrence off its due day: the vaccine lead, or 0 when that
+// 09:00 had already passed at the save.
+function ringOffsetDays(routine, item, due) {
+  const offsetDays = dateBasedReminderOffsetDays(item);
+  if (!offsetDays) return 0;
+  const leadAt = new Date(due);
+  leadAt.setDate(leadAt.getDate() + offsetDays);
+  leadAt.setHours(9, 0, 0, 0);
+  return leadAt.getTime() < itemSavedAt(routine, item) ? 0 : offsetDays;
+}
+
+// =========================================================================
+// What a DATED medical-care item (vaccine / preventive / other) really repeats
+// on. The manual forms have saved values `frequency` alone does not describe, and
+// routines holding them already exist, so they are interpreted here at read time:
+//   • flea/tick, deworming and heartworm: the form's "Repeat interval" is saved
+//     as `repeatInterval`, while `frequency` stays on the "daily" item default.
+//     "custom" comes with no interval, so only the due date itself can fire.
+//   • vaccine: the form has no repeat control, so "daily" is the untouched
+//     default. A daily repeat someone chose also has `repeatInterval: "daily"`.
+//   • "Other": the form's "One time" is saved as "one_time".
+// =========================================================================
+const PREVENTIVE_CARE_TYPES = new Set(["flea_tick", "deworming", "heartworm"]);
+
+// One occurrence on the due date, with the same id the recurring cadences give
+// that day, so earlier dismissals and "given" logs for it still match. Computed
+// only; never stored.
+const DUE_DATE_ONLY = "due_date_only";
+
+function datedItemCadence(item) {
+  if (PREVENTIVE_CARE_TYPES.has(item.type) && item.repeatInterval) {
+    return item.repeatInterval === "custom" ? DUE_DATE_ONLY : item.repeatInterval;
+  }
+  if (
+    item.type === "vaccine" &&
+    item.frequency === ROUTINE_FREQUENCY.DAILY &&
+    item.repeatInterval !== ROUTINE_FREQUENCY.DAILY
+  ) {
+    return DUE_DATE_ONLY;
+  }
+  // "Custom" asks for no interval, so a dated "Other" item rings once, as a manual one does.
+  if (isDatedOtherItem(item) && item.frequency === ROUTINE_FREQUENCY.CUSTOM) {
+    return DUE_DATE_ONLY;
+  }
+  return item.frequency === "one_time" ? DUE_DATE_ONLY : item.frequency;
+}
+
+function datedItemOccurrences(item, cadence, anchor, rangeStart, rangeEnd) {
+  if (cadence === DUE_DATE_ONLY) return [startOfDay(anchor)];
+  // A dated "Other" item never rings before its due date, the date its form shows.
+  const from = isDatedOtherItem(item) && anchor > rangeStart ? anchor : rangeStart;
+  return medicalCareOccurrences(item, cadence, anchor, from, rangeEnd);
+}
+
+// =========================================================================
+// An "Other" item with a due date is what Quick add saves (the manual form sets
+// none, see below). It rings at its chosen time (`times[0]`); every other dated
+// item rings at 09:00. The id's date is still taken from the 09:00 instant, so
+// changing the time never changes a reminder's id.
+// =========================================================================
+function isDatedOtherItem(item) {
+  return item.type === "other" && !!item.nextDue;
+}
+
+function datedRingTime(item, nineOClock) {
+  if (!isDatedOtherItem(item) || !item.times?.[0]) return nineOClock;
+  const [hours, minutes] = item.times[0].split(":");
+  const at = new Date(nineOClock);
+  at.setHours(parseInt(hours), parseInt(minutes), 0, 0);
+  return at;
+}
+
+// The single instance of a no-cadence / ONCE item: its ring time on the LOCAL due
+// day, shifted by the vaccine lead (see ringOffsetDays). The id is a durable dismissal key, so it keeps
+// the value shipped builds derived from the UTC-parsed nextDue (the previous day's
+// date west of UTC) even though the reminder now fires on the due day.
+function onceDatedInstance(routine, item, nextDueStr) {
+  const due = parseLocalDate(nextDueStr);
+  const offsetDays = ringOffsetDays(routine, item, due);
+  const triggerOn = (day) => {
+    const t = new Date(day);
+    t.setDate(t.getDate() + offsetDays);
+    t.setHours(9, 0, 0, 0);
+    return t;
+  };
+  const keyDate = triggerOn(new Date(nextDueStr)).toISOString().split("T")[0];
+  return {
+    id: `reminder_${routine.id}_${item.id}_${keyDate}`,
+    triggerTime: datedRingTime(item, triggerOn(due)),
+  };
+}
+
+// =========================================================================
+// "Other" items from the manual form have no due date: the chosen day
+// (`startDate`), time (`times[0]`) and repeat (`frequency`) are the schedule.
+// The form stamps `scheduleSavedAt`. Items saved before these could ring have no
+// stamp, and their daily ones (the preselected choice) stay silent until saved
+// again. "Custom" asks for no interval, so like "One time" it fires once.
+// =========================================================================
+function isManualOtherItem(item) {
+  return item.type === "other" && !item.nextDue;
+}
+
+function manualOtherInstances(routine, item, rangeStart, rangeEnd) {
+  const first = parseLocalDate(item.startDate);
+  const frequency = item.frequency || ROUTINE_FREQUENCY.DAILY;
+  if (!first) return [];
+  if (frequency === ROUTINE_FREQUENCY.DAILY && !item.scheduleSavedAt) return [];
+
+  const from = startOfDay(rangeStart > first ? rangeStart : first);
+  const once =
+    frequency === "one_time" ||
+    frequency === ROUTINE_FREQUENCY.CUSTOM ||
+    isOnceFrequency(frequency);
+  const days = once
+    ? [first].filter((day) => day >= from && day <= rangeEnd)
+    : medicalCareOccurrences(item, frequency, first, from, rangeEnd);
+
+  const [hours, minutes] = (item.times?.[0] || "09:00").split(":");
+  return days.map((day) => {
+    const at = new Date(day);
+    at.setHours(parseInt(hours), parseInt(minutes), 0, 0);
+    // Dated from local midnight, per the instance id convention above.
+    const dateStr = day.toISOString().split("T")[0];
+    return { id: `reminder_${routine.id}_${item.id}_${dateStr}`, at };
+  });
 }
 
 // Time-of-day anchor for an hourly medical-care item: an explicit preferredTime,
@@ -2030,9 +2218,10 @@ function getRelatedTrackerForRoutineType(type) {
 // enumerated — they are today-only/transient (handled separately).
 // =========================================================================
 export function generateOverdueInstances(
-  routine,
+  rawRoutine,
   { lookbackDays = 30, now = new Date() } = {},
 ) {
+  const routine = normalizeRoutineShape(rawRoutine);
   assertCadenceHonored(routine);
   if (
     !routine ||
@@ -2084,9 +2273,15 @@ function startOfDay(date) {
 // freshly-created routine backfills a full window of phantom OVERDUE instances.
 // Returns a precise timestamp (not floored) so the creation-day, pre-creation-time
 // occurrence is also excluded.
+//
+// Exception: an item saved as owed NOW (`dueImmediately`, onboarding's "Still needs doing") was missed before it was
+// saved, so its due day is NOT clamped to the save moment — only to the lookback window and the item's own start
+// day. Without it, such an item saved after its 09:00 would not show in Health → Today until its next repeat
+// (a year later for a vaccine). Opt-in per item: every other routine is clamped exactly as before.
 function clampOverdueStart(windowStart, routine, item) {
   let start = windowStart.getTime();
-  for (const candidate of [routine?.createdAt, item?.startDate]) {
+  const floors = item?.dueImmediately ? [item?.startDate] : [routine?.createdAt, item?.startDate];
+  for (const candidate of floors) {
     if (!candidate) continue;
     const t = new Date(candidate).getTime();
     if (!Number.isNaN(t) && t > start) start = t;
@@ -2369,6 +2564,27 @@ function generateOverdueMedicalCare(routine, now, windowStart) {
       return;
     }
 
+    if (isManualOtherItem(item)) {
+      // Nothing from before the schedule was saved. An item without that stamp
+      // shows only today's, so switching these on never lists a backlog.
+      const savedAt = item.scheduleSavedAt
+        ? new Date(item.scheduleSavedAt)
+        : startOfDay(now);
+      const clamped = clampOverdueStart(windowStart, routine, item);
+      const floor = savedAt > clamped ? savedAt : clamped;
+      manualOtherInstances(routine, item, floor, now).forEach(({ id, at }) => {
+        if (at < now && at >= floor) {
+          reminders.push({
+            ...baseFields,
+            id,
+            scheduledAt: at.toISOString(),
+            nextTriggerAt: at.toISOString(),
+          });
+        }
+      });
+      return;
+    }
+
     // --- Date-based items: vaccine, preventives, other ---
     const nextDueStr = item.nextDue;
     if (!nextDueStr) return;
@@ -2377,22 +2593,16 @@ function generateOverdueMedicalCare(routine, now, windowStart) {
     if (isNaN(nextDue.getTime())) return;
 
     const effectiveStart = clampOverdueStart(windowStart, routine, item);
+    const cadence = datedItemCadence(item);
 
-    // Back-compat / ONCE — single past occurrence, byte-for-byte legacy behavior.
-    if (!frequency || isOnceFrequency(frequency)) {
-      let triggerTime = new Date(nextDue);
-      if (careType === "vaccine" && item.reminderTiming) {
-        const offsetDays = { on_due: 0, "1w": -7, "2w": -14, "1m": -30 };
-        const days = offsetDays[item.reminderTiming] ?? 0;
-        triggerTime.setDate(triggerTime.getDate() + days);
-      }
-      triggerTime.setHours(9, 0, 0, 0);
+    // No cadence / ONCE — single past occurrence.
+    if (!cadence || isOnceFrequency(cadence)) {
+      const { id, triggerTime } = onceDatedInstance(routine, item, nextDueStr);
 
       if (triggerTime < now && triggerTime >= effectiveStart) {
-        const dateStr = triggerTime.toISOString().split("T")[0];
         reminders.push({
           ...baseFields,
-          id: `reminder_${routine.id}_${item.id}_${dateStr}`,
+          id,
           scheduledAt: triggerTime.toISOString(),
           nextTriggerAt: triggerTime.toISOString(),
         });
@@ -2409,19 +2619,20 @@ function generateOverdueMedicalCare(routine, now, windowStart) {
     const occEnd = new Date(now);
     occEnd.setDate(occEnd.getDate() + Math.max(0, -offsetDays));
 
-    medicalCareOccurrences(
+    datedItemOccurrences(
       item,
-      frequency,
+      cadence,
       anchor,
       effectiveStart,
       occEnd,
     ).forEach((due) => {
-      const triggerTime = new Date(due);
-      triggerTime.setDate(triggerTime.getDate() + offsetDays);
-      triggerTime.setHours(9, 0, 0, 0);
+      const nineOClock = new Date(due);
+      nineOClock.setDate(nineOClock.getDate() + ringOffsetDays(routine, item, due));
+      nineOClock.setHours(9, 0, 0, 0);
+      const triggerTime = datedRingTime(item, nineOClock);
 
       if (triggerTime < now && triggerTime >= effectiveStart) {
-        const dateStr = triggerTime.toISOString().split("T")[0];
+        const dateStr = nineOClock.toISOString().split("T")[0];
         reminders.push({
           ...baseFields,
           id: `reminder_${routine.id}_${item.id}_${dateStr}`,

@@ -27,6 +27,9 @@ jest.mock("expo-router", () => ({
   useLocalSearchParams: () => mockParams,
 }));
 jest.mock("expo-location", () => ({
+  // H-09 helper reads the current permission first: granted → no prompt; denied → refused for good.
+  getForegroundPermissionsAsync: () =>
+    Promise.resolve({ status: mockLocationStatus, canAskAgain: mockLocationStatus !== "denied" }),
   requestForegroundPermissionsAsync: () => Promise.resolve({ status: mockLocationStatus }),
   getCurrentPositionAsync: () => Promise.resolve({ coords: { latitude: 40.7, longitude: -74 } }),
 }));
@@ -279,7 +282,7 @@ test("with location granted, browse shows NEAREST FIRST + a distance label", asy
 test("empty browse shows an empty state (no crash)", async () => {
   mockBrowse = { listings: [], sort: "featured_recent" };
   const { findByText } = render(<AdoptionScreen />);
-  expect(await findByText("No dogs near you yet")).toBeTruthy();
+  expect(await findByText("No pets near you yet")).toBeTruthy();
 });
 
 test("the filter sheet opens and applying a gender filter narrows the query", async () => {
@@ -288,7 +291,7 @@ test("the filter sheet opens and applying a gender filter narrows the query", as
   await findByText("Rex");
   fireEvent.press(getByTestId("open-filters"));
   // The sheet renders its groups; pick a gender + apply.
-  fireEvent.press(getByText("female"));
+  fireEvent.press(getByText("Female"));
   fireEvent.press(getByTestId("filters-apply"));
   // Filter chip count reflects the applied filter.
   expect(getByText("Filters (1)")).toBeTruthy();
@@ -360,3 +363,44 @@ test.each(["49,905", "cincuenta", "0", ""])(
     expect(mockCheckout).not.toHaveBeenCalled();
   },
 );
+
+// ── Android: RN's Alert.prompt is a silent no-op there, so Donate opens an inline amount field ──
+describe("donation on Android", () => {
+  const { Platform } = require("react-native");
+  const originalOS = Platform.OS;
+  beforeEach(() => {
+    Platform.OS = "android";
+  });
+  afterEach(() => {
+    Platform.OS = originalOS;
+  });
+
+  async function openDonate() {
+    mockParams = { listingId: "5", providerId: "3" };
+    mockPlaces = [];
+    jest.spyOn(Alert, "alert").mockImplementation(() => {});
+    jest.spyOn(Alert, "prompt").mockImplementation(() => {});
+    const utils = render(<AdoptionScreen />);
+    fireEvent.press(await utils.findByText("Donate to this place"));
+    return utils;
+  }
+
+  test("the typed amount is charged (no native prompt)", async () => {
+    const { getByTestId, getAllByText } = await openDonate();
+    expect(Alert.prompt).not.toHaveBeenCalled();
+    fireEvent.changeText(getByTestId("donate-amount-input"), "49,90");
+    const buttons = getAllByText("Donate");
+    fireEvent.press(buttons[buttons.length - 1]);
+    await waitFor(() => expect(mockCheckout).toHaveBeenCalledTimes(1));
+    expect(mockCheckout.mock.calls[0][0]).toMatchObject({ kind: "donation", amount_cents: 4990 });
+  });
+
+  test("an invalid amount is refused with a message and nothing is charged", async () => {
+    const { getByTestId, getAllByText } = await openDonate();
+    fireEvent.changeText(getByTestId("donate-amount-input"), "cincuenta");
+    const buttons = getAllByText("Donate");
+    fireEvent.press(buttons[buttons.length - 1]);
+    expect(Alert.alert).toHaveBeenCalledWith("Donate", "Enter a valid amount (e.g. 12.50 or 1,250.00)");
+    expect(mockCheckout).not.toHaveBeenCalled();
+  });
+});

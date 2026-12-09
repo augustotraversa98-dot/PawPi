@@ -28,7 +28,7 @@ import { COLORS } from "../lib/colors";
 import StorefrontEditor from "./StorefrontEditor";
 import storefrontCopy from "../i18n/storefront";
 import { useProviderCopy } from "../i18n/lib/useProviderCopy";
-import { fill, formatNumber } from "../i18n/lib/format";
+import { fill, formatMoney, formatNumber } from "../i18n/lib/format";
 import { providerTypeName } from "../i18n/lib/labels";
 
 // /provider/storefront → "View as customer" (Storefront Phase 2b). A READ-ONLY, faithful web
@@ -41,23 +41,10 @@ import { providerTypeName } from "../i18n/lib/labels";
 // mirror of the mobile resolver, so web preview and mobile render stay in lockstep.
 const MUTED = "#7A6254";
 
-// Mirrors mobile utils/money.js formatMoney — ARS shows as a bare "$" with es-AR grouping
-// ($1.500) so the preview reads in the customer's currency; a non-ARS currency keeps its ISO
-// code. Prices are integer cents; services carry no currency and fall back to ARS.
-function formatMoney(cents, currency = "ARS") {
+// Prices in the panel's one format (i18n/lib/format formatMoney); null when there is no price.
+function price(cents, currency, lang) {
   if (cents == null || Number.isNaN(cents)) return null;
-  const code = (currency || "ARS").toUpperCase();
-  const sign = cents < 0 ? "-" : "";
-  const absCents = Math.abs(cents);
-  const whole = Math.trunc(absCents / 100);
-  const frac = absCents % 100;
-  if (code === "ARS") {
-    const grouped = String(whole).replace(/\B(?=(\d{3})+(?!\d))/g, ".");
-    const decimals = frac === 0 ? "" : `,${String(frac).padStart(2, "0")}`;
-    return `${sign}$${grouped}${decimals}`;
-  }
-  const grouped = String(whole).replace(/\B(?=(\d{3})+(?!\d))/g, ",");
-  return `${sign}${code} ${grouped}.${String(frac).padStart(2, "0")}`;
+  return formatMoney(cents, currency, lang);
 }
 
 // Integer percent off, or null when there is no valid discount (mirrors mobile discountPct).
@@ -258,7 +245,7 @@ function StoreHeader({ provider, capabilities, services, openNow }) {
           {openNow != null ? <OpenNowPill open={openNow} /> : null}
           {fromPrice != null ? (
             <span className="text-xs font-semibold" style={{ color: MUTED }}>
-              {fill(t.preview.fromPrice, { price: formatMoney(fromPrice) })}
+              {fill(t.preview.fromPrice, { price: price(fromPrice, "ARS", lang) })}
             </span>
           ) : null}
         </div>
@@ -346,12 +333,13 @@ function FeaturedBadge() {
 }
 
 function DiscountBadge({ priceCents, compareAtCents, currency }) {
+  const { lang } = useProviderCopy(storefrontCopy);
   const pct = discountPct(priceCents, compareAtCents);
   if (pct == null) return null;
   return (
     <span className="mt-0.5 flex items-center gap-1.5 text-xs">
       <span className="font-semibold line-through" style={{ color: MUTED }}>
-        {formatMoney(compareAtCents, currency)}
+        {price(compareAtCents, currency, lang)}
       </span>
       <span className="font-extrabold" style={{ color: COLORS.terracotta }}>
         -{pct}%
@@ -394,7 +382,7 @@ function EmptyState({ children }) {
 
 // ── Panels ──────────────────────────────────────────────────────────────────────
 function ServicesPanel({ services }) {
-  const { t } = useProviderCopy(storefrontCopy);
+  const { t, lang } = useProviderCopy(storefrontCopy);
   const sorted = [...services].sort(byMerchandising("asc"));
   if (sorted.length === 0) return <EmptyState>{t.preview.noServices}</EmptyState>;
   return (
@@ -413,8 +401,8 @@ function ServicesPanel({ services }) {
                 {s.is_featured ? <FeaturedBadge /> : null}
                 {s.active === false ? <HiddenChip /> : null}
               </div>
-              {formatMoney(s.price_cents) ? (
-                <span className="font-bold" style={{ color: COLORS.coral }}>{formatMoney(s.price_cents)}</span>
+              {price(s.price_cents, "ARS", lang) ? (
+                <span className="font-bold" style={{ color: COLORS.coral }}>{price(s.price_cents, "ARS", lang)}</span>
               ) : null}
             </div>
             {s.description ? (
@@ -433,7 +421,7 @@ function ServicesPanel({ services }) {
 }
 
 function ItemsPanel({ products }) {
-  const { t } = useProviderCopy(storefrontCopy);
+  const { t, lang } = useProviderCopy(storefrontCopy);
   if (products.length === 0) return <EmptyState>{t.preview.noProducts}</EmptyState>;
   return (
     <div>
@@ -467,7 +455,7 @@ function ItemsPanel({ products }) {
                   </span>
                 ) : null}
               </div>
-              <div className="text-sm font-extrabold" style={{ color: COLORS.coral }}>{formatMoney(p.price_cents, p.currency)}</div>
+              <div className="text-sm font-extrabold" style={{ color: COLORS.coral }}>{price(p.price_cents, p.currency, lang)}</div>
               <DiscountBadge priceCents={p.price_cents} compareAtCents={p.compare_at_cents} currency={p.currency} />
               <div className="text-xs" style={{ color: MUTED }}>
                 {soldOut ? t.preview.soldOut : fill(t.preview.inStock, { count: p.stock_qty })}

@@ -44,6 +44,7 @@ export const PET_ACTIONS = {
   smartEntry: OF, //                    server: POST /api/smart-entry/parse (resolvePetLogOwner without caregivers)
   viewVetRecord: OF, //                 server: vet documents / labs / surgeries / notes closed to caregivers
   addVetRecord: OF, //                  server: vet-record POST (attributed "editor")
+  editVetRecord: OF, //                 server: vet-record PATCH (not an entry a vet added: 409 vet_entry); 0176 records who edited
   postMoment: OF, //                    server: a family member may post the DAILY MOMENT; a caregiver may not post (403)
   useMedia: OF, //                      server: private media + upload (denied to a caregiver)
 

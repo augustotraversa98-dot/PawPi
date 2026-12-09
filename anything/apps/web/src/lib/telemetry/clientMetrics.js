@@ -14,7 +14,7 @@ const eventsTotal = meter.createCounter('pawpi_client_events_total', {
   description: 'Accepted anonymous client events by event, platform and app version',
 });
 const screenViews = meter.createCounter('pawpi_client_screen_views_total', {
-  description: 'Client screen views by screen template and app version',
+  description: 'Client screen views by screen template, active pet species and app version',
 });
 const clientErrors = meter.createCounter('pawpi_client_errors_total', {
   description: 'Client-side errors by kind, screen template and app version',
@@ -26,7 +26,10 @@ const sessions = meter.createCounter('pawpi_client_sessions_total', {
   description: 'App sessions started, by app version',
 });
 const funnelSteps = meter.createCounter('pawpi_funnel_step_total', {
-  description: 'Funnel steps reached (anonymous), by funnel and step',
+  description: 'Funnel steps reached (anonymous), by funnel, step and the active pet species',
+});
+const featureUses = meter.createCounter('pawpi_client_features_total', {
+  description: 'Features used (anonymous), by feature and the active pet species',
 });
 const authDiag = meter.createCounter('pawpi_client_auth_diag_total', {
   description: 'Anonymous session / Keychain diagnostics by kind and app version',
@@ -35,6 +38,9 @@ const authDiag = meter.createCounter('pawpi_client_auth_diag_total', {
 const pendingAlarms = meter.createHistogram('pawpi_client_pending_alarms', {
   description: 'Local notifications pending on a phone (count only), by platform and app version',
   advice: { explicitBucketBoundaries: [0, 8, 16, 24, 32, 40, 48, 56, 63, 64] },
+});
+const nudgeChecks = meter.createCounter('pawpi_client_nudge_checks_total', {
+  description: 'Daily-nudge duplicate checks on the phone by outcome and app version (the counts themselves stay in the log line)',
 });
 const ingestTotal = meter.createCounter('pawpi_telemetry_ingest_total', {
   description: 'Client telemetry events (or requests, for rate_limited) by ingest result',
@@ -93,6 +99,20 @@ export function __resetAppVersionsForTests() {
   seenVersions.clear();
 }
 
+/**
+ * One closed label for a nudge_check event. Order matters: a failed read hides the numbers, then "still more than one
+ * after the cleanup" outranks "had copies, now one", which outranks "shown twice".
+ */
+export function nudgeOutcome(props) {
+  const n = (v) => Number(v) || 0;
+  if (props.result === 'list_failed') return 'list_failed';
+  if (n(props.daily_after) > 1) return 'stuck';
+  if (n(props.daily_before) > 1) return 'cleaned';
+  if (props.result === 'shown_failed') return 'shown_failed';
+  if (n(props.same_shown) > 1) return 'shown_twice';
+  return 'clean';
+}
+
 /** Count `n` ingest outcomes. Never throws. */
 export function recordIngest(result, n = 1) {
   try {
@@ -116,7 +136,7 @@ export function recordClientEvent(event, envelope) {
         sessions.add(1, { app_version });
         break;
       case 'screen_view':
-        screenViews.add(1, { screen: props.screen, app_version });
+        screenViews.add(1, { screen: props.screen, species: props.species ?? 'none', app_version });
         break;
       case 'error':
         clientErrors.add(1, { kind: props.kind, screen: props.screen, app_version });
@@ -137,8 +157,14 @@ export function recordClientEvent(event, envelope) {
       case 'reminder_alarms':
         pendingAlarms.record(Number(props.count), { platform: envelope.platform, app_version });
         break;
+      case 'nudge_check':
+        nudgeChecks.add(1, { outcome: nudgeOutcome(props), app_version });
+        break;
+      case 'feature_used':
+        featureUses.add(1, { feature: props.feature, species: props.species ?? 'none' });
+        break;
       case 'funnel_step':
-        funnelSteps.add(1, { funnel: props.funnel, step: props.step });
+        funnelSteps.add(1, { funnel: props.funnel, step: props.step, species: props.species ?? 'none' });
         break;
       default:
         break;

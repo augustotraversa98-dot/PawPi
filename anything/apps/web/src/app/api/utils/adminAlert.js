@@ -3,6 +3,7 @@ import { safeNotify } from "@/app/api/utils/notify";
 import { withSavepoint } from "@/app/api/utils/requestContext";
 import { sendEmail } from "@/app/api/utils/email";
 import { resolveAppOrigin } from "@/app/api/utils/passwordResetToken";
+import { adminConsoleUrl, ADMIN_HOME_PATH } from "@/app/api/utils/adminHost";
 
 // MOD1 PR1 — alert every platform admin when a NEW content report is filed (Apple Guideline
 // 1.2: reports must reach a human who can act inside 24h). Two channels per admin:
@@ -100,8 +101,15 @@ async function emailAdmins(admins, report, request) {
   const targetType = report.target_type ?? "content";
   const reason = report.reason ?? "no reason given";
   const subject = `New PawPi report: ${targetType} — ${reason}`;
-  const origin = resolveAppOrigin(request);
-  const consoleUrl = origin ? `${origin}/admin/moderation` : "/admin/moderation";
+  // The console lives on its own host (ADMIN_CONSOLE_HOST / ADMIN_CONSOLE_URL). While none is configured it is still
+  // served on the app origin at the old path, so fall back to that.
+  const adminOrigin = adminConsoleUrl();
+  const origin = adminOrigin ? "" : resolveAppOrigin(request);
+  const consoleUrl = adminOrigin
+    ? `${adminOrigin}${ADMIN_HOME_PATH}`
+    : origin
+      ? `${origin}/admin/moderation`
+      : "/admin/moderation";
   const text = [
     "A new content report was filed on PawPi and is waiting in the moderation queue.",
     "",

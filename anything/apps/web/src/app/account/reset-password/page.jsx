@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useSearchParams } from "react-router";
 import {
   passwordStrength,
@@ -16,8 +16,18 @@ import { useVisitorLang } from "@/lib/publicPet/useVisitorLang";
 // The live meter is the SAME 2.32 passwordStrength util the sign-up form and src/auth.js use —
 // imported, not reimplemented, so the meter can never drift from what the server enforces.
 //
+// On open, the page asks the server whether the link is still redeemable
+// (/api/account/reset-password/check, migration 0172). A used or expired link shows "this link no
+// longer works" with a way to request a new one, instead of letting the user type a password that
+// can never be saved. The check is only a hint: the submit route re-checks and burns the token.
+// If the check itself can't answer ("unknown"), the form shows as before.
+//
 // This page is also the mobile surface: the emailed link opens in the phone's browser, and the
 // flow ends with the user logging in normally in the app.
+
+// The submit route's one answer for an unknown / used / expired token.
+const INVALID_TOKEN_ERROR =
+  "This reset link is invalid or has expired. Request a new one and try again.";
 
 const METER_COLORS = ["#D9534F", "#D9534F", "#E8A33D", "#5BA85A", "#2E8F62"];
 
@@ -30,10 +40,31 @@ export default function ResetPasswordPage() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(null);
   const [success, setSuccess] = useState(false);
+  // "checking" → "valid" | "invalid". Anything we can't confirm falls back to "valid" (show the form).
+  const [linkState, setLinkState] = useState(token ? "checking" : "invalid");
   const { lang } = useVisitorLang();
   const copy = ACCOUNT_COPY[lang];
   const search = typeof window !== "undefined" ? window.location.search : "";
   const signInHref = keepLang("/account/signin", search);
+
+  useEffect(() => {
+    if (!token) return undefined;
+    let cancelled = false;
+    setLinkState("checking");
+    fetch("/api/account/reset-password/check", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ token }),
+    })
+      .then((res) => (res.ok ? res.json() : {}))
+      .catch(() => ({}))
+      .then((data) => {
+        if (!cancelled) setLinkState(data?.status === "invalid" ? "invalid" : "valid");
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [token]);
 
   const strength = passwordStrength(password);
   const passwordValid = strength.valid;
@@ -61,6 +92,11 @@ export default function ResetPasswordPage() {
       const data = await res.json().catch(() => ({}));
 
       if (!res.ok) {
+        // The link died while the page was open (expired, or used in another tab).
+        if (res.status === 400 && data?.error === INVALID_TOKEN_ERROR) {
+          setLinkState("invalid");
+          return;
+        }
         setError(serverMessage(lang, data));
         return;
       }
@@ -73,19 +109,17 @@ export default function ResetPasswordPage() {
     }
   };
 
-  // No token in the URL at all — a hand-typed or truncated link. Say so before the user types a
-  // password that could never be saved.
-  if (!token) {
+  // No token in the URL at all (a hand-typed or truncated link), or a token the server says is
+  // used or expired. Say so before the user types a password that could never be saved.
+  if (!success && linkState === "invalid") {
+    const title = token ? copy.reset.expiredTitle : copy.reset.incompleteTitle;
+    const body = token ? copy.reset.expiredBody : copy.reset.incompleteBody;
     return (
       <div className="flex min-h-screen w-full items-center justify-center bg-[#FFF7EF] p-4">
         <div className="w-full max-w-md rounded-3xl bg-white p-8 text-center shadow-lg">
-          <div className="mb-6 text-5xl">🔗</div>
-          <h1 className="mb-4 text-2xl font-bold text-[#3B241B]">
-            {copy.reset.incompleteTitle}
-          </h1>
-          <p className="mb-8 text-[#7A6254]">
-            {copy.reset.incompleteBody}
-          </p>
+          <div className="mb-6 text-5xl">{token ? "⏳" : "🔗"}</div>
+          <h1 className="mb-4 text-2xl font-bold text-[#3B241B]">{title}</h1>
+          <p className="mb-8 text-[#7A6254]">{body}</p>
           <a
             href={keepLang("/account/forgot-password", search)}
             className="inline-block w-full rounded-xl bg-[#FF6F61] px-4 py-3.5 text-base font-bold text-white shadow-md transition-all hover:bg-[#E85D51]"
@@ -115,6 +149,16 @@ export default function ResetPasswordPage() {
             {copy.reset.goToLogin}
           </a>
         </div>
+      </div>
+    );
+  }
+
+  if (linkState === "checking") {
+    return (
+      <div className="flex min-h-screen w-full items-center justify-center bg-[#FFF7EF] p-4">
+        <p className="text-[#7A6254]" role="status">
+          {copy.reset.checking}
+        </p>
       </div>
     );
   }

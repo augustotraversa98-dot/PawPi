@@ -8,9 +8,10 @@ import {
   Platform,
   Alert,
   Keyboard,
-  Dimensions,
+  useWindowDimensions,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { usePageSheetTopInset } from "@/hooks/useSheetInsets";
 import { Camera, ChevronLeft, Video as VideoIcon, X } from "lucide-react-native";
 import { useTranslation } from "react-i18next";
 import * as ImagePicker from "expo-image-picker";
@@ -25,17 +26,14 @@ import {
 } from "@/constants/theme";
 import { PawMark, PressableScale } from "@/components/ui";
 import KeyboardAwareScrollView from "@/components/KeyboardAwareScrollView";
+import { alertPermissionRefused } from "@/utils/permissionAlert";
+import { speciesEmoji } from "@/constants/species";
+import { fetchDailyAllowance } from "@/hooks/useDailyAllowance";
 
-const { width: SCREEN_W } = Dimensions.get("window");
-// Preview mirrors the feed frame: 4:5 portrait (height = 1.25 × width) so what you
-// crop is what the card will show. Width = screen minus the ScrollView's 20pt gutters.
-const PREVIEW_W = SCREEN_W - 40;
-const PREVIEW_H = Math.round((PREVIEW_W * 5) / 4);
-
-// Celebratory treatment for the daily "lucky" user. Shown above the capture
-// buttons ONLY when the server says they're eligible today. Pure presentation —
-// it never gates capture/posting (the server re-checks on POST). Copy makes
-// clear it's a today-only, optional bonus; a photo is always still welcome.
+// Celebratory treatment for the daily "lucky" user (up to 4 photos or videos today instead of
+// 1 photo + 1 video: daily carousel, migration 0181). Shown above the capture buttons ONLY when
+// the server says they're lucky today. Pure presentation — it never gates capture/posting (the
+// server re-checks on POST).
 const LuckyDayBanner = memo(function LuckyDayBanner() {
   return (
     <View
@@ -73,13 +71,20 @@ function LuckyDayBannerContent() {
   );
 }
 
+// Matches the caption limit of PATCH /api/posts/[id].
+export const MAX_CAPTION_LENGTH = 2000;
+
 export const PostComposerModal = memo(function PostComposerModal({
   visible,
   petName,
+  petSpecies,
+  // The dog this moment is for: the server answers what is left of its day (daily carousel).
+  petId,
   onClose,
   onPost,
   // ── Reuse controls (default = the pet daily-moment behavior, unchanged) ──
-  // allowVideo: undefined → ask the pet daily "lucky" gate (/api/posts/video-eligibility);
+  // allowVideo: undefined → ask the server (/api/posts/video-eligibility?pet_id=…): everyone may add
+  //   1 photo + 1 video to the day, the day's lucky users up to 4 items (daily carousel, 0181);
   //   true → always offer video (e.g. business moments, no daily lottery);
   //   false → never offer video (photo only).
   allowVideo,
@@ -92,6 +97,14 @@ export const PostComposerModal = memo(function PostComposerModal({
 }) {
   const { t: i18nT } = useTranslation();
   const insets = useSafeAreaInsets();
+  // iOS pageSheets already start below the status bar; only Android (full-screen, edge-to-edge) needs it.
+  const sheetTop = usePageSheetTopInset();
+  // Preview mirrors the feed frame: 4:5 portrait (height = 1.25 × width) so what you
+  // crop is what the card will show. Width = screen minus the ScrollView's 20pt gutters.
+  // Live window width (not read once at load: on Android it can be stale, and it changes on rotate / split screen / foldables).
+  const { width: SCREEN_W } = useWindowDimensions();
+  const PREVIEW_W = SCREEN_W - 40;
+  const PREVIEW_H = Math.round((PREVIEW_W * 5) / 4);
   const [step, setStep] = useState("picker"); // "picker" | "compose"
   const [mediaUri, setMediaUri] = useState(null);
   const [mediaType, setMediaType] = useState("image"); // "image" | "video"
@@ -99,6 +112,11 @@ export const PostComposerModal = memo(function PostComposerModal({
   // Whether to OFFER the video option. For the pet flow only the daily "lucky" user gets it (the
   // server is the real gate, POST re-checks); a caller can force it on/off via allowVideo.
   const [videoEligible, setVideoEligible] = useState(false);
+  // Daily carousel: lucky today (up to 4 items), the server predates the carousel (video was the
+  // lucky-only "Today only" bonus), and what is left of today's allowance (null = unknown → offer all).
+  const [lucky, setLucky] = useState(false);
+  const [legacyVideo, setLegacyVideo] = useState(false);
+  const [allowance, setAllowance] = useState(null);
   const captionRef = useRef(null);
   const scrollRef = useRef(null);
   const keyboardUpRef = useRef(false);
@@ -138,7 +156,7 @@ export const PostComposerModal = memo(function PostComposerModal({
       c.captionLabel ?? i18nT("postComposer.captionLabel", { petName }),
     captionPlaceholder:
       c.captionPlaceholder ??
-      i18nT("postComposer.captionPlaceholder", { petName }),
+      i18nT("postComposer.captionPlaceholder", { petName, emoji: speciesEmoji(petSpecies) }).trim(),
     submit: c.submit ?? i18nT("postComposer.submit"),
   };
 
@@ -152,6 +170,9 @@ export const PostComposerModal = memo(function PostComposerModal({
     setMediaType("image");
     setCaption("");
     setVideoEligible(false);
+    setLucky(false);
+    setLegacyVideo(false);
+    setAllowance(null);
 
     if (allowVideo !== undefined) {
       setVideoEligible(allowVideo === true);
@@ -161,10 +182,12 @@ export const PostComposerModal = memo(function PostComposerModal({
     let cancelled = false;
     (async () => {
       try {
-        const res = await fetch("/api/posts/video-eligibility");
-        if (!res.ok) return; // treat any error as not eligible → photo only
-        const data = await res.json();
-        if (!cancelled) setVideoEligible(data?.eligible === true);
+        const r = await fetchDailyAllowance(petId);
+        if (!r || cancelled) return; // any error → photo only, never block posting
+        setVideoEligible(r.videoAllowed);
+        setLucky(r.lucky);
+        setLegacyVideo(r.legacy);
+        setAllowance(r.allowance);
       } catch {
         // Network/parse failure → stay photo-only, never block posting.
       }
@@ -172,49 +195,87 @@ export const PostComposerModal = memo(function PostComposerModal({
     return () => {
       cancelled = true;
     };
-  }, [visible, allowVideo]);
+  }, [visible, allowVideo, petId]);
+
+  // What to offer. Unknown allowance → offer what the server allows in general (it re-checks on POST).
+  const offerPhoto = !allowance || allowance.can_post_photo !== false;
+  const offerVideo = videoEligible && (!allowance || allowance.can_post_video !== false);
+  // Something is already in today's post: the new item joins it as a slide.
+  const addingToToday = !!allowance && allowance.used > 0;
+
+  // The camera can fail to open (no camera app, the activity was destroyed, storage full): say so instead of an
+  // unhandled rejection and a button that does nothing.
+  const launchCamera = useCallback(async (options) => {
+    try {
+      return await ImagePicker.launchCameraAsync(options);
+    } catch {
+      Alert.alert(i18nT("common.error"), i18nT("postComposer.cameraFailed"));
+      return null;
+    }
+  }, [i18nT]);
+
+  // Android Back / swipe-down on the preview step used to close the whole composer and drop the photo and caption
+  // without a word. With a photo picked, ask first (same pattern as the vet-record discard guard).
+  const requestClose = useCallback(() => {
+    if (step !== "compose" || !mediaUri) {
+      onClose();
+      return;
+    }
+    Alert.alert(i18nT("postComposer.discardTitle"), i18nT("postComposer.discardBody"), [
+      { text: i18nT("postComposer.keepEditing"), style: "cancel" },
+      { text: i18nT("postComposer.discardConfirm"), style: "destructive", onPress: onClose },
+    ]);
+  }, [step, mediaUri, onClose, i18nT]);
 
   const takePhoto = useCallback(async () => {
     const perm = await ImagePicker.requestCameraPermissionsAsync();
     if (!perm.granted) {
-      Alert.alert(
-        i18nT("postComposer.cameraDeniedTitle"),
-        i18nT("postComposer.cameraDeniedBody"),
-      );
+      // Once Android stops showing the system prompt, Settings is the only way back (QA night N-28).
+      alertPermissionRefused(perm, {
+        title: i18nT("postComposer.cameraDeniedTitle"),
+        body: i18nT("postComposer.cameraDeniedBody"),
+        cancelLabel: i18nT("common.cancel"),
+        settingsLabel: i18nT("common.openSettings"),
+      });
       return;
     }
-    const result = await ImagePicker.launchCameraAsync({
+    const result = await launchCamera({
       allowsEditing: true,
       aspect: [4, 5], // 4:5 portrait — matches the feed frame (PostCard)
       quality: 0.85,
     });
+    if (!result) return;
     if (!result.canceled) {
       setMediaUri(result.assets[0].uri);
       setMediaType("image");
       setStep("compose");
     }
-  }, []);
+  }, [launchCamera, i18nT]);
 
   const takeVideo = useCallback(async () => {
     const perm = await ImagePicker.requestCameraPermissionsAsync();
     if (!perm.granted) {
-      Alert.alert(
-        i18nT("postComposer.cameraDeniedTitle"),
-        i18nT("postComposer.cameraDeniedVideoBody"),
-      );
+      // Once Android stops showing the system prompt, Settings is the only way back (QA night N-28).
+      alertPermissionRefused(perm, {
+        title: i18nT("postComposer.cameraDeniedTitle"),
+        body: i18nT("postComposer.cameraDeniedVideoBody"),
+        cancelLabel: i18nT("common.cancel"),
+        settingsLabel: i18nT("common.openSettings"),
+      });
       return;
     }
-    const result = await ImagePicker.launchCameraAsync({
+    const result = await launchCamera({
       mediaTypes: ["videos"],
       videoMaxDuration: 15,
       quality: 0.85,
     });
+    if (!result) return;
     if (!result.canceled) {
       setMediaUri(result.assets[0].uri);
       setMediaType("video");
       setStep("compose");
     }
-  }, []);
+  }, [launchCamera, i18nT]);
 
   // Double-tap guard: a second tap before the sheet finishes closing must not post twice.
   const submittedRef = useRef(false);
@@ -233,7 +294,7 @@ export const PostComposerModal = memo(function PostComposerModal({
       visible={visible}
       animationType="slide"
       presentationStyle="pageSheet"
-      onRequestClose={onClose}
+      onRequestClose={requestClose}
     >
       {/* No KeyboardAvoidingView: it measures against the screen, not the pageSheet, so it
           under-pads by the sheet's top offset. KeyboardAwareScrollView below measures in
@@ -242,7 +303,7 @@ export const PostComposerModal = memo(function PostComposerModal({
         {/* Header */}
         <View
           style={{
-            paddingTop: insets.top + 6,
+            paddingTop: sheetTop + 6,
             paddingHorizontal: 20,
             paddingBottom: 14,
             backgroundColor: COLORS.card,
@@ -265,7 +326,7 @@ export const PostComposerModal = memo(function PostComposerModal({
               </Text>
             </PressableScale>
           ) : (
-            <PressableScale onPress={onClose} accessibilityRole="button">
+            <PressableScale accessibilityLabel={i18nT("common.close")} onPress={onClose} accessibilityRole="button">
               <X size={22} color={COLORS.mutedBrown} />
             </PressableScale>
           )}
@@ -301,8 +362,30 @@ export const PostComposerModal = memo(function PostComposerModal({
             {/* Celebratory treatment for the daily "lucky" user — only when the
                 server says they're eligible today. Suppressed for callers where
                 video isn't a daily bonus (e.g. business moments). */}
-            {videoEligible && showLuckyBanner ? <LuckyDayBanner /> : null}
+            {lucky && showLuckyBanner ? <LuckyDayBanner /> : null}
 
+            {addingToToday ? (
+              <Text
+                testID="composer-adding-to-today"
+                style={[
+                  TYPE.footnote,
+                  { color: COLORS.terracotta, textAlign: "center", marginBottom: SPACING.lg, fontWeight: "600" },
+                ]}
+              >
+                {i18nT("postComposer.addingToToday", { count: allowance.remaining })}
+              </Text>
+            ) : null}
+
+            {allowance && !offerPhoto && !offerVideo ? (
+              <Text
+                testID="composer-day-full"
+                style={[TYPE.callout, { color: COLORS.mutedBrown, textAlign: "center" }]}
+              >
+                {i18nT("postComposer.dayFull")}
+              </Text>
+            ) : null}
+
+            {offerPhoto ? (
             <PressableScale
               onPress={takePhoto}
               accessibilityRole="button"
@@ -322,17 +405,17 @@ export const PostComposerModal = memo(function PostComposerModal({
               <Camera size={22} color="#FFF" />
               <Text style={[TYPE.headline, { color: "#FFF" }]}>{t.takePhoto}</Text>
             </PressableScale>
+            ) : null}
 
-            {/* The daily "lucky" user also gets to record a short video. Only
-                shown when the server says they're eligible today (server still
-                re-checks on POST). */}
-            {videoEligible ? (
+            {/* Video: everyone may add one a day (daily carousel); hidden once today's video is in,
+                unless the user is lucky (up to 4 items). The server re-checks on POST. */}
+            {offerVideo ? (
               <PressableScale
                 onPress={takeVideo}
                 accessibilityRole="button"
                 testID="composer-take-video"
                 style={{
-                  marginTop: SPACING.md,
+                  marginTop: offerPhoto ? SPACING.md : 0,
                   backgroundColor: COLORS.card,
                   borderRadius: RADIUS.control,
                   padding: SPACING.lg,
@@ -350,7 +433,7 @@ export const PostComposerModal = memo(function PostComposerModal({
                 </Text>
                 {/* "Today only" tag marks the pet flow's special, time-limited option. Hidden for
                     callers where video isn't a daily bonus (e.g. business moments). */}
-                {showLuckyBanner ? (
+                {showLuckyBanner && legacyVideo ? (
                   <View
                     style={{
                       backgroundColor: COLORS.coral,
@@ -373,7 +456,7 @@ export const PostComposerModal = memo(function PostComposerModal({
             inPageSheet
             ref={scrollRef}
             testID="composer-scroll"
-            contentContainerStyle={{ padding: 20, paddingBottom: 40 }}
+            contentContainerStyle={{ padding: 20, paddingBottom: 40 + insets.bottom }}
             keyboardShouldPersistTaps="handled"
             showsVerticalScrollIndicator={false}
             onContentSizeChange={handleContentSizeChange}
@@ -438,6 +521,7 @@ export const PostComposerModal = memo(function PostComposerModal({
               {t.captionLabel}
             </Text>
             <TextInput
+              accessibilityLabel={t.captionPlaceholder}
               ref={captionRef}
               style={[
                 TYPE.body,
@@ -460,6 +544,8 @@ export const PostComposerModal = memo(function PostComposerModal({
               placeholder={t.captionPlaceholder}
               placeholderTextColor={COLORS.mutedBrown}
               multiline
+              // Same limit the server applies to a caption edit, so a long caption never fails after the upload.
+              maxLength={MAX_CAPTION_LENGTH}
               value={caption}
               onChangeText={setCaption}
             />

@@ -5,16 +5,17 @@ import {
   Text,
   TextInput,
   TouchableOpacity,
-  Switch,
   Share,
   Alert,
   Pressable,
   Keyboard,
 } from "react-native";
+import { Switch } from "@/components/ui/Switch";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useRouter, useLocalSearchParams } from "expo-router";
 import { ChevronLeft, Share2, Trash2, ShieldAlert, Info, Copy, Check } from "lucide-react-native";
 import { useTranslation } from "react-i18next";
+import { speciesName, petT } from "@/utils/speciesCopy";
 import { captureRef } from "react-native-view-shot";
 import * as Sharing from "expo-sharing";
 import * as Clipboard from "expo-clipboard";
@@ -35,8 +36,10 @@ import {
 import KeyboardAwareScrollView from "@/components/KeyboardAwareScrollView";
 import { spayNeuterLabel } from "@/utils/healthText";
 import { formatLocalDate } from "@/utils/localeDateTime";
+import { announce } from "@/utils/a11yAnnounce";
 import { shareQrImage } from "@/utils/emergencyQrShare";
 import { goBackOr } from "@/utils/navigationBack";
+import { rewardLine } from "@/utils/rewardText";
 
 const contactModes = (t) => [
   { key: "relay", label: t("emergencyCard.contactRelay") },
@@ -51,22 +54,22 @@ const expiryOptions = (t) => [
 ];
 
 // One plain sentence per way a finder can reach the owner (shown under the chips for the selected one).
-const contactHint = (t, mode) =>
+const contactHint = (t, mode, species) =>
   ({
-    relay: t("emergencyCard.contactRelayHint"),
+    relay: petT(t, species, "emergencyCard.contactRelayHint"),
     phone: t("emergencyCard.contactPhoneHint"),
     email: t("emergencyCard.contactEmailHint"),
-    none: t("emergencyCard.contactNoneHint"),
+    none: petT(t, species, "emergencyCard.contactNoneHint"),
   })[mode];
 
 // One plain sentence for what the two switches show a finder right now.
-const channelsHint = (t, card) => {
+const channelsHint = (t, card, species) => {
   const phone = !!card.contact_phone_enabled;
   const email = !!card.contact_email_enabled;
   if (phone && email) return t("emergencyCard.channelsBothHint");
   if (phone) return t("emergencyCard.channelsPhoneHint");
   if (email) return t("emergencyCard.channelsEmailHint");
-  return contactHint(t, card.contact_message_enabled ? "relay" : "none");
+  return contactHint(t, card.contact_message_enabled ? "relay" : "none", species);
 };
 
 // A phone / email is shown only when it looks like one (the server applies the same rule).
@@ -92,11 +95,13 @@ const contactWarning = (t, mode, value, otherShown = false) => {
   return otherShown ? t("emergencyCard.contactEmailMismatchHidden") : t("emergencyCard.contactEmailMismatch");
 };
 
+// Shared species names (0178): every species key reads in the app language, never the raw stored value.
 function speciesLabel(t, species) {
-  const key = String(species || "").toLowerCase();
+  if (!species) return species;
+  const key = String(species).toLowerCase();
   if (key === "dog") return t("emergencyCard.speciesDog");
   if (key === "cat") return t("emergencyCard.speciesCat");
-  return species;
+  return speciesName(t, species);
 }
 
 function Row({ label, value }) {
@@ -141,7 +146,7 @@ function Chip({ selected, label, onPress, testID }) {
       }}
     >
       {selected ? <Check size={14} color={COLORS.coral} /> : null}
-      <Text style={{ color: selected ? COLORS.coral : COLORS.warmBrown, fontWeight: "700", fontSize: 13 }}>
+      <Text style={{ flexShrink: 1, color: selected ? COLORS.coral : COLORS.warmBrown, fontWeight: "700", fontSize: 13 }}>
         {label}
       </Text>
     </TouchableOpacity>
@@ -164,7 +169,7 @@ function InfoRow({ text, testID }) {
 const TagQr = React.memo(function TagQr({ url, getRef, onLongPress, hint }) {
   return (
     <View testID="tag-qr" style={{ alignItems: "center", marginTop: 12 }}>
-      <Pressable testID="tag-qr-press" onLongPress={onLongPress} accessibilityHint={hint}>
+      <Pressable accessibilityRole="button" testID="tag-qr-press" onLongPress={onLongPress} accessibilityHint={hint}>
         <QRCode value={url} size={176} quietZone={10} backgroundColor="#FFFFFF" getRef={getRef} />
       </Pressable>
       <Text selectable style={{ color: COLORS.mutedBrown, fontSize: 11, marginTop: 8, textAlign: "center" }}>
@@ -198,7 +203,7 @@ function SmallButton({ testID, icon: Icon, label, onPress, disabled }) {
       }}
     >
       {Icon ? <Icon size={15} color={COLORS.coral} /> : null}
-      <Text style={{ color: COLORS.coral, fontWeight: "800", fontSize: 13 }}>{label}</Text>
+      <Text style={{ flexShrink: 1, color: COLORS.coral, fontWeight: "800", fontSize: 13 }}>{label}</Text>
     </TouchableOpacity>
   );
 }
@@ -231,6 +236,7 @@ function ContactValueField({ mode, savedValue, onSave, testID = "contact" }) {
   return (
     <View style={{ marginTop: 10 }}>
       <TextInput
+        accessibilityLabel={mode === "phone" ? t("emergencyCard.phoneNumberPlaceholder") : t("emergencyCard.emailPlaceholder")}
         testID={`${testID}-value`}
         defaultValue={saved}
         onChangeText={(text) => {
@@ -284,7 +290,7 @@ function SwitchRow({ testID, label, value, onValueChange }) {
 
 // Phone and email are switched on separately, each with its own value. With both off, one more switch chooses
 // between the private message form and no way to get in touch.
-function FinderChannels({ card, onChange }) {
+function FinderChannels({ card, onChange, species }) {
   const { t } = useTranslation();
   const phoneOn = !!card.contact_phone_enabled;
   const emailOn = !!card.contact_email_enabled;
@@ -340,7 +346,7 @@ function FinderChannels({ card, onChange }) {
           onValueChange={(v) => onChange({ contact_message_enabled: v })}
         />
       ) : null}
-      <InfoRow testID="contact-hint" text={channelsHint(t, card)} />
+      <InfoRow testID="contact-hint" text={channelsHint(t, card, species)} />
     </View>
   );
 }
@@ -403,6 +409,7 @@ export default function EmergencyCardScreen() {
     try {
       await Clipboard.setStringAsync(url);
       setCopied(key);
+      announce(t("emergencyCard.linkCopied")); // the label flip alone is silent for VoiceOver
     } catch (e) {
       Alert.alert(t("emergencyCard.copyError"));
     }
@@ -431,56 +438,73 @@ export default function EmergencyCardScreen() {
     try {
       const uri = await captureRef(cardRef, { format: "png", quality: 1 });
       const available = await Sharing.isAvailableAsync().catch(() => false);
-      if (available && uri) {
-        await Sharing.shareAsync(uri, {
-          mimeType: "image/png",
-          dialogTitle: `${pet?.name || t("emergencyCard.myPet")} — ${t("emergencyCard.title")}`,
-          UTI: "public.png",
-        });
-      }
+      if (!available || !uri) throw new Error("share-unavailable");
+      await Sharing.shareAsync(uri, {
+        mimeType: "image/png",
+        dialogTitle: `${pet?.name || t("emergencyCard.myPet")} — ${t("emergencyCard.title")}`,
+        UTI: "public.png",
+      });
     } catch (e) {
-      // Graceful no-op (capture/sharing unavailable, e.g. Expo Go).
+      // Capture or the share sheet failed (e.g. Expo Go, no share target): tell the person
+      // instead of a button that silently does nothing — same as the QR share.
+      Alert.alert(t("emergencyCard.cardShareError"));
     }
   };
 
   const shareVetLink = async (token) => {
     try {
       await Share.share({ message: cardUrl(token) });
-    } catch (e) {
-      // no-op
+    } catch {
+      // Closing the sheet resolves (never lands here); a sheet that could not open says so (R6-3-02).
+      Alert.alert(t("common.shareFailed"));
     }
   };
 
+  // One header for every state (D-10: the no-pet state used to have no way back but hardware Back).
+  const header = (
+    <View
+      style={{
+        paddingTop: insets.top,
+        paddingHorizontal: 16,
+        paddingBottom: 12,
+        backgroundColor: COLORS.card,
+        flexDirection: "row",
+        alignItems: "center",
+        borderBottomWidth: 1,
+        borderBottomColor: COLORS.peach,
+      }}
+    >
+      <TouchableOpacity
+        testID="emergency-back"
+        accessibilityRole="button"
+        accessibilityLabel={t("common.back")}
+        onPress={() => goBackOr(router, "/(tabs)/health")}
+        hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+        style={{ flexDirection: "row", alignItems: "center", padding: 6 }}
+      >
+        <ChevronLeft size={22} color={COLORS.coral} />
+        <Text style={{ flexShrink: 1, color: COLORS.coral, fontWeight: "700" }}>{t("common.back")}</Text>
+      </TouchableOpacity>
+      <Text style={{ flex: 1, textAlign: "center", fontSize: 17, fontWeight: "800", color: COLORS.warmBrown, marginRight: 60 }}>
+        {t("emergencyCard.title")}
+      </Text>
+    </View>
+  );
+
   if (!petId) {
     return (
-      <View style={{ flex: 1, backgroundColor: COLORS.cream, alignItems: "center", justifyContent: "center" }}>
-        <Text style={{ color: COLORS.mutedBrown }}>{t("emergencyCard.noPetSelected")}</Text>
+      <View style={{ flex: 1, backgroundColor: COLORS.cream }}>
+        {header}
+        <View style={{ flex: 1, alignItems: "center", justifyContent: "center", padding: 24 }}>
+          <Text style={{ color: COLORS.mutedBrown, textAlign: "center" }}>{t("emergencyCard.noPetSelected")}</Text>
+        </View>
       </View>
     );
   }
 
   return (
     <View style={{ flex: 1, backgroundColor: COLORS.cream }}>
-      <View
-        style={{
-          paddingTop: insets.top,
-          paddingHorizontal: 16,
-          paddingBottom: 12,
-          backgroundColor: COLORS.card,
-          flexDirection: "row",
-          alignItems: "center",
-          borderBottomWidth: 1,
-          borderBottomColor: COLORS.peach,
-        }}
-      >
-        <TouchableOpacity onPress={() => goBackOr(router, "/(tabs)/health")} style={{ flexDirection: "row", alignItems: "center", padding: 6 }}>
-          <ChevronLeft size={22} color={COLORS.coral} />
-          <Text style={{ color: COLORS.coral, fontWeight: "700" }}>{t("common.back")}</Text>
-        </TouchableOpacity>
-        <Text style={{ flex: 1, textAlign: "center", fontSize: 17, fontWeight: "800", color: COLORS.warmBrown, marginRight: 60 }}>
-          {t("emergencyCard.title")}
-        </Text>
-      </View>
+      {header}
 
       <KeyboardAwareScrollView contentContainerStyle={{ padding: 16, paddingBottom: insets.bottom + 40 }}>
         {isLoading ? (
@@ -497,7 +521,7 @@ export default function EmergencyCardScreen() {
               >
                 <ShieldAlert size={18} color="#fff" />
                 <Text style={{ color: "#fff", fontWeight: "700", flex: 1 }}>
-                  {t("emergencyCard.lostBanner")}{lost.reward ? ` · ${t("emergencyCard.reward")}: ${lost.reward}` : ""}
+                  {[t("emergencyCard.lostBanner"), rewardLine(lost.reward, t, "emergencyCard.reward")].filter(Boolean).join(" · ")}
                 </Text>
               </View>
             )}
@@ -534,13 +558,14 @@ export default function EmergencyCardScreen() {
             </View>
 
             <TouchableOpacity
+              accessibilityRole="button"
               testID="share-card"
               onPress={shareCard}
               activeOpacity={0.85}
               style={{ flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8, marginTop: 12, backgroundColor: COLORS.coral, borderRadius: 14, paddingVertical: 12 }}
             >
               <Share2 size={18} color="#fff" />
-              <Text style={{ color: "#fff", fontWeight: "800" }}>{t("emergencyCard.shareCardImage")}</Text>
+              <Text style={{ flexShrink: 1, color: "#fff", fontWeight: "800" }}>{t("emergencyCard.shareCardImage")}</Text>
             </TouchableOpacity>
 
             {canEditCard ? (
@@ -549,7 +574,7 @@ export default function EmergencyCardScreen() {
             <View style={{ backgroundColor: COLORS.card, borderRadius: 16, padding: 16, marginTop: 18, borderWidth: 1, borderColor: COLORS.peach }}>
               <Text style={{ fontSize: 16, fontWeight: "800", color: COLORS.warmBrown }}>{t("emergencyCard.tagQrTitle")}</Text>
               <Text style={{ color: COLORS.mutedBrown, fontSize: 12, marginTop: 2 }}>
-                {t("emergencyCard.tagQrHint")}
+                {petT(t, pet?.species, "emergencyCard.tagQrHint")}
               </Text>
               {card?.tag_token ? (
                 <>
@@ -576,6 +601,7 @@ export default function EmergencyCardScreen() {
                   {t("emergencyCard.showMedicalOnTag")}
                 </Text>
                 <Switch
+                  accessibilityLabel={t("emergencyCard.showMedicalOnTag")}
                   testID="toggle-medical"
                   value={!!card?.show_medical_on_tag}
                   onValueChange={(v) => update.mutate({ show_medical_on_tag: v })}
@@ -610,7 +636,7 @@ export default function EmergencyCardScreen() {
                 {t("emergencyCard.finderReach")}
               </Text>
               {hasChannelSwitches ? (
-                <FinderChannels card={card} onChange={(patch) => update.mutate(patch)} />
+                <FinderChannels card={card} species={pet?.species} onChange={(patch) => update.mutate(patch)} />
               ) : (
                 <>
                   <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
@@ -624,7 +650,7 @@ export default function EmergencyCardScreen() {
                       />
                     ))}
                   </View>
-                  <InfoRow testID="contact-hint" text={contactHint(t, card?.contact_mode || "relay")} />
+                  <InfoRow testID="contact-hint" text={contactHint(t, card?.contact_mode || "relay", pet?.species)} />
                   {(card?.contact_mode === "phone" || card?.contact_mode === "email") && (
                     <ContactValueField
                       key={card.contact_mode}
@@ -680,7 +706,12 @@ export default function EmergencyCardScreen() {
                 accessibilityState={{ disabled: createDisabled }}
                 onPress={() => {
                   if (createDisabled) return;
-                  createLink.mutate({ scope: linkScope, ttlHours: linkTtl });
+                  // Open the share sheet as soon as the link exists: making a link is always to send it.
+                  // (It used to say "share it with your vet below" and wait for a second tap.)
+                  createLink.mutate(
+                    { scope: linkScope, ttlHours: linkTtl },
+                    { onSuccess: (res) => res?.link?.token && shareVetLink(res.link.token) },
+                  );
                 }}
                 activeOpacity={0.85}
                 style={{ marginTop: 14, backgroundColor: COLORS.sageDark, borderRadius: 14, paddingVertical: 12, alignItems: "center", opacity: createDisabled ? 0.6 : 1 }}
@@ -714,7 +745,7 @@ export default function EmergencyCardScreen() {
                         {l.scope === "basic" ? t("emergencyCard.scopeBasic") : t("emergencyCard.scopeFull")} ·{" "}
                         {l.expires_at ? t("emergencyCard.expiresOn", { date: formatLocalDate(l.expires_at) }) : t("emergencyCard.expiryNoneShort")}
                       </Text>
-                      <TouchableOpacity testID={`share-link-${l.id}`} onPress={() => shareVetLink(l.token)}>
+                      <TouchableOpacity accessibilityRole="button" testID={`share-link-${l.id}`} onPress={() => shareVetLink(l.token)}>
                         <Text style={{ color: COLORS.coral, fontSize: 12 }} numberOfLines={1}>
                           {cardUrl(l.token)}
                         </Text>
@@ -756,3 +787,7 @@ export default function EmergencyCardScreen() {
     </View>
   );
 }
+
+// Route-level crash fallback: a render error here shows "Try again" / "Go home" for this screen
+// instead of the whole-app root boundary (which re-mounts the same crashing screen).
+export { RouteErrorBoundary as ErrorBoundary } from "@/components/ErrorBoundary";

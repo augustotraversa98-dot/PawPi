@@ -126,8 +126,8 @@ async function POST(request) {
 // Clear a routine's heads-up acknowledgments so editing / re-enabling the routine
 // rebuilds its early reminders fresh — a previously-Closed heads-up for a still-
 // future occurrence reappears (ticket/early-reminder-headsup). Scoped to the
-// owner + pet + routine, and ONLY to the `${id}::early` keys: real skip dismissals
-// (no `::early` suffix) and every health log/history are left untouched. Hard
+// owner + pet + routine, and to the `${id}::early` keys (plus, when given, the exact
+// `instanceKey`s below): other skip dismissals and every health log/history are left untouched. Hard
 // delete is fine — this is an ack table, not health history.
 async function DELETE(request) {
   const session = await auth();
@@ -155,7 +155,27 @@ async function DELETE(request) {
     }
     const userProfileId = userProfiles[0].id;
 
-    const deleted = await sql`
+    // `instanceKey` (repeatable): ALSO clear the done/skip marks of these instances of the routine. The app sends the
+    // instances a time edit moved (same id, new time still ahead): the mark belonged to the old time and would keep the
+    // dose at its new time hidden, its alarm unarmed (TestFlight 1.0.7, item 2.1). Only keys of this routine
+    // (`reminder_<routineId>_…`) are accepted.
+    const routinePrefix = `reminder_${parseInt(routineId)}_`;
+    const instanceKeys = searchParams
+      .getAll("instanceKey")
+      .filter((k) => typeof k === "string" && k.startsWith(routinePrefix) && !k.endsWith("::early"))
+      .slice(0, 200);
+
+    const deleted =
+      instanceKeys.length > 0
+        ? await sql`
+      DELETE FROM reminder_dismissals
+      WHERE pet_id = ${parseInt(petId)}
+        AND owner_user_id = ${userProfileId}
+        AND routine_id = ${parseInt(routineId)}
+        AND (instance_key LIKE ${"%::early"} OR instance_key = ANY(${instanceKeys}))
+      RETURNING id
+    `
+        : await sql`
       DELETE FROM reminder_dismissals
       WHERE pet_id = ${parseInt(petId)}
         AND owner_user_id = ${userProfileId}

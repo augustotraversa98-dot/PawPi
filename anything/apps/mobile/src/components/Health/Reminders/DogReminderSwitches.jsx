@@ -1,5 +1,6 @@
 import React from "react";
-import { View, Text, Switch } from "react-native";
+import { View, Text } from "react-native";
+import { Switch } from "@/components/ui/Switch";
 import { useTranslation } from "react-i18next";
 import { COLORS } from "@/constants/theme";
 import { usePetProfile, useCurrentPet } from "@/hooks/usePetProfile";

@@ -91,5 +91,5 @@ test("a locked post never captures or shares", () => {
 
 test("shareCaption includes the pet name", () => {
   expect(shareCaption("Buddy")).toContain("Buddy");
-  expect(shareCaption()).toContain("my pup");
+  expect(shareCaption()).toContain("my pet");
 });

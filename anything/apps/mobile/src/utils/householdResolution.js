@@ -2,11 +2,12 @@
 // for the dog, so when someone else logs a wellness check, a photo check or a care item, this phone can drop its own
 // pending alarm for that instance — as soon as it reads the dog again (launch, dog select, foreground).
 //
-// Only the PERSISTENT types, with the same matching rules as the Today list (utils/reminderResolution). Feeding, walk
-// and medication routines have no server link between a log and an instance (Phase 2). Vet appointments from the
-// appointments list arm no local alarm, and a vet-appointment routine has no log to match.
+// Logs resolve the PERSISTENT types, with the same matching rules as the Today list (utils/reminderResolution).
+// Feeding, walk and (legacy) medication routines have no server link between a log and an instance, so their "Done" is
+// stored as a reminder dismissal keyed by the instance id; those dismissals resolve ANY type here. Without that, a dose
+// marked done at 20:30 rang again at 21:00 after the app restarted (the done mark lived only in memory).
 
-import { buildResolutionIndex, isInstanceResolved, PERSISTENT_TYPES } from "@/utils/reminderResolution";
+import { buildResolutionIndex, isInstanceResolved, PERSISTENT_TYPES, instanceKey } from "@/utils/reminderResolution";
 import { generateOverdueInstances } from "@/utils/reminderGenerator";
 
 const LOOKBACK_DAYS = 30;
@@ -45,8 +46,18 @@ export function resolutionCandidates(generated, routines, snoozes = {}, now = ne
       : (routines || [])
           .flatMap((r) => generateOverdueInstances(r, { lookbackDays: LOOKBACK_DAYS, now }))
           .filter((r) => snoozed.has(r.id));
-  return [...(generated || []), ...past].filter(
-    (r) => PERSISTENT_TYPES.has(r.type) && sourceFor(r) != null,
+  return [...(generated || []), ...past].filter((r) => r && r.id != null);
+}
+
+// The instance keys this person marked done or skipped (heads-up "::early" closes are not a done mark).
+async function fetchDismissedKeys(petId) {
+  const res = await fetch(`/api/health/reminder-dismissals?petId=${petId}`);
+  if (!res.ok) throw new Error(`reminder-dismissals: ${res.status}`);
+  const body = await res.json();
+  return new Set(
+    (body?.dismissals ?? [])
+      .map((d) => d?.instance_key)
+      .filter((k) => typeof k === "string" && !k.endsWith("::early")),
   );
 }
 
@@ -56,14 +67,27 @@ export function resolutionCandidates(generated, routines, snoozes = {}, now = ne
  *   be checked is simply not in `resolved` (it keeps ringing, the safe failure).
  */
 export async function fetchResolvedIds(petId, instances, now = new Date()) {
-  const needed = [...new Set((instances || []).map(sourceFor).filter(Boolean))];
-  if (petId == null || needed.length === 0) return { resolved: new Set(), complete: true };
+  const list = instances || [];
+  const needed = [
+    ...new Set(list.filter((r) => PERSISTENT_TYPES.has(r.type)).map(sourceFor).filter(Boolean)),
+  ];
+  if (petId == null || list.length === 0) return { resolved: new Set(), complete: true };
 
   const since = new Date(now.getTime() - LOOKBACK_DAYS * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
   const rows = {};
   let complete = true;
-  await Promise.all(
-    needed.map(async (key) => {
+  let dismissed = new Set();
+  await Promise.all([
+    fetchDismissedKeys(petId).then(
+      (keys) => {
+        dismissed = keys;
+      },
+      (error) => {
+        complete = false;
+        console.warn("[householdResolution] could not read reminder-dismissals", error?.message);
+      },
+    ),
+    ...needed.map(async (key) => {
       const { path, pick, limit } = SOURCES[key];
       try {
         const res = await fetch(`/api/health/${path}?petId=${petId}&limit=${limit}&since=${since}`);
@@ -74,10 +98,10 @@ export async function fetchResolvedIds(petId, instances, now = new Date()) {
         console.warn("[householdResolution] could not read", path, error?.message);
       }
     }),
-  );
+  ]);
   const index = buildResolutionIndex(rows);
   const resolved = new Set(
-    (instances || []).filter((r) => isInstanceResolved(r, index)).map((r) => r.id),
+    list.filter((r) => dismissed.has(instanceKey(r)) || isInstanceResolved(r, index)).map((r) => r.id),
   );
   return { resolved, complete };
 }

@@ -5,7 +5,7 @@
 //
 // Rules:
 //   requested  → Confirm, Decline, Assign, Open record
-//   confirmed  → Cancel, Assign, Open record; Join consult (telehealth);
+//   confirmed  → Mark as completed, Cancel, Assign, Open record; Join consult (telehealth);
 //                End consult ONLY while the telehealth session is in_progress
 //   declined / cancelled / completed → no state-changing or consult actions
 //                (Open record may still show when the booking has a pet)
@@ -13,7 +13,8 @@
 // A still-requested booking is DECLINED, not cancelled — so Cancel is a
 // confirmed-only action. End/Join consult require the booking to be confirmed:
 // there is nothing to join or end on a request that was never accepted, nor on a
-// declined/cancelled/completed one.
+// declined/cancelled/completed one. Mark as completed (confirmed only) is what lets the owner leave a review:
+// the server's "complete" action sets status='completed', the value the reviews gate reads.
 export function bookingActions(row) {
   const status = row?.booking_status;
   const isTelehealth = row?.capability === "telehealth";
@@ -21,6 +22,7 @@ export function bookingActions(row) {
     canConfirm: status === "requested",
     canDecline: status === "requested",
     canCancel: status === "confirmed",
+    canComplete: status === "confirmed",
     canAssign: status === "requested" || status === "confirmed",
     canOpenRecord: row?.pet_id != null,
     canJoinConsult: isTelehealth && status === "confirmed",

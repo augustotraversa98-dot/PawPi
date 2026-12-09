@@ -1,5 +1,6 @@
-import { useState, useEffect, useCallback, useMemo } from "react";
-import { alertError, alertText } from "@/utils/appAlert";
+import { useState, useEffect, useCallback, useMemo, useRef } from "react";
+import { Alert } from "react-native";
+import { alertError, alertText, friendlyErrorMessage, translate } from "@/utils/appAlert";
 import {
   useFeedPosts,
   useCreatePost,
@@ -8,6 +9,7 @@ import {
 } from "./useFeedPosts";
 import { useCurrentPet, usePetProfile } from "./usePetProfile";
 import { useTodayDailyUpdate } from "./useTodayDailyUpdate";
+import { useDailyAllowance } from "./useDailyAllowance";
 import { useOwnerPostedToday } from "./useOwnerPostedToday";
 import { useUpload } from "@/utils/useUpload";
 import * as VideoThumbnails from "expo-video-thumbnails";
@@ -25,6 +27,8 @@ export function useFeedData() {
   // ["pets"] query with useCurrentPet, so no extra fetch.
   const { data: allPets } = usePetProfile();
   const [upload, { loading: uploading }] = useUpload();
+  // Which kind of media is uploading, so the Feed's banner can say "video" vs "photo" (R2-B-23).
+  const [uploadingMediaType, setUploadingMediaType] = useState("image");
 
   // The set of pet ids the current user owns, as STRINGS for a type-safe compare
   // against post.pet_id (DB ints can arrive as number or string across payloads).
@@ -49,7 +53,8 @@ export function useFeedData() {
   const canPostMoment = !currentPet || !!postingPet;
 
   const petId = promptPet?.id;
-  const petName = promptPet?.name || "your pup";
+  const petName = promptPet?.name || "your pet";
+  const petSpecies = promptPet?.species ?? null;
 
   // Fetch posts from database
   const {
@@ -65,6 +70,11 @@ export function useFeedData() {
     isLoading: loadingDailyUpdate,
     refetch: refetchTodayDailyUpdate,
   } = useTodayDailyUpdate(petId);
+
+  // Daily carousel (0181): what the viewer may still add to this dog's day (1 photo + 1 video, up to 4 when
+  // lucky). null while loading or when the server could not say: then the server decides on POST.
+  const { data: dailyAllowanceData } = useDailyAllowance(petId);
+  const dailyAllowance = dailyAllowanceData?.allowance ?? null;
 
   // Create / delete post mutations
   const createPostMutation = useCreatePost();
@@ -128,14 +138,23 @@ export function useFeedData() {
     [posts],
   );
 
+  // One post at a time: the composer closes as soon as Post is tapped and the upload runs here, so without this a
+  // second moment (reopened composer, or a Retry tapped twice) could start a parallel upload for the same day.
+  const postingRef = useRef(false);
+  // The latest handlePost, so the failure alert's "Try again" re-runs the CURRENT one with the same photo + caption.
+  const handlePostRef = useRef(null);
+
   const handlePost = useCallback(
     async ({ uri, caption, mediaType = "image" }) => {
+      if (postingRef.current) return;
       const isVideo = mediaType === "video";
+      setUploadingMediaType(isVideo ? "video" : "image");
       console.log("[useFeedData] ========================================");
       console.log("[useFeedData] Starting handlePost");
       console.log("[useFeedData] Media URI:", uri);
       console.log("[useFeedData] Media type:", mediaType);
-      console.log("[useFeedData] Caption:", caption);
+      // A caption of only spaces (or a pasted one with a trailing newline) is posted trimmed; blank → none.
+      const postCaption = (typeof caption === "string" ? caption.trim() : "") || null;
       console.log("[useFeedData] ========================================");
 
       // Step 1: Check if pet exists
@@ -148,15 +167,27 @@ export function useFeedData() {
       // Step 2: Check if daily update already exists (BEFORE upload)
       const todayDate = getLocalPostDateString();
 
-      if (hasPostedToday && effectiveTodayDailyUpdate) {
-        console.log(
-          "[useFeedData] ERROR: Daily update already exists:",
-          effectiveTodayDailyUpdate,
-        );
+      // Daily carousel: a second (third, fourth on a lucky day) item of the day is allowed while the
+      // allowance says so. Without an allowance answer, fall back to the old one-a-day check only when
+      // the server is known to be an old one; otherwise let the server decide (it re-checks every post).
+      if (dailyAllowance) {
+        const refusal = !dailyAllowance.remaining
+          ? "appAlerts.dailyLimitBody"
+          : isVideo && !dailyAllowance.can_post_video
+            ? "appAlerts.dailyVideoUsedBody"
+            : !isVideo && !dailyAllowance.can_post_photo
+              ? "appAlerts.dailyPhotoUsedBody"
+              : null;
+        if (refusal) {
+          alertText("appAlerts.alreadyPostedTitle", refusal);
+          return;
+        }
+      } else if (dailyAllowanceData?.legacy && hasPostedToday && effectiveTodayDailyUpdate) {
         alertText("appAlerts.alreadyPostedTitle", "appAlerts.alreadyPostedBody");
         return;
       }
 
+      postingRef.current = true;
       try {
         // Step 3: Upload the captured media. /api/upload is mime-agnostic and
         // useUpload streams the file straight from its uri (works for video).
@@ -225,7 +256,7 @@ export function useFeedData() {
             media_type: "video",
             video_url: mediaUrl,
             video_thumbnail_url: videoThumbnailUrl,
-            caption: caption || null,
+            caption: postCaption,
             is_daily_update: true,
             post_date: todayDate,
           };
@@ -233,7 +264,7 @@ export function useFeedData() {
           postData = {
             pet_id: promptPet.id,
             image_url: mediaUrl,
-            caption: caption || null,
+            caption: postCaption,
             is_daily_update: true,
             post_date: todayDate, // Include explicit post_date
           };
@@ -250,6 +281,20 @@ export function useFeedData() {
       } catch (error) {
         console.error("[useFeedData] ERROR in handlePost:", error.message);
 
+        // Daily carousel refusals from the server (another device posted first, the lucky draw, a database
+        // without migration 0181 yet): a friendly message, never a "Could not save" retry loop.
+        const DAILY_CODES = {
+          daily_photo_used: "appAlerts.dailyPhotoUsedBody",
+          daily_video_used: "appAlerts.dailyVideoUsedBody",
+          daily_limit_reached: "appAlerts.dailyLimitBody",
+          daily_slot_taken: "appAlerts.alreadyPostedBody",
+          daily_carousel_unavailable: "appAlerts.dailyCarouselUnavailableBody",
+        };
+        if (error?.code && DAILY_CODES[error.code]) {
+          alertText("appAlerts.alreadyPostedTitle", DAILY_CODES[error.code]);
+          return;
+        }
+
         // Surface the server's daily video gate (403) as a friendly message
         // instead of a raw "Could not save: ..." crash line.
         if (/available for you today/i.test(error.message || "")) {
@@ -257,17 +302,35 @@ export function useFeedData() {
           return;
         }
 
-        alertError(error, "appAlerts.couldNotSavePost");
+        // The composer is already closed, so a failed upload used to throw the photo and caption away (the camera
+        // shot cannot be picked again). Offer to send the same moment again instead.
+        Alert.alert(
+          translate("common.error", "Error"),
+          friendlyErrorMessage(error, "appAlerts.couldNotSavePost"),
+          [
+            { text: translate("common.cancel", "Cancel"), style: "cancel" },
+            {
+              text: translate("common.retry", "Try again"),
+              onPress: () => handlePostRef.current?.({ uri, caption, mediaType }),
+            },
+          ],
+        );
+      } finally {
+        postingRef.current = false;
       }
     },
     [
       promptPet,
       hasPostedToday,
       effectiveTodayDailyUpdate,
+      dailyAllowance,
+      dailyAllowanceData?.legacy,
       upload,
       createPostMutation,
     ],
   );
+
+  handlePostRef.current = handlePost;
 
   const handleToggleLike = useCallback((postId) => {
     // Handled directly in PostCard using useTogglePaw
@@ -303,7 +366,9 @@ export function useFeedData() {
     ownedPetIds, // Set<string> of every pet id the user owns (delete/edit gating)
     householdPetIds, // Set<string> of every dog the user owns OR is an active family/caregiver on (never locked)
     petName,
+    petSpecies, // the prompt pet's species: its emoji and words in the prompt and composer
     hasPostedToday, // per active pet (DailyPromptCard prompt)
+    dailyAllowance, // daily carousel: what the viewer may still add today (null = unknown)
     feedUnlocked, // per owner (feed lock)
     todayPostId,
     todayDailyUpdatePost: effectiveTodayDailyUpdate, // full post for "view today"
@@ -327,6 +392,7 @@ export function useFeedData() {
     // `feedUnlocked`, and a resolved "locked" answer is false here, so the locked Feed shows as before.
     lockResolving: !feedUnlocked && (loadingDailyUpdate || loadingOwnerPosted),
     uploading,
+    uploadingVideo: uploadingMediaType === "video",
     hasPet, // Add hasPet flag
   };
 }

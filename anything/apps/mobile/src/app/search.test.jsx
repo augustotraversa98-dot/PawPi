@@ -9,9 +9,16 @@ let mockDiscover;
 let mockSearch;
 const mockPush = jest.fn();
 const mockBack = jest.fn();
+const mockReplace = jest.fn();
+let mockCanGoBack;
 
 jest.mock("expo-router", () => ({
-  useRouter: () => ({ back: mockBack, push: mockPush }),
+  useRouter: () => ({
+    back: mockBack,
+    push: mockPush,
+    replace: mockReplace,
+    canGoBack: mockCanGoBack,
+  }),
 }));
 jest.mock("react-i18next", () =>
   require("@/i18n/testMock").makeReactI18nextMock(),
@@ -265,6 +272,23 @@ test("owner results never show an (e-mail-derived) username — real name or neu
   expect(queryByText(/qa-core/)).toBeNull();
 });
 
+test("a pet-parent with no pet yet opens a 1:1 chat with them (never a dead tap)", async () => {
+  mockSearch = {
+    data: { pets: [], owners: [{ id: 5, full_name: "Jane Doe", avatar_url: "https://x/a.jpg" }], providers: [] },
+    isLoading: false,
+  };
+  const { getByPlaceholderText, getByText, getByTestId } = render(<SearchScreen />);
+  await act(async () => {
+    fireEvent.changeText(getByPlaceholderText("Search pets, breeds, owners, or businesses…"), "ja");
+  });
+  await waitFor(() => expect(getByText("Jane Doe")).toBeTruthy());
+  fireEvent.press(getByTestId("search-owner"));
+  expect(mockPush).toHaveBeenCalledWith({
+    pathname: "/chat",
+    params: { otherUserId: "5", otherName: "Jane Doe", otherAvatar: "https://x/a.jpg" },
+  });
+});
+
 test("Discover profiles with no owner name show no 'by …' line (never a username)", () => {
   mockDiscover = {
     data: {
@@ -276,4 +300,32 @@ test("Discover profiles with no owner name show no 'by …' line (never a userna
   const { getByText, queryByText } = render(<SearchScreen />);
   expect(getByText("Cooper")).toBeTruthy();
   expect(queryByText(/^by /)).toBeNull();
+});
+
+// Round-2 A: a cold-start pawpi://search deep link has no history — Back must not dead-end.
+test("Back with no history falls back to the Feed tab instead of a dead end", () => {
+  mockBack.mockClear();
+  mockReplace.mockClear();
+  mockCanGoBack = () => false;
+  try {
+    const { getByTestId } = render(<SearchScreen />);
+    fireEvent.press(getByTestId("search-back"));
+    expect(mockBack).not.toHaveBeenCalled();
+    expect(mockReplace).toHaveBeenCalledWith("/(tabs)");
+  } finally {
+    mockCanGoBack = undefined;
+  }
+});
+
+test("result rows and Discover moments are announced as buttons", () => {
+  mockDiscover = {
+    data: {
+      profiles: [{ id: 7, name: "Cooper", breed: "Golden", paws: 1, barks: 0 }],
+      moments: [{ id: 5, pet_id: 9, image_url: "x", pet_name: "Bella" }],
+    },
+    isLoading: false,
+  };
+  const { getByTestId } = render(<SearchScreen />);
+  expect(getByTestId("discover-moment").props.accessibilityRole).toBe("button");
+  expect(getByTestId("discover-profile").props.accessibilityRole).toBe("button");
 });

@@ -2,8 +2,7 @@ import React from "react";
 import { View, Text, TouchableOpacity } from "react-native";
 import { WALK_ROUTINE_COLORS as C } from "@/constants/walkRoutineColors";
 import { useTranslation } from "react-i18next";
-
-const DAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
+import { DAY_CHIP_LABELS, dayChipLabel } from "./DayChips";
 
 export default function CustomDaysSelector({ selectedDays, onToggleDay }) {
   const { t } = useTranslation();
@@ -26,16 +25,20 @@ export default function CustomDaysSelector({ selectedDays, onToggleDay }) {
           gap: 6,
         }}
       >
-        {DAYS.map((day, dayIndex) => {
+        {DAY_CHIP_LABELS.map((_en, dayIndex) => {
           const selected = (selectedDays || []).includes(dayIndex);
+          const day = dayChipLabel(t, dayIndex);
           return (
             <TouchableOpacity
               key={dayIndex}
+              accessibilityRole="checkbox"
+              accessibilityState={{ checked: selected }}
+              accessibilityLabel={day}
               onPress={() => onToggleDay(dayIndex)}
               style={{
-                width: 42,
-                height: 42,
-                borderRadius: 21,
+                width: 44,
+                height: 44,
+                borderRadius: 22,
                 backgroundColor: selected ? C.sage : C.sand,
                 justifyContent: "center",
                 alignItems: "center",
