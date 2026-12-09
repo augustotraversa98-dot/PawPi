@@ -272,7 +272,7 @@ function ProductResult({ item, t, dateText, onPress }) {
           {item.is_rx ? (
             <View style={{ flexDirection: "row", alignItems: "center", gap: 4, marginTop: 2 }}>
               <Pill size={12} color={COLORS.terracotta ?? COLORS.coral} />
-              <Text style={[TYPE.footnote, { color: COLORS.mutedBrown }]}>{t("shop.search.rx")}</Text>
+              <Text style={[TYPE.footnote, { color: COLORS.mutedBrown, flexShrink: 1 }]}>{t("shop.search.rx")}</Text>
             </View>
           ) : null}
           <Text style={[TYPE.footnote, { color: COLORS.mutedBrown, marginTop: SPACING.xs }]} numberOfLines={1}>
@@ -296,3 +296,5 @@ function Empty({ title, body }) {
     </View>
   );
 }
+
+export { RouteErrorBoundary as ErrorBoundary } from "@/components/ErrorBoundary";
