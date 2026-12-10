@@ -17,8 +17,9 @@ jest.mock("react-native-safe-area-context", () => ({
 }));
 jest.mock("@/components/Feed/MemoryShareButton", () => ({ MemoryShareButton: () => null }));
 jest.mock("@/utils/dateUtils", () => ({ getLocalPostDateString: () => "2026-06-18" }));
+let mockCurrentPet = null; // null = the default resolved active pet
 jest.mock("@/hooks/usePetProfile", () => ({
-  useCurrentPet: () => ({ data: { id: 1, name: "Rex", birthday: "2020-06-18" } }),
+  useCurrentPet: () => mockCurrentPet ?? { data: { id: 1, name: "Rex", birthday: "2020-06-18" } },
 }));
 jest.mock("@/hooks/useMemories", () => ({ usePetHistory: () => mockHistory }));
 jest.mock("@/hooks/useFeedPosts", () => ({ usePostingStreak: () => mockStreak }));
@@ -26,6 +27,7 @@ jest.mock("@/hooks/useFeedPosts", () => ({ usePostingStreak: () => mockStreak })
 import MemoriesScreen from "./memories";
 
 beforeEach(() => {
+  mockCurrentPet = null;
   mockPush = jest.fn();
   mockHistory = {
     data: [
@@ -69,4 +71,25 @@ test("a failed history load shows an error with Retry, not 'no memories today'",
   fireEvent.press(getByTestId("memories-error-retry"));
   expect(refetch).toHaveBeenCalled();
   expect(queryByText(/no memories/i)).toBeNull();
+});
+
+// Cold open: until the pets read answers there is no pet id, so the history query is DISABLED (not loading). It used to
+// read "No memories from this day yet"; now it waits, and a failed pets read says so with a Retry.
+test("no pet resolved yet → a spinner, not 'no memories'", () => {
+  mockCurrentPet = { data: null, isLoading: true, isError: false, refetch: jest.fn() };
+  mockHistory = { data: undefined, isLoading: false, isError: false, refetch: jest.fn() };
+  const { getByTestId, queryByText } = render(<MemoriesScreen />);
+  expect(getByTestId("memories-loading")).toBeTruthy();
+  expect(queryByText(/No memories from this day yet/)).toBeNull();
+});
+
+test("the pets read failed → error + Retry (retries the pets read), not 'no memories'", () => {
+  const refetchPets = jest.fn();
+  mockCurrentPet = { data: null, isLoading: false, isError: true, refetch: refetchPets };
+  mockHistory = { data: undefined, isLoading: false, isError: false, refetch: jest.fn() };
+  const { getByTestId, queryByText, getByText } = render(<MemoriesScreen />);
+  expect(getByTestId("memories-error")).toBeTruthy();
+  expect(queryByText(/No memories from this day yet/)).toBeNull();
+  fireEvent.press(getByText("Try again"));
+  expect(refetchPets).toHaveBeenCalled();
 });

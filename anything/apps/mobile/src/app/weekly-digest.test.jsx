@@ -34,9 +34,10 @@ jest.mock("@/components/Feed/MemoryShareButton", () => {
     },
   };
 });
+let mockCurrentPet = null; // null = the default resolved active pet (Rex)
 jest.mock("@/hooks/usePetProfile", () => ({
-  useCurrentPet: () => ({ data: { id: 7, name: "Rex" } }),
-  usePetProfile: () => ({ data: [{ id: 7, name: "Rex" }, { id: 9, name: "Luna" }] }),
+  useCurrentPet: () => mockCurrentPet ?? { data: { id: 7, name: "Rex" } },
+  usePetProfile: () => ({ data: mockCurrentPet ? undefined : [{ id: 7, name: "Rex" }, { id: 9, name: "Luna" }] }),
 }));
 let mockDigestPetId;
 jest.mock("@/hooks/useWeeklyDigest", () => ({
@@ -51,6 +52,7 @@ jest.mock("@/hooks/useWeeklyDigest", () => ({
 import WeeklyDigestScreen from "./weekly-digest";
 
 beforeEach(() => {
+  mockCurrentPet = null;
   mockShareProps = undefined;
   mockRouterPush.mockReset();
   mockMutate = jest.fn(() => Promise.resolve({}));
@@ -200,4 +202,27 @@ test("opened from Luna's digest push (?petId=9) while Rex is active: shows Luna'
   render(<WeeklyDigestScreen />);
   expect(mockDigestPetId).toBe(9);
   mockParams = {};
+});
+
+// Cold open from the weekly push: until the pets read answers there is no pet id, so the digest query is DISABLED (not
+// loading, no data). It used to render a made-up "What a week!" with every tile at 0; now it waits, and a failed pets read
+// says so with a Retry.
+test("no pet resolved yet → a spinner, never a made-up week", () => {
+  mockCurrentPet = { data: null, isLoading: true, isError: false, refetch: jest.fn() };
+  mockDigest = { data: undefined, isLoading: false, isError: false, refetch: jest.fn() };
+  const { getByTestId, queryByTestId } = render(<WeeklyDigestScreen />);
+  expect(getByTestId("weekly-digest-loading")).toBeTruthy();
+  expect(queryByTestId("weekly-digest-headline")).toBeNull();
+  expect(queryByTestId("tile-walks")).toBeNull();
+});
+
+test("the pets read failed → error + Retry (retries the pets read), never a made-up week", () => {
+  const refetchPets = jest.fn();
+  mockCurrentPet = { data: null, isLoading: false, isError: true, refetch: refetchPets };
+  mockDigest = { data: undefined, isLoading: false, isError: false, refetch: jest.fn() };
+  const { getByTestId, queryByTestId, getByText } = render(<WeeklyDigestScreen />);
+  expect(getByTestId("weekly-digest-error")).toBeTruthy();
+  expect(queryByTestId("weekly-digest-headline")).toBeNull();
+  fireEvent.press(getByText("Try again"));
+  expect(refetchPets).toHaveBeenCalled();
 });

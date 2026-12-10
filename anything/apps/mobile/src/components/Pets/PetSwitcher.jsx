@@ -15,7 +15,9 @@ import { SharedPetBadge } from "./SharedPetBadge";
 // same picker, which is the only selection mechanism (setCurrentPet).
 export function PetSwitcher({ variant = "pill" }) {
   const { t } = useTranslation();
-  const { data: currentPet } = useCurrentPet();
+  // `hasNoPets` is true only once the pets read answered with zero pets. Until then (cold start, offline launch with no
+  // cache) the trigger stays neutral ("My pets") instead of flashing "Add your first pet" at a user who has pets.
+  const { data: currentPet, hasNoPets } = useCurrentPet();
   const [pickerVisible, setPickerVisible] = useState(false);
   const [addVisible, setAddVisible] = useState(false);
 
@@ -57,7 +59,11 @@ export function PetSwitcher({ variant = "pill" }) {
             style={{ fontSize: 12, color: COLORS.mutedBrown, marginTop: 2 }}
             numberOfLines={1}
           >
-            {currentPet ? t("pets.activePrefix", { name: currentPet.name }) : t("pets.addYourFirstDog")}
+            {currentPet
+              ? t("pets.activePrefix", { name: currentPet.name })
+              : hasNoPets
+                ? t("pets.addYourFirstDog")
+                : ""}
           </Text>
           {currentPet?.is_shared ? <SharedPetBadge pet={currentPet} style={{ marginTop: 4 }} /> : null}
         </View>
@@ -93,7 +99,7 @@ export function PetSwitcher({ variant = "pill" }) {
           }}
           numberOfLines={1}
         >
-          {currentPet?.name || t("pets.addYourDog")}
+          {currentPet?.name || (hasNoPets ? t("pets.addYourDog") : t("pets.myDogs"))}
         </Text>
         <ChevronDown size={16} color={COLORS.terracotta} />
       </TouchableOpacity>
