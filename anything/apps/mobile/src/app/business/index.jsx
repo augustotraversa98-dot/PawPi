@@ -51,6 +51,7 @@ import {
   toCanonicalTime,
 } from "@/utils/canonicalDateTime";
 import { friendlyErrorMessage } from "@/utils/appAlert";
+import { alertPermissionDenied } from "@/utils/permissionAlert";
 
 // Pending adoption-application statuses (the shelter's open queue) — counted for the Today glance.
 const PENDING_APP_STATUSES = ["submitted", "under_review", "pending"];
@@ -218,6 +219,7 @@ function AcceptingWalksCard({ providerId, t }) {
     async (next) => {
       let lat = null;
       let lng = null;
+      let permissionRefused = false;
       if (next) {
         // Best-effort current point — presence is still allowed if location is denied (null coords).
         try {
@@ -228,6 +230,8 @@ function AcceptingWalksCard({ providerId, t }) {
             });
             lat = loc.coords.latitude;
             lng = loc.coords.longitude;
+          } else {
+            permissionRefused = true;
           }
         } catch {
           // location unavailable — proceed without coords
@@ -235,6 +239,15 @@ function AcceptingWalksCard({ providerId, t }) {
       }
       try {
         await setLive.mutateAsync({ accepting: next, lat, lng });
+        // Saved without a point: the "walk now" broadcast only reaches walkers with a location (walk-requests
+        // broadcastCandidateProviderIds), so this walker would silently never get one. Say so, and offer the
+        // phone's settings when the permission was refused (once blocked, it can only be turned on there).
+        if (next && (lat == null || lng == null)) {
+          const title = t("business.available.noLocationTitle");
+          const body = t("business.available.noLocationBody");
+          if (permissionRefused) alertPermissionDenied(t, title, body);
+          else Alert.alert(title, body);
+        }
         return true;
       } catch (e) {
         Alert.alert(t("business.available.error"), friendlyErrorMessage(e));
