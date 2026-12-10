@@ -4,7 +4,6 @@ import { useTranslation } from "react-i18next";
 import { Mic, Square } from "lucide-react-native";
 import { COLORS, TYPE, SPACING } from "@/constants/theme";
 import { useAuthStore } from "@/utils/auth/store";
-import { useGuardedRouter } from "@/hooks/useGuardedRouter";
 import { useSmartEntryInfo } from "@/hooks/useSmartEntryStatus";
 import { useVoiceInput } from "@/hooks/useVoiceInput";
 import { useRecordedVoiceInput } from "@/hooks/useRecordedVoiceInput";
@@ -16,8 +15,8 @@ import VoiceConsentScreen from "@/components/SmartEntry/VoiceConsentScreen";
 //
 // It is the Smart Entry voice pipeline, unchanged: shown only while Smart Entry is on for this person; recorded voice
 // goes through /api/smart-entry/transcribe, so its per-person 10-minute / daily / monthly caps and the shared daily cap
-// count every spoken search too; otherwise the phone's own dictation (free). Off while the owner has turned anonymous
-// insights sharing off (voiceAllowed, same rule as Quick add). Same consent, asked once.
+// count every spoken search too; otherwise the phone's own dictation (free). Voice is for everyone, whatever their anonymous
+// insights choice (owner decision 2026-12-10). Same consent, asked once.
 //
 // A search is a few words, so a take stops after SEARCH_MAX_SECONDS (fewer paid seconds than a Quick add note).
 
@@ -72,7 +71,6 @@ export function useSearchVoice({ onText }) {
 
   return {
     shown: info.enabled && voice.available,
-    allowed: info.voiceAllowed !== false,
     provider: info.voiceProvider,
     mode,
     voice,
@@ -86,7 +84,6 @@ export function useSearchVoice({ onText }) {
 /** The mic, sized for the inside of the search field. Renders nothing when voice is off. */
 export function SearchVoiceButton({ search }) {
   const { t } = useTranslation();
-  const router = useGuardedRouter();
   if (!search.shown) return null;
   const { voice } = search;
   const busy = voice.status === "starting" || voice.status === "transcribing";
@@ -94,17 +91,11 @@ export function SearchVoiceButton({ search }) {
     <>
       <TouchableOpacity
         testID="discover-voice-mic"
-        onPress={search.allowed ? search.onMic : () => router.push("/(tabs)/more/settings")}
+        onPress={search.onMic}
         disabled={busy}
         hitSlop={10}
         accessibilityRole="button"
-        accessibilityLabel={
-          !search.allowed
-            ? t("discover.voice.needsSharing")
-            : voice.active
-              ? t("discover.voice.stopLabel")
-              : t("discover.voice.startLabel")
-        }
+        accessibilityLabel={voice.active ? t("discover.voice.stopLabel") : t("discover.voice.startLabel")}
         accessibilityState={{ disabled: busy, busy }}
         style={{
           width: 32,
@@ -113,7 +104,6 @@ export function SearchVoiceButton({ search }) {
           alignItems: "center",
           justifyContent: "center",
           backgroundColor: voice.active ? COLORS.coral : "transparent",
-          opacity: search.allowed ? 1 : 0.5,
         }}
       >
         {busy ? (

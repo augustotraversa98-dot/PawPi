@@ -7,12 +7,16 @@ import { isSmartEntryEnabled, MAX_TEXT_LENGTH, smartEntryDisabledResponse } from
 import { DURATION_SLACK_SECONDS, inspectAudio, MAX_AUDIO_BYTES, maxAudioSeconds } from "@/app/api/utils/smartEntry/audio";
 import { readKeyterms } from "@/app/api/utils/smartEntry/keyterms";
 import { sttConfig, transcribe } from "@/app/api/utils/smartEntry/stt";
-import { voiceAllowedFor } from "@/app/api/utils/insights";
+import { recordVoiceUsage } from "@/app/api/utils/smartEntry/usage";
 
 // POST /api/smart-entry/transcribe (multipart: audio, language?: "es"|"en", keyterms?: "Mango,Luna")
 //   → { text } | { text: "", degraded: true }
 //
-// A server proxy to the speech-to-text provider (Deepgram or ElevenLabs, chosen in stt.js), so the key stays on the server.
+// A server proxy to the speech-to-text provider (AssemblyAI, Deepgram or ElevenLabs, chosen in stt.js), so the key stays
+// on the server.
+//
+// Voice is for everyone, whatever their "Help build anonymous pet insights" choice (owner decision 2026-12-10, which
+// reverses the 2026-12-09 link). Nothing about a take is kept for anyone, so there is nothing to leave out for an opt-out.
 // DORMANT: off unless SMART_ENTRY_ENABLED, 503 unless a provider key is set. keyterms are the pets' names, a hint only.
 //
 // Cost guard, so the credits cannot run out: every take is capped (SMART_ENTRY_MAX_AUDIO_SECONDS, at most 60), and the
@@ -22,7 +26,8 @@ import { voiceAllowedFor } from "@/app/api/utils/insights";
 // upload is read — then the size cap, the format and length caps, and only then the provider.
 //
 // Privacy: the audio is held in memory only, wiped when the request ends, never stored and never logged; neither is the
-// transcript. The one log line carries outcome, size, length and latency.
+// transcript. The one log line carries outcome, size, length and latency. Each provider call adds one to an anonymous daily
+// counter per provider (utils/smartEntry/usage.js, no user id) so the admin console can track the provider credit.
 //   400 'audio_required' | 'bad_language' · 413 'too_large' | 'too_long' · 415 'audio_type' · 429 · 503
 
 // The file plus the language field and the multipart wrapping.
@@ -36,7 +41,6 @@ const prepare = withRequestContext(async (request) => {
   if (!session?.user?.id) return Response.json({ error: "Unauthorized" }, { status: 401 });
   const userId = await resolveUserId(session.user.id);
   if (!(await canUseSmartEntry(userId))) return refuse(403, "not_available", "Quick add isn't available for this account");
-  if (!(await voiceAllowedFor(userId))) return refuse(403, "voice_needs_sharing", "Voice is on while anonymous insights sharing is on");
   const config = sttConfig();
   if (!config) return refuse(503, "not_configured", "Voice transcription isn't set up yet");
   const limited =
@@ -113,14 +117,17 @@ async function handle(request, started) {
     const tooLong = () => refuse(413, "too_long", `Recordings can be up to ${maxSeconds} seconds`);
     if (info.seconds > limit) return done(tooLong(), "too_long", facts);
 
+    let result;
     try {
-      const result = await transcribe(prepared.config, { audio, mime: info.mime, extension: info.extension, language, keyterms });
-      // The header said it was short; the provider measured otherwise.
-      if (result.seconds !== null && result.seconds > limit) return done(tooLong(), "too_long", facts);
-      return done(Response.json({ text: result.text.slice(0, MAX_TEXT_LENGTH) }), "ok", facts);
+      result = await transcribe(prepared.config, { audio, mime: info.mime, extension: info.extension, language, keyterms });
     } catch (error) {
+      await recordVoiceUsage({ provider: prepared.config.provider, ok: false, seconds: 0 });
       return done(Response.json({ text: "", degraded: true }), error?.status ? `provider_${error.status}` : "provider_error", facts);
     }
+    await recordVoiceUsage({ provider: prepared.config.provider, ok: true, seconds: result.seconds ?? info.seconds });
+    // The header said it was short; the provider measured otherwise.
+    if (result.seconds !== null && result.seconds > limit) return done(tooLong(), "too_long", facts);
+    return done(Response.json({ text: result.text.slice(0, MAX_TEXT_LENGTH) }), "ok", facts);
   } finally {
     audio.fill(0);
   }

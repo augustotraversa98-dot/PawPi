@@ -175,11 +175,10 @@ test("a product ask opens the products-in-stock search with what was said", asyn
   });
 });
 
-test("voice is off while anonymous insights sharing is off: the mic opens Settings", async () => {
+test("voice is for everyone (owner decision 2026-12-10): even an old 'voiceAllowed: false' answer keeps the mic working", async () => {
   mockVoiceAllowed = false;
   const utils = renderDiscovery();
   await utils.findByTestId("discover-card-2");
-  fireEvent.press(utils.getByTestId("discover-voice-mic"));
-  expect(mockStart).not.toHaveBeenCalled();
-  expect(mockPush).toHaveBeenCalledWith("/(tabs)/more/settings");
+  await say(utils, "shop that sells collars");
+  expect(mockPush).not.toHaveBeenCalledWith("/(tabs)/more/settings");
 });

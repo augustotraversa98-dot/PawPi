@@ -21,7 +21,7 @@ function useInsetsOrZero() {
 // the phone's speech recognizer (on iPhone this can involve Apple), PawPi's server and Anthropic for the text, and that
 // PawPi stores no audio. The caller owns what each button does.
 // The provider names shown when the app records (mode "recorded"): who turns the recording into text.
-const PROVIDER_NAMES = { deepgram: "Deepgram", elevenlabs: "ElevenLabs" };
+const PROVIDER_NAMES = { assemblyai: "AssemblyAI", deepgram: "Deepgram", elevenlabs: "ElevenLabs" };
 
 export default function VoiceConsentScreen({ onAllow, onNotNow, mode = "dictation", provider = null }) {
   const { t } = useTranslation();

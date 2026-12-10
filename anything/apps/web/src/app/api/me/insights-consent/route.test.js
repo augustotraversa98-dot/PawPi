@@ -34,7 +34,7 @@ describe("GET /api/me/insights-consent", () => {
   it("on by default when the owner never chose", async () => {
     sql.mockResolvedValueOnce([]);
     const res = await GET();
-    expect(await res.json()).toEqual({ contributing: true, version: "2026-12-09" });
+    expect(await res.json()).toEqual({ contributing: true, version: "2026-12-10" });
   });
 
   it("the latest choice wins, scoped to the caller", async () => {
@@ -55,9 +55,9 @@ describe("PUT /api/me/insights-consent", () => {
     sql.mockResolvedValueOnce([]);
     const res = await put({ contributing: false });
     expect(res.status).toBe(200);
-    expect(await res.json()).toEqual({ contributing: false, version: "2026-12-09" });
+    expect(await res.json()).toEqual({ contributing: false, version: "2026-12-10" });
     expect(texts()[0]).toMatch(/INSERT INTO insights_consents/);
-    expect(sql.mock.calls[0].slice(1)).toEqual([7, false, "2026-12-09", "settings"]);
+    expect(sql.mock.calls[0].slice(1)).toEqual([7, false, "2026-12-10", "settings"]);
   });
 
   it("400 for a non-boolean or an unknown source", async () => {

@@ -1,4 +1,4 @@
-**Última actualización:** 9 de diciembre de 2026
+**Última actualización:** 10 de diciembre de 2026
 
 Esta Política de Privacidad explica cómo Tanquetats 2022 ("PawPi", "nosotros") recopila, usa y
 comparte información cuando usás la aplicación móvil PawPi y los servicios relacionados (el
@@ -217,8 +217,8 @@ sábado a la mañana, Palermo", con cuánta anticipación y cuántos resultados 
 - **Tu control.** Está activado por defecto. Podés desactivarlo cuando quieras en **Ajustes → Ayudá a
   crear estadísticas anónimas**. Si está desactivado, los registros de tus mascotas quedan fuera de
   todas las actualizaciones siguientes de estas estadísticas, incluidos los meses pasados. Las
-  estadísticas ya creadas no contienen información sobre vos. La carga por voz en Carga rápida está
-  disponible mientras esto esté activado; si lo desactivás, igual podés escribir y registrar todo a mano.
+  estadísticas ya creadas no contienen información sobre vos. La carga por voz funciona igual esté esto activado o no: PawPi nunca guarda las grabaciones ni su
+  texto, y nunca entran en estas estadísticas.
 - **Base legal.** Nuestro interés legítimo en mejorar el Servicio con estadísticas anónimas (art.
   6.1.f del RGPD); desactivarlo es tu derecho de oposición. En Argentina, los datos se usan solo de
   forma disociada (Ley 25.326).
@@ -409,6 +409,7 @@ nombre bajo contrato, solo según sea necesario:
 - **MercadoPago** — Finalidad: Procesamiento de pagos; Datos involucrados: Monto/estado/referencia; los datos de pago los aportás directamente a ellos
 - **Resend** — Finalidad: Correos transaccionales (p. ej. restablecer contraseña, resúmenes); Datos involucrados: Tu correo, contenido del mensaje
 - **Anthropic** (Claude, un modelo de inteligencia artificial) — Finalidad: Leer los documentos y las fotos de documentos que subís a la historia clínica de tu perro y sugerir registros que podés revisar antes de que se agregue algo; Datos involucrados: Esto pasa automáticamente después de que se guarda un documento, lo subas vos o un familiar que invitaste. Enviamos el archivo subido (las fotos grandes se achican antes), con todo lo que tiene escrito, a la vista o incrustado; el tipo de archivo; y una instrucción fija de PawPi que pide extraer solo los registros presentes en el documento, junto con la lista de campos a completar. PawPi no agrega a ese pedido tu nombre, tu correo, los datos de tu cuenta, el nombre de tu perro ni el nombre del archivo, aunque el documento en sí puede contener esos datos. [Política de privacidad de Anthropic](https://www.anthropic.com/legal/privacy) · [Condiciones comerciales de Anthropic](https://www.anthropic.com/legal/commercial-terms)
+- **AssemblyAI** — Finalidad: Pasar a texto una grabación de voz cuando usás la carga por voz (Carga rápida, la búsqueda por voz en Servicios o el cambio de un registro pasado por voz), para que la revises antes de que se guarde algo; Datos involucrados: La grabación (como mucho, alrededor de un minuto) y, como ayuda para escribirlos bien, los nombres de tus mascotas. PawPi la envía desde nuestro servidor a los servidores de AssemblyAI en la Unión Europea y no guarda ni la grabación ni su texto. [Política de privacidad de AssemblyAI](https://www.assemblyai.com/legal/privacy-policy)
 - **Apple** — Finalidad: Iniciar sesión con Apple, si lo elegís; y, en iPhone, los mapas y la búsqueda de direcciones integrados en iOS (Apple Maps); Datos involucrados: Para iniciar sesión, el perfil básico que Apple nos comparte (nombre y correo, según tus elecciones, incluido el correo de retransmisión privada de Apple). Para los mapas, la zona que ves y las coordenadas que pedís convertir en una dirección las procesan los servicios del sistema de Apple. [Política de privacidad de Apple](https://www.apple.com/legal/privacy/)
 - **Google** — Finalidad: Iniciar sesión con Google, si lo elegís; Datos involucrados: El perfil básico que Google nos comparte (nombre y correo, según tus elecciones). [Política de privacidad de Google](https://policies.google.com/privacy)
 - **Grafana Cloud** (Grafana Labs) — Finalidad: Alojamiento y monitoreo de los datos anónimos de uso y diagnóstico descritos en la Sección 5; Datos involucrados: Eventos y estadísticas anónimos de uso y diagnóstico, asociados solo a identificadores aleatorios — sin nombre, correo, cuenta, mascotas, contenido ni ubicación

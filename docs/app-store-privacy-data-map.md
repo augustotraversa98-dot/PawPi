@@ -249,7 +249,7 @@ to what the app collects updates the Apple table, this table, and privacy policy
 | Messages → Other in-app messages | Yes | No | Optional | App functionality | No | Chats with providers and owners, finder messages |
 | Photos and videos → Photos | Yes | No | Optional | App functionality | No | Pet photos, posts, health checks, documents |
 | Photos and videos → Videos | Yes | No | Optional | App functionality | No | Post videos, daily moments |
-| Audio → Voice or sound recordings | Yes | No | Optional | App functionality | **Yes** | Live audio of vet video calls (Daily.co), never recorded |
+| Audio → Voice or sound recordings | Yes | No | Optional | App functionality | **Yes** | Live audio of vet video calls (Daily.co), never recorded. Voice entry (Quick add, voice search, Historial): a short recording goes through PawPi's server to AssemblyAI (EU) for text; neither PawPi nor the app keeps it, for every user whatever their insights choice (2026-12-10). Only an anonymous daily take counter per provider is kept (0190) |
 | Audio → Music files, Other audio files | No | | | | | |
 | Files and docs → Files and docs | Yes | No | Optional | App functionality | No | Vet Record uploads (PDFs, images), message attachments |
 | Calendar → Calendar events | No | | | | | The app writes reminders to the phone's calendar and reads back only its own PawPi calendar, on the phone (`src/utils/calendarIntegration.js`) |

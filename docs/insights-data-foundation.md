@@ -48,11 +48,12 @@ neighbourhood/city label (never an address or coordinates), `wanted_part` ∈ mo
 - **App Store 5.1.1(ii):** usage data needs consent "even if anonymous" plus an easy way to withdraw. The Settings switch
   and policy text cover the withdrawal; the App Privacy label is updated with the code PR. **5.1.1(iv):** a feature must not
   be withheld to force consent to unnecessary data use.
-- **Voice is tied to the switch (owner decision 2026-12-09, risk accepted).** After an opt-out, voice in Quick add is
-  hidden and `/api/smart-entry/transcribe` answers 403 `voice_needs_sharing`; typing and manual logs stay. This is a
-  known App Review risk under 5.1.1(iv). Kill switch: set `INSIGHTS_VOICE_REQUIRES_SHARING=0` on Railway (no build
-  needed) and voice is back for everyone. Never make voice a PAID feature only for people who opt out: 5.1.1(ii) says paid
-  functionality must not depend on sharing data. A paid voice tier is fine only if it applies the same way to everyone.
+- **Voice is NOT tied to the switch (owner decision 2026-12-10, reversing 2026-12-09).** Voice works for everyone; an
+  opt-out only leaves the owner's logs out of the aggregates. This also removes the App Review 5.1.1(iv) risk. No audio
+  or transcript is kept for anyone, so there is nothing about voice to leave out; the only voice number PawPi keeps is an
+  anonymous daily take counter per provider (`voice_usage_daily`, 0190, no user id) for the provider bill, shown in the
+  admin console Overview. `INSIGHTS_VOICE_REQUIRES_SHARING` is gone. Never make voice a PAID feature only for people who
+  opt out: 5.1.1(ii) says paid functionality must not depend on sharing data.
 - **Counsel review still pending** for the policy wording (same as the rest of the policy).
 
 ## Code (PR after 0182)

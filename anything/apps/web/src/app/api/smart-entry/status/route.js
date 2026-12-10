@@ -5,7 +5,6 @@ import { canUseSmartEntry } from "@/app/api/utils/smartEntry/access";
 import { isSmartEntryEnabled, smartEntryDisabledResponse } from "@/app/api/utils/smartEntry/config";
 import { maxAudioSeconds } from "@/app/api/utils/smartEntry/audio";
 import { sttConfig } from "@/app/api/utils/smartEntry/stt";
-import { voiceAllowedFor } from "@/app/api/utils/insights";
 
 // GET /api/smart-entry/status → { enabled, voice, voiceProvider, maxSeconds, voiceAllowed } for the signed-in person. The app shows the Quick add entry
 // points only when `enabled` is true. `voice` says a speech-to-text provider is set up: the app then records and sends the
@@ -20,14 +19,14 @@ const signedInStatus = withRequestContext(async () => {
   const enabled = await canUseSmartEntry(userId);
   const stt = enabled ? sttConfig() : null;
   // The provider's NAME only (the consent screen says who hears the recording), never its key or model.
-  // voiceAllowed: false after the owner turned "Help build anonymous pet insights" off (utils/insights.voiceAllowedFor).
-  const voiceAllowed = enabled ? await voiceAllowedFor(userId) : true;
+  // voiceAllowed is always true: voice is for everyone, whatever their insights choice (owner decision 2026-12-10). It stays
+  // in the answer because app builds from 2026-12-09 hide the mic when it is false.
   return Response.json({
     enabled,
     voice: stt !== null,
     voiceProvider: stt?.provider ?? null,
     maxSeconds: maxAudioSeconds(),
-    voiceAllowed,
+    voiceAllowed: true,
   });
 });
 

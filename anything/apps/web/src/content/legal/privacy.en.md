@@ -1,4 +1,4 @@
-**Last updated:** December 9, 2026
+**Last updated:** December 10, 2026
 
 This Privacy Policy explains how Tanquetats 2022 ("PawPi," "we," "us") collects, uses, and
 shares information when you use the PawPi mobile app and related services (the "Service"). PawPi is
@@ -205,8 +205,8 @@ Palermo", how far ahead, and how many results were found).
 - **Your control.** This is on by default. You can turn it off at any time in **Settings → Help
   build anonymous pet insights**. When it is off, your pets' logs are left out of every later update
   of these statistics, including past months. Statistics already built hold no information about you.
-  Voice entry in Quick add is available while this is on; with it off you can still type and log
-  everything by hand.
+  Voice entry works the same whether this is on or off: recordings and their text are never kept by
+  PawPi and never go into these statistics.
 - **Legal basis.** Our legitimate interest in improving the Service with anonymous statistics
   (GDPR art. 6(1)(f)); switching it off is your right to object. In Argentina, data is used only in
   dissociated form (Law 25.326).
@@ -387,6 +387,7 @@ contract, only as needed:
 - **MercadoPago** — Purpose: Payment processing; Data involved: Transaction amount/status/reference; you provide payment details directly to them
 - **Resend** — Purpose: Transactional email (e.g. password reset, digests); Data involved: Your email address, message content
 - **Anthropic** (Claude, an AI model) — Purpose: Reading the documents and document photos you upload to your dog's Vet Record and suggesting records you can review before anything is added; Data involved: This happens automatically after a document is saved, whether you or a family member you invited uploads it. We send the uploaded file (large photos are resized first), with everything written, shown or embedded in it; its file type; and a fixed instruction from PawPi asking to extract only the records present in the document, with the list of record fields to fill in. PawPi does not add your name, email address, account details, your dog's name or the file name to that request, although the document itself may contain such details. [Anthropic's privacy policy](https://www.anthropic.com/legal/privacy) · [Anthropic's Commercial Terms](https://www.anthropic.com/legal/commercial-terms)
+- **AssemblyAI** — Purpose: Turning a voice recording into text when you use voice entry (Quick add, voice search in Services, or changing a past entry by voice), so you can review it before anything is saved; Data involved: The recording (at most about a minute) and, as spelling hints, your pets' names. PawPi sends it from our server to AssemblyAI's servers in the European Union and keeps neither the recording nor its text. [AssemblyAI's privacy policy](https://www.assemblyai.com/legal/privacy-policy)
 - **Apple** — Purpose: Sign in with Apple, if you choose it; and, on iPhone, the maps and address lookup built into iOS (Apple Maps); Data involved: For sign-in, the basic profile Apple shares with us (name and email, subject to your choices, including Apple's private-relay email). For maps, the area you view and any coordinates you ask to turn into a street address are handled by Apple's system services. [Apple's privacy policy](https://www.apple.com/legal/privacy/)
 - **Google** — Purpose: Sign in with Google, if you choose it; Data involved: The basic profile Google shares with us (name and email, subject to your choices). [Google's privacy policy](https://policies.google.com/privacy)
 - **Grafana Cloud** (Grafana Labs) — Purpose: Hosting and monitoring of the anonymous usage and diagnostics data described in Section 5; Data involved: Anonymous usage and diagnostics events and statistics, tied only to random identifiers — no name, email, account, pet, content, or location data

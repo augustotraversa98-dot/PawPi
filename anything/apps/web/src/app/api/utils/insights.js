@@ -7,7 +7,7 @@
 import sql from "@/app/api/utils/sql";
 
 /** Bump when the Settings / privacy-policy wording of this choice changes (YYYY-MM-DD, CHECKed in SQL). */
-export const INSIGHTS_CONSENT_VERSION = "2026-12-09";
+export const INSIGHTS_CONSENT_VERSION = "2026-12-10";
 export const INSIGHTS_CONSENT_SOURCES = ["settings", "prompt", "smart_entry", "onboarding"];
 
 const UNDEFINED_TABLE = "42P01";
@@ -75,22 +75,7 @@ export function monthsToRefresh(now = new Date(), requested = null) {
   return [monthStart(prev), monthStart(now)];
 }
 
-/**
- * Owner decision 2026-12-09: voice in Quick add is available while the owner contributes to anonymous insights; after an
- * opt-out, typing and manual logs stay. Server switch INSIGHTS_VOICE_REQUIRES_SHARING ("0" / "false" turns the link off
- * instantly, for example if App Review objects under guideline 5.1.1(iv)). On when unset.
- */
-export function voiceRequiresSharing() {
-  const v = String(process.env.INSIGHTS_VOICE_REQUIRES_SHARING ?? "").trim().toLowerCase();
-  return !(v === "0" || v === "false" || v === "off");
-}
-
-/** Whether this owner may use voice. Never throws: a DB problem answers true (fail open, voice is not a privacy risk). */
-export async function voiceAllowedFor(ownerUserId) {
-  if (!voiceRequiresSharing() || ownerUserId === null || ownerUserId === undefined) return true;
-  try {
-    return await readInsightsContribution(ownerUserId);
-  } catch {
-    return true;
-  }
-}
+// Voice (Quick add, voice search, Historial) does NOT depend on this choice (owner decision 2026-12-10, reversing the
+// 2026-12-09 link): an opt-out leaves the owner's logs out of the aggregates, and voice keeps working for everyone. No
+// audio or transcript is kept for anyone; the only voice number PawPi keeps is an anonymous daily take counter per
+// provider (0190) for the provider bill.

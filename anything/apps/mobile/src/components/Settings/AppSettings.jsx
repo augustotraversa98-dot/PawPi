@@ -243,8 +243,6 @@ function InsightsToggle() {
       Alert.alert(t("settings.insightsErrorTitle"), t("common.pleaseTryAgain"));
       return;
     }
-    // Voice in Quick add follows this choice (server: smart-entry status voiceAllowed).
-    queryClient.invalidateQueries({ queryKey: ["smart-entry-status"] }).catch(() => {});
   };
 
   return (

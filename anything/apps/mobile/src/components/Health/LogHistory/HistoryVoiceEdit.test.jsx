@@ -82,11 +82,11 @@ describe.each(["en", "es"])("HistoryVoiceEdit (%s)", (lang) => {
     global.__lang = lang;
   });
 
-  test("nothing at all while voice logging is off, or after the owner turned voice off", () => {
+  test("nothing at all while voice logging is off; an insights opt-out does not turn it off (2026-12-10)", () => {
     mockInfo = { ...mockInfo, enabled: false };
     expect(mount().view.queryByTestId("log-history-voice")).toBeNull();
     mockInfo = { enabled: true, voice: false, maxSeconds: 60, voiceAllowed: false };
-    expect(mount().view.queryByTestId("log-history-voice")).toBeNull();
+    expect(mount().view.queryByTestId("log-history-voice")).toBeTruthy();
   });
 
   test("the take ends → the change is proposed at once; Accept saves it, nothing before", async () => {

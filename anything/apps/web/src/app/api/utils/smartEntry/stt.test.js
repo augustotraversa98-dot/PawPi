@@ -10,6 +10,8 @@ const ok = (body) => ({ ok: true, status: 200, json: async () => body });
 let fetchMock;
 
 beforeEach(() => {
+  vi.stubEnv("ASSEMBLYAI_API_KEY", "");
+  vi.stubEnv("ASSEMBLYAI_REGION", "");
   vi.stubEnv("DEEPGRAM_API_KEY", "");
   vi.stubEnv("ELEVENLABS_API_KEY", "");
   vi.stubEnv("SMART_ENTRY_STT_PROVIDER", "");
@@ -49,6 +51,50 @@ describe("sttConfig", () => {
     vi.stubEnv("DEEPGRAM_API_KEY", "dg");
     vi.stubEnv("DEEPGRAM_STT_MODEL", "nova-3-medical");
     expect(sttConfig().model).toBe("nova-3-medical");
+  });
+});
+
+describe("AssemblyAI (Sync API)", () => {
+  it("is picked first when its key is set; EU region unless told otherwise", () => {
+    vi.stubEnv("DEEPGRAM_API_KEY", "dg");
+    vi.stubEnv("ASSEMBLYAI_API_KEY", "aai");
+    expect(sttConfig()).toEqual({ provider: "assemblyai", apiKey: "aai", model: "universal-3-6-pro", region: "eu" });
+    vi.stubEnv("ASSEMBLYAI_REGION", "US");
+    expect(sttConfig().region).toBe("us");
+    vi.stubEnv("ASSEMBLYAI_REGION", "mars");
+    expect(sttConfig().region).toBe("eu");
+  });
+
+  it("sends the audio and a JSON config (language, pets' names) with the key and model headers", async () => {
+    fetchMock.mockResolvedValue(ok({ text: " Mango comió ", audio_duration_ms: 4200 }));
+    const config = { provider: "assemblyai", apiKey: "aai-key", model: "universal-3-6-pro", region: "eu" };
+    const result = await transcribe(config, {
+      audio: Buffer.from("zebra-audio"),
+      mime: "audio/mp4",
+      extension: "m4a",
+      language: "es",
+      keyterms: ["Mango"],
+    });
+    expect(result).toEqual({ text: "Mango comió", seconds: 4.2 });
+    const [url, init] = fetchMock.mock.calls[0];
+    expect(url).toBe("https://sync.eu.assemblyai.com/v1/transcribe");
+    expect(init.method).toBe("POST");
+    expect(init.headers).toEqual({ Authorization: "aai-key", "X-AAI-Model": "universal-3-6-pro" });
+    const audioPart = init.body.get("audio");
+    expect(audioPart.type).toBe("audio/mp4");
+    expect(JSON.parse(await init.body.get("config").text())).toEqual({ language_codes: ["es"], keyterms_prompt: ["Mango"] });
+  });
+
+  it("no language → steers between Spanish and English; an error carries only the status", async () => {
+    fetchMock.mockResolvedValueOnce(ok({ text: "hola" }));
+    const config = { provider: "assemblyai", apiKey: "k", model: "m", region: "us" };
+    const args = { audio: Buffer.from("a"), mime: "audio/wav", extension: "wav", language: null };
+    expect(await transcribe(config, args)).toEqual({ text: "hola", seconds: null });
+    const [url, init] = fetchMock.mock.calls[0];
+    expect(url).toBe("https://sync.us.assemblyai.com/v1/transcribe");
+    expect(JSON.parse(await init.body.get("config").text())).toEqual({ language_codes: ["es", "en"] });
+    fetchMock.mockResolvedValueOnce({ ok: false, status: 429, json: async () => ({}) });
+    await expect(transcribe(config, args)).rejects.toMatchObject({ status: 429 });
   });
 });
 

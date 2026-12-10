@@ -316,22 +316,15 @@ it("a recognizer that repeats everything in each segment is not doubled", () => 
   expect(mergeTranscript("", " hello ")).toBe("hello");
 });
 
-describe("after an anonymous-insights opt-out (owner decision 2026-12-09)", () => {
-  it("shows no microphone, says why with a way to Settings, and typing still works", async () => {
+describe("voice for everyone (owner decision 2026-12-10)", () => {
+  it("an owner who turned anonymous insights off still gets the microphone (even an old 'voiceAllowed: false' answer)", () => {
     mockVoiceAllowed = false;
     const screen = render(<QuickAddScreen />);
-    expect(screen.queryByTestId("voice-mic")).toBeNull();
-    expect(screen.getByTestId("quick-add-voice-needs-sharing")).toBeTruthy();
-    fireEvent.changeText(screen.getByTestId("quick-add-text"), "allergic to chicken");
-    await act(async () => {
-      fireEvent.press(screen.getByTestId("quick-add-review"));
-    });
-    expect(screen.getByTestId("quick-add-save")).toBeTruthy();
+    expect(screen.getByTestId("voice-mic")).toBeTruthy();
   });
 
-  it("with sharing on, the microphone is there", () => {
+  it("with sharing on, the microphone is there too", () => {
     const screen = render(<QuickAddScreen />);
-    expect(screen.queryByTestId("quick-add-voice-needs-sharing")).toBeNull();
     expect(screen.getByTestId("voice-mic")).toBeTruthy();
   });
 });

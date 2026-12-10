@@ -65,6 +65,7 @@ beforeEach(() => {
   vi.stubEnv("ELEVENLABS_API_KEY", "test-key");
   vi.stubEnv("ELEVENLABS_STT_MODEL", "");
   vi.stubEnv("DEEPGRAM_API_KEY", "");
+  vi.stubEnv("ASSEMBLYAI_API_KEY", "");
   vi.stubEnv("SMART_ENTRY_STT_PROVIDER", "");
   vi.stubEnv("SMART_ENTRY_MAX_AUDIO_SECONDS", "");
   provider = vi.fn(async () => reply({ text: " le puse la zebra ", audio_duration_secs: 3 }));
@@ -233,19 +234,37 @@ describe("the proxy", () => {
   });
 });
 
-describe("voice after an insights opt-out (owner decision 2026-12-09)", () => {
-  it("refuses with voice_needs_sharing and never calls the provider", async () => {
+describe("voice for everyone (owner decision 2026-12-10)", () => {
+  it("never reads the insights choice: an owner who opted out still gets the text", async () => {
     sql.mockResolvedValue([{ opted_in: false }]);
     const res = await POST(await post(wav(3)));
-    expect(res.status).toBe(403);
-    expect((await res.json()).code).toBe("voice_needs_sharing");
-    expect(provider).not.toHaveBeenCalled();
+    expect(res.status).toBe(200);
+    expect((await res.json()).text).toBe("le puse la zebra");
+    const queries = sql.mock.calls.map((c) => (Array.isArray(c[0]) ? c[0].join("?") : String(c[0]))).join("\n");
+    expect(queries).not.toMatch(/insights_consents/);
+  });
+});
+
+describe("anonymous usage meter", () => {
+  const meterCalls = () => sql.mock.calls.filter((c) => Array.isArray(c[0]) && c[0].join("?").includes("app_record_voice_usage"));
+
+  it("counts a take with provider, success and seconds, and nothing about the person", async () => {
+    sql.mockResolvedValue([{ ok: true }]);
+    await POST(await post(wav(3)));
+    const [call] = meterCalls();
+    expect(call.slice(1)).toEqual(["elevenlabs", true, 3]);
+    expect(call.slice(1)).not.toContain(7);
   });
 
-  it("INSIGHTS_VOICE_REQUIRES_SHARING=0 turns the link off", async () => {
-    vi.stubEnv("INSIGHTS_VOICE_REQUIRES_SHARING", "0");
-    sql.mockResolvedValue([{ opted_in: false }]);
-    const res = await POST(await post(wav(3)));
-    expect(res.status).not.toBe(403);
+  it("counts a provider failure; a meter error never reaches the person", async () => {
+    provider.mockImplementation(async () => reply({}, 500));
+    sql.mockRejectedValue(Object.assign(new Error("down"), { code: "08006" }));
+    const res = await POST(await post(wav(2)));
+    expect(await res.json()).toEqual({ text: "", degraded: true });
+  });
+
+  it("no provider call (refused before) → nothing counted", async () => {
+    await POST(await post(null));
+    expect(meterCalls()).toHaveLength(0);
   });
 });
