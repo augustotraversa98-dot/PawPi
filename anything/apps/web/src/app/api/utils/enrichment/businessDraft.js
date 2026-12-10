@@ -16,6 +16,14 @@ import { anthropicConfig, EnrichmentNotConfiguredError } from "./config";
 const ANTHROPIC_URL = "https://api.anthropic.com/v1/messages";
 const TIMEOUT_MS = 45000;
 
+// The cheapest current Claude: reading a menu or a "we open 9 to 6" sentence needs no bigger model. At $0.10 / $0.50 per
+// million input / output tokens, a whole website (~20k tokens in, ~2k out) is about $0.003 and a spoken description about
+// $0.0005. BUSINESS_IMPORT_MODEL overrides it (never the Quick add / vet-record model, which stays on ANTHROPIC_MODEL).
+export const BUSINESS_IMPORT_DEFAULT_MODEL = "claude-haiku-5-5";
+export function businessImportModel() {
+  return process.env.BUSINESS_IMPORT_MODEL || BUSINESS_IMPORT_DEFAULT_MODEL;
+}
+
 export const DRAFT_LIMITS = Object.freeze({
   maxInputChars: 60000,
   maxServices: 40,
@@ -292,7 +300,7 @@ export async function proposeBusinessDraft(source, opts = {}) {
   try {
     const raw = await callModel({
       apiKey: cfg.apiKey,
-      model: cfg.model,
+      model: businessImportModel(),
       system: SYSTEM_PROMPT,
       message: buildUserMessage({ ...source, text }),
       tool: PROPOSE_BUSINESS_TOOL,

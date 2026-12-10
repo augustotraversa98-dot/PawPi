@@ -84,6 +84,7 @@ describe("proposeBusinessDraft", () => {
     };
     const out = await proposeBusinessDraft({ text: "Paseos de 45 minutos a 5000", kind: "speech" }, { callModel });
     expect(seen.tool.name).toBe("propose_business_profile");
+    expect(seen.model).toBe("claude-haiku-5-5"); // the cheap model, whatever ANTHROPIC_MODEL says
     expect(seen.message).toContain("Paseos de 45 minutos a 5000");
     expect(out.degraded).toBe(false);
     expect(out.draft.services[0]).toMatchObject({ name: "Paseo", price: 5000, duration_min: 45 });
