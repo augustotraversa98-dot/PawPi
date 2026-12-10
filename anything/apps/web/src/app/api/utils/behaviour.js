@@ -1,4 +1,4 @@
-// Behaviour patterns (migration 0193, docs/insights-data-foundation.md "Behaviour patterns").
+// Behaviour patterns (migration 0194, docs/insights-data-foundation.md "Behaviour patterns").
 //
 // One call adds to an ANONYMOUS daily counter: what kind of thing happened (surface + action), about what (category), how
 // (voice / text / tap), how it went (outcome), roughly when (part of day) and on which platform. Never an id, a pet, a
@@ -7,7 +7,7 @@
 // feature, voice included, whatever their choice.
 //
 // Best-effort: never throws, never retries, runs in a SAVEPOINT so a failure cannot break the request it rides on, and does
-// nothing until 0193 is applied.
+// nothing until 0194 is applied.
 
 import sql from "@/app/api/utils/sql";
 import { withSavepoint } from "@/app/api/utils/requestContext";

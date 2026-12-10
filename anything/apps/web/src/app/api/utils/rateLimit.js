@@ -112,7 +112,7 @@ export const RATE_LIMITS = {
   // Invitations to a vet on PawPi (0154) notify a business team: created at this rate and at most 20 unanswered per
   // owner. Withdrawing one is never limited.
   share_offer_create: { limit: 20, windowSeconds: 3600 },
-  // Behaviour patterns (0193): the app reports which Quick add items were kept. A person saves far fewer batches than this;
+  // Behaviour patterns (0194): the app reports which Quick add items were kept. A person saves far fewer batches than this;
   // the limit only stops the anonymous counters from being pumped.
   behaviour_report: { limit: 60, windowSeconds: 600 },
   // Smart Entry (flag SMART_ENTRY_ENABLED). Each parse is a paid model call: a person logging by sentence stays far below

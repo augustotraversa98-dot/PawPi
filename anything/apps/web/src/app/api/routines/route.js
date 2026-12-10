@@ -195,7 +195,7 @@ async function POST(request) {
     `;
 
     recordBusinessEvent("routine_created", "ok", "none", result[0]?.pet_species);
-    // Behaviour patterns (0193): one anonymous "reminder created" count per routine kind (feeding, walk, medication…),
+    // Behaviour patterns (0194): one anonymous "reminder created" count per routine kind (feeding, walk, medication…),
     // however it was made; the database skips an owner who turned anonymous insights off.
     await recordBehaviour({
       surface: "reminder",

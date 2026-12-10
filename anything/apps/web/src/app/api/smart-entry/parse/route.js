@@ -28,7 +28,7 @@ import { countBy, localHour, quickAddCategory, readInput as readInputMode, readP
 // or caregiver gets 403), Pro seam, provider key (503), rate limit, and only then the model.
 //
 // Privacy: the text is never logged and never stored. The one log line carries counts, latency and outcome.
-// Behaviour patterns (0193): after the model answers, the anonymous daily counters get "proposed" per item kind (or
+// Behaviour patterns (0194): after the model answers, the anonymous daily counters get "proposed" per item kind (or
 // "nothing" / "failed"), with input (voice / typed), part of day and platform. No text, no pet, no id; an owner who turned
 // anonymous insights off is not counted (the database decides). input and platform only feed those counters.
 

@@ -3,8 +3,8 @@ import { withRequestContext } from "@/app/api/utils/requestContext";
 import { adminOnly, functionExists } from "@/app/api/utils/adminOnly";
 
 // GET /api/admin/behaviour?days=30 — the console's "Behaviour & patterns". Admin-only, counts only, from the anonymous
-// daily counters (0193 app_admin_behaviour). Nobody's id: the counters have none, and owners who turned anonymous insights
-// off are never counted. Before 0193 is applied: { unavailable: true }, never a 500.
+// daily counters (0194 app_admin_behaviour). Nobody's id: the counters have none, and owners who turned anonymous insights
+// off are never counted. Before 0194 is applied: { unavailable: true }, never a 500.
 //
 // → { days, quickAdd, topLogged, tried, search, bookings, reminders, historyEdit, partOfDay, platforms, daily }
 //   quickAdd     items proposed / kept, kept share, voice share, "nothing understood" and failed counts

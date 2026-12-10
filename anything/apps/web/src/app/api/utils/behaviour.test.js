@@ -52,7 +52,7 @@ describe("recordBehaviour", () => {
     expect(values).toEqual(["quick_add", "saved", null, null, "ok", null, null, 50]);
   });
 
-  it("never throws: before 0193 (42883) silently, any other error logged without content", async () => {
+  it("never throws: before 0194 (42883) silently, any other error logged without content", async () => {
     sql.mockRejectedValueOnce(Object.assign(new Error("fn"), { code: "42883" }));
     expect(await recordBehaviour({ surface: "search", action: "searched" })).toBe(false);
     expect(console.error).not.toHaveBeenCalled();

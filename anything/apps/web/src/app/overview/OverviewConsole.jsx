@@ -63,7 +63,7 @@ export const STRINGS = {
     behaviourTitle: "Behaviour & patterns",
     behaviourNote: (d) =>
       `Last ${d} days. Anonymous daily counts only: no account, pet, words or place is kept. Owners who turned anonymous insights off are not counted (they keep every feature, voice included).`,
-    behaviourUnavailable: "Behaviour counts are not set up on this server yet (migration 0193).",
+    behaviourUnavailable: "Behaviour counts are not set up on this server yet (migration 0194).",
     behaviourEmpty: "Nothing counted yet. Counts appear as people use Quick add, search, reminders and booking.",
     qaProposed: "Quick add: items understood",
     qaKept: (pct, n) => `${n} kept (${pct}%)`,
@@ -153,7 +153,7 @@ export const STRINGS = {
     behaviourTitle: "Comportamiento y patrones",
     behaviourNote: (d) =>
       `Últimos ${d} días. Solo contadores diarios anónimos: no se guarda ninguna cuenta, mascota, texto ni lugar. No se cuenta a quienes desactivaron las estadísticas anónimas (siguen usando todo, voz incluida).`,
-    behaviourUnavailable: "Los contadores de comportamiento todavía no están configurados en este servidor (migración 0193).",
+    behaviourUnavailable: "Los contadores de comportamiento todavía no están configurados en este servidor (migración 0194).",
     behaviourEmpty: "Todavía no hay nada contado. Aparece a medida que la gente usa Registro rápido, la búsqueda, los recordatorios y las reservas.",
     qaProposed: "Registro rápido: cosas entendidas",
     qaKept: (pct, n) => `${n} guardadas (${pct}%)`,
@@ -374,7 +374,7 @@ function CountTable({ title, cols, rows, t }) {
 
 export const kindName = (key, t) => t.kinds[key] ?? String(key).replace(/_/g, " ");
 
-// Behaviour & patterns (0193: anonymous daily counters of Quick add, search, reminders, booking). Loads on its own.
+// Behaviour & patterns (0194: anonymous daily counters of Quick add, search, reminders, booking). Loads on its own.
 export function BehaviourPanel({ data, t }) {
   if (data.unavailable) {
     return (

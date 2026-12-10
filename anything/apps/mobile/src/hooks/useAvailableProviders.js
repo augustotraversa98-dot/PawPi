@@ -42,7 +42,7 @@ export function useAvailableProviders({
       }
       if (area) params.set("area", area);
       params.set("platform", Platform.OS);
-      // Anonymous behaviour counts only (0193): how the search was made and the local hour (kept as a part of day).
+      // Anonymous behaviour counts only (0194): how the search was made and the local hour (kept as a part of day).
       if (via === "voice" || via === "text" || via === "tap") params.set("via", via);
       params.set("hour", String(new Date().getHours()));
       const res = await fetch(`/api/services/available?${params.toString()}`);

@@ -604,7 +604,7 @@ async function POST(request, { params }) {
     });
 
     recordBusinessEvent("booking_created", "ok", "none", created[0]?.pet_species);
-    // Behaviour patterns (0193): one anonymous "booked" count per service kind (no id, no business, no pet); the database
+    // Behaviour patterns (0194): one anonymous "booked" count per service kind (no id, no business, no pet); the database
     // skips an owner who turned anonymous insights off. A slot that was gone is counted as "refused" above.
     await recordBehaviour({ surface: "booking", action: "booked", category: resolvedCapability, input: "tap" });
     return Response.json({ appointment: created[0] }, { status: 201 });

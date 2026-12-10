@@ -1,7 +1,7 @@
--- Verification for migration 0193 (anonymous behaviour counters + admin reader).
--- Read-only. Run in the Supabase SQL editor AFTER applying 0193 (the approval-gated workflow runs it for you).
+-- Verification for migration 0194 (anonymous behaviour counters + admin reader).
+-- Read-only. Run in the Supabase SQL editor AFTER applying 0194 (the approval-gated workflow runs it for you).
 -- EVERY row should read PASS.
--- Safe to run before 0193 too (the migration workflow does): the rows then read FAIL, never error. No row names the 0193
+-- Safe to run before 0194 too (the migration workflow does): the rows then read FAIL, never error. No row names the 0194
 -- table directly in a FROM clause.
 with checks as (
   select 1 as ord, 'behaviour_daily exists' as check_name,

@@ -64,7 +64,7 @@ neighbourhood/city label (never an address or coordinates), `wanted_part` ∈ mo
 4. Demand signal calls from discovery search (search thread).
 5. Admin view of aggregates (later), and later still a reviewed export for partners.
 
-## Behaviour patterns (migration 0193)
+## Behaviour patterns (migration 0194)
 
 **Goal (Tats, 2026-12-10).** Understand behaviour and patterns from voice + AI use: what owners log with Quick add (voice or
 typed, parsed by Claude), what they keep, which reminders they set up, what they look for ("vet near me", "walker Monday") and
@@ -86,5 +86,5 @@ included; they are simply not counted. Counters older than 25 months are pruned.
 | `booking` | `booked`, `refused` | service capability |
 | `reminder` | `created` | reminder kind |
 
-Verify: `supabase/verify_0193.sql` (8 rows, all PASS). Applied through the approval-gated DB migration workflow; the app code
+Verify: `supabase/verify_0194.sql` (8 rows, all PASS). Applied through the approval-gated DB migration workflow; the app code
 that writes and reads the counters ships in the PR after it and skips silently until it is applied.

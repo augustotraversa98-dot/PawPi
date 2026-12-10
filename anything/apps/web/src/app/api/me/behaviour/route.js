@@ -7,7 +7,7 @@ import { countBy, quickAddCategory, readHour, readInput, readPlatform, recordBeh
 // proposes, the app saves each accepted item through the existing add routes).
 //   { surface: "quick_add", action: "saved", input?: "voice"|"text", hour?: 0-23, platform?: "ios"|"android"|"web",
 //     items: [{ type, fields?: { log_kind?, routine_kind?, care_type? } }] (1-20) }
-//   → 204, always (also when the owner is not counted). Anonymous daily counters only (0193): no id, no pet, no text.
+//   → 204, always (also when the owner is not counted). Anonymous daily counters only (0194): no id, no pet, no text.
 // The database counts only an owner who contributes to anonymous insights (opt-out in Settings) and never a demo or testing
 // account. Rate limited per person so the counters cannot be pumped.
 

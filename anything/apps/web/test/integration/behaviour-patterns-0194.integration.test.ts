@@ -1,11 +1,11 @@
-// Migration 0193 — anonymous behaviour counters, proven on real Postgres.
+// Migration 0194 — anonymous behaviour counters, proven on real Postgres.
 //
 //  - app_record_behaviour counts a signed-in contributing owner; NOT an opted-out owner, a demo or a testing account, or a
 //    call with nobody signed in (the feature itself is untouched: the function just returns false).
 //  - Fixed vocabulary: an unknown surface/action pair is refused, other odd values are coarsened, never stored raw.
 //  - The same key adds up (one row per day × key), and the local hour becomes a part of day.
 //  - pawpi_app cannot insert directly or read rows; only an admin reads them (app_admin_behaviour too).
-//  - verify_0193.sql reads PASS on every row, FAIL before 0193, and its key rows can FAIL.
+//  - verify_0194.sql reads PASS on every row, FAIL before 0194, and its key rows can FAIL.
 
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -51,7 +51,7 @@ const record = (userId: number | null, ...a: Args) =>
 const rows = () => raw`select surface, action, category, input, outcome, part_of_day, platform, events from behaviour_daily
                        order by surface, action, category`;
 
-describe('0193 app_record_behaviour', () => {
+describe('0194 app_record_behaviour', () => {
   it('counts a contributing owner, adds up the same key, and turns the local hour into a part of day', async () => {
     await seedOwner(1);
     expect(await record(1, 'quick_add', 'saved', 'food', 'voice', 'ok', 8, 'ios', 2)).toBe(true);
@@ -110,8 +110,8 @@ describe('0193 app_record_behaviour', () => {
   });
 });
 
-describe('verify_0193.sql', () => {
-  const verifySql = readFileSync(join(MIGRATIONS_DIR, '..', 'verify_0193.sql'), 'utf8');
+describe('verify_0194.sql', () => {
+  const verifySql = readFileSync(join(MIGRATIONS_DIR, '..', 'verify_0194.sql'), 'utf8');
   type Row = { ord: number; check_name: string; detail: string; status: string };
   async function run(setup: string[]): Promise<Row[]> {
     const ROLLBACK = new Error('rollback');
@@ -132,7 +132,7 @@ describe('verify_0193.sql', () => {
     expect(failing, `rows not PASS:\n${failing.join('\n')}`).toEqual([]);
   });
 
-  it('runs BEFORE 0193 is applied (the workflow does): every row reads FAIL, nothing errors', async () => {
+  it('runs BEFORE 0194 is applied (the workflow does): every row reads FAIL, nothing errors', async () => {
     const r = await run([
       'drop function app_admin_behaviour(integer)',
       'drop function app_record_behaviour(text, text, text, text, text, integer, text, integer)',

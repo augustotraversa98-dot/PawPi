@@ -223,7 +223,7 @@ describe("the proposal", () => {
     expect(out.questions[0]).toMatchObject({ item_id: "i1", field: "date_given" });
     expect(model).toHaveBeenCalledTimes(1);
     const statements = sql.mock.calls.map((call) => call[0].join("?").trim());
-    // The pet read, then the anonymous behaviour count (0193), which writes nothing about the pet.
+    // The pet read, then the anonymous behaviour count (0194), which writes nothing about the pet.
     expect(statements).toHaveLength(2);
     expect(statements.every((s) => /^SELECT/i.test(s))).toBe(true);
     expect(statements[1]).toMatch(/app_record_behaviour/);
@@ -304,7 +304,7 @@ describe("several pets and guided questions", () => {
   });
 });
 
-describe("behaviour patterns (0193)", () => {
+describe("behaviour patterns (0194)", () => {
   const behaviourCalls = () =>
     sql.mock.calls.filter(([strings]) => strings.join("?").includes("app_record_behaviour")).map(([, ...v]) => v);
 

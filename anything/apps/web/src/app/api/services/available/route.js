@@ -28,7 +28,7 @@ import {
 //   &sort=soonest|nearest   default: nearest with geo, soonest without.
 //   &limit=                 default 40, max 80.
 //   &area=&platform=        optional, only for the anonymous demand signal (see recordDemand).
-//   &via=voice|text&hour=   optional, only for the anonymous behaviour counters (0193): how the search was made and
+//   &via=voice|text&hour=   optional, only for the anonymous behaviour counters (0194): how the search was made and
 //                           the person's local hour (0-23, kept only as a part of day).
 //
 // Returns { items, page } where each item is the /api/services/discover provider shape plus:
@@ -94,7 +94,7 @@ async function recordDemand({ capabilities, area, date, part, filters, resultCou
       console.error("[GET /api/services/available] demand signal (non-fatal):", e.message);
     }
   }
-  // Behaviour patterns (0193): the same search as an anonymous daily count (the database skips opted-out owners).
+  // Behaviour patterns (0194): the same search as an anonymous daily count (the database skips opted-out owners).
   await recordBehaviour({
     surface: "search",
     action: "searched",

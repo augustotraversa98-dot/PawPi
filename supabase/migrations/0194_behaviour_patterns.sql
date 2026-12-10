@@ -1,4 +1,4 @@
--- 0193_behaviour_patterns.sql — anonymous daily counters of WHAT people do with voice + AI, search, reminders and booking.
+-- 0194_behaviour_patterns.sql — anonymous daily counters of WHAT people do with voice + AI, search, reminders and booking.
 --
 -- WHY. Tats (2026-12-10): "we need to understand behaviour and patterns": what owners log (food, walks, meds…), what Quick add
 -- (voice or typed, parsed by Claude) proposes vs what they keep, which reminders they set up, what they look for ("vet near me",
@@ -26,7 +26,7 @@
 --   part_of_day     night (0-5) | morning (6-11) | afternoon (12-17) | evening (18-23) | unknown, from the person's local hour
 --   platform        ios | android | web | unknown
 --
--- HAND-APPLIED through the approval-gated "DB migration" workflow (or the SQL editor), then supabase/verify_0193.sql (every
+-- HAND-APPLIED through the approval-gated "DB migration" workflow (or the SQL editor), then supabase/verify_0194.sql (every
 -- row PASS). Until then the app skips the counter silently and the console shows "not set up yet".
 
 -- ─────────────────────────────────────────────────────────────────────────────
@@ -63,7 +63,7 @@ create policy behaviour_daily_admin_select on behaviour_daily
   using (app_is_admin());
 
 comment on table behaviour_daily is
-  'Anonymous behaviour counters (0193): per UTC day, what people do with Quick add (voice/typed), history edit, search, '
+  'Anonymous behaviour counters (0194): per UTC day, what people do with Quick add (voice/typed), history edit, search, '
   'booking and reminders, by category, input, outcome, part of day and platform. No user id, no content. Only owners who '
   'contribute to anonymous insights (0182) are counted. Written only by app_record_behaviour.';
 

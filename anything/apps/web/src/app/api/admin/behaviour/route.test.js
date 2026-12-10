@@ -23,7 +23,7 @@ describe("GET /api/admin/behaviour", () => {
     expect((await GET(req())).status).toBe(403);
   });
 
-  it("before 0193: { unavailable: true }, never a 500", async () => {
+  it("before 0194: { unavailable: true }, never a 500", async () => {
     sql.mockResolvedValueOnce([{ is_admin: true }]).mockResolvedValueOnce([{ ready: false }]);
     expect(await (await GET(req())).json()).toEqual({ unavailable: true });
   });

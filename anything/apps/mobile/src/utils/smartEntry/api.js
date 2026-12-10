@@ -32,7 +32,7 @@ export async function fetchSmartEntryStatus() {
 }
 
 /**
- * Behaviour patterns (0193): tell the server which KINDS of Quick add items were kept (food, walk, medication…), so the admin
+ * Behaviour patterns (0194): tell the server which KINDS of Quick add items were kept (food, walk, medication…), so the admin
  * console can see what people really log. Only the item type and kind go out, never a value, a note or the pet. The server
  * counts it anonymously, and not at all for an owner who turned anonymous insights off. Fire and forget: NEVER throws.
  */
@@ -96,7 +96,7 @@ export async function requestProposal({ petId, petIds, text, locale, today, spec
         today,
         species: species || undefined,
         topic: topic || undefined,
-        // Only for the anonymous behaviour counts (0193): said by voice or typed, and the platform. Never stored with the text.
+        // Only for the anonymous behaviour counts (0194): said by voice or typed, and the platform. Never stored with the text.
         input: input === "voice" || input === "text" ? input : undefined,
         platform: Platform.OS,
       }),

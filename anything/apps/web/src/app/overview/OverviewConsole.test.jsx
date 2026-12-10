@@ -128,7 +128,7 @@ describe("OverviewConsole", () => {
     expect(screen.queryByText(STRINGS.en.parts.night)).toBeNull();
   });
 
-  it("behaviour & patterns before migration 0193, and with nothing counted yet: never a sample number", async () => {
+  it("behaviour & patterns before migration 0194, and with nothing counted yet: never a sample number", async () => {
     global.fetch = vi.fn(async (url) =>
       url === "/api/admin/behaviour?days=30" ? jsonRes(200, { unavailable: true }) : jsonRes(200, { counts: ZERO }),
     );

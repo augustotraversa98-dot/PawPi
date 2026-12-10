@@ -22,7 +22,7 @@ import { localHour, readInput as readInputMode, readPlatform, recordBehaviour } 
 // Same order as /parse: the switch first (404 { disabled: true }), then sign-in, input, pet access (owner or family: the
 // people who may change a note; a caregiver or viewer gets 403), the Pro seam, the provider key (503), the same rate-limit
 // buckets as /parse (one model call each), and only then the model. Privacy: the text is never logged or stored.
-// Behaviour patterns (0193): one anonymous "edited" (ok / empty) or "failed" count, with optional input ("voice"|"text") and
+// Behaviour patterns (0194): one anonymous "edited" (ok / empty) or "failed" count, with optional input ("voice"|"text") and
 // platform from the body; an owner who turned anonymous insights off is not counted.
 
 const ClientError = (status, error) => Response.json({ error }, { status });
