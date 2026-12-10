@@ -11,6 +11,7 @@
 --      location with opening hours, bookable weekly availability, services with ARS prices, and (shops/vets) products in
 --      stock. The shelter lists 8 dogs up for adoption.
 --   4. Turns the flag on for the owner's own account (profile 99) only.
+--   Sections 2-4 only run where profile 99 exists (production); a fresh database gets just the column.
 --
 -- HOW TEST DATA IS MARKED (every row, so it can never be mistaken for a real business)
 --   providers.is_demo = true, providers.external_source = 'pawpi_test', name ends in "(prueba)", slug starts "prueba-",
@@ -36,9 +37,12 @@ comment on column user_profiles.sees_test_data is
 create index if not exists idx_user_profiles_sees_test_data on user_profiles (auth_user_id) where sees_test_data;
 
 -- ── 2. the system account that owns the test businesses ──────────────────────
+-- Sections 2 and 3 run only where the owner's account (profile 99) exists, i.e. production. A fresh database (the CI
+-- integration harness, a new environment) gets the column and nothing else, so no test ever sees these rows.
 do $$
 begin
-  if not exists (select 1 from user_profiles where username = 'pawpi_test_data') then
+  if exists (select 1 from user_profiles where id = 99)
+     and not exists (select 1 from user_profiles where username = 'pawpi_test_data') then
     insert into auth_users(id, name, email)
       values (2147000002, 'PawPi Test Data', 'test-data@pawpi.system');
     insert into user_profiles(id, auth_user_id, role, username, full_name, onboarding_completed, is_demo)
@@ -232,6 +236,10 @@ declare
 ]
 $json$;
 begin
+  if not exists (select 1 from user_profiles where id = 99) then
+    raise notice '0191: no owner account here (fresh database), test dataset skipped';
+    return;
+  end if;
   if exists (select 1 from providers where external_source = 'pawpi_test') then
     raise notice '0191: test dataset already present, skipped';
     return;
