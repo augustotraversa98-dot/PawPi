@@ -134,7 +134,7 @@ async function GET(request) {
         ) loc ON true
         WHERE al.status = 'available'
           -- Exclude demo/seed shelters' listings (0111) from real adoption browse.
-          AND p.is_demo IS NOT TRUE
+          AND (p.is_demo IS NOT TRUE OR (p.external_source = 'pawpi_test' AND EXISTS (SELECT 1 FROM user_profiles tv WHERE tv.id = current_app_user_id() AND tv.sees_test_data)))
           AND (${providerId}::int IS NULL OR al.provider_id = ${providerId})
           AND (${gender}::text IS NULL OR al.gender = ${gender})
           AND (${size}::text IS NULL OR al.size = ${size})
@@ -187,7 +187,7 @@ async function GET(request) {
         ) loc ON true
         WHERE al.status = 'available'
           -- Exclude demo/seed shelters' listings (0111) from real adoption browse.
-          AND p.is_demo IS NOT TRUE
+          AND (p.is_demo IS NOT TRUE OR (p.external_source = 'pawpi_test' AND EXISTS (SELECT 1 FROM user_profiles tv WHERE tv.id = current_app_user_id() AND tv.sees_test_data)))
           AND (${providerId}::int IS NULL OR al.provider_id = ${providerId})
           AND (${gender}::text IS NULL OR al.gender = ${gender})
           AND (${size}::text IS NULL OR al.size = ${size})

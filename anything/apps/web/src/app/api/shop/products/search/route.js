@@ -57,6 +57,8 @@ async function recordDemand({ area, filters, resultCount, platform }) {
           ORDER BY c.created_at DESC, c.id DESC
           LIMIT 1
         ), true)
+        -- 0191: the owner's own testing accounts never feed the anonymous demand dataset.
+        AND NOT EXISTS (SELECT 1 FROM user_profiles tv WHERE tv.id = current_app_user_id() AND tv.sees_test_data)
       `,
     );
   } catch (e) {
@@ -165,7 +167,7 @@ async function GET(request) {
         LIMIT 1
       ) loc ON true
       WHERE p.status = 'published'
-        AND p.is_demo IS NOT TRUE
+        AND (p.is_demo IS NOT TRUE OR (p.external_source = 'pawpi_test' AND EXISTS (SELECT 1 FROM user_profiles tv WHERE tv.id = current_app_user_id() AND tv.sees_test_data)))
         AND EXISTS (
           SELECT 1 FROM provider_capabilities pc WHERE pc.provider_id = p.id AND pc.capability = 'shop'
         )
