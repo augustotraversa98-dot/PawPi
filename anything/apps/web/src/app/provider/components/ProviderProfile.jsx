@@ -21,6 +21,7 @@ import {
   useRemoveCapability,
 } from "../hooks/useProviders";
 import { COLORS } from "../lib/colors";
+import BusinessQuickSetup from "./BusinessQuickSetup";
 import { PROVIDER_TYPES } from "../lib/providerTypes";
 import { groupedCapabilityOptions } from "../lib/capabilityGroups";
 import profileCopy from "../i18n/profile";
@@ -223,6 +224,9 @@ export default function ProviderProfile({ providerId }) {
           {enrich.isPending ? t.import.pending : t.import.action}
         </button>
       </div>
+
+      {/* "Set up your business for you": website or voice/typed description → a draft to accept or edit. */}
+      <BusinessQuickSetup providerId={providerId} provider={provider} />
 
       <StatusCard
         isPublished={isPublished}

@@ -135,6 +135,16 @@ export const RATE_LIMITS = {
   // far below these; the daily bucket caps the cost of one account.
   site_assistant: { limit: 20, windowSeconds: 600 },
   site_assistant_daily: { limit: 60, windowSeconds: 86400 },
+  // Business onboarding (website or spoken description → a proposed profile). Each request is a paid model call (and, for
+  // a website, an outbound fetch), per account; one shared daily bucket (subject "business-import:all") caps total spend:
+  // 500 reads a day at about $0.003 each (Claude Haiku) is at most about $1.50 a day, whatever happens.
+  business_import: { limit: 10, windowSeconds: 600 },
+  business_import_daily: { limit: 30, windowSeconds: 86400 },
+  business_import_all_daily: { limit: 500, windowSeconds: 86400 },
+  // Business onboarding voice takes (paid per minute of audio), same shape as Quick add's.
+  business_transcribe: { limit: 15, windowSeconds: 600 },
+  business_transcribe_daily: { limit: 60, windowSeconds: 86400 },
+  business_transcribe_all_daily: { limit: 1000, windowSeconds: 86400 },
 };
 
 const RATE_LIMITED_CODE = 'rate_limited';

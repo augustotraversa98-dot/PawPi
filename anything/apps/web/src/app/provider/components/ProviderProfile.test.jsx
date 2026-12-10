@@ -18,6 +18,8 @@ vi.mock("../hooks/useProviders", () => ({
   useUpdateAvailabilityWindow: vi.fn(),
   useDeleteAvailabilityWindow: vi.fn(),
 }));
+// The quick-setup panel has its own tests and hooks (BusinessQuickSetup.test.jsx).
+vi.mock("./BusinessQuickSetup", () => ({ default: () => null }));
 vi.mock("sonner", () => ({
   toast: Object.assign(vi.fn(), { success: vi.fn(), error: vi.fn() }),
 }));

@@ -1,0 +1,551 @@
+import { useEffect, useRef, useState } from "react";
+import { Check, Globe, Loader2, Mic, Square, Wand2, X, Plus } from "lucide-react";
+import { toast } from "sonner";
+import {
+  useBusinessImport,
+  useBusinessTranscribe,
+  useUpdateProviderProfile,
+  useCreateLocation,
+  useCreateAvailabilityWindow,
+  useCreateService,
+  useCreateShopProduct,
+} from "../hooks/useProviders";
+import { COLORS } from "../lib/colors";
+import { WEEKDAYS, weekdayName } from "../lib/hours";
+import { dollarsToCents, importedPriceToInput, parseDurationMin } from "../lib/money";
+import { canRecord, startRecording } from "../lib/wavRecorder";
+import setupCopy from "../i18n/businessSetup";
+import catalogCopy from "../i18n/catalogImport";
+import { useProviderCopy } from "../i18n/lib/useProviderCopy";
+import { fill } from "../i18n/lib/format";
+import { serverErrorMessage } from "../i18n/lib/serverError";
+
+// BusinessQuickSetup — "Set up your business for you". The business either gives its website (we read the public pages)
+// or talks / types about itself (each voice take is transcribed and appended to an editable box). The server proposes a
+// draft profile; NOTHING is saved until the business accepts a part, and each part is saved through the existing
+// owner routes (profile PATCH, locations, availability windows, services, shop products), so validation + RLS apply.
+
+const TABS = ["website", "talk"]; // i18n-ok: tab ids; the labels come from t.tabs
+const MAX_TAKE_SECONDS = 55; // the server allows 60 by default; stop a little early so a take is never refused
+
+const cell =
+  "rounded-lg border-2 border-[#FFD9B3] bg-white px-2 py-1.5 text-sm text-[#3B241B] outline-none focus:border-[#FF6F61]";
+const pill = "inline-flex items-center gap-1 rounded-lg px-3 py-1.5 text-xs font-bold disabled:opacity-60";
+
+// The draft's weekly hours → the locations hours_json shape ({ mon: {open, close} | [ranges] }).
+function hoursJson(rows) {
+  const out = {};
+  for (const r of rows) {
+    const key = WEEKDAYS[r.weekday]?.key;
+    if (!key || !r.start || !r.end) continue;
+    const range = { open: r.start, close: r.end };
+    out[key] = out[key] ? [].concat(out[key], range) : range;
+  }
+  return out;
+}
+
+export default function BusinessQuickSetup({ providerId, provider }) {
+  const { t, lang } = useProviderCopy(setupCopy);
+  const { t: tc } = useProviderCopy(catalogCopy);
+  const failed = (err, fallback) => serverErrorMessage(err, lang, fallback, setupCopy);
+
+  const importer = useBusinessImport(providerId);
+  const transcriber = useBusinessTranscribe(providerId);
+  const updateProfile = useUpdateProviderProfile(providerId);
+  const createLocation = useCreateLocation(providerId);
+  const createWindow = useCreateAvailabilityWindow(providerId);
+  const createService = useCreateService(providerId);
+  const createProduct = useCreateShopProduct(providerId);
+
+  const [tab, setTab] = useState(provider?.website_url ? "website" : "talk");
+  const [url, setUrl] = useState(provider?.website_url ?? "");
+  const [text, setText] = useState("");
+  const [recording, setRecording] = useState(null); // { handle, startedAt }
+  const [elapsed, setElapsed] = useState(0);
+  const [result, setResult] = useState(null); // { pages, description, contact, links, hours, rows }
+  const [done, setDone] = useState({}); // section → "applied" | "skipped"
+  const [notConfigured, setNotConfigured] = useState(false);
+  const stopRef = useRef(null);
+
+  useEffect(() => {
+    if (!url && provider?.website_url) setUrl(provider.website_url);
+  }, [provider?.website_url]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Recording timer + auto-stop at the cap.
+  useEffect(() => {
+    if (!recording) return undefined;
+    const timer = setInterval(() => {
+      const secs = Math.floor((Date.now() - recording.startedAt) / 1000);
+      setElapsed(secs);
+      if (secs >= MAX_TAKE_SECONDS) stopRef.current?.();
+    }, 250);
+    return () => clearInterval(timer);
+  }, [recording]);
+
+  useEffect(() => () => recording?.handle?.cancel?.(), []); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const onStartRecording = async () => {
+    try {
+      const handle = await startRecording();
+      setElapsed(0);
+      setRecording({ handle, startedAt: Date.now() });
+    } catch {
+      toast.error(t.talk.micDenied);
+    }
+  };
+
+  const onStopRecording = async () => {
+    const current = recording;
+    if (!current) return;
+    setRecording(null);
+    let audio;
+    try {
+      audio = await current.handle.stop();
+    } catch {
+      toast.error(t.talk.transcribeFailed);
+      return;
+    }
+    transcriber.mutate(
+      { audio, language: lang },
+      {
+        onSuccess: (data) => {
+          const said = String(data?.text ?? "").trim();
+          if (!said) {
+            toast.error(data?.degraded ? t.talk.transcribeFailed : t.talk.heardNothing);
+            return;
+          }
+          setText((prev) => (prev.trim() ? `${prev.trim()}\n${said}` : said));
+        },
+        onError: (err) => toast.error(err?.status === 503 ? t.talk.voiceUnavailable : failed(err, t.talk.transcribeFailed)),
+      },
+    );
+  };
+  stopRef.current = onStopRecording;
+
+  const onPropose = (body) => {
+    setNotConfigured(false);
+    importer.mutate(
+      { ...body, locale: lang },
+      {
+        onSuccess: (data) => {
+          const d = data?.draft ?? {};
+          if (!data?.found) {
+            toast.info(t.nothingFound);
+            setResult(null);
+            return;
+          }
+          setDone({});
+          setResult({
+            pages: data.pages ?? [],
+            description: d.description ?? "",
+            contact: { address: d.address ?? "", phone: d.phone ?? "" },
+            links: { instagram_url: d.instagram_url ?? "", facebook_url: d.facebook_url ?? "" },
+            hours: (d.hours ?? []).map((h, i) => ({ key: `h${i}`, ...h })),
+            rows: [
+              ...(d.services ?? []).map((s, i) => ({
+                key: `s${i}`,
+                kind: "service",
+                name: s.name ?? "",
+                price: importedPriceToInput(s.price, lang),
+                priceNote: s.price_note ?? "",
+                duration: s.duration_min != null ? String(s.duration_min) : "",
+                description: s.description ?? "",
+                status: "pending",
+              })),
+              ...(d.products ?? []).map((p, i) => ({
+                key: `p${i}`,
+                kind: "product",
+                name: p.name ?? "",
+                price: importedPriceToInput(p.price, lang),
+                description: p.description ?? "",
+                status: "pending",
+              })),
+            ],
+          });
+        },
+        onError: (err) => {
+          if (err?.status === 503) setNotConfigured(true);
+          else if (err?.code === "website_blocked") toast.error(t.website.blocked);
+          else if (err?.code === "website_unreachable") toast.error(t.website.unreachable);
+          else toast.error(failed(err, t.failed));
+        },
+      },
+    );
+  };
+
+  const patch = (path, value) => setResult((prev) => ({ ...prev, [path]: value }));
+  const mark = (section, status) => setDone((prev) => ({ ...prev, [section]: status }));
+  const setRow = (key, change) =>
+    setResult((prev) => ({ ...prev, rows: prev.rows.map((r) => (r.key === key ? { ...r, ...change } : r)) }));
+
+  // --- accept each part through the existing owner routes ---------------------------------------------------------
+
+  const acceptDescription = () =>
+    updateProfile.mutate(
+      { bio: result.description.trim() },
+      {
+        onSuccess: () => { toast.success(t.done.description); mark("description", "applied"); },
+        onError: (err) => toast.error(failed(err, t.errors.description)),
+      },
+    );
+
+  const acceptLinks = () => {
+    const changes = {};
+    for (const [k, v] of Object.entries(result.links)) if (v.trim()) changes[k] = v.trim();
+    updateProfile.mutate(changes, {
+      onSuccess: () => { toast.success(t.done.links); mark("links", "applied"); },
+      onError: (err) => toast.error(failed(err, t.errors.links)),
+    });
+  };
+
+  const acceptContact = () =>
+    createLocation.mutate(
+      {
+        name: provider?.name || undefined,
+        address: result.contact.address.trim() || undefined,
+        phone: result.contact.phone.trim() || undefined,
+        hours_json: result.hours.length ? hoursJson(result.hours) : undefined,
+      },
+      {
+        onSuccess: () => { toast.success(t.done.contact); mark("contact", "applied"); },
+        onError: (err) => toast.error(failed(err, t.errors.contact)),
+      },
+    );
+
+  const acceptHours = async () => {
+    try {
+      for (const h of result.hours) {
+        if (!h.start || !h.end || h.start >= h.end) continue;
+        // eslint-disable-next-line no-await-in-loop
+        await createWindow.mutateAsync({ weekday: h.weekday, start_time: h.start, end_time: h.end });
+      }
+      toast.success(t.done.hours);
+      mark("hours", "applied");
+    } catch (err) {
+      toast.error(failed(err, t.errors.hours));
+    }
+  };
+
+  const applyRow = async (row) => {
+    if (!row.name?.trim()) {
+      toast.error(tc.nameRequired);
+      return false;
+    }
+    const price = dollarsToCents(row.price, lang);
+    if (price.error) {
+      toast.error(price.error);
+      return false;
+    }
+    try {
+      if (row.kind === "service") {
+        const dur = parseDurationMin(row.duration, lang);
+        if (dur.error) {
+          toast.error(dur.error);
+          return false;
+        }
+        await createService.mutateAsync({
+          name: row.name.trim(),
+          description: row.description?.trim() || undefined,
+          price_cents: price.cents ?? null,
+          duration_min: dur.value ?? null,
+        });
+        toast.success(fill(tc.serviceAdded, { name: row.name.trim() }));
+      } else {
+        await createProduct.mutateAsync({
+          name: row.name.trim(),
+          description: row.description?.trim() || undefined,
+          price_cents: price.cents ?? 0,
+        });
+        toast.success(fill(tc.productAdded, { name: row.name.trim() }));
+      }
+      setRow(row.key, { status: "applied" });
+      return true;
+    } catch (err) {
+      toast.error(failed(err, row.kind === "service" ? tc.serviceFailed : tc.productFailed));
+      return false;
+    }
+  };
+
+  const applyAll = async () => {
+    for (const row of result.rows.filter((r) => r.status === "pending")) {
+      // eslint-disable-next-line no-await-in-loop
+      if (!(await applyRow(row))) break;
+    }
+  };
+
+  const saving =
+    updateProfile.isPending || createLocation.isPending || createWindow.isPending || createService.isPending || createProduct.isPending;
+  const pendingRows = result?.rows.filter((r) => r.status === "pending") ?? [];
+  const busy = importer.isPending;
+  const voice = canRecord();
+
+  return (
+    <div className="mb-4 rounded-2xl border border-[#FFD9B3] bg-[#FFFBF5] p-5">
+      <div className="flex items-center gap-3">
+        <div className="flex h-9 w-9 items-center justify-center rounded-xl" style={{ backgroundColor: COLORS.peach }}>
+          <Wand2 className="h-4 w-4" style={{ color: COLORS.terracotta }} />
+        </div>
+        <div className="flex-1">
+          <p className="text-sm font-bold text-[#3B241B]">{t.title}</p>
+          <p className="text-xs text-[#7A6254]">{t.subtitle}</p>
+        </div>
+      </div>
+
+      <div className="mt-4 flex gap-2" role="tablist">
+        {TABS.map((key) => (
+          <button
+            key={key}
+            type="button"
+            role="tab"
+            aria-selected={tab === key}
+            onClick={() => setTab(key)}
+            className="rounded-xl border-2 px-3 py-1.5 text-sm font-semibold"
+            style={
+              tab === key
+                ? { borderColor: COLORS.coral, backgroundColor: COLORS.coral, color: "#fff" }
+                : { borderColor: COLORS.peach, color: COLORS.terracotta }
+            }
+          >
+            {key === "website" ? <Globe className="mr-1 inline h-4 w-4" /> : <Mic className="mr-1 inline h-4 w-4" />}
+            {t.tabs[key]}
+          </button>
+        ))}
+      </div>
+
+      {tab === "website" ? (
+        <form
+          className="mt-4"
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (url.trim()) onPropose({ source: "website", url: url.trim() });
+          }}
+        >
+          <label className="mb-1 block text-xs font-semibold text-[#7A6254]" htmlFor="qs-url">{t.website.label}</label>
+          <div className="flex flex-wrap gap-2">
+            <input
+              id="qs-url"
+              value={url}
+              onChange={(e) => setUrl(e.target.value)}
+              placeholder={t.website.placeholder}
+              inputMode="url"
+              className={`${cell} min-w-[14rem] flex-1`}
+            />
+            <button type="submit" disabled={busy || !url.trim()} className={`${pill} text-white`} style={{ backgroundColor: COLORS.coral }}>
+              {busy ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Globe className="h-3.5 w-3.5" />}
+              {busy ? t.reading : t.website.action}
+            </button>
+          </div>
+          <p className="mt-2 text-xs text-[#7A6254]">{t.website.hint}</p>
+        </form>
+      ) : (
+        <div className="mt-4">
+          <label className="mb-1 block text-xs font-semibold text-[#7A6254]" htmlFor="qs-text">{t.talk.label}</label>
+          <textarea
+            id="qs-text"
+            rows={5}
+            value={text}
+            onChange={(e) => setText(e.target.value)}
+            placeholder={t.talk.placeholder}
+            maxLength={20000}
+            className={`${cell} w-full resize-y`}
+          />
+          <div className="mt-2 flex flex-wrap items-center gap-2">
+            {voice &&
+              (recording ? (
+                <button type="button" onClick={onStopRecording} className={`${pill} text-white`} style={{ backgroundColor: COLORS.terracotta }}>
+                  <Square className="h-3.5 w-3.5" />
+                  {fill(t.talk.stop, { seconds: String(Math.max(0, MAX_TAKE_SECONDS - elapsed)) })}
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  onClick={onStartRecording}
+                  disabled={transcriber.isPending}
+                  className={`${pill} border-2`}
+                  style={{ borderColor: COLORS.coral, color: COLORS.terracotta }}
+                >
+                  {transcriber.isPending ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Mic className="h-3.5 w-3.5" />}
+                  {transcriber.isPending ? t.talk.transcribing : t.talk.record}
+                </button>
+              ))}
+            <button
+              type="button"
+              disabled={busy || !text.trim() || !!recording || transcriber.isPending}
+              onClick={() => onPropose({ source: "speech", text: text.trim() })}
+              className={`${pill} text-white`}
+              style={{ backgroundColor: COLORS.coral }}
+            >
+              {busy ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Wand2 className="h-3.5 w-3.5" />}
+              {busy ? t.reading : t.talk.action}
+            </button>
+          </div>
+          {voice && <p className="mt-2 text-xs text-[#7A6254]">{fill(t.talk.recordHint, { seconds: String(MAX_TAKE_SECONDS) })}</p>}
+        </div>
+      )}
+
+      {notConfigured && <p className="mt-3 text-sm text-[#7A6254]">{t.notConfigured}</p>}
+
+      {result && (
+        <div className="mt-5 space-y-4">
+          <p className="text-sm font-semibold text-[#3B241B]">{t.review.heading}</p>
+          {result.pages.length > 0 && (
+            <p className="break-all text-xs text-[#B8A99D]">{fill(t.review.pages, { pages: result.pages.join(", ") })}</p>
+          )}
+
+          {result.description && (
+            <Section title={t.review.description} status={done.description} t={t}
+              onAccept={acceptDescription} onSkip={() => mark("description", "skipped")} saving={saving}>
+              <textarea rows={3} value={result.description} onChange={(e) => patch("description", e.target.value)}
+                aria-label={t.review.description} className={`${cell} w-full resize-y`} />
+            </Section>
+          )}
+
+          {(result.contact.address || result.contact.phone) && (
+            <Section title={t.review.contact} status={done.contact} t={t}
+              onAccept={acceptContact} onSkip={() => mark("contact", "skipped")} saving={saving}>
+              <div className="flex flex-wrap gap-2">
+                <input value={result.contact.address} placeholder={t.review.address} aria-label={t.review.address}
+                  onChange={(e) => patch("contact", { ...result.contact, address: e.target.value })} className={`${cell} min-w-[14rem] flex-1`} />
+                <input value={result.contact.phone} placeholder={t.review.phone} aria-label={t.review.phone}
+                  onChange={(e) => patch("contact", { ...result.contact, phone: e.target.value })} className={`${cell} w-48`} />
+              </div>
+            </Section>
+          )}
+
+          {(result.links.instagram_url || result.links.facebook_url) && (
+            <Section title={t.review.links} status={done.links} t={t}
+              onAccept={acceptLinks} onSkip={() => mark("links", "skipped")} saving={saving}>
+              <div className="flex flex-wrap gap-2">
+                {Object.keys(result.links).map((k) => (
+                  <input key={k} value={result.links[k]} aria-label={k === "instagram_url" ? t.review.instagram : t.review.facebook}
+                    placeholder={k === "instagram_url" ? t.review.instagram : t.review.facebook}
+                    onChange={(e) => patch("links", { ...result.links, [k]: e.target.value })} className={`${cell} min-w-[12rem] flex-1`} />
+                ))}
+              </div>
+            </Section>
+          )}
+
+          {result.hours.length > 0 && (
+            <Section title={t.review.hours} status={done.hours} t={t}
+              onAccept={acceptHours} onSkip={() => mark("hours", "skipped")} saving={saving}>
+              <div className="space-y-1.5">
+                {result.hours.map((h) => {
+                  const day = weekdayName(WEEKDAYS[h.weekday].key, lang);
+                  const set = (change) => patch("hours", result.hours.map((x) => (x.key === h.key ? { ...x, ...change } : x)));
+                  return (
+                    <div key={h.key} className="flex items-center gap-2 text-sm text-[#3B241B]">
+                      <span className="w-12 font-semibold">{day}</span>
+                      <input type="time" value={h.start} onChange={(e) => set({ start: e.target.value })}
+                        aria-label={fill(t.review.startAria, { day })} className={cell} />
+                      <span>–</span>
+                      <input type="time" value={h.end} onChange={(e) => set({ end: e.target.value })}
+                        aria-label={fill(t.review.endAria, { day })} className={cell} />
+                      <button type="button" aria-label={t.review.removeAria}
+                        onClick={() => patch("hours", result.hours.filter((x) => x.key !== h.key))}
+                        className="rounded-lg p-1 text-[#7A6254] hover:bg-[#FFF7EF]">
+                        <X className="h-4 w-4" />
+                      </button>
+                    </div>
+                  );
+                })}
+              </div>
+            </Section>
+          )}
+
+          {result.rows.length > 0 && (
+            <div className="rounded-xl border border-[#FFD9B3] bg-white p-3">
+              <div className="mb-2 flex items-center gap-2">
+                <p className="flex-1 text-sm font-bold text-[#3B241B]">{t.review.catalog}</p>
+                {pendingRows.length > 1 && (
+                  <button type="button" onClick={applyAll} disabled={saving} className={`${pill} text-white`} style={{ backgroundColor: COLORS.coral }}>
+                    <Plus className="h-3.5 w-3.5" />
+                    {fill(t.review.addAll, { count: String(pendingRows.length) })}
+                  </button>
+                )}
+              </div>
+              <div className="space-y-2">
+                {result.rows.map((row) => (
+                  <CatalogRow key={row.key} row={row} t={t} tc={tc} saving={saving}
+                    onChange={(change) => setRow(row.key, change)}
+                    onApply={() => applyRow(row)}
+                    onSkip={() => setRow(row.key, { status: "skipped" })} />
+                ))}
+              </div>
+            </div>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function Section({ title, status, t, onAccept, onSkip, saving, children }) {
+  if (status === "skipped") return null;
+  return (
+    <div className="rounded-xl border border-[#FFD9B3] bg-white p-3">
+      <div className="mb-2 flex items-center gap-2">
+        <p className="flex-1 text-sm font-bold text-[#3B241B]">{title}</p>
+        {status === "applied" ? (
+          <span className="inline-flex items-center gap-1 text-xs font-bold" style={{ color: COLORS.terracotta }}>
+            <Check className="h-3.5 w-3.5" />
+            {t.review.accepted}
+          </span>
+        ) : (
+          <>
+            <button type="button" onClick={onAccept} disabled={saving} className={`${pill} text-white`} style={{ backgroundColor: COLORS.coral }}>
+              <Check className="h-3.5 w-3.5" />
+              {t.review.accept}
+            </button>
+            <button type="button" onClick={onSkip} className={`${pill} border border-[#FFD9B3] bg-[#FFF7EF] font-semibold text-[#7A6254]`}>
+              <X className="h-3.5 w-3.5" />
+              {t.review.skip}
+            </button>
+          </>
+        )}
+      </div>
+      {status !== "applied" && children}
+    </div>
+  );
+}
+
+function CatalogRow({ row, t, tc, saving, onChange, onApply, onSkip }) {
+  if (row.status === "skipped") return null;
+  if (row.status === "applied") {
+    return (
+      <p className="flex items-center gap-2 text-sm text-[#7A6254]">
+        <Check className="h-4 w-4" style={{ color: COLORS.terracotta }} />
+        {row.name}
+      </p>
+    );
+  }
+  return (
+    <div className="rounded-lg border border-[#FFE7D1] p-2">
+      <div className="mb-2 flex items-center gap-2">
+        <span className="rounded-md px-2 py-0.5 text-[10px] font-bold uppercase" style={{ backgroundColor: COLORS.peach, color: COLORS.terracotta }}>
+          {tc.kinds[row.kind] ?? row.kind}
+        </span>
+        <input value={row.name} onChange={(e) => onChange({ name: e.target.value })} placeholder={tc.row.namePlaceholder}
+          aria-label={tc.row.nameAria} className={`${cell} flex-1`} />
+      </div>
+      <div className="flex flex-wrap items-center gap-2">
+        <input value={row.price} onChange={(e) => onChange({ price: e.target.value })} placeholder={tc.row.pricePlaceholder}
+          aria-label={tc.row.priceAria} inputMode="decimal" className={`${cell} w-28`} />
+        {row.kind === "service" && (
+          <input value={row.duration} onChange={(e) => onChange({ duration: e.target.value })} placeholder={tc.row.durationPlaceholder}
+            aria-label={tc.row.durationAria} inputMode="numeric" className={`${cell} w-20`} />
+        )}
+        <input value={row.description} onChange={(e) => onChange({ description: e.target.value })}
+          placeholder={tc.row.descriptionPlaceholder} aria-label={tc.row.descriptionAria} className={`${cell} min-w-[8rem] flex-1`} />
+        <button type="button" onClick={onApply} disabled={saving} className={`${pill} text-white`} style={{ backgroundColor: COLORS.coral }}>
+          <Check className="h-3.5 w-3.5" />
+          {t.review.accept}
+        </button>
+        <button type="button" onClick={onSkip} className={`${pill} border border-[#FFD9B3] bg-[#FFF7EF] font-semibold text-[#7A6254]`}>
+          <X className="h-3.5 w-3.5" />
+          {t.review.skip}
+        </button>
+      </div>
+      {row.priceNote && <p className="mt-1 text-xs text-[#B8A99D]">{fill(t.review.priceNote, { note: row.priceNote })}</p>}
+    </div>
+  );
+}
