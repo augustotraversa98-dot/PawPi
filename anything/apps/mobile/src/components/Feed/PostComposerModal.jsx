@@ -29,6 +29,9 @@ import KeyboardAwareScrollView from "@/components/KeyboardAwareScrollView";
 import { alertPermissionRefused } from "@/utils/permissionAlert";
 import { speciesEmoji } from "@/constants/species";
 import { fetchDailyAllowance } from "@/hooks/useDailyAllowance";
+import { queryClient } from "@/utils/queryClient";
+import { SegmentedVideoRecorder } from "@/components/Feed/SegmentedVideoRecorder";
+import { MAX_VIDEO_MS } from "@/utils/segmentedRecording";
 
 // Celebratory treatment for the daily "lucky" user (up to 4 photos or videos today instead of
 // 1 photo + 1 video: daily carousel, migration 0181). Shown above the capture buttons ONLY when
@@ -71,6 +74,33 @@ function LuckyDayBannerContent() {
   );
 }
 
+// "Photo or video?": the choice already used today, shown greyed with why (not tappable).
+function UsedTodayOption({ icon: Icon, label, note, testID }) {
+  return (
+    <View
+      testID={testID}
+      accessibilityState={{ disabled: true }}
+      accessibilityLabel={`${label}. ${note}`}
+      style={{
+        backgroundColor: MATERIALS.surfaceSunken,
+        borderRadius: RADIUS.control,
+        padding: SPACING.lg,
+        alignItems: "center",
+        opacity: 0.75,
+      }}
+    >
+      <View style={{ flexDirection: "row", alignItems: "center", gap: SPACING.md }}>
+        <Icon size={22} color={COLORS.mutedBrown} />
+        <Text style={[TYPE.headline, { color: COLORS.mutedBrown }]}>{label}</Text>
+      </View>
+      <Text style={[TYPE.footnote, { color: COLORS.mutedBrown, marginTop: SPACING.xs, textAlign: "center" }]}>{note}</Text>
+    </View>
+  );
+}
+
+// How long the page sheet takes to slide in before a camera can be presented over it.
+export const SHEET_SETTLE_MS = 450;
+
 // Matches the caption limit of PATCH /api/posts/[id].
 export const MAX_CAPTION_LENGTH = 2000;
 
@@ -91,6 +121,9 @@ export const PostComposerModal = memo(function PostComposerModal({
   // showLuckyBanner: the celebratory "you're one of today's lucky users" treatment + the
   //   "Today only" chip. Pet moments show it; business moments don't (video is always available).
   showLuckyBanner = true,
+  // startWith: "photo" | "video" when the caller's button already named the choice (e.g. "Add a video to today's
+  //   post"): the composer opens that camera right away instead of asking "Photo or video?" again.
+  startWith = null,
   // copy: optional string overrides so the SAME composer serves the business "Post a moment" flow
   //   with its own (localized) copy. Any omitted key falls back to the pet daily-moment string.
   copy,
@@ -117,6 +150,12 @@ export const PostComposerModal = memo(function PostComposerModal({
   const [lucky, setLucky] = useState(false);
   const [legacyVideo, setLegacyVideo] = useState(false);
   const [allowance, setAllowance] = useState(null);
+  // The in-app recorder (tap or hold, clips adding up to 30 s). Native only; web keeps the system picker.
+  const [recorderOpen, setRecorderOpen] = useState(false);
+  // What to open straight away when this open already knows the choice (see startWith), and whether this open
+  // went straight to a camera: backing out of that camera then closes the composer instead of showing a question.
+  const autoStartRef = useRef(null);
+  const [directStart, setDirectStart] = useState(false);
   const captionRef = useRef(null);
   const scrollRef = useRef(null);
   const keyboardUpRef = useRef(false);
@@ -161,45 +200,80 @@ export const PostComposerModal = memo(function PostComposerModal({
   };
 
   // Reset every time modal opens, then decide whether to offer video. When the caller fixes
-  // allowVideo we honor it directly; otherwise (pet flow) we ask the server's daily "lucky" gate.
-  // While loading / on error / when not eligible we leave videoEligible=false → photo-only.
+  // allowVideo we honor it directly; otherwise (pet flow) we ask the server what is left of the day.
+  // "Photo or video?" must show both choices at once (Tats, TestFlight build 43: the video button popped in a second
+  // or two late, so it looked like photo-only). So the composer starts from the day's answer the feed already holds
+  // (the daily card's ["daily-allowance", petId] query), or, with none cached, offers both (everyone may add a video
+  // a day); the fresh answer then corrects it. The server re-checks every post anyway.
   useEffect(() => {
     if (!visible) return;
     setStep("picker");
     setMediaUri(null);
     setMediaType("image");
     setCaption("");
-    setVideoEligible(false);
-    setLucky(false);
-    setLegacyVideo(false);
-    setAllowance(null);
+    setRecorderOpen(false);
+
+    setDirectStart(false);
+    autoStartRef.current = null;
 
     if (allowVideo !== undefined) {
+      autoStartRef.current = startWith === "photo" || (startWith === "video" && allowVideo === true) ? startWith : null;
       setVideoEligible(allowVideo === true);
+      setLucky(false);
+      setLegacyVideo(false);
+      setAllowance(null);
       return;
+    }
+
+    const applyAnswer = (r) => {
+      setVideoEligible(r.videoAllowed);
+      setLucky(r.lucky);
+      setLegacyVideo(r.legacy);
+      setAllowance(r.allowance);
+    };
+    const cached = petId ? queryClient.getQueryData(["daily-allowance", petId]) : null;
+    // No question when there is only one thing left to add today: open that camera.
+    const onlyChoice = cached?.allowance && cached.allowance.remaining > 0
+      ? cached.allowance.can_post_photo && !(cached.videoAllowed && cached.allowance.can_post_video)
+        ? "photo"
+        : cached.videoAllowed && cached.allowance.can_post_video && !cached.allowance.can_post_photo
+          ? "video"
+          : null
+      : null;
+    autoStartRef.current = startWith ?? onlyChoice;
+    if (cached) {
+      applyAnswer(cached);
+    } else {
+      setVideoEligible(true);
+      setLucky(false);
+      setLegacyVideo(false);
+      setAllowance(null);
     }
 
     let cancelled = false;
     (async () => {
       try {
         const r = await fetchDailyAllowance(petId);
-        if (!r || cancelled) return; // any error → photo only, never block posting
-        setVideoEligible(r.videoAllowed);
-        setLucky(r.lucky);
-        setLegacyVideo(r.legacy);
-        setAllowance(r.allowance);
+        if (!r || cancelled) return; // no answer → keep what is shown; the server decides on POST
+        applyAnswer(r);
+        if (petId) queryClient.setQueryData(["daily-allowance", petId], r);
       } catch {
-        // Network/parse failure → stay photo-only, never block posting.
+        // Network/parse failure → keep what is shown, never block posting.
       }
     })();
     return () => {
       cancelled = true;
     };
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- startWith is read once per open
   }, [visible, allowVideo, petId]);
 
   // What to offer. Unknown allowance → offer what the server allows in general (it re-checks on POST).
   const offerPhoto = !allowance || allowance.can_post_photo !== false;
   const offerVideo = videoEligible && (!allowance || allowance.can_post_video !== false);
+  // "Photo or video?": the option already used today stays on screen, greyed, with why, so the question is always
+  // the same two choices (Tats, TestFlight build 43). Only when the other one is still open.
+  const photoUsedToday = !!allowance && allowance.can_post_photo === false && offerVideo;
+  const videoUsedToday = !!allowance && videoEligible && allowance.can_post_video === false && offerPhoto;
   // Something is already in today's post: the new item joins it as a slide.
   const addingToToday = !!allowance && allowance.used > 0;
 
@@ -244,15 +318,34 @@ export const PostComposerModal = memo(function PostComposerModal({
       aspect: [4, 5], // 4:5 portrait — matches the feed frame (PostCard)
       quality: 0.85,
     });
-    if (!result) return;
+    if (!result) return "cancelled";
     if (!result.canceled) {
       setMediaUri(result.assets[0].uri);
       setMediaType("image");
       setStep("compose");
+      return "taken";
     }
+    return "cancelled";
   }, [launchCamera, i18nT]);
+  const takePhotoRef = useRef(null);
+  takePhotoRef.current = takePhoto;
+  const onCloseRef = useRef(onClose);
+  onCloseRef.current = onClose;
+
+  // The recorder hands back one finished video (all clips together) → straight to preview + caption.
+  const handleRecorded = useCallback(({ uri }) => {
+    setRecorderOpen(false);
+    setMediaUri(uri);
+    setMediaType("video");
+    setStep("compose");
+  }, []);
 
   const takeVideo = useCallback(async () => {
+    if (Platform.OS !== "web") {
+      // Permissions are asked by the recorder itself (camera + microphone).
+      setRecorderOpen(true);
+      return;
+    }
     const perm = await ImagePicker.requestCameraPermissionsAsync();
     if (!perm.granted) {
       // Once Android stops showing the system prompt, Settings is the only way back (QA night N-28).
@@ -266,7 +359,7 @@ export const PostComposerModal = memo(function PostComposerModal({
     }
     const result = await launchCamera({
       mediaTypes: ["videos"],
-      videoMaxDuration: 15,
+      videoMaxDuration: MAX_VIDEO_MS / 1000,
       quality: 0.85,
     });
     if (!result) return;
@@ -276,6 +369,24 @@ export const PostComposerModal = memo(function PostComposerModal({
       setStep("compose");
     }
   }, [launchCamera, i18nT]);
+
+  const takeVideoRef = useRef(takeVideo);
+  takeVideoRef.current = takeVideo;
+
+  // Remove friction (Tats): a choice made before the composer opened is not asked again. Opens that camera once
+  // per open; a cancel there closes the composer, since the user never saw the question.
+  useEffect(() => {
+    if (!visible || !autoStartRef.current) return;
+    const kind = autoStartRef.current;
+    autoStartRef.current = null;
+    setDirectStart(true);
+    // Let the sheet finish sliding in first: iOS will not present the camera over a sheet that is still animating.
+    const timer = setTimeout(async () => {
+      if (kind === "video") takeVideoRef.current?.();
+      else if ((await takePhotoRef.current?.()) === "cancelled") onCloseRef.current?.();
+    }, SHEET_SETTLE_MS);
+    return () => clearTimeout(timer);
+  }, [visible]);
 
   // Double-tap guard: a second tap before the sheet finishes closing must not post twice.
   const submittedRef = useRef(false);
@@ -385,6 +496,8 @@ export const PostComposerModal = memo(function PostComposerModal({
               </Text>
             ) : null}
 
+            {photoUsedToday ? <UsedTodayOption icon={Camera} label={t.takePhoto} note={i18nT("postComposer.photoUsed")} testID="composer-photo-used" /> : null}
+
             {offerPhoto ? (
             <PressableScale
               onPress={takePhoto}
@@ -415,7 +528,7 @@ export const PostComposerModal = memo(function PostComposerModal({
                 accessibilityRole="button"
                 testID="composer-take-video"
                 style={{
-                  marginTop: offerPhoto ? SPACING.md : 0,
+                  marginTop: offerPhoto || photoUsedToday ? SPACING.md : 0,
                   backgroundColor: COLORS.card,
                   borderRadius: RADIUS.control,
                   padding: SPACING.lg,
@@ -448,6 +561,21 @@ export const PostComposerModal = memo(function PostComposerModal({
                   </View>
                 ) : null}
               </PressableScale>
+            ) : null}
+
+            {offerVideo ? (
+              <Text
+                testID="composer-video-hint"
+                style={[TYPE.footnote, { color: COLORS.mutedBrown, textAlign: "center", marginTop: SPACING.sm }]}
+              >
+                {i18nT("postComposer.videoHint")}
+              </Text>
+            ) : null}
+
+            {videoUsedToday ? (
+              <View style={{ marginTop: SPACING.md }}>
+                <UsedTodayOption icon={VideoIcon} label={t.recordVideo} note={i18nT("postComposer.videoUsed")} testID="composer-video-used" />
+              </View>
             ) : null}
           </View>
         ) : (
@@ -568,6 +696,18 @@ export const PostComposerModal = memo(function PostComposerModal({
             </PressableScale>
           </KeyboardAwareScrollView>
         )}
+
+        {Platform.OS !== "web" ? (
+          <SegmentedVideoRecorder
+            visible={recorderOpen}
+            onClose={() => {
+              setRecorderOpen(false);
+              // Opened straight into the recorder: backing out goes back to the feed, not to a question.
+              if (directStart && step === "picker") onClose();
+            }}
+            onDone={handleRecorded}
+          />
+        ) : null}
       </View>
     </Modal>
   );

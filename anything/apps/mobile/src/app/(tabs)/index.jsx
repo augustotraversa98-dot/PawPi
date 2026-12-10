@@ -82,16 +82,20 @@ export default function FeedScreen() {
 
   // Modal states — each isolated from the other
   const [composerVisible, setComposerVisible] = useState(false);
+  // "photo" | "video" when the button that opened the composer already said which: it opens that camera directly.
+  const [composerStartWith, setComposerStartWith] = useState(null);
   // A caregiver on a shared dog cannot post its moments (owner + family can): every "post" entry explains that instead of opening the composer
   // — unless they also own a dog: the Feed then posts for THAT dog (useFeedData → postingPet), which also opens the Feed.
   const canPostMoment = canPostMomentFromFeed ?? canDoOnPetOrUnknown(petProfile, "postMoment");
   // …so the locked Feed and the daily prompt tell them what opens it instead of asking them to post.
   const waitingFor = canPostMoment ? null : petName;
-  const openComposer = useCallback(() => {
+  const openComposer = useCallback((kind) => {
     if (!canPostMoment) {
       Alert.alert(t("sharedDog.cannotPostTitle"), t("sharedDog.cannotPostBody", { name: petName }));
       return;
     }
+    // Buttons pass a press event, not a kind: only an explicit "photo" / "video" skips the question.
+    setComposerStartWith(kind === "photo" || kind === "video" ? kind : null);
     setComposerVisible(true);
   }, [canPostMoment, petName, t]);
   // Other screens (e.g. the weekly-digest "post a daily moment" prompt) ask the Feed to open the
@@ -412,6 +416,7 @@ export default function FeedScreen() {
         petName={petName}
         petSpecies={petSpecies}
         petId={postingPet?.id ?? petProfile?.id}
+        startWith={composerStartWith}
         onClose={() => setComposerVisible(false)}
         onPost={handlePost}
       />

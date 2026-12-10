@@ -20,7 +20,25 @@ test("photo in → 'Add a video to today's post', and it opens the composer", ()
   const { getByTestId, getByText } = renderCard({ dailyAllowance: allowance(), onPostPress });
   expect(getByText("Add a video to today's post")).toBeTruthy();
   fireEvent.press(getByTestId("daily-prompt-add-more"));
-  expect(onPostPress).toHaveBeenCalled();
+  // The button already said "video": the composer opens the recorder, no "Photo or video?" again.
+  expect(onPostPress).toHaveBeenCalledWith("video");
+});
+
+test("'Add a photo' opens the camera directly; 'Add more' still lets them choose", () => {
+  const onPostPress = jest.fn();
+  const photo = renderCard({
+    dailyAllowance: allowance({ photos: 0, videos: 1, can_post_photo: true, can_post_video: false }),
+    onPostPress,
+  });
+  fireEvent.press(photo.getByTestId("daily-prompt-add-more"));
+  expect(onPostPress).toHaveBeenLastCalledWith("photo");
+  photo.unmount();
+  const more = renderCard({
+    dailyAllowance: allowance({ lucky: true, limit: 4, remaining: 3, can_post_photo: true, can_post_video: true }),
+    onPostPress,
+  });
+  fireEvent.press(more.getByTestId("daily-prompt-add-more"));
+  expect(onPostPress).toHaveBeenLastCalledWith(undefined);
 });
 
 test("video in → 'Add a photo to today's post'", () => {
