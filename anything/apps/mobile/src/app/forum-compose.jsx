@@ -47,14 +47,21 @@ export default function ForumComposeScreen() {
     busy: createThread.isPending,
   });
 
+  // One tap, one post: canSubmit reads isPending, which only turns true after a re-render, so a fast double tap
+  // on a busy phone (both taps delivered before React commits) created the same thread twice.
+  const postingRef = useRef(false);
   const handleSubmit = () => {
-    if (!canSubmit) return;
+    if (!canSubmit || postingRef.current) return;
+    postingRef.current = true;
     createThread.mutate(
       { title: title.trim(), body: body.trim() || null, category },
       {
         onSuccess: () => {
           allowLeave();
           router.back();
+        },
+        onSettled: () => {
+          postingRef.current = false;
         },
       },
     );

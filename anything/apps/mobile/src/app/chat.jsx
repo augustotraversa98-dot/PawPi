@@ -106,11 +106,24 @@ export default function ChatScreen() {
 
   const onSendFailed = (error) => alertError(error, "common.pleaseTryAgain");
 
+  // One tap, one message: isPending only disables Send after a re-render, so a fast double tap on a busy phone
+  // (both taps delivered before React commits) sent the same message twice. The ref closes that gap.
+  const sendingRef = useRef(false);
   const handleSend = () => {
     const trimmed = text.trim();
-    if (!trimmed || !threadId) return;
+    if (!trimmed || !threadId || sendingRef.current) return;
+    sendingRef.current = true;
     // A refused/failed message used to do nothing at all; say so (the draft stays in the box).
-    send.mutate({ body: trimmed }, { onSuccess: () => setText(""), onError: onSendFailed });
+    send.mutate(
+      { body: trimmed },
+      {
+        onSuccess: () => setText(""),
+        onError: onSendFailed,
+        onSettled: () => {
+          sendingRef.current = false;
+        },
+      },
+    );
   };
 
   const handleImagePick = withFriendlyError(async () => {

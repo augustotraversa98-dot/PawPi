@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useRef, useState } from "react";
 import {
   View,
   Text,
@@ -60,12 +60,21 @@ export default function ForumThreadScreen() {
     voteMutation.mutate({ targetType, targetId, value });
   };
 
+  // One tap, one reply: isPending only disables Send after a re-render, so a fast double tap on a busy phone
+  // (both taps delivered before React commits) posted the same reply twice.
+  const commentingRef = useRef(false);
   const submitComment = () => {
     const body = commentText.trim();
-    if (!body) return;
+    if (!body || commentingRef.current) return;
+    commentingRef.current = true;
     createComment.mutate(
       { body, parentCommentId: null },
-      { onSuccess: () => setCommentText("") },
+      {
+        onSuccess: () => setCommentText(""),
+        onSettled: () => {
+          commentingRef.current = false;
+        },
+      },
     );
   };
 

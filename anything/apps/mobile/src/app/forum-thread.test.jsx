@@ -2,7 +2,7 @@
 // a comment fires the mutation, and voting on a comment toggles correctly.
 
 import React from "react";
-import { render, fireEvent } from "@testing-library/react-native";
+import { render, fireEvent, act } from "@testing-library/react-native";
 
 let mockData;
 let mockComment;
@@ -120,4 +120,15 @@ test("Back with no history opens Community instead of doing nothing", () => {
   fireEvent.press(getByTestId("thread-back"));
   expect(mockRouter.replace).toHaveBeenCalledWith("/(tabs)/more/community");
   mockRouter.canGoBack.mockImplementation(() => true);
+});
+
+test("a double tap on Send posts ONE reply; after it settles the next tap posts again", () => {
+  const { getByTestId } = render(<ForumThreadScreen />);
+  fireEvent.changeText(getByTestId("comment-input"), "Great tip");
+  fireEvent.press(getByTestId("comment-submit"));
+  fireEvent.press(getByTestId("comment-submit"));
+  expect(mockComment.mutate).toHaveBeenCalledTimes(1);
+  act(() => mockComment.mutate.mock.calls[0][1].onSettled());
+  fireEvent.press(getByTestId("comment-submit"));
+  expect(mockComment.mutate).toHaveBeenCalledTimes(2);
 });
