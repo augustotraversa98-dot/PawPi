@@ -62,6 +62,7 @@ import {
 import KeyboardSafeSheet from "@/components/KeyboardSafeSheet";
 import useFormBaseline from "@/hooks/useFormBaseline";
 import { friendlyErrorMessage } from "@/utils/appAlert";
+import useSingleFlight from "@/hooks/useSingleFlight";
 import { petT } from "@/utils/speciesCopy";
 
 const C = {
@@ -354,6 +355,9 @@ export default function VetAppointmentRoutineModal({
     return regex.test(timeStr);
   };
 
+  // One save at a time: `disabled={isSaving}` lands a render after the first tap, so a quick double tap created the
+  // appointment (and its calendar event) twice. The mutation's own onError still shows the alert.
+  const singleFlight = useSingleFlight();
   const handleSaveAppointment = () => {
     // Validate required fields
     if (!formData.title.trim()) {
@@ -390,13 +394,12 @@ export default function VetAppointmentRoutineModal({
       addToCalendar: formData.addToCalendar,
     };
 
-    if (typeof editingAppointmentId === "number") {
-      // Update existing
-      updateMutation.mutate({ id: editingAppointmentId, ...appointmentData });
-    } else {
-      // Create new
-      createMutation.mutate(appointmentData);
-    }
+    singleFlight(() =>
+      (typeof editingAppointmentId === "number"
+        ? updateMutation.mutateAsync({ id: editingAppointmentId, ...appointmentData })
+        : createMutation.mutateAsync(appointmentData)
+      ).catch(() => {}),
+    );
   };
 
   const handleDeleteAppointment = (appointmentId) => {
