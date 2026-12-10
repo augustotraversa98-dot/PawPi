@@ -103,3 +103,22 @@ describe("opt-out", () => {
     expect(mockRouter.back).not.toHaveBeenCalled();
   });
 });
+
+// A failed read (bad connection on the win-back push) must not look like "nothing happened" and hide the streak repair.
+test("a failed read says so with Retry instead of 'no friends' and a missing repair offer", () => {
+  const refetch = jest.fn();
+  mockData = { isLoading: false, isError: true, data: undefined, refetch };
+  const { getByTestId, queryByTestId, queryByText } = render(<WelcomeBackScreen />);
+  expect(getByTestId("welcome-back-error")).toBeTruthy();
+  expect(queryByTestId("welcome-back-headline")).toBeNull();
+  expect(queryByText("When Rex's friends post, you'll see them here 🐾")).toBeNull();
+  fireEvent.press(getByTestId("welcome-back-error-retry"));
+  expect(refetch).toHaveBeenCalled();
+});
+
+test("a refetch that fails while the last answer is on screen keeps showing it", () => {
+  mockData = { ...mockData, isError: true, refetch: jest.fn() };
+  const { getByTestId, queryByTestId } = render(<WelcomeBackScreen />);
+  expect(getByTestId("welcome-back-repair")).toBeTruthy();
+  expect(queryByTestId("welcome-back-error")).toBeNull();
+});
