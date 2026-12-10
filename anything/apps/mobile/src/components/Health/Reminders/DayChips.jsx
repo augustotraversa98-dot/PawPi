@@ -1,11 +1,12 @@
 import React from "react";
 import { View, Text, TouchableOpacity } from "react-native";
+import { COLORS } from "@/constants/theme";
 import { useTranslation } from "react-i18next";
 
 const C = {
   peach: "#FFE5D9",
-  mutedBrown: "#8B7355",
-  sand: "#F5EDE4",
+  mutedBrown: COLORS.mutedBrown,
+  sand: COLORS.sand,
 };
 
 // Index matches DAYS_OF_WEEK in routinesData (Monday = 0), the same

@@ -19,14 +19,14 @@ import { normalizeRoutineShape, isRoutineEmpty } from "@/utils/routineShape";
 import { useVetContact } from "@/components/Health/CarePlans/useVetContact";
 
 const C = {
-  card: "#FFFBF7",
+  card: COLORS.card,
   coral: COLORS.coral,
   peach: "#FFE5D9",
   terracotta: COLORS.terracotta,
   warmBrown: COLORS.warmBrown,
-  mutedBrown: "#8B7355",
+  mutedBrown: COLORS.mutedBrown,
   sage: COLORS.sage,
-  sand: "#F5EDE4",
+  sand: COLORS.sand,
 };
 
 // "Prescribed by Vet X" on a routine a vet's treatment created: tapping it offers Chat or View profile.
