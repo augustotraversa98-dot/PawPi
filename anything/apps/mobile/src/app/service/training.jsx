@@ -150,7 +150,7 @@ export default function TrainingServiceScreen() {
           <View style={{ paddingVertical: 48, alignItems: "center" }}>
             <ActivityIndicator color={COLORS.coral} />
           </View>
-        ) : isError ? (
+        ) : isError && providers === undefined ? (
           <EmptyState
             title={t("training.couldNotLoadTitle")}
             body={t("training.couldNotLoadBody")}

@@ -6,6 +6,9 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 export function useTransportTrips(petId) {
   return useQuery({
     queryKey: ["transport-trips", petId ?? "all"],
+    // Back from the MercadoPago checkout (or from a provider's confirmation push) the list is read again, so a paid trip
+    // shows "Paid" instead of its "Pay" button (the app-wide default never refetches on foreground). Only while it is shown.
+    refetchOnWindowFocus: "always",
     queryFn: async () => {
       const qs = petId != null ? `?petId=${encodeURIComponent(petId)}` : "";
       const res = await fetch(`/api/transport-trips${qs}`);

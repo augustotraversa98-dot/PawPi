@@ -190,3 +190,17 @@ test("the person's name opens their pet's profile; without one it stays plain te
   mockParams = { threadId: "5", otherUserId: "9", otherName: "Jane Doe", otherAvatar: "" };
   expect(render(<ChatScreen />).queryByTestId("chat-open-profile")).toBeNull();
 });
+
+test("a double tap on Send sends ONE message; after it settles the next tap sends again", () => {
+  const { getByPlaceholderText, getByRole } = render(<ChatScreen />);
+  fireEvent.changeText(getByPlaceholderText("Send a message…"), "On my way");
+  const sendBtn = getByRole("button", { name: "Send" });
+  // Both taps land before the re-render that would disable the button (isPending stays false in this mock).
+  fireEvent.press(sendBtn);
+  fireEvent.press(sendBtn);
+  expect(mockSend).toHaveBeenCalledTimes(1);
+  // The first send finishes (here: fails, the draft stays) → Send works again.
+  act(() => mockSend.mock.calls[0][1].onSettled());
+  fireEvent.press(sendBtn);
+  expect(mockSend).toHaveBeenCalledTimes(2);
+});

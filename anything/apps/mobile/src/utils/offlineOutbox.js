@@ -35,6 +35,7 @@ export const MAX_ATTEMPTS = 8;
 export const MAX_AGE_MS = 30 * 24 * 60 * 60 * 1000;
 export const RETRY_INTERVAL_MS = 60 * 1000;
 
+const MEDICAL_LOG_PATH = /^\/api\/health\/medical-care-logs$/;
 const WRITE_METHODS = new Set(["POST", "PUT", "PATCH", "DELETE"]);
 
 // Saves the owner makes in the Health section (and the caregiver walk log). Their callers only check `res.ok` and
@@ -183,10 +184,44 @@ export function outboxUserId() {
   }
 }
 
-/** Keep a save for later. Resolves once it is stored on the phone. */
+// The identity of a save, to keep only ONE copy of a repeated tap while offline. Two saves are the same when they are
+// the same request with the same body. A dose log (POST medical-care-logs) is the same dose when it names the same
+// routine, item, scheduled time and status: a second "given" for the 01:12 dose replaces the first (newest wins, so
+// a changed note is kept) instead of being stored twice. A follow-up NOTE is never merged: two notes are two notes.
+function saveIdentity({ url, method, body }) {
+  const m = String(method || "").toUpperCase();
+  const path = apiPathOf(url) || url;
+  if (m === "POST" && MEDICAL_LOG_PATH.test(String(path).split("?")[0]) && typeof body === "string") {
+    try {
+      const b = JSON.parse(body);
+      if (b && b.status !== "follow_up" && b.routineId != null && b.givenAt) {
+        return `dose|${b.petId}|${b.routineId}|${b.medicalCareItemId ?? ""}|${new Date(b.givenAt).getTime()}|${b.status}`;
+      }
+    } catch {
+      // not JSON: fall through to the exact match
+    }
+  }
+  return `${m}|${path}|${body ?? ""}`;
+}
+
+/**
+ * Keep a save for later. Resolves once it is stored on the phone. A repeat of a save already waiting for the same
+ * user (the owner tapped again while offline: TestFlight build 43 stored one dose three times) replaces it in place,
+ * keeping its replay key, so the server gets it once.
+ * @returns {Promise<string>} the replay key the save is kept under
+ */
 export async function enqueue({ url, method, headers, body, key, userId }) {
   await ensureLoaded();
   const contentType = headers?.["content-type"] ?? headers?.["Content-Type"];
+  const identity = saveIdentity({ url, method, body });
+  const same = items.find((it) => it.userId === String(userId) && saveIdentity(it) === identity);
+  if (same) {
+    same.body = body ?? null;
+    same.headers = contentType ? { "Content-Type": contentType } : same.headers;
+    emit();
+    await persist();
+    return same.id;
+  }
   items.push({
     id: key,
     userId: String(userId),
@@ -200,6 +235,7 @@ export async function enqueue({ url, method, headers, body, key, userId }) {
   if (items.length > MAX_ITEMS) items.splice(0, items.length - MAX_ITEMS);
   emit();
   await persist();
+  return key;
 }
 
 /** The answer a caller gets for a save that was kept for later. */
@@ -217,8 +253,6 @@ export function pendingCount() {
   if (!uid) return 0;
   return items.filter((it) => it.userId === uid).length;
 }
-
-const MEDICAL_LOG_PATH = /^\/api\/health\/medical-care-logs$/;
 
 /**
  * The signed-in user's dose logs (POST /api/health/medical-care-logs) still waiting on the phone, shaped like the
@@ -477,15 +511,13 @@ export async function sendOrQueue(url, init, send) {
   const record = { url, method: init?.method, headers, body: init?.body, key, userId };
 
   if (isKnownOffline()) {
-    await enqueue(record);
-    return queuedResponse(key);
+    return queuedResponse(await enqueue(record));
   }
   try {
     return await send(url, sendInit);
   } catch (error) {
     if (!isConnectionFailure(error, init)) throw error;
-    await enqueue(record);
-    return queuedResponse(key);
+    return queuedResponse(await enqueue(record));
   }
 }
 

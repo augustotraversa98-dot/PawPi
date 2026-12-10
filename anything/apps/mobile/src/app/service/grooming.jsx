@@ -102,7 +102,7 @@ export default function GroomingScreen() {
       {/* PERF (crash fix): virtualized list — see vet.jsx. FlatList renders only what's on
           screen so a populated directory (100s+ of groomers) can't freeze the JS thread. */}
       <FlatList
-        data={isLoading || isError || !hasProviders ? [] : filtered}
+        data={isLoading || !hasProviders ? [] : filtered}
         keyExtractor={(p) => String(p.id)}
         contentContainerStyle={{ padding: SPACING.lg, paddingBottom: 80 }}
         initialNumToRender={8}
@@ -151,7 +151,7 @@ export default function GroomingScreen() {
             <View style={{ paddingVertical: 48, alignItems: "center" }}>
               <ActivityIndicator color={COLORS.coral} />
             </View>
-          ) : isError ? (
+          ) : isError && providers === undefined ? (
             <EmptyState
               title={t("servicesUi.grooming.couldnTLoadGroomers")}
               body={t("leftoverUi.services.errorPullDown")}

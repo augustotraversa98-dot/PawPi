@@ -6,7 +6,7 @@ jest.mock("react-i18next", () => require("@/i18n/testMock").makeReactI18nextMock
 
 import React from "react";
 import { Platform } from "react-native";
-import { render, fireEvent } from "@testing-library/react-native";
+import { render, fireEvent, act } from "@testing-library/react-native";
 
 let mockMessages;
 const mockSend = jest.fn();
@@ -176,4 +176,16 @@ describe("who you are talking to", () => {
     const { queryByTestId } = render(<ProviderChatScreen />);
     expect(queryByTestId("provider-chat-open-profile")).toBeNull();
   });
+});
+
+test("a double tap on Send sends ONE message to the business; after it settles Send works again", () => {
+  const { getByPlaceholderText, getByRole } = render(<ProviderChatScreen />);
+  fireEvent.changeText(getByPlaceholderText(/./), "¿Tienen turno mañana?");
+  const sendBtn = getByRole("button", { name: "Enviar" });
+  fireEvent.press(sendBtn);
+  fireEvent.press(sendBtn);
+  expect(mockSend).toHaveBeenCalledTimes(1);
+  act(() => mockSend.mock.calls[0][1].onSettled());
+  fireEvent.press(sendBtn);
+  expect(mockSend).toHaveBeenCalledTimes(2);
 });

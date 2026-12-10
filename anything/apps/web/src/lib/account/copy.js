@@ -53,6 +53,7 @@ export const ACCOUNT_COPY = {
         OAuthSignin: "Could not sign in. Please try again.",
         OAuthCallback: "Sign-in failed. Please try again.",
         OAuthAccountNotLinked: "There is already a PawPi account with that email. Sign in the way you did the first time.",
+        TooManyAttempts: "Too many attempts. Wait a few minutes and try again, or reset your password.",
       },
     },
     signup: {
@@ -78,6 +79,7 @@ export const ACCOUNT_COPY = {
         EmailCreateAccount: "This email is already registered.",
         OAuthCreateAccount: "Could not create account. Please try again.",
         WeakPassword: "That password is too weak. Use at least 8 characters and mix letters, numbers, and symbols.",
+        TooManyAttempts: "Too many attempts. Wait a few minutes and try again.",
       },
     },
     logout: {
@@ -164,6 +166,7 @@ export const ACCOUNT_COPY = {
         OAuthSignin: "No pudimos iniciar tu sesión. Probá de nuevo.",
         OAuthCallback: "No se pudo iniciar sesión. Probá de nuevo.",
         OAuthAccountNotLinked: "Ya hay una cuenta de PawPi con ese email. Iniciá sesión como lo hiciste la primera vez.",
+        TooManyAttempts: "Demasiados intentos. Esperá unos minutos y volvé a intentar, o restablecé tu contraseña.",
       },
     },
     signup: {
@@ -189,6 +192,7 @@ export const ACCOUNT_COPY = {
         EmailCreateAccount: "Ese email ya está registrado.",
         OAuthCreateAccount: "No pudimos crear la cuenta. Probá de nuevo.",
         WeakPassword: "Esa contraseña es muy débil. Usá al menos 8 caracteres y combiná letras, números y símbolos.",
+        TooManyAttempts: "Demasiados intentos. Esperá unos minutos y volvé a intentar.",
       },
     },
     logout: {

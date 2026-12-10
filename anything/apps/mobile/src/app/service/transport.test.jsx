@@ -7,6 +7,7 @@ import { Alert, Linking } from "react-native";
 
 let mockProviders;
 let mockTrips;
+let mockTripsQuery;
 const mockDiscover = jest.fn(() => ({ data: mockProviders, isLoading: false, isError: false, refetch: jest.fn() }));
 const mockBook = jest.fn(() => Promise.resolve({ trip: { id: 1 } }));
 const mockCheckout = jest.fn(() => Promise.resolve({ checkoutUrl: "https://mp/checkout/xyz" }));
@@ -29,9 +30,15 @@ const mockAlertCalendarNeeded = jest.fn();
 jest.mock("react-native-safe-area-context", () => ({
   useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }),
 }));
+let mockScrollRefetch;
 jest.mock("@/components/RefreshableScrollView", () => {
   const { View } = require("react-native");
-  return { RefreshableScrollView: ({ children }) => <View>{children}</View> };
+  return {
+    RefreshableScrollView: ({ children, refetch }) => {
+      mockScrollRefetch = refetch;
+      return <View>{children}</View>;
+    },
+  };
 });
 jest.mock("@/components/Map/MapLocationPicker", () => () => null);
 jest.mock("@/components/DateField", () => {
@@ -63,7 +70,7 @@ jest.mock("@/hooks/useProviders", () => ({
   useBookingCheckout: () => ({ mutateAsync: mockCheckout, isPending: false }),
 }));
 jest.mock("@/hooks/useTransport", () => ({
-  useTransportTrips: () => ({ data: mockTrips, refetch: mockRefetchTrips }),
+  useTransportTrips: () => mockTripsQuery ?? { data: mockTrips, refetch: mockRefetchTrips },
   useBookTransport: () => ({ mutateAsync: mockBook, isPending: false }),
   useCancelTransport: () => ({ mutateAsync: mockCancel, isPending: false }),
   useSetTripCalendarEvent: () => ({ mutate: mockSetTripCal }),
@@ -75,6 +82,7 @@ beforeEach(() => {
   jest.clearAllMocks();
   mockProviders = [{ id: 100, name: "Pet Taxi Co" }];
   mockTrips = [];
+  mockTripsQuery = undefined;
   mockAddTransportToCalendar.mockResolvedValue({ success: true, eventId: "evt-1" });
   mockRemoveSurfaceEvent.mockResolvedValue({ success: true });
   mockCheckout.mockResolvedValue({ checkoutUrl: "https://mp/checkout/xyz" });
@@ -337,4 +345,33 @@ test("any other checkout failure keeps the couldn't-start-payment alert and does
   expect(alert.mock.calls[0][0]).not.toMatch(/already paid/i);
   expect(mockRefetchTrips).not.toHaveBeenCalled();
   alert.mockRestore();
+});
+
+// A trip that is loading or failed to load is not "No trips yet" (the owner would book the same trip again), and
+// pull-to-refresh reloads the trips too (it only reloaded the providers: a just-paid trip kept its "Pay" button).
+describe("my trips while loading / after a failed read", () => {
+  test("loading shows Loading, not 'No trips yet'", () => {
+    mockTripsQuery = { data: undefined, isLoading: true, isError: false, refetch: jest.fn() };
+    const { getByTestId, queryByTestId } = render(<TransportScreen />);
+    expect(getByTestId("trips-loading")).toBeTruthy();
+    expect(queryByTestId("trips-empty")).toBeNull();
+  });
+
+  test("a failed read says so, not 'No trips yet'", () => {
+    mockTripsQuery = { data: undefined, isLoading: false, isError: true, refetch: jest.fn() };
+    const { getByTestId, queryByTestId } = render(<TransportScreen />);
+    expect(getByTestId("trips-error")).toHaveTextContent("Couldn't load your trips. Pull down to try again.");
+    expect(queryByTestId("trips-empty")).toBeNull();
+  });
+
+  test("pull-to-refresh reloads the trips as well as the providers", async () => {
+    const refetchTrips = jest.fn(() => Promise.resolve());
+    const refetchProviders = jest.fn(() => Promise.resolve());
+    mockDiscover.mockImplementation(() => ({ data: mockProviders, isLoading: false, isError: false, refetch: refetchProviders }));
+    mockTripsQuery = { data: [], isLoading: false, isError: false, refetch: refetchTrips };
+    render(<TransportScreen />);
+    await mockScrollRefetch();
+    expect(refetchProviders).toHaveBeenCalled();
+    expect(refetchTrips).toHaveBeenCalled();
+  });
 });

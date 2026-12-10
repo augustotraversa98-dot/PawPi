@@ -243,7 +243,8 @@ function EventsContent() {
         )}
         {isLoading ? (
           <ActivityIndicator color={COLORS.coral} style={{ marginTop: SPACING.xxl }} />
-        ) : isError ? (
+        ) : isError && data === undefined ? (
+          // Only with nothing cached: a failed refresh (pull-down, RSVP refetch, reconnect) keeps the events on screen.
           <Card
             testID="events-error"
             radius={RADIUS.card}

@@ -8,7 +8,12 @@
 //
 // Resolution sources per type (see supabase/SCHEMA_NOTES.md + ARCHITECTURE.md):
 //   - wellness check (non-weight) → health_wellness_logs, matched EXACTLY on
-//     routine_id + wellness_check_item_index + values_json.scheduledDate.
+//     routine_id + values_json.scheduledDate + WHICH check. "Which check" is the log's check_type for every
+//     built-in type (a routine holds each built-in type at most once; the form refuses a duplicate), and the
+//     wellness_check_item_index only for custom checks (and old logs with no check_type). The index alone shifted
+//     when a check was removed: with [Coat, Teeth], removing Coat made Teeth index 0, so every Teeth log (index 1)
+//     stopped matching and each past Teeth check came back as a missed "Ayer" card, while Coat's old logs
+//     (index 0) marked Teeth done on days nobody checked its teeth.
 //   - wellness "weight" sub-type → health_weight_logs has NO routine/item/date
 //     linkage (known gap). Heuristic: a weight log dated ON OR AFTER the instance's
 //     scheduledDate satisfies it. A log dated BEFORE does NOT (so yesterday's weigh-in
@@ -78,16 +83,14 @@ export function buildResolutionIndex({
   const wellnessKeys = new Set();
   for (const log of wellnessLogs) {
     const scheduledDate = log?.values_json?.scheduledDate;
-    if (
-      log?.routine_id == null ||
-      log?.wellness_check_item_index == null ||
-      !scheduledDate
-    ) {
-      continue;
+    if (log?.routine_id == null || !scheduledDate) continue;
+    if (isBuiltInWellnessType(log.check_type)) {
+      wellnessKeys.add(wellnessTypeKey(log.routine_id, log.check_type, scheduledDate));
+    } else if (log?.wellness_check_item_index != null) {
+      // A custom check, or an old log with no check_type: by position.
+      const kind = log.check_type ? "custom" : "any";
+      wellnessKeys.add(`${log.routine_id}:${kind}:${log.wellness_check_item_index}:${scheduledDate}`);
     }
-    wellnessKeys.add(
-      `${log.routine_id}:${log.wellness_check_item_index}:${scheduledDate}`,
-    );
   }
 
   let maxWeightDate = null;
@@ -137,6 +140,15 @@ export function buildResolutionIndex({
 // Statuses that record the dose itself (given, done, skipped on purpose, given with an issue). A follow-up note is
 // written against a dose that already has its own log, so it never counts as another dose.
 const MEDICAL_DOSE_STATUSES = new Set(["given", "completed", "skipped", "issue_reported"]);
+
+// A built-in wellness check type identifies its check within a routine; "custom" (several allowed) does not.
+function isBuiltInWellnessType(checkType) {
+  return typeof checkType === "string" && checkType !== "" && checkType !== "custom";
+}
+
+function wellnessTypeKey(routineId, checkType, day) {
+  return `${routineId}:type:${checkType}:${day}`;
+}
 
 function medicalDayKey(routineId, itemId, day) {
   return `${routineId}:${itemId}:${day}`;
@@ -204,9 +216,12 @@ export function isInstanceResolved(reminder, index) {
       if (reminder.checkType === "weight") {
         return index.maxWeightDate != null && index.maxWeightDate >= scheduledDate;
       }
-      return index.wellnessKeys.has(
-        `${reminder.routineId}:${reminder.wellnessCheckItemIndex}:${scheduledDate}`,
-      );
+      const byPosition = (kind) =>
+        index.wellnessKeys.has(`${reminder.routineId}:${kind}:${reminder.wellnessCheckItemIndex}:${scheduledDate}`);
+      if (isBuiltInWellnessType(reminder.checkType)) {
+        return index.wellnessKeys.has(wellnessTypeKey(reminder.routineId, reminder.checkType, scheduledDate)) || byPosition("any");
+      }
+      return byPosition("custom") || byPosition("any");
     }
     case "photo_check": {
       const max = index.maxPhotoDateByArea.get(reminder.relatedBodyArea);
