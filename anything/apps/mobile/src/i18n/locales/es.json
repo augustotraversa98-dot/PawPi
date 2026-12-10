@@ -2310,7 +2310,9 @@
       "title": "Aceptando paseos ahora",
       "hint": "Mostrá a los dueños cercanos que estás disponible ahora",
       "until": "Estás disponible hasta las {{time}}",
-      "error": "No se pudo actualizar tu estado"
+      "error": "No se pudo actualizar tu estado",
+      "noLocationTitle": "Estás disponible, pero los dueños cercanos no te encuentran",
+      "noLocationBody": "Sin tu ubicación, los pedidos de \"paseo ahora\" de dueños cercanos no te llegan. Activá la ubicación para PawPi para recibirlos. Los dueños que te eligen directamente igual pueden enviarte pedidos."
     },
     "bookings": {
       "title": "Reservas",

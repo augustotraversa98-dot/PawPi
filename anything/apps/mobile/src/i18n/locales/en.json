@@ -2310,7 +2310,9 @@
       "title": "Accepting walks now",
       "hint": "Let nearby owners know you're available right now",
       "until": "You're available until {{time}}",
-      "error": "Couldn't update your status"
+      "error": "Couldn't update your status",
+      "noLocationTitle": "You're available, but nearby owners can't find you",
+      "noLocationBody": "Without your location, \"walk now\" requests from nearby owners can't reach you. Turn on location for PawPi to get them. Owners who choose you directly can still send you requests."
     },
     "bookings": {
       "title": "Bookings",
