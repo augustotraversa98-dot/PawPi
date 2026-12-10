@@ -15,7 +15,7 @@ const C = {
   cream: COLORS.cream,
   card: COLORS.card,
   coral: COLORS.coral,
-  peach: "#FFE5D9",
+  peach: COLORS.peach,
   warmBrown: COLORS.warmBrown,
   mutedBrown: COLORS.mutedBrown,
   sage: COLORS.sage,

@@ -4,7 +4,7 @@ import { COLORS } from "@/constants/theme";
 import { useTranslation } from "react-i18next";
 
 const C = {
-  peach: "#FFE5D9",
+  peach: COLORS.peach,
   mutedBrown: COLORS.mutedBrown,
   sand: COLORS.sand,
 };

@@ -21,7 +21,7 @@ import { useVetContact } from "@/components/Health/CarePlans/useVetContact";
 const C = {
   card: COLORS.card,
   coral: COLORS.coral,
-  peach: "#FFE5D9",
+  peach: COLORS.peach,
   terracotta: COLORS.terracotta,
   warmBrown: COLORS.warmBrown,
   mutedBrown: COLORS.mutedBrown,

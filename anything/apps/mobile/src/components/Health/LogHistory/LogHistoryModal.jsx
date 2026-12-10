@@ -27,7 +27,7 @@ import {
 const C = {
   cream: COLORS.cream,
   card: COLORS.card,
-  peach: "#FFE5D9",
+  peach: COLORS.peach,
   terracotta: COLORS.terracotta,
   warmBrown: COLORS.warmBrown,
   mutedBrown: COLORS.mutedBrown,

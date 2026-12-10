@@ -20,7 +20,7 @@ const C = {
   terracotta: COLORS.terracotta,
   warmBrown: COLORS.warmBrown,
   mutedBrown: COLORS.mutedBrown,
-  peach: "#FFE5D9",
+  peach: COLORS.peach,
   sand: COLORS.sand,
 };
 

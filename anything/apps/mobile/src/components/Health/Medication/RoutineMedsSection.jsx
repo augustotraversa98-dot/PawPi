@@ -17,7 +17,7 @@ import { usePageSheetTopInset, useSafeInsetsOrZero } from "@/hooks/useSheetInset
 const C = {
   card: COLORS.card,
   sand: COLORS.sand,
-  peach: "#FFE5D9",
+  peach: COLORS.peach,
   mutedBrown: COLORS.mutedBrown,
   warmBrown: COLORS.warmBrown,
   coral: COLORS.coral,
