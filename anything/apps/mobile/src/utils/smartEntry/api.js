@@ -104,3 +104,32 @@ export async function transcribeRecording({ uri, language, keyterms = [] }) {
     return { ok: false, reason: "failed" };
   }
 }
+
+/**
+ * Registrar > Historial by voice: ask which note change the owner means on an entry they already logged. NEVER throws and
+ * saves nothing: the owner accepts each change, which is then saved through PATCH /api/health/log-history.
+ * @returns {Promise<{ ok: true, edits: object[], question: string } | { ok: false, reason: "offline"|"busy"|"disabled"|"denied"|"failed" }>}
+ */
+export async function requestHistoryEdit({ petId, text, locale, today }) {
+  let res;
+  try {
+    res = await fetch("/api/smart-entry/history-edit", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ petId, text, locale, timezone: deviceTimeZone(), today }),
+    });
+  } catch {
+    return { ok: false, reason: "offline" };
+  }
+  if (res.status === 429) return { ok: false, reason: "busy" };
+  if (res.status === 404 || res.status === 503) return { ok: false, reason: "disabled" };
+  if (res.status === 403) return { ok: false, reason: "denied" };
+  if (!res.ok) return { ok: false, reason: "failed" };
+  try {
+    const data = await res.json();
+    if (data?.degraded || !Array.isArray(data?.edits)) return { ok: false, reason: "failed" };
+    return { ok: true, edits: data.edits, question: typeof data.question === "string" ? data.question : "" };
+  } catch {
+    return { ok: false, reason: "failed" };
+  }
+}

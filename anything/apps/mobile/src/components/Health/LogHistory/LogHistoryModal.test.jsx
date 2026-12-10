@@ -128,4 +128,39 @@ describe.each(["en", "es"])("LogHistoryModal (%s)", (lang) => {
     expect(queryByTestId("care-note-input")).toBeNull();
     expect(queryByTestId("care-note-delete-entry")).toBeNull();
   });
+
+  test("type to search: title, kind, note and day, ignoring accents and case", async () => {
+    mockFetch();
+    const { getByTestId, queryByTestId, getByText } = render(<LogHistoryModal visible petId={5} onClose={jest.fn()} />);
+    await waitFor(() => getByTestId("log-history-entry-food:1"));
+    // A word from the note, typed without the accent.
+    fireEvent.changeText(getByTestId("log-history-search"), "DEJO la");
+    getByTestId("log-history-entry-food:1");
+    expect(queryByTestId("log-history-entry-walk:2")).toBeNull();
+    // The meal's title.
+    fireEvent.changeText(getByTestId("log-history-search"), "cena");
+    getByTestId("log-history-entry-food:1");
+    expect(queryByTestId("log-history-entry-poo:3")).toBeNull();
+    // The kind, in the app's language.
+    fireEvent.changeText(getByTestId("log-history-search"), L[lang].logHistory.types.walk);
+    getByTestId("log-history-entry-walk:2");
+    expect(queryByTestId("log-history-entry-food:1")).toBeNull();
+    // Nothing matches: says so, with the words typed.
+    fireEvent.changeText(getByTestId("log-history-search"), "zzz");
+    getByText(L[lang].logHistory.emptySearch.replace("{{query}}", "zzz").replace("{{days}}", "30"));
+    // Clearing brings everything back.
+    fireEvent.press(getByTestId("log-history-search-clear"));
+    getByTestId("log-history-entry-poo:3");
+    getByTestId("log-history-entry-food:1");
+  });
+
+  test("search and the kind filter work together", async () => {
+    mockFetch();
+    const { getByTestId, queryByTestId } = render(<LogHistoryModal visible petId={5} onClose={jest.fn()} />);
+    await waitFor(() => getByTestId("log-history-entry-food:1"));
+    fireEvent.press(getByTestId("log-history-filter-bathroom"));
+    fireEvent.changeText(getByTestId("log-history-search"), "cena");
+    expect(queryByTestId("log-history-entry-food:1")).toBeNull();
+    getByTestId("log-history-empty");
+  });
 });

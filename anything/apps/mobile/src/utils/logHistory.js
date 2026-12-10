@@ -90,3 +90,35 @@ export function historyAsCareEntry(entry) {
   if (!entry) return null;
   return { key: `${entry.type}:${entry.id}`, kind: entry.type, id: entry.id, at: entry.at, note: historyNote(entry) };
 }
+
+// Search ("type search", Tats Dec 2026): case and accents never matter, so "cafe" finds "Café" and "vomito" finds "Vómito".
+export const foldForSearch = (value) =>
+  String(value ?? "")
+    .normalize("NFD")
+    .replace(/[̀-ͯ]/g, "")
+    .toLowerCase()
+    .replace(/\s+/g, " ")
+    .trim();
+
+/**
+ * Pure: does the entry match what the owner typed? Every word must appear somewhere in what the owner SEES for the entry:
+ * its title ("Cena"), its kind ("Comida"), the detail line, the note, and the day label passed in ("martes 9 de diciembre").
+ */
+export function historyMatches(entry, query, t, dayText = "") {
+  const words = foldForSearch(query).split(" ").filter(Boolean);
+  if (words.length === 0) return true;
+  if (!entry) return false;
+  const hay = foldForSearch(
+    [
+      historyTitle(entry, t),
+      t(`health.logHistory.types.${entry.type}`, { defaultValue: entry.type }),
+      historyDetail(entry),
+      historyNote(entry),
+      entry.data?.food_name,
+      dayText,
+    ]
+      .filter(Boolean)
+      .join(" "),
+  );
+  return words.every((w) => hay.includes(w));
+}

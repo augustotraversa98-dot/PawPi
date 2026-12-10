@@ -3,15 +3,19 @@
 // (Agregar / Editar / Eliminar) and "Eliminar registro" for an entry logged by mistake. Everything written here reaches
 // "Crear resumen veterinario" (the owner's notes section).
 //
+// Then (Tats, Dec 2026): a search box (type a meal, a kind, a day or a word from a note) and, while voice logging is live,
+// "Cambiar algo con la voz" (HistoryVoiceEdit): say the change, see it on its entry, accept or reject it.
+//
 // Plain fetch on open (no query cache): the sheet stays mounted with Registrar, and only reads while it is visible.
 
 import React, { useCallback, useEffect, useMemo, useState } from "react";
-import { View, Text, TouchableOpacity, ActivityIndicator, Alert } from "react-native";
-import { X } from "lucide-react-native";
+import { View, Text, TextInput, TouchableOpacity, ActivityIndicator, Alert } from "react-native";
+import { Search, X } from "lucide-react-native";
 import { useTranslation } from "react-i18next";
 import { useQueryClient } from "@tanstack/react-query";
 import KeyboardSafeSheet from "@/components/KeyboardSafeSheet";
 import CareNoteSheet from "@/components/Health/CareNoteSheet";
+import HistoryVoiceEdit from "@/components/Health/LogHistory/HistoryVoiceEdit";
 import { COLORS } from "@/constants/theme";
 import { formatLocalDate, formatLocalTime } from "@/utils/localeDateTime";
 import {
@@ -20,6 +24,7 @@ import {
   historyAsCareEntry,
   historyDetail,
   historyIcon,
+  historyMatches,
   historyNote,
   historyTitle,
 } from "@/utils/logHistory";
@@ -53,6 +58,7 @@ export default function LogHistoryModal({ visible, petId, petName, onClose }) {
   const [state, setState] = useState("idle"); // idle | loading | ready | error
   const [filter, setFilter] = useState("all");
   const [openKey, setOpenKey] = useState(null);
+  const [query, setQuery] = useState("");
 
   const load = useCallback(async () => {
     if (!petId) return;
@@ -75,10 +81,24 @@ export default function LogHistoryModal({ visible, petId, petName, onClose }) {
     else {
       setOpenKey(null);
       setFilter("all");
+      setQuery("");
     }
   }, [visible, load]);
 
-  const groups = useMemo(() => groupHistory(entries, filter), [entries, filter]);
+  const dayLabel = (day) => {
+    const [y, m, d] = day.split("-").map(Number);
+    return formatLocalDate(new Date(y, m - 1, d, 12), { weekday: "long", day: "numeric", month: "long" });
+  };
+
+  // Type to search (Tats, Dec 2026): the words the owner sees on each entry, plus its day ("martes", "9 de diciembre").
+  const searching = query.trim().length > 0;
+  const groups = useMemo(() => {
+    const found = searching
+      ? entries.filter((e) => historyMatches(e, query, t, formatLocalDate(e.at, { weekday: "long", day: "numeric", month: "long" })))
+      : entries;
+    return groupHistory(found, filter);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [entries, filter, query, searching]);
   const open = entries.find((e) => `${e.type}:${e.id}` === openKey) ?? null;
 
   const change = async (entry, method, body) => {
@@ -109,17 +129,20 @@ export default function LogHistoryModal({ visible, petId, petName, onClose }) {
     setEntries((list) => list.map((e) => (e === entry ? { ...e, notes } : e)));
   };
   const deleteNote = (careEntry) => saveNote(careEntry, null);
+  // A change the owner said and then accepted (HistoryVoiceEdit): the same PATCH as the note sheet.
+  const applyVoiceEdit = async (edit) => {
+    const entry = entries.find((e) => e.type === edit.type && String(e.id) === String(edit.id));
+    if (!entry) throw new Error("entry not loaded");
+    const notes = edit.note ?? null;
+    await change(entry, "PATCH", { notes });
+    setEntries((list) => list.map((e) => (e === entry ? { ...e, notes } : e)));
+  };
   const deleteEntry = async (careEntry) => {
     const entry = entries.find((e) => `${e.type}:${e.id}` === careEntry.key);
     if (!entry) return;
     await change(entry, "DELETE");
     setEntries((list) => list.filter((e) => e !== entry));
     setOpenKey(null);
-  };
-
-  const dayLabel = (day) => {
-    const [y, m, d] = day.split("-").map(Number);
-    return formatLocalDate(new Date(y, m - 1, d, 12), { weekday: "long", day: "numeric", month: "long" });
   };
 
   return (
@@ -166,6 +189,50 @@ export default function LogHistoryModal({ visible, petId, petName, onClose }) {
         </View>
       )}
     >
+      <View
+        style={{
+          flexDirection: "row",
+          alignItems: "center",
+          gap: 8,
+          backgroundColor: C.card,
+          borderRadius: 12,
+          borderWidth: 1,
+          borderColor: C.peach,
+          paddingHorizontal: 12,
+          marginBottom: 12,
+        }}
+      >
+        <Search size={18} color={C.mutedBrown} />
+        <TextInput
+          testID="log-history-search"
+          value={query}
+          onChangeText={setQuery}
+          placeholder={t("health.logHistory.searchPlaceholder")}
+          placeholderTextColor={C.mutedBrown}
+          accessibilityLabel={t("health.logHistory.searchLabel")}
+          autoCorrect={false}
+          autoCapitalize="none"
+          returnKeyType="search"
+          clearButtonMode="never"
+          style={{ flex: 1, minHeight: 44, fontSize: 15, color: C.warmBrown }}
+        />
+        {searching ? (
+          <TouchableOpacity
+            testID="log-history-search-clear"
+            accessibilityRole="button"
+            accessibilityLabel={t("health.logHistory.searchClear")}
+            hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
+            onPress={() => setQuery("")}
+          >
+            <X size={18} color={C.mutedBrown} />
+          </TouchableOpacity>
+        ) : null}
+      </View>
+
+      {canEdit && queryClient ? (
+        <HistoryVoiceEdit petId={petId} petName={petName} entries={entries} onApply={applyVoiceEdit} />
+      ) : null}
+
       <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8, marginBottom: 16 }}>
         {HISTORY_FILTERS.map((f) => {
           const selected = filter === f.key;
@@ -204,7 +271,9 @@ export default function LogHistoryModal({ visible, petId, petName, onClose }) {
       ) : null}
       {state === "ready" && groups.length === 0 ? (
         <Text testID="log-history-empty" style={{ fontSize: 14, color: C.mutedBrown, textAlign: "center" }}>
-          {t(filter === "all" ? "health.logHistory.empty" : "health.logHistory.emptyFilter", { days: HISTORY_DAYS })}
+          {searching
+            ? t("health.logHistory.emptySearch", { query: query.trim(), days: HISTORY_DAYS })
+            : t(filter === "all" ? "health.logHistory.empty" : "health.logHistory.emptyFilter", { days: HISTORY_DAYS })}
         </Text>
       ) : null}
 
