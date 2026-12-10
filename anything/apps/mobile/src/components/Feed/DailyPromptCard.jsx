@@ -23,6 +23,12 @@ function addLabelKey(allowance) {
   return "feed.promptAddMore";
 }
 
+/** What the "add" button names, so the composer can skip "Photo or video?": "photo" | "video" | undefined. */
+export function addKind(allowance) {
+  const key = addLabelKey(allowance);
+  return key === "feed.promptAddVideo" ? "video" : key === "feed.promptAddPhoto" ? "photo" : undefined;
+}
+
 export function DailyPromptCard({
   petName,
   petSpecies,
@@ -135,7 +141,8 @@ export function DailyPromptCard({
           </Text>
           {canAddToToday(dailyAllowance) && onPostPress ? (
             <PressableScale
-              onPress={onPostPress}
+              // "Add a video" / "Add a photo" already made the choice: open that camera, don't ask again.
+              onPress={() => onPostPress(addKind(dailyAllowance))}
               accessibilityRole="button"
               testID="daily-prompt-add-more"
               style={{

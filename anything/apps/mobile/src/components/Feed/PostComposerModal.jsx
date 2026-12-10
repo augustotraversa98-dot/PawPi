@@ -98,6 +98,9 @@ function UsedTodayOption({ icon: Icon, label, note, testID }) {
   );
 }
 
+// How long the page sheet takes to slide in before a camera can be presented over it.
+export const SHEET_SETTLE_MS = 450;
+
 // Matches the caption limit of PATCH /api/posts/[id].
 export const MAX_CAPTION_LENGTH = 2000;
 
@@ -118,6 +121,9 @@ export const PostComposerModal = memo(function PostComposerModal({
   // showLuckyBanner: the celebratory "you're one of today's lucky users" treatment + the
   //   "Today only" chip. Pet moments show it; business moments don't (video is always available).
   showLuckyBanner = true,
+  // startWith: "photo" | "video" when the caller's button already named the choice (e.g. "Add a video to today's
+  //   post"): the composer opens that camera right away instead of asking "Photo or video?" again.
+  startWith = null,
   // copy: optional string overrides so the SAME composer serves the business "Post a moment" flow
   //   with its own (localized) copy. Any omitted key falls back to the pet daily-moment string.
   copy,
@@ -146,6 +152,10 @@ export const PostComposerModal = memo(function PostComposerModal({
   const [allowance, setAllowance] = useState(null);
   // The in-app recorder (tap or hold, clips adding up to 30 s). Native only; web keeps the system picker.
   const [recorderOpen, setRecorderOpen] = useState(false);
+  // What to open straight away when this open already knows the choice (see startWith), and whether this open
+  // went straight to a camera: backing out of that camera then closes the composer instead of showing a question.
+  const autoStartRef = useRef(null);
+  const [directStart, setDirectStart] = useState(false);
   const captionRef = useRef(null);
   const scrollRef = useRef(null);
   const keyboardUpRef = useRef(false);
@@ -203,7 +213,11 @@ export const PostComposerModal = memo(function PostComposerModal({
     setCaption("");
     setRecorderOpen(false);
 
+    setDirectStart(false);
+    autoStartRef.current = null;
+
     if (allowVideo !== undefined) {
+      autoStartRef.current = startWith === "photo" || (startWith === "video" && allowVideo === true) ? startWith : null;
       setVideoEligible(allowVideo === true);
       setLucky(false);
       setLegacyVideo(false);
@@ -218,6 +232,15 @@ export const PostComposerModal = memo(function PostComposerModal({
       setAllowance(r.allowance);
     };
     const cached = petId ? queryClient.getQueryData(["daily-allowance", petId]) : null;
+    // No question when there is only one thing left to add today: open that camera.
+    const onlyChoice = cached?.allowance && cached.allowance.remaining > 0
+      ? cached.allowance.can_post_photo && !(cached.videoAllowed && cached.allowance.can_post_video)
+        ? "photo"
+        : cached.videoAllowed && cached.allowance.can_post_video && !cached.allowance.can_post_photo
+          ? "video"
+          : null
+      : null;
+    autoStartRef.current = startWith ?? onlyChoice;
     if (cached) {
       applyAnswer(cached);
     } else {
@@ -241,6 +264,7 @@ export const PostComposerModal = memo(function PostComposerModal({
     return () => {
       cancelled = true;
     };
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- startWith is read once per open
   }, [visible, allowVideo, petId]);
 
   // What to offer. Unknown allowance → offer what the server allows in general (it re-checks on POST).
@@ -294,13 +318,19 @@ export const PostComposerModal = memo(function PostComposerModal({
       aspect: [4, 5], // 4:5 portrait — matches the feed frame (PostCard)
       quality: 0.85,
     });
-    if (!result) return;
+    if (!result) return "cancelled";
     if (!result.canceled) {
       setMediaUri(result.assets[0].uri);
       setMediaType("image");
       setStep("compose");
+      return "taken";
     }
+    return "cancelled";
   }, [launchCamera, i18nT]);
+  const takePhotoRef = useRef(null);
+  takePhotoRef.current = takePhoto;
+  const onCloseRef = useRef(onClose);
+  onCloseRef.current = onClose;
 
   // The recorder hands back one finished video (all clips together) → straight to preview + caption.
   const handleRecorded = useCallback(({ uri }) => {
@@ -339,6 +369,24 @@ export const PostComposerModal = memo(function PostComposerModal({
       setStep("compose");
     }
   }, [launchCamera, i18nT]);
+
+  const takeVideoRef = useRef(takeVideo);
+  takeVideoRef.current = takeVideo;
+
+  // Remove friction (Tats): a choice made before the composer opened is not asked again. Opens that camera once
+  // per open; a cancel there closes the composer, since the user never saw the question.
+  useEffect(() => {
+    if (!visible || !autoStartRef.current) return;
+    const kind = autoStartRef.current;
+    autoStartRef.current = null;
+    setDirectStart(true);
+    // Let the sheet finish sliding in first: iOS will not present the camera over a sheet that is still animating.
+    const timer = setTimeout(async () => {
+      if (kind === "video") takeVideoRef.current?.();
+      else if ((await takePhotoRef.current?.()) === "cancelled") onCloseRef.current?.();
+    }, SHEET_SETTLE_MS);
+    return () => clearTimeout(timer);
+  }, [visible]);
 
   // Double-tap guard: a second tap before the sheet finishes closing must not post twice.
   const submittedRef = useRef(false);
@@ -652,7 +700,11 @@ export const PostComposerModal = memo(function PostComposerModal({
         {Platform.OS !== "web" ? (
           <SegmentedVideoRecorder
             visible={recorderOpen}
-            onClose={() => setRecorderOpen(false)}
+            onClose={() => {
+              setRecorderOpen(false);
+              // Opened straight into the recorder: backing out goes back to the feed, not to a question.
+              if (directStart && step === "picker") onClose();
+            }}
             onDone={handleRecorded}
           />
         ) : null}

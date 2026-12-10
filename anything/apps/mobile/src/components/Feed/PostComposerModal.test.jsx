@@ -379,3 +379,65 @@ test("daily carousel: a full day offers nothing and says so", async () => {
   expect(queryByTestId("composer-photo-used")).toBeNull();
   expect(queryByTestId("composer-video-used")).toBeNull();
 });
+
+// Remove friction (Tats, 2026-12-10): a choice already made is never asked again.
+describe("no second question when the choice is already made", () => {
+  const never = () => new Promise(() => {});
+  afterEach(() => {
+    require("@/utils/queryClient").queryClient.clear();
+  });
+
+  it("startWith='photo' opens the camera straight away", async () => {
+    global.fetch = jest.fn(never);
+    mockRequestCameraPerm.mockResolvedValue({ granted: true });
+    mockLaunchCamera.mockResolvedValue({ canceled: false, assets: [{ uri: "file:///p.jpg" }] });
+    const { getByTestId } = render(
+      <PostComposerModal visible startWith="photo" petId={9} petName="Rex" onClose={jest.fn()} onPost={jest.fn()} />,
+    );
+    await waitFor(() => expect(mockLaunchCamera).toHaveBeenCalledTimes(1), { timeout: 2000 });
+    await waitFor(() => expect(getByTestId("composer-caption")).toBeTruthy());
+  });
+
+  it("cancelling that camera closes the composer (the question was never shown)", async () => {
+    global.fetch = jest.fn(never);
+    mockRequestCameraPerm.mockResolvedValue({ granted: true });
+    mockLaunchCamera.mockResolvedValue({ canceled: true });
+    const onClose = jest.fn();
+    render(<PostComposerModal visible startWith="photo" petId={9} petName="Rex" onClose={onClose} onPost={jest.fn()} />);
+    await waitFor(() => expect(onClose).toHaveBeenCalled(), { timeout: 2000 });
+  });
+
+  it("startWith='video' opens the recorder straight away", async () => {
+    global.fetch = jest.fn(never);
+    const { getByTestId } = render(
+      <PostComposerModal visible startWith="video" petId={9} petName="Rex" onClose={jest.fn()} onPost={jest.fn()} />,
+    );
+    await waitFor(() => expect(getByTestId("stub-recorder-done")).toBeTruthy(), { timeout: 2000 });
+    expect(mockLaunchCamera).not.toHaveBeenCalled();
+  });
+
+  it("only a video left today → the recorder opens without asking", async () => {
+    require("@/utils/queryClient").queryClient.setQueryData(["daily-allowance", 55], {
+      lucky: false,
+      videoAllowed: true,
+      legacy: false,
+      allowance: { lucky: false, limit: 2, used: 1, photos: 1, videos: 0, remaining: 1, can_post_photo: false, can_post_video: true, next_slot: 2 },
+    });
+    global.fetch = jest.fn(never);
+    const { getByTestId } = render(
+      <PostComposerModal visible petId={55} petName="Rex" onClose={jest.fn()} onPost={jest.fn()} />,
+    );
+    await waitFor(() => expect(getByTestId("stub-recorder-done")).toBeTruthy(), { timeout: 2000 });
+  });
+
+  it("both still open → it asks, and opens nothing by itself", async () => {
+    global.fetch = jest.fn(never);
+    const { getByTestId } = render(
+      <PostComposerModal visible petId={9} petName="Rex" onClose={jest.fn()} onPost={jest.fn()} />,
+    );
+    await new Promise((r) => setTimeout(r, 700));
+    expect(getByTestId("composer-take-photo")).toBeTruthy();
+    expect(getByTestId("composer-take-video")).toBeTruthy();
+    expect(mockLaunchCamera).not.toHaveBeenCalled();
+  });
+});
