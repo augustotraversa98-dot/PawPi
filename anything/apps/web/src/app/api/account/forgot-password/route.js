@@ -1,5 +1,6 @@
 import sql from "@/app/api/utils/sql";
 import { withRequestContext, withSavepoint } from "@/app/api/utils/requestContext";
+import { withRateLimit } from "@/app/api/utils/rateLimit";
 import { sendEmail } from "@/app/api/utils/email";
 import { resetEmailBody, resetLang } from "@/app/api/utils/passwordResetEmail";
 import {
@@ -102,5 +103,6 @@ async function POST(request) {
   }
 }
 
-const wrappedPOST = withRequestContext(POST);
+// Per sender (signed out) — the same answer whatever the email/token, so the 429 says nothing about any account.
+const wrappedPOST = withRequestContext(withRateLimit("password_reset_request", POST));
 export { wrappedPOST as POST };
