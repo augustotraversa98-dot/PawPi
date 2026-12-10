@@ -9,7 +9,9 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } 
 import { inject } from "vitest";
 import postgres from "postgres";
 import type { Sql } from "postgres";
-import { makeTestSql, resetDb, seedOwnerWithPet } from "./db";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { MIGRATIONS_DIR, makeTestSql, resetDb, seedOwnerWithPet } from "./db";
 
 const authState = vi.hoisted(() => ({ session: null as any }));
 vi.mock("@/auth", () => ({ auth: async () => authState.session }));
@@ -44,6 +46,9 @@ beforeAll(async () => {
   process.env.DATABASE_URL = url.toString();
   process.env.DATABASE_SSL = "disable";
   ({ api } = (await import("../../__create/route-builder")) as any);
+  // Other files re-apply older migrations (0156 redefines app_activity_cohort) on the shared cluster; assert this
+  // file's final state first.
+  await raw.unsafe(readFileSync(join(MIGRATIONS_DIR, "0186_activity_cohort_no_temp_table.sql"), "utf8"));
 });
 afterAll(async () => { await raw.end(); });
 afterEach(async () => { await resetDb(raw); authState.session = null; });
