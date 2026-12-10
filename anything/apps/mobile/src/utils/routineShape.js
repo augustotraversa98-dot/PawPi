@@ -93,6 +93,9 @@ export function normalizeRoutineShape(routine) {
     if (out[key] !== routine[key]) continue; // already converted above
     if (routine[key] != null && !isCleanItemList(routine[key])) set(key, asItemList(routine[key]));
   }
+  if (Array.isArray(out.wellnessCheckItems) && out.wellnessCheckItems.some(needsWellnessAliases)) {
+    set("wellnessCheckItems", out.wellnessCheckItems.map(withWellnessAliases));
+  }
   if (routine.photoCheckSchedule != null && !isCleanItemList(routine.photoCheckSchedule)) {
     const list = asItemList(routine.photoCheckSchedule);
     set("photoCheckSchedule", list.length > 0 ? list : null);
@@ -103,6 +106,26 @@ export function normalizeRoutineShape(routine) {
   if (routine.days != null && !isCleanList(routine.days, (d) => Number.isInteger(d) && d >= 0 && d <= 6)) {
     set("days", asDayList(routine.days));
   }
+  return out;
+}
+
+// The Wellness Check form SAVES a check's own name as `name` and its weight unit as `unit`, but every reader (card,
+// schedule summary, reminder title, and the form when it reopens) reads `customName` / `weightUnit`. A custom check
+// ("Uñas") showed as "Custom check" everywhere, reopened with an empty name that Save then refused, and a kg weight
+// check reopened as lbs. Both stored spellings are read; nothing is written back (the form's next save keeps `name`).
+function needsWellnessAliases(item) {
+  return (
+    isPlainObject(item) &&
+    ((!item.customName && typeof item.name === "string" && item.name.trim() !== "") ||
+      (!item.weightUnit && typeof item.unit === "string" && item.unit.trim() !== ""))
+  );
+}
+
+function withWellnessAliases(item) {
+  if (!needsWellnessAliases(item)) return item;
+  const out = { ...item };
+  if (!item.customName && typeof item.name === "string" && item.name.trim() !== "") out.customName = item.name;
+  if (!item.weightUnit && typeof item.unit === "string" && item.unit.trim() !== "") out.weightUnit = item.unit;
   return out;
 }
 
