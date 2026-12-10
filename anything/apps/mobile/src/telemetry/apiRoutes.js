@@ -98,6 +98,7 @@ export const API_ROUTE_TEMPLATES = [
   '/api/lost-reports/:id/resolve',
   '/api/lost-reports/:id/sightings',
   '/api/me/account-privacy',
+  '/api/me/behaviour',
   '/api/me/bookings',
   '/api/me/bookings/:id',
   '/api/me/insights-consent',

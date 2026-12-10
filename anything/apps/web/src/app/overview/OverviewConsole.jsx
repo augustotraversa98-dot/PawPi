@@ -60,6 +60,39 @@ export const STRINGS = {
     sharingChanged: (n) => `${n} changed their choice in the last 30 days`,
     sharingUnavailable: "Sharing counts are not set up on this server yet (migration 0190).",
     providers: { assemblyai: "AssemblyAI", deepgram: "Deepgram", elevenlabs: "ElevenLabs" },
+    behaviourTitle: "Behaviour & patterns",
+    behaviourNote: (d) =>
+      `Last ${d} days. Anonymous daily counts only: no account, pet, words or place is kept. Owners who turned anonymous insights off are not counted (they keep every feature, voice included).`,
+    behaviourUnavailable: "Behaviour counts are not set up on this server yet (migration 0193).",
+    behaviourEmpty: "Nothing counted yet. Counts appear as people use Quick add, search, reminders and booking.",
+    qaProposed: "Quick add: items understood",
+    qaKept: (pct, n) => `${n} kept (${pct}%)`,
+    qaVoice: (pct) => `${pct}% said by voice`,
+    qaMissed: (nothing, failed) => `Nothing understood: ${nothing} · failed: ${failed}`,
+    searches: "Service searches",
+    searchesDetail: (zero, voice) => `${zero}% found nothing · ${voice}% by voice`,
+    bookingsTile: "Bookings",
+    bookingsDetail: (n) => `${n} tried a slot that was gone`,
+    topLogged: "What people log (kept)",
+    topLoggedCols: { kind: "Kind", count: "Kept", voice: "By voice" },
+    tried: (n) => `${n} times people asked Quick add for something PawPi can't save yet.`,
+    searchByCat: "What people look for",
+    searchCols: { kind: "Service", count: "Searches", zero: "Found nothing" },
+    remindersTitle: "Reminders created",
+    bookingsByCat: "Bookings by service",
+    bookingCols: { kind: "Service", count: "Booked", refused: "Slot gone" },
+    historyEdit: (c, e, f) => `Voice edits of the history: ${c} changed · ${e} found nothing · ${f} failed`,
+    whenTitle: "When (person's local time)",
+    parts: { night: "Night (0-6)", morning: "Morning (6-12)", afternoon: "Afternoon (12-18)", evening: "Evening (18-24)", unknown: "Unknown" },
+    platformsTitle: "Platforms",
+    kinds: {
+      food: "Food", walk: "Walks", poo: "Poo", pee: "Pee", vomit: "Vomit", wellness: "Wellness", weight: "Weight",
+      medication: "Medication", vaccination: "Vaccines", preventive_treatment: "Preventive treatment",
+      vet_appointment: "Vet appointments", reminder: "Reminders", routine: "Routines", allergy: "Allergies",
+      condition: "Conditions", vet_note: "Vet notes", feeding: "Feeding", flea_tick: "Flea & tick", deworming: "Deworming",
+      heartworm: "Heartworm", medical_care: "Medical care", vet: "Vet", grooming: "Grooming", walker: "Walker",
+      sitter: "Sitter", daycare: "Daycare", telehealth: "Video vet", training: "Training", all: "All services", other: "Other",
+    },
     langToggle: "ES",
   },
   es: {
@@ -117,6 +150,40 @@ export const STRINGS = {
     sharingChanged: (n) => `${n} cambiaron su elección en los últimos 30 días`,
     sharingUnavailable: "Los números de esta opción todavía no están configurados en este servidor (migración 0190).",
     providers: { assemblyai: "AssemblyAI", deepgram: "Deepgram", elevenlabs: "ElevenLabs" },
+    behaviourTitle: "Comportamiento y patrones",
+    behaviourNote: (d) =>
+      `Últimos ${d} días. Solo contadores diarios anónimos: no se guarda ninguna cuenta, mascota, texto ni lugar. No se cuenta a quienes desactivaron las estadísticas anónimas (siguen usando todo, voz incluida).`,
+    behaviourUnavailable: "Los contadores de comportamiento todavía no están configurados en este servidor (migración 0193).",
+    behaviourEmpty: "Todavía no hay nada contado. Aparece a medida que la gente usa Registro rápido, la búsqueda, los recordatorios y las reservas.",
+    qaProposed: "Registro rápido: cosas entendidas",
+    qaKept: (pct, n) => `${n} guardadas (${pct}%)`,
+    qaVoice: (pct) => `${pct}% dichas por voz`,
+    qaMissed: (nothing, failed) => `No entendió nada: ${nothing} · fallaron: ${failed}`,
+    searches: "Búsquedas de servicios",
+    searchesDetail: (zero, voice) => `${zero}% sin resultados · ${voice}% por voz`,
+    bookingsTile: "Reservas",
+    bookingsDetail: (n) => `${n} eligieron un turno que ya no estaba`,
+    topLogged: "Qué registra la gente (guardado)",
+    topLoggedCols: { kind: "Tipo", count: "Guardadas", voice: "Por voz" },
+    tried: (n) => `${n} veces pidieron al Registro rápido algo que PawPi todavía no puede guardar.`,
+    searchByCat: "Qué busca la gente",
+    searchCols: { kind: "Servicio", count: "Búsquedas", zero: "Sin resultados" },
+    remindersTitle: "Recordatorios creados",
+    bookingsByCat: "Reservas por servicio",
+    bookingCols: { kind: "Servicio", count: "Reservadas", refused: "Turno ocupado" },
+    historyEdit: (c, e, f) => `Cambios por voz en el historial: ${c} cambiados · ${e} sin coincidencias · ${f} fallidos`,
+    whenTitle: "Cuándo (hora local de la persona)",
+    parts: { night: "Noche (0-6)", morning: "Mañana (6-12)", afternoon: "Tarde (12-18)", evening: "Noche temprana (18-24)", unknown: "Sin dato" },
+    platformsTitle: "Plataformas",
+    kinds: {
+      food: "Comida", walk: "Paseos", poo: "Caca", pee: "Pis", vomit: "Vómito", wellness: "Bienestar", weight: "Peso",
+      medication: "Medicación", vaccination: "Vacunas", preventive_treatment: "Tratamiento preventivo",
+      vet_appointment: "Turnos con el vete", reminder: "Recordatorios", routine: "Rutinas", allergy: "Alergias",
+      condition: "Condiciones", vet_note: "Notas del vete", feeding: "Alimentación", flea_tick: "Pulgas y garrapatas",
+      deworming: "Desparasitación", heartworm: "Filaria", medical_care: "Cuidado médico", vet: "Veterinaria",
+      grooming: "Peluquería", walker: "Paseador", sitter: "Cuidador", daycare: "Guardería", telehealth: "Vete por video",
+      training: "Adiestramiento", all: "Todos los servicios", other: "Otro",
+    },
     langToggle: "EN",
   },
 };
@@ -274,6 +341,142 @@ export function VoicePanel({ data, t }) {
   );
 }
 
+function CountTable({ title, cols, rows, t }) {
+  if (!rows.length) return null;
+  return (
+    <div className="mt-4 overflow-x-auto">
+      <p className="mb-2 text-sm font-bold text-[#3B241B]">{title}</p>
+      <table className="w-full text-left text-sm">
+        <thead>
+          <tr className="text-xs uppercase tracking-wide text-[#7A6254]">
+            {cols.map((c, i) => (
+              <th key={c.key} className={`py-2 ${i < cols.length - 1 ? "pr-4" : ""} ${i > 0 ? "text-right" : ""}`}>
+                {c.label}
+              </th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map((r) => (
+            <tr key={r.category} className="border-t border-[#F5EDE4] text-[#3B241B]">
+              {cols.map((c, i) => (
+                <td key={c.key} className={`py-2 ${i < cols.length - 1 ? "pr-4" : ""} ${i > 0 ? "text-right" : "font-bold"}`}>
+                  {i === 0 ? kindName(r.category, t) : c.format ? c.format(r[c.key]) : r[c.key]}
+                </td>
+              ))}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
+export const kindName = (key, t) => t.kinds[key] ?? String(key).replace(/_/g, " ");
+
+// Behaviour & patterns (0193: anonymous daily counters of Quick add, search, reminders, booking). Loads on its own.
+export function BehaviourPanel({ data, t }) {
+  if (data.unavailable) {
+    return (
+      <section className="mt-6 rounded-2xl bg-white p-5 shadow" aria-label={t.behaviourTitle}>
+        <h2 className="text-lg font-bold text-[#3B241B]">{t.behaviourTitle}</h2>
+        <p className="mt-1 text-[#7A6254]">{t.behaviourUnavailable}</p>
+      </section>
+    );
+  }
+  const q = data.quickAdd;
+  const total = data.partOfDay.reduce((a, p) => a + p.count, 0);
+  const pct = (n) => `${n}%`;
+  return (
+    <section className="mt-6 rounded-2xl bg-white p-5 shadow" aria-label={t.behaviourTitle}>
+      <h2 className="text-lg font-bold text-[#3B241B]">{t.behaviourTitle}</h2>
+      <p className="mb-4 text-sm text-[#7A6254]">{t.behaviourNote(data.days)}</p>
+      {total === 0 ? (
+        <p className="text-[#7A6254]">{t.behaviourEmpty}</p>
+      ) : (
+        <>
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            <Tile label={t.qaProposed} value={q.proposed} detail={`${t.qaKept(q.keptPercent, q.saved)} · ${t.qaVoice(q.voicePercent)}`} />
+            <Tile label={t.searches} value={data.search.total} detail={t.searchesDetail(data.search.zeroPercent, data.search.voicePercent)} />
+            <Tile label={t.bookingsTile} value={data.bookings.booked} detail={t.bookingsDetail(data.bookings.refused)} />
+          </div>
+          <p className="mt-2 text-sm text-[#7A6254]">{t.qaMissed(q.nothing, q.failed)}</p>
+          {data.tried > 0 && <p className="text-sm text-[#7A6254]">{t.tried(data.tried)}</p>}
+          <CountTable
+            title={t.topLogged}
+            t={t}
+            rows={data.topLogged}
+            cols={[
+              { key: "category", label: t.topLoggedCols.kind },
+              { key: "count", label: t.topLoggedCols.count },
+              { key: "voice", label: t.topLoggedCols.voice },
+            ]}
+          />
+          <CountTable
+            title={t.searchByCat}
+            t={t}
+            rows={data.search.byCategory}
+            cols={[
+              { key: "category", label: t.searchCols.kind },
+              { key: "count", label: t.searchCols.count },
+              { key: "zeroPercent", label: t.searchCols.zero, format: pct },
+            ]}
+          />
+          <CountTable
+            title={t.bookingsByCat}
+            t={t}
+            rows={data.bookings.byCategory}
+            cols={[
+              { key: "category", label: t.bookingCols.kind },
+              { key: "count", label: t.bookingCols.count },
+              { key: "refused", label: t.bookingCols.refused },
+            ]}
+          />
+          <CountTable
+            title={t.remindersTitle}
+            t={t}
+            rows={data.reminders}
+            cols={[
+              { key: "category", label: t.topLoggedCols.kind },
+              { key: "count", label: t.remindersTitle },
+            ]}
+          />
+          <p className="mt-4 text-sm text-[#7A6254]">
+            {t.historyEdit(data.historyEdit.changed, data.historyEdit.empty, data.historyEdit.failed)}
+          </p>
+          <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2">
+            <div>
+              <p className="mb-2 text-sm font-bold text-[#3B241B]">{t.whenTitle}</p>
+              {data.partOfDay
+                .filter((p) => p.count > 0)
+                .map((p) => (
+                  <div key={p.part} className="mb-2">
+                    <div className="flex justify-between text-sm text-[#3B241B]">
+                      <span>{t.parts[p.part] ?? p.part}</span>
+                      <span>{p.count}</span>
+                    </div>
+                    <div className="h-2 w-full overflow-hidden rounded-full bg-[#F5EDE4]">
+                      <div className="h-full rounded-full bg-[#FF6F61]" style={{ width: `${Math.round((p.count / total) * 100)}%` }} />
+                    </div>
+                  </div>
+                ))}
+            </div>
+            <div>
+              <p className="mb-2 text-sm font-bold text-[#3B241B]">{t.platformsTitle}</p>
+              {data.platforms.map((p) => (
+                <div key={p.platform} className="flex justify-between text-sm text-[#3B241B]">
+                  <span>{p.platform}</span>
+                  <span>{p.count}</span>
+                </div>
+              ))}
+            </div>
+          </div>
+        </>
+      )}
+    </section>
+  );
+}
+
 export default function OverviewConsole() {
   const [lang, setLang] = useState(detectLang);
   const t = STRINGS[lang];
@@ -281,6 +484,18 @@ export default function OverviewConsole() {
   const [data, setData] = useState(null);
   const [speciesRows, setSpeciesRows] = useState(null);
   const [voiceData, setVoiceData] = useState(null);
+  const [behaviourData, setBehaviourData] = useState(null);
+
+  const loadBehaviour = useCallback(async () => {
+    try {
+      const res = await fetch("/api/admin/behaviour?days=30");
+      if (!res.ok) return setBehaviourData(null);
+      const body = await res.json().catch(() => null);
+      setBehaviourData(body && typeof body === "object" && (body.unavailable || body.quickAdd) ? body : null);
+    } catch {
+      setBehaviourData(null);
+    }
+  }, []);
 
   const loadVoice = useCallback(async () => {
     try {
@@ -307,6 +522,7 @@ export default function OverviewConsole() {
   const load = useCallback(async () => {
     loadSpecies();
     loadVoice();
+    loadBehaviour();
     setState("loading");
     try {
       const res = await fetch("/api/admin/overview");
@@ -320,7 +536,7 @@ export default function OverviewConsole() {
     } catch {
       setState("error");
     }
-  }, [loadSpecies, loadVoice]);
+  }, [loadSpecies, loadVoice, loadBehaviour]);
 
   useEffect(() => {
     load();
@@ -400,6 +616,7 @@ export default function OverviewConsole() {
         )}
         {speciesRows && <SpeciesTable rows={speciesRows} t={t} />}
         {voiceData && <VoicePanel data={voiceData} t={t} />}
+        {behaviourData && <BehaviourPanel data={behaviourData} t={t} />}
       </div>
     </div>
   );

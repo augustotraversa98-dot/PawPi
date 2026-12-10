@@ -1,4 +1,5 @@
 import sql from "@/app/api/utils/sql";
+import { recordBehaviour } from "@/app/api/utils/behaviour";
 import { auth } from "@/auth";
 import { resolveUserId } from "@/app/api/utils/currentUser";
 import { loadProviderBusy } from "@/app/api/utils/providerBusy";
@@ -310,12 +311,14 @@ async function POST(request, { params }) {
         stepMinutes,
       }).find((o) => o.start === requestedStart);
       if (!slot) {
+        await recordBehaviour({ surface: "booking", action: "refused", category: resolvedCapability, input: "tap", outcome: "refused" });
         return Response.json(
           { error: "selected_slot_unavailable" },
           { status: 422 },
         );
       }
       if (!isSlotBookable(slot, windows, taken, timeZone, { stepMinutes })) {
+        await recordBehaviour({ surface: "booking", action: "refused", category: resolvedCapability, input: "tap", outcome: "refused" });
         return Response.json(
           { error: "selected_slot_unavailable" },
           { status: 409 },
@@ -466,6 +469,7 @@ async function POST(request, { params }) {
       RETURNING *, (SELECT species FROM pets WHERE pets.id = pet_id) AS pet_species
     `;
 
+
     // PAY-WITH-CREDIT FLAG (ticket B4). Stamp the additive marker via a SAVEPOINT'd UPDATE so an
     // unmigrated prod (no pay_with_credit column → 42703) rolls back ONLY the savepoint and leaves
     // a NORMAL booking, never failing the request. The credit is consumed at PICKUP (B3), not here.
@@ -600,6 +604,9 @@ async function POST(request, { params }) {
     });
 
     recordBusinessEvent("booking_created", "ok", "none", created[0]?.pet_species);
+    // Behaviour patterns (0193): one anonymous "booked" count per service kind (no id, no business, no pet); the database
+    // skips an owner who turned anonymous insights off. A slot that was gone is counted as "refused" above.
+    await recordBehaviour({ surface: "booking", action: "booked", category: resolvedCapability, input: "tap" });
     return Response.json({ appointment: created[0] }, { status: 201 });
   } catch (error) {
     console.error("[POST /api/providers/[id]/book] Error:", error.message);

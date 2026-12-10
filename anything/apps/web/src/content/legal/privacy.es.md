@@ -213,6 +213,12 @@ sábado a la mañana, Palermo", con cuánta anticipación y cuántos resultados 
 - **Las búsquedas son anónimas desde el inicio.** Guardamos el tipo de servicio, un barrio o ciudad, el
   día y la franja horaria buscados, filtros simples y un rango de resultados, sin cuenta, sin
   identificador del dispositivo y sin el texto de la búsqueda.
+- **Cómo se usan las funciones, contado de forma anónima.** Llevamos contadores diarios del tipo de
+  cosa que se hace en la app: por ejemplo "se guardó un registro de comida desde el Registro rápido,
+  dicho por voz, a la mañana, en iPhone", "una búsqueda de veterinaria no encontró resultados", "se
+  hizo una reserva de peluquería" o "se creó un recordatorio de medicación". Estos contadores no
+  tienen cuenta, mascota, texto, grabación, identificador del dispositivo ni lugar. Se guardan 25
+  meses y siguen la misma opción de abajo.
 - **Para qué lo usamos.** Para mejorar PawPi (por ejemplo, mostrarte cómo se compara tu perro con
   perros parecidos, o ayudar a que se sumen más negocios con turnos libres donde la gente busca) y para
   describir patrones generales, solo en forma agregada, a negocios, veterinarias y aseguradoras que
@@ -220,7 +226,8 @@ sábado a la mañana, Palermo", con cuánta anticipación y cuántos resultados 
   registros ni los de tu mascota.**
 - **Tu control.** Está activado por defecto. Podés desactivarlo cuando quieras en **Ajustes → Ayudá a
   crear estadísticas anónimas**. Si está desactivado, los registros de tus mascotas quedan fuera de
-  todas las actualizaciones siguientes de estas estadísticas, incluidos los meses pasados. Las
+  todas las actualizaciones siguientes de estas estadísticas, incluidos los meses pasados, y tu uso
+  de las funciones deja de contarse. Las
   estadísticas ya creadas no contienen información sobre vos. La carga por voz funciona igual esté esto activado o no: PawPi nunca guarda las grabaciones ni su
   texto, y nunca entran en estas estadísticas.
 - **Base legal.** Nuestro interés legítimo en mejorar el Servicio con estadísticas anónimas (art.

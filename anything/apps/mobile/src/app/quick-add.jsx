@@ -19,7 +19,7 @@ import useRoutinesStore from "@/store/routinesStore";
 import { useIsOnline } from "@/utils/connectivity";
 import { getLocalPostDateString } from "@/utils/dateUtils";
 import { canDoOnPet } from "@/utils/petPermissions";
-import { MAX_TEXT_LENGTH, requestProposal } from "@/utils/smartEntry/api";
+import { MAX_TEXT_LENGTH, reportQuickAddSaved, requestProposal } from "@/utils/smartEntry/api";
 import { itemsToSave, toDrafts } from "@/utils/smartEntry/review";
 import { saveDrafts } from "@/utils/smartEntry/save";
 import { guidedTopicsFor } from "@/utils/smartEntry/guided";
@@ -86,10 +86,16 @@ export default function QuickAddScreen() {
   const busy = useRef(false);
   const savedRef = useRef(new Set());
 
-  // Voice writes into the same box; the words stay editable and nothing is sent until Review.
-  const dictation = useVoiceInput({ onText: setText, maxLength: MAX_TEXT_LENGTH });
+  // Voice writes into the same box; the words stay editable and nothing is sent until Review. `spoken` only tells the
+  // anonymous behaviour counts (0193) whether this sentence came by voice or was typed.
+  const spoken = useRef(false);
+  const onSpoken = (value) => {
+    spoken.current = true;
+    setText(value);
+  };
+  const dictation = useVoiceInput({ onText: onSpoken, maxLength: MAX_TEXT_LENGTH });
   const recorded = useRecordedVoiceInput({
-    onText: setText,
+    onText: onSpoken,
     maxLength: MAX_TEXT_LENGTH,
     maxSeconds: info.maxSeconds,
     keyterms: petNames,
@@ -115,7 +121,15 @@ export default function QuickAddScreen() {
     const today = getLocalPostDateString();
     const locale = String(i18n?.language || "es").startsWith("en") ? "en" : "es";
     const petIds = pets.map((p) => p.id);
-    const answer = await requestProposal({ petIds, text: text.trim(), locale, today, species: pet.species, topic });
+    const answer = await requestProposal({
+      petIds,
+      text: text.trim(),
+      locale,
+      today,
+      species: pet.species,
+      topic,
+      input: spoken.current ? "voice" : "text",
+    });
     busy.current = false;
     setReading(false);
     if (!answer.ok) {
@@ -137,6 +151,7 @@ export default function QuickAddScreen() {
   const nextQuestion = () => {
     if (voice.active) voice.cancel();
     setText("");
+    spoken.current = false;
     setReview(null);
     setResult(null);
     setProblem(null);
@@ -178,6 +193,10 @@ export default function QuickAddScreen() {
       onResume: (id, day) => changeField(id, "date", day),
     });
     outcome.queryKeys.forEach((queryKey) => queryClient.invalidateQueries({ queryKey }));
+    if (outcome.saved.length > 0) {
+      const keptIds = new Set(outcome.saved);
+      reportQuickAddSaved({ drafts: toSave.filter((d) => keptIds.has(d.id)), input: spoken.current ? "voice" : "text" });
+    }
     busy.current = false;
     setSaving(false);
     setResult({ saved: outcome.saved.length, failed: outcome.failed });
@@ -185,7 +204,10 @@ export default function QuickAddScreen() {
 
   const startOver = () => {
     // After anything was saved the sentence is cleared, so the same words are not proposed (and saved) twice.
-    if (saved.size > 0) setText("");
+    if (saved.size > 0) {
+      setText("");
+      spoken.current = false;
+    }
     setReview(null);
     setResult(null);
     setProblem(null);
@@ -271,6 +293,7 @@ export default function QuickAddScreen() {
               // Typing takes over: the recording stops writing so the edit is kept.
               if (voice.active) voice.cancel();
               setText(next);
+              if (!next.trim()) spoken.current = false;
               if (problem) setProblem(null);
             }}
             editable={!reading}

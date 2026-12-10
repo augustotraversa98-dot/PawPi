@@ -1,6 +1,7 @@
 import sql from "@/app/api/utils/sql";
 import { auth } from "@/auth";
 import { withRequestContext, withSavepoint } from "@/app/api/utils/requestContext";
+import { readHour, readInput, recordBehaviour, resultBucket } from "@/app/api/utils/behaviour";
 import { num } from "@/app/api/utils/placesQuery";
 import { PROVIDER_CATEGORIES } from "@/app/api/utils/discoveryCategories";
 import { DEFAULT_TIME_ZONE } from "@/app/api/utils/availability";
@@ -27,6 +28,8 @@ import {
 //   &sort=soonest|nearest   default: nearest with geo, soonest without.
 //   &limit=                 default 40, max 80.
 //   &area=&platform=        optional, only for the anonymous demand signal (see recordDemand).
+//   &via=voice|text&hour=   optional, only for the anonymous behaviour counters (0193): how the search was made and
+//                           the person's local hour (0-23, kept only as a part of day).
 //
 // Returns { items, page } where each item is the /api/services/discover provider shape plus:
 //   time_zone, open_slot_count, next_slots (first 4 open slots as {start,end} UTC ISO).
@@ -68,7 +71,7 @@ function resolveCapabilities(raw) {
  * insights_consents row; no row = contributing). Best-effort: never fails or slows the search beyond
  * one statement, and is silently skipped until 0182 is applied.
  */
-async function recordDemand({ capabilities, area, date, part, filters, resultCount, platform }) {
+async function recordDemand({ capabilities, area, date, part, filters, resultCount, platform, via, hour }) {
   const category = capabilities && capabilities.length === 1 ? capabilities[0] : "all";
   try {
     await withSavepoint(
@@ -91,6 +94,16 @@ async function recordDemand({ capabilities, area, date, part, filters, resultCou
       console.error("[GET /api/services/available] demand signal (non-fatal):", e.message);
     }
   }
+  // Behaviour patterns (0193): the same search as an anonymous daily count (the database skips opted-out owners).
+  await recordBehaviour({
+    surface: "search",
+    action: "searched",
+    category,
+    input: via,
+    outcome: resultBucket(resultCount),
+    hour,
+    platform,
+  });
 }
 
 async function GET(request) {
@@ -132,6 +145,8 @@ async function GET(request) {
         Boolean,
       ),
       platform: PLATFORMS.has(platformParam) ? platformParam : null,
+      via: readInput(searchParams.get("via")),
+      hour: readHour(searchParams.get("hour")),
     };
 
     const page = { limit, count: 0 };

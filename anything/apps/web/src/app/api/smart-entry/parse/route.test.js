@@ -12,7 +12,7 @@ import { resolvePetLogOwner } from "@/app/api/utils/petLogAccess";
 import { enforceRateLimit } from "@/app/api/utils/rateLimit";
 
 vi.mock("@/auth", () => ({ auth: vi.fn() }));
-vi.mock("@/app/api/utils/sql", () => ({ default: vi.fn() }));
+vi.mock("@/app/api/utils/sql", () => ({ default: vi.fn(), getActiveTx: () => null, runWithTx: (_tx, fn) => fn() }));
 vi.mock("@/app/api/utils/currentUser", () => ({ resolveUserId: vi.fn() }));
 vi.mock("@/app/api/utils/petLogAccess", () => ({ resolvePetLogOwner: vi.fn() }));
 vi.mock("@/app/api/utils/rateLimit", () => ({
@@ -223,8 +223,10 @@ describe("the proposal", () => {
     expect(out.questions[0]).toMatchObject({ item_id: "i1", field: "date_given" });
     expect(model).toHaveBeenCalledTimes(1);
     const statements = sql.mock.calls.map((call) => call[0].join("?").trim());
-    expect(statements).toHaveLength(1);
+    // The pet read, then the anonymous behaviour count (0193), which writes nothing about the pet.
+    expect(statements).toHaveLength(2);
     expect(statements.every((s) => /^SELECT/i.test(s))).toBe(true);
+    expect(statements[1]).toMatch(/app_record_behaviour/);
   });
 
   it.each([
@@ -299,5 +301,36 @@ describe("several pets and guided questions", () => {
     expect(res.status).toBe(200);
     const sent = JSON.parse(model.mock.calls[0][1].body);
     expect(sent.messages[0].content).toContain("Has the pet had its rabies vaccine?");
+  });
+});
+
+describe("behaviour patterns (0193)", () => {
+  const behaviourCalls = () =>
+    sql.mock.calls.filter(([strings]) => strings.join("?").includes("app_record_behaviour")).map(([, ...v]) => v);
+
+  it("counts one anonymous 'proposed' per item kind, with input, part-of-day hour and platform, never the text", async () => {
+    const res = await POST(post(body({ input: "voice", platform: "android" })));
+    expect(res.status).toBe(200);
+    const calls = behaviourCalls();
+    expect(calls).toHaveLength(1);
+    const [surface, action, category, input, outcome, hour, platform, count] = calls[0];
+    expect([surface, action, category, input, outcome, platform, count]).toEqual(["quick_add", "proposed", "vaccination", "voice", "ok", "android", 1]);
+    expect(Number.isInteger(hour) && hour >= 0 && hour <= 23).toBe(true);
+    expect(JSON.stringify(calls)).not.toContain("antirrabica");
+  });
+
+  it("a degraded answer counts as 'failed'; nothing understood as 'nothing'", async () => {
+    model.mockResolvedValueOnce({ ok: false, status: 500, json: async () => ({}) });
+    await POST(post(body()));
+    expect(behaviourCalls()[0].slice(0, 5)).toEqual(["quick_add", "failed", null, null, "failed"]);
+    sql.mockClear();
+    model.mockResolvedValueOnce(modelReply({ items: [] }));
+    await POST(post(body()));
+    expect(behaviourCalls()[0].slice(0, 5)).toEqual(["quick_add", "nothing", null, null, "empty"]);
+  });
+
+  it("a refused request (bad input) is not counted", async () => {
+    await POST(post(body({ text: "" })));
+    expect(behaviourCalls()).toHaveLength(0);
   });
 });

@@ -1,3 +1,5 @@
+import { Platform } from "react-native";
+
 // Smart Entry ("talk to log"): the two server calls. The server proposes, it never saves (utils/smartEntry/save does that,
 // through the existing add routes, only for what the owner confirms). Nothing here logs the owner's text.
 
@@ -29,6 +31,42 @@ export async function fetchSmartEntryStatus() {
   };
 }
 
+/**
+ * Behaviour patterns (0193): tell the server which KINDS of Quick add items were kept (food, walk, medication…), so the admin
+ * console can see what people really log. Only the item type and kind go out, never a value, a note or the pet. The server
+ * counts it anonymously, and not at all for an owner who turned anonymous insights off. Fire and forget: NEVER throws.
+ */
+export async function reportQuickAddSaved({ drafts, input }) {
+  const items = (Array.isArray(drafts) ? drafts : [])
+    .filter((d) => d && typeof d.type === "string")
+    .slice(0, 20)
+    .map((d) => ({
+      type: d.type,
+      fields: {
+        log_kind: d.fields?.log_kind,
+        routine_kind: d.fields?.routine_kind,
+        care_type: d.fields?.care_type,
+      },
+    }));
+  if (items.length === 0) return;
+  try {
+    await fetch("/api/me/behaviour", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        surface: "quick_add",
+        action: "saved",
+        input: input === "voice" || input === "text" ? input : undefined,
+        hour: new Date().getHours(),
+        platform: Platform.OS,
+        items,
+      }),
+    });
+  } catch {
+    // Offline or refused: one count is missed, nothing else happens.
+  }
+}
+
 /** The IANA time zone of the phone, or "UTC" when the engine cannot tell. */
 export function deviceTimeZone() {
   try {
@@ -42,7 +80,7 @@ export function deviceTimeZone() {
  * Ask for a proposal. NEVER throws.
  * @returns {Promise<{ ok: true, items: object[], questions: object[] } | { ok: false, reason: "offline"|"busy"|"disabled"|"denied"|"failed" }>}
  */
-export async function requestProposal({ petId, petIds, text, locale, today, species, topic }) {
+export async function requestProposal({ petId, petIds, text, locale, today, species, topic, input }) {
   let res;
   // Several pets: the server checks each one and tags every item with the pet it is about.
   const pets = Array.isArray(petIds) && petIds.length > 1 ? { petIds } : { petId: petId ?? petIds?.[0] };
@@ -58,6 +96,9 @@ export async function requestProposal({ petId, petIds, text, locale, today, spec
         today,
         species: species || undefined,
         topic: topic || undefined,
+        // Only for the anonymous behaviour counts (0193): said by voice or typed, and the platform. Never stored with the text.
+        input: input === "voice" || input === "text" ? input : undefined,
+        platform: Platform.OS,
       }),
     });
   } catch {
