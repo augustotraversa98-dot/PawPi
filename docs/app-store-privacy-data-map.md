@@ -107,6 +107,9 @@ Section 8 (EN + ES) lists exactly the **Live** rows. Full evidence and the open 
 | GitHub (`GITHUB_DISPATCH_TOKEN`) | **Live, internal ops only.** Observability alert-to-autofix loop. | Alert payloads (route/metric text), no user data. The workflow it starts (`claude-autofix.yml`) runs Claude Code, so Anthropic receives the allow-listed alert fields and the repository files the model reads; no production data or logs are given to it. | No (not user data) |
 | **RevenueCat** (`react-native-purchases`) | **Inactive.** `Purchases.configure` is only reachable from an unused hook; no RevenueCat keys in the EAS `production` profile; no webhook route. | Nothing today | No |
 | **Anthropic (Claude)** AI document reading | **Live** (updated 2026-11-25): `ANTHROPIC_API_KEY` is set on production (owner's statement; not re-read from Railway). `POST /api/vet-record/documents/extract` runs automatically after the app saves a Vet Record document. | The uploaded file (base64) with its media type, a fixed extraction prompt and a fixed field schema (`utils/enrichment/petRecords.js`). No name, email, account id, pet name or file name is added; the document itself may contain any of them. | Yes (added) |
+| **AssemblyAI** speech-to-text (voice entry) | **Live from 2026-12-10** when `ASSEMBLYAI_API_KEY` is set (it was set that day): `POST /api/smart-entry/transcribe` → AssemblyAI Sync API, EU region (`ASSEMBLYAI_REGION`). | The voice take (≤ 60 s, M4A/WAV) and the pets' names as spelling hints. Held in memory, never stored or logged by PawPi, for every user whatever their insights choice. Only an anonymous daily take counter per provider is kept (0190). | Yes (§4, §8, §9; added 2026-12-10) |
+| **ElevenLabs / Deepgram** speech-to-text (alternatives) | **Standby.** Used only if `SMART_ENTRY_STT_PROVIDER` picks one or AssemblyAI's key is unset and theirs is set. One provider at a time. | Same as AssemblyAI. | Yes (§8, kept so a switch needs no policy change) |
+| **Anthropic (Claude)** Quick add text | **Live where Smart Entry is on** (`SMART_ENTRY_ENABLED` + allowlist). `POST /api/smart-entry/parse` and `history-edit`. | The typed or transcribed sentence, the pets' species / birthday / names, a fixed prompt. Not stored by PawPi unless the person saves the proposed records. | Yes (§4, §8; added 2026-12-10) |
 | **Google Maps Platform** (Places enrichment, browser map picker) | **Inactive.** `GOOGLE_PLACES_API_KEY` is not set on production; `NEXT_PUBLIC_GOOGLE_MAPS_BROWSER_KEY` is not set, so the provider-dashboard map picker renders nothing. Android shows a "coming soon" map placeholder (no Google key). | Nothing today | **Removed** |
 | **Binance Pay** | **Inactive.** Adapter exists; `BINANCE_PAY_API_*` not set on production, routes answer 503 "not configured". | Nothing today | **Removed** |
 | **Stripe** | **Not used.** Only a platform scaffold (`src/__create/stripe.ts`) that nothing imports; no Stripe key. | Nothing | **Removed** |
@@ -126,6 +129,9 @@ policy §2/§8 (EN + ES) and the App Store label first.
   App Functionality.
 - **Nominatim:** a typed place name is not the user's location. Borderline **Search History** (Not linked,
   App Functionality); conservative option is to declare it.
+- **AssemblyAI / ElevenLabs / Deepgram (voice entry):** a voice take leaves the device for transcription and is not kept.
+  Conservative choice, same as Daily: declare **User Content → Audio Data**, Linked, App Functionality (already in the
+  table below). Play declares it as **Audio → Voice or sound recordings, ephemeral**.
 - **Anthropic (live):** uploaded vet documents map to the already-declared **Photos or Videos / Other User Content**
   (Linked, App Functionality), so no new data type. A document can show phone numbers; see the optional
   **Contact Info → Phone Number** row below.
@@ -197,7 +203,7 @@ Financial Info, Advertising Data, Browsing History, Contacts, Sensitive Info.
 | Data type | Linked? | Purpose | Why you might add it |
 |---|---|---|---|
 | User Content → Emails or Text Messages | Linked | App Functionality | In-app messages with providers/other owners are currently covered by Other User Content; Apple's definition of this type names message content, so a reviewer could ask for it. |
-| User Content → Audio Data | Linked | App Functionality | Telehealth video calls (Daily.co) carry live audio; not recorded, so Apple's "not kept longer than needed" exclusion probably applies. |
+| User Content → Audio Data | Linked | App Functionality | Telehealth video calls (Daily.co) carry live audio, and voice entry sends a short take to the speech-to-text provider (AssemblyAI; ElevenLabs or Deepgram as alternatives). Nothing is recorded or kept, so Apple's "not kept longer than needed" exclusion probably applies; declared to be safe. |
 | Identifiers → Device ID (telemetry/updates) | Not linked | Analytics (telemetry) and App Functionality (Expo Updates) | Random `install_id` and Expo's random client id are not device identifiers, but this is the safest reading if review pushes back. |
 | Search History → Search History | Not linked | App Functionality | The Services "search a location" text is sent to OpenStreetMap Nominatim. |
 
@@ -209,7 +215,7 @@ to what the app collects updates the Apple table, this table, and privacy policy
 
 **Google's definitions differ from Apple's in three ways that matter here:**
 - **"Shared"** excludes service providers acting for us (Supabase, Railway, Cloudflare, Expo, Resend, Grafana,
-  Daily, Anthropic) and transfers the user starts and expects (paying through MercadoPago, posting, messaging,
+  Daily, Anthropic, AssemblyAI / ElevenLabs / Deepgram) and transfers the user starts and expects (paying through MercadoPago, posting, messaging,
   sharing a Vet Record with a business, sending an insurance quote request). So **Shared = No** for every type.
 - There is **no "linked / not linked"** split. The anonymous telemetry is declared like everything else, with
   purpose **Analytics** and marked **optional** (users can switch it off in Settings).
