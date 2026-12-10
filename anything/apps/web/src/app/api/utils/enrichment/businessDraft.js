@@ -12,6 +12,8 @@
 //   • The model call is injectable (opts.callModel) so tests never touch the network.
 
 import { anthropicConfig, EnrichmentNotConfiguredError } from "./config";
+import { normalizeHex } from "@/lib/sites/brand";
+import { SITE_THEMES } from "@/lib/sites/render";
 
 const ANTHROPIC_URL = "https://api.anthropic.com/v1/messages";
 const TIMEOUT_MS = 45000;
@@ -98,6 +100,20 @@ export const PROPOSE_BUSINESS_TOOL = Object.freeze({
         },
       },
       currency: { type: "string", description: "ISO code if the source makes it clear (ARS, USD, EUR...)." },
+      tagline: {
+        type: "string",
+        description:
+          "For the business's own PawPi website: one short line (max 140 characters) under the name, in the source's language, built only from facts in the source (what they do, where). No invented claims.",
+      },
+      brand_color: {
+        type: "string",
+        description: "Only if the source names the business's colour (\"our colour is green\", a hex code): that colour as #rrggbb.",
+      },
+      site_theme: {
+        type: "string",
+        enum: ["calido", "clinico", "jugueton"],
+        description: "The website look that fits the business: clinico for a vet or clinic, jugueton for daycare / walkers / playful shops, calido otherwise.",
+      },
     },
     required: [],
   },
@@ -115,7 +131,8 @@ export const SYSTEM_PROMPT = [
   "6. Hours: weekday 0 is Monday, 6 is Sunday. \"Lunes a viernes 9 a 18\" is five entries 09:00-18:00. A split day (9-13 and 16-20) is two entries for that day. Closed days get no entry. 24-hour HH:MM.",
   "7. A service is something the business does for a pet; a product is a physical item it sells. Do not list the same thing twice.",
   "8. description: 2-4 plain sentences for pet owners, in the source's language, only with facts from the source. No marketing claims the source does not make.",
-  "9. If the source has nothing about the business (an error page, a login wall, unrelated text), call the tool with no fields.",
+  "9. tagline and site_theme are for the business's own website on PawPi: tagline is one short honest line from the source's facts. brand_color only when the source names a colour.",
+  "10. If the source has nothing about the business (an error page, a login wall, unrelated text), call the tool with no fields.",
   "",
   "Always answer by calling propose_business_profile exactly once.",
 ].join("\n");
@@ -138,14 +155,15 @@ export function buildUserMessage({ text, kind, url, locale }) {
   ].join("\n");
 }
 
-async function defaultCallModel({ apiKey, model, system, message, tool }) {
+// Exported so the panel voice actions (./panelVoice) share the same forced-tool call.
+export async function defaultCallModel({ apiKey, model, system, message, tool, maxTokens = 8000 }) {
   const res = await fetch(ANTHROPIC_URL, {
     method: "POST",
     headers: { "x-api-key": apiKey, "anthropic-version": "2023-06-01", "content-type": "application/json" },
     signal: AbortSignal.timeout(TIMEOUT_MS),
     body: JSON.stringify({
       model,
-      max_tokens: 8000,
+      max_tokens: maxTokens,
       thinking: { type: "disabled" },
       system,
       tools: [tool],
@@ -258,6 +276,7 @@ export function normalizeDraft(raw) {
     .slice(0, DRAFT_LIMITS.maxHours);
 
   const currency = str(input.currency, 3);
+  const tagline = str(input.tagline, 140);
   return {
     name: str(input.name, DRAFT_LIMITS.nameChars),
     description: str(input.description, DRAFT_LIMITS.bioChars),
@@ -270,6 +289,10 @@ export function normalizeDraft(raw) {
     hours,
     services,
     products,
+    // For the business's own website (PawPi Site): never saved here, the business accepts it on the review screen.
+    tagline,
+    brand_color: normalizeHex(input.brand_color),
+    site_theme: SITE_THEMES.includes(input.site_theme) ? input.site_theme : null,
   };
 }
 

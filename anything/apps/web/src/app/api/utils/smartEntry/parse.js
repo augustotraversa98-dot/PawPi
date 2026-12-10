@@ -38,6 +38,7 @@ export const SYSTEM_PROMPT = [
   "- allergy: allergen, severity, reaction, diagnosed_date, notes",
   "- condition: a diagnosis. condition, status (active, managed, resolved), diagnosed_date, notes",
   "- vet_note: something the vet said. note, note_date, vet_name",
+  "- search: the owner is looking for something to find in PawPi, not recording it: a vet, groomer, walker, sitter, trainer, daycare, store or clinic (near them, open now, with a free slot on a day), or a product in stock. query: the search in the owner's own words, without the pet's name. One search item per search. Something that already happened or is already booked (\"Luna has a vet appointment tomorrow at 10\") is a record, not a search.",
   "- unsupported: anything else, including booking or cancelling a visit, buying, messaging, deleting, surgeries and lab results.",
   "9. repeat is one of daily, weekly, biweekly, monthly, every_3_months, every_6_months, yearly, or once for a single future reminder. Never create a reminder the owner did not ask for. If the owner says when the next dose is due or how often it repeats, put next_due and repeat on that vaccination, medication or preventive_treatment instead of a separate reminder.",
   "10. confidence: high when the type and its key facts are explicit, medium if you had to interpret, low if unsure.",

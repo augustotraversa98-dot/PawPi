@@ -5,6 +5,7 @@ import React from "react";
 import { render, fireEvent, waitFor, act } from "@testing-library/react-native";
 
 const mockBack = jest.fn();
+const mockPush = jest.fn();
 const mockInvalidate = jest.fn();
 const mockAddRoutine = jest.fn();
 let mockEnabled = true;
@@ -14,7 +15,7 @@ let mockPet;
 let mockParams = {};
 let mockPets;
 jest.mock("expo-router", () => ({
-  useRouter: () => ({ back: mockBack, push: jest.fn() }),
+  useRouter: () => ({ back: mockBack, push: mockPush }),
   useLocalSearchParams: () => mockParams,
   Stack: { Screen: () => null },
 }));
@@ -129,6 +130,45 @@ it("from the Voice tab (?text=…): the box opens with what was said and nothing
   await waitFor(() => screen.getByTestId("quick-add-save"));
   const parse = global.fetch.mock.calls.find(([url]) => url === "/api/smart-entry/parse");
   expect(JSON.parse(parse[1].body).text).toBe("Rex ate 200 g at 8");
+});
+
+const searchItem = (id, quote, query = quote) => ({
+  id,
+  type: "unsupported",
+  fields: { summary: quote, reason: "search", query },
+  source_quote: quote,
+  confidence: "high",
+  missing: [],
+});
+
+it("Claude read only a search: the Services search opens straight away with its words, nothing to review", async () => {
+  global.fetch = jest.fn(async () => answer({ applied: false, items: [searchItem("i1", "vets near me")], questions: [] }));
+  const screen = render(<QuickAddScreen />);
+  fireEvent.changeText(screen.getByTestId("quick-add-text"), "vets near me");
+  await press(screen, "quick-add-review");
+  await waitFor(() =>
+    expect(mockPush).toHaveBeenCalledWith({ pathname: "/service/discover", params: { q: "vets near me", all: "1" } }),
+  );
+  expect(screen.queryByTestId("quick-add-save")).toBeNull();
+});
+
+it("a search next to a record: the record is reviewed as usual and the search has its own button", async () => {
+  global.fetch = jest.fn(async () =>
+    answer({
+      applied: false,
+      items: [
+        { id: "i1", type: "weight", fields: { weight: 12.4, weight_unit: "kg", date: "2026-11-28" }, source_quote: "Rex weighs 12.4 kg", confidence: "high", missing: [] },
+        searchItem("i2", "busco peluquería el sábado"),
+      ],
+      questions: [],
+    }),
+  );
+  const screen = render(<QuickAddScreen />);
+  await toReview(screen);
+  expect(screen.getByText("This sounds like a search, not something to save.")).toBeTruthy();
+  expect(screen.queryByTestId("check-i2")).toBeNull();
+  await press(screen, "search-i2");
+  expect(mockPush).toHaveBeenCalledWith({ pathname: "/service/discover", params: { q: "busco peluquería el sábado", all: "1" } });
 });
 
 it("sends the sentence with the pet, language, day, time zone and species — and saves nothing by itself", async () => {

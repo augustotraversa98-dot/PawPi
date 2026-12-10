@@ -119,6 +119,7 @@ Buckets for durations: <100, <300, <1000, <3000, <10000, >=10000 ms.
 - services: services_tab, discover_view, provider_view, booking_start, booking_done
 - health_logging: health_tab, track_open, log_saved
 - routines: routines_open, routine_form_open, routine_saved
+- voice: voice_take, voice_search, voice_search_review, voice_log
 - retention helpers (from install_id in Loki): D1/D7/D30 return.
 
 ## Logs (Loki)

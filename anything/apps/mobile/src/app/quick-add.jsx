@@ -23,6 +23,8 @@ import { MAX_TEXT_LENGTH, reportQuickAddSaved, requestProposal } from "@/utils/s
 import { itemsToSave, toDrafts } from "@/utils/smartEntry/review";
 import { saveDrafts } from "@/utils/smartEntry/save";
 import { guidedTopicsFor } from "@/utils/smartEntry/guided";
+import { searchRoute } from "@/utils/voiceRoute";
+import { trackFunnel } from "@/telemetry/track";
 
 // Quick add ("talk to log"): write or say a sentence → the server PROPOSES records and reminders → the owner reviews, edits
 // and ticks → only then are they created, one by one, through the existing add routes. Nothing is saved before "Save".
@@ -141,10 +143,23 @@ export default function QuickAddScreen() {
       setProblem(guided ? "nothingGuided" : "nothing");
       return;
     }
+    // Claude read only a search ("vets near me"): nothing to review, so the search opens straight away.
+    const searches = drafts.filter((d) => d.type === "unsupported" && d.fields.reason === "search");
+    if (!guided && searches.length === drafts.length) {
+      openSearch(searches[0].fields.query || searches[0].quote || text.trim());
+      return;
+    }
     savedRef.current = new Set();
     setSaved(new Set());
     setResult(null);
     setReview({ petId: pet.id, today, drafts, questions: answer.questions });
+  };
+
+  // A search Claude found in what was said: the full Services search runs the words (free slots, near me, in stock).
+  const openSearch = (query) => {
+    if (!query) return;
+    trackFunnel("voice", "voice_search_review");
+    router.push(searchRoute(query));
   };
 
   // Guided: on to the next question with an empty box.
@@ -367,6 +382,7 @@ export default function QuickAddScreen() {
             onChangeField={changeField}
             pets={pets.length > 1 ? pets.map((p) => ({ id: p.id, name: p.name })) : []}
             onChangePet={changePet}
+            onSearch={openSearch}
           />
         ))}
         {!!result && (

@@ -55,6 +55,14 @@ describe("normalizeAnswer", () => {
     ]);
   });
 
+  it("proposes the business's own colour as a normalised hex, and drops a colour that is not one", () => {
+    const out = normalizeAnswer(
+      { reply: "Verde", changes: [change({ kind: "set_brand_color", text: "#2E7D32" }), change({ kind: "set_brand_color", text: "verde" })] },
+      MODEL,
+    );
+    expect(out.changes).toEqual([{ kind: "set_brand_color", field: "brand_color", before: null, after: "#2e7d32" }]);
+  });
+
   it("drops invented services, invalid values, no-ops and too-long text", () => {
     const out = normalizeAnswer(
       {

@@ -660,6 +660,21 @@ export function useBusinessImport(providerId) {
   });
 }
 
+// The business's own PawPi Site (provider_sites): save its look / colour / texts as a DRAFT from the setup review.
+// Same PATCH as the My website screen; publishing stays a separate, explicit step there.
+export function useSaveProviderSite(providerId) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (changes) =>
+      getJson(`/api/providers/${providerId}/site`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(changes ?? {}),
+      }),
+    onSuccess: (data) => queryClient.setQueryData(["provider-site", String(providerId ?? "")], data),
+  });
+}
+
 // One voice take (a WAV Blob) → { text } (or { text: "", degraded: true }). Same speech-to-text as Quick add.
 export function useBusinessTranscribe(providerId) {
   return useMutation({
@@ -669,6 +684,19 @@ export function useBusinessTranscribe(providerId) {
       if (language === "en" || language === "es") form.append("language", language);
       return getJson(`/api/providers/${providerId}/enrich/transcribe`, { method: "POST", body: form });
     },
+  });
+}
+
+// "Do it by voice": POST .../voice/actions { text, today, locale } → { actions, degraded } — PROPOSED panel actions.
+// Writes NOTHING: each one is accepted through its own existing route (and that route's own permission check).
+export function usePanelVoiceActions(providerId) {
+  return useMutation({
+    mutationFn: (body) =>
+      getJson(`/api/providers/${providerId}/voice/actions`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(body ?? {}),
+      }),
   });
 }
 
@@ -1392,6 +1420,25 @@ export function useAddVetNote(providerId, petId) {
       queryClient.invalidateQueries({
         queryKey: petRecordKey(providerId, petId),
       });
+    },
+  });
+}
+
+// The same vet note write as useAddVetNote, with the pet chosen per call ("Do it by voice" picks it from what was said).
+// mutate({ petId, note }) — still gated only by the owner's care grant server-side.
+export function useAddVetNoteForPet(providerId) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ petId, ...body }) => {
+      const data = await getJson(petNotesUrl(providerId, petId), {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(body),
+      });
+      return data.note;
+    },
+    onSuccess: (_note, { petId }) => {
+      queryClient.invalidateQueries({ queryKey: petRecordKey(providerId, petId) });
     },
   });
 }

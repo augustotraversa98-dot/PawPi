@@ -214,7 +214,7 @@ function Field({ draft, spec, onChange, disabled, today }) {
   );
 }
 
-export default function ReviewItemCard({ draft, today, saved, failed, disabled, onToggle, onChangeField, pets = [], onChangePet }) {
+export default function ReviewItemCard({ draft, today, saved, failed, disabled, onToggle, onChangeField, pets = [], onChangePet, onSearch }) {
   const { t } = useTranslation();
   const supported = isSupported(draft);
   const missing = supported ? missingFields(draft) : [];
@@ -284,10 +284,35 @@ export default function ReviewItemCard({ draft, today, saved, failed, disabled, 
 
       {!!draft.quote && <Text style={[TYPE.caption, { color: COLORS.mutedBrown, fontStyle: "italic" }]}>“{draft.quote}”</Text>}
 
-      {!supported && (
+      {!supported && draft.fields.reason !== "search" && (
         <Text style={[TYPE.body, { color: COLORS.warmBrown }]}>
           {t(draft.fields.reason === "one_time_reminder" ? "smartEntry.oneTimeReminder" : "smartEntry.unsupportedBody")}
         </Text>
+      )}
+      {/* Claude read a search here ("vets near me"): nothing to save, one tap runs it. */}
+      {!supported && draft.fields.reason === "search" && (
+        <View style={{ gap: SPACING.sm }}>
+          <Text style={[TYPE.body, { color: COLORS.warmBrown }]}>{t("smartEntry.searchBody")}</Text>
+          {!!onSearch && (
+            <TouchableOpacity
+              testID={`search-${draft.id}`}
+              onPress={() => onSearch(draft.fields.query || draft.quote)}
+              disabled={disabled}
+              accessibilityRole="button"
+              accessibilityLabel={t("smartEntry.searchLabel", { query: draft.fields.query || draft.quote })}
+              style={{
+                alignSelf: "flex-start",
+                minHeight: 44,
+                justifyContent: "center",
+                paddingHorizontal: SPACING.lg,
+                borderRadius: RADIUS.chip,
+                backgroundColor: COLORS.coral,
+              }}
+            >
+              <Text style={[TYPE.subhead, { color: "#FFF", fontWeight: "800" }]}>{t("smartEntry.searchButton")}</Text>
+            </TouchableOpacity>
+          )}
+        </View>
       )}
 
       {supported && pets.length > 1 && (

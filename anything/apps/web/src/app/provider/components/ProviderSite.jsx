@@ -142,8 +142,18 @@ export default function ProviderSite({ providerId }) {
           <ThemePicker
             t={t}
             value={data.site.theme}
+            brandColor={data.site.brand_color}
             disabled={save.isPending}
             onChange={(theme) => save.mutate({ theme }, { onError: (e) => toast.error(errorText(e, t.form.saveError)) })}
+            onColour={(brand_color) =>
+              save.mutate(
+                { brand_color },
+                {
+                  onSuccess: (res) => res?.brand_color_unavailable && toast.info(t.look.colourUnavailable),
+                  onError: (e) => toast.error(errorText(e, t.form.saveError)),
+                },
+              )
+            }
           />
           <TextsForm t={t} site={data.site} save={save} errorText={errorText} />
         </div>
@@ -261,10 +271,38 @@ function Checklist({ t, lang, counts }) {
   );
 }
 
-function ThemePicker({ t, value, disabled, onChange }) {
+function ThemePicker({ t, value, brandColor, disabled, onChange, onColour }) {
+  const [colour, setColour] = useState(brandColor || "#ff6f61");
+  useEffect(() => setColour(brandColor || "#ff6f61"), [brandColor]);
   return (
     <Card>
       <h2 className="mb-3 text-sm font-bold uppercase tracking-wide text-[#7A6254]">{t.look.heading}</h2>
+      <div className="mb-3 flex flex-wrap items-center gap-2">
+        <label className="flex items-center gap-2 text-sm font-semibold text-[#3B241B]">
+          <input
+            type="color"
+            value={colour}
+            disabled={disabled}
+            onChange={(e) => setColour(e.target.value)}
+            aria-label={t.look.colour}
+            className="h-8 w-10 cursor-pointer rounded border border-[#F0E0D0] bg-white"
+          />
+          {brandColor ? t.look.colour : t.look.colourNone}
+        </label>
+        {colour !== (brandColor || "#ff6f61") && (
+          <button type="button" disabled={disabled} onClick={() => onColour(colour)}
+            className="rounded-full px-3 py-1 text-xs font-bold disabled:opacity-60"
+            style={{ backgroundColor: COLORS.brown, color: COLORS.cream }}>
+            {t.look.colourSave}
+          </button>
+        )}
+        {brandColor && (
+          <button type="button" disabled={disabled} onClick={() => onColour(null)}
+            className="text-xs font-semibold text-[#7A6254] underline disabled:opacity-60">
+            {t.look.colourReset}
+          </button>
+        )}
+      </div>
       <div className="flex flex-wrap gap-2">
         {THEMES.map((theme) => (
           <button

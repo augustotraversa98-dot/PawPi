@@ -26,6 +26,7 @@ const CONTRACT_FUNNELS = {
   services: ['services_tab', 'discover_view', 'provider_view', 'booking_start', 'booking_done'],
   health_logging: ['health_tab', 'track_open', 'log_saved'],
   routines: ['routines_open', 'routine_form_open', 'routine_saved'],
+  voice: ['voice_take', 'voice_search', 'voice_search_review', 'voice_log'],
 };
 
 function mobileScreenFiles() {

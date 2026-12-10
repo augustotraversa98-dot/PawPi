@@ -138,6 +138,9 @@ export const RATE_LIMITS = {
   // far below these; the daily bucket caps the cost of one account.
   site_assistant: { limit: 20, windowSeconds: 600 },
   site_assistant_daily: { limit: 60, windowSeconds: 86400 },
+  // One shared daily bucket for the website AI editor (subject "site-assistant:all"): 500 edits a day on Claude Haiku 5.5
+  // (~3k tokens in, ~1k out ≈ $0.001 each) is at most about $0.50 a day, whatever happens.
+  site_assistant_all_daily: { limit: 500, windowSeconds: 86400 },
   // Business onboarding (website or spoken description → a proposed profile). Each request is a paid model call (and, for
   // a website, an outbound fetch), per account; one shared daily bucket (subject "business-import:all") caps total spend:
   // 500 reads a day at about $0.003 each (Claude Haiku) is at most about $1.50 a day, whatever happens.
@@ -148,6 +151,11 @@ export const RATE_LIMITS = {
   business_transcribe: { limit: 15, windowSeconds: 600 },
   business_transcribe_daily: { limit: 60, windowSeconds: 86400 },
   business_transcribe_all_daily: { limit: 1000, windowSeconds: 86400 },
+  // Panel voice actions ("Do it by voice"): one cheap Haiku call each (< $0.001), so the shared bucket caps the whole
+  // feature at about $1.50 a day even if every business used it all day.
+  panel_voice: { limit: 20, windowSeconds: 600 },
+  panel_voice_daily: { limit: 80, windowSeconds: 86400 },
+  panel_voice_all_daily: { limit: 1500, windowSeconds: 86400 },
 };
 
 const RATE_LIMITED_CODE = 'rate_limited';

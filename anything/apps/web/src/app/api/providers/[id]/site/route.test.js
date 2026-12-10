@@ -8,7 +8,7 @@ import sql from "@/app/api/utils/sql";
 import { loadSiteForProvider } from "@/lib/sites/load";
 
 vi.mock("@/auth", () => ({ auth: vi.fn() }));
-vi.mock("@/app/api/utils/sql", () => ({ default: vi.fn() }));
+vi.mock("@/app/api/utils/sql", () => ({ default: vi.fn(), getActiveTx: () => null }));
 vi.mock("@/lib/sites/load", () => ({ loadSiteForProvider: vi.fn() }));
 
 const SESSION = { user: { id: 42 }, expires: "9999999999" };
@@ -100,5 +100,37 @@ describe("PATCH site", () => {
       .mockResolvedValueOnce(OWNER)
       .mockRejectedValueOnce(Object.assign(new Error("relation does not exist"), { code: "42P01" }));
     expect((await PATCH(req("PATCH", { theme: "clinico" }), PARAMS)).status).toBe(503);
+  });
+  it("saves the business's own colour", async () => {
+    auth.mockResolvedValue(SESSION);
+    sql.mockResolvedValueOnce([PROFILE_ROW]).mockResolvedValueOnce(OWNER).mockResolvedValueOnce([]).mockResolvedValueOnce([]);
+    loadSiteForProvider.mockResolvedValue({ ...MODEL, site: { ...MODEL.site, brand_color: "#1a7f5a" } });
+    const res = await PATCH(req("PATCH", { brand_color: "#1A7F5A" }), PARAMS);
+    expect(res.status).toBe(200);
+    expect(allText()).toContain("SET brand_color");
+    const updateCall = sql.mock.calls.find((c) => (c?.[0] ?? []).join(" ").includes("SET brand_color"));
+    expect(updateCall).toContain("#1a7f5a");
+    const body = await res.json();
+    expect(body.site.brand_color).toBe("#1a7f5a");
+    expect(body.brand_color_unavailable).toBeUndefined();
+  });
+
+  it("saves the rest and flags the colour while 0193 is not applied", async () => {
+    auth.mockResolvedValue(SESSION);
+    sql
+      .mockResolvedValueOnce([PROFILE_ROW])
+      .mockResolvedValueOnce(OWNER)
+      .mockResolvedValueOnce([])
+      .mockRejectedValueOnce(Object.assign(new Error("column does not exist"), { code: "42703" }));
+    loadSiteForProvider.mockResolvedValue(MODEL);
+    const res = await PATCH(req("PATCH", { tagline: "Hola", brand_color: "#1a7f5a" }), PARAMS);
+    expect(res.status).toBe(200);
+    expect((await res.json()).brand_color_unavailable).toBe(true);
+  });
+
+  it("422 on a colour that is not a hex colour", async () => {
+    auth.mockResolvedValue(SESSION);
+    sql.mockResolvedValueOnce([PROFILE_ROW]).mockResolvedValueOnce(OWNER);
+    expect((await PATCH(req("PATCH", { brand_color: "red; background:url(x)" }), PARAMS)).status).toBe(422);
   });
 });
