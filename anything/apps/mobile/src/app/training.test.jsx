@@ -12,12 +12,15 @@ let mockPush;
 let mockCompletedSet;
 let mockToggle;
 let mockParams;
+const mockBack = jest.fn();
+const mockReplace = jest.fn();
+let mockCanGoBack = true;
 
 jest.mock("react-i18next", () =>
   require("@/i18n/testMock").makeReactI18nextMock(),
 );
 jest.mock("expo-router", () => ({
-  useRouter: () => ({ back: jest.fn(), push: mockPush }),
+  useRouter: () => ({ back: mockBack, push: mockPush, replace: mockReplace, canGoBack: () => mockCanGoBack }),
   useLocalSearchParams: () => mockParams,
 }));
 jest.mock("lucide-react-native", () =>
@@ -151,4 +154,27 @@ test("is withheld until the tab is first opened, then mounts", () => {
   expect(screen.queryByText(new RegExp(firstProgram.title))).toBeNull();
   act(() => fake.focus());
   expect(screen.getByText(new RegExp(firstProgram.title))).toBeTruthy();
+});
+
+
+// Care left the tab bar on 2026-12-10 (Voice is the centre tab): it is opened from the Profile menu, so it has its own back.
+describe("Care as a pushed screen", () => {
+  beforeEach(() => {
+    mockBack.mockClear();
+    mockReplace.mockClear();
+  });
+  test("back returns to where the owner came from", () => {
+    mockCanGoBack = true;
+    const screen = render(<TrainingScreen />);
+    fireEvent.press(screen.getByTestId("care-back"));
+    expect(mockBack).toHaveBeenCalledTimes(1);
+    expect(mockReplace).not.toHaveBeenCalled();
+  });
+  test("opened by a link with no history, back lands on the Profile tab (never a dead end)", () => {
+    mockCanGoBack = false;
+    const screen = render(<TrainingScreen />);
+    fireEvent.press(screen.getByTestId("care-back"));
+    expect(mockReplace).toHaveBeenCalledWith("/(tabs)/more");
+    mockCanGoBack = true;
+  });
 });

@@ -153,6 +153,9 @@ export default function RootLayout() {
             <Stack.Screen name="pet-profile" />
             {/* Quick add (Smart Entry): reached from Health and the pet profile only while the server says it is on. */}
             <Stack.Screen name="quick-add" />
+            {/* Care (Learn | Hire): the centre tab until Voice took its place; now opened from the Profile menu.
+                Same /training URL as when it was a tab, so old links still land here. */}
+            <Stack.Screen name="training" />
             <Stack.Screen name="follows" />
             {/* Emergency Card (ticket 2.51) — owner-facing; the public tag/vet pages are web. */}
             <Stack.Screen name="emergency-card" />

@@ -8,7 +8,8 @@
     "storesVets": "Tiendas y Veterinarias",
     "storesTab": "Tiendas",
     "more": "Más",
-    "profile": "Perfil"
+    "profile": "Perfil",
+    "voice": "Voz"
   },
   "dogProfile": {
     "loading": "Cargando perfil...",
@@ -73,6 +74,41 @@
     "segHire": "Contratar",
     "walkerEntryTitle": "Paseadores",
     "walkerEntryBody": "Pedí un paseo o encontrá uno ahora"
+  },
+  "voiceHome": {
+    "title": "Hablale a PawPi",
+    "subtitle": "Tocá, decilo y revisalo. No se guarda nada hasta que confirmes.",
+    "yourPet": "tu mascota",
+    "tapToTalk": "Tocá para hablar",
+    "tapToStop": "Tocá para terminar",
+    "startLabel": "Empezar a hablar",
+    "stopLabel": "Terminar y pasarlo a texto",
+    "starting": "Encendiendo el micrófono…",
+    "listening": "Escuchando… tocá de nuevo cuando termines.",
+    "listeningLeft_one": "Escuchando… queda {{count}} segundo. Tocá de nuevo cuando termines.",
+    "listeningLeft_other": "Escuchando… quedan {{count}} segundos. Tocá de nuevo cuando termines.",
+    "transcribing": "Pasándolo a texto…",
+    "canTitle": "Qué podés decir",
+    "logTitle": "Registrar el día",
+    "logExample": "“{{name}} comió 200 g a las 8 y paseamos 30 minutos”",
+    "remindTitle": "Crear recordatorios",
+    "remindExample": "“Recordame la pastilla de {{name}} cada 12 horas por 7 días”",
+    "vetTitle": "Visitas al vet, vacunas y peso",
+    "vetExample": "“Hoy le pusieron la antirrábica, {{name}} pesa 12,4 kg”",
+    "findTitle": "Buscar un vet, paseador o tienda",
+    "findBody": "Decilo en la búsqueda de Tiendas",
+    "findLabel": "Abrir la búsqueda de Tiendas",
+    "limitsTitle": "Bueno saber",
+    "limitSeconds_one": "Hasta {{count}} segundo cada vez.",
+    "limitSeconds_other": "Hasta {{count}} segundos cada vez.",
+    "limitDaily_one": "Hasta {{count}} grabación por día, por ahora.",
+    "limitDaily_other": "Hasta {{count}} grabaciones por día, por ahora.",
+    "limitReview": "Revisás cada ítem antes de que se guarde.",
+    "limitInternet": "Necesita conexión a internet.",
+    "typeInstead": "¿Preferís escribir? Escribilo",
+    "noPet": "Primero agregá a tu mascota y después hablá para registrar.",
+    "notAllowed": "Podés ver esta mascota pero no agregar a sus registros. Pedile a su dueño permiso para editar.",
+    "offline": "Estás sin conexión. La voz necesita internet."
   },
   "moderation": {
     "deleteCommentTitle": "¿Eliminar comentario?",
@@ -5156,6 +5192,7 @@
     "paymentNotStartedBody": "No pudimos abrir la ventana de pago, así que no se cobró nada. Probá de nuevo."
   },
   "ownerMenu": {
+    "care": "Cuidado y entrenamiento",
     "openMenu": "Abrir menú",
     "closeMenu": "Cerrar menú",
     "sectionCommunity": "COMUNIDAD",

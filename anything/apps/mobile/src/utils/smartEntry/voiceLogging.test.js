@@ -133,7 +133,13 @@ describe("server calls", () => {
       voiceProvider: "deepgram",
       maxSeconds: 45,
       voiceAllowed: true,
+      dailyTakes: null,
     });
+    // The daily take limit the Voice tab shows: a positive whole number, else left out.
+    global.fetch = jest.fn(async () => answer(200, { enabled: true, voice: true, dailyTakes: 40 }));
+    expect((await fetchSmartEntryStatus()).dailyTakes).toBe(40);
+    global.fetch = jest.fn(async () => answer(200, { enabled: true, voice: true, dailyTakes: "40" }));
+    expect((await fetchSmartEntryStatus()).dailyTakes).toBeNull();
     global.fetch = jest.fn(async () => answer(200, { enabled: true, voice: true, voiceAllowed: false }));
     expect((await fetchSmartEntryStatus()).voiceAllowed).toBe(false);
     global.fetch = jest.fn(async () => answer(200, { enabled: true, voice: true, maxSeconds: 999 }));

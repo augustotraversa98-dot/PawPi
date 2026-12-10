@@ -292,6 +292,14 @@ export function OwnerMenu() {
                 color={C.apricot}
                 onPress={() => goMenu("/memories")}
               />
+              {/* Care (training curriculum + hire walkers, sitters, daycare, trainers) lived on the centre tab until
+                  Voice took that place (2026-12-10). */}
+              <MenuItem
+                title={t("ownerMenu.care")}
+                emoji="🎾"
+                color={C.sageDark}
+                onPress={() => goMenu("/training")}
+              />
               <MenuItem
                 title={t("ownerMenu.reminders")}
                 emoji="🔔"

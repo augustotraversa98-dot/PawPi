@@ -40,6 +40,8 @@ const ALLOWED = {
     "the only child is VoiceConsentScreen, which pads itself by insets.top / insets.bottom (R2-J-08)",
   "components/Services/SearchVoiceButton.jsx#0":
     "the talk-to-search consent: the only child is VoiceConsentScreen, which pads itself by insets.top / insets.bottom",
+  "app/(tabs)/voice.jsx#0":
+    "the Voice tab's consent: the only child is VoiceConsentScreen, which pads itself by insets.top / insets.bottom",
   "app/service/provider.jsx#0":
     "product-detail pageSheet: the body is ProductDetail, which pads its scroll end and Add-to-cart bar by the bottom inset (R2-H-15)",
   "components/Providers/StorefrontCatalog.jsx#0":

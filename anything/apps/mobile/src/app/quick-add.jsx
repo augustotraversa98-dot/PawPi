@@ -30,6 +30,7 @@ import { guidedTopicsFor } from "@/utils/smartEntry/guided";
 // Voice: when the server can transcribe (status.voice) the app records a short take and sends it; otherwise the phone's
 // own dictation, when the build has it. Pets: the owner can talk about all the pets they may log for; each item says which
 // pet it is for and can be changed. Guided (?guided=1): one question at a time about the active pet, e.g. after onboarding.
+// From the Voice tab (?text=…): the box opens with what was said, so the owner checks it and taps Review.
 
 const MAX_PETS = 10;
 
@@ -70,7 +71,11 @@ export default function QuickAddScreen() {
   const topic = guided ? topics[step] : undefined;
   const finishedGuide = guided && step >= topics.length;
 
-  const [text, setText] = useState("");
+  // ?text=…: what was said on the Voice tab, ready to check and send with Review (the consent says the text goes to the
+  // server when the owner taps Review, so it is never sent on arrival).
+  const [text, setText] = useState(() =>
+    typeof params.text === "string" ? params.text.slice(0, MAX_TEXT_LENGTH) : "",
+  );
   const [reading, setReading] = useState(false);
   const [problem, setProblem] = useState(null); // offline | busy | disabled | denied | failed | nothing
   const [review, setReview] = useState(null); // { petId, today, drafts, questions }

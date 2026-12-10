@@ -181,6 +181,7 @@ describe("every menu item opens its own screen", () => {
     ["Household & pets", "/household"], // the household screen used to have NO entry point at all (audit M10)
     ["Lost & Found", "/lost-found"],
     ["Memories & Wrapped", "/memories"],
+    ["Care & training", "/training"], // the old centre tab, in the menu since Voice took its place (2026-12-10)
     ["Reminders & Routines", "/(tabs)/more/reminders"],
     ["Settings", "/(tabs)/more/settings"],
   ];
