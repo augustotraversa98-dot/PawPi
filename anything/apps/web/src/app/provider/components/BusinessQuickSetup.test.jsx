@@ -13,6 +13,12 @@ vi.mock("../hooks/useProviders", () => ({
   useCreateAvailabilityWindow: vi.fn(),
   useCreateService: vi.fn(),
   useCreateShopProduct: vi.fn(),
+  useSaveProviderSite: vi.fn(),
+}));
+vi.mock("./ImageUploader", () => ({
+  default: ({ onChange, label }) => (
+    <button type="button" onClick={() => onChange(["https://cdn.example.com/logo.png"])}>{`upload ${label}`}</button>
+  ),
 }));
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn(), info: vi.fn() } }));
 
@@ -24,11 +30,12 @@ import {
   useCreateAvailabilityWindow,
   useCreateService,
   useCreateShopProduct,
+  useSaveProviderSite,
 } from "../hooks/useProviders";
 import { toast } from "sonner";
 import BusinessQuickSetup from "./BusinessQuickSetup";
 
-let importMutate, profileMutate, locationMutate, windowAsync, serviceAsync, productAsync;
+let siteMutate, importMutate, profileMutate, locationMutate, windowAsync, serviceAsync, productAsync;
 
 const RESPONSE = {
   found: true,
@@ -45,6 +52,9 @@ const RESPONSE = {
     ],
     services: [{ name: "Bath", price: 15000, duration_min: 60 }],
     products: [{ name: "Collar", price: 3000 }],
+    tagline: "Baths and cuts in Palermo",
+    brand_color: "#2e7d32",
+    site_theme: "calido",
   },
 };
 
@@ -63,6 +73,8 @@ beforeEach(() => {
   useCreateAvailabilityWindow.mockReturnValue({ mutateAsync: windowAsync, isPending: false });
   useCreateService.mockReturnValue({ mutateAsync: serviceAsync, isPending: false });
   useCreateShopProduct.mockReturnValue({ mutateAsync: productAsync, isPending: false });
+  siteMutate = vi.fn((_c, { onSuccess }) => onSuccess({}));
+  useSaveProviderSite.mockReturnValue({ mutate: siteMutate, isPending: false });
 });
 
 const PROVIDER = { id: 3, name: "Pelu", website_url: "pelu.example.com" };
@@ -76,11 +88,44 @@ describe("BusinessQuickSetup", () => {
       expect.any(Object),
     );
     expect(screen.getByDisplayValue("Grooming salon in Palermo.")).toBeInTheDocument();
+    // The website is OFFERED, not built: only the question shows until they say yes.
+    expect(screen.getByText("Do you want us to create a website from everything you've added?")).toBeInTheDocument();
+    expect(screen.queryByText("Build my website")).not.toBeInTheDocument();
     expect(screen.getByDisplayValue("Bath")).toBeInTheDocument();
     expect(screen.getByDisplayValue("Collar")).toBeInTheDocument();
     expect(profileMutate).not.toHaveBeenCalled();
     expect(serviceAsync).not.toHaveBeenCalled();
     expect(windowAsync).not.toHaveBeenCalled();
+    expect(siteMutate).not.toHaveBeenCalled();
+  });
+
+  it("offers the website; on yes it asks for branding and saves a draft (never live)", async () => {
+    const profileAsync = vi.fn().mockResolvedValue({});
+    useUpdateProviderProfile.mockReturnValue({ mutate: profileMutate, mutateAsync: profileAsync, isPending: false });
+    render(<BusinessQuickSetup providerId={3} provider={PROVIDER} />);
+    fireEvent.click(screen.getByText("Read my website"));
+    fireEvent.click(screen.getByText("Yes, create it"));
+    fireEvent.change(screen.getByLabelText("Short line under your name"), { target: { value: "Spa for dogs in Palermo" } });
+    fireEvent.click(screen.getByText("Clinical"));
+    fireEvent.click(screen.getByText("upload Your logo"));
+    expect(screen.getByText("Pets for adoption").closest("a")).toHaveAttribute("href", "/provider/adoption");
+    fireEvent.click(screen.getByText("Build my website"));
+    await waitFor(() => expect(siteMutate).toHaveBeenCalled());
+    expect(profileAsync).toHaveBeenCalledWith({ logo_url: "https://cdn.example.com/logo.png" });
+    expect(siteMutate).toHaveBeenCalledWith(
+      { theme: "clinico", tagline: "Spa for dogs in Palermo", about: "Grooming salon in Palermo.", brand_color: "#2e7d32" },
+      expect.any(Object),
+    );
+    expect(siteMutate.mock.calls[0][0]).not.toHaveProperty("status");
+    expect(screen.getByText("Preview and publish it").closest("a")).toHaveAttribute("href", "/provider/site");
+  });
+
+  it("no thanks builds nothing", () => {
+    render(<BusinessQuickSetup providerId={3} provider={PROVIDER} />);
+    fireEvent.click(screen.getByText("Read my website"));
+    fireEvent.click(screen.getByText("No, thanks"));
+    expect(screen.queryByText("Do you want us to create a website from everything you've added?")).not.toBeInTheDocument();
+    expect(siteMutate).not.toHaveBeenCalled();
   });
 
   it("the typed tab sends the owner's words", () => {

@@ -60,7 +60,9 @@ export async function loadPublicSite(slug) {
         p.website_url, p.instagram_url, p.facebook_url, p.google_maps_url,
         (SELECT ROUND(AVG(r.rating)::numeric, 1) FROM provider_reviews r WHERE r.provider_id = p.id AND r.hidden_at IS NULL) AS avg_rating,
         (SELECT COUNT(*)::int FROM provider_reviews r WHERE r.provider_id = p.id AND r.hidden_at IS NULL) AS review_count,
-        s.status AS site_status, s.theme, s.tagline, s.about, s.whatsapp
+        s.status AS site_status, s.theme, s.tagline, s.about, s.whatsapp,
+        -- brand_color arrives with 0193; read through to_jsonb so this works before and after it.
+        to_jsonb(s)->>'brand_color' AS brand_color
       FROM providers p
       JOIN provider_sites s ON s.provider_id = p.id
       WHERE p.slug = ${slug} AND p.status = 'published' AND s.status = 'live'
@@ -91,7 +93,8 @@ export async function loadSiteForProvider(providerId) {
     // In a SAVEPOINT: a missing table must not abort the request's transaction (the content reads follow).
     const siteRows = await withSavepoint(
       () => sql`
-        SELECT status AS site_status, theme, tagline, about, whatsapp, published_at, updated_at
+        SELECT status AS site_status, theme, tagline, about, whatsapp, published_at, updated_at,
+          to_jsonb(provider_sites)->>'brand_color' AS brand_color
         FROM provider_sites
         WHERE provider_id = ${providerId}
         LIMIT 1
@@ -130,6 +133,7 @@ function toModel(row, content) {
       tagline: row.tagline ?? null,
       about: row.about ?? null,
       whatsapp: row.whatsapp ?? null,
+      brand_color: row.brand_color ?? null,
       published_at: row.published_at ?? null,
     },
     ...content,

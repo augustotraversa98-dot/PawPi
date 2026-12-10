@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { Check, Globe, Loader2, Mic, Square, Wand2, X, Plus } from "lucide-react";
+import { Check, ExternalLink, Globe, Loader2, Mic, Square, Wand2, X, Plus } from "lucide-react";
 import { toast } from "sonner";
 import {
   useBusinessImport,
@@ -9,7 +9,10 @@ import {
   useCreateAvailabilityWindow,
   useCreateService,
   useCreateShopProduct,
+  useSaveProviderSite,
 } from "../hooks/useProviders";
+import { normalizeHex, textOn, tint } from "@/lib/sites/brand";
+import ImageUploader from "./ImageUploader";
 import { COLORS } from "../lib/colors";
 import { WEEKDAYS, weekdayName } from "../lib/hours";
 import { dollarsToCents, importedPriceToInput, parseDurationMin } from "../lib/money";
@@ -24,7 +27,12 @@ import { serverErrorMessage } from "../i18n/lib/serverError";
 // or talks / types about itself (each voice take is transcribed and appended to an editable box). The server proposes a
 // draft profile; NOTHING is saved until the business accepts a part, and each part is saved through the existing
 // owner routes (profile PATCH, locations, availability windows, services, shop products), so validation + RLS apply.
+// The last part OFFERS the business its own website (PawPi Site, /sitio/<slug>): "Create a website from everything you
+// added? Yes / No". Nothing is built unless they say yes. On yes we ask for their branding: colour (pre-filled from their
+// old website, or what they said), logo, look, a tagline and an about text, and point them to add photos of products and
+// pets for adoption. Saving keeps it a DRAFT; publishing stays an explicit step on My website, after the preview.
 
+const SITE_THEMES = ["calido", "clinico", "jugueton"]; // i18n-ok: theme ids; the labels come from t.site.looks
 const TABS = ["website", "talk"]; // i18n-ok: tab ids; the labels come from t.tabs
 const MAX_TAKE_SECONDS = 55; // the server allows 60 by default; stop a little early so a take is never refused
 
@@ -56,6 +64,7 @@ export default function BusinessQuickSetup({ providerId, provider }) {
   const createWindow = useCreateAvailabilityWindow(providerId);
   const createService = useCreateService(providerId);
   const createProduct = useCreateShopProduct(providerId);
+  const saveSite = useSaveProviderSite(providerId);
 
   const [tab, setTab] = useState(provider?.website_url ? "website" : "talk");
   const [url, setUrl] = useState(provider?.website_url ?? "");
@@ -65,6 +74,7 @@ export default function BusinessQuickSetup({ providerId, provider }) {
   const [result, setResult] = useState(null); // { pages, description, contact, links, hours, rows }
   const [done, setDone] = useState({}); // section → "applied" | "skipped"
   const [notConfigured, setNotConfigured] = useState(false);
+  const [siteOffer, setSiteOffer] = useState(null); // null = asking, "yes" = branding step
   const stopRef = useRef(null);
 
   useEffect(() => {
@@ -135,7 +145,16 @@ export default function BusinessQuickSetup({ providerId, provider }) {
             return;
           }
           setDone({});
+          setSiteOffer(null);
+          const theme = d.site_theme || (provider?.provider_type === "vet" ? "clinico" : "calido"); // i18n-ok: ids
           setResult({
+            site: {
+              logo: provider?.logo_url ?? "",
+              tagline: d.tagline ?? "",
+              about: d.description ?? "",
+              color: normalizeHex(d.brand_color) ?? "",
+              theme,
+            },
             pages: data.pages ?? [],
             description: d.description ?? "",
             contact: { address: d.address ?? "", phone: d.phone ?? "" },
@@ -226,6 +245,32 @@ export default function BusinessQuickSetup({ providerId, provider }) {
     }
   };
 
+  const acceptSite = async () => {
+    const site = result.site;
+    if (site.logo && site.logo !== (provider?.logo_url ?? "")) {
+      try {
+        await updateProfile.mutateAsync({ logo_url: site.logo });
+      } catch (err) {
+        toast.error(failed(err, t.errors.site));
+        return;
+      }
+    }
+    const changes = {
+      theme: site.theme,
+      tagline: site.tagline.trim() || null,
+      about: site.about.trim() || null,
+      brand_color: normalizeHex(site.color),
+    };
+    saveSite.mutate(changes, {
+      onSuccess: (data) => {
+        toast.success(t.done.site);
+        if (data?.brand_color_unavailable && changes.brand_color) toast.info(t.site.colourLater);
+        mark("site", "applied");
+      },
+      onError: (err) => toast.error(err?.status === 503 ? t.site.unavailable : failed(err, t.errors.site)),
+    });
+  };
+
   const applyRow = async (row) => {
     if (!row.name?.trim()) {
       toast.error(tc.nameRequired);
@@ -274,6 +319,7 @@ export default function BusinessQuickSetup({ providerId, provider }) {
   };
 
   const saving =
+    saveSite.isPending ||
     updateProfile.isPending || createLocation.isPending || createWindow.isPending || createService.isPending || createProduct.isPending;
   const pendingRows = result?.rows.filter((r) => r.status === "pending") ?? [];
   const busy = importer.isPending;
@@ -473,8 +519,134 @@ export default function BusinessQuickSetup({ providerId, provider }) {
               </div>
             </div>
           )}
+
+          <SiteDraft
+            site={result.site}
+            name={provider?.name || ""}
+            status={done.site}
+            offer={siteOffer}
+            onYes={() => setSiteOffer("yes")}
+            t={t}
+            saving={saving}
+            onChange={(change) => patch("site", { ...result.site, ...change })}
+            onAccept={acceptSite}
+            onSkip={() => mark("site", "skipped")}
+          />
         </div>
       )}
+    </div>
+  );
+}
+
+// The business's own website, drafted from what we read. A small live sample shows the colour and look before saving.
+function SiteDraft({ site, name, status, offer, onYes, t, saving, onChange, onAccept, onSkip }) {
+  if (status === "skipped") return null;
+  const s = t.site;
+  if (status !== "applied" && offer !== "yes") {
+    return (
+      <div className="rounded-xl border-2 p-3" style={{ borderColor: COLORS.peach, backgroundColor: COLORS.cream }}>
+        <p className="text-sm font-bold text-[#3B241B]">{s.offer}</p>
+        <p className="mt-1 text-xs text-[#7A6254]">{s.offerHint}</p>
+        <div className="mt-3 flex gap-2">
+          <button type="button" onClick={onYes} className={`${pill} text-white`} style={{ backgroundColor: COLORS.coral }}>
+            <Check className="h-3.5 w-3.5" />
+            {s.yes}
+          </button>
+          <button type="button" onClick={onSkip} className={`${pill} border border-[#FFD9B3] bg-white font-semibold text-[#7A6254]`}>
+            <X className="h-3.5 w-3.5" />
+            {s.no}
+          </button>
+        </div>
+      </div>
+    );
+  }
+  const colour = normalizeHex(site.color);
+  const accent = colour ?? (site.theme === "clinico" ? COLORS.brown : COLORS.coral);
+  const hero = colour ? tint(colour) : site.theme === "jugueton" ? "#FFD9B3" : site.theme === "clinico" ? "#FFF7EF" : "#F8EBDD";
+  if (status === "applied") {
+    return (
+      <div className="rounded-xl border border-[#FFD9B3] bg-white p-3">
+        <p className="flex items-center gap-2 text-sm font-bold text-[#3B241B]">
+          <Check className="h-4 w-4" style={{ color: COLORS.terracotta }} />
+          {s.saved}
+        </p>
+        <a href="/provider/site" className={`${pill} mt-2 text-white`} style={{ backgroundColor: COLORS.coral }}>
+          <ExternalLink className="h-3.5 w-3.5" />
+          {s.reviewAndPublish}
+        </a>
+      </div>
+    );
+  }
+  return (
+    <div className="rounded-xl border border-[#FFD9B3] bg-white p-3">
+      <div className="mb-1 flex items-center gap-2">
+        <p className="flex-1 text-sm font-bold text-[#3B241B]">{s.heading}</p>
+        <button type="button" onClick={onAccept} disabled={saving} className={`${pill} text-white`} style={{ backgroundColor: COLORS.coral }}>
+          <Check className="h-3.5 w-3.5" />
+          {s.accept}
+        </button>
+      </div>
+      <p className="mb-3 text-xs text-[#7A6254]">{s.explain}</p>
+
+      <div className="mb-3 overflow-hidden rounded-xl border border-[#F0E0D0]" aria-hidden="true">
+        <div className="flex items-center gap-3 px-4 py-4" style={{ backgroundColor: hero }}>
+          {site.logo && <img src={site.logo} alt="" className="h-12 w-12 shrink-0 rounded-full border-2 border-white object-cover" />}
+          <div>
+          <p className="text-lg font-extrabold tracking-tight text-[#3B241B]">{name || s.yourBusiness}</p>
+          {site.tagline.trim() && <p className="mt-1 text-sm text-[#3B241B]">{site.tagline.trim()}</p>}
+          <span className="mt-3 inline-block rounded-full px-4 py-1.5 text-xs font-extrabold"
+            style={{ backgroundColor: accent, color: textOn(accent) }}>
+            {s.sampleButton}
+          </span>
+          </div>
+        </div>
+      </div>
+
+      <p className="mb-1 text-xs font-semibold text-[#7A6254]">{s.logo}</p>
+      <div className="mb-3">
+        <ImageUploader value={site.logo ? [site.logo] : []} max={1} label={s.logo}
+          onChange={(urls) => onChange({ logo: urls[0] ?? "" })} />
+      </div>
+
+      <label className="mb-1 block text-xs font-semibold text-[#7A6254]" htmlFor="qs-tagline">{s.tagline}</label>
+      <input id="qs-tagline" value={site.tagline} maxLength={140} onChange={(e) => onChange({ tagline: e.target.value })}
+        placeholder={s.taglinePlaceholder} className={`${cell} mb-2 w-full`} />
+      <label className="mb-1 block text-xs font-semibold text-[#7A6254]" htmlFor="qs-about">{s.about}</label>
+      <textarea id="qs-about" rows={3} value={site.about} maxLength={2000} onChange={(e) => onChange({ about: e.target.value })}
+        className={`${cell} mb-2 w-full resize-y`} />
+
+      <div className="flex flex-wrap items-center gap-2">
+        <label className="flex items-center gap-2 text-xs font-semibold text-[#7A6254]">
+          <input type="color" value={colour ?? "#ff6f61"} onChange={(e) => onChange({ color: e.target.value })}
+            aria-label={s.colour} className="h-8 w-10 cursor-pointer rounded border border-[#FFD9B3] bg-white" />
+          {colour ? s.colour : s.colourNone}
+        </label>
+        {colour && (
+          <button type="button" onClick={() => onChange({ color: "" })} className="text-xs font-semibold text-[#7A6254] underline">
+            {s.colourReset}
+          </button>
+        )}
+        <span className="ml-auto flex gap-1" role="group" aria-label={s.look}>
+          {SITE_THEMES.map((key) => (
+            <button key={key} type="button" aria-pressed={site.theme === key} onClick={() => onChange({ theme: key })}
+              className="rounded-full px-3 py-1 text-xs font-semibold"
+              style={site.theme === key
+                ? { backgroundColor: COLORS.brown, color: COLORS.cream }
+                : { border: "1px solid #F0E0D0", color: COLORS.brown, background: "#FFF7EF" }}>
+              {s.looks[key]}
+            </button>
+          ))}
+        </span>
+      </div>
+
+      <div className="mt-3 rounded-lg bg-[#FFF7EF] p-2.5 text-xs text-[#3B241B]">
+        <p className="font-semibold">{s.photos}</p>
+        <p className="mt-1 flex flex-wrap gap-x-3 gap-y-1">
+          <a href="/provider/shop" className="font-bold underline">{s.photosProducts}</a>
+          <a href="/provider/adoption" className="font-bold underline">{s.photosAdoption}</a>
+          <a href="/provider/services" className="font-bold underline">{s.photosServices}</a>
+        </p>
+      </div>
     </div>
   );
 }

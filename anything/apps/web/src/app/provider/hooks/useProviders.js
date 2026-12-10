@@ -660,6 +660,21 @@ export function useBusinessImport(providerId) {
   });
 }
 
+// The business's own PawPi Site (provider_sites): save its look / colour / texts as a DRAFT from the setup review.
+// Same PATCH as the My website screen; publishing stays a separate, explicit step there.
+export function useSaveProviderSite(providerId) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (changes) =>
+      getJson(`/api/providers/${providerId}/site`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(changes ?? {}),
+      }),
+    onSuccess: (data) => queryClient.setQueryData(["provider-site", String(providerId ?? "")], data),
+  });
+}
+
 // One voice take (a WAV Blob) → { text } (or { text: "", degraded: true }). Same speech-to-text as Quick add.
 export function useBusinessTranscribe(providerId) {
   return useMutation({
