@@ -52,3 +52,17 @@ export function useWithdrawCarePlan(providerId, petId) {
     onSuccess: () => queryClient.invalidateQueries({ queryKey: carePlansKey(providerId, petId) }),
   });
 }
+
+/** The business changes a treatment it sent (0188): `{ planId, ...fields }`. */
+export function useUpdateCarePlan(providerId, petId) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ planId, ...body }) =>
+      getJson(`/api/providers/${providerId}/care-plans/${planId}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "update", ...body }),
+      }),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: carePlansKey(providerId, petId) }),
+  });
+}

@@ -6,6 +6,9 @@
 //     anyway and a warning card stays here (with "Turn on") while the treatment runs.
 //   • The accepted treatment is an ordinary medication routine: paused, edited or deleted from Reminders.
 //   • The vet's name is tappable: Chat (with a first line already written) or View profile (useVetContact).
+//   • The vet changed a treatment (0188): the owner never edits what a vet prescribed. A change to an accepted treatment
+//     shows here, each field old (struck through) against new, with Accept change and Decline only; nothing on the phone
+//     changes until it is accepted. A change made before the owner answered shows on the waiting card.
 
 import React, { useCallback, useEffect, useState } from "react";
 import { Alert, AppState, Pressable, Text, View } from "react-native";
@@ -19,6 +22,7 @@ import { COLORS, SPACING, TYPE, RADIUS } from "@/constants/theme";
 import { CARE_PLANS_KEY, answerCarePlan, useCarePlans } from "@/hooks/useCarePlans";
 import useRoutinesStore from "@/store/routinesStore";
 import { getLocalPostDateString } from "@/utils/dateUtils";
+import { formatDisplayDate } from "@/utils/canonicalDateTime";
 import { getNotificationPermissionGranted, requestNotificationPermissions } from "@/utils/notifications";
 import { useVetContact } from "./useVetContact";
 
@@ -30,6 +34,46 @@ export function scheduleLine(t, plan) {
   return plan.durationDays
     ? t("carePlans.scheduleDays", { times, count: plan.durationDays })
     : t("carePlans.scheduleOngoing", { times });
+}
+
+const CHANGE_FIELDS = ["title", "dose", "times", "duration_days", "start_date", "instructions"];
+
+/** One change as [{ field, label, from, to }] in the app language (0188). Exported for tests. */
+export function changeRows(t, values) {
+  const text = (field, v) => {
+    if (v == null || v === "" || (Array.isArray(v) && v.length === 0)) {
+      return field === "duration_days" ? t("carePlans.change.ongoing") : t("carePlans.change.empty");
+    }
+    if (field === "times") return [].concat(v).join(" · ");
+    if (field === "duration_days") return t("carePlans.change.days", { count: Number(v) });
+    if (field === "start_date") return formatDisplayDate(v) || String(v);
+    return String(v);
+  };
+  return CHANGE_FIELDS.filter((f) => values && values[f]).map((f) => ({
+    field: f,
+    label: t(`carePlans.change.field.${f}`),
+    from: text(f, values[f].old),
+    to: text(f, values[f].new),
+  }));
+}
+
+/** Old (struck through) against new, one block per field. */
+function ChangeRows({ t, values, testID }) {
+  return (
+    <View style={{ gap: SPACING.sm }} testID={testID}>
+      {changeRows(t, values).map((r) => (
+        <View key={r.field} accessible accessibilityLabel={t("carePlans.change.a11y", r)}>
+          <Text style={[TYPE.footnote, { color: COLORS.mutedBrown, fontWeight: "700" }]}>{r.label}</Text>
+          <Text style={[TYPE.callout, { color: COLORS.mutedBrown, textDecorationLine: "line-through" }]}>
+            {t("carePlans.change.before")} {r.from}
+          </Text>
+          <Text style={[TYPE.callout, { color: COLORS.warmBrown, fontWeight: "700" }]}>
+            {t("carePlans.change.now")} {r.to}
+          </Text>
+        </View>
+      ))}
+    </View>
+  );
 }
 
 function Button({ label, onPress, primary, block, disabled, testID }) {
@@ -91,7 +135,10 @@ export function CarePlansSection({ currentPetId }) {
   const plans = data?.plans ?? [];
   const waiting = plans.filter((p) => p.status === "waiting");
   const running = plans.filter((p) => p.running);
-  if (waiting.length === 0 && !(granted === false && running.length > 0)) return <InlineNotice notice={notice} />;
+  const changed = plans.filter((p) => p.status === "accepted" && p.pendingChange);
+  if (waiting.length === 0 && changed.length === 0 && !(granted === false && running.length > 0)) {
+    return <InlineNotice notice={notice} />;
+  }
 
   const refresh = (petId) => {
     queryClient.invalidateQueries({ queryKey: CARE_PLANS_KEY });
@@ -148,6 +195,22 @@ export function CarePlansSection({ currentPetId }) {
       { text: t("carePlans.reason.other"), onPress: () => send("other") },
       { text: t("common.cancel", "Cancel"), style: "cancel" },
     ]);
+  };
+
+  const answerChange = async (plan, accept) => {
+    setBusyId(`change-${plan.id}`);
+    try {
+      const res = await answerCarePlan(plan.id, {
+        action: accept ? "accept_change" : "decline_change",
+        changeId: plan.pendingChange.id,
+      });
+      if (!res.ok) return refused(res.code);
+      if (accept) refresh(plan.petId);
+      else queryClient.invalidateQueries({ queryKey: CARE_PLANS_KEY });
+      showNotice(t(accept ? "carePlans.change.accepted" : "carePlans.change.declined"));
+    } finally {
+      setBusyId(null);
+    }
   };
 
   const turnOn = async () => {
@@ -236,6 +299,18 @@ export function CarePlansSection({ currentPetId }) {
                 )}
               </View>
 
+              {(plan.changes ?? [])
+                .filter((c) => c.status === "applied")
+                .slice(0, 1)
+                .map((c) => (
+                  <View key={c.id} style={{ gap: SPACING.xs }} testID={`care-plan-applied-${plan.id}`}>
+                    <Text style={[TYPE.footnote, { color: COLORS.coral, fontWeight: "700" }]}>
+                      {t("carePlans.change.updatedByVet", { vet: vetName })}
+                    </Text>
+                    <ChangeRows t={t} values={c.values} />
+                  </View>
+                ))}
+
               <Pressable
                 accessibilityRole="button"
                 accessibilityLabel={t("carePlans.contactVetA11y", { vet: vetName })}
@@ -297,6 +372,84 @@ export function CarePlansSection({ currentPetId }) {
                   label={t("carePlans.decline")}
                   onPress={() => decline(plan)}
                   testID={`care-plan-decline-${plan.id}`}
+                />
+              </View>
+            </View>
+          </Card>
+        );
+      })}
+      {changed.map((plan) => {
+        const busy = busyId === `change-${plan.id}`;
+        const vetName = plan.providerName || t("carePlans.yourVet");
+        const petName = plan.petName || t("carePlans.yourDog");
+        return (
+          <Card
+            key={`change-${plan.id}`}
+            testID={`care-plan-vetchange-${plan.id}`}
+            borderColor={COLORS.coral + "80"}
+            style={{ borderWidth: 1.5, overflow: "hidden" }}
+          >
+            <View
+              style={{
+                backgroundColor: COLORS.coral + "14",
+                paddingHorizontal: SPACING.lg,
+                paddingVertical: SPACING.md,
+                flexDirection: "row",
+                gap: SPACING.md,
+                alignItems: "center",
+              }}
+            >
+              <View
+                style={{
+                  width: 40,
+                  height: 40,
+                  borderRadius: 20,
+                  backgroundColor: COLORS.coral,
+                  alignItems: "center",
+                  justifyContent: "center",
+                }}
+              >
+                <Pill size={20} color={COLORS.cream} />
+              </View>
+              <View style={{ flex: 1 }}>
+                <Text
+                  style={[
+                    TYPE.caption,
+                    { color: COLORS.coral, fontWeight: "800", textTransform: "uppercase", letterSpacing: 0.6 },
+                  ]}
+                >
+                  {t("carePlans.change.badge")}
+                </Text>
+                <Text style={[TYPE.headline, { color: COLORS.warmBrown }]}>
+                  {t("carePlans.change.title", { vet: vetName, name: petName, medicine: plan.title })}
+                </Text>
+              </View>
+            </View>
+            <View style={{ padding: SPACING.lg, gap: SPACING.md }}>
+              <View style={{ backgroundColor: COLORS.sand, borderRadius: RADIUS.control, padding: SPACING.md }}>
+                <ChangeRows t={t} values={plan.pendingChange.values} testID={`care-plan-vetchange-rows-${plan.id}`} />
+              </View>
+              {!!plan.pendingChange.changedByName && (
+                <Text style={[TYPE.footnote, { color: COLORS.mutedBrown }]}>
+                  {t("carePlans.sentByAt", { name: plan.pendingChange.changedByName, vet: vetName })}
+                </Text>
+              )}
+              <Text style={[TYPE.footnote, { color: COLORS.mutedBrown }]}>{t("carePlans.change.nothingUntilAccept")}</Text>
+              <Button
+                primary
+                block
+                disabled={busy}
+                label={t("carePlans.change.accept")}
+                onPress={() => answerChange(plan, true)}
+                testID={`care-plan-vetchange-accept-${plan.id}`}
+              />
+              <View style={{ flexDirection: "row" }}>
+                <Button
+                  block
+                  disabled={busy}
+                  label={t("carePlans.change.decline")}
+                  onPress={() => answerChange(plan, false)}
+                  testID={`care-plan-vetchange-decline-${plan.id}`}
                 />
               </View>
             </View>
