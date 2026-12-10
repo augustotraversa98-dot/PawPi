@@ -37,6 +37,7 @@ vi.mock("../hooks/useCarePlans", () => ({
   useCarePlans: () => ({ isLoading: false, data: { available: false } }),
   useSendCarePlan: () => ({ mutate: vi.fn(), isPending: false }),
   useWithdrawCarePlan: () => ({ mutate: vi.fn(), isPending: false }),
+  useUpdateCarePlan: () => ({ mutate: vi.fn(), isPending: false }),
 }));
 vi.mock("sonner", () => ({
   toast: { success: vi.fn(), error: vi.fn() },

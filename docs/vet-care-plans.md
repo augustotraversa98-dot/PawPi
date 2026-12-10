@@ -43,3 +43,27 @@ Notifications: `care_plan_sent` (owner + family; push category `owner_sharing`, 
 ## Verify
 
 Apply 0177, then run `supabase/verify_0177.sql`: 7 rows, all PASS.
+
+## Changing a sent treatment (0188)
+
+Owners never edit what a vet prescribed (the routine is locked for them). The vet changes it instead, and every change
+is kept with its old and new values in `vet_care_plan_changes` (`{ field: { old, new } }`).
+
+- **Still waiting** for the owner: the change goes straight into the plan (`status = 'applied'`). The owner still accepts
+  or declines the whole treatment, and the card shows what the vet changed.
+- **Already accepted**: nothing changes until the owner or family answers (`status = 'waiting'`). Health > Today shows a
+  "Change from your vet" card, each field old (struck through) against new, with **Accept change** and **Decline** only.
+  Accepting writes the new values into the plan and its routine in one request (times the vet did not change stay as the
+  owner set them; a new length counts from the routine's start day). Declining keeps everything as it was and the vet
+  sees it. A newer change replaces the waiting one (`superseded`); access ending withdraws it (`withdrawn`).
+- The kind never changes; the start date only while waiting. Declined, withdrawn and expired treatments, and accepted
+  ones whose routine was deleted, cannot be changed.
+
+| Who | Route | What |
+| --- | --- | --- |
+| Business | `PATCH /api/providers/:id/care-plans/:planId` `{action:"update", title, dose?, everyHours + firstTime, durationDays?, startDate?, instructions?}` | answers `status`: `updated` / `proposed` / `unchanged` |
+| Owner/family | `POST /api/care-plans/:planId` `{action:"accept_change" \| "decline_change", changeId}` | accepting also updates the routine |
+
+Every plan in the lists carries `changes` (newest first, without superseded ones) and `pendingChange`. Notifications
+reuse `care_plan_sent` (owner + family: "… changed Rex's treatment") and `care_plan_answered` (the business's staff).
+Apply 0188 after 0177, then run `supabase/verify_0188.sql`: 7 rows, all PASS.
