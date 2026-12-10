@@ -14,6 +14,15 @@
 
 export const MAX_UPLOAD_BYTES = 25 * 1024 * 1024; // 25 MB — covers multi-page scanned vet PDFs; abuse cap.
 
+// Daily video moments (PR 1070) upload an .mp4/.mov through this same route. Video was never on the allowlist, so
+// every video post was refused with 400 "Unsupported file type" and the app showed "Couldn't save your post"
+// (TestFlight build 43, 2026-12-10). Video is accepted only into the PUBLIC `media` bucket (the private bucket keeps
+// its image/document allowlist), with its own cap: up to 30 s of 720p. Kept under the server's 50 MB body limit
+// (web/__create/index.ts bodyLimit) with room for the multipart envelope, so an over-cap file gets a clean 413.
+export const MAX_VIDEO_UPLOAD_BYTES = 45 * 1024 * 1024;
+
+export const ALLOWED_VIDEO_MIME = new Set(["video/mp4", "video/quicktime"]);
+
 export const ALLOWED_UPLOAD_MIME = new Set([
   "image/jpeg",
   "image/png",
@@ -42,6 +51,8 @@ const MIME_TO_EXT = {
   "text/comma-separated-values": "csv",
   "application/vnd.ms-excel": "xls",
   "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": "xlsx",
+  "video/mp4": "mp4",
+  "video/quicktime": "mov",
 };
 
 // Extension → mime, used only to recover a valid type when the client sent no/garbage content-type
@@ -61,9 +72,17 @@ const EXT_TO_MIME = {
   xlsx: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
 };
 
+const VIDEO_EXT_TO_MIME = {
+  mp4: "video/mp4",
+  m4v: "video/mp4",
+  mov: "video/quicktime",
+  qt: "video/quicktime",
+};
+
 // Resolve the effective mime: prefer a client-declared type that is on the allowlist, otherwise fall
 // back to what the filename extension maps to. Returns { mime, ext } or null when neither is allowed.
-export function resolveUploadType({ mimeType, filename } = {}) {
+// `allowVideo` adds mp4/mov (public uploads only); the result then carries isVideo so the caller applies the video cap.
+export function resolveUploadType({ mimeType, filename, allowVideo = false } = {}) {
   const declared = String(mimeType || "")
     .toLowerCase()
     .split(";")[0]
@@ -71,10 +90,20 @@ export function resolveUploadType({ mimeType, filename } = {}) {
   if (ALLOWED_UPLOAD_MIME.has(declared)) {
     return { mime: declared, ext: MIME_TO_EXT[declared] };
   }
+  if (allowVideo && ALLOWED_VIDEO_MIME.has(declared)) {
+    return { mime: declared, ext: MIME_TO_EXT[declared], isVideo: true };
+  }
   const ext = String(filename || "").split(".").pop()?.toLowerCase();
   const fromExt = ext && EXT_TO_MIME[ext];
   if (fromExt) return { mime: fromExt, ext: MIME_TO_EXT[fromExt] };
+  const fromVideoExt = allowVideo && ext && VIDEO_EXT_TO_MIME[ext];
+  if (fromVideoExt) return { mime: fromVideoExt, ext: MIME_TO_EXT[fromVideoExt], isVideo: true };
   return null;
+}
+
+/** The byte cap for a validated type: videos get MAX_VIDEO_UPLOAD_BYTES, everything else MAX_UPLOAD_BYTES. */
+export function maxBytesFor(validation) {
+  return validation?.isVideo ? MAX_VIDEO_UPLOAD_BYTES : MAX_UPLOAD_BYTES;
 }
 
 /**
@@ -82,13 +111,16 @@ export function resolveUploadType({ mimeType, filename } = {}) {
  * @returns {{ok:true, mime:string, ext:string}} on success,
  *          or {{ok:false, status:number, error:string}} to return verbatim.
  */
-export function validateUpload({ mimeType, filename, size } = {}) {
-  if (typeof size === "number" && size > MAX_UPLOAD_BYTES) {
+export function validateUpload({ mimeType, filename, size, allowVideo = false } = {}) {
+  const resolved = resolveUploadType({ mimeType, filename, allowVideo });
+  const cap = resolved?.isVideo ? MAX_VIDEO_UPLOAD_BYTES : MAX_UPLOAD_BYTES;
+  if (typeof size === "number" && size > cap) {
     return { ok: false, status: 413, error: "File too large" };
   }
-  const resolved = resolveUploadType({ mimeType, filename });
   if (!resolved) {
     return { ok: false, status: 400, error: "Unsupported file type" };
   }
-  return { ok: true, mime: resolved.mime, ext: resolved.ext };
+  return resolved.isVideo
+    ? { ok: true, mime: resolved.mime, ext: resolved.ext, isVideo: true }
+    : { ok: true, mime: resolved.mime, ext: resolved.ext };
 }
