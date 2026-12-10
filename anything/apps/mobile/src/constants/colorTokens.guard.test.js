@@ -37,10 +37,10 @@ test("no quoted hex literal duplicates a COLORS token", () => {
 // Brand kit §4 (night run, design lane 2026-12-10): the legacy "health palette" card #FFFBF7, sand #F5EDE4 and
 // muted brown #8B7355 were near-copies of the kit tokens; muted brown was lighter than the kit's, so captions on
 // Health read at about 4:1 on cream instead of the kit's 5:1. They now use COLORS everywhere and must not come back.
-// (Legacy peach #FFE5D9 is a visible change and still waits for a design sign-off, so it is not asserted here.)
-const RETIRED = { "#fffbf7": "card", "#f5ede4": "sand", "#8b7355": "mutedBrown" };
+// Legacy peach #FFE5D9 followed on 2026-12-10 once Tats approved it (kit peach #FFD9B3).
+const RETIRED = { "#fffbf7": "card", "#f5ede4": "sand", "#8b7355": "mutedBrown", "#ffe5d9": "peach" };
 
-test("no retired health-palette hex comes back (use COLORS.card / sand / mutedBrown)", () => {
+test("no retired health-palette hex comes back (use COLORS.card / sand / mutedBrown / peach)", () => {
   const offenders = [];
   for (const f of files(SRC)) {
     const lines = fs.readFileSync(f, "utf8").split("\n");

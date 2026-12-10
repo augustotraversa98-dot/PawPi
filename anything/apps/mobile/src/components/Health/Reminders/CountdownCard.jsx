@@ -12,7 +12,7 @@ const C = {
   warmBrown: COLORS.warmBrown,
   mutedBrown: COLORS.mutedBrown,
   sand: COLORS.sand,
-  peach: "#FFE5D9",
+  peach: COLORS.peach,
 };
 
 export default function CountdownCard({

@@ -8,7 +8,7 @@ import { isValidCoord } from "@/utils/walkBuddies";
 
 const C = {
   sand: COLORS.sand,
-  peach: "#FFE5D9",
+  peach: COLORS.peach,
   mutedBrown: COLORS.mutedBrown,
 };
 

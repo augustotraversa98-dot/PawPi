@@ -9,7 +9,7 @@ const C = {
   cream: COLORS.cream,
   card: COLORS.card,
   coral: COLORS.coral,
-  peach: "#FFE5D9",
+  peach: COLORS.peach,
   terracotta: COLORS.terracotta,
   warmBrown: COLORS.warmBrown,
   mutedBrown: COLORS.mutedBrown,

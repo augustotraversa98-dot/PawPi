@@ -15,7 +15,7 @@ import DayChips from "./DayChips";
 
 const C = {
   card: COLORS.card,
-  peach: "#FFE5D9",
+  peach: COLORS.peach,
   warmBrown: COLORS.warmBrown,
   mutedBrown: COLORS.mutedBrown,
   sand: COLORS.sand,
