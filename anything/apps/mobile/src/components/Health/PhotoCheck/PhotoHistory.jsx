@@ -122,7 +122,8 @@ export default function PhotoHistory() {
           <View style={{ paddingVertical: 32, alignItems: "center" }}>
             <ActivityIndicator color={C.coral} />
           </View>
-        ) : isError ? (
+        ) : isError && data === undefined ? (
+          // Only with nothing cached: a failed refresh keeps the photo history on screen.
           <View
             testID="photo-history-error"
             style={{

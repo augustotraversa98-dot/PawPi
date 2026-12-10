@@ -272,7 +272,8 @@ export default function FollowsScreen() {
         ListEmptyComponent={
           isLoading ? (
             <ActivityIndicator testID="follows-loading" color={C.coral} style={{ marginTop: 40 }} />
-          ) : isError ? (
+          ) : isError && data === undefined ? (
+            // Only with nothing cached: after a failed refresh, a search with no match reads "no results", not an error.
             // (AUDIT A-33) A failed load used to read as "no follows"; show a
             // retryable error instead.
             <View testID="follows-error" style={{ alignItems: "center", marginTop: 40 }}>

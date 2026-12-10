@@ -53,3 +53,15 @@ test("real rows render their body-area group", () => {
   const { getByText } = render(<PhotoHistory />);
   expect(getByText("Ears")).toBeTruthy();
 });
+
+// React Query keeps `data` and flips isError when a refetch fails (pull-down on a flaky connection): the history
+// already on screen must stay instead of being swapped for the error.
+test("a failed refresh keeps the cached history on screen (no error swap)", () => {
+  mockQuery = {
+    ...ready([{ id: 9, body_area: "ears", image_url: "https://x/y.jpg", created_at: "2026-09-01T10:00:00Z" }]),
+    isError: true,
+  };
+  const { getByText, queryByTestId } = render(<PhotoHistory />);
+  expect(getByText("Ears")).toBeTruthy();
+  expect(queryByTestId("photo-history-error")).toBeNull();
+});

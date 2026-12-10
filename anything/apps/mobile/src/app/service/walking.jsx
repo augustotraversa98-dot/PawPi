@@ -380,7 +380,7 @@ export default function WalkingScreen() {
           <View style={{ paddingVertical: 48, alignItems: "center" }}>
             <ActivityIndicator color={COLORS.coral} />
           </View>
-        ) : isError ? (
+        ) : isError && providers === undefined ? (
           <EmptyState
             title={t("walking.couldNotLoadTitle")}
             body={t("walking.couldNotLoadBody")}

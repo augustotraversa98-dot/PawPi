@@ -191,7 +191,7 @@ export default function BookingSummaryScreen() {
         >
           <ActivityIndicator color={COLORS.coral} />
         </View>
-      ) : isError || !booking ? (
+      ) : !booking ? (
         <View
           testID="booking-summary-error"
           style={{ flex: 1, justifyContent: "center", alignItems: "center", padding: SPACING.xl }}
