@@ -19,6 +19,7 @@ import {
 } from "@/hooks/useInsurance";
 import { friendlyErrorMessage } from "@/utils/appAlert";
 import { formatMoney as money } from "@/utils/money";
+import useSingleFlight from "@/hooks/useSingleFlight";
 
 // Insurance apply / policy hub (ticket 2.72, extends the 2.54 marketplace). LEAD-GEN ONLY for v1
 // (2026-08-21): from a plan, the owner READS + ACCEPTS the insurer's terms/disclaimer and applies
@@ -63,7 +64,10 @@ export default function InsurancePolicyScreen() {
     insurer: insurerName || t("ins.theInsurer"),
   });
 
-  const submit = async () => {
+  // One request at a time: `disabled={isPending}` lands a render after the first tap, so a quick double tap sent it twice.
+  const singleFlight = useSingleFlight();
+  const submit = () => singleFlight(runSubmit);
+  const runSubmit = async () => {
     if (!accepted || !providerId) return;
     try {
       await apply.mutateAsync({

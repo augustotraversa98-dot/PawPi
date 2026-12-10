@@ -30,11 +30,15 @@ async function loadContent(provider) {
       LIMIT 60
     `,
     sql`
-      SELECT id, name, description, image_urls[1] AS image_url, price_cents, currency
-      FROM shop_products
-      WHERE provider_id = ${provider.id} AND active = true AND is_rx = false
-      ORDER BY is_featured DESC, sort_order ASC, created_at ASC
-      LIMIT 24
+      SELECT sp.id, sp.name, sp.description, sp.image_urls[1] AS image_url, sp.price_cents, sp.currency, sp.category,
+        (sp.stock_qty > 0) AS in_stock,
+        -- brand / stock_updated_at arrive with 0184; read through to_jsonb so this works before and after it.
+        to_jsonb(sp)->>'brand' AS brand,
+        to_jsonb(sp)->>'stock_updated_at' AS stock_updated_at
+      FROM shop_products sp
+      WHERE sp.provider_id = ${provider.id} AND sp.active = true AND sp.is_rx = false
+      ORDER BY sp.is_featured DESC, sp.sort_order ASC, sp.created_at ASC
+      LIMIT 48
     `,
     sql`
       SELECT rating, body, created_at
@@ -52,11 +56,13 @@ export async function loadPublicSite(slug) {
   try {
     const rows = await sql`
       SELECT
-        p.id, p.slug, p.name, p.provider_type, p.bio, p.logo_url, p.cover_image_url,
+        p.id, p.slug, p.name, p.provider_type, p.bio, p.logo_url, p.cover_image_url, p.time_zone,
         p.website_url, p.instagram_url, p.facebook_url, p.google_maps_url,
         (SELECT ROUND(AVG(r.rating)::numeric, 1) FROM provider_reviews r WHERE r.provider_id = p.id AND r.hidden_at IS NULL) AS avg_rating,
         (SELECT COUNT(*)::int FROM provider_reviews r WHERE r.provider_id = p.id AND r.hidden_at IS NULL) AS review_count,
-        s.status AS site_status, s.theme, s.tagline, s.about, s.whatsapp
+        s.status AS site_status, s.theme, s.tagline, s.about, s.whatsapp,
+        -- brand_color arrives with 0193; read through to_jsonb so this works before and after it.
+        to_jsonb(s)->>'brand_color' AS brand_color
       FROM providers p
       JOIN provider_sites s ON s.provider_id = p.id
       WHERE p.slug = ${slug} AND p.status = 'published' AND s.status = 'live'
@@ -87,7 +93,8 @@ export async function loadSiteForProvider(providerId) {
     // In a SAVEPOINT: a missing table must not abort the request's transaction (the content reads follow).
     const siteRows = await withSavepoint(
       () => sql`
-        SELECT status AS site_status, theme, tagline, about, whatsapp, published_at, updated_at
+        SELECT status AS site_status, theme, tagline, about, whatsapp, published_at, updated_at,
+          to_jsonb(provider_sites)->>'brand_color' AS brand_color
         FROM provider_sites
         WHERE provider_id = ${providerId}
         LIMIT 1
@@ -115,6 +122,7 @@ function toModel(row, content) {
       instagram_url: row.instagram_url,
       facebook_url: row.facebook_url,
       google_maps_url: row.google_maps_url,
+      time_zone: row.time_zone ?? null,
       status: row.provider_status ?? "published",
       avg_rating: row.avg_rating,
       review_count: row.review_count,
@@ -125,6 +133,7 @@ function toModel(row, content) {
       tagline: row.tagline ?? null,
       about: row.about ?? null,
       whatsapp: row.whatsapp ?? null,
+      brand_color: row.brand_color ?? null,
       published_at: row.published_at ?? null,
     },
     ...content,

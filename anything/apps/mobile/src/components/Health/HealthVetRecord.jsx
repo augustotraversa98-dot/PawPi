@@ -53,6 +53,8 @@ import { AddVetRecordModal } from "./VetRecord/AddVetRecordModal";
 import { RecordChangesModal } from "./VetRecord/RecordChangesModal";
 import { usePetMedications } from "@/hooks/usePetMedications";
 import MedicationModal from "./Medication/MedicationModal";
+import RoutineMedsSection from "./Medication/RoutineMedsSection";
+import { useRoutineMeds } from "@/hooks/useRoutineMeds";
 import VetAppointmentDetailModal from "./VetAppointmentDetailModal";
 import VetAppointmentRoutineModal from "./Reminders/VetAppointmentRoutineModal";
 import PhotoHistory from "./PhotoCheck/PhotoHistory";
@@ -105,6 +107,7 @@ const RECORD_DELETE = {
   condition: { path: "conditions", queryKey: "vet-record-conditions" },
   surgery: { path: "surgeries", queryKey: "vet-record-surgeries" },
   lab: { path: "lab-results", queryKey: "vet-record-lab-results" },
+  vaccine: { url: "/api/pet-vaccinations", queryKey: "pet-vaccinations" },
 };
 
 export default function HealthVetRecord() {
@@ -462,6 +465,8 @@ export default function HealthVetRecord() {
   const medicationsQ = usePetMedications(
     historyOpen && activeTab === "medications" ? currentPet?.id : null,
   );
+  // Meds set up as routines (ibuprofen, flea & tick…): listed under the same tab with their dose history.
+  const routineMedsQ = useRoutineMeds(historyOpen && activeTab === "medications" ? currentPet?.id : null);
 
   // Append-only clinical history log (ticket 2.42): owner can add + delete; vets
   // append via their clinical route and can't edit/delete (RLS-enforced).
@@ -529,7 +534,7 @@ export default function HealthVetRecord() {
             onPress: async () => {
               try {
                 const res = await fetch(
-                  `/api/vet-record/${cfg.path}?id=${encodeURIComponent(id)}`,
+                  `${cfg.url || `/api/vet-record/${cfg.path}`}?id=${encodeURIComponent(id)}`,
                   { method: "DELETE" },
                 );
                 if (!res.ok) throw new Error("Failed");
@@ -944,15 +949,18 @@ export default function HealthVetRecord() {
               vaccinations.map((vaccine) => (
                 <View
                   key={vaccine.id}
+                  testID={`vaccine-${vaccine.id}`}
                   style={{
                     backgroundColor: MATERIALS.surface,
                     borderRadius: 16,
                     padding: 16,
+                    paddingRight: actionsWidth(vaccine),
                     marginBottom: 12,
                     borderWidth: 1.5,
                     borderColor: MATERIALS.hairline,
                   }}
                 >
+                  {renderRecordActions("vaccine", vaccine, vaccine.name)}
                   <Text
                     style={{
                       fontSize: 15,
@@ -1199,7 +1207,7 @@ export default function HealthVetRecord() {
           <View style={{ marginBottom: 16 }}>
             {medsLoadState ? (
               medsLoadState
-            ) : meds.length === 0 ? (
+            ) : meds.length === 0 && (routineMedsQ.data || []).length === 0 ? (
               <EmptyState
                 icon={Pill}
                 title={t("health.vetRecord.medsEmptyTitle")}
@@ -1240,6 +1248,12 @@ export default function HealthVetRecord() {
                 </View>
               ))
             )}
+            {!medsLoadState ? (
+              <RoutineMedsSection
+                petId={historyOpen && activeTab === "medications" ? currentPet?.id : null}
+                style={{ marginTop: meds.length ? 4 : 0, marginBottom: 12 }}
+              />
+            ) : null}
             {/* Prescriptions (ticket 2.53) — owner read-only Rx a vet issued +
                 request refill. Lives under Medications now (VR cleanup). */}
             <PrescriptionsSection petId={currentPet?.id} />
@@ -3305,6 +3319,7 @@ export default function HealthVetRecord() {
         }}
         onSaved={() =>
           invalidateRecordKeys([
+            "pet-vaccinations",
             "vet-record-allergies",
             "vet-record-conditions",
             "vet-record-surgeries",
@@ -3331,6 +3346,19 @@ export default function HealthVetRecord() {
           onClose={() => setShowChanges(false)}
           petId={currentPet?.id}
           petName={currentPet?.name}
+          // A reverted edit changes the entry itself: re-read every list it can be on.
+          onReverted={() =>
+            invalidateRecordKeys([
+              "pet-vaccinations",
+              "pet-medications",
+              "pet-medical-profile",
+              "vet-record-notes",
+              "vet-record-allergies",
+              "vet-record-conditions",
+              "vet-record-surgeries",
+              "vet-record-lab-results",
+            ])
+          }
         />
       )}
     </RefreshableScrollView>

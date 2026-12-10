@@ -77,8 +77,11 @@ export function useCreatePost() {
       });
 
       if (!response.ok) {
-        const error = await response.json();
-        throw new Error(error.error || "Failed to create post");
+        const error = await response.json().catch(() => ({}));
+        const err = new Error(error.error || "Failed to create post");
+        // Daily carousel refusals carry a stable code (daily_photo_used, daily_video_used, daily_limit_reached, …).
+        if (error.code) err.code = error.code;
+        throw err;
       }
 
       return response.json();
@@ -109,6 +112,8 @@ export function useCreatePost() {
 
       // IMPORTANT: Invalidate today's daily update query to unlock the Feed
       queryClient.invalidateQueries({ queryKey: ["today-daily-update"] });
+      // Daily carousel: what is left to add today (1 photo + 1 video, up to 4 when lucky).
+      queryClient.invalidateQueries({ queryKey: ["daily-allowance"] });
 
       // Memories / Wrapped read the pet's whole post history (5-min cache): a new moment is a milestone input.
       queryClient.invalidateQueries({ queryKey: ["pet-history"] });
@@ -164,6 +169,8 @@ export function useDeletePost() {
       // BeReal composer reopens for a re-upload.
       queryClient.invalidateQueries({ queryKey: ["today-daily-update"] });
       queryClient.invalidateQueries({ queryKey: ["owner-posted-today"] });
+      // A deleted item frees its slot in today's carousel.
+      queryClient.invalidateQueries({ queryKey: ["daily-allowance"] });
       // A deleted moment must leave Memories ("On this day") and Wrapped too.
       queryClient.invalidateQueries({ queryKey: ["pet-history"] });
       // Deleting today's moment re-locks Discover's tiles for this viewer.

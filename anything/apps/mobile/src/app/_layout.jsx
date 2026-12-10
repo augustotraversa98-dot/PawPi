@@ -17,6 +17,7 @@ import {
 import { recordAppOpenHour } from "@/utils/notificationPreferences";
 import { AuthModal } from "@/utils/auth/useAuthModal";
 import { wireQueryConnectivity } from "@/utils/connectivity";
+import { startOfflineOutbox } from "@/utils/offlineOutbox";
 import { OfflineBanner } from "@/components/OfflineBanner";
 import { AccessLostNotice } from "@/components/Pets/AccessLostNotice";
 import { ErrorBoundary } from "@/components/ErrorBoundary";
@@ -35,6 +36,8 @@ forceLightAppearance();
 markBootStep("layout:module-evaluated");
 // Tell React-Query about offline + background BEFORE any query mounts (A-06 / A-16).
 wireQueryConnectivity();
+// Health saves made offline are kept on the phone and sent once it is back online (utils/offlineOutbox).
+startOfflineOutbox();
 
 export default function RootLayout() {
   const { initiate, isReady, isAuthenticated, auth } = useAuth();
@@ -150,6 +153,9 @@ export default function RootLayout() {
             <Stack.Screen name="pet-profile" />
             {/* Quick add (Smart Entry): reached from Health and the pet profile only while the server says it is on. */}
             <Stack.Screen name="quick-add" />
+            {/* Care (Learn | Hire): the centre tab until Voice took its place; now opened from the Profile menu.
+                Same /training URL as when it was a tab, so old links still land here. */}
+            <Stack.Screen name="training" />
             <Stack.Screen name="follows" />
             {/* Emergency Card (ticket 2.51) — owner-facing; the public tag/vet pages are web. */}
             <Stack.Screen name="emergency-card" />

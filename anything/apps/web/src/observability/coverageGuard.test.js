@@ -45,13 +45,13 @@ describe('coverage guard over the real repo', () => {
   });
 
   it('(c) every funnel step in the contract and the registries is emitted in mobile code', () => {
-    expect(Object.keys(parseContractFunnels(real.contractMarkdown)).length).toBe(4);
+    expect(Object.keys(parseContractFunnels(real.contractMarkdown)).length).toBe(5);
     expect(real.mobileSources.length).toBeGreaterThan(100);
     expect(failures.filter((f) => f.startsWith('(c)'))).toEqual([]);
   });
 
   it('(d) dashboards and alerts reference only contract names', () => {
-    expect(real.dashboards).toHaveLength(11);
+    expect(real.dashboards).toHaveLength(12);
     expect(real.alerts).toHaveLength(2);
     expect(failures.filter((f) => f.startsWith('(d)'))).toEqual([]);
   });

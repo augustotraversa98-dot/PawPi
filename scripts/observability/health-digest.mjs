@@ -50,7 +50,7 @@ export const QUERIES = Object.freeze([
   { id: 'db_p95', section: 'Server', title: 'DB query p95 by operation', ds: 'prometheus', kind: 'seconds',
     expr: 'histogram_quantile(0.95, sum by (le, op) (rate(pawpi_db_query_duration_seconds_bucket[{W}])))' },
   { id: 'db_errors', section: 'Server', title: 'DB errors', ds: 'prometheus', kind: 'count',
-    expr: 'sum by (op) (increase(pawpi_db_errors_total[{W}])) > 0' },
+    expr: 'sum by (op, sqlstate) (increase(pawpi_db_errors_total[{W}])) > 0' },
   { id: 'event_loop_lag', section: 'Server', title: 'Max event-loop lag', ds: 'prometheus', kind: 'seconds',
     expr: 'max(max_over_time(pawpi_process_event_loop_lag_seconds[{W}]))' },
   { id: 'health_deep', section: 'Server', title: 'Health-deep always OK in window', ds: 'prometheus', kind: 'bool',

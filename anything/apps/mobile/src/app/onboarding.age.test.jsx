@@ -52,6 +52,8 @@ jest.mock("@/utils/useUpload", () => ({
   __esModule: true,
   default: () => [jest.fn(), { loading: false }],
 }));
+// Quick add status reads the shared query client; onboarding only needs "off" here.
+jest.mock("@/hooks/useSmartEntryStatus", () => ({ useSmartEntryStatus: () => false }));
 jest.mock("@tanstack/react-query", () => ({
   useQueryClient: () => ({
     invalidateQueries: jest.fn(),

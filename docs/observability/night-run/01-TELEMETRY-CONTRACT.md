@@ -33,6 +33,10 @@ independently. If a step needs a new metric/event, add it HERE first (same PR).
 | pawpi_process_event_loop_lag_seconds | gauge (p99 since previous export) | - |
 | pawpi_process_uptime_seconds | gauge | - |
 | pawpi_telemetry_ingest_total | counter | result (accepted/dropped/invalid/rate_limited) |
+| pawpi_behaviour_events_total | counter | surface, action, category, input, outcome, platform |
+| pawpi_voice_takes_total | counter | provider, outcome (ok/fail) |
+| pawpi_voice_audio_seconds_total | counter | provider |
+| pawpi_ai_calls_total | counter | feature, outcome |
 
 `area` in: auth, pets, feed, health, services, providers, booking, payments, shop, forum, walks, messages,
 training, adoption, insurance, telehealth, notifications, admin, telemetry, other.
@@ -40,6 +44,14 @@ training, adoption, insurance, telehealth, notifications, admin, telemetry, othe
 Non-API traffic (SPA pages, assets) is bucketed to `/__page`; unmatched `/api/...` (404/405) to `unmatched`; a
 safety valve `overflow` caps the fallback normalizer. `method` is one of GET/POST/PUT/PATCH/DELETE/HEAD/OPTIONS/OTHER;
 `status_class` is `1xx`..`5xx` (or `unknown`). Source of truth for `area`: `anything/apps/web/src/lib/telemetry/areas.js`.
+Behaviour / voice / AI (`src/lib/telemetry/behaviourMetrics.js`, closed lists there; migration 0194): `pawpi_behaviour_events_total`
+is added ONLY after the database counted the same event in `behaviour_daily` (so Grafana = admin console, and owners who turned
+anonymous insights off are in neither). `surface` in: quick_add, history_edit, search, booking, reminder; `action` in: proposed, saved,
+nothing, failed, edited, searched, booked, refused, created; `category` = item kind / routine kind / service capability from the closed
+list (else `other`, `none` when absent); `input` in: voice, text, tap, unknown; `outcome` in: ok, empty, failed, refused, r0, r1_2,
+r3_9, r10_plus, unknown; `platform` in: ios, android, web, unknown. `pawpi_voice_*` mirror the 0190 bill meter (everyone, added only
+after it counted); `provider` in: assemblyai, deepgram, elevenlabs, other. `pawpi_ai_calls_total`: `feature` in: quick_add,
+history_edit, transcribe; `outcome` in: ok, degraded, rate_limited (a cost cap refused it), refused, error.
 Business `event` in: signup, signin, pet_created, post_created, health_log_created, routine_created,
 booking_created, order_created, push_token_registered, walk_logged. `method` in: credentials, google, apple, none.
 
@@ -107,6 +119,7 @@ Buckets for durations: <100, <300, <1000, <3000, <10000, >=10000 ms.
 - services: services_tab, discover_view, provider_view, booking_start, booking_done
 - health_logging: health_tab, track_open, log_saved
 - routines: routines_open, routine_form_open, routine_saved
+- voice: voice_take, voice_search, voice_search_review, voice_log
 - retention helpers (from install_id in Loki): D1/D7/D30 return.
 
 ## Logs (Loki)

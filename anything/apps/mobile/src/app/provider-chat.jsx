@@ -28,6 +28,8 @@ import useUpload from "@/utils/useUpload";
 import { useTranslation } from "react-i18next";
 import { alertError } from "@/utils/appAlert";
 import { useMyProfileId } from "@/hooks/useUserProfile";
+import ChatSafetyHint from "@/components/ChatSafetyHint";
+import { asksForSecrets, containsCardNumber } from "@/utils/paymentSafety";
 
 // Shared owner↔provider conversation view (Phase 2 ticket 2.5; generalized for business mode
 // v2). Reads one thread's messages (polled), sends text, and attaches an image via the SHARED
@@ -39,6 +41,8 @@ import { useMyProfileId } from "@/hooks/useUserProfile";
 //     user_profiles id) + `title` (the customer's name) — their messages are "mine"; the
 //     owner's are the other party.
 // `mineId` prefers meUserId; falls back to ownerUserId so the owner surface is unchanged.
+const one = (v) => (Array.isArray(v) ? v[0] : v);
+
 function formatTime(ts) {
   if (!ts) return "";
   return formatChatStamp(ts); // older messages carry their day too
@@ -62,6 +66,9 @@ export default function ProviderChatScreen() {
   // own profile id, and the counterparty (customer) name for the header.
   const meUserId = Array.isArray(params.meUserId) ? params.meUserId[0] : params.meUserId;
   const title = Array.isArray(params.title) ? params.title[0] : params.title;
+  // Who the header name opens: the business's public page (owner side) or the customer's pet (business side).
+  const providerSlug = one(params.providerSlug);
+  const ownerPetId = one(params.ownerPetId);
   // Business side = the link carries a meUserId param at all (even an empty one, when the staff
   // member's profile id had not loaded yet at tap time). Then "me" is the staff member: use the
   // passed id, else look it up here, so their replies are never drawn as the customer's.
@@ -79,7 +86,8 @@ export default function ProviderChatScreen() {
   const { mutate: send, isPending } = useSendMessage(threadId);
   const { mutate: markRead } = useMarkThreadRead();
   const [upload, { loading: uploading }] = useUpload();
-  const [draft, setDraft] = useState("");
+  // A screen can open the chat with a first line already written (a vet's treatment: "Hi! I have a question about…").
+  const [draft, setDraft] = useState(() => one(params.draft) || "");
   const scrollRef = useRef(null);
 
   // Mark read on open and whenever new messages arrive while open.
@@ -99,12 +107,22 @@ export default function ProviderChatScreen() {
   // A refused message says why; the draft stays in the box.
   const onSendFailed = (error) => alertError(error, "common.pleaseTryAgain");
 
+  // One tap, one message: isPending only disables Send after a re-render, so a fast double tap on a busy phone
+  // (both taps delivered before React commits) sent the same message to the business twice.
+  const sendingRef = useRef(false);
   const onSendText = () => {
     const text = draft.trim();
-    if (!text) return;
+    if (!text || sendingRef.current || containsCardNumber(text)) return;
+    sendingRef.current = true;
     send(
       { body: text },
-      { onSuccess: () => setDraft(""), onError: onSendFailed },
+      {
+        onSuccess: () => setDraft(""),
+        onError: onSendFailed,
+        onSettled: () => {
+          sendingRef.current = false;
+        },
+      },
     );
   };
 
@@ -156,9 +174,31 @@ export default function ProviderChatScreen() {
         >
           <ArrowLeft size={22} color={COLORS.warmBrown} />
         </PressableScale>
-        <Text style={[TYPE.headline, { flexShrink: 1, color: COLORS.warmBrown }]}>
-          {title || providerName || t("servicesUi.shared.provider")}
-        </Text>
+        {(() => {
+          const name = title || providerName || t("servicesUi.shared.provider");
+          const target = isBusinessSide
+            ? ownerPetId
+              ? { pathname: "/pet-profile", params: { petId: String(ownerPetId) } }
+              : null
+            : providerSlug
+              ? { pathname: "/service/provider", params: { slug: String(providerSlug) } }
+              : null;
+          const label = <Text style={[TYPE.headline, { flexShrink: 1, color: COLORS.warmBrown }]}>{name}</Text>;
+          // Tapping who you are talking to opens their profile (nothing to open: plain text, never a dead tap).
+          return target ? (
+            <PressableScale
+              testID="provider-chat-open-profile"
+              onPress={() => router.push(target)}
+              accessibilityRole="link"
+              accessibilityLabel={t("messagesScreen.openProfile", { name })}
+              style={{ flexShrink: 1 }}
+            >
+              {label}
+            </PressableScale>
+          ) : (
+            label
+          );
+        })()}
       </GlassSurface>
 
       {isLoading ? (
@@ -256,6 +296,7 @@ export default function ProviderChatScreen() {
                       {formatTime(msg.created_at)}
                     </Text>
                   </View>
+                  {!mine && asksForSecrets(msg.body) ? <ChatSafetyHint variant="received" /> : null}
                 </View>
               );
             })
@@ -263,6 +304,7 @@ export default function ProviderChatScreen() {
         </ScrollView>
       )}
 
+      {containsCardNumber(draft) ? <ChatSafetyHint variant="composer" /> : null}
       <GlassSurface
         intensity={BLUR.thick}
         style={{ borderTopWidth: 1, borderColor: MATERIALS.glassBorder }}
@@ -318,7 +360,7 @@ export default function ProviderChatScreen() {
         />
         <PressableScale
           onPress={onSendText}
-          disabled={isPending || !draft.trim()}
+          disabled={isPending || !draft.trim() || containsCardNumber(draft)}
           accessibilityRole="button"
           accessibilityLabel={t("common.send")}
           style={{
@@ -328,7 +370,7 @@ export default function ProviderChatScreen() {
             backgroundColor: COLORS.coral,
             justifyContent: "center",
             alignItems: "center",
-            opacity: isPending || !draft.trim() ? 0.5 : 1,
+            opacity: isPending || !draft.trim() || containsCardNumber(draft) ? 0.5 : 1,
           }}
         >
           {isPending ? (

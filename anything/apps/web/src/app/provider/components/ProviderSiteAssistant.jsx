@@ -9,7 +9,7 @@ import { fill, formatMoney } from "../i18n/lib/format";
 // proposal through the existing routes: one PATCH /site for the site texts and look, one PATCH /services/[id] per
 // service. Nothing is saved until the owner presses Apply.
 
-const SITE_FIELDS = ["theme", "tagline", "about", "whatsapp"];
+const SITE_FIELDS = ["theme", "brand_color", "tagline", "about", "whatsapp"];
 const SERVICE_FIELDS = ["name", "description", "price_cents", "duration_min"];
 
 async function send(url, method, body) {

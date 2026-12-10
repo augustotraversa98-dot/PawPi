@@ -1,9 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { auth } from "@/auth";
-import {
-  validateUpload,
-  MAX_UPLOAD_BYTES,
-} from "@/app/api/utils/uploadValidation";
+import { validateUpload, maxBytesFor } from "@/app/api/utils/uploadValidation";
 import { withRequestContext } from "@/app/api/utils/requestContext";
 import { withRateLimit } from "@/app/api/utils/rateLimit";
 import { resolveUserId } from "@/app/api/utils/currentUser";
@@ -43,17 +40,6 @@ async function POST(request) {
     // and a size cap. We store the VALIDATED mime below, never the raw client-declared one, so an
     // active-markup type (text/html, image/svg+xml, …) can neither pass nor be served as active
     // content from the public bucket.
-    const validation = validateUpload({
-      mimeType: file.type,
-      filename: file.name,
-      size: file.size,
-    });
-    if (!validation.ok) {
-      return Response.json({ error: validation.error }, { status: validation.status });
-    }
-    const mimeType = validation.mime;
-    const ext = validation.ext;
-
     // (AUDIT A-04) Private mode: medical/chat callers pass visibility=private +
     // petId. The file goes to the PRIVATE bucket under an owner-scoped prefix
     // (pets/<petId>/<uuid>.<ext>) and the response returns the object KEY (served
@@ -61,6 +47,19 @@ async function POST(request) {
     // access to that pet. Public mode (the default) is unchanged.
     const visibility = formData.get("visibility");
     const isPrivate = visibility === "private";
+
+    // Video (daily video moments) is a public-feed type only: the private bucket never takes it.
+    const validation = validateUpload({
+      mimeType: file.type,
+      filename: file.name,
+      size: file.size,
+      allowVideo: !isPrivate,
+    });
+    if (!validation.ok) {
+      return Response.json({ error: validation.error }, { status: validation.status });
+    }
+    const mimeType = validation.mime;
+    const ext = validation.ext;
     let bucket = BUCKET;
     let objectPath = `uploads/${randomUUID()}.${ext}`;
     if (isPrivate) {
@@ -86,7 +85,7 @@ async function POST(request) {
     const bytes = await file.arrayBuffer();
     // Belt-and-suspenders: file.size can be absent on some Blob shapes — enforce the cap on the
     // bytes we actually read too.
-    if (bytes.byteLength > MAX_UPLOAD_BYTES) {
+    if (bytes.byteLength > maxBytesFor(validation)) {
       return Response.json({ error: "File too large" }, { status: 413 });
     }
 

@@ -2,7 +2,7 @@
 // Glass migration:
 //   - "Services" is a primary bottom tab (Pet Services promoted into main nav);
 //   - "Community" is NO LONGER a bottom tab (moved into More);
-//   - the primary tabs (Feed / Health / Care / Services / Profile) are intact and
+//   - the primary tabs (Feed / Health / Voice / Services / Profile) are intact and
 //     driven by the shared `tabsConfig` array (one source of truth for both bars);
 //   - iOS renders the native Liquid Glass bar (expo-router/unstable-native-tabs);
 //   - Android keeps the existing floating-pill JS <Tabs>.
@@ -101,7 +101,7 @@ describe("tabsConfig (single source of truth)", () => {
     expect(TABS.map((t) => t.name)).toEqual([
       "index",
       "health",
-      "training",
+      "voice",
       "services",
       "more",
     ]);
@@ -135,6 +135,16 @@ describe("tabsConfig (single source of truth)", () => {
     expect(routes).toEqual(TABS.map((t) => t.name).sort());
   });
 
+  // 2026-12-10: Voice took the centre place; Care (route `training`) moved to the Profile menu as a root screen.
+  test("the centre tab is Voice, labelled in EN and ES; Care is no longer a tab", () => {
+    const centre = TABS[2];
+    expect(centre.name).toBe("voice");
+    expect(en.tabs[centre.titleKey.split(".")[1]]).toBe("Voice");
+    expect(es.tabs[centre.titleKey.split(".")[1]]).toBe("Voz");
+    expect(centre.sf).toBe("mic");
+    expect(TABS.map((t) => t.name)).not.toContain("training");
+  });
+
   test("the last tab is Profile (the `more` folder route), not More", () => {
     const last = TABS[TABS.length - 1];
     expect(last.name).toBe("more");
@@ -151,7 +161,7 @@ describe("iOS native tab bar", () => {
     expect(nativeTriggers).toEqual([
       "index",
       "health",
-      "training",
+      "voice",
       "services",
       "more",
     ]);
@@ -195,7 +205,7 @@ describe("Android JS tab bar", () => {
     expect(androidScreens.map((s) => s.name)).toEqual([
       "index",
       "health",
-      "training",
+      "voice",
       "services",
       "more",
     ]);

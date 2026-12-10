@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { View, ActivityIndicator, Text, Pressable } from "react-native";
+import { View, ActivityIndicator, Text, Pressable, Alert } from "react-native";
 import { Redirect, useRouter } from "expo-router";
 import { useTranslation } from "react-i18next";
 import { ArrowLeft } from "lucide-react-native";
@@ -186,6 +186,13 @@ export default function EntryPoint() {
       clearTimeout(timeoutId);
     }
 
+    // Offline / server unreachable: an owner who already finished onboarding goes straight in (determinePetsRoute).
+    if (outcome?.networkError || (outcome && outcome.ok === false && outcome.status !== 401 && outcome.status !== 403)) {
+      const onboarded = await Promise.resolve()
+        .then(() => AsyncStorage.getItem("has_completed_onboarding"))
+        .catch(() => null);
+      outcome = { ...outcome, onboarded: onboarded === "true" };
+    }
     const result = determinePetsRoute(outcome);
     console.log("[EntryPoint] Pets outcome:", outcome, "→", result.action);
 
@@ -225,6 +232,20 @@ export default function EntryPoint() {
     determineRoute();
   }, [determineRoute]);
 
+  // The retry screen is reached because the server could not be reached (or answered 5xx), never because the session
+  // is dead — so leaving it must not silently sign the user out. Back and "Start over" both drop the session; ask
+  // first and point at Try again, which keeps the user signed in.
+  const confirmStartOver = useCallback(() => {
+    Alert.alert(t("welcome.startOverConfirmTitle"), t("welcome.startOverConfirmBody"), [
+      { text: t("common.cancel"), style: "cancel" },
+      {
+        text: t("welcome.startOverConfirm"),
+        style: "destructive",
+        onPress: () => startOver({ setAuth, router }),
+      },
+    ]);
+  }, [t, setAuth, router]);
+
   // Network / non-auth failure → retry state. Never silently onboarding.
   if (error) {
     return (
@@ -237,9 +258,9 @@ export default function EntryPoint() {
           paddingHorizontal: 32,
         }}
       >
-        {/* Back = start over: a post-login failure must never strand the user. */}
+        {/* Back = start over (after a confirm): a post-login failure must never strand the user. */}
         <Pressable
-          onPress={() => startOver({ setAuth, router })}
+          onPress={confirmStartOver}
           accessibilityRole="button"
           accessibilityLabel={t("welcome.back")}
           hitSlop={12}
@@ -274,7 +295,7 @@ export default function EntryPoint() {
           </Text>
         </Pressable>
         <Pressable
-          onPress={() => startOver({ setAuth, router })}
+          onPress={confirmStartOver}
           accessibilityRole="button"
           style={{ marginTop: 16, paddingHorizontal: 32, paddingVertical: 12 }}
         >

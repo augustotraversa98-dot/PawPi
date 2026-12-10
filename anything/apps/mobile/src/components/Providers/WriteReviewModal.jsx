@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import {
   View,
   Text,
@@ -11,33 +11,70 @@ import KeyboardSafeSheet from "@/components/KeyboardSafeSheet";
 import { X, Star } from "lucide-react-native";
 import { useTranslation } from "react-i18next";
 import { COLORS } from "@/constants/colors";
-import { useWriteReview } from "@/hooks/useProviders";
+import { useWriteReview, useUpdateReview, useMyVisitReview } from "@/hooks/useProviders";
 import { friendlyErrorMessage } from "@/utils/appAlert";
 
 // Write a review after a COMPLETED appointment (ticket 2.2). Reused from the vet
 // appointment detail surface — the backend gates on the caller having a completed
 // booking with this provider and dedups one-per-booking, so the caller only ever
 // reaches here from a completed appointment. Real submit only; no fake data.
+//
+// `appointmentId` (a visit's own button): one review per visit. When the visit is already reviewed the sheet opens on
+// that review (its stars and words) and saves changes to it, instead of adding another.
 export default function WriteReviewModal({
   visible,
   onClose,
   providerId,
   providerName,
   petId,
+  appointmentId = null,
 }) {
   const { t } = useTranslation();
   const [rating, setRating] = useState(0);
   const [body, setBody] = useState("");
   const writeReview = useWriteReview();
+  const updateReview = useUpdateReview();
+  const mine = useMyVisitReview(providerId, appointmentId, { enabled: visible && appointmentId != null });
+  const existing = mine.data ?? null;
+  const isUpdate = !!existing?.id;
+
+  // Open on the review already written for this visit.
+  useEffect(() => {
+    if (!visible) return;
+    if (existing?.id) {
+      setRating(Number(existing.rating) || 0);
+      setBody(existing.body || "");
+    }
+  }, [visible, existing?.id, existing?.rating, existing?.body]);
 
   const reset = () => {
     setRating(0);
     setBody("");
   };
 
+  const isDirty = isUpdate
+    ? rating !== (Number(existing.rating) || 0) || body.trim() !== (existing.body || "").trim()
+    : rating > 0 || body.trim().length > 0;
+
   const handleSubmit = () => {
     if (rating < 1) {
       Alert.alert(t("writeReview.pickRatingTitle"), t("writeReview.pickRatingBody"));
+      return;
+    }
+    if (isUpdate) {
+      updateReview.mutate(
+        { providerId, reviewId: existing.id, rating, body: body.trim() || null },
+        {
+          onSuccess: () => {
+            Alert.alert(t("writeReview.postedTitle"), t("writeReview.updatedBody"));
+            reset();
+            onClose();
+          },
+          onError: (error) => {
+            Alert.alert(t("writeReview.updateErrorTitle"), friendlyErrorMessage(error, "common.pleaseTryAgain"));
+          },
+        },
+      );
       return;
     }
     writeReview.mutate(
@@ -46,6 +83,7 @@ export default function WriteReviewModal({
         rating,
         body: body.trim() || undefined,
         pet_id: petId ?? undefined,
+        appointment_id: appointmentId ?? undefined,
       },
       {
         onSuccess: () => {
@@ -60,14 +98,15 @@ export default function WriteReviewModal({
     );
   };
 
-  const submitting = writeReview.isPending;
+  const submitting = writeReview.isPending || updateReview.isPending;
+  const loadingMine = appointmentId != null && mine.isLoading;
 
   return (
     <KeyboardSafeSheet
       visible={visible}
       onRequestClose={onClose}
       // Android Back / the X ask before throwing away a typed review (F-17); ignored mid-submit.
-      isDirty={rating > 0 || body.trim().length > 0}
+      isDirty={isDirty}
       busy={submitting}
       variant="sheet"
       fit
@@ -84,7 +123,7 @@ export default function WriteReviewModal({
             }}
           >
             <Text style={{ fontSize: 19, fontWeight: "800", color: COLORS.warmBrown }}>
-              {t("writeReview.title")}
+              {t(isUpdate ? "writeReview.yourReviewTitle" : "writeReview.title")}
             </Text>
             <TouchableOpacity accessibilityLabel={t("common.close")} accessibilityRole="button" hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
               testID="write-review-close"
@@ -108,8 +147,9 @@ export default function WriteReviewModal({
         <View style={{ paddingHorizontal: 20 }}>
           <TouchableOpacity
             accessibilityRole="button"
+            testID="write-review-submit"
             onPress={handleSubmit}
-            disabled={submitting}
+            disabled={submitting || loadingMine}
             style={{
               backgroundColor: submitting ? COLORS.mutedBrown : COLORS.coral,
               borderRadius: 16,
@@ -124,7 +164,7 @@ export default function WriteReviewModal({
               <ActivityIndicator color="#FFF" />
             ) : (
               <Text style={{ color: "#FFF", fontWeight: "800", fontSize: 16 }}>
-                {t("writeReview.submit")}
+                {t(isUpdate ? "writeReview.update" : "writeReview.submit")}
               </Text>
             )}
           </TouchableOpacity>
@@ -138,6 +178,17 @@ export default function WriteReviewModal({
           {t("writeReview.prompt", { provider: providerName })}
         </Text>
       ) : null}
+
+      {isUpdate ? (
+        <Text
+          testID="write-review-already"
+          style={{ flexShrink: 1, fontSize: 13, color: COLORS.mutedBrown, marginBottom: 12 }}
+        >
+          {t("writeReview.alreadyReviewed")}
+        </Text>
+      ) : null}
+
+      {loadingMine ? <ActivityIndicator color={COLORS.coral} style={{ marginBottom: 12 }} /> : null}
 
       {/* Star picker */}
       <View

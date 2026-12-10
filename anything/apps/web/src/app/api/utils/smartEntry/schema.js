@@ -13,6 +13,9 @@ export const ITEM_TYPES = Object.freeze([
   "allergy",
   "condition",
   "vet_note",
+  // The owner is LOOKING for something (a vet near them, a free slot, a walker, a product in stock), not recording it. Never
+  // saved: normalize.js turns it into an unsupported item with reason "search" that the app offers to run.
+  "search",
   "unsupported",
 ]);
 
@@ -25,22 +28,29 @@ export const TREATMENT_TYPES = Object.freeze(["flea_tick", "deworming", "heartwo
 // What a Medical Care routine can repeat. "once" can be said by the owner but NOT saved as a reminder (see normalize.js).
 export const REPEATS = Object.freeze(["daily", "weekly", "biweekly", "monthly", "every_3_months", "every_6_months", "yearly"]);
 export const REPEAT_MONTHS = Object.freeze({ monthly: 1, every_3_months: 3, every_6_months: 6, yearly: 12 });
+// The longest period one spoken sentence may log day by day, and the longest course of treatment.
+export const MAX_PERIOD_DAYS = 31;
+export const MAX_COURSE_DAYS = 365;
 export const MONTHS_REPEAT = Object.freeze({ 1: "monthly", 3: "every_3_months", 6: "every_6_months", 12: "yearly" });
 
 // Fields the model may fill, per type. Anything else it sends is dropped.
 export const TYPE_FIELDS = Object.freeze({
   // next_due / repeat on a record only feed the suggested reminder (and, for a vaccine, expires_on).
   vaccination: ["name", "date_given", "expires_on", "clinic_name", "notes", "next_due", "repeat"],
-  medication: ["name", "dose", "frequency", "prescribed_by", "start_date", "notes", "repeat", "times"],
+  medication: ["name", "dose", "frequency", "prescribed_by", "start_date", "notes", "repeat", "times", "course_days"],
   preventive_treatment: ["product_name", "treatment_type", "last_given", "next_due", "frequency", "notes", "repeat"],
   vet_appointment: ["title", "appointment_date", "appointment_time", "clinic", "veterinarian", "reason", "notes"],
   weight: ["weight", "weight_unit", "date", "notes"],
-  health_log: ["log_kind", "date", "time", "notes", "duration_minutes", "distance_km", "episodes", "food_name", "amount"],
-  routine: ["routine_kind", "times", "name", "dose", "notes"],
-  reminder: ["title", "care_type", "next_due", "repeat", "times"],
+  // end_date: the same log on every day from `date` to `end_date` ("we walked 30 minutes every morning this week").
+  health_log: ["log_kind", "date", "end_date", "time", "notes", "duration_minutes", "distance_km", "episodes", "food_name", "amount"],
+  // course_days: a course with a length ("for 7 days"); the server turns it into the reminder's end_date.
+  routine: ["routine_kind", "times", "name", "dose", "notes", "course_days"],
+  reminder: ["title", "care_type", "next_due", "repeat", "times", "course_days"],
   allergy: ["allergen", "severity", "reaction", "diagnosed_date", "notes"],
   condition: ["condition", "status", "diagnosed_date", "notes"],
   vet_note: ["note", "note_date", "vet_name"],
+  // query: the search in the owner's own words ("vets near me", "peluquería el sábado").
+  search: ["query"],
   unsupported: [],
 });
 
@@ -96,6 +106,10 @@ export const PROPOSE_TOOL = Object.freeze({
       type: "array",
       items: closed({
         type: { type: "string", enum: [...ITEM_TYPES] },
+        pet: {
+          type: "string",
+          description: "The name of the pet this item is about, exactly as listed. Empty if you cannot tell which pet.",
+        },
         source_quote: { type: "string", description: "The owner's exact words this item comes from." },
         confidence: { type: "string", enum: [...CONFIDENCE] },
         fields: {

@@ -116,7 +116,7 @@ describe("fail soft", () => {
       { ...CONTEXT },
     );
     expect(r.invalid).toBe(false);
-    expect(r.items).toEqual([{ id: "i1", type: "weight", fields: { weight: 12, weight_unit: "kg" }, source_quote: "12 kg", confidence: "low", missing: [] }]);
+    expect(r.items).toEqual([{ id: "i1", type: "weight", fields: { weight: 12, weight_unit: "kg" }, source_quote: "12 kg", confidence: "low", missing: [], pet_id: null }]);
   });
 
   it("caps the number of items", () => {

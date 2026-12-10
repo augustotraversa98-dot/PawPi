@@ -320,6 +320,8 @@ async function GET(request) {
         summary:
           log.status === "issue_reported"
             ? "Issue reported"
+            : log.status === "follow_up"
+            ? log.notes || "Note added"
             : log.dose
             ? `${log.dose}`
             : log.care_type

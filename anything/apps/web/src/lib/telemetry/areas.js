@@ -46,6 +46,7 @@ const TOP_LEVEL_AREA = Object.freeze({
   // social feed
   posts: 'feed',
   feed: 'feed',
+  'follow-requests': 'feed', // private accounts (0192): answering a request to follow a dog
   events: 'feed',
   media: 'feed',
   search: 'feed',
@@ -98,6 +99,7 @@ const TOP_LEVEL_AREA = Object.freeze({
   'push-tokens': 'notifications',
   engagement: 'notifications', // reengagement / weekly digest
   admin: 'admin',
+  insights: 'admin', // insights/refresh cron (anonymous aggregates)
   internal: 'admin', // internal/grafana-alert relay
   'client-diagnostics': 'telemetry',
   telemetry: 'telemetry',

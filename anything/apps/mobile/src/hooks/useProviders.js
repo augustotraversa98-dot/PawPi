@@ -150,7 +150,7 @@ export function useWriteReview() {
   const queryClient = useQueryClient();
 
   return useMutation({
-    // mutateAsync({ providerId, rating, body?, pet_id? })
+    // mutateAsync({ providerId, rating, body?, pet_id?, appointment_id? })
     mutationFn: async ({ providerId, ...body }) => {
       const response = await fetch(`/api/providers/${providerId}/reviews`, {
         method: "POST",
@@ -167,7 +167,51 @@ export function useWriteReview() {
       queryClient.invalidateQueries({
         queryKey: ["providers", "reviews", variables?.providerId],
       });
+      queryClient.invalidateQueries({ queryKey: ["providers", "my-visit-review", variables?.providerId] });
       // Aggregate rating shows on discovery cards + the provider profile.
+      queryClient.invalidateQueries({ queryKey: ["providers", "discover"] });
+      queryClient.invalidateQueries({ queryKey: ["providers", "public"] });
+    },
+  });
+}
+
+// The caller's own review of ONE visit (or null): a visit is reviewed once, then shows that review and offers to update it.
+export const myVisitReviewKey = (providerId, appointmentId) => ["providers", "my-visit-review", providerId, appointmentId];
+export function useMyVisitReview(providerId, appointmentId, { enabled = true } = {}) {
+  return useQuery({
+    queryKey: myVisitReviewKey(providerId, appointmentId),
+    queryFn: async () => {
+      const response = await fetch(
+        `/api/providers/${providerId}/reviews?appointmentId=${encodeURIComponent(appointmentId)}`,
+      );
+      if (!response.ok) throw new Error("Failed to load your review");
+      const data = await response.json();
+      return data?.review ?? null;
+    },
+    enabled: enabled && providerId != null && appointmentId != null,
+  });
+}
+
+// The author updates their own review (stars and words).
+export function useUpdateReview() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    // mutateAsync({ providerId, reviewId, rating, body? })
+    mutationFn: async ({ providerId, reviewId, rating, body }) => {
+      const response = await fetch(`/api/providers/${providerId}/reviews`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ review_id: reviewId, rating, body: body ?? null }),
+      });
+      if (!response.ok) {
+        const error = await response.json().catch(() => ({}));
+        throw new Error(error.error || "Failed to update review");
+      }
+      return response.json(); // { review }
+    },
+    onSuccess: (_data, variables) => {
+      queryClient.invalidateQueries({ queryKey: ["providers", "reviews", variables?.providerId] });
+      queryClient.invalidateQueries({ queryKey: ["providers", "my-visit-review", variables?.providerId] });
       queryClient.invalidateQueries({ queryKey: ["providers", "discover"] });
       queryClient.invalidateQueries({ queryKey: ["providers", "public"] });
     },
@@ -1821,6 +1865,15 @@ export function useToggleAdoptionFavorite() {
   });
 }
 
+// A refused checkout as an Error that keeps the server's `code` and HTTP status, so a screen can tell "already paid"
+// (409 already_paid: refresh and say so) from a real failure.
+function checkoutError(response, body, fallback) {
+  const err = new Error(body?.error || fallback);
+  err.status = response.status;
+  if (body?.code) err.code = body.code;
+  return err;
+}
+
 // Start a BOOKING payment via the SHARED 2.3 payment layer (POST /api/payments/checkout,
 // kind:'booking'). mutateAsync({ provider_id, service_id }) for a service booking, OR
 // ({ provider_id, source_ref:'transport:<id>' }) for a transport fare → { order, checkoutUrl, … }.
@@ -1843,7 +1896,7 @@ export function useBookingCheckout() {
       });
       if (!response.ok) {
         const error = await response.json().catch(() => ({}));
-        throw new Error(error.error || "Couldn't start payment");
+        throw checkoutError(response, error, "Couldn't start payment");
       }
       return response.json();
     },
@@ -1865,7 +1918,7 @@ export function useAdoptionCheckout() {
       });
       if (!response.ok) {
         const error = await response.json().catch(() => ({}));
-        throw new Error(error.error || "Checkout failed");
+        throw checkoutError(response, error, "Checkout failed");
       }
       return response.json();
     },

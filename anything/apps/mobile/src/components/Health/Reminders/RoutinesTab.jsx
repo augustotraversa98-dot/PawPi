@@ -31,20 +31,21 @@ import MedicalCareRoutineModal from "./MedicalCareRoutineModal";
 import WellnessCheckRoutineModal from "./WellnessCheckRoutineModal";
 import { trackFunnel, trackFeature, trackTap } from "@/telemetry/track";
 import { routinesQueryKey } from "@/utils/routinesQuery";
-import { asItemList } from "@/utils/routineShape";
-import { groupRoutinesByCategory } from "./routineGroups";
+import { isRoutineEmpty } from "@/utils/routineShape";
+import { groupRoutinesByCategory, splitPastRoutines } from "./routineGroups";
+import { getLocalPostDateString } from "@/utils/dateUtils";
 import { useFormTelemetry } from "@/telemetry/useFormTelemetry";
 
 const C = {
   cream: COLORS.cream,
-  card: "#FFFBF7",
+  card: COLORS.card,
   coral: COLORS.coral,
-  peach: "#FFE5D9",
+  peach: COLORS.peach,
   terracotta: COLORS.terracotta,
   warmBrown: COLORS.warmBrown,
-  mutedBrown: "#8B7355",
+  mutedBrown: COLORS.mutedBrown,
   sage: COLORS.sage,
-  sand: "#F5EDE4",
+  sand: COLORS.sand,
 };
 
 // The round "+" add button and its gap above the tab bar / home indicator.
@@ -100,6 +101,8 @@ export default function RoutinesTab({ editRoutineId } = {}) {
   const [typeSelectorVisible, setTypeSelectorVisible] = useState(false);
   // Which category sections the person opened / closed (missing → the default in isGroupOpen).
   const [openGroups, setOpenGroups] = useState({});
+  // "Past routines" (finished courses, past appointments) start closed at the bottom of the list.
+  const [pastOpen, setPastOpen] = useState(false);
   const [selectedType, setSelectedType] = useState(null);
   const [editingRoutine, setEditingRoutine] = useState(null);
   const [loadedPetId, setLoadedPetId] = useState(null);
@@ -136,29 +139,11 @@ export default function RoutinesTab({ editRoutineId } = {}) {
       return false;
     }
 
-    // Filter walk routines with no active walks
-    if (routine.type === "walk") {
-      const activeWalks = asItemList(routine.walks).filter(
-        (w) => w.reminderEnabled !== false,
-      );
-      if (activeWalks.length === 0) {
-        console.log("[RoutinesTab] Filtering empty walk routine:", routine.id);
-        return false; // Don't show walk routines with no active walks
-      }
-    }
-
-    // Filter feeding routines with no active meals
-    if (routine.type === "feeding") {
-      const activeMeals = asItemList(routine.meals).filter(
-        (m) => m.reminderEnabled !== false,
-      );
-      if (activeMeals.length === 0) {
-        console.log(
-          "[RoutinesTab] Filtering empty feeding routine:",
-          routine.id,
-        );
-        return false; // Don't show feeding routines with no active meals
-      }
+    // A routine with no active items renders no card (RoutineCard uses the same predicate). Counting it left a
+    // "Wellness check · 1 routine" section that opened to nothing (TestFlight 1.0.7, Mango).
+    if (isRoutineEmpty(routine)) {
+      console.log("[RoutinesTab] Filtering empty routine:", routine.id);
+      return false;
     }
 
     return true;
@@ -312,10 +297,14 @@ export default function RoutinesTab({ editRoutineId } = {}) {
     setEditingRoutine(null);
   };
 
-  const hasAnyRoutines = validRoutines.length > 0;
+  // Finished routines (an end date or appointment date before today) leave the active list and sit at the bottom
+  // under "Past routines", so the list only shows what is still running (Tats, 2026-12-10).
+  const { current: currentRoutines, past: pastRoutines } = splitPastRoutines(validRoutines, getLocalPostDateString());
+  const hasAnyRoutines = currentRoutines.length > 0;
   // One collapsible section per category (TestFlight 1.0.7). Sections start closed so the screen reads as a short
-  // list of categories; with a single category there is nothing to scan, so it starts open.
-  const routineGroups = groupRoutinesByCategory(validRoutines);
+  // list of categories; with a single category there is nothing to scan, so it starts open. Inside each one the
+  // active routines come first, then the paused ones.
+  const routineGroups = groupRoutinesByCategory(currentRoutines);
   const isGroupOpen = (category) => openGroups[category] ?? routineGroups.length === 1;
   const toggleGroup = (category) =>
     setOpenGroups((prev) => ({ ...prev, [category]: !isGroupOpen(category) }));
@@ -445,7 +434,9 @@ export default function RoutinesTab({ editRoutineId } = {}) {
                 marginBottom: 8,
               }}
             >
-              {t("routinesUi.routinesTab.noRoutinesYet")}
+              {pastRoutines.length > 0
+                ? t("routinesUi.routinesTab.noActiveRoutines")
+                : t("routinesUi.routinesTab.noRoutinesYet")}
             </Text>
             <Text
               style={{
@@ -484,6 +475,62 @@ export default function RoutinesTab({ editRoutineId } = {}) {
             )}
           </View>
         )}
+
+        {/* Past routines: finished courses and past appointments, closed by default at the bottom. */}
+        {pastRoutines.length > 0 ? (
+          <View testID="routine-group-past" style={{ marginTop: 20 }}>
+            <TouchableOpacity
+              testID="routine-group-toggle-past"
+              accessibilityRole="button"
+              accessibilityState={{ expanded: pastOpen }}
+              accessibilityLabel={`${t("routinesUi.routinesTab.pastTitle")}, ${t("routinesUi.routinesTab.groupCount", { count: pastRoutines.length })}`}
+              onPress={() => setPastOpen((v) => !v)}
+              style={{
+                flexDirection: "row",
+                alignItems: "center",
+                backgroundColor: C.sand,
+                borderRadius: 14,
+                paddingVertical: 12,
+                paddingHorizontal: 14,
+                borderWidth: 1,
+                borderColor: C.peach,
+                gap: 10,
+              }}
+            >
+              <Text style={{ fontSize: 20 }}>🗂️</Text>
+              <View style={{ flex: 1 }}>
+                <Text style={{ fontSize: 16, fontWeight: "800", color: C.warmBrown }}>
+                  {t("routinesUi.routinesTab.pastTitle")}
+                </Text>
+                <Text style={{ fontSize: 13, color: C.mutedBrown }}>
+                  {t("routinesUi.routinesTab.groupCount", { count: pastRoutines.length })}
+                </Text>
+              </View>
+              {pastOpen ? (
+                <ChevronDown size={20} color={C.mutedBrown} />
+              ) : (
+                <ChevronRight size={20} color={C.mutedBrown} />
+              )}
+            </TouchableOpacity>
+            {pastOpen ? (
+              <View style={{ gap: 16, marginTop: 12 }}>
+                <Text style={{ fontSize: 13, color: C.mutedBrown, lineHeight: 18 }}>
+                  {t("routinesUi.routinesTab.pastHint")}
+                </Text>
+                {pastRoutines.map((routine) => (
+                  <RoutineCard
+                    key={routine.id}
+                    routine={routine}
+                    onEdit={handleEdit}
+                    onToggle={handleToggle}
+                    onDelete={handleDelete}
+                    readOnly={!canEditRoutines}
+                  />
+                ))}
+              </View>
+            ) : null}
+          </View>
+        ) : null}
 
         {/* Info Box */}
         {hasAnyRoutines && (

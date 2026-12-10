@@ -10,6 +10,8 @@ import {
   CONFIDENCE,
   ITEM_TYPES,
   LOG_KINDS,
+  MAX_COURSE_DAYS,
+  MAX_PERIOD_DAYS,
   MONTHS_REPEAT,
   REPEATS,
   REPEAT_MONTHS,
@@ -18,9 +20,12 @@ import {
   TYPE_FIELDS,
   requiredFields,
 } from "./schema";
-import { addDays, addMonths, realDate } from "./dates";
+import { addDays, addMonths, daysBetween, realDate } from "./dates";
 import { familyFor, normalizeName, typicalIntervalMonths } from "./intervals";
 import { badDateQuestion, missingQuestion, overdueQuestion, typicalHint, vetVisitTitle } from "./questions";
+
+// The care types a vaccine / preventive reminder can get a typical repeat for, and the table kind they use.
+const TYPICAL_KIND = { vaccine: "vaccine", flea_tick: "preventive", deworming: "preventive", heartworm: "preventive" };
 
 export const MAX_ITEMS = 20;
 const MAX_QUESTIONS = 20;
@@ -30,7 +35,7 @@ const MAX_LONG = 1000;
 const OLDEST_DATE = "1990-01-01";
 
 // Dates of things that already happened.
-const PAST_DATES = new Set(["date_given", "last_given", "date", "diagnosed_date", "note_date"]);
+const PAST_DATES = new Set(["date_given", "last_given", "date", "end_date", "diagnosed_date", "note_date"]);
 const DATE_KEYS = new Set([...PAST_DATES, "expires_on", "next_due", "start_date", "appointment_date"]);
 const LONG_KEYS = new Set(["notes", "note", "reason"]);
 
@@ -117,6 +122,8 @@ function cleanValue(key, raw) {
       return cleanNumber(raw, { min: 0.01, max: 500 });
     case "episodes":
       return cleanNumber(raw, { min: 1, max: 99, integer: true });
+    case "course_days":
+      return cleanNumber(raw, { min: 1, max: MAX_COURSE_DAYS, integer: true });
     case "weight_unit":
       return WEIGHT_UNITS[normalizeName(raw)] ?? null;
     case "severity":
@@ -187,6 +194,14 @@ function checkDates(type, fields, { today, birthday }) {
   for (const key of ["expires_on", "next_due"]) {
     if (type !== "reminder" && given && fields[key] && fields[key] < given) drop(key);
   }
+  // A period: from `date` to `end_date`, both days counted, at most MAX_PERIOD_DAYS. A one-day "period" is just the day.
+  if (fields.end_date !== undefined) {
+    if (!fields.date || fields.end_date < fields.date || daysBetween(fields.date, fields.end_date) + 1 > MAX_PERIOD_DAYS) {
+      drop("end_date");
+    } else if (fields.end_date === fields.date) {
+      delete fields.end_date;
+    }
+  }
   return bad;
 }
 
@@ -194,6 +209,24 @@ function checkDates(type, fields, { today, birthday }) {
 function weightWasWritten(weight, text) {
   const written = String(text).match(/\d+([.,]\d+)?/g) || [];
   return written.some((n) => Number(n.replace(",", ".")) === weight);
+}
+
+/**
+ * "For 7 days": the last day of the course, counted from the day it starts (both days counted). course_days only feeds
+ * this: the record keeps end_date, never the count.
+ *   medication: from start_date or today · routine (medication): from today · reminder (medication): from next_due.
+ */
+function courseEnd(type, fields, today) {
+  if (fields.course_days === undefined) return;
+  const days = fields.course_days;
+  if (type !== "medication") delete fields.course_days;
+  const medicationKind =
+    type === "medication" ||
+    (type === "routine" && fields.routine_kind === "medication") ||
+    (type === "reminder" && fields.care_type === "medication");
+  if (!medicationKind) return;
+  const start = type === "medication" ? fields.start_date || today : type === "reminder" ? fields.next_due || today : today;
+  fields.end_date = addDays(start, days - 1);
 }
 
 function buildItem(raw, ctx) {
@@ -204,6 +237,7 @@ function buildItem(raw, ctx) {
   const quote = quoted ? quoteText : "";
   let confidence = CONFIDENCE.includes(raw.confidence) ? raw.confidence : "low";
   if (!quoted) confidence = "low";
+  const extra = {};
 
   const fields = readFields(type, raw.fields);
   if (type !== "unsupported" && Object.keys(fields).length === 0 && !quote) return null;
@@ -214,12 +248,40 @@ function buildItem(raw, ctx) {
   if (type === "vaccination" && !fields.expires_on && fields.next_due && fields.date_given) fields.expires_on = fields.next_due;
   if (type === "vet_appointment" && !fields.title) fields.title = fields.reason?.slice(0, MAX_SHORT) || vetVisitTitle(ctx.locale);
   if (type === "reminder") {
+    // "Rabies vaccine in 6 months": the owner gave the day, not the repeat. A vaccine or preventive the reviewed table knows
+    // gets its typical repeat (marked as such), as long as the day is within one repeat (a repeating reminder rings back
+    // from its date too).
+    let typical = false;
+    if ((!fields.repeat || fields.repeat === "once") && TYPICAL_KIND[fields.care_type] && fields.next_due && fields.title) {
+      const months = typicalIntervalMonths({
+        species: ctx.species,
+        kind: TYPICAL_KIND[fields.care_type],
+        name: fields.title,
+        ageMonths: ctx.ageMonths,
+      });
+      const repeat = months ? MONTHS_REPEAT[months] : null;
+      if (repeat && fields.next_due <= addMonths(ctx.today, months)) {
+        fields.repeat = repeat;
+        typical = true;
+      }
+    }
+    if (typical) {
+      confidence = confidence === "high" ? "medium" : confidence;
+    }
     // A one-time Medical Care reminder fires on the wrong day west of UTC, so it is not offered.
     if (fields.repeat === "once") {
       return { item: { type: "unsupported", fields: { summary: quote, reason: "one_time_reminder" }, source_quote: quote, confidence, missing: [] } };
     }
     fields.care_type = fields.care_type || "other";
     if (!fields.title && quote) fields.title = quote.slice(0, MAX_SHORT);
+    if (typical) extra.typical = true;
+  }
+  courseEnd(type, fields, ctx.today);
+  // A search is never saved: the app shows it with a button that runs it (query in the owner's words, else the quote).
+  if (type === "search") {
+    if (!quote) return null;
+    const query = (fields.query && comparable(ctx.text).includes(comparable(fields.query)) ? fields.query : quote).slice(0, 200);
+    return { item: { type: "unsupported", fields: { summary: quote, reason: "search", query }, source_quote: quote, confidence, missing: [] } };
   }
   if (type === "unsupported") {
     if (!quote) return null;
@@ -229,7 +291,9 @@ function buildItem(raw, ctx) {
   const missing = requiredFields(type, fields).filter((key) => fields[key] === undefined);
   const question = cleanString(raw.question, MAX_QUESTION_LENGTH);
   const questionField = TYPE_FIELDS[type].includes(raw.question_field) ? raw.question_field : "";
+  if (type === "health_log" && fields.end_date) extra.period_days = daysBetween(fields.date, fields.end_date) + 1;
   return {
+    extra,
     item: { type, fields, source_quote: quote, confidence, missing },
     badDates,
     modelQuestion: question ? { field: questionField, text: question } : null,
@@ -237,7 +301,7 @@ function buildItem(raw, ctx) {
 }
 
 // Fields that only fed the suggestion are not part of the record the app saves.
-const SUGGESTION_ONLY = { vaccination: ["next_due", "repeat"], medication: ["repeat", "times"], preventive_treatment: ["repeat"] };
+const SUGGESTION_ONLY = { vaccination: ["next_due", "repeat"], medication: ["repeat", "times", "course_days"], preventive_treatment: ["repeat"] };
 const MEDICATION_REPEATS = ["daily", "weekly", "biweekly", "monthly"];
 const PREVENTIVE_CARE = { flea_tick_monthly: "flea_tick", flea_tick_12_weeks: "flea_tick", deworming: "deworming", heartworm: "heartworm" };
 const CARE_GROUP = { vaccine: "vaccination", medication: "medication", flea_tick: "preventive_treatment", deworming: "preventive_treatment", heartworm: "preventive_treatment" };
@@ -257,6 +321,8 @@ function suggestionFor(item, ctx) {
     if (!fields.name || (!recurring && !fields.times)) return null;
     const repeat = recurring ?? "daily";
     if (!MEDICATION_REPEATS.includes(repeat)) return null;
+    // A course that has already ended needs no reminder.
+    if (fields.end_date && fields.end_date < ctx.today) return null;
     return {
       basis: "owner_said",
       fields: {
@@ -265,6 +331,7 @@ function suggestionFor(item, ctx) {
         next_due: fields.start_date && fields.start_date > ctx.today ? fields.start_date : ctx.today,
         repeat,
         ...(fields.times ? { times: fields.times } : {}),
+        ...(fields.end_date ? { end_date: fields.end_date } : {}),
       },
     };
   }
@@ -299,15 +366,59 @@ function suggestionFor(item, ctx) {
 }
 
 /**
+ * The pet an item is about, from the name the model wrote. Only pets the server checked are in `pets`; with one pet, every
+ * item is about it whatever the model wrote. Matching ignores case and accents. null = cannot tell (the owner is asked).
+ */
+export function matchPet(name, pets) {
+  if (!Array.isArray(pets) || pets.length === 0) return null;
+  if (pets.length === 1) return pets[0];
+  const wanted = normalizeName(name);
+  if (!wanted) return null;
+  const exact = pets.filter((p) => normalizeName(p.name) === wanted);
+  if (exact.length === 1) return exact[0];
+  // "Mango" for a pet listed as "Mango Jr": a unique first-word match only.
+  const first = pets.filter((p) => normalizeName(p.name).split(" ")[0] === wanted.split(" ")[0]);
+  return exact.length === 0 && first.length === 1 ? first[0] : null;
+}
+
+/** The pets in a context: ctx.pets, or the single pet the older one-pet context describes. */
+function petsOf(ctx) {
+  if (Array.isArray(ctx.pets) && ctx.pets.length) return ctx.pets;
+  return [{ id: ctx.petId ?? null, name: "", species: ctx.species, birthday: ctx.birthday, ageMonths: ctx.ageMonths }];
+}
+
+/**
  * buildProposal(raw, ctx) → { items, questions, invalid }.
- *   ctx: { text, locale, today, birthday?, species?, ageMonths? }
+ *   ctx: { text, locale, today, pets: [{ id, name, species?, birthday?, ageMonths? }] }
+ *        (or the one-pet form { petId?, birthday?, species?, ageMonths? })
+ *   Every item carries pet_id: the checked pet it is about, or null when the owner has to say (then "pet" is missing).
  *   invalid: true when the model's answer was not usable at all (no list, or a list with nothing valid in it).
  */
 export function buildProposal(raw, ctx) {
   const list = raw && typeof raw === "object" && Array.isArray(raw.items) ? raw.items : null;
   if (!list) return { items: [], questions: [], invalid: true };
+  const pets = petsOf(ctx);
 
-  const built = list.slice(0, MAX_ITEMS).map((entry) => buildItem(entry, ctx)).filter(Boolean);
+  const built = list
+    .slice(0, MAX_ITEMS)
+    .map((entry) => {
+      const pet = matchPet(entry?.pet, pets);
+      // Dates, typical intervals and suggestions use THIS pet's birthday, species and age; unknown pet = none of them.
+      const petCtx = {
+        ...ctx,
+        species: pet?.species ?? null,
+        birthday: pet?.birthday ?? null,
+        ageMonths: pet?.ageMonths ?? null,
+      };
+      const one = buildItem(entry, petCtx);
+      if (!one) return null;
+      one.item.pet_id = pet?.id ?? null;
+      if (!pet && one.item.type !== "unsupported") one.item.missing = ["pet", ...one.item.missing];
+      one.petCtx = petCtx;
+      one.petKnown = !!pet;
+      return one;
+    })
+    .filter(Boolean);
   // A reminder the owner asked for on its own replaces the suggestion about the same kind of care.
   const askedFor = new Set(built.filter((b) => b.item.type === "reminder").map((b) => CARE_GROUP[b.item.fields.care_type]));
 
@@ -318,11 +429,17 @@ export function buildProposal(raw, ctx) {
     questions.push({ item_id: itemId, field, text });
   };
 
-  built.forEach(({ item, badDates = [], modelQuestion = null }, index) => {
+  built.forEach(({ item, extra = {}, badDates = [], modelQuestion = null, petCtx, petKnown }, index) => {
     const id = `i${index + 1}`;
-    const suggestion = askedFor.has(item.type) ? null : suggestionFor(item, ctx);
+    const suggestion = askedFor.has(item.type) || !petKnown ? null : suggestionFor(item, petCtx);
     for (const key of SUGGESTION_ONLY[item.type] || []) delete item.fields[key];
-    items.push({ id, ...item });
+    const { typical, ...shown } = extra;
+    items.push({
+      id,
+      ...item,
+      ...shown,
+      ...(typical ? { basis: "typical", hint: typicalHint(ctx.locale) } : {}),
+    });
 
     for (const key of badDates) ask(id, key, badDateQuestion(ctx.locale));
     if (modelQuestion) ask(id, modelQuestion.field, modelQuestion.text);
@@ -334,6 +451,7 @@ export function buildProposal(raw, ctx) {
     items.push({
       id: suggestionId,
       type: "reminder",
+      pet_id: item.pet_id,
       fields: suggestion.fields,
       source_quote: item.source_quote,
       confidence: suggestion.basis === "typical" ? "medium" : item.confidence,

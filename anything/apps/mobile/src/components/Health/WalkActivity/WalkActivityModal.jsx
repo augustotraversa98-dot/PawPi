@@ -1,4 +1,5 @@
 import React, { useState } from "react";
+import useSingleFlight from "@/hooks/useSingleFlight";
 import { COLORS } from "@/constants/theme";
 import {
   View,
@@ -33,14 +34,14 @@ import {
 
 const C = {
   cream: COLORS.cream,
-  card: "#FFFBF7",
+  card: COLORS.card,
   coral: COLORS.coral,
-  peach: "#FFE5D9",
+  peach: COLORS.peach,
   terracotta: COLORS.terracotta,
   warmBrown: COLORS.warmBrown,
-  mutedBrown: "#8B7355",
+  mutedBrown: COLORS.mutedBrown,
   sage: COLORS.sage,
-  sand: "#F5EDE4",
+  sand: COLORS.sand,
 };
 
 export default function WalkActivityModal({
@@ -107,7 +108,10 @@ export default function WalkActivityModal({
     onClose();
   };
 
-  const handleWalkLogSubmit = async () => {
+  // One tap, one log: the save buttons were disabled only through isPending, which turns true after a re-render,
+  // so a quick double tap on a busy phone logged the same entry twice (Pee / Vomit got the same fix, night run 2).
+  const singleFlight = useSingleFlight();
+  const handleWalkLogSubmit = () => singleFlight(async () => {
     const minutes = parseWholeNumber(duration, { max: WALK_MINUTES_MAX });
     if (minutes.invalid) {
       Alert.alert(t("common.error"), t("common.invalidMinutes"));
@@ -142,7 +146,7 @@ export default function WalkActivityModal({
     } catch (error) {
       console.error("Walk log submit failed:", error);
     }
-  };
+  });
 
   const closeAndReset = () => {
     resetForm();

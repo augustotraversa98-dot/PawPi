@@ -130,3 +130,32 @@ it("aggregates real data into the structured summary shape (owner-scoped)", asyn
   const text = sql.mock.calls.map((c) => (c?.[0] ?? []).join(" ")).join(" | ");
   expect(text).toContain("owner_user_id =");
 });
+
+// Tats, Dec 2026: the notes the owner writes on meals, walks and the rest (Hoy "Agregar nota", Registrar > Historial)
+// reach "Crear resumen veterinario". Walk notes were not read at all before.
+it("carries the owner's notes on meals, walks and other logs, newest first, without the old auto text", async () => {
+  auth.mockResolvedValue(SESSION);
+  sql.mockImplementation((s) => {
+    const q = (s || []).join(" ");
+    if (q.includes("FROM user_profiles WHERE auth_user_id")) return Promise.resolve([{ id: 7 }]);
+    if (q.includes("FROM pets")) return Promise.resolve([{ id: 1, name: "Rex" }]);
+    if (q.includes("FROM health_food_logs"))
+      return Promise.resolve([
+        { logged_at: "2026-06-10T22:00:00Z", notes: "Dejó la mitad" },
+        { logged_at: "2026-06-09T22:00:00Z", notes: "Logged as usual" },
+      ]);
+    if (q.includes("FROM health_walk_logs"))
+      return Promise.resolve([{ start_time: new Date("2026-06-11T10:00:00Z"), duration_minutes: 30, notes: " Tiró mucho " }]);
+    if (q.includes("FROM health_vomit_logs")) return Promise.resolve([{ logged_at: "2026-06-08T10:00:00Z", number_of_episodes: 1, notes: "Después de comer pasto" }]);
+    return Promise.resolve([]);
+  });
+  const res = await GET(url("?petId=1&from=2026-06-01&to=2026-06-18"));
+  const { summary } = await res.json();
+  expect(summary.ownerNotes).toEqual([
+    { type: "walk", at: "2026-06-11T10:00:00.000Z", text: "Tiró mucho" },
+    { type: "food", at: "2026-06-10T22:00:00Z", text: "Dejó la mitad" },
+    { type: "vomit", at: "2026-06-08T10:00:00Z", text: "Después de comer pasto" },
+  ]);
+  const walkQuery = sql.mock.calls.map(([s]) => (s || []).join(" ")).find((q) => q.includes("FROM health_walk_logs"));
+  expect(walkQuery).toContain("notes");
+});

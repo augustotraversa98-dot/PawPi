@@ -47,6 +47,7 @@ import {
 } from "@/constants/theme";
 import { Card, PressableScale, PawMark } from "@/components/ui";
 import { breedLabel } from "@/data/dogBreeds";
+import { speciesName } from "@/utils/speciesCopy";
 
 export default function PetProfileScreen({ embedded = false }) {
   const insets = useSafeAreaInsets();
@@ -91,6 +92,10 @@ export default function PetProfileScreen({ embedded = false }) {
   const pet = profile?.pet;
   const owner = profile?.owner;
   const stats = profile?.stats;
+  // Private account (0192) the viewer may not see: the server sent only the name, handle and photo. No details, counts
+  // or moments, and the route params (which can carry a breed or age from a card) are not used as placeholders either.
+  const privateLocked = profile?.privateLocked === true;
+  const followRequested = !!profile?.followRequested;
 
   const name = pet?.name || params.dogName || "";
   const handle = pet?.handle || params.petHandle || "";
@@ -98,7 +103,10 @@ export default function PetProfileScreen({ embedded = false }) {
   const ownerName = pet
     ? owner?.full_name || ""
     : params.ownerName || "";
-  const breed = pet?.breed ?? params.breed ?? "";
+  const breed = privateLocked ? "" : pet?.breed ?? params.breed ?? "";
+  // The kind of pet ("Cat" / "Gato"), so a cat's profile never reads as a dog's. Only once the profile has loaded:
+  // the route params carry no species, and guessing "dog" would be wrong for every other pet.
+  const species = pet?.species ?? null;
   const ageParts = pet ? getDisplayAgeParts(pet) : null;
 
   const posts = profile?.posts || [];
@@ -127,6 +135,8 @@ export default function PetProfileScreen({ embedded = false }) {
   // You can't follow your own pet (the server rejects it too), and there's
   // nothing to follow with when you have no active pet.
   const canFollow = !!viewerPetId && String(viewerPetId) !== String(petId);
+  // "Following ✓" and "Requested" share the quiet style; "Follow +" is the coral call to action.
+  const followQuiet = isFollowing || followRequested;
   // The Care Ring on the header is the OWNER's own private ring — only for their own pet.
   const isOwnPet = !!petId && String(viewerPetId) === String(petId);
   const { data: careRing } = useCareRing(isOwnPet ? Number(petId) : null);
@@ -135,6 +145,7 @@ export default function PetProfileScreen({ embedded = false }) {
   // (or reuses) a 1:1 DM thread, then opens the conversation.
   const { t } = useTranslation();
   const breedText = breed === "Mixed Breed" ? t("petProfile.mixedBreed") : breedLabel(t, breed);
+  const speciesText = species ? speciesName(t, species) : "";
   const canMessage = canFollow && !!owner?.id;
   const handleMessage = useCallback(() => {
     if (!owner?.id) return;
@@ -146,9 +157,10 @@ export default function PetProfileScreen({ embedded = false }) {
         otherUserId: String(owner.id),
         otherName: ownerDisplayName(owner.full_name, t),
         otherAvatar: owner.avatar_url || "",
+        otherPetId: pet?.id != null ? String(pet.id) : "",
       },
     });
-  }, [owner, router, t]);
+  }, [owner, pet?.id, router, t]);
 
   // ── Post detail / bark modals (mirror the feed) ──
   const [detailPost, setDetailPost] = useState(null);
@@ -159,7 +171,7 @@ export default function PetProfileScreen({ embedded = false }) {
   // "no age" answer — render nothing, never a stale navigation param (which
   // could otherwise surface a wrong/garbage age). Only while the pet is still
   // loading do we fall back to the param passed from the card as a placeholder.
-  const ageText = formatPetAge(ageParts, t) ?? (pet ? "" : params.age || "");
+  const ageText = privateLocked ? "" : formatPetAge(ageParts, t) ?? (pet ? "" : params.age || "");
   const togglePaw = useTogglePaw(detailPost?.id);
   // Edit / delete of the open post: the author rule. The profile payload does not carry authors, so for a dog of the
   // viewer's (own or shared) they are read from the dog's feed while a post is open.
@@ -234,10 +246,10 @@ export default function PetProfileScreen({ embedded = false }) {
     // A second tap while the first request is in flight read the not-yet-flipped state and sent it again.
     if (!canFollow || toggleFollow.isPending) return;
     toggleFollow.mutate(
-      { isFollowing, viewerPetId },
+      { isFollowing, requested: followRequested, viewerPetId },
       { onError: (error) => alertFollowFailure(t, error, currentPet?.name) },
     );
-  }, [canFollow, isFollowing, viewerPetId, toggleFollow, t, currentPet?.name]);
+  }, [canFollow, isFollowing, followRequested, viewerPetId, toggleFollow, t, currentPet?.name]);
 
   // Delete one of your own posts from the profile grid (confirm first). On success
   // refetch the grid so the tile disappears; useDeletePost also invalidates the
@@ -508,8 +520,8 @@ export default function PetProfileScreen({ embedded = false }) {
             </TouchableOpacity>
           )}
 
-          {/* Breed + age */}
-          {(!!breed || !!ageText) && (
+          {/* Species + breed + age */}
+          {(!!speciesText || !!breed || !!ageText) && (
             <View
               style={{
                 flexDirection: "row",
@@ -519,6 +531,12 @@ export default function PetProfileScreen({ embedded = false }) {
                 marginTop: SPACING.xs,
               }}
             >
+              {!!speciesText && (
+                <Text testID="pet-profile-species" style={[TYPE.body, { color: COLORS.coral, fontWeight: "700" }]}>
+                  {speciesText}
+                </Text>
+              )}
+              {!!speciesText && (!!breed || !!ageText) && <Text style={{ color: COLORS.peach }}>·</Text>}
               {!!breed && (
                 <Text style={[TYPE.body, { color: COLORS.coral, fontWeight: "600" }]}>
                   {breedText}
@@ -560,30 +578,33 @@ export default function PetProfileScreen({ embedded = false }) {
             >
               <PressableScale
                 onPress={handleToggleFollow}
+                testID="pet-profile-follow"
                 accessibilityRole="button"
                 style={{
                   paddingVertical: SPACING.md + 1,
                   paddingHorizontal: SPACING.xxxl - 2,
                   borderRadius: RADIUS.control,
-                  backgroundColor: isFollowing ? MATERIALS.surfaceSunken : COLORS.coral,
-                  borderWidth: isFollowing ? 1.5 : 0,
+                  backgroundColor: followQuiet ? MATERIALS.surfaceSunken : COLORS.coral,
+                  borderWidth: followQuiet ? 1.5 : 0,
                   borderColor: COLORS.peach,
                   flexDirection: "row",
                   alignItems: "center",
                   gap: SPACING.sm,
-                  ...(isFollowing ? {} : { shadowColor: COLORS.coral, ...ELEVATION.sm }),
+                  ...(followQuiet ? {} : { shadowColor: COLORS.coral, ...ELEVATION.sm }),
                 }}
               >
-                <PawPrint size={18} color={isFollowing ? COLORS.mutedBrown : "#FFF"} />
+                <PawPrint size={18} color={followQuiet ? COLORS.mutedBrown : "#FFF"} />
                 <Text
                   style={[
                     TYPE.headline,
-                    { fontWeight: "800", color: isFollowing ? COLORS.mutedBrown : "#FFF" },
+                    { fontWeight: "800", color: followQuiet ? COLORS.mutedBrown : "#FFF" },
                   ]}
                 >
                   {isFollowing
                     ? `${t("storefront.follow.following")} ✓`
-                    : `${t("storefront.follow.follow")} +`}
+                    : followRequested
+                      ? t("petProfile.requested")
+                      : `${t("storefront.follow.follow")} +`}
                 </Text>
               </PressableScale>
 
@@ -616,7 +637,9 @@ export default function PetProfileScreen({ embedded = false }) {
           )}
         </View>
 
-        {/* ── Stats strip (shared SocialStatRow — same row as the business storefront) ── */}
+        {/* ── Stats strip (shared SocialStatRow — same row as the business storefront) ──
+            Not for a private account the viewer may not see: the server sends no counts. */}
+        {privateLocked ? null : (
         <SocialStatRow
           stats={[
             { key: "posts", value: stats?.totalPosts ?? 0, label: t("petProfile.dailyPosts") },
@@ -650,6 +673,7 @@ export default function PetProfileScreen({ embedded = false }) {
             },
           ]}
         />
+        )}
 
         {/* ── Daily posts grid ── */}
         <View style={{ padding: SPACING.lg }}>
@@ -667,7 +691,42 @@ export default function PetProfileScreen({ embedded = false }) {
             </Text>
           </View>
 
-          {momentsLocked ? (
+          {privateLocked ? (
+            <View
+              testID="pet-profile-private"
+              style={{
+                alignItems: "center",
+                paddingVertical: SPACING.xxl,
+                paddingHorizontal: SPACING.xl,
+                backgroundColor: MATERIALS.surface,
+                borderRadius: RADIUS.card,
+                borderWidth: 1,
+                borderColor: COLORS.peach,
+              }}
+            >
+              <View
+                style={{
+                  width: 52,
+                  height: 52,
+                  borderRadius: 26,
+                  backgroundColor: COLORS.coral,
+                  justifyContent: "center",
+                  alignItems: "center",
+                  marginBottom: SPACING.md,
+                }}
+              >
+                <Lock size={24} color={COLORS.cream} />
+              </View>
+              <Text style={[TYPE.headline, { color: COLORS.warmBrown, fontWeight: "800", textAlign: "center" }]}>
+                {t("petProfile.privateTitle")}
+              </Text>
+              <Text style={[TYPE.subhead, { color: COLORS.mutedBrown, marginTop: SPACING.xs, textAlign: "center" }]}>
+                {followRequested
+                  ? t("petProfile.privateRequestedBody", { name: name || "" })
+                  : t("petProfile.privateBody", { name: name || "" })}
+              </Text>
+            </View>
+          ) : momentsLocked ? (
             <View
               testID="pet-profile-moments-locked"
               style={{
@@ -803,6 +862,7 @@ export default function PetProfileScreen({ embedded = false }) {
             {t("petProfile.aboutName", { name })}
           </Text>
           {[
+            speciesText ? { label: t("petProfile.species"), value: speciesText } : null,
             breed
               ? {
                   label: t("petProfile.breed"),

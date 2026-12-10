@@ -14,11 +14,11 @@ import CadenceFrequencySelector, {
 import DayChips from "./DayChips";
 
 const C = {
-  card: "#FFFBF7",
-  peach: "#FFE5D9",
+  card: COLORS.card,
+  peach: COLORS.peach,
   warmBrown: COLORS.warmBrown,
-  mutedBrown: "#8B7355",
-  sand: "#F5EDE4",
+  mutedBrown: COLORS.mutedBrown,
+  sand: COLORS.sand,
 };
 
 // =========================================================================

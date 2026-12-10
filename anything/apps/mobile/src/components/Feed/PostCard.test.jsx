@@ -154,7 +154,7 @@ describe("PostCard — streak + birthday delight (2.37)", () => {
 });
 
 describe("PostCard — photo/caption tap targets", () => {
-  it("single-tapping the photo opens the pet's profile, not the post detail", () => {
+  it("single-tapping the photo opens the post detail, like the caption (not the profile)", () => {
     jest.useFakeTimers();
     try {
       const onOpenProfile = jest.fn();
@@ -171,8 +171,23 @@ describe("PostCard — photo/caption tap targets", () => {
       act(() => {
         jest.advanceTimersByTime(300);
       });
+      expect(onOpenDetail).toHaveBeenCalledTimes(1);
+      expect(onOpenProfile).not.toHaveBeenCalled();
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
+  it("without a post detail, a photo tap still opens the profile", () => {
+    jest.useFakeTimers();
+    try {
+      const onOpenProfile = jest.fn();
+      const { getByTestId } = render(<PostCard post={basePost} onOpenProfile={onOpenProfile} />);
+      fireEvent.press(getByTestId("feed-post-photo"));
+      act(() => {
+        jest.advanceTimersByTime(300);
+      });
       expect(onOpenProfile).toHaveBeenCalledTimes(1);
-      expect(onOpenDetail).not.toHaveBeenCalled();
     } finally {
       jest.useRealTimers();
     }

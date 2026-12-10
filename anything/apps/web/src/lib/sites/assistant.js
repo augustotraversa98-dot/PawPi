@@ -4,7 +4,7 @@
 // through the existing routes (PATCH /site and PATCH /services/[serviceId]), with their own role gates.
 //
 //   • The owner's text is DATA, never instructions (same rule as Smart Entry, utils/smartEntry/parse.js).
-//   • Only known fields change: theme, tagline, about, WhatsApp, and the name / description / price / duration of a
+//   • Only known fields change: theme, brand colour, tagline, about, WhatsApp, and the name / description / price / duration of a
 //     service that exists. A service id the model makes up, or a value the validators refuse, is dropped.
 //   • FAIL SOFT: an HTTP error, timeout, refusal, cut-off or garbled answer → { degraded: true, changes: [] }.
 //   • Privacy: the text and the answer are never logged. Errors carry a status, not content.
@@ -23,6 +23,7 @@ const MAX_PRICE_CENTS = 100_000_000_00; // 100 million in the business's currenc
 
 export const CHANGE_KINDS = [
   "set_theme",
+  "set_brand_color",
   "set_tagline",
   "set_about",
   "set_whatsapp",
@@ -81,6 +82,7 @@ export const SYSTEM_PROMPT = [
   "3. Change only what the owner asked for. Keep everything else as it is.",
   "4. Kinds of change and the fields each one uses (leave every other field null):",
   "- set_theme: theme is calido (warm, friendly), clinico (clean, professional) or jugueton (playful, colourful).",
+  "- set_brand_color: text is the business's own colour for the buttons and the top of the page, as #rrggbb (e.g. green #2e7d32). An empty text goes back to the look's colour.",
   "- set_tagline: text is the one-line slogan under the business name, at most 140 characters. An empty text removes it.",
   "- set_about: text is the 'about us' paragraph, at most 2000 characters. An empty text removes it.",
   "- set_whatsapp: text is the WhatsApp number with country code, digits only, e.g. +5491122334455. An empty text removes it.",
@@ -99,6 +101,7 @@ export function buildAssistantMessage({ request, model, lang }) {
     site_language: lang === "en" ? "English" : "Spanish (Argentina, voseo)",
     currency: model.currency || "ARS",
     theme: model.site?.theme ?? null,
+    brand_color: model.site?.brand_color ?? null,
     tagline: model.site?.tagline ?? null,
     about: model.site?.about ?? null,
     business_description: model.provider?.bio ?? null,
@@ -213,6 +216,9 @@ export function normalizeAnswer(raw, model) {
     switch (item.kind) {
       case "set_theme":
         change = siteChange("set_theme", "theme", site.theme, item);
+        break;
+      case "set_brand_color":
+        change = siteChange("set_brand_color", "brand_color", site.brand_color, item);
         break;
       case "set_tagline":
         change = siteChange("set_tagline", "tagline", site.tagline, item);

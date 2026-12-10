@@ -106,8 +106,8 @@ GRAFANA_URL=https://<stack>.grafana.net GRAFANA_READ_TOKEN=glsa_... node scripts
 
 | Place | Name | Used by |
 |---|---|---|
-| GitHub secret | `GRAFANA_READ_TOKEN` (+ the existing `GRAFANA_URL`) | A trusted step of the autofix workflow that writes the digest **before** the model starts, so the model gets numbers, never the token (follow-up PR; that workflow needs Tats's review per OPERATIONS.md 17.6) |
-| Claude cloud environment used by the scheduled tasks | env vars `GRAFANA_URL`, `GRAFANA_READ_TOKEN` | L2 and L3 run the digest directly |
+| GitHub secret | `GRAFANA_READ_TOKEN` (+ the existing `GRAFANA_URL`) | The autofix workflow's `snapshot` job (no model) runs the digest and passes the text to the investigation as a job output, so the model gets numbers, never the token. **Live since 2026-12-08** |
+| (no token) the scheduled tasks L2 and L3 | `node scripts/observability/fetch-digest.mjs --hours 6` | Dispatches `.github/workflows/health-digest.yml` with a one-time public key; the run prints the digest **sealed** to that key (RSA-OAEP + AES-GCM, `digest-seal.mjs`), and only the session that made the key can open it. Nothing readable lands in the public log, and the session never sees the token |
 
 The digest is never posted to a public issue: the repo is public, so it stays in the agent's session and in private summaries.
 
@@ -147,6 +147,6 @@ giving an agent a database URL (no human gate at all).
 
 1. **Now (this PR):** the read-only digest, the approval-gated migration workflow and this plan.
 2. **Tats (about 10 minutes, steps in the PR):** Viewer token; `production-db` environment + secret; branch ruleset; security toggles.
-3. **Next PR (Tats reviews, because it touches the autofix workflow):** the autofix investigation receives the digest as data.
+3. **Done 2026-12-08:** Viewer service account `pawpi-agents-read`, `GRAFANA_READ_TOKEN` + `GRAFANA_URL` secrets, `production-db` environment, branch ruleset on main; the autofix investigation receives the digest as data.
 4. **Then:** the health sweep reads the digest every run. The nightly enhancement run is live with all lanes (Tats chose this on 2026-12-07).
 5. **After a month:** review the merged and reverted counts. Widen tier A only if no auto-merge was reverted.

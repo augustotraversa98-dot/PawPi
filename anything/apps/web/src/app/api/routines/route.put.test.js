@@ -97,4 +97,44 @@ describe('PUT /api/routines', () => {
     expect(res.status).toBe(404);
     expect(await res.json()).toEqual({ error: 'Routine not found' });
   });
+
+  // Tats, Dec 2026: the owner accepts or declines a vet's treatment, never edits it. Pausing and alerts stay theirs.
+  it("keeps everything a vet sent: medicine, dose, schedule, notes", async () => {
+    const vetDetails = { medicationName: "Amoxicilina", dose: "250 mg", instructions: "Con comida", prescribedBy: "Vet K", carePlanId: 4 };
+    sql.json = (value) => ({ __jsonb: value });
+    sql
+      .mockResolvedValueOnce([PROFILE_ROW])
+      .mockResolvedValueOnce([
+        { ...OWNED, medication_details: vetDetails, title: "Amoxicilina", description: "250 mg", times: ["08:00", "20:00"], frequency: "twice_daily", notes: "Con comida" },
+      ])
+      .mockResolvedValueOnce([PET])
+      .mockResolvedValueOnce([{ id: 55 }]);
+    const res = await PUT(
+      put({
+        id: 55,
+        petId: 3,
+        isActive: false,
+        title: "Other",
+        description: "1 comp",
+        times: ["09:00"],
+        frequency: "daily",
+        notes: "",
+        notificationEnabled: false,
+        medicationDetails: { medicationName: "Other", dose: "1 comp", instructions: "" },
+      }),
+    );
+    expect(res.status).toBe(200);
+    const call = updateCall();
+    expect(paramAfter(call, "medication_details = COALESCE(")).toEqual({ __jsonb: vetDetails });
+    const values = call.slice(1);
+    expect(values).not.toContain("Other");
+    expect(paramAfter(call, "times = COALESCE(")).toEqual(["08:00", "20:00"]);
+    expect(paramAfter(call, "frequency = COALESCE(")).toBe("twice_daily");
+    expect(paramAfter(call, "notes = CASE WHEN ")).toBe(false);
+    expect(paramAfter(call, "description = CASE WHEN ")).toBe(false);
+    // Pausing and the phone's alerts still change.
+    expect(paramAfter(call, "is_active = COALESCE(")).toBe(false);
+    expect(paramAfter(call, "notification_enabled = COALESCE(")).toBe(false);
+  });
 });
+

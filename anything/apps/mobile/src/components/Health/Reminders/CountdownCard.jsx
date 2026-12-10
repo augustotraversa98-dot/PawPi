@@ -10,9 +10,9 @@ const C = {
   coral: COLORS.coral,
   honey: "#F4A460",
   warmBrown: COLORS.warmBrown,
-  mutedBrown: "#8B7355",
-  sand: "#F5EDE4",
-  peach: "#FFE5D9",
+  mutedBrown: COLORS.mutedBrown,
+  sand: COLORS.sand,
+  peach: COLORS.peach,
 };
 
 export default function CountdownCard({

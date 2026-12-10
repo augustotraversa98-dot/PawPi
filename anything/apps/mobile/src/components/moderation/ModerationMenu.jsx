@@ -34,6 +34,16 @@ export const REPORT_REASONS = [
   { key: "other", labelKey: "moderation.reasonOther" },
 ];
 
+// "This isn't a pet" — only on pet owners' feed posts (incl. the daily photo/video carousel), where the
+// feed should only ever show pets. Shown first there. Three different people reporting it hide the post
+// until a moderator decides (migration 0185).
+export const NOT_A_PET_REASON = { key: "not_a_pet", labelKey: "moderation.reasonNotAPet" };
+const NOT_A_PET_TARGETS = new Set(["post"]);
+
+export function reportReasonsFor(targetType) {
+  return NOT_A_PET_TARGETS.has(targetType) ? [NOT_A_PET_REASON, ...REPORT_REASONS] : REPORT_REASONS;
+}
+
 function Row({ icon, label, destructive, onPress, accessibilityLabel }) {
   return (
     <Pressable
@@ -198,7 +208,7 @@ export function ModerationMenu({
                   accessibilityLabel={t("common.back")}
                   onPress={() => setView("actions")}
                 />
-                {REPORT_REASONS.map((r) => {
+                {reportReasonsFor(targetType).map((r) => {
                   const label = t(r.labelKey);
                   return (
                     <Row

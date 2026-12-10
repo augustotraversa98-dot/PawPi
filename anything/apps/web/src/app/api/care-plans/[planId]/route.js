@@ -5,11 +5,17 @@ import { withRequestContext, withSavepoint } from "@/app/api/utils/requestContex
 import { isMissingSchema } from "@/app/api/utils/recordLink";
 import { isRecordId } from "@/app/api/utils/sharedWrites";
 import { jsonbWriteValue } from "@/app/api/utils/jsonb";
-import { PLAN_SELECT, TIME_RE, courseDates, notifyPlanAnswered, presentPlan, shiftTimes } from "@/app/api/utils/carePlans";
+import {
+  PLAN_SELECT, TIME_RE, attachChanges, courseDates, notifyChangeAnswered, notifyPlanAnswered, presentPlan, routineAfterChange,
+  shiftTimes,
+} from "@/app/api/utils/carePlans";
 
 // POST /api/care-plans/[planId] — the owner (or active family) answers a treatment reminder a vet sent (0177).
 //   { action: "accept", firstTime?: "HH:MM", today?: "YYYY-MM-DD" }  → creates the medication routine, then accepts
 //   { action: "decline", reason?: "already_giving"|"wrong_pet"|"other" }
+//   { action: "accept_change" | "decline_change", changeId } — answer a change the vet made to an accepted treatment
+//     (0188). The owner never edits a vet's treatment: they accept the vet's change (the plan and its routine take the
+//     new values, in this one request) or decline it (nothing changes, and the vet sees it).
 // Accepting is one request: the routine and the answer commit together or not at all (request transaction). The
 // routine is an ordinary one: it can be paused, edited or deleted later and stays after the vet's access ends.
 
@@ -21,6 +27,62 @@ const OUTCOME_ERRORS = {
   bad_routine: [400, "Could not create the reminder."],
 };
 
+const CHANGE_ERRORS = {
+  not_found: [404, "Not found"],
+  not_waiting: [409, "This change was already answered."],
+  access_ended: [410, "This vet no longer has access to your pet's record."],
+};
+
+async function answerChange(body, { planId, me }) {
+  const changeId = String(body.changeId ?? "");
+  if (!isRecordId(changeId)) return Response.json({ error: "Not found" }, { status: 404 });
+  const accept = body.action === "accept_change";
+  let outcome;
+  try {
+    const [owned] = await withSavepoint(
+      () => sql`SELECT id FROM vet_care_plan_changes WHERE id = ${changeId} AND plan_id = ${planId}`,
+    );
+    if (!owned) return Response.json({ error: "Not found" }, { status: 404 });
+    [{ outcome }] = await withSavepoint(
+      () => sql`SELECT app_respond_care_plan_change(${changeId}::int, ${accept}) AS outcome`,
+    );
+  } catch (error) {
+    if (isMissingSchema(error)) return Response.json({ error: "Not found" }, { status: 404 });
+    throw error;
+  }
+  if (outcome !== "accepted" && outcome !== "declined") {
+    const [status, error] = CHANGE_ERRORS[outcome] ?? [400, "Could not answer"];
+    return Response.json({ error, code: outcome }, { status });
+  }
+  const [fresh] = await PLAN_SELECT(sql`c.id = ${planId}`);
+  let routine = null;
+  if (outcome === "accepted" && fresh?.routine_id != null) {
+    // The routine follows the plan (owner or family: the same rows they can already edit, under their own RLS).
+    const [current] = await sql`
+      SELECT * FROM routines WHERE id = ${fresh.routine_id} AND pet_id = ${fresh.pet_id} AND deleted_at IS NULL
+    `;
+    const [{ changed_values: values }] = await sql`SELECT changed_values FROM vet_care_plan_changes WHERE id = ${changeId}`;
+    const next = current ? routineAfterChange(current, fresh, values) : null;
+    if (next) {
+      [routine] = await sql`
+        UPDATE routines SET
+          title = ${next.title !== undefined ? next.title : current.title},
+          description = ${next.description !== undefined ? next.description : current.description},
+          notes = ${next.notes !== undefined ? next.notes : current.notes},
+          times = ${next.times !== undefined ? next.times : current.times},
+          frequency = ${next.frequency !== undefined ? next.frequency : current.frequency},
+          medication_details = ${sql.json(jsonbWriteValue(next.medication_details))},
+          updated_at = now()
+        WHERE id = ${current.id}
+        RETURNING *
+      `;
+    }
+  }
+  await notifyChangeAnswered({ plan: fresh, accepted: outcome === "accepted", actor: me });
+  const [plan] = await attachChanges([presentPlan(fresh)]);
+  return Response.json({ plan, routine });
+}
+
 async function POST(request, { params }) {
   try {
     const session = await auth();
@@ -30,6 +92,9 @@ async function POST(request, { params }) {
     const planId = String((await params)?.planId ?? "");
     if (!isRecordId(planId)) return Response.json({ error: "Not found" }, { status: 404 });
     const body = (await request.json().catch(() => null)) ?? {};
+    if (body.action === "accept_change" || body.action === "decline_change") {
+      return await answerChange(body, { planId, me });
+    }
     if (body.action !== "accept" && body.action !== "decline") {
       return Response.json({ error: "Unknown action" }, { status: 400 });
     }
@@ -62,6 +127,8 @@ async function POST(request, { params }) {
         medicationName: plan.title,
         dose: plan.dose ?? undefined,
         prescribedBy: plan.provider_name ?? undefined,
+        // Who prescribed it, for the routine: locked in the editor, tappable (Chat / View profile).
+        prescribedByProviderId: plan.provider_id ?? undefined,
         instructions: plan.instructions ?? undefined,
         startDate,
         endDate: endDate ?? undefined,

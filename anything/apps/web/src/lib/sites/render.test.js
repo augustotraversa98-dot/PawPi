@@ -134,6 +134,21 @@ describe("renderSiteHtml", () => {
       }
     }
   });
+
+  it("uses the business's own colour for its buttons and hero, with PawPi text on it and a PawPi footer", () => {
+    const html = renderSiteHtml(model({ site: { theme: "calido", brand_color: "#0b2e59" } }), { url: URL_ });
+    expect(html).toContain(".btn.primary{background:#0b2e59;color:#FFF7EF}");
+    expect(html).not.toContain("background:#FF6F61");
+    expect(html).toContain("footer a{font-weight:800;color:#3B241B}");
+    const light = renderSiteHtml(model({ site: { brand_color: "#ffe066" } }), { url: URL_ });
+    expect(light).toContain(".btn.primary{background:#ffe066;color:#3B241B}");
+  });
+
+  it("ignores a stored colour that is not a hex colour", () => {
+    const html = renderSiteHtml(model({ site: { brand_color: "red}body{display:none" } }), { url: URL_ });
+    expect(html).not.toContain("display:none");
+    expect(html).toContain(".btn.primary{background:#FF6F61");
+  });
 });
 
 describe("buildJsonLd", () => {
@@ -185,13 +200,76 @@ describe("readSitePatch", () => {
       values: { theme: "clinico", whatsapp: "+5491112345678", tagline: "Hola" },
     });
     expect(readSitePatch({ about: "" })).toEqual({ values: { about: null } });
+    expect(readSitePatch({ brand_color: "#0B2E59" })).toEqual({ values: { brand_color: "#0b2e59" } });
+    expect(readSitePatch({ brand_color: null })).toEqual({ values: { brand_color: null } });
   });
   it("rejects bad input", () => {
     expect(readSitePatch({ theme: "neon" }).error).toBe("Unknown theme");
     expect(readSitePatch({ whatsapp: "abc" }).error).toBe("Invalid WhatsApp number");
     expect(readSitePatch({ status: "public" }).error).toBe("Unknown status");
+    expect(readSitePatch({ brand_color: "blue" }).error).toBe("Invalid colour");
     expect(readSitePatch({ tagline: "x".repeat(141) }).error).toMatch(/too long/);
     expect(readSitePatch({}).error).toBe("Nothing to update");
     expect(readSitePatch(null).error).toBe("Invalid body");
+  });
+});
+
+describe("agent-ready structured data", () => {
+  const shop = (over = {}) =>
+    model({
+      provider: { provider_type: "shop", name: "Pet Shop Palermo" },
+      products: [
+        { id: 1, name: "Alimento perro 15kg", brand: "Royal Canin", category: "food", price_cents: 4500000, currency: "ARS", in_stock: true },
+        { id: 2, name: "Collar", brand: null, category: null, price_cents: 500000, currency: "ARS", in_stock: false },
+      ],
+      locations: [
+        { name: "Palermo", address: "Thames 1000", lat: "-34.59", lng: "-58.43", phone: "+54 11 1", hours_json: { mon: "09:00-18:00" } },
+        { name: "Belgrano", address: "Cabildo 2000", lat: "-34.56", lng: "-58.46", phone: "+54 11 2", hours_json: { sat: "10:00-14:00" } },
+      ],
+      ...over,
+    });
+
+  it("states InStock only when PawPi knows it, with brand and category", () => {
+    const offers = buildJsonLd(shop(), URL_).hasOfferCatalog.itemListElement.filter((o) => o.itemOffered["@type"] === "Product");
+    expect(offers[0]).toMatchObject({
+      availability: "https://schema.org/InStock",
+      itemOffered: { brand: { "@type": "Brand", name: "Royal Canin" }, category: "food" },
+    });
+    expect(offers[1].availability).toBeUndefined();
+    expect(offers[1].itemOffered.brand).toBeUndefined();
+  });
+
+  it("describes every branch with its own address and hours", () => {
+    const data = buildJsonLd(shop(), URL_);
+    expect(data["@type"]).toBe("PetStore");
+    expect(data.address.streetAddress).toBe("Thames 1000");
+    expect(data.department).toHaveLength(1);
+    expect(data.department[0]).toMatchObject({
+      "@type": "PetStore",
+      "@id": `${URL_}#location-2`,
+      name: "Pet Shop Palermo · Belgrano",
+      telephone: "+54 11 2",
+      address: { streetAddress: "Cabildo 2000" },
+      openingHoursSpecification: [{ dayOfWeek: "https://schema.org/Saturday", opens: "10:00", closes: "14:00" }],
+    });
+  });
+
+  it("shows brand, stock and every branch on the page and in markdown", () => {
+    const html = renderSiteHtml(shop(), { lang: "es", url: URL_ });
+    expect(html).toContain("Royal Canin");
+    expect(html).toContain("En stock");
+    expect(html).toContain("Cabildo 2000");
+    expect(html).toContain("<h3>Belgrano</h3>");
+    const md = renderSiteMarkdown(shop(), { lang: "en", url: URL_ });
+    expect(md).toContain("Royal Canin, In stock");
+    expect(md).toContain("### Belgrano");
+    expect(md).not.toMatch(/Collar[^\n]*In stock/);
+  });
+
+  it("points agents from llms.txt to the JSON record and the directory", () => {
+    const txt = renderSiteLlmsTxt(shop(), URL_);
+    expect(txt).toContain(`${URL_}/data.json`);
+    expect(txt).toContain("https://www.pawpi.info/sitios.json");
+    expect(txt).toContain("https://www.pawpi.info/mcp");
   });
 });

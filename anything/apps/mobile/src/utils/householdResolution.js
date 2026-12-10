@@ -99,6 +99,17 @@ export async function fetchResolvedIds(petId, instances, now = new Date()) {
       }
     }),
   ]);
+  // Doses marked on THIS phone with no connection are not on the server yet: they still count, so their alarms are
+  // not armed again after a restart while offline (utils/offlineOutbox). Best effort.
+  try {
+    // eslint-disable-next-line global-require
+    const pending = require("@/utils/offlineOutbox")
+      .pendingMedicalLogs()
+      .filter((l) => String(l.pet_id) === String(petId));
+    if (pending.length > 0) rows.medicalLogs = [...(rows.medicalLogs || []), ...pending];
+  } catch {
+    // the outbox is optional here
+  }
   const index = buildResolutionIndex(rows);
   const resolved = new Set(
     list.filter((r) => dismissed.has(instanceKey(r)) || isInstanceResolved(r, index)).map((r) => r.id),

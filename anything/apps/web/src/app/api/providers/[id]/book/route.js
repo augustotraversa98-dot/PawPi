@@ -1,6 +1,8 @@
 import sql from "@/app/api/utils/sql";
+import { recordBehaviour } from "@/app/api/utils/behaviour";
 import { auth } from "@/auth";
 import { resolveUserId } from "@/app/api/utils/currentUser";
+import { loadProviderBusy } from "@/app/api/utils/providerBusy";
 import { withRequestContext, withSavepoint } from "@/app/api/utils/requestContext";
 import { withRateLimit } from "@/app/api/utils/rateLimit";
 import { safeNotify, bookingNotifyBody, bizNotifyBody } from "@/app/api/utils/notify";
@@ -288,56 +290,17 @@ async function POST(request, { params }) {
             timeZone,
           );
 
-      // The already-taken set — identical to GET /availability: live (requested|confirmed)
-      // bookings for the day (+ staff filter when a staff booking) plus imported external-
-      // calendar busy windows (via the DEFINER app_provider_busy_windows).
-      const rangeEnd = addDays(appointment_date, 1);
-      const bookingRows =
-        staff_user_id !== undefined && staff_user_id !== null
-          ? await sql`
-              SELECT start_at AS start, end_at AS end
-              FROM vet_appointments
-              WHERE provider_id = ${providerId}
-                AND staff_user_id = ${staff_user_id}
-                AND deleted_at IS NULL
-                AND booking_status = ANY (ARRAY['requested','confirmed'])
-                AND start_at IS NOT NULL
-                AND start_at >= ${appointment_date}
-                AND start_at < ${rangeEnd}
-            `
-          : await sql`
-              SELECT start_at AS start, end_at AS end
-              FROM vet_appointments
-              WHERE provider_id = ${providerId}
-                AND deleted_at IS NULL
-                AND booking_status = ANY (ARRAY['requested','confirmed'])
-                AND start_at IS NOT NULL
-                AND start_at >= ${appointment_date}
-                AND start_at < ${rangeEnd}
-            `;
-      const taken = bookingRows.map((t) => ({
-        start: new Date(t.start).toISOString(),
-        end: t.end
-          ? new Date(t.end).toISOString()
-          : new Date(t.start).toISOString(),
-      }));
-      try {
-        const busyRows = await sql`
-          SELECT starts_at AS start, ends_at AS end
-          FROM app_provider_busy_windows(${providerId}, ${appointment_date}, ${rangeEnd})
-        `;
-        for (const r of busyRows) {
-          taken.push({
-            start: new Date(r.start).toISOString(),
-            end: new Date(r.end).toISOString(),
-          });
-        }
-      } catch (busyErr) {
-        console.error(
-          "[POST /api/providers/[id]/book] imported busy (non-fatal):",
-          busyErr.message,
-        );
-      }
+      // The already-taken set — identical to GET /availability: ALL owners' live bookings (time only,
+      // via utils/providerBusy; a staff booking only conflicts with that staff member's bookings), the
+      // business's hand-added entries and imported calendar blocks.
+      const taken = (
+        await loadProviderBusy(
+          [providerId],
+          addDays(appointment_date, -1),
+          addDays(appointment_date, 2),
+          { staffUserId: staff_user_id ?? null },
+        )
+      ).map(({ start, end }) => ({ start, end }));
 
       // Alignment is EXACT slot-start (not isSlotBookable's containment, which would admit a
       // sub-slot time like 15:03 — the very bug this fixes). Slots are generated at the SERVICE's
@@ -348,12 +311,14 @@ async function POST(request, { params }) {
         stepMinutes,
       }).find((o) => o.start === requestedStart);
       if (!slot) {
+        await recordBehaviour({ surface: "booking", action: "refused", category: resolvedCapability, input: "tap", outcome: "refused" });
         return Response.json(
           { error: "selected_slot_unavailable" },
           { status: 422 },
         );
       }
       if (!isSlotBookable(slot, windows, taken, timeZone, { stepMinutes })) {
+        await recordBehaviour({ surface: "booking", action: "refused", category: resolvedCapability, input: "tap", outcome: "refused" });
         return Response.json(
           { error: "selected_slot_unavailable" },
           { status: 409 },
@@ -382,17 +347,14 @@ async function POST(request, { params }) {
           { status: 400 },
         );
       }
-      const clash = await sql`
-        SELECT id FROM vet_appointments
-        WHERE provider_id = ${providerId}
-          AND staff_user_id = ${staff_user_id}
-          AND deleted_at IS NULL
-          AND booking_status = ANY (ARRAY['requested','confirmed'])
-          AND start_at IS NOT NULL
-          AND start_at < ${end_at}
-          AND end_at > ${start_at}
-        LIMIT 1
-      `;
+      // Every owner's bookings for this staff member, as time only (another owner's booking is invisible
+      // to this caller under RLS, which is why this goes through utils/providerBusy).
+      const clash = (
+      await loadProviderBusy([providerId], start_at, end_at, {
+        staffUserId: staff_user_id,
+        bookingsOnly: true,
+      })
+      );
       if (clash.length > 0) {
         return Response.json(
           { error: "That time slot is no longer available" },
@@ -506,6 +468,7 @@ async function POST(request, { params }) {
       )
       RETURNING *, (SELECT species FROM pets WHERE pets.id = pet_id) AS pet_species
     `;
+
 
     // PAY-WITH-CREDIT FLAG (ticket B4). Stamp the additive marker via a SAVEPOINT'd UPDATE so an
     // unmigrated prod (no pay_with_credit column → 42703) rolls back ONLY the savepoint and leaves
@@ -641,6 +604,9 @@ async function POST(request, { params }) {
     });
 
     recordBusinessEvent("booking_created", "ok", "none", created[0]?.pet_species);
+    // Behaviour patterns (0194): one anonymous "booked" count per service kind (no id, no business, no pet); the database
+    // skips an owner who turned anonymous insights off. A slot that was gone is counted as "refused" above.
+    await recordBehaviour({ surface: "booking", action: "booked", category: resolvedCapability, input: "tap" });
     return Response.json({ appointment: created[0] }, { status: 201 });
   } catch (error) {
     console.error("[POST /api/providers/[id]/book] Error:", error.message);

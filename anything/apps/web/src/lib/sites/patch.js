@@ -1,5 +1,6 @@
 // Validation of a PATCH to /api/providers/[id]/site. Leaf module: relative imports only.
 import { SITE_THEMES } from "./render.js";
+import { normalizeHex } from "./brand.js";
 
 // Validation: returns { values } or { error }. Only the keys present are changed.
 export function readSitePatch(body) {
@@ -26,6 +27,14 @@ export function readSitePatch(body) {
       const cleaned = String(body.whatsapp).replace(/[\s().-]/g, "");
       if (!/^\+?[0-9]{8,15}$/.test(cleaned)) return { error: "Invalid WhatsApp number" };
       values.whatsapp = cleaned;
+    }
+  }
+  if (body.brand_color !== undefined) {
+    if (body.brand_color === null || body.brand_color === "") values.brand_color = null;
+    else {
+      const hex = normalizeHex(body.brand_color);
+      if (!hex) return { error: "Invalid colour" };
+      values.brand_color = hex;
     }
   }
   if (body.status !== undefined) {

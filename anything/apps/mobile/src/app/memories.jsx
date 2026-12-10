@@ -30,13 +30,15 @@ export default function MemoriesScreen() {
   const { t } = useTranslation();
   const insets = useSafeAreaInsets();
   const router = useRouter();
-  const { data: currentPet } = useCurrentPet();
+  const { data: currentPet, isLoading: petsLoading, isError: petsError, refetch: refetchPets } = useCurrentPet();
   const petId = currentPet?.id;
   const petName = currentPet?.name;
 
   const { data: history, isLoading, isError, refetch } = usePetHistory(petId);
-  // A failed load is not "no memories today": show the error + Retry.
-  const failed = isError && !history;
+  // Until a pet is resolved the history query is DISABLED (not loading): that used to read "no memories" on a cold open.
+  // Wait for the pets read; a failed one (or a failed history load) is not "no memories today": show the error + Retry.
+  const waiting = isLoading || (!petId && petsLoading);
+  const failed = (isError && !history) || (!petId && !petsLoading && petsError);
   const { streak } = usePostingStreak(petId);
 
   const today = getLocalPostDateString();
@@ -99,9 +101,11 @@ export default function MemoriesScreen() {
 
         {/* On this day */}
         <Text style={styles.sectionLabel}>{t("memoriesScreen.onThisDay")}</Text>
-        {isLoading && <ActivityIndicator color={C.coral} />}
-        {!isLoading && failed ? <ErrorState testID="memories-error" onRetry={() => refetch()} /> : null}
-        {!isLoading && !failed && memories.length === 0 && (
+        {waiting && <ActivityIndicator color={C.coral} testID="memories-loading" />}
+        {!waiting && failed ? (
+          <ErrorState testID="memories-error" onRetry={() => (petId ? refetch() : refetchPets())} />
+        ) : null}
+        {!waiting && !failed && memories.length === 0 && (
           <Text style={{ fontSize: 13, color: C.mutedBrown }}>
             {t("memoriesScreen.empty")}
           </Text>

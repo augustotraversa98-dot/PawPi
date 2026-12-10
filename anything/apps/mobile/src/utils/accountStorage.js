@@ -17,7 +17,7 @@
 // REMOVED (account / session / cached-user data), e.g.:
 //   has_completed_onboarding, pet_profile, onboarding_progress, onboarding_pet_photo, create_first_moment,
 //   pawpi:selectedPetId, pawpi:activeProviderId, pawpi:reminderSnoozes, pawpi.streakSaveSent.<day>,
-//   pawpi.gettingStartedCelebrated, and any key not listed above.
+//   pawpi.gettingStartedCelebrated, pawpi.gettingStartedProgress.v1.<user>.<pet>, and any key not listed above.
 //
 // The auth token lives in SecureStore and is dropped by setAuth(null); this helper only covers AsyncStorage.
 

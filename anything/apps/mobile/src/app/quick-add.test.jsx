@@ -5,13 +5,20 @@ import React from "react";
 import { render, fireEvent, waitFor, act } from "@testing-library/react-native";
 
 const mockBack = jest.fn();
+const mockPush = jest.fn();
 const mockInvalidate = jest.fn();
 const mockAddRoutine = jest.fn();
 let mockEnabled = true;
 let mockOnline = true;
 let mockPet;
 
-jest.mock("expo-router", () => ({ useRouter: () => ({ back: mockBack, push: jest.fn() }), Stack: { Screen: () => null } }));
+let mockParams = {};
+let mockPets;
+jest.mock("expo-router", () => ({
+  useRouter: () => ({ back: mockBack, push: mockPush }),
+  useLocalSearchParams: () => mockParams,
+  Stack: { Screen: () => null },
+}));
 jest.mock("react-native-safe-area-context", () => ({ useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }) }));
 jest.mock("lucide-react-native", () => new Proxy({}, { get: (_, key) => (key === "then" ? undefined : () => null) }));
 jest.mock("react-i18next", () => {
@@ -25,8 +32,14 @@ jest.mock("react-i18next", () => {
   };
 });
 jest.mock("@tanstack/react-query", () => ({ useQueryClient: () => ({ invalidateQueries: mockInvalidate }) }));
-jest.mock("@/hooks/usePetProfile", () => ({ useCurrentPet: () => ({ data: mockPet }) }));
-jest.mock("@/hooks/useSmartEntryStatus", () => ({ useSmartEntryStatus: () => mockEnabled }));
+jest.mock("@/hooks/usePetProfile", () => ({
+  useCurrentPet: () => ({ data: mockPet }),
+  usePetProfile: () => ({ data: mockPets ?? (mockPet ? [mockPet] : []) }),
+}));
+jest.mock("@/hooks/useSmartEntryStatus", () => ({
+  useSmartEntryStatus: () => mockEnabled,
+  useSmartEntryInfo: () => ({ enabled: mockEnabled, voice: false, voiceProvider: null, maxSeconds: 60 }),
+}));
 jest.mock("@/utils/connectivity", () => ({ useIsOnline: () => mockOnline }));
 jest.mock("@/utils/auth/store", () => ({ useAuthStore: (select) => select({ auth: { user: { id: 3 } } }) }));
 jest.mock("@/store/routinesStore", () => ({ __esModule: true, default: { getState: () => ({ addRoutine: mockAddRoutine }) } }));
@@ -79,11 +92,14 @@ beforeEach(() => {
   mockEnabled = true;
   mockOnline = true;
   mockPet = { id: 7, name: "Rex", species: "dog", access_role: "owner" };
+  mockPets = undefined;
+  mockParams = {};
   posts = [];
   failOnce = new Set();
   mockAddRoutine.mockResolvedValue({});
   global.fetch = jest.fn(async (url, init) => {
     if (url === "/api/smart-entry/parse") return answer(proposal);
+    if (url === "/api/me/behaviour") return answer(null, 204);
     posts.push([url, JSON.parse(init.body)]);
     if (failOnce.delete(url)) return answer({ error: "boom" }, 500);
     return answer({}, 201);
@@ -103,6 +119,57 @@ const press = async (screen, testID) => {
     fireEvent.press(screen.getByTestId(testID));
   });
 };
+
+it("from the Voice tab (?text=…): the box opens with what was said and nothing is sent until Review", async () => {
+  mockParams = { text: "Rex ate 200 g at 8" };
+  const screen = render(<QuickAddScreen />);
+  expect(screen.getByTestId("quick-add-text").props.value).toBe("Rex ate 200 g at 8");
+  await act(async () => {});
+  expect(global.fetch.mock.calls.filter(([url]) => url === "/api/smart-entry/parse")).toHaveLength(0);
+  fireEvent.press(screen.getByTestId("quick-add-review"));
+  await waitFor(() => screen.getByTestId("quick-add-save"));
+  const parse = global.fetch.mock.calls.find(([url]) => url === "/api/smart-entry/parse");
+  expect(JSON.parse(parse[1].body).text).toBe("Rex ate 200 g at 8");
+});
+
+const searchItem = (id, quote, query = quote) => ({
+  id,
+  type: "unsupported",
+  fields: { summary: quote, reason: "search", query },
+  source_quote: quote,
+  confidence: "high",
+  missing: [],
+});
+
+it("Claude read only a search: the Services search opens straight away with its words, nothing to review", async () => {
+  global.fetch = jest.fn(async () => answer({ applied: false, items: [searchItem("i1", "vets near me")], questions: [] }));
+  const screen = render(<QuickAddScreen />);
+  fireEvent.changeText(screen.getByTestId("quick-add-text"), "vets near me");
+  await press(screen, "quick-add-review");
+  await waitFor(() =>
+    expect(mockPush).toHaveBeenCalledWith({ pathname: "/service/discover", params: { q: "vets near me", all: "1" } }),
+  );
+  expect(screen.queryByTestId("quick-add-save")).toBeNull();
+});
+
+it("a search next to a record: the record is reviewed as usual and the search has its own button", async () => {
+  global.fetch = jest.fn(async () =>
+    answer({
+      applied: false,
+      items: [
+        { id: "i1", type: "weight", fields: { weight: 12.4, weight_unit: "kg", date: "2026-11-28" }, source_quote: "Rex weighs 12.4 kg", confidence: "high", missing: [] },
+        searchItem("i2", "busco peluquería el sábado"),
+      ],
+      questions: [],
+    }),
+  );
+  const screen = render(<QuickAddScreen />);
+  await toReview(screen);
+  expect(screen.getByText("This sounds like a search, not something to save.")).toBeTruthy();
+  expect(screen.queryByTestId("check-i2")).toBeNull();
+  await press(screen, "search-i2");
+  expect(mockPush).toHaveBeenCalledWith({ pathname: "/service/discover", params: { q: "busco peluquería el sábado", all: "1" } });
+});
 
 it("sends the sentence with the pet, language, day, time zone and species — and saves nothing by itself", async () => {
   const screen = render(<QuickAddScreen />);
@@ -182,10 +249,23 @@ it("partial success is reported honestly, and retry never resends what was saved
   expect(screen.getByText("1 saved.")).toBeTruthy();
 });
 
+it("after saving, reports only the KINDS kept (no names, dates or notes) for the anonymous behaviour counts", async () => {
+  const screen = render(<QuickAddScreen />);
+  await toReview(screen);
+  await press(screen, "quick-add-save");
+  const parse = global.fetch.mock.calls.find(([url]) => url === "/api/smart-entry/parse");
+  expect(JSON.parse(parse[1].body)).toMatchObject({ input: "text" });
+  const report = global.fetch.mock.calls.find(([url]) => url === "/api/me/behaviour");
+  const body = JSON.parse(report[1].body);
+  expect(body).toMatchObject({ surface: "quick_add", action: "saved", input: "text", items: [{ type: "vaccination" }] });
+  expect(report[1].body).not.toMatch(/Rabies|rabies|chicken/);
+});
+
 it("a double tap on Save creates each item once, and the button is disabled while saving", async () => {
   let release;
   global.fetch.mockImplementation(async (url, init) => {
     if (url === "/api/smart-entry/parse") return answer(proposal);
+    if (url === "/api/me/behaviour") return answer(null, 204);
     posts.push([url, JSON.parse(init.body)]);
     await new Promise((resolve) => (release = resolve));
     return answer({}, 201);

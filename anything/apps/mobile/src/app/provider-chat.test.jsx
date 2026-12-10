@@ -6,7 +6,7 @@ jest.mock("react-i18next", () => require("@/i18n/testMock").makeReactI18nextMock
 
 import React from "react";
 import { Platform } from "react-native";
-import { render, fireEvent } from "@testing-library/react-native";
+import { render, fireEvent, act } from "@testing-library/react-native";
 
 let mockMessages;
 const mockSend = jest.fn();
@@ -154,4 +154,38 @@ describe("business side opened before the staff profile id loaded (meUserId: \"\
     fireEvent.press(getByTestId("provider-chat-back"));
     expect(mockRouter.replace).toHaveBeenCalledWith("/business/messages");
   });
+});
+
+describe("who you are talking to", () => {
+  test("owner side: the business's name opens its page, and a first line can come prewritten", () => {
+    mockPCParams = { ...DEFAULT_PARAMS, providerSlug: "vet-central", draft: "¡Hola! Tengo una duda sobre " };
+    const { getByTestId, getByDisplayValue } = render(<ProviderChatScreen />);
+    expect(getByDisplayValue("¡Hola! Tengo una duda sobre ")).toBeTruthy();
+    fireEvent.press(getByTestId("provider-chat-open-profile"));
+    expect(mockRouter.push).toHaveBeenCalledWith({ pathname: "/service/provider", params: { slug: "vet-central" } });
+  });
+
+  test("business side: the customer's name opens their pet's profile", () => {
+    mockPCParams = { threadId: "4", title: "Ana", meUserId: "99", ownerUserId: "7", ownerPetId: "12" };
+    const { getByTestId } = render(<ProviderChatScreen />);
+    fireEvent.press(getByTestId("provider-chat-open-profile"));
+    expect(mockRouter.push).toHaveBeenCalledWith({ pathname: "/pet-profile", params: { petId: "12" } });
+  });
+
+  test("nothing to open: the name is plain text", () => {
+    const { queryByTestId } = render(<ProviderChatScreen />);
+    expect(queryByTestId("provider-chat-open-profile")).toBeNull();
+  });
+});
+
+test("a double tap on Send sends ONE message to the business; after it settles Send works again", () => {
+  const { getByPlaceholderText, getByRole } = render(<ProviderChatScreen />);
+  fireEvent.changeText(getByPlaceholderText(/./), "¿Tienen turno mañana?");
+  const sendBtn = getByRole("button", { name: "Enviar" });
+  fireEvent.press(sendBtn);
+  fireEvent.press(sendBtn);
+  expect(mockSend).toHaveBeenCalledTimes(1);
+  act(() => mockSend.mock.calls[0][1].onSettled());
+  fireEvent.press(sendBtn);
+  expect(mockSend).toHaveBeenCalledTimes(2);
 });

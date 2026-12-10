@@ -15,8 +15,21 @@
 // module stays import-safe in CI (tests inject mock extractors and never load them). Every parse is
 // wrapped so a malformed file FAILS SOFT — an empty catalog, never a throw to the caller.
 
-import { llmConfig } from "./config";
-import { safeFetch } from "./safeFetch";
+import { llmConfig, anthropicConfig } from "./config";
+import { safeFetch, readCappedBody } from "./safeFetch";
+import { structureCatalogText } from "./businessDraft";
+
+// Abuse caps for an uploaded price list (a real menu is a few pages / a few hundred rows). They keep
+// one oversized or hostile file from exhausting memory or blocking the shared server's event loop
+// while it is parsed (the spreadsheet and PDF parsers are synchronous / CPU-heavy). Same 25 MB
+// ceiling as /api/upload (MAX_UPLOAD_BYTES), so any file the app accepted still fits.
+export const DOCUMENT_LIMITS = Object.freeze({
+  maxBytes: 25 * 1024 * 1024,
+  fetchTimeoutMs: 30000,
+  maxRows: 2000,
+  maxPdfPages: 50,
+  maxTextChars: 200000,
+});
 
 // --- type detection ----------------------------------------------------------
 
@@ -45,9 +58,11 @@ async function toBuffer(file) {
   if (file?.url) {
     // safeFetch: SSRF guard — only the app's storage hosts over https, no private/internal targets,
     // redirects re-validated. See ./safeFetch. A blocked url throws → the caller fails soft (empty).
-    const res = await safeFetch(file.url);
+    const res = await safeFetch(file.url, {
+      signal: AbortSignal.timeout(DOCUMENT_LIMITS.fetchTimeoutMs),
+    });
     if (!res?.ok) throw new Error(`fetch ${res?.status}`);
-    return Buffer.from(await res.arrayBuffer());
+    return readCappedBody(res, DOCUMENT_LIMITS.maxBytes);
   }
   return null;
 }
@@ -55,14 +70,19 @@ async function toBuffer(file) {
 async function defaultCsvExtractor(file) {
   const Papa = (await import("papaparse")).default;
   const text = file?.text ?? (await toBuffer(file))?.toString("utf8") ?? "";
-  const parsed = Papa.parse(text, { header: true, skipEmptyLines: true });
+  const parsed = Papa.parse(text, {
+    header: true,
+    skipEmptyLines: true,
+    preview: DOCUMENT_LIMITS.maxRows,
+  });
   return { rows: Array.isArray(parsed?.data) ? parsed.data : [] };
 }
 
 async function defaultXlsxExtractor(file) {
   const XLSX = await import("xlsx");
   const buf = await toBuffer(file);
-  const wb = XLSX.read(buf, { type: "buffer" });
+  // sheetRows stops parsing after the cap (+1 for the header row) instead of reading a huge sheet.
+  const wb = XLSX.read(buf, { type: "buffer", sheetRows: DOCUMENT_LIMITS.maxRows + 1 });
   const first = wb.SheetNames?.[0];
   const rows = first ? XLSX.utils.sheet_to_json(wb.Sheets[first]) : [];
   return { rows: Array.isArray(rows) ? rows : [] };
@@ -77,7 +97,8 @@ async function defaultPdfExtractor(file) {
   const data = new Uint8Array(await toBuffer(file));
   const doc = await pdfjs.getDocument({ data, useWorkerFetch: false, isEvalSupported: false }).promise;
   let text = "";
-  for (let i = 1; i <= doc.numPages; i++) {
+  const pages = Math.min(doc.numPages, DOCUMENT_LIMITS.maxPdfPages);
+  for (let i = 1; i <= pages; i++) {
     const page = await doc.getPage(i);
     const content = await page.getTextContent();
     text += content.items.map((it) => it.str).join(" ") + "\n";
@@ -140,7 +161,7 @@ export function rowsToCatalog(rows) {
   return { services, products };
 }
 
-// --- text → catalog (LLM-structured; dormant by default) ---------------------
+// --- text → catalog (LLM-structured) ------------------------------------------
 
 // Structure messy document TEXT into a catalog. The default is DORMANT (returns an empty catalog)
 // — mirroring the website source, we propose nothing rather than invent data until a real LLM
@@ -159,8 +180,13 @@ export async function structureTextWithLlm(text, { llm } = {}) {
       return { services: [], products: [] };
     }
   }
-  // Dormant placeholder: ENRICHMENT_LLM_KEY may be set, but no real text structurer is wired yet.
-  return { services: [], products: [] };
+  // The real structurer: the same Claude business-draft call as the website/voice onboarding (./businessDraft). With no
+  // ANTHROPIC_API_KEY it proposes nothing (no fake data). It fails soft to an empty catalog.
+  try {
+    return await structureCatalogText(text, opts);
+  } catch {
+    return { services: [], products: [] };
+  }
 }
 
 // --- the adapter -------------------------------------------------------------
@@ -187,10 +213,10 @@ export async function fetchDocumentCatalog(file, opts = {}) {
   }
 
   if (Array.isArray(extracted?.rows) && extracted.rows.length > 0) {
-    return rowsToCatalog(extracted.rows);
+    return rowsToCatalog(extracted.rows.slice(0, DOCUMENT_LIMITS.maxRows));
   }
   if (typeof extracted?.text === "string" && extracted.text.length > 0) {
-    return structureTextWithLlm(extracted.text, opts);
+    return structureTextWithLlm(extracted.text.slice(0, DOCUMENT_LIMITS.maxTextChars), opts);
   }
   return empty;
 }
@@ -199,5 +225,5 @@ export async function fetchDocumentCatalog(file, opts = {}) {
 // the FLAG reuses ENRICHMENT_LLM_KEY, already on the go-live list). Tabular files don't strictly
 // need it, but we gate the route on it for a clean dormant UX, mirroring 2.21.
 export function isDocumentEnrichmentConfigured() {
-  return llmConfig() != null;
+  return llmConfig() != null || anthropicConfig() != null;
 }

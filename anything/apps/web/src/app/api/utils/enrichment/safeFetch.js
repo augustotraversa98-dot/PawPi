@@ -114,3 +114,42 @@ export async function safeFetch(rawUrl, init = {}, { maxRedirects = 3 } = {}) {
   }
   throw new BlockedFetchUrlError("too many redirects");
 }
+
+export class ResponseTooLargeError extends Error {
+  constructor(maxBytes) {
+    super(`response larger than ${maxBytes} bytes`);
+    this.name = "ResponseTooLargeError";
+  }
+}
+
+// Read a fetch Response body into a Buffer, refusing anything over `maxBytes`. A declared
+// Content-Length over the cap is rejected before any byte is read, and the body is streamed so an
+// undeclared (or lying) oversized body is cut off as soon as it passes the cap. Without this, a huge
+// stored file would be buffered whole in memory before any size check (a memory-exhaustion risk on
+// the shared server). Throws ResponseTooLargeError, which the callers already turn into a soft fail.
+export async function readCappedBody(res, maxBytes) {
+  const declared = Number(res?.headers?.get?.("content-length"));
+  if (Number.isFinite(declared) && declared > maxBytes) {
+    await res.body?.cancel?.().catch(() => {});
+    throw new ResponseTooLargeError(maxBytes);
+  }
+  if (!res?.body?.getReader) {
+    const buf = Buffer.from(await res.arrayBuffer());
+    if (buf.length > maxBytes) throw new ResponseTooLargeError(maxBytes);
+    return buf;
+  }
+  const reader = res.body.getReader();
+  const chunks = [];
+  let total = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    total += value.byteLength;
+    if (total > maxBytes) {
+      await reader.cancel().catch(() => {});
+      throw new ResponseTooLargeError(maxBytes);
+    }
+    chunks.push(Buffer.from(value.buffer, value.byteOffset, value.byteLength));
+  }
+  return Buffer.concat(chunks, total);
+}

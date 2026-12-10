@@ -11,7 +11,7 @@ import {
 import { Switch } from "@/components/ui/Switch";
 import KeyboardSafeSheet from "@/components/KeyboardSafeSheet";
 import useFormBaseline from "@/hooks/useFormBaseline";
-import { X } from "lucide-react-native";
+import { Lock, X } from "lucide-react-native";
 import { useTranslation } from "react-i18next";
 import { ROUTINE_TYPES, ROUTINE_FREQUENCY } from "@/data/routinesData";
 import DateField from "@/components/DateField";
@@ -19,14 +19,14 @@ import TimeField from "@/components/TimeField";
 
 const C = {
   cream: COLORS.cream,
-  card: "#FFFBF7",
+  card: COLORS.card,
   coral: COLORS.coral,
-  peach: "#FFE5D9",
+  peach: COLORS.peach,
   terracotta: COLORS.terracotta,
   warmBrown: COLORS.warmBrown,
-  mutedBrown: "#8B7355",
+  mutedBrown: COLORS.mutedBrown,
   sage: COLORS.sage,
-  sand: "#F5EDE4",
+  sand: COLORS.sand,
 };
 
 export default function MedicationRoutineModal({
@@ -47,6 +47,8 @@ export default function MedicationRoutineModal({
   );
   const [endDate, setEndDate] = useState("");
   const [prescribedBy, setPrescribedBy] = useState("");
+  // Created by accepting a vet's treatment: "Prescribed by" is the vet's and stays locked.
+  const fromVet = editingRoutine?.carePlanId != null && !!editingRoutine?.prescribedBy;
   const [instructions, setInstructions] = useState("");
   const [reminderEnabled, setReminderEnabled] = useState(true);
   const [timeSensitive, setTimeSensitive] = useState(true);
@@ -223,6 +225,48 @@ export default function MedicationRoutineModal({
         </Text>
       </View>
 
+      {fromVet ? (
+        // Tats, Dec 2026: a treatment the vet sent is accepted or declined, never edited by the owner (so a vet never gets a
+        // complaint about a change they did not make). Everything is shown as sent; only the phone's alerts stay the owner's.
+        // The server keeps the vet's values too (PUT /api/routines).
+        <View testID="medication-vet-locked" style={{ marginBottom: 20 }}>
+          <View
+            testID="medication-prescribed-by-locked"
+            accessible
+            accessibilityLabel={`${t("routinesUi.medication.prescribedBy")}: ${prescribedBy}. ${t("carePlans.vetLockedAll")}`}
+            style={{ backgroundColor: C.sand, borderRadius: 12, padding: 12, marginBottom: 12, flexDirection: "row", alignItems: "center", gap: 8 }}
+          >
+            <Lock size={16} color={C.mutedBrown} />
+            <View style={{ flex: 1 }}>
+              <Text style={{ fontSize: 15, fontWeight: "700", color: C.warmBrown }}>
+                {t("carePlans.prescribedByVet", { vet: prescribedBy })}
+              </Text>
+              <Text style={{ fontSize: 12, color: C.mutedBrown, marginTop: 2 }}>{t("carePlans.vetLockedAll")}</Text>
+            </View>
+          </View>
+          {[
+            [t("routinesUi.medication.medicationName"), medicationName],
+            [t("routinesUi.medication.dose"), dose],
+            [
+              t("routinesUi.medication.frequency"),
+              frequency === "twice_daily" ? t("routinesUi.medication.twiceDaily") : t("routinesUi.medication.onceDaily"),
+            ],
+            [t("routinesUi.medication.timeS"), (times || []).join(" · ")],
+            [t("routinesUi.medication.startDate"), startDate],
+            [t("routinesUi.medication.endDate"), endDate || t("routinesUi.medication.noEndDate")],
+            [t("routinesUi.medication.instructions"), instructions],
+            // At acceptance the routine's notes are a copy of the vet's instructions: shown once.
+            [t("routinesUi.medication.notesOptional"), notes && notes.trim() !== (instructions || "").trim() ? notes : ""],
+          ]
+            .filter(([, value]) => value != null && String(value).trim() !== "")
+            .map(([label, value]) => (
+              <View key={label} style={{ backgroundColor: C.card, borderRadius: 12, padding: 12, marginBottom: 8, borderWidth: 1, borderColor: C.peach }}>
+                <Text style={{ fontSize: 12, fontWeight: "700", color: C.mutedBrown }}>{label}</Text>
+                <Text style={{ fontSize: 15, color: C.warmBrown, marginTop: 2 }}>{value}</Text>
+              </View>
+            ))}
+        </View>
+      ) : (<>
       <Text
         style={{
           fontSize: 15,
@@ -452,6 +496,7 @@ export default function MedicationRoutineModal({
         }}
       />
 
+      </>)}
       <View
         style={{
           backgroundColor: C.card,
@@ -515,36 +560,40 @@ export default function MedicationRoutineModal({
         </View>
       </View>
 
-      <Text
-        style={{
-          fontSize: 15,
-          fontWeight: "700",
-          color: C.warmBrown,
-          marginBottom: 12,
-        }}
-      >
-        {t("routinesUi.medication.notesOptional")}
-      </Text>
-      <TextInput
-        accessibilityLabel={t("routinesUi.medication.notesOptional")}
-        value={notes}
-        onChangeText={setNotes}
-        placeholder={t("health.reminders.medication.notesPlaceholder")}
-        placeholderTextColor={C.mutedBrown}
-        multiline
-        numberOfLines={3}
-        style={{
-          backgroundColor: C.card,
-          borderRadius: 12,
-          padding: 12,
-          fontSize: 14,
-          color: C.warmBrown,
-          borderWidth: 1,
-          borderColor: C.peach,
-          textAlignVertical: "top",
-          marginBottom: 24,
-        }}
-      />
+      {!fromVet && (
+        <>
+        <Text
+          style={{
+            fontSize: 15,
+            fontWeight: "700",
+            color: C.warmBrown,
+            marginBottom: 12,
+          }}
+        >
+          {t("routinesUi.medication.notesOptional")}
+        </Text>
+        <TextInput
+          accessibilityLabel={t("routinesUi.medication.notesOptional")}
+          value={notes}
+          onChangeText={setNotes}
+          placeholder={t("health.reminders.medication.notesPlaceholder")}
+          placeholderTextColor={C.mutedBrown}
+          multiline
+          numberOfLines={3}
+          style={{
+            backgroundColor: C.card,
+            borderRadius: 12,
+            padding: 12,
+            fontSize: 14,
+            color: C.warmBrown,
+            borderWidth: 1,
+            borderColor: C.peach,
+            textAlignVertical: "top",
+            marginBottom: 24,
+          }}
+        />
+        </>
+      )}
     </KeyboardSafeSheet>
   );
 }

@@ -1,4 +1,4 @@
-**Last updated:** December 1, 2026
+**Last updated:** December 10, 2026
 
 This Privacy Policy explains how Tanquetats 2022 ("PawPi," "we," "us") collects, uses, and
 shares information when you use the PawPi mobile app and related services (the "Service"). PawPi is
@@ -91,7 +91,8 @@ Where data-protection law (such as the GDPR) applies, we rely on:
   sharing pet health data with a service business (such as a vet), and for leaderboard opt-in. You
   can withdraw consent at any time (see Section 10).
 - **Legitimate interests** — to secure the Service, prevent abuse and fraud, and operate and improve
-  core functionality, balanced against your rights.
+  core functionality, and to build anonymous, aggregated pet insights (Section 5), balanced against
+  your rights.
 - **Legal obligation** — to keep records the law requires (e.g. certain transaction records) and to
   respond to lawful requests.
 
@@ -104,12 +105,18 @@ We use the information to:
   adoption, and the services marketplace);
 - read the documents and document photos you upload to your dog's Vet Record, using an AI service
   (Anthropic's Claude), to suggest records you can review before anything is added (see Section 8);
+- when you use voice entry or Quick add, turn what you say into text with a speech-to-text provider
+  (AssemblyAI, or ElevenLabs or Deepgram if we switch provider) and have Anthropic's Claude read that text
+  to suggest records you review before anything is saved; we keep neither the recording nor the text you
+  did not save (see Section 8);
 - enable bookings, payments, messaging, reviews, and caregiver sharing;
 - send you the reminders and notifications you have set up or enabled (including push);
 - show location-based content when you grant location permission;
 - keep the Service safe: enforce our Terms, run content-moderation and blocking, detect and prevent
   abuse and fraud;
 - find and fix bugs and improve the app, using anonymous usage and diagnostics data (see
+  Section 5);
+- build anonymous, aggregated statistics from pet logs and searches (see "Anonymous pet insights" in
   Section 5);
 - comply with legal obligations and respond to lawful requests.
 
@@ -178,6 +185,43 @@ remove it.
 
 We can also switch this collection off for everyone from our servers at any time, and the app will
 stop sending.
+
+### Anonymous pet insights
+
+PawPi learns from everything owners log, so the app can get better for every dog. For that we build
+**anonymous, aggregated statistics** from the pet information and logs in Section 2 (for example
+species, breed, age range, size range, and whether a vomiting episode, a walk or a weight was logged
+in a month) and from what people search for in the app (for example "vet, Saturday morning,
+Palermo", how far ahead, and how many results were found).
+
+- **Only groups, never individuals.** A statistic is only kept when it covers at least **10
+  different owners** (or, for searches, at least 10 searches). It contains no names, accounts, pet
+  names, photos, notes, documents, exact dates, addresses or locations finer than a neighbourhood or
+  city.
+- **Searches are anonymous from the start.** We store the type of service, a neighbourhood or city
+  label, the wanted day and part of the day, simple filters and a result range, with no account,
+  device identifier or search text.
+- **How features are used, counted anonymously.** We keep daily counts of what kind of thing is done
+  in the app: for example "a food log was kept from a Quick add said by voice, in the morning, on
+  iPhone", "a vet search found no results", "a grooming booking was made" or "a medication reminder
+  was created". These counts have no account, pet, words, recording, device identifier or place.
+  They are kept for 25 months and follow the same switch below.
+- **What we use it for.** To improve PawPi (for example, to show you how your dog compares with
+  similar dogs, or to help more businesses with free appointments join where people are looking), and
+  to describe overall patterns, in aggregated form only, to businesses, veterinarians and insurers
+  that work with PawPi. **We never sell your personal information and never give anyone your or your
+  pet's records through this.**
+- **Your control.** This is on by default. You can turn it off at any time in **Settings → Help
+  build anonymous pet insights**. When it is off, your pets' logs are left out of every later update
+  of these statistics, including past months, and your use of features is no longer counted.
+  Statistics already built hold no information about you.
+  Voice entry works the same whether this is on or off: recordings and their text are never kept by
+  PawPi and never go into these statistics.
+- **Legal basis.** Our legitimate interest in improving the Service with anonymous statistics
+  (GDPR art. 6(1)(f)); switching it off is your right to object. In Argentina, data is used only in
+  dissociated form (Law 25.326).
+- **Retention.** Anonymous search records are deleted after 25 months; the aggregated statistics
+  contain no personal data.
 
 ## 6. Health information disclaimer
 
@@ -352,7 +396,9 @@ contract, only as needed:
 - **Expo** (push service) — Purpose: Delivering push notifications (Expo passes them to Apple's or Google's push service); Data involved: Device push token, notification content
 - **MercadoPago** — Purpose: Payment processing; Data involved: Transaction amount/status/reference; you provide payment details directly to them
 - **Resend** — Purpose: Transactional email (e.g. password reset, digests); Data involved: Your email address, message content
-- **Anthropic** (Claude, an AI model) — Purpose: Reading the documents and document photos you upload to your dog's Vet Record and suggesting records you can review before anything is added; Data involved: This happens automatically after a document is saved, whether you or a family member you invited uploads it. We send the uploaded file (large photos are resized first), with everything written, shown or embedded in it; its file type; and a fixed instruction from PawPi asking to extract only the records present in the document, with the list of record fields to fill in. PawPi does not add your name, email address, account details, your dog's name or the file name to that request, although the document itself may contain such details. [Anthropic's privacy policy](https://www.anthropic.com/legal/privacy) · [Anthropic's Commercial Terms](https://www.anthropic.com/legal/commercial-terms)
+- **Anthropic** (Claude, an AI model) — Purpose: Reading the documents and document photos you upload to your dog's Vet Record and suggesting records you can review before anything is added; and reading what you type or say in Quick add (as text) with your pets' basic details, to suggest records you review before saving; Data involved: This happens automatically after a document is saved, whether you or a family member you invited uploads it. We send the uploaded file (large photos are resized first), with everything written, shown or embedded in it; its file type; and a fixed instruction from PawPi asking to extract only the records present in the document, with the list of record fields to fill in. PawPi does not add your name, email address, account details, your dog's name or the file name to that request, although the document itself may contain such details. [Anthropic's privacy policy](https://www.anthropic.com/legal/privacy) · [Anthropic's Commercial Terms](https://www.anthropic.com/legal/commercial-terms)
+- **AssemblyAI** — Purpose: Turning a voice recording into text when you use voice entry (Quick add, voice search in Services, or changing a past entry by voice), so you can review it before anything is saved; Data involved: The recording (at most about a minute) and, as spelling hints, your pets' names. PawPi sends it from our server to AssemblyAI's servers in the European Union and keeps neither the recording nor its text. [AssemblyAI's privacy policy](https://www.assemblyai.com/legal/privacy-policy)
+- **ElevenLabs** and **Deepgram** — Purpose: Alternative speech-to-text providers we may use instead of AssemblyAI for the same voice entry (only one provider is used at a time); Data involved: The same recording and pets' names, sent from our server to the provider's servers, which may be in the United States. PawPi keeps neither the recording nor its text. [ElevenLabs' privacy policy](https://elevenlabs.io/privacy-policy) · [Deepgram's privacy policy](https://deepgram.com/privacy)
 - **Apple** — Purpose: Sign in with Apple, if you choose it; and, on iPhone, the maps and address lookup built into iOS (Apple Maps); Data involved: For sign-in, the basic profile Apple shares with us (name and email, subject to your choices, including Apple's private-relay email). For maps, the area you view and any coordinates you ask to turn into a street address are handled by Apple's system services. [Apple's privacy policy](https://www.apple.com/legal/privacy/)
 - **Google** — Purpose: Sign in with Google, if you choose it; Data involved: The basic profile Google shares with us (name and email, subject to your choices). [Google's privacy policy](https://policies.google.com/privacy)
 - **Grafana Cloud** (Grafana Labs) — Purpose: Hosting and monitoring of the anonymous usage and diagnostics data described in Section 5; Data involved: Anonymous usage and diagnostics events and statistics, tied only to random identifiers — no name, email, account, pet, content, or location data
@@ -385,6 +431,9 @@ Backups are rotated on a routine schedule.
 Anthropic, which reads the documents you upload to the Vet Record (see Section 8), keeps content sent
 through its API for a limited period under [its own retention policy](https://privacy.claude.com/en/articles/7996866-how-long-do-you-store-my-organization-s-data),
 and longer where required by law or to enforce its usage policies.
+
+The speech-to-text provider (AssemblyAI, ElevenLabs or Deepgram) receives a voice recording only to return its text,
+and keeps it only as its own policy allows; PawPi stores neither the recording nor its text.
 
 For dogs that others shared with you, you can choose to delete the posts you published about them.
 Health logs and vet-record entries you added are part of that dog's care history: they stay with its

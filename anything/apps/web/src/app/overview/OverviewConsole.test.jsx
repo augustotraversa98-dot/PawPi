@@ -57,6 +57,101 @@ describe("OverviewConsole", () => {
     expect(screen.queryByText(STRINGS.en.byType)).toBeNull();
   });
 
+  it("voice & privacy: meter, AssemblyAI credit and sharing counts from their own endpoint", async () => {
+    global.fetch = vi.fn(async (url) =>
+      url === "/api/admin/voice-usage"
+        ? jsonRes(200, {
+            voice: {
+              provider: "assemblyai",
+              today: { takes: 4, failed: 1, minutes: 2 },
+              d7: { takes: 30, failed: 1, minutes: 20 },
+              d30: { takes: 90, failed: 2, minutes: 70 },
+              month: { takes: 77, failed: 2, minutes: 61.5 },
+              byProvider: [{ provider: "assemblyai", takes: 77, failed: 2, minutes: 61.5 }],
+              daily: [],
+            },
+            credits: { provider: "assemblyai", monthlyUsd: 1500, usdPerHour: 0.3, usedUsd: 0.31, percent: 0, hoursLeft: 4999, until: null },
+            insights: { accounts: 50, sharingOff: 3, sharingOn: 47, changed30d: 5 },
+          })
+        : jsonRes(200, { counts: ZERO }),
+    );
+    render(<OverviewConsole />);
+    expect(await screen.findByText(STRINGS.en.voiceTitle)).toBeInTheDocument();
+    expect(screen.getAllByText("AssemblyAI").length).toBeGreaterThanOrEqual(2);
+    expect(screen.getByText("$0.31 of $1500")).toBeInTheDocument();
+    expect(screen.getAllByText("61.5").length).toBe(2);
+    expect(screen.getByText("47")).toBeInTheDocument();
+    expect(screen.getByText(STRINGS.en.sharingChanged(5))).toBeInTheDocument();
+  });
+
+  it("voice & privacy before migration 0190: says not set up, never a sample number", async () => {
+    global.fetch = vi.fn(async (url) =>
+      url === "/api/admin/voice-usage"
+        ? jsonRes(200, { voice: null, credits: null, voiceUnavailable: true, provider: null, insights: null, insightsUnavailable: true })
+        : jsonRes(200, { counts: ZERO }),
+    );
+    render(<OverviewConsole />);
+    expect(await screen.findByText(STRINGS.en.voiceUnavailable)).toBeInTheDocument();
+    expect(screen.getByText(STRINGS.en.sharingUnavailable)).toBeInTheDocument();
+    expect(screen.getByText(STRINGS.en.voiceProviderNone)).toBeInTheDocument();
+  });
+
+  it("behaviour & patterns: kept share, voice share, what people log and look for, from its own endpoint", async () => {
+    global.fetch = vi.fn(async (url) =>
+      url === "/api/admin/behaviour?days=30"
+        ? jsonRes(200, {
+            days: 30,
+            quickAdd: { proposed: 120, saved: 96, keptPercent: 80, voicePercent: 65, nothing: 7, failed: 1 },
+            topLogged: [{ category: "food", count: 51, voice: 40 }, { category: "walk", count: 33, voice: 12 }],
+            tried: 4,
+            search: { total: 70, zeroPercent: 25.7, voicePercent: 30, byCategory: [{ category: "vet", count: 41, zeroPercent: 12.2 }] },
+            bookings: { booked: 9, refused: 2, byCategory: [{ category: "grooming", count: 9, refused: 2 }] },
+            reminders: [{ category: "medication", count: 14 }],
+            historyEdit: { changed: 5, empty: 1, failed: 0 },
+            partOfDay: [
+              { part: "night", count: 0 }, { part: "morning", count: 200 }, { part: "afternoon", count: 80 },
+              { part: "evening", count: 61 }, { part: "unknown", count: 0 },
+            ],
+            platforms: [{ platform: "ios", count: 300 }, { platform: "android", count: 41 }],
+            daily: [],
+          })
+        : jsonRes(200, { counts: ZERO }),
+    );
+    render(<OverviewConsole />);
+    expect(await screen.findByText(STRINGS.en.behaviourTitle)).toBeInTheDocument();
+    expect(screen.getByText(`${STRINGS.en.qaKept(80, 96)} · ${STRINGS.en.qaVoice(65)}`)).toBeInTheDocument();
+    expect(screen.getByText("Food")).toBeInTheDocument();
+    expect(screen.getByText("Vet")).toBeInTheDocument();
+    expect(screen.getByText("12.2%")).toBeInTheDocument();
+    expect(screen.getByText(STRINGS.en.tried(4))).toBeInTheDocument();
+    expect(screen.getByText(STRINGS.en.parts.morning)).toBeInTheDocument();
+    expect(screen.queryByText(STRINGS.en.parts.night)).toBeNull();
+  });
+
+  it("behaviour & patterns before migration 0194, and with nothing counted yet: never a sample number", async () => {
+    global.fetch = vi.fn(async (url) =>
+      url === "/api/admin/behaviour?days=30" ? jsonRes(200, { unavailable: true }) : jsonRes(200, { counts: ZERO }),
+    );
+    const { unmount } = render(<OverviewConsole />);
+    expect(await screen.findByText(STRINGS.en.behaviourUnavailable)).toBeInTheDocument();
+    unmount();
+    global.fetch = vi.fn(async (url) =>
+      url === "/api/admin/behaviour?days=30"
+        ? jsonRes(200, {
+            days: 30,
+            quickAdd: { proposed: 0, saved: 0, keptPercent: 0, voicePercent: 0, nothing: 0, failed: 0 },
+            topLogged: [], tried: 0,
+            search: { total: 0, zeroPercent: 0, voicePercent: 0, byCategory: [] },
+            bookings: { booked: 0, refused: 0, byCategory: [] }, reminders: [],
+            historyEdit: { changed: 0, empty: 0, failed: 0 },
+            partOfDay: [{ part: "morning", count: 0 }], platforms: [], daily: [],
+          })
+        : jsonRes(200, { counts: ZERO }),
+    );
+    render(<OverviewConsole />);
+    expect(await screen.findByText(STRINGS.en.behaviourEmpty)).toBeInTheDocument();
+  });
+
   it("ages read as minutes, hours, then days", () => {
     const now = Date.parse("2026-12-03T12:00:00Z");
     expect(ageText("2026-12-03T11:45:00Z", STRINGS.en, now)).toBe("15 min");

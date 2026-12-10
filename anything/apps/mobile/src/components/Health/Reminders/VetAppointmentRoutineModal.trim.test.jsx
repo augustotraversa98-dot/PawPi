@@ -3,7 +3,7 @@ import React from "react";
 import { Alert } from "react-native";
 import { render, fireEvent } from "@testing-library/react-native";
 
-const mockMutate = jest.fn();
+const mockMutate = jest.fn(() => Promise.resolve({}));
 const mockPetResult = { data: { id: "p1", name: "Luna" } };
 // One stable result: a new object on every render re-runs the sheet's effects forever.
 const mockQueryResult = { data: { appointments: [] }, isLoading: false };
@@ -18,7 +18,7 @@ jest.mock("lucide-react-native", () => new Proxy({}, { get: () => () => null }))
 jest.mock("@/hooks/usePetProfile", () => ({ useCurrentPet: () => mockPetResult }));
 jest.mock("@tanstack/react-query", () => ({
   useQuery: () => mockQueryResult,
-  useMutation: () => ({ mutate: mockMutate, mutateAsync: jest.fn(), isPending: false }),
+  useMutation: () => ({ mutate: jest.fn(), mutateAsync: mockMutate, isPending: false }),
   useQueryClient: () => ({ invalidateQueries: jest.fn() }),
 }));
 // Pressing the date / time field picks a value.

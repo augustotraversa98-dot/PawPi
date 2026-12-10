@@ -11,6 +11,11 @@ import { PawPrint } from "lucide-react-native";
 
 jest.mock("expo-image", () => ({ Image: () => null }));
 jest.mock("react-i18next", () => require("@/i18n/testMock").makeReactI18nextMock());
+// A video slide plays through FeedVideo (expo-av is native): a marker stands in for it here.
+jest.mock("./FeedVideo", () => {
+  const { View } = require("react-native");
+  return { FeedVideo: ({ testID, videoUri }) => <View testID={testID} accessibilityLabel={videoUri} /> };
+});
 
 import { DayCard } from "./DayCard";
 
@@ -95,4 +100,52 @@ test("a single-author day renders no multi-caregiver header", () => {
 test("an empty day renders nothing", () => {
   const { queryByTestId } = render(<DayCard dayCard={{ slides: [] }} />);
   expect(queryByTestId("day-card")).toBeNull();
+});
+
+// ── Daily carousel (0181): one person's photo + video of the day, newest first, with dots ──
+describe("daily carousel: photo + video of one author", () => {
+  const photoVideoCard = {
+    pet: { id: 1, name: "Rex", avatar_url: "rex.png" },
+    author_count: 1,
+    paw_count: 0,
+    bark_count: 0,
+    slides: [
+      {
+        post_id: 21,
+        media_type: "video",
+        video_url: "pm.mp4",
+        video_thumbnail_url: "pm.jpg",
+        image_url: null,
+        created_at: "2026-12-09T18:00:00Z",
+        author: { id: 1, username: "tats" },
+        _post: { id: 21, pet_handle: "rex", paw_count: 0, bark_count: 0 },
+      },
+      {
+        post_id: 20,
+        media_type: "image",
+        image_url: "am.jpg",
+        created_at: "2026-12-09T09:00:00Z",
+        author: { id: 1, username: "tats" },
+        _post: { id: 20, pet_handle: "rex", paw_count: 0, bark_count: 0 },
+      },
+    ],
+  };
+
+  it("renders the video slide as a playable video (not an empty box) and the photo after it", () => {
+    const { getByTestId } = render(<DayCard dayCard={photoVideoCard} />);
+    expect(getByTestId("day-card-video-21").props.accessibilityLabel).toBe("pm.mp4");
+    expect(getByTestId("day-card-slide-20")).toBeTruthy();
+  });
+
+  it("shows the dots (first one active) so it is clear you can swipe", () => {
+    const { getByTestId, getAllByTestId } = render(<DayCard dayCard={photoVideoCard} />);
+    expect(getByTestId("day-card-dots")).toBeTruthy();
+    expect(getAllByTestId("day-card-dot-active")).toHaveLength(1);
+    expect(getAllByTestId("day-card-dot")).toHaveLength(1);
+  });
+
+  it("a single author's day does not claim 'N caregivers'", () => {
+    const { queryByTestId } = render(<DayCard dayCard={photoVideoCard} />);
+    expect(queryByTestId("day-card-authors")).toBeNull();
+  });
 });

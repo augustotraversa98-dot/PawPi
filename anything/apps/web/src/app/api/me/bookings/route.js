@@ -3,11 +3,12 @@ import { auth } from "@/auth";
 import { resolveOrCreateUserId } from "@/app/api/utils/currentUser";
 import { withRequestContext } from "@/app/api/utils/requestContext";
 
-// Merge the pay_with_credit flag (ticket B4) onto a list of bookings via a SEPARATE guarded query,
+// Look up the pay_with_credit flag (ticket B4) for the bookings via a SEPARATE guarded query,
 // so the main SELECTs stay untouched and an unmigrated prod (no pay_with_credit column → 42703)
-// degrades to all-false rather than 500ing.
-async function withPayWithCredit(bookings) {
-  if (!Array.isArray(bookings) || bookings.length === 0) return bookings;
+// degrades to all-false rather than 500ing. ONE lookup covers both lists (upcoming + past): the
+// database is in another region, so every sequential round trip costs real latency.
+async function payWithCreditFlags(bookings) {
+  if (bookings.length === 0) return {};
   const ids = bookings.map((b) => b.id);
   let flags = {};
   try {
@@ -20,8 +21,10 @@ async function withPayWithCredit(bookings) {
   } catch (e) {
     if (e?.code !== "42703" && !/does not exist/i.test(e?.message ?? "")) throw e;
   }
-  return bookings.map((b) => ({ ...b, pay_with_credit: flags[b.id] ?? false }));
+  return flags;
 }
+
+const asList = (rows) => (Array.isArray(rows) ? rows : []);
 
 // GET /api/me/bookings — the OWNER's bookings ACROSS ALL SERVICES, for the owner hub. Phase 2
 // ticket 2.14 (docs/phase2-tickets/2.14-dashboards-analytics.md). The owner-side counterpart to
@@ -81,7 +84,10 @@ async function GET(request) {
     const { searchParams } = new URL(request.url);
     const clientToday = parseCanonicalDateParam(searchParams.get("today"));
 
-    const upcoming = await sql`
+    // upcoming + past are independent reads: issue them together (pipelined on the request's
+    // connection) instead of one after the other. Was 4 sequential round trips, now 2.
+    const [upcomingRows, pastRows] = await Promise.all([
+      sql`
       SELECT
         va.id,
         va.pet_id,
@@ -111,9 +117,8 @@ async function GET(request) {
         AND va.deleted_at IS NULL
         AND va.appointment_date >= COALESCE(${clientToday}::date, now()::date)
       ORDER BY va.appointment_date ASC, va.appointment_time ASC
-    `;
-
-    const past = await sql`
+    `,
+      sql`
       SELECT
         va.id,
         va.pet_id,
@@ -144,11 +149,17 @@ async function GET(request) {
         AND va.appointment_date < COALESCE(${clientToday}::date, now()::date)
       ORDER BY va.appointment_date DESC, va.appointment_time DESC
       LIMIT 50
-    `;
+    `,
+    ]);
+
+    const upcoming = asList(upcomingRows);
+    const past = asList(pastRows);
+    const flags = await payWithCreditFlags([...upcoming, ...past]);
+    const withFlag = (b) => ({ ...b, pay_with_credit: flags[b.id] ?? false });
 
     return Response.json({
-      upcoming: await withPayWithCredit(upcoming),
-      past: await withPayWithCredit(past),
+      upcoming: upcoming.map(withFlag),
+      past: past.map(withFlag),
     });
   } catch (error) {
     console.error("[GET /api/me/bookings] Error:", error?.message);

@@ -30,6 +30,7 @@ export default {
     scheduleOngoing: "{times} · no end date",
     sentBy: "Sent by {name} on {date}",
     sentOn: "Sent on {date}",
+    answeredBy: "by {name} on {when}",
     status: {
       waiting: "Waiting for the owner",
       accepted: "Accepted",
@@ -43,6 +44,22 @@ export default {
       other: "The owner declined it",
     },
     withdraw: "Withdraw",
+    edit: "Change",
+    saveChange: "Save the change",
+    cancelEdit: "Cancel",
+    editingWaiting: "Changing \u201c{title}\u201d. The owner hasn't answered yet, so it changes right away and they see what you changed.",
+    editingAccepted:
+      "Changing \u201c{title}\u201d. The owner already accepted it: they'll see the old and new values and accept or decline your change. Until then their reminders stay as they are.",
+    timesLabel: "Times",
+    none: "(empty)",
+    daysCount: { one: "{count} day", other: "{count} days" },
+    changeStatus: {
+      applied: "Changed by {name} on {date}",
+      waiting: "Change by {name} on {date} · waiting for the owner",
+      accepted: "Change by {name} on {date} · accepted by {who}",
+      declined: "Change by {name} on {date} · declined by {who}",
+      withdrawn: "Change by {name} on {date} · withdrawn (access ended)",
+    },
     empty: "No treatment reminders sent yet.",
     errors: {
       name: "Write the medicine or task.",
@@ -54,6 +71,10 @@ export default {
       sendFailed: "Couldn't send the treatment",
       withdrawn: "Withdrawn",
       withdrawFailed: "Couldn't withdraw it",
+      updated: "Changed. The owner sees what you changed.",
+      proposed: "Change sent. The owner will accept or decline it in PawPi.",
+      unchanged: "Nothing changed.",
+      updateFailed: "Couldn't change the treatment",
     },
     server: {
       noAccess:
@@ -61,6 +82,7 @@ export default {
       tooMany: "Too many treatments are waiting for this pet.",
       badData: "Check the treatment's details.",
       answered: "The owner already answered it.",
+      notEditable: "This treatment can no longer be changed.",
     },
   },
   es: {
@@ -91,6 +113,7 @@ export default {
     scheduleOngoing: "{times} · sin fecha de fin",
     sentBy: "Lo mandó {name} el {date}",
     sentOn: "Enviado el {date}",
+    answeredBy: "{name}, el {when}",
     status: {
       waiting: "Esperando a la familia",
       accepted: "Aceptado",
@@ -104,6 +127,22 @@ export default {
       other: "La familia lo rechazó",
     },
     withdraw: "Retirar",
+    edit: "Cambiar",
+    saveChange: "Guardar el cambio",
+    cancelEdit: "Cancelar",
+    editingWaiting: "Cambiando \u201c{title}\u201d. La familia todavía no respondió, así que cambia enseguida y ve qué cambiaste.",
+    editingAccepted:
+      "Cambiando \u201c{title}\u201d. La familia ya lo aceptó: va a ver el valor anterior y el nuevo, y acepta o rechaza tu cambio. Hasta entonces sus recordatorios siguen igual.",
+    timesLabel: "Horarios",
+    none: "(vacío)",
+    daysCount: { one: "{count} día", other: "{count} días" },
+    changeStatus: {
+      applied: "Lo cambió {name} el {date}",
+      waiting: "Cambio de {name} el {date} · esperando a la familia",
+      accepted: "Cambio de {name} el {date} · lo aceptó {who}",
+      declined: "Cambio de {name} el {date} · lo rechazó {who}",
+      withdrawn: "Cambio de {name} el {date} · retirado (terminó el acceso)",
+    },
     empty: "Todavía no mandaste recordatorios de tratamiento.",
     errors: {
       name: "Escribí el medicamento o el cuidado.",
@@ -115,6 +154,10 @@ export default {
       sendFailed: "No se pudo mandar el tratamiento",
       withdrawn: "Retirado",
       withdrawFailed: "No se pudo retirar",
+      updated: "Cambiado. La familia ve qué cambiaste.",
+      proposed: "Cambio enviado. La familia lo va a aceptar o rechazar en PawPi.",
+      unchanged: "No cambió nada.",
+      updateFailed: "No se pudo cambiar el tratamiento",
     },
     server: {
       noAccess:
@@ -122,6 +165,7 @@ export default {
       tooMany: "Hay demasiados tratamientos esperando respuesta para esta mascota.",
       badData: "Revisá los datos del tratamiento.",
       answered: "La familia ya lo respondió.",
+      notEditable: "Este tratamiento ya no se puede cambiar.",
     },
   },
 };

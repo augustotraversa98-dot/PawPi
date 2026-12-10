@@ -24,14 +24,16 @@ jest.mock("@/components/Feed/MemoryShareButton", () => ({
   },
 }));
 jest.mock("@/utils/dateUtils", () => ({ getLocalPostDateString: () => "2026-12-31" }));
+let mockCurrentPet = null; // null = the default resolved active pet
 jest.mock("@/hooks/usePetProfile", () => ({
-  useCurrentPet: () => ({ data: { id: 1, name: "Rex" } }),
+  useCurrentPet: () => mockCurrentPet ?? { data: { id: 1, name: "Rex" } },
 }));
 jest.mock("@/hooks/useMemories", () => ({ usePetHistory: () => mockHistory }));
 
 import WrappedScreen from "./wrapped";
 
 beforeEach(() => {
+  mockCurrentPet = null;
   shareCount = 0;
 });
 
@@ -70,4 +72,25 @@ test("Back never dead-ends: with no history it opens Memories (B-12)", () => {
   expect(mockReplace).toHaveBeenCalledWith("/memories");
   expect(mockBack).not.toHaveBeenCalled();
   mockCanGoBack = true;
+});
+
+// Cold open: until the pets read answers there is no pet id, so the history query is DISABLED (not loading). It used to
+// show "your Wrapped is growing"; now it waits, and a failed pets read says so with a Retry.
+test("no pet resolved yet → a spinner, not the 'growing' message", () => {
+  mockCurrentPet = { data: null, isLoading: true, isError: false, refetch: jest.fn() };
+  mockHistory = { data: undefined, isLoading: false, isError: false, refetch: jest.fn() };
+  const { getByTestId, queryByTestId } = render(<WrappedScreen />);
+  expect(getByTestId("wrapped-loading")).toBeTruthy();
+  expect(queryByTestId("wrapped-empty")).toBeNull();
+});
+
+test("the pets read failed → error + Retry (retries the pets read), not the 'growing' message", () => {
+  const refetchPets = jest.fn();
+  mockCurrentPet = { data: null, isLoading: false, isError: true, refetch: refetchPets };
+  mockHistory = { data: undefined, isLoading: false, isError: false, refetch: jest.fn() };
+  const { getByTestId, queryByTestId } = render(<WrappedScreen />);
+  expect(getByTestId("wrapped-error")).toBeTruthy();
+  expect(queryByTestId("wrapped-empty")).toBeNull();
+  fireEvent.press(getByTestId("wrapped-error-retry"));
+  expect(refetchPets).toHaveBeenCalled();
 });

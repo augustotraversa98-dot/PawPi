@@ -1,15 +1,17 @@
 import { useState } from "react";
-import { BellRing, Loader2, Send } from "lucide-react";
+import { BellRing, Loader2, Pencil, Send } from "lucide-react";
 import { toast } from "sonner";
 import { COLORS } from "../lib/colors";
 import carePlansCopy from "../i18n/carePlans";
 import { useProviderCopy } from "../i18n/lib/useProviderCopy";
-import { fill, formatDate, plural } from "../i18n/lib/format";
-import { useCarePlans, useSendCarePlan, useWithdrawCarePlan } from "../hooks/useCarePlans";
+import { PANEL_TIME_ZONE, fill, formatDate, formatDateTime, plural } from "../i18n/lib/format";
+import { useCarePlans, useSendCarePlan, useUpdateCarePlan, useWithdrawCarePlan } from "../hooks/useCarePlans";
 
 // A pet's clinical record: send the owner a treatment schedule (e.g. "Amoxicillin, every 12 h, 7 days"). The owner
 // reviews it in the app; reminders start on their phone only once they accept (0177, docs/vet-care-plans.md).
 // The form is drawn only while the business may send (active access now); the server decides again.
+// A sent treatment can be changed (0188): while waiting the change goes straight in; once accepted it waits for the owner,
+// who sees old against new and accepts or declines it (owners never edit a vet's treatment). Every change is listed.
 
 const input =
   "w-full rounded-xl border-2 border-[#FFD9B3] bg-white px-3 py-2 text-sm text-[#3B241B] outline-none focus:border-[#FF6F61]";
@@ -23,6 +25,8 @@ const STATUS_COLORS = {
   expired: "#7A6254",
 };
 
+const CHANGE_COLORS = { waiting: "#9A5B00", accepted: "#1F7A4D", declined: "#B23B30" };
+
 const empty = () => ({
   kind: "medication",
   title: "",
@@ -35,8 +39,61 @@ const empty = () => ({
   instructions: "",
 });
 
+/** A sent plan back into the form: its times as "every N hours from the first". */
+export function formFromPlan(p) {
+  const times = [...(p.times ?? [])].sort();
+  const n = times.length || 1;
+  const everyHours = EVERY.includes(24 / n) ? 24 / n : 24;
+  return {
+    kind: p.kind ?? "medication",
+    title: p.title ?? "",
+    dose: p.dose ?? "",
+    everyHours,
+    firstTime: times[0] ?? "08:00",
+    durationDays: p.durationDays ? String(p.durationDays) : "7",
+    ongoing: !p.durationDays,
+    startDate: p.startDate ?? "",
+    instructions: p.instructions ?? "",
+  };
+}
+
+const CHANGE_FIELDS = ["title", "dose", "times", "duration_days", "start_date", "instructions"];
+
+/** "Dose: 250 mg → 500 mg" lines for one change. Exported for tests. */
+export function changeLines(t, lang, values) {
+  const word = {
+    title: t.name,
+    dose: t.dose,
+    times: t.timesLabel,
+    duration_days: t.duration,
+    start_date: t.startDate,
+    instructions: t.instructions,
+  };
+  const text = (field, v) => {
+    if (v == null || v === "" || (Array.isArray(v) && v.length === 0)) {
+      return field === "duration_days" ? t.ongoing : t.none;
+    }
+    if (field === "times") return [].concat(v).join(" · ");
+    if (field === "duration_days") return plural(t.daysCount, Number(v), lang);
+    if (field === "start_date") return formatDate(v, lang);
+    return String(v);
+  };
+  return CHANGE_FIELDS.filter((f) => values && values[f]).map((f) => ({
+    field: f,
+    label: word[f],
+    from: text(f, values[f].old),
+    to: text(f, values[f].new),
+  }));
+}
+
 function errorText(t, err) {
-  const map = { no_access: t.server.noAccess, too_many: t.server.tooMany, bad_data: t.server.badData, not_waiting: t.server.answered };
+  const map = {
+    no_access: t.server.noAccess,
+    too_many: t.server.tooMany,
+    bad_data: t.server.badData,
+    not_waiting: t.server.answered,
+    not_editable: t.server.notEditable,
+  };
   return map[err?.code] ?? null;
 }
 
@@ -45,7 +102,9 @@ export default function CarePlansCard({ providerId, petId }) {
   const plans = useCarePlans(providerId, petId);
   const send = useSendCarePlan(providerId, petId);
   const withdraw = useWithdrawCarePlan(providerId, petId);
+  const update = useUpdateCarePlan(providerId, petId);
   const [form, setForm] = useState(empty);
+  const [editing, setEditing] = useState(null); // the plan being changed, or null for a new one
   const [problem, setProblem] = useState(null); // a dictionary key under `errors`
   const set = (key) => (e) => setForm((f) => ({ ...f, [key]: e.target.type === "checkbox" ? e.target.checked : e.target.value }));
 
@@ -60,6 +119,30 @@ export default function CarePlansCard({ providerId, petId }) {
     if (!form.ongoing && !(Number.isInteger(days) && days >= 1 && days <= 365)) return setProblem("days");
     if (!/^\d{2}:\d{2}$/.test(form.firstTime)) return setProblem("time");
     setProblem(null);
+    const fields = {
+      title: form.title.trim(),
+      dose: form.dose.trim() || undefined,
+      everyHours: Number(form.everyHours),
+      firstTime: form.firstTime,
+      durationDays: form.ongoing ? null : days,
+      startDate: form.startDate || undefined,
+      instructions: form.instructions.trim() || undefined,
+    };
+    if (editing) {
+      update.mutate(
+        { planId: editing.id, ...fields },
+        {
+          onSuccess: (data) => {
+            const key = { updated: "updated", proposed: "proposed", unchanged: "unchanged" }[data?.status] ?? "updated";
+            toast.success(t.toast[key]);
+            setEditing(null);
+            setForm(empty());
+          },
+          onError: (err) => toast.error(errorText(t, err) ?? t.toast.updateFailed),
+        },
+      );
+      return;
+    }
     send.mutate(
       {
         kind: form.kind,
@@ -81,6 +164,20 @@ export default function CarePlansCard({ providerId, petId }) {
     );
   };
 
+  const startEdit = (p) => {
+    setEditing(p);
+    setForm(formFromPlan(p));
+    setProblem(null);
+    // The form sits above the list: bring it into view.
+    setTimeout(() => document.getElementById("cp-title")?.focus(), 0);
+  };
+  const cancelEdit = () => {
+    setEditing(null);
+    setForm(empty());
+    setProblem(null);
+  };
+  const busy = send.isPending || update.isPending;
+
   const scheduleOf = (p) => {
     const times = (p.times ?? []).join(" · ");
     return p.durationDays ? plural(t.schedule, p.durationDays, lang, { times }) : fill(t.scheduleOngoing, { times });
@@ -95,11 +192,22 @@ export default function CarePlansCard({ providerId, petId }) {
       <p className="mb-4 text-sm text-[#7A6254]">{canSend ? t.intro : t.noAccess}</p>
 
       {canSend && (
-        <form onSubmit={submit} noValidate aria-label={t.send} className="mb-5 rounded-xl border border-[#FFE6CC] bg-[#FFFBF6] p-4">
+        <form
+          onSubmit={submit}
+          noValidate
+          aria-label={editing ? t.saveChange : t.send}
+          className="mb-5 rounded-xl border border-[#FFE6CC] bg-[#FFFBF6] p-4"
+          data-testid="care-plan-form"
+        >
+          {editing && (
+            <p className="mb-3 text-sm font-semibold text-[#3B241B]" data-testid="care-plan-editing">
+              {fill(editing.status === "accepted" ? t.editingAccepted : t.editingWaiting, { title: editing.title })}
+            </p>
+          )}
           <div className="grid gap-3 sm:grid-cols-2">
             <div>
               <label htmlFor="cp-kind" className={label}>{t.kindLabel}</label>
-              <select id="cp-kind" className={input} value={form.kind} onChange={set("kind")}>
+              <select id="cp-kind" className={input} value={form.kind} onChange={set("kind")} disabled={!!editing}>
                 <option value="medication">{t.kind.medication}</option>
                 <option value="task">{t.kind.task}</option>
               </select>
@@ -138,7 +246,14 @@ export default function CarePlansCard({ providerId, petId }) {
             </div>
             <div>
               <label htmlFor="cp-start" className={label}>{t.startDate}</label>
-              <input id="cp-start" type="date" className={input} value={form.startDate} onChange={set("startDate")} />
+              <input
+                id="cp-start"
+                type="date"
+                className={input}
+                value={form.startDate}
+                onChange={set("startDate")}
+                disabled={editing?.status === "accepted"}
+              />
             </div>
             <div className="sm:col-span-2">
               <label htmlFor="cp-instructions" className={label}>{t.instructions}</label>
@@ -148,15 +263,22 @@ export default function CarePlansCard({ providerId, petId }) {
           {problem && (
             <p role="alert" className="mt-3 text-sm font-semibold text-[#B23B30]">{t.errors[problem]}</p>
           )}
-          <button
-            type="submit"
-            disabled={send.isPending}
-            className="mt-4 inline-flex items-center gap-2 rounded-xl px-4 py-2.5 text-sm font-bold text-white disabled:opacity-60"
-            style={{ backgroundColor: COLORS.coral }}
-          >
-            {send.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}
-            {send.isPending ? t.sending : t.send}
-          </button>
+          <div className="mt-4 flex flex-wrap items-center gap-3">
+            <button
+              type="submit"
+              disabled={busy}
+              className="inline-flex items-center gap-2 rounded-xl px-4 py-2.5 text-sm font-bold text-white disabled:opacity-60"
+              style={{ backgroundColor: COLORS.coral }}
+            >
+              {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}
+              {busy ? t.sending : editing ? t.saveChange : t.send}
+            </button>
+            {editing && (
+              <button type="button" onClick={cancelEdit} className="text-sm font-semibold text-[#7A6254] underline">
+                {t.cancelEdit}
+              </button>
+            )}
+          </div>
         </form>
       )}
 
@@ -184,8 +306,29 @@ export default function CarePlansCard({ providerId, petId }) {
                   <span className="text-xs font-bold" style={{ color: STATUS_COLORS[p.status] }}>
                     {t.status[p.status] ?? p.status}
                   </span>
+                  {(p.status === "accepted" || p.status === "declined") && p.respondedAt && (
+                    <p className="text-xs text-[#7A6254]" data-testid={`care-plan-answered-${p.id}`}>
+                      {p.respondedByName
+                        ? fill(t.answeredBy, {
+                            name: p.respondedByName,
+                            when: formatDateTime(p.respondedAt, lang, { timeZone: PANEL_TIME_ZONE }),
+                          })
+                        : formatDateTime(p.respondedAt, lang, { timeZone: PANEL_TIME_ZONE })}
+                    </p>
+                  )}
                   {p.status === "declined" && p.declineReason && (
                     <p className="text-xs text-[#7A6254]">{t.declineReason[p.declineReason]}</p>
+                  )}
+                  {canSend && (p.status === "waiting" || (p.status === "accepted" && p.routineId != null)) && (
+                    <button
+                      type="button"
+                      className="mt-1 ml-auto flex items-center gap-1 text-xs font-semibold text-[#3B241B] underline"
+                      onClick={() => startEdit(p)}
+                      data-testid={`care-plan-edit-${p.id}`}
+                    >
+                      <Pencil className="h-3 w-3" />
+                      {t.edit}
+                    </button>
                   )}
                   {p.status === "waiting" && (
                     <button
@@ -204,6 +347,27 @@ export default function CarePlansCard({ providerId, petId }) {
                   )}
                 </div>
               </div>
+              {(p.changes ?? []).length > 0 && (
+                <ul className="mt-3 space-y-2 border-t border-[#FFE6CC] pt-2" data-testid={`care-plan-changes-${p.id}`}>
+                  {p.changes.map((c) => (
+                    <li key={c.id} className="text-xs text-[#7A6254]">
+                      <p className="font-semibold" style={{ color: CHANGE_COLORS[c.status] ?? "#7A6254" }}>
+                        {fill(t.changeStatus[c.status] ?? c.status, {
+                          name: c.changedByName ?? "",
+                          date: formatDate(c.createdAt, lang),
+                          who: c.respondedByName ?? "",
+                        })}
+                      </p>
+                      {changeLines(t, lang, c.values).map((l) => (
+                        <p key={l.field}>
+                          <span className="font-semibold">{l.label}:</span>{" "}
+                          <span className="line-through">{l.from}</span> → <span className="text-[#3B241B]">{l.to}</span>
+                        </p>
+                      ))}
+                    </li>
+                  ))}
+                </ul>
+              )}
             </li>
           ))}
         </ul>

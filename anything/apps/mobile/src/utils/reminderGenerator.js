@@ -234,6 +234,9 @@ function generateFeedingReminders(
       return;
     }
 
+    // A meal stored without a time cannot ring: skip only it. (`meal.time.split` threw, and the whole routine's
+    // reminders were dropped by the caller.)
+    if (!/^\d{1,2}:\d{2}/.test(String(meal.time ?? ""))) return;
     const mealId = meal.id || `${routine.id}_meal_${mealIndex}`;
     const [hours, minutes] = meal.time.split(":");
     const frequency = meal.frequency || ROUTINE_FREQUENCY.DAILY;
@@ -353,6 +356,27 @@ function generateFeedingReminders(
   return reminders;
 }
 
+
+// Preset walk names a routine was saved with before they were localized (WalkRoutineModal / useWalkRoutineState):
+// "Mango · Morning walk" in a Spanish bell (TestFlight 1.0.7). A name the owner typed is kept as is.
+const PRESET_WALK_KEYS = {
+  "morning walk": ["walkRoutine.morningWalk", "Morning walk"],
+  "evening walk": ["walkRoutine.eveningWalk", "Evening walk"],
+  walk: ["walkRoutine.walkName", "Walk"],
+};
+
+/** Pure: the walk's name for reminders, in the app language when it is one of the preset names. */
+export function localizedWalkName(name) {
+  const trimmed = String(name ?? "").trim();
+  // A walk saved without a name (or with only spaces) still gets a readable reminder.
+  if (!trimmed) return gt("walkRoutine.walkName", "Walk");
+  const preset = PRESET_WALK_KEYS[trimmed.toLowerCase()];
+  if (!preset) return trimmed;
+  const localized = gt(preset[0], preset[1]);
+  // Same words in this language ("Morning Walk" in English): keep the casing it was saved with.
+  return localized.toLowerCase() === trimmed.toLowerCase() ? trimmed : localized;
+}
+
 function generateWalkReminders(
   routine,
   now,
@@ -364,11 +388,14 @@ function generateWalkReminders(
   const walks = Array.isArray(routine.walks) ? routine.walks : [];
 
   walks.forEach((walk, index) => {
+    // A walk stored without a time cannot ring: skip only it, not the routine's other walks.
+    if (!/^\d{1,2}:\d{2}/.test(String(walk.time ?? ""))) return;
     const [hours, minutes] = walk.time.split(":");
     const frequency = walk.frequency || ROUTINE_FREQUENCY.DAILY;
 
     // A walk saved without a name (or with only spaces) still gets a readable reminder.
-    const walkName = String(walk.name ?? "").trim() || gt("walkRoutine.walkName", "Walk");
+    // The preset names were stored in English ("Morning walk") even in Spanish; show them in the app language.
+    const walkName = localizedWalkName(walk.name);
     const pushWalk = (scheduledTime, id) => {
       reminders.push({
         id,
@@ -2256,13 +2283,28 @@ function startOfDay(date) {
 // saved, so its due day is NOT clamped to the save moment — only to the lookback window and the item's own start
 // day. Without it, such an item saved after its 09:00 would not show in Health → Today until its next repeat
 // (a year later for a vaccine). Opt-in per item: every other routine is clamped exactly as before.
-function clampOverdueStart(windowStart, routine, item) {
+//
+// The item's startDate is a calendar day ("YYYY-MM-DD"): it is read as LOCAL midnight (parseLocalDate). Read as UTC
+// midnight it began the course at 21:00 the evening BEFORE in Argentina (UTC-3), so a 22:00 dose of a course starting
+// tomorrow was listed as missed on the day before it began.
+//
+// `sinceScheduleSaved` (recurring wellness checks, dose courses and photo checks): past instances are re-derived from TODAY's
+// schedule, so a schedule changed later (weekly → daily, a second dose time added, reminders switched back on) used
+// to fill Overdue with every past day of the window under a schedule that did not exist then ("Vencidos (30)"). The
+// form stamps `scheduleSavedAt` when the schedule changes; nothing from before THAT DAY is listed. The day itself is
+// kept whole, so today's occurrence at the new time still shows once it passes.
+// Resuming a paused routine stamps the same field (utils/routineResume), so the paused days are not listed either.
+function clampOverdueStart(windowStart, routine, item, { sinceScheduleSaved = false } = {}) {
   let start = windowStart.getTime();
-  const floors = item?.dueImmediately ? [item?.startDate] : [routine?.createdAt, item?.startDate];
-  for (const candidate of floors) {
-    if (!candidate) continue;
-    const t = new Date(candidate).getTime();
+  const raise = (date) => {
+    const t = date ? date.getTime() : NaN;
     if (!Number.isNaN(t) && t > start) start = t;
+  };
+  if (!item?.dueImmediately && routine?.createdAt) raise(new Date(routine.createdAt));
+  raise(parseLocalDate(item?.startDate));
+  if (sinceScheduleSaved && !item?.dueImmediately && item?.scheduleSavedAt) {
+    const saved = new Date(item.scheduleSavedAt);
+    if (!Number.isNaN(saved.getTime())) raise(startOfDay(saved));
   }
   return new Date(start);
 }
@@ -2357,7 +2399,7 @@ function generateOverdueWellnessChecks(routine, now, windowStart) {
     const multiDays = weeklyMultiDays(item, frequency);
     const biweeklyAnchor = multiDays ? getScheduleAnchor(routine, item, now) : null;
 
-    const effectiveStart = clampOverdueStart(windowStart, routine, item);
+    const effectiveStart = clampOverdueStart(windowStart, routine, item, { sinceScheduleSaved: true });
     let currentDate = startOfDay(effectiveStart);
 
     while (currentDate < now) {
@@ -2491,8 +2533,10 @@ function generateOverdueMedicalCare(routine, now, windowStart) {
     // --- Dose-course items: medication, supplement (one or more times per day) ---
     if (careType === "medication" || careType === "supplement") {
       const times = Array.isArray(item.times) ? item.times : [];
-      const effectiveStart = clampOverdueStart(windowStart, routine, item);
-      // Parity with the future generator: don't emit doses after the course ended.
+      const effectiveStart = clampOverdueStart(windowStart, routine, item, { sinceScheduleSaved: true });
+      // Parity with the future generator: don't emit doses after the course ended. The end day is a calendar day and
+      // its own doses are part of the course (the forward generator rings them), so compare by day: comparing the dose
+      // time with the end day's midnight dropped a missed dose of the LAST day from Overdue.
       const itemEnd = item.endDate ? parseLocalDate(item.endDate) : null;
       const itemEndValid = itemEnd && !isNaN(itemEnd.getTime());
 
@@ -2506,7 +2550,7 @@ function generateOverdueMedicalCare(routine, now, windowStart) {
           if (
             scheduledTime < now &&
             scheduledTime >= effectiveStart &&
-            (!itemEndValid || scheduledTime <= itemEnd)
+            (!itemEndValid || startOfDay(scheduledTime) <= itemEnd)
           ) {
             const dateStr = dayDate.toISOString().split("T")[0];
             reminders.push({
@@ -2713,7 +2757,7 @@ function generateOverduePhotoChecks(routine, now, windowStart) {
       ? getScheduleAnchor(routine, schedule, now)
       : null;
 
-    const effectiveStart = clampOverdueStart(windowStart, routine, schedule);
+    const effectiveStart = clampOverdueStart(windowStart, routine, schedule, { sinceScheduleSaved: true });
     let currentDate = startOfDay(effectiveStart);
 
     while (currentDate < now) {

@@ -41,6 +41,11 @@ export default {
       calido: "Warm",
       clinico: "Clinical",
       jugueton: "Playful",
+      colour: "Your brand colour",
+      colourNone: "Use your own colour",
+      colourSave: "Save colour",
+      colourReset: "Use the look's colour",
+      colourUnavailable: "Your own colour isn't switched on yet. Everything else was saved.",
     },
     form: {
       heading: "Your words",
@@ -77,6 +82,7 @@ export default {
       minutes: "{count} min",
       fields: {
         theme: "Look",
+        brand_color: "Your colour",
         tagline: "Tagline",
         about: "About us",
         whatsapp: "WhatsApp",
@@ -141,6 +147,11 @@ export default {
       calido: "Cálido",
       clinico: "Clínico",
       jugueton: "Juguetón",
+      colour: "El color de tu marca",
+      colourNone: "Usar tu propio color",
+      colourSave: "Guardar color",
+      colourReset: "Usar el color del estilo",
+      colourUnavailable: "Tu propio color todavía no está activado. Guardamos todo lo demás.",
     },
     form: {
       heading: "Tus textos",
@@ -177,6 +188,7 @@ export default {
       minutes: "{count} min",
       fields: {
         theme: "Estilo",
+        brand_color: "Tu color",
         tagline: "Frase principal",
         about: "Sobre nosotros",
         whatsapp: "WhatsApp",

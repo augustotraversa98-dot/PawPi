@@ -9,7 +9,9 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } 
 import { inject } from "vitest";
 import postgres from "postgres";
 import type { Sql } from "postgres";
-import { makeTestSql, resetDb, seedOwnerWithPet } from "./db";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { MIGRATIONS_DIR, makeTestSql, resetDb, seedOwnerWithPet } from "./db";
 
 const authState = vi.hoisted(() => ({ session: null as any }));
 vi.mock("@/auth", () => ({ auth: async () => authState.session }));
@@ -44,6 +46,9 @@ beforeAll(async () => {
   process.env.DATABASE_URL = url.toString();
   process.env.DATABASE_SSL = "disable";
   ({ api } = (await import("../../__create/route-builder")) as any);
+  // Other files re-apply older migrations (0156 redefines app_activity_cohort) on the shared cluster; assert this
+  // file's final state first.
+  await raw.unsafe(readFileSync(join(MIGRATIONS_DIR, "0186_activity_cohort_no_temp_table.sql"), "utf8"));
 });
 afterAll(async () => { await raw.end(); });
 afterEach(async () => { await resetDb(raw); authState.session = null; });
@@ -104,5 +109,70 @@ describe("E9 — cohort gate never renders a negative comparison", () => {
     expect(b.kind).toBe("cohort_top");
     expect(b.params.breed).toBe("Labrador");
     expect(b.disclaimer).toBe(true);
+  });
+});
+
+// Sweep 2026-12-10: production logged 42P01 'relation "_cohort_walks" does not exist' from inside
+// app_activity_cohort on pooled connections, and the route swallows 42P01 as "not migrated", so the cohort
+// comparison silently vanished. 0186 computes the cohort in one statement with no temporary table.
+describe("app_activity_cohort — no temp table, stable on one reused connection (0186)", () => {
+  it("the function body creates no temporary table", async () => {
+    const [fn] = await raw`select prosrc from pg_proc
+                           where pronamespace = 'public'::regnamespace and proname = 'app_activity_cohort'`;
+    expect(fn.prosrc).not.toMatch(/temporary table/i);
+    expect(fn.prosrc).not.toMatch(/_cohort_walks/);
+  });
+
+  it("repeated calls on one pawpi_app connection (sparse, dense, in savepoints) give the right numbers", async () => {
+    await raw`update pets set breed = 'Beagle', age_years = 3 where id = ${A.petId}`;
+    for (let i = 0; i < 3; i++) await seedWalk(A.petId, A.profileId, 0); // A: 3 walks this week
+    const url = new URL(inject("TEST_DATABASE_URL"));
+    url.username = "pawpi_app";
+    url.password = "pawpi_app";
+    const app = postgres(url.toString(), { max: 1, onnotice: () => {} });
+    const call = () => app.begin(async (tx: any) => {
+      await tx`savepoint s1`;
+      const [row] = await tx`select * from app_activity_cohort(${A.petId}, ${A.profileId},
+        (date_trunc('week', now() AT TIME ZONE 'America/Buenos_Aires'))::date, 2)`;
+      await tx`release savepoint s1`;
+      return row;
+    });
+    try {
+      // Alone in the cohort → sparse branch.
+      expect(await call()).toMatchObject({ cohort_size: 1, above_median: false, percentile: 0, breed_label: "Beagle" });
+      // Peers with 0, 1, 5 and 6 walks → A (3) is above 2 of 4 others.
+      const walks = [0, 1, 5, 6];
+      for (const [i, n] of walks.entries()) {
+        const p = PEERS[i];
+        await seedOwnerWithPet(raw, p);
+        await raw`update pets set breed = 'beagle', age_years = 3 where id = ${p.petId}`;
+        for (let k = 0; k < n; k++) await seedWalk(p.petId, p.profileId, 0);
+      }
+      for (let round = 0; round < 3; round++) {
+        expect(await call()).toMatchObject({ cohort_size: 5, above_median: true, percentile: 50, breed_label: "Beagle" });
+      }
+      // A peer leaves the age band → still correct on the same connection.
+      await raw`update pets set age_years = 9 where id = ${PEERS[3].petId}`;
+      expect(await call()).toMatchObject({ cohort_size: 4, above_median: true, percentile: 67 });
+    } finally {
+      await app.end();
+    }
+  });
+});
+
+// Production stores the pinned path as "public, pg_temp" (with a space); verify_0186 read FAIL on that after a
+// correct apply. Both spellings must read PASS.
+describe("verify_0186.sql", () => {
+  const verify = () => readFileSync(join(MIGRATIONS_DIR, "..", "verify_0186.sql"), "utf8");
+  const statuses = async () => (await raw.unsafe(verify())).map((r: any) => r.status);
+
+  it("reads all PASS after 0186, whichever way the search_path is spelled", async () => {
+    expect(await statuses()).toEqual(["PASS", "PASS", "PASS"]);
+    await raw.unsafe(`alter function app_activity_cohort(integer, integer, date, integer) set search_path = 'public, pg_temp'`);
+    try {
+      expect(await statuses()).toEqual(["PASS", "PASS", "PASS"]);
+    } finally {
+      await raw.unsafe(`alter function app_activity_cohort(integer, integer, date, integer) set search_path = public, pg_temp`);
+    }
   });
 });

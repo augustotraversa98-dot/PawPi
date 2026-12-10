@@ -29,6 +29,13 @@ Every page below also answers in Markdown (the same URL, requested with the head
 - [Shelters & rescuers](https://www.pawpi.info/negocios/refugios?lang=en): List pets for adoption or fostering on PawPi, set your application questions and review applications from a web panel. (Spanish: https://www.pawpi.info/negocios/refugios)
 - [Pet shops & stores](https://www.pawpi.info/negocios/pet-shops?lang=en): List your pet shop on PawPi: a catalogue you can import from your price list, stock, orders and a storefront with news for pet owners. (Spanish: https://www.pawpi.info/negocios/pet-shops)
 
+## Pet businesses for agents
+
+- [Business directory search](https://www.pawpi.info/sitios.json?q=alimento&in_stock=1): JSON search of every pet business with a live PawPi site (vets, pet shops, walkers, groomers, daycare, shelters), by text, type, place (lat, lng, radius_km), products in stock and free appointments on a day (free_on=YYYY-MM-DD, part_of_day, at_time=HH:MM). No key needed.
+- [One business](https://www.pawpi.info/sitio/<slug>/data.json): locations, opening hours, services and prices, products with brand and stock, free appointments in the next 7 days, rating, plus the schema.org record.
+- [MCP server](https://www.pawpi.info/mcp): the same data as MCP tools (search_pet_businesses, get_pet_business), Streamable HTTP, no sign-in.
+- [OpenAPI description](https://www.pawpi.info/openapi.json)
+
 ## Help and legal
 
 - [Home](https://www.pawpi.info/?lang=en): what PawPi is, with app screenshots.

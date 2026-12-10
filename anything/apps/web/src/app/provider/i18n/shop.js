@@ -1,7 +1,7 @@
 // The products screen (/provider/shop): the catalog, stock and product orders.
 import { PANEL_WIDE_ERRORS } from "./storefront";
 
-export const SAME_IN_BOTH = ["rx"];
+export const SAME_IN_BOTH = ["rx", "species.reptile"];
 
 export default {
   en: {
@@ -27,6 +27,10 @@ export default {
       category: "Category (food, toys, meds…)",
       photos: "Product photos",
       rx: "Requires a prescription (Rx) — buyers must have a vet relationship",
+      brand: "Brand (optional)",
+      pets: "For which pets?",
+      petsHint: "Leave all off if it suits any pet. Brand and pets help owners find this product when they search.",
+      stockNow: "Stock now",
       adding: "Adding…",
       add: "Add product",
     },
@@ -48,6 +52,21 @@ export default {
       saving: "Saving…",
       savePhotos: "Save photos",
       cancel: "Cancel",
+      edit: "Edit",
+      saveDetails: "Save changes",
+      detailsUpdated: "Product updated",
+      detailsFailed: "Couldn't update the product",
+      stockUpdated: "stock updated {date}",
+    },
+    species: {
+      dog: "Dogs",
+      cat: "Cats",
+      bird: "Birds",
+      horse: "Horses",
+      reptile: "Reptiles",
+      small_mammal: "Small pets",
+      fish: "Fish",
+      other: "Other pets",
     },
     rx: "Rx",
     orders: {
@@ -113,6 +132,10 @@ export default {
       category: "Categoría (alimento, juguetes, medicamentos…)",
       photos: "Fotos del producto",
       rx: "Requiere receta (Rx): solo para clientes que se atienden con una veterinaria",
+      brand: "Marca (opcional)",
+      pets: "¿Para qué mascotas?",
+      petsHint: "Dejalas sin marcar si sirve para cualquier mascota. La marca y las mascotas ayudan a que te encuentren cuando buscan.",
+      stockNow: "Stock actual",
       adding: "Agregando…",
       add: "Agregar producto",
     },
@@ -134,6 +157,21 @@ export default {
       saving: "Guardando…",
       savePhotos: "Guardar fotos",
       cancel: "Cancelar",
+      edit: "Editar",
+      saveDetails: "Guardar cambios",
+      detailsUpdated: "Producto actualizado",
+      detailsFailed: "No pudimos actualizar el producto",
+      stockUpdated: "stock actualizado el {date}",
+    },
+    species: {
+      dog: "Perros",
+      cat: "Gatos",
+      bird: "Aves",
+      horse: "Caballos",
+      reptile: "Reptiles",
+      small_mammal: "Mascotas pequeñas",
+      fish: "Peces",
+      other: "Otras mascotas",
     },
     rx: "Rx",
     orders: {

@@ -5,6 +5,7 @@ import { withRequestContext } from "@/app/api/utils/requestContext";
 import { withRateLimit } from "@/app/api/utils/rateLimit";
 import { isBlockedBetween } from "@/app/api/utils/moderation";
 import { moderationResponse } from "@/app/api/utils/moderateText";
+import { cardNumberResponse } from "@/app/api/utils/paymentSafety";
 import { isDmThreadParticipant } from "@/app/api/utils/messagingAccess";
 
 // /api/dm-threads/[id]/messages — messages on one owner↔owner DM thread (ticket 2.27).
@@ -101,6 +102,9 @@ async function POST(request, { params }) {
     // Content filter (T7): reject objectionable message text before insert.
     const blockedText = moderationResponse(text);
     if (blockedText) return blockedText;
+    // Anti-phishing: no card numbers in chat (nobody on PawPi needs one there; scammers ask for them).
+    const cardBlocked = cardNumberResponse(text);
+    if (cardBlocked) return cardBlocked;
 
     // Moderation (T3): a blocked pair can't DM. Find the OTHER participant of this thread
     // (RLS scopes the row to the caller — a non-participant gets nothing) and 403 if blocked

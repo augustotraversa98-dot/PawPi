@@ -10,6 +10,10 @@ import { POST } from "./route";
 import { auth } from "@/auth";
 import sql from "@/app/api/utils/sql";
 import { requireProviderRole } from "@/app/api/utils/providerAuth";
+import { fetchPublicPage } from "@/app/api/utils/enrichment/publicFetch";
+
+// The website is read through the public-page SSRF guard (node:http, not global fetch) — mocked here.
+vi.mock("@/app/api/utils/enrichment/publicFetch", async (orig) => ({ ...(await orig()), fetchPublicPage: vi.fn() }));
 
 vi.mock("@/auth", () => ({ auth: vi.fn() }));
 vi.mock("@/app/api/utils/sql", () => ({ default: vi.fn() }));
@@ -69,15 +73,12 @@ describe("POST enrich", () => {
     process.env.GOOGLE_PLACES_API_KEY = "pk";
     sql.mockResolvedValueOnce([PROVIDER]); // provider links SELECT
 
+    fetchPublicPage.mockResolvedValue({
+      url: "https://hp.example/",
+      html: '<meta name="description" content="Caring vets since 2010"><body>Vaccines and checkups</body>',
+    });
     global.fetch = vi.fn(async (url) => {
       const u = String(url);
-      if (u.startsWith("https://hp.example")) {
-        return {
-          ok: true,
-          text: async () =>
-            '<meta name="description" content="Caring vets since 2010"><body>Vaccines and checkups</body>',
-        };
-      }
       if (u.includes("findplacefromtext")) {
         return { json: async () => ({ candidates: [{ place_id: "PID" }] }) };
       }
@@ -122,9 +123,9 @@ describe("POST enrich", () => {
   it("isolates a failing source (website fetch throws) without failing the call", async () => {
     process.env.GOOGLE_PLACES_API_KEY = "pk";
     sql.mockResolvedValueOnce([PROVIDER]);
+    fetchPublicPage.mockRejectedValue(new Error("network down"));
     global.fetch = vi.fn(async (url) => {
       const u = String(url);
-      if (u.startsWith("https://hp.example")) throw new Error("network down");
       if (u.includes("findplacefromtext"))
         return { json: async () => ({ candidates: [{ place_id: "PID" }] }) };
       if (u.includes("details/json"))

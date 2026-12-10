@@ -11,6 +11,7 @@ import KeyboardSafeSheet from "@/components/KeyboardSafeSheet";
 import { X, CheckCircle, Edit, Trash2, FileText, Star } from "lucide-react-native";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import WriteReviewModal from "@/components/Providers/WriteReviewModal";
+import { useMyVisitReview } from "@/hooks/useProviders";
 import { COLORS, TYPE, RADIUS, SPACING, MATERIALS } from "@/constants/theme";
 import { formatDisplayTime } from "@/utils/canonicalDateTime";
 import { combineDateAndTime } from "@/utils/calendarFormat";
@@ -36,6 +37,9 @@ export default function VetAppointmentDetailModal({
   // so this is just the entry point — shown only when both conditions hold.
   const canReview =
     appointment?.status === "completed" && appointment?.provider_id != null;
+  // One review per visit: once written, the button opens it (stars + words) to update instead of writing another.
+  const myReview = useMyVisitReview(appointment?.provider_id, appointment?.id, { enabled: !!visible && canReview });
+  const reviewed = !!myReview.data?.id;
 
   // Mark as completed mutation
   const completeMutation = useMutation({
@@ -245,8 +249,10 @@ export default function VetAppointmentDetailModal({
                 }}
               >
                 <Star size={18} color="#FFF" fill="#FFF" />
-                <Text style={[TYPE.headline, { fontWeight: "700", color: "#FFF" }]}>
-                  {t("health.vetAppt.writeReview")}
+                <Text testID="visit-review-button" style={[TYPE.headline, { fontWeight: "700", color: "#FFF" }]}>
+                  {reviewed
+                    ? t("health.vetAppt.seeYourReview", { count: Number(myReview.data.rating) || 0 })
+                    : t("health.vetAppt.writeReview")}
                 </Text>
               </PressableScale>
             )}
@@ -352,6 +358,7 @@ export default function VetAppointmentDetailModal({
             providerId={appointment.provider_id}
             providerName={appointment.title}
             petId={appointment.pet_id}
+            appointmentId={appointment.id}
           />
         </>
       )}

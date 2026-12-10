@@ -1,19 +1,22 @@
 import sql from "@/app/api/utils/sql";
 import { auth } from "@/auth";
 import { resolveUserId } from "@/app/api/utils/currentUser";
-import { withRequestContext } from "@/app/api/utils/requestContext";
+import { withRequestContext, withSavepoint } from "@/app/api/utils/requestContext";
 import { withRateLimit } from "@/app/api/utils/rateLimit";
 import { createCheckout } from "@/app/api/utils/payments";
 import { bizNotifyBody } from "@/app/api/utils/notify";
 import { notifyProviderTeam } from "@/app/api/utils/providerNotify";
 import {
   SUPPORTED_RAILS,
+  isRailConfigured,
   PaymentsNotConfiguredError,
   ProviderPaymentAccountError,
 } from "@/app/api/utils/payments/config";
 import { paymentAttempt } from "@/lib/metrics";
 import { recordBusinessEvent } from "@/lib/telemetry/business";
 import { providerIsUnclaimed, unclaimedProviderResponse } from "@/app/api/utils/providerClaim";
+import { paymentsUnavailableResponse } from "@/app/api/utils/payments/unavailable";
+import { pickLocale } from "@/app/api/utils/rateLimit";
 
 // POST /api/payments/checkout — the OWNER starts a payment (ticket 2.3). Creates an
 // `orders` row for a (kind, provider, amount) plus, via the provider-agnostic payment
@@ -235,6 +238,47 @@ async function priceAdoptionFee({ source_ref, provider_id }) {
   return { amountCents: fee };
 }
 
+// ONE-TIME SOURCES. A transport fare, an adoption fee and a prescription order are each paid ONCE. The app's "Pay" button
+// can outlive the payment (the trip list refreshes minutes later, a double tap, a second phone), and every tap used to
+// create a NEW order + MercadoPago checkout for the same thing, so the owner could be charged twice. For these sources:
+//   - already paid            → 409 `already_paid` (plain EN/ES sentence), nothing created;
+//   - an open checkout exists → that same order is handed back (same idempotency key, so the rail and the ledger
+//                               dedupe it) instead of a second order.
+// Service bookings (a new appointment each time), shop carts and donations are NOT one-time: each is a new purchase.
+// Returns the source_ref that identifies the one-time thing, or null.
+function oneTimeSourceRef({ kind, service_id, items, source_ref }) {
+  if (typeof source_ref !== "string") return null;
+  if (kind === "booking" && (service_id === undefined || service_id === null)) {
+    return /^transport:\d+$/.test(source_ref) ? source_ref : null;
+  }
+  if (kind === "adoption_fee") {
+    return /^adoption-listing-\d+$/.test(source_ref) ? source_ref : null;
+  }
+  if (kind === "product" && !(Array.isArray(items) && items.length > 0)) {
+    return /^rxf-\d+$/.test(source_ref) ? source_ref : null;
+  }
+  return null;
+}
+
+const ALREADY_PAID_CODE = "already_paid";
+const ALREADY_PAID_MESSAGES = {
+  en: "This is already paid. Nothing was charged again.",
+  es: "Esto ya está pagado. No se cobró nada de nuevo.",
+};
+
+function alreadyPaidResponse(request, orderId) {
+  return Response.json(
+    {
+      error: ALREADY_PAID_MESSAGES[pickLocale(request)],
+      code: ALREADY_PAID_CODE,
+      message_en: ALREADY_PAID_MESSAGES.en,
+      message_es: ALREADY_PAID_MESSAGES.es,
+      order_id: orderId,
+    },
+    { status: 409 },
+  );
+}
+
 async function POST(request) {
   try {
     const session = await auth();
@@ -273,6 +317,12 @@ async function POST(request) {
     // Before anything is priced or written: no money goes to a listing nobody has claimed.
     if (await providerIsUnclaimed(provider_id)) {
       return unclaimedProviderResponse(request, "order");
+    }
+
+    // Before anything is priced or written: a rail without its platform keys can take no payment, so say so now instead of
+    // writing an order the payment layer then refuses (that order used to be committed as a phantom "pending" order).
+    if (!isRailConfigured(rail)) {
+      return paymentsUnavailableResponse(request);
     }
 
     // B1 FAIL-CLOSED PRICING — derive/verify the amount on the server. The client's amount_cents is
@@ -342,31 +392,100 @@ async function POST(request) {
       );
     }
 
-    // 1. Create the order as the paying owner (RLS WITH CHECK requires owner_user_id = me). The
-    //    amount is the SERVER value, never the client's.
-    const orderRows = await sql`
-      INSERT INTO orders
-        (owner_user_id, provider_id, kind, source_ref, amount_cents, currency, status)
-      VALUES (
-        ${userId}, ${provider_id}, ${kind}, ${source_ref ?? null},
-        ${amountToCharge}, ${currency ?? "ARS"}, 'pending'
-      )
-      RETURNING *
-    `;
-    const order = orderRows[0];
-
-    // 1b. Priced line items (product shop-catalog path only). unit_cents + product_id come from the
-    //     catalog (server-trusted); product_id ties each line to its catalog row for the stock hook.
-    for (const line of lines) {
-      await sql`
-        INSERT INTO order_items (order_id, name, quantity, unit_cents, product_id)
-        VALUES (${order.id}, ${line.name}, ${line.quantity}, ${line.unit_cents}, ${line.product_id})
+    // 0. One-time sources: refuse a second payment, hand back an open checkout (see oneTimeSourceRef).
+    //    The advisory lock (transaction-scoped: released at the request's COMMIT) serialises two taps / two devices,
+    //    so the second request waits for the first and then sees its order instead of creating its own.
+    const onceRef = oneTimeSourceRef({ kind, service_id, items, source_ref });
+    let reuseOrder = null;
+    let reuseKey = null;
+    if (onceRef) {
+      await sql`SELECT pg_advisory_xact_lock(hashtext(${`checkout:${userId}:${kind}:${onceRef}`}))`;
+      const prior = await sql`
+        SELECT o.*,
+               -- an unpaid checkout is handed back for a day (MercadoPago keeps an idempotency key about that long)
+               o.created_at > now() - interval '24 hours' AS is_fresh,
+               (SELECT p.idempotency_key FROM payments p
+                 WHERE p.order_id = o.id AND p.rail = ${rail}
+                 ORDER BY p.id DESC LIMIT 1) AS payment_idempotency_key
+        FROM orders o
+        WHERE o.owner_user_id = ${userId}
+          AND o.kind = ${kind}
+          AND o.source_ref = ${onceRef}
+          AND o.status IN ('paid', 'pending')
+        ORDER BY (o.status = 'paid') DESC, o.id DESC
+        LIMIT 1
       `;
+      const p = prior[0];
+      if (p?.status === "paid") {
+        return alreadyPaidResponse(request, p.id);
+      }
+      // Hand back the open checkout only while it still charges exactly what is owed now (a fare the provider
+      // changed since, or a different currency/provider, gets a fresh order).
+      if (
+        p?.status === "pending" &&
+        p.is_fresh === true &&
+        Number(p.provider_id) === Number(provider_id) &&
+        Number(p.amount_cents) === Number(amountToCharge) &&
+        p.currency === (currency ?? "ARS")
+      ) {
+        reuseKey = p.payment_idempotency_key || `order-${p.id}`;
+        reuseOrder = { ...p };
+        delete reuseOrder.is_fresh;
+        delete reuseOrder.payment_idempotency_key;
+      }
     }
 
-    // 2. Create the rail checkout + pending payment via the provider-agnostic layer.
-    const idempotencyKey = idempotency_key || `order-${order.id}`;
-    const result = await createCheckout(order, { rail, idempotencyKey });
+    if (reuseOrder) {
+      // Same order, same idempotency key: the rail returns the same checkout and the ledger row is upserted, not
+      // duplicated. No new-order notification or event: nothing new was ordered.
+      const result = await withSavepoint(() =>
+        createCheckout(reuseOrder, { rail, idempotencyKey: reuseKey }),
+      );
+      return Response.json(
+        {
+          order: reuseOrder,
+          payment: result.payment,
+          checkoutUrl: result.checkoutUrl,
+          deeplink: result.deeplink ?? null,
+          qrContent: result.qrContent ?? null,
+          reused: true,
+        },
+        { status: 200 },
+      );
+    }
+
+    // 1. Create the order as the paying owner (RLS WITH CHECK requires owner_user_id = me). The
+    //    amount is the SERVER value, never the client's.
+    //    Steps 1-2 share a savepoint: when the rail refuses (the provider has not connected it, MercadoPago is down...)
+    //    the order and its lines are rolled back with it. The route answers that failure with its own clean response,
+    //    which COMMITs the request transaction, so without the savepoint every failed attempt left a "pending" order in
+    //    the owner's and the shop's order lists.
+    const { order, result } = await withSavepoint(async () => {
+      const orderRows = await sql`
+        INSERT INTO orders
+          (owner_user_id, provider_id, kind, source_ref, amount_cents, currency, status)
+        VALUES (
+          ${userId}, ${provider_id}, ${kind}, ${source_ref ?? null},
+          ${amountToCharge}, ${currency ?? "ARS"}, 'pending'
+        )
+        RETURNING *
+      `;
+      const order = orderRows[0];
+
+      // 1b. Priced line items (product shop-catalog path only). unit_cents + product_id come from the
+      //     catalog (server-trusted); product_id ties each line to its catalog row for the stock hook.
+      for (const line of lines) {
+        await sql`
+          INSERT INTO order_items (order_id, name, quantity, unit_cents, product_id)
+          VALUES (${order.id}, ${line.name}, ${line.quantity}, ${line.unit_cents}, ${line.product_id})
+        `;
+      }
+
+      // 2. Create the rail checkout + pending payment via the provider-agnostic layer.
+      const idempotencyKey = idempotency_key || `order-${order.id}`;
+      const result = await createCheckout(order, { rail, idempotencyKey });
+      return { order, result };
+    });
 
     try { paymentAttempt.add(1, { rail }); } catch {}
 
@@ -407,7 +526,7 @@ async function POST(request) {
       );
     }
     if (error instanceof PaymentsNotConfiguredError || error.status === 503) {
-      return Response.json({ error: error.message }, { status: 503 });
+      return paymentsUnavailableResponse(request);
     }
     if (error.status === 400) {
       return Response.json({ error: error.message }, { status: 400 });

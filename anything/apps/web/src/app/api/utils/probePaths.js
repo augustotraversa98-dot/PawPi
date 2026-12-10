@@ -28,11 +28,20 @@ function decodeLoose(segment) {
   }
 }
 
+function isMalformedPagePath(path) {
+  return path.includes('\\') || path.startsWith('//');
+}
+
 // `pathname` is the URL path only (no query/hash), e.g. c.req.path.
 export function isProbePath(pathname) {
   if (typeof pathname !== 'string') return false;
   // Real API routes are never judged here (see header).
   if (pathname === '/api' || pathname.startsWith('/api/')) return false;
+
+  // A backslash anywhere (/\, /%5C, /a%5Cb) or a path that starts with "//": no page has either, and React Router's
+  // server render reads such a path as a URL with no host and throws "TypeError: Invalid URL" (an unhandled error in
+  // the logs for what is only a scanner). Checked on the decoded path too, so /%2F%2Fx and /%5C are caught.
+  if (isMalformedPagePath(pathname) || isMalformedPagePath(decodeLoose(pathname))) return true;
 
   // Lowercase + decode each segment so /%2Eenv, /.ENV and /DOCKERFILE can't slip past an exact-case match.
   const segments = pathname

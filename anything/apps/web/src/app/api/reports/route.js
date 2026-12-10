@@ -18,7 +18,8 @@ const TARGET_TYPES = new Set([
   "review", "pet_profile", "user_profile", "adoption_listing", "event", "social_walk",
   "lost_report", "provider_post", "provider_post_comment",
 ]);
-const REASONS = new Set(["spam", "harassment", "hate", "sexual", "violence", "other"]);
+// not_a_pet ("This isn't a pet", feed posts) needs migration 0185 applied: 3 different reporters auto-hide the post.
+const REASONS = new Set(["spam", "harassment", "hate", "sexual", "violence", "other", "not_a_pet"]);
 
 async function POST(request) {
   try {

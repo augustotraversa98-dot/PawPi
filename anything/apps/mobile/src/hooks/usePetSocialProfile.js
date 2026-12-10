@@ -60,12 +60,16 @@ export function useFollowList(petId, rel, viewerPetId) {
 // flip isFollowing and bump stats.followers on the ["petProfile", petId] cache
 // immediately, roll back on error, and invalidate on settle so the server count
 // wins. Pass the viewer's active pet as followerPetId.
+//
+// Private accounts (0192): on a private dog the viewer does not follow, POST sends a follow request instead (the server
+// answers { requested: true }), and DELETE withdraws it. Pass `requested` (the profile's followRequested) so a tap on
+// "Requested" cancels; the optimistic patch flips followRequested and leaves the hidden counts alone.
 export function useToggleFollow(petId) {
   const queryClient = useQueryClient();
 
   return useMutation({
-    mutationFn: async ({ isFollowing, viewerPetId }) => {
-      const method = isFollowing ? "DELETE" : "POST";
+    mutationFn: async ({ isFollowing, requested, viewerPetId }) => {
+      const method = isFollowing || requested ? "DELETE" : "POST";
       const response = await fetch(`/api/pets/${petId}/follow`, {
         method,
         headers: { "Content-Type": "application/json" },
@@ -78,7 +82,7 @@ export function useToggleFollow(petId) {
 
       return response.json();
     },
-    onMutate: async ({ isFollowing, viewerPetId }) => {
+    onMutate: async ({ isFollowing, requested, viewerPetId }) => {
       // (AUDIT A-31) Patch the exact viewer-scoped cache entry; invalidate on the
       // ["petProfile", petId] prefix so every viewer's entry re-syncs from server.
       const key = petProfileKey(petId, viewerPetId);
@@ -88,6 +92,8 @@ export function useToggleFollow(petId) {
 
       queryClient.setQueryData(key, (old) => {
         if (!old) return old;
+        // A private dog the viewer cannot see: only the request state changes.
+        if (old.privateLocked) return { ...old, followRequested: !requested };
         const delta = isFollowing ? -1 : 1;
         return {
           ...old,

@@ -31,6 +31,8 @@ jest.mock("@/components/TimeField", () => {
   const { Text } = require("react-native");
   return { __esModule: true, default: ({ value }) => <Text testID="time-field">{value}</Text> };
 });
+const mockContactVet = jest.fn();
+jest.mock("./useVetContact", () => ({ useVetContact: () => mockContactVet }));
 jest.mock("@/utils/dateUtils", () => ({ getLocalPostDateString: () => "2026-12-07" }));
 
 const PLAN = {
@@ -70,7 +72,8 @@ test("shows what the vet sent and accepts it when the phone can ring", async () 
   await waitFor(() => expect(mockGranted).toHaveBeenCalled());
   expect(s.getByText("Clínica Norte sent a treatment for Rex")).toBeTruthy();
   expect(s.getByText("Amoxicilina · 250 mg")).toBeTruthy();
-  expect(s.getByText("Sent by Dra. Vega")).toBeTruthy();
+  expect(s.getByText("Sent by Dra. Vega · Clínica Norte Ask a question")).toBeTruthy();
+  expect(s.getByText("From your vet")).toBeTruthy();
   await act(async () => fireEvent.press(s.getByTestId("care-plan-accept-5")));
   expect(mockRequest).not.toHaveBeenCalled();
   const [url, init] = global.fetch.mock.calls[0];
@@ -147,4 +150,80 @@ test("Spanish", async () => {
   expect(s.getByText("Clínica Norte te mandó un tratamiento para Rex")).toBeTruthy();
   expect(s.getByText("Aceptar")).toBeTruthy();
   expect(s.getByText("Cambiar horarios")).toBeTruthy();
+});
+
+test("tapping the vet offers to contact them about this treatment", async () => {
+  mockData = { available: true, plans: [{ ...PLAN, providerId: 3, providerSlug: "clinica-norte" }] };
+  const s = render(<CarePlansSection currentPetId={9} />);
+  await waitFor(() => expect(mockGranted).toHaveBeenCalled());
+  fireEvent.press(s.getByTestId("care-plan-vet-5"));
+  expect(mockContactVet).toHaveBeenCalledWith({
+    providerId: 3,
+    providerSlug: "clinica-norte",
+    providerName: "Clínica Norte",
+    medicine: "Amoxicilina",
+    petName: "Rex",
+  });
+});
+
+// 0188 — the vet changed a treatment: old against new, Accept change or Decline only (the owner never edits it).
+const CHANGED = {
+  ...PLAN,
+  status: "accepted",
+  routineId: 3,
+  pendingChange: {
+    id: 41,
+    status: "waiting",
+    changedByName: "Dra. Vega",
+    values: { dose: { old: "250 mg", new: "500 mg" }, duration_days: { old: 7, new: null } },
+  },
+};
+
+test("change rows read old against new in both languages", () => {
+  const { changeRows } = require("./CarePlansSection");
+  const values = { times: { old: ["08:00", "20:00"], new: ["08:00"] }, instructions: { old: null, new: "Con comida" } };
+  expect(changeRows(tFor("en"), values).map((r) => `${r.label}: ${r.from} → ${r.to}`)).toEqual([
+    "Times: 08:00 · 20:00 → 08:00",
+    "Instructions: (empty) → Con comida",
+  ]);
+  expect(changeRows(tFor("es"), { duration_days: { old: 7, new: 10 } }).map((r) => `${r.label}: ${r.from} → ${r.to}`)).toEqual([
+    "Durante cuánto tiempo: 7 días → 10 días",
+  ]);
+});
+
+test("a vet's change to an accepted treatment shows old and new; accepting it updates the reminders", async () => {
+  mockData = { available: true, plans: [CHANGED] };
+  const s = render(<CarePlansSection currentPetId={9} />);
+  expect(s.getByText("Change from your vet")).toBeTruthy();
+  expect(s.getByText("Clínica Norte changed Rex's treatment: Amoxicilina")).toBeTruthy();
+  expect(s.getByText("Before: 250 mg")).toBeTruthy();
+  expect(s.getByText("Now: 500 mg")).toBeTruthy();
+  expect(s.getByText("Now: No end date")).toBeTruthy();
+  // Only accept or decline: nothing to edit, no "Change times".
+  expect(s.queryByTestId("care-plan-change-5")).toBeNull();
+  await act(async () => fireEvent.press(s.getByTestId("care-plan-vetchange-accept-5")));
+  const [url, init] = global.fetch.mock.calls[0];
+  expect(url).toBe("/api/care-plans/5");
+  expect(JSON.parse(init.body)).toEqual({ action: "accept_change", changeId: 41 });
+  expect(mockLoadRoutines).toHaveBeenCalledWith(9, { silent: true });
+});
+
+test("declining a vet's change sends it and leaves the reminders alone", async () => {
+  mockData = { available: true, plans: [CHANGED] };
+  const s = render(<CarePlansSection currentPetId={9} />);
+  await act(async () => fireEvent.press(s.getByTestId("care-plan-vetchange-decline-5")));
+  expect(JSON.parse(global.fetch.mock.calls[0][1].body)).toEqual({ action: "decline_change", changeId: 41 });
+  expect(mockLoadRoutines).not.toHaveBeenCalled();
+  expect(mockInvalidate).toHaveBeenCalledWith({ queryKey: ["care-plans"] });
+});
+
+test("a change made before the owner answered shows on the waiting card", () => {
+  mockData = {
+    available: true,
+    plans: [{ ...PLAN, changes: [{ id: 2, status: "applied", values: { dose: { old: "100 mg", new: "250 mg" } } }] }],
+  };
+  const s = render(<CarePlansSection currentPetId={9} />);
+  expect(s.getByTestId("care-plan-applied-5")).toBeTruthy();
+  expect(s.getByText("Clínica Norte changed this treatment:")).toBeTruthy();
+  expect(s.getByText("Before: 100 mg")).toBeTruthy();
 });

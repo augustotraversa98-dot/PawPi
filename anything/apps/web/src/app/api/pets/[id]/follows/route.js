@@ -2,6 +2,7 @@ import { publicOwnerName } from "@/app/api/utils/ownerDisplay";
 import sql from "@/app/api/utils/sql";
 import { auth } from "@/auth";
 import { withRequestContext } from "@/app/api/utils/requestContext";
+import { petPrivacyFor } from "@/app/api/utils/petPrivacy";
 
 /**
  * GET /api/pets/[id]/follows?rel=followers|following&viewerPetId=NN
@@ -36,6 +37,13 @@ async function GET(request, { params }) {
         { error: "rel must be 'followers' or 'following'" },
         { status: 400 },
       );
+    }
+
+    // Private accounts (0192): a private owner's followers / following are only for those who may see the dog. The
+    // database hides the rows too; this answers honestly instead of with an empty list.
+    const privacy = await petPrivacyFor(petId);
+    if (!privacy.canView) {
+      return Response.json({ error: "This account is private", code: "private_account" }, { status: 403 });
     }
 
     const viewerRaw = searchParams.get("viewerPetId");

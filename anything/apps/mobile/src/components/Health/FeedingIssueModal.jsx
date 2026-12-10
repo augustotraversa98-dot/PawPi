@@ -14,17 +14,18 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { invalidateHealthGraph } from "@/hooks/useHealthReinforcement";
 import { formatLocalTime } from "@/utils/localeDateTime";
 import KeyboardSafeSheet from "@/components/KeyboardSafeSheet";
+import useSingleFlight from "@/hooks/useSingleFlight";
 
 const C = {
   cream: COLORS.cream,
-  card: "#FFFBF7",
+  card: COLORS.card,
   coral: COLORS.coral,
-  peach: "#FFE5D9",
+  peach: COLORS.peach,
   terracotta: COLORS.terracotta,
   warmBrown: COLORS.warmBrown,
-  mutedBrown: "#8B7355",
+  mutedBrown: COLORS.mutedBrown,
   sage: COLORS.sage,
-  sand: "#F5EDE4",
+  sand: COLORS.sand,
   honey: "#F4A460",
 };
 
@@ -107,8 +108,11 @@ export default function FeedingIssueModal({
     onClose();
   };
 
+  // One save at a time: `disabled={isPending}` lands a render after the first tap, so a quick double tap logged
+  // the meal twice. The mutation's own onError still shows the alert.
+  const singleFlight = useSingleFlight();
   const handleSave = () => {
-    logIssueMutation.mutate();
+    singleFlight(() => logIssueMutation.mutateAsync().catch(() => {}));
   };
 
   const mealName = reminder?.title || t("health.feeding.thisMeal");

@@ -614,10 +614,21 @@ describe("H. old builds (30-32): shapes unchanged", () => {
 
 // ═══════════════════════════════════════════════════════════════════════════════════════════════
 describe("I. migration 0142 not applied: friendly, never a 500", () => {
-  // 0142 rewrites the notification type list, so the later migration that widens it goes back on top.
+  // 0142 rewrites the notification type list, so the later migration that widens it goes back on top, and then the
+  // type list the cluster had before these cases (every later migration's types, e.g. 0177's care_plan_*): the whole
+  // run shares ONE cluster, so a narrower list would silently drop later files' notifications.
+  let notificationTypeCheck: string | null = null;
+  beforeAll(async () => {
+    const [row] = await raw`select pg_get_constraintdef(oid) as def from pg_constraint where conname = 'notifications_type_check'`;
+    notificationTypeCheck = row?.def ?? null;
+  });
   const restoreSchema = async () => {
     await raw.unsafe(MIG_0142());
     await raw.unsafe(readFileSync(join(MIGRATIONS_DIR, "0147_vet_sharing_sections.sql"), "utf8"));
+    if (notificationTypeCheck) {
+      await raw.unsafe(`alter table notifications drop constraint if exists notifications_type_check;
+        alter table notifications add constraint notifications_type_check ${notificationTypeCheck}`);
+    }
   };
 
   it("no leave function -> 503 sharing_lifecycle_unavailable (nothing changes); the member can still be revoked by the owner", async () => {

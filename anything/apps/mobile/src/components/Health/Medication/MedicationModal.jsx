@@ -52,19 +52,22 @@ import {
   useDeletePreventiveTreatment,
 } from "@/hooks/usePetPreventiveTreatments";
 import DateField from "@/components/DateField";
+import RoutineMedsSection from "./RoutineMedsSection";
+import { useRoutineMeds } from "@/hooks/useRoutineMeds";
 import { canonicalizeDateValue } from "@/utils/canonicalDateTime";
 import { friendlyErrorMessage } from "@/utils/appAlert";
+import useSingleFlight from "@/hooks/useSingleFlight";
 
 const C = {
   cream: COLORS.cream,
-  card: "#FFFBF7",
+  card: COLORS.card,
   coral: COLORS.coral,
-  peach: "#FFE5D9",
+  peach: COLORS.peach,
   terracotta: COLORS.terracotta,
   warmBrown: COLORS.warmBrown,
-  mutedBrown: "#8B7355",
+  mutedBrown: COLORS.mutedBrown,
   sage: COLORS.sage,
-  sand: "#F5EDE4",
+  sand: COLORS.sand,
 };
 
 const styles = {
@@ -224,6 +227,8 @@ export default function MedicationModal({
   const preventives = prevQuery.data || [];
   const currentMeds = medications.filter((m) => m.status !== "completed");
   const pastMeds = medications.filter((m) => m.status === "completed");
+  // Meds set up as routines (ibuprofen, flea & tick…) are listed too, each with its dose history.
+  const routineMedCount = (useRoutineMeds(petId).data || []).length;
 
   // Mutations
   const createMed = useCreateMedication(petId);
@@ -445,6 +450,9 @@ export default function MedicationModal({
     </TouchableOpacity>
   );
 
+  // One save at a time: `disabled={pending}` lands a render after the first tap, so a quick double tap on Save
+  // created the medication / vaccine / preventive twice (sweep 2026-12-10, dupes).
+  const singleFlight = useSingleFlight();
   const formActions = (onSave, pending) => (
     <View style={{ flexDirection: "row", gap: 10, marginTop: 16 }}>
       <TouchableOpacity
@@ -456,7 +464,7 @@ export default function MedicationModal({
       </TouchableOpacity>
       <TouchableOpacity
         accessibilityRole="button"
-        onPress={onSave}
+        onPress={() => singleFlight(onSave)}
         disabled={pending}
         style={{ flex: 1, backgroundColor: pending ? C.mutedBrown + "60" : C.coral, borderRadius: 12, padding: 14, alignItems: "center" }}
       >
@@ -666,6 +674,8 @@ export default function MedicationModal({
                 </View>
               )}
 
+              <RoutineMedsSection petId={petId} style={{ marginBottom: 20 }} />
+
               {pastMeds.length > 0 && (
                 <View>
                   <Text style={{ fontSize: 14, fontWeight: "700", color: C.warmBrown, marginBottom: 12 }}>
@@ -697,7 +707,7 @@ export default function MedicationModal({
                 </View>
               )}
 
-              {currentMeds.length === 0 && pastMeds.length === 0 && !showAddForm && (
+              {currentMeds.length === 0 && pastMeds.length === 0 && routineMedCount === 0 && !showAddForm && (
                 <Text style={styles.empty}>{tc("emptyMeds")}</Text>
               )}
             </>

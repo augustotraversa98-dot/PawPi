@@ -269,7 +269,7 @@ export const WALK_SCHEDULE = [
 ];
 
 export const PHOTO_CHECK_SCHEDULE = [
-  { bodyArea: "Paws", frequency: "daily", preferredTime: "10:00", preferredDay: null, reminderEnabled: true, timeSensitive: true, notes: "Quick paw check after the morning walk." },
+  { bodyArea: "paws", frequency: "daily", preferredTime: "10:00", preferredDay: null, reminderEnabled: true, timeSensitive: true, notes: "Quick paw check after the morning walk." },
 ];
 
 export const VET_APPOINTMENT = {

@@ -4,7 +4,7 @@ import { resolveUserId } from "@/app/api/utils/currentUser";
 import { withRequestContext, withSavepoint } from "@/app/api/utils/requestContext";
 import { isMissingSchema } from "@/app/api/utils/recordLink";
 import { isRecordId } from "@/app/api/utils/sharedWrites";
-import { PLAN_SELECT, TIME_RE, notifyPlanSent, presentPlan, timesEvery } from "@/app/api/utils/carePlans";
+import { PLAN_SELECT, TIME_RE, attachChanges, notifyPlanSent, presentPlan, timesEvery } from "@/app/api/utils/carePlans";
 
 // /api/providers/[id]/pets/[petId]/care-plans — a vet business sends a treatment reminder to the owner (0177,
 // docs/vet-care-plans.md), and lists the ones it sent for this pet.
@@ -31,7 +31,7 @@ async function GET(request, { params }) {
       const [{ can }] = await withSavepoint(
         () => sql`SELECT app_care_plan_can_send(${petId}::int, ${providerId}::int) AS can`,
       );
-      return Response.json({ available: true, canSend: can === true, plans: rows.map(presentPlan) });
+      return Response.json({ available: true, canSend: can === true, plans: await attachChanges(rows.map(presentPlan)) });
     } catch (error) {
       if (!isMissingSchema(error)) throw error;
       return Response.json({ available: false, canSend: false, plans: [] });

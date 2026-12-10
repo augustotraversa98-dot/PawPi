@@ -54,6 +54,8 @@ export default function BusinessMessages() {
         // own profile id so provider-chat right-aligns their replies. ownerUserId is the customer.
         meUserId: myProfileId != null ? String(myProfileId) : "",
         ownerUserId: thread.owner_user_id != null ? String(thread.owner_user_id) : "",
+        // Tapping the customer's name opens their pet's profile.
+        ownerPetId: thread.owner_pet_id != null ? String(thread.owner_pet_id) : "",
       },
     });
   };
@@ -70,7 +72,9 @@ export default function BusinessMessages() {
         <View style={{ flex: 1, justifyContent: "center", alignItems: "center" }}>
           <ActivityIndicator color={COLORS.coral} />
         </View>
-      ) : isError ? (
+      ) : isError && threads === undefined ? (
+        // Only when there is nothing to show. The inbox is polled (15 s): one failed poll on a flaky connection used to
+        // swap the conversations already on screen for this error. Cached rows stay; the next poll updates them.
         <View style={{ alignItems: "center", paddingVertical: SPACING.huge }}>
           <Text style={[TYPE.callout, { color: COLORS.mutedBrown, marginBottom: SPACING.md }]}>
             {t("business.messages.loadError")}

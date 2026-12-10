@@ -112,17 +112,50 @@ export const RATE_LIMITS = {
   // Invitations to a vet on PawPi (0154) notify a business team: created at this rate and at most 20 unanswered per
   // owner. Withdrawing one is never limited.
   share_offer_create: { limit: 20, windowSeconds: 3600 },
+  // Behaviour patterns (0194): the app reports which Quick add items were kept. A person saves far fewer batches than this;
+  // the limit only stops the anonymous counters from being pumped.
+  behaviour_report: { limit: 60, windowSeconds: 600 },
   // Smart Entry (flag SMART_ENTRY_ENABLED). Each parse is a paid model call: a person logging by sentence stays far below
   // these; the daily bucket caps the cost of one account.
   smart_entry_parse: { limit: 20, windowSeconds: 600 },
   smart_entry_parse_daily: { limit: 80, windowSeconds: 86400 },
-  // Voice transcription through ElevenLabs (dormant: also needs ELEVENLABS_API_KEY). Paid per minute of audio.
+  smart_entry_parse_monthly: { limit: 400, windowSeconds: 30 * 86400 },
+  smart_entry_parse_all_daily: { limit: 6000, windowSeconds: 86400 },
+  // Voice transcription through Deepgram or ElevenLabs (dormant: also needs a provider key). Paid per minute of audio.
   smart_entry_transcribe: { limit: 10, windowSeconds: 600 },
   smart_entry_transcribe_daily: { limit: 40, windowSeconds: 86400 },
+  // A month of takes per person (~5 a day), and ONE shared bucket for everyone (subject "smart-entry:all") so a launch day
+  // or an abuser cannot spend the provider credits: at 60 s a take, 3,000 takes is at most 50 hours of audio a day.
+  smart_entry_transcribe_monthly: { limit: 150, windowSeconds: 30 * 86400 },
+  smart_entry_transcribe_all_daily: { limit: 3000, windowSeconds: 86400 },
+  // Password reset (signed out, so per sender address). Requesting a link sends an email: 10/hour stops mail-bombing
+  // a list of addresses (each account is also capped in the database). Checking and submitting a link are guesses at a
+  // 256-bit token, so these only stop scripted floods; a person never comes close.
+  password_reset_request: { limit: 10, windowSeconds: 3600 },
+  password_reset_check: { limit: 30, windowSeconds: 600 },
+  password_reset_submit: { limit: 20, windowSeconds: 600 },
   // PawPi Sites AI editor: each request is a paid model call, per account. An owner editing their site by chat stays
   // far below these; the daily bucket caps the cost of one account.
   site_assistant: { limit: 20, windowSeconds: 600 },
   site_assistant_daily: { limit: 60, windowSeconds: 86400 },
+  // One shared daily bucket for the website AI editor (subject "site-assistant:all"): 500 edits a day on Claude Haiku 5.5
+  // (~3k tokens in, ~1k out ≈ $0.001 each) is at most about $0.50 a day, whatever happens.
+  site_assistant_all_daily: { limit: 500, windowSeconds: 86400 },
+  // Business onboarding (website or spoken description → a proposed profile). Each request is a paid model call (and, for
+  // a website, an outbound fetch), per account; one shared daily bucket (subject "business-import:all") caps total spend:
+  // 500 reads a day at about $0.003 each (Claude Haiku) is at most about $1.50 a day, whatever happens.
+  business_import: { limit: 10, windowSeconds: 600 },
+  business_import_daily: { limit: 30, windowSeconds: 86400 },
+  business_import_all_daily: { limit: 500, windowSeconds: 86400 },
+  // Business onboarding voice takes (paid per minute of audio), same shape as Quick add's.
+  business_transcribe: { limit: 15, windowSeconds: 600 },
+  business_transcribe_daily: { limit: 60, windowSeconds: 86400 },
+  business_transcribe_all_daily: { limit: 1000, windowSeconds: 86400 },
+  // Panel voice actions ("Do it by voice"): one cheap Haiku call each (< $0.001), so the shared bucket caps the whole
+  // feature at about $1.50 a day even if every business used it all day.
+  panel_voice: { limit: 20, windowSeconds: 600 },
+  panel_voice_daily: { limit: 80, windowSeconds: 86400 },
+  panel_voice_all_daily: { limit: 1500, windowSeconds: 86400 },
 };
 
 const RATE_LIMITED_CODE = 'rate_limited';

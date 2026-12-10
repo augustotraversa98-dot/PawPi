@@ -7,6 +7,7 @@ import { Alert, Linking } from "react-native";
 
 let mockProviders;
 let mockTrips;
+let mockTripsQuery;
 const mockDiscover = jest.fn(() => ({ data: mockProviders, isLoading: false, isError: false, refetch: jest.fn() }));
 const mockBook = jest.fn(() => Promise.resolve({ trip: { id: 1 } }));
 const mockCheckout = jest.fn(() => Promise.resolve({ checkoutUrl: "https://mp/checkout/xyz" }));
@@ -15,6 +16,7 @@ const mockStartThread = jest.fn();
 const mockSetTripCal = jest.fn();
 const mockAddTransportToCalendar = jest.fn();
 const mockRemoveSurfaceEvent = jest.fn();
+const mockRefetchTrips = jest.fn();
 
 jest.mock("expo-router", () => ({ useRouter: () => ({ back: jest.fn(), push: jest.fn() }) }));
 jest.mock("lucide-react-native", () => new Proxy({}, { get: () => () => null }));
@@ -28,9 +30,15 @@ const mockAlertCalendarNeeded = jest.fn();
 jest.mock("react-native-safe-area-context", () => ({
   useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }),
 }));
+let mockScrollRefetch;
 jest.mock("@/components/RefreshableScrollView", () => {
   const { View } = require("react-native");
-  return { RefreshableScrollView: ({ children }) => <View>{children}</View> };
+  return {
+    RefreshableScrollView: ({ children, refetch }) => {
+      mockScrollRefetch = refetch;
+      return <View>{children}</View>;
+    },
+  };
 });
 jest.mock("@/components/Map/MapLocationPicker", () => () => null);
 jest.mock("@/components/DateField", () => {
@@ -62,7 +70,7 @@ jest.mock("@/hooks/useProviders", () => ({
   useBookingCheckout: () => ({ mutateAsync: mockCheckout, isPending: false }),
 }));
 jest.mock("@/hooks/useTransport", () => ({
-  useTransportTrips: () => ({ data: mockTrips }),
+  useTransportTrips: () => mockTripsQuery ?? { data: mockTrips, refetch: mockRefetchTrips },
   useBookTransport: () => ({ mutateAsync: mockBook, isPending: false }),
   useCancelTransport: () => ({ mutateAsync: mockCancel, isPending: false }),
   useSetTripCalendarEvent: () => ({ mutate: mockSetTripCal }),
@@ -74,6 +82,7 @@ beforeEach(() => {
   jest.clearAllMocks();
   mockProviders = [{ id: 100, name: "Pet Taxi Co" }];
   mockTrips = [];
+  mockTripsQuery = undefined;
   mockAddTransportToCalendar.mockResolvedValue({ success: true, eventId: "evt-1" });
   mockRemoveSurfaceEvent.mockResolvedValue({ success: true });
   mockCheckout.mockResolvedValue({ checkoutUrl: "https://mp/checkout/xyz" });
@@ -301,4 +310,68 @@ test("add-to-calendar with calendar access blocked offers the phone's settings",
   await waitFor(() => expect(mockAlertCalendarNeeded).toHaveBeenCalledWith("blocked"));
   expect(alertSpy).not.toHaveBeenCalled();
   expect(mockSetTripCal).not.toHaveBeenCalled();
+});
+
+// Round 2 (payments): a stale "Pay" (the list had not refreshed after paying, or another phone paid) is refused by the
+// server with 409 already_paid. The owner is told plainly it is already paid (not "couldn't start payment"), nothing
+// opens, and the trips refresh so the row turns into "Paid".
+test("paying a trip that was already paid says so, opens nothing and refreshes the trips", async () => {
+  const err = Object.assign(new Error("Esto ya está pagado. No se cobró nada de nuevo."), { code: "already_paid", status: 409 });
+  mockCheckout.mockRejectedValueOnce(err);
+  mockTrips = [
+    { id: 7, provider_id: 100, provider_name: "X", pickup_address: "A", dropoff_address: "B", status: "confirmed", fare_amount: 15, paid: false },
+  ];
+  const alert = jest.spyOn(Alert, "alert").mockImplementation(() => {});
+  const { getByTestId } = render(<TransportScreen />);
+  fireEvent.press(getByTestId("pay-7"));
+  await waitFor(() => expect(alert).toHaveBeenCalledTimes(1));
+  const [title, body] = alert.mock.calls[0];
+  expect(title).toMatch(/already paid/i);
+  expect(body).toMatch(/nothing was charged again/i);
+  expect(mockRefetchTrips).toHaveBeenCalledTimes(1);
+  expect(Linking.openURL).not.toHaveBeenCalled();
+  alert.mockRestore();
+});
+
+test("any other checkout failure keeps the couldn't-start-payment alert and does not refresh", async () => {
+  mockCheckout.mockRejectedValueOnce(new Error("Online payments aren't available yet. Nothing was charged."));
+  mockTrips = [
+    { id: 7, provider_id: 100, provider_name: "X", pickup_address: "A", dropoff_address: "B", status: "confirmed", fare_amount: 15, paid: false },
+  ];
+  const alert = jest.spyOn(Alert, "alert").mockImplementation(() => {});
+  const { getByTestId } = render(<TransportScreen />);
+  fireEvent.press(getByTestId("pay-7"));
+  await waitFor(() => expect(alert).toHaveBeenCalledTimes(1));
+  expect(alert.mock.calls[0][0]).not.toMatch(/already paid/i);
+  expect(mockRefetchTrips).not.toHaveBeenCalled();
+  alert.mockRestore();
+});
+
+// A trip that is loading or failed to load is not "No trips yet" (the owner would book the same trip again), and
+// pull-to-refresh reloads the trips too (it only reloaded the providers: a just-paid trip kept its "Pay" button).
+describe("my trips while loading / after a failed read", () => {
+  test("loading shows Loading, not 'No trips yet'", () => {
+    mockTripsQuery = { data: undefined, isLoading: true, isError: false, refetch: jest.fn() };
+    const { getByTestId, queryByTestId } = render(<TransportScreen />);
+    expect(getByTestId("trips-loading")).toBeTruthy();
+    expect(queryByTestId("trips-empty")).toBeNull();
+  });
+
+  test("a failed read says so, not 'No trips yet'", () => {
+    mockTripsQuery = { data: undefined, isLoading: false, isError: true, refetch: jest.fn() };
+    const { getByTestId, queryByTestId } = render(<TransportScreen />);
+    expect(getByTestId("trips-error")).toHaveTextContent("Couldn't load your trips. Pull down to try again.");
+    expect(queryByTestId("trips-empty")).toBeNull();
+  });
+
+  test("pull-to-refresh reloads the trips as well as the providers", async () => {
+    const refetchTrips = jest.fn(() => Promise.resolve());
+    const refetchProviders = jest.fn(() => Promise.resolve());
+    mockDiscover.mockImplementation(() => ({ data: mockProviders, isLoading: false, isError: false, refetch: refetchProviders }));
+    mockTripsQuery = { data: [], isLoading: false, isError: false, refetch: refetchTrips };
+    render(<TransportScreen />);
+    await mockScrollRefetch();
+    expect(refetchProviders).toHaveBeenCalled();
+    expect(refetchTrips).toHaveBeenCalled();
+  });
 });

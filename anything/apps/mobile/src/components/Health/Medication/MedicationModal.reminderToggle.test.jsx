@@ -62,6 +62,13 @@ jest.mock("react-i18next", () => {
   };
 });
 
+// Routine meds (RoutineMedsSection) are covered by RoutineMedsSection.test.jsx; none here.
+jest.mock("@/hooks/useRoutineMeds", () => ({
+  useRoutineMeds: () => ({ data: [], isLoading: false }),
+  useRoutineMedLogs: () => ({ data: [], isLoading: false }),
+  usePetDismissals: () => ({ data: [], isLoading: false }),
+}));
+
 import MedicationModal, { SHOW_UNWIRED_CARE_REMINDERS } from "./MedicationModal";
 
 const en = require("@/i18n/locales/en.json").health.medications;

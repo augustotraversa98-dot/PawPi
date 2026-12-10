@@ -4,7 +4,11 @@
 // stay in lockstep across platforms and are asserted once in _layout.test.jsx.
 //
 // Route `name` values are load-bearing: deep links and tests depend on them —
-// never rename them here (index / health / training / services / more).
+// never rename them here (index / health / voice / services / more).
+//
+// The centre tab is VOICE (2026-12-10): talk to log, remind and keep appointments. It replaced the
+// "Care" tab (route `training`), which moved to the Profile menu as the root-level /training screen —
+// the same URL, so an old pawpi://training link still opens it.
 //
 //   titleKey  — i18n key for the tab label (t(titleKey))
 //   a11yTitleKey — optional i18n key for the full accessible name when the label is shortened
@@ -13,7 +17,7 @@
 //               applies to it); falls back to `sf` when there's no filled variant
 //   lucide    — the lucide-react-native glyph used by the Android JS bar
 
-import { Home, HeartPulse, PawPrint, Stethoscope, User } from "lucide-react-native";
+import { Home, HeartPulse, Mic, Stethoscope, User } from "lucide-react-native";
 
 export const TABS = [
   {
@@ -31,11 +35,11 @@ export const TABS = [
     lucide: HeartPulse,
   },
   {
-    name: "training",
-    titleKey: "tabs.care",
-    sf: "pawprint",
-    sfActive: "pawprint.fill",
-    lucide: PawPrint,
+    name: "voice",
+    titleKey: "tabs.voice",
+    sf: "mic",
+    sfActive: "mic.fill",
+    lucide: Mic,
   },
   {
     name: "services",

@@ -723,7 +723,7 @@ export function StepHealth({ dogName, pet, run, onDone }) {
 // Part 4 — Recap
 // ---------------------------------------------------------------------------------------------------------------
 
-export function StepRecap({ dogName, created, petId, welcome, onSeeReminders, onGoToApp, fetchImpl }) {
+export function StepRecap({ dogName, created, petId, welcome, onSeeReminders, onGoToApp, onTalkToLog, fetchImpl }) {
   const { t } = useTranslation();
   const insets = useSafeAreaInsets();
   const hasCreated = createdAnything(created);
@@ -762,6 +762,18 @@ export function StepRecap({ dogName, created, petId, welcome, onSeeReminders, on
             <Text style={[TYPE.headline, { fontWeight: "800", color: COLORS.terracotta }]}>{t("onboarding.streakStarted", { name: dogName })}</Text>
             <Text style={[TYPE.footnote, { color: COLORS.mutedBrown, textAlign: "center", marginTop: 4 }]}>{t("onboarding.welcomePaw", { name: dogName })}</Text>
           </View>
+        ) : null}
+
+        {onTalkToLog ? (
+          <CardBox>
+            <View testID="recap-talk-to-log">
+              <Text style={[TYPE.headline, { fontWeight: "800", color: COLORS.warmBrown }]}>
+                {t("smartEntry.guided.offerTitle", { name: dogName })}
+              </Text>
+              <Text style={[TYPE.callout, { color: COLORS.mutedBrown, marginTop: 4, lineHeight: 21 }]}>{t("smartEntry.guided.offerBody")}</Text>
+              <PrimaryButton testID="recap-talk-to-log-start" label={t("smartEntry.guided.offerStart")} onPress={onTalkToLog} />
+            </View>
+          </CardBox>
         ) : null}
 
         {!hasCreated ? (
@@ -844,7 +856,7 @@ export function StepRecap({ dogName, created, petId, welcome, onSeeReminders, on
  * pet: the dog just created ({ id, name, birthday, age_years, age_months, … }).
  * addRoutine: routinesStore.addRoutine. onSeeReminders / onGoToApp: navigation after the recap.
  */
-export default function QuickSetupFlow({ pet, dogName, welcome, addRoutine, fetchImpl = fetch, onSeeReminders, onGoToApp }) {
+export default function QuickSetupFlow({ pet, dogName, welcome, addRoutine, fetchImpl = fetch, onSeeReminders, onGoToApp, onTalkToLog }) {
   const { t } = useTranslation();
   const [phase, setPhase] = useState("focus");
   const [steps, setSteps] = useState([]);
@@ -916,6 +928,7 @@ export default function QuickSetupFlow({ pet, dogName, welcome, addRoutine, fetc
       fetchImpl={fetchImpl}
       onSeeReminders={onSeeReminders}
       onGoToApp={onGoToApp}
+      onTalkToLog={onTalkToLog}
     />
   );
 }

@@ -1,6 +1,7 @@
 import sql from "@/app/api/utils/sql";
 import { auth } from "@/auth";
 import { withRequestContext } from "@/app/api/utils/requestContext";
+import { privacySchemaReady } from "@/app/api/utils/petPrivacy";
 import {
   getViewerDailyStatus,
   applyDailyMomentsLock,
@@ -42,30 +43,60 @@ async function GET(request) {
     // shape and ordering are unchanged.
     //
     // Popular profiles — ranked by followers, then paws received, then recency.
-    const profilesQuery = sql`
-      SELECT
-        p.id,
-        p.name,
-        p.handle,
-        p.avatar_url,
-        p.species,
-        p.breed,
-        NULLIF(BTRIM(ow.full_name), '') AS owner_name,
-        (SELECT COUNT(*)::int FROM pet_follows f WHERE f.followed_pet_id = p.id) AS followers,
-        (SELECT COUNT(*)::int FROM post_paws pp
-           JOIN posts po ON po.id = pp.post_id
-          WHERE po.pet_id = p.id) AS paws,
-        (SELECT COUNT(*)::int FROM post_barks pb
-           JOIN posts po ON po.id = pb.post_id
-          WHERE po.pet_id = p.id) AS barks,
-        (SELECT COUNT(*)::int FROM posts po WHERE po.pet_id = p.id) AS daily_posts
-      FROM pets p
-      LEFT JOIN user_profiles ow ON ow.id = p.owner_user_id
-      -- Exclude demo/seed content (0111) so App-Review seed pets never rank in real Discover.
-      WHERE ow.is_demo IS NOT TRUE
-      ORDER BY followers DESC, paws DESC, p.created_at DESC, p.id DESC
-      LIMIT ${limit} OFFSET ${offset}
-    `;
+    // Private accounts (0192): a private owner's dog is not promoted to people who may not see it (its moments are
+    // already withheld by the database).
+    const privacyReady = await privacySchemaReady();
+    // Two spellings: before 0192 the function does not exist, and naming it would fail the whole query.
+    const profilesQuery = privacyReady
+      ? sql`
+        SELECT
+          p.id,
+          p.name,
+          p.handle,
+          p.avatar_url,
+          p.species,
+          p.breed,
+          NULLIF(BTRIM(ow.full_name), '') AS owner_name,
+          (SELECT COUNT(*)::int FROM pet_follows f WHERE f.followed_pet_id = p.id) AS followers,
+          (SELECT COUNT(*)::int FROM post_paws pp
+             JOIN posts po ON po.id = pp.post_id
+            WHERE po.pet_id = p.id) AS paws,
+          (SELECT COUNT(*)::int FROM post_barks pb
+             JOIN posts po ON po.id = pb.post_id
+            WHERE po.pet_id = p.id) AS barks,
+          (SELECT COUNT(*)::int FROM posts po WHERE po.pet_id = p.id) AS daily_posts
+        FROM pets p
+        LEFT JOIN user_profiles ow ON ow.id = p.owner_user_id
+        -- Exclude demo/seed content (0111) so App-Review seed pets never rank in real Discover.
+        WHERE ow.is_demo IS NOT TRUE
+          AND app_can_view_pet(p.id)
+        ORDER BY followers DESC, paws DESC, p.created_at DESC, p.id DESC
+        LIMIT ${limit} OFFSET ${offset}
+      `
+      : sql`
+        SELECT
+          p.id,
+          p.name,
+          p.handle,
+          p.avatar_url,
+          p.species,
+          p.breed,
+          NULLIF(BTRIM(ow.full_name), '') AS owner_name,
+          (SELECT COUNT(*)::int FROM pet_follows f WHERE f.followed_pet_id = p.id) AS followers,
+          (SELECT COUNT(*)::int FROM post_paws pp
+             JOIN posts po ON po.id = pp.post_id
+            WHERE po.pet_id = p.id) AS paws,
+          (SELECT COUNT(*)::int FROM post_barks pb
+             JOIN posts po ON po.id = pb.post_id
+            WHERE po.pet_id = p.id) AS barks,
+          (SELECT COUNT(*)::int FROM posts po WHERE po.pet_id = p.id) AS daily_posts
+        FROM pets p
+        LEFT JOIN user_profiles ow ON ow.id = p.owner_user_id
+        -- Exclude demo/seed content (0111) so App-Review seed pets never rank in real Discover.
+        WHERE ow.is_demo IS NOT TRUE
+        ORDER BY followers DESC, paws DESC, p.created_at DESC, p.id DESC
+        LIMIT ${limit} OFFSET ${offset}
+      `;
 
     // Popular pet moments — recent posts with their pet + engagement context.
     const momentsQuery = sql`

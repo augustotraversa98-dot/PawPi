@@ -5,6 +5,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { POST } from "./route";
 import { auth } from "@/auth";
+import sql from "@/app/api/utils/sql";
 import { resolveUserId } from "@/app/api/utils/currentUser";
 import { enforceRateLimit } from "@/app/api/utils/rateLimit";
 import { inspectAudio, MAX_AUDIO_BYTES } from "@/app/api/utils/smartEntry/audio";
@@ -38,10 +39,11 @@ function m4a(seconds, version = 0) {
 }
 
 // The multipart body is serialised first, so the request carries plain bytes like one that arrives from the network.
-async function post(audio, { language, field = "audio", headers = {} } = {}) {
+async function post(audio, { language, keyterms, field = "audio", headers = {} } = {}) {
   const form = new FormData();
   if (audio) form.append(field, new Blob([audio]), "secret-name.m4a");
   if (language !== undefined) form.append("language", language);
+  if (keyterms !== undefined) form.append("keyterms", keyterms);
   const encoded = new Response(form);
   const type = encoded.headers.get("content-type");
   return new Request("http://localhost/api/smart-entry/transcribe", {
@@ -62,6 +64,10 @@ beforeEach(() => {
   vi.stubEnv("SMART_ENTRY_ALLOWED_USERS", "7"); // the caller below (user_profiles.id 7)
   vi.stubEnv("ELEVENLABS_API_KEY", "test-key");
   vi.stubEnv("ELEVENLABS_STT_MODEL", "");
+  vi.stubEnv("DEEPGRAM_API_KEY", "");
+  vi.stubEnv("ASSEMBLYAI_API_KEY", "");
+  vi.stubEnv("SMART_ENTRY_STT_PROVIDER", "");
+  vi.stubEnv("SMART_ENTRY_MAX_AUDIO_SECONDS", "");
   provider = vi.fn(async () => reply({ text: " le puse la zebra ", audio_duration_secs: 3 }));
   vi.stubGlobal("fetch", provider);
   logs = ["log", "info", "warn", "error", "debug"].map((l) => vi.spyOn(console, l).mockImplementation(() => {}));
@@ -116,7 +122,12 @@ describe("dormant", () => {
     expect((await POST(await post(wav(1)))).status).toBe(429);
     expect(provider).not.toHaveBeenCalled();
     await POST(await post(wav(1)));
-    expect(enforceRateLimit.mock.calls.slice(-2).map((c) => c[0])).toEqual(["smart_entry_transcribe", "smart_entry_transcribe_daily"]);
+    expect(enforceRateLimit.mock.calls.slice(-4).map((c) => [c[0], c[2]])).toEqual([
+      ["smart_entry_transcribe", { userId: 7 }],
+      ["smart_entry_transcribe_daily", { userId: 7 }],
+      ["smart_entry_transcribe_monthly", { userId: 7 }],
+      ["smart_entry_transcribe_all_daily", { subject: "smart-entry:all" }],
+    ]);
   });
 });
 
@@ -173,6 +184,28 @@ describe("the proxy", () => {
     expect(file.type).toBe("audio/mp4");
   });
 
+  it("with Deepgram chosen: the raw audio goes to Deepgram with the pets' names as keyterms", async () => {
+    vi.stubEnv("DEEPGRAM_API_KEY", "dg-key");
+    provider.mockImplementation(async () =>
+      reply({ metadata: { duration: 3 }, results: { channels: [{ alternatives: [{ transcript: "Mango comió" }] }] } }),
+    );
+    const res = await POST(await post(m4a(5), { language: "es", keyterms: "Mango, Luna" }));
+    expect(await res.json()).toEqual({ text: "Mango comió" });
+    const [url, init] = provider.mock.calls[0];
+    expect(new URL(url).searchParams.getAll("keyterm")).toEqual(["Mango", "Luna"]);
+    expect(init.headers).toEqual({ Authorization: "Token dg-key", "Content-Type": "audio/mp4" });
+    expect(logged()).toContain('"provider":"deepgram"');
+    expect(logged()).not.toContain("Mango");
+  });
+
+  it("SMART_ENTRY_MAX_AUDIO_SECONDS lowers the cap on one take", async () => {
+    vi.stubEnv("SMART_ENTRY_MAX_AUDIO_SECONDS", "20");
+    const res = await POST(await post(wav(30)));
+    expect(res.status).toBe(413);
+    expect(await res.json()).toMatchObject({ code: "too_long", error: "Recordings can be up to 20 seconds" });
+    expect(provider).not.toHaveBeenCalled();
+  });
+
   it("lets the provider detect the language when none is given", async () => {
     await POST(await post(wav(2)));
     expect(provider.mock.calls[0][1].body.has("language_code")).toBe(false);
@@ -198,5 +231,40 @@ describe("the proxy", () => {
     expect(logged()).not.toMatch(/zebra|secret-name|puse|test-key/);
     expect(logged()).toContain('"outcome":"ok"');
     expect(logged()).toContain('"seconds":2');
+  });
+});
+
+describe("voice for everyone (owner decision 2026-12-10)", () => {
+  it("never reads the insights choice: an owner who opted out still gets the text", async () => {
+    sql.mockResolvedValue([{ opted_in: false }]);
+    const res = await POST(await post(wav(3)));
+    expect(res.status).toBe(200);
+    expect((await res.json()).text).toBe("le puse la zebra");
+    const queries = sql.mock.calls.map((c) => (Array.isArray(c[0]) ? c[0].join("?") : String(c[0]))).join("\n");
+    expect(queries).not.toMatch(/insights_consents/);
+  });
+});
+
+describe("anonymous usage meter", () => {
+  const meterCalls = () => sql.mock.calls.filter((c) => Array.isArray(c[0]) && c[0].join("?").includes("app_record_voice_usage"));
+
+  it("counts a take with provider, success and seconds, and nothing about the person", async () => {
+    sql.mockResolvedValue([{ ok: true }]);
+    await POST(await post(wav(3)));
+    const [call] = meterCalls();
+    expect(call.slice(1)).toEqual(["elevenlabs", true, 3]);
+    expect(call.slice(1)).not.toContain(7);
+  });
+
+  it("counts a provider failure; a meter error never reaches the person", async () => {
+    provider.mockImplementation(async () => reply({}, 500));
+    sql.mockRejectedValue(Object.assign(new Error("down"), { code: "08006" }));
+    const res = await POST(await post(wav(2)));
+    expect(await res.json()).toEqual({ text: "", degraded: true });
+  });
+
+  it("no provider call (refused before) → nothing counted", async () => {
+    await POST(await post(null));
+    expect(meterCalls()).toHaveLength(0);
   });
 });

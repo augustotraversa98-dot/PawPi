@@ -321,6 +321,58 @@ test("Accepting-walks-now switch shows for a walker provider and toggling on sen
   });
 });
 
+// Location refused: the switch still saves (direct requests still reach the walker), but the "walk now" broadcast only
+// reaches walkers with a location, so the walker is told, with a way to the phone's settings — not left invisible.
+test("Accepting-walks-now with location refused saves, then explains and offers Settings", async () => {
+  const Location = require("expo-location");
+  const { Alert, Linking } = require("react-native");
+  const alertSpy = jest.spyOn(Alert, "alert").mockImplementation(() => {});
+  const openSettings = jest.spyOn(Linking, "openSettings").mockResolvedValue(undefined);
+  Location.requestForegroundPermissionsAsync.mockResolvedValueOnce({ status: "denied", canAskAgain: false });
+  Location.getCurrentPositionAsync.mockClear();
+  mockProvidersState.data = [{ id: 5, name: "Paw Walks", slug: "paw", capabilities: ["walker"] }];
+  mockLiveState.data = { accepting: false, expires_at: null };
+  mockSetLiveMutation.mutateAsync.mockClear();
+  try {
+    const { getByTestId } = render(<BusinessHome />);
+    await act(async () => {
+      fireEvent(getByTestId("business-accepting-walks-switch"), "valueChange", true);
+    });
+    expect(mockSetLiveMutation.mutateAsync).toHaveBeenCalledWith({ accepting: true, lat: null, lng: null });
+    expect(Location.getCurrentPositionAsync).not.toHaveBeenCalled();
+    expect(alertSpy).toHaveBeenCalledTimes(1);
+    const [title, body, buttons] = alertSpy.mock.calls[0];
+    expect(title).toBe("You're available, but nearby owners can't find you");
+    expect(body).toMatch(/walk now/);
+    const settings = buttons.find((b) => b.text === "Open settings");
+    expect(settings).toBeTruthy();
+    settings.onPress();
+    expect(openSettings).toHaveBeenCalled();
+  } finally {
+    alertSpy.mockRestore();
+    openSettings.mockRestore();
+  }
+});
+
+test("Accepting-walks-now with location granted shows no location note; turning it off shows none either", async () => {
+  const { Alert } = require("react-native");
+  const alertSpy = jest.spyOn(Alert, "alert").mockImplementation(() => {});
+  mockProvidersState.data = [{ id: 5, name: "Paw Walks", slug: "paw", capabilities: ["walker"] }];
+  mockLiveState.data = { accepting: false, expires_at: null };
+  try {
+    const { getByTestId } = render(<BusinessHome />);
+    await act(async () => {
+      fireEvent(getByTestId("business-accepting-walks-switch"), "valueChange", true);
+    });
+    await act(async () => {
+      fireEvent(getByTestId("business-accepting-walks-switch"), "valueChange", false);
+    });
+    expect(alertSpy).not.toHaveBeenCalled();
+  } finally {
+    alertSpy.mockRestore();
+  }
+});
+
 test("Accepting-walks-now switch is hidden for a non-walker provider", () => {
   mockProvidersState.data = [{ id: 5, name: "City Vets", capabilities: ["vet"] }];
   const { queryByTestId } = render(<BusinessHome />);

@@ -149,9 +149,18 @@ test("shows the empty state when there are no applications", () => {
 
 test("shows the error state (no crash) with a retry", () => {
   mockAppsState.isError = true;
+  mockAppsState.data = undefined; // the first read failed: nothing to show
   const { getByTestId } = render(<BusinessAdoptionScreen />);
   fireEvent.press(getByTestId("adoption-retry"));
   expect(mockAppsState.refetch).toHaveBeenCalled();
+});
+
+test("a failed background poll keeps the applications already on screen (no error swap)", () => {
+  mockAppsState.data = [{ ...APP_OPEN, id: 1, listing_id: 100, listing_name: "Rex" }];
+  mockAppsState.isError = true; // React Query keeps `data` and flips isError when a refetch fails
+  const { queryByTestId, getByText } = render(<BusinessAdoptionScreen />);
+  expect(queryByTestId("adoption-retry")).toBeNull();
+  expect(getByText(/Rex/)).toBeTruthy();
 });
 
 test("groups applications by dog (a section per listing with its count)", () => {

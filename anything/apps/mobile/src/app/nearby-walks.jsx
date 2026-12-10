@@ -28,6 +28,7 @@ import {
   Lock,
 } from "lucide-react-native";
 import { useTranslation } from "react-i18next";
+import useSingleFlight from "@/hooks/useSingleFlight";
 import { useSocialWalks, useJoinSocialWalk } from "@/hooks/useSocialWalks";
 import { useCurrentPet } from "@/hooks/usePetProfile";
 import { ModerationMenu } from "@/components/moderation/ModerationMenu";
@@ -37,14 +38,14 @@ import { formatLocalDate, formatLocalTime } from "@/utils/localeDateTime";
 
 const C = {
   cream: COLORS.cream,
-  card: "#FFFBF7",
+  card: COLORS.card,
   coral: COLORS.coral,
-  peach: "#FFE5D9",
+  peach: COLORS.peach,
   terracotta: COLORS.terracotta,
   warmBrown: COLORS.warmBrown,
-  mutedBrown: "#8B7355",
+  mutedBrown: COLORS.mutedBrown,
   sage: COLORS.sage,
-  sand: "#F5EDE4",
+  sand: COLORS.sand,
 };
 
 export default function NearbyWalksPage() {
@@ -101,10 +102,13 @@ export default function NearbyWalksPage() {
   const [joinMessage, setJoinMessage] = useState("");
   const joinMutation = useJoinSocialWalk();
 
+  // One request at a time: `disabled={isPending}` lands a render after the first tap, so a quick double tap sent the join request twice.
+  // The hook's own onError still shows the alert.
+  const singleFlight = useSingleFlight();
   const handleJoinRequest = () => {
     if (!currentPet?.id || !selectedWalk) return;
 
-    joinMutation.mutate(
+    singleFlight(() => joinMutation.mutateAsync(
       {
         socialWalkId: selectedWalk.id,
         petId: currentPet.id,
@@ -116,7 +120,7 @@ export default function NearbyWalksPage() {
           setJoinMessage("");
         },
       },
-    );
+    ).catch(() => {}));
   };
 
   // The message typed for one walk must not ride along with the next walk's request.

@@ -374,7 +374,7 @@ describe('apply-grafana: helpers (named exports, for Step D)', () => {
 
   it('loadDashboards reads the real repo dashboards', () => {
     const list = loadDashboards(DASH_DIR);
-    expect(list).toHaveLength(11);
+    expect(list).toHaveLength(12);
     expect(list.every((d) => d.uid === `pawpi-${d.file.replace('.json', '')}`)).toBe(true);
   });
 });

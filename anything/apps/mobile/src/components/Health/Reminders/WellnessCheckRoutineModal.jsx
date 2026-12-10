@@ -1,7 +1,7 @@
 import { MATERIALS } from "@/constants/theme";
 import { COLORS } from "@/constants/theme";
 import { normalizeWeightUnit } from "@/utils/weightUnitAlias";
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import {
   View,
   Text,
@@ -30,14 +30,14 @@ import { defaultWeightUnit } from "@/utils/weightUnit";
 
 const C = {
   cream: COLORS.cream,
-  card: "#FFFBF7",
+  card: COLORS.card,
   coral: COLORS.coral,
-  peach: "#FFE5D9",
+  peach: COLORS.peach,
   terracotta: COLORS.terracotta,
   warmBrown: COLORS.warmBrown,
-  mutedBrown: "#8B7355",
+  mutedBrown: COLORS.mutedBrown,
   sage: COLORS.sage,
-  sand: "#F5EDE4",
+  sand: COLORS.sand,
 };
 
 const WELLNESS_OPTIONS = [
@@ -96,8 +96,20 @@ function toWellnessScheduleEntry(item, idx) {
     reminderEnabled: item.reminderEnabled,
     timeSensitive: item.timeSensitive,
     notes: item.notes,
+    scheduleSavedAt: item.scheduleSavedAt || null,
     active: true,
   };
+}
+
+// The fields that decide WHEN a check is due. Missed checks are listed only from the day these were last saved
+// (reminderGenerator's overdue clamp): past checks are re-derived from the CURRENT schedule, so switching a weekly
+// check to daily listed a missed check on every day of the last month.
+const sameDays = (a, b) => JSON.stringify(Array.isArray(a) ? a : []) === JSON.stringify(Array.isArray(b) ? b : []);
+export function stampWellnessSchedule(item, loaded, now = new Date()) {
+  const fields = ["checkType", "frequency", "preferredDay", "preferredTime", "startDate", "intervalHours", "reminderEnabled"];
+  const unchanged =
+    !!loaded && fields.every((f) => (item[f] ?? null) === (loaded[f] ?? null)) && sameDays(item.days, loaded.days);
+  return unchanged ? item : { ...item, scheduleSavedAt: now.toISOString() };
 }
 
 export default function WellnessCheckRoutineModal({
@@ -115,9 +127,16 @@ export default function WellnessCheckRoutineModal({
   const [showTypePicker, setShowTypePicker] = useState(false);
   const [error, setError] = useState(null);
 
+  // Each stored check as it was loaded, by id: Save compares against it to tell a changed schedule from other edits.
+  const loadedById = useRef(new Map());
+  const rememberLoaded = (list) => {
+    loadedById.current = new Map(list.map((item) => [item.id, item]));
+  };
+
   useEffect(() => {
     if (visible) {
       setError(null);
+      loadedById.current = new Map();
       // Load from wellness_check_schedule (JSONB field from database)
       if (
         editingRoutine &&
@@ -150,7 +169,9 @@ export default function WellnessCheckRoutineModal({
           areasToInclude: item.areasToInclude || [],
           observations: item.observations || [],
           description: item.description || "",
+          scheduleSavedAt: item.scheduleSavedAt || null,
         }));
+        rememberLoaded(loadedItems);
         setItems(loadedItems);
         setExpandedItemId(loadedItems.length > 0 ? loadedItems[0].id : null);
       } else if (
@@ -176,7 +197,9 @@ export default function WellnessCheckRoutineModal({
             customName: item.customName || "",
             frequency: item.frequency || ROUTINE_FREQUENCY.WEEKLY,
             preferredDay: item.preferredDay ?? 6,
-            preferredTime: item.preferredTime || "18:00",
+            // The reminder generator rings a check with no stored time at 09:00; showing 18:00 here moved the
+            // reminder to 18:00 on the next Save without the owner touching the time.
+            preferredTime: item.preferredTime || "09:00",
             // ScheduleBlock fields (JSONB round-trip; read by the generator)
             startDate: item.startDate || null,
             days: Array.isArray(item.days) ? item.days : [],
@@ -189,7 +212,9 @@ export default function WellnessCheckRoutineModal({
             areasToInclude: item.areasToInclude || [],
             observations: item.observations || [],
             description: item.description || "",
+            scheduleSavedAt: item.scheduleSavedAt || null,
           }));
+          rememberLoaded(loadedItems);
           setItems(loadedItems);
           setExpandedItemId(loadedItems.length > 0 ? loadedItems[0].id : null);
         } else if (typeof firstItem === "string") {
@@ -399,7 +424,9 @@ export default function WellnessCheckRoutineModal({
     }
 
     // Structure wellness check items for persistence
-    const wellnessCheckSchedule = items.map(toWellnessScheduleEntry);
+    const wellnessCheckSchedule = items
+      .map((item) => stampWellnessSchedule(item, loadedById.current.get(item.id)))
+      .map(toWellnessScheduleEntry);
 
     const routine = {
       type: ROUTINE_TYPES.WELLNESS_CHECK,
