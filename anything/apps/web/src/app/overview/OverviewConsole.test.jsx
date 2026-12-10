@@ -57,6 +57,45 @@ describe("OverviewConsole", () => {
     expect(screen.queryByText(STRINGS.en.byType)).toBeNull();
   });
 
+  it("voice & privacy: meter, AssemblyAI credit and sharing counts from their own endpoint", async () => {
+    global.fetch = vi.fn(async (url) =>
+      url === "/api/admin/voice-usage"
+        ? jsonRes(200, {
+            voice: {
+              provider: "assemblyai",
+              today: { takes: 4, failed: 1, minutes: 2 },
+              d7: { takes: 30, failed: 1, minutes: 20 },
+              d30: { takes: 90, failed: 2, minutes: 70 },
+              month: { takes: 77, failed: 2, minutes: 61.5 },
+              byProvider: [{ provider: "assemblyai", takes: 77, failed: 2, minutes: 61.5 }],
+              daily: [],
+            },
+            credits: { provider: "assemblyai", monthlyUsd: 1500, usdPerHour: 0.3, usedUsd: 0.31, percent: 0, hoursLeft: 4999, until: null },
+            insights: { accounts: 50, sharingOff: 3, sharingOn: 47, changed30d: 5 },
+          })
+        : jsonRes(200, { counts: ZERO }),
+    );
+    render(<OverviewConsole />);
+    expect(await screen.findByText(STRINGS.en.voiceTitle)).toBeInTheDocument();
+    expect(screen.getAllByText("AssemblyAI").length).toBeGreaterThanOrEqual(2);
+    expect(screen.getByText("$0.31 of $1500")).toBeInTheDocument();
+    expect(screen.getAllByText("61.5").length).toBe(2);
+    expect(screen.getByText("47")).toBeInTheDocument();
+    expect(screen.getByText(STRINGS.en.sharingChanged(5))).toBeInTheDocument();
+  });
+
+  it("voice & privacy before migration 0190: says not set up, never a sample number", async () => {
+    global.fetch = vi.fn(async (url) =>
+      url === "/api/admin/voice-usage"
+        ? jsonRes(200, { voice: null, credits: null, voiceUnavailable: true, provider: null, insights: null, insightsUnavailable: true })
+        : jsonRes(200, { counts: ZERO }),
+    );
+    render(<OverviewConsole />);
+    expect(await screen.findByText(STRINGS.en.voiceUnavailable)).toBeInTheDocument();
+    expect(screen.getByText(STRINGS.en.sharingUnavailable)).toBeInTheDocument();
+    expect(screen.getByText(STRINGS.en.voiceProviderNone)).toBeInTheDocument();
+  });
+
   it("ages read as minutes, hours, then days", () => {
     const now = Date.parse("2026-12-03T12:00:00Z");
     expect(ageText("2026-12-03T11:45:00Z", STRINGS.en, now)).toBe("15 min");

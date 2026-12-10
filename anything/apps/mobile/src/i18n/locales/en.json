@@ -205,7 +205,7 @@
     "insightsTitle": "Help build anonymous pet insights",
     "insightsHint": "Your logs count, with many other dogs, in anonymous statistics that make PawPi smarter. Never your name, never your pet's records, never sold.",
     "insightsErrorTitle": "Couldn't save your choice",
-    "insightsVoiceNote": "Voice entry in Quick add is part of this: if you turn it off, you can still type and log everything by hand.",
+    "insightsVoiceNote": "Voice entry works the same either way, and PawPi never keeps your recordings.",
     "insightsLearnMore": "How anonymous insights work",
     "supportSection": "SUPPORT",
     "helpCenter": "Help Center",
@@ -1947,8 +1947,7 @@
       "startLabel": "Search by voice",
       "stopLabel": "Stop and search",
       "listening": "Listening… say what you need, like \"walker free Monday at 9 near me\". Tap stop when done.",
-      "searching": "Searching what you said…",
-      "needsSharing": "Voice search is on while \"Help build anonymous pet insights\" is on. Open Settings"
+      "searching": "Searching what you said…"
     },
     "productKind": {
       "food": "Food",
@@ -7214,8 +7213,6 @@
     }
   },
   "smartEntry": {
-    "voiceNeedsSharing": "Voice is on while “Help build anonymous pet insights” is on. You can still type here.",
-    "voiceNeedsSharingAction": "Open Settings",
     "voice": {
       "start": "Dictate",
       "stop": "Stop",

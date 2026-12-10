@@ -16,7 +16,6 @@ vi.mock("@/app/api/utils/sql", () => ({ default: vi.fn() }));
 vi.mock("@/app/api/utils/currentUser", () => ({ resolveUserId: vi.fn() }));
 vi.mock("@/app/api/utils/petLogAccess", () => ({ resolvePetLogOwner: vi.fn() }));
 vi.mock("@/app/api/utils/rateLimit", () => ({ enforceRateLimit: vi.fn() }));
-vi.mock("@/app/api/utils/insights", () => ({ voiceAllowedFor: vi.fn(async () => true) }));
 
 const SECRET = "zebra le puse la antirrabica hace dos meses";
 const today = () => new Date().toISOString().slice(0, 10);
@@ -43,6 +42,7 @@ beforeEach(() => {
   vi.stubEnv("SMART_ENTRY_ALLOWED_USERS", "7"); // the caller below (user_profiles.id 7)
   vi.stubEnv("ANTHROPIC_API_KEY", "test-key");
   vi.stubEnv("DEEPGRAM_API_KEY", "");
+  vi.stubEnv("ASSEMBLYAI_API_KEY", "");
   vi.stubEnv("ELEVENLABS_API_KEY", "");
   vi.stubEnv("SMART_ENTRY_STT_PROVIDER", "");
   model = vi.fn(async () => modelReply(vaccine));

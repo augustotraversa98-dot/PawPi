@@ -79,6 +79,21 @@ aggregate statistics of migration 0182 (`docs/insights-data-foundation.md`). Dat
 
 A revert of the temporary identity must keep this text and use a date later than `2026-12-09`.
 
+## Later change on 2026-12-10 (not part of the temporary identity; it STAYS after a revert)
+
+Voice entry no longer depends on the "Anonymous pet insights" switch (owner decision 2026-12-10): the last sentence of the
+"Your control" bullet in §5 now says voice works either way and recordings are never kept nor counted. §8 lists
+**AssemblyAI** (speech to text, EU servers) as a subprocessor. EN and ES, served copy and `docs/legal`.
+
+| What | Value after this change |
+|---|---|
+| Privacy "Last updated" (EN, web + `docs/legal`) | `**Last updated:** December 10, 2026` |
+| Privacy "Última actualización" (ES, web + `docs/legal`) | `**Última actualización:** 10 de diciembre de 2026` |
+| `PRIVACY_VERSION` | `2026-12-10` |
+| `TERMS_VERSION` | `2026-11-27` (unchanged) |
+
+A revert of the temporary identity must keep this text and use a date later than `2026-12-10`.
+
 ## How to revert
 
 The consent versions must move **forward** on a revert. Rows in `legal_consents` stamped `2026-11-27` mean "accepted the

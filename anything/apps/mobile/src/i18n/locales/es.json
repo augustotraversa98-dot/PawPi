@@ -205,7 +205,7 @@
     "insightsTitle": "Ayudá a crear estadísticas anónimas",
     "insightsHint": "Tus registros se suman, junto a los de muchos otros perros, a estadísticas anónimas que hacen a PawPi más inteligente. Nunca tu nombre, nunca los registros de tu mascota, nunca se venden.",
     "insightsErrorTitle": "No pudimos guardar tu elección",
-    "insightsVoiceNote": "La voz en Carga rápida va con esto: si lo desactivás, igual podés escribir y registrar todo a mano.",
+    "insightsVoiceNote": "La carga por voz funciona igual en los dos casos, y PawPi nunca guarda tus grabaciones.",
     "insightsLearnMore": "Cómo funcionan las estadísticas anónimas",
     "supportSection": "SOPORTE",
     "helpCenter": "Centro de ayuda",
@@ -1947,8 +1947,7 @@
       "startLabel": "Buscar por voz",
       "stopLabel": "Detener y buscar",
       "listening": "Escuchando… decí lo que necesitás, por ejemplo \"paseador libre el lunes a las 9 cerca\". Tocá detener al terminar.",
-      "searching": "Buscando lo que dijiste…",
-      "needsSharing": "La búsqueda por voz funciona mientras “Ayudá a crear estadísticas anónimas” esté activado. Abrir Ajustes"
+      "searching": "Buscando lo que dijiste…"
     },
     "productKind": {
       "food": "Alimento",
@@ -7214,8 +7213,6 @@
     }
   },
   "smartEntry": {
-    "voiceNeedsSharing": "La voz funciona mientras “Ayudá a crear estadísticas anónimas” esté activado. Igual podés escribir acá.",
-    "voiceNeedsSharingAction": "Abrir Ajustes",
     "voice": {
       "start": "Dictar",
       "stop": "Detener",

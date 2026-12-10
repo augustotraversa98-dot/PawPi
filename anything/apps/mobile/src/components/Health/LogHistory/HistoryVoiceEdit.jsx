@@ -25,7 +25,7 @@ const keyOf = (e) => `${e.type}:${e.id}`;
 /** The voice part of Historial, or nothing while voice logging is off for this person. */
 export default function HistoryVoiceEdit({ petId, petName, entries, onApply }) {
   const info = useSmartEntryInfo();
-  if (!info.enabled || info.voiceAllowed === false || !petId) return null;
+  if (!info.enabled || !petId) return null;
   return <VoicePanel info={info} petId={petId} petName={petName} entries={entries} onApply={onApply} />;
 }
 
