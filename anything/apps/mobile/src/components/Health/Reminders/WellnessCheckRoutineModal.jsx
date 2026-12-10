@@ -197,7 +197,9 @@ export default function WellnessCheckRoutineModal({
             customName: item.customName || "",
             frequency: item.frequency || ROUTINE_FREQUENCY.WEEKLY,
             preferredDay: item.preferredDay ?? 6,
-            preferredTime: item.preferredTime || "18:00",
+            // The reminder generator rings a check with no stored time at 09:00; showing 18:00 here moved the
+            // reminder to 18:00 on the next Save without the owner touching the time.
+            preferredTime: item.preferredTime || "09:00",
             // ScheduleBlock fields (JSONB round-trip; read by the generator)
             startDate: item.startDate || null,
             days: Array.isArray(item.days) ? item.days : [],

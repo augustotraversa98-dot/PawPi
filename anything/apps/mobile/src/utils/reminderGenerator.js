@@ -234,6 +234,9 @@ function generateFeedingReminders(
       return;
     }
 
+    // A meal stored without a time cannot ring: skip only it. (`meal.time.split` threw, and the whole routine's
+    // reminders were dropped by the caller.)
+    if (!/^\d{1,2}:\d{2}/.test(String(meal.time ?? ""))) return;
     const mealId = meal.id || `${routine.id}_meal_${mealIndex}`;
     const [hours, minutes] = meal.time.split(":");
     const frequency = meal.frequency || ROUTINE_FREQUENCY.DAILY;
@@ -385,6 +388,8 @@ function generateWalkReminders(
   const walks = Array.isArray(routine.walks) ? routine.walks : [];
 
   walks.forEach((walk, index) => {
+    // A walk stored without a time cannot ring: skip only it, not the routine's other walks.
+    if (!/^\d{1,2}:\d{2}/.test(String(walk.time ?? ""))) return;
     const [hours, minutes] = walk.time.split(":");
     const frequency = walk.frequency || ROUTINE_FREQUENCY.DAILY;
 
