@@ -909,6 +909,7 @@
       "addNote": "Agregar nota",
       "addNoteA11y": "Agregar una nota a {{title}}",
       "noteSaved": "Nota guardada en {{title}}",
+      "savedOffline": "¡Gracias! {{title}} quedó guardado en el teléfono y se sincronizará cuando vuelvas a tener conexión",
       "actionWalkDone": "Paseo hecho",
       "doneAteAt": "Comió · {{time}}",
       "doneWalkedAt": "Paseó · {{time}}",

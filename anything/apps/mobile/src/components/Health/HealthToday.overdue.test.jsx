@@ -198,6 +198,18 @@ describe("HealthToday — opening one reminder from a push (?reminderId=)", () =
     getByText("Heart pill 1 logged");
   });
 
+  it("offline, one tap says the dose is saved on the phone and will sync (TestFlight build 43)", async () => {
+    // The outbox answers a save made with no connection with 202 { queued: true }.
+    global.fetch = jest.fn(async () => ({ ok: true, status: 202, json: async () => ({ ok: true, queued: true }) }));
+    mockToday.overdue = [overdueItem(0)];
+    const { getByText, queryByText } = render(<HealthToday />);
+    await act(async () => {
+      fireEvent.press(getByText("Mark as given"));
+    });
+    getByText("Thanks! Heart pill 1 is saved on this phone and will sync when you're back online");
+    expect(queryByText("Heart pill 1 logged")).toBeNull();
+  });
+
   it("the alert's 'Mark given' button logs that dose as soon as Today finds it", async () => {
     const fetchMock = jest.fn(async () => ({ ok: true, json: async () => ({ log: { id: 1 } }) }));
     global.fetch = fetchMock;

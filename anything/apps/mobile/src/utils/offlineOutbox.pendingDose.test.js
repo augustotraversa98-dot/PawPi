@@ -153,3 +153,47 @@ test("a flush that still finds no connection tries again within seconds", async 
   expect(deps.send).toHaveBeenCalledTimes(2);
   expect(pendingCount()).toBe(0);
 });
+
+describe("one dose tapped several times offline is kept once (TestFlight build 43: stored 3 times)", () => {
+  test("the same 'given' twice -> one save, same replay key; a different status or a note stays separate", async () => {
+    const { deps, setOnline } = makeDeps();
+    __resetOutboxForTests(deps);
+    const send = jest.fn();
+    const a = await sendOrQueue(...post("/api/health/medical-care-logs", DOSE), send);
+    const b = await sendOrQueue(...post("/api/health/medical-care-logs", DOSE), send);
+    expect(a.headers.get("x-pawpi-replay-key")).toBe(b.headers.get("x-pawpi-replay-key"));
+    expect(pendingCount()).toBe(1);
+
+    // Same dose, reported with an issue: a different record, kept.
+    await sendOrQueue(...post("/api/health/medical-care-logs", { ...DOSE, status: "issue_reported", notes: "Sin wifi" }), send);
+    // The issue again with a corrected note: replaces the previous one (newest wins).
+    await sendOrQueue(...post("/api/health/medical-care-logs", { ...DOSE, status: "issue_reported", notes: "Sin wifi, todo ok" }), send);
+    // Two follow-up notes are two notes.
+    await sendOrQueue(...post("/api/health/medical-care-logs", NOTE), send);
+    await sendOrQueue(...post("/api/health/medical-care-logs", { ...NOTE, notes: "Durmió bien" }), send);
+    expect(pendingCount()).toBe(4);
+    expect(pendingMedicalLogs().map((r) => r.status)).toEqual(["given", "issue_reported", "follow_up", "follow_up"]);
+    expect(pendingMedicalLogs()[1].notes).toBe("Sin wifi, todo ok");
+
+    setOnline(true);
+    await flushOutbox();
+    expect(deps.send).toHaveBeenCalledTimes(4);
+  });
+
+  test("another dose time of the same med is not merged", async () => {
+    const { deps } = makeDeps();
+    __resetOutboxForTests(deps);
+    await sendOrQueue(...post("/api/health/medical-care-logs", DOSE), jest.fn());
+    await sendOrQueue(...post("/api/health/medical-care-logs", { ...DOSE, givenAt: "2026-12-10T16:12:00.000Z" }), jest.fn());
+    expect(pendingCount()).toBe(2);
+  });
+
+  test("an identical repeated save on another route is kept once too", async () => {
+    const { deps } = makeDeps();
+    __resetOutboxForTests(deps);
+    const meal = { petId: 6, mealType: "breakfast", appetite: "normal" };
+    await sendOrQueue(...post("/api/health/food-logs", meal), jest.fn());
+    await sendOrQueue(...post("/api/health/food-logs", meal), jest.fn());
+    expect(pendingCount()).toBe(1);
+  });
+});
