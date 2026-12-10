@@ -62,8 +62,8 @@ describe("0187 app_leaderboard without a temp table", () => {
 
   it("friends cohort: me plus accepted friends only", async () => {
     await seed();
-    await raw`insert into pet_friendships (requester_pet_id, receiver_pet_id, status) values (100, 103, 'accepted')`;
-    await raw`insert into pet_friendships (requester_pet_id, receiver_pet_id, status) values (101, 100, 'pending')`;
+    await raw`insert into pet_friendships (requester_user_id, receiver_user_id, requester_pet_id, receiver_pet_id, status) values (100, 103, 100, 103, 'accepted')`;
+    await raw`insert into pet_friendships (requester_user_id, receiver_user_id, requester_pet_id, receiver_pet_id, status) values (101, 100, 101, 100, 'pending')`;
     const rows = await board(raw, 100, 100, "friends");
     expect(rows.map((r: any) => r.pet_id).sort()).toEqual([100, 103]);
   });
