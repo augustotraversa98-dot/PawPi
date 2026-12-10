@@ -60,14 +60,14 @@ import useSingleFlight from "@/hooks/useSingleFlight";
 
 const C = {
   cream: COLORS.cream,
-  card: "#FFFBF7",
+  card: COLORS.card,
   coral: COLORS.coral,
   peach: "#FFE5D9",
   terracotta: COLORS.terracotta,
   warmBrown: COLORS.warmBrown,
-  mutedBrown: "#8B7355",
+  mutedBrown: COLORS.mutedBrown,
   sage: COLORS.sage,
-  sand: "#F5EDE4",
+  sand: COLORS.sand,
 };
 
 const styles = {

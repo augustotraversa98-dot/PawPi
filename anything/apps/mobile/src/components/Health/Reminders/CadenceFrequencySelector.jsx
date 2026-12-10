@@ -5,7 +5,7 @@ import { useTranslation } from "react-i18next";
 import { ROUTINE_FREQUENCY } from "@/data/routinesData";
 
 const C = {
-  card: "#FFFBF7",
+  card: COLORS.card,
   peach: "#FFE5D9",
   warmBrown: COLORS.warmBrown,
 };

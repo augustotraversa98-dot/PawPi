@@ -1,14 +1,15 @@
 import React from "react";
 import { useTranslation } from "react-i18next";
 import { View, Text } from "react-native";
+import { COLORS } from "@/constants/theme";
 import { MapPin, MapPinOff } from "lucide-react-native";
 import MapLocationView from "@/components/Map/MapLocationView";
 import { isValidCoord } from "@/utils/walkBuddies";
 
 const C = {
-  sand: "#F5EDE4",
+  sand: COLORS.sand,
   peach: "#FFE5D9",
-  mutedBrown: "#8B7355",
+  mutedBrown: COLORS.mutedBrown,
 };
 
 // Walker's own live route map (ticket 2.102) — while a walk is active in walker-walks, the

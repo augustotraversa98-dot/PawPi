@@ -15,12 +15,12 @@ import { formatLocalDate, formatLocalTime } from "@/utils/localeDateTime";
 
 const C = {
   cream: COLORS.cream,
-  card: "#FFFBF7",
+  card: COLORS.card,
   peach: "#FFE5D9",
   terracotta: COLORS.terracotta,
   warmBrown: COLORS.warmBrown,
-  mutedBrown: "#8B7355",
-  sand: "#F5EDE4",
+  mutedBrown: COLORS.mutedBrown,
+  sand: COLORS.sand,
 };
 
 // Also Registrar > Historial: any log (a stool, a weight…), without the earlier-notes list (history null), with
