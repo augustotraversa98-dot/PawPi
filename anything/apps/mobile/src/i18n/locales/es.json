@@ -7618,5 +7618,9 @@
     "theTreatment": "el tratamiento",
     "prescribedByVet": "Recetado por {{vet}}",
     "prescribedLocked": "Lo indicó la veterinaria con este tratamiento, así que no se puede cambiar."
+  },
+  "payments": {
+    "alreadyPaidTitle": "Ya está pagado",
+    "alreadyPaidBody": "Esto ya está pagado, así que no se cobró nada de nuevo."
   }
 }

@@ -121,7 +121,14 @@ export default function TransportScreen() {
       const url = res.checkoutUrl || res.deeplink;
       if (url) openUrlOrAlert(url);
     } catch (e) {
-      Alert.alert(tr("transport.couldNotStartPayment"), friendlyErrorMessage(e, "common.pleaseTryAgain"));
+      if (e?.code === "already_paid") {
+        // The trip was paid already (this screen's "Pay" was stale, or another phone paid it): the server refused a
+        // second charge. Say so and refresh, so the row shows "Paid" instead of the button.
+        refetchTrips();
+        Alert.alert(tr("payments.alreadyPaidTitle"), tr("payments.alreadyPaidBody"));
+      } else {
+        Alert.alert(tr("transport.couldNotStartPayment"), friendlyErrorMessage(e, "common.pleaseTryAgain"));
+      }
     } finally {
       payingRef.current = false;
       setPayingId(null);

@@ -7618,5 +7618,9 @@
     "theTreatment": "the treatment",
     "prescribedByVet": "Prescribed by {{vet}}",
     "prescribedLocked": "Sent by the vet with this treatment, so it can't be changed."
+  },
+  "payments": {
+    "alreadyPaidTitle": "Already paid",
+    "alreadyPaidBody": "This is already paid, so nothing was charged again."
   }
 }
