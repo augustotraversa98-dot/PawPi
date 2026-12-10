@@ -8,6 +8,7 @@ import React from "react";
 import { COLORS } from "@/constants/theme";
 import { View, Text, ScrollView, TouchableOpacity, ActivityIndicator, Alert } from "react-native";
 import { alertError } from "@/utils/appAlert";
+import { ErrorState } from "@/components/ui";
 import { Image } from "expo-image";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useRouter, useLocalSearchParams } from "expo-router";
@@ -40,7 +41,10 @@ export default function WelcomeBackScreen() {
   const petId = currentPet?.id;
   const petName = currentPet?.name || t("welcomeBack.petFallback");
 
-  const { data, isLoading } = useReengagement(petId);
+  const { data, isLoading, isError, refetch } = useReengagement(petId);
+  // A failed read used to fall through to the headline + "When Rex's friends post…" with no streak-repair offer: the person
+  // opening the win-back push on a bad connection was told nothing had happened and lost the one-tap repair. Say so + Retry.
+  const failed = !isLoading && isError && !data;
   const action = useReengagementAction(petId);
   const wb = data?.welcome_back || {};
 
@@ -78,7 +82,9 @@ export default function WelcomeBackScreen() {
       <ScrollView style={{ flex: 1 }} contentContainerStyle={{ padding: 20, paddingBottom: insets.bottom + 40 }}>
         {isLoading && <ActivityIndicator color={C.coral} testID="welcome-back-loading" />}
 
-        {!isLoading && (
+        {failed ? <ErrorState testID="welcome-back-error" onRetry={() => refetch()} /> : null}
+
+        {!isLoading && !failed && (
           <>
             <View style={styles.hero}>
               <Text testID="welcome-back-headline" style={styles.heroText}>
