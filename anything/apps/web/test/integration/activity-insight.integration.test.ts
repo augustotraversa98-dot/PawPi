@@ -106,3 +106,51 @@ describe("E9 — cohort gate never renders a negative comparison", () => {
     expect(b.disclaimer).toBe(true);
   });
 });
+
+// Sweep 2026-12-10: production logged 42P01 'relation "_cohort_walks" does not exist' from inside
+// app_activity_cohort on pooled connections, and the route swallows 42P01 as "not migrated", so the cohort
+// comparison silently vanished. 0186 computes the cohort in one statement with no temporary table.
+describe("app_activity_cohort — no temp table, stable on one reused connection (0186)", () => {
+  it("the function body creates no temporary table", async () => {
+    const [fn] = await raw`select prosrc from pg_proc
+                           where pronamespace = 'public'::regnamespace and proname = 'app_activity_cohort'`;
+    expect(fn.prosrc).not.toMatch(/temporary table/i);
+    expect(fn.prosrc).not.toMatch(/_cohort_walks/);
+  });
+
+  it("repeated calls on one pawpi_app connection (sparse, dense, in savepoints) give the right numbers", async () => {
+    await raw`update pets set breed = 'Beagle', age_years = 3 where id = ${A.petId}`;
+    for (let i = 0; i < 3; i++) await seedWalk(A.petId, A.profileId, 0); // A: 3 walks this week
+    const url = new URL(inject("TEST_DATABASE_URL"));
+    url.username = "pawpi_app";
+    url.password = "pawpi_app";
+    const app = postgres(url.toString(), { max: 1, onnotice: () => {} });
+    const call = () => app.begin(async (tx: any) => {
+      await tx`savepoint s1`;
+      const [row] = await tx`select * from app_activity_cohort(${A.petId}, ${A.profileId},
+        (date_trunc('week', now() AT TIME ZONE 'America/Buenos_Aires'))::date, 2)`;
+      await tx`release savepoint s1`;
+      return row;
+    });
+    try {
+      // Alone in the cohort → sparse branch.
+      expect(await call()).toMatchObject({ cohort_size: 1, above_median: false, percentile: 0, breed_label: "Beagle" });
+      // Peers with 0, 1, 5 and 6 walks → A (3) is above 2 of 4 others.
+      const walks = [0, 1, 5, 6];
+      for (const [i, n] of walks.entries()) {
+        const p = PEERS[i];
+        await seedOwnerWithPet(raw, p);
+        await raw`update pets set breed = 'beagle', age_years = 3 where id = ${p.petId}`;
+        for (let k = 0; k < n; k++) await seedWalk(p.petId, p.profileId, 0);
+      }
+      for (let round = 0; round < 3; round++) {
+        expect(await call()).toMatchObject({ cohort_size: 5, above_median: true, percentile: 50, breed_label: "Beagle" });
+      }
+      // A peer leaves the age band → still correct on the same connection.
+      await raw`update pets set age_years = 9 where id = ${PEERS[3].petId}`;
+      expect(await call()).toMatchObject({ cohort_size: 4, above_median: true, percentile: 67 });
+    } finally {
+      await app.end();
+    }
+  });
+});
