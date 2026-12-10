@@ -1,6 +1,7 @@
 import { auth } from "@/auth";
 import sql from "@/app/api/utils/sql";
 import { withRequestContext } from "@/app/api/utils/requestContext";
+import { emitAiCall, refusalOutcome } from "@/lib/telemetry/behaviourMetrics";
 import { resolveUserId } from "@/app/api/utils/currentUser";
 import { resolvePetLogOwner } from "@/app/api/utils/petLogAccess";
 import { enforceRateLimit } from "@/app/api/utils/rateLimit";
@@ -160,10 +161,12 @@ async function POST(request) {
     const body = await request.json().catch(() => null);
     const prepared = await prepare(request, { body });
     if (prepared instanceof Response) {
+      if (prepared.status === 429 || prepared.status === 403) emitAiCall("quick_add", refusalOutcome(prepared.status));
       logOutcome(started, `refused_${prepared.status}`);
       return prepared;
     }
     const result = await parseSmartEntry(prepared.context);
+    emitAiCall("quick_add", result.degraded ? "degraded" : "ok");
     await countProposal(request, { result, behaviour: prepared.behaviour }).catch(() => {});
     logOutcome(started, result.degraded ? result.reason : "ok", {
       items: result.items.length,
@@ -176,6 +179,7 @@ async function POST(request) {
       ...(result.degraded ? { degraded: true } : {}),
     });
   } catch (error) {
+    emitAiCall("quick_add", "error");
     console.error(`[smart-entry] parse failed (${error?.name || "Error"}${error?.code ? ` ${error.code}` : ""})`);
     return ClientError(500, "Something went wrong");
   }

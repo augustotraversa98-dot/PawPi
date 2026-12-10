@@ -50,7 +50,7 @@ const SECTIONS = ['--sections', 'alerts,policies'];
 describe('alerts section: repo files', () => {
   it('loads every rule, all pawpi- uids; exactly the four server rules are declared active, the rest paused', () => {
     const rules = loadAlerts(ALERTS_DIR);
-    expect(rules).toHaveLength(15);
+    expect(rules).toHaveLength(18);
     for (const r of rules) {
       expect(r.uid.startsWith('pawpi-')).toBe(true);
       expect(r.rule.isPaused, r.uid).toBe(!ACTIVE_UIDS.includes(r.uid));

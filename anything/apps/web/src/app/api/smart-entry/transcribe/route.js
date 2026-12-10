@@ -8,6 +8,7 @@ import { DURATION_SLACK_SECONDS, inspectAudio, MAX_AUDIO_BYTES, maxAudioSeconds 
 import { readKeyterms } from "@/app/api/utils/smartEntry/keyterms";
 import { sttConfig, transcribe } from "@/app/api/utils/smartEntry/stt";
 import { recordVoiceUsage } from "@/app/api/utils/smartEntry/usage";
+import { emitAiCall, refusalOutcome } from "@/lib/telemetry/behaviourMetrics";
 import { readCappedForm } from "@/app/api/utils/smartEntry/form";
 
 // POST /api/smart-entry/transcribe (multipart: audio, language?: "es"|"en", keyterms?: "Mango,Luna")
@@ -57,6 +58,7 @@ function logOutcome(started, outcome, facts = {}) {
 async function handle(request, started) {
   const prepared = await prepare(request);
   if (prepared instanceof Response) {
+    if (prepared.status === 429 || prepared.status === 403) emitAiCall("transcribe", refusalOutcome(prepared.status));
     logOutcome(started, `refused_${prepared.status}`);
     return prepared;
   }
@@ -93,9 +95,11 @@ async function handle(request, started) {
       result = await transcribe(prepared.config, { audio, mime: info.mime, extension: info.extension, language, keyterms });
     } catch (error) {
       await recordVoiceUsage({ provider: prepared.config.provider, ok: false, seconds: 0 });
+      emitAiCall("transcribe", "degraded");
       return done(Response.json({ text: "", degraded: true }), error?.status ? `provider_${error.status}` : "provider_error", facts);
     }
     await recordVoiceUsage({ provider: prepared.config.provider, ok: true, seconds: result.seconds ?? info.seconds });
+    emitAiCall("transcribe", "ok");
     // The header said it was short; the provider measured otherwise.
     if (result.seconds !== null && result.seconds > limit) return done(tooLong(), "too_long", facts);
     return done(Response.json({ text: result.text.slice(0, MAX_TEXT_LENGTH) }), "ok", facts);
@@ -110,6 +114,7 @@ async function POST(request) {
   try {
     return await handle(request, started);
   } catch (error) {
+    emitAiCall("transcribe", "error");
     console.error(`[smart-entry] transcribe failed (${error?.name || "Error"}${error?.code ? ` ${error.code}` : ""})`);
     return Response.json({ error: "Something went wrong" }, { status: 500 });
   }

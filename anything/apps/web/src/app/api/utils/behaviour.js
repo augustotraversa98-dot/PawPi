@@ -11,6 +11,7 @@
 
 import sql from "@/app/api/utils/sql";
 import { withSavepoint } from "@/app/api/utils/requestContext";
+import { emitBehaviour } from "@/lib/telemetry/behaviourMetrics";
 
 const UNDEFINED_TABLE = "42P01";
 const UNDEFINED_FUNCTION = "42883";
@@ -93,7 +94,10 @@ export async function recordBehaviour({
                                     ${readHour(hour)}::integer, ${readPlatform(platform)}, ${n}::integer) AS ok
       `,
     );
-    return rows?.[0]?.ok === true;
+    const counted = rows?.[0]?.ok === true;
+    // Grafana gets the same event only once the database counted it: one source, same opt-out (behaviourMetrics.js).
+    if (counted) emitBehaviour({ surface, action, category: cat, input: readInput(input), outcome, platform: readPlatform(platform), count: n });
+    return counted;
   } catch (e) {
     if (e?.code !== UNDEFINED_FUNCTION && e?.code !== UNDEFINED_TABLE) {
       console.error("[behaviour] not counted:", e?.code ?? "error");

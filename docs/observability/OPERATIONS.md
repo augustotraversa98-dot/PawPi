@@ -112,6 +112,9 @@ branch name. Minimum-volume guards (`and ... >= N`) keep one failed request at i
 |---|---|---|---|---|
 | `pawpi-p2-slow-routes` | P2 | top 5 routes by p95 **> 3s** over 15m (> 0.02 req/s) | 15m | What to do: dashboard pawpi-bottlenecks (routes by p95 x volume) and pawpi-database-infra (slow-DB-op share); check whether the route is DB-bound. |
 | `pawpi-p2-activation-funnel-drop` | P2 | step events last 24h **< 0.7x** the 7-day daily average (drop > 30%; baseline >= 5/day) | 1h | What to do: dashboard pawpi-auth-onboarding (activation funnel and step-to-step drop-off) and pawpi-behaviour; check which release changed and the screens around that step. |
+| `pawpi-p2-ai-degraded` | P2 | AI calls (Claude parse, history edit, speech-to-text) degraded or errored **> 20%** over 1h (> 10 calls) | 30m | What to do: dashboard pawpi-voice-ai-patterns; check the provider status page, API key and credit. |
+| `pawpi-p2-voice-failures` | P2 | voice takes failed **> 20%** over 1h (> 10 takes) | 30m | What to do: dashboard pawpi-voice-ai-patterns; check AssemblyAI status, key and credit. |
+| `pawpi-p2-voice-credit` | P2 | AssemblyAI estimated spend over 30 days **> US$1,200** (80% of the US$1,500 credit) | 1h | What to do: admin Overview "Voice & privacy"; lower the transcribe caps or top up. |
 | `pawpi-p2-nav-unexpected-redirect` | P2 | `nav_unexpected_redirect` **> 0** in every 10m window, sustained 30m | 30m | What to do: dashboard pawpi-auth-onboarding (unexpected redirects), then Loki {job="pawpi-client", event="nav_unexpected_redirect"} \| json to read from/to/reason. |
 | `pawpi-p2-telemetry-silent` | P2 | **0** accepted client events for 6h while the previous 7 days had >= 10 sessions | 30m | What to do: curl -s https://www.pawpi.info/api/telemetry/config (enabled:true?), check TELEMETRY_INGEST_ENABLED on Railway, and pawpi_telemetry_ingest_total by result (rate_limited/invalid). |
 | `pawpi-p2-free-tier-usage` | P2 | active series **> 70%** of the 10k free tier (usage datasource) | 1h | What to do: Grafana Cloud -> Usage (metrics, logs, traces) and Explore topk(10, count by (__name__)({__name__=~"pawpi_.+"})); drop or relabel the noisiest metric or raise the trace sampler. |
@@ -312,6 +315,7 @@ has a one-line description saying what a bad value means and what to do. Panels 
 | `pawpi-walks-messaging-forum` | Walks, messages, forum, notifications: RED, `walk_logged`, push tokens |
 | `pawpi-mobile-client-health` | Errors by app version/kind/screen, crash-free sessions, API failures seen by phones vs server, startup + slow screens, ingest quality |
 | `pawpi-behaviour` | Anonymous: top screens/taps, entry screens, session path explorer, feature usage, all funnels, D1/D7/D30 return, active installs |
+| `pawpi-voice-ai-patterns` | Anonymous (0194): Quick add items understood vs kept, voice share, what people log, what Quick add could not save, service searches that found nothing by service, bookings vs slot gone, reminders by kind, platform/input; voice takes, failures, AssemblyAI spend estimate vs credit, AI calls by outcome incl. cost-cap refusals. Same source as the admin console Overview |
 | `pawpi-database-infra` | DB latency/errors/slow share, process memory, event loop lag, uptime/restarts, server error logs (`job="pawpi-web"`) |
 | `pawpi-bottlenecks` | Routes by p95 x volume, slowest screens, API calls per screen view outliers, slow-DB-op share, slow requests in logs (`job="pawpi-web"`) |
 

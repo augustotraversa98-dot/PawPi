@@ -88,3 +88,15 @@ included; they are simply not counted. Counters older than 25 months are pruned.
 
 Verify: `supabase/verify_0194.sql` (8 rows, all PASS). Applied through the approval-gated DB migration workflow; the app code
 that writes and reads the counters ships in the PR after it and skips silently until it is applied.
+
+### Which system is for what (one source, three views)
+
+| System | What it is for | Reads |
+|---|---|---|
+| **Database (`behaviour_daily`, 0194)** | The record: daily anonymous counts, kept 25 months. Source of truth. | written only by `app_record_behaviour` |
+| **Admin console → Overview, "Behaviour & patterns"** | Product questions: what do people log, keep, search, book; when; voice or typed. | `app_admin_behaviour(days)` (the table) |
+| **Grafana → "PawPi — Voice, AI & behaviour patterns"** | Live operations: trends per hour, failures, AI/voice cost vs the credit, alerts. | `pawpi_behaviour_events_total` (added only after the database counted the same event), `pawpi_voice_*` (after the 0190 meter counted), `pawpi_ai_calls_total` |
+| **Insights aggregates (0182)** | Monthly k-anonymous cells about pet health and demand, for partners later. | the owner-scoped logs + `demand_signals` |
+
+So the console and Grafana count the same events with the same opt-out. Grafana counters restart with each deploy (Prometheus
+`increase()` handles that) and keep the metrics retention, the database keeps 25 months: for long comparisons use the console.

@@ -1,6 +1,7 @@
 import { auth } from "@/auth";
 import sql from "@/app/api/utils/sql";
 import { withRequestContext } from "@/app/api/utils/requestContext";
+import { emitAiCall, refusalOutcome } from "@/lib/telemetry/behaviourMetrics";
 import { resolveUserId } from "@/app/api/utils/currentUser";
 import { resolvePetLogOwner } from "@/app/api/utils/petLogAccess";
 import { enforceRateLimit } from "@/app/api/utils/rateLimit";
@@ -107,10 +108,12 @@ async function POST(request) {
     const body = await request.json().catch(() => null);
     const prepared = await prepare(request, { body });
     if (prepared instanceof Response) {
+      if (prepared.status === 429 || prepared.status === 403) emitAiCall("history_edit", refusalOutcome(prepared.status));
       logOutcome(started, `refused_${prepared.status}`);
       return prepared;
     }
     const result = await proposeHistoryEdits(prepared.context);
+    emitAiCall("history_edit", result.degraded ? "degraded" : "ok");
     await countEdit(request, { result, behaviour: prepared.behaviour }).catch(() => {});
     logOutcome(started, result.degraded ? result.reason : "ok", {
       entries: prepared.context.entries.length,
@@ -123,6 +126,7 @@ async function POST(request) {
       ...(result.degraded ? { degraded: true } : {}),
     });
   } catch (error) {
+    emitAiCall("history_edit", "error");
     console.error(`[smart-entry] history-edit failed (${error?.name || "Error"}${error?.code ? ` ${error.code}` : ""})`);
     return ClientError(500, "Something went wrong");
   }

@@ -22,6 +22,7 @@ export const EXPECTED_DASHBOARDS = [
   'walks-messaging-forum',
   'mobile-client-health',
   'behaviour',
+  'voice-ai-patterns',
   'database-infra',
   'bottlenecks',
 ];

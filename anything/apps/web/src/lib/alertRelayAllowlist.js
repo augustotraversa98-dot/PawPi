@@ -17,11 +17,14 @@ export const RULE_ALERTS = Object.freeze([
   'P1-ServerMetricsSilent',
   'P1-SigninFailureSpike',
   'P1-SignupCollapse',
+  'P2-AIDegraded',
   'P2-ActivationFunnelDrop',
   'P2-FreeTierUsage',
   'P2-NavUnexpectedRedirect',
   'P2-SlowRoutesP95',
   'P2-TelemetrySilent',
+  'P2-VoiceCreditHigh',
+  'P2-VoiceTakesFailing',
 ]);
 
 /** The three legacy live rules plus Grafana's own data-source alerts (real, but not rules in the repo). */
