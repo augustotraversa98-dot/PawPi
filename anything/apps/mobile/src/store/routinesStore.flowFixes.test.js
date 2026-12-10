@@ -88,6 +88,26 @@ describe("F1-04 — pausing a wellness routine keeps its items", () => {
   });
 });
 
+describe("resuming a paused routine stamps its items so the paused days are not listed as missed", () => {
+  it("resume sends scheduleSavedAt on every item; pause sends the items unchanged", async () => {
+    const bodies = [];
+    global.fetch = jest.fn(async (url, opts) => {
+      if (opts?.method === "PUT") bodies.push(JSON.parse(opts.body));
+      return { ok: true, json: async () => ({ routine: dbRow(bodies.at(-1)?.isActive ?? true) }) };
+    });
+    await useRoutinesStore.getState().toggleRoutineActive("100"); // pause
+    expect(bodies[0].wellnessCheckSchedule.every((i) => !i.scheduleSavedAt)).toBe(true);
+
+    const before = Date.now();
+    await useRoutinesStore.getState().toggleRoutineActive("100"); // resume
+    expect(bodies[1].isActive).toBe(true);
+    expect(bodies[1].wellnessCheckSchedule).toHaveLength(2);
+    for (const item of bodies[1].wellnessCheckSchedule) {
+      expect(new Date(item.scheduleSavedAt).getTime()).toBeGreaterThanOrEqual(before);
+    }
+  });
+});
+
 describe("F1-07 / F1-01 — cancelling OS alerts", () => {
   const reminder = (over = {}) => ({
     id: "reminder_100_general_0_2099-01-01",
