@@ -24,15 +24,15 @@ checks as (
 
   union all
   select 3, 'pawpi_app can read it but cannot insert, update, delete or truncate',
-         'select=' || has_table_privilege('pawpi_app', 'public.vet_care_plan_changes', 'select')
-           || ' insert=' || has_table_privilege('pawpi_app', 'public.vet_care_plan_changes', 'insert')
-           || ' update=' || has_table_privilege('pawpi_app', 'public.vet_care_plan_changes', 'update')
-           || ' delete=' || has_table_privilege('pawpi_app', 'public.vet_care_plan_changes', 'delete'),
-         case when has_table_privilege('pawpi_app', 'public.vet_care_plan_changes', 'select')
-               and not has_table_privilege('pawpi_app', 'public.vet_care_plan_changes', 'insert')
-               and not has_table_privilege('pawpi_app', 'public.vet_care_plan_changes', 'update')
-               and not has_table_privilege('pawpi_app', 'public.vet_care_plan_changes', 'delete')
-               and not has_table_privilege('pawpi_app', 'public.vet_care_plan_changes', 'truncate')
+         coalesce('select=' || has_table_privilege('pawpi_app', (select oid from tbl), 'select')
+           || ' insert=' || has_table_privilege('pawpi_app', (select oid from tbl), 'insert')
+           || ' update=' || has_table_privilege('pawpi_app', (select oid from tbl), 'update')
+           || ' delete=' || has_table_privilege('pawpi_app', (select oid from tbl), 'delete'), '(missing)'),
+         case when has_table_privilege('pawpi_app', (select oid from tbl), 'select')
+               and not has_table_privilege('pawpi_app', (select oid from tbl), 'insert')
+               and not has_table_privilege('pawpi_app', (select oid from tbl), 'update')
+               and not has_table_privilege('pawpi_app', (select oid from tbl), 'delete')
+               and not has_table_privilege('pawpi_app', (select oid from tbl), 'truncate')
               then 'PASS' else 'FAIL' end
 
   union all
