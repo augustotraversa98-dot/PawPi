@@ -160,10 +160,19 @@ export const defaultItemFor = (subtype) => {
 //     has this stamp, so any save of an unstamped one adds it.
 //   • vaccine: a "remind me before" moment already over at that save rings on the due day instead. Saving other
 //     details must not move a reminder, so only a new or changed schedule is stamped.
+//   • medication / supplement: missed doses are listed only from the day the schedule was saved. Past doses are
+//     re-derived from the CURRENT schedule, so adding a 20:00 dose to a daily med listed a missed 20:00 dose on every
+//     day of the last month. A changed name, dose or note keeps the stamp it has.
+const sameList = (a, b) => JSON.stringify(Array.isArray(a) ? a : []) === JSON.stringify(Array.isArray(b) ? b : []);
 export const stampSchedule = (item, previous) => {
   const unchanged = (...fields) => !!previous && fields.every((field) => item[field] === previous[field]);
   let keep = true;
-  if (item.type === MEDICAL_CARE_SUBTYPES.OTHER) {
+  if (isDoseCourse(item.type)) {
+    keep =
+      unchanged("frequency", "startDate", "endDate", "intervalHours", "preferredTime", "reminderEnabled") &&
+      sameList(item.times, previous.times) &&
+      sameList(item.days, previous.days);
+  } else if (item.type === MEDICAL_CARE_SUBTYPES.OTHER) {
     keep =
       !!item.scheduleSavedAt &&
       unchanged("frequency", "startDate", "reminderEnabled") &&

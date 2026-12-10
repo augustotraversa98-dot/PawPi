@@ -150,7 +150,7 @@ export default function DaycareScreen() {
           <View style={{ paddingVertical: 48, alignItems: "center" }}>
             <ActivityIndicator color={COLORS.coral} />
           </View>
-        ) : isError ? (
+        ) : isError && providers === undefined ? (
           <EmptyState
             title={t("daycare.couldNotLoadTitle")}
             body={t("daycare.couldNotLoadBody")}

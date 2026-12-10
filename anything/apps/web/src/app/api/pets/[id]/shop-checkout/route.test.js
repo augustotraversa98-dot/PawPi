@@ -20,6 +20,20 @@ vi.mock("@/app/api/utils/sql", () => {
   return { default: fn };
 });
 vi.mock("@/app/api/utils/payments", () => ({ createCheckout: vi.fn() }));
+// withSavepoint runs its callback as before (no request transaction here); `savepointDepth` tells a test whether the
+// rail was called inside it, i.e. whether a refused checkout rolls its order back.
+let savepointDepth = 0;
+vi.mock("@/app/api/utils/requestContext", async (importOriginal) => ({
+  ...(await importOriginal()),
+  withSavepoint: vi.fn(async (fn) => {
+    savepointDepth += 1;
+    try {
+      return await fn();
+    } finally {
+      savepointDepth -= 1;
+    }
+  }),
+}));
 
 const SESSION = { user: { id: 42 }, expires: "9999999999" };
 const PROFILE_ROW = { id: 7, auth_user_id: 42 };
@@ -312,14 +326,25 @@ describe("POST /api/pets/[id]/shop-checkout", () => {
       .mockResolvedValueOnce([STD_PRODUCT])
       .mockResolvedValueOnce([ORDER])
       .mockResolvedValueOnce([]);
-    const err = new Error("Payments not configured");
+    const err = new Error("Payments not configured: the 'binance' rail is missing required env keys");
     err.status = 503;
-    createCheckout.mockRejectedValue(err);
+    let insideSavepoint = false;
+    createCheckout.mockImplementation(async () => {
+      insideSavepoint = savepointDepth > 0;
+      throw err;
+    });
     const res = await POST(
       postReq({ provider_id: 100, items: [{ product_id: 9 }], rail: "binance" }),
       PARAMS,
     );
     expect(res.status).toBe(503);
+    const data = await res.json();
+    // A plain sentence for the person, never the env-key wording.
+    expect(data.code).toBe("payments_not_configured");
+    expect(data.error).not.toMatch(/env|rail|keys/i);
+    expect(data.message_es).toMatch(/No se cobró nada/);
+    // The order was written inside the savepoint the refusal rolls back: no phantom "pending" order is left.
+    expect(insideSavepoint).toBe(true);
   });
 
   it("409 when the shop provider hasn't connected MercadoPago (distinct from the platform 503)", async () => {

@@ -307,8 +307,9 @@ export default function HealthToday() {
 
       // Medical Care: save a log entry, then complete only this reminder
       case LOG_FLOWS.MEDICAL_SAVE: {
+        let saved;
         try {
-          await saveMedicalCareLog(reminder, {
+          saved = await saveMedicalCareLog(reminder, {
             status: route.status,
             notes: route.notes,
           });
@@ -327,8 +328,12 @@ export default function HealthToday() {
           route.status === "given" ? REMINDER_OUTCOMES.GIVEN : REMINDER_OUTCOMES.DONE,
         );
         invalidateResolution(["medical-care-logs"]);
+        // No connection: the save waits on the phone and the card leaves Today at once (it counts as done), so one tap
+        // is enough. Say so, instead of "logged", so nobody taps again (TestFlight build 43: one dose stored 3 times).
         showNotice(
-          route.savedToVetRecord
+          saved?.queued
+            ? t("health.todayView.savedOffline", { title: reminder.title })
+            : route.savedToVetRecord
             ? t("health.todayView.alertSavedVetRecord", { title: reminder.title })
             : t("health.todayView.alertLoggedBody", { title: reminder.title }),
         );
@@ -457,7 +462,7 @@ export default function HealthToday() {
   const handleIssueSubmit = async ({ reactionOrIssue, notes }) => {
     if (!issueReminder) return;
     try {
-      await saveMedicalCareLog(issueReminder, {
+      const saved = await saveMedicalCareLog(issueReminder, {
         status: "issue_reported",
         notes,
         reactionOrIssue,
@@ -467,7 +472,11 @@ export default function HealthToday() {
       invalidateResolution(["medical-care-logs"]);
       setIssueModalVisible(false);
       setIssueReminder(null);
-      showNotice(t("health.todayView.alertIssueSaved"));
+      showNotice(
+        saved?.queued
+          ? t("health.todayView.savedOffline", { title: issueReminder.title })
+          : t("health.todayView.alertIssueSaved"),
+      );
     } catch (err) {
       console.error("[HealthToday] medical care issue save failed", err);
       Alert.alert(t("common.error"), t("common.couldNotSave"));
@@ -582,6 +591,7 @@ export default function HealthToday() {
   const handleFollowUpSubmit = async ({ reactionOrIssue, notes }) => {
     const dose = followUpDose;
     if (!dose) return;
+    let queuedNote = false;
     try {
       const res = await fetch("/api/health/medical-care-logs", {
         method: "POST",
@@ -591,6 +601,7 @@ export default function HealthToday() {
         ),
       });
       if (!res.ok) throw new Error(`Save failed: ${res.statusText}`);
+      queuedNote = res.status === 202;
     } catch (err) {
       console.error("[HealthToday] follow-up note save failed", err);
       Alert.alert(t("common.error"), t("common.couldNotSave"));
@@ -600,7 +611,11 @@ export default function HealthToday() {
     invalidateResolution(["medical-care-logs"]);
     queryClient.invalidateQueries({ queryKey: ["health", "timeline"] });
     setFollowUpDose(null);
-    showNotice(t("health.todayView.noteSaved", { title: dose.title }));
+    showNotice(
+      queuedNote
+        ? t("health.todayView.savedOffline", { title: dose.title })
+        : t("health.todayView.noteSaved", { title: dose.title }),
+    );
   };
 
   // Edit / delete a note already saved on a dose (TestFlight build 43: "I cannot edit that note or delete it").

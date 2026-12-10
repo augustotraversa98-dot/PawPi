@@ -1,19 +1,21 @@
 import sql from "@/app/api/utils/sql";
 import { auth } from "@/auth";
 import { resolveUserId } from "@/app/api/utils/currentUser";
-import { withRequestContext } from "@/app/api/utils/requestContext";
+import { withRequestContext, withSavepoint } from "@/app/api/utils/requestContext";
 import { withRateLimit } from "@/app/api/utils/rateLimit";
 import { createCheckout } from "@/app/api/utils/payments";
 import { bizNotifyBody } from "@/app/api/utils/notify";
 import { notifyProviderTeam } from "@/app/api/utils/providerNotify";
 import {
   SUPPORTED_RAILS,
+  isRailConfigured,
   PaymentsNotConfiguredError,
   ProviderPaymentAccountError,
 } from "@/app/api/utils/payments/config";
 import { paymentAttempt } from "@/lib/metrics";
 import { recordBusinessEvent } from "@/lib/telemetry/business";
 import { providerIsUnclaimed, unclaimedProviderResponse } from "@/app/api/utils/providerClaim";
+import { paymentsUnavailableResponse } from "@/app/api/utils/payments/unavailable";
 
 // POST /api/payments/checkout — the OWNER starts a payment (ticket 2.3). Creates an
 // `orders` row for a (kind, provider, amount) plus, via the provider-agnostic payment
@@ -275,6 +277,12 @@ async function POST(request) {
       return unclaimedProviderResponse(request, "order");
     }
 
+    // Before anything is priced or written: a rail without its platform keys can take no payment, so say so now instead of
+    // writing an order the payment layer then refuses (that order used to be committed as a phantom "pending" order).
+    if (!isRailConfigured(rail)) {
+      return paymentsUnavailableResponse(request);
+    }
+
     // B1 FAIL-CLOSED PRICING — derive/verify the amount on the server. The client's amount_cents is
     // ignored for every kind except a bounded donation.
     let amountToCharge;
@@ -344,29 +352,36 @@ async function POST(request) {
 
     // 1. Create the order as the paying owner (RLS WITH CHECK requires owner_user_id = me). The
     //    amount is the SERVER value, never the client's.
-    const orderRows = await sql`
-      INSERT INTO orders
-        (owner_user_id, provider_id, kind, source_ref, amount_cents, currency, status)
-      VALUES (
-        ${userId}, ${provider_id}, ${kind}, ${source_ref ?? null},
-        ${amountToCharge}, ${currency ?? "ARS"}, 'pending'
-      )
-      RETURNING *
-    `;
-    const order = orderRows[0];
-
-    // 1b. Priced line items (product shop-catalog path only). unit_cents + product_id come from the
-    //     catalog (server-trusted); product_id ties each line to its catalog row for the stock hook.
-    for (const line of lines) {
-      await sql`
-        INSERT INTO order_items (order_id, name, quantity, unit_cents, product_id)
-        VALUES (${order.id}, ${line.name}, ${line.quantity}, ${line.unit_cents}, ${line.product_id})
+    //    Steps 1-2 share a savepoint: when the rail refuses (the provider has not connected it, MercadoPago is down...)
+    //    the order and its lines are rolled back with it. The route answers that failure with its own clean response,
+    //    which COMMITs the request transaction, so without the savepoint every failed attempt left a "pending" order in
+    //    the owner's and the shop's order lists.
+    const { order, result } = await withSavepoint(async () => {
+      const orderRows = await sql`
+        INSERT INTO orders
+          (owner_user_id, provider_id, kind, source_ref, amount_cents, currency, status)
+        VALUES (
+          ${userId}, ${provider_id}, ${kind}, ${source_ref ?? null},
+          ${amountToCharge}, ${currency ?? "ARS"}, 'pending'
+        )
+        RETURNING *
       `;
-    }
+      const order = orderRows[0];
 
-    // 2. Create the rail checkout + pending payment via the provider-agnostic layer.
-    const idempotencyKey = idempotency_key || `order-${order.id}`;
-    const result = await createCheckout(order, { rail, idempotencyKey });
+      // 1b. Priced line items (product shop-catalog path only). unit_cents + product_id come from the
+      //     catalog (server-trusted); product_id ties each line to its catalog row for the stock hook.
+      for (const line of lines) {
+        await sql`
+          INSERT INTO order_items (order_id, name, quantity, unit_cents, product_id)
+          VALUES (${order.id}, ${line.name}, ${line.quantity}, ${line.unit_cents}, ${line.product_id})
+        `;
+      }
+
+      // 2. Create the rail checkout + pending payment via the provider-agnostic layer.
+      const idempotencyKey = idempotency_key || `order-${order.id}`;
+      const result = await createCheckout(order, { rail, idempotencyKey });
+      return { order, result };
+    });
 
     try { paymentAttempt.add(1, { rail }); } catch {}
 
@@ -407,7 +422,7 @@ async function POST(request) {
       );
     }
     if (error instanceof PaymentsNotConfiguredError || error.status === 503) {
-      return Response.json({ error: error.message }, { status: 503 });
+      return paymentsUnavailableResponse(request);
     }
     if (error.status === 400) {
       return Response.json({ error: error.message }, { status: 400 });

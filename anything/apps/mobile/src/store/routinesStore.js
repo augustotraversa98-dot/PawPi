@@ -9,6 +9,7 @@ import { liveSnoozedIds } from "@/utils/snoozedAlarms";
 import { fetchResolvedIds, resolutionCandidates } from "@/utils/householdResolution";
 import { routinesQueryKey, fetchRoutinesRaw } from "@/utils/routinesQuery";
 import { normalizeRoutineShape } from "@/utils/routineShape";
+import { resumeScheduleStamps } from "@/utils/routineResume";
 
 // The medicine's name. Today's form saves `medicationName`; some stored rows (Aug 2026) hold it as `name`, and their
 // reminders read "Medication" instead of "Apoquel". Read-only: the row is not rewritten.
@@ -701,6 +702,8 @@ const useRoutinesStore = create((set, get) => ({
     if (!routine) return;
 
     const newIsActive = !routine.isActive;
+    // Resuming: the paused days must not come back as missed in "Vencidos" (see routineResume).
+    const stamps = newIsActive ? resumeScheduleStamps(routine) : {};
 
     try {
       // Optimistically update UI
@@ -713,7 +716,7 @@ const useRoutinesStore = create((set, get) => ({
       // Update in database. updateRoutine already takes the routine's future reminders away and re-generates them
       // from the saved row: none while paused, the full schedule (and the early heads-ups) once resumed. Doing it a
       // second time here from the pre-save copy only raced that pass.
-      await get().updateRoutine(id, { isActive: newIsActive });
+      await get().updateRoutine(id, { isActive: newIsActive, ...stamps });
     } catch (error) {
       // Revert on error
       set((state) => ({

@@ -1,4 +1,5 @@
 import React, { useState } from "react";
+import useSingleFlight from "@/hooks/useSingleFlight";
 import { COLORS } from "@/constants/theme";
 import {
   View,
@@ -119,7 +120,10 @@ export default function FoodWaterTrackerModal({
     setWaterNotes("");
   };
 
-  const handleQuickLog = async () => {
+  // One tap, one log: the save buttons were disabled only through isPending, which turns true after a re-render,
+  // so a quick double tap on a busy phone logged the same entry twice (Pee / Vomit got the same fix, night run 2).
+  const singleFlight = useSingleFlight();
+  const handleQuickLog = () => singleFlight(async () => {
     // Determine current meal type based on time
     const hour = new Date().getHours();
     let currentMealType = "breakfast";
@@ -144,9 +148,9 @@ export default function FoodWaterTrackerModal({
       // Error already handled by mutation
       console.error("Quick log failed:", error);
     }
-  };
+  });
 
-  const handleDetailedFoodSubmit = async () => {
+  const handleDetailedFoodSubmit = () => singleFlight(async () => {
     try {
       await logFoodMutation.mutateAsync({
         mealType,
@@ -167,9 +171,9 @@ export default function FoodWaterTrackerModal({
       // Error already handled by mutation
       console.error("Detailed food submit failed:", error);
     }
-  };
+  });
 
-  const handleWaterSubmit = async () => {
+  const handleWaterSubmit = () => singleFlight(async () => {
     try {
       await logFoodMutation.mutateAsync({
         mealType: "water",
@@ -186,7 +190,7 @@ export default function FoodWaterTrackerModal({
       // Error already handled by mutation
       console.error("Water submit failed:", error);
     }
-  };
+  });
 
   const handleClose = () => {
     closeTimer.clear();

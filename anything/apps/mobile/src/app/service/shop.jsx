@@ -148,7 +148,7 @@ function BrowseTab({ onOpenShop }) {
   // what's on screen.
   return (
     <FlatList
-      data={isLoading || isError || !hasShops ? [] : shops}
+      data={isLoading || !hasShops ? [] : shops}
       keyExtractor={(s) => String(s.id)}
       contentContainerStyle={{ padding: 16, paddingBottom: 80 }}
       initialNumToRender={8}
@@ -196,7 +196,7 @@ function BrowseTab({ onOpenShop }) {
           <View style={{ paddingVertical: 48, alignItems: "center" }}>
             <ActivityIndicator color={COLORS.coral} />
           </View>
-        ) : isError ? (
+        ) : isError && shops === undefined ? (
           <EmptyState
             title={t("shop.couldNotLoadShops")}
             body={t("shop.pullDownRetry")}
@@ -282,7 +282,7 @@ function OrdersTab() {
         <View style={{ paddingVertical: 48, alignItems: "center" }}>
           <ActivityIndicator color={COLORS.coral} />
         </View>
-      ) : isError ? (
+      ) : isError && orders === undefined ? (
         <EmptyState title={t("shop.couldNotLoadOrders")} body={t("shop.pullDownRetry")} />
       ) : !orders || orders.length === 0 ? (
         <EmptyState
@@ -370,7 +370,7 @@ function SubscriptionsTab() {
         <View style={{ paddingVertical: 48, alignItems: "center" }}>
           <ActivityIndicator color={COLORS.coral} />
         </View>
-      ) : isError ? (
+      ) : isError && subs === undefined ? (
         <EmptyState title={t("shop.couldNotLoadPlans")} body={t("shop.pullDownRetry")} />
       ) : !subs || subs.length === 0 ? (
         <EmptyState

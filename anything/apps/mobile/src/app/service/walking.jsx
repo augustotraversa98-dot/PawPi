@@ -34,6 +34,7 @@ import {
   useCancelWalkRequest,
 } from "@/hooks/useProviders";
 import { useCurrentPet } from "@/hooks/usePetProfile";
+import { alertPermissionDenied } from "@/utils/permissionAlert";
 import RatingBadge from "@/components/Providers/RatingBadge";
 import ProviderListControls, {
   useProviderListFilter,
@@ -164,8 +165,10 @@ export default function WalkingScreen() {
     sendingRef.current = true;
     let lat = null;
     let lng = null;
+    let permissionRefused = false;
     try {
       const { status } = await Location.requestForegroundPermissionsAsync();
+      permissionRefused = status !== "granted";
       if (status === "granted") {
         const loc = await Location.getCurrentPositionAsync({
           accuracy: Location.Accuracy.Balanced,
@@ -179,10 +182,12 @@ export default function WalkingScreen() {
     if (lat == null || lng == null) {
       setFindingNow(false);
       sendingRef.current = false;
-      Alert.alert(
-        t("walkRequests.locationNeededTitle", "Location needed"),
-        t("walkRequests.locationNeededBody", "Turn on location so nearby walkers can find you."),
-      );
+      const title = t("walkRequests.locationNeededTitle", "Location needed");
+      const body = t("walkRequests.locationNeededBody", "Turn on location so nearby walkers can find you.");
+      // Refused (and, once blocked, never asked again by the system): only the phone's settings can turn it back on,
+      // so offer them instead of an OK that leaves the same dead end on every tap.
+      if (permissionRefused) alertPermissionDenied(t, title, body);
+      else Alert.alert(title, body);
       return;
     }
     try {
@@ -375,7 +380,7 @@ export default function WalkingScreen() {
           <View style={{ paddingVertical: 48, alignItems: "center" }}>
             <ActivityIndicator color={COLORS.coral} />
           </View>
-        ) : isError ? (
+        ) : isError && providers === undefined ? (
           <EmptyState
             title={t("walking.couldNotLoadTitle")}
             body={t("walking.couldNotLoadBody")}

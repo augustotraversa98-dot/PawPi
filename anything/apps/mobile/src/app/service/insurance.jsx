@@ -149,7 +149,7 @@ export default function InsuranceScreen() {
         </Text>
         {isLoading ? (
           <Text style={[TYPE.body, { color: COLORS.mutedBrown }]}>{t("common.loading")}</Text>
-        ) : isError ? (
+        ) : isError && insurers.length === 0 ? (
           <ErrorState testID="insurers-error" message={t("insurance.couldNotLoadInsurers")} onRetry={() => refetch()} />
         ) : insurers.length === 0 ? (
           <Text testID="insurers-empty" style={[TYPE.body, { color: COLORS.mutedBrown }]}>

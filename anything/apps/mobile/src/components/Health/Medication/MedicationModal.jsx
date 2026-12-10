@@ -56,6 +56,7 @@ import RoutineMedsSection from "./RoutineMedsSection";
 import { useRoutineMeds } from "@/hooks/useRoutineMeds";
 import { canonicalizeDateValue } from "@/utils/canonicalDateTime";
 import { friendlyErrorMessage } from "@/utils/appAlert";
+import useSingleFlight from "@/hooks/useSingleFlight";
 
 const C = {
   cream: COLORS.cream,
@@ -449,6 +450,9 @@ export default function MedicationModal({
     </TouchableOpacity>
   );
 
+  // One save at a time: `disabled={pending}` lands a render after the first tap, so a quick double tap on Save
+  // created the medication / vaccine / preventive twice (sweep 2026-12-10, dupes).
+  const singleFlight = useSingleFlight();
   const formActions = (onSave, pending) => (
     <View style={{ flexDirection: "row", gap: 10, marginTop: 16 }}>
       <TouchableOpacity
@@ -460,7 +464,7 @@ export default function MedicationModal({
       </TouchableOpacity>
       <TouchableOpacity
         accessibilityRole="button"
-        onPress={onSave}
+        onPress={() => singleFlight(onSave)}
         disabled={pending}
         style={{ flex: 1, backgroundColor: pending ? C.mutedBrown + "60" : C.coral, borderRadius: 12, padding: 14, alignItems: "center" }}
       >

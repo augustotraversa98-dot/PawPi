@@ -13,6 +13,7 @@ import { PressableScale } from "@/components/ui";
 import { COLORS, TYPE, SPACING, RADIUS, MATERIALS } from "@/constants/theme";
 import KeyboardSafeSheet from "@/components/KeyboardSafeSheet";
 import { parseWholeNumber, WALK_MINUTES_MAX } from "@/utils/decimal";
+import useSingleFlight from "@/hooks/useSingleFlight";
 
 // FF2 — a compact "Log a walk" sheet a FAMILY caregiver opens for a pet SHARED with them (from the
 // "Shared with me" tab). Posts to /api/health/walk-logs for the given petId; the server anchors the
@@ -59,12 +60,15 @@ export default function CaregiverLogWalkModal({ visible, petId, petName, onClose
     },
   });
 
+  // One save at a time: `disabled={isPending}` lands a render after the first tap, so a quick double tap logged
+  // the walk twice. The mutation's own onError still shows the alert.
+  const singleFlight = useSingleFlight();
   const save = () => {
     if (parseWholeNumber(duration, { max: WALK_MINUTES_MAX }).invalid) {
       Alert.alert(t("common.error"), t("common.invalidMinutes"));
       return;
     }
-    logWalk.mutate();
+    singleFlight(() => logWalk.mutateAsync().catch(() => {}));
   };
 
   return (

@@ -16,6 +16,7 @@ import {
 } from "@/utils/headsUpReminders";
 import { toDateStr } from "@/utils/wellnessLog";
 import { usePendingMedicalLogs } from "@/utils/offlineOutbox";
+import { withSnapshot } from "@/utils/offlineSnapshot";
 
 // Lookback for past-due ("Overdue") enumeration. Instances older than this age out
 // of Overdue silently. Configurable here; the resolver bounds the DB fetch to match.
@@ -30,10 +31,15 @@ function usePetList(name, url, pick, petId) {
     queryKey: Array.isArray(name) ? name : [name, petId],
     queryFn: async () => {
       if (!petId) return [];
-      const res = await fetch(url);
-      if (!res.ok) throw new Error(`Failed to fetch ${Array.isArray(name) ? name[1] : name}`);
-      const data = await res.json();
-      return pick(data) ?? [];
+      // Offline: the last list read on this phone (utils/offlineSnapshot). Without the logs and skips, a cold start in
+      // airplane mode would show every dose of the last 30 days as missed.
+      const label = Array.isArray(name) ? name.slice(0, 2).join(".") : name;
+      return withSnapshot(`today.${label}.${petId}`, async () => {
+        const res = await fetch(url);
+        if (!res.ok) throw new Error(`Failed to fetch ${Array.isArray(name) ? name[1] : name}`);
+        const data = await res.json();
+        return pick(data) ?? [];
+      });
     },
     enabled: !!petId,
     staleTime: 1000 * 60,

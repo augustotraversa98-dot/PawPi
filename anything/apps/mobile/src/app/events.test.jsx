@@ -116,6 +116,19 @@ it("shows an empty state when there are no events", async () => {
   expect(await findByTestId("events-empty")).toBeTruthy();
 });
 
+// React Query keeps `data` and flips isError when a refetch fails (pull-down, the refetch after an RSVP, or a
+// reconnect on a flaky network): the events already on screen must stay; the error shows only with nothing cached.
+it("a failed refresh keeps the cached events; the error shows only with nothing cached", async () => {
+  mockEvents = { data: [EVENT], isLoading: false, isError: true, refetch: jest.fn() };
+  const utils = render(<EventsScreen />);
+  expect(await utils.findByTestId("event-9")).toBeTruthy();
+  expect(utils.queryByTestId("events-error")).toBeNull();
+
+  mockEvents = { data: undefined, isLoading: false, isError: true, refetch: jest.fn() };
+  utils.rerender(<EventsScreen />);
+  expect(await utils.findByTestId("events-error")).toBeTruthy();
+});
+
 // ── 2.80: add-to-calendar is gated on a "going" RSVP ──
 it("hides the add-to-calendar button until the user is going", async () => {
   const { findByTestId, queryByTestId } = render(<EventsScreen />);

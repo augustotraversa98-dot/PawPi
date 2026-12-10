@@ -1,7 +1,9 @@
 // EntryPoint recovery: a post-login failure (non-auth 5xx / network) must offer Try again AND a way
-// out (Start over / back) that clears the stored session — it can never strand the user.
+// out (Start over / back) that clears the stored session — it can never strand the user. The way out
+// signs the user out, so it asks first: a tap on Back while merely offline must not sign anyone out.
 
 import React from "react";
+import { Alert } from "react-native";
 import { render, fireEvent, waitFor } from "@testing-library/react-native";
 
 const mockReplace = jest.fn();
@@ -41,18 +43,46 @@ test("5xx on /api/pets → retry screen with Start over that clears auth and goe
         : { ok: true, status: 200, json: async () => ({ providers: [] }) },
     ),
   );
+  const alertSpy = jest.spyOn(Alert, "alert");
+  const confirmSignOut = () => {
+    const buttons = alertSpy.mock.calls.at(-1)[2];
+    buttons.find((b) => b.style === "destructive").onPress();
+  };
   const { findByText, getByLabelText } = render(<EntryPoint />);
   await findByText("Try again");
 
   fireEvent.press(await findByText("Start over"));
+  // Asks first: nothing is cleared until the user confirms "Sign out".
+  expect(alertSpy).toHaveBeenCalledWith("Sign out?", expect.stringContaining("Try again"), expect.any(Array));
+  expect(mockSetAuth).not.toHaveBeenCalled();
+  confirmSignOut();
   expect(mockSetAuth).toHaveBeenCalledWith(null);
   expect(mockReplace).toHaveBeenCalledWith("/welcome");
 
   mockSetAuth.mockClear();
   mockReplace.mockClear();
   fireEvent.press(getByLabelText("Back"));
+  expect(mockSetAuth).not.toHaveBeenCalled();
+  confirmSignOut();
   expect(mockSetAuth).toHaveBeenCalledWith(null);
   expect(mockReplace).toHaveBeenCalledWith("/welcome");
+  alertSpy.mockRestore();
+});
+
+test("offline retry screen: Back then Cancel keeps the user signed in and on the retry screen", async () => {
+  global.fetch = jest.fn(() => Promise.reject(new TypeError("Network request failed")));
+  const alertSpy = jest.spyOn(Alert, "alert");
+  const { findByText, getByLabelText, getByText } = render(<EntryPoint />);
+  await findByText("Try again");
+
+  fireEvent.press(getByLabelText("Back"));
+  const buttons = alertSpy.mock.calls.at(-1)[2];
+  buttons.find((b) => b.style === "cancel").onPress?.();
+
+  expect(mockSetAuth).not.toHaveBeenCalled();
+  expect(mockReplace).not.toHaveBeenCalled();
+  expect(getByText("Try again")).toBeTruthy();
+  alertSpy.mockRestore();
 });
 
 test("a malformed stored token is cleared, not retried forever", async () => {

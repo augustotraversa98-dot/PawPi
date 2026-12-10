@@ -2,7 +2,7 @@
 // posts title/body/category.
 
 import React from "react";
-import { render, fireEvent } from "@testing-library/react-native";
+import { render, fireEvent, act } from "@testing-library/react-native";
 
 let mockCreate;
 
@@ -72,4 +72,15 @@ test("posts the thread with title/body/category", () => {
     body: "Any tips",
     category: "Training",
   });
+});
+
+test("a double tap on Post creates ONE thread; after a failure the next tap posts again", () => {
+  const { getByTestId } = render(<ForumComposeScreen />);
+  fireEvent.changeText(getByTestId("compose-title"), "Leash pulling?");
+  fireEvent.press(getByTestId("compose-submit"));
+  fireEvent.press(getByTestId("compose-submit"));
+  expect(mockCreate.mutate).toHaveBeenCalledTimes(1);
+  act(() => mockCreate.mutate.mock.calls[0][1].onSettled());
+  fireEvent.press(getByTestId("compose-submit"));
+  expect(mockCreate.mutate).toHaveBeenCalledTimes(2);
 });

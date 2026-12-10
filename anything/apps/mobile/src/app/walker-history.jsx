@@ -84,7 +84,8 @@ export default function WalkerHistoryScreen() {
             title={t("walkHistory.noWorkspaceTitle", "No walker workspace")}
             body={t("walkHistory.noWorkspaceBody", "You're not active staff of a walking provider yet.")}
           />
-        ) : isError ? (
+        ) : isError && sessions === undefined ? (
+          // Only with nothing cached: a failed pull-to-refresh keeps the walks already on screen.
           <EmptyState
             title={t("walkHistory.errorTitle", "Couldn't load history")}
             body={t("walkHistory.errorBody", "Pull down to try again.")}

@@ -909,6 +909,7 @@
       "addNote": "Add a note",
       "addNoteA11y": "Add a note to {{title}}",
       "noteSaved": "Note saved to {{title}}",
+      "savedOffline": "Thanks! {{title}} is saved on this phone and will sync when you're back online",
       "actionWalkDone": "Walk done",
       "doneAteAt": "Ate · {{time}}",
       "doneWalkedAt": "Walked · {{time}}",
@@ -1580,6 +1581,7 @@
     "fareHint": "The provider sets the fare and confirms. You can pay once it's confirmed (payments may not be set up yet).",
     "myTrips": "MY TRIPS",
     "noTripsYet": "No trips yet.",
+    "couldNotLoadTrips": "Couldn't load your trips. Pull down to try again.",
     "provider": "Provider",
     "fare": "Fare",
     "paid": "✓ Paid",
@@ -2309,7 +2311,9 @@
       "title": "Accepting walks now",
       "hint": "Let nearby owners know you're available right now",
       "until": "You're available until {{time}}",
-      "error": "Couldn't update your status"
+      "error": "Couldn't update your status",
+      "noLocationTitle": "You're available, but nearby owners can't find you",
+      "noLocationBody": "Without your location, \"walk now\" requests from nearby owners can't reach you. Turn on location for PawPi to get them. Owners who choose you directly can still send you requests."
     },
     "bookings": {
       "title": "Bookings",
@@ -3421,6 +3425,9 @@
     "startOver": "Start over",
     "tryAgain": "Try again",
     "couldntReach": "We couldn't reach PawPi. Check your connection and try again.",
+    "startOverConfirmTitle": "Sign out?",
+    "startOverConfirmBody": "You'll need to sign in again. If you're only offline, tap Try again instead — you stay signed in.",
+    "startOverConfirm": "Sign out",
     "oneMoment": "This will only take a moment…",
     "vetAccessLink": "Access for vets & businesses",
     "tagline": "Your pet's daily care, moments, and community — all in one place.",
