@@ -1,7 +1,7 @@
 import sql from "@/app/api/utils/sql";
 import { auth } from "@/auth";
 import { resolveUserId } from "@/app/api/utils/currentUser";
-import { withRequestContext } from "@/app/api/utils/requestContext";
+import { withRequestContext, withSavepoint } from "@/app/api/utils/requestContext";
 import { createCheckout } from "@/app/api/utils/payments";
 import { bizNotifyBody } from "@/app/api/utils/notify";
 import { notifyProviderTeam } from "@/app/api/utils/providerNotify";
@@ -12,6 +12,7 @@ import {
 } from "@/app/api/utils/payments/config";
 import { recordBusinessEvent } from "@/lib/telemetry/business";
 import { isUnclaimedProvider, unclaimedProviderResponse } from "@/app/api/utils/providerClaim";
+import { paymentsUnavailableResponse } from "@/app/api/utils/payments/unavailable";
 
 // POST /api/pets/[id]/shop-checkout — the OWNER turns a CART into a paid 'product' order.
 // Phase 2 ticket 2.11 (docs/phase2-tickets/2.11-shop-ecommerce.md).
@@ -190,30 +191,36 @@ async function POST(request, { params }) {
     // Create the 'product' order as the paying owner (RLS WITH CHECK: owner_user_id = me).
     // fulfillment_type + shipping_address are additive (0073): a pickup order stores
     // 'pickup' + null exactly as a pre-P4b order did.
-    const orderRows = await sql`
-      INSERT INTO orders
-        (owner_user_id, provider_id, kind, amount_cents, currency, status,
-         fulfillment_type, shipping_address)
-      VALUES (
-        ${userId}, ${provider_id}, 'product', ${amountCents}, 'ARS', 'pending',
-        ${fulfillmentType},
-        ${shippingAddress != null ? sql.json(shippingAddress) : null}
-      )
-      RETURNING *
-    `;
-    const order = orderRows[0];
-
-    // Persist the priced line items (product_id ties each to its catalog row for stock).
-    for (const line of lines) {
-      await sql`
-        INSERT INTO order_items (order_id, name, quantity, unit_cents, product_id)
-        VALUES (${order.id}, ${line.name}, ${line.quantity}, ${line.unit_cents}, ${line.product_id})
+    // The order, its lines and the rail call share a savepoint: when the rail refuses (keys not set, the shop has not
+    // connected MercadoPago...) they are rolled back together. The clean 503/409 below COMMITs the request transaction,
+    // so without it every failed attempt left a "pending" order in the owner's and the shop's order lists.
+    const { order, result } = await withSavepoint(async () => {
+      const orderRows = await sql`
+        INSERT INTO orders
+          (owner_user_id, provider_id, kind, amount_cents, currency, status,
+           fulfillment_type, shipping_address)
+        VALUES (
+          ${userId}, ${provider_id}, 'product', ${amountCents}, 'ARS', 'pending',
+          ${fulfillmentType},
+          ${shippingAddress != null ? sql.json(shippingAddress) : null}
+        )
+        RETURNING *
       `;
-    }
+      const order = orderRows[0];
 
-    // Hand off to the 2.3 payment layer — same createCheckout the generic checkout uses.
-    const idempotencyKey = idempotency_key || `order-${order.id}`;
-    const result = await createCheckout(order, { rail, idempotencyKey });
+      // Persist the priced line items (product_id ties each to its catalog row for stock).
+      for (const line of lines) {
+        await sql`
+          INSERT INTO order_items (order_id, name, quantity, unit_cents, product_id)
+          VALUES (${order.id}, ${line.name}, ${line.quantity}, ${line.unit_cents}, ${line.product_id})
+        `;
+      }
+
+      // Hand off to the 2.3 payment layer — same createCheckout the generic checkout uses.
+      const idempotencyKey = idempotency_key || `order-${order.id}`;
+      const result = await createCheckout(order, { rail, idempotencyKey });
+      return { order, result };
+    });
 
     // PROVIDER NOTIFICATION (BN2 biz_order) — a new product order for this store. actor =
     // the paying owner so the provider team is notified.
@@ -249,7 +256,7 @@ async function POST(request, { params }) {
       );
     }
     if (error instanceof PaymentsNotConfiguredError || error.status === 503) {
-      return Response.json({ error: error.message }, { status: 503 });
+      return paymentsUnavailableResponse(request);
     }
     if (error.status === 400) {
       return Response.json({ error: error.message }, { status: 400 });

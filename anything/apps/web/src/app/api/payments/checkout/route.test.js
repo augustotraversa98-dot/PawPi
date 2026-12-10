@@ -27,6 +27,20 @@ vi.mock('@/auth', () => ({ auth: vi.fn() }));
 vi.mock('@/app/api/utils/sql', () => ({ default: vi.fn() }));
 vi.mock('@/app/api/utils/currentUser', () => ({ resolveUserId: vi.fn() }));
 vi.mock('@/app/api/utils/payments', () => ({ createCheckout: vi.fn() }));
+// withSavepoint runs its callback as before (no request transaction in a unit test); the spy records which statements ran
+// inside it, so a refused checkout is known to roll its order back.
+const savepointLog = { depth: 0, inside: [] };
+vi.mock('@/app/api/utils/requestContext', async (importOriginal) => ({
+  ...(await importOriginal()),
+  withSavepoint: vi.fn(async (fn) => {
+    savepointLog.depth += 1;
+    try {
+      return await fn();
+    } finally {
+      savepointLog.depth -= 1;
+    }
+  }),
+}));
 // Provider notification does its own DB work; mock it so it can't shift the sql call sequence the
 // pricing assertions rely on.
 vi.mock('@/app/api/utils/providerNotify', () => ({ notifyProviderTeam: vi.fn() }));
@@ -46,6 +60,16 @@ const jsonReq = (body) =>
 
 beforeEach(() => {
   vi.clearAllMocks();
+  // The platform's MercadoPago keys are set (placeholders): the rail is configured unless a test unsets them.
+  vi.stubEnv('MP_CLIENT_ID', 'test-client');
+  vi.stubEnv('MP_CLIENT_SECRET', 'test-secret');
+  vi.stubEnv('MP_WEBHOOK_SECRET', 'test-webhook');
+  savepointLog.inside = [];
+  sql.mockImplementation((strings, ...values) => {
+    const text = strings.join(' ');
+    if (savepointLog.depth > 0) savepointLog.inside.push(text);
+    return Promise.resolve(text.includes('INSERT INTO orders') ? [{ id: 10, amount_cents: 10000 }] : []);
+  });
   vi.spyOn(console, 'error').mockImplementation(() => {});
   resolveUserId.mockResolvedValue(7);
 });
@@ -114,13 +138,47 @@ describe('POST /api/payments/checkout — plumbing', () => {
     );
   });
 
-  it('payments-not-configured → 503', async () => {
+  it('payments-not-configured (thrown by the payment layer) → 503 with a plain sentence, not the env-key wording', async () => {
     auth.mockResolvedValue(SESSION);
     sql.mockResolvedValueOnce([{ id: 10, amount_cents: 10000 }]);
     createCheckout.mockRejectedValue(new PaymentsNotConfiguredError('mercadopago'));
     const res = await POST(jsonReq(DONATION));
     expect(res.status).toBe(503);
-    expect((await res.json()).error).toMatch(/not configured/i);
+    const data = await res.json();
+    expect(data.code).toBe('payments_not_configured');
+    expect(data.error).not.toMatch(/env|rail|keys/i);
+  });
+
+  it('the rail has no platform keys → 503 before anything is priced or an order is written', async () => {
+    vi.stubEnv('MP_CLIENT_ID', '');
+    auth.mockResolvedValue(SESSION);
+    const req = new Request('http://localhost/api/payments/checkout', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', 'accept-language': 'es-AR' },
+      body: JSON.stringify(DONATION),
+    });
+    const res = await POST(req);
+    expect(res.status).toBe(503);
+    const data = await res.json();
+    expect(data.code).toBe('payments_not_configured');
+    expect(data.error).toBe(data.message_es);
+    expect(data.message_es).toMatch(/No se cobró nada/);
+    expect(data.message_en).toMatch(/Nothing was charged/);
+    expect(sql).not.toHaveBeenCalled(); // nothing priced, no order written
+    expect(createCheckout).not.toHaveBeenCalled();
+  });
+
+  it('a refused checkout rolls its order back: the order INSERT and the rail call share one savepoint', async () => {
+    auth.mockResolvedValue(SESSION);
+    let ranInsideSavepoint = false;
+    createCheckout.mockImplementation(async () => {
+      ranInsideSavepoint = savepointLog.depth > 0;
+      throw new ProviderPaymentAccountError('mercadopago', 'not_connected');
+    });
+    const res = await POST(jsonReq(DONATION));
+    expect(res.status).toBe(409);
+    expect(ranInsideSavepoint).toBe(true);
+    expect(savepointLog.inside.some((q) => q.includes('INSERT INTO orders'))).toBe(true);
   });
 
   it('provider-not-connected → 409 with code (NOT the platform 503)', async () => {
