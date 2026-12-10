@@ -4,6 +4,7 @@
 // Run under Europe/Rome (main suite) and America/Argentina/Buenos_Aires (tz-negative).
 import { buildResolutionIndex, buildOverdueReminders } from "./reminderResolution";
 import { resumeScheduleStamps } from "./routineResume";
+import { generateOverdueInstances } from "./reminderGenerator";
 import { ROUTINE_TYPES } from "../data/routinesData";
 
 export function defineResumeTests() {
@@ -43,7 +44,11 @@ export function defineResumeTests() {
   const photo = { ...base, type: ROUTINE_TYPES.PHOTO_CHECK, photoCheckSchedule: [{ bodyArea: "eyes", frequency: "daily", preferredTime: "09:00", reminderEnabled: true }] };
 
   test("a daily wellness check resumed today lists only today's check, not the paused month", () => {
-    expect(overdue({ ...wellness, isActive: true }).length).toBe(31); // the bug: every past day
+    // The bug: every past day was derived. (Overdue itself now lists only the newest missed check, so the window
+    // is asserted on the generator.)
+    const past = (r) => generateOverdueInstances(r, { lookbackDays: 30, now: NOW });
+    expect(past({ ...wellness, isActive: true }).length).toBe(31);
+    expect(days(past(resumed(wellness)))).toEqual(["12/10 10:00"]);
     expect(days(overdue(resumed(wellness)))).toEqual(["12/10 10:00"]);
   });
 

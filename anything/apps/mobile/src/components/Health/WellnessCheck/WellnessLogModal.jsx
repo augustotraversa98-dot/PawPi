@@ -1,6 +1,6 @@
 import { normalizeWeightUnit } from "@/utils/weightUnitAlias";
 import { COLORS } from "@/constants/theme";
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import {
   View,
   Text,
@@ -67,6 +67,7 @@ export default function WellnessLogModal({ visible, reminder, onClose, onSaved }
 
   const [activeTab, setActiveTab] = useState("add");
   const [isSaving, setIsSaving] = useState(false);
+  const savingRef = useRef(false);
   const [form, setForm] = useState(() => initialFormValues(checkType));
 
   // History (also the source of the default weight unit). Hits the right endpoint
@@ -107,6 +108,8 @@ export default function WellnessLogModal({ visible, reminder, onClose, onSaved }
   const setNote = (note) => setForm((f) => ({ ...f, note }));
 
   const handleSave = async () => {
+    // One save per press: a quick double tap lands before the disabled button re-renders.
+    if (savingRef.current) return;
     if (!reminder || !petId) {
       Alert.alert(t("health.wellness.saveTitleNoPet"), t("health.wellness.saveBodyNoPet"));
       return;
@@ -118,6 +121,7 @@ export default function WellnessLogModal({ visible, reminder, onClose, onSaved }
     }
 
     try {
+      savingRef.current = true;
       setIsSaving(true);
       const { endpoint, body } = buildWellnessLogPayload(reminder, form);
       const res = await fetch(endpoint, {
@@ -136,13 +140,17 @@ export default function WellnessLogModal({ visible, reminder, onClose, onSaved }
           : ["health", "wellness-logs"],
       });
 
-      // Complete ONLY this reminder instance, then show the entry in history.
+      // Complete ONLY this reminder instance, then close: the check is logged (Today shows the confirmation and the
+      // entry is in History). Staying open on History kept the saved answer in the form, so closing asked
+      // "Discard changes?" for a check already saved, and the still-open form invited a second save (TestFlight
+      // build 44: two "Chequeo general" logs 11 s apart).
       onSaved?.(reminder.id);
-      setActiveTab("history");
+      onClose?.();
     } catch (err) {
       console.error("[WellnessLogModal] save failed", err);
       Alert.alert(t("health.wellness.saveErrorTitle"), t("health.wellness.saveErrorBody"));
     } finally {
+      savingRef.current = false;
       setIsSaving(false);
     }
   };
