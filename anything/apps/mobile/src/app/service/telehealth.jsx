@@ -33,6 +33,7 @@ import { isTelehealthJoinTooEarly } from "@/utils/telehealthJoinGate";
 import { formatDisplayDate, formatDisplayTime } from "@/utils/canonicalDateTime";
 import { useTranslation } from "react-i18next";
 import { friendlyErrorMessage } from "@/utils/appAlert";
+import useSingleFlight from "@/hooks/useSingleFlight";
 
 // Telehealth discovery + consults (ticket 2.18). A consult IS a normal booking — tapping a
 // vet opens the shared provider profile carrying capability='telehealth' (the generalized
@@ -173,7 +174,10 @@ function ConsultCard({ consult, petId }) {
   const tooEarly =
     joinable && isTelehealthJoinTooEarly(consult, { sessionStatus: consult.status });
 
-  const onJoin = async () => {
+  // One request at a time: `disabled={isPending}` lands a render after the first tap, so a quick double tap sent it twice.
+  const singleFlight = useSingleFlight();
+  const onJoin = () => singleFlight(runOnJoin);
+  const runOnJoin = async () => {
     setError(null);
     setNotReadyMessage(null);
     try {

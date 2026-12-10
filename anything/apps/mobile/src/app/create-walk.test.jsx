@@ -57,7 +57,11 @@ jest.mock("@/hooks/usePetProfile", () => ({
   useCurrentPet: () => ({ data: { id: 1, name: "Rex" } }),
 }));
 jest.mock("@/hooks/useSocialWalks", () => ({
-  useCreateSocialWalk: () => ({ mutate: mockMutate, isPending: false }),
+  useCreateSocialWalk: () => ({
+    mutate: (...args) => { mockMutate(...args); },
+    mutateAsync: (...args) => mockMutate(...args),
+    isPending: false,
+  }),
 }));
 jest.mock("@/hooks/useSearch", () => ({
   useDebouncedValue: (v) => v,
@@ -70,7 +74,7 @@ jest.mock("@/hooks/useSearch", () => ({
 import CreateWalkPage from "./create-walk";
 
 beforeEach(() => {
-  mockMutate = jest.fn();
+  mockMutate = jest.fn(() => Promise.resolve({}));
   mockPickedDate = "2099-09-01";
 });
 
@@ -132,4 +136,16 @@ test("Spanish: the past-time note is translated", () => {
   const en = require("@/i18n/locales/en.json");
   expect(es.createWalk.pastTime).toBeTruthy();
   expect(es.createWalk.pastTime).not.toBe(en.createWalk.pastTime);
+});
+
+// Sweep round 2 (dupes): `disabled` follows isPending, which turns true a render after the first tap, so a quick
+// double tap on Create posted two identical walks. The submit now runs through useSingleFlight.
+test("two quick taps on Create walk post ONE walk", () => {
+  mockMutate = jest.fn(() => new Promise(() => {})); // still in flight when the second tap lands
+  const api = render(<CreateWalkPage />);
+  fillCommon(api);
+  fireEvent.press(api.getByTestId("mock-pick-pin"));
+  fireEvent.press(api.getByTestId("create-walk-submit"));
+  fireEvent.press(api.getByTestId("create-walk-submit"));
+  expect(mockMutate).toHaveBeenCalledTimes(1);
 });

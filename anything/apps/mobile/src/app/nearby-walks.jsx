@@ -28,6 +28,7 @@ import {
   Lock,
 } from "lucide-react-native";
 import { useTranslation } from "react-i18next";
+import useSingleFlight from "@/hooks/useSingleFlight";
 import { useSocialWalks, useJoinSocialWalk } from "@/hooks/useSocialWalks";
 import { useCurrentPet } from "@/hooks/usePetProfile";
 import { ModerationMenu } from "@/components/moderation/ModerationMenu";
@@ -101,10 +102,13 @@ export default function NearbyWalksPage() {
   const [joinMessage, setJoinMessage] = useState("");
   const joinMutation = useJoinSocialWalk();
 
+  // One request at a time: `disabled={isPending}` lands a render after the first tap, so a quick double tap sent the join request twice.
+  // The hook's own onError still shows the alert.
+  const singleFlight = useSingleFlight();
   const handleJoinRequest = () => {
     if (!currentPet?.id || !selectedWalk) return;
 
-    joinMutation.mutate(
+    singleFlight(() => joinMutation.mutateAsync(
       {
         socialWalkId: selectedWalk.id,
         petId: currentPet.id,
@@ -116,7 +120,7 @@ export default function NearbyWalksPage() {
           setJoinMessage("");
         },
       },
-    );
+    ).catch(() => {}));
   };
 
   // The message typed for one walk must not ride along with the next walk's request.

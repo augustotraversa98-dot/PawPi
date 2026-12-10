@@ -62,7 +62,9 @@ beforeEach(() => {
     refetch: jest.fn(),
   };
   mockInvited = { data: [], isLoading: false, refetch: jest.fn() };
-  mockJoin = { mutate: jest.fn(), isPending: false };
+  const mutateAsync = jest.fn(() => Promise.resolve({}));
+  // `mutate` and `mutateAsync` count as the same request.
+  mockJoin = { mutate: (...args) => { mutateAsync(...args); }, mutateAsync, isPending: false };
 });
 
 test("renders public walks in the Nearby tab", () => {
@@ -81,8 +83,8 @@ test("RSVP: request to join → send fires the join mutation", () => {
   const { getByText } = render(<NearbyWalksPage />);
   fireEvent.press(getByText("Request to join")); // open the modal
   fireEvent.press(getByText("Send Request")); // submit
-  expect(mockJoin.mutate).toHaveBeenCalledTimes(1);
-  expect(mockJoin.mutate.mock.calls[0][0]).toMatchObject({
+  expect(mockJoin.mutateAsync).toHaveBeenCalledTimes(1);
+  expect(mockJoin.mutateAsync.mock.calls[0][0]).toMatchObject({
     socialWalkId: 50,
     petId: 1,
   });
@@ -100,7 +102,7 @@ test("closing the join sheet clears the typed message; the pace is shown as word
   fireEvent.press(getByLabelText("Close"));
   fireEvent.press(getAllByText("Request to join")[0]);
   fireEvent.press(getByText("Send Request"));
-  expect(mockJoin.mutate.mock.calls[0][0].message).toBeNull();
+  expect(mockJoin.mutateAsync.mock.calls[0][0].message).toBeNull();
 });
 
 // R4-4-10: a failed read shows an error with Retry instead of a blank list.
@@ -111,4 +113,16 @@ test("a failed Nearby read shows a translated error with Retry", () => {
   expect(getByText("Something went wrong. Please try again.")).toBeTruthy();
   fireEvent.press(getByTestId("nearby-walks-error-retry"));
   expect(refetch).toHaveBeenCalled();
+});
+
+// Sweep round 2 (dupes): a quick double tap on Send Request sent two join requests (the second came back as an
+// error alert after the success one). The send now runs through useSingleFlight.
+test("two quick taps on Send Request send ONE join request", () => {
+  mockJoin.mutateAsync.mockImplementation(() => new Promise(() => {})); // still in flight
+  const { getByText } = render(<NearbyWalksPage />);
+  fireEvent.press(getByText("Request to join"));
+  const send = getByText("Send Request");
+  fireEvent.press(send);
+  fireEvent.press(send);
+  expect(mockJoin.mutateAsync).toHaveBeenCalledTimes(1);
 });

@@ -173,3 +173,16 @@ test("a failed plans read shows Retry instead of 'no plans yet'", () => {
   expect(refetch).toHaveBeenCalled();
   mockPlansExtra = {};
 });
+
+// Sweep round 2 (dupes): `disabled` follows isPending, which turns true a render after the first tap, so a quick
+// double tap sent the request twice. The handler now runs through useSingleFlight.
+test("two quick taps on Request quote send ONE lead to the insurer", () => {
+  mockSubmit.mockImplementation(() => new Promise(() => {})); // still in flight
+  const { getByTestId } = render(<InsuranceScreen />);
+  fireEvent.press(getByTestId("insurer-10"));
+  fireEvent.press(getByTestId("quote-1"));
+  fireEvent.changeText(getByTestId("quote-email"), "me@example.com");
+  fireEvent.press(getByTestId("submit-quote"));
+  fireEvent.press(getByTestId("submit-quote"));
+  expect(mockSubmit).toHaveBeenCalledTimes(1);
+});

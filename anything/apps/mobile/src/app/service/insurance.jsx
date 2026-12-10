@@ -32,6 +32,7 @@ import { friendlyErrorMessage } from "@/utils/appAlert";
 import { isEmailLike } from "@/utils/email";
 import { getDisplayAgeParts } from "@/utils/petAge";
 import { formatMoney } from "@/utils/money";
+import useSingleFlight from "@/hooks/useSingleFlight";
 
 // Monthly prices are stored as plain amounts (not cents) and carry no currency: pesos, like every price without one.
 function priceRange(p, t) {
@@ -80,7 +81,10 @@ export default function InsuranceScreen() {
 
   const selected = plans.filter((p) => compare[p.id]);
 
-  const sendQuote = async () => {
+  // One request at a time: `disabled={isPending}` lands a render after the first tap, so a quick double tap sent it twice.
+  const singleFlight = useSingleFlight();
+  const sendQuote = () => singleFlight(runSendQuote);
+  const runSendQuote = async () => {
     if (!quotePlan || !insurer) return;
     // The insurer answers by email or phone: a request with neither (or a mistyped email) could never be answered.
     if (email.trim() && !isEmailLike(email)) {
