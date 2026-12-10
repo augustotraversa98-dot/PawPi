@@ -186,3 +186,19 @@ test("a booking whose customer has no name shows the neutral 'Customer' label", 
   const { getByTestId } = render(<BusinessBookings />);
   expect(getByTestId("business-booking-7")).toHaveTextContent(/Customer/);
 });
+
+// The agenda is polled every 20 s. A failed poll on a flaky connection keeps `data` and flips isError: the bookings
+// already on screen (with their Confirm / Decline buttons) must stay instead of being swapped for the error.
+test("a failed background poll keeps the bookings on screen; the error shows only with nothing cached", () => {
+  mockBookings.data = [
+    { id: 2, appointment_date: "2026-08-14", appointment_time: "09:00", booking_status: "requested", service_name: "Checkup", pet_name: "Milo", owner_name: "Bob" },
+  ];
+  mockBookings.isError = true;
+  const { getByText, queryByTestId, rerender } = render(<BusinessBookings />);
+  expect(getByText("Checkup")).toBeTruthy();
+  expect(queryByTestId("business-bookings-retry")).toBeNull();
+
+  mockBookings.data = undefined;
+  rerender(<BusinessBookings />);
+  expect(queryByTestId("business-bookings-retry")).toBeTruthy();
+});

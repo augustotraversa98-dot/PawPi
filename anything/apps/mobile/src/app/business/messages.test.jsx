@@ -102,3 +102,19 @@ test("a message from this minute reads the localized 'Just now'", () => {
   expect(getByText("Just now")).toBeTruthy();
   expect(queryByText("now")).toBeNull();
 });
+
+// The inbox is polled every 15 s. A failed poll on a flaky connection keeps `data` and flips isError: the
+// conversations already on screen must stay (they used to be swapped for the error until the next poll).
+test("a failed background poll keeps the conversations on screen; the error shows only with nothing cached", () => {
+  mockThreads.data = [
+    { id: 4, owner_user_id: 42, owner_name: "Ana", unread_count: 0, last_message_body: "hi", last_message_at: new Date().toISOString() },
+  ];
+  mockThreads.isError = true;
+  const { getByText, queryByTestId, rerender } = render(<BusinessMessages />);
+  expect(getByText("Ana")).toBeTruthy();
+  expect(queryByTestId("business-messages-retry")).toBeNull();
+
+  mockThreads.data = undefined;
+  rerender(<BusinessMessages />);
+  expect(queryByTestId("business-messages-retry")).toBeTruthy();
+});
