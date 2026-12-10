@@ -204,3 +204,29 @@ test("a double tap on Send sends ONE message; after it settles the next tap send
   fireEvent.press(sendBtn);
   expect(mockSend).toHaveBeenCalledTimes(2);
 });
+
+// Anti-phishing (src/utils/paymentSafety.js): a card number never leaves the phone, and a message that asks for a card,
+// password or code gets a warning under it.
+test("a card number in the draft shows the safety hint and is not sent", () => {
+  const { getByPlaceholderText, getByTestId, queryByTestId, getByText } = render(<ChatScreen />);
+  const input = getByPlaceholderText("Send a message…");
+  expect(queryByTestId("chat-safety-card-blocked")).toBeNull();
+  fireEvent.changeText(input, "4111 1111 1111 1111");
+  expect(getByTestId("chat-safety-card-blocked")).toBeTruthy();
+  expect(getByText(/Card numbers can't be sent in chat/)).toBeTruthy();
+  fireEvent(input, "submitEditing");
+  expect(mockSend).not.toHaveBeenCalled();
+});
+
+test("a received message asking for a code gets a warning; my own message and ordinary ones do not", () => {
+  mockMessages = {
+    data: [
+      { id: 3, sender_user_id: 7, body: "What's your password?", created_at: "2026-06-17T10:02:00Z" },
+      { id: 2, sender_user_id: 9, body: "Pasame el código de verificación que te llegó", created_at: "2026-06-17T10:01:00Z" },
+      { id: 1, sender_user_id: 9, body: "Hello there", created_at: "2026-06-17T10:00:00Z" },
+    ],
+    isLoading: false,
+  };
+  const { getAllByTestId } = render(<ChatScreen />);
+  expect(getAllByTestId("chat-safety-scam-warning")).toHaveLength(1);
+});

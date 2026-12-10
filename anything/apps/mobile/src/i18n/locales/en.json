@@ -7690,5 +7690,9 @@
   "payments": {
     "alreadyPaidTitle": "Already paid",
     "alreadyPaidBody": "This is already paid, so nothing was charged again."
+  },
+  "chatSafety": {
+    "cardBlocked": "Card numbers can't be sent in chat. PawPi never asks for card details here: pay only inside the app.",
+    "scamWarning": "Careful: PawPi and real businesses never ask for passwords, codes or card details in chat."
   }
 }

@@ -93,6 +93,15 @@ describe("POST message", () => {
     expect(sql).toHaveBeenCalledTimes(1);
   });
 
+  it("refuses a payment card number → 422 card_number_blocked (anti-phishing), never inserts", async () => {
+    auth.mockResolvedValue(SESSION);
+    sql.mockResolvedValueOnce([PROFILE_ROW]);
+    const res = await POST(postReq({ body: "here it is 4111 1111 1111 1111 exp 12/29" }), PARAMS);
+    expect(res.status).toBe(422);
+    expect((await res.json()).code).toBe("card_number_blocked");
+    expect(sql).toHaveBeenCalledTimes(1);
+  });
+
   it("403 when a blocked pair tries to message (T3)", async () => {
     auth.mockResolvedValue(SESSION);
     sql

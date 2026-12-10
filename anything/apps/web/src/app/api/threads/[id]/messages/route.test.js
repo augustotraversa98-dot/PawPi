@@ -99,6 +99,15 @@ describe('POST /api/threads/[id]/messages', () => {
     expect(res.status).toBe(400);
   });
 
+  it('422 card_number_blocked for a payment card number (anti-phishing), before any insert', async () => {
+    auth.mockResolvedValue(SESSION);
+    sql.mockResolvedValueOnce([PROFILE_ROW]);
+    const res = await POST(postReq({ body: 'tarjeta 5555 5555 5555 4444 cvv 123' }), PARAMS);
+    expect(res.status).toBe(422);
+    expect((await res.json()).code).toBe('card_number_blocked');
+    expect(sql).toHaveBeenCalledTimes(1);
+  });
+
   it('inserts the message AS the caller and bumps the thread', async () => {
     auth.mockResolvedValue(SESSION);
     const CREATED = { id: 5, thread_id: 100, sender_user_id: 7, body: 'hi' };
