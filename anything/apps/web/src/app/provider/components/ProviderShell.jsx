@@ -47,6 +47,7 @@ import { providerTypeName } from "../i18n/lib/labels";
 import { serverErrorMessage } from "../i18n/lib/serverError";
 import CreateProviderForm from "./CreateProviderForm";
 import PanelLanguageSwitch from "./PanelLanguageSwitch";
+import PanelVoice from "./PanelVoice";
 
 // Dashboard sections. Bookings (c1), Profile (c2a), Services + Locations (c2b),
 // Staff (c2c), Clinical (c3), Chats (2.5), Sales (2.69) are wired and navigate to
@@ -731,6 +732,8 @@ function ProviderShellInner({ active, children }) {
       <Sidebar {...sidebarProps} className="hidden md:flex" />
       <PhoneTopBar active={active} sidebarProps={sidebarProps} />
       <main className="min-w-0 flex-1 overflow-x-auto">{content}</main>
+      {/* "Do it by voice" on every page: proposals only; each is accepted through the page's own route. */}
+      {activeProviderId != null && <PanelVoice providerId={activeProviderId} />}
     </div>
   );
 }

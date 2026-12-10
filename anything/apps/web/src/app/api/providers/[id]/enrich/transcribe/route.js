@@ -1,6 +1,6 @@
 import { auth } from "@/auth";
 import { resolveUserId } from "@/app/api/utils/currentUser";
-import { requireProviderRole, ProviderAuthError } from "@/app/api/utils/providerAuth";
+import { ALL_PROVIDER_ROLES, requireProviderRole, ProviderAuthError } from "@/app/api/utils/providerAuth";
 import { withRequestContext } from "@/app/api/utils/requestContext";
 import { enforceRateLimit } from "@/app/api/utils/rateLimit";
 import { DURATION_SLACK_SECONDS, inspectAudio, MAX_AUDIO_BYTES, maxAudioSeconds } from "@/app/api/utils/smartEntry/audio";
@@ -15,7 +15,8 @@ import { readCappedForm } from "@/app/api/utils/smartEntry/form";
 // chosen in utils/smartEntry/stt.js). The client appends each take to an editable text box, then sends that text to
 // .../enrich/onboarding, which proposes the profile. Several short takes are fine.
 //
-// owner|admin of THIS business only. Same caps as Quick add (M4A/WAV, ≤ 3 MB, ≤ SMART_ENTRY_MAX_AUDIO_SECONDS), own rate
+// Also the voice take for "Do it by voice" (.../voice/actions), where a vet or the front desk talks too, so any active
+// staff of THIS business (it only turns audio into text; every write keeps its own gate). Same caps as Quick add (M4A/WAV, ≤ 3 MB, ≤ SMART_ENTRY_MAX_AUDIO_SECONDS), own rate
 // limits (per account per 10 min / per day, plus one shared daily bucket) checked BEFORE the upload is read.
 // Privacy: the audio is held in memory only, wiped when the request ends, never stored or logged; nor is the transcript.
 // Dormant: no speech-to-text key → 503.
@@ -28,7 +29,7 @@ const prepare = withRequestContext(async (request, { params }) => {
   const userId = await resolveUserId(session.user.id);
   if (userId === null) return Response.json({ error: "User profile not found" }, { status: 404 });
   try {
-    await requireProviderRole(params.id, userId);
+    await requireProviderRole(params.id, userId, ALL_PROVIDER_ROLES);
   } catch (e) {
     if (e instanceof ProviderAuthError || e?.status === 403 || e?.status === 404) {
       return Response.json({ error: e.message }, { status: e.status ?? 403 });

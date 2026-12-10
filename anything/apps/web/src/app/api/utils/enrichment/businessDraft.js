@@ -155,14 +155,15 @@ export function buildUserMessage({ text, kind, url, locale }) {
   ].join("\n");
 }
 
-async function defaultCallModel({ apiKey, model, system, message, tool }) {
+// Exported so the panel voice actions (./panelVoice) share the same forced-tool call.
+export async function defaultCallModel({ apiKey, model, system, message, tool, maxTokens = 8000 }) {
   const res = await fetch(ANTHROPIC_URL, {
     method: "POST",
     headers: { "x-api-key": apiKey, "anthropic-version": "2023-06-01", "content-type": "application/json" },
     signal: AbortSignal.timeout(TIMEOUT_MS),
     body: JSON.stringify({
       model,
-      max_tokens: 8000,
+      max_tokens: maxTokens,
       thinking: { type: "disabled" },
       system,
       tools: [tool],
