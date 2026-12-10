@@ -18,6 +18,7 @@ import {
   loadAlerts,
   main,
   mergePolicyTree,
+  durationSeconds,
   parseArgs,
   parseDigestEmails,
   pickUsageDatasource,
@@ -389,6 +390,17 @@ describe('notification policy merge', () => {
 });
 
 describe('mergePolicyTree (pure)', () => {
+  it('a duration Grafana stores in another unit (24h -> 1d) still reads unchanged', () => {
+    const first = mergePolicyTree(legacyTree());
+    const stored = JSON.parse(JSON.stringify(first.tree));
+    for (const r of stored.routes) {
+      if (r.group_interval === '24h') r.group_interval = '1d';
+      if (r.repeat_interval === '24h') r.repeat_interval = '1d';
+    }
+    expect(mergePolicyTree(stored).changes.every((c) => c.action === 'unchanged')).toBe(true);
+    expect([durationSeconds('24h'), durationSeconds('1d'), durationSeconds('1h30m'), durationSeconds('x')]).toEqual([86400, 86400, 5400, 'x']);
+  });
+
   it('is idempotent and never drops a foreign route', () => {
     const first = mergePolicyTree(legacyTree());
     expect(first.changes.map((c) => c.action)).toEqual(['create', 'create']);

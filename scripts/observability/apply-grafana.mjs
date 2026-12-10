@@ -623,8 +623,22 @@ export function routeIdentity(route) {
   return parts.sort().join('&');
 }
 
+const DURATION_FIELDS = new Set(['group_wait', 'group_interval', 'repeat_interval']);
+const DURATION_UNIT_SECONDS = { ms: 0.001, s: 1, m: 60, h: 3600, d: 86400, w: 604800, y: 31536000 };
+
+/** A Prometheus-style duration ("24h", "1d", "1h30m") in seconds, so Grafana's "1d" equals our "24h". Else the value as is. */
+export function durationSeconds(v) {
+  if (typeof v !== 'string' || !/^(\d+(ms|s|m|h|d|w|y))+$/.test(v.trim())) return v;
+  let total = 0;
+  for (const [, n, unit] of v.trim().matchAll(/(\d+)(ms|s|m|h|d|w|y)/g)) total += Number(n) * DURATION_UNIT_SECONDS[unit];
+  return total;
+}
+
 function managedEqual(route, want) {
-  const pick = (r) => Object.fromEntries(POLICY_MANAGED_FIELDS.map((k) => [k, k === 'continue' ? Boolean(r[k]) : r[k]]));
+  const pick = (r) =>
+    Object.fromEntries(
+      POLICY_MANAGED_FIELDS.map((k) => [k, k === 'continue' ? Boolean(r[k]) : DURATION_FIELDS.has(k) ? durationSeconds(r[k]) : r[k]]),
+    );
   return stable(pick(route)) === stable(pick(want)) && !route.matchers && !route.match && !route.match_re;
 }
 
