@@ -3,56 +3,40 @@
 // the draft and the provider applies it via the existing owner-identity save routes.
 //
 // Sources (each best-effort + behind its own env key; one failing source never fails the run):
-//   - fetchWebsiteSummary(url): fetch the site HTML, strip to readable text, derive a short
-//     description; if ENRICHMENT_LLM_KEY is set, structure the text into candidate services.
+//   - fetchWebsiteSummary(url): fetch the site HTML through the public-page SSRF guard, strip to readable text,
+//     derive a short description; with ANTHROPIC_API_KEY set, structure it into services/products/hours.
 //   - fetchGooglePlace(mapsUrlOrQuery): Google Places Details (hours/address/phone/photos)
 //     behind GOOGLE_PLACES_API_KEY.
 //   - IG/FB are NOT scraped (auth-walled / ToS) — the stored links are carried through only.
 
-import { placesConfig, llmConfig } from "./config";
-
-// Strip HTML to readable text (drop script/style, collapse tags + whitespace). Cheap + safe.
-function htmlToText(html) {
-  return String(html ?? "")
-    .replace(/<script[\s\S]*?<\/script>/gi, " ")
-    .replace(/<style[\s\S]*?<\/style>/gi, " ")
-    .replace(/<[^>]+>/g, " ")
-    .replace(/&nbsp;/gi, " ")
-    .replace(/\s+/g, " ")
-    .trim();
-}
-
-// Pull a <meta name/property=description> if present (best short description signal).
-function metaDescription(html) {
-  const m = String(html ?? "").match(
-    /<meta[^>]+(?:name|property)=["'](?:description|og:description)["'][^>]*content=["']([^"']+)["']/i,
-  );
-  return m ? m[1].trim() : null;
-}
+import { placesConfig, anthropicConfig } from "./config";
+import { fetchPublicPage, pageToText } from "./publicFetch";
+import { proposeBusinessDraft } from "./businessDraft";
 
 /**
- * fetchWebsiteSummary(url) → { description, services } | null.
- * Returns null on no url / fetch failure (best-effort — never throws to the caller).
- * Plain parsing needs no key; the LLM structuring step is skipped when ENRICHMENT_LLM_KEY
- * is unset (graceful, mirrors the payments "not configured" pattern).
+ * fetchWebsiteSummary(url) → { description, services, products, hours, phone, address } | null.
+ * Returns null on no url / a refused or failed fetch (best-effort — never throws to the caller).
+ * The page is fetched through ./publicFetch (SSRF guard: public addresses only, checked at connect time, redirects
+ * re-checked, size + time capped). With ANTHROPIC_API_KEY set, the page text is structured by Claude into a proposed
+ * catalog + hours (./businessDraft); without it only the meta description / first words are proposed.
  */
-export async function fetchWebsiteSummary(url, { fetchImpl = fetch } = {}) {
+export async function fetchWebsiteSummary(url, { fetchPage = fetchPublicPage, callModel } = {}) {
   if (!url || typeof url !== "string") return null;
   try {
-    const res = await fetchImpl(url, { redirect: "follow" });
-    if (!res?.ok) return null;
-    const html = await res.text();
-    const text = htmlToText(html);
-    const description = (metaDescription(html) || text).slice(0, 400) || null;
-
-    let services = [];
-    if (llmConfig()) {
-      // LLM structuring point (dormant placeholder): a real adapter would send `text` to the
-      // LLM behind ENRICHMENT_LLM_KEY and parse {name,price,duration} candidates. Until one is
-      // wired, we propose nothing here rather than invent data (no-fake-data rule).
-      services = [];
-    }
-    return { description, services };
+    const page = await fetchPage(url);
+    const { description: meta, text } = pageToText(page.html);
+    const plain = { description: (meta || text).slice(0, 400) || null, services: [], products: [], hours: null, phone: null, address: null };
+    if (!anthropicConfig()) return plain;
+    const { draft, degraded } = await proposeBusinessDraft({ text, kind: "website", url: page.url }, { callModel });
+    if (degraded) return plain;
+    return {
+      description: draft.description || plain.description,
+      services: draft.services,
+      products: draft.products,
+      hours: draft.hours.length ? draft.hours : null,
+      phone: draft.phone,
+      address: draft.address,
+    };
   } catch {
     return null; // best-effort: a failing source doesn't fail the whole enrich call
   }
@@ -122,9 +106,12 @@ export async function buildEnrichmentDraft(provider, opts = {}) {
   const draft = {
     description: website?.description ?? null,
     services: website?.services ?? [],
-    address: place?.address ?? null,
-    phone: place?.phone ?? null,
+    products: website?.products ?? [],
+    address: place?.address ?? website?.address ?? null,
+    phone: place?.phone ?? website?.phone ?? null,
     hours: place?.hours ?? null,
+    // Weekly windows read from the website ([{ weekday 0=Mon, start, end }]) — the Hours editor's shape.
+    weekly_hours: website?.hours ?? null,
     lat: place?.lat ?? null,
     lng: place?.lng ?? null,
     photos: place?.photos ?? [],

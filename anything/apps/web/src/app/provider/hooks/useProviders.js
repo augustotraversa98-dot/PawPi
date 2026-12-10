@@ -646,6 +646,32 @@ export function useEnrichProviderDocument(providerId) {
   });
 }
 
+// "Set up my business for me": POST .../enrich/onboarding with { source: "website", url } or
+// { source: "speech" | "text", text } returns a PROPOSED { draft, found, degraded, pages? }. Writes NOTHING — the
+// business accepts each part through the existing profile / locations / availability / services / products routes.
+export function useBusinessImport(providerId) {
+  return useMutation({
+    mutationFn: (body) =>
+      getJson(`/api/providers/${providerId}/enrich/onboarding`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(body ?? {}),
+      }),
+  });
+}
+
+// One voice take (a WAV Blob) → { text } (or { text: "", degraded: true }). Same speech-to-text as Quick add.
+export function useBusinessTranscribe(providerId) {
+  return useMutation({
+    mutationFn: ({ audio, language }) => {
+      const form = new FormData();
+      form.append("audio", audio, "take.wav");
+      if (language === "en" || language === "es") form.append("language", language);
+      return getJson(`/api/providers/${providerId}/enrich/transcribe`, { method: "POST", body: form });
+    },
+  });
+}
+
 // Publish / unpublish — the single status toggle (POST .../publish {status}).
 // status is 'draft' | 'published'. On success refresh the same caches so the
 // shell + profile reflect the new state.

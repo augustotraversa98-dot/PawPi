@@ -15,8 +15,9 @@
 // module stays import-safe in CI (tests inject mock extractors and never load them). Every parse is
 // wrapped so a malformed file FAILS SOFT — an empty catalog, never a throw to the caller.
 
-import { llmConfig } from "./config";
+import { llmConfig, anthropicConfig } from "./config";
 import { safeFetch, readCappedBody } from "./safeFetch";
+import { structureCatalogText } from "./businessDraft";
 
 // Abuse caps for an uploaded price list (a real menu is a few pages / a few hundred rows). They keep
 // one oversized or hostile file from exhausting memory or blocking the shared server's event loop
@@ -160,7 +161,7 @@ export function rowsToCatalog(rows) {
   return { services, products };
 }
 
-// --- text → catalog (LLM-structured; dormant by default) ---------------------
+// --- text → catalog (LLM-structured) ------------------------------------------
 
 // Structure messy document TEXT into a catalog. The default is DORMANT (returns an empty catalog)
 // — mirroring the website source, we propose nothing rather than invent data until a real LLM
@@ -179,8 +180,13 @@ export async function structureTextWithLlm(text, { llm } = {}) {
       return { services: [], products: [] };
     }
   }
-  // Dormant placeholder: ENRICHMENT_LLM_KEY may be set, but no real text structurer is wired yet.
-  return { services: [], products: [] };
+  // The real structurer: the same Claude business-draft call as the website/voice onboarding (./businessDraft). With no
+  // ANTHROPIC_API_KEY it proposes nothing (no fake data). It fails soft to an empty catalog.
+  try {
+    return await structureCatalogText(text, opts);
+  } catch {
+    return { services: [], products: [] };
+  }
 }
 
 // --- the adapter -------------------------------------------------------------
@@ -219,5 +225,5 @@ export async function fetchDocumentCatalog(file, opts = {}) {
 // the FLAG reuses ENRICHMENT_LLM_KEY, already on the go-live list). Tabular files don't strictly
 // need it, but we gate the route on it for a clean dormant UX, mirroring 2.21.
 export function isDocumentEnrichmentConfigured() {
-  return llmConfig() != null;
+  return llmConfig() != null || anthropicConfig() != null;
 }

@@ -28,7 +28,7 @@ export function llmConfig() {
 // Enrichment is "configured" if AT LEAST ONE source key is present. With none, /enrich 503s
 // (we don't server-fetch arbitrary URLs with nothing to enrich).
 export function isEnrichmentConfigured() {
-  return placesConfig() != null || llmConfig() != null;
+  return placesConfig() != null || llmConfig() != null || anthropicConfig() != null;
 }
 
 // AI-1 (night-run 2026-08-18d): the Anthropic vision key that powers pet-document ingestion

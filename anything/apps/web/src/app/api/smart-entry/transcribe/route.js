@@ -8,6 +8,7 @@ import { DURATION_SLACK_SECONDS, inspectAudio, MAX_AUDIO_BYTES, maxAudioSeconds 
 import { readKeyterms } from "@/app/api/utils/smartEntry/keyterms";
 import { sttConfig, transcribe } from "@/app/api/utils/smartEntry/stt";
 import { recordVoiceUsage } from "@/app/api/utils/smartEntry/usage";
+import { readCappedForm } from "@/app/api/utils/smartEntry/form";
 
 // POST /api/smart-entry/transcribe (multipart: audio, language?: "es"|"en", keyterms?: "Mango,Luna")
 //   → { text } | { text: "", degraded: true }
@@ -30,9 +31,6 @@ import { recordVoiceUsage } from "@/app/api/utils/smartEntry/usage";
 // counter per provider (utils/smartEntry/usage.js, no user id) so the admin console can track the provider credit.
 //   400 'audio_required' | 'bad_language' · 413 'too_large' | 'too_long' · 415 'audio_type' · 429 · 503
 
-// The file plus the language field and the multipart wrapping.
-const BODY_BYTES = MAX_AUDIO_BYTES + 64 * 1024;
-
 const refuse = (status, code, error) => Response.json({ error, code }, { status });
 
 // The database work, in one short transaction that ends before anything is uploaded or sent on.
@@ -52,33 +50,6 @@ const prepare = withRequestContext(async (request) => {
   return { config };
 });
 
-// The multipart form, read up to the cap: null when it is longer (the rest is never read), undefined when unreadable.
-async function readCappedForm(request) {
-  if (Number(request.headers.get("content-length")) > BODY_BYTES) return null;
-  const reader = request.body?.getReader();
-  if (!reader) return undefined;
-  const chunks = [];
-  let size = 0;
-  try {
-    for (;;) {
-      const { done, value } = await reader.read();
-      if (done) break;
-      size += value.byteLength;
-      if (size > BODY_BYTES) {
-        reader.cancel().catch(() => {});
-        return null;
-      }
-      chunks.push(value);
-    }
-    const headers = { "content-type": request.headers.get("content-type") ?? "" };
-    return await new Response(Buffer.concat(chunks), { headers }).formData();
-  } catch {
-    return undefined;
-  } finally {
-    chunks.forEach((chunk) => chunk.fill(0));
-  }
-}
-
 function logOutcome(started, outcome, facts = {}) {
   console.log(`[smart-entry] transcribe ${JSON.stringify({ outcome, ...facts, ms: Date.now() - started })}`);
 }
@@ -94,7 +65,7 @@ async function handle(request, started) {
     logOutcome(started, outcome, facts);
     return response;
   };
-  const form = await readCappedForm(request);
+  const form = await readCappedForm(request, MAX_AUDIO_BYTES);
   if (form === null) return done(refuse(413, "too_large", "That recording is too large"), "too_large");
   const file = form?.get("audio");
   if (!file || typeof file === "string" || file.size === 0) {
