@@ -89,6 +89,8 @@ const setVoice = (screen, change) => {
 test("shows the big button, what voice can do and its limits, with the pet's name (EN)", () => {
   const screen = render(<VoiceTab />);
   expect(screen.getByTestId("voice-tab-mic")).toBeTruthy();
+  // The PawPi paw on the button, not a microphone (Tats, build 45).
+  expect(screen.getByTestId("voice-tab-paw")).toBeTruthy();
   expect(screen.getByText("Talk to PawPi")).toBeTruthy();
   expect(screen.getByText("Tap to talk")).toBeTruthy();
   expect(screen.getByText("Log the day")).toBeTruthy();
@@ -233,4 +235,26 @@ test("the find row opens the full search and 'type instead' opens Quick add", ()
   expect(mockPush).toHaveBeenLastCalledWith({ pathname: "/service/discover", params: { all: "1" } });
   fireEvent.press(screen.getByTestId("voice-tab-type"));
   expect(mockPush).toHaveBeenLastCalledWith("/quick-add");
+});
+
+// Tats, build 45: after "Tap to talk", a Cancel that throws the take away.
+test("Cancel while listening stops and discards the take: nothing sent, nothing opens", () => {
+  const screen = render(<VoiceTab />);
+  expect(screen.queryByTestId("voice-tab-cancel")).toBeNull();
+  setVoice(screen, { status: "listening", listening: true, active: true, secondsLeft: 50 });
+  act(() => mockOnText("never mind"));
+  fireEvent.press(screen.getByTestId("voice-tab-cancel"));
+  expect(mockVoice.cancel).toHaveBeenCalled();
+  expect(mockVoice.stop).not.toHaveBeenCalled();
+  setVoice(screen, { status: "idle", listening: false, active: false });
+  expect(mockPush).not.toHaveBeenCalled();
+  expect(screen.queryByTestId("voice-tab-cancel")).toBeNull();
+});
+
+test("Cancel reads Cancelar in Spanish", () => {
+  global.__lang = "es";
+  const screen = render(<VoiceTab />);
+  setVoice(screen, { status: "listening", listening: true, active: true });
+  expect(screen.getByText("Cancelar")).toBeTruthy();
+  expect(screen.getByLabelText("Cancelar y descartar la grabación")).toBeTruthy();
 });

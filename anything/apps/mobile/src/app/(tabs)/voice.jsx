@@ -4,10 +4,11 @@ import { useRouter } from "expo-router";
 import { useIsFocused } from "@react-navigation/native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useTranslation } from "react-i18next";
-import { Mic, Square, ChevronRight, ClipboardList, BellRing, Stethoscope, Search } from "lucide-react-native";
+import { ChevronRight, ClipboardList, BellRing, Stethoscope, Search } from "lucide-react-native";
 import { COLORS, TYPE, RADIUS, SPACING, MATERIALS } from "@/constants/theme";
 import { useReducedMotion } from "@/hooks/useAccessibilityPrefs";
 import { FirstFocusGate } from "@/components/FirstFocusGate";
+import { PawMark } from "@/components/ui/PawMark";
 import VoiceConsentScreen from "@/components/SmartEntry/VoiceConsentScreen";
 import { useCurrentPet, usePetProfile } from "@/hooks/usePetProfile";
 import { useSmartEntryInfo } from "@/hooks/useSmartEntryStatus";
@@ -39,6 +40,8 @@ import { trackFunnel } from "@/telemetry/track";
 // (status.voice), the phone's own dictation otherwise. Same consent, asked once. Leaving the tab drops a take in progress.
 
 const MIC_SIZE = 132;
+// Clear space: the mark plus 1X on each side (1.5w x 1.447w) has a diagonal of 2.08w, so w = 60 fits a 132 circle.
+const PAW_SIZE = 60;
 
 function useVoiceTab() {
   const { i18n } = useTranslation();
@@ -176,6 +179,12 @@ function useVoiceTab() {
     onMic,
     allow,
     notNow: () => setAsking(false),
+    // Cancelar: stop and throw the take away. Nothing opens; a recording not yet sent is never sent, and one already
+    // being turned into text is ignored when it comes back (the hook's cancelled flag).
+    cancelTake: () => {
+      heard.current = "";
+      cancel();
+    },
     typeInstead: () => router.push("/quick-add"),
     openSearch: () => router.push({ pathname: "/service/discover", params: { all: "1" } }),
   };
@@ -240,11 +249,14 @@ function MicButton({ tab }) {
         }}
       >
         {busy ? (
-          <ActivityIndicator testID="voice-tab-busy" size="large" color="#FFF" />
-        ) : voice.active ? (
-          <Square size={40} color="#FFF" fill="#FFF" />
+          <ActivityIndicator testID="voice-tab-busy" size="large" color={COLORS.cream} />
         ) : (
-          <Mic size={56} color="#FFF" />
+          // The PawPi paw, cream on coral (an approved pairing), not a microphone. 60 wide in a 132 circle keeps the
+          // brand's clear space (1X = 25% of the mark width) inside the circle. While listening the peach ring breathes
+          // and the words below say "tap again when you're done".
+          <View testID="voice-tab-paw">
+            <PawMark size={PAW_SIZE} color={COLORS.cream} accessibilityLabel="" />
+          </View>
         )}
       </TouchableOpacity>
     </View>
@@ -369,6 +381,27 @@ function VoiceTabContent() {
 
         <MicButton tab={tab} />
         <StatusLine tab={tab} />
+        {tab.voice.active && (
+          <TouchableOpacity
+            testID="voice-tab-cancel"
+            onPress={tab.cancelTake}
+            accessibilityRole="button"
+            accessibilityLabel={t("voiceHome.cancelLabel")}
+            hitSlop={{ top: 8, bottom: 8, left: 16, right: 16 }}
+            style={{
+              alignSelf: "center",
+              minHeight: 44,
+              paddingHorizontal: SPACING.xl,
+              justifyContent: "center",
+              borderRadius: RADIUS.chip,
+              borderWidth: 1.5,
+              borderColor: MATERIALS.hairline,
+              backgroundColor: MATERIALS.surface,
+            }}
+          >
+            <Text style={[TYPE.headline, { color: COLORS.warmBrown }]}>{t("voiceHome.cancel")}</Text>
+          </TouchableOpacity>
+        )}
 
         <View testID="voice-tab-can" style={card}>
           <Text style={[TYPE.overline, { color: COLORS.mutedBrown }]}>{t("voiceHome.canTitle").toUpperCase()}</Text>

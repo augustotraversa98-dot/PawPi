@@ -10,7 +10,7 @@ import { useTranslation } from "react-i18next";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useCurrentPet } from "@/hooks/usePetProfile";
 import { PetAvatar } from "@/components/Pets/PetAvatar";
-import { GlassSurface } from "@/components/ui";
+import { GlassSurface, PawAppIcon } from "@/components/ui";
 import {
   COLORS,
   RADIUS,
@@ -49,6 +49,17 @@ function ProfileTabIcon({ focused }) {
         name={currentPet?.name}
         size={24}
       />
+    </View>
+  );
+}
+// The centre Voz tab on Android: the approved app-icon tile (coral, cream paw), bigger than the other icons (its slot is
+// widened with tabBarIconStyle so nothing is clipped) so it reads as THE button of the app. The tile is the brand kit's
+// own composition (PawAppIcon), never a redrawn paw, and gets no shadow (brand kit: no drop shadow).
+const BRAND_TILE = 34;
+function BrandTabIcon() {
+  return (
+    <View testID="tab-voice-brand">
+      <PawAppIcon size={BRAND_TILE} accessibilityLabel="" />
     </View>
   );
 }
@@ -97,10 +108,15 @@ function NativeGlassTabs() {
       {TABS.map((tab) => (
         <NativeTabs.Trigger key={tab.name} name={tab.name}>
           <Label>{t(tab.titleKey)}</Label>
-          <Icon
-            sf={{ default: tab.sf, selected: tab.sfActive }}
-            selectedColor={COLORS.coral}
-          />
+          {tab.iconSrc ? (
+            // The brand paw (template image, tinted by the bar: coral when selected).
+            <Icon src={tab.iconSrc} selectedColor={COLORS.coral} />
+          ) : (
+            <Icon
+              sf={{ default: tab.sf, selected: tab.sfActive }}
+              selectedColor={COLORS.coral}
+            />
+          )}
         </NativeTabs.Trigger>
       ))}
     </NativeTabs>
@@ -196,7 +212,17 @@ function AndroidGlassTabs() {
               tabBarIcon:
                 tab.name === "more"
                   ? ({ focused }) => <ProfileTabIcon focused={focused} />
-                  : ({ color }) => <LucideIcon color={color} size={23} />,
+                  : tab.brand
+                    ? () => <BrandTabIcon />
+                    : ({ color }) => <LucideIcon color={color} size={23} />,
+              // The brand tab's label stays coral, so the raised paw and its word read as one button.
+              ...(tab.brand
+                ? {
+                    tabBarActiveTintColor: COLORS.coral,
+                    tabBarInactiveTintColor: COLORS.coral,
+                    tabBarIconStyle: { width: BRAND_TILE, height: BRAND_TILE },
+                  }
+                : {}),
               // Safety net (ticket 2.19): leaving Services / More pops their stack
               // to root so they never reopen on a stale pushed screen.
               ...(POP_TO_TOP_ON_BLUR.has(tab.name)

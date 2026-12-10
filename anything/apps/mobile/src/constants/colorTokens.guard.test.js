@@ -8,13 +8,20 @@ import { COLORS } from "./colors";
 
 const SRC = path.join(__dirname, "..");
 const SKIP_DIRS = new Set(["constants", "__create", "i18n", "node_modules"]);
+// Files that embed approved brand artwork VERBATIM (pawpi-brand-kit/logo/*.svg): their hexes are part of the drawing and
+// must stay byte-identical to the kit (PawMark.brand.test.js), so they cannot be rewritten as tokens.
+const SKIP_FILES = new Set([path.join("components", "ui", "PawMark.jsx")]);
 const TOKENS = new Map(Object.entries(COLORS).map(([name, hex]) => [hex.toLowerCase(), name]));
 
 function* files(dir) {
   for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
     if (e.isDirectory()) {
       if (!SKIP_DIRS.has(e.name)) yield* files(path.join(dir, e.name));
-    } else if (/\.(js|jsx)$/.test(e.name) && !/\.test\./.test(e.name)) {
+    } else if (
+      /\.(js|jsx)$/.test(e.name) &&
+      !/\.test\./.test(e.name) &&
+      !SKIP_FILES.has(path.relative(SRC, path.join(dir, e.name)))
+    ) {
       yield path.join(dir, e.name);
     }
   }
