@@ -74,7 +74,9 @@ async function GET(request) {
       FROM providers
       WHERE status = 'published'
         AND name ILIKE ${pattern}
-        AND is_demo IS NOT TRUE
+        -- Demo providers stay hidden; the owner's own testing accounts (0191 sees_test_data) also see the
+        -- clearly-marked test businesses (external_source 'pawpi_test').
+        AND (is_demo IS NOT TRUE OR (external_source = 'pawpi_test' AND EXISTS (SELECT 1 FROM user_profiles tv WHERE tv.id = current_app_user_id() AND tv.sees_test_data)))
       ORDER BY name ASC
       LIMIT ${LIMIT}
     `;
