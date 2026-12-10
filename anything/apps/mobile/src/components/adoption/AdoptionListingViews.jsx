@@ -300,6 +300,11 @@ export function ListingDetailModal({ data, onClose, router }) {
         Alert.alert(t("adoption.listing.thankYouTitle"), t("adoption.listing.paymentProcessingBody"));
       }
     } catch (e) {
+      if (e?.code === "already_paid") {
+        // The adoption fee was paid already (a second tap, or another phone): the server refused a second charge.
+        Alert.alert(t("payments.alreadyPaidTitle"), t("payments.alreadyPaidBody"));
+        return;
+      }
       // Surfaces the backend's 503 "payments not configured" message verbatim.
       Alert.alert(t("adoption.listing.paymentsUnavailableTitle"), friendlyErrorMessage(e, "adoption.listing.pleaseTryAgainLater"));
     }

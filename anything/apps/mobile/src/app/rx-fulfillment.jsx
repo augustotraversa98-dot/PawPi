@@ -58,7 +58,7 @@ export default function RxFulfillmentScreen() {
     isError: providersError,
     refetch: refetchProviders,
   } = useDiscoverProviders("pharmacy");
-  const { data: orders = [] } = useRxFulfillmentOrders(petId ?? null);
+  const { data: orders = [], refetch: refetchOrders } = useRxFulfillmentOrders(petId ?? null);
   const request = useRequestFulfillment(petId);
 
   const [provider, setProvider] = useState(null);
@@ -119,6 +119,13 @@ export default function RxFulfillmentScreen() {
         return;
       }
       const data = await res.json();
+      if (res.status === 409 && data?.code === "already_paid") {
+        // Paid already (a stale "Pay" here, or another phone): the server refused a second charge. Say so and refresh,
+        // so the order shows as paid instead of offering the button again.
+        refetchOrders();
+        Alert.alert(t("payments.alreadyPaidTitle"), t("payments.alreadyPaidBody"));
+        return;
+      }
       if (!res.ok) throw new Error(data?.error || "Payment failed");
       // Link the order so the fulfillment tracks its payment.
       // (AUDIT A-29) Don't ignore the PATCH result: if the link fails the payment

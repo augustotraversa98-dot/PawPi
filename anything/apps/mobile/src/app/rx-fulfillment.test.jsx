@@ -162,3 +162,33 @@ it("a failed pharmacy read shows Retry instead of the no-providers state", () =>
   fireEvent.press(getByTestId("rxf-providers-error-retry"));
   expect(refetch).toHaveBeenCalled();
 });
+
+// Round 2 (payments): a stale "Pay" on an order that was already paid → the server answers 409 already_paid. Say it is
+// paid, don't link or open anything, refresh the list.
+it("paying an order that was already paid says so and refreshes, without linking or opening a checkout", async () => {
+  const { Linking, Alert } = require("react-native");
+  const refetch = jest.fn();
+  mockOrders = {
+    data: [
+      { id: 9, prescription_id: 3, provider_id: 100, provider_name: "Pet Pharmacy", method: "pickup", price_cents: 2500, status: "ready", order_status: null },
+    ],
+    refetch,
+  };
+  global.fetch = jest.fn(() =>
+    Promise.resolve({
+      ok: false,
+      status: 409,
+      json: () => Promise.resolve({ error: "This is already paid. Nothing was charged again.", code: "already_paid" }),
+    }),
+  );
+  const open = jest.spyOn(Linking, "openURL").mockResolvedValue(undefined);
+  const alert = jest.spyOn(Alert, "alert").mockImplementation(() => {});
+  const { getByTestId } = render(<RxFulfillmentScreen />);
+  fireEvent.press(getByTestId("rxf-pay-9"));
+  await waitFor(() => expect(alert).toHaveBeenCalledWith("payments.alreadyPaidTitle", "payments.alreadyPaidBody"));
+  expect(refetch).toHaveBeenCalledTimes(1);
+  expect(global.fetch).toHaveBeenCalledTimes(1); // no PATCH linking an order
+  expect(open).not.toHaveBeenCalled();
+  open.mockRestore();
+  alert.mockRestore();
+});

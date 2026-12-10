@@ -80,7 +80,7 @@ export default function TransportScreen() {
   const { t: tr } = useTranslation();
   const { data: currentPet } = useCurrentPet();
   const { data: providers = [], isLoading, isError, refetch } = useDiscoverProviders("transport");
-  const { data: trips = [] } = useTransportTrips(currentPet?.id ?? null);
+  const { data: trips = [], refetch: refetchTrips } = useTransportTrips(currentPet?.id ?? null);
   const book = useBookTransport();
   const checkout = useBookingCheckout();
   const [payingId, setPayingId] = useState(null);
@@ -113,7 +113,14 @@ export default function TransportScreen() {
       const url = res.checkoutUrl || res.deeplink;
       if (url) openUrlOrAlert(url);
     } catch (e) {
-      Alert.alert(tr("transport.couldNotStartPayment"), friendlyErrorMessage(e, "common.pleaseTryAgain"));
+      if (e?.code === "already_paid") {
+        // The trip was paid already (this screen's "Pay" was stale, or another phone paid it): the server refused a
+        // second charge. Say so and refresh, so the row shows "Paid" instead of the button.
+        refetchTrips();
+        Alert.alert(tr("payments.alreadyPaidTitle"), tr("payments.alreadyPaidBody"));
+      } else {
+        Alert.alert(tr("transport.couldNotStartPayment"), friendlyErrorMessage(e, "common.pleaseTryAgain"));
+      }
     } finally {
       payingRef.current = false;
       setPayingId(null);

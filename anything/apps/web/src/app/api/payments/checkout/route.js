@@ -16,6 +16,7 @@ import { paymentAttempt } from "@/lib/metrics";
 import { recordBusinessEvent } from "@/lib/telemetry/business";
 import { providerIsUnclaimed, unclaimedProviderResponse } from "@/app/api/utils/providerClaim";
 import { paymentsUnavailableResponse } from "@/app/api/utils/payments/unavailable";
+import { pickLocale } from "@/app/api/utils/rateLimit";
 
 // POST /api/payments/checkout — the OWNER starts a payment (ticket 2.3). Creates an
 // `orders` row for a (kind, provider, amount) plus, via the provider-agnostic payment
@@ -237,6 +238,47 @@ async function priceAdoptionFee({ source_ref, provider_id }) {
   return { amountCents: fee };
 }
 
+// ONE-TIME SOURCES. A transport fare, an adoption fee and a prescription order are each paid ONCE. The app's "Pay" button
+// can outlive the payment (the trip list refreshes minutes later, a double tap, a second phone), and every tap used to
+// create a NEW order + MercadoPago checkout for the same thing, so the owner could be charged twice. For these sources:
+//   - already paid            → 409 `already_paid` (plain EN/ES sentence), nothing created;
+//   - an open checkout exists → that same order is handed back (same idempotency key, so the rail and the ledger
+//                               dedupe it) instead of a second order.
+// Service bookings (a new appointment each time), shop carts and donations are NOT one-time: each is a new purchase.
+// Returns the source_ref that identifies the one-time thing, or null.
+function oneTimeSourceRef({ kind, service_id, items, source_ref }) {
+  if (typeof source_ref !== "string") return null;
+  if (kind === "booking" && (service_id === undefined || service_id === null)) {
+    return /^transport:\d+$/.test(source_ref) ? source_ref : null;
+  }
+  if (kind === "adoption_fee") {
+    return /^adoption-listing-\d+$/.test(source_ref) ? source_ref : null;
+  }
+  if (kind === "product" && !(Array.isArray(items) && items.length > 0)) {
+    return /^rxf-\d+$/.test(source_ref) ? source_ref : null;
+  }
+  return null;
+}
+
+const ALREADY_PAID_CODE = "already_paid";
+const ALREADY_PAID_MESSAGES = {
+  en: "This is already paid. Nothing was charged again.",
+  es: "Esto ya está pagado. No se cobró nada de nuevo.",
+};
+
+function alreadyPaidResponse(request, orderId) {
+  return Response.json(
+    {
+      error: ALREADY_PAID_MESSAGES[pickLocale(request)],
+      code: ALREADY_PAID_CODE,
+      message_en: ALREADY_PAID_MESSAGES.en,
+      message_es: ALREADY_PAID_MESSAGES.es,
+      order_id: orderId,
+    },
+    { status: 409 },
+  );
+}
+
 async function POST(request) {
   try {
     const session = await auth();
@@ -347,6 +389,68 @@ async function POST(request) {
       return Response.json(
         { error: `Checkout for '${kind}' is not enabled`, code: "pricing_not_configured" },
         { status: 400 },
+      );
+    }
+
+    // 0. One-time sources: refuse a second payment, hand back an open checkout (see oneTimeSourceRef).
+    //    The advisory lock (transaction-scoped: released at the request's COMMIT) serialises two taps / two devices,
+    //    so the second request waits for the first and then sees its order instead of creating its own.
+    const onceRef = oneTimeSourceRef({ kind, service_id, items, source_ref });
+    let reuseOrder = null;
+    let reuseKey = null;
+    if (onceRef) {
+      await sql`SELECT pg_advisory_xact_lock(hashtext(${`checkout:${userId}:${kind}:${onceRef}`}))`;
+      const prior = await sql`
+        SELECT o.*,
+               -- an unpaid checkout is handed back for a day (MercadoPago keeps an idempotency key about that long)
+               o.created_at > now() - interval '24 hours' AS is_fresh,
+               (SELECT p.idempotency_key FROM payments p
+                 WHERE p.order_id = o.id AND p.rail = ${rail}
+                 ORDER BY p.id DESC LIMIT 1) AS payment_idempotency_key
+        FROM orders o
+        WHERE o.owner_user_id = ${userId}
+          AND o.kind = ${kind}
+          AND o.source_ref = ${onceRef}
+          AND o.status IN ('paid', 'pending')
+        ORDER BY (o.status = 'paid') DESC, o.id DESC
+        LIMIT 1
+      `;
+      const p = prior[0];
+      if (p?.status === "paid") {
+        return alreadyPaidResponse(request, p.id);
+      }
+      // Hand back the open checkout only while it still charges exactly what is owed now (a fare the provider
+      // changed since, or a different currency/provider, gets a fresh order).
+      if (
+        p?.status === "pending" &&
+        p.is_fresh === true &&
+        Number(p.provider_id) === Number(provider_id) &&
+        Number(p.amount_cents) === Number(amountToCharge) &&
+        p.currency === (currency ?? "ARS")
+      ) {
+        reuseKey = p.payment_idempotency_key || `order-${p.id}`;
+        reuseOrder = { ...p };
+        delete reuseOrder.is_fresh;
+        delete reuseOrder.payment_idempotency_key;
+      }
+    }
+
+    if (reuseOrder) {
+      // Same order, same idempotency key: the rail returns the same checkout and the ledger row is upserted, not
+      // duplicated. No new-order notification or event: nothing new was ordered.
+      const result = await withSavepoint(() =>
+        createCheckout(reuseOrder, { rail, idempotencyKey: reuseKey }),
+      );
+      return Response.json(
+        {
+          order: reuseOrder,
+          payment: result.payment,
+          checkoutUrl: result.checkoutUrl,
+          deeplink: result.deeplink ?? null,
+          qrContent: result.qrContent ?? null,
+          reused: true,
+        },
+        { status: 200 },
       );
     }
 
