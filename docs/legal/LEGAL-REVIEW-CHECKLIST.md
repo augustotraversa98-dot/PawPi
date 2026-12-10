@@ -24,12 +24,16 @@ qualified attorney before launch. Give your lawyer this checklist.
 5. **Location.** Precise location is used (nearby, walks, pet-taxi live-share, lost & found). Confirm
    disclosure + consent language is adequate.
 6. **Subprocessors.** Verify the list (Supabase DB + storage, Railway, Cloudflare, Expo, MercadoPago, Resend,
-   Grafana Cloud, Daily.co, Anthropic, Apple/Google sign-in, Apple Maps on iOS, Expo Updates, OSM Nominatim) is
+   Grafana Cloud, Daily.co, Anthropic, AssemblyAI (+ ElevenLabs / Deepgram as standby speech-to-text), Apple/Google
+   sign-in, Apple Maps on iOS, Expo Updates, OSM Nominatim) is
    complete and that DPAs are in place with each. Binance Pay, Stripe, Uploadcare, Google Maps Platform and
    RevenueCat are NOT live and were removed/omitted (see `docs/legal/accuracy-sweep-2026-10-16.md`).
    **Anthropic** (reads uploaded Vet Record documents; added 2026-11-25): confirm the §8 sentence that vendors may
    not use the data for their own purposes, whether disclosure alone is enough or explicit permission is needed
    before sending (Apple guideline 5.1.2(i)), and the §9 sentence on how long Anthropic keeps what it receives.
+   **AssemblyAI** (voice to text, EU servers; added 2026-12-10), with **ElevenLabs** and **Deepgram** listed as
+   alternatives: confirm DPAs, the US transfer for the alternatives, and the §9 sentence on provider retention. The app
+   asks before the first recording and names the provider in use (5.1.2(i)).
 7. **International transfers.** Data is hosted outside the user's country (Supabase region sa-east-1
    today, plus vendors elsewhere). Confirm transfer mechanism/safeguards.
 8. **Payments.** Confirm refund/cancellation responsibility wording given providers set their own
