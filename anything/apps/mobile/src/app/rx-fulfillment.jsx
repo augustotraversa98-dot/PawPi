@@ -22,6 +22,7 @@ import {
   useRequestFulfillment,
 } from "@/hooks/useRxFulfillment";
 import { friendlyErrorMessage } from "@/utils/appAlert";
+import useSingleFlight from "@/hooks/useSingleFlight";
 import { formatMoney as money } from "@/utils/money";
 
 // Rx fulfillment request (ticket 2.71). From an active prescription, the owner picks a
@@ -74,7 +75,10 @@ export default function RxFulfillmentScreen() {
     (method === "pickup" ||
       (method === "delivery" && location?.address?.trim()));
 
-  const submit = async () => {
+  // One request at a time: `disabled={isPending}` lands a render after the first tap, so a quick double tap sent it twice.
+  const singleFlight = useSingleFlight();
+  const submit = () => singleFlight(runSubmit);
+  const runSubmit = async () => {
     if (!canSubmit) return;
     try {
       await request.mutateAsync({

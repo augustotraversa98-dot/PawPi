@@ -17,6 +17,7 @@ import TimeField from "@/components/TimeField";
 import WalkMapPicker from "@/components/SocialWalks/WalkMapPicker";
 import { useCreateSocialWalk } from "@/hooks/useSocialWalks";
 import { useCurrentPet } from "@/hooks/usePetProfile";
+import useSingleFlight from "@/hooks/useSingleFlight";
 import { useSearch, useDebouncedValue } from "@/hooks/useSearch";
 import { visibilityForToggle, isValidCoord } from "@/utils/walkBuddies";
 import KeyboardAwareScrollView from "@/components/KeyboardAwareScrollView";
@@ -80,10 +81,13 @@ export default function CreateWalkPage() {
     );
   };
 
+  // One request at a time: `disabled={isPending}` lands a render after the first tap, so a quick double tap created the walk twice.
+  // The hook's own onError still shows the alert.
+  const singleFlight = useSingleFlight();
   const handleCreate = () => {
     if (!canSubmit) return;
     const visibility = visibilityForToggle(isPublic);
-    createMutation.mutate(
+    singleFlight(() => createMutation.mutateAsync(
       {
         petId: currentPet.id,
         walkName: walkName.trim(),
@@ -99,7 +103,7 @@ export default function CreateWalkPage() {
       {
         onSuccess: () => goBackOr(router, "/nearby-walks"),
       },
-    );
+    ).catch(() => {}));
   };
 
   return (
