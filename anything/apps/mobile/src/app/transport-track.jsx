@@ -9,6 +9,7 @@ import {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useRouter, useLocalSearchParams } from "expo-router";
 import { goBackOr } from "@/utils/navigationBack";
+import { openAppSettings } from "@/utils/permissionAlert";
 import * as Location from "expo-location";
 import { ArrowLeft, MapPin, Navigation, Radio } from "lucide-react-native";
 import { useTranslation } from "react-i18next";
@@ -321,17 +322,31 @@ function DriverShareBar({ providerId, tripId, enRoute }) {
         </Text>
       ) : null}
       {denied ? (
-        <Text
-          testID="driver-denied"
-          style={{
-            fontSize: 12,
-            color: "#C2410C",
-            textAlign: "center",
-            marginTop: 8,
-          }}
-        >
-          {t("transport.locationDenied")}
-        </Text>
+        <>
+          <Text
+            testID="driver-denied"
+            style={{
+              fontSize: 12,
+              color: "#C2410C",
+              textAlign: "center",
+              marginTop: 8,
+            }}
+          >
+            {t("transport.locationDenied")}
+          </Text>
+          {/* Once refused for good (Android "don't ask again", iOS after one refusal) "Share live location" can no
+              longer bring the system prompt back: the phone's settings are the only way to turn it on. */}
+          <TouchableOpacity
+            testID="driver-open-settings"
+            accessibilityRole="button"
+            onPress={openAppSettings}
+            style={{ minHeight: 44, justifyContent: "center", alignItems: "center" }}
+          >
+            <Text style={{ fontSize: 13, fontWeight: "800", color: COLORS.warmBrown, textDecorationLine: "underline" }}>
+              {t("common.openSettings")}
+            </Text>
+          </TouchableOpacity>
+        </>
       ) : null}
     </View>
   );
