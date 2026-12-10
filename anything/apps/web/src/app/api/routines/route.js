@@ -1,4 +1,5 @@
 import sql from "@/app/api/utils/sql";
+import { recordBehaviour } from "@/app/api/utils/behaviour";
 import { resolvePetLogOwner } from "@/app/api/utils/petLogAccess";
 import { jsonbWriteValue } from "@/app/api/utils/jsonb";
 import { auth } from "@/auth";
@@ -194,6 +195,15 @@ async function POST(request) {
     `;
 
     recordBusinessEvent("routine_created", "ok", "none", result[0]?.pet_species);
+    // Behaviour patterns (0194): one anonymous "reminder created" count per routine kind (feeding, walk, medication…),
+    // however it was made; the database skips an owner who turned anonymous insights off.
+    await recordBehaviour({
+      surface: "reminder",
+      action: "created",
+      category: typeof type === "string" ? type.toLowerCase() : null,
+      input: body?.input,
+      platform: body?.platform,
+    });
     return Response.json({ routine: result[0] }, { status: 201 });
   } catch (error) {
     console.error("[routines] Error creating routine:", error);

@@ -553,6 +553,336 @@
             "description": "grafanacloud_instance_active_series (grafanacloud-usage datasource) as a share of the free-tier 10,000 active series. Threshold: > 70% for 1h. Only the metrics quota is queryable here; logs (50 GB/month) and traces (50 GB/month) are a manual check in Grafana Cloud -> Usage. Verify the metric in Explore on grafanacloud-usage before un-pausing. Skipped by apply if no usage datasource exists.",
             "runbook": "What to do: Grafana Cloud -> Usage (metrics, logs, traces) and Explore topk(10, count by (__name__)({__name__=~\"pawpi_.+\"})); drop or relabel the noisiest metric or raise the trace sampler."
           }
+        },
+        {
+          "uid": "pawpi-p2-ai-degraded",
+          "title": "P2-AIDegraded",
+          "condition": "C",
+          "data": [
+            {
+              "refId": "A",
+              "queryType": "",
+              "relativeTimeRange": {
+                "from": 3600,
+                "to": 0
+              },
+              "datasourceUid": "${DS_PROMETHEUS}",
+              "model": {
+                "datasource": {
+                  "type": "prometheus",
+                  "uid": "${DS_PROMETHEUS}"
+                },
+                "editorMode": "code",
+                "expr": "100 * sum(increase(pawpi_ai_calls_total{outcome=~\"degraded|error\"}[1h])) / (sum(increase(pawpi_ai_calls_total{outcome=~\"ok|degraded|error\"}[1h])) > 10)",
+                "instant": true,
+                "range": false,
+                "intervalMs": 1000,
+                "maxDataPoints": 43200,
+                "refId": "A"
+              }
+            },
+            {
+              "refId": "B",
+              "queryType": "",
+              "relativeTimeRange": {
+                "from": 0,
+                "to": 0
+              },
+              "datasourceUid": "__expr__",
+              "model": {
+                "type": "reduce",
+                "expression": "A",
+                "reducer": "last",
+                "settings": {
+                  "mode": "dropNN"
+                },
+                "datasource": {
+                  "type": "__expr__",
+                  "uid": "__expr__"
+                },
+                "intervalMs": 1000,
+                "maxDataPoints": 43200,
+                "refId": "B"
+              }
+            },
+            {
+              "refId": "C",
+              "queryType": "",
+              "relativeTimeRange": {
+                "from": 0,
+                "to": 0
+              },
+              "datasourceUid": "__expr__",
+              "model": {
+                "type": "threshold",
+                "expression": "B",
+                "conditions": [
+                  {
+                    "evaluator": {
+                      "type": "gt",
+                      "params": [
+                        20
+                      ]
+                    },
+                    "operator": {
+                      "type": "and"
+                    },
+                    "query": {
+                      "params": [
+                        "B"
+                      ]
+                    },
+                    "reducer": {
+                      "type": "last",
+                      "params": []
+                    },
+                    "type": "query"
+                  }
+                ],
+                "datasource": {
+                  "type": "__expr__",
+                  "uid": "__expr__"
+                },
+                "intervalMs": 1000,
+                "maxDataPoints": 43200,
+                "refId": "C"
+              }
+            }
+          ],
+          "noDataState": "OK",
+          "execErrState": "OK",
+          "for": "30m",
+          "isPaused": true,
+          "labels": {
+            "area": "platform",
+            "severity": "P2",
+            "pawpi_managed": "true"
+          },
+          "annotations": {
+            "summary": "AI calls failing: {{ printf \"%.0f\" $values.B.Value }}% of Quick add / history edit / transcription calls degraded or errored in the last hour",
+            "description": "Share of AI feature calls (Claude parse, voice history edit, speech-to-text) that came back degraded or errored, over 1h, only with more than 10 calls. Threshold: > 20% for 30m.",
+            "runbook": "What to do: dashboard pawpi-voice-ai-patterns (\"AI calls by outcome\") to see which feature; check the Anthropic / speech-to-text provider status page and that the API key and credit are valid."
+          }
+        },
+        {
+          "uid": "pawpi-p2-voice-failures",
+          "title": "P2-VoiceTakesFailing",
+          "condition": "C",
+          "data": [
+            {
+              "refId": "A",
+              "queryType": "",
+              "relativeTimeRange": {
+                "from": 3600,
+                "to": 0
+              },
+              "datasourceUid": "${DS_PROMETHEUS}",
+              "model": {
+                "datasource": {
+                  "type": "prometheus",
+                  "uid": "${DS_PROMETHEUS}"
+                },
+                "editorMode": "code",
+                "expr": "100 * sum(increase(pawpi_voice_takes_total{outcome=\"fail\"}[1h])) / (sum(increase(pawpi_voice_takes_total[1h])) > 10)",
+                "instant": true,
+                "range": false,
+                "intervalMs": 1000,
+                "maxDataPoints": 43200,
+                "refId": "A"
+              }
+            },
+            {
+              "refId": "B",
+              "queryType": "",
+              "relativeTimeRange": {
+                "from": 0,
+                "to": 0
+              },
+              "datasourceUid": "__expr__",
+              "model": {
+                "type": "reduce",
+                "expression": "A",
+                "reducer": "last",
+                "settings": {
+                  "mode": "dropNN"
+                },
+                "datasource": {
+                  "type": "__expr__",
+                  "uid": "__expr__"
+                },
+                "intervalMs": 1000,
+                "maxDataPoints": 43200,
+                "refId": "B"
+              }
+            },
+            {
+              "refId": "C",
+              "queryType": "",
+              "relativeTimeRange": {
+                "from": 0,
+                "to": 0
+              },
+              "datasourceUid": "__expr__",
+              "model": {
+                "type": "threshold",
+                "expression": "B",
+                "conditions": [
+                  {
+                    "evaluator": {
+                      "type": "gt",
+                      "params": [
+                        20
+                      ]
+                    },
+                    "operator": {
+                      "type": "and"
+                    },
+                    "query": {
+                      "params": [
+                        "B"
+                      ]
+                    },
+                    "reducer": {
+                      "type": "last",
+                      "params": []
+                    },
+                    "type": "query"
+                  }
+                ],
+                "datasource": {
+                  "type": "__expr__",
+                  "uid": "__expr__"
+                },
+                "intervalMs": 1000,
+                "maxDataPoints": 43200,
+                "refId": "C"
+              }
+            }
+          ],
+          "noDataState": "OK",
+          "execErrState": "OK",
+          "for": "30m",
+          "isPaused": true,
+          "labels": {
+            "area": "platform",
+            "severity": "P2",
+            "pawpi_managed": "true"
+          },
+          "annotations": {
+            "summary": "Voice takes failing: {{ printf \"%.0f\" $values.B.Value }}% in the last hour",
+            "description": "Share of speech-to-text takes the provider failed over 1h, only with more than 10 takes. Threshold: > 20% for 30m. People can still type, but voice is broken.",
+            "runbook": "What to do: dashboard pawpi-voice-ai-patterns (voice row); check the provider (AssemblyAI) status, the ASSEMBLYAI_API_KEY in Railway and the remaining credit."
+          }
+        },
+        {
+          "uid": "pawpi-p2-voice-credit",
+          "title": "P2-VoiceCreditHigh",
+          "condition": "C",
+          "data": [
+            {
+              "refId": "A",
+              "queryType": "",
+              "relativeTimeRange": {
+                "from": 3600,
+                "to": 0
+              },
+              "datasourceUid": "${DS_PROMETHEUS}",
+              "model": {
+                "datasource": {
+                  "type": "prometheus",
+                  "uid": "${DS_PROMETHEUS}"
+                },
+                "editorMode": "code",
+                "expr": "sum(increase(pawpi_voice_audio_seconds_total{provider=\"assemblyai\"}[30d])) / 3600 * 0.30",
+                "instant": true,
+                "range": false,
+                "intervalMs": 1000,
+                "maxDataPoints": 43200,
+                "refId": "A"
+              }
+            },
+            {
+              "refId": "B",
+              "queryType": "",
+              "relativeTimeRange": {
+                "from": 0,
+                "to": 0
+              },
+              "datasourceUid": "__expr__",
+              "model": {
+                "type": "reduce",
+                "expression": "A",
+                "reducer": "last",
+                "settings": {
+                  "mode": "dropNN"
+                },
+                "datasource": {
+                  "type": "__expr__",
+                  "uid": "__expr__"
+                },
+                "intervalMs": 1000,
+                "maxDataPoints": 43200,
+                "refId": "B"
+              }
+            },
+            {
+              "refId": "C",
+              "queryType": "",
+              "relativeTimeRange": {
+                "from": 0,
+                "to": 0
+              },
+              "datasourceUid": "__expr__",
+              "model": {
+                "type": "threshold",
+                "expression": "B",
+                "conditions": [
+                  {
+                    "evaluator": {
+                      "type": "gt",
+                      "params": [
+                        1200
+                      ]
+                    },
+                    "operator": {
+                      "type": "and"
+                    },
+                    "query": {
+                      "params": [
+                        "B"
+                      ]
+                    },
+                    "reducer": {
+                      "type": "last",
+                      "params": []
+                    },
+                    "type": "query"
+                  }
+                ],
+                "datasource": {
+                  "type": "__expr__",
+                  "uid": "__expr__"
+                },
+                "intervalMs": 1000,
+                "maxDataPoints": 43200,
+                "refId": "C"
+              }
+            }
+          ],
+          "noDataState": "OK",
+          "execErrState": "OK",
+          "for": "1h",
+          "isPaused": true,
+          "labels": {
+            "area": "platform",
+            "severity": "P2",
+            "pawpi_managed": "true"
+          },
+          "annotations": {
+            "summary": "AssemblyAI estimated spend over 30 days is US${{ printf \"%.0f\" $values.B.Value }} (80% of the US$1,500 monthly credit is US$1,200)",
+            "description": "Estimated AssemblyAI spend over the last 30 days: audio hours x US$0.30 (same estimate as the admin console). Threshold: > US$1,200 (80% of the monthly credit) for 1h.",
+            "runbook": "What to do: admin console Overview \"Voice & privacy\" for this month; lower SMART_ENTRY transcribe caps or the take length, or top up the credit. The AssemblyAI dashboard is the bill."
+          }
         }
       ]
     }

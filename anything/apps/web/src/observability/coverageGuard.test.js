@@ -51,7 +51,7 @@ describe('coverage guard over the real repo', () => {
   });
 
   it('(d) dashboards and alerts reference only contract names', () => {
-    expect(real.dashboards).toHaveLength(11);
+    expect(real.dashboards).toHaveLength(12);
     expect(real.alerts).toHaveLength(2);
     expect(failures.filter((f) => f.startsWith('(d)'))).toEqual([]);
   });

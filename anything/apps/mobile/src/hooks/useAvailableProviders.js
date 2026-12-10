@@ -8,7 +8,8 @@ import { Platform } from "react-native";
 //
 // Params: { date, to, part, time ('HH:MM' → ?at), categories (array of category keys), lat, lng, radius, area }. `area` is
 // only the searched area LABEL (e.g. "Palermo"), sent for the anonymous demand statistics; never an
-// address or coordinates. `enabled` defaults to true when a date is set.
+// address or coordinates. `via` ("voice" | "text" | "tap") is how the search was made, for the anonymous behaviour
+// counts only. `enabled` defaults to true when a date is set.
 export function useAvailableProviders({
   date,
   to,
@@ -19,12 +20,13 @@ export function useAvailableProviders({
   lng,
   radius,
   area,
+  via,
   enabled = true,
 } = {}) {
   const cats = Array.isArray(categories) ? [...categories].sort() : [];
   return useQuery({
     enabled: enabled && Boolean(date),
-    queryKey: ["services-available", { date, to, part, time, cats, lat, lng, radius, area }],
+    queryKey: ["services-available", { date, to, part, time, cats, lat, lng, radius, area, via }],
     queryFn: async () => {
       const params = new URLSearchParams();
       params.set("date", date);
@@ -40,6 +42,9 @@ export function useAvailableProviders({
       }
       if (area) params.set("area", area);
       params.set("platform", Platform.OS);
+      // Anonymous behaviour counts only (0194): how the search was made and the local hour (kept as a part of day).
+      if (via === "voice" || via === "text" || via === "tap") params.set("via", via);
+      params.set("hour", String(new Date().getHours()));
       const res = await fetch(`/api/services/available?${params.toString()}`);
       if (!res.ok) throw new Error("Failed to search availability");
       const data = await res.json();

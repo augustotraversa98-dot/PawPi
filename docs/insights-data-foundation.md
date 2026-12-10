@@ -63,3 +63,40 @@ neighbourhood/city label (never an address or coordinates), `wanted_part` ∈ mo
 3. Cron route `POST /api/insights/refresh` (current + previous month) on Railway.
 4. Demand signal calls from discovery search (search thread).
 5. Admin view of aggregates (later), and later still a reviewed export for partners.
+
+## Behaviour patterns (migration 0194)
+
+**Goal (Tats, 2026-12-10).** Understand behaviour and patterns from voice + AI use: what owners log with Quick add (voice or
+typed, parsed by Claude), what they keep, which reminders they set up, what they look for ("vet near me", "walker Monday") and
+whether they book. Shown in the admin console Overview ("Behaviour & patterns").
+
+**Shape.** `behaviour_daily` holds anonymous counters only: one row per UTC day × surface × action × category × input
+(voice / text / tap) × outcome × part of day (night / morning / afternoon / evening, from the person's local hour) × platform.
+**No user id, no pet, no text, no transcript, no audio, no device, no place.** Written only by `app_record_behaviour`, which
+refuses any value outside a fixed vocabulary and counts ONLY a signed-in owner who contributes to anonymous insights (same
+switch as above; no row = contributing), never a demo or testing account. Opted-out owners keep every feature, voice
+included; they are simply not counted. Counters older than 25 months are pruned. Admins read them through
+`app_admin_behaviour(days)`.
+
+| surface | actions | category |
+|---|---|---|
+| `quick_add` | `proposed`, `saved`, `nothing`, `failed` | item kind: `food`, `walk`, `poo`, `pee`, `vomit`, `wellness`, `weight`, `medication`, `vaccination`, `reminder`, … |
+| `history_edit` | `edited`, `failed` | `none` |
+| `search` | `searched` (outcome = result bucket `r0`, `r1_2`, `r3_9`, `r10_plus`) | service category (`vet`, `walker`, …) or `all` |
+| `booking` | `booked`, `refused` | service capability |
+| `reminder` | `created` | reminder kind |
+
+Verify: `supabase/verify_0194.sql` (8 rows, all PASS). Applied through the approval-gated DB migration workflow; the app code
+that writes and reads the counters ships in the PR after it and skips silently until it is applied.
+
+### Which system is for what (one source, three views)
+
+| System | What it is for | Reads |
+|---|---|---|
+| **Database (`behaviour_daily`, 0194)** | The record: daily anonymous counts, kept 25 months. Source of truth. | written only by `app_record_behaviour` |
+| **Admin console → Overview, "Behaviour & patterns"** | Product questions: what do people log, keep, search, book; when; voice or typed. | `app_admin_behaviour(days)` (the table) |
+| **Grafana → "PawPi — Voice, AI & behaviour patterns"** | Live operations: trends per hour, failures, AI/voice cost vs the credit, alerts. | `pawpi_behaviour_events_total` (added only after the database counted the same event), `pawpi_voice_*` (after the 0190 meter counted), `pawpi_ai_calls_total` |
+| **Insights aggregates (0182)** | Monthly k-anonymous cells about pet health and demand, for partners later. | the owner-scoped logs + `demand_signals` |
+
+So the console and Grafana count the same events with the same opt-out. Grafana counters restart with each deploy (Prometheus
+`increase()` handles that) and keep the metrics retention, the database keeps 25 months: for long comparisons use the console.

@@ -99,6 +99,7 @@ beforeEach(() => {
   mockAddRoutine.mockResolvedValue({});
   global.fetch = jest.fn(async (url, init) => {
     if (url === "/api/smart-entry/parse") return answer(proposal);
+    if (url === "/api/me/behaviour") return answer(null, 204);
     posts.push([url, JSON.parse(init.body)]);
     if (failOnce.delete(url)) return answer({ error: "boom" }, 500);
     return answer({}, 201);
@@ -248,10 +249,23 @@ it("partial success is reported honestly, and retry never resends what was saved
   expect(screen.getByText("1 saved.")).toBeTruthy();
 });
 
+it("after saving, reports only the KINDS kept (no names, dates or notes) for the anonymous behaviour counts", async () => {
+  const screen = render(<QuickAddScreen />);
+  await toReview(screen);
+  await press(screen, "quick-add-save");
+  const parse = global.fetch.mock.calls.find(([url]) => url === "/api/smart-entry/parse");
+  expect(JSON.parse(parse[1].body)).toMatchObject({ input: "text" });
+  const report = global.fetch.mock.calls.find(([url]) => url === "/api/me/behaviour");
+  const body = JSON.parse(report[1].body);
+  expect(body).toMatchObject({ surface: "quick_add", action: "saved", input: "text", items: [{ type: "vaccination" }] });
+  expect(report[1].body).not.toMatch(/Rabies|rabies|chicken/);
+});
+
 it("a double tap on Save creates each item once, and the button is disabled while saving", async () => {
   let release;
   global.fetch.mockImplementation(async (url, init) => {
     if (url === "/api/smart-entry/parse") return answer(proposal);
+    if (url === "/api/me/behaviour") return answer(null, 204);
     posts.push([url, JSON.parse(init.body)]);
     await new Promise((resolve) => (release = resolve));
     return answer({}, 201);

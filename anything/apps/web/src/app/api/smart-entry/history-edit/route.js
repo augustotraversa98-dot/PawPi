@@ -1,6 +1,7 @@
 import { auth } from "@/auth";
 import sql from "@/app/api/utils/sql";
 import { withRequestContext } from "@/app/api/utils/requestContext";
+import { emitAiCall, refusalOutcome } from "@/lib/telemetry/behaviourMetrics";
 import { resolveUserId } from "@/app/api/utils/currentUser";
 import { resolvePetLogOwner } from "@/app/api/utils/petLogAccess";
 import { enforceRateLimit } from "@/app/api/utils/rateLimit";
@@ -10,6 +11,7 @@ import { isSmartEntryEnabled, MAX_TEXT_LENGTH, smartEntryDisabledResponse } from
 import { daysBetween, realDate } from "@/app/api/utils/smartEntry/dates";
 import { proposeHistoryEdits } from "@/app/api/utils/smartEntry/historyEdit";
 import { loadHistoryEntries } from "@/app/api/utils/logHistoryEntries";
+import { localHour, readInput as readInputMode, readPlatform, recordBehaviour } from "@/app/api/utils/behaviour";
 
 // POST /api/smart-entry/history-edit  { petId, text, locale: "en"|"es", timezone, today: "YYYY-MM-DD" }
 //   → { edits: [{ type, id, at, action, note, previous, added }], question, applied: false, degraded? }
@@ -21,6 +23,8 @@ import { loadHistoryEntries } from "@/app/api/utils/logHistoryEntries";
 // Same order as /parse: the switch first (404 { disabled: true }), then sign-in, input, pet access (owner or family: the
 // people who may change a note; a caregiver or viewer gets 403), the Pro seam, the provider key (503), the same rate-limit
 // buckets as /parse (one model call each), and only then the model. Privacy: the text is never logged or stored.
+// Behaviour patterns (0194): one anonymous "edited" (ok / empty) or "failed" count, with optional input ("voice"|"text") and
+// platform from the body; an owner who turned anonymous insights off is not counted.
 
 const ClientError = (status, error) => Response.json({ error }, { status });
 
@@ -77,8 +81,21 @@ const prepare = withRequestContext(async (request, { body }) => {
 
   const since = new Date(Date.now() - HISTORY_EDIT_DAYS * 24 * 60 * 60 * 1000).toISOString();
   const entries = await loadHistoryEntries(input.petId, gate.ownerUserId, since);
-  return { context: { text: input.text, locale: input.locale, timezone: input.timezone, today: input.today, entries } };
+  return {
+    behaviour: { input: readInputMode(body?.input), platform: readPlatform(body?.platform), hour: localHour(input.timezone) },
+    context: { text: input.text, locale: input.locale, timezone: input.timezone, today: input.today, entries },
+  };
 });
+
+const countEdit = withRequestContext(async (_request, { result, behaviour }) =>
+  recordBehaviour({
+    surface: "history_edit",
+    ...behaviour,
+    ...(result.degraded
+      ? { action: "failed", outcome: "failed" }
+      : { action: "edited", outcome: result.edits.length > 0 ? "ok" : "empty" }),
+  }),
+);
 
 function logOutcome(started, outcome, counts = {}) {
   console.log(`[smart-entry] history-edit ${JSON.stringify({ outcome, ...counts, ms: Date.now() - started })}`);
@@ -91,10 +108,13 @@ async function POST(request) {
     const body = await request.json().catch(() => null);
     const prepared = await prepare(request, { body });
     if (prepared instanceof Response) {
+      if (prepared.status === 429 || prepared.status === 403) emitAiCall("history_edit", refusalOutcome(prepared.status));
       logOutcome(started, `refused_${prepared.status}`);
       return prepared;
     }
     const result = await proposeHistoryEdits(prepared.context);
+    emitAiCall("history_edit", result.degraded ? "degraded" : "ok");
+    await countEdit(request, { result, behaviour: prepared.behaviour }).catch(() => {});
     logOutcome(started, result.degraded ? result.reason : "ok", {
       entries: prepared.context.entries.length,
       edits: result.edits.length,
@@ -106,6 +126,7 @@ async function POST(request) {
       ...(result.degraded ? { degraded: true } : {}),
     });
   } catch (error) {
+    emitAiCall("history_edit", "error");
     console.error(`[smart-entry] history-edit failed (${error?.name || "Error"}${error?.code ? ` ${error.code}` : ""})`);
     return ClientError(500, "Something went wrong");
   }

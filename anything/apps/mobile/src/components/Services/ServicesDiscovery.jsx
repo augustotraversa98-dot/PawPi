@@ -389,6 +389,7 @@ export default function ServicesDiscovery({
     time: freeOn?.time,
     categories: selectedProviderCats,
     area: locationLabel,
+    via: freeOn?.via ?? "tap",
     ...geoParams,
   });
 
@@ -676,7 +677,8 @@ export default function ServicesDiscovery({
     else if (!deviceCoordRef.current) onSelectNearMe();
   };
 
-  const applyIntent = (intent, text = query) => {
+  // via: how the search was made ("voice" from the mic, otherwise typed), for the anonymous behaviour counts only.
+  const applyIntent = (intent, text = query, via = "text") => {
     if (!intent) return;
     // A type this hub doesn't show (a walker asked for on Stores & Vets): answer it on the full
     // Services search, which runs the same text again.
@@ -706,7 +708,7 @@ export default function ServicesDiscovery({
       if (intent.nearMe) goNear();
       return;
     }
-    setFreeOn({ date: intent.date, to: intent.to, part: intent.part, time: intent.time ?? null });
+    setFreeOn({ date: intent.date, to: intent.to, part: intent.part, time: intent.time ?? null, via });
     if (intent.category) setSelectedCats([intent.category]);
     setQuery("");
     setSelectedId(null);
@@ -716,7 +718,7 @@ export default function ServicesDiscovery({
   // What the mic heard: shown in the box, then searched straight away (no second tap).
   const onSpokenSearch = (text) => {
     setQuery(text);
-    applyIntent(parseSearchIntent(text), text);
+    applyIntent(parseSearchIntent(text), text, "voice");
   };
 
   const searchVoice = useSearchVoice({ onText: (text) => onSpokenSearch(text) });

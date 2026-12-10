@@ -302,6 +302,7 @@ describe('the limit catalog', () => {
     }
     expect(Object.keys(RATE_LIMITS).sort()).toEqual([
       'bark_create',
+      'behaviour_report',
       'booking_create',
       'business_import',
       'business_import_all_daily',

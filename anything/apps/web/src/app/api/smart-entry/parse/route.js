@@ -1,6 +1,7 @@
 import { auth } from "@/auth";
 import sql from "@/app/api/utils/sql";
 import { withRequestContext } from "@/app/api/utils/requestContext";
+import { emitAiCall, refusalOutcome } from "@/lib/telemetry/behaviourMetrics";
 import { resolveUserId } from "@/app/api/utils/currentUser";
 import { resolvePetLogOwner } from "@/app/api/utils/petLogAccess";
 import { enforceRateLimit } from "@/app/api/utils/rateLimit";
@@ -11,9 +12,11 @@ import { isSmartEntryEnabled, MAX_TEXT_LENGTH, smartEntryDisabledResponse } from
 import { daysBetween, realDate } from "@/app/api/utils/smartEntry/dates";
 import { parseSmartEntry } from "@/app/api/utils/smartEntry/parse";
 import { readTopic } from "@/app/api/utils/smartEntry/guided";
+import { countBy, localHour, quickAddCategory, readInput as readInputMode, readPlatform, recordBehaviour, recordBehaviourCounts } from "@/app/api/utils/behaviour";
 
 // POST /api/smart-entry/parse
-//   { petId | petIds: number[] (1–MAX_PETS), text, locale: "en"|"es", timezone, today: "YYYY-MM-DD", species?, topic? }
+//   { petId | petIds: number[] (1–MAX_PETS), text, locale: "en"|"es", timezone, today: "YYYY-MM-DD", species?, topic?,
+//     input?: "voice"|"text", platform?: "ios"|"android"|"web" }
 //   → { items (each with pet_id), questions, applied: false, degraded? }
 //
 // Several pets: the owner can talk about all of them at once; every pet in petIds is checked exactly like petId, and the
@@ -26,6 +29,9 @@ import { readTopic } from "@/app/api/utils/smartEntry/guided";
 // or caregiver gets 403), Pro seam, provider key (503), rate limit, and only then the model.
 //
 // Privacy: the text is never logged and never stored. The one log line carries counts, latency and outcome.
+// Behaviour patterns (0194): after the model answers, the anonymous daily counters get "proposed" per item kind (or
+// "nothing" / "failed"), with input (voice / typed), part of day and platform. No text, no pet, no id; an owner who turned
+// anonymous insights off is not counted (the database decides). input and platform only feed those counters.
 
 const ClientError = (status, error) => Response.json({ error }, { status });
 
@@ -67,7 +73,17 @@ function readInput(body) {
   }
   const species = typeof body.species === "string" ? body.species.slice(0, 40) : null;
   if (body.topic !== undefined && body.topic !== null && !readTopic(body.topic)) return { error: "topic is not valid" };
-  return { petIds, text, locale: body.locale, timezone: body.timezone, today, species, topic: readTopic(body.topic) };
+  return {
+    petIds,
+    text,
+    locale: body.locale,
+    timezone: body.timezone,
+    today,
+    species,
+    topic: readTopic(body.topic),
+    input: readInputMode(body.input),
+    platform: readPlatform(body.platform),
+  };
 }
 
 // Everything that needs the database, in one short request transaction, finished BEFORE the model is called.
@@ -113,6 +129,7 @@ const prepare = withRequestContext(async (request, { body }) => {
   }
 
   return {
+    behaviour: { input: input.input, platform: input.platform, hour: localHour(input.timezone) },
     context: {
       text: input.text,
       locale: input.locale,
@@ -122,6 +139,14 @@ const prepare = withRequestContext(async (request, { body }) => {
       ...(input.topic ? { topic: input.topic } : {}),
     },
   };
+});
+
+// Its own short request transaction (the model call above runs outside one), so the database knows who is counted.
+const countProposal = withRequestContext(async (_request, { result, behaviour }) => {
+  const base = { surface: "quick_add", ...behaviour };
+  if (result.degraded) return recordBehaviour({ ...base, action: "failed", outcome: "failed" });
+  if (result.items.length === 0) return recordBehaviour({ ...base, action: "nothing", outcome: "empty" });
+  return recordBehaviourCounts(countBy(result.items.map(quickAddCategory)), { ...base, action: "proposed" });
 });
 
 function logOutcome(started, outcome, counts = {}) {
@@ -136,10 +161,13 @@ async function POST(request) {
     const body = await request.json().catch(() => null);
     const prepared = await prepare(request, { body });
     if (prepared instanceof Response) {
+      if (prepared.status === 429 || prepared.status === 403) emitAiCall("quick_add", refusalOutcome(prepared.status));
       logOutcome(started, `refused_${prepared.status}`);
       return prepared;
     }
     const result = await parseSmartEntry(prepared.context);
+    emitAiCall("quick_add", result.degraded ? "degraded" : "ok");
+    await countProposal(request, { result, behaviour: prepared.behaviour }).catch(() => {});
     logOutcome(started, result.degraded ? result.reason : "ok", {
       items: result.items.length,
       questions: result.questions.length,
@@ -151,6 +179,7 @@ async function POST(request) {
       ...(result.degraded ? { degraded: true } : {}),
     });
   } catch (error) {
+    emitAiCall("quick_add", "error");
     console.error(`[smart-entry] parse failed (${error?.name || "Error"}${error?.code ? ` ${error.code}` : ""})`);
     return ClientError(500, "Something went wrong");
   }

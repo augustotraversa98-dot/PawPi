@@ -211,6 +211,11 @@ Palermo", how far ahead, and how many results were found).
 - **Searches are anonymous from the start.** We store the type of service, a neighbourhood or city
   label, the wanted day and part of the day, simple filters and a result range, with no account,
   device identifier or search text.
+- **How features are used, counted anonymously.** We keep daily counts of what kind of thing is done
+  in the app: for example "a food log was kept from a Quick add said by voice, in the morning, on
+  iPhone", "a vet search found no results", "a grooming booking was made" or "a medication reminder
+  was created". These counts have no account, pet, words, recording, device identifier or place.
+  They are kept for 25 months and follow the same switch below.
 - **What we use it for.** To improve PawPi (for example, to show you how your dog compares with
   similar dogs, or to help more businesses with free appointments join where people are looking), and
   to describe overall patterns, in aggregated form only, to businesses, veterinarians and insurers
@@ -218,7 +223,8 @@ Palermo", how far ahead, and how many results were found).
   pet's records through this.**
 - **Your control.** This is on by default. You can turn it off at any time in **Settings → Help
   build anonymous pet insights**. When it is off, your pets' logs are left out of every later update
-  of these statistics, including past months. Statistics already built hold no information about you.
+  of these statistics, including past months, and your use of features is no longer counted.
+  Statistics already built hold no information about you.
   Voice entry works the same whether this is on or off: recordings and their text are never kept by
   PawPi and never go into these statistics.
 - **Legal basis.** Our legitimate interest in improving the Service with anonymous statistics

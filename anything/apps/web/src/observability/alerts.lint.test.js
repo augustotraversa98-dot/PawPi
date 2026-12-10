@@ -27,7 +27,7 @@ const P1 = [
 const ACTIVE = ['pawpi-p1-server-silent', 'pawpi-p1-http-5xx-rate', 'pawpi-p1-db-errors', 'pawpi-p1-health-deep-failing'];
 const P2 = [
   'pawpi-p2-slow-routes', 'pawpi-p2-activation-funnel-drop', 'pawpi-p2-nav-unexpected-redirect', 'pawpi-p2-telemetry-silent',
-  'pawpi-p2-free-tier-usage',
+  'pawpi-p2-free-tier-usage', 'pawpi-p2-ai-degraded', 'pawpi-p2-voice-failures', 'pawpi-p2-voice-credit',
 ];
 
 describe('alert rules as code (real files)', () => {
@@ -43,7 +43,7 @@ describe('alert rules as code (real files)', () => {
   });
 
   it('only the four server rules are declared active (isPaused:false); every other rule is PAUSED, no-data is OK, has a pending period, severity label, area and a "What to do:" line', () => {
-    expect(rules).toHaveLength(15);
+    expect(rules).toHaveLength(18);
     for (const { rule } of rules) {
       expect(rule.isPaused, rule.uid).toBe(!ACTIVE.includes(rule.uid));
       expect(rule.noDataState, rule.uid).toBe('OK');
