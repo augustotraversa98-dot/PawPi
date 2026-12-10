@@ -1,5 +1,6 @@
 import sql from "@/app/api/utils/sql";
 import { auth } from "@/auth";
+import { privacySchemaReady } from "@/app/api/utils/petPrivacy";
 import { withRequestContext } from "@/app/api/utils/requestContext";
 import { withRateLimit } from "@/app/api/utils/rateLimit";
 
@@ -38,19 +39,37 @@ async function GET(request) {
 
     // Pets — public profile fields only (no owner_user_id, no medical columns).
     // Moderation (T3): drop pets whose owner is blocked (either direction) or banned.
-    const pets = await sql`
-      SELECT id, name, handle, avatar_url, species, breed
-      FROM pets
-      WHERE (name ILIKE ${pattern}
-         OR breed ILIKE ${pattern}
-         OR handle ILIKE ${pattern}
-         OR species ILIKE ${pattern})
-        AND NOT app_user_is_blocked(current_app_user_id(), owner_user_id)
-        AND owner_user_id NOT IN (SELECT id FROM user_profiles WHERE banned_at IS NOT NULL)
-        AND owner_user_id NOT IN (SELECT id FROM user_profiles WHERE is_demo)
-      ORDER BY name ASC
-      LIMIT ${LIMIT}
-    `;
+    // Private accounts (0192): a private owner's pet is still found by name or handle (so people can ask to follow it),
+    // but never by breed or species, and those two are not returned unless the caller may see the dog.
+    const privacyReady = await privacySchemaReady();
+    const pets = privacyReady
+      ? await sql`
+          SELECT id, name, handle, avatar_url,
+                 CASE WHEN app_can_view_pet(id) THEN species END AS species,
+                 CASE WHEN app_can_view_pet(id) THEN breed END AS breed
+          FROM pets
+          WHERE (name ILIKE ${pattern}
+             OR handle ILIKE ${pattern}
+             OR ((breed ILIKE ${pattern} OR species ILIKE ${pattern}) AND app_can_view_pet(id)))
+            AND NOT app_user_is_blocked(current_app_user_id(), owner_user_id)
+            AND owner_user_id NOT IN (SELECT id FROM user_profiles WHERE banned_at IS NOT NULL)
+            AND owner_user_id NOT IN (SELECT id FROM user_profiles WHERE is_demo)
+          ORDER BY name ASC
+          LIMIT ${LIMIT}
+        `
+      : await sql`
+          SELECT id, name, handle, avatar_url, species, breed
+          FROM pets
+          WHERE (name ILIKE ${pattern}
+             OR breed ILIKE ${pattern}
+             OR handle ILIKE ${pattern}
+             OR species ILIKE ${pattern})
+            AND NOT app_user_is_blocked(current_app_user_id(), owner_user_id)
+            AND owner_user_id NOT IN (SELECT id FROM user_profiles WHERE banned_at IS NOT NULL)
+            AND owner_user_id NOT IN (SELECT id FROM user_profiles WHERE is_demo)
+          ORDER BY name ASC
+          LIMIT ${LIMIT}
+        `;
 
     // Owners — public identity fields only.
     // Moderation (T3): drop blocked (either direction) or banned users.
@@ -85,14 +104,23 @@ async function GET(request) {
     // instead of a dead row. Owners above are already moderation-filtered (banned / blocked /
     // demo), so their pets are visible on the pet profile too. Oldest pet first = their "main" one.
     const ownerIds = owners.map((o) => o.id);
-    const ownerPets = ownerIds.length
-      ? await sql`
-          SELECT id, name, avatar_url, species, owner_user_id
-          FROM pets
-          WHERE owner_user_id = ANY(${ownerIds})
-          ORDER BY created_at ASC, id ASC
-        `
-      : [];
+    const ownerPets = !ownerIds.length
+      ? []
+      : privacyReady
+        ? await sql`
+            SELECT id, name, avatar_url,
+                   CASE WHEN app_can_view_pet(id) THEN species END AS species,
+                   owner_user_id
+            FROM pets
+            WHERE owner_user_id = ANY(${ownerIds})
+            ORDER BY created_at ASC, id ASC
+          `
+        : await sql`
+            SELECT id, name, avatar_url, species, owner_user_id
+            FROM pets
+            WHERE owner_user_id = ANY(${ownerIds})
+            ORDER BY created_at ASC, id ASC
+          `;
     const ownersWithPets = owners.map((o) => ({
       ...o,
       pets: ownerPets

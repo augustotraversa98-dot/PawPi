@@ -46,3 +46,25 @@ export async function runMigrations(sql: Sql): Promise<string[]> {
   }
   return files;
 }
+
+/**
+ * Put the NEWEST notification type list back. Several files re-apply an older migration on the shared cluster, and each
+ * one rewrites notifications_type_check with the list it knew, dropping every type added later. Call this after doing
+ * that (or before relying on a recent type). It reads the last migration that defines the constraint and runs exactly
+ * that drop + add, nothing else from the file.
+ */
+export async function restoreLatestNotificationTypes(sql: Sql): Promise<string> {
+  const files = (await readdir(MIGRATIONS_DIR)).filter((f) => /^\d{4}_.*\.sql$/.test(f)).sort();
+  const START = 'alter table notifications drop constraint if exists notifications_type_check';
+  const END = ']::text[]));';
+  for (const file of [...files].reverse()) {
+    const text = await readFile(path.join(MIGRATIONS_DIR, file), 'utf8');
+    const start = text.lastIndexOf(START);
+    if (start < 0) continue;
+    const end = text.indexOf(END, start);
+    if (end < 0) continue;
+    await sql.unsafe(text.slice(start, end + END.length));
+    return file;
+  }
+  throw new Error('No migration defines notifications_type_check');
+}

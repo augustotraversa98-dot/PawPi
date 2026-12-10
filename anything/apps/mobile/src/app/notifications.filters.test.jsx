@@ -20,6 +20,11 @@ jest.mock("@/hooks/useNotifications", () => ({
   useNotifications: () => ({ data: [], isLoading: false, isError: false, refetch: jest.fn() }),
   useMarkNotificationsRead: () => ({ mutate: jest.fn() }),
 }));
+// Follow requests (private accounts) are covered in notifications.followRequests.test.jsx.
+jest.mock("@/hooks/useFollowRequests", () => ({
+  useFollowRequests: () => ({ data: [] }),
+  useAnswerFollowRequest: () => ({ mutate: jest.fn() }),
+}));
 jest.mock("@/hooks/useCareAccessGrants", () => ({ useAllCareAccessGrants: () => ({ data: [] }) }));
 jest.mock("@/hooks/useRecentVetNotes", () => ({ useRecentVetNotes: () => ({ data: [] }) }));
 jest.mock("@/hooks/usePetProfile", () => ({ useCurrentPet: () => ({ data: null }) }));

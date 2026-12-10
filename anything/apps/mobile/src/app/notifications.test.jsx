@@ -66,6 +66,11 @@ jest.mock("@/hooks/useNotifications", () => ({
   }),
   useMarkNotificationsRead: () => ({ mutate: mockMarkRead }),
 }));
+// Follow requests (private accounts) are covered in notifications.followRequests.test.jsx.
+jest.mock("@/hooks/useFollowRequests", () => ({
+  useFollowRequests: () => ({ data: [] }),
+  useAnswerFollowRequest: () => ({ mutate: jest.fn() }),
+}));
 jest.mock("@/hooks/useCareAccessGrants", () => ({
   useAllCareAccessGrants: () => ({ data: mockCareGrants }),
 }));

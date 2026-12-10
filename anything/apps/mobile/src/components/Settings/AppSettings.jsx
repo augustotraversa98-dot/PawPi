@@ -8,7 +8,6 @@ import { useTranslation } from "react-i18next";
 import {
   ArrowLeft,
   Bell,
-  Lock,
   Globe,
   HelpCircle,
   PawPrint,
@@ -75,6 +74,7 @@ import { markExpectedNavigation } from "@/telemetry/navExpect";
 import { clearAccountStorage } from "@/utils/accountStorage";
 import DeleteAccountModal from "@/components/Settings/DeleteAccountModal";
 import AccountIdentityRows from "@/components/Settings/AccountIdentityRows";
+import AccountPrivacyToggle from "@/components/Settings/AccountPrivacyToggle";
 import { loadDeleteAccountContext, accountDeletionRequest } from "@/utils/deleteAccountContext";
 import { goBackOr } from "@/utils/navigationBack";
 
@@ -1072,7 +1072,7 @@ export default function AppSettings({ mode = "petOwner" }) {
 {t("settings.privacyDataSection")}
         </Text>
         <SectionCard>
-          <SettingRow label={t("settings.accountPrivacy")} icon={Lock} value={t("settings.accountPublic")} />
+          <AccountPrivacyToggle />
           <TelemetryToggle />
           {isBusiness ? null : <AiDocReadingToggle />}
           {isBusiness ? null : <InsightsToggle />}
