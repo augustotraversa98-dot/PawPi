@@ -3025,7 +3025,6 @@
     "promptTitle": "Today's pet moment",
     "promptSubtitle": "What is {{petName}} up to right now? {{emoji}}",
     "promptPostToday": "Post today's moment",
-    "promptReminder": "Don't forget {{petName}}'s daily update!",
     "promptPostedTitle": "Today's update posted",
     "promptPostedAddBody": "Add another moment later — it joins today's post and brings it back to the top.",
     "promptAddVideo": "Add a video to today's post",

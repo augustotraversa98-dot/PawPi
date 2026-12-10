@@ -1,6 +1,6 @@
 import React from "react";
 import { View, Text } from "react-native";
-import { Camera, Sparkles, PawPrint, Plus } from "lucide-react-native";
+import { Camera, Sparkles, Plus } from "lucide-react-native";
 import { useTranslation } from "react-i18next";
 import {
   COLORS,
@@ -86,45 +86,27 @@ export function DailyPromptCard({
           </Text>
         </View>
       ) : !hasPostedToday ? (
-        <>
-          <PressableScale
-            onPress={onPostPress}
-            accessibilityRole="button"
-            style={{
-              borderRadius: RADIUS.control,
-              padding: SPACING.lg,
-              alignItems: "center",
-              flexDirection: "row",
-              justifyContent: "center",
-              gap: SPACING.sm,
-              backgroundColor: COLORS.coral,
-              shadowColor: COLORS.coral,
-              ...ELEVATION.sm,
-            }}
-          >
-            <Camera size={20} color="#FFF" />
-            <Text style={[TYPE.headline, { flexShrink: 1, color: "#FFF" }]}>
-              {t("feed.promptPostToday")}
-            </Text>
-          </PressableScale>
-          <View
-            style={{
-              marginTop: SPACING.md,
-              padding: SPACING.sm,
-              backgroundColor: COLORS.sand,
-              borderRadius: RADIUS.control,
-              flexDirection: "row",
-              alignItems: "center",
-              justifyContent: "center",
-              gap: 6,
-            }}
-          >
-            <PawPrint size={13} color={COLORS.terracotta} />
-            <Text style={[TYPE.footnote, { flexShrink: 1, color: COLORS.terracotta, fontWeight: "600" }]}>
-              {t("feed.promptReminder", { petName })}
-            </Text>
-          </View>
-        </>
+        // One button, no extra reminder line under it (the card already says it; Tats, 2026-12-10).
+        <PressableScale
+          onPress={onPostPress}
+          accessibilityRole="button"
+          style={{
+            borderRadius: RADIUS.control,
+            padding: SPACING.lg,
+            alignItems: "center",
+            flexDirection: "row",
+            justifyContent: "center",
+            gap: SPACING.sm,
+            backgroundColor: COLORS.coral,
+            shadowColor: COLORS.coral,
+            ...ELEVATION.sm,
+          }}
+        >
+          <Camera size={20} color="#FFF" />
+          <Text style={[TYPE.headline, { flexShrink: 1, color: "#FFF" }]}>
+            {t("feed.promptPostToday")}
+          </Text>
+        </PressableScale>
       ) : (
         <View
           style={{
