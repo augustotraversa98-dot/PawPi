@@ -27,6 +27,8 @@ import { mainSitemap, siteSitemap } from '../src/app/api/utils/siteSitemap.js';
 import { sharedRecordHeaders } from '../src/app/api/utils/sharedRecordHeaders.js';
 import { authThrottle } from '../src/app/api/utils/authThrottle.js';
 import { validatePassword } from '../src/app/api/utils/passwordStrength.js';
+import { probeGuard } from '../src/app/api/utils/probeGuard.js';
+import { errorScrub } from '../src/app/api/utils/errorScrub.js';
 import { serializeError } from 'serialize-error';
 import { metrics } from '@opentelemetry/api';
 import NeonAdapter from './adapter';
@@ -170,6 +172,13 @@ app.use(contextStorage());
 // Referrer-Policy, CSP) on every response. CORS is configured separately below.
 // Must stay after contextStorage(): inline scripts read the CSP nonce through it.
 app.use('*', hostAwareSecurityHeaders({ dev: import.meta.env.DEV }));
+
+// Error-probing defences for /api (after the security headers, so their answers carry them; before every route):
+// probeGuard counts the failing answers (4xx/5xx) each sender gets, alerts admins on a burst and blocks a sender that
+// keeps going with a growing 429 (src/app/api/utils/probeGuard.js); errorScrub guarantees no /api error answer carries
+// database, driver or stack-trace text, logging the original server-side only (src/app/api/utils/errorScrub.js).
+app.use('/api/*', probeGuard());
+app.use('/api/*', errorScrub());
 
 // The admin console lives on its own host (ADMIN_CONSOLE_HOST): the public host answers 404 for every admin route and the
 // admin host serves nothing else (src/app/api/utils/adminHost.js). A no-op while ADMIN_CONSOLE_HOST is unset. Right after
