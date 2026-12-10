@@ -49,10 +49,11 @@ describe("alertAdminsOfReport — where the email link points", () => {
     expect(text).not.toContain("console.example.org//");
   });
 
-  it("without an admin host configured the link is the old one on the app origin (the console still lives there)", async () => {
+  it("without an admin host configured the link is the console on the app origin (the console still lives there)", async () => {
     vi.stubEnv("ADMIN_CONSOLE_HOST", "");
     vi.stubEnv("ADMIN_CONSOLE_URL", "");
-    expect(await linkOf()).toContain("https://pawpi.info/admin/moderation");
+    expect(await linkOf()).toContain("https://pawpi.info/moderation");
+    expect(await linkOf()).not.toContain("/admin/moderation");
   });
 });
 
@@ -73,7 +74,7 @@ describe("alertAdminsOfReport", () => {
     );
     expect(sendEmail).toHaveBeenCalledTimes(2);
     expect(sendEmail.mock.calls[0][0].subject).toContain("post");
-    expect(sendEmail.mock.calls[0][0].text).toContain("/admin/moderation");
+    expect(sendEmail.mock.calls[0][0].text).toContain("/moderation");
     // The reporter must never appear in the email body.
     expect(sendEmail.mock.calls[0][0].text).not.toContain("7");
   });

@@ -1,4 +1,4 @@
-// The panel's frame: sidebar, navigation, header, admin entry point, loading and error states.
+// The panel's frame: sidebar, navigation, header, loading and error states.
 
 export default {
   en: {
@@ -42,18 +42,6 @@ export default {
     redirecting: "Redirecting to sign in…",
     loadErrorTitle: "Couldn't load your providers",
     loadErrorBody: "Please try again in a moment.",
-    admin: {
-      heading: "Admin",
-      moderation: "Moderation",
-      openReportsAria: { one: "{count} open reports", other: "{count} open reports" },
-      bannerTitle: "You're an admin",
-      bannerTitleWithReports: {
-        one: "You're an admin — {count} open report",
-        other: "You're an admin — {count} open reports",
-      },
-      bannerBody: "Open the Moderation console — you don't need to set up a business.",
-      open: "Open",
-    },
     invitesBanner: {
       title: {
         one: "You have {count} pending invitation",
@@ -104,18 +92,6 @@ export default {
     redirecting: "Te llevamos a iniciar sesión…",
     loadErrorTitle: "No pudimos cargar tus negocios",
     loadErrorBody: "Probá de nuevo en un momento.",
-    admin: {
-      heading: "Administración",
-      moderation: "Moderación",
-      openReportsAria: { one: "{count} denuncia abierta", other: "{count} denuncias abiertas" },
-      bannerTitle: "Tenés acceso de administración",
-      bannerTitleWithReports: {
-        one: "Tenés acceso de administración: {count} denuncia abierta",
-        other: "Tenés acceso de administración: {count} denuncias abiertas",
-      },
-      bannerBody: "Abrí la consola de moderación: no hace falta que crees un negocio.",
-      open: "Abrir",
-    },
     invitesBanner: {
       title: {
         one: "Tenés {count} invitación pendiente",
