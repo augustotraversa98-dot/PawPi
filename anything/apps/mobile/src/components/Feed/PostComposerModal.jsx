@@ -29,6 +29,8 @@ import KeyboardAwareScrollView from "@/components/KeyboardAwareScrollView";
 import { alertPermissionRefused } from "@/utils/permissionAlert";
 import { speciesEmoji } from "@/constants/species";
 import { fetchDailyAllowance } from "@/hooks/useDailyAllowance";
+import { SegmentedVideoRecorder } from "@/components/Feed/SegmentedVideoRecorder";
+import { MAX_VIDEO_MS } from "@/utils/segmentedRecording";
 
 // Celebratory treatment for the daily "lucky" user (up to 4 photos or videos today instead of
 // 1 photo + 1 video: daily carousel, migration 0181). Shown above the capture buttons ONLY when
@@ -68,6 +70,30 @@ function LuckyDayBannerContent() {
         {t("postComposer.luckyBody")}
       </Text>
     </>
+  );
+}
+
+// "Photo or video?": the choice already used today, shown greyed with why (not tappable).
+function UsedTodayOption({ icon: Icon, label, note, testID }) {
+  return (
+    <View
+      testID={testID}
+      accessibilityState={{ disabled: true }}
+      accessibilityLabel={`${label}. ${note}`}
+      style={{
+        backgroundColor: MATERIALS.surfaceSunken,
+        borderRadius: RADIUS.control,
+        padding: SPACING.lg,
+        alignItems: "center",
+        opacity: 0.75,
+      }}
+    >
+      <View style={{ flexDirection: "row", alignItems: "center", gap: SPACING.md }}>
+        <Icon size={22} color={COLORS.mutedBrown} />
+        <Text style={[TYPE.headline, { color: COLORS.mutedBrown }]}>{label}</Text>
+      </View>
+      <Text style={[TYPE.footnote, { color: COLORS.mutedBrown, marginTop: SPACING.xs, textAlign: "center" }]}>{note}</Text>
+    </View>
   );
 }
 
@@ -117,6 +143,8 @@ export const PostComposerModal = memo(function PostComposerModal({
   const [lucky, setLucky] = useState(false);
   const [legacyVideo, setLegacyVideo] = useState(false);
   const [allowance, setAllowance] = useState(null);
+  // The in-app recorder (tap or hold, clips adding up to 30 s). Native only; web keeps the system picker.
+  const [recorderOpen, setRecorderOpen] = useState(false);
   const captionRef = useRef(null);
   const scrollRef = useRef(null);
   const keyboardUpRef = useRef(false);
@@ -173,6 +201,7 @@ export const PostComposerModal = memo(function PostComposerModal({
     setLucky(false);
     setLegacyVideo(false);
     setAllowance(null);
+    setRecorderOpen(false);
 
     if (allowVideo !== undefined) {
       setVideoEligible(allowVideo === true);
@@ -200,6 +229,10 @@ export const PostComposerModal = memo(function PostComposerModal({
   // What to offer. Unknown allowance → offer what the server allows in general (it re-checks on POST).
   const offerPhoto = !allowance || allowance.can_post_photo !== false;
   const offerVideo = videoEligible && (!allowance || allowance.can_post_video !== false);
+  // "Photo or video?": the option already used today stays on screen, greyed, with why, so the question is always
+  // the same two choices (Tats, TestFlight build 43). Only when the other one is still open.
+  const photoUsedToday = !!allowance && allowance.can_post_photo === false && offerVideo;
+  const videoUsedToday = !!allowance && videoEligible && allowance.can_post_video === false && offerPhoto;
   // Something is already in today's post: the new item joins it as a slide.
   const addingToToday = !!allowance && allowance.used > 0;
 
@@ -252,7 +285,20 @@ export const PostComposerModal = memo(function PostComposerModal({
     }
   }, [launchCamera, i18nT]);
 
+  // The recorder hands back one finished video (all clips together) → straight to preview + caption.
+  const handleRecorded = useCallback(({ uri }) => {
+    setRecorderOpen(false);
+    setMediaUri(uri);
+    setMediaType("video");
+    setStep("compose");
+  }, []);
+
   const takeVideo = useCallback(async () => {
+    if (Platform.OS !== "web") {
+      // Permissions are asked by the recorder itself (camera + microphone).
+      setRecorderOpen(true);
+      return;
+    }
     const perm = await ImagePicker.requestCameraPermissionsAsync();
     if (!perm.granted) {
       // Once Android stops showing the system prompt, Settings is the only way back (QA night N-28).
@@ -266,7 +312,7 @@ export const PostComposerModal = memo(function PostComposerModal({
     }
     const result = await launchCamera({
       mediaTypes: ["videos"],
-      videoMaxDuration: 15,
+      videoMaxDuration: MAX_VIDEO_MS / 1000,
       quality: 0.85,
     });
     if (!result) return;
@@ -385,6 +431,8 @@ export const PostComposerModal = memo(function PostComposerModal({
               </Text>
             ) : null}
 
+            {photoUsedToday ? <UsedTodayOption icon={Camera} label={t.takePhoto} note={i18nT("postComposer.photoUsed")} testID="composer-photo-used" /> : null}
+
             {offerPhoto ? (
             <PressableScale
               onPress={takePhoto}
@@ -415,7 +463,7 @@ export const PostComposerModal = memo(function PostComposerModal({
                 accessibilityRole="button"
                 testID="composer-take-video"
                 style={{
-                  marginTop: offerPhoto ? SPACING.md : 0,
+                  marginTop: offerPhoto || photoUsedToday ? SPACING.md : 0,
                   backgroundColor: COLORS.card,
                   borderRadius: RADIUS.control,
                   padding: SPACING.lg,
@@ -448,6 +496,21 @@ export const PostComposerModal = memo(function PostComposerModal({
                   </View>
                 ) : null}
               </PressableScale>
+            ) : null}
+
+            {offerVideo ? (
+              <Text
+                testID="composer-video-hint"
+                style={[TYPE.footnote, { color: COLORS.mutedBrown, textAlign: "center", marginTop: SPACING.sm }]}
+              >
+                {i18nT("postComposer.videoHint")}
+              </Text>
+            ) : null}
+
+            {videoUsedToday ? (
+              <View style={{ marginTop: SPACING.md }}>
+                <UsedTodayOption icon={VideoIcon} label={t.recordVideo} note={i18nT("postComposer.videoUsed")} testID="composer-video-used" />
+              </View>
             ) : null}
           </View>
         ) : (
@@ -568,6 +631,14 @@ export const PostComposerModal = memo(function PostComposerModal({
             </PressableScale>
           </KeyboardAwareScrollView>
         )}
+
+        {Platform.OS !== "web" ? (
+          <SegmentedVideoRecorder
+            visible={recorderOpen}
+            onClose={() => setRecorderOpen(false)}
+            onDone={handleRecorded}
+          />
+        ) : null}
       </View>
     </Modal>
   );

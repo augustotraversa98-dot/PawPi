@@ -36,6 +36,23 @@ jest.mock("expo-av", () => {
   };
 });
 
+// The in-app recorder (camera + clips) is tested on its own (SegmentedVideoRecorder.test.jsx). Here it is a stub:
+// visible → a "finish" button that hands back one recorded video, like the real one does on Post.
+jest.mock("./SegmentedVideoRecorder", () => {
+  const React = require("react");
+  const { Pressable, Text } = require("react-native");
+  return {
+    SegmentedVideoRecorder: ({ visible, onDone }) =>
+      visible
+        ? React.createElement(
+            Pressable,
+            { testID: "stub-recorder-done", onPress: () => onDone({ uri: "file:///moment.mov", durationMs: 12000 }) },
+            React.createElement(Text, null, "recorder"),
+          )
+        : null,
+  };
+});
+
 import { PostComposerModal } from "./PostComposerModal";
 
 // The composer fetches GET /api/posts/video-eligibility on open. Default to
@@ -153,33 +170,30 @@ test("eligible user sees the celebratory lucky-day treatment + emphasized video 
   expect(getByText("Take a photo")).toBeTruthy();
 });
 
-test("eligible user can record a video → previews it and posts media_type 'video'", async () => {
+test("eligible user can record a video → opens the in-app recorder, previews it and posts media_type 'video'", async () => {
   global.fetch = jest.fn().mockResolvedValue({
     ok: true,
     json: async () => ({ eligible: true, date: "2026-06-28" }),
   });
-  mockRequestCameraPerm.mockResolvedValue({ granted: true });
-  mockLaunchCamera.mockResolvedValue({
-    canceled: false,
-    assets: [{ uri: "file:///moment.mov" }],
-  });
   const onPost = jest.fn();
 
-  const { getByTestId, getByText } = render(
+  const { getByTestId, getByText, queryByTestId } = render(
     <PostComposerModal visible petName="Rex" onClose={jest.fn()} onPost={onPost} />,
   );
 
-  // The video affordance appears only after eligibility resolves true.
+  // The video affordance appears only after eligibility resolves true, with the 30 s hint.
   await waitFor(() => expect(getByTestId("composer-take-video")).toBeTruthy());
+  expect(getByTestId("composer-video-hint")).toBeTruthy();
+  expect(queryByTestId("stub-recorder-done")).toBeNull();
 
   fireEvent.press(getByTestId("composer-take-video"));
 
-  // Records a video (<=15s, videos media type), then shows the video preview.
-  await waitFor(() => expect(mockLaunchCamera).toHaveBeenCalled());
-  expect(mockLaunchCamera).toHaveBeenCalledWith(
-    expect.objectContaining({ mediaTypes: ["videos"], videoMaxDuration: 15 }),
-  );
+  // The segmented recorder opens (not the system camera, which caps at one take).
+  await waitFor(() => expect(getByTestId("stub-recorder-done")).toBeTruthy());
+  expect(mockLaunchCamera).not.toHaveBeenCalled();
+  fireEvent.press(getByTestId("stub-recorder-done"));
   await waitFor(() => expect(getByTestId("composer-video-preview")).toBeTruthy());
+  expect(queryByTestId("stub-recorder-done")).toBeNull();
 
   // Posting hands the uri + video media type up to the feed hook.
   fireEvent.press(getByText("Post daily update 🐾"));
@@ -264,11 +278,15 @@ const allowance = (over = {}) => ({
 
 test("daily carousel: a non-lucky user is offered photo AND video, with no lucky banner or 'Today only' chip", async () => {
   carouselServer({ eligible: false, lucky: false, video_allowed: true, allowance: allowance() });
-  const { getByTestId, queryByTestId, queryByText } = render(
+  const { getByTestId, queryByTestId, queryByText, getByText } = render(
     <PostComposerModal visible petId={9} petName="Rex" onClose={jest.fn()} onPost={jest.fn()} />,
   );
   await waitFor(() => expect(getByTestId("composer-take-video")).toBeTruthy());
   expect(getByTestId("composer-take-photo")).toBeTruthy();
+  // The first thing the composer asks.
+  expect(getByText("Photo or video?")).toBeTruthy();
+  expect(queryByTestId("composer-photo-used")).toBeNull();
+  expect(queryByTestId("composer-video-used")).toBeNull();
   expect(queryByTestId("composer-lucky-banner")).toBeNull();
   expect(queryByText("Today only")).toBeNull();
   expect(global.fetch).toHaveBeenCalledWith("/api/posts/video-eligibility?pet_id=9");
@@ -285,6 +303,9 @@ test("daily carousel: after the morning photo only the video is offered, and it 
   await waitFor(() => expect(getByTestId("composer-take-video")).toBeTruthy());
   expect(queryByTestId("composer-take-photo")).toBeNull();
   expect(getByTestId("composer-adding-to-today")).toBeTruthy();
+  // Still asks "Photo or video?": the photo shows greyed, with why.
+  expect(getByTestId("composer-photo-used")).toBeTruthy();
+  expect(queryByTestId("composer-video-used")).toBeNull();
 });
 
 test("daily carousel: video first → only the photo is offered later", async () => {
@@ -298,6 +319,7 @@ test("daily carousel: video first → only the photo is offered later", async ()
   await waitFor(() => expect(getByTestId("composer-adding-to-today")).toBeTruthy());
   expect(getByTestId("composer-take-photo")).toBeTruthy();
   expect(queryByTestId("composer-take-video")).toBeNull();
+  expect(getByTestId("composer-video-used")).toBeTruthy();
 });
 
 test("daily carousel: a lucky user sees the banner and both options until 4 items", async () => {
@@ -325,4 +347,6 @@ test("daily carousel: a full day offers nothing and says so", async () => {
   await waitFor(() => expect(getByTestId("composer-day-full")).toBeTruthy());
   expect(queryByTestId("composer-take-photo")).toBeNull();
   expect(queryByTestId("composer-take-video")).toBeNull();
+  expect(queryByTestId("composer-photo-used")).toBeNull();
+  expect(queryByTestId("composer-video-used")).toBeNull();
 });

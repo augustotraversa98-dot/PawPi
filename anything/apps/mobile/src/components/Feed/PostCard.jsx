@@ -481,7 +481,9 @@ export const PostCard = memo(function PostCard({
           testID="feed-post-photo"
           photoUri={photo}
           disabled={false}
-          onSingleTap={onOpenProfile}
+          // A tap on the photo opens the post, the same as a tap on the caption (Tats, 2026-12-10); the header still
+          // opens the profile. Falls back to the profile where a list has no post detail.
+          onSingleTap={onOpenDetail ?? onOpenProfile}
           onDoubleTap={handleDoubleTapPaw}
           accessibilityLabel={dogName ? t("feed.photoA11y", { name: dogName }) : undefined}
           style={{ width: mediaWidth, height: mediaHeight }}
