@@ -3,11 +3,11 @@ import { auth } from "@/auth";
 import { withRequestContext } from "@/app/api/utils/requestContext";
 import { privacySchemaReady } from "@/app/api/utils/petPrivacy";
 
-// GET /api/follow-requests — pending requests to follow the caller's dogs (a private account, migration 0191), newest
+// GET /api/follow-requests — pending requests to follow the caller's dogs (a private account, migration 0192), newest
 // first, for the bell. Each row: the request id, which of the caller's dogs it is for, and the asking dog's public card
 // (name, handle, photo) with its owner's display name. Only the target side sees them here (the owner, or family of the
 // dog); RLS on pet_follow_requests scopes them as well. Requests from someone either side has blocked are left out.
-// Before 0191 is applied: { requests: [], available: false }.
+// Before 0192 is applied: { requests: [], available: false }.
 async function GET() {
   try {
     const session = await auth();

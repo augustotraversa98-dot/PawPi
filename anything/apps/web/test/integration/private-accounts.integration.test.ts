@@ -1,4 +1,4 @@
-// Private accounts with follow requests (migration 0191), proven on real Postgres AS pawpi_app and through the real
+// Private accounts with follow requests (migration 0192), proven on real Postgres AS pawpi_app and through the real
 // Hono router.
 //
 //   OWNER     private account, dog Rex (breed + birthday set), one moment with a paw and a bark.
@@ -354,9 +354,9 @@ describe("through the app", () => {
 });
 
 describe("migration", () => {
-  it("verify_0191 passes, and the migration is safe to run again", async () => {
-    await raw.unsafe(readFileSync(join(MIGRATIONS_DIR, "0191_private_accounts.sql"), "utf8"));
-    const rows = (await raw.unsafe(readFileSync(join(MIGRATIONS_DIR, "..", "verify_0191.sql"), "utf8"))) as any[];
+  it("verify_0192 passes, and the migration is safe to run again", async () => {
+    await raw.unsafe(readFileSync(join(MIGRATIONS_DIR, "0192_private_accounts.sql"), "utf8"));
+    const rows = (await raw.unsafe(readFileSync(join(MIGRATIONS_DIR, "..", "verify_0192.sql"), "utf8"))) as any[];
     expect(rows.length).toBe(8);
     expect(rows.filter((r) => r.status !== "PASS")).toEqual([]);
   });

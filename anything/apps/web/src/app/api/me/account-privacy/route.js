@@ -4,8 +4,8 @@ import { resolveUserId } from "@/app/api/utils/currentUser";
 import { withRequestContext } from "@/app/api/utils/requestContext";
 import { privacySchemaReady } from "@/app/api/utils/petPrivacy";
 
-// /api/me/account-privacy — Settings → Privacy & data → "Private account" (migration 0191).
-//   GET → { isPrivate, available }   available: false until 0191 is applied (the app then keeps the read-only row).
+// /api/me/account-privacy — Settings → Privacy & data → "Private account" (migration 0192).
+//   GET → { isPrivate, available }   available: false until 0192 is applied (the app then keeps the read-only row).
 //   PUT { isPrivate: boolean } → { isPrivate, accepted }
 // Private: people who do not follow the owner's dogs see only their name, handle and photo, and must send a follow
 // request. Going back to public accepts every pending request (`accepted` = how many). Health data is never shared

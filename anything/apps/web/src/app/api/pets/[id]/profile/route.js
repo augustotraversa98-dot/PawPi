@@ -14,7 +14,7 @@ import { hasPendingFollowRequest, lockedPetCard, petPrivacyFor } from "@/app/api
 // segment is a real pet_id OR a pet handle. Optional ?viewerPetId=NN drives the isFollowing flag
 // for the viewer's own pet; ?limit / ?offset paginate the daily-moments grid.
 //
-// PRIVATE ACCOUNTS (0191): when the pet's owner is private and the viewer may not see it (not the owner, family,
+// PRIVATE ACCOUNTS (0192): when the pet's owner is private and the viewer may not see it (not the owner, family,
 // caregiver, an accepted follower or an admin), only the name, handle and photo come back: no species, breed, age or
 // dates, no counts, no followers / following and no moments (`privateLocked: true`, `followRequested` when the viewer's
 // pet already asked). The database withholds the moments and follows on its own too (RLS through app_can_view_pet).

@@ -61,7 +61,7 @@ export function useFollowList(petId, rel, viewerPetId) {
 // immediately, roll back on error, and invalidate on settle so the server count
 // wins. Pass the viewer's active pet as followerPetId.
 //
-// Private accounts (0191): on a private dog the viewer does not follow, POST sends a follow request instead (the server
+// Private accounts (0192): on a private dog the viewer does not follow, POST sends a follow request instead (the server
 // answers { requested: true }), and DELETE withdraws it. Pass `requested` (the profile's followRequested) so a tap on
 // "Requested" cancels; the optimistic patch flips followRequested and leaves the hidden counts alone.
 export function useToggleFollow(petId) {

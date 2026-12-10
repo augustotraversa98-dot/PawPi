@@ -39,7 +39,7 @@ async function GET(request) {
 
     // Pets — public profile fields only (no owner_user_id, no medical columns).
     // Moderation (T3): drop pets whose owner is blocked (either direction) or banned.
-    // Private accounts (0191): a private owner's pet is still found by name or handle (so people can ask to follow it),
+    // Private accounts (0192): a private owner's pet is still found by name or handle (so people can ask to follow it),
     // but never by breed or species, and those two are not returned unless the caller may see the dog.
     const privacyReady = await privacySchemaReady();
     const pets = privacyReady

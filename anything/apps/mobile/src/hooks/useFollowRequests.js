@@ -1,6 +1,6 @@
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 
-// Follow requests to the viewer's dogs (private accounts, migration 0191), shown at the top of the bell with Accept /
+// Follow requests to the viewer's dogs (private accounts, migration 0192), shown at the top of the bell with Accept /
 // Decline. Empty (never an error state) before the server supports them.
 export const followRequestsKey = ["followRequests"];
 

@@ -1,4 +1,4 @@
--- 0191_private_accounts.sql — private accounts with follow requests (owner decision 2026-12-10).
+-- 0192_private_accounts.sql — private accounts with follow requests (owner decision 2026-12-10).
 --
 -- Settings → Privacy & data → "Account privacy" used to read "Public" and could not be changed. This makes it real:
 --
@@ -29,7 +29,7 @@
 --   6. notifications_type_check gains follow_request and follow_accepted.
 --
 -- ADDITIVE and IDEMPOTENT. Every account starts public, so nothing anyone sees changes until an owner turns it on.
--- HAND-APPLIED through the approval-gated "DB migration" workflow, then supabase/verify_0191.sql (every row PASS).
+-- HAND-APPLIED through the approval-gated "DB migration" workflow, then supabase/verify_0192.sql (every row PASS).
 -- Until it is applied the API treats every account as public and the app shows the old read-only row.
 
 -- ── 1. the flag ───────────────────────────────────────────────────────────────────────────────────────────────────

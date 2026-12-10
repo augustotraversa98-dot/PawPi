@@ -92,7 +92,7 @@ export default function PetProfileScreen({ embedded = false }) {
   const pet = profile?.pet;
   const owner = profile?.owner;
   const stats = profile?.stats;
-  // Private account (0191) the viewer may not see: the server sent only the name, handle and photo. No details, counts
+  // Private account (0192) the viewer may not see: the server sent only the name, handle and photo. No details, counts
   // or moments, and the route params (which can carry a breed or age from a card) are not used as placeholders either.
   const privateLocked = profile?.privateLocked === true;
   const followRequested = !!profile?.followRequested;

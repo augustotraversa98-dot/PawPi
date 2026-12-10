@@ -1,4 +1,4 @@
--- Verification for migration 0191 (private accounts with follow requests). Run AFTER applying 0191 (the approval-gated
+-- Verification for migration 0192 (private accounts with follow requests). Run AFTER applying 0192 (the approval-gated
 -- "DB migration" workflow does this itself). EVERY row should read PASS. Read-only (catalog queries only).
 with
 fn as (

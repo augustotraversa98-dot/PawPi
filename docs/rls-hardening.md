@@ -753,7 +753,7 @@ September 2026 audit found. Prevention rules, so this class can't recur:
   harness (no anon role / no PostgREST there) → it is guarded by `0126` + `verify_0126.sql` on
   Supabase and by the evidence doc.
 
-## Private accounts (0191) — the social group gets a viewer rule
+## Private accounts (0192) — the social group gets a viewer rule
 
 An owner's account is public (default) or private (`user_profiles.is_private`, Settings → Privacy & data). The R2b social
 tables stop being "any signed-in user" for a private owner's pets:

@@ -1,4 +1,4 @@
-// Private accounts (0191) on the Dog Social Profile: a private dog the viewer may not see shows only its name, handle
+// Private accounts (0192) on the Dog Social Profile: a private dog the viewer may not see shows only its name, handle
 // and photo, a lock card instead of moments, no counts, and none of the breed / age the route params may carry. The
 // follow button reads Follow / Requested, and a tap on Requested withdraws it. English and Spanish copy come from the
 // real catalogs. Same mocked hooks as pet-profile.test.jsx.

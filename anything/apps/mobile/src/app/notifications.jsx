@@ -319,7 +319,7 @@ function mapEmergencyNotification(n, t) {
 // Booking-lifecycle types (0080) branch to a localized, deep-linkable booking item.
 // paw / bark / follow render from localized copy (the server's body is English-only).
 const LOCALIZED_TYPES = new Set(["paw", "bark", "follow", "follow_request", "follow_accepted"]);
-// Private accounts (0191): a pending follow request is shown live at the top of the bell with Accept / Decline (from
+// Private accounts (0192): a pending follow request is shown live at the top of the bell with Accept / Decline (from
 // /api/follow-requests), so its "asked to follow" row is not listed a second time. "Accepted your request" opens the dog.
 const FOLLOW_REQUEST_TYPE = "follow_request";
 const PET_SUBJECT_TYPES = new Set(["follow", "follow_accepted"]);

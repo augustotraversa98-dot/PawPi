@@ -7,7 +7,7 @@ import { COLORS } from "@/constants/theme";
 import { queryClient } from "@/utils/queryClient";
 import { getAccountPrivacy, setAccountPrivacy } from "@/utils/accountPrivacy";
 
-// Settings → Privacy & data → "Private account" (migration 0191). Until the server supports it (available: false) the row
+// Settings → Privacy & data → "Private account" (migration 0192). Until the server supports it (available: false) the row
 // stays the old read-only "Account privacy · Public", so the app never offers a switch that cannot be saved.
 export default function AccountPrivacyToggle() {
   const { t } = useTranslation();

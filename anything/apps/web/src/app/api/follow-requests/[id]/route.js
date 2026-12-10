@@ -7,7 +7,7 @@ import { safeNotify } from "@/app/api/utils/notify";
 import { privacySchemaReady } from "@/app/api/utils/petPrivacy";
 
 // POST /api/follow-requests/[id]  { action: "accept" | "decline" }
-// The owner (or family) of a private account's dog answers a follow request (migration 0191).
+// The owner (or family) of a private account's dog answers a follow request (migration 0192).
 //   accept  → app_accept_follow_request (DEFINER) turns it into a follow; the asker gets "accepted your request".
 //   decline → the request is removed; the asker is not told (as on other social apps: it just stays unanswered for them).
 // 404 when there is no such request this caller may answer (another person's dog, already answered, cancelled).

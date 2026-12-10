@@ -8,7 +8,7 @@ import { auth } from "@/auth";
 import sql from "@/app/api/utils/sql";
 
 vi.mock("@/auth", () => ({ auth: vi.fn() }));
-// Private accounts (0191) are proven on real Postgres (test/integration/private-accounts.integration.test.ts); here the
+// Private accounts (0192) are proven on real Postgres (test/integration/private-accounts.integration.test.ts); here the
 // privacy helpers answer as before that migration (every account public), so the mocked query order is unchanged.
 vi.mock('@/app/api/utils/petPrivacy', () => ({
   privacySchemaReady: vi.fn(async () => false),

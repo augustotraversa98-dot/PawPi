@@ -39,7 +39,7 @@ async function GET(request, { params }) {
       );
     }
 
-    // Private accounts (0191): a private owner's followers / following are only for those who may see the dog. The
+    // Private accounts (0192): a private owner's followers / following are only for those who may see the dog. The
     // database hides the rows too; this answers honestly instead of with an empty list.
     const privacy = await petPrivacyFor(petId);
     if (!privacy.canView) {

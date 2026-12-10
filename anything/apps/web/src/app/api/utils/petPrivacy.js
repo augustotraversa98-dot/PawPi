@@ -1,6 +1,6 @@
 import sql from "@/app/api/utils/sql";
 
-// Private accounts (migration 0191). An owner's account is public (default) or private. For a private owner's pets, someone
+// Private accounts (migration 0192). An owner's account is public (default) or private. For a private owner's pets, someone
 // who does not follow sees no moments, no followers / following and no pet details (species, breed, age, gender, dates):
 // only the name, handle and photo, so they know whom they are asking to follow. The database enforces the content part
 // itself (posts / paws / barks / follows read through app_can_view_pet); the API withholds the details.
@@ -8,13 +8,13 @@ import sql from "@/app/api/utils/sql";
 // Health data never depends on this: logs, clinical history, routines and vet records are owner / grant scoped whatever
 // the account setting.
 //
-// Until 0191 is applied every account is public and the routes behave exactly as before. The probe below is what tells
+// Until 0192 is applied every account is public and the routes behave exactly as before. The probe below is what tells
 // them apart. A positive answer is cached for the life of the process (the schema does not go away); a negative one is
 // asked again next time, so the routes switch on by themselves once the migration has been approved.
 
 let schemaReady = false;
 
-/** @returns {Promise<boolean>} whether migration 0191 is applied */
+/** @returns {Promise<boolean>} whether migration 0192 is applied */
 export async function privacySchemaReady() {
   if (schemaReady) return true;
   try {

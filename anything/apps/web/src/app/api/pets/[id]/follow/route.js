@@ -6,7 +6,7 @@ import { withRateLimit } from "@/app/api/utils/rateLimit";
 import { isBlockedBetween } from "@/app/api/utils/moderation";
 import { petPrivacyFor } from "@/app/api/utils/petPrivacy";
 
-// PRIVATE ACCOUNTS (0191): following a private owner's pet sends a follow request instead (pet_follow_requests); the
+// PRIVATE ACCOUNTS (0192): following a private owner's pet sends a follow request instead (pet_follow_requests); the
 // owner accepts or declines it from the bell (/api/follow-requests). The answer then reads
 // { following: false, requested: true, followersCount: null } (a non-follower does not get the private count). A
 // DELETE also withdraws a pending request, and answers followersCount: null once the caller can no longer see the dog. The database refuses a direct follow onto a private owner's pet as well.

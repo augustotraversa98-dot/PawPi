@@ -1,4 +1,4 @@
-// accountPrivacy: the owner's "Private account" choice (server: /api/me/account-privacy, migration 0191).
+// accountPrivacy: the owner's "Private account" choice (server: /api/me/account-privacy, migration 0192).
 //
 // Public (the default): anyone signed in sees the owner's pets' moments, followers and details. Private: only people the
 // owner accepts do; everyone else sees the name, handle and photo and can send a follow request (answered in the bell).

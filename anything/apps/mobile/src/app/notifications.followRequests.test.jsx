@@ -1,4 +1,4 @@
-// Private accounts (0191): pending follow requests sit at the top of the bell with Accept / Decline, in English and
+// Private accounts (0192): pending follow requests sit at the top of the bell with Accept / Decline, in English and
 // Spanish. Their "asked to follow" rows are not listed twice, and one whose request is gone is marked read so the badge
 // never counts a row the screen does not show.
 

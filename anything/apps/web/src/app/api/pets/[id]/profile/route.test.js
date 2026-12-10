@@ -15,7 +15,7 @@ import { auth } from '@/auth';
 import sql from '@/app/api/utils/sql';
 
 vi.mock('@/auth', () => ({ auth: vi.fn() }));
-// Private accounts (0191) are proven on real Postgres (test/integration/private-accounts.integration.test.ts); here the
+// Private accounts (0192) are proven on real Postgres (test/integration/private-accounts.integration.test.ts); here the
 // privacy helpers answer as before that migration (every account public), so the mocked query order is unchanged.
 vi.mock('@/app/api/utils/petPrivacy', () => ({
   privacySchemaReady: vi.fn(async () => false),
@@ -414,7 +414,7 @@ describe('GET /api/pets/[id]/profile', () => {
       const body = await (await GET(req(), { params: { id: '2' } })).json();
 
       expect(Object.keys(body).sort()).toEqual(
-        // isPrivate / privateLocked are booleans about the account (0191), not counts.
+        // isPrivate / privateLocked are booleans about the account (0192), not counts.
         ['isFollowing', 'isPrivate', 'momentsLocked', 'owner', 'pet', 'posts', 'privateLocked', 'stats'],
       );
       expect(Object.keys(body.stats).sort()).toEqual(

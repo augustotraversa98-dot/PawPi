@@ -43,10 +43,10 @@ async function GET(request) {
     // shape and ordering are unchanged.
     //
     // Popular profiles — ranked by followers, then paws received, then recency.
-    // Private accounts (0191): a private owner's dog is not promoted to people who may not see it (its moments are
+    // Private accounts (0192): a private owner's dog is not promoted to people who may not see it (its moments are
     // already withheld by the database).
     const privacyReady = await privacySchemaReady();
-    // Two spellings: before 0191 the function does not exist, and naming it would fail the whole query.
+    // Two spellings: before 0192 the function does not exist, and naming it would fail the whole query.
     const profilesQuery = privacyReady
       ? sql`
         SELECT
