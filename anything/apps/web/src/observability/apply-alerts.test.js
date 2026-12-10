@@ -17,6 +17,7 @@ import {
   createHttp,
   loadAlerts,
   main,
+  durationMs,
   mergePolicyTree,
   parseArgs,
   parseDigestEmails,
@@ -397,6 +398,22 @@ describe('mergePolicyTree (pure)', () => {
     expect(second.tree).toEqual(first.tree);
     expect(first.tree.routes.slice(2)).toEqual(legacyTree().routes);
     expect(Object.keys(POLICY_ROUTES)).toEqual(['p1', 'p2']);
+  });
+
+  it('treats Grafana\'s spelling of a duration (1d) as equal to ours (24h)', () => {
+    const first = mergePolicyTree(legacyTree());
+    const respelled = structuredClone(first.tree);
+    for (const r of respelled.routes.slice(0, 2)) {
+      if (r.group_interval === '24h') r.group_interval = '1d';
+      if (r.repeat_interval === '24h') r.repeat_interval = '1d';
+    }
+    expect(mergePolicyTree(respelled).changes.map((c) => c.action)).toEqual(['unchanged', 'unchanged']);
+    const changed = structuredClone(first.tree);
+    changed.routes[0].repeat_interval = changed.routes[0].repeat_interval === '24h' ? '2d' : '5h';
+    expect(mergePolicyTree(changed).changes.some((c) => c.action === 'update')).toBe(true);
+    expect(durationMs('1d')).toBe(durationMs('24h'));
+    expect(durationMs('1h30m')).toBe(durationMs('90m'));
+    expect(durationMs('weird')).toBe('weird');
   });
 
   it('matches routes by identity across matcher syntaxes', () => {

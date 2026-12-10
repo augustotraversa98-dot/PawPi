@@ -623,8 +623,20 @@ export function routeIdentity(route) {
   return parts.sort().join('&');
 }
 
+const DURATION_FIELDS = new Set(['group_wait', 'group_interval', 'repeat_interval']);
+const DURATION_UNIT_MS = { ms: 1, s: 1e3, m: 6e4, h: 3.6e6, d: 8.64e7, w: 6.048e8, y: 3.1536e10 };
+
+/** Grafana stores durations in its own spelling (we send "24h", it returns "1d"): compare them as milliseconds. */
+export function durationMs(value) {
+  const s = String(value ?? '').trim();
+  const parts = [...s.matchAll(/(\d+(?:\.\d+)?)(ms|s|m|h|d|w|y)/g)];
+  if (!parts.length || parts.map((p) => p[0]).join('') !== s) return value; // unknown shape: compare as-is
+  return parts.reduce((sum, p) => sum + Number(p[1]) * DURATION_UNIT_MS[p[2]], 0);
+}
+
 function managedEqual(route, want) {
-  const pick = (r) => Object.fromEntries(POLICY_MANAGED_FIELDS.map((k) => [k, k === 'continue' ? Boolean(r[k]) : r[k]]));
+  const norm = (k, v) => (k === 'continue' ? Boolean(v) : DURATION_FIELDS.has(k) && v != null ? durationMs(v) : v);
+  const pick = (r) => Object.fromEntries(POLICY_MANAGED_FIELDS.map((k) => [k, norm(k, r[k])]));
   return stable(pick(route)) === stable(pick(want)) && !route.matchers && !route.match && !route.match_re;
 }
 
