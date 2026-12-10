@@ -186,6 +186,13 @@ export default function EntryPoint() {
       clearTimeout(timeoutId);
     }
 
+    // Offline / server unreachable: an owner who already finished onboarding goes straight in (determinePetsRoute).
+    if (outcome?.networkError || (outcome && outcome.ok === false && outcome.status !== 401 && outcome.status !== 403)) {
+      const onboarded = await Promise.resolve()
+        .then(() => AsyncStorage.getItem("has_completed_onboarding"))
+        .catch(() => null);
+      outcome = { ...outcome, onboarded: onboarded === "true" };
+    }
     const result = determinePetsRoute(outcome);
     console.log("[EntryPoint] Pets outcome:", outcome, "→", result.action);
 

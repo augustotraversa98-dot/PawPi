@@ -15,6 +15,7 @@ import {
   earlyDismissalKey,
 } from "@/utils/headsUpReminders";
 import { toDateStr } from "@/utils/wellnessLog";
+import { usePendingMedicalLogs } from "@/utils/offlineOutbox";
 
 // Lookback for past-due ("Overdue") enumeration. Instances older than this age out
 // of Overdue silently. Configurable here; the resolver bounds the DB fetch to match.
@@ -153,6 +154,18 @@ export function useTodayReminders({ now } = {}) {
     petId,
   );
 
+  // Doses (and their notes) saved with no connection wait on the phone until they reach the server. Count them as
+  // logged now, so a dose marked offline shows under "Done today" instead of coming back as overdue (TestFlight
+  // build 43). The outbox drops each one once the server has it, and the refetch then brings the real row.
+  const pendingMedical = usePendingMedicalLogs();
+  const medicalLogs = useMemo(() => {
+    const server = medicalQuery.data || EMPTY_LOGS;
+    const mine = activePetId
+      ? pendingMedical.filter((l) => String(l.pet_id) === activePetId)
+      : EMPTY_LOGS;
+    return mine.length === 0 ? server : [...server, ...mine];
+  }, [medicalQuery.data, pendingMedical, activePetId]);
+
   const dismissalsKey = ["reminder-dismissals", petId];
 
   // Durable skips, exposed so the section layer can exclude dismissed instances
@@ -187,7 +200,7 @@ export function useTodayReminders({ now } = {}) {
     const index = buildResolutionIndex({
       wellnessLogs: wellnessQuery.data || [],
       weightLogs: weightQuery.data || [],
-      medicalLogs: medicalQuery.data || [],
+      medicalLogs,
       photoChecks: photoQuery.data || [],
     });
 
@@ -210,7 +223,7 @@ export function useTodayReminders({ now } = {}) {
     snoozes,
     wellnessQuery.data,
     weightQuery.data,
-    medicalQuery.data,
+    medicalLogs,
     photoQuery.data,
     dismissedKeys,
   ]);
@@ -318,7 +331,7 @@ export function useTodayReminders({ now } = {}) {
     now: nowMs,
     refreshNow,
     // The dog's recent medical-care logs (last 30 days): Today lists the doses logged today ("Done today").
-    medicalLogs: medicalQuery.data || EMPTY_LOGS,
+    medicalLogs,
     // The dog's newest meals and walks: Today lists today's in "Done today", each with "Agregar nota".
     foodLogs: foodQuery.data || EMPTY_LOGS,
     walkLogs: walkQuery.data || EMPTY_LOGS,

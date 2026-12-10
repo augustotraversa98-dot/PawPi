@@ -158,3 +158,21 @@ describe("determinePetsRoute — a person whose only dog is SHARED with them", (
     });
   });
 });
+
+describe("determinePetsRoute — offline launch keeps an onboarded owner signed in (TestFlight build 43)", () => {
+  it("no connection + onboarding done on this phone → straight into the app, session kept", () => {
+    const r = determinePetsRoute({ networkError: true, onboarded: true });
+    expect(r).toEqual({ action: "home", destination: "/(tabs)", offline: true });
+    expect(r.clearSession).toBeUndefined();
+  });
+  it("server unreachable (5xx) + onboarded → into the app too", () => {
+    expect(determinePetsRoute({ ok: false, status: 503, onboarded: true }).action).toBe("home");
+  });
+  it("not onboarded on this phone → the retry screen, never onboarding", () => {
+    expect(determinePetsRoute({ networkError: true }).action).toBe("error");
+    expect(determinePetsRoute({ networkError: true, onboarded: false }).action).toBe("error");
+  });
+  it("a dead session still signs out even when onboarded", () => {
+    expect(determinePetsRoute({ ok: false, status: 401, onboarded: true })).toMatchObject({ action: "login", clearSession: true });
+  });
+});
