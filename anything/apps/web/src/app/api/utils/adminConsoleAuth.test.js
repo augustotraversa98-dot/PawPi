@@ -445,3 +445,53 @@ describe("consoleResourceKind", () => {
     expect(consoleResourceKind("/favicon.png")).toBeNull();
   });
 });
+
+describe("ADMIN_EMAIL_DOMAINS: only admin accounts on the listed email domains (owner decision 2026-12-10)", () => {
+  const RULE = { ...GATE_ON, ADMIN_EMAIL_DOMAINS: "pawpi.info" };
+  // Sessions carry the email they were signed in with: "1" = admin on gmail, "3" = admin on pawpi.info.
+  const EMAILS = { 1: "admin@example.com", 3: "tats@pawpi.info" };
+  const tokenWithEmail = async ({ req }) => {
+    const m = /(?:^|;\s*)(?:__Secure-)?authjs\.session-token=([^;]+)/.exec(req.headers.get("cookie") ?? "");
+    return m ? { sub: m[1], iat: 1, email: EMAILS[m[1]] ?? null } : null;
+  };
+  const lookup = async (sub) => ({ authUserId: sub, profileId: Number(sub) + 100, isAdmin: sub === "1" || sub === "3" });
+  const credentials = vi.fn(async (email, password) => {
+    if (password !== "right-password") return null;
+    if (email === "admin@example.com") return { id: 1, name: "A", email };
+    if (email === "tats@pawpi.info") return { id: 3, name: "T", email };
+    return null;
+  });
+  const app = (env) => makeApp(env, { getToken: tokenWithEmail, lookupAdmin: lookup, verifyCredentials: credentials });
+
+  it("an admin on another domain gets 'No access' at sign-in and no session", async () => {
+    const { app: a, events } = app(RULE);
+    const res = await signIn(a, ADMIN, { email: "admin@example.com", password: "right-password" });
+    expect(await res.text()).toMatch(/No access/i);
+    expect(res.headers.getSetCookie().some((c) => /authjs\.session-token=jwt/.test(c))).toBe(false);
+    expect(events.at(-1)).toMatchObject({ type: "no_access" });
+  });
+
+  it("an admin on the listed domain signs in", async () => {
+    const { app: a } = app(RULE);
+    const res = await signIn(a, ADMIN, { email: "tats@pawpi.info", password: "right-password" });
+    expect(res.status).toBe(303);
+    expect(res.headers.getSetCookie().some((c) => /authjs\.session-token=jwt\(3,/.test(c))).toBe(true);
+  });
+
+  it("an existing session on another domain sees no console and gets 403 from /api/admin/*", async () => {
+    const { app: a } = app(RULE);
+    const page = await send(a, ADMIN, "/overview", { cookie: sessionCookie("1") });
+    const body = await page.text();
+    for (const s of CONSOLE_STRINGS) expect(body).not.toContain(s);
+    const api = await send(a, ADMIN, "/api/admin/overview", { cookie: sessionCookie("1") });
+    expect(api.status).toBe(403);
+    const ok = await send(a, ADMIN, "/api/admin/overview", { cookie: sessionCookie("3") });
+    expect(ok.status).toBe(200);
+  });
+
+  it("unset = no rule: the gmail admin signs in exactly as before", async () => {
+    const { app: a } = app(GATE_ON);
+    const res = await signIn(a, ADMIN, { email: "admin@example.com", password: "right-password" });
+    expect(res.status).toBe(303);
+  });
+});

@@ -59,3 +59,19 @@ describe("adminOnly", () => {
     expect(await adminOnly("users.read")).toBeNull();
   });
 });
+
+describe("adminOnly with ADMIN_EMAIL_DOMAINS", () => {
+  it("403 for an admin signed in on another domain, before any query; the listed domain passes", async () => {
+    vi.stubEnv("ADMIN_EMAIL_DOMAINS", "pawpi.info");
+    try {
+      auth.mockResolvedValueOnce({ user: { id: 9, email: "admin@gmail.com" } });
+      expect((await adminOnly("users.read")).status).toBe(403);
+      expect(sql).not.toHaveBeenCalled();
+      auth.mockResolvedValueOnce({ user: { id: 9, email: "tats@pawpi.info" } });
+      sql.mockResolvedValueOnce([{ is_admin: true }]);
+      expect(await adminOnly("users.read")).toBeNull();
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
+});

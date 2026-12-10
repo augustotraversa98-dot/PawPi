@@ -29,6 +29,7 @@
 // check (auth(), the /api session guard, token revocation) reads it unchanged. It lives 12 hours at most on this host.
 
 import { createHmac, randomBytes } from 'node:crypto';
+import { adminEmailAllowed, adminEmailDomains } from './adminEmailDomain.js';
 import { getToken as authGetToken, encode as authEncode, decode as authDecode } from '@auth/core/jwt';
 import QRCode from 'qrcode';
 import {
@@ -517,6 +518,8 @@ export function adminConsoleAuth({
     try {
       const who = await lookupAdmin(sub);
       if (!who?.isAdmin) return { state: 'not_admin', ...who, authUserId: sub };
+      // ADMIN_EMAIL_DOMAINS (adminEmailDomain.js): an admin on another email domain is treated as a non-admin.
+      if (!adminEmailAllowed(payload.email, env)) return { state: 'not_admin', ...who, isAdmin: false, authUserId: sub };
       if (payload.mfa !== 'totp' && (await twoFactorKey())) return { state: 'none', stale: true };
       return { state: 'admin', ...who };
     } catch (error) {
@@ -793,7 +796,8 @@ export function adminConsoleAuth({
       console.error('[adminSignin] admin check failed:', error?.message || error);
       return again('failed', 503);
     }
-    if (!who?.isAdmin) {
+    // ADMIN_EMAIL_DOMAINS (adminEmailDomain.js): an admin whose sign-in email is on another domain gets "No access".
+    if (!who?.isAdmin || !adminEmailAllowed(user.email ?? email, env)) {
       await report({ type: 'no_access', authUserId: String(user.id), profileId: who?.profileId ?? null });
       return noAccess(c, lang);
     }
@@ -834,15 +838,20 @@ export function adminConsoleAuth({
       console.error('[adminConsoleAuth] second-factor check failed:', error?.message || error);
       return Response.json({ error: 'Service Unavailable' }, { status: 503, headers: { 'Cache-Control': 'no-store' } });
     }
-    if (!key) return next();
+    // ADMIN_EMAIL_DOMAINS (adminEmailDomain.js): with a domain rule, every /api/admin/* call checks the session's email.
+    const domainRule = adminEmailDomains(env).length > 0;
+    if (!key && !domainRule) return next();
     const session = await sessionState(c);
     if (session.state === 'error') {
       return Response.json({ error: 'Service Unavailable' }, { status: 503, headers: { 'Cache-Control': 'no-store' } });
     }
-    // A non-admin (or no session) goes on: the route answers 401/403 itself, exactly as before.
-    if (session.state === 'none' && session.stale) {
+    if (key && session.state === 'none' && session.stale) {
       return Response.json({ error: 'Unauthorized' }, { status: 401, headers: { 'Cache-Control': 'no-store' } });
     }
+    if (domainRule && session.state === 'not_admin') {
+      return Response.json({ error: 'Forbidden' }, { status: 403, headers: { 'Cache-Control': 'no-store' } });
+    }
+    // A non-admin (or no session) goes on: the route answers 401/403 itself, exactly as before.
     return next();
   }
 
