@@ -313,7 +313,7 @@ function BrowseTab({ onOpenListing }) {
 
       {isLoading || !located ? (
         <Loading />
-      ) : isError ? (
+      ) : isError && data === undefined ? (
         <EmptyState title={t("adoption.couldNotLoadDogs")} body={t("adoption.pullDownRetry")} />
       ) : listings.length === 0 ? (
         <EmptyState
@@ -501,7 +501,7 @@ function FavoritesTab({ onOpenSaved }) {
       <SectionLabel>{t("adoption.savedDogs")}</SectionLabel>
       {isLoading ? (
         <Loading />
-      ) : isError ? (
+      ) : isError && favorites === undefined ? (
         <EmptyState title={t("adoption.couldNotLoadFavorites")} body={t("adoption.pullDownRetry")} />
       ) : !favorites || favorites.length === 0 ? (
         <EmptyState
@@ -568,7 +568,7 @@ function ApplicationsTab() {
       <SectionLabel>{t("adoption.yourApplications")}</SectionLabel>
       {isLoading ? (
         <Loading />
-      ) : isError ? (
+      ) : isError && apps === undefined ? (
         <EmptyState title={t("adoption.couldNotLoadApplications")} body={t("adoption.pullDownRetry")} />
       ) : !apps || apps.length === 0 ? (
         <EmptyState

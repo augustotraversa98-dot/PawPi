@@ -295,7 +295,7 @@ export default function TransportScreen() {
         </Text>
         {isLoading ? (
           <Text style={[TYPE.body, { color: COLORS.mutedBrown }]}>{tr("common.loading")}</Text>
-        ) : isError ? (
+        ) : isError && providers.length === 0 ? (
           <Text style={[TYPE.body, { color: COLORS.mutedBrown }]}>{tr("transport.couldNotLoadProviders")}</Text>
         ) : providers.length === 0 ? (
           <Text testID="providers-empty" style={[TYPE.body, { color: COLORS.mutedBrown }]}>

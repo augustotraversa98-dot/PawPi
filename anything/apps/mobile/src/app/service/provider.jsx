@@ -534,7 +534,7 @@ export default function ProviderScreen() {
         <View style={{ flex: 1, justifyContent: "center", alignItems: "center" }}>
           <ActivityIndicator color={COLORS.coral} />
         </View>
-      ) : isError || !provider ? (
+      ) : !provider ? (
         <View
           style={{
             flex: 1,
