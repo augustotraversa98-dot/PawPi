@@ -134,16 +134,45 @@ test("no video option for a non-eligible user (photo-only)", async () => {
   expect(queryByTestId("composer-lucky-banner")).toBeNull();
 });
 
-test("a failed eligibility fetch stays photo-only (never blocks)", async () => {
+test("a failed eligibility fetch keeps both choices (never blocks; the server re-checks on post)", async () => {
   global.fetch = jest.fn().mockRejectedValue(new Error("offline"));
   const { getByTestId, queryByTestId } = render(
     <PostComposerModal visible petName="Rex" onClose={jest.fn()} onPost={jest.fn()} />,
   );
   await waitFor(() => expect(global.fetch).toHaveBeenCalled());
   expect(getByTestId("composer-take-photo")).toBeTruthy();
-  expect(queryByTestId("composer-take-video")).toBeNull();
-  // On error there is no celebratory flash — photo-only, unchanged.
+  expect(getByTestId("composer-take-video")).toBeTruthy();
+  // On error there is no celebratory flash.
   expect(queryByTestId("composer-lucky-banner")).toBeNull();
+});
+
+// TestFlight build 43: the video button appeared a second or two after the photo one, so the composer looked
+// photo-only. Both must be there on the first frame.
+test("photo AND video are offered straight away, before the server answers", () => {
+  global.fetch = jest.fn(() => new Promise(() => {})); // never answers
+  const { getByTestId } = render(
+    <PostComposerModal visible petId={9} petName="Rex" onClose={jest.fn()} onPost={jest.fn()} />,
+  );
+  expect(getByTestId("composer-take-photo")).toBeTruthy();
+  expect(getByTestId("composer-take-video")).toBeTruthy();
+});
+
+test("the day's answer the feed already has is used on the first frame (photo already in → greyed at once)", () => {
+  const { queryClient } = require("@/utils/queryClient");
+  queryClient.setQueryData(["daily-allowance", 77], {
+    lucky: false,
+    videoAllowed: true,
+    legacy: false,
+    allowance: { lucky: false, limit: 2, used: 1, photos: 1, videos: 0, remaining: 1, can_post_photo: false, can_post_video: true, next_slot: 2 },
+  });
+  global.fetch = jest.fn(() => new Promise(() => {}));
+  const { getByTestId, queryByTestId } = render(
+    <PostComposerModal visible petId={77} petName="Rex" onClose={jest.fn()} onPost={jest.fn()} />,
+  );
+  expect(getByTestId("composer-take-video")).toBeTruthy();
+  expect(queryByTestId("composer-take-photo")).toBeNull();
+  expect(getByTestId("composer-photo-used")).toBeTruthy();
+  queryClient.clear();
 });
 
 test("eligible user sees the celebratory lucky-day treatment + emphasized video option", async () => {

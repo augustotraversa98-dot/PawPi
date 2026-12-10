@@ -29,6 +29,7 @@ import KeyboardAwareScrollView from "@/components/KeyboardAwareScrollView";
 import { alertPermissionRefused } from "@/utils/permissionAlert";
 import { speciesEmoji } from "@/constants/species";
 import { fetchDailyAllowance } from "@/hooks/useDailyAllowance";
+import { queryClient } from "@/utils/queryClient";
 import { SegmentedVideoRecorder } from "@/components/Feed/SegmentedVideoRecorder";
 import { MAX_VIDEO_MS } from "@/utils/segmentedRecording";
 
@@ -189,36 +190,52 @@ export const PostComposerModal = memo(function PostComposerModal({
   };
 
   // Reset every time modal opens, then decide whether to offer video. When the caller fixes
-  // allowVideo we honor it directly; otherwise (pet flow) we ask the server's daily "lucky" gate.
-  // While loading / on error / when not eligible we leave videoEligible=false → photo-only.
+  // allowVideo we honor it directly; otherwise (pet flow) we ask the server what is left of the day.
+  // "Photo or video?" must show both choices at once (Tats, TestFlight build 43: the video button popped in a second
+  // or two late, so it looked like photo-only). So the composer starts from the day's answer the feed already holds
+  // (the daily card's ["daily-allowance", petId] query), or, with none cached, offers both (everyone may add a video
+  // a day); the fresh answer then corrects it. The server re-checks every post anyway.
   useEffect(() => {
     if (!visible) return;
     setStep("picker");
     setMediaUri(null);
     setMediaType("image");
     setCaption("");
-    setVideoEligible(false);
-    setLucky(false);
-    setLegacyVideo(false);
-    setAllowance(null);
     setRecorderOpen(false);
 
     if (allowVideo !== undefined) {
       setVideoEligible(allowVideo === true);
+      setLucky(false);
+      setLegacyVideo(false);
+      setAllowance(null);
       return;
+    }
+
+    const applyAnswer = (r) => {
+      setVideoEligible(r.videoAllowed);
+      setLucky(r.lucky);
+      setLegacyVideo(r.legacy);
+      setAllowance(r.allowance);
+    };
+    const cached = petId ? queryClient.getQueryData(["daily-allowance", petId]) : null;
+    if (cached) {
+      applyAnswer(cached);
+    } else {
+      setVideoEligible(true);
+      setLucky(false);
+      setLegacyVideo(false);
+      setAllowance(null);
     }
 
     let cancelled = false;
     (async () => {
       try {
         const r = await fetchDailyAllowance(petId);
-        if (!r || cancelled) return; // any error → photo only, never block posting
-        setVideoEligible(r.videoAllowed);
-        setLucky(r.lucky);
-        setLegacyVideo(r.legacy);
-        setAllowance(r.allowance);
+        if (!r || cancelled) return; // no answer → keep what is shown; the server decides on POST
+        applyAnswer(r);
+        if (petId) queryClient.setQueryData(["daily-allowance", petId], r);
       } catch {
-        // Network/parse failure → stay photo-only, never block posting.
+        // Network/parse failure → keep what is shown, never block posting.
       }
     })();
     return () => {
