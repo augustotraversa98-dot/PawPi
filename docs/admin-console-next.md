@@ -7,6 +7,9 @@ See `docs/admin-console-host.md` and `docs/admin-console-roles.md`.
 
 ## 1. Second factor for the admin sign-in
 
+**Status: built (TOTP), 2026-12-10.** See `docs/admin-console-2fa.md`. Passkeys were not added: TOTP needs no script on
+`/signin` and no CSP change. The notes below are the original design.
+
 **Why:** the console can ban accounts, approve ownership of businesses and see account metadata. A leaked admin password
 is today enough to do all of that.
 
