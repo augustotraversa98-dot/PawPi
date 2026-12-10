@@ -7,7 +7,9 @@ import {
   validateUpload,
   resolveUploadType,
   MAX_UPLOAD_BYTES,
+  MAX_VIDEO_UPLOAD_BYTES,
   ALLOWED_UPLOAD_MIME,
+  maxBytesFor,
 } from "./uploadValidation";
 
 describe("validateUpload", () => {
@@ -68,5 +70,55 @@ describe("validateUpload", () => {
 
   it("allows a file exactly at the cap", () => {
     expect(validateUpload({ mimeType: "image/png", filename: "x.png", size: MAX_UPLOAD_BYTES }).ok).toBe(true);
+  });
+});
+
+describe("validateUpload — daily video moments", () => {
+  it("refuses video unless the caller allows it (private bucket stays image/document only)", () => {
+    expect(validateUpload({ mimeType: "video/mp4", filename: "a.mp4", size: 10 })).toMatchObject({
+      ok: false,
+      status: 400,
+    });
+  });
+
+  it("accepts mp4 and mov when allowed, with the validated ext", () => {
+    expect(validateUpload({ mimeType: "video/mp4", filename: "a.mp4", size: 10, allowVideo: true })).toEqual({
+      ok: true,
+      mime: "video/mp4",
+      ext: "mp4",
+      isVideo: true,
+    });
+    expect(validateUpload({ mimeType: "video/quicktime", filename: "a.mov", size: 10, allowVideo: true })).toEqual({
+      ok: true,
+      mime: "video/quicktime",
+      ext: "mov",
+      isVideo: true,
+    });
+  });
+
+  it("recovers a video type from the extension", () => {
+    expect(resolveUploadType({ mimeType: "application/octet-stream", filename: "x.MOV", allowVideo: true })).toEqual({
+      mime: "video/quicktime",
+      ext: "mov",
+      isVideo: true,
+    });
+    expect(resolveUploadType({ mimeType: "", filename: "x.m4v", allowVideo: true })).toMatchObject({ mime: "video/mp4" });
+  });
+
+  it("gives video its own, larger cap (30 s of 720p) and keeps it under the 50 MB body limit", () => {
+    expect(MAX_VIDEO_UPLOAD_BYTES).toBeGreaterThan(MAX_UPLOAD_BYTES);
+    expect(MAX_VIDEO_UPLOAD_BYTES).toBeLessThan(50 * 1024 * 1024);
+    const atVideoCap = { mimeType: "video/mp4", filename: "a.mp4", allowVideo: true };
+    expect(validateUpload({ ...atVideoCap, size: MAX_UPLOAD_BYTES + 1 }).ok).toBe(true);
+    expect(validateUpload({ ...atVideoCap, size: MAX_VIDEO_UPLOAD_BYTES }).ok).toBe(true);
+    expect(validateUpload({ ...atVideoCap, size: MAX_VIDEO_UPLOAD_BYTES + 1 })).toEqual({
+      ok: false,
+      status: 413,
+      error: "File too large",
+    });
+    // An image still gets the 25 MB cap even when video is allowed.
+    expect(validateUpload({ mimeType: "image/png", filename: "a.png", size: MAX_UPLOAD_BYTES + 1, allowVideo: true }).ok).toBe(false);
+    expect(maxBytesFor({ isVideo: true })).toBe(MAX_VIDEO_UPLOAD_BYTES);
+    expect(maxBytesFor({})).toBe(MAX_UPLOAD_BYTES);
   });
 });
