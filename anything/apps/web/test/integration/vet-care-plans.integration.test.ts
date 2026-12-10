@@ -7,6 +7,7 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } 
 import { inject } from "vitest";
 import type { Sql } from "postgres";
 import { readFile } from "node:fs/promises";
+import { restoreLatestNotificationTypes } from "./migrate";
 import path from "node:path";
 import {
   makeTestSql, resetDb, seedOwnerWithPet, seedUser, seedPetCaregiver, seedProviderWithStaff, seedCapability, seedGrant,
@@ -46,6 +47,8 @@ beforeAll(async () => {
   process.env.DATABASE_URL = url.toString();
   process.env.DATABASE_SSL = "disable";
   ({ api } = (await import("../../__create/route-builder")) as any);
+  // Earlier files may have re-applied an older migration that rewrote the notification type list.
+  await restoreLatestNotificationTypes(raw);
 });
 afterAll(async () => { await raw.end(); });
 afterEach(async () => { await resetDb(raw); authState.session = null; });

@@ -4,6 +4,12 @@ import { safeNotify } from "@/app/api/utils/notify";
 import { withRequestContext } from "@/app/api/utils/requestContext";
 import { withRateLimit } from "@/app/api/utils/rateLimit";
 import { isBlockedBetween } from "@/app/api/utils/moderation";
+import { petPrivacyFor } from "@/app/api/utils/petPrivacy";
+
+// PRIVATE ACCOUNTS (0191): following a private owner's pet sends a follow request instead (pet_follow_requests); the
+// owner accepts or declines it from the bell (/api/follow-requests). The answer then reads
+// { following: false, requested: true, followersCount: null } (a non-follower does not get the private count). A
+// DELETE also withdraws a pending request, and answers followersCount: null once the caller can no longer see the dog. The database refuses a direct follow onto a private owner's pet as well.
 
 // Resolve the caller's user_profiles.id and verify they may follow AS followerPetId: its owner, or a family member of
 // it (0161). Returns { error, status, code } on failure, or { userId, dogOwnerId } on success (dogOwnerId: family only).
@@ -106,6 +112,35 @@ async function POST(request, { params }) {
       return Response.json({ error: "You can't interact with this user" }, { status: 403 });
     }
 
+    const privacy = await petPrivacyFor(followedPetId);
+    if (privacy.isPrivate && !privacy.manages) {
+      const already = await sql`
+        SELECT 1 FROM pet_follows
+        WHERE follower_pet_id = ${followerPetId} AND followed_pet_id = ${followedPetId}
+        LIMIT 1
+      `;
+      if (already.length > 0) {
+        return Response.json({ following: true, followersCount: await followersCountOf(followedPetId) });
+      }
+      const asked = await sql`
+        INSERT INTO pet_follow_requests (requester_pet_id, target_pet_id, requester_user_id)
+        VALUES (${followerPetId}, ${followedPetId}, ${follower.userId})
+        ON CONFLICT (requester_pet_id, target_pet_id) DO NOTHING
+        RETURNING id
+      `;
+      if (asked.length > 0) {
+        // In the bell of the dog's owner; the requester's dog is the subject (a tap opens its profile).
+        await safeNotify({
+          recipient: targetOwnerId,
+          actor: follower.userId,
+          type: "follow_request",
+          subjectRef: String(followerPetId),
+          body: "asked to follow your pet",
+        });
+      }
+      return Response.json({ following: false, requested: true, followersCount: null });
+    }
+
     // Idempotent: a repeat follow is a no-op, not a duplicate. RETURNING tells us
     // whether a NEW follow happened, so we only notify on a genuine new follow.
     const inserted = await sql`
@@ -157,6 +192,18 @@ async function DELETE(request, { params }) {
       WHERE follower_pet_id = ${followerPetId}
         AND followed_pet_id = ${followedPetId}
     `;
+
+    const privacy = await petPrivacyFor(followedPetId);
+    if (privacy.ready) {
+      // Unfollowing also withdraws a pending request ("Requested" → tap → cancel).
+      await sql`
+        DELETE FROM pet_follow_requests
+        WHERE requester_pet_id = ${followerPetId} AND target_pet_id = ${followedPetId}
+      `;
+      // Once out, a private dog's count is not theirs to see.
+      const followersCount = privacy.canView ? await followersCountOf(followedPetId) : null;
+      return Response.json({ following: false, followersCount });
+    }
 
     const followersCount = await followersCountOf(followedPetId);
 

@@ -239,6 +239,9 @@ describe('round-trip budgets (warm identity cache; BEGIN/COMMIT not counted)', (
 
   it('GET /discover: profiles + moments + viewer status in ONE flight', async () => {
     await seedPost(raw, { postId: 1, userId: B.profileId, petId: B.petId });
+    // The first request of a process also asks once whether private accounts (0191) are installed; the answer is
+    // cached for the life of the process, so the steady state measured here is one flight.
+    await flights(A.authUserId, '/discover');
     const r = await flights(A.authUserId, '/discover');
     expect(r.flights).toBe(1);
     expect(r.body.profiles.length).toBeGreaterThan(0);

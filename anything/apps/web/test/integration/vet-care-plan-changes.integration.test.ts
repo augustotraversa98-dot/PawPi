@@ -8,6 +8,7 @@ import { inject } from "vitest";
 import type { Sql } from "postgres";
 import { readFile } from "node:fs/promises";
 import path from "node:path";
+import { restoreLatestNotificationTypes } from "./migrate";
 import {
   makeTestSql, resetDb, seedOwnerWithPet, seedUser, seedPetCaregiver, seedProviderWithStaff, seedCapability, seedGrant,
   MIGRATIONS_DIR,
@@ -50,6 +51,8 @@ beforeAll(async () => {
   // type list without 0177's care_plan_* types. Put 0177's list (the latest) back, straight from the migration.
   const m0177 = await readFile(path.resolve(MIGRATIONS_DIR, "0177_vet_care_plans.sql"), "utf8");
   await raw.unsafe(m0177.slice(m0177.indexOf("alter table notifications drop constraint if exists notifications_type_check")));
+  // …and then the newest list, so this file does not drop the types added after 0177 for the files that run next.
+  await restoreLatestNotificationTypes(raw);
 });
 afterAll(async () => { await raw.end(); });
 afterEach(async () => { await resetDb(raw); authState.session = null; });

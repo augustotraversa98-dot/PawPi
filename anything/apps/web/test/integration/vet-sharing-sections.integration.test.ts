@@ -6,6 +6,7 @@
 
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { restoreLatestNotificationTypes } from './migrate';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, inject, it } from 'vitest';
 import postgres from 'postgres';
 import type { Sql } from 'postgres';
@@ -548,6 +549,7 @@ describe('verify_0147.sql', () => {
   afterAll(async () => {
     await raw.unsafe(readMigration('0160_vet_record_writes.sql'));
     await raw.unsafe(readMigration('0177_vet_care_plans.sql'));
+    await restoreLatestNotificationTypes(raw);
   });
 
   it('every row reads PASS, also after applying 0147 a second time', async () => {

@@ -1,5 +1,5 @@
-import React, { useState } from "react";
-import { View, Text, ScrollView, ActivityIndicator } from "react-native";
+import React, { useEffect, useState } from "react";
+import { View, Text, ScrollView, ActivityIndicator, Alert } from "react-native";
 // Network photos: cached, downsampled, retried (see RemoteImage).
 import Image from "@/components/ui/RemoteImage";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -40,6 +40,7 @@ import {
   useMarkNotificationsRead,
 } from "@/hooks/useNotifications";
 import { useAllCareAccessGrants } from "@/hooks/useCareAccessGrants";
+import { useFollowRequests, useAnswerFollowRequest } from "@/hooks/useFollowRequests";
 import { useRecentVetNotes } from "@/hooks/useRecentVetNotes";
 import { useCurrentPet } from "@/hooks/usePetProfile";
 import useActiveProviderStore from "@/store/activeProviderStore";
@@ -317,7 +318,11 @@ function mapEmergencyNotification(n, t) {
 // _source:"db" so tap-through + mark-read use the API path (reminders use the store).
 // Booking-lifecycle types (0080) branch to a localized, deep-linkable booking item.
 // paw / bark / follow render from localized copy (the server's body is English-only).
-const LOCALIZED_TYPES = new Set(["paw", "bark", "follow"]);
+const LOCALIZED_TYPES = new Set(["paw", "bark", "follow", "follow_request", "follow_accepted"]);
+// Private accounts (0191): a pending follow request is shown live at the top of the bell with Accept / Decline (from
+// /api/follow-requests), so its "asked to follow" row is not listed a second time. "Accepted your request" opens the dog.
+const FOLLOW_REQUEST_TYPE = "follow_request";
+const PET_SUBJECT_TYPES = new Set(["follow", "follow_accepted"]);
 // E6/E7 engagement notifications — rendered from localized copy (EN+ES), not the server's body string.
 const ENGAGEMENT_TYPES = new Set(["welcome", "pack_invite", "pack_accepted", "boop"]);
 // BN2 business (provider-facing) notifications — rendered from localized copy (EN+ES) via the
@@ -541,9 +546,9 @@ function mapDbNotification(n, t) {
     avatar: n.actor_avatar || null,
     // Family sharing, lost & found and pack streaks open their own screen (utils/notificationDeepLink).
     opensRoute: serverNotificationRoute(n.type, n.subject_ref),
-    // follow taps to the pet; paw/bark relate to a post (returns to the feed).
-    relatedPetId: n.type === "follow" ? n.subject_ref : null,
-    relatedPostId: n.type === "follow" ? null : n.subject_ref,
+    // follow / follow_accepted tap to the pet; paw/bark relate to a post (returns to the feed).
+    relatedPetId: PET_SUBJECT_TYPES.has(n.type) ? n.subject_ref : null,
+    relatedPostId: PET_SUBJECT_TYPES.has(n.type) ? null : n.subject_ref,
   };
 }
 
@@ -647,6 +652,9 @@ export default function NotificationsScreen() {
     refetch: refetchDb,
   } = useNotifications();
   const markRead = useMarkNotificationsRead();
+  const { data: followRequests } = useFollowRequests();
+  const answerFollowRequest = useAnswerFollowRequest();
+  const pendingFollowRequests = followRequests || [];
   const setActiveProvider = useActiveProviderStore((s) => s.setActiveProviderId);
 
   // Pending care-access requests (a vet/business asking to see a pet's records)
@@ -669,7 +677,35 @@ export default function NotificationsScreen() {
   const reminderNotifs = (storeNotifications || [])
     .filter((n) => n.reminderId)
     .map((n) => ({ ...n, timestamp: repairEpochIso(n.timestamp) }));
-  const socialNotifs = (dbNotifications || []).map((n) => mapDbNotification(n, t));
+  const socialNotifs = (dbNotifications || [])
+    .filter((n) => n.type !== FOLLOW_REQUEST_TYPE)
+    .map((n) => mapDbNotification(n, t));
+  // An "asked to follow" row whose request is no longer pending (answered here, elsewhere, or withdrawn) is marked read,
+  // so the bell badge never counts a row this screen does not list.
+  const staleFollowRequestIds = followRequests
+    ? (dbNotifications || [])
+        .filter(
+          (n) =>
+            n.type === FOLLOW_REQUEST_TYPE &&
+            !n.read_at &&
+            !pendingFollowRequests.some((r) => String(r.requester_pet_id) === String(n.subject_ref)),
+        )
+        .map((n) => n.id)
+    : [];
+  const staleKey = staleFollowRequestIds.join(",");
+  useEffect(() => {
+    if (staleKey) markRead.mutate({ ids: staleKey.split(",").map(Number) });
+    // markRead is a stable mutation object; re-run only when the set of stale rows changes.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [staleKey]);
+  const showFollowRequests =
+    pendingFollowRequests.length > 0 && (selectedFilter === "All" || selectedFilter === "Requests");
+  const answerRequest = (request, action) => {
+    answerFollowRequest.mutate(
+      { id: request.id, action },
+      { onError: () => Alert.alert(t("common.error"), t("notifications.followRequestError")) },
+    );
+  };
   const pendingGrants = (careGrants || []).filter((g) => g.status === "pending");
   const accessNotifs = pendingGrants.map((g) => mapAccessGrant(g, t));
   const pendingPetIds = [...new Set(pendingGrants.map((g) => g.pet_id).filter((id) => id != null))];
@@ -888,6 +924,98 @@ export default function NotificationsScreen() {
         showsVerticalScrollIndicator={false}
         contentContainerStyle={{ paddingBottom: insets.bottom + 20 }}
       >
+        {showFollowRequests ? (
+          <View testID="follow-requests" style={{ marginHorizontal: SPACING.lg, marginTop: SPACING.md, gap: SPACING.sm }}>
+            <Text style={[TYPE.subhead, { fontWeight: "800", color: COLORS.warmBrown }]}>
+              {t("notifications.followRequestsTitle")}
+            </Text>
+            {pendingFollowRequests.map((r) => (
+              <Card
+                key={`follow-request-${r.id}`}
+                level="sm"
+                radius={RADIUS.card}
+                color={COLORS.sand}
+                borderColor={COLORS.coral}
+                style={{ padding: SPACING.lg }}
+              >
+                <PressableScale
+                  testID={`follow-request-open-${r.id}`}
+                  accessibilityRole="button"
+                  onPress={() =>
+                    router.push({ pathname: "/pet-profile", params: { petId: String(r.requester_pet_id) } })
+                  }
+                  style={{ flexDirection: "row", alignItems: "center", gap: SPACING.md }}
+                >
+                  {r.requester_pet_avatar ? (
+                    <Image
+                      source={{ uri: r.requester_pet_avatar }}
+                      style={{ width: 44, height: 44, borderRadius: 22, borderWidth: 2, borderColor: COLORS.coral }}
+                    />
+                  ) : (
+                    <View
+                      style={{
+                        width: 44,
+                        height: 44,
+                        borderRadius: 22,
+                        backgroundColor: COLORS.peach,
+                        justifyContent: "center",
+                        alignItems: "center",
+                      }}
+                    >
+                      <PawMark size={20} color={COLORS.coral} />
+                    </View>
+                  )}
+                  <View style={{ flex: 1 }}>
+                    <Text style={[TYPE.callout, { fontWeight: "700", color: COLORS.warmBrown }]} numberOfLines={1}>
+                      {r.requester_name || r.requester_pet_name}
+                    </Text>
+                    <Text style={[TYPE.subhead, { color: COLORS.mutedBrown }]}>
+                      {t("notifications.followRequestBody", { pet: r.requester_pet_name, target: r.target_pet_name })}
+                    </Text>
+                  </View>
+                </PressableScale>
+                <View style={{ flexDirection: "row", gap: SPACING.sm, marginTop: SPACING.md }}>
+                  <PressableScale
+                    testID={`follow-request-accept-${r.id}`}
+                    accessibilityRole="button"
+                    onPress={() => answerRequest(r, "accept")}
+                    style={{
+                      flex: 1,
+                      minHeight: 44,
+                      justifyContent: "center",
+                      alignItems: "center",
+                      borderRadius: RADIUS.control,
+                      backgroundColor: COLORS.coral,
+                    }}
+                  >
+                    <Text style={[TYPE.callout, { fontWeight: "800", color: "#FFF" }]}>
+                      {t("notifications.followRequestAccept")}
+                    </Text>
+                  </PressableScale>
+                  <PressableScale
+                    testID={`follow-request-decline-${r.id}`}
+                    accessibilityRole="button"
+                    onPress={() => answerRequest(r, "decline")}
+                    style={{
+                      flex: 1,
+                      minHeight: 44,
+                      justifyContent: "center",
+                      alignItems: "center",
+                      borderRadius: RADIUS.control,
+                      backgroundColor: MATERIALS.surfaceSunken,
+                      borderWidth: 1.5,
+                      borderColor: COLORS.peach,
+                    }}
+                  >
+                    <Text style={[TYPE.callout, { fontWeight: "800", color: COLORS.mutedBrown }]}>
+                      {t("notifications.followRequestDecline")}
+                    </Text>
+                  </PressableScale>
+                </View>
+              </Card>
+            ))}
+          </View>
+        ) : null}
         {/* Loading / error gates (AUDIT_2026-09 A-09): the list used to render "all caught
             up" while the fetch was in flight and stayed that way on failure. */}
         {dbLoading && filteredNotifications.length === 0 ? (
@@ -921,7 +1049,7 @@ export default function NotificationsScreen() {
               </Text>
             </PressableScale>
           </View>
-        ) : filteredNotifications.length === 0 ? (
+        ) : filteredNotifications.length === 0 && showFollowRequests ? null : filteredNotifications.length === 0 ? (
           <View style={{ alignItems: "center", paddingVertical: 80 }}>
             <PawMark size={48} color={COLORS.coral} />
             <Text

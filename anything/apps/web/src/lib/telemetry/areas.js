@@ -46,6 +46,7 @@ const TOP_LEVEL_AREA = Object.freeze({
   // social feed
   posts: 'feed',
   feed: 'feed',
+  'follow-requests': 'feed', // private accounts (0191): answering a request to follow a dog
   events: 'feed',
   media: 'feed',
   search: 'feed',

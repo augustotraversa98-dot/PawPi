@@ -10,6 +10,14 @@ import sql from '@/app/api/utils/sql';
 import { isBlockedBetween } from '@/app/api/utils/moderation';
 
 vi.mock('@/auth', () => ({ auth: vi.fn() }));
+// Private accounts (0191) are proven on real Postgres (test/integration/private-accounts.integration.test.ts); here the
+// privacy helpers answer as before that migration (every account public), so the mocked query order is unchanged.
+vi.mock('@/app/api/utils/petPrivacy', () => ({
+  privacySchemaReady: vi.fn(async () => false),
+  petPrivacyFor: vi.fn(async () => ({ ready: false, isPrivate: false, canView: true, manages: false })),
+  hasPendingFollowRequest: vi.fn(async () => false),
+  lockedPetCard: (p) => ({ id: p.id, name: p.name, handle: p.handle ?? null, avatar_url: p.avatar_url ?? null }),
+}));
 vi.mock('@/app/api/utils/sql', () => ({ default: vi.fn() }));
 vi.mock('@/app/api/utils/moderation', () => ({ isBlockedBetween: vi.fn() }));
 

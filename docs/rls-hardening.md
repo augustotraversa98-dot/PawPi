@@ -752,3 +752,20 @@ September 2026 audit found. Prevention rules, so this class can't recur:
   pinned; `pawpi_app` is `NOBYPASSRLS`). The anon-grant half of A-01 can't be reproduced in the
   harness (no anon role / no PostgREST there) → it is guarded by `0126` + `verify_0126.sql` on
   Supabase and by the evidence doc.
+
+## Private accounts (0191) — the social group gets a viewer rule
+
+An owner's account is public (default) or private (`user_profiles.is_private`, Settings → Privacy & data). The R2b social
+tables stop being "any signed-in user" for a private owner's pets:
+
+- `posts`, `post_paws`, `post_barks` and `pet_follows` reads go through `app_can_view_pet(pet_id)` (SECURITY DEFINER):
+  true for a public owner; for a private one only for the owner, anyone with an active grant on the dog, anyone who
+  manages a pet that follows it (an accepted request) and admins. Writes are unchanged.
+- Following a private owner's dog goes through `pet_follow_requests` (RLS: either side reads, the requester side creates
+  and cancels, the target side declines) and `app_accept_follow_request(id)`. A trigger refuses a direct `pet_follows`
+  insert onto a private owner's dog from any role that is subject to RLS.
+- The `pets` row stays readable to any signed-in user (comments, notifications and search join it for name and photo);
+  the API withholds species, breed, age, gender and dates for a dog the caller may not see (`utils/petPrivacy.js`).
+- Health data is untouched and stays owner / grant scoped in both modes. `private-accounts.integration.test.ts` proves
+  an accepted follower and a stranger read zero rows from the health tables, and fails if any health table ever gets an
+  any-signed-in or follower-based read rule.

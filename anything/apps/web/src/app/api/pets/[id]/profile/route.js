@@ -4,6 +4,7 @@ import { auth } from "@/auth";
 import { withRequestContext } from "@/app/api/utils/requestContext";
 import { getViewerDailyStatus } from "@/app/api/utils/dailyMomentsGate";
 import { estimateColumnsOf, presentPublicPet } from "@/app/api/utils/petAge";
+import { hasPendingFollowRequest, lockedPetCard, petPrivacyFor } from "@/app/api/utils/petPrivacy";
 
 // Public-within-the-app pet profile: any authed user may read any pet's
 // profile (it's social — no owner restriction), EXCEPT the Daily moments grid:
@@ -12,6 +13,11 @@ import { estimateColumnsOf, presentPublicPet } from "@/app/api/utils/petAge";
 // (utils/dailyMomentsGate.js). The viewer's own pets are never gated. The [id]
 // segment is a real pet_id OR a pet handle. Optional ?viewerPetId=NN drives the isFollowing flag
 // for the viewer's own pet; ?limit / ?offset paginate the daily-moments grid.
+//
+// PRIVATE ACCOUNTS (0191): when the pet's owner is private and the viewer may not see it (not the owner, family,
+// caregiver, an accepted follower or an admin), only the name, handle and photo come back: no species, breed, age or
+// dates, no counts, no followers / following and no moments (`privateLocked: true`, `followRequested` when the viewer's
+// pet already asked). The database withholds the moments and follows on its own too (RLS through app_can_view_pet).
 async function GET(request, { params }) {
   try {
     const session = await auth();
@@ -78,6 +84,27 @@ async function GET(request, { params }) {
     if (guardRows.length === 0 || guardRows[0].banned || guardRows[0].blocked) {
       return Response.json({ error: "Pet not found" }, { status: 404 });
     }
+
+    const privacy = await petPrivacyFor(pet.id);
+    if (!privacy.canView) {
+      const ownerCard = await sql`
+        SELECT id, full_name, avatar_url FROM user_profiles WHERE id = ${owner_user_id} LIMIT 1
+      `;
+      return Response.json({
+        pet: lockedPetCard(pet),
+        owner: ownerCard[0]
+          ? { id: ownerCard[0].id, full_name: publicOwnerName(ownerCard[0]), avatar_url: ownerCard[0].avatar_url }
+          : null,
+        stats: null,
+        isFollowing: false,
+        followRequested: await hasPendingFollowRequest(viewerPetId, pet.id),
+        posts: [],
+        momentsLocked: false,
+        isPrivate: true,
+        privateLocked: true,
+      });
+    }
+    const isPrivate = privacy.isPrivate;
 
     // Owner (via pets.owner_user_id = user_profiles.id).
     const ownerRows = await sql`
@@ -149,6 +176,8 @@ async function GET(request, { params }) {
         isFollowing,
         posts: [],
         momentsLocked: true,
+        isPrivate,
+        privateLocked: false,
       });
     }
 
@@ -177,7 +206,7 @@ async function GET(request, { params }) {
       LIMIT ${limit} OFFSET ${offset}
     `;
 
-    return Response.json({ pet, owner, stats, isFollowing, posts, momentsLocked: false });
+    return Response.json({ pet, owner, stats, isFollowing, posts, momentsLocked: false, isPrivate, privateLocked: false });
   } catch (error) {
     console.error("Error fetching pet profile:", error);
     return Response.json(
