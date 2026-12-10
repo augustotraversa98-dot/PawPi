@@ -3,6 +3,7 @@ import { auth } from "@/auth";
 import { resolveUserId } from "@/app/api/utils/currentUser";
 import { withRequestContext } from "@/app/api/utils/requestContext";
 import { moderationResponse } from "@/app/api/utils/moderateText";
+import { cardNumberResponse } from "@/app/api/utils/paymentSafety";
 import { bizNotifyBody } from "@/app/api/utils/notify";
 import { notifyProviderTeam } from "@/app/api/utils/providerNotify";
 import { isMessageThreadParticipant } from "@/app/api/utils/messagingAccess";
@@ -116,6 +117,9 @@ async function POST(request, { params }) {
     // Content filter (T7): reject objectionable message text before insert.
     const blockedText = moderationResponse(text);
     if (blockedText) return blockedText;
+    // Anti-phishing: no card numbers in chat (nobody on PawPi needs one there; scammers ask for them).
+    const cardBlocked = cardNumberResponse(text);
+    if (cardBlocked) return cardBlocked;
 
     // Read before sending: a thread opened with a listing nobody has claimed takes no more messages. Someone who
     // is not a participant reads no row here and is refused by the INSERT below.

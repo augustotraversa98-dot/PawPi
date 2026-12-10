@@ -28,6 +28,8 @@ import useUpload from "@/utils/useUpload";
 import { useTranslation } from "react-i18next";
 import { alertError } from "@/utils/appAlert";
 import { useMyProfileId } from "@/hooks/useUserProfile";
+import ChatSafetyHint from "@/components/ChatSafetyHint";
+import { asksForSecrets, containsCardNumber } from "@/utils/paymentSafety";
 
 // Shared owner↔provider conversation view (Phase 2 ticket 2.5; generalized for business mode
 // v2). Reads one thread's messages (polled), sends text, and attaches an image via the SHARED
@@ -110,7 +112,7 @@ export default function ProviderChatScreen() {
   const sendingRef = useRef(false);
   const onSendText = () => {
     const text = draft.trim();
-    if (!text || sendingRef.current) return;
+    if (!text || sendingRef.current || containsCardNumber(text)) return;
     sendingRef.current = true;
     send(
       { body: text },
@@ -294,6 +296,7 @@ export default function ProviderChatScreen() {
                       {formatTime(msg.created_at)}
                     </Text>
                   </View>
+                  {!mine && asksForSecrets(msg.body) ? <ChatSafetyHint variant="received" /> : null}
                 </View>
               );
             })
@@ -301,6 +304,7 @@ export default function ProviderChatScreen() {
         </ScrollView>
       )}
 
+      {containsCardNumber(draft) ? <ChatSafetyHint variant="composer" /> : null}
       <GlassSurface
         intensity={BLUR.thick}
         style={{ borderTopWidth: 1, borderColor: MATERIALS.glassBorder }}
@@ -356,7 +360,7 @@ export default function ProviderChatScreen() {
         />
         <PressableScale
           onPress={onSendText}
-          disabled={isPending || !draft.trim()}
+          disabled={isPending || !draft.trim() || containsCardNumber(draft)}
           accessibilityRole="button"
           accessibilityLabel={t("common.send")}
           style={{
@@ -366,7 +370,7 @@ export default function ProviderChatScreen() {
             backgroundColor: COLORS.coral,
             justifyContent: "center",
             alignItems: "center",
-            opacity: isPending || !draft.trim() ? 0.5 : 1,
+            opacity: isPending || !draft.trim() || containsCardNumber(draft) ? 0.5 : 1,
           }}
         >
           {isPending ? (

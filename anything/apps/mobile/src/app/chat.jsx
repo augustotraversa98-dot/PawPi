@@ -24,6 +24,8 @@ import useUpload from "@/utils/useUpload";
 import { alertError } from "@/utils/appAlert";
 import KeyboardAvoidingAnimatedView from "@/components/KeyboardAvoidingAnimatedView";
 import useKeyboardMetrics from "@/hooks/useKeyboardMetrics";
+import ChatSafetyHint from "@/components/ChatSafetyHint";
+import { asksForSecrets, containsCardNumber } from "@/utils/paymentSafety";
 
 // Owner↔owner conversation on REAL data (ticket 2.27). Messages come from the API
 // (newest-first → reversed for display); a message isMine when its sender isn't the
@@ -82,6 +84,7 @@ export default function ChatScreen() {
   const otherPetId = Array.isArray(params.otherPetId) ? params.otherPetId[0] : params.otherPetId;
 
   const [text, setText] = useState("");
+  const draftHasCard = containsCardNumber(text);
   const scrollViewRef = useRef(null);
 
   const { data: rawMessages, isLoading, isError: messagesFailed, refetch } = useDMMessages(threadId);
@@ -111,7 +114,8 @@ export default function ChatScreen() {
   const sendingRef = useRef(false);
   const handleSend = () => {
     const trimmed = text.trim();
-    if (!trimmed || !threadId || sendingRef.current) return;
+    // A card number never leaves the phone (the server refuses it too): the hint above the box says why.
+    if (!trimmed || !threadId || sendingRef.current || containsCardNumber(trimmed)) return;
     sendingRef.current = true;
     // A refused/failed message used to do nothing at all; say so (the draft stays in the box).
     send.mutate(
@@ -336,12 +340,14 @@ export default function ChatScreen() {
                       </View>
                     )}
                   </View>
+                  {!isMine && asksForSecrets(m.body) ? <ChatSafetyHint variant="received" /> : null}
                 </View>
               );
             })
           )}
         </ScrollView>
 
+        {draftHasCard ? <ChatSafetyHint variant="composer" /> : null}
         <GlassSurface
           intensity={BLUR.thick}
           style={{ borderTopWidth: 1, borderColor: MATERIALS.glassBorder }}
@@ -406,13 +412,13 @@ export default function ChatScreen() {
           <PressableScale accessibilityLabel={t("common.send")}
             onPress={handleSend}
             // No thread yet (still opening, or it failed): Send would silently do nothing.
-            disabled={!text.trim() || send.isPending || !threadId}
+            disabled={!text.trim() || send.isPending || !threadId || draftHasCard}
             accessibilityRole="button"
             style={{
               width: 40,
               height: 40,
               borderRadius: 20,
-              backgroundColor: text.trim() ? COLORS.coral : COLORS.peach,
+              backgroundColor: text.trim() && !draftHasCard ? COLORS.coral : COLORS.peach,
               justifyContent: "center",
               alignItems: "center",
             }}
