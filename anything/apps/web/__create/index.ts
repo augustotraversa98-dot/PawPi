@@ -25,6 +25,7 @@ import { businessSites } from '../src/app/api/utils/businessSites.js';
 import { agentDirectory } from '../src/app/api/utils/agentDirectory.js';
 import { mainSitemap, siteSitemap } from '../src/app/api/utils/siteSitemap.js';
 import { sharedRecordHeaders } from '../src/app/api/utils/sharedRecordHeaders.js';
+import { rejectPageWrites } from '../src/app/api/utils/pageMethods.js';
 import { serializeError } from 'serialize-error';
 import { metrics } from '@opentelemetry/api';
 import NeonAdapter from './adapter';
@@ -198,6 +199,11 @@ app.use('*', siteSitemap());
 // The shared record page (a pet owner's record link) is never cached or indexed. See
 // src/app/api/utils/sharedRecordHeaders.js.
 app.use('*', sharedRecordHeaders());
+
+// A POST/PUT/PATCH/DELETE to a website page (bots posting to "/") gets a quiet 405 here instead of reaching React Router,
+// which has no page actions and logs each one as an error. /api/* is never touched. Must stay after every middleware above
+// that answers a non-GET request itself (admin /signin, /mcp). See src/app/api/utils/pageMethods.js.
+app.use('*', rejectPageWrites());
 
 app.onError((err, c) => {
   // Always log the full error server-side (the console override above tags it
