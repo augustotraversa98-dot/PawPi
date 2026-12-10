@@ -1580,6 +1580,7 @@
     "fareHint": "The provider sets the fare and confirms. You can pay once it's confirmed (payments may not be set up yet).",
     "myTrips": "MY TRIPS",
     "noTripsYet": "No trips yet.",
+    "couldNotLoadTrips": "Couldn't load your trips. Pull down to try again.",
     "provider": "Provider",
     "fare": "Fare",
     "paid": "✓ Paid",

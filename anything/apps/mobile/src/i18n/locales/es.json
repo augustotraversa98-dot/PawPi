@@ -1580,6 +1580,7 @@
     "fareHint": "El proveedor fija la tarifa y confirma. Podés pagar una vez confirmado (puede que los pagos aún no estén habilitados).",
     "myTrips": "MIS VIAJES",
     "noTripsYet": "Todavía no hay viajes.",
+    "couldNotLoadTrips": "No se pudieron cargar tus viajes. Deslizá hacia abajo para reintentar.",
     "provider": "Proveedor",
     "fare": "Tarifa",
     "paid": "✓ Pagado",
