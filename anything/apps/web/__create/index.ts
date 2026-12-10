@@ -25,6 +25,8 @@ import { businessSites } from '../src/app/api/utils/businessSites.js';
 import { agentDirectory } from '../src/app/api/utils/agentDirectory.js';
 import { mainSitemap, siteSitemap } from '../src/app/api/utils/siteSitemap.js';
 import { sharedRecordHeaders } from '../src/app/api/utils/sharedRecordHeaders.js';
+import { authThrottle } from '../src/app/api/utils/authThrottle.js';
+import { validatePassword } from '../src/app/api/utils/passwordStrength.js';
 import { serializeError } from 'serialize-error';
 import { metrics } from '@opentelemetry/api';
 import NeonAdapter from './adapter';
@@ -81,8 +83,15 @@ const adapter = instrumentAuthAdapter(NeonAdapter(pool));
 // (adminConsoleAuth.js). Returns the auth user or null; never says which part was wrong. When there is no such account (or
 // it has no password) a dummy hash is still verified, so the answer takes about as long as for a wrong password.
 let timingEqualizerHash: Promise<string> | null = null;
+// Longest email / password the credentials endpoints accept. Anything longer is not a real sign-in, and an unbounded
+// password would make every argon2 check as slow as the attacker likes.
+const MAX_EMAIL_LENGTH = 320;
+const MAX_PASSWORD_LENGTH = 1024;
 async function verifyEmailPassword(email: unknown, password: unknown) {
   if (!email || !password || typeof email !== 'string' || typeof password !== 'string') {
+    return null;
+  }
+  if (email.length > MAX_EMAIL_LENGTH || password.length > MAX_PASSWORD_LENGTH) {
     return null;
   }
   const user = await adapter.getUserByEmail(email);
@@ -467,6 +476,15 @@ if (process.env.AUTH_SECRET) {
             if (typeof email !== 'string' || typeof password !== 'string') {
               return null;
             }
+            // Same limits and strength rule as the sign-up page (the page checks first; this is for direct API calls).
+            if (
+              email.length > MAX_EMAIL_LENGTH ||
+              password.length > MAX_PASSWORD_LENGTH ||
+              !email.includes('@') ||
+              !validatePassword(password).valid
+            ) {
+              return null;
+            }
 
             // logic to verify if user exists
             const user = await adapter.getUserByEmail(email);
@@ -497,6 +515,9 @@ if (process.env.AUTH_SECRET) {
 }
 // Starting a Google / Apple / Microsoft sign-in ends whatever session the browser holds (see sessionCookie.js).
 app.use('/api/auth/signin/*', endSessionOnProviderSignIn());
+// Email + password sign-in / sign-up: per-sender and per-account attempt limits with growing windows, checked before
+// the password is (src/app/api/utils/authThrottle.js). Must stay ahead of the auth handler below.
+app.use('/api/auth/callback/*', authThrottle());
 app.use('/api/auth/*', async (c, next) => {
   if (isAuthAction(c.req.path)) {
     return authHandler()(c, next);
