@@ -105,12 +105,22 @@ export default function ProviderChatScreen() {
   // A refused message says why; the draft stays in the box.
   const onSendFailed = (error) => alertError(error, "common.pleaseTryAgain");
 
+  // One tap, one message: isPending only disables Send after a re-render, so a fast double tap on a busy phone
+  // (both taps delivered before React commits) sent the same message to the business twice.
+  const sendingRef = useRef(false);
   const onSendText = () => {
     const text = draft.trim();
-    if (!text) return;
+    if (!text || sendingRef.current) return;
+    sendingRef.current = true;
     send(
       { body: text },
-      { onSuccess: () => setDraft(""), onError: onSendFailed },
+      {
+        onSuccess: () => setDraft(""),
+        onError: onSendFailed,
+        onSettled: () => {
+          sendingRef.current = false;
+        },
+      },
     );
   };
 
