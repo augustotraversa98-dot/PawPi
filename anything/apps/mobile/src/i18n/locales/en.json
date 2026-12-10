@@ -5422,7 +5422,10 @@
       "createFirstRoutine": "Create First Routine",
       "routinesAutomaticallyGenerateRemindersTurn": "💡 Routines automatically generate reminders. Turn them on/off anytime without losing your schedule",
       "title": "{{name}}'s Routines",
-      "subtitle": "Set {{name}}'s care schedule so PawPi knows when to remind you"
+      "subtitle": "Set {{name}}'s care schedule so PawPi knows when to remind you",
+      "noActiveRoutines": "No active routines",
+      "pastTitle": "Past routines",
+      "pastHint": "Routines that already ended, like a finished treatment or a past vet visit. Change the date to bring one back."
     },
     "scheduleBlock": {
 

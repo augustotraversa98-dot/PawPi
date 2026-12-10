@@ -5422,7 +5422,10 @@
       "createFirstRoutine": "Crear la primera rutina",
       "routinesAutomaticallyGenerateRemindersTurn": "💡 Las rutinas generan recordatorios automáticamente. Podés activarlas o desactivarlas cuando quieras sin perder tu horario",
       "title": "Rutinas de {{name}}",
-      "subtitle": "Configurá el plan de cuidados de {{name}} para que PawPi sepa cuándo recordártelo"
+      "subtitle": "Configurá el plan de cuidados de {{name}} para que PawPi sepa cuándo recordártelo",
+      "noActiveRoutines": "No hay rutinas activas",
+      "pastTitle": "Rutinas pasadas",
+      "pastHint": "Rutinas que ya terminaron, como un tratamiento finalizado o un turno pasado. Cambiá la fecha para volver a activarla."
     },
     "scheduleBlock": {
 
