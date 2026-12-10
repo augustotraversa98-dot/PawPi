@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { routineCareItems } from "@/utils/doseHistory";
+import { routineCareItems, pastCareItems } from "@/utils/doseHistory";
 
 // Routine meds in the medical record (see utils/doseHistory.js). Reads the same endpoints Today and Routines read;
 // the dose history shares the "medical-care-logs" / "reminder-dismissals" key prefixes, so a dose, skip or note
@@ -12,11 +12,26 @@ export function routineMedsKey(petId) {
 export function useRoutineMeds(petId) {
   return useQuery({
     queryKey: routineMedsKey(petId),
+    // The meds in a routine now, then the past ones (a deleted routine, an item removed from one): those stay in the
+    // clinical history with their first and last dose, read from the dose logs. A failed past read never hides the
+    // current list.
     queryFn: async () => {
-      const res = await fetch(`/api/routines?petId=${petId}`);
+      const [res, pastRes] = await Promise.all([
+        fetch(`/api/routines?petId=${petId}`),
+        fetch(`/api/health/medical-care-logs?petId=${petId}&items=1`).catch(() => null),
+      ]);
       if (!res.ok) throw new Error("Failed to fetch routines");
       const data = await res.json();
-      return routineCareItems(data?.routines ?? data ?? [], { petId });
+      const current = routineCareItems(data?.routines ?? data ?? [], { petId });
+      let summary = [];
+      if (pastRes?.ok) {
+        try {
+          summary = (await pastRes.json())?.items ?? [];
+        } catch {
+          summary = [];
+        }
+      }
+      return [...current, ...pastCareItems(summary, current)];
     },
     enabled: !!petId,
     staleTime: 1000 * 30,

@@ -5,7 +5,7 @@ import { auth } from "@/auth";
 import { resolveUserId } from "@/app/api/utils/currentUser";
 import { withRequestContext } from "@/app/api/utils/requestContext";
 import { recordBusinessEvent } from "@/lib/telemetry/business";
-import { keepVetPrescriber } from "@/app/api/utils/carePlans";
+import { keepVetPrescriber, isVetPrescribed } from "@/app/api/utils/carePlans";
 
 // GET - Fetch all routines for the authenticated user
 async function GET(request) {
@@ -264,7 +264,7 @@ async function PUT(request) {
 
     // Verify ownership
     const existingRoutines = await sql`
-      SELECT id, owner_user_id, medication_details FROM routines 
+      SELECT id, owner_user_id, medication_details, title, description, times, frequency, notes FROM routines 
       WHERE id = ${id} AND (owner_user_id = ${ownerUserId} OR app_user_has_pet_family(pet_id))
     `;
 
@@ -297,6 +297,12 @@ async function PUT(request) {
     // A treatment a vet sent (0177) keeps who prescribed it: the app shows it locked, and an edit can neither change
     // nor drop it (the app rebuilds medication details from the form, which has no field for the link).
     const medicationToWrite = keepVetPrescriber(medicationDetails, existingRoutines[0].medication_details);
+    // Tats, Dec 2026: NOTHING of a vet's treatment is the owner's to edit ("the owners should accept/decline only, not
+    // edit them, to avoid vets receiving complaints"). The medicine, dose, schedule, dates, instructions and notes stay
+    // as the vet sent them; the owner may still pause it and turn its phone alerts on or off.
+    const vetLocked = isVetPrescribed(existingRoutines[0].medication_details);
+    const stored = existingRoutines[0];
+    const v = (incoming, storedValue) => (vetLocked ? storedValue : incoming);
 
     // Update routine
     const result = await sql`
@@ -304,8 +310,8 @@ async function PUT(request) {
         pet_id = COALESCE(${petId || null}, pet_id),
         routine_type = COALESCE(${type || null}, routine_type),
         is_active = COALESCE(${isActive ?? null}, is_active),
-        title = COALESCE(${title || null}, title),
-        description = CASE WHEN ${descriptionSent} THEN ${description || null} ELSE description END,
+        title = COALESCE(${v(title || null, stored.title)}, title),
+        description = CASE WHEN ${descriptionSent && !vetLocked} THEN ${description || null} ELSE description END,
         feeding_schedule = COALESCE(${
           feedingSchedule ? sql.json(jsonbWriteValue(feedingSchedule)) : null
         }, feeding_schedule),
@@ -327,15 +333,15 @@ async function PUT(request) {
         vet_appointment_schedule = COALESCE(${
           vetAppointmentSchedule ? sql.json(jsonbWriteValue(vetAppointmentSchedule)) : null
         }, vet_appointment_schedule),
-        frequency = COALESCE(${frequency || null}, frequency),
+        frequency = COALESCE(${v(frequency || null, stored.frequency)}, frequency),
         preferred_day = ${preferredDay !== undefined ? preferredDay : null},
-        times = COALESCE(${times || null}, times),
+        times = COALESCE(${v(times || null, stored.times)}, times),
         days = COALESCE(${days || null}, days),
         notification_enabled = COALESCE(${
           notificationEnabled ?? null
         }, notification_enabled),
         time_sensitive = COALESCE(${timeSensitive ?? null}, time_sensitive),
-        notes = CASE WHEN ${notesSent} THEN ${notes || null} ELSE notes END,
+        notes = CASE WHEN ${notesSent && !vetLocked} THEN ${notes || null} ELSE notes END,
         updated_at = NOW()
       WHERE id = ${id} AND owner_user_id = ${routineOwnerId} AND deleted_at IS NULL
       RETURNING *

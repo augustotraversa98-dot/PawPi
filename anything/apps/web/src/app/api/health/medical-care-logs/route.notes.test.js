@@ -110,3 +110,32 @@ describe("DELETE a dose note", () => {
     expect(sql).toHaveBeenCalledTimes(2);
   });
 });
+
+// Tats, Dec 2026: a dose logged wrong is corrected later from the clinical history (given / something off / skipped).
+describe("PATCH a dose status", () => {
+  it("changes only the status of a dose row", async () => {
+    sql.mockResolvedValueOnce([PROFILE_ROW]).mockResolvedValueOnce([DOSE]).mockResolvedValueOnce([{ ...DOSE, status: "skipped" }]);
+    const res = await PATCH(req("PATCH", 900, { status: "skipped" }));
+    expect(res.status).toBe(200);
+    expect(lastText()).toContain("UPDATE health_medical_care_logs");
+    expect(lastText()).toContain("SET status =");
+    expect(lastText()).not.toContain("notes");
+    expect(lastValues()[0]).toBe("skipped");
+  });
+
+  it("refuses an unknown status, a note row and a vaccine, writing nothing", async () => {
+    sql.mockResolvedValueOnce([PROFILE_ROW]).mockResolvedValueOnce([DOSE]);
+    expect((await PATCH(req("PATCH", 900, { status: "follow_up" }))).status).toBe(400);
+    sql.mockResolvedValueOnce([PROFILE_ROW]).mockResolvedValueOnce([FOLLOW_UP]);
+    expect((await PATCH(req("PATCH", 901, { status: "given" }))).status).toBe(400);
+    sql.mockResolvedValueOnce([PROFILE_ROW]).mockResolvedValueOnce([{ ...DOSE, care_type: "vaccine" }]);
+    expect((await PATCH(req("PATCH", 900, { status: "skipped" }))).status).toBe(409);
+    expect(sql.mock.calls.some((c) => (c[0] ?? []).join(" ").includes("UPDATE"))).toBe(false);
+  });
+
+  it("a caregiver is refused by the same gate as a note edit", async () => {
+    resolvePetLogOwner.mockResolvedValue({ error: "Forbidden", status: 403 });
+    sql.mockResolvedValueOnce([PROFILE_ROW]).mockResolvedValueOnce([DOSE]);
+    expect((await PATCH(req("PATCH", 900, { status: "given" }))).status).toBe(403);
+  });
+});

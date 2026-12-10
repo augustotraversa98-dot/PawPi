@@ -73,3 +73,24 @@ it("keeps legacy by-name grouping for logs without a routine item, and drops vac
   expect(meds).toHaveLength(1);
   expect(meds[0]).toMatchObject({ name: "Apoquel", given: 1, missed: 1, total: 2 });
 });
+
+it("a routine deleted in the window (a finished course) is listed only if something was logged for it", () => {
+  const deleted = [
+    {
+      id: 30,
+      deleted_at: "2026-12-04T10:00:00Z",
+      medical_care_details: { medicalCareItems: [{ id: "amx", name: "Amoxicilina", type: "medication", dose: "250 mg" }] },
+    },
+    {
+      id: 31,
+      deleted_at: "2026-12-04T10:00:00Z",
+      medical_care_details: { medicalCareItems: [{ id: "never", name: "Never used", type: "medication" }] },
+    },
+  ];
+  const out = buildMedsSummary({
+    routines: deleted,
+    logs: [log({ routine_id: 30, medical_care_item_id: "amx", name: "Amoxicilina", dose: "250 mg" })],
+    dismissals: [{ instance_key: ik(30, "amx", "2026-12-03"), scheduled_date: "2026-12-03" }],
+  });
+  expect(out.map((e) => [e.name, e.given, e.missed, e.source])).toEqual([["Amoxicilina", 1, 1, "routine"]]);
+});

@@ -142,9 +142,10 @@ async function GET(request) {
           WHERE pet_id = ${petId} AND owner_user_id = ${userId} AND note_date BETWEEN ${from} AND ${to}
           ORDER BY note_date DESC`,
       // Meds set up as routines (ibuprofen, flea & tick…), their skipped doses, and current hand-added meds.
-      sql`SELECT id, medical_care_details FROM routines
+      // A routine deleted during the window (a finished antibiotic course) was still taken in it: its skips count too.
+      sql`SELECT id, medical_care_details, deleted_at FROM routines
           WHERE pet_id = ${petId} AND owner_user_id = ${userId} AND routine_type = 'medical_care'
-            AND deleted_at IS NULL`,
+            AND (deleted_at IS NULL OR deleted_at >= ${f})`,
       sql`SELECT routine_id, instance_key, scheduled_date, dismissed_at FROM reminder_dismissals
           WHERE pet_id = ${petId} AND owner_user_id = ${userId} AND scheduled_date BETWEEN ${from} AND ${to}`,
       sql`SELECT name, dose, frequency FROM pet_medications

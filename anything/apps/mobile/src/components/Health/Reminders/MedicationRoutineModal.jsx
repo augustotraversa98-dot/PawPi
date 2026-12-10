@@ -225,6 +225,48 @@ export default function MedicationRoutineModal({
         </Text>
       </View>
 
+      {fromVet ? (
+        // Tats, Dec 2026: a treatment the vet sent is accepted or declined, never edited by the owner (so a vet never gets a
+        // complaint about a change they did not make). Everything is shown as sent; only the phone's alerts stay the owner's.
+        // The server keeps the vet's values too (PUT /api/routines).
+        <View testID="medication-vet-locked" style={{ marginBottom: 20 }}>
+          <View
+            testID="medication-prescribed-by-locked"
+            accessible
+            accessibilityLabel={`${t("routinesUi.medication.prescribedBy")}: ${prescribedBy}. ${t("carePlans.vetLockedAll")}`}
+            style={{ backgroundColor: C.sand, borderRadius: 12, padding: 12, marginBottom: 12, flexDirection: "row", alignItems: "center", gap: 8 }}
+          >
+            <Lock size={16} color={C.mutedBrown} />
+            <View style={{ flex: 1 }}>
+              <Text style={{ fontSize: 15, fontWeight: "700", color: C.warmBrown }}>
+                {t("carePlans.prescribedByVet", { vet: prescribedBy })}
+              </Text>
+              <Text style={{ fontSize: 12, color: C.mutedBrown, marginTop: 2 }}>{t("carePlans.vetLockedAll")}</Text>
+            </View>
+          </View>
+          {[
+            [t("routinesUi.medication.medicationName"), medicationName],
+            [t("routinesUi.medication.dose"), dose],
+            [
+              t("routinesUi.medication.frequency"),
+              frequency === "twice_daily" ? t("routinesUi.medication.twiceDaily") : t("routinesUi.medication.onceDaily"),
+            ],
+            [t("routinesUi.medication.timeS"), (times || []).join(" · ")],
+            [t("routinesUi.medication.startDate"), startDate],
+            [t("routinesUi.medication.endDate"), endDate || t("routinesUi.medication.noEndDate")],
+            [t("routinesUi.medication.instructions"), instructions],
+            // At acceptance the routine's notes are a copy of the vet's instructions: shown once.
+            [t("routinesUi.medication.notesOptional"), notes && notes.trim() !== (instructions || "").trim() ? notes : ""],
+          ]
+            .filter(([, value]) => value != null && String(value).trim() !== "")
+            .map(([label, value]) => (
+              <View key={label} style={{ backgroundColor: C.card, borderRadius: 12, padding: 12, marginBottom: 8, borderWidth: 1, borderColor: C.peach }}>
+                <Text style={{ fontSize: 12, fontWeight: "700", color: C.mutedBrown }}>{label}</Text>
+                <Text style={{ fontSize: 15, color: C.warmBrown, marginTop: 2 }}>{value}</Text>
+              </View>
+            ))}
+        </View>
+      ) : (<>
       <Text
         style={{
           fontSize: 15,
@@ -405,47 +447,23 @@ export default function MedicationRoutineModal({
       >
         {t("routinesUi.medication.prescribedBy")}
       </Text>
-      {fromVet ? (
-        // A treatment the vet sent: who prescribed it is part of it, so it is shown, not editable (the server keeps it too).
-        <View
-          testID="medication-prescribed-by-locked"
-          accessible
-          accessibilityLabel={`${t("routinesUi.medication.prescribedBy")}: ${prescribedBy}. ${t("carePlans.prescribedLocked")}`}
-          style={{
-            backgroundColor: C.sand,
-            borderRadius: 12,
-            padding: 12,
-            marginBottom: 20,
-            flexDirection: "row",
-            alignItems: "center",
-            gap: 8,
-          }}
-        >
-          <Lock size={16} color={C.mutedBrown} />
-          <View style={{ flex: 1 }}>
-            <Text style={{ fontSize: 15, fontWeight: "600", color: C.warmBrown }}>{prescribedBy}</Text>
-            <Text style={{ fontSize: 12, color: C.mutedBrown, marginTop: 2 }}>{t("carePlans.prescribedLocked")}</Text>
-          </View>
-        </View>
-      ) : (
-        <TextInput
-          accessibilityLabel={t("routinesUi.medication.prescribedBy")}
-          value={prescribedBy}
-          onChangeText={setPrescribedBy}
-          placeholder={t("health.reminders.medication.vetPlaceholder")}
-          placeholderTextColor={C.mutedBrown}
-          style={{
-            backgroundColor: C.card,
-            borderRadius: 12,
-            padding: 12,
-            fontSize: 15,
-            color: C.warmBrown,
-            borderWidth: 1,
-            borderColor: C.peach,
-            marginBottom: 20,
-          }}
-        />
-      )}
+      <TextInput
+        accessibilityLabel={t("routinesUi.medication.prescribedBy")}
+        value={prescribedBy}
+        onChangeText={setPrescribedBy}
+        placeholder={t("health.reminders.medication.vetPlaceholder")}
+        placeholderTextColor={C.mutedBrown}
+        style={{
+          backgroundColor: C.card,
+          borderRadius: 12,
+          padding: 12,
+          fontSize: 15,
+          color: C.warmBrown,
+          borderWidth: 1,
+          borderColor: C.peach,
+          marginBottom: 20,
+        }}
+      />
 
       <Text
         style={{
@@ -478,6 +496,7 @@ export default function MedicationRoutineModal({
         }}
       />
 
+      </>)}
       <View
         style={{
           backgroundColor: C.card,
@@ -541,36 +560,40 @@ export default function MedicationRoutineModal({
         </View>
       </View>
 
-      <Text
-        style={{
-          fontSize: 15,
-          fontWeight: "700",
-          color: C.warmBrown,
-          marginBottom: 12,
-        }}
-      >
-        {t("routinesUi.medication.notesOptional")}
-      </Text>
-      <TextInput
-        accessibilityLabel={t("routinesUi.medication.notesOptional")}
-        value={notes}
-        onChangeText={setNotes}
-        placeholder={t("health.reminders.medication.notesPlaceholder")}
-        placeholderTextColor={C.mutedBrown}
-        multiline
-        numberOfLines={3}
-        style={{
-          backgroundColor: C.card,
-          borderRadius: 12,
-          padding: 12,
-          fontSize: 14,
-          color: C.warmBrown,
-          borderWidth: 1,
-          borderColor: C.peach,
-          textAlignVertical: "top",
-          marginBottom: 24,
-        }}
-      />
+      {!fromVet && (
+        <>
+        <Text
+          style={{
+            fontSize: 15,
+            fontWeight: "700",
+            color: C.warmBrown,
+            marginBottom: 12,
+          }}
+        >
+          {t("routinesUi.medication.notesOptional")}
+        </Text>
+        <TextInput
+          accessibilityLabel={t("routinesUi.medication.notesOptional")}
+          value={notes}
+          onChangeText={setNotes}
+          placeholder={t("health.reminders.medication.notesPlaceholder")}
+          placeholderTextColor={C.mutedBrown}
+          multiline
+          numberOfLines={3}
+          style={{
+            backgroundColor: C.card,
+            borderRadius: 12,
+            padding: 12,
+            fontSize: 14,
+            color: C.warmBrown,
+            borderWidth: 1,
+            borderColor: C.peach,
+            textAlignVertical: "top",
+            marginBottom: 24,
+          }}
+        />
+        </>
+      )}
     </KeyboardSafeSheet>
   );
 }

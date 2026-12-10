@@ -185,6 +185,29 @@ async function GET(request) {
         : sql`AND routine_id = ${routineId}`
       : sql``;
 
+    // Every routine care item this pet ever had a dose of, from the logs themselves (Tats, Dec 2026: "if the user deletes
+    // a routine because it is no longer relevant (antibiotics) it must remain in the clinical history: it took antibiotics
+    // from X to Z"). Deleting a routine, or removing one item from it, never touches its logs, so this list keeps the
+    // treatment in the record with its first and last dose. Follow-up notes are not doses; vaccines have their own record.
+    if (petId && searchParams.get("items") === "1") {
+      const items = await sql`
+        SELECT routine_id, medical_care_item_id,
+               (ARRAY_AGG(name ORDER BY given_at DESC) FILTER (WHERE name IS NOT NULL))[1] AS name,
+               (ARRAY_AGG(care_type ORDER BY given_at DESC) FILTER (WHERE care_type IS NOT NULL))[1] AS care_type,
+               (ARRAY_AGG(dose ORDER BY given_at DESC) FILTER (WHERE dose IS NOT NULL))[1] AS dose,
+               MIN(given_at) AS first_at, MAX(given_at) AS last_at, COUNT(*)::int AS doses
+        FROM health_medical_care_logs
+        WHERE pet_id = ${petId} AND owner_user_id = (SELECT p.owner_user_id FROM pets p WHERE p.id = ${petId} AND (p.owner_user_id = ${ownerUserId} OR app_user_has_pet_access(p.id)))
+          AND routine_id IS NOT NULL AND medical_care_item_id IS NOT NULL
+          AND status <> ${FOLLOW_UP_STATUS}
+          AND (care_type IS NULL OR care_type <> 'vaccine')
+        GROUP BY routine_id, medical_care_item_id
+        ORDER BY MAX(given_at) DESC
+        LIMIT 200
+      `;
+      return Response.json({ items }, { status: 200 });
+    }
+
     let logs;
     if (petId) {
       logs = await sql`
@@ -238,7 +261,7 @@ async function loadEditableNoteLog(request) {
     return { response: Response.json({ error: "id is required" }, { status: 400 }) };
   }
   const [log] = await sql`
-    SELECT id, pet_id, owner_user_id, status, reaction_or_issue FROM health_medical_care_logs WHERE id = ${id} LIMIT 1
+    SELECT id, pet_id, owner_user_id, status, care_type, reaction_or_issue FROM health_medical_care_logs WHERE id = ${id} LIMIT 1
   `;
   if (!log) return { response: Response.json({ error: "Note not found" }, { status: 404 }) };
   const access = await resolvePetLogOwner(callerId, log.pet_id, { logTable: "health_medical_care_logs" });
@@ -262,7 +285,32 @@ function withReaction(existing, reaction) {
   return { ...base, reaction: reaction === "yes" ? "yes" : "no" };
 }
 
-// PATCH ?id= - edit a note: { notes, reaction }
+// A dose logged wrong can be corrected later from the clinical history (Tats, Dec 2026: "or even change the status if they
+// did it wrong"): given, something off, or skipped. Only a dose row changes (a follow-up is a note, not a dose), and never a
+// vaccine (its log is written through to pet_vaccinations). The notes on the dose stay as they are.
+const EDITABLE_DOSE_STATUSES = new Set(["given", "issue_reported", "skipped"]);
+
+async function patchDoseStatus(log, status) {
+  if (!EDITABLE_DOSE_STATUSES.has(status)) {
+    return Response.json({ error: "status must be given, issue_reported or skipped" }, { status: 400 });
+  }
+  if (log.status === FOLLOW_UP_STATUS) {
+    return Response.json({ error: "A note has no status", code: "note_status" }, { status: 400 });
+  }
+  if (log.care_type === "vaccine") {
+    return Response.json({ error: "A vaccine is changed in the vaccine record", code: "vaccine_status" }, { status: 409 });
+  }
+  const [updated] = await sql`
+    UPDATE health_medical_care_logs
+    SET status = ${status}, updated_at = NOW()
+    WHERE id = ${log.id} AND owner_user_id = ${log.owner_user_id} AND status <> ${FOLLOW_UP_STATUS}
+    RETURNING *
+  `;
+  if (!updated) return Response.json({ error: "Dose not found" }, { status: 404 });
+  return Response.json({ log: updated }, { status: 200 });
+}
+
+// PATCH ?id= - edit a note: { notes, reaction }, or correct a dose's status: { status }
 async function PATCH(request) {
   try {
     const loaded = await loadEditableNoteLog(request);
@@ -273,6 +321,9 @@ async function PATCH(request) {
       body = await request.json();
     } catch {
       return Response.json({ error: "Invalid JSON body" }, { status: 400 });
+    }
+    if (body && Object.prototype.hasOwnProperty.call(body, "status")) {
+      return await patchDoseStatus(log, body.status);
     }
     const raw = body?.notes;
     if (raw != null && typeof raw !== "string") {

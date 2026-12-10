@@ -1,6 +1,6 @@
 // Routine meds in the medical record: ibuprofen / amoxicillin / flea & tick set up as routines are listed with the
 // full history of every dose — given, skipped or something off — and the notes added to it.
-import { routineCareItems, buildDoseHistory, isItemDismissal } from "./doseHistory";
+import { routineCareItems, pastCareItems, buildDoseHistory, isItemDismissal } from "./doseHistory";
 import { FOLLOW_UP_STATUS } from "./doneToday";
 
 // Dismissal instance key `reminder_<routineId>_<itemId>_<date…>` (built, so the secret scanner does not read it as a key).
@@ -113,4 +113,57 @@ test("an item's skips match its own prefix only", () => {
   expect(isItemDismissal({ instance_key: ik(16, "med1", "2026-12-07_0") }, 16, "med1")).toBe(true);
   expect(isItemDismissal({ instance_key: ik(16, "med10", "2026-12-07") }, 16, "med1")).toBe(false);
   expect(isItemDismissal({ instance_key: ik(16, "med1", "2026-12-07::early") }, 16, "med1")).toBe(false);
+});
+
+// Tats, Dec 2026: deleting a finished routine (antibiotics) must not remove it from the clinical history.
+test("past treatments come from the dose logs' summary, minus what is still in a routine", () => {
+  const current = routineCareItems([routine()], { petId: 2 });
+  const past = pastCareItems(
+    [
+      { routine_id: 16, medical_care_item_id: "med1", name: "Ibuprofeno", care_type: "medication", first_at: at(1, 8), last_at: at(5, 20), doses: 9 },
+      { routine_id: 9, medical_care_item_id: "amx", name: "Amoxicilina", care_type: "medication", dose: "250 mg", first_at: at(1, 8), last_at: at(3, 20), doses: 6 },
+      { routine_id: 7, medical_care_item_id: "old", name: "Meloxicam", care_type: null, first_at: at(1, 8), last_at: at(4, 8), doses: "2" },
+      { routine_id: 7, medical_care_item_id: "vx", name: "Rabia", care_type: "vaccine", first_at: at(1, 8), last_at: at(1, 8), doses: 1 },
+      { routine_id: null, medical_care_item_id: "x", name: "Loose log" },
+      { routine_id: 8, medical_care_item_id: "noname", name: " " },
+    ],
+    current,
+  );
+  expect(past.map((i) => [i.key, i.name, i.type, i.ended, i.active, i.doseCount])).toEqual([
+    ["7:old", "Meloxicam", "other", true, false, 2],
+    ["9:amx", "Amoxicilina", "medication", true, false, 6],
+  ]);
+  expect(past[1]).toMatchObject({ routineId: 9, itemId: "amx", dose: "250 mg", firstAt: at(1, 8), lastAt: at(3, 20) });
+  expect(current.every((i) => i.ended === false)).toBe(true);
+  expect(pastCareItems(null)).toEqual([]);
+});
+
+test("a dose corrected to skipped stays in the history as skipped, with its notes and its log id", () => {
+  const h = buildDoseHistory(
+    [
+      log({ id: 5, status: "skipped", notes: "Lo vomitó" }),
+      log({ id: 6, given_at: at(6, 20) }),
+    ],
+    [{ instance_key: ik(16, "med1", "2026-12-05"), scheduled_date: "2026-12-05" }],
+    { routineId: 16, itemId: "med1" },
+  );
+  expect(h.entries.map((e) => [e.status, e.logIds])).toEqual([
+    ["given", [6]],
+    ["skipped", [5]],
+  ]);
+  expect(h.entries[1].notes.map((n) => n.text)).toEqual(["Lo vomitó"]);
+  expect(h.counts).toMatchObject({ given: 1, skipped: 1 });
+  expect(h.lastGivenAt).toBe(at(6, 20));
+});
+
+test("a note added to a skipped day joins that skip", () => {
+  const noon = new Date("2026-12-08T12:00:00").toISOString();
+  const h = buildDoseHistory(
+    [log({ id: 9, status: FOLLOW_UP_STATUS, given_at: noon, notes: "No quiso tomarla" })],
+    [{ instance_key: ik(16, "med1", "2026-12-08"), scheduled_date: "2026-12-08" }],
+    { routineId: 16, itemId: "med1" },
+  );
+  expect(h.entries).toHaveLength(1);
+  expect(h.entries[0].status).toBe("skipped");
+  expect(h.entries[0].notes.map((n) => [n.id, n.text])).toEqual([[9, "No quiso tomarla"]]);
 });
