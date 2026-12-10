@@ -134,6 +134,21 @@ describe("renderSiteHtml", () => {
       }
     }
   });
+
+  it("uses the business's own colour for its buttons and hero, with PawPi text on it and a PawPi footer", () => {
+    const html = renderSiteHtml(model({ site: { theme: "calido", brand_color: "#0b2e59" } }), { url: URL_ });
+    expect(html).toContain(".btn.primary{background:#0b2e59;color:#FFF7EF}");
+    expect(html).not.toContain("background:#FF6F61");
+    expect(html).toContain("footer a{font-weight:800;color:#3B241B}");
+    const light = renderSiteHtml(model({ site: { brand_color: "#ffe066" } }), { url: URL_ });
+    expect(light).toContain(".btn.primary{background:#ffe066;color:#3B241B}");
+  });
+
+  it("ignores a stored colour that is not a hex colour", () => {
+    const html = renderSiteHtml(model({ site: { brand_color: "red}body{display:none" } }), { url: URL_ });
+    expect(html).not.toContain("display:none");
+    expect(html).toContain(".btn.primary{background:#FF6F61");
+  });
 });
 
 describe("buildJsonLd", () => {
@@ -185,11 +200,14 @@ describe("readSitePatch", () => {
       values: { theme: "clinico", whatsapp: "+5491112345678", tagline: "Hola" },
     });
     expect(readSitePatch({ about: "" })).toEqual({ values: { about: null } });
+    expect(readSitePatch({ brand_color: "#0B2E59" })).toEqual({ values: { brand_color: "#0b2e59" } });
+    expect(readSitePatch({ brand_color: null })).toEqual({ values: { brand_color: null } });
   });
   it("rejects bad input", () => {
     expect(readSitePatch({ theme: "neon" }).error).toBe("Unknown theme");
     expect(readSitePatch({ whatsapp: "abc" }).error).toBe("Invalid WhatsApp number");
     expect(readSitePatch({ status: "public" }).error).toBe("Unknown status");
+    expect(readSitePatch({ brand_color: "blue" }).error).toBe("Invalid colour");
     expect(readSitePatch({ tagline: "x".repeat(141) }).error).toMatch(/too long/);
     expect(readSitePatch({}).error).toBe("Nothing to update");
     expect(readSitePatch(null).error).toBe("Invalid body");

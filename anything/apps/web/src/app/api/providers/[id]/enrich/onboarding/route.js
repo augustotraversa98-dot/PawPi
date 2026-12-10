@@ -6,13 +6,16 @@ import { enforceRateLimit } from "@/app/api/utils/rateLimit";
 import { anthropicConfig } from "@/app/api/utils/enrichment/config";
 import { draftHasContent, proposeBusinessDraft } from "@/app/api/utils/enrichment/businessDraft";
 import { fetchPublicPage, findInfoLinks, pageToText, PublicFetchError } from "@/app/api/utils/enrichment/publicFetch";
+import { extractBrandColor } from "@/lib/sites/brand";
 
 // POST /api/providers/[id]/enrich/onboarding — "Set up my business for me": a PROPOSED profile from
 //   { source: "website", url }              the business's own public website (home page + up to 2 same-site pages
 //                                           that look like prices / services / hours / contact), or
 //   { source: "speech" | "text", text }     what the owner said (already transcribed by .../enrich/transcribe) or typed.
 //   → { draft: { name, description, phone, email, address, instagram_url, facebook_url, currency, hours[], services[],
-//       products[] }, found: boolean, degraded: boolean, pages?: string[], applied: false }
+//       products[], tagline, brand_color, site_theme }, found: boolean, degraded: boolean, pages?: string[], applied: false }
+//   tagline / brand_color / site_theme draft the business's own PawPi Site (/sitio/<slug>). For a website, brand_color is
+//   read from the site's own HTML (theme-color, then its most used non-neutral colour), with no extra model call.
 //
 // CONFIRM-FIRST: this route WRITES NOTHING. The business reviews every row and applies it through the existing
 // owner-identity routes (profile PATCH, locations, availability, services, shop products), so RLS + validation apply.
@@ -72,7 +75,7 @@ async function readWebsite(url, fetchPage) {
       // a sub-page that fails is just skipped
     }
   }
-  return { text: parts.join("\n\n"), pages, finalUrl: home.url };
+  return { text: parts.join("\n\n"), pages, finalUrl: home.url, brandColor: extractBrandColor(home.html) };
 }
 
 async function POST(request, ctx) {
@@ -100,11 +103,13 @@ async function POST(request, ctx) {
 
     let input;
     let pages;
+    let siteColour = null;
     if (source === "website") {
       try {
         const site = await readWebsite(body.url, fetchPublicPage);
         input = { text: site.text, kind: "website", url: site.finalUrl, locale };
         pages = site.pages;
+        siteColour = site.brandColor;
       } catch (e) {
         const code = e instanceof PublicFetchError ? e.code : "fetch_failed";
         const blocked = ["ip_literal", "private_address", "host", "port", "protocol", "credentials", "invalid_url"].includes(code);
@@ -119,7 +124,9 @@ async function POST(request, ctx) {
       input = { text: body.text, kind: source, locale };
     }
 
-    const { draft, degraded, reason } = await proposeBusinessDraft(input);
+    const { draft: proposed, degraded, reason } = await proposeBusinessDraft(input);
+    // The colour the website itself uses wins over a colour the model read in the text.
+    const draft = siteColour ? { ...proposed, brand_color: siteColour } : proposed;
     const found = draftHasContent(draft);
     log(degraded ? `degraded_${reason}` : found ? "ok" : "empty", {
       source,

@@ -6,9 +6,12 @@
 // Leaf module: relative imports only.
 //
 // Brand: the frame uses only the PawPi palette and Nunito (pawpi-brand-kit/BRAND-GUIDELINES.md); the content is the
-// business's own name, logo and photos. No paw mark is drawn here.
+// business's own name, logo, photos and (0193) its own brand colour, which replaces the theme's accent on the hero and
+// the main buttons. Text on that colour is PawPi cream or brown (./brand.js picks the one that reads). The footer's
+// "made with PawPi" stays PawPi brown. No paw mark is drawn here.
 
 import { SITE_COPY, fillCopy, siteLang } from "./copy.js";
+import { normalizeHex, textOn, tint } from "./brand.js";
 
 export const SITE_THEMES = ["calido", "clinico", "jugueton"];
 
@@ -242,8 +245,11 @@ export function jsonLdScript(data) {
 
 // ─── HTML ───────────────────────────────────────────────────────────────────────────────────────────────────────
 
-function styles(theme) {
-  const s = THEME_STYLE[theme] ?? THEME_STYLE.calido;
+function styles(theme, brandColor) {
+  const base = THEME_STYLE[theme] ?? THEME_STYLE.calido;
+  const brand = normalizeHex(brandColor);
+  // The business's own colour: main buttons and stars in it, the hero band a soft tint of it.
+  const s = brand ? { ...base, accent: brand, accentText: textOn(brand), hero: tint(brand), stars: brand } : base;
   return `
 @font-face{font-family:"Nunito";font-style:normal;font-weight:200 1000;font-display:swap;src:url(/fonts/nunito-latin-wght-normal.woff2) format("woff2")}
 *{box-sizing:border-box}
@@ -259,7 +265,7 @@ h1{font-weight:800;letter-spacing:-0.02em;font-size:34px;line-height:1.15;margin
 .type{color:${C.muted};font-weight:700;margin:4px 0 0}
 .tagline{font-size:18px;margin:16px 0 0;max-width:640px}
 .rating{margin:8px 0 0;font-weight:700}
-.stars{color:${C.coral}}
+.stars{color:${s.stars ?? C.coral}}
 .actions{display:flex;flex-wrap:wrap;gap:12px;margin-top:20px}
 .btn{display:inline-block;padding:12px 22px;border-radius:999px;font-weight:800;text-decoration:none;border:2px solid ${s.accent}}
 .btn.primary{background:${s.accent};color:${s.accentText}}
@@ -418,7 +424,7 @@ export function renderSiteHtml(model, opts = {}) {
     url ? `<meta property="og:url" content="${escapeHtml(lang === "en" ? `${url}?lang=en` : url)}">` : "",
     `<meta property="og:locale" content="${lang === "en" ? "en_US" : "es_AR"}">`, // i18n-ok: locale code
     cover || logo ? `<meta property="og:image" content="${escapeHtml(cover || logo)}">` : "",
-    `<style>${styles(theme)}</style>`,
+    `<style>${styles(theme, site.brand_color)}</style>`,
     jsonLdScript(buildJsonLd(model, url)),
   ]
     .filter(Boolean)

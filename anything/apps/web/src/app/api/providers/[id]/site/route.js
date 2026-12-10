@@ -2,7 +2,7 @@ import sql from "@/app/api/utils/sql";
 import { auth } from "@/auth";
 import { resolveUserId } from "@/app/api/utils/currentUser";
 import { requireProviderRole, ProviderAuthError, ALL_PROVIDER_ROLES } from "@/app/api/utils/providerAuth";
-import { withRequestContext } from "@/app/api/utils/requestContext";
+import { withRequestContext, withSavepoint } from "@/app/api/utils/requestContext";
 import { loadSiteForProvider } from "@/lib/sites/load";
 import { readSitePatch } from "@/lib/sites/patch";
 import { SITE_URL } from "@/lib/brand/tokens";
@@ -10,11 +10,14 @@ import { SITE_URL } from "@/lib/brand/tokens";
 // /api/providers/[id]/site — the business's PawPi Site (provider_sites, 0173).
 //   GET   any active staff: the site settings, its public URL and what the generator found (counts), plus
 //         `available: false` while the table is not applied to the database yet.
-//   PATCH owner|admin: { theme?, tagline?, about?, whatsapp?, status? } — creates the row on first save.
+//   PATCH owner|admin: { theme?, tagline?, about?, whatsapp?, brand_color?, status? } — creates the row on first save.
+//         brand_color ("#rrggbb" or null, 0193) is the business's own colour; before 0193 is applied it is not saved and
+//         the answer carries brand_color_unavailable: true (the rest still saves).
 //         status 'live' needs a PUBLISHED provider (the site reads the public listing).
 // Phase 1 has no billing: going live is free while the feature is in beta (Phase 2 adds the subscription gate).
 
 const UNDEFINED_TABLE = "42P01";
+const UNDEFINED_COLUMN = "42703";
 
 function summary(model) {
   return {
@@ -28,6 +31,7 @@ function summary(model) {
       tagline: model.site.tagline,
       about: model.site.about,
       whatsapp: model.site.whatsapp,
+      brand_color: model.site.brand_color ?? null,
       published_at: model.site.published_at,
     },
     counts: {
@@ -127,8 +131,21 @@ async function PATCH(request, { params }) {
       throw e;
     }
 
+    // The brand colour (0193) in its own SAVEPOINT: before the column exists, the rest is saved and the colour is not.
+    let colourUnavailable = false;
+    if (has("brand_color")) {
+      try {
+        await withSavepoint(
+          () => sql`UPDATE provider_sites SET brand_color = ${values.brand_color}, updated_at = now() WHERE provider_id = ${params.id}`,
+        );
+      } catch (e) {
+        if (e?.code !== UNDEFINED_COLUMN) throw e;
+        colourUnavailable = true;
+      }
+    }
+
     const model = await loadSiteForProvider(params.id);
-    return Response.json(summary(model));
+    return Response.json({ ...summary(model), ...(colourUnavailable ? { brand_color_unavailable: true } : {}) });
   } catch (e) {
     if (e instanceof ProviderAuthError) return Response.json({ error: e.message }, { status: e.status ?? 403 });
     console.error("[PATCH /api/providers/[id]/site] Error:", e?.message);

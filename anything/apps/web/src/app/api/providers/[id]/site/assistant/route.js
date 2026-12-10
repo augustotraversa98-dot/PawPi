@@ -4,6 +4,7 @@ import { requireProviderRole, ProviderAuthError } from "@/app/api/utils/provider
 import { withRequestContext } from "@/app/api/utils/requestContext";
 import { enforceRateLimit } from "@/app/api/utils/rateLimit";
 import { anthropicConfig } from "@/app/api/utils/enrichment/config";
+import { businessImportModel } from "@/app/api/utils/enrichment/businessDraft";
 import { loadSiteForProvider } from "@/lib/sites/load";
 import { MAX_REQUEST_LENGTH, proposeSiteChanges } from "@/lib/sites/assistant";
 
@@ -43,7 +44,8 @@ const prepare = withRequestContext(async (request, { params, body }) => {
 
     const limited =
       (await enforceRateLimit("site_assistant", request, { userId })) ||
-      (await enforceRateLimit("site_assistant_daily", request, { userId }));
+      (await enforceRateLimit("site_assistant_daily", request, { userId })) ||
+      (await enforceRateLimit("site_assistant_all_daily", request, { subject: "site-assistant:all" }));
     if (limited) return limited;
 
     const model = await loadSiteForProvider(params.id);
@@ -74,7 +76,8 @@ async function POST(request, { params }) {
     const { input, model, cfg } = prepared;
     const result = await proposeSiteChanges(
       { request: input.message, model, lang: input.lang },
-      { apiKey: cfg.apiKey, modelId: cfg.model },
+      // The cheapest Claude (Haiku 5.5, same as the business import): a website edit needs no bigger model.
+      { apiKey: cfg.apiKey, modelId: process.env.SITE_ASSISTANT_MODEL || businessImportModel() },
     );
     logOutcome(started, result.degraded ? result.reason : "ok", {
       changes: result.changes.length,

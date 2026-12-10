@@ -64,6 +64,15 @@ describe("normalizeDraft", () => {
     expect(draft).not.toHaveProperty("sneaky");
   });
 
+  it("drafts the business's own website: tagline, hex colour, known look only", () => {
+    const ok = normalizeDraft({ tagline: "  Baños y cortes en Palermo ", brand_color: "#2E7D32", site_theme: "clinico" });
+    expect(ok).toMatchObject({ tagline: "Baños y cortes en Palermo", brand_color: "#2e7d32", site_theme: "clinico" });
+    const bad = normalizeDraft({ tagline: "x".repeat(300), brand_color: "green", site_theme: "neon" });
+    expect(bad.tagline).toHaveLength(140);
+    expect(bad.brand_color).toBeNull();
+    expect(bad.site_theme).toBeNull();
+  });
+
   it("garbage in → empty draft", () => {
     expect(draftHasContent(normalizeDraft("nope"))).toBe(false);
     expect(draftHasContent(normalizeDraft({ services: "x", hours: {} }))).toBe(false);
