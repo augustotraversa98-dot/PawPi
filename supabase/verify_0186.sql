@@ -30,7 +30,7 @@ checks as (
   union all
   select 3, 'still DEFINER, pinned, app-only, compares computed ages',
          coalesce((select 'secdef=' || prosecdef::text || ' ' || sp || ' exposed=' || exposed::text || ' app=' || app_can::text from fn), '(missing)'),
-         case when exists (select 1 from fn where prosecdef and replace(sp, ' ', '') = 'search_path=public,pg_temp' and app_can and not exposed
+         case when exists (select 1 from fn where prosecdef and translate(sp, ' "', '') = 'search_path=public,pg_temp' and app_can and not exposed
                                                and prosrc like '%app_pet_age(%'
                                                and prosrc like '%abs(a.age_years - v_age) <= 1%')
               then 'PASS' else 'FAIL' end
