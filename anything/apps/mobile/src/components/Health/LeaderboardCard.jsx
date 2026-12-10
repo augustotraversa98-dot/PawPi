@@ -7,7 +7,7 @@
 // (never a home address).
 
 import React, { useState } from "react";
-import { View, Text, Pressable, TextInput, StyleSheet } from "react-native";
+import { View, Text, Pressable, TextInput, StyleSheet, ActivityIndicator } from "react-native";
 import { useTranslation } from "react-i18next";
 import { Card } from "@/components/ui/Card";
 import { useLeaderboard, useSetLeaderboardArea } from "@/hooks/useLeaderboard";
@@ -20,7 +20,7 @@ const MOVE_EMOJI = { promoted: "⬆️", relegated: "⬇️", same: "" };
 export function LeaderboardCard({ petId }) {
   const { t } = useTranslation();
   const [flavor, setFlavor] = useState("friends");
-  const { data } = useLeaderboard(petId, flavor);
+  const { data, isFetching } = useLeaderboard(petId, flavor);
   const setArea = useSetLeaderboardArea(petId);
   const [area, setAreaText] = useState("");
 
@@ -29,7 +29,11 @@ export function LeaderboardCard({ petId }) {
   const me = data?.me;
   const movement = data?.movement;
   const shownFlavor = data?.flavor || flavor;
-  const needsOptIn = flavor === "neighborhood" && board.length === 0 && !gated;
+  // No answer yet for this tab (first load, a tab switch, or a failed read): the board is UNKNOWN, not empty. Deciding
+  // from `data === undefined` flashed "No XP yet this week." before every board, and on Nearby showed the area opt-in
+  // form (asking again for an area the owner already gave) until the server answered or for good while offline.
+  const loaded = data !== undefined;
+  const needsOptIn = loaded && flavor === "neighborhood" && board.length === 0 && !gated;
 
   return (
     <Card style={styles.card}>
@@ -77,7 +81,11 @@ export function LeaderboardCard({ petId }) {
         </View>
       ) : null}
 
-      {board.length === 0 && !needsOptIn ? (
+      {!loaded && isFetching ? (
+        <ActivityIndicator testID="leaderboard-loading" color={COLORS.coral} style={styles.loading} />
+      ) : null}
+
+      {loaded && board.length === 0 && !needsOptIn ? (
         <Text style={styles.empty}>{t("leaderboard.empty")}</Text>
       ) : null}
 
@@ -121,6 +129,7 @@ const styles = StyleSheet.create({
   xp: { fontSize: 13, fontWeight: "700", color: COLORS.mutedBrown },
   meLine: { marginTop: 10, fontSize: 13, fontWeight: "800", color: COLORS.terracotta },
   empty: { fontSize: 13, color: COLORS.mutedBrown, lineHeight: 18, marginBottom: 4 },
+  loading: { marginVertical: 8 },
   optIn: { marginBottom: 8 },
   optInHint: { fontSize: 12, color: COLORS.mutedBrown, marginBottom: 8, lineHeight: 17 },
   optInRow: { flexDirection: "row", gap: 8 },

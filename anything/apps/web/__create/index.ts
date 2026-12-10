@@ -22,8 +22,14 @@ import { stampSessionExpired } from '../src/app/api/utils/sessionExpiredCode.js'
 import { blockProbePaths } from '../src/app/api/utils/probePaths.js';
 import { agentDiscovery } from '../src/app/api/utils/agentDiscovery.js';
 import { businessSites } from '../src/app/api/utils/businessSites.js';
-import { siteSitemap } from '../src/app/api/utils/siteSitemap.js';
+import { agentDirectory } from '../src/app/api/utils/agentDirectory.js';
+import { mainSitemap, siteSitemap } from '../src/app/api/utils/siteSitemap.js';
 import { sharedRecordHeaders } from '../src/app/api/utils/sharedRecordHeaders.js';
+import { rejectPageWrites } from '../src/app/api/utils/pageMethods.js';
+import { authThrottle } from '../src/app/api/utils/authThrottle.js';
+import { validatePassword } from '../src/app/api/utils/passwordStrength.js';
+import { probeGuard } from '../src/app/api/utils/probeGuard.js';
+import { errorScrub } from '../src/app/api/utils/errorScrub.js';
 import { serializeError } from 'serialize-error';
 import { metrics } from '@opentelemetry/api';
 import NeonAdapter from './adapter';
@@ -80,8 +86,15 @@ const adapter = instrumentAuthAdapter(NeonAdapter(pool));
 // (adminConsoleAuth.js). Returns the auth user or null; never says which part was wrong. When there is no such account (or
 // it has no password) a dummy hash is still verified, so the answer takes about as long as for a wrong password.
 let timingEqualizerHash: Promise<string> | null = null;
+// Longest email / password the credentials endpoints accept. Anything longer is not a real sign-in, and an unbounded
+// password would make every argon2 check as slow as the attacker likes.
+const MAX_EMAIL_LENGTH = 320;
+const MAX_PASSWORD_LENGTH = 1024;
 async function verifyEmailPassword(email: unknown, password: unknown) {
   if (!email || !password || typeof email !== 'string' || typeof password !== 'string') {
+    return null;
+  }
+  if (email.length > MAX_EMAIL_LENGTH || password.length > MAX_PASSWORD_LENGTH) {
     return null;
   }
   const user = await adapter.getUserByEmail(email);
@@ -161,6 +174,13 @@ app.use(contextStorage());
 // Must stay after contextStorage(): inline scripts read the CSP nonce through it.
 app.use('*', hostAwareSecurityHeaders({ dev: import.meta.env.DEV }));
 
+// Error-probing defences for /api (after the security headers, so their answers carry them; before every route):
+// probeGuard counts the failing answers (4xx/5xx) each sender gets, alerts admins on a burst and blocks a sender that
+// keeps going with a growing 429 (src/app/api/utils/probeGuard.js); errorScrub guarantees no /api error answer carries
+// database, driver or stack-trace text, logging the original server-side only (src/app/api/utils/errorScrub.js).
+app.use('/api/*', probeGuard());
+app.use('/api/*', errorScrub());
+
 // The admin console lives on its own host (ADMIN_CONSOLE_HOST): the public host answers 404 for every admin route and the
 // admin host serves nothing else (src/app/api/utils/adminHost.js). A no-op while ADMIN_CONSOLE_HOST is unset. Right after
 // the security headers so its 404s and redirects carry them, and before every route, static file and auth handler.
@@ -185,13 +205,23 @@ app.use('*', agentDiscovery());
 // PawPi Sites: each business's server-rendered website at /sitio/<slug> (+ index.md, llms.txt). GET/HEAD on those
 // paths only; anything that is not a live site falls through. See src/app/api/utils/businessSites.js.
 app.use('*', businessSites());
-// The sitemap of the live business sites (/sitemap-sitios.xml), named in public/robots.txt. See
+// The public, read-only business directory for AI agents: /sitios.json, /openapi.json and the MCP server at /mcp.
+// Those exact paths only. See src/app/api/utils/agentDirectory.js.
+app.use('*', agentDirectory());
+// The main sitemap (/sitemap.xml, with a UTF-8 charset) and the sitemap of the live business sites
+// (/sitemap-sitios.xml), both named in public/robots.txt. See
 // src/app/api/utils/siteSitemap.js.
+app.use('*', mainSitemap());
 app.use('*', siteSitemap());
 
 // The shared record page (a pet owner's record link) is never cached or indexed. See
 // src/app/api/utils/sharedRecordHeaders.js.
 app.use('*', sharedRecordHeaders());
+
+// A POST/PUT/PATCH/DELETE to a website page (bots posting to "/") gets a quiet 405 here instead of reaching React Router,
+// which has no page actions and logs each one as an error. /api/* is never touched. Must stay after every middleware above
+// that answers a non-GET request itself (admin /signin, /mcp). See src/app/api/utils/pageMethods.js.
+app.use('*', rejectPageWrites());
 
 app.onError((err, c) => {
   // Always log the full error server-side (the console override above tags it
@@ -461,6 +491,15 @@ if (process.env.AUTH_SECRET) {
             if (typeof email !== 'string' || typeof password !== 'string') {
               return null;
             }
+            // Same limits and strength rule as the sign-up page (the page checks first; this is for direct API calls).
+            if (
+              email.length > MAX_EMAIL_LENGTH ||
+              password.length > MAX_PASSWORD_LENGTH ||
+              !email.includes('@') ||
+              !validatePassword(password).valid
+            ) {
+              return null;
+            }
 
             // logic to verify if user exists
             const user = await adapter.getUserByEmail(email);
@@ -491,6 +530,9 @@ if (process.env.AUTH_SECRET) {
 }
 // Starting a Google / Apple / Microsoft sign-in ends whatever session the browser holds (see sessionCookie.js).
 app.use('/api/auth/signin/*', endSessionOnProviderSignIn());
+// Email + password sign-in / sign-up: per-sender and per-account attempt limits with growing windows, checked before
+// the password is (src/app/api/utils/authThrottle.js). Must stay ahead of the auth handler below.
+app.use('/api/auth/callback/*', authThrottle());
 app.use('/api/auth/*', async (c, next) => {
   if (isAuthAction(c.req.path)) {
     return authHandler()(c, next);

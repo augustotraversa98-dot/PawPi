@@ -72,7 +72,9 @@ export default function BusinessMessages() {
         <View style={{ flex: 1, justifyContent: "center", alignItems: "center" }}>
           <ActivityIndicator color={COLORS.coral} />
         </View>
-      ) : isError ? (
+      ) : isError && threads === undefined ? (
+        // Only when there is nothing to show. The inbox is polled (15 s): one failed poll on a flaky connection used to
+        // swap the conversations already on screen for this error. Cached rows stay; the next poll updates them.
         <View style={{ alignItems: "center", paddingVertical: SPACING.huge }}>
           <Text style={[TYPE.callout, { color: COLORS.mutedBrown, marginBottom: SPACING.md }]}>
             {t("business.messages.loadError")}

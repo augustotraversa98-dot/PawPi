@@ -101,7 +101,7 @@ export default function VetScreen() {
           element so the search box keeps focus while typing); all states go through
           ListEmptyComponent. */}
       <FlatList
-        data={isLoading || isError || !hasProviders ? [] : filtered}
+        data={isLoading || !hasProviders ? [] : filtered}
         keyExtractor={(p) => String(p.id)}
         contentContainerStyle={{ padding: SPACING.lg, paddingBottom: 80 }}
         initialNumToRender={8}
@@ -135,7 +135,7 @@ export default function VetScreen() {
             <View style={{ paddingVertical: 48, alignItems: "center" }}>
               <ActivityIndicator color={COLORS.coral} />
             </View>
-          ) : isError ? (
+          ) : isError && providers === undefined ? (
             <EmptyState
               title={t("servicesUi.vet.couldnTLoadVets")}
               body={t("leftoverUi.services.errorPullDown")}

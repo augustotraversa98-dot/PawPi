@@ -151,7 +151,7 @@ export default function SittingScreen() {
           <View style={{ paddingVertical: 48, alignItems: "center" }}>
             <ActivityIndicator color={COLORS.coral} />
           </View>
-        ) : isError ? (
+        ) : isError && providers === undefined ? (
           <EmptyState
             title={t("sitting.couldNotLoadTitle")}
             body={t("sitting.couldNotLoadBody")}

@@ -20,6 +20,7 @@ on:
           - push-receipts
           - subscriptions
           - calendar-sync
+          - insights-refresh
 
 jobs:
   run:
@@ -36,6 +37,7 @@ jobs:
             push-receipts) path=/api/notifications/push-receipts/run ;;
             subscriptions) path=/api/payments/subscriptions/run ;;
             calendar-sync) path=/api/providers/calendar/sync ;;
+            insights-refresh) path=/api/insights/refresh ;;
             *) echo "unknown job: $JOB"; exit 1 ;;
           esac
           curl -sf --max-time 120 -X POST "https://pawpi-production.up.railway.app${path}" \

@@ -3,6 +3,7 @@ import sql from "@/app/api/utils/sql";
 import { auth } from "@/auth";
 import { resolveUserId } from "@/app/api/utils/currentUser";
 import { withRequestContext } from "@/app/api/utils/requestContext";
+import { buildMedsSummary } from "./medsSummary";
 
 // Real, date-ranged Vet Summary aggregation (ticket 2.50 Part A). Pulls ALL of a pet's
 // health data for [from, to], scoped by pet_id + owner_user_id (owner-only — RLS enforces it
@@ -41,6 +42,32 @@ const asObject = (v) => {
   return {};
 };
 
+// The old Today quick meal log stored this English UI text as the note; it is not something the owner wrote.
+const AUTO_NOTES = new Set(["Logged as usual"]);
+export const OWNER_NOTES_LIMIT = 30;
+
+/** Pure: the owner's notes on the window's logs, newest first: [{ type, at, text }] (at most OWNER_NOTES_LIMIT). */
+export function buildOwnerNotes({ food = [], walks = [], poo = [], pee = [], vomit = [], weight = [], generalChecks = [] }) {
+  const out = [];
+  const add = (type, rows, timeKey = "logged_at") => {
+    for (const r of rows || []) {
+      const text = typeof r?.notes === "string" ? r.notes.trim() : "";
+      if (!text || AUTO_NOTES.has(text)) continue;
+      const at = r[timeKey];
+      out.push({ type, at: at instanceof Date ? at.toISOString() : at, text });
+    }
+  };
+  add("food", food);
+  add("walk", walks, "start_time");
+  add("poo", poo);
+  add("pee", pee);
+  add("vomit", vomit);
+  add("weight", weight);
+  add("general_check", generalChecks);
+  out.sort((a, b) => new Date(b.at) - new Date(a.at));
+  return out.slice(0, OWNER_NOTES_LIMIT);
+}
+
 async function GET(request) {
   try {
     const session = await auth();
@@ -73,28 +100,29 @@ async function GET(request) {
 
     const [
       food, poo, pee, vomit, weight, meds, photos, walks, wellness, generalChecks,
-      allergies, conditions, vaccinations, notes,
+      allergies, conditions, vaccinations, notes, medRoutines, medDismissals, petMeds,
     ] = await Promise.all([
       sql`SELECT logged_at, amount, appetite, water_intake, notes FROM health_food_logs
           WHERE pet_id = ${petId} AND owner_user_id = ${userId} AND logged_at BETWEEN ${f} AND ${t}
           ORDER BY logged_at DESC`,
-      sql`SELECT logged_at, amount, shape, color, blood, mucus, straining FROM health_poo_logs
+      sql`SELECT logged_at, amount, shape, color, blood, mucus, straining, notes FROM health_poo_logs
           WHERE pet_id = ${petId} AND owner_user_id = ${userId} AND logged_at BETWEEN ${f} AND ${t}`,
-      sql`SELECT logged_at, frequency, color, difficulty_peeing, pain_or_crying, blood_visible, increased_thirst
+      sql`SELECT logged_at, frequency, color, difficulty_peeing, pain_or_crying, blood_visible, increased_thirst, notes
           FROM health_pee_logs
           WHERE pet_id = ${petId} AND owner_user_id = ${userId} AND logged_at BETWEEN ${f} AND ${t}`,
-      sql`SELECT logged_at, number_of_episodes, appearance, relation_to_food FROM health_vomit_logs
+      sql`SELECT logged_at, number_of_episodes, appearance, relation_to_food, notes FROM health_vomit_logs
           WHERE pet_id = ${petId} AND owner_user_id = ${userId} AND logged_at BETWEEN ${f} AND ${t}
           ORDER BY logged_at DESC`,
-      sql`SELECT logged_at, weight, weight_unit FROM health_weight_logs
+      sql`SELECT logged_at, weight, weight_unit, notes FROM health_weight_logs
           WHERE pet_id = ${petId} AND owner_user_id = ${userId} AND logged_at BETWEEN ${f} AND ${t}
           ORDER BY logged_at ASC`,
-      sql`SELECT name, dose, status FROM health_medical_care_logs
+      sql`SELECT name, dose, status, given_at, notes, reaction_or_issue, routine_id, medical_care_item_id, care_type
+          FROM health_medical_care_logs
           WHERE pet_id = ${petId} AND owner_user_id = ${userId} AND given_at BETWEEN ${f} AND ${t}`,
       sql`SELECT created_at, body_area, image_url FROM health_photo_checks
           WHERE pet_id = ${petId} AND owner_user_id = ${userId} AND created_at BETWEEN ${f} AND ${t}
           ORDER BY created_at DESC`,
-      sql`SELECT start_time, duration_minutes, distance FROM health_walk_logs
+      sql`SELECT start_time, duration_minutes, distance, notes FROM health_walk_logs
           WHERE pet_id = ${petId} AND owner_user_id = ${userId} AND start_time BETWEEN ${f} AND ${t}
           ORDER BY start_time DESC`,
       sql`SELECT logged_at, check_type FROM health_wellness_logs
@@ -113,18 +141,23 @@ async function GET(request) {
       sql`SELECT note_date, note, vet_name FROM vet_notes
           WHERE pet_id = ${petId} AND owner_user_id = ${userId} AND note_date BETWEEN ${from} AND ${to}
           ORDER BY note_date DESC`,
+      // Meds set up as routines (ibuprofen, flea & tick…), their skipped doses, and current hand-added meds.
+      sql`SELECT id, medical_care_details FROM routines
+          WHERE pet_id = ${petId} AND owner_user_id = ${userId} AND routine_type = 'medical_care'
+            AND deleted_at IS NULL`,
+      sql`SELECT routine_id, instance_key, scheduled_date, dismissed_at FROM reminder_dismissals
+          WHERE pet_id = ${petId} AND owner_user_id = ${userId} AND scheduled_date BETWEEN ${from} AND ${to}`,
+      sql`SELECT name, dose, frequency FROM pet_medications
+          WHERE pet_id = ${petId} AND owner_user_id = ${userId} AND status = 'active' AND deleted_at IS NULL`,
     ]);
 
-    // Meds adherence: group by name; count given vs missed/skipped.
-    const medMap = {};
-    for (const m of meds) {
-      const key = m.name || "Medication";
-      const e = (medMap[key] ||= { name: key, dose: m.dose || null, given: 0, missed: 0, total: 0 });
-      e.total += 1;
-      if (/miss|skip/.test(lower(m.status))) e.missed += 1;
-      else e.given += 1;
-      if (!e.dose && m.dose) e.dose = m.dose;
-    }
+    // Meds: every routine care item + current medication, with given / skipped / issues and the dose notes.
+    const medsSummary = buildMedsSummary({
+      logs: meds,
+      routines: medRoutines,
+      dismissals: medDismissals,
+      petMeds,
+    });
 
     const byArea = {};
     for (const p of photos) byArea[p.body_area] = (byArea[p.body_area] || 0) + 1;
@@ -193,7 +226,7 @@ async function GET(request) {
           unit: normalizeWeightUnit(r.weight_unit) || "lbs",
         })),
       },
-      meds: Object.values(medMap),
+      meds: medsSummary,
       photoChecks: { count: photos.length, byArea, items: photos.slice(0, 24) },
       walks: {
         count: walks.length,
@@ -219,6 +252,8 @@ async function GET(request) {
       allergies,
       conditions,
       vaccinations,
+      // What the owner wrote on meals, walks, stools… (Hoy "Agregar nota", Registrar > Historial): newest first.
+      ownerNotes: buildOwnerNotes({ food, walks, poo, pee, vomit, weight, generalChecks }),
       vetNotes: notes,
       disclaimer:
         "PawPi helps you track changes and prepare better conversations with your veterinarian. It does not diagnose or replace professional veterinary care.",

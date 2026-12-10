@@ -90,3 +90,16 @@ test("providers read failed → error with Retry, not the no-workspace state", (
   fireEvent.press(getByTestId("walker-history-error-retry"));
   expect(refetch).toHaveBeenCalled();
 });
+
+// React Query keeps `data` and flips isError when a refetch fails: a failed pull-to-refresh must keep the walks
+// on screen; the error shows only when nothing was ever loaded.
+test("a failed refresh keeps the cached walks; the error shows only with nothing cached", () => {
+  mockHistory = { data: [FINISHED], isLoading: false, isError: true, refetch: jest.fn() };
+  const { getByTestId, queryByText, rerender, getByText } = render(<WalkerHistoryScreen />);
+  expect(getByTestId("history-row-1")).toBeTruthy();
+  expect(queryByText("Couldn't load history")).toBeNull();
+
+  mockHistory = { data: undefined, isLoading: false, isError: true, refetch: jest.fn() };
+  rerender(<WalkerHistoryScreen />);
+  expect(getByText("Couldn't load history")).toBeTruthy();
+});

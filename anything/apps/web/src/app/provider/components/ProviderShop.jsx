@@ -16,10 +16,11 @@ import ImageUploader from "./ImageUploader";
 import AdvancedSection from "./AdvancedSection";
 import shopCopy from "../i18n/shop";
 import { useProviderCopy } from "../i18n/lib/useProviderCopy";
-import { fill, formatMoney } from "../i18n/lib/format";
+import { fill, formatDate, formatMoney } from "../i18n/lib/format";
 import { serverErrorMessage } from "../i18n/lib/serverError";
 import { dollarsToCents } from "../lib/money";
 import { parseWholeNumber } from "../../../lib/decimal";
+import { SPECIES_KEYS } from "../../../lib/species";
 
 // /provider/shop — the SHOP's catalog/inventory + order workspace (ticket 2.11). Manage
 // PRODUCTS (price, stock, Rx flag, active) and advance incoming ORDERS' FULFILLMENT
@@ -28,6 +29,40 @@ import { parseWholeNumber } from "../../../lib/decimal";
 // payments REUSE the 2.3 layer; this never duplicates them.
 
 const FULFILLMENT_OPTIONS = ["placed", "shipped", "delivered", "cancelled"];
+
+// "For which pets?" toggles (0184). None on = any pet. Owners' "in stock near me" search reads these + the brand.
+function PetsPicker({ value, onChange }) {
+  const { t } = useProviderCopy(shopCopy);
+  const toggle = (key) =>
+    onChange(value.includes(key) ? value.filter((k) => k !== key) : [...value, key]);
+  return (
+    <fieldset>
+      <legend className="text-sm font-semibold text-[#3B241B]">{t.form.pets}</legend>
+      <div className="mt-2 flex flex-wrap gap-2">
+        {SPECIES_KEYS.map((key) => {
+          const on = value.includes(key);
+          return (
+            <button
+              key={key}
+              type="button"
+              aria-pressed={on}
+              onClick={() => toggle(key)}
+              className="rounded-full border px-3 py-1 text-xs font-semibold"
+              style={{
+                borderColor: on ? COLORS.coral : COLORS.peach,
+                backgroundColor: on ? COLORS.coral + "18" : "#fff",
+                color: on ? COLORS.coral : "#3B241B",
+              }}
+            >
+              {t.species[key]}
+            </button>
+          );
+        })}
+      </div>
+      <p className="mt-2 text-xs text-[#7A6254]">{t.form.petsHint}</p>
+    </fieldset>
+  );
+}
 
 function money(cents, currency = "ARS", lang = "en") {
   if (cents == null) return "";
@@ -142,6 +177,8 @@ function CreateProductForm({ providerId }) {
   const [price, setPrice] = useState("");
   const [stock, setStock] = useState("");
   const [category, setCategory] = useState("");
+  const [brand, setBrand] = useState("");
+  const [species, setSpecies] = useState([]);
   const [isRx, setIsRx] = useState(false);
   const [images, setImages] = useState([]);
 
@@ -167,6 +204,8 @@ function CreateProductForm({ providerId }) {
         price_cents: priceCents,
         stock_qty: quantity.value ?? 0,
         category: category || null,
+        brand: brand.trim() || null,
+        species,
         is_rx: isRx,
         image_urls: images,
       });
@@ -175,6 +214,8 @@ function CreateProductForm({ providerId }) {
       setPrice("");
       setStock("");
       setCategory("");
+      setBrand("");
+      setSpecies([]);
       setIsRx(false);
       setImages([]);
     } catch (err) {
@@ -212,6 +253,19 @@ function CreateProductForm({ providerId }) {
           className="rounded-lg border px-3 py-2 text-sm"
           style={{ borderColor: COLORS.peach }}
         />
+      </div>
+      <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-3">
+        <input
+          value={brand}
+          onChange={(e) => setBrand(e.target.value)}
+          placeholder={t.form.brand}
+          maxLength={80}
+          className="rounded-lg border px-3 py-2 text-sm"
+          style={{ borderColor: COLORS.peach }}
+        />
+        <div className="sm:col-span-2">
+          <PetsPicker value={species} onChange={setSpecies} />
+        </div>
       </div>
       {/* Less-common fields (Phase 3): state lives in this component, so their
           values submit whether or not the section is expanded. */}
@@ -310,15 +364,32 @@ function ProductRow({ product: p, onRestock, onDeactivate, onReactivate, update 
   const [images, setImages] = useState(
     Array.isArray(p.image_urls) ? p.image_urls : [],
   );
+  const [brand, setBrand] = useState(p.brand ?? "");
+  const [species, setSpecies] = useState(Array.isArray(p.species) ? p.species : []);
+  const [stock, setStock] = useState(String(p.stock_qty ?? 0));
   const thumb = Array.isArray(p.image_urls) ? p.image_urls[0] : null;
 
-  const savePhotos = async () => {
+  const resetDraft = () => {
+    setImages(Array.isArray(p.image_urls) ? p.image_urls : []);
+    setBrand(p.brand ?? "");
+    setSpecies(Array.isArray(p.species) ? p.species : []);
+    setStock(String(p.stock_qty ?? 0));
+  };
+
+  const saveDetails = async () => {
+    const quantity = parseWholeNumber(stock);
+    if (quantity.invalid) {
+      toast.error(t.form.stockInvalid);
+      return;
+    }
+    const patch = { productId: p.id, image_urls: images, brand: brand.trim() || null, species };
+    if (quantity.value != null && quantity.value !== p.stock_qty) patch.stock_qty = quantity.value;
     try {
-      await update.mutateAsync({ productId: p.id, image_urls: images });
-      toast.success(t.products.photosUpdated);
+      await update.mutateAsync(patch);
+      toast.success(t.products.detailsUpdated);
       setEditing(false);
     } catch (err) {
-      toast.error(serverErrorMessage(err, lang, t.products.photosFailed, shopCopy));
+      toast.error(serverErrorMessage(err, lang, t.products.detailsFailed, shopCopy));
     }
   };
 
@@ -363,17 +434,27 @@ function ProductRow({ product: p, onRestock, onDeactivate, onReactivate, update 
           <p className="text-sm text-[#7A6254]">
             {money(p.price_cents, p.currency, lang)} ·{" "}
             {fill(t.products.inStock, { count: p.stock_qty })}
+            {p.stock_updated_at
+              ? ` (${fill(t.products.stockUpdated, { date: formatDate(p.stock_updated_at, lang) })})`
+              : ""}
+            {p.brand ? ` · ${p.brand}` : ""}
             {p.category ? ` · ${p.category}` : ""}
+            {Array.isArray(p.species) && p.species.length > 0
+              ? ` · ${p.species.map((k) => t.species[k] ?? k).join(", ")}`
+              : ""}
           </p>
         </div>
         <div className="flex items-center gap-2">
           <button
-            onClick={() => setEditing((v) => !v)}
+            onClick={() => {
+              if (!editing) resetDraft();
+              setEditing((v) => !v);
+            }}
             className="inline-flex items-center gap-1 rounded-lg border px-3 py-1.5 text-xs font-semibold text-[#3B241B]"
             style={{ borderColor: COLORS.peach }}
           >
             <ImageIcon className="h-3.5 w-3.5" />
-            {t.products.photos}
+            {t.products.edit}
           </button>
           <button
             onClick={onRestock}
@@ -403,20 +484,43 @@ function ProductRow({ product: p, onRestock, onDeactivate, onReactivate, update 
       </div>
 
       {editing && (
-        <div className="mt-4 border-t pt-4" style={{ borderColor: COLORS.peach }}>
+        <div className="mt-4 space-y-3 border-t pt-4" style={{ borderColor: COLORS.peach }}>
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <label className="text-sm font-semibold text-[#3B241B]">
+              {t.form.brand}
+              <input
+                value={brand}
+                onChange={(e) => setBrand(e.target.value)}
+                maxLength={80}
+                className="mt-1 w-full rounded-lg border px-3 py-2 text-sm font-normal"
+                style={{ borderColor: COLORS.peach }}
+              />
+            </label>
+            <label className="text-sm font-semibold text-[#3B241B]">
+              {t.form.stockNow}
+              <input
+                value={stock}
+                onChange={(e) => setStock(e.target.value)}
+                inputMode="numeric"
+                className="mt-1 w-full rounded-lg border px-3 py-2 text-sm font-normal"
+                style={{ borderColor: COLORS.peach }}
+              />
+            </label>
+          </div>
+          <PetsPicker value={species} onChange={setSpecies} />
           <ImageUploader label={t.form.photos} value={images} onChange={setImages} />
           <div className="mt-3 flex gap-2">
             <button
-              onClick={savePhotos}
+              onClick={saveDetails}
               disabled={update.isPending}
               className="rounded-lg px-4 py-2 text-xs font-semibold text-white disabled:opacity-60"
               style={{ backgroundColor: COLORS.coral }}
             >
-              {update.isPending ? t.products.saving : t.products.savePhotos}
+              {update.isPending ? t.products.saving : t.products.saveDetails}
             </button>
             <button
               onClick={() => {
-                setImages(Array.isArray(p.image_urls) ? p.image_urls : []);
+                resetDraft();
                 setEditing(false);
               }}
               className="rounded-lg border px-4 py-2 text-xs font-semibold text-[#7A6254]"

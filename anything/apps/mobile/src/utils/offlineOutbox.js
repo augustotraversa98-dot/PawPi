@@ -35,6 +35,7 @@ export const MAX_ATTEMPTS = 8;
 export const MAX_AGE_MS = 30 * 24 * 60 * 60 * 1000;
 export const RETRY_INTERVAL_MS = 60 * 1000;
 
+const MEDICAL_LOG_PATH = /^\/api\/health\/medical-care-logs$/;
 const WRITE_METHODS = new Set(["POST", "PUT", "PATCH", "DELETE"]);
 
 // Saves the owner makes in the Health section (and the caregiver walk log). Their callers only check `res.ok` and
@@ -114,7 +115,10 @@ function getDeps() {
   return deps;
 }
 
+let version = 0;
+
 function emit() {
+  version += 1;
   for (const l of listeners) {
     try {
       l();
@@ -180,10 +184,44 @@ export function outboxUserId() {
   }
 }
 
-/** Keep a save for later. Resolves once it is stored on the phone. */
+// The identity of a save, to keep only ONE copy of a repeated tap while offline. Two saves are the same when they are
+// the same request with the same body. A dose log (POST medical-care-logs) is the same dose when it names the same
+// routine, item, scheduled time and status: a second "given" for the 01:12 dose replaces the first (newest wins, so
+// a changed note is kept) instead of being stored twice. A follow-up NOTE is never merged: two notes are two notes.
+function saveIdentity({ url, method, body }) {
+  const m = String(method || "").toUpperCase();
+  const path = apiPathOf(url) || url;
+  if (m === "POST" && MEDICAL_LOG_PATH.test(String(path).split("?")[0]) && typeof body === "string") {
+    try {
+      const b = JSON.parse(body);
+      if (b && b.status !== "follow_up" && b.routineId != null && b.givenAt) {
+        return `dose|${b.petId}|${b.routineId}|${b.medicalCareItemId ?? ""}|${new Date(b.givenAt).getTime()}|${b.status}`;
+      }
+    } catch {
+      // not JSON: fall through to the exact match
+    }
+  }
+  return `${m}|${path}|${body ?? ""}`;
+}
+
+/**
+ * Keep a save for later. Resolves once it is stored on the phone. A repeat of a save already waiting for the same
+ * user (the owner tapped again while offline: TestFlight build 43 stored one dose three times) replaces it in place,
+ * keeping its replay key, so the server gets it once.
+ * @returns {Promise<string>} the replay key the save is kept under
+ */
 export async function enqueue({ url, method, headers, body, key, userId }) {
   await ensureLoaded();
   const contentType = headers?.["content-type"] ?? headers?.["Content-Type"];
+  const identity = saveIdentity({ url, method, body });
+  const same = items.find((it) => it.userId === String(userId) && saveIdentity(it) === identity);
+  if (same) {
+    same.body = body ?? null;
+    same.headers = contentType ? { "Content-Type": contentType } : same.headers;
+    emit();
+    await persist();
+    return same.id;
+  }
   items.push({
     id: key,
     userId: String(userId),
@@ -197,6 +235,7 @@ export async function enqueue({ url, method, headers, body, key, userId }) {
   if (items.length > MAX_ITEMS) items.splice(0, items.length - MAX_ITEMS);
   emit();
   await persist();
+  return key;
 }
 
 /** The answer a caller gets for a save that was kept for later. */
@@ -215,12 +254,95 @@ export function pendingCount() {
   return items.filter((it) => it.userId === uid).length;
 }
 
+/**
+ * The signed-in user's dose logs (POST /api/health/medical-care-logs) still waiting on the phone, shaped like the
+ * server's rows so Health > Today can count them as done right away. Without this a dose marked offline came back as
+ * "Vencido" (TestFlight build 43): Today only knew the server's logs, and the save had not reached the server yet.
+ * Each row carries `pending: true` and `id: null` (it has no server id yet, so it cannot be edited or deleted).
+ */
+export function pendingMedicalLogs() {
+  if (!items || items.length === 0) return [];
+  const uid = outboxUserId();
+  if (!uid) return [];
+  const rows = [];
+  for (const it of items) {
+    if (it.userId !== uid || it.method !== "POST") continue;
+    const path = apiPathOf(it.url);
+    if (!path || !MEDICAL_LOG_PATH.test(path.split("?")[0])) continue;
+    let body;
+    try {
+      body = typeof it.body === "string" ? JSON.parse(it.body) : null;
+    } catch {
+      body = null;
+    }
+    if (!body || body.petId == null || !body.givenAt) continue;
+    rows.push({
+      id: null,
+      pending: true,
+      pet_id: body.petId,
+      routine_id: body.routineId ?? null,
+      medical_care_item_id: body.medicalCareItemId ?? null,
+      care_type: body.careType ?? null,
+      name: body.name ?? null,
+      dose: body.dose ?? null,
+      given_at: body.givenAt,
+      status: body.status ?? "given",
+      notes: body.notes ?? null,
+      reaction_or_issue: body.reactionOrIssue ?? null,
+      created_at: new Date(it.createdAt || Date.now()).toISOString(),
+    });
+  }
+  return rows;
+}
+
+let pendingMedicalCache = { version: -1, uid: null, rows: [] };
+function pendingMedicalSnapshot() {
+  const uid = outboxUserId();
+  if (pendingMedicalCache.version !== version || pendingMedicalCache.uid !== uid) {
+    pendingMedicalCache = { version, uid, rows: pendingMedicalLogs() };
+  }
+  return pendingMedicalCache.rows;
+}
+const NO_ROWS = [];
+
+/** Reactive pendingMedicalLogs() (a stable array between outbox changes). */
+export function usePendingMedicalLogs() {
+  return useSyncExternalStore(subscribe, pendingMedicalSnapshot, () => NO_ROWS);
+}
+
+/** Does the signed-in user have saves waiting? Cheap; false until the outbox is loaded. */
+export function hasPending() {
+  return pendingCount() > 0;
+}
+
 export function subscribe(listener) {
   listeners.add(listener);
   return () => listeners.delete(listener);
 }
 
 let flushing = null;
+// After a flush stopped on a connection failure, try again soon (the phone usually needs a few seconds after the
+// network flips back before requests go through) instead of only on the next 60 s tick, which iOS pauses in the
+// background.
+export const QUICK_RETRY_MS = [3000, 10000, 30000];
+let quickRetryStep = 0;
+let quickRetryTimer = null;
+
+function scheduleQuickRetry() {
+  if (quickRetryTimer || quickRetryStep >= QUICK_RETRY_MS.length) return;
+  const delay = QUICK_RETRY_MS[quickRetryStep];
+  quickRetryStep += 1;
+  quickRetryTimer = setTimeout(() => {
+    quickRetryTimer = null;
+    flushOutbox().catch(() => {});
+  }, delay);
+}
+
+function resetQuickRetry() {
+  quickRetryStep = 0;
+  if (quickRetryTimer) clearTimeout(quickRetryTimer);
+  quickRetryTimer = null;
+}
 
 /**
  * Send every waiting save of the signed-in user, oldest first. Single-flight: a call while a flush runs joins it.
@@ -232,6 +354,7 @@ export function flushOutbox() {
   flushing = (async () => {
     let sent = 0;
     let dropped = 0;
+    let stoppedOffline = false;
     try {
       await ensureLoaded();
       const d = getDeps();
@@ -255,6 +378,7 @@ export function flushOutbox() {
           });
         } catch (e) {
           // Still no connection: keep this and everything after it, in order.
+          stoppedOffline = true;
           break;
         }
         const status = response?.status ?? 0;
@@ -281,6 +405,8 @@ export function flushOutbox() {
       }
       return { sent, dropped, remaining: items.length };
     } finally {
+      if (stoppedOffline) scheduleQuickRetry();
+      else resetQuickRetry();
       if (items) {
         emit();
         await persist();
@@ -301,6 +427,18 @@ export function flushOutbox() {
 
 let started = false;
 let retryTimer = null;
+
+/**
+ * Send what is waiting now, if anything is (never throws, never waits). Called when the phone is clearly online again
+ * (any first-party request answered) and when someone signs in: the saves made before a sign-out belong to that user
+ * and must not wait for the next 60 s tick.
+ */
+export function kickOutbox() {
+  if (!items || items.length === 0 || flushing) return;
+  if (!outboxUserId()) return;
+  if (!items.some((it) => it.userId === outboxUserId())) return;
+  flushOutbox().catch(() => {});
+}
 
 /**
  * Idempotent. Call once from the root layout: replays on start, on reconnect, on app foreground, and every
@@ -329,6 +467,19 @@ export function startOfflineOutbox() {
     });
   } catch {
     // ignore
+  }
+  try {
+    // Signing in (again) is the moment the waiting saves of that person can be sent: a sign-out while offline used to
+    // leave them waiting for the next 60 s tick, which iOS pauses in the background (TestFlight build 43).
+    // eslint-disable-next-line global-require
+    const { useAuthStore } = require("@/utils/auth/store");
+    useAuthStore.subscribe((state, prev) => {
+      const now = state?.auth?.user?.id ?? null;
+      const before = prev?.auth?.user?.id ?? null;
+      if (now != null && now !== before) setTimeout(kickOutbox, 0);
+    });
+  } catch {
+    // no auth store (tests): the other triggers still send
   }
   retryTimer = setInterval(() => {
     if (items && items.length > 0) kick();
@@ -360,15 +511,13 @@ export async function sendOrQueue(url, init, send) {
   const record = { url, method: init?.method, headers, body: init?.body, key, userId };
 
   if (isKnownOffline()) {
-    await enqueue(record);
-    return queuedResponse(key);
+    return queuedResponse(await enqueue(record));
   }
   try {
     return await send(url, sendInit);
   } catch (error) {
     if (!isConnectionFailure(error, init)) throw error;
-    await enqueue(record);
-    return queuedResponse(key);
+    return queuedResponse(await enqueue(record));
   }
 }
 
@@ -382,6 +531,9 @@ export function __resetOutboxForTests(overrides = null) {
   if (retryTimer) clearInterval(retryTimer);
   retryTimer = null;
   started = false;
+  resetQuickRetry();
+  pendingMedicalCache = { version: -1, uid: null, rows: [] };
+  version = 0;
   deps = overrides ? { ...overrides } : null;
 }
 

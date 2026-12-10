@@ -10,6 +10,7 @@ import {
   Camera,
   Salad,
   ClipboardCheck,
+  History,
   X,
 } from "lucide-react-native";
 import PhotoCheckModal from "./PhotoCheck/PhotoCheckModal";
@@ -22,6 +23,7 @@ import WalkActivityModal from "./WalkActivity/WalkActivityModal";
 import GeneralCheckModal from "./GeneralCheck/GeneralCheckModal";
 import MedicationModal from "./Medication/MedicationModal";
 import WeightModal from "./Weight/WeightModal";
+import LogHistoryModal from "./LogHistory/LogHistoryModal";
 import { useTranslation } from "react-i18next";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useCurrentPet } from "@/hooks/usePetProfile";
@@ -151,6 +153,8 @@ export default function HealthTrack() {
   const [medicationModalVisible, setMedicationModalVisible] = useState(false);
   const [medicationTab, setMedicationTab] = useState("medications");
   const [weightModalVisible, setWeightModalVisible] = useState(false);
+  // Historial: every log of the last 30 days, to find one again, add or fix its note, or delete a mistake.
+  const [historyVisible, setHistoryVisible] = useState(false);
 
   // The walk tile reads "Play & activity" for a cat, "Activity" for other species without walks (0178).
   const labelFor = (id) => speciesT(t, currentPet?.species, `health.trackScreen.${id}Label`);
@@ -296,6 +300,35 @@ export default function HealthTrack() {
           </Text>
         </View>
 
+        {/* Historial: what was already logged, to find it, add a note or fix it (Tats, Dec 2026) */}
+        <PressableScale
+          testID="track-history-open"
+          onPress={() => setHistoryVisible(true)}
+          accessibilityRole="button"
+          accessibilityLabel={t("health.logHistory.openButton")}
+          accessibilityHint={t("health.logHistory.openHint")}
+          style={{
+            backgroundColor: MATERIALS.surface,
+            borderRadius: RADIUS.card,
+            padding: SPACING.lg,
+            marginBottom: SPACING.xl,
+            flexDirection: "row",
+            alignItems: "center",
+            gap: SPACING.md,
+            borderWidth: 1,
+            borderColor: MATERIALS.hairline,
+          }}
+        >
+          <History size={22} color={COLORS.terracotta} />
+          <View style={{ flex: 1 }}>
+            <Text style={[TYPE.headline, { color: COLORS.warmBrown }]}>{t("health.logHistory.openButton")}</Text>
+            <Text style={[TYPE.footnote, { color: COLORS.mutedBrown, lineHeight: 17 }]}>
+              {t("health.logHistory.openHint")}
+            </Text>
+          </View>
+          <ArrowRight size={20} color={COLORS.mutedBrown} />
+        </PressableScale>
+
         {/* Two sections: Everyday · Health records */}
         {SECTIONS.map((section) => (
           <View key={section.key} style={{ marginBottom: SPACING.xl }}>
@@ -338,6 +371,13 @@ export default function HealthTrack() {
           </Text>
         </Card>
       </View>
+
+      <LogHistoryModal
+        visible={historyVisible}
+        petId={currentPet?.id ?? null}
+        petName={currentPet?.name ?? ""}
+        onClose={() => setHistoryVisible(false)}
+      />
 
       {/* Bathroom & Digestion chooser — folds pee / poo / vomit behind one entry.
           The three existing modals already persist to their own APIs. */}

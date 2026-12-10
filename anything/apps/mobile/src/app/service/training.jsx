@@ -35,6 +35,7 @@ import {
   useJoinTrainingClass,
 } from "@/hooks/useProviders";
 import { useCurrentPet } from "@/hooks/usePetProfile";
+import useSingleFlight from "@/hooks/useSingleFlight";
 import RatingBadge from "@/components/Providers/RatingBadge";
 import ProviderListControls, {
   useProviderListFilter,
@@ -150,7 +151,7 @@ export default function TrainingServiceScreen() {
           <View style={{ paddingVertical: 48, alignItems: "center" }}>
             <ActivityIndicator color={COLORS.coral} />
           </View>
-        ) : isError ? (
+        ) : isError && providers === undefined ? (
           <EmptyState
             title={t("training.couldNotLoadTitle")}
             body={t("training.couldNotLoadBody")}
@@ -409,7 +410,10 @@ function BookTrainingModal({ provider, petId, onClose }) {
     setSelectedClassId(null);
   };
 
-  const submit = async () => {
+  // One request at a time: `disabled={isPending}` lands a render after the first tap, so a quick double tap sent it twice.
+  const singleFlight = useSingleFlight();
+  const submit = () => singleFlight(runSubmit);
+  const runSubmit = async () => {
     try {
       if (serviceType === "group_class") {
         if (!selectedClassId) {

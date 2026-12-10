@@ -350,11 +350,12 @@ export default function BusinessAdoptionScreen() {
   const hasAdoption = (activeProvider?.capabilities ?? []).includes("adoption");
 
   const {
-    data: applications = [],
+    data: applicationsData,
     isLoading,
     isError,
     refetch,
   } = useProviderAdoptionApplications(providerId, { enabled: hasAdoption });
+  const applications = applicationsData ?? [];
   const review = useReviewProviderAdoptionApplication(providerId);
   const openThread = useOpenAdoptionApplicantThread(providerId);
   const { data: myProfileId } = useMyProfileId();
@@ -552,7 +553,9 @@ export default function BusinessAdoptionScreen() {
         <View style={{ flex: 1, justifyContent: "center", alignItems: "center" }}>
           <ActivityIndicator color={COLORS.coral} />
         </View>
-      ) : isError ? (
+      ) : isError && applicationsData === undefined ? (
+        // Only when there is nothing to show. The list is polled (30 s): one failed poll on a flaky connection used to
+        // swap the applications already on screen for this error. Cached rows stay; the next poll updates them.
         <View style={{ alignItems: "center", paddingVertical: SPACING.huge, paddingHorizontal: SPACING.xl }}>
           <Text style={[TYPE.callout, { color: COLORS.mutedBrown, marginBottom: SPACING.md }]}>
             {t("business.adoption.loadError")}

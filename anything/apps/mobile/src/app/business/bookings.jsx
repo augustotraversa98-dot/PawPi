@@ -210,11 +210,12 @@ export default function BusinessBookings() {
   const providerId = activeProvider?.id;
 
   const {
-    data: bookings = [],
+    data: bookingsData,
     isLoading,
     isError,
     refetch,
   } = useProviderBookings(providerId);
+  const bookings = bookingsData ?? [];
   const bookingAction = useBookingAction(providerId);
 
   // Upcoming + active only (requested/confirmed, date >= today), chronological. Declined/
@@ -296,7 +297,9 @@ export default function BusinessBookings() {
         <View style={{ flex: 1, justifyContent: "center", alignItems: "center" }}>
           <ActivityIndicator color={COLORS.coral} />
         </View>
-      ) : isError ? (
+      ) : isError && bookingsData === undefined ? (
+        // Only when there is nothing to show. The list is polled (20 s): one failed poll on a flaky connection used to
+        // swap the bookings already on screen for this error. Cached rows stay; the next poll brings them up to date.
         <View style={{ alignItems: "center", paddingVertical: SPACING.huge }}>
           <Text style={[TYPE.callout, { color: COLORS.mutedBrown, marginBottom: SPACING.md }]}>
             {t("business.bookings.loadError")}

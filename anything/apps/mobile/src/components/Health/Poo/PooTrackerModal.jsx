@@ -21,6 +21,7 @@ import {
 import { usePageSheetTopInset } from "@/hooks/useSheetInsets";
 import * as ImagePicker from "expo-image-picker";
 import { useLogPoo } from "@/hooks/useHealthTracking";
+import useSingleFlight from "@/hooks/useSingleFlight";
 import { useUpload } from "@/utils/useUpload";
 import { useCurrentPet } from "@/hooks/usePetProfile";
 import { useTranslation } from "react-i18next";
@@ -32,14 +33,14 @@ import { alertPermissionRefused as alertPermissionDenied } from "@/utils/permiss
 
 const C = {
   cream: COLORS.cream,
-  card: "#FFFBF7",
+  card: COLORS.card,
   coral: COLORS.coral,
   peach: "#FFE5D9",
   terracotta: COLORS.terracotta,
   warmBrown: COLORS.warmBrown,
-  mutedBrown: "#8B7355",
+  mutedBrown: COLORS.mutedBrown,
   sage: COLORS.sage,
-  sand: "#F5EDE4",
+  sand: COLORS.sand,
 };
 
 export default function PooTrackerModal({ visible, onClose }) {
@@ -93,7 +94,10 @@ export default function PooTrackerModal({ visible, onClose }) {
     );
   };
 
-  const handleQuickLog = async () => {
+  // One tap, one log: the save buttons were disabled only through isPending, which turns true after a re-render,
+  // so a quick double tap on a busy phone logged the same entry twice (Pee / Vomit got the same fix, night run 2).
+  const singleFlight = useSingleFlight();
+  const handleQuickLog = () => singleFlight(async () => {
     try {
       await logPooMutation.mutateAsync({
         amount: "medium",
@@ -114,9 +118,9 @@ export default function PooTrackerModal({ visible, onClose }) {
     } catch (error) {
       console.error("Quick log failed:", error);
     }
-  };
+  });
 
-  const handleDetailedSubmit = async () => {
+  const handleDetailedSubmit = () => singleFlight(async () => {
     try {
       // Upload photo first if there is one. Photo is optional — if the upload
       // fails we still save the log without it.
@@ -168,7 +172,7 @@ export default function PooTrackerModal({ visible, onClose }) {
     } catch (error) {
       console.error("Detailed submit failed:", error);
     }
-  };
+  });
 
   const handleWarningAcknowledge = () => {
     setShowConfirmation(true);

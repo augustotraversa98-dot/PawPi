@@ -3,6 +3,7 @@ import sql from "@/app/api/utils/sql";
 import { withRequestContext } from "@/app/api/utils/requestContext";
 import { resolveUserId } from "@/app/api/utils/currentUser";
 import { resolvePetLogOwner } from "@/app/api/utils/petLogAccess";
+import { OWNER_TZ_DEFAULT } from "@/app/api/utils/ownerLocalDay";
 
 async function GET(request) {
   try {
@@ -56,13 +57,28 @@ async function GET(request) {
       `,
       // Current medications: the list the Medications tab shows (pet_medications, active and not removed). This counted
       // doses logged in the last 30 days, which is a different thing, so the badge and the list disagreed.
+      // Plus the meds set up as routines (ibuprofen, flea & tick…), which that tab now lists too (vaccines excluded:
+      // they have their own history).
       sql`
-        SELECT COUNT(*)::int as count
-        FROM pet_medications
-        WHERE pet_id = ${petId}
-          AND owner_user_id = ${ownerUserId}
-          AND status = 'active'
-          AND deleted_at IS NULL
+        SELECT (
+          (SELECT COUNT(*) FROM pet_medications
+            WHERE pet_id = ${petId}
+              AND owner_user_id = ${ownerUserId}
+              AND status = 'active'
+              AND deleted_at IS NULL)
+          +
+          (SELECT COUNT(*) FROM routines r,
+             jsonb_array_elements(
+               CASE WHEN jsonb_typeof(r.medical_care_details -> 'medicalCareItems') = 'array'
+                    THEN r.medical_care_details -> 'medicalCareItems' ELSE '[]'::jsonb END
+             ) AS item
+            WHERE r.pet_id = ${petId}
+              AND r.owner_user_id = ${ownerUserId}
+              AND r.routine_type = 'medical_care'
+              AND r.deleted_at IS NULL
+              AND COALESCE(item ->> 'type', '') <> 'vaccine'
+              AND COALESCE(NULLIF(btrim(item ->> 'name'), ''), NULLIF(btrim(item ->> 'productName'), '')) IS NOT NULL)
+        )::int AS count
       `,
       // Vaccines — "Vaccination History" reads pet_vaccinations, the vaccination
       // SSOT (0018). This counts vaccination EVENTS/records (provider-administered +
@@ -76,6 +92,9 @@ async function GET(request) {
           AND owner_user_id = ${ownerUserId}
           AND deleted_at IS NULL
       `,
+      // Appointments split on the VIEWER's local today (utils/ownerLocalDay: Supabase runs in UTC). With CURRENT_DATE,
+      // from 21:00 in Argentina (UTC-3) the UTC date is already tomorrow, so today's appointment moved from
+      // "Upcoming" to the visit history every evening.
       // Upcoming Appointments
       sql`
         SELECT COUNT(*)::int as count 
@@ -83,7 +102,8 @@ async function GET(request) {
         WHERE pet_id = ${petId} 
           AND owner_user_id = ${ownerUserId}
           AND status = 'scheduled'
-          AND appointment_date >= CURRENT_DATE
+          AND appointment_date >= (now() AT TIME ZONE COALESCE(
+            (SELECT timezone FROM user_profiles WHERE id = ${callerId}), ${OWNER_TZ_DEFAULT}))::date
           AND deleted_at IS NULL
       `,
       // Completed Appointments (vet visit history)
@@ -92,7 +112,8 @@ async function GET(request) {
         FROM vet_appointments 
         WHERE pet_id = ${petId} 
           AND owner_user_id = ${ownerUserId}
-          AND (status = 'completed' OR appointment_date < CURRENT_DATE)
+          AND (status = 'completed' OR appointment_date < (now() AT TIME ZONE COALESCE(
+            (SELECT timezone FROM user_profiles WHERE id = ${callerId}), ${OWNER_TZ_DEFAULT}))::date)
           AND deleted_at IS NULL
       `,
       // Surgeries

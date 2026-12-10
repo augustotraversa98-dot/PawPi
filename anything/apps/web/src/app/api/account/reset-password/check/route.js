@@ -1,5 +1,6 @@
 import sql from "@/app/api/utils/sql";
 import { withRequestContext, withSavepoint } from "@/app/api/utils/requestContext";
+import { withRateLimit } from "@/app/api/utils/rateLimit";
 import { hashResetToken } from "@/app/api/utils/passwordResetToken";
 
 // POST /api/account/reset-password/check — is this emailed reset link still redeemable?
@@ -35,5 +36,6 @@ async function POST(request) {
   }
 }
 
-const wrappedPOST = withRequestContext(POST);
+// Per sender (signed out) — the same answer whatever the email/token, so the 429 says nothing about any account.
+const wrappedPOST = withRequestContext(withRateLimit("password_reset_check", POST));
 export { wrappedPOST as POST };

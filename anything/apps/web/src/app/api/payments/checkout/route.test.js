@@ -27,6 +27,20 @@ vi.mock('@/auth', () => ({ auth: vi.fn() }));
 vi.mock('@/app/api/utils/sql', () => ({ default: vi.fn() }));
 vi.mock('@/app/api/utils/currentUser', () => ({ resolveUserId: vi.fn() }));
 vi.mock('@/app/api/utils/payments', () => ({ createCheckout: vi.fn() }));
+// withSavepoint runs its callback as before (no request transaction in a unit test); the spy records which statements ran
+// inside it, so a refused checkout is known to roll its order back.
+const savepointLog = { depth: 0, inside: [] };
+vi.mock('@/app/api/utils/requestContext', async (importOriginal) => ({
+  ...(await importOriginal()),
+  withSavepoint: vi.fn(async (fn) => {
+    savepointLog.depth += 1;
+    try {
+      return await fn();
+    } finally {
+      savepointLog.depth -= 1;
+    }
+  }),
+}));
 // Provider notification does its own DB work; mock it so it can't shift the sql call sequence the
 // pricing assertions rely on.
 vi.mock('@/app/api/utils/providerNotify', () => ({ notifyProviderTeam: vi.fn() }));
@@ -46,6 +60,16 @@ const jsonReq = (body) =>
 
 beforeEach(() => {
   vi.clearAllMocks();
+  // The platform's MercadoPago keys are set (placeholders): the rail is configured unless a test unsets them.
+  vi.stubEnv('MP_CLIENT_ID', 'test-client');
+  vi.stubEnv('MP_CLIENT_SECRET', 'test-secret');
+  vi.stubEnv('MP_WEBHOOK_SECRET', 'test-webhook');
+  savepointLog.inside = [];
+  sql.mockImplementation((strings, ...values) => {
+    const text = strings.join(' ');
+    if (savepointLog.depth > 0) savepointLog.inside.push(text);
+    return Promise.resolve(text.includes('INSERT INTO orders') ? [{ id: 10, amount_cents: 10000 }] : []);
+  });
   vi.spyOn(console, 'error').mockImplementation(() => {});
   resolveUserId.mockResolvedValue(7);
 });
@@ -114,13 +138,47 @@ describe('POST /api/payments/checkout — plumbing', () => {
     );
   });
 
-  it('payments-not-configured → 503', async () => {
+  it('payments-not-configured (thrown by the payment layer) → 503 with a plain sentence, not the env-key wording', async () => {
     auth.mockResolvedValue(SESSION);
     sql.mockResolvedValueOnce([{ id: 10, amount_cents: 10000 }]);
     createCheckout.mockRejectedValue(new PaymentsNotConfiguredError('mercadopago'));
     const res = await POST(jsonReq(DONATION));
     expect(res.status).toBe(503);
-    expect((await res.json()).error).toMatch(/not configured/i);
+    const data = await res.json();
+    expect(data.code).toBe('payments_not_configured');
+    expect(data.error).not.toMatch(/env|rail|keys/i);
+  });
+
+  it('the rail has no platform keys → 503 before anything is priced or an order is written', async () => {
+    vi.stubEnv('MP_CLIENT_ID', '');
+    auth.mockResolvedValue(SESSION);
+    const req = new Request('http://localhost/api/payments/checkout', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', 'accept-language': 'es-AR' },
+      body: JSON.stringify(DONATION),
+    });
+    const res = await POST(req);
+    expect(res.status).toBe(503);
+    const data = await res.json();
+    expect(data.code).toBe('payments_not_configured');
+    expect(data.error).toBe(data.message_es);
+    expect(data.message_es).toMatch(/No se cobró nada/);
+    expect(data.message_en).toMatch(/Nothing was charged/);
+    expect(sql).not.toHaveBeenCalled(); // nothing priced, no order written
+    expect(createCheckout).not.toHaveBeenCalled();
+  });
+
+  it('a refused checkout rolls its order back: the order INSERT and the rail call share one savepoint', async () => {
+    auth.mockResolvedValue(SESSION);
+    let ranInsideSavepoint = false;
+    createCheckout.mockImplementation(async () => {
+      ranInsideSavepoint = savepointLog.depth > 0;
+      throw new ProviderPaymentAccountError('mercadopago', 'not_connected');
+    });
+    const res = await POST(jsonReq(DONATION));
+    expect(res.status).toBe(409);
+    expect(ranInsideSavepoint).toBe(true);
+    expect(savepointLog.inside.some((q) => q.includes('INSERT INTO orders'))).toBe(true);
   });
 
   it('provider-not-connected → 409 with code (NOT the platform 503)', async () => {
@@ -192,6 +250,8 @@ describe('B1 fail-closed pricing', () => {
     auth.mockResolvedValue(SESSION);
     sql
       .mockResolvedValueOnce([{ price_cents: 3200 }]) // rx_fulfillment_orders lookup
+      .mockResolvedValueOnce([]) // one-time source lock
+      .mockResolvedValueOnce([]) // no earlier order for this prescription
       .mockResolvedValueOnce([{ id: 12, amount_cents: 3200 }]); // INSERT orders
     createCheckout.mockResolvedValue({ payment: { id: 1 }, checkoutUrl: 'u' });
 
@@ -206,7 +266,8 @@ describe('B1 fail-closed pricing', () => {
     );
 
     expect(res.status).toBe(201);
-    const orderInsert = sql.mock.calls[1];
+    const orderInsert = sql.mock.calls[3];
+    expect(orderInsert[0].join(' ')).toContain('INSERT INTO orders');
     expect(orderInsert).toEqual(expect.arrayContaining([3200]));
     expect(orderInsert).not.toContain(1);
     // The lookup was scoped to the caller (owner_user_id) and the parsed id.
@@ -298,6 +359,8 @@ describe('B1 fail-closed pricing', () => {
     auth.mockResolvedValue(SESSION);
     sql
       .mockResolvedValueOnce([{ fare_amount: 45.5 }]) // transport_trips lookup (dollars)
+      .mockResolvedValueOnce([]) // one-time source lock
+      .mockResolvedValueOnce([]) // no earlier order for this trip
       .mockResolvedValueOnce([{ id: 32, amount_cents: 4550 }]); // INSERT orders
     createCheckout.mockResolvedValue({ payment: { id: 1 }, checkoutUrl: 'u' });
 
@@ -313,8 +376,9 @@ describe('B1 fail-closed pricing', () => {
     expect(res.status).toBe(201);
     // Scoped to the parsed trip id + caller + provider.
     expect(sql.mock.calls[0]).toEqual(expect.arrayContaining([77, 7, 5]));
-    expect(sql.mock.calls[1]).toEqual(expect.arrayContaining([4550])); // 45.50 → cents
-    expect(sql.mock.calls[1]).not.toContain(1);
+    expect(sql.mock.calls[3][0].join(' ')).toContain('INSERT INTO orders');
+    expect(sql.mock.calls[3]).toEqual(expect.arrayContaining([4550])); // 45.50 → cents
+    expect(sql.mock.calls[3]).not.toContain(1);
   });
 
   it('booking: no service and no fare reference → 400 pricing_not_configured', async () => {
@@ -332,6 +396,8 @@ describe('B1 fail-closed pricing', () => {
     auth.mockResolvedValue(SESSION);
     sql
       .mockResolvedValueOnce([{ adoption_fee_cents: 12000 }]) // adoptable_listings lookup
+      .mockResolvedValueOnce([]) // one-time source lock
+      .mockResolvedValueOnce([]) // no earlier order for this listing
       .mockResolvedValueOnce([{ id: 40, amount_cents: 12000 }]); // INSERT orders
     createCheckout.mockResolvedValue({ payment: { id: 1 }, checkoutUrl: 'u' });
 
@@ -346,8 +412,9 @@ describe('B1 fail-closed pricing', () => {
     );
     expect(res.status).toBe(201);
     expect(sql.mock.calls[0]).toEqual(expect.arrayContaining([9, 5]));
-    expect(sql.mock.calls[1]).toEqual(expect.arrayContaining([12000]));
-    expect(sql.mock.calls[1]).not.toContain(1);
+    expect(sql.mock.calls[3][0].join(' ')).toContain('INSERT INTO orders');
+    expect(sql.mock.calls[3]).toEqual(expect.arrayContaining([12000]));
+    expect(sql.mock.calls[3]).not.toContain(1);
   });
 
   it('adoption_fee: a listing with no fee → 400 no_payment_required, no order', async () => {
@@ -431,5 +498,138 @@ describe('B1 fail-closed pricing', () => {
     expect(res.status).toBe(400);
     expect((await res.json()).code).toBe('invalid_amount');
     expect(sql).not.toHaveBeenCalled();
+  });
+
+  // ---- one-time sources: never a second payment for something already paid ----
+  describe('already paid / open checkout (transport fare, adoption fee, prescription)', () => {
+    const TRIP = { provider_id: 5, kind: 'booking', rail: 'mercadopago', source_ref: 'transport:77' };
+    const esReq = (body) =>
+      new Request('http://localhost/api/payments/checkout', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', 'accept-language': 'es-AR,es;q=0.9' },
+        body: JSON.stringify(body),
+      });
+
+    it('a trip that is already paid → 409 already_paid in plain words, no order and no MercadoPago call', async () => {
+      auth.mockResolvedValue(SESSION);
+      sql
+        .mockResolvedValueOnce([{ fare_amount: 45.5 }]) // fare
+        .mockResolvedValueOnce([]) // lock
+        .mockResolvedValueOnce([{ id: 88, status: 'paid', provider_id: 5, amount_cents: 4550, currency: 'ARS' }]);
+
+      const res = await POST(esReq(TRIP));
+      expect(res.status).toBe(409);
+      const body = await res.json();
+      expect(body.code).toBe('already_paid');
+      expect(body.error).toBe('Esto ya está pagado. No se cobró nada de nuevo.');
+      expect(body.message_en).toBe('This is already paid. Nothing was charged again.');
+      expect(body.order_id).toBe(88);
+      expect(createCheckout).not.toHaveBeenCalled();
+      expect(sql.mock.calls.some((c) => c[0].join(' ').includes('INSERT INTO orders'))).toBe(false);
+    });
+
+    it('the earlier-order lookup is serialised per owner + source and scoped to the caller', async () => {
+      auth.mockResolvedValue(SESSION);
+      sql.mockResolvedValueOnce([{ fare_amount: 45.5 }]);
+      createCheckout.mockResolvedValue({ payment: { id: 1 }, checkoutUrl: 'u' });
+      await POST(jsonReq(TRIP));
+      expect(sql.mock.calls[1][0].join(' ')).toContain('pg_advisory_xact_lock');
+      expect(sql.mock.calls[1]).toContain('checkout:7:booking:transport:77');
+      expect(sql.mock.calls[2][0].join(' ')).toContain('FROM orders o');
+      expect(sql.mock.calls[2]).toEqual(expect.arrayContaining([7, 'booking', 'transport:77']));
+    });
+
+    it('an open checkout for the same trip is handed back: same order, same idempotency key, no second order', async () => {
+      auth.mockResolvedValue(SESSION);
+      sql
+        .mockResolvedValueOnce([{ fare_amount: 45.5 }])
+        .mockResolvedValueOnce([])
+        .mockResolvedValueOnce([
+          {
+            id: 88, status: 'pending', provider_id: 5, amount_cents: 4550, currency: 'ARS',
+            is_fresh: true, payment_idempotency_key: 'order-88',
+          },
+        ]);
+      createCheckout.mockResolvedValue({ payment: { id: 3 }, checkoutUrl: 'https://mp/same' });
+
+      const res = await POST(jsonReq(TRIP));
+      expect(res.status).toBe(200);
+      const body = await res.json();
+      expect(body.reused).toBe(true);
+      expect(body.order.id).toBe(88);
+      expect(body.order).not.toHaveProperty('is_fresh');
+      expect(body.checkoutUrl).toBe('https://mp/same');
+      expect(createCheckout).toHaveBeenCalledWith(
+        expect.objectContaining({ id: 88 }),
+        { rail: 'mercadopago', idempotencyKey: 'order-88' },
+      );
+      expect(sql.mock.calls.some((c) => c[0].join(' ').includes('INSERT INTO orders'))).toBe(false);
+    });
+
+    it.each([
+      ['older than a day', { is_fresh: false }],
+      ['the fare changed since', { amount_cents: 3000 }],
+    ])('an open checkout %s is not reused: a fresh order at the current price', async (_l, patch) => {
+      auth.mockResolvedValue(SESSION);
+      sql
+        .mockResolvedValueOnce([{ fare_amount: 45.5 }])
+        .mockResolvedValueOnce([])
+        .mockResolvedValueOnce([
+          { id: 88, status: 'pending', provider_id: 5, amount_cents: 4550, currency: 'ARS', is_fresh: true, ...patch },
+        ])
+        .mockResolvedValueOnce([{ id: 89, amount_cents: 4550 }]); // INSERT orders
+      createCheckout.mockResolvedValue({ payment: { id: 4 }, checkoutUrl: 'u' });
+
+      const res = await POST(jsonReq(TRIP));
+      expect(res.status).toBe(201);
+      expect(sql.mock.calls[3][0].join(' ')).toContain('INSERT INTO orders');
+      expect(createCheckout).toHaveBeenCalledWith(expect.objectContaining({ id: 89 }), expect.anything());
+    });
+
+    it('an adoption fee already paid → 409; a DONATION to the same listing is never blocked', async () => {
+      auth.mockResolvedValue(SESSION);
+      sql
+        .mockResolvedValueOnce([{ adoption_fee_cents: 12000 }])
+        .mockResolvedValueOnce([])
+        .mockResolvedValueOnce([{ id: 50, status: 'paid' }]);
+      const fee = await POST(
+        jsonReq({ provider_id: 5, kind: 'adoption_fee', rail: 'mercadopago', source_ref: 'adoption-listing-9' }),
+      );
+      expect(fee.status).toBe(409);
+      expect((await fee.json()).code).toBe('already_paid');
+
+      vi.clearAllMocks();
+      sql.mockResolvedValueOnce([{ id: 51, amount_cents: 500 }]);
+      createCheckout.mockResolvedValue({ payment: { id: 1 }, checkoutUrl: 'u' });
+      const gift = await POST(
+        jsonReq({ provider_id: 5, kind: 'donation', rail: 'mercadopago', amount_cents: 500, source_ref: 'adoption-listing-9' }),
+      );
+      expect(gift.status).toBe(201);
+      expect(sql.mock.calls.some((c) => c[0].join(' ').includes('pg_advisory_xact_lock'))).toBe(false);
+    });
+
+    it('a prescription order already paid → 409', async () => {
+      auth.mockResolvedValue(SESSION);
+      sql
+        .mockResolvedValueOnce([{ price_cents: 3200 }])
+        .mockResolvedValueOnce([])
+        .mockResolvedValueOnce([{ id: 60, status: 'paid' }]);
+      const res = await POST(jsonReq({ provider_id: 5, kind: 'product', rail: 'mercadopago', source_ref: 'rxf-77' }));
+      expect(res.status).toBe(409);
+      expect(createCheckout).not.toHaveBeenCalled();
+    });
+
+    it('a service booking is a new purchase each time: no earlier-order check', async () => {
+      auth.mockResolvedValue(SESSION);
+      sql
+        .mockResolvedValueOnce([{ payment_policy: 'full', price_cents: 8000, deposit_cents: null }])
+        .mockResolvedValueOnce([{ id: 30, amount_cents: 8000 }]);
+      createCheckout.mockResolvedValue({ payment: { id: 1 }, checkoutUrl: 'u' });
+      const res = await POST(
+        jsonReq({ provider_id: 5, kind: 'booking', rail: 'mercadopago', service_id: 9, source_ref: 'transport:77' }),
+      );
+      expect(res.status).toBe(201);
+      expect(sql.mock.calls[1][0].join(' ')).toContain('INSERT INTO orders');
+    });
   });
 });

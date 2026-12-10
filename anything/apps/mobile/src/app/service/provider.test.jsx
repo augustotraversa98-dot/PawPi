@@ -248,3 +248,17 @@ test("a non-adoption provider never shows an Adoption tab, even if listings exis
   expect(queryByTestId("storefront-tab-adoption")).toBeNull();
   expect(queryByTestId("storefront-panel-adoption")).toBeNull();
 });
+
+// A failed refetch of an already-open provider page (a refresh after a follow / review, or a reconnect) keeps `data`
+// and flips isError. It used to swap the whole page for "Provider not found".
+test("a failed refresh keeps the provider page on screen (no 'Provider not found' swap)", () => {
+  mockProfile = {
+    data: { provider: baseProvider, locations: [], services: [{ id: 10, name: "Grooming", price_cents: 5000 }] },
+    isLoading: false,
+    isError: true,
+    refetch: jest.fn(),
+  };
+  const { getByText, queryByText } = render(<ProviderScreen />);
+  expect(getByText("Grooming")).toBeTruthy();
+  expect(queryByText("Provider not found")).toBeNull();
+});

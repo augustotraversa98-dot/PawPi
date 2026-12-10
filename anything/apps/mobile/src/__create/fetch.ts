@@ -314,10 +314,24 @@ export const replayFetch = fetchWithTelemetry;
 // Offline saves (TestFlight 2026-12-08, item 2.5): an allow-listed health save made with no connection is kept on the
 // phone and sent when the phone is back online, instead of failing with "Could not save". Everything else is untouched.
 // The outbox module is required lazily (and only for a write) to keep this entry-file module's import graph small.
+// A first-party request just got an answer: the phone is online, so saves still waiting in the outbox can go now
+// instead of on the next timer tick (TestFlight build 43: a dose marked offline never synced after reconnecting).
+const kickOutboxAfter = (input: Params[0], response: any) => {
+  try {
+    if (typeof input !== 'string' || !isFirstPartyURL(input) || typeof response?.status !== 'number') return;
+    if (response.status >= 500) return;
+    require('@/utils/offlineOutbox').kickOutbox();
+  } catch {
+    // never affects the request
+  }
+};
+
 const fetchWithOutbox = async function fetchWithOutbox(...args: Params) {
   const [input, init] = args;
   if (typeof input !== 'string' || !init?.method || /^get$/i.test(init.method)) {
-    return fetchWithTelemetry(...args);
+    const response = await fetchWithTelemetry(...args);
+    kickOutboxAfter(input, response);
+    return response;
   }
   let outbox: any;
   try {

@@ -95,6 +95,33 @@ describe("GET /api/vet-record/summary — vaccines count from pet_vaccinations",
     const medQuery = sql.mock.calls.find((c) => queryText(c).includes("FROM pet_medications"));
     expect(medQuery).toBeTruthy();
     expect(queryText(medQuery)).toContain("status = 'active'");
+    // ...plus the meds set up as routines (not vaccines), which the Medications tab lists too.
+    expect(queryText(medQuery)).toContain("routine_type = 'medical_care'");
+    expect(queryText(medQuery)).toContain("<> 'vaccine'");
     expect(sql.mock.calls.some((c) => queryText(c).includes("care_type = 'medication'"))).toBe(false);
+  });
+});
+
+describe("GET /api/vet-record/summary — appointments split on the viewer's local day", () => {
+  it("never compares with CURRENT_DATE (UTC): today's appointment stays upcoming after 21:00 in Argentina", async () => {
+    auth.mockResolvedValue(SESSION);
+    sql
+      .mockResolvedValueOnce([PROFILE_ROW]) // user_profiles
+      .mockResolvedValueOnce([{ id: 55 }]); // pet ownership
+    sql.mockResolvedValue([{ count: 0 }]); // every count
+    const res = await GET(getReq());
+    expect(res.status).toBe(200);
+
+    const apptQueries = sql.mock.calls.filter((c) => queryText(c).includes("FROM vet_appointments"));
+    expect(apptQueries).toHaveLength(2);
+    for (const call of apptQueries) {
+      const text = queryText(call);
+      expect(text).not.toContain("CURRENT_DATE");
+      expect(text).toContain("now() AT TIME ZONE COALESCE(");
+      expect(text).toContain("SELECT timezone FROM user_profiles WHERE id =");
+      // Bound to the caller's profile, falling back to the app's default zone.
+      expect(call.slice(1)).toEqual(expect.arrayContaining([PROFILE_ROW.id, "America/Buenos_Aires"]));
+    }
+    sql.mockReset();
   });
 });

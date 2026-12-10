@@ -116,4 +116,55 @@ describe("POST /api/upload", () => {
     expect(res.status).toBe(200);
     expect((await res.json()).mimeType).toBe("application/pdf");
   });
+
+  // TestFlight build 43 (2026-12-10): a daily video moment came back 400 "Unsupported file type" and the app said
+  // "Couldn't save your post". Video belongs on the public feed bucket.
+  it("daily video (.mov from the iPhone camera) → 200 on the public bucket as video/quicktime", async () => {
+    auth.mockResolvedValue({ user: { id: "a" } });
+    const fetchMock = vi.spyOn(globalThis, "fetch").mockResolvedValue({ ok: true, text: async () => "" });
+    const res = await POST(upload(fileLike({ type: "video/quicktime", name: "daily-1.mov" })));
+    expect(res.status).toBe(200);
+    const body = await res.json();
+    expect(body.mimeType).toBe("video/quicktime");
+    expect(body.url).toMatch(/\/storage\/v1\/object\/public\/media\/uploads\/[a-f0-9-]+\.mov$/);
+    expect(fetchMock.mock.calls[0][1].headers["Content-Type"]).toBe("video/quicktime");
+  });
+
+  it("daily video (.mp4) → 200", async () => {
+    auth.mockResolvedValue({ user: { id: "a" } });
+    vi.spyOn(globalThis, "fetch").mockResolvedValue({ ok: true, text: async () => "" });
+    const res = await POST(upload(fileLike({ type: "video/mp4", name: "daily-1.mp4" })));
+    expect(res.status).toBe(200);
+    expect((await res.json()).mimeType).toBe("video/mp4");
+  });
+
+  it("video sent as octet-stream is recovered from its .mov name", async () => {
+    auth.mockResolvedValue({ user: { id: "a" } });
+    vi.spyOn(globalThis, "fetch").mockResolvedValue({ ok: true, text: async () => "" });
+    const res = await POST(upload(fileLike({ type: "application/octet-stream", name: "clip.mov" })));
+    expect(res.status).toBe(200);
+    expect((await res.json()).mimeType).toBe("video/quicktime");
+  });
+
+  it("video is refused on the private (medical/chat) bucket", async () => {
+    auth.mockResolvedValue({ user: { id: "a" } });
+    const fetchMock = vi.spyOn(globalThis, "fetch").mockResolvedValue({ ok: true, text: async () => "" });
+    const req = {
+      async formData() {
+        return {
+          get: (k) =>
+            k === "file"
+              ? fileLike({ type: "video/mp4", name: "x.mp4" })
+              : k === "visibility"
+                ? "private"
+                : k === "petId"
+                  ? "5"
+                  : null,
+        };
+      },
+    };
+    const res = await POST(req);
+    expect(res.status).toBe(400);
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
 });

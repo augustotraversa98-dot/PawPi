@@ -35,12 +35,26 @@ import {
   Navigation,
   Map as MapIcon,
   List as ListIcon,
+  CalendarClock,
+  Sparkles,
 } from "lucide-react-native";
 import { COLORS } from "@/constants/colors";
 import { TYPE, RADIUS, SPACING, MATERIALS, BLUR } from "@/constants/theme";
 import { Card, PressableScale, GlassSurface } from "@/components/ui";
 import MapLocationView from "@/components/Map/MapLocationView";
 import { useServicesDiscover } from "@/hooks/useServicesDiscover";
+import { useAvailableProviders } from "@/hooks/useAvailableProviders";
+import { localDateStr, addLocalDays } from "@/utils/availabilityQuery";
+import {
+  parseSearchIntent,
+  PRODUCT_SEARCH_PATH,
+  PRODUCT_SEARCH_READY,
+} from "@/utils/searchIntent";
+import {
+  SearchVoiceButton,
+  SearchVoiceStatus,
+  useSearchVoice,
+} from "@/components/Services/SearchVoiceButton";
 import { useIsWideScreen } from "@/hooks/useIsWideScreen";
 import RatingBadge from "@/components/Providers/RatingBadge";
 import ProviderListControls, {
@@ -99,6 +113,8 @@ for (const c of SERVICE_CATEGORIES) CATEGORY_CAPABILITY[c.key] = c.capability;
 // label/capability maps above stay built from the FULL taxonomy — only the RENDERED chips + counts
 // are scoped, so a stray selected key still filters correctly.
 const STORES_VETS_ALLOWED = [...STORES_VETS_CATEGORIES, ...PLACE_CATEGORIES];
+// Every hub's chips: where a typed or spoken search for a type this hub does not show is answered.
+export const ALL_SEARCH_ALLOWED = [...SERVICE_CATEGORIES, ...PLACE_CATEGORIES];
 
 // When the user searches a free-text LOCATION, bound results to this radius (km) around it so the
 // list shows what's near that place (device/near-me geo stays unbounded).
@@ -220,6 +236,7 @@ export default function ServicesDiscovery({
   initialCategory,
   showHeader = true,
   allowedCategories = STORES_VETS_ALLOWED,
+  initialQuery,
 }) {
   const insets = useSafeAreaInsets();
   const router = useGuardedRouter();
@@ -254,6 +271,10 @@ export default function ServicesDiscovery({
   const [geocoding, setGeocoding] = useState(false);
   const [locationNotFound, setLocationNotFound] = useState(false);
   const [openNow, setOpenNow] = useState(false);
+  // "Free on…": only businesses with an OPEN appointment slot on a day ({ date, to, part }), from
+  // GET /api/services/available. null = off (the normal directory list).
+  const [freeOn, setFreeOn] = useState(null);
+  const [freeOnPickerOpen, setFreeOnPickerOpen] = useState(false);
   const [coord, setCoord] = useState(null);
   // The device's own fix, kept apart from a searched place's coordinates so that leaving a searched
   // area goes back to device distances (QA night N-27: after Clear filters, distances stayed measured
@@ -352,13 +373,37 @@ export default function ServicesDiscovery({
     ...geoParams,
   });
 
+  // "Free on…" read: providers with an open slot that day, narrowed server-side to the selected
+  // SERVICE categories (places take no bookings). Replaces the directory list while it is on.
+  const selectedProviderCats = selectedCats.filter((k) => PROVIDER_CATEGORY_KEYS.has(k));
+  const {
+    data: freeItems,
+    isLoading: freeLoading,
+    isError: freeError,
+    refetch: freeRefetch,
+  } = useAvailableProviders({
+    enabled: locationSettled && freeOn != null,
+    date: freeOn?.date,
+    to: freeOn?.to,
+    part: freeOn?.part,
+    time: freeOn?.time,
+    categories: selectedProviderCats,
+    area: locationLabel,
+    ...geoParams,
+  });
+
   // While we wait for the location answer the query is idle (isLoading false, no data) — that must
   // read as "loading", never as an empty list.
-  const isLoading = discoverLoading || !locationSettled;
+  const isLoading = (freeOn ? freeLoading : discoverLoading) || !locationSettled;
+  const loadError = freeOn ? freeError : isError;
+  const reload = freeOn ? freeRefetch : refetch;
 
   const raw = useMemo(
-    () => mergeDiscoverItems(items, serverQ.length >= 2 ? searchItems : null),
-    [items, searchItems, serverQ],
+    () =>
+      freeOn
+        ? freeItems ?? []
+        : mergeDiscoverItems(items, serverQ.length >= 2 ? searchItems : null),
+    [freeOn, freeItems, items, searchItems, serverQ],
   );
 
   // Multi-select UNION: no selection = All = everything; otherwise a PROVIDER matches when any of its
@@ -618,7 +663,103 @@ export default function ServicesDiscovery({
     [],
   );
 
+  // ── "Free on…" + typed availability questions ─────────────────────────────
+  // What the typed text asks for, when it reads as "vets free next Saturday near me" (EN/ES). null for
+  // an ordinary name search, which keeps working exactly as before.
+  // Spoken searches (the mic in the search bar) land here too, as text: utils/searchIntent.js reads
+  // availability ("walker free Monday 9am"), product ("shop that sells collars") and business-type
+  // ("vets near me") asks alike.
+  const typedIntent = useMemo(() => parseSearchIntent(query), [query]);
+
+  const goNear = () => {
+    if (deviceCoordRef.current && !locationLabel) setSort("nearest");
+    else if (!deviceCoordRef.current) onSelectNearMe();
+  };
+
+  const applyIntent = (intent, text = query) => {
+    if (!intent) return;
+    // A type this hub doesn't show (a walker asked for on Stores & Vets): answer it on the full
+    // Services search, which runs the same text again.
+    if (intent.kind !== "product" && intent.category && !allowedKeys.has(intent.category)) {
+      setQuery("");
+      router.push({ pathname: "/service/discover", params: { q: text, all: "1" } });
+      return;
+    }
+    trackFunnel("services", `smart_search_${intent.kind}`);
+    if (intent.kind === "product") {
+      setQuery("");
+      if (PRODUCT_SEARCH_READY) {
+        router.push({ pathname: PRODUCT_SEARCH_PATH, params: { q: intent.query } });
+        return;
+      }
+      // Products search not in this build yet: show the shops, nearest first when asked.
+      if (allowedKeys.has("shop")) setSelectedCats(["shop"]);
+      setSelectedId(null);
+      if (intent.product?.nearMe) goNear();
+      return;
+    }
+    if (intent.kind === "business") {
+      if (intent.category) setSelectedCats([intent.category]);
+      setOpenNow(intent.openNow);
+      setQuery(intent.terms || "");
+      setSelectedId(null);
+      if (intent.nearMe) goNear();
+      return;
+    }
+    setFreeOn({ date: intent.date, to: intent.to, part: intent.part, time: intent.time ?? null });
+    if (intent.category) setSelectedCats([intent.category]);
+    setQuery("");
+    setSelectedId(null);
+    if (intent.nearMe) goNear();
+  };
+
+  // What the mic heard: shown in the box, then searched straight away (no second tap).
+  const onSpokenSearch = (text) => {
+    setQuery(text);
+    applyIntent(parseSearchIntent(text), text);
+  };
+
+  const searchVoice = useSearchVoice({ onText: (text) => onSpokenSearch(text) });
+
+  // /service/discover?q=… (sent here by another hub, or by a link): run that search once.
+  const initialQueryRan = useRef(false);
+  useEffect(() => {
+    if (initialQueryRan.current || !initialQuery || !locationSettled) return;
+    initialQueryRan.current = true;
+    const intent = parseSearchIntent(initialQuery);
+    if (intent) applyIntent(intent, initialQuery);
+    else setQuery(initialQuery);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [initialQuery, locationSettled]);
+
+  const freeDays = useMemo(() => {
+    const now = new Date();
+    return Array.from({ length: 7 }, (_, i) => localDateStr(addLocalDays(now, i)));
+    // Recomputed when the picker opens so a screen left open overnight starts from the new today.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [freeOnPickerOpen]);
+
+  const dayLabel = (dateStr) => {
+    const [y, m, d] = dateStr.split("-").map(Number);
+    const date = new Date(y, m - 1, d, 12);
+    if (dateStr === freeDays[0]) return t("discover.freeToday");
+    if (dateStr === freeDays[1]) return t("discover.freeTomorrow");
+    return date.toLocaleDateString(currentDateLocale(), { weekday: "short", day: "numeric", month: "short" });
+  };
+  const freeOnLabel = freeOn
+    ? [
+        freeOn.to ? `${dayLabel(freeOn.date)} – ${dayLabel(freeOn.to)}` : dayLabel(freeOn.date),
+        freeOn.time ? t("discover.atTime", { time: freeOn.time }) : null,
+        !freeOn.time && freeOn.part && freeOn.part !== "any" ? t(`discover.part.${freeOn.part}`) : null,
+      ]
+        .filter(Boolean)
+        .join(" · ")
+    : t("discover.freeOn");
+
+  const intentSummary = summarizeIntent(typedIntent, { t, dayLabel });
+
   const clearFilters = () => {
+    setFreeOn(null);
     setLocationUnavailable(false);
     setCoord(deviceCoordRef.current);
     setSelectedCats([]);
@@ -769,8 +910,84 @@ export default function ServicesDiscovery({
         // Map layout: the search field heads a bottom sheet that can rest low enough
         // to be under the keyboard, so open the sheet fully while typing.
         onSearchFocus={() => sheetRef.current?.snapToIndex?.(snapPoints.length - 1)}
+        onSubmitSearch={() => applyIntent(typedIntent)}
+        accessory={<SearchVoiceButton search={searchVoice} />}
       />
-      <View style={{ marginBottom: SPACING.md + 2 }}>
+      <SearchVoiceStatus search={searchVoice} />
+      {typedIntent ? (
+        <PressableScale
+          testID="discover-smart-search"
+          onPress={() => applyIntent(typedIntent)}
+          accessibilityRole="button"
+          accessibilityLabel={t(SMART_SEARCH_KEY[typedIntent.kind], { summary: intentSummary })}
+          style={{
+            flexDirection: "row",
+            alignItems: "center",
+            gap: SPACING.sm,
+            marginTop: -SPACING.xs,
+            marginBottom: SPACING.md,
+            paddingHorizontal: SPACING.md,
+            paddingVertical: SPACING.sm,
+            borderRadius: RADIUS.control,
+            borderWidth: 1,
+            borderColor: COLORS.coral,
+            backgroundColor: COLORS.coral + "12",
+          }}
+        >
+          <Sparkles size={16} color={COLORS.coral} />
+          <Text style={[TYPE.footnote, { flex: 1, color: COLORS.warmBrown, fontWeight: "700" }]}>
+            {t(SMART_SEARCH_KEY[typedIntent.kind], { summary: intentSummary })}
+          </Text>
+        </PressableScale>
+      ) : null}
+      <View
+        style={{
+          flexDirection: "row",
+          flexWrap: "wrap",
+          gap: SPACING.sm,
+          marginBottom: SPACING.md + 2,
+        }}
+      >
+        <PressableScale
+          testID="discover-freeon"
+          onPress={() => setFreeOnPickerOpen(true)}
+          accessibilityRole="button"
+          accessibilityState={{ selected: freeOn != null }}
+          accessibilityLabel={`${t("discover.freeOn")}: ${freeOnLabel}`}
+          style={{
+            flexDirection: "row",
+            alignItems: "center",
+            gap: 6,
+            paddingHorizontal: SPACING.md,
+            paddingVertical: SPACING.xs + 2,
+            borderRadius: RADIUS.chip,
+            borderWidth: 1,
+            borderColor: freeOn ? COLORS.coral : COLORS.peach,
+            backgroundColor: freeOn ? COLORS.coral + "18" : COLORS.card,
+          }}
+        >
+          <CalendarClock size={14} color={freeOn ? COLORS.coral : COLORS.mutedBrown} />
+          <Text
+            style={[
+              TYPE.footnote,
+              { fontWeight: "700", color: freeOn ? COLORS.coral : COLORS.mutedBrown },
+            ]}
+          >
+            {freeOnLabel}
+          </Text>
+        </PressableScale>
+        {freeOn ? (
+          <TouchableOpacity
+            testID="discover-freeon-clear"
+            onPress={() => setFreeOn(null)}
+            accessibilityRole="button"
+            accessibilityLabel={t("discover.freeOnClear")}
+            hitSlop={8}
+            style={{ justifyContent: "center", paddingHorizontal: 2 }}
+          >
+            <X size={16} color={COLORS.coral} />
+          </TouchableOpacity>
+        ) : null}
         <PressableScale
           testID="discover-opennow"
           onPress={() => setOpenNow((v) => !v)}
@@ -804,7 +1021,7 @@ export default function ServicesDiscovery({
   // switches + search stopped responding). A FlatList renders only what's on screen. The header
   // content (filters/search) is passed as an ELEMENT to ListHeaderComponent — never an inline
   // function component — so the search TextInput reconciles in place and keeps focus while typing.
-  const { refreshing, onRefresh } = useRefresh(refetch);
+  const { refreshing, onRefresh } = useRefresh(reload);
 
   const keyExtractor = useCallback((it) => `${it.type}-${it.id}`, []);
   const renderResult = useCallback(
@@ -812,6 +1029,7 @@ export default function ServicesDiscovery({
       <ResultCard
         item={item}
         t={t}
+        multiDay={Boolean(freeOn?.to)}
         selected={item.id === selectedId}
         onPress={() => openItem(item)}
       />
@@ -833,8 +1051,8 @@ export default function ServicesDiscovery({
   const noResultsNode = (
     <EmptyState
       testID="discover-no-results"
-      title={t("discover.noResultsTitle")}
-      body={t("discover.noResultsBody")}
+      title={freeOn ? t("discover.noFreeTitle") : t("discover.noResultsTitle")}
+      body={freeOn ? t("discover.noFreeBody") : t("discover.noResultsBody")}
       action={
         <PressableScale
           testID="discover-clear-filters"
@@ -892,9 +1110,9 @@ export default function ServicesDiscovery({
         <ActivityIndicator color={COLORS.coral} />
       </View>
     );
-  } else if (isError) {
-    body = <ErrorState onRetry={refetch} t={t} />;
-  } else if (!hasItems && !locationLabel) {
+  } else if (loadError) {
+    body = <ErrorState onRetry={reload} t={t} />;
+  } else if (!hasItems && !locationLabel && !freeOn) {
     // The whole directory is empty. A searched area with no results is NOT this: it falls through to
     // the list, which keeps the filter bar and shows "No matches" + Clear filters (QA night N-24:
     // an empty area used to replace everything, leaving no way to change the area back).
@@ -1116,6 +1334,55 @@ export default function ServicesDiscovery({
             ) : null}
           </>
         ) : null}
+      </PickerModal>
+
+      {/* "Free on…" picker: the next 7 days + part of day. Picking a day turns the filter on; the
+          list then shows only businesses with an open appointment slot that day. */}
+      <PickerModal
+        visible={freeOnPickerOpen}
+        testID="discover-freeon-picker"
+        title={t("discover.freeOnPickerTitle")}
+        onClose={() => setFreeOnPickerOpen(false)}
+        insets={insets}
+      >
+        <Text style={[TYPE.footnote, { color: COLORS.mutedBrown, fontWeight: "700", marginBottom: SPACING.sm }]}>
+          {t("discover.freeOnDay")}
+        </Text>
+        <View style={PILL_WRAP}>
+          {freeDays.map((d) => (
+            <CategoryPill
+              key={d}
+              testID={`discover-freeday-${d}`}
+              label={dayLabel(d)}
+              selected={freeOn?.date === d && !freeOn?.to}
+              onPress={() => setFreeOn((prev) => ({ date: d, to: null, part: prev?.part ?? "any", time: prev?.time ?? null }))}
+            />
+          ))}
+        </View>
+        <Text
+          style={[
+            TYPE.footnote,
+            { color: COLORS.mutedBrown, fontWeight: "700", marginTop: SPACING.md, marginBottom: SPACING.sm },
+          ]}
+        >
+          {t("discover.freeOnTime")}
+        </Text>
+        <View style={PILL_WRAP}>
+          {["any", "morning", "afternoon", "evening"].map((p) => (
+            <CategoryPill
+              key={p}
+              testID={`discover-freepart-${p}`}
+              label={t(`discover.part.${p}`)}
+              selected={(freeOn?.part ?? "any") === p}
+              onPress={() =>
+                setFreeOn((prev) => ({ date: prev?.date ?? freeDays[0], to: prev?.to ?? null, part: p, time: null }))
+              }
+            />
+          ))}
+        </View>
+        <Text style={[TYPE.caption, { color: COLORS.mutedBrown, marginTop: SPACING.md }]}>
+          {t("discover.freeOnHint")}
+        </Text>
       </PickerModal>
 
       {/* Area picker: free-text location search + All areas + Search near me (no enumerated
@@ -1505,7 +1772,24 @@ function DiscoverMap({ markers, selectedIndex, onMarkerPress, onRegionChange, he
 // One unified result — a PROVIDER or a PLACE. Cards show name, category/capabilities, rating
 // (RatingBadge) and distance. Providers show their capability chips; places show a single category
 // chip. logo/photo are not in the unified projection, so a typed icon placeholder is shown.
-function ResultCard({ item, onPress, t, selected }) {
+// "Free 10:00 · 10:30 · 11:00": a provider's next open slots, in the PROVIDER's time zone (the slot is
+// where the business is). Over a multi-day range each slot also shows its weekday.
+function formatSlots(item, multiDay) {
+  const slots = Array.isArray(item.next_slots) ? item.next_slots : [];
+  if (slots.length === 0) return null;
+  const locale = currentDateLocale();
+  const timeZone = item.time_zone || undefined;
+  return slots
+    .map((s) => {
+      const d = new Date(s.start);
+      const time = d.toLocaleTimeString(locale, { hour: "2-digit", minute: "2-digit", hourCycle: "h23", timeZone });
+      return multiDay ? `${d.toLocaleDateString(locale, { weekday: "short", timeZone })} ${time}` : time;
+    })
+    .join(" · ");
+}
+
+function ResultCard({ item, onPress, t, selected, multiDay }) {
+  const slotsText = formatSlots(item, multiDay);
   const isPlace = item.type === "place";
   const caps = Array.isArray(item.capabilities) ? item.capabilities : [];
   const km = formatKm(item.distance_km);
@@ -1632,6 +1916,21 @@ function ResultCard({ item, onPress, t, selected }) {
               {item.address}
             </Text>
           ) : null}
+
+          {slotsText ? (
+            <View
+              testID={`discover-slots-${item.id}`}
+              style={{ flexDirection: "row", alignItems: "center", gap: 4, marginTop: SPACING.xs }}
+            >
+              <CalendarClock size={13} color={COLORS.coral} />
+              <Text
+                style={[TYPE.footnote, { flex: 1, color: COLORS.coral, fontWeight: "700" }]}
+                numberOfLines={1}
+              >
+                {t("discover.freeSlots", { slots: slotsText })}
+              </Text>
+            </View>
+          ) : null}
         </View>
 
         <ChevronRight size={20} color={COLORS.mutedBrown} />
@@ -1723,4 +2022,33 @@ function ErrorState({ onRetry, t }) {
       </PressableScale>
     </Card>
   );
+}
+
+// The smart-search banner's words, by kind of ask.
+const SMART_SEARCH_KEY = {
+  availability: "discover.smartSearch",
+  business: "discover.smartSearchBusiness",
+  product: "discover.smartSearchProduct",
+};
+
+// "Walkers · Mon 14 Dec · at 09:00 · near you" — what a typed or spoken search will look for.
+function summarizeIntent(intent, { t, dayLabel }) {
+  if (!intent) return null;
+  const near = (on) => (on ? t("discover.nearYou") : null);
+  const cat = (key) => (key && CATEGORY_LABEL_KEY[key] ? t(CATEGORY_LABEL_KEY[key]) : null);
+  let parts;
+  if (intent.kind === "product") {
+    const p = intent.product ?? {};
+    parts = [p.terms || (p.kind ? t(`discover.productKind.${p.kind}`) : null), p.species ? t(`discover.species.${p.species}`, { defaultValue: "" }) || null : null, near(p.nearMe)];
+  } else if (intent.kind === "business") {
+    parts = [cat(intent.category), intent.terms || null, intent.openNow ? t("discover.openNow") : null, near(intent.nearMe)];
+  } else {
+    parts = [
+      cat(intent.category),
+      intent.to ? `${dayLabel(intent.date)} – ${dayLabel(intent.to)}` : dayLabel(intent.date),
+      intent.time ? t("discover.atTime", { time: intent.time }) : intent.part !== "any" ? t(`discover.part.${intent.part}`) : null,
+      near(intent.nearMe),
+    ];
+  }
+  return parts.filter(Boolean).join(" · ");
 }

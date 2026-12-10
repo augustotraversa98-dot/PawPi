@@ -127,7 +127,15 @@ describe("server calls", () => {
 
   it("status: voice only when on, the provider, and a sane limit", async () => {
     global.fetch = jest.fn(async () => answer(200, { enabled: true, voice: true, voiceProvider: "deepgram", maxSeconds: 45 }));
-    expect(await fetchSmartEntryStatus()).toEqual({ enabled: true, voice: true, voiceProvider: "deepgram", maxSeconds: 45 });
+    expect(await fetchSmartEntryStatus()).toEqual({
+      enabled: true,
+      voice: true,
+      voiceProvider: "deepgram",
+      maxSeconds: 45,
+      voiceAllowed: true,
+    });
+    global.fetch = jest.fn(async () => answer(200, { enabled: true, voice: true, voiceAllowed: false }));
+    expect((await fetchSmartEntryStatus()).voiceAllowed).toBe(false);
     global.fetch = jest.fn(async () => answer(200, { enabled: true, voice: true, maxSeconds: 999 }));
     expect((await fetchSmartEntryStatus()).maxSeconds).toBe(60);
     global.fetch = jest.fn(async () => answer(404));

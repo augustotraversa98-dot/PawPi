@@ -220,3 +220,48 @@ test("a double tap on Send (while the location is read) sends one request", asyn
   await new Promise((r) => setTimeout(r, 0));
   expect(mockCreateAsync).toHaveBeenCalledTimes(1);
 });
+
+// Location refused for good (Android "don't ask again", iOS after one refusal): the system prompt never shows again, so
+// an OK-only "Location needed" left the owner stuck on every tap. It now offers the phone's settings, and sends nothing.
+test("'Find a walker now' with location refused explains and offers Open settings; nothing is sent", async () => {
+  const Location = require("expo-location");
+  const { Alert, Linking } = require("react-native");
+  const alertSpy = jest.spyOn(Alert, "alert").mockImplementation(() => {});
+  const openSettings = jest.spyOn(Linking, "openSettings").mockResolvedValue(undefined);
+  Location.requestForegroundPermissionsAsync.mockResolvedValueOnce({ status: "denied", canAskAgain: false });
+  mockDiscover = { data: [], isLoading: false, isError: false, refetch: jest.fn() };
+  try {
+    const { getByTestId } = render(<WalkingScreen />);
+    fireEvent.press(getByTestId("find-walker-now"));
+    await waitFor(() => expect(alertSpy).toHaveBeenCalled());
+    const [title, , buttons] = alertSpy.mock.calls[0];
+    expect(title).toBe("Location needed");
+    const settings = (buttons ?? []).find((b) => b.text === "Open settings");
+    expect(settings).toBeTruthy();
+    settings.onPress();
+    expect(openSettings).toHaveBeenCalled();
+    expect(mockCreateAsync).not.toHaveBeenCalled();
+  } finally {
+    alertSpy.mockRestore();
+    openSettings.mockRestore();
+  }
+});
+
+// Permission granted but no fix (location services off / GPS error): settings for the app would not help; plain note.
+test("'Find a walker now' with permission granted but no position shows the plain note", async () => {
+  const Location = require("expo-location");
+  const { Alert } = require("react-native");
+  const alertSpy = jest.spyOn(Alert, "alert").mockImplementation(() => {});
+  Location.getCurrentPositionAsync.mockRejectedValueOnce(new Error("Location services are disabled"));
+  mockDiscover = { data: [], isLoading: false, isError: false, refetch: jest.fn() };
+  try {
+    const { getByTestId } = render(<WalkingScreen />);
+    fireEvent.press(getByTestId("find-walker-now"));
+    await waitFor(() => expect(alertSpy).toHaveBeenCalled());
+    expect(alertSpy.mock.calls[0][0]).toBe("Location needed");
+    expect(alertSpy.mock.calls[0][2]).toBeUndefined();
+    expect(mockCreateAsync).not.toHaveBeenCalled();
+  } finally {
+    alertSpy.mockRestore();
+  }
+});

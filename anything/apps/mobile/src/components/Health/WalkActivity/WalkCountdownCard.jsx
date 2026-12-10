@@ -7,7 +7,6 @@ import {
   Clock,
   Zap,
   Play,
-  Edit3,
   Calendar as CalendarIcon,
 } from "lucide-react-native";
 import { getTimeDisplay } from "@/data/remindersData";
@@ -19,18 +18,20 @@ import { addWalkToCalendar } from "@/utils/calendarIntegration";
 
 const C = {
   cream: COLORS.cream,
-  card: "#FFFBF7",
+  card: COLORS.card,
   coral: COLORS.coral,
   peach: "#FFE5D9",
   terracotta: COLORS.terracotta,
   warmBrown: COLORS.warmBrown,
-  mutedBrown: "#8B7355",
+  mutedBrown: COLORS.mutedBrown,
   sage: COLORS.sage,
-  sand: "#F5EDE4",
+  sand: COLORS.sand,
   honey: "#FFB74D",
 };
 
-export default function WalkCountdownCard({ reminder, onComplete, onSnooze }) {
+// onComplete(reminder, extra): "Paseo hecho" (no timer) — Today saves a quick walk log. onLogged(reminder): the timer's
+// feedback sheet already saved the walk, so Today only marks the instance done (no second walk log).
+export default function WalkCountdownCard({ reminder, onComplete, onLogged, onSnooze }) {
   const [startWalkVisible, setStartWalkVisible] = useState(false);
   const [postWalkVisible, setPostWalkVisible] = useState(false);
   const [walkData, setWalkData] = useState(null);
@@ -61,17 +62,14 @@ export default function WalkCountdownCard({ reminder, onComplete, onSnooze }) {
   const handlePostWalkComplete = () => {
     setPostWalkVisible(false);
     setWalkData(null);
-    onComplete(reminder);
+    (onLogged ?? onComplete)(reminder);
     Alert.alert(t("walkCountdownAlerts.completedTitle"), t("walkCountdownAlerts.completedBody", { name: walk.name }));
   };
 
+  // "Paseo hecho": the walk happened without the timer. Today saves it as a walk (it shows in "Hecho hoy", where a note
+  // can be added) and confirms on screen. It used to only dismiss the reminder, so the walk was never recorded.
   const handleLogManually = () => {
-    // Just complete the reminder, user can log manually from track section
-    onComplete(reminder);
-    Alert.alert(
-      t("walkCountdownAlerts.dismissedTitle"),
-      t("walkCountdownAlerts.dismissedBody"),
-    );
+    onComplete(reminder, { action: "walked" });
   };
 
   return (
@@ -240,11 +238,11 @@ export default function WalkCountdownCard({ reminder, onComplete, onSnooze }) {
               borderColor: C.peach,
             }}
           >
-            <Edit3 size={16} color={C.mutedBrown} />
+            <CheckCircle size={16} color={C.mutedBrown} />
             <Text
               style={{ fontSize: 14, fontWeight: "700", color: C.mutedBrown }}
             >
-              {t("healthUi.walkCountdownCard.logManually")}
+              {t("healthUi.walkCountdownCard.walkDone")}
             </Text>
           </TouchableOpacity>
 

@@ -29,6 +29,9 @@ If a request would break a brand rule, say so and offer the compliant alternativ
 Strategy + priorities: `PawPi_instructions.md` and `docs/`. Mobile app: `anything/apps/mobile`.
 All user-facing copy ships EN + ES (`anything/apps/mobile/src/i18n/locales/en.json` + `es.json`).
 Product name is "PawPi". No fake/mock data — empty states only.
+**Remove friction, always (Tats):** never ask for a choice the user already made (a button that says "Add a
+video" opens the video camera, not a "Photo or video?" question), skip any step with only one possible answer, and
+show every option on the first frame (no buttons popping in after a network call).
 
 ## Committing — READ BEFORE ANY `git add` / COMMIT
 This repo is **public**. Local untracked files (prompts, notes, exports, env files, screenshots, personal docs) often sit

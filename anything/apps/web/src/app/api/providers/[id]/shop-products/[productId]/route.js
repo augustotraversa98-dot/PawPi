@@ -9,11 +9,12 @@ import {
 import { invalidImageUrls } from "@/app/api/utils/providerValidation";
 import { withRequestContext } from "@/app/api/utils/requestContext";
 import { isPriceCents } from "@/lib/decimal";
+import { readProductFacts, saveProductFacts } from "@/app/api/utils/productFacts";
 
 // /api/providers/[id]/shop-products/[productId] — update / soft-delete one catalog product.
 // Phase 2 ticket 2.11. Provider-ADMIN only (catalog/inventory management).
 //
-// PATCH: edit any of name/description/image_urls/price_cents/currency/stock_qty/category/
+// PATCH: edit any of name/description/image_urls/price_cents/currency/stock_qty/category/brand/species/
 // is_rx/active. DELETE: SOFT delete — sets active=false (project convention: never hard-
 // delete; historical order_items keep their product_id). Both gate the 'shop' capability +
 // admin role; shop_products RLS (0037) is the last line (admin_all).
@@ -64,6 +65,11 @@ async function PATCH(request, { params }) {
     const imageError = invalidImageUrls(body.image_urls);
     if (imageError) {
       return Response.json({ error: imageError }, { status: 400 });
+    }
+    // brand / species (0184), saved after the main update and skipped until 0184 is applied.
+    const factsRead = readProductFacts(body);
+    if (factsRead.error) {
+      return Response.json({ error: factsRead.error }, { status: 400 });
     }
 
     // compare_at_cents (the "was" price for a discount badge, 0077) — null clears the
@@ -124,7 +130,8 @@ async function PATCH(request, { params }) {
       return Response.json({ error: "Product not found" }, { status: 404 });
     }
 
-    return Response.json({ product: updated[0] });
+    const facts = await saveProductFacts(updated[0].id, providerId, factsRead.facts);
+    return Response.json({ product: { ...updated[0], ...(facts ?? {}) } });
   } catch (e) {
     if (e instanceof ProviderAuthError) {
       return Response.json({ error: e.message }, { status: e.status ?? 403 });

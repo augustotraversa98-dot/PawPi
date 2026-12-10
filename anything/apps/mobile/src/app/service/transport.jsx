@@ -80,7 +80,15 @@ export default function TransportScreen() {
   const { t: tr } = useTranslation();
   const { data: currentPet } = useCurrentPet();
   const { data: providers = [], isLoading, isError, refetch } = useDiscoverProviders("transport");
-  const { data: trips = [] } = useTransportTrips(currentPet?.id ?? null);
+  const {
+    data: trips = [],
+    isLoading: tripsLoading,
+    isError: tripsError,
+    refetch: refetchTrips,
+  } = useTransportTrips(currentPet?.id ?? null);
+  // Pull-to-refresh reloads the trips too: it only reloaded the providers, so a trip the provider had just confirmed (or one
+  // just paid) kept its old status and its "Pay" button for up to 5 minutes, inviting a second payment.
+  const refreshAll = () => Promise.all([refetch(), refetchTrips()]);
   const book = useBookTransport();
   const checkout = useBookingCheckout();
   const [payingId, setPayingId] = useState(null);
@@ -113,7 +121,14 @@ export default function TransportScreen() {
       const url = res.checkoutUrl || res.deeplink;
       if (url) openUrlOrAlert(url);
     } catch (e) {
-      Alert.alert(tr("transport.couldNotStartPayment"), friendlyErrorMessage(e, "common.pleaseTryAgain"));
+      if (e?.code === "already_paid") {
+        // The trip was paid already (this screen's "Pay" was stale, or another phone paid it): the server refused a
+        // second charge. Say so and refresh, so the row shows "Paid" instead of the button.
+        refetchTrips();
+        Alert.alert(tr("payments.alreadyPaidTitle"), tr("payments.alreadyPaidBody"));
+      } else {
+        Alert.alert(tr("transport.couldNotStartPayment"), friendlyErrorMessage(e, "common.pleaseTryAgain"));
+      }
     } finally {
       payingRef.current = false;
       setPayingId(null);
@@ -278,7 +293,7 @@ export default function TransportScreen() {
       </GlassSurface>
 
       <RefreshableScrollView
-        refetch={refetch}
+        refetch={refreshAll}
         contentContainerStyle={{ padding: SPACING.lg, paddingBottom: insets.bottom + 60 }}
       >
         {/* Provider picker */}
@@ -287,7 +302,7 @@ export default function TransportScreen() {
         </Text>
         {isLoading ? (
           <Text style={[TYPE.body, { color: COLORS.mutedBrown }]}>{tr("common.loading")}</Text>
-        ) : isError ? (
+        ) : isError && providers.length === 0 ? (
           <Text style={[TYPE.body, { color: COLORS.mutedBrown }]}>{tr("transport.couldNotLoadProviders")}</Text>
         ) : providers.length === 0 ? (
           <Text testID="providers-empty" style={[TYPE.body, { color: COLORS.mutedBrown }]}>
@@ -443,7 +458,16 @@ export default function TransportScreen() {
         <Text style={[TYPE.subhead, { color: COLORS.mutedBrown, fontWeight: "800", marginTop: SPACING.xl, marginBottom: SPACING.sm }]}>
           {tr("transport.myTrips")}
         </Text>
-        {trips.length === 0 ? (
+        {/* Loading / failed is not "No trips yet": an owner with a booked trip would think it was gone and book again. */}
+        {tripsLoading ? (
+          <Text testID="trips-loading" style={[TYPE.body, { color: COLORS.mutedBrown }]}>
+            {tr("common.loading")}
+          </Text>
+        ) : tripsError && trips.length === 0 ? (
+          <Text testID="trips-error" style={[TYPE.body, { color: COLORS.mutedBrown }]}>
+            {tr("transport.couldNotLoadTrips")}
+          </Text>
+        ) : trips.length === 0 ? (
           <Text testID="trips-empty" style={[TYPE.body, { color: COLORS.mutedBrown }]}>
             {tr("transport.noTripsYet")}
           </Text>

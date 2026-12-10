@@ -376,6 +376,8 @@ describe('new web code on a database without 0156', () => {
   });
   afterAll(async () => {
     await raw.unsafe(migration0156);
+    // 0186 supersedes 0156's app_activity_cohort; leave the cluster in the fully migrated state for later files.
+    await raw.unsafe(readMigration('0186_activity_cohort_no_temp_table.sql'));
   });
   beforeEach(async () => {
     await raw`

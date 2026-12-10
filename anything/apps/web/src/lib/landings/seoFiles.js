@@ -6,7 +6,7 @@ import { SITE_URL, appStoreUrl } from "../brand/tokens.js";
 import { LANDING_GROUPS, LANDING_PAGES, landingBySlug, landingsInGroup } from "./pages.js";
 
 // Home and the legal/support pages, then every landing page.
-const STATIC_PATHS = ["/", "/privacy", "/terms", "/eula", "/support"];
+const STATIC_PATHS = ["/", "/privacy", "/terms", "/eula", "/support", "/child-safety"];
 
 export function sitemapPaths() {
   return [...STATIC_PATHS, ...LANDING_PAGES.map((p) => p.path)];
@@ -70,6 +70,15 @@ export function buildLlmsTxt() {
     }
     lines.push("");
   }
+  lines.push(
+    "## Pet businesses for agents",
+    "",
+    `- [Business directory search](${SITE_URL}/sitios.json?q=alimento&in_stock=1): JSON search of every pet business with a live PawPi site (vets, pet shops, walkers, groomers, daycare, shelters), by text, type, place (lat, lng, radius_km), products in stock and free appointments on a day (free_on=YYYY-MM-DD, part_of_day, at_time=HH:MM). No key needed.`,
+    `- [One business](${SITE_URL}/sitio/<slug>/data.json): locations, opening hours, services and prices, products with brand and stock, free appointments in the next 7 days, rating, plus the schema.org record.`,
+    `- [MCP server](${SITE_URL}/mcp): the same data as MCP tools (search_pet_businesses, get_pet_business), Streamable HTTP, no sign-in.`,
+    `- [OpenAPI description](${SITE_URL}/openapi.json)`,
+    "",
+  );
   lines.push(
     "## Help and legal",
     "",

@@ -11,6 +11,7 @@ import {
   ShoppingBag,
   ChevronRight,
   RefreshCw,
+  Search,
 } from "lucide-react-native";
 import { COLORS } from "@/constants/colors";
 import { TYPE, RADIUS, SPACING, MATERIALS, BLUR } from "@/constants/theme";
@@ -137,6 +138,7 @@ export default function ShopScreen() {
 
 function BrowseTab({ onOpenShop }) {
   const { t } = useTranslation();
+  const router = useRouter();
   const { data: shops, isLoading, isError, refetch } = useDiscoverProviders("shop");
   const { refreshing, onRefresh } = useRefresh(refetch);
   const hasShops = Array.isArray(shops) && shops.length > 0;
@@ -146,7 +148,7 @@ function BrowseTab({ onOpenShop }) {
   // what's on screen.
   return (
     <FlatList
-      data={isLoading || isError || !hasShops ? [] : shops}
+      data={isLoading || !hasShops ? [] : shops}
       keyExtractor={(s) => String(s.id)}
       contentContainerStyle={{ padding: 16, paddingBottom: 80 }}
       initialNumToRender={8}
@@ -160,7 +162,32 @@ function BrowseTab({ onOpenShop }) {
           colors={[COLORS.coral]}
         />
       }
-      ListHeaderComponent={<SectionLabel>{t("shop.shopsNearYou")}</SectionLabel>}
+      ListHeaderComponent={
+        <>
+          {/* "Dog food in stock near me" — product search across every PawPi shop (/shop-search). */}
+          <PressableScale
+            accessibilityRole="button"
+            accessibilityLabel={t("shop.search.openSearch")}
+            onPress={() => router.push("/shop-search")}
+            style={{
+              flexDirection: "row",
+              alignItems: "center",
+              gap: SPACING.sm,
+              borderWidth: 1,
+              borderColor: COLORS.peach,
+              borderRadius: RADIUS.control,
+              backgroundColor: COLORS.card,
+              paddingHorizontal: SPACING.md,
+              paddingVertical: SPACING.md,
+              marginBottom: SPACING.lg,
+            }}
+          >
+            <Search size={18} color={COLORS.mutedBrown} />
+            <Text style={[TYPE.body, { color: COLORS.mutedBrown, flex: 1 }]}>{t("shop.search.openSearch")}</Text>
+          </PressableScale>
+          <SectionLabel>{t("shop.shopsNearYou")}</SectionLabel>
+        </>
+      }
       renderItem={({ item }) => (
         <ShopCard shop={item} onPress={() => onOpenShop(item)} />
       )}
@@ -169,7 +196,7 @@ function BrowseTab({ onOpenShop }) {
           <View style={{ paddingVertical: 48, alignItems: "center" }}>
             <ActivityIndicator color={COLORS.coral} />
           </View>
-        ) : isError ? (
+        ) : isError && shops === undefined ? (
           <EmptyState
             title={t("shop.couldNotLoadShops")}
             body={t("shop.pullDownRetry")}
@@ -255,7 +282,7 @@ function OrdersTab() {
         <View style={{ paddingVertical: 48, alignItems: "center" }}>
           <ActivityIndicator color={COLORS.coral} />
         </View>
-      ) : isError ? (
+      ) : isError && orders === undefined ? (
         <EmptyState title={t("shop.couldNotLoadOrders")} body={t("shop.pullDownRetry")} />
       ) : !orders || orders.length === 0 ? (
         <EmptyState
@@ -343,7 +370,7 @@ function SubscriptionsTab() {
         <View style={{ paddingVertical: 48, alignItems: "center" }}>
           <ActivityIndicator color={COLORS.coral} />
         </View>
-      ) : isError ? (
+      ) : isError && subs === undefined ? (
         <EmptyState title={t("shop.couldNotLoadPlans")} body={t("shop.pullDownRetry")} />
       ) : !subs || subs.length === 0 ? (
         <EmptyState

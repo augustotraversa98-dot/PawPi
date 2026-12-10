@@ -80,15 +80,18 @@ export function useGettingStarted() {
   // per-mount cost for an already-retired card is a single lightweight refetch.
   const activationPetId = petId;
 
-  const { data: foodLogs } = useFoodLogs();
+  const foodLogsQuery = useFoodLogs();
+  const foodLogs = foodLogsQuery.data;
   // Same arguments as the Profile tab's own-pet read (pet-profile.jsx: String id + the viewer pet), so
   // the two share ONE cache entry / request. Only stats.totalPosts is used here and it does not
   // depend on the viewer.
-  const { data: profile } = usePetSocialProfile(
+  const profileQuery = usePetSocialProfile(
     activationPetId != null ? String(activationPetId) : activationPetId,
     activationPetId,
   );
-  const { data: hasReminder } = useHasReminder(activationPetId);
+  const profile = profileQuery.data;
+  const reminderQuery = useHasReminder(activationPetId);
+  const hasReminder = reminderQuery.data;
 
   const hasMeal = (foodLogs?.logs?.length ?? 0) > 0;
   const hasPost = (profile?.stats?.totalPosts ?? 0) > 0;
@@ -96,8 +99,10 @@ export function useGettingStarted() {
   // OS notification permission — read on mount and whenever the app returns to the foreground (the
   // user may grant it in Settings). Real permission state only, never a stored guess.
   const [notificationsGranted, setNotificationsGranted] = useState(false);
+  const [permissionChecked, setPermissionChecked] = useState(false);
   const refreshPermission = useCallback(async () => {
     setNotificationsGranted(await getNotificationPermissionGranted());
+    setPermissionChecked(true);
   }, []);
   useEffect(() => {
     refreshPermission();
@@ -120,7 +125,8 @@ export function useGettingStarted() {
   // `memory` is null until storage has answered for the CURRENT key, and the card waits for it, so a
   // remembered item is ticked from the first frame. `retiredAtLoad` = every item was already done the
   // last time: the card never shows for that pet again (no celebration replay either).
-  const key = memoryKey(userId, petId);
+  // No key until the signed-in user is known, so progress is never read or written under "anon".
+  const key = userId != null ? memoryKey(userId, petId) : null;
   const [memoryState, setMemoryState] = useState({ key: null, memory: null, retiredAtLoad: false });
   useEffect(() => {
     if (!key) return undefined;
@@ -137,6 +143,14 @@ export function useGettingStarted() {
     };
   }, [key]);
   const memoryLoaded = !!key && memoryState.key === key;
+
+  // Every live signal has answered at least once (data, cached data or an error). Until then the
+  // checklist is not shown at all: showing it early is what made a fully-done pet's card appear,
+  // tick itself off and vanish (first launch after an update, a reinstall, a new sign-in, or any
+  // case where the remembered progress was missing). A failed read counts as answered (not done).
+  const answered = (q) => !!q && (q.isFetched || q.isError || q.data !== undefined);
+  const liveSettled =
+    answered(foodLogsQuery) && answered(profileQuery) && answered(reminderQuery) && permissionChecked;
   const memory = memoryLoaded ? memoryState.memory : null;
 
   // Learn newly-done items from the live reads and persist them (only when something changed).
@@ -192,8 +206,9 @@ export function useGettingStarted() {
     enableNotifications,
     celebrated,
     markCelebrated,
-    // false until the remembered progress for this user + pet has been read: render nothing until then.
-    progressReady: memoryLoaded,
+    // false until the remembered progress is read AND (the pet is already retired OR every live read
+    // has answered): render nothing until then, so the card never shows a state that is about to change.
+    progressReady: memoryLoaded && (memoryState.retiredAtLoad || liveSettled),
     // every item was already done on a previous visit: the card is retired for this pet.
     retired: memoryLoaded && memoryState.retiredAtLoad,
   };

@@ -1,5 +1,6 @@
 -- Verification for migration 0181 (daily carousel slots: 1 photo + 1 video a day, up to 4 when lucky).
 -- Run in the Supabase SQL editor AFTER applying 0181. EVERY row should read PASS.
+-- Safe to run before 0181 too (the migration workflow does): it then reads FAIL, never errors.
 with checks as (
   select 1 as ord, 'posts.daily_slot exists, smallint, NOT NULL, default 1' as check_name,
          coalesce((select data_type||' / nullable='||is_nullable||' / default='||coalesce(column_default,'none')
@@ -43,8 +44,11 @@ with checks as (
   select 5, 'no daily row outside slots 1..4',
          count(*)::text||' / 0',
          case when count(*)=0 then 'PASS' else 'FAIL' end
-  from posts
-  where is_daily_update = true and (daily_slot < 1 or daily_slot > 4)
+  -- to_jsonb(p) reads daily_slot without naming the column, so this file also runs (and reads FAIL on
+  -- checks 1-4) BEFORE 0181 is applied: the approval workflow runs verify first to tell "not applied yet".
+  from posts p
+  where p.is_daily_update = true
+    and coalesce((to_jsonb(p) ->> 'daily_slot')::int, 1) not between 1 and 4
 
   union all
   select 6, 'posts still ENABLE + FORCE row level security',

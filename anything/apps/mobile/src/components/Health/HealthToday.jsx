@@ -27,7 +27,6 @@ import {
   Clock,
   ChevronRight,
   ChevronDown,
-  Play,
   CheckCircle,
   Camera,
   Scale,
@@ -56,6 +55,7 @@ import PhotoCheckCaptureModal from "./PhotoCheck/PhotoCheckCaptureModal";
 import MedicalCareIssueModal from "./Reminders/MedicalCareIssueModal";
 import WellnessLogModal from "./WellnessCheck/WellnessLogModal";
 import FeedingIssueModal from "./FeedingIssueModal";
+import CareNoteSheet from "./CareNoteSheet";
 import { useVetAppointmentReminders } from "@/hooks/useVetAppointmentReminders";
 import { useTodayReminders } from "@/hooks/useTodayReminders";
 import { sectionTodayReminders } from "@/utils/reminderSections";
@@ -75,7 +75,16 @@ import {
   buildDoneToday,
   doseAsReminder,
   buildFollowUpPayload,
+  withLiveNotes,
 } from "@/utils/doneToday";
+import {
+  CARE_KINDS,
+  MEAL_TYPE_KEYS,
+  buildDoneTodayCare,
+  careNoteHistory,
+  withLiveCareNote,
+  buildQuickWalkLogPayload,
+} from "@/utils/doneTodayCare";
 import { markReminderOutcome, REMINDER_OUTCOMES } from "@/utils/reminderBell";
 import useSocialPetStore from "@/store/socialPetStore";
 import { formatLocalTime } from "@/utils/localeDateTime";
@@ -129,6 +138,8 @@ export default function HealthToday() {
     now: reminderNowMs,
     refreshNow,
     medicalLogs = [],
+    foodLogs = [],
+    walkLogs = [],
   } = useTodayReminders();
 
   // After a log/photo/wellness save, refetch the resolver sources so the acted-on
@@ -163,6 +174,8 @@ export default function HealthToday() {
         queryClient.invalidateQueries({ queryKey: [key, currentPet.id] }),
       ),
     );
+    queryClient.invalidateQueries({ queryKey: ["health", "food-logs"] });
+    queryClient.invalidateQueries({ queryKey: ["health", "walk-logs"] });
     queryClient.invalidateQueries({ queryKey: ["care-ring", currentPet.id] });
   }, [currentPet?.id, loadRoutines, queryClient, refreshNow]);
 
@@ -294,8 +307,9 @@ export default function HealthToday() {
 
       // Medical Care: save a log entry, then complete only this reminder
       case LOG_FLOWS.MEDICAL_SAVE: {
+        let saved;
         try {
-          await saveMedicalCareLog(reminder, {
+          saved = await saveMedicalCareLog(reminder, {
             status: route.status,
             notes: route.notes,
           });
@@ -314,8 +328,12 @@ export default function HealthToday() {
           route.status === "given" ? REMINDER_OUTCOMES.GIVEN : REMINDER_OUTCOMES.DONE,
         );
         invalidateResolution(["medical-care-logs"]);
+        // No connection: the save waits on the phone and the card leaves Today at once (it counts as done), so one tap
+        // is enough. Say so, instead of "logged", so nobody taps again (TestFlight build 43: one dose stored 3 times).
         showNotice(
-          route.savedToVetRecord
+          saved?.queued
+            ? t("health.todayView.savedOffline", { title: reminder.title })
+            : route.savedToVetRecord
             ? t("health.todayView.alertSavedVetRecord", { title: reminder.title })
             : t("health.todayView.alertLoggedBody", { title: reminder.title }),
         );
@@ -357,7 +375,30 @@ export default function HealthToday() {
         return;
       }
 
-      // Other types (walk, a legacy medication, preventive, vaccine…) have no health log that matches an instance, so
+      // Walk marked done here (no timer): save a quick walk log, so it shows in "Done today" and can take a note. It used
+      // to store only a dismissal, so a walk done from Today left no walk anywhere.
+      case LOG_FLOWS.WALK_SAVE: {
+        try {
+          const res = await fetch("/api/health/walk-logs", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(buildQuickWalkLogPayload(reminder, { now: Date.now() })),
+          });
+          if (!res.ok) throw new Error(`Save failed: ${res.statusText}`);
+        } catch (err) {
+          console.error("[HealthToday] walk log save failed", err);
+          Alert.alert(
+            t("health.todayView.alertCouldNotSaveTitle"),
+            t("health.todayView.alertCouldNotSaveBody"),
+          );
+          return;
+        }
+        handleWalkLogged(reminder);
+        showNotice(t("health.todayView.alertLoggedBody", { title: reminder.title }));
+        return;
+      }
+
+      // Other types (a legacy medication, preventive, vaccine…) have no health log that matches an instance, so
       // the Done mark is stored as this instance's dismissal. It used to live only in memory: after a restart the dose
       // marked done showed again and its alarm still rang.
       default:
@@ -397,6 +438,17 @@ export default function HealthToday() {
     invalidateResolution([]);
   };
 
+  // A walk was saved (the timer's feedback sheet, or the quick log above): the walk log has no link to the reminder
+  // instance, so the instance is also stored as done, like a meal.
+  const handleWalkLogged = (reminder) => {
+    rememberDone(reminder);
+    completeReminder(reminder.id);
+    markReminderOutcome(reminder.id, REMINDER_OUTCOMES.DONE);
+    queryClient.invalidateQueries({ queryKey: ["health", "walk-logs"] });
+    queryClient.invalidateQueries({ queryKey: ["health", "timeline"] });
+    invalidateResolution([]);
+  };
+
   // The appointment sheet completed or deleted it: read the list again (the sheet already confirmed it).
   const handleVetAppointmentChanged = () => {
     invalidateResolution(["vet-appointment-reminders"]);
@@ -410,7 +462,7 @@ export default function HealthToday() {
   const handleIssueSubmit = async ({ reactionOrIssue, notes }) => {
     if (!issueReminder) return;
     try {
-      await saveMedicalCareLog(issueReminder, {
+      const saved = await saveMedicalCareLog(issueReminder, {
         status: "issue_reported",
         notes,
         reactionOrIssue,
@@ -420,7 +472,11 @@ export default function HealthToday() {
       invalidateResolution(["medical-care-logs"]);
       setIssueModalVisible(false);
       setIssueReminder(null);
-      showNotice(t("health.todayView.alertIssueSaved"));
+      showNotice(
+        saved?.queued
+          ? t("health.todayView.savedOffline", { title: issueReminder.title })
+          : t("health.todayView.alertIssueSaved"),
+      );
     } catch (err) {
       console.error("[HealthToday] medical care issue save failed", err);
       Alert.alert(t("common.error"), t("common.couldNotSave"));
@@ -535,6 +591,7 @@ export default function HealthToday() {
   const handleFollowUpSubmit = async ({ reactionOrIssue, notes }) => {
     const dose = followUpDose;
     if (!dose) return;
+    let queuedNote = false;
     try {
       const res = await fetch("/api/health/medical-care-logs", {
         method: "POST",
@@ -544,6 +601,7 @@ export default function HealthToday() {
         ),
       });
       if (!res.ok) throw new Error(`Save failed: ${res.statusText}`);
+      queuedNote = res.status === 202;
     } catch (err) {
       console.error("[HealthToday] follow-up note save failed", err);
       Alert.alert(t("common.error"), t("common.couldNotSave"));
@@ -553,7 +611,86 @@ export default function HealthToday() {
     invalidateResolution(["medical-care-logs"]);
     queryClient.invalidateQueries({ queryKey: ["health", "timeline"] });
     setFollowUpDose(null);
-    showNotice(t("health.todayView.noteSaved", { title: dose.title }));
+    showNotice(
+      queuedNote
+        ? t("health.todayView.savedOffline", { title: dose.title })
+        : t("health.todayView.noteSaved", { title: dose.title }),
+    );
+  };
+
+  // Edit / delete a note already saved on a dose (TestFlight build 43: "I cannot edit that note or delete it").
+  const refreshDoseNotes = () => {
+    invalidateResolution(["medical-care-logs"]);
+    queryClient.invalidateQueries({ queryKey: ["health", "timeline"] });
+  };
+  const handleEditNote = async (note, { notes, reaction }) => {
+    try {
+      const res = await fetch(`/api/health/medical-care-logs?id=${encodeURIComponent(note.id)}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ notes, reaction }),
+      });
+      if (!res.ok) throw new Error(`Edit failed: ${res.status}`);
+    } catch (err) {
+      console.error("[HealthToday] note edit failed", err);
+      Alert.alert(t("common.error"), t("common.couldNotSave"));
+      throw err; // the sheet stays in edit mode to retry
+    }
+    refreshDoseNotes();
+    showNotice(t("routinesUi.medicalCareIssue.noteUpdated"));
+  };
+  const handleDeleteNote = async (note) => {
+    try {
+      const res = await fetch(`/api/health/medical-care-logs?id=${encodeURIComponent(note.id)}`, { method: "DELETE" });
+      if (!res.ok) throw new Error(`Delete failed: ${res.status}`);
+    } catch (err) {
+      console.error("[HealthToday] note delete failed", err);
+      Alert.alert(t("common.error"), t("common.couldNotSave"));
+      throw err;
+    }
+    refreshDoseNotes();
+    showNotice(t("routinesUi.medicalCareIssue.noteDeleted"));
+  };
+
+  // Meals and walks in "Done today", each with "Agregar nota" (one note per meal / walk: add, edit, delete).
+  const doneTodayCare = buildDoneTodayCare(foodLogs, walkLogs, { petId: activePetId, now: reminderNowMs });
+  const [careNoteEntry, setCareNoteEntry] = useState(null);
+  const liveCareEntry = withLiveCareNote(doneTodayCare, careNoteEntry);
+  const careTitle = (entry) => {
+    if (!entry) return "";
+    if (entry.kind === CARE_KINDS.WALK) {
+      return entry.durationMinutes
+        ? t("health.todayView.walkTitleMinutes", { minutes: entry.durationMinutes })
+        : t("health.todayView.walkTitle");
+    }
+    const type = String(entry.mealType ?? "").trim();
+    if (MEAL_TYPE_KEYS.has(type.toLowerCase())) return t(`trackers.foodWater.mealTypes.${type.toLowerCase()}`);
+    return type || t("health.todayView.mealTitle");
+  };
+  const saveCareNote = async (entry, notes) => {
+    const path = entry.kind === CARE_KINDS.WALK ? "walk-logs" : "food-logs";
+    try {
+      const res = await fetch(`/api/health/${path}?id=${encodeURIComponent(entry.id)}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ notes }),
+      });
+      if (!res.ok) throw new Error(`Note save failed: ${res.status}`);
+    } catch (err) {
+      console.error("[HealthToday] meal/walk note save failed", err);
+      Alert.alert(t("common.error"), t("common.couldNotSave"));
+      throw err; // the sheet stays open to retry
+    }
+    queryClient.invalidateQueries({ queryKey: ["health", path] });
+    queryClient.invalidateQueries({ queryKey: ["health", "timeline"] });
+  };
+  const handleCareNoteSave = async (entry, notes) => {
+    await saveCareNote(entry, notes);
+    showNotice(t("health.todayView.noteSaved", { title: careTitle(entry) }));
+  };
+  const handleCareNoteDelete = async (entry) => {
+    await saveCareNote(entry, null);
+    showNotice(t("routinesUi.medicalCareIssue.noteDeleted"));
   };
 
   const handleSnooze = (reminder) => {
@@ -627,7 +764,7 @@ export default function HealthToday() {
       case REMINDER_TYPES.FEEDING:
         return { icon: CheckCircle, label: t("health.todayView.actionLogFood") };
       case REMINDER_TYPES.WALK:
-        return { icon: Play, label: t("health.todayView.actionStartWalk") };
+        return { icon: CheckCircle, label: t("health.todayView.actionWalkDone") };
       case REMINDER_TYPES.MEDICATION:
         return { icon: CheckCircle, label: t("health.todayView.actionMarkGiven") };
       case REMINDER_TYPES.PHOTO_CHECK:
@@ -758,6 +895,7 @@ export default function HealthToday() {
           key={reminder.id}
           reminder={reminder}
           onComplete={handleComplete}
+          onLogged={handleWalkLogged}
           onSnooze={handleSnooze}
         />
       );
@@ -1202,7 +1340,7 @@ export default function HealthToday() {
 
         {/* Done today — the doses already logged today, each with "Add a note" for what happened after (item 2.2:
             "all good", then he threw up 10 minutes later). */}
-        {doneToday.length > 0 && (
+        {(doneToday.length > 0 || doneTodayCare.length > 0) && (
           <View style={{ marginBottom: SPACING.xxl }} testID="today-done-section">
             <View
               style={{
@@ -1270,6 +1408,56 @@ export default function HealthToday() {
                       >
                         <Text style={[TYPE.footnote, { fontWeight: "700", color: COLORS.coral }]}>
                           {t("health.todayView.addNote")}
+                        </Text>
+                      </PressableScale>
+                    </View>
+                  </Card>
+                );
+              })}
+              {doneTodayCare.map((entry) => {
+                const title = careTitle(entry);
+                const time = formatLocalTime(entry.at, { hour: "2-digit", minute: "2-digit" });
+                return (
+                  <Card
+                    key={entry.key}
+                    testID={`today-done-care-${entry.key}`}
+                    level="none"
+                    radius={RADIUS.card}
+                    borderColor={MATERIALS.hairline}
+                    style={{ padding: SPACING.md + 2, borderWidth: 1 }}
+                  >
+                    <View style={{ flexDirection: "row", alignItems: "center", gap: SPACING.md }}>
+                      <Text style={{ fontSize: 20 }}>
+                        {REMINDER_TYPE_CONFIG[entry.kind === CARE_KINDS.WALK ? REMINDER_TYPES.WALK : REMINDER_TYPES.FEEDING]
+                          ?.icon || (entry.kind === CARE_KINDS.WALK ? "🦮" : "🍽️")}
+                      </Text>
+                      <View style={{ flex: 1 }}>
+                        <Text style={[TYPE.callout, { fontWeight: "700", color: COLORS.warmBrown }]}>{title}</Text>
+                        <Text style={[TYPE.footnote, { color: COLORS.mutedBrown }]}>
+                          {t(entry.kind === CARE_KINDS.WALK ? "health.todayView.doneWalkedAt" : "health.todayView.doneAteAt", { time })}
+                        </Text>
+                        {entry.note ? (
+                          <Text style={[TYPE.footnote, { color: COLORS.warmBrown, marginTop: 2 }]} numberOfLines={2}>
+                            {t("health.todayView.doneNote", { note: entry.note })}
+                          </Text>
+                        ) : null}
+                      </View>
+                      <PressableScale
+                        testID={`today-done-care-note-${entry.key}`}
+                        onPress={() => setCareNoteEntry(entry)}
+                        accessibilityRole="button"
+                        accessibilityLabel={t(entry.note ? "health.todayView.viewNoteA11y" : "health.todayView.addNoteA11y", { title })}
+                        hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                        style={{
+                          paddingHorizontal: SPACING.md,
+                          paddingVertical: SPACING.sm,
+                          borderRadius: RADIUS.control,
+                          borderWidth: 1.5,
+                          borderColor: COLORS.coral,
+                        }}
+                      >
+                        <Text style={[TYPE.footnote, { fontWeight: "700", color: COLORS.coral }]}>
+                          {t(entry.note ? "health.todayView.viewNote" : "health.todayView.addNote")}
                         </Text>
                       </PressableScale>
                     </View>
@@ -1350,10 +1538,23 @@ export default function HealthToday() {
         {/* "Add a note" on a dose already logged (Done today, or a med row in the bell) */}
         <MedicalCareIssueModal
           visible={!!followUpDose}
-          reminder={followUpDose}
+          reminder={withLiveNotes(doneToday, followUpDose)}
           followUp
+          onEditNote={handleEditNote}
+          onDeleteNote={handleDeleteNote}
           onClose={() => setFollowUpDose(null)}
           onSubmit={handleFollowUpSubmit}
+        />
+
+        {/* "Agregar nota" on a meal or walk in Done today, with the earlier notes on the same meal / walks */}
+        <CareNoteSheet
+          visible={!!careNoteEntry}
+          entry={liveCareEntry}
+          title={careTitle(liveCareEntry)}
+          history={careNoteHistory(liveCareEntry, foodLogs, walkLogs, { petId: activePetId })}
+          onSave={handleCareNoteSave}
+          onDelete={handleCareNoteDelete}
+          onClose={() => setCareNoteEntry(null)}
         />
 
         {/* Wellness Check Log Modal (config-driven, all check types) */}

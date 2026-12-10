@@ -84,6 +84,7 @@
     "blockUser": "Bloquear usuario",
     "reasonPrompt": "¿Por qué lo reportás?",
     "reasonA11y": "Motivo del reporte: {{reason}}",
+    "reasonNotAPet": "No es una mascota",
     "reasonSpam": "Spam o estafa",
     "reasonHarassment": "Acoso o bullying",
     "reasonHate": "Discurso de odio",
@@ -201,6 +202,11 @@
     "aiDocsHint": "Si está activado, los documentos que subís a la historia clínica se envían a Anthropic (Claude) para sugerir registros que revisás antes de agregar.",
     "aiDocsLearnMore": "Cómo se tratan tus documentos",
     "aiDocsErrorTitle": "No pudimos guardar tu elección",
+    "insightsTitle": "Ayudá a crear estadísticas anónimas",
+    "insightsHint": "Tus registros se suman, junto a los de muchos otros perros, a estadísticas anónimas que hacen a PawPi más inteligente. Nunca tu nombre, nunca los registros de tu mascota, nunca se venden.",
+    "insightsErrorTitle": "No pudimos guardar tu elección",
+    "insightsVoiceNote": "La voz en Carga rápida va con esto: si lo desactivás, igual podés escribir y registrar todo a mano.",
+    "insightsLearnMore": "Cómo funcionan las estadísticas anónimas",
     "supportSection": "SOPORTE",
     "helpCenter": "Centro de ayuda",
     "privacyPolicy": "Política de privacidad",
@@ -896,13 +902,74 @@
       "alertSnoozedTitle": "Pospuesto",
       "alertSnoozedBody": "{{title}} se pospuso por {{duration}}",
       "doneToday": "Hecho hoy",
-      "doneTodayHint": "¿Notaste algo después de una dosis? Agregale una nota.",
+      "doneTodayHint": "¿Notaste algo después de una dosis, una comida o un paseo? Agregale una nota.",
       "doneGivenAt": "Dada · {{time}}",
       "doneIssueAt": "Algo no estuvo bien · {{time}}",
       "doneNote": "Nota: {{note}}",
       "addNote": "Agregar nota",
       "addNoteA11y": "Agregar una nota a {{title}}",
-      "noteSaved": "Nota guardada en {{title}}"
+      "noteSaved": "Nota guardada en {{title}}",
+      "savedOffline": "¡Gracias! {{title}} quedó guardado en el teléfono y se sincronizará cuando vuelvas a tener conexión",
+      "actionWalkDone": "Paseo hecho",
+      "doneAteAt": "Comió · {{time}}",
+      "doneWalkedAt": "Paseó · {{time}}",
+      "mealTitle": "Comida",
+      "walkTitle": "Paseo",
+      "walkTitleMinutes": "Paseo · {{minutes}} min",
+      "viewNote": "Ver nota",
+      "viewNoteA11y": "Ver la nota de {{title}}"
+    },
+    "careNote": {
+      "title": "Agregar nota",
+      "editTitle": "Editar nota",
+      "label": "Nota",
+      "placeholder": "¿Qué pasó? Ej.: dejó la mitad, tiró mucho de la correa…",
+      "save": "Guardar nota",
+      "saveChanges": "Guardar cambios",
+      "edit": "Editar",
+      "cancelEdit": "Cancelar",
+      "delete": "Eliminar",
+      "deleteTitle": "¿Eliminar esta nota?",
+      "editA11y": "Editar la nota \"{{note}}\"",
+      "deleteA11y": "Eliminar la nota \"{{note}}\"",
+      "historyTitle": "Notas anteriores",
+      "historyEmpty": "Todavía no hay notas anteriores.",
+      "viewTitle": "Nota",
+      "noNote": "Este registro no tiene nota.",
+      "deleteEntry": "Eliminar este registro",
+      "deleteEntryTitle": "¿Eliminar este registro?",
+      "deleteEntryBody": "{{title}} se va a quitar del historial y del resumen para el vet. No se puede deshacer.",
+      "deleteEntryConfirm": "Eliminar"
+    },
+    "logHistory": {
+      "title": "Historial",
+      "subtitle": "Todo lo registrado de {{pet}} en los últimos {{days}} días",
+      "openButton": "Historial",
+      "openHint": "Encontrá lo que registraste, agregá una nota o corregí un error",
+      "empty": "No hay registros en los últimos {{days}} días.",
+      "emptyFilter": "No hay registros de este tipo en los últimos {{days}} días.",
+      "loadError": "No se pudo cargar el historial.",
+      "view": "Ver",
+      "openA11y": "Abrir {{title}}",
+      "openWithNoteA11y": "Abrir {{title}}, tiene una nota",
+      "filters": {
+        "all": "Todo",
+        "food": "Comidas",
+        "walk": "Paseos",
+        "bathroom": "Baño",
+        "other": "Otros"
+      },
+      "types": {
+        "food": "Comida",
+        "water": "Agua",
+        "walk": "Paseo",
+        "poo": "Caca",
+        "pee": "Pis",
+        "vomit": "Vómito",
+        "weight": "Peso",
+        "mobility": "Movilidad",
+        "general_check": "Chequeo rápido"
+      }
     },
     "remindersTabs": {
       "upcoming": "Próximos",
@@ -1043,7 +1110,36 @@
       "errorTitle": "No se pudo pedir",
       "errorRetry": "Probá de nuevo."
     },
+    "routineMeds": {
+      "sectionTitle": "De las rutinas",
+      "sectionHint": "Medicamentos y cuidados que cargaste como rutina. Tocá uno para ver cada dosis.",
+      "lastGiven": "Última dosis: {{date}}",
+      "noDosesYet": "Todavía no hay dosis registradas",
+      "countsLine": "{{given}} dadas · {{skipped}} omitidas",
+      "issuesCount_one": "{{count}} con una novedad",
+      "issuesCount_other": "{{count}} con novedades",
+      "paused": "En pausa",
+      "openA11y": "Ver el historial de dosis de {{name}}",
+      "historyTitle": "Historial de dosis",
+      "emptyHistory": "Todavía no hay dosis. Cuando marques una dosis como dada u omitida en Hoy, va a aparecer acá.",
+      "loadError": "No pudimos cargar el historial. Probá de nuevo.",
+      "reaction": "Hubo una reacción",
+      "noteLabel": "Nota: {{text}}",
+      "status": {
+        "given": "Dada",
+        "completed": "Hecha",
+        "issue_reported": "Algo no estuvo bien",
+        "skipped": "Omitida",
+        "note_only": "Nota"
+      }
+    },
     "vetSummary": {
+      "medSkipped": "{{count}} omitidas",
+      "medIssues": "{{count}} con novedades",
+      "medNoDoses": "Sin dosis registradas en este período",
+      "medNote": "Nota del {{date}}: {{text}}",
+      "ownerNotes": "NOTAS DEL DUEÑO",
+      "ownerNote": "{{type}} del {{date}}: {{text}}",
       "title": "Resumen para el vet",
       "range7d": "7 días",
       "range30d": "30 días",
@@ -1485,6 +1581,7 @@
     "fareHint": "El proveedor fija la tarifa y confirma. Podés pagar una vez confirmado (puede que los pagos aún no estén habilitados).",
     "myTrips": "MIS VIAJES",
     "noTripsYet": "Todavía no hay viajes.",
+    "couldNotLoadTrips": "No se pudieron cargar tus viajes. Deslizá hacia abajo para reintentar.",
     "provider": "Proveedor",
     "fare": "Tarifa",
     "paid": "✓ Pagado",
@@ -1784,6 +1881,50 @@
       "insurance": "Seguro",
       "adoption": "Adopción",
       "pet_friendly": "Lugar pet friendly"
+    },
+    "freeOn": "Turnos libres…",
+    "freeToday": "Hoy",
+    "freeTomorrow": "Mañana",
+    "nearYou": "cerca tuyo",
+    "part": {
+      "any": "Cualquier hora",
+      "morning": "Mañana",
+      "afternoon": "Tarde",
+      "evening": "Noche"
+    },
+    "smartSearch": "Ver turnos libres: {{summary}}",
+    "freeOnClear": "Quitar el filtro de turnos libres",
+    "noFreeTitle": "No hay turnos libres",
+    "noFreeBody": "Por ahora nadie acá tiene un turno libre en ese momento. Probá otro día u horario, o una zona más amplia.",
+    "freeSlots": "Libre {{slots}}",
+    "freeOnPickerTitle": "Turnos libres el",
+    "freeOnDay": "Día",
+    "freeOnTime": "Horario",
+    "freeOnHint": "Muestra solo negocios que reciben turnos en PawPi y todavía tienen un lugar libre. Tip: también podés escribir o decir \"veterinaria con turno el sábado a las 10 cerca\" en la búsqueda.",
+    "atTime": "a las {{time}}",
+    "smartSearchBusiness": "Buscar: {{summary}}",
+    "smartSearchProduct": "Buscar con stock: {{summary}}",
+    "voice": {
+      "startLabel": "Buscar por voz",
+      "stopLabel": "Detener y buscar",
+      "listening": "Escuchando… decí lo que necesitás, por ejemplo \"paseador libre el lunes a las 9 cerca\". Tocá detener al terminar.",
+      "searching": "Buscando lo que dijiste…",
+      "needsSharing": "La búsqueda por voz funciona mientras “Ayudá a crear estadísticas anónimas” esté activado. Abrir Ajustes"
+    },
+    "productKind": {
+      "food": "Alimento",
+      "treats": "Premios",
+      "toys": "Juguetes",
+      "meds": "Medicamentos",
+      "hygiene": "Higiene",
+      "litter": "Piedritas",
+      "accessories": "Collares y correas",
+      "beds": "Camas",
+      "health": "Salud"
+    },
+    "species": {
+      "dog": "para perros",
+      "cat": "para gatos"
     }
   },
   "activity": {
@@ -2170,7 +2311,9 @@
       "title": "Aceptando paseos ahora",
       "hint": "Mostrá a los dueños cercanos que estás disponible ahora",
       "until": "Estás disponible hasta las {{time}}",
-      "error": "No se pudo actualizar tu estado"
+      "error": "No se pudo actualizar tu estado",
+      "noLocationTitle": "Estás disponible, pero los dueños cercanos no te encuentran",
+      "noLocationBody": "Sin tu ubicación, los pedidos de \"paseo ahora\" de dueños cercanos no te llegan. Activá la ubicación para PawPi para recibirlos. Los dueños que te eligen directamente igual pueden enviarte pedidos."
     },
     "bookings": {
       "title": "Reservas",
@@ -2885,8 +3028,7 @@
     "yesterday": "ayer",
     "promptTitle": "Momento mascotero de hoy",
     "promptSubtitle": "¿Qué está haciendo {{petName}} ahora? {{emoji}}",
-    "promptPostToday": "Postear la foto de hoy",
-    "promptReminder": "¡No te olvides del momento diario de {{petName}}!",
+    "promptPostToday": "Postear momento de hoy",
     "promptPostedTitle": "Momento de hoy posteado",
     "promptPostedAddBody": "Sumá otro momento más tarde: se agrega al posteo de hoy y lo vuelve a poner arriba.",
     "promptAddVideo": "Sumá un video al posteo de hoy",
@@ -3193,6 +3335,45 @@
     "couldNotSend": "No se pudo enviar"
   },
   "shop": {
+    "search": {
+      "title": "Buscar productos",
+      "subtitle": "Con stock en tiendas de PawPi",
+      "placeholder": "Por ejemplo: comida para perro cerca",
+      "search": "Buscar",
+      "openSearch": "Buscá productos con stock cerca tuyo",
+      "nearMe": "Cerca mío",
+      "removeFilter": "Quitar filtro {{label}}",
+      "kind": {
+        "food": "Alimento",
+        "treats": "Premios",
+        "toys": "Juguetes",
+        "health": "Salud",
+        "hygiene": "Higiene",
+        "litter": "Piedritas sanitarias",
+        "accessories": "Accesorios",
+        "beds": "Camas",
+        "clothing": "Ropa"
+      },
+      "species": {
+        "dog": "Para perros",
+        "cat": "Para gatos",
+        "bird": "Para aves",
+        "horse": "Para caballos",
+        "reptile": "Para reptiles",
+        "small_mammal": "Para mascotas pequeñas",
+        "fish": "Para peces",
+        "other": "Para otras mascotas"
+      },
+      "inStock": "En stock: {{count}}",
+      "updated": "actualizado el {{date}}",
+      "rx": "Requiere receta",
+      "away": "a {{km}} km",
+      "emptyTitle": "Todavía no hay stock que coincida",
+      "emptyBody": "Las tiendas de PawPi cargan acá sus productos y su stock. Probá con menos palabras o sin la marca.",
+      "error": "No pudimos buscar ahora. Deslizá hacia abajo para reintentar.",
+      "needWhat": "Contanos qué buscás, por ejemplo \"piedritas para gato\" o \"Royal Canin\".",
+      "locationOff": "Activá la ubicación para ver primero las tiendas más cercanas."
+    },
     "cancelFailed": "No se pudo cancelar la recompra automática",
     "plan": {
       "weekly": "Semanal",
@@ -3244,6 +3425,9 @@
     "startOver": "Empezar de nuevo",
     "tryAgain": "Probar de nuevo",
     "couldntReach": "No pudimos conectarnos con PawPi. Revisá tu conexión y probá de nuevo.",
+    "startOverConfirmTitle": "¿Cerrar sesión?",
+    "startOverConfirmBody": "Vas a tener que iniciar sesión de nuevo. Si solo estás sin conexión, tocá Probar de nuevo: tu sesión sigue abierta.",
+    "startOverConfirm": "Cerrar sesión",
     "oneMoment": "Esto tomará solo un momento…",
     "vetAccessLink": "Acceso para veterinarias y negocios",
     "tagline": "El cuidado diario de tu mascota, sus momentos y la comunidad — todo en un lugar.",
@@ -3937,13 +4121,32 @@
     "rateStars_one": "Puntuar con {{count}} estrella",
     "rateStars_other": "Puntuar con {{count}} estrellas"
   },
+  "videoRecorder": {
+    "record": "Grabar",
+    "pause": "Pausar",
+    "continue": "Seguir grabando",
+    "discard": "Descartar",
+    "keep": "No, dejarlo",
+    "post": "Publicar",
+    "flip": "Cambiar cámara",
+    "hintIdle": "Tocá para grabar o mantené apretado. Hasta 30 segundos en total.",
+    "hintRecording": "Tocá para pausar, o soltá si lo estás manteniendo",
+    "hintPaused": "Tocá o mantené apretado para seguir grabando",
+    "full": "¡Llegaste a 30 segundos! Publicalo o descartalo.",
+    "discardTitle": "¿Descartar este video?",
+    "discardBody": "Se va a borrar todo lo que grabaste.",
+    "saveFailed": "No pudimos guardar el video. Grabalo de nuevo."
+  },
   "postComposer": {
     "cameraFailed": "No pudimos abrir la cámara. Intentá de nuevo.",
     "discardTitle": "¿Descartar este momento?",
     "discardBody": "Tu foto y la descripción no se van a guardar.",
     "discardConfirm": "Descartar",
     "keepEditing": "Seguir editando",
-    "pickerHeader": "Agregar una foto",
+    "photoUsed": "Ya sumaste la foto de hoy. ¡Sumá un video!",
+    "videoUsed": "Ya sumaste el video de hoy. ¡Sumá una foto!",
+    "videoHint": "Hasta 30 segundos, en todos los clips que quieras",
+    "pickerHeader": "¿Foto o video?",
     "composeHeader": "Actualización diaria",
     "heading": "Momento del día",
     "subheading": "¿Qué está haciendo {{petName}} ahora?\n¡Compartí la actualización de hoy con tus amigos peludos!",
@@ -5049,7 +5252,18 @@
       "savedNotesTitle": "Ya guardado",
       "savedReaction": "Reacción",
       "savedNoText": "Sin texto",
-      "followUpPlaceholder": "¿Algo nuevo? (opcional)"
+      "followUpPlaceholder": "¿Algo nuevo? (opcional)",
+      "editNoteTitle": "Editar nota",
+      "editNote": "Editar",
+      "cancelEdit": "Cancelar edición",
+      "deleteNote": "Eliminar",
+      "deleteNoteTitle": "¿Eliminar esta nota?",
+      "deleteNoteBody": "Se va a borrar esta nota. La dosis queda registrada.",
+      "saveChanges": "Guardar cambios",
+      "editNoteA11y": "Editar nota: {{note}}",
+      "deleteNoteA11y": "Eliminar nota: {{note}}",
+      "noteUpdated": "Nota actualizada",
+      "noteDeleted": "Nota eliminada"
     },
     "medicalCare": {
       "medicalCare": "💊 Cuidados médicos",
@@ -5399,6 +5613,7 @@
       "addToCalendar": "Agregar al calendario",
       "startWalk": "Empezar paseo",
       "logManually": "Registrar a mano",
+      "walkDone": "Paseo hecho",
       "snooze": "Posponer",
       "summary": "{{name}} · {{minutes}} min · {{pace}}",
       "timeSensitive": "URGENTE"
@@ -6874,6 +7089,12 @@
       "recapSome": "Algunas cosas en los registros de {{name}} pueden valer la pena para mencionar en tu próxima visita: {{titles}}. Esto es una ayuda para el seguimiento, no un diagnóstico: tu vet puede interpretar qué significa."
     },
     "vetText": {
+      "dosesSkipped": "{{count}} omitidas",
+      "dosesIssues": "{{count}} con novedades",
+      "noDoses": "sin dosis registradas en este período",
+      "doseNote": "Nota del {{date}}: {{text}}",
+      "ownerNotesHeader": "Notas del dueño:",
+      "ownerNote": "{{type}} del {{date}}: {{text}}",
       "defaultName": "Mascota",
       "title": "Resumen para el veterinario de PawPi — {{name}}",
       "period": "Período: {{range}}",
@@ -6951,6 +7172,8 @@
     }
   },
   "smartEntry": {
+    "voiceNeedsSharing": "La voz funciona mientras “Ayudá a crear estadísticas anónimas” esté activado. Igual podés escribir acá.",
+    "voiceNeedsSharingAction": "Abrir Ajustes",
     "voice": {
       "start": "Dictar",
       "stop": "Detener",
@@ -7395,5 +7618,9 @@
     "theTreatment": "el tratamiento",
     "prescribedByVet": "Recetado por {{vet}}",
     "prescribedLocked": "Lo indicó la veterinaria con este tratamiento, así que no se puede cambiar."
+  },
+  "payments": {
+    "alreadyPaidTitle": "Ya está pagado",
+    "alreadyPaidBody": "Esto ya está pagado, así que no se cobró nada de nuevo."
   }
 }

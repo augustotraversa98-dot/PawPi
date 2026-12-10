@@ -101,6 +101,7 @@ test("a FAILED read does not wipe a stored shared selection (a transient error m
     await waitFor(() => expect(result.current.cur.isError).toBe(true));
     expect(global.fetch.mock.calls.filter(([u]) => String(u).startsWith("/api/pets"))).toHaveLength(2); // the read AND its one retry
     expect(result.current.cur.hasPet).toBe(false);
+    expect(result.current.cur.hasNoPets).toBe(false); // unknown is not "no pets": no "Add your first pet" on an offline launch
     expect(useSelectedPetStore.getState().selectedPetId).toBe(7);
   } finally {
     queryClient.setDefaultOptions(defaults);
@@ -113,6 +114,7 @@ test("a person with NO dog at all: no pet, selection cleared, controls are not r
   const { result } = mount();
   await waitFor(() => expect(result.current.cur.isLoading).toBe(false));
   expect(result.current.cur.data).toBeNull();
+  expect(result.current.cur.hasNoPets).toBe(true);
   expect(result.current.perms.role).toBeNull();
   await waitFor(() => expect(useSelectedPetStore.getState().selectedPetId).toBeNull());
 });
@@ -122,6 +124,7 @@ test("loading: no pet yet, isLoading true", async () => {
   const { result } = mount();
   expect(result.current.cur.isLoading).toBe(true);
   expect(result.current.cur.data).toBeNull();
+  expect(result.current.cur.hasNoPets).toBe(false);
   expect(result.current.perms.isLoading).toBe(true);
   await waitFor(() => expect(result.current.cur.isLoading).toBe(false));
 });

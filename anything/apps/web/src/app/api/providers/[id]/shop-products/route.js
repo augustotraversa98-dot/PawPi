@@ -9,6 +9,7 @@ import {
 import { invalidImageUrls } from "@/app/api/utils/providerValidation";
 import { withRequestContext } from "@/app/api/utils/requestContext";
 import { isPriceCents, readClientInteger } from "@/lib/decimal";
+import { readProductFacts, saveProductFacts } from "@/app/api/utils/productFacts";
 
 // /api/providers/[id]/shop-products — a shop's CATALOG + INVENTORY. Phase 2 ticket 2.11
 // (docs/phase2-tickets/2.11-shop-ecommerce.md).
@@ -50,7 +51,11 @@ async function GET(request, { params }) {
       SELECT
         id, provider_id, name, description, image_urls, price_cents, currency,
         stock_qty, category, is_rx, active, is_featured, sort_order, compare_at_cents,
-        created_at, updated_at
+        created_at, updated_at,
+        -- 0184 facts, read so this works before 0184 is applied (then brand is null, species []).
+        to_jsonb(shop_products) ->> 'brand' AS brand,
+        COALESCE(to_jsonb(shop_products) -> 'species', '[]'::jsonb) AS species,
+        COALESCE((to_jsonb(shop_products) ->> 'stock_updated_at')::timestamptz, updated_at) AS stock_updated_at
       FROM shop_products
       WHERE provider_id = ${providerId}
       ORDER BY is_featured DESC, sort_order ASC, created_at DESC, id DESC
@@ -122,6 +127,11 @@ async function POST(request, { params }) {
       );
     }
     const images = Array.isArray(image_urls) ? image_urls : [];
+    // Searchable facts (0184): brand + which pets it is for. Saved after the row, never blocking it.
+    const factsRead = readProductFacts(body);
+    if (factsRead.error) {
+      return Response.json({ error: factsRead.error }, { status: 400 });
+    }
 
     // Create the product. RLS scopes to admins of THIS provider (no admin → zero rows).
     const created = await sql`
@@ -142,7 +152,8 @@ async function POST(request, { params }) {
       );
     }
 
-    return Response.json({ product: created[0] }, { status: 201 });
+    const facts = await saveProductFacts(created[0].id, providerId, factsRead.facts);
+    return Response.json({ product: { ...created[0], ...(facts ?? {}) } }, { status: 201 });
   } catch (e) {
     if (e instanceof ProviderAuthError) {
       return Response.json({ error: e.message }, { status: e.status ?? 403 });

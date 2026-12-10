@@ -38,6 +38,8 @@ const ALLOWED = {
   // pageSheets whose inset lives in a child component / fixed padding that clears the bars.
   "components/SmartEntry/VoiceControls.jsx#0":
     "the only child is VoiceConsentScreen, which pads itself by insets.top / insets.bottom (R2-J-08)",
+  "components/Services/SearchVoiceButton.jsx#0":
+    "the talk-to-search consent: the only child is VoiceConsentScreen, which pads itself by insets.top / insets.bottom",
   "app/service/provider.jsx#0":
     "product-detail pageSheet: the body is ProductDetail, which pads its scroll end and Add-to-cart bar by the bottom inset (R2-H-15)",
   "components/Providers/StorefrontCatalog.jsx#0":

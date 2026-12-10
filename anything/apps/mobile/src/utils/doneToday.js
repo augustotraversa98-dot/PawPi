@@ -18,7 +18,7 @@ const doseKey = (log) => {
 
 /**
  * Pure: the doses logged today (local day of `now`) for one dog, newest first. Each entry is
- *   { key, log, title, givenAt, status, notes: [{ text, reaction, at }] }
+ *   { key, log, title, givenAt, status, notes: [{ id, followUp, text, reaction, at }] }  (id: the log the note lives on)
  * where `notes` are the dose's own note (issue reported with it) plus every follow-up note added later, oldest first.
  * A follow-up whose dose is not in the list (logged on another day) is left out.
  */
@@ -49,6 +49,8 @@ export function buildDoneToday(logs, { petId, now = new Date() } = {}) {
     const entry = doses.get(key);
     if (log.notes || log.status === "issue_reported") {
       entry.notes.push({
+        id: log.id ?? null,
+        followUp: false,
         text: log.notes || "",
         reaction: log.reaction_or_issue?.reaction ?? null,
         at: log.created_at ?? log.given_at,
@@ -59,6 +61,8 @@ export function buildDoneToday(logs, { petId, now = new Date() } = {}) {
     const entry = doses.get(doseKey(log));
     if (!entry) continue;
     entry.notes.push({
+      id: log.id ?? null,
+      followUp: true,
       text: log.notes || "",
       reaction: log.reaction_or_issue?.reaction ?? null,
       at: log.created_at ?? log.given_at,
@@ -103,4 +107,22 @@ export function buildFollowUpPayload(dose, { notes, reaction } = {}) {
     notes: typeof notes === "string" && notes.trim() ? notes.trim() : null,
     reactionOrIssue: { followUp: true, reaction: reaction === "yes" ? "yes" : "no" },
   };
+}
+
+/**
+ * Pure: the dose a note sheet is open for, with its saved notes as they are NOW (after an edit or a delete the list must
+ * follow the logs, not the copy taken when the sheet opened). Matched by doseAsReminder's id, else routine + item + time.
+ */
+export function withLiveNotes(doneToday, dose) {
+  if (!dose) return dose;
+  const at = new Date(dose.scheduledAt ?? NaN).getTime();
+  const entry = (doneToday || []).find(
+    (d) =>
+      `dose_${d.key}` === String(dose.id) ||
+      (dose.routineId != null &&
+        String(d.log?.routine_id) === String(dose.routineId) &&
+        String(d.log?.medical_care_item_id ?? "") === String(dose.medicalCareItemId ?? "") &&
+        new Date(d.givenAt).getTime() === at),
+  );
+  return entry ? { ...dose, savedNotes: entry.notes } : dose;
 }

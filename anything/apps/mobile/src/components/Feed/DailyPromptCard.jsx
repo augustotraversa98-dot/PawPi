@@ -1,6 +1,6 @@
 import React from "react";
 import { View, Text } from "react-native";
-import { Camera, Sparkles, PawPrint, Plus } from "lucide-react-native";
+import { Camera, Sparkles, Plus } from "lucide-react-native";
 import { useTranslation } from "react-i18next";
 import {
   COLORS,
@@ -21,6 +21,12 @@ function addLabelKey(allowance) {
   if (allowance.can_post_video && !allowance.can_post_photo) return "feed.promptAddVideo";
   if (allowance.can_post_photo && !allowance.can_post_video) return "feed.promptAddPhoto";
   return "feed.promptAddMore";
+}
+
+/** What the "add" button names, so the composer can skip "Photo or video?": "photo" | "video" | undefined. */
+export function addKind(allowance) {
+  const key = addLabelKey(allowance);
+  return key === "feed.promptAddVideo" ? "video" : key === "feed.promptAddPhoto" ? "photo" : undefined;
 }
 
 export function DailyPromptCard({
@@ -86,45 +92,27 @@ export function DailyPromptCard({
           </Text>
         </View>
       ) : !hasPostedToday ? (
-        <>
-          <PressableScale
-            onPress={onPostPress}
-            accessibilityRole="button"
-            style={{
-              borderRadius: RADIUS.control,
-              padding: SPACING.lg,
-              alignItems: "center",
-              flexDirection: "row",
-              justifyContent: "center",
-              gap: SPACING.sm,
-              backgroundColor: COLORS.coral,
-              shadowColor: COLORS.coral,
-              ...ELEVATION.sm,
-            }}
-          >
-            <Camera size={20} color="#FFF" />
-            <Text style={[TYPE.headline, { flexShrink: 1, color: "#FFF" }]}>
-              {t("feed.promptPostToday")}
-            </Text>
-          </PressableScale>
-          <View
-            style={{
-              marginTop: SPACING.md,
-              padding: SPACING.sm,
-              backgroundColor: COLORS.sand,
-              borderRadius: RADIUS.control,
-              flexDirection: "row",
-              alignItems: "center",
-              justifyContent: "center",
-              gap: 6,
-            }}
-          >
-            <PawPrint size={13} color={COLORS.terracotta} />
-            <Text style={[TYPE.footnote, { flexShrink: 1, color: COLORS.terracotta, fontWeight: "600" }]}>
-              {t("feed.promptReminder", { petName })}
-            </Text>
-          </View>
-        </>
+        // One button, no extra reminder line under it (the card already says it; Tats, 2026-12-10).
+        <PressableScale
+          onPress={onPostPress}
+          accessibilityRole="button"
+          style={{
+            borderRadius: RADIUS.control,
+            padding: SPACING.lg,
+            alignItems: "center",
+            flexDirection: "row",
+            justifyContent: "center",
+            gap: SPACING.sm,
+            backgroundColor: COLORS.coral,
+            shadowColor: COLORS.coral,
+            ...ELEVATION.sm,
+          }}
+        >
+          <Camera size={20} color="#FFF" />
+          <Text style={[TYPE.headline, { flexShrink: 1, color: "#FFF" }]}>
+            {t("feed.promptPostToday")}
+          </Text>
+        </PressableScale>
       ) : (
         <View
           style={{
@@ -153,7 +141,8 @@ export function DailyPromptCard({
           </Text>
           {canAddToToday(dailyAllowance) && onPostPress ? (
             <PressableScale
-              onPress={onPostPress}
+              // "Add a video" / "Add a photo" already made the choice: open that camera, don't ask again.
+              onPress={() => onPostPress(addKind(dailyAllowance))}
               accessibilityRole="button"
               testID="daily-prompt-add-more"
               style={{

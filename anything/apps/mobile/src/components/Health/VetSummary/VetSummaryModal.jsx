@@ -27,7 +27,8 @@ import {
   buildRecap,
   getDisclaimer,
 } from "@/utils/healthInsights";
-import { summaryToText } from "@/utils/vetSummaryText";
+import { summaryToText, ownerNoteTypeLabel } from "@/utils/vetSummaryText";
+import { toDateStr } from "@/utils/wellnessLog";
 import { allergySeverityLabel, conditionStatusLabel } from "@/utils/vetRecordLabels";
 import KeyboardSafeSheet from "@/components/KeyboardSafeSheet";
 
@@ -230,16 +231,51 @@ export default function VetSummaryModal({ visible, onClose }) {
           {(summary.meds || []).length > 0 && (
             <>
               <Text style={styles.sectionLabel}>{t("health.vetSummary.medications")}</Text>
-              {summary.meds.map((m) => (
-                <View key={m.name} style={styles.flagCard}>
-                  <Text style={{ flex: 1, fontSize: 14, fontWeight: "700", color: C.warmBrown }}>
-                    {m.name}{m.dose ? ` · ${m.dose}` : ""}
-                  </Text>
-                  <Text style={{ fontSize: 13, color: m.missed ? C.coral : C.green, fontWeight: "700" }}>
-                    {t("health.vetSummary.medGiven", { given: m.given, total: m.total })}
-                  </Text>
+              {summary.meds.map((m, i) => (
+                <View key={`${m.name}-${i}`} style={[styles.flagCard, { flexDirection: "column", alignItems: "stretch", gap: 4 }]}>
+                  <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
+                    <Text style={{ flex: 1, fontSize: 14, fontWeight: "700", color: C.warmBrown }}>
+                      {m.name}{m.dose ? ` · ${m.dose}` : ""}
+                    </Text>
+                    {m.total > 0 ? (
+                      <Text style={{ fontSize: 13, color: m.missed ? C.coral : C.green, fontWeight: "700" }}>
+                        {t("health.vetSummary.medGiven", { given: m.given, total: m.total })}
+                      </Text>
+                    ) : null}
+                  </View>
+                  {m.total > 0 ? (
+                    (m.missed > 0 || m.issues > 0) ? (
+                      <Text style={{ fontSize: 12, color: C.mutedBrown }}>
+                        {[
+                          m.missed > 0 ? t("health.vetSummary.medSkipped", { count: m.missed }) : null,
+                          m.issues > 0 ? t("health.vetSummary.medIssues", { count: m.issues }) : null,
+                        ].filter(Boolean).join(" · ")}
+                      </Text>
+                    ) : null
+                  ) : (
+                    <Text style={{ fontSize: 12, color: C.mutedBrown }}>{t("health.vetSummary.medNoDoses")}</Text>
+                  )}
+                  {(m.notes || []).map((n, j) => (
+                    <Text key={j} style={{ fontSize: 12, color: n.issue ? C.coral : C.warmBrown }}>
+                      • {t("health.vetSummary.medNote", { date: n.date, text: n.text })}
+                    </Text>
+                  ))}
                 </View>
               ))}
+            </>
+          )}
+
+          {/* The owner's notes on meals, walks and other logs (Hoy "Agregar nota", Registrar > Historial) */}
+          {(summary.ownerNotes || []).length > 0 && (
+            <>
+              <Text style={styles.sectionLabel}>{t("health.vetSummary.ownerNotes")}</Text>
+              <View style={styles.recapCard} testID="vetsummary-owner-notes">
+                {summary.ownerNotes.map((n, i) => (
+                  <Text key={`${n.type}-${n.at}-${i}`} style={{ fontSize: 14, color: C.warmBrown, marginBottom: 4 }}>
+                    • {t("health.vetSummary.ownerNote", { type: ownerNoteTypeLabel(n.type), date: toDateStr(n.at), text: n.text })}
+                  </Text>
+                ))}
+              </View>
             </>
           )}
 

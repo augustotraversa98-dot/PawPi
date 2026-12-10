@@ -31,6 +31,7 @@ import { COLORS, TYPE, RADIUS, SPACING, MATERIALS } from "@/constants/theme";
 import { PRIVACY_POLICY_URL } from "@/constants/legal";
 import { withAppLanguage } from "@/utils/webLinks";
 import { useUpload } from "@/utils/useUpload";
+import { alertPermissionRefused } from "@/utils/permissionAlert";
 import {
   DOCUMENT_UPLOAD_OPTIONS,
   resolveImageSize,
@@ -162,10 +163,13 @@ export function AddDocumentModal({ visible, onClose, petId, onSaved }) {
   const pickFromLibrary = withFriendlyError(async () => {
     const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
     if (!permission.granted) {
-      Alert.alert(
-        t("health.vetRecord.addDoc.permissionTitle"),
-        t("health.vetRecord.addDoc.permissionBody"),
-      );
+      // Blocked (canAskAgain false) also offers the phone's settings: the system prompt will not show again.
+      alertPermissionRefused(permission, {
+        title: t("health.vetRecord.addDoc.permissionTitle"),
+        body: t("health.vetRecord.addDoc.permissionBody"),
+        cancelLabel: t("common.cancel"),
+        settingsLabel: t("common.openSettings"),
+      });
       return;
     }
     const result = await ImagePicker.launchImageLibraryAsync({
@@ -182,10 +186,13 @@ export function AddDocumentModal({ visible, onClose, petId, onSaved }) {
   const takePhoto = withFriendlyError(async () => {
     const permission = await ImagePicker.requestCameraPermissionsAsync();
     if (!permission.granted) {
-      Alert.alert(
-        t("health.vetRecord.addDoc.cameraPermissionTitle"),
-        t("health.vetRecord.addDoc.cameraPermissionBody"),
-      );
+      // Blocked (canAskAgain false) also offers the phone's settings: the system prompt will not show again.
+      alertPermissionRefused(permission, {
+        title: t("health.vetRecord.addDoc.cameraPermissionTitle"),
+        body: t("health.vetRecord.addDoc.cameraPermissionBody"),
+        cancelLabel: t("common.cancel"),
+        settingsLabel: t("common.openSettings"),
+      });
       return;
     }
     const result = await ImagePicker.launchCameraAsync({ quality: 0.9 });

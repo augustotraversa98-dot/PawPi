@@ -29,7 +29,7 @@ const row = (over) => ({
   ...over,
 });
 
-test("a wellness row with an object schedule loads as an empty list; the walk routine still generates reminders", async () => {
+test("a wellness row with an object schedule loads as its one General check; the walk routine still generates reminders", async () => {
   jest.spyOn(console, "log").mockImplementation(() => {});
   const wellness = row({
     id: 37,
@@ -52,7 +52,7 @@ test("a wellness row with an object schedule loads as an empty list; the walk ro
   expect(state.error).toBeNull();
   expect(result).toHaveLength(2);
   const w = result.find((r) => r.id === "37");
-  expect(w.wellnessCheckItems).toEqual([]);
+  expect(w.wellnessCheckItems).toEqual([expect.objectContaining({ checkType: "general", preferredTime: "09:00", days: [0] })]);
   expect(w.times).toEqual([]);
   expect(w.days).toEqual([]);
   // The fetched row itself is untouched (nothing is written back).

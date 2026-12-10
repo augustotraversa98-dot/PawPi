@@ -125,6 +125,12 @@ export const RATE_LIMITS = {
   // or an abuser cannot spend the provider credits: at 60 s a take, 3,000 takes is at most 50 hours of audio a day.
   smart_entry_transcribe_monthly: { limit: 150, windowSeconds: 30 * 86400 },
   smart_entry_transcribe_all_daily: { limit: 3000, windowSeconds: 86400 },
+  // Password reset (signed out, so per sender address). Requesting a link sends an email: 10/hour stops mail-bombing
+  // a list of addresses (each account is also capped in the database). Checking and submitting a link are guesses at a
+  // 256-bit token, so these only stop scripted floods; a person never comes close.
+  password_reset_request: { limit: 10, windowSeconds: 3600 },
+  password_reset_check: { limit: 30, windowSeconds: 600 },
+  password_reset_submit: { limit: 20, windowSeconds: 600 },
   // PawPi Sites AI editor: each request is a paid model call, per account. An owner editing their site by chat stays
   // far below these; the daily bucket caps the cost of one account.
   site_assistant: { limit: 20, windowSeconds: 600 },

@@ -31,20 +31,20 @@ import MedicalCareRoutineModal from "./MedicalCareRoutineModal";
 import WellnessCheckRoutineModal from "./WellnessCheckRoutineModal";
 import { trackFunnel, trackFeature, trackTap } from "@/telemetry/track";
 import { routinesQueryKey } from "@/utils/routinesQuery";
-import { asItemList } from "@/utils/routineShape";
+import { isRoutineEmpty } from "@/utils/routineShape";
 import { groupRoutinesByCategory } from "./routineGroups";
 import { useFormTelemetry } from "@/telemetry/useFormTelemetry";
 
 const C = {
   cream: COLORS.cream,
-  card: "#FFFBF7",
+  card: COLORS.card,
   coral: COLORS.coral,
   peach: "#FFE5D9",
   terracotta: COLORS.terracotta,
   warmBrown: COLORS.warmBrown,
-  mutedBrown: "#8B7355",
+  mutedBrown: COLORS.mutedBrown,
   sage: COLORS.sage,
-  sand: "#F5EDE4",
+  sand: COLORS.sand,
 };
 
 // The round "+" add button and its gap above the tab bar / home indicator.
@@ -136,29 +136,11 @@ export default function RoutinesTab({ editRoutineId } = {}) {
       return false;
     }
 
-    // Filter walk routines with no active walks
-    if (routine.type === "walk") {
-      const activeWalks = asItemList(routine.walks).filter(
-        (w) => w.reminderEnabled !== false,
-      );
-      if (activeWalks.length === 0) {
-        console.log("[RoutinesTab] Filtering empty walk routine:", routine.id);
-        return false; // Don't show walk routines with no active walks
-      }
-    }
-
-    // Filter feeding routines with no active meals
-    if (routine.type === "feeding") {
-      const activeMeals = asItemList(routine.meals).filter(
-        (m) => m.reminderEnabled !== false,
-      );
-      if (activeMeals.length === 0) {
-        console.log(
-          "[RoutinesTab] Filtering empty feeding routine:",
-          routine.id,
-        );
-        return false; // Don't show feeding routines with no active meals
-      }
+    // A routine with no active items renders no card (RoutineCard uses the same predicate). Counting it left a
+    // "Wellness check · 1 routine" section that opened to nothing (TestFlight 1.0.7, Mango).
+    if (isRoutineEmpty(routine)) {
+      console.log("[RoutinesTab] Filtering empty routine:", routine.id);
+      return false;
     }
 
     return true;

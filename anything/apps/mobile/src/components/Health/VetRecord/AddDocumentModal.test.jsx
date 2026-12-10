@@ -44,11 +44,11 @@ jest.mock("react-i18next", () => {
 jest.mock("lucide-react-native", () =>
   new Proxy({}, { get: () => () => null }),
 );
+const mockPerms = { library: { granted: true }, camera: { granted: true } };
 jest.mock("expo-image-picker", () => ({
   MediaTypeOptions: { Images: "Images" },
-  requestMediaLibraryPermissionsAsync: () =>
-    Promise.resolve({ granted: true }),
-  requestCameraPermissionsAsync: () => Promise.resolve({ granted: true }),
+  requestMediaLibraryPermissionsAsync: () => Promise.resolve(mockPerms.library),
+  requestCameraPermissionsAsync: () => Promise.resolve(mockPerms.camera),
   launchImageLibraryAsync: (...args) => mockLaunch(...args),
   launchCameraAsync: (...args) => mockCamera(...args),
 }));
@@ -517,5 +517,65 @@ describe("night 7 size guard", () => {
     await waitFor(() => expect(alertSpy).toHaveBeenCalled());
     expect(mockUpload.mock.calls[0][0].reactNativeAsset.size).toBe(40 * 1024 * 1024);
     expect(alertSpy.mock.calls[0][1]).toBe("That file is over 25 MB. Choose a smaller one or take a photo of it.");
+  });
+});
+
+// Camera / photos refused for good (Android "don't ask again", iOS after one refusal): the system prompt never shows
+// again, so an OK-only alert left the vet-record "Take a photo" / "Choose a photo" dead on every tap. It now offers
+// the phone's settings; while the prompt can still be shown, the plain explanation stays (the next tap asks again).
+describe("permission refused", () => {
+  const { Platform, Alert, Linking } = require("react-native");
+  let originalOS;
+  beforeEach(() => {
+    originalOS = Platform.OS;
+    Platform.OS = "android";
+    jest.spyOn(Alert, "alert").mockImplementation(() => {});
+    Alert.alert.mockClear();
+  });
+  afterEach(() => {
+    Platform.OS = originalOS;
+    Alert.alert.mockRestore();
+    mockPerms.camera = { granted: true };
+    mockPerms.library = { granted: true };
+  });
+
+  const choose = async (label) => {
+    const utils = render(<AddDocumentModal visible petId={3} onClose={jest.fn()} onSaved={jest.fn()} />);
+    fireEvent.press(utils.getByTestId("pick-document-photo"));
+    const [, , choices] = Alert.alert.mock.calls[0];
+    Alert.alert.mockClear();
+    await act(async () => {
+      await choices.find((b) => b.text === label).onPress();
+    });
+    return utils;
+  };
+
+  test("camera blocked: explains and Open settings opens the phone's settings", async () => {
+    const openSettings = jest.spyOn(Linking, "openSettings").mockResolvedValue(undefined);
+    mockPerms.camera = { granted: false, canAskAgain: false };
+    await choose("Take a photo");
+    expect(mockCamera).not.toHaveBeenCalled();
+    const [title, , buttons] = Alert.alert.mock.calls[0];
+    expect(title).toBe("Camera access needed");
+    const settings = buttons.find((b) => b.text === "Open settings");
+    settings.onPress();
+    expect(openSettings).toHaveBeenCalled();
+    openSettings.mockRestore();
+  });
+
+  test("photos blocked: explains with Open settings", async () => {
+    mockPerms.library = { granted: false, canAskAgain: false };
+    await choose("Choose a photo");
+    expect(mockLaunch).not.toHaveBeenCalled();
+    const [title, , buttons] = Alert.alert.mock.calls[0];
+    expect(title).toBe("Permission needed");
+    expect(buttons.map((b) => b.text)).toContain("Open settings");
+  });
+
+  test("camera refused but askable again: plain explanation, no settings detour", async () => {
+    mockPerms.camera = { granted: false, canAskAgain: true };
+    await choose("Take a photo");
+    expect(Alert.alert.mock.calls[0][0]).toBe("Camera access needed");
+    expect(Alert.alert.mock.calls[0][2]).toBeUndefined();
   });
 });

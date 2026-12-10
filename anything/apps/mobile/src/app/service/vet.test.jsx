@@ -127,3 +127,21 @@ test("tapping a card navigates to the provider detail with the slug", () => {
     params: { slug: "happy-paws", capability: "vet" },
   });
 });
+
+// React Query keeps `data` and flips isError when a refetch fails (pull-down on a flaky connection): the vets
+// already on screen must stay; "Couldn't load vets" shows only when nothing was ever loaded.
+test("a failed refresh keeps the cached vets; the error shows only with nothing cached", () => {
+  mockDiscover = {
+    data: [{ id: 2, slug: "city-vet", name: "City Vet", provider_type: "vet" }],
+    isLoading: false,
+    isError: true,
+    refetch: jest.fn(),
+  };
+  const { getByText, queryByText, rerender } = render(<VetScreen />);
+  expect(getByText("City Vet")).toBeTruthy();
+  expect(queryByText("Couldn't load vets")).toBeNull();
+
+  mockDiscover = { data: undefined, isLoading: false, isError: true, refetch: jest.fn() };
+  rerender(<VetScreen />);
+  expect(getByText("Couldn't load vets")).toBeTruthy();
+});

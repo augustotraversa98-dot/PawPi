@@ -51,7 +51,7 @@ export default function WeeklyDigestScreen() {
   const { t } = useTranslation();
   // Opened from a push / inbox row about one dog (?petId=): show THAT dog, not whichever is active.
   const params = useLocalSearchParams();
-  const { data: activePet } = useCurrentPet();
+  const { data: activePet, isLoading: petsLoading, isError: petsError, refetch: refetchPets } = useCurrentPet();
   const { data: pets } = usePetProfile();
   const askedPet = params?.petId ? (pets?.find((p) => String(p.id) === String(params.petId)) ?? null) : null;
   const currentPet = askedPet ?? activePet;
@@ -59,6 +59,10 @@ export default function WeeklyDigestScreen() {
   const petName = currentPet?.name || t("weeklyDigest.petFallback");
 
   const { data, isLoading, isError, refetch } = useWeeklyDigest(petId);
+  // Until a pet is resolved the digest query is DISABLED (not loading, no error, no data): that used to render a made-up
+  // "What a week!" with every tile at 0 on a cold open from the push. Wait for the pets read; if it failed, say so.
+  const waiting = isLoading || (!petId && petsLoading);
+  const failed = (isError && !data) || (!petId && !petsLoading && petsError);
   const { data: prefs } = useWeeklyDigestPrefs();
   const updatePrefs = useUpdateWeeklyDigestPrefs();
   // A failed save used to do nothing visible: the switch just slid back. Say so.
@@ -109,14 +113,14 @@ export default function WeeklyDigestScreen() {
       </View>
 
       <ScrollView style={{ flex: 1 }} contentContainerStyle={{ padding: 20, paddingBottom: insets.bottom + 40 }}>
-        {isLoading && <ActivityIndicator color={C.coral} testID="weekly-digest-loading" />}
+        {waiting && <ActivityIndicator color={C.coral} testID="weekly-digest-loading" />}
 
         {/* A failed load used to fall through to the "rich" week copy with every stat at 0 — a made-up week. */}
-        {!isLoading && isError && !data ? (
-          <ErrorState testID="weekly-digest-error" onRetry={() => refetch()} />
+        {!waiting && failed ? (
+          <ErrorState testID="weekly-digest-error" onRetry={() => (petId ? refetch() : refetchPets())} />
         ) : null}
 
-        {!isLoading && (data || !isError) && (
+        {!waiting && data && (
           <>
             <View style={styles.hero}>
               <Text testID="weekly-digest-headline" style={styles.heroText}>{headline}</Text>

@@ -81,7 +81,7 @@ describe("routeReminderLog — each type routes to its today-flow", () => {
   });
 
   it("types without a detail flow complete immediately", () => {
-    expect(routeReminderLog({ type: "walk" }).flow).toBe(LOG_FLOWS.COMPLETE);
+    expect(routeReminderLog({ type: "walk" }).flow).toBe(LOG_FLOWS.WALK_SAVE);
     expect(routeReminderLog(null).flow).toBe(LOG_FLOWS.COMPLETE);
   });
 });
@@ -183,6 +183,10 @@ describe("buildMedicalCareLogPayload — overdue instance metadata threading", (
 });
 
 describe("buildQuickFoodLogPayload", () => {
+  it("never stores the routine's notes as the meal's note", () => {
+    expect(buildQuickFoodLogPayload({ type: "feeding", title: "Cena", notes: "1 taza" }, "pet1").notes).toBeNull();
+  });
+
   it("builds the as-usual food log for the given pet", () => {
     expect(
       buildQuickFoodLogPayload(
@@ -198,7 +202,7 @@ describe("buildQuickFoodLogPayload", () => {
       finishedMeal: true,
       waterIntake: null,
       vomitingOrReaction: false,
-      notes: "Logged as usual",
+      notes: null,
     });
   });
 });
