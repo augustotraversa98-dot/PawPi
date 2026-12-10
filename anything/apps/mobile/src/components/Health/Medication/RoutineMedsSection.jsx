@@ -1,10 +1,14 @@
 import React, { useState } from "react";
-import { View, Text, TouchableOpacity, Modal, ScrollView, ActivityIndicator } from "react-native";
+import { View, Text, TouchableOpacity, Modal, ScrollView, ActivityIndicator, Alert } from "react-native";
 import { useTranslation } from "react-i18next";
+import { useQueryClient } from "@tanstack/react-query";
 import { ChevronRight, X } from "lucide-react-native";
 import { COLORS } from "@/constants/theme";
-import { useRoutineMeds, useRoutineMedLogs, usePetDismissals } from "@/hooks/useRoutineMeds";
+import { useRoutineMeds, useRoutineMedLogs, usePetDismissals, routineMedsKey } from "@/hooks/useRoutineMeds";
 import { buildDoseHistory } from "@/utils/doseHistory";
+import { buildFollowUpPayload } from "@/utils/doneToday";
+import { usePetPermissions } from "@/hooks/usePetPermissions";
+import MedicalCareIssueModal from "@/components/Health/Reminders/MedicalCareIssueModal";
 import { formatLocalDate, formatLocalTime } from "@/utils/localeDateTime";
 import LoggedByLine from "@/components/Health/LoggedByLine";
 import { usePageSheetTopInset, useSafeInsetsOrZero } from "@/hooks/useSheetInsets";
@@ -13,6 +17,10 @@ import { usePageSheetTopInset, useSafeInsetsOrZero } from "@/hooks/useSheetInset
 // both list the meds the owner set up as routines (ibuprofen, amoxicillin, flea & tick…), next to the ones added
 // by hand. Tapping one opens its full dose history: each dose's date, given / skipped / something off, and its notes.
 // Everything is read from the routine and the existing dose logs (utils/doseHistory.js); nothing is copied.
+//
+// Tats, Dec 2026: a treatment that ended (its routine deleted, e.g. a finished antibiotic course) stays here under "Past
+// treatments" with its first and last dose, and every logged dose can be corrected later by the owner or family: add or
+// edit a note, or change its status (given / something off / skipped) when it was logged wrong. A caregiver only reads.
 
 const C = {
   card: COLORS.card,
@@ -80,8 +88,16 @@ function RoutineMedRow({ item, petId, dismissals, onOpen }) {
       <View style={{ flex: 1 }}>
         <Text style={{ fontSize: 15, fontWeight: "800", color: C.warmBrown }}>
           {item.name}
-          {item.active ? "" : ` · ${t("health.routineMeds.paused")}`}
+          {item.active ? "" : ` · ${t(item.ended ? "health.routineMeds.ended" : "health.routineMeds.paused")}`}
         </Text>
+        {item.ended && item.firstAt ? (
+          <Text testID={`routine-med-period-${item.key}`} style={{ fontSize: 13, color: C.warmBrown, marginTop: 2 }}>
+            {t("health.routineMeds.period", {
+              from: formatLocalDate(item.firstAt),
+              to: formatLocalDate(item.lastAt || item.firstAt),
+            })}
+          </Text>
+        ) : null}
         {sub ? <Text style={{ fontSize: 13, color: C.mutedBrown, marginTop: 2 }}>{sub}</Text> : null}
         <Text style={{ fontSize: 12, color: C.mutedBrown, marginTop: 4 }}>
           {history.lastGivenAt
@@ -104,12 +120,129 @@ function RoutineMedRow({ item, petId, dismissals, onOpen }) {
   );
 }
 
+const EDIT_STATUSES = ["given", "issue_reported", "skipped"];
+
+async function sendJson(url, method, body) {
+  const res = await fetch(url, {
+    method,
+    headers: { "Content-Type": "application/json" },
+    ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+  });
+  if (!res.ok) throw new Error(`${method} failed: ${res.status}`);
+  return res;
+}
+
+/** Pure: the dose a note is saved against (MedicalCareIssueModal's reminder shape), with the notes it already has. */
+export function entryAsDose(entry, item, petId) {
+  if (!entry || !item) return null;
+  return {
+    id: `hist_${entry.key}`,
+    petId,
+    routineId: item.routineId,
+    medicalCareItemId: item.itemId,
+    careType: item.type ?? null,
+    title: item.name,
+    dose: entry.dose ?? item.dose ?? null,
+    // The same instant as the dose (or, for a skipped day, that day's noon): a note joins its dose in the history.
+    scheduledAt: new Date(entry.at).toISOString(),
+    type: "medical_care",
+    savedNotes: entry.notes || [],
+  };
+}
+
 export function DoseHistorySheet({ item, petId, dismissals, onClose }) {
   const { t } = useTranslation();
   const sheetTop = usePageSheetTopInset();
   const insets = useSafeInsetsOrZero();
+  const queryClient = useQueryClient();
+  const { can } = usePetPermissions();
+  // Correcting a dose (a note's edit, a status) is the owner's or family's; a caregiver adds logs only (0139).
+  const canEdit = can("editMedications");
   const logsQ = useRoutineMedLogs(petId, item);
   const history = buildDoseHistory(logsQ.data, dismissals, item || {});
+  const [statusOpenKey, setStatusOpenKey] = useState(null);
+  const [savingKey, setSavingKey] = useState(null);
+  const [noteKey, setNoteKey] = useState(null);
+  const noteEntry = noteKey ? history.entries.find((e) => e.key === noteKey) : null;
+  const noteDose = noteEntry ? entryAsDose(noteEntry, item, petId) : null;
+
+  const refresh = () => {
+    queryClient.invalidateQueries({ queryKey: ["medical-care-logs"] });
+    queryClient.invalidateQueries({ queryKey: ["reminder-dismissals"] });
+    queryClient.invalidateQueries({ queryKey: ["health", "timeline"] });
+    queryClient.invalidateQueries({ queryKey: routineMedsKey(petId) });
+  };
+  const failed = (err) => {
+    console.error("[RoutineMeds] dose edit failed", err);
+    Alert.alert(t("common.error"), t("common.couldNotSave"));
+  };
+
+  // A logged dose changes its row(s); a skip that was only a dismissed reminder becomes a dose logged for that day.
+  const changeStatus = async (entry, status) => {
+    if (savingKey || status === entry.status) {
+      setStatusOpenKey(null);
+      return;
+    }
+    setSavingKey(entry.key);
+    try {
+      if (entry.logIds?.length) {
+        for (const id of entry.logIds) {
+          await sendJson(`/api/health/medical-care-logs?id=${encodeURIComponent(id)}`, "PATCH", { status });
+        }
+      } else if (status !== "skipped") {
+        await sendJson("/api/health/medical-care-logs", "POST", {
+          petId,
+          routineId: item.routineId,
+          medicalCareItemId: item.itemId,
+          careType: item.type ?? null,
+          name: item.name,
+          dose: item.dose ?? null,
+          givenAt: new Date(entry.at).toISOString(),
+          status,
+        });
+      }
+      setStatusOpenKey(null);
+      refresh();
+    } catch (err) {
+      failed(err);
+    } finally {
+      setSavingKey(null);
+    }
+  };
+
+  const handleAddNote = async ({ reactionOrIssue, notes }) => {
+    if (!noteDose) return;
+    try {
+      await sendJson(
+        "/api/health/medical-care-logs",
+        "POST",
+        buildFollowUpPayload(noteDose, { notes, reaction: reactionOrIssue?.reaction }),
+      );
+    } catch (err) {
+      failed(err);
+      throw err; // the sheet stays open to retry
+    }
+    refresh();
+    setNoteKey(null);
+  };
+  const handleEditNote = async (note, { notes, reaction }) => {
+    try {
+      await sendJson(`/api/health/medical-care-logs?id=${encodeURIComponent(note.id)}`, "PATCH", { notes, reaction });
+    } catch (err) {
+      failed(err);
+      throw err;
+    }
+    refresh();
+  };
+  const handleDeleteNote = async (note) => {
+    try {
+      await sendJson(`/api/health/medical-care-logs?id=${encodeURIComponent(note.id)}`, "DELETE");
+    } catch (err) {
+      failed(err);
+      throw err;
+    }
+    refresh();
+  };
 
   return (
     <Modal visible={!!item} animationType="slide" presentationStyle="pageSheet" onRequestClose={onClose}>
@@ -194,6 +327,37 @@ export function DoseHistorySheet({ item, petId, dismissals, onClose }) {
                     <Text style={{ fontSize: 12, color: C.mutedBrown, marginTop: 4 }}>{entry.dose}</Text>
                   ) : null}
                   <LoggedByLine name={entry.loggedBy} />
+                  {canEdit && statusOpenKey === entry.key ? (
+                    <View testID={`dose-status-options-${entry.key}`} style={{ flexDirection: "row", flexWrap: "wrap", gap: 8, marginTop: 10 }}>
+                      {EDIT_STATUSES.map((status) => {
+                        const on = status === entry.status || (status === "given" && entry.status === "completed");
+                        return (
+                          <TouchableOpacity
+                            key={status}
+                            testID={`dose-status-${entry.key}-${status}`}
+                            onPress={() => changeStatus(entry, status)}
+                            disabled={savingKey != null}
+                            accessibilityRole="button"
+                            accessibilityState={{ selected: on, disabled: savingKey != null }}
+                            style={{
+                              borderRadius: 999,
+                              paddingHorizontal: 12,
+                              paddingVertical: 8,
+                              minHeight: 36,
+                              justifyContent: "center",
+                              borderWidth: 1,
+                              borderColor: on ? C.coral : C.peach,
+                              backgroundColor: on ? C.coral + "1A" : C.card,
+                            }}
+                          >
+                            <Text style={{ fontSize: 13, fontWeight: "700", color: on ? C.coral : C.warmBrown }}>
+                              {t(`health.routineMeds.status.${status}`)}
+                            </Text>
+                          </TouchableOpacity>
+                        );
+                      })}
+                    </View>
+                  ) : null}
                   {entry.notes.map((note, i) =>
                     note.text || note.reaction === "yes" ? (
                       <View key={note.id ?? `n${i}`} style={{ marginTop: 6 }}>
@@ -210,11 +374,53 @@ export function DoseHistorySheet({ item, petId, dismissals, onClose }) {
                       </View>
                     ) : null,
                   )}
+                  {canEdit ? (
+                    <View style={{ flexDirection: "row", gap: 16, marginTop: 10, flexWrap: "wrap" }}>
+                      {entry.status !== "note_only" ? (
+                        <TouchableOpacity
+                          testID={`dose-change-${entry.key}`}
+                          onPress={() => setStatusOpenKey(statusOpenKey === entry.key ? null : entry.key)}
+                          accessibilityRole="button"
+                          accessibilityLabel={t("health.routineMeds.changeStatusA11y", { date: formatLocalDate(entry.at) })}
+                          hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                        >
+                          <Text style={{ fontSize: 13, fontWeight: "700", color: C.terracotta }}>
+                            {t("health.routineMeds.changeStatus")}
+                          </Text>
+                        </TouchableOpacity>
+                      ) : null}
+                      <TouchableOpacity
+                        testID={`dose-note-${entry.key}`}
+                        onPress={() => setNoteKey(entry.key)}
+                        accessibilityRole="button"
+                        hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                      >
+                        <Text style={{ fontSize: 13, fontWeight: "700", color: C.terracotta }}>
+                          {entry.notes.some((n) => n.id != null && (n.text || n.reaction === "yes"))
+                            ? t("health.routineMeds.editNotes", {
+                                count: entry.notes.filter((n) => n.text || n.reaction === "yes").length,
+                              })
+                            : t("health.routineMeds.addNote")}
+                        </Text>
+                      </TouchableOpacity>
+                    </View>
+                  ) : null}
+                  {savingKey === entry.key ? <ActivityIndicator color={C.coral} style={{ marginTop: 8 }} /> : null}
                 </View>
               ))}
             </>
           )}
         </ScrollView>
+        {/* Add / edit / delete a note on one dose (the same sheet as "Add a note" in Today). */}
+        <MedicalCareIssueModal
+          visible={!!noteDose}
+          reminder={noteDose}
+          followUp
+          onEditNote={handleEditNote}
+          onDeleteNote={handleDeleteNote}
+          onClose={() => setNoteKey(null)}
+          onSubmit={handleAddNote}
+        />
       </View>
     </Modal>
   );
@@ -229,17 +435,34 @@ export default function RoutineMedsSection({ petId, style }) {
   const [open, setOpen] = useState(null);
 
   if (!items.length) return null;
+  const current = items.filter((item) => !item.ended);
+  const past = items.filter((item) => item.ended);
   return (
     <View style={style} testID="routine-meds-section">
-      <Text style={{ fontSize: 13, fontWeight: "800", color: C.terracotta, marginBottom: 2 }}>
-        {t("health.routineMeds.sectionTitle")}
-      </Text>
-      <Text style={{ fontSize: 12, color: C.mutedBrown, marginBottom: 10 }}>
-        {t("health.routineMeds.sectionHint")}
-      </Text>
-      {items.map((item) => (
+      {current.length ? (
+        <>
+          <Text style={{ fontSize: 13, fontWeight: "800", color: C.terracotta, marginBottom: 2 }}>
+            {t("health.routineMeds.sectionTitle")}
+          </Text>
+          <Text style={{ fontSize: 12, color: C.mutedBrown, marginBottom: 10 }}>
+            {t("health.routineMeds.sectionHint")}
+          </Text>
+        </>
+      ) : null}
+      {current.map((item) => (
         <RoutineMedRow key={item.key} item={item} petId={petId} dismissals={dismissals} onOpen={setOpen} />
       ))}
+      {past.length ? (
+        <View testID="routine-meds-past" style={{ marginTop: current.length ? 10 : 0 }}>
+          <Text style={{ fontSize: 13, fontWeight: "800", color: C.terracotta, marginBottom: 2 }}>
+            {t("health.routineMeds.pastTitle")}
+          </Text>
+          <Text style={{ fontSize: 12, color: C.mutedBrown, marginBottom: 10 }}>{t("health.routineMeds.pastHint")}</Text>
+          {past.map((item) => (
+            <RoutineMedRow key={item.key} item={item} petId={petId} dismissals={dismissals} onOpen={setOpen} />
+          ))}
+        </View>
+      ) : null}
       {open ? (
         <DoseHistorySheet item={open} petId={petId} dismissals={dismissals} onClose={() => setOpen(null)} />
       ) : null}

@@ -43,3 +43,16 @@ it("adds no item filter without routineId (the Today read is unchanged)", async 
   expect(calls.some((c) => c.text.includes("medical_care_item_id"))).toBe(false);
   expect(calls.some((c) => /routine_id = \?/.test(c.text))).toBe(false);
 });
+
+it("items=1 answers one row per routine item ever dosed (a deleted routine's course stays in the record)", async () => {
+  const res = await get("petId=5&items=1");
+  expect(res.status).toBe(200);
+  const main = calls.find((c) => c.text.includes("FROM health_medical_care_logs"));
+  expect(main.text).toContain("GROUP BY routine_id, medical_care_item_id");
+  expect(main.text).toContain("MIN(given_at)");
+  expect(main.text).toContain("app_user_has_pet_access");
+  expect(main.values).toContain("follow_up");
+  expect(main.text).not.toContain("deleted_at");
+  const body = await res.json();
+  expect(Array.isArray(body.items)).toBe(true);
+});

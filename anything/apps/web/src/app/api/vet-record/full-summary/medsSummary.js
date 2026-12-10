@@ -61,8 +61,10 @@ export function buildMedsSummary({ logs = [], routines = [], dismissals = [], pe
     return e;
   };
 
-  // 1. Routine care items (the routine is the list of what the pet is on).
+  // 1. Routine care items (the routine is the list of what the pet is on). A routine deleted during the window (a finished
+  //    course) is listed only when something was logged for it: its doses (step 3) or a skipped dose (step 4).
   const routineItemKeys = new Set();
+  const routineItemMeta = new Map();
   for (const r of routines) {
     const items = asObject(r.medical_care_details).medicalCareItems;
     if (!Array.isArray(items)) continue;
@@ -72,13 +74,15 @@ export function buildMedsSummary({ logs = [], routines = [], dismissals = [], pe
       if (!name) continue;
       const key = `r:${r.id}:${item.id}`;
       routineItemKeys.add(key);
-      make(key, {
+      const meta = {
         name,
         dose: item.dose || null,
         type: item.type || null,
         frequency: item.frequency || null,
         source: "routine",
-      });
+      };
+      routineItemMeta.set(key, meta);
+      if (!r.deleted_at) make(key, meta);
     }
   }
 
@@ -99,7 +103,7 @@ export function buildMedsSummary({ logs = [], routines = [], dismissals = [], pe
   for (const l of sorted) {
     if (l.care_type === "vaccine") continue;
     const key = keyForLog(l);
-    const e = make(key, { name: l.name, dose: l.dose || null, type: l.care_type || null, source: "log" });
+    const e = make(key, routineItemMeta.get(key) ?? { name: l.name, dose: l.dose || null, type: l.care_type || null, source: "log" });
     if (!e.dose && l.dose) e.dose = l.dose;
     const status = lower(l.status);
     const reaction = asObject(l.reaction_or_issue);
@@ -136,7 +140,7 @@ export function buildMedsSummary({ logs = [], routines = [], dismissals = [], pe
       const day = dayOf(d.scheduled_date) ?? dayOf(d.dismissed_at);
       if (day && doseDays.get(key)?.has(day)) break;
       counted.add(k);
-      const e = entries.get(key);
+      const e = make(key, routineItemMeta.get(key));
       e.missed += 1;
       e.total += 1;
       break;

@@ -15,6 +15,8 @@ import { toDateStr } from "./wellnessLog";
 // Vaccines have their own history (pet_vaccinations, written through from the vaccine log), so they are not listed here.
 const EXCLUDED_TYPES = new Set(["vaccine"]);
 const DOSE_STATUSES = new Set(["given", "completed", "issue_reported"]);
+// A dose logged and later corrected to "skipped" from the clinical history keeps its row (and its notes) with this status.
+const LOGGED_SKIP = "skipped";
 
 const asObject = (v) => {
   if (v && typeof v === "object") return v;
@@ -67,9 +69,49 @@ export function routineCareItems(routines, { petId } = {}) {
         startDate: item.startDate || null,
         endDate: item.endDate || null,
         active: r.is_active !== false && r.isActive !== false,
+        ended: false,
       });
     }
   }
+  return out;
+}
+
+/**
+ * Pure: the treatments that are no longer routines but were given (a finished antibiotic course whose routine was deleted,
+ * or an item removed from a routine). Read from the dose logs' per-item summary (GET medical-care-logs?items=1), so the
+ * clinical history keeps them with their first and last dose. Items still in a routine (`current`) are left out.
+ * Each: the routineCareItems shape with ended: true, active: false, firstAt, lastAt, doseCount.
+ */
+export function pastCareItems(summary, current = []) {
+  const have = new Set((current || []).map((i) => i.key));
+  const out = [];
+  for (const row of summary || []) {
+    if (!row || row.routine_id == null || row.medical_care_item_id == null) continue;
+    if (row.care_type === "vaccine") continue;
+    const key = `${row.routine_id}:${row.medical_care_item_id}`;
+    if (have.has(key)) continue;
+    have.add(key);
+    const name = (row.name || "").trim();
+    if (!name) continue;
+    out.push({
+      key,
+      routineId: row.routine_id,
+      itemId: String(row.medical_care_item_id),
+      name,
+      type: row.care_type || "other",
+      dose: row.dose || null,
+      frequency: null,
+      times: [],
+      startDate: null,
+      endDate: null,
+      active: false,
+      ended: true,
+      firstAt: row.first_at ?? null,
+      lastAt: row.last_at ?? null,
+      doseCount: Number(row.doses) || 0,
+    });
+  }
+  out.sort((a, b) => new Date(b.lastAt || 0) - new Date(a.lastAt || 0));
   return out;
 }
 
@@ -115,7 +157,7 @@ export function buildDoseHistory(logs, dismissals, { routineId, itemId } = {}) {
       followUps.push(log);
       continue;
     }
-    if (!DOSE_STATUSES.has(log.status)) continue;
+    if (!DOSE_STATUSES.has(log.status) && log.status !== LOGGED_SKIP) continue;
     const key = doseKey(log);
     if (!doses.has(key)) {
       doses.set(key, {
@@ -125,18 +167,22 @@ export function buildDoseHistory(logs, dismissals, { routineId, itemId } = {}) {
         dose: log.dose || null,
         loggedBy: log.logged_by_name ?? null,
         notes: [],
+        logIds: [],
       });
     }
     const entry = doses.get(key);
-    // Two rows for the same dose (two family members tapped "given"): an issue wins over a plain given.
+    if (log.id != null) entry.logIds.push(log.id);
+    // Two rows for the same dose (two family members tapped "given"): an issue wins over a plain given, and a given over
+    // a skip.
     if (log.status === "issue_reported") entry.status = "issue_reported";
+    else if (entry.status === LOGGED_SKIP && DOSE_STATUSES.has(log.status)) entry.status = log.status;
     if (log.notes || log.status === "issue_reported") entry.notes.push(noteOf(log));
   }
   for (const log of followUps) {
     const key = doseKey(log);
     let entry = doses.get(key);
     if (!entry) {
-      entry = { key, at: log.given_at, status: "note_only", dose: log.dose || null, loggedBy: null, notes: [] };
+      entry = { key, at: log.given_at, status: "note_only", dose: log.dose || null, loggedBy: null, notes: [], logIds: [] };
       doses.set(key, entry);
     }
     entry.notes.push(noteOf(log));
@@ -147,6 +193,10 @@ export function buildDoseHistory(logs, dismissals, { routineId, itemId } = {}) {
     [...doses.values()].filter((e) => e.status !== "note_only").map((e) => toDateStr(e.at)),
   );
   const skips = new Map();
+  const noteOnlyAt = new Map(); // epoch ms -> note_only entry (a note added to a skipped day, saved at that day's noon)
+  for (const e of doses.values()) {
+    if (e.status === "note_only") noteOnlyAt.set(new Date(e.at).getTime(), e);
+  }
   for (const d of dismissals || []) {
     if (!isItemDismissal(d, routineId, itemId)) continue;
     const sd = d.scheduled_date;
@@ -155,15 +205,25 @@ export function buildDoseHistory(logs, dismissals, { routineId, itemId } = {}) {
       (sd instanceof Date && !Number.isNaN(sd.getTime()) ? sd.toISOString().slice(0, 10) : null) ||
       toDateStr(d.dismissed_at);
     if (!day || doseDays.has(day) || skips.has(d.instance_key)) continue;
-    skips.set(d.instance_key, {
+    const at = `${day}T12:00:00`;
+    const skip = {
       key: `skip:${d.instance_key}`,
-      at: `${day}T12:00:00`,
+      at,
       day,
       status: "skipped",
       dose: null,
       loggedBy: null,
       notes: [],
-    });
+      logIds: [],
+    };
+    // A note added to this skip later (saved at the day's noon) belongs to it, not to an entry of its own.
+    const noted = noteOnlyAt.get(new Date(at).getTime());
+    if (noted) {
+      skip.notes = noted.notes;
+      doses.delete(noted.key);
+      noteOnlyAt.delete(new Date(at).getTime());
+    }
+    skips.set(d.instance_key, skip);
   }
 
   const entries = [...doses.values(), ...skips.values()];
@@ -175,7 +235,7 @@ export function buildDoseHistory(logs, dismissals, { routineId, itemId } = {}) {
     entries,
     counts: {
       given: given.length,
-      skipped: skips.size,
+      skipped: entries.filter((e) => e.status === LOGGED_SKIP).length,
       issues: entries.filter((e) => e.status === "issue_reported").length,
       notes: entries.reduce((s, e) => s + e.notes.filter((n) => n.text).length, 0),
     },

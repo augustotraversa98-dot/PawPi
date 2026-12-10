@@ -1125,6 +1125,18 @@
       "loadError": "No pudimos cargar el historial. Probá de nuevo.",
       "reaction": "Hubo una reacción",
       "noteLabel": "Nota: {{text}}",
+      "pastTitle": "Tratamientos anteriores",
+      "pastHint": "Rutinas que terminaron o se borraron. Sus dosis y notas quedan acá.",
+      "period": "Del {{from}} al {{to}}",
+      "doseCount_one": "{{count}} dosis registrada",
+      "doseCount_other": "{{count}} dosis registradas",
+      "ended": "Terminado",
+      "changeStatus": "Cambiar",
+      "changeStatusA11y": "Cambiar el estado de la dosis del {{date}}",
+      "addNote": "Agregar nota",
+      "editNotes": "Notas ({{count}})",
+      "statusSaved": "Dosis actualizada",
+      "noteSaved": "Nota guardada",
       "status": {
         "given": "Dada",
         "completed": "Hecha",
@@ -7620,6 +7632,7 @@
     "chatDraft": "¡Hola! Tengo una duda sobre el tratamiento de {{name}} ({{medicine}}): ",
     "theTreatment": "el tratamiento",
     "prescribedByVet": "Recetado por {{vet}}",
+    "vetLockedAll": "Lo envió la veterinaria. Solo la veterinaria puede cambiar este tratamiento.",
     "prescribedLocked": "Lo indicó la veterinaria con este tratamiento, así que no se puede cambiar."
   },
   "payments": {

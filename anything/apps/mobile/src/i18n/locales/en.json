@@ -1125,6 +1125,18 @@
       "loadError": "We couldn't load the history. Try again.",
       "reaction": "Reaction noticed",
       "noteLabel": "Note: {{text}}",
+      "pastTitle": "Past treatments",
+      "pastHint": "Routines that ended or were deleted. Their doses and notes stay here.",
+      "period": "{{from}} to {{to}}",
+      "doseCount_one": "{{count}} dose logged",
+      "doseCount_other": "{{count}} doses logged",
+      "ended": "Ended",
+      "changeStatus": "Change",
+      "changeStatusA11y": "Change the status of the dose on {{date}}",
+      "addNote": "Add a note",
+      "editNotes": "Notes ({{count}})",
+      "statusSaved": "Dose updated",
+      "noteSaved": "Note saved",
       "status": {
         "given": "Given",
         "completed": "Done",
@@ -7620,6 +7632,7 @@
     "chatDraft": "Hi! I have a question about {{name}}'s treatment ({{medicine}}): ",
     "theTreatment": "the treatment",
     "prescribedByVet": "Prescribed by {{vet}}",
+    "vetLockedAll": "Sent by the vet. Only the vet can change this treatment.",
     "prescribedLocked": "Sent by the vet with this treatment, so it can't be changed."
   },
   "payments": {

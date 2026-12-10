@@ -90,11 +90,7 @@ export function presentPlan(row) {
   };
 }
 
-const VET_LOCKED = ["carePlanId", "prescribedBy", "prescribedByProviderId"];
-
-/** An edit of a routine a vet's treatment created keeps the vet's fields as stored. Used by PUT /api/routines. */
-export function keepVetPrescriber(incoming, stored) {
-  if (!incoming || typeof incoming !== "object") return incoming;
+const parseDetails = (stored) => {
   let prev = stored;
   if (typeof prev === "string") {
     try {
@@ -103,12 +99,24 @@ export function keepVetPrescriber(incoming, stored) {
       prev = null;
     }
   }
-  if (!prev || typeof prev !== "object" || prev.carePlanId == null) return incoming;
-  const out = { ...incoming };
-  for (const key of VET_LOCKED) {
-    if (prev[key] !== undefined) out[key] = prev[key];
-  }
-  return out;
+  return prev && typeof prev === "object" ? prev : null;
+};
+
+/** A routine created by accepting a vet's treatment (0177): its medication details carry the plan's id. */
+export function isVetPrescribed(storedMedicationDetails) {
+  return parseDetails(storedMedicationDetails)?.carePlanId != null;
+}
+
+/**
+ * An edit of a routine a vet's treatment created keeps ALL the vet's medication details as stored (Tats, Dec 2026: the
+ * owner accepts or declines a treatment, never edits it): the medicine, dose, prescriber, instructions and dates.
+ * Used by PUT /api/routines, which also keeps the routine's title, schedule and notes.
+ */
+export function keepVetPrescriber(incoming, stored) {
+  if (!incoming || typeof incoming !== "object") return incoming;
+  const prev = parseDetails(stored);
+  if (!prev || prev.carePlanId == null) return incoming;
+  return { ...prev };
 }
 
 export const PLAN_SELECT = (where) => sql`
