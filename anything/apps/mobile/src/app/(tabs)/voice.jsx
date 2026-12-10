@@ -18,12 +18,18 @@ import { useIsOnline } from "@/utils/connectivity";
 import { canDoOnPet } from "@/utils/petPermissions";
 import { MAX_TEXT_LENGTH } from "@/utils/smartEntry/api";
 import { grantVoiceConsent, hasVoiceConsent } from "@/utils/smartEntry/voiceConsent";
+import { routeSpoken, searchRoute } from "@/utils/voiceRoute";
+import { trackFunnel } from "@/telemetry/track";
 
 // The VOICE tab (centre of the bar since 2026-12-10, where "Care" used to be; Care is now in the Profile menu).
 //
-// One big button: tap, say it, tap again. What was said opens in Quick add (/quick-add?text=…), where the owner checks the
-// words and taps Review; the server then PROPOSES records and reminders and nothing is saved until they confirm. The text is
-// never sent to the AI on its own: the voice consent says that happens when the owner taps Review.
+// One big button: tap, say it, tap again. utils/voiceRoute decides where the words go, offline (no AI call, no cost):
+//   • a SEARCH ("vets near me", "grooming on Saturday", "turnos disponibles mañana", "dog food in stock") opens the full
+//     Services search (/service/discover?q=…&all=1), which runs the same words: free slots, open now, near me, products in stock.
+//   • anything else opens Quick add (/quick-add?text=…), where the owner checks the words and taps Review; the server then
+//     PROPOSES records and reminders and nothing is saved until they confirm. If Claude reads a search there, Review offers it.
+// The text is never sent to the AI on its own: the voice consent says that happens when the owner taps Review.
+// Searching needs no pet; logging does (the screen says so, and a log take without one stays here with that line).
 //
 // Below the button, a short overview of what voice can do and its limits (seconds per take from the server's status, and
 // the daily number of recorded takes when the server says it). A future paid plan only changes those numbers and the
@@ -45,6 +51,9 @@ function useVoiceTab() {
   const { data: allPets } = usePetProfile();
 
   const allowed = !!pet && canDoOnPet(pet, "smartEntry");
+  // Why a LOG can't be added (search still works), or null.
+  const logBlocked = petLoading && !pet ? null : !pet ? "noPet" : !allowed ? "notAllowed" : null;
+  const [stayed, setStayed] = useState(null); // a log take that could not open Quick add: why
   // The pets' names help the provider hear "Mango" as a name (keyterms), as in Quick add.
   const petNames = useMemo(() => {
     if (!allowed) return [];
@@ -62,6 +71,11 @@ function useVoiceTab() {
   const mode = voice.mode === "recorded" ? "recorded" : "dictation";
   const language = String(i18n?.language || "es").slice(0, 2) === "en" ? "en" : "es";
 
+  const petNamesRef = useRef(petNames);
+  petNamesRef.current = petNames;
+  const logBlockedRef = useRef(logBlocked);
+  logBlockedRef.current = logBlocked;
+
   // Leaving the tab mid-take drops it: nothing is sent and nothing opens later on another tab.
   const focused = useRef(isFocused);
   focused.current = isFocused;
@@ -73,7 +87,7 @@ function useVoiceTab() {
     }
   }, [isFocused, cancel]);
 
-  // A take that ends with words opens Quick add with them.
+  // A take that ends with words opens the search or Quick add with them.
   const wasActive = useRef(false);
   useEffect(() => {
     if (voice.active) {
@@ -84,17 +98,31 @@ function useVoiceTab() {
     wasActive.current = false;
     const said = heard.current.trim();
     heard.current = "";
-    if (said && focused.current) router.push({ pathname: "/quick-add", params: { text: said } });
+    if (!said || !focused.current) return;
+    trackFunnel("voice", "voice_take");
+    const route = routeSpoken(said, { petNames: petNamesRef.current });
+    if (route.to === "search") {
+      trackFunnel("voice", "voice_search");
+      router.push(searchRoute(said));
+      return;
+    }
+    if (logBlockedRef.current) {
+      setStayed(logBlockedRef.current);
+      return;
+    }
+    trackFunnel("voice", "voice_log");
+    router.push({ pathname: "/quick-add", params: { text: said } });
   }, [voice.active, router]);
 
-  const loading = !info.known || (petLoading && !pet);
-  // Why the button can't start a take, or null.
-  const blocked = loading ? "loading" : !info.enabled ? "disabled" : !pet ? "noPet" : !allowed ? "notAllowed" : !online ? "offline" : null;
+  const loading = !info.known;
+  // Why the button can't start a take, or null. No pet (or a view-only pet) does not block: voice can still search.
+  const blocked = loading ? "loading" : !info.enabled ? "disabled" : !online ? "offline" : null;
 
   const [asking, setAsking] = useState(false);
   const checking = useRef(false);
   const record = () => {
     heard.current = "";
+    setStayed(null);
     voice.start({ base: "", language });
   };
   const onMic = async () => {
@@ -139,6 +167,8 @@ function useVoiceTab() {
     mode,
     provider: info.voiceProvider,
     blocked,
+    logBlocked,
+    stayed,
     petName: pet?.name || "",
     seconds,
     dailyTakes,
@@ -147,7 +177,7 @@ function useVoiceTab() {
     allow,
     notNow: () => setAsking(false),
     typeInstead: () => router.push("/quick-add"),
-    openSearch: () => router.push("/(tabs)/services"),
+    openSearch: () => router.push({ pathname: "/service/discover", params: { all: "1" } }),
   };
 }
 
@@ -236,6 +266,9 @@ function StatusLine({ tab }) {
   else if (voice.problem) {
     line = t(`smartEntry.voice.${voice.problem}`);
     testID = `voice-tab-problem-${voice.problem}`;
+  } else if (tab.stayed) {
+    line = t(`voiceHome.${tab.stayed}`);
+    testID = `voice-tab-stayed-${tab.stayed}`;
   } else if (blocked && blocked !== "loading") {
     line = blocked === "disabled" ? t("smartEntry.problem.disabled") : t(`voiceHome.${blocked}`);
     testID = `voice-tab-blocked-${blocked}`;
@@ -268,6 +301,12 @@ function StatusLine({ tab }) {
             {t("smartEntry.voice.openSettings")}
           </Text>
         </TouchableOpacity>
+      )}
+      {/* No pet / view-only pet: voice still searches; say that logging needs a pet (once, not over another line). */}
+      {!!tab.logBlocked && !tab.stayed && !voice.active && !blocked && (
+        <Text testID={`voice-tab-lognote-${tab.logBlocked}`} style={[TYPE.callout, { color: COLORS.mutedBrown, textAlign: "center" }]}>
+          {t(`voiceHome.${tab.logBlocked}`)}
+        </Text>
       )}
     </View>
   );

@@ -263,6 +263,8 @@ export const FUNNELS = {
   services: ['services_tab', 'discover_view', 'provider_view', 'booking_start', 'booking_done'],
   health_logging: ['health_tab', 'track_open', 'log_saved'],
   routines: ['routines_open', 'routine_form_open', 'routine_saved'],
+  // Voice tab: a take with words, then where it went (search straight away, a search Claude found at Review, or Quick add).
+  voice: ['voice_take', 'voice_search', 'voice_search_review', 'voice_log'],
 };
 
 // -- areas (mirror of src/lib/telemetry/areas.js AREAS; a test keeps them equal) -----------------------------

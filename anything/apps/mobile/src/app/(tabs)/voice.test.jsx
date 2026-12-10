@@ -1,5 +1,5 @@
-// The Voice tab (centre of the bar since 2026-12-10): one big button, consent before the first take, what was said opens
-// in Quick add for review (never sent on its own), the overview and limits in EN and ES, every blocked state says why,
+// The Voice tab (centre of the bar since 2026-12-10): one big button, consent before the first take, a search ("vets near
+// me") opens the Services search and anything else opens Quick add for review (never sent to the AI on its own), the overview and limits in EN and ES, every blocked state says why,
 // and leaving the tab drops a take. The voice hooks are faked: their own behaviour is covered by quick-add.voice.test.
 
 import React from "react";
@@ -163,10 +163,48 @@ test("leaving the tab drops the take: cancelled, and nothing opens later", () =>
   expect(mockPush).not.toHaveBeenCalled();
 });
 
+test("a search opens the full Services search with the words, not Quick add (EN + ES)", () => {
+  const screen = render(<VoiceTab />);
+  setVoice(screen, { status: "transcribing", active: true });
+  act(() => mockOnText("grooming on Saturday near me"));
+  setVoice(screen, { status: "idle", active: false });
+  expect(mockPush).toHaveBeenCalledWith({ pathname: "/service/discover", params: { q: "grooming on Saturday near me", all: "1" } });
+
+  setVoice(screen, { status: "transcribing", active: true });
+  act(() => mockOnText("turnos disponibles mañana"));
+  setVoice(screen, { status: "idle", active: false });
+  expect(mockPush).toHaveBeenLastCalledWith({ pathname: "/service/discover", params: { q: "turnos disponibles mañana", all: "1" } });
+  expect(mockPush).not.toHaveBeenCalledWith(expect.objectContaining({ pathname: "/quick-add" }));
+});
+
+test.each([
+  ["no pet", () => (mockPet = undefined), "noPet"],
+  ["a shared pet this person may only see", () => (mockPet = { ...PET, is_shared: true, access_role: "caregiver" }), "notAllowed"],
+])("%s: voice still searches; a log take stays here and says why", async (_, arrange, why) => {
+  arrange();
+  await AsyncStorage.setItem(voiceConsentKey(42, "recorded"), "granted");
+  const screen = render(<VoiceTab />);
+  expect(screen.getByTestId(`voice-tab-lognote-${why}`)).toBeTruthy();
+  const mic = screen.getByTestId("voice-tab-mic");
+  expect(mic.props.accessibilityState.disabled).toBe(false);
+  fireEvent.press(mic);
+  await waitFor(() => expect(mockVoice.start).toHaveBeenCalledTimes(1));
+
+  setVoice(screen, { status: "transcribing", active: true });
+  act(() => mockOnText("vets near me"));
+  setVoice(screen, { status: "idle", active: false });
+  expect(mockPush).toHaveBeenCalledWith({ pathname: "/service/discover", params: { q: "vets near me", all: "1" } });
+
+  mockPush.mockClear();
+  setVoice(screen, { status: "transcribing", active: true });
+  act(() => mockOnText("she ate 200 g at 8"));
+  setVoice(screen, { status: "idle", active: false });
+  expect(mockPush).not.toHaveBeenCalled();
+  expect(screen.getByTestId(`voice-tab-stayed-${why}`)).toBeTruthy();
+});
+
 test.each([
   ["offline", () => (mockOnline = false), "voice-tab-blocked-offline"],
-  ["no pet", () => (mockPet = undefined), "voice-tab-blocked-noPet"],
-  ["a shared pet this person may only see", () => (mockPet = { ...PET, is_shared: true, access_role: "caregiver" }), "voice-tab-blocked-notAllowed"],
   ["switched off on the server", () => (mockInfo = { ...mockInfo, enabled: false }), "voice-tab-blocked-disabled"],
 ])("%s: the button is disabled and the screen says why", async (_, arrange, testID) => {
   arrange();
@@ -189,10 +227,10 @@ test("no voice on this phone: the button opens Quick add to type", async () => {
   expect(mockPush).toHaveBeenCalledWith("/quick-add");
 });
 
-test("the find row opens the Stores tab and 'type instead' opens Quick add", () => {
+test("the find row opens the full search and 'type instead' opens Quick add", () => {
   const screen = render(<VoiceTab />);
   fireEvent.press(screen.getByTestId("voice-tab-find"));
-  expect(mockPush).toHaveBeenLastCalledWith("/(tabs)/services");
+  expect(mockPush).toHaveBeenLastCalledWith({ pathname: "/service/discover", params: { all: "1" } });
   fireEvent.press(screen.getByTestId("voice-tab-type"));
   expect(mockPush).toHaveBeenLastCalledWith("/quick-add");
 });
