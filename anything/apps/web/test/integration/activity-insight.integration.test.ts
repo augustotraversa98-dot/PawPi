@@ -159,3 +159,20 @@ describe("app_activity_cohort — no temp table, stable on one reused connection
     }
   });
 });
+
+// Production stores the pinned path as "public, pg_temp" (with a space); verify_0186 read FAIL on that after a
+// correct apply. Both spellings must read PASS.
+describe("verify_0186.sql", () => {
+  const verify = () => readFileSync(join(MIGRATIONS_DIR, "..", "verify_0186.sql"), "utf8");
+  const statuses = async () => (await raw.unsafe(verify())).map((r: any) => r.status);
+
+  it("reads all PASS after 0186, whichever way the search_path is spelled", async () => {
+    expect(await statuses()).toEqual(["PASS", "PASS", "PASS"]);
+    await raw.unsafe(`alter function app_activity_cohort(integer, integer, date, integer) set search_path = 'public, pg_temp'`);
+    try {
+      expect(await statuses()).toEqual(["PASS", "PASS", "PASS"]);
+    } finally {
+      await raw.unsafe(`alter function app_activity_cohort(integer, integer, date, integer) set search_path = public, pg_temp`);
+    }
+  });
+});
