@@ -14,6 +14,8 @@
 // user's entry can never be served to another.
 
 import { carriesSessionExpiredCode, wasBearerSent } from "@/utils/auth/sessionHealth";
+import { isConnectionFailure } from "@/utils/offlineOutbox";
+import { readSnapshot, saveSnapshot } from "@/utils/offlineSnapshot";
 import { noteAccessVersion, reconcileSharedPets } from "@/store/petAccessStore";
 
 export const PETS_QUERY_KEY = ["pets"];
@@ -33,7 +35,19 @@ export const PETS_LIST_URL = "/api/pets?include_shared=1";
 // response so the EntryPoint can tell an auth failure (401/403) from a transient one; `signal`
 // lets it bound the launch read.
 export async function fetchPets({ signal } = {}) {
-  const response = await fetch(PETS_LIST_URL, signal ? { signal } : undefined);
+  let response;
+  try {
+    response = await fetch(PETS_LIST_URL, signal ? { signal } : undefined);
+  } catch (error) {
+    // Offline (no network): the pets last read on this phone, so a cold start in airplane mode still opens on the dog
+    // and Health > Today can show its reminders (utils/offlineSnapshot). Only a CONNECTION failure falls back: a server
+    // answer (401, 5xx…) is handled below as before. The access bookkeeping is skipped: a stored list says nothing new.
+    if (isConnectionFailure(error, {})) {
+      const stored = await readSnapshot("pets");
+      if (Array.isArray(stored)) return stored;
+    }
+    throw error;
+  }
   if (!response.ok) {
     const error = new Error("Failed to fetch pets");
     error.status = response.status;
@@ -72,6 +86,7 @@ export async function fetchPets({ signal } = {}) {
       // housekeeping only: the list itself is still returned
     }
   }
+  saveSnapshot("pets", data.pets).catch(() => {});
   return data.pets;
 }
 
