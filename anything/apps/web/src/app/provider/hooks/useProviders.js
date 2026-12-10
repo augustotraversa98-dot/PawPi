@@ -672,6 +672,19 @@ export function useBusinessTranscribe(providerId) {
   });
 }
 
+// "Do it by voice": POST .../voice/actions { text, today, locale } → { actions, degraded } — PROPOSED panel actions.
+// Writes NOTHING: each one is accepted through its own existing route (and that route's own permission check).
+export function usePanelVoiceActions(providerId) {
+  return useMutation({
+    mutationFn: (body) =>
+      getJson(`/api/providers/${providerId}/voice/actions`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(body ?? {}),
+      }),
+  });
+}
+
 // Publish / unpublish — the single status toggle (POST .../publish {status}).
 // status is 'draft' | 'published'. On success refresh the same caches so the
 // shell + profile reflect the new state.
@@ -1392,6 +1405,25 @@ export function useAddVetNote(providerId, petId) {
       queryClient.invalidateQueries({
         queryKey: petRecordKey(providerId, petId),
       });
+    },
+  });
+}
+
+// The same vet note write as useAddVetNote, with the pet chosen per call ("Do it by voice" picks it from what was said).
+// mutate({ petId, note }) — still gated only by the owner's care grant server-side.
+export function useAddVetNoteForPet(providerId) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ petId, ...body }) => {
+      const data = await getJson(petNotesUrl(providerId, petId), {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(body),
+      });
+      return data.note;
+    },
+    onSuccess: (_note, { petId }) => {
+      queryClient.invalidateQueries({ queryKey: petRecordKey(providerId, petId) });
     },
   });
 }

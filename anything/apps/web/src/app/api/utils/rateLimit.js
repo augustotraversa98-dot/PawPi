@@ -145,6 +145,11 @@ export const RATE_LIMITS = {
   business_transcribe: { limit: 15, windowSeconds: 600 },
   business_transcribe_daily: { limit: 60, windowSeconds: 86400 },
   business_transcribe_all_daily: { limit: 1000, windowSeconds: 86400 },
+  // Panel voice actions ("Do it by voice"): one cheap Haiku call each (< $0.001), so the shared bucket caps the whole
+  // feature at about $1.50 a day even if every business used it all day.
+  panel_voice: { limit: 20, windowSeconds: 600 },
+  panel_voice_daily: { limit: 80, windowSeconds: 86400 },
+  panel_voice_all_daily: { limit: 1500, windowSeconds: 86400 },
 };
 
 const RATE_LIMITED_CODE = 'rate_limited';
