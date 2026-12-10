@@ -109,6 +109,25 @@ describe("driver share", () => {
     expect(getByTestId("driver-denied")).toBeTruthy();
   });
 
+  // Once refused for good the "Share live location" button can no longer bring the prompt back: the driver gets a way
+  // to the phone's settings instead of a red note and a button that silently does nothing.
+  it("offers Open settings when permission is denied", async () => {
+    const { Linking } = require("react-native");
+    const openSettings = jest.spyOn(Linking, "openSettings").mockResolvedValue(undefined);
+    mockParams = { tripId: "7", mode: "driver", providerId: "100" };
+    mockReq.mockResolvedValue({ status: "denied", canAskAgain: false });
+    try {
+      const { getByTestId, queryByTestId } = render(<TransportTrackScreen />);
+      expect(queryByTestId("driver-open-settings")).toBeNull();
+      fireEvent.press(getByTestId("driver-share-toggle"));
+      await waitFor(() => expect(getByTestId("driver-open-settings")).toBeTruthy());
+      fireEvent.press(getByTestId("driver-open-settings"));
+      expect(openSettings).toHaveBeenCalled();
+    } finally {
+      openSettings.mockRestore();
+    }
+  });
+
   it("hides sharing controls and shows a notice when the trip is not en_route", () => {
     mockParams = { tripId: "7", mode: "driver", providerId: "100" };
     mockTrack = {
