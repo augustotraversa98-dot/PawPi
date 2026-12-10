@@ -46,6 +46,10 @@ beforeAll(async () => {
   process.env.DATABASE_URL = url.toString();
   process.env.DATABASE_SSL = "disable";
   ({ api } = (await import("../../__create/route-builder")) as any);
+  // Earlier files on the shared cluster re-run older migrations (0147, 0148, 0161, …) that each rewrite the notification
+  // type list without 0177's care_plan_* types. Put 0177's list (the latest) back, straight from the migration.
+  const m0177 = await readFile(path.resolve(MIGRATIONS_DIR, "0177_vet_care_plans.sql"), "utf8");
+  await raw.unsafe(m0177.slice(m0177.indexOf("alter table notifications drop constraint if exists notifications_type_check")));
 });
 afterAll(async () => { await raw.end(); });
 afterEach(async () => { await resetDb(raw); authState.session = null; });
