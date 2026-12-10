@@ -244,6 +244,34 @@ export function isInstanceResolved(reminder, index) {
   }
 }
 
+// Which recurring check an instance belongs to, for wellness and photo checks; null for every other type. Doses
+// (medical care) and vet appointments are NOT grouped: each missed dose is its own fact.
+export function checkGroupKey(reminder) {
+  if (!reminder || reminder.routineId == null) return null;
+  if (reminder.type === "wellness_check") {
+    return `w:${reminder.routineId}:${reminder.checkType ?? ""}:${reminder.wellnessCheckItemIndex ?? ""}`;
+  }
+  if (reminder.type === "photo_check") {
+    return `p:${reminder.routineId}:${reminder.relatedBodyArea ?? ""}`;
+  }
+  return null;
+}
+
+// The newest past-due instance of each recurring check. A weekly "Chequeo de bienestar" never done showed one
+// "Vencidos" card per missed Sunday, back to the start of the 30-day window (TestFlight build 44: cards from
+// 15 November on 10 December), and a daily photo check missed for a month showed 30 cards, each skipped by hand.
+// You can't do last month's check now: doing (or skipping) today's covers it.
+function latestPastCheckInstances(reminders, now) {
+  const latest = new Map();
+  for (const r of reminders) {
+    const key = checkGroupKey(r);
+    if (key == null || !isPastDue(r, now)) continue;
+    const cur = latest.get(key);
+    if (cur == null || instanceTime(r) > instanceTime(cur)) latest.set(key, r);
+  }
+  return latest;
+}
+
 // Select the Overdue list: persistent-type instances scheduled in the past that are
 // neither resolved (logged) nor dismissed (skipped) nor actively snoozed. `now` is
 // injectable for tests. `dismissedKeys` is a Set of instance keys (reminder ids);
@@ -260,6 +288,7 @@ export function selectOverdueReminders({
   const nowMs = now instanceof Date ? now.getTime() : new Date(now).getTime();
   const seen = new Set();
   let overdue = [];
+  const latestCheck = latestPastCheckInstances(reminders, now);
 
   for (const reminder of reminders) {
     if (!reminder || !PERSISTENT_TYPES.has(reminder.type)) continue;
@@ -268,6 +297,11 @@ export function selectOverdueReminders({
     if (key == null || seen.has(key)) continue; // dedupe by id
 
     if (!isPastDue(reminder, now)) continue; // past only — the shared boundary
+
+    // A check (wellness or photo) is owed once: only its newest past occurrence can be overdue. An older one is
+    // replaced by the newer one, and gone once the newer one is done or skipped.
+    const checkKey = checkGroupKey(reminder);
+    if (checkKey != null && latestCheck.get(checkKey) !== reminder) continue;
 
     if (reminder.status === "completed" || reminder.status === "disabled") {
       continue;

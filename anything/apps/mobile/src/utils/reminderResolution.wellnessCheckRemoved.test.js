@@ -3,7 +3,8 @@
 // (index 1) stopped matching and each past Teeth check came back as missed ("Ayer", "mar 10:00", ...), while Coat's
 // old logs (index 0) marked Teeth done on days nobody checked its teeth. Built-in checks now match by check_type
 // (one per routine); custom checks and old logs with no check_type still match by position.
-import { buildResolutionIndex, buildOverdueReminders } from "./reminderResolution";
+import { buildResolutionIndex, isInstanceResolved } from "./reminderResolution";
+import { generateOverdueInstances } from "./reminderGenerator";
 import { ROUTINE_TYPES } from "../data/routinesData";
 
 const local = (m, d, h, min = 0) => new Date(2026, m, d, h, min, 0);
@@ -28,10 +29,15 @@ const log = (index, checkType, d) => ({
   check_type: checkType,
   values_json: { scheduledDate: dayStr(d) },
 });
-const overdue = (r, logs) =>
-  buildOverdueReminders({ routines: [r], index: buildResolutionIndex({ wellnessLogs: logs }), now: NOW }).map(
-    (o) => `${o.checkType} ${new Date(o.scheduledAt).getDate()}`,
-  );
+// Every past check NOT matched by a log, newest first. (Overdue itself lists only the newest open check per check,
+// see reminderResolution.checkGroupKey; this file is about which log matches which check.)
+const overdue = (r, logs) => {
+  const index = buildResolutionIndex({ wellnessLogs: logs });
+  return generateOverdueInstances(r, { lookbackDays: 30, now: NOW })
+    .filter((o) => !isInstanceResolved(o, index))
+    .sort((a, b) => new Date(b.scheduledAt) - new Date(a.scheduledAt))
+    .map((o) => `${o.checkType} ${new Date(o.scheduledAt).getDate()}`);
+};
 
 const COAT = check("w_coat", "skin_coat");
 const TEETH = check("w_teeth", "custom", { customName: "Dientes" });

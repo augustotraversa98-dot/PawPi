@@ -9,6 +9,7 @@
 import { buildResolutionIndex, buildOverdueReminders } from "./reminderResolution";
 import { stampSchedule, defaultItemFor } from "@/components/Health/Reminders/MedicalCareRoutineModal";
 import { stampWellnessSchedule } from "@/components/Health/Reminders/WellnessCheckRoutineModal";
+import { generateOverdueInstances } from "./reminderGenerator";
 import { ROUTINE_TYPES } from "../data/routinesData";
 
 export function defineScheduleEditedTests() {
@@ -70,13 +71,18 @@ export function defineScheduleEditedTests() {
     expect(days(overdue(wellness(edited)))).toEqual(["12/10 10:00"]);
   });
 
+  // The window the past checks are derived from. Overdue itself lists only the newest missed check (a check is
+  // owed once: reminderResolution.checkGroupKey), so the window is asserted on the generator.
+  const past = (routine) => generateOverdueInstances(routine, { lookbackDays: 30, now: NOW });
+
   test("an item with no stamp (never edited since) keeps its full Overdue window (today + 30 days)", () => {
-    expect(overdue(wellness({ frequency: "daily" })).length).toBe(31);
+    expect(past(wellness({ frequency: "daily" })).length).toBe(31);
+    expect(days(overdue(wellness({ frequency: "daily" })))).toEqual(["12/10 10:00"]);
   });
 
   test("a stamp from an earlier day: missed checks since that day still show", () => {
     const item = { frequency: "daily", scheduleSavedAt: local(11, 8, 18).toISOString() };
-    expect(days(overdue(wellness(item)))).toEqual(["12/10 10:00", "12/9 10:00", "12/8 10:00"]);
+    expect(days(past(wellness(item)).sort((a, b) => new Date(b.scheduledAt) - new Date(a.scheduledAt)))).toEqual(["12/10 10:00", "12/9 10:00", "12/8 10:00"]);
   });
 
   test("adding a 20:00 dose to a daily med lists no missed 20:00 dose on past days", () => {
