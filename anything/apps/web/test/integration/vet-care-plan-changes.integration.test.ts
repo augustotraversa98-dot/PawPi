@@ -249,3 +249,23 @@ describe("supabase/verify_0188.sql", () => {
     for (const r of rows) expect(`${r.ord} ${r.check_name}: ${r.status} (${r.detail})`).toMatch(/: PASS \(/);
   });
 });
+
+describe("supabase/verify_0188.sql before 0188 is applied", () => {
+  it("reads FAIL rows (never an error), so the migration workflow knows to apply it", async () => {
+    const file = path.resolve(MIGRATIONS_DIR, "..", "verify_0188.sql");
+    const ROLLBACK = new Error("rollback");
+    let rows: any[] = [];
+    await raw
+      .begin(async (tx) => {
+        await tx.unsafe("drop table vet_care_plan_changes cascade");
+        rows = await tx.unsafe(await readFile(file, "utf8"));
+        throw ROLLBACK;
+      })
+      .catch((e) => {
+        if (e !== ROLLBACK) throw e;
+      });
+    expect(rows.length).toBe(7);
+    expect(rows.find((r) => r.ord === 1).status).toBe("FAIL");
+    expect(rows.find((r) => r.ord === 3)).toMatchObject({ status: "FAIL", detail: "(missing)" });
+  });
+});
