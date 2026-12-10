@@ -395,6 +395,9 @@ the HTML, and only on the real page, is the matched route module id (`account/si
 page or a "Coming soon" placeholder. It cannot see a page that renders blank in the browser. Budget: 5 checks x 2 probes x 288 runs/day = about 89k executions in a 31-day month, under the 100k free-tier
 limit (a third probe would exceed it; a test enforces the budget).
 
+The web server also probes `/api/health/deep`'s `select 1` on its own every minute (`startDeepHealthSelfProbe`, off with `HEALTH_SELF_PROBE=off`),
+so `pawpi_health_deep_ok` and `P1-HealthDeepFailing` have a value even while these checks are not applied.
+
 Apply: see section 7. Checks only probe: **no alert is built on them yet.** Quick manual option for the total-outage gap: in Synthetic Monitoring set the checks' "alert sensitivity" (it creates `sm_check`
 alerts); route them like any other rule.
 

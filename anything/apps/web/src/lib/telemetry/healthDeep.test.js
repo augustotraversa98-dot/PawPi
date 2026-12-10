@@ -113,3 +113,85 @@ describe('runDeepHealth timeout', () => {
     expect(DEEP_HEALTH_TIMEOUT_MS).toBe(3000);
   });
 });
+
+describe('startDeepHealthSelfProbe (the P1 database alert is never blind)', () => {
+  const prodEnv = { NODE_ENV: 'production', DATABASE_URL: 'postgres://x' };
+  const fakeSchedule = () => {
+    const s = { fn: null, ms: null, unref: vi.fn() };
+    s.schedule = (fn, ms) => {
+      s.fn = fn;
+      s.ms = ms;
+      return { unref: s.unref };
+    };
+    return s;
+  };
+  beforeEach(async () => {
+    const { stopDeepHealthSelfProbe } = await import('./healthDeep.js');
+    stopDeepHealthSelfProbe(() => {});
+  });
+
+  it('in production: probes right away, then every minute on an unref\'d timer; idempotent', async () => {
+    const { startDeepHealthSelfProbe, SELF_PROBE_INTERVAL_MS } = await import('./healthDeep.js');
+    const s = fakeSchedule();
+    const run = vi.fn().mockResolvedValue({ ok: true });
+    expect(startDeepHealthSelfProbe({ env: prodEnv, run, schedule: s.schedule })).toBe(true);
+    expect(SELF_PROBE_INTERVAL_MS).toBe(60_000);
+    expect(s.ms).toBe(60_000);
+    expect(s.unref).toHaveBeenCalled();
+    await new Promise((r) => setTimeout(r, 0));
+    expect(run).toHaveBeenCalledTimes(1);
+    s.fn();
+    await new Promise((r) => setTimeout(r, 0));
+    expect(run).toHaveBeenCalledTimes(2);
+    const s2 = fakeSchedule();
+    expect(startDeepHealthSelfProbe({ env: prodEnv, run, schedule: s2.schedule })).toBe(true);
+    expect(s2.fn).toBeNull(); // no second loop
+  });
+
+  it('feeds the gauge with the real probe: 1 when the database answers, 0 when it does not', async () => {
+    const { startDeepHealthSelfProbe } = await import('./healthDeep.js');
+    const s = fakeSchedule();
+    h.pool.mockResolvedValue([{ ok: 1 }]);
+    startDeepHealthSelfProbe({ env: prodEnv, schedule: s.schedule });
+    await new Promise((r) => setTimeout(r, 10));
+    expect(gaugeValue()).toEqual([1]);
+    h.pool.mockRejectedValue(new Error('down'));
+    s.fn();
+    await new Promise((r) => setTimeout(r, 10));
+    expect(gaugeValue()).toEqual([0]);
+  });
+
+  it('skips a tick while the previous probe is still running, and never throws on a failing probe', async () => {
+    const { startDeepHealthSelfProbe } = await import('./healthDeep.js');
+    const s = fakeSchedule();
+    let finish;
+    const run = vi.fn(() => new Promise((r) => (finish = r)));
+    startDeepHealthSelfProbe({ env: prodEnv, run, schedule: s.schedule });
+    await new Promise((r) => setTimeout(r, 0));
+    s.fn();
+    await new Promise((r) => setTimeout(r, 0));
+    expect(run).toHaveBeenCalledTimes(1);
+    finish();
+    await new Promise((r) => setTimeout(r, 0));
+    run.mockImplementation(() => Promise.reject(new Error('boom')));
+    expect(() => s.fn()).not.toThrow();
+    await new Promise((r) => setTimeout(r, 0));
+    expect(run).toHaveBeenCalledTimes(2);
+  });
+
+  it('does nothing outside production, in tests, without a database, or when switched off', async () => {
+    const { startDeepHealthSelfProbe } = await import('./healthDeep.js');
+    for (const env of [
+      { NODE_ENV: 'development', DATABASE_URL: 'x' },
+      { ...prodEnv, VITEST: 'true' },
+      { NODE_ENV: 'production' },
+      { ...prodEnv, HEALTH_SELF_PROBE: 'off' },
+    ]) {
+      const s = fakeSchedule();
+      const run = vi.fn();
+      expect(startDeepHealthSelfProbe({ env, run, schedule: s.schedule })).toBe(false);
+      expect(s.fn).toBeNull();
+      expect(run).not.toHaveBeenCalled();
+    }
+  });
+});

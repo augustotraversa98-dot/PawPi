@@ -51,6 +51,7 @@ import {
 // all wrapped so they can never throw into a request.
 import { recordHttpRequest } from '../src/lib/telemetry/httpMetrics.js';
 import { startProcessMetrics } from '../src/lib/telemetry/process.js';
+import { startDeepHealthSelfProbe } from '../src/lib/telemetry/healthDeep.js';
 import { observeAuthorize } from '../src/lib/telemetry/business.js';
 import { instrumentAuthAdapter } from '../src/lib/telemetry/authMetrics.js';
 // Step E: structured access logs -> Loki (job="pawpi-web") and the deploy annotation. Both are no-ops without their env,
@@ -126,6 +127,8 @@ app.use('*', (c, next) => {
 });
 
 startProcessMetrics();
+// Keeps pawpi_health_deep_ok current (select 1 every minute) so the P1 "database unreachable" alert is never blind.
+startDeepHealthSelfProbe();
 try {
   // One Grafana "deploy" annotation per server start (needs RAILWAY_GIT_COMMIT_SHA + GRAFANA_URL + token). Timer is unref'd, not awaited.
   scheduleDeployAnnotation();

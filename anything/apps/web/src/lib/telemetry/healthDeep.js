@@ -60,3 +60,51 @@ export async function runDeepHealth({
   lastOk = ok;
   return { ok, db_ms: Date.now() - started, version };
 }
+
+// Self-probe (sweep 2026-12-10). The P1-HealthDeepFailing alert reads pawpi_health_deep_ok, but the gauge only had a value
+// after someone called /api/health/deep, and the Synthetic Monitoring checks that were meant to call it every 5 min were
+// never applied (they need GRAFANA_SM_* on the laptop). With no value the alert sits in "no data" = OK, so a database outage
+// would not have paged. The server now runs the same `select 1` probe on its own every minute, so the gauge (and the alert)
+// always has a current value. Uses the global pool (never a request transaction), so it is not counted in pawpi_db_* metrics.
+export const SELF_PROBE_INTERVAL_MS = 60_000;
+let selfProbeTimer = null;
+
+/**
+ * Idempotent; never throws. Production only by default (never in tests or local dev). The timer is unref'd so it can never
+ * keep the process alive, and an overlapping probe is skipped (a probe takes at most DEEP_HEALTH_TIMEOUT_MS anyway).
+ * @returns {boolean} true when a probe loop is running after the call
+ */
+export function startDeepHealthSelfProbe({
+  env = process.env,
+  intervalMs = SELF_PROBE_INTERVAL_MS,
+  run = runDeepHealth,
+  schedule = setInterval,
+} = {}) {
+  if (selfProbeTimer) return true;
+  try {
+    if (env.NODE_ENV !== 'production' || env.VITEST || !env.DATABASE_URL || env.HEALTH_SELF_PROBE === 'off') return false;
+    let inFlight = false;
+    const tick = () => {
+      if (inFlight) return;
+      inFlight = true;
+      Promise.resolve()
+        .then(() => run())
+        .catch(() => {})
+        .finally(() => {
+          inFlight = false;
+        });
+    };
+    selfProbeTimer = schedule(tick, intervalMs);
+    selfProbeTimer?.unref?.();
+    tick(); // first value right after boot instead of a minute of "no data"
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/** Test helper: stop the loop so the next start can run again. */
+export function stopDeepHealthSelfProbe(clear = clearInterval) {
+  if (selfProbeTimer) clear(selfProbeTimer);
+  selfProbeTimer = null;
+}
