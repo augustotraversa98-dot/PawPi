@@ -17,6 +17,7 @@ Everything is driven by one environment variable on the **PawPi** Railway servic
 | `ADMIN_CONSOLE_HOST` | The bare host, e.g. `admin-console.pawpi.info`. **Unset = the gate is off** and the server behaves exactly as before. |
 | `ADMIN_CONSOLE_URL` | Optional. The origin used in links (alert emails). Defaults to `https://<ADMIN_CONSOLE_HOST>`. |
 | `ADMIN_LEGACY_REDIRECT_UNTIL` | Optional `YYYY-MM-DD` (UTC). Until that day, `GET https://www.pawpi.info/admin/moderation` (the link in alert emails sent before the move) answers a 302 to `<ADMIN_CONSOLE_URL>/moderation` instead of 404. Unset = 404. |
+| `ADMIN_EMAIL_DOMAINS` | Optional, comma separated, e.g. `pawpi.info` (owner decision 2026-12-10). Only admin accounts whose sign-in email is on one of these domains (exact match, no subdomains) can use the console: others get "No access" at `/signin`, are refused on the console pages, and get 403 from `/api/admin/*`. **Unset = no rule.** Set it only after an admin account on that domain exists and has signed in once, or nobody can get in. Code: `adminEmailDomain.js`. |
 
 With `ADMIN_CONSOLE_HOST` set:
 
