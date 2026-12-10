@@ -36,6 +36,10 @@
  * @param {Array}   [outcome.pets]         - parsed pets array on a 200 response.
  * @param {Array}   [outcome.providers]    - providers the account is active staff
  *                                            of (best-effort; [] when none/unknown).
+ * @param {boolean} [outcome.onboarded]    - this phone already completed onboarding for the signed-in
+ *                                            account (AsyncStorage has_completed_onboarding, removed on
+ *                                            sign-out). With it a network / server failure enters the app
+ *                                            offline instead of the retry screen.
  * @param {Array}   [outcome.knownPets]    - pets this SESSION already had cached before this read
  *                                            (the React Query cache is cleared on every identity change,
  *                                            so they belong to the signed-in account). A 200 that comes
@@ -54,9 +58,18 @@ export function determinePetsRoute({
   pets,
   providers,
   knownPets,
+  onboarded,
 } = {}) {
+  // An owner who already finished onboarding on this phone, opening the app with no connection (airplane mode, a
+  // reminder tapped in a dead zone): straight into the app, still signed in. The screens show what they can and
+  // refresh by themselves once the phone is online; saves wait in the offline outbox. The retry screen used to be the
+  // only way forward, and both of its other exits sign the user out (TestFlight build 43: "I got kicked").
+  const canEnterOffline = onboarded === true;
+
   if (networkError) {
-    return { action: 'error' };
+    return canEnterOffline
+      ? { action: 'home', destination: '/(tabs)', offline: true }
+      : { action: 'error' };
   }
 
   if (status === 401 || status === 403) {
@@ -64,7 +77,9 @@ export function determinePetsRoute({
   }
 
   if (!ok) {
-    return { action: 'error' };
+    return canEnterOffline
+      ? { action: 'home', destination: '/(tabs)', offline: true }
+      : { action: 'error' };
   }
 
   if (pets && pets.length > 0) {

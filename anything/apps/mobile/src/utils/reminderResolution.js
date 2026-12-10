@@ -21,7 +21,14 @@
 //     (buildMedicalCareLogPayload), so the timestamp IS the instance identity. Exact
 //     match per instance — never per day: a morning "given" log must not resolve the
 //     same item's evening dose (day-level matching hid every later same-day instance,
-//     the bug behind "overdue never appears"). No same-day fallback, deliberately.
+//     the bug behind "overdue never appears"). No blanket same-day fallback, deliberately.
+//     ONE narrow exception for PAST days, by COUNT (resolveMedicalBySpareLogs): a dose log of that item whose time
+//     matches NO instance of that day (the time was edited afterwards, or the dose was logged by hand at another
+//     time) covers one still-open instance of the SAME local day, earliest first. One log never covers two
+//     instances, so a morning dose still cannot hide the evening one. Today is left exact (a dose moved to later
+//     today still shows when its new time passes; the owner decides). Without it, editing a daily med's time from
+//     20:00 to 01:12 turned yesterday's dose (logged at 20:00) into a phantom "Ayer 01:12" overdue card
+//     (TestFlight build 43).
 //   - vet appointment → resolution is the appointment's status, already filtered out
 //     upstream by useVetAppointmentReminders (it only returns scheduled/missed). Not
 //     reconciled here.
@@ -112,7 +119,77 @@ export function buildResolutionIndex({
     medicalKeys.add(`${log.routine_id}:${log.medical_care_item_id}:${t}`);
   }
 
-  return { wellnessKeys, maxWeightDate, maxPhotoDateByArea, medicalKeys };
+  // Dose logs (a follow-up note is not a dose) per routine + item + LOCAL day, as distinct epoch-ms times, for the
+  // count-based same-day match in resolveMedicalBySpareLogs.
+  const medicalDoseTimesByDay = new Map();
+  for (const log of medicalLogs) {
+    const t = new Date(log?.given_at ?? NaN).getTime();
+    if (log?.routine_id == null || log?.medical_care_item_id == null || Number.isNaN(t)) continue;
+    if (!MEDICAL_DOSE_STATUSES.has(log?.status)) continue;
+    const key = medicalDayKey(log.routine_id, log.medical_care_item_id, toDateStr(log.given_at));
+    if (!medicalDoseTimesByDay.has(key)) medicalDoseTimesByDay.set(key, new Set());
+    medicalDoseTimesByDay.get(key).add(t);
+  }
+
+  return { wellnessKeys, maxWeightDate, maxPhotoDateByArea, medicalKeys, medicalDoseTimesByDay };
+}
+
+// Statuses that record the dose itself (given, done, skipped on purpose, given with an issue). A follow-up note is
+// written against a dose that already has its own log, so it never counts as another dose.
+const MEDICAL_DOSE_STATUSES = new Set(["given", "completed", "skipped", "issue_reported"]);
+
+function medicalDayKey(routineId, itemId, day) {
+  return `${routineId}:${itemId}:${day}`;
+}
+
+function instanceTime(reminder) {
+  return new Date(reminder?.scheduledAt ?? reminder?.nextTriggerAt).getTime();
+}
+
+/**
+ * Count-based same-day match for medical care (see the header). `open` = medical instances not resolved by an exact
+ * match; `all` = every generated instance (open or not) so a log that exactly matches ANY instance is never spare.
+ * @returns {Set<string>} ids of the open instances a spare same-day dose log covers
+ */
+export function resolveMedicalBySpareLogs({ open = [], all = [], index, now = new Date() }) {
+  const covered = new Set();
+  const today = toDateStr(now instanceof Date ? now : new Date(now));
+  const byDay = index?.medicalDoseTimesByDay;
+  if (!byDay || byDay.size === 0 || open.length === 0) return covered;
+
+  const instanceTimesByDay = new Map();
+  for (const r of all) {
+    if (r?.type !== "medical_care") continue;
+    const t = instanceTime(r);
+    if (Number.isNaN(t)) continue;
+    const key = medicalDayKey(r.routineId, r.medicalCareItemId, toDateStr(r.scheduledAt ?? r.nextTriggerAt));
+    if (!instanceTimesByDay.has(key)) instanceTimesByDay.set(key, new Set());
+    instanceTimesByDay.get(key).add(t);
+  }
+
+  const openByDay = new Map();
+  for (const r of open) {
+    const day = toDateStr(r.scheduledAt ?? r.nextTriggerAt);
+    if (!day || day >= today) continue; // past days only
+    const key = medicalDayKey(r.routineId, r.medicalCareItemId, toDateStr(r.scheduledAt ?? r.nextTriggerAt));
+    if (!openByDay.has(key)) openByDay.set(key, []);
+    openByDay.get(key).push(r);
+  }
+
+  for (const [key, list] of openByDay) {
+    const logTimes = byDay.get(key);
+    if (!logTimes) continue;
+    const instTimes = instanceTimesByDay.get(key) || new Set();
+    let spare = 0;
+    for (const t of logTimes) if (!instTimes.has(t)) spare += 1;
+    if (spare === 0) continue;
+    list
+      .slice()
+      .sort((a, b) => instanceTime(a) - instanceTime(b))
+      .slice(0, spare)
+      .forEach((r) => covered.add(r.id));
+  }
+  return covered;
 }
 
 // Is this scheduled instance already logged in a DB source?
@@ -167,7 +244,7 @@ export function selectOverdueReminders({
 }) {
   const nowMs = now instanceof Date ? now.getTime() : new Date(now).getTime();
   const seen = new Set();
-  const overdue = [];
+  let overdue = [];
 
   for (const reminder of reminders) {
     if (!reminder || !PERSISTENT_TYPES.has(reminder.type)) continue;
@@ -187,6 +264,13 @@ export function selectOverdueReminders({
 
     seen.add(key);
     overdue.push(reminder);
+  }
+
+  // A dose logged that day at a time no instance has (the time was edited later) covers one open instance that day.
+  const openMedical = overdue.filter((r) => r.type === "medical_care");
+  if (openMedical.length > 0) {
+    const covered = resolveMedicalBySpareLogs({ open: openMedical, all: reminders, index, now });
+    if (covered.size > 0) overdue = overdue.filter((r) => !covered.has(r.id));
   }
 
   // Most recently due first.
