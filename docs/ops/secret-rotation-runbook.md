@@ -82,6 +82,7 @@ Suggested order for a full rotation (least disruptive first, most disruptive las
 | Variable(s) | Section |
 |---|---|
 | `DATABASE_URL`, `PLACES_DATABASE_URL`, `DEMO_DATABASE_URL`, `DATABASE_SSL` | 2.1 |
+| `ADMIN_TOTP_KEY` (admin console second factor) | 4.5 |
 | `SUPABASE_SERVICE_ROLE_KEY`, `SUPABASE_URL` | 3 |
 | `AUTH_SECRET`, `AUTH_URL`, `NOTIF_UNSUBSCRIBE_SECRET` | 4.1, 4.2 |
 | `AUTH_GOOGLE_ID`, `AUTH_GOOGLE_SECRET` | 4.3 |
@@ -234,6 +235,18 @@ Each secret below has the same five parts: **Name**, **Issued at**, **Rotate**, 
   Key ID / key pair makes web Apple sign-in fail.
 - **Verify:** `social-enabled` returns `"apple":true`; complete a web Apple sign-in; complete a native one on the device.
   Keep the old key until both pass.
+
+### 4.5 · `ADMIN_TOTP_KEY` (admin console second factor)
+
+- **Name:** `ADMIN_TOTP_KEY` (Railway). 32-byte key, 64 hex chars or base64. Encrypts each admin's authenticator-app
+  secret in `admin_totp` (migration 0189) and keys the hashes of their recovery codes. See `docs/admin-console-2fa.md`.
+- **Issued at:** nowhere; `openssl rand -hex 32` straight into the password manager.
+- **Rotate:** only if it leaked. Set the new value, **Deploy**, then in the Supabase SQL editor (as `postgres`)
+  `delete from admin_totp;` so every admin enrols again at the next sign-in (the old rows can no longer be read).
+- **Breaks:** every admin's second factor and recovery codes; each admin sees the QR set-up page at the next sign-in.
+  Removing the variable switches the second factor **off** (password only): never do that to "fix" a lockout.
+- **Verify:** sign in on the admin host: password, then the set-up page, scan, type the code, save the new recovery
+  codes, and the console opens.
 
 ## 5 · Payments
 

@@ -22,6 +22,9 @@ on:
           - calendar-sync
           - insights-refresh
 
+# Least privilege: this job only calls the backend with CRON_SECRET; its GitHub token needs no write access.
+permissions: {}
+
 jobs:
   run:
     runs-on: ubuntu-latest
