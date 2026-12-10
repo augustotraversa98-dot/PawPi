@@ -6,6 +6,6 @@ export { Card } from "./Card";
 export { Sheet, Grabber } from "./Sheet";
 export { Button } from "./Button";
 export { PressableScale } from "./PressableScale";
-export { PawMark } from "./PawMark";
+export { PawMark, PawAppIcon } from "./PawMark";
 export { ErrorState, RetryButton } from "./ErrorState";
 export { Switch } from "./Switch";

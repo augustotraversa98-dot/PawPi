@@ -16,8 +16,11 @@
 //   sfActive  — SF Symbol shown when the tab is selected (iOS 26 scroll-edge tint
 //               applies to it); falls back to `sf` when there's no filled variant
 //   lucide    — the lucide-react-native glyph used by the Android JS bar
+//   brand     — the tab is the PawPi paw, never a system or icon-set glyph (brand kit: no third-party paw icon):
+//               iOS gets `iconSrc` (the brand mark rendered as a template image by scripts/render-tab-voice-icon.js,
+//               tinted coral when selected); the Android JS bar draws the raised coral app-icon tile (PawAppIcon).
 
-import { Home, HeartPulse, Mic, Stethoscope, User } from "lucide-react-native";
+import { Home, HeartPulse, Stethoscope, User } from "lucide-react-native";
 
 export const TABS = [
   {
@@ -37,9 +40,9 @@ export const TABS = [
   {
     name: "voice",
     titleKey: "tabs.voice",
-    sf: "mic",
-    sfActive: "mic.fill",
-    lucide: Mic,
+    // The PawPi paw, not a microphone (Tats, build 45): the centre tab is the brand's own button.
+    brand: true,
+    iconSrc: require("../../assets/images/tab-voice.png"),
   },
   {
     name: "services",

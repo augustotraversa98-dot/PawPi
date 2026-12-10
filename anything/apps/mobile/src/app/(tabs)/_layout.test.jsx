@@ -33,6 +33,7 @@ jest.mock("expo-router", () => {
 
 // --- iOS native tabs capture ------------------------------------------------
 const nativeTriggers = [];
+const nativeIcons = [];
 let capturedNativeProps = null;
 jest.mock("expo-router/unstable-native-tabs", () => {
   const NativeTabs = ({ children, ...props }) => {
@@ -43,7 +44,11 @@ jest.mock("expo-router/unstable-native-tabs", () => {
     nativeTriggers.push(name);
     return <>{children}</>;
   };
-  return { NativeTabs, Icon: () => null, Label: () => null };
+  const Icon = (props) => {
+    nativeIcons.push(props);
+    return null;
+  };
+  return { NativeTabs, Icon, Label: () => null };
 });
 
 jest.mock("lucide-react-native", () =>
@@ -87,6 +92,7 @@ const setIosVersion = (v) =>
 beforeEach(() => {
   androidScreens.length = 0;
   nativeTriggers.length = 0;
+  nativeIcons.length = 0;
   capturedScreenOptions = null;
   capturedNativeProps = null;
 });
@@ -141,7 +147,11 @@ describe("tabsConfig (single source of truth)", () => {
     expect(centre.name).toBe("voice");
     expect(en.tabs[centre.titleKey.split(".")[1]]).toBe("Voice");
     expect(es.tabs[centre.titleKey.split(".")[1]]).toBe("Voz");
-    expect(centre.sf).toBe("mic");
+    // The PawPi paw from the brand kit, never a microphone or a system / icon-set paw (Tats, build 45).
+    expect(centre.brand).toBe(true);
+    expect(centre.sf).toBeUndefined();
+    expect(centre.lucide).toBeUndefined();
+    expect(centre.iconSrc).toBeTruthy();
     expect(TABS.map((t) => t.name)).not.toContain("training");
   });
 
@@ -165,6 +175,16 @@ describe("iOS native tab bar", () => {
       "services",
       "more",
     ]);
+  });
+
+  test("the Voz tab shows the brand paw image, coral when selected; the others keep their SF Symbols", () => {
+    Platform.OS = "ios";
+    render(<TabLayout />);
+    const withSrc = nativeIcons.filter((p) => p.src);
+    expect(withSrc).toHaveLength(1);
+    expect(withSrc[0].src).toBe(TABS.find((t) => t.name === "voice").iconSrc);
+    expect(withSrc[0].selectedColor).toBe("#FF6F61");
+    expect(nativeIcons.filter((p) => p.sf)).toHaveLength(4);
   });
 
   test("enables Instagram-style shrink-on-scroll (minimizeBehavior)", () => {
@@ -209,6 +229,20 @@ describe("Android JS tab bar", () => {
       "services",
       "more",
     ]);
+  });
+
+  test("the Voz tab is the coral app-icon tile with a coral label, in a slot wide enough for it", () => {
+    Platform.OS = "android";
+    const { getByTestId } = render(<TabLayout />);
+    const voz = androidScreens.find((s) => s.name === "voice");
+    expect(voz.options.tabBarActiveTintColor).toBe("#FF6F61");
+    expect(voz.options.tabBarInactiveTintColor).toBe("#FF6F61");
+    const { width, height } = voz.options.tabBarIconStyle;
+    expect(width).toBeGreaterThanOrEqual(32);
+    expect(height).toBe(width);
+    const icon = render(voz.options.tabBarIcon({ focused: false, color: "#000", size: 24 }));
+    expect(icon.getByTestId("tab-voice-brand")).toBeTruthy();
+    expect(getByTestId).toBeTruthy();
   });
 
   test("the bottom-right tab is Profile, not More/Community (2.39)", () => {

@@ -84,6 +84,8 @@
     "subtitle": "Tocá, decilo y revisalo. No se guarda nada hasta que confirmes.",
     "yourPet": "tu mascota",
     "tapToTalk": "Tocá para hablar",
+    "cancel": "Cancelar",
+    "cancelLabel": "Cancelar y descartar la grabación",
     "tapToStop": "Tocá para terminar",
     "startLabel": "Empezar a hablar",
     "stopLabel": "Terminar y pasarlo a texto",

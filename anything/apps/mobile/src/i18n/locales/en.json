@@ -84,6 +84,8 @@
     "subtitle": "Tap, say it, then check it. Nothing is saved until you confirm.",
     "yourPet": "your pet",
     "tapToTalk": "Tap to talk",
+    "cancel": "Cancel",
+    "cancelLabel": "Cancel and discard the recording",
     "tapToStop": "Tap to stop",
     "startLabel": "Start talking",
     "stopLabel": "Stop and turn it into text",
