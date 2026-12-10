@@ -16,8 +16,15 @@ import * as VideoThumbnails from "expo-video-thumbnails";
 import { Platform } from "react-native";
 import { getLocalPostDateString, normalizePostDate } from "@/utils/dateUtils";
 import useUser from "@/utils/auth/useUser";
-import { householdPetIdSet } from "@/utils/feed/householdPosts";
+import { householdPetIdSet, isHouseholdPost } from "@/utils/feed/householdPosts";
 import { pickPostingPet } from "@/utils/feed/postingPet";
+
+// A pet moment of ANOTHER owner (not a business post, not a household dog) that the server sent with its media, i.e. not
+// `locked: true`. The server only does that once the viewer has posted today (applyDailyMomentsLock).
+function isUnlockedOtherOwnerPost(post, householdPetIds) {
+  if (!post || post.locked === true || post.item_type === "provider_post" || post.pet_id == null) return false;
+  return !isHouseholdPost(post, householdPetIds);
+}
 
 export function useFeedData() {
   // Load current pet from database instead of AsyncStorage
@@ -107,8 +114,21 @@ export function useFeedData() {
   // today, and stays unlocked regardless of which dog is active. OR-ing in the
   // active pet's own status unlocks instantly (before the owner query resolves)
   // when it was the active dog that just posted.
-  const { data: ownerPostedToday = false, isLoading: loadingOwnerPosted } =
-    useOwnerPostedToday(hasPet);
+  const {
+    data: ownerPostedTodayData,
+    isLoading: loadingOwnerPosted,
+    isError: ownerPostedError,
+  } = useOwnerPostedToday(hasPet);
+  // A FAILED read (an offline launch, a flaky connection) is not "has not posted": it used to default to false, so a user who
+  // had already posted today got the locked Feed. Then the Feed itself carries the server's answer (the same check,
+  // api/utils/dailyMomentsGate.js): another owner's moment served WITHOUT `locked` means the viewer has posted today. With no
+  // such evidence the lock stays. (While the read is still loading, lockResolving shows the neutral skeleton.)
+  const feedServedUnlocked =
+    ownerPostedTodayData === undefined &&
+    ownerPostedError &&
+    Array.isArray(allPets) && // the household must be known, or the viewer's own posts would read as another owner's
+    posts.some((p) => isUnlockedOtherOwnerPost(p, householdPetIds));
+  const ownerPostedToday = ownerPostedTodayData === true || feedServedUnlocked;
   const feedUnlocked = ownerPostedToday || hasPostedToday;
 
   // The server withholds other owners' media (posts come back `locked: true`) until the viewer

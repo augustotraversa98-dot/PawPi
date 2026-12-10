@@ -27,12 +27,15 @@ export default function WrappedScreen() {
   const { t } = useTranslation();
   const insets = useSafeAreaInsets();
   const router = useRouter();
-  const { data: currentPet } = useCurrentPet();
+  const { data: currentPet, isLoading: petsLoading, isError: petsError, refetch: refetchPets } = useCurrentPet();
+  const petId = currentPet?.id;
   const petName = currentPet?.name;
 
-  const { data: history, isLoading, isError, refetch } = usePetHistory(currentPet?.id);
-  // A failed load is not "not enough moments yet": show the error + Retry instead of the growing message.
-  const failed = isError && !history;
+  const { data: history, isLoading, isError, refetch } = usePetHistory(petId);
+  // Until a pet is resolved the history query is DISABLED (not loading): that used to show "your Wrapped is growing" on a
+  // cold open. Wait for the pets read; a failed load is not "not enough moments yet": show the error + Retry instead.
+  const waiting = isLoading || (!petId && petsLoading);
+  const failed = (isError && !history) || (!petId && !petsLoading && petsError);
   const today = getLocalPostDateString();
   const wrapped = buildWrapped(currentPet, {
     postDates: (history || []).map((p) => p.post_date),
@@ -54,11 +57,13 @@ export default function WrappedScreen() {
       </View>
 
       <ScrollView style={{ flex: 1 }} contentContainerStyle={{ padding: 20, paddingBottom: insets.bottom + 40 }}>
-        {isLoading && <ActivityIndicator color={C.coral} />}
+        {waiting && <ActivityIndicator color={C.coral} testID="wrapped-loading" />}
 
-        {!isLoading && failed ? <ErrorState testID="wrapped-error" onRetry={() => refetch()} /> : null}
+        {!waiting && failed ? (
+          <ErrorState testID="wrapped-error" onRetry={() => (petId ? refetch() : refetchPets())} />
+        ) : null}
 
-        {!isLoading && !failed && !wrapped.hasEnough && (
+        {!waiting && !failed && !wrapped.hasEnough && (
           <View testID="wrapped-empty" style={{ alignItems: "center", padding: 30 }}>
             <Text style={{ fontSize: 44 }}>🌱</Text>
             <Text style={{ fontSize: 17, fontWeight: "800", color: C.warmBrown, marginTop: 14, textAlign: "center" }}>
@@ -70,7 +75,7 @@ export default function WrappedScreen() {
           </View>
         )}
 
-        {!isLoading && !failed && wrapped.hasEnough &&
+        {!waiting && !failed && wrapped.hasEnough &&
           slides.map((s) => (
             <View key={s.key} testID={`slide-${s.key}`} style={styles.slide}>
               <Text style={{ fontSize: 52, marginBottom: 10 }}>{s.emoji}</Text>

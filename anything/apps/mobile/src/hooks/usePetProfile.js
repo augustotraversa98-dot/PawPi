@@ -72,6 +72,9 @@ export function useCurrentPet() {
     isError,
     refetch,
     hasPet: !!currentPet,
+    // True only once the pets read has ANSWERED with an empty list. While it is loading, or after a failed read (an offline
+    // launch), the answer is unknown: no "Add your first pet" copy may show for a user who has pets (data is undefined then).
+    hasNoPets: Array.isArray(pets) && pets.length === 0,
     // Persist a new active pet by id; reflected across every useCurrentPet consumer.
     setCurrentPet: setSelectedPetId,
   };
