@@ -5,8 +5,9 @@ import { canUseSmartEntry } from "@/app/api/utils/smartEntry/access";
 import { isSmartEntryEnabled, smartEntryDisabledResponse } from "@/app/api/utils/smartEntry/config";
 import { maxAudioSeconds } from "@/app/api/utils/smartEntry/audio";
 import { sttConfig } from "@/app/api/utils/smartEntry/stt";
+import { RATE_LIMITS } from "@/app/api/utils/rateLimit";
 
-// GET /api/smart-entry/status → { enabled, voice, voiceProvider, maxSeconds, voiceAllowed } for the signed-in person. The app shows the Quick add entry
+// GET /api/smart-entry/status → { enabled, voice, voiceProvider, maxSeconds, voiceAllowed, dailyTakes } for the signed-in person. The app shows the Quick add entry
 // points only when `enabled` is true. `voice` says a speech-to-text provider is set up: the app then records and sends the
 // audio to /transcribe; otherwise it falls back to the phone's own dictation. `maxSeconds` is the cap on one take. With SMART_ENTRY_ENABLED unset it answers 404 { disabled: true } before any other work.
 
@@ -27,6 +28,9 @@ const signedInStatus = withRequestContext(async () => {
     voiceProvider: stt?.provider ?? null,
     maxSeconds: maxAudioSeconds(),
     voiceAllowed: true,
+    // How many recorded takes one person gets a day (the transcribe route's daily bucket), so the Voice tab can say it.
+    // Read from the limiter itself, so the sentence never drifts from the limit. A future paid plan raises it here.
+    dailyTakes: RATE_LIMITS.smart_entry_transcribe_daily.limit,
   });
 });
 

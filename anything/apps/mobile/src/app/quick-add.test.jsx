@@ -118,6 +118,18 @@ const press = async (screen, testID) => {
   });
 };
 
+it("from the Voice tab (?text=…): the box opens with what was said and nothing is sent until Review", async () => {
+  mockParams = { text: "Rex ate 200 g at 8" };
+  const screen = render(<QuickAddScreen />);
+  expect(screen.getByTestId("quick-add-text").props.value).toBe("Rex ate 200 g at 8");
+  await act(async () => {});
+  expect(global.fetch.mock.calls.filter(([url]) => url === "/api/smart-entry/parse")).toHaveLength(0);
+  fireEvent.press(screen.getByTestId("quick-add-review"));
+  await waitFor(() => screen.getByTestId("quick-add-save"));
+  const parse = global.fetch.mock.calls.find(([url]) => url === "/api/smart-entry/parse");
+  expect(JSON.parse(parse[1].body).text).toBe("Rex ate 200 g at 8");
+});
+
 it("sends the sentence with the pet, language, day, time zone and species — and saves nothing by itself", async () => {
   const screen = render(<QuickAddScreen />);
   expect(screen.getByTestId("quick-add-review").props.accessibilityState.disabled).toBe(true);

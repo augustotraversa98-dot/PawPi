@@ -8,7 +8,8 @@
     "storesVets": "Stores & Vets",
     "storesTab": "Stores",
     "more": "More",
-    "profile": "Profile"
+    "profile": "Profile",
+    "voice": "Voice"
   },
   "dogProfile": {
     "loading": "Loading profile...",
@@ -73,6 +74,41 @@
     "segHire": "Hire",
     "walkerEntryTitle": "Walkers",
     "walkerEntryBody": "Request a walk or find one now"
+  },
+  "voiceHome": {
+    "title": "Talk to PawPi",
+    "subtitle": "Tap, say it, then check it. Nothing is saved until you confirm.",
+    "yourPet": "your pet",
+    "tapToTalk": "Tap to talk",
+    "tapToStop": "Tap to stop",
+    "startLabel": "Start talking",
+    "stopLabel": "Stop and turn it into text",
+    "starting": "Starting the microphone…",
+    "listening": "Listening… tap again when you're done.",
+    "listeningLeft_one": "Listening… {{count}} second left. Tap again when you're done.",
+    "listeningLeft_other": "Listening… {{count}} seconds left. Tap again when you're done.",
+    "transcribing": "Turning it into text…",
+    "canTitle": "What you can say",
+    "logTitle": "Log the day",
+    "logExample": "“{{name}} ate 200 g at 8 and we walked 30 minutes”",
+    "remindTitle": "Set reminders",
+    "remindExample": "“Remind me {{name}}'s pill every 12 hours for 7 days”",
+    "vetTitle": "Vet visits, vaccines and weight",
+    "vetExample": "“Rabies vaccine today, {{name}} weighs 12.4 kg”",
+    "findTitle": "Find a vet, walker or store",
+    "findBody": "Say it in the Stores search",
+    "findLabel": "Open the Stores search",
+    "limitsTitle": "Good to know",
+    "limitSeconds_one": "Up to {{count}} second each time.",
+    "limitSeconds_other": "Up to {{count}} seconds each time.",
+    "limitDaily_one": "Up to {{count}} recording a day for now.",
+    "limitDaily_other": "Up to {{count}} recordings a day for now.",
+    "limitReview": "You check every item before it's saved.",
+    "limitInternet": "Needs an internet connection.",
+    "typeInstead": "Prefer to type? Write it instead",
+    "noPet": "Add your pet first, then talk to log for them.",
+    "notAllowed": "You can see this pet but not add to its records. Ask its owner for edit access.",
+    "offline": "You're offline. Voice needs a connection."
   },
   "moderation": {
     "deleteCommentTitle": "Delete comment?",
@@ -5156,6 +5192,7 @@
     "paymentNotStartedBody": "We couldn't open the payment window, so nothing was charged. Please try again."
   },
   "ownerMenu": {
+    "care": "Care & training",
     "openMenu": "Open menu",
     "closeMenu": "Close menu",
     "sectionCommunity": "COMMUNITY",

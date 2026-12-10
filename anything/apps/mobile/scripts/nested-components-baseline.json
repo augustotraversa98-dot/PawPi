@@ -3,7 +3,7 @@
     "src/app/(tabs)/more/community.jsx": { "ThreadCard": 1 },
     "src/app/(tabs)/more/profile.jsx": { "InfoRow": 1 },
     "src/app/(tabs)/more/reminders.jsx": { "TabButton": 1 },
-    "src/app/(tabs)/training.jsx": { "ProgramCard": 1 },
+    "src/app/training.jsx": { "ProgramCard": 1 },
     "src/components/Health/HealthVetRecord.jsx": { "EmptyState": 1, "SectionHeader": 1 },
     "src/components/Health/Reminders/SettingsTab.jsx": { "PermissionStatusCard": 1, "SettingRow": 1 },
     "src/components/More/OwnerMenu.jsx": { "MenuItem": 1 },

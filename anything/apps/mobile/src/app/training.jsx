@@ -11,8 +11,10 @@ import {
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useRouter, useLocalSearchParams } from "expo-router";
+import { goBackOr } from "@/utils/navigationBack";
 import { useTranslation } from "react-i18next";
 import {
+  ChevronLeft,
   ChevronRight,
   Clock,
   CheckCircle2,
@@ -285,6 +287,22 @@ function TrainingScreenContent() {
           paddingBottom: SPACING.md,
         }}
       >
+        {/* Care is opened from the Profile menu now (the centre tab is Voice), so it is a pushed screen with
+            its own way back. Reached by a deep link with no history, back lands on the Profile tab. */}
+        <View style={{ flexDirection: "row", alignItems: "center", gap: SPACING.sm, marginBottom: SPACING.sm }}>
+          <TouchableOpacity
+            testID="care-back"
+            onPress={() => goBackOr(router, "/(tabs)/more")}
+            accessibilityRole="button"
+            accessibilityLabel={t("common.back")}
+            hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
+          >
+            <ChevronLeft size={26} color={COLORS.warmBrown} />
+          </TouchableOpacity>
+          <Text accessibilityRole="header" style={[TYPE.headline, { color: COLORS.warmBrown, fontWeight: "800" }]}>
+            {t("tabs.care")}
+          </Text>
+        </View>
         <View
           testID="care-segments"
           style={{
@@ -383,11 +401,9 @@ function TrainingScreenContent() {
       ) : (
       <ScrollView
         style={{ flex: 1 }}
-        // Liquid Glass: scroll behind the translucent iOS 26 tab bar; the native
-        // tab controller insets the last row so it clears the bar (replaces the
-        // old hard-coded paddingBottom). iOS-only; ignored on Android.
+        // A pushed screen (no tab bar): iOS insets the home indicator itself; Android is edge-to-edge.
         contentInsetAdjustmentBehavior="automatic"
-        contentContainerStyle={{ padding: 16, paddingBottom: SPACING.xxl }}
+        contentContainerStyle={{ padding: 16, paddingBottom: SPACING.xxl + androidBottom }}
         showsVerticalScrollIndicator={false}
       >
         {/* Hire-a-trainer banner → PROVIDER training service (2.10), kept distinct. */}
@@ -710,8 +726,8 @@ function TrainingScreenContent() {
   );
 }
 
-// Mounted (and so fetching) only once the tab has been opened for the first time — see
-// hooks/useHasBeenFocused. Keeps this tab's reads out of the app-launch burst.
+// Was the centre tab until Voice took that place (2026-12-10); now opened from the Profile menu (OwnerMenu).
+// The gate is kept: harmless on a pushed screen, and it keeps reads off a screen that is not focused.
 export default function TrainingScreen() {
   return (
     <FirstFocusGate backgroundColor={COLORS.cream}>
@@ -719,3 +735,6 @@ export default function TrainingScreen() {
     </FirstFocusGate>
   );
 }
+
+// Route-level crash fallback: a pushed root-stack screen now (was a tab), so it gets its own "Try again" / "Go home".
+export { RouteErrorBoundary as ErrorBoundary } from "@/components/ErrorBoundary";

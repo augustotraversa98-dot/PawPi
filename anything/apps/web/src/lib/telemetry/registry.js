@@ -121,6 +121,7 @@ export const SCREENS = [
   '/training',
   '/transport-track',
   '/vet-business-access',
+  '/voice',
   '/walk-live',
   '/walker-history',
   '/walker-walks',
