@@ -234,6 +234,9 @@ function generateFeedingReminders(
       return;
     }
 
+    // A meal stored without a time cannot ring: skip only it. (`meal.time.split` threw, and the whole routine's
+    // reminders were dropped by the caller.)
+    if (!/^\d{1,2}:\d{2}/.test(String(meal.time ?? ""))) return;
     const mealId = meal.id || `${routine.id}_meal_${mealIndex}`;
     const [hours, minutes] = meal.time.split(":");
     const frequency = meal.frequency || ROUTINE_FREQUENCY.DAILY;
@@ -385,6 +388,8 @@ function generateWalkReminders(
   const walks = Array.isArray(routine.walks) ? routine.walks : [];
 
   walks.forEach((walk, index) => {
+    // A walk stored without a time cannot ring: skip only it, not the routine's other walks.
+    if (!/^\d{1,2}:\d{2}/.test(String(walk.time ?? ""))) return;
     const [hours, minutes] = walk.time.split(":");
     const frequency = walk.frequency || ROUTINE_FREQUENCY.DAILY;
 
@@ -2283,11 +2288,12 @@ function startOfDay(date) {
 // midnight it began the course at 21:00 the evening BEFORE in Argentina (UTC-3), so a 22:00 dose of a course starting
 // tomorrow was listed as missed on the day before it began.
 //
-// `sinceScheduleSaved` (recurring wellness checks and dose courses): past instances are re-derived from TODAY's
+// `sinceScheduleSaved` (recurring wellness checks, dose courses and photo checks): past instances are re-derived from TODAY's
 // schedule, so a schedule changed later (weekly → daily, a second dose time added, reminders switched back on) used
 // to fill Overdue with every past day of the window under a schedule that did not exist then ("Vencidos (30)"). The
 // form stamps `scheduleSavedAt` when the schedule changes; nothing from before THAT DAY is listed. The day itself is
 // kept whole, so today's occurrence at the new time still shows once it passes.
+// Resuming a paused routine stamps the same field (utils/routineResume), so the paused days are not listed either.
 function clampOverdueStart(windowStart, routine, item, { sinceScheduleSaved = false } = {}) {
   let start = windowStart.getTime();
   const raise = (date) => {
@@ -2751,7 +2757,7 @@ function generateOverduePhotoChecks(routine, now, windowStart) {
       ? getScheduleAnchor(routine, schedule, now)
       : null;
 
-    const effectiveStart = clampOverdueStart(windowStart, routine, schedule);
+    const effectiveStart = clampOverdueStart(windowStart, routine, schedule, { sinceScheduleSaved: true });
     let currentDate = startOfDay(effectiveStart);
 
     while (currentDate < now) {

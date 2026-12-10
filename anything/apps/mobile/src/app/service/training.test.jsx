@@ -14,6 +14,7 @@ let mockDiscover;
 let mockPrograms;
 let mockClasses = { data: [] };
 let lastType;
+const mockEnroll = jest.fn();
 const mockPush = jest.fn();
 
 jest.mock("react-i18next", () =>
@@ -50,7 +51,7 @@ jest.mock("@/hooks/useProviders", () => ({
   },
   useTrainingPrograms: () => mockPrograms,
   useTrainingClasses: () => mockClasses,
-  useEnrollTrainingProgram: () => ({ mutateAsync: jest.fn(), isPending: false }),
+  useEnrollTrainingProgram: () => ({ mutateAsync: mockEnroll, isPending: false }),
   useJoinTrainingClass: () => ({ mutateAsync: jest.fn(), isPending: false }),
 }));
 
@@ -160,4 +161,22 @@ test("the group-class picker shows each class's date and time", () => {
   expect(queryByTestId("class-when-32")).toBeNull();
   expect(getByTestId("class-31").props.accessibilityState).toMatchObject({ selected: false });
   mockClasses = { data: [] };
+});
+
+// Sweep round 2 (dupes): `disabled` follows isPending, which turns true a render after the first tap, so a quick
+// double tap sent the request twice. The handler now runs through useSingleFlight.
+test("two quick taps on Confirm booking enroll ONCE", () => {
+  mockEnroll.mockImplementation(() => new Promise(() => {})); // still in flight
+  mockDiscover = {
+    data: [{ id: 1, slug: "pawsitive", name: "Pawsitive Training" }],
+    isLoading: false,
+    isError: false,
+    refetch: jest.fn(),
+  };
+  const { getAllByText, getByText } = render(<TrainingServiceScreen />);
+  fireEvent.press(getAllByText("Book training")[0]);
+  const confirm = getByText("Confirm booking");
+  fireEvent.press(confirm);
+  fireEvent.press(confirm);
+  expect(mockEnroll).toHaveBeenCalledTimes(1);
 });

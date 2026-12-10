@@ -8,7 +8,7 @@
 // All data hooks, router, current-pet, and icons are mocked.
 
 import React from "react";
-import { render, fireEvent, waitFor } from "@testing-library/react-native";
+import { render, fireEvent, waitFor, act } from "@testing-library/react-native";
 
 let mockProviders;
 let mockConsults;
@@ -216,4 +216,20 @@ test("Back with no history opens Services", () => {
   expect(mockReplace).toHaveBeenCalledWith("/(tabs)/services");
   expect(mockBack).not.toHaveBeenCalled();
   mockCanGoBack = true;
+});
+
+// Sweep round 2 (dupes): `disabled` follows isPending, which turns true a render after the first tap, so a quick
+// double tap sent the request twice. The handler now runs through useSingleFlight.
+test("two quick taps on Join open ONE call screen", async () => {
+  mockConsults = {
+    data: [{ id: 9, provider_id: 10, provider_name: "Tele Vet Co", status: "scheduled" }],
+  };
+  let resolveJoin;
+  mockJoin.mockImplementation(() => new Promise((r) => { resolveJoin = r; }));
+  const { getByText } = render(<TelehealthScreen />);
+  fireEvent.press(getByText("Join video consult"));
+  fireEvent.press(getByText("Join video consult"));
+  expect(mockJoin).toHaveBeenCalledTimes(1);
+  await act(async () => resolveJoin({ joinUrl: "https://video/room?t=abc" }));
+  expect(mockPush).toHaveBeenCalledTimes(1);
 });

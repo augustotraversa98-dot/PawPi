@@ -25,8 +25,11 @@ import { businessSites } from '../src/app/api/utils/businessSites.js';
 import { agentDirectory } from '../src/app/api/utils/agentDirectory.js';
 import { mainSitemap, siteSitemap } from '../src/app/api/utils/siteSitemap.js';
 import { sharedRecordHeaders } from '../src/app/api/utils/sharedRecordHeaders.js';
+import { rejectPageWrites } from '../src/app/api/utils/pageMethods.js';
 import { authThrottle } from '../src/app/api/utils/authThrottle.js';
 import { validatePassword } from '../src/app/api/utils/passwordStrength.js';
+import { probeGuard } from '../src/app/api/utils/probeGuard.js';
+import { errorScrub } from '../src/app/api/utils/errorScrub.js';
 import { serializeError } from 'serialize-error';
 import { metrics } from '@opentelemetry/api';
 import NeonAdapter from './adapter';
@@ -171,6 +174,13 @@ app.use(contextStorage());
 // Must stay after contextStorage(): inline scripts read the CSP nonce through it.
 app.use('*', hostAwareSecurityHeaders({ dev: import.meta.env.DEV }));
 
+// Error-probing defences for /api (after the security headers, so their answers carry them; before every route):
+// probeGuard counts the failing answers (4xx/5xx) each sender gets, alerts admins on a burst and blocks a sender that
+// keeps going with a growing 429 (src/app/api/utils/probeGuard.js); errorScrub guarantees no /api error answer carries
+// database, driver or stack-trace text, logging the original server-side only (src/app/api/utils/errorScrub.js).
+app.use('/api/*', probeGuard());
+app.use('/api/*', errorScrub());
+
 // The admin console lives on its own host (ADMIN_CONSOLE_HOST): the public host answers 404 for every admin route and the
 // admin host serves nothing else (src/app/api/utils/adminHost.js). A no-op while ADMIN_CONSOLE_HOST is unset. Right after
 // the security headers so its 404s and redirects carry them, and before every route, static file and auth handler.
@@ -207,6 +217,11 @@ app.use('*', siteSitemap());
 // The shared record page (a pet owner's record link) is never cached or indexed. See
 // src/app/api/utils/sharedRecordHeaders.js.
 app.use('*', sharedRecordHeaders());
+
+// A POST/PUT/PATCH/DELETE to a website page (bots posting to "/") gets a quiet 405 here instead of reaching React Router,
+// which has no page actions and logs each one as an error. /api/* is never touched. Must stay after every middleware above
+// that answers a non-GET request itself (admin /signin, /mcp). See src/app/api/utils/pageMethods.js.
+app.use('*', rejectPageWrites());
 
 app.onError((err, c) => {
   // Always log the full error server-side (the console override above tags it

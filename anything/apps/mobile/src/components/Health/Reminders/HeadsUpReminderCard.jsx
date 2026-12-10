@@ -16,12 +16,12 @@ import { useTranslation } from "react-i18next";
 // Shows the type icon, the task title (WHAT), and "Due <when>" (the real event time).
 
 const C = {
-  card: "#FFFBF7",
+  card: COLORS.card,
   terracotta: COLORS.terracotta,
   warmBrown: COLORS.warmBrown,
-  mutedBrown: "#8B7355",
+  mutedBrown: COLORS.mutedBrown,
   peach: "#FFE5D9",
-  sand: "#F5EDE4",
+  sand: COLORS.sand,
 };
 
 export default function HeadsUpReminderCard({ reminder, now, onClose, onEdit }) {

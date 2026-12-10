@@ -24,13 +24,21 @@ describe("removed /integrations/* route", () => {
     vi.unstubAllGlobals();
   });
 
-  it.each(["GET", "POST", "PUT", "PATCH", "DELETE"])("%s answers 404 with no outbound request", async (method) => {
+  // GET finds no page (404). A write to any non-/api path is refused earlier with a quiet 405 (pageMethods.js), so it
+  // never reaches a proxy or React Router either. Either way: no outbound request.
+  it.each([
+    ["GET", 404],
+    ["POST", 405],
+    ["PUT", 405],
+    ["PATCH", 405],
+    ["DELETE", 405],
+  ])("%s answers %i with no outbound request", async (method, status) => {
     const res = await app.request("/integrations/example/path?q=1", {
       method,
       body: method === "GET" ? undefined : "x",
     });
 
-    expect(res.status).toBe(404);
+    expect(res.status).toBe(status);
     expect(outbound).not.toHaveBeenCalled();
   });
 

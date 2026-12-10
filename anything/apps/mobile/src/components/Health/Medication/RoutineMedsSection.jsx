@@ -15,10 +15,10 @@ import { usePageSheetTopInset, useSafeInsetsOrZero } from "@/hooks/useSheetInset
 // Everything is read from the routine and the existing dose logs (utils/doseHistory.js); nothing is copied.
 
 const C = {
-  card: "#FFFBF7",
-  sand: "#F5EDE4",
+  card: COLORS.card,
+  sand: COLORS.sand,
   peach: "#FFE5D9",
-  mutedBrown: "#8B7355",
+  mutedBrown: COLORS.mutedBrown,
   warmBrown: COLORS.warmBrown,
   coral: COLORS.coral,
   terracotta: COLORS.terracotta,
@@ -45,7 +45,7 @@ const STATUS_COLOR = {
   given: COLORS.sage,
   completed: COLORS.sage,
   issue_reported: COLORS.coral,
-  skipped: "#8B7355",
+  skipped: COLORS.mutedBrown,
   note_only: COLORS.terracotta,
 };
 

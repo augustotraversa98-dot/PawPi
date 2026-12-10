@@ -33,3 +33,27 @@ test("no quoted hex literal duplicates a COLORS token", () => {
   }
   expect(offenders).toEqual([]);
 });
+
+// Brand kit §4 (night run, design lane 2026-12-10): the legacy "health palette" card #FFFBF7, sand #F5EDE4 and
+// muted brown #8B7355 were near-copies of the kit tokens; muted brown was lighter than the kit's, so captions on
+// Health read at about 4:1 on cream instead of the kit's 5:1. They now use COLORS everywhere and must not come back.
+// (Legacy peach #FFE5D9 is a visible change and still waits for a design sign-off, so it is not asserted here.)
+const RETIRED = { "#fffbf7": "card", "#f5ede4": "sand", "#8b7355": "mutedBrown" };
+
+test("no retired health-palette hex comes back (use COLORS.card / sand / mutedBrown)", () => {
+  const offenders = [];
+  for (const f of files(SRC)) {
+    const lines = fs.readFileSync(f, "utf8").split("\n");
+    lines.forEach((line, i) => {
+      for (const m of line.matchAll(/#[0-9A-Fa-f]{6}\b/g)) {
+        const name = RETIRED[m[0].toLowerCase()];
+        if (name) offenders.push(`${path.relative(SRC, f)}:${i + 1} ${m[0]} -> COLORS.${name}`);
+      }
+    });
+  }
+  for (const f of ["healthColors.js", "walkRoutineColors.js"]) {
+    const src = fs.readFileSync(path.join(__dirname, f), "utf8");
+    for (const hex of Object.keys(RETIRED)) if (src.toLowerCase().includes(hex)) offenders.push(`constants/${f} ${hex}`);
+  }
+  expect(offenders).toEqual([]);
+});

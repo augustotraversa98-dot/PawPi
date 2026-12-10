@@ -81,6 +81,12 @@ const BLOCKED = [
   "/.%65nv",
   "/config%7E",
   "/CORE/.env",
+  // React Router's render threw "TypeError: Invalid URL" on these (prod logs): a backslash or a leading "//"
+  "/\\",
+  "/a%5Cb",
+  "//",
+  "//evil.example",
+  "/%2F%2Fevil.example",
 ];
 
 // Real routes the brief names, plus assets, well-known and the API.
@@ -306,5 +312,20 @@ describe("wiring in __create/index.ts", () => {
     expect(guard).toBeLessThan(at("initAuthConfig("));
     expect(guard).toBeLessThan(at("app.route(API_BASENAME, api)"));
     expect(guard).toBeLessThan(at("createHonoServer({"));
+  });
+});
+
+describe("malformed page paths (TypeError: Invalid URL)", () => {
+  it("judges a raw backslash too (the path as the server saw it)", () => {
+    expect(isProbePath("/a\\b")).toBe(true);
+  });
+
+  it("answers the plain 404 for /%5C and // through Hono, before the page handler", async () => {
+    const app = buildApp();
+    for (const url of ["http://x/%5C", "http://x/%5c", "http://x/a%5Cb", "http://x//", "http://x//evil.example"]) {
+      const res = await app.request(url);
+      expect(res.status, url).toBe(404);
+      expect(await res.text()).toBe(PROBE_NOT_FOUND_BODY);
+    }
   });
 });

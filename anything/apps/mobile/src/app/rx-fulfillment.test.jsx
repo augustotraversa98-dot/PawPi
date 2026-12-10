@@ -192,3 +192,15 @@ it("paying an order that was already paid says so and refreshes, without linking
   open.mockRestore();
   alert.mockRestore();
 });
+
+// Sweep round 2 (dupes): `disabled` follows isPending, which turns true a render after the first tap, so a quick
+// double tap sent the request twice. The handler now runs through useSingleFlight.
+it("two quick taps on Request send ONE fulfillment request", () => {
+  mockRequest.mutateAsync.mockImplementation(() => new Promise(() => {})); // still in flight
+  const { getByTestId } = render(<RxFulfillmentScreen />);
+  fireEvent.press(getByTestId("rxf-provider-100"));
+  fireEvent.press(getByTestId("rxf-method-pickup"));
+  fireEvent.press(getByTestId("rxf-submit"));
+  fireEvent.press(getByTestId("rxf-submit"));
+  expect(mockRequest.mutateAsync).toHaveBeenCalledTimes(1);
+});

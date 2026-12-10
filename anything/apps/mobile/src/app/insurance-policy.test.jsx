@@ -99,3 +99,14 @@ it("alerts when the terms link can't be opened", async () => {
   open.mockRestore();
   alert.mockRestore();
 });
+
+// Sweep round 2 (dupes): `disabled` follows isPending, which turns true a render after the first tap, so a quick
+// double tap sent the request twice. The handler now runs through useSingleFlight.
+it("two quick taps on Apply send ONE application", () => {
+  mockApply.mutateAsync.mockImplementation(() => new Promise(() => {})); // still in flight
+  const { getByTestId } = render(<InsurancePolicyScreen />);
+  fireEvent.press(getByTestId("ins-accept"));
+  fireEvent.press(getByTestId("ins-submit"));
+  fireEvent.press(getByTestId("ins-submit"));
+  expect(mockApply.mutateAsync).toHaveBeenCalledTimes(1);
+});

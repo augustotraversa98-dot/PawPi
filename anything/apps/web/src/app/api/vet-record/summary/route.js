@@ -3,6 +3,7 @@ import sql from "@/app/api/utils/sql";
 import { withRequestContext } from "@/app/api/utils/requestContext";
 import { resolveUserId } from "@/app/api/utils/currentUser";
 import { resolvePetLogOwner } from "@/app/api/utils/petLogAccess";
+import { OWNER_TZ_DEFAULT } from "@/app/api/utils/ownerLocalDay";
 
 async function GET(request) {
   try {
@@ -91,6 +92,9 @@ async function GET(request) {
           AND owner_user_id = ${ownerUserId}
           AND deleted_at IS NULL
       `,
+      // Appointments split on the VIEWER's local today (utils/ownerLocalDay: Supabase runs in UTC). With CURRENT_DATE,
+      // from 21:00 in Argentina (UTC-3) the UTC date is already tomorrow, so today's appointment moved from
+      // "Upcoming" to the visit history every evening.
       // Upcoming Appointments
       sql`
         SELECT COUNT(*)::int as count 
@@ -98,7 +102,8 @@ async function GET(request) {
         WHERE pet_id = ${petId} 
           AND owner_user_id = ${ownerUserId}
           AND status = 'scheduled'
-          AND appointment_date >= CURRENT_DATE
+          AND appointment_date >= (now() AT TIME ZONE COALESCE(
+            (SELECT timezone FROM user_profiles WHERE id = ${callerId}), ${OWNER_TZ_DEFAULT}))::date
           AND deleted_at IS NULL
       `,
       // Completed Appointments (vet visit history)
@@ -107,7 +112,8 @@ async function GET(request) {
         FROM vet_appointments 
         WHERE pet_id = ${petId} 
           AND owner_user_id = ${ownerUserId}
-          AND (status = 'completed' OR appointment_date < CURRENT_DATE)
+          AND (status = 'completed' OR appointment_date < (now() AT TIME ZONE COALESCE(
+            (SELECT timezone FROM user_profiles WHERE id = ${callerId}), ${OWNER_TZ_DEFAULT}))::date)
           AND deleted_at IS NULL
       `,
       // Surgeries

@@ -1,6 +1,7 @@
 import { hash } from "argon2";
 import sql from "@/app/api/utils/sql";
 import { withRequestContext, withSavepoint } from "@/app/api/utils/requestContext";
+import { withRateLimit } from "@/app/api/utils/rateLimit";
 import { validatePassword } from "@/app/api/utils/passwordStrength";
 import { hashResetToken } from "@/app/api/utils/passwordResetToken";
 import { invalidateUserTokens } from "@/app/api/utils/tokenRevocation";
@@ -99,5 +100,6 @@ async function POST(request) {
   }
 }
 
-const wrappedPOST = withRequestContext(POST);
+// Per sender (signed out) — the same answer whatever the email/token, so the 429 says nothing about any account.
+const wrappedPOST = withRequestContext(withRateLimit("password_reset_submit", POST));
 export { wrappedPOST as POST };
