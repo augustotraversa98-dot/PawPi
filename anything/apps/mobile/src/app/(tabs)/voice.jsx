@@ -10,6 +10,7 @@ import { useReducedMotion } from "@/hooks/useAccessibilityPrefs";
 import { FirstFocusGate } from "@/components/FirstFocusGate";
 import { PawMark } from "@/components/ui/PawMark";
 import VoiceConsentScreen from "@/components/SmartEntry/VoiceConsentScreen";
+import QuickAddEntries from "@/components/SmartEntry/QuickAddEntries";
 import { useCurrentPet, usePetProfile } from "@/hooks/usePetProfile";
 import { useSmartEntryInfo } from "@/hooks/useSmartEntryStatus";
 import { useVoiceInput, MAX_RECORDING_MS } from "@/hooks/useVoiceInput";
@@ -455,6 +456,9 @@ function VoiceTabContent() {
         )}
 
         {!tab.voice.active && <VoiceModeToggle tab={tab} />}
+
+        {/* What was said and not saved yet (drafts), and what was saved (history). */}
+        <QuickAddEntries />
 
         <View testID="voice-tab-can" style={card}>
           <Text style={[TYPE.overline, { color: COLORS.mutedBrown }]}>{t("voiceHome.canTitle").toUpperCase()}</Text>

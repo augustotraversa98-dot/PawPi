@@ -80,6 +80,17 @@
     "walkerEntryBody": "Pedí un paseo o encontrá uno ahora"
   },
   "voiceHome": {
+    "entries": {
+      "draftsTitle": "Borradores",
+      "historyTitle": "Guardado por voz",
+      "reviewing": "en revisión",
+      "notReviewed": "sin revisar",
+      "savedCount_one": "{{count}} registro guardado",
+      "savedCount_other": "{{count}} registros guardados",
+      "delete": "Borrar",
+      "noText": "(sin palabras)",
+      "editInHealth": "Editá o borrá los registros guardados en Salud"
+    },
     "mode": {
       "talk": "Solo hablar",
       "form": "Ver el formulario",

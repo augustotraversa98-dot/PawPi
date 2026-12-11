@@ -80,6 +80,17 @@
     "walkerEntryBody": "Request a walk or find one now"
   },
   "voiceHome": {
+    "entries": {
+      "draftsTitle": "Drafts",
+      "historyTitle": "Saved by voice",
+      "reviewing": "in review",
+      "notReviewed": "not reviewed yet",
+      "savedCount_one": "{{count}} item saved",
+      "savedCount_other": "{{count}} items saved",
+      "delete": "Delete",
+      "noText": "(no words)",
+      "editInHealth": "Edit or delete saved records in Health"
+    },
     "mode": {
       "talk": "Just talk",
       "form": "See the form",
