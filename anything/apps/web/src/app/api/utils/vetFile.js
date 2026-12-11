@@ -1,21 +1,11 @@
 // A document a vet adds to an owner's record: a PDF or a photo, stored in the PRIVATE bucket under the pet's prefix
-// (see mediaAccess.js). The type is checked against the file's first bytes, not only against what the sender declares.
+// (see mediaAccess.js). The type is checked against the file's first bytes, not only against what the sender declares,
+// and a PDF with scripts or other active content is refused (fileSafety.js).
 
 import { randomUUID } from "node:crypto";
 import { PRIVATE_BUCKET, buildPrivateMediaKey } from "./mediaAccess";
 import { resolveUploadType } from "./uploadValidation";
-
-const ascii = (bytes, from, to) => String.fromCharCode(...bytes.subarray(from, to));
-const startsWith = (bytes, ...values) => values.every((v, i) => bytes[i] === v);
-
-const SIGNATURES = {
-  "application/pdf": (b) => ascii(b, 0, 5) === "%PDF-",
-  "image/jpeg": (b) => startsWith(b, 0xff, 0xd8, 0xff),
-  "image/png": (b) => startsWith(b, 0x89, 0x50, 0x4e, 0x47),
-  "image/webp": (b) => ascii(b, 0, 4) === "RIFF" && ascii(b, 8, 12) === "WEBP",
-  "image/heic": (b) => ascii(b, 4, 8) === "ftyp",
-  "image/heif": (b) => ascii(b, 4, 8) === "ftyp",
-};
+import { SIGNATURES, checkFileBytes } from "./fileSafety";
 
 /**
  * @returns {Promise<{ bytes: Uint8Array, mime: string, ext: string } | { status: number, code: string }>}
@@ -27,7 +17,8 @@ export async function readVetFile(file, maxBytes) {
   if (!type || !SIGNATURES[type.mime]) return { status: 400, code: "file_type" };
   const bytes = new Uint8Array(await file.arrayBuffer());
   if (bytes.byteLength > maxBytes) return { status: 413, code: "file_too_large" };
-  if (bytes.byteLength === 0 || !SIGNATURES[type.mime](bytes)) return { status: 400, code: "file_type" };
+  const unsafe = checkFileBytes(bytes, type.mime);
+  if (unsafe) return { status: unsafe.status, code: unsafe.code };
   return { bytes, ...type };
 }
 

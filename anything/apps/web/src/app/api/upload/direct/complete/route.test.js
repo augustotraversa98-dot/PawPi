@@ -132,13 +132,28 @@ describe("POST /api/upload/direct/complete", () => {
   });
 
   it("a private upload checks the pet and answers a key", async () => {
-    stored = { size: 900, type: "image/jpeg" };
+    stored = { size: 900, type: "image/jpeg", bytes: new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 0, 0]) };
     const res = await POST(done({ key: KEY, visibility: "private", petId: 3 }));
     expect(res.status).toBe(200);
     const body = await res.json();
     expect(body.key).toMatch(/^pets\/3\/[0-9a-f-]{36}\.jpg$/);
     expect(resolvePetLogOwner).toHaveBeenCalledWith(7, 3);
     expect(JSON.parse(calls.find((c) => c.url.endsWith("/object/move")).body).destinationBucket).toBe("media-private");
+  });
+
+  it("a private file that is not what it claims is refused and deleted", async () => {
+    stored = { size: 900, type: "image/jpeg", bytes: new Uint8Array(Buffer.from("MZ program")) };
+    const res = await POST(done({ key: KEY, visibility: "private", petId: 3 }));
+    expect(res.status).toBe(400);
+    expect((await res.json()).code).toBe("file_type");
+    expect(did("DELETE", "media-incoming")).toBe(true);
+    expect(did("POST", "/object/move")).toBe(false);
+  });
+
+  it("a private upload over 10 MB is refused", async () => {
+    stored = { size: 11 * 1024 * 1024, type: "image/jpeg", bytes: new Uint8Array([0xff, 0xd8, 0xff]) };
+    expect((await POST(done({ key: KEY, visibility: "private", petId: 3 }))).status).toBe(413);
+    expect(did("POST", "/object/move")).toBe(false);
   });
 
   it("a video can never go private", async () => {

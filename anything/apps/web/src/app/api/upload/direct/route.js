@@ -42,6 +42,7 @@ async function POST(request) {
       filename: typeof body.filename === "string" ? body.filename : "",
       size,
       allowVideo: !isPrivate,
+      isPrivate,
     });
     if (!validation.ok) {
       return Response.json({ error: validation.error }, { status: validation.status });

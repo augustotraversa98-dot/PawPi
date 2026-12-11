@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { auth } from "@/auth";
 import { maxBytesFor } from "@/app/api/utils/uploadValidation";
+import { checkFileBytes } from "@/app/api/utils/fileSafety";
 import { privateUploadAccess, refuseVideoBytes } from "@/app/api/utils/uploadGuards";
 import { PRIVATE_BUCKET, buildPrivateMediaKey } from "@/app/api/utils/mediaAccess";
 import {
@@ -68,9 +69,20 @@ async function POST(request) {
       await deleteIncoming(config, key);
       return Response.json({ error: "Unsupported file type" }, { status: 415 });
     }
-    if (stored.size <= 0 || stored.size > maxBytesFor(type)) {
+    if (stored.size <= 0 || stored.size > maxBytesFor(type, { isPrivate })) {
       await deleteIncoming(config, key);
       return Response.json({ error: "File too large" }, { status: 413 });
+    }
+    // Same byte checks as POST /api/upload (utils/fileSafety): a private file must be the type it claims, and no PDF
+    // may carry scripts or other active content.
+    if (isPrivate || type.mime === "application/pdf") {
+      const bytes = await downloadIncoming(config, key);
+      if (!bytes) return Response.json({ error: "Upload failed" }, { status: 502 });
+      const unsafe = checkFileBytes(new Uint8Array(bytes), type.mime);
+      if (unsafe) {
+        await deleteIncoming(config, key);
+        return Response.json({ error: unsafe.error, code: unsafe.code }, { status: unsafe.status });
+      }
     }
     if (type.isVideo) {
       const bytes = await downloadIncoming(config, key);

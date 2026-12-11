@@ -378,6 +378,7 @@ export function AddDocumentModal({ visible, onClose, petId, onSaved }) {
         if (uploadResult.error || !key) {
           const uploadError = new Error(uploadResult.error || "Upload failed");
           uploadError.tooLarge = !!uploadResult.tooLarge;
+          uploadError.code = uploadResult.code ?? null;
           throw uploadError;
         }
         uploaded = { storedFile: key, mimeType: uploadResult.mimeType };
@@ -424,8 +425,16 @@ export function AddDocumentModal({ visible, onClose, petId, onSaved }) {
       setSaving(false);
       Alert.alert(
         t("health.vetRecord.errorTitle"),
-        // A file over the 25 MB cap says so instead of the generic "could not save" (R6-3-06).
-        t(error?.tooLarge ? "health.vetRecord.addDoc.fileTooLarge" : "health.vetRecord.addDoc.errorBody"),
+        // A file over the 10 MB cap, or a PDF refused for safety, says so instead of the generic "could not save".
+        t(
+          error?.tooLarge
+            ? "health.vetRecord.addDoc.fileTooLarge"
+            : error?.code === "pdf_locked"
+              ? "health.vetRecord.addDoc.fileLocked"
+              : String(error?.code ?? "").startsWith("pdf_")
+                ? "health.vetRecord.addDoc.fileBlocked"
+                : "health.vetRecord.addDoc.errorBody",
+        ),
       );
     }
   };

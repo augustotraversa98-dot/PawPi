@@ -20,6 +20,8 @@ const OLD_ENV = { ...process.env };
 
 // A minimal file-like with exactly the props the route reads (type/name/size/arrayBuffer). Avoids
 // depending on the test environment's File/FormData impl (the env File has no arrayBuffer()).
+const pdfBytes = (body = "") => new Uint8Array(Buffer.from(`%PDF-1.7\n${body}\n%%EOF`, "latin1"));
+
 function fileLike({ type, name, bytes = new Uint8Array([1, 2, 3]) }) {
   return {
     type,
@@ -102,7 +104,7 @@ describe("POST /api/upload", () => {
         return {
           get: (k) =>
             k === "file"
-              ? fileLike({ type: "application/pdf", name: "vet.pdf" })
+              ? fileLike({ type: "application/pdf", name: "vet.pdf", bytes: pdfBytes() })
               : k === "visibility"
                 ? "private"
                 : k === "petId"
@@ -130,10 +132,20 @@ describe("POST /api/upload", () => {
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
+  it("PDF with a script → 422 pdf_active_content, no storage write", async () => {
+    auth.mockResolvedValue({ user: { id: "a" } });
+    const fetchMock = vi.spyOn(globalThis, "fetch").mockResolvedValue({ ok: true, text: async () => "" });
+    const bytes = pdfBytes("1 0 obj << /OpenAction << /S /JavaScript /JS (x) >> >> endobj");
+    const res = await POST(upload(fileLike({ type: "application/pdf", name: "lab.pdf", bytes })));
+    expect(res.status).toBe(422);
+    expect((await res.json()).code).toBe("pdf_active_content");
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
   it("PDF (vet document / provider price-list) → 200", async () => {
     auth.mockResolvedValue({ user: { id: "a" } });
     vi.spyOn(globalThis, "fetch").mockResolvedValue({ ok: true, text: async () => "" });
-    const res = await POST(upload(fileLike({ type: "application/pdf", name: "bloodwork.pdf" })));
+    const res = await POST(upload(fileLike({ type: "application/pdf", name: "bloodwork.pdf", bytes: pdfBytes() })));
     expect(res.status).toBe(200);
     expect((await res.json()).mimeType).toBe("application/pdf");
   });
