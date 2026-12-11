@@ -10,7 +10,7 @@ const callbackQueryString = `callbackUrl=${callbackUrl}`;
 /**
  * This renders a WebView for authentication and handles both web and native platforms.
  */
-export const AuthWebView = ({ mode, proxyURL, baseURL, onPageChange }) => {
+export const AuthWebView = ({ mode, proxyURL, baseURL, onPageChange, onScrollY }) => {
   // The web pages open in the app's language (without it they follow the phone setting).
   const { i18n } = useTranslation();
   const language = String(i18n?.language ?? "").slice(0, 2);
@@ -124,6 +124,8 @@ export const AuthWebView = ({ mode, proxyURL, baseURL, onPageChange }) => {
         setURI(`${newURL}${separator}${callbackQueryString}`);
         return false;
       }}
+      // How far the page is scrolled, so the Apple / Google panel below can step aside once the form is scrolled.
+      onScroll={onScrollY ? (event) => onScrollY(event?.nativeEvent?.contentOffset?.y ?? 0) : undefined}
       style={{ flex: 1 }}
     />
   );

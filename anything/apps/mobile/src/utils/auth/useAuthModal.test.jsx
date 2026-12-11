@@ -86,4 +86,22 @@ describe("AuthModal: Apple and Google under the account pages", () => {
     expect(display()).toBe("flex");
     spy.mockRestore();
   });
+
+  it("steps aside once the form is scrolled, so it never covers the terms or the create-account button", () => {
+    const screen = open("signup");
+    const display = () => screen.getByTestId("auth-social-panel", { includeHiddenElements: true }).props.style.display;
+    const scrollTo = (y) => act(() => void mockWebView.props.onScroll({ nativeEvent: { contentOffset: { x: 0, y } } }));
+    expect(display()).toBe("flex");
+    scrollTo(40); // small settle: stays
+    expect(display()).toBe("flex");
+    scrollTo(200);
+    expect(display()).toBe("none");
+    scrollTo(40); // between the thresholds: no flicker
+    expect(display()).toBe("none");
+    scrollTo(0); // back at the top
+    expect(display()).toBe("flex");
+    scrollTo(300);
+    follow("/account/signin?callbackUrl=/api/auth/token&lang=es"); // a new page starts at the top
+    expect(display()).toBe("flex");
+  });
 });
