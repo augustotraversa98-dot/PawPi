@@ -202,7 +202,45 @@ async function GET(request, { params }) {
       LIMIT ${limit} OFFSET ${offset}
     `;
 
-    return Response.json({ pet, owner, stats, isFollowing, posts, momentsLocked: false, isPrivate, privateLocked: false });
+    // ?postId= — a notification opens this profile on one post (a paw, a bark, the welcome paw). The grid page above
+    // may not reach it (an older post), so that one post comes along as `focusPost`, read under the same rules as the
+    // grid (this pet's, not hidden, and only past the private-account and daily-moments gates above). null = gone.
+    const focusPostId = parseInt(searchParams.get("postId") ?? "", 10);
+    let focusPost;
+    if (Number.isInteger(focusPostId)) {
+      focusPost = posts.find((p) => Number(p.id) === focusPostId) ?? null;
+      if (!focusPost) {
+        const rows = await sql`
+          SELECT
+            p.id,
+            p.image_url,
+            p.caption,
+            p.post_date,
+            p.created_at,
+            p.is_daily_update,
+            (SELECT COUNT(*) FROM post_paws pp WHERE pp.post_id = p.id)::int AS paw_count,
+            (SELECT COUNT(*) FROM post_barks pb WHERE pb.post_id = p.id)::int AS bark_count
+          FROM posts p
+          WHERE p.id = ${focusPostId}
+            AND p.pet_id = ${petId}
+            AND p.hidden_at IS NULL
+          LIMIT 1
+        `;
+        focusPost = rows[0] ?? null;
+      }
+    }
+
+    return Response.json({
+      pet,
+      owner,
+      stats,
+      isFollowing,
+      posts,
+      momentsLocked: false,
+      isPrivate,
+      privateLocked: false,
+      ...(focusPost !== undefined ? { focusPost } : {}),
+    });
   } catch (error) {
     console.error("Error fetching pet profile:", error);
     return Response.json(

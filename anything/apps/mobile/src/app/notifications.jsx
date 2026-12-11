@@ -517,10 +517,10 @@ function mapDbNotification(n, t) {
       timestamp: n.created_at,
       read: !!n.read_at,
       avatar: n.actor_avatar || null,
-      // subject_ref meaning varies by type (booking/application/post/provider id); the business
-      // hub surfaces the detail — the bell renders the localized headline, marks read and opens the hub tab that
-      // lists it (bookings / messages) when there is one.
-      opensRoute: serverNotificationRoute(n.type, n.subject_ref),
+      // subject_ref meaning varies by type (booking/thread/application/post/provider id): the bell renders the
+      // localized headline, marks read and opens the thing itself (that booking, that chat, that post) when the app has
+      // a screen for it. The JSON body carries the business id a post needs.
+      opensRoute: serverNotificationRoute(n.type, n.subject_ref, { body: n.body }),
       relatedBookingId: null,
       relatedPetId: null,
       relatedPostId: null,
@@ -544,9 +544,9 @@ function mapDbNotification(n, t) {
     timestamp: n.created_at,
     read: !!n.read_at,
     avatar: n.actor_avatar || null,
-    // Family sharing, lost & found and pack streaks open their own screen (utils/notificationDeepLink).
-    opensRoute: serverNotificationRoute(n.type, n.subject_ref),
-    // follow / follow_accepted tap to the pet; paw/bark relate to a post (returns to the feed).
+    // Every type opens what it is about (utils/notificationDeepLink): a paw / bark / welcome paw opens THAT post on its
+    // dog's profile (subject_pet_id = the post's dog, null once the post is gone), a follow opens the other dog.
+    opensRoute: serverNotificationRoute(n.type, n.subject_ref, { petId: n.subject_pet_id }),
     relatedPetId: PET_SUBJECT_TYPES.has(n.type) ? n.subject_ref : null,
     relatedPostId: PET_SUBJECT_TYPES.has(n.type) ? null : n.subject_ref,
   };
@@ -802,7 +802,7 @@ export default function NotificationsScreen() {
           params: { petId: String(notif.relatedPetId) },
         });
       } else {
-        goBackOr(router, HOME_ROUTE); // paw/bark → back to the feed where the post lives
+        goBackOr(router, HOME_ROUTE); // nothing of its own to open: back to where the person came from
       }
       return;
     }

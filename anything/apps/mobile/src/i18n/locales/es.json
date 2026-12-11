@@ -48,6 +48,8 @@
     "noDailyPosts": "Todavía no hay publicaciones diarias",
     "momentsEmpty": "Los momentos diarios de {{name}} aparecerán aquí.",
     "momentsEmptyGeneric": "Los momentos diarios aparecerán aquí.",
+    "postGoneTitle": "Esta publicación ya no está",
+    "postGoneBody": "Se eliminó o ya no está disponible.",
     "momentsLockedTitle": "Posteá tu momento para ver los de {{name}}",
     "momentsLockedTitleGeneric": "Posteá tu momento para ver estos",
     "momentsLockedBody": "Los momentos diarios se desbloquean cuando compartís el tuyo de hoy.",

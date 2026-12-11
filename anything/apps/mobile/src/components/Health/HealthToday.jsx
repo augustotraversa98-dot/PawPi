@@ -711,6 +711,15 @@ export default function HealthToday() {
     setSelectedReminder(null);
   };
 
+  // A push / bell row about one dog with no reminder (a vet's treatment for Luna): switch Today to that dog, once.
+  const handledPetFocusRef = useRef(null);
+  useEffect(() => {
+    if (focusReminderId || !focusPetId || handledPetFocusRef.current === focusPetId || !pets) return;
+    handledPetFocusRef.current = focusPetId;
+    const pet = pets.find((p) => String(p.id) === focusPetId);
+    if (pet && activePetId !== focusPetId) setCurrentPet(pet.id);
+  }, [focusReminderId, focusPetId, pets, activePetId, setCurrentPet]);
+
   // Open the reminder a push / bell row pointed at (once per id): switch to its dog first, expand Overdue when it lives
   // there, then open its log flow when that flow only asks (a choice, a sheet, a camera); a flow that would save at
   // once is left to the card's own button. Until the dog and its lists have loaded this simply waits for the next

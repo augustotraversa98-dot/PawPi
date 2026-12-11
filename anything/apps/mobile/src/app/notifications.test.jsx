@@ -674,13 +674,20 @@ describe("R4-2 rows that open their own screen", () => {
     const { getAllByText } = render(<NotificationsScreen />);
     const en = require("@/i18n/locales/en.json");
     fireEvent.press(getAllByText(en.bizNotifBell.biz_booking)[0]);
-    expect(mockPush).toHaveBeenCalledWith({ pathname: "/business/bookings" });
+    expect(mockPush).toHaveBeenCalledWith({ pathname: "/business/bookings", params: { bookingId: "88" } });
   });
 
-  test("paw rows still go back to the feed (unchanged)", () => {
+  test("a paw row opens THAT post: on its dog's profile when the bell knows the dog, else via /post", () => {
+    mockDbNotifications = [{ ...dbPaw, subject_pet_id: 9 }];
+    const first = render(<NotificationsScreen />);
+    fireEvent.press(first.getByText(/pawed your post/));
+    expect(mockPush).toHaveBeenCalledWith({ pathname: "/pet-profile", params: { petId: "9", postId: "5" } });
+    first.unmount();
+
+    mockPush.mockClear();
     mockDbNotifications = [dbPaw];
     const { getByText } = render(<NotificationsScreen />);
     fireEvent.press(getByText(/pawed your post/));
-    expect(mockPush).not.toHaveBeenCalled();
+    expect(mockPush).toHaveBeenCalledWith({ pathname: "/post", params: { postId: "5" } });
   });
 });

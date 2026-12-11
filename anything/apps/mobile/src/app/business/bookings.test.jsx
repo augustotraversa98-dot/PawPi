@@ -38,7 +38,8 @@ jest.mock("@/components/RefreshableScrollView", () => {
 });
 
 const mockPush = jest.fn();
-jest.mock("expo-router", () => ({ useRouter: () => ({ push: mockPush }) }));
+let mockParams = {};
+jest.mock("expo-router", () => ({ useRouter: () => ({ push: mockPush }), useLocalSearchParams: () => mockParams }));
 
 // Active provider (resolved) — the screen reads useActiveProvider.
 const mockActive = { activeProvider: { id: 7, name: "City Vets", logo_url: null }, providers: [], isLoading: false };
@@ -77,6 +78,7 @@ beforeEach(() => {
   mockBookings.refetch = jest.fn();
   mockRefreshable.props = null;
   mockActive.activeProvider = { id: 7, name: "City Vets", logo_url: null };
+  mockParams = {};
 });
 
 test("lists upcoming active reservations chronologically, hiding declined/past", () => {
@@ -201,4 +203,22 @@ test("a failed background poll keeps the bookings on screen; the error shows onl
   mockBookings.data = undefined;
   rerender(<BusinessBookings />);
   expect(queryByTestId("business-bookings-retry")).toBeTruthy();
+});
+
+test("opened from a notification about one booking: it sits first, even when cancelled, and is not listed twice", () => {
+  mockBookings.data = [
+    { id: 1, appointment_date: "2026-08-20", appointment_time: "10:00", booking_status: "confirmed", service_name: "Grooming", pet_name: "Rex", owner_name: "Ana" },
+    { id: 2, appointment_date: "2026-08-14", appointment_time: "09:00", booking_status: "requested", service_name: "Checkup", pet_name: "Milo", owner_name: "Bob" },
+    { id: 3, appointment_date: "2026-08-15", appointment_time: "12:00", booking_status: "cancelled", service_name: "Gone", pet_name: "Zoe", owner_name: "Cid" },
+  ];
+  mockParams = { bookingId: "3" };
+  const first = render(<BusinessBookings />);
+  const tree = JSON.stringify(first.toJSON());
+  expect(first.getByTestId("business-booking-3")).toBeTruthy();
+  expect(tree.indexOf("business-booking-3")).toBeLessThan(tree.indexOf("business-booking-2"));
+  first.unmount();
+
+  mockParams = { bookingId: "1" };
+  const { getAllByTestId } = render(<BusinessBookings />);
+  expect(getAllByTestId("business-booking-1")).toHaveLength(1);
 });
