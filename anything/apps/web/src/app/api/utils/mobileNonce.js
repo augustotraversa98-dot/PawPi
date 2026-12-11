@@ -45,4 +45,9 @@ function attrs(secure, maxAge) {
 export const setNonceCookie = (value, secure) => `${NONCE_COOKIE}=${value}; ${attrs(secure, NONCE_TTL_SECONDS)}`;
 export const clearNonceCookie = (secure) => `${NONCE_COOKIE}=; ${attrs(secure, 0)}`;
 
-export const nonceEnforced = () => process.env.MOBILE_RETURN_REQUIRE_NONCE === '1';
+// ENFORCED BY DEFAULT (overnight hardening, 2026-12-11). Without it, anyone who gets a signed-in person to open
+// /api/auth/mobile-return in their phone's browser gets that person's session token sent to whatever app answers the
+// pawpi:// scheme, and on Android any installed app can claim a custom scheme: a one-tap account takeover. Every real
+// sign-in comes through /api/auth/mobile-start, which sets the nonce; the last 14 days of logs show no unbound real
+// sign-in (6 of 6 carried it). MOBILE_RETURN_REQUIRE_NONCE=0 turns it back to report-only as an emergency switch.
+export const nonceEnforced = () => process.env.MOBILE_RETURN_REQUIRE_NONCE !== '0';
