@@ -5,8 +5,7 @@
 // clears the cookie. A request that did not come through mobile-start (a bare link, another site sending the browser there)
 // has neither the cookie nor the value, so it gets no token.
 //
-// Enforcement is opt-in: MOBILE_RETURN_REQUIRE_NONCE=1. Without it, mobile-return only LOGS a mismatch and behaves exactly as
-// before, so deploying this cannot change Google sign-in until the owner turns it on.
+// Enforced by default (see nonceEnforced below); MOBILE_RETURN_REQUIRE_NONCE=0 is the emergency switch back to log-only.
 
 export const NONCE_COOKIE = 'pawpi_mobile_nonce';
 export const NONCE_PARAM = 'n';
