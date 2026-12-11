@@ -31,6 +31,7 @@ vi.mock('@/app/api/utils/requestContext', () => ({
 import {
   RATE_LIMITS,
   enforceRateLimit,
+  failsClosed,
   pickLocale,
   rateLimitResponse,
   rateLimitSubject,
@@ -228,6 +229,26 @@ describe('enforceRateLimit', () => {
       Object.assign(new Error('relation "rate_limit_hits" does not exist'), { code: '42P01' }),
     );
     expect(await enforceRateLimit('report_create', req(), { userId: 5 })).toBeNull();
+  });
+
+  // Paid features are the exception: if their spend cannot be counted, the call does not happen.
+  it.each(['smart_entry_transcribe', 'smart_entry_transcribe_daily', 'smart_entry_transcribe_monthly', 'smart_entry_parse_all_daily'])(
+    'FAILS CLOSED for the paid bucket %s',
+    async (bucket) => {
+      sqlMock.fn.mockRejectedValueOnce(Object.assign(new Error('canceling statement due to statement timeout'), { code: '57014' }));
+      const res = await enforceRateLimit(bucket, req({ 'accept-language': 'en' }), { userId: 5 });
+      expect(res.status).toBe(429);
+      expect(res.headers.get('Retry-After')).toBe('60');
+    },
+  );
+
+  it('knows which buckets are paid', () => {
+    for (const b of ['smart_entry_speak', 'site_assistant_daily', 'document_extract_all_daily', 'panel_voice', 'business_import_daily']) {
+      expect(failsClosed(b)).toBe(true);
+    }
+    for (const b of ['post_create', 'report_create', 'upload_create', 'paw_toggle']) expect(failsClosed(b)).toBe(false);
+    // Every *_all_daily bucket's family is paid by definition.
+    for (const b of Object.keys(RATE_LIMITS).filter((k) => k.endsWith('_all_daily'))) expect(failsClosed(b)).toBe(true);
   });
 
   // Without a request transaction there is no shared store and no identity GUC. The

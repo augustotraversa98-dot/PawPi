@@ -271,6 +271,15 @@ export function rateLimitSubject({ userId, request }) {
 }
 
 /** The 429 body + headers. Exported so tests can assert the shape in one place. */
+/**
+ * True for the buckets of a paid feature: every bucket of a family that has a shared `<family>_all_daily` spend cap
+ * (`smart_entry_transcribe`, `_daily`, `_monthly`, `_all_daily`). Those fail closed (see enforceRateLimit).
+ */
+export function failsClosed(bucket) {
+  const family = String(bucket).replace(/_(all_daily|daily|monthly)$/, '');
+  return Object.prototype.hasOwnProperty.call(RATE_LIMITS, `${family}_all_daily`);
+}
+
 export function rateLimitResponse({ retryAfterSeconds, locale }) {
   const lang = locale === 'en' ? 'en' : 'es';
   return Response.json(
@@ -347,8 +356,14 @@ export async function enforceRateLimit(
       return { row: rows?.[0] ?? null, id };
     });
   } catch (error) {
-    // Fail open: pre-migration (42P01 / 42883), a mocked `sql` in unit tests, or a
-    // transient DB problem must never block a legitimate write.
+    // A paid call (AI, voice, document reading) fails CLOSED: if its spend cannot be counted, it does not happen, so a
+    // database under strain (or someone straining it on purpose) can never switch the cost caps off. The caller gets the
+    // ordinary "try again shortly" 429 the apps already show in both languages.
+    if (failsClosed(bucket)) {
+      console.error(`[rateLimit] "${bucket}" check failed — refusing the paid call:`, error?.message || error);
+      return rateLimitResponse({ retryAfterSeconds: 60, locale: pickLocale(request, null) });
+    }
+    // Everything else fails open: a transient DB problem must never block a legitimate write.
     console.error(`[rateLimit] "${bucket}" check failed — allowing the write:`, error?.message || error);
     return null;
   }
