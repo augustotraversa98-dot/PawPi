@@ -140,6 +140,10 @@ export const RATE_LIMITS = {
   smart_entry_answer: { limit: 30, windowSeconds: 600 },
   smart_entry_answer_daily: { limit: 120, windowSeconds: 86400 },
   smart_entry_answer_all_daily: { limit: 8000, windowSeconds: 86400 },
+  // Onboarding by voice (smart-entry/pet-profile): one small Haiku call per spoken answer while setting up a pet.
+  smart_entry_profile: { limit: 20, windowSeconds: 600 },
+  smart_entry_profile_daily: { limit: 60, windowSeconds: 86400 },
+  smart_entry_profile_all_daily: { limit: 5000, windowSeconds: 86400 },
   // Password reset (signed out, so per sender address). Requesting a link sends an email: 10/hour stops mail-bombing
   // a list of addresses (each account is also capped in the database). Checking and submitting a link are guesses at a
   // 256-bit token, so these only stop scripted floods; a person never comes close.

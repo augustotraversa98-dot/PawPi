@@ -2800,6 +2800,17 @@
     "photoSkipForNow": "Skip for now",
     "photoChangeLater": "Don't worry, you can change this later.",
     "haveInviteCode": "I have an invite code",
+    "voice": {
+      "title": "Just tell me about your pet",
+      "example": "For example: “She's a budgie called Kiwi, born in March 2024, she weighs 35 grams.” I'll fill in the steps and ask for anything missing. You can also type below.",
+      "start": "Talk",
+      "answer": "Answer by voice",
+      "stop": "Done",
+      "reading": "Filling it in…",
+      "notUnderstood": "I didn't catch anything for this step. Try again, or fill it in below.",
+      "secondsLeft_one": "{{count}} second left",
+      "secondsLeft_other": "{{count}} seconds left"
+    },
     "useDifferentAccount": "Use a different account",
     "useDifferentAccountTitle": "Log out and start over?",
     "useDifferentAccountBody": "You'll go back to the welcome screen and any progress here will be cleared.",

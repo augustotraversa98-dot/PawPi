@@ -2800,6 +2800,17 @@
     "photoSkipForNow": "Omitir por ahora",
     "photoChangeLater": "Tranquilo, podés cambiar esto después.",
     "haveInviteCode": "Tengo un código de invitación",
+    "voice": {
+      "title": "Contame de tu mascota",
+      "example": "Por ejemplo: “Es una periquito, se llama Kiwi, nació en marzo de 2024 y pesa 35 gramos.” Completo los pasos y te pregunto lo que falte. También podés escribirlo abajo.",
+      "start": "Hablar",
+      "answer": "Responder hablando",
+      "stop": "Listo",
+      "reading": "Completando…",
+      "notUnderstood": "No entendí nada para este paso. Probá de nuevo o completalo abajo.",
+      "secondsLeft_one": "Queda {{count}} segundo",
+      "secondsLeft_other": "Quedan {{count}} segundos"
+    },
     "useDifferentAccount": "Usar otra cuenta",
     "useDifferentAccountTitle": "¿Cerrar sesión y empezar de nuevo?",
     "useDifferentAccountBody": "Vas a volver a la pantalla de bienvenida y se borra el progreso de acá.",
