@@ -180,6 +180,29 @@ export const RATE_LIMITS = {
   panel_voice_all_daily: { limit: 1500, windowSeconds: 86400 },
 };
 
+/**
+ * SHARED BUCKETS ARE SPREAD OVER SEVERAL ROWS.
+ *
+ * A bucket named `*_all_daily` is one cap for everyone (subject "smart-entry:all" and the like). Counting it in ONE row
+ * makes that row the hottest lock in the database: the increment runs in the caller's request transaction, so the row
+ * stays locked until that transaction commits (at least one more round trip to the database region), and every other
+ * person's request for the same feature waits in line. On a launch day that line holds pooled connections and slows the
+ * whole app, not just the feature.
+ *
+ * So the shared count lives in SHARED_BUCKET_SHARDS rows ("<subject>#0" … "#15"), each with an even share of the limit,
+ * and a request counts in one of them at random. Concurrent requests rarely meet on one row. The cap stays a cap: the
+ * total can never exceed shards × ceil(limit / shards), a few above `limit`, and because shards fill unevenly the first
+ * refusals can start a little before the total reaches `limit`. Both are fine for a cost ceiling.
+ */
+export const SHARED_BUCKET_SHARDS = 16;
+
+/** Which row and limit one hit counts in. Exported for tests; `random` is injectable. */
+export function counterTarget(bucket, subject, config, random = Math.random) {
+  if (!bucket.endsWith('_all_daily')) return { subject, limit: config.limit };
+  const shard = Math.min(SHARED_BUCKET_SHARDS - 1, Math.floor(random() * SHARED_BUCKET_SHARDS));
+  return { subject: `${subject}#${shard}`, limit: Math.ceil(config.limit / SHARED_BUCKET_SHARDS) };
+}
+
 const RATE_LIMITED_CODE = 'rate_limited';
 
 // Copy is returned in BOTH languages on every 429, so the client always has the
@@ -313,11 +336,12 @@ export async function enforceRateLimit(
       }
       subject = fixedSubject ?? rateLimitSubject({ userId: id, request });
       if (!subject) return { skip: true, id };
+      const target = counterTarget(bucket, subject, config);
 
       const rows = await sql`
         SELECT allowed, hits, retry_after_seconds
         FROM app_rate_limit_hit(
-          ${bucket}, ${subject}, ${config.windowSeconds}, ${config.limit}
+          ${bucket}, ${target.subject}, ${config.windowSeconds}, ${target.limit}
         )
       `;
       return { row: rows?.[0] ?? null, id };

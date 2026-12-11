@@ -418,3 +418,29 @@ describe('the limit catalog', () => {
     expect(sqlMock.fn).toHaveBeenCalledTimes(1); // the identity read only, no counter call
   });
 });
+
+describe('shared buckets are spread over several rows', () => {
+  it('a per-person bucket counts in its own row with its own limit', async () => {
+    const { counterTarget } = await import('./rateLimit');
+    expect(counterTarget('smart_entry_parse', 'u:7', { limit: 20 })).toEqual({ subject: 'u:7', limit: 20 });
+  });
+
+  it('an *_all_daily bucket counts in one of the shards with an even share of the limit', async () => {
+    const { counterTarget, SHARED_BUCKET_SHARDS, RATE_LIMITS } = await import('./rateLimit');
+    const cfg = RATE_LIMITS.smart_entry_parse_all_daily;
+    const first = counterTarget('smart_entry_parse_all_daily', 'smart-entry:all', cfg, () => 0);
+    const last = counterTarget('smart_entry_parse_all_daily', 'smart-entry:all', cfg, () => 0.999999);
+    expect(first.subject).toBe('smart-entry:all#0');
+    expect(last.subject).toBe(`smart-entry:all#${SHARED_BUCKET_SHARDS - 1}`);
+    expect(first.limit).toBe(Math.ceil(cfg.limit / SHARED_BUCKET_SHARDS));
+    // The whole cap can never be overshot by more than one share per shard.
+    expect(first.limit * SHARED_BUCKET_SHARDS).toBeLessThan(cfg.limit + SHARED_BUCKET_SHARDS);
+  });
+
+  it('every shared bucket keeps at least one hit per shard', async () => {
+    const { RATE_LIMITS, counterTarget } = await import('./rateLimit');
+    for (const [bucket, cfg] of Object.entries(RATE_LIMITS)) {
+      if (bucket.endsWith('_all_daily')) expect(counterTarget(bucket, 's', cfg).limit, bucket).toBeGreaterThanOrEqual(1);
+    }
+  });
+});
