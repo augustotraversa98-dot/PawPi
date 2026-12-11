@@ -2,6 +2,7 @@ import { auth } from "@/auth";
 import { withRequestContext } from "@/app/api/utils/requestContext";
 import { resolveUserId } from "@/app/api/utils/currentUser";
 import { enforceRateLimit } from "@/app/api/utils/rateLimit";
+import { enforceAiOwnerLimit, petIdsFromQuery } from "@/app/api/utils/aiPayer";
 import { canUseSmartEntry } from "@/app/api/utils/smartEntry/access";
 import { isSmartEntryEnabled, MAX_TEXT_LENGTH, smartEntryDisabledResponse } from "@/app/api/utils/smartEntry/config";
 import { DURATION_SLACK_SECONDS, inspectAudio, MAX_AUDIO_BYTES, maxAudioSeconds } from "@/app/api/utils/smartEntry/audio";
@@ -49,6 +50,7 @@ const prepare = withRequestContext(async (request) => {
     (await enforceRateLimit("smart_entry_transcribe", request, { userId })) ||
     (await enforceRateLimit("smart_entry_transcribe_daily", request, { userId })) ||
     (await enforceRateLimit("smart_entry_transcribe_monthly", request, { userId })) ||
+    (await enforceAiOwnerLimit("smart_entry_transcribe", request, userId, petIdsFromQuery(request))) ||
     (await enforceRateLimit("smart_entry_transcribe_all_daily", request, { subject: "smart-entry:all" }));
   if (limited) return limited;
   return { config };

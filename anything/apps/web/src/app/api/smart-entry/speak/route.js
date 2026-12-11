@@ -2,6 +2,7 @@ import { auth } from "@/auth";
 import { withRequestContext } from "@/app/api/utils/requestContext";
 import { resolveUserId } from "@/app/api/utils/currentUser";
 import { enforceRateLimit } from "@/app/api/utils/rateLimit";
+import { enforceAiOwnerLimit, petIdsFrom } from "@/app/api/utils/aiPayer";
 import { canUseSmartEntry } from "@/app/api/utils/smartEntry/access";
 import { isSmartEntryEnabled, smartEntryDisabledResponse } from "@/app/api/utils/smartEntry/config";
 import { MAX_SPEAK_LENGTH, synthesize, ttsConfig } from "@/app/api/utils/smartEntry/tts";
@@ -45,6 +46,7 @@ const prepare = withRequestContext(async (request, { body }) => {
     (await enforceRateLimit("smart_entry_speak", request, { userId })) ||
     (await enforceRateLimit("smart_entry_speak_daily", request, { userId })) ||
     (await enforceRateLimit("smart_entry_speak_monthly", request, { userId })) ||
+    (await enforceAiOwnerLimit("smart_entry_speak", request, userId, petIdsFrom(body))) ||
     (await enforceRateLimit("smart_entry_speak_all_daily", request, { subject: "smart-entry:speak" }));
   if (limited) return limited;
   return { config, ...input };

@@ -5,6 +5,7 @@ import { emitAiCall, refusalOutcome } from "@/lib/telemetry/behaviourMetrics";
 import { resolveUserId } from "@/app/api/utils/currentUser";
 import { resolvePetLogOwner } from "@/app/api/utils/petLogAccess";
 import { enforceRateLimit } from "@/app/api/utils/rateLimit";
+import { enforceAiOwnerLimit } from "@/app/api/utils/aiPayer";
 import { anthropicConfig } from "@/app/api/utils/enrichment/config";
 import { computePetAge, toDateString } from "@/app/api/utils/petAge";
 import { canUseSmartEntry } from "@/app/api/utils/smartEntry/access";
@@ -112,6 +113,7 @@ const prepare = withRequestContext(async (request, { body }) => {
     (await enforceRateLimit("smart_entry_parse", request, { userId: callerId })) ||
     (await enforceRateLimit("smart_entry_parse_daily", request, { userId: callerId })) ||
     (await enforceRateLimit("smart_entry_parse_monthly", request, { userId: callerId })) ||
+    (await enforceAiOwnerLimit("smart_entry_parse", request, callerId, input.petIds)) ||
     (await enforceRateLimit("smart_entry_parse_all_daily", request, { subject: "smart-entry:all" }));
   if (limited) return limited;
 

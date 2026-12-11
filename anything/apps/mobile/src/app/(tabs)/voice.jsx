@@ -88,7 +88,7 @@ function useVoiceTab() {
     heard.current = text;
   }, []);
   const dictation = useVoiceInput({ onText, maxLength: MAX_TEXT_LENGTH });
-  const recorded = useRecordedVoiceInput({ onText, maxLength: MAX_TEXT_LENGTH, maxSeconds: info.maxSeconds, keyterms: petNames });
+  const recorded = useRecordedVoiceInput({ onText, maxLength: MAX_TEXT_LENGTH, maxSeconds: info.maxSeconds, keyterms: petNames, petId: pet?.id });
   const voice = info.voice ? recorded : dictation;
   const mode = voice.mode === "recorded" ? "recorded" : "dictation";
   const language = String(i18n?.language || "es").slice(0, 2) === "en" ? "en" : "es";

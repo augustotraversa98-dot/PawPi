@@ -249,6 +249,8 @@ describe('enforceRateLimit', () => {
     for (const b of ['post_create', 'report_create', 'upload_create', 'paw_toggle']) expect(failsClosed(b)).toBe(false);
     // Every *_all_daily bucket's family is paid by definition.
     for (const b of Object.keys(RATE_LIMITS).filter((k) => k.endsWith('_all_daily'))) expect(failsClosed(b)).toBe(true);
+    // The shared owner allowances (utils/aiPayer.js) are paid buckets too.
+    for (const b of Object.keys(RATE_LIMITS).filter((k) => /_owner_(daily|monthly)$/.test(k))) expect(failsClosed(b)).toBe(true);
   });
 
   // Without a request transaction there is no shared store and no identity GUC. The
@@ -337,6 +339,7 @@ describe('the limit catalog', () => {
       'document_extract',
       'document_extract_all_daily',
       'document_extract_daily',
+      'document_extract_owner_daily',
       'email_verify_confirm',
       'email_verify_send',
       'emergency_public_read',
@@ -372,21 +375,29 @@ describe('the limit catalog', () => {
       'smart_entry_answer',
       'smart_entry_answer_all_daily',
       'smart_entry_answer_daily',
+      'smart_entry_answer_owner_daily',
       'smart_entry_parse',
       'smart_entry_parse_all_daily',
       'smart_entry_parse_daily',
       'smart_entry_parse_monthly',
+      'smart_entry_parse_owner_daily',
+      'smart_entry_parse_owner_monthly',
       'smart_entry_profile',
       'smart_entry_profile_all_daily',
       'smart_entry_profile_daily',
+      'smart_entry_profile_owner_daily',
       'smart_entry_speak',
       'smart_entry_speak_all_daily',
       'smart_entry_speak_daily',
       'smart_entry_speak_monthly',
+      'smart_entry_speak_owner_daily',
+      'smart_entry_speak_owner_monthly',
       'smart_entry_transcribe',
       'smart_entry_transcribe_all_daily',
       'smart_entry_transcribe_daily',
       'smart_entry_transcribe_monthly',
+      'smart_entry_transcribe_owner_daily',
+      'smart_entry_transcribe_owner_monthly',
       'timezone_change',
       'upload_create',
       'vet_invite_accept',
