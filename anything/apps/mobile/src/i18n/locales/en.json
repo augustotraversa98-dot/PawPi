@@ -7357,9 +7357,9 @@
       "privacyLink": "Read the privacy policy",
       "allow": "Allow voice",
       "notNow": "Not now",
-      "recorded": "Your recording goes to PawPi's server and to {{provider}}, which turns it into text.",
+      "recorded": "What you say goes to {{provider}}, live or as a recording through PawPi's server, and it turns it into text.",
       "providerFallback": "our speech-to-text provider",
-      "audioRecorded": "PawPi does not store your recording: it is deleted from your phone once it's sent. You can always type instead."
+      "audioRecorded": "PawPi does not store your voice: a recording, when there is one, is deleted from your phone once it's sent. You can always type instead."
     },
     "title": "Quick add",
     "entryLabel": "Quick add for {{name}}",

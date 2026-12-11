@@ -139,6 +139,7 @@ export default function QuickAddScreen() {
     maxLength: MAX_TEXT_LENGTH,
     maxSeconds: info.maxSeconds,
     keyterms: petNames,
+    live: info.live,
   });
   const voice = info.voice ? recorded : dictation;
 

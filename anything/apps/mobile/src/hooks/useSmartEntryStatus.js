@@ -11,7 +11,7 @@ export function useSmartEntryStatus({ enabled = true } = {}) {
 }
 
 // voiceAllowed: kept for older servers only. Since 2026-12-10 voice is for everyone and the app no longer reads it.
-const UNKNOWN = { enabled: false, voice: false, voiceProvider: null, maxSeconds: DEFAULT_MAX_SECONDS, voiceAllowed: true, dailyTakes: null, speak: false };
+const UNKNOWN = { enabled: false, voice: false, voiceProvider: null, maxSeconds: DEFAULT_MAX_SECONDS, voiceAllowed: true, dailyTakes: null, speak: false, live: false };
 
 /**
  * Everything the status says: { enabled, voice, voiceProvider, maxSeconds, voiceAllowed, dailyTakes }. All off while unknown.

@@ -6,7 +6,7 @@ import { Platform } from "react-native";
 export const MAX_TEXT_LENGTH = 2000;
 
 export const DEFAULT_MAX_SECONDS = 60;
-const OFF = { enabled: false, voice: false, voiceProvider: null, maxSeconds: DEFAULT_MAX_SECONDS, voiceAllowed: true, dailyTakes: null, speak: false };
+const OFF = { enabled: false, voice: false, voiceProvider: null, maxSeconds: DEFAULT_MAX_SECONDS, voiceAllowed: true, dailyTakes: null, speak: false, live: false };
 
 /**
  * { enabled, voice, voiceProvider, maxSeconds }. A 404 is the server's "off"; any other problem throws (the caller then
@@ -30,6 +30,8 @@ export async function fetchSmartEntryStatus() {
     dailyTakes: Number.isInteger(data?.dailyTakes) && data.dailyTakes > 0 ? data.dailyTakes : null,
     // Follow-up questions can be read aloud (/speak). false from an older server: text only.
     speak: enabled && data?.speak === true,
+    // Live voice (words while you talk, Veterinary Mode): only with a recording provider. false from an older server.
+    live: enabled && data?.voice === true && data?.live === true,
   };
 }
 
@@ -147,6 +149,57 @@ export async function transcribeRecording({ uri, language, keyterms = [] }) {
     return { ok: true, text };
   } catch {
     return { ok: false, reason: "failed" };
+  }
+}
+
+/**
+ * Live voice: ask PawPi's server for a short-lived AssemblyAI Realtime address (token, Veterinary Mode and model chosen
+ * there). NEVER throws. A refusal of any kind means the caller records a file instead.
+ *   keyterms: the pets' names.
+ * @returns {Promise<{ ok: true, url: string, maxSeconds: number } | { ok: false, reason: "offline"|"busy"|"disabled"|"failed" }>}
+ */
+export async function requestLiveSession({ language, keyterms = [] }) {
+  const names = keyterms.map((k) => String(k || "").replace(/,/g, " ").trim()).filter(Boolean);
+  let res;
+  try {
+    res = await fetch("/api/smart-entry/stream", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        language: language === "es" || language === "en" ? language : undefined,
+        keyterms: names.length ? names.join(",") : undefined,
+      }),
+    });
+  } catch {
+    return { ok: false, reason: "offline" };
+  }
+  if (res.status === 429) return { ok: false, reason: "busy" };
+  if (res.status === 404 || res.status === 403 || res.status === 503) return { ok: false, reason: "disabled" };
+  if (!res.ok) return { ok: false, reason: "failed" };
+  try {
+    const data = await res.json();
+    if (typeof data?.url !== "string" || !data.url.startsWith("wss://")) return { ok: false, reason: "failed" };
+    const seconds = Number(data?.maxSeconds);
+    return {
+      ok: true,
+      url: data.url,
+      maxSeconds: Number.isInteger(seconds) && seconds > 0 && seconds <= DEFAULT_MAX_SECONDS ? seconds : DEFAULT_MAX_SECONDS,
+    };
+  } catch {
+    return { ok: false, reason: "failed" };
+  }
+}
+
+/** How long a live take was (AssemblyAI's own count), for the anonymous credit meter. Fire and forget: NEVER throws. */
+export async function reportLiveUsage({ seconds, ok }) {
+  try {
+    await fetch("/api/smart-entry/stream/usage", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ seconds: Number.isFinite(seconds) ? seconds : 0, ok: ok === true }),
+    });
+  } catch {
+    // Offline: the meter misses one take.
   }
 }
 

@@ -7,6 +7,7 @@ import { maxAudioSeconds } from "@/app/api/utils/smartEntry/audio";
 import { sttConfig } from "@/app/api/utils/smartEntry/stt";
 import { RATE_LIMITS } from "@/app/api/utils/rateLimit";
 import { ttsConfig } from "@/app/api/utils/smartEntry/tts";
+import { streamingConfig } from "@/app/api/utils/smartEntry/streaming";
 
 // GET /api/smart-entry/status → { enabled, voice, voiceProvider, maxSeconds, voiceAllowed, dailyTakes } for the signed-in person. The app shows the Quick add entry
 // points only when `enabled` is true. `voice` says a speech-to-text provider is set up: the app then records and sends the
@@ -34,6 +35,9 @@ const signedInStatus = withRequestContext(async () => {
     dailyTakes: RATE_LIMITS.smart_entry_transcribe_daily.limit,
     // Follow-up questions can be read aloud (/speak): only when SMART_ENTRY_TTS_PROVIDER is set. Otherwise text only.
     speak: enabled && ttsConfig() !== null,
+    // Live voice (/stream): words while the person talks, AssemblyAI Realtime with Veterinary Mode. App builds with the live
+    // audio module try it first and fall back to a recorded take; older builds ignore it.
+    live: enabled && stt !== null && streamingConfig() !== null,
   });
 });
 

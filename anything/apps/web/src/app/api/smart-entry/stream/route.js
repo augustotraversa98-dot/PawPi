@@ -1,0 +1,97 @@
+import { auth } from "@/auth";
+import { withRequestContext } from "@/app/api/utils/requestContext";
+import { resolveUserId } from "@/app/api/utils/currentUser";
+import { enforceRateLimit } from "@/app/api/utils/rateLimit";
+import { canUseSmartEntry } from "@/app/api/utils/smartEntry/access";
+import { isSmartEntryEnabled, smartEntryDisabledResponse } from "@/app/api/utils/smartEntry/config";
+import { maxAudioSeconds } from "@/app/api/utils/smartEntry/audio";
+import { readKeyterms } from "@/app/api/utils/smartEntry/keyterms";
+import { mintStreamingToken, STREAM_SAMPLE_RATE, streamingConfig, streamingUrl } from "@/app/api/utils/smartEntry/streaming";
+import { emitAiCall, refusalOutcome } from "@/lib/telemetry/behaviourMetrics";
+
+// POST /api/smart-entry/stream { language?: "es"|"en", keyterms?: "Mango,Luna" }
+//   → { url, sampleRate, maxSeconds } | 503 { code: "not_configured" } | 429 | 404 { disabled: true }
+//
+// Live voice: the app opens `url` (AssemblyAI Realtime, Veterinary Mode, EU) and streams 16 kHz mono PCM; the words come
+// back while the person talks. The url carries a token that expires in 30 s and caps the session at 90 s, and every
+// setting (model, Vet Mode, region) is chosen here, so the app cannot pick another. See utils/smartEntry/streaming.js.
+//
+// A live take IS a take: it draws on the SAME per-person and shared buckets as a recorded take (/transcribe), so going
+// live never raises what one person or everyone can spend. Any refusal → the app records and uses /transcribe instead.
+//
+// Privacy: the audio never reaches PawPi's server on this path. The token is never logged; the log line carries the outcome
+// and latency only.
+
+const refuse = (status, code, error) => Response.json({ error, code }, { status });
+
+const prepare = withRequestContext(async (request) => {
+  const session = await auth();
+  if (!session?.user?.id) return Response.json({ error: "Unauthorized" }, { status: 401 });
+  const userId = await resolveUserId(session.user.id);
+  if (!(await canUseSmartEntry(userId))) return refuse(403, "not_available", "Quick add isn't available for this account");
+  const config = streamingConfig();
+  if (!config) return refuse(503, "not_configured", "Live voice isn't set up");
+  const limited =
+    (await enforceRateLimit("smart_entry_transcribe", request, { userId })) ||
+    (await enforceRateLimit("smart_entry_transcribe_daily", request, { userId })) ||
+    (await enforceRateLimit("smart_entry_transcribe_monthly", request, { userId })) ||
+    (await enforceRateLimit("smart_entry_transcribe_all_daily", request, { subject: "smart-entry:all" }));
+  if (limited) return limited;
+  return { config };
+});
+
+function logOutcome(started, outcome) {
+  console.log(`[smart-entry] stream ${JSON.stringify({ outcome, ms: Date.now() - started })}`);
+}
+
+async function readBody(request) {
+  try {
+    const body = await request.json();
+    return body && typeof body === "object" ? body : {};
+  } catch {
+    return {};
+  }
+}
+
+async function handle(request, started) {
+  const prepared = await prepare(request);
+  if (prepared instanceof Response) {
+    if (prepared.status === 429 || prepared.status === 403) emitAiCall("transcribe", refusalOutcome(prepared.status));
+    logOutcome(started, `refused_${prepared.status}`);
+    return prepared;
+  }
+  const body = await readBody(request);
+  const language = body.language ?? null;
+  if (language !== null && language !== "es" && language !== "en") {
+    logOutcome(started, "bad_language");
+    return refuse(400, "bad_language", "language must be en or es");
+  }
+  const keyterms = readKeyterms(body.keyterms);
+
+  let token;
+  try {
+    token = await mintStreamingToken(prepared.config);
+  } catch (error) {
+    logOutcome(started, error?.status ? `provider_${error.status}` : "provider_error");
+    return refuse(503, "unavailable", "Live voice isn't available right now");
+  }
+  logOutcome(started, "ok");
+  return Response.json({
+    url: streamingUrl(prepared.config, { token, language, keyterms }),
+    sampleRate: STREAM_SAMPLE_RATE,
+    maxSeconds: maxAudioSeconds(),
+  });
+}
+
+async function POST(request) {
+  if (!isSmartEntryEnabled()) return smartEntryDisabledResponse();
+  const started = Date.now();
+  try {
+    return await handle(request, started);
+  } catch (error) {
+    console.error(`[smart-entry] stream failed (${error?.name || "Error"})`);
+    return Response.json({ error: "Something went wrong" }, { status: 500 });
+  }
+}
+
+export { POST };

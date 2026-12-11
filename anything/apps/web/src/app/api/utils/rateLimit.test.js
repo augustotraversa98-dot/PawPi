@@ -357,6 +357,7 @@ describe('the limit catalog', () => {
       'smart_entry_speak_all_daily',
       'smart_entry_speak_daily',
       'smart_entry_speak_monthly',
+      'smart_entry_stream_usage',
       'smart_entry_transcribe',
       'smart_entry_transcribe_all_daily',
       'smart_entry_transcribe_daily',
