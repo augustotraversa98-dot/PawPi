@@ -5,9 +5,11 @@ import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { PUT } from "./route";
 import { auth } from "@/auth";
 import sql from "@/app/api/utils/sql";
+import { enforceRateLimit } from "@/app/api/utils/rateLimit";
 
 vi.mock("@/auth", () => ({ auth: vi.fn() }));
 vi.mock("@/app/api/utils/sql", () => ({ default: vi.fn() }));
+vi.mock("@/app/api/utils/rateLimit", () => ({ enforceRateLimit: vi.fn(async () => null) }));
 vi.mock("@/app/api/utils/requestContext", () => ({
   withRequestContext: (fn) => fn,
   withSavepoint: (fn) => fn(),
@@ -48,13 +50,36 @@ describe("flag ON", () => {
   it("stores a known zone for the caller (scoped by auth_user_id)", async () => {
     auth.mockResolvedValue(SESSION);
     sql.mockResolvedValueOnce([{ timezone: "Europe/Madrid" }]); // timezone(zone, now()) accepted
+    sql.mockResolvedValueOnce([{ timezone: "America/Buenos_Aires" }]); // current zone
     sql.mockResolvedValueOnce([{ timezone: "Europe/Madrid" }]); // UPDATE
     const res = await PUT(put({ timezone: "Europe/Madrid" }));
     expect(res.status).toBe(200);
     expect(await res.json()).toEqual({ ok: true, timezone: "Europe/Madrid" });
-    const upd = sql.mock.calls[1];
+    const upd = sql.mock.calls[2];
     expect(upd[0].join("?")).toContain("UPDATE user_profiles");
     expect(upd.slice(1)).toEqual(["Europe/Madrid", 42]);
+    expect(enforceRateLimit).toHaveBeenCalledWith("timezone_change", expect.anything());
+  });
+
+  it("the same zone again is a no-op: no write, nothing counted", async () => {
+    auth.mockResolvedValue(SESSION);
+    enforceRateLimit.mockClear();
+    sql.mockResolvedValueOnce([{ timezone: "Europe/Madrid" }]); // current zone (Madrid is already accepted in process)
+    const res = await PUT(put({ timezone: "Europe/Madrid" }));
+    expect(res.status).toBe(200);
+    expect(sql.mock.calls.some((c) => c[0].join("?").includes("UPDATE"))).toBe(false);
+    expect(enforceRateLimit).not.toHaveBeenCalled();
+  });
+
+  // Hopping between far-apart zones could open extra daily-moment slots.
+  it("a change past the daily cap → 429, nothing stored", async () => {
+    auth.mockResolvedValue(SESSION);
+    enforceRateLimit.mockResolvedValueOnce(Response.json({ code: "rate_limited" }, { status: 429 }));
+    sql.mockResolvedValueOnce([{ timezone: "Europe/Madrid" }]); // current zone (Kiritimati check below)
+    sql.mockResolvedValueOnce([{ timezone: "Europe/Madrid" }]);
+    const res = await PUT(put({ timezone: "Pacific/Kiritimati" }));
+    expect(res.status).toBe(429);
+    expect(sql.mock.calls.some((c) => c[0].join("?").includes("UPDATE"))).toBe(false);
   });
 
   it("rejects non-IANA input (400) without touching the DB", async () => {
@@ -76,8 +101,8 @@ describe("flag ON", () => {
 
   it("no profile row → 404", async () => {
     auth.mockResolvedValue(SESSION);
-    sql.mockResolvedValueOnce([{ timezone: "Asia/Tokyo" }]);
-    sql.mockResolvedValueOnce([]);
+    sql.mockResolvedValueOnce([{ timezone: "Asia/Tokyo" }]); // zone accepted
+    sql.mockResolvedValueOnce([]); // no profile row
     expect((await PUT(put({ timezone: "Asia/Tokyo" }))).status).toBe(404);
   });
 
