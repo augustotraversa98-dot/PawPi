@@ -2,6 +2,7 @@ import { auth } from "@/auth";
 import { withRequestContext } from "@/app/api/utils/requestContext";
 import { resolveUserId } from "@/app/api/utils/currentUser";
 import { enforceRateLimit } from "@/app/api/utils/rateLimit";
+import { enforceAiOwnerLimit } from "@/app/api/utils/aiPayer";
 import { anthropicConfig } from "@/app/api/utils/enrichment/config";
 import { canUseSmartEntry } from "@/app/api/utils/smartEntry/access";
 import { isSmartEntryEnabled, smartEntryDisabledResponse } from "@/app/api/utils/smartEntry/config";
@@ -49,6 +50,7 @@ const prepare = withRequestContext(async (request, { body }) => {
   const limited =
     (await enforceRateLimit("smart_entry_profile", request, { userId })) ||
     (await enforceRateLimit("smart_entry_profile_daily", request, { userId })) ||
+    (await enforceAiOwnerLimit("smart_entry_profile", request, userId)) ||
     (await enforceRateLimit("smart_entry_profile_all_daily", request, { subject: "smart-entry:profile" }));
   if (limited) return limited;
   return { input };

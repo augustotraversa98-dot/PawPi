@@ -2,6 +2,7 @@ import { auth } from "@/auth";
 import sql from "@/app/api/utils/sql";
 import { withRequestContext } from "@/app/api/utils/requestContext";
 import { enforceRateLimit } from "@/app/api/utils/rateLimit";
+import { enforceAiOwnerLimit } from "@/app/api/utils/aiPayer";
 import { resolveUserId } from "@/app/api/utils/currentUser";
 import { resolvePetLogOwner } from "@/app/api/utils/petLogAccess";
 import { extractPetRecordsFromDocument } from "@/app/api/utils/enrichment/petRecords";
@@ -68,6 +69,7 @@ const prepare = withRequestContext(async (request, { body }) => {
   const limited =
     (await enforceRateLimit("document_extract", request, { userId: callerId })) ||
     (await enforceRateLimit("document_extract_daily", request, { userId: callerId })) ||
+    (await enforceAiOwnerLimit("document_extract", request, callerId, [petId])) ||
     (await enforceRateLimit("document_extract_all_daily", request, { subject: "document-extract:all" }));
   if (limited) return limited;
 

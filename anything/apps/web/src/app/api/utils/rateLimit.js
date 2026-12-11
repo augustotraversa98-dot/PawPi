@@ -128,6 +128,10 @@ export const RATE_LIMITS = {
   smart_entry_parse_daily: { limit: 80, windowSeconds: 86400 },
   smart_entry_parse_monthly: { limit: 400, windowSeconds: 30 * 86400 },
   smart_entry_parse_all_daily: { limit: 6000, windowSeconds: 86400 },
+  // Shared allowance of the PET OWNER, whoever in the family makes the call (utils/aiPayer.js): ~1.5x one person, so a
+  // real family never meets it and invited extra accounts add nothing. Same for each paid family below.
+  smart_entry_parse_owner_daily: { limit: 120, windowSeconds: 86400 },
+  smart_entry_parse_owner_monthly: { limit: 600, windowSeconds: 30 * 86400 },
   // Voice transcription through Deepgram or ElevenLabs (dormant: also needs a provider key). Paid per minute of audio.
   smart_entry_transcribe: { limit: 10, windowSeconds: 600 },
   smart_entry_transcribe_daily: { limit: 40, windowSeconds: 86400 },
@@ -135,6 +139,8 @@ export const RATE_LIMITS = {
   // or an abuser cannot spend the provider credits: at 60 s a take, 3,000 takes is at most 50 hours of audio a day.
   smart_entry_transcribe_monthly: { limit: 150, windowSeconds: 30 * 86400 },
   smart_entry_transcribe_all_daily: { limit: 3000, windowSeconds: 86400 },
+  smart_entry_transcribe_owner_daily: { limit: 60, windowSeconds: 86400 },
+  smart_entry_transcribe_owner_monthly: { limit: 225, windowSeconds: 30 * 86400 },
   // Quick add follow-up questions read aloud (only with SMART_ENTRY_TTS_PROVIDER set). Paid per character; a question is
   // ~60 characters and at most 240, so the monthly bucket caps one account at ~240K characters, and the shared bucket
   // (subject "smart-entry:speak") caps everyone at ~2.4M characters a day (~$36 with AssemblyAI) on a bad day.
@@ -142,21 +148,26 @@ export const RATE_LIMITS = {
   smart_entry_speak_daily: { limit: 120, windowSeconds: 86400 },
   smart_entry_speak_monthly: { limit: 1000, windowSeconds: 30 * 86400 },
   smart_entry_speak_all_daily: { limit: 10000, windowSeconds: 86400 },
+  smart_entry_speak_owner_daily: { limit: 180, windowSeconds: 86400 },
+  smart_entry_speak_owner_monthly: { limit: 1500, windowSeconds: 30 * 86400 },
   // A spoken or typed answer to one follow-up question that the app could not read by itself ("el martes y el jueves"
   // it reads alone; "the day before my birthday" needs the model). Tiny model calls, capped like a parse.
   smart_entry_answer: { limit: 30, windowSeconds: 600 },
   smart_entry_answer_daily: { limit: 120, windowSeconds: 86400 },
   smart_entry_answer_all_daily: { limit: 8000, windowSeconds: 86400 },
+  smart_entry_answer_owner_daily: { limit: 180, windowSeconds: 86400 },
   // Onboarding by voice (smart-entry/pet-profile): one small Haiku call per spoken answer while setting up a pet.
   smart_entry_profile: { limit: 20, windowSeconds: 600 },
   smart_entry_profile_daily: { limit: 60, windowSeconds: 86400 },
   smart_entry_profile_all_daily: { limit: 5000, windowSeconds: 86400 },
+  smart_entry_profile_owner_daily: { limit: 90, windowSeconds: 86400 },
   // Reading a stored pet document (photo or PDF, up to 32 MB) with the vision model: a paid call each. An owner scanning a
   // stack of vaccination cards stays far below these; the shared daily bucket (subject "document-extract:all") caps total
   // spend on a launch day or under abuse.
   document_extract: { limit: 10, windowSeconds: 600 },
   document_extract_daily: { limit: 40, windowSeconds: 86400 },
   document_extract_all_daily: { limit: 1500, windowSeconds: 86400 },
+  document_extract_owner_daily: { limit: 60, windowSeconds: 86400 },
   // Password reset (signed out, so per sender address). Requesting a link sends an email: 10/hour stops mail-bombing
   // a list of addresses (each account is also capped in the database). Checking and submitting a link are guesses at a
   // 256-bit token, so these only stop scripted floods; a person never comes close.
@@ -283,7 +294,7 @@ export function rateLimitSubject({ userId, request }) {
  * (`smart_entry_transcribe`, `_daily`, `_monthly`, `_all_daily`). Those fail closed (see enforceRateLimit).
  */
 export function failsClosed(bucket) {
-  const family = String(bucket).replace(/_(all_daily|daily|monthly)$/, '');
+  const family = String(bucket).replace(/_(all_daily|owner_daily|owner_monthly|daily|monthly)$/, '');
   return Object.prototype.hasOwnProperty.call(RATE_LIMITS, `${family}_all_daily`);
 }
 

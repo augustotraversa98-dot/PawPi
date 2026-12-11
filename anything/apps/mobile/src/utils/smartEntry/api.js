@@ -119,12 +119,19 @@ export async function requestProposal({ petId, petIds, text, locale, today, spec
   }
 }
 
+// The pet a voice/AI call is about. The server charges it to that pet's owner as well as to the caller, so family members
+// share one allowance per household. Optional: without it the server charges the caller's household.
+const validPetId = (petId) => (Number.isInteger(Number(petId)) && Number(petId) > 0 ? Number(petId) : null);
+const petQuery = (petId) => (validPetId(petId) ? `?petId=${validPetId(petId)}` : "");
+const petBody = (petId) => (validPetId(petId) ? { petId: validPetId(petId) } : {});
+
 /**
  * Send one recording to the server's speech-to-text proxy. NEVER throws. The file is the caller's to delete.
  *   keyterms: the pets' names, so the provider hears "Mango" as a name.
+ *   petId: the pet this is about, so the use counts toward that pet's owner's shared allowance.
  * @returns {Promise<{ ok: true, text: string } | { ok: false, reason: "offline"|"busy"|"too_long"|"disabled"|"failed" }>}
  */
-export async function transcribeRecording({ uri, language, keyterms = [] }) {
+export async function transcribeRecording({ uri, language, keyterms = [], petId }) {
   const form = new FormData();
   form.append("audio", { uri, name: "voice.m4a", type: "audio/mp4" });
   if (language === "es" || language === "en") form.append("language", language);
@@ -132,7 +139,7 @@ export async function transcribeRecording({ uri, language, keyterms = [] }) {
   if (names.length) form.append("keyterms", names.join(","));
   let res;
   try {
-    res = await fetch("/api/smart-entry/transcribe", { method: "POST", body: form });
+    res = await fetch(`/api/smart-entry/transcribe${petQuery(petId)}`, { method: "POST", body: form });
   } catch {
     return { ok: false, reason: "offline" };
   }
@@ -185,13 +192,13 @@ export async function requestHistoryEdit({ petId, text, locale, today }) {
  *   from/to: the period, when the question is which days.
  * @returns {Promise<{ ok: true, value: any } | { ok: false, reason: "offline"|"busy"|"disabled"|"failed" }>}
  */
-export async function requestAnswer({ field, question, text, locale, today, from, to }) {
+export async function requestAnswer({ field, question, text, locale, today, from, to, petId }) {
   let res;
   try {
     res = await fetch("/api/smart-entry/answer", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ field, question, text: String(text || "").slice(0, 300), locale, timezone: deviceTimeZone(), today, from, to }),
+      body: JSON.stringify({ field, question, text: String(text || "").slice(0, 300), locale, timezone: deviceTimeZone(), today, from, to, ...petBody(petId) }),
     });
   } catch {
     return { ok: false, reason: "offline" };
@@ -208,12 +215,12 @@ export async function requestAnswer({ field, question, text, locale, today, from
 }
 
 /** The follow-up question read aloud, as MP3 bytes (Uint8Array), or null (off, limit, offline). NEVER throws. */
-export async function fetchQuestionAudio({ text, locale }) {
+export async function fetchQuestionAudio({ text, locale, petId }) {
   try {
     const res = await fetch("/api/smart-entry/speak", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ text: String(text || "").slice(0, 240), locale }),
+      body: JSON.stringify({ text: String(text || "").slice(0, 240), locale, ...petBody(petId) }),
     });
     if (!res.ok) return null;
     const buffer = await res.arrayBuffer();

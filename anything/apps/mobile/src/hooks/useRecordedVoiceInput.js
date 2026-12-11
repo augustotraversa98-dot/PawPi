@@ -54,7 +54,7 @@ function deleteFile(uri) {
   }
 }
 
-export function useRecordedVoiceInput({ onText, maxLength = 2000, maxSeconds = DEFAULT_MAX_SECONDS, keyterms = [] }) {
+export function useRecordedVoiceInput({ onText, maxLength = 2000, maxSeconds = DEFAULT_MAX_SECONDS, keyterms = [], petId = null }) {
   const [status, setStatus] = useState("idle"); // idle | starting | listening | transcribing
   const [problem, setProblem] = useState(null);
   const [secondsLeft, setSecondsLeft] = useState(null);
@@ -64,6 +64,8 @@ export function useRecordedVoiceInput({ onText, maxLength = 2000, maxSeconds = D
   onTextRef.current = onText;
   const keytermsRef = useRef(keyterms);
   keytermsRef.current = keyterms;
+  const petIdRef = useRef(petId);
+  petIdRef.current = petId;
 
   const clearTimers = (current) => {
     clearTimeout(current?.max);
@@ -110,7 +112,7 @@ export function useRecordedVoiceInput({ onText, maxLength = 2000, maxSeconds = D
         .setAudioModeAsync({ allowsRecordingIOS: false })
         .catch(() => {});
       if (!uri) throw new Error("no recording");
-      const answer = await transcribeRecording({ uri, language: current.language, keyterms: keytermsRef.current });
+      const answer = await transcribeRecording({ uri, language: current.language, keyterms: keytermsRef.current, petId: petIdRef.current });
       if (current.cancelled || !alive.current) return;
       if (answer.ok) onTextRef.current(join(current.base, answer.text).slice(0, maxLength));
       else setProblem(PROBLEMS[answer.reason] || "failed");

@@ -4,7 +4,7 @@
 import { buildSave, saveDrafts } from "./save";
 import { toDrafts, missingFields, periodDays, MAX_PERIOD_DAYS } from "./review";
 import { guidedTopicsFor, GUIDED_TOPICS } from "./guided";
-import { fetchSmartEntryStatus, requestProposal, transcribeRecording } from "./api";
+import { fetchQuestionAudio, fetchSmartEntryStatus, requestAnswer, requestProposal, transcribeRecording } from "./api";
 
 jest.mock("lucide-react-native", () => new Proxy({}, { get: (_, key) => (key === "then" ? undefined : () => null) }));
 
@@ -178,5 +178,23 @@ describe("server calls", () => {
     expect(await transcribeRecording({ uri: "file:///a.m4a" })).toEqual({ ok: false, reason: "offline" });
     global.fetch = jest.fn(async () => answer(200, { text: "   " }));
     expect(await transcribeRecording({ uri: "file:///a.m4a" })).toEqual({ ok: false, reason: "failed" });
+  });
+
+  it("transcribe, answer and speak name the pet, so the household's shared allowance counts the use", async () => {
+    global.fetch = jest.fn(async () => answer(200, { text: "Mango ate" }));
+    await transcribeRecording({ uri: "file:///a.m4a", petId: 7 });
+    expect(global.fetch.mock.calls[0][0]).toBe("/api/smart-entry/transcribe?petId=7");
+    await transcribeRecording({ uri: "file:///a.m4a", petId: "nope" });
+    expect(global.fetch.mock.calls[1][0]).toBe("/api/smart-entry/transcribe");
+
+    global.fetch = jest.fn(async () => answer(200, { value: "2026-01-01" }));
+    await requestAnswer({ field: "date", question: "When?", text: "today", locale: "en", today: TODAY, petId: 7 });
+    expect(JSON.parse(global.fetch.mock.calls[0][1].body).petId).toBe(7);
+    await requestAnswer({ field: "date", question: "When?", text: "today", locale: "en", today: TODAY });
+    expect(JSON.parse(global.fetch.mock.calls[1][1].body).petId).toBeUndefined();
+
+    global.fetch = jest.fn(async () => ({ ok: true, status: 200, arrayBuffer: async () => new ArrayBuffer(2) }));
+    await fetchQuestionAudio({ text: "When?", locale: "en", petId: 7 });
+    expect(JSON.parse(global.fetch.mock.calls[0][1].body).petId).toBe(7);
   });
 });
