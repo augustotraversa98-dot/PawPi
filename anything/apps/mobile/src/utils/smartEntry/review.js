@@ -231,11 +231,26 @@ export function datedTodayInstead(draft, today) {
   return draft.type === "weight" && !isEmpty(draft.fields.date) && draft.fields.date !== today;
 }
 
+/** The record already on file that this item repeats (server's duplicates.js), or undefined. */
+function readDuplicate(value) {
+  if (!value || typeof value !== "object" || value.record_id == null) return undefined;
+  return {
+    recordId: value.record_id,
+    name: typeof value.name === "string" ? value.name : "",
+    date: typeof value.date === "string" ? value.date : null,
+    by: typeof value.by === "string" ? value.by : null,
+    byYou: value.by_you === true,
+    canUpdate: value.can_update === true,
+  };
+}
+
 function initiallySelected(draft, today) {
   if (!isSupported(draft) || datedTodayInstead(draft, today)) return false;
   if (draft.petRequired && !draft.petId) return false;
   // A typical-interval suggestion is the app's idea, not the owner's: they opt in.
   if (draft.suggested && draft.basis !== "owner_said") return false;
+  // Already on file ("Ana ya cargó la antirrábica"): the owner decides first, in the follow-up.
+  if (draft.duplicate) return false;
   return draft.confidence === "high";
 }
 
@@ -270,6 +285,7 @@ export function toDrafts(items, today, { petIds = [] } = {}) {
         askDays: item.ask_days === true,
         offer: item.offer === "book_vet" ? "book_vet" : undefined,
         confirmRepeat: item.confirm_repeat === true,
+        duplicate: readDuplicate(item.duplicate),
         petId: several ? (petIds.includes(item.pet_id) ? item.pet_id : null) : (petIds[0] ?? null),
         petRequired: several,
       };

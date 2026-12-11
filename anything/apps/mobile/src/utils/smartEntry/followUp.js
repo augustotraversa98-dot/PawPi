@@ -13,11 +13,15 @@ const isEmpty = (value) =>
 
 export const questionKey = (q) => `${q.item_id}:${q.field}`;
 
+// "Ana ya cargó la antirrábica": the owner's three answers.
+export const DUPLICATE_CHOICES = Object.freeze(["skip", "save", "update"]);
+
 /** What kind of answer a question wants: days | pet | date | time | times | choice | number | text. */
 export function answerKind(question, draft) {
   if (!draft) return null;
   if (question.field === "days") return "days";
   if (question.field === "pet") return "pet";
+  if (question.field === "duplicate") return "duplicate";
   const spec = fieldsFor(draft.type, draft.fields).find(([key]) => key === question.field);
   if (!spec) return "text";
   const [, editor] = spec;
@@ -36,6 +40,9 @@ export function isPastDate(question, draft) {
 function isOpen(question, draft, skipped, saved) {
   if (!draft || saved.has(draft.id) || skipped.has(questionKey(question))) return false;
   if (draft.type === "unsupported") return false;
+  // "Ya está cargado": once the owner chose, that question is answered; after "skip" nothing else about it is asked.
+  if (question.field === "duplicate") return !!draft.duplicate && !draft.duplicateChoice;
+  if (draft.duplicateChoice === "skip") return false;
   if (question.field === "days") return missingFields(draft).includes("days");
   if (question.field === "pet") return draft.petRequired && !draft.petId;
   if (question.field === "repeat" && draft.confirmRepeat) return !draft.repeatConfirmed;
@@ -68,6 +75,13 @@ export function chipsFor(question, draft, { today, pets = [] }) {
     }));
   }
   if (kind === "pet") return pets.map((p) => ({ id: String(p.id), label: [null, p.name], value: p.id }));
+  if (kind === "duplicate") {
+    return DUPLICATE_CHOICES.filter((choice) => choice !== "update" || draft.duplicate?.canUpdate).map((choice) => ({
+      id: `duplicate-${choice}`,
+      label: [`smartEntry.followUp.duplicate.${choice}`],
+      value: choice,
+    }));
+  }
   // "¿Se repite o es una sola dosis?": the usual repeats for a vaccine or treatment, the guess first, and "only once".
   if (question.field === "repeat" && draft.confirmRepeat) {
     const usual = [draft.fields.repeat, "every_6_months", "yearly", "every_3_months"].filter(Boolean);
@@ -126,6 +140,12 @@ export function applyAnswer(draft, field, value, now = new Date()) {
       fields.days = days;
     }
     next = { ...draft, fields, ...(days.length === 1 ? { askDays: false } : {}) };
+  } else if (field === "duplicate") {
+    // skip: not saved. save: a second record. update: saving changes the one on file (vaccinations only).
+    const choice = value === "update" && !draft.duplicate?.canUpdate ? "save" : value;
+    if (!DUPLICATE_CHOICES.includes(choice)) return draft;
+    next = { ...draft, duplicateChoice: choice, ...(choice === "update" ? { updateOf: draft.duplicate.recordId } : {}) };
+    if (choice === "skip") return { ...next, selected: false };
   } else if (field === "repeat") {
     // "once" ("Única vez") is one reminder on its day.
     next = { ...draft, fields: { ...draft.fields, repeat: value }, repeatConfirmed: true };
@@ -249,6 +269,13 @@ export function readAnswerLocally(raw, question, draft, { today, chips = [], lab
     const yesterday = shiftDay(today, 0, -1);
     if (/\b(ayer|yesterday)\b/.test(text) && !/\b(anteayer|antes de ayer)\b/.test(text) && allowed.includes(yesterday)) picked.add(yesterday);
     return picked.size ? [...picked].sort() : null;
+  }
+  if (kind === "duplicate") {
+    const can = draft.duplicate?.canUpdate;
+    if (/\b(actualiz\w*|cambi\w*|modific\w*|correg\w*|update|change|replace|reemplaz\w*|edit\w*)\b/.test(text)) return can ? "update" : "save";
+    if (/\b(otr[oa]|duplic\w*|igual|guarda\w*|guardalo|another|again|save|duplicate|anyway|tambien|sumal[oa])\b/.test(text)) return "save";
+    if (/\b(no|salte\w*|deja\w*|ya esta|nada|skip|leave it|never mind|nevermind|no hace falta)\b/.test(text)) return "skip";
+    return null;
   }
   if (question.field === "repeat" && draft.confirmRepeat) {
     if (/\b(cada (6|seis) meses|semestral|every (6|six) months|twice a year)\b/.test(text)) return "every_6_months";

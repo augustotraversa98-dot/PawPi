@@ -7316,6 +7316,11 @@
   },
   "smartEntry": {
     "followUp": {
+      "duplicate": {
+        "skip": "Skip it",
+        "save": "Save another",
+        "update": "Update the one on file"
+      },
       "today": "Today",
       "yesterday": "Yesterday",
       "weekAgo": "A week ago",
