@@ -36,6 +36,15 @@ export const INT8_AS_NUMBER = {
   parse: (text) => (Number.isSafeInteger(Number(text)) ? Number(text) : text),
 };
 
+// Spike test (docs/ops/traffic-spike-runbook.md): with ~60 ms each way to the database (Railway us-east4 <-> Supabase
+// sa-east-1), one home-screen read holds a connection for ~200 ms, so 10 connections cap one instance near 50 requests a
+// second and 150 people opening the app together waited ~4 s. Raising this is only safe while the pooler has room: the
+// sum over every instance (plus the cron services) must stay under the Supavisor pool size. Bounded to 1..50.
+export function dbPoolMax(env = process.env) {
+  const n = Number(env.DB_POOL_MAX);
+  return Number.isInteger(n) && n >= 1 && n <= 50 ? n : 10;
+}
+
 function createSql(connectionString) {
   const u = new URL(connectionString);
   const port = u.port ? Number(u.port) : 5432;
@@ -62,6 +71,9 @@ function createSql(connectionString) {
     // in 87 days of pg_stat_statements. Keep connections for 5-7 h (randomised so a pool never expires at
     // once). keep_alive already defaults to 60 s; pool size (`max`) is deliberately left at the default.
     max_lifetime: 60 * 60 * (5 + Math.random() * 2),
+    // DB_POOL_MAX (default 10, porsager's own default): connections this instance may hold. Every request holds one for
+    // its whole transaction, so this is the instance's ceiling on concurrent DB work. See dbPoolMax().
+    max: dbPoolMax(),
   });
 }
 

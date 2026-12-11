@@ -1,4 +1,4 @@
-import { runDeepHealth } from "@/lib/telemetry/healthDeep";
+import { sharedDeepHealth } from "@/lib/telemetry/healthDeep";
 
 // GET /api/health/deep — PUBLIC, NO AUTH. Liveness + "can we reach the database" probe for uptime
 // monitors / synthetic checks. Body is { ok, db_ms, version } and nothing else: no secrets, no error
@@ -10,7 +10,8 @@ import { runDeepHealth } from "@/lib/telemetry/healthDeep";
 // should do, and with the DB down it would turn this into a generic 500. The probe lives in
 // lib/telemetry/healthDeep (global pool, `select 1`, touches no table, so no RLS identity is needed).
 export async function GET() {
-  const body = await runDeepHealth();
+  // One shared probe for every concurrent call (see sharedDeepHealth): a flood of probes never drains the DB pool.
+  const body = await sharedDeepHealth();
   return Response.json(body, {
     status: body.ok ? 200 : 503,
     headers: { "Cache-Control": "no-store" },
