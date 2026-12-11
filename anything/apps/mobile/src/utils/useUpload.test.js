@@ -175,3 +175,40 @@ describe("upload deadline", () => {
     expect(jest.getTimerCount()).toBeLessThanOrEqual(before);
   });
 });
+
+// Direct-to-storage (utils/directUpload): when the server offers it, the photo is not sent as multipart at all.
+describe("direct-to-storage", () => {
+  const direct = require("./directUpload");
+  afterEach(() => jest.restoreAllMocks());
+
+  test("a direct answer is used as the upload's answer; no multipart post", async () => {
+    jest.spyOn(direct, "tryDirectUpload").mockResolvedValue({
+      ok: true,
+      status: 200,
+      json: async () => ({ url: "https://cdn/direct.jpg", mimeType: "image/jpeg" }),
+    });
+    const res = await upload({ uri: "file:///s.jpg", name: "s.jpg", width: 800, height: 600, mimeType: "image/jpeg" });
+    expect(res.url).toBe("https://cdn/direct.jpg");
+    expect(sentParts).toHaveLength(0);
+    expect(global.fetch.mock.calls.filter(([u]) => u === "/api/upload")).toHaveLength(0);
+  });
+
+  test("not available (null): the classic multipart upload runs", async () => {
+    jest.spyOn(direct, "tryDirectUpload").mockResolvedValue(null);
+    const res = await upload({ uri: "file:///s.jpg", name: "s.jpg", width: 800, height: 600, mimeType: "image/jpeg" });
+    expect(res.url).toBe("https://cdn/x.jpg");
+    expect(sentParts[0][1]).toMatchObject({ uri: "file:///s.jpg" });
+  });
+
+  test("a direct verdict (video too long) reaches the caller like the classic one", async () => {
+    jest.spyOn(direct, "tryDirectUpload").mockResolvedValue({
+      ok: false,
+      status: 413,
+      text: async () => JSON.stringify({ code: "video_too_long" }),
+    });
+    jest.spyOn(console, "error").mockImplementation(() => {});
+    const res = await upload({ uri: "file:///v.mov", name: "v.mov", mimeType: "video/quicktime" });
+    expect(res.error).toMatch(/video_too_long/);
+    expect(sentParts).toHaveLength(0);
+  });
+});
