@@ -67,7 +67,8 @@ import QuickSetupFlow from "@/components/onboarding/QuickSetupFlow";
 import { useSmartEntryStatus } from "@/hooks/useSmartEntryStatus";
 import useSelectedPetStore from "@/store/selectedPetStore";
 
-const TOTAL_STEPS = 9;
+const TOTAL_STEPS = 8;
+const REVIEW_STEP = TOTAL_STEPS - 1;
 
 // One compact type scale for every onboarding step so titles never wrap into
 // huge multi-line blocks and a field + the keyboard coexist on small phones.
@@ -217,7 +218,7 @@ function OnboardingScreen() {
   // server can never create a second row for the same dog. A different name = a different dog = a new key.
   const createAttemptRef = useRef(null);
   useLeaveOnboardingIfHasPets("onboarding");
-  // Anonymous telemetry: the wizard is the "onboarding" form (steps step_0..step_8) and the activation funnel's
+  // Anonymous telemetry: the wizard is the "onboarding" form (steps step_0..step_7) and the activation funnel's
   // onboarding_dog_details step. Additive only.
   const formTelemetry = useFormTelemetry("onboarding", { step: "step_0" });
   useEffect(() => {
@@ -678,7 +679,7 @@ function OnboardingScreen() {
       console.error("[Onboarding] Error message:", error.message);
       console.error("[Onboarding] Error stack:", error.stack);
       console.error("[Onboarding] ========================================");
-      formTelemetry.error("step_8");
+      formTelemetry.error(`step_${REVIEW_STEP}`);
       Alert.alert(t("common.error"), friendlyErrorMessage(error, "onboarding.saveProfileError"));
     } finally {
       setIsSubmitting(false);
@@ -753,10 +754,8 @@ function OnboardingScreen() {
       case 5:
         return <StepWeight formData={formData} setFormData={setFormData} />;
       case 6:
-        return <StepAdoption formData={formData} setFormData={setFormData} />;
-      case 7:
         return <StepNotes formData={formData} setFormData={setFormData} />;
-      case 8:
+      case 7:
         return <StepReview formData={formData} goToStep={goToStep} />;
       case TOTAL_STEPS:
         // Focus → optional Tracking / Health quick-setup → recap. Without the created pet (should not happen) the
@@ -839,15 +838,16 @@ function OnboardingScreen() {
     }
   };
 
-  // Only the adoption date (6) and notes (7) steps are optional.
-  const isOptionalStep = currentStep === 6 || currentStep === 7;
+  // Only the notes step (6) is optional. The optional adoption date sits on the age step (3), under the
+  // birth date (Tats, 2026-12-11: three steps apart it looked like a bug), so that step has no Skip.
+  const isOptionalStep = currentStep === 6;
 
   if (currentStep === TOTAL_STEPS) {
     // Success screen - full screen, no navigation
     return renderStep();
   }
 
-  const footerInScroll = keyboardVisible && currentStep !== 2 && currentStep !== 8;
+  const footerInScroll = keyboardVisible && currentStep !== 2 && currentStep !== REVIEW_STEP;
   const footer = (
     <View
       style={
@@ -864,7 +864,7 @@ function OnboardingScreen() {
             }
       }
     >
-      {currentStep === 8 ? (
+      {currentStep === REVIEW_STEP ? (
         // Review step - show "Create Profile" button
         <PressableScale
           accessibilityRole="button"
@@ -1322,7 +1322,7 @@ const StepBreed = ({ formData, setFormData }) => {
   );
 };
 
-// Step 4: Age (Required): the birth date, or an estimated age.
+// Step 4: Age (Required): the birth date, or an estimated age, plus the optional adoption date.
 const StepAge = ({ formData, setFormData }) => {
   const { t } = useTranslation();
   const dogName = formData.name.trim() || speciesT(t, formData.species, "onboarding.yourDog");
@@ -1363,6 +1363,27 @@ const StepAge = ({ formData, setFormData }) => {
         onAgeYearsChange={(ageYears) => set({ ageYears })}
         ageMonths={formData.ageMonths}
         onAgeMonthsChange={(ageMonths) => set({ ageMonths })}
+      />
+
+      {/* Optional adoption date on the same step as the birth date (it used to be its own step three screens
+          later, which read as a bug). Separate from the birth date; it never replaces it. */}
+      <Text
+        style={[
+          TYPE.callout,
+          { fontWeight: "700", color: COLORS.warmBrown, marginTop: SPACING.lg, marginBottom: SPACING.xs },
+        ]}
+      >
+        {t("onboarding.adoptionLabel")}
+      </Text>
+      <AdoptionDateField
+        value={formData.adoptionDate}
+        onChange={(adoptionDate) => set({ adoptionDate })}
+        fieldStyle={{
+          backgroundColor: MATERIALS.surfaceSunken,
+          padding: SPACING.md + 2,
+          borderColor: MATERIALS.hairline,
+        }}
+        textStyle={{ ...TYPE.body }}
       />
     </View>
   );
@@ -1530,44 +1551,7 @@ const StepWeight = ({ formData, setFormData }) => {
   );
 };
 
-// Step 7: Adoption date (optional). Separate from the birth date; it never replaces it.
-const StepAdoption = ({ formData, setFormData }) => {
-  const { t } = useTranslation();
-  const dogName = formData.name.trim() || speciesT(t, formData.species, "onboarding.yourDog");
-
-  return (
-    <View style={{ flex: 1, paddingTop: SPACING.xs }}>
-      <StepHeader
-        icon="📅"
-        title={t("onboarding.adoptionTitle", { name: dogName })}
-        subtitle={t("onboarding.adoptionSubtitle")}
-      />
-
-      <Text
-        style={[
-          TYPE.callout,
-          { fontWeight: "700", color: COLORS.warmBrown, marginBottom: SPACING.xs },
-        ]}
-      >
-        {t("onboarding.adoptionLabel")}
-      </Text>
-      <AdoptionDateField
-        value={formData.adoptionDate}
-        onChange={(adoptionDate) => setFormData((prev) => ({ ...prev, adoptionDate }))}
-        fieldStyle={{
-          backgroundColor: MATERIALS.surfaceSunken,
-          borderRadius: RADIUS.control,
-          padding: SPACING.md,
-          borderWidth: 2,
-          borderColor: formData.adoptionDate ? COLORS.coral : MATERIALS.hairline,
-        }}
-        textStyle={[TYPE.title2, { fontWeight: "600" }]}
-      />
-    </View>
-  );
-};
-
-// Step 8: Notes (Optional)
+// Step 7: Notes (Optional)
 const StepNotes = ({ formData, setFormData }) => {
   const { t } = useTranslation();
   const dogName = formData.name.trim() || speciesT(t, formData.species, "onboarding.yourDog");
@@ -1607,7 +1591,7 @@ const StepNotes = ({ formData, setFormData }) => {
   );
 };
 
-// Step 9: Review
+// Step 8: Review
 const StepReview = ({ formData, goToStep }) => {
   const { t } = useTranslation();
   const dogName = formData.name.trim() || speciesT(t, formData.species, "onboarding.yourDogCap");
@@ -1711,12 +1695,12 @@ const StepReview = ({ formData, goToStep }) => {
         <ReviewRow
           label={t("onboarding.reviewAdoption")}
           value={formatDisplayDate(formData.adoptionDate) || t("onboarding.reviewNotSpecified")}
-          onEdit={() => goToStep(6)}
+          onEdit={() => goToStep(3)}
         />
         <ReviewRow
           label={t("onboarding.reviewNotes")}
           value={formData.notes || t("onboarding.reviewNone")}
-          onEdit={() => goToStep(7)}
+          onEdit={() => goToStep(6)}
           multiline
         />
       </Card>

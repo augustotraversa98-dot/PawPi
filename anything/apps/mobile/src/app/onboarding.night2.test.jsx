@@ -137,8 +137,7 @@ async function walkToReviewAndCreate(screen, name) {
   fireEvent.press(screen.getByTestId("onboarding-next"));
   fireEvent.changeText(screen.getByTestId("onboarding-weight"), "12");
   fireEvent.press(screen.getByTestId("onboarding-next"));
-  fireEvent.press(screen.getByText("Skip"));
-  fireEvent.press(screen.getByText("Skip"));
+  fireEvent.press(screen.getByText("Skip")); // notes
   fireEvent.press(screen.getByText(/^Create .*profile$/));
 }
 

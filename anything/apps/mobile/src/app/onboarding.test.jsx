@@ -487,23 +487,23 @@ describe("OnboardingScreen — gender step (Step 5 QA concern) cannot wedge Next
 // Next gate wedges — the general claim behind the gender-step-specific tests
 // above (Part 1 of the audit: "a valid selection at every required step makes
 // canGoNext() true").
-describe("OnboardingScreen — full 9-step walk with valid input never wedges", () => {
+describe("OnboardingScreen — full 8-step walk with valid input never wedges", () => {
   const originalFetch = global.fetch;
   afterEach(() => {
     global.fetch = originalFetch;
   });
 
-  test("valid input at every required step reaches the review screen (9 of 9)", async () => {
+  test("valid input at every required step reaches the review screen (8 of 8)", async () => {
     global.fetch = jest
       .fn()
       .mockResolvedValue({ ok: true, json: async () => ({ available: true }) });
     const screen = render(<OnboardingScreen />);
 
-    // Step 1 of 9: name.
+    // Step 1 of 8: name.
     fireEvent.changeText(screen.getByTestId("onboarding-name"), "Buddy");
     fireEvent.press(screen.getByTestId("onboarding-next"));
 
-    // Step 2 of 9: @handle.
+    // Step 2 of 8: @handle.
     fireEvent.changeText(
       screen.getByTestId("onboarding-handle-input"),
       "buddy_the_dog",
@@ -515,34 +515,31 @@ describe("OnboardingScreen — full 9-step walk with valid input never wedges", 
     );
     fireEvent.press(screen.getByTestId("onboarding-next"));
 
-    // Step 3 of 9: breed.
+    // Step 3 of 8: breed.
     fireEvent.press(screen.getByTestId("breed-option-mixed"));
     fireEvent.press(screen.getByTestId("onboarding-next"));
 
-    // Step 4 of 9: age.
+    // Step 4 of 8: age, with the optional adoption date on the same screen (left empty).
+    expect(screen.getByText("Adoption date (optional)")).toBeTruthy();
     fireEvent.press(screen.getByTestId("birthday-unsure"));
     fireEvent.changeText(screen.getByTestId("estimated-age-years"), "3");
     fireEvent.press(screen.getByTestId("onboarding-next"));
 
-    // Step 5 of 9: gender — the QA-reported freeze point.
+    // Step 5 of 8: gender — the QA-reported freeze point.
     fireEvent.press(screen.getByTestId("onboarding-gender-female"));
     fireEvent.press(screen.getByTestId("onboarding-next"));
 
-    // Step 6 of 9: weight.
+    // Step 6 of 8: weight.
     fireEvent.changeText(screen.getByTestId("onboarding-weight"), "12");
     fireEvent.press(screen.getByTestId("onboarding-next"));
 
-    // Step 7 of 9: adoption date (optional) — skip.
-    expect(screen.getByText("When did Buddy join your family?")).toBeTruthy();
-    fireEvent.press(screen.getByText("Skip"));
-
-    // Step 8 of 9: notes (optional) — skip.
+    // Step 7 of 8: notes (optional) — skip.
     expect(
       screen.getByText("Anything important we should remember about Buddy?"),
     ).toBeTruthy();
     fireEvent.press(screen.getByText("Skip"));
 
-    // Step 9 of 9: review — reached with no step ever wedging Next.
+    // Step 8 of 8: review — reached with no step ever wedging Next.
     expect(screen.getByText("Buddy's profile")).toBeTruthy();
   });
 });
@@ -656,8 +653,7 @@ describe("OnboardingScreen — never creates a duplicate dog for an existing own
     fireEvent.press(screen.getByTestId("onboarding-next"));
     fireEvent.changeText(screen.getByTestId("onboarding-weight"), "12");
     fireEvent.press(screen.getByTestId("onboarding-next"));
-    fireEvent.press(screen.getByText("Skip"));
-    fireEvent.press(screen.getByText("Skip"));
+    fireEvent.press(screen.getByText("Skip")); // notes (the adoption date is on the age step)
     expect(screen.getByText("Buddy's profile")).toBeTruthy();
   }
 

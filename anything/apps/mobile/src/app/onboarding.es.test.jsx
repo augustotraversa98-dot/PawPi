@@ -61,5 +61,5 @@ test("wizard body copy (step title, subtitle, nav) renders in Spanish", () => {
     ),
   ).toBeTruthy();
   expect(screen.getByText("Siguiente")).toBeTruthy();
-  expect(screen.getByText("Paso 1 de 9")).toBeTruthy();
+  expect(screen.getByText("Paso 1 de 8")).toBeTruthy();
 });

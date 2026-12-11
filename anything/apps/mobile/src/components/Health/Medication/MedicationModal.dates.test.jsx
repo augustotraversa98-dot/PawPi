@@ -141,6 +141,15 @@ describe("vaccine form: expiration date", () => {
   });
 
   it("opening and picking repeatedly never throws", () => {
+    // Pin today (Date only) so the first pick's day never equals today's and reads as an iOS wheel roll.
+    jest.useFakeTimers({
+      now: new Date(2026, 5, 15, 12, 0, 0),
+      doNotFake: [
+        "nextTick", "setImmediate", "clearImmediate", "setInterval", "clearInterval", "setTimeout",
+        "clearTimeout", "queueMicrotask", "hrtime", "performance", "requestAnimationFrame",
+        "cancelAnimationFrame", "requestIdleCallback", "cancelIdleCallback",
+      ],
+    });
     const r = render(<MedicationModal visible onClose={jest.fn()} petId={7} />);
     openVaccineForm(r);
     for (let i = 0; i < 4; i++) {
@@ -148,6 +157,7 @@ describe("vaccine form: expiration date", () => {
       act(() => pickers(r)[0].props.onChange({ type: "set" }, new Date(2031, 0, 10 + i)));
     }
     expect(r.getByText("13 January 2031")).toBeTruthy();
+    jest.useRealTimers();
   });
 });
 

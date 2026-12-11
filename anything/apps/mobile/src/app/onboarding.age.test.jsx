@@ -1,4 +1,4 @@
-// Onboarding: the birth date first, an estimated age when it isn't known, and a separate optional adoption date.
+// Onboarding: the birth date first, an estimated age when it isn't known, and the optional adoption date on the same step.
 
 import React from "react";
 import { render, fireEvent, waitFor } from "@testing-library/react-native";
@@ -99,18 +99,11 @@ async function goToAgeStep() {
   return screen;
 }
 
-function finishFromGender(screen, { adoption = false } = {}) {
+function finishFromGender(screen) {
   fireEvent.press(screen.getByTestId("onboarding-gender-female"));
   fireEvent.press(screen.getByTestId("onboarding-next"));
   fireEvent.changeText(screen.getByTestId("onboarding-weight"), "12");
   fireEvent.press(screen.getByTestId("onboarding-next"));
-  expect(screen.getByText("When did Buddy join your family?")).toBeTruthy();
-  if (adoption) {
-    fireEvent.press(screen.getByTestId("adoption-date-field"));
-    fireEvent.press(screen.getByTestId("onboarding-next"));
-  } else {
-    fireEvent.press(screen.getByText("Skip"));
-  }
   fireEvent.press(screen.getByText("Skip")); // notes
   expect(screen.getByText("Buddy's profile")).toBeTruthy();
 }
@@ -157,8 +150,10 @@ describe("onboarding age step", () => {
     expect(screen.queryByText("Birth date")).toBeNull();
     expect(nextIsDisabled(screen)).toBe(true);
     fireEvent.changeText(screen.getByTestId("estimated-age-years"), "2");
+    // The optional adoption date sits on the same step as the age.
+    fireEvent.press(screen.getByTestId("adoption-date-field"));
     fireEvent.press(screen.getByTestId("onboarding-next"));
-    finishFromGender(screen, { adoption: true });
+    finishFromGender(screen);
     expect(screen.getByText("~2 years")).toBeTruthy();
     expect(await createdPet(screen)).toMatchObject({
       birthday: null,
@@ -179,14 +174,19 @@ describe("onboarding age step", () => {
     expect(nextIsDisabled(screen)).toBe(true); // the estimate is gone
   });
 
+  test("the adoption date is optional and on the same step as the birth date (Tats, 2026-12-11)", async () => {
+    const screen = await goToAgeStep();
+    expect(screen.getByText("Adoption date (optional)")).toBeTruthy();
+    expect(screen.getByTestId("adoption-date-field")).toBeTruthy();
+    // No Skip: the step is required (the age); the adoption date can simply stay empty.
+    expect(screen.queryByText("Skip")).toBeNull();
+    fireEvent.press(screen.getByTestId("birthday-field"));
+    expect(nextIsDisabled(screen)).toBe(false);
+  });
+
   test("an adoption date can be removed again", async () => {
     const screen = await goToAgeStep();
     fireEvent.press(screen.getByTestId("birthday-field"));
-    fireEvent.press(screen.getByTestId("onboarding-next"));
-    fireEvent.press(screen.getByTestId("onboarding-gender-female"));
-    fireEvent.press(screen.getByTestId("onboarding-next"));
-    fireEvent.changeText(screen.getByTestId("onboarding-weight"), "12");
-    fireEvent.press(screen.getByTestId("onboarding-next"));
     fireEvent.press(screen.getByTestId("adoption-date-field"));
     fireEvent.press(screen.getByTestId("adoption-date-remove"));
     expect(screen.getByTestId("adoption-date-field").props.children).toBe("empty");
