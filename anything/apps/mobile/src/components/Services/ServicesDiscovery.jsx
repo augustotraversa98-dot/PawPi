@@ -1,5 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { useQueryClient } from "@tanstack/react-query";
+// The app-wide client (the one app/_layout provides): no hook, so this screen keeps rendering in
+// isolation (tests, embeds) without a QueryClientProvider.
+import { queryClient } from "@/utils/queryClient";
 import { prefetchProviderProfile } from "@/hooks/useProviders";
 import {
   View,
@@ -243,7 +245,6 @@ export default function ServicesDiscovery({
 }) {
   const insets = useSafeAreaInsets();
   const router = useGuardedRouter();
-  const queryClient = useQueryClient();
   const { t } = useTranslation();
   const { height: winHeight } = useWindowDimensions();
   const isWide = useIsWideScreen();
