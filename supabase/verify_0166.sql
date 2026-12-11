@@ -26,28 +26,28 @@ checks as (
 
   union all
   select 3, 'pawpi_app can read it but cannot insert, update, delete or truncate (append-only)',
-         'select=' || has_table_privilege('pawpi_app', 'public.admin_audit_log', 'select')
-           || ' insert=' || has_table_privilege('pawpi_app', 'public.admin_audit_log', 'insert')
-           || ' update=' || has_table_privilege('pawpi_app', 'public.admin_audit_log', 'update')
-           || ' delete=' || has_table_privilege('pawpi_app', 'public.admin_audit_log', 'delete')
-           || ' truncate=' || has_table_privilege('pawpi_app', 'public.admin_audit_log', 'truncate'),
-         case when has_table_privilege('pawpi_app', 'public.admin_audit_log', 'select')
-               and not has_table_privilege('pawpi_app', 'public.admin_audit_log', 'insert')
-               and not has_table_privilege('pawpi_app', 'public.admin_audit_log', 'update')
-               and not has_table_privilege('pawpi_app', 'public.admin_audit_log', 'delete')
-               and not has_table_privilege('pawpi_app', 'public.admin_audit_log', 'truncate')
+         'select=' || has_table_privilege('pawpi_app', (select oid from tbl), 'select')
+           || ' insert=' || has_table_privilege('pawpi_app', (select oid from tbl), 'insert')
+           || ' update=' || has_table_privilege('pawpi_app', (select oid from tbl), 'update')
+           || ' delete=' || has_table_privilege('pawpi_app', (select oid from tbl), 'delete')
+           || ' truncate=' || has_table_privilege('pawpi_app', (select oid from tbl), 'truncate'),
+         case when has_table_privilege('pawpi_app', (select oid from tbl), 'select')
+               and not has_table_privilege('pawpi_app', (select oid from tbl), 'insert')
+               and not has_table_privilege('pawpi_app', (select oid from tbl), 'update')
+               and not has_table_privilege('pawpi_app', (select oid from tbl), 'delete')
+               and not has_table_privilege('pawpi_app', (select oid from tbl), 'truncate')
               then 'PASS' else 'FAIL' end
 
   union all
   select 4, 'anon and authenticated have no privilege on the table',
          coalesce((select string_agg(r.rolname, ',') from pg_roles r
                    where r.rolname in ('anon', 'authenticated')
-                     and (has_table_privilege(r.oid, 'public.admin_audit_log', 'select')
-                          or has_table_privilege(r.oid, 'public.admin_audit_log', 'insert'))), 'none'),
+                     and (has_table_privilege(r.oid, (select oid from tbl), 'select')
+                          or has_table_privilege(r.oid, (select oid from tbl), 'insert'))), 'none'),
          case when not exists (select 1 from pg_roles r
                                where r.rolname in ('anon', 'authenticated')
-                                 and (has_table_privilege(r.oid, 'public.admin_audit_log', 'select')
-                                      or has_table_privilege(r.oid, 'public.admin_audit_log', 'insert')))
+                                 and (has_table_privilege(r.oid, (select oid from tbl), 'select')
+                                      or has_table_privilege(r.oid, (select oid from tbl), 'insert')))
               then 'PASS' else 'FAIL' end
 
   union all

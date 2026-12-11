@@ -5,6 +5,7 @@ import {
   AUTH_THROTTLE_LIMITS,
   authAccountSubject,
   authThrottle,
+  readAttemptEmail,
   throttleChecks,
   throttleKindForPath,
 } from './authThrottle.js';
@@ -140,6 +141,38 @@ describe('authThrottle middleware', () => {
     expect(hit).not.toHaveBeenCalled();
   });
 
+  it('keys a JSON attempt on the account too (Auth.js accepts JSON bodies)', async () => {
+    const hit = vi.fn(async () => ({ allowed: true, retryAfterSeconds: 0 }));
+    const bodies = [];
+    const res = await buildApp(hit, bodies).request('/api/auth/callback/credentials-signin', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', 'x-auth-return-redirect': '1', 'x-real-ip': '203.0.113.9' },
+      body: JSON.stringify({ email: ' Owner@Example.com ', password: 'x', csrfToken: 't' }),
+    });
+    expect(res.status).toBe(200);
+    expect(JSON.parse(bodies[0]).email).toBe(' Owner@Example.com ');
+    const subjects = new Set(hit.mock.calls[0][0].map((c) => c.subject));
+    expect(subjects.has(authAccountSubject('owner@example.com', ENV.AUTH_SECRET))).toBe(true);
+  });
+
+  it('still counts an attempt whose email is not one plain string against an account bucket', async () => {
+    const hit = vi.fn(async () => ({ allowed: true, retryAfterSeconds: 0 }));
+    const app = buildApp(hit);
+    await app.request('/api/auth/callback/credentials-signin', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', 'x-real-ip': '203.0.113.9' },
+      body: JSON.stringify({ email: ['a@b.c'], password: 'x' }),
+    });
+    await app.request('/api/auth/callback/credentials-signin', {
+      method: 'POST',
+      headers: { 'content-type': 'application/x-www-form-urlencoded', 'x-real-ip': '203.0.113.9' },
+      body: 'email=decoy%40x.y&email=victim%40x.y&password=x',
+    });
+    for (const call of hit.mock.calls) {
+      expect(call[0].some((c) => c.subject === 'ae:unreadable')).toBe(true);
+    }
+  });
+
   it('fails open when the counter throws', async () => {
     const { authThrottle: fresh } = await import('./authThrottle.js');
     const app = new Hono();
@@ -159,5 +192,18 @@ describe('copy', () => {
       expect(ACCOUNT_COPY[lang].signin.errors[AUTH_THROTTLE_ERROR]).toBeTruthy();
       expect(ACCOUNT_COPY[lang].signup.errors[AUTH_THROTTLE_ERROR]).toBeTruthy();
     }
+  });
+});
+
+describe('readAttemptEmail', () => {
+  const req = (type, body) => new Request('https://x.test/', { method: 'POST', headers: { 'content-type': type }, body });
+  it('reads form and JSON bodies the way Auth.js does', async () => {
+    expect(await readAttemptEmail(req('application/x-www-form-urlencoded', 'email=a%40b.c'))).toBe('a@b.c');
+    expect(await readAttemptEmail(req('application/json; charset=utf-8', '{"email":"a@b.c"}'))).toBe('a@b.c');
+  });
+  it('returns null for no email or a body it cannot parse', async () => {
+    expect(await readAttemptEmail(req('application/json', '{"password":"x"}'))).toBeNull();
+    expect(await readAttemptEmail(req('application/json', 'not json'))).toBeNull();
+    expect(await readAttemptEmail(req('application/x-www-form-urlencoded', 'password=x'))).toBeNull();
   });
 });

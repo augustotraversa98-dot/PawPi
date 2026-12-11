@@ -31,6 +31,24 @@ export const STRINGS = {
     loadError: "Couldn't load the overview.",
     retry: "Retry",
     unavailable: "The overview is not set up on this server yet.",
+    totalsTitle: "PawPi in numbers",
+    totalsNote: "All time. Real accounts and businesses only: demo and test data and the directory account are left out.",
+    totals: {
+      accounts: "Accounts",
+      pets: "Pets",
+      posts: "Posts",
+      businesses: "Businesses on PawPi",
+      bookings: "Bookings",
+      directory: "Directory listings",
+    },
+    bannedNote: (n) => `${n} banned`,
+    businessesNote: (published, verified) => `${published} published · ${verified} with an owner`,
+    bookingsNote: (n) => `${n} in the last 30 days`,
+    directoryNote: "Listings from the PawPi directory, without an owner yet",
+    dailyTitle: "Last 30 days, per day",
+    dailyNote: "Buenos Aires days. Hover or tap a bar for the number.",
+    dailySeries: { new_accounts: "New accounts", new_pets: "New pets", new_posts: "New posts", new_bookings: "New bookings" },
+    dailyTotal: (n) => `${n} in 30 days`,
     byType: "Pets by type",
     byTypeNote: "Real accounts only (demo accounts left out). Posts are the last 30 days.",
     byTypeCols: { type: "Type", pets: "Pets", owners: "Owners", newPets: "New (30 days)", posts: "Posts (30 days)", routines: "Active routines" },
@@ -123,6 +141,24 @@ export const STRINGS = {
     loadError: "No se pudo cargar el resumen.",
     retry: "Reintentar",
     unavailable: "El resumen todavía no está configurado en este servidor.",
+    totalsTitle: "PawPi en números",
+    totalsNote: "Desde el inicio. Solo cuentas y negocios reales: quedan afuera los datos demo y de prueba y la cuenta del directorio.",
+    totals: {
+      accounts: "Cuentas",
+      pets: "Mascotas",
+      posts: "Posts",
+      businesses: "Negocios en PawPi",
+      bookings: "Reservas",
+      directory: "Fichas del directorio",
+    },
+    bannedNote: (n) => `${n} baneadas`,
+    businessesNote: (published, verified) => `${published} publicados · ${verified} con dueño/a`,
+    bookingsNote: (n) => `${n} en los últimos 30 días`,
+    directoryNote: "Fichas del directorio de PawPi, todavía sin dueño/a",
+    dailyTitle: "Últimos 30 días, por día",
+    dailyNote: "Días de Buenos Aires. Pasá el mouse o tocá una barra para ver el número.",
+    dailySeries: { new_accounts: "Cuentas nuevas", new_pets: "Mascotas nuevas", new_posts: "Posts nuevos", new_bookings: "Reservas nuevas" },
+    dailyTotal: (n) => `${n} en 30 días`,
     byType: "Mascotas por tipo",
     byTypeNote: "Solo cuentas reales (sin cuentas demo). Las publicaciones son de los últimos 30 días.",
     byTypeCols: { type: "Tipo", pets: "Mascotas", owners: "Dueños", newPets: "Nuevas (30 días)", posts: "Publicaciones (30 días)", routines: "Rutinas activas" },
@@ -216,6 +252,88 @@ function Tile({ label, value, detail }) {
       <p className="mt-1 text-3xl font-bold text-[#3B241B]">{value}</p>
       {detail && <p className="mt-1 text-sm text-[#7A6254]">{detail}</p>}
     </div>
+  );
+}
+
+// All-time totals (0195 app_admin_totals). Loads on its own, like Pets by type.
+export function TotalsPanel({ totals: x, t }) {
+  return (
+    <section className="mb-6" aria-label={t.totalsTitle}>
+      <h2 className="text-lg font-bold text-[#3B241B]">{t.totalsTitle}</h2>
+      <p className="mb-3 text-sm text-[#7A6254]">{t.totalsNote}</p>
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        <Tile label={t.totals.accounts} value={x.accounts_total} detail={t.bannedNote(x.accounts_banned)} />
+        <Tile label={t.totals.pets} value={x.pets_total} />
+        <Tile label={t.totals.posts} value={x.posts_total} />
+        <Tile
+          label={t.totals.businesses}
+          value={x.businesses_total}
+          detail={t.businessesNote(x.businesses_published, x.businesses_verified)}
+        />
+        <Tile label={t.totals.bookings} value={x.bookings_total} detail={t.bookingsNote(x.bookings_30d)} />
+        <Tile label={t.totals.directory} value={x.directory_listings} detail={t.directoryNote} />
+      </div>
+    </section>
+  );
+}
+
+const DAILY_SERIES = ["new_accounts", "new_pets", "new_posts", "new_bookings"];
+
+// One small bar chart per series, one bar per day (0195 app_admin_daily). Plain SVG, one flat brand colour; each bar
+// carries its day and number as a <title> (hover / long-press) and the whole chart has a text label.
+export function DailyChart({ daily, t }) {
+  // Day/month in both languages (en-GB and es-AR both read 10/12 as 10 December).
+  const fmt = (day) => {
+    const [, m, d] = String(day).split("-").map(Number);
+    return `${d}/${m}`;
+  };
+  return (
+    <section className="mb-6 rounded-2xl bg-white p-5 shadow" aria-label={t.dailyTitle}>
+      <h2 className="text-lg font-bold text-[#3B241B]">{t.dailyTitle}</h2>
+      <p className="mb-3 text-sm text-[#7A6254]">{t.dailyNote}</p>
+      <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
+        {DAILY_SERIES.map((key) => {
+          const values = daily.map((d) => Number(d[key]) || 0);
+          const max = Math.max(1, ...values);
+          const sum = values.reduce((a, b) => a + b, 0);
+          const w = 300;
+          const h = 72;
+          const bw = daily.length ? w / daily.length : w;
+          return (
+            <figure key={key}>
+              <figcaption className="mb-1 flex items-baseline justify-between text-sm">
+                <span className="font-bold text-[#3B241B]">{t.dailySeries[key]}</span>
+                <span className="text-[#7A6254]">{t.dailyTotal(sum)}</span>
+              </figcaption>
+              <svg
+                viewBox={`0 0 ${w} ${h}`}
+                className="h-20 w-full"
+                role="img"
+                aria-label={`${t.dailySeries[key]}: ${t.dailyTotal(sum)}`}
+                preserveAspectRatio="none"
+              >
+                <line x1="0" y1={h - 0.5} x2={w} y2={h - 0.5} stroke="#F5EDE4" />
+                {daily.map((d, i) => {
+                  const v = values[i];
+                  const bh = v === 0 ? 0 : Math.max(2, (v / max) * (h - 4));
+                  return (
+                    <rect key={d.day} x={i * bw + 1} y={h - bh} width={Math.max(1, bw - 2)} height={bh} rx="1.5" fill="#FF6F61">
+                      <title>{`${fmt(d.day)}: ${v}`}</title>
+                    </rect>
+                  );
+                })}
+              </svg>
+              {daily.length > 0 && (
+                <div className="flex justify-between text-[10px] text-[#7A6254]">
+                  <span>{fmt(daily[0].day)}</span>
+                  <span>{fmt(daily[daily.length - 1].day)}</span>
+                </div>
+              )}
+            </figure>
+          );
+        })}
+      </div>
+    </section>
   );
 }
 
@@ -489,6 +607,18 @@ export default function OverviewConsole() {
   const [speciesRows, setSpeciesRows] = useState(null);
   const [voiceData, setVoiceData] = useState(null);
   const [behaviourData, setBehaviourData] = useState(null);
+  const [totalsData, setTotalsData] = useState(null);
+
+  const loadTotals = useCallback(async () => {
+    try {
+      const res = await fetch("/api/admin/totals?days=30");
+      if (!res.ok) return setTotalsData(null);
+      const body = await res.json().catch(() => null);
+      setTotalsData(body && body.totals && Array.isArray(body.daily) ? body : null);
+    } catch {
+      setTotalsData(null);
+    }
+  }, []);
 
   const loadBehaviour = useCallback(async () => {
     try {
@@ -524,6 +654,7 @@ export default function OverviewConsole() {
   }, []);
 
   const load = useCallback(async () => {
+    loadTotals();
     loadSpecies();
     loadVoice();
     loadBehaviour();
@@ -540,7 +671,7 @@ export default function OverviewConsole() {
     } catch {
       setState("error");
     }
-  }, [loadSpecies, loadVoice, loadBehaviour]);
+  }, [loadTotals, loadSpecies, loadVoice, loadBehaviour]);
 
   useEffect(() => {
     load();
@@ -577,6 +708,8 @@ export default function OverviewConsole() {
           </div>
         </header>
 
+        {totalsData && <TotalsPanel totals={totalsData.totals} t={t} />}
+        {totalsData && <DailyChart daily={totalsData.daily} t={t} />}
         {state === "loading" && <p className="text-[#7A6254]">{t.loading}</p>}
         {state === "unauth" && (
           <div className="rounded-2xl bg-white p-8 text-center shadow">
