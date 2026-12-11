@@ -133,7 +133,7 @@ test("with consent already given, one tap starts recording straight away", async
   expect(screen.queryByTestId("voice-consent")).toBeNull();
 });
 
-test("tap while listening stops; the words open in Quick add for review (nothing sent on its own)", () => {
+test("tap while listening stops; the words open in Quick add, which reviews them right away (Solo hablar)", () => {
   const screen = render(<VoiceTab />);
   setVoice(screen, { status: "listening", listening: true, active: true, secondsLeft: 42 });
   expect(screen.getByText(/42 seconds left/)).toBeTruthy();
@@ -141,6 +141,18 @@ test("tap while listening stops; the words open in Quick add for review (nothing
   expect(mockVoice.stop).toHaveBeenCalled();
   setVoice(screen, { status: "transcribing", listening: false, active: true, secondsLeft: null });
   expect(screen.getByText("Turning it into text…")).toBeTruthy();
+  act(() => mockOnText("Rex ate 200 g at 8"));
+  setVoice(screen, { status: "idle", active: false });
+  // "Solo hablar" is the default: Quick add reviews it right away and asks what is missing.
+  expect(mockPush).toHaveBeenCalledWith({ pathname: "/quick-add", params: { text: "Rex ate 200 g at 8", talk: "1" } });
+});
+
+test("'Ver el formulario': the words open in Quick add's box to check first, and the choice is remembered", async () => {
+  const screen = render(<VoiceTab />);
+  expect(screen.getByTestId("voice-tab-mode-talk").props.accessibilityState.selected).toBe(true);
+  fireEvent.press(screen.getByTestId("voice-tab-mode-form"));
+  await waitFor(async () => expect(await AsyncStorage.getItem("pawpi.voiceMode.42")).toBe("form"));
+  setVoice(screen, { status: "listening", listening: true, active: true });
   act(() => mockOnText("Rex ate 200 g at 8"));
   setVoice(screen, { status: "idle", active: false });
   expect(mockPush).toHaveBeenCalledWith({ pathname: "/quick-add", params: { text: "Rex ate 200 g at 8" } });

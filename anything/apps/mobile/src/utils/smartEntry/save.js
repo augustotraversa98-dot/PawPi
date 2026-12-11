@@ -119,7 +119,14 @@ function logBody(kind, f, notes, when) {
   const at = when ? instant(when, f.time) : null;
   switch (kind) {
     case "food":
-      return { foodName: str(f.food_name), amount: str(f.amount), ...(at ? { loggedAt: at } : {}), notes };
+      return {
+        foodName: str(f.food_name),
+        amount: str(f.amount),
+        // The food tracker's appetite (low / normal / high): low or high is its "something changed".
+        ...(["low", "normal", "high"].includes(f.appetite) ? { appetite: f.appetite } : {}),
+        ...(at ? { loggedAt: at } : {}),
+        notes,
+      };
     case "walk":
       return {
         durationMinutes: int(f.duration_minutes),
@@ -213,15 +220,22 @@ export function buildSave(draft, { petId: fallbackPetId, today, t, drafts = [], 
       );
     case "health_log": {
       const kind = f.log_kind;
+      // "Something changed" ("no está saliendo a correr"): said at the start of the note, where every log shows it.
+      // "Esta semana, no sé qué días": the period is said in the note of the one entry.
+      const period =
+        f.timeframe?.from && f.timeframe?.to
+          ? t("smartEntry.followUp.timeframeNote", { from: formatDisplayDate(f.timeframe.from), to: formatDisplayDate(f.timeframe.to) })
+          : null;
+      const logNotes = [f.usual === "changed" ? t("trackers.shared.somethingChanged") : null, period, notes].filter(Boolean).join(" · ") || null;
       const url = `/api/health/${LOG_ROUTES[kind]}`;
       const queryKeys = logKeys(["health", LOG_ROUTES[kind]], [LOG_ROUTES[kind], petId]);
       // A period ("every morning this week"): the same log on each day, each dated on its own day.
-      if (str(f.end_date) && str(f.date)) {
-        const requests = periodDays(f).map((day) => ({ url, body: { petId, ...logBody(kind, f, notes, day) }, day }));
+      if (str(f.date) && (str(f.end_date) || (Array.isArray(f.days) && f.days.length > 1)) && periodDays(f).length > 1) {
+        const requests = periodDays(f).map((day) => ({ url, body: { petId, ...logBody(kind, f, logNotes, day) }, day }));
         return { requests, queryKeys };
       }
       const dated = !!f.date && (f.date !== today || !!f.time);
-      return record(url, logBody(kind, f, notes, dated ? f.date : null), queryKeys);
+      return record(url, logBody(kind, f, logNotes, dated ? f.date : null), queryKeys);
     }
     case "allergy":
       return record(

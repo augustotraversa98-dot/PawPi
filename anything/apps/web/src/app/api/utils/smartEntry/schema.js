@@ -23,6 +23,8 @@ export const CONFIDENCE = Object.freeze(["high", "medium", "low"]);
 
 export const LOG_KINDS = Object.freeze(["food", "walk", "poo", "pee", "vomit", "wellness"]);
 export const ROUTINE_KINDS = Object.freeze(["feeding", "walk", "medication"]);
+export const USUALS = Object.freeze(["usual", "changed"]);
+export const APPETITES = Object.freeze(["low", "normal", "high"]);
 export const CARE_TYPES = Object.freeze(["vaccine", "flea_tick", "deworming", "heartworm", "medication", "other"]);
 export const TREATMENT_TYPES = Object.freeze(["flea_tick", "deworming", "heartworm", "other"]);
 // What a Medical Care routine can repeat. "once" can be said by the owner but NOT saved as a reminder (see normalize.js).
@@ -42,7 +44,9 @@ export const TYPE_FIELDS = Object.freeze({
   vet_appointment: ["title", "appointment_date", "appointment_time", "clinic", "veterinarian", "reason", "notes"],
   weight: ["weight", "weight_unit", "date", "notes"],
   // end_date: the same log on every day from `date` to `end_date` ("we walked 30 minutes every morning this week").
-  health_log: ["log_kind", "date", "end_date", "time", "notes", "duration_minutes", "distance_km", "episodes", "food_name", "amount"],
+  // usual: usual | changed — the trackers' "Same as usual / Something changed", for any kind of log.
+  // appetite (food): low | normal | high. "Tampoco come mucho" is food with appetite low (the trackers' "something changed").
+  health_log: ["log_kind", "date", "end_date", "time", "notes", "duration_minutes", "distance_km", "episodes", "food_name", "amount", "appetite", "usual"],
   // course_days: a course with a length ("for 7 days"); the server turns it into the reminder's end_date.
   routine: ["routine_kind", "times", "name", "dose", "notes", "course_days"],
   reminder: ["title", "care_type", "next_due", "repeat", "times", "course_days"],
@@ -121,7 +125,8 @@ export const PROPOSE_TOOL = Object.freeze({
           }),
         },
         question: { type: "string", description: "One short question if something essential is missing or ambiguous, else empty." },
-        question_field: { type: "string", enum: ["", ...FIELD_KEYS] },
+        // "days": which days of a period something happened on (see the prompt's rule 16).
+        question_field: { type: "string", enum: ["", ...FIELD_KEYS, "days"] },
       }),
     },
   }),

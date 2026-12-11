@@ -134,7 +134,11 @@ describe("server calls", () => {
       maxSeconds: 45,
       voiceAllowed: true,
       dailyTakes: null,
+      speak: false,
     });
+    // Spoken follow-up questions only when the server says so.
+    global.fetch = jest.fn(async () => answer(200, { enabled: true, speak: true }));
+    expect((await fetchSmartEntryStatus()).speak).toBe(true);
     // The daily take limit the Voice tab shows: a positive whole number, else left out.
     global.fetch = jest.fn(async () => answer(200, { enabled: true, voice: true, dailyTakes: 40 }));
     expect((await fetchSmartEntryStatus()).dailyTakes).toBe(40);

@@ -1,0 +1,247 @@
+// Quick add follow-up conversation: one question at a time, chips and spoken answers fill the cards, "which days",
+// "repeats or a single dose", the vet offer, and talk mode (?talk=1: Review runs by itself, cards are a summary).
+import React from "react";
+import { render, fireEvent, waitFor, act } from "@testing-library/react-native";
+
+const mockBack = jest.fn();
+const mockPush = jest.fn();
+const mockInvalidate = jest.fn();
+const mockAddRoutine = jest.fn();
+let mockEnabled = true;
+let mockOnline = true;
+let mockPet;
+
+let mockParams = {};
+let mockPets;
+jest.mock("expo-router", () => ({
+  useRouter: () => ({ back: mockBack, push: mockPush }),
+  useLocalSearchParams: () => mockParams,
+  Stack: { Screen: () => null },
+}));
+jest.mock("react-native-safe-area-context", () => ({ useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }) }));
+jest.mock("lucide-react-native", () => new Proxy({}, { get: (_, key) => (key === "then" ? undefined : () => null) }));
+jest.mock("react-i18next", () => {
+  const mocks = {};
+  return {
+    useTranslation: () => {
+      const lang = global.__lang || "en";
+      mocks[lang] = mocks[lang] || require("@/i18n/testMock").makeReactI18nextMock(lang).useTranslation();
+      return { t: mocks[lang].t, i18n: { language: lang } };
+    },
+  };
+});
+jest.mock("@tanstack/react-query", () => ({ useQueryClient: () => ({ invalidateQueries: mockInvalidate }) }));
+jest.mock("@/hooks/usePetProfile", () => ({
+  useCurrentPet: () => ({ data: mockPet }),
+  usePetProfile: () => ({ data: mockPets ?? (mockPet ? [mockPet] : []) }),
+}));
+jest.mock("@/hooks/useSmartEntryStatus", () => ({
+  useSmartEntryStatus: () => mockEnabled,
+  useSmartEntryInfo: () => ({ enabled: mockEnabled, voice: false, voiceProvider: null, maxSeconds: 60 }),
+}));
+jest.mock("@/utils/connectivity", () => ({ useIsOnline: () => mockOnline }));
+jest.mock("@/utils/auth/store", () => ({ useAuthStore: (select) => select({ auth: { user: { id: 3 } } }) }));
+jest.mock("@/store/routinesStore", () => ({ __esModule: true, default: { getState: () => ({ addRoutine: mockAddRoutine }) } }));
+jest.mock("@/components/KeyboardAwareScrollView", () => {
+  const { ScrollView } = require("react-native");
+  return (props) => <ScrollView {...props} />;
+});
+jest.mock("@/components/ui", () => {
+  const { Text, TouchableOpacity } = require("react-native");
+  return {
+    Button: ({ title, onPress, disabled, loading, testID }) => (
+      <TouchableOpacity testID={testID} onPress={onPress} disabled={disabled || loading} accessibilityState={{ disabled: !!(disabled || loading) }}>
+        <Text>{title}</Text>
+      </TouchableOpacity>
+    ),
+  };
+});
+jest.mock("@/components/DateField", () => {
+  const { Text } = require("react-native");
+  return ({ testID, value, onChange }) => <Text testID={testID} onPress={() => onChange("2026-11-01")}>{value || "pick-date"}</Text>;
+});
+jest.mock("@/components/TimeField", () => {
+  const { Text } = require("react-native");
+  return ({ testID, value, onChange }) => <Text testID={testID} onPress={() => onChange("07:15")}>{value || "pick-time"}</Text>;
+});
+
+import QuickAddScreen from "./quick-add";
+
+const answer = (body, status = 200) => ({ ok: status < 400, status, json: async () => body });
+let proposal;
+let posts;
+
+beforeEach(() => {
+  // Thursday 10 December 2026, morning.
+  jest.useFakeTimers({ now: new Date(2026, 11, 10, 8, 0, 0), advanceTimers: true });
+  jest.clearAllMocks();
+  global.__lang = "es";
+  mockEnabled = true;
+  mockOnline = true;
+  mockPet = { id: 7, name: "Mango", species: "dog", access_role: "owner" };
+  mockPets = undefined;
+  mockParams = {};
+  posts = [];
+  mockAddRoutine.mockResolvedValue({});
+  global.fetch = jest.fn(async (url, init) => {
+    if (url === "/api/smart-entry/parse") return answer(proposal);
+    if (url === "/api/me/behaviour") return answer(null, 204);
+    posts.push([url, JSON.parse(init.body)]);
+    if (url === "/api/smart-entry/answer") return answer({ value: "2026-12-01" });
+    return answer({}, 201);
+  });
+});
+afterEach(() => jest.useRealTimers());
+afterAll(() => delete global.__lang);
+
+const press = async (screen, testID) => {
+  await act(async () => {
+    fireEvent.press(screen.getByTestId(testID));
+  });
+};
+async function toReview(screen, text) {
+  fireEvent.changeText(screen.getByTestId("quick-add-text"), text);
+  await press(screen, "quick-add-review");
+  await waitFor(() => screen.getByTestId("quick-add-save"));
+}
+const checked = (screen, id) => screen.getByTestId(`check-${id}`).props.accessibilityState.checked;
+const question = (screen) => screen.queryByTestId("follow-up-question")?.props.children ?? null;
+
+describe("esta semana Mango corrió", () => {
+  beforeEach(() => {
+    proposal = {
+      items: [
+        { id: "i1", type: "health_log", fields: { log_kind: "walk", date: "2026-12-07", end_date: "2026-12-10" }, source_quote: "esta semana Mango corrió", confidence: "high", missing: ["days"], ask_days: true, period_days: 4 },
+      ],
+      questions: [{ item_id: "i1", field: "days", text: "¿Qué días corrió Mango?" }],
+    };
+  });
+
+  it("asks which days with a chip per day; picking Tue and Thu logs those two days only", async () => {
+    const screen = render(<QuickAddScreen />);
+    await toReview(screen, "esta semana Mango corrió");
+    expect(question(screen)).toBe("¿Qué días corrió Mango?");
+    expect(screen.getByTestId("follow-up-chip-2026-12-07")).toBeTruthy();
+    expect(checked(screen, "i1")).toBe(false);
+    await press(screen, "follow-up-chip-2026-12-08");
+    await press(screen, "follow-up-chip-2026-12-10");
+    await press(screen, "follow-up-confirm-days");
+    expect(question(screen)).toBeNull();
+    expect(checked(screen, "i1")).toBe(true);
+    expect(screen.getByTestId("days-i1")).toBeTruthy();
+    await press(screen, "quick-add-save");
+    await waitFor(() => expect(posts.filter(([url]) => url === "/api/health/walk-logs")).toHaveLength(2));
+    const days = posts.filter(([url]) => url === "/api/health/walk-logs").map(([, body]) => new Date(body.startTime).getDate());
+    expect(days).toEqual([8, 10]);
+  });
+
+  it("a spoken or typed answer the phone can read ('el lunes y hoy') needs no server call", async () => {
+    const screen = render(<QuickAddScreen />);
+    await toReview(screen, "esta semana Mango corrió");
+    // The days question has chips; typing goes through the same reader as a spoken take.
+    const { readAnswerLocally, chipsFor } = require("@/utils/smartEntry/followUp");
+    const draft = { id: "i1", type: "health_log", fields: proposal.items[0].fields, askDays: true };
+    const chips = chipsFor(proposal.questions[0], draft, { today: "2026-12-10" });
+    expect(readAnswerLocally("el lunes y hoy", proposal.questions[0], draft, { today: "2026-12-10", chips })).toEqual(["2026-12-07", "2026-12-10"]);
+    expect(posts.filter(([url]) => url === "/api/smart-entry/answer")).toEqual([]);
+  });
+});
+
+describe("le dimos la antirrábica, volver a dar dentro de 6 meses", () => {
+  beforeEach(() => {
+    proposal = {
+      items: [
+        { id: "i1", type: "vaccination", fields: { name: "antirrábica" }, source_quote: "le dimos la antirrábica", confidence: "high", missing: ["date_given"] },
+        { id: "i1-s", type: "reminder", fields: { title: "antirrábica", care_type: "vaccine", next_due: "2027-06-10", repeat: "yearly" }, source_quote: "le dimos la antirrábica", confidence: "high", missing: [], suggested: true, basis: "owner_said", linked_to: "i1", offer: "book_vet", confirm_repeat: true },
+      ],
+      questions: [
+        { item_id: "i1", field: "date_given", text: "¿Cuándo se aplicó?" },
+        { item_id: "i1-s", field: "repeat", text: "¿Se repite o es una sola dosis?" },
+      ],
+    };
+  });
+
+  it("asks the date (Ayer), then whether it repeats; 'cada año' keeps the reminder 6 months out", async () => {
+    const screen = render(<QuickAddScreen />);
+    await toReview(screen, "le dimos la antirrábica, volver a dar dentro de 6 meses");
+    expect(question(screen)).toBe("¿Cuándo se aplicó?");
+    await press(screen, "follow-up-chip-yesterday");
+    expect(question(screen)).toBe("¿Se repite o es una sola dosis?");
+    expect(checked(screen, "i1")).toBe(true);
+    expect(checked(screen, "i1-s")).toBe(false); // not until the owner says how often
+    await press(screen, "follow-up-chip-yearly");
+    expect(question(screen)).toBeNull();
+    expect(checked(screen, "i1-s")).toBe(true);
+    await press(screen, "quick-add-save");
+    await waitFor(() => expect(mockAddRoutine).toHaveBeenCalledTimes(1));
+    expect(posts.find(([url]) => url === "/api/pet-vaccinations")[1]).toMatchObject({ dateGiven: "2026-12-09" });
+    expect(mockAddRoutine.mock.calls[0][0].medicalCareItems[0]).toMatchObject({ nextDue: "2027-06-10", frequency: "yearly" });
+  });
+
+  it("'una sola vez': no repeating reminder; the date stays on the vaccine as its next dose", async () => {
+    const screen = render(<QuickAddScreen />);
+    await toReview(screen, "le dimos la antirrábica, volver a dar dentro de 6 meses");
+    await press(screen, "follow-up-chip-yesterday");
+    await press(screen, "follow-up-chip-once");
+    expect(screen.getByTestId("one-time-i1-s")).toBeTruthy();
+    expect(screen.getByTestId("check-i1-s").props.accessibilityState.disabled).toBe(true);
+    await press(screen, "quick-add-save");
+    await waitFor(() => expect(posts.find(([url]) => url === "/api/pet-vaccinations")).toBeTruthy());
+    expect(posts.find(([url]) => url === "/api/pet-vaccinations")[1]).toMatchObject({ expiresOn: "2027-06-10" });
+    expect(mockAddRoutine).not.toHaveBeenCalled();
+  });
+
+  it("offers to look for a vet visit (the search opens; nothing is booked)", async () => {
+    const screen = render(<QuickAddScreen />);
+    await toReview(screen, "le dimos la antirrábica, volver a dar dentro de 6 meses");
+    await press(screen, "book-vet-i1-s");
+    expect(mockPush).toHaveBeenCalledWith({ pathname: "/service/discover", params: { q: "veterinario vacunación", all: "1" } });
+  });
+
+  it("an answer the phone cannot read goes to /answer and fills the field", async () => {
+    const screen = render(<QuickAddScreen />);
+    await toReview(screen, "le dimos la antirrábica");
+    // "Otra fecha" uses the date picker; a typed answer is not offered for dates, so this goes through the spoken path.
+    const { requestAnswer } = require("@/utils/smartEntry/api");
+    const result = await requestAnswer({ field: "date_given", question: "¿Cuándo se aplicó?", text: "el primero de diciembre", locale: "es", today: "2026-12-10" });
+    expect(result).toEqual({ ok: true, value: "2026-12-01" });
+    expect(posts.find(([url]) => url === "/api/smart-entry/answer")[1]).toMatchObject({ field: "date_given", text: "el primero de diciembre", today: "2026-12-10" });
+  });
+
+  it("skipping a question moves on and keeps the card's own fields to fill", async () => {
+    const screen = render(<QuickAddScreen />);
+    await toReview(screen, "le dimos la antirrábica");
+    await press(screen, "follow-up-skip");
+    expect(question(screen)).toBe("¿Se repite o es una sola dosis?");
+    expect(screen.getByTestId("missing-i1")).toBeTruthy();
+  });
+});
+
+describe("talk mode (?talk=1)", () => {
+  beforeEach(() => {
+    proposal = {
+      items: [{ id: "i1", type: "weight", fields: { weight: 12.4, weight_unit: "kg", date: "2026-12-10" }, source_quote: "Mango pesa 12,4 kg", confidence: "high", missing: [] }],
+      questions: [],
+    };
+  });
+
+  it("Review runs by itself, the card is a summary, and the full form is one tap away", async () => {
+    mockParams = { text: "Mango pesa 12,4 kg", talk: "1" };
+    const screen = render(<QuickAddScreen />);
+    await waitFor(() => screen.getByTestId("quick-add-save"));
+    expect(global.fetch.mock.calls.filter(([url]) => url === "/api/smart-entry/parse")).toHaveLength(1);
+    expect(JSON.parse(global.fetch.mock.calls.find(([url]) => url === "/api/smart-entry/parse")[1].body).input).toBe("voice");
+    expect(screen.getByTestId("summary-i1").props.children).toContain("12,4");
+    expect(screen.queryByTestId("i1-weight")).toBeNull();
+    await press(screen, "quick-add-toggle-form");
+    expect(screen.getByTestId("i1-weight")).toBeTruthy();
+  });
+
+  it("without talk=1 nothing is sent until Review (the form mode)", async () => {
+    mockParams = { text: "Mango pesa 12,4 kg" };
+    const screen = render(<QuickAddScreen />);
+    await act(async () => {});
+    expect(global.fetch.mock.calls.filter(([url]) => url === "/api/smart-entry/parse")).toHaveLength(0);
+    expect(screen.getByTestId("quick-add-review")).toBeTruthy();
+  });
+});

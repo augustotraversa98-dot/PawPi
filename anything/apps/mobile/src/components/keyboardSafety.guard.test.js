@@ -37,6 +37,7 @@ const SRC = path.resolve(__dirname, "..");
 // (KeyboardAwareScrollView / RefreshableScrollView), or it is a search bar at the top of a list that
 // the keyboard never covers.
 const FIELD_ONLY = {
+  "components/SmartEntry/FollowUpCard.jsx": "one-line answer field on the Quick add review screen, which is a KeyboardAwareScrollView",
   "app/messages.jsx": "search bar pinned at the top of the conversation list; the keyboard never covers it",
   "app/follows.jsx": "search bar at the top of a list; the keyboard never covers it",
   "components/Health/VetRecord/RecordChangesModal.jsx": "search bar pinned above the change-history list; the keyboard never covers it",

@@ -17,6 +17,8 @@ export const CHOICES = {
   severity: ["Mild", "Moderate", "Severe"],
   status: ["active", "managed", "resolved"],
   repeat: REPEATS,
+  appetite: ["low", "normal", "high"],
+  usual: ["usual", "changed"],
 };
 
 // [field, editor, extra]. Editors: text | long | date | time | times | choice | weight | number | decimal.
@@ -26,13 +28,14 @@ const past = (key) => [key, "date", { past: true }];
 const date = (key) => [key, "date"];
 const choice = (key) => [key, "choice"];
 
+// usual: the trackers' "Same as usual / Something changed" ("tampoco come mucho", "no está saliendo a correr").
 const LOG_FIELDS = {
-  food: [past("date"), text("food_name"), text("amount"), long("notes")],
-  walk: [past("date"), ["time", "time"], ["duration_minutes", "number"], ["distance_km", "decimal"], long("notes")],
-  poo: [past("date"), long("notes")],
-  pee: [past("date"), long("notes")],
+  food: [past("date"), choice("usual"), choice("appetite"), text("food_name"), text("amount"), long("notes")],
+  walk: [past("date"), choice("usual"), ["time", "time"], ["duration_minutes", "number"], ["distance_km", "decimal"], long("notes")],
+  poo: [past("date"), choice("usual"), long("notes")],
+  pee: [past("date"), choice("usual"), long("notes")],
   vomit: [past("date"), ["episodes", "number"], long("notes")],
-  wellness: [past("date"), ["time", "time"], long("notes")],
+  wellness: [past("date"), choice("usual"), ["time", "time"], long("notes")],
 };
 
 // The longest period one Quick add can log day by day (the server's MAX_PERIOD_DAYS).
@@ -172,6 +175,8 @@ export function reminderDateProblem(draft, now = new Date()) {
 
 /** The days a period log covers, "YYYY-MM-DD" each, first to last; [date] when it is not a period. */
 export function periodDays(fields) {
+  // Days the owner picked in the follow-up ("el martes y el jueves"): those days only.
+  if (Array.isArray(fields.days) && fields.days.length) return [...fields.days].sort().slice(0, MAX_PERIOD_DAYS);
   if (isEmpty(fields.date)) return [];
   if (isEmpty(fields.end_date)) return [fields.date];
   const days = [];
@@ -191,6 +196,12 @@ function badEnd(draft, now) {
   return !isEmpty(from) && end < from;
 }
 
+/** A period whose days the owner has not picked yet (the server asked "which days?"). */
+export function needsDays(draft) {
+  if (!draft.askDays || draft.type !== "health_log" || isEmpty(draft.fields.end_date)) return false;
+  return !(Array.isArray(draft.fields.days) && draft.fields.days.length > 0);
+}
+
 /** Field keys that still stop this item from being saved: required and empty, or typed and unusable. */
 export function missingFields(draft, now = new Date()) {
   const required = requiredKeys(draft.type, draft.fields);
@@ -198,6 +209,10 @@ export function missingFields(draft, now = new Date()) {
   return [
     ...(draft.petRequired && !draft.petId ? ["pet"] : []),
     ...(badEnd(draft, now) ? ["end_date"] : []),
+    // "Esta semana Mango corrió": the period is known, the days are not; the follow-up asks which.
+    ...(needsDays(draft) ? ["days"] : []),
+    // "En 6 meses" gave the day, not how often: the owner says whether it repeats (or is a single dose).
+    ...(draft.confirmRepeat && !draft.repeatConfirmed && !draft.oneTime ? ["repeat"] : []),
     ...required.filter((key) => isEmpty(draft.fields[key])),
     ...shown.filter((key) => isInvalid(key, draft.fields[key], draft.fields)),
     ...(reminderDateProblem(draft, now) ? ["next_due"] : []),
@@ -205,7 +220,9 @@ export function missingFields(draft, now = new Date()) {
 }
 
 export const isSupported = (draft) => draft.type !== "unsupported";
-export const isSavable = (draft) => isSupported(draft) && missingFields(draft).length === 0;
+// oneTime: the owner said it is a single dose. A one-time Medical Care reminder is not offered (it rings on the wrong day
+// west of UTC, see the server's normalize.js), so the date stays on the vaccine record instead and nothing repeats.
+export const isSavable = (draft) => isSupported(draft) && !draft.oneTime && missingFields(draft).length === 0;
 
 /**
  * True when saving would date this record today although the owner said another day. Every health log can now be dated
@@ -251,6 +268,9 @@ export function toDrafts(items, today, { petIds = [] } = {}) {
         basis: item.basis,
         hint: typeof item.hint === "string" ? item.hint : undefined,
         linkedTo: item.linked_to,
+        askDays: item.ask_days === true,
+        offer: item.offer === "book_vet" ? "book_vet" : undefined,
+        confirmRepeat: item.confirm_repeat === true,
         petId: several ? (petIds.includes(item.pet_id) ? item.pet_id : null) : (petIds[0] ?? null),
         petRequired: several,
       };

@@ -6,7 +6,7 @@ import { Platform } from "react-native";
 export const MAX_TEXT_LENGTH = 2000;
 
 export const DEFAULT_MAX_SECONDS = 60;
-const OFF = { enabled: false, voice: false, voiceProvider: null, maxSeconds: DEFAULT_MAX_SECONDS, voiceAllowed: true, dailyTakes: null };
+const OFF = { enabled: false, voice: false, voiceProvider: null, maxSeconds: DEFAULT_MAX_SECONDS, voiceAllowed: true, dailyTakes: null, speak: false };
 
 /**
  * { enabled, voice, voiceProvider, maxSeconds }. A 404 is the server's "off"; any other problem throws (the caller then
@@ -28,6 +28,8 @@ export async function fetchSmartEntryStatus() {
     voiceAllowed: data?.voiceAllowed !== false,
     // Recorded takes a day for one person (the Voice tab says it). null from an older server: the line is left out.
     dailyTakes: Number.isInteger(data?.dailyTakes) && data.dailyTakes > 0 ? data.dailyTakes : null,
+    // Follow-up questions can be read aloud (/speak). false from an older server: text only.
+    speak: enabled && data?.speak === true,
   };
 }
 
@@ -174,5 +176,49 @@ export async function requestHistoryEdit({ petId, text, locale, today }) {
     return { ok: true, edits: data.edits, question: typeof data.question === "string" ? data.question : "" };
   } catch {
     return { ok: false, reason: "failed" };
+  }
+}
+
+/**
+ * A follow-up answer the phone could not read by itself ("el día antes de mi cumple") → the value for that ONE field, read
+ * by the server's tiny model call and checked like a proposal. NEVER throws; saves nothing.
+ *   from/to: the period, when the question is which days.
+ * @returns {Promise<{ ok: true, value: any } | { ok: false, reason: "offline"|"busy"|"disabled"|"failed" }>}
+ */
+export async function requestAnswer({ field, question, text, locale, today, from, to }) {
+  let res;
+  try {
+    res = await fetch("/api/smart-entry/answer", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ field, question, text: String(text || "").slice(0, 300), locale, timezone: deviceTimeZone(), today, from, to }),
+    });
+  } catch {
+    return { ok: false, reason: "offline" };
+  }
+  if (res.status === 429) return { ok: false, reason: "busy" };
+  if (res.status === 404 || res.status === 403 || res.status === 503) return { ok: false, reason: "disabled" };
+  if (!res.ok) return { ok: false, reason: "failed" };
+  try {
+    const data = await res.json();
+    return { ok: true, value: data?.value ?? null };
+  } catch {
+    return { ok: false, reason: "failed" };
+  }
+}
+
+/** The follow-up question read aloud, as MP3 bytes (Uint8Array), or null (off, limit, offline). NEVER throws. */
+export async function fetchQuestionAudio({ text, locale }) {
+  try {
+    const res = await fetch("/api/smart-entry/speak", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ text: String(text || "").slice(0, 240), locale }),
+    });
+    if (!res.ok) return null;
+    const buffer = await res.arrayBuffer();
+    return buffer && buffer.byteLength > 0 ? new Uint8Array(buffer) : null;
+  } catch {
+    return null;
   }
 }
