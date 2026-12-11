@@ -178,17 +178,17 @@ describe("le dimos la antirrábica, volver a dar dentro de 6 meses", () => {
     expect(mockAddRoutine.mock.calls[0][0].medicalCareItems[0]).toMatchObject({ nextDue: "2027-06-10", frequency: "yearly" });
   });
 
-  it("'una sola vez': no repeating reminder; the date stays on the vaccine as its next dose", async () => {
+  it("'Única vez': one reminder on that day, and the date also stays on the vaccine as its next dose", async () => {
     const screen = render(<QuickAddScreen />);
     await toReview(screen, "le dimos la antirrábica, volver a dar dentro de 6 meses");
     await press(screen, "follow-up-chip-yesterday");
     await press(screen, "follow-up-chip-once");
-    expect(screen.getByTestId("one-time-i1-s")).toBeTruthy();
-    expect(screen.getByTestId("check-i1-s").props.accessibilityState.disabled).toBe(true);
+    expect(screen.getByTestId("check-i1-s").props.accessibilityState.disabled).toBe(false);
     await press(screen, "quick-add-save");
     await waitFor(() => expect(posts.find(([url]) => url === "/api/pet-vaccinations")).toBeTruthy());
     expect(posts.find(([url]) => url === "/api/pet-vaccinations")[1]).toMatchObject({ expiresOn: "2027-06-10" });
-    expect(mockAddRoutine).not.toHaveBeenCalled();
+    await waitFor(() => expect(mockAddRoutine).toHaveBeenCalledTimes(1));
+    expect(mockAddRoutine.mock.calls[0][0].medicalCareItems[0]).toMatchObject({ nextDue: "2027-06-10", frequency: "one_time" });
   });
 
   it("offers to look for a vet visit (the search opens; nothing is booked)", async () => {

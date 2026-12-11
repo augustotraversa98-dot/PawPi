@@ -10,6 +10,7 @@ import { COLORS, TYPE, RADIUS, SPACING, MATERIALS } from "@/constants/theme";
 import { Button } from "@/components/ui";
 import KeyboardAwareScrollView from "@/components/KeyboardAwareScrollView";
 import ReviewItemCard from "@/components/SmartEntry/ReviewItemCard";
+import SavedSummary from "@/components/SmartEntry/SavedSummary";
 import FollowUpCard from "@/components/SmartEntry/FollowUpCard";
 import VoiceControls from "@/components/SmartEntry/VoiceControls";
 import { useCurrentPet, usePetProfile } from "@/hooks/usePetProfile";
@@ -258,7 +259,7 @@ export default function QuickAddScreen() {
       // A new start or end day makes the picked days stale: the follow-up asks again.
       if ((key === "date" || key === "end_date") && Array.isArray(fields.days)) delete fields.days;
       // Picking a repeat on the card answers "¿se repite?" too.
-      if (key === "repeat") return { ...d, fields, repeatConfirmed: true, oneTime: false };
+      if (key === "repeat") return { ...d, fields, repeatConfirmed: true };
       return { ...d, fields };
     });
   // A suggested reminder follows the record it came from.
@@ -278,7 +279,7 @@ export default function QuickAddScreen() {
       ...current,
       drafts: current.drafts.map((d) => {
         if (d.id === question.item_id) return applyAnswer(d, question.field, value);
-        // "Una sola dosis": no repeating reminder, so the date stays on the vaccine / treatment record as its next dose.
+        // "Única vez": one reminder on that day, and the date also goes on the vaccine / treatment record as its next dose.
         const asked = current.drafts.find((x) => x.id === question.item_id);
         if (question.field === "repeat" && value === "once" && asked?.linkedTo === d.id && asked.fields.next_due) {
           const key = d.type === "vaccination" ? "expires_on" : d.type === "preventive_treatment" ? "next_due" : null;
@@ -346,6 +347,14 @@ export default function QuickAddScreen() {
   };
 
   const allDone = !!review && saved.size > 0 && chosen.length === 0 && (result?.failed.length ?? 0) === 0;
+
+  // "Listo" leaves once: a second tap while the screen closes would also close the screen below it.
+  const leaving = useRef(false);
+  const finish = () => {
+    if (leaving.current) return;
+    leaving.current = true;
+    goBackOr(router, "/(tabs)/health");
+  };
 
   // Keep the draft as it changes (a short pause first). Saved everything → it moves to the history. Emptied → removed.
   useEffect(() => {
@@ -529,6 +538,22 @@ export default function QuickAddScreen() {
       );
     }
 
+    // Everything saved: the form gives way to what was saved, with one button out (nothing left to save twice).
+    if (allDone) {
+      return (
+        <>
+          {guidedHeader}
+          <SavedSummary drafts={review.drafts.filter((d) => saved.has(d.id))} count={saved.size} />
+          {guided ? (
+            <Button testID="quick-add-guided-next" title={t("smartEntry.guided.next")} onPress={nextQuestion} />
+          ) : (
+            <Button testID="quick-add-done" title={t("smartEntry.done")} onPress={finish} />
+          )}
+          <Button testID="quick-add-start-over" variant="ghost" title={t("smartEntry.newEntry")} onPress={startOver} />
+        </>
+      );
+    }
+
     return (
       <>
         {guidedHeader}
@@ -581,21 +606,13 @@ export default function QuickAddScreen() {
             </Text>
           </View>
         )}
-        {allDone ? (
-          guided ? (
-            <Button testID="quick-add-guided-next" title={t("smartEntry.guided.next")} onPress={nextQuestion} />
-          ) : (
-            <Button testID="quick-add-done" title={t("smartEntry.done")} onPress={() => goBackOr(router, "/(tabs)/health")} />
-          )
-        ) : (
-          <Button
-            testID="quick-add-save"
-            title={chosen.length ? t("smartEntry.save", { count: chosen.length }) : t("smartEntry.saveNone")}
-            onPress={handleSave}
-            disabled={saving || chosen.length === 0 || !online}
-            loading={saving}
-          />
-        )}
+        <Button
+          testID="quick-add-save"
+          title={chosen.length ? t("smartEntry.save", { count: chosen.length }) : t("smartEntry.saveNone")}
+          onPress={handleSave}
+          disabled={saving || chosen.length === 0 || !online}
+          loading={saving}
+        />
         {!online && <Text style={[TYPE.subhead, { color: COLORS.warmBrown }]}>{t("smartEntry.offlineSave")}</Text>}
         <Button
           testID="quick-add-start-over"
@@ -604,7 +621,7 @@ export default function QuickAddScreen() {
           onPress={startOver}
           disabled={saving}
         />
-        {guided && !allDone && (
+        {guided && (
           <Button testID="quick-add-guided-skip" variant="ghost" title={t("smartEntry.guided.skip")} onPress={nextQuestion} disabled={saving} />
         )}
         <Text style={[TYPE.caption, { color: COLORS.mutedBrown, textAlign: "center" }]}>{t("smartEntry.disclaimer")}</Text>

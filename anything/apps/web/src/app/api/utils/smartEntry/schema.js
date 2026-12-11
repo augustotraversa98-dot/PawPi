@@ -27,7 +27,7 @@ export const USUALS = Object.freeze(["usual", "changed"]);
 export const APPETITES = Object.freeze(["low", "normal", "high"]);
 export const CARE_TYPES = Object.freeze(["vaccine", "flea_tick", "deworming", "heartworm", "medication", "other"]);
 export const TREATMENT_TYPES = Object.freeze(["flea_tick", "deworming", "heartworm", "other"]);
-// What a Medical Care routine can repeat. "once" can be said by the owner but NOT saved as a reminder (see normalize.js).
+// What a Medical Care routine can repeat. "once" (a single reminder on its day) is accepted too, see normalize.js.
 export const REPEATS = Object.freeze(["daily", "weekly", "biweekly", "monthly", "every_3_months", "every_6_months", "yearly"]);
 export const REPEAT_MONTHS = Object.freeze({ monthly: 1, every_3_months: 3, every_6_months: 6, yearly: 12 });
 // The longest period one spoken sentence may log day by day, and the longest course of treatment.

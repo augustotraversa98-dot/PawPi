@@ -62,8 +62,8 @@ describe("repeats or a single dose", () => {
     ["una vez por año", "yearly"],
     ["every year", "yearly"],
   ])("%s → %s", (text, value) => expect(read(text, q, reminder)).toBe(value));
-  it("once: nothing to save; a repeat: confirmed and ticked", () => {
-    expect(applyAnswer(reminder, "repeat", "once")).toMatchObject({ oneTime: true, selected: false });
+  it("once ('Única vez') or a repeat: confirmed and ticked", () => {
+    expect(applyAnswer(reminder, "repeat", "once")).toMatchObject({ repeatConfirmed: true, selected: true, fields: { repeat: "once" } });
     expect(applyAnswer(reminder, "repeat", "every_6_months")).toMatchObject({ repeatConfirmed: true, selected: true, fields: { repeat: "every_6_months" } });
   });
 });

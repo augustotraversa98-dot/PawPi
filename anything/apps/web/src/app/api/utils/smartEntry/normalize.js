@@ -24,10 +24,8 @@ import {
 } from "./schema";
 import { addDays, addMonths, daysBetween, realDate } from "./dates";
 import { familyFor, normalizeName, typicalIntervalMonths } from "./intervals";
-import { badDateQuestion, missingQuestion, overdueQuestion, repeatQuestion, typicalHint, vetVisitTitle } from "./questions";
+import { badDateQuestion, missingQuestion, overdueQuestion, typicalHint, vetVisitTitle } from "./questions";
 
-// The care types a vaccine / preventive reminder can get a typical repeat for, and the table kind they use.
-const TYPICAL_KIND = { vaccine: "vaccine", flea_tick: "preventive", deworming: "preventive", heartworm: "preventive" };
 
 export const MAX_ITEMS = 20;
 const MAX_QUESTIONS = 20;
@@ -257,37 +255,15 @@ function buildItem(raw, ctx) {
   if (type === "vaccination" && !fields.expires_on && fields.next_due && fields.date_given) fields.expires_on = fields.next_due;
   if (type === "vet_appointment" && !fields.title) fields.title = fields.reason?.slice(0, MAX_SHORT) || vetVisitTitle(ctx.locale);
   if (type === "reminder") {
-    // "Rabies vaccine in 6 months": the owner gave the day, not the repeat. A vaccine or preventive the reviewed table knows
-    // gets its typical repeat (marked as such), as long as the day is within one repeat (a repeating reminder rings back
-    // from its date too).
-    let typical = false;
-    if ((!fields.repeat || fields.repeat === "once") && TYPICAL_KIND[fields.care_type] && fields.next_due && fields.title) {
-      const months = typicalIntervalMonths({
-        species: ctx.species,
-        kind: TYPICAL_KIND[fields.care_type],
-        name: fields.title,
-        ageMonths: ctx.ageMonths,
-      });
-      const repeat = months ? MONTHS_REPEAT[months] : null;
-      if (repeat && fields.next_due <= addMonths(ctx.today, months)) {
-        fields.repeat = repeat;
-        typical = true;
-      }
-    }
-    if (typical) {
-      confidence = confidence === "high" ? "medium" : confidence;
-    }
-    // A one-time Medical Care reminder fires on the wrong day west of UTC, so it is not offered.
-    if (fields.repeat === "once") {
+    // "La antirrábica en 6 meses": the owner gave the day, not a repeat, so it is ONE reminder on that day ("Única vez").
+    // The card offers every repeat if it does come back. A medication reminder is a dose course: it needs its repeat.
+    if (!fields.repeat && fields.care_type !== "medication") fields.repeat = "once";
+    // A one-time dose course is not something Medical Care can hold.
+    if (fields.repeat === "once" && fields.care_type === "medication") {
       return { item: { type: "unsupported", fields: { summary: quote, reason: "one_time_reminder" }, source_quote: quote, confidence, missing: [] } };
     }
     fields.care_type = fields.care_type || "other";
     if (!fields.title && quote) fields.title = quote.slice(0, MAX_SHORT);
-    if (typical) {
-      extra.typical = true;
-      // "La antirrábica en 6 meses": the owner gave the day, not whether it repeats (it may be a one-off second dose).
-      extra.confirm_repeat = true;
-    }
   }
   courseEnd(type, fields, ctx.today);
   // A search is never saved: the app shows it with a button that runs it (query in the owner's words, else the quote).
@@ -379,15 +355,14 @@ function suggestionFor(item, ctx) {
     type === "vaccination" ? "vaccine" : PREVENTIVE_CARE[familyFor("preventive", name)] ?? fields.treatment_type ?? "other";
 
   const basis = recurring || stated ? "owner_said" : "typical";
-  // The owner said WHEN ("volver a dar dentro de 6 meses") but not how often: the repeat is the table's guess, so the owner
-  // is asked whether it repeats or is a single dose.
-  const confirmRepeat = !recurring && !!stated;
-  const repeat = recurring ?? (typical ? MONTHS_REPEAT[typical] : null);
+  // The owner said WHEN ("volver a dar dentro de 6 meses") but not how often: one reminder on that day ("Única vez"); the
+  // card offers the repeats.
+  const repeat = recurring ?? (stated ? "once" : typical ? MONTHS_REPEAT[typical] : null);
   if (!repeat) return null;
   if (basis === "typical" && !given) return null;
   // A repeating reminder rings backwards from its date too, so a date more than one repeat away cannot be offered:
   // the record keeps it (expires_on / next_due) and no reminder is suggested.
-  if (stated && stated > afterOne(ctx.today, repeat)) return null;
+  if (stated && repeat !== "once" && stated > afterOne(ctx.today, repeat)) return null;
 
   let nextDue = stated;
   if (!nextDue && given) {
@@ -395,7 +370,6 @@ function suggestionFor(item, ctx) {
   }
   return {
     basis,
-    confirmRepeat,
     ...(nextDue && nextDue < ctx.today ? { overdueSince: nextDue } : {}),
     fields: { title: name, care_type: careType, ...(nextDue && nextDue >= ctx.today ? { next_due: nextDue } : {}), repeat },
   };
@@ -496,16 +470,12 @@ export function buildProposal(raw, ctx) {
     const id = `i${index + 1}`;
     const suggestion = askedFor.has(item.type) || !petKnown ? null : suggestionFor(item, petCtx);
     for (const key of SUGGESTION_ONLY[item.type] || []) delete item.fields[key];
-    const { typical, confirm_repeat: confirmRepeat, ...shown } = extra;
     items.push({
       id,
       ...item,
-      ...shown,
-      ...(typical ? { basis: "typical", hint: typicalHint(ctx.locale) } : {}),
+      ...extra,
       ...bookVetOffer(item),
-      ...(confirmRepeat ? { confirm_repeat: true } : {}),
     });
-    if (confirmRepeat) ask(id, "repeat", repeatQuestion(ctx.locale));
 
     for (const key of badDates) ask(id, key, badDateQuestion(ctx.locale));
     if (modelQuestion) ask(id, modelQuestion.field, modelQuestion.text);
@@ -527,11 +497,9 @@ export function buildProposal(raw, ctx) {
       linked_to: id,
       ...(suggestion.basis === "typical" ? { hint: typicalHint(ctx.locale) } : {}),
       ...bookVetOffer({ type: "reminder", fields: suggestion.fields }),
-      ...(suggestion.confirmRepeat ? { confirm_repeat: true } : {}),
     });
     if (suggestion.overdueSince) ask(suggestionId, "next_due", overdueQuestion(ctx.locale, suggestion.overdueSince));
     for (const key of missing) ask(suggestionId, key, missingQuestion(ctx.locale, "reminder", key));
-    if (suggestion.confirmRepeat) ask(suggestionId, "repeat", repeatQuestion(ctx.locale));
   });
 
   return { items, questions: questions.slice(0, MAX_QUESTIONS), invalid: list.length > 0 && items.length === 0 };

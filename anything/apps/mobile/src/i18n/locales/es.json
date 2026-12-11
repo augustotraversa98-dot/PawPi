@@ -7328,8 +7328,6 @@
       "confirmDays_one": "Listo: {{count}} día",
       "confirmDays_other": "Listo: {{count}} días",
       "daysPicked": "Días: {{days}}",
-      "once": "Una sola vez",
-      "oneTimeNote": "Una sola dosis: no se repite. La fecha queda en el registro como próxima dosis, sin recordatorio que se repita.",
       "say": "Decilo",
       "stop": "Listo",
       "skip": "Saltear",
@@ -7489,6 +7487,11 @@
     "saveNone": "No hay nada marcado",
     "savedCount_one": "{{count}} guardado.",
     "savedCount_other": "{{count}} guardados.",
+    "summary": {
+      "title": "Guardado",
+      "repeats": "Se repite: {{repeat}}",
+      "onDay": "Te avisamos el {{date}}"
+    },
     "partial": "Guardados: {{saved}}. Sin guardar: {{failed}}. Probá de nuevo.",
     "done": "Listo",
     "editText": "Editar el texto",
@@ -7611,6 +7614,7 @@
         "resolved": "Resuelta"
       },
       "repeat": {
+        "once": "Única vez",
         "daily": "Todos los días",
         "weekly": "Cada semana",
         "biweekly": "Cada 2 semanas",

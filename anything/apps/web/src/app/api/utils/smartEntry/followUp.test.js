@@ -68,11 +68,11 @@ describe("le dimos la antirrábica, volver a dar dentro de 6 meses", () => {
       type: "reminder",
       basis: "owner_said",
       offer: "book_vet",
-      fields: { title: "antirrábica", care_type: "vaccine", next_due: "2027-06-10", repeat: "yearly" },
-      confirm_repeat: true,
+      fields: { title: "antirrábica", care_type: "vaccine", next_due: "2027-06-10", repeat: "once" },
     });
-    // "En 6 meses" said when, not how often: maybe a single second dose. The owner is asked.
-    expect(r.questions).toContainEqual({ item_id: "i1-s", field: "repeat", text: "¿Se repite o es una sola dosis?" });
+    // "En 6 meses" said when, not how often: one reminder on that day ("Única vez"); the card offers the repeats.
+    expect(reminder.confirm_repeat).toBeUndefined();
+    expect(r.questions.filter((q) => q.field === "repeat")).toEqual([]);
   });
 
   it("'cada 6 meses' is the owner's own repeat: nothing to confirm", async () => {
@@ -84,11 +84,12 @@ describe("le dimos la antirrábica, volver a dar dentro de 6 meses", () => {
     expect(r.questions.filter((q) => q.field === "repeat")).toEqual([]);
   });
 
-  it("a stand-alone 'la antirrábica en 6 meses' reminder: typical repeat, confirmed by the owner", async () => {
-    const said = "la antirrábica en 6 meses";
+  it("a stand-alone 'necesito la vacuna antirrábica en 6 meses' reminder: one time, on that day, nothing asked", async () => {
+    const said = "necesito la vacuna antirrábica en 6 meses";
     const r = await run(said, [m("reminder", said, { title: "antirrábica", care_type: "vaccine", next_due: "2027-06-10" })]);
-    expect(r.items[0]).toMatchObject({ basis: "typical", confirm_repeat: true, offer: "book_vet", fields: { repeat: "yearly" } });
-    expect(r.questions).toContainEqual({ item_id: "i1", field: "repeat", text: "¿Se repite o es una sola dosis?" });
+    expect(r.items[0]).toMatchObject({ offer: "book_vet", fields: { next_due: "2027-06-10", repeat: "once" }, missing: [] });
+    expect(r.items[0].confirm_repeat).toBeUndefined();
+    expect(r.questions.filter((q) => q.field === "repeat")).toEqual([]);
   });
 
   it("a non-vaccine reminder gets no vet offer", async () => {

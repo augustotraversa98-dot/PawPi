@@ -249,8 +249,8 @@ export default function ReviewItemCard({
   const missing = supported ? missingFields(draft) : [];
   const dateProblem = supported ? reminderDateProblem(draft) : null;
   const locked = disabled || saved;
-  const checked = saved || (draft.selected && missing.length === 0 && !draft.oneTime);
-  const checkDisabled = locked || missing.length > 0 || !!draft.oneTime;
+  const checked = saved || (draft.selected && missing.length === 0);
+  const checkDisabled = locked || missing.length > 0;
   const title = t(`smartEntry.type.${draft.type}`);
   const period = draft.type === "health_log" && !!draft.fields.end_date && !missing.includes("end_date") ? periodDays(draft.fields).length : 0;
 
@@ -395,12 +395,6 @@ export default function ReviewItemCard({
             from: formatDisplayDate(draft.fields.timeframe.from),
             to: formatDisplayDate(draft.fields.timeframe.to),
           })}
-        </Text>
-      )}
-
-      {draft.oneTime && !saved && (
-        <Text testID={`one-time-${draft.id}`} style={[TYPE.subhead, { color: COLORS.warmBrown }]}>
-          {t("smartEntry.followUp.oneTimeNote")}
         </Text>
       )}
 
