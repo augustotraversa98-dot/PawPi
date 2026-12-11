@@ -5,12 +5,20 @@ import { withRequestContext } from "@/app/api/utils/requestContext";
 import { enforceRateLimit } from "@/app/api/utils/rateLimit";
 import { resolveUserId } from "@/app/api/utils/currentUser";
 import { resolvePetLogOwner } from "@/app/api/utils/petLogAccess";
+import { isoMediaSeconds } from "@/app/api/utils/isoMediaLength";
 import {
   PRIVATE_BUCKET,
   buildPrivateMediaKey,
 } from "@/app/api/utils/mediaAccess";
 
 const BUCKET = "media";
+
+// A daily video moment is at most 30 s, all clips together (mobile utils/segmentedRecording MAX_VIDEO_MS). The app's
+// recorder stops there, but a browser's camera or a direct call to this route does not, so the server checks the file
+// itself: its length is read from its own boxes (utils/isoMediaLength: the longest of every claim it makes, so a lying
+// header cannot pass minutes as seconds). Recorders round up, hence the slack.
+export const MAX_VIDEO_SECONDS = 30;
+const VIDEO_SLACK_SECONDS = 2;
 
 // Uploads an image to Supabase Storage (public `media` bucket) server-side,
 // using the service_role key so the key never reaches the device. Accepts
@@ -106,6 +114,22 @@ async function POST(request) {
     // bytes we actually read too.
     if (bytes.byteLength > maxBytesFor(validation)) {
       return Response.json({ error: "File too large" }, { status: 413 });
+    }
+
+    if (validation.isVideo) {
+      const seconds = isoMediaSeconds(Buffer.from(bytes));
+      if (seconds === null) {
+        return Response.json(
+          { error: "That video could not be read. Please record it again.", code: "video_unreadable" },
+          { status: 415 },
+        );
+      }
+      if (seconds > MAX_VIDEO_SECONDS + VIDEO_SLACK_SECONDS) {
+        return Response.json(
+          { error: `Videos can be up to ${MAX_VIDEO_SECONDS} seconds`, code: "video_too_long" },
+          { status: 413 },
+        );
+      }
     }
 
     const uploadResponse = await fetch(
