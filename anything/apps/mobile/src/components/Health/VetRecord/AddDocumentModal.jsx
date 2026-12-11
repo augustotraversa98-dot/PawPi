@@ -11,7 +11,6 @@ import {
   Alert,
   Platform,
   ActionSheetIOS,
-  Linking,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { usePageSheetTopInset } from "@/hooks/useSheetInsets";
@@ -22,14 +21,11 @@ import {
   Camera,
   Paperclip,
   FileText,
-  Sparkles,
   CheckCircle2,
 } from "lucide-react-native";
 import * as ImagePicker from "expo-image-picker";
 import * as DocumentPicker from "expo-document-picker";
 import { COLORS, TYPE, RADIUS, SPACING, MATERIALS } from "@/constants/theme";
-import { PRIVACY_POLICY_URL } from "@/constants/legal";
-import { withAppLanguage } from "@/utils/webLinks";
 import { useUpload } from "@/utils/useUpload";
 import { alertPermissionRefused } from "@/utils/permissionAlert";
 import {
@@ -695,42 +691,6 @@ export function AddDocumentModal({ visible, onClose, petId, onSaved }) {
       />
 
       {/* Names the AI provider and that reading needs permission; "Privacy Policy" opens the hosted page. */}
-      <View
-        style={{
-          flexDirection: "row",
-          gap: 10,
-          alignItems: "flex-start",
-          backgroundColor: MATERIALS.surfaceSunken,
-          borderRadius: 14,
-          padding: 14,
-          marginTop: 20,
-          borderWidth: 1,
-          borderColor: MATERIALS.hairline,
-        }}
-      >
-        <Sparkles size={18} color={COLORS.coral} style={{ marginTop: 1 }} />
-        <Text style={{ flex: 1, fontSize: 12, color: COLORS.mutedBrown, lineHeight: 17 }}>
-          {t("health.vetRecord.addDoc.aiReadNote")}{" "}
-          <Text
-            testID="doc-privacy-link"
-            accessibilityRole={PRIVACY_POLICY_URL ? "link" : undefined}
-            onPress={
-              PRIVACY_POLICY_URL
-                ? () => Linking.openURL(withAppLanguage(PRIVACY_POLICY_URL)).catch(() => {})
-                : undefined
-            }
-            style={
-              PRIVACY_POLICY_URL
-                ? { textDecorationLine: "underline", fontWeight: "700" }
-                : undefined
-            }
-          >
-            {t("health.vetRecord.addDoc.privacyLink")}
-          </Text>
-          .
-        </Text>
-      </View>
-
       <TouchableOpacity
         accessibilityRole="button"
         testID="doc-save"
