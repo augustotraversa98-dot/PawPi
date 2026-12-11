@@ -44,6 +44,17 @@ jest.mock("@/components/KeyboardAwareScrollView", () => {
 jest.mock("@/utils/dateUtils", () => ({
   getLocalPostDateString: () => "2026-06-18",
 }));
+const mockPush = jest.fn();
+jest.mock("expo-router", () => ({ useRouter: () => ({ push: mockPush }) }));
+const mockAddRoutine = jest.fn(() => Promise.resolve());
+jest.mock("@/store/routinesStore", () => ({
+  __esModule: true,
+  default: { getState: () => ({ addRoutine: mockAddRoutine }) },
+}));
+jest.mock("@/components/Health/Reminders/MedicalCareRoutineModal", () => ({
+  defaultItemFor: (type) => ({ type, times: ["09:00"] }),
+}));
+jest.mock("@/utils/canonicalDateTime", () => ({ formatDisplayDate: (d) => d }));
 
 import { ReviewProposalModal } from "./ReviewProposalModal";
 
@@ -61,6 +72,8 @@ const proposal = {
 
 beforeEach(() => {
   mockInvalidate.mockReset();
+  mockPush.mockReset();
+  mockAddRoutine.mockClear();
   global.fetch = jest.fn(() =>
     Promise.resolve({ ok: true, json: () => Promise.resolve({}) }),
   );
@@ -152,4 +165,51 @@ test("the include toggle is a checkbox with checked state", () => {
   expect(toggle.props.accessibilityState).toMatchObject({ checked: true });
   fireEvent.press(toggle);
   expect(getByTestId("toggle-surgeries-0").props.accessibilityState).toMatchObject({ checked: false });
+});
+
+// Next steps: a reminder under a still-valid vaccine and a clear daily medication, on by default and created with the
+// same "Add" tap; an expired vaccine offers the vet search instead.
+describe("next steps", () => {
+  const withSteps = {
+    docType: "vaccination_card",
+    records: {
+      vaccinations: [
+        { name: "Rabies", dateGiven: "2025-07-01", expiresOn: "2026-07-01", clinicName: null, notes: null },
+        { name: "Lepto", dateGiven: "2025-01-01", expiresOn: "2026-01-01", clinicName: null, notes: null },
+      ],
+      medications: [{ name: "Apoquel", dose: "16 mg", frequency: "twice a day", prescribedBy: null, startDate: null, notes: null }],
+    },
+  };
+  const renderSheet = () =>
+    render(<ReviewProposalModal visible proposal={withSteps} petId={3} onClose={jest.fn()} onApplied={jest.fn()} />);
+
+  test("adding the records also creates the suggested reminders", async () => {
+    const { getByTestId } = renderSheet();
+    expect(getByTestId("remind-vaccinations-0")).toBeTruthy();
+    expect(getByTestId("remind-medications-0")).toBeTruthy();
+    fireEvent.press(getByTestId("apply-records"));
+    await waitFor(() => expect(mockAddRoutine).toHaveBeenCalledTimes(2));
+    const items = mockAddRoutine.mock.calls.map(([r]) => r.medicalCareItems[0]);
+    expect(items[0]).toMatchObject({ type: "vaccine", name: "Rabies", nextDue: "2026-07-01" });
+    expect(items[1]).toMatchObject({ type: "medication", name: "Apoquel", times: ["09:00", "21:00"] });
+  });
+
+  test("a reminder switched off is not created", async () => {
+    const { getByTestId } = renderSheet();
+    fireEvent.press(getByTestId("remind-medications-0"));
+    fireEvent.press(getByTestId("apply-records"));
+    await waitFor(() => expect(mockAddRoutine).toHaveBeenCalledTimes(1));
+    expect(mockAddRoutine.mock.calls[0][0].medicalCareItems[0].type).toBe("vaccine");
+  });
+
+  test("an expired vaccine offers the vet search", () => {
+    const onClose = jest.fn();
+    const { getByTestId, queryByTestId } = render(
+      <ReviewProposalModal visible proposal={withSteps} petId={3} onClose={onClose} onApplied={jest.fn()} />,
+    );
+    expect(queryByTestId("remind-vaccinations-1")).toBeNull();
+    fireEvent.press(getByTestId("find-vet-vaccinations-1"));
+    expect(onClose).toHaveBeenCalled();
+    expect(mockPush).toHaveBeenCalledWith({ pathname: "/service/discover", params: { q: "vet vaccination", all: "1" } });
+  });
 });
