@@ -94,6 +94,10 @@ export const RATE_LIMITS = {
   // Changing the stored time zone moves the owner's calendar day (daily moments). 3 a day covers a trip with a
   // connection; more is zone hopping to open extra daily slots. The same zone again is not counted.
   timezone_change: { limit: 3, windowSeconds: 86400 },
+  // Email confirmation codes (0197): sending emails costs and can annoy an inbox; guessing a 6-digit code is also
+  // capped in the database (5 wrong guesses burn a code).
+  email_verify_send: { limit: 5, windowSeconds: 3600 },
+  email_verify_confirm: { limit: 10, windowSeconds: 600 },
   // People/pet/provider search is a typeahead (debounced) READ that can be scripted to enumerate accounts;
   // 180/min is well above real typing and still stops bulk scraping.
   search_query: { limit: 180, windowSeconds: 60 },

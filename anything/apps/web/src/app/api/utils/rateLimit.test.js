@@ -337,6 +337,8 @@ describe('the limit catalog', () => {
       'document_extract',
       'document_extract_all_daily',
       'document_extract_daily',
+      'email_verify_confirm',
+      'email_verify_send',
       'emergency_public_read',
       'emergency_relay',
       'emergency_relay_daily',
