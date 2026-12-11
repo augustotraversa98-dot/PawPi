@@ -314,6 +314,14 @@ export function useFeedData() {
           alertText("appAlerts.alreadyPostedTitle", DAILY_CODES[error.code]);
           return;
         }
+        // The server read the video and refused it: sending the same file again would fail the same way.
+        if (error?.code === "video_too_long" || error?.code === "video_unreadable") {
+          alertText(
+            "appAlerts.videoRefusedTitle",
+            error.code === "video_too_long" ? "appAlerts.videoTooLongBody" : "appAlerts.videoUnreadableBody",
+          );
+          return;
+        }
 
         // Surface the server's daily video gate (403) as a friendly message
         // instead of a raw "Could not save: ..." crash line.

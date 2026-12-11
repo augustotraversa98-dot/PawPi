@@ -176,11 +176,24 @@ function useUpload() {
       if (response) {
         console.log("[useUpload] Fetch response status:", response.status);
         if (!response.ok) {
+          const errorText = await response.text().catch(() => "");
+          // A video the server read and refused (longer than a daily video, or not readable): its code lets the
+          // caller say exactly that instead of "too large" or "try again".
+          let code = null;
+          try {
+            code = JSON.parse(errorText)?.code ?? null;
+          } catch {
+            code = null;
+          }
+          if (code === "video_too_long" || code === "video_unreadable") {
+            const error = new Error(`Upload failed: ${code}`);
+            error.code = code;
+            throw error;
+          }
           if (response.status === 413) {
             console.error("[useUpload] ERROR: File too large (413)");
             throw tooLargeError();
           }
-          const errorText = await response.text();
           console.error("[useUpload] ERROR: Upload failed");
           console.error("[useUpload] Status:", response.status);
           console.error("[useUpload] Response:", errorText);

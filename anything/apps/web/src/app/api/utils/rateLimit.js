@@ -91,6 +91,9 @@ export const RATE_LIMITS = {
   invite_create: { limit: 20, windowSeconds: 3600 },
   // Pack-streak invites notify another owner; 10/hour is far above a person starting streaks with friends.
   pack_request: { limit: 10, windowSeconds: 3600 },
+  // Changing the stored time zone moves the owner's calendar day (daily moments). 3 a day covers a trip with a
+  // connection; more is zone hopping to open extra daily slots. The same zone again is not counted.
+  timezone_change: { limit: 3, windowSeconds: 86400 },
   // People/pet/provider search is a typeahead (debounced) READ that can be scripted to enumerate accounts;
   // 180/min is well above real typing and still stops bulk scraping.
   search_query: { limit: 180, windowSeconds: 60 },

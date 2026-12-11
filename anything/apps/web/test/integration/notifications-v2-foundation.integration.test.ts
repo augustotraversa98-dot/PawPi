@@ -275,6 +275,18 @@ describe("PUT /api/user-profile/timezone (real route, real DB)", () => {
     // the stored value is usable by the SQL consumers
     expect((await raw`select (now() at time zone timezone) is not null as ok from user_profiles where id = 1`)[0].ok).toBe(true);
   });
+
+  // Hopping between far-apart zones moves the owner's calendar day and could open extra daily-moment slots.
+  it("flag ON: the same zone again is free; a 4th change in a day is refused and nothing is stored", async () => {
+    process.env.NOTIF_V2_ENABLED = "true";
+    authState.session = { user: { id: 1 }, expires: "9999999999" };
+    for (const zone of ["Pacific/Kiritimati", "Pacific/Kiritimati", "Etc/GMT+12", "Pacific/Kiritimati"]) {
+      expect((await PUT(put(zone))).status, zone).toBe(200);
+    }
+    const res = await PUT(put("Etc/GMT+12"));
+    expect(res.status).toBe(429);
+    expect((await raw`select timezone from user_profiles where id = 1`)[0].timezone).toBe("Pacific/Kiritimati");
+  });
 });
 
 describe("sendPush v2 end to end (real DB, mocked Expo)", () => {

@@ -385,6 +385,7 @@ describe('the limit catalog', () => {
       'smart_entry_transcribe_all_daily',
       'smart_entry_transcribe_daily',
       'smart_entry_transcribe_monthly',
+      'timezone_change',
       'upload_create',
       'vet_invite_accept',
       'vet_invite_create',
