@@ -6,6 +6,7 @@ import { resolveUserId } from "@/app/api/utils/currentUser";
 import { resolvePetLogOwner } from "@/app/api/utils/petLogAccess";
 import { extractPetRecordsFromDocument } from "@/app/api/utils/enrichment/petRecords";
 import { EnrichmentNotConfiguredError } from "@/app/api/utils/enrichment/config";
+import { refuseUnverifiedEmail } from "@/app/api/utils/emailVerification";
 
 // AI-1 (night-run 2026-08-18d): POST /api/vet-record/documents/extract — read a STORED pet document
 // (photo or PDF) with Claude vision and return a PROPOSED record set. This route WRITES NOTHING —
@@ -37,6 +38,8 @@ const prepare = withRequestContext(async (request, { body }) => {
   if (gate.error) {
     return Response.json({ error: gate.error }, { status: gate.status });
   }
+  const unverified = await refuseUnverifiedEmail(session.user.id);
+  if (unverified) return unverified;
 
   // Optional: resolve the stored file from a documentId (owner-scoped) when no url was passed.
   if (documentId && !url) {

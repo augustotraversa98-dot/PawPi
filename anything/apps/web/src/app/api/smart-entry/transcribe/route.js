@@ -10,6 +10,7 @@ import { sttConfig, transcribe } from "@/app/api/utils/smartEntry/stt";
 import { recordVoiceUsage } from "@/app/api/utils/smartEntry/usage";
 import { emitAiCall, refusalOutcome } from "@/lib/telemetry/behaviourMetrics";
 import { readCappedForm } from "@/app/api/utils/smartEntry/form";
+import { refuseUnverifiedEmail } from "@/app/api/utils/emailVerification";
 
 // POST /api/smart-entry/transcribe (multipart: audio, language?: "es"|"en", keyterms?: "Mango,Luna")
 //   → { text } | { text: "", degraded: true }
@@ -40,6 +41,8 @@ const prepare = withRequestContext(async (request) => {
   if (!session?.user?.id) return Response.json({ error: "Unauthorized" }, { status: 401 });
   const userId = await resolveUserId(session.user.id);
   if (!(await canUseSmartEntry(userId))) return refuse(403, "not_available", "Quick add isn't available for this account");
+  const unverified = await refuseUnverifiedEmail(session.user.id);
+  if (unverified) return unverified;
   const config = sttConfig();
   if (!config) return refuse(503, "not_configured", "Voice transcription isn't set up yet");
   const limited =

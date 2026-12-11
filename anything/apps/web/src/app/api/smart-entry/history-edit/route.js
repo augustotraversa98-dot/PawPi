@@ -12,6 +12,7 @@ import { daysBetween, realDate } from "@/app/api/utils/smartEntry/dates";
 import { proposeHistoryEdits } from "@/app/api/utils/smartEntry/historyEdit";
 import { loadHistoryEntries } from "@/app/api/utils/logHistoryEntries";
 import { localHour, readInput as readInputMode, readPlatform, recordBehaviour } from "@/app/api/utils/behaviour";
+import { refuseUnverifiedEmail } from "@/app/api/utils/emailVerification";
 
 // POST /api/smart-entry/history-edit  { petId, text, locale: "en"|"es", timezone, today: "YYYY-MM-DD" }
 //   → { edits: [{ type, id, at, action, note, previous, added }], question, applied: false, degraded? }
@@ -70,6 +71,8 @@ const prepare = withRequestContext(async (request, { body }) => {
     return Response.json({ error: gate.error, ...(gate.code ? { code: gate.code } : {}) }, { status: gate.status });
   }
   if (!(await canUseSmartEntry(callerId))) return ClientError(403, "Quick add isn't available for this account");
+  const unverified = await refuseUnverifiedEmail(session.user.id);
+  if (unverified) return unverified;
   if (!anthropicConfig()) return ClientError(503, "Quick add isn't set up yet");
 
   const limited =

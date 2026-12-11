@@ -5189,6 +5189,24 @@
     "previewSayHi": "Say hi 👋"
   },
   "batch15Placeholder": {},
+  "emailVerify": {
+    "title": "Confirm your email",
+    "body": "We're sending a 6-digit code to your email. Enter it here to use voice and AI features.",
+    "bodyWithEmail": "We sent a 6-digit code to {{email}}. Enter it here to use voice and AI features.",
+    "codeLabel": "6-digit code",
+    "confirm": "Confirm",
+    "notNow": "Not now",
+    "resend": "Send a new code",
+    "resent": "New code sent",
+    "sending": "Sending…",
+    "wrongCode": "That code isn't right. Try again.",
+    "expired": "That code has expired. Send a new one.",
+    "tooMany": "Too many tries. Wait a few minutes and try again.",
+    "sendFailed": "We couldn't send the code. Check your connection and try again.",
+    "checkFailed": "We couldn't check the code. Check your connection and try again.",
+    "doneTitle": "Email confirmed",
+    "doneBody": "You're all set. Try that again now."
+  },
   "appAlerts": {
     "couldNotVote": "Couldn't save your vote.",
     "needPetProfile": "Please create your pet profile first.",

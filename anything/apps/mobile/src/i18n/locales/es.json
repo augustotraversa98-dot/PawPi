@@ -5189,6 +5189,24 @@
     "previewSayHi": "Decí hola 👋"
   },
   "batch15Placeholder": {},
+  "emailVerify": {
+    "title": "Confirmá tu email",
+    "body": "Te estamos enviando un código de 6 dígitos por email. Ingresalo acá para usar la voz y las funciones de IA.",
+    "bodyWithEmail": "Te enviamos un código de 6 dígitos a {{email}}. Ingresalo acá para usar la voz y las funciones de IA.",
+    "codeLabel": "Código de 6 dígitos",
+    "confirm": "Confirmar",
+    "notNow": "Ahora no",
+    "resend": "Enviar un código nuevo",
+    "resent": "Código nuevo enviado",
+    "sending": "Enviando…",
+    "wrongCode": "Ese código no es correcto. Probá de nuevo.",
+    "expired": "Ese código venció. Pedí uno nuevo.",
+    "tooMany": "Demasiados intentos. Esperá unos minutos y probá de nuevo.",
+    "sendFailed": "No pudimos enviar el código. Revisá tu conexión y probá de nuevo.",
+    "checkFailed": "No pudimos verificar el código. Revisá tu conexión y probá de nuevo.",
+    "doneTitle": "Email confirmado",
+    "doneBody": "Listo. Probá de nuevo ahora."
+  },
   "appAlerts": {
     "couldNotVote": "No pudimos guardar tu voto.",
     "needPetProfile": "Primero creá el perfil de tu mascota.",
