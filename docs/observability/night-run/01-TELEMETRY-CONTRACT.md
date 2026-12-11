@@ -73,7 +73,7 @@ booking_created, order_created, push_token_registered, walk_logged. `method` in:
 ## Client event taxonomy (batched POST /api/telemetry/events, Loki line per event)
 Envelope: { install_id, session_id, app_version, build, platform, os_major, locale, sent_at, events: [...] }
 Event: { name, t (ms since session start), props }
-- session_start { cold: bool }, session_end { duration_s_bucket }   (mobile: `session_start` leads the first event of a launch and of every new session (>= 30 min in background);
+- session_start { cold: bool }, session_end { duration_s_bucket, last_screen? }   (mobile: `session_start` leads the first event of a launch and of every new session (>= 30 min in background);
   `session_end` is sent at EVERY transition to background with the length of that foreground stretch, so a session can have several)
 - screen_view { screen }
 - tap { target, screen }                      (target = registry key, never visible text)
@@ -87,6 +87,8 @@ Event: { name, t (ms since session start), props }
 - auth_diag { kind }   (session cleared + why / Keychain write-verify result / cold launch found a stored token or none; `kind` in the registry `AUTH_DIAG_KINDS`; counted as `pawpi_client_auth_diag_total{diag,app_version}`; never a token, id or email)
 - reminder_alarms { count }   (how many local notifications are pending on the phone: a bare number 0-999 as a string, at most once an hour; never an id, title or pet; recorded as the histogram `pawpi_client_pending_alarms{platform,app_version}`)
 - nudge_check { daily_before, daily_after, same_pending, same_shown, result }   (the daily "come back" nudge check on the phone, at most once an hour: bare numbers 0-999 as strings and `result` in `ok|list_failed|shown_failed`. `daily_before`/`daily_after` = daily nudges pending before / after the app removed extra copies; `same_pending`/`same_shown` = the largest group of REPEATING notifications with identical text, pending / already shown. Only repeating notifications are counted, so ordinary reminders never mix in. Never an id, title, text or pet. Recorded as `pawpi_client_nudge_checks_total{outcome,app_version}` with outcome `clean|cleaned|stuck|shown_twice|shown_failed|list_failed`; the numbers stay in the Loki line.)
+- screen_time { screen, duration_s_bucket }   (time on one screen, sent when the person leaves it: another screen, or the app going to the background. Same buckets as session_end.)
+- screen_flow { from, to }   (one step between two screens, both route templates from SCREENS. With `session_end.last_screen` (the screen open when the app went to the background) this gives paths and exit screens. All three are also counted per day, anonymously, in `product_daily` (migration 0196) for the admin console's Product tab.)
 - opt_out {}   (sent once, then everything stops)
 Buckets for durations: <100, <300, <1000, <3000, <10000, >=10000 ms.
 

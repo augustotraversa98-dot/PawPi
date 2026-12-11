@@ -31,6 +31,8 @@ export const EVENT_NAMES = [
   'auth_diag',
   'reminder_alarms',
   'nudge_check',
+  'screen_time',
+  'screen_flow',
 ];
 
 // -- screens -------------------------------------------------------------------------------------------
@@ -362,7 +364,11 @@ export const SPECIES = ['dog', 'cat', 'bird', 'horse', 'reptile', 'small_mammal'
 // text|password|token|lat|lng|location|ip, case-insensitive); a test enforces it on this table.
 export const PROP_SCHEMA = {
   session_start: { cold: { type: 'bool' } },
-  session_end: { duration_s_bucket: { type: 'enum', values: DURATION_S_BUCKETS } },
+  // last_screen: the screen the person was on when the app went to the background (where people leave the app).
+  session_end: {
+    duration_s_bucket: { type: 'enum', values: DURATION_S_BUCKETS },
+    last_screen: { type: 'enum', values: SCREENS, optional: true },
+  },
   screen_view: {
     screen: { type: 'enum', values: SCREENS },
     species: { type: 'enum', values: SPECIES, optional: true },
@@ -405,6 +411,13 @@ export const PROP_SCHEMA = {
     species: { type: 'enum', values: SPECIES, optional: true },
   },
   opt_out: {},
+  // Time spent on one screen, sent when the person leaves it (another screen, or the app goes to the background).
+  screen_time: {
+    screen: { type: 'enum', values: SCREENS },
+    duration_s_bucket: { type: 'enum', values: DURATION_S_BUCKETS },
+  },
+  // One step between two screens (the paths people take). Route templates only, never a concrete URL.
+  screen_flow: { from: { type: 'enum', values: SCREENS }, to: { type: 'enum', values: SCREENS } },
   auth_diag: { kind: { type: 'enum', values: AUTH_DIAG_KINDS } },
   reminder_alarms: { count: { type: 'pattern', pattern: ALARM_COUNT_PATTERN } },
   // daily_before / daily_after: daily nudges pending before / after the app removed copies; same_pending / same_shown:
