@@ -111,16 +111,11 @@ async function GET(request) {
         pet.name AS pet_name,
         pet.handle AS pet_handle,
         pet.avatar_url AS pet_avatar,
-        COALESCE(paw.count, 0)::int AS paw_count,
-        COALESCE(bark.count, 0)::int AS bark_count
+        -- Counted per post on the page (index lookups on post_id), not by grouping every paw/bark in the app first.
+        (SELECT COUNT(*) FROM post_paws pp WHERE pp.post_id = p.id)::int AS paw_count,
+        (SELECT COUNT(*) FROM post_barks pb WHERE pb.post_id = p.id)::int AS bark_count
       FROM posts p
       JOIN pets pet ON pet.id = p.pet_id
-      LEFT JOIN (
-        SELECT post_id, COUNT(*) AS count FROM post_paws GROUP BY post_id
-      ) paw ON paw.post_id = p.id
-      LEFT JOIN (
-        SELECT post_id, COUNT(*) AS count FROM post_barks GROUP BY post_id
-      ) bark ON bark.post_id = p.id
       -- Exclude demo/seed moments (0111) so seed posts never surface in real Discover.
       WHERE p.user_id NOT IN (SELECT id FROM user_profiles WHERE is_demo)
       ORDER BY p.created_at DESC, p.id DESC
