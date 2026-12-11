@@ -7,6 +7,7 @@ import {
   nonceMatches,
   readCookie,
 } from "@/app/api/utils/mobileNonce";
+import { authReturnSeparator, isAllowedAuthReturn } from "@/app/api/utils/appLinks";
 
 // GET /api/auth/mobile-return — the hand-back point for the system-browser Google flow.
 //
@@ -29,13 +30,14 @@ import {
 // is the emergency switch back to report-only (a mismatch is then only logged).
 
 const DEFAULT_RETURN = "pawpi://auth-callback";
-const ALLOWED_SCHEME = "pawpi://";
 
+// The app scheme, or exactly our https App Link path (utils/appLinks.js: only the verified app can open it, and the token
+// then rides in the fragment, never reaching a server).
 function resolveReturnTarget(request) {
   try {
     const url = new URL(request.url);
     const requested = url.searchParams.get("return");
-    if (requested && requested.startsWith(ALLOWED_SCHEME)) {
+    if (isAllowedAuthReturn(requested)) {
       return requested;
     }
   } catch {
@@ -66,7 +68,7 @@ export async function GET(request) {
     getToken({ req: request, secret: process.env.AUTH_SECRET, secureCookie: isSecure }),
   ]);
 
-  const sep = returnBase.includes("?") ? "&" : "?";
+  const sep = authReturnSeparator(returnBase);
 
   if (!jwt || !raw) {
     return redirectTo(`${returnBase}${sep}error=unauthorized`, isSecure);

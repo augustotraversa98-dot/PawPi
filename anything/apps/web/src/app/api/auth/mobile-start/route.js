@@ -18,12 +18,12 @@
 // The inline script runs only because it carries the CSP nonce (utils/securityHeaders.js).
 
 import { NONCE_PARAM, newNonce, setNonceCookie } from "@/app/api/utils/mobileNonce";
+import { isAllowedAuthReturn } from "@/app/api/utils/appLinks";
 import { cspNonce } from "@/app/api/utils/securityHeaders";
 
 // Only providers we actually wire as web OAuth in __create/index.ts. Apple is native (no browser
 // start), so it is intentionally not allowed here.
 const ALLOWED_PROVIDERS = new Set(["google"]);
-const ALLOWED_SCHEME = "pawpi://";
 const DEFAULT_RETURN = "pawpi://auth-callback";
 
 // Escape a value for safe embedding inside an inline <script> (prevents a </script> breakout).
@@ -39,7 +39,7 @@ export async function GET(request) {
     const p = url.searchParams.get("provider");
     if (p) provider = p;
     const r = url.searchParams.get("return");
-    if (r && r.startsWith(ALLOWED_SCHEME)) returnTarget = r;
+    if (isAllowedAuthReturn(r)) returnTarget = r;
   } catch {
     // use defaults
   }
