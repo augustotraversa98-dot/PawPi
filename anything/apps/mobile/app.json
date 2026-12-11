@@ -137,7 +137,16 @@
       "expo-secure-store",
       "expo-web-browser",
       "expo-notifications",
-      "expo-apple-authentication"
+      "expo-apple-authentication",
+      [
+        "react-native-audio-api",
+        {
+          "iosBackgroundMode": false,
+          "androidForegroundService": false,
+          "androidPermissions": ["android.permission.RECORD_AUDIO"],
+          "disableStaticExternalLibs": true
+        }
+      ]
     ],
     "web": {
       "bundler": "metro",

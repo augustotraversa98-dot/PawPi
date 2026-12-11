@@ -7376,9 +7376,9 @@
       "privacyLink": "Leer la política de privacidad",
       "allow": "Permitir voz",
       "notNow": "Ahora no",
-      "recorded": "Tu grabación va al servidor de PawPi y a {{provider}}, que la pasa a texto.",
+      "recorded": "Lo que decís va a {{provider}}, en vivo o como grabación a través del servidor de PawPi, y lo pasa a texto.",
       "providerFallback": "nuestro proveedor de voz a texto",
-      "audioRecorded": "PawPi no guarda tu grabación: se borra del teléfono apenas se envía. Siempre podés escribir."
+      "audioRecorded": "PawPi no guarda tu voz: si hay una grabación, se borra del teléfono apenas se envía. Siempre podés escribir."
     },
     "title": "Carga rápida",
     "entryLabel": "Carga rápida para {{name}}",

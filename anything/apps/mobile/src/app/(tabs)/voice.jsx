@@ -84,11 +84,21 @@ function useVoiceTab() {
   }, [allowed, pet, allPets]);
 
   const heard = useRef("");
+  // Live voice: the words as they come in, shown under the status line while the person talks.
+  const [liveText, setLiveText] = useState("");
   const onText = useCallback((text) => {
     heard.current = text;
+    setLiveText(text);
   }, []);
   const dictation = useVoiceInput({ onText, maxLength: MAX_TEXT_LENGTH });
-  const recorded = useRecordedVoiceInput({ onText, maxLength: MAX_TEXT_LENGTH, maxSeconds: info.maxSeconds, keyterms: petNames, petId: pet?.id });
+  const recorded = useRecordedVoiceInput({
+    onText,
+    maxLength: MAX_TEXT_LENGTH,
+    maxSeconds: info.maxSeconds,
+    keyterms: petNames,
+    live: info.live,
+    petId: pet?.id,
+  });
   const voice = info.voice ? recorded : dictation;
   const mode = voice.mode === "recorded" ? "recorded" : "dictation";
   const language = String(i18n?.language || "es").slice(0, 2) === "en" ? "en" : "es";
@@ -118,6 +128,7 @@ function useVoiceTab() {
     }
     if (!wasActive.current) return;
     wasActive.current = false;
+    setLiveText("");
     const said = heard.current.trim();
     heard.current = "";
     if (!said || !focused.current) return;
@@ -204,8 +215,10 @@ function useVoiceTab() {
     // being turned into text is ignored when it comes back (the hook's cancelled flag).
     cancelTake: () => {
       heard.current = "";
+      setLiveText("");
       cancel();
     },
+    liveText,
     typeInstead: () => router.push("/quick-add"),
     openSearch: () => router.push({ pathname: "/service/discover", params: { all: "1" } }),
   };
@@ -317,6 +330,15 @@ function StatusLine({ tab }) {
       >
         {line}
       </Text>
+      {voice.active && tab.liveText ? (
+        <Text
+          testID="voice-tab-live-text"
+          numberOfLines={4}
+          style={[TYPE.body, { color: COLORS.mutedBrown, textAlign: "center", paddingHorizontal: SPACING.lg }]}
+        >
+          {tab.liveText}
+        </Text>
+      ) : null}
       {settings && (
         <TouchableOpacity
           testID="voice-tab-open-settings"

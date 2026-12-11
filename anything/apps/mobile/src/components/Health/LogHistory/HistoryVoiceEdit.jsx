@@ -44,6 +44,7 @@ function VoicePanel({ info, petId, petName, entries, onApply }) {
     maxLength: MAX_TEXT_LENGTH,
     maxSeconds: info.maxSeconds,
     keyterms: petName ? [petName] : [],
+    live: info.live,
     petId,
   });
   const voice = info.voice ? recorded : dictation;

@@ -43,6 +43,7 @@ export default function VoiceSetupBar({ asking, hero, question, intro, person, s
     maxLength: 1500,
     maxSeconds: Math.min(info?.maxSeconds || MAX_SECONDS, MAX_SECONDS),
     keyterms,
+    live: info?.live,
   });
   const voice = info?.voice ? recorded : dictation;
   const mode = voice.mode === "recorded" ? "recorded" : "dictation";

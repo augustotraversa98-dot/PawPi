@@ -141,6 +141,8 @@ export const RATE_LIMITS = {
   smart_entry_transcribe_all_daily: { limit: 3000, windowSeconds: 86400 },
   smart_entry_transcribe_owner_daily: { limit: 60, windowSeconds: 86400 },
   smart_entry_transcribe_owner_monthly: { limit: 225, windowSeconds: 30 * 86400 },
+  // Live voice (/stream) draws on the four transcribe buckets above; this only bounds the length reports that follow it.
+  smart_entry_stream_usage: { limit: 20, windowSeconds: 600 },
   // Quick add follow-up questions read aloud (only with SMART_ENTRY_TTS_PROVIDER set). Paid per character; a question is
   // ~60 characters and at most 240, so the monthly bucket caps one account at ~240K characters, and the shared bucket
   // (subject "smart-entry:speak") caps everyone at ~2.4M characters a day (~$36 with AssemblyAI) on a bad day.

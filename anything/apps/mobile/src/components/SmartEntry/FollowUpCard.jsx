@@ -120,6 +120,7 @@ export default function FollowUpCard({
     maxLength: 300,
     maxSeconds: Math.min(info?.maxSeconds || 30, 30),
     keyterms: pets.map((p) => p.name).filter(Boolean),
+    live: info?.live,
     petId: draft?.petId,
   });
   const voice = info?.voice ? recorded : dictation;
