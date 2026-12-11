@@ -325,7 +325,7 @@ export default function ReviewItemCard({
           {!!onSearch && (
             <TouchableOpacity
               testID={`search-${draft.id}`}
-              onPress={() => onSearch(draft.fields.query || draft.quote)}
+              onPress={() => onSearch(draft.fields.query || draft.quote, draft.fields.search_kind)}
               disabled={disabled}
               accessibilityRole="button"
               accessibilityLabel={t("smartEntry.searchLabel", { query: draft.fields.query || draft.quote })}

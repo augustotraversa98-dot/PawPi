@@ -19,6 +19,7 @@ import {
   REPEAT_MONTHS,
   ROUTINE_KINDS,
   TREATMENT_TYPES,
+  SEARCH_KINDS,
   TYPE_FIELDS,
   requiredFields,
 } from "./schema";
@@ -142,6 +143,8 @@ export function cleanValue(key, raw) {
       return pick(raw, USUALS);
     case "treatment_type":
       return pick(raw, TREATMENT_TYPES);
+    case "search_kind":
+      return pick(raw, SEARCH_KINDS);
     case "repeat":
       return pick(raw, [...REPEATS, "once"]);
     default:
@@ -270,7 +273,8 @@ function buildItem(raw, ctx) {
   if (type === "search") {
     if (!quote) return null;
     const query = (fields.query && comparable(ctx.text).includes(comparable(fields.query)) ? fields.query : quote).slice(0, 200);
-    return { item: { type: "unsupported", fields: { summary: quote, reason: "search", query }, source_quote: quote, confidence, missing: [] } };
+    const kind = fields.search_kind === "product" ? { search_kind: "product" } : {};
+    return { item: { type: "unsupported", fields: { summary: quote, reason: "search", query, ...kind }, source_quote: quote, confidence, missing: [] } };
   }
   // "¿Qué podés hacer?": the app answers with what it can do for this pet (its own copy, never the model's).
   // "¿Qué vacunas necesita?": answered by the app from the Argentina checklist and the pet's file (never by the model).
