@@ -27,6 +27,8 @@ import { saveDrafts } from "@/utils/smartEntry/save";
 import { guidedTopicsFor } from "@/utils/smartEntry/guided";
 import { firstNameOf, planCatchUp } from "@/utils/smartEntry/catchUp";
 import GuidedIntro from "@/components/SmartEntry/GuidedIntro";
+import HelpCard from "@/components/SmartEntry/HelpCard";
+import VaccineAdviceCard from "@/components/SmartEntry/VaccineAdviceCard";
 import { formatDisplayDate } from "@/utils/canonicalDateTime";
 import { ownerNameOfPet } from "@/utils/petPermissions";
 import { applyAnswer, openQuestions, questionKey } from "@/utils/smartEntry/followUp";
@@ -122,6 +124,9 @@ export default function QuickAddScreen() {
   const [reading, setReading] = useState(false);
   const [problem, setProblem] = useState(null); // offline | busy | disabled | denied | failed | nothing
   const [review, setReview] = useState(null); // { petId, today, drafts, questions }
+  // An answer instead of a review: { kind: "help" | "vaccines", spoken, today } while Quick add answers "¿qué podés hacer?"
+  // (HelpCard) or "¿qué vacunas necesita?" (VaccineAdviceCard), else null.
+  const [help, setHelp] = useState(null);
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(() => new Set());
   const [result, setResult] = useState(null); // { saved, failed: string[] }
@@ -187,6 +192,7 @@ export default function QuickAddScreen() {
     if (!canReview || busy.current) return;
     busy.current = true;
     setReading(true);
+    setHelp(null);
     setProblem(null);
     const today = getLocalPostDateString();
     const locale = String(i18n?.language || "es").startsWith("en") ? "en" : "es";
@@ -209,6 +215,14 @@ export default function QuickAddScreen() {
     const drafts = toDrafts(answer.items, today, { petIds });
     if (drafts.length === 0) {
       setProblem(guided ? "nothingGuided" : "nothing");
+      return;
+    }
+    // Claude read only a request for help ("¿qué podés hacer?"): the answer and three ways to start, nothing to review.
+    const answers = drafts.filter((d) => d.type === "unsupported" && (d.fields.reason === "help" || d.fields.reason === "vaccines"));
+    if (!guided && answers.length > 0 && answers.length === drafts.length) {
+      setHelp({ kind: answers.some((d) => d.fields.reason === "vaccines") ? "vaccines" : "help", spoken: spoken.current, today });
+      setText("");
+      spoken.current = false;
       return;
     }
     // Claude read only a search ("vets near me"): nothing to review, so the search opens straight away.
@@ -493,6 +507,7 @@ export default function QuickAddScreen() {
               setText(next);
               if (!next.trim()) spoken.current = false;
               if (problem) setProblem(null);
+              if (help) setHelp(null);
             }}
             editable={!reading}
             multiline
@@ -517,6 +532,44 @@ export default function QuickAddScreen() {
             <Text testID="quick-add-offline" style={[TYPE.subhead, { color: COLORS.warmBrown }]}>
               {t("smartEntry.problem.offline")}
             </Text>
+          )}
+          {help?.kind === "vaccines" && !reading && (
+            <VaccineAdviceCard
+              pet={pet}
+              today={help.today}
+              locale={String(i18n?.language || "es").startsWith("en") ? "en" : "es"}
+              info={info}
+              speakAloud={help.spoken}
+              onFindVet={() => {
+                setHelp(null);
+                openSearch(t("smartEntry.followUp.bookVetQuery"));
+              }}
+              onFillIn={() => {
+                setHelp(null);
+                router.replace("/quick-add?guided=1");
+              }}
+            />
+          )}
+          {help?.kind === "help" && !reading && (
+            <HelpCard
+              pet={pet}
+              today={help.today}
+              locale={String(i18n?.language || "es").startsWith("en") ? "en" : "es"}
+              info={info}
+              speakAloud={help.spoken}
+              onComplete={() => {
+                setHelp(null);
+                router.replace("/quick-add?guided=1");
+              }}
+              onRecords={() => {
+                setHelp(null);
+                router.push({ pathname: "/(tabs)/health", params: { section: "vet-record" } });
+              }}
+              onReminder={() => {
+                setHelp(null);
+                setText(t("smartEntry.help.reminderStart"));
+              }}
+            />
           )}
           {online && !!problem && (
             <View testID={`quick-add-problem-${problem}`} accessibilityLiveRegion="polite" style={card}>

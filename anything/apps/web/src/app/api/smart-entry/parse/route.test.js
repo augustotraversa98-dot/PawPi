@@ -224,10 +224,37 @@ describe("the proposal", () => {
     expect(out.questions[0]).toMatchObject({ item_id: "i1", field: "date_given" });
     expect(model).toHaveBeenCalledTimes(1);
     const statements = sql.mock.calls.map((call) => call[0].join("?").trim());
-    // The pet read, then the anonymous behaviour count (0194), which writes nothing about the pet.
-    expect(statements).toHaveLength(2);
+    // The pet read, what is already on file (duplicates), then the anonymous behaviour count (0194), which writes nothing.
+    expect(statements).toHaveLength(3);
     expect(statements.every((s) => /^SELECT/i.test(s))).toBe(true);
-    expect(statements[1]).toMatch(/app_record_behaviour/);
+    expect(statements[1]).toMatch(/FROM pet_vaccinations/);
+    expect(statements[2]).toMatch(/app_record_behaviour/);
+  });
+
+  it("asks first when the family already added the same vaccine", async () => {
+    sql.mockImplementation(async (strings) => {
+      const text = strings.join("?");
+      if (/FROM pet_vaccinations/.test(text)) {
+        return [{ id: 41, name: "Antirrábica", date_given: new Date().toISOString().slice(0, 10), created_by_user_id: 2, created_by_name: "Ana" }];
+      }
+      return [{ pet: { id: 3, species: "dog", birthday: "2020-05-10" } }];
+    });
+    const out = await (await POST(post(body()))).json();
+    expect(out.items[0].duplicate).toMatchObject({ record_id: 41, by: "Ana", by_you: false, can_update: true });
+    expect(out.questions[0]).toMatchObject({ item_id: "i1", field: "duplicate" });
+    expect(out.questions[0].text).toMatch(/^Ana ya cargó Antirrábica/);
+  });
+
+  it("a failed duplicate check still returns the proposal", async () => {
+    sql.mockImplementation(async (strings) => {
+      if (/FROM pet_vaccinations/.test(strings.join("?"))) throw Object.assign(new Error("boom"), { code: "57014" });
+      return [{ pet: { id: 3, species: "dog", birthday: "2020-05-10" } }];
+    });
+    const res = await POST(post(body()));
+    expect(res.status).toBe(200);
+    const out = await res.json();
+    expect(out.items[0].duplicate).toBeUndefined();
+    expect(out.questions[0]).toMatchObject({ field: "date_given" });
   });
 
   it.each([

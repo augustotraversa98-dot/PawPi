@@ -167,6 +167,20 @@ export function buildSave(draft, { petId: fallbackPetId, today, t, drafts = [], 
 
   switch (draft.type) {
     case "vaccination":
+      // "Actualizá el que ya está": the same fields go to the record on file instead of a new one.
+      if (draft.updateOf != null) {
+        return {
+          url: "/api/pet-vaccinations",
+          method: "PATCH",
+          // Only what the owner said: a field left out keeps what is on file (PATCH treats null as "clear it").
+          body: Object.fromEntries(
+            Object.entries({ id: draft.updateOf, name: str(f.name), dateGiven: str(f.date_given), expiresOn: str(f.expires_on), clinicName: str(f.clinic_name), notes }).filter(
+              ([, value]) => value !== null && value !== undefined,
+            ),
+          ),
+          queryKeys: vetKeys("pet-vaccinations"),
+        };
+      }
       return record(
         "/api/pet-vaccinations",
         { name: str(f.name), dateGiven: str(f.date_given), expiresOn: str(f.expires_on), clinicName: str(f.clinic_name), notes },
@@ -283,9 +297,9 @@ export function buildSave(draft, { petId: fallbackPetId, today, t, drafts = [], 
   }
 }
 
-async function post(url, body) {
+async function post(url, body, method = "POST") {
   const res = await fetch(url, {
-    method: "POST",
+    method,
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(body),
   });
@@ -308,7 +322,7 @@ async function send(plan, addRoutine) {
     }
     return;
   }
-  await post(plan.url, plan.body);
+  await post(plan.url, plan.body, plan.method);
 }
 
 /**

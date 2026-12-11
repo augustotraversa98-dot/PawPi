@@ -7316,6 +7316,11 @@
   },
   "smartEntry": {
     "followUp": {
+      "duplicate": {
+        "skip": "Saltear",
+        "save": "Guardar otro",
+        "update": "Actualizar el que está"
+      },
       "today": "Hoy",
       "yesterday": "Ayer",
       "weekAgo": "Hace una semana",
@@ -7387,6 +7392,33 @@
     "typicalRepeat": "Se repite con el intervalo habitual - confirmalo con tu veterinario",
     "periodNote_one": "Se guarda como {{count}} registro, uno por día.",
     "periodNote_other": "Se guarda como {{count}} registros, uno por día.",
+    "vaccines": {
+      "rules": "En Argentina, la vacuna antirrábica es obligatoria por ley (Ley 22.953) para perros de más de 3 meses, con refuerzo anual. La quíntuple o séxtuple no es obligatoria, pero es muy recomendada.",
+      "rulesCat": "En Argentina, la vacuna antirrábica es obligatoria por ley (Ley 22.953) para perros y gatos de más de 3 meses, con refuerzo anual. La triple felina no es obligatoria, pero es muy recomendada.",
+      "otherSpecies": "En Argentina no hay una vacuna obligatoria por ley para {{name}}.",
+      "askVet": "Confirmá siempre con tu veterinario qué necesita {{name}} y cuándo.",
+      "label": {
+        "rabies": "Antirrábica",
+        "core_combo": "Quíntuple/séxtuple",
+        "core_combo_cat": "Triple felina"
+      },
+      "status": {
+        "missing": "{{label}}: todavía no está en la ficha de {{name}}.",
+        "overdue": "{{label}}: vencida desde el {{date}}.",
+        "due": "{{label}}: al día hasta el {{date}}.",
+        "unknown_date": "{{label}}: cargada, sin fecha."
+      },
+      "findVet": "Buscar veterinario con turno",
+      "fillIn": "Cargar las vacunas que ya tiene {{name}}"
+    },
+    "help": {
+      "intro": "Puedo ayudarte a cuidar a {{name}}: guardar vacunas y tratamientos, armar recordatorios y tener su historia clínica en un solo lugar. ¿Por dónde empezamos?",
+      "missing": "A la ficha de {{name}} todavía le falta: {{list}}.",
+      "complete": "Completar la salud de {{name}}, de a una pregunta",
+      "records": "Subir la historia clínica (foto o PDF)",
+      "reminder": "Crear un recordatorio",
+      "reminderStart": "Recordame "
+    },
     "catchUp": {
       "hello": "Hablemos de {{name}}.",
       "helloNamed": "Hola {{person}}, hablemos de {{name}}.",

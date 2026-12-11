@@ -13,6 +13,12 @@ export const ITEM_TYPES = Object.freeze([
   "allergy",
   "condition",
   "vet_note",
+  // The owner asks what PawPi can do or how to start ("¿qué podés hacer?"). Never saved: normalize.js turns it into an
+  // unsupported item with reason "help", and the app answers with what it can do for that pet.
+  "help",
+  // The owner asks which vaccines the pet needs, which are mandatory or due ("¿qué vacunas le tengo que dar?"). Never saved:
+  // the app answers from the Argentina checklist and what is on the pet's file (reason "vaccines").
+  "vaccine_question",
   // The owner is LOOKING for something (a vet near them, a free slot, a walker, a product in stock), not recording it. Never
   // saved: normalize.js turns it into an unsupported item with reason "search" that the app offers to run.
   "search",
@@ -55,6 +61,8 @@ export const TYPE_FIELDS = Object.freeze({
   vet_note: ["note", "note_date", "vet_name"],
   // query: the search in the owner's own words ("vets near me", "peluquería el sábado").
   search: ["query"],
+  help: [],
+  vaccine_question: [],
   unsupported: [],
 });
 

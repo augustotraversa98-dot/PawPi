@@ -1,6 +1,7 @@
 // The follow-up reader on the phone: the easy spoken answers are read here, for free; anything else returns null (→ /answer).
 
 import { applyAnswer, chipsFor, openQuestions, readAnswerLocally } from "./followUp";
+import { toDrafts } from "./review";
 
 const TODAY = "2026-12-10"; // Thursday
 const vaccine = { id: "i1", type: "vaccination", fields: { name: "antirrábica" } };
@@ -113,5 +114,52 @@ describe("a time frame instead of days: 'no sé qué días'", () => {
     const plan = buildSave({ ...next, petId: 9 }, { petId: 9, today: TODAY, t });
     expect(plan.url).toBe("/api/health/walk-logs");
     expect(plan.body.notes).toMatch(/^entre .+ y .+$/);
+  });
+});
+
+describe("already on file (duplicate)", () => {
+  const item = {
+    id: "i1",
+    type: "vaccination",
+    confidence: "high",
+    fields: { name: "antirrábica", date_given: "2026-12-09" },
+    duplicate: { record_id: 41, name: "Antirrábica", date: "2026-12-09", by: "Ana", by_you: false, can_update: true },
+  };
+  const [draft] = toDrafts([item], TODAY, { petIds: [3] });
+  const q = { item_id: "i1", field: "duplicate" };
+
+  it("starts unticked and asks first; offers update only when the record can be updated", () => {
+    expect(draft.selected).toBe(false);
+    expect(draft.duplicate).toEqual({ recordId: 41, name: "Antirrábica", date: "2026-12-09", by: "Ana", byYou: false, canUpdate: true });
+    expect(openQuestions([q], [draft])).toEqual([q]);
+    expect(chipsFor(q, draft, { today: TODAY }).map((c) => c.value)).toEqual(["skip", "save", "update"]);
+    const locked = { ...draft, duplicate: { ...draft.duplicate, canUpdate: false } };
+    expect(chipsFor(q, locked, { today: TODAY }).map((c) => c.value)).toEqual(["skip", "save"]);
+  });
+
+  it("skip leaves it unticked and closes every question about it", () => {
+    const next = applyAnswer(draft, "duplicate", "skip");
+    expect(next.selected).toBe(false);
+    expect(openQuestions([q, { item_id: "i1", field: "expires_on" }], [next])).toEqual([]);
+  });
+
+  it("save ticks it as a new record; update points the save at the record on file", () => {
+    expect(applyAnswer(draft, "duplicate", "save")).toMatchObject({ duplicateChoice: "save", selected: true });
+    expect(applyAnswer(draft, "duplicate", "save").updateOf).toBeUndefined();
+    expect(applyAnswer(draft, "duplicate", "update")).toMatchObject({ duplicateChoice: "update", updateOf: 41, selected: true });
+    const locked = { ...draft, duplicate: { ...draft.duplicate, canUpdate: false } };
+    expect(applyAnswer(locked, "duplicate", "update")).toMatchObject({ duplicateChoice: "save" });
+  });
+
+  it.each([
+    ["no, dejalo", "skip"],
+    ["ya está, saltealo", "skip"],
+    ["guardá otro igual", "save"],
+    ["save another one", "save"],
+    ["actualizalo", "update"],
+    ["update it", "update"],
+    ["mmm", null],
+  ])("reads %s as %s", (said, expected) => {
+    expect(read(said, q, draft)).toBe(expected);
   });
 });
