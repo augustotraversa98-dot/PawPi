@@ -299,6 +299,7 @@ export const API_ROUTE_TEMPLATES = [
   '/api/shop/products/search',
   '/api/shop/subscriptions',
   '/api/shop/subscriptions/:id',
+  '/api/smart-entry/known',
   '/api/smart-entry/parse',
   '/api/smart-entry/status',
   '/api/social-walks',

@@ -101,3 +101,26 @@ test("consent is asked before the first take", async () => {
   });
   expect(mockVoice.start).toHaveBeenCalled();
 });
+
+test("personal: the first step greets the owner by first name", () => {
+  const screen = render(<VoiceSetupBar asking="name" hero person="Augusto" info={info} onFields={jest.fn()} />);
+  expect(screen.getByText("Hi Augusto! Just tell me about your pet")).toBeTruthy();
+});
+
+test("personal: the first step after the name opens with 'hablemos de Mango' and reads it before the question", async () => {
+  const api = require("@/utils/smartEntry/api");
+  const screen = render(
+    <VoiceSetupBar
+      asking="breed"
+      question="¿Qué raza es Mango?"
+      intro="Genial, Augusto, hablemos de Mango."
+      speakAloud
+      info={{ ...info, speak: true }}
+      onFields={jest.fn()}
+    />,
+  );
+  expect(screen.getByTestId("onboarding-voice-intro").props.children).toBe("Genial, Augusto, hablemos de Mango.");
+  await waitFor(() =>
+    expect(api.fetchQuestionAudio).toHaveBeenCalledWith({ text: "Genial, Augusto, hablemos de Mango. ¿Qué raza es Mango?", locale: "en" }),
+  );
+});

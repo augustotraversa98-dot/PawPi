@@ -67,6 +67,7 @@ import QuickSetupFlow from "@/components/onboarding/QuickSetupFlow";
 import { useSmartEntryInfo } from "@/hooks/useSmartEntryStatus";
 import VoiceSetupBar from "@/components/onboarding/VoiceSetupBar";
 import { applyVoiceFields } from "@/utils/onboardingVoice";
+import { firstNameOf } from "@/utils/smartEntry/catchUp";
 import useSelectedPetStore from "@/store/selectedPetStore";
 
 const TOTAL_STEPS = 8;
@@ -426,6 +427,8 @@ function OnboardingScreen() {
   const voiceUsedRef = useRef(false);
   const [voiceAdvance, setVoiceAdvance] = useState(0);
   const [spokeLast, setSpokeLast] = useState(false);
+  // The first voice step after the pet has a name: it opens with "hablemos de Mango" (once).
+  const [introStep, setIntroStep] = useState(null);
   const onVoiceFields = useCallback(
     (fields) => {
       voiceUsedRef.current = true;
@@ -797,10 +800,21 @@ function OnboardingScreen() {
     weight: "onboarding.weightTitle",
     notes: "onboarding.notesTitle",
   };
+  // Personal: the owner's first name on the first step, then "hablemos de Mango" once, on the first step after the pet has a name.
+  const voicePerson = firstNameOf(user?.name);
+  useEffect(() => {
+    if (introStep === null && voiceField && currentStep !== 0 && formData.name.trim()) setIntroStep(currentStep);
+  }, [introStep, voiceField, currentStep, formData.name]);
+  const voiceIntro =
+    voiceField && introStep === currentStep && formData.name.trim()
+      ? t(voicePerson ? "onboarding.voice.letsTalkNamed" : "onboarding.voice.letsTalk", { person: voicePerson, name: formData.name.trim() })
+      : null;
   const voiceBar = voiceField ? (
     <VoiceSetupBar
       asking={voiceField}
       hero={currentStep === 0}
+      person={voicePerson}
+      intro={voiceIntro}
       question={VOICE_QUESTION[voiceField] ? t(VOICE_QUESTION[voiceField], { name: voicePetName }) : null}
       speakAloud={spokeLast}
       info={smartEntryInfo}
