@@ -1,11 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { auth } from "@/auth";
 import { validateUpload, maxBytesFor } from "@/app/api/utils/uploadValidation";
-import { withRequestContext } from "@/app/api/utils/requestContext";
-import { enforceRateLimit } from "@/app/api/utils/rateLimit";
-import { resolveUserId } from "@/app/api/utils/currentUser";
-import { resolvePetLogOwner } from "@/app/api/utils/petLogAccess";
-import { isoMediaSeconds } from "@/app/api/utils/isoMediaLength";
+import { countUpload, privateUploadAccess, refuseVideoBytes } from "@/app/api/utils/uploadGuards";
 import {
   PRIVATE_BUCKET,
   buildPrivateMediaKey,
@@ -13,12 +9,9 @@ import {
 
 const BUCKET = "media";
 
-// A daily video moment is at most 30 s, all clips together (mobile utils/segmentedRecording MAX_VIDEO_MS). The app's
-// recorder stops there, but a browser's camera or a direct call to this route does not, so the server checks the file
-// itself: its length is read from its own boxes (utils/isoMediaLength: the longest of every claim it makes, so a lying
-// header cannot pass minutes as seconds). Recorders round up, hence the slack.
-export const MAX_VIDEO_SECONDS = 30;
-const VIDEO_SLACK_SECONDS = 2;
+// A daily video moment is at most 30 s; the server reads the file's real length (utils/uploadGuards refuseVideoBytes, via
+// utils/isoMediaLength: the longest of every claim it makes, so a lying header cannot pass minutes as seconds).
+export { MAX_VIDEO_SECONDS } from "@/app/api/utils/uploadGuards";
 
 // Uploads an image to Supabase Storage (public `media` bucket) server-side,
 // using the service_role key so the key never reaches the device. Accepts
@@ -31,19 +24,7 @@ const VIDEO_SLACK_SECONDS = 2;
 // every other request waited behind them, and an upload slower than the role's 30 s idle-in-transaction timeout lost its
 // session, so the app got a 500 for a file that had already been stored. Now the database is touched only in two short
 // transactions: the rate limit (before the body is read) and, for a private upload, the pet access check.
-const countUpload = withRequestContext((request) => enforceRateLimit("upload_create", request));
-
-const privateAccess = withRequestContext(async (_request, { authUserId, petId }) => {
-  const userId = await resolveUserId(authUserId);
-  if (userId === null) {
-    return Response.json({ error: "User profile not found" }, { status: 404 });
-  }
-  const access = await resolvePetLogOwner(userId, petId);
-  if (access.error) {
-    return Response.json({ error: access.error }, { status: access.status });
-  }
-  return null;
-});
+// (countUpload / privateUploadAccess live in utils/uploadGuards, shared with the direct-to-storage routes.)
 
 async function POST(request) {
   try {
@@ -103,7 +84,7 @@ async function POST(request) {
           { status: 400 },
         );
       }
-      const refused = await privateAccess(request, { authUserId: session.user.id, petId });
+      const refused = await privateUploadAccess(request, { authUserId: session.user.id, petId });
       if (refused) return refused;
       bucket = PRIVATE_BUCKET;
       objectPath = buildPrivateMediaKey(petId, randomUUID(), ext);
@@ -117,19 +98,8 @@ async function POST(request) {
     }
 
     if (validation.isVideo) {
-      const seconds = isoMediaSeconds(Buffer.from(bytes));
-      if (seconds === null) {
-        return Response.json(
-          { error: "That video could not be read. Please record it again.", code: "video_unreadable" },
-          { status: 415 },
-        );
-      }
-      if (seconds > MAX_VIDEO_SECONDS + VIDEO_SLACK_SECONDS) {
-        return Response.json(
-          { error: `Videos can be up to ${MAX_VIDEO_SECONDS} seconds`, code: "video_too_long" },
-          { status: 413 },
-        );
-      }
+      const refusedVideo = refuseVideoBytes(Buffer.from(bytes));
+      if (refusedVideo) return refusedVideo;
     }
 
     const uploadResponse = await fetch(
