@@ -8,6 +8,7 @@ import TimeField from "@/components/TimeField";
 import { useVoiceInput } from "@/hooks/useVoiceInput";
 import { useRecordedVoiceInput } from "@/hooks/useRecordedVoiceInput";
 import { fetchQuestionAudio, requestAnswer } from "@/utils/smartEntry/api";
+import { playQuestion, stopQuestion } from "@/utils/smartEntry/playAudio";
 import { answerKind, chipsFor, isPastDate, readAnswerLocally } from "@/utils/smartEntry/followUp";
 
 // The follow-up conversation on Quick add's review screen: ONE question at a time ("¿Qué días corrió Mango?"), the likely
@@ -33,41 +34,6 @@ const asDate = (day) => {
   const [y, m, d] = day.split("-").map(Number);
   return new Date(y, m - 1, d);
 };
-
-// Plays one MP3 from memory: written to the cache, played, then deleted. Any failure is silent (the text is on screen).
-async function playQuestion(bytes, current) {
-  try {
-    const { File, Paths } = require("expo-file-system");
-    const { Audio } = require("expo-av");
-    const file = new File(Paths.cache, `pawpi-question-${Date.now()}.mp3`);
-    file.write(bytes);
-    await Audio.setAudioModeAsync({ allowsRecordingIOS: false, playsInSilentModeIOS: true });
-    const { sound } = await Audio.Sound.createAsync({ uri: file.uri }, { shouldPlay: true });
-    current.current = { sound, file };
-    sound.setOnPlaybackStatusUpdate((status) => {
-      if (status?.didJustFinish) stopQuestion(current);
-    });
-  } catch {
-    // no sound: the question is on screen
-  }
-}
-
-function stopQuestion(current) {
-  const playing = current.current;
-  current.current = null;
-  if (!playing) return;
-  try {
-    playing.sound.stopAsync?.().catch(() => {});
-    playing.sound.unloadAsync?.().catch(() => {});
-  } catch {
-    // already unloaded
-  }
-  try {
-    playing.file.delete();
-  } catch {
-    // already gone
-  }
-}
 
 export default function FollowUpCard({
   question,

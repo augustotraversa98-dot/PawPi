@@ -222,3 +222,30 @@ export async function fetchQuestionAudio({ text, locale }) {
     return null;
   }
 }
+
+/**
+ * Onboarding by voice: what the owner said about the new pet → the checked fields to put in the wizard (only what was
+ * said). asking: the step the wizard is on ("weight"), so a short answer lands there. NEVER throws; saves nothing.
+ * @returns {Promise<{ ok: true, fields: object } | { ok: false, reason: "offline"|"busy"|"disabled"|"failed" }>}
+ */
+export async function requestPetProfile({ text, locale, today, asking }) {
+  let res;
+  try {
+    res = await fetch("/api/smart-entry/pet-profile", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ text: String(text || "").slice(0, 1500), locale, today, ...(asking ? { asking } : {}) }),
+    });
+  } catch {
+    return { ok: false, reason: "offline" };
+  }
+  if (res.status === 429) return { ok: false, reason: "busy" };
+  if (res.status === 404 || res.status === 403 || res.status === 503) return { ok: false, reason: "disabled" };
+  if (!res.ok) return { ok: false, reason: "failed" };
+  try {
+    const data = await res.json();
+    return { ok: true, fields: data?.fields && typeof data.fields === "object" ? data.fields : {} };
+  } catch {
+    return { ok: false, reason: "failed" };
+  }
+}

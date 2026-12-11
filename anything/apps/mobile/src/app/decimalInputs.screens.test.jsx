@@ -54,7 +54,7 @@ jest.mock("@/utils/onboardingGuard", () => ({
   noteWizardForExistingOwner: jest.fn(),
   accountAlreadyHasPets: () => Promise.resolve(false),
 }));
-jest.mock("@/hooks/useSmartEntryStatus", () => ({ useSmartEntryStatus: () => false }));
+jest.mock("@/hooks/useSmartEntryStatus", () => ({ useSmartEntryStatus: () => false, useSmartEntryInfo: () => ({ enabled: false }) }));
 jest.mock("@/utils/auth/useUser", () => ({ __esModule: true, default: () => ({ data: null }) }));
 jest.mock("@/utils/useUpload", () => ({
   __esModule: true,
