@@ -51,6 +51,7 @@ export const EVENT_NAMES = [
 export const SCREENS = [
   '/',
   '/+not-found',
+  '/app/auth-callback',
   '/auth/expo-web-success',
   '/business',
   '/business-adoption',

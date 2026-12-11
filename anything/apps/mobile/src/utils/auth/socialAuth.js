@@ -14,8 +14,9 @@ import * as AppleAuthentication from "expo-apple-authentication";
 import * as Crypto from "expo-crypto";
 import * as WebBrowser from "expo-web-browser";
 import { nativeFetch } from "@/__create/fetch";
+import { Platform } from "react-native";
 import {
-  AUTH_RETURN_URL,
+  authReturnUrl,
   buildGoogleStartUrl,
   parseAuthReturnError,
   parseAuthReturnUrl,
@@ -131,8 +132,9 @@ export async function signInWithApple() {
  * the user dismisses the browser. Throws only when the browser returned but carried no token.
  */
 export async function signInWithGoogle() {
-  const startUrl = buildGoogleStartUrl(BASE_URL, AUTH_RETURN_URL);
-  const result = await WebBrowser.openAuthSessionAsync(startUrl, AUTH_RETURN_URL);
+  const returnUrl = authReturnUrl({ platform: Platform.OS });
+  const startUrl = buildGoogleStartUrl(BASE_URL, returnUrl);
+  const result = await WebBrowser.openAuthSessionAsync(startUrl, returnUrl);
   if (result.type !== "success" || !result.url) {
     // dismiss / cancel / locked — nothing to store.
     return null;

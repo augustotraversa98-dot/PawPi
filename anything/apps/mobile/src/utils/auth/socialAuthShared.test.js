@@ -128,3 +128,32 @@ describe("parseAuthReturnError", () => {
     expect(parseAuthReturnError(null)).toBeNull();
   });
 });
+
+// Android App Link return (utils/appLinks.js on the server): only Android builds with the flag ask for the https return.
+describe("authReturnUrl", () => {
+  const { authReturnUrl } = require("./socialAuthShared");
+  const env = { EXPO_PUBLIC_BASE_URL: "https://www.pawpi.info/", EXPO_PUBLIC_ANDROID_APP_LINK_RETURN: "1" };
+
+  test("Android with the flag: the verified https App Link", () => {
+    expect(authReturnUrl({ platform: "android", env })).toBe("https://www.pawpi.info/app/auth-callback");
+  });
+
+  test("iOS, web, no flag or a non-https base: pawpi://auth-callback as before", () => {
+    expect(authReturnUrl({ platform: "ios", env })).toBe("pawpi://auth-callback");
+    expect(authReturnUrl({ platform: "web", env })).toBe("pawpi://auth-callback");
+    expect(authReturnUrl({ platform: "android", env: { ...env, EXPO_PUBLIC_ANDROID_APP_LINK_RETURN: undefined } })).toBe(
+      "pawpi://auth-callback",
+    );
+    expect(authReturnUrl({ platform: "android", env: { ...env, EXPO_PUBLIC_BASE_URL: "http://localhost:4000" } })).toBe(
+      "pawpi://auth-callback",
+    );
+  });
+
+  test("the token comes back in the fragment on the https link and still parses", () => {
+    const { parseAuthReturnUrl } = require("./socialAuthShared");
+    expect(parseAuthReturnUrl("https://www.pawpi.info/app/auth-callback#token=j.w.t&uid=7")).toEqual({
+      jwt: "j.w.t",
+      user: { id: "7", email: undefined, name: undefined },
+    });
+  });
+});

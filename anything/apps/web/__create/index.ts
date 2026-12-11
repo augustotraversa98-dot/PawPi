@@ -21,6 +21,7 @@ import { apiNotFound } from '../src/app/api/utils/apiNotFound.js';
 import { stampSessionExpired } from '../src/app/api/utils/sessionExpiredCode.js';
 import { blockProbePaths } from '../src/app/api/utils/probePaths.js';
 import { agentDiscovery } from '../src/app/api/utils/agentDiscovery.js';
+import { appLinks } from '../src/app/api/utils/appLinks.js';
 import { businessSites } from '../src/app/api/utils/businessSites.js';
 import { agentDirectory } from '../src/app/api/utils/agentDirectory.js';
 import { mainSitemap, siteSitemap } from '../src/app/api/utils/siteSitemap.js';
@@ -205,6 +206,9 @@ app.use('*', blockProbePaths());
 // /.well-known catalog documents. GET/HEAD on those exact paths only; /api/* is never touched. Must stay
 // ahead of the static-file and React Router handlers. See src/app/api/utils/agentDiscovery.js.
 app.use('*', agentDiscovery());
+// Android App Links for the Google sign-in hand-back: /.well-known/assetlinks.json (only once ANDROID_APP_CERT_SHA256 is
+// set) and the /app/auth-callback fallback page. GET/HEAD on those exact paths only. See src/app/api/utils/appLinks.js.
+app.use('*', appLinks());
 
 // PawPi Sites: each business's server-rendered website at /sitio/<slug> (+ index.md, llms.txt). GET/HEAD on those
 // paths only; anything that is not a live site falls through. See src/app/api/utils/businessSites.js.
