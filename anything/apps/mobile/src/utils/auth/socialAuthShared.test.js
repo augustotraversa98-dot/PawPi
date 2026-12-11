@@ -1,4 +1,5 @@
 import {
+  listenForAuthReturn,
   AUTH_RETURN_URL,
   buildGoogleStartUrl,
   parseAuthReturnUrl,
@@ -155,5 +156,48 @@ describe("authReturnUrl", () => {
       jwt: "j.w.t",
       user: { id: "7", email: undefined, name: undefined },
     });
+  });
+});
+
+describe("listenForAuthReturn (Android App Link landing after the browser reported dismissed)", () => {
+  const RETURN = "https://www.pawpi.info/app/auth-callback";
+  const fakeLinking = () => {
+    const handlers = new Set();
+    return {
+      subscribe: (h) => {
+        handlers.add(h);
+        return { remove: () => handlers.delete(h) };
+      },
+      emit: (url) => handlers.forEach((h) => h({ url })),
+      count: () => handlers.size,
+    };
+  };
+
+  it("hands over a return link that arrived before take()", async () => {
+    const linking = fakeLinking();
+    const late = listenForAuthReturn(linking.subscribe, RETURN);
+    linking.emit(`${RETURN}#token=abc`);
+    await expect(late.take(50)).resolves.toBe(`${RETURN}#token=abc`);
+    late.stop();
+    expect(linking.count()).toBe(0);
+  });
+
+  it("waits for a return link that lands just after take()", async () => {
+    const linking = fakeLinking();
+    const late = listenForAuthReturn(linking.subscribe, RETURN);
+    const pending = late.take(1000);
+    setTimeout(() => linking.emit(`${RETURN}#token=late`), 10);
+    await expect(pending).resolves.toBe(`${RETURN}#token=late`);
+    late.stop();
+  });
+
+  it("ignores other links and gives up after the wait (a real cancel)", async () => {
+    const linking = fakeLinking();
+    const late = listenForAuthReturn(linking.subscribe, RETURN);
+    linking.emit("https://www.pawpi.info/pets/1");
+    linking.emit("https://evil.example/app/auth-callback#token=x");
+    await expect(late.take(20)).resolves.toBeNull();
+    late.stop();
+    expect(linking.count()).toBe(0);
   });
 });

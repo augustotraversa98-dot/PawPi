@@ -28,6 +28,47 @@ export function authReturnUrl({ platform, env = BUILD_ENV } = {}) {
   return AUTH_RETURN_URL;
 }
 
+// How long to keep listening for the sign-in link after the browser session already reported "dismissed".
+export const LATE_RETURN_MS = 2000;
+
+// Catch a sign-in return that lands just AFTER expo-web-browser gave up. On Android, openAuthSessionAsync races the
+// app's "url" event against the app coming back to the foreground (which it reads as the user closing the browser).
+// A verified https App Link brings the app forward before the url event fires, so the race reports "dismiss" and the
+// token is dropped. Start this BEFORE opening the browser: it records any url that starts with returnUrl, and
+// take(ms) resolves with it (or waits up to ms for it), else null. Always call stop().
+//   subscribe(handler) → { remove() }, e.g. (h) => Linking.addEventListener("url", h).
+export function listenForAuthReturn(subscribe, returnUrl) {
+  let caught = null;
+  let notify = null;
+  const subscription = subscribe((event) => {
+    const url = event?.url;
+    if (typeof url !== "string" || !returnUrl || !url.startsWith(returnUrl) || caught) return;
+    caught = url;
+    if (notify) notify(url);
+  });
+  let timer = null;
+  return {
+    take(ms = LATE_RETURN_MS) {
+      if (caught) return Promise.resolve(caught);
+      return new Promise((resolve) => {
+        notify = (url) => {
+          clearTimeout(timer);
+          resolve(url);
+        };
+        timer = setTimeout(() => {
+          notify = null;
+          resolve(null);
+        }, ms);
+      });
+    },
+    stop() {
+      clearTimeout(timer);
+      notify = null;
+      subscription?.remove?.();
+    },
+  };
+}
+
 // Build the URL that starts the web Google OAuth inside the system browser. The server's
 // /api/auth/mobile-start renders a self-submitting page that completes the OAuth and finally
 // 302s to `returnUrl` carrying the session token.
