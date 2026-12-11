@@ -1,4 +1,8 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+// The app-wide client (the one app/_layout provides): no hook, so this screen keeps rendering in
+// isolation (tests, embeds) without a QueryClientProvider.
+import { queryClient } from "@/utils/queryClient";
+import { prefetchProviderProfile } from "@/hooks/useProviders";
 import {
   View,
   Text,
@@ -126,7 +130,8 @@ const LOCATION_PATIENCE_MS = 3000;
 // one as a native react-native-maps pin freezes/crashes the JS+UI thread (esp. on the New
 // Architecture). Cap the number of pins actually drawn — the list stays complete (virtualized
 // FlatList), only the map is bounded to the first N of the shown set (selected item is hoisted to
-// the top of displayItems, so its pin is always within the cap).
+// the top of displayItems, so its pin is always within the cap; a card opened from the list keeps its
+// place and may sit past the cap, so its pin may not be drawn).
 const MAX_MAP_MARKERS = 60;
 
 // Background of the map results sheet. Module scope: declared inline it was a new
@@ -290,6 +295,10 @@ export default function ServicesDiscovery({
   const [locationSettled, setLocationSettled] = useState(false);
   const [mode, setMode] = useState("list"); // narrow-screen toggle: "list" | "map" (list default)
   const [selectedId, setSelectedId] = useState(null);
+  // Only a tapped map PIN lifts its card to the top of the list (so the card is visible in the sheet).
+  // Opening a card from the list never reorders it: coming back, the list is in the same order and
+  // at the same scroll position, with that card highlighted where it was.
+  const [hoistedId, setHoistedId] = useState(null);
   const [catPickerOpen, setCatPickerOpen] = useState(false);
   const [areaPickerOpen, setAreaPickerOpen] = useState(false);
   // LIVE viewport: the current map region narrows the list + pins to what's on screen (map/split only).
@@ -476,20 +485,21 @@ export default function ServicesDiscovery({
 
   // What the list + map actually show: the filtered set, LIVE-narrowed to the current map viewport
   // while the map is visible (both list AND pins follow the viewport), then the selected item (if any)
-  // hoisted to the TOP so a tapped pin surfaces its card first. No viewport → full filtered set.
+  // hoisted to the TOP so a tapped pin surfaces its card first (a card opened from the list is never
+  // moved). No viewport → full filtered set.
   const displayItems = useMemo(() => {
     const base =
       mapVisible && viewportRegion
         ? filtered.filter((it) => inRegion(it, viewportRegion))
         : filtered;
-    if (!selectedId) return base;
-    const idx = base.findIndex((it) => it.id === selectedId);
+    if (!hoistedId) return base;
+    const idx = base.findIndex((it) => it.id === hoistedId);
     if (idx <= 0) return base;
     const copy = base.slice();
     const [sel] = copy.splice(idx, 1);
     copy.unshift(sel);
     return copy;
-  }, [filtered, viewportRegion, mapVisible, selectedId]);
+  }, [filtered, viewportRegion, mapVisible, hoistedId]);
 
   // Map data: only the shown items that actually have a location (providers OR places).
   const withCoords = useMemo(() => displayItems.filter(hasCoords), [displayItems]);
@@ -523,11 +533,13 @@ export default function ServicesDiscovery({
       prev.includes(key) ? prev.filter((k) => k !== key) : [...prev, key],
     );
     setSelectedId(null);
+    setHoistedId(null);
   };
   // Reset categories to "All" (the quick-clear ✕ + the picker's "All" row).
   const clearCategories = () => {
     setSelectedCats([]);
     setSelectedId(null);
+    setHoistedId(null);
   };
 
   const onSelectAllAreas = () => {
@@ -639,6 +651,8 @@ export default function ServicesDiscovery({
         return;
       }
     }
+    // Start the page's one request now, while the screen animates in.
+    prefetchProviderProfile?.(queryClient, it.slug);
     router.push({ pathname: "/service/provider", params: { slug: it.slug } });
   };
 
@@ -646,6 +660,7 @@ export default function ServicesDiscovery({
   // to the TOP of the list so it's the first card. Drill-in still happens by tapping the list card.
   const onMarkerPress = (_i, point) => {
     setSelectedId(point.id);
+    setHoistedId(point.id);
     sheetRef.current?.snapToIndex?.(1); // bring the sheet up so the card is visible
   };
 
@@ -697,6 +712,7 @@ export default function ServicesDiscovery({
       // Products search not in this build yet: show the shops, nearest first when asked.
       if (allowedKeys.has("shop")) setSelectedCats(["shop"]);
       setSelectedId(null);
+      setHoistedId(null);
       if (intent.product?.nearMe) goNear();
       return;
     }
@@ -705,6 +721,7 @@ export default function ServicesDiscovery({
       setOpenNow(intent.openNow);
       setQuery(intent.terms || "");
       setSelectedId(null);
+      setHoistedId(null);
       if (intent.nearMe) goNear();
       return;
     }
@@ -712,6 +729,7 @@ export default function ServicesDiscovery({
     if (intent.category) setSelectedCats([intent.category]);
     setQuery("");
     setSelectedId(null);
+    setHoistedId(null);
     if (intent.nearMe) goNear();
   };
 

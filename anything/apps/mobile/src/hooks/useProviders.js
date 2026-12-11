@@ -107,20 +107,44 @@ export function useBookingDetail(id) {
 
 // One published provider's PUBLIC profile: { provider, locations, services }.
 // Disabled until a slug is known; a draft/unknown slug 404s → query error.
+// The business page read, shared by the hook and by prefetchProviderProfile (a list starts it as the
+// person taps, so the page is often ready by the time it slides in). The server now sends the first
+// page of reviews with it; seeding that into the reviews query saves a second request that could only
+// start once the provider id was known (it ran after this one, one more trip to the server).
+export const providerProfileQueryKey = (slug) => ["providers", "public", slug];
+
+async function fetchProviderProfile(queryClient, slug) {
+  const response = await fetch(`/api/providers/public/${encodeURIComponent(slug)}`);
+  if (!response.ok) {
+    throw new Error("Failed to fetch provider");
+  }
+  const data = await response.json(); // { provider, locations, services, ..., reviews }
+  const id = data?.provider?.id;
+  if (queryClient && id != null && Array.isArray(data?.reviews)) {
+    queryClient.setQueryData(["providers", "reviews", id], data.reviews);
+  }
+  return data;
+}
+
 export function useProviderProfile(slug) {
+  const queryClient = useQueryClient();
   return useQuery({
-    queryKey: ["providers", "public", slug],
+    queryKey: providerProfileQueryKey(slug),
     enabled: !!slug,
-    queryFn: async () => {
-      const response = await fetch(
-        `/api/providers/public/${encodeURIComponent(slug)}`,
-      );
-      if (!response.ok) {
-        throw new Error("Failed to fetch provider");
-      }
-      return response.json(); // { provider, locations, services }
-    },
+    queryFn: () => fetchProviderProfile(queryClient, slug),
   });
+}
+
+// Start loading a business page before it opens (fresh data within staleTime is reused, so a second
+// tap costs nothing). Never throws: the page itself shows any error.
+export function prefetchProviderProfile(queryClient, slug) {
+  if (!queryClient || !slug) return;
+  queryClient
+    .prefetchQuery({
+      queryKey: providerProfileQueryKey(String(slug)),
+      queryFn: () => fetchProviderProfile(queryClient, String(slug)),
+    })
+    .catch(() => {});
 }
 
 // List a provider's reviews (ticket 2.2). Any authed user; returns the reviewer

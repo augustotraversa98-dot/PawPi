@@ -689,8 +689,10 @@ test("marker press highlights that card (no navigation); card select highlights 
   expect(getByTestId("discover-card-cafe-x-selected")).toBeTruthy();
   expect(mockPush).not.toHaveBeenCalled();
 
+  // Opening a card from the list highlights its pin WITHOUT moving the card (Tats 2026-12-11: coming
+  // back, the list must be where it was). The pinned cafe-x stays first, so card 1's pin is index 1.
   fireEvent.press(getByTestId("discover-card-1"));
-  expect(getByTestId("map-selected-index").props.children).toBe("0");
+  expect(getByTestId("map-selected-index").props.children).toBe("1");
   expect(mockPush).toHaveBeenCalled();
 });
 
