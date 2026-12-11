@@ -10,6 +10,7 @@
 import { auth } from "@/auth";
 import sql from "./sql";
 import { resolvePetLogOwner } from "./petLogAccess";
+import { profileRowsFor } from "./currentUser";
 
 export const MAX_NOTE_LENGTH = 2000;
 
@@ -27,9 +28,7 @@ export const NOTE_TABLES = [
 async function callerAndId(request) {
   const session = await auth();
   if (!session?.user?.id) return { response: Response.json({ error: "Unauthorized" }, { status: 401 }) };
-  const userProfiles = await sql`
-    SELECT id FROM user_profiles WHERE auth_user_id = ${session.user.id}
-  `;
+  const userProfiles = await profileRowsFor(session.user.id);
   if (userProfiles.length === 0) {
     return { response: Response.json({ error: "User profile not found" }, { status: 404 }) };
   }

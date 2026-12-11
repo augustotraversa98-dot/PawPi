@@ -2,6 +2,7 @@ import { auth } from "@/auth";
 import { withRequestContext } from "@/app/api/utils/requestContext";
 import { resolveUserId } from "@/app/api/utils/currentUser";
 import { enforceRateLimit } from "@/app/api/utils/rateLimit";
+import { enforceAiOwnerLimit, petIdsFromQuery } from "@/app/api/utils/aiPayer";
 import { canUseSmartEntry } from "@/app/api/utils/smartEntry/access";
 import { isSmartEntryEnabled, MAX_TEXT_LENGTH, smartEntryDisabledResponse } from "@/app/api/utils/smartEntry/config";
 import { DURATION_SLACK_SECONDS, inspectAudio, MAX_AUDIO_BYTES, maxAudioSeconds } from "@/app/api/utils/smartEntry/audio";
@@ -10,6 +11,7 @@ import { sttConfig, transcribe } from "@/app/api/utils/smartEntry/stt";
 import { recordVoiceUsage } from "@/app/api/utils/smartEntry/usage";
 import { emitAiCall, refusalOutcome } from "@/lib/telemetry/behaviourMetrics";
 import { readCappedForm } from "@/app/api/utils/smartEntry/form";
+import { refuseUnverifiedEmail } from "@/app/api/utils/emailVerification";
 
 // POST /api/smart-entry/transcribe (multipart: audio, language?: "es"|"en", keyterms?: "Mango,Luna")
 //   → { text } | { text: "", degraded: true }
@@ -40,12 +42,15 @@ const prepare = withRequestContext(async (request) => {
   if (!session?.user?.id) return Response.json({ error: "Unauthorized" }, { status: 401 });
   const userId = await resolveUserId(session.user.id);
   if (!(await canUseSmartEntry(userId))) return refuse(403, "not_available", "Quick add isn't available for this account");
+  const unverified = await refuseUnverifiedEmail(session.user.id);
+  if (unverified) return unverified;
   const config = sttConfig();
   if (!config) return refuse(503, "not_configured", "Voice transcription isn't set up yet");
   const limited =
     (await enforceRateLimit("smart_entry_transcribe", request, { userId })) ||
     (await enforceRateLimit("smart_entry_transcribe_daily", request, { userId })) ||
     (await enforceRateLimit("smart_entry_transcribe_monthly", request, { userId })) ||
+    (await enforceAiOwnerLimit("smart_entry_transcribe", request, userId, petIdsFromQuery(request))) ||
     (await enforceRateLimit("smart_entry_transcribe_all_daily", request, { subject: "smart-entry:all" }));
   if (limited) return limited;
   return { config };

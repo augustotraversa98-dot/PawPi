@@ -3,27 +3,6 @@ import { auth } from "@/auth";
 import { resolveOrCreateUserId } from "@/app/api/utils/currentUser";
 import { withRequestContext } from "@/app/api/utils/requestContext";
 
-// Look up the pay_with_credit flag (ticket B4) for the bookings via a SEPARATE guarded query,
-// so the main SELECTs stay untouched and an unmigrated prod (no pay_with_credit column → 42703)
-// degrades to all-false rather than 500ing. ONE lookup covers both lists (upcoming + past): the
-// database is in another region, so every sequential round trip costs real latency.
-async function payWithCreditFlags(bookings) {
-  if (bookings.length === 0) return {};
-  const ids = bookings.map((b) => b.id);
-  let flags = {};
-  try {
-    const rows = await sql`
-      SELECT id, pay_with_credit FROM vet_appointments WHERE id = ANY(${ids})
-    `;
-    flags = Object.fromEntries(
-      (Array.isArray(rows) ? rows : []).map((r) => [r.id, r.pay_with_credit === true]),
-    );
-  } catch (e) {
-    if (e?.code !== "42703" && !/does not exist/i.test(e?.message ?? "")) throw e;
-  }
-  return flags;
-}
-
 const asList = (rows) => (Array.isArray(rows) ? rows : []);
 
 // GET /api/me/bookings — the OWNER's bookings ACROSS ALL SERVICES, for the owner hub. Phase 2
@@ -85,7 +64,7 @@ async function GET(request) {
     const clientToday = parseCanonicalDateParam(searchParams.get("today"));
 
     // upcoming + past are independent reads: issue them together (pipelined on the request's
-    // connection) instead of one after the other. Was 4 sequential round trips, now 2.
+    // connection) instead of one after the other. Was 4 sequential round trips, now 1.
     const [upcomingRows, pastRows] = await Promise.all([
       sql`
       SELECT
@@ -99,6 +78,7 @@ async function GET(request) {
         va.status,
         va.capability,
         va.service_id,
+        va.pay_with_credit,
         p.name AS pet_name,
         pr.name AS provider_name,
         pr.slug AS provider_slug,
@@ -130,6 +110,7 @@ async function GET(request) {
         va.status,
         va.capability,
         va.service_id,
+        va.pay_with_credit,
         p.name AS pet_name,
         pr.name AS provider_name,
         pr.slug AS provider_slug,
@@ -152,10 +133,12 @@ async function GET(request) {
     `,
     ]);
 
+    // pay_with_credit (ticket B4, migration 0091, live in production) is read in the same SELECTs.
+    // It used to come from a separate guarded lookup after both lists answered: one more
+    // cross-region round trip on every owner-hub poll (health sweep 2026-12-11).
     const upcoming = asList(upcomingRows);
     const past = asList(pastRows);
-    const flags = await payWithCreditFlags([...upcoming, ...past]);
-    const withFlag = (b) => ({ ...b, pay_with_credit: flags[b.id] ?? false });
+    const withFlag = (b) => ({ ...b, pay_with_credit: b.pay_with_credit === true });
 
     return Response.json({
       upcoming: upcoming.map(withFlag),

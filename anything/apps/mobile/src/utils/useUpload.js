@@ -1,6 +1,7 @@
 import * as React from "react";
 import { Platform } from "react-native";
 import { downscaleImageAsset, withResolvedImageSize } from "@/utils/downscaleImageAsset";
+import { tryDirectUpload } from "@/utils/directUpload";
 
 // Native FormData can only stream file parts from a uri, so raw bytes are
 // wrapped as a base64 data: uri on native (web uses a real Blob instead).
@@ -99,8 +100,23 @@ function useUpload() {
           const pickedBytes = Number(asset.size ?? asset.fileSize);
           if (asset.uri === input.reactNativeAsset.uri && pickedBytes > MAX_UPLOAD_BYTES) throw tooLargeError();
           const fileName = asset.name ?? asset.uri.split("/").pop() ?? "upload";
+          // Native: send the bytes straight to storage when the server offers it (utils/directUpload); null means
+          // "not available here", and the classic multipart upload below runs as before.
+          if (Platform.OS !== "web") {
+            response = await tryDirectUpload({
+              uri: asset.uri,
+              fileName,
+              // No declared type: the server decides from the file name (a .mov is never sent as "image/jpeg").
+              mimeType: asset.mimeType ?? "",
+              size: asset.uri === input.reactNativeAsset.uri ? pickedBytes : null,
+              isPrivate,
+              petId,
+            });
+          }
           const formData = new FormData();
-          if (Platform.OS === "web") {
+          if (response) {
+            // handled below, like any /api/upload answer
+          } else if (Platform.OS === "web") {
             // Browser FormData can't consume RN's { uri, name, type } shape — it
             // stringifies it to "[object Object]" and the server rejects it with
             // 400 "file is required". Fetch the uri (data: / blob: / http:) into a
@@ -116,7 +132,7 @@ function useUpload() {
             });
           }
 
-          response = await postForm(formData);
+          if (!response) response = await postForm(formData);
         }
       } else if ("url" in input) {
         console.log("[useUpload] URL input detected:", input.url);
@@ -176,11 +192,24 @@ function useUpload() {
       if (response) {
         console.log("[useUpload] Fetch response status:", response.status);
         if (!response.ok) {
+          const errorText = await response.text().catch(() => "");
+          // A video the server read and refused (longer than a daily video, or not readable): its code lets the
+          // caller say exactly that instead of "too large" or "try again".
+          let code = null;
+          try {
+            code = JSON.parse(errorText)?.code ?? null;
+          } catch {
+            code = null;
+          }
+          if (code === "video_too_long" || code === "video_unreadable") {
+            const error = new Error(`Upload failed: ${code}`);
+            error.code = code;
+            throw error;
+          }
           if (response.status === 413) {
             console.error("[useUpload] ERROR: File too large (413)");
             throw tooLargeError();
           }
-          const errorText = await response.text();
           console.error("[useUpload] ERROR: Upload failed");
           console.error("[useUpload] Status:", response.status);
           console.error("[useUpload] Response:", errorText);

@@ -50,6 +50,9 @@ export default function FollowUpCard({
 }) {
   const { t } = useTranslation();
   const kind = answerKind(question, draft);
+  // The pet this answer is about (for the household's shared voice/AI allowance); a ref so it never re-plays the question.
+  const petIdRef = useRef(draft?.petId);
+  petIdRef.current = draft?.petId;
   const chips = useMemo(() => chipsFor(question, draft, { today, pets }), [question, draft, today, pets]);
   const labelOf = useCallback(
     (chip) => {
@@ -77,7 +80,7 @@ export default function FollowUpCard({
   useEffect(() => {
     if (!speakAloud || !info?.speak) return undefined;
     let cancelled = false;
-    fetchQuestionAudio({ text: question.text, locale }).then((bytes) => {
+    fetchQuestionAudio({ text: question.text, locale, petId: petIdRef.current }).then((bytes) => {
       if (!cancelled && bytes) playQuestion(bytes, sound);
     });
     return () => {
@@ -98,7 +101,7 @@ export default function FollowUpCard({
       }
       setReading(true);
       const period = kind === "days" ? { from: draft.fields.date, to: draft.fields.end_date } : {};
-      const result = await requestAnswer({ field: question.field, question: question.text, text: said, locale, today, ...period });
+      const result = await requestAnswer({ field: question.field, question: question.text, text: said, locale, today, petId: draft?.petId, ...period });
       setReading(false);
       if (result.ok && result.value !== null && result.value !== undefined) onAnswer(question, result.value);
       else setNotUnderstood(true);
@@ -118,6 +121,7 @@ export default function FollowUpCard({
     maxSeconds: Math.min(info?.maxSeconds || 30, 30),
     keyterms: pets.map((p) => p.name).filter(Boolean),
     live: info?.live,
+    petId: draft?.petId,
   });
   const voice = info?.voice ? recorded : dictation;
   const wasActive = useRef(false);

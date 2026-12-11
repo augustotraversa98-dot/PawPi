@@ -1,10 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { auth } from "@/auth";
 import { validateUpload, maxBytesFor } from "@/app/api/utils/uploadValidation";
-import { withRequestContext } from "@/app/api/utils/requestContext";
-import { withRateLimit } from "@/app/api/utils/rateLimit";
-import { resolveUserId } from "@/app/api/utils/currentUser";
-import { resolvePetLogOwner } from "@/app/api/utils/petLogAccess";
+import { countUpload, privateUploadAccess, refuseVideoBytes } from "@/app/api/utils/uploadGuards";
 import {
   PRIVATE_BUCKET,
   buildPrivateMediaKey,
@@ -12,10 +9,23 @@ import {
 
 const BUCKET = "media";
 
+// A daily video moment is at most 30 s; the server reads the file's real length (utils/uploadGuards refuseVideoBytes, via
+// utils/isoMediaLength: the longest of every claim it makes, so a lying header cannot pass minutes as seconds).
+export { MAX_VIDEO_SECONDS } from "@/app/api/utils/uploadGuards";
+
 // Uploads an image to Supabase Storage (public `media` bucket) server-side,
 // using the service_role key so the key never reaches the device. Accepts
 // multipart/form-data with a `file` field and returns { url, mimeType } where
 // `url` is the public URL — the same shape the mobile useUpload hook expects.
+//
+// NO DATABASE TRANSACTION IS HELD WHILE BYTES MOVE. This route used to run entirely inside withRequestContext, so a
+// request transaction (and one of the instance's few pooled connections) stayed open while the phone sent up to 45 MB
+// and while the server forwarded it to Storage. A handful of uploads on slow mobile data then held the whole pool and
+// every other request waited behind them, and an upload slower than the role's 30 s idle-in-transaction timeout lost its
+// session, so the app got a 500 for a file that had already been stored. Now the database is touched only in two short
+// transactions: the rate limit (before the body is read) and, for a private upload, the pet access check.
+// (countUpload / privateUploadAccess live in utils/uploadGuards, shared with the direct-to-storage routes.)
+
 async function POST(request) {
   try {
     const session = await auth();
@@ -29,6 +39,10 @@ async function POST(request) {
       console.error("[api/upload] Missing SUPABASE_URL or SUPABASE_SERVICE_ROLE_KEY");
       return Response.json({ error: "Storage not configured" }, { status: 500 });
     }
+
+    // Counted before the body is read, so a flood is refused without receiving its bytes.
+    const limited = await countUpload(request);
+    if (limited) return limited;
 
     const formData = await request.formData();
     const file = formData.get("file");
@@ -70,14 +84,8 @@ async function POST(request) {
           { status: 400 },
         );
       }
-      const userId = await resolveUserId(session.user.id);
-      if (userId === null) {
-        return Response.json({ error: "User profile not found" }, { status: 404 });
-      }
-      const access = await resolvePetLogOwner(userId, petId);
-      if (access.error) {
-        return Response.json({ error: access.error }, { status: access.status });
-      }
+      const refused = await privateUploadAccess(request, { authUserId: session.user.id, petId });
+      if (refused) return refused;
       bucket = PRIVATE_BUCKET;
       objectPath = buildPrivateMediaKey(petId, randomUUID(), ext);
     }
@@ -87,6 +95,11 @@ async function POST(request) {
     // bytes we actually read too.
     if (bytes.byteLength > maxBytesFor(validation)) {
       return Response.json({ error: "File too large" }, { status: 413 });
+    }
+
+    if (validation.isVideo) {
+      const refusedVideo = refuseVideoBytes(Buffer.from(bytes));
+      if (refusedVideo) return refusedVideo;
     }
 
     const uploadResponse = await fetch(
@@ -132,8 +145,5 @@ async function POST(request) {
   }
 }
 
-// #6: wrap in a request context (so the Postgres-backed limiter has a transaction to count in) and
-// rate limit uploads to cap storage/cost flooding. withRequestContext is a no-op passthrough in unit
-// tests (no real pool) — the route behaves exactly as before there.
-const wrappedPOST = withRequestContext(withRateLimit("upload_create", POST));
-export { wrappedPOST as POST };
+// #6: uploads are rate limited (upload_create) to cap storage/cost flooding; see countUpload above.
+export { POST };

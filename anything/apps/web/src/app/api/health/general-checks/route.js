@@ -5,6 +5,7 @@ import { resolvePetLogOwner } from "@/app/api/utils/petLogAccess";
 import { jsonbWriteValue } from "@/app/api/utils/jsonb";
 import { recordBusinessEvent } from "@/lib/telemetry/business";
 import { withLoggedByNames } from "@/app/api/utils/loggedBy";
+import { profileRowsFor } from "@/app/api/utils/currentUser";
 
 const UNDEFINED_COLUMN = "42703"; // pre-0118 DB lacks health_general_checks.areas → degrade cleanly
 
@@ -15,9 +16,7 @@ async function POST(request) {
       return Response.json({ error: "Unauthorized" }, { status: 401 });
     }
 
-    const userProfiles = await sql`
-      SELECT id FROM user_profiles WHERE auth_user_id = ${session.user.id}
-    `;
+    const userProfiles = await profileRowsFor(session.user.id);
 
     if (userProfiles.length === 0) {
       return Response.json(
@@ -122,9 +121,7 @@ async function GET(request) {
       return Response.json({ error: "Unauthorized" }, { status: 401 });
     }
 
-    const userProfiles = await sql`
-      SELECT id FROM user_profiles WHERE auth_user_id = ${session.user.id}
-    `;
+    const userProfiles = await profileRowsFor(session.user.id);
 
     if (userProfiles.length === 0) {
       return Response.json(
@@ -179,9 +176,7 @@ async function DELETE(request) {
       return Response.json({ error: "Unauthorized" }, { status: 401 });
     }
 
-    const userProfiles = await sql`
-      SELECT id FROM user_profiles WHERE auth_user_id = ${session.user.id}
-    `;
+    const userProfiles = await profileRowsFor(session.user.id);
     if (userProfiles.length === 0) {
       return Response.json({ error: "User profile not found" }, { status: 404 });
     }

@@ -97,6 +97,7 @@ function useVoiceTab() {
     maxSeconds: info.maxSeconds,
     keyterms: petNames,
     live: info.live,
+    petId: pet?.id,
   });
   const voice = info.voice ? recorded : dictation;
   const mode = voice.mode === "recorded" ? "recorded" : "dictation";

@@ -31,6 +31,7 @@ vi.mock('@/app/api/utils/requestContext', () => ({
 import {
   RATE_LIMITS,
   enforceRateLimit,
+  failsClosed,
   pickLocale,
   rateLimitResponse,
   rateLimitSubject,
@@ -230,6 +231,28 @@ describe('enforceRateLimit', () => {
     expect(await enforceRateLimit('report_create', req(), { userId: 5 })).toBeNull();
   });
 
+  // Paid features are the exception: if their spend cannot be counted, the call does not happen.
+  it.each(['smart_entry_transcribe', 'smart_entry_transcribe_daily', 'smart_entry_transcribe_monthly', 'smart_entry_parse_all_daily'])(
+    'FAILS CLOSED for the paid bucket %s',
+    async (bucket) => {
+      sqlMock.fn.mockRejectedValueOnce(Object.assign(new Error('canceling statement due to statement timeout'), { code: '57014' }));
+      const res = await enforceRateLimit(bucket, req({ 'accept-language': 'en' }), { userId: 5 });
+      expect(res.status).toBe(429);
+      expect(res.headers.get('Retry-After')).toBe('60');
+    },
+  );
+
+  it('knows which buckets are paid', () => {
+    for (const b of ['smart_entry_speak', 'site_assistant_daily', 'document_extract_all_daily', 'panel_voice', 'business_import_daily']) {
+      expect(failsClosed(b)).toBe(true);
+    }
+    for (const b of ['post_create', 'report_create', 'upload_create', 'paw_toggle']) expect(failsClosed(b)).toBe(false);
+    // Every *_all_daily bucket's family is paid by definition.
+    for (const b of Object.keys(RATE_LIMITS).filter((k) => k.endsWith('_all_daily'))) expect(failsClosed(b)).toBe(true);
+    // The shared owner allowances (utils/aiPayer.js) are paid buckets too.
+    for (const b of Object.keys(RATE_LIMITS).filter((k) => /_owner_(daily|monthly)$/.test(k))) expect(failsClosed(b)).toBe(true);
+  });
+
   // Without a request transaction there is no shared store and no identity GUC. The
   // limiter must not even issue a query — a route unit test's mocked `sql` would
   // hand it a queued result meant for the handler and shift every later assertion.
@@ -313,6 +336,12 @@ describe('the limit catalog', () => {
       'care_share',
       'checkout_create',
       'dm_message_create',
+      'document_extract',
+      'document_extract_all_daily',
+      'document_extract_daily',
+      'document_extract_owner_daily',
+      'email_verify_confirm',
+      'email_verify_send',
       'emergency_public_read',
       'emergency_relay',
       'emergency_relay_daily',
@@ -346,22 +375,31 @@ describe('the limit catalog', () => {
       'smart_entry_answer',
       'smart_entry_answer_all_daily',
       'smart_entry_answer_daily',
+      'smart_entry_answer_owner_daily',
       'smart_entry_parse',
       'smart_entry_parse_all_daily',
       'smart_entry_parse_daily',
       'smart_entry_parse_monthly',
+      'smart_entry_parse_owner_daily',
+      'smart_entry_parse_owner_monthly',
       'smart_entry_profile',
       'smart_entry_profile_all_daily',
       'smart_entry_profile_daily',
+      'smart_entry_profile_owner_daily',
       'smart_entry_speak',
       'smart_entry_speak_all_daily',
       'smart_entry_speak_daily',
       'smart_entry_speak_monthly',
+      'smart_entry_speak_owner_daily',
+      'smart_entry_speak_owner_monthly',
       'smart_entry_stream_usage',
       'smart_entry_transcribe',
       'smart_entry_transcribe_all_daily',
       'smart_entry_transcribe_daily',
       'smart_entry_transcribe_monthly',
+      'smart_entry_transcribe_owner_daily',
+      'smart_entry_transcribe_owner_monthly',
+      'timezone_change',
       'upload_create',
       'vet_invite_accept',
       'vet_invite_create',
@@ -414,5 +452,31 @@ describe('the limit catalog', () => {
     queue([{ id: null }]);
     expect(await enforceRateLimit('emergency_public_read', req())).toBeNull();
     expect(sqlMock.fn).toHaveBeenCalledTimes(1); // the identity read only, no counter call
+  });
+});
+
+describe('shared buckets are spread over several rows', () => {
+  it('a per-person bucket counts in its own row with its own limit', async () => {
+    const { counterTarget } = await import('./rateLimit');
+    expect(counterTarget('smart_entry_parse', 'u:7', { limit: 20 })).toEqual({ subject: 'u:7', limit: 20 });
+  });
+
+  it('an *_all_daily bucket counts in one of the shards with an even share of the limit', async () => {
+    const { counterTarget, SHARED_BUCKET_SHARDS, RATE_LIMITS } = await import('./rateLimit');
+    const cfg = RATE_LIMITS.smart_entry_parse_all_daily;
+    const first = counterTarget('smart_entry_parse_all_daily', 'smart-entry:all', cfg, () => 0);
+    const last = counterTarget('smart_entry_parse_all_daily', 'smart-entry:all', cfg, () => 0.999999);
+    expect(first.subject).toBe('smart-entry:all#0');
+    expect(last.subject).toBe(`smart-entry:all#${SHARED_BUCKET_SHARDS - 1}`);
+    expect(first.limit).toBe(Math.ceil(cfg.limit / SHARED_BUCKET_SHARDS));
+    // The whole cap can never be overshot by more than one share per shard.
+    expect(first.limit * SHARED_BUCKET_SHARDS).toBeLessThan(cfg.limit + SHARED_BUCKET_SHARDS);
+  });
+
+  it('every shared bucket keeps at least one hit per shard', async () => {
+    const { RATE_LIMITS, counterTarget } = await import('./rateLimit');
+    for (const [bucket, cfg] of Object.entries(RATE_LIMITS)) {
+      if (bucket.endsWith('_all_daily')) expect(counterTarget(bucket, 's', cfg).limit, bucket).toBeGreaterThanOrEqual(1);
+    }
   });
 });

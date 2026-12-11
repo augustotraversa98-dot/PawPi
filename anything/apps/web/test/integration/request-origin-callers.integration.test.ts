@@ -277,9 +277,18 @@ describe('sign in with Google', () => {
     ['web', 'a browser without Sec-Fetch-Site', '/provider', () => ({ origin: site() })],
     ['app', 'a current browser', '/api/auth/mobile-return?return=pawpi%3A%2F%2Fauth-callback', () => ({ origin: 'null', 'sec-fetch-site': 'same-origin' })],
     ['app', 'a browser without Sec-Fetch-Site', '/api/auth/mobile-return?return=pawpi%3A%2F%2Fauth-callback', () => ({ origin: 'null' })],
-  ])('%s path, %s: start, provider callback, session, change', async (path, _browser, callbackUrl, startHeaders) => {
+  ])('%s path, %s: start, provider callback, session, change', async (path, _browser, plainCallbackUrl, startHeaders) => {
     const browser = client();
-    if (path === 'app') expect((await browser.request('/api/auth/mobile-start?provider=google')).status).toBe(200);
+    let callbackUrl = plainCallbackUrl;
+    if (path === 'app') {
+      // As the app does: mobile-start sets the one-time nonce cookie and hands out the callbackUrl that carries it.
+      const page = await browser.request('/api/auth/mobile-start?provider=google');
+      expect(page.status).toBe(200);
+      const handedOut = /var callbackUrl = ("[^"]*");/.exec(await page.text());
+      expect(handedOut).not.toBeNull();
+      callbackUrl = JSON.parse(handedOut![1]);
+      expect(callbackUrl).toMatch(/[?&]n=[0-9a-f]{32}$/);
+    }
     const { csrfToken } = await (await browser.request('/api/auth/csrf')).json();
 
     const start = await browser.request('/api/auth/signin/google', {

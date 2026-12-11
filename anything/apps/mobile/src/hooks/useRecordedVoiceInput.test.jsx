@@ -35,7 +35,7 @@ test("records, sends the take with the pets' names, appends the words and delete
   expect(result.current.status).toBe("listening");
   expect(result.current.secondsLeft).toBe(30);
   await act(async () => result.current.stop());
-  expect(mockTranscribe).toHaveBeenCalledWith({ uri: "file:///take.m4a", language: "en", keyterms: ["Mango"] });
+  expect(mockTranscribe).toHaveBeenCalledWith({ uri: "file:///take.m4a", language: "en", keyterms: ["Mango"], petId: null });
   expect(onText).toHaveBeenCalledWith("Today Mango ate twice");
   expect(mockDelete).toHaveBeenCalled();
   expect(result.current.status).toBe("idle");

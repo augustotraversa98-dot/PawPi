@@ -18,6 +18,7 @@
 import { llmConfig, anthropicConfig } from "./config";
 import { safeFetch, readCappedBody } from "./safeFetch";
 import { structureCatalogText } from "./businessDraft";
+import { readSheetIsolated } from "./isolatedSheet";
 
 // Abuse caps for an uploaded price list (a real menu is a few pages / a few hundred rows). They keep
 // one oversized or hostile file from exhausting memory or blocking the shared server's event loop
@@ -79,13 +80,11 @@ async function defaultCsvExtractor(file) {
 }
 
 async function defaultXlsxExtractor(file) {
-  const XLSX = await import("xlsx");
   const buf = await toBuffer(file);
-  // sheetRows stops parsing after the cap (+1 for the header row) instead of reading a huge sheet.
-  const wb = XLSX.read(buf, { type: "buffer", sheetRows: DOCUMENT_LIMITS.maxRows + 1 });
-  const first = wb.SheetNames?.[0];
-  const rows = first ? XLSX.utils.sheet_to_json(wb.Sheets[first]) : [];
-  return { rows: Array.isArray(rows) ? rows : [] };
+  // Parsed in a throw-away worker thread (./isolatedSheet): the parser has published prototype-pollution and ReDoS flaws
+  // reachable from a crafted file, so it never runs in the server's own realm or event loop. sheetRows stops parsing
+  // after the cap (+1 for the header row) instead of reading a huge sheet.
+  return readSheetIsolated(buf, { maxRows: DOCUMENT_LIMITS.maxRows });
 }
 
 async function defaultPdfExtractor(file) {

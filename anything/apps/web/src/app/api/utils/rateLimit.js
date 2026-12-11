@@ -91,6 +91,13 @@ export const RATE_LIMITS = {
   invite_create: { limit: 20, windowSeconds: 3600 },
   // Pack-streak invites notify another owner; 10/hour is far above a person starting streaks with friends.
   pack_request: { limit: 10, windowSeconds: 3600 },
+  // Changing the stored time zone moves the owner's calendar day (daily moments). 3 a day covers a trip with a
+  // connection; more is zone hopping to open extra daily slots. The same zone again is not counted.
+  timezone_change: { limit: 3, windowSeconds: 86400 },
+  // Email confirmation codes (0197): sending emails costs and can annoy an inbox; guessing a 6-digit code is also
+  // capped in the database (5 wrong guesses burn a code).
+  email_verify_send: { limit: 5, windowSeconds: 3600 },
+  email_verify_confirm: { limit: 10, windowSeconds: 600 },
   // People/pet/provider search is a typeahead (debounced) READ that can be scripted to enumerate accounts;
   // 180/min is well above real typing and still stops bulk scraping.
   search_query: { limit: 180, windowSeconds: 60 },
@@ -121,6 +128,10 @@ export const RATE_LIMITS = {
   smart_entry_parse_daily: { limit: 80, windowSeconds: 86400 },
   smart_entry_parse_monthly: { limit: 400, windowSeconds: 30 * 86400 },
   smart_entry_parse_all_daily: { limit: 6000, windowSeconds: 86400 },
+  // Shared allowance of the PET OWNER, whoever in the family makes the call (utils/aiPayer.js): ~1.5x one person, so a
+  // real family never meets it and invited extra accounts add nothing. Same for each paid family below.
+  smart_entry_parse_owner_daily: { limit: 120, windowSeconds: 86400 },
+  smart_entry_parse_owner_monthly: { limit: 600, windowSeconds: 30 * 86400 },
   // Voice transcription through Deepgram or ElevenLabs (dormant: also needs a provider key). Paid per minute of audio.
   smart_entry_transcribe: { limit: 10, windowSeconds: 600 },
   smart_entry_transcribe_daily: { limit: 40, windowSeconds: 86400 },
@@ -128,6 +139,8 @@ export const RATE_LIMITS = {
   // or an abuser cannot spend the provider credits: at 60 s a take, 3,000 takes is at most 50 hours of audio a day.
   smart_entry_transcribe_monthly: { limit: 150, windowSeconds: 30 * 86400 },
   smart_entry_transcribe_all_daily: { limit: 3000, windowSeconds: 86400 },
+  smart_entry_transcribe_owner_daily: { limit: 60, windowSeconds: 86400 },
+  smart_entry_transcribe_owner_monthly: { limit: 225, windowSeconds: 30 * 86400 },
   // Live voice (/stream) draws on the four transcribe buckets above; this only bounds the length reports that follow it.
   smart_entry_stream_usage: { limit: 20, windowSeconds: 600 },
   // Quick add follow-up questions read aloud (only with SMART_ENTRY_TTS_PROVIDER set). Paid per character; a question is
@@ -137,15 +150,26 @@ export const RATE_LIMITS = {
   smart_entry_speak_daily: { limit: 120, windowSeconds: 86400 },
   smart_entry_speak_monthly: { limit: 1000, windowSeconds: 30 * 86400 },
   smart_entry_speak_all_daily: { limit: 10000, windowSeconds: 86400 },
+  smart_entry_speak_owner_daily: { limit: 180, windowSeconds: 86400 },
+  smart_entry_speak_owner_monthly: { limit: 1500, windowSeconds: 30 * 86400 },
   // A spoken or typed answer to one follow-up question that the app could not read by itself ("el martes y el jueves"
   // it reads alone; "the day before my birthday" needs the model). Tiny model calls, capped like a parse.
   smart_entry_answer: { limit: 30, windowSeconds: 600 },
   smart_entry_answer_daily: { limit: 120, windowSeconds: 86400 },
   smart_entry_answer_all_daily: { limit: 8000, windowSeconds: 86400 },
+  smart_entry_answer_owner_daily: { limit: 180, windowSeconds: 86400 },
   // Onboarding by voice (smart-entry/pet-profile): one small Haiku call per spoken answer while setting up a pet.
   smart_entry_profile: { limit: 20, windowSeconds: 600 },
   smart_entry_profile_daily: { limit: 60, windowSeconds: 86400 },
   smart_entry_profile_all_daily: { limit: 5000, windowSeconds: 86400 },
+  smart_entry_profile_owner_daily: { limit: 90, windowSeconds: 86400 },
+  // Reading a stored pet document (photo or PDF, up to 32 MB) with the vision model: a paid call each. An owner scanning a
+  // stack of vaccination cards stays far below these; the shared daily bucket (subject "document-extract:all") caps total
+  // spend on a launch day or under abuse.
+  document_extract: { limit: 10, windowSeconds: 600 },
+  document_extract_daily: { limit: 40, windowSeconds: 86400 },
+  document_extract_all_daily: { limit: 1500, windowSeconds: 86400 },
+  document_extract_owner_daily: { limit: 60, windowSeconds: 86400 },
   // Password reset (signed out, so per sender address). Requesting a link sends an email: 10/hour stops mail-bombing
   // a list of addresses (each account is also capped in the database). Checking and submitting a link are guesses at a
   // 256-bit token, so these only stop scripted floods; a person never comes close.
@@ -175,6 +199,29 @@ export const RATE_LIMITS = {
   panel_voice_daily: { limit: 80, windowSeconds: 86400 },
   panel_voice_all_daily: { limit: 1500, windowSeconds: 86400 },
 };
+
+/**
+ * SHARED BUCKETS ARE SPREAD OVER SEVERAL ROWS.
+ *
+ * A bucket named `*_all_daily` is one cap for everyone (subject "smart-entry:all" and the like). Counting it in ONE row
+ * makes that row the hottest lock in the database: the increment runs in the caller's request transaction, so the row
+ * stays locked until that transaction commits (at least one more round trip to the database region), and every other
+ * person's request for the same feature waits in line. On a launch day that line holds pooled connections and slows the
+ * whole app, not just the feature.
+ *
+ * So the shared count lives in SHARED_BUCKET_SHARDS rows ("<subject>#0" … "#15"), each with an even share of the limit,
+ * and a request counts in one of them at random. Concurrent requests rarely meet on one row. The cap stays a cap: the
+ * total can never exceed shards × ceil(limit / shards), a few above `limit`, and because shards fill unevenly the first
+ * refusals can start a little before the total reaches `limit`. Both are fine for a cost ceiling.
+ */
+export const SHARED_BUCKET_SHARDS = 16;
+
+/** Which row and limit one hit counts in. Exported for tests; `random` is injectable. */
+export function counterTarget(bucket, subject, config, random = Math.random) {
+  if (!bucket.endsWith('_all_daily')) return { subject, limit: config.limit };
+  const shard = Math.min(SHARED_BUCKET_SHARDS - 1, Math.floor(random() * SHARED_BUCKET_SHARDS));
+  return { subject: `${subject}#${shard}`, limit: Math.ceil(config.limit / SHARED_BUCKET_SHARDS) };
+}
 
 const RATE_LIMITED_CODE = 'rate_limited';
 
@@ -244,6 +291,15 @@ export function rateLimitSubject({ userId, request }) {
 }
 
 /** The 429 body + headers. Exported so tests can assert the shape in one place. */
+/**
+ * True for the buckets of a paid feature: every bucket of a family that has a shared `<family>_all_daily` spend cap
+ * (`smart_entry_transcribe`, `_daily`, `_monthly`, `_all_daily`). Those fail closed (see enforceRateLimit).
+ */
+export function failsClosed(bucket) {
+  const family = String(bucket).replace(/_(all_daily|owner_daily|owner_monthly|daily|monthly)$/, '');
+  return Object.prototype.hasOwnProperty.call(RATE_LIMITS, `${family}_all_daily`);
+}
+
 export function rateLimitResponse({ retryAfterSeconds, locale }) {
   const lang = locale === 'en' ? 'en' : 'es';
   return Response.json(
@@ -309,18 +365,25 @@ export async function enforceRateLimit(
       }
       subject = fixedSubject ?? rateLimitSubject({ userId: id, request });
       if (!subject) return { skip: true, id };
+      const target = counterTarget(bucket, subject, config);
 
       const rows = await sql`
         SELECT allowed, hits, retry_after_seconds
         FROM app_rate_limit_hit(
-          ${bucket}, ${subject}, ${config.windowSeconds}, ${config.limit}
+          ${bucket}, ${target.subject}, ${config.windowSeconds}, ${target.limit}
         )
       `;
       return { row: rows?.[0] ?? null, id };
     });
   } catch (error) {
-    // Fail open: pre-migration (42P01 / 42883), a mocked `sql` in unit tests, or a
-    // transient DB problem must never block a legitimate write.
+    // A paid call (AI, voice, document reading) fails CLOSED: if its spend cannot be counted, it does not happen, so a
+    // database under strain (or someone straining it on purpose) can never switch the cost caps off. The caller gets the
+    // ordinary "try again shortly" 429 the apps already show in both languages.
+    if (failsClosed(bucket)) {
+      console.error(`[rateLimit] "${bucket}" check failed — refusing the paid call:`, error?.message || error);
+      return rateLimitResponse({ retryAfterSeconds: 60, locale: pickLocale(request, null) });
+    }
+    // Everything else fails open: a transient DB problem must never block a legitimate write.
     console.error(`[rateLimit] "${bucket}" check failed — allowing the write:`, error?.message || error);
     return null;
   }

@@ -11,6 +11,7 @@ const LABELS = {
     businessRequests: "Business requests",
     businesses: "Businesses",
     overview: "Overview",
+    product: "Product",
     users: "Users",
     auditLog: "Audit log",
     signOut: "Sign out",
@@ -21,6 +22,7 @@ const LABELS = {
     businessRequests: "Solicitudes de negocios",
     businesses: "Negocios",
     overview: "Resumen",
+    product: "Producto",
     users: "Usuarios",
     auditLog: "Registro de auditoría",
     signOut: "Cerrar sesión",
@@ -32,6 +34,7 @@ export const SECTIONS = [
   { key: "businessRequests", href: "/business-requests", permission: "claims.read" },
   { key: "businesses", href: "/businesses", permission: "claims.read" },
   { key: "overview", href: "/overview", permission: "overview.read" },
+  { key: "product", href: "/product", permission: "overview.read" },
   { key: "users", href: "/users", permission: "users.read" },
   { key: "auditLog", href: "/audit-log", permission: "audit.read" },
 ];

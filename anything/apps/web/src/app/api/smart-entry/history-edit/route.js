@@ -5,6 +5,7 @@ import { emitAiCall, refusalOutcome } from "@/lib/telemetry/behaviourMetrics";
 import { resolveUserId } from "@/app/api/utils/currentUser";
 import { resolvePetLogOwner } from "@/app/api/utils/petLogAccess";
 import { enforceRateLimit } from "@/app/api/utils/rateLimit";
+import { enforceAiOwnerLimit } from "@/app/api/utils/aiPayer";
 import { anthropicConfig } from "@/app/api/utils/enrichment/config";
 import { canUseSmartEntry } from "@/app/api/utils/smartEntry/access";
 import { isSmartEntryEnabled, MAX_TEXT_LENGTH, smartEntryDisabledResponse } from "@/app/api/utils/smartEntry/config";
@@ -12,6 +13,7 @@ import { daysBetween, realDate } from "@/app/api/utils/smartEntry/dates";
 import { proposeHistoryEdits } from "@/app/api/utils/smartEntry/historyEdit";
 import { loadHistoryEntries } from "@/app/api/utils/logHistoryEntries";
 import { localHour, readInput as readInputMode, readPlatform, recordBehaviour } from "@/app/api/utils/behaviour";
+import { refuseUnverifiedEmail } from "@/app/api/utils/emailVerification";
 
 // POST /api/smart-entry/history-edit  { petId, text, locale: "en"|"es", timezone, today: "YYYY-MM-DD" }
 //   → { edits: [{ type, id, at, action, note, previous, added }], question, applied: false, degraded? }
@@ -70,12 +72,15 @@ const prepare = withRequestContext(async (request, { body }) => {
     return Response.json({ error: gate.error, ...(gate.code ? { code: gate.code } : {}) }, { status: gate.status });
   }
   if (!(await canUseSmartEntry(callerId))) return ClientError(403, "Quick add isn't available for this account");
+  const unverified = await refuseUnverifiedEmail(session.user.id);
+  if (unverified) return unverified;
   if (!anthropicConfig()) return ClientError(503, "Quick add isn't set up yet");
 
   const limited =
     (await enforceRateLimit("smart_entry_parse", request, { userId: callerId })) ||
     (await enforceRateLimit("smart_entry_parse_daily", request, { userId: callerId })) ||
     (await enforceRateLimit("smart_entry_parse_monthly", request, { userId: callerId })) ||
+    (await enforceAiOwnerLimit("smart_entry_parse", request, callerId, [input.petId])) ||
     (await enforceRateLimit("smart_entry_parse_all_daily", request, { subject: "smart-entry:all" }));
   if (limited) return limited;
 

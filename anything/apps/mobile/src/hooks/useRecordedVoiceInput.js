@@ -81,7 +81,7 @@ async function stopLiveRecorder(current) {
   }
 }
 
-export function useRecordedVoiceInput({ onText, maxLength = 2000, maxSeconds = DEFAULT_MAX_SECONDS, keyterms = [], live = false }) {
+export function useRecordedVoiceInput({ onText, maxLength = 2000, maxSeconds = DEFAULT_MAX_SECONDS, keyterms = [], live = false, petId = null }) {
   const [status, setStatus] = useState("idle"); // idle | starting | listening | transcribing
   const [problem, setProblem] = useState(null);
   const [secondsLeft, setSecondsLeft] = useState(null);
@@ -91,6 +91,8 @@ export function useRecordedVoiceInput({ onText, maxLength = 2000, maxSeconds = D
   onTextRef.current = onText;
   const keytermsRef = useRef(keyterms);
   keytermsRef.current = keyterms;
+  const petIdRef = useRef(petId);
+  petIdRef.current = petId;
 
   const clearTimers = (current) => {
     clearTimeout(current?.max);
@@ -163,7 +165,7 @@ export function useRecordedVoiceInput({ onText, maxLength = 2000, maxSeconds = D
         .setAudioModeAsync({ allowsRecordingIOS: false })
         .catch(() => {});
       if (!uri) throw new Error("no recording");
-      const answer = await transcribeRecording({ uri, language: current.language, keyterms: keytermsRef.current });
+      const answer = await transcribeRecording({ uri, language: current.language, keyterms: keytermsRef.current, petId: petIdRef.current });
       if (current.cancelled || !alive.current) return;
       if (answer.ok) onTextRef.current(join(current.base, answer.text).slice(0, maxLength));
       else setProblem(PROBLEMS[answer.reason] || "failed");
@@ -194,7 +196,7 @@ export function useRecordedVoiceInput({ onText, maxLength = 2000, maxSeconds = D
   const startLive = async (current) => {
     const audio = loadLiveAudio();
     if (!audio) return "fallback";
-    const answer = await requestLiveSession({ language: current.language, keyterms: keytermsRef.current });
+    const answer = await requestLiveSession({ language: current.language, keyterms: keytermsRef.current, petId: petIdRef.current });
     if (current.cancelled || !alive.current) return "done";
     if (!answer.ok) {
       if (answer.reason !== "busy") return "fallback";

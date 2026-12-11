@@ -7,11 +7,11 @@ const mockT = (lang) => require("@/i18n/testMock").makeReactI18nextMock(lang).us
 describe("speciesT", () => {
   test.each([
     ["en", "dog", "1 paw", "Leave a bark for Luna…"],
-    ["en", "cat", "1 purr", "Leave a meow for Luna…"],
-    ["en", "bird", "1 heart", "Leave a comment for Luna…"],
+    ["en", "cat", "1 paw", "Leave a meow for Luna…"],
+    ["en", "bird", "1 paw", "Leave a comment for Luna…"],
     ["es", "dog", "1 patita", "Dejale un ladrido a Luna…"],
-    ["es", "cat", "1 ronroneo", "Dejale un maullido a Luna…"],
-    ["es", "reptile", "1 corazón", "Dejale un comentario a Luna…"],
+    ["es", "cat", "1 patita", "Dejale un maullido a Luna…"],
+    ["es", "reptile", "1 patita", "Dejale un comentario a Luna…"],
   ])("%s / %s", (lang, species, paws, placeholder) => {
     const t = mockT(lang);
     expect(speciesT(t, species, "feed.pawsCount", { count: 1 })).toBe(paws);
@@ -20,7 +20,9 @@ describe("speciesT", () => {
 
   test("plural and missing-variant fallback", () => {
     const t = mockT("en");
-    expect(speciesT(t, "cat", "feed.pawsCount", { count: 3 })).toBe("3 purrs");
+    // Likes are "paws"/"patitas" for every species, so PawPi reads the same everywhere.
+    expect(speciesT(t, "cat", "feed.pawsCount", { count: 3 })).toBe("3 paws");
+    expect(speciesT(t, "bird", "feed.pawPhotoAction")).toBe("Give a paw");
     // No cat variant for this key: the base copy shows, never a raw key.
     expect(speciesT(t, "cat", "feed.photoA11y", { name: "Luna" })).toBe("Photo of Luna");
   });

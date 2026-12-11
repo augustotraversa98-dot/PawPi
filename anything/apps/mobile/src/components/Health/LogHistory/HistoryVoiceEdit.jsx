@@ -45,6 +45,7 @@ function VoicePanel({ info, petId, petName, entries, onApply }) {
     maxSeconds: info.maxSeconds,
     keyterms: petName ? [petName] : [],
     live: info.live,
+    petId,
   });
   const voice = info.voice ? recorded : dictation;
   const lang = String(i18n?.language || "es").startsWith("en") ? "en" : "es";

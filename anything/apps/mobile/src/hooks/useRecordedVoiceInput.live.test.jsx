@@ -101,7 +101,7 @@ test("streams the take: audio goes out as PCM, words land live after what was ty
   const { result } = renderHook(() => useRecordedVoiceInput({ onText, maxSeconds: 30, keyterms: ["Mango"], live: true }));
   await startLive(result, { base: "Hoy" });
 
-  expect(mockRequestLive).toHaveBeenCalledWith({ language: "es", keyterms: ["Mango"] });
+  expect(mockRequestLive).toHaveBeenCalledWith({ language: "es", keyterms: ["Mango"], petId: null });
   expect(sock().url).toBe(URL_);
   expect(result.current.status).toBe("listening");
   expect(mockAudio.Recording.createAsync).not.toHaveBeenCalled();

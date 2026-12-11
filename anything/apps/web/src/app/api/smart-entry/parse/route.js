@@ -5,6 +5,7 @@ import { emitAiCall, refusalOutcome } from "@/lib/telemetry/behaviourMetrics";
 import { resolveUserId } from "@/app/api/utils/currentUser";
 import { resolvePetLogOwner } from "@/app/api/utils/petLogAccess";
 import { enforceRateLimit } from "@/app/api/utils/rateLimit";
+import { enforceAiOwnerLimit } from "@/app/api/utils/aiPayer";
 import { anthropicConfig } from "@/app/api/utils/enrichment/config";
 import { computePetAge, toDateString } from "@/app/api/utils/petAge";
 import { canUseSmartEntry } from "@/app/api/utils/smartEntry/access";
@@ -13,6 +14,7 @@ import { daysBetween, realDate } from "@/app/api/utils/smartEntry/dates";
 import { parseSmartEntry } from "@/app/api/utils/smartEntry/parse";
 import { readTopic } from "@/app/api/utils/smartEntry/guided";
 import { countBy, localHour, quickAddCategory, readInput as readInputMode, readPlatform, recordBehaviour, recordBehaviourCounts } from "@/app/api/utils/behaviour";
+import { refuseUnverifiedEmail } from "@/app/api/utils/emailVerification";
 
 // POST /api/smart-entry/parse
 //   { petId | petIds: number[] (1–MAX_PETS), text, locale: "en"|"es", timezone, today: "YYYY-MM-DD", species?, topic?,
@@ -103,12 +105,15 @@ const prepare = withRequestContext(async (request, { body }) => {
     }
   }
   if (!(await canUseSmartEntry(callerId))) return ClientError(403, "Quick add isn't available for this account");
+  const unverified = await refuseUnverifiedEmail(session.user.id);
+  if (unverified) return unverified;
   if (!anthropicConfig()) return ClientError(503, "Quick add isn't set up yet");
 
   const limited =
     (await enforceRateLimit("smart_entry_parse", request, { userId: callerId })) ||
     (await enforceRateLimit("smart_entry_parse_daily", request, { userId: callerId })) ||
     (await enforceRateLimit("smart_entry_parse_monthly", request, { userId: callerId })) ||
+    (await enforceAiOwnerLimit("smart_entry_parse", request, callerId, input.petIds)) ||
     (await enforceRateLimit("smart_entry_parse_all_daily", request, { subject: "smart-entry:all" }));
   if (limited) return limited;
 

@@ -10,7 +10,7 @@ vi.mock('@opentelemetry/api', () => ({
   },
 }));
 
-import { runDeepHealth, appVersion } from './healthDeep.js';
+import { runDeepHealth, appVersion, sharedDeepHealth, resetSharedDeepHealth } from './healthDeep.js';
 import { GET } from '@/app/api/health/deep/route.js';
 
 const gaugeValue = () => {
@@ -20,6 +20,7 @@ const gaugeValue = () => {
 };
 
 beforeEach(() => {
+  resetSharedDeepHealth();
   h.pool.mockReset();
   vi.unstubAllEnvs();
 });
@@ -79,7 +80,7 @@ describe('GET /api/health/deep', () => {
     const { fileURLToPath } = await import('node:url');
     const file = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../app/api/health/deep/route.js');
     const imports = fs.readFileSync(file, 'utf8').split('\n').filter((l) => l.startsWith('import '));
-    expect(imports).toEqual(['import { runDeepHealth } from "@/lib/telemetry/healthDeep";']);
+    expect(imports).toEqual(['import { sharedDeepHealth } from "@/lib/telemetry/healthDeep";']);
   });
 });
 
@@ -193,5 +194,31 @@ describe('startDeepHealthSelfProbe (the P1 database alert is never blind)', () =
       expect(s.fn).toBeNull();
       expect(run).not.toHaveBeenCalled();
     }
+  });
+});
+
+describe('sharedDeepHealth', () => {
+  it('runs one probe for calls that arrive together and reuses it for a second', async () => {
+    resetSharedDeepHealth();
+    let t = 0;
+    const run = vi.fn(async () => ({ ok: true, db_ms: 3, version: 'v' }));
+    const now = () => t;
+    const results = await Promise.all(Array.from({ length: 50 }, () => sharedDeepHealth({ run, now })));
+    expect(run).toHaveBeenCalledTimes(1);
+    expect(results.every((r) => r.ok)).toBe(true);
+    t = 500;
+    await sharedDeepHealth({ run, now });
+    expect(run).toHaveBeenCalledTimes(1);
+    t = 1600;
+    await sharedDeepHealth({ run, now });
+    expect(run).toHaveBeenCalledTimes(2);
+    resetSharedDeepHealth();
+  });
+
+  it('answers not-ok, never throws, when the probe itself throws', async () => {
+    resetSharedDeepHealth();
+    const r = await sharedDeepHealth({ run: async () => { throw new Error('x'); } });
+    expect(r.ok).toBe(false);
+    resetSharedDeepHealth();
   });
 });

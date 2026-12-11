@@ -12,6 +12,7 @@
 
 import { withSpecies } from './speciesState';
 import { durationSecondsBucket } from './bucket';
+import { getCurrentScreen } from './screenState';
 import { sanitizeEvent } from './validate';
 import { createQueue } from './queue';
 import { createSession } from './session';
@@ -215,7 +216,9 @@ export function createTelemetry({
       try {
         if (state.pref === false || !session.isStarted()) return;
         const bucket = durationSecondsBucket(session.background());
-        if (bucket) enqueue('session_end', { duration_s_bucket: bucket });
+        // last_screen: where the person was when they left the app (the Product tab's exit screens).
+        const last = getCurrentScreen();
+        if (bucket) enqueue('session_end', last && last !== 'unknown' ? { duration_s_bucket: bucket, last_screen: last } : { duration_s_bucket: bucket });
         void queue.flush();
       } catch {
         // never throws

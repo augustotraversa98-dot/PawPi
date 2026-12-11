@@ -2,9 +2,11 @@ import { auth } from "@/auth";
 import { withRequestContext } from "@/app/api/utils/requestContext";
 import { resolveUserId } from "@/app/api/utils/currentUser";
 import { enforceRateLimit } from "@/app/api/utils/rateLimit";
+import { enforceAiOwnerLimit, petIdsFrom } from "@/app/api/utils/aiPayer";
 import { canUseSmartEntry } from "@/app/api/utils/smartEntry/access";
 import { isSmartEntryEnabled, smartEntryDisabledResponse } from "@/app/api/utils/smartEntry/config";
 import { MAX_SPEAK_LENGTH, synthesize, ttsConfig } from "@/app/api/utils/smartEntry/tts";
+import { refuseUnverifiedEmail } from "@/app/api/utils/emailVerification";
 
 // POST /api/smart-entry/speak { text, locale: "en"|"es" } → audio/mpeg
 //
@@ -34,6 +36,8 @@ const prepare = withRequestContext(async (request, { body }) => {
   if (!session?.user?.id) return Response.json({ error: "Unauthorized" }, { status: 401 });
   const userId = await resolveUserId(session.user.id);
   if (!(await canUseSmartEntry(userId))) return refuse(403, "not_available", "Quick add isn't available for this account");
+  const unverified = await refuseUnverifiedEmail(session.user.id);
+  if (unverified) return unverified;
   const config = ttsConfig();
   if (!config) return refuse(503, "not_configured", "Spoken questions aren't set up");
   const input = readText(body);
@@ -42,6 +46,7 @@ const prepare = withRequestContext(async (request, { body }) => {
     (await enforceRateLimit("smart_entry_speak", request, { userId })) ||
     (await enforceRateLimit("smart_entry_speak_daily", request, { userId })) ||
     (await enforceRateLimit("smart_entry_speak_monthly", request, { userId })) ||
+    (await enforceAiOwnerLimit("smart_entry_speak", request, userId, petIdsFrom(body))) ||
     (await enforceRateLimit("smart_entry_speak_all_daily", request, { subject: "smart-entry:speak" }));
   if (limited) return limited;
   return { config, ...input };

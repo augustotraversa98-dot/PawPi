@@ -1,0 +1,96 @@
+import { randomUUID } from "node:crypto";
+import { auth } from "@/auth";
+import { maxBytesFor } from "@/app/api/utils/uploadValidation";
+import { privateUploadAccess, refuseVideoBytes } from "@/app/api/utils/uploadGuards";
+import { PRIVATE_BUCKET, buildPrivateMediaKey } from "@/app/api/utils/mediaAccess";
+import {
+  PUBLIC_BUCKET,
+  deleteIncoming,
+  directUploadsEnabled,
+  downloadIncoming,
+  headIncoming,
+  moveIncoming,
+  parseIncomingKey,
+  storageConfig,
+  typeForIncomingKey,
+} from "@/app/api/utils/directUpload";
+
+// POST /api/upload/direct/complete { key, visibility?, petId? } — step 3 of a direct-to-storage upload
+// (see utils/directUpload.js). Checks what Storage REALLY holds, then moves it to its final place.
+//   200 { url, mimeType }           public upload (same answer as POST /api/upload)
+//   200 { key, mimeType }           private upload (same answer as POST /api/upload)
+//   404 { code: "upload_missing" }  nothing was stored under that key (the PUT failed or was never made)
+//   413 · 415 (video_too_long / video_unreadable / wrong type) · 401 · 403 · 404 · 502   as POST /api/upload
+
+async function POST(request) {
+  try {
+    if (!directUploadsEnabled()) {
+      return Response.json({ error: "Direct uploads are off", code: "direct_off" }, { status: 404 });
+    }
+    const session = await auth();
+    if (!session?.user?.id) return Response.json({ error: "Unauthorized" }, { status: 401 });
+    const config = storageConfig();
+    if (!config) return Response.json({ error: "Storage not configured", code: "direct_off" }, { status: 404 });
+
+    const body = (await request.json().catch(() => null)) ?? {};
+    const key = body.key;
+    const parsed = parseIncomingKey(key);
+    // Only the account that started an upload can finish it.
+    if (!parsed || parsed.authUserId !== String(session.user.id)) {
+      return Response.json({ error: "Unknown upload", code: "upload_missing" }, { status: 404 });
+    }
+    const isPrivate = body.visibility === "private";
+    const type = typeForIncomingKey(key, { allowVideo: !isPrivate });
+    if (!type) {
+      await deleteIncoming(config, key);
+      return Response.json({ error: "Unsupported file type" }, { status: 400 });
+    }
+
+    let destination = { bucket: PUBLIC_BUCKET, path: `uploads/${randomUUID()}.${type.ext}` };
+    if (isPrivate) {
+      const petId = Number(body.petId);
+      if (!Number.isInteger(petId) || petId <= 0) {
+        return Response.json({ error: "petId is required for a private upload" }, { status: 400 });
+      }
+      const refused = await privateUploadAccess(request, { authUserId: session.user.id, petId });
+      if (refused) {
+        await deleteIncoming(config, key);
+        return refused;
+      }
+      destination = { bucket: PRIVATE_BUCKET, path: buildPrivateMediaKey(petId, randomUUID(), type.ext) };
+    }
+
+    const stored = await headIncoming(config, key);
+    if (!stored) return Response.json({ error: "Upload not found", code: "upload_missing" }, { status: 404 });
+    // The type it will be SERVED with must be exactly the one the server chose (a client can set any content type on
+    // the PUT; the public bucket must never serve active markup).
+    if (stored.mimeType !== type.mime) {
+      await deleteIncoming(config, key);
+      return Response.json({ error: "Unsupported file type" }, { status: 415 });
+    }
+    if (stored.size <= 0 || stored.size > maxBytesFor(type)) {
+      await deleteIncoming(config, key);
+      return Response.json({ error: "File too large" }, { status: 413 });
+    }
+    if (type.isVideo) {
+      const bytes = await downloadIncoming(config, key);
+      const refusedVideo = bytes ? refuseVideoBytes(bytes) : null;
+      if (!bytes || refusedVideo) {
+        await deleteIncoming(config, key);
+        return refusedVideo ?? Response.json({ error: "Upload failed" }, { status: 502 });
+      }
+    }
+
+    if (!(await moveIncoming(config, key, destination))) {
+      return Response.json({ error: "Upload failed" }, { status: 502 });
+    }
+    if (isPrivate) return Response.json({ key: destination.path, mimeType: type.mime });
+    const url = `${config.supabaseUrl}/storage/v1/object/public/${PUBLIC_BUCKET}/${destination.path}`;
+    return Response.json({ url, mimeType: type.mime });
+  } catch (error) {
+    console.error("[api/upload/direct/complete] Error:", error);
+    return Response.json({ error: "Upload failed" }, { status: 500 });
+  }
+}
+
+export { POST };

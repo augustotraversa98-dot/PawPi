@@ -9,6 +9,7 @@ import { withLoggedByNames } from "@/app/api/utils/loggedBy";
 import { invalidNumberResponse } from "@/app/api/utils/invalidNumber";
 import { DISTANCE_MAX, INT_MAX, readClientDecimal, readClientInteger } from "@/lib/decimal";
 import { distanceInKm } from "@/app/api/utils/walkDistance";
+import { profileRowsFor } from "@/app/api/utils/currentUser";
 
 // The most average_speed numeric(5,2) can hold.
 const SPEED_MAX = 999.99;
@@ -20,9 +21,7 @@ async function POST(request) {
       return Response.json({ error: "Unauthorized" }, { status: 401 });
     }
 
-    const userProfiles = await sql`
-      SELECT id FROM user_profiles WHERE auth_user_id = ${session.user.id}
-    `;
+    const userProfiles = await profileRowsFor(session.user.id);
 
     if (userProfiles.length === 0) {
       return Response.json(
@@ -174,9 +173,7 @@ async function GET(request) {
       return Response.json({ error: "Unauthorized" }, { status: 401 });
     }
 
-    const userProfiles = await sql`
-      SELECT id FROM user_profiles WHERE auth_user_id = ${session.user.id}
-    `;
+    const userProfiles = await profileRowsFor(session.user.id);
 
     if (userProfiles.length === 0) {
       return Response.json(

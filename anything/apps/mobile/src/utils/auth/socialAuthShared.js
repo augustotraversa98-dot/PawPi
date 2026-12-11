@@ -8,6 +8,26 @@
 // ("pawpi" in app.json) and the server's /api/auth/mobile-return default + validation prefix.
 export const AUTH_RETURN_URL = "pawpi://auth-callback";
 
+// Android App Link return (server: anything/apps/web/src/app/api/utils/appLinks.js). On Android any app can claim the
+// pawpi:// scheme; a verified https App Link opens only PawPi, and the server then puts the token in the URL fragment.
+// Used only on Android builds made with EXPO_PUBLIC_ANDROID_APP_LINK_RETURN=1, and only once the server publishes
+// /.well-known/assetlinks.json (ANDROID_APP_CERT_SHA256). Everything else keeps AUTH_RETURN_URL.
+export const APP_LINK_RETURN_PATH = "/app/auth-callback";
+
+// Read as literal process.env.EXPO_PUBLIC_* so Expo inlines them at build time (a computed read is undefined in a build).
+const BUILD_ENV = {
+  EXPO_PUBLIC_BASE_URL: process.env.EXPO_PUBLIC_BASE_URL,
+  EXPO_PUBLIC_ANDROID_APP_LINK_RETURN: process.env.EXPO_PUBLIC_ANDROID_APP_LINK_RETURN,
+};
+
+export function authReturnUrl({ platform, env = BUILD_ENV } = {}) {
+  const base = String(env?.EXPO_PUBLIC_BASE_URL || "").replace(/\/$/, "");
+  if (platform === "android" && env?.EXPO_PUBLIC_ANDROID_APP_LINK_RETURN === "1" && base.startsWith("https://")) {
+    return `${base}${APP_LINK_RETURN_PATH}`;
+  }
+  return AUTH_RETURN_URL;
+}
+
 // Build the URL that starts the web Google OAuth inside the system browser. The server's
 // /api/auth/mobile-start renders a self-submitting page that completes the OAuth and finally
 // 302s to `returnUrl` carrying the session token.

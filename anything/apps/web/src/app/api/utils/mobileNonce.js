@@ -5,8 +5,7 @@
 // clears the cookie. A request that did not come through mobile-start (a bare link, another site sending the browser there)
 // has neither the cookie nor the value, so it gets no token.
 //
-// Enforcement is opt-in: MOBILE_RETURN_REQUIRE_NONCE=1. Without it, mobile-return only LOGS a mismatch and behaves exactly as
-// before, so deploying this cannot change Google sign-in until the owner turns it on.
+// Enforced by default (see nonceEnforced below); MOBILE_RETURN_REQUIRE_NONCE=0 is the emergency switch back to log-only.
 
 export const NONCE_COOKIE = 'pawpi_mobile_nonce';
 export const NONCE_PARAM = 'n';
@@ -45,4 +44,9 @@ function attrs(secure, maxAge) {
 export const setNonceCookie = (value, secure) => `${NONCE_COOKIE}=${value}; ${attrs(secure, NONCE_TTL_SECONDS)}`;
 export const clearNonceCookie = (secure) => `${NONCE_COOKIE}=; ${attrs(secure, 0)}`;
 
-export const nonceEnforced = () => process.env.MOBILE_RETURN_REQUIRE_NONCE === '1';
+// ENFORCED BY DEFAULT (overnight hardening, 2026-12-11). Without it, anyone who gets a signed-in person to open
+// /api/auth/mobile-return in their phone's browser gets that person's session token sent to whatever app answers the
+// pawpi:// scheme, and on Android any installed app can claim a custom scheme: a one-tap account takeover. Every real
+// sign-in comes through /api/auth/mobile-start, which sets the nonce; the last 14 days of logs show no unbound real
+// sign-in (6 of 6 carried it). MOBILE_RETURN_REQUIRE_NONCE=0 turns it back to report-only as an emergency switch.
+export const nonceEnforced = () => process.env.MOBILE_RETURN_REQUIRE_NONCE !== '0';

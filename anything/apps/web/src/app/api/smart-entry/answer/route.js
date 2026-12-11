@@ -2,11 +2,13 @@ import { auth } from "@/auth";
 import { withRequestContext } from "@/app/api/utils/requestContext";
 import { resolveUserId } from "@/app/api/utils/currentUser";
 import { enforceRateLimit } from "@/app/api/utils/rateLimit";
+import { enforceAiOwnerLimit, petIdsFrom } from "@/app/api/utils/aiPayer";
 import { anthropicConfig } from "@/app/api/utils/enrichment/config";
 import { canUseSmartEntry } from "@/app/api/utils/smartEntry/access";
 import { isSmartEntryEnabled, smartEntryDisabledResponse } from "@/app/api/utils/smartEntry/config";
 import { daysBetween, realDate } from "@/app/api/utils/smartEntry/dates";
 import { ANSWER_FIELDS, answerQuestion, MAX_ANSWER_LENGTH } from "@/app/api/utils/smartEntry/answer";
+import { refuseUnverifiedEmail } from "@/app/api/utils/emailVerification";
 
 // POST /api/smart-entry/answer
 //   { field, question?, text, locale: "en"|"es", timezone, today: "YYYY-MM-DD", from?, to? } → { value } (null = not understood)
@@ -50,12 +52,15 @@ const prepare = withRequestContext(async (request, { body }) => {
   if (!session?.user?.id) return ClientError(401, "Unauthorized");
   const userId = await resolveUserId(session.user.id);
   if (!(await canUseSmartEntry(userId))) return ClientError(403, "Quick add isn't available for this account");
+  const unverified = await refuseUnverifiedEmail(session.user.id);
+  if (unverified) return unverified;
   if (!anthropicConfig()) return ClientError(503, "Quick add isn't set up yet");
   const input = readInput(body);
   if (input.error) return ClientError(400, input.error);
   const limited =
     (await enforceRateLimit("smart_entry_answer", request, { userId })) ||
     (await enforceRateLimit("smart_entry_answer_daily", request, { userId })) ||
+    (await enforceAiOwnerLimit("smart_entry_answer", request, userId, petIdsFrom(body))) ||
     (await enforceRateLimit("smart_entry_answer_all_daily", request, { subject: "smart-entry:answer" }));
   if (limited) return limited;
   return { input };
