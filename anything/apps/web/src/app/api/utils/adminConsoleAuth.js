@@ -529,7 +529,9 @@ export function adminConsoleAuth({
     const site = c.req.header('sec-fetch-site');
     if (site && site !== 'same-origin') return false;
     const origin = c.req.header('origin');
-    if (!origin) return Boolean(site); // a browser posting a form sends at least one of the two
+    // The console pages send Referrer-Policy: no-referrer, so a browser posts their forms with the literal
+    // `Origin: null`. Sec-Fetch-Site (which a page cannot forge) then decides; a browser sends at least one of the two.
+    if (!origin || origin === 'null') return site === 'same-origin';
     try {
       return new URL(origin).host.toLowerCase() === String(c.req.header('host') ?? '').trim().toLowerCase();
     } catch {

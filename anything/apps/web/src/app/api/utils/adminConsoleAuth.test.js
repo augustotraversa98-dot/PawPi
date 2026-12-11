@@ -103,7 +103,7 @@ const send = (app, host, path, { method = "GET", cookie, headers = {}, body } = 
 const sessionCookie = (sub) => `__Secure-authjs.session-token=${sub}`;
 
 // Opens /signin, then posts the form with its CSRF token (as a browser would).
-async function signIn(app, host, { email, password, callbackUrl = "/moderation", lang = "en", extraCookie = "" } = {}) {
+async function signIn(app, host, { email, password, callbackUrl = "/moderation", lang = "en", extraCookie = "", headers } = {}) {
   const page = await send(app, host, `/signin?lang=${lang}&callbackUrl=${encodeURIComponent(callbackUrl)}`);
   const html = await page.text();
   const csrf = /name="csrf" value="([0-9a-f]+)"/.exec(html)?.[1];
@@ -113,7 +113,7 @@ async function signIn(app, host, { email, password, callbackUrl = "/moderation",
   return send(app, host, "/signin", {
     method: "POST",
     cookie: [csrfCookie, extraCookie].filter(Boolean).join("; "),
-    headers: { "content-type": "application/x-www-form-urlencoded", origin: `https://${host}`, "sec-fetch-site": "same-origin" },
+    headers: headers ?? { "content-type": "application/x-www-form-urlencoded", origin: `https://${host}`, "sec-fetch-site": "same-origin" },
     body: form.toString(),
   });
 }
@@ -309,6 +309,27 @@ describe("problem 3 — the admin host's own sign-in page", () => {
     const subjects = rateLimit.mock.calls[0][0];
     expect(subjects).toContain(accountSubject("admin@example.com", GATE_ON.AUTH_SECRET));
     expect(JSON.stringify(subjects)).not.toContain("example.com");
+  });
+
+  it("accepts the form a browser posts with Origin: null (the page's no-referrer policy) when Sec-Fetch-Site is same-origin", async () => {
+    const { app, verifyCredentials } = makeApp(GATE_ON);
+    const form = { "content-type": "application/x-www-form-urlencoded" };
+    const ok = await signIn(app, ADMIN, {
+      email: "admin@example.com",
+      password: "right-password",
+      headers: { ...form, origin: "null", "sec-fetch-site": "same-origin" },
+    });
+    expect(ok.status).not.toBe(403);
+    expect(verifyCredentials).toHaveBeenCalledTimes(1);
+    const noSite = await signIn(app, ADMIN, { email: "admin@example.com", password: "right-password", headers: { ...form, origin: "null" } });
+    expect(noSite.status).toBe(403);
+    const crossSite = await signIn(app, ADMIN, {
+      email: "admin@example.com",
+      password: "right-password",
+      headers: { ...form, origin: "null", "sec-fetch-site": "cross-site" },
+    });
+    expect(crossSite.status).toBe(403);
+    expect(verifyCredentials).toHaveBeenCalledTimes(1);
   });
 
   it("refuses a post without the page's CSRF token or from another origin", async () => {
