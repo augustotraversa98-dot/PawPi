@@ -3194,6 +3194,7 @@
     "photoA11y": "Foto de {{name}}",
     "photoA11yGeneric": "Foto",
     "pawPhotoAction": "Dar una patita",
+    "pawPhotoAction_cat": "Dar un ronroneo",
     "playVideoA11y": "Reproducir video",
     "pauseVideoA11y": "Pausar video",
     "deletePostTitle": "¿Eliminar post?",
@@ -3209,7 +3210,9 @@
     "deletePostBodyShort": "Esto elimina el post para siempre.",
     "deletePostFailed": "No pudimos eliminar el post. Probá de nuevo.",
     "pawsCount_one": "{{count}} patita",
+    "pawsCount_cat_one": "{{count}} ronroneo",
     "pawsCount_other": "{{count}} patitas",
+    "pawsCount_cat_other": "{{count}} ronroneos",
     "deleteBarkFailed": "No pudimos eliminar el comentario. Probá de nuevo.",
     "barkModal": {
       "sendA11y": "Enviar ladrido",
