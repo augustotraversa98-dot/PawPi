@@ -14,6 +14,7 @@ export const GUARD_TARGETS = ['/onboarding', '/onboarding-photo', '/onboarding-p
 // Screens from which landing on onboarding/welcome is the normal flow (never reported).
 export const EXPECTED_FROM = [
   '/',
+  '/app/auth-callback',
   '/auth/expo-web-success',
   '/vet-business-access',
   ...GUARD_TARGETS,
