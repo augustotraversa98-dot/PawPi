@@ -325,6 +325,26 @@ describe('GET /api/pets/[id]/profile', () => {
     expect(queryText(5).toLowerCase()).toMatch(/p\.created_at,/);
   });
 
+  it('counts paws and barks only for the posts on the page, never by grouping every paw/bark in the app (health sweep 2026-12-11)', async () => {
+    auth.mockResolvedValue(SESSION);
+    sql
+      .mockResolvedValueOnce([PET_ROW])
+      .mockResolvedValueOnce([GUARD_OK])
+      .mockResolvedValueOnce([OWNER_ROW])
+      .mockResolvedValueOnce([STAT_ROW])
+      .mockResolvedValueOnce([VIEWER_OWNS_PET])
+      .mockResolvedValueOnce(POST_ROWS);
+
+    const res = await GET(req(), { params: { id: '2' } });
+    expect(res.status).toBe(200);
+
+    const postsSql = queryText(5).toLowerCase().replace(/\s+/g, ' ');
+    expect(postsSql).not.toContain('group by');
+    expect(postsSql).toContain('from post_paws pp where pp.post_id = p.id');
+    expect(postsSql).toContain('from post_barks pb where pb.post_id = p.id');
+    expect((await res.json()).posts[0]).toMatchObject({ paw_count: 5, bark_count: 1 });
+  });
+
   // ── Daily-moments gate (server-enforced; a client-only hide can be bypassed) ──
   describe('daily-moments gate', () => {
     const seedHead = () =>

@@ -191,15 +191,11 @@ async function GET(request, { params }) {
         -- The moment's byline shows how long ago it was posted (QA night N-01: it read "by Alex Rivera ·" with no time).
         p.created_at,
         p.is_daily_update,
-        COALESCE(paw.count, 0)::int as paw_count,
-        COALESCE(bark.count, 0)::int as bark_count
+        -- Counted per post on the page (index lookups on post_id), never by grouping every paw/bark in the app
+        -- first: that whole-table aggregate grew with all engagement and made this one of the slowest reads.
+        (SELECT COUNT(*) FROM post_paws pp WHERE pp.post_id = p.id)::int AS paw_count,
+        (SELECT COUNT(*) FROM post_barks pb WHERE pb.post_id = p.id)::int AS bark_count
       FROM posts p
-      LEFT JOIN (
-        SELECT post_id, COUNT(*) as count FROM post_paws GROUP BY post_id
-      ) paw ON p.id = paw.post_id
-      LEFT JOIN (
-        SELECT post_id, COUNT(*) as count FROM post_barks GROUP BY post_id
-      ) bark ON p.id = bark.post_id
       WHERE p.pet_id = ${petId}
         AND p.hidden_at IS NULL
       ORDER BY p.created_at DESC
