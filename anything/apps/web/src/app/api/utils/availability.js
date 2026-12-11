@@ -129,6 +129,20 @@ export function generateSlotsForDate(
     .sort((a, b) => (a.start < b.start ? -1 : a.start > b.start ? 1 : 0));
 }
 
+/**
+ * Drop every slot that starts at or before `now` — a past day, or an earlier time today, is
+ * never offered or bookable. Compared as absolute UTC instants, so it is right in every zone:
+ * "today" and "already gone" are the same moment for the owner and the clinic.
+ *
+ * @param {Array<{start:string,end:string}>} slots
+ * @param {Date} [now]
+ * @returns {Array<{start:string,end:string}>}
+ */
+export function dropPastSlots(slots, now = new Date()) {
+  const nowIso = now.toISOString();
+  return slots.filter((s) => s.start > nowIso);
+}
+
 /** Do two [start,end) ranges overlap? (ISO strings compare lexicographically as UTC.) */
 export function slotsOverlap(a, b) {
   return a.start < b.end && b.start < a.end;

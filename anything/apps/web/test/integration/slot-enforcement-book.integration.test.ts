@@ -5,7 +5,7 @@
 // same slots GET /availability produces. Providers with NO windows keep today's behavior.
 //
 // Provider time_zone is forced to UTC so 09:00 composes to 09:00Z (offset-free assertions).
-// 2026-07-01 is a Wednesday (weekday 2). Window 09:00–10:00 @30 → slots at 09:00 and 09:30.
+// 2099-07-01 (far future, so the no-past-bookings rule never trips) is a Wednesday (weekday 2). Window 09:00–10:00 @30 → slots at 09:00 and 09:30.
 
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { inject } from 'vitest';
@@ -24,7 +24,7 @@ let POST: (request: Request, ctx: { params: { id: string } }) => Promise<Respons
 const OWNER = { authUserId: 1, profileId: 1, username: 'owner', petId: 1, petName: 'Rex' };
 const BIZ = { authUserId: 2, profileId: 2, username: 'bizowner' };
 const PROVIDER_ID = 100;
-const DATE = '2026-07-01'; // Wednesday → weekday 2
+const DATE = '2099-07-01'; // Wednesday → weekday 2
 
 function bookRequest(body: unknown): Request {
   return new Request('http://localhost/api/providers/100/book', {
@@ -121,21 +121,21 @@ describe('POST /book — slot enforcement (provider WITH windows)', () => {
   it('enforcement applies when the client sends start_at/end_at (aligned → 201)', async () => {
     const res = await book({
       appointment_time: '09:30',
-      start_at: '2026-07-01T09:30:00.000Z',
-      end_at: '2026-07-01T10:00:00.000Z',
+      start_at: '2099-07-01T09:30:00.000Z',
+      end_at: '2099-07-01T10:00:00.000Z',
     });
     expect(res.status).toBe(201);
     const [row] = await raw`
       select start_at from vet_appointments where provider_id = ${PROVIDER_ID} and owner_user_id = ${OWNER.profileId}
     `;
-    expect(new Date(row.start_at).toISOString()).toBe('2026-07-01T09:30:00.000Z');
+    expect(new Date(row.start_at).toISOString()).toBe('2099-07-01T09:30:00.000Z');
   });
 
   it('a misaligned start_at (09:15) is rejected 422', async () => {
     const res = await book({
       appointment_time: '09:15',
-      start_at: '2026-07-01T09:15:00.000Z',
-      end_at: '2026-07-01T09:45:00.000Z',
+      start_at: '2099-07-01T09:15:00.000Z',
+      end_at: '2099-07-01T09:45:00.000Z',
     });
     expect(res.status).toBe(422);
   });
@@ -148,7 +148,7 @@ describe('POST /book — slot enforcement (provider WITH windows)', () => {
         (pet_id, owner_user_id, title, appointment_date, appointment_time,
          provider_id, capability, start_at, end_at, booking_status, source, status)
       values (${OWNER.petId}, ${OWNER.profileId}, 'Held', ${DATE}, '09:00',
-              ${PROVIDER_ID}, 'vet', '2026-07-01T09:00:00.000Z', '2026-07-01T09:30:00.000Z',
+              ${PROVIDER_ID}, 'vet', '2099-07-01T09:00:00.000Z', '2099-07-01T09:30:00.000Z',
               'confirmed', 'owner', 'scheduled')
     `;
     const res = await book({ appointment_time: '09:00' });

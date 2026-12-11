@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach, beforeAll, afterAll } from 'vitest';
 
 // GET/POST /api/providers/[id]/availability — generalized booking (2.4).
 // GET = owner-facing OPEN-slot read for a PUBLISHED provider (public read; resolveUserId
@@ -28,6 +28,17 @@ const postReq = (body) =>
     headers: { 'content-type': 'application/json' },
     body: JSON.stringify(body),
   });
+
+
+// The fixtures book/read mid-2026 dates; past slots are refused/hidden, so pin "now" before them
+// (only Date is faked — real timers keep running).
+beforeAll(() => {
+  vi.useFakeTimers({ toFake: ['Date'] });
+  vi.setSystemTime(new Date('2026-01-01T00:00:00.000Z'));
+});
+afterAll(() => {
+  vi.useRealTimers();
+});
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -87,6 +98,36 @@ describe('GET availability', () => {
     expect(body.availability[0].slots).toEqual([
       { start: '2026-06-15T13:00:00.000Z', end: '2026-06-15T14:00:00.000Z' },
     ]);
+  });
+
+  it('past days come back empty and today keeps only the times still ahead (clinic zone)', async () => {
+    auth.mockResolvedValue(SESSION);
+    // Friday 2026-12-11, 15:10 UTC = 12:10 in Buenos Aires.
+    vi.setSystemTime(new Date('2026-12-11T15:10:00.000Z'));
+    try {
+      sql
+        .mockResolvedValueOnce([PROFILE_ROW])
+        .mockResolvedValueOnce([
+          { id: 100, status: 'published', time_zone: 'America/Argentina/Buenos_Aires' },
+        ])
+        // windows: Tuesday AND Friday 09:00–14:00 hourly (BA local)
+        .mockResolvedValueOnce([
+          { weekday: 1, start_time: '09:00', end_time: '14:00', slot_minutes: 60, staff_user_id: null, capability: null },
+          { weekday: 4, start_time: '09:00', end_time: '14:00', slot_minutes: 60, staff_user_id: null, capability: null },
+        ])
+        .mockResolvedValueOnce([]); // no taken
+      const res = await GET(getReq('from=2026-12-01&to=2026-12-15'), PARAMS);
+      expect(res.status).toBe(200);
+      const body = await res.json();
+      const byDate = Object.fromEntries(body.availability.map((d) => [d.date, d.slots]));
+      expect(byDate['2026-12-01']).toEqual([]); // past Tuesday
+      expect(byDate['2026-12-08']).toEqual([]); // past Tuesday
+      // Today: 09–12 BA are gone; only 13:00 BA (= 16:00 UTC) is left.
+      expect(byDate['2026-12-11'].map((s) => s.start)).toEqual(['2026-12-11T16:00:00.000Z']);
+      expect(byDate['2026-12-15']).toHaveLength(5); // next Tuesday, all open
+    } finally {
+      vi.setSystemTime(new Date('2026-01-01T00:00:00.000Z'));
+    }
   });
 
   it('service_id → slots at the service duration (60-min service over a 30-min window)', async () => {

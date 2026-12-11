@@ -256,6 +256,34 @@ async function POST(request, { params }) {
     let resolvedStartAt = start_at ?? null;
     let resolvedEndAt = end_at ?? null;
 
+    // NO PAST BOOKINGS. The requested start (start_at, else appointment_date + appointment_time
+    // as wall-clock in the provider's zone) must still be ahead of now — a past day, or a time
+    // earlier today, is refused for every capability, slot-based or free-form. Compared as an
+    // absolute instant so it holds in any owner/clinic zone. Unparseable input is left to the
+    // checks below.
+    {
+      let requestedInstant = null;
+      if (start_at) {
+        const d = new Date(start_at);
+        if (!Number.isNaN(d.getTime())) requestedInstant = d;
+      } else if (
+        /^\d{4}-\d{2}-\d{2}$/.test(String(appointment_date)) &&
+        /^\d{1,2}:\d{2}/.test(String(appointment_time))
+      ) {
+        try {
+          requestedInstant = new Date(
+            composeIso(appointment_date, timeToMinutes(appointment_time), timeZone),
+          );
+        } catch {
+          requestedInstant = null; // e.g. 2026-02-31: not a real date, left to the checks below
+        }
+      }
+      if (requestedInstant && requestedInstant.getTime() <= Date.now()) {
+        await recordBehaviour({ surface: "booking", action: "refused", category: resolvedCapability, input: "tap", outcome: "refused" });
+        return Response.json({ error: "slot_in_past" }, { status: 422 });
+      }
+    }
+
     // Windows for the resolved capability (capability-specific OR provider-wide NULL), and
     // for the named staff member (theirs OR provider-wide NULL) when a staff booking. The
     // two tagged-template variants mirror GET /availability and keep us off the

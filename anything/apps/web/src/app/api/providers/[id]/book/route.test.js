@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach, beforeAll, afterAll } from 'vitest';
 
 // POST /api/providers/[id]/book — the pet's OWNER books a published provider.
 // Inserts a vet_appointments row carrying provider context (provider_id, source
@@ -52,6 +52,17 @@ const VALID = {
   appointment_date: '2026-07-01',
   appointment_time: '09:30',
 };
+
+
+// The fixtures book/read mid-2026 dates; past slots are refused/hidden, so pin "now" before them
+// (only Date is faked — real timers keep running).
+beforeAll(() => {
+  vi.useFakeTimers({ toFake: ['Date'] });
+  vi.setSystemTime(new Date('2026-01-01T00:00:00.000Z'));
+});
+afterAll(() => {
+  vi.useRealTimers();
+});
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -386,6 +397,68 @@ describe('POST /api/providers/[id]/book', () => {
       .mockResolvedValueOnce([{ id: 5 }]) // pet owned
       .mockResolvedValueOnce([SLOT_PROVIDER]) // provider (+ time_zone)
       .mockResolvedValueOnce([WINDOW]); // provider_availability: HAS a window
+
+  it('a past day (the Dec 1 bug) is refused 422 slot_in_past, never inserted', async () => {
+    auth.mockResolvedValue(SESSION);
+    vi.setSystemTime(new Date('2026-12-11T15:00:00.000Z'));
+    try {
+      sql
+        .mockResolvedValueOnce([PROFILE_ROW]) // profile
+        .mockResolvedValueOnce([{ id: 5 }]) // pet owned
+        .mockResolvedValueOnce([SLOT_PROVIDER]); // provider
+      const res = await POST(
+        bookReq({ petId: 5, appointment_date: '2026-12-01', appointment_time: '09:00' }),
+        PARAMS,
+      );
+      expect(res.status).toBe(422);
+      expect((await res.json()).error).toBe('slot_in_past');
+      expect(insertCall()).toBeUndefined();
+    } finally {
+      vi.setSystemTime(new Date('2026-01-01T00:00:00.000Z'));
+    }
+  });
+
+  it('an earlier time today (start_at already gone) is refused 422 slot_in_past', async () => {
+    auth.mockResolvedValue(SESSION);
+    vi.setSystemTime(new Date('2026-07-01T09:10:00.000Z'));
+    try {
+      sql
+        .mockResolvedValueOnce([PROFILE_ROW])
+        .mockResolvedValueOnce([{ id: 5 }])
+        .mockResolvedValueOnce([SLOT_PROVIDER]);
+      const res = await POST(
+        bookReq({
+          petId: 5,
+          appointment_date: '2026-07-01',
+          appointment_time: '09:00',
+          start_at: '2026-07-01T09:00:00.000Z',
+          end_at: '2026-07-01T09:30:00.000Z',
+        }),
+        PARAMS,
+      );
+      expect(res.status).toBe(422);
+      expect((await res.json()).error).toBe('slot_in_past');
+    } finally {
+      vi.setSystemTime(new Date('2026-01-01T00:00:00.000Z'));
+    }
+  });
+
+  it('a later time today still books (201)', async () => {
+    auth.mockResolvedValue(SESSION);
+    vi.setSystemTime(new Date('2026-07-01T09:10:00.000Z'));
+    try {
+      enforcedBase()
+        .mockResolvedValueOnce([]) // taken
+        .mockResolvedValueOnce([{ id: 1 }]); // insert
+      const res = await POST(
+        bookReq({ petId: 5, appointment_date: '2026-07-01', appointment_time: '09:30' }),
+        PARAMS,
+      );
+      expect(res.status).toBe(201);
+    } finally {
+      vi.setSystemTime(new Date('2026-01-01T00:00:00.000Z'));
+    }
+  });
 
   it('slot-based provider: an aligned in-window time books (201)', async () => {
     auth.mockResolvedValue(SESSION);
