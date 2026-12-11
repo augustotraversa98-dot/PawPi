@@ -61,35 +61,115 @@ const HEALTH_TODAY = { pathname: HEALTH_ROUTE, params: { section: "today" } };
 const STREAK_CATEGORY = "streak";
 const DAILY_RETURN_KIND = "daily_return";
 
+const hasRef = (ref) => ref != null && ref !== "";
+
+// Booking lifecycle (0080, 0174): subject_ref = the appointment id. walk_request_accepted carries the booking created for
+// the owner (subject_ref = booking id). All open that booking's summary.
+export const BOOKING_NOTIFICATION_TYPES = new Set([
+  "booking_requested",
+  "booking_confirmed",
+  "booking_declined",
+  "booking_cancelled",
+  "booking_rescheduled",
+]);
+// Adoption application lifecycle (0086): subject_ref = the application id; the owner's Applications list shows it.
+const ADOPTION_NOTIFICATION_TYPES = new Set(["adoption_under_review", "adoption_approved", "adoption_declined"]);
+// A paw, a bark (comment) or the app's own welcome paw: subject_ref = the POST id.
+export const POST_NOTIFICATION_TYPES = new Set(["paw", "bark", "welcome"]);
+
 /**
- * Where a SERVER notification type opens when it has a screen of its own, or null when the in-app inbox (which shows
- * the full sentence) is the right place. Shared by the OS push tap and the inbox row tap so both go to the same screen.
- * Only routes that exist and need no other parameter than the ones given here.
+ * The screen that shows ONE post. With the post's dog known, its profile opens with the post on top (`postId`), or with
+ * its barks open for a bark (`openBarks`). Without it, /post looks the dog up first (and says so when the post is gone).
  */
-export function serverNotificationRoute(type, subjectRef) {
+export function postRoute(postId, petId, { openBarks = false } = {}) {
+  if (!hasRef(postId)) return { pathname: "/(tabs)" };
+  const extra = openBarks ? { openBarks: "1" } : {};
+  if (hasRef(petId)) {
+    return { pathname: "/pet-profile", params: { petId: String(petId), postId: String(postId), ...extra } };
+  }
+  return { pathname: "/post", params: { postId: String(postId), ...extra } };
+}
+
+function parseBody(body) {
+  if (body == null || typeof body !== "string") return null;
+  try {
+    const parsed = JSON.parse(body);
+    return parsed && typeof parsed === "object" ? parsed : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Where a SERVER notification opens: the exact thing it is about (the post, the dog, the booking, the chat…), or null
+ * when the in-app inbox (which shows the full sentence, and any Accept / Decline) is the right place. Shared by the OS
+ * push tap and the inbox row tap so both go to the same screen. `extra` carries what the bell knows beyond the push:
+ * `petId` (the post's dog, for a post notification) and `body` (business notifications carry their ids there).
+ */
+export function serverNotificationRoute(type, subjectRef, extra = {}) {
+  // A paw, a bark or the welcome paw opens THAT post (it used to drop the person on the feed).
+  if (POST_NOTIFICATION_TYPES.has(type)) {
+    return postRoute(subjectRef, extra?.petId, { openBarks: type === "bark" });
+  }
+  // "Luna started following your pet" / "accepted your request" / "asked to follow": the other dog's profile
+  // (subject_ref = that dog). A push about a pending request opens the inbox instead, where it is answered (pushTapRoute).
+  if (type === "follow" || type === "follow_accepted" || type === "follow_request") {
+    return hasRef(subjectRef) ? { pathname: "/pet-profile", params: { petId: String(subjectRef) } } : null;
+  }
+  if (BOOKING_NOTIFICATION_TYPES.has(type) || type === "walk_request_accepted") {
+    return hasRef(subjectRef)
+      ? { pathname: "/service/booking-summary", params: { id: String(subjectRef) } }
+      : { pathname: "/service/past-bookings" };
+  }
+  if (ADOPTION_NOTIFICATION_TYPES.has(type)) return { pathname: "/service/adoption", params: { tab: "applications" } };
   if (type === "pet_share_invite") return { pathname: "/pet-sharing", params: { tab: "shared" } };
   if (PET_SHARE_OWNER_TYPES.has(type)) {
-    return subjectRef != null && subjectRef !== ""
-      ? { pathname: "/pet-sharing", params: { petId: String(subjectRef) } }
-      : { pathname: "/pet-sharing" };
+    return hasRef(subjectRef) ? { pathname: "/pet-sharing", params: { petId: String(subjectRef) } } : { pathname: "/pet-sharing" };
   }
   // A friend's dog is missing / someone saw mine: the lost & found board (subject_ref is a pet OR a report id).
   if (type === "lost_alert") return { pathname: "/lost-found" };
   // Pack streak invites, answers and boops are answered on the Pack streaks card in Health > Today.
   if (type === "pack_invite" || type === "pack_accepted" || type === "boop") return HEALTH_TODAY;
-  // A vet sent a treatment reminder (0177): it is reviewed and accepted on Health > Today.
-  if (type === "care_plan_sent") return HEALTH_TODAY;
-  // Business (staff) pushes: the business hub tab that lists it.
-  if (type === "biz_booking" || type === "biz_booking_change") return { pathname: "/business/bookings" };
-  if (type === "biz_message") return { pathname: "/business/messages" };
+  // A vet sent a treatment reminder (0177, subject_ref = the pet): reviewed and accepted on Health > Today, for that dog.
+  if (type === "care_plan_sent") {
+    return hasRef(subjectRef)
+      ? { pathname: HEALTH_ROUTE, params: { section: "today", petId: String(subjectRef) } }
+      : HEALTH_TODAY;
+  }
+  // Business (staff) notifications.
+  // A booking (subject_ref = appointment id): the Bookings tab with that booking picked out.
+  if (type === "biz_booking" || type === "biz_booking_change") {
+    return hasRef(subjectRef)
+      ? { pathname: "/business/bookings", params: { bookingId: String(subjectRef) } }
+      : { pathname: "/business/bookings" };
+  }
+  // A customer wrote (subject_ref = thread id): that conversation, on the business side (meUserId present = staff).
+  if (type === "biz_message") {
+    return hasRef(subjectRef)
+      ? { pathname: "/provider-chat", params: { threadId: String(subjectRef), meUserId: "" } }
+      : { pathname: "/business/messages" };
+  }
+  if (type === "biz_adoption_application") return { pathname: "/business-adoption" };
+  // A paw or a comment on one of the business's posts: that post (its comments), when the bell knows the business.
+  if (type === "biz_post_engagement") {
+    const providerId = parseBody(extra?.body)?.provider_id ?? extra?.providerId;
+    return hasRef(subjectRef) && hasRef(providerId)
+      ? { pathname: "/service/provider-post", params: { providerId: String(providerId), postId: String(subjectRef) } }
+      : { pathname: "/business/profile" };
+  }
+  if (type === "biz_follow") return { pathname: "/business/profile" };
   // "Rex's week" / "We miss you, Rex": open that screen for THAT dog (subject_ref = pet id) instead of the inbox,
   // where a second tap then opened the ACTIVE dog's — the wrong dog for a multi-dog owner.
   if (type === "weekly_digest" || type === "winback") {
     const pathname = type === "weekly_digest" ? "/weekly-digest" : "/welcome-back";
-    return subjectRef != null && subjectRef !== "" ? { pathname, params: { petId: String(subjectRef) } } : { pathname };
+    return hasRef(subjectRef) ? { pathname, params: { petId: String(subjectRef) } } : { pathname };
   }
-  // A walker's incoming request ("walk now"): straight to the walker workspace where it is answered.
-  if (type === "walk_request_targeted" || type === "walk_request_broadcast") return { pathname: "/walker-walks" };
+  // A walker's incoming request ("walk now") or one another walker took: the walker workspace.
+  if (type === "walk_request_targeted" || type === "walk_request_broadcast" || type === "walk_request_taken") {
+    return { pathname: "/walker-walks" };
+  }
+  // Orders, reviews and payouts are managed on the web dashboard; record-access changes, finder messages and reports
+  // are read on their card in the inbox.
   return null;
 }
 
@@ -135,9 +215,8 @@ export function reminderActionRoute(data, actionIdentifier) {
 
 /**
  * Route for the `data` payload of an OS notification tap. Reminders go to Health; a request
- * to see a record goes to Data access; every other server push (bookings, walk requests,
- * messages…) opens the in-app inbox, which lists it with its own tap-through. Never returns
- * a route that does not exist; returns null only when there is nothing to open.
+ * to see a record goes to Data access; a server push opens what it is about (serverNotificationRoute), or the in-app
+ * inbox when it has no screen of its own. Never returns a route that does not exist.
  */
 export function pushTapRoute(data) {
   if (!data || typeof data !== "object") return { pathname: INBOX_ROUTE };
@@ -150,7 +229,9 @@ export function pushTapRoute(data) {
   if (data.kind === DAILY_RETURN_KIND) return { pathname: "/(tabs)" };
   // A request to see a record, or a business's answer to the owner's invitation.
   if (OWNER_ACCESS_TYPES.has(data.type)) return { pathname: DATA_ACCESS_ROUTE };
-  return serverNotificationRoute(data.type, data.subjectRef) ?? { pathname: INBOX_ROUTE };
+  // A pending follow request is answered (Accept / Decline) at the top of the inbox.
+  if (data.type === "follow_request") return { pathname: INBOX_ROUTE };
+  return serverNotificationRoute(data.type, data.subjectRef, { petId: data.petId }) ?? { pathname: INBOX_ROUTE };
 }
 
 let navigationReady = false;

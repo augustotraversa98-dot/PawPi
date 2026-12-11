@@ -25,6 +25,7 @@ import {
   registerNotificationTapRouting,
   registerSharingNotificationRefresh,
   serverNotificationRoute,
+  postRoute,
   markNavigationReady,
   __resetNotificationDeepLinkForTests,
 } from "./notificationDeepLink";
@@ -76,8 +77,8 @@ describe("pushTapRoute", () => {
     expect(pushTapRoute({ reminderId: "r1", type: "medication" }).pathname).toBe("/(tabs)/health");
   });
 
-  test("server pushes and unknown payloads open the in-app inbox", () => {
-    expect(pushTapRoute({ type: "booking_confirmed", subjectRef: "b:1" })).toEqual({ pathname: "/notifications" });
+  test("server pushes without a screen of their own, and unknown payloads, open the in-app inbox", () => {
+    expect(pushTapRoute({ type: "biz_order", subjectRef: "4" })).toEqual({ pathname: "/notifications" });
     expect(pushTapRoute(undefined)).toEqual({ pathname: "/notifications" });
     expect(pushTapRoute("junk")).toEqual({ pathname: "/notifications" });
   });
@@ -203,9 +204,12 @@ describe("R4-2 outside-the-flow taps", () => {
     expect(pushTapRoute({ type: "pet_share_owner_deleted", subjectRef: "12" })).toEqual({ pathname: "/notifications" });
   });
 
-  test("lost alerts open the lost & found board; business pushes open the hub tab", () => {
+  test("lost alerts open the lost & found board; business pushes without an id open the hub tab", () => {
     expect(pushTapRoute({ type: "lost_alert", subjectRef: "9" })).toEqual({ pathname: "/lost-found" });
-    expect(pushTapRoute({ type: "biz_booking", subjectRef: "5" })).toEqual({ pathname: "/business/bookings" });
+    expect(pushTapRoute({ type: "biz_booking", subjectRef: "5" })).toEqual({
+      pathname: "/business/bookings",
+      params: { bookingId: "5" },
+    });
     expect(pushTapRoute({ type: "biz_booking_change" })).toEqual({ pathname: "/business/bookings" });
     expect(pushTapRoute({ type: "biz_message" })).toEqual({ pathname: "/business/messages" });
     // Types with no screen of their own keep the inbox.
@@ -226,7 +230,7 @@ describe("R4-2 outside-the-flow taps", () => {
     for (const type of ["pack_invite", "pack_accepted", "boop"]) {
       expect(serverNotificationRoute(type, "1")).toEqual({ pathname: "/(tabs)/health", params: { section: "today" } });
     }
-    for (const type of ["paw", "bark", "follow", undefined, null, "anything_new"]) {
+    for (const type of ["biz_order", "emergency_contact", undefined, null, "anything_new"]) {
       expect(serverNotificationRoute(type, "1")).toBeNull();
     }
   });
@@ -248,7 +252,7 @@ describe("R4-2 outside-the-flow taps", () => {
       registerNotificationTapRouting();
       await flush();
       markNavigationReady(destination);
-      expect(mockPush).toHaveBeenCalledWith({ pathname: "/notifications" });
+      expect(mockPush).toHaveBeenCalledWith({ pathname: "/service/past-bookings" });
     }
   });
 
@@ -269,5 +273,80 @@ describe("R4-2 outside-the-flow taps", () => {
     expect(qc.invalidateQueries).not.toHaveBeenCalled();
     received({ request: { content: { data: { type: "pet_share_revoked", subjectRef: "4" } } } });
     expect(qc.invalidateQueries).toHaveBeenCalledWith({ queryKey: ["pets"] });
+  });
+});
+
+// Every notification opens the exact thing it refers to (bell row and push alike).
+describe("notifications open what they are about", () => {
+  test("the welcome paw and a paw open THAT post on its dog's profile", () => {
+    for (const type of ["welcome", "paw"]) {
+      expect(serverNotificationRoute(type, "55", { petId: 9 })).toEqual({
+        pathname: "/pet-profile",
+        params: { petId: "9", postId: "55" },
+      });
+    }
+  });
+
+  test("a bark opens the post's barks", () => {
+    expect(serverNotificationRoute("bark", "55", { petId: "9" })).toEqual({
+      pathname: "/pet-profile",
+      params: { petId: "9", postId: "55", openBarks: "1" },
+    });
+  });
+
+  test("a push knows only the post: /post looks up its dog; no post id falls back to the feed", () => {
+    expect(pushTapRoute({ type: "paw", subjectRef: "55" })).toEqual({ pathname: "/post", params: { postId: "55" } });
+    expect(pushTapRoute({ type: "bark", subjectRef: "55" })).toEqual({
+      pathname: "/post",
+      params: { postId: "55", openBarks: "1" },
+    });
+    expect(postRoute(null, null)).toEqual({ pathname: "/(tabs)" });
+  });
+
+  test("follows open the other dog; a pending follow request push opens the inbox where it is answered", () => {
+    for (const type of ["follow", "follow_accepted", "follow_request"]) {
+      expect(serverNotificationRoute(type, "12")).toEqual({ pathname: "/pet-profile", params: { petId: "12" } });
+    }
+    expect(pushTapRoute({ type: "follow", subjectRef: "12" })).toEqual({ pathname: "/pet-profile", params: { petId: "12" } });
+    expect(pushTapRoute({ type: "follow_request", subjectRef: "12" })).toEqual({ pathname: "/notifications" });
+  });
+
+  test("bookings and an accepted walk open that booking", () => {
+    for (const type of ["booking_confirmed", "booking_cancelled", "booking_rescheduled", "walk_request_accepted"]) {
+      expect(pushTapRoute({ type, subjectRef: "77" })).toEqual({
+        pathname: "/service/booking-summary",
+        params: { id: "77" },
+      });
+    }
+  });
+
+  test("adoption answers open the applications; a vet treatment opens Today for that dog", () => {
+    expect(pushTapRoute({ type: "adoption_approved", subjectRef: "3" })).toEqual({
+      pathname: "/service/adoption",
+      params: { tab: "applications" },
+    });
+    expect(pushTapRoute({ type: "care_plan_sent", subjectRef: "8" })).toEqual({
+      pathname: "/(tabs)/health",
+      params: { section: "today", petId: "8" },
+    });
+  });
+
+  test("business: the booking picked out, the chat itself, the post with its comments", () => {
+    expect(pushTapRoute({ type: "biz_booking", subjectRef: "41" })).toEqual({
+      pathname: "/business/bookings",
+      params: { bookingId: "41" },
+    });
+    expect(pushTapRoute({ type: "biz_message", subjectRef: "6" })).toEqual({
+      pathname: "/provider-chat",
+      params: { threadId: "6", meUserId: "" },
+    });
+    expect(
+      serverNotificationRoute("biz_post_engagement", "300", { body: JSON.stringify({ kind: "paw", post_id: 300, provider_id: 4 }) }),
+    ).toEqual({ pathname: "/service/provider-post", params: { providerId: "4", postId: "300" } });
+    // An older row without the business id: the business's page, where its posts are.
+    expect(serverNotificationRoute("biz_post_engagement", "300", { body: '{"kind":"paw"}' })).toEqual({
+      pathname: "/business/profile",
+    });
+    expect(pushTapRoute({ type: "biz_adoption_application", subjectRef: "2" })).toEqual({ pathname: "/business-adoption" });
   });
 });

@@ -126,6 +126,64 @@ describe('GET /api/pets/[id]/profile', () => {
     expect(body.posts).toEqual(POST_ROWS);
   });
 
+  it('?postId= on the grid page: focusPost is that row, no extra read', async () => {
+    auth.mockResolvedValue(SESSION);
+    sql
+      .mockResolvedValueOnce([PET_ROW])
+      .mockResolvedValueOnce([GUARD_OK])
+      .mockResolvedValueOnce([OWNER_ROW])
+      .mockResolvedValueOnce([STAT_ROW])
+      .mockResolvedValueOnce([VIEWER_OWNS_PET])
+      .mockResolvedValueOnce(POST_ROWS);
+    const res = await GET(req('?postId=10'), { params: { id: '2' } });
+    const body = await res.json();
+    expect(body.focusPost).toEqual(POST_ROWS[0]);
+    expect(sql).toHaveBeenCalledTimes(6);
+  });
+
+  it('?postId= beyond the grid page: reads that one post of THIS pet; null when gone', async () => {
+    auth.mockResolvedValue(SESSION);
+    const OLD = { ...POST_ROWS[0], id: 3 };
+    sql
+      .mockResolvedValueOnce([PET_ROW])
+      .mockResolvedValueOnce([GUARD_OK])
+      .mockResolvedValueOnce([OWNER_ROW])
+      .mockResolvedValueOnce([STAT_ROW])
+      .mockResolvedValueOnce([VIEWER_OWNS_PET])
+      .mockResolvedValueOnce(POST_ROWS)
+      .mockResolvedValueOnce([OLD]);
+    let body = await (await GET(req('?postId=3'), { params: { id: '2' } })).json();
+    expect(body.focusPost).toEqual(OLD);
+    expect(queryText(6)).toContain('p.pet_id = ');
+    expect(queryText(6)).toContain('hidden_at IS NULL');
+    expect(queryValues(6)).toEqual([3, 2]);
+
+    vi.clearAllMocks();
+    sql
+      .mockResolvedValueOnce([PET_ROW])
+      .mockResolvedValueOnce([GUARD_OK])
+      .mockResolvedValueOnce([OWNER_ROW])
+      .mockResolvedValueOnce([STAT_ROW])
+      .mockResolvedValueOnce([VIEWER_OWNS_PET])
+      .mockResolvedValueOnce(POST_ROWS)
+      .mockResolvedValueOnce([]);
+    body = await (await GET(req('?postId=3'), { params: { id: '2' } })).json();
+    expect(body.focusPost).toBeNull();
+  });
+
+  it('no ?postId=: no focusPost key', async () => {
+    auth.mockResolvedValue(SESSION);
+    sql
+      .mockResolvedValueOnce([PET_ROW])
+      .mockResolvedValueOnce([GUARD_OK])
+      .mockResolvedValueOnce([OWNER_ROW])
+      .mockResolvedValueOnce([STAT_ROW])
+      .mockResolvedValueOnce([VIEWER_OWNS_PET])
+      .mockResolvedValueOnce(POST_ROWS);
+    const body = await (await GET(req(), { params: { id: '2' } })).json();
+    expect(body).not.toHaveProperty('focusPost');
+  });
+
   it('isFollowing flips true when viewerPetId follows the pet', async () => {
     auth.mockResolvedValue(SESSION);
     // 0 pet, 1 guard, 2 owner, 3 stats, 4 follow check (non-empty), 5 viewer, 6 posts

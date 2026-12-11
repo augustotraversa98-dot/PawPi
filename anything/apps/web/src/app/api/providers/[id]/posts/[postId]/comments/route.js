@@ -186,7 +186,7 @@ async function POST(request, { params }) {
       actor: userId,
       type: "biz_post_engagement",
       subjectRef: postId,
-      body: bizNotifyBody({ kind: "comment", post_id: Number(postId) }),
+      body: bizNotifyBody({ kind: "comment", post_id: Number(postId), provider_id: Number(providerId) }),
     });
 
     return Response.json(

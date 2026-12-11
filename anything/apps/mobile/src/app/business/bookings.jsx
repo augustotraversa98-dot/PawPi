@@ -1,7 +1,7 @@
 import React, { useCallback, useMemo, useRef } from "react";
 import { View, Text, ActivityIndicator, Alert } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { useRouter } from "expo-router";
+import { useRouter, useLocalSearchParams } from "expo-router";
 import { useTranslation } from "react-i18next";
 import {
   CalendarClock,
@@ -66,7 +66,7 @@ function StatusChip({ status, t }) {
   );
 }
 
-function BookingCard({ booking, t, onConfirm, onDecline, onStartWalk, acting }) {
+function BookingCard({ booking, t, onConfirm, onDecline, onStartWalk, acting, highlighted = false }) {
   const acts = bookingActions(booking);
   const isWalk = booking.capability === "walker";
   const when = [
@@ -82,8 +82,8 @@ function BookingCard({ booking, t, onConfirm, onDecline, onStartWalk, acting }) 
       style={{
         backgroundColor: COLORS.card,
         borderRadius: RADIUS.card,
-        borderWidth: 1,
-        borderColor: COLORS.peach,
+        borderWidth: highlighted ? 2 : 1,
+        borderColor: highlighted ? COLORS.coral : COLORS.peach,
         padding: SPACING.lg,
         marginBottom: SPACING.md,
       }}
@@ -216,6 +216,13 @@ export default function BusinessBookings() {
     refetch,
   } = useProviderBookings(providerId);
   const bookings = bookingsData ?? [];
+  // Opened from a notification about one booking (?bookingId=): that booking sits first, outlined, even when it has
+  // left the agenda (a cancellation, or a past date), so the tap always lands on the thing it was about.
+  const params = useLocalSearchParams();
+  const focusBookingId = (Array.isArray(params.bookingId) ? params.bookingId[0] : params.bookingId) || null;
+  const focusedBooking = focusBookingId
+    ? bookings.find((b) => String(b.id) === String(focusBookingId)) ?? null
+    : null;
   const bookingAction = useBookingAction(providerId);
 
   // Upcoming + active only (requested/confirmed, date >= today), chronological. Declined/
@@ -237,6 +244,7 @@ export default function BusinessBookings() {
         return ka < kb ? -1 : ka > kb ? 1 : Number(a.id) - Number(b.id);
       });
   }, [bookings]);
+  const agenda = focusedBooking ? upcoming.filter((b) => String(b.id) !== String(focusedBooking.id)) : upcoming;
 
   const acting = bookingAction.isPending;
 
@@ -325,7 +333,19 @@ export default function BusinessBookings() {
           refetch={refetch}
           contentContainerStyle={{ padding: SPACING.xl, paddingBottom: insets.bottom + 90 }}
         >
-          {upcoming.length === 0 ? (
+          {focusedBooking ? (
+            <BookingCard
+              key={`focus-${focusedBooking.id}`}
+              booking={focusedBooking}
+              t={t}
+              acting={acting}
+              highlighted
+              onConfirm={onConfirm}
+              onDecline={onDecline}
+              onStartWalk={() => router.push("/walker-walks")}
+            />
+          ) : null}
+          {agenda.length === 0 && !focusedBooking ? (
             <View style={{ alignItems: "center", paddingVertical: SPACING.huge }}>
               <CalendarClock size={40} color={COLORS.mutedBrown} />
               <Text style={[TYPE.headline, { color: COLORS.warmBrown, marginTop: SPACING.md }]}>
@@ -341,7 +361,7 @@ export default function BusinessBookings() {
               </Text>
             </View>
           ) : (
-            upcoming.map((booking) => (
+            agenda.map((booking) => (
               <BookingCard
                 key={booking.id}
                 booking={booking}
