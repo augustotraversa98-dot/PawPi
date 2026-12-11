@@ -2,6 +2,7 @@ import { AsyncLocalStorage } from 'node:async_hooks';
 import postgres from 'postgres';
 import { observeQuery } from '../../../lib/telemetry/dbMetrics.js';
 import { singleFlightEnabled, preparedStatementsAllowed } from './singleFlight.js';
+import { porsagerSsl } from './dbSsl.js';
 
 const NullishQueryFunction = () => {
   throw new Error(
@@ -53,7 +54,7 @@ function createSql(connectionString) {
     username: decodeURIComponent(u.username),
     password: decodeURIComponent(u.password),
     prepare,
-    ssl: process.env.DATABASE_SSL === 'disable' ? false : 'require',
+    ssl: porsagerSsl(), // utils/dbSsl.js: checks the server certificate once DATABASE_CA_CERT is set
     types: { int8: INT8_AS_NUMBER },
     // PERF (docs/perf-audit-2026-10-23.md, finding 5): porsager's default recycles each connection after a
     // random 30-60 minutes, and every NEW connection costs TCP + TLS + auth + a type-fetch query (~3-5

@@ -27,7 +27,8 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-describe('GET /api/auth/mobile-return — default (nonce NOT enforced): behaviour is unchanged', () => {
+describe('GET /api/auth/mobile-return — report-only (MOBILE_RETURN_REQUIRE_NONCE=0, the emergency switch)', () => {
+  beforeEach(() => vi.stubEnv('MOBILE_RETURN_REQUIRE_NONCE', '0'));
   it('still hands the token back with a session and no nonce (and logs that it was unbound)', async () => {
     const res = await call('/api/auth/mobile-return');
     expect(res.status).toBe(302);
@@ -47,7 +48,13 @@ describe('GET /api/auth/mobile-return — default (nonce NOT enforced): behaviou
   });
 });
 
-describe('GET /api/auth/mobile-return — enforced (MOBILE_RETURN_REQUIRE_NONCE=1)', () => {
+describe('GET /api/auth/mobile-return — enforced (the default)', () => {
+  it('refuses a session with no nonce when the variable is unset (no token leaves for pawpi://)', async () => {
+    vi.stubEnv('MOBILE_RETURN_REQUIRE_NONCE', '');
+    const res = await call('/api/auth/mobile-return?return=pawpi://evil');
+    expect(loc(res)).toBe('pawpi://evil?error=unauthorized');
+    expect(loc(res)).not.toContain('token=');
+  });
   beforeEach(() => vi.stubEnv('MOBILE_RETURN_REQUIRE_NONCE', '1'));
 
   it('hands the token back only when the cookie and the URL nonce match', async () => {

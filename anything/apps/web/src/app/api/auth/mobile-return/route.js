@@ -25,8 +25,8 @@ import {
 // redirect. The token travels solely OS→app over the custom scheme; no web server sees it.
 //
 // Flow binding: the token is only handed out when the one-time nonce that /api/auth/mobile-start put in a cookie in THIS
-// browser matches the `n` the callbackUrl carried (utils/mobileNonce.js). Enforced when MOBILE_RETURN_REQUIRE_NONCE=1; otherwise
-// a mismatch is only logged and behaviour is unchanged.
+// browser matches the `n` the callbackUrl carried (utils/mobileNonce.js). Enforced by default; MOBILE_RETURN_REQUIRE_NONCE=0
+// is the emergency switch back to report-only (a mismatch is then only logged).
 
 const DEFAULT_RETURN = "pawpi://auth-callback";
 const ALLOWED_SCHEME = "pawpi://";
@@ -80,7 +80,7 @@ export async function GET(request) {
     if (nonceEnforced()) {
       return redirectTo(`${returnBase}${sep}error=unauthorized`, isSecure);
     }
-    console.warn("[mobile-return] no matching sign-in nonce (report-only; set MOBILE_RETURN_REQUIRE_NONCE=1 to enforce)");
+    console.warn("[mobile-return] no matching sign-in nonce (report-only because MOBILE_RETURN_REQUIRE_NONCE=0)");
   }
 
   const params = new URLSearchParams({ token: raw });
