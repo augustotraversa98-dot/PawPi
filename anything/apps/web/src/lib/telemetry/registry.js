@@ -90,6 +90,7 @@ export const SCREENS = [
   '/onboarding-photo-preview',
   '/pet-profile',
   '/pet-sharing',
+  '/post',
   '/provider-chat',
   '/provider-messages',
   '/quick-add',
