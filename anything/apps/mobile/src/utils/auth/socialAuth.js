@@ -14,10 +14,11 @@ import * as AppleAuthentication from "expo-apple-authentication";
 import * as Crypto from "expo-crypto";
 import * as WebBrowser from "expo-web-browser";
 import { nativeFetch } from "@/__create/fetch";
-import { Platform } from "react-native";
+import { Linking, Platform } from "react-native";
 import {
   authReturnUrl,
   buildGoogleStartUrl,
+  listenForAuthReturn,
   parseAuthReturnError,
   parseAuthReturnUrl,
 } from "./socialAuthShared";
@@ -134,8 +135,20 @@ export async function signInWithApple() {
 export async function signInWithGoogle() {
   const returnUrl = authReturnUrl({ platform: Platform.OS });
   const startUrl = buildGoogleStartUrl(BASE_URL, returnUrl);
-  const result = await WebBrowser.openAuthSessionAsync(startUrl, returnUrl);
-  if (result.type !== "success" || !result.url) {
+  // Android: also keep our own ear on the return link, in case it lands just after the browser session reports
+  // "dismissed" (the https App Link brings the app forward first). See listenForAuthReturn.
+  const late = Platform.OS === "android" ? listenForAuthReturn((h) => Linking.addEventListener("url", h), returnUrl) : null;
+  let result;
+  try {
+    result = await WebBrowser.openAuthSessionAsync(startUrl, returnUrl);
+    if ((result?.type !== "success" || !result?.url) && late) {
+      const url = await late.take();
+      if (url) result = { type: "success", url };
+    }
+  } finally {
+    late?.stop();
+  }
+  if (result?.type !== "success" || !result?.url) {
     // dismiss / cancel / locked — nothing to store.
     return null;
   }
