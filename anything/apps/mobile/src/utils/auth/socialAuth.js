@@ -12,6 +12,7 @@
 
 import * as AppleAuthentication from "expo-apple-authentication";
 import * as Crypto from "expo-crypto";
+import * as ExpoLinking from "expo-linking";
 import * as WebBrowser from "expo-web-browser";
 import { nativeFetch } from "@/__create/fetch";
 import { Linking, Platform } from "react-native";
@@ -135,9 +136,13 @@ export async function signInWithApple() {
 export async function signInWithGoogle() {
   const returnUrl = authReturnUrl({ platform: Platform.OS });
   const startUrl = buildGoogleStartUrl(BASE_URL, returnUrl);
-  // Android: also keep our own ear on the return link, in case it lands just after the browser session reports
-  // "dismissed" (the https App Link brings the app forward first). See listenForAuthReturn.
-  const late = Platform.OS === "android" ? listenForAuthReturn((h) => Linking.addEventListener("url", h), returnUrl) : null;
+  // Android: also look for the return link ourselves. With the https App Link the browser session reports "dismissed"
+  // and its url event never fires; the link still arrives as the app's launch URL and through the /app/auth-callback
+  // route. See listenForAuthReturn.
+  const late =
+    Platform.OS === "android"
+      ? listenForAuthReturn((h) => Linking.addEventListener("url", h), returnUrl, { getUrl: () => ExpoLinking.getLinkingURL() })
+      : null;
   let result;
   try {
     result = await WebBrowser.openAuthSessionAsync(startUrl, returnUrl);
