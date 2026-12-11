@@ -34,7 +34,6 @@ import { useFeedData } from "@/hooks/useFeedData";
 import { useTogglePaw, useUpdatePostCaption, useDeletePost } from "@/hooks/useFeedPosts";
 import {
   usePetSocialProfile,
-  usePetProfileFocusPost,
   useToggleFollow,
 } from "@/hooks/usePetSocialProfile";
 import { formatPetAge, getDisplayAgeParts } from "@/utils/petAge";
@@ -211,7 +210,27 @@ export default function PetProfileScreen({ embedded = false }) {
   const postInGrid = focusPostId ? posts.find((p) => String(p.id) === String(focusPostId)) ?? null : null;
   const focusBlocked = privateLocked || serverLocked;
   const needsFocusRead = !!focusPostId && !!profile && !focusBlocked && !postInGrid;
-  const focusRead = usePetProfileFocusPost(petId, viewerPetId, focusPostId, { enabled: needsFocusRead });
+  // A plain one-off read (not a query hook): it runs at most once per notification tap.
+  const [focusRead, setFocusRead] = useState({ isSuccess: false, isError: false, data: null });
+  useEffect(() => {
+    if (!needsFocusRead) return undefined;
+    let cancelled = false;
+    (async () => {
+      try {
+        const qs = new URLSearchParams({ postId: String(focusPostId), limit: "1" });
+        if (viewerPetId) qs.set("viewerPetId", String(viewerPetId));
+        const response = await fetch(`/api/pets/${petId}/profile?${qs.toString()}`);
+        if (!response.ok) throw new Error("Failed to fetch post");
+        const body = await response.json();
+        if (!cancelled) setFocusRead({ isSuccess: true, isError: false, data: body?.focusPost ?? null });
+      } catch {
+        if (!cancelled) setFocusRead({ isSuccess: false, isError: true, data: null });
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [needsFocusRead, focusPostId, petId, viewerPetId]);
   const handledFocusPostRef = useRef(null);
   useEffect(() => {
     if (!focusPostId || handledFocusPostRef.current === focusPostId || !profile || awaitingUnlock) return;

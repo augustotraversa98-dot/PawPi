@@ -34,26 +34,6 @@ export function usePetSocialProfile(petId, viewerPetId) {
   });
 }
 
-// One post of this dog, opened from a notification (a paw, a bark, the welcome paw) when the profile's grid page does not
-// reach it (an older post). Same read and the same gates as the profile (private account, daily-moments lock): the
-// server answers `focusPost` = the post, or null when it is gone. Only enabled by the caller when it is needed.
-export function usePetProfileFocusPost(petId, viewerPetId, postId, { enabled = true } = {}) {
-  return useQuery({
-    queryKey: ["petProfileFocusPost", petId, viewerPetId ?? null, postId],
-    queryFn: async () => {
-      const qs = new URLSearchParams({ postId: String(postId), limit: "1" });
-      if (viewerPetId) qs.set("viewerPetId", String(viewerPetId));
-      const response = await fetch(`/api/pets/${petId}/profile?${qs.toString()}`);
-      if (!response.ok) throw new Error("Failed to fetch post");
-      const body = await response.json();
-      return body?.focusPost ?? null;
-    },
-    enabled: enabled && !!petId && !!postId,
-    staleTime: 30 * 1000,
-    retry: 1,
-  });
-}
-
 // Followers / Following list for a pet (ticket 2.61). rel = "followers" |
 // "following". Returns public pet cards each with an `is_following` flag for the
 // viewer's active pet, so the row toggle renders correct in one round-trip.
