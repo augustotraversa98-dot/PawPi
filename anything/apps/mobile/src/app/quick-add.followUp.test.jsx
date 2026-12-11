@@ -245,3 +245,47 @@ describe("talk mode (?talk=1)", () => {
     expect(screen.getByTestId("quick-add-review")).toBeTruthy();
   });
 });
+
+describe("drafts: nothing said is lost", () => {
+  const AsyncStorageModule = require("@react-native-async-storage/async-storage");
+  const AsyncStorage = AsyncStorageModule.default ?? AsyncStorageModule;
+  const { readEntries, saveEntry } = require("@/utils/smartEntry/drafts");
+  beforeEach(async () => {
+    await AsyncStorage.clear();
+    proposal = {
+      items: [{ id: "i1", type: "weight", fields: { weight: 12.4, weight_unit: "kg", date: "2026-12-10" }, source_quote: "Mango pesa 12,4 kg", confidence: "high", missing: [] }],
+      questions: [],
+    };
+  });
+
+  it("the sentence and the review are kept as a draft, and move to the history once saved", async () => {
+    const screen = render(<QuickAddScreen />);
+    await toReview(screen, "Mango pesa 12,4 kg");
+    await act(async () => {
+      jest.advanceTimersByTime(700);
+    });
+    await waitFor(async () => expect((await readEntries(3))[0]).toMatchObject({ status: "draft", text: "Mango pesa 12,4 kg" }));
+    expect((await readEntries(3))[0].review.drafts).toHaveLength(1);
+    await press(screen, "quick-add-save");
+    await waitFor(() => screen.getByTestId("quick-add-done"));
+    await act(async () => {
+      jest.advanceTimersByTime(700);
+    });
+    await waitFor(async () => expect((await readEntries(3))[0]).toMatchObject({ status: "submitted", savedIds: ["i1"] }));
+  });
+
+  it("?draft=… puts the review back, and what was already saved is never sent again", async () => {
+    await saveEntry(3, {
+      id: "qa-x",
+      status: "draft",
+      text: "Mango pesa 12,4 kg",
+      savedIds: [],
+      review: { petId: 7, today: "2026-12-10", locale: "es", spoken: false, questions: [], drafts: [{ id: "i1", type: "weight", fields: { weight: "12,4", weight_unit: "kg", date: "2026-12-10" }, quote: "Mango pesa 12,4 kg", confidence: "high", selected: true, petId: 7 }] },
+    });
+    mockParams = { draft: "qa-x" };
+    const screen = render(<QuickAddScreen />);
+    await waitFor(() => screen.getByTestId("quick-add-save"));
+    expect(global.fetch.mock.calls.filter(([url]) => url === "/api/smart-entry/parse")).toHaveLength(0);
+    expect(screen.getByTestId("check-i1").props.accessibilityState.checked).toBe(true);
+  });
+});

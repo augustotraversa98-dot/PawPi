@@ -9,7 +9,7 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 const mockPush = jest.fn();
 jest.mock("expo-router", () => ({ useRouter: () => ({ push: mockPush, back: jest.fn() }) }));
 let mockFocused = true;
-jest.mock("@react-navigation/native", () => ({ useIsFocused: () => mockFocused }));
+jest.mock("@react-navigation/native", () => ({ useIsFocused: () => mockFocused, useFocusEffect: (fn) => require("react").useEffect(fn, [fn]) }));
 jest.mock("@/components/FirstFocusGate", () => ({ FirstFocusGate: ({ children }) => children }));
 jest.mock("react-native-safe-area-context", () => ({ useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }) }));
 jest.mock("lucide-react-native", () => new Proxy({}, { get: (_, key) => (key === "then" ? undefined : () => null) }));
@@ -269,4 +269,20 @@ test("Cancel reads Cancelar in Spanish", () => {
   setVoice(screen, { status: "listening", listening: true, active: true });
   expect(screen.getByText("Cancelar")).toBeTruthy();
   expect(screen.getByLabelText("Cancelar y descartar la grabación")).toBeTruthy();
+});
+
+test("drafts and what was saved by voice are listed; a draft opens again, and Borrar removes it", async () => {
+  const { saveEntry, readEntries } = require("@/utils/smartEntry/drafts");
+  await saveEntry(42, { id: "qa-1", status: "draft", text: "esta semana Mango corrió", review: null });
+  await saveEntry(42, { id: "qa-2", status: "submitted", text: "Mango pesa 12 kg", savedIds: ["i1"] });
+  const screen = render(<VoiceTab />);
+  await waitFor(() => screen.getByTestId("voice-tab-drafts"));
+  expect(screen.getByTestId("voice-tab-history")).toBeTruthy();
+  fireEvent.press(screen.getByTestId("entry-open-qa-1"));
+  expect(mockPush).toHaveBeenCalledWith({ pathname: "/quick-add", params: { draft: "qa-1" } });
+  await act(async () => {
+    fireEvent.press(screen.getByTestId("entry-delete-qa-1"));
+  });
+  expect((await readEntries(42)).map((e) => e.id)).toEqual(["qa-2"]);
+  expect(screen.queryByTestId("voice-tab-drafts")).toBeNull();
 });

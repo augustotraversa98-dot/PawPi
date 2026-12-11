@@ -25,6 +25,8 @@ import { itemsToSave, toDrafts } from "@/utils/smartEntry/review";
 import { saveDrafts } from "@/utils/smartEntry/save";
 import { guidedTopicsFor } from "@/utils/smartEntry/guided";
 import { applyAnswer, openQuestions, questionKey } from "@/utils/smartEntry/followUp";
+import { deleteEntry, newEntryId, readEntry, saveEntry } from "@/utils/smartEntry/drafts";
+import { useAuthStore } from "@/utils/auth/store";
 import { searchRoute } from "@/utils/voiceRoute";
 import { trackFunnel } from "@/telemetry/track";
 
@@ -38,6 +40,8 @@ import { trackFunnel } from "@/telemetry/track";
 // Follow-up: what the server could not tell ("¿Qué días corrió?", "¿Cuándo se la dieron?") is asked one question at a time
 // above the cards, with the likely answers as chips and a mic to just say it; after a spoken take it is also read aloud
 // when the server can. Answers only fill the cards; the owner still taps Save.
+// Drafts (?draft=<id>): what was said and the review are saved on the phone as they change, so leaving never loses them;
+// the Voice tab lists drafts to continue or delete, and what was saved (history). See utils/smartEntry/drafts.
 
 const MAX_PETS = 10;
 
@@ -94,9 +98,33 @@ export default function QuickAddScreen() {
   const [saved, setSaved] = useState(() => new Set());
   const [result, setResult] = useState(null); // { saved, failed: string[] }
   const [skipped, setSkipped] = useState(() => new Set()); // follow-up questions the owner chose not to answer
+  const userId = useAuthStore((st) => st.auth?.user?.id);
+  // This sentence's draft: a restored one (?draft=…) or a new one. Guided mode keeps no drafts.
+  const entryId = useRef(typeof params.draft === "string" && params.draft ? params.draft : newEntryId());
+  const [restoring, setRestoring] = useState(typeof params.draft === "string" && !!params.draft);
   // Refs, so a second tap in the same frame cannot start a second request or send an item twice.
   const busy = useRef(false);
   const savedRef = useRef(new Set());
+
+  // ?draft=…: put the saved sentence and review back, with what was already saved locked (never sent twice).
+  useEffect(() => {
+    if (!restoring) return undefined;
+    let alive = true;
+    readEntry(userId, entryId.current).then((entry) => {
+      if (!alive) return;
+      if (entry) {
+        setText(String(entry.text || "").slice(0, MAX_TEXT_LENGTH));
+        const ids = new Set(Array.isArray(entry.savedIds) ? entry.savedIds : []);
+        savedRef.current = ids;
+        setSaved(new Set(ids));
+        if (entry.review && Array.isArray(entry.review.drafts)) setReview(entry.review);
+      }
+      setRestoring(false);
+    });
+    return () => {
+      alive = false;
+    };
+  }, [restoring, userId]);
 
   // Voice writes into the same box; the words stay editable and nothing is sent until Review. `spoken` only tells the
   // anonymous behaviour counts (0194) whether this sentence came by voice or was typed.
@@ -170,7 +198,7 @@ export default function QuickAddScreen() {
   // Talk mode: Review runs by itself once, as soon as it can (the owner chose "just talk" on the Voice tab).
   const autoReviewed = useRef(false);
   useEffect(() => {
-    if (!talk || autoReviewed.current || review || !canReview) return;
+    if (!talk || restoring || autoReviewed.current || review || !canReview) return;
     autoReviewed.current = true;
     handleReview();
   });
@@ -279,6 +307,10 @@ export default function QuickAddScreen() {
     if (saved.size > 0) {
       setText("");
       spoken.current = false;
+      // What was saved stays in the history; the next sentence is a new draft.
+      entryId.current = newEntryId();
+      savedRef.current = new Set();
+      setSaved(new Set());
     }
     setReview(null);
     setResult(null);
@@ -286,6 +318,30 @@ export default function QuickAddScreen() {
   };
 
   const allDone = !!review && saved.size > 0 && chosen.length === 0 && (result?.failed.length ?? 0) === 0;
+
+  // Keep the draft as it changes (a short pause first). Saved everything → it moves to the history. Emptied → removed.
+  useEffect(() => {
+    if (guided || restoring || !userId) return undefined;
+    const timer = setTimeout(() => {
+      const words = text.trim();
+      if (!words && !review) {
+        deleteEntry(userId, entryId.current);
+        return;
+      }
+      const savedIds = [...saved];
+      const submitted = !!review && savedIds.length > 0 && review.drafts.every((d) => saved.has(d.id) || !d.selected);
+      saveEntry(userId, {
+        id: entryId.current,
+        status: submitted ? "submitted" : "draft",
+        text: words,
+        petId: pet?.id ?? null,
+        review: review || null,
+        savedIds,
+        savedTypes: review ? review.drafts.filter((d) => saved.has(d.id)).map((d) => d.type) : [],
+      });
+    }, 600);
+    return () => clearTimeout(timer);
+  }, [guided, restoring, userId, text, review, saved, pet?.id]);
 
   const header = (
     <View
