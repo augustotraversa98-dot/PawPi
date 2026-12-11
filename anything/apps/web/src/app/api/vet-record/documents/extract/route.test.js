@@ -10,11 +10,13 @@ import { resolveUserId } from "@/app/api/utils/currentUser";
 import { resolvePetLogOwner } from "@/app/api/utils/petLogAccess";
 import { extractPetRecordsFromDocument } from "@/app/api/utils/enrichment/petRecords";
 import { EnrichmentNotConfiguredError } from "@/app/api/utils/enrichment/config";
+import { enforceRateLimit } from "@/app/api/utils/rateLimit";
 
 vi.mock("@/auth", () => ({ auth: vi.fn() }));
 vi.mock("@/app/api/utils/sql", () => ({ default: vi.fn() }));
 vi.mock("@/app/api/utils/currentUser", () => ({ resolveUserId: vi.fn() }));
 vi.mock("@/app/api/utils/petLogAccess", () => ({ resolvePetLogOwner: vi.fn() }));
+vi.mock("@/app/api/utils/rateLimit", () => ({ enforceRateLimit: vi.fn(async () => null) }));
 vi.mock("@/app/api/utils/enrichment/petRecords", () => ({
   extractPetRecordsFromDocument: vi.fn(),
 }));
@@ -93,5 +95,17 @@ describe("POST /api/vet-record/documents/extract", () => {
   it("400 when neither url nor documentId is given", async () => {
     auth.mockResolvedValue({ user: { id: "a" } });
     expect((await POST(post({ petId: 3 }))).status).toBe(400);
+  });
+
+  it("429 over the per-account or shared limit, before any paid read", async () => {
+    auth.mockResolvedValue({ user: { id: "a" } });
+    enforceRateLimit.mockImplementation(async (bucket) =>
+      bucket === "document_extract_all_daily" ? Response.json({ code: "rate_limited" }, { status: 429 }) : null,
+    );
+    const res = await POST(post({ petId: 3, url: "https://x/card.jpg" }));
+    expect(res.status).toBe(429);
+    expect(extractPetRecordsFromDocument).not.toHaveBeenCalled();
+    expect(enforceRateLimit).toHaveBeenCalledWith("document_extract", expect.anything(), { userId: 7 });
+    enforceRateLimit.mockImplementation(async () => null);
   });
 });

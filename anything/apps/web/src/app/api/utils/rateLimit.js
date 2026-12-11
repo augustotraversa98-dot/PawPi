@@ -144,6 +144,12 @@ export const RATE_LIMITS = {
   smart_entry_profile: { limit: 20, windowSeconds: 600 },
   smart_entry_profile_daily: { limit: 60, windowSeconds: 86400 },
   smart_entry_profile_all_daily: { limit: 5000, windowSeconds: 86400 },
+  // Reading a stored pet document (photo or PDF, up to 32 MB) with the vision model: a paid call each. An owner scanning a
+  // stack of vaccination cards stays far below these; the shared daily bucket (subject "document-extract:all") caps total
+  // spend on a launch day or under abuse.
+  document_extract: { limit: 10, windowSeconds: 600 },
+  document_extract_daily: { limit: 40, windowSeconds: 86400 },
+  document_extract_all_daily: { limit: 1500, windowSeconds: 86400 },
   // Password reset (signed out, so per sender address). Requesting a link sends an email: 10/hour stops mail-bombing
   // a list of addresses (each account is also capped in the database). Checking and submitting a link are guesses at a
   // 256-bit token, so these only stop scripted floods; a person never comes close.

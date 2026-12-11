@@ -1,6 +1,7 @@
 import { auth } from "@/auth";
 import sql from "@/app/api/utils/sql";
 import { withRequestContext } from "@/app/api/utils/requestContext";
+import { enforceRateLimit } from "@/app/api/utils/rateLimit";
 import { resolveUserId } from "@/app/api/utils/currentUser";
 import { resolvePetLogOwner } from "@/app/api/utils/petLogAccess";
 import { extractPetRecordsFromDocument } from "@/app/api/utils/enrichment/petRecords";
@@ -16,49 +17,67 @@ import { EnrichmentNotConfiguredError } from "@/app/api/utils/enrichment/config"
 // stored file is never lost. Body: { petId, url, filename, mimeType } — or { petId, documentId }
 // to look the stored file up by id.
 
+// Sign-in, the owner-or-Editor gate, the stored-file lookup and the rate limits run in one short request transaction
+// that ends BEFORE the file fetch and the vision call. Held across them, the transaction pinned a pooled connection for
+// as long as the model took (a PDF read can take tens of seconds), and past the role's 30 s idle-in-transaction timeout
+// the session was killed and the owner got a 500 instead of the proposal.
+const prepare = withRequestContext(async (request, { body }) => {
+  const session = await auth();
+  if (!session?.user?.id) {
+    return Response.json({ error: "Unauthorized" }, { status: 401 });
+  }
+
+  let { petId, url, filename, mimeType, documentId } = body || {};
+  if (!petId) {
+    return Response.json({ error: "petId is required" }, { status: 400 });
+  }
+
+  const callerId = await resolveUserId(session.user.id);
+  const gate = await resolvePetLogOwner(callerId, petId);
+  if (gate.error) {
+    return Response.json({ error: gate.error }, { status: gate.status });
+  }
+
+  // Optional: resolve the stored file from a documentId (owner-scoped) when no url was passed.
+  if (documentId && !url) {
+    const [doc] = await sql`
+      SELECT file_url, name, document_type
+      FROM vet_documents
+      WHERE id = ${documentId}
+        AND pet_id = ${petId}
+        AND owner_user_id = ${gate.ownerUserId}
+    `;
+    if (!doc) {
+      return Response.json({ error: "Document not found" }, { status: 404 });
+    }
+    url = doc.file_url;
+    filename = filename || doc.name;
+  }
+
+  if (!url) {
+    return Response.json(
+      { error: "url or documentId is required" },
+      { status: 400 },
+    );
+  }
+
+  // Each read is a paid vision call on a file of up to 32 MB: capped per account and for everyone.
+  const limited =
+    (await enforceRateLimit("document_extract", request, { userId: callerId })) ||
+    (await enforceRateLimit("document_extract_daily", request, { userId: callerId })) ||
+    (await enforceRateLimit("document_extract_all_daily", request, { subject: "document-extract:all" }));
+  if (limited) return limited;
+
+  return { file: { url, filename, mimeType } };
+});
+
 async function POST(request) {
   try {
-    const session = await auth();
-    if (!session?.user?.id) {
-      return Response.json({ error: "Unauthorized" }, { status: 401 });
-    }
+    const body = await request.json().catch(() => null);
+    const prepared = await prepare(request, { body });
+    if (prepared instanceof Response) return prepared;
 
-    const body = await request.json();
-    let { petId, url, filename, mimeType, documentId } = body || {};
-    if (!petId) {
-      return Response.json({ error: "petId is required" }, { status: 400 });
-    }
-
-    const callerId = await resolveUserId(session.user.id);
-    const gate = await resolvePetLogOwner(callerId, petId);
-    if (gate.error) {
-      return Response.json({ error: gate.error }, { status: gate.status });
-    }
-
-    // Optional: resolve the stored file from a documentId (owner-scoped) when no url was passed.
-    if (documentId && !url) {
-      const [doc] = await sql`
-        SELECT file_url, name, document_type
-        FROM vet_documents
-        WHERE id = ${documentId}
-          AND pet_id = ${petId}
-          AND owner_user_id = ${gate.ownerUserId}
-      `;
-      if (!doc) {
-        return Response.json({ error: "Document not found" }, { status: 404 });
-      }
-      url = doc.file_url;
-      filename = filename || doc.name;
-    }
-
-    if (!url) {
-      return Response.json(
-        { error: "url or documentId is required" },
-        { status: 400 },
-      );
-    }
-
-    const proposal = await extractPetRecordsFromDocument({ url, filename, mimeType });
+    const proposal = await extractPetRecordsFromDocument(prepared.file);
     return Response.json({ proposal, docType: proposal.docType, applied: false });
   } catch (error) {
     // Dormant (no key) → clean 503; the extractor is the only thing that throws this.
@@ -78,6 +97,4 @@ async function POST(request) {
   }
 }
 
-// RLS R1-rollout: identity-scoped wrapper (docs/rls-hardening.md).
-const wrappedPOST = withRequestContext(POST);
-export { wrappedPOST as POST };
+export { POST };

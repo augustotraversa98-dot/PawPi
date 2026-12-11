@@ -5,6 +5,7 @@ import {
   ProviderAuthError,
 } from "@/app/api/utils/providerAuth";
 import { withRequestContext } from "@/app/api/utils/requestContext";
+import { enforceRateLimit } from "@/app/api/utils/rateLimit";
 import { EnrichmentNotConfiguredError } from "@/app/api/utils/enrichment/config";
 import {
   fetchDocumentCatalog,
@@ -30,7 +31,21 @@ function isOptionalString(value, maxChars) {
 //
 // Dormant behind ENRICHMENT_LLM_KEY (the FLAG reuses the existing go-live key): unset → clean 503
 // ("not set up yet"). A malformed/unreadable file FAILS SOFT — an empty draft, never a 500.
-async function POST(request, { params }) {
+// A refusal thrown inside the transaction must come back as its own answer: withRequestContext turns anything that
+// escapes it into a blanket 500.
+function refusal(e) {
+  if (e instanceof EnrichmentNotConfiguredError || e?.status === 503) {
+    return Response.json({ error: e.message }, { status: 503 });
+  }
+  if (e instanceof ProviderAuthError || e?.status === 403 || e?.status === 404) {
+    return Response.json({ error: e.message }, { status: e.status ?? 403 });
+  }
+  return null;
+}
+
+// Sign-in, role, input and rate limits in one short request transaction that ends BEFORE the file fetch and the model
+// call (a transaction held across them pins a pooled connection and can outlive the 30 s idle-in-transaction timeout).
+const prepare = withRequestContext(async (request, { params, body }) => {
   try {
     const session = await auth();
     if (!session?.user?.id) {
@@ -41,17 +56,15 @@ async function POST(request, { params }) {
       return Response.json({ error: "User profile not found" }, { status: 404 });
     }
 
-    const providerId = params.id;
     // owner|admin only — same gate as the CRUD routes the provider applies the draft through.
-    await requireProviderRole(providerId, userId);
+    await requireProviderRole(params.id, userId);
 
     // Dormant: structuring messy documents needs the LLM key. Unset → clean 503 (no crash).
     if (!isDocumentEnrichmentConfigured()) {
       throw new EnrichmentNotConfiguredError();
     }
 
-    const body = (await request.json().catch(() => ({}))) ?? {};
-    const { url, filename, mimeType, text } = body;
+    const { url, filename, mimeType, text } = body ?? {};
     // Strict shape: every field is an optional, bounded string. Anything else (objects, arrays, a
     // multi-megabyte text blob) is refused before it reaches a parser.
     if (!isOptionalString(url, MAX_URL_CHARS) || !isOptionalString(filename, MAX_NAME_CHARS) ||
@@ -65,13 +78,30 @@ async function POST(request, { params }) {
       );
     }
 
+    // Each read is a paid model call: capped per account and for everyone, like the other business imports.
+    const limited =
+      (await enforceRateLimit("business_import", request, { userId })) ||
+      (await enforceRateLimit("business_import_daily", request, { userId })) ||
+      (await enforceRateLimit("business_import_all_daily", request, { subject: "business-import:all" }));
+    if (limited) return limited;
+
+    return { file: { url, filename, mimeType, text } };
+  } catch (e) {
+    const answer = refusal(e);
+    if (answer) return answer;
+    throw e;
+  }
+});
+
+async function POST(request, { params }) {
+  try {
+    const body = (await request.json().catch(() => ({}))) ?? {};
+    const prepared = await prepare(request, { params, body });
+    if (prepared instanceof Response) return prepared;
+    const { url, filename } = prepared.file;
+
     // PROPOSAL ONLY — the catalog is returned for review; nothing is written.
-    const catalog = await fetchDocumentCatalog({
-      url,
-      filename,
-      mimeType,
-      text,
-    });
+    const catalog = await fetchDocumentCatalog(prepared.file);
 
     return Response.json({
       draft: { services: catalog.services, products: catalog.products },
@@ -79,16 +109,11 @@ async function POST(request, { params }) {
       applied: false,
     });
   } catch (e) {
-    if (e instanceof EnrichmentNotConfiguredError || e.status === 503) {
-      return Response.json({ error: e.message }, { status: 503 });
-    }
-    if (e instanceof ProviderAuthError || e.status === 403) {
-      return Response.json({ error: e.message }, { status: e.status ?? 403 });
-    }
+    const answer = refusal(e);
+    if (answer) return answer;
     console.error("[POST /api/providers/[id]/enrich/document] Error:", e?.message);
     return Response.json({ error: "Failed to read document" }, { status: 500 });
   }
 }
 
-const wrappedPOST = withRequestContext(POST);
-export { wrappedPOST as POST };
+export { POST };
