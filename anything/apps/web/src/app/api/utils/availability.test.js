@@ -142,3 +142,15 @@ describe("isSlotBookable", () => {
     ).toBe(false);
   });
 });
+
+describe("dropPastSlots", () => {
+  it("drops slots that started at or before now and keeps the rest", async () => {
+    const { dropPastSlots } = await import("./availability");
+    const slots = [
+      { start: "2026-12-11T12:00:00.000Z", end: "2026-12-11T12:30:00.000Z" },
+      { start: "2026-12-11T15:00:00.000Z", end: "2026-12-11T15:30:00.000Z" },
+      { start: "2026-12-11T15:30:00.000Z", end: "2026-12-11T16:00:00.000Z" },
+    ];
+    expect(dropPastSlots(slots, new Date("2026-12-11T15:00:00.000Z"))).toEqual([slots[2]]);
+  });
+});

@@ -85,7 +85,19 @@ const LOCATIONS = [{ id: 8, name: "Main St", address: "1 Main" }];
 // (= 12:00 UTC). A second in-month day with NO slots proves days are gated by availability.
 const TZ = "America/Argentina/Buenos_Aires";
 const pad = (n) => String(n).padStart(2, "0");
-const now = new Date();
+// Only Date is faked, pinned to 00:30 local on 15 June 2026: the fixture's 09:00 Buenos Aires slot
+// (12:00 UTC) on TODAY is then still ahead, so the past-slot filter never hides it whatever the
+// hour the suite runs at.
+const PINNED_NOW = new Date(2026, 5, 15, 0, 30, 0);
+const DATE_ONLY = {
+  now: PINNED_NOW,
+  doNotFake: [
+    "nextTick", "setImmediate", "clearImmediate", "setInterval", "clearInterval", "setTimeout",
+    "clearTimeout", "queueMicrotask", "hrtime", "performance", "requestAnimationFrame",
+    "cancelAnimationFrame", "requestIdleCallback", "cancelIdleCallback",
+  ],
+};
+const now = PINNED_NOW;
 const TODAY = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
 const SLOT_START = `${TODAY}T12:00:00.000Z`;
 const SLOT_END = `${TODAY}T12:30:00.000Z`;
@@ -110,6 +122,7 @@ function selectSlot(view) {
 }
 
 beforeEach(() => {
+  jest.useFakeTimers(DATE_ONLY);
   mockMutateAsync.mockClear();
   mockCheckoutMutateAsync
     .mockClear()
@@ -122,6 +135,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  jest.useRealTimers();
   jest.restoreAllMocks();
 });
 
