@@ -72,6 +72,10 @@ const TOTAL_STEPS = 9;
 // One compact type scale for every onboarding step so titles never wrap into
 // huge multi-line blocks and a field + the keyboard coexist on small phones.
 const STEP_TITLE = { fontSize: 22, lineHeight: 27 };
+
+// A single-line TextInput with a fixed lineHeight clips descenders on iOS (the bottom of the "q" in "Periquito") and
+// sits off-centre on Android. Take the type style without it and let the platform size the line to the font.
+const singleLineInputType = ({ lineHeight: _lineHeight, ...type }) => type;
 const STEP_SUBTITLE = { fontSize: 14, lineHeight: 19 };
 
 export { defaultWeightUnit };
@@ -1111,7 +1115,7 @@ const StepName = ({ formData, setFormData, onSubmit }) => {
         ref={inputRef}
         testID="onboarding-name"
         style={[
-          TYPE.title,
+          singleLineInputType(TYPE.title),
           {
             backgroundColor: MATERIALS.surfaceSunken,
             borderRadius: RADIUS.control,
@@ -1225,7 +1229,7 @@ const StepHandle = ({
       </Text>
       <TextInput
         style={[
-          TYPE.title2,
+          singleLineInputType(TYPE.title2),
           {
             backgroundColor: MATERIALS.surfaceSunken,
             borderRadius: RADIUS.control,
@@ -1297,7 +1301,7 @@ const StepBreed = ({ formData, setFormData }) => {
         <TextInput
           testID="onboarding-kind"
           style={[
-            TYPE.title,
+            singleLineInputType(TYPE.title),
             {
               backgroundColor: MATERIALS.surfaceSunken,
               borderRadius: RADIUS.control,
@@ -1466,7 +1470,7 @@ const StepWeight = ({ formData, setFormData }) => {
         ref={inputRef}
         testID="onboarding-weight"
         style={[
-          TYPE.largeTitle,
+          singleLineInputType(TYPE.largeTitle),
           {
             backgroundColor: MATERIALS.surfaceSunken,
             borderRadius: RADIUS.control,
