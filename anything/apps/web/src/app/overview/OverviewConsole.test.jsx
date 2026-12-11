@@ -152,6 +152,35 @@ describe("OverviewConsole", () => {
     expect(await screen.findByText(STRINGS.en.behaviourEmpty)).toBeInTheDocument();
   });
 
+  it("PawPi in numbers + 30-day bars from their own endpoint, even while the overview is not set up", async () => {
+    const totals = {
+      accounts_total: 99, accounts_banned: 1, pets_total: 55, posts_total: 54, businesses_total: 5,
+      businesses_published: 4, businesses_verified: 5, directory_listings: 3627, bookings_total: 8, bookings_30d: 3, pending_claims: 0,
+    };
+    const daily = [
+      { day: "2026-12-09", new_accounts: 2, new_pets: 1, new_posts: 0, new_bookings: 0 },
+      { day: "2026-12-10", new_accounts: 4, new_pets: 0, new_posts: 3, new_bookings: 1 },
+    ];
+    global.fetch = vi.fn(async (url) =>
+      url.startsWith("/api/admin/totals") ? jsonRes(200, { totals, daily, days: 30 }) : jsonRes(200, { unavailable: true }),
+    );
+    render(<OverviewConsole />);
+    expect(await screen.findByText(STRINGS.en.totalsTitle)).toBeInTheDocument();
+    expect(screen.getByText("3627")).toBeInTheDocument();
+    expect(screen.getByText(STRINGS.en.bannedNote(1))).toBeInTheDocument();
+    expect(screen.getByText(STRINGS.en.businessesNote(4, 5))).toBeInTheDocument();
+    expect(screen.getByRole("img", { name: `${STRINGS.en.dailySeries.new_accounts}: ${STRINGS.en.dailyTotal(6)}` })).toBeInTheDocument();
+    expect(screen.getByText("10/12: 4")).toBeInTheDocument();
+    expect(screen.getByText(STRINGS.en.unavailable)).toBeInTheDocument();
+  });
+
+  it("hides PawPi in numbers when its endpoint is not set up (never a sample number)", async () => {
+    global.fetch = vi.fn(async () => jsonRes(200, { unavailable: true }));
+    render(<OverviewConsole />);
+    expect(await screen.findByText(STRINGS.en.unavailable)).toBeInTheDocument();
+    expect(screen.queryByText(STRINGS.en.totalsTitle)).toBeNull();
+  });
+
   it("ages read as minutes, hours, then days", () => {
     const now = Date.parse("2026-12-03T12:00:00Z");
     expect(ageText("2026-12-03T11:45:00Z", STRINGS.en, now)).toBe("15 min");
