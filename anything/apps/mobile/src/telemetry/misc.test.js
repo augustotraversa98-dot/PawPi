@@ -215,12 +215,45 @@ describe('nav_unexpected_redirect observer', () => {
     advance(250);
     o.ready();
     o.onPathname('/health');
-    expect(events.map((e) => [e.name, e.props.screen])).toEqual([
+    expect(events.filter((e) => !['screen_time', 'screen_flow'].includes(e.name)).map((e) => [e.name, e.props.screen])).toEqual([
       ['screen_view', '/'],
       ['perf_screen_ready', '/'],
       ['screen_view', '/health'],
     ]);
     expect(events[1].props.ms_bucket).toBe('lt300');
+  });
+
+  it('screen_time for the screen being left and screen_flow from -> to (never for the first screen)', () => {
+    const { o, events, advance } = observer();
+    o.onPathname('/');
+    advance(45_000);
+    o.onPathname('/health');
+    advance(5_000);
+    o.onPathname('/services');
+    const extra = events.filter((e) => ['screen_time', 'screen_flow'].includes(e.name));
+    expect(extra).toEqual([
+      { name: 'screen_time', props: { screen: '/', duration_s_bucket: 'lt60' } },
+      { name: 'screen_flow', props: { from: '/', to: '/health' } },
+      { name: 'screen_time', props: { screen: '/health', duration_s_bucket: 'lt10' } },
+      { name: 'screen_flow', props: { from: '/health', to: '/services' } },
+    ]);
+  });
+
+  it('pause() sends the open screen time once (background); resume() restarts the clock', () => {
+    const { o, events, advance } = observer();
+    o.onPathname('/health');
+    advance(120_000);
+    o.pause();
+    o.pause(); // twice in a row: still one
+    advance(3_600_000); // an hour in the background is not time on the screen
+    o.resume();
+    advance(20_000);
+    o.onPathname('/services');
+    const times = events.filter((e) => e.name === 'screen_time').map((e) => e.props);
+    expect(times).toEqual([
+      { screen: '/health', duration_s_bucket: 'lt300' },
+      { screen: '/health', duration_s_bucket: 'lt60' },
+    ]);
   });
 
   it('REPORTS Services -> onboarding (the bug this event exists for)', () => {
@@ -293,6 +326,8 @@ describe('nav_unexpected_redirect observer', () => {
     });
     expect(() => o.onPathname('/health')).not.toThrow();
     expect(() => o.ready()).not.toThrow();
+    expect(() => o.pause()).not.toThrow();
+    expect(() => o.resume()).not.toThrow();
   });
 });
 

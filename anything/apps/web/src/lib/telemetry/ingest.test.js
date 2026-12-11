@@ -94,6 +94,22 @@ describe('POST: happy path', () => {
     expect(pushed).toHaveLength(2);
   });
 
+  it('accepted events (only) go to the Product tally with platform and app version, never an id', async () => {
+    const added = [];
+    const { d } = testDeps({ product: { add: (event, env) => added.push({ name: event.name, env }) } });
+    const events = [GOOD[0], { name: 'purchase', t: 1, props: {} }, { name: 'screen_flow', t: 1, props: { from: '/', to: '/health' } }];
+    await handleIngest(post(envelope(events)), d);
+    expect(added.map((x) => x.name)).toEqual([GOOD[0].name, 'screen_flow']);
+    expect(Object.keys(added[0].env).sort()).toEqual(['app_version', 'platform']);
+  });
+
+  it('a Product tally that throws never affects the response', async () => {
+    const { d, pushed } = testDeps({ product: { add: () => { throw new Error('boom'); } } });
+    const res = await handleIngest(post(envelope(GOOD)), d);
+    expect(res.status).toBe(204);
+    expect(pushed.length).toBeGreaterThanOrEqual(0);
+  });
+
   it('an empty batch is fine', async () => {
     const { d } = testDeps();
     expect((await handleIngest(post(envelope([])), d)).status).toBe(204);

@@ -1,7 +1,8 @@
 // Request handling for the anonymous client-telemetry endpoints. The route files are thin wrappers so all of
 // this is unit-testable with injected dependencies.
 //
-//   POST /api/telemetry/events  -> handleIngest(request)   (no auth, no DB)
+//   POST /api/telemetry/events  -> handleIngest(request)   (no auth, no DB on the request path; productCounts.js
+//                                                           writes a tally about once a minute)
 //   GET  /api/telemetry/config  -> handleConfig()
 //
 // Order of work (cheap checks first, so garbage costs almost nothing):
@@ -16,6 +17,7 @@ import { validateEnvelope, validateEvent } from './ingestSchema.js';
 import { createSlidingWindowLimiter, ipKey } from './ingestLimiter.js';
 import { recordClientEvent, recordIngest, appVersionLabel } from './clientMetrics.js';
 import { loki } from './loki.js';
+import { createProductCounts } from './productCounts.js';
 
 // Per-install: a healthy client flushes every ~15 s (<= ~4 req/min); 30/min leaves plenty of room for bursts.
 // Per-IP: a shared NAT / office behind one address, so 10x that. Tune with evidence.
@@ -26,6 +28,14 @@ export const deps = {
   installLimiter: createSlidingWindowLimiter(INSTALL_LIMIT),
   ipLimiter: createSlidingWindowLimiter(IP_LIMIT),
   shipper: loki,
+  // Anonymous daily counters for the admin console's Product tab (0196). Written off the request path, about once a
+  // minute; the database module is loaded only when a tally is written, so this route still opens no connection per request.
+  product: createProductCounts({
+    write: async (rows) => {
+      const { default: sql } = await import('@/app/api/utils/sql');
+      await sql`SELECT app_record_product(${JSON.stringify(rows)}::jsonb)`;
+    },
+  }),
   env: () => process.env,
   now: () => Date.now(),
 };
@@ -140,6 +150,7 @@ export async function handleIngest(request, d = deps) {
       counts[out.result] += 1;
       if (out.result !== 'accepted') continue;
       recordClientEvent(out.event, envelope);
+      d.product?.add(out.event, { platform: envelope.platform, app_version: appVersionLabel(envelope.app_version) });
       d.shipper.push(lokiLabels(out.event, envelope), JSON.stringify(lokiLine(out.event, envelope)));
     }
     for (const [result, n] of Object.entries(counts)) if (n > 0) recordIngest(result, n);
