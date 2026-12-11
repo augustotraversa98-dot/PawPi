@@ -28,42 +28,74 @@ export function authReturnUrl({ platform, env = BUILD_ENV } = {}) {
   return AUTH_RETURN_URL;
 }
 
-// How long to keep listening for the sign-in link after the browser session already reported "dismissed".
+// How long to keep looking for the sign-in link after the browser session already reported "dismissed".
 export const LATE_RETURN_MS = 2000;
+const LATE_POLL_MS = 100;
 
-// Catch a sign-in return that lands just AFTER expo-web-browser gave up. On Android, openAuthSessionAsync races the
-// app's "url" event against the app coming back to the foreground (which it reads as the user closing the browser).
-// A verified https App Link brings the app forward before the url event fires, so the race reports "dismiss" and the
-// token is dropped. Start this BEFORE opening the browser: it records any url that starts with returnUrl, and
-// take(ms) resolves with it (or waits up to ms for it), else null. Always call stop().
-//   subscribe(handler) → { remove() }, e.g. (h) => Linking.addEventListener("url", h).
-export function listenForAuthReturn(subscribe, returnUrl) {
+// The sign-in in progress (at most one), so the /app/auth-callback route can hand it the link. Null otherwise: a link
+// that arrives when no sign-in is in progress is ignored, so a crafted link can't sign anyone into another account.
+let pendingReturn = null;
+
+/** Called by the /app/auth-callback route with the URL that opened it. True when a sign-in in progress took it. */
+export function deliverAuthReturn(url) {
+  return pendingReturn ? pendingReturn.offer(url) : false;
+}
+
+// Catch a sign-in return that expo-web-browser misses. On Android, openAuthSessionAsync races the app's "url" event
+// against the app coming back to the foreground (which it reads as the user closing the browser). With the verified
+// https App Link the url event never reaches JS at all (seen on BlueStacks, Android 16): the router still gets the link,
+// with its #token, through the launch URL. So, started BEFORE the browser opens, this takes the link from any of:
+//   subscribe(handler) → { remove() }   url events, e.g. (h) => Linking.addEventListener("url", h)
+//   getUrl() → string | null            the latest link that opened the app, e.g. expo-linking getLinkingURL
+//   deliverAuthReturn(url)              the /app/auth-callback route
+// Only a url that starts with returnUrl, and is not the one that was there before the sign-in began, counts.
+// take(ms) resolves with it (looking again every 100 ms for up to ms), else null. Always call stop().
+export function listenForAuthReturn(subscribe, returnUrl, { getUrl } = {}) {
+  const read = () => {
+    try {
+      return typeof getUrl === "function" ? getUrl() : null;
+    } catch {
+      return null;
+    }
+  };
+  const before = read();
   let caught = null;
   let notify = null;
-  const subscription = subscribe((event) => {
-    const url = event?.url;
-    if (typeof url !== "string" || !returnUrl || !url.startsWith(returnUrl) || caught) return;
+  const offer = (url) => {
+    if (caught || typeof url !== "string" || !returnUrl || !url.startsWith(returnUrl) || url === before) return false;
     caught = url;
     if (notify) notify(url);
-  });
+    return true;
+  };
+  const self = { offer };
+  pendingReturn = self;
+  const subscription = typeof subscribe === "function" ? subscribe((event) => offer(event?.url)) : null;
   let timer = null;
+  let poll = null;
+  const clear = () => {
+    clearTimeout(timer);
+    clearInterval(poll);
+    notify = null;
+  };
   return {
     take(ms = LATE_RETURN_MS) {
+      offer(read());
       if (caught) return Promise.resolve(caught);
       return new Promise((resolve) => {
         notify = (url) => {
-          clearTimeout(timer);
+          clear();
           resolve(url);
         };
+        poll = setInterval(() => offer(read()), LATE_POLL_MS);
         timer = setTimeout(() => {
-          notify = null;
+          clear();
           resolve(null);
         }, ms);
       });
     },
     stop() {
-      clearTimeout(timer);
-      notify = null;
+      clear();
+      if (pendingReturn === self) pendingReturn = null;
       subscription?.remove?.();
     },
   };

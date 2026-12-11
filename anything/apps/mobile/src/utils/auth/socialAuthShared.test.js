@@ -1,4 +1,5 @@
 import {
+  deliverAuthReturn,
   listenForAuthReturn,
   AUTH_RETURN_URL,
   buildGoogleStartUrl,
@@ -199,5 +200,33 @@ describe("listenForAuthReturn (Android App Link landing after the browser report
     await expect(late.take(20)).resolves.toBeNull();
     late.stop();
     expect(linking.count()).toBe(0);
+  });
+
+  it("takes the link from the app's launch URL when no url event ever fires (Android App Link)", async () => {
+    let launch = "https://www.pawpi.info/app/auth-callback#token=OLD";
+    const late = listenForAuthReturn(() => ({ remove() {} }), RETURN, { getUrl: () => launch });
+    const pending = late.take(1000);
+    setTimeout(() => {
+      launch = `${RETURN}#token=new`;
+    }, 20);
+    await expect(pending).resolves.toBe(`${RETURN}#token=new`);
+    late.stop();
+  });
+
+  it("never reuses the link that was already there before the sign-in began", async () => {
+    const late = listenForAuthReturn(null, RETURN, { getUrl: () => `${RETURN}#token=OLD` });
+    await expect(late.take(150)).resolves.toBeNull();
+    late.stop();
+  });
+
+  it("the auth-callback route can hand the link over, but only while a sign-in is in progress", async () => {
+    expect(deliverAuthReturn(`${RETURN}#token=stray`)).toBe(false);
+    const late = listenForAuthReturn(null, RETURN);
+    const pending = late.take(1000);
+    expect(deliverAuthReturn("https://www.pawpi.info/other")).toBe(false);
+    expect(deliverAuthReturn(`${RETURN}#token=route`)).toBe(true);
+    await expect(pending).resolves.toBe(`${RETURN}#token=route`);
+    late.stop();
+    expect(deliverAuthReturn(`${RETURN}#token=after`)).toBe(false);
   });
 });
