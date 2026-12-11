@@ -28,6 +28,7 @@ import { guidedTopicsFor } from "@/utils/smartEntry/guided";
 import { firstNameOf, planCatchUp } from "@/utils/smartEntry/catchUp";
 import GuidedIntro from "@/components/SmartEntry/GuidedIntro";
 import HelpCard from "@/components/SmartEntry/HelpCard";
+import VaccineAdviceCard from "@/components/SmartEntry/VaccineAdviceCard";
 import { formatDisplayDate } from "@/utils/canonicalDateTime";
 import { ownerNameOfPet } from "@/utils/petPermissions";
 import { applyAnswer, openQuestions, questionKey } from "@/utils/smartEntry/followUp";
@@ -123,7 +124,8 @@ export default function QuickAddScreen() {
   const [reading, setReading] = useState(false);
   const [problem, setProblem] = useState(null); // offline | busy | disabled | denied | failed | nothing
   const [review, setReview] = useState(null); // { petId, today, drafts, questions }
-  // "¿Qué podés hacer?": { spoken, today } while Quick add answers with what it can do (HelpCard), else null.
+  // An answer instead of a review: { kind: "help" | "vaccines", spoken, today } while Quick add answers "¿qué podés hacer?"
+  // (HelpCard) or "¿qué vacunas necesita?" (VaccineAdviceCard), else null.
   const [help, setHelp] = useState(null);
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(() => new Set());
@@ -216,8 +218,9 @@ export default function QuickAddScreen() {
       return;
     }
     // Claude read only a request for help ("¿qué podés hacer?"): the answer and three ways to start, nothing to review.
-    if (!guided && drafts.every((d) => d.type === "unsupported" && d.fields.reason === "help")) {
-      setHelp({ spoken: spoken.current, today });
+    const answers = drafts.filter((d) => d.type === "unsupported" && (d.fields.reason === "help" || d.fields.reason === "vaccines"));
+    if (!guided && answers.length > 0 && answers.length === drafts.length) {
+      setHelp({ kind: answers.some((d) => d.fields.reason === "vaccines") ? "vaccines" : "help", spoken: spoken.current, today });
       setText("");
       spoken.current = false;
       return;
@@ -530,7 +533,24 @@ export default function QuickAddScreen() {
               {t("smartEntry.problem.offline")}
             </Text>
           )}
-          {!!help && !reading && (
+          {help?.kind === "vaccines" && !reading && (
+            <VaccineAdviceCard
+              pet={pet}
+              today={help.today}
+              locale={String(i18n?.language || "es").startsWith("en") ? "en" : "es"}
+              info={info}
+              speakAloud={help.spoken}
+              onFindVet={() => {
+                setHelp(null);
+                openSearch(t("smartEntry.followUp.bookVetQuery"));
+              }}
+              onFillIn={() => {
+                setHelp(null);
+                router.replace("/quick-add?guided=1");
+              }}
+            />
+          )}
+          {help?.kind === "help" && !reading && (
             <HelpCard
               pet={pet}
               today={help.today}

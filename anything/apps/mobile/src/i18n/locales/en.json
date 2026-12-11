@@ -7392,6 +7392,25 @@
     "typicalRepeat": "Repeats on the typical interval - confirm with your vet",
     "periodNote_one": "Saved as {{count}} log, one per day.",
     "periodNote_other": "Saved as {{count}} logs, one per day.",
+    "vaccines": {
+      "rules": "In Argentina, the rabies vaccine is required by law (Law 22.953) for dogs over 3 months, with a yearly booster. The core combo vaccine is not required but is strongly recommended.",
+      "rulesCat": "In Argentina, the rabies vaccine is required by law (Law 22.953) for dogs and cats over 3 months, with a yearly booster. The feline core vaccine is not required but is strongly recommended.",
+      "otherSpecies": "In Argentina no vaccine is required by law for {{name}}.",
+      "askVet": "Always check with your vet what {{name}} needs and when.",
+      "label": {
+        "rabies": "Rabies",
+        "core_combo": "Core combo",
+        "core_combo_cat": "Feline core vaccine"
+      },
+      "status": {
+        "missing": "{{label}}: not on {{name}}'s file yet.",
+        "overdue": "{{label}}: due since {{date}}.",
+        "due": "{{label}}: up to date until {{date}}.",
+        "unknown_date": "{{label}}: on file, with no date."
+      },
+      "findVet": "Find a vet with a free slot",
+      "fillIn": "Add the vaccines {{name}} already has"
+    },
     "help": {
       "intro": "I can help you look after {{name}}: save vaccines and treatments, set up reminders, and keep their vet history in one place. Where do you want to start?",
       "missing": "{{name}}'s file is still missing: {{list}}.",

@@ -369,3 +369,34 @@ describe("¿qué podés hacer?", () => {
     expect(screen.getByTestId("quick-add-text").props.value).toBe("Recordame ");
   });
 });
+
+describe("¿qué vacunas necesita?", () => {
+  beforeEach(() => {
+    proposal = {
+      items: [{ id: "i1", type: "unsupported", fields: { summary: "qué vacunas necesita", reason: "vaccines" }, source_quote: "qué vacunas necesita", confidence: "high", missing: [] }],
+      questions: [],
+    };
+    const base = global.fetch;
+    global.fetch = jest.fn(async (url, init) => {
+      if (String(url).startsWith("/api/smart-entry/known")) {
+        return answer({ topics: { rabies: { known: true, last: "2025-11-01", due: null }, core_vaccine: { known: false } } });
+      }
+      return base(url, init);
+    });
+  });
+
+  it("says what the law requires, where the pet stands, to check with the vet, and offers a vet with a free slot", async () => {
+    const screen = render(<QuickAddScreen />);
+    fireEvent.changeText(screen.getByTestId("quick-add-text"), "¿qué vacunas necesita Mango?");
+    await press(screen, "quick-add-review");
+    await waitFor(() => screen.getByTestId("quick-add-vaccines"));
+    expect(screen.getByTestId("quick-add-vaccines-find-vet")).toBeTruthy();
+    await waitFor(() => expect(screen.getByTestId("quick-add-vaccines-text").props.children).toMatch(/Antirrábica: vencida desde el/));
+    const said = screen.getByTestId("quick-add-vaccines-text").props.children;
+    expect(said).toMatch(/obligatoria por ley \(Ley 22\.953\)/);
+    expect(said).toMatch(/Quíntuple\/séxtuple: todavía no está en la ficha de Mango\./);
+    expect(said).toMatch(/Confirmá siempre con tu veterinario/);
+    await press(screen, "quick-add-vaccines-find-vet");
+    expect(mockPush).toHaveBeenCalledWith({ pathname: "/service/discover", params: { q: "veterinario vacunación", all: "1" } });
+  });
+});

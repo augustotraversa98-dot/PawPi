@@ -273,8 +273,10 @@ function buildItem(raw, ctx) {
     return { item: { type: "unsupported", fields: { summary: quote, reason: "search", query }, source_quote: quote, confidence, missing: [] } };
   }
   // "¿Qué podés hacer?": the app answers with what it can do for this pet (its own copy, never the model's).
-  if (type === "help") {
-    return { item: { type: "unsupported", fields: { summary: quote || "", reason: "help" }, source_quote: quote || "", confidence, missing: [] } };
+  // "¿Qué vacunas necesita?": answered by the app from the Argentina checklist and the pet's file (never by the model).
+  if (type === "help" || type === "vaccine_question") {
+    const reason = type === "help" ? "help" : "vaccines";
+    return { item: { type: "unsupported", fields: { summary: quote || "", reason }, source_quote: quote || "", confidence, missing: [] } };
   }
   if (type === "unsupported") {
     if (!quote) return null;
