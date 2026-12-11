@@ -20,10 +20,14 @@ import useRoutinesStore from "@/store/routinesStore";
 import { useIsOnline } from "@/utils/connectivity";
 import { getLocalPostDateString } from "@/utils/dateUtils";
 import { canDoOnPet } from "@/utils/petPermissions";
-import { MAX_TEXT_LENGTH, reportQuickAddSaved, requestProposal } from "@/utils/smartEntry/api";
+import { MAX_TEXT_LENGTH, fetchKnownTopics, reportQuickAddSaved, requestProposal } from "@/utils/smartEntry/api";
 import { itemsToSave, toDrafts } from "@/utils/smartEntry/review";
 import { saveDrafts } from "@/utils/smartEntry/save";
 import { guidedTopicsFor } from "@/utils/smartEntry/guided";
+import { firstNameOf, planCatchUp } from "@/utils/smartEntry/catchUp";
+import GuidedIntro from "@/components/SmartEntry/GuidedIntro";
+import { formatDisplayDate } from "@/utils/canonicalDateTime";
+import { ownerNameOfPet } from "@/utils/petPermissions";
 import { applyAnswer, openQuestions, questionKey } from "@/utils/smartEntry/followUp";
 import { deleteEntry, newEntryId, readEntry, saveEntry } from "@/utils/smartEntry/drafts";
 import { useAuthStore } from "@/utils/auth/store";
@@ -44,6 +48,7 @@ import { trackFunnel } from "@/telemetry/track";
 // the Voice tab lists drafts to continue or delete, and what was saved (history). See utils/smartEntry/drafts.
 
 const MAX_PETS = 10;
+const KNOWN_TIMEOUT_MS = 5000;
 
 const card = {
   backgroundColor: MATERIALS.surface,
@@ -81,10 +86,32 @@ export default function QuickAddScreen() {
   }, [pet, allPets, guided]);
   const petNames = pets.map((p) => p.name).filter(Boolean);
 
-  const topics = useMemo(() => (guided && pet ? guidedTopicsFor(pet.species) : []), [guided, pet]);
+  // Guided: first read what is already on file, so only what is missing is asked (?joined=1: the pet was just joined with a
+  // code, so the opening card says what the other person filled in). Nothing is shown until it is known, so the questions
+  // never change under the person; a slow or failed read (null) just asks everything.
+  const joined = guided && (params.joined === "1" || params.joined === "true");
+  const [known, setKnown] = useState(undefined);
+  useEffect(() => {
+    if (!guided || pet?.id == null || !enabled) return undefined;
+    let alive = true;
+    const slow = setTimeout(() => alive && setKnown((k) => (k === undefined ? null : k)), KNOWN_TIMEOUT_MS);
+    fetchKnownTopics({ petId: pet.id, today: getLocalPostDateString() }).then((topicsKnown) => {
+      if (alive) setKnown((k) => (k === undefined ? topicsKnown : k));
+    });
+    return () => {
+      alive = false;
+      clearTimeout(slow);
+    };
+  }, [guided, pet?.id, enabled]);
+  const plan = useMemo(
+    () => (guided && pet && known !== undefined ? planCatchUp(guidedTopicsFor(pet.species), known, getLocalPostDateString()) : null),
+    [guided, pet, known],
+  );
+  const topics = plan ? plan.ask : [];
   const [step, setStep] = useState(0);
   const topic = guided ? topics[step] : undefined;
-  const finishedGuide = guided && step >= topics.length;
+  const finishedGuide = guided && !!plan && step >= topics.length;
+  const person = firstNameOf(useAuthStore((st) => st.auth?.user?.name));
 
   // ?text=…: what was said on the Voice tab, ready to check and send with Review (the consent says the text goes to the
   // server when the owner taps Review, so it is never sent on arrival).
@@ -388,13 +415,38 @@ export default function QuickAddScreen() {
       );
     }
 
+    if (guided && !plan) {
+      return (
+        <View testID="quick-add-guided-loading" style={{ alignItems: "center", padding: SPACING.xl }}>
+          <ActivityIndicator color={COLORS.coral} />
+        </View>
+      );
+    }
+
+    // The opening card: on the first question, or alone when nothing is left to ask.
+    const intro = guided && step === 0 && (
+      <GuidedIntro
+        person={person}
+        pet={pet}
+        ownerName={joined ? ownerNameOfPet(pet) : null}
+        joined={joined}
+        plan={plan}
+        speak={info.speak}
+        locale={String(i18n?.language || "es").startsWith("en") ? "en" : "es"}
+        addRoutine={(routine) => useRoutinesStore.getState().addRoutine(routine)}
+      />
+    );
+
     if (finishedGuide) {
       return (
+        <>
+          {topics.length === 0 && intro}
         <View testID="quick-add-guided-done" style={card}>
           <Text style={[TYPE.headline, { color: COLORS.warmBrown, fontWeight: "800" }]}>{t("smartEntry.guided.doneTitle")}</Text>
           <Text style={[TYPE.body, { color: COLORS.warmBrown }]}>{t("smartEntry.guided.doneBody", { name: pet?.name || "" })}</Text>
           <Button testID="quick-add-guided-finish" title={t("smartEntry.done")} onPress={() => goBackOr(router, "/(tabs)/health")} />
         </View>
+        </>
       );
     }
 
@@ -404,7 +456,13 @@ export default function QuickAddScreen() {
           {t("smartEntry.guided.progress", { current: step + 1, total: topics.length })}
         </Text>
         <Text accessibilityRole="header" style={[TYPE.headline, { color: COLORS.warmBrown, fontWeight: "800" }]}>
-          {t(`smartEntry.guided.topic.${topic}`, { name: pet?.name || "" })}
+          {plan?.overdue.includes(topic)
+            ? t("smartEntry.catchUp.overdueQuestion", {
+                what: t(`smartEntry.catchUp.label.${topic}`),
+                name: pet?.name || "",
+                date: formatDisplayDate(known?.[topic]?.due),
+              })
+            : t(`smartEntry.guided.topic.${topic}`, { name: pet?.name || "" })}
         </Text>
         <Text style={[TYPE.subhead, { color: COLORS.mutedBrown }]}>{t(`smartEntry.guided.hint.${topic}`)}</Text>
       </View>
@@ -413,6 +471,7 @@ export default function QuickAddScreen() {
     if (!review) {
       return (
         <>
+          {intro}
           {guided ? guidedHeader : <Text style={[TYPE.body, { color: COLORS.warmBrown }]}>{t("smartEntry.intro")}</Text>}
           <TextInput
             testID="quick-add-text"

@@ -41,9 +41,10 @@ jest.mock("@/utils/onboardingGuard", () => ({
   noteWizardForExistingOwner: (...args) => mockNoteBounce(...args),
   accountAlreadyHasPets: (...args) => mockHasPets(...args),
 }));
+let mockUser = null;
 jest.mock("@/utils/auth/useUser", () => ({
   __esModule: true,
-  default: () => ({ data: null }),
+  default: () => ({ data: mockUser }),
 }));
 jest.mock("@/utils/useUpload", () => ({
   __esModule: true,
@@ -62,9 +63,11 @@ jest.mock("@/components/onboarding/VoiceSetupBar", () => {
   const { Pressable, Text } = require("react-native");
   return {
     __esModule: true,
-    default: ({ asking, hero, onFields }) => (
+    default: ({ asking, hero, person, intro, onFields }) => (
       <Pressable testID={`fake-voice-${asking}`} onPress={() => onFields(mockSaid)}>
         <Text>{hero ? "hero" : "step"}</Text>
+        {!!person && <Text testID="fake-voice-person">{person}</Text>}
+        {!!intro && <Text testID="fake-voice-intro">{intro}</Text>}
       </Pressable>
     ),
   };
@@ -134,6 +137,28 @@ describe("OnboardingScreen — onboarding by voice", () => {
       fireEvent.press(screen.getByTestId("fake-voice-gender"));
     });
     expect(screen.getByTestId("fake-voice-notes")).toBeTruthy();
+  });
+
+  test("personal: greets the owner by first name, then 'let's talk about Mango' once, on the first step after the name", async () => {
+    mockUser = { id: 1, name: "Augusto Traversa" };
+    mockSaid = { species: "dog", name: "Mango", breed: "mestizo", age_years: 3, weight: 12, weight_unit: "kg" };
+    const screen = render(<OnboardingScreen />);
+    expect(screen.getByTestId("fake-voice-person").props.children).toBe("Augusto");
+    act(() => {
+      fireEvent.press(screen.getByTestId("fake-voice-name"));
+    });
+    fireEvent.changeText(screen.getByTestId("onboarding-handle-input"), "mango_dog");
+    await waitFor(() => expect(screen.getByTestId("onboarding-next").props.accessibilityState?.disabled).toBe(false));
+    fireEvent.press(screen.getByTestId("onboarding-next"));
+    expect(screen.getByTestId("fake-voice-gender")).toBeTruthy();
+    expect(screen.getByTestId("fake-voice-intro").props.children).toBe("Great, Augusto, let's talk about Mango.");
+    mockSaid = { gender: "male" };
+    act(() => {
+      fireEvent.press(screen.getByTestId("fake-voice-gender"));
+    });
+    expect(screen.getByTestId("fake-voice-notes")).toBeTruthy();
+    expect(screen.queryByTestId("fake-voice-intro")).toBeNull();
+    mockUser = null;
   });
 
   test("an answer that does not fill the step on screen stays there, and typing still works", () => {

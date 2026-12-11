@@ -249,3 +249,18 @@ export async function requestPetProfile({ text, locale, today, asking }) {
     return { ok: false, reason: "failed" };
   }
 }
+
+/**
+ * Guided Quick add: what is already on file for each topic ({ rabies: { known, last, due, reminder }, food: { known, count }, … }),
+ * or null when it cannot be read (offline, off, an older server). NEVER throws: null simply means "ask every question".
+ */
+export async function fetchKnownTopics({ petId, today }) {
+  try {
+    const res = await fetch(`/api/smart-entry/known?petId=${encodeURIComponent(petId)}&today=${encodeURIComponent(today || "")}`);
+    if (!res.ok) return null;
+    const data = await res.json();
+    return data?.topics && typeof data.topics === "object" ? data.topics : null;
+  } catch {
+    return null;
+  }
+}

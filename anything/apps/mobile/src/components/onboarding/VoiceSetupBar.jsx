@@ -18,10 +18,12 @@ import VoiceConsentScreen from "@/components/SmartEntry/VoiceConsentScreen";
 //
 // Same Smart Entry voice pipeline and caps as Quick add (recorded → /transcribe, else the phone's own dictation) and the same
 // consent, asked once. After a spoken answer, the next step's question is read aloud when the server can (status.speak).
+// Personal: `person` greets the owner by first name on the first step ("Hola Augusto, contame de tu mascota"); `intro`
+// ("Genial, Augusto, hablemos de Mango.") opens the first step after the pet has a name, shown and read before its question.
 
 const MAX_SECONDS = 45;
 
-export default function VoiceSetupBar({ asking, hero, question, speakAloud, info, keyterms = [], onFields, onSpoken }) {
+export default function VoiceSetupBar({ asking, hero, question, intro, person, speakAloud, info, keyterms = [], onFields, onSpoken }) {
   const { t, i18n } = useTranslation();
   // Looked up lazily: the auth store pulls in the shared query client, which onboarding does not otherwise need.
   const userId = require("@/utils/auth/store").useAuthStore((s) => s.auth?.user?.id);
@@ -50,14 +52,14 @@ export default function VoiceSetupBar({ asking, hero, question, speakAloud, info
   useEffect(() => {
     if (!speakAloud || !info?.speak || !question) return undefined;
     let cancelled = false;
-    fetchQuestionAudio({ text: question, locale }).then((bytes) => {
+    fetchQuestionAudio({ text: intro ? `${intro} ${question}` : question, locale }).then((bytes) => {
       if (!cancelled && bytes) playQuestion(bytes, sound);
     });
     return () => {
       cancelled = true;
       stopQuestion(sound);
     };
-  }, [asking, speakAloud, info?.speak, question, locale]);
+  }, [asking, speakAloud, info?.speak, question, intro, locale]);
 
   const read = useCallback(
     async (words) => {
@@ -151,9 +153,15 @@ export default function VoiceSetupBar({ asking, hero, question, speakAloud, info
         marginBottom: SPACING.md,
       }}
     >
+      {!hero && !!intro && (
+        <Text testID="onboarding-voice-intro" style={[TYPE.subhead, { color: COLORS.warmBrown, fontWeight: "800" }]}>
+          {intro}
+        </Text>
+      )}
       {hero && (
         <>
-          <Text style={[TYPE.headline, { color: COLORS.warmBrown, fontWeight: "800" }]}>{t("onboarding.voice.title")}</Text>
+          <Text style={[TYPE.headline, { color: COLORS.warmBrown, fontWeight: "800" }]}>{person ? t("onboarding.voice.titleNamed", { person }) : t("onboarding.voice.title")}
+          </Text>
           <Text style={[TYPE.subhead, { color: COLORS.mutedBrown }]}>{t("onboarding.voice.example")}</Text>
         </>
       )}
