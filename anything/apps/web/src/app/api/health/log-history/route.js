@@ -14,6 +14,7 @@ import { withRequestContext } from "@/app/api/utils/requestContext";
 import { resolvePetLogOwner, isPetIdLike } from "@/app/api/utils/petLogAccess";
 import { patchLogNote, deleteLog } from "@/app/api/utils/logNote";
 import { loadHistoryEntries, toEntry } from "@/app/api/utils/logHistoryEntries";
+import { profileRowsFor } from "@/app/api/utils/currentUser";
 
 export { toEntry };
 
@@ -35,7 +36,7 @@ async function GET(request) {
   try {
     const session = await auth();
     if (!session?.user?.id) return Response.json({ error: "Unauthorized" }, { status: 401 });
-    const userProfiles = await sql`SELECT id FROM user_profiles WHERE auth_user_id = ${session.user.id}`;
+    const userProfiles = await profileRowsFor(session.user.id);
     if (userProfiles.length === 0) return Response.json({ error: "User profile not found" }, { status: 404 });
     const callerId = userProfiles[0].id;
 
@@ -57,9 +58,10 @@ async function GET(request) {
 
     const entries = await loadHistoryEntries(petId, owner, since);
 
-    // Owner or family may change entries; a caregiver (or a viewer) only reads.
-    const access = await resolvePetLogOwner(callerId, petId);
-    return Response.json({ entries, days, canEdit: !access.error }, { status: 200 });
+    // Owner or family may change entries; a caregiver (or a viewer) only reads. The owner is already known from the
+    // row above, so only a non-owner pays the extra access lookup.
+    const canEdit = String(owner) === String(callerId) || !(await resolvePetLogOwner(callerId, petId)).error;
+    return Response.json({ entries, days, canEdit }, { status: 200 });
   } catch (error) {
     console.error("[health/log-history] Error fetching history:", error);
     return Response.json({ error: "Failed to fetch history" }, { status: 500 });

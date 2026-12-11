@@ -7,6 +7,7 @@ import { recordBusinessEvent } from "@/lib/telemetry/business";
 import { withLoggedByNames } from "@/app/api/utils/loggedBy";
 import { invalidWeightResponse } from "@/app/api/utils/invalidNumber";
 import { readClientWeight } from "@/lib/decimal";
+import { profileRowsFor } from "@/app/api/utils/currentUser";
 
 async function GET(request) {
   try {
@@ -16,9 +17,7 @@ async function GET(request) {
     }
 
     // Get user_profiles.id from auth_users.id
-    const userProfileRows = await sql`
-      SELECT id FROM user_profiles WHERE auth_user_id = ${session.user.id}
-    `;
+    const userProfileRows = await profileRowsFor(session.user.id);
     if (userProfileRows.length === 0) {
       return Response.json(
         { error: "User profile not found" },
@@ -64,9 +63,7 @@ async function POST(request) {
     }
 
     // Get user_profiles.id from auth_users.id
-    const userProfileRows = await sql`
-      SELECT id FROM user_profiles WHERE auth_user_id = ${session.user.id}
-    `;
+    const userProfileRows = await profileRowsFor(session.user.id);
     if (userProfileRows.length === 0) {
       return Response.json(
         { error: "User profile not found" },
@@ -145,9 +142,7 @@ async function DELETE(request) {
     if (!session?.user?.id) {
       return Response.json({ error: "Unauthorized" }, { status: 401 });
     }
-    const userProfileRows = await sql`
-      SELECT id FROM user_profiles WHERE auth_user_id = ${session.user.id}
-    `;
+    const userProfileRows = await profileRowsFor(session.user.id);
     if (userProfileRows.length === 0) {
       return Response.json({ error: "User profile not found" }, { status: 404 });
     }
