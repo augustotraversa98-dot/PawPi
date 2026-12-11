@@ -5,6 +5,7 @@ import { auth } from "@/auth";
 import { withRequestContext } from "@/app/api/utils/requestContext";
 import { recordBusinessEvent } from "@/lib/telemetry/business";
 import { withLoggedByNames } from "@/app/api/utils/loggedBy";
+import { profileRowsFor } from "@/app/api/utils/currentUser";
 
 // POST - Save a medical care log entry (mark as given / completed / issue reported)
 async function POST(request) {
@@ -14,9 +15,7 @@ async function POST(request) {
       return Response.json({ error: "Unauthorized" }, { status: 401 });
     }
 
-    const userProfiles = await sql`
-      SELECT id FROM user_profiles WHERE auth_user_id = ${session.user.id}
-    `;
+    const userProfiles = await profileRowsFor(session.user.id);
     if (userProfiles.length === 0) {
       return Response.json(
         { error: "User profile not found" },
@@ -159,9 +158,7 @@ async function GET(request) {
       return Response.json({ error: "Unauthorized" }, { status: 401 });
     }
 
-    const userProfiles = await sql`
-      SELECT id FROM user_profiles WHERE auth_user_id = ${session.user.id}
-    `;
+    const userProfiles = await profileRowsFor(session.user.id);
     if (userProfiles.length === 0) {
       return Response.json(
         { error: "User profile not found" },
@@ -249,9 +246,7 @@ const MAX_NOTE_LENGTH = 2000;
 async function loadEditableNoteLog(request) {
   const session = await auth();
   if (!session?.user?.id) return { response: Response.json({ error: "Unauthorized" }, { status: 401 }) };
-  const userProfiles = await sql`
-    SELECT id FROM user_profiles WHERE auth_user_id = ${session.user.id}
-  `;
+  const userProfiles = await profileRowsFor(session.user.id);
   if (userProfiles.length === 0) {
     return { response: Response.json({ error: "User profile not found" }, { status: 404 }) };
   }

@@ -5,6 +5,7 @@ import { withRequestContext } from "@/app/api/utils/requestContext";
 import { recordBusinessEvent } from "@/lib/telemetry/business";
 import { withLoggedByNames } from "@/app/api/utils/loggedBy";
 import { parsePrivateMediaKey } from "@/app/api/utils/mediaAccess";
+import { profileRowsFor } from "@/app/api/utils/currentUser";
 
 async function POST(request) {
   try {
@@ -13,9 +14,7 @@ async function POST(request) {
       return Response.json({ error: "Unauthorized" }, { status: 401 });
     }
 
-    const userProfiles = await sql`
-      SELECT id FROM user_profiles WHERE auth_user_id = ${session.user.id}
-    `;
+    const userProfiles = await profileRowsFor(session.user.id);
 
     if (userProfiles.length === 0) {
       return Response.json(
@@ -104,9 +103,7 @@ async function GET(request) {
       return Response.json({ error: "Unauthorized" }, { status: 401 });
     }
 
-    const userProfiles = await sql`
-      SELECT id FROM user_profiles WHERE auth_user_id = ${session.user.id}
-    `;
+    const userProfiles = await profileRowsFor(session.user.id);
 
     if (userProfiles.length === 0) {
       return Response.json(

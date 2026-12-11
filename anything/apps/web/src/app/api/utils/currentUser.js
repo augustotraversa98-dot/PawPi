@@ -28,6 +28,16 @@ export async function resolveUserId(authUserId) {
   return userProfile.length === 0 ? null : userProfile[0].id;
 }
 
+// profileRowsFor — resolveUserId in the `[{ id }]` / `[]` shape of the inline
+// `SELECT id FROM user_profiles WHERE auth_user_id = …` it replaces, so a route can drop that
+// lookup without touching its `rows.length === 0` / `rows[0].id` code. Inside withRequestContext
+// it costs no database round trip (the caller was already resolved); outside it runs the same
+// one-row lookup as before.
+export async function profileRowsFor(authUserId) {
+  const id = await resolveUserId(authUserId);
+  return id == null ? [] : [{ id }];
+}
+
 // Collision-safe username generator (mirrors pets/route.js): append a short
 // random suffix until `base` is free, with a timestamp fallback that guarantees
 // termination. `exists(candidate)` reports whether a candidate is already taken.
