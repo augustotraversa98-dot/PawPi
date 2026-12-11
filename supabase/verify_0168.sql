@@ -59,10 +59,18 @@ checks as (
 
   union all
   select 8, 'no account holds an unknown admin_role',
-         coalesce((select string_agg(distinct admin_role, ',') from user_profiles
-                   where admin_role is not null and admin_role not in ('owner', 'moderator', 'support')), 'none'),
-         case when not exists (select 1 from user_profiles
-                               where admin_role is not null and admin_role not in ('owner', 'moderator', 'support'))
+         -- Read admin_role through to_jsonb so this check returns FAIL (not a psql error) before 0168 adds the column.
+         case when not exists (select 1 from information_schema.columns
+                               where table_schema = 'public' and table_name = 'user_profiles' and column_name = 'admin_role')
+              then '(admin_role missing)'
+              else coalesce((select string_agg(distinct to_jsonb(u) ->> 'admin_role', ',') from user_profiles u
+                             where to_jsonb(u) ->> 'admin_role' is not null
+                               and to_jsonb(u) ->> 'admin_role' not in ('owner', 'moderator', 'support')), 'none') end,
+         case when exists (select 1 from information_schema.columns
+                           where table_schema = 'public' and table_name = 'user_profiles' and column_name = 'admin_role')
+               and not exists (select 1 from user_profiles u
+                               where to_jsonb(u) ->> 'admin_role' is not null
+                                 and to_jsonb(u) ->> 'admin_role' not in ('owner', 'moderator', 'support'))
               then 'PASS' else 'FAIL' end
 
   union all
