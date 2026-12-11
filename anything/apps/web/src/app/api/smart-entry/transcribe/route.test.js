@@ -22,10 +22,21 @@ const u32 = (n, le = false) => {
   return b;
 };
 /** A WAV of `seconds` at 8000 bytes per second, carrying a marker that must never be logged. */
-function wav(seconds, { claim } = {}) {
+/** The 16 "fmt " bytes: PCM, mono, 8 kHz, 8-bit (8000 bytes a second) unless a field is overridden. */
+function wavFmt({ format = 1, channels = 1, sampleRate = 8000, byteRate = 8000, blockAlign = 1, bits = 8 } = {}) {
+  const b = Buffer.alloc(16);
+  b.writeUInt16LE(format, 0);
+  b.writeUInt16LE(channels, 2);
+  b.writeUInt32LE(sampleRate, 4);
+  b.writeUInt32LE(byteRate, 8);
+  b.writeUInt16LE(blockAlign, 12);
+  b.writeUInt16LE(bits, 14);
+  return b;
+}
+function wav(seconds, { claim, byteRate = 8000 } = {}) {
   const data = Buffer.alloc(Math.round(seconds * 8000));
   data.write("zebra-audio");
-  const fmt = Buffer.concat([Buffer.from("fmt "), u32(16, true), Buffer.alloc(8), u32(8000, true), Buffer.alloc(4)]);
+  const fmt = Buffer.concat([Buffer.from("fmt "), u32(16, true), wavFmt({ byteRate })]);
   const body = Buffer.concat([Buffer.from("WAVE"), fmt, Buffer.from("data"), u32(claim ?? data.length, true), data]);
   return Buffer.concat([Buffer.from("RIFF"), u32(body.length, true), body]);
 }
@@ -157,6 +168,29 @@ describe("caps", () => {
     expect(inspectAudio(m4a(12, 1))).toMatchObject({ seconds: 12 });
     expect(inspectAudio(wav(2.5))).toMatchObject({ mime: "audio/wav", seconds: 2.5 });
     expect(inspectAudio(Buffer.from("RIFF0000WAVEjunk"))).toBeNull();
+  });
+
+  // A header can lie so that minutes of audio read as seconds here, while the provider decodes (and bills) every minute.
+  it("does not believe a WAV byte rate its own format fields contradict", () => {
+    expect(inspectAudio(wav(70, { byteRate: 8000 * 30 }))).toBeNull();
+  });
+
+  it("an M4A whose headers claim 5 s but whose sample table holds 90 s is too long", async () => {
+    const full = (type, content) => box(type, Buffer.concat([Buffer.alloc(4), content]));
+    const mvhd = full("mvhd", Buffer.concat([Buffer.alloc(8), u32(1000), u32(5000), Buffer.alloc(80)]));
+    const mdhd = full("mdhd", Buffer.concat([Buffer.alloc(8), u32(8000), u32(5 * 8000), Buffer.alloc(4)]));
+    // 90 s at 8 kHz in AAC frames of 1024 ticks, listed in stts.
+    const stts = full("stts", Buffer.concat([u32(1), u32(Math.ceil((90 * 8000) / 1024)), u32(1024)]));
+    const trak = box("trak", box("mdia", Buffer.concat([mdhd, box("minf", box("stbl", stts))])));
+    const forged = Buffer.concat([box("ftyp", Buffer.from("M4A \0\0\0\0")), box("mdat", Buffer.alloc(32)), box("moov", Buffer.concat([mvhd, trak]))]);
+    expect(inspectAudio(forged).seconds).toBeGreaterThan(89);
+    const res = await POST(await post(forged));
+    expect(res.status).toBe(413);
+    expect(provider).not.toHaveBeenCalled();
+  });
+
+  it("a fragmented M4A (samples outside the tables) is refused", () => {
+    expect(inspectAudio(Buffer.concat([m4a(5), box("moof", Buffer.alloc(8))]))).toBeNull();
   });
 
   it("a recording the provider measures as too long returns no text", async () => {
