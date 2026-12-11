@@ -26,6 +26,8 @@ export const UPLOAD_TIMEOUT_MS = 120_000;
 // before minutes of upload on mobile data end in a 413; the result carries tooLarge: true so the caller can say
 // "too big" instead of a generic failure (R6-3-05).
 export const MAX_UPLOAD_BYTES = 25 * 1024 * 1024;
+// Private files (vet documents, health photos) have a lower cap on the server: MAX_PRIVATE_UPLOAD_BYTES there.
+export const MAX_PRIVATE_UPLOAD_BYTES = 10 * 1024 * 1024;
 
 function tooLargeError() {
   const error = new Error("Upload failed: File too large.");
@@ -98,7 +100,7 @@ function useUpload() {
             asset = await downscaleImageAsset(await withResolvedImageSize(asset), input.downscale);
           }
           const pickedBytes = Number(asset.size ?? asset.fileSize);
-          if (asset.uri === input.reactNativeAsset.uri && pickedBytes > MAX_UPLOAD_BYTES) throw tooLargeError();
+          if (asset.uri === input.reactNativeAsset.uri && pickedBytes > (isPrivate ? MAX_PRIVATE_UPLOAD_BYTES : MAX_UPLOAD_BYTES)) throw tooLargeError();
           const fileName = asset.name ?? asset.uri.split("/").pop() ?? "upload";
           // Native: send the bytes straight to storage when the server offers it (utils/directUpload); null means
           // "not available here", and the classic multipart upload below runs as before.
@@ -201,7 +203,8 @@ function useUpload() {
           } catch {
             code = null;
           }
-          if (code === "video_too_long" || code === "video_unreadable") {
+          // A PDF the server refused for safety (locked, or with scripts / attached files): utils/fileSafety there.
+          if (code === "video_too_long" || code === "video_unreadable" || String(code).startsWith("pdf_")) {
             const error = new Error(`Upload failed: ${code}`);
             error.code = code;
             throw error;
@@ -237,9 +240,8 @@ function useUpload() {
       console.error("[useUpload] ========================================");
 
       if (uploadError instanceof Error) {
-        return uploadError.tooLarge
-          ? { error: uploadError.message, tooLarge: true }
-          : { error: uploadError.message };
+        if (uploadError.tooLarge) return { error: uploadError.message, tooLarge: true };
+        return uploadError.code ? { error: uploadError.message, code: uploadError.code } : { error: uploadError.message };
       }
       if (typeof uploadError === "string") {
         return { error: uploadError };

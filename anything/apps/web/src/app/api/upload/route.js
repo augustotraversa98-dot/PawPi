@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { auth } from "@/auth";
 import { validateUpload, maxBytesFor } from "@/app/api/utils/uploadValidation";
+import { checkFileBytes } from "@/app/api/utils/fileSafety";
 import { countUpload, privateUploadAccess, refuseVideoBytes } from "@/app/api/utils/uploadGuards";
 import {
   PRIVATE_BUCKET,
@@ -68,6 +69,7 @@ async function POST(request) {
       filename: file.name,
       size: file.size,
       allowVideo: !isPrivate,
+      isPrivate,
     });
     if (!validation.ok) {
       return Response.json({ error: validation.error }, { status: validation.status });
@@ -93,8 +95,15 @@ async function POST(request) {
     const bytes = await file.arrayBuffer();
     // Belt-and-suspenders: file.size can be absent on some Blob shapes — enforce the cap on the
     // bytes we actually read too.
-    if (bytes.byteLength > maxBytesFor(validation)) {
+    if (bytes.byteLength > maxBytesFor(validation, { isPrivate })) {
       return Response.json({ error: "File too large" }, { status: 413 });
+    }
+
+    // What was really received: a private file must be the type it claims, and no PDF may carry scripts or other
+    // active content (utils/fileSafety).
+    if (isPrivate || mimeType === "application/pdf") {
+      const unsafe = checkFileBytes(new Uint8Array(bytes), mimeType);
+      if (unsafe) return Response.json({ error: unsafe.error, code: unsafe.code }, { status: unsafe.status });
     }
 
     if (validation.isVideo) {

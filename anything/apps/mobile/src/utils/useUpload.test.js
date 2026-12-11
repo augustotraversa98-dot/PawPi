@@ -98,6 +98,31 @@ test("a file the picker reports as over 25 MB is refused before uploading (tooLa
   expect(await upload({ uri: "file:///x.pdf", name: "x.pdf", mimeType: "application/pdf" })).toMatchObject({ tooLarge: true });
 });
 
+test("a private file the picker reports as over 10 MB is refused before uploading", async () => {
+  const { result } = renderHook(() => useUpload());
+  let res;
+  await act(async () => {
+    res = await result.current[0]({
+      reactNativeAsset: { uri: "file:///scan.pdf", name: "scan.pdf", mimeType: "application/pdf", size: 12 * 1024 * 1024 },
+      visibility: "private",
+      petId: 3,
+    });
+  });
+  expect(res).toMatchObject({ tooLarge: true });
+  expect(global.fetch).not.toHaveBeenCalled();
+});
+
+test("a PDF the server refuses for safety comes back with its code", async () => {
+  jest.spyOn(console, "error").mockImplementation(() => {});
+  global.fetch = jest.fn(async () => ({
+    ok: false,
+    status: 422,
+    text: async () => JSON.stringify({ error: "This PDF can't be accepted", code: "pdf_active_content" }),
+  }));
+  const res = await upload({ uri: "file:///lab.pdf", name: "lab.pdf", mimeType: "application/pdf", size: 1000 });
+  expect(res).toMatchObject({ code: "pdf_active_content" });
+});
+
 test("a big photo that is shrunk below the cap still uploads (the picker size is the original's)", async () => {
   mockManipulate.mockResolvedValue({ uri: "file:///tmp/small.jpg", width: 1080, height: 1440 });
   const res = await upload({ uri: "file:///cam/huge.jpg", name: "huge.jpg", width: 6000, height: 8000, fileSize: 30 * 1024 * 1024, mimeType: "image/jpeg", type: "image" });

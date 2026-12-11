@@ -19,6 +19,10 @@ export const MAX_UPLOAD_BYTES = 25 * 1024 * 1024; // 25 MB — covers multi-page
 // (TestFlight build 43, 2026-12-10). Video is accepted only into the PUBLIC `media` bucket (the private bucket keeps
 // its image/document allowlist), with its own cap: up to 30 s of 720p. Kept under the server's 50 MB body limit
 // (web/__create/index.ts bodyLimit) with room for the multipart envelope, so an over-cap file gets a clean 413.
+// Private uploads (vet documents such as lab results and prescription photos, health-check photos, chat files) have a
+// lower cap. The app shrinks photos to about 1 MB before they are sent, and a multi-page lab PDF is well under this.
+export const MAX_PRIVATE_UPLOAD_BYTES = 10 * 1024 * 1024; // 10 MB
+
 export const MAX_VIDEO_UPLOAD_BYTES = 45 * 1024 * 1024;
 
 export const ALLOWED_VIDEO_MIME = new Set(["video/mp4", "video/quicktime"]);
@@ -101,9 +105,13 @@ export function resolveUploadType({ mimeType, filename, allowVideo = false } = {
   return null;
 }
 
-/** The byte cap for a validated type: videos get MAX_VIDEO_UPLOAD_BYTES, everything else MAX_UPLOAD_BYTES. */
-export function maxBytesFor(validation) {
-  return validation?.isVideo ? MAX_VIDEO_UPLOAD_BYTES : MAX_UPLOAD_BYTES;
+/**
+ * The byte cap for a validated type: videos get MAX_VIDEO_UPLOAD_BYTES, private files MAX_PRIVATE_UPLOAD_BYTES,
+ * everything else MAX_UPLOAD_BYTES.
+ */
+export function maxBytesFor(validation, { isPrivate = false } = {}) {
+  if (validation?.isVideo) return MAX_VIDEO_UPLOAD_BYTES;
+  return isPrivate ? MAX_PRIVATE_UPLOAD_BYTES : MAX_UPLOAD_BYTES;
 }
 
 /**
@@ -111,9 +119,9 @@ export function maxBytesFor(validation) {
  * @returns {{ok:true, mime:string, ext:string}} on success,
  *          or {{ok:false, status:number, error:string}} to return verbatim.
  */
-export function validateUpload({ mimeType, filename, size, allowVideo = false } = {}) {
+export function validateUpload({ mimeType, filename, size, allowVideo = false, isPrivate = false } = {}) {
   const resolved = resolveUploadType({ mimeType, filename, allowVideo });
-  const cap = resolved?.isVideo ? MAX_VIDEO_UPLOAD_BYTES : MAX_UPLOAD_BYTES;
+  const cap = maxBytesFor(resolved, { isPrivate });
   if (typeof size === "number" && size > cap) {
     return { ok: false, status: 413, error: "File too large" };
   }
