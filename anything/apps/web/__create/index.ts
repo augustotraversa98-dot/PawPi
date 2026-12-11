@@ -28,6 +28,7 @@ import { sharedRecordHeaders } from '../src/app/api/utils/sharedRecordHeaders.js
 import { rejectPageWrites } from '../src/app/api/utils/pageMethods.js';
 import { authThrottle } from '../src/app/api/utils/authThrottle.js';
 import { validatePassword } from '../src/app/api/utils/passwordStrength.js';
+import { pgPoolSsl } from '../src/app/api/utils/dbSsl.js';
 import { probeGuard } from '../src/app/api/utils/probeGuard.js';
 import { errorScrub } from '../src/app/api/utils/errorScrub.js';
 import { serializeError } from 'serialize-error';
@@ -78,7 +79,7 @@ for (const method of ['log', 'info', 'warn', 'error', 'debug'] as const) {
 
 const pool = new Pool({
   connectionString: process.env.DATABASE_URL,
-  ssl: { rejectUnauthorized: false },
+  ssl: pgPoolSsl(), // src/app/api/utils/dbSsl.js
 });
 // instrumentAuthAdapter only COUNTS Google sign-ins around the real adapter (same args/results/errors).
 const adapter = instrumentAuthAdapter(NeonAdapter(pool));
