@@ -10,6 +10,7 @@ import { COLORS, TYPE, RADIUS, SPACING, MATERIALS } from "@/constants/theme";
 import { Button } from "@/components/ui";
 import KeyboardAwareScrollView from "@/components/KeyboardAwareScrollView";
 import ReviewItemCard from "@/components/SmartEntry/ReviewItemCard";
+import FollowUpCard from "@/components/SmartEntry/FollowUpCard";
 import VoiceControls from "@/components/SmartEntry/VoiceControls";
 import { useCurrentPet, usePetProfile } from "@/hooks/usePetProfile";
 import { useSmartEntryInfo } from "@/hooks/useSmartEntryStatus";
@@ -23,6 +24,7 @@ import { MAX_TEXT_LENGTH, reportQuickAddSaved, requestProposal } from "@/utils/s
 import { itemsToSave, toDrafts } from "@/utils/smartEntry/review";
 import { saveDrafts } from "@/utils/smartEntry/save";
 import { guidedTopicsFor } from "@/utils/smartEntry/guided";
+import { applyAnswer, openQuestions, questionKey } from "@/utils/smartEntry/followUp";
 import { searchRoute } from "@/utils/voiceRoute";
 import { trackFunnel } from "@/telemetry/track";
 
@@ -33,6 +35,9 @@ import { trackFunnel } from "@/telemetry/track";
 // own dictation, when the build has it. Pets: the owner can talk about all the pets they may log for; each item says which
 // pet it is for and can be changed. Guided (?guided=1): one question at a time about the active pet, e.g. after onboarding.
 // From the Voice tab (?text=…): the box opens with what was said, so the owner checks it and taps Review.
+// Follow-up: what the server could not tell ("¿Qué días corrió?", "¿Cuándo se la dieron?") is asked one question at a time
+// above the cards, with the likely answers as chips and a mic to just say it; after a spoken take it is also read aloud
+// when the server can. Answers only fill the cards; the owner still taps Save.
 
 const MAX_PETS = 10;
 
@@ -52,6 +57,10 @@ export default function QuickAddScreen() {
   const queryClient = useQueryClient();
   const params = useLocalSearchParams?.() || {};
   const guided = params.guided === "1" || params.guided === "true";
+  // ?talk=1 (the Voice tab's "Solo hablar", the default): what was said goes straight to Review, the follow-up questions
+  // lead, and the cards are a short summary until the owner opens the full form.
+  const talk = !guided && params.talk === "1" && typeof params.text === "string" && params.text.trim().length > 0;
+  const [showForm, setShowForm] = useState(!talk);
   const { data: pet } = useCurrentPet();
   const { data: allPets } = usePetProfile();
   const info = useSmartEntryInfo();
@@ -84,13 +93,14 @@ export default function QuickAddScreen() {
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(() => new Set());
   const [result, setResult] = useState(null); // { saved, failed: string[] }
+  const [skipped, setSkipped] = useState(() => new Set()); // follow-up questions the owner chose not to answer
   // Refs, so a second tap in the same frame cannot start a second request or send an item twice.
   const busy = useRef(false);
   const savedRef = useRef(new Set());
 
   // Voice writes into the same box; the words stay editable and nothing is sent until Review. `spoken` only tells the
   // anonymous behaviour counts (0194) whether this sentence came by voice or was typed.
-  const spoken = useRef(false);
+  const spoken = useRef(typeof params.text === "string" && params.text.trim().length > 0);
   const onSpoken = (value) => {
     spoken.current = true;
     setText(value);
@@ -152,8 +162,18 @@ export default function QuickAddScreen() {
     savedRef.current = new Set();
     setSaved(new Set());
     setResult(null);
-    setReview({ petId: pet.id, today, drafts, questions: answer.questions });
+    setSkipped(new Set());
+    // spoken: the sentence came by voice, so the follow-up questions are read aloud too (when the server can).
+    setReview({ petId: pet.id, today, drafts, questions: answer.questions, spoken: spoken.current, locale });
   };
+
+  // Talk mode: Review runs by itself once, as soon as it can (the owner chose "just talk" on the Voice tab).
+  const autoReviewed = useRef(false);
+  useEffect(() => {
+    if (!talk || autoReviewed.current || review || !canReview) return;
+    autoReviewed.current = true;
+    handleReview();
+  });
 
   // A search Claude found in what was said: the full Services search runs the words (free slots, near me, in stock).
   const openSearch = (query) => {
@@ -176,7 +196,15 @@ export default function QuickAddScreen() {
   const updateDraft = (id, change) =>
     setReview((current) => ({ ...current, drafts: current.drafts.map((d) => (d.id === id ? change(d) : d)) }));
   const toggle = (id) => updateDraft(id, (d) => ({ ...d, selected: !d.selected }));
-  const changeField = (id, key, value) => updateDraft(id, (d) => ({ ...d, fields: { ...d.fields, [key]: value } }));
+  const changeField = (id, key, value) =>
+    updateDraft(id, (d) => {
+      const fields = { ...d.fields, [key]: value };
+      // A new start or end day makes the picked days stale: the follow-up asks again.
+      if ((key === "date" || key === "end_date") && Array.isArray(fields.days)) delete fields.days;
+      // Picking a repeat on the card answers "¿se repite?" too.
+      if (key === "repeat") return { ...d, fields, repeatConfirmed: true, oneTime: false };
+      return { ...d, fields };
+    });
   // A suggested reminder follows the record it came from.
   const changePet = (id, petId) =>
     setReview((current) => ({
@@ -185,6 +213,27 @@ export default function QuickAddScreen() {
     }));
 
   const chosen = review ? itemsToSave(review.drafts, saved) : [];
+
+  // The next follow-up question, if any.
+  const followUps = review ? openQuestions(review.questions, review.drafts, { skipped, saved }) : [];
+  const followUp = followUps[0];
+  const answerFollowUp = (question, value) =>
+    setReview((current) => ({
+      ...current,
+      drafts: current.drafts.map((d) => {
+        if (d.id === question.item_id) return applyAnswer(d, question.field, value);
+        // "Una sola dosis": no repeating reminder, so the date stays on the vaccine / treatment record as its next dose.
+        const asked = current.drafts.find((x) => x.id === question.item_id);
+        if (question.field === "repeat" && value === "once" && asked?.linkedTo === d.id && asked.fields.next_due) {
+          const key = d.type === "vaccination" ? "expires_on" : d.type === "preventive_treatment" ? "next_due" : null;
+          if (key && !d.fields[key]) return { ...d, fields: { ...d.fields, [key]: asked.fields.next_due } };
+        }
+        // The pet of a record is the pet of its suggested reminder too.
+        if (question.field === "pet" && d.linkedTo === question.item_id) return { ...d, petId: value };
+        return d;
+      }),
+    }));
+  const skipFollowUp = (question) => setSkipped((current) => new Set([...current, questionKey(question)]));
 
   const handleSave = async () => {
     if (busy.current || !review) return;
@@ -205,7 +254,15 @@ export default function QuickAddScreen() {
         setSaved(new Set(savedRef.current));
       },
       // A period that failed part way: the retry starts at the day that failed, so no day is logged twice.
-      onResume: (id, day) => changeField(id, "date", day),
+      onResume: (id, day) =>
+        updateDraft(id, (d) => ({
+          ...d,
+          fields: {
+            ...d.fields,
+            date: day,
+            ...(Array.isArray(d.fields.days) ? { days: d.fields.days.filter((x) => x >= day) } : {}),
+          },
+        })),
     });
     outcome.queryKeys.forEach((queryKey) => queryClient.invalidateQueries({ queryKey }));
     if (outcome.saved.length > 0) {
@@ -360,18 +417,24 @@ export default function QuickAddScreen() {
       <>
         {guidedHeader}
         <Text style={[TYPE.body, { color: COLORS.warmBrown }]}>{t("smartEntry.reviewIntro")}</Text>
-        {review.questions.length > 0 && (
-          <View testID="quick-add-questions" style={card}>
-            <Text style={[TYPE.headline, { color: COLORS.warmBrown, fontWeight: "800" }]}>{t("smartEntry.questions")}</Text>
-            {review.questions.map((q) => (
-              <Text key={`${q.item_id}-${q.field}`} style={[TYPE.body, { color: COLORS.warmBrown }]}>
-                {`• ${q.text}`}
-              </Text>
-            ))}
-          </View>
+        {!!followUp && !saving && (
+          <FollowUpCard
+            question={followUp}
+            draft={review.drafts.find((d) => d.id === followUp.item_id)}
+            remaining={followUps.length}
+            today={review.today}
+            locale={review.locale}
+            pets={pets.map((p) => ({ id: p.id, name: p.name }))}
+            info={info}
+            speakAloud={review.spoken}
+            disabled={saving}
+            onAnswer={answerFollowUp}
+            onSkip={skipFollowUp}
+          />
         )}
         {review.drafts.map((draft) => (
           <ReviewItemCard
+            compact={!showForm}
             key={draft.id}
             draft={draft}
             today={review.today}
@@ -383,8 +446,16 @@ export default function QuickAddScreen() {
             pets={pets.length > 1 ? pets.map((p) => ({ id: p.id, name: p.name })) : []}
             onChangePet={changePet}
             onSearch={openSearch}
+            onBookVet={() => openSearch(t("smartEntry.followUp.bookVetQuery"))}
           />
         ))}
+        <Button
+          testID="quick-add-toggle-form"
+          variant="ghost"
+          title={t(showForm ? "smartEntry.followUp.hideForm" : "smartEntry.followUp.showForm")}
+          onPress={() => setShowForm((v) => !v)}
+          disabled={saving}
+        />
         {!!result && (
           <View testID="quick-add-result" accessibilityLiveRegion="polite" style={card}>
             <Text style={[TYPE.body, { color: COLORS.warmBrown, fontWeight: "700" }]}>

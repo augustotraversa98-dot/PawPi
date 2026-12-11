@@ -80,6 +80,12 @@
     "walkerEntryBody": "Request a walk or find one now"
   },
   "voiceHome": {
+    "mode": {
+      "talk": "Just talk",
+      "form": "See the form",
+      "talkHint": "Say it and PawPi asks what's missing, then shows a summary to save.",
+      "formHint": "Your words open in a form to check and edit before PawPi reads them."
+    },
     "title": "Talk to PawPi",
     "subtitle": "Tap, say it, then check it. Nothing is saved until you confirm.",
     "yourPet": "your pet",
@@ -7266,6 +7272,39 @@
     }
   },
   "smartEntry": {
+    "followUp": {
+      "today": "Today",
+      "yesterday": "Yesterday",
+      "weekAgo": "A week ago",
+      "tomorrow": "Tomorrow",
+      "inWeek": "In a week",
+      "inMonths_one": "In {{count}} month",
+      "inMonths_other": "In {{count}} months",
+      "otherDate": "Another date",
+      "day": "{{weekday}} {{day}}",
+      "everyDay": "Every day",
+      "unsureDays": "Not sure which days",
+      "timeframeNote": "Sometime between {{from}} and {{to}}",
+      "confirmDays_one": "Done: {{count}} day",
+      "confirmDays_other": "Done: {{count}} days",
+      "daysPicked": "Days: {{days}}",
+      "once": "Only once",
+      "oneTimeNote": "A single dose: nothing repeats. The date stays on the record as the next dose, with no repeating reminder.",
+      "say": "Say it",
+      "stop": "Done",
+      "skip": "Skip",
+      "ok": "OK",
+      "typeAnswer": "Type your answer",
+      "reading": "Reading your answer…",
+      "notUnderstood": "I didn't catch that. Tap an option or say it another way.",
+      "more_one": "{{count}} more question after this",
+      "more_other": "{{count}} more questions after this",
+      "bookVet": "Find a vet visit for it",
+      "bookVetQuery": "vet vaccination",
+      "showForm": "See the full form",
+      "hideForm": "Show the summary",
+      "weekday": { "sun": "Sun", "mon": "Mon", "tue": "Tue", "wed": "Wed", "thu": "Thu", "fri": "Fri", "sat": "Sat" }
+    },
     "voice": {
       "start": "Dictate",
       "stop": "Stop",
@@ -7291,7 +7330,7 @@
     "voiceConsent": {
       "title": "Before you use your voice",
       "recognizer": "Your phone's speech recognition turns what you say into text. On iPhone this can involve Apple's servers.",
-      "text": "You can check and edit the text. When you tap Review, the text goes to PawPi's server and to Anthropic (Claude), the AI that reads it to propose records.",
+      "text": "You can check and edit the text. In \"Just talk\", the text goes to PawPi's server and to Anthropic (Claude) as soon as you finish talking; in \"See the form\", when you tap Review. Claude reads it to propose records and to ask what's missing. PawPi's questions can be read aloud by our speech provider.",
       "audio": "PawPi does not store your audio. You can always type instead.",
       "privacyLink": "Read the privacy policy",
       "allow": "Allow voice",
@@ -7447,9 +7486,14 @@
       "note_date": "Note date",
       "vet_name": "Vet's name",
       "pet": "Pet",
-      "end_date": "Until"
+      "end_date": "Until",
+      "days": "Days",
+      "appetite": "Appetite",
+      "usual": "How it was"
     },
     "choice": {
+      "appetite": { "low": "Ate less", "normal": "Normal", "high": "Ate more" },
+      "usual": { "usual": "Same as usual", "changed": "Something changed" },
       "weight_unit": {
         "kg": "kg",
         "lbs": "lb"

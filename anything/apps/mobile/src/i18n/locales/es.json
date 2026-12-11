@@ -80,6 +80,12 @@
     "walkerEntryBody": "Pedí un paseo o encontrá uno ahora"
   },
   "voiceHome": {
+    "mode": {
+      "talk": "Solo hablar",
+      "form": "Ver el formulario",
+      "talkHint": "Decilo y PawPi te pregunta lo que falta, después te muestra un resumen para guardar.",
+      "formHint": "Tus palabras se abren en un formulario para revisar y editar antes de que PawPi las lea."
+    },
     "title": "Hablale a PawPi",
     "subtitle": "Tocá, decilo y revisalo. No se guarda nada hasta que confirmes.",
     "yourPet": "tu mascota",
@@ -7266,6 +7272,39 @@
     }
   },
   "smartEntry": {
+    "followUp": {
+      "today": "Hoy",
+      "yesterday": "Ayer",
+      "weekAgo": "Hace una semana",
+      "tomorrow": "Mañana",
+      "inWeek": "En una semana",
+      "inMonths_one": "En {{count}} mes",
+      "inMonths_other": "En {{count}} meses",
+      "otherDate": "Otra fecha",
+      "day": "{{weekday}} {{day}}",
+      "everyDay": "Todos los días",
+      "unsureDays": "No sé qué días",
+      "timeframeNote": "En algún momento entre el {{from}} y el {{to}}",
+      "confirmDays_one": "Listo: {{count}} día",
+      "confirmDays_other": "Listo: {{count}} días",
+      "daysPicked": "Días: {{days}}",
+      "once": "Una sola vez",
+      "oneTimeNote": "Una sola dosis: no se repite. La fecha queda en el registro como próxima dosis, sin recordatorio que se repita.",
+      "say": "Decilo",
+      "stop": "Listo",
+      "skip": "Saltear",
+      "ok": "OK",
+      "typeAnswer": "Escribí tu respuesta",
+      "reading": "Leyendo tu respuesta…",
+      "notUnderstood": "No te entendí. Tocá una opción o decilo de otra forma.",
+      "more_one": "{{count}} pregunta más después de esta",
+      "more_other": "{{count}} preguntas más después de esta",
+      "bookVet": "Buscar un turno con el veterinario",
+      "bookVetQuery": "veterinario vacunación",
+      "showForm": "Ver el formulario completo",
+      "hideForm": "Ver el resumen",
+      "weekday": { "sun": "dom", "mon": "lun", "tue": "mar", "wed": "mié", "thu": "jue", "fri": "vie", "sat": "sáb" }
+    },
     "voice": {
       "start": "Dictar",
       "stop": "Detener",
@@ -7291,7 +7330,7 @@
     "voiceConsent": {
       "title": "Antes de usar tu voz",
       "recognizer": "El reconocimiento de voz de tu teléfono convierte en texto lo que decís. En iPhone esto puede usar servidores de Apple.",
-      "text": "Podés revisar y editar el texto. Cuando tocás Revisar, el texto va al servidor de PawPi y a Anthropic (Claude), la IA que lo lee para proponer registros.",
+      "text": "Podés revisar y editar el texto. En «Solo hablar», el texto va al servidor de PawPi y a Anthropic (Claude) apenas terminás de hablar; en «Ver el formulario», cuando tocás Revisar. Claude lo lee para proponer registros y preguntarte lo que falte. Las preguntas de PawPi las puede leer en voz alta nuestro proveedor de voz.",
       "audio": "PawPi no guarda tu audio. Siempre podés escribir.",
       "privacyLink": "Leer la política de privacidad",
       "allow": "Permitir voz",
@@ -7447,9 +7486,14 @@
       "note_date": "Fecha de la nota",
       "vet_name": "Nombre del veterinario",
       "pet": "Mascota",
-      "end_date": "Hasta"
+      "end_date": "Hasta",
+      "days": "Días",
+      "appetite": "Apetito",
+      "usual": "Cómo estuvo"
     },
     "choice": {
+      "appetite": { "low": "Comió menos", "normal": "Normal", "high": "Comió más" },
+      "usual": { "usual": "Como siempre", "changed": "Algo cambió" },
       "weight_unit": {
         "kg": "kg",
         "lbs": "lb"

@@ -185,7 +185,9 @@ it("sends the sentence with the pet, language, day, time zone and species — an
 it("shows questions, the owner's words and the suggestion label; ticks only what is high confidence and complete", async () => {
   const screen = render(<QuickAddScreen />);
   await toReview(screen);
-  expect(screen.getByText("• When was it given?")).toBeTruthy();
+  // The follow-up asks one question at a time, with the likely answers as chips.
+  expect(screen.getByTestId("follow-up-question").props.children).toBe("When was it given?");
+  expect(screen.getByTestId("follow-up-chip-yesterday")).toBeTruthy();
   expect(screen.getAllByText("“rabies two months ago”").length).toBe(2);
   expect(screen.getByText("Suggested - typical interval, confirm with your vet")).toBeTruthy();
   expect(checked(screen, "i1")).toBe(true);

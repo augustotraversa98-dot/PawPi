@@ -128,6 +128,18 @@ export const RATE_LIMITS = {
   // or an abuser cannot spend the provider credits: at 60 s a take, 3,000 takes is at most 50 hours of audio a day.
   smart_entry_transcribe_monthly: { limit: 150, windowSeconds: 30 * 86400 },
   smart_entry_transcribe_all_daily: { limit: 3000, windowSeconds: 86400 },
+  // Quick add follow-up questions read aloud (only with SMART_ENTRY_TTS_PROVIDER set). Paid per character; a question is
+  // ~60 characters and at most 240, so the monthly bucket caps one account at ~240K characters, and the shared bucket
+  // (subject "smart-entry:speak") caps everyone at ~2.4M characters a day (~$36 with AssemblyAI) on a bad day.
+  smart_entry_speak: { limit: 30, windowSeconds: 600 },
+  smart_entry_speak_daily: { limit: 120, windowSeconds: 86400 },
+  smart_entry_speak_monthly: { limit: 1000, windowSeconds: 30 * 86400 },
+  smart_entry_speak_all_daily: { limit: 10000, windowSeconds: 86400 },
+  // A spoken or typed answer to one follow-up question that the app could not read by itself ("el martes y el jueves"
+  // it reads alone; "the day before my birthday" needs the model). Tiny model calls, capped like a parse.
+  smart_entry_answer: { limit: 30, windowSeconds: 600 },
+  smart_entry_answer_daily: { limit: 120, windowSeconds: 86400 },
+  smart_entry_answer_all_daily: { limit: 8000, windowSeconds: 86400 },
   // Password reset (signed out, so per sender address). Requesting a link sends an email: 10/hour stops mail-bombing
   // a list of addresses (each account is also capped in the database). Checking and submitting a link are guesses at a
   // 256-bit token, so these only stop scripted floods; a person never comes close.

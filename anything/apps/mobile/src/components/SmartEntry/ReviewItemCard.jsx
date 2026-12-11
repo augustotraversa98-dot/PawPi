@@ -4,6 +4,7 @@ import { useTranslation } from "react-i18next";
 import { Check, Plus, X } from "lucide-react-native";
 import { COLORS, TYPE, RADIUS, SPACING, MATERIALS } from "@/constants/theme";
 import DateField from "@/components/DateField";
+import { formatDisplayDate } from "@/utils/canonicalDateTime";
 import TimeField from "@/components/TimeField";
 import {
   CHOICES,
@@ -214,14 +215,42 @@ function Field({ draft, spec, onChange, disabled, today }) {
   );
 }
 
-export default function ReviewItemCard({ draft, today, saved, failed, disabled, onToggle, onChangeField, pets = [], onChangePet, onSearch }) {
+const WEEKDAY_KEYS = ["sun", "mon", "tue", "wed", "thu", "fri", "sat"];
+const weekdayKey = (day) => {
+  const [y, m, d] = day.split("-").map(Number);
+  return WEEKDAY_KEYS[new Date(y, m - 1, d).getDay()];
+};
+
+/** One field as a short line for the summary ("Fecha: 9 Dec 2026"), or null when it is empty. */
+function summaryValue(t, key, editor, value) {
+  if (value === undefined || value === null || String(value).trim() === "" || (Array.isArray(value) && value.length === 0)) return null;
+  if (editor === "date") return formatDisplayDate(value);
+  if (editor === "times") return value.filter(Boolean).join(", ");
+  if (editor === "choice") return t(`smartEntry.choice.${key}.${value}`);
+  return String(value);
+}
+
+export default function ReviewItemCard({
+  draft,
+  today,
+  saved,
+  failed,
+  disabled,
+  onToggle,
+  onChangeField,
+  pets = [],
+  onChangePet,
+  onSearch,
+  onBookVet,
+  compact = false,
+}) {
   const { t } = useTranslation();
   const supported = isSupported(draft);
   const missing = supported ? missingFields(draft) : [];
   const dateProblem = supported ? reminderDateProblem(draft) : null;
   const locked = disabled || saved;
-  const checked = saved || (draft.selected && missing.length === 0);
-  const checkDisabled = locked || missing.length > 0;
+  const checked = saved || (draft.selected && missing.length === 0 && !draft.oneTime);
+  const checkDisabled = locked || missing.length > 0 || !!draft.oneTime;
   const title = t(`smartEntry.type.${draft.type}`);
   const period = draft.type === "health_log" && !!draft.fields.end_date && !missing.includes("end_date") ? periodDays(draft.fields).length : 0;
 
@@ -319,7 +348,32 @@ export default function ReviewItemCard({ draft, today, saved, failed, disabled, 
         <PetChips draft={draft} pets={pets} disabled={locked} onChange={(petId) => onChangePet?.(draft.id, petId)} />
       )}
 
+      {/* Talk mode: a short summary of what will be saved; the full form is one tap away. */}
+      {supported && compact && (
+        <Text testID={`summary-${draft.id}`} style={[TYPE.body, { color: COLORS.warmBrown }]}>
+          {fieldsFor(draft.type, draft.fields)
+            .map(([key, editor]) => {
+              const shown = summaryValue(t, key, editor, draft.fields[key]);
+              return shown ? `${t(`smartEntry.field.${key}`)}: ${shown}` : null;
+            })
+            .filter(Boolean)
+            .join(" · ")}
+        </Text>
+      )}
+
+      {/* The days picked in the follow-up ("el martes y el jueves"). */}
+      {Array.isArray(draft.fields.days) && draft.fields.days.length > 1 && (
+        <Text testID={`days-${draft.id}`} style={[TYPE.subhead, { color: COLORS.warmBrown, fontWeight: "700" }]}>
+          {t("smartEntry.followUp.daysPicked", {
+            days: draft.fields.days
+              .map((day) => t("smartEntry.followUp.day", { weekday: t(`smartEntry.followUp.weekday.${weekdayKey(day)}`), day: Number(day.slice(8)) }))
+              .join(", "),
+          })}
+        </Text>
+      )}
+
       {supported &&
+        !compact &&
         fieldsFor(draft.type, draft.fields).map((spec) => (
           <Field
             key={spec[0]}
@@ -333,6 +387,43 @@ export default function ReviewItemCard({ draft, today, saved, failed, disabled, 
 
       {draft.type === "reminder" && draft.fields.care_type === "vaccine" && (
         <Text style={[TYPE.caption, { color: COLORS.mutedBrown }]}>{t("smartEntry.vaccineLead")}</Text>
+      )}
+
+      {!!draft.fields.timeframe?.from && !saved && (
+        <Text testID={`timeframe-${draft.id}`} style={[TYPE.subhead, { color: COLORS.warmBrown, fontWeight: "700" }]}>
+          {t("smartEntry.followUp.timeframeNote", {
+            from: formatDisplayDate(draft.fields.timeframe.from),
+            to: formatDisplayDate(draft.fields.timeframe.to),
+          })}
+        </Text>
+      )}
+
+      {draft.oneTime && !saved && (
+        <Text testID={`one-time-${draft.id}`} style={[TYPE.subhead, { color: COLORS.warmBrown }]}>
+          {t("smartEntry.followUp.oneTimeNote")}
+        </Text>
+      )}
+
+      {/* "Volver a dar dentro de 6 meses": offer to look for a vet visit (opens the search; nothing is booked). */}
+      {draft.offer === "book_vet" && !!onBookVet && !saved && (
+        <TouchableOpacity
+          testID={`book-vet-${draft.id}`}
+          onPress={onBookVet}
+          disabled={disabled}
+          accessibilityRole="button"
+          style={{
+            alignSelf: "flex-start",
+            minHeight: 44,
+            justifyContent: "center",
+            paddingHorizontal: SPACING.lg,
+            borderRadius: RADIUS.chip,
+            borderWidth: 1.5,
+            borderColor: COLORS.coral,
+            backgroundColor: MATERIALS.surface,
+          }}
+        >
+          <Text style={[TYPE.subhead, { color: COLORS.coral, fontWeight: "800" }]}>{t("smartEntry.followUp.bookVet")}</Text>
+        </TouchableOpacity>
       )}
 
       {period > 1 && !saved && (

@@ -19,6 +19,7 @@ import { useIsOnline } from "@/utils/connectivity";
 import { canDoOnPet } from "@/utils/petPermissions";
 import { MAX_TEXT_LENGTH } from "@/utils/smartEntry/api";
 import { grantVoiceConsent, hasVoiceConsent } from "@/utils/smartEntry/voiceConsent";
+import { readVoiceMode, saveVoiceMode } from "@/utils/smartEntry/voiceMode";
 import { routeSpoken, searchRoute } from "@/utils/voiceRoute";
 import { trackFunnel } from "@/telemetry/track";
 
@@ -57,6 +58,23 @@ function useVoiceTab() {
   // Why a LOG can't be added (search still works), or null.
   const logBlocked = petLoading && !pet ? null : !pet ? "noPet" : !allowed ? "notAllowed" : null;
   const [stayed, setStayed] = useState(null); // a log take that could not open Quick add: why
+  // "Solo hablar" (default) or "Ver el formulario": see utils/smartEntry/voiceMode.
+  const [voiceMode, setVoiceMode] = useState("talk");
+  const chose = useRef(false); // a tap on the toggle wins over the stored choice still being read
+  useEffect(() => {
+    let alive = true;
+    readVoiceMode(userId).then((mode) => alive && !chose.current && setVoiceMode(mode));
+    return () => {
+      alive = false;
+    };
+  }, [userId]);
+  const voiceModeRef = useRef(voiceMode);
+  voiceModeRef.current = voiceMode;
+  const chooseVoiceMode = (mode) => {
+    chose.current = true;
+    setVoiceMode(mode);
+    saveVoiceMode(userId, mode);
+  };
   // The pets' names help the provider hear "Mango" as a name (keyterms), as in Quick add.
   const petNames = useMemo(() => {
     if (!allowed) return [];
@@ -114,7 +132,7 @@ function useVoiceTab() {
       return;
     }
     trackFunnel("voice", "voice_log");
-    router.push({ pathname: "/quick-add", params: { text: said } });
+    router.push({ pathname: "/quick-add", params: { text: said, ...(voiceModeRef.current === "talk" ? { talk: "1" } : {}) } });
   }, [voice.active, router]);
 
   const loading = !info.known;
@@ -176,6 +194,8 @@ function useVoiceTab() {
     seconds,
     dailyTakes,
     asking,
+    voiceMode,
+    chooseVoiceMode,
     onMic,
     allow,
     notNow: () => setAsking(false),
@@ -324,6 +344,37 @@ function StatusLine({ tab }) {
   );
 }
 
+// "Solo hablar" / "Ver el formulario": what happens after a take that logs something.
+function VoiceModeToggle({ tab }) {
+  const { t } = useTranslation();
+  return (
+    <View style={{ gap: SPACING.xs, alignItems: "center" }}>
+      <View
+        testID="voice-tab-mode"
+        accessibilityRole="radiogroup"
+        style={{ flexDirection: "row", alignSelf: "center", borderRadius: RADIUS.chip, borderWidth: 1.5, borderColor: MATERIALS.hairline, backgroundColor: MATERIALS.surface, padding: 3 }}
+      >
+        {["talk", "form"].map((mode) => {
+          const selected = tab.voiceMode === mode;
+          return (
+            <TouchableOpacity
+              key={mode}
+              testID={`voice-tab-mode-${mode}`}
+              onPress={() => tab.chooseVoiceMode(mode)}
+              accessibilityRole="radio"
+              accessibilityState={{ selected }}
+              style={{ minHeight: 40, justifyContent: "center", paddingHorizontal: SPACING.lg, borderRadius: RADIUS.chip, backgroundColor: selected ? COLORS.coral : "transparent" }}
+            >
+              <Text style={[TYPE.subhead, { color: selected ? "#FFF" : COLORS.warmBrown, fontWeight: "800" }]}>{t(`voiceHome.mode.${mode}`)}</Text>
+            </TouchableOpacity>
+          );
+        })}
+      </View>
+      <Text style={[TYPE.caption, { color: COLORS.mutedBrown, textAlign: "center" }]}>{t(`voiceHome.mode.${tab.voiceMode}Hint`)}</Text>
+    </View>
+  );
+}
+
 const card = {
   backgroundColor: MATERIALS.surface,
   borderRadius: RADIUS.card,
@@ -402,6 +453,8 @@ function VoiceTabContent() {
             <Text style={[TYPE.headline, { color: COLORS.warmBrown }]}>{t("voiceHome.cancel")}</Text>
           </TouchableOpacity>
         )}
+
+        {!tab.voice.active && <VoiceModeToggle tab={tab} />}
 
         <View testID="voice-tab-can" style={card}>
           <Text style={[TYPE.overline, { color: COLORS.mutedBrown }]}>{t("voiceHome.canTitle").toUpperCase()}</Text>
