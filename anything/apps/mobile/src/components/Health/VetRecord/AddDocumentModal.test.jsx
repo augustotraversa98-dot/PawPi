@@ -329,8 +329,8 @@ describe("permission gate before a document is sent to Anthropic", () => {
   test("never asked: the file is saved, the permission screen shows, nothing is sent", async () => {
     const utils = await fillAndSave();
     await waitFor(() => expect(utils.getByText("Let PawPi read your documents?")).toBeTruthy());
-    expect(utils.getByText(/sent securely to Anthropic/)).toBeTruthy();
-    expect(utils.getByText(/PawPi does not diagnose/)).toBeTruthy();
+    expect(utils.getByText(/sent to Anthropic/)).toBeTruthy();
+    expect(utils.getByText(/change this anytime in Settings/)).toBeTruthy();
     expect(utils.onSaved).toHaveBeenCalled();
     expect(
       global.fetch.mock.calls.some((c) => c[0] === "/api/vet-record/documents"),

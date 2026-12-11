@@ -6,7 +6,7 @@ import { enforceAiOwnerLimit } from "@/app/api/utils/aiPayer";
 import { resolveUserId } from "@/app/api/utils/currentUser";
 import { resolvePetLogOwner } from "@/app/api/utils/petLogAccess";
 import { extractPetRecordsFromDocument } from "@/app/api/utils/enrichment/petRecords";
-import { EnrichmentNotConfiguredError } from "@/app/api/utils/enrichment/config";
+import { EnrichmentNotConfiguredError, isPetExtractionConfigured } from "@/app/api/utils/enrichment/config";
 import { refuseUnverifiedEmail } from "@/app/api/utils/emailVerification";
 
 // AI-1 (night-run 2026-08-18d): POST /api/vet-record/documents/extract — read a STORED pet document
@@ -16,8 +16,13 @@ import { refuseUnverifiedEmail } from "@/app/api/utils/emailVerification";
 //
 // Gated: owner-OR-Editor via resolvePetLogOwner (a Viewer gets 403); dormant (no ANTHROPIC_API_KEY)
 // → 503; an unreadable/oversized/garbled file FAILS SOFT to an empty proposal (never a 500) so the
-// stored file is never lost. Body: { petId, url, filename, mimeType } — or { petId, documentId }
-// to look the stored file up by id.
+// stored file is never lost. Body: { petId, url, filename, mimeType, aiConsent: true } — or
+// { petId, documentId, aiConsent: true } to look the stored file up by id.
+//
+// CONSENT (Apple 5.1.2(i)): reading sends the file to Anthropic, so the caller must say the person
+// allowed it (the app's one-time "Let PawPi read this document?" question). Without `aiConsent: true`
+// (the boolean) → 412 consent_required, before the stored file is looked up, fetched or sent anywhere.
+// Dormant (no key) keeps answering 503: nothing could be sent.
 
 // Sign-in, the owner-or-Editor gate, the stored-file lookup and the rate limits run in one short request transaction
 // that ends BEFORE the file fetch and the vision call. Held across them, the transaction pinned a pooled connection for
@@ -41,6 +46,10 @@ const prepare = withRequestContext(async (request, { body }) => {
   }
   const unverified = await refuseUnverifiedEmail(session.user.id);
   if (unverified) return unverified;
+
+  if (isPetExtractionConfigured() && body?.aiConsent !== true) {
+    return Response.json({ error: "consent_required" }, { status: 412 });
+  }
 
   // Optional: resolve the stored file from a documentId (owner-scoped) when no url was passed.
   if (documentId && !url) {

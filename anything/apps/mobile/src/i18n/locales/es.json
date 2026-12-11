@@ -556,8 +556,8 @@
       },
       "aiConsent": {
         "title": "¿Dejás que PawPi lea tus documentos?",
-        "body": "Solo si vos elegís, el documento que subís se envía de forma segura a Anthropic (el proveedor de inteligencia artificial que usa PawPi) para sugerir registros que podés revisar antes de agregar. PawPi se lo envía solo para eso.",
-        "limits": "PawPi no hace diagnósticos. Podés cambiar esto cuando quieras en Ajustes.",
+        "body": "Tu documento se envía a Anthropic (Claude, una IA) solo para sugerir registros que revisás antes de guardar.",
+        "limits": "Podés cambiar esto cuando quieras en Ajustes.",
         "privacyLink": "Política de Privacidad",
         "allow": "Permitir",
         "notNow": "Ahora no"
@@ -585,8 +585,6 @@
         "fileTooLarge": "Ese archivo pesa más de 10 MB. Elegí uno más chico o sacale una foto.",
         "fileLocked": "Este PDF tiene contraseña, así que PawPi no puede revisarlo. Sacale una foto.",
         "fileBlocked": "Por seguridad, PawPi no acepta PDFs con scripts o archivos adjuntos. Sacale una foto.",
-        "aiReadNote": "Solo si vos lo permitís, PawPi envía tu documento guardado a Anthropic (Claude) para sugerir registros que podés revisar antes de agregar. Mirá nuestra",
-        "privacyLink": "Política de Privacidad",
         "reading": "Leyendo tu documento…",
         "readingHint": "PawPi busca vacunas, medicamentos, análisis y más.",
         "dormantTitle": "Guardado en Documentos",

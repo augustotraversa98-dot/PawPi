@@ -556,8 +556,8 @@
       },
       "aiConsent": {
         "title": "Let PawPi read your documents?",
-        "body": "Only if you choose, the document you upload is sent securely to Anthropic (the AI provider PawPi uses) to suggest records you can review before adding. That is the only reason PawPi sends it to them.",
-        "limits": "PawPi does not diagnose. You can change this anytime in Settings.",
+        "body": "Your document is sent to Anthropic (Claude, an AI) only to suggest records you check before saving.",
+        "limits": "You can change this anytime in Settings.",
         "privacyLink": "Privacy Policy",
         "allow": "Allow",
         "notNow": "Not now"
@@ -585,8 +585,6 @@
         "fileTooLarge": "That file is over 10 MB. Choose a smaller one or take a photo of it.",
         "fileLocked": "This PDF is password-protected, so PawPi can't check it. Take a photo of it instead.",
         "fileBlocked": "For your safety, PawPi doesn't take PDFs with scripts or attached files. Take a photo of it instead.",
-        "aiReadNote": "Only if you allow it, PawPi sends your saved document to Anthropic (Claude) to suggest records you can review before adding. See our",
-        "privacyLink": "Privacy Policy",
         "reading": "Reading your document…",
         "readingHint": "PawPi is looking for vaccines, meds, labs and more.",
         "dormantTitle": "Saved to Documents",
