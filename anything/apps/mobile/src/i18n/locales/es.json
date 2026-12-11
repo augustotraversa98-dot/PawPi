@@ -4941,13 +4941,6 @@
         "title": "Notas veterinarias",
         "description": "Todas las entradas de la historia de {{pet}}: las tuyas y las que cargaron veterinarias."
       },
-      "vets": {
-        "title": "Veterinarios con turno esta semana",
-        "free": "Libre: {{slots}}",
-        "looking": "Buscando veterinarios con turno…",
-        "none": "Ningún veterinario de PawPi tiene turnos libres esta semana todavía. Buscá entre todos para ver más.",
-        "openHint": "Abre la página del veterinario para elegir el horario y confirmar"
-      },
       "vaccines": {
         "title": "Vacunas",
         "description": "Los registros de vacunación."
@@ -7417,6 +7410,13 @@
       },
       "findVet": "Buscar veterinario con turno",
       "fillIn": "Cargar las vacunas que ya tiene {{name}}"
+    },
+    "vets": {
+      "title": "Veterinarios con turno esta semana",
+      "free": "Libre: {{slots}}",
+      "looking": "Buscando veterinarios con turno…",
+      "none": "Ningún veterinario de PawPi tiene turnos libres esta semana todavía. Buscá entre todos para ver más.",
+      "openHint": "Abre la página del veterinario para elegir el horario y confirmar"
     },
     "help": {
       "intro": "Puedo ayudarte a cuidar a {{name}}: guardar vacunas y tratamientos, armar recordatorios y tener su historia clínica en un solo lugar. ¿Por dónde empezamos?",

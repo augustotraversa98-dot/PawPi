@@ -4941,13 +4941,6 @@
         "title": "Vet notes",
         "description": "All history entries for {{pet}}: yours and the ones vets added."
       },
-      "vets": {
-        "title": "Vets with a free slot this week",
-        "free": "Free: {{slots}}",
-        "looking": "Looking for vets with a free slot…",
-        "none": "No vet on PawPi has a free slot this week yet. Search all vets to see more.",
-        "openHint": "Opens the vet's page to choose a time and confirm"
-      },
       "vaccines": {
         "title": "Vaccinations",
         "description": "The vaccination records."
@@ -7417,6 +7410,13 @@
       },
       "findVet": "Find a vet with a free slot",
       "fillIn": "Add the vaccines {{name}} already has"
+    },
+    "vets": {
+      "title": "Vets with a free slot this week",
+      "free": "Free: {{slots}}",
+      "looking": "Looking for vets with a free slot…",
+      "none": "No vet on PawPi has a free slot this week yet. Search all vets to see more.",
+      "openHint": "Opens the vet's page to choose a time and confirm"
     },
     "help": {
       "intro": "I can help you look after {{name}}: save vaccines and treatments, set up reminders, and keep their vet history in one place. Where do you want to start?",
