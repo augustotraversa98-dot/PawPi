@@ -191,35 +191,39 @@ describe("a course with an end", () => {
 });
 
 describe("a future vaccine with only a day", () => {
-  it("'do the rabies vaccine in 6 months' → a reminder on that day with the typical yearly repeat, marked typical", async () => {
+  it("'do the rabies vaccine in 6 months' → ONE reminder on that day (\"One time\"), no question asked", async () => {
     const text = "I need to do the rabies vaccine for Mango in 6 months";
     const r = await run(text, [m("reminder", text, { title: "rabies vaccine", care_type: "vaccine", next_due: "2027-06-09" }, { pet: "Mango" })]);
     expect(r.items).toHaveLength(1);
     expect(r.items[0]).toMatchObject({
       type: "reminder",
       pet_id: 3,
-      basis: "typical",
-      hint: "Typical interval. Confirm it with your vet.",
-      confidence: "medium",
-      fields: { title: "rabies vaccine", care_type: "vaccine", next_due: "2027-06-09", repeat: "yearly" },
+      fields: { title: "rabies vaccine", care_type: "vaccine", next_due: "2027-06-09", repeat: "once" },
       missing: [],
     });
+    expect(r.items[0].basis).toBeUndefined();
+    expect(r.items[0].confirm_repeat).toBeUndefined();
+    expect(r.questions.filter((q) => q.field === "repeat")).toEqual([]);
   });
 
-  it("a name the table does not know, or a day more than one repeat away, stays a one-time reminder (not offered)", async () => {
+  it("a one-time reminder the owner asked for is kept, whatever the name or how far away", async () => {
     for (const [title, due] of [["the shot", "2027-06-09"], ["rabies vaccine", "2028-06-09"]]) {
       const text = `I need to do ${title} for Mango`;
       const r = await run(text, [m("reminder", text, { title, care_type: "vaccine", next_due: due, repeat: "once" }, { pet: "Mango" })]);
-      expect(r.items[0].type).toBe("unsupported");
+      expect(r.items[0]).toMatchObject({ type: "reminder", fields: { next_due: due, repeat: "once" } });
     }
   });
 
-  it("no typical repeat for a puppy", async () => {
-    const text = "rabies vaccine in 6 months";
-    const puppy = { ...MANGO, ageMonths: 4, birthday: "2026-08-01" };
-    const r = await run(text, [m("reminder", text, { title: "rabies vaccine", care_type: "vaccine", next_due: "2027-06-09" })], { pets: [puppy] });
-    expect(r.items[0].fields.repeat).toBeUndefined();
-    expect(r.items[0].missing).toContain("repeat");
+  it("a repeat the owner said is kept", async () => {
+    const text = "rabies vaccine in 6 months, every year";
+    const r = await run(text, [m("reminder", text, { title: "rabies vaccine", care_type: "vaccine", next_due: "2027-06-09", repeat: "yearly" })]);
+    expect(r.items[0].fields.repeat).toBe("yearly");
+  });
+
+  it("a one-time medication course is still not offered", async () => {
+    const text = "give him the pill once on Friday";
+    const r = await run(text, [m("reminder", text, { title: "pill", care_type: "medication", next_due: "2026-12-11", repeat: "once" })]);
+    expect(r.items[0]).toMatchObject({ type: "unsupported", fields: { reason: "one_time_reminder" } });
   });
 });
 

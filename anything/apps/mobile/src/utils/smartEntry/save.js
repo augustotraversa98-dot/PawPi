@@ -83,6 +83,8 @@ function medicalCareRoutine(petId, item) {
   };
 }
 
+const PREVENTIVE_TYPES = new Set(["flea_tick", "deworming", "heartworm"]);
+
 /** The Medical Care item for a confirmed reminder: a dose course for medication, a dated repeating item otherwise. */
 function reminderItem(draft, today, parent, now) {
   const f = draft.fields;
@@ -97,13 +99,16 @@ function reminderItem(draft, today, parent, now) {
       endDate: str(f.end_date) || "",
     };
   }
-  const monthly = ["monthly", "every_3_months", "every_6_months", "yearly"].includes(f.repeat);
+  const once = f.repeat === "once";
+  const monthly = once || ["monthly", "every_3_months", "every_6_months", "yearly"].includes(f.repeat);
   return {
     ...defaultItemFor(f.care_type || "other"),
     name: str(f.title),
     // The generator repeats a dated item by `frequency`, counting from `nextDue`; `repeatInterval` is what the editor shows.
-    frequency: f.repeat,
-    repeatInterval: f.repeat,
+    // "Única vez" rings once, on its day: "one_time" (the "Other" form's value), and for a flea/tick, deworming or
+    // heartworm item the editor's "custom" (no interval), which the generator also reads as the due day only.
+    frequency: once ? "one_time" : f.repeat,
+    repeatInterval: once ? (PREVENTIVE_TYPES.has(f.care_type) ? "custom" : "one_time") : f.repeat,
     nextDue: f.next_due,
     lastGiven: parent?.fields.date_given || parent?.fields.last_given || "",
     // A vaccine reminder rings a week ahead, as a manual one does, while that moment is still to come. Otherwise (and for

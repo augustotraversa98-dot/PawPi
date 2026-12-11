@@ -5,7 +5,8 @@
 import { decimalToInput, parseDistance, parseWeight, parseWholeNumber, WALK_MINUTES_MAX } from "@/utils/decimal";
 import { getLocalPostDateString } from "@/utils/dateUtils";
 
-const REPEATS = ["daily", "weekly", "biweekly", "monthly", "every_3_months", "every_6_months", "yearly"];
+// "once": one reminder on its day ("Única vez"), first because "la antirrábica en 6 meses" is one by default.
+const REPEATS = ["once", "daily", "weekly", "biweekly", "monthly", "every_3_months", "every_6_months", "yearly"];
 const MEDICATION_REPEATS = ["daily", "weekly", "biweekly", "monthly"];
 
 export const CHOICES = {
@@ -212,7 +213,7 @@ export function missingFields(draft, now = new Date()) {
     // "Esta semana Mango corrió": the period is known, the days are not; the follow-up asks which.
     ...(needsDays(draft) ? ["days"] : []),
     // "En 6 meses" gave the day, not how often: the owner says whether it repeats (or is a single dose).
-    ...(draft.confirmRepeat && !draft.repeatConfirmed && !draft.oneTime ? ["repeat"] : []),
+    ...(draft.confirmRepeat && !draft.repeatConfirmed ? ["repeat"] : []),
     ...required.filter((key) => isEmpty(draft.fields[key])),
     ...shown.filter((key) => isInvalid(key, draft.fields[key], draft.fields)),
     ...(reminderDateProblem(draft, now) ? ["next_due"] : []),
@@ -220,9 +221,7 @@ export function missingFields(draft, now = new Date()) {
 }
 
 export const isSupported = (draft) => draft.type !== "unsupported";
-// oneTime: the owner said it is a single dose. A one-time Medical Care reminder is not offered (it rings on the wrong day
-// west of UTC, see the server's normalize.js), so the date stays on the vaccine record instead and nothing repeats.
-export const isSavable = (draft) => isSupported(draft) && !draft.oneTime && missingFields(draft).length === 0;
+export const isSavable = (draft) => isSupported(draft) && missingFields(draft).length === 0;
 
 /**
  * True when saving would date this record today although the owner said another day. Every health log can now be dated

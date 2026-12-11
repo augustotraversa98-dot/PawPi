@@ -38,7 +38,7 @@ function isOpen(question, draft, skipped, saved) {
   if (draft.type === "unsupported") return false;
   if (question.field === "days") return missingFields(draft).includes("days");
   if (question.field === "pet") return draft.petRequired && !draft.petId;
-  if (question.field === "repeat" && draft.confirmRepeat) return !draft.repeatConfirmed && !draft.oneTime;
+  if (question.field === "repeat" && draft.confirmRepeat) return !draft.repeatConfirmed;
   return isEmpty(draft.fields[question.field]) || missingFields(draft).includes(question.field);
 }
 
@@ -73,7 +73,7 @@ export function chipsFor(question, draft, { today, pets = [] }) {
     const usual = [draft.fields.repeat, "every_6_months", "yearly", "every_3_months"].filter(Boolean);
     return [
       ...[...new Set(usual)].map((option) => ({ id: option, label: [`smartEntry.choice.repeat.${option}`], value: option })),
-      { id: "once", label: ["smartEntry.followUp.once"], value: "once" },
+      { id: "once", label: ["smartEntry.choice.repeat.once"], value: "once" },
     ];
   }
   if (kind === "choice") {
@@ -126,11 +126,9 @@ export function applyAnswer(draft, field, value, now = new Date()) {
       fields.days = days;
     }
     next = { ...draft, fields, ...(days.length === 1 ? { askDays: false } : {}) };
-  } else if (field === "repeat" && value === "once") {
-    // A single dose: nothing repeats, so no reminder is saved (the date stays on the record; see quick-add).
-    return { ...draft, oneTime: true, selected: false, repeatConfirmed: true };
   } else if (field === "repeat") {
-    next = { ...draft, fields: { ...draft.fields, repeat: value }, repeatConfirmed: true, oneTime: false };
+    // "once" ("Única vez") is one reminder on its day.
+    next = { ...draft, fields: { ...draft.fields, repeat: value }, repeatConfirmed: true };
   } else if (field === "pet") {
     next = { ...draft, petId: value };
   } else {

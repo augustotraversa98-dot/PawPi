@@ -7334,8 +7334,6 @@
       "confirmDays_one": "Done: {{count}} day",
       "confirmDays_other": "Done: {{count}} days",
       "daysPicked": "Days: {{days}}",
-      "once": "Only once",
-      "oneTimeNote": "A single dose: nothing repeats. The date stays on the record as the next dose, with no repeating reminder.",
       "say": "Say it",
       "stop": "Done",
       "skip": "Skip",
@@ -7495,6 +7493,11 @@
     "saveNone": "Nothing selected",
     "savedCount_one": "{{count}} saved.",
     "savedCount_other": "{{count}} saved.",
+    "summary": {
+      "title": "Saved",
+      "repeats": "Repeats: {{repeat}}",
+      "onDay": "We'll remind you on {{date}}"
+    },
     "partial": "{{saved}} saved, {{failed}} failed - try again.",
     "done": "Done",
     "editText": "Edit text",
@@ -7617,6 +7620,7 @@
         "resolved": "Resolved"
       },
       "repeat": {
+        "once": "One time",
         "daily": "Daily",
         "weekly": "Weekly",
         "biweekly": "Every 2 weeks",

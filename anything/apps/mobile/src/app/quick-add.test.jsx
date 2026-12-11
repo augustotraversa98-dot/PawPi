@@ -214,8 +214,17 @@ it("an item with something missing can be saved once it is filled in, with the e
   ]);
   expect(mockInvalidate).toHaveBeenCalledWith({ queryKey: ["pet-vaccinations", 7] });
   expect(screen.getByText("2 saved.")).toBeTruthy();
+  // The form gives way to a summary of what was saved: no cards, no Save button left to press again.
+  expect(screen.getByTestId("quick-add-summary")).toBeTruthy();
+  expect(screen.getByTestId("summary-i1")).toBeTruthy();
+  expect(screen.getByTestId("summary-i3")).toBeTruthy();
+  expect(screen.getByText("Sextuple booster")).toBeTruthy();
+  expect(screen.queryByTestId("quick-add-save")).toBeNull();
+  expect(screen.queryByTestId("check-i1")).toBeNull();
+  // A double tap on Done leaves once (a second back would close the screen below too).
   fireEvent.press(screen.getByTestId("quick-add-done"));
-  expect(mockBack).toHaveBeenCalled();
+  fireEvent.press(screen.getByTestId("quick-add-done"));
+  expect(mockBack).toHaveBeenCalledTimes(1);
 });
 
 it("a reminder whose date cannot ring says why and cannot be ticked", async () => {
@@ -248,7 +257,9 @@ it("partial success is reported honestly, and retry never resends what was saved
   expect(screen.getByText("Save 1 item")).toBeTruthy();
   await press(screen, "quick-add-save");
   expect(posts.map(([url]) => url)).toEqual(["/api/pet-vaccinations", "/api/vet-record/allergies", "/api/vet-record/allergies"]);
-  expect(screen.getByText("1 saved.")).toBeTruthy();
+  // Everything is in: the summary replaces the form and counts both.
+  expect(screen.getByTestId("quick-add-summary")).toBeTruthy();
+  expect(screen.getByText("2 saved.")).toBeTruthy();
 });
 
 it("after saving, reports only the KINDS kept (no names, dates or notes) for the anonymous behaviour counts", async () => {
