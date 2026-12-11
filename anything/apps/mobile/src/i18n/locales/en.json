@@ -7392,6 +7392,14 @@
     "typicalRepeat": "Repeats on the typical interval - confirm with your vet",
     "periodNote_one": "Saved as {{count}} log, one per day.",
     "periodNote_other": "Saved as {{count}} logs, one per day.",
+    "help": {
+      "intro": "I can help you look after {{name}}: save vaccines and treatments, set up reminders, and keep their vet history in one place. Where do you want to start?",
+      "missing": "{{name}}'s file is still missing: {{list}}.",
+      "complete": "Fill in {{name}}'s health, one question at a time",
+      "records": "Upload vet history (photo or PDF)",
+      "reminder": "Create a reminder",
+      "reminderStart": "Remind me "
+    },
     "catchUp": {
       "hello": "Let's talk about {{name}}.",
       "helloNamed": "Hi {{person}}, let's talk about {{name}}.",

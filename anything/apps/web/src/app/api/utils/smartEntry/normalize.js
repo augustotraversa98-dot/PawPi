@@ -272,6 +272,10 @@ function buildItem(raw, ctx) {
     const query = (fields.query && comparable(ctx.text).includes(comparable(fields.query)) ? fields.query : quote).slice(0, 200);
     return { item: { type: "unsupported", fields: { summary: quote, reason: "search", query }, source_quote: quote, confidence, missing: [] } };
   }
+  // "¿Qué podés hacer?": the app answers with what it can do for this pet (its own copy, never the model's).
+  if (type === "help") {
+    return { item: { type: "unsupported", fields: { summary: quote || "", reason: "help" }, source_quote: quote || "", confidence, missing: [] } };
+  }
   if (type === "unsupported") {
     if (!quote) return null;
     return { item: { type, fields: { summary: quote, reason: "not_supported" }, source_quote: quote, confidence, missing: [] } };

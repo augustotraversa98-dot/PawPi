@@ -289,3 +289,83 @@ describe("drafts: nothing said is lost", () => {
     expect(screen.getByTestId("check-i1").props.accessibilityState.checked).toBe(true);
   });
 });
+
+describe("ya está cargado (duplicate)", () => {
+  beforeEach(() => {
+    proposal = {
+      items: [
+        {
+          id: "i1",
+          type: "vaccination",
+          fields: { name: "antirrábica", date_given: "2026-12-09" },
+          source_quote: "ayer le dimos la antirrábica",
+          confidence: "high",
+          missing: [],
+          duplicate: { record_id: 41, name: "Antirrábica", date: "2026-12-09", by: "Ana", by_you: false, can_update: true },
+        },
+      ],
+      questions: [{ item_id: "i1", field: "duplicate", text: "Ana ya cargó Antirrábica el 09/12/2026. ¿Lo salteo, guardo otro o actualizo el que ya está?" }],
+    };
+  });
+
+  it("asks first, starts unticked; 'Actualizar' saves over the record on file with a PATCH", async () => {
+    const screen = render(<QuickAddScreen />);
+    await toReview(screen, "ayer le dimos la antirrábica");
+    expect(question(screen)).toMatch(/^Ana ya cargó Antirrábica/);
+    expect(checked(screen, "i1")).toBe(false);
+    await press(screen, "follow-up-chip-duplicate-update");
+    expect(question(screen)).toBeNull();
+    expect(checked(screen, "i1")).toBe(true);
+    await press(screen, "quick-add-save");
+    await waitFor(() => expect(posts.length).toBe(1));
+    expect(posts[0][0]).toBe("/api/pet-vaccinations");
+    expect(posts[0][1]).toMatchObject({ id: 41, dateGiven: "2026-12-09" });
+    const call = global.fetch.mock.calls.find(([url]) => url === "/api/pet-vaccinations");
+    expect(call[1].method).toBe("PATCH");
+  });
+
+  it("'Saltear' leaves it unticked and nothing is saved", async () => {
+    const screen = render(<QuickAddScreen />);
+    await toReview(screen, "ayer le dimos la antirrábica");
+    await press(screen, "follow-up-chip-duplicate-skip");
+    expect(question(screen)).toBeNull();
+    expect(checked(screen, "i1")).toBe(false);
+  });
+});
+
+describe("¿qué podés hacer?", () => {
+  beforeEach(() => {
+    proposal = {
+      items: [{ id: "i1", type: "unsupported", fields: { summary: "qué podés hacer", reason: "help" }, source_quote: "qué podés hacer", confidence: "high", missing: [] }],
+      questions: [],
+    };
+    const base = global.fetch;
+    global.fetch = jest.fn(async (url, init) => {
+      if (String(url).startsWith("/api/smart-entry/known")) return answer({ topics: { rabies: { known: false } } });
+      return base(url, init);
+    });
+  });
+
+  it("answers with what it can do for the pet, what is missing, and three ways to start", async () => {
+    const screen = render(<QuickAddScreen />);
+    fireEvent.changeText(screen.getByTestId("quick-add-text"), "¿qué podés hacer?");
+    await press(screen, "quick-add-review");
+    await waitFor(() => screen.getByTestId("quick-add-help"));
+    expect(screen.queryByTestId("quick-add-save")).toBeNull();
+    expect(screen.getByTestId("quick-add-help-complete")).toBeTruthy();
+    expect(screen.getByTestId("quick-add-help-records")).toBeTruthy();
+    await waitFor(() => expect(screen.getByTestId("quick-add-help-text").props.children).toMatch(/A la ficha de Mango todavía le falta/));
+    await press(screen, "quick-add-help-records");
+    expect(mockPush).toHaveBeenCalledWith({ pathname: "/(tabs)/health", params: { section: "vet-record" } });
+  });
+
+  it("'Crear un recordatorio' starts the sentence in the box", async () => {
+    const screen = render(<QuickAddScreen />);
+    fireEvent.changeText(screen.getByTestId("quick-add-text"), "¿qué podés hacer?");
+    await press(screen, "quick-add-review");
+    await waitFor(() => screen.getByTestId("quick-add-help"));
+    await press(screen, "quick-add-help-reminder");
+    expect(screen.queryByTestId("quick-add-help")).toBeNull();
+    expect(screen.getByTestId("quick-add-text").props.value).toBe("Recordame ");
+  });
+});
