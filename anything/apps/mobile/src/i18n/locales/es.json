@@ -636,7 +636,11 @@
       "review": {
         "title": "PawPi leyó tu documento",
         "subtitle": "Revisá lo que encontramos. No se agrega nada hasta que confirmes.",
-        "aiDisclosure": "Anthropic (Claude) leyó tu archivo para sugerir esto. Editá lo que no cuadre.",
+        "stepRemindVaccine": "Recordarme antes del vencimiento ({{date}})",
+        "stepRemindMedication": "Recordarme dárselo todos los días a las {{times}}",
+        "stepExpired": "Venció el {{date}}.",
+        "stepFindVet": "Buscar veterinario",
+        "vetSearch": "veterinario vacunación",
         "groupVaccinations": "Vacunas",
         "groupMedications": "Medicamentos",
         "groupSurgeries": "Cirugías",

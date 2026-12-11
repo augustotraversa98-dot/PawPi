@@ -636,7 +636,11 @@
       "review": {
         "title": "PawPi read your document",
         "subtitle": "Review what we found. Nothing is added until you confirm.",
-        "aiDisclosure": "Anthropic (Claude) read your file to suggest these. Edit anything that's off.",
+        "stepRemindVaccine": "Remind me before it's due ({{date}})",
+        "stepRemindMedication": "Remind me to give it every day at {{times}}",
+        "stepExpired": "Expired on {{date}}.",
+        "stepFindVet": "Find a vet",
+        "vetSearch": "vet vaccination",
         "groupVaccinations": "Vaccines",
         "groupMedications": "Medications",
         "groupSurgeries": "Surgeries",
