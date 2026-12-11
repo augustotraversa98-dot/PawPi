@@ -228,7 +228,7 @@ export default function QuickAddScreen() {
     // Claude read only a search ("vets near me"): nothing to review, so the search opens straight away.
     const searches = drafts.filter((d) => d.type === "unsupported" && d.fields.reason === "search");
     if (!guided && searches.length === drafts.length) {
-      openSearch(searches[0].fields.query || searches[0].quote || text.trim());
+      openSearch(searches[0].fields.query || searches[0].quote || text.trim(), searches[0].fields.search_kind);
       return;
     }
     savedRef.current = new Set();
@@ -248,8 +248,14 @@ export default function QuickAddScreen() {
   });
 
   // A search Claude found in what was said: the full Services search runs the words (free slots, near me, in stock).
-  const openSearch = (query) => {
+  // Something to buy ("alimento para Mango") opens the shop search instead; checkout stays there, after the owner confirms.
+  const openSearch = (query, kind) => {
     if (!query) return;
+    if (kind === "product") {
+      trackFunnel("voice", "voice_search_review");
+      router.push({ pathname: "/shop-search", params: { q: String(query).trim().slice(0, 200) } });
+      return;
+    }
     trackFunnel("voice", "voice_search_review");
     router.push(searchRoute(query));
   };
@@ -548,6 +554,7 @@ export default function QuickAddScreen() {
                 setHelp(null);
                 router.replace("/quick-add?guided=1");
               }}
+              onOpenVet={(vet) => router.push({ pathname: "/service/provider", params: { slug: vet.slug } })}
             />
           )}
           {help?.kind === "help" && !reading && (

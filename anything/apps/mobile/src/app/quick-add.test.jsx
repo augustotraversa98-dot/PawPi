@@ -152,6 +152,16 @@ it("Claude read only a search: the Services search opens straight away with its 
   expect(screen.queryByTestId("quick-add-save")).toBeNull();
 });
 
+it("Claude read something to buy: the shop search opens with its words (buying stays there, after the owner confirms)", async () => {
+  const item = searchItem("i1", "quiero comprar alimento para Rex", "alimento");
+  item.fields.search_kind = "product";
+  global.fetch = jest.fn(async () => answer({ applied: false, items: [item], questions: [] }));
+  const screen = render(<QuickAddScreen />);
+  fireEvent.changeText(screen.getByTestId("quick-add-text"), "quiero comprar alimento para Rex");
+  await press(screen, "quick-add-review");
+  await waitFor(() => expect(mockPush).toHaveBeenCalledWith({ pathname: "/shop-search", params: { q: "alimento" } }));
+});
+
 it("a search next to a record: the record is reviewed as usual and the search has its own button", async () => {
   global.fetch = jest.fn(async () =>
     answer({

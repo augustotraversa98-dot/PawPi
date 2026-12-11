@@ -9,6 +9,7 @@ import { fetchKnownTopics, fetchQuestionAudio } from "@/utils/smartEntry/api";
 import { playQuestion, stopQuestion } from "@/utils/smartEntry/playAudio";
 import { shiftDay } from "@/utils/smartEntry/review";
 import { HEALTH_CHECKLIST } from "@/data/onboardingHealthChecklist";
+import NearbyVetSlots from "./NearbyVetSlots";
 
 // "¿Qué vacunas necesita?": Claude read the sentence as a vaccine question, so Quick add answers from the Argentina checklist
 // (data/onboardingHealthChecklist.js: only rabies is required by law, the core combo is recommended) and what is on the pet's
@@ -59,7 +60,7 @@ export function vaccineAdvice(t, { name, species, known, today }) {
   return parts.join(" ");
 }
 
-export default function VaccineAdviceCard({ pet, today, locale, info, speakAloud, onFindVet, onFillIn }) {
+export default function VaccineAdviceCard({ pet, today, locale, info, speakAloud, onFindVet, onFillIn, onOpenVet }) {
   const { t } = useTranslation();
   const [known, setKnown] = useState(undefined); // undefined while reading the pet's file, null when it could not be read
 
@@ -119,6 +120,15 @@ export default function VaccineAdviceCard({ pet, today, locale, info, speakAloud
       </View>
       {option("quick-add-vaccines-find-vet", Search, t("smartEntry.vaccines.findVet"), onFindVet)}
       {option("quick-add-vaccines-fill-in", ClipboardList, t("smartEntry.vaccines.fillIn", { name: pet?.name || "" }), onFillIn)}
+      {!!onOpenVet && (
+        <NearbyVetSlots
+          today={today}
+          onOpenVet={(vet) => {
+            stopQuestion(sound);
+            onOpenVet(vet);
+          }}
+        />
+      )}
     </View>
   );
 }

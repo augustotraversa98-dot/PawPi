@@ -381,6 +381,9 @@ describe("¿qué vacunas necesita?", () => {
       if (String(url).startsWith("/api/smart-entry/known")) {
         return answer({ topics: { rabies: { known: true, last: "2025-11-01", due: null }, core_vaccine: { known: false } } });
       }
+      if (String(url).startsWith("/api/services/available")) {
+        return answer({ items: [{ id: 5, slug: "vet-palermo", name: "Vet Palermo", time_zone: "America/Argentina/Buenos_Aires", next_slots: [{ start: "2026-12-11T13:30:00Z" }] }] });
+      }
       return base(url, init);
     });
   });
@@ -398,5 +401,18 @@ describe("¿qué vacunas necesita?", () => {
     expect(said).toMatch(/Confirmá siempre con tu veterinario/);
     await press(screen, "quick-add-vaccines-find-vet");
     expect(mockPush).toHaveBeenCalledWith({ pathname: "/service/discover", params: { q: "veterinario vacunación", all: "1" } });
+  });
+
+  it("shows vets with a free slot this week; tapping one opens its page to choose and confirm (nothing booked here)", async () => {
+    const screen = render(<QuickAddScreen />);
+    fireEvent.changeText(screen.getByTestId("quick-add-text"), "¿qué vacunas necesita Mango?");
+    await press(screen, "quick-add-review");
+    await waitFor(() => screen.getByTestId("vet-slot-vet-palermo"));
+    const call = global.fetch.mock.calls.find(([url]) => String(url).startsWith("/api/services/available"));
+    expect(call[0]).toMatch(/category=vet/);
+    expect(call[0]).toMatch(/to=2026-12-17/);
+    await press(screen, "vet-slot-vet-palermo");
+    expect(mockPush).toHaveBeenCalledWith({ pathname: "/service/provider", params: { slug: "vet-palermo" } });
+    expect(global.fetch.mock.calls.some(([url]) => /\/book/.test(String(url)))).toBe(false);
   });
 });

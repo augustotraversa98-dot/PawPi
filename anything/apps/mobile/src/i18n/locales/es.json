@@ -4941,6 +4941,13 @@
         "title": "Notas veterinarias",
         "description": "Todas las entradas de la historia de {{pet}}: las tuyas y las que cargaron veterinarias."
       },
+      "vets": {
+        "title": "Veterinarios con turno esta semana",
+        "free": "Libre: {{slots}}",
+        "looking": "Buscando veterinarios con turno…",
+        "none": "Ningún veterinario de PawPi tiene turnos libres esta semana todavía. Buscá entre todos para ver más.",
+        "openHint": "Abre la página del veterinario para elegir el horario y confirmar"
+      },
       "vaccines": {
         "title": "Vacunas",
         "description": "Los registros de vacunación."

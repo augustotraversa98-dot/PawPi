@@ -31,6 +31,7 @@ export const LOG_KINDS = Object.freeze(["food", "walk", "poo", "pee", "vomit", "
 export const ROUTINE_KINDS = Object.freeze(["feeding", "walk", "medication"]);
 export const USUALS = Object.freeze(["usual", "changed"]);
 export const APPETITES = Object.freeze(["low", "normal", "high"]);
+export const SEARCH_KINDS = Object.freeze(["product", "service"]);
 export const CARE_TYPES = Object.freeze(["vaccine", "flea_tick", "deworming", "heartworm", "medication", "other"]);
 export const TREATMENT_TYPES = Object.freeze(["flea_tick", "deworming", "heartworm", "other"]);
 // What a Medical Care routine can repeat. "once" (a single reminder on its day) is accepted too, see normalize.js.
@@ -60,7 +61,8 @@ export const TYPE_FIELDS = Object.freeze({
   condition: ["condition", "status", "diagnosed_date", "notes"],
   vet_note: ["note", "note_date", "vet_name"],
   // query: the search in the owner's own words ("vets near me", "peluquería el sábado").
-  search: ["query"],
+  // search_kind: product (something to buy: food, a toy, a flea pipette) | service (a vet, groomer, walker, place).
+  search: ["query", "search_kind"],
   help: [],
   vaccine_question: [],
   unsupported: [],
