@@ -3194,6 +3194,7 @@
     "photoA11y": "Photo of {{name}}",
     "photoA11yGeneric": "Photo",
     "pawPhotoAction": "Give a paw",
+    "pawPhotoAction_cat": "Give a purr",
     "playVideoA11y": "Play video",
     "pauseVideoA11y": "Pause video",
     "deletePostTitle": "Delete post?",
@@ -3209,7 +3210,9 @@
     "deletePostBodyShort": "This permanently removes the post.",
     "deletePostFailed": "Couldn't delete the post. Please try again.",
     "pawsCount_one": "{{count}} paw",
+    "pawsCount_cat_one": "{{count}} purr",
     "pawsCount_other": "{{count}} paws",
+    "pawsCount_cat_other": "{{count}} purrs",
     "deleteBarkFailed": "Couldn't delete the comment. Please try again.",
     "barkModal": {
       "sendA11y": "Send bark",

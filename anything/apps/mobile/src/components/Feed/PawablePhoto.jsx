@@ -35,7 +35,7 @@ export function PawablePhoto({
   // Screen readers: the photo is announced with this label ("Photo of Rex"); a double tap there means
   // "activate", so the paw is offered as a named custom action instead (VoiceOver rotor / TalkBack actions).
   accessibilityLabel,
-  // The pet's species (the reaction is "Give a paw" / "Dar una patita" for every species).
+  // The pet's species (cats: "Give a purr"; every other species: "Give a paw" / "Dar una patita").
   species,
 }) {
   const { t } = useTranslation();
