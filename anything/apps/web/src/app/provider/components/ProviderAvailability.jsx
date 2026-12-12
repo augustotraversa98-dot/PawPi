@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { useForm } from "react-hook-form";
-import { Plus, Pencil, Trash2, Loader2, X, Info } from "lucide-react";
+import { Plus, Pencil, Trash2, Loader2, X, Info, Copy } from "lucide-react";
 import { toast } from "sonner";
 import {
   useProvider,
@@ -46,6 +46,14 @@ const COMMON_ZONES = [
   "Europe/London",
   "UTC",
 ];
+
+// "America/Argentina/Buenos_Aires" → "Buenos Aires (America/Argentina)": the city first, readable.
+function zoneLabel(zone) {
+  const parts = String(zone).split("/");
+  if (parts.length < 2) return zone;
+  const city = parts.pop().replace(/_/g, " ");
+  return `${city} (${parts.join("/").replace(/_/g, " ")})`;
+}
 
 function useTimeZoneOptions(current) {
   return useMemo(() => {
@@ -145,34 +153,30 @@ export default function ProviderAvailability({ providerId }) {
 
   const saving = create.isPending || update.isPending;
 
+  // Weekdays (Tue–Fri) with no hours yet: where "copy Monday's hours" writes.
+  const emptyWeekdays = [1, 2, 3, 4].filter((d) => !(byDay[d]?.length > 0));
+  const onCopyMonday = async () => {
+    const monday = (byDay[0] ?? []).filter((w) => w.active);
+    try {
+      for (const weekday of emptyWeekdays) {
+        for (const w of monday) {
+          await create.mutateAsync({
+            weekday,
+            start_time: toHHMM(w.start_time),
+            end_time: toHHMM(w.end_time),
+            active: true,
+          });
+        }
+      }
+      toast.success(t.done.copied);
+    } catch (err) {
+      toast.error(errorText(err, t.failed.add));
+    }
+  };
+
   return (
     <div>
       <p className="mb-6 text-sm text-[#7A6254]">{t.intro}</p>
-
-      {/* Time zone */}
-      <div className="mb-6 rounded-2xl border border-[#FFD9B3] bg-white p-5">
-        <label
-          htmlFor="availability-timezone"
-          className="mb-1 block text-sm font-semibold text-[#3B241B]"
-        >
-          {t.timeZone}
-        </label>
-        <p className="mb-3 text-xs text-[#7A6254]">{t.timeZoneHint}</p>
-        <select
-          id="availability-timezone"
-          aria-label={t.timeZone}
-          value={currentZone}
-          onChange={(e) => onZoneChange(e.target.value)}
-          disabled={updateProfile.isPending || !currentZone}
-          className="w-full max-w-md rounded-xl border-2 border-[#FFD9B3] bg-[#FFF7EF] px-3 py-2.5 text-sm text-[#3B241B] outline-none focus:border-[#FF6F61] disabled:opacity-60"
-        >
-          {zoneOptions.map((z) => (
-            <option key={z} value={z}>
-              {z}
-            </option>
-          ))}
-        </select>
-      </div>
 
       {scopedCount > 0 && (
         <div className="mb-6 flex items-start gap-2 rounded-2xl border border-[#FFD9B3] bg-[#FFF7EF] px-4 py-3 text-sm text-[#7A6254]">
@@ -194,80 +198,96 @@ export default function ProviderAvailability({ providerId }) {
           </p>
         </div>
       ) : (
-        <div className="space-y-3">
+        // One compact table: a row per day, its hours as chips, and one "add" button. (It used to be seven large
+        // cards.) Monday's row offers to copy its hours to the other weekdays, the most common set-up.
+        <div className="divide-y divide-[#FFF1E2] rounded-2xl border border-[#FFD9B3] bg-white">
           {WEEKDAYS.map((day, weekday) => {
             const dayWindows = byDay[weekday] ?? [];
+            const canCopy = weekday === 0 && dayWindows.length > 0 && emptyWeekdays.length > 0;
             return (
-              <div
-                key={day.key}
-                className="rounded-2xl border border-[#FFD9B3] bg-white p-4"
-              >
-                <div className="flex items-center justify-between gap-3">
-                  <span className="w-24 text-sm font-bold text-[#3B241B]">
-                    {weekdayName(day.key, lang)}
-                  </span>
+              <div key={day.key} className="flex flex-wrap items-center gap-3 px-4 py-3">
+                <span className="w-24 text-base font-bold text-[#3B241B]">
+                  {weekdayName(day.key, lang)}
+                </span>
+                <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2">
+                  {dayWindows.length === 0 ? (
+                    <span className="text-sm text-[#7A6254]">{t.closed}</span>
+                  ) : (
+                    dayWindows.map((w) => {
+                      const busy = del.isPending && del.variables === w.id;
+                      return (
+                        <span
+                          key={w.id}
+                          className="inline-flex items-center gap-1 rounded-xl bg-[#FFF7EF] py-1 pl-3 pr-1"
+                        >
+                          <span
+                            className={`text-base font-semibold ${w.active ? "text-[#3B241B]" : "text-[#B8A99D] line-through"}`}
+                          >
+                            {toHHMM(w.start_time)} – {toHHMM(w.end_time)}
+                          </span>
+                          {!w.active && (
+                            <span className="text-xs font-semibold text-[#B75D32]">{t.off}</span>
+                          )}
+                          <IconButton label={t.edit} Icon={Pencil} onClick={() => setEditing(w)} disabled={busy} />
+                          <IconButton label={t.delete} Icon={Trash2} onClick={() => onDelete(w)} disabled={busy} danger />
+                        </span>
+                      );
+                    })
+                  )}
+                </div>
+                <div className="flex flex-wrap items-center gap-2">
+                  {canCopy && (
+                    <button
+                      type="button"
+                      onClick={onCopyMonday}
+                      disabled={create.isPending}
+                      className="inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-sm font-semibold disabled:opacity-60"
+                      style={{ backgroundColor: "#FFF7EF", color: "#B75D32", borderColor: "#FFD9B3" }}
+                    >
+                      <Copy className="h-4 w-4" />
+                      {t.copyWeekdays}
+                    </button>
+                  )}
                   <button
                     type="button"
                     onClick={() => setEditing({ weekday })}
-                    className="inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs font-semibold"
-                    style={{
-                      backgroundColor: "#FFF7EF",
-                      color: "#7A6254",
-                      borderColor: "#FFD9B3",
-                    }}
+                    className="inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-sm font-semibold"
+                    style={{ backgroundColor: "#FFF7EF", color: "#7A6254", borderColor: "#FFD9B3" }}
                   >
-                    <Plus className="h-3.5 w-3.5" />
+                    <Plus className="h-4 w-4" />
                     {t.addHours}
                   </button>
                 </div>
-
-                {dayWindows.length === 0 ? (
-                  <p className="mt-2 text-sm text-[#B8A99D]">{t.closed}</p>
-                ) : (
-                  <ul className="mt-2 space-y-2">
-                    {dayWindows.map((w) => {
-                      const busy = del.isPending && del.variables === w.id;
-                      return (
-                        <li
-                          key={w.id}
-                          className="flex items-center justify-between gap-3 rounded-xl bg-[#FFF7EF] px-3 py-2"
-                        >
-                          <span
-                            className={`text-sm ${w.active ? "text-[#3B241B]" : "text-[#B8A99D] line-through"}`}
-                          >
-                            {toHHMM(w.start_time)} – {toHHMM(w.end_time)}
-                            {!w.active && (
-                              <span className="ml-2 text-xs font-semibold text-[#B75D32]">
-                                {t.off}
-                              </span>
-                            )}
-                          </span>
-                          <div className="flex flex-shrink-0 items-center gap-2">
-                            <RowButton
-                              label={t.edit}
-                              Icon={Pencil}
-                              onClick={() => setEditing(w)}
-                              disabled={busy}
-                              variant="muted"
-                            />
-                            <RowButton
-                              label={t.delete}
-                              Icon={Trash2}
-                              onClick={() => onDelete(w)}
-                              disabled={busy}
-                              variant="danger"
-                            />
-                          </div>
-                        </li>
-                      );
-                    })}
-                  </ul>
-                )}
               </div>
             );
           })}
         </div>
       )}
+
+      {/* Time zone */}
+      <div className="mt-6 rounded-2xl border border-[#FFD9B3] bg-white p-5">
+        <label
+          htmlFor="availability-timezone"
+          className="mb-1 block text-sm font-semibold text-[#3B241B]"
+        >
+          {t.timeZone}
+        </label>
+        <p className="mb-3 text-xs text-[#7A6254]">{t.timeZoneHint}</p>
+        <select
+          id="availability-timezone"
+          aria-label={t.timeZone}
+          value={currentZone}
+          onChange={(e) => onZoneChange(e.target.value)}
+          disabled={updateProfile.isPending || !currentZone}
+          className="w-full max-w-xs rounded-lg border-2 border-[#FFD9B3] bg-[#FFF7EF] px-2 py-1.5 text-sm text-[#3B241B] outline-none focus:border-[#FF6F61] disabled:opacity-60"
+        >
+          {zoneOptions.map((z) => (
+            <option key={z} value={z}>
+              {zoneLabel(z)}
+            </option>
+          ))}
+        </select>
+      </div>
 
       {editing && (
         <WindowFormModal
@@ -284,6 +304,9 @@ export default function ProviderAvailability({ providerId }) {
 
 const inputCls =
   "w-full rounded-xl border-2 border-[#FFD9B3] bg-[#FFF7EF] px-3 py-2.5 text-sm text-[#3B241B] outline-none focus:border-[#FF6F61]";
+// Time fields are sized for "09:00", not stretched across the dialog.
+const timeCls =
+  "w-32 rounded-lg border-2 border-[#FFD9B3] bg-[#FFF7EF] px-2 py-1.5 text-base text-[#3B241B] outline-none focus:border-[#FF6F61]";
 
 // Add / edit one window. weekday, start/end (native time inputs), slot length, and an enabled
 // toggle. Client-side guards start<end before any request (mirrors the server 400).
@@ -338,10 +361,11 @@ function WindowFormModal({ window: win, weekday, onClose, onSubmit, saving }) {
       aria-modal="true"
       aria-label={isEdit ? t.editHours : t.addHours}
     >
-      <div className="w-full max-w-md rounded-3xl bg-white p-7 shadow-xl">
+      <div className="w-full max-w-sm rounded-3xl bg-white p-6 shadow-xl">
         <div className="mb-5 flex items-center justify-between">
           <h2 className="text-xl font-bold text-[#3B241B]">
             {isEdit ? t.editHours : t.addHours}
+            {!isEdit && WEEKDAYS[weekday] ? ` · ${weekdayName(WEEKDAYS[weekday].key, lang)}` : ""}
           </h2>
           <button
             type="button"
@@ -354,6 +378,8 @@ function WindowFormModal({ window: win, weekday, onClose, onSubmit, saving }) {
         </div>
 
         <form onSubmit={handleSubmit(submit)} className="space-y-4">
+          {/* The day was chosen by tapping its row; only an edit can move hours to another day. */}
+          {isEdit && (
           <Field label={t.form.day}>
             <select
               aria-label={t.form.day}
@@ -367,33 +393,31 @@ function WindowFormModal({ window: win, weekday, onClose, onSubmit, saving }) {
               ))}
             </select>
           </Field>
+          )}
 
-          <div className="grid grid-cols-2 gap-3">
-            <Field label={t.form.start}>
-              <input
-                type="time"
-                aria-label={t.form.startAria}
-                {...register("start_time")}
-                className={inputCls}
-              />
-            </Field>
-            <Field
-              label={t.form.end}
-              error={errors.end_time && t.rules[errors.end_time.message]}
-            >
-              <input
-                type="time"
-                aria-label={t.form.endAria}
-                {...register("end_time")}
-                className={inputCls}
-              />
-            </Field>
+          <div>
+            <div className="flex flex-wrap items-center gap-3 text-base font-semibold text-[#3B241B]">
+              <label className="flex items-center gap-2">
+                {t.form.start}
+                <input type="time" aria-label={t.form.startAria} {...register("start_time")} className={timeCls} />
+              </label>
+              <label className="flex items-center gap-2">
+                {t.form.end}
+                <input type="time" aria-label={t.form.endAria} {...register("end_time")} className={timeCls} />
+              </label>
+            </div>
+            {errors.end_time && (
+              <p className="mt-1 text-xs font-semibold text-[#B23B30]">{t.rules[errors.end_time.message]}</p>
+            )}
           </div>
 
-          <label className="flex items-center gap-2 text-sm font-semibold text-[#3B241B]">
-            <input type="checkbox" {...register("active")} />
-            {t.form.enabled}
-          </label>
+          {/* Only an hour that was switched off shows the switch; new hours are always bookable. */}
+          {isEdit && !win.active && (
+            <label className="flex items-center gap-2 text-sm font-semibold text-[#3B241B]">
+              <input type="checkbox" {...register("active")} />
+              {t.form.enabled}
+            </label>
+          )}
 
           <div className="flex justify-end gap-3 pt-2">
             <button
@@ -419,25 +443,19 @@ function WindowFormModal({ window: win, weekday, onClose, onSubmit, saving }) {
   );
 }
 
-function RowButton({ label, Icon, onClick, disabled, variant }) {
-  const styles = {
-    danger: { backgroundColor: "#FBE6E4", color: "#B23B30", border: "#F3C9C4" },
-    muted: { backgroundColor: "#FFF7EF", color: "#7A6254", border: "#FFD9B3" },
-  }[variant];
+function IconButton({ label, Icon, onClick, disabled, danger }) {
   return (
     <button
       type="button"
       onClick={onClick}
       disabled={disabled}
-      className="inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs font-semibold transition-colors disabled:opacity-50"
-      style={{
-        backgroundColor: styles.backgroundColor,
-        color: styles.color,
-        borderColor: styles.border,
-      }}
+      aria-label={label}
+      title={label}
+      className={`flex h-8 w-8 items-center justify-center rounded-lg transition-colors disabled:opacity-50 ${
+        danger ? "text-[#B23B30] hover:bg-[#FBE6E4]" : "text-[#7A6254] hover:bg-white"
+      }`}
     >
-      <Icon className="h-3.5 w-3.5" />
-      {label}
+      <Icon className="h-4 w-4" />
     </button>
   );
 }

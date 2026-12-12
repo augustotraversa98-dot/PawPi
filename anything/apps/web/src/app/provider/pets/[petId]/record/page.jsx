@@ -12,6 +12,7 @@ export default function ProviderPetRecordPage() {
   const [searchParams] = useSearchParams();
   const bookingId = searchParams.get("bookingId");
   const petName = searchParams.get("petName");
+  const from = searchParams.get("from");
 
   return (
     <ProviderShell active="clinical">
@@ -21,6 +22,7 @@ export default function ProviderPetRecordPage() {
           petId={petId}
           bookingId={bookingId}
           petName={petName}
+          from={from}
         />
       )}
     </ProviderShell>

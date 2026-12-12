@@ -7,8 +7,9 @@
 //
 // Scope (v1): one busy block per VEVENT. RRULE recurrence is NOT expanded (documented limitation —
 // recurring all-day "busy" rarely matters for slot blocking, and full RRULE expansion is a follow-up).
-// Timezones: a trailing 'Z' is UTC; a TZID/floating value is treated as UTC (no tz database server
-// side) — good enough for blocking, and the provider sees the synced result.
+// Timezones: a trailing 'Z' is UTC; a TZID=<IANA zone> value is converted from that zone (Google and Outlook write
+// every timed event this way, so 09:00 in Buenos Aires blocks 12:00 UTC, not 09:00 UTC); a floating value or an
+// unknown zone is treated as UTC.
 
 // RFC 5545 line unfolding: a CRLF followed by a space/tab continues the previous line.
 function unfold(text) {
@@ -28,7 +29,39 @@ function icsDateToIso(value, params = "") {
   }
   const iso = `${y}-${mo}-${d}T${hh}:${mm}:${ss}.000Z`;
   const date = new Date(iso);
-  return Number.isNaN(date.getTime()) ? null : date.toISOString();
+  if (Number.isNaN(date.getTime())) return null;
+  const tzid = !m[7] && String(params).match(/TZID=("?)([^;:"]+)\1/i)?.[2];
+  return tzid ? fromZone(date, tzid).toISOString() : date.toISOString();
+}
+
+// The wall-clock time `local` (written as if it were UTC) read in the IANA zone `zone` → the real UTC instant.
+// Unknown zone → unchanged (UTC), as before.
+function fromZone(local, zone) {
+  let fmt;
+  try {
+    fmt = new Intl.DateTimeFormat("en-US", {
+      timeZone: zone,
+      hourCycle: "h23",
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+      hour: "2-digit",
+      minute: "2-digit",
+      second: "2-digit",
+    });
+  } catch {
+    return local;
+  }
+  // Offset of `zone` at instant `at`, in ms (zone wall clock − UTC).
+  const offsetAt = (at) => {
+    const p = Object.fromEntries(fmt.formatToParts(at).map((x) => [x.type, x.value]));
+    const wall = Date.UTC(+p.year, +p.month - 1, +p.day, +p.hour, +p.minute, +p.second);
+    return wall - Math.floor(at.getTime() / 1000) * 1000;
+  };
+  // Two passes settle the offset across a daylight-saving change.
+  let guess = new Date(local.getTime() - offsetAt(local));
+  guess = new Date(local.getTime() - offsetAt(guess));
+  return guess;
 }
 
 // Parse an ISO-8601 duration (e.g. PT1H30M, P1D) into milliseconds. Best-effort; 0 on no match.

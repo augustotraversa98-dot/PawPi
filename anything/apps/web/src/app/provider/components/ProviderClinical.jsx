@@ -125,6 +125,7 @@ export default function ProviderClinical({ providerId }) {
     // Only a real name travels in the address; the record screen words a missing one itself.
     if (p.petName) params.set("petName", p.petName);
     if (p.bookingId != null) params.set("bookingId", String(p.bookingId));
+    params.set("from", "clinical"); // the record's "back" link returns here
     return `/provider/pets/${p.petId}/record?${params.toString()}`;
   };
 
@@ -303,7 +304,8 @@ export default function ProviderClinical({ providerId }) {
                     <Link
                       to={recordHref(p)}
                       aria-describedby={id}
-                      className="flex shrink-0 items-center gap-1 rounded-xl px-3 py-2 text-sm font-semibold text-[#B75D32] hover:bg-[#FFFBF6]"
+                      className="flex shrink-0 items-center gap-1 rounded-xl px-4 py-2.5 text-sm font-bold text-white hover:opacity-90"
+                      style={{ backgroundColor: COLORS.coral }}
                     >
                       <span className="sr-only">{nameOf(p)} · </span>
                       {t.openRecord}

@@ -175,3 +175,25 @@ describe("ProviderAvailability", () => {
     expect(deleteMutate).toHaveBeenCalledWith(MON.id, expect.anything());
   });
 });
+
+describe("ProviderAvailability: quicker for a busy vet", () => {
+  it("copies Monday's hours to the empty weekdays in one tap", async () => {
+    const mutateAsync = vi.fn().mockResolvedValue({});
+    useCreateAvailabilityWindow.mockReturnValue({ mutate: createMutate, mutateAsync, isPending: false });
+    setWindows({ windows: [MON], scoped_count: 0 });
+    render(<ProviderAvailability providerId={3} />);
+    fireEvent.click(screen.getByRole("button", { name: "Copy to Tuesday–Friday" }));
+    await waitFor(() => expect(mutateAsync).toHaveBeenCalledTimes(4));
+    expect(mutateAsync.mock.calls.map(([body]) => body.weekday)).toEqual([1, 2, 3, 4]);
+    expect(mutateAsync.mock.calls[0][0]).toMatchObject({ start_time: "09:00", end_time: "18:00", active: true });
+  });
+
+  it("adds hours for the day that was tapped without asking for the day again", () => {
+    setWindows({ windows: [], scoped_count: 0 });
+    render(<ProviderAvailability providerId={3} />);
+    fireEvent.click(screen.getAllByRole("button", { name: "Add hours" })[2]);
+    const dialog = screen.getByRole("dialog");
+    expect(within(dialog).queryByRole("combobox", { name: "Day" })).toBeNull();
+    expect(within(dialog).getByLabelText("Start time")).toHaveClass("w-32");
+  });
+});

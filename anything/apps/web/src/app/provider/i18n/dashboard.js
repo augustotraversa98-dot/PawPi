@@ -49,7 +49,7 @@ export default {
   },
   es: {
     title: "Panel",
-    subtitle: "Tu negocio de un vistazo, solo con sus propios datos.",
+    subtitle: "Tu negocio de un vistazo.",
     loadError: "No pudimos cargar tu panel.",
     stats: {
       revenue: "Ingresos (cobrados)",
@@ -83,9 +83,9 @@ export default {
     },
     gettingStarted: {
       title: "Primeros pasos",
-      progress: "{completed} de {total} listos: terminá de armar tu vidriera.",
+      progress: "{completed} de {total} listos: terminá de armar tu tienda.",
       doneTitle: "¡Todo listo! 🎉",
-      doneBody: "Tu vidriera tiene todo lo que necesita para lucirse.",
+      doneBody: "Tu tienda tiene todo lo que necesita para lucirse.",
       items: {
         profile: {
           title: "Completá el perfil de tu negocio",

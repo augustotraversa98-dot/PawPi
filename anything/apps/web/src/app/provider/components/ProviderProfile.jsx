@@ -1,4 +1,5 @@
 import { useEffect } from "react";
+import { Link, Navigate } from "react-router";
 import { useForm } from "react-hook-form";
 import {
   Building2,
@@ -7,15 +8,15 @@ import {
   EyeOff,
   Check,
   Loader2,
-  Sparkles,
   Layers,
+  Clock,
+  ChevronRight,
 } from "lucide-react";
 import { toast } from "sonner";
 import {
   useProvider,
   useUpdateProviderProfile,
   useSetProviderStatus,
-  useEnrichProvider,
   useProviderCapabilities,
   useAddCapability,
   useRemoveCapability,
@@ -26,11 +27,11 @@ import { PROVIDER_TYPES } from "../lib/providerTypes";
 import { groupedCapabilityOptions } from "../lib/capabilityGroups";
 import profileCopy from "../i18n/profile";
 import { useProviderCopy } from "../i18n/lib/useProviderCopy";
-import { fill, plural } from "../i18n/lib/format";
+
 import { capabilityName, providerTypeOption, sectionName } from "../i18n/lib/labels";
 import { serverErrorMessage } from "../i18n/lib/serverError";
 import AdvancedSection from "./AdvancedSection";
-import ProviderAvailability from "./ProviderAvailability";
+import ImageUploader from "./ImageUploader";
 
 // Profile screen — load the provider, edit profile fields, and publish/unpublish.
 // Loaded inside the shell so providerId is always resolved. Saves send ONLY the
@@ -62,7 +63,6 @@ export default function ProviderProfile({ providerId }) {
 
   const update = useUpdateProviderProfile(providerId);
   const setStatus = useSetProviderStatus(providerId);
-  const enrich = useEnrichProvider(providerId);
   // The auto-confirm toggle saves instantly (like publish), so it uses its own mutation
   // instance to keep its pending state separate from the profile-form Save button.
   const bookingSettings = useUpdateProviderProfile(providerId);
@@ -73,22 +73,14 @@ export default function ProviderProfile({ providerId }) {
     reset,
     setError,
     setValue,
+    watch,
     formState: { errors, isDirty },
   } = useForm({
     defaultValues: seedFrom(null),
   });
 
-  // Read once at mount (provider pages render client-only, after hydration).
+  // Opening hours moved to their own page (Agenda → Horario de atención); old /provider/profile#hours links go there.
   const hoursLinked = typeof window !== "undefined" && window.location.hash === "#hours";
-  // Once the page has rendered (the provider has loaded), bring the linked hours section into view.
-  useEffect(() => {
-    if (!hoursLinked || !provider) return;
-    const go = () => document.getElementById("hours")?.scrollIntoView?.({ block: "start" });
-    go();
-    // Cards above it (capabilities, settings) finish loading a moment later and push it down: scroll again.
-    const later = setTimeout(go, 600);
-    return () => clearTimeout(later);
-  }, [hoursLinked, provider]);
 
   // Seed the form once the provider loads (and whenever it changes after a save).
   useEffect(() => {
@@ -150,31 +142,7 @@ export default function ProviderProfile({ providerId }) {
     );
   };
 
-  // Confirm-first import (ticket 2.21): fetch a PROPOSED draft from the provider's links and
-  // PRE-FILL the editable fields — nothing is saved until the provider reviews + clicks Save.
-  const onImport = () => {
-    enrich.mutate(undefined, {
-      onSuccess: ({ draft, sources }) => {
-        if (draft?.description) {
-          setValue("bio", draft.description, { shouldDirty: true });
-        }
-        const found = [];
-        if (draft?.address) found.push(t.import.address);
-        if (draft?.phone) found.push(t.import.phone);
-        if (draft?.hours) found.push(t.import.hours);
-        if (draft?.photos?.length) found.push(plural(t.import.photos, draft.photos.length, lang));
-        const extra = found.length
-          ? ` ${fill(t.import.alsoFound, { items: found.join(", ") })}`
-          : "";
-        toast.success(`${t.import.done}${extra}`);
-        if (sources?.website === "failed" || sources?.google_place === "failed") {
-          toast(t.import.partial);
-        }
-      },
-      onError: (err) =>
-        toast.error(serverErrorMessage(err, lang, t.import.failed, profileCopy)),
-    });
-  };
+  if (hoursLinked) return <Navigate to="/provider/availability" replace />;
 
   if (isLoading) {
     return (
@@ -208,60 +176,30 @@ export default function ProviderProfile({ providerId }) {
           <h1 className="text-2xl font-bold text-[#3B241B]">{t.title}</h1>
           <p className="text-sm text-[#7A6254]">{t.subtitle}</p>
         </div>
-        {/* Confirm-first enrichment (ticket 2.21) — proposes a draft from your links. */}
-        <button
-          type="button"
-          onClick={onImport}
-          disabled={enrich.isPending}
-          className="flex items-center gap-2 rounded-xl border-2 px-3 py-2 text-sm font-bold transition-opacity disabled:opacity-60"
-          style={{ borderColor: COLORS.peach, color: COLORS.terracotta }}
-        >
-          {enrich.isPending ? (
-            <Loader2 className="h-4 w-4 animate-spin" />
-          ) : (
-            <Sparkles className="h-4 w-4" />
-          )}
-          {enrich.isPending ? t.import.pending : t.import.action}
-        </button>
       </div>
 
-      {/* "Set up your business for you": website or voice/typed description → a draft to accept or edit. */}
-      <BusinessQuickSetup providerId={providerId} provider={provider} />
-
+      {/* Order = what a business does first: is it visible, its basic data, what it offers, how bookings work.
+          The old header "Import from the web" button did a smaller version of "From my website" below, so it was
+          removed; the hours moved to Agenda → Horario de atención. */}
       <StatusCard
         isPublished={isPublished}
-        slug={provider.slug}
         onToggle={onToggleStatus}
         pending={setStatus.isPending}
       />
 
-      <div className="mt-4">
-        <BookingSettingsCard
-          autoConfirm={autoConfirm}
-          onToggle={onToggleAutoConfirm}
-          pending={bookingSettings.isPending}
-        />
-      </div>
-
-      <div className="mt-4">
-        <CapabilitiesCard providerId={providerId} />
-      </div>
-
-      {/* Open hours (Phase 2) — the availability editor, relocated from its own nav page into
-          a collapsible section here. Collapsed by default to keep Profile scannable; the editor
-          manages its own hooks/mutations (its data loads when the section mounts). */}
-      {/* /provider/profile#hours (the dashboard's "Set your hours" step, the old /provider/availability link) opens
-          this section and scrolls to it, instead of landing at the top with the hours collapsed further down. */}
-      <div id="hours" className="mt-4 scroll-mt-20 rounded-2xl border border-[#FFD9B3] bg-white p-6">
-        <AdvancedSection label={t.openHours} defaultOpen={hoursLinked}>
-          <ProviderAvailability providerId={providerId} />
+      {/* "Set up your business for you": open for a business that has not written anything yet, a single closed
+          row after that. */}
+      <div className="mt-4 rounded-2xl border border-[#FFD9B3] bg-white p-4">
+        <AdvancedSection label={t.quickSetup} defaultOpen={!provider.bio && !provider.logo_url}>
+          <BusinessQuickSetup providerId={providerId} provider={provider} />
         </AdvancedSection>
       </div>
 
       <form
         onSubmit={handleSubmit(onSave)}
-        className="mt-6 max-w-2xl space-y-5 rounded-2xl border border-[#FFD9B3] bg-white p-6"
+        className="mt-4 space-y-5 rounded-2xl border border-[#FFD9B3] bg-white p-6"
       >
+        <h2 className="text-lg font-bold text-[#3B241B]">{t.form.heading}</h2>
         <Field label={t.form.name} error={errors.name && t.form.nameRequired} required>
           <input
             type="text"
@@ -291,28 +229,26 @@ export default function ProviderProfile({ providerId }) {
           </select>
         </Field>
 
-        {/* Optional profile + public-link fields (Phase 3): collapsed by default,
-            still submit their values (changed-fields diff is unchanged). */}
+        <Field label={t.form.bio} hint={t.form.bioHint}>
+          <textarea rows={3} {...register("bio")} className={`${inputCls} resize-y`} />
+        </Field>
+
+        {/* A real picture upload (it was a box asking for the logo's web address). */}
+        <div>
+          <input type="hidden" {...register("logo_url")} />
+          {/* The uploader prints its own "Logo" label; the hint goes under it. */}
+          <ImageUploader
+            value={watch("logo_url") ? [watch("logo_url")] : []}
+            max={1}
+            label={t.form.logo}
+            onChange={(urls) => setValue("logo_url", urls[0] ?? "", { shouldDirty: true })}
+          />
+          <p className="mt-1 text-xs text-[#7A6254]">{t.form.logoHint}</p>
+        </div>
+
+        {/* Links shown on the business's PawPi page and website as buttons. Collapsed: all optional. */}
         <AdvancedSection label={t.form.publicLinks}>
-          <Field
-            label={t.form.slug}
-            error={
-              errors.slug?.message &&
-              serverErrorMessage(errors.slug.message, lang, t.saveFailed, profileCopy)
-            }
-            hint={t.form.slugHint}
-          >
-            <input type="text" {...register("slug")} className={inputCls} />
-          </Field>
-
-          <Field label={t.form.bio} hint={t.form.optional}>
-            <textarea rows={3} {...register("bio")} className={`${inputCls} resize-y`} />
-          </Field>
-
-          <Field label={t.form.logoUrl} hint={t.form.optional}>
-            <input type="text" {...register("logo_url")} className={inputCls} />
-          </Field>
-
+          <p className="text-sm text-[#7A6254]">{t.form.publicLinksBody}</p>
           {/* Public business links (ticket 2.20) — optional. */}
           <Field label={t.form.website} hint={t.form.optional}>
             <input type="text" {...register("website_url")} className={inputCls} placeholder="https://…" />
@@ -325,6 +261,37 @@ export default function ProviderProfile({ providerId }) {
           </Field>
           <Field label={t.form.googleMaps} hint={t.form.optional}>
             <input type="text" {...register("google_maps_url")} className={inputCls} placeholder="https://maps.google.com/…" />
+          </Field>
+
+          {/* The page address (it was "Identificador del enlace (slug)", first in this box). Rarely changed. */}
+          {/* Public business links (ticket 2.20) — optional. */}
+          <Field label={t.form.website} hint={t.form.optional}>
+            <input type="text" {...register("website_url")} className={inputCls} placeholder="https://…" />
+          </Field>
+          <Field label={t.form.instagram} hint={t.form.optional}>
+            <input type="text" {...register("instagram_url")} className={inputCls} placeholder="https://instagram.com/…" />
+          </Field>
+          <Field label={t.form.facebook} hint={t.form.optional}>
+            <input type="text" {...register("facebook_url")} className={inputCls} placeholder="https://facebook.com/…" />
+          </Field>
+          <Field label={t.form.googleMaps} hint={t.form.optional}>
+            <input type="text" {...register("google_maps_url")} className={inputCls} placeholder="https://maps.google.com/…" />
+          </Field>
+
+          {/* The page address (it was "Identificador del enlace (slug)", first in this box). Rarely changed. */}
+          <Field
+            label={t.form.slug}
+            error={
+              errors.slug?.message &&
+              serverErrorMessage(errors.slug.message, lang, t.saveFailed, profileCopy)
+            }
+            hint={t.form.slugHint}
+          >
+            <div className="flex items-center gap-1 rounded-xl border-2 border-[#FFD9B3] bg-[#FFF7EF] pl-3 focus-within:border-[#FF6F61]">
+              {/* i18n-ok: the address prefix, not words */}
+              <span className="text-sm text-[#7A6254]">pawpi.info/sitio/</span>
+              <input type="text" {...register("slug")} className="w-full bg-transparent py-2.5 pr-3 text-sm text-[#3B241B] outline-none" />
+            </div>
           </Field>
         </AdvancedSection>
 
@@ -342,6 +309,30 @@ export default function ProviderProfile({ providerId }) {
           {update.isPending ? t.form.saving : t.form.save}
         </button>
       </form>
+
+      <div className="mt-4">
+        <CapabilitiesCard providerId={providerId} />
+      </div>
+
+      <div className="mt-4">
+        <BookingSettingsCard
+          autoConfirm={autoConfirm}
+          onToggle={onToggleAutoConfirm}
+          pending={bookingSettings.isPending}
+        />
+      </div>
+
+      <Link
+        to="/provider/availability"
+        className="mt-4 flex items-center gap-3 rounded-2xl border border-[#FFD9B3] bg-white p-4 text-[#3B241B] hover:bg-[#FFFBF6]"
+      >
+        <Clock className="h-5 w-5" style={{ color: COLORS.terracotta }} />
+        <span className="flex-1">
+          <span className="block text-sm font-bold">{t.hoursLink.title}</span>
+          <span className="block text-sm text-[#7A6254]">{t.hoursLink.body}</span>
+        </span>
+        <ChevronRight className="h-5 w-5 text-[#7A6254]" />
+      </Link>
     </div>
   );
 }
@@ -352,7 +343,7 @@ const inputCls =
 // Status + publish toggle. When published, the public slug + listing path are
 // shown (the public profile itself is served by the API and consumed by the
 // owner mobile app — no public web page is built here).
-function StatusCard({ isPublished, slug, onToggle, pending }) {
+function StatusCard({ isPublished, onToggle, pending }) {
   const { t } = useProviderCopy(profileCopy);
   return (
     <div className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-[#FFD9B3] bg-white p-6">
@@ -371,18 +362,10 @@ function StatusCard({ isPublished, slug, onToggle, pending }) {
             {isPublished ? t.status.published : t.status.draft}
           </span>
         </div>
-        {isPublished ? (
-          <p className="mt-2 text-sm text-[#7A6254]">
-            {t.status.liveBody}{" "}
-            <code className="rounded bg-[#FFF1E2] px-1.5 py-0.5 text-[#B75D32]">
-              {/* i18n-ok: a URL path, not words */}
-              /providers/public/{slug}
-            </code>
-            .
-          </p>
-        ) : (
-          <p className="mt-2 text-sm text-[#7A6254]">{t.status.draftBody}</p>
-        )}
+        {/* It used to print "/providers/public/<slug>": an internal data address, not a page anyone can open. */}
+        <p className="mt-2 max-w-xl text-sm text-[#7A6254]">
+          {isPublished ? t.status.liveBody : t.status.draftBody}
+        </p>
       </div>
       <button
         type="button"
@@ -474,12 +457,12 @@ function CapabilitiesCard({ providerId }) {
   };
 
   return (
-    <div className="rounded-2xl border border-[#FFD9B3] bg-white p-6">
+    <div className="rounded-2xl border border-[#FFD9B3] bg-white p-5">
       <div className="mb-1 flex items-center gap-2">
         <Layers className="h-4 w-4" style={{ color: COLORS.terracotta }} />
         <span className="text-sm font-semibold text-[#7A6254]">{t.offers.title}</span>
       </div>
-      <p className="mb-4 max-w-lg text-sm text-[#7A6254]">{t.offers.body}</p>
+      <p className="mb-3 max-w-2xl text-sm text-[#7A6254]">{t.offers.body}</p>
       {isLoading ? (
         <div className="flex items-center gap-2 text-sm text-[#7A6254]">
           <Loader2 className="h-4 w-4 animate-spin" style={{ color: COLORS.coral }} />
@@ -488,10 +471,11 @@ function CapabilitiesCard({ providerId }) {
       ) : (
         // Grouped under clear parent sections (ticket 2.89) so the list is easy to scan —
         // labels + grouping only, every underlying capability key unchanged.
-        <div className="space-y-4">
+        // Groups side by side (they were stacked one per row, which made a very tall card).
+        <div className="grid gap-x-6 gap-y-4 sm:grid-cols-2 xl:grid-cols-3">
           {groupedCapabilityOptions().map(({ section, options }) => (
             <div key={section}>
-              <p className="mb-2 text-[11px] font-bold uppercase tracking-wide text-[#B8A99D]">
+              <p className="mb-1.5 text-xs font-bold text-[#7A6254]">
                 {sectionName(section, lang)}
               </p>
               <div className="flex flex-wrap gap-2">
@@ -507,7 +491,7 @@ function CapabilitiesCard({ providerId }) {
                       aria-pressed={on}
                       onClick={() => toggle(value)}
                       disabled={busy}
-                      className="flex items-center gap-1.5 rounded-full border-2 px-3 py-1.5 text-sm font-semibold transition-opacity disabled:opacity-60"
+                      className="flex items-center gap-1 rounded-full border px-3 py-1 text-sm font-semibold transition-opacity disabled:opacity-60"
                       style={
                         on
                           ? {

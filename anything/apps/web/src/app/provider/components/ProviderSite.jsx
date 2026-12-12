@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { Link } from "react-router";
 import { Globe, Loader2, ExternalLink, Copy, Check, AlertCircle, RefreshCw } from "lucide-react";
 import { toast } from "sonner";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -220,7 +221,8 @@ function StatusCard({ t, data, live, providerPublished, busy, onToggle }) {
       </div>
       {!providerPublished && !live ? (
         <p className="flex items-start gap-2 text-sm text-[#3B241B]">
-          <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" style={{ color: COLORS.coral }} /> {t.publishProfileFirst}
+          <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" style={{ color: COLORS.coral }} />
+          <Link to="/provider/profile" className="underline underline-offset-2">{t.publishProfileFirst}</Link>
         </p>
       ) : (
         <button
@@ -244,13 +246,14 @@ function StatusCard({ t, data, live, providerPublished, busy, onToggle }) {
 function Checklist({ t, lang, counts }) {
   const c = t.checklist;
   const items = [
-    counts.services > 0 ? { ok: true, text: plural(c.services, counts.services, lang) } : { ok: false, text: c.missingServices },
+    // Each missing item links to the page where it is fixed (they were plain text, a dead end).
+    counts.services > 0 ? { ok: true, text: plural(c.services, counts.services, lang) } : { ok: false, text: c.missingServices, to: "/provider/services" },
     counts.products > 0 ? { ok: true, text: plural(c.products, counts.products, lang) } : null,
     counts.reviews > 0 ? { ok: true, text: plural(c.reviews, counts.reviews, lang) } : null,
-    counts.locations > 0 ? { ok: true, text: c.locations } : { ok: false, text: c.missingLocations },
-    counts.hasLogo ? { ok: true, text: c.logo } : { ok: false, text: c.missingLogo },
-    counts.hasCover ? { ok: true, text: c.cover } : { ok: false, text: c.missingCover },
-    counts.hasBio ? { ok: true, text: c.bio } : { ok: false, text: c.missingBio },
+    counts.locations > 0 ? { ok: true, text: c.locations } : { ok: false, text: c.missingLocations, to: "/provider/locations" },
+    counts.hasLogo ? { ok: true, text: c.logo } : { ok: false, text: c.missingLogo, to: "/provider/profile" },
+    counts.hasCover ? { ok: true, text: c.cover } : { ok: false, text: c.missingCover, to: "/provider/storefront#publicaciones" },
+    counts.hasBio ? { ok: true, text: c.bio } : { ok: false, text: c.missingBio, to: "/provider/profile" },
   ].filter(Boolean);
   return (
     <Card>
@@ -263,7 +266,13 @@ function Checklist({ t, lang, counts }) {
             ) : (
               <AlertCircle className="h-4 w-4 shrink-0 text-[#7A6254]" />
             )}
-            <span className={item.ok ? "" : "text-[#7A6254]"}>{item.text}</span>
+            {item.to ? (
+              <Link to={item.to} className="font-semibold text-[#B75D32] underline underline-offset-2">
+                {item.text}
+              </Link>
+            ) : (
+              <span className={item.ok ? "" : "text-[#7A6254]"}>{item.text}</span>
+            )}
           </li>
         ))}
       </ul>

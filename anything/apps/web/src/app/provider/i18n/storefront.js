@@ -26,8 +26,9 @@ export const PANEL_WIDE_ERRORS = {
 
 export default {
   en: {
-    title: "Storefront",
-    subtitle: "Your cover image and the posts owners see when they open your store.",
+    title: "My store",
+    subtitle: "Everything your customers see, in one place. Open each part to fill it in.",
+    postsSection: "Cover photo and posts",
     views: { edit: "Edit", preview: "View as customer" },
     loading: "Loading…",
     // The section names, in the preview's tab bar and the editor's chips.
@@ -180,8 +181,9 @@ export default {
     },
   },
   es: {
-    title: "Vidriera",
-    subtitle: "Tu imagen de portada y las publicaciones que se ven al abrir tu tienda.",
+    title: "Mi tienda",
+    subtitle: "Todo lo que ven tus clientes, en un solo lugar. Abrí cada parte para completarla.",
+    postsSection: "Foto de portada y publicaciones",
     views: { edit: "Editar", preview: "Ver como cliente" },
     loading: "Cargando…",
     tabs: {
@@ -219,8 +221,8 @@ export default {
       loading: "Cargando publicaciones…",
       loadFailed: "No pudimos cargar las publicaciones.",
       emptyTitle: "Todavía no hay publicaciones",
-      emptyBody: "Tu primera publicación va a aparecer en tu vidriera.",
-      confirmDelete: "¿Eliminar esta publicación? Va a desaparecer de tu vidriera.",
+      emptyBody: "Tu primera publicación va a aparecer en tu tienda.",
+      confirmDelete: "¿Eliminar esta publicación? Va a desaparecer de tu tienda.",
       deleted: "Publicación eliminada",
       deleteFailed: "No pudimos eliminarla",
       photoPost: "Publicación con fotos",
@@ -231,7 +233,7 @@ export default {
     preview: {
       loading: "Cargando la vista previa…",
       none: "No hay un negocio para mostrar.",
-      edit: "Editar la vidriera",
+      edit: "Ordenar y destacar",
       draftBanner: "Vista previa del borrador · así van a ver tu tienda tus clientes cuando la publiques",
       banner: "Vista previa · así ven tu tienda tus clientes",
       coverAlt: "Portada",
@@ -277,7 +279,7 @@ export default {
     },
     editor: {
       none: "No hay un negocio para editar.",
-      title: "Editando la vidriera",
+      title: "Ordenar y destacar",
       discard: "Descartar",
       save: "Guardar",
       sections: "Secciones: arrastralas para ordenarlas",

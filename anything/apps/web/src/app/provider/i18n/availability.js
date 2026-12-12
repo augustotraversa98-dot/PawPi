@@ -15,6 +15,7 @@ export default {
     addHours: "Add hours",
     editHours: "Edit hours",
     closed: "Closed",
+    copyWeekdays: "Copy to Tuesday–Friday",
     off: "Off",
     edit: "Edit",
     delete: "Delete",
@@ -24,6 +25,7 @@ export default {
       updated: "Hours updated",
       added: "Hours added",
       deleted: "Hours deleted",
+      copied: "Monday's hours copied to the weekdays",
     },
     failed: {
       zone: "Couldn't save time zone",
@@ -73,6 +75,7 @@ export default {
     addHours: "Agregar horario",
     editHours: "Editar horario",
     closed: "Cerrado",
+    copyWeekdays: "Copiar a martes–viernes",
     off: "Inactivo",
     edit: "Editar",
     delete: "Eliminar",
@@ -82,6 +85,7 @@ export default {
       updated: "Horario actualizado",
       added: "Horario agregado",
       deleted: "Horario eliminado",
+      copied: "Copiamos el horario del lunes a los días hábiles",
     },
     failed: {
       zone: "No pudimos guardar la zona horaria.",

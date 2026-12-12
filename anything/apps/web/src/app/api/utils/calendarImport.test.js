@@ -73,3 +73,22 @@ describe("fetchIcsFeed", () => {
     ).toBeNull();
   });
 });
+
+describe("parseIcsBusy time zones", () => {
+  const cal = (line) => `BEGIN:VCALENDAR\nBEGIN:VEVENT\nUID:tz1\n${line}\nEND:VEVENT\nEND:VCALENDAR`;
+  it("reads a TZID time in that zone (09:00 Buenos Aires is 12:00 UTC)", () => {
+    const [e] = parseIcsBusy(
+      cal("DTSTART;TZID=America/Argentina/Buenos_Aires:20261214T090000\nDTEND;TZID=America/Argentina/Buenos_Aires:20261214T100000"),
+    );
+    expect(e.starts_at).toBe("2026-12-14T12:00:00.000Z");
+    expect(e.ends_at).toBe("2026-12-14T13:00:00.000Z");
+  });
+  it("handles a quoted zone and daylight saving time", () => {
+    const [e] = parseIcsBusy(cal('DTSTART;TZID="Europe/Madrid":20260715T090000\nDTEND;TZID="Europe/Madrid":20260715T093000'));
+    expect(e.starts_at).toBe("2026-07-15T07:00:00.000Z");
+  });
+  it("keeps UTC for an unknown zone", () => {
+    const [e] = parseIcsBusy(cal("DTSTART;TZID=Not/AZone:20261214T090000\nDTEND;TZID=Not/AZone:20261214T100000"));
+    expect(e.starts_at).toBe("2026-12-14T09:00:00.000Z");
+  });
+});

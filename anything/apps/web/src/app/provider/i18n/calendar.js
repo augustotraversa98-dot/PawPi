@@ -5,6 +5,7 @@ export const SAME_IN_BOTH = ["entry.email", "quickAdd.email", "quickAdd.pawpiCli
 
 export default {
   en: {
+    connectCalendar: "Connect Google Calendar or Outlook (optional)",
     title: "Calendar",
     listView: "List view",
     // The English values are the view names; the screen capitalises them.
@@ -142,6 +143,7 @@ export default {
     },
   },
   es: {
+    connectCalendar: "Conectar Google Calendar u Outlook (opcional)",
     title: "Calendario",
     listView: "Ver lista",
     views: {
