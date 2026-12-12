@@ -1,5 +1,5 @@
 // @vitest-environment node
-// POST /api/smart-entry/speak: off unless SMART_ENTRY_TTS_PROVIDER is chosen; switch, sign-in, allowlist, provider, input
+// POST /api/smart-entry/speak: on with AssemblyAI when it already does speech-to-text (or as chosen), off with "off"; switch, sign-in, allowlist, provider, input
 // and limits all come before the (stubbed) provider call; the text is never logged.
 
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
@@ -76,12 +76,27 @@ describe("POST /api/smart-entry/speak", () => {
     ["switch off", () => vi.stubEnv("SMART_ENTRY_ENABLED", ""), 404],
     ["signed out", () => auth.mockResolvedValue(null), 401],
     ["not on the allowlist", () => vi.stubEnv("SMART_ENTRY_ALLOWED_USERS", "1"), 403],
-    ["no provider chosen (a key alone never turns it on)", () => vi.stubEnv("SMART_ENTRY_TTS_PROVIDER", ""), 503],
+    ["switched off", () => vi.stubEnv("SMART_ENTRY_TTS_PROVIDER", "off"), 503],
+    [
+      "not chosen, and AssemblyAI is not the speech-to-text provider",
+      () => {
+        vi.stubEnv("SMART_ENTRY_TTS_PROVIDER", "");
+        vi.stubEnv("SMART_ENTRY_STT_PROVIDER", "deepgram");
+      },
+      503,
+    ],
     ["over the limit", () => enforceRateLimit.mockResolvedValue(Response.json({}, { status: 429 })), 429],
   ])("%s → %i and no provider call", async (_name, arrange, status) => {
     arrange();
     expect((await POST(post({ text: SECRET, locale: "es" }))).status).toBe(status);
     expect(provider).not.toHaveBeenCalled();
+  });
+
+  it("not chosen: on with AssemblyAI when AssemblyAI already does speech-to-text (a conversation needs a voice)", async () => {
+    vi.stubEnv("SMART_ENTRY_TTS_PROVIDER", "");
+    vi.stubEnv("SMART_ENTRY_STT_PROVIDER", "");
+    expect((await POST(post({ text: SECRET, locale: "es" }))).status).toBe(200);
+    expect(provider.mock.calls[0][0]).toBe("https://tts.eu.assemblyai.com/v1/openai/audio/speech");
   });
 
   it("refuses empty, too long or unknown-locale text before any limit or provider call", async () => {

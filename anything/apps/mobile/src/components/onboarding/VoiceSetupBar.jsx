@@ -34,8 +34,11 @@ export default function VoiceSetupBar({ asking, hero, question, intro, person, s
   const [consent, setConsent] = useState(false);
 
   const heard = useRef("");
+  // What is being said, shown while the owner talks (a take ends only when they tap Listo).
+  const [liveText, setLiveText] = useState("");
   const onText = useCallback((value) => {
     heard.current = value;
+    setLiveText(value);
   }, []);
   const dictation = useVoiceInput({ onText, maxLength: 1500 });
   const recorded = useRecordedVoiceInput({
@@ -103,8 +106,10 @@ export default function VoiceSetupBar({ asking, hero, question, intro, person, s
   const record = () => {
     stopQuestion(sound);
     heard.current = "";
+    setLiveText("");
     voice.clearProblem?.();
-    voice.start({ base: "", language: locale });
+    // Never ends on a thinking pause (Tats, 2026-12-12: "I paused and it filled the form"): the owner taps Listo.
+    voice.start({ base: "", language: locale, autoStop: false });
   };
   const checking = useRef(false);
   const onMic = async () => {
@@ -199,6 +204,11 @@ export default function VoiceSetupBar({ asking, hero, question, intro, person, s
           <Text style={[TYPE.caption, { color: COLORS.mutedBrown }]}>{t("onboarding.voice.secondsLeft", { count: voice.secondsLeft })}</Text>
         )}
       </View>
+      {voice.active && !!liveText && (
+        <Text testID="onboarding-voice-live" numberOfLines={5} style={[TYPE.body, { color: COLORS.mutedBrown }]}>
+          {liveText}
+        </Text>
+      )}
       {notUnderstood && (
         <Text testID="onboarding-voice-not-understood" style={[TYPE.subhead, { color: COLORS.warmBrown }]}>
           {t("onboarding.voice.notUnderstood")}

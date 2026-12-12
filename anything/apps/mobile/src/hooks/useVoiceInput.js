@@ -42,6 +42,7 @@ export function useVoiceInput({ onText, maxLength = 2000 }) {
   const [problem, setProblem] = useState(null);
   const session = useRef(null);
   const starting = useRef(false);
+  const stopAsked = useRef(false);
   const alive = useRef(true);
   const onTextRef = useRef(onText);
   onTextRef.current = onText;
@@ -62,6 +63,8 @@ export function useVoiceInput({ onText, maxLength = 2000 }) {
   /** Ask the recognizer to finish: its last words still arrive. */
   const stop = useCallback(() => {
     const current = session.current;
+    // Released before the recognizer was listening: it stops as soon as it starts.
+    if (!current && starting.current) stopAsked.current = true;
     if (!current || current.stopping) return;
     current.stopping = true;
     clearTimeout(current.silence);
@@ -88,9 +91,10 @@ export function useVoiceInput({ onText, maxLength = 2000 }) {
   }, [speech, finish]);
 
   const start = useCallback(
-    async ({ base = "", language }) => {
+    async ({ base = "", language, autoStop = true } = {}) => {
       if (!speech || session.current || starting.current) return;
       starting.current = true;
+      stopAsked.current = false;
       setProblem(null);
       setStatus("starting");
       const fail = (reason) => {
@@ -107,9 +111,10 @@ export function useVoiceInput({ onText, maxLength = 2000 }) {
         }
         const current = { subscriptions: [], committed: "", stopping: false };
         session.current = current;
+        // autoStop false (hold-to-talk, the Voice note, Quick add's box): only the person ends the take.
         const quietFor = (ms) => {
           clearTimeout(current.silence);
-          if (!current.stopping) current.silence = setTimeout(stop, ms);
+          if (autoStop && !current.stopping) current.silence = setTimeout(stop, ms);
         };
         const on = (name, listener) => current.subscriptions.push(speech.addListener(name, listener));
         on("result", (event) => {
@@ -137,6 +142,10 @@ export function useVoiceInput({ onText, maxLength = 2000 }) {
         setStatus("listening");
         current.max = setTimeout(stop, MAX_RECORDING_MS);
         quietFor(FIRST_WORDS_MS);
+        if (stopAsked.current) {
+          stopAsked.current = false;
+          stop();
+        }
       } catch {
         fail("failed");
       }

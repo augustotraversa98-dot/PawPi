@@ -1,14 +1,17 @@
-// Text-to-speech for Quick add's follow-up questions ("¿Qué días corrió Mango?"), server side only. OFF unless chosen:
+// Text-to-speech: PawPi's spoken lines (the Voice tab's conversation, Quick add's follow-up questions, onboarding by
+// voice), server side only.
 //
-//   SMART_ENTRY_TTS_PROVIDER = "assemblyai" | "elevenlabs"   (unset or anything else = OFF: the app shows the question as
-//                                                              text only, which costs nothing)
+//   SMART_ENTRY_TTS_PROVIDER = "assemblyai" | "elevenlabs" | "off"
+//     unset: ON with AssemblyAI whenever AssemblyAI is already the speech-to-text provider (Tats, 2026-12-12: "no one's
+//            talking back"; a conversation needs a voice). Otherwise off.
+//     "off": text only, which costs nothing.
 //   assemblyai: ASSEMBLYAI_API_KEY (the same key as speech-to-text) + ASSEMBLYAI_TTS_MODEL (default "assemblyai-tts-1-1"),
 //               ASSEMBLYAI_TTS_VOICE (default "alloy" = the default voice of the request's language), ASSEMBLYAI_REGION
 //   elevenlabs: ELEVENLABS_API_KEY + ELEVENLABS_VOICE_ID (required: no voice, no speech) + ELEVENLABS_TTS_MODEL
 //               (default "eleven_flash_v2_5")
 //
-// Unlike speech-to-text, the key alone never turns this on (ASSEMBLYAI_API_KEY is already set for transcription), so a
-// deploy can never start a new cost by itself.
+// Cost stays bounded by /speak's limits (per person per minute, day and month, the household allowance and a shared
+// daily cap): a line is short (at most MAX_SPEAK_LENGTH characters) and AssemblyAI lists $15 per 1M characters.
 //
 // API references followed (read 2026-12-10):
 //   AssemblyAI  https://assemblyai.com/docs/tts/openai-compatibility.md
@@ -19,6 +22,8 @@
 //     { text, model_id, language_code } → audio bytes. Flash $0.04 per 1K characters (https://elevenlabs.io/pricing/api).
 //
 // Only the question text goes out (written by PawPi, at most MAX_SPEAK_LENGTH characters). Nothing is stored or logged.
+
+import { sttConfig } from "./stt";
 
 export const TTS_PROVIDERS = Object.freeze(["assemblyai", "elevenlabs"]);
 export const MAX_SPEAK_LENGTH = 240;
@@ -48,8 +53,9 @@ const CONFIGS = { assemblyai: assemblyAiTts, elevenlabs: elevenLabsTts };
 
 /** { provider, ... } or null (off). Read on every call, so a redeploy decides. Keys are never logged. */
 export function ttsConfig() {
-  const wanted = String(process.env.SMART_ENTRY_TTS_PROVIDER || "").trim().toLowerCase();
-  if (!TTS_PROVIDERS.includes(wanted)) return null;
+  let wanted = String(process.env.SMART_ENTRY_TTS_PROVIDER || "").trim().toLowerCase();
+  if (!wanted) wanted = sttConfig()?.provider === "assemblyai" ? "assemblyai" : "";
+  if (!TTS_PROVIDERS.includes(wanted)) return null; // "off", or a typo: never a provider nobody chose
   const config = CONFIGS[wanted]();
   return config ? { provider: wanted, ...config } : null;
 }

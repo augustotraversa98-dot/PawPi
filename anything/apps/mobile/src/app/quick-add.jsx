@@ -32,6 +32,7 @@ import VaccineAdviceCard from "@/components/SmartEntry/VaccineAdviceCard";
 import { formatDisplayDate } from "@/utils/canonicalDateTime";
 import { ownerNameOfPet } from "@/utils/petPermissions";
 import { applyAnswer, openQuestions, questionKey } from "@/utils/smartEntry/followUp";
+import { sayLine, stopQuestion } from "@/utils/smartEntry/playAudio";
 import { deleteEntry, newEntryId, readEntry, saveEntry } from "@/utils/smartEntry/drafts";
 import { useAuthStore } from "@/utils/auth/store";
 import { searchRoute } from "@/utils/voiceRoute";
@@ -51,6 +52,7 @@ import { trackFunnel } from "@/telemetry/track";
 // the Voice tab lists drafts to continue or delete, and what was saved (history). See utils/smartEntry/drafts.
 
 const MAX_PETS = 10;
+const join = (...parts) => parts.map((p) => String(p || "").trim()).filter(Boolean).join(" ");
 const KNOWN_TIMEOUT_MS = 5000;
 
 const card = {
@@ -69,10 +71,15 @@ export default function QuickAddScreen() {
   const queryClient = useQueryClient();
   const params = useLocalSearchParams?.() || {};
   const guided = params.guided === "1" || params.guided === "true";
-  // ?talk=1 (the Voice tab's "Solo hablar", the default): what was said goes straight to Review, the follow-up questions
-  // lead, and the cards are a short summary until the owner opens the full form.
-  const talk = !guided && params.talk === "1" && typeof params.text === "string" && params.text.trim().length > 0;
-  const [showForm, setShowForm] = useState(!talk);
+  // From the Voice tab, what was said is read right away (Review runs by itself once):
+  //   ?conversation=1 (Conversación; ?talk=1 from older links): PawPi says what it understood and asks what is missing OUT
+  //     LOUD, one question at a time, listening for each answer; the cards are a short summary until the questions are
+  //     done, then the full form opens to check, save or keep as a draft.
+  //   ?review=1 (Nota de voz): straight to the full form.
+  const hasText = typeof params.text === "string" && params.text.trim().length > 0;
+  const conversation = !guided && hasText && (params.conversation === "1" || params.talk === "1");
+  const autoReview = conversation || (!guided && hasText && params.review === "1");
+  const [showForm, setShowForm] = useState(!conversation);
   const { data: pet } = useCurrentPet();
   const { data: allPets } = usePetProfile();
   const info = useSmartEntryInfo();
@@ -239,13 +246,25 @@ export default function QuickAddScreen() {
     setResult(null);
     setSkipped(new Set());
     // spoken: the sentence came by voice, so the follow-up questions are read aloud too (when the server can).
-    setReview({ petId: pet.id, today, drafts, questions: answer.questions, spoken: spoken.current, locale });
+    // Conversation: the first question is said after what PawPi understood ("Anoté 2 cosas.").
+    const first = openQuestions(answer.questions, drafts, { skipped: new Set(), saved: new Set() })[0];
+    setReview({
+      petId: pet.id,
+      today,
+      drafts,
+      questions: answer.questions,
+      spoken: spoken.current || conversation,
+      locale,
+      leadKey: first ? questionKey(first) : null,
+      // Which reading this is (kept through edits): PawPi's closing line is said once per reading.
+      readAt: Date.now(),
+    });
   };
 
-  // Talk mode: Review runs by itself once, as soon as it can (the owner chose "just talk" on the Voice tab).
+  // From the Voice tab: Review runs by itself once, as soon as it can.
   const autoReviewed = useRef(false);
   useEffect(() => {
-    if (!talk || restoring || autoReviewed.current || review || !canReview) return;
+    if (!autoReview || restoring || autoReviewed.current || review || !canReview) return;
     autoReviewed.current = true;
     handleReview();
   });
@@ -315,6 +334,22 @@ export default function QuickAddScreen() {
       }),
     }));
   const skipFollowUp = (question) => setSkipped((current) => new Set([...current, questionKey(question)]));
+
+  // Conversation: when nothing is left to ask, PawPi says so (out loud when the server can) and the full form opens to
+  // check, save or keep as a draft. Said once per review.
+  const understood = review ? t("smartEntry.talk.understood", { count: review.drafts.length }) : "";
+  const [talkLine, setTalkLine] = useState(null);
+  const talkSound = useRef(null);
+  const toldDone = useRef(null);
+  useEffect(() => {
+    if (!conversation || !review || followUp || saving || saved.size > 0 || toldDone.current === review.readAt) return;
+    toldDone.current = review.readAt;
+    setShowForm(true);
+    const line = join(review.leadKey ? "" : understood, t("smartEntry.talk.done"));
+    setTalkLine(line);
+    sayLine({ text: line, locale: review.locale, petId: review.petId, speak: info.speak, current: talkSound });
+  });
+  useEffect(() => () => stopQuestion(talkSound), []);
 
   const handleSave = async () => {
     if (busy.current || !review) return;
@@ -622,6 +657,11 @@ export default function QuickAddScreen() {
       <>
         {guidedHeader}
         <Text style={[TYPE.body, { color: COLORS.warmBrown }]}>{t("smartEntry.reviewIntro")}</Text>
+        {conversation && !!talkLine && !followUp && (
+          <View testID="quick-add-talk-line" accessibilityLiveRegion="polite" style={[card, { borderColor: COLORS.coral, borderWidth: 1.5 }]}>
+            <Text style={[TYPE.headline, { color: COLORS.warmBrown, fontWeight: "800" }]}>{talkLine}</Text>
+          </View>
+        )}
         {!!followUp && !saving && (
           <FollowUpCard
             question={followUp}
@@ -632,6 +672,8 @@ export default function QuickAddScreen() {
             pets={pets.map((p) => ({ id: p.id, name: p.name }))}
             info={info}
             speakAloud={review.spoken}
+            conversation={conversation}
+            lead={conversation && review.leadKey === questionKey(followUp) ? understood : null}
             disabled={saving}
             onAnswer={answerFollowUp}
             onSkip={skipFollowUp}
@@ -678,6 +720,10 @@ export default function QuickAddScreen() {
           loading={saving}
         />
         {!online && <Text style={[TYPE.subhead, { color: COLORS.warmBrown }]}>{t("smartEntry.offlineSave")}</Text>}
+        {/* Not now: what was said and the form stay as a draft on the Voice tab (kept as they change, see below). */}
+        {!guided && chosen.length > 0 && (
+          <Button testID="quick-add-save-draft" variant="ghost" title={t("smartEntry.saveDraft")} onPress={finish} disabled={saving} />
+        )}
         <Button
           testID="quick-add-start-over"
           variant="ghost"

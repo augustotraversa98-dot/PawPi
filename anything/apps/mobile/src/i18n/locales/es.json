@@ -94,13 +94,15 @@
       "editInHealth": "Editá o borrá los registros guardados en Salud"
     },
     "mode": {
-      "talk": "Solo hablar",
-      "form": "Ver el formulario",
-      "talkHint": "Decilo y PawPi te pregunta lo que falta, después te muestra un resumen para guardar.",
-      "formHint": "Tus palabras se abren en un formulario para revisar y editar antes de que PawPi las lea."
+      "conversation": "Conversación",
+      "note": "Nota de voz",
+      "write": "Escribir",
+      "conversationHint": "PawPi te contesta: pregunta, respondés, te pregunta lo que falta. Después revisás el formulario.",
+      "noteHint": "Mantené apretado para hablar, soltá para pensar, volvé a apretar para seguir. Tocá Enviar y PawPi arma el formulario.",
+      "writeHint": "Escribilo vos. PawPi lo convierte en un formulario para revisar."
     },
     "title": "Hablale a PawPi",
-    "subtitle": "Tocá, decilo y revisalo. No se guarda nada hasta que confirmes.",
+    "subtitle": "Hablá, grabá una nota de voz o escribí. Revisás el formulario antes de guardar nada.",
     "yourPet": "tu mascota",
     "tapToTalk": "Tocá para hablar",
     "cancel": "Cancelar",
@@ -133,7 +135,33 @@
     "typeInstead": "¿Preferís escribir? Escribilo",
     "noPet": "Podés buscar con la voz. Para registrar, primero agregá a tu mascota.",
     "notAllowed": "Podés buscar con la voz. Para registrar en esta mascota, pedile a su dueño permiso para editar.",
-    "offline": "Estás sin conexión. La voz necesita internet."
+    "offline": "Estás sin conexión. La voz necesita internet.",
+    "convo": {
+      "tap": "Tocá para conversar",
+      "ask": "¿Qué querés anotar de {{name}}?",
+      "more": "Anotado. ¿Algo más?",
+      "notHeard": "No te escuché. Tocá para intentar de nuevo.",
+      "speaking": "PawPi está hablando… tocá para responder ya.",
+      "listening": "Te escucho. Tomate tu tiempo; tocá cuando termines.",
+      "thinking": "Entendido…",
+      "you": "Vos"
+    },
+    "note": {
+      "hold": "Mantené apretado para hablar, o tocá para empezar",
+      "holdMore": "Mantené apretado para seguir, o tocá Enviar",
+      "listening": "Escuchando… soltá (o tocá) para pausar. No se envía nada hasta que toques Enviar.",
+      "startLabel": "Mantené apretado para hablar",
+      "pauseLabel": "Pausar",
+      "hint": "Mantené apretado para hablar y soltá para pausar. Un toque empieza y el siguiente pausa.",
+      "placeholder": "Lo que digas aparece acá.",
+      "transcriptLabel": "Lo que dijiste hasta ahora",
+      "send": "Enviar",
+      "clear": "Borrar"
+    },
+    "write": {
+      "tap": "Tocá para escribirlo",
+      "startLabel": "Escribirlo"
+    }
   },
   "moderation": {
     "deleteCommentTitle": "¿Eliminar comentario?",
@@ -3731,9 +3759,25 @@
         "medium": "Media",
         "large": "Mucha"
       },
-      "consistencyOptions": { "hard": "Dura", "normal": "Normal", "soft": "Blanda", "liquid": "Líquida" },
-      "colorOptions": { "brown": "Marrón", "yellow": "Amarilla", "green": "Verde", "black": "Negra", "red": "Roja", "other": "Otro" },
-      "effortOptions": { "none": "Ninguno", "mild": "Leve", "strong": "Mucho" }
+      "consistencyOptions": {
+        "hard": "Dura",
+        "normal": "Normal",
+        "soft": "Blanda",
+        "liquid": "Líquida"
+      },
+      "colorOptions": {
+        "brown": "Marrón",
+        "yellow": "Amarilla",
+        "green": "Verde",
+        "black": "Negra",
+        "red": "Roja",
+        "other": "Otro"
+      },
+      "effortOptions": {
+        "none": "Ninguno",
+        "mild": "Leve",
+        "strong": "Mucho"
+      }
     },
     "pee": {
       "title": "Registrar pipí",
@@ -3761,8 +3805,18 @@
       "notesLabel": "Notas (opcional)",
       "submit": "Registrar pipí",
       "back": "← Atrás",
-      "volumeOptions": { "small": "Poco", "normal": "Normal", "large": "Mucho" },
-      "colorOptions": { "pale": "Claro", "yellow": "Amarillo", "dark": "Oscuro", "redPink": "Rojo / rosado", "other": "Otro" },
+      "volumeOptions": {
+        "small": "Poco",
+        "normal": "Normal",
+        "large": "Mucho"
+      },
+      "colorOptions": {
+        "pale": "Claro",
+        "yellow": "Amarillo",
+        "dark": "Oscuro",
+        "redPink": "Rojo / rosado",
+        "other": "Otro"
+      },
       "couldNotSaveNoPet": "No se pudo guardar. Seleccioná una mascota primero.",
       "couldNotSave": "No se pudo guardar. Probá de nuevo."
     },
@@ -3795,10 +3849,29 @@
       "notesPlaceholder": "¿Qué más notaste?",
       "submit": "Registrar evento digestivo",
       "back": "← Atrás",
-      "appearanceOptions": { "food": "Comida", "foam": "Espuma", "bileYellow": "Bilis / amarillo", "clearLiquid": "Líquido transparente", "blood": "Sangre", "other": "Otro" },
-      "relationOptions": { "beforeMeal": "Antes de comer", "afterMeal": "Después de comer", "unknown": "No sé" },
-      "appetiteOptions": { "normal": "Normal", "reduced": "Comió menos", "refusedFood": "No quiso comer" },
-      "energyOptions": { "normal": "Normal", "low": "Baja", "veryLow": "Muy baja" },
+      "appearanceOptions": {
+        "food": "Comida",
+        "foam": "Espuma",
+        "bileYellow": "Bilis / amarillo",
+        "clearLiquid": "Líquido transparente",
+        "blood": "Sangre",
+        "other": "Otro"
+      },
+      "relationOptions": {
+        "beforeMeal": "Antes de comer",
+        "afterMeal": "Después de comer",
+        "unknown": "No sé"
+      },
+      "appetiteOptions": {
+        "normal": "Normal",
+        "reduced": "Comió menos",
+        "refusedFood": "No quiso comer"
+      },
+      "energyOptions": {
+        "normal": "Normal",
+        "low": "Baja",
+        "veryLow": "Muy baja"
+      },
       "couldNotSaveNoPet": "No se pudo guardar. Seleccioná una mascota primero.",
       "couldNotSave": "No se pudo guardar. Probá de nuevo.",
       "cameraPermRequired": "Se necesita permiso de cámara para sacar fotos.",
@@ -5734,9 +5807,7 @@
       "pastTitle": "Rutinas pasadas",
       "pastHint": "Rutinas que ya terminaron, como un tratamiento finalizado o un turno pasado. Cambiá la fecha para volver a activarla."
     },
-    "scheduleBlock": {
-
-    },
+    "scheduleBlock": {},
     "snooze": {
       "snoozeReminder": "Posponer recordatorio",
       "snoozeFor": "Posponer por:",
@@ -5804,9 +5875,7 @@
       "oncePerDay": "Una vez por día",
       "twicePerDay": "Dos veces por día"
     },
-    "walk": {
-
-    },
+    "walk": {},
     "wellnessCheck": {
       "trackHealthChangesOverTime": "Seguí los cambios de salud a lo largo del tiempo",
       "noWellnessChecksYet": "Todavía no hay controles de bienestar",
@@ -5976,12 +6045,8 @@
     }
   },
   "feedUi": {
-    "dayCard": {
-
-    },
-    "postCard": {
-
-    },
+    "dayCard": {},
+    "postCard": {},
     "postDetailModal": {
       "addACaption": "Agregá un epígrafe ✍️",
       "addABark": "Agregá un ladrido 🐾",
@@ -6070,9 +6135,7 @@
       "poo": "💩 Caca",
       "noneRecorded": "Sin registros"
     },
-    "welcome": {
-
-    },
+    "welcome": {},
     "wrapped": {
       "yourWrappedIsGrowing": "Tu Wrapped está creciendo",
       "shareSlide": "Compartir diapositiva",
@@ -6092,9 +6155,7 @@
       "photo": "Foto",
       "noMessagesYet": "Todavía no hay mensajes"
     },
-    "adoption": {
-
-    },
+    "adoption": {},
     "grooming": {
       "grooming": "Peluquería ✂️",
       "findAndBookAGroomer": "Encontrá y reservá una peluquería canina",
@@ -6114,9 +6175,7 @@
       "couldnTLoadVets": "No se pudieron cargar los veterinarios",
       "noVetsAvailableYet": "Todavía no hay veterinarios disponibles"
     },
-    "walking": {
-
-    },
+    "walking": {},
     "bookingFormModal": {
       "any": "Cualquiera",
       "repeatEvery6Weeks": "Repetir cada 6 semanas",
@@ -6137,9 +6196,7 @@
     "servicesPanel": {
       "services": "Servicios"
     },
-    "catalogShared": {
-
-    },
+    "catalogShared": {},
     "shared": {
       "provider": "Prestador"
     }
@@ -7516,7 +7573,15 @@
       "bookVetQuery": "veterinario vacunación",
       "showForm": "Ver el formulario completo",
       "hideForm": "Ver el resumen",
-      "weekday": { "sun": "dom", "mon": "lun", "tue": "mar", "wed": "mié", "thu": "jue", "fri": "vie", "sat": "sáb" }
+      "weekday": {
+        "sun": "dom",
+        "mon": "lun",
+        "tue": "mar",
+        "wed": "mié",
+        "thu": "jue",
+        "fri": "vie",
+        "sat": "sáb"
+      }
     },
     "voice": {
       "start": "Dictar",
@@ -7635,7 +7700,7 @@
       "next": "Siguiente pregunta",
       "doneTitle": "Eso es todo por ahora",
       "doneBody": "Los registros y recordatorios de {{name}} están en Salud. Podés sumar más cuando quieras con Carga rápida.",
-            "topic": {
+      "topic": {
         "rabies": "Vacuna antirrábica (obligatoria por ley): ¿la tiene? ¿Cuándo?",
         "core_vaccine": "Vacunas principales (séxtuple o triple felina, las recomiendan los veterinarios): ¿las tiene? ¿Cuándo?",
         "deworming": "Desparasitación interna: ¿cuándo fue la última?",
@@ -7776,8 +7841,15 @@
       "usual": "Cómo estuvo"
     },
     "choice": {
-      "appetite": { "low": "Comió menos", "normal": "Normal", "high": "Comió más" },
-      "usual": { "usual": "Como siempre", "changed": "Algo cambió" },
+      "appetite": {
+        "low": "Comió menos",
+        "normal": "Normal",
+        "high": "Comió más"
+      },
+      "usual": {
+        "usual": "Como siempre",
+        "changed": "Algo cambió"
+      },
       "weight_unit": {
         "kg": "kg",
         "lbs": "lb"
@@ -7829,7 +7901,13 @@
         "every_6_months": "Cada 6 meses",
         "yearly": "Cada año"
       }
-    }
+    },
+    "talk": {
+      "understood_one": "Anoté {{count}} cosa.",
+      "understood_other": "Anoté {{count}} cosas.",
+      "done": "Listo, eso es todo. Revisá el formulario y guardalo, o dejalo como borrador."
+    },
+    "saveDraft": "Dejar como borrador"
   },
   "onboardingSetup": {
     "interview": {
@@ -8006,8 +8084,7 @@
         "vet": "Turno con el vet"
       }
     }
-  }
-,
+  },
   "carePlans": {
     "sentTitle": "{{vet}} te mandó un tratamiento para {{name}}",
     "yourVet": "Tu veterinaria",

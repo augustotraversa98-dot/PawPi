@@ -136,7 +136,12 @@ test("stops by itself after a pause at the end of a thought, but not while they 
   expect(result.current.status).toBe("listening");
   act(() => sock().server({ type: "Turn", turn_order: 1, end_of_turn: true, transcript: "Y paseó." }));
   await act(async () => {
-    jest.advanceTimersByTime(4100);
+    jest.advanceTimersByTime(4000);
+  });
+  // A thinking pause of 4 s no longer ends the take (it used to): 5 s of real quiet does.
+  expect(result.current.status).toBe("listening");
+  await act(async () => {
+    jest.advanceTimersByTime(1100);
   });
   await act(async () => {
     jest.advanceTimersByTime(50);
@@ -214,4 +219,109 @@ test("without live (older server), nothing live is tried", async () => {
   await act(async () => result.current.start({ language: "es" }));
   expect(mockRequestLive).not.toHaveBeenCalled();
   expect(mockAudio.Recording.createAsync).toHaveBeenCalled();
+});
+
+const loud = () => ({ buffer: { getChannelData: () => new Float32Array(1600).fill(0.2) } });
+const quiet = () => ({ buffer: { getChannelData: () => new Float32Array(1600) } });
+
+test("a voice on the microphone keeps the take open even before its words come back", async () => {
+  const onText = jest.fn();
+  const { result } = renderHook(() => useRecordedVoiceInput({ onText, live: true }));
+  await startLive(result);
+  act(() => sock().server({ type: "Turn", turn_order: 0, end_of_turn: true, transcript: "Mango comió." }));
+  // "eh..." for 6 s: loud chunks, no words yet.
+  for (let i = 0; i < 12; i += 1) {
+    act(() => jest.advanceTimersByTime(500));
+    act(() => mockOnAudio(loud()));
+  }
+  expect(result.current.status).toBe("listening");
+  // Then real quiet.
+  for (let i = 0; i < 12; i += 1) {
+    await act(async () => {
+      jest.advanceTimersByTime(500);
+      mockOnAudio(quiet());
+    });
+  }
+  await act(async () => {
+    jest.advanceTimersByTime(50);
+  });
+  expect(result.current.status).toBe("idle");
+  expect(onText).toHaveBeenLastCalledWith("Mango comió.");
+});
+
+test("autoStop: false never ends on a pause; the person ends it", async () => {
+  const onText = jest.fn();
+  const { result } = renderHook(() => useRecordedVoiceInput({ onText, live: true }));
+  await act(async () => result.current.start({ language: "es", autoStop: false }));
+  act(() => sock().server({ type: "Turn", turn_order: 0, end_of_turn: true, transcript: "Mango comió." }));
+  await act(async () => {
+    jest.advanceTimersByTime(20000);
+  });
+  expect(result.current.status).toBe("listening");
+  act(() => sock().server({ type: "Turn", turn_order: 1, end_of_turn: true, transcript: "Y después paseó." }));
+  await act(async () => result.current.stop());
+  expect(onText).toHaveBeenLastCalledWith("Mango comió. Y después paseó.");
+  expect(result.current.status).toBe("idle");
+});
+
+test("what is said while the line opens is kept and sent once it is open", async () => {
+  FakeSocket.autoBegin = false;
+  const { result } = renderHook(() => useRecordedVoiceInput({ onText: jest.fn(), live: true }));
+  let started;
+  await act(async () => {
+    started = result.current.start({ language: "es", autoStop: false });
+    await flush();
+  });
+  // The microphone is on before the socket: 5 chunks (500 ms) said while connecting.
+  expect(mockRecorder.start).toHaveBeenCalled();
+  expect(result.current.status).toBe("listening");
+  for (let i = 0; i < 5; i += 1) act(() => mockOnAudio(loud()));
+  expect(sock().sent).toHaveLength(0);
+  await act(async () => {
+    sock().server({ type: "Begin", id: "s", expires_at: 0 });
+    await started;
+  });
+  // Each new chunk sends two from the backlog (at most twice real time).
+  act(() => mockOnAudio(quiet()));
+  expect(sock().sent).toHaveLength(2);
+  act(() => mockOnAudio(quiet()));
+  act(() => mockOnAudio(quiet()));
+  expect(sock().sent).toHaveLength(6);
+  // The rest goes out before Terminate.
+  await act(async () => {
+    const done = result.current.stop();
+    for (let i = 0; i < 5; i += 1) {
+      await flush();
+      jest.advanceTimersByTime(100);
+    }
+    await done;
+  });
+  const bytes = sock().sent.filter((d) => typeof d !== "string");
+  expect(bytes).toHaveLength(8);
+  const last = sock().sent[sock().sent.length - 1];
+  expect(JSON.parse(last).type).toBe("Terminate");
+});
+
+test("released while the line was still opening: it finishes as soon as it is open", async () => {
+  FakeSocket.autoBegin = false;
+  const onText = jest.fn();
+  const { result } = renderHook(() => useRecordedVoiceInput({ onText, live: true }));
+  let started;
+  await act(async () => {
+    started = result.current.start({ language: "es", autoStop: false });
+    await flush();
+  });
+  act(() => mockOnAudio(loud()));
+  await act(async () => result.current.stop());
+  expect(result.current.status).toBe("listening");
+  await act(async () => {
+    sock().server({ type: "Begin", id: "s", expires_at: 0 });
+    await started;
+    await flush();
+  });
+  expect(sock().sent.some((d) => typeof d === "string" && JSON.parse(d).type === "Terminate")).toBe(true);
+  await act(async () => {
+    await flush();
+  });
+  expect(result.current.status).toBe("idle");
 });
