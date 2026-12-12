@@ -49,7 +49,8 @@ import { formatRecordDate, linkAuthorName, recordFileHref } from "../lib/record"
 
 // The clinical screen always requests read + both write scopes so a single owner
 // approval unlocks viewing, notes, and vaccinations.
-const CLINICAL_SCOPES = ["medical_read", "medical_write", "vaccinations_write"];
+import { CLINICAL_SCOPES } from "../lib/clinicalScopes";
+export { CLINICAL_SCOPES };
 
 // The order sections are listed in (the server's section keys).
 const SECTIONS = [

@@ -1,12 +1,11 @@
 import { Link } from "react-router";
 import { useQuery } from "@tanstack/react-query";
-import { Tag, ShoppingBag, MapPin, Globe, ImageIcon, Check, ChevronRight, Loader2 } from "lucide-react";
+import { Tag, ShoppingBag, MapPin, Globe, Check, ChevronRight, Loader2 } from "lucide-react";
 import {
   useProvider,
   useProviderServices,
   useShopProducts,
   useProviderLocations,
-  useProviderPosts,
 } from "../hooks/useProviders";
 import { BOOKABLE_CAPS, SHOP_CAPS } from "../lib/storefrontTabs";
 import { COLORS } from "../lib/colors";
@@ -18,7 +17,8 @@ import { plural } from "../i18n/lib/format";
 // Servicios, Productos and Ubicaciones as five separate items; now there is one, and this page shows each part as a
 // big card with what is already done (real counts from the same endpoints those pages use) and a button to open it.
 // A card appears only for what the business offers (services/locations for a business that takes bookings, products
-// for a shop or pharmacy), like the sidebar did.
+// for a shop or pharmacy), like the sidebar did. The cover photo and posts are edited right below the cards on this
+// same page, so they get no card of their own (Tats: it read as a duplicate).
 
 const siteKey = (providerId) => ["provider-site", String(providerId ?? "")]; // same cache entry as ProviderSite
 
@@ -38,7 +38,6 @@ export default function StoreHub({ providerId }) {
   const services = useProviderServices(providerId);
   const products = useShopProducts(providerId, { enabled: sells });
   const locations = useProviderLocations(providerId);
-  const posts = useProviderPosts(providerId);
   const site = useQuery({
     queryKey: siteKey(providerId),
     queryFn: () => getSite(providerId),
@@ -48,8 +47,6 @@ export default function StoreHub({ providerId }) {
   const activeServices = (services.data ?? []).filter((s) => s.active !== false).length;
   const productCount = (products.data ?? []).length;
   const locationCount = (locations.data ?? []).length;
-  const postCount = (posts.data ?? []).length;
-  const hasCover = Boolean(providerData?.provider?.cover_image_url);
   const siteLive = site.data?.site?.status === "published";
 
   const cards = [
@@ -84,14 +81,6 @@ export default function StoreHub({ providerId }) {
       loading: site.isLoading,
       done: siteLive,
       status: siteLive ? t.site.live : t.site.draft,
-    },
-    {
-      key: "posts",
-      Icon: ImageIcon,
-      href: "#publicaciones",
-      loading: posts.isLoading,
-      done: hasCover || postCount > 0,
-      status: postCount > 0 ? plural(t.posts.count, postCount, lang) : hasCover ? t.posts.coverOnly : t.posts.empty,
     },
   ].filter(Boolean);
 

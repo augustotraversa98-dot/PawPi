@@ -8,8 +8,13 @@ import {
   Search,
   CalendarDays,
   Share2,
+  Lock,
+  Send,
+  Check,
 } from "lucide-react";
-import { useProviderBookings, useSharedPets } from "../hooks/useProviders";
+import { toast } from "sonner";
+import { useProviderBookings, useSharedPets, useRequestAccess } from "../hooks/useProviders";
+import { CLINICAL_SCOPES } from "../lib/clinicalScopes";
 import { COLORS } from "../lib/colors";
 import clinicalCopy from "../i18n/clinical";
 import { useProviderCopy } from "../i18n/lib/useProviderCopy";
@@ -34,6 +39,14 @@ function Hint({ text, children, className = "", align = "left" }) {
   );
 }
 
+// A booking that is still ahead: not cancelled / declined / done, and its time is in the future.
+const OPEN_STATUSES = ["requested", "confirmed", "pending", "pending_payment", "accepted"];
+const isUpcoming = (b, now) => {
+  const status = String(b.booking_status ?? b.status ?? "").toLowerCase();
+  if (status && !OPEN_STATUSES.includes(status)) return false;
+  return sortTime(b) > now;
+};
+
 const sortTime = (b) => {
   const value = b.start_at ?? b.appointment_date;
   const time = value ? new Date(value).getTime() : NaN;
@@ -51,7 +64,8 @@ export default function ProviderClinical({ providerId }) {
   const sharedPets = shared.data ?? [];
 
   const [query, setQuery] = useState("");
-  const [filter, setFilter] = useState("all");
+  const requestAccess = useRequestAccess(providerId);
+  const [requested, setRequested] = useState(() => new Set()); // pet ids asked for in this visit
   const [sort, setSort] = useState("name");
   const searchId = useId();
   const sortId = useId();
@@ -71,6 +85,11 @@ export default function ProviderClinical({ providerId }) {
           lastAt: -Infinity,
           lastValue: null,
           bookingCount: 0,
+          nextAt: Infinity, // the soonest booking still ahead (Infinity = none)
+          nextValue: null,
+          nextBookingId: null,
+          pastValue: null, // the latest booking already past
+          pastAt: -Infinity,
           shared: false,
           sharedUntil: null,
         });
@@ -79,6 +98,7 @@ export default function ProviderClinical({ providerId }) {
       if (!pet.petName && petName) pet.petName = petName;
       return pet;
     };
+    const now = Date.now();
     for (const b of bookings ?? []) {
       if (b.pet_id == null) continue;
       const pet = entry(b.pet_id, b.pet_name);
@@ -89,6 +109,16 @@ export default function ProviderClinical({ providerId }) {
         pet.bookingId = b.id;
         pet.lastAt = at;
         pet.lastValue = b.start_at ?? b.appointment_date ?? null;
+      }
+      if (isUpcoming(b, now)) {
+        if (at < pet.nextAt) {
+          pet.nextAt = at;
+          pet.nextValue = b.start_at ?? b.appointment_date ?? null;
+          pet.nextBookingId = b.id;
+        }
+      } else if (at <= now && at > pet.pastAt) {
+        pet.pastAt = at;
+        pet.pastValue = b.start_at ?? b.appointment_date ?? null;
       }
     }
     for (const s of sharedPets) {
@@ -106,19 +136,46 @@ export default function ProviderClinical({ providerId }) {
   const visible = useMemo(() => {
     const needle = query.trim().toLocaleLowerCase(lang);
     const list = pets.filter((p) => {
-      if (filter === "shared" && !p.shared) return false;
-      if (filter === "booked" && p.bookingCount === 0) return false;
       if (!needle) return true;
       return [nameOf(p), p.ownerName ?? ""].some((s) => s.toLocaleLowerCase(lang).includes(needle));
     });
     const byName = (a, b) => nameOf(a).localeCompare(nameOf(b), lang, { sensitivity: "base" });
     return list.sort(sort === "recent" ? (a, b) => b.lastAt - a.lastAt || byName(a, b) : byName);
-  }, [pets, query, filter, sort, lang, t]);
+  }, [pets, query, sort, lang, t]);
+
+  // Three groups, in the order a vet needs them (Tats): the records open right now; pets with a visit coming up but
+  // no access, so the vet can ask the family before the visit; and pets whose access ended (past visits only).
+  const groups = [
+    { key: "active", items: visible.filter((p) => p.shared) },
+    { key: "upcoming", items: visible.filter((p) => !p.shared && p.nextValue) },
+    { key: "ended", items: visible.filter((p) => !p.shared && !p.nextValue) },
+  ].filter((g) => g.items.length > 0);
+
+  const onRequest = (p) => {
+    requestAccess.mutate(
+      { petId: p.petId, scopes: CLINICAL_SCOPES, bookingId: p.nextBookingId ?? p.bookingId ?? undefined },
+      {
+        onSuccess: () => {
+          setRequested((prev) => new Set(prev).add(String(p.petId)));
+          toast.success(fill(t.request.sent, { pet: nameOf(p) }));
+        },
+        onError: (err) => {
+          // 409 = already asked (or already open): not a failure.
+          if (err?.status === 409) {
+            setRequested((prev) => new Set(prev).add(String(p.petId)));
+            toast.success(t.request.already);
+            return;
+          }
+          toast.error(serverErrorMessage(err, lang, t.request.failed));
+        },
+      },
+    );
+  };
 
   // "No pets yet" only once both sources answered with nothing.
   const waiting = (isLoading || shared.isLoading) && pets.length === 0;
   const failed = isError && pets.length === 0;
-  const filtering = query.trim() !== "" || filter !== "all";
+  const filtering = query.trim() !== "";
 
   const recordHref = (p) => {
     const params = new URLSearchParams();
@@ -172,23 +229,6 @@ export default function ProviderClinical({ providerId }) {
               className="w-full rounded-xl border border-[#FFD9B3] bg-white py-2 pl-9 pr-3 text-sm text-[#3B241B] placeholder:text-[#A08878] focus:border-[#FF6F61] focus:outline-none"
             />
           </div>
-          <div role="group" aria-label={t.filterLabel} className="flex flex-wrap gap-2">
-            {Object.keys(t.filters).map((key) => (
-              <button
-                key={key}
-                type="button"
-                aria-pressed={filter === key}
-                onClick={() => setFilter(key)}
-                className={`rounded-full border px-3 py-1.5 text-sm font-semibold ${
-                  filter === key
-                    ? "border-[#FF6F61] bg-[#FF6F61] text-white"
-                    : "border-[#FFD9B3] bg-white text-[#3B241B] hover:bg-[#FFFBF6]"
-                }`}
-              >
-                {t.filters[key]}
-              </button>
-            ))}
-          </div>
           <div className="flex items-center gap-2 md:ml-auto">
             <label htmlFor={sortId} className="text-sm text-[#7A6254]">
               {t.sortLabel}
@@ -237,7 +277,6 @@ export default function ProviderClinical({ providerId }) {
                 type="button"
                 onClick={() => {
                   setQuery("");
-                  setFilter("all");
                 }}
                 className="mt-3 text-sm font-semibold text-[#B75D32] underline"
               >
@@ -246,78 +285,124 @@ export default function ProviderClinical({ providerId }) {
             )}
           </div>
         ) : (
-          <ul aria-label={t.listLabel}>
-            {visible.map((p) => (
-              <li
-                key={p.petId}
-                data-testid={`clinical-pet-${p.petId}`}
-                className="flex flex-col gap-2 border-b border-[#FFF7EF] px-5 py-4 last:border-0 md:flex-row md:items-center md:justify-between"
-              >
-                <div className="min-w-0">
-                  <p className="font-semibold text-[#3B241B]">{nameOf(p)}</p>
-                  {(p.ownerName || p.lastValue) && (
-                    <p className="text-sm text-[#7A6254]">
-                      {[
-                        p.ownerName && fill(t.family, { owner: p.ownerName }),
-                        p.lastValue &&
-                          fill(t.lastBooking, {
-                            date: formatDate(p.lastValue, lang, { timeZone: PANEL_TIME_ZONE }),
-                          }),
-                      ]
-                        .filter(Boolean)
-                        .join(" · ")}
-                    </p>
-                  )}
-                  <div className="mt-1.5 flex flex-wrap gap-2">
-                    {p.shared && (
-                      <Hint text={sharedHint(p)}>
-                        {(id) => (
-                          <span
-                            tabIndex={0}
-                            aria-describedby={id}
-                            className="inline-flex cursor-help items-center gap-1 rounded-full bg-[#E7F4EC] px-2.5 py-0.5 text-xs font-semibold text-[#1F7A4D]"
-                          >
-                            <Share2 className="h-3 w-3" />
-                            {t.badges.shared}
-                          </span>
-                        )}
-                      </Hint>
-                    )}
-                    {p.bookingCount > 0 && (
-                      <Hint text={t.badges.bookedHint}>
-                        {(id) => (
-                          <span
-                            tabIndex={0}
-                            aria-describedby={id}
-                            className="inline-flex cursor-help items-center gap-1 rounded-full bg-[#FFF1E2] px-2.5 py-0.5 text-xs font-semibold text-[#B75D32]"
-                          >
-                            <CalendarDays className="h-3 w-3" />
-                            {t.badges.booked} · {plural(t.bookings, p.bookingCount, lang)}
-                          </span>
-                        )}
-                      </Hint>
-                    )}
-                  </div>
+          <div>
+            {groups.map((group) => (
+              <section key={group.key} aria-labelledby={`clinical-group-${group.key}`} className="border-b border-[#FFE7CE] last:border-0">
+                <div className={`px-5 pb-2 pt-4 ${group.key === "ended" ? "bg-[#FBF7F3]" : ""}`}>
+                  <h2 id={`clinical-group-${group.key}`} className="text-base font-bold text-[#3B241B]">
+                    {t.groups[group.key].title} · {group.items.length}
+                  </h2>
+                  <p className="text-sm text-[#7A6254]">{t.groups[group.key].body}</p>
                 </div>
-                <Hint text={t.openRecordHint} align="right" className="self-end md:self-auto">
-                  {(id) => (
-                    <Link
-                      to={recordHref(p)}
-                      aria-describedby={id}
-                      className="flex shrink-0 items-center gap-1 rounded-xl px-4 py-2.5 text-sm font-bold text-white hover:opacity-90"
-                      style={{ backgroundColor: COLORS.coral }}
-                    >
-                      <span className="sr-only">{nameOf(p)} · </span>
-                      {t.openRecord}
-                      <ChevronRight className="h-4 w-4" />
-                    </Link>
-                  )}
-                </Hint>
-              </li>
+                <ul aria-label={t.groups[group.key].title}>
+                  {group.items.map((p) => (
+                    <PetRow
+                      key={p.petId}
+                      p={p}
+                      group={group.key}
+                      t={t}
+                      lang={lang}
+                      nameOf={nameOf}
+                      sharedHint={sharedHint}
+                      recordHref={recordHref}
+                      asked={requested.has(String(p.petId))}
+                      requesting={requestAccess.isPending && String(requestAccess.variables?.petId) === String(p.petId)}
+                      onRequest={() => onRequest(p)}
+                    />
+                  ))}
+                </ul>
+              </section>
             ))}
-          </ul>
+          </div>
         )}
       </div>
     </div>
+  );
+}
+
+// One pet. Active: badges + "Abrir historia". Upcoming visit without access: next visit + "Pedir acceso" (the family
+// approves it in the app). Access ended: muted, last visit, "Sin acceso" and a quieter "Pedir acceso".
+function PetRow({ p, group, t, lang, nameOf, sharedHint, recordHref, asked, requesting, onRequest }) {
+  const date = (value) => formatDate(value, lang, { timeZone: PANEL_TIME_ZONE });
+  const facts = [
+    p.ownerName && fill(t.family, { owner: p.ownerName }),
+    p.nextValue && fill(t.nextBooking, { date: date(p.nextValue) }),
+    p.pastValue && fill(t.lastBooking, { date: date(p.pastValue) }),
+  ].filter(Boolean);
+  const ended = group === "ended";
+  return (
+    <li
+      data-testid={`clinical-pet-${p.petId}`}
+      data-group={group}
+      className={`flex flex-col gap-2 border-t border-[#FFF7EF] px-5 py-4 md:flex-row md:items-center md:justify-between ${ended ? "bg-[#FBF7F3]" : ""}`}
+    >
+      <div className="min-w-0">
+        <p className={`font-semibold ${ended ? "text-[#7A6254]" : "text-[#3B241B]"}`}>{nameOf(p)}</p>
+        {facts.length > 0 && <p className="text-sm text-[#7A6254]">{facts.join(" · ")}</p>}
+        <div className="mt-1.5 flex flex-wrap gap-2">
+          {p.shared ? (
+            <Hint text={sharedHint(p)}>
+              {(id) => (
+                <span
+                  tabIndex={0}
+                  aria-describedby={id}
+                  className="inline-flex cursor-help items-center gap-1 rounded-full bg-[#E7F4EC] px-2.5 py-0.5 text-xs font-semibold text-[#1F7A4D]"
+                >
+                  <Share2 className="h-3 w-3" />
+                  {t.badges.shared}
+                  {p.sharedUntil ? ` · ${fill(t.badges.until, { date: date(p.sharedUntil) })}` : ""}
+                </span>
+              )}
+            </Hint>
+          ) : (
+            <span className="inline-flex items-center gap-1 rounded-full bg-[#EFEAE6] px-2.5 py-0.5 text-xs font-semibold text-[#7A6254]">
+              <Lock className="h-3 w-3" />
+              {asked ? t.badges.waiting : t.badges.noAccess}
+            </span>
+          )}
+          {p.bookingCount > 0 && (
+            <span className="inline-flex items-center gap-1 rounded-full bg-[#FFF1E2] px-2.5 py-0.5 text-xs font-semibold text-[#B75D32]">
+              <CalendarDays className="h-3 w-3" />
+              {plural(t.bookings, p.bookingCount, lang)}
+            </span>
+          )}
+        </div>
+      </div>
+      {p.shared ? (
+        <Hint text={t.openRecordHint} align="right" className="self-end md:self-auto">
+          {(id) => (
+            <Link
+              to={recordHref(p)}
+              aria-describedby={id}
+              className="flex shrink-0 items-center gap-1 rounded-xl px-4 py-2.5 text-sm font-bold text-white hover:opacity-90"
+              style={{ backgroundColor: COLORS.coral }}
+            >
+              <span className="sr-only">{nameOf(p)} · </span>
+              {t.openRecord}
+              <ChevronRight className="h-4 w-4" />
+            </Link>
+          )}
+        </Hint>
+      ) : asked ? (
+        <span className="flex shrink-0 items-center gap-1 self-end rounded-xl px-4 py-2.5 text-sm font-semibold text-[#1F7A4D] md:self-auto">
+          <Check className="h-4 w-4" />
+          {t.request.done}
+        </span>
+      ) : (
+        <button
+          type="button"
+          onClick={onRequest}
+          disabled={requesting}
+          className={`flex shrink-0 items-center gap-1.5 self-end rounded-xl px-4 py-2.5 text-sm font-bold disabled:opacity-60 md:self-auto ${
+            ended ? "border-2 border-[#FFD9B3] bg-white text-[#B75D32]" : "text-white hover:opacity-90"
+          }`}
+          style={ended ? undefined : { backgroundColor: COLORS.coral }}
+        >
+          {requesting ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}
+          <span className="sr-only">{nameOf(p)} · </span>
+          {t.request.action}
+        </button>
+      )}
+    </li>
   );
 }

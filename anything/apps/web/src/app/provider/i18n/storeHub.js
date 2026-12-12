@@ -27,13 +27,6 @@ export default {
       live: "Published",
       draft: "Not published",
     },
-    posts: {
-      title: "Cover photo and posts",
-      body: "The big photo at the top of your store and your news.",
-      count: { one: "{count} post", other: "{count} posts" },
-      coverOnly: "Cover ready",
-      empty: "No photo yet",
-    },
   },
   es: {
     open: "Abrir",
@@ -60,13 +53,6 @@ export default {
       body: "Tu propia página web, armada con todo lo de arriba. Gratis.",
       live: "Publicado",
       draft: "Sin publicar",
-    },
-    posts: {
-      title: "Foto de portada y publicaciones",
-      body: "La foto grande de arriba de tu tienda y tus novedades.",
-      count: { one: "{count} publicación", other: "{count} publicaciones" },
-      coverOnly: "Portada lista",
-      empty: "Todavía sin foto",
     },
   },
 };
