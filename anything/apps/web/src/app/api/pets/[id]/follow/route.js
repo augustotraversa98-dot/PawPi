@@ -112,8 +112,10 @@ async function POST(request, { params }) {
       return Response.json({ error: "You can't interact with this user" }, { status: 403 });
     }
 
+    // Only the dog's OWNER skips the request (their own dogs following each other). Family of a private owner's dog ask like
+    // anyone else: a direct follow from a co-carer's own dog would let that co-carer's other circle see the dog (0203).
     const privacy = await petPrivacyFor(followedPetId);
-    if (privacy.isPrivate && !privacy.manages) {
+    if (privacy.isPrivate && targetOwnerId !== follower.userId) {
       const already = await sql`
         SELECT 1 FROM pet_follows
         WHERE follower_pet_id = ${followerPetId} AND followed_pet_id = ${followedPetId}
