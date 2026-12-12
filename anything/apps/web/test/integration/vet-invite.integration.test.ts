@@ -488,7 +488,18 @@ describe("E. the owner decides", () => {
     expect(body.notes).toHaveLength(1);
     expect(body.medical_profile).toBeNull();
     const listed = (await (await sharedPets()).json()).pets;
-    expect(listed).toEqual([{ pet_id: PET, pet_name: "Rex", expires_at: expect.any(String) }]);
+    // The family (id + name) and the pet's @handle come along, so the list can tell same-named pets apart and open
+    // a conversation with the family; the owner's name is read through the staff's own RLS-scoped connection.
+    expect(listed).toEqual([
+      {
+        pet_id: PET,
+        pet_name: "Rex",
+        pet_handle: "owner-rex",
+        owner_user_id: OWNER.profileId,
+        owner_name: OWNER.fullName,
+        expires_at: expect.any(String),
+      },
+    ]);
     expect((await (await sharedPets(VET2, P2)).json()).pets).toEqual([]);
 
     await raw`update care_access_grants set expires_at = now() - interval '1 second' where id = ${grantId}`;
