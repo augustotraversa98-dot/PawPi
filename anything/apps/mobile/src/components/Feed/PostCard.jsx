@@ -516,7 +516,8 @@ export const PostCard = memo(function PostCard({
           region while locked opens the composer. */}
       <Pressable
         accessibilityRole="button"
-        style={{ padding: SPACING.lg }}
+        // Tighter around the paws/barks row (Tats, 2026-12-12): the row's 44pt buttons already add air.
+        style={{ paddingHorizontal: SPACING.lg, paddingTop: SPACING.lg, paddingBottom: locked ? SPACING.lg : SPACING.xs }}
         onPress={locked ? onLockedPress : undefined}
       >
         {locked ? (
@@ -542,7 +543,7 @@ export const PostCard = memo(function PostCard({
                 activeOpacity={0.8}
               >
                 <Text
-                  style={[TYPE.callout, { color: COLORS.warmBrown, marginBottom: SPACING.lg }]}
+                  style={[TYPE.callout, { color: COLORS.warmBrown, marginBottom: SPACING.md }]}
                   numberOfLines={2}
                 >
                   <Text style={{ fontWeight: "800" }}>{dogName} </Text>
@@ -556,7 +557,7 @@ export const PostCard = memo(function PostCard({
               style={{
                 flexDirection: "row",
                 alignItems: "center",
-                paddingTop: post.caption ? SPACING.md : 0,
+                paddingTop: post.caption ? SPACING.xs : 0,
                 borderTopWidth: post.caption ? 1 : 0,
                 borderTopColor: MATERIALS.hairline,
                 gap: SPACING.xl,
