@@ -35,6 +35,8 @@ export function createTelemetry({
   setTimer,
   clearTimer,
   queueOptions = {},
+  // Told whenever the analytics state may have changed: { active, posthog } (posthogBridge.syncPosthog). Optional.
+  onAnalyticsState = null,
 }) {
   const state = {
     pref: null, // null = not loaded yet (events are buffered, nothing is sent)
@@ -52,6 +54,16 @@ export function createTelemetry({
 
   const sampled = () => state.config !== null && state.roll < state.config.sampleRate;
   const canSend = () => state.pref === true && state.config !== null && state.config.enabled === true && sampled();
+
+  function notifyAnalytics() {
+    try {
+      if (typeof onAnalyticsState !== 'function') return;
+      const active = state.pref === true && state.config !== null && state.config.enabled === true;
+      onAnalyticsState({ active, posthog: active ? state.config.posthog ?? null : null });
+    } catch {
+      // never throws
+    }
+  }
 
   const safeContext = () => {
     try {
@@ -85,6 +97,7 @@ export function createTelemetry({
       if (!cfg) return; // could not read it: keep what we had (fail closed when nothing)
       state.config = cfg;
       state.configAt = now();
+      notifyAnalytics();
       if (state.pref !== true) return;
       if (!cfg.enabled || !sampled()) queue.clear();
       else void queue.flush();
@@ -198,6 +211,7 @@ export function createTelemetry({
         const enabled = await prefs.getEnabled();
         state.pref = enabled === true;
         if (!state.pref) {
+          notifyAnalytics();
           queue.clear();
           queue.stop();
           session.reset();
@@ -254,6 +268,7 @@ export function createTelemetry({
         const wasActive = state.pref !== false;
         state.pref = false; // capture stops NOW
         state.optOutSent = true;
+        notifyAnalytics(); // the PostHog SDK (if running) stops too
         queue.stop();
         queue.clear();
         await prefs.setEnabled(false); // persist before any network wait

@@ -36,6 +36,21 @@ Anonymous product-analytics events, only while "Help improve PawPi" is ON (the d
 - Nothing is sent until the app has read `GET /api/telemetry/config` successfully and it says `enabled: true` (fail closed: while the
   config cannot be read, events wait in a bounded in-memory queue of at most 200 events, oldest dropped); `sampleRate` is applied once per session.
 
+### 1b. PostHog SDK in the app (Phase 1, Dec 2026)
+
+Only while the switch above is ON **and** the server enables it (`POSTHOG_APP_ENABLED=true`, delivered in
+`GET /api/telemetry/config`), native builds that contain `posthog-react-native` also send to PostHog (EU Cloud):
+- **Error tracking:** JS errors (uncaught, unhandled promise rejections, errors caught by the app's error boundaries)
+  and native crashes, **with message and stack trace**. Console logs are not captured.
+- **Session replay, masked:** all text, text inputs, images and system pickers are masked by the SDK; no console logs,
+  no network requests. Sampling and per-screen rules are set in the PostHog project.
+- **Feature flags:** the SDK asks PostHog which flags are on.
+- **Anonymous:** `personProfiles: 'never'`, never `identify()`; a random PostHog id, reset when the switch is turned
+  OFF. GeoIP is off. The user's IP reaches PostHog in transit (as with any request); turn on "Discard client IP data"
+  in the PostHog project settings so it is not stored.
+- Switch OFF -> the SDK opts out (replay stops at once) and resets its id. Remote kill switch: unset
+  `POSTHOG_APP_ENABLED` (the app stops at its next config read, within about 5 minutes).
+
 ## 2. What is NOT collected
 
 Never collected, enforced by an allowlist on the server (an unknown event, prop, screen, target or any prop named like

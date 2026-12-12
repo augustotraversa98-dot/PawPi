@@ -33,3 +33,22 @@ Never retries, bounded queue (5,000 events, oldest dropped), 5 s timeout, off th
   (steps are in `registry.js` `FUNNELS`).
 - Retention on `session_start`, broken down by `platform` and `locale`.
 - LLM analytics: cost and p95 latency by `feature`; error rate by `$ai_http_status`.
+
+# Phase 1: PostHog SDK in the app
+
+`anything/apps/mobile/src/telemetry/posthogBridge.js` starts `posthog-react-native` (+ `@posthog/react-native-plugin`
+for native replay and crashes) only when ALL hold: native iOS/Android build, the "Help improve PawPi (anonymous)" switch
+is ON, and `/api/telemetry/config` returns a `posthog` block, i.e. the server has `POSTHOG_APP_ENABLED=true` (plus the
+token). Opt-out stops it at once.
+
+What it sends: error tracking (JS + native crashes, stack traces; error boundaries report via `trackRenderError`),
+masked session replay (all text/images masked, no console, no network), feature flags (`getFeatureFlag(key)`).
+Anonymous (`personProfiles: 'never'`, no identify, GeoIP off). The app's own events still go only through the server.
+
+Setup:
+1. PostHog -> Project settings -> **Session replay**: turn on recordings; turn on "Always mask all text" and
+   "Always mask all images in mobile apps"; optionally set a sampling rate. **Error tracking**: on.
+   **General / IP data**: turn on "Discard client IP data".
+2. Update the App Store and Play privacy labels (`docs/app-store-privacy-data-map.md`, PostHog SDK section).
+3. Railway web service: `POSTHOG_APP_ENABLED=true`. A build without the SDK ignores the extra config.
+Needs a native build (EAS); Expo Go and web never load the SDK.

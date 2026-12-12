@@ -26,7 +26,18 @@ export function posthogConfigFromEnv(env = process.env) {
   if (!token) return null;
   const host = (env.POSTHOG_HOST?.trim() || DEFAULT_HOST).replace(/\/+$/, '');
   if (!/^https:\/\/[a-z0-9.-]+$/i.test(host)) return null;
-  return { token, url: host + BATCH_PATH };
+  return { token, host, url: host + BATCH_PATH };
+}
+
+/**
+ * What the APP may use to start its own PostHog SDK (Phase 1: errors, masked replay, flags), returned by
+ * GET /api/telemetry/config. Off unless POSTHOG_APP_ENABLED=true (a separate switch, so the server forwarding can
+ * run without the SDK and the SDK can be stopped remotely). The project token is a public, write-only key by design.
+ */
+export function posthogAppConfig(env = process.env) {
+  if (env.POSTHOG_APP_ENABLED !== 'true') return null;
+  const cfg = posthogConfigFromEnv(env);
+  return cfg ? { token: cfg.token, host: cfg.host } : null;
 }
 
 /**
