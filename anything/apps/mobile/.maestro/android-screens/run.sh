@@ -21,9 +21,24 @@ adb install -r "$APK" || { note "APK install failed"; exit 1; }
 adb shell pm grant "$APP_ID" android.permission.POST_NOTIFICATIONS || true
 note "Device: $(adb shell getprop ro.product.model | tr -d '\r'), Android $(adb shell getprop ro.build.version.release | tr -d '\r'), gesture navigation"
 
-set_locale() {
-  # Per-app language (Android 13+): the app restarts in that language; its stored session stays.
-  adb shell cmd locale set-app-locales "$APP_ID" --locales "$1" || true
+set_locale() { # <bcp47 tag, e.g. es-AR>
+  # The app reads the SYSTEM language (expo-localization), so a per-app locale is not enough: switch the emulator's own
+  # language (google_apis images allow adb root) and restart the Android framework so every app picks it up.
+  local current
+  current="$(adb shell getprop persist.sys.locale | tr -d '\r')"
+  if [ "$current" != "$1" ]; then
+    adb root >/dev/null 2>&1 || true
+    adb wait-for-device
+    adb shell "setprop persist.sys.locale $1; setprop ctl.restart zygote"
+    sleep 8
+    adb wait-for-device
+    for _ in $(seq 1 60); do
+      adb shell pidof com.android.systemui >/dev/null 2>&1 && adb shell pm path android >/dev/null 2>&1 && break
+      sleep 3
+    done
+    sleep 15
+  fi
+  note "Language $1 (system: $(adb shell getprop persist.sys.locale | tr -d '\r'))"
   adb shell am force-stop "$APP_ID" || true
 }
 
