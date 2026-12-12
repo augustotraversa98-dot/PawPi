@@ -359,5 +359,8 @@ describe("migration", () => {
     const rows = (await raw.unsafe(readFileSync(join(MIGRATIONS_DIR, "..", "verify_0192.sql"), "utf8"))) as any[];
     expect(rows.length).toBe(8);
     expect(rows.filter((r) => r.status !== "PASS")).toEqual([]);
+    // Re-running 0192 put back its older follow guard / accept function; 0203 tightened them. Restore the latest state so
+    // files that run after this one see what production has.
+    await raw.unsafe(readFileSync(join(MIGRATIONS_DIR, "0203_sharing_isolation.sql"), "utf8"));
   });
 });

@@ -34,6 +34,8 @@ async function GET() {
       JOIN pets tp ON tp.id = r.target_pet_id
       LEFT JOIN user_profiles u ON u.id = r.requester_user_id
       WHERE app_user_manages_pet(r.target_pet_id)
+        -- A family member never answers a request from their own dog (0203: no self-approval); the owner does.
+        AND NOT (app_user_manages_pet(r.requester_pet_id) AND tp.owner_user_id <> current_app_user_id())
         AND NOT app_user_is_blocked(current_app_user_id(), r.requester_user_id)
         AND NOT app_user_is_blocked(current_app_user_id(), rp.owner_user_id)
       ORDER BY r.created_at DESC, r.id DESC

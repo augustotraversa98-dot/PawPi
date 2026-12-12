@@ -96,6 +96,17 @@ describe("dropPetScopedCaches", () => {
     expect(qc.getQueryData(["pets"])).toEqual([{ id: 1 }]);
   });
 
+  test("also drops the lost pet's own data under the pets prefix (grooming), never another pet's", () => {
+    const qc = newClient();
+    qc.setQueryData(["pets", 7, "groom-sessions"], [{ id: 1 }]);
+    qc.setQueryData(["pets", 1, "groom-sessions"], [{ id: 2 }]);
+    qc.setQueryData(["pets", "current"], { id: 1 });
+    dropPetScopedCaches(qc, 7);
+    expect(qc.getQueryData(["pets", 7, "groom-sessions"])).toBeUndefined();
+    expect(qc.getQueryData(["pets", 1, "groom-sessions"])).toEqual([{ id: 2 }]);
+    expect(qc.getQueryData(["pets", "current"])).toEqual({ id: 1 });
+  });
+
   test("never throws on junk", () => {
     expect(() => dropPetScopedCaches(null, 7)).not.toThrow();
     expect(() => dropPetScopedCaches(newClient(), null)).not.toThrow();
