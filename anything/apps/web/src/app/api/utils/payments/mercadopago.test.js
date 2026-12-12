@@ -10,6 +10,8 @@ import {
   getPaymentStatus,
   extractNotification,
   exchangeOAuthCode,
+  refreshOAuthToken,
+  tokenMeta,
   webhookUrl,
   backUrls,
   RAIL,
@@ -495,5 +497,80 @@ describe('getPaymentStatus returns the external_reference used to confirm the or
     } finally {
       spy.mockRestore();
     }
+  });
+});
+
+// OAuth token renewal: MercadoPago access tokens live 180 days; the daily cron renews them.
+describe('refreshOAuthToken + tokenMeta', () => {
+  let fetchSpy;
+  afterEach(() => fetchSpy?.mockRestore());
+
+  it('throws PaymentsNotConfiguredError without platform keys (no fetch)', async () => {
+    fetchSpy = vi.spyOn(globalThis, 'fetch');
+    await expect(refreshOAuthToken('rt')).rejects.toThrow(PaymentsNotConfiguredError);
+    expect(fetchSpy).not.toHaveBeenCalled();
+  });
+
+  it('posts grant_type=refresh_token and returns the new tokens with an absolute expiry', async () => {
+    configure();
+    fetchSpy = vi.spyOn(globalThis, 'fetch').mockResolvedValue({
+      ok: true,
+      json: async () => ({ access_token: 'APP_USR-new', refresh_token: 'TG-new', user_id: 42, scope: 'offline_access', expires_in: 15552000 }),
+    });
+    const out = await refreshOAuthToken('TG-old');
+    const [url, init] = fetchSpy.mock.calls[0];
+    expect(url).toBe('https://api.mercadopago.com/oauth/token');
+    expect(JSON.parse(init.body)).toEqual({
+      grant_type: 'refresh_token', client_id: 'cid', client_secret: 'csecret', refresh_token: 'TG-old',
+    });
+    expect(out.accessToken).toBe('APP_USR-new');
+    expect(out.refreshToken).toBe('TG-new');
+    expect(out.accountRef).toBe('42');
+    expect(out.meta.expires_in).toBe(15552000);
+    expect(Date.parse(out.meta.expires_at)).toBeGreaterThan(Date.now() + 179 * 86400e3);
+  });
+
+  it('a rejected refresh token (400 invalid_grant) means the provider must reconnect', async () => {
+    configure();
+    fetchSpy = vi.spyOn(globalThis, 'fetch').mockResolvedValue({ ok: false, status: 400, json: async () => ({}) });
+    await expect(refreshOAuthToken('TG-dead')).rejects.toMatchObject({ code: 'account_token_invalid' });
+  });
+
+  it('a 5xx is a plain retryable error, not a reconnect', async () => {
+    configure();
+    fetchSpy = vi.spyOn(globalThis, 'fetch').mockResolvedValue({ ok: false, status: 503, json: async () => ({}) });
+    const err = await refreshOAuthToken('TG').catch((e) => e);
+    expect(err).not.toBeInstanceOf(ProviderPaymentAccountError);
+  });
+
+  it('tokenMeta omits expires_at when MercadoPago sends no usable expires_in', () => {
+    expect(tokenMeta({ scope: 's' })).toEqual({ scope: 's', expires_in: null });
+    expect(tokenMeta({ expires_in: 10 }, 0).expires_at).toBe('1970-01-01T00:00:10.000Z');
+  });
+
+  it('exchangeOAuthCode stores an absolute expires_at for new connections', async () => {
+    configure();
+    fetchSpy = vi.spyOn(globalThis, 'fetch').mockResolvedValue({
+      ok: true,
+      json: async () => ({ access_token: 'a', refresh_token: 'r', user_id: 1, expires_in: 100 }),
+    });
+    const out = await exchangeOAuthCode('code');
+    expect(typeof out.meta.expires_at).toBe('string');
+  });
+});
+
+describe('createCheckout with a revoked/expired provider token', () => {
+  let fetchSpy;
+  afterEach(() => fetchSpy?.mockRestore());
+  it('MercadoPago 401 → ProviderPaymentAccountError token_invalid (vet must reconnect), not a generic error', async () => {
+    configure();
+    fetchSpy = vi.spyOn(globalThis, 'fetch').mockResolvedValue({ ok: false, status: 401, json: async () => ({}) });
+    const err = await createCheckout({
+      order: { id: 1, amount_cents: 5000, currency: 'ARS', kind: 'appointment' },
+      account: { access_token: 'APP_USR-old' },
+      idempotencyKey: 'k',
+    }).catch((e) => e);
+    expect(err).toBeInstanceOf(ProviderPaymentAccountError);
+    expect(err.code).toBe('account_token_invalid');
   });
 });

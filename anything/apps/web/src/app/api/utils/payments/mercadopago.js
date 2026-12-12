@@ -69,8 +69,54 @@ export async function exchangeOAuthCode(code) {
     accessToken: data.access_token,
     refreshToken: data.refresh_token ?? null,
     accountRef: data.user_id != null ? String(data.user_id) : null,
-    meta: { scope: data.scope ?? null, expires_in: data.expires_in ?? null },
+    meta: tokenMeta(data),
   };
+}
+
+// Renew a provider's OAuth access token with its refresh_token (POST /oauth/token,
+// grant_type=refresh_token). MercadoPago access tokens live 180 days; the daily payments
+// cron renews them before they lapse so a vet's checkout never silently stops working.
+// Returns the same shape as exchangeOAuthCode. Never logs or echoes the tokens.
+export async function refreshOAuthToken(refreshToken) {
+  const cfg = mercadopagoConfig();
+  if (!cfg) throw new PaymentsNotConfiguredError(RAIL);
+  if (!refreshToken) throw new ProviderPaymentAccountError(RAIL, 'token_invalid');
+  const res = await fetch('https://api.mercadopago.com/oauth/token', {
+    signal: thirdPartySignal(), method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({
+      grant_type: 'refresh_token',
+      client_id: cfg.clientId,
+      client_secret: cfg.clientSecret,
+      refresh_token: refreshToken,
+    }),
+  });
+  if (!res.ok) {
+    // 400 invalid_grant = the refresh token was revoked/expired: only a reconnect fixes it.
+    if (res.status === 400 || res.status === 401) {
+      throw new ProviderPaymentAccountError(RAIL, 'token_invalid');
+    }
+    throw new Error(`MercadoPago token refresh failed (${res.status})`);
+  }
+  const data = await res.json();
+  if (!data?.access_token) throw new Error('MercadoPago token refresh returned no access_token');
+  return {
+    accessToken: data.access_token,
+    refreshToken: data.refresh_token ?? null,
+    accountRef: data.user_id != null ? String(data.user_id) : null,
+    meta: tokenMeta(data),
+  };
+}
+
+// Non-secret token metadata we keep in provider_payment_accounts.meta. `expires_at` is an
+// absolute ISO time so the refresh sweep never has to guess when the token was issued.
+export function tokenMeta(data, now = Date.now()) {
+  const expiresIn = Number(data?.expires_in);
+  const meta = { scope: data?.scope ?? null, expires_in: data?.expires_in ?? null };
+  if (Number.isFinite(expiresIn) && expiresIn > 0) {
+    meta.expires_at = new Date(now + expiresIn * 1000).toISOString();
+  }
+  return meta;
 }
 
 // ── Checkout ─────────────────────────────────────────────────────────────────
@@ -150,6 +196,9 @@ export async function createCheckout({ order, account, idempotencyKey, payer }) 
     body: JSON.stringify(preference),
   });
   if (!res.ok) {
+    // 401 = the provider's stored token was revoked or expired: they must reconnect. Say so
+    // plainly (409 account_token_invalid) instead of a generic 500.
+    if (res.status === 401) throw new ProviderPaymentAccountError(RAIL, 'token_invalid');
     throw new Error(`MercadoPago checkout failed (${res.status})`);
   }
   const data = await res.json();

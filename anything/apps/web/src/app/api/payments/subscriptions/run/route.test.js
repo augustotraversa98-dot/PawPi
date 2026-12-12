@@ -13,11 +13,15 @@ vi.mock("@/app/api/utils/requestContext", () => ({
   setCurrentUserId: vi.fn(),
 }));
 vi.mock("@/app/api/utils/payments", () => ({ createCheckout: vi.fn() }));
+vi.mock("@/app/api/utils/payments/mercadopagoTokenRefresh", () => ({
+  refreshExpiringMercadoPagoTokens: vi.fn(async () => ({ due: 0, refreshed: 0, failed: [], skipped: null })),
+}));
 
 import { POST } from "./route";
 import sql from "@/app/api/utils/sql";
 import { createCheckout } from "@/app/api/utils/payments";
 import { PaymentsNotConfiguredError } from "@/app/api/utils/payments/config";
+import { refreshExpiringMercadoPagoTokens } from "@/app/api/utils/payments/mercadopagoTokenRefresh";
 
 const req = (secret) =>
   new Request("http://localhost/x", {
@@ -219,3 +223,29 @@ describe("overlap guard (advisory lock + re-check)", () => {
   });
 });
 
+
+describe("MercadoPago token refresh rides the daily run", () => {
+  it("runs the refresh sweep and reports it", async () => {
+    sql.mockResolvedValueOnce([]); // app_due_subscriptions(): nothing due
+    refreshExpiringMercadoPagoTokens.mockResolvedValueOnce({ due: 1, refreshed: 1, failed: [], skipped: null });
+    const res = await POST(req("topsecret"));
+    expect(res.status).toBe(200);
+    const body = await res.json();
+    expect(refreshExpiringMercadoPagoTokens).toHaveBeenCalledTimes(1);
+    expect(body.tokenRefresh).toEqual({ due: 1, refreshed: 1, failed: [], skipped: null });
+  });
+
+  it("a refresh crash never fails the charging run", async () => {
+    sql.mockResolvedValueOnce([]);
+    refreshExpiringMercadoPagoTokens.mockRejectedValueOnce(new Error("db down"));
+    const res = await POST(req("topsecret"));
+    expect(res.status).toBe(200);
+    const body = await res.json();
+    expect(body.tokenRefresh).toEqual({ error: "token refresh failed" });
+  });
+
+  it("is not reached when the secret is wrong", async () => {
+    await POST(req("nope"));
+    expect(refreshExpiringMercadoPagoTokens).not.toHaveBeenCalled();
+  });
+});
