@@ -1,3 +1,4 @@
+import { useEffect } from "react";
 import * as Linking from "expo-linking";
 import { Redirect } from "expo-router";
 import { deliverAuthReturn } from "@/utils/auth/socialAuthShared";
@@ -7,6 +8,12 @@ import { deliverAuthReturn } from "@/utils/auth/socialAuthShared";
 // #token) to the Google sign-in in progress, if any; with none in progress it is ignored. Then go to the entry point,
 // which routes by session, so the router never shows "page not found" or keeps the token in its state.
 export default function AppLinkAuthCallback() {
-  deliverAuthReturn(Linking.getLinkingURL());
+  useEffect(() => {
+    try {
+      deliverAuthReturn(Linking.getLinkingURL());
+    } catch {
+      // nothing to hand over
+    }
+  }, []);
   return <Redirect href="/" />;
 }
