@@ -60,6 +60,8 @@ export const SCREENS = [
   '/business/profile',
   '/business/settings',
   '/business/share-offers',
+  '/business/visit',
+  '/business/visit-summary',
   '/chat',
   '/create-walk',
   '/emergency-card',

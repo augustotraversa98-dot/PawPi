@@ -21,6 +21,7 @@ import {
   Globe,
   Footprints,
   ShieldCheck,
+  Mic,
 } from "lucide-react-native";
 import * as VideoThumbnails from "expo-video-thumbnails";
 import { COLORS, TYPE, SPACING, RADIUS, MATERIALS } from "@/constants/theme";
@@ -568,6 +569,48 @@ export default function BusinessHome() {
         ]}
         contentContainerStyle={{ padding: SPACING.xl, paddingBottom: insets.bottom + 90 }}
       >
+        {/* Vet Voice (vet businesses): the big "record a consultation" door, first thing on Today. */}
+        {hasVet ? (
+          <PressableScale
+            onPress={() => router.push("/business/visit")}
+            accessibilityRole="button"
+            accessibilityLabel={t("vetVisit.todayCardTitle")}
+            testID="business-record-visit"
+            style={{
+              backgroundColor: COLORS.coral,
+              borderRadius: RADIUS.card,
+              paddingVertical: SPACING.xl,
+              paddingHorizontal: SPACING.xl,
+              flexDirection: "row",
+              alignItems: "center",
+              gap: SPACING.lg,
+              marginBottom: SPACING.xl,
+            }}
+          >
+            <View
+              style={{
+                width: 68,
+                height: 68,
+                borderRadius: 34,
+                backgroundColor: "#FFFFFF33",
+                justifyContent: "center",
+                alignItems: "center",
+              }}
+            >
+              <Mic size={36} color="#FFF" />
+            </View>
+            <View style={{ flex: 1 }}>
+              <Text style={{ fontSize: 24, lineHeight: 30, fontWeight: "800", color: "#FFF" }}>
+                {t("vetVisit.todayCardTitle")}
+              </Text>
+              <Text style={{ fontSize: 16, lineHeight: 22, color: "#FFF", marginTop: 2 }}>
+                {t("vetVisit.todayCardHint")}
+              </Text>
+            </View>
+            <ChevronRight size={26} color="#FFF" />
+          </PressableScale>
+        ) : null}
+
         {/* Business stat strip (Followers · Posts · Paws · Barks) — reused from the storefront
             (2.93). Tapping through opens the Profile tab (the full public view). */}
         <PressableScale

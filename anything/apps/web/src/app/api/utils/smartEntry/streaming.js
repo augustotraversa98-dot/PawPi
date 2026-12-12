@@ -56,15 +56,22 @@ export function streamingConfig() {
   };
 }
 
-/** A short-lived streaming token. Throws on any HTTP, timeout or shape problem (status only, never the key). */
-export async function mintStreamingToken(config) {
+// A recorded vet visit (utils/visitSummaries.js) is one long session: up to an hour, the API allows 3 hours.
+export const VISIT_MAX_SESSION_SECONDS = 3600;
+
+/**
+ * A short-lived streaming token. Throws on any HTTP, timeout or shape problem (status only, never the key).
+ * `maxSessionSeconds` caps the session (default MAX_SESSION_SECONDS, one Quick add take; 60–10800 per the API).
+ */
+export async function mintStreamingToken(config, { maxSessionSeconds = MAX_SESSION_SECONDS } = {}) {
+  const cap = Math.min(10800, Math.max(60, Math.round(Number(maxSessionSeconds) || MAX_SESSION_SECONDS)));
   const res = await fetch(`${TOKEN_HOSTS[config.region] || TOKEN_HOSTS.eu}/v1/token`, {
     method: "POST",
     headers: { authorization: config.apiKey, "content-type": "application/json" },
     body: JSON.stringify({
       product: "streaming",
       expires_in_seconds: TOKEN_TTL_SECONDS,
-      max_session_duration_seconds: MAX_SESSION_SECONDS,
+      max_session_duration_seconds: cap,
     }),
     signal: AbortSignal.timeout(TIMEOUT_MS),
   });

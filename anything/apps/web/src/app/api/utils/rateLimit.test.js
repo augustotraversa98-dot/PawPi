@@ -404,6 +404,14 @@ describe('the limit catalog', () => {
       'vet_invite_accept',
       'vet_invite_create',
       'vet_invite_open',
+      'visit_email',
+      'visit_email_daily',
+      'visit_record',
+      'visit_record_all_daily',
+      'visit_record_daily',
+      'visit_summary',
+      'visit_summary_all_daily',
+      'visit_summary_daily',
     ]);
   });
 

@@ -198,6 +198,18 @@ export const RATE_LIMITS = {
   panel_voice: { limit: 20, windowSeconds: 600 },
   panel_voice_daily: { limit: 80, windowSeconds: 86400 },
   panel_voice_all_daily: { limit: 1500, windowSeconds: 86400 },
+  // Recorded vet visits (utils/visitSummaries.js). visit_record = a live session (AssemblyAI Realtime + Veterinary Mode,
+  // about $0.45 / hour, capped at 1 hour each); a dropped line reconnects, so a visit can take a few. visit_summary = one
+  // Claude summary (under $0.10). The shared buckets cap the whole feature at roughly $100 a day, whatever happens.
+  visit_record: { limit: 20, windowSeconds: 600 },
+  visit_record_daily: { limit: 120, windowSeconds: 86400 },
+  visit_record_all_daily: { limit: 3000, windowSeconds: 86400 },
+  visit_summary: { limit: 15, windowSeconds: 600 },
+  visit_summary_daily: { limit: 80, windowSeconds: 86400 },
+  visit_summary_all_daily: { limit: 1000, windowSeconds: 86400 },
+  // Emailing a visit summary to the owner: per account, so a business cannot turn it into a mass mailer.
+  visit_email: { limit: 20, windowSeconds: 600 },
+  visit_email_daily: { limit: 120, windowSeconds: 86400 },
 };
 
 /**
