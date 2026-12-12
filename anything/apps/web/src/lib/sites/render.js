@@ -5,7 +5,8 @@
 // markdown version and an llms.txt for agents. Pure functions over a plain model, so the tests pin the output.
 // Leaf module: relative imports only.
 //
-// Brand: the frame uses only the PawPi palette and Nunito (pawpi-brand-kit/BRAND-GUIDELINES.md); the content is the
+// Brand: the frame uses only the PawPi palette (pawpi-brand-kit/BRAND-GUIDELINES.md), set in Yeseva One (titles) + Lato
+// (body), self-hosted (public/fonts); the content is the
 // business's own name, logo, photos and (0193) its own brand colour, which replaces the theme's accent on the hero and
 // the main buttons. Text on that colour is PawPi cream or brown (./brand.js picks the one that reads). The footer's
 // "made with PawPi" stays PawPi brown. No paw mark is drawn here.
@@ -373,9 +374,10 @@ function statsOf(model, t, lang) {
     out.push([Number(provider.avg_rating).toFixed(1).replace(".", lang === "en" ? "." : ","), t.statRating]);
     out.push([String(count), t.reviews]);
   }
-  if (services.length > 0) out.push([String(services.length), t.services]);
-  if (products.length > 0) out.push([String(products.length), t.products]);
-  return out;
+  // A count is only worth a headline number from three up ("1 service" reads as thin, not as a fact to show off).
+  if (services.length >= 3) out.push([String(services.length), t.services]);
+  if (products.length >= 3) out.push([String(products.length), t.products]);
+  return out.length >= 2 ? out : [];
 }
 
 function styles(theme, brandColor) {
@@ -388,10 +390,13 @@ function styles(theme, brandColor) {
   const ink = contrastRatio(s.accent, s.page) >= 3 ? s.accent : C.muted;
   const r = s.radius;
   return `
-@font-face{font-family:"Nunito";font-style:normal;font-weight:200 1000;font-display:swap;src:url(/fonts/nunito-latin-wght-normal.woff2) format("woff2")}
+@font-face{font-family:"Yeseva One";font-style:normal;font-weight:400;font-display:swap;src:url(/fonts/yeseva-one-latin-400-normal.woff2) format("woff2")}
+@font-face{font-family:"Lato";font-style:normal;font-weight:400;font-display:swap;src:url(/fonts/lato-latin-400-normal.woff2) format("woff2")}
+@font-face{font-family:"Lato";font-style:normal;font-weight:700;font-display:swap;src:url(/fonts/lato-latin-700-normal.woff2) format("woff2")}
+@font-face{font-family:"Lato";font-style:normal;font-weight:800 900;font-display:swap;src:url(/fonts/lato-latin-900-normal.woff2) format("woff2")}
 *{box-sizing:border-box}
 html{scroll-behavior:smooth;scroll-padding-top:88px;-webkit-text-size-adjust:100%}
-body{margin:0;background:${s.page};color:${C.brown};font-family:Nunito,system-ui,-apple-system,"Segoe UI",sans-serif;line-height:1.5;-webkit-font-smoothing:antialiased}
+body{margin:0;background:${s.page};color:${C.brown};font-family:Lato,system-ui,-apple-system,"Segoe UI",sans-serif;line-height:1.55;-webkit-font-smoothing:antialiased}
 a{color:inherit}
 img{max-width:100%}
 .wrap{max-width:1200px;margin:0 auto;padding:0 24px}
@@ -538,7 +543,59 @@ body.hasbar{padding-bottom:92px}
 .nav{animation:edge linear both;animation-timeline:scroll(root);animation-range:0 120px}
 }
 }
-${layoutStyles(theme, s, ink, r)}`;
+${layoutStyles(theme, s, ink, r)}
+${sharedStyles(s, r)}`;
+}
+
+// Type (Yeseva One titles + Lato body) and the blocks every layout shares: the visit card, steps and questions.
+const DISPLAY = `"Yeseva One",Georgia,"Times New Roman",serif`;
+function sharedStyles(s, r) {
+  return `
+h1,h2,.kicker,.big .t,.card h3,.place h3,.score b,.mtrack span,footer .fname,.brand,.ed-chip b,.ed-row h3,.ed-stat b,.ed-quote blockquote p,.ed-quote .mark,.bd-stats b,.bd-item h3,.bd-svc h3,.step h3,.visit .vh,.bd-mono{font-family:${DISPLAY};font-weight:400;letter-spacing:-0.01em}
+h1{letter-spacing:-0.02em;line-height:1.02}
+h2{line-height:1.06}
+.l-jugueton h1,.l-jugueton h2,.l-jugueton .mtrack span,.bd-svc h3{text-transform:none}
+.price,.ed-end{font-family:${DISPLAY};font-weight:400;letter-spacing:0}
+.lede{font-size:clamp(18px,1.7vw,21px);line-height:1.5;color:${C.muted};margin:18px 0 0;max-width:40ch}
+.hsplit{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,.85fr);gap:48px;align-items:center;padding-top:24px;padding-bottom:12px}
+.visit{background:${C.card};border:1px solid ${C.border};border-radius:${r + 10}px;padding:28px;box-shadow:0 24px 60px ${SHADE};display:flex;flex-direction:column;gap:14px;color:${C.brown};text-align:left}
+.visit .vh{margin:0;font-size:28px;line-height:1.1}
+.visit .vl{margin:4px 0 0;font-weight:700;color:${C.muted};font-size:14px;text-transform:uppercase;letter-spacing:.06em}
+.vdays{display:flex;flex-direction:column;gap:10px}
+.vday{display:grid;grid-template-columns:76px 1fr;gap:10px;align-items:center}
+.vday b{font-weight:900;font-size:15px}
+.vtimes{display:flex;flex-wrap:wrap;gap:6px}
+.vtimes a,.vtimes span{display:inline-flex;align-items:center;justify-content:center;min-width:64px;min-height:40px;padding:0 12px;border-radius:12px;background:${C.sand};font-weight:700;font-size:15px;text-decoration:none;font-variant-numeric:tabular-nums;transition:background .2s ease,color .2s ease}
+.vtimes a:hover{background:${s.accent};color:${s.accentText}}
+.vfacts{margin:4px 0 0;display:grid;gap:0}
+.vfacts div{display:flex;justify-content:space-between;gap:16px;padding:12px 0;border-top:1px solid ${C.border}}
+.vfacts dt{color:${C.muted};font-weight:700}
+.vfacts dd{margin:0;font-weight:900;text-align:right}
+.visit .btn{width:100%;margin-top:4px}
+.vband{padding-top:40px}
+.vband .visit{max-width:560px}
+.ed-visit{display:flex;align-items:center}
+.ed-visit .visit{width:100%}
+.bd-visit{background:none!important;box-shadow:none!important;aspect-ratio:auto!important;display:flex;align-items:center}
+.bd-visit .visit{width:100%}
+.bd-visit::before,.bd-visit::after{display:none!important}
+.l-calido .hsplit{background:${s.hero};border-radius:${r + 16}px;padding:56px;margin-top:8px}
+.empty{background:${C.card};border:1px solid ${C.border};border-radius:${r}px;padding:24px 28px;max-width:640px}
+.sgrid{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
+.step{background:${s.hero};border-radius:${r + 6}px;padding:28px;display:flex;flex-direction:column}
+.step .sn{display:inline-flex;align-items:center;justify-content:center;width:44px;height:44px;border-radius:50%;background:${C.brown};color:${C.cream};font-weight:900}
+.step h3{font-size:26px;margin:44px 0 6px}
+.step p{margin:0;color:${C.muted};font-size:16px}
+.faq{display:grid;grid-template-columns:minmax(0,.8fr) minmax(0,1.2fr);gap:40px;align-items:start}
+.qs{border-top:1px solid ${C.border}}
+.q{border-bottom:1px solid ${C.border}}
+.q summary{list-style:none;cursor:pointer;display:flex;justify-content:space-between;align-items:center;gap:16px;padding:22px 0;font-weight:900;font-size:19px}
+.q summary::-webkit-details-marker{display:none}
+.q summary::after{content:"+";font-family:${DISPLAY};font-size:28px;line-height:1;color:${C.muted};transition:transform .25s ease}
+.q[open] summary::after{transform:rotate(45deg)}
+.q p{margin:0 0 22px;color:${C.muted};font-size:17px;max-width:60ch}
+@media (max-width:860px){.hsplit{grid-template-columns:1fr;gap:28px}.hsplit .htext .actions{display:none}.l-calido .hsplit{padding:28px 20px;margin:0 -6px}.faq{grid-template-columns:1fr;gap:8px}.sgrid{grid-template-columns:1fr}.step{min-height:0}.step .sn{margin-bottom:0}.step h3{margin-top:18px}}
+@media (max-width:720px){.visit{padding:22px}.vday{grid-template-columns:1fr;gap:6px}}`;
 }
 
 function stars(rating) {
@@ -567,8 +624,51 @@ function mapUrlFor(provider, loc, i) {
     (i === 0 ? safeUrl(provider.google_maps_url) : null) ||
     (loc?.lat != null && loc?.lng != null
       ? `https://www.google.com/maps/search/?api=1&query=${Number(loc.lat)},${Number(loc.lng)}`
-      : null)
+      : null) ||
+    (loc?.address ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(String(loc.address))}` : null)
   );
+}
+
+// Free appointments (lib/sites/openSlots.js: { time_zone, slots: [{ start }] }, the next 7 days) → the first few days,
+// each with its first few local times: [{ date, label: "Hoy" | "Mañana" | "Lun 14", times: ["09:00", …] }].
+export function slotDays(open, t, { now = new Date(), maxDays = 3, perDay = 4 } = {}) {
+  if (!open || !Array.isArray(open.slots) || open.slots.length === 0) return [];
+  let fmt;
+  try {
+    fmt = new Intl.DateTimeFormat("en-CA", {
+      timeZone: open.time_zone || "America/Argentina/Buenos_Aires",
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+      hour: "2-digit",
+      minute: "2-digit",
+      hourCycle: "h23",
+      weekday: "short",
+    });
+  } catch {
+    return [];
+  }
+  const parts = (d) => Object.fromEntries(fmt.formatToParts(d).map((x) => [x.type, x.value]));
+  const dateOf = (x) => `${x.year}-${x.month}-${x.day}`;
+  const today = dateOf(parts(now));
+  const tomorrow = dateOf(parts(new Date(now.getTime() + 86400000)));
+  const days = [];
+  for (const slot of open.slots) {
+    const d = new Date(slot?.start);
+    if (Number.isNaN(d.getTime()) || d < now) continue;
+    const x = parts(d);
+    const date = dateOf(x);
+    let day = days.find((y) => y.date === date);
+    if (!day) {
+      if (days.length >= maxDays) break;
+      const wd = String(x.weekday).toLowerCase().slice(0, 3);
+      const label = date === today ? t.today : date === tomorrow ? t.tomorrow : `${t.daysShort[wd] ?? wd} ${Number(x.day)}`;
+      day = { date, label, times: [] };
+      days.push(day);
+    }
+    if (day.times.length < perDay) day.times.push(`${x.hour}:${x.minute}`);
+  }
+  return days;
 }
 
 // model: { provider, site, locations, services, products, reviews }
@@ -596,6 +696,14 @@ export function renderSiteHtml(model, opts = {}) {
   const reviewsWithText = reviews.filter((r) => r.body);
   const aboutText = site.about || provider.bio;
   const link = (href, extra = "") => `href="${escapeHtml(href)}"${extra}`;
+  const minPrice = (() => {
+    const all = services.map((x) => Number(x.price_cents)).filter((n) => Number.isFinite(n) && n > 0);
+    return all.length > 0 ? formatPrice(Math.min(...all), lang) : null;
+  })();
+  // A plain, true first line when the business has not written a tagline: what it is and where.
+  const lede = site.tagline
+    ? null
+    : fillCopy(location?.address ? t.lede : t.ledeNoPlace, { type, place: String(location?.address ?? "").trim() });
 
   // ── Calls to action, best first: book, WhatsApp, call.
   const ctas = [
@@ -606,6 +714,76 @@ export function renderSiteHtml(model, opts = {}) {
   const actions = ctas
     .map((c, i) => `<a class="btn ${i === 0 ? "primary" : "ghost"}" ${link(c.href, c.rel ?? "")}>${escapeHtml(c.label)}</a>`)
     .join("");
+
+  // ── "Your visit": the next real free appointments, where, and the starting price, with the main action. It fills
+  // the hero when there is no cover photo, and gets its own band under the hero when there is one.
+  const days = slotDays(opts.openSlots, t, { now: opts.now ?? new Date() });
+  const slotHref = canBook ? bookUrl : null;
+  const visitFacts = [location?.address ? [t.where, location.address] : null, minPrice ? [t.from, minPrice] : null].filter(Boolean);
+  const visitCard =
+    days.length > 0 || visitFacts.length > 0
+      ? `<aside class="visit" aria-label="${escapeHtml(t.visitHead)}"><p class="vh">${escapeHtml(t.visitHead)}</p>${
+          days.length > 0
+            ? `<p class="vl">${escapeHtml(t.nextSlots)}</p><div class="vdays">${days
+                .map(
+                  (d) =>
+                    `<div class="vday"><b>${escapeHtml(d.label)}</b><div class="vtimes">${d.times
+                      .map((x) => (slotHref ? `<a href="${escapeHtml(slotHref)}">${escapeHtml(x)}</a>` : `<span>${escapeHtml(x)}</span>`))
+                      .join("")}</div></div>`,
+                )
+                .join("")}</div>`
+            : ""
+        }${
+          visitFacts.length > 0
+            ? `<dl class="vfacts">${visitFacts.map(([k, v]) => `<div><dt>${escapeHtml(k)}</dt><dd>${escapeHtml(v)}</dd></div>`).join("")}</dl>`
+            : ""
+        }${ctas[0] ? `<a class="btn primary" ${link(ctas[0].href, ctas[0].rel ?? "")}>${escapeHtml(ctas[0].label)}</a>` : ""}</aside>`
+      : "";
+  const visitBandFor = (inHero) => (visitCard && !inHero ? `<section class="vband"><div class="wrap">${visitCard}</div></section>` : "");
+
+  // ── How booking works (only when the site can send people to book).
+  const stepsHtml = canBook
+    ? `<section id="como-reservar"><div class="wrap"><div class="head">${heading(t.stepsHead)}</div><ol class="sgrid">${t.steps
+        .map(
+          ([h, p], i) =>
+            `<li class="step reveal"><span class="sn" aria-hidden="true">${i + 1}</span><h3>${escapeHtml(h)}</h3><p>${escapeHtml(p)}</p></li>`,
+        )
+        .join("")}</ol></div></section>`
+    : "";
+
+  // ── Questions answered from the listing itself (address, days, prices, booking, contact): nothing invented.
+  const faq = [];
+  if (location?.address) faq.push([t.faqWhere, location.address]);
+  const openDays = readHours(location?.hours_json).filter((d) => !d.closed);
+  if (openDays.length > 0) {
+    faq.push([
+      t.faqHours,
+      openDays
+        .map((d) => `${t.days[d.day]}: ${d.allDay ? t.allDay : d.ranges.map((x) => `${x.open}–${x.close}`).join(", ")}`)
+        .join(" · "),
+    ]);
+  }
+  for (const svc of services.slice(0, 3)) {
+    const price = formatPrice(svc.price_cents, lang);
+    if (price) {
+      faq.push([
+        fillCopy(t.faqPrice, { service: svc.name }),
+        `${price}${svc.duration_min ? ` · ${fillCopy(t.lasts, { n: svc.duration_min })}` : ""}`,
+      ]);
+    }
+  }
+  if (canBook) faq.push([t.faqBook, t.faqBookA + (wa ? t.faqBookWa : "")]);
+  const contact = [location?.phone ? `${t.phone}: ${location.phone}` : null, site.whatsapp ? `${t.whatsappShort}: ${site.whatsapp}` : null].filter(
+    Boolean,
+  );
+  if (contact.length > 0) faq.push([t.faqContact, contact.join(" · ")]);
+  const faqHtml =
+    faq.length >= 2
+      ? `<section id="preguntas"><div class="wrap faq"><div>${heading(t.faqHead)}</div><div class="qs">${faq
+          .map(([q, a]) => `<details class="q reveal"><summary>${escapeHtml(q)}</summary><p>${escapeHtml(a)}</p></details>`)
+          .join("")}</div></div></section>`
+      : "";
+  const ledeHtml = lede ? `<p class="lede in3">${escapeHtml(lede)}</p>` : "";
 
   // ── Nav
   const anchors = [
@@ -655,20 +833,22 @@ export function renderSiteHtml(model, opts = {}) {
     wa ? [wa, t.whatsappShort, escapeHtml(site.whatsapp), ' rel="noopener"'] : null,
   ]
     .filter(Boolean)
+    .filter((_, i, all) => all.length >= 2)
     .map(
       ([href, label, sub, rel = ""]) =>
         `<a class="tile reveal" href="${escapeHtml(href)}"${rel}><span>${escapeHtml(label)}${sub ? `<small>${sub}</small>` : ""}</span>${ARROW}</a>`,
     )
     .join("");
 
-  const hero = `<header class="hero" id="top"><div class="wrap">
+  const heroSplit = !cover && Boolean(visitCard);
+  const hero = `<header class="hero" id="top"><div class="wrap${heroSplit ? " hsplit" : ""}">${heroSplit ? `<div class="htext">` : ""}
 <p class="eyebrow in1"><span>${escapeHtml(type)}</span>${
     rating ? `<span class="dot" aria-hidden="true"></span><span>${stars(provider.avg_rating)} ${escapeHtml(rating)}</span>` : ""
   }</p>
 <div class="in2"><h1>${escapeHtml(provider.name)}</h1></div>
-${site.tagline ? `<p class="kicker in3">${escapeHtml(site.tagline)}</p>` : ""}
+${site.tagline ? `<p class="kicker in3">${escapeHtml(site.tagline)}</p>` : ""}${ledeHtml}
 ${actions ? `<div class="actions in3">${actions}</div>` : ""}
-${bigCards.length ? `<div class="cards">${bigCards.join("")}</div>` : ""}
+${heroSplit ? `</div><div class="in4">${visitCard}</div></div><div class="wrap">` : ""}${!heroSplit && bigCards.length ? `<div class="cards">${bigCards.join("")}</div>` : ""}
 ${tiles ? `<div class="tiles">${tiles}</div>` : ""}
 </div></header>`;
 
@@ -800,21 +980,24 @@ ${tiles ? `<div class="tiles">${tiles}</div>` : ""}
       ? `<div class="ed-media in4"><img src="${escapeHtml(cover)}" alt="" fetchpriority="high">${
           rating ? `<div class="ed-chip"><b>${escapeHtml(stats[0][0])}</b>${stars(provider.avg_rating)} ${escapeHtml(rating)}</div>` : ""
         }</div>`
-      : services.length > 0
-        ? `<div class="ed-media ed-menu in4"><p>${escapeHtml(t.menuHead)}</p><ul>${services
+      : services.length >= 3 || !visitCard
+        ? services.length === 0
+          ? ""
+          : `<div class="ed-media ed-menu in4"><p>${escapeHtml(t.menuHead)}</p><ul>${services
             .slice(0, 6)
             .map((s) => `<li><span>${escapeHtml(s.name)}</span><span>${escapeHtml(formatPrice(s.price_cents, lang) ?? "")}</span></li>`)
             .join("")}</ul></div>`
-        : "";
+        : `<div class="ed-visit in4">${visitCard}</div>`;
+    const edVisitInHero = !cover && services.length < 3 && Boolean(visitCard);
     const facts = [
-      location?.address ? [t.directions, location.address] : null,
+      location?.address && !edVisitInHero ? [t.directions, location.address] : null,
       location?.phone ? [t.phone, location.phone] : null,
       site.whatsapp ? [t.whatsappShort, site.whatsapp] : null,
     ].filter(Boolean);
     const edHero = `<header class="hero" id="top"><div class="wrap ed-hero"><div class="ed-text">
 <p class="eyebrow in1"><span>${escapeHtml(type)}</span></p>
 <div class="in2"><h1>${escapeHtml(provider.name)}</h1></div>
-${site.tagline ? `<p class="kicker in3">${escapeHtml(site.tagline)}</p>` : ""}
+${site.tagline ? `<p class="kicker in3">${escapeHtml(site.tagline)}</p>` : ""}${ledeHtml}
 ${actions ? `<div class="actions in3">${actions}</div>` : ""}
 ${facts.length ? `<div class="ed-facts in4">${facts.map(([k, v]) => `<span>${escapeHtml(k)}<b>${escapeHtml(v)}</b></span>`).join("")}</div>` : ""}
 </div>${media}</div></header>`;
@@ -862,17 +1045,19 @@ ${facts.length ? `<div class="ed-facts in4">${facts.map(([k, v]) => `<span>${esc
     const edCta = actions
       ? `<section class="ed-cta"><div class="wrap">${heading(t.ctaHead)}<p class="reveal">${escapeHtml(t.ctaSub)}</p><div class="actions reveal">${actions}</div></div></section>`
       : "";
-    body = `${edHero}\n<main id="main">\n${edServices}\n${edStats}\n${edReviews}\n${productsHtml}\n${hoursHtml}\n${edAbout}\n${edCta}\n</main>`;
+    body = `${edHero}\n<main id="main">\n${visitBandFor(edVisitInHero)}\n${edServices}\n${edStats}\n${edReviews}\n${productsHtml}\n${hoursHtml}\n${edAbout}\n${stepsHtml}\n${faqHtml}\n${edCta}\n</main>`;
   } else if (theme === "jugueton") {
     const art = cover
       ? `<div class="bd-art in4"><img src="${escapeHtml(cover)}" alt="" fetchpriority="high"></div>`
-      : `<div class="bd-art in4"><div class="bd-mono" aria-hidden="true">${escapeHtml(Array.from(String(provider.name).trim())[0] ?? "")}</div></div>`;
+      : visitCard
+        ? `<div class="bd-art bd-visit in4">${visitCard}</div>`
+        : `<div class="bd-art in4"><div class="bd-mono" aria-hidden="true">${escapeHtml(Array.from(String(provider.name).trim())[0] ?? "")}</div></div>`;
     const bdHero = `<header class="hero bd-hero" id="top"><div class="wrap bd-grid"><div>
 <p class="eyebrow in1"><span>${escapeHtml(type)}</span>${
       rating ? `<span class="dot" aria-hidden="true"></span><span>${stars(provider.avg_rating)} ${escapeHtml(rating)}</span>` : ""
     }</p>
 <div class="in2"><h1>${escapeHtml(provider.name)}</h1></div>
-${site.tagline ? `<p class="kicker in3">${escapeHtml(site.tagline)}</p>` : ""}
+${site.tagline ? `<p class="kicker in3">${escapeHtml(site.tagline)}</p>` : ""}${ledeHtml}
 ${actions ? `<div class="actions in3">${actions}</div>` : ""}
 ${stats.length ? `<div class="bd-stats in4">${stats.map(([v, l]) => `<div><b>${escapeHtml(v)}</b><span>${escapeHtml(l)}</span></div>`).join("")}</div>` : ""}
 </div>${art}</div></header>`;
@@ -907,9 +1092,9 @@ ${stats.length ? `<div class="bd-stats in4">${stats.map(([v, l]) => `<div><b>${e
     const bdCta = actions
       ? `<div class="wrap"><section class="bd-cta reveal"><div>${heading(t.ctaHead)}<p>${escapeHtml(t.ctaSub)}</p></div><div class="actions">${actions}</div></section></div>`
       : "";
-    body = `${bdHero}\n${marquee}\n<main id="main">\n${bdProducts}\n${bdServices}\n${reviewsHtml}\n${hoursHtml}\n${aboutHtml}\n${bdCta}\n</main>`;
+    body = `${bdHero}\n${marquee}\n<main id="main">\n${visitBandFor(!cover)}\n${bdProducts}\n${bdServices}\n${reviewsHtml}\n${hoursHtml}\n${aboutHtml}\n${stepsHtml}\n${faqHtml}\n${bdCta}\n</main>`;
   } else {
-    body = `${hero}\n${marquee}\n<main id="main">\n${servicesHtml}\n${productsHtml}\n${reviewsHtml}\n${hoursHtml}\n${aboutHtml}\n${ctaHtml}\n</main>`;
+    body = `${hero}\n${marquee}\n<main id="main">\n${visitBandFor(heroSplit)}\n${servicesHtml}\n${productsHtml}\n${reviewsHtml}\n${hoursHtml}\n${aboutHtml}\n${stepsHtml}\n${faqHtml}\n${ctaHtml}\n</main>`;
   }
 
   const head = [
@@ -924,7 +1109,8 @@ ${stats.length ? `<div class="bd-stats in4">${stats.map(([v, l]) => `<div><b>${e
     url && !opts.preview ? `<link rel="alternate" hreflang="en" href="${escapeHtml(`${url}?lang=en`)}">` : "",
     url && !opts.preview ? `<link rel="alternate" hreflang="x-default" href="${escapeHtml(url)}">` : "",
     url && !opts.preview ? `<link rel="alternate" type="text/markdown" href="${escapeHtml(`${url}/index.md`)}">` : "",
-    `<link rel="preload" href="/fonts/nunito-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>`,
+    `<link rel="preload" href="/fonts/yeseva-one-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>`,
+    `<link rel="preload" href="/fonts/lato-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>`,
     `<meta property="og:title" content="${escapeHtml(provider.name)}">`,
     `<meta property="og:description" content="${escapeHtml(description)}">`,
     `<meta property="og:type" content="website">`,

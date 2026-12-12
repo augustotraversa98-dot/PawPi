@@ -50,14 +50,19 @@ export function businessSites({ load = loadPublicSite, slots = loadOpenSlots, or
     // Short shared cache: edits show within a minute, and a burst of visits does not hit the database each time.
     const cache = { "Cache-Control": "public, max-age=60, stale-while-revalidate=300" };
 
-    if (route.kind === "json") {
-      // Free appointments of the next 7 days; a failure leaves them out (null) rather than failing the record.
-      let openSlots = null;
+    // Free appointments of the next 7 days (the data record and the page's "Your visit" card); a failure leaves them
+    // out (null) rather than failing the page.
+    const loadSlots = async () => {
       try {
-        openSlots = (await slots([{ id: model.provider.id, time_zone: model.provider.time_zone }])).get(Number(model.provider.id)) ?? null;
+        return (await slots([{ id: model.provider.id, time_zone: model.provider.time_zone }])).get(Number(model.provider.id)) ?? null;
       } catch (error) {
         console.error("[businessSites] open slots failed:", error?.message);
+        return null;
       }
+    };
+
+    if (route.kind === "json") {
+      const openSlots = await loadSlots();
       return c.body(JSON.stringify(siteToAgentJson(model, url, { openSlots })), 200, {
         "Content-Type": "application/json; charset=utf-8",
         "Access-Control-Allow-Origin": "*",
@@ -76,7 +81,7 @@ export function businessSites({ load = loadPublicSite, slots = loadOpenSlots, or
         ...cache,
       });
     }
-    const html = renderSiteHtml(model, { lang, url, bookUrl: appStoreUrl(lang) });
+    const html = renderSiteHtml(model, { lang, url, bookUrl: appStoreUrl(lang), openSlots: await loadSlots() });
     return c.body(html, 200, {
       "Content-Type": "text/html; charset=utf-8",
       Vary: "Accept",

@@ -9,6 +9,7 @@ import {
   renderSiteLlmsTxt,
   renderSiteMarkdown,
   safeUrl,
+  SITE_THEMES,
 } from "./render.js";
 import { readSitePatch } from "./patch.js";
 
@@ -207,7 +208,59 @@ describe("templates", () => {
   it("shows only real numbers in the stats rows", () => {
     const html = renderSiteHtml(model({ site: { theme: "jugueton" }, provider: { review_count: 0, avg_rating: null }, products: [] }), { url: URL_ });
     expect(html).not.toContain("Puntaje promedio");
-    expect(html).toContain("<b>1</b><span>Servicios</span>");
+    // A lone "1 Servicios" is not a number worth a headline: thin counts are left out.
+    expect(html).not.toContain("<span>Servicios</span></div>");
+  });
+});
+
+describe("sparse listings (one service, no photo, no reviews)", () => {
+  const sparse = (theme) =>
+    model({ site: { theme, tagline: null, about: null }, provider: { cover_image_url: null, bio: null, review_count: 0, avg_rating: null }, products: [], reviews: [] });
+  const openSlots = {
+    time_zone: "America/Argentina/Buenos_Aires",
+    slots: [
+      { start: "2026-12-14T12:00:00.000Z" },
+      { start: "2026-12-14T12:30:00.000Z" },
+      { start: "2026-12-15T13:00:00.000Z" },
+    ],
+  };
+  const now = new Date("2026-12-13T13:00:00Z");
+
+  it("fills the hero with a visit card: real free times, where, and the starting price", () => {
+    for (const theme of SITE_THEMES) {
+      const html = renderSiteHtml(sparse(theme), { url: URL_, bookUrl: "https://apps.apple.com/app/pawpi", openSlots, now });
+      expect(html).toContain('<aside class="visit"');
+      expect(html).toContain("Próximos turnos libres");
+      expect(html).toContain("<b>Mañana</b>");
+      expect(html).toContain(">09:00</a>");
+      expect(html).toContain("<b>Mar 15</b>");
+      expect(html).toContain(">10:00</a>");
+      expect(html).not.toContain('class="bd-mono"');
+    }
+  });
+
+  it("leaves the free times out when there are none, and never invents them", () => {
+    const html = renderSiteHtml(sparse("calido"), { url: URL_, bookUrl: "https://apps.apple.com/app/pawpi", now });
+    expect(html).not.toContain("Próximos turnos libres");
+  });
+
+  it("writes a plain first line, the booking steps and questions answered from the listing", () => {
+    const html = renderSiteHtml(sparse("calido"), { url: URL_, bookUrl: "https://apps.apple.com/app/pawpi", openSlots, now });
+    expect(html).toContain('class="lede in3"');
+    expect(html).toContain("Reservá en <span");
+    expect(html).toContain("<summary>¿Dónde están?</summary>");
+    expect(html).toContain("¿cuánto cuesta?</summary>");
+    expect(html).toContain("<summary>¿Cómo reservo un turno?</summary>");
+    const en = renderSiteHtml(sparse("calido"), { lang: "en", url: URL_, bookUrl: "https://apps.apple.com/app/pawpi", openSlots, now });
+    expect(en).toContain("Next free appointments");
+    expect(en).toContain("<summary>Where are you?</summary>");
+  });
+
+  it("uses the self-hosted title and body fonts", () => {
+    const html = renderSiteHtml(sparse("clinico"), { url: URL_ });
+    expect(html).toContain("/fonts/yeseva-one-latin-400-normal.woff2");
+    expect(html).toContain("/fonts/lato-latin-400-normal.woff2");
+    expect(html).not.toContain("fonts.googleapis.com");
   });
 });
 

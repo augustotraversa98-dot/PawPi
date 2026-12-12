@@ -1,6 +1,6 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router";
-import { Globe, Loader2, ExternalLink, Copy, Check, AlertCircle, RefreshCw } from "lucide-react";
+import { Globe, Loader2, ExternalLink, Copy, Check, AlertCircle, RefreshCw, Monitor, Smartphone } from "lucide-react";
 import { toast } from "sonner";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { COLORS } from "../lib/colors";
@@ -116,7 +116,7 @@ export default function ProviderSite({ providerId }) {
     );
 
   return (
-    <div className="mx-auto w-full max-w-5xl px-4 py-5 md:px-6 md:py-8">
+    <div className="mx-auto w-full max-w-7xl px-4 pb-8 pt-2 md:px-8 md:pt-3">
       {header}
 
       <div className="grid gap-6 lg:grid-cols-[minmax(0,380px)_minmax(0,1fr)]">
@@ -405,8 +405,26 @@ function TextsForm({ t, site, save, errorText }) {
   );
 }
 
+// The site is shown at a real desktop width (1280px) scaled down to the panel, so the owner sees the page their
+// clients see, not a squeezed phone-width layout; "Phone" shows it at 390px.
+const DESKTOP_WIDTH = 1280;
+const PHONE_WIDTH = 390;
+const FRAME_HEIGHT = 760;
+
 function Preview({ t, providerId, lang, setLang, nonce, onRefresh }) {
   const [state, setState] = useState({ status: "loading", html: "" });
+  const [device, setDevice] = useState("desktop");
+  const boxRef = useRef(null);
+  const [boxWidth, setBoxWidth] = useState(0);
+  useEffect(() => {
+    const el = boxRef.current;
+    if (!el || typeof ResizeObserver === "undefined") return undefined;
+    const ro = new ResizeObserver(([entry]) => setBoxWidth(entry.contentRect.width));
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+  const scale = device === "desktop" && boxWidth > 0 ? Math.min(1, boxWidth / DESKTOP_WIDTH) : 1;
+  const frameWidth = device === "desktop" ? DESKTOP_WIDTH : PHONE_WIDTH;
   useEffect(() => {
     let alive = true;
     setState((s) => ({ ...s, status: "loading" }));
@@ -424,6 +442,24 @@ function Preview({ t, providerId, lang, setLang, nonce, onRefresh }) {
       <div className="flex items-center justify-between gap-2 border-b border-[#F0E0D0] px-4 py-2">
         <span className="text-sm font-bold text-[#3B241B]">{t.preview.heading}</span>
         <div className="flex items-center gap-1">
+          {[
+            ["desktop", t.preview.desktop, Monitor], // i18n-ok: device key
+            ["phone", t.preview.phone, Smartphone], // i18n-ok: device key
+          ].map(([value, label, Icon]) => (
+            <button
+              key={value}
+              type="button"
+              aria-pressed={device === value}
+              aria-label={label}
+              title={label}
+              onClick={() => setDevice(value)}
+              className="rounded-full p-1.5"
+              style={device === value ? { backgroundColor: COLORS.brown, color: COLORS.cream } : { color: COLORS.brown }}
+            >
+              <Icon className="h-4 w-4" aria-hidden="true" />
+            </button>
+          ))}
+          <span className="mx-1 h-4 w-px bg-[#F0E0D0]" aria-hidden="true" />
           {[
             ["es", t.preview.spanish], // i18n-ok: language code
             ["en", t.preview.english], // i18n-ok: language code
@@ -452,13 +488,24 @@ function Preview({ t, providerId, lang, setLang, nonce, onRefresh }) {
       {state.status === "error" ? (
         <p className="p-5 text-sm text-[#3B241B]">{t.preview.error}</p>
       ) : (
-        <iframe
-          title={t.preview.frameTitle}
-          sandbox=""
-          srcDoc={state.html}
-          className="w-full flex-1"
-          style={{ minHeight: 600, border: 0, opacity: state.status === "loading" ? 0.5 : 1 }}
-        />
+        <div ref={boxRef} className="flex flex-1 justify-center overflow-hidden bg-[#F8EBDD]" style={{ height: FRAME_HEIGHT }}>
+          <iframe
+            title={t.preview.frameTitle}
+            sandbox=""
+            srcDoc={state.html}
+            style={{
+              width: frameWidth,
+              height: FRAME_HEIGHT / scale,
+              flex: "none",
+              border: 0,
+              background: "#FFF7EF",
+              transform: scale < 1 ? `scale(${scale})` : undefined,
+              transformOrigin: "top center",
+              marginBottom: scale < 1 ? FRAME_HEIGHT - FRAME_HEIGHT / scale : 0,
+              opacity: state.status === "loading" ? 0.5 : 1,
+            }}
+          />
+        </div>
       )}
     </div>
   );
