@@ -69,6 +69,8 @@ export const PostDetailModal = memo(function PostDetailModal({
   // the modal reflects the edit immediately even before the feed cache refreshes.
   const [editing, setEditing] = useState(false);
   const [pawersOpen, setPawersOpen] = useState(false);
+  // Mounted from the first open on, so the sheet can animate closed (and its dim fade out) instead of vanishing.
+  const [pawersMounted, setPawersMounted] = useState(false);
   const [draft, setDraft] = useState("");
   const [savingCaption, setSavingCaption] = useState(false);
   const [localCaption, setLocalCaption] = useState(null);
@@ -452,7 +454,10 @@ export const PostDetailModal = memo(function PostDetailModal({
             >
               <PressableScale
                 onPress={onToggleLike}
-                onLongPress={() => setPawersOpen(true)}
+                onLongPress={() => {
+                  setPawersMounted(true);
+                  setPawersOpen(true);
+                }}
                 delayLongPress={350}
                 accessibilityHint={t("feed.pawersModal.longPressHint")}
                 testID="detail-paw"
@@ -570,8 +575,8 @@ export const PostDetailModal = memo(function PostDetailModal({
         </KeyboardAwareScrollView>
       </View>
       {/* Who pawed (long press on the patitas count). Nested so it stacks over this sheet. */}
-      {pawersOpen ? (
-        <PawersModal visible postId={post?.id} onClose={() => setPawersOpen(false)} onBeforeNavigate={onClose} />
+      {pawersMounted ? (
+        <PawersModal visible={pawersOpen} postId={post?.id} onClose={() => setPawersOpen(false)} onBeforeNavigate={onClose} />
       ) : null}
     </Modal>
   );

@@ -4,7 +4,6 @@ import {
   Text,
   ScrollView,
   TouchableOpacity,
-  Modal,
   ActivityIndicator,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -15,6 +14,7 @@ import { PawMark } from "@/components/ui";
 import { PetAvatar } from "@/components/Pets/PetAvatar";
 import { usePostPawers } from "@/hooks/useFeedPosts";
 import { ownerDisplayName } from "@/utils/ownerDisplayName";
+import { SheetModal } from "@/components/SheetModal";
 
 // Who pawed a post: opened by a long press on the "patitas" count (feed card and post detail, Tats 2026-12-12).
 // Each row is the pawer's pet (the same identity a bark shows) and opens that pet's profile; someone with no pet
@@ -40,7 +40,7 @@ export const PawersModal = memo(function PawersModal({ visible, postId, onClose,
   if (!postId) return null;
 
   return (
-    <Modal visible={visible} animationType="slide" transparent onRequestClose={onClose}>
+    <SheetModal visible={visible} animationType="slide" transparent onRequestClose={onClose}>
       <View style={{ flex: 1, justifyContent: "flex-end" }}>
         <TouchableOpacity
           testID="pawers-backdrop"
@@ -50,7 +50,7 @@ export const PawersModal = memo(function PawersModal({ visible, postId, onClose,
             left: 0,
             right: 0,
             bottom: 0,
-            backgroundColor: "rgba(59,36,27,0.45)",
+            backgroundColor: "transparent" /* dim drawn by SheetModal */,
           }}
           activeOpacity={1}
           onPress={onClose}
@@ -152,7 +152,7 @@ export const PawersModal = memo(function PawersModal({ visible, postId, onClose,
           </ScrollView>
         </View>
       </View>
-    </Modal>
+    </SheetModal>
   );
 });
 
