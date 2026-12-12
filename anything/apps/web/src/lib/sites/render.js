@@ -671,7 +671,7 @@ h2{line-height:1.06}
 .sh-h{display:flex;align-items:baseline;gap:12px;margin-bottom:16px}
 .sh-h h2{font-size:clamp(28px,3.4vw,40px)}
 .sh-h span{color:${C.muted};font-weight:700}
-.sh-h a{margin-left:auto;font-weight:700}
+.sh-h a{margin-left:auto;font-weight:700;white-space:nowrap}
 .pc-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:14px}
 .pc{display:flex;flex-direction:column;background:${C.card};border:1px solid ${C.border};border-radius:${r}px;overflow:hidden}
 .pc-im{position:relative;aspect-ratio:1;background:${C.card};display:flex;align-items:center;justify-content:center;overflow:hidden}
@@ -694,8 +694,23 @@ h2{line-height:1.06}
 .sv p{margin:0;color:${C.muted}}
 .sv-f{margin-top:auto;padding-top:12px;display:flex;align-items:center;gap:10px}
 .sv-f .btn{margin-left:auto}
+.sh-book{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:24px;align-items:start}
+.sh-visit{position:sticky;top:92px}
+.sh-visit .visit{width:100%}
+.svc-grid.one{grid-template-columns:1fr}
+.sh-main{display:flex;flex-direction:column;gap:14px}
+.sh-steps{background:${s.hero};border-radius:${r + 6}px;padding:26px 28px}
+.sh-steps h3{font-family:${DISPLAY};font-weight:400;font-size:26px;margin:0 0 14px}
+.sh-steps ol{list-style:none;margin:0;padding:0;display:grid;gap:14px}
+.sh-steps li{display:flex;gap:14px;align-items:flex-start}
+.sh-steps .sn{flex:none;display:inline-flex;align-items:center;justify-content:center;width:36px;height:36px;border-radius:50%;background:${C.brown};color:${C.cream};font-weight:900}
+.sh-steps b{font-size:17px}
+.sh-steps p{margin:2px 0 0;color:${C.muted};font-size:15px}
+.sh-book .sv{padding:26px 28px;border-left:6px solid ${s.accent}}
+.sh-book .sv h3{font-size:26px}
+@media (max-width:860px){.sh-book{grid-template-columns:1fr}.sh-visit{position:static}}
 @media (max-width:860px){.pd-grid{grid-template-columns:1fr;gap:24px}.pd-side{position:static}}
-@media (max-width:720px){.petgrid{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.pin{padding:12px}.pin h3{font-size:20px}.pc-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.sh-id{gap:14px;align-items:flex-start}.sh-logo{width:56px;height:56px;border-radius:16px}.sh-logo span{font-size:30px}.l-jugueton .sh-hero h1{font-size:36px}.sh-pills{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;margin:16px -18px 0;padding:0 18px}.sh-pills .pill{flex:none}.sh-bar{top:60px}.sh-search .btn{display:none}.board{gap:8px}.svc-big{grid-template-columns:1fr}.svc-big .svc{min-height:0}}`;
+@media (max-width:720px){.petgrid{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.pin{padding:12px}.pin h3{font-size:20px}.pc-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.sh-id{flex-direction:column;gap:14px;align-items:flex-start}.l-jugueton .sh-hero h1{margin-top:0}.sh-h{flex-wrap:wrap;align-items:center;row-gap:4px}.sh-h h2{flex:1 1 100%;font-size:28px}.sh-h span{font-size:15px}.sh-logo{width:56px;height:56px;border-radius:16px}.sh-logo span{font-size:30px}.l-jugueton .sh-hero h1{font-size:36px}.sh-pills{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;margin:16px -18px 0;padding:0 18px}.sh-pills .pill{flex:none}.sh-bar{top:60px}.sh-search .btn{display:none}.board{gap:8px}.svc-big{grid-template-columns:1fr}.svc-big .svc{min-height:0}}`;
 }
 
 function stars(rating) {
@@ -1333,10 +1348,18 @@ ${facts.length ? `<div class="ed-facts in4">${facts.map(([k, v]) => `<span>${esc
               ? `<div class="pc-grid">${found.map(productCard).join("")}</div>`
               : `<p class="empty">${escapeHtml(fillCopy(t.noResults, { q }))}</p>`
           }</div></section>`;
+    const bookSplit = products.length === 0 && Boolean(visitCard);
+    // Few services beside a tall visit card leave a hole: fill it with the real booking steps.
+    const bookSteps =
+      bookSplit && canBook && services.length < 3
+        ? `<div class="sh-steps"><h3>${escapeHtml(t.stepsHead.join(" "))}</h3><ol>${t.steps
+            .map(([h, p], i) => `<li><span class="sn" aria-hidden="true">${i + 1}</span><div><b>${escapeHtml(h)}</b><p>${escapeHtml(p)}</p></div></li>`)
+            .join("")}</ol></div>`
+        : "";
     const shServices =
       services.length === 0
         ? ""
-        : `<section id="servicios"><div class="wrap"><div class="head">${heading(t.servicesHead)}</div><div class="svc-grid">${services
+        : `<section id="servicios"><div class="wrap"><div class="head">${heading(t.servicesHead)}</div><div class="${bookSplit ? "sh-book" : ""}"><div class="sh-main"><div class="svc-grid${bookSplit ? " one" : ""}">${services
             .map((svc) => {
               const price = formatPrice(svc.price_cents, lang);
               return `<article class="sv reveal"><h3>${escapeHtml(svc.name)}</h3>${svc.description ? `<p>${escapeHtml(svc.description)}</p>` : ""}<div class="sv-f"><span class="price">${escapeHtml(
@@ -1345,11 +1368,11 @@ ${facts.length ? `<div class="ed-facts in4">${facts.map(([k, v]) => `<span>${esc
                 canBook ? `<a class="btn primary sm" href="${escapeHtml(bookUrl)}">${escapeHtml(t.bookService)}</a>` : ""
               }</div></article>`;
             })
-            .join("")}</div></div></section>`;
+            .join("")}</div>${bookSteps}</div>${bookSplit ? `<aside class="sh-visit">${visitCard}</aside>` : ""}</div></div></section>`;
     const bdCta = actions
       ? `<div class="wrap"><section class="bd-cta reveal"><div>${heading(t.ctaHead)}<p>${escapeHtml(t.ctaSub)}</p></div><div class="actions">${actions}</div></section></div>`
       : "";
-    body = `${shHero}\n${shBar}\n<main id="main">\n${catalogue}\n${adoptHtml}\n${shServices}\n${visitBandFor(services.length === 0)}\n${reviewsHtml}\n${hoursHtml}\n${aboutHtml}\n${faqHtml}\n${bdCta}\n</main>`;
+    body = `${shHero}\n${shBar}\n<main id="main">\n${catalogue}\n${adoptHtml}\n${shServices}\n${visitBandFor(services.length > 0 && bookSplit)}\n${reviewsHtml}\n${hoursHtml}\n${aboutHtml}\n${faqHtml}\n${bdCta}\n</main>`;
   } else {
     body = `${hero}\n${marquee}\n<main id="main">\n${adoptHtml}\n${visitBandFor(heroSplit && !mosaic)}\n${servicesHtml}\n${productsHtml}\n${reviewsHtml}\n${hoursHtml}\n${aboutHtml}\n${stepsHtml}\n${faqHtml}\n${ctaHtml}\n</main>`;
   }
