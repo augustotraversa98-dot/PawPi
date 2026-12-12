@@ -22,7 +22,9 @@ export default function SwipeToDelete({ onDelete, children, testID, style }) {
       testID={testID ? `${testID}-delete-action` : undefined}
       style={{
         flex: 1,
-        minWidth: DELETE_THRESHOLD,
+        // The visible part (after the corner tuck) is at least the swipe threshold wide, so the word fits: at 96 minus
+        // the tuck, "Eliminar" was cut to "liminar" on Android (QA, 2026-12-12).
+        minWidth: DELETE_THRESHOLD + RADIUS.card,
         marginLeft: -RADIUS.card, // tucks under the row's rounded corner so no cream gap shows
         paddingLeft: RADIUS.card,
         backgroundColor: COLORS.coral,
@@ -30,12 +32,12 @@ export default function SwipeToDelete({ onDelete, children, testID, style }) {
         borderBottomRightRadius: RADIUS.card,
         alignItems: "flex-end",
         justifyContent: "center",
-        paddingRight: SPACING.xl,
+        paddingRight: SPACING.lg,
       }}
     >
       <View style={{ alignItems: "center", gap: SPACING.xs }}>
         <Trash2 size={22} color={COLORS.cream} />
-        <Text style={[TYPE.caption, { color: COLORS.cream, fontWeight: "800" }]}>
+        <Text numberOfLines={1} maxFontSizeMultiplier={1.3} style={[TYPE.caption, { color: COLORS.cream, fontWeight: "800" }]}>
           {t("notifications.delete")}
         </Text>
       </View>

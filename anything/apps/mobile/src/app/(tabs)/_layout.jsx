@@ -139,6 +139,21 @@ function NativeGlassTabs() {
 const TAB_LABEL_MAX_FONT_SCALE = 1.3;
 const TAB_LABEL_STYLE = { fontSize: 11, fontWeight: "600", letterSpacing: 0.2 };
 
+// The bar has a fixed 62dp height, so its label can't grow with the system font size: at Android font scale ~1.4+ the
+// label was cut off at the bottom of the pill. Cap it like the native iOS bar does (labels still scale up to 1.3x) and
+// keep it on one line.
+function renderAndroidTabLabel({ color, children, position }) {
+  return (
+    <Text
+      numberOfLines={1}
+      maxFontSizeMultiplier={TAB_LABEL_MAX_FONT_SCALE}
+      style={[TAB_LABEL_STYLE, { color, textAlign: "center" }, position === "beside-icon" ? { marginStart: 5 } : null]}
+    >
+      {children}
+    </Text>
+  );
+}
+
 // Android keeps the existing floating-pill JS bar (expo-blur GlassSurface). Do
 // NOT ship NativeTabs on Android. The Profile tab keeps its live pet-photo avatar.
 function AndroidGlassTabs() {
@@ -195,22 +210,7 @@ function AndroidGlassTabs() {
           paddingVertical: 4,
         },
         tabBarLabelStyle: TAB_LABEL_STYLE,
-        // The bar has a fixed 62dp height, so its label can't grow with the system font size: at
-        // Android font scale ~1.4+ the label was cut off at the bottom of the pill. Cap it like the
-        // native iOS bar does (labels still scale up to 1.3x) and keep it on one line.
-        tabBarLabel: ({ color, children, position }) => (
-          <Text
-            numberOfLines={1}
-            maxFontSizeMultiplier={TAB_LABEL_MAX_FONT_SCALE}
-            style={[
-              TAB_LABEL_STYLE,
-              { color, textAlign: "center" },
-              position === "beside-icon" ? { marginStart: 5 } : null,
-            ]}
-          >
-            {children}
-          </Text>
-        ),
+        tabBarLabel: renderAndroidTabLabel,
       }}
     >
       {TABS.map((tab) => {
@@ -230,11 +230,12 @@ function AndroidGlassTabs() {
                   : tab.brand
                     ? () => <BrandTabIcon />
                     : ({ color }) => <LucideIcon color={color} size={23} />,
-              // The brand tab's label stays coral, so the raised paw and its word read as one button.
+              // The brand tab's label stays coral, so the raised paw and its word read as one button. Done in its own label,
+              // NOT with tabBarActive/InactiveTintColor: react-navigation colours EVERY tab with the focused tab's tints, so
+              // on Voz all the other tabs turned coral and elsewhere "Voz" turned brown (Android QA, 2026-12-12).
               ...(tab.brand
                 ? {
-                    tabBarActiveTintColor: COLORS.coral,
-                    tabBarInactiveTintColor: COLORS.coral,
+                    tabBarLabel: (props) => renderAndroidTabLabel({ ...props, color: COLORS.coral }),
                     tabBarIconStyle: { ...VOZ_SLOT, overflow: "visible" },
                   }
                 : {}),
