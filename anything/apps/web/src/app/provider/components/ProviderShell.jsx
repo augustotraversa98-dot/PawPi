@@ -35,7 +35,7 @@ import {
   useMyProviderInvites,
 } from "../hooks/useProviders";
 import { useProviderSelection } from "../store/providerSelection";
-import { BOOKABLE_CAPS } from "../lib/storefrontTabs";
+import { BOOKABLE_CAPS, SHOP_CAPS } from "../lib/storefrontTabs";
 import shellCopy from "../i18n/shell";
 import { useProviderCopy } from "../i18n/lib/useProviderCopy";
 import { plural } from "../i18n/lib/format";
@@ -44,6 +44,7 @@ import { serverErrorMessage } from "../i18n/lib/serverError";
 import CreateProviderForm from "./CreateProviderForm";
 import PanelLanguageSwitch from "./PanelLanguageSwitch";
 import PanelVoice from "./PanelVoice";
+import PanelSearch from "./PanelSearch";
 
 // Dashboard sections. Bookings (c1), Profile (c2a), Services + Locations (c2b),
 // Staff (c2c), Clinical (c3), Chats (2.5), Sales (2.69) are wired and navigate to
@@ -379,9 +380,10 @@ function AccountIdentity({ businessName, userLabel, className = "" }) {
 }
 
 // Desktop / tablet (md and up): a slim bar above every page with the account on the right and sign out beside it.
-function AccountBar({ businessName, userLabel }) {
+function AccountBar({ businessName, userLabel, search }) {
   return (
     <div className="sticky top-0 z-20 hidden items-center justify-end gap-4 border-b border-[#FFD9B3] bg-white px-6 py-2.5 md:flex">
+      {search ? <PanelSearch {...search} className="mr-auto w-full max-w-md" /> : null}
       <AccountIdentity businessName={businessName} userLabel={userLabel} className="max-w-md" />
       <SignOutButton className="flex flex-shrink-0 items-center gap-2 rounded-xl border-2 border-[#FFD9B3] px-3 py-1.5 text-sm font-semibold text-[#3B241B] hover:border-[#FF6F61] hover:bg-[#FFF7EF]" />
     </div>
@@ -596,6 +598,20 @@ function ProviderShellInner({ active, children }) {
     capabilities,
   };
 
+  // The panel search offers the sections this business has: what the sidebar lists, plus the parts of Mi tienda.
+  const bookable = capabilities.some((c) => BOOKABLE_CAPS.includes(c));
+  const sells = capabilities.some((c) => SHOP_CAPS.includes(c));
+  const searchPages = [
+    ...NAV_ITEMS.filter((item) => navItemVisible(item, capabilities)),
+    ...(bookable ? [{ key: "services", href: "/provider/services" }, { key: "locations", href: "/provider/locations" }] : []),
+    ...(sells ? [{ key: "shop", href: "/provider/shop" }] : []),
+    { key: "site", href: "/provider/site" },
+  ].map((item) => ({ key: item.key, label: t.nav[item.key], href: item.href }));
+  const search =
+    activeProviderId != null
+      ? { providerId: activeProviderId, pages: searchPages, hasClinical: capabilities.includes("vet") }
+      : null;
+
   return (
     <div
       className="flex min-h-screen w-full flex-col md:flex-row"
@@ -606,7 +622,13 @@ function ProviderShellInner({ active, children }) {
       <Sidebar {...sidebarProps} className="hidden md:flex" />
       <PhoneTopBar active={active} sidebarProps={sidebarProps} businessName={activeProvider?.name} />
       <div className="flex min-w-0 flex-1 flex-col">
-        <AccountBar businessName={activeProvider?.name} userLabel={userLabel} />
+        <AccountBar businessName={activeProvider?.name} userLabel={userLabel} search={search} />
+        {/* Phone: the same search, full width under the top bar. */}
+        {search ? (
+          <div className="border-b border-[#FFD9B3] bg-white px-4 py-2 md:hidden">
+            <PanelSearch {...search} />
+          </div>
+        ) : null}
         <main className="min-w-0 flex-1 overflow-x-auto">
           {NAV_PARENT[active] ? <BackToHub parent={NAV_PARENT[active]} /> : null}
           {content}

@@ -121,13 +121,13 @@ function searchHaystack(b) {
 
 const columnHelper = createColumnHelper();
 
-export default function BookingsInbox({ providerId }) {
+export default function BookingsInbox({ providerId, initialQuery = "" }) {
   const { t, lang } = useProviderCopy(bookingsCopy);
   const errorText = (err, fallback) =>
     serverErrorMessage(err, lang, fallback, bookingsCopy);
   const navigate = useNavigate();
   const [statusFilter, setStatusFilter] = useState("all");
-  const [search, setSearch] = useState("");
+  const [search, setSearch] = useState(initialQuery);
   const [sortBy, setSortBy] = useState("appointment");
   const bookingStatus = statusFilter === "all" ? undefined : statusFilter;
 

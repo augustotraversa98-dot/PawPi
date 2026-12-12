@@ -57,13 +57,13 @@ const sortTime = (b) => {
 // the provider already sees — through bookings, or because the family shared the record (with or without a
 // booking) — one row per pet, saying why each is listed. It surfaces NO medical data; the record itself opens
 // under assertCareAccess.
-export default function ProviderClinical({ providerId }) {
+export default function ProviderClinical({ providerId, initialQuery = "" }) {
   const { data: bookings, isLoading, isError, error } = useProviderBookings(providerId);
   const { t, lang } = useProviderCopy(clinicalCopy);
   const shared = useSharedPets(providerId);
   const sharedPets = shared.data ?? [];
 
-  const [query, setQuery] = useState("");
+  const [query, setQuery] = useState(initialQuery);
   const requestAccess = useRequestAccess(providerId);
   const [requested, setRequested] = useState(() => new Set()); // pet ids asked for in this visit
   const [sort, setSort] = useState("name");
