@@ -2441,7 +2441,22 @@
       "factBreed": "Raza",
       "factVaccination": "Vacunación",
       "factFee": "Aporte de adopción",
-      "storyHeading": "La historia de {{name}}"
+      "storyHeading": "La historia de {{name}}",
+      "allPhotos": "Todas las fotos",
+      "allPhotosOf": "Fotos de {{name}}",
+      "photoOf": "Foto {{n}} de {{total}} de {{name}}",
+      "previousPhoto": "Foto anterior",
+      "nextPhoto": "Foto siguiente",
+      "reportCard": "Su ficha",
+      "reportVaccinated": "Vacunas al día",
+      "reportVaccinesPartial": "Algunas vacunas aplicadas",
+      "currentlyAt": "Hoy está en",
+      "viewShelter": "Ver el refugio",
+      "chat": "Chatear",
+      "save": "Guardar en favoritos",
+      "unsave": "Quitar de favoritos",
+      "saveErrorTitle": "No se pudo guardar",
+      "supportHeading": "Apoyá al refugio"
     },
     "feedCard": {
       "freeToAdopt": "Adopción sin cargo",

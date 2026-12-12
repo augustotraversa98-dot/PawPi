@@ -2441,7 +2441,22 @@
       "factBreed": "Breed",
       "factVaccination": "Vaccination",
       "factFee": "Adoption fee",
-      "storyHeading": "{{name}}'s story"
+      "storyHeading": "{{name}}'s story",
+      "allPhotos": "All photos",
+      "allPhotosOf": "{{name}}'s photos",
+      "photoOf": "Photo {{n}} of {{total}} of {{name}}",
+      "previousPhoto": "Previous photo",
+      "nextPhoto": "Next photo",
+      "reportCard": "Report card",
+      "reportVaccinated": "Vaccines up to date",
+      "reportVaccinesPartial": "Some vaccines given",
+      "currentlyAt": "Currently staying at",
+      "viewShelter": "See the shelter",
+      "chat": "Chat",
+      "save": "Save to favorites",
+      "unsave": "Remove from favorites",
+      "saveErrorTitle": "Couldn't save",
+      "supportHeading": "Support the shelter"
     },
     "feedCard": {
       "freeToAdopt": "Free to adopt",

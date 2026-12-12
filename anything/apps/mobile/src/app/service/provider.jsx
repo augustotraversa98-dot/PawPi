@@ -915,6 +915,7 @@ export default function ProviderScreen() {
         data={openAdoptionListing}
         onClose={() => setOpenAdoptionListing(null)}
         router={router}
+        hideShelterLink
       />
 
       {/* Pickup QR (ticket B3) — the owner shows this at handover; the walker scans it to start the
