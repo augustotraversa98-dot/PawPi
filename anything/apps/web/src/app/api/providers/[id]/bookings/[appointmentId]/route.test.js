@@ -240,6 +240,46 @@ describe('PATCH /api/providers/[id]/bookings/[appointmentId]', () => {
     expect(values).toContain('55'); // linked by booking_id = appointmentId
   });
 
+  describe('refund (business refunds a cancelled, paid booking)', () => {
+    it('refunds the approved payment of a customer-cancelled booking', async () => {
+      arrange(
+        [{ id: 55, booking_status: 'confirmed', status: 'cancelled', order_id: 900 }], // load
+        [{ id: 5, order_id: 900, status: 'approved', rail: 'mercadopago' }], // approved payment
+      );
+      refund.mockResolvedValueOnce({ status: 'refunded' });
+      const res = await PATCH(patchReq({ action: 'refund' }), PARAMS);
+      expect(res.status).toBe(200);
+      expect(refund).toHaveBeenCalledWith(expect.objectContaining({ id: 5 }));
+      expect((await res.json()).refund).toEqual({ refunded: true, payment_id: 5 });
+    });
+
+    it('a live (not cancelled) booking cannot be refunded → 409', async () => {
+      arrange([{ id: 55, booking_status: 'confirmed', status: 'scheduled', order_id: 900 }]);
+      const res = await PATCH(patchReq({ action: 'refund' }), PARAMS);
+      expect(res.status).toBe(409);
+      expect((await res.json()).code).toBe('refund_not_cancelled');
+      expect(refund).not.toHaveBeenCalled();
+    });
+
+    it('nothing paid online → 409 nothing_to_refund', async () => {
+      arrange([{ id: 55, booking_status: 'cancelled', status: 'cancelled', order_id: null }]);
+      const res = await PATCH(patchReq({ action: 'refund' }), PARAMS);
+      expect(res.status).toBe(409);
+      expect((await res.json()).code).toBe('nothing_to_refund');
+    });
+
+    it('a rail failure answers 502 refund_failed', async () => {
+      arrange(
+        [{ id: 55, booking_status: 'cancelled', status: 'cancelled', order_id: 900 }],
+        [{ id: 5, order_id: 900, status: 'approved', rail: 'mercadopago' }],
+      );
+      refund.mockRejectedValueOnce(new Error('MP down'));
+      const res = await PATCH(patchReq({ action: 'refund' }), PARAMS);
+      expect(res.status).toBe(502);
+      expect((await res.json()).code).toBe('refund_failed');
+    });
+  });
+
   it('decline on a non-requested booking → 409', async () => {
     arrange([{ id: 55, booking_status: 'confirmed', status: 'scheduled' }]);
     const res = await PATCH(patchReq({ action: 'decline' }), PARAMS);

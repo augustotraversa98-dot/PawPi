@@ -108,6 +108,34 @@ export function useCancelBooking() {
   });
 }
 
+// The owner moves their own business booking to another open time (POST /api/me/bookings/[id]/reschedule),
+// when the business lets clients reschedule that service. Body: { start_at } for a slot, else
+// { appointment_date, appointment_time }. The error carries the server's message/code.
+export function useRescheduleBooking() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ bookingId, ...when }) => {
+      const res = await fetch(`/api/me/bookings/${encodeURIComponent(bookingId)}/reschedule`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(when),
+      });
+      if (!res.ok) {
+        const body = await res.json().catch(() => ({}));
+        const error = new Error(body.error || "Failed to change the booking time");
+        error.code = body.code ?? body.error;
+        throw error;
+      }
+      return res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["my-bookings"] });
+      queryClient.invalidateQueries({ queryKey: ["vet-appointments"] });
+      queryClient.invalidateQueries({ queryKey: ["providers", "availability"] });
+    },
+  });
+}
+
 // One booking's owner-scoped detail (GET /api/me/bookings/[id]) for the read-only booking
 // summary screen: service/notes/status/date/time/provider/pet + the SETTLED payment
 // (data.booking.paid = { amount_cents, currency } | null). Owner-scoped server-side; another

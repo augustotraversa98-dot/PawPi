@@ -33,6 +33,11 @@ export const SERVICE_PAYMENT_POLICIES = ["none", "deposit", "full"];
 
 export function invalidServiceFields(body) {
   const { duration_min, price_cents, deposit_cents, payment_policy, nightly_rate_cents } = body;
+  for (const key of ["client_can_cancel", "client_can_reschedule"]) {
+    if (body[key] !== undefined && body[key] !== null && typeof body[key] !== "boolean") {
+      return `${key} must be true or false`;
+    }
+  }
   if (
     payment_policy !== undefined &&
     payment_policy !== null &&

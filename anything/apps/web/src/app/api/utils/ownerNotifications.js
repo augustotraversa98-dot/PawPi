@@ -23,6 +23,7 @@ export const OWNER_PUSH_TYPES = {
   booking_cancelled: { category: "owner_bookings", promotional: false },
   booking_rescheduled: { category: "owner_bookings", promotional: false },
   booking_payment_expired: { category: "owner_bookings", promotional: false },
+  booking_refunded: { category: "owner_bookings", promotional: false },
   adoption_approved: { category: "owner_adoption", promotional: false },
   adoption_declined: { category: "owner_adoption", promotional: false },
   walk_request_accepted: { category: "owner_walk_requests", promotional: false },
@@ -83,6 +84,10 @@ const COPY = {
   booking_payment_expired: {
     en: () => ({ title: "Booking not paid", body: "The payment didn't go through, so the time was released. Book again to keep a slot." }),
     es: () => ({ title: "Reserva sin pagar", body: "El pago no se completó y el horario se liberó. Reservá de nuevo para asegurar un turno." }),
+  },
+  booking_refunded: {
+    en: () => ({ title: "Refund sent", body: "The business refunded your cancelled booking. Mercado Pago returns it to your card or account." }),
+    es: () => ({ title: "Reembolso enviado", body: "El negocio reembolsó tu reserva cancelada. Mercado Pago lo devuelve a tu tarjeta o cuenta." }),
   },
   booking_rescheduled: {
     en: () => ({ title: "Booking moved 🗓️", body: "Your booking has a new time. Tap to see the details." }),
