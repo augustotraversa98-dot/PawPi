@@ -105,6 +105,7 @@ export const API_ROUTE_TEMPLATES = [
   '/api/media',
   '/api/notification-prefs',
   '/api/notifications',
+  '/api/notifications/delete',
   '/api/notifications/read',
   '/api/nutrition-plans',
   '/api/nutrition-plans/:id',

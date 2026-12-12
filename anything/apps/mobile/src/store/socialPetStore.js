@@ -7,6 +7,8 @@ import { repairEpochIso } from "@/utils/epochMs";
 // status after it is given, skipped or snoozed). Only those rows are stored, the newest ones, for a few days.
 const KEPT_REMINDER_ROWS = 40;
 const KEPT_REMINDER_ROW_MS = 7 * 24 * 60 * 60 * 1000;
+// Bell rows swiped away that only this phone can hide (vet notes, access requests): ids kept on disk, newest first.
+const MAX_DISMISSED_BELL_IDS = 200;
 
 /** Pure: the reminder rows worth keeping on disk (newest first, recent, capped). */
 export function keptReminderRows(notifications, now = Date.now()) {
@@ -147,6 +149,31 @@ const useSocialPetStore = create(
     }));
   },
 
+  // Swipe-left in the bell: a local reminder row leaves the list for good (the store is persisted).
+  removeNotification: (notificationId) => {
+    set((state) => {
+      const target = state.notifications.find((n) => n.id === notificationId);
+      if (!target) return {};
+      return {
+        notifications: state.notifications.filter((n) => n.id !== notificationId),
+        unreadNotificationCount: target.read
+          ? state.unreadNotificationCount
+          : Math.max(0, state.unreadNotificationCount - 1),
+      };
+    });
+  },
+
+  // Bell rows the app builds from other data (a vet note, a pending access request) cannot be deleted on the
+  // server: swiping one away hides it on this phone. Persisted, newest kept, bounded.
+  dismissedBellIds: [],
+  dismissBellRow: (rowId) => {
+    set((state) => {
+      const ids = state.dismissedBellIds || [];
+      if (ids.includes(rowId)) return {};
+      return { dismissedBellIds: [rowId, ...ids].slice(0, MAX_DISMISSED_BELL_IDS) };
+    });
+  },
+
   markAllNotificationsRead: () => {
     set((state) => ({
       notifications: state.notifications.map((n) => ({ ...n, read: true })),
@@ -226,7 +253,10 @@ const useSocialPetStore = create(
   {
     name: "pawpi:reminderBellRows",
     storage: createJSONStorage(() => AsyncStorage),
-    partialize: (state) => ({ notifications: keptReminderRows(state.notifications) }),
+    partialize: (state) => ({
+      notifications: keptReminderRows(state.notifications),
+      dismissedBellIds: (state.dismissedBellIds || []).slice(0, MAX_DISMISSED_BELL_IDS),
+    }),
     // Rows captured before the stored ones were read win (same id); the badge counts the unread rows.
     merge: (persisted, current) => {
       const seen = new Set((current.notifications || []).map((n) => n.id));
@@ -239,6 +269,12 @@ const useSocialPetStore = create(
         ...current,
         notifications,
         unreadNotificationCount: (current.unreadNotificationCount || 0) + addedUnread,
+        dismissedBellIds: [
+          ...new Set([
+            ...(current.dismissedBellIds || []),
+            ...(Array.isArray(persisted?.dismissedBellIds) ? persisted.dismissedBellIds : []),
+          ]),
+        ].slice(0, MAX_DISMISSED_BELL_IDS),
       };
     },
   },
