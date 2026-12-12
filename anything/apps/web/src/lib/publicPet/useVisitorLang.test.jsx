@@ -112,11 +112,11 @@ describe("<html lang> from the server render to the browser", () => {
     act(() => root.unmount());
   });
 
-  it("keeps the business panel in Spanish on an English computer until the switch says otherwise", () => {
+  it("opens the business panel in the computer's language; ?lang still wins", () => {
     browserSpeaks("en-US");
     window.history.replaceState(null, "", "/provider/calendar");
-    expect(getVisitorLang()).toBe("es");
-    window.history.replaceState(null, "", "/provider/calendar?lang=en");
     expect(getVisitorLang()).toBe("en");
+    window.history.replaceState(null, "", "/provider/calendar?lang=es");
+    expect(getVisitorLang()).toBe("es");
   });
 });

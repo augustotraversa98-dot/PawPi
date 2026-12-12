@@ -84,11 +84,11 @@ describe("panel shell in Spanish", () => {
     expect(localStorage.getItem("pawpi.lang")).toBe("en");
   });
 
-  it("is Spanish on an English computer too (Spanish is always the default; EN is one tap away)", async () => {
+  it("follows an English computer (Tats: the device language is fine; ES is one tap away)", async () => {
     vi.spyOn(window.navigator, "languages", "get").mockReturnValue(["en-US", "en"]);
     serve({ "/api/providers": { providers: [VET] } });
     inRouter(<ProviderShell active="dashboard">{() => <div />}</ProviderShell>);
-    expect(await screen.findByRole("link", { name: "Reservas" })).toBeInTheDocument();
+    expect(await screen.findByRole("link", { name: "Bookings" })).toBeInTheDocument();
   });
 
   it("is Spanish for a browser in a third language", async () => {
