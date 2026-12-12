@@ -75,7 +75,9 @@ export function createSender({
         let sampleRate = Number(body.sampleRate);
         if (!Number.isFinite(sampleRate)) sampleRate = 1;
         sampleRate = Math.min(1, Math.max(0, sampleRate));
-        return { enabled: body.enabled, sampleRate };
+        // Optional PostHog SDK settings (Phase 1); validated again by posthogBridge.readPosthogConfig.
+        const posthog = body.posthog && typeof body.posthog === 'object' ? { token: body.posthog.token, host: body.posthog.host } : null;
+        return posthog ? { enabled: body.enabled, sampleRate, posthog } : { enabled: body.enabled, sampleRate };
       } catch {
         return null;
       }

@@ -18,7 +18,7 @@ import { createSlidingWindowLimiter, ipKey } from './ingestLimiter.js';
 import { recordClientEvent, recordIngest, appVersionLabel } from './clientMetrics.js';
 import { loki } from './loki.js';
 import { createProductCounts } from './productCounts.js';
-import { posthog, clientEventToPosthog } from './posthog.js';
+import { posthog, clientEventToPosthog, posthogAppConfig } from './posthog.js';
 
 // Per-install: a healthy client flushes every ~15 s (<= ~4 req/min); 30/min leaves plenty of room for bursts.
 // Per-IP: a shared NAT / office behind one address, so 10x that. Tune with evidence.
@@ -50,7 +50,8 @@ export function telemetryConfig(env = process.env) {
   let sampleRate = raw === undefined || raw === '' ? 1 : Number(raw);
   if (!Number.isFinite(sampleRate)) sampleRate = 1;
   sampleRate = Math.min(1, Math.max(0, sampleRate));
-  return { enabled, sampleRate };
+  const ph = enabled ? posthogAppConfig(env) : null;
+  return ph ? { enabled, sampleRate, posthog: ph } : { enabled, sampleRate };
 }
 
 export function handleConfig(d = deps) {

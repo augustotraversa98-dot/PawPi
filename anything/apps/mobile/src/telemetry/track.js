@@ -5,6 +5,7 @@ import { getTelemetry } from './runtime';
 import { getCurrentScreen } from './screenState';
 import { tapTargetKey } from './tapTarget';
 import { errorCodeOf } from './apiCall';
+import { capturePosthogException } from './posthogBridge';
 
 /** track(name, props): the generic entry point. */
 export function track(name, props) {
@@ -57,6 +58,9 @@ export function trackError(kind, err, fallbackCode) {
 /** Render error (ErrorBoundary): additive, never throws. */
 export function trackRenderError(err) {
   trackError('render', err, 'RenderError');
+  // Error boundaries swallow the error, so the PostHog SDK's global handler never sees it: report it explicitly
+  // (with its stack) when the SDK is running. No-op otherwise.
+  capturePosthogException(err, { source: 'error_boundary' });
 }
 
 /** A health log was saved: health_logging/log_saved, activation/first_health_log (once per install), feature. */

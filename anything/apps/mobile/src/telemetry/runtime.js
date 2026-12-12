@@ -8,6 +8,7 @@ import { createPrefStore } from './telemetryPref';
 import { createSender } from './sender';
 import { asyncStorageKv, secureStoreKv } from './storage';
 import { uuidv4 } from './uuid';
+import { syncPosthog } from './posthogBridge';
 
 /**
  * The ORIGINAL platform fetch (captured by src/__create/fetch.ts BEFORE it patches globalThis.fetch).
@@ -78,6 +79,7 @@ export function getTelemetry() {
       kv,
       uuid: uuidv4,
       getContext: readContext,
+      onAnalyticsState: syncPosthog,
     });
   }
   return instance;

@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from 'vitest';
-import { createPosthogShipper, posthogConfigFromEnv, clientEventToPosthog, aiGenerationEvent } from './posthog.js';
+import { createPosthogShipper, posthogConfigFromEnv, posthogAppConfig, clientEventToPosthog, aiGenerationEvent } from './posthog.js';
 import { anthropicFetch } from './anthropicFetch.js';
 
 const CONFIG = { token: 'phc_test', url: 'https://eu.i.posthog.com/batch/' };
@@ -20,9 +20,17 @@ describe('posthogConfigFromEnv', () => {
     expect(posthogConfigFromEnv({ POSTHOG_PROJECT_TOKEN: 'phc_x', POSTHOG_FORWARD_ENABLED: 'false' })).toBeNull();
   });
   it('defaults to EU Cloud and accepts a custom https host', () => {
-    expect(posthogConfigFromEnv({ POSTHOG_PROJECT_TOKEN: ' phc_x ' })).toEqual({ token: 'phc_x', url: 'https://eu.i.posthog.com/batch/' });
+    expect(posthogConfigFromEnv({ POSTHOG_PROJECT_TOKEN: ' phc_x ' })).toEqual({ token: 'phc_x', host: 'https://eu.i.posthog.com', url: 'https://eu.i.posthog.com/batch/' });
     expect(posthogConfigFromEnv({ POSTHOG_PROJECT_TOKEN: 'phc_x', POSTHOG_HOST: 'https://e.pawpi.app/' }).url).toBe('https://e.pawpi.app/batch/');
     expect(posthogConfigFromEnv({ POSTHOG_PROJECT_TOKEN: 'phc_x', POSTHOG_HOST: 'http://insecure.example' })).toBeNull();
+  });
+});
+
+describe('posthogAppConfig (app SDK switch)', () => {
+  it('is off unless POSTHOG_APP_ENABLED=true and a token is set', () => {
+    expect(posthogAppConfig({ POSTHOG_PROJECT_TOKEN: 'phc_x' })).toBeNull();
+    expect(posthogAppConfig({ POSTHOG_APP_ENABLED: 'true' })).toBeNull();
+    expect(posthogAppConfig({ POSTHOG_APP_ENABLED: 'true', POSTHOG_PROJECT_TOKEN: 'phc_x' })).toEqual({ token: 'phc_x', host: 'https://eu.i.posthog.com' });
   });
 });
 
