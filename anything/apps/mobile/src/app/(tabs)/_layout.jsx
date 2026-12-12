@@ -10,7 +10,8 @@ import { useTranslation } from "react-i18next";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useCurrentPet } from "@/hooks/usePetProfile";
 import { PetAvatar } from "@/components/Pets/PetAvatar";
-import { GlassSurface, PawAppIcon } from "@/components/ui";
+import { GlassSurface } from "@/components/ui";
+import { VozCircle, VozIosOverlay } from "@/components/VozCenterButton";
 import {
   COLORS,
   RADIUS,
@@ -52,14 +53,20 @@ function ProfileTabIcon({ focused }) {
     </View>
   );
 }
-// The centre Voz tab on Android: the approved app-icon tile (coral, cream paw), bigger than the other icons (its slot is
-// widened with tabBarIconStyle so nothing is clipped) so it reads as THE button of the app. The tile is the brand kit's
-// own composition (PawAppIcon), never a redrawn paw, and gets no shadow (brand kit: no drop shadow).
-const BRAND_TILE = 34;
+// The centre Voz tab on Android, design A (Tats, 2026-12-12): the raised coral circle with the cream brand paws
+// (VozCircle). The icon slot keeps a normal 32dp footprint so the label stays in place; the circle is drawn centred on
+// it and lifted so it sits over the top edge of the bar (overflow is visible on the bar and its items).
+const VOZ_SLOT = 32;
+const VOZ_LIFT = -24;
 function BrandTabIcon() {
   return (
-    <View testID="tab-voice-brand">
-      <PawAppIcon size={BRAND_TILE} accessibilityLabel="" />
+    <View style={{ width: VOZ_SLOT, height: VOZ_SLOT, alignItems: "center", justifyContent: "center", overflow: "visible" }}>
+      <View
+        testID="tab-voice-brand"
+        style={{ position: "absolute", transform: [{ translateY: VOZ_LIFT }] }}
+      >
+        <VozCircle />
+      </View>
     </View>
   );
 }
@@ -93,8 +100,10 @@ const POP_TO_TOP_ON_BLUR = new Set(["services", "more"]);
 function NativeGlassTabs() {
   const { t } = useTranslation();
   return (
+    <View style={{ flex: 1 }}>
     <NativeTabs
-      minimizeBehavior="onScrollDown"
+      // No shrink-on-scroll: the raised Voz circle is drawn over the bar (VozIosOverlay) and can't follow a minimized bar.
+      minimizeBehavior="never"
       blurEffect={legacyTabBarBlur()}
       iconColor={{
         default: PlatformColor("secondaryLabel"),
@@ -109,7 +118,7 @@ function NativeGlassTabs() {
         <NativeTabs.Trigger key={tab.name} name={tab.name}>
           <Label>{t(tab.titleKey)}</Label>
           {tab.iconSrc ? (
-            // The brand paw (template image, tinted by the bar: coral when selected).
+            // An empty (transparent) icon: the raised coral Voz circle is drawn over this slot by VozIosOverlay.
             <Icon src={tab.iconSrc} selectedColor={COLORS.coral} />
           ) : (
             <Icon
@@ -120,6 +129,8 @@ function NativeGlassTabs() {
         </NativeTabs.Trigger>
       ))}
     </NativeTabs>
+    <VozIosOverlay />
+    </View>
   );
 }
 
@@ -158,6 +169,8 @@ function AndroidGlassTabs() {
           borderWidth: 0,
           paddingBottom: 0,
           paddingTop: 8,
+          // The raised Voz circle extends above the bar.
+          overflow: "visible",
           ...ELEVATION.lg,
         },
         tabBarBackground: () => (
@@ -220,7 +233,7 @@ function AndroidGlassTabs() {
                 ? {
                     tabBarActiveTintColor: COLORS.coral,
                     tabBarInactiveTintColor: COLORS.coral,
-                    tabBarIconStyle: { width: BRAND_TILE, height: BRAND_TILE },
+                    tabBarIconStyle: { width: VOZ_SLOT, height: VOZ_SLOT, overflow: "visible" },
                   }
                 : {}),
               // Safety net (ticket 2.19): leaving Services / More pops their stack

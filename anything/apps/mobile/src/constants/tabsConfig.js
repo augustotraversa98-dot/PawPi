@@ -17,8 +17,8 @@
 //               applies to it); falls back to `sf` when there's no filled variant
 //   lucide    — the lucide-react-native glyph used by the Android JS bar
 //   brand     — the tab is the PawPi paw, never a system or icon-set glyph (brand kit: no third-party paw icon):
-//               iOS gets `iconSrc` (the brand mark rendered as a template image by scripts/render-tab-voice-icon.js,
-//               tinted coral when selected); the Android JS bar draws the raised coral app-icon tile (PawAppIcon).
+//               both bars show the raised coral Voz circle (components/VozCenterButton); on iOS it is an overlay on the
+//               system bar, whose own slot gets the transparent `iconSrc`.
 
 import { Home, HeartPulse, Stethoscope, User } from "lucide-react-native";
 
@@ -40,9 +40,11 @@ export const TABS = [
   {
     name: "voice",
     titleKey: "tabs.voice",
-    // The PawPi paw, not a microphone (Tats, build 45): the centre tab is the brand's own button.
+    // The PawPi paw, not a microphone (Tats, build 45): the centre tab is the brand's own button. Since design A
+    // (2026-12-12) it is a raised coral circle drawn by the app over the bar (components/VozCenterButton), so the native
+    // iOS slot gets a transparent icon of the same size and the circle covers it.
     brand: true,
-    iconSrc: require("../../assets/images/tab-voice.png"),
+    iconSrc: require("../../assets/images/tab-voice-empty.png"),
   },
   {
     name: "services",
