@@ -422,10 +422,16 @@ const KeyboardAwareScrollView = forwardRef(function KeyboardAwareScrollView(
       ]}
     >
       {/* One provider PER child (not one around all of them): stickyHeaderIndices count the
-          scroll view's direct children (RefreshableScrollView on the provider screen uses them). */}
-      {React.Children.map(children, (child) => (
-        <ScrollRevealContext.Provider value={revealValue}>{child}</ScrollRevealContext.Provider>
-      ))}
+          scroll view's direct children (RefreshableScrollView on the provider screen uses them).
+          An empty slot (`{cond ? <X /> : null}`) stays empty: Children.map calls back for null too, and wrapping it
+          made a real child that shifted every sticky index by one. On a storefront with no cover photo that pinned
+          the whole header card (and its Seguir/Mensaje row) over the scrolling chips and tabs, instead of the tab
+          bar (Tats, 2026-12-12). */}
+      {React.Children.map(children, (child) =>
+        child == null || typeof child === "boolean" ? null : (
+          <ScrollRevealContext.Provider value={revealValue}>{child}</ScrollRevealContext.Provider>
+        ),
+      )}
     </ScrollView>
   );
 });
