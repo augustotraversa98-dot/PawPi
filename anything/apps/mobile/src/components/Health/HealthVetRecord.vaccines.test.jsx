@@ -181,9 +181,12 @@ describe("Vet Record — three groups", () => {
       ],
     };
     const screen = render(<HealthVetRecord />);
-    // The +7-day appointment is the soonest FUTURE one → it, not the +30-day one, is shown.
+    // Every upcoming appointment is listed (Tats 2026-12-12), soonest FUTURE one first.
     expect(screen.getByText("Annual checkup")).toBeTruthy();
-    expect(screen.queryByText("Dental cleaning")).toBeNull();
+    expect(screen.getByText("Dental cleaning")).toBeTruthy();
+    const ids = screen.UNSAFE_root.findAll((n) => typeof n.props?.testID === "string" && n.props.testID.startsWith("next-visit-"))
+      .map((n) => n.props.testID);
+    expect([...new Set(ids)]).toEqual(["next-visit-1", "next-visit-2"]);
   });
 
   test("Next visit hides a PAST scheduled appointment (it belongs to history)", () => {

@@ -18,7 +18,7 @@ import { COLORS } from "@/constants/colors";
 import { TYPE, RADIUS, SPACING, MATERIALS, BLUR } from "@/constants/theme";
 import { Card, PressableScale, GlassSurface, RetryButton } from "@/components/ui";
 import { RefreshableScrollView } from "@/components/RefreshableScrollView";
-import { useBookingDetail, useStartThread } from "@/hooks/useProviders";
+import { useBookingDetail, useStartThread, useCancelBooking } from "@/hooks/useProviders";
 import { useCareAccessGrants, useUpdateGrant } from "@/hooks/useCareAccessGrants";
 import { useSharingLive } from "@/hooks/useSharingLive";
 import { usePetProfile } from "@/hooks/usePetProfile";
@@ -153,6 +153,45 @@ export default function BookingSummaryScreen() {
         // A failed start used to just stop the spinner: the button looked dead.
         onError: (e) => Alert.alert(t("adoption.listing.chatErrorTitle"), friendlyErrorMessage(e)),
       },
+    );
+  };
+
+  // The owner can cancel an upcoming booking that is not paid online (pay at the visit, or still unpaid). A booking
+  // already paid online is not offered here yet.
+  const cancelBooking = useCancelBooking();
+  const cancelling = useRef(false);
+  const canCancel =
+    booking != null &&
+    (booking.booking_status === "requested" || booking.booking_status === "confirmed") &&
+    booking.payment_state !== "paid" &&
+    booking.payment_state !== "expired" &&
+    booking.payment_state !== "failed";
+  const confirmCancel = () => {
+    if (!canCancel || cancelBooking.isPending) return;
+    Alert.alert(
+      t("bookingSummary.cancelTitle"),
+      t("bookingSummary.cancelBody", { provider: booking.provider_name || t("dataAccess.provider") }),
+      [
+        { text: t("bookingSummary.cancelKeep"), style: "cancel" },
+        {
+          text: t("bookingSummary.cancelConfirm"),
+          style: "destructive",
+          onPress: () => {
+            if (cancelling.current) return;
+            cancelling.current = true;
+            cancelBooking.mutate(
+              { bookingId: booking.id },
+              {
+                onSuccess: () => refetch(),
+                onError: (e) => Alert.alert(t("bookingSummary.cancelErrorTitle"), friendlyErrorMessage(e)),
+                onSettled: () => {
+                  cancelling.current = false;
+                },
+              },
+            );
+          },
+        },
+      ],
     );
   };
 
@@ -512,6 +551,29 @@ export default function BookingSummaryScreen() {
               <Star size={18} color="#FFF" fill="#FFF" />
               <Text style={[TYPE.headline, { fontWeight: "700", color: "#FFF" }]}>
                 {t("bookingSummary.leaveReview")}
+              </Text>
+            </PressableScale>
+          ) : null}
+
+          {/* Cancel — upcoming bookings not paid online. */}
+          {canCancel ? (
+            <PressableScale
+              accessibilityRole="button"
+              testID="booking-summary-cancel"
+              onPress={confirmCancel}
+              disabled={cancelBooking.isPending}
+              style={{
+                marginTop: SPACING.md,
+                borderRadius: RADIUS.card,
+                borderWidth: 1,
+                borderColor: COLORS.terracotta,
+                paddingVertical: SPACING.md,
+                alignItems: "center",
+                justifyContent: "center",
+              }}
+            >
+              <Text style={[TYPE.headline, { fontWeight: "700", color: COLORS.terracotta }]}>
+                {cancelBooking.isPending ? t("bookingSummary.cancelling") : t("bookingSummary.cancel")}
               </Text>
             </PressableScale>
           ) : null}

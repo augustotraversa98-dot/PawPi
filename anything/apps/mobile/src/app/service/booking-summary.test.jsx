@@ -11,6 +11,7 @@ import { Linking, Alert } from "react-native";
 const mockPush = jest.fn();
 const mockStartThread = jest.fn();
 const mockUpdateGrant = jest.fn();
+const mockCancelBooking = jest.fn();
 let mockDetail;
 let mockGrants;
 let mockPets;
@@ -33,6 +34,7 @@ jest.mock("@/components/RefreshableScrollView", () => {
 jest.mock("@/hooks/useProviders", () => ({
   useBookingDetail: () => mockDetail,
   useStartThread: () => ({ mutate: mockStartThread, isPending: false }),
+  useCancelBooking: () => ({ mutate: mockCancelBooking, isPending: false }),
 }));
 jest.mock("@/hooks/useCareAccessGrants", () => ({
   useCareAccessGrants: () => ({ data: mockGrants }),
@@ -97,6 +99,7 @@ beforeEach(() => {
   mockPush.mockReset();
   mockStartThread.mockReset();
   mockUpdateGrant.mockReset();
+  mockCancelBooking.mockReset();
   mockGrants = [];
   mockPets = [{ id: 3, name: "Rex" }];
   jest.spyOn(Linking, "openURL").mockImplementation(() => Promise.resolve());
@@ -277,6 +280,31 @@ test("Revoke confirms then revokes the grant", async () => {
   fireEvent.press(getByTestId("booking-summary-revoke"));
   expect(Alert.alert).toHaveBeenCalled();
   expect(mockUpdateGrant).toHaveBeenCalledWith({ grantId: 50, action: "revoke" }, expect.any(Object));
+});
+
+test("Cancel booking confirms, then cancels this booking", async () => {
+  Alert.alert.mockImplementation((title, body, buttons) => {
+    buttons.find((b) => b.style === "destructive").onPress();
+  });
+  mockDetail = ok({ ...UPCOMING, payment_state: "in_person" });
+  const { getByTestId } = render(<BookingSummaryScreen />);
+  await waitFor(() => expect(getByTestId("booking-summary-cancel")).toBeTruthy());
+  fireEvent.press(getByTestId("booking-summary-cancel"));
+  expect(Alert.alert).toHaveBeenCalledWith("Cancel this booking?", expect.any(String), expect.any(Array));
+  expect(mockCancelBooking).toHaveBeenCalledWith({ bookingId: "bk-1" }, expect.any(Object));
+});
+
+test("Cancel is not offered for a paid, completed or released booking", async () => {
+  for (const b of [
+    { ...UPCOMING, payment_state: "paid" },
+    COMPLETED,
+    { ...UPCOMING, booking_status: "requested", payment_state: "expired" },
+  ]) {
+    mockDetail = ok(b);
+    const { queryByTestId, unmount } = render(<BookingSummaryScreen />);
+    await waitFor(() => expect(queryByTestId("booking-summary-cancel")).toBeNull());
+    unmount();
+  }
 });
 
 test("share section is HIDDEN for a completed booking (past behavior)", async () => {

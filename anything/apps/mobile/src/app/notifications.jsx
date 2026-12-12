@@ -181,7 +181,7 @@ function bookingDisplay(n, t) {
   if (!payload) {
     return {
       title: t(`notifications.${n.type}Fallback`),
-      message: t("notifications.bookingHint"),
+      message: bookingHintFor(n.type, null, t),
     };
   }
   // F2: force 24h — the app is 24h under es-AR/en-GB (A-34). formatDisplayTime's
@@ -195,7 +195,17 @@ function bookingDisplay(n, t) {
     provider: payload.provider || t("notifications.bookingProviderFallback"),
     date: when,
   });
-  return { title, message: t("notifications.bookingHint") };
+  return { title, message: bookingHintFor(n.type, payload, t) };
+}
+
+// A new or confirmed booking OFFERS to share the pet's health record with that business. It is only an offer: tapping
+// opens the booking, where the owner chooses what to share and for how long. Nothing is shared automatically.
+function bookingHintFor(type, payload, t) {
+  if (type !== "booking_requested" && type !== "booking_confirmed") return t("notifications.bookingHint");
+  return t("notifications.bookingShareHint", {
+    pet: payload?.pet || t("dataAccess.yourPet"),
+    provider: payload?.provider || t("notifications.bookingProviderFallback"),
+  });
 }
 
 // Build the localized title/message for an adoption-application notification (0086). The server
