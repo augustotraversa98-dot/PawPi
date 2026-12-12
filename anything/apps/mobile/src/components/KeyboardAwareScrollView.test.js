@@ -381,3 +381,26 @@ describe("KeyboardAwareScrollView — reveal context", () => {
     expect(() => seen[0].reveal({})).not.toThrow();
   });
 });
+
+describe("direct children (stickyHeaderIndices)", () => {
+  // Storefront with no cover photo: `{cover ? <Cover /> : null}` must not become a child, or index 1 pins the header
+  // card (and its Seguir / Mensaje row) over the scrolling content instead of the tab bar (Tats, 2026-12-12).
+  it("drops empty slots so a sticky index lands on the element the caller counted", () => {
+    const { Text, ScrollView } = require("react-native");
+    const hasCover = false;
+    const api = render(
+      <KeyboardAwareScrollView stickyHeaderIndices={[(hasCover ? 1 : 0) + 1]}>
+        {hasCover ? <Text>cover</Text> : null}
+        <Text>header</Text>
+        <Text>tabs</Text>
+        {false}
+        <Text>panel</Text>
+      </KeyboardAwareScrollView>,
+    );
+    const scroll = api.UNSAFE_getByType(ScrollView);
+    const kids = React.Children.toArray(scroll.props.children);
+    expect(kids).toHaveLength(3);
+    const sticky = kids[scroll.props.stickyHeaderIndices[0]];
+    expect(sticky.props.children.props.children).toBe("tabs");
+  });
+});
