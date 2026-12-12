@@ -88,8 +88,15 @@ export default function BookingSummaryScreen() {
           `${String(holdDate.getHours()).padStart(2, "0")}:${String(holdDate.getMinutes()).padStart(2, "0")}`,
         )
       : null;
+  // Pay-at-the-visit bookings say plainly they are not paid online (and are never released) while still upcoming.
+  const inPersonNote =
+    booking?.payment_state === "in_person" &&
+    (booking?.booking_status === "requested" || booking?.booking_status === "confirmed")
+      ? t("bookingSummary.payment.in_person", { provider: booking.provider_name || t("dataAccess.provider") })
+      : null;
   const paymentNote =
-    booking?.booking_status !== "requested"
+    inPersonNote ??
+    (booking?.booking_status !== "requested"
       ? null
       : booking?.payment_state === "awaiting"
         ? t("bookingSummary.payment.awaiting", { time: holdUntil ?? "" })
@@ -99,7 +106,7 @@ export default function BookingSummaryScreen() {
             ? t("bookingSummary.payment.expired")
             : booking?.payment_state === "failed"
               ? t("bookingSummary.payment.failed")
-              : null;
+              : null);
 
   const paidLabel = booking
     ? money(booking.paid?.amount_cents, booking.paid?.currency)

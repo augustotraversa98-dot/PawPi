@@ -8,7 +8,9 @@
 //     for a slot that was released;
 //   * the busy-slot query (migration 0200) stops counting an unpaid booking once its hold is over.
 //
-// paymentState values (null when the booking carries no online payment: free / pay-in-person / walk credits):
+// paymentState values (null only for a booking paid with walk credits):
+//   'in_person' no online payment: the owner pays the business at the visit (most businesses). It is NOT paid yet,
+//               says so plainly, and it is never released (there is nothing to wait for).
 //   'paid'      the order is paid (webhook-verified)
 //   'awaiting'  not paid yet, still inside the hold — the owner can still complete the payment
 //   'expired'   not paid and the hold is over — the slot was released, nothing was charged
@@ -23,8 +25,8 @@ export function holdExpiresAt(createdAt) {
   return Number.isFinite(t) ? new Date(t + HOLD_MS).toISOString() : null;
 }
 
-export function bookingPaymentState({ order_id, order_status, created_at } = {}, now = Date.now()) {
-  if (order_id == null) return null;
+export function bookingPaymentState({ order_id, order_status, created_at, pay_with_credit } = {}, now = Date.now()) {
+  if (order_id == null) return pay_with_credit === true ? null : 'in_person';
   if (order_status === 'paid') return 'paid';
   if (order_status === 'refunded') return 'refunded';
   if (order_status === 'failed') return 'failed';

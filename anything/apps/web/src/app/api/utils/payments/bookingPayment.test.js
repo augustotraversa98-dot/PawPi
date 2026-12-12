@@ -12,8 +12,9 @@ const NOW = Date.parse('2026-12-12T04:00:00.000Z');
 const minsAgo = (m) => new Date(NOW - m * 60 * 1000).toISOString();
 
 describe('bookingPaymentState', () => {
-  it('no order → null (free / pay in person / credits)', () => {
-    expect(bookingPaymentState({ order_id: null }, NOW)).toBeNull();
+  it('no order → in_person (pays at the visit, never released); walk credits → null', () => {
+    expect(bookingPaymentState({ order_id: null }, NOW)).toBe('in_person');
+    expect(bookingPaymentState({ order_id: null, pay_with_credit: true }, NOW)).toBeNull();
   });
   it('paid / refunded / failed come straight from the order', () => {
     expect(bookingPaymentState({ order_id: 1, order_status: 'paid', created_at: minsAgo(90) }, NOW)).toBe('paid');

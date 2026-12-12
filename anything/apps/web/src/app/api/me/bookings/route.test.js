@@ -53,8 +53,8 @@ describe('GET /api/me/bookings', () => {
     expect(res.status).toBe(200);
     // Ticket B4: each booking carries pay_with_credit (false when the row has none).
     expect(await res.json()).toEqual({
-      upcoming: UPCOMING.map((b) => ({ ...b, pay_with_credit: false, payment_state: null, hold_expires_at: null, pay_url: null })),
-      past: PAST.map((b) => ({ ...b, pay_with_credit: false, payment_state: null, hold_expires_at: null, pay_url: null })),
+      upcoming: UPCOMING.map((b) => ({ ...b, pay_with_credit: false, payment_state: "in_person", hold_expires_at: null, pay_url: null })),
+      past: PAST.map((b) => ({ ...b, pay_with_credit: false, payment_state: "in_person", hold_expires_at: null, pay_url: null })),
     });
 
     // The two main SELECTs are calls 0 (upcoming) + 1 (past), and the only queries.
@@ -141,7 +141,7 @@ describe('GET /api/me/bookings', () => {
     const res = await pending;
     expect(res.status).toBe(200);
     expect(await res.json()).toEqual({
-      upcoming: [{ id: 1, pay_with_credit: false, payment_state: null, hold_expires_at: null, pay_url: null }],
+      upcoming: [{ id: 1, pay_with_credit: false, payment_state: "in_person", hold_expires_at: null, pay_url: null }],
       past: [{ id: 2, pay_with_credit: true, payment_state: null, hold_expires_at: null, pay_url: null }],
     });
     expect(sql).toHaveBeenCalledTimes(2);

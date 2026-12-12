@@ -2109,7 +2109,8 @@
       "awaiting": "Your slot is held until {{time}} while you pay. Finish the payment to keep it; the business confirms after that.",
       "paid": "Paid. {{provider}} will confirm your booking soon.",
       "expired": "The payment wasn't completed within 30 minutes, so the slot was released. Nothing was charged. Book again to pick a time.",
-      "failed": "Mercado Pago declined the payment, so the slot was released. Nothing was charged. Book again to try another card."
+      "failed": "Mercado Pago declined the payment, so the slot was released. Nothing was charged. Book again to try another card.",
+      "in_person": "Not paid online. You pay {{provider}} at the visit, so your time is kept without paying now."
     }
   },
   "storefront": {
@@ -2242,7 +2243,8 @@
       "paid": "Paid · awaiting confirmation",
       "expired": "Not paid · slot released",
       "failed": "Payment declined",
-      "refunded": "Refunded"
+      "refunded": "Refunded",
+      "in_person": "Not paid online · pay at the visit"
     }
   },
   "adoption": {

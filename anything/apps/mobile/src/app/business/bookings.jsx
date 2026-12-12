@@ -102,6 +102,15 @@ function BookingCard({ booking, t, onConfirm, onDecline, onStartWalk, acting, hi
         </Text>
         <StatusChip status={booking.booking_status} paymentState={booking.payment_state} t={t} />
       </View>
+      {booking.payment_state === "in_person" &&
+      (booking.booking_status === "requested" || booking.booking_status === "confirmed") ? (
+        <Text
+          testID={`business-booking-${booking.id}-in-person`}
+          style={[TYPE.caption, { color: COLORS.mutedBrown, fontWeight: "700", marginTop: 4 }]}
+        >
+          {t("bookingStatus.payment.in_person")}
+        </Text>
+      ) : null}
 
       <Text style={[TYPE.headline, { color: COLORS.warmBrown, marginTop: 6 }]} numberOfLines={1}>
         {booking.service_name || booking.title || t("business.bookings.noService")}

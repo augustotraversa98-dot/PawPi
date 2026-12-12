@@ -242,7 +242,7 @@ describe('GET /api/providers/[id]/bookings?view=calendar (ticket 2.24)', () => {
 });
 
 describe('GET /api/providers/[id]/bookings payment state', () => {
-  it('an unpaid booking past its hold reads expired; a paid one reads paid; a free one has none', async () => {
+  it('an unpaid booking past its hold reads expired; a paid one reads paid; one without an online payment reads in_person', async () => {
     const old = new Date(Date.now() - 60 * 60 * 1000).toISOString();
     const ROWS = [
       { id: 1, order_id: 80, order_status: 'pending', created_at: old },
@@ -255,7 +255,7 @@ describe('GET /api/providers/[id]/bookings payment state', () => {
       .mockResolvedValueOnce([ACTIVE_MEMBERSHIP])
       .mockResolvedValueOnce(ROWS);
     const body = await (await GET(inboxReq(), PARAMS)).json();
-    expect(body.bookings.map((b) => b.payment_state)).toEqual(['expired', 'paid', null]);
+    expect(body.bookings.map((b) => b.payment_state)).toEqual(['expired', 'paid', 'in_person']);
     expect(body.bookings.every((b) => !('pay_url' in b))).toBe(true);
   });
 });

@@ -73,6 +73,7 @@ const PAYMENT_COLORS = {
   expired: "#B23B30",
   failed: "#B23B30",
   refunded: "#7A6254",
+  in_person: "#7A6254",
 };
 
 function StatusBadge({ status, lang }) {
@@ -341,7 +342,9 @@ export default function BookingsInbox({ providerId }) {
           return (
             <div>
               <StatusBadge status={info.getValue()} lang={lang} />
-              {pay && t.payment?.[pay] ? (
+              {pay && t.payment?.[pay] &&
+              // pays-at-the-visit only matters while the booking is still upcoming
+              (pay !== "in_person" || info.getValue() === "requested" || info.getValue() === "confirmed") ? (
                 <div
                   className="mt-1 text-xs font-semibold"
                   style={{ color: PAYMENT_COLORS[pay] ?? "#7A6254" }}

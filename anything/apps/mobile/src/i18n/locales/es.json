@@ -2109,7 +2109,8 @@
       "awaiting": "Tu turno queda reservado hasta las {{time}} mientras pagás. Completá el pago para no perderlo; después el negocio lo confirma.",
       "paid": "Pagado. {{provider}} va a confirmar tu turno pronto.",
       "expired": "El pago no se completó en 30 minutos, así que el turno se liberó. No se cobró nada. Reservá de nuevo para elegir un horario.",
-      "failed": "Mercado Pago rechazó el pago, así que el turno se liberó. No se cobró nada. Reservá de nuevo para probar con otra tarjeta."
+      "failed": "Mercado Pago rechazó el pago, así que el turno se liberó. No se cobró nada. Reservá de nuevo para probar con otra tarjeta.",
+      "in_person": "Sin pago online. Le pagás a {{provider}} en el lugar, así que tu turno queda reservado sin pagar ahora."
     }
   },
   "storefront": {
@@ -2242,7 +2243,8 @@
       "paid": "Pagado · falta confirmar",
       "expired": "Sin pagar · turno liberado",
       "failed": "Pago rechazado",
-      "refunded": "Reembolsado"
+      "refunded": "Reembolsado",
+      "in_person": "Sin pago online · paga en el lugar"
     }
   },
   "adoption": {
