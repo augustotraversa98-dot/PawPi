@@ -2,7 +2,7 @@
 // hours, services and products for them to accept or edit (Profile page).
 
 // Brand names, the same in both languages.
-export const SAME_IN_BOTH = ["review.instagram", "review.facebook"];
+export const SAME_IN_BOTH = ["review.instagram", "review.facebook", "site.looks.clinico"];
 
 export default {
   en: {
@@ -21,7 +21,7 @@ export default {
       label: "About your business",
       placeholder:
         "For example: We're a grooming salon in Palermo. Open Monday to Friday 9 to 6 and Saturdays 10 to 2. A bath is 15,000 and takes an hour, a full cut is 25,000. We also sell food and collars.",
-      record: "Talk",
+      record: "Dictate with my voice",
       stop: "Stop ({seconds}s)",
       transcribing: "Writing down what you said…",
       recordHint: "Talk as long as you like, up to {seconds} seconds per take. You can talk again to add more.",
@@ -81,7 +81,7 @@ export default {
       colourNone: "Pick your colour",
       colourReset: "Use PawPi colours",
       look: "Look",
-      looks: { calido: "Warm", clinico: "Clinical", jugueton: "Playful" },
+      looks: { calido: "Modern", clinico: "Editorial", jugueton: "Shop" },
       unavailable: "Websites are not switched on yet. Check back soon.",
       colourLater: "Your own colour isn't switched on yet. Everything else was saved.",
     },
@@ -109,7 +109,7 @@ export default {
   es: {
     title: "Armamos tu negocio por vos",
     subtitle: "Leemos tu sitio web, o simplemente contanos de tu negocio. Completamos todo para que lo revises.",
-    tabs: { website: "Desde mi sitio web", talk: "Contanos" },
+    tabs: { website: "Desde mi sitio web", talk: "Contándonos" },
     website: {
       label: "Tu sitio web",
       placeholder: "tunegocio.com.ar",
@@ -122,7 +122,7 @@ export default {
       label: "Sobre tu negocio",
       placeholder:
         "Por ejemplo: Somos una peluquería canina en Palermo. Abrimos de lunes a viernes de 9 a 18 y los sábados de 10 a 14. El baño sale 15.000 y dura una hora, el corte completo 25.000. También vendemos alimento y collares.",
-      record: "Hablar",
+      record: "Dictar con mi voz",
       stop: "Parar ({seconds} s)",
       transcribing: "Escribiendo lo que dijiste…",
       recordHint: "Hablá todo lo que quieras, hasta {seconds} segundos por vez. Podés volver a hablar para sumar más.",
@@ -182,7 +182,7 @@ export default {
       colourNone: "Elegí tu color",
       colourReset: "Usar los colores de PawPi",
       look: "Estilo",
-      looks: { calido: "Cálido", clinico: "Clínico", jugueton: "Juguetón" },
+      looks: { calido: "Moderno", clinico: "Editorial", jugueton: "Tienda" },
       unavailable: "Los sitios web todavía no están activados. Volvé a mirar pronto.",
       colourLater: "Tu propio color todavía no está activado. Guardamos todo lo demás.",
     },

@@ -1,6 +1,6 @@
 // The website screen (/provider/site): PawPi Sites, the business's own website generated from its PawPi data.
 
-export const SAME_IN_BOTH = ["checklist.logo", "form.whatsappPlaceholder", "assistant.fields.whatsapp", "assistant.minutes"];
+export const SAME_IN_BOTH = ["checklist.logo", "form.whatsappPlaceholder", "assistant.fields.whatsapp", "assistant.minutes", "look.clinico"];
 
 export default {
   en: {
@@ -38,9 +38,9 @@ export default {
     },
     look: {
       heading: "Look",
-      calido: "Warm",
-      clinico: "Clinical",
-      jugueton: "Playful",
+      calido: "Modern",
+      clinico: "Editorial",
+      jugueton: "Shop",
       colour: "Your brand colour",
       colourNone: "Use your own colour",
       colourSave: "Save colour",
@@ -144,9 +144,9 @@ export default {
     },
     look: {
       heading: "Estilo",
-      calido: "Cálido",
-      clinico: "Clínico",
-      jugueton: "Juguetón",
+      calido: "Moderno",
+      clinico: "Editorial",
+      jugueton: "Tienda",
       colour: "El color de tu marca",
       colourNone: "Usar tu propio color",
       colourSave: "Guardar color",

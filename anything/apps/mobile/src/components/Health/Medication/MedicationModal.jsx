@@ -57,6 +57,9 @@ import { useRoutineMeds } from "@/hooks/useRoutineMeds";
 import { canonicalizeDateValue } from "@/utils/canonicalDateTime";
 import { friendlyErrorMessage } from "@/utils/appAlert";
 import useSingleFlight from "@/hooks/useSingleFlight";
+import useRoutinesStore from "@/store/routinesStore";
+import { reminderRoutine } from "@/utils/documentNextSteps";
+import { getLocalPostDateString } from "@/utils/dateUtils";
 
 const C = {
   cream: COLORS.cream,
@@ -335,7 +338,18 @@ export default function MedicationModal({
     try {
       if (editingId) await updateMed.mutateAsync({ id: editingId, ...payload });
       else await createMed.mutateAsync(payload);
-      closeForm();
+    } catch (e) {
+      Alert.alert(t("common.error"), friendlyErrorMessage(e, "common.couldNotSave"));
+      return;
+    }
+    closeForm();
+    // A new medication with a clear daily frequency ("cada 12 horas", "twice a day") gets its dose reminders, the same
+    // Medical Care routine Quick add and the vet-document review create (editable later in Reminders).
+    if (editingId) return;
+    const routine = reminderRoutine("medications", { name: payload.name, dose: medDose, frequency: medFrequency }, { petId, today: getLocalPostDateString() });
+    if (!routine) return;
+    try {
+      await useRoutinesStore.getState().addRoutine(routine);
     } catch (e) {
       Alert.alert(t("common.error"), friendlyErrorMessage(e, "common.couldNotSave"));
     }

@@ -146,8 +146,68 @@ describe("renderSiteHtml", () => {
 
   it("ignores a stored colour that is not a hex colour", () => {
     const html = renderSiteHtml(model({ site: { brand_color: "red}body{display:none" } }), { url: URL_ });
-    expect(html).not.toContain("display:none");
+    expect(html).not.toContain("red}body{display:none");
+    expect(html).not.toContain("body{display:none");
     expect(html).toContain(".btn.primary{background:#FF6F61");
+  });
+});
+
+describe("landing-page layout", () => {
+  it("has a sticky nav, section anchors, a phone action bar and motion only behind reduced-motion", () => {
+    const html = renderSiteHtml(model(), { lang: "es", url: URL_, bookUrl: "https://apps.apple.com/x" });
+    expect(html).toContain('<nav class="nav"');
+    expect(html).toContain('href="#servicios"');
+    expect(html).toContain('<div class="mbar">');
+    expect(html).toContain("@media (prefers-reduced-motion:no-preference)");
+    expect(html).toContain("@supports (animation-timeline:view())");
+    // Every keyframe animation is declared inside the no-preference block.
+    const css = html.slice(html.indexOf("<style>"), html.indexOf("</style>"));
+    const before = css.slice(0, css.indexOf("@media (prefers-reduced-motion:no-preference)"));
+    expect(before).not.toMatch(/animation:/);
+    expect(html.match(/<script/g)).toHaveLength(1);
+  });
+
+  it("leaves out what the business has not filled in (no empty sections)", () => {
+    const html = renderSiteHtml(model({ services: [], products: [], site: { whatsapp: null, about: null }, provider: { bio: null } }), {
+      lang: "en",
+      url: URL_,
+    });
+    expect(html).not.toContain('id="servicios"');
+    expect(html).not.toContain('id="productos"');
+    expect(html).not.toContain('id="nosotros"');
+    expect(html).not.toContain('class="marquee"');
+    expect(html).not.toContain("wa.me");
+  });
+});
+
+describe("templates", () => {
+  it("renders each look as its own layout from the same facts", () => {
+    const html = (theme) => renderSiteHtml(model({ site: { theme } }), { lang: "es", url: URL_, bookUrl: "https://apps.apple.com/x" });
+    const modern = html("calido");
+    const editorial = html("clinico");
+    const shop = html("jugueton");
+    expect(modern).toContain('<body class="l-calido');
+    expect(modern).toContain('class="big ');
+    expect(editorial).toContain('<body class="l-clinico');
+    expect(editorial).toContain('class="ed-row');
+    expect(editorial).toContain('class="ed-quote');
+    expect(shop).toContain('<body class="l-jugueton');
+    expect(shop).toContain('class="bd-cards bd-shop"');
+    // Products come before services in the shop layout.
+    expect(shop.indexOf('id="productos"')).toBeLessThan(shop.indexOf('id="servicios"'));
+    for (const page of [modern, editorial, shop]) {
+      expect(page).toContain("<h1>Northside Veterinary Clinic</h1>");
+      expect(page).toContain("$ 25.000");
+      expect(page).toContain("Excelente atención");
+      expect(page).toContain("Av. Siempreviva 742, CABA");
+      expect(page.match(/<script/g)).toHaveLength(1);
+    }
+  });
+
+  it("shows only real numbers in the stats rows", () => {
+    const html = renderSiteHtml(model({ site: { theme: "jugueton" }, provider: { review_count: 0, avg_rating: null }, products: [] }), { url: URL_ });
+    expect(html).not.toContain("Puntaje promedio");
+    expect(html).toContain("<b>1</b><span>Servicios</span>");
   });
 });
 

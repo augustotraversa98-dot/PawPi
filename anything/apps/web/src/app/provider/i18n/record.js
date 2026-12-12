@@ -5,6 +5,7 @@
 export default {
   en: {
     back: "Back to bookings",
+    backToRecords: "Back to medical records",
     title: "Clinical record — {name}",
     thisPet: "this pet",
     consent:
@@ -174,6 +175,7 @@ export default {
   },
   es: {
     back: "Volver a las reservas",
+    backToRecords: "Volver a historias clínicas",
     title: "Historia clínica — {name}",
     thisPet: "esta mascota",
     consent:

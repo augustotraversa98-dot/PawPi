@@ -3,7 +3,7 @@ import { resolveUserId } from "@/app/api/utils/currentUser";
 import { CareAccessError } from "@/app/api/utils/careAccess";
 import { addForProvider, providerMayAdd } from "@/app/api/utils/sharedWrites";
 import { discardVetFile, documentData, readVetFile, storeVetFile } from "@/app/api/utils/vetFile";
-import { MAX_UPLOAD_BYTES } from "@/app/api/utils/uploadValidation";
+import { MAX_PRIVATE_UPLOAD_BYTES } from "@/app/api/utils/uploadValidation";
 import { withRateLimit } from "@/app/api/utils/rateLimit";
 import { withRequestContext } from "@/app/api/utils/requestContext";
 
@@ -60,7 +60,7 @@ async function receive(request, context) {
     if (!form || !String(form.get("name") ?? "").trim()) {
       return Response.json({ error: "name and file are required" }, { status: 400 });
     }
-    const file = await readVetFile(form.get("file"), MAX_UPLOAD_BYTES);
+    const file = await readVetFile(form.get("file"), MAX_PRIVATE_UPLOAD_BYTES);
     if (file.status) {
       return Response.json({ error: "That file cannot be added", code: file.code }, { status: file.status });
     }

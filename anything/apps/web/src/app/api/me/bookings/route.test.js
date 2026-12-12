@@ -10,6 +10,9 @@ import { auth } from '@/auth';
 import sql from '@/app/api/utils/sql';
 import { resolveOrCreateUserId } from '@/app/api/utils/currentUser';
 
+vi.mock('@/app/api/utils/payments/bookingHolds', () => ({
+  releaseExpiredBookingHolds: vi.fn(async () => ({ released: 0 })),
+}));
 vi.mock('@/auth', () => ({ auth: vi.fn() }));
 vi.mock('@/app/api/utils/sql', () => ({ default: vi.fn() }));
 vi.mock('@/app/api/utils/currentUser', () => ({ resolveOrCreateUserId: vi.fn() }));
@@ -48,13 +51,14 @@ describe('GET /api/me/bookings', () => {
 
     const res = await GET(req());
     expect(res.status).toBe(200);
-    // Ticket B4: each booking carries pay_with_credit (false here — the flag query returns none).
+    // Ticket B4: each booking carries pay_with_credit (false when the row has none).
     expect(await res.json()).toEqual({
-      upcoming: UPCOMING.map((b) => ({ ...b, pay_with_credit: false })),
-      past: PAST.map((b) => ({ ...b, pay_with_credit: false })),
+      upcoming: UPCOMING.map((b) => ({ ...b, pay_with_credit: false, payment_state: "in_person", hold_expires_at: null, pay_url: null })),
+      past: PAST.map((b) => ({ ...b, pay_with_credit: false, payment_state: "in_person", hold_expires_at: null, pay_url: null })),
     });
 
-    // The two main SELECTs are calls 0 (upcoming) + 1 (past); the B4 flag queries follow them.
+    // The two main SELECTs are calls 0 (upcoming) + 1 (past), and the only queries.
+    expect(sql).toHaveBeenCalledTimes(2);
     for (const call of sql.mock.calls.slice(0, 2)) {
       const text = (call?.[0] ?? []).join(' ');
       expect(text).toContain('FROM vet_appointments');
@@ -63,6 +67,7 @@ describe('GET /api/me/bookings', () => {
       // provider_slug is needed to route a tapped booking row to its per-service screen
       // (the mobile My Hub, ticket 2.14 follow-up).
       expect(text).toContain('pr.slug AS provider_slug');
+      expect(text).toContain('va.pay_with_credit');
     }
     // owner id (7) is bound, NOT a provider id.
     const boundValues = sql.mock.calls.flatMap((c) => c.slice(1));
@@ -116,17 +121,16 @@ describe('GET /api/me/bookings', () => {
     );
   });
 
-  // Speed (health sweep 2026-12-08): the database is in another region, so each sequential round
-  // trip adds real latency to the owner hub, which polls this route. The two lists are fetched
-  // together and the credit flags come from ONE lookup over both lists.
-  it('issues upcoming + past together and looks up credit flags once for both lists', async () => {
+  // Speed (health sweep 2026-12-08, 2026-12-11): the database is in another region, so each
+  // sequential round trip adds real latency to the owner hub, which polls this route. The two lists
+  // are fetched together and pay_with_credit comes back in the same rows: one round trip in total.
+  it('issues upcoming + past together and reads pay_with_credit in the same queries (no third lookup)', async () => {
     auth.mockResolvedValue(SESSION);
     let release;
     const gate = new Promise((r) => { release = r; });
     sql
-      .mockImplementationOnce(() => gate.then(() => [{ id: 1 }]))
-      .mockImplementationOnce(() => gate.then(() => [{ id: 2 }]))
-      .mockResolvedValueOnce([{ id: 2, pay_with_credit: true }]);
+      .mockImplementationOnce(() => gate.then(() => [{ id: 1, pay_with_credit: null }]))
+      .mockImplementationOnce(() => gate.then(() => [{ id: 2, pay_with_credit: true }]));
 
     const pending = GET(req());
     await new Promise((r) => setTimeout(r, 0));
@@ -137,12 +141,40 @@ describe('GET /api/me/bookings', () => {
     const res = await pending;
     expect(res.status).toBe(200);
     expect(await res.json()).toEqual({
-      upcoming: [{ id: 1, pay_with_credit: false }],
-      past: [{ id: 2, pay_with_credit: true }],
+      upcoming: [{ id: 1, pay_with_credit: false, payment_state: "in_person", hold_expires_at: null, pay_url: null }],
+      past: [{ id: 2, pay_with_credit: true, payment_state: null, hold_expires_at: null, pay_url: null }],
     });
-    expect(sql).toHaveBeenCalledTimes(3);
-    const flagCall = sql.mock.calls[2];
-    expect((flagCall[0] ?? []).join(' ')).toContain('pay_with_credit');
-    expect(flagCall.slice(1)).toEqual([[1, 2]]);
+    expect(sql).toHaveBeenCalledTimes(2);
+    for (const text of allQueryTexts()) expect(text).not.toContain('WHERE id = ANY(');
+  });
+});
+
+describe("GET /api/me/bookings payment state", () => {
+  beforeEach(() => auth.mockResolvedValue(SESSION));
+  it("a paid booking still inside its hold reads 'awaiting' with a pay link; the helper columns never leak", async () => {
+    const created = new Date(Date.now() - 5 * 60 * 1000).toISOString();
+    sql
+      .mockResolvedValueOnce([
+        { id: 9, order_id: 81, order_status: "pending", created_at: created, payment_preference_id: "pref-1" },
+      ])
+      .mockResolvedValueOnce([]);
+    const body = await (await GET(new Request("http://localhost/api/me/bookings"))).json();
+    const b = body.upcoming[0];
+    expect(b.payment_state).toBe("awaiting");
+    expect(b.pay_url).toBe("https://www.mercadopago.com.ar/checkout/v1/redirect?pref_id=pref-1");
+    expect(typeof b.hold_expires_at).toBe("string");
+    expect(b).not.toHaveProperty("payment_preference_id");
+  });
+
+  it("past the hold an unpaid booking reads 'expired' with no pay link", async () => {
+    const created = new Date(Date.now() - 31 * 60 * 1000).toISOString();
+    sql
+      .mockResolvedValueOnce([
+        { id: 9, order_id: 81, order_status: "pending", created_at: created, payment_preference_id: "pref-1" },
+      ])
+      .mockResolvedValueOnce([]);
+    const b = (await (await GET(new Request("http://localhost/api/me/bookings"))).json()).upcoming[0];
+    expect(b.payment_state).toBe("expired");
+    expect(b.pay_url).toBeNull();
   });
 });

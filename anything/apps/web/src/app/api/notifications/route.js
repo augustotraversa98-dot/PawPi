@@ -4,6 +4,7 @@ import { resolveUserId } from "@/app/api/utils/currentUser";
 import { withRequestContext } from "@/app/api/utils/requestContext";
 import { isNotifV2Enabled, softV2 } from "@/app/api/utils/notifV2";
 import { FINDER_RETENTION_DAYS } from "@/app/api/utils/finderRetention";
+import { aliasForLegacyClient, clientTypesVersion } from "@/app/api/utils/notificationLegacyTypes";
 
 // GET /api/notifications — the caller's own notifications, newest first, paginated
 // (ticket 2.26). RECIPIENT-SCOPED: the WHERE filter + the owner RLS policy both bind to
@@ -29,7 +30,7 @@ async function GET(request) {
     );
     const offset = Math.max(parseInt(searchParams.get("offset") || "0", 10) || 0, 0);
 
-    const notifications = await sql`
+    const rows = await sql`
       SELECT
         n.id,
         n.type,
@@ -49,6 +50,12 @@ async function GET(request) {
         END AS finder_contact,
         n.read_at,
         n.created_at,
+        -- A paw / bark / welcome paw is about a POST (subject_ref = post id): the post's pet comes along so a tap opens
+        -- that dog's profile with the post open. NULL once the post is gone (the app then says it is no longer there).
+        CASE
+          WHEN n.type IN ('paw', 'bark', 'welcome') AND n.subject_ref ~ '^[0-9]{1,18}$'
+            THEN (SELECT sp.pet_id FROM posts sp WHERE sp.id = n.subject_ref::bigint AND sp.hidden_at IS NULL)
+        END AS subject_pet_id,
         -- PRIVACY (QA 2026-10-16 bug 04): the display name only — username can be e-mail derived.
         NULLIF(BTRIM(a.full_name), '') AS actor_username,
         a.avatar_url AS actor_avatar
@@ -58,6 +65,8 @@ async function GET(request) {
       ORDER BY n.created_at DESC, n.id DESC
       LIMIT ${limit} OFFSET ${offset}
     `;
+    // An older app build gets newer types as the closest type it renders (utils/notificationLegacyTypes).
+    const notifications = aliasForLegacyClient(rows, clientTypesVersion(searchParams));
 
     // Notifications v2 (flag): how many of the caller's DB notifications are unread, so the app's bell badge counts
     // them (it used to count only local reminders + pending access requests). Absent while the flag is off, which is

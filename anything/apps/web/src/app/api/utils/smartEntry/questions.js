@@ -28,6 +28,8 @@ const COPY = {
     note_date: "What date is the note for?",
     pet: "Which pet is this for?",
     end_date: "Until which day did this happen?",
+    days: "Which days was it?",
+    repeatOrOnce: "Does it repeat, or is it a single dose?",
     badDate: "That date doesn't look right. Which date was it?",
     overdue: (date) => `This was due on ${date}. When do you want to be reminded?`,
     typicalHint: "Typical interval. Confirm it with your vet.",
@@ -58,6 +60,8 @@ const COPY = {
     note_date: "¿De qué fecha es la nota?",
     pet: "¿Para qué mascota es?",
     end_date: "¿Hasta qué día pasó esto?",
+    days: "¿Qué días fue?",
+    repeatOrOnce: "¿Se repite o es una sola dosis?",
     badDate: "Esa fecha no parece correcta. ¿Qué fecha fue?",
     overdue: (date) => `Esto tocaba el ${date}. ¿Cuándo querés que te lo recordemos?`,
     typicalHint: "Intervalo habitual. Confirmalo con tu veterinario.",
@@ -73,6 +77,7 @@ export function missingQuestion(locale, type, field) {
   return entry?.[type] ?? entry?.medication ?? null;
 }
 
+export const repeatQuestion = (locale) => copyFor(locale).repeatOrOnce;
 export const badDateQuestion = (locale) => copyFor(locale).badDate;
 export const overdueQuestion = (locale, day) => copyFor(locale).overdue(displayDate(day, locale));
 export const typicalHint = (locale) => copyFor(locale).typicalHint;

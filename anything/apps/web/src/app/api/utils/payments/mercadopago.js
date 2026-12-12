@@ -21,6 +21,7 @@ import {
 } from './config';
 import { thirdPartySignal } from '../thirdPartyFetch';
 import { orderKindLabel, orderTitle } from './orderLabel';
+import { BOOKING_PAYMENT_HOLD_MINUTES } from './bookingPayment';
 
 export const RAIL = 'mercadopago';
 
@@ -69,8 +70,54 @@ export async function exchangeOAuthCode(code) {
     accessToken: data.access_token,
     refreshToken: data.refresh_token ?? null,
     accountRef: data.user_id != null ? String(data.user_id) : null,
-    meta: { scope: data.scope ?? null, expires_in: data.expires_in ?? null },
+    meta: tokenMeta(data),
   };
+}
+
+// Renew a provider's OAuth access token with its refresh_token (POST /oauth/token,
+// grant_type=refresh_token). MercadoPago access tokens live 180 days; the daily payments
+// cron renews them before they lapse so a vet's checkout never silently stops working.
+// Returns the same shape as exchangeOAuthCode. Never logs or echoes the tokens.
+export async function refreshOAuthToken(refreshToken) {
+  const cfg = mercadopagoConfig();
+  if (!cfg) throw new PaymentsNotConfiguredError(RAIL);
+  if (!refreshToken) throw new ProviderPaymentAccountError(RAIL, 'token_invalid');
+  const res = await fetch('https://api.mercadopago.com/oauth/token', {
+    signal: thirdPartySignal(), method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({
+      grant_type: 'refresh_token',
+      client_id: cfg.clientId,
+      client_secret: cfg.clientSecret,
+      refresh_token: refreshToken,
+    }),
+  });
+  if (!res.ok) {
+    // 400 invalid_grant = the refresh token was revoked/expired: only a reconnect fixes it.
+    if (res.status === 400 || res.status === 401) {
+      throw new ProviderPaymentAccountError(RAIL, 'token_invalid');
+    }
+    throw new Error(`MercadoPago token refresh failed (${res.status})`);
+  }
+  const data = await res.json();
+  if (!data?.access_token) throw new Error('MercadoPago token refresh returned no access_token');
+  return {
+    accessToken: data.access_token,
+    refreshToken: data.refresh_token ?? null,
+    accountRef: data.user_id != null ? String(data.user_id) : null,
+    meta: tokenMeta(data),
+  };
+}
+
+// Non-secret token metadata we keep in provider_payment_accounts.meta. `expires_at` is an
+// absolute ISO time so the refresh sweep never has to guess when the token was issued.
+export function tokenMeta(data, now = Date.now()) {
+  const expiresIn = Number(data?.expires_in);
+  const meta = { scope: data?.scope ?? null, expires_in: data?.expires_in ?? null };
+  if (Number.isFinite(expiresIn) && expiresIn > 0) {
+    meta.expires_at = new Date(now + expiresIn * 1000).toISOString();
+  }
+  return meta;
 }
 
 // ── Checkout ─────────────────────────────────────────────────────────────────
@@ -134,6 +181,20 @@ export async function createCheckout({ order, account, idempotencyKey, payer }) 
   // checklist REQUIRES valid HTTPS return URLs; auto_return only fires when back_urls is
   // present, so we set them together and ONLY when a public https base is configured
   // (same omit-in-tests/local guard as notification_url — never send a bad/localhost URL).
+  // A BOOKING holds its slot only for BOOKING_PAYMENT_HOLD_MINUTES (bookingPayment.js); after that the slot is released
+  // to other owners. Expire the preference at the same moment so nobody can pay late for a slot that is no longer
+  // theirs (MercadoPago then refuses the payment and nothing is charged).
+  if (order.kind === 'booking') {
+    const now = Date.now();
+    preference.expires = true;
+    preference.expiration_date_from = mpDate(now - 60 * 1000);
+    preference.expiration_date_to = mpDate(now + BOOKING_PAYMENT_HOLD_MINUTES * 60 * 1000);
+    // Instant answers only: binary_mode makes MercadoPago approve or reject on the spot (no "in review" payment that
+    // could be approved hours after the slot was released), and cash/ATM tickets (Rapipago, Pago Fácil, …) are
+    // excluded because they are paid days later.
+    preference.binary_mode = true;
+    preference.payment_methods = { excluded_payment_types: [{ id: 'ticket' }, { id: 'atm' }] };
+  }
   const back = backUrls();
   if (back) {
     preference.back_urls = back;
@@ -150,6 +211,9 @@ export async function createCheckout({ order, account, idempotencyKey, payer }) 
     body: JSON.stringify(preference),
   });
   if (!res.ok) {
+    // 401 = the provider's stored token was revoked or expired: they must reconnect. Say so
+    // plainly (409 account_token_invalid) instead of a generic 500.
+    if (res.status === 401) throw new ProviderPaymentAccountError(RAIL, 'token_invalid');
     throw new Error(`MercadoPago checkout failed (${res.status})`);
   }
   const data = await res.json();
@@ -275,7 +339,19 @@ export async function getPaymentStatus({ externalId, account }) {
     // We set external_reference to the ORDER id in the preference; the webhook uses it to confirm the fetched
     // payment really belongs to the order it located.
     externalReference: data.external_reference != null ? String(data.external_reference) : null,
+    // For the business's records: MercadoPago's operation number, when it was approved and how it was paid.
+    paymentId: data.id != null ? String(data.id) : null,
+    approvedAt: typeof data.date_approved === 'string' ? data.date_approved : null,
+    method: describeMethod(data),
   };
+}
+
+// "visa ···· 4242", "account_money", … — never more than the brand and the last four digits.
+function describeMethod(data) {
+  const brand = typeof data?.payment_method_id === 'string' ? data.payment_method_id : null;
+  const last4 = typeof data?.card?.last_four_digits === 'string' ? data.card.last_four_digits : null;
+  if (!brand) return null;
+  return last4 ? `${brand} ···· ${last4}` : brand;
 }
 
 // ── Refund ───────────────────────────────────────────────────────────────────
@@ -358,4 +434,9 @@ function safeEqualHex(a, b) {
   const bb = Buffer.from(String(b), 'hex');
   if (ab.length !== bb.length || ab.length === 0) return false;
   return timingSafeEqual(ab, bb);
+}
+
+// MercadoPago date format for preference expiry: ISO 8601 with milliseconds and an explicit offset.
+function mpDate(ms) {
+  return new Date(ms).toISOString().replace('Z', '+00:00');
 }

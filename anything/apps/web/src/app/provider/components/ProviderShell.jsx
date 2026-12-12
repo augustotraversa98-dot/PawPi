@@ -4,8 +4,6 @@ import { useNavigate, Link } from "react-router";
 import {
   CalendarCheck,
   Building2,
-  Tag,
-  MapPin,
   Users,
   Stethoscope,
   DollarSign,
@@ -16,11 +14,11 @@ import {
   MailCheck,
   Home,
   GraduationCap,
-  ShoppingBag,
   LayoutDashboard,
   Store,
   CalendarDays,
-  CalendarClock,
+  Clock,
+  ArrowLeft,
   Pill,
   Shield,
   Globe,
@@ -37,7 +35,7 @@ import {
   useMyProviderInvites,
 } from "../hooks/useProviders";
 import { useProviderSelection } from "../store/providerSelection";
-import { BOOKABLE_CAPS } from "../lib/storefrontTabs";
+import { BOOKABLE_CAPS, SHOP_CAPS } from "../lib/storefrontTabs";
 import shellCopy from "../i18n/shell";
 import { useProviderCopy } from "../i18n/lib/useProviderCopy";
 import { plural } from "../i18n/lib/format";
@@ -46,6 +44,7 @@ import { serverErrorMessage } from "../i18n/lib/serverError";
 import CreateProviderForm from "./CreateProviderForm";
 import PanelLanguageSwitch from "./PanelLanguageSwitch";
 import PanelVoice from "./PanelVoice";
+import PanelSearch from "./PanelSearch";
 
 // Dashboard sections. Bookings (c1), Profile (c2a), Services + Locations (c2b),
 // Staff (c2c), Clinical (c3), Chats (2.5), Sales (2.69) are wired and navigate to
@@ -59,140 +58,38 @@ import PanelVoice from "./PanelVoice";
 // changes. `null` = the headerless top group. NAV_ITEMS is ordered to match the
 // grouped render (top → schedule → store → care → business); nothing is hidden.
 const NAV_ITEMS = [
-  {
-    key: "dashboard",
-    Icon: LayoutDashboard,
-    enabled: true,
-    href: "/provider",
-    group: null,
-  },
-  {
-    key: "chats",
-    Icon: MessageSquare,
-    enabled: true,
-    href: "/provider/chats",
-    group: null,
-  },
-  {
-    key: "bookings",
-    Icon: CalendarCheck,
-    enabled: true,
-    href: "/provider/bookings",
-    group: "schedule",
-  },
-  {
-    key: "calendar",
-    Icon: CalendarDays,
-    enabled: true,
-    href: "/provider/calendar",
-    group: "schedule",
-  },
-  {
-    key: "calendar-import",
-    Icon: CalendarClock,
-    enabled: true,
-    href: "/provider/calendar-import",
-    group: "schedule",
-  },
-  {
-    key: "storefront",
-    Icon: Store,
-    enabled: true,
-    href: "/provider/storefront",
-    group: "store",
-  },
-  {
-    key: "site",
-    Icon: Globe,
-    enabled: true,
-    href: "/provider/site",
-    group: "store",
-  },
-  {
-    key: "services",
-    Icon: Tag,
-    enabled: true,
-    href: "/provider/services",
-    group: "store",
-  },
-  {
-    key: "shop",
-    Icon: ShoppingBag,
-    enabled: true,
-    href: "/provider/shop",
-    group: "store",
-  },
-  {
-    key: "locations",
-    Icon: MapPin,
-    enabled: true,
-    href: "/provider/locations",
-    group: "store",
-  },
-  {
-    key: "clinical",
-    Icon: Stethoscope,
-    enabled: true,
-    href: "/provider/clinical",
-    group: "care",
-  },
-  {
-    key: "daycare",
-    Icon: Home,
-    enabled: true,
-    href: "/provider/daycare",
-    group: "care",
-  },
-  {
-    key: "training",
-    Icon: GraduationCap,
-    enabled: true,
-    href: "/provider/training",
-    group: "care",
-  },
-  {
-    key: "adoption",
-    Icon: PawPrint,
-    enabled: true,
-    href: "/provider/adoption",
-    group: "care",
-  },
-  {
-    key: "pharmacy",
-    Icon: Pill,
-    enabled: true,
-    href: "/provider/pharmacy",
-    group: "care",
-  },
-  {
-    key: "insurance",
-    Icon: Shield,
-    enabled: true,
-    href: "/provider/insurance",
-    group: "care",
-  },
-  {
-    key: "profile",
-    Icon: Building2,
-    enabled: true,
-    href: "/provider/profile",
-    group: "business",
-  },
-  {
-    key: "staff",
-    Icon: Users,
-    enabled: true,
-    href: "/provider/staff",
-    group: "business",
-  },
-  {
-    key: "sales",
-    Icon: DollarSign,
-    enabled: true,
-    href: "/provider/sales",
-    group: "business",
-  },
+  { key: "dashboard", Icon: LayoutDashboard, enabled: true, href: "/provider", group: null },
+  { key: "chats", Icon: MessageSquare, enabled: true, href: "/provider/chats", group: null },
+  // Right under Panel and Mensajes: for a vet the medical records are the most used part of the panel.
+  { key: "clinical", Icon: Stethoscope, enabled: true, href: "/provider/clinical", group: null },
+  { key: "bookings", Icon: CalendarCheck, enabled: true, href: "/provider/bookings", group: "schedule" },
+  // Connecting an outside calendar (the old "Calendar import" item) now lives inside Calendario.
+  { key: "calendar", Icon: CalendarDays, enabled: true, href: "/provider/calendar", group: "schedule" },
+  // Opening hours used to be a collapsed box at the bottom of Perfil; they decide which times can be booked, so
+  // they sit with the agenda.
+  { key: "hours", Icon: Clock, enabled: true, href: "/provider/availability", group: "schedule" },
+  // ONE entry for everything customers see: services, products, locations, the website, cover and posts. The
+  // hub page links to each part (NAV_PARENT below keeps it highlighted on those pages).
+  { key: "storefront", Icon: Store, enabled: true, href: "/provider/storefront", group: "store" },
+  { key: "daycare", Icon: Home, enabled: true, href: "/provider/daycare", group: "care" },
+  { key: "training", Icon: GraduationCap, enabled: true, href: "/provider/training", group: "care" },
+  { key: "adoption", Icon: PawPrint, enabled: true, href: "/provider/adoption", group: "care" },
+  { key: "pharmacy", Icon: Pill, enabled: true, href: "/provider/pharmacy", group: "care" },
+  { key: "insurance", Icon: Shield, enabled: true, href: "/provider/insurance", group: "care" },
+  { key: "profile", Icon: Building2, enabled: true, href: "/provider/profile", group: "business" },
+  { key: "staff", Icon: Users, enabled: true, href: "/provider/staff", group: "business" },
+  { key: "sales", Icon: DollarSign, enabled: true, href: "/provider/sales", group: "business" },
 ];
+
+// Pages reached from a hub page instead of the sidebar: the sidebar highlights the hub, and the page shows a
+// "back to" link at the top so nobody gets lost.
+const NAV_PARENT = {
+  services: "storefront",
+  shop: "storefront",
+  locations: "storefront",
+  site: "storefront",
+  "calendar-import": "calendar",
+};
 
 // Phase 2 — which capability (if any) unlocks each nav section. Any key NOT listed
 // here is ALWAYS shown (Dashboard, Profile, Storefront, Chats, Sales, Staff). The
@@ -203,10 +100,7 @@ const NAV_ITEMS = [
 const NAV_REQUIRES = {
   bookings: "bookable",
   calendar: "bookable",
-  "calendar-import": "bookable",
-  services: "bookable",
-  locations: "bookable",
-  shop: "shop",
+  hours: "bookable",
   clinical: "vet",
   daycare: "daycare",
   training: "trainer",
@@ -353,8 +247,9 @@ function Sidebar({
   // items drops its header automatically. The currently-active section is never hidden
   // (e.g. a deep link into a not-yet-enabled module still highlights its nav row
   // instead of vanishing).
+  const navActive = NAV_PARENT[active] ?? active;
   const items = NAV_ITEMS.filter(
-    (item) => navItemVisible(item, capabilities) || item.key === active,
+    (item) => navItemVisible(item, capabilities) || item.key === navActive,
   );
 
   return (
@@ -419,22 +314,37 @@ function Sidebar({
                   {t.groups[item.group]}
                 </p>
               )}
-              <NavItem item={item} active={active} />
+              <NavItem item={item} active={navActive} />
             </div>
           );
         })}
       </nav>
 
-      <div className="border-t border-[#FFF1E2] px-3 py-3">
-        <SignOutButton className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-semibold text-[#7A6254] hover:bg-[#FFF7EF] hover:text-[#3B241B]" />
-      </div>
     </aside>
   );
 }
 
+// "← Mi tienda" at the top of a page that is opened from a hub page (see NAV_PARENT).
+function BackToHub({ parent }) {
+  const { t } = useProviderCopy(shellCopy);
+  const href = NAV_ITEMS.find((item) => item.key === parent)?.href ?? "/provider";
+  return (
+    <div className="px-4 pt-4 md:px-8">
+      <Link
+        to={href}
+        className="inline-flex items-center gap-2 rounded-xl px-2 py-1.5 text-sm font-semibold text-[#7A6254] hover:bg-white hover:text-[#3B241B]"
+      >
+        <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+        {t.backTo} {t.nav[parent]}
+      </Link>
+    </div>
+  );
+}
+
 // Signs out in one tap and returns to the public home page. The panel had no way out at all (only typing
-// /account/logout), so a business on a shared computer stayed signed in.
-function SignOutButton({ className }) {
+// /account/logout), so a business on a shared computer stayed signed in. `compact` keeps only the icon (phone bar);
+// the label then lives in aria-label and the tooltip.
+function SignOutButton({ className, compact = false }) {
   const { t } = useProviderCopy(shellCopy);
   const { signOut } = useAuth();
   return (
@@ -442,10 +352,41 @@ function SignOutButton({ className }) {
       type="button"
       onClick={() => signOut({ callbackUrl: "/", redirect: true })}
       className={className}
+      aria-label={compact ? t.signOut : undefined}
+      title={compact ? t.signOut : undefined}
     >
       <LogOut className="h-4 w-4" aria-hidden="true" />
-      {t.signOut}
+      {compact ? null : t.signOut}
     </button>
+  );
+}
+
+// Who is signed in, always in view: the business name (the active provider) and the person's own email under it.
+// Sits at the top right of every panel page, next to the one sign-out control.
+function AccountIdentity({ businessName, userLabel, className = "" }) {
+  const { t } = useProviderCopy(shellCopy);
+  return (
+    <div className={`min-w-0 text-right ${className}`} aria-label={t.signedInAs}>
+      <p className="truncate text-sm font-bold text-[#3B241B]" data-testid="account-business-name">
+        {businessName}
+      </p>
+      {userLabel ? (
+        <p className="truncate text-xs text-[#7A6254]">
+          {t.signedInAs} {userLabel}
+        </p>
+      ) : null}
+    </div>
+  );
+}
+
+// Desktop / tablet (md and up): a slim bar above every page with the account on the right and sign out beside it.
+function AccountBar({ businessName, userLabel, search }) {
+  return (
+    <div className="sticky top-0 z-20 hidden items-center justify-end gap-4 border-b border-[#FFD9B3] bg-white px-6 py-2.5 md:flex">
+      {search ? <PanelSearch {...search} className="mr-auto w-full max-w-md" /> : null}
+      <AccountIdentity businessName={businessName} userLabel={userLabel} className="max-w-md" />
+      <SignOutButton className="flex flex-shrink-0 items-center gap-2 rounded-xl border-2 border-[#FFD9B3] px-3 py-1.5 text-sm font-semibold text-[#3B241B] hover:border-[#FF6F61] hover:bg-[#FFF7EF]" />
+    </div>
   );
 }
 
@@ -454,7 +395,7 @@ function SignOutButton({ className }) {
 // points them to the accept surface — this is how an invited (not-yet-active) user
 // discovers their invites, since they don't appear in the active-only providers
 // list. Invites load quietly; the banner only appears once ≥1 is known.
-function NoProviderState() {
+function NoProviderState({ userLabel }) {
   const { t, lang } = useProviderCopy(shellCopy);
   const { data: invites } = useMyProviderInvites();
   const count = invites?.length ?? 0;
@@ -467,6 +408,11 @@ function NoProviderState() {
         </Link>
         <div className="flex items-center gap-2">
           <PanelLanguageSwitch />
+          {userLabel ? (
+            <span className="hidden max-w-[16rem] truncate text-xs text-[#7A6254] sm:inline">
+              {t.signedInAs} {userLabel}
+            </span>
+          ) : null}
           <SignOutButton className="flex items-center gap-2 rounded-xl px-3 py-2 text-sm font-semibold text-[#7A6254] hover:bg-white" />
         </div>
       </div>
@@ -506,7 +452,7 @@ function NoProviderState() {
 
 // Phone only (below md): a slim bar with the brand, the current section and a menu button that opens the sidebar as
 // a drawer over the page. The drawer is only mounted while open, so the desktop sidebar stays the one in the DOM.
-function PhoneTopBar({ active, sidebarProps }) {
+function PhoneTopBar({ active, sidebarProps, businessName }) {
   const { t } = useProviderCopy(shellCopy);
   const [open, setOpen] = useState(false);
 
@@ -536,9 +482,20 @@ function PhoneTopBar({ active, sidebarProps }) {
         >
           <Menu className="h-6 w-6" aria-hidden="true" />
         </button>
-        <span className="truncate text-base font-bold text-[#3B241B]">
-          {t.nav[active] || t.brand}
+        <span className="min-w-0 flex-1">
+          <span className="block truncate text-base font-bold text-[#3B241B]">
+            {t.nav[active] || t.brand}
+          </span>
+          {businessName ? (
+            <span className="block truncate text-xs text-[#7A6254]" aria-label={t.signedInAs}>
+              {businessName}
+            </span>
+          ) : null}
         </span>
+        <SignOutButton
+          compact
+          className="flex h-11 w-11 flex-shrink-0 items-center justify-center rounded-xl text-[#3B241B] hover:bg-[#FFF7EF]"
+        />
       </div>
       {open && (
         <div className="fixed inset-0 z-50 flex md:hidden" role="dialog" aria-modal="true" aria-label={t.brand}>
@@ -619,8 +576,11 @@ function ProviderShellInner({ active, children }) {
       </FullScreen>
     );
   }
+  // The person's own sign-in (email first: it is what they typed to sign in), shown beside the business name.
+  const userLabel = user.email || user.name || null;
+
   if (!providers || providers.length === 0) {
-    return <NoProviderState />;
+    return <NoProviderState userLabel={userLabel} />;
   }
 
   const content =
@@ -638,6 +598,20 @@ function ProviderShellInner({ active, children }) {
     capabilities,
   };
 
+  // The panel search offers the sections this business has: what the sidebar lists, plus the parts of Mi tienda.
+  const bookable = capabilities.some((c) => BOOKABLE_CAPS.includes(c));
+  const sells = capabilities.some((c) => SHOP_CAPS.includes(c));
+  const searchPages = [
+    ...NAV_ITEMS.filter((item) => navItemVisible(item, capabilities)),
+    ...(bookable ? [{ key: "services", href: "/provider/services" }, { key: "locations", href: "/provider/locations" }] : []),
+    ...(sells ? [{ key: "shop", href: "/provider/shop" }] : []),
+    { key: "site", href: "/provider/site" },
+  ].map((item) => ({ key: item.key, label: t.nav[item.key], href: item.href }));
+  const search =
+    activeProviderId != null
+      ? { providerId: activeProviderId, pages: searchPages, hasClinical: capabilities.includes("vet") }
+      : null;
+
   return (
     <div
       className="flex min-h-screen w-full flex-col md:flex-row"
@@ -646,10 +620,23 @@ function ProviderShellInner({ active, children }) {
       {/* Desktop / tablet: the sidebar sits beside the page. On a phone it would take two thirds of the screen and
           squeeze every page into a sliver, so below md it is hidden behind the menu button of PhoneTopBar. */}
       <Sidebar {...sidebarProps} className="hidden md:flex" />
-      <PhoneTopBar active={active} sidebarProps={sidebarProps} />
-      <main className="min-w-0 flex-1 overflow-x-auto">{content}</main>
+      <PhoneTopBar active={active} sidebarProps={sidebarProps} businessName={activeProvider?.name} />
+      <div className="flex min-w-0 flex-1 flex-col">
+        <AccountBar businessName={activeProvider?.name} userLabel={userLabel} search={search} />
+        {/* Phone: the same search, full width under the top bar. */}
+        {search ? (
+          <div className="border-b border-[#FFD9B3] bg-white px-4 py-2 md:hidden">
+            <PanelSearch {...search} />
+          </div>
+        ) : null}
+        <main className="min-w-0 flex-1 overflow-x-auto">
+          {NAV_PARENT[active] ? <BackToHub parent={NAV_PARENT[active]} /> : null}
+          {content}
+        </main>
+      </div>
       {/* "Do it by voice" on every page: proposals only; each is accepted through the page's own route. */}
-      {activeProviderId != null && <PanelVoice providerId={activeProviderId} />}
+      {/* Perfil has its own "tell us about your business" voice box; a second microphone there was a duplicate. */}
+      {activeProviderId != null && active !== "profile" && <PanelVoice providerId={activeProviderId} />}
     </div>
   );
 }
@@ -665,4 +652,4 @@ export default function ProviderShell({ active, children }) {
   );
 }
 
-export { NAV_ITEMS };
+export { NAV_ITEMS, NAV_PARENT };

@@ -4,6 +4,7 @@ import { requireProviderRole } from "@/app/api/utils/providerAuth";
 import { resolveUserId } from "@/app/api/utils/currentUser";
 import { invalidSlotMinutes } from "@/app/api/utils/providerValidation";
 import { withRequestContext } from "@/app/api/utils/requestContext";
+import { syncSingleLocationHours } from "@/app/api/utils/locationHoursSync";
 
 // One availability WINDOW — edit and hard delete (owner|admin). The extranet editor's
 // per-window mutations, mirroring locations/[locationId].
@@ -95,6 +96,7 @@ async function PATCH(request, { params }) {
       RETURNING *
     `;
 
+    await syncSingleLocationHours(providerId); // a single location shows these hours too
     return Response.json({ availability: updated[0] });
   } catch (error) {
     if (error.status === 403) {
@@ -140,6 +142,7 @@ async function DELETE(request, { params }) {
       return Response.json({ error: "Availability window not found" }, { status: 404 });
     }
 
+    await syncSingleLocationHours(providerId); // a single location shows these hours too
     return Response.json({ success: true });
   } catch (error) {
     if (error.status === 403) {

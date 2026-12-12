@@ -63,6 +63,24 @@ describe("GET /api/discover", () => {
     expect(text).not.toContain("weight");
   });
 
+  it("moment paw/bark counts are per post on the page, never a whole-table GROUP BY (health sweep 2026-12-11)", async () => {
+    auth.mockResolvedValue(SESSION);
+    sql
+      .mockResolvedValueOnce([])
+      .mockResolvedValueOnce([])
+      .mockResolvedValueOnce([{ id: 42, local_today: "2026-08-12", posted_today: true }]);
+
+    await GET(req());
+
+    const momentsSql = sql.mock.calls
+      .map((c) => (c?.[0] ?? []).join(" ").replace(/\s+/g, " "))
+      .find((t) => t.includes("bark_count"));
+    expect(momentsSql).toBeDefined();
+    expect(momentsSql).not.toMatch(/FROM post_(paws|barks) GROUP BY/i);
+    expect(momentsSql).toContain("FROM post_paws pp WHERE pp.post_id = p.id");
+    expect(momentsSql).toContain("FROM post_barks pb WHERE pb.post_id = p.id");
+  });
+
   it("sneak peek: locked viewers get other owners' tile media (tagged locked), never video_url; own moments carry no flag", async () => {
     auth.mockResolvedValue(SESSION);
     const MOMENTS = [

@@ -4,7 +4,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 // mocked at the module boundary — sql is a tagged template consuming one
 // mockResolvedValueOnce per `await sql\`...\`` in order.
 
-import { DELETE, PATCH } from './route';
+import { GET, DELETE, PATCH } from './route';
 import { auth } from '@/auth';
 import sql from '@/app/api/utils/sql';
 
@@ -129,6 +129,40 @@ describe('PATCH /api/posts/[id] — edit own caption (ticket 2.65)', () => {
       .mockResolvedValueOnce([]); // update matched nothing
 
     const res = await PATCH(patchReq({ caption: 'fixed' }), { params: { id: '5' } });
+    expect(res.status).toBe(404);
+  });
+});
+
+describe('GET /api/posts/[id] (where a notified post lives)', () => {
+  const getReq = () => new Request('http://localhost/api/posts/5');
+
+  it('401 when unauthenticated', async () => {
+    auth.mockResolvedValue(undefined);
+    const res = await GET(getReq(), { params: { id: '5' } });
+    expect(res.status).toBe(401);
+    expect(sql).not.toHaveBeenCalled();
+  });
+
+  it('400 on a non-numeric id', async () => {
+    const res = await GET(getReq(), { params: { id: 'abc' } });
+    expect(res.status).toBe(400);
+  });
+
+  it("returns only the post id and its pet, skipping hidden posts and blocked authors", async () => {
+    auth.mockResolvedValue({ user: { id: 42 } });
+    sql.mockResolvedValueOnce([{ id: 5, pet_id: 9 }]);
+    const res = await GET(getReq(), { params: { id: '5' } });
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual({ post: { id: 5, pet_id: 9 } });
+    const text = queryText(0);
+    expect(text).toContain('hidden_at IS NULL');
+    expect(text).toContain('app_user_is_blocked');
+  });
+
+  it('404 when the post is gone', async () => {
+    auth.mockResolvedValue({ user: { id: 42 } });
+    sql.mockResolvedValueOnce([]);
+    const res = await GET(getReq(), { params: { id: '5' } });
     expect(res.status).toBe(404);
   });
 });

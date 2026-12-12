@@ -1,12 +1,12 @@
 // The business profile screen (/provider/profile): publishing, booking settings, offerings and the profile form.
 import { PANEL_WIDE_ERRORS } from "./storefront";
 
-export const SAME_IN_BOTH = ["form.instagram", "form.facebook", "form.googleMaps"];
+export const SAME_IN_BOTH = ["form.instagram", "form.facebook", "form.googleMaps", "form.logo"];
 
 export default {
   en: {
-    title: "Profile",
-    subtitle: "Your public business profile and listing status",
+    title: "Business profile",
+    subtitle: "How families see you on PawPi: your details, what you offer and whether you are live",
     loading: "Loading profile…",
     loadErrorTitle: "Couldn't load this provider",
     tryAgain: "Please try again.",
@@ -19,6 +19,11 @@ export default {
     autoConfirmOn: "New bookings will auto-confirm",
     autoConfirmOff: "Auto-confirm turned off",
     bookingSettingsFailed: "Couldn't update booking settings",
+    quickSetup: "Want us to fill it in? From your website or by telling us about your business",
+    hoursLink: {
+      title: "Opening hours",
+      body: "The days and times that can be booked are in Schedule → Opening hours.",
+    },
     openHours: "Open hours",
     import: {
       action: "Import from the web",
@@ -37,9 +42,14 @@ export default {
       nameRequired: "Business name is required",
       type: "Provider type",
       typeRequired: "Choose a provider type",
-      publicLinks: "Public links",
-      slug: "Slug",
-      slugHint: "Used in your public listing URL",
+      heading: "Business details",
+      publicLinksBody: "They show as buttons on your PawPi page and your website, so families can follow you or find your place.",
+      bioHint: "Two or three sentences: what you do and what makes you different",
+      logo: "Logo",
+      logoHint: "Shown next to your name in the app and on your site",
+      publicLinks: "Social links, website and your page address (optional)",
+      slug: "Your page address",
+      slugHint: "Change it only if you want a different one",
       bio: "Bio",
       optional: "Optional",
       logoUrl: "Logo URL",
@@ -54,7 +64,7 @@ export default {
       label: "Status",
       published: "Published",
       draft: "Draft",
-      liveBody: "Your listing is live. Pet owners can find you in discovery at",
+      liveBody: "Your business is live: pet families can find you in the PawPi app search.",
       draftBody: "Your profile is a draft and not yet visible to pet owners. Publish to appear in discovery.",
       publish: "Publish",
       unpublish: "Unpublish",
@@ -87,8 +97,8 @@ export default {
     },
   },
   es: {
-    title: "Perfil",
-    subtitle: "El perfil público de tu negocio y el estado de tu publicación",
+    title: "Perfil del negocio",
+    subtitle: "Cómo te ven las familias en PawPi: tus datos, qué ofrecés y si ya estás publicado",
     loading: "Cargando el perfil…",
     loadErrorTitle: "No pudimos cargar este negocio",
     tryAgain: "Probá de nuevo.",
@@ -102,6 +112,11 @@ export default {
     autoConfirmOff: "Desactivaste la confirmación automática",
     bookingSettingsFailed: "No pudimos actualizar la configuración de reservas",
     openHours: "Horario de atención",
+    quickSetup: "¿Te lo completamos nosotros? Desde tu sitio web o contándonos de tu negocio",
+    hoursLink: {
+      title: "Horario de atención",
+      body: "Los días y horas en que se puede reservar están en Agenda → Horario de atención.",
+    },
     import: {
       action: "Importar desde la web",
       pending: "Importando…",
@@ -119,10 +134,15 @@ export default {
       nameRequired: "Ingresá el nombre del negocio",
       type: "Tipo de negocio",
       typeRequired: "Elegí un tipo de negocio",
-      publicLinks: "Enlaces públicos",
-      slug: "Identificador del enlace (slug)",
-      slugHint: "Se usa en la dirección pública de tu negocio",
+      heading: "Datos del negocio",
+      publicLinks: "Redes sociales, web y dirección de tu página (opcional)",
+      publicLinksBody: "Aparecen como botones en tu página de PawPi y en tu sitio web, para que las familias te sigan o lleguen a tu local.",
+      slug: "Dirección de tu página",
+      slugHint: "Cambiala solo si querés otra",
       bio: "Descripción",
+      bioHint: "Dos o tres frases: qué hacés y qué te diferencia",
+      logo: "Logo",
+      logoHint: "Se ve junto a tu nombre en la app y en tu sitio",
       optional: "Opcional",
       logoUrl: "URL del logo",
       website: "Sitio web",
@@ -136,7 +156,7 @@ export default {
       label: "Estado",
       published: "Publicado",
       draft: "Borrador",
-      liveBody: "Tu negocio está publicado. Las familias con mascotas pueden encontrarte en la búsqueda, en",
+      liveBody: "Tu negocio está publicado: las familias con mascotas pueden encontrarte en la búsqueda de la app PawPi.",
       draftBody:
         "Tu perfil es un borrador y las familias con mascotas todavía no lo ven. Publicalo para aparecer en la búsqueda.",
       publish: "Publicar",
@@ -152,13 +172,13 @@ export default {
     },
     offers: {
       title: "Qué ofrece este negocio",
-      body: "Activá o desactivá servicios. Tu panel muestra solo las secciones que ofrecés: al activar una acá, sus herramientas aparecen en el menú lateral.",
+      body: "Marcá lo que hacés. El menú de la izquierda muestra solo las secciones de lo que marcaste.",
       loading: "Cargando…",
       failed: "No pudimos actualizar lo que ofrecés",
     },
     server: {
       ...PANEL_WIDE_ERRORS.es,
-      slugInUse: "Ese identificador ya está en uso. Elegí otro.",
+      slugInUse: "Esa dirección ya está en uso. Elegí otra.",
       noUpdates: "No hay cambios para guardar.",
       autoConfirmType: "El valor de la confirmación automática no es válido.",
       timeZone: "La zona horaria no es válida.",

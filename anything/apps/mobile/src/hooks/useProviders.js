@@ -84,6 +84,58 @@ export function useMyBookings() {
   });
 }
 
+// The owner cancels one of their provider bookings (requested / confirmed). The server closes the booking workflow,
+// frees the slot, stops reminders and tells the business (vet-appointments PUT, flow audit F3-08).
+export function useCancelBooking() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ bookingId }) => {
+      const res = await fetch(`/api/vet-appointments`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id: bookingId, status: "cancelled" }),
+      });
+      if (!res.ok) {
+        const error = await res.json().catch(() => ({}));
+        throw new Error(error.error || "Failed to cancel the booking");
+      }
+      return res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["my-bookings"] });
+      queryClient.invalidateQueries({ queryKey: ["vet-appointments"] });
+    },
+  });
+}
+
+// The owner moves their own business booking to another open time (POST /api/me/bookings/[id]/reschedule),
+// when the business lets clients reschedule that service. Body: { start_at } for a slot, else
+// { appointment_date, appointment_time }. The error carries the server's message/code.
+export function useRescheduleBooking() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ bookingId, ...when }) => {
+      const res = await fetch(`/api/me/bookings/${encodeURIComponent(bookingId)}/reschedule`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(when),
+      });
+      if (!res.ok) {
+        const body = await res.json().catch(() => ({}));
+        const error = new Error(body.error || "Failed to change the booking time");
+        error.code = body.code ?? body.error;
+        throw error;
+      }
+      return res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["my-bookings"] });
+      queryClient.invalidateQueries({ queryKey: ["vet-appointments"] });
+      queryClient.invalidateQueries({ queryKey: ["providers", "availability"] });
+    },
+  });
+}
+
 // One booking's owner-scoped detail (GET /api/me/bookings/[id]) for the read-only booking
 // summary screen: service/notes/status/date/time/provider/pet + the SETTLED payment
 // (data.booking.paid = { amount_cents, currency } | null). Owner-scoped server-side; another
@@ -107,20 +159,44 @@ export function useBookingDetail(id) {
 
 // One published provider's PUBLIC profile: { provider, locations, services }.
 // Disabled until a slug is known; a draft/unknown slug 404s → query error.
+// The business page read, shared by the hook and by prefetchProviderProfile (a list starts it as the
+// person taps, so the page is often ready by the time it slides in). The server now sends the first
+// page of reviews with it; seeding that into the reviews query saves a second request that could only
+// start once the provider id was known (it ran after this one, one more trip to the server).
+export const providerProfileQueryKey = (slug) => ["providers", "public", slug];
+
+async function fetchProviderProfile(queryClient, slug) {
+  const response = await fetch(`/api/providers/public/${encodeURIComponent(slug)}`);
+  if (!response.ok) {
+    throw new Error("Failed to fetch provider");
+  }
+  const data = await response.json(); // { provider, locations, services, ..., reviews }
+  const id = data?.provider?.id;
+  if (queryClient && id != null && Array.isArray(data?.reviews)) {
+    queryClient.setQueryData(["providers", "reviews", id], data.reviews);
+  }
+  return data;
+}
+
 export function useProviderProfile(slug) {
+  const queryClient = useQueryClient();
   return useQuery({
-    queryKey: ["providers", "public", slug],
+    queryKey: providerProfileQueryKey(slug),
     enabled: !!slug,
-    queryFn: async () => {
-      const response = await fetch(
-        `/api/providers/public/${encodeURIComponent(slug)}`,
-      );
-      if (!response.ok) {
-        throw new Error("Failed to fetch provider");
-      }
-      return response.json(); // { provider, locations, services }
-    },
+    queryFn: () => fetchProviderProfile(queryClient, slug),
   });
+}
+
+// Start loading a business page before it opens (fresh data within staleTime is reused, so a second
+// tap costs nothing). Never throws: the page itself shows any error.
+export function prefetchProviderProfile(queryClient, slug) {
+  if (!queryClient || !slug) return;
+  queryClient
+    .prefetchQuery({
+      queryKey: providerProfileQueryKey(String(slug)),
+      queryFn: () => fetchProviderProfile(queryClient, String(slug)),
+    })
+    .catch(() => {});
 }
 
 // List a provider's reviews (ticket 2.2). Any authed user; returns the reviewer

@@ -233,6 +233,8 @@ async function handleMercadoPagoWebhook(adapter, payload, body) {
 
   // 6. Reconcile atomically + monotonically.
   const result = await applyPaymentStatus(payment, remote.status, remote.rawStatus);
+  // 7. Keep the trace a business needs (operation number, paid time, method). Best-effort: never fails the webhook.
+  await recordRailPayment(payment.id, remote);
   return { ok: true, status: remote.status, applied: result.applied };
 }
 
@@ -290,6 +292,26 @@ export async function payout(provider, amountCents, { rail }) {
     RETURNING *
   `;
   return { payout: inserted[0] };
+}
+
+// Store MercadoPago's operation number / approval time / method on our ledger row (0200 app_record_rail_payment).
+// Before 0200 is applied the function does not exist: skip quietly, the payment itself is already settled.
+async function recordRailPayment(paymentId, remote) {
+  if (!remote?.paymentId) return;
+  try {
+    // Checked first instead of caught: a failed statement would abort the webhook's transaction and turn a settled
+    // payment into a 5xx (MercadoPago would then redeliver it forever).
+    const [fn] = await sql`
+      SELECT to_regprocedure('app_record_rail_payment(integer,text,timestamp with time zone,text)') IS NOT NULL AS ok
+    `;
+    if (!fn?.ok) return;
+    await sql`
+      SELECT app_record_rail_payment(${paymentId}::int, ${remote.paymentId}::text,
+        ${remote.approvedAt ?? null}::timestamptz, ${remote.method ?? null}::text)
+    `;
+  } catch (error) {
+    console.error('[payments] could not record the rail payment id:', error?.message);
+  }
 }
 
 // ── internal helpers ──────────────────────────────────────────────────────────

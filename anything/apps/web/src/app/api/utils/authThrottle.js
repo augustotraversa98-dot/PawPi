@@ -137,6 +137,35 @@ export function throttleChecks(kind, { sender, account }) {
   return checks;
 }
 
+// An attempt whose body names an email we cannot read as one string (an array, an object, a number). Auth.js would
+// still hand that value to authorize(), so these attempts share one account bucket instead of escaping the account limit.
+const UNREADABLE_EMAIL = Symbol('unreadable-email');
+const UNREADABLE_ACCOUNT = 'ae:unreadable';
+
+/**
+ * The email an attempt is for, read the way Auth.js reads the body (@auth/core lib/utils/web.js getBody): JSON when the
+ * content type says application/json, otherwise form fields. Auth.js accepts BOTH, so reading only form fields let a
+ * script post JSON and skip the per-account limit, keeping only the per-address one, which a botnet spreads thin.
+ * Returns a string, null (no email at all), or UNREADABLE_EMAIL.
+ */
+export async function readAttemptEmail(request) {
+  try {
+    const type = (request.headers.get('content-type') || '').toLowerCase();
+    const text = await request.text();
+    if (type.includes('application/json')) {
+      const body = JSON.parse(text);
+      const value = body && typeof body === 'object' ? body.email : undefined;
+      if (value === undefined || value === null) return null;
+      return typeof value === 'string' ? value : UNREADABLE_EMAIL;
+    }
+    const params = new URLSearchParams(text);
+    if (params.getAll('email').length > 1) return UNREADABLE_EMAIL;
+    return params.get('email');
+  } catch {
+    return null;
+  }
+}
+
 /**
  * Hono middleware. Register BEFORE the /api/auth/* handler in __create/index.ts.
  * @param {object} [deps]
@@ -148,18 +177,12 @@ export function authThrottle({ hit = defaultHit, env = process.env } = {}) {
     const kind = throttleKindForPath(c.req.path);
     if (!kind) return next();
 
-    let email = null;
-    try {
-      // Auth.js posts application/x-www-form-urlencoded. Read a CLONE so the auth handler still gets the body.
-      const text = await c.req.raw.clone().text();
-      email = new URLSearchParams(text).get('email');
-    } catch {
-      email = null;
-    }
+    // Read a CLONE so the auth handler still gets the body.
+    const email = await readAttemptEmail(c.req.raw.clone());
 
     const checks = throttleChecks(kind, {
       sender: anonymousSender(c.req.raw),
-      account: authAccountSubject(email, env.AUTH_SECRET),
+      account: email === UNREADABLE_EMAIL ? UNREADABLE_ACCOUNT : authAccountSubject(email, env.AUTH_SECRET),
     });
     if (checks.length === 0) return next();
 

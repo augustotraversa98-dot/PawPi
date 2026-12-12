@@ -27,7 +27,8 @@ function useKeyboardOpen() {
 // Below this window height (e.g. a 360×640dp Android phone) the full panel took ~30% of the sign-up page.
 export const COMPACT_PANEL_MAX_HEIGHT = 720;
 
-export function AuthSocialPanel() {
+// `hidden`: the page above has been scrolled into the form, so the panel steps aside (see AuthModal).
+export function AuthSocialPanel({ hidden = false }) {
   const { showGoogle, showApple } = useSocialProviders();
   const setAuth = useAuthStore((s) => s.setAuth);
   const insets = useSafeAreaInsets();
@@ -41,8 +42,8 @@ export function AuthSocialPanel() {
     <View
       testID="auth-social-panel"
       style={{
-        // Hidden, not removed: a keyboard shown by the Google sheet must not reset a sign-in that is under way.
-        display: keyboardOpen ? "none" : "flex",
+        // Hidden, not removed: a keyboard shown by the Google sheet, or a scroll, must not reset a sign-in under way.
+        display: keyboardOpen || hidden ? "none" : "flex",
         backgroundColor: COLORS.cream,
         paddingHorizontal: SPACING.xxl,
         paddingTop: compact ? SPACING.sm : SPACING.xs,

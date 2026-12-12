@@ -24,7 +24,9 @@ export default function VoiceControls({ voice, text, disabled, defaultLanguage, 
   if (!voice.available) return null;
 
   const mode = voice.mode === "recorded" ? "recorded" : "dictation";
-  const record = () => voice.start({ base: text, language });
+  // Never ends on a thinking pause: the words go into the box and the person taps Stop when done (nothing is sent before
+  // Review anyway).
+  const record = () => voice.start({ base: text, language, autoStop: false });
   const onMic = async () => {
     if (voice.active) {
       voice.stop();

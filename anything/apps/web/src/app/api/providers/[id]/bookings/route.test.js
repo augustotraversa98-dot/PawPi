@@ -7,10 +7,14 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 // are mocked at the module boundary like the 4a–6a route tests; resolveUserId and
 // requireProviderRole run for real against the mocked sql.
 
+import { withBookingPaymentState } from '@/app/api/utils/payments/bookingPayment';
 import { GET } from './route';
 import { auth } from '@/auth';
 import sql from '@/app/api/utils/sql';
 
+vi.mock('@/app/api/utils/payments/bookingHolds', () => ({
+  releaseExpiredBookingHolds: vi.fn(async () => ({ released: 0 })),
+}));
 vi.mock('@/auth', () => ({ auth: vi.fn() }));
 vi.mock('@/app/api/utils/sql', () => ({ default: vi.fn() }));
 
@@ -77,7 +81,7 @@ describe('GET /api/providers/[id]/bookings', () => {
     expect(res.status).toBe(200);
     // Ticket B4: each row carries pay_with_credit (false here — the flag query returns none).
     expect(await res.json()).toEqual({
-      bookings: ROWS.map((r) => ({ ...r, pay_with_credit: false })),
+      bookings: ROWS.map((r) => withBookingPaymentState({ ...r, pay_with_credit: false })),
     });
 
     // The inbox SELECT is call index 2 (0=profile, 1=membership); the B4 flag query follows it.
@@ -198,7 +202,7 @@ describe('GET /api/providers/[id]/bookings?view=calendar (ticket 2.24)', () => {
     expect(res.status).toBe(200);
     // Ticket B4: pay_with_credit rides each grid row too.
     expect(await res.json()).toEqual({
-      bookings: ROWS.map((r) => ({ ...r, pay_with_credit: false })),
+      bookings: ROWS.map((r) => withBookingPaymentState({ ...r, pay_with_credit: false })),
     });
 
     // The calendar SELECT is call index 2; the B4 flag query follows it.
@@ -234,5 +238,24 @@ describe('GET /api/providers/[id]/bookings?view=calendar (ticket 2.24)', () => {
     expect(text).not.toContain('vaccinations');
     expect(text).not.toContain('vet_notes');
     expect(text).not.toContain('care_access');
+  });
+});
+
+describe('GET /api/providers/[id]/bookings payment state', () => {
+  it('an unpaid booking past its hold reads expired; a paid one reads paid; one without an online payment reads in_person', async () => {
+    const old = new Date(Date.now() - 60 * 60 * 1000).toISOString();
+    const ROWS = [
+      { id: 1, order_id: 80, order_status: 'pending', created_at: old },
+      { id: 2, order_id: 81, order_status: 'paid', created_at: old },
+      { id: 3, order_id: null, order_status: null, created_at: old },
+    ];
+    auth.mockResolvedValue(SESSION);
+    sql
+      .mockResolvedValueOnce([PROFILE_ROW])
+      .mockResolvedValueOnce([ACTIVE_MEMBERSHIP])
+      .mockResolvedValueOnce(ROWS);
+    const body = await (await GET(inboxReq(), PARAMS)).json();
+    expect(body.bookings.map((b) => b.payment_state)).toEqual(['expired', 'paid', 'in_person']);
+    expect(body.bookings.every((b) => !('pay_url' in b))).toBe(true);
   });
 });

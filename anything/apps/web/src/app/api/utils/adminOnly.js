@@ -1,6 +1,7 @@
 import sql from "./sql";
 import { auth } from "@/auth";
 import { resolveUserId } from "./currentUser";
+import { adminEmailAllowed } from "./adminEmailDomain";
 
 // Admin console permissions (docs/admin-console-roles.md, migration 0168). The table lives in the database
 // (app_admin_can); this list is only what the API asks for and what GET /api/admin/me reports.
@@ -59,6 +60,10 @@ export async function adminOnly(permission) {
   }
   const userId = await resolveUserId(session.user.id);
   if (!userId) {
+    return Response.json({ error: "Forbidden" }, { status: 403 });
+  }
+  // ADMIN_EMAIL_DOMAINS (adminEmailDomain.js): an admin signed in with an address on another domain is a non-admin here.
+  if (!adminEmailAllowed(session.user.email)) {
     return Response.json({ error: "Forbidden" }, { status: 403 });
   }
   if (!(await adminAllowed(permission))) {

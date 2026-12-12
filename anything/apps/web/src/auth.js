@@ -10,6 +10,7 @@ import { socialProviders } from './app/api/utils/oauthProviders.js'
 import pg from 'pg'
 import { hash, verify } from 'argon2'
 import { validatePassword } from './app/api/utils/passwordStrength.js'
+import { pgPoolSsl } from './app/api/utils/dbSsl.js'
 
 // Thrown by the sign-up path when a new password is too weak (Ticket 2.32).
 // A distinct code so the client can show the strength message rather than the
@@ -263,7 +264,7 @@ function Adapter(client) {
 }
 const pool = new Pool({
       connectionString: process.env.DATABASE_URL,
-      ssl: { rejectUnauthorized: false },
+      ssl: pgPoolSsl(), // app/api/utils/dbSsl.js
     });
 const adapter = Adapter(pool);
 

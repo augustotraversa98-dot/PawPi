@@ -20,6 +20,8 @@ const OLD_ENV = { ...process.env };
 
 // A minimal file-like with exactly the props the route reads (type/name/size/arrayBuffer). Avoids
 // depending on the test environment's File/FormData impl (the env File has no arrayBuffer()).
+const pdfBytes = (body = "") => new Uint8Array(Buffer.from(`%PDF-1.7\n${body}\n%%EOF`, "latin1"));
+
 function fileLike({ type, name, bytes = new Uint8Array([1, 2, 3]) }) {
   return {
     type,
@@ -27,6 +29,27 @@ function fileLike({ type, name, bytes = new Uint8Array([1, 2, 3]) }) {
     size: bytes.byteLength,
     arrayBuffer: async () => bytes.buffer,
   };
+}
+
+// A minimal ISO media file: ftyp, mdat, and a moov whose movie header says `seconds`; with `tableSeconds` it also holds a
+// track whose sample table (stts) really runs that long, whatever the header claims.
+const u32 = (n) => {
+  const b = Buffer.alloc(4);
+  b.writeUInt32BE(n);
+  return b;
+};
+const box = (type, content) => Buffer.concat([u32(content.length + 8), Buffer.from(type), content]);
+const full = (type, content) => box(type, Buffer.concat([Buffer.alloc(4), content]));
+function video(seconds, { tableSeconds = null, brand = "isom" } = {}) {
+  const mvhd = full("mvhd", Buffer.concat([Buffer.alloc(8), u32(1000), u32(Math.round(seconds * 1000)), Buffer.alloc(80)]));
+  const parts = [mvhd];
+  if (tableSeconds !== null) {
+    const mdhd = full("mdhd", Buffer.concat([Buffer.alloc(8), u32(30), u32(Math.round(seconds * 30)), Buffer.alloc(4)]));
+    const stts = full("stts", Buffer.concat([u32(1), u32(Math.round(tableSeconds * 30)), u32(1)]));
+    parts.push(box("trak", box("mdia", Buffer.concat([mdhd, box("minf", box("stbl", stts))]))));
+  }
+  const bytes = Buffer.concat([box("ftyp", Buffer.from(`${brand}\0\0\0\0`)), box("mdat", Buffer.alloc(64)), box("moov", Buffer.concat(parts))]);
+  return new Uint8Array(bytes); // a copy with its own ArrayBuffer (fileLike hands out .buffer)
 }
 
 // Fake request: the route only calls request.formData().get("file").
@@ -81,7 +104,7 @@ describe("POST /api/upload", () => {
         return {
           get: (k) =>
             k === "file"
-              ? fileLike({ type: "application/pdf", name: "vet.pdf" })
+              ? fileLike({ type: "application/pdf", name: "vet.pdf", bytes: pdfBytes() })
               : k === "visibility"
                 ? "private"
                 : k === "petId"
@@ -109,10 +132,20 @@ describe("POST /api/upload", () => {
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
+  it("PDF with a script → 422 pdf_active_content, no storage write", async () => {
+    auth.mockResolvedValue({ user: { id: "a" } });
+    const fetchMock = vi.spyOn(globalThis, "fetch").mockResolvedValue({ ok: true, text: async () => "" });
+    const bytes = pdfBytes("1 0 obj << /OpenAction << /S /JavaScript /JS (x) >> >> endobj");
+    const res = await POST(upload(fileLike({ type: "application/pdf", name: "lab.pdf", bytes })));
+    expect(res.status).toBe(422);
+    expect((await res.json()).code).toBe("pdf_active_content");
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
   it("PDF (vet document / provider price-list) → 200", async () => {
     auth.mockResolvedValue({ user: { id: "a" } });
     vi.spyOn(globalThis, "fetch").mockResolvedValue({ ok: true, text: async () => "" });
-    const res = await POST(upload(fileLike({ type: "application/pdf", name: "bloodwork.pdf" })));
+    const res = await POST(upload(fileLike({ type: "application/pdf", name: "bloodwork.pdf", bytes: pdfBytes() })));
     expect(res.status).toBe(200);
     expect((await res.json()).mimeType).toBe("application/pdf");
   });
@@ -122,7 +155,7 @@ describe("POST /api/upload", () => {
   it("daily video (.mov from the iPhone camera) → 200 on the public bucket as video/quicktime", async () => {
     auth.mockResolvedValue({ user: { id: "a" } });
     const fetchMock = vi.spyOn(globalThis, "fetch").mockResolvedValue({ ok: true, text: async () => "" });
-    const res = await POST(upload(fileLike({ type: "video/quicktime", name: "daily-1.mov" })));
+    const res = await POST(upload(fileLike({ type: "video/quicktime", name: "daily-1.mov", bytes: video(29, { brand: "qt  " }) })));
     expect(res.status).toBe(200);
     const body = await res.json();
     expect(body.mimeType).toBe("video/quicktime");
@@ -133,7 +166,7 @@ describe("POST /api/upload", () => {
   it("daily video (.mp4) → 200", async () => {
     auth.mockResolvedValue({ user: { id: "a" } });
     vi.spyOn(globalThis, "fetch").mockResolvedValue({ ok: true, text: async () => "" });
-    const res = await POST(upload(fileLike({ type: "video/mp4", name: "daily-1.mp4" })));
+    const res = await POST(upload(fileLike({ type: "video/mp4", name: "daily-1.mp4", bytes: video(12, { tableSeconds: 12 }) })));
     expect(res.status).toBe(200);
     expect((await res.json()).mimeType).toBe("video/mp4");
   });
@@ -141,9 +174,30 @@ describe("POST /api/upload", () => {
   it("video sent as octet-stream is recovered from its .mov name", async () => {
     auth.mockResolvedValue({ user: { id: "a" } });
     vi.spyOn(globalThis, "fetch").mockResolvedValue({ ok: true, text: async () => "" });
-    const res = await POST(upload(fileLike({ type: "application/octet-stream", name: "clip.mov" })));
+    const res = await POST(upload(fileLike({ type: "application/octet-stream", name: "clip.mov", bytes: video(5) })));
     expect(res.status).toBe(200);
     expect((await res.json()).mimeType).toBe("video/quicktime");
+  });
+
+  // The app's recorder stops at 30 s, but a browser camera or a direct call does not: the server reads the file itself.
+  it.each([
+    ["a 2-minute video", () => video(120), 413, "video_too_long"],
+    ["a header claiming 10 s over a 3-minute sample table", () => video(10, { tableSeconds: 180 }), 413, "video_too_long"],
+    ["bytes that are not a video", () => new Uint8Array([1, 2, 3]), 415, "video_unreadable"],
+  ])("%s → %i, nothing stored", async (_label, bytes, status, code) => {
+    auth.mockResolvedValue({ user: { id: "a" } });
+    const fetchMock = vi.spyOn(globalThis, "fetch").mockResolvedValue({ ok: true, text: async () => "" });
+    const res = await POST(upload(fileLike({ type: "video/mp4", name: "long.mp4", bytes: bytes() })));
+    expect(res.status).toBe(status);
+    expect((await res.json()).code).toBe(code);
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it("a 31.5 s recording (recorders round up) still passes", async () => {
+    auth.mockResolvedValue({ user: { id: "a" } });
+    vi.spyOn(globalThis, "fetch").mockResolvedValue({ ok: true, text: async () => "" });
+    const res = await POST(upload(fileLike({ type: "video/mp4", name: "d.mp4", bytes: video(31.5, { tableSeconds: 31.5 }) })));
+    expect(res.status).toBe(200);
   });
 
   it("video is refused on the private (medical/chat) bucket", async () => {

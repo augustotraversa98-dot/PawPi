@@ -19,6 +19,7 @@ import {
   PhoneOff,
   Search,
   CheckCheck,
+  Undo2,
 } from "lucide-react";
 import { toast } from "sonner";
 import {
@@ -66,6 +67,16 @@ const BADGE_STYLES = {
   cancelled: { bg: "#EFEAE6", fg: "#7A6254" },
 };
 
+// Payment line under the status: green once paid, red when it never happened, warm while waiting.
+const PAYMENT_COLORS = {
+  awaiting: "#B75D32",
+  paid: "#1F7A4D",
+  expired: "#B23B30",
+  failed: "#B23B30",
+  refunded: "#7A6254",
+  in_person: "#7A6254",
+};
+
 function StatusBadge({ status, lang }) {
   const s = BADGE_STYLES[status] || { bg: "#EFEAE6", fg: "#7A6254" };
   return (
@@ -110,13 +121,13 @@ function searchHaystack(b) {
 
 const columnHelper = createColumnHelper();
 
-export default function BookingsInbox({ providerId }) {
+export default function BookingsInbox({ providerId, initialQuery = "" }) {
   const { t, lang } = useProviderCopy(bookingsCopy);
   const errorText = (err, fallback) =>
     serverErrorMessage(err, lang, fallback, bookingsCopy);
   const navigate = useNavigate();
   const [statusFilter, setStatusFilter] = useState("all");
-  const [search, setSearch] = useState("");
+  const [search, setSearch] = useState(initialQuery);
   const [sortBy, setSortBy] = useState("appointment");
   const bookingStatus = statusFilter === "all" ? undefined : statusFilter;
 
@@ -192,6 +203,11 @@ export default function BookingsInbox({ providerId }) {
   const onCancel = (b) => {
     if (askAbout(t.prompts.cancel, b)) {
       runAction(b.id, "cancel");
+    }
+  };
+  const onRefund = (b) => {
+    if (askAbout(t.prompts.refund, b)) {
+      runAction(b.id, "refund");
     }
   };
   const onComplete = (b) => {
@@ -327,7 +343,25 @@ export default function BookingsInbox({ providerId }) {
       columnHelper.accessor((row) => row.booking_status, {
         id: "status",
         header: t.columns.status,
-        cell: (info) => <StatusBadge status={info.getValue()} lang={lang} />,
+        cell: (info) => {
+          const pay = info.row.original.payment_state;
+          return (
+            <div>
+              <StatusBadge status={info.getValue()} lang={lang} />
+              {pay && t.payment?.[pay] &&
+              // pays-at-the-visit only matters while the booking is still upcoming
+              (pay !== "in_person" || info.getValue() === "requested" || info.getValue() === "confirmed") ? (
+                <div
+                  className="mt-1 text-xs font-semibold"
+                  style={{ color: PAYMENT_COLORS[pay] ?? "#7A6254" }}
+                  data-testid="booking-payment-state"
+                >
+                  {t.payment[pay]}
+                </div>
+              ) : null}
+            </div>
+          );
+        },
       }),
       columnHelper.accessor((row) => row.staff_user_id, {
         id: "assigned",
@@ -355,6 +389,7 @@ export default function BookingsInbox({ providerId }) {
             canCancel,
             canComplete,
             canAssign,
+            canRefund,
             canOpenRecord,
             canJoinConsult,
             canEndConsult,
@@ -425,6 +460,15 @@ export default function BookingsInbox({ providerId }) {
                   variant="muted"
                 />
               )}
+              {canRefund && (
+                <ActionButton
+                  label={t.actions.refund}
+                  Icon={Undo2}
+                  onClick={() => onRefund(b)}
+                  disabled={busy}
+                  variant="primary"
+                />
+              )}
               {canAssign && (
                 <ActionButton
                   label={t.actions.assign}
@@ -439,6 +483,7 @@ export default function BookingsInbox({ providerId }) {
                 !canCancel &&
                 !canComplete &&
                 !canAssign &&
+                !canRefund &&
                 !canOpenRecord &&
                 !canJoinConsult &&
                 !canEndConsult && (

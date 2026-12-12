@@ -335,17 +335,32 @@ describe('workflow wiring (.github/workflows/ci.yml)', () => {
     return lines.slice(start, end).join('\n');
   };
   const NAMES = { mobile: 'mobile (jest)', web: 'web (vitest)', 'web-integration': 'web (integration / real Postgres)' };
-  const AREA = { mobile: 'mobile', web: 'web', 'web-integration': 'integration' };
+  // The integration suite runs as 4 parallel shard jobs; the required check `web (integration / real Postgres)` is a gate job
+  // that only reads their combined result, so the path filter lives in the shard job.
+  const AREA = { mobile: 'mobile', web: 'web', 'web-integration-shard': 'integration' };
+  const SHARD_NAME = 'web integration shard ${{ matrix.shard }}/4';
 
-  it('keeps the three required check names EXACTLY and nothing else', () => {
+  it('keeps the three required check names EXACTLY, plus only the integration shard jobs', () => {
     const names = [...CI.matchAll(/^ {4}name:\s*(.+?)\s*$/gm)].map((m) => m[1]);
-    expect(names.sort()).toEqual(Object.values(NAMES).sort());
+    expect(names.sort()).toEqual([...Object.values(NAMES), SHARD_NAME].sort());
   });
 
-  it('triggers on every pull request and every push to main; NO workflow-level paths filter; NO job-level if', () => {
+  it('triggers on every pull request and every push to main; NO workflow-level paths filter; NO job-level if (except the gate)', () => {
     expect(CI).toMatch(/^on:\n {2}pull_request:\n {2}push:\n {4}branches: \[main\]\n/m);
     expect(CI).not.toMatch(/^\s*paths(-ignore)?:/m);
-    for (const id of Object.keys(NAMES)) expect(jobBlock(id), id).not.toMatch(/^ {4}if:/m);
+    for (const id of ['mobile', 'web', 'web-integration-shard']) expect(jobBlock(id), id).not.toMatch(/^ {4}if:/m);
+  });
+
+  it('the integration gate runs whenever a shard failed (never `skipped`) and passes only when every shard passed', () => {
+    const gate = jobBlock('web-integration');
+    expect(gate).toContain('needs: web-integration-shard');
+    expect([...gate.matchAll(/^ {4}if:\s*(.+)$/gm)].map((m) => m[1])).toEqual(['${{ !cancelled() }}']);
+    expect(gate).toContain('RESULT: ${{ needs.web-integration-shard.result }}');
+    expect(gate).toContain('if [ "$RESULT" != "success" ]; then');
+    const shards = jobBlock('web-integration-shard');
+    expect(shards).toContain('fail-fast: false');
+    expect(shards).toMatch(/shard: \[1, 2, 3, 4\]/);
+    expect(shards).toContain('--shard="$SHARD/4"');
   });
 
   it('every required job asks the filter first (after checkout) and guards every expensive step; a skipped job ends green', () => {

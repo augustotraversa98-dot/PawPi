@@ -32,6 +32,9 @@ const MAIN = {
   hours_json: { mon: { open: "09:00", close: "17:00" } },
 };
 
+// A second location, so the per-location hours editor shows (a sole location uses the business hours).
+const BRANCH = { id: 2, name: "Branch two", address: null, phone: null, lat: null, lng: null, hours_json: null };
+
 let createMutate, updateMutate, deleteMutate;
 
 function setLocations(data, extra = {}) {
@@ -58,7 +61,12 @@ beforeEach(() => {
   });
   setLocations([MAIN]);
   vi.spyOn(window, "confirm").mockReturnValue(true);
+  // The address → map lookup. Default: nothing found.
+  global.fetch = vi.fn(async () => ({ ok: true, json: async () => ({ result: null }) }));
 });
+
+const found = (result) =>
+  vi.fn(async () => ({ ok: true, json: async () => ({ result }) }));
 
 describe("ProviderLocations", () => {
   it("renders a card per location with name, address, phone and hours summary", () => {
@@ -116,13 +124,14 @@ describe("ProviderLocations", () => {
           sun: "closed",
         },
       },
+      BRANCH,
     ]);
     render(<ProviderLocations providerId={3} />);
     expect(
       screen.getByText("Mon 10:00–13:00, 16:00–20:00 · Tue 24 hours · Sun closed"),
     ).toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole("button", { name: /edit/i }));
+    fireEvent.click(screen.getAllByRole("button", { name: /edit/i })[0]);
     const dialog = screen.getByRole("dialog");
     const field = (label) => within(dialog).getByLabelText(label, { exact: true });
     expect(field("Mon open").value).toBe("10:00");
@@ -166,9 +175,10 @@ describe("ProviderLocations", () => {
           ],
         },
       },
+      BRANCH,
     ]);
     render(<ProviderLocations providerId={3} />);
-    fireEvent.click(screen.getByRole("button", { name: /edit/i }));
+    fireEvent.click(screen.getAllByRole("button", { name: /edit/i })[0]);
     const dialog = screen.getByRole("dialog");
     fireEvent.click(within(dialog).getByLabelText("Remove Mon hours 2"));
     fireEvent.click(within(dialog).getByRole("button", { name: /save changes/i }));
@@ -202,7 +212,7 @@ describe("ProviderLocations", () => {
 
     // Essentials visible.
     expect(within(dialog).getByPlaceholderText("Main clinic")).toBeVisible();
-    expect(within(dialog).getByPlaceholderText("123 Bark Street")).toBeVisible();
+    expect(within(dialog).getByPlaceholderText("123 Bark Street, Springfield")).toBeVisible();
 
     // Phone (advanced) present but hidden until expanded.
     const phone = within(dialog).getByPlaceholderText("+1 555 0100");
@@ -219,6 +229,122 @@ describe("ProviderLocations", () => {
 
     await waitFor(() => expect(createMutate).toHaveBeenCalledTimes(1));
     expect(createMutate.mock.calls[0][0].phone).toBe("+1 555 9999");
+  });
+
+  it("the only location uses the business hours: no separate schedule, and none is sent", async () => {
+    render(<ProviderLocations providerId={3} />);
+    fireEvent.click(screen.getByRole("button", { name: "Edit" }));
+    const dialog = screen.getByRole("dialog");
+    fireEvent.click(within(dialog).getByRole("button", { name: "Advanced" }));
+    expect(within(dialog).queryByLabelText("Mon open")).toBeNull();
+    expect(within(dialog).getByText(/uses your business hours/i)).toBeInTheDocument();
+    expect(within(dialog).getByRole("link", { name: "Change business hours" })).toHaveAttribute(
+      "href",
+      "/provider/availability",
+    );
+    fireEvent.click(within(dialog).getByRole("button", { name: /save changes/i }));
+    await waitFor(() => expect(updateMutate).toHaveBeenCalledTimes(1));
+    expect(updateMutate.mock.calls[0][0].hours_json).toBeNull();
+  });
+
+  it("the first location added also uses the business hours", () => {
+    setLocations([]);
+    render(<ProviderLocations providerId={3} />);
+    fireEvent.click(screen.getAllByRole("button", { name: /add location/i })[0]);
+    const dialog = screen.getByRole("dialog");
+    expect(within(dialog).queryByLabelText("Mon open")).toBeNull();
+  });
+
+  it("links each saved location to Google Maps and Apple Maps", () => {
+    render(<ProviderLocations providerId={3} />);
+    expect(screen.getByRole("link", { name: "Open in Google Maps" })).toHaveAttribute(
+      "href",
+      "https://www.google.com/maps/search/?api=1&query=40.7128,-74.006",
+    );
+    expect(screen.getByRole("link", { name: "Open in Apple Maps" })).toHaveAttribute(
+      "href",
+      "https://maps.apple.com/?ll=40.7128,-74.006&q=Main%20clinic",
+    );
+  });
+
+  it("finds a typed address on the map when the field is left, and saves its coordinates", async () => {
+    global.fetch = found({ lat: -34.4708, lng: -58.5286, label: "Av. Centenario 1200, San Isidro" });
+    render(<ProviderLocations providerId={3} />);
+    fireEvent.click(screen.getByRole("button", { name: /add location/i }));
+    const dialog = screen.getByRole("dialog");
+    const address = within(dialog).getByPlaceholderText("123 Bark Street, Springfield");
+    fireEvent.change(address, { target: { value: "Av. Centenario 1200, San Isidro" } });
+    fireEvent.blur(address);
+
+    expect(
+      await within(dialog).findByText("Found on the map: Av. Centenario 1200, San Isidro"),
+    ).toBeInTheDocument();
+    expect(global.fetch).toHaveBeenCalledWith(
+      "/api/geocode",
+      expect.objectContaining({ method: "POST" }),
+    );
+    expect(JSON.parse(global.fetch.mock.calls[0][1].body)).toEqual({
+      address: "Av. Centenario 1200, San Isidro",
+      lang: "en",
+    });
+    expect(within(dialog).getByTestId("address-map-preview")).toBeInTheDocument();
+    expect(within(dialog).getByRole("link", { name: "Open in Google Maps" })).toHaveAttribute(
+      "href",
+      "https://www.google.com/maps/search/?api=1&query=-34.4708,-58.5286",
+    );
+
+    fireEvent.click(within(dialog).getByRole("button", { name: /add location/i }));
+    await waitFor(() => expect(createMutate).toHaveBeenCalledTimes(1));
+    expect(createMutate.mock.calls[0][0]).toMatchObject({
+      address: "Av. Centenario 1200, San Isidro",
+      lat: -34.4708,
+      lng: -58.5286,
+    });
+    expect(global.fetch).toHaveBeenCalledTimes(1); // the same address is not looked up twice
+  });
+
+  it("saving straight after typing still waits for the map and sends the coordinates", async () => {
+    global.fetch = found({ lat: 1.5, lng: 2.5, label: "Somewhere" });
+    render(<ProviderLocations providerId={3} />);
+    fireEvent.click(screen.getByRole("button", { name: /add location/i }));
+    const dialog = screen.getByRole("dialog");
+    fireEvent.change(within(dialog).getByPlaceholderText("123 Bark Street, Springfield"), {
+      target: { value: "Somewhere 1" },
+    });
+    fireEvent.click(within(dialog).getByRole("button", { name: /add location/i }));
+    await waitFor(() => expect(createMutate).toHaveBeenCalledTimes(1));
+    expect(createMutate.mock.calls[0][0]).toMatchObject({ lat: 1.5, lng: 2.5 });
+  });
+
+  it("a changed address the map can't find drops the old pin and says so", async () => {
+    render(<ProviderLocations providerId={3} />);
+    fireEvent.click(screen.getByRole("button", { name: "Edit" }));
+    const dialog = screen.getByRole("dialog");
+    // Unchanged address with a saved pin: no lookup.
+    expect(global.fetch).not.toHaveBeenCalled();
+    const address = within(dialog).getByDisplayValue("123 Bark Street");
+    fireEvent.change(address, { target: { value: "Nowhere road" } });
+    fireEvent.blur(address);
+    expect(
+      await within(dialog).findByText(/couldn't find that address on the map/i),
+    ).toBeInTheDocument();
+    // Google can still search the typed text.
+    expect(within(dialog).getByRole("link", { name: "Open in Google Maps" })).toHaveAttribute(
+      "href",
+      "https://www.google.com/maps/search/?api=1&query=Nowhere%20road",
+    );
+    fireEvent.click(within(dialog).getByRole("button", { name: /save changes/i }));
+    await waitFor(() => expect(updateMutate).toHaveBeenCalledTimes(1));
+    expect(updateMutate.mock.calls[0][0]).toMatchObject({ lat: null, lng: null });
+  });
+
+  it("an older location with an address but no pin is found as soon as it is opened", async () => {
+    global.fetch = found({ lat: 10, lng: 20, label: "Old place" });
+    setLocations([{ ...MAIN, lat: null, lng: null }]);
+    render(<ProviderLocations providerId={3} />);
+    fireEvent.click(screen.getByRole("button", { name: "Edit" }));
+    const dialog = screen.getByRole("dialog");
+    expect(await within(dialog).findByText("Found on the map: Old place")).toBeInTheDocument();
   });
 
   it("Delete confirms (permanent) then DELETEs the location", () => {

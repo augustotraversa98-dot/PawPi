@@ -106,7 +106,7 @@ describe("BusinessQuickSetup", () => {
     fireEvent.click(screen.getByText("Read my website"));
     fireEvent.click(screen.getByText("Yes, create it"));
     fireEvent.change(screen.getByLabelText("Short line under your name"), { target: { value: "Spa for dogs in Palermo" } });
-    fireEvent.click(screen.getByText("Clinical"));
+    fireEvent.click(screen.getByText("Editorial"));
     fireEvent.click(screen.getByText("upload Your logo"));
     expect(screen.getByText("Pets for adoption").closest("a")).toHaveAttribute("href", "/provider/adoption");
     fireEvent.click(screen.getByText("Build my website"));

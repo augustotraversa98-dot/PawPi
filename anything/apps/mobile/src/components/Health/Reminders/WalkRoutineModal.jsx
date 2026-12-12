@@ -3,7 +3,6 @@ import {
   View,
   Text,
   TouchableOpacity,
-  Modal,
   Alert,
   ActivityIndicator,
 } from "react-native";
@@ -20,6 +19,7 @@ import { useWalkRoutineState } from "@/hooks/useWalkRoutineState";
 import WalkCountSelector from "./WalkCountSelector";
 import WalkItem from "./WalkItem";
 import { parseWholeNumber, WALK_MINUTES_MAX } from "@/utils/decimal";
+import { SheetModal } from "@/components/SheetModal";
 
 export default function WalkRoutineModal({
   visible,
@@ -320,7 +320,7 @@ export default function WalkRoutineModal({
   }
 
   return (
-    <Modal visible={visible} animationType="slide" transparent={true} onRequestClose={handleRequestClose}>
+    <SheetModal visible={visible} animationType="slide" transparent={true} onRequestClose={handleRequestClose}>
       {/* Lifts the pinned Save bar above the keyboard on BOTH platforms. RN's KeyboardAvoidingView with
           behavior undefined did nothing on Android (edge-to-edge: the window is not resized), so the
           Save bar stayed under the keyboard. See docs/keyboard-convention.md. */}
@@ -564,6 +564,6 @@ export default function WalkRoutineModal({
           </View>
         </View>
       </KeyboardAvoidingAnimatedView>
-    </Modal>
+    </SheetModal>
   );
 }

@@ -329,8 +329,8 @@ describe("permission gate before a document is sent to Anthropic", () => {
   test("never asked: the file is saved, the permission screen shows, nothing is sent", async () => {
     const utils = await fillAndSave();
     await waitFor(() => expect(utils.getByText("Let PawPi read your documents?")).toBeTruthy());
-    expect(utils.getByText(/sent securely to Anthropic/)).toBeTruthy();
-    expect(utils.getByText(/PawPi does not diagnose/)).toBeTruthy();
+    expect(utils.getByText(/sent to Anthropic/)).toBeTruthy();
+    expect(utils.getByText(/change this anytime in Settings/)).toBeTruthy();
     expect(utils.onSaved).toHaveBeenCalled();
     expect(
       global.fetch.mock.calls.some((c) => c[0] === "/api/vet-record/documents"),
@@ -516,7 +516,35 @@ describe("night 7 size guard", () => {
     fireEvent.press(utils.getByText("Save document"));
     await waitFor(() => expect(alertSpy).toHaveBeenCalled());
     expect(mockUpload.mock.calls[0][0].reactNativeAsset.size).toBe(40 * 1024 * 1024);
-    expect(alertSpy.mock.calls[0][1]).toBe("That file is over 25 MB. Choose a smaller one or take a photo of it.");
+    expect(alertSpy.mock.calls[0][1]).toBe("That file is over 10 MB. Choose a smaller one or take a photo of it.");
+  });
+});
+
+// A PDF the server refuses for safety (locked, or with scripts / attached files) says why and suggests a photo.
+describe("refused PDF", () => {
+  const { Alert } = require("react-native");
+  let alertSpy;
+  beforeEach(() => {
+    wireFetch();
+    alertSpy = jest.spyOn(Alert, "alert").mockImplementation(() => {});
+  });
+  afterEach(() => alertSpy.mockRestore());
+
+  test.each([
+    ["pdf_locked", "This PDF is password-protected, so PawPi can't check it. Take a photo of it instead."],
+    ["pdf_active_content", "For your safety, PawPi doesn't take PDFs with scripts or attached files. Take a photo of it instead."],
+  ])("%s → its own message", async (code, message) => {
+    mockPickFile.mockResolvedValue({
+      canceled: false,
+      assets: [{ uri: "file:///lab.pdf", name: "lab.pdf", mimeType: "application/pdf", size: 200 * 1024 }],
+    });
+    mockUpload.mockResolvedValue({ error: `Upload failed: ${code}`, code });
+    const utils = render(<AddDocumentModal visible petId={3} onClose={jest.fn()} onSaved={jest.fn()} />);
+    fireEvent.changeText(utils.getByPlaceholderText("e.g. Rabies certificate"), "Lab");
+    await waitFor(() => fireEvent.press(utils.getByTestId("doc-choose-file")));
+    fireEvent.press(utils.getByText("Save document"));
+    await waitFor(() => expect(alertSpy).toHaveBeenCalled());
+    expect(alertSpy.mock.calls[0][1]).toBe(message);
   });
 });
 

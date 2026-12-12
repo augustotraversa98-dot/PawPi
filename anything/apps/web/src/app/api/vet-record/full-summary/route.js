@@ -68,6 +68,26 @@ export function buildOwnerNotes({ food = [], walks = [], poo = [], pee = [], vom
   return out.slice(0, OWNER_NOTES_LIMIT);
 }
 
+// The timestamp and date columns the reads above return. Inside a json array they come back as strings; revived
+// to Date so every row reads exactly as porsager returned it as a plain row (Response.json writes Dates as ISO).
+const DATE_KEYS = new Set([
+  "logged_at", "given_at", "created_at", "start_time", "date_given", "note_date",
+  "deleted_at", "scheduled_date", "dismissed_at", "birthday",
+]);
+
+/** Pure: a copy of a json row with its timestamp/date fields turned back into Date objects. */
+export function reviveDates(r) {
+  if (!r || typeof r !== "object") return r;
+  const out = { ...r };
+  for (const k of Object.keys(out)) {
+    if (DATE_KEYS.has(k) && typeof out[k] === "string") {
+      const d = new Date(out[k]);
+      if (!Number.isNaN(d.getTime())) out[k] = d;
+    }
+  }
+  return out;
+}
+
 async function GET(request) {
   try {
     const session = await auth();
@@ -87,70 +107,119 @@ async function GET(request) {
       return Response.json({ error: "petId, from and to are required" }, { status: 400 });
     }
 
-    const pets = await sql`
-      SELECT id, name, breed, species, birthday FROM pets
-      WHERE id = ${petId} AND owner_user_id = ${userId}
-    `;
-    if (pets.length === 0) {
-      return Response.json({ error: "Pet not found or not yours" }, { status: 403 });
-    }
-    const pet = pets[0];
     const f = `${from}T00:00:00Z`;
     const t = `${to}T23:59:59Z`;
 
-    const [
-      food, poo, pee, vomit, weight, meds, photos, walks, wellness, generalChecks,
-      allergies, conditions, vaccinations, notes, medRoutines, medDismissals, petMeds,
-    ] = await Promise.all([
-      sql`SELECT logged_at, amount, appetite, water_intake, notes FROM health_food_logs
+    // ONE statement for the pet check and all 17 reads (Historia clínica speed, Dec 2026). They were 18 statements
+    // (1 + a Promise.all of 17), but on the request's single connection porsager sends a parameterised statement the
+    // connection has not prepared yet as Parse+Describe, WAITS, then Bind+Execute, and nothing overlaps
+    // (docs/perf-audit-2026-10-23.md §6.1). This screen is opened rarely, so they were almost always cold:
+    // about 5 s in production. Each list is the same SELECT as before, returned as a json array; numerics are cast to
+    // text and dates revived below, so every row reads exactly as porsager returned it before.
+    const [row] = await sql`
+      SELECT
+        (SELECT to_jsonb(p) FROM (
+          SELECT id, name, breed, species, birthday FROM pets
+          WHERE id = ${petId} AND owner_user_id = ${userId}
+        ) p) AS pet,
+        (SELECT COALESCE(jsonb_agg(x ORDER BY x.logged_at DESC), '[]'::jsonb) FROM (
+          SELECT logged_at, amount, appetite, water_intake, notes FROM health_food_logs
           WHERE pet_id = ${petId} AND owner_user_id = ${userId} AND logged_at BETWEEN ${f} AND ${t}
-          ORDER BY logged_at DESC`,
-      sql`SELECT logged_at, amount, shape, color, blood, mucus, straining, notes FROM health_poo_logs
-          WHERE pet_id = ${petId} AND owner_user_id = ${userId} AND logged_at BETWEEN ${f} AND ${t}`,
-      sql`SELECT logged_at, frequency, color, difficulty_peeing, pain_or_crying, blood_visible, increased_thirst, notes
+        ) x) AS food,
+        (SELECT COALESCE(jsonb_agg(x), '[]'::jsonb) FROM (
+          SELECT logged_at, amount, shape, color, blood, mucus, straining, notes FROM health_poo_logs
+          WHERE pet_id = ${petId} AND owner_user_id = ${userId} AND logged_at BETWEEN ${f} AND ${t}
+        ) x) AS poo,
+        (SELECT COALESCE(jsonb_agg(x), '[]'::jsonb) FROM (
+          SELECT logged_at, frequency, color, difficulty_peeing, pain_or_crying, blood_visible, increased_thirst, notes
           FROM health_pee_logs
-          WHERE pet_id = ${petId} AND owner_user_id = ${userId} AND logged_at BETWEEN ${f} AND ${t}`,
-      sql`SELECT logged_at, number_of_episodes, appearance, relation_to_food, notes FROM health_vomit_logs
           WHERE pet_id = ${petId} AND owner_user_id = ${userId} AND logged_at BETWEEN ${f} AND ${t}
-          ORDER BY logged_at DESC`,
-      sql`SELECT logged_at, weight, weight_unit, notes FROM health_weight_logs
+        ) x) AS pee,
+        (SELECT COALESCE(jsonb_agg(x ORDER BY x.logged_at DESC), '[]'::jsonb) FROM (
+          SELECT logged_at, number_of_episodes, appearance, relation_to_food, notes FROM health_vomit_logs
           WHERE pet_id = ${petId} AND owner_user_id = ${userId} AND logged_at BETWEEN ${f} AND ${t}
-          ORDER BY logged_at ASC`,
-      sql`SELECT name, dose, status, given_at, notes, reaction_or_issue, routine_id, medical_care_item_id, care_type
+        ) x) AS vomit,
+        (SELECT COALESCE(jsonb_agg(x ORDER BY x.logged_at ASC), '[]'::jsonb) FROM (
+          SELECT logged_at, weight::text AS weight, weight_unit, notes FROM health_weight_logs
+          WHERE pet_id = ${petId} AND owner_user_id = ${userId} AND logged_at BETWEEN ${f} AND ${t}
+        ) x) AS weight,
+        (SELECT COALESCE(jsonb_agg(x), '[]'::jsonb) FROM (
+          SELECT name, dose, status, given_at, notes, reaction_or_issue, routine_id, medical_care_item_id, care_type
           FROM health_medical_care_logs
-          WHERE pet_id = ${petId} AND owner_user_id = ${userId} AND given_at BETWEEN ${f} AND ${t}`,
-      sql`SELECT created_at, body_area, image_url FROM health_photo_checks
+          WHERE pet_id = ${petId} AND owner_user_id = ${userId} AND given_at BETWEEN ${f} AND ${t}
+        ) x) AS meds,
+        (SELECT COALESCE(jsonb_agg(x ORDER BY x.created_at DESC), '[]'::jsonb) FROM (
+          SELECT created_at, body_area, image_url FROM health_photo_checks
           WHERE pet_id = ${petId} AND owner_user_id = ${userId} AND created_at BETWEEN ${f} AND ${t}
-          ORDER BY created_at DESC`,
-      sql`SELECT start_time, duration_minutes, distance, notes FROM health_walk_logs
+        ) x) AS photos,
+        (SELECT COALESCE(jsonb_agg(x ORDER BY x.start_time DESC), '[]'::jsonb) FROM (
+          SELECT start_time, duration_minutes, distance::text AS distance, notes FROM health_walk_logs
           WHERE pet_id = ${petId} AND owner_user_id = ${userId} AND start_time BETWEEN ${f} AND ${t}
-          ORDER BY start_time DESC`,
-      sql`SELECT logged_at, check_type FROM health_wellness_logs
-          WHERE pet_id = ${petId} AND owner_user_id = ${userId} AND logged_at BETWEEN ${f} AND ${t}`,
-      // Quick Checks (health_general_checks): the missing source that made the summary read
-      // "0 things logged" when a pet had only Quick Checks in the window. `areas` (0118) carries
-      // the per-area status/changes/notes; the flat *_status columns are a pre-0118 fallback.
-      sql`SELECT logged_at, areas, eyes_status, ears_status, teeth_status,
+        ) x) AS walks,
+        (SELECT COALESCE(jsonb_agg(x), '[]'::jsonb) FROM (
+          SELECT logged_at, check_type FROM health_wellness_logs
+          WHERE pet_id = ${petId} AND owner_user_id = ${userId} AND logged_at BETWEEN ${f} AND ${t}
+        ) x) AS wellness,
+        -- Quick Checks (health_general_checks): the missing source that made the summary read
+        -- "0 things logged" when a pet had only Quick Checks in the window. The areas column (0118) carries
+        -- the per-area status/changes/notes; the flat *_status columns are a pre-0118 fallback.
+        (SELECT COALESCE(jsonb_agg(x ORDER BY x.logged_at DESC), '[]'::jsonb) FROM (
+          SELECT logged_at, areas, eyes_status, ears_status, teeth_status,
                  skin_fur_status, paws_status, face_status, notes
           FROM health_general_checks
           WHERE pet_id = ${petId} AND owner_user_id = ${userId} AND logged_at BETWEEN ${f} AND ${t}
-          ORDER BY logged_at DESC`,
-      sql`SELECT allergen, severity FROM pet_allergies WHERE pet_id = ${petId} AND owner_user_id = ${userId}`,
-      sql`SELECT condition, status FROM pet_conditions WHERE pet_id = ${petId} AND owner_user_id = ${userId}`,
-      sql`SELECT name, date_given FROM pet_vaccinations WHERE pet_id = ${petId} AND owner_user_id = ${userId} ORDER BY date_given DESC NULLS LAST`,
-      sql`SELECT note_date, note, vet_name FROM vet_notes
+        ) x) AS general_checks,
+        (SELECT COALESCE(jsonb_agg(x), '[]'::jsonb) FROM (
+          SELECT allergen, severity FROM pet_allergies WHERE pet_id = ${petId} AND owner_user_id = ${userId}
+        ) x) AS allergies,
+        (SELECT COALESCE(jsonb_agg(x), '[]'::jsonb) FROM (
+          SELECT condition, status FROM pet_conditions WHERE pet_id = ${petId} AND owner_user_id = ${userId}
+        ) x) AS conditions,
+        (SELECT COALESCE(jsonb_agg(x ORDER BY x.date_given DESC NULLS LAST), '[]'::jsonb) FROM (
+          SELECT name, date_given FROM pet_vaccinations WHERE pet_id = ${petId} AND owner_user_id = ${userId}
+        ) x) AS vaccinations,
+        (SELECT COALESCE(jsonb_agg(x ORDER BY x.note_date DESC), '[]'::jsonb) FROM (
+          SELECT note_date, note, vet_name FROM vet_notes
           WHERE pet_id = ${petId} AND owner_user_id = ${userId} AND note_date BETWEEN ${from} AND ${to}
-          ORDER BY note_date DESC`,
-      // Meds set up as routines (ibuprofen, flea & tick…), their skipped doses, and current hand-added meds.
-      // A routine deleted during the window (a finished antibiotic course) was still taken in it: its skips count too.
-      sql`SELECT id, medical_care_details, deleted_at FROM routines
+        ) x) AS notes,
+        -- Meds set up as routines (ibuprofen, flea & tick…), their skipped doses, and current hand-added meds.
+        -- A routine deleted during the window (a finished antibiotic course) was still taken in it: its skips count too.
+        (SELECT COALESCE(jsonb_agg(x), '[]'::jsonb) FROM (
+          SELECT id, medical_care_details, deleted_at FROM routines
           WHERE pet_id = ${petId} AND owner_user_id = ${userId} AND routine_type = 'medical_care'
-            AND (deleted_at IS NULL OR deleted_at >= ${f})`,
-      sql`SELECT routine_id, instance_key, scheduled_date, dismissed_at FROM reminder_dismissals
-          WHERE pet_id = ${petId} AND owner_user_id = ${userId} AND scheduled_date BETWEEN ${from} AND ${to}`,
-      sql`SELECT name, dose, frequency FROM pet_medications
-          WHERE pet_id = ${petId} AND owner_user_id = ${userId} AND status = 'active' AND deleted_at IS NULL`,
-    ]);
+            AND (deleted_at IS NULL OR deleted_at >= ${f})
+        ) x) AS med_routines,
+        (SELECT COALESCE(jsonb_agg(x), '[]'::jsonb) FROM (
+          SELECT routine_id, instance_key, scheduled_date, dismissed_at FROM reminder_dismissals
+          WHERE pet_id = ${petId} AND owner_user_id = ${userId} AND scheduled_date BETWEEN ${from} AND ${to}
+        ) x) AS med_dismissals,
+        (SELECT COALESCE(jsonb_agg(x), '[]'::jsonb) FROM (
+          SELECT name, dose, frequency FROM pet_medications
+          WHERE pet_id = ${petId} AND owner_user_id = ${userId} AND status = 'active' AND deleted_at IS NULL
+        ) x) AS pet_meds
+    `;
+    if (!row?.pet) {
+      return Response.json({ error: "Pet not found or not yours" }, { status: 403 });
+    }
+    const pet = reviveDates(row.pet);
+    const list = (key) => (Array.isArray(row[key]) ? row[key] : []).map(reviveDates);
+    const food = list("food");
+    const poo = list("poo");
+    const pee = list("pee");
+    const vomit = list("vomit");
+    const weight = list("weight");
+    const meds = list("meds");
+    const photos = list("photos");
+    const walks = list("walks");
+    const wellness = list("wellness");
+    const generalChecks = list("general_checks");
+    const allergies = list("allergies");
+    const conditions = list("conditions");
+    const vaccinations = list("vaccinations");
+    const notes = list("notes");
+    const medRoutines = list("med_routines");
+    const medDismissals = list("med_dismissals");
+    const petMeds = list("pet_meds");
 
     // Meds: every routine care item + current medication, with given / skipped / issues and the dose notes.
     const medsSummary = buildMedsSummary({

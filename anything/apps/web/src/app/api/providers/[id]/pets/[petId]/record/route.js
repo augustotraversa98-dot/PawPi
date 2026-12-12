@@ -43,47 +43,50 @@ async function readSharedRecord(petId, providerId, grantedSections, editSections
   );
   const has = (section) => sharedSections.includes(section);
 
-  const medicalProfileRows =
+  // The granted sections are read together: each statement goes out without waiting for the one before
+  // (Historias clínicas speed, Dec 2026).
+  const [medicalProfileRows, notes, vaccinations, documents, photoChecks, labResults] = await Promise.all([
     has("profile") || has("emergency_contact") || has("insurance")
-      ? await sql`
+      ? sql`
           SELECT * FROM app_shared_medical_profile(${petId}::int, ${providerId}::int)
         `
-      : [];
-  const notes = has("vet_notes")
-    ? await sql`
+      : [],
+    has("vet_notes")
+      ? sql`
         SELECT * FROM vet_notes
         WHERE pet_id = ${petId}
         ORDER BY note_date DESC, created_at DESC
       `
-    : [];
-  const vaccinations = has("vaccines")
-    ? await sql`
+      : [],
+    has("vaccines")
+      ? sql`
         SELECT * FROM pet_vaccinations
         WHERE pet_id = ${petId} AND deleted_at IS NULL
         ORDER BY date_given DESC NULLS LAST, created_at DESC
       `
-    : [];
-  const documents = has("files")
-    ? await sql`
+      : [],
+    has("files")
+      ? sql`
         SELECT * FROM vet_documents
         WHERE pet_id = ${petId}
         ORDER BY document_date DESC NULLS LAST, created_at DESC
       `
-    : [];
-  const photoChecks = has("photos")
-    ? await sql`
+      : [],
+    has("photos")
+      ? sql`
         SELECT * FROM health_photo_checks
         WHERE pet_id = ${petId}
         ORDER BY created_at DESC
       `
-    : [];
-  const labResults = has("lab_results")
-    ? await sql`
+      : [],
+    has("lab_results")
+      ? sql`
         SELECT * FROM pet_lab_results
         WHERE pet_id = ${petId}
         ORDER BY test_date DESC, created_at DESC
       `
-    : [];
+      : [],
+  ]);
 
   return {
     sharedSections,
@@ -140,23 +143,24 @@ async function GET(request, { params }) {
       );
     }
 
-    const medicalProfileRows = await sql`
-      SELECT * FROM pet_medical_profiles
-      WHERE pet_id = ${petId} AND deleted_at IS NULL
-      LIMIT 1
-    `;
-
-    const notes = await sql`
-      SELECT * FROM vet_notes
-      WHERE pet_id = ${petId}
-      ORDER BY note_date DESC, created_at DESC
-    `;
-
-    const vaccinations = await sql`
-      SELECT * FROM pet_vaccinations
-      WHERE pet_id = ${petId} AND deleted_at IS NULL
-      ORDER BY date_given DESC NULLS LAST, created_at DESC
-    `;
+    // Read together: each statement goes out without waiting for the one before.
+    const [medicalProfileRows, notes, vaccinations] = await Promise.all([
+      sql`
+        SELECT * FROM pet_medical_profiles
+        WHERE pet_id = ${petId} AND deleted_at IS NULL
+        LIMIT 1
+      `,
+      sql`
+        SELECT * FROM vet_notes
+        WHERE pet_id = ${petId}
+        ORDER BY note_date DESC, created_at DESC
+      `,
+      sql`
+        SELECT * FROM pet_vaccinations
+        WHERE pet_id = ${petId} AND deleted_at IS NULL
+        ORDER BY date_given DESC NULLS LAST, created_at DESC
+      `,
+    ]);
 
     return Response.json({
       medical_profile: medicalProfileRows[0] ?? null,

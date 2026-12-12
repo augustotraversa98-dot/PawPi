@@ -98,6 +98,31 @@ test("a file the picker reports as over 25 MB is refused before uploading (tooLa
   expect(await upload({ uri: "file:///x.pdf", name: "x.pdf", mimeType: "application/pdf" })).toMatchObject({ tooLarge: true });
 });
 
+test("a private file the picker reports as over 10 MB is refused before uploading", async () => {
+  const { result } = renderHook(() => useUpload());
+  let res;
+  await act(async () => {
+    res = await result.current[0]({
+      reactNativeAsset: { uri: "file:///scan.pdf", name: "scan.pdf", mimeType: "application/pdf", size: 12 * 1024 * 1024 },
+      visibility: "private",
+      petId: 3,
+    });
+  });
+  expect(res).toMatchObject({ tooLarge: true });
+  expect(global.fetch).not.toHaveBeenCalled();
+});
+
+test("a PDF the server refuses for safety comes back with its code", async () => {
+  jest.spyOn(console, "error").mockImplementation(() => {});
+  global.fetch = jest.fn(async () => ({
+    ok: false,
+    status: 422,
+    text: async () => JSON.stringify({ error: "This PDF can't be accepted", code: "pdf_active_content" }),
+  }));
+  const res = await upload({ uri: "file:///lab.pdf", name: "lab.pdf", mimeType: "application/pdf", size: 1000 });
+  expect(res).toMatchObject({ code: "pdf_active_content" });
+});
+
 test("a big photo that is shrunk below the cap still uploads (the picker size is the original's)", async () => {
   mockManipulate.mockResolvedValue({ uri: "file:///tmp/small.jpg", width: 1080, height: 1440 });
   const res = await upload({ uri: "file:///cam/huge.jpg", name: "huge.jpg", width: 6000, height: 8000, fileSize: 30 * 1024 * 1024, mimeType: "image/jpeg", type: "image" });
@@ -173,5 +198,42 @@ describe("upload deadline", () => {
     // Whatever else the test renderer schedules, no 120 s deadline timer may outlive the request.
     await jest.advanceTimersByTimeAsync(UPLOAD_TIMEOUT_MS - 1);
     expect(jest.getTimerCount()).toBeLessThanOrEqual(before);
+  });
+});
+
+// Direct-to-storage (utils/directUpload): when the server offers it, the photo is not sent as multipart at all.
+describe("direct-to-storage", () => {
+  const direct = require("./directUpload");
+  afterEach(() => jest.restoreAllMocks());
+
+  test("a direct answer is used as the upload's answer; no multipart post", async () => {
+    jest.spyOn(direct, "tryDirectUpload").mockResolvedValue({
+      ok: true,
+      status: 200,
+      json: async () => ({ url: "https://cdn/direct.jpg", mimeType: "image/jpeg" }),
+    });
+    const res = await upload({ uri: "file:///s.jpg", name: "s.jpg", width: 800, height: 600, mimeType: "image/jpeg" });
+    expect(res.url).toBe("https://cdn/direct.jpg");
+    expect(sentParts).toHaveLength(0);
+    expect(global.fetch.mock.calls.filter(([u]) => u === "/api/upload")).toHaveLength(0);
+  });
+
+  test("not available (null): the classic multipart upload runs", async () => {
+    jest.spyOn(direct, "tryDirectUpload").mockResolvedValue(null);
+    const res = await upload({ uri: "file:///s.jpg", name: "s.jpg", width: 800, height: 600, mimeType: "image/jpeg" });
+    expect(res.url).toBe("https://cdn/x.jpg");
+    expect(sentParts[0][1]).toMatchObject({ uri: "file:///s.jpg" });
+  });
+
+  test("a direct verdict (video too long) reaches the caller like the classic one", async () => {
+    jest.spyOn(direct, "tryDirectUpload").mockResolvedValue({
+      ok: false,
+      status: 413,
+      text: async () => JSON.stringify({ code: "video_too_long" }),
+    });
+    jest.spyOn(console, "error").mockImplementation(() => {});
+    const res = await upload({ uri: "file:///v.mov", name: "v.mov", mimeType: "video/quicktime" });
+    expect(res.error).toMatch(/video_too_long/);
+    expect(sentParts).toHaveLength(0);
   });
 });

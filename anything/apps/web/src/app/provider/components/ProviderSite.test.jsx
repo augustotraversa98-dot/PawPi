@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { MemoryRouter } from "react-router";
 
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 import ProviderSite from "./ProviderSite";
@@ -34,7 +35,9 @@ function serve(summary) {
 const renderSite = () =>
   render(
     <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
-      <ProviderSite providerId={1} />
+      <MemoryRouter>
+        <ProviderSite providerId={1} />
+      </MemoryRouter>
     </QueryClientProvider>,
   );
 

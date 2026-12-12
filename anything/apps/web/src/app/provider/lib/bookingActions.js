@@ -7,7 +7,8 @@
 //   requested  → Confirm, Decline, Assign, Open record
 //   confirmed  → Mark as completed, Cancel, Assign, Open record; Join consult (telehealth);
 //                End consult ONLY while the telehealth session is in_progress
-//   declined / cancelled / completed → no state-changing or consult actions
+//   declined / cancelled / completed → no state-changing or consult actions, except Refund on a cancelled
+//                booking still marked paid
 //                (Open record may still show when the booking has a pet)
 //
 // A still-requested booking is DECLINED, not cancelled — so Cancel is a
@@ -24,6 +25,10 @@ export function bookingActions(row) {
     canCancel: status === "confirmed",
     canComplete: status === "confirmed",
     canAssign: status === "requested" || status === "confirmed",
+    // A cancelled booking that was paid online: the business decides and sends the refund (Tats 2026-12-12).
+    canRefund:
+      (status === "cancelled" || status === "declined" || row?.status === "cancelled") &&
+      row?.payment_state === "paid",
     canOpenRecord: row?.pet_id != null,
     canJoinConsult: isTelehealth && status === "confirmed",
     canEndConsult:

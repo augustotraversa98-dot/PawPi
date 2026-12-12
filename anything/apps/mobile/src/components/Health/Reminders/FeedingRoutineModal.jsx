@@ -1,11 +1,9 @@
-import { MATERIALS } from "@/constants/theme";
 import { COLORS } from "@/constants/theme";
 import React, { useState, useEffect } from "react";
 import {
   View,
   Text,
   TouchableOpacity,
-  Modal,
   TextInput,
   Alert,
 } from "react-native";
@@ -18,6 +16,7 @@ import KeyboardSafeSheet from "@/components/KeyboardSafeSheet";
 import useFormBaseline from "@/hooks/useFormBaseline";
 import { displayMealName } from "@/utils/mealNames";
 import { useSafeInsetsOrZero } from "@/hooks/useSheetInsets";
+import { SheetModal } from "@/components/SheetModal";
 
 const C = {
   cream: COLORS.cream,
@@ -281,11 +280,11 @@ export default function FeedingRoutineModal({
   // Step 1: Meal Count Selection
   if (step === "count" && !editingRoutine) {
     return (
-      <Modal visible={visible} animationType="slide" transparent={true} onRequestClose={onClose}>
+      <SheetModal visible={visible} animationType="slide" transparent={true} onRequestClose={onClose}>
         <View
           style={{
             flex: 1,
-            backgroundColor: MATERIALS.overlay,
+            backgroundColor: "transparent" /* dim drawn by SheetModal */,
             justifyContent: "flex-end",
           }}
         >
@@ -393,7 +392,7 @@ export default function FeedingRoutineModal({
             </View>
           </View>
         </View>
-      </Modal>
+      </SheetModal>
     );
   }
 

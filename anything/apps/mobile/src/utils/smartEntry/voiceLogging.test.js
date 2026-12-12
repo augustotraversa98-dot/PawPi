@@ -4,7 +4,7 @@
 import { buildSave, saveDrafts } from "./save";
 import { toDrafts, missingFields, periodDays, MAX_PERIOD_DAYS } from "./review";
 import { guidedTopicsFor, GUIDED_TOPICS } from "./guided";
-import { fetchSmartEntryStatus, requestProposal, transcribeRecording } from "./api";
+import { fetchQuestionAudio, fetchSmartEntryStatus, reportLiveUsage, requestAnswer, requestLiveSession, requestProposal, transcribeRecording } from "./api";
 
 jest.mock("lucide-react-native", () => new Proxy({}, { get: (_, key) => (key === "then" ? undefined : () => null) }));
 
@@ -134,7 +134,17 @@ describe("server calls", () => {
       maxSeconds: 45,
       voiceAllowed: true,
       dailyTakes: null,
+      speak: false,
+      live: false,
     });
+    // Live voice only when the server says so AND it can record.
+    global.fetch = jest.fn(async () => answer(200, { enabled: true, voice: true, live: true }));
+    expect((await fetchSmartEntryStatus()).live).toBe(true);
+    global.fetch = jest.fn(async () => answer(200, { enabled: true, voice: false, live: true }));
+    expect((await fetchSmartEntryStatus()).live).toBe(false);
+    // Spoken follow-up questions only when the server says so.
+    global.fetch = jest.fn(async () => answer(200, { enabled: true, speak: true }));
+    expect((await fetchSmartEntryStatus()).speak).toBe(true);
     // The daily take limit the Voice tab shows: a positive whole number, else left out.
     global.fetch = jest.fn(async () => answer(200, { enabled: true, voice: true, dailyTakes: 40 }));
     expect((await fetchSmartEntryStatus()).dailyTakes).toBe(40);
@@ -158,6 +168,29 @@ describe("server calls", () => {
     expect(body.petIds).toBeUndefined();
   });
 
+  it("live voice: asks for a socket address with the pets' names, maps each refusal, and reports the length", async () => {
+    const url = "wss://streaming.eu.assemblyai.com/v3/ws?token=t";
+    global.fetch = jest.fn(async () => answer(200, { url, maxSeconds: 60 }));
+    expect(await requestLiveSession({ language: "es", keyterms: ["Mango", "Lu,na"] })).toEqual({ ok: true, url, maxSeconds: 60 });
+    const [path, init] = global.fetch.mock.calls[0];
+    expect(path).toBe("/api/smart-entry/stream");
+    expect(JSON.parse(init.body)).toEqual({ language: "es", keyterms: "Mango,Lu na" });
+    global.fetch = jest.fn(async () => answer(200, { url: "http://evil" }));
+    expect(await requestLiveSession({})).toEqual({ ok: false, reason: "failed" });
+    global.fetch = jest.fn(async () => answer(429));
+    expect(await requestLiveSession({})).toEqual({ ok: false, reason: "busy" });
+    global.fetch = jest.fn(async () => answer(503));
+    expect(await requestLiveSession({})).toEqual({ ok: false, reason: "disabled" });
+    global.fetch = jest.fn(async () => {
+      throw new Error("offline");
+    });
+    expect(await requestLiveSession({})).toEqual({ ok: false, reason: "offline" });
+    await expect(reportLiveUsage({ seconds: 3, ok: true })).resolves.toBeUndefined();
+    global.fetch = jest.fn(async () => answer(204));
+    await reportLiveUsage({ seconds: 3, ok: true });
+    expect(JSON.parse(global.fetch.mock.calls[0][1].body)).toEqual({ seconds: 3, ok: true });
+  });
+
   it("transcribe sends the recording with the pets' names and maps each refusal", async () => {
     global.fetch = jest.fn(async () => answer(200, { text: "  Mango ate  " }));
     expect(await transcribeRecording({ uri: "file:///a.m4a", language: "es", keyterms: ["Mango", "Kiwi, Jr"] })).toEqual({ ok: true, text: "Mango ate" });
@@ -174,5 +207,23 @@ describe("server calls", () => {
     expect(await transcribeRecording({ uri: "file:///a.m4a" })).toEqual({ ok: false, reason: "offline" });
     global.fetch = jest.fn(async () => answer(200, { text: "   " }));
     expect(await transcribeRecording({ uri: "file:///a.m4a" })).toEqual({ ok: false, reason: "failed" });
+  });
+
+  it("transcribe, answer and speak name the pet, so the household's shared allowance counts the use", async () => {
+    global.fetch = jest.fn(async () => answer(200, { text: "Mango ate" }));
+    await transcribeRecording({ uri: "file:///a.m4a", petId: 7 });
+    expect(global.fetch.mock.calls[0][0]).toBe("/api/smart-entry/transcribe?petId=7");
+    await transcribeRecording({ uri: "file:///a.m4a", petId: "nope" });
+    expect(global.fetch.mock.calls[1][0]).toBe("/api/smart-entry/transcribe");
+
+    global.fetch = jest.fn(async () => answer(200, { value: "2026-01-01" }));
+    await requestAnswer({ field: "date", question: "When?", text: "today", locale: "en", today: TODAY, petId: 7 });
+    expect(JSON.parse(global.fetch.mock.calls[0][1].body).petId).toBe(7);
+    await requestAnswer({ field: "date", question: "When?", text: "today", locale: "en", today: TODAY });
+    expect(JSON.parse(global.fetch.mock.calls[1][1].body).petId).toBeUndefined();
+
+    global.fetch = jest.fn(async () => ({ ok: true, status: 200, arrayBuffer: async () => new ArrayBuffer(2) }));
+    await fetchQuestionAudio({ text: "When?", locale: "en", petId: 7 });
+    expect(JSON.parse(global.fetch.mock.calls[0][1].body).petId).toBe(7);
   });
 });

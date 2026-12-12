@@ -1,8 +1,9 @@
 import sql from "@/app/api/utils/sql";
 import { auth } from "@/auth";
-import { withRequestContext, withSavepoint } from "@/app/api/utils/requestContext";
+import { withRequestContext } from "@/app/api/utils/requestContext";
 
-const UNDEFINED_COLUMN = "42703"; // pre-0124/0125 DB lacks claim_status/pet_policy → degrade cleanly
+// Same page size as GET /api/providers/[id]/reviews (DEFAULT_LIMIT), whose first page this seeds.
+const REVIEWS_PAGE = 20;
 
 // A single published provider's PUBLIC profile (docs/provider-design.md §4 item 5).
 // Viewable by any logged-in user. Returns public business info + the provider's
@@ -35,209 +36,146 @@ async function GET(request, { params }) {
       0,
     );
 
-    // Public business fields only — owner_user_profile_id and status are excluded
-    // from the projection. A draft (or non-existent) slug never matches. avg_rating +
-    // review_count (ticket 2.2) come from correlated subqueries over provider_reviews —
-    // always-correct, no cached column. No reviews → avg_rating NULL + review_count 0.
-    // cover_image_url (ticket 2.22) is the storefront banner.
+    // PERF (opening a business took ~2 s): every statement below is keyed on the SLUG, not on the
+    // provider id, so none of them waits for another's result and all of them go out together. With
+    // REQUEST_SINGLE_FLIGHT on (production) porsager pipelines the whole batch, so the page costs ONE
+    // trip to the database (Railway us-east4 <-> Supabase sa-east-1, ~133 ms each) instead of ~10:
+    // the old shape ran provider -> (savepoint) locations -> batch -> walk packages -> counts in series,
+    // with savepoints and to_regclass probes for migrations (0082, 0085, 0124, walk_packages) that are
+    // all applied in production now (checked 2026-12-11), so those degrade paths are gone.
     //
-    // DEGRADE-CLEAN (house pattern; see SCHEMA_NOTES "hand-applied to Supabase after
-    // merge"): p.claim_status is an additive column from 0124, hand-applied to Supabase
-    // AFTER this code deploys. Try it first, in a SAVEPOINT (this handler runs inside
-    // withRequestContext's transaction); on undefined_column (42703) retry without it —
-    // ClaimCTA already renders nothing when claim_status isn't 'unclaimed'.
-    const selectProviderFull = () => sql`
-      SELECT
-        p.id, p.slug, p.name, p.provider_type, p.bio, p.logo_url, p.cover_image_url,
-        p.website_url, p.instagram_url, p.facebook_url, p.google_maps_url,
-        p.storefront_section_order,
-        p.claim_status,
-        (SELECT ROUND(AVG(r.rating)::numeric, 1) FROM provider_reviews r WHERE r.provider_id = p.id) AS avg_rating,
-        (SELECT COUNT(*)::int FROM provider_reviews r WHERE r.provider_id = p.id) AS review_count
-      FROM providers p
-      WHERE p.slug = ${slug} AND p.status = 'published'
-      LIMIT 1
-    `;
-    const selectProviderPreMigration = () => sql`
-      SELECT
-        p.id, p.slug, p.name, p.provider_type, p.bio, p.logo_url, p.cover_image_url,
-        p.website_url, p.instagram_url, p.facebook_url, p.google_maps_url,
-        p.storefront_section_order,
-        NULL::text AS claim_status,
-        (SELECT ROUND(AVG(r.rating)::numeric, 1) FROM provider_reviews r WHERE r.provider_id = p.id) AS avg_rating,
-        (SELECT COUNT(*)::int FROM provider_reviews r WHERE r.provider_id = p.id) AS review_count
-      FROM providers p
-      WHERE p.slug = ${slug} AND p.status = 'published'
-      LIMIT 1
-    `;
-    let providers;
-    try {
-      providers = await withSavepoint(selectProviderFull);
-    } catch (e) {
-      if (e?.code !== UNDEFINED_COLUMN) throw e;
-      providers = await selectProviderPreMigration();
-    }
-    if (providers.length === 0) {
-      return Response.json({ error: "Provider not found" }, { status: 404 });
-    }
+    // Each sibling read resolves the published provider itself with the same subquery
+    // (providers_slug_key, an index lookup). A draft / unknown slug makes it NULL, so every sibling
+    // read returns nothing and we 404 below.
 
-    const provider = providers[0];
-
-    // Locations — pulled out of the concurrent batch below because it carries
-    // pet_policy (additive, 0124), the same pre-migration DEGRADE-CLEAN concern as
-    // claim_status above: run in its own SAVEPOINT so a 42703 here can't abort the
-    // sibling queries sharing this request's transaction/connection.
-    const selectLocationsFull = () => sql`
-      SELECT id, name, address, lat, lng, hours_json, phone, pet_policy
-      FROM provider_locations
-      WHERE provider_id = ${provider.id}
-      ORDER BY created_at ASC
-    `;
-    const selectLocationsPreMigration = () => sql`
-      SELECT id, name, address, lat, lng, hours_json, phone, NULL::text AS pet_policy
-      FROM provider_locations
-      WHERE provider_id = ${provider.id}
-      ORDER BY created_at ASC
-    `;
-    let locations;
-    try {
-      locations = await withSavepoint(selectLocationsFull);
-    } catch (e) {
-      if (e?.code !== UNDEFINED_COLUMN) throw e;
-      locations = await selectLocationsPreMigration();
-    }
-
-    // The rest surface; only active services do. These reads (plus the two to_regclass
-    // probes and the posts-scoped postsCount) are all independent of one another — none depends
-    // on another's result — so they're fired together instead of one-by-one, which was adding a
-    // full network round trip per query on this hot storefront read path (perf fix, no behavior
-    // change; same pattern already used in vet-record/summary and vet-record/full-summary).
     const [
+      providers,
+      locations,
       services,
       capabilityRows,
       products,
       posts,
-      commentsProbe,
-      postsCountRows,
-      pawsProbe,
-      walkPackagesProbe,
+      statsRows,
+      walkPackages,
+      reviews,
     ] = await Promise.all([
+      // Public business fields only - owner_user_profile_id and status are excluded from the
+      // projection. avg_rating + review_count (ticket 2.2) come from correlated subqueries over
+      // provider_reviews; no reviews -> avg_rating NULL + review_count 0.
+      sql`
+        SELECT
+          p.id, p.slug, p.name, p.provider_type, p.bio, p.logo_url, p.cover_image_url,
+          p.website_url, p.instagram_url, p.facebook_url, p.google_maps_url,
+          p.storefront_section_order,
+          p.claim_status,
+          (SELECT ROUND(AVG(r.rating)::numeric, 1) FROM provider_reviews r WHERE r.provider_id = p.id) AS avg_rating,
+          (SELECT COUNT(*)::int FROM provider_reviews r WHERE r.provider_id = p.id) AS review_count
+        FROM providers p
+        WHERE p.slug = ${slug} AND p.status = 'published'
+        LIMIT 1
+      `,
+      sql`
+        SELECT id, name, address, lat, lng, hours_json, phone, pet_policy
+        FROM provider_locations
+        WHERE provider_id = (SELECT id FROM providers WHERE slug = ${slug} AND status = 'published')
+        ORDER BY created_at ASC
+      `,
+      // Only active services surface.
       sql`
         SELECT id, name, description, duration_min, price_cents, deposit_cents, payment_policy, image_urls, active, is_featured, sort_order
         FROM provider_services
-        WHERE provider_id = ${provider.id} AND active = true
+        WHERE provider_id = (SELECT id FROM providers WHERE slug = ${slug} AND status = 'published') AND active = true
         ORDER BY is_featured DESC, sort_order ASC, created_at ASC
       `,
-      // Capabilities (ticket 2.1) — the services this published provider offers, public.
+      // Capabilities (ticket 2.1) - the services this published provider offers, public.
       sql`
         SELECT capability FROM provider_capabilities
-        WHERE provider_id = ${provider.id}
+        WHERE provider_id = (SELECT id FROM providers WHERE slug = ${slug} AND status = 'published')
         ORDER BY capability ASC
       `,
-      // Storefront ITEMS (ticket 2.22) — this provider's ACTIVE shop products (public catalog
-      // summary). Empty when the provider has no shop / no active products.
+      // Storefront ITEMS (ticket 2.22) - this provider's ACTIVE shop products (public catalog summary).
       sql`
         SELECT id, name, description, image_urls, price_cents, currency, category, is_rx, is_featured, sort_order, compare_at_cents
         FROM shop_products
-        WHERE provider_id = ${provider.id} AND active = true
+        WHERE provider_id = (SELECT id FROM providers WHERE slug = ${slug} AND status = 'published') AND active = true
         ORDER BY is_featured DESC, sort_order ASC, created_at DESC, id DESC
       `,
-      // Storefront POSTS (ticket 2.22) — non-deleted, newest first, paginated.
+      // Storefront POSTS (ticket 2.22) - non-deleted, newest first, paginated.
       // Moderation (Guideline 1.2): hidden_at IS NULL drops posts "removed by us".
       // author_user_id is surfaced so the mobile ModerationMenu can Block the author; is_own
       // (author = the caller) lets that menu hide Report on the staff member's own post.
+      // comment_count (Phase C) counts visible comments per post in the same statement.
       sql`
-        SELECT id, body, image_urls, created_at, author_user_id,
-               (author_user_id = current_app_user_id()) AS is_own
-        FROM provider_posts
-        WHERE provider_id = ${provider.id} AND deleted_at IS NULL AND hidden_at IS NULL
-        ORDER BY created_at DESC, id DESC
+        SELECT pp.id, pp.body, pp.image_urls, pp.created_at, pp.author_user_id,
+               (pp.author_user_id = current_app_user_id()) AS is_own,
+               (SELECT count(*)::int FROM provider_post_comments c
+                 WHERE c.post_id = pp.id AND c.deleted_at IS NULL AND c.hidden_at IS NULL) AS comment_count
+        FROM provider_posts pp
+        WHERE pp.provider_id = (SELECT id FROM providers WHERE slug = ${slug} AND status = 'published') AND pp.deleted_at IS NULL AND pp.hidden_at IS NULL
+        ORDER BY pp.created_at DESC, pp.id DESC
         LIMIT ${limit} OFFSET ${offset}
       `,
-      // comment_count (Phase C) + total Barks (ticket 2.93) need to know whether
-      // provider_post_comments (migration 0082, hand-applied to Supabase) exists yet.
-      sql`SELECT to_regclass('public.provider_post_comments') IS NOT NULL AS ok`,
-      // postsCount (ticket 2.93) — this provider's visible (non-deleted, non-hidden) posts.
+      // Social stats (ticket 2.93) over this provider's visible posts: postsCount, total paws
+      // (likes) and total visible comments ("barks") - across ALL its posts, not just the page.
       sql`
-        SELECT count(*)::int AS n
-        FROM provider_posts
-        WHERE provider_id = ${provider.id} AND deleted_at IS NULL AND hidden_at IS NULL
+        WITH vp AS (
+          SELECT id FROM provider_posts
+          WHERE provider_id = (SELECT id FROM providers WHERE slug = ${slug} AND status = 'published') AND deleted_at IS NULL AND hidden_at IS NULL
+        )
+        SELECT
+          (SELECT count(*)::int FROM vp) AS posts_count,
+          (SELECT count(*)::int FROM provider_post_paws pw JOIN vp ON vp.id = pw.post_id) AS paws_count,
+          (SELECT count(*)::int FROM provider_post_comments c JOIN vp ON vp.id = c.post_id
+            WHERE c.deleted_at IS NULL AND c.hidden_at IS NULL) AS barks_count
       `,
-      // pawsCount (ticket 2.93) needs to know whether provider_post_paws (ticket 2.94) exists yet.
-      sql`SELECT to_regclass('public.provider_post_paws') IS NOT NULL AS ok`,
-      // Walk packages (ticket B2) — this walker's ACTIVE prepaid packs (public offerings). Guarded
-      // by a to_regclass probe so an unmigrated prod (no walk_packages table) degrades to [].
-      sql`SELECT to_regclass('public.walk_packages') IS NOT NULL AS ok`,
+      // Walk packages (ticket B2) - this walker's ACTIVE prepaid packs (public offerings).
+      sql`
+        SELECT id, walks_count, price_cents, currency
+        FROM walk_packages
+        WHERE provider_id = (SELECT id FROM providers WHERE slug = ${slug} AND status = 'published') AND active = true
+        ORDER BY walks_count ASC, created_at ASC
+      `,
+      // First page of reviews, same projection + moderation as GET /api/providers/[id]/reviews, so the
+      // app can show them with the page instead of asking again once it knows the provider id.
+      sql`
+        SELECT
+          r.id, r.provider_id, r.pet_id, r.rating, r.body, r.created_at,
+          NULLIF(BTRIM(up.full_name), '') AS reviewer_name,
+          pet.name AS pet_name
+        FROM provider_reviews r
+        LEFT JOIN user_profiles up ON up.id = r.owner_user_id
+        LEFT JOIN pets pet ON pet.id = r.pet_id
+        WHERE r.provider_id = (SELECT id FROM providers WHERE slug = ${slug} AND status = 'published')
+          AND r.hidden_at IS NULL
+          AND NOT app_user_is_blocked(current_app_user_id(), r.owner_user_id)
+        ORDER BY r.created_at DESC
+        LIMIT ${REVIEWS_PAGE}
+      `,
     ]);
 
-    const capabilities = capabilityRows.map((r) => r.capability);
-    const hasComments = Array.isArray(commentsProbe) && commentsProbe[0]?.ok === true;
-    const postsCount = postsCountRows?.[0]?.n ?? 0;
-    const hasPaws = Array.isArray(pawsProbe) && pawsProbe[0]?.ok === true;
-    const hasWalkPackages =
-      Array.isArray(walkPackagesProbe) && walkPackagesProbe[0]?.ok === true;
+    if (!providers || providers.length === 0) {
+      return Response.json({ error: "Provider not found" }, { status: 404 });
+    }
+    const provider = providers[0];
 
-    // Active walk packages for the public storefront (empty when none / unmigrated).
-    const walkPackages = hasWalkPackages
-      ? await sql`
-          SELECT id, walks_count, price_cents, currency
-          FROM walk_packages
-          WHERE provider_id = ${provider.id} AND active = true
-          ORDER BY walks_count ASC, created_at ASC
-        `
-      : [];
-
-    // These three depend on the probes/posts above (hasComments, hasPaws, post ids) but not on
-    // each other, so they too run together rather than one-by-one.
-    const [counts, barks, paws] = await Promise.all([
-      hasComments && posts.length > 0
-        ? sql`
-            SELECT post_id, count(*)::int AS n
-            FROM provider_post_comments
-            WHERE post_id = ANY(${posts.map((p) => p.id)}) AND deleted_at IS NULL AND hidden_at IS NULL
-            GROUP BY post_id
-          `
-        : null,
-      // Total visible comments across ALL this provider's visible posts (not just the page).
-      hasComments
-        ? sql`
-            SELECT count(*)::int AS n
-            FROM provider_post_comments c
-            JOIN provider_posts p ON p.id = c.post_id
-            WHERE p.provider_id = ${provider.id}
-              AND p.deleted_at IS NULL AND p.hidden_at IS NULL
-              AND c.deleted_at IS NULL AND c.hidden_at IS NULL
-          `
-        : null,
-      // pawsCount — total likes across those posts. DEGRADEs to 0 until provider_post_paws lands.
-      hasPaws
-        ? sql`
-            SELECT count(*)::int AS n
-            FROM provider_post_paws pp
-            JOIN provider_posts p ON p.id = pp.post_id
-            WHERE p.provider_id = ${provider.id}
-              AND p.deleted_at IS NULL AND p.hidden_at IS NULL
-          `
-        : null,
-    ]);
-
-    const commentCounts = counts
-      ? Object.fromEntries((counts ?? []).map((r) => [r.post_id, r.n]))
-      : {};
-    const barksCount = barks?.[0]?.n ?? 0;
-    const pawsCount = paws?.[0]?.n ?? 0;
-    const postsWithCounts = posts.map((p) => ({
+    const capabilities = (capabilityRows ?? []).map((r) => r.capability);
+    const statsRow = statsRows?.[0] ?? {};
+    const postsCount = statsRow.posts_count ?? 0;
+    const pawsCount = statsRow.paws_count ?? 0;
+    const barksCount = statsRow.barks_count ?? 0;
+    const postsWithCounts = (posts ?? []).map((p) => ({
       ...p,
-      comment_count: commentCounts[p.id] ?? 0,
+      comment_count: p.comment_count ?? 0,
     }));
 
     return Response.json({
       provider,
-      locations,
-      services,
+      locations: locations ?? [],
+      services: services ?? [],
       capabilities,
-      products,
-      walk_packages: walkPackages,
+      products: products ?? [],
+      walk_packages: walkPackages ?? [],
+      reviews: reviews ?? [],
       posts: postsWithCounts,
       stats: { postsCount, pawsCount, barksCount },
     });
@@ -250,7 +188,7 @@ async function GET(request, { params }) {
   }
 }
 
-// RLS R1-rollout: identity-scoped wrappers (docs/rls-hardening.md). Handler
-// bodies are unchanged — only their DB connection is now request-scoped.
-const wrappedGET = withRequestContext(GET);
+// RLS R1-rollout: identity-scoped wrappers (docs/rls-hardening.md). Read-only, so the response
+// does not wait for COMMIT's round trip (deferCommit, same as the other hot GETs).
+const wrappedGET = withRequestContext(GET, { deferCommit: true });
 export { wrappedGET as GET };

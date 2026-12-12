@@ -26,7 +26,7 @@ const ANA = { authUserId: 20, profileId: 20, username: 'ana', petId: 200, petNam
 const BEN = { authUserId: 21, profileId: 21, username: 'ben', petId: 210, petName: 'Luna' };
 const BIZ = { authUserId: 10, profileId: 10, username: 'biz' };
 const PROVIDER_ID = 100;
-const DATE = '2027-01-06'; // a Wednesday → weekday 2
+const DATE = '2099-07-01'; // a far-future Wednesday → weekday 2 (past slots are hidden/refused)
 const PARAMS = { params: { id: String(PROVIDER_ID) } };
 
 const asAna = () => {

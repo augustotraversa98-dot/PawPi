@@ -6,7 +6,6 @@ import {
   Text,
   TouchableOpacity,
   ScrollView,
-  Modal,
   Alert,
   ActivityIndicator,
   Linking,
@@ -60,6 +59,7 @@ import VetAppointmentRoutineModal from "./Reminders/VetAppointmentRoutineModal";
 import PhotoHistory from "./PhotoCheck/PhotoHistory";
 import VetSummaryDashboard from "./VetSummary/VetSummaryDashboard";
 import { PrescriptionsSection } from "./VetRecord/PrescriptionsSection";
+import { VisitSummariesSection } from "./VetRecord/VisitSummariesSection";
 import ShareWithVetSheet from "./VetShare/ShareWithVetSheet";
 import EditMedicalProfileModal from "./VetRecord/EditMedicalProfileModal";
 import {
@@ -82,6 +82,7 @@ import {
 } from "@/utils/sharingLabels";
 import { usePetPermissions } from "@/hooks/usePetPermissions";
 import { petT } from "@/utils/speciesCopy";
+import { SheetModal } from "@/components/SheetModal";
 
 // Ordered sub-tabs of the "Medical history" group. Each key drives its own
 // list/query/modal below; the parent chip sub-nav renders in this order and the
@@ -623,7 +624,7 @@ export default function HealthVetRecord() {
   // otherwise "Next visit" shows a date in the past). We compare each appointment's local
   // date+time to now; a date with no time counts as end-of-day so a same-day appointment
   // stays "upcoming" for the whole day.
-  const nextAppointment = (() => {
+  const upcomingAppointments = (() => {
     const appts = upcomingAppointmentsData?.appointments || [];
     const nowMs = Date.now();
     const instantMs = (a) => {
@@ -642,6 +643,8 @@ export default function HealthVetRecord() {
     };
     const upcoming = appts
       .filter((a) => a.status === "scheduled" || a.status == null)
+      // A business booking that was cancelled / declined is not a coming visit.
+      .filter((a) => a.booking_status !== "cancelled" && a.booking_status !== "declined")
       .filter((a) => {
         const ms = instantMs(a);
         return Number.isNaN(ms) || ms >= nowMs; // keep undated (defensive) + future
@@ -651,8 +654,14 @@ export default function HealthVetRecord() {
           `${b.appointment_date}T${b.appointment_time || ""}`,
         ),
       );
-    return upcoming[0] || null;
+    return upcoming;
   })();
+  const nextAppointment = upcomingAppointments[0] || null;
+  // A booking made with a business opens its booking screen (status, payment, location, share, cancel).
+  const openAppointment = (a) => {
+    if (a?.provider_id == null) return;
+    router.push({ pathname: "/service/booking-summary", params: { id: a.id } });
+  };
 
   const toggleSection = (section) => {
     setExpandedSections((prev) => ({
@@ -2135,6 +2144,9 @@ export default function HealthVetRecord() {
             Reuses the dashboard card + its VetSummaryModal (unchanged). */}
         <VetSummaryDashboard />
 
+        {/* "Visit <date> summary": what a vet recorded with Vet Voice and put on this record (hidden when none). */}
+        <VisitSummariesSection petId={currentPet?.id} />
+
         {/* ============ GROUP 1 — Medical profile ============ */}
         <SectionHeader
           title={t("health.vetRecord.groupProfile")}
@@ -2495,8 +2507,15 @@ export default function HealthVetRecord() {
         {expandedSections.nextVisit && (
           <View style={{ marginBottom: 16 }}>
             {/* The soonest scheduled appointment (one source of truth), or empty state */}
-            {nextAppointment ? (
-              <View
+            {upcomingAppointments.length > 0 ? (
+              upcomingAppointments.map((appt) => (
+              <TouchableOpacity
+                key={appt.id}
+                testID={`next-visit-${appt.id}`}
+                accessibilityRole={appt.provider_id != null ? "button" : undefined}
+                disabled={appt.provider_id == null}
+                activeOpacity={0.7}
+                onPress={() => openAppointment(appt)}
                 style={{
                   backgroundColor: MATERIALS.surface,
                   borderRadius: 16,
@@ -2514,7 +2533,7 @@ export default function HealthVetRecord() {
                     marginBottom: 4,
                   }}
                 >
-                  {nextAppointment.title}
+                  {appt.title}
                 </Text>
                 <Text
                   style={{
@@ -2524,17 +2543,17 @@ export default function HealthVetRecord() {
                   }}
                 >
                   {t("health.vetRecord.apptAt", {
-                    date: formatDisplayDate(nextAppointment.appointment_date),
+                    date: formatDisplayDate(appt.appointment_date),
                     // F2: force 24h — same apptAt template as the visits list above.
-                    time: formatDisplayTime(nextAppointment.appointment_time, false),
+                    time: formatDisplayTime(appt.appointment_time, false),
                   })}
                 </Text>
-                {nextAppointment.clinic && (
+                {appt.clinic && (
                   <Text style={{ fontSize: 12, color: COLORS.mutedBrown }}>
-                    {nextAppointment.clinic}
+                    {appt.clinic}
                   </Text>
                 )}
-                {nextAppointment.reason_for_visit && (
+                {appt.reason_for_visit && (
                   <Text
                     style={{
                       fontSize: 12,
@@ -2543,10 +2562,16 @@ export default function HealthVetRecord() {
                       marginTop: 3,
                     }}
                   >
-                    {nextAppointment.reason_for_visit}
+                    {appt.reason_for_visit}
                   </Text>
                 )}
-              </View>
+                {appt.provider_id != null ? (
+                  <Text style={{ fontSize: 12, fontWeight: "700", color: COLORS.terracotta, marginTop: 6 }}>
+                    {t("health.vetRecord.nextVisitOpen")}
+                  </Text>
+                ) : null}
+              </TouchableOpacity>
+              ))
             ) : (
               <>
                 <EmptyState
@@ -2691,7 +2716,7 @@ export default function HealthVetRecord() {
       </View>
 
       {/* Add Record Picker Modal */}
-      <Modal
+      <SheetModal
         visible={showAddRecordPicker}
         animationType="slide"
         transparent={true}
@@ -2700,7 +2725,7 @@ export default function HealthVetRecord() {
         <View
           style={{
             flex: 1,
-            backgroundColor: MATERIALS.overlay,
+            backgroundColor: "transparent" /* dim drawn by SheetModal */,
             justifyContent: "flex-end",
           }}
         >
@@ -2837,10 +2862,10 @@ export default function HealthVetRecord() {
             </ScrollView>
           </View>
         </View>
-      </Modal>
+      </SheetModal>
 
       {/* Allergy-or-condition chooser (step 2 of the "Allergy or condition" entry). */}
-      <Modal
+      <SheetModal
         visible={showAllergyConditionChooser}
         animationType="slide"
         transparent={true}
@@ -2849,7 +2874,7 @@ export default function HealthVetRecord() {
         <View
           style={{
             flex: 1,
-            backgroundColor: MATERIALS.overlay,
+            backgroundColor: "transparent" /* dim drawn by SheetModal */,
             justifyContent: "flex-end",
           }}
         >
@@ -2944,10 +2969,10 @@ export default function HealthVetRecord() {
             })}
           </View>
         </View>
-      </Modal>
+      </SheetModal>
 
       {/* Surgery Detail Modal */}
-      <Modal
+      <SheetModal
         visible={selectedSurgery !== null}
         animationType="slide"
         transparent={true}
@@ -2956,7 +2981,7 @@ export default function HealthVetRecord() {
         <View
           style={{
             flex: 1,
-            backgroundColor: MATERIALS.overlay,
+            backgroundColor: "transparent" /* dim drawn by SheetModal */,
             justifyContent: "flex-end",
           }}
         >
@@ -3098,10 +3123,10 @@ export default function HealthVetRecord() {
             )}
           </View>
         </View>
-      </Modal>
+      </SheetModal>
 
       {/* Lab Result Detail Modal */}
-      <Modal
+      <SheetModal
         visible={selectedLab !== null}
         animationType="slide"
         transparent={true}
@@ -3110,7 +3135,7 @@ export default function HealthVetRecord() {
         <View
           style={{
             flex: 1,
-            backgroundColor: MATERIALS.overlay,
+            backgroundColor: "transparent" /* dim drawn by SheetModal */,
             justifyContent: "flex-end",
           }}
         >
@@ -3244,7 +3269,7 @@ export default function HealthVetRecord() {
             )}
           </View>
         </View>
-      </Modal>
+      </SheetModal>
 
       {/* Visit (completed/past appointment) Detail Modal — same modal as Health →
           Today's countdown card. Marking complete / deleting inside it invalidates

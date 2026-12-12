@@ -33,7 +33,7 @@ describe("MercadoPago return page", () => {
 
     render(<MercadoPagoReturnPage />);
 
-    expect(await screen.findByText("MercadoPago connected")).toBeInTheDocument();
+    expect(await screen.findByText("Mercado Pago connected")).toBeInTheDocument();
     expect(global.fetch).toHaveBeenCalledTimes(1);
     const [url, opts] = global.fetch.mock.calls[0];
     expect(url).toBe(
@@ -51,7 +51,7 @@ describe("MercadoPago return page", () => {
     render(<MercadoPagoReturnPage />);
 
     expect(
-      await screen.findByText("Couldn't connect MercadoPago"),
+      await screen.findByText("Couldn't connect Mercado Pago"),
     ).toBeInTheDocument();
     expect(screen.getByText("Invalid state")).toBeInTheDocument();
   });
@@ -63,7 +63,7 @@ describe("MercadoPago return page", () => {
     render(<MercadoPagoReturnPage />);
 
     expect(
-      await screen.findByText("Couldn't connect MercadoPago"),
+      await screen.findByText("Couldn't connect Mercado Pago"),
     ).toBeInTheDocument();
     expect(global.fetch).not.toHaveBeenCalled();
   });
@@ -75,7 +75,7 @@ describe("MercadoPago return page", () => {
     render(<MercadoPagoReturnPage />);
 
     expect(
-      await screen.findByText("Couldn't connect MercadoPago"),
+      await screen.findByText("Couldn't connect Mercado Pago"),
     ).toBeInTheDocument();
     expect(global.fetch).not.toHaveBeenCalled();
   });

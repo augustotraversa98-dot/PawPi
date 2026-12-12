@@ -45,8 +45,13 @@ describe('GET /api/providers/public/[slug]', () => {
     const [strings, ...values] = sql.mock.calls[0];
     expect(strings.join(' ')).toContain("status = 'published'");
     expect(values).toContain('happy-paws');
-    // No follow-up location/service queries once the provider 404s.
-    expect(sql).toHaveBeenCalledTimes(1);
+    // PERF: every read goes out in ONE batch keyed on the slug (no read waits for the provider id),
+    // so the sibling reads were issued too; each resolves only a PUBLISHED provider by slug, so a
+    // draft slug matches nothing anywhere.
+    for (const [s, ...v] of sql.mock.calls) {
+      expect(s.join(' ')).toContain("status = 'published'");
+      expect(v).toContain('happy-paws');
+    }
   });
 
   it('published provider → public fields + locations + ACTIVE services + items + posts', async () => {
@@ -70,7 +75,10 @@ describe('GET /api/providers/public/[slug]', () => {
       .mockResolvedValueOnce(SERVICES) // active services
       .mockResolvedValueOnce([{ capability: 'shop' }, { capability: 'vet' }]) // capabilities
       .mockResolvedValueOnce(PRODUCTS) // active products
-      .mockResolvedValueOnce(POSTS); // posts
+      .mockResolvedValueOnce(POSTS) // posts (comment_count computed in SQL; absent here → 0)
+      .mockResolvedValueOnce([{ posts_count: 1, paws_count: 2, barks_count: 3 }]) // stats
+      .mockResolvedValueOnce([{ id: 1, walks_count: 10, price_cents: 9000, currency: 'ARS' }]) // walk packages
+      .mockResolvedValueOnce([{ id: 4, rating: 5, body: 'Great' }]); // first page of reviews
 
     const res = await GET(req(), PARAMS);
 
@@ -81,21 +89,17 @@ describe('GET /api/providers/public/[slug]', () => {
       services: SERVICES,
       capabilities: ['shop', 'vet'],
       products: PRODUCTS,
-      // Ticket B2: walk_packages. The to_regclass probe is unmocked here, so it degrades to []
-      // (the real active-packages path is covered by the integration test).
-      walk_packages: [],
-      // Phase C: every post carries comment_count. The to_regclass probe is unmocked here, so the
-      // guard falls back to 0 (the real count path is covered by the integration test).
+      walk_packages: [{ id: 1, walks_count: 10, price_cents: 9000, currency: 'ARS' }],
+      reviews: [{ id: 4, rating: 5, body: 'Great' }],
       posts: POSTS.map((p) => ({ ...p, comment_count: 0 })),
-      // Ticket 2.93: social stats. The comment/paw to_regclass probes are unmocked here, so both
-      // degrade to 0 (real counts are proven in the integration test). postsCount is unmocked → 0.
-      stats: { postsCount: 0, pawsCount: 0, barksCount: 0 },
+      stats: { postsCount: 1, pawsCount: 2, barksCount: 3 },
     });
 
-    // Services query is scoped to the resolved provider id and active=true only.
+    // Services query is scoped to the published provider (by slug) and active=true only.
     const [svcStrings, ...svcValues] = sql.mock.calls[2];
     expect(svcStrings.join(' ')).toContain('active = true');
-    expect(svcValues).toContain(100);
+    expect(svcStrings.join(' ')).toContain("status = 'published'");
+    expect(svcValues).toContain('happy-paws');
   });
 
   it('ticket 2.22: posts are paginated, filter hidden_at, and expose author_user_id for Block (Guideline 1.2)', async () => {
@@ -194,7 +198,7 @@ describe('GET /api/providers/public/[slug]', () => {
     expect(prodText).toContain('compare_at_cents');
   });
 
-  it('ticket 2.93: returns social stats { postsCount, pawsCount, barksCount }; paw/comment tables are to_regclass-guarded (degrade to 0)', async () => {
+  it('ticket 2.93: returns social stats { postsCount, pawsCount, barksCount } from one aggregate read', async () => {
     auth.mockResolvedValue(SESSION);
     sql
       .mockResolvedValueOnce([{ id: 100, slug: 'happy-paws' }]) // provider
@@ -203,47 +207,43 @@ describe('GET /api/providers/public/[slug]', () => {
       .mockResolvedValueOnce([]) // capabilities
       .mockResolvedValueOnce([]) // products
       .mockResolvedValueOnce([]) // posts (empty page)
-      .mockResolvedValueOnce([{ ok: true }]) // comments table probe → present
-      .mockResolvedValueOnce([{ n: 4 }]) // postsCount
-      .mockResolvedValueOnce([{ ok: false }]) // paws table probe → missing (pre-2.94)
-      .mockResolvedValueOnce([{ ok: false }]) // walk_packages table probe (B2) → missing here
-      // no per-post counts (posts page empty); the batch above and total barks below are
-      // dispatched as two parallel Promise.all groups (perf), so barks resolves last here:
-      .mockResolvedValueOnce([{ n: 7 }]); // total barks
+      .mockResolvedValueOnce([{ posts_count: 4, paws_count: 0, barks_count: 7 }]); // stats
 
     const res = await GET(req(), PARAMS);
     expect(res.status).toBe(200);
     const body = await res.json();
     expect(body.stats).toEqual({ postsCount: 4, pawsCount: 0, barksCount: 7 });
 
-    // Both edge tables are probed via to_regclass BEFORE any reference (degrade-clean).
-    const text = allQueryText();
-    expect(text).toContain("to_regclass('public.provider_post_comments')");
-    expect(text).toContain("to_regclass('public.provider_post_paws')");
+    const statsText = sql.mock.calls[6][0].join(' ');
+    expect(statsText).toContain('provider_post_paws');
+    expect(statsText).toContain('provider_post_comments');
+    expect(statsText).toContain('hidden_at IS NULL');
   });
 
-  it('ticket 2.93: when the comments table is absent, barksCount degrades to 0 with no barks/paws reads', async () => {
+  it('PERF: one batch — no read waits on another (no savepoints, no to_regclass probes)', async () => {
     auth.mockResolvedValue(SESSION);
-    sql
-      .mockResolvedValueOnce([{ id: 100, slug: 'happy-paws' }]) // provider
-      .mockResolvedValueOnce([]) // locations
-      .mockResolvedValueOnce([]) // services
-      .mockResolvedValueOnce([]) // capabilities
-      .mockResolvedValueOnce([]) // products
-      .mockResolvedValueOnce([]) // posts
-      .mockResolvedValueOnce([{ ok: false }]) // comments probe → missing
-      .mockResolvedValueOnce([{ n: 2 }]) // postsCount
-      .mockResolvedValueOnce([{ ok: false }]); // paws probe → missing
+    let release;
+    const gate = new Promise((r) => { release = r; });
+    // Every read stays pending until released: if the handler awaited one before issuing the next,
+    // only one call would have been made by the time we look.
+    sql.mockImplementation(() => gate.then(() => []));
+    const pending = GET(req(), PARAMS);
+    await new Promise((r) => setTimeout(r, 0));
+    expect(sql).toHaveBeenCalledTimes(9);
+    expect(allQueryText()).not.toContain('to_regclass');
+    release();
+    const res = await pending;
+    expect(res.status).toBe(404); // provider read returned no row
+  });
 
-    const res = await GET(req(), PARAMS);
-    const body = await res.json();
-    expect(body.stats).toEqual({ postsCount: 2, pawsCount: 0, barksCount: 0 });
-    // Never SELECTs from the comment/paw tables when the probes report them absent (the barks +
-    // paws aggregate queries use the `c` / `pp` aliases; only the to_regclass probes may mention
-    // the table names).
-    const text = allQueryText();
-    expect(text).not.toContain('provider_post_comments c');
-    expect(text).not.toContain('provider_post_paws pp');
+  it('first page of reviews hides moderated + blocked reviewers (same rules as /reviews)', async () => {
+    auth.mockResolvedValue(SESSION);
+    sql.mockResolvedValueOnce([{ id: 100, slug: 'happy-paws' }]);
+    await GET(req(), PARAMS);
+    const text = sql.mock.calls[8][0].join(' ');
+    expect(text).toContain('provider_reviews');
+    expect(text).toContain('r.hidden_at IS NULL');
+    expect(text).toContain('app_user_is_blocked(current_app_user_id(), r.owner_user_id)');
   });
 
   it('ticket 2.2: the provider lookup aggregates avg_rating + review_count', async () => {

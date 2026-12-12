@@ -8,7 +8,8 @@
     "test": "jest && jest --config jest.config.tz-negative.js",
     "test:watch": "jest --watch",
     "lint:components": "node scripts/check-nested-components.js",
-    "icon:notification": "node scripts/render-notification-icon.js"
+    "icon:notification": "node scripts/render-notification-icon.js",
+    "icon:tab-voice": "node scripts/render-tab-voice-icon.js"
   },
   "expo": {
     "autolinking": {
@@ -63,6 +64,7 @@
     "expo-image": "~3.0.11",
     "expo-image-manipulator": "~14.0.8",
     "expo-image-picker": "~17.0.11",
+    "expo-keep-awake": "~15.0.8",
     "expo-linear-gradient": "~15.0.8",
     "expo-linking": "8.0.12",
     "expo-localization": "~17.0.8",
@@ -93,6 +95,7 @@
     "react-dom": "19.1.0",
     "react-i18next": "^17.0.8",
     "react-native": "0.81.5",
+    "react-native-audio-api": "1.0.2",
     "react-native-calendars": "https://codeload.github.com/craftworkco/react-native-calendars/tar.gz/ae19e2af74ecdb29d6117ca41fbf41977a10cc23",
     "react-native-gesture-handler": "2.28.0",
     "react-native-google-mobile-ads": "15.8.3",
@@ -165,5 +168,8 @@
     "react-server-dom-webpack": "19.0.4",
     "react-native-safe-area-context": "$react-native-safe-area-context",
     "react-native-screens": "4.16.0"
+  },
+  "react-native-audio-api": {
+    "disableStaticExternalLibs": true
   }
 }

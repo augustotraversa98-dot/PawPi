@@ -1,6 +1,7 @@
 import sql from "@/app/api/utils/sql";
 import { auth } from "@/auth";
 import { withRequestContext } from "@/app/api/utils/requestContext";
+import { profileRowsFor } from "@/app/api/utils/currentUser";
 
 // Durable skip/dismiss for overdue reminder instances (Ticket 8). Reconciled on
 // load alongside the log-derived "resolved" set so a skipped overdue item does not
@@ -20,9 +21,7 @@ async function GET(request) {
   }
 
   try {
-    const userProfiles = await sql`
-      SELECT id FROM user_profiles WHERE auth_user_id = ${session.user.id}
-    `;
+    const userProfiles = await profileRowsFor(session.user.id);
     if (userProfiles.length === 0) {
       return Response.json({ error: "User profile not found" }, { status: 404 });
     }
@@ -63,9 +62,7 @@ async function POST(request) {
       );
     }
 
-    const userProfiles = await sql`
-      SELECT id FROM user_profiles WHERE auth_user_id = ${session.user.id}
-    `;
+    const userProfiles = await profileRowsFor(session.user.id);
     if (userProfiles.length === 0) {
       return Response.json({ error: "User profile not found" }, { status: 404 });
     }
@@ -147,9 +144,7 @@ async function DELETE(request) {
   }
 
   try {
-    const userProfiles = await sql`
-      SELECT id FROM user_profiles WHERE auth_user_id = ${session.user.id}
-    `;
+    const userProfiles = await profileRowsFor(session.user.id);
     if (userProfiles.length === 0) {
       return Response.json({ error: "User profile not found" }, { status: 404 });
     }

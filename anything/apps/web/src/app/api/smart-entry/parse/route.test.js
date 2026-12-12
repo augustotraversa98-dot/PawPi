@@ -48,6 +48,7 @@ beforeEach(() => {
   vi.stubEnv("ASSEMBLYAI_API_KEY", "");
   vi.stubEnv("ELEVENLABS_API_KEY", "");
   vi.stubEnv("SMART_ENTRY_STT_PROVIDER", "");
+  vi.stubEnv("SMART_ENTRY_TTS_PROVIDER", "");
   model = vi.fn(async () => modelReply(vaccine));
   vi.stubGlobal("fetch", model);
   logs = ["log", "info", "warn", "error", "debug"].map((level) => vi.spyOn(console, level).mockImplementation(() => {}));
@@ -86,9 +87,9 @@ describe("the switch", () => {
     expect(auth).not.toHaveBeenCalled();
 
     vi.stubEnv("SMART_ENTRY_ENABLED", "true");
-    expect(await (await STATUS(get())).json()).toEqual({ enabled: true, voice: false, voiceProvider: null, maxSeconds: 60, voiceAllowed: true, dailyTakes: 40 });
+    expect(await (await STATUS(get())).json()).toEqual({ enabled: true, voice: false, voiceProvider: null, maxSeconds: 60, voiceAllowed: true, dailyTakes: 40, speak: false, live: false });
     resolveUserId.mockResolvedValue(null);
-    expect(await (await STATUS(get())).json()).toEqual({ enabled: false, voice: false, voiceProvider: null, maxSeconds: 60, voiceAllowed: true, dailyTakes: 40 });
+    expect(await (await STATUS(get())).json()).toEqual({ enabled: false, voice: false, voiceProvider: null, maxSeconds: 60, voiceAllowed: true, dailyTakes: 40, speak: false, live: false });
     auth.mockResolvedValue(null);
     expect((await STATUS(get())).status).toBe(401);
     expect(model).not.toHaveBeenCalled();
@@ -105,7 +106,7 @@ describe("the allowlist (SMART_ENTRY_ALLOWED_USERS)", () => {
     vi.stubEnv("SMART_ENTRY_ALLOWED_USERS", "1, 2");
     const status = await STATUS(get());
     expect(status.status).toBe(200);
-    expect(await status.json()).toEqual({ enabled: false, voice: false, voiceProvider: null, maxSeconds: 60, voiceAllowed: true, dailyTakes: 40 });
+    expect(await status.json()).toEqual({ enabled: false, voice: false, voiceProvider: null, maxSeconds: 60, voiceAllowed: true, dailyTakes: 40, speak: false, live: false });
     await refused(await POST(post(body())));
     expect(model).toHaveBeenCalledTimes(0);
     expect(enforceRateLimit).not.toHaveBeenCalled(); // refused before a rate-limit bucket is spent
@@ -113,19 +114,19 @@ describe("the allowlist (SMART_ENTRY_ALLOWED_USERS)", () => {
 
   it.each([undefined, "", "   ", ",,"])("switch on but list=%s: nobody — status false, parse refused, no model call", async (value) => {
     vi.stubEnv("SMART_ENTRY_ALLOWED_USERS", value);
-    expect(await (await STATUS(get())).json()).toEqual({ enabled: false, voice: false, voiceProvider: null, maxSeconds: 60, voiceAllowed: true, dailyTakes: 40 });
+    expect(await (await STATUS(get())).json()).toEqual({ enabled: false, voice: false, voiceProvider: null, maxSeconds: 60, voiceAllowed: true, dailyTakes: 40, speak: false, live: false });
     await refused(await POST(post(body())));
     expect(model).toHaveBeenCalledTimes(0);
   });
 
   it("a caller on the list gets status { enabled: true } and a proposal; \"*\" lets everyone in", async () => {
     vi.stubEnv("SMART_ENTRY_ALLOWED_USERS", " 3 ,7,x");
-    expect(await (await STATUS(get())).json()).toEqual({ enabled: true, voice: false, voiceProvider: null, maxSeconds: 60, voiceAllowed: true, dailyTakes: 40 });
+    expect(await (await STATUS(get())).json()).toEqual({ enabled: true, voice: false, voiceProvider: null, maxSeconds: 60, voiceAllowed: true, dailyTakes: 40, speak: false, live: false });
     expect((await POST(post(body()))).status).toBe(200);
     vi.stubEnv("SMART_ENTRY_ALLOWED_USERS", "*");
     resolveUserId.mockResolvedValue(12345);
     resolvePetLogOwner.mockResolvedValue({ ownerUserId: 12345, isOwner: true, role: "owner" });
-    expect(await (await STATUS(get())).json()).toEqual({ enabled: true, voice: false, voiceProvider: null, maxSeconds: 60, voiceAllowed: true, dailyTakes: 40 });
+    expect(await (await STATUS(get())).json()).toEqual({ enabled: true, voice: false, voiceProvider: null, maxSeconds: 60, voiceAllowed: true, dailyTakes: 40, speak: false, live: false });
     expect((await POST(post(body()))).status).toBe(200);
     expect(model).toHaveBeenCalledTimes(2);
   });
@@ -223,10 +224,37 @@ describe("the proposal", () => {
     expect(out.questions[0]).toMatchObject({ item_id: "i1", field: "date_given" });
     expect(model).toHaveBeenCalledTimes(1);
     const statements = sql.mock.calls.map((call) => call[0].join("?").trim());
-    // The pet read, then the anonymous behaviour count (0194), which writes nothing about the pet.
-    expect(statements).toHaveLength(2);
+    // The pet read, what is already on file (duplicates), then the anonymous behaviour count (0194), which writes nothing.
+    expect(statements).toHaveLength(3);
     expect(statements.every((s) => /^SELECT/i.test(s))).toBe(true);
-    expect(statements[1]).toMatch(/app_record_behaviour/);
+    expect(statements[1]).toMatch(/FROM pet_vaccinations/);
+    expect(statements[2]).toMatch(/app_record_behaviour/);
+  });
+
+  it("asks first when the family already added the same vaccine", async () => {
+    sql.mockImplementation(async (strings) => {
+      const text = strings.join("?");
+      if (/FROM pet_vaccinations/.test(text)) {
+        return [{ id: 41, name: "Antirrábica", date_given: new Date().toISOString().slice(0, 10), created_by_user_id: 2, created_by_name: "Ana" }];
+      }
+      return [{ pet: { id: 3, species: "dog", birthday: "2020-05-10" } }];
+    });
+    const out = await (await POST(post(body()))).json();
+    expect(out.items[0].duplicate).toMatchObject({ record_id: 41, by: "Ana", by_you: false, can_update: true });
+    expect(out.questions[0]).toMatchObject({ item_id: "i1", field: "duplicate" });
+    expect(out.questions[0].text).toMatch(/^Ana ya cargó Antirrábica/);
+  });
+
+  it("a failed duplicate check still returns the proposal", async () => {
+    sql.mockImplementation(async (strings) => {
+      if (/FROM pet_vaccinations/.test(strings.join("?"))) throw Object.assign(new Error("boom"), { code: "57014" });
+      return [{ pet: { id: 3, species: "dog", birthday: "2020-05-10" } }];
+    });
+    const res = await POST(post(body()));
+    expect(res.status).toBe(200);
+    const out = await res.json();
+    expect(out.items[0].duplicate).toBeUndefined();
+    expect(out.questions[0]).toMatchObject({ field: "date_given" });
   });
 
   it.each([
@@ -260,9 +288,19 @@ describe("status: voice", () => {
   it("names the provider (never the key) only for someone Quick add is on for", async () => {
     vi.stubEnv("DEEPGRAM_API_KEY", "dg-secret");
     const res = await (await STATUS(get())).json();
-    expect(res).toEqual({ enabled: true, voice: true, voiceProvider: "deepgram", maxSeconds: 60, voiceAllowed: true, dailyTakes: 40 });
+    expect(res).toEqual({ enabled: true, voice: true, voiceProvider: "deepgram", maxSeconds: 60, voiceAllowed: true, dailyTakes: 40, speak: false, live: false });
     vi.stubEnv("SMART_ENTRY_ALLOWED_USERS", "8");
-    expect(await (await STATUS(get())).json()).toEqual({ enabled: false, voice: false, voiceProvider: null, maxSeconds: 60, voiceAllowed: true, dailyTakes: 40 });
+    expect(await (await STATUS(get())).json()).toEqual({ enabled: false, voice: false, voiceProvider: null, maxSeconds: 60, voiceAllowed: true, dailyTakes: 40, speak: false, live: false });
+  });
+
+  it("says live voice is on with AssemblyAI, and off when SMART_ENTRY_STREAMING=off", async () => {
+    vi.stubEnv("ASSEMBLYAI_API_KEY", "aai-secret");
+    vi.stubEnv("SMART_ENTRY_STREAMING", "");
+    const on = await (await STATUS(get())).json();
+    expect(on).toMatchObject({ voice: true, voiceProvider: "assemblyai", live: true });
+    expect(JSON.stringify(on)).not.toContain("aai-secret");
+    vi.stubEnv("SMART_ENTRY_STREAMING", "off");
+    expect(await (await STATUS(get())).json()).toMatchObject({ voice: true, live: false });
   });
 });
 

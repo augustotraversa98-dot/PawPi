@@ -273,6 +273,11 @@ export default function BookingFormModal({
         );
         return;
       }
+      // A slot picked earlier can go stale while the form sits open (its time passed).
+      if (new Date(selectedSlot.start).getTime() <= Date.now()) {
+        Alert.alert(t("booking.pastTimeTitle"), t("booking.pastTimeBody"));
+        return;
+      }
       const parts = slotZonedParts(selectedSlot.start, slotTimeZone);
       appointmentDate = parts.date;
       appointmentTime = parts.time;
@@ -426,8 +431,13 @@ export default function BookingFormModal({
           /* best-effort */
         }
       }
-      // Surface backend 400/403/404 messages instead of swallowing them.
-      Alert.alert(t("booking.couldntBook"), friendlyErrorMessage(err, "common.pleaseTryAgain"));
+      if (err?.message === "slot_in_past") {
+        // The server refused a time that has already passed (e.g. the clock ticked past it).
+        Alert.alert(t("booking.pastTimeTitle"), t("booking.pastTimeBody"));
+      } else {
+        // Surface backend 400/403/404 messages instead of swallowing them.
+        Alert.alert(t("booking.couldntBook"), friendlyErrorMessage(err, "common.pleaseTryAgain"));
+      }
     } finally {
       submittingRef.current = false;
       setSubmitting(false);

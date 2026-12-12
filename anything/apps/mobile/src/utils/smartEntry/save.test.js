@@ -27,6 +27,16 @@ describe("records go to the existing add routes", () => {
     expect(p.body).toMatchObject({ petId: 7, ...body });
   });
 
+  it("'update the one on file' sends only what was said to the vaccination on file, as a PATCH", async () => {
+    const draft = { ...one("vaccination", { name: "Rabies", date_given: "2026-11-27" }), updateOf: 41 };
+    const p = buildSave(draft, { petId: 7, today: TODAY, t });
+    expect(p).toMatchObject({ url: "/api/pet-vaccinations", method: "PATCH" });
+    expect(p.body).toEqual({ id: 41, name: "Rabies", dateGiven: "2026-11-27" });
+    global.fetch = jest.fn(async () => ({ ok: true }));
+    await saveDrafts([draft], { petId: 7, today: TODAY, t, drafts: [draft], addRoutine: jest.fn() });
+    expect(global.fetch.mock.calls[0][1].method).toBe("PATCH");
+  });
+
   it("a visit that already happened is saved as completed with no reminder; a coming one is not touched", () => {
     const past = plan("vet_appointment", { title: "Checkup", appointment_date: "2026-11-20", appointment_time: "17:00" });
     expect(past.body).toMatchObject({ appointmentDate: "2026-11-20", appointmentTime: "17:00", status: "completed", reminderEnabled: false });
@@ -123,6 +133,19 @@ describe("routines and reminders behave like manual ones (the same generator fee
     expect(generated(weekly, 14).map(local)).toEqual([[2026, 11, 30, 9], [2026, 12, 7, 9]]);
     const meds = plan("reminder", { title: "Apoquel", care_type: "medication", next_due: TODAY, repeat: "daily", times: ["21:00"] }).routine;
     expect(generated(meds, 0).map(local)).toEqual([[2026, 11, 28, 21]]);
+  });
+
+  it("'Única vez' (rabies in 6 months): ONE reminder, a week before its day, and nothing after", () => {
+    const { routine } = plan("reminder", { title: "Rabies", care_type: "vaccine", next_due: "2026-12-20", repeat: "once" });
+    expect(routine.medicalCareItems[0]).toMatchObject({ frequency: "one_time", nextDue: "2026-12-20", reminderTiming: "1w" });
+    expect(generated(routine, 400).map(local)).toEqual([[2026, 12, 13, 9]]);
+  });
+
+  it("'Única vez' for a flea/tick, deworming or other reminder rings once, on its day", () => {
+    for (const care of ["flea_tick", "deworming", "heartworm", "other"]) {
+      const { routine } = plan("reminder", { title: "One", care_type: care, next_due: "2026-12-05", repeat: "once" });
+      expect(generated(routine, 120).map(local)).toEqual([[2026, 12, 5, 9]]);
+    }
   });
 });
 

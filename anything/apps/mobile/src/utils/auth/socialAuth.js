@@ -12,11 +12,14 @@
 
 import * as AppleAuthentication from "expo-apple-authentication";
 import * as Crypto from "expo-crypto";
+import * as ExpoLinking from "expo-linking";
 import * as WebBrowser from "expo-web-browser";
 import { nativeFetch } from "@/__create/fetch";
+import { Linking, Platform } from "react-native";
 import {
-  AUTH_RETURN_URL,
+  authReturnUrl,
   buildGoogleStartUrl,
+  listenForAuthReturn,
   parseAuthReturnError,
   parseAuthReturnUrl,
 } from "./socialAuthShared";
@@ -131,9 +134,26 @@ export async function signInWithApple() {
  * the user dismisses the browser. Throws only when the browser returned but carried no token.
  */
 export async function signInWithGoogle() {
-  const startUrl = buildGoogleStartUrl(BASE_URL, AUTH_RETURN_URL);
-  const result = await WebBrowser.openAuthSessionAsync(startUrl, AUTH_RETURN_URL);
-  if (result.type !== "success" || !result.url) {
+  const returnUrl = authReturnUrl({ platform: Platform.OS });
+  const startUrl = buildGoogleStartUrl(BASE_URL, returnUrl);
+  // Android: also look for the return link ourselves. With the https App Link the browser session reports "dismissed"
+  // and its url event never fires; the link still arrives as the app's launch URL and through the /app/auth-callback
+  // route. See listenForAuthReturn.
+  const late =
+    Platform.OS === "android"
+      ? listenForAuthReturn((h) => Linking.addEventListener("url", h), returnUrl, { getUrl: () => ExpoLinking.getLinkingURL() })
+      : null;
+  let result;
+  try {
+    result = await WebBrowser.openAuthSessionAsync(startUrl, returnUrl);
+    if ((result?.type !== "success" || !result?.url) && late) {
+      const url = await late.take();
+      if (url) result = { type: "success", url };
+    }
+  } finally {
+    late?.stop();
+  }
+  if (result?.type !== "success" || !result?.url) {
     // dismiss / cancel / locked — nothing to store.
     return null;
   }

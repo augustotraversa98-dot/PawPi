@@ -1,11 +1,13 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
-import { render, screen, fireEvent, within } from "@testing-library/react";
+import { render, screen, fireEvent, within, act } from "@testing-library/react";
 
 // The bookings hook is mocked; react-router's Link is stubbed to an anchor so we
 // can assert the deep-link href. The index surfaces NO medical data — only the
 // distinct pet names already exposed by bookings, each linking into the gated
 // record.
+const navigateMock = vi.fn();
 vi.mock("react-router", () => ({
+  useNavigate: () => navigateMock,
   Link: ({ to, children, ...p }) => (
     <a href={to} {...p}>
       {children}
@@ -15,14 +17,18 @@ vi.mock("react-router", () => ({
 vi.mock("../hooks/useProviders", () => ({
   useProviderBookings: vi.fn(),
   useSharedPets: vi.fn(),
+  useRequestAccess: vi.fn(),
+  useOpenFamilyThread: vi.fn(),
 }));
+vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 
 // The invitations block has its own tests (ClinicalShareOffers.test.jsx); here only that it is on the screen.
 vi.mock("./ClinicalShareOffers", () => ({
   default: ({ providerId }) => <div data-testid="share-offers">{providerId}</div>,
 }));
 
-import { useProviderBookings, useSharedPets } from "../hooks/useProviders";
+import { useProviderBookings, useSharedPets, useRequestAccess, useOpenFamilyThread } from "../hooks/useProviders";
+import { CLINICAL_SCOPES } from "../lib/clinicalScopes";
 import ProviderClinical from "./ProviderClinical";
 
 function setBookings(data, extra = {}) {
@@ -35,9 +41,16 @@ function setBookings(data, extra = {}) {
   });
 }
 
+const requestMutate = vi.fn();
+const familyMutate = vi.fn();
+const FUTURE = "2099-03-01T13:00:00Z";
+const PAST = "2020-03-01T13:00:00Z";
+
 beforeEach(() => {
   vi.clearAllMocks();
   useSharedPets.mockReturnValue({ data: [] });
+  useRequestAccess.mockReturnValue({ mutate: requestMutate, isPending: false, variables: undefined });
+  useOpenFamilyThread.mockReturnValue({ mutate: familyMutate, isPending: false, variables: undefined });
 });
 
 describe("ProviderClinical index", () => {
@@ -51,12 +64,10 @@ describe("ProviderClinical index", () => {
 
     expect(screen.getByText("Rex")).toBeInTheDocument();
     expect(screen.getByText("Milo")).toBeInTheDocument();
-    // Two distinct pets → two record links.
-    const links = screen.getAllByRole("link", { name: /open record/i });
-    expect(links).toHaveLength(2);
-    // Sorted by name: Milo, then Rex.
-    expect(links[1].getAttribute("href")).toContain("/provider/pets/55/record");
-    expect(links[1].getAttribute("href")).toContain("petName=Rex");
+    // Two distinct pets, neither shared → no record link, one "Request access" each.
+    expect(screen.queryByRole("link", { name: /open record/i })).not.toBeInTheDocument();
+    expect(screen.getAllByRole("button", { name: /request access/i })).toHaveLength(2);
+    expect(screen.getAllByTestId(/clinical-pet-/)).toHaveLength(2);
   });
 
   it("shows this business's invitations", () => {
@@ -74,7 +85,7 @@ describe("ProviderClinical index", () => {
 
     expect(screen.getByText("Shared by the family")).toBeInTheDocument();
     const link = screen.getByRole("link", { name: /nina & co/i });
-    expect(link.getAttribute("href")).toBe("/provider/pets/88/record?petName=Nina+%26+Co");
+    expect(link.getAttribute("href")).toBe("/provider/pets/88/record?petName=Nina+%26+Co&from=clinical");
     expect(useSharedPets).toHaveBeenCalledWith(3);
   });
 
@@ -94,6 +105,94 @@ describe("ProviderClinical index", () => {
     expect(screen.getByRole("link", { name: /nina/i })).toBeInTheDocument();
   });
 
+  it("splits pets into open access, upcoming visit without access, and access ended", () => {
+    setBookings([
+      { id: 1, pet_id: 9, pet_name: "Mango", start_at: PAST, booking_status: "completed" },
+      { id: 2, pet_id: 55, pet_name: "Busdy", start_at: FUTURE, booking_status: "confirmed" },
+      { id: 3, pet_id: 55, pet_name: "Busdy", start_at: PAST, booking_status: "completed" },
+      { id: 4, pet_id: 77, pet_name: "Carly", start_at: PAST, booking_status: "completed" },
+      // A cancelled future booking does not count as a visit coming up.
+      { id: 5, pet_id: 77, pet_name: "Carly", start_at: FUTURE, booking_status: "cancelled" },
+    ]);
+    useSharedPets.mockReturnValue({ data: [{ pet_id: 9, pet_name: "Mango", expires_at: null }] });
+    render(<ProviderClinical providerId={3} />);
+
+    const active = screen.getByRole("region", { name: /access open/i });
+    const upcoming = screen.getByRole("region", { name: /visit coming up, no access/i });
+    const ended = screen.getByRole("region", { name: /access ended/i });
+    expect(within(active).getByText("Mango")).toBeInTheDocument();
+    expect(within(active).getByRole("link", { name: /mango/i })).toBeInTheDocument();
+    expect(within(upcoming).getByText("Busdy")).toBeInTheDocument();
+    expect(within(upcoming).getByText(/next visit: 01\/03\/2099|next visit: .*2099/i)).toBeInTheDocument();
+    expect(within(ended).getByText("Carly")).toBeInTheDocument();
+    expect(within(ended).getByText("No access")).toBeInTheDocument();
+    expect(within(ended).queryByRole("link")).not.toBeInTheDocument();
+
+    // Asking for access names the upcoming booking.
+    fireEvent.click(within(upcoming).getByRole("button", { name: /busdy.*request access/i }));
+    expect(requestMutate).toHaveBeenCalledWith(
+      { petId: 55, scopes: CLINICAL_SCOPES, bookingId: 2 },
+      expect.any(Object),
+    );
+    // On success the row says it was asked.
+    act(() => requestMutate.mock.calls[0][1].onSuccess());
+    expect(within(upcoming).getByText("Requested")).toBeInTheDocument();
+    expect(within(upcoming).getByText("Waiting for the family")).toBeInTheDocument();
+  });
+
+  it("shows the pet's @handle and opens Messages with the family", () => {
+    setBookings([
+      { id: 1, pet_id: 9, pet_name: "Mango", pet_handle: "mango_rivera", owner_name: "Alex Rivera", owner_user_id: 31, start_at: PAST },
+    ]);
+    render(<ProviderClinical providerId={3} />);
+    const row = screen.getByTestId("clinical-pet-9");
+    expect(within(row).getByText("@mango_rivera")).toBeInTheDocument();
+    fireEvent.click(within(row).getByRole("button", { name: /family: alex rivera/i }));
+    expect(familyMutate).toHaveBeenCalledWith({ ownerUserId: 31 }, expect.any(Object));
+    act(() => familyMutate.mock.calls[0][1].onSuccess({ id: 41 }));
+    expect(navigateMock).toHaveBeenCalledWith("/provider/chats?thread=41");
+  });
+
+  it("finds a pet by its @handle", () => {
+    setBookings([
+      { id: 1, pet_id: 9, pet_name: "Mango", pet_handle: "mango_rivera" },
+      { id: 2, pet_id: 10, pet_name: "Mango", pet_handle: "mango_sur" },
+    ]);
+    render(<ProviderClinical providerId={3} />);
+    fireEvent.change(screen.getByRole("searchbox", { name: /search pets/i }), { target: { value: "mango_sur" } });
+    expect(screen.getAllByTestId(/clinical-pet-/)).toHaveLength(1);
+    expect(screen.getByTestId("clinical-pet-10")).toBeInTheDocument();
+  });
+
+  it("opens the bookings list from the badge: coming ones first, with time, status and notes, linking to the calendar", () => {
+    setBookings([
+      { id: 1, pet_id: 9, pet_name: "Mango", start_at: PAST, booking_status: "completed", service_name: "Consultation" },
+      { id: 2, pet_id: 9, pet_name: "Mango", start_at: FUTURE, booking_status: "confirmed", service_name: "Vaccine", notes: "Bring the card" },
+    ]);
+    render(<ProviderClinical providerId={3} />);
+    const badge = screen.getByRole("button", { name: /2 bookings/i });
+    expect(badge).toHaveAttribute("aria-expanded", "false");
+    fireEvent.click(badge);
+    expect(badge).toHaveAttribute("aria-expanded", "true");
+    const coming = screen.getByRole("list", { name: "Coming up" });
+    const past = screen.getByRole("list", { name: "Past" });
+    expect(coming).toHaveTextContent(/Vaccine · Confirmed/i);
+    expect(coming).toHaveTextContent("Bring the card");
+    expect(past).toHaveTextContent(/Consultation/);
+    expect(within(coming).getByRole("link").getAttribute("href")).toBe(
+      `/provider/calendar?booking=2&at=${encodeURIComponent(FUTURE)}`,
+    );
+  });
+
+  it("treats an already-pending request as asked, not as a failure", () => {
+    setBookings([{ id: 4, pet_id: 77, pet_name: "Carly", start_at: PAST }]);
+    render(<ProviderClinical providerId={3} />);
+    fireEvent.click(screen.getByRole("button", { name: /carly.*request access/i }));
+    expect(requestMutate.mock.calls[0][0]).toEqual({ petId: 77, scopes: CLINICAL_SCOPES, bookingId: 4 });
+    act(() => requestMutate.mock.calls[0][1].onError(Object.assign(new Error("exists"), { status: 409 })));
+    expect(screen.getByText("Requested")).toBeInTheDocument();
+  });
+
   it("lists a pet that is both booked and shared ONCE, saying both", () => {
     setBookings([
       { id: 1, pet_id: 9, pet_name: "Mango", owner_name: "Ana", start_at: "2026-11-02T13:00:00Z" },
@@ -105,19 +204,19 @@ describe("ProviderClinical index", () => {
     const links = screen.getAllByRole("link", { name: /mango/i });
     expect(links).toHaveLength(1);
     // The most recent booking travels in the deep link.
-    expect(links[0].getAttribute("href")).toBe("/provider/pets/9/record?petName=Mango&bookingId=4");
+    expect(links[0].getAttribute("href")).toBe("/provider/pets/9/record?petName=Mango&bookingId=4&from=clinical");
     const row = screen.getByTestId("clinical-pet-9");
-    expect(within(row).getByText("Shared by the family")).toBeInTheDocument();
-    expect(within(row).getByText(/booked with you · 2 bookings/i)).toBeInTheDocument();
+    expect(within(row).getByText(/shared by the family/i)).toBeInTheDocument();
+    expect(within(row).getByRole("button", { name: /2 bookings/i })).toBeInTheDocument();
     expect(within(row).getByText(/family: ana/i)).toBeInTheDocument();
     // Hover / focus explanations are the elements' descriptions.
-    expect(within(row).getByText("Shared by the family").closest("[aria-describedby]")).toHaveAccessibleDescription(
+    expect(within(row).getByText(/shared by the family/i).closest("[aria-describedby]")).toHaveAccessibleDescription(
       /gave your business access.*access until 15\/01\/2027|gave your business access.*2027-01-15/i,
     );
     expect(links[0]).toHaveAccessibleDescription(/vaccine card/i);
   });
 
-  it("searches by pet or family, and filters by why a pet is listed", () => {
+  it("searches by pet or family", () => {
     setBookings([
       { id: 1, pet_id: 55, pet_name: "Rex", owner_name: "Bruno" },
       { id: 2, pet_id: 77, pet_name: "Milo", owner_name: "Carla" },
@@ -133,16 +232,8 @@ describe("ProviderClinical index", () => {
 
     fireEvent.change(screen.getByRole("searchbox", { name: /search pets/i }), { target: { value: "zzz" } });
     expect(screen.getByText("No pets match")).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: /clear search and filters/i }));
+    fireEvent.click(screen.getByRole("button", { name: /clear search/i }));
     expect(screen.getByText("3 pets")).toBeInTheDocument();
-
-    fireEvent.click(screen.getByRole("button", { name: "Shared with us" }));
-    expect(screen.getByText("Nina")).toBeInTheDocument();
-    expect(screen.queryByText("Rex")).not.toBeInTheDocument();
-
-    fireEvent.click(screen.getByRole("button", { name: "With bookings" }));
-    expect(screen.queryByText("Nina")).not.toBeInTheDocument();
-    expect(screen.getByText("Rex")).toBeInTheDocument();
   });
 
   it("sorts by name or by most recent booking", () => {
@@ -165,7 +256,7 @@ describe("ProviderClinical index", () => {
     expect(screen.queryByText("No pets yet")).not.toBeInTheDocument();
   });
 
-  it("shows no shared section while nothing is shared", () => {
+  it("shows no sections while there are no pets", () => {
     setBookings([]);
     render(<ProviderClinical providerId={3} />);
     expect(screen.queryByRole("region")).not.toBeInTheDocument();
@@ -186,20 +277,29 @@ describe("ProviderClinical in Spanish", () => {
 
   it("words the list, and names a pet that has no name", () => {
     setBookings([{ id: 1, pet_id: 55, pet_name: null }]);
+    useSharedPets.mockReturnValue({ data: [{ pet_id: 55, pet_name: null, expires_at: null }] });
     render(<ProviderClinical providerId={3} />);
     expect(screen.getByRole("heading", { name: "Historias clínicas" })).toBeInTheDocument();
     const link = screen.getByRole("link", { name: /mascota n\.º 55/i });
     expect(link).toHaveTextContent("Abrir historia");
-    expect(link.getAttribute("href")).toBe("/provider/pets/55/record?bookingId=1");
+    expect(link.getAttribute("href")).toBe("/provider/pets/55/record?bookingId=1&from=clinical");
   });
 
-  it("words the badges, filters and hover help", () => {
-    setBookings([{ id: 1, pet_id: 9, pet_name: "Mango" }]);
+  it("words the sections, badges, request button and hover help", () => {
+    setBookings([
+      { id: 1, pet_id: 9, pet_name: "Mango" },
+      { id: 2, pet_id: 55, pet_name: "Busdy", start_at: FUTURE, booking_status: "confirmed" },
+      { id: 3, pet_id: 77, pet_name: "Carly", start_at: PAST },
+    ]);
     useSharedPets.mockReturnValue({ data: [{ pet_id: 9, pet_name: "Mango", expires_at: null }] });
     render(<ProviderClinical providerId={3} />);
+    expect(screen.getByRole("region", { name: /con acceso/i })).toBeInTheDocument();
+    expect(screen.getByRole("region", { name: /con turno próximo, sin acceso/i })).toBeInTheDocument();
+    expect(screen.getByRole("region", { name: /acceso terminado/i })).toBeInTheDocument();
     expect(screen.getByText("Compartida por la familia")).toBeInTheDocument();
-    expect(screen.getByText(/con turnos con vos · 1 turno/i)).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Compartidas con nosotros" })).toBeInTheDocument();
+    expect(screen.getAllByText("1 turno")).toHaveLength(3);
+    expect(screen.getAllByRole("button", { name: /pedir acceso/i })).toHaveLength(2);
+    expect(screen.getByText(/próximo turno:/i)).toBeInTheDocument();
     expect(screen.getByRole("searchbox", { name: "Buscar mascotas" })).toBeInTheDocument();
     expect(screen.getByRole("link", { name: /mango/i })).toHaveAccessibleDescription(/cartilla de vacunas/i);
   });

@@ -14,6 +14,24 @@ vi.mock("@/app/api/utils/requestContext", () => ({ withRequestContext: (fn) => f
 const SESSION = { user: { id: 99 }, expires: "9999999999" };
 const url = (qs) => new Request(`http://localhost/api/vet-record/full-summary${qs}`);
 
+
+// The route reads the pet and all 17 lists in ONE statement (one json column each). These tests describe the data
+// per table, as before; `perTable` answers that statement by asking the same per-table mock for each column.
+const COLUMN_TABLE = {
+  food: "health_food_logs", poo: "health_poo_logs", pee: "health_pee_logs", vomit: "health_vomit_logs",
+  weight: "health_weight_logs", meds: "health_medical_care_logs", photos: "health_photo_checks",
+  walks: "health_walk_logs", wellness: "health_wellness_logs", general_checks: "health_general_checks",
+  allergies: "pet_allergies", conditions: "pet_conditions", vaccinations: "pet_vaccinations", notes: "vet_notes",
+  med_routines: "routines", med_dismissals: "reminder_dismissals", pet_meds: "pet_medications",
+};
+const perTable = (impl) => async (s, ...args) => {
+  const q = (s || []).join(" ");
+  if (!q.includes("AS pet_meds")) return impl(s, ...args);
+  const row = { pet: (await impl([`SELECT id FROM pets WHERE id = `]))[0] ?? null };
+  for (const [col, table] of Object.entries(COLUMN_TABLE)) row[col] = await impl([`SELECT * FROM ${table} WHERE`]);
+  return [row];
+};
+
 beforeEach(() => {
   vi.clearAllMocks();
   vi.spyOn(console, "error").mockImplementation(() => {});
@@ -26,28 +44,28 @@ it("401 unauthenticated", async () => {
 
 it("400 when range params are missing", async () => {
   auth.mockResolvedValue(SESSION);
-  sql.mockImplementation((s) => {
+  sql.mockImplementation(perTable((s) => {
     const q = (s || []).join(" ");
     if (q.includes("FROM user_profiles WHERE auth_user_id")) return Promise.resolve([{ id: 7 }]);
     return Promise.resolve([]);
-  });
+  }));
   expect((await GET(url("?petId=1"))).status).toBe(400);
 });
 
 it("403 when the pet is not the caller's", async () => {
   auth.mockResolvedValue(SESSION);
-  sql.mockImplementation((s) => {
+  sql.mockImplementation(perTable((s) => {
     const q = (s || []).join(" ");
     if (q.includes("FROM user_profiles WHERE auth_user_id")) return Promise.resolve([{ id: 7 }]);
     if (q.includes("FROM pets")) return Promise.resolve([]); // not owned
     return Promise.resolve([]);
-  });
+  }));
   expect((await GET(url("?petId=2&from=2026-06-01&to=2026-06-18"))).status).toBe(403);
 });
 
 it("aggregates real data into the structured summary shape (owner-scoped)", async () => {
   auth.mockResolvedValue(SESSION);
-  sql.mockImplementation((s) => {
+  sql.mockImplementation(perTable((s) => {
     const q = (s || []).join(" ");
     if (q.includes("FROM user_profiles WHERE auth_user_id")) return Promise.resolve([{ id: 7 }]);
     if (q.includes("FROM pets")) return Promise.resolve([{ id: 1, name: "Rex", breed: "Lab" }]);
@@ -93,7 +111,7 @@ it("aggregates real data into the structured summary shape (owner-scoped)", asyn
     if (q.includes("FROM pet_vaccinations")) return Promise.resolve([{ name: "Rabies", date_given: "2026-01-01" }]);
     if (q.includes("FROM vet_notes")) return Promise.resolve([{ note_date: "2026-06-10", note: "checkup", vet_name: "Dr A" }]);
     return Promise.resolve([]);
-  });
+  }));
 
   const res = await GET(url("?petId=1&from=2026-06-01&to=2026-06-18"));
   expect(res.status).toBe(200);
@@ -135,7 +153,7 @@ it("aggregates real data into the structured summary shape (owner-scoped)", asyn
 // reach "Crear resumen veterinario". Walk notes were not read at all before.
 it("carries the owner's notes on meals, walks and other logs, newest first, without the old auto text", async () => {
   auth.mockResolvedValue(SESSION);
-  sql.mockImplementation((s) => {
+  sql.mockImplementation(perTable((s) => {
     const q = (s || []).join(" ");
     if (q.includes("FROM user_profiles WHERE auth_user_id")) return Promise.resolve([{ id: 7 }]);
     if (q.includes("FROM pets")) return Promise.resolve([{ id: 1, name: "Rex" }]);
@@ -148,14 +166,42 @@ it("carries the owner's notes on meals, walks and other logs, newest first, with
       return Promise.resolve([{ start_time: new Date("2026-06-11T10:00:00Z"), duration_minutes: 30, notes: " Tiró mucho " }]);
     if (q.includes("FROM health_vomit_logs")) return Promise.resolve([{ logged_at: "2026-06-08T10:00:00Z", number_of_episodes: 1, notes: "Después de comer pasto" }]);
     return Promise.resolve([]);
-  });
+  }));
   const res = await GET(url("?petId=1&from=2026-06-01&to=2026-06-18"));
   const { summary } = await res.json();
   expect(summary.ownerNotes).toEqual([
     { type: "walk", at: "2026-06-11T10:00:00.000Z", text: "Tiró mucho" },
-    { type: "food", at: "2026-06-10T22:00:00Z", text: "Dejó la mitad" },
-    { type: "vomit", at: "2026-06-08T10:00:00Z", text: "Después de comer pasto" },
+    { type: "food", at: "2026-06-10T22:00:00.000Z", text: "Dejó la mitad" },
+    { type: "vomit", at: "2026-06-08T10:00:00.000Z", text: "Después de comer pasto" },
   ]);
   const walkQuery = sql.mock.calls.map(([s]) => (s || []).join(" ")).find((q) => q.includes("FROM health_walk_logs"));
   expect(walkQuery).toContain("notes");
+});
+
+it("reads the pet and every list in ONE statement (cold statements cost two round trips each, in series)", async () => {
+  auth.mockResolvedValue(SESSION);
+  sql.mockImplementation(perTable((s) => {
+    const q = (s || []).join(" ");
+    if (q.includes("FROM user_profiles WHERE auth_user_id")) return Promise.resolve([{ id: 7 }]);
+    if (q.includes("FROM pets")) return Promise.resolve([{ id: 1, name: "Rex", birthday: "2020-05-01" }]);
+    return Promise.resolve([]);
+  }));
+  const res = await GET(url("?petId=1&from=2026-06-01&to=2026-06-18"));
+  expect(res.status).toBe(200);
+  const dataCalls = sql.mock.calls.filter(([s]) => !(s || []).join(" ").includes("auth_user_id"));
+  expect(dataCalls).toHaveLength(1);
+  const { summary } = await res.json();
+  // Dates read from the json columns come back as before (porsager Date → ISO in the response).
+  expect(summary.pet.birthday).toBe("2020-05-01T00:00:00.000Z");
+});
+
+describe("reviveDates", () => {
+  it("turns known timestamp/date fields back into Dates and leaves the rest alone", async () => {
+    const { reviveDates } = await import("./route");
+    const r = reviveDates({ logged_at: "2026-06-01T10:00:00.123456+00:00", weight: "12.50", notes: "2026-01-01" });
+    expect(r.logged_at).toBeInstanceOf(Date);
+    expect(r.logged_at.toISOString()).toBe("2026-06-01T10:00:00.123Z");
+    expect(r.weight).toBe("12.50");
+    expect(r.notes).toBe("2026-01-01");
+  });
 });

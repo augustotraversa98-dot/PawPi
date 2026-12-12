@@ -8,10 +8,11 @@ import { PawPrint } from "lucide-react-native";
 import { COLORS } from "@/constants/colors";
 import { feedImageHeight } from "@/utils/feedImageAspect";
 
-// Below this gap (ms) a second tap counts as a double-tap (ticket 2.64).
-// Perf audit 2026-10-23: was 260 ms, which is also how long EVERY single tap waited before reacting. 180 ms is still
-// comfortably above a deliberate double-tap gap on a phone.
-const DOUBLE_TAP_DELAY = 180;
+// Below this gap (ms) between the two taps' releases, a second tap counts as a double-tap (ticket 2.64).
+// History: 260 ms, cut to 180 ms in the perf audit (2026-10-23). 180 ms was shorter than a normal relaxed double tap,
+// and since a single tap opens the post (2026-12-10) the double tap then opened the post instead of pawing it
+// (Tats, 2026-12-12). 300 ms is the usual phone double-tap window; a single tap waits that long before opening.
+export const DOUBLE_TAP_DELAY = 300;
 
 // A post image that gives a Paw on double-tap, Instagram-style: a brand-color
 // paw "pops" over the image and the parent paws the post (idempotent — a second
@@ -35,7 +36,7 @@ export function PawablePhoto({
   // Screen readers: the photo is announced with this label ("Photo of Rex"); a double tap there means
   // "activate", so the paw is offered as a named custom action instead (VoiceOver rotor / TalkBack actions).
   accessibilityLabel,
-  // The pet's species: the reaction reads in its own words ("Give a purr" for a cat).
+  // The pet's species (cats: "Give a purr"; every other species: "Give a paw" / "Dar una patita").
   species,
 }) {
   const { t } = useTranslation();

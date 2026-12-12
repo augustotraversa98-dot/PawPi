@@ -120,7 +120,8 @@ describe("copy", () => {
   it("names the recipient and the permission, and never promises automatic reading", () => {
     for (const locale of [en, es]) {
       expect(locale.health.vetRecord.aiConsent.body).toContain("Anthropic");
-      expect(locale.health.vetRecord.addDoc.aiReadNote).toContain("Anthropic");
+      // Said once, on the permission screen: the add-document form no longer repeats it.
+      expect(locale.health.vetRecord.addDoc.aiReadNote).toBeUndefined();
       expect(locale.settings.aiDocsHint).toContain("Anthropic");
       // The "not read" status quotes the Settings switch by its exact name.
       expect(locale.health.vetRecord.addDoc.notRead).toContain(locale.settings.aiDocsTitle);

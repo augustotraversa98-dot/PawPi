@@ -17,6 +17,7 @@ import { serverErrorMessage } from "../i18n/lib/serverError";
 import ImageUploader from "./ImageUploader";
 import VideoUploader from "./VideoUploader";
 import StorefrontPreview from "./StorefrontPreview";
+import StoreHub from "./StoreHub";
 
 // /provider/storefront — the provider's STOREFRONT composer (ticket 2.22). Set the
 // cover banner, compose posts (text + images via Storage), and list/delete posts.
@@ -33,7 +34,7 @@ export default function ProviderStorefront({ providerId }) {
   const [editing, setEditing] = useState(null);
 
   return (
-    <div className="mx-auto w-full max-w-3xl px-4 py-5 md:px-6 md:py-8">
+    <div className="mx-auto w-full max-w-4xl px-4 py-5 md:px-6 md:py-8">
       <div className="mb-6 flex items-center gap-3">
         <div
           className="flex h-10 w-10 items-center justify-center rounded-xl"
@@ -42,10 +43,17 @@ export default function ProviderStorefront({ providerId }) {
           <Store className="h-5 w-5" style={{ color: COLORS.terracotta }} />
         </div>
         <div>
-          <h1 className="text-xl font-bold text-[#3B241B]">{t.title}</h1>
+          <h1 className="text-2xl font-bold text-[#3B241B]">{t.title}</h1>
           <p className="text-sm text-[#7A6254]">{t.subtitle}</p>
         </div>
       </div>
+
+      {/* One hub for everything customers see (services, products, address, website, cover and posts). */}
+      <StoreHub providerId={providerId} />
+
+      <h2 id="publicaciones" className="mb-3 mt-10 scroll-mt-20 text-lg font-bold text-[#3B241B]">
+        {t.postsSection}
+      </h2>
 
       {/* Edit vs. read-only customer preview. */}
       <div className="mb-6 inline-flex rounded-xl border p-1" style={{ borderColor: COLORS.peach }}>

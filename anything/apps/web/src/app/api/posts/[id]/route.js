@@ -3,6 +3,42 @@ import { auth } from "@/auth";
 import { withRequestContext } from "@/app/api/utils/requestContext";
 
 /**
+ * GET /api/posts/[id]
+ *
+ * Where a post lives: `{ post: { id, pet_id } }`. A notification about a post (a paw, a bark, the welcome paw) carries
+ * only the post id; the app uses this to open that dog's profile with the post open. What the profile then shows is
+ * decided by the profile read (private account, daily-moments lock), so nothing of the post itself is returned here.
+ * 404 when the post was deleted, was hidden by moderation, or its author is blocked either way.
+ */
+async function GET(request, { params }) {
+  try {
+    const postId = parseInt(params?.id ?? "", 10);
+    if (!Number.isInteger(postId)) {
+      return Response.json({ error: "Invalid post id" }, { status: 400 });
+    }
+    const session = await auth();
+    if (!session?.user?.id) {
+      return Response.json({ error: "Unauthorized" }, { status: 401 });
+    }
+    const rows = await sql`
+      SELECT p.id, p.pet_id
+      FROM posts p
+      WHERE p.id = ${postId}
+        AND p.hidden_at IS NULL
+        AND NOT app_user_is_blocked(current_app_user_id(), p.user_id)
+      LIMIT 1
+    `;
+    if (rows.length === 0) {
+      return Response.json({ error: "Post not found" }, { status: 404 });
+    }
+    return Response.json({ post: { id: rows[0].id, pet_id: rows[0].pet_id } });
+  } catch (error) {
+    console.error("[GET /api/posts/[id]] ERROR:", error.message);
+    return Response.json({ error: "Failed to load post" }, { status: 500 });
+  }
+}
+
+/**
  * DELETE /api/posts/[id]
  *
  * Delete the caller's OWN post (ticket 2.36), or — for the owner of a dog — any
@@ -139,6 +175,7 @@ async function PATCH(request, { params }) {
 }
 
 // RLS R1-rollout: identity-scoped wrapper (docs/rls-hardening.md).
+const wrappedGET = withRequestContext(GET);
 const wrappedDELETE = withRequestContext(DELETE);
 const wrappedPATCH = withRequestContext(PATCH);
-export { wrappedDELETE as DELETE, wrappedPATCH as PATCH };
+export { wrappedGET as GET, wrappedDELETE as DELETE, wrappedPATCH as PATCH };

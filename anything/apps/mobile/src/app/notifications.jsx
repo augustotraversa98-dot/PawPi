@@ -27,6 +27,7 @@ import { ownerDisplayName } from "@/utils/ownerDisplayName";
 import { parseFinderContact } from "@/utils/finderContact";
 import { vetNoteAuthor } from "@/utils/sharingLabels";
 import EmergencyContactActions from "@/components/Notifications/EmergencyContactActions";
+import SwipeToDelete from "@/components/Notifications/SwipeToDelete";
 import { COLORS } from "@/constants/colors";
 import { TYPE, RADIUS, SPACING, MATERIALS, BLUR } from "@/constants/theme";
 import { Card, PressableScale, GlassSurface, PawMark } from "@/components/ui";
@@ -38,6 +39,7 @@ import {
 import {
   useNotifications,
   useMarkNotificationsRead,
+  useDeleteNotifications,
 } from "@/hooks/useNotifications";
 import { useAllCareAccessGrants } from "@/hooks/useCareAccessGrants";
 import { useFollowRequests, useAnswerFollowRequest } from "@/hooks/useFollowRequests";
@@ -81,6 +83,9 @@ const BOOKING_TYPES = new Set([
   "booking_cancelled",
   // The business moved the booking to a new time (0174).
   "booking_rescheduled",
+  // An unpaid booking's 30-minute payment hold ran out and the slot was released (0200).
+  "booking_payment_expired",
+  "booking_refunded",
 ]);
 
 // Adoption-application lifecycle types (0086). The shelter moved the owner's application to
@@ -179,7 +184,7 @@ function bookingDisplay(n, t) {
   if (!payload) {
     return {
       title: t(`notifications.${n.type}Fallback`),
-      message: t("notifications.bookingHint"),
+      message: bookingHintFor(n.type, null, t),
     };
   }
   // F2: force 24h — the app is 24h under es-AR/en-GB (A-34). formatDisplayTime's
@@ -193,7 +198,17 @@ function bookingDisplay(n, t) {
     provider: payload.provider || t("notifications.bookingProviderFallback"),
     date: when,
   });
-  return { title, message: t("notifications.bookingHint") };
+  return { title, message: bookingHintFor(n.type, payload, t) };
+}
+
+// A new or confirmed booking OFFERS to share the pet's health record with that business. It is only an offer: tapping
+// opens the booking, where the owner chooses what to share and for how long. Nothing is shared automatically.
+function bookingHintFor(type, payload, t) {
+  if (type !== "booking_requested" && type !== "booking_confirmed") return t("notifications.bookingHint");
+  return t("notifications.bookingShareHint", {
+    pet: payload?.pet || t("dataAccess.yourPet"),
+    provider: payload?.provider || t("notifications.bookingProviderFallback"),
+  });
 }
 
 // Build the localized title/message for an adoption-application notification (0086). The server
@@ -517,10 +532,10 @@ function mapDbNotification(n, t) {
       timestamp: n.created_at,
       read: !!n.read_at,
       avatar: n.actor_avatar || null,
-      // subject_ref meaning varies by type (booking/application/post/provider id); the business
-      // hub surfaces the detail — the bell renders the localized headline, marks read and opens the hub tab that
-      // lists it (bookings / messages) when there is one.
-      opensRoute: serverNotificationRoute(n.type, n.subject_ref),
+      // subject_ref meaning varies by type (booking/thread/application/post/provider id): the bell renders the
+      // localized headline, marks read and opens the thing itself (that booking, that chat, that post) when the app has
+      // a screen for it. The JSON body carries the business id a post needs.
+      opensRoute: serverNotificationRoute(n.type, n.subject_ref, { body: n.body }),
       relatedBookingId: null,
       relatedPetId: null,
       relatedPostId: null,
@@ -544,9 +559,9 @@ function mapDbNotification(n, t) {
     timestamp: n.created_at,
     read: !!n.read_at,
     avatar: n.actor_avatar || null,
-    // Family sharing, lost & found and pack streaks open their own screen (utils/notificationDeepLink).
-    opensRoute: serverNotificationRoute(n.type, n.subject_ref),
-    // follow / follow_accepted tap to the pet; paw/bark relate to a post (returns to the feed).
+    // Every type opens what it is about (utils/notificationDeepLink): a paw / bark / welcome paw opens THAT post on its
+    // dog's profile (subject_pet_id = the post's dog, null once the post is gone), a follow opens the other dog.
+    opensRoute: serverNotificationRoute(n.type, n.subject_ref, { petId: n.subject_pet_id }),
     relatedPetId: PET_SUBJECT_TYPES.has(n.type) ? n.subject_ref : null,
     relatedPostId: PET_SUBJECT_TYPES.has(n.type) ? null : n.subject_ref,
   };
@@ -644,6 +659,9 @@ export default function NotificationsScreen() {
   const markAllNotificationsRead = useSocialPetStore(
     (state) => state.markAllNotificationsRead,
   );
+  const removeNotification = useSocialPetStore((state) => state.removeNotification);
+  const dismissBellRow = useSocialPetStore((state) => state.dismissBellRow);
+  const dismissedBellIds = useSocialPetStore((state) => state.dismissedBellIds);
 
   const {
     data: dbNotifications,
@@ -652,6 +670,7 @@ export default function NotificationsScreen() {
     refetch: refetchDb,
   } = useNotifications();
   const markRead = useMarkNotificationsRead();
+  const deleteNotifications = useDeleteNotifications();
   const { data: followRequests } = useFollowRequests();
   const answerFollowRequest = useAnswerFollowRequest();
   const pendingFollowRequests = followRequests || [];
@@ -719,12 +738,32 @@ export default function NotificationsScreen() {
         nowMs - new Date(n.created_at).getTime() < VET_NOTE_WINDOW_MS,
     )
     .map((n) => mapVetNote(n, currentPet?.name, t));
+  // Rows swiped away that only this phone can hide (vet notes, access requests) stay hidden.
+  const hidden = new Set(dismissedBellIds || []);
   const merged = [
     ...accessNotifs,
     ...vetNoteNotifs,
     ...socialNotifs,
     ...reminderNotifs,
-  ].sort((a, b) => new Date(b.timestamp) - new Date(a.timestamp));
+  ]
+    .filter((n) => !hidden.has(n.id))
+    .sort((a, b) => new Date(b.timestamp) - new Date(a.timestamp));
+
+  // Swipe-left (or the screen reader's "Delete" action): a server notification is deleted for good, a local
+  // reminder row leaves the phone's list, and a row built from other data (vet note, access request) is hidden here.
+  // The row leaves at once; if the server refuses, it comes back and the person is told.
+  const deleteRow = (notif) => {
+    if (notif._source === "db" && notif._dbId != null) {
+      deleteNotifications.mutate(
+        { ids: [notif._dbId] },
+        { onError: () => Alert.alert(t("common.error"), t("notifications.deleteError")) },
+      );
+    } else if (notif.reminderId) {
+      removeNotification?.(notif.id);
+    } else {
+      dismissBellRow?.(notif.id);
+    }
+  };
 
   // Filter notifications
   const filteredNotifications = merged.filter((notif) => {
@@ -802,7 +841,7 @@ export default function NotificationsScreen() {
           params: { petId: String(notif.relatedPetId) },
         });
       } else {
-        goBackOr(router, HOME_ROUTE); // paw/bark → back to the feed where the post lives
+        goBackOr(router, HOME_ROUTE); // nothing of its own to open: back to where the person came from
       }
       return;
     }
@@ -1082,13 +1121,23 @@ export default function NotificationsScreen() {
               : null;
 
             return (
-              <PressableScale
+              <SwipeToDelete
                 key={notif.id}
+                testID={`notification-row-${notif.id}`}
+                onDelete={() => deleteRow(notif)}
+                style={{ marginHorizontal: SPACING.lg, marginTop: SPACING.md }}
+              >
+              <PressableScale
                 onPress={() => handleNotifTap(notif)}
                 accessibilityRole="button"
                 // An emergency card holds its own Call / Email buttons: VoiceOver must reach them one by one.
                 accessible={!notif.isEmergency}
-                style={{ marginHorizontal: SPACING.lg, marginTop: SPACING.md }}
+                // Screen readers cannot swipe a row: the same delete is an action on it.
+                accessibilityHint={t("notifications.swipeToDeleteHint")}
+                accessibilityActions={[{ name: "delete", label: t("notifications.delete") }]}
+                onAccessibilityAction={(e) => {
+                  if (e.nativeEvent.actionName === "delete") deleteRow(notif);
+                }}
               >
                 <Card
                   level={notif.read ? "none" : "sm"}
@@ -1283,6 +1332,7 @@ export default function NotificationsScreen() {
                   </View>
                 </Card>
               </PressableScale>
+              </SwipeToDelete>
             );
           })
         )}

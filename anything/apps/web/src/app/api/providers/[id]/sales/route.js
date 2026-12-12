@@ -1,4 +1,6 @@
 import sql from "@/app/api/utils/sql";
+import { BOOKING_PAYMENT_HOLD_MINUTES } from "@/app/api/utils/payments/bookingPayment";
+
 import { auth } from "@/auth";
 import {
   requireProviderRole,
@@ -7,6 +9,17 @@ import {
 } from "@/app/api/utils/providerAuth";
 import { resolveUserId } from "@/app/api/utils/currentUser";
 import { withRequestContext } from "@/app/api/utils/requestContext";
+
+// approved | refunded | failed pass through; pending → 'awaiting', or 'expired' once a BOOKING's slot hold is over.
+function ledgerDisplayStatus(r, now) {
+  if (r.status !== "pending") return r.status;
+  const created = r.created_at ? new Date(r.created_at).getTime() : NaN;
+  const expired =
+    r.type === "booking" &&
+    Number.isFinite(created) &&
+    now - created >= BOOKING_PAYMENT_HOLD_MINUTES * 60 * 1000;
+  return expired ? "expired" : "awaiting";
+}
 
 // GET /api/providers/[id]/sales — the provider SALES / PAYOUTS / RECONCILIATION read (Wave 7
 // ticket 2.69). One read powers the dashboard "Sales" section: a revenue series + totals, a
@@ -107,10 +120,27 @@ async function GET(request, { params }) {
         p.amount_cents AS gross_cents,
         p.commission_cents,
         p.rail,
-        NULLIF(BTRIM(up.full_name), '') AS counterpart
+        NULLIF(BTRIM(up.full_name), '') AS counterpart,
+        -- The trace (0200): MercadoPago's operation number, when it was paid and how. Read through to_jsonb so this
+        -- query keeps working before 0200 adds the columns (they simply read as null).
+        to_jsonb(p)->>'rail_payment_id' AS rail_payment_id,
+        to_jsonb(p)->>'paid_at' AS paid_at,
+        to_jsonb(p)->>'payment_method' AS payment_method,
+        -- Which appointment a booking payment is for, so two bookings for the same pet are told apart.
+        bk.id AS booking_id,
+        bk.appointment_date AS booking_date,
+        bk.appointment_time AS booking_time,
+        bk.booking_status
       FROM payments p
       JOIN orders o ON o.id = p.order_id
       LEFT JOIN user_profiles up ON up.id = o.owner_user_id
+      LEFT JOIN LATERAL (
+        SELECT va.id, va.appointment_date, va.appointment_time, va.booking_status
+        FROM vet_appointments va
+        WHERE va.order_id = o.id
+        ORDER BY va.id DESC
+        LIMIT 1
+      ) bk ON TRUE
       WHERE o.provider_id = ${providerId}
       ORDER BY p.created_at DESC
       LIMIT 100
@@ -156,6 +186,7 @@ async function GET(request, { params }) {
       0,
     );
 
+    const now = Date.now();
     return Response.json({
       provider_id: Number(providerId),
       currency: currencyRows[0]?.currency ?? "ARS",
@@ -178,12 +209,31 @@ async function GET(request, { params }) {
         type: r.type,
         order_id: r.order_id,
         status: r.status,
+        // What to SHOW: a pending payment is "awaiting payment", and a booking's pending payment past the slot hold is
+        // "expired" (not paid, slot released, nothing charged) — never a vague "pending" (bookingPayment.js).
+        display_status: ledgerDisplayStatus(r, now),
+        rail_payment_id: r.rail_payment_id ?? null,
+        paid_at: r.paid_at ?? null,
+        payment_method: r.payment_method ?? null,
+        booking: r.booking_id
+          ? {
+              id: r.booking_id,
+              date: r.booking_date
+                ? (r.booking_date instanceof Date ? r.booking_date.toISOString() : String(r.booking_date)).slice(0, 10)
+                : null,
+              time: r.booking_time ? String(r.booking_time).slice(0, 5) : null,
+              status: r.booking_status ?? null,
+            }
+          : null,
         gross_cents: Number(r.gross_cents),
         commission_cents: Number(r.commission_cents),
+        // Only money that actually moved counts as net: an unpaid / failed row nets 0, not its gross.
         net_cents:
           r.status === "refunded"
             ? -Number(r.gross_cents)
-            : Number(r.gross_cents) - Number(r.commission_cents),
+            : r.status === "approved"
+              ? Number(r.gross_cents) - Number(r.commission_cents)
+              : 0,
         rail: r.rail,
         counterpart: r.counterpart,
       })),

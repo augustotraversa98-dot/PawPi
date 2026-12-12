@@ -61,6 +61,33 @@ export async function runDeepHealth({
   return { ok, db_ms: Date.now() - started, version };
 }
 
+// The public route answers from ONE shared probe. /api/health/deep needs no sign-in, so a flood of calls (a script, or
+// every uptime checker at once) used to run one `select 1` each, every one of them taking a pooled database connection
+// away from real requests. Calls that arrive while a probe is running share it, and its answer is reused for
+// SHARED_PROBE_TTL_MS after it finishes, so at most about one probe per second reaches the database however many
+// calls arrive. db_ms is the shared probe's own time.
+export const SHARED_PROBE_TTL_MS = 1000;
+let shared = null; // { promise, finishedAt }
+
+/** @returns {Promise<{ok: boolean, db_ms: number, version: string}>} */
+export function sharedDeepHealth({ run = runDeepHealth, now = Date.now, ttlMs = SHARED_PROBE_TTL_MS } = {}) {
+  if (shared && (shared.finishedAt === null || now() - shared.finishedAt < ttlMs)) return shared.promise;
+  const entry = { promise: null, finishedAt: null };
+  entry.promise = Promise.resolve()
+    .then(() => run())
+    .catch(() => ({ ok: false, db_ms: 0, version: appVersion() }))
+    .finally(() => {
+      entry.finishedAt = now();
+    });
+  shared = entry;
+  return entry.promise;
+}
+
+/** Test seam: forget the shared probe. */
+export function resetSharedDeepHealth() {
+  shared = null;
+}
+
 // Self-probe (sweep 2026-12-10). The P1-HealthDeepFailing alert reads pawpi_health_deep_ok, but the gauge only had a value
 // after someone called /api/health/deep, and the Synthetic Monitoring checks that were meant to call it every 5 min were
 // never applied (they need GRAFANA_SM_* on the laptop). With no value the alert sits in "no data" = OK, so a database outage

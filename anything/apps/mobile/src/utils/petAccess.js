@@ -30,7 +30,11 @@ export function dropPetScopedCaches(queryClient, petId) {
   if (petId == null || !queryClient) return;
   try {
     queryClient.removeQueries({
-      predicate: (q) => q.queryKey?.[0] !== "pets" && keyMentionsPet(q.queryKey, petId),
+      // The pets LIST (["pets"], ["pets", "current"]…) stays: it is the authority on what is still theirs. A pet's own data under
+      // the "pets" prefix (["pets", petId, "groom-sessions"]) goes like any other.
+      predicate: (q) =>
+        keyMentionsPet(q.queryKey, petId) &&
+        (q.queryKey?.[0] !== "pets" || q.queryKey?.[1] === petId || q.queryKey?.[1] === String(petId)),
     });
   } catch {
     // best effort
@@ -43,6 +47,9 @@ export function refetchAccessLists(queryClient) {
     queryClient?.invalidateQueries?.({ queryKey: ["pets"] });
     queryClient?.invalidateQueries?.({ queryKey: ["shared-with-me"] });
     queryClient?.invalidateQueries?.({ queryKey: ["household"] });
+    // Lists that mix several pets: refresh so a lost pet's items (care plans, bell rows) drop at once.
+    queryClient?.invalidateQueries?.({ queryKey: ["care-plans"] });
+    queryClient?.invalidateQueries?.({ queryKey: ["notifications"] });
   } catch {
     // best effort
   }

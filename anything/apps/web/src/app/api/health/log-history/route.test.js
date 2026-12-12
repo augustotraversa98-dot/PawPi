@@ -72,13 +72,14 @@ describe("GET the history", () => {
     expect(body.entries[0].data).toEqual({ duration_minutes: 30 });
     expect(body.days).toBe(90); // capped
     expect(body.canEdit).toBe(true);
+    expect(resolvePetLogOwner).not.toHaveBeenCalled(); // the owner is known from the pets row: no extra round trip
     expect(queries().some((q) => q.includes("health_medical_care_logs") || q.includes("health_photo_checks"))).toBe(false);
     // every log query is anchored to the dog's household
     expect(queries().filter((q) => q.includes("FROM health_")).every((q) => q.includes("owner_user_id ="))).toBe(true);
   });
 
   it("a caregiver reads but cannot change", async () => {
-    mockDb();
+    mockDb([{ owner_user_id: 9 }]); // someone else's dog, shared with the caller (id 7)
     resolvePetLogOwner.mockResolvedValue({ error: "Pet not found or access denied", status: 403 });
     const body = await (await GET(req("GET", "?petId=5"))).json();
     expect(body.canEdit).toBe(false);

@@ -2,6 +2,7 @@ import { makeHarness, flushPromises } from './testKit';
 import { FUNNEL_ONCE_KEY } from './client';
 import { INSTALL_ID_KEY } from './installId';
 import { PREF_KEY, OPT_OUT_MIRROR_KEY } from './telemetryPref';
+import { setCurrentScreen } from './screenState';
 
 const INSTALL_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
 
@@ -152,6 +153,18 @@ describe('telemetry client: sessions', () => {
     const last = h.net.posts[h.net.posts.length - 1].body;
     expect(ids.has(last.session_id)).toBe(true); // continued, not a new session
     expect(h.sentEvents().filter((e) => e.name === 'session_start')).toHaveLength(1);
+  });
+
+  it('session_end names the screen the person left the app from (exit screen); never "unknown"', async () => {
+    const h = await started();
+    setCurrentScreen('/services');
+    h.telemetry.track('screen_view', { screen: '/services' });
+    await h.clock.advance(5_000);
+    h.telemetry.onBackground();
+    await flushPromises();
+    setCurrentScreen('unknown');
+    const end = h.sentEvents().find((e) => e.name === 'session_end');
+    expect(end.props).toEqual({ duration_s_bucket: 'lt10', last_screen: '/services' });
   });
 
   it('a new session_id (and session_start cold:false) after 30 minutes in background', async () => {

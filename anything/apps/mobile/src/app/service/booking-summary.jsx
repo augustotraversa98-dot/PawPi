@@ -1,5 +1,5 @@
 import React, { useRef, useState } from "react";
-import { View, Text, ActivityIndicator, Alert } from "react-native";
+import { View, Text, ActivityIndicator, Alert, Platform } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useRouter, useLocalSearchParams } from "expo-router";
 import { useTranslation } from "react-i18next";
@@ -18,7 +18,8 @@ import { COLORS } from "@/constants/colors";
 import { TYPE, RADIUS, SPACING, MATERIALS, BLUR } from "@/constants/theme";
 import { Card, PressableScale, GlassSurface, RetryButton } from "@/components/ui";
 import { RefreshableScrollView } from "@/components/RefreshableScrollView";
-import { useBookingDetail, useStartThread } from "@/hooks/useProviders";
+import { useBookingDetail, useStartThread, useCancelBooking } from "@/hooks/useProviders";
+import RescheduleBookingModal from "@/components/Providers/RescheduleBookingModal";
 import { useCareAccessGrants, useUpdateGrant } from "@/hooks/useCareAccessGrants";
 import { useSharingLive } from "@/hooks/useSharingLive";
 import { usePetProfile } from "@/hooks/usePetProfile";
@@ -80,6 +81,42 @@ export default function BookingSummaryScreen() {
     BOOKING_STATUSES.includes(s),
   );
 
+  // One sentence on where a paid booking stands (null for free / pay-in-person bookings and settled ones).
+  const holdDate = booking?.hold_expires_at ? new Date(booking.hold_expires_at) : null;
+  const holdUntil =
+    holdDate && !Number.isNaN(holdDate.getTime())
+      ? formatDisplayTime(
+          `${String(holdDate.getHours()).padStart(2, "0")}:${String(holdDate.getMinutes()).padStart(2, "0")}`,
+        )
+      : null;
+  // Pay-at-the-visit bookings say plainly they are not paid online (and are never released) while still upcoming.
+  const inPersonNote =
+    booking?.payment_state === "in_person" &&
+    (booking?.booking_status === "requested" || booking?.booking_status === "confirmed")
+      ? t("bookingSummary.payment.in_person", { provider: booking.provider_name || t("dataAccess.provider") })
+      : null;
+  // After a cancellation: a booking paid online waits for the business to refund it, then reads refunded.
+  const refundNote =
+    booking?.refund_pending === true
+      ? t("bookingSummary.payment.refund_pending", { provider: booking.provider_name || t("dataAccess.provider") })
+      : booking?.payment_state === "refunded"
+        ? t("bookingSummary.payment.refunded")
+        : null;
+  const paymentNote =
+    refundNote ??
+    inPersonNote ??
+    (booking?.booking_status !== "requested"
+      ? null
+      : booking?.payment_state === "awaiting"
+        ? t("bookingSummary.payment.awaiting", { time: holdUntil ?? "" })
+        : booking?.payment_state === "paid"
+          ? t("bookingSummary.payment.paid", { provider: booking.provider_name || t("dataAccess.provider") })
+          : booking?.payment_state === "expired"
+            ? t("bookingSummary.payment.expired")
+            : booking?.payment_state === "failed"
+              ? t("bookingSummary.payment.failed")
+              : null);
+
   const paidLabel = booking
     ? money(booking.paid?.amount_cents, booking.paid?.currency)
     : null;
@@ -99,7 +136,12 @@ export default function BookingSummaryScreen() {
         ? `${location.lat},${location.lng}`
         : location?.address;
     if (!query) return;
-    openUrlOrAlert(`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(query)}`);
+    // iPhone → Apple Maps (it ships on every iPhone); everywhere else → Google Maps.
+    openUrlOrAlert(
+      Platform.OS === "ios"
+        ? `https://maps.apple.com/?q=${encodeURIComponent(query)}`
+        : `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(query)}`,
+    );
   };
 
   const messageProvider = () => {
@@ -125,6 +167,61 @@ export default function BookingSummaryScreen() {
         // A failed start used to just stop the spinner: the button looked dead.
         onError: (e) => Alert.alert(t("adoption.listing.chatErrorTitle"), friendlyErrorMessage(e)),
       },
+    );
+  };
+
+  // What the owner may change is the business's call, per service (0201): the server answers can_cancel /
+  // can_reschedule. An older server without them keeps the earlier rule (upcoming and not paid online).
+  const cancelBooking = useCancelBooking();
+  const cancelling = useRef(false);
+  const [showReschedule, setShowReschedule] = useState(false);
+  const upcoming =
+    booking != null && (booking.booking_status === "requested" || booking.booking_status === "confirmed");
+  const canCancel =
+    booking != null &&
+    (typeof booking.can_cancel === "boolean"
+      ? booking.can_cancel
+      : upcoming &&
+        booking.payment_state !== "paid" &&
+        booking.payment_state !== "expired" &&
+        booking.payment_state !== "failed");
+  const canReschedule = booking?.can_reschedule === true;
+  // Upcoming, but the business keeps changes to itself: say so, so the owner knows to message them.
+  const changesLocked =
+    upcoming &&
+    !canCancel &&
+    !canReschedule &&
+    typeof booking?.can_cancel === "boolean" &&
+    booking.payment_state !== "expired" &&
+    booking.payment_state !== "failed";
+  const confirmCancel = () => {
+    if (!canCancel || cancelBooking.isPending) return;
+    Alert.alert(
+      t("bookingSummary.cancelTitle"),
+      t(booking.payment_state === "paid" ? "bookingSummary.cancelBodyPaid" : "bookingSummary.cancelBody", {
+        provider: booking.provider_name || t("dataAccess.provider"),
+      }),
+      [
+        { text: t("bookingSummary.cancelKeep"), style: "cancel" },
+        {
+          text: t("bookingSummary.cancelConfirm"),
+          style: "destructive",
+          onPress: () => {
+            if (cancelling.current) return;
+            cancelling.current = true;
+            cancelBooking.mutate(
+              { bookingId: booking.id },
+              {
+                onSuccess: () => refetch(),
+                onError: (e) => Alert.alert(t("bookingSummary.cancelErrorTitle"), friendlyErrorMessage(e)),
+                onSettled: () => {
+                  cancelling.current = false;
+                },
+              },
+            );
+          },
+        },
+      ],
     );
   };
 
@@ -232,7 +329,11 @@ export default function BookingSummaryScreen() {
               emptyText={t("bookingSummary.none")}
               valueNode={
                 statusKey ? (
-                  <BookingStatusChip status={statusKey} testID="booking-summary-status-chip" />
+                  <BookingStatusChip
+                    status={statusKey}
+                    paymentState={booking.payment_state}
+                    testID="booking-summary-status-chip"
+                  />
                 ) : undefined
               }
             />
@@ -249,6 +350,37 @@ export default function BookingSummaryScreen() {
               last
             />
           </Card>
+
+          {/* Payment — a paid booking says plainly where it stands: slot held while paying (with "Complete payment"),
+              paid and waiting for the business, or released because nothing was paid (bookingPayment.js). */}
+          {paymentNote ? (
+            <Card
+              testID="booking-summary-payment"
+              level="sm"
+              borderColor={booking.payment_state === "awaiting" ? COLORS.coral : COLORS.peach}
+              style={{ padding: SPACING.lg, marginTop: SPACING.md }}
+            >
+              <Text style={[TYPE.body, { color: COLORS.warmBrown }]}>{paymentNote}</Text>
+              {booking.payment_state === "awaiting" && booking.pay_url ? (
+                <PressableScale
+                  accessibilityRole="button"
+                  testID="booking-summary-complete-payment"
+                  onPress={() => openUrlOrAlert(booking.pay_url)}
+                  style={{
+                    marginTop: SPACING.md,
+                    backgroundColor: COLORS.coral,
+                    borderRadius: RADIUS.control,
+                    paddingVertical: SPACING.md,
+                    alignItems: "center",
+                  }}
+                >
+                  <Text style={[TYPE.headline, { fontWeight: "700", color: "#FFF" }]}>
+                    {t("bookingSummary.completePayment")}
+                  </Text>
+                </PressableScale>
+              ) : null}
+            </Card>
+          ) : null}
 
           {/* Location — where it was booked, with directions + message provider. */}
           {location || providerId != null ? (
@@ -453,6 +585,60 @@ export default function BookingSummaryScreen() {
             </PressableScale>
           ) : null}
 
+          {/* Change time — when the business lets clients move this service. */}
+          {canReschedule ? (
+            <PressableScale
+              accessibilityRole="button"
+              testID="booking-summary-reschedule"
+              onPress={() => setShowReschedule(true)}
+              style={{
+                marginTop: SPACING.md,
+                borderRadius: RADIUS.card,
+                borderWidth: 1,
+                borderColor: COLORS.coral,
+                paddingVertical: SPACING.md,
+                alignItems: "center",
+                justifyContent: "center",
+              }}
+            >
+              <Text style={[TYPE.headline, { fontWeight: "700", color: COLORS.coral }]}>
+                {t("bookingSummary.reschedule")}
+              </Text>
+            </PressableScale>
+          ) : null}
+
+          {/* Cancel — when the business lets clients cancel this service. */}
+          {canCancel ? (
+            <PressableScale
+              accessibilityRole="button"
+              testID="booking-summary-cancel"
+              onPress={confirmCancel}
+              disabled={cancelBooking.isPending}
+              style={{
+                marginTop: SPACING.md,
+                borderRadius: RADIUS.card,
+                borderWidth: 1,
+                borderColor: COLORS.terracotta,
+                paddingVertical: SPACING.md,
+                alignItems: "center",
+                justifyContent: "center",
+              }}
+            >
+              <Text style={[TYPE.headline, { fontWeight: "700", color: COLORS.terracotta }]}>
+                {cancelBooking.isPending ? t("bookingSummary.cancelling") : t("bookingSummary.cancel")}
+              </Text>
+            </PressableScale>
+          ) : null}
+
+          {changesLocked ? (
+            <Text
+              testID="booking-summary-changes-locked"
+              style={[TYPE.footnote, { color: COLORS.mutedBrown, textAlign: "center", marginTop: SPACING.md }]}
+            >
+              {t("bookingSummary.changesLocked", { provider: booking.provider_name || t("dataAccess.provider") })}
+            </Text>
+          ) : null}
+
           {/* View provider — links out to the storefront. */}
           {booking.provider_slug ? (
             <PressableScale
@@ -489,6 +675,16 @@ export default function BookingSummaryScreen() {
           providerId={booking.provider_id}
           providerName={booking.provider_name}
           petId={booking.pet_id}
+        />
+      ) : null}
+
+      {booking && canReschedule ? (
+        <RescheduleBookingModal
+          visible={showReschedule}
+          onClose={() => setShowReschedule(false)}
+          booking={booking}
+          petName={booking.pet_name || t("dataAccess.yourPet")}
+          onDone={() => refetch()}
         />
       ) : null}
 

@@ -3,7 +3,6 @@ import {
   View,
   Text,
   TouchableOpacity,
-  Modal,
   ScrollView,
   ActivityIndicator,
 } from "react-native";
@@ -15,6 +14,7 @@ import { usePetProfile, useCurrentPet } from "@/hooks/usePetProfile";
 import { PetAvatar } from "./PetAvatar";
 import { SharedPetBadge } from "./SharedPetBadge";
 import { breedLabel } from "@/data/dogBreeds";
+import { SheetModal } from "@/components/SheetModal";
 
 // Bottom-sheet picker listing the person's real dogs: their own (scoped server-side by owner_user_id = user_profiles.id) and the
 // ones SHARED with them (family / caregiver grants), the latter with a role badge and who shared them. Marks the active dog, lets the user
@@ -31,7 +31,7 @@ export function PetPickerSheet({ visible, onClose, onAddDog }) {
   };
 
   return (
-    <Modal
+    <SheetModal
       visible={visible}
       animationType="slide"
       transparent
@@ -46,7 +46,7 @@ export function PetPickerSheet({ visible, onClose, onAddDog }) {
             left: 0,
             right: 0,
             bottom: 0,
-            backgroundColor: "rgba(59,36,27,0.45)",
+            backgroundColor: "transparent" /* dim drawn by SheetModal */,
           }}
           activeOpacity={1}
           onPress={onClose}
@@ -189,6 +189,6 @@ export function PetPickerSheet({ visible, onClose, onAddDog }) {
           </ScrollView>
         </View>
       </View>
-    </Modal>
+    </SheetModal>
   );
 }

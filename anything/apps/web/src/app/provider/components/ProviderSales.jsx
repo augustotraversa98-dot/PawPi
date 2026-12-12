@@ -49,6 +49,20 @@ function dayOf(value, lang) {
   return formatDay(value, lang) || String(value).slice(0, 10);
 }
 
+// "12/12/2026 00:10" in Buenos Aires time (the businesses' zone, same as the sales series).
+function dateTimeOf(value, lang) {
+  const d = new Date(value);
+  if (Number.isNaN(d.getTime())) return String(value);
+  return d.toLocaleString(lang === "en" ? "en-GB" : "es-AR", {
+    timeZone: "America/Argentina/Buenos_Aires",
+    day: "2-digit",
+    month: "2-digit",
+    year: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+  });
+}
+
 function StatCard({ Icon, label, value, sub, accent }) {
   return (
     <div className="flex-1 rounded-2xl border border-[#FFD9B3] bg-white p-5">
@@ -77,7 +91,7 @@ function StatusPill({ status, names }) {
   const tone =
     status === "approved" || status === "paid"
       ? "bg-[#E6F4EC] text-[#2F7D54]"
-      : status === "refunded" || status === "failed"
+      : status === "refunded" || status === "failed" || status === "expired"
         ? "bg-[#FBE7E4] text-[#B23A2E]"
         : "bg-[#FFF1E2] text-[#B75D32]";
   return (
@@ -360,6 +374,12 @@ export default function ProviderSales({ providerId }) {
                     </td>
                     <td className="py-2.5 pr-3">
                       {row.type ? named(t.orderKinds, row.type) : "—"}
+                      {row.booking?.date ? (
+                        <div className="text-xs text-[#7A6254]" data-testid="ledger-appointment">
+                          {t.ledger.appointment}: {dayOf(row.booking.date, lang)}
+                          {row.booking.time ? ` ${row.booking.time}` : ""}
+                        </div>
+                      ) : null}
                     </td>
                     <td className="py-2.5 pr-3">{row.counterpart || "—"}</td>
                     <td className="py-2.5 pr-3 text-right tabular-nums">
@@ -376,7 +396,22 @@ export default function ProviderSales({ providerId }) {
                       {money(row.net_cents, currency)}
                     </td>
                     <td className="py-2.5">
-                      <StatusPill status={row.status} names={t.paymentStatus} />
+                      <StatusPill status={row.display_status ?? row.status} names={t.paymentStatus} />
+                      {row.paid_at || row.rail_payment_id ? (
+                        <div className="mt-1 text-xs text-[#7A6254]" data-testid="ledger-trace">
+                          {row.paid_at ? (
+                            <div>
+                              {t.ledger.paidOn} {dateTimeOf(row.paid_at, lang)}
+                            </div>
+                          ) : null}
+                          {row.rail_payment_id ? (
+                            <div>
+                              {t.ledger.operation} {row.rail_payment_id}
+                            </div>
+                          ) : null}
+                          {row.payment_method ? <div>{row.payment_method}</div> : null}
+                        </div>
+                      ) : null}
                     </td>
                   </tr>
                 ))}

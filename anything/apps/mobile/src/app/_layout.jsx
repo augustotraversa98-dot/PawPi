@@ -20,6 +20,7 @@ import { wireQueryConnectivity } from "@/utils/connectivity";
 import { startOfflineOutbox } from "@/utils/offlineOutbox";
 import { OfflineBanner } from "@/components/OfflineBanner";
 import { AccessLostNotice } from "@/components/Pets/AccessLostNotice";
+import { EmailVerificationSheet } from "@/components/EmailVerificationSheet";
 import { ErrorBoundary } from "@/components/ErrorBoundary";
 import "@/i18n"; // i18n init side-effect (ticket 2.29)
 import { initLocaleFromStorage } from "@/i18n/localePreference";
@@ -199,6 +200,7 @@ export default function RootLayout() {
         <AuthModal />
         <OfflineBanner />
         <AccessLostNotice />
+        <EmailVerificationSheet />
       </GestureHandlerRootView>
     </QueryClientProvider>
   );

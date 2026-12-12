@@ -28,6 +28,21 @@ export function setupStepsFor(focus = []) {
   return steps;
 }
 
+// The first interview by voice (guided Quick add) is offered only when the owner picked Health or Tracking, and asks about
+// what they picked: Health → vaccines, parasites, medication, allergies, conditions; Tracking → vaccines, food, walks,
+// weight. Topic keys are the guided Quick add's (utils/smartEntry/guided.js); the species filter is applied there.
+const INTERVIEW_TOPICS = {
+  [FOCUS.HEALTH]: ["rabies", "core_vaccine", "deworming", "flea_tick", "medications", "allergies", "conditions"],
+  [FOCUS.TRACKING]: ["rabies", "core_vaccine", "food", "walks", "weight"],
+};
+export function interviewTopicsFor(focus = []) {
+  const wanted = new Set(FOCUS_OPTIONS.filter((k) => focus.includes(k)).flatMap((k) => INTERVIEW_TOPICS[k] || []));
+  // In the guided order (vaccines first), each once.
+  return ["rabies", "core_vaccine", "deworming", "flea_tick", "food", "walks", "weight", "medications", "allergies", "conditions"].filter((k) =>
+    wanted.has(k),
+  );
+}
+
 /**
  * Save the owner's focus picks on their profile (PUT /api/user-profile/onboarding-focus, migration 0170) for later
  * personalisation. Only called when the step is completed with at least one pick: a skipped step sends nothing, so the

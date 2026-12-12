@@ -249,21 +249,22 @@ describe("fixtures: English", () => {
     expect(r.questions.at(-1)).toEqual({ item_id: "i1-s", field: "next_due", text: "This was due on Sep 28, 2026. When do you want to be reminded?" });
   });
 
-  it("20. 'next dose is March 3' is the owner's own date, with the typical repeat", async () => {
+  it("20. 'next dose is March 3' is the owner's own date: one reminder on it (no repeat was said)", async () => {
     const text = "rabies vaccine today, next dose March 3 2027";
     const r = await run(text, [m("vaccination", text, { name: "rabies", date_given: TODAY, next_due: "2027-03-03" })]);
     expect(only(r, "vaccination")[0].fields.expires_on).toBe("2027-03-03");
-    expect(suggestions(r)[0]).toMatchObject({ basis: "owner_said", fields: { next_due: "2027-03-03", repeat: "yearly" } });
+    expect(suggestions(r)[0]).toMatchObject({ basis: "owner_said", fields: { next_due: "2027-03-03", repeat: "once" } });
   });
 
-  it("20b. a next dose further away than one repeat stays on the record, with no reminder suggestion", async () => {
+  it("20b. a next dose years away stays on the record, and its one-time reminder is offered too (it rings only on its day)", async () => {
     const text = "rabies vaccine today, next dose November 2029";
     const r = await run(text, [m("vaccination", text, { name: "rabies", date_given: TODAY, next_due: "2029-11-28" })]);
     expect(only(r, "vaccination")[0].fields.expires_on).toBe("2029-11-28");
-    expect(suggestions(r)).toEqual([]);
+    expect(suggestions(r)).toHaveLength(1);
+    expect(suggestions(r)[0].fields).toMatchObject({ next_due: "2029-11-28", repeat: "once" });
   });
 
-  it("21. a reminder the owner asked for replaces the suggestion; a one-time reminder is unsupported", async () => {
+  it("21. a reminder the owner asked for replaces the suggestion; a one-time reminder is kept", async () => {
     const text = "rabies shot today, remind me every 6 months. remind me on Friday to cut his nails";
     const r = await run(text, [
       m("vaccination", "rabies shot today", { name: "rabies", date_given: TODAY }),
@@ -271,8 +272,8 @@ describe("fixtures: English", () => {
       m("reminder", "remind me on Friday to cut his nails", { title: "cut his nails", next_due: "2026-12-04", repeat: "once" }),
     ]);
     expect(suggestions(r)).toEqual([]);
-    expect(r.items.map((i) => i.type)).toEqual(["vaccination", "reminder", "unsupported"]);
-    expect(r.items[2].fields.reason).toBe("one_time_reminder");
+    expect(r.items.map((i) => i.type)).toEqual(["vaccination", "reminder", "reminder"]);
+    expect(r.items[2].fields).toMatchObject({ title: "cut his nails", care_type: "other", next_due: "2026-12-04", repeat: "once" });
   });
 
   it("22. a quote the owner never wrote is blanked and the item is not pre-selected", async () => {

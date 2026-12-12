@@ -21,8 +21,13 @@ vi.mock("../hooks/useProviders", () => ({
   useRescheduleBooking: vi.fn(),
   useCalendarClients: vi.fn(),
   useProviderServices: vi.fn(),
+  useAvailabilityWindows: vi.fn(),
 }));
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
+// The "connect a calendar" box under the grid has its own tests (ProviderCalendarFeeds.test.jsx).
+vi.mock("./ProviderCalendarFeeds", () => ({
+  default: ({ embedded }) => <div data-testid="calendar-feeds" data-embedded={String(embedded)} />,
+}));
 
 import {
   useProviderBookingsCalendar,
@@ -35,6 +40,7 @@ import {
   useRescheduleBooking,
   useCalendarClients,
   useProviderServices,
+  useAvailabilityWindows,
 } from "../hooks/useProviders";
 import ProviderCalendar from "./ProviderCalendar";
 
@@ -97,6 +103,60 @@ beforeEach(() => {
   useRescheduleBooking.mockReturnValue({ mutate: rescheduleMock, isPending: false });
   useCalendarClients.mockReturnValue({ data: [] });
   useProviderServices.mockReturnValue({ data: [] });
+  useAvailabilityWindows.mockReturnValue({ data: undefined }); // hours unknown → nothing greyed
+});
+
+// Vet Krauss's hours: Mon–Fri 09:00–18:00, weekends closed.
+const KRAUSS_HOURS = {
+  windows: [0, 1, 2, 3, 4].map((weekday, i) => ({
+    id: i + 1,
+    weekday,
+    start_time: "09:00:00",
+    end_time: "18:00:00",
+    active: true,
+  })),
+};
+
+describe("ProviderCalendar business hours", () => {
+  const withBookings = (data) =>
+    useProviderBookingsCalendar.mockReturnValue({ data, isLoading: false, isError: false });
+
+  it("greys out the times and days outside the business hours", () => {
+    useAvailabilityWindows.mockReturnValue({ data: KRAUSS_HOURS });
+    withBookings([]);
+    render(<ProviderCalendar providerId={100} initialAnchor={ANCHOR} />);
+    const days = screen.getAllByTestId("calendar-day");
+    // Weekday (Tue): before 09:00 and after 18:00 → two grey bands. Saturday: the whole day.
+    expect(within(days[1]).getAllByTestId("calendar-closed")).toHaveLength(2);
+    expect(within(days[5]).getAllByTestId("calendar-closed")).toHaveLength(1);
+    expect(screen.getAllByText("Closed")).toHaveLength(2); // Sat + Sun headers
+  });
+
+  it("greys nothing when no business hours are set", () => {
+    withBookings([]);
+    render(<ProviderCalendar providerId={100} initialAnchor={ANCHOR} />);
+    expect(screen.queryAllByTestId("calendar-closed")).toHaveLength(0);
+  });
+
+  it("flags a booking outside the hours, not one inside them", () => {
+    useAvailabilityWindows.mockReturnValue({ data: KRAUSS_HOURS });
+    withBookings([bookingWith(1, "confirmed", 14, "Inside"), bookingWith(2, "confirmed", 23, "Late")]);
+    render(<ProviderCalendar providerId={100} initialAnchor={ANCHOR} />);
+    const [inside, late] = screen.getAllByTestId("calendar-booking");
+    expect(within(inside).queryByTestId("calendar-outside-hours")).toBeNull();
+    expect(within(late).getByText("Outside hours")).toBeTruthy();
+  });
+
+  it("adding something outside the hours is allowed, with a clear note", () => {
+    useAvailabilityWindows.mockReturnValue({ data: KRAUSS_HOURS });
+    withBookings([]);
+    render(<ProviderCalendar providerId={100} initialAnchor={ANCHOR} />);
+    // Saturday (column 5), top of the grid.
+    fireEvent.click(screen.getAllByTestId("calendar-day")[5], { clientY: 0 });
+    const dialog = within(screen.getByRole("dialog", { name: "Add to the calendar" }));
+    expect(dialog.getByTestId("outside-hours-note").textContent).toMatch(/outside your business hours/i);
+    expect(dialog.getByRole("button", { name: "Save" })).not.toBeDisabled();
+  });
 });
 
 describe("ProviderCalendar", () => {
@@ -120,6 +180,19 @@ describe("ProviderCalendar", () => {
     expect(within(dialog).getByText("Jane Doe")).toBeTruthy();
     expect(within(dialog).getByText(/Main/)).toBeTruthy();
     expect(within(dialog).getByText(/Paid/)).toBeTruthy();
+  });
+
+  it("opens straight on a linked booking (from Historias clínicas), once", () => {
+    useProviderBookingsCalendar.mockReturnValue({ data: [BOOKING], isLoading: false, isError: false });
+    render(<ProviderCalendar providerId={100} initialAnchor={ANCHOR} openBookingId={String(BOOKING.id)} />);
+    const dialog = screen.getByRole("dialog");
+    expect(within(dialog).getByText("Jane Doe")).toBeTruthy();
+  });
+
+  it("opens no detail without a linked booking", () => {
+    useProviderBookingsCalendar.mockReturnValue({ data: [BOOKING], isLoading: false, isError: false });
+    render(<ProviderCalendar providerId={100} initialAnchor={ANCHOR} />);
+    expect(screen.queryByRole("dialog")).toBeNull();
   });
 
   it("the detail Confirm action calls the existing booking-action mutation", () => {
@@ -531,5 +604,12 @@ describe("ProviderCalendar", () => {
     fireEvent.pointerUp(window, { pointerId: 5, pointerType: "mouse", clientX: 10, clientY: 200 });
     expect(screen.queryByTestId("calendar-ghost")).toBeNull();
     expect(screen.queryByRole("dialog", { name: "Confirm the new time" })).toBeNull();
+  });
+
+  it("has the 'connect Google Calendar / Outlook' box under the grid, closed (it was its own sidebar page)", () => {
+    render(<ProviderCalendar providerId={100} initialAnchor={ANCHOR} />);
+    const toggle = screen.getByRole("button", { name: /Connect Google Calendar or Outlook/ });
+    expect(toggle).toHaveAttribute("aria-expanded", "false");
+    expect(screen.getByTestId("calendar-feeds")).toHaveAttribute("data-embedded", "true");
   });
 });

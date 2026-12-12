@@ -1,4 +1,3 @@
-import { MATERIALS } from "@/constants/theme";
 import { COLORS } from "@/constants/theme";
 import React, { useState, useEffect } from "react";
 import {
@@ -6,7 +5,6 @@ import {
   Text,
   TouchableOpacity,
   ScrollView,
-  Modal,
   TextInput,
   Alert,
 } from "react-native";
@@ -29,6 +27,7 @@ import { canonicalizeDateValue, formatDisplayDate } from "@/utils/canonicalDateT
 import { getLocalPostDateString } from "@/utils/dateUtils";
 import { CADENCE_OPTIONS_FULL } from "./CadenceFrequencySelector";
 import ScheduleBlock, { scheduleFromItem } from "./ScheduleBlock";
+import { SheetModal } from "@/components/SheetModal";
 
 // Dose-course (medication / supplement) cadence list = the full ScheduleBlock set, Once included ("just today's
 // dose", TestFlight 1.0.7): the dose-course generator fires a Once item's dose times on its Date only.
@@ -335,7 +334,7 @@ export default function MedicalCareRoutineModal({
   // ---------- LIST STEP ----------
   if (step === "list") {
     return (
-      <Modal visible={visible} animationType="slide" transparent={true} onRequestClose={requestClose}>
+      <SheetModal visible={visible} animationType="slide" transparent={true} onRequestClose={requestClose}>
         <View style={{ flex: 1, backgroundColor: C.cream }}>
           <Header
             title={t("routinesUi.medicalCare.medicalCare")}
@@ -473,18 +472,18 @@ export default function MedicalCareRoutineModal({
             </TouchableOpacity>
           </View>
         </View>
-      </Modal>
+      </SheetModal>
     );
   }
 
   // ---------- PICK TYPE STEP ----------
   if (step === "pickType") {
     return (
-      <Modal visible={visible} animationType="slide" transparent={true} onRequestClose={leavePickType}>
+      <SheetModal visible={visible} animationType="slide" transparent={true} onRequestClose={leavePickType}>
         <View
           style={{
             flex: 1,
-            backgroundColor: MATERIALS.overlay,
+            backgroundColor: "transparent" /* dim drawn by SheetModal */,
             justifyContent: "flex-end",
           }}
         >
@@ -549,7 +548,7 @@ export default function MedicalCareRoutineModal({
             </ScrollView>
           </View>
         </View>
-      </Modal>
+      </SheetModal>
     );
   }
 

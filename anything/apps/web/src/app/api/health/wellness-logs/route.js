@@ -5,6 +5,7 @@ import { withRequestContext } from "@/app/api/utils/requestContext";
 import { resolvePetLogOwner } from "@/app/api/utils/petLogAccess";
 import { recordBusinessEvent } from "@/lib/telemetry/business";
 import { withLoggedByNames } from "@/app/api/utils/loggedBy";
+import { profileRowsFor } from "@/app/api/utils/currentUser";
 
 async function GET(request) {
   const session = await auth();
@@ -26,9 +27,7 @@ async function GET(request) {
 
   try {
     // Get user profile
-    const userProfiles = await sql`
-      SELECT id FROM user_profiles WHERE auth_user_id = ${session.user.id}
-    `;
+    const userProfiles = await profileRowsFor(session.user.id);
     if (userProfiles.length === 0) {
       return Response.json(
         { error: "User profile not found" },
@@ -114,9 +113,7 @@ async function POST(request) {
     }
 
     // Get user profile
-    const userProfiles = await sql`
-      SELECT id FROM user_profiles WHERE auth_user_id = ${session.user.id}
-    `;
+    const userProfiles = await profileRowsFor(session.user.id);
     if (userProfiles.length === 0) {
       return Response.json(
         { error: "User profile not found" },
@@ -185,9 +182,7 @@ async function DELETE(request) {
   }
 
   try {
-    const userProfiles = await sql`
-      SELECT id FROM user_profiles WHERE auth_user_id = ${session.user.id}
-    `;
+    const userProfiles = await profileRowsFor(session.user.id);
     if (userProfiles.length === 0) {
       return Response.json({ error: "User profile not found" }, { status: 404 });
     }

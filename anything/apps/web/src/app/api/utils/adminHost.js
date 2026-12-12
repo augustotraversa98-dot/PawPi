@@ -22,7 +22,7 @@
 // owner passes app_is_admin(). The gate keeps the console off the public site, out of search results and under its own
 // strict CSP, with its own host-only session cookie.
 
-export const ADMIN_PAGE_PATHS = ['/moderation', '/business-requests', '/businesses', '/overview', '/users', '/audit-log'];
+export const ADMIN_PAGE_PATHS = ['/moderation', '/business-requests', '/businesses', '/overview', '/product', '/users', '/audit-log'];
 
 // Where a request lands on the admin host when it asks for "/".
 export const ADMIN_HOME_PATH = '/moderation';

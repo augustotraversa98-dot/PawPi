@@ -26,9 +26,11 @@ async function GET(request, { params }) {
     await requireProviderRole(params.id, userId, ALL_PROVIDER_ROLES);
 
     const pets = await sql`
-      SELECT g.pet_id, p.name AS pet_name, g.expires_at
+      SELECT g.pet_id, p.name AS pet_name, p.handle AS pet_handle, g.owner_user_id,
+        NULLIF(BTRIM(up.full_name), '') AS owner_name, g.expires_at
       FROM care_access_grants g
       JOIN pets p ON p.id = g.pet_id AND p.owner_user_id = g.owner_user_id
+      LEFT JOIN user_profiles up ON up.id = g.owner_user_id
       WHERE g.provider_id = ${params.id}
         AND g.status = 'active'
         AND (g.expires_at IS NULL OR g.expires_at > now())

@@ -48,6 +48,8 @@
     "noDailyPosts": "Todavía no hay publicaciones diarias",
     "momentsEmpty": "Los momentos diarios de {{name}} aparecerán aquí.",
     "momentsEmptyGeneric": "Los momentos diarios aparecerán aquí.",
+    "postGoneTitle": "Esta publicación ya no está",
+    "postGoneBody": "Se eliminó o ya no está disponible.",
     "momentsLockedTitle": "Posteá tu momento para ver los de {{name}}",
     "momentsLockedTitleGeneric": "Posteá tu momento para ver estos",
     "momentsLockedBody": "Los momentos diarios se desbloquean cuando compartís el tuyo de hoy.",
@@ -80,10 +82,33 @@
     "walkerEntryBody": "Pedí un paseo o encontrá uno ahora"
   },
   "voiceHome": {
+    "entries": {
+      "draftsTitle": "Borradores",
+      "historyTitle": "Guardado por voz",
+      "reviewing": "en revisión",
+      "notReviewed": "sin revisar",
+      "savedCount_one": "{{count}} registro guardado",
+      "savedCount_other": "{{count}} registros guardados",
+      "delete": "Borrar",
+      "noText": "(sin palabras)",
+      "editInHealth": "Editá o borrá los registros guardados en Salud",
+      "seeAll": "Ver todos ({{count}})",
+      "seeLess": "Ver menos"
+    },
+    "mode": {
+      "conversation": "Conversación",
+      "note": "Nota de voz",
+      "write": "Escribir",
+      "conversationHint": "PawPi te habla como un veterinario: te pregunta por lo que le contás y por lo que falta en la ficha. Después revisás el formulario.",
+      "noteHint": "Mantené apretado para hablar, soltá para pensar, volvé a apretar para seguir. Tocá Enviar y PawPi arma el formulario.",
+      "writeHint": "Escribilo vos. PawPi lo convierte en un formulario para revisar."
+    },
     "title": "Hablale a PawPi",
-    "subtitle": "Tocá, decilo y revisalo. No se guarda nada hasta que confirmes.",
+    "subtitle": "Hablá, grabá una nota de voz o escribí. Revisás el formulario antes de guardar nada.",
     "yourPet": "tu mascota",
     "tapToTalk": "Tocá para hablar",
+    "cancel": "Cancelar",
+    "cancelLabel": "Cancelar y descartar la grabación",
     "tapToStop": "Tocá para terminar",
     "startLabel": "Empezar a hablar",
     "stopLabel": "Terminar y pasarlo a texto",
@@ -112,7 +137,33 @@
     "typeInstead": "¿Preferís escribir? Escribilo",
     "noPet": "Podés buscar con la voz. Para registrar, primero agregá a tu mascota.",
     "notAllowed": "Podés buscar con la voz. Para registrar en esta mascota, pedile a su dueño permiso para editar.",
-    "offline": "Estás sin conexión. La voz necesita internet."
+    "offline": "Estás sin conexión. La voz necesita internet.",
+    "convo": {
+      "tap": "Tocá para conversar",
+      "ask": "¿Qué querés anotar de {{name}}?",
+      "more": "Anotado. ¿Algo más?",
+      "notHeard": "No te escuché. Tocá para intentar de nuevo.",
+      "speaking": "PawPi está hablando… tocá para responder ya.",
+      "listening": "Te escucho. Tomate tu tiempo; tocá cuando termines.",
+      "thinking": "Un momento…",
+      "you": "Vos"
+    },
+    "note": {
+      "hold": "Mantené apretado para hablar, o tocá para empezar",
+      "holdMore": "Mantené apretado para seguir, o tocá Enviar",
+      "listening": "Escuchando… soltá (o tocá) para pausar. No se envía nada hasta que toques Enviar.",
+      "startLabel": "Mantené apretado para hablar",
+      "pauseLabel": "Pausar",
+      "hint": "Mantené apretado para hablar y soltá para pausar. Un toque empieza y el siguiente pausa.",
+      "placeholder": "Lo que digas aparece acá.",
+      "transcriptLabel": "Lo que dijiste hasta ahora",
+      "send": "Enviar",
+      "clear": "Borrar"
+    },
+    "write": {
+      "tap": "Tocá para escribirlo",
+      "startLabel": "Escribirlo"
+    }
   },
   "moderation": {
     "deleteCommentTitle": "¿Eliminar comentario?",
@@ -441,6 +492,7 @@
       "nextVisitEmptyTitle": "Sin próxima cita",
       "nextVisitEmptyDesc": "Programá una visita al veterinario para que PawPi te lo recuerde.",
       "nextVisitSchedule": "Programar una visita",
+      "nextVisitOpen": "Ver detalles de la reserva ›",
       "apptAt": "{{date}} a las {{time}}",
       "tabVaccines": "Vacunas",
       "tabVisits": "Visitas y procedimientos",
@@ -535,8 +587,8 @@
       },
       "aiConsent": {
         "title": "¿Dejás que PawPi lea tus documentos?",
-        "body": "Solo si vos elegís, el documento que subís se envía de forma segura a Anthropic (el proveedor de inteligencia artificial que usa PawPi) para sugerir registros que podés revisar antes de agregar. PawPi se lo envía solo para eso.",
-        "limits": "PawPi no hace diagnósticos. Podés cambiar esto cuando quieras en Ajustes.",
+        "body": "Tu documento se envía a Anthropic (Claude, una IA) solo para sugerir registros que revisás antes de guardar.",
+        "limits": "Podés cambiar esto cuando quieras en Ajustes.",
         "privacyLink": "Política de Privacidad",
         "allow": "Permitir",
         "notNow": "Ahora no"
@@ -561,9 +613,9 @@
         "cameraPermissionTitle": "Se necesita acceso a la cámara",
         "cameraPermissionBody": "Permití el acceso a la cámara para sacar una foto del documento.",
         "errorBody": "No se pudo guardar el documento.",
-        "fileTooLarge": "Ese archivo pesa más de 25 MB. Elegí uno más chico o sacale una foto.",
-        "aiReadNote": "Solo si vos lo permitís, PawPi envía tu documento guardado a Anthropic (Claude) para sugerir registros que podés revisar antes de agregar. Mirá nuestra",
-        "privacyLink": "Política de Privacidad",
+        "fileTooLarge": "Ese archivo pesa más de 10 MB. Elegí uno más chico o sacale una foto.",
+        "fileLocked": "Este PDF tiene contraseña, así que PawPi no puede revisarlo. Sacale una foto.",
+        "fileBlocked": "Por seguridad, PawPi no acepta PDFs con scripts o archivos adjuntos. Sacale una foto.",
         "reading": "Leyendo tu documento…",
         "readingHint": "PawPi busca vacunas, medicamentos, análisis y más.",
         "dormantTitle": "Guardado en Documentos",
@@ -615,7 +667,11 @@
       "review": {
         "title": "PawPi leyó tu documento",
         "subtitle": "Revisá lo que encontramos. No se agrega nada hasta que confirmes.",
-        "aiDisclosure": "Anthropic (Claude) leyó tu archivo para sugerir esto. Editá lo que no cuadre.",
+        "stepRemindVaccine": "Recordarme antes del vencimiento ({{date}})",
+        "stepRemindMedication": "Recordarme dárselo todos los días a las {{times}}",
+        "stepExpired": "Venció el {{date}}.",
+        "stepFindVet": "Buscar veterinario",
+        "vetSearch": "veterinario vacunación",
         "groupVaccinations": "Vacunas",
         "groupMedications": "Medicamentos",
         "groupSurgeries": "Cirugías",
@@ -1500,6 +1556,9 @@
     "loadError": "No pudimos cargar tus notificaciones. Revisá tu conexión e intentá de nuevo.",
     "title": "Notificaciones",
     "markAllRead": "Marcar todo como leído",
+    "delete": "Eliminar",
+    "swipeToDeleteHint": "Deslizá a la izquierda para eliminar",
+    "deleteError": "No pudimos eliminarla. Revisá tu conexión e intentá de nuevo.",
     "empty": "Todavía no hay notificaciones",
     "emptyQuiet": "Por ahora está tranquilo por acá.",
     "filterAll": "Todas",
@@ -1535,6 +1594,7 @@
     "vetNoteBody": "añadió una nota a {{pet}}",
     "filterBookings": "Reservas",
     "bookingHint": "Tocá para ver tu reserva",
+    "bookingShareHint": "Tocá para verla. ¿Querés que {{provider}} vea la historia clínica de {{pet}}? Vos decidís; no se comparte nada si no lo aceptás.",
     "bookingServiceFallback": "tu reserva",
     "bookingProviderFallback": "el proveedor",
     "booking_requested": "Solicitud enviada — {{service}} · {{date}} en {{provider}}",
@@ -1542,11 +1602,15 @@
     "booking_declined": "Rechazada — {{service}} · {{date}} en {{provider}}",
     "booking_cancelled": "Cancelada — {{service}} · {{date}} en {{provider}}",
     "booking_rescheduled": "Nuevo horario: {{date}} — {{service}} en {{provider}}",
+    "booking_payment_expired": "Sin pagar, turno liberado — {{service}} · {{date}} en {{provider}}. Reservá de nuevo para asegurar un horario.",
+    "booking_refunded": "Reembolso enviado — {{service}} · {{date}} en {{provider}}. Mercado Pago lo devuelve a tu tarjeta o cuenta.",
     "booking_requestedFallback": "Solicitud de reserva enviada",
     "booking_confirmedFallback": "Reserva confirmada",
     "booking_declinedFallback": "Reserva rechazada",
     "booking_cancelledFallback": "Reserva cancelada",
     "booking_rescheduledFallback": "Tu reserva cambió de horario",
+    "booking_payment_expiredFallback": "Sin pagar, turno liberado. Reservá de nuevo para asegurar un horario.",
+    "booking_refundedFallback": "Reembolso enviado. Mercado Pago lo devuelve a tu tarjeta o cuenta.",
     "adoptionHint": "Tocá para ver tu solicitud",
     "adoptionDogFallback": "una mascota",
     "adoption_under_review": "Tu solicitud para {{dog}} está en revisión",
@@ -2066,6 +2130,27 @@
     "closedNow": "Cerrado ahora",
     "getDirections": "Cómo llegar",
     "messageProvider": "Enviar mensaje",
+    "cancel": "Cancelar reserva",
+    "cancelling": "Cancelando…",
+    "cancelTitle": "¿Cancelar esta reserva?",
+    "cancelBody": "Le avisamos a {{provider}} y el horario queda libre para otra persona.",
+    "cancelKeep": "Mantenerla",
+    "cancelConfirm": "Cancelar reserva",
+    "cancelErrorTitle": "No se pudo cancelar",
+    "cancelBodyPaid": "Le avisamos a {{provider}} y el horario queda libre para otra persona. Pagaste online: {{provider}} decide el reembolso y lo envía por Mercado Pago.",
+    "reschedule": "Cambiar horario",
+    "rescheduleTitle": "Cambiar el horario",
+    "rescheduleSubtitle": "Elegí un nuevo horario libre con {{provider}}. Tu horario actual queda libre para otra persona.",
+    "rescheduleCta": "Mover reserva",
+    "rescheduling": "Moviendo…",
+    "reschedulePickTitle": "Elegí día y hora",
+    "reschedulePickBody": "Elegí el nuevo día y hora de esta reserva.",
+    "rescheduleDoneTitle": "Reserva movida",
+    "rescheduleDoneBody": "Le avisamos a {{provider}} el nuevo horario.",
+    "rescheduleTakenTitle": "Ese horario se acaba de ocupar",
+    "rescheduleTakenBody": "Alguien lo reservó recién. Elegí otro horario.",
+    "rescheduleErrorTitle": "No se pudo cambiar el horario",
+    "changesLocked": "{{provider}} maneja los cambios de esta reserva. Escribile si necesitás cancelarla o moverla.",
     "shareTitle": "Compartir la historia clínica",
     "shareBody": "Vos elegís qué partes puede ver {{provider}} y por cuánto tiempo. No se comparte nada hasta que lo revises y aceptes.",
     "shareRecords": "Compartir registros médicos",
@@ -2076,7 +2161,17 @@
     "revokeTitle": "¿Revocar el acceso?",
     "revokeBody": "Este proveedor perderá de inmediato el acceso que le diste a los registros de tu mascota. Eso no borra lo que ya vio, descargó o anotó. Algunos documentos y fotos de salud guardados antes usan una dirección web que sigue funcionando para quien ya la tenga.",
     "errorTitle": "No pudimos cargar esta reserva",
-    "errorBody": "Puede que se haya eliminado, o que algo haya salido mal."
+    "errorBody": "Puede que se haya eliminado, o que algo haya salido mal.",
+    "completePayment": "Completar pago",
+    "payment": {
+      "awaiting": "Tu turno queda reservado hasta las {{time}} mientras pagás. Completá el pago para no perderlo; después el negocio lo confirma.",
+      "paid": "Pagado. {{provider}} va a confirmar tu turno pronto.",
+      "expired": "El pago no se completó en 30 minutos, así que el turno se liberó. No se cobró nada. Reservá de nuevo para elegir un horario.",
+      "failed": "Mercado Pago rechazó el pago, así que el turno se liberó. No se cobró nada. Reservá de nuevo para probar con otra tarjeta.",
+      "in_person": "Sin pago online. Le pagás a {{provider}} en el lugar, así que tu turno queda reservado sin pagar ahora.",
+      "refund_pending": "Cancelada. Pagaste online, así que {{provider}} decide el reembolso y lo envía por Mercado Pago. Te avisamos cuando lo envíe.",
+      "refunded": "Reembolsada. Mercado Pago te devuelve la plata a tu tarjeta o cuenta; puede tardar unos días en verse."
+    }
   },
   "storefront": {
     "tabs": {
@@ -2198,11 +2293,19 @@
     "reminderBody": "Tu videoconsulta empieza en {{minutes}} minutos"
   },
   "bookingStatus": {
-    "requested": "Pendiente",
+    "requested": "Esperando confirmación",
     "confirmed": "Confirmada",
     "completed": "Completada",
     "declined": "Rechazada",
-    "cancelled": "Cancelada"
+    "cancelled": "Cancelada",
+    "payment": {
+      "awaiting": "Esperando pago",
+      "paid": "Pagado · falta confirmar",
+      "expired": "Sin pagar · turno liberado",
+      "failed": "Pago rechazado",
+      "refunded": "Reembolsado",
+      "in_person": "Sin pago online · paga en el lugar"
+    }
   },
   "adoption": {
     "apply": {
@@ -2781,6 +2884,20 @@
     "photoSkipForNow": "Omitir por ahora",
     "photoChangeLater": "Tranquilo, podés cambiar esto después.",
     "haveInviteCode": "Tengo un código de invitación",
+    "voice": {
+      "title": "Contame de tu mascota",
+      "example": "Por ejemplo: “Es una periquito, se llama Kiwi, nació en marzo de 2024 y pesa 35 gramos.” Completo los pasos y te pregunto lo que falte. También podés escribirlo abajo.",
+      "start": "Hablar",
+      "answer": "Responder hablando",
+      "stop": "Listo",
+      "reading": "Completando…",
+      "notUnderstood": "No entendí nada para este paso. Probá de nuevo o completalo abajo.",
+      "secondsLeft_one": "Queda {{count}} segundo",
+      "secondsLeft_other": "Quedan {{count}} segundos",
+      "titleNamed": "¡Hola {{person}}! Contame de tu mascota",
+      "letsTalk": "Genial, hablemos de {{name}}.",
+      "letsTalkNamed": "Genial, {{person}}, hablemos de {{name}}."
+    },
     "useDifferentAccount": "Usar otra cuenta",
     "useDifferentAccountTitle": "¿Cerrar sesión y empezar de nuevo?",
     "useDifferentAccountBody": "Vas a volver a la pantalla de bienvenida y se borra el progreso de acá.",
@@ -3161,11 +3278,17 @@
     "photoA11y": "Foto de {{name}}",
     "photoA11yGeneric": "Foto",
     "pawPhotoAction": "Dar una patita",
-    "pawPhotoAction_pet": "Dar un corazón",
     "pawPhotoAction_cat": "Dar un ronroneo",
     "playVideoA11y": "Reproducir video",
     "pauseVideoA11y": "Pausar video",
     "deletePostTitle": "¿Eliminar post?",
+    "pawersModal": {
+      "title": "Patitas",
+      "empty": "Todavía no hay patitas",
+      "loadFailed": "No pudimos cargar quién dio patita.",
+      "retry": "Reintentar",
+      "longPressHint": "Mantené presionado para ver quién dio patita"
+    },
     "petMomentTitle": "Momento de la mascota",
     "deletePostLabel": "Eliminar publicación",
     "editCaptionLabel": "Editar descripción",
@@ -3178,10 +3301,8 @@
     "deletePostBodyShort": "Esto elimina el post para siempre.",
     "deletePostFailed": "No pudimos eliminar el post. Probá de nuevo.",
     "pawsCount_one": "{{count}} patita",
-    "pawsCount_pet_one": "{{count}} corazón",
     "pawsCount_cat_one": "{{count}} ronroneo",
     "pawsCount_other": "{{count}} patitas",
-    "pawsCount_pet_other": "{{count}} corazones",
     "pawsCount_cat_other": "{{count}} ronroneos",
     "deleteBarkFailed": "No pudimos eliminar el comentario. Probá de nuevo.",
     "barkModal": {
@@ -3640,9 +3761,25 @@
         "medium": "Media",
         "large": "Mucha"
       },
-      "consistencyOptions": { "hard": "Dura", "normal": "Normal", "soft": "Blanda", "liquid": "Líquida" },
-      "colorOptions": { "brown": "Marrón", "yellow": "Amarilla", "green": "Verde", "black": "Negra", "red": "Roja", "other": "Otro" },
-      "effortOptions": { "none": "Ninguno", "mild": "Leve", "strong": "Mucho" }
+      "consistencyOptions": {
+        "hard": "Dura",
+        "normal": "Normal",
+        "soft": "Blanda",
+        "liquid": "Líquida"
+      },
+      "colorOptions": {
+        "brown": "Marrón",
+        "yellow": "Amarilla",
+        "green": "Verde",
+        "black": "Negra",
+        "red": "Roja",
+        "other": "Otro"
+      },
+      "effortOptions": {
+        "none": "Ninguno",
+        "mild": "Leve",
+        "strong": "Mucho"
+      }
     },
     "pee": {
       "title": "Registrar pipí",
@@ -3670,8 +3807,18 @@
       "notesLabel": "Notas (opcional)",
       "submit": "Registrar pipí",
       "back": "← Atrás",
-      "volumeOptions": { "small": "Poco", "normal": "Normal", "large": "Mucho" },
-      "colorOptions": { "pale": "Claro", "yellow": "Amarillo", "dark": "Oscuro", "redPink": "Rojo / rosado", "other": "Otro" },
+      "volumeOptions": {
+        "small": "Poco",
+        "normal": "Normal",
+        "large": "Mucho"
+      },
+      "colorOptions": {
+        "pale": "Claro",
+        "yellow": "Amarillo",
+        "dark": "Oscuro",
+        "redPink": "Rojo / rosado",
+        "other": "Otro"
+      },
       "couldNotSaveNoPet": "No se pudo guardar. Seleccioná una mascota primero.",
       "couldNotSave": "No se pudo guardar. Probá de nuevo."
     },
@@ -3704,10 +3851,29 @@
       "notesPlaceholder": "¿Qué más notaste?",
       "submit": "Registrar evento digestivo",
       "back": "← Atrás",
-      "appearanceOptions": { "food": "Comida", "foam": "Espuma", "bileYellow": "Bilis / amarillo", "clearLiquid": "Líquido transparente", "blood": "Sangre", "other": "Otro" },
-      "relationOptions": { "beforeMeal": "Antes de comer", "afterMeal": "Después de comer", "unknown": "No sé" },
-      "appetiteOptions": { "normal": "Normal", "reduced": "Comió menos", "refusedFood": "No quiso comer" },
-      "energyOptions": { "normal": "Normal", "low": "Baja", "veryLow": "Muy baja" },
+      "appearanceOptions": {
+        "food": "Comida",
+        "foam": "Espuma",
+        "bileYellow": "Bilis / amarillo",
+        "clearLiquid": "Líquido transparente",
+        "blood": "Sangre",
+        "other": "Otro"
+      },
+      "relationOptions": {
+        "beforeMeal": "Antes de comer",
+        "afterMeal": "Después de comer",
+        "unknown": "No sé"
+      },
+      "appetiteOptions": {
+        "normal": "Normal",
+        "reduced": "Comió menos",
+        "refusedFood": "No quiso comer"
+      },
+      "energyOptions": {
+        "normal": "Normal",
+        "low": "Baja",
+        "veryLow": "Muy baja"
+      },
       "couldNotSaveNoPet": "No se pudo guardar. Seleccioná una mascota primero.",
       "couldNotSave": "No se pudo guardar. Probá de nuevo.",
       "cameraPermRequired": "Se necesita permiso de cámara para sacar fotos.",
@@ -4798,6 +4964,112 @@
       "alreadyAccepted": "Ya la aceptaron. Revocá su acceso."
     }
   },
+  "vetVisit": {
+    "todayCardTitle": "Grabar consulta",
+    "todayCardHint": "PawPi escucha y escribe el resumen de la visita por vos",
+    "title": "Grabar consulta",
+    "start": "Empezar a grabar",
+    "startHint": "Tocá y después elegí el paciente",
+    "recording": "Grabando",
+    "paused": "En pausa",
+    "pause": "Pausar",
+    "continue": "Seguir grabando",
+    "finish": "Terminar consulta",
+    "discard": "Descartar grabación",
+    "discardTitle": "¿Descartar esta grabación?",
+    "discardBody": "Se va a borrar lo que se grabó.",
+    "discardConfirm": "Descartar",
+    "keep": "Seguir",
+    "preparing": "Escribiendo el resumen…",
+    "preparingHint": "Puede tardar hasta un minuto.",
+    "listening": "Lo que PawPi está escuchando",
+    "nothingYet": "Las palabras aparecen acá mientras hablan.",
+    "patientNone": "Paciente: elegir después",
+    "patientChange": "Cambiar",
+    "pickerTitle": "¿De qué paciente es la consulta?",
+    "pickerToday": "Turnos de hoy",
+    "pickerNoneToday": "No hay turnos hoy.",
+    "pickerWalkIn": "Sin turno / nuevo / otro",
+    "pickerWalkInHint": "Sin turno: cargá sus datos ahora o después",
+    "pickerLater": "Elegir después",
+    "hasSummary": "Ya tiene resumen",
+    "walkInTitle": "Paciente sin turno",
+    "petName": "Nombre de la mascota",
+    "species": "Especie",
+    "speciesDog": "Perro",
+    "speciesCat": "Gato",
+    "speciesOther": "Otra",
+    "ownerName": "Nombre del dueño",
+    "ownerEmail": "Email del dueño",
+    "ownerEmailHint": "Para mandarle el resumen (y sumarlo a PawPi)",
+    "done": "Listo",
+    "fillLater": "Completar después",
+    "summariesTitle": "Resúmenes",
+    "summariesEmpty": "Acá aparecen las consultas que grabes.",
+    "draft": "Borrador",
+    "onRecord": "En PawPi",
+    "emailed": "Enviado",
+    "unnamedPatient": "Paciente sin nombre",
+    "writeByHand": "Escribir un resumen a mano",
+    "problem": {
+      "update": "Para grabar consultas, actualizá PawPi desde la App Store o Google Play.",
+      "permission": "PawPi necesita el micrófono. Permitilo en los ajustes del teléfono.",
+      "busy": "Grabaste mucho hoy. Probá de nuevo en unos minutos.",
+      "unavailable": "La grabación todavía no está activada. Igual podés escribir el resumen a mano.",
+      "offline": "Sin conexión. Revisá internet y probá de nuevo.",
+      "failed": "No se pudo empezar a grabar. Probá de nuevo.",
+      "dropped": "Se cortó la conexión. Lo dicho hasta ahora quedó guardado: tocá Seguir grabando.",
+      "notSwitchedOn": "Los resúmenes de visitas todavía no están activados.",
+      "saveFailed": "No se pudo guardar la visita. Probá de nuevo."
+    },
+    "editor": {
+      "title": "Resumen de la visita",
+      "visitOf": "Visita del {{date}}",
+      "linkedTo": "{{pet}} · {{owner}} · en PawPi",
+      "reason": "Motivo de la consulta",
+      "findings": "Examen y hallazgos",
+      "diagnosis": "Diagnóstico",
+      "treatment": "Tratamiento e indicaciones",
+      "next_steps": "Próximos pasos",
+      "placeholder": "Escribí acá…",
+      "degraded": "Esta vez PawPi no pudo escribir el resumen. Podés probar de nuevo o escribirlo vos.",
+      "retry": "Escribir el resumen de nuevo",
+      "retrying": "Escribiendo…",
+      "save": "Guardar borrador",
+      "saved": "Guardado",
+      "saveToRecord": "Guardar en la ficha de {{pet}}",
+      "onRecordSince": "En la ficha de {{pet}} en PawPi",
+      "removeFromRecord": "Sacar de la ficha",
+      "email": "Enviar por email al dueño",
+      "emailTo": "Enviar por email a {{email}}",
+      "emailedOn": "Enviado por email",
+      "emailAgain": "Enviar de nuevo",
+      "needEmail": "Cargá el email del dueño para mandarle el resumen.",
+      "notSentConfigured": "Quedó guardado, pero el email todavía no está activado: no se envió nada.",
+      "sentTitle": "Enviado",
+      "sentBody": "El resumen se envió por email al dueño.",
+      "sharedTitle": "Guardado en la ficha",
+      "sharedBody": "El dueño de {{pet}} ya lo puede leer en PawPi.",
+      "transcript": "Lo que se dijo",
+      "showTranscript": "Ver lo que se dijo",
+      "hideTranscript": "Ocultar",
+      "delete": "Borrar este resumen",
+      "deleteTitle": "¿Borrar este resumen?",
+      "deleteBody": "También desaparece de la ficha de la mascota.",
+      "deleteConfirm": "Borrar",
+      "cancel": "Cancelar",
+      "errorTitle": "Algo salió mal",
+      "loadError": "No se pudo cargar el resumen.",
+      "retryLoad": "Probar de nuevo"
+    }
+  },
+  "visitSummaries": {
+    "title": "Resúmenes de visitas",
+    "item": "Resumen de la visita del {{date}}",
+    "from": "De {{clinic}}",
+    "show": "Leer",
+    "hide": "Cerrar"
+  },
   "businessShare": {
     "title": "Invitaciones a fichas",
     "intro": "Dueños que quieren compartir parte de una ficha veterinaria con este negocio. No se ve nada de una ficha hasta que aceptes.",
@@ -5159,6 +5431,24 @@
     "previewSayHi": "Decí hola 👋"
   },
   "batch15Placeholder": {},
+  "emailVerify": {
+    "title": "Confirmá tu email",
+    "body": "Te estamos enviando un código de 6 dígitos por email. Ingresalo acá para usar la voz y las funciones de IA.",
+    "bodyWithEmail": "Te enviamos un código de 6 dígitos a {{email}}. Ingresalo acá para usar la voz y las funciones de IA.",
+    "codeLabel": "Código de 6 dígitos",
+    "confirm": "Confirmar",
+    "notNow": "Ahora no",
+    "resend": "Enviar un código nuevo",
+    "resent": "Código nuevo enviado",
+    "sending": "Enviando…",
+    "wrongCode": "Ese código no es correcto. Probá de nuevo.",
+    "expired": "Ese código venció. Pedí uno nuevo.",
+    "tooMany": "Demasiados intentos. Esperá unos minutos y probá de nuevo.",
+    "sendFailed": "No pudimos enviar el código. Revisá tu conexión y probá de nuevo.",
+    "checkFailed": "No pudimos verificar el código. Revisá tu conexión y probá de nuevo.",
+    "doneTitle": "Email confirmado",
+    "doneBody": "Listo. Probá de nuevo ahora."
+  },
   "appAlerts": {
     "couldNotVote": "No pudimos guardar tu voto.",
     "needPetProfile": "Primero creá el perfil de tu mascota.",
@@ -5173,6 +5463,9 @@
     "dailyVideoTitle": "Video diario",
     "dailyVideoBody": "Hoy no podés publicar video 🐾 — ¡compartí una foto!",
     "couldNotSavePost": "No pudimos guardar tu publicación. Probá de nuevo.",
+    "videoRefusedTitle": "No pudimos publicar este video",
+    "videoTooLongBody": "Los videos del día pueden durar hasta 30 segundos. Grabá uno más corto y probá de nuevo.",
+    "videoUnreadableBody": "No pudimos leer este video. Grabalo de nuevo y probá otra vez.",
     "inviteSentTitle": "Invitación enviada",
     "inviteSentBody": "Van a tener acceso cuando acepten.",
     "couldNotInvite": "No pudimos enviar la invitación.",
@@ -5516,9 +5809,7 @@
       "pastTitle": "Rutinas pasadas",
       "pastHint": "Rutinas que ya terminaron, como un tratamiento finalizado o un turno pasado. Cambiá la fecha para volver a activarla."
     },
-    "scheduleBlock": {
-
-    },
+    "scheduleBlock": {},
     "snooze": {
       "snoozeReminder": "Posponer recordatorio",
       "snoozeFor": "Posponer por:",
@@ -5586,9 +5877,7 @@
       "oncePerDay": "Una vez por día",
       "twicePerDay": "Dos veces por día"
     },
-    "walk": {
-
-    },
+    "walk": {},
     "wellnessCheck": {
       "trackHealthChangesOverTime": "Seguí los cambios de salud a lo largo del tiempo",
       "noWellnessChecksYet": "Todavía no hay controles de bienestar",
@@ -5758,12 +6047,8 @@
     }
   },
   "feedUi": {
-    "dayCard": {
-
-    },
-    "postCard": {
-
-    },
+    "dayCard": {},
+    "postCard": {},
     "postDetailModal": {
       "addACaption": "Agregá un epígrafe ✍️",
       "addABark": "Agregá un ladrido 🐾",
@@ -5852,9 +6137,7 @@
       "poo": "💩 Caca",
       "noneRecorded": "Sin registros"
     },
-    "welcome": {
-
-    },
+    "welcome": {},
     "wrapped": {
       "yourWrappedIsGrowing": "Tu Wrapped está creciendo",
       "shareSlide": "Compartir diapositiva",
@@ -5874,9 +6157,7 @@
       "photo": "Foto",
       "noMessagesYet": "Todavía no hay mensajes"
     },
-    "adoption": {
-
-    },
+    "adoption": {},
     "grooming": {
       "grooming": "Peluquería ✂️",
       "findAndBookAGroomer": "Encontrá y reservá una peluquería canina",
@@ -5896,9 +6177,7 @@
       "couldnTLoadVets": "No se pudieron cargar los veterinarios",
       "noVetsAvailableYet": "Todavía no hay veterinarios disponibles"
     },
-    "walking": {
-
-    },
+    "walking": {},
     "bookingFormModal": {
       "any": "Cualquiera",
       "repeatEvery6Weeks": "Repetir cada 6 semanas",
@@ -5919,9 +6198,7 @@
     "servicesPanel": {
       "services": "Servicios"
     },
-    "catalogShared": {
-
-    },
+    "catalogShared": {},
     "shared": {
       "provider": "Prestador"
     }
@@ -7015,6 +7292,10 @@
       "dailyAt": "todos los días a las {{times}}",
       "daily": "todos los días",
       "nextDue": "próxima dosis: {{date}}",
+      "nextDueLead": "próxima dosis: {{date}}, aviso {{lead}}",
+      "leadWeek": "1 semana antes",
+      "leadTwoWeeks": "2 semanas antes",
+      "leadMonth": "1 mes antes",
       "noMealReminders": "No hay recordatorios de comidas activos",
       "everyDayAt": "Todos los días a las {{times}}",
       "and": " y ",
@@ -7264,6 +7545,50 @@
     }
   },
   "smartEntry": {
+    "followUp": {
+      "duplicate": {
+        "skip": "Saltear",
+        "save": "Guardar otro",
+        "update": "Actualizar el que está"
+      },
+      "today": "Hoy",
+      "yesterday": "Ayer",
+      "weekAgo": "Hace una semana",
+      "tomorrow": "Mañana",
+      "inWeek": "En una semana",
+      "inMonths_one": "En {{count}} mes",
+      "inMonths_other": "En {{count}} meses",
+      "otherDate": "Otra fecha",
+      "day": "{{weekday}} {{day}}",
+      "everyDay": "Todos los días",
+      "unsureDays": "No sé qué días",
+      "timeframeNote": "En algún momento entre el {{from}} y el {{to}}",
+      "confirmDays_one": "Listo: {{count}} día",
+      "confirmDays_other": "Listo: {{count}} días",
+      "daysPicked": "Días: {{days}}",
+      "say": "Decilo",
+      "stop": "Listo",
+      "skip": "Saltear",
+      "ok": "OK",
+      "typeAnswer": "Escribí tu respuesta",
+      "reading": "Leyendo tu respuesta…",
+      "notUnderstood": "No te entendí. Tocá una opción o decilo de otra forma.",
+      "more_one": "{{count}} pregunta más después de esta",
+      "more_other": "{{count}} preguntas más después de esta",
+      "bookVet": "Buscar un turno con el veterinario",
+      "bookVetQuery": "veterinario vacunación",
+      "showForm": "Ver el formulario completo",
+      "hideForm": "Ver el resumen",
+      "weekday": {
+        "sun": "dom",
+        "mon": "lun",
+        "tue": "mar",
+        "wed": "mié",
+        "thu": "jue",
+        "fri": "vie",
+        "sat": "sáb"
+      }
+    },
     "voice": {
       "start": "Dictar",
       "stop": "Detener",
@@ -7289,14 +7614,14 @@
     "voiceConsent": {
       "title": "Antes de usar tu voz",
       "recognizer": "El reconocimiento de voz de tu teléfono convierte en texto lo que decís. En iPhone esto puede usar servidores de Apple.",
-      "text": "Podés revisar y editar el texto. Cuando tocás Revisar, el texto va al servidor de PawPi y a Anthropic (Claude), la IA que lo lee para proponer registros.",
+      "text": "Podés revisar y editar el texto. En «Solo hablar», el texto va al servidor de PawPi y a Anthropic (Claude) apenas terminás de hablar; en «Ver el formulario», cuando tocás Revisar. Claude lo lee para proponer registros y preguntarte lo que falte. Las preguntas de PawPi las puede leer en voz alta nuestro proveedor de voz.",
       "audio": "PawPi no guarda tu audio. Siempre podés escribir.",
       "privacyLink": "Leer la política de privacidad",
       "allow": "Permitir voz",
       "notNow": "Ahora no",
-      "recorded": "Tu grabación va al servidor de PawPi y a {{provider}}, que la pasa a texto.",
+      "recorded": "Lo que decís va a {{provider}}, en vivo o como grabación a través del servidor de PawPi, y lo pasa a texto.",
       "providerFallback": "nuestro proveedor de voz a texto",
-      "audioRecorded": "PawPi no guarda tu grabación: se borra del teléfono apenas se envía. Siempre podés escribir."
+      "audioRecorded": "PawPi no guarda tu voz: si hay una grabación, se borra del teléfono apenas se envía. Siempre podés escribir."
     },
     "title": "Carga rápida",
     "entryLabel": "Carga rápida para {{name}}",
@@ -7305,6 +7630,75 @@
     "typicalRepeat": "Se repite con el intervalo habitual - confirmalo con tu veterinario",
     "periodNote_one": "Se guarda como {{count}} registro, uno por día.",
     "periodNote_other": "Se guarda como {{count}} registros, uno por día.",
+    "vaccines": {
+      "rules": "En Argentina, la vacuna antirrábica es obligatoria por ley (Ley 22.953) para perros de más de 3 meses, con refuerzo anual. La quíntuple o séxtuple no es obligatoria, pero es muy recomendada.",
+      "rulesCat": "En Argentina, la vacuna antirrábica es obligatoria por ley (Ley 22.953) para perros y gatos de más de 3 meses, con refuerzo anual. La triple felina no es obligatoria, pero es muy recomendada.",
+      "otherSpecies": "En Argentina no hay una vacuna obligatoria por ley para {{name}}.",
+      "askVet": "Confirmá siempre con tu veterinario qué necesita {{name}} y cuándo.",
+      "label": {
+        "rabies": "Antirrábica",
+        "core_combo": "Quíntuple/séxtuple",
+        "core_combo_cat": "Triple felina"
+      },
+      "status": {
+        "missing": "{{label}}: todavía no está en la ficha de {{name}}.",
+        "overdue": "{{label}}: vencida desde el {{date}}.",
+        "due": "{{label}}: al día hasta el {{date}}.",
+        "unknown_date": "{{label}}: cargada, sin fecha."
+      },
+      "findVet": "Buscar veterinario con turno",
+      "fillIn": "Cargar las vacunas que ya tiene {{name}}"
+    },
+    "vets": {
+      "title": "Veterinarios con turno esta semana",
+      "free": "Libre: {{slots}}",
+      "looking": "Buscando veterinarios con turno…",
+      "none": "Ningún veterinario de PawPi tiene turnos libres esta semana todavía. Buscá entre todos para ver más.",
+      "openHint": "Abre la página del veterinario para elegir el horario y confirmar"
+    },
+    "help": {
+      "intro": "Puedo ayudarte a cuidar a {{name}}: guardar vacunas y tratamientos, armar recordatorios y tener su historia clínica en un solo lugar. ¿Por dónde empezamos?",
+      "missing": "A la ficha de {{name}} todavía le falta: {{list}}.",
+      "complete": "Completar la salud de {{name}}, de a una pregunta",
+      "records": "Subir la historia clínica (foto o PDF)",
+      "reminder": "Crear un recordatorio",
+      "reminderStart": "Recordame "
+    },
+    "catchUp": {
+      "hello": "Hablemos de {{name}}.",
+      "helloNamed": "Hola {{person}}, hablemos de {{name}}.",
+      "joined": "¡Te damos la bienvenida! Esto es lo que ya tenemos de {{name}}:",
+      "joinedNamed": "¡Hola {{person}}! Esto es lo que ya tenemos de {{name}}:",
+      "joinedByOwner": "¡Te damos la bienvenida! {{owner}} ya cargó esto de {{name}}:",
+      "joinedByOwnerNamed": "¡Hola {{person}}! {{owner}} ya cargó esto de {{name}}:",
+      "missing": "Falta: {{list}}. ¿Lo completamos? Te pregunto de a una, respondé hablando.",
+      "askFew": "Te hago unas preguntas rápidas: {{list}}. De a una, respondé hablando.",
+      "andMore_one": "{{first}} y 1 más",
+      "andMore_other": "{{first}} y {{count}} más",
+      "overdueOnly_one": "Hay una cosa que parece vencida. Revisémosla.",
+      "overdueOnly_other": "Hay {{count}} cosas que parecen vencidas. Revisémoslas.",
+      "allSet": "El perfil de {{name}} está completo. Por ahora no falta nada.",
+      "due": "vence {{date}}",
+      "reminders_one": "1 recordatorio",
+      "reminders_other": "{{count}} recordatorios",
+      "remindAsk": "{{what}}: vence el {{date}}. ¿Te aviso?",
+      "remindMe": "Avisame",
+      "remindDone": "Te aviso",
+      "remindRetry": "Reintentar",
+      "overdueQuestion": "{{what}} de {{name}}: venció el {{date}}. ¿Ya se la dieron de nuevo? ¿Cuándo?",
+      "label": {
+        "rabies": "Vacuna antirrábica",
+        "core_vaccine": "Vacunas principales",
+        "deworming": "Desparasitación",
+        "flea_tick": "Antipulgas y garrapatas",
+        "food": "Comidas",
+        "walks": "Paseos",
+        "weight": "Peso",
+        "medications": "Medicación",
+        "allergies": "Alergias",
+        "conditions": "Condiciones de salud"
+      }
+    },
     "guided": {
       "progress": "Pregunta {{current}} de {{total}}",
       "placeholder": "Decí o escribí tu respuesta, por ejemplo \"Sí, en marzo\"",
@@ -7312,12 +7706,9 @@
       "next": "Siguiente pregunta",
       "doneTitle": "Eso es todo por ahora",
       "doneBody": "Los registros y recordatorios de {{name}} están en Salud. Podés sumar más cuando quieras con Carga rápida.",
-      "offerTitle": "Contale a PawPi sobre {{name}}",
-      "offerBody": "Respondé unas preguntas rápidas con la voz o escribiendo: vacunas, comida, paseos, medicación. No se guarda nada hasta que confirmes.",
-      "offerStart": "Empezar",
       "topic": {
-        "rabies": "Vacuna antirrábica: ¿la tiene? ¿Cuándo?",
-        "core_vaccine": "Vacunas principales (séxtuple o triple felina): ¿las tiene? ¿Cuándo?",
+        "rabies": "Vacuna antirrábica (obligatoria por ley): ¿la tiene? ¿Cuándo?",
+        "core_vaccine": "Vacunas principales (séxtuple o triple felina, las recomiendan los veterinarios): ¿las tiene? ¿Cuándo?",
         "deworming": "Desparasitación interna: ¿cuándo fue la última?",
         "flea_tick": "Antipulgas y garrapatas: ¿cuál usa y cuándo fue la última?",
         "food": "Comida: ¿qué come {{name}} y a qué hora?",
@@ -7373,6 +7764,11 @@
     "saveNone": "No hay nada marcado",
     "savedCount_one": "{{count}} guardado.",
     "savedCount_other": "{{count}} guardados.",
+    "summary": {
+      "title": "Guardado",
+      "repeats": "Se repite: {{repeat}}",
+      "onDay": "Te avisamos el {{date}}"
+    },
     "partial": "Guardados: {{saved}}. Sin guardar: {{failed}}. Probá de nuevo.",
     "done": "Listo",
     "editText": "Editar el texto",
@@ -7445,9 +7841,21 @@
       "note_date": "Fecha de la nota",
       "vet_name": "Nombre del veterinario",
       "pet": "Mascota",
-      "end_date": "Hasta"
+      "end_date": "Hasta",
+      "days": "Días",
+      "appetite": "Apetito",
+      "usual": "Cómo estuvo"
     },
     "choice": {
+      "appetite": {
+        "low": "Comió menos",
+        "normal": "Normal",
+        "high": "Comió más"
+      },
+      "usual": {
+        "usual": "Como siempre",
+        "changed": "Algo cambió"
+      },
       "weight_unit": {
         "kg": "kg",
         "lbs": "lb"
@@ -7490,6 +7898,7 @@
         "resolved": "Resuelta"
       },
       "repeat": {
+        "once": "Única vez",
         "daily": "Todos los días",
         "weekly": "Cada semana",
         "biweekly": "Cada 2 semanas",
@@ -7498,9 +7907,27 @@
         "every_6_months": "Cada 6 meses",
         "yearly": "Cada año"
       }
-    }
+    },
+    "talk": {
+      "understood_one": "Anoté {{count}} cosa.",
+      "understood_other": "Anoté {{count}} cosas.",
+      "done": "Listo, eso es todo. Revisá el formulario y guardalo, o dejalo como borrador."
+    },
+    "saveDraft": "Dejar como borrador"
   },
   "onboardingSetup": {
+    "interview": {
+      "title": "Hablemos de {{name}}",
+      "subtitleHealth": "Te hago unas preguntas sobre la salud de {{name}} y te armo los recordatorios.",
+      "subtitleTracking": "Te hago unas preguntas sobre la rutina de {{name}} y te armo los recordatorios.",
+      "howTitle": "Cómo funciona",
+      "point1": "Te pregunto una cosa por vez sobre {{name}}. Respondé en voz alta, como se lo contarías a un amigo, o escribilo.",
+      "pointLaw": "En las vacunas te digo cuáles son obligatorias: en Argentina solo la antirrábica es obligatoria por ley. El resto son las que recomiendan los veterinarios.",
+      "point2": "Con lo que me contás armo los recordatorios, como la próxima vacuna o desparasitación.",
+      "point3": "Revisás todo antes de guardarlo. Podés saltear cualquier pregunta.",
+      "start": "Empezar a hablar",
+      "byHand": "Prefiero completarlo a mano"
+    },
     "continue": "Continuar",
     "saveContinue": "Guardar y continuar",
     "saveFailed": "No pudimos guardarlo ahora. Revisá tu conexión y probá de nuevo, o salteá este paso.",
@@ -7663,8 +8090,7 @@
         "vet": "Turno con el vet"
       }
     }
-  }
-,
+  },
   "carePlans": {
     "sentTitle": "{{vet}} te mandó un tratamiento para {{name}}",
     "yourVet": "Tu veterinaria",

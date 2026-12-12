@@ -24,7 +24,22 @@ import { serverErrorMessage } from "../i18n/lib/serverError";
 // address in iCal format", Outlook published ICS, Apple shared ICS); PawPi fetches it, parses
 // VEVENTs into READ-ONLY busy blocks the booking availability subtracts. Add / Refresh now / Remove
 // + last-synced time. Loaded inside the shell, so providerId is resolved.
-export default function ProviderCalendarFeeds({ providerId }) {
+// "Google Calendar", "Outlook", "Apple (iCloud)" or the site's name, from the private calendar address.
+function feedName(url, t) {
+  let host = "";
+  try {
+    host = new URL(url).hostname.toLowerCase();
+  } catch {
+    return t.otherCalendar;
+  }
+  if (host.includes("google")) return "Google Calendar"; // i18n-ok: product name
+  if (host.includes("outlook") || host.includes("office365") || host.includes("live.com")) return "Outlook"; // i18n-ok: product name
+  if (host.includes("icloud")) return "Apple iCloud"; // i18n-ok: product name
+  return fill(t.calendarFrom, { site: host.replace(/^www\./, "") });
+}
+
+// `embedded`: shown inside Calendario's "connect a calendar" box, so it drops its own page title and padding.
+export default function ProviderCalendarFeeds({ providerId, embedded = false }) {
   const { t, lang } = useProviderCopy(calendarFeedsCopy);
   const errorText = (err, fallback) =>
     serverErrorMessage(err, lang, fallback, calendarFeedsCopy);
@@ -75,7 +90,10 @@ export default function ProviderCalendarFeeds({ providerId }) {
   const list = feeds ?? [];
 
   return (
-    <div className="px-4 py-5 md:px-8 md:py-7">
+    <div className={embedded ? "pt-1" : "px-4 py-5 md:px-8 md:py-7"}>
+      {embedded ? (
+        <p className="mb-4 text-sm text-[#7A6254]">{t.subtitle}</p>
+      ) : (
       <div className="mb-6 flex items-center gap-3">
         <div
           className="flex h-10 w-10 items-center justify-center rounded-xl"
@@ -88,6 +106,7 @@ export default function ProviderCalendarFeeds({ providerId }) {
           <p className="text-sm text-[#7A6254]">{t.subtitle}</p>
         </div>
       </div>
+      )}
 
       <form
         onSubmit={onAdd}
@@ -104,7 +123,7 @@ export default function ProviderCalendarFeeds({ providerId }) {
               type="url"
               value={url}
               onChange={(e) => setUrl(e.target.value)}
-              placeholder="https://calendar.google.com/…/basic.ics"
+              placeholder={t.urlPlaceholder}
               aria-label={t.urlAria}
               className="w-full bg-transparent py-2.5 text-sm text-[#3B241B] outline-none"
             />
@@ -138,7 +157,7 @@ export default function ProviderCalendarFeeds({ providerId }) {
           </p>
         </div>
       ) : list.length === 0 ? (
-        <div className="rounded-2xl border border-[#FFD9B3] bg-white px-6 py-16 text-center">
+        <div className={`rounded-2xl border border-[#FFD9B3] bg-white px-6 text-center ${embedded ? "py-5" : "py-16"}`}>
           <p className="text-base font-semibold text-[#3B241B]">{t.emptyTitle}</p>
           <p className="mt-1 text-sm text-[#7A6254]">{t.emptyBody}</p>
         </div>
@@ -152,8 +171,9 @@ export default function ProviderCalendarFeeds({ providerId }) {
                 className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#FFD9B3] bg-white p-4"
               >
                 <div className="min-w-0 flex-1">
+                  {/* The address is a private link (anyone holding it can read the calendar): name the service instead. */}
                   <p className="truncate text-sm font-semibold text-[#3B241B]">
-                    {feed.ics_url}
+                    {feedName(feed.ics_url, t)}
                   </p>
                   <p className="mt-0.5 text-xs text-[#7A6254]">
                     {feed.last_synced_at

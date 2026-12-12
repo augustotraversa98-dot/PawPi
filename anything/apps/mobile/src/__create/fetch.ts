@@ -132,10 +132,23 @@ const handleUnauthorized = (response: Response, jwt: string) => {
     });
 };
 
+const EMAIL_REQUIRED_HEADER = 'x-pawpi-required';
+const EMAIL_REQUIRED_VALUE = 'email-verification';
+
 // A first-party /api 403 can carry { code: "pet_access_revoked" }: the person was a member of a shared pet and no longer is (the owner revoked
 // them, they left, or the grant expired). Learn it from a CLONE of the body (the caller still reads the original) and refetch the pet
 // lists so the app stops showing the dog at once. Fire-and-forget; modules are required lazily to keep this entry-file graph small.
 const handleForbidden = (response: Response) => {
+  // A paid feature (Quick add voice, AI document reading) refused because this new account has not confirmed its email yet
+  // (anything/apps/web/src/app/api/utils/emailVerification.js): open the "Confirm your email" sheet.
+  try {
+    if (response.headers?.get?.(EMAIL_REQUIRED_HEADER) === EMAIL_REQUIRED_VALUE) {
+      require('@/store/emailVerificationStore').default.getState().show();
+      return;
+    }
+  } catch {
+    // the sheet is a convenience; the caller still gets the 403
+  }
   try {
     const { onForbiddenResponse } = require('@/utils/petAccess');
     const { queryClient } = require('@/utils/queryClient');

@@ -10,7 +10,7 @@
 // navigation runtime, and toggle Platform.OS to exercise each branch.
 
 import React from "react";
-import { render } from "@testing-library/react-native";
+import { render, fireEvent } from "@testing-library/react-native";
 import { Platform } from "react-native";
 import en from "@/i18n/locales/en.json";
 import es from "@/i18n/locales/es.json";
@@ -18,6 +18,7 @@ import { TABS } from "@/constants/tabsConfig";
 
 // --- Android JS <Tabs> capture ---------------------------------------------
 const androidScreens = [];
+const mockNavigate = jest.fn();
 let capturedScreenOptions = null;
 jest.mock("expo-router", () => {
   const Tabs = ({ children, screenOptions }) => {
@@ -28,11 +29,12 @@ jest.mock("expo-router", () => {
     androidScreens.push({ name, title: options?.title, options });
     return null;
   };
-  return { Tabs };
+  return { Tabs, useRouter: () => ({ navigate: mockNavigate }) };
 });
 
 // --- iOS native tabs capture ------------------------------------------------
 const nativeTriggers = [];
+const nativeIcons = [];
 let capturedNativeProps = null;
 jest.mock("expo-router/unstable-native-tabs", () => {
   const NativeTabs = ({ children, ...props }) => {
@@ -43,7 +45,11 @@ jest.mock("expo-router/unstable-native-tabs", () => {
     nativeTriggers.push(name);
     return <>{children}</>;
   };
-  return { NativeTabs, Icon: () => null, Label: () => null };
+  const Icon = (props) => {
+    nativeIcons.push(props);
+    return null;
+  };
+  return { NativeTabs, Icon, Label: () => null };
 });
 
 jest.mock("lucide-react-native", () =>
@@ -87,6 +93,7 @@ const setIosVersion = (v) =>
 beforeEach(() => {
   androidScreens.length = 0;
   nativeTriggers.length = 0;
+  nativeIcons.length = 0;
   capturedScreenOptions = null;
   capturedNativeProps = null;
 });
@@ -141,7 +148,11 @@ describe("tabsConfig (single source of truth)", () => {
     expect(centre.name).toBe("voice");
     expect(en.tabs[centre.titleKey.split(".")[1]]).toBe("Voice");
     expect(es.tabs[centre.titleKey.split(".")[1]]).toBe("Voz");
-    expect(centre.sf).toBe("mic");
+    // The PawPi paw from the brand kit, never a microphone or a system / icon-set paw (Tats, build 45).
+    expect(centre.brand).toBe(true);
+    expect(centre.sf).toBeUndefined();
+    expect(centre.lucide).toBeUndefined();
+    expect(centre.iconSrc).toBeTruthy();
     expect(TABS.map((t) => t.name)).not.toContain("training");
   });
 
@@ -167,10 +178,30 @@ describe("iOS native tab bar", () => {
     ]);
   });
 
-  test("enables Instagram-style shrink-on-scroll (minimizeBehavior)", () => {
+  test("the Voz tab shows the brand paw image, coral when selected; the others keep their SF Symbols", () => {
     Platform.OS = "ios";
     render(<TabLayout />);
-    expect(capturedNativeProps?.minimizeBehavior).toBe("onScrollDown");
+    const withSrc = nativeIcons.filter((p) => p.src);
+    expect(withSrc).toHaveLength(1);
+    expect(withSrc[0].src).toBe(TABS.find((t) => t.name === "voice").iconSrc);
+    expect(withSrc[0].selectedColor).toBe("#FF6F61");
+    expect(nativeIcons.filter((p) => p.sf)).toHaveLength(4);
+  });
+
+  test("keeps the bar full size (no shrink-on-scroll) so the raised Voz circle stays on it", () => {
+    Platform.OS = "ios";
+    render(<TabLayout />);
+    expect(capturedNativeProps?.minimizeBehavior).toBe("never");
+  });
+
+  test("draws the raised coral Voz circle over the bar, and it opens the Voz tab (design A)", () => {
+    Platform.OS = "ios";
+    mockNavigate.mockReset();
+    const { getByTestId } = render(<TabLayout />);
+    const overlay = getByTestId("tab-voice-overlay");
+    expect(overlay.props.accessibilityLabel).toBe(en.tabs.voice);
+    fireEvent.press(overlay);
+    expect(mockNavigate).toHaveBeenCalledWith("/voice");
   });
 
   test("does NOT set a custom background/blur on iOS 26 (system renders Liquid Glass)", () => {
@@ -209,6 +240,20 @@ describe("Android JS tab bar", () => {
       "services",
       "more",
     ]);
+  });
+
+  test("the Voz tab is the raised coral circle with a coral label (design A)", () => {
+    Platform.OS = "android";
+    const { getByTestId } = render(<TabLayout />);
+    const voz = androidScreens.find((s) => s.name === "voice");
+    expect(voz.options.tabBarActiveTintColor).toBe("#FF6F61");
+    expect(voz.options.tabBarInactiveTintColor).toBe("#FF6F61");
+    const { width, height } = voz.options.tabBarIconStyle;
+    expect(width).toBeGreaterThanOrEqual(32);
+    expect(height).toBe(width);
+    const icon = render(voz.options.tabBarIcon({ focused: false, color: "#000", size: 24 }));
+    expect(icon.getByTestId("tab-voice-brand")).toBeTruthy();
+    expect(getByTestId).toBeTruthy();
   });
 
   test("the bottom-right tab is Profile, not More/Community (2.39)", () => {
@@ -265,6 +310,12 @@ describe("Android JS tab bar", () => {
     Platform.OS = "android";
     render(<TabLayout />);
     expect(capturedScreenOptions.tabBarHideOnKeyboard).toBe(true);
+  });
+
+  test("has no iOS overlay on Android (the circle is the tab's own icon)", () => {
+    Platform.OS = "android";
+    const { queryByTestId } = render(<TabLayout />);
+    expect(queryByTestId("tab-voice-overlay")).toBeNull();
   });
 
   test("does not render the iOS NativeTabs on Android", () => {

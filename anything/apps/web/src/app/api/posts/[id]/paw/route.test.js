@@ -7,22 +7,22 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 import { POST } from "./route";
 import { auth } from "@/auth";
 import sql from "@/app/api/utils/sql";
-import { isBlockedBetween } from "@/app/api/utils/moderation";
 
 vi.mock("@/auth", () => ({ auth: vi.fn() }));
 vi.mock("@/app/api/utils/sql", () => ({ default: vi.fn() }));
-vi.mock("@/app/api/utils/moderation", () => ({ isBlockedBetween: vi.fn() }));
 
 const SESSION = { user: { id: 42 }, expires: "9999999999" };
 const PROFILE_ROW = { id: 7 };
 const pawReq = () =>
   new Request("http://localhost/api/posts/5/paw", { method: "POST" });
+// The single post lookup row: owner, blocked flag, already-pawed flag.
+const postRow = (owner, extra = {}) => ({ id: 5, user_id: owner, blocked: false, already_pawed: false, ...extra });
+const sqlTexts = () => sql.mock.calls.map((c) => (c?.[0] ?? []).join(" "));
 const notifyCall = () =>
   sql.mock.calls.find((c) => (c?.[0] ?? []).join(" ").includes("app_notify"));
 
 beforeEach(() => {
   vi.clearAllMocks();
-  isBlockedBetween.mockResolvedValue(false);
   vi.spyOn(console, "error").mockImplementation(() => {});
 });
 
@@ -45,8 +45,7 @@ describe("POST /api/posts/[id]/paw", () => {
     auth.mockResolvedValue(SESSION);
     sql
       .mockResolvedValueOnce([PROFILE_ROW])
-      .mockResolvedValueOnce([{ id: 5, user_id: 9 }]) // post owned by 9
-      .mockResolvedValueOnce([{ id: 1 }]); // existing paw → early return
+      .mockResolvedValueOnce([postRow(9, { already_pawed: true })]); // existing paw → early return
     const res = await POST(pawReq(), { params: { id: "5" } });
     expect(res.status).toBe(200);
     expect(notifyCall()).toBeFalsy();
@@ -56,8 +55,7 @@ describe("POST /api/posts/[id]/paw", () => {
     auth.mockResolvedValue(SESSION);
     sql
       .mockResolvedValueOnce([PROFILE_ROW]) // profile (7)
-      .mockResolvedValueOnce([{ id: 5, user_id: 9 }]) // post owned by 9
-      .mockResolvedValueOnce([]) // no existing paw
+      .mockResolvedValueOnce([postRow(9)]) // post owned by 9, not pawed yet
       .mockResolvedValueOnce([{ id: 1 }]) // INSERT ... RETURNING id (a row WAS created)
       .mockResolvedValueOnce([{ count: 1 }]) // paw count
       .mockResolvedValueOnce([{ app_notify: 1 }]); // notify
@@ -81,8 +79,7 @@ describe("POST /api/posts/[id]/paw", () => {
     auth.mockResolvedValue(SESSION);
     sql
       .mockResolvedValueOnce([PROFILE_ROW]) // profile (7)
-      .mockResolvedValueOnce([{ id: 5, user_id: 7 }]) // post owned by the actor
-      .mockResolvedValueOnce([]) // no existing paw
+      .mockResolvedValueOnce([postRow(7)]) // post owned by the actor
       .mockResolvedValueOnce([{ id: 1 }]) // INSERT ... RETURNING id
       .mockResolvedValueOnce([{ count: 1 }]); // paw count (no notify call follows)
     const res = await POST(pawReq(), { params: { id: "5" } });
@@ -96,8 +93,7 @@ describe("POST /api/posts/[id]/paw", () => {
     auth.mockResolvedValue(SESSION);
     sql
       .mockResolvedValueOnce([PROFILE_ROW])
-      .mockResolvedValueOnce([{ id: 5, user_id: 9 }])
-      .mockResolvedValueOnce([]) // existence check raced
+      .mockResolvedValueOnce([postRow(9)]) // existence check raced
       .mockResolvedValueOnce([]) // INSERT ... RETURNING → nothing (the other tap won)
       .mockResolvedValueOnce([{ count: 1 }]);
     const res = await POST(pawReq(), { params: { id: "5" } });
@@ -108,13 +104,24 @@ describe("POST /api/posts/[id]/paw", () => {
   // Flow audit F2-05: blocks are enforced on the API, not just in the UI.
   it("blocked pair (either direction) → 403, no paw row, no notification", async () => {
     auth.mockResolvedValue(SESSION);
-    isBlockedBetween.mockResolvedValue(true);
-    sql.mockResolvedValueOnce([PROFILE_ROW]).mockResolvedValueOnce([{ id: 5, user_id: 9 }]);
+    sql.mockResolvedValueOnce([PROFILE_ROW]).mockResolvedValueOnce([postRow(9, { blocked: true })]);
     const res = await POST(pawReq(), { params: { id: "5" } });
     expect(res.status).toBe(403);
-    expect(isBlockedBetween).toHaveBeenCalledWith(7, 9);
-    expect(sql.mock.calls.map((c) => (c?.[0] ?? []).join(" ")).some((t) => t.includes("INSERT INTO post_paws"))).toBe(false);
+    expect(sqlTexts().some((t) => t.includes("INSERT INTO post_paws"))).toBe(false);
     expect(notifyCall()).toBeFalsy();
+  });
+
+  // Health sweep 2026-12-12: the post, the block check and the already-pawed check are ONE round trip
+  // (they were three sequential cross-region queries on every paw tap).
+  it("checks the post, the block (never for yourself) and an existing paw in a single query", async () => {
+    auth.mockResolvedValue(SESSION);
+    sql.mockResolvedValueOnce([PROFILE_ROW]).mockResolvedValueOnce([postRow(9, { already_pawed: true })]);
+    await POST(pawReq(), { params: { id: "5" } });
+    expect(sql).toHaveBeenCalledTimes(2); // profile + the combined lookup, nothing else
+    const text = sqlTexts()[1];
+    expect(text).toContain("app_user_is_blocked");
+    expect(text).toContain("p.user_id <>");
+    expect(text).toContain("FROM post_paws");
   });
 
   it("the post lookup excludes hidden posts (posts are hard-deleted, there is no deleted_at)", async () => {

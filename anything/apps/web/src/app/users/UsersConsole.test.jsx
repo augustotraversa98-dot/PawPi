@@ -13,12 +13,40 @@ function searchFor(text) {
 }
 
 describe("UsersConsole", () => {
-  it("does not search before 2 characters", () => {
-    global.fetch = vi.fn();
+  it("does not search before 2 characters", async () => {
+    global.fetch = vi.fn(async () => jsonRes(200, { users: [], total: 0 }));
     render(<UsersConsole />);
+    await screen.findByText(STRINGS.en.count(0, 0));
     searchFor("a");
-    expect(global.fetch.mock.calls.some(([url]) => url.startsWith("/api/admin/users"))).toBe(false);
+    expect(global.fetch.mock.calls.some(([url]) => url.includes("q="))).toBe(false);
     expect(screen.getByText(STRINGS.en.hint)).toBeInTheDocument();
+  });
+
+  it("shows the newest accounts on arrival, with pets and posts, and switches lists", async () => {
+    global.fetch = vi.fn(async () =>
+      jsonRes(200, {
+        view: "newest",
+        total: 1,
+        users: [
+          { id: 8, username: "fresh", created_at: "2026-12-10T00:00:00Z", last_seen_at: null, role: "vet", is_admin: false, banned_at: null, reports_against: 0, pets: 3, posts: 11 },
+        ],
+      }),
+    );
+    render(<UsersConsole />);
+    expect(await screen.findByText("@fresh")).toBeInTheDocument();
+    expect(global.fetch).toHaveBeenCalledWith("/api/admin/users?view=newest&page=0");
+    expect(screen.getByText("11")).toBeInTheDocument();
+    expect(screen.getByText(STRINGS.en.count("1-1", 1))).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("tab", { name: STRINGS.en.views.reported }));
+    await screen.findByText("@fresh");
+    expect(global.fetch).toHaveBeenCalledWith("/api/admin/users?view=reported&page=0");
+  });
+
+  it("before the list is set up, the screen is search-only (no list tabs)", async () => {
+    global.fetch = vi.fn(async () => jsonRes(200, { unavailable: true, list: true }));
+    render(<UsersConsole />);
+    expect(await screen.findByText(STRINGS.en.hint)).toBeInTheDocument();
+    expect(screen.queryByRole("tab")).toBeNull();
   });
 
   it("shows account metadata rows", async () => {

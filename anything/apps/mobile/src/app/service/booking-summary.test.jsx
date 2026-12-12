@@ -11,6 +11,7 @@ import { Linking, Alert } from "react-native";
 const mockPush = jest.fn();
 const mockStartThread = jest.fn();
 const mockUpdateGrant = jest.fn();
+const mockCancelBooking = jest.fn();
 let mockDetail;
 let mockGrants;
 let mockPets;
@@ -33,6 +34,7 @@ jest.mock("@/components/RefreshableScrollView", () => {
 jest.mock("@/hooks/useProviders", () => ({
   useBookingDetail: () => mockDetail,
   useStartThread: () => ({ mutate: mockStartThread, isPending: false }),
+  useCancelBooking: () => ({ mutate: mockCancelBooking, isPending: false }),
 }));
 jest.mock("@/hooks/useCareAccessGrants", () => ({
   useCareAccessGrants: () => ({ data: mockGrants }),
@@ -50,6 +52,10 @@ jest.mock("@/components/Health/VetShare/ShareWithVetSheet", () => {
       </View>
     ),
   };
+});
+jest.mock("@/components/Providers/RescheduleBookingModal", () => {
+  const { View } = require("react-native");
+  return ({ visible }) => (visible ? <View testID="reschedule-modal" /> : null);
 });
 jest.mock("@/components/Providers/WriteReviewModal", () => {
   const { View, Text } = require("react-native");
@@ -97,6 +103,7 @@ beforeEach(() => {
   mockPush.mockReset();
   mockStartThread.mockReset();
   mockUpdateGrant.mockReset();
+  mockCancelBooking.mockReset();
   mockGrants = [];
   mockPets = [{ id: 3, name: "Rex" }];
   jest.spyOn(Linking, "openURL").mockImplementation(() => Promise.resolve());
@@ -277,6 +284,65 @@ test("Revoke confirms then revokes the grant", async () => {
   fireEvent.press(getByTestId("booking-summary-revoke"));
   expect(Alert.alert).toHaveBeenCalled();
   expect(mockUpdateGrant).toHaveBeenCalledWith({ grantId: 50, action: "revoke" }, expect.any(Object));
+});
+
+test("Cancel booking confirms, then cancels this booking", async () => {
+  Alert.alert.mockImplementation((title, body, buttons) => {
+    buttons.find((b) => b.style === "destructive").onPress();
+  });
+  mockDetail = ok({ ...UPCOMING, payment_state: "in_person" });
+  const { getByTestId } = render(<BookingSummaryScreen />);
+  await waitFor(() => expect(getByTestId("booking-summary-cancel")).toBeTruthy());
+  fireEvent.press(getByTestId("booking-summary-cancel"));
+  expect(Alert.alert).toHaveBeenCalledWith("Cancel this booking?", expect.any(String), expect.any(Array));
+  expect(mockCancelBooking).toHaveBeenCalledWith({ bookingId: "bk-1" }, expect.any(Object));
+});
+
+test("Cancel is not offered for a paid, completed or released booking", async () => {
+  for (const b of [
+    { ...UPCOMING, payment_state: "paid" },
+    COMPLETED,
+    { ...UPCOMING, booking_status: "requested", payment_state: "expired" },
+  ]) {
+    mockDetail = ok(b);
+    const { queryByTestId, unmount } = render(<BookingSummaryScreen />);
+    await waitFor(() => expect(queryByTestId("booking-summary-cancel")).toBeNull());
+    unmount();
+  }
+});
+
+test("the business's per-service switches decide Cancel and Change time", async () => {
+  // A paid booking the business lets clients cancel and move: both offered.
+  mockDetail = ok({ ...UPCOMING, payment_state: "paid", can_cancel: true, can_reschedule: true });
+  const first = render(<BookingSummaryScreen />);
+  await waitFor(() => expect(first.getByTestId("booking-summary-cancel")).toBeTruthy());
+  expect(first.getByTestId("booking-summary-reschedule")).toBeTruthy();
+  fireEvent.press(first.getByTestId("booking-summary-reschedule"));
+  expect(first.getByTestId("reschedule-modal")).toBeTruthy();
+  first.unmount();
+
+  // Neither allowed: no buttons, and a line telling the owner to message the business.
+  mockDetail = ok({ ...UPCOMING, payment_state: "in_person", can_cancel: false, can_reschedule: false });
+  const second = render(<BookingSummaryScreen />);
+  await waitFor(() => expect(second.getByTestId("booking-summary-changes-locked")).toBeTruthy());
+  expect(second.queryByTestId("booking-summary-cancel")).toBeNull();
+  expect(second.queryByTestId("booking-summary-reschedule")).toBeNull();
+  second.unmount();
+});
+
+test("cancelling a paid booking says the business decides the refund", async () => {
+  Alert.alert.mockImplementation(() => {});
+  mockDetail = ok({ ...UPCOMING, payment_state: "paid", can_cancel: true });
+  const { getByTestId } = render(<BookingSummaryScreen />);
+  await waitFor(() => expect(getByTestId("booking-summary-cancel")).toBeTruthy());
+  fireEvent.press(getByTestId("booking-summary-cancel"));
+  expect(Alert.alert.mock.calls[0][1]).toMatch(/refund/i);
+});
+
+test("a cancelled booking paid online shows the refund is pending", async () => {
+  mockDetail = ok({ ...UPCOMING, booking_status: "cancelled", status: "cancelled", payment_state: "paid", refund_pending: true });
+  const { getByTestId } = render(<BookingSummaryScreen />);
+  await waitFor(() => expect(getByTestId("booking-summary-payment")).toBeTruthy());
 });
 
 test("share section is HIDDEN for a completed booking (past behavior)", async () => {

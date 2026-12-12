@@ -43,7 +43,11 @@ export function DayCard({ dayCard, likedByPostId, streak = 0, onOpenDetail }) {
   const [active, setActive] = useState(0);
   // Live window width: Dimensions.get at render missed fold / split-screen / rotation changes (B-13).
   const { width: windowWidth } = useWindowDimensions();
-  const width = windowWidth - 40;
+  // Each slide must be EXACTLY the carousel's own width, or the neighbouring slide peeks in at the
+  // edge (Judy's photo + video day). The card's real inner width depends on the feed gutter and the
+  // card border, so measure it; the window estimate is only the first-frame fallback.
+  const [measuredWidth, setMeasuredWidth] = useState(0);
+  const width = measuredWidth > 0 ? measuredWidth : windowWidth - 40;
   // 4:5 portrait, matching PostCard's media frame (was a hardcoded 1:1 square).
   const mediaHeight = Math.round((width * 5) / 4);
   const slides = dayCard?.slides || [];
@@ -118,10 +122,19 @@ export function DayCard({ dayCard, likedByPostId, streak = 0, onOpenDetail }) {
       </View>
 
       {/* Carousel of attributed slides — 4:5 portrait media (parity with PostCard). */}
-      <View>
+      <View
+        testID="day-card-carousel-frame"
+        onLayout={(e) => {
+          const w = e.nativeEvent.layout.width;
+          if (w > 0 && Math.abs(w - measuredWidth) > 0.5) setMeasuredWidth(w);
+        }}
+      >
         <ScrollView
           horizontal
           pagingEnabled
+          style={{ width }}
+          decelerationRate="fast"
+          disableIntervalMomentum
           showsHorizontalScrollIndicator={false}
           onScroll={onScroll}
           scrollEventThrottle={16}

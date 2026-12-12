@@ -110,6 +110,37 @@ describe('app_rate_limit_hit (migration 0113)', () => {
     });
   });
 
+  // Many devices / browser tabs / sessions of ONE person talking at the same moment, each in its own transaction on its own
+  // connection: the upsert serialises them on the counter row, so exactly `limit` get through, never one more.
+  it('lets exactly the limit through when 60 sessions of one person hit it at the same moment', async () => {
+    const url = new URL(inject('TEST_DATABASE_URL'));
+    const many = postgres({
+      host: url.hostname,
+      port: Number(url.port),
+      database: url.pathname.replace(/^\//, ''),
+      username: 'pawpi_app',
+      password: 'pawpi_app',
+      max: 12,
+      onnotice: () => {},
+    });
+    try {
+      const results = await Promise.all(
+        Array.from({ length: 60 }, () =>
+          many.begin(async (tx) => {
+            await tx`select set_config('app.current_user_id', ${String(ALICE.profileId)}, true)`;
+            const [row] = await hit(tx as unknown as Sql, 'u:race', 40, 86400);
+            return row.allowed as boolean;
+          }),
+        ),
+      );
+      expect(results.filter(Boolean)).toHaveLength(40);
+      const [row] = await raw`select hits from rate_limit_hits where subject = 'u:race'`;
+      expect(row.hits).toBe(60);
+    } finally {
+      await many.end();
+    }
+  });
+
   it('keeps subjects independent — one user cannot spend another allowance', async () => {
     await asUser(ALICE.profileId, async (tx) => {
       for (let i = 0; i < 4; i++) await hit(tx, 'u:1');

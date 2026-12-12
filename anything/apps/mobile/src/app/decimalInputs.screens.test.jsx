@@ -54,7 +54,7 @@ jest.mock("@/utils/onboardingGuard", () => ({
   noteWizardForExistingOwner: jest.fn(),
   accountAlreadyHasPets: () => Promise.resolve(false),
 }));
-jest.mock("@/hooks/useSmartEntryStatus", () => ({ useSmartEntryStatus: () => false }));
+jest.mock("@/hooks/useSmartEntryStatus", () => ({ useSmartEntryStatus: () => false, useSmartEntryInfo: () => ({ enabled: false }) }));
 jest.mock("@/utils/auth/useUser", () => ({ __esModule: true, default: () => ({ data: null }) }));
 jest.mock("@/utils/useUpload", () => ({
   __esModule: true,
@@ -172,8 +172,7 @@ describe("onboarding weight", () => {
     typeInto(() => screen.getByTestId("onboarding-weight"), "12,5");
     expect(screen.getByTestId("onboarding-weight").props.value).toBe("12,5");
     fireEvent.press(screen.getByTestId("onboarding-next"));
-    fireEvent.press(screen.getByText(es.onboarding.skip));
-    fireEvent.press(screen.getByText(es.onboarding.skip));
+    fireEvent.press(screen.getByText(es.onboarding.skip)); // notes (adoption date is on the age step)
     expect(screen.getByText("12,5 kg")).toBeTruthy();
     fireEvent.press(screen.getByText(fill(es.onboarding.createProfile, { name: "Buddy" })));
     await waitFor(() => expect(sent("POST")).toHaveLength(1));

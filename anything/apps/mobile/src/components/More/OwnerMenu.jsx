@@ -1,7 +1,6 @@
-import { MATERIALS } from "@/constants/theme";
 import { COLORS } from "@/constants/theme";
 import React, { useContext, useEffect, useRef, useState } from "react";
-import { View, Text, ScrollView, TouchableOpacity, Modal, Alert } from "react-native";
+import { View, Text, ScrollView, TouchableOpacity, Alert } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useGuardedRouter } from "@/hooks/useGuardedRouter";
 import { NavigationContext } from "@react-navigation/native";
@@ -13,6 +12,7 @@ import { PetSwitcher } from "@/components/Pets/PetSwitcher";
 import { markExpectedNavigation } from "@/telemetry/navExpect";
 import { clearAccountStorage } from "@/utils/accountStorage";
 import { watchMenuReturn } from "@/utils/menuReturn";
+import { SheetModal } from "@/components/SheetModal";
 
 const C = {
   coral: COLORS.coral,
@@ -147,13 +147,13 @@ export function OwnerMenu() {
         <Menu size={22} color={C.warmBrown} />
       </TouchableOpacity>
 
-      <Modal
+      <SheetModal
         visible={menuVisible}
         animationType="slide"
         transparent
         onRequestClose={() => setMenuVisible(false)}
       >
-        <View style={{ flex: 1, backgroundColor: MATERIALS.overlay }}>
+        <View style={{ flex: 1, backgroundColor: "transparent" /* dim drawn by SheetModal */ }}>
           <TouchableOpacity
             style={{ flex: 1 }}
             activeOpacity={1}
@@ -349,7 +349,7 @@ export function OwnerMenu() {
             </ScrollView>
           </View>
         </View>
-      </Modal>
+      </SheetModal>
     </>
   );
 }

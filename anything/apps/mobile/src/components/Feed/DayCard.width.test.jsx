@@ -27,3 +27,14 @@ test("a slide is the window width minus the gutters, and follows a resize", () =
   rerender(<DayCard dayCard={{ ...card }} likedByPostId={{}} />);
   expect(getByTestId("day-card-slide-10").props.style).toMatchObject({ width: 660 });
 });
+
+test("a slide matches the carousel's measured width, so the next slide never peeks in", () => {
+  mockWidth = 390;
+  const { getByTestId } = render(<DayCard dayCard={{ ...card }} likedByPostId={{}} />);
+  const { fireEvent, act } = require("@testing-library/react-native");
+  act(() => {
+    fireEvent(getByTestId("day-card-carousel-frame"), "layout", { nativeEvent: { layout: { width: 388, height: 485 } } });
+  });
+  expect(getByTestId("day-card-slide-10").props.style).toMatchObject({ width: 388 });
+  expect(getByTestId("day-card-carousel").props.style).toMatchObject({ width: 388 });
+});

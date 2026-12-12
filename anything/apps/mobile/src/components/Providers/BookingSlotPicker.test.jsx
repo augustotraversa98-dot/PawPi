@@ -20,13 +20,27 @@ import BookingSlotPicker from "./BookingSlotPicker";
 
 const TZ = "America/Argentina/Buenos_Aires";
 const pad = (n) => String(n).padStart(2, "0");
-const now = new Date();
+// Only Date is faked, pinned to 00:30 local on 15 June 2026: the fixture's 09:00 Buenos Aires slot
+// (12:00 UTC) on TODAY is then still ahead, so the past-slot filter never hides it whatever the
+// hour the suite runs at.
+const PINNED_NOW = new Date(2026, 5, 15, 0, 30, 0);
+const DATE_ONLY = {
+  now: PINNED_NOW,
+  doNotFake: [
+    "nextTick", "setImmediate", "clearImmediate", "setInterval", "clearInterval", "setTimeout",
+    "clearTimeout", "queueMicrotask", "hrtime", "performance", "requestAnimationFrame",
+    "cancelAnimationFrame", "requestIdleCallback", "cancelIdleCallback",
+  ],
+};
+afterEach(() => jest.useRealTimers());
+const now = PINNED_NOW;
 const TODAY = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
 // One 1-hour slot today at 09:00 Buenos Aires (= 12:00 UTC) — a service-duration slot.
 const SLOT_START = `${TODAY}T12:00:00.000Z`;
 const SLOT_END = `${TODAY}T13:00:00.000Z`;
 
 beforeEach(() => {
+  jest.useFakeTimers(DATE_ONLY);
   mockUseProviderAvailability.mockReset();
   mockUseProviderAvailability.mockReturnValue({
     data: {
@@ -84,5 +98,72 @@ describe("BookingSlotPicker — load error", () => {
     expect(getByTestId("booking-slots-error")).toBeTruthy();
     fireEvent.press(getByTestId("booking-slots-error-retry"));
     expect(refetch).toHaveBeenCalled();
+  });
+});
+
+// Tats, 11 Dec: the calendar offered Tuesday 1 and 8 Dec on the 11th. Past days and times that
+// already started are never selectable, even if a (cached/older) response still lists them.
+describe("BookingSlotPicker — no past days or times", () => {
+  const renderPicker = () =>
+    render(
+      <BookingSlotPicker
+        providerId={3}
+        capability="vet"
+        serviceId={7}
+        selected={null}
+        onSelect={jest.fn()}
+        t={(k) => k}
+      />,
+    );
+
+  it("greys out past days, hides started slots today, keeps later ones", () => {
+    // 15 June 2026, 12:10 in Buenos Aires (15:10 UTC).
+    jest.setSystemTime(new Date("2026-06-15T15:10:00.000Z"));
+    mockUseProviderAvailability.mockReturnValue({
+      data: {
+        time_zone: TZ,
+        availability: [
+          { date: "2026-06-09", slots: [{ start: "2026-06-09T12:00:00.000Z", end: "2026-06-09T13:00:00.000Z" }] },
+          {
+            date: "2026-06-15",
+            slots: [
+              { start: "2026-06-15T12:00:00.000Z", end: "2026-06-15T13:00:00.000Z" }, // 09:00 BA, gone
+              { start: "2026-06-15T17:00:00.000Z", end: "2026-06-15T18:00:00.000Z" }, // 14:00 BA, ahead
+            ],
+          },
+          { date: "2026-06-16", slots: [{ start: "2026-06-16T12:00:00.000Z", end: "2026-06-16T13:00:00.000Z" }] },
+        ],
+      },
+      isLoading: false,
+    });
+    const view = renderPicker();
+    expect(view.getByTestId("booking-day-2026-06-09").props.accessibilityState.disabled).toBe(true);
+    expect(view.getByTestId("booking-day-2026-06-15").props.accessibilityState.disabled).toBe(false);
+    expect(view.getByTestId("booking-day-2026-06-16").props.accessibilityState.disabled).toBe(false);
+    fireEvent.press(view.getByTestId("booking-day-2026-06-15"));
+    expect(view.queryByTestId("booking-slot-2026-06-15T12:00:00.000Z")).toBeNull();
+    expect(view.getByTestId("booking-slot-2026-06-15T17:00:00.000Z")).toBeTruthy();
+  });
+
+  it("a day whose every slot already started is greyed out", () => {
+    jest.setSystemTime(new Date("2026-06-15T15:10:00.000Z"));
+    mockUseProviderAvailability.mockReturnValue({
+      data: {
+        time_zone: TZ,
+        availability: [
+          { date: "2026-06-15", slots: [{ start: "2026-06-15T12:00:00.000Z", end: "2026-06-15T13:00:00.000Z" }] },
+        ],
+      },
+      isLoading: false,
+    });
+    const view = renderPicker();
+    expect(view.getByTestId("booking-day-2026-06-15").props.accessibilityState.disabled).toBe(true);
+  });
+
+  it("cannot browse back before the current month", () => {
+    const view = renderPicker();
+    expect(view.getByTestId("booking-month-prev").props.accessibilityState.disabled).toBe(true);
+    fireEvent.press(view.getByTestId("booking-month-next"));
+    expect(view.getByTestId("booking-month-prev").props.accessibilityState.disabled).toBe(false);
   });
 });

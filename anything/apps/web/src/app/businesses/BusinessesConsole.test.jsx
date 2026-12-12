@@ -61,6 +61,25 @@ describe("BusinessesConsole", () => {
     }
   });
 
+  it("shows real businesses on arrival in a table, and switches lists", async () => {
+    global.fetch = vi.fn(async () =>
+      jsonRes(200, {
+        total: 1,
+        businesses: [
+          { id: 5, name: "Vet Norte", slug: "vet-norte", provider_type: "vet", status: "published", claim_status: "claimed", is_directory_listing: false, owner: { id: 3, username: "norte" }, created_at: "2026-12-01T00:00:00Z", bookings_30d: 12, claims: [] },
+        ],
+      }),
+    );
+    render(<BusinessesConsole />);
+    expect(await screen.findByText("Vet Norte")).toBeInTheDocument();
+    expect(global.fetch).toHaveBeenCalledWith("/api/admin/businesses?view=real&page=0");
+    expect(screen.getByText("12")).toBeInTheDocument();
+    expect(screen.getByText(STRINGS.en.count("1-1", 1))).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("tab", { name: STRINGS.en.views.pending }));
+    await screen.findByText("Vet Norte");
+    expect(global.fetch).toHaveBeenCalledWith("/api/admin/businesses?view=pending&page=0");
+  });
+
   it("EN and ES carry the same keys", () => {
     expect(Object.keys(STRINGS.es).sort()).toEqual(Object.keys(STRINGS.en).sort());
   });

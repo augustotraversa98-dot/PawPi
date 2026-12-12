@@ -3,6 +3,7 @@ import { recordBehaviour } from "@/app/api/utils/behaviour";
 import { auth } from "@/auth";
 import { resolveUserId } from "@/app/api/utils/currentUser";
 import { loadProviderBusy } from "@/app/api/utils/providerBusy";
+import { releaseExpiredBookingHolds } from "@/app/api/utils/payments/bookingHolds";
 import { withRequestContext, withSavepoint } from "@/app/api/utils/requestContext";
 import { withRateLimit } from "@/app/api/utils/rateLimit";
 import { safeNotify, bookingNotifyBody, bizNotifyBody } from "@/app/api/utils/notify";
@@ -238,6 +239,10 @@ async function POST(request, { params }) {
       }
     }
 
+    // PAYMENT HOLDS (0200). Unpaid bookings of this provider whose 30-minute hold is over are cancelled first (their
+    // owners are told), so their slots are free again for this booking — including for the no-double-book index.
+    await releaseExpiredBookingHolds({ providerId: Number(providerId) });
+
     // SLOT ENFORCEMENT (PR-3 — the 15:03 fix). If the provider has availability windows for
     // the resolved capability, the requested time MUST land on an OPEN generated slot — the
     // SAME slots GET /availability produces (generateSlotsForDate / subtractTaken, via
@@ -255,6 +260,34 @@ async function POST(request, { params }) {
     // enforcement runs, so end_at is server-derived (start + service duration), never trusted.
     let resolvedStartAt = start_at ?? null;
     let resolvedEndAt = end_at ?? null;
+
+    // NO PAST BOOKINGS. The requested start (start_at, else appointment_date + appointment_time
+    // as wall-clock in the provider's zone) must still be ahead of now — a past day, or a time
+    // earlier today, is refused for every capability, slot-based or free-form. Compared as an
+    // absolute instant so it holds in any owner/clinic zone. Unparseable input is left to the
+    // checks below.
+    {
+      let requestedInstant = null;
+      if (start_at) {
+        const d = new Date(start_at);
+        if (!Number.isNaN(d.getTime())) requestedInstant = d;
+      } else if (
+        /^\d{4}-\d{2}-\d{2}$/.test(String(appointment_date)) &&
+        /^\d{1,2}:\d{2}/.test(String(appointment_time))
+      ) {
+        try {
+          requestedInstant = new Date(
+            composeIso(appointment_date, timeToMinutes(appointment_time), timeZone),
+          );
+        } catch {
+          requestedInstant = null; // e.g. 2026-02-31: not a real date, left to the checks below
+        }
+      }
+      if (requestedInstant && requestedInstant.getTime() <= Date.now()) {
+        await recordBehaviour({ surface: "booking", action: "refused", category: resolvedCapability, input: "tap", outcome: "refused" });
+        return Response.json({ error: "slot_in_past" }, { status: 422 });
+      }
+    }
 
     // Windows for the resolved capability (capability-specific OR provider-wide NULL), and
     // for the named staff member (theirs OR provider-wide NULL) when a staff booking. The
@@ -466,7 +499,8 @@ async function POST(request, { params }) {
         ${resolvedBookingStatus},
         ${"scheduled"}
       )
-      RETURNING *, (SELECT species FROM pets WHERE pets.id = pet_id) AS pet_species
+      RETURNING *, (SELECT species FROM pets WHERE pets.id = pet_id) AS pet_species,
+        (SELECT name FROM pets WHERE pets.id = pet_id) AS pet_name
     `;
 
 
@@ -583,6 +617,8 @@ async function POST(request, { params }) {
           provider: provider.name,
           date: appointment_date,
           time: appointment_time,
+          // The bell offers (never does) sharing this pet's record with the provider.
+          pet: created[0].pet_name ?? null,
         }),
       });
     }

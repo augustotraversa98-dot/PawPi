@@ -9,10 +9,14 @@ import {
 } from "react-native";
 import { useTranslation } from "react-i18next";
 import { useQueryClient } from "@tanstack/react-query";
-import { X, Sparkles, Check } from "lucide-react-native";
+import { X, Check, Bell, Stethoscope } from "lucide-react-native";
+import { useRouter } from "expo-router";
 import { COLORS, TYPE, RADIUS, SPACING, MATERIALS } from "@/constants/theme";
 import KeyboardSafeSheet from "@/components/KeyboardSafeSheet";
 import { getLocalPostDateString } from "@/utils/dateUtils";
+import { formatDisplayDate } from "@/utils/canonicalDateTime";
+import { nextStepFor, reminderRoutine } from "@/utils/documentNextSteps";
+import useRoutinesStore from "@/store/routinesStore";
 
 // AI-2 (night-run 2026-08-18d): the REVIEW SHEET. After a document is read by Claude vision
 // (AI-1), we show the PROPOSED records grouped by type. Each is pre-filled + editable; the owner
@@ -21,6 +25,10 @@ import { getLocalPostDateString } from "@/utils/dateUtils";
 // attribution apply server-side), append a "Digitized from uploaded document" source marker, and
 // invalidate the Medical-history queries so the new rows appear. The uploaded file stays in
 // Documents (downloadable) regardless. EN+ES.
+//
+// Next steps (utils/documentNextSteps): under a still-valid vaccine, "Remind me before it's due"; under a medication with a
+// clear daily frequency, "Remind me to give it". Both are on by default and are created with the same "Add" tap, so the
+// owner never makes a second trip. An expired vaccine offers "Find a vet" instead.
 
 // Each group maps a proposal key to its owner add route, the fields to show (in order), the
 // query key to refresh, and which field carries the source marker. Field values arrive already
@@ -145,9 +153,14 @@ export function ReviewProposalModal({ visible, proposal, petId, onClose, onAppli
   const initial = useMemo(() => flatten(proposal?.records), [proposal]);
   const [items, setItems] = useState(initial);
   const [applying, setApplying] = useState(false);
+  // itemId → false when the owner switched a suggested reminder off (on by default).
+  const [declined, setDeclined] = useState({});
+  const router = useRouter();
+  const today = getLocalPostDateString();
 
   useEffect(() => {
     setItems(initial);
+    setDeclined({});
   }, [initial]);
 
   const rv = (k, opts) => t(`health.vetRecord.review.${k}`, opts);
@@ -160,6 +173,11 @@ export function ReviewProposalModal({ visible, proposal, petId, onClose, onAppli
         it.id === id ? { ...it, values: { ...it.values, [key]: val } } : it,
       ),
     );
+  const findVet = () => {
+    onClose?.();
+    router.push({ pathname: "/service/discover", params: { q: rv("vetSearch"), all: "1" } });
+  };
+
   const toggle = (id) =>
     setItems((prev) =>
       prev.map((it) => (it.id === id ? { ...it, included: !it.included } : it)),
@@ -205,6 +223,15 @@ export function ReviewProposalModal({ visible, proposal, petId, onClose, onAppli
         touched.add(GROUP_BY_KEY[item.groupKey].invalidate);
       } catch {
         failed += 1;
+        continue; // its reminder waits for the record
+      }
+      if (declined[item.id]) continue;
+      const routine = reminderRoutine(item.groupKey, item.values, { petId, today });
+      if (!routine) continue;
+      try {
+        await useRoutinesStore.getState().addRoutine(routine);
+      } catch {
+        failed += 1;
       }
     }
     // Refresh every touched history query + the summary counts so the new rows appear.
@@ -218,6 +245,59 @@ export function ReviewProposalModal({ visible, proposal, petId, onClose, onAppli
     }
     onApplied?.();
     onClose?.();
+  };
+
+  // The suggestion under one proposed record (see utils/documentNextSteps), or nothing.
+  const renderNextStep = (item) => {
+    const step = nextStepFor(item.groupKey, item.values, today);
+    if (!step || !item.included) return null;
+    if (step.kind === "expired") {
+      return (
+        <TouchableOpacity
+          testID={`find-vet-${item.id}`}
+          onPress={findVet}
+          accessibilityRole="button"
+          style={stepRowStyle}
+        >
+          <Stethoscope size={16} color={COLORS.coral} />
+          <Text style={stepTextStyle}>
+            {rv("stepExpired", { date: formatDisplayDate(step.date) })}{" "}
+            <Text style={{ color: COLORS.coral, fontWeight: "800" }}>{rv("stepFindVet")}</Text>
+          </Text>
+        </TouchableOpacity>
+      );
+    }
+    const on = !declined[item.id];
+    const label =
+      item.groupKey === "vaccinations"
+        ? rv("stepRemindVaccine", { date: formatDisplayDate(step.date) })
+        : rv("stepRemindMedication", { times: step.times.join(" · ") });
+    return (
+      <TouchableOpacity
+        testID={`remind-${item.id}`}
+        onPress={() => setDeclined((prev) => ({ ...prev, [item.id]: on }))}
+        accessibilityRole="checkbox"
+        accessibilityState={{ checked: on }}
+        style={stepRowStyle}
+      >
+        <View
+          style={{
+            width: 20,
+            height: 20,
+            borderRadius: 6,
+            borderWidth: 1.5,
+            borderColor: on ? COLORS.coral : MATERIALS.hairline,
+            backgroundColor: on ? COLORS.coral : "transparent",
+            alignItems: "center",
+            justifyContent: "center",
+          }}
+        >
+          {on ? <Check size={13} color="#FFF" /> : null}
+        </View>
+        <Bell size={16} color={on ? COLORS.coral : COLORS.mutedBrown} />
+        <Text style={stepTextStyle}>{label}</Text>
+      </TouchableOpacity>
+    );
   };
 
   return (
@@ -322,26 +402,6 @@ export function ReviewProposalModal({ visible, proposal, petId, onClose, onAppli
           {rv("subtitle")}
         </Text>
 
-        {/* AI transparency line */}
-        <View
-          style={{
-            flexDirection: "row",
-            gap: 10,
-            alignItems: "flex-start",
-            backgroundColor: MATERIALS.surfaceSunken,
-            borderRadius: 14,
-            padding: 12,
-            marginBottom: SPACING.xl,
-            borderWidth: 1,
-            borderColor: MATERIALS.hairline,
-          }}
-        >
-          <Sparkles size={16} color={COLORS.coral} style={{ marginTop: 1 }} />
-          <Text style={{ flex: 1, fontSize: 12, color: COLORS.mutedBrown, lineHeight: 17 }}>
-            {rv("aiDisclosure")}
-          </Text>
-        </View>
-
         {GROUPS.map((g) => {
           const groupItems = items.filter((it) => it.groupKey === g.key);
           if (!groupItems.length) return null;
@@ -444,6 +504,8 @@ export function ReviewProposalModal({ visible, proposal, petId, onClose, onAppli
                       />
                     </View>
                   ))}
+
+                  {renderNextStep(item)}
                 </View>
               ))}
             </View>
@@ -454,3 +516,15 @@ export function ReviewProposalModal({ visible, proposal, petId, onClose, onAppli
 }
 
 export default ReviewProposalModal;
+
+const stepRowStyle = {
+  flexDirection: "row",
+  alignItems: "center",
+  gap: 8,
+  marginTop: 4,
+  paddingTop: 10,
+  borderTopWidth: 1,
+  borderTopColor: MATERIALS.hairline,
+  minHeight: 44,
+};
+const stepTextStyle = { flex: 1, fontSize: 13, fontWeight: "700", color: COLORS.warmBrown, lineHeight: 18 };

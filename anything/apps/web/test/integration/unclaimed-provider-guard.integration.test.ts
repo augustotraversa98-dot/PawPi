@@ -92,7 +92,7 @@ beforeEach(async () => {
   }
 });
 
-const booking = { petId: OWNER.petId, appointment_date: '2027-03-01', appointment_time: '10:00' };
+const booking = { petId: OWNER.petId, appointment_date: '2099-03-01', appointment_time: '10:00' };
 
 describe('booking', () => {
   it('an unclaimed listing refuses it and writes nothing', async () => {

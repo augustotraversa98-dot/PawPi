@@ -1,7 +1,8 @@
 import React from "react";
 import TestRenderer, { act } from "react-test-renderer";
 import { Text } from "react-native";
-import DateField from "./DateField";
+import { Platform } from "react-native";
+import DateField, { isWheelRoll } from "./DateField";
 import { toCanonicalDate, isValidDate } from "../utils/canonicalDateTime";
 
 // Resolve t() against the real English catalog.
@@ -41,7 +42,24 @@ const render = (props) => {
   return renderer;
 };
 
+// Only Date is faked: the iOS calendar's "wheel roll vs day tap" check compares the pick with today, so a pick
+// whose day matched today's (e.g. 1 Jan when run on the 1st) would read as a wheel roll and keep it open.
+const DATE_ONLY = {
+  now: new Date(2026, 5, 15, 12, 0, 0),
+  doNotFake: [
+    "nextTick", "setImmediate", "clearImmediate", "setInterval", "clearInterval", "setTimeout",
+    "clearTimeout", "queueMicrotask", "hrtime", "performance", "requestAnimationFrame",
+    "cancelAnimationFrame", "requestIdleCallback", "cancelIdleCallback",
+  ],
+};
+
 describe("DateField", () => {
+  beforeEach(() => jest.useFakeTimers(DATE_ONLY));
+  afterEach(() => {
+    jest.useRealTimers();
+    Platform.OS = "ios";
+  });
+
   it("shows the placeholder when empty and no picker until tapped", () => {
     const r = render({ value: "", onChange: jest.fn(), testID: "f" });
     expect(fieldText(r)).toBe("Select date");
@@ -174,6 +192,78 @@ describe("DateField", () => {
       // An invalid minimum never reaches the native picker as "no bound" (that is read as 0 ms = 1970 on
       // iOS): it falls back to the safe default, 1 Jan 2000 (night run 2026-12-02).
       expect(toCanonicalDate(picker.props.minimumDate)).toBe("2000-01-01");
+    });
+  });
+
+  // Tats, 2026-12-11: the iOS calendar closed as soon as the month wheel landed on a new month.
+  describe("iOS month / year wheels keep the calendar open", () => {
+    const pick = (r, date) => act(() => findPickers(r)[0].props.onChange({ type: "set" }, date));
+
+    function Controlled({ onChange: spy, initial = "2025-04-21" }) {
+      const [value, setValue] = React.useState(initial);
+      return (
+        <DateField
+          testID="f"
+          value={value}
+          onChange={(v) => {
+            spy(v);
+            setValue(v);
+          }}
+        />
+      );
+    }
+    const renderControlled = (spy) => {
+      let renderer;
+      act(() => {
+        renderer = TestRenderer.create(<Controlled onChange={spy} />);
+      });
+      return renderer;
+    };
+
+    it("rolling month, then year, commits each and stays open; a day tap then closes", () => {
+      Platform.OS = "ios";
+      const onChange = jest.fn();
+      const r = renderControlled(onChange);
+      press(r, "f");
+      pick(r, new Date(2025, 6, 21)); // month wheel: April -> July
+      expect(onChange).toHaveBeenLastCalledWith("2025-07-21");
+      expect(findPickers(r)).toHaveLength(1);
+      pick(r, new Date(2022, 6, 21)); // year wheel: 2025 -> 2022
+      expect(onChange).toHaveBeenLastCalledWith("2022-07-21");
+      expect(findPickers(r)).toHaveLength(1);
+      pick(r, new Date(2022, 6, 3)); // day tap
+      expect(onChange).toHaveBeenLastCalledWith("2022-07-03");
+      expect(findPickers(r)).toHaveLength(0);
+    });
+
+    it("a wheel roll that clamps the day (31 Mar -> 30 Apr) still stays open", () => {
+      expect(isWheelRoll(new Date(2025, 2, 31), new Date(2025, 3, 30))).toBe(true);
+      expect(isWheelRoll(new Date(2025, 2, 31), new Date(2025, 1, 28))).toBe(true);
+      expect(isWheelRoll(new Date(2025, 2, 15), new Date(2025, 2, 16))).toBe(false);
+      expect(isWheelRoll(new Date(2025, 2, 15), new Date(2025, 3, 2))).toBe(false);
+      expect(isWheelRoll(undefined, new Date(2025, 3, 2))).toBe(false);
+    });
+
+    it("Done closes the calendar and keeps the rolled value", () => {
+      Platform.OS = "ios";
+      const onChange = jest.fn();
+      const r = renderControlled(onChange);
+      press(r, "f");
+      pick(r, new Date(2025, 9, 21));
+      press(r, "f-done");
+      expect(findPickers(r)).toHaveLength(0);
+      expect(fieldText(r)).toBe("21 October 2025");
+    });
+
+    it("Android: the calendar dialog closes itself on OK, and has no extra Done button", () => {
+      Platform.OS = "android";
+      const onChange = jest.fn();
+      const r = renderControlled(onChange);
+      press(r, "f");
+      expect(r.root.findAll((n) => n.props.testID === "f-done")).toHaveLength(0);
+      pick(r, new Date(2025, 6, 21));
+      expect(onChange).toHaveBeenLastCalledWith("2025-07-21");
+      expect(findPickers(r)).toHaveLength(0);
     });
   });
 });

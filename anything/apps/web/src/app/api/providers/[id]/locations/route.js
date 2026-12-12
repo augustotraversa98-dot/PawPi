@@ -8,6 +8,7 @@ import { jsonbWriteValue } from "@/app/api/utils/jsonb";
 import { resolveUserId } from "@/app/api/utils/currentUser";
 import { invalidLocationFields } from "@/app/api/utils/providerValidation";
 import { withRequestContext } from "@/app/api/utils/requestContext";
+import { syncSingleLocationHours } from "@/app/api/utils/locationHoursSync";
 
 // Provider locations — list (any active staff) and create (owner|admin).
 // Ticket 4b (docs/provider-design.md §4 item 4). Identity resolves
@@ -91,7 +92,9 @@ async function POST(request, { params }) {
       RETURNING *
     `;
 
-    return Response.json({ location: created[0] }, { status: 201 });
+    // The only location takes the business hours, so the two never disagree (locationHoursSync).
+    const synced = await syncSingleLocationHours(providerId);
+    return Response.json({ location: synced ?? created[0] }, { status: 201 });
   } catch (error) {
     if (error.status === 403) {
       return Response.json({ error: error.message }, { status: 403 });

@@ -213,3 +213,50 @@ test("puppies get the multi-dose note under the two vaccines only", () => {
   expect(screen.getByTestId("checklist-core_combo-puppy")).toBeTruthy();
   expect(screen.queryByTestId("checklist-deworming-puppy")).toBeNull();
 });
+
+describe("first interview by voice (offered only when Health or Tracking is picked)", () => {
+  const render2 = (onTalkToLog, pet = { ...PET, species: "dog" }) =>
+    render(<QuickSetupFlow pet={pet} dogName="Mango" addRoutine={jest.fn()} fetchImpl={jest.fn()} onTalkToLog={onTalkToLog} onGoToApp={jest.fn()} />);
+
+  test("Health: explains how it works, says only rabies is required by law, and starts the talk about health topics", () => {
+    const onTalkToLog = jest.fn();
+    const screen = render2(onTalkToLog);
+    fireEvent.press(screen.getByTestId("focus-health"));
+    fireEvent.press(screen.getByTestId("focus-continue"));
+    expect(screen.getByTestId("interview-how")).toBeTruthy();
+    expect(screen.getByText(`• ${en.interview.pointLaw}`)).toBeTruthy();
+    fireEvent.press(screen.getByTestId("interview-start"));
+    expect(onTalkToLog).toHaveBeenCalledWith(["rabies", "core_vaccine", "deworming", "flea_tick", "medications", "allergies", "conditions"]);
+  });
+
+  test("Tracking: the talk asks vaccines, food, walks and weight; 'by hand' keeps the manual Tracking step", () => {
+    const onTalkToLog = jest.fn();
+    const screen = render2(onTalkToLog);
+    fireEvent.press(screen.getByTestId("focus-tracking"));
+    fireEvent.press(screen.getByTestId("focus-continue"));
+    fireEvent.press(screen.getByTestId("interview-by-hand"));
+    expect(onTalkToLog).not.toHaveBeenCalled();
+    expect(screen.queryByTestId("interview-how")).toBeNull();
+    expect(screen.getByText(en.tracking.title)).toBeTruthy();
+  });
+
+  test("a species without vaccine questions is not told about the vaccine law", () => {
+    const screen = render2(jest.fn(), { ...PET, species: "bird" });
+    fireEvent.press(screen.getByTestId("focus-health"));
+    fireEvent.press(screen.getByTestId("focus-continue"));
+    expect(screen.queryByText(`• ${en.interview.pointLaw}`)).toBeNull();
+  });
+
+  test("Social only, or Quick add off: no interview, and the recap no longer offers it", () => {
+    const off = render2(undefined);
+    fireEvent.press(off.getByTestId("focus-health"));
+    fireEvent.press(off.getByTestId("focus-continue"));
+    expect(off.queryByTestId("interview-how")).toBeNull();
+
+    const social = render2(jest.fn());
+    fireEvent.press(social.getByTestId("focus-social"));
+    fireEvent.press(social.getByTestId("focus-continue"));
+    expect(social.queryByTestId("interview-how")).toBeNull();
+    expect(social.queryByTestId("recap-talk-to-log")).toBeNull();
+  });
+});

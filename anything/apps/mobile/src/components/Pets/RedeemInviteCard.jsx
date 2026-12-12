@@ -5,15 +5,19 @@ import { useTranslation } from "react-i18next";
 import { COLORS } from "@/constants/theme";
 import { useRedeemInviteCode, inviteErrorKey } from "@/hooks/useInviteCodes";
 import useSelectedPetStore from "@/store/selectedPetStore";
+import { useSmartEntryInfo } from "@/hooks/useSmartEntryStatus";
+import { ROLE_FAMILY, ROLE_OWNER } from "@/utils/petPermissions";
 
 // "I have a code": joining a dog someone shared with a code. On success the dog is selected and the app opens on it —
-// also for a brand-new account that came here from onboarding.
+// also for a brand-new account that came here from onboarding. Someone who may log for the pet (family) and has Quick add
+// lands on its guided questions instead: what the owner already filled in, what is missing, and reminders to set.
 export default function RedeemInviteCard({ initialCode = "" }) {
   const { t } = useTranslation();
   const router = useRouter();
   const [code, setCode] = useState(initialCode);
   const redeem = useRedeemInviteCode();
   const setSelectedPetId = useSelectedPetStore((s) => s.setSelectedPetId);
+  const smartEntry = useSmartEntryInfo();
   const ready = code.replace(/[\s-]/g, "").length >= 12 && !redeem.isPending;
 
   const join = () => {
@@ -22,6 +26,10 @@ export default function RedeemInviteCard({ initialCode = "" }) {
       onSuccess: (data) => {
         setCode("");
         if (data?.pet_id != null) setSelectedPetId(data.pet_id);
+        if (data?.pet_id != null && smartEntry.enabled && [ROLE_OWNER, ROLE_FAMILY].includes(data?.role)) {
+          router.replace("/quick-add?guided=1&joined=1");
+          return;
+        }
         Alert.alert(t("inviteCode.joinedTitle"), t("inviteCode.joinedBody", { name: data?.pet_name }));
         router.replace("/(tabs)");
       },

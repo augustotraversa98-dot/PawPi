@@ -30,6 +30,7 @@ import { ModerationMenu } from "@/components/moderation/ModerationMenu";
 import { usePostBarks } from "@/hooks/useFeedPosts";
 import { PetAvatar } from "@/components/Pets/PetAvatar";
 import { DailyShareButton } from "./DailyShareButton";
+import { PawersModal } from "./PawersModal";
 import { PawablePhoto } from "./PawablePhoto";
 import { FeedVideo } from "./FeedVideo";
 import { formatRelativeTime } from "@/utils/relativeTime";
@@ -67,6 +68,9 @@ export const PostDetailModal = memo(function PostDetailModal({
   // Caption edit state (ticket 2.65). localCaption holds the just-saved text so
   // the modal reflects the edit immediately even before the feed cache refreshes.
   const [editing, setEditing] = useState(false);
+  const [pawersOpen, setPawersOpen] = useState(false);
+  // Mounted from the first open on, so the sheet can animate closed (and its dim fade out) instead of vanishing.
+  const [pawersMounted, setPawersMounted] = useState(false);
   const [draft, setDraft] = useState("");
   const [savingCaption, setSavingCaption] = useState(false);
   const [localCaption, setLocalCaption] = useState(null);
@@ -195,27 +199,35 @@ export const PostDetailModal = memo(function PostDetailModal({
       onRequestClose={handleRequestClose}
     >
       <View style={{ flex: 1, backgroundColor: COLORS.cream }}>
-        {/* Header */}
+        {/* Header. More room under the sheet's rounded top corners (Tats, 2026-12-12: the X and the trash/share
+            icons sat almost on the curve): a deeper top inset, wider side padding, and equal-width side slots so
+            the title stays centred and truncates instead of pushing the icons out. */}
         <View
+          testID="post-detail-header"
           style={{
-            paddingTop: sheetTop + 6,
-            paddingHorizontal: 20,
+            paddingTop: sheetTop + 16,
+            paddingHorizontal: SPACING.xxl,
             paddingBottom: 14,
             backgroundColor: COLORS.card,
             flexDirection: "row",
             alignItems: "center",
-            justifyContent: "space-between",
+            gap: SPACING.md,
             borderBottomWidth: 1,
             borderBottomColor: COLORS.peach,
           }}
         >
-          <PressableScale accessibilityLabel={t("common.close")} hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }} onPress={handleCloseX} accessibilityRole="button">
-            <X size={22} color={COLORS.mutedBrown} />
-          </PressableScale>
-          <Text style={[TYPE.headline, { color: COLORS.warmBrown }]}>
+          <View style={{ flex: 1, alignItems: "flex-start" }}>
+            <PressableScale accessibilityLabel={t("common.close")} hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }} onPress={handleCloseX} accessibilityRole="button">
+              <X size={22} color={COLORS.mutedBrown} />
+            </PressableScale>
+          </View>
+          <Text
+            numberOfLines={1}
+            style={[TYPE.headline, { color: COLORS.warmBrown, textAlign: "center", flexShrink: 1 }]}
+          >
             {t("feed.petMomentTitle")}
           </Text>
-          <View style={{ flexDirection: "row", alignItems: "center", gap: SPACING.lg }}>
+          <View style={{ flex: 1, flexDirection: "row", alignItems: "center", justifyContent: "flex-end", gap: SPACING.lg }}>
             {canDelete ? (
               <PressableScale onPress={onDelete} accessibilityLabel={t("feed.deletePostLabel")} accessibilityRole="button" hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}>
                 <Trash2 size={20} color={COLORS.coral} />
@@ -324,8 +336,8 @@ export const PostDetailModal = memo(function PostDetailModal({
             />
           )}
 
-          {/* Caption */}
-          <View style={{ padding: 18 }}>
+          {/* Caption. Tighter bottom (Tats, 2026-12-12), like the feed card: the row's 44pt tap targets already pad it. */}
+          <View style={{ padding: 18, paddingBottom: SPACING.xs }}>
             {editing ? (
               <View style={{ marginBottom: 16 }}>
                 <TextInput
@@ -387,7 +399,7 @@ export const PostDetailModal = memo(function PostDetailModal({
                 style={{
                   flexDirection: "row",
                   alignItems: "flex-start",
-                  marginBottom: 16,
+                  marginBottom: SPACING.md,
                 }}
               >
                 <Text style={[TYPE.body, { flex: 1, color: COLORS.warmBrown, lineHeight: 23 }]}>
@@ -434,7 +446,7 @@ export const PostDetailModal = memo(function PostDetailModal({
               style={{
                 flexDirection: "row",
                 alignItems: "center",
-                paddingTop: SPACING.md,
+                paddingTop: SPACING.xs,
                 borderTopWidth: 1,
                 borderTopColor: MATERIALS.hairline,
                 gap: SPACING.xl,
@@ -442,6 +454,12 @@ export const PostDetailModal = memo(function PostDetailModal({
             >
               <PressableScale
                 onPress={onToggleLike}
+                onLongPress={() => {
+                  setPawersMounted(true);
+                  setPawersOpen(true);
+                }}
+                delayLongPress={350}
+                accessibilityHint={t("feed.pawersModal.longPressHint")}
                 testID="detail-paw"
                 accessibilityRole="button"
                 accessibilityLabel={speciesT(t, post.pet_species, "feed.pawsCount", { count: pawsCount })}
@@ -483,10 +501,10 @@ export const PostDetailModal = memo(function PostDetailModal({
               paddingHorizontal: SPACING.lg,
               borderTopWidth: 1,
               borderTopColor: MATERIALS.hairline,
-              paddingTop: SPACING.lg,
+              paddingTop: SPACING.md,
             }}
           >
-            <Text style={[TYPE.callout, { fontWeight: "800", color: COLORS.warmBrown, marginBottom: SPACING.md }]}>
+            <Text style={[TYPE.callout, { fontWeight: "800", color: COLORS.warmBrown, marginBottom: SPACING.sm }]}>
               {speciesT(t, post.pet_species, "feedUi.postDetailModal.barksCount", { count: barksCount })}
             </Text>
             {loadingBarks ? (
@@ -494,9 +512,13 @@ export const PostDetailModal = memo(function PostDetailModal({
                 <ActivityIndicator size="small" color={COLORS.coral} />
               </View>
             ) : barks.length === 0 ? (
-              <View style={{ alignItems: "center", paddingVertical: SPACING.xl }}>
-                <PawMark size={28} color={COLORS.coral} />
-                <Text style={[TYPE.subhead, { color: COLORS.mutedBrown, marginTop: SPACING.sm }]}>
+              // Compact empty state (Tats, 2026-12-12: too much space): one centred line, the paws beside the text.
+              <View
+                testID="detail-no-barks"
+                style={{ flexDirection: "row", alignItems: "center", justifyContent: "center", gap: SPACING.sm, paddingVertical: SPACING.sm }}
+              >
+                <PawMark size={20} color={COLORS.coral} />
+                <Text style={[TYPE.subhead, { color: COLORS.mutedBrown }]}>
                   {speciesT(t, post.pet_species, "feed.noBarksYet")}
                 </Text>
               </View>
@@ -542,7 +564,7 @@ export const PostDetailModal = memo(function PostDetailModal({
                 alignItems: "center",
                 borderWidth: 1,
                 borderColor: MATERIALS.hairline,
-                marginTop: SPACING.xs,
+                marginTop: SPACING.sm,
               }}
             >
               <Text style={[TYPE.callout, { color: COLORS.coral, fontWeight: "700" }]}>
@@ -552,6 +574,10 @@ export const PostDetailModal = memo(function PostDetailModal({
           </View>
         </KeyboardAwareScrollView>
       </View>
+      {/* Who pawed (long press on the patitas count). Nested so it stacks over this sheet. */}
+      {pawersMounted ? (
+        <PawersModal visible={pawersOpen} postId={post?.id} onClose={() => setPawersOpen(false)} onBeforeNavigate={onClose} />
+      ) : null}
     </Modal>
   );
 });

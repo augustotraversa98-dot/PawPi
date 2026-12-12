@@ -148,14 +148,19 @@ describe("POST /smart-entry/parse", () => {
 });
 
 describe("POST /smart-entry/transcribe (dormant proxy)", () => {
-  // A one-second WAV: 8000 bytes of silence at 8000 bytes per second.
+  // A one-second WAV: 8000 bytes of silence, PCM mono 8 kHz 8-bit (8000 bytes per second).
   const wav = () => {
     const header = Buffer.alloc(44);
     header.write("RIFF", 0);
     header.writeUInt32LE(36 + 8000, 4);
     header.write("WAVEfmt ", 8);
     header.writeUInt32LE(16, 16);
-    header.writeUInt32LE(8000, 28);
+    header.writeUInt16LE(1, 20); // PCM
+    header.writeUInt16LE(1, 22); // mono
+    header.writeUInt32LE(8000, 24); // sample rate
+    header.writeUInt32LE(8000, 28); // byte rate
+    header.writeUInt16LE(1, 32); // block align
+    header.writeUInt16LE(8, 34); // bits per sample
     header.write("data", 36);
     header.writeUInt32LE(8000, 40);
     return Buffer.concat([header, Buffer.alloc(8000)]);

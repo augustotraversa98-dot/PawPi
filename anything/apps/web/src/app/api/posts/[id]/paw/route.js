@@ -3,7 +3,7 @@ import { auth } from "@/auth";
 import { safeNotify } from "@/app/api/utils/notify";
 import { withRequestContext } from "@/app/api/utils/requestContext";
 import { withRateLimit } from "@/app/api/utils/rateLimit";
-import { isBlockedBetween } from "@/app/api/utils/moderation";
+import { profileRowsFor } from "@/app/api/utils/currentUser";
 
 // Add a paw to a post
 async function POST(request, { params }) {
@@ -16,12 +16,8 @@ async function POST(request, { params }) {
     const authUserId = session.user.id;
     const postId = params.id;
 
-    // Get user profile
-    const userProfile = await sql`
-      SELECT id FROM user_profiles 
-      WHERE auth_user_id = ${authUserId}
-      LIMIT 1
-    `;
+    // Get user profile (already resolved by withRequestContext: no extra round trip)
+    const userProfile = await profileRowsFor(authUserId);
 
     if (userProfile.length === 0) {
       return Response.json(
@@ -32,10 +28,19 @@ async function POST(request, { params }) {
 
     const userId = userProfile[0].id;
 
-    // Check if post exists (user_id = the owner, the notification recipient)
+    // One round trip for: the post (user_id = the owner, the notification recipient), whether the pair is
+    // blocked in either direction (flow audit F2-05; same rule as isBlockedBetween: never for yourself),
+    // and whether the caller already pawed it. These were three sequential cross-region round trips
+    // (~170 ms each) on every paw tap (health sweep 2026-12-12).
     const post = await sql`
-      SELECT id, user_id FROM posts
-      WHERE id = ${postId} AND hidden_at IS NULL
+      SELECT p.id, p.user_id,
+             (p.user_id <> ${userId} AND app_user_is_blocked(${userId}, p.user_id)) AS blocked,
+             EXISTS (
+               SELECT 1 FROM post_paws pp
+               WHERE pp.post_id = p.id AND pp.user_id = ${userId}
+             ) AS already_pawed
+      FROM posts p
+      WHERE p.id = ${postId} AND p.hidden_at IS NULL
       LIMIT 1
     `;
 
@@ -43,19 +48,11 @@ async function POST(request, { params }) {
       return Response.json({ error: "Post not found" }, { status: 404 });
     }
 
-    // Blocked pair (either direction) cannot paw each other's posts (flow audit F2-05).
-    if (await isBlockedBetween(userId, post[0].user_id)) {
+    if (post[0].blocked === true) {
       return Response.json({ error: "You can't interact with this user" }, { status: 403 });
     }
 
-    // Check if already pawed
-    const existingPaw = await sql`
-      SELECT id FROM post_paws 
-      WHERE post_id = ${postId} AND user_id = ${userId}
-      LIMIT 1
-    `;
-
-    if (existingPaw.length > 0) {
+    if (post[0].already_pawed === true) {
       return Response.json({ message: "Already pawed" }, { status: 200 });
     }
 
@@ -111,12 +108,8 @@ async function DELETE(request, { params }) {
     const authUserId = session.user.id;
     const postId = params.id;
 
-    // Get user profile
-    const userProfile = await sql`
-      SELECT id FROM user_profiles 
-      WHERE auth_user_id = ${authUserId}
-      LIMIT 1
-    `;
+    // Get user profile (already resolved by withRequestContext: no extra round trip)
+    const userProfile = await profileRowsFor(authUserId);
 
     if (userProfile.length === 0) {
       return Response.json(

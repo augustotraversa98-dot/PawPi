@@ -3,6 +3,7 @@ import { auth } from "@/auth";
 import { withRequestContext, withSavepoint } from "@/app/api/utils/requestContext";
 import { isNotifV2Enabled } from "@/app/api/utils/notifV2";
 import { isValidTimeZone } from "@/app/api/utils/timezone";
+import { enforceRateLimit } from "@/app/api/utils/rateLimit";
 
 // PUT /api/user-profile/timezone — persist the signed-in owner's IANA time zone (notifications v2, PR 3a).
 //
@@ -59,6 +60,20 @@ async function PUT(request) {
     if (!(await postgresAcceptsZone(timezone))) {
       return Response.json({ error: "Unknown timezone" }, { status: 400 });
     }
+    const current = await sql`
+      SELECT timezone FROM user_profiles WHERE auth_user_id = ${session.user.id}
+    `;
+    if (current.length === 0) {
+      return Response.json({ error: "User profile not found" }, { status: 404 });
+    }
+    // The app reports the zone on every app entry; the same zone again is a no-op (no write, nothing counted).
+    if (current[0].timezone === timezone) {
+      return Response.json({ ok: true, timezone });
+    }
+    // A change moves the owner's calendar day (daily moments, streaks, care ring). Hopping between far-apart zones
+    // could otherwise open extra daily-moment slots, so changes are capped: plenty for a real trip, useless for hopping.
+    const limited = await enforceRateLimit("timezone_change", request);
+    if (limited) return limited;
     const rows = await sql`
       UPDATE user_profiles
       SET timezone = ${timezone}, updated_at = NOW()

@@ -2,6 +2,7 @@ import { auth } from "@/auth";
 import sql from "@/app/api/utils/sql";
 import { resolvePetLogOwner } from "@/app/api/utils/petLogAccess";
 import { withRequestContext } from "@/app/api/utils/requestContext";
+import { profileRowsFor } from "@/app/api/utils/currentUser";
 import { getCurrentWeight, isStoredWeight, logCurrentWeight } from "@/app/api/utils/petWeight";
 import { invalidWeightResponse } from "@/app/api/utils/invalidNumber";
 import { readClientWeight } from "@/lib/decimal";
@@ -21,9 +22,8 @@ async function GET(request) {
       return Response.json({ error: "petId is required" }, { status: 400 });
     }
 
-    const userProfile = await sql`
-      SELECT id FROM user_profiles WHERE auth_user_id = ${session.user.id}
-    `;
+    // The caller was already resolved at the top of the request transaction: no extra round trip (currentUser.js).
+    const userProfile = await profileRowsFor(session.user.id);
 
     if (!userProfile || userProfile.length === 0) {
       return Response.json(
@@ -68,8 +68,9 @@ async function GET(request) {
     const petRow = { ...pet[0], ...estimateColumnsOf(pet[0]._row) };
     delete petRow._row;
 
-    // Get medical profile
-    const medicalProfile = await sql`
+    // Medical profile and current weight together: both statements go out without waiting for each other.
+    const [medicalProfile, currentWeight] = await Promise.all([
+      sql`
       SELECT 
         id,
         microchip_id,
@@ -86,14 +87,9 @@ async function GET(request) {
         medical_notes
       FROM pet_medical_profiles
       WHERE pet_id = ${petId} AND owner_user_id = ${petOwnerId} AND deleted_at IS NULL
-    `;
-
-    const currentWeight = await getCurrentWeight(
-      petId,
-      petOwnerId,
-      pet[0].weight,
-      pet[0].weight_unit,
-    );
+    `,
+      getCurrentWeight(petId, petOwnerId, pet[0].weight, pet[0].weight_unit),
+    ]);
 
     return Response.json({
       pet: presentPet(petRow),

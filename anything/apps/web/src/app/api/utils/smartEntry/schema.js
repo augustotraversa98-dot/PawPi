@@ -13,6 +13,12 @@ export const ITEM_TYPES = Object.freeze([
   "allergy",
   "condition",
   "vet_note",
+  // The owner asks what PawPi can do or how to start ("¿qué podés hacer?"). Never saved: normalize.js turns it into an
+  // unsupported item with reason "help", and the app answers with what it can do for that pet.
+  "help",
+  // The owner asks which vaccines the pet needs, which are mandatory or due ("¿qué vacunas le tengo que dar?"). Never saved:
+  // the app answers from the Argentina checklist and what is on the pet's file (reason "vaccines").
+  "vaccine_question",
   // The owner is LOOKING for something (a vet near them, a free slot, a walker, a product in stock), not recording it. Never
   // saved: normalize.js turns it into an unsupported item with reason "search" that the app offers to run.
   "search",
@@ -23,9 +29,12 @@ export const CONFIDENCE = Object.freeze(["high", "medium", "low"]);
 
 export const LOG_KINDS = Object.freeze(["food", "walk", "poo", "pee", "vomit", "wellness"]);
 export const ROUTINE_KINDS = Object.freeze(["feeding", "walk", "medication"]);
+export const USUALS = Object.freeze(["usual", "changed"]);
+export const APPETITES = Object.freeze(["low", "normal", "high"]);
+export const SEARCH_KINDS = Object.freeze(["product", "service"]);
 export const CARE_TYPES = Object.freeze(["vaccine", "flea_tick", "deworming", "heartworm", "medication", "other"]);
 export const TREATMENT_TYPES = Object.freeze(["flea_tick", "deworming", "heartworm", "other"]);
-// What a Medical Care routine can repeat. "once" can be said by the owner but NOT saved as a reminder (see normalize.js).
+// What a Medical Care routine can repeat. "once" (a single reminder on its day) is accepted too, see normalize.js.
 export const REPEATS = Object.freeze(["daily", "weekly", "biweekly", "monthly", "every_3_months", "every_6_months", "yearly"]);
 export const REPEAT_MONTHS = Object.freeze({ monthly: 1, every_3_months: 3, every_6_months: 6, yearly: 12 });
 // The longest period one spoken sentence may log day by day, and the longest course of treatment.
@@ -42,7 +51,9 @@ export const TYPE_FIELDS = Object.freeze({
   vet_appointment: ["title", "appointment_date", "appointment_time", "clinic", "veterinarian", "reason", "notes"],
   weight: ["weight", "weight_unit", "date", "notes"],
   // end_date: the same log on every day from `date` to `end_date` ("we walked 30 minutes every morning this week").
-  health_log: ["log_kind", "date", "end_date", "time", "notes", "duration_minutes", "distance_km", "episodes", "food_name", "amount"],
+  // usual: usual | changed — the trackers' "Same as usual / Something changed", for any kind of log.
+  // appetite (food): low | normal | high. "Tampoco come mucho" is food with appetite low (the trackers' "something changed").
+  health_log: ["log_kind", "date", "end_date", "time", "notes", "duration_minutes", "distance_km", "episodes", "food_name", "amount", "appetite", "usual"],
   // course_days: a course with a length ("for 7 days"); the server turns it into the reminder's end_date.
   routine: ["routine_kind", "times", "name", "dose", "notes", "course_days"],
   reminder: ["title", "care_type", "next_due", "repeat", "times", "course_days"],
@@ -50,7 +61,10 @@ export const TYPE_FIELDS = Object.freeze({
   condition: ["condition", "status", "diagnosed_date", "notes"],
   vet_note: ["note", "note_date", "vet_name"],
   // query: the search in the owner's own words ("vets near me", "peluquería el sábado").
-  search: ["query"],
+  // search_kind: product (something to buy: food, a toy, a flea pipette) | service (a vet, groomer, walker, place).
+  search: ["query", "search_kind"],
+  help: [],
+  vaccine_question: [],
   unsupported: [],
 });
 
@@ -121,7 +135,8 @@ export const PROPOSE_TOOL = Object.freeze({
           }),
         },
         question: { type: "string", description: "One short question if something essential is missing or ambiguous, else empty." },
-        question_field: { type: "string", enum: ["", ...FIELD_KEYS] },
+        // "days": which days of a period something happened on (see the prompt's rule 16).
+        question_field: { type: "string", enum: ["", ...FIELD_KEYS, "days"] },
       }),
     },
   }),

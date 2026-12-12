@@ -81,7 +81,7 @@ describe("useVisitorLang", () => {
 
 describe("<html lang> from the server render to the browser", () => {
   function Root({ search = "" }) {
-    const pathname = "/provider";
+    const pathname = "/p/tag/abc";
     const lang = useRootVisitorLang(pathname, search);
     return <main data-lang={documentLang(pathname, search, lang)} />;
   }
@@ -96,6 +96,7 @@ describe("<html lang> from the server render to the browser", () => {
 
   it("hydrates without a mismatch, then takes the viewer's language", async () => {
     browserSpeaks("en-US");
+    window.history.replaceState(null, "", "/p/tag/abc");
     const container = document.createElement("div");
     container.innerHTML = renderToString(<Root />);
     expect(container.firstChild.dataset.lang).toBe("es-AR");
@@ -109,5 +110,13 @@ describe("<html lang> from the server render to the browser", () => {
     expect(errors).not.toHaveBeenCalled();
     expect(container.firstChild.dataset.lang).toBe("en");
     act(() => root.unmount());
+  });
+
+  it("opens the business panel in the computer's language; ?lang still wins", () => {
+    browserSpeaks("en-US");
+    window.history.replaceState(null, "", "/provider/calendar");
+    expect(getVisitorLang()).toBe("en");
+    window.history.replaceState(null, "", "/provider/calendar?lang=es");
+    expect(getVisitorLang()).toBe("es");
   });
 });

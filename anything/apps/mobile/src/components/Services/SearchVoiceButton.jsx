@@ -35,6 +35,7 @@ export function useSearchVoice({ onText }) {
     onText,
     maxLength: MAX_QUERY,
     maxSeconds: Math.min(SEARCH_MAX_SECONDS, info.maxSeconds || SEARCH_MAX_SECONDS),
+    live: info.live,
   });
   const voice = info.voice ? recorded : dictation;
   const mode = voice.mode === "recorded" ? "recorded" : "dictation";

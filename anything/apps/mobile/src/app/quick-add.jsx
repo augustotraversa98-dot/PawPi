@@ -10,6 +10,8 @@ import { COLORS, TYPE, RADIUS, SPACING, MATERIALS } from "@/constants/theme";
 import { Button } from "@/components/ui";
 import KeyboardAwareScrollView from "@/components/KeyboardAwareScrollView";
 import ReviewItemCard from "@/components/SmartEntry/ReviewItemCard";
+import SavedSummary from "@/components/SmartEntry/SavedSummary";
+import FollowUpCard from "@/components/SmartEntry/FollowUpCard";
 import VoiceControls from "@/components/SmartEntry/VoiceControls";
 import { useCurrentPet, usePetProfile } from "@/hooks/usePetProfile";
 import { useSmartEntryInfo } from "@/hooks/useSmartEntryStatus";
@@ -19,10 +21,20 @@ import useRoutinesStore from "@/store/routinesStore";
 import { useIsOnline } from "@/utils/connectivity";
 import { getLocalPostDateString } from "@/utils/dateUtils";
 import { canDoOnPet } from "@/utils/petPermissions";
-import { MAX_TEXT_LENGTH, reportQuickAddSaved, requestProposal } from "@/utils/smartEntry/api";
+import { MAX_TEXT_LENGTH, fetchKnownTopics, reportQuickAddSaved, requestProposal } from "@/utils/smartEntry/api";
 import { itemsToSave, toDrafts } from "@/utils/smartEntry/review";
 import { saveDrafts } from "@/utils/smartEntry/save";
-import { guidedTopicsFor } from "@/utils/smartEntry/guided";
+import { guidedTopicsFor, readTopicsParam } from "@/utils/smartEntry/guided";
+import { firstNameOf, planCatchUp } from "@/utils/smartEntry/catchUp";
+import GuidedIntro from "@/components/SmartEntry/GuidedIntro";
+import HelpCard from "@/components/SmartEntry/HelpCard";
+import VaccineAdviceCard from "@/components/SmartEntry/VaccineAdviceCard";
+import { formatDisplayDate } from "@/utils/canonicalDateTime";
+import { ownerNameOfPet } from "@/utils/petPermissions";
+import { applyAnswer, openQuestions, questionKey } from "@/utils/smartEntry/followUp";
+import { sayLine, stopQuestion } from "@/utils/smartEntry/playAudio";
+import { deleteEntry, newEntryId, readEntry, saveEntry } from "@/utils/smartEntry/drafts";
+import { useAuthStore } from "@/utils/auth/store";
 import { searchRoute } from "@/utils/voiceRoute";
 import { trackFunnel } from "@/telemetry/track";
 
@@ -33,8 +45,15 @@ import { trackFunnel } from "@/telemetry/track";
 // own dictation, when the build has it. Pets: the owner can talk about all the pets they may log for; each item says which
 // pet it is for and can be changed. Guided (?guided=1): one question at a time about the active pet, e.g. after onboarding.
 // From the Voice tab (?text=…): the box opens with what was said, so the owner checks it and taps Review.
+// Follow-up: what the server could not tell ("¿Qué días corrió?", "¿Cuándo se la dieron?") is asked one question at a time
+// above the cards, with the likely answers as chips and a mic to just say it; after a spoken take it is also read aloud
+// when the server can. Answers only fill the cards; the owner still taps Save.
+// Drafts (?draft=<id>): what was said and the review are saved on the phone as they change, so leaving never loses them;
+// the Voice tab lists drafts to continue or delete, and what was saved (history). See utils/smartEntry/drafts.
 
 const MAX_PETS = 10;
+const join = (...parts) => parts.map((p) => String(p || "").trim()).filter(Boolean).join(" ");
+const KNOWN_TIMEOUT_MS = 5000;
 
 const card = {
   backgroundColor: MATERIALS.surface,
@@ -52,6 +71,15 @@ export default function QuickAddScreen() {
   const queryClient = useQueryClient();
   const params = useLocalSearchParams?.() || {};
   const guided = params.guided === "1" || params.guided === "true";
+  // From the Voice tab, what was said is read right away (Review runs by itself once):
+  //   ?conversation=1 (Conversación; ?talk=1 from older links): PawPi says what it understood and asks what is missing OUT
+  //     LOUD, one question at a time, listening for each answer; the cards are a short summary until the questions are
+  //     done, then the full form opens to check, save or keep as a draft.
+  //   ?review=1 (Nota de voz): straight to the full form.
+  const hasText = typeof params.text === "string" && params.text.trim().length > 0;
+  const conversation = !guided && hasText && (params.conversation === "1" || params.talk === "1");
+  const autoReview = conversation || (!guided && hasText && params.review === "1");
+  const [showForm, setShowForm] = useState(!conversation);
   const { data: pet } = useCurrentPet();
   const { data: allPets } = usePetProfile();
   const info = useSmartEntryInfo();
@@ -68,10 +96,35 @@ export default function QuickAddScreen() {
   }, [pet, allPets, guided]);
   const petNames = pets.map((p) => p.name).filter(Boolean);
 
-  const topics = useMemo(() => (guided && pet ? guidedTopicsFor(pet.species) : []), [guided, pet]);
+  // Guided: first read what is already on file, so only what is missing is asked (?joined=1: the pet was just joined with a
+  // code, so the opening card says what the other person filled in). Nothing is shown until it is known, so the questions
+  // never change under the person; a slow or failed read (null) just asks everything.
+  const joined = guided && (params.joined === "1" || params.joined === "true");
+  const [known, setKnown] = useState(undefined);
+  useEffect(() => {
+    if (!guided || pet?.id == null || !enabled) return undefined;
+    let alive = true;
+    const slow = setTimeout(() => alive && setKnown((k) => (k === undefined ? null : k)), KNOWN_TIMEOUT_MS);
+    fetchKnownTopics({ petId: pet.id, today: getLocalPostDateString() }).then((topicsKnown) => {
+      if (alive) setKnown((k) => (k === undefined ? topicsKnown : k));
+    });
+    return () => {
+      alive = false;
+      clearTimeout(slow);
+    };
+  }, [guided, pet?.id, enabled]);
+  // ?topics=…: onboarding's first interview asks only about what the owner picked (Health and/or Tracking).
+  const onlyTopics = useMemo(() => (guided ? readTopicsParam(params.topics) : null), [guided, params.topics]);
+  const plan = useMemo(
+    () =>
+      guided && pet && known !== undefined ? planCatchUp(guidedTopicsFor(pet.species, onlyTopics), known, getLocalPostDateString()) : null,
+    [guided, pet, known, onlyTopics],
+  );
+  const topics = plan ? plan.ask : [];
   const [step, setStep] = useState(0);
   const topic = guided ? topics[step] : undefined;
-  const finishedGuide = guided && step >= topics.length;
+  const finishedGuide = guided && !!plan && step >= topics.length;
+  const person = firstNameOf(useAuthStore((st) => st.auth?.user?.name));
 
   // ?text=…: what was said on the Voice tab, ready to check and send with Review (the consent says the text goes to the
   // server when the owner taps Review, so it is never sent on arrival).
@@ -81,16 +134,44 @@ export default function QuickAddScreen() {
   const [reading, setReading] = useState(false);
   const [problem, setProblem] = useState(null); // offline | busy | disabled | denied | failed | nothing
   const [review, setReview] = useState(null); // { petId, today, drafts, questions }
+  // An answer instead of a review: { kind: "help" | "vaccines", spoken, today } while Quick add answers "¿qué podés hacer?"
+  // (HelpCard) or "¿qué vacunas necesita?" (VaccineAdviceCard), else null.
+  const [help, setHelp] = useState(null);
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(() => new Set());
   const [result, setResult] = useState(null); // { saved, failed: string[] }
+  const [skipped, setSkipped] = useState(() => new Set()); // follow-up questions the owner chose not to answer
+  const userId = useAuthStore((st) => st.auth?.user?.id);
+  // This sentence's draft: a restored one (?draft=…) or a new one. Guided mode keeps no drafts.
+  const entryId = useRef(typeof params.draft === "string" && params.draft ? params.draft : newEntryId());
+  const [restoring, setRestoring] = useState(typeof params.draft === "string" && !!params.draft);
   // Refs, so a second tap in the same frame cannot start a second request or send an item twice.
   const busy = useRef(false);
   const savedRef = useRef(new Set());
 
+  // ?draft=…: put the saved sentence and review back, with what was already saved locked (never sent twice).
+  useEffect(() => {
+    if (!restoring) return undefined;
+    let alive = true;
+    readEntry(userId, entryId.current).then((entry) => {
+      if (!alive) return;
+      if (entry) {
+        setText(String(entry.text || "").slice(0, MAX_TEXT_LENGTH));
+        const ids = new Set(Array.isArray(entry.savedIds) ? entry.savedIds : []);
+        savedRef.current = ids;
+        setSaved(new Set(ids));
+        if (entry.review && Array.isArray(entry.review.drafts)) setReview(entry.review);
+      }
+      setRestoring(false);
+    });
+    return () => {
+      alive = false;
+    };
+  }, [restoring, userId]);
+
   // Voice writes into the same box; the words stay editable and nothing is sent until Review. `spoken` only tells the
   // anonymous behaviour counts (0194) whether this sentence came by voice or was typed.
-  const spoken = useRef(false);
+  const spoken = useRef(typeof params.text === "string" && params.text.trim().length > 0);
   const onSpoken = (value) => {
     spoken.current = true;
     setText(value);
@@ -101,6 +182,8 @@ export default function QuickAddScreen() {
     maxLength: MAX_TEXT_LENGTH,
     maxSeconds: info.maxSeconds,
     keyterms: petNames,
+    live: info.live,
+    petId: pet?.id,
   });
   const voice = info.voice ? recorded : dictation;
 
@@ -119,6 +202,7 @@ export default function QuickAddScreen() {
     if (!canReview || busy.current) return;
     busy.current = true;
     setReading(true);
+    setHelp(null);
     setProblem(null);
     const today = getLocalPostDateString();
     const locale = String(i18n?.language || "es").startsWith("en") ? "en" : "es";
@@ -131,6 +215,8 @@ export default function QuickAddScreen() {
       species: pet.species,
       topic,
       input: spoken.current ? "voice" : "text",
+      // The Voice tab's conversation arrives as "PawPi: …" questions and the owner's answers.
+      conversation: /^PawPi:/m.test(text),
     });
     busy.current = false;
     setReading(false);
@@ -143,21 +229,57 @@ export default function QuickAddScreen() {
       setProblem(guided ? "nothingGuided" : "nothing");
       return;
     }
+    // Claude read only a request for help ("¿qué podés hacer?"): the answer and three ways to start, nothing to review.
+    const answers = drafts.filter((d) => d.type === "unsupported" && (d.fields.reason === "help" || d.fields.reason === "vaccines"));
+    if (!guided && answers.length > 0 && answers.length === drafts.length) {
+      setHelp({ kind: answers.some((d) => d.fields.reason === "vaccines") ? "vaccines" : "help", spoken: spoken.current, today });
+      setText("");
+      spoken.current = false;
+      return;
+    }
     // Claude read only a search ("vets near me"): nothing to review, so the search opens straight away.
     const searches = drafts.filter((d) => d.type === "unsupported" && d.fields.reason === "search");
     if (!guided && searches.length === drafts.length) {
-      openSearch(searches[0].fields.query || searches[0].quote || text.trim());
+      openSearch(searches[0].fields.query || searches[0].quote || text.trim(), searches[0].fields.search_kind);
       return;
     }
     savedRef.current = new Set();
     setSaved(new Set());
     setResult(null);
-    setReview({ petId: pet.id, today, drafts, questions: answer.questions });
+    setSkipped(new Set());
+    // spoken: the sentence came by voice, so the follow-up questions are read aloud too (when the server can).
+    // Conversation: the first question is said after what PawPi understood ("Anoté 2 cosas.").
+    const first = openQuestions(answer.questions, drafts, { skipped: new Set(), saved: new Set() })[0];
+    setReview({
+      petId: pet.id,
+      today,
+      drafts,
+      questions: answer.questions,
+      spoken: spoken.current || conversation,
+      locale,
+      leadKey: first ? questionKey(first) : null,
+      // Which reading this is (kept through edits): PawPi's closing line is said once per reading.
+      readAt: Date.now(),
+    });
   };
 
+  // From the Voice tab: Review runs by itself once, as soon as it can.
+  const autoReviewed = useRef(false);
+  useEffect(() => {
+    if (!autoReview || restoring || autoReviewed.current || review || !canReview) return;
+    autoReviewed.current = true;
+    handleReview();
+  });
+
   // A search Claude found in what was said: the full Services search runs the words (free slots, near me, in stock).
-  const openSearch = (query) => {
+  // Something to buy ("alimento para Mango") opens the shop search instead; checkout stays there, after the owner confirms.
+  const openSearch = (query, kind) => {
     if (!query) return;
+    if (kind === "product") {
+      trackFunnel("voice", "voice_search_review");
+      router.push({ pathname: "/shop-search", params: { q: String(query).trim().slice(0, 200) } });
+      return;
+    }
     trackFunnel("voice", "voice_search_review");
     router.push(searchRoute(query));
   };
@@ -176,7 +298,15 @@ export default function QuickAddScreen() {
   const updateDraft = (id, change) =>
     setReview((current) => ({ ...current, drafts: current.drafts.map((d) => (d.id === id ? change(d) : d)) }));
   const toggle = (id) => updateDraft(id, (d) => ({ ...d, selected: !d.selected }));
-  const changeField = (id, key, value) => updateDraft(id, (d) => ({ ...d, fields: { ...d.fields, [key]: value } }));
+  const changeField = (id, key, value) =>
+    updateDraft(id, (d) => {
+      const fields = { ...d.fields, [key]: value };
+      // A new start or end day makes the picked days stale: the follow-up asks again.
+      if ((key === "date" || key === "end_date") && Array.isArray(fields.days)) delete fields.days;
+      // Picking a repeat on the card answers "¿se repite?" too.
+      if (key === "repeat") return { ...d, fields, repeatConfirmed: true };
+      return { ...d, fields };
+    });
   // A suggested reminder follows the record it came from.
   const changePet = (id, petId) =>
     setReview((current) => ({
@@ -185,6 +315,43 @@ export default function QuickAddScreen() {
     }));
 
   const chosen = review ? itemsToSave(review.drafts, saved) : [];
+
+  // The next follow-up question, if any.
+  const followUps = review ? openQuestions(review.questions, review.drafts, { skipped, saved }) : [];
+  const followUp = followUps[0];
+  const answerFollowUp = (question, value) =>
+    setReview((current) => ({
+      ...current,
+      drafts: current.drafts.map((d) => {
+        if (d.id === question.item_id) return applyAnswer(d, question.field, value);
+        // "Única vez": one reminder on that day, and the date also goes on the vaccine / treatment record as its next dose.
+        const asked = current.drafts.find((x) => x.id === question.item_id);
+        if (question.field === "repeat" && value === "once" && asked?.linkedTo === d.id && asked.fields.next_due) {
+          const key = d.type === "vaccination" ? "expires_on" : d.type === "preventive_treatment" ? "next_due" : null;
+          if (key && !d.fields[key]) return { ...d, fields: { ...d.fields, [key]: asked.fields.next_due } };
+        }
+        // The pet of a record is the pet of its suggested reminder too.
+        if (question.field === "pet" && d.linkedTo === question.item_id) return { ...d, petId: value };
+        return d;
+      }),
+    }));
+  const skipFollowUp = (question) => setSkipped((current) => new Set([...current, questionKey(question)]));
+
+  // Conversation: when nothing is left to ask, PawPi says so (out loud when the server can) and the full form opens to
+  // check, save or keep as a draft. Said once per review.
+  const understood = review ? t("smartEntry.talk.understood", { count: review.drafts.length }) : "";
+  const [talkLine, setTalkLine] = useState(null);
+  const talkSound = useRef(null);
+  const toldDone = useRef(null);
+  useEffect(() => {
+    if (!conversation || !review || followUp || saving || saved.size > 0 || toldDone.current === review.readAt) return;
+    toldDone.current = review.readAt;
+    setShowForm(true);
+    const line = join(review.leadKey ? "" : understood, t("smartEntry.talk.done"));
+    setTalkLine(line);
+    sayLine({ text: line, locale: review.locale, petId: review.petId, speak: info.speak, current: talkSound });
+  });
+  useEffect(() => () => stopQuestion(talkSound), []);
 
   const handleSave = async () => {
     if (busy.current || !review) return;
@@ -205,7 +372,15 @@ export default function QuickAddScreen() {
         setSaved(new Set(savedRef.current));
       },
       // A period that failed part way: the retry starts at the day that failed, so no day is logged twice.
-      onResume: (id, day) => changeField(id, "date", day),
+      onResume: (id, day) =>
+        updateDraft(id, (d) => ({
+          ...d,
+          fields: {
+            ...d.fields,
+            date: day,
+            ...(Array.isArray(d.fields.days) ? { days: d.fields.days.filter((x) => x >= day) } : {}),
+          },
+        })),
     });
     outcome.queryKeys.forEach((queryKey) => queryClient.invalidateQueries({ queryKey }));
     if (outcome.saved.length > 0) {
@@ -222,6 +397,10 @@ export default function QuickAddScreen() {
     if (saved.size > 0) {
       setText("");
       spoken.current = false;
+      // What was saved stays in the history; the next sentence is a new draft.
+      entryId.current = newEntryId();
+      savedRef.current = new Set();
+      setSaved(new Set());
     }
     setReview(null);
     setResult(null);
@@ -229,6 +408,38 @@ export default function QuickAddScreen() {
   };
 
   const allDone = !!review && saved.size > 0 && chosen.length === 0 && (result?.failed.length ?? 0) === 0;
+
+  // "Listo" leaves once: a second tap while the screen closes would also close the screen below it.
+  const leaving = useRef(false);
+  const finish = () => {
+    if (leaving.current) return;
+    leaving.current = true;
+    goBackOr(router, "/(tabs)/health");
+  };
+
+  // Keep the draft as it changes (a short pause first). Saved everything → it moves to the history. Emptied → removed.
+  useEffect(() => {
+    if (guided || restoring || !userId) return undefined;
+    const timer = setTimeout(() => {
+      const words = text.trim();
+      if (!words && !review) {
+        deleteEntry(userId, entryId.current);
+        return;
+      }
+      const savedIds = [...saved];
+      const submitted = !!review && savedIds.length > 0 && review.drafts.every((d) => saved.has(d.id) || !d.selected);
+      saveEntry(userId, {
+        id: entryId.current,
+        status: submitted ? "submitted" : "draft",
+        text: words,
+        petId: pet?.id ?? null,
+        review: review || null,
+        savedIds,
+        savedTypes: review ? review.drafts.filter((d) => saved.has(d.id)).map((d) => d.type) : [],
+      });
+    }, 600);
+    return () => clearTimeout(timer);
+  }, [guided, restoring, userId, text, review, saved, pet?.id]);
 
   const header = (
     <View
@@ -275,13 +486,38 @@ export default function QuickAddScreen() {
       );
     }
 
+    if (guided && !plan) {
+      return (
+        <View testID="quick-add-guided-loading" style={{ alignItems: "center", padding: SPACING.xl }}>
+          <ActivityIndicator color={COLORS.coral} />
+        </View>
+      );
+    }
+
+    // The opening card: on the first question, or alone when nothing is left to ask.
+    const intro = guided && step === 0 && (
+      <GuidedIntro
+        person={person}
+        pet={pet}
+        ownerName={joined ? ownerNameOfPet(pet) : null}
+        joined={joined}
+        plan={plan}
+        speak={info.speak}
+        locale={String(i18n?.language || "es").startsWith("en") ? "en" : "es"}
+        addRoutine={(routine) => useRoutinesStore.getState().addRoutine(routine)}
+      />
+    );
+
     if (finishedGuide) {
       return (
+        <>
+          {topics.length === 0 && intro}
         <View testID="quick-add-guided-done" style={card}>
           <Text style={[TYPE.headline, { color: COLORS.warmBrown, fontWeight: "800" }]}>{t("smartEntry.guided.doneTitle")}</Text>
           <Text style={[TYPE.body, { color: COLORS.warmBrown }]}>{t("smartEntry.guided.doneBody", { name: pet?.name || "" })}</Text>
           <Button testID="quick-add-guided-finish" title={t("smartEntry.done")} onPress={() => goBackOr(router, "/(tabs)/health")} />
         </View>
+        </>
       );
     }
 
@@ -291,7 +527,13 @@ export default function QuickAddScreen() {
           {t("smartEntry.guided.progress", { current: step + 1, total: topics.length })}
         </Text>
         <Text accessibilityRole="header" style={[TYPE.headline, { color: COLORS.warmBrown, fontWeight: "800" }]}>
-          {t(`smartEntry.guided.topic.${topic}`, { name: pet?.name || "" })}
+          {plan?.overdue.includes(topic)
+            ? t("smartEntry.catchUp.overdueQuestion", {
+                what: t(`smartEntry.catchUp.label.${topic}`),
+                name: pet?.name || "",
+                date: formatDisplayDate(known?.[topic]?.due),
+              })
+            : t(`smartEntry.guided.topic.${topic}`, { name: pet?.name || "" })}
         </Text>
         <Text style={[TYPE.subhead, { color: COLORS.mutedBrown }]}>{t(`smartEntry.guided.hint.${topic}`)}</Text>
       </View>
@@ -300,6 +542,7 @@ export default function QuickAddScreen() {
     if (!review) {
       return (
         <>
+          {intro}
           {guided ? guidedHeader : <Text style={[TYPE.body, { color: COLORS.warmBrown }]}>{t("smartEntry.intro")}</Text>}
           <TextInput
             testID="quick-add-text"
@@ -310,6 +553,7 @@ export default function QuickAddScreen() {
               setText(next);
               if (!next.trim()) spoken.current = false;
               if (problem) setProblem(null);
+              if (help) setHelp(null);
             }}
             editable={!reading}
             multiline
@@ -335,6 +579,45 @@ export default function QuickAddScreen() {
               {t("smartEntry.problem.offline")}
             </Text>
           )}
+          {help?.kind === "vaccines" && !reading && (
+            <VaccineAdviceCard
+              pet={pet}
+              today={help.today}
+              locale={String(i18n?.language || "es").startsWith("en") ? "en" : "es"}
+              info={info}
+              speakAloud={help.spoken}
+              onFindVet={() => {
+                setHelp(null);
+                openSearch(t("smartEntry.followUp.bookVetQuery"));
+              }}
+              onFillIn={() => {
+                setHelp(null);
+                router.replace("/quick-add?guided=1");
+              }}
+              onOpenVet={(vet) => router.push({ pathname: "/service/provider", params: { slug: vet.slug } })}
+            />
+          )}
+          {help?.kind === "help" && !reading && (
+            <HelpCard
+              pet={pet}
+              today={help.today}
+              locale={String(i18n?.language || "es").startsWith("en") ? "en" : "es"}
+              info={info}
+              speakAloud={help.spoken}
+              onComplete={() => {
+                setHelp(null);
+                router.replace("/quick-add?guided=1");
+              }}
+              onRecords={() => {
+                setHelp(null);
+                router.push({ pathname: "/(tabs)/health", params: { section: "vet-record" } });
+              }}
+              onReminder={() => {
+                setHelp(null);
+                setText(t("smartEntry.help.reminderStart"));
+              }}
+            />
+          )}
           {online && !!problem && (
             <View testID={`quick-add-problem-${problem}`} accessibilityLiveRegion="polite" style={card}>
               <Text style={[TYPE.body, { color: COLORS.warmBrown }]}>{t(`smartEntry.problem.${problem}`)}</Text>
@@ -356,22 +639,51 @@ export default function QuickAddScreen() {
       );
     }
 
+    // Everything saved: the form gives way to what was saved, with one button out (nothing left to save twice).
+    if (allDone) {
+      return (
+        <>
+          {guidedHeader}
+          <SavedSummary drafts={review.drafts.filter((d) => saved.has(d.id))} count={saved.size} />
+          {guided ? (
+            <Button testID="quick-add-guided-next" title={t("smartEntry.guided.next")} onPress={nextQuestion} />
+          ) : (
+            <Button testID="quick-add-done" title={t("smartEntry.done")} onPress={finish} />
+          )}
+          <Button testID="quick-add-start-over" variant="ghost" title={t("smartEntry.newEntry")} onPress={startOver} />
+        </>
+      );
+    }
+
     return (
       <>
         {guidedHeader}
         <Text style={[TYPE.body, { color: COLORS.warmBrown }]}>{t("smartEntry.reviewIntro")}</Text>
-        {review.questions.length > 0 && (
-          <View testID="quick-add-questions" style={card}>
-            <Text style={[TYPE.headline, { color: COLORS.warmBrown, fontWeight: "800" }]}>{t("smartEntry.questions")}</Text>
-            {review.questions.map((q) => (
-              <Text key={`${q.item_id}-${q.field}`} style={[TYPE.body, { color: COLORS.warmBrown }]}>
-                {`• ${q.text}`}
-              </Text>
-            ))}
+        {conversation && !!talkLine && !followUp && (
+          <View testID="quick-add-talk-line" accessibilityLiveRegion="polite" style={[card, { borderColor: COLORS.coral, borderWidth: 1.5 }]}>
+            <Text style={[TYPE.headline, { color: COLORS.warmBrown, fontWeight: "800" }]}>{talkLine}</Text>
           </View>
+        )}
+        {!!followUp && !saving && (
+          <FollowUpCard
+            question={followUp}
+            draft={review.drafts.find((d) => d.id === followUp.item_id)}
+            remaining={followUps.length}
+            today={review.today}
+            locale={review.locale}
+            pets={pets.map((p) => ({ id: p.id, name: p.name }))}
+            info={info}
+            speakAloud={review.spoken}
+            conversation={conversation}
+            lead={conversation && review.leadKey === questionKey(followUp) ? understood : null}
+            disabled={saving}
+            onAnswer={answerFollowUp}
+            onSkip={skipFollowUp}
+          />
         )}
         {review.drafts.map((draft) => (
           <ReviewItemCard
+            compact={!showForm}
             key={draft.id}
             draft={draft}
             today={review.today}
@@ -383,8 +695,16 @@ export default function QuickAddScreen() {
             pets={pets.length > 1 ? pets.map((p) => ({ id: p.id, name: p.name })) : []}
             onChangePet={changePet}
             onSearch={openSearch}
+            onBookVet={() => openSearch(t("smartEntry.followUp.bookVetQuery"))}
           />
         ))}
+        <Button
+          testID="quick-add-toggle-form"
+          variant="ghost"
+          title={t(showForm ? "smartEntry.followUp.hideForm" : "smartEntry.followUp.showForm")}
+          onPress={() => setShowForm((v) => !v)}
+          disabled={saving}
+        />
         {!!result && (
           <View testID="quick-add-result" accessibilityLiveRegion="polite" style={card}>
             <Text style={[TYPE.body, { color: COLORS.warmBrown, fontWeight: "700" }]}>
@@ -394,22 +714,18 @@ export default function QuickAddScreen() {
             </Text>
           </View>
         )}
-        {allDone ? (
-          guided ? (
-            <Button testID="quick-add-guided-next" title={t("smartEntry.guided.next")} onPress={nextQuestion} />
-          ) : (
-            <Button testID="quick-add-done" title={t("smartEntry.done")} onPress={() => goBackOr(router, "/(tabs)/health")} />
-          )
-        ) : (
-          <Button
-            testID="quick-add-save"
-            title={chosen.length ? t("smartEntry.save", { count: chosen.length }) : t("smartEntry.saveNone")}
-            onPress={handleSave}
-            disabled={saving || chosen.length === 0 || !online}
-            loading={saving}
-          />
-        )}
+        <Button
+          testID="quick-add-save"
+          title={chosen.length ? t("smartEntry.save", { count: chosen.length }) : t("smartEntry.saveNone")}
+          onPress={handleSave}
+          disabled={saving || chosen.length === 0 || !online}
+          loading={saving}
+        />
         {!online && <Text style={[TYPE.subhead, { color: COLORS.warmBrown }]}>{t("smartEntry.offlineSave")}</Text>}
+        {/* Not now: what was said and the form stay as a draft on the Voice tab (kept as they change, see below). */}
+        {!guided && chosen.length > 0 && (
+          <Button testID="quick-add-save-draft" variant="ghost" title={t("smartEntry.saveDraft")} onPress={finish} disabled={saving} />
+        )}
         <Button
           testID="quick-add-start-over"
           variant="ghost"
@@ -417,7 +733,7 @@ export default function QuickAddScreen() {
           onPress={startOver}
           disabled={saving}
         />
-        {guided && !allDone && (
+        {guided && (
           <Button testID="quick-add-guided-skip" variant="ghost" title={t("smartEntry.guided.skip")} onPress={nextQuestion} disabled={saving} />
         )}
         <Text style={[TYPE.caption, { color: COLORS.mutedBrown, textAlign: "center" }]}>{t("smartEntry.disclaimer")}</Text>

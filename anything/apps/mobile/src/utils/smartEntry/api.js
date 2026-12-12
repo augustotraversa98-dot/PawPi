@@ -6,7 +6,7 @@ import { Platform } from "react-native";
 export const MAX_TEXT_LENGTH = 2000;
 
 export const DEFAULT_MAX_SECONDS = 60;
-const OFF = { enabled: false, voice: false, voiceProvider: null, maxSeconds: DEFAULT_MAX_SECONDS, voiceAllowed: true, dailyTakes: null };
+const OFF = { enabled: false, voice: false, voiceProvider: null, maxSeconds: DEFAULT_MAX_SECONDS, voiceAllowed: true, dailyTakes: null, speak: false, live: false };
 
 /**
  * { enabled, voice, voiceProvider, maxSeconds }. A 404 is the server's "off"; any other problem throws (the caller then
@@ -28,6 +28,10 @@ export async function fetchSmartEntryStatus() {
     voiceAllowed: data?.voiceAllowed !== false,
     // Recorded takes a day for one person (the Voice tab says it). null from an older server: the line is left out.
     dailyTakes: Number.isInteger(data?.dailyTakes) && data.dailyTakes > 0 ? data.dailyTakes : null,
+    // Follow-up questions can be read aloud (/speak). false from an older server: text only.
+    speak: enabled && data?.speak === true,
+    // Live voice (words while you talk, Veterinary Mode): only with a recording provider. false from an older server.
+    live: enabled && data?.voice === true && data?.live === true,
   };
 }
 
@@ -80,7 +84,7 @@ export function deviceTimeZone() {
  * Ask for a proposal. NEVER throws.
  * @returns {Promise<{ ok: true, items: object[], questions: object[] } | { ok: false, reason: "offline"|"busy"|"disabled"|"denied"|"failed" }>}
  */
-export async function requestProposal({ petId, petIds, text, locale, today, species, topic, input }) {
+export async function requestProposal({ petId, petIds, text, locale, today, species, topic, input, conversation = false }) {
   let res;
   // Several pets: the server checks each one and tags every item with the pet it is about.
   const pets = Array.isArray(petIds) && petIds.length > 1 ? { petIds } : { petId: petId ?? petIds?.[0] };
@@ -96,6 +100,8 @@ export async function requestProposal({ petId, petIds, text, locale, today, spec
         today,
         species: species || undefined,
         topic: topic || undefined,
+        // The Voice tab's conversation ("PawPi: …" questions + the owner's answers): only the owner's words are facts.
+        conversation: conversation ? true : undefined,
         // Only for the anonymous behaviour counts (0194): said by voice or typed, and the platform. Never stored with the text.
         input: input === "voice" || input === "text" ? input : undefined,
         platform: Platform.OS,
@@ -117,12 +123,19 @@ export async function requestProposal({ petId, petIds, text, locale, today, spec
   }
 }
 
+// The pet a voice/AI call is about. The server charges it to that pet's owner as well as to the caller, so family members
+// share one allowance per household. Optional: without it the server charges the caller's household.
+const validPetId = (petId) => (Number.isInteger(Number(petId)) && Number(petId) > 0 ? Number(petId) : null);
+const petQuery = (petId) => (validPetId(petId) ? `?petId=${validPetId(petId)}` : "");
+const petBody = (petId) => (validPetId(petId) ? { petId: validPetId(petId) } : {});
+
 /**
  * Send one recording to the server's speech-to-text proxy. NEVER throws. The file is the caller's to delete.
  *   keyterms: the pets' names, so the provider hears "Mango" as a name.
+ *   petId: the pet this is about, so the use counts toward that pet's owner's shared allowance.
  * @returns {Promise<{ ok: true, text: string } | { ok: false, reason: "offline"|"busy"|"too_long"|"disabled"|"failed" }>}
  */
-export async function transcribeRecording({ uri, language, keyterms = [] }) {
+export async function transcribeRecording({ uri, language, keyterms = [], petId }) {
   const form = new FormData();
   form.append("audio", { uri, name: "voice.m4a", type: "audio/mp4" });
   if (language === "es" || language === "en") form.append("language", language);
@@ -130,7 +143,7 @@ export async function transcribeRecording({ uri, language, keyterms = [] }) {
   if (names.length) form.append("keyterms", names.join(","));
   let res;
   try {
-    res = await fetch("/api/smart-entry/transcribe", { method: "POST", body: form });
+    res = await fetch(`/api/smart-entry/transcribe${petQuery(petId)}`, { method: "POST", body: form });
   } catch {
     return { ok: false, reason: "offline" };
   }
@@ -145,6 +158,57 @@ export async function transcribeRecording({ uri, language, keyterms = [] }) {
     return { ok: true, text };
   } catch {
     return { ok: false, reason: "failed" };
+  }
+}
+
+/**
+ * Live voice: ask PawPi's server for a short-lived AssemblyAI Realtime address (token, Veterinary Mode and model chosen
+ * there). NEVER throws. A refusal of any kind means the caller records a file instead.
+ *   keyterms: the pets' names.
+ * @returns {Promise<{ ok: true, url: string, maxSeconds: number } | { ok: false, reason: "offline"|"busy"|"disabled"|"failed" }>}
+ */
+export async function requestLiveSession({ language, keyterms = [], petId }) {
+  const names = keyterms.map((k) => String(k || "").replace(/,/g, " ").trim()).filter(Boolean);
+  let res;
+  try {
+    res = await fetch(`/api/smart-entry/stream${petQuery(petId)}`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        language: language === "es" || language === "en" ? language : undefined,
+        keyterms: names.length ? names.join(",") : undefined,
+      }),
+    });
+  } catch {
+    return { ok: false, reason: "offline" };
+  }
+  if (res.status === 429) return { ok: false, reason: "busy" };
+  if (res.status === 404 || res.status === 403 || res.status === 503) return { ok: false, reason: "disabled" };
+  if (!res.ok) return { ok: false, reason: "failed" };
+  try {
+    const data = await res.json();
+    if (typeof data?.url !== "string" || !data.url.startsWith("wss://")) return { ok: false, reason: "failed" };
+    const seconds = Number(data?.maxSeconds);
+    return {
+      ok: true,
+      url: data.url,
+      maxSeconds: Number.isInteger(seconds) && seconds > 0 && seconds <= DEFAULT_MAX_SECONDS ? seconds : DEFAULT_MAX_SECONDS,
+    };
+  } catch {
+    return { ok: false, reason: "failed" };
+  }
+}
+
+/** How long a live take was (AssemblyAI's own count), for the anonymous credit meter. Fire and forget: NEVER throws. */
+export async function reportLiveUsage({ seconds, ok }) {
+  try {
+    await fetch("/api/smart-entry/stream/usage", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ seconds: Number.isFinite(seconds) ? seconds : 0, ok: ok === true }),
+    });
+  } catch {
+    // Offline: the meter misses one take.
   }
 }
 
@@ -174,5 +238,125 @@ export async function requestHistoryEdit({ petId, text, locale, today }) {
     return { ok: true, edits: data.edits, question: typeof data.question === "string" ? data.question : "" };
   } catch {
     return { ok: false, reason: "failed" };
+  }
+}
+
+/**
+ * A follow-up answer the phone could not read by itself ("el día antes de mi cumple") → the value for that ONE field, read
+ * by the server's tiny model call and checked like a proposal. NEVER throws; saves nothing.
+ *   from/to: the period, when the question is which days.
+ * @returns {Promise<{ ok: true, value: any } | { ok: false, reason: "offline"|"busy"|"disabled"|"failed" }>}
+ */
+export async function requestAnswer({ field, question, text, locale, today, from, to, petId }) {
+  let res;
+  try {
+    res = await fetch("/api/smart-entry/answer", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ field, question, text: String(text || "").slice(0, 300), locale, timezone: deviceTimeZone(), today, from, to, ...petBody(petId) }),
+    });
+  } catch {
+    return { ok: false, reason: "offline" };
+  }
+  if (res.status === 429) return { ok: false, reason: "busy" };
+  if (res.status === 404 || res.status === 403 || res.status === 503) return { ok: false, reason: "disabled" };
+  if (!res.ok) return { ok: false, reason: "failed" };
+  try {
+    const data = await res.json();
+    return { ok: true, value: data?.value ?? null };
+  } catch {
+    return { ok: false, reason: "failed" };
+  }
+}
+
+/**
+ * The Voice tab's conversation: what PawPi says next, from the conversation so far and the pet's file (server:
+ * smart-entry/converse). turns: [{ who: "pawpi"|"owner", text }]. NEVER throws.
+ * @returns {Promise<{ ok: true, say: string, done: boolean } | { ok: false, reason: "offline"|"busy"|"disabled"|"failed" }>}
+ */
+export async function requestConverseTurn({ petId, locale, today, turns }) {
+  let res;
+  try {
+    res = await fetch("/api/smart-entry/converse", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        petId,
+        locale,
+        today,
+        turns: (Array.isArray(turns) ? turns : []).slice(-24).map((t) => ({ who: t.who, text: String(t.text || "").slice(0, 600) })),
+      }),
+    });
+  } catch {
+    return { ok: false, reason: "offline" };
+  }
+  if (res.status === 429) return { ok: false, reason: "busy" };
+  if (res.status === 404 || res.status === 403 || res.status === 503) return { ok: false, reason: "disabled" };
+  if (!res.ok) return { ok: false, reason: "failed" };
+  try {
+    const data = await res.json();
+    const say = typeof data?.say === "string" ? data.say.trim() : "";
+    if (!say) return { ok: false, reason: "failed" };
+    return { ok: true, say, done: data.done === true };
+  } catch {
+    return { ok: false, reason: "failed" };
+  }
+}
+
+/** The follow-up question read aloud, as MP3 bytes (Uint8Array), or null (off, limit, offline). NEVER throws. */
+export async function fetchQuestionAudio({ text, locale, petId }) {
+  try {
+    const res = await fetch("/api/smart-entry/speak", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ text: String(text || "").slice(0, 240), locale, ...petBody(petId) }),
+    });
+    if (!res.ok) return null;
+    const buffer = await res.arrayBuffer();
+    return buffer && buffer.byteLength > 0 ? new Uint8Array(buffer) : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Onboarding by voice: what the owner said about the new pet → the checked fields to put in the wizard (only what was
+ * said). asking: the step the wizard is on ("weight"), so a short answer lands there. NEVER throws; saves nothing.
+ * @returns {Promise<{ ok: true, fields: object } | { ok: false, reason: "offline"|"busy"|"disabled"|"failed" }>}
+ */
+export async function requestPetProfile({ text, locale, today, asking }) {
+  let res;
+  try {
+    res = await fetch("/api/smart-entry/pet-profile", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ text: String(text || "").slice(0, 1500), locale, today, ...(asking ? { asking } : {}) }),
+    });
+  } catch {
+    return { ok: false, reason: "offline" };
+  }
+  if (res.status === 429) return { ok: false, reason: "busy" };
+  if (res.status === 404 || res.status === 403 || res.status === 503) return { ok: false, reason: "disabled" };
+  if (!res.ok) return { ok: false, reason: "failed" };
+  try {
+    const data = await res.json();
+    return { ok: true, fields: data?.fields && typeof data.fields === "object" ? data.fields : {} };
+  } catch {
+    return { ok: false, reason: "failed" };
+  }
+}
+
+/**
+ * Guided Quick add: what is already on file for each topic ({ rabies: { known, last, due, reminder }, food: { known, count }, … }),
+ * or null when it cannot be read (offline, off, an older server). NEVER throws: null simply means "ask every question".
+ */
+export async function fetchKnownTopics({ petId, today }) {
+  try {
+    const res = await fetch(`/api/smart-entry/known?petId=${encodeURIComponent(petId)}&today=${encodeURIComponent(today || "")}`);
+    if (!res.ok) return null;
+    const data = await res.json();
+    return data?.topics && typeof data.topics === "object" ? data.topics : null;
+  } catch {
+    return null;
   }
 }

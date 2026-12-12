@@ -1,4 +1,6 @@
 import sql from "@/app/api/utils/sql";
+import { withBookingPayment } from "@/app/api/utils/payments/bookingPayment";
+import { serviceRules, clientChangeOptions } from "@/app/api/utils/serviceClientRules";
 import { auth } from "@/auth";
 import { resolveOrCreateUserId } from "@/app/api/utils/currentUser";
 import { withRequestContext } from "@/app/api/utils/requestContext";
@@ -43,10 +45,26 @@ async function GET(request, { params }) {
         va.capability,
         va.service_id,
         va.notes,
+        va.order_id,
+        va.created_at,
+        o.status AS order_status,
+        (
+          SELECT pm.external_id FROM payments pm
+          WHERE pm.order_id = va.order_id AND pm.rail = 'mercadopago'
+          ORDER BY pm.created_at DESC
+          LIMIT 1
+        ) AS payment_preference_id,
         p.name AS pet_name,
         pr.name AS provider_name,
         pr.slug AS provider_slug,
         s.name AS service_name,
+        -- What the service lets the client change (0201; read via jsonb so it works before the migration).
+        to_jsonb(s)->>'client_can_cancel' AS client_can_cancel,
+        to_jsonb(s)->>'client_can_reschedule' AS client_can_reschedule,
+        va.start_at,
+        va.end_at,
+        va.staff_user_id,
+        va.calendar_event_id,
         (
           SELECT pmt.amount_cents FROM payments pmt
           WHERE pmt.order_id = va.order_id AND pmt.status = 'approved'
@@ -84,6 +102,8 @@ async function GET(request, { params }) {
     }
 
     const {
+      client_can_cancel,
+      client_can_reschedule,
       paid_amount_cents,
       paid_currency,
       location_id,
@@ -113,7 +133,13 @@ async function GET(request, { params }) {
           }
         : null;
 
-    return Response.json({ booking: { ...booking, paid, location } });
+    const withPayment = withBookingPayment({ ...booking, paid, location });
+    return Response.json({
+      booking: {
+        ...withPayment,
+        ...clientChangeOptions(withPayment, serviceRules({ client_can_cancel, client_can_reschedule })),
+      },
+    });
   } catch (error) {
     console.error("[GET /api/me/bookings/[id]] Error:", error?.message);
     return Response.json(

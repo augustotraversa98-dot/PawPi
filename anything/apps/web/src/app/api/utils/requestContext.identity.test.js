@@ -37,7 +37,7 @@ vi.mock("@/app/api/utils/sql", async () => {
 });
 
 import { withRequestContext } from "./requestContext";
-import { resolveUserId, resolveOrCreateUserId } from "./currentUser";
+import { resolveUserId, resolveOrCreateUserId, profileRowsFor } from "./currentUser";
 import { clearCachedProfileIds } from "./requestIdentity";
 
 const request = new Request("http://localhost/api/anything");
@@ -105,6 +105,26 @@ describe("withRequestContext identity round trips", () => {
     state.session = { user: { id: "3f2b8c1e-aaaa-bbbb-cccc-000000000000" } };
     await withRequestContext(async () => Response.json({}))(request);
     expect(state.statements).toHaveLength(0);
+  });
+
+  it("profileRowsFor (the Health log routes' caller lookup) reuses it too, in the old row shape", async () => {
+    let seen;
+    await withRequestContext(async () => {
+      seen = await profileRowsFor("42");
+      return Response.json({});
+    })(request);
+    expect(seen).toEqual([{ id: 7 }]);
+    expect(state.statements).toHaveLength(1);
+  });
+
+  it("profileRowsFor with no profile yet answers [] so routes keep their 404", async () => {
+    state.profileRows = [];
+    let seen;
+    await withRequestContext(async () => {
+      seen = await profileRowsFor("42");
+      return Response.json({});
+    })(request);
+    expect(seen).toEqual([]);
   });
 
   it("outside a request scope resolveUserId always queries (cron / background / mocked callers)", async () => {

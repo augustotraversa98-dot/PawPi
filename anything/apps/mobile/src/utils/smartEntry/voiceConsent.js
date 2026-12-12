@@ -9,8 +9,11 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 export const VOICE_CONSENT_PREFIX = "pawpi.voiceConsent.";
 // Phone dictation and recorded voice are asked separately: a recording goes to a speech-to-text provider, which the
 // dictation consent never named. "dictation" keeps the original key, so nobody is asked again for what they allowed.
+// ".v2" (2026-12-10): the consent now says that in "Solo hablar" the text goes to Claude as soon as the owner stops talking
+// (not when they tap Review), and that PawPi's questions can be read aloud. Everyone is asked once more for that.
+export const VOICE_CONSENT_VERSION = ".v2";
 export const voiceConsentKey = (userId, mode = "dictation") =>
-  `${VOICE_CONSENT_PREFIX}${userId}${mode === "recorded" ? ".recorded" : ""}`;
+  `${VOICE_CONSENT_PREFIX}${userId}${mode === "recorded" ? ".recorded" : ""}${VOICE_CONSENT_VERSION}`;
 
 const hasUser = (userId) => userId !== undefined && userId !== null && userId !== "";
 

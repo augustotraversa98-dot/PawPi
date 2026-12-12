@@ -1,6 +1,9 @@
 // The locations screen (/provider/locations): the list and the add / edit form.
 import { PANEL_WIDE_ERRORS } from "./storefront";
 
+// The map credit is a brand name, the same in both languages.
+export const SAME_IN_BOTH = ["form.mapCredit"];
+
 export default {
   en: {
     title: "Locations",
@@ -31,7 +34,15 @@ export default {
       optional: "Optional",
       namePlaceholder: "Main clinic",
       address: "Address",
-      addressPlaceholder: "123 Bark Street",
+      addressPlaceholder: "123 Bark Street, Springfield",
+      mapSearching: "Finding the address on the map…",
+      mapFound: "Found on the map: {place}",
+      mapNotFound:
+        "We couldn't find that address on the map. Add the town or city, for example \"123 Bark Street, Springfield\".",
+      mapError: "We couldn't check the map right now. You can still save; we'll try again next time.",
+      openGoogle: "Open in Google Maps",
+      openApple: "Open in Apple Maps",
+      mapCredit: "© OpenStreetMap",
       phone: "Phone",
       phonePlaceholder: "+1 555 0100",
       pin: "Pin on map",
@@ -42,6 +53,9 @@ export default {
       latitudeRange: "Latitude must be between -90 and 90",
       longitudeRange: "Longitude must be between -180 and 180",
       hours: "Opening hours",
+      hoursFromBusiness:
+        "With one location, it uses your business hours, the same ones clients book in.",
+      hoursFromBusinessLink: "Change business hours",
       dayOpen: "{day} open",
       dayClose: "{day} close",
       dayOpenNth: "{day} open {position}",
@@ -92,7 +106,15 @@ export default {
       optional: "Opcional",
       namePlaceholder: "Sede central",
       address: "Dirección",
-      addressPlaceholder: "Calle de los Ladridos 123",
+      addressPlaceholder: "Calle de los Ladridos 123, San Isidro",
+      mapSearching: "Buscando la dirección en el mapa…",
+      mapFound: "La encontramos en el mapa: {place}",
+      mapNotFound:
+        "No encontramos esa dirección en el mapa. Sumá la localidad, por ejemplo «Calle de los Ladridos 123, San Isidro».",
+      mapError: "No pudimos revisar el mapa ahora. Igual podés guardar; lo intentamos de nuevo la próxima vez.",
+      openGoogle: "Abrir en Google Maps",
+      openApple: "Abrir en Apple Maps",
+      mapCredit: "© OpenStreetMap",
       phone: "Teléfono",
       phonePlaceholder: "+54 11 5555 0100",
       pin: "Marcá el punto en el mapa",
@@ -103,6 +125,9 @@ export default {
       latitudeRange: "La latitud tiene que estar entre -90 y 90",
       longitudeRange: "La longitud tiene que estar entre -180 y 180",
       hours: "Horario de atención",
+      hoursFromBusiness:
+        "Con una sola ubicación, usa tu horario de atención: el mismo en el que te reservan.",
+      hoursFromBusinessLink: "Cambiar horario de atención",
       dayOpen: "{day}: apertura",
       dayClose: "{day}: cierre",
       dayOpenNth: "{day}: apertura {position}",

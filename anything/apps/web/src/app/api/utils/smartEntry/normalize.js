@@ -6,6 +6,8 @@
 // The result is a proposal: this module writes nothing and has no database access.
 
 import {
+  APPETITES,
+  USUALS,
   CARE_TYPES,
   CONFIDENCE,
   ITEM_TYPES,
@@ -17,15 +19,15 @@ import {
   REPEAT_MONTHS,
   ROUTINE_KINDS,
   TREATMENT_TYPES,
+  SEARCH_KINDS,
   TYPE_FIELDS,
   requiredFields,
 } from "./schema";
 import { addDays, addMonths, daysBetween, realDate } from "./dates";
 import { familyFor, normalizeName, typicalIntervalMonths } from "./intervals";
+import { courseDays, medicationTimes } from "./frequency";
 import { badDateQuestion, missingQuestion, overdueQuestion, typicalHint, vetVisitTitle } from "./questions";
 
-// The care types a vaccine / preventive reminder can get a typical repeat for, and the table kind they use.
-const TYPICAL_KIND = { vaccine: "vaccine", flea_tick: "preventive", deworming: "preventive", heartworm: "preventive" };
 
 export const MAX_ITEMS = 20;
 const MAX_QUESTIONS = 20;
@@ -35,8 +37,8 @@ const MAX_LONG = 1000;
 const OLDEST_DATE = "1990-01-01";
 
 // Dates of things that already happened.
-const PAST_DATES = new Set(["date_given", "last_given", "date", "end_date", "diagnosed_date", "note_date"]);
-const DATE_KEYS = new Set([...PAST_DATES, "expires_on", "next_due", "start_date", "appointment_date"]);
+export const PAST_DATES = new Set(["date_given", "last_given", "date", "end_date", "diagnosed_date", "note_date"]);
+export const DATE_KEYS = new Set([...PAST_DATES, "expires_on", "next_due", "start_date", "appointment_date"]);
 const LONG_KEYS = new Set(["notes", "note", "reason"]);
 
 // Free text that has to be the owner's own words.
@@ -106,7 +108,7 @@ const WEIGHT_UNITS = { kg: "kg", kgs: "kg", kilo: "kg", kilos: "kg", kilogram: "
 const SEVERITIES = { mild: "Mild", leve: "Mild", moderate: "Moderate", moderada: "Moderate", moderado: "Moderate", severe: "Severe", grave: "Severe", severa: "Severe", severo: "Severe" };
 const STATUSES = { active: "active", activa: "active", activo: "active", managed: "managed", controlada: "managed", controlado: "managed", resolved: "resolved", resuelta: "resolved", resuelto: "resolved" };
 
-function cleanValue(key, raw) {
+export function cleanValue(key, raw) {
   if (DATE_KEYS.has(key)) return String(raw).trim(); // checked against the calendar in checkDates
   switch (key) {
     case "appointment_time":
@@ -136,8 +138,14 @@ function cleanValue(key, raw) {
       return pick(raw, ROUTINE_KINDS);
     case "care_type":
       return pick(raw, CARE_TYPES);
+    case "appetite":
+      return pick(raw, APPETITES);
+    case "usual":
+      return pick(raw, USUALS);
     case "treatment_type":
       return pick(raw, TREATMENT_TYPES);
+    case "search_kind":
+      return pick(raw, SEARCH_KINDS);
     case "repeat":
       return pick(raw, [...REPEATS, "once"]);
     default:
@@ -229,6 +237,56 @@ function courseEnd(type, fields, today) {
   fields.end_date = addDays(start, days - 1);
 }
 
+/** True for an item that is a medicine given on a schedule: a medication, a medication routine or a medication reminder. */
+const isMedicationKind = (type, fields) =>
+  type === "medication" ||
+  (type === "routine" && fields.routine_kind === "medication") ||
+  (type === "reminder" && fields.care_type === "medication");
+
+/**
+ * "Cada 12 horas", "dos veces al día", "por 7 días": what the model left out of a medicine's schedule, read from the
+ * owner's own words (the frequency field, else the quote). A medication said with a clear daily frequency then always
+ * gets its dose times, so its reminder is offered and saved (Tats, 2026-12-12: "antibiótico cada 12 horas" saved no
+ * reminder). Times the model already read stay unless they contradict the frequency (one time for "cada 12 horas").
+ */
+function fillSchedule(type, fields, quote) {
+  if (!isMedicationKind(type, fields)) return;
+  if (fields.repeat && fields.repeat !== "daily") return;
+  const said = [fields.frequency, quote].filter(Boolean);
+  const times = said.map(medicationTimes).find(Boolean);
+  if (times) {
+    if (!fields.times || fields.times.length !== times.length) fields.times = times;
+    if (type !== "routine") fields.repeat = "daily";
+  }
+  if (fields.course_days === undefined) {
+    const days = said.map(courseDays).find((n) => Number.isInteger(n) && n >= 1 && n <= MAX_COURSE_DAYS);
+    if (days) fields.course_days = days;
+  }
+}
+
+// "200 gramos de carne" in amount: the quantity is the amount, the food is the food ("Alimento" was left empty).
+const AMOUNT_OF_FOOD =
+  /^\s*(\d+(?:[.,]\d+)?|medio|media|una?|dos|tres|cuatro|half|one|two|three|four)\s*(g|gr|grs|gramos?|grams?|kg|kgs|kilos?|ml|l|litros?|liters?|tazas?|cups?|latas?|cans?|porci[oó]n(?:es)?|portions?|oz|cucharadas?|scoops?|sobres?|pouch(?:es)?)\.?\s+(?:de|of)\s+(.+?)\s*$/i;
+const UNIT_SHORT = { g: "g", gr: "g", grs: "g", gramo: "g", gramos: "g", gram: "g", grams: "g", kg: "kg", kgs: "kg", kilo: "kg", kilos: "kg" };
+const MEAL_WORDS = /\b(desayuno|almuerzo|merienda|cena|breakfast|lunch|dinner|supper)\b/gi;
+
+function splitFood(type, fields, quote) {
+  if (type !== "health_log" || fields.log_kind !== "food") return;
+  if (!fields.food_name && fields.amount) {
+    const match = fields.amount.match(AMOUNT_OF_FOOD);
+    if (match) {
+      const unit = UNIT_SHORT[match[2].toLowerCase()] ?? match[2];
+      fields.amount = `${match[1]} ${unit}`;
+      fields.food_name = match[3].replace(/[.;]+$/, "");
+    }
+  }
+  // "Comió el desayuno, almuerzo y cena": one food log for the day, the meals named in its note.
+  if (!fields.notes && quote) {
+    const meals = [...new Set((quote.match(MEAL_WORDS) || []).map((w) => w.toLowerCase()))];
+    if (meals.length > 1) fields.notes = meals.join(", ");
+  }
+}
+
 function buildItem(raw, ctx) {
   if (!raw || typeof raw !== "object" || !ITEM_TYPES.includes(raw.type)) return null;
   let type = raw.type;
@@ -242,61 +300,66 @@ function buildItem(raw, ctx) {
   const fields = readFields(type, raw.fields);
   if (type !== "unsupported" && Object.keys(fields).length === 0 && !quote) return null;
   groundFields(type, fields, ctx.text, quote);
+  fillSchedule(type, fields, quote);
+  splitFood(type, fields, quote);
   const badDates = checkDates(type, fields, ctx);
   if (type === "weight" && fields.weight !== undefined && !weightWasWritten(fields.weight, ctx.text)) confidence = "low";
+  // Eating less or more than usual IS "something changed" (the food tracker's own rule).
+  if (type === "health_log" && (fields.appetite === "low" || fields.appetite === "high")) fields.usual = "changed";
+  if (type === "health_log" && fields.log_kind !== "food") delete fields.appetite;
 
   if (type === "vaccination" && !fields.expires_on && fields.next_due && fields.date_given) fields.expires_on = fields.next_due;
   if (type === "vet_appointment" && !fields.title) fields.title = fields.reason?.slice(0, MAX_SHORT) || vetVisitTitle(ctx.locale);
   if (type === "reminder") {
-    // "Rabies vaccine in 6 months": the owner gave the day, not the repeat. A vaccine or preventive the reviewed table knows
-    // gets its typical repeat (marked as such), as long as the day is within one repeat (a repeating reminder rings back
-    // from its date too).
-    let typical = false;
-    if ((!fields.repeat || fields.repeat === "once") && TYPICAL_KIND[fields.care_type] && fields.next_due && fields.title) {
-      const months = typicalIntervalMonths({
-        species: ctx.species,
-        kind: TYPICAL_KIND[fields.care_type],
-        name: fields.title,
-        ageMonths: ctx.ageMonths,
-      });
-      const repeat = months ? MONTHS_REPEAT[months] : null;
-      if (repeat && fields.next_due <= addMonths(ctx.today, months)) {
-        fields.repeat = repeat;
-        typical = true;
-      }
-    }
-    if (typical) {
-      confidence = confidence === "high" ? "medium" : confidence;
-    }
-    // A one-time Medical Care reminder fires on the wrong day west of UTC, so it is not offered.
-    if (fields.repeat === "once") {
+    // "La antirrábica en 6 meses": the owner gave the day, not a repeat, so it is ONE reminder on that day ("Única vez").
+    // The card offers every repeat if it does come back. A medication reminder is a dose course: it needs its repeat.
+    if (!fields.repeat && fields.care_type !== "medication") fields.repeat = "once";
+    // A one-time dose course is not something Medical Care can hold.
+    if (fields.repeat === "once" && fields.care_type === "medication") {
       return { item: { type: "unsupported", fields: { summary: quote, reason: "one_time_reminder" }, source_quote: quote, confidence, missing: [] } };
     }
     fields.care_type = fields.care_type || "other";
     if (!fields.title && quote) fields.title = quote.slice(0, MAX_SHORT);
-    if (typical) extra.typical = true;
   }
   courseEnd(type, fields, ctx.today);
   // A search is never saved: the app shows it with a button that runs it (query in the owner's words, else the quote).
   if (type === "search") {
     if (!quote) return null;
     const query = (fields.query && comparable(ctx.text).includes(comparable(fields.query)) ? fields.query : quote).slice(0, 200);
-    return { item: { type: "unsupported", fields: { summary: quote, reason: "search", query }, source_quote: quote, confidence, missing: [] } };
+    const kind = fields.search_kind === "product" ? { search_kind: "product" } : {};
+    return { item: { type: "unsupported", fields: { summary: quote, reason: "search", query, ...kind }, source_quote: quote, confidence, missing: [] } };
+  }
+  // "¿Qué podés hacer?": the app answers with what it can do for this pet (its own copy, never the model's).
+  // "¿Qué vacunas necesita?": answered by the app from the Argentina checklist and the pet's file (never by the model).
+  if (type === "help" || type === "vaccine_question") {
+    const reason = type === "help" ? "help" : "vaccines";
+    return { item: { type: "unsupported", fields: { summary: quote || "", reason }, source_quote: quote || "", confidence, missing: [] } };
   }
   if (type === "unsupported") {
     if (!quote) return null;
     return { item: { type, fields: { summary: quote, reason: "not_supported" }, source_quote: quote, confidence, missing: [] } };
   }
 
-  const missing = requiredFields(type, fields).filter((key) => fields[key] === undefined);
+  // Rule 16: something happened on SOME days of a period and the owner did not say which ("esta semana Mango corrió").
+  // The item keeps the period and cannot be saved until the owner picks the days (the app offers each day as a chip).
+  let askDays = false;
+  if (type === "health_log" && raw.question_field === "days" && fields.date) {
+    if (!fields.end_date && fields.date < ctx.today && daysBetween(fields.date, ctx.today) + 1 <= MAX_PERIOD_DAYS) {
+      fields.end_date = ctx.today;
+    }
+    askDays = !!fields.end_date;
+  }
+  const missing = [...requiredFields(type, fields).filter((key) => fields[key] === undefined), ...(askDays ? ["days"] : [])];
   const question = cleanString(raw.question, MAX_QUESTION_LENGTH);
-  const questionField = TYPE_FIELDS[type].includes(raw.question_field) ? raw.question_field : "";
+  const questionField = askDays ? "days" : TYPE_FIELDS[type].includes(raw.question_field) ? raw.question_field : "";
   if (type === "health_log" && fields.end_date) extra.period_days = daysBetween(fields.date, fields.end_date) + 1;
+  if (askDays) extra.ask_days = true;
   return {
     extra,
     item: { type, fields, source_quote: quote, confidence, missing },
     badDates,
-    modelQuestion: question ? { field: questionField, text: question } : null,
+    // A model question about "days" that no longer applies (no period left) is dropped rather than asked about nothing.
+    modelQuestion: question && !(raw.question_field === "days" && !askDays) ? { field: questionField, text: question } : null,
   };
 }
 
@@ -305,6 +368,14 @@ const SUGGESTION_ONLY = { vaccination: ["next_due", "repeat"], medication: ["rep
 const MEDICATION_REPEATS = ["daily", "weekly", "biweekly", "monthly"];
 const PREVENTIVE_CARE = { flea_tick_monthly: "flea_tick", flea_tick_12_weeks: "flea_tick", deworming: "deworming", heartworm: "heartworm" };
 const CARE_GROUP = { vaccine: "vaccination", medication: "medication", flea_tick: "preventive_treatment", deworming: "preventive_treatment", heartworm: "preventive_treatment" };
+
+/**
+ * A vaccine reminder with a day ("volver a dar dentro de 6 meses"): the app offers to look for a vet visit for it. Only an
+ * offer: the app opens the Services search, nothing is booked.
+ */
+function bookVetOffer(item) {
+  return item.type === "reminder" && item.fields?.care_type === "vaccine" && item.fields?.next_due ? { offer: "book_vet" } : {};
+}
 
 /** The day one repeat after `day`. */
 function afterOne(day, repeat) {
@@ -347,12 +418,14 @@ function suggestionFor(item, ctx) {
     type === "vaccination" ? "vaccine" : PREVENTIVE_CARE[familyFor("preventive", name)] ?? fields.treatment_type ?? "other";
 
   const basis = recurring || stated ? "owner_said" : "typical";
-  const repeat = recurring ?? (typical ? MONTHS_REPEAT[typical] : null);
+  // The owner said WHEN ("volver a dar dentro de 6 meses") but not how often: one reminder on that day ("Única vez"); the
+  // card offers the repeats.
+  const repeat = recurring ?? (stated ? "once" : typical ? MONTHS_REPEAT[typical] : null);
   if (!repeat) return null;
   if (basis === "typical" && !given) return null;
   // A repeating reminder rings backwards from its date too, so a date more than one repeat away cannot be offered:
   // the record keeps it (expires_on / next_due) and no reminder is suggested.
-  if (stated && stated > afterOne(ctx.today, repeat)) return null;
+  if (stated && repeat !== "once" && stated > afterOne(ctx.today, repeat)) return null;
 
   let nextDue = stated;
   if (!nextDue && given) {
@@ -363,6 +436,32 @@ function suggestionFor(item, ctx) {
     ...(nextDue && nextDue < ctx.today ? { overdueSince: nextDue } : {}),
     fields: { title: name, care_type: careType, ...(nextDue && nextDue >= ctx.today ? { next_due: nextDue } : {}), repeat },
   };
+}
+
+/**
+ * Several "General" (wellness) notes about the same pet on the same day ("no está de buen humor, está cansado") are ONE
+ * entry with the notes together, not a card each. Food, walks and the rest keep their own items. Changes `built` in place.
+ */
+function mergeGeneralLogs(built) {
+  const keep = new Map();
+  for (let i = 0; i < built.length; i += 1) {
+    const { item } = built[i];
+    if (item.type !== "health_log" || item.fields.log_kind !== "wellness" || item.fields.end_date || item.missing.includes("pet")) continue;
+    const key = `${item.pet_id}|${item.fields.date ?? ""}`;
+    const first = keep.get(key);
+    if (!first) {
+      keep.set(key, built[i]);
+      continue;
+    }
+    const target = first.item;
+    const notes = [target.fields.notes, item.fields.notes].filter(Boolean);
+    if (notes.length) target.fields.notes = [...new Set(notes)].join(". ").slice(0, MAX_LONG);
+    if (item.fields.usual === "changed") target.fields.usual = "changed";
+    target.source_quote = [target.source_quote, item.source_quote].filter(Boolean).join(" … ").slice(0, MAX_LONG);
+    if (CONFIDENCE.indexOf(item.confidence) > CONFIDENCE.indexOf(target.confidence)) target.confidence = item.confidence;
+    built.splice(i, 1);
+    i -= 1;
+  }
 }
 
 /**
@@ -419,6 +518,7 @@ export function buildProposal(raw, ctx) {
       return one;
     })
     .filter(Boolean);
+  mergeGeneralLogs(built);
   // A reminder the owner asked for on its own replaces the suggestion about the same kind of care.
   const askedFor = new Set(built.filter((b) => b.item.type === "reminder").map((b) => CARE_GROUP[b.item.fields.care_type]));
 
@@ -433,12 +533,11 @@ export function buildProposal(raw, ctx) {
     const id = `i${index + 1}`;
     const suggestion = askedFor.has(item.type) || !petKnown ? null : suggestionFor(item, petCtx);
     for (const key of SUGGESTION_ONLY[item.type] || []) delete item.fields[key];
-    const { typical, ...shown } = extra;
     items.push({
       id,
       ...item,
-      ...shown,
-      ...(typical ? { basis: "typical", hint: typicalHint(ctx.locale) } : {}),
+      ...extra,
+      ...bookVetOffer(item),
     });
 
     for (const key of badDates) ask(id, key, badDateQuestion(ctx.locale));
@@ -460,6 +559,7 @@ export function buildProposal(raw, ctx) {
       basis: suggestion.basis,
       linked_to: id,
       ...(suggestion.basis === "typical" ? { hint: typicalHint(ctx.locale) } : {}),
+      ...bookVetOffer({ type: "reminder", fields: suggestion.fields }),
     });
     if (suggestion.overdueSince) ask(suggestionId, "next_due", overdueQuestion(ctx.locale, suggestion.overdueSince));
     for (const key of missing) ask(suggestionId, key, missingQuestion(ctx.locale, "reminder", key));

@@ -16,7 +16,8 @@ let mockQueryData;
 let mockPet;
 
 jest.mock("react-native-safe-area-context", () => ({ useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }) }));
-jest.mock("expo-router", () => ({ useRouter: () => ({ push: jest.fn() }) }));
+const mockPush = jest.fn();
+jest.mock("expo-router", () => ({ useRouter: () => ({ push: mockPush }) }));
 jest.mock("react-i18next", () => ({
   useTranslation: () => require("@/i18n/testMock").makeReactI18nextMock(mockLangRef.current).useTranslation(),
 }));
@@ -100,4 +101,31 @@ test("with an upcoming appointment the card shows it and no schedule button", ()
   const s = render(<HealthVetRecord />);
   expect(s.getByText("Annual check-up")).toBeTruthy();
   expect(s.queryByTestId("schedule-vet-visit")).toBeNull();
+});
+
+test("every upcoming appointment is listed (soonest first), cancelled bookings are not", () => {
+  mockQueryData["vet-appointments"] = {
+    appointments: [
+      { id: 2, title: "Second", appointment_date: "2099-02-10", appointment_time: "10:00", status: "scheduled" },
+      { id: 1, title: "First", appointment_date: "2099-01-10", appointment_time: "10:00", status: "scheduled" },
+      { id: 3, title: "Gone", appointment_date: "2099-01-05", appointment_time: "10:00", status: "scheduled", provider_id: 9, booking_status: "cancelled" },
+    ],
+  };
+  const s = render(<HealthVetRecord />);
+  expect(s.getByTestId("next-visit-1")).toBeTruthy();
+  expect(s.getByTestId("next-visit-2")).toBeTruthy();
+  expect(s.queryByTestId("next-visit-3")).toBeNull();
+});
+
+test("a booking made with a business opens its booking screen", () => {
+  mockPush.mockReset();
+  mockQueryData["vet-appointments"] = {
+    appointments: [
+      { id: 112, title: "Chequeos", appointment_date: "2099-01-10", appointment_time: "09:30", status: "scheduled", provider_id: 3, booking_status: "confirmed" },
+    ],
+  };
+  const s = render(<HealthVetRecord />);
+  expect(s.getByText("See booking details ›")).toBeTruthy();
+  fireEvent.press(s.getByTestId("next-visit-112"));
+  expect(mockPush).toHaveBeenCalledWith({ pathname: "/service/booking-summary", params: { id: 112 } });
 });

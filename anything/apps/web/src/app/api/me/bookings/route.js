@@ -1,28 +1,9 @@
 import sql from "@/app/api/utils/sql";
+import { withBookingPayment } from "@/app/api/utils/payments/bookingPayment";
+import { releaseExpiredBookingHolds } from "@/app/api/utils/payments/bookingHolds";
 import { auth } from "@/auth";
 import { resolveOrCreateUserId } from "@/app/api/utils/currentUser";
 import { withRequestContext } from "@/app/api/utils/requestContext";
-
-// Look up the pay_with_credit flag (ticket B4) for the bookings via a SEPARATE guarded query,
-// so the main SELECTs stay untouched and an unmigrated prod (no pay_with_credit column → 42703)
-// degrades to all-false rather than 500ing. ONE lookup covers both lists (upcoming + past): the
-// database is in another region, so every sequential round trip costs real latency.
-async function payWithCreditFlags(bookings) {
-  if (bookings.length === 0) return {};
-  const ids = bookings.map((b) => b.id);
-  let flags = {};
-  try {
-    const rows = await sql`
-      SELECT id, pay_with_credit FROM vet_appointments WHERE id = ANY(${ids})
-    `;
-    flags = Object.fromEntries(
-      (Array.isArray(rows) ? rows : []).map((r) => [r.id, r.pay_with_credit === true]),
-    );
-  } catch (e) {
-    if (e?.code !== "42703" && !/does not exist/i.test(e?.message ?? "")) throw e;
-  }
-  return flags;
-}
 
 const asList = (rows) => (Array.isArray(rows) ? rows : []);
 
@@ -81,11 +62,15 @@ async function GET(request) {
       return Response.json({ error: "User profile not found" }, { status: 404 });
     }
 
+    // An unpaid booking whose 30-minute payment hold is over is cancelled (and its owner told) before we read, so the
+    // list shows "Not paid · slot released" from the database, not only from the clock (0200).
+    await releaseExpiredBookingHolds();
+
     const { searchParams } = new URL(request.url);
     const clientToday = parseCanonicalDateParam(searchParams.get("today"));
 
     // upcoming + past are independent reads: issue them together (pipelined on the request's
-    // connection) instead of one after the other. Was 4 sequential round trips, now 2.
+    // connection) instead of one after the other. Was 4 sequential round trips, now 1.
     const [upcomingRows, pastRows] = await Promise.all([
       sql`
       SELECT
@@ -99,6 +84,16 @@ async function GET(request) {
         va.status,
         va.capability,
         va.service_id,
+        va.pay_with_credit,
+        va.order_id,
+        va.created_at,
+        o.status AS order_status,
+        (
+          SELECT pm.external_id FROM payments pm
+          WHERE pm.order_id = va.order_id AND pm.rail = 'mercadopago'
+          ORDER BY pm.created_at DESC
+          LIMIT 1
+        ) AS payment_preference_id,
         p.name AS pet_name,
         pr.name AS provider_name,
         pr.slug AS provider_slug,
@@ -113,6 +108,7 @@ async function GET(request) {
       LEFT JOIN pets p ON p.id = va.pet_id
       LEFT JOIN providers pr ON pr.id = va.provider_id
       LEFT JOIN provider_services s ON s.id = va.service_id
+      LEFT JOIN orders o ON o.id = va.order_id
       WHERE va.owner_user_id = ${userId}
         AND va.deleted_at IS NULL
         AND va.appointment_date >= COALESCE(${clientToday}::date, now()::date)
@@ -130,6 +126,16 @@ async function GET(request) {
         va.status,
         va.capability,
         va.service_id,
+        va.pay_with_credit,
+        va.order_id,
+        va.created_at,
+        o.status AS order_status,
+        (
+          SELECT pm.external_id FROM payments pm
+          WHERE pm.order_id = va.order_id AND pm.rail = 'mercadopago'
+          ORDER BY pm.created_at DESC
+          LIMIT 1
+        ) AS payment_preference_id,
         p.name AS pet_name,
         pr.name AS provider_name,
         pr.slug AS provider_slug,
@@ -144,6 +150,7 @@ async function GET(request) {
       LEFT JOIN pets p ON p.id = va.pet_id
       LEFT JOIN providers pr ON pr.id = va.provider_id
       LEFT JOIN provider_services s ON s.id = va.service_id
+      LEFT JOIN orders o ON o.id = va.order_id
       WHERE va.owner_user_id = ${userId}
         AND va.deleted_at IS NULL
         AND va.appointment_date < COALESCE(${clientToday}::date, now()::date)
@@ -152,10 +159,16 @@ async function GET(request) {
     `,
     ]);
 
+    // pay_with_credit (ticket B4, migration 0091, live in production) is read in the same SELECTs.
+    // It used to come from a separate guarded lookup after both lists answered: one more
+    // cross-region round trip on every owner-hub poll (health sweep 2026-12-11).
     const upcoming = asList(upcomingRows);
     const past = asList(pastRows);
-    const flags = await payWithCreditFlags([...upcoming, ...past]);
-    const withFlag = (b) => ({ ...b, pay_with_credit: flags[b.id] ?? false });
+    // payment_state / hold_expires_at / pay_url (utils/payments/bookingPayment): the owner sees whether a paid booking
+    // is paid, still waiting (slot held, "Complete payment"), or expired (slot released, nothing charged).
+    const now = Date.now();
+    const withFlag = (b) =>
+      withBookingPayment({ ...b, pay_with_credit: b.pay_with_credit === true }, now);
 
     return Response.json({
       upcoming: upcoming.map(withFlag),

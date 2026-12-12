@@ -1,4 +1,4 @@
-import React, { memo } from "react";
+import React, { memo, useState } from "react";
 import {
   View,
   Text,
@@ -29,6 +29,7 @@ import {
 } from "@/hooks/useAccessibilityPrefs";
 import { useTogglePaw } from "@/hooks/useFeedPosts";
 import { DailyShareButton } from "./DailyShareButton";
+import { PawersModal } from "./PawersModal";
 import { PawablePhoto } from "./PawablePhoto";
 import { FeedVideo } from "./FeedVideo";
 import { getMilestone, postBirthday } from "@/utils/feedDelight";
@@ -86,6 +87,10 @@ export const PostCard = memo(function PostCard({
   waitingFor = null,
 }) {
   const togglePawMutation = useTogglePaw(post.id);
+  // Long press on the patitas count opens who pawed (Tats, 2026-12-12). Mounted only while open (one per card).
+  const [pawersOpen, setPawersOpen] = useState(false);
+  // Mounted from the first open on, so the sheet can animate closed (and its dim fade out) instead of vanishing.
+  const [pawersMounted, setPawersMounted] = useState(false);
   const reduceTransparency = useReduceTransparency();
   const reduceMotion = useReducedMotion();
   const { width: windowWidth } = useWindowDimensions();
@@ -516,7 +521,8 @@ export const PostCard = memo(function PostCard({
           region while locked opens the composer. */}
       <Pressable
         accessibilityRole="button"
-        style={{ padding: SPACING.lg }}
+        // Tighter around the paws/barks row (Tats, 2026-12-12): the row's 44pt buttons already add air.
+        style={{ paddingHorizontal: SPACING.lg, paddingTop: SPACING.lg, paddingBottom: locked ? SPACING.lg : SPACING.xs }}
         onPress={locked ? onLockedPress : undefined}
       >
         {locked ? (
@@ -542,7 +548,7 @@ export const PostCard = memo(function PostCard({
                 activeOpacity={0.8}
               >
                 <Text
-                  style={[TYPE.callout, { color: COLORS.warmBrown, marginBottom: SPACING.lg }]}
+                  style={[TYPE.callout, { color: COLORS.warmBrown, marginBottom: SPACING.md }]}
                   numberOfLines={2}
                 >
                   <Text style={{ fontWeight: "800" }}>{dogName} </Text>
@@ -556,7 +562,7 @@ export const PostCard = memo(function PostCard({
               style={{
                 flexDirection: "row",
                 alignItems: "center",
-                paddingTop: post.caption ? SPACING.md : 0,
+                paddingTop: post.caption ? SPACING.xs : 0,
                 borderTopWidth: post.caption ? 1 : 0,
                 borderTopColor: MATERIALS.hairline,
                 gap: SPACING.xl,
@@ -564,6 +570,12 @@ export const PostCard = memo(function PostCard({
             >
               <PressableScale
                 onPress={handlePawPress}
+                onLongPress={() => {
+                  setPawersMounted(true);
+                  setPawersOpen(true);
+                }}
+                delayLongPress={350}
+                accessibilityHint={t("feed.pawersModal.longPressHint")}
                 style={{ flexDirection: "row", alignItems: "center", gap: 6, minHeight: 44 }}
                 disabled={togglePawMutation.isPending}
                 testID="feed-post-paw"
@@ -608,6 +620,9 @@ export const PostCard = memo(function PostCard({
           </>
         )}
       </Pressable>
+      {pawersMounted ? (
+        <PawersModal visible={pawersOpen} postId={post.id} onClose={() => setPawersOpen(false)} />
+      ) : null}
     </Card>
   );
 });

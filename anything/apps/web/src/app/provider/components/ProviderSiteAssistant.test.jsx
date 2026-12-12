@@ -43,8 +43,8 @@ describe("ProviderSiteAssistant", () => {
     fireEvent.click(screen.getByText("Proponer cambios"));
     expect(await screen.findByText(PROPOSAL.reply)).toBeInTheDocument();
     expect(screen.getByText("Las fotos se cambian desde Servicios.")).toBeInTheDocument();
-    expect(screen.getByText("Cálido")).toBeInTheDocument();
-    expect(screen.getByText("Clínico")).toBeInTheDocument();
+    expect(screen.getByText("Moderno")).toBeInTheDocument();
+    expect(screen.getByText("Editorial")).toBeInTheDocument();
     expect(screen.getByText("Servicio: Baño")).toBeInTheDocument();
     expect(calls).toHaveLength(1);
     expect(calls[0]).toMatchObject({ method: "POST", body: { message: "más serio y subí el baño 10%", lang: "es" } });

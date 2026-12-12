@@ -128,6 +128,8 @@ describe("ProviderServices", () => {
       payment_policy: "none",
       nightly_rate_cents: null,
       image_urls: [],
+      client_can_cancel: true,
+      client_can_reschedule: false,
     });
   });
 

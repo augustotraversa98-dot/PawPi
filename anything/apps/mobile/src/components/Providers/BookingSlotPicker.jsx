@@ -12,8 +12,8 @@ import {
 import { formatDisplayTime } from "@/utils/canonicalDateTime";
 import { currentDateLocale } from "@/utils/localeDateTime";
 
-// OSDE-style slot picker (PR-2): a month calendar where only days WITH availability are
-// selectable, then discrete time-slot chips for the chosen day. Consumes PR-1's
+// OSDE-style slot picker (PR-2): a month calendar where only days WITH availability (from today
+// on, in the clinic's zone) are selectable, then discrete time-slot chips for the chosen day. Consumes PR-1's
 // GET /availability ({ time_zone, availability:[{date, slots:[{start,end}]}] }) — slots are
 // absolute-UTC instants formatted in the provider's time_zone. Selection is lifted to the
 // parent via onSelect(slot, timeZone); the parent derives appointment_date/time + start_at.
@@ -35,6 +35,12 @@ function monthLabel(year, month, locale) {
   }).format(new Date(year, month, 1));
   // Spanish month names are lowercase ("diciembre de 2026"); a title starts with a capital.
   return label.charAt(0).toLocaleUpperCase(locale) + label.slice(1);
+}
+
+// The phone's own calendar date ('YYYY-MM-DD'), used until the clinic's time_zone arrives.
+function localDateStr(d) {
+  const pad = (n) => String(n).padStart(2, "0");
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 }
 
 export default function BookingSlotPicker({
@@ -61,14 +67,22 @@ export default function BookingSlotPicker({
   });
   const timeZone = data?.time_zone ?? null;
 
-  // date → slots[] for days that actually have at least one open slot.
+  // "Today" on the clinic's calendar (its time_zone; the phone's date until that is known).
+  // Days before it are greyed out and a slot that already started is never offered. The server
+  // already drops past slots; this keeps an older/cached response from offering them too.
+  const nowIso = now.toISOString();
+  const today = timeZone ? slotZonedParts(nowIso, timeZone).date : localDateStr(now);
+
+  // date → slots[] for days that actually have at least one open slot still ahead.
   const byDay = useMemo(() => {
     const map = new Map();
     for (const d of data?.availability ?? []) {
-      if ((d.slots?.length ?? 0) > 0) map.set(d.date, d.slots);
+      if (d.date < today) continue;
+      const open = (d.slots ?? []).filter((s) => s.start > nowIso);
+      if (open.length > 0) map.set(d.date, open);
     }
     return map;
-  }, [data]);
+  }, [data, today, nowIso]);
 
   const [day, setDay] = useState(null);
   // Progressive disclosure: NO day is auto-selected — the user taps a date to reveal its
@@ -79,6 +93,10 @@ export default function BookingSlotPicker({
   }, [byDay]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const weeks = buildMonthMatrix(visible.year, visible.month);
+  // No browsing back before the current month: every day there is already gone.
+  const atCurrentMonth =
+    visible.year < now.getFullYear() ||
+    (visible.year === now.getFullYear() && visible.month <= now.getMonth());
   const daySlots = day ? byDay.get(day) ?? [] : [];
 
   const goMonth = (delta) => {
@@ -113,10 +131,18 @@ export default function BookingSlotPicker({
         <TouchableOpacity
           testID="booking-month-prev"
           onPress={() => goMonth(-1)}
+          disabled={atCurrentMonth}
           accessibilityRole="button"
           accessibilityLabel={t("booking.prevMonth")}
+          accessibilityState={{ disabled: atCurrentMonth }}
           // 44pt target (was a 22pt icon + 8 padding = 38pt).
-          style={{ minWidth: 44, minHeight: 44, alignItems: "center", justifyContent: "center" }}
+          style={{
+            minWidth: 44,
+            minHeight: 44,
+            alignItems: "center",
+            justifyContent: "center",
+            opacity: atCurrentMonth ? 0.3 : 1,
+          }}
         >
           <ChevronLeft size={22} color={COLORS.warmBrown} />
         </TouchableOpacity>

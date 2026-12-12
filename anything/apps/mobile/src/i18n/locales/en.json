@@ -48,6 +48,8 @@
     "noDailyPosts": "No daily posts yet",
     "momentsEmpty": "{{name}}'s daily moments will appear here.",
     "momentsEmptyGeneric": "These daily moments will appear here.",
+    "postGoneTitle": "This post is no longer here",
+    "postGoneBody": "It was deleted or is no longer available.",
     "momentsLockedTitle": "Post your moment to see more of {{name}}",
     "momentsLockedTitleGeneric": "Post your moment to see these",
     "momentsLockedBody": "Daily moments unlock once you share your own for today.",
@@ -80,10 +82,33 @@
     "walkerEntryBody": "Request a walk or find one now"
   },
   "voiceHome": {
+    "entries": {
+      "draftsTitle": "Drafts",
+      "historyTitle": "Saved by voice",
+      "reviewing": "in review",
+      "notReviewed": "not reviewed yet",
+      "savedCount_one": "{{count}} item saved",
+      "savedCount_other": "{{count}} items saved",
+      "delete": "Delete",
+      "noText": "(no words)",
+      "editInHealth": "Edit or delete saved records in Health",
+      "seeAll": "See all ({{count}})",
+      "seeLess": "See less"
+    },
+    "mode": {
+      "conversation": "Conversation",
+      "note": "Voice note",
+      "write": "Write",
+      "conversationHint": "PawPi talks back like a vet would: it asks about what you tell it and what's missing on the file. Then you check the form.",
+      "noteHint": "Hold to talk, let go to think, hold again to go on. Tap Send and PawPi builds the form.",
+      "writeHint": "Type it yourself. PawPi turns it into a form to check."
+    },
     "title": "Talk to PawPi",
-    "subtitle": "Tap, say it, then check it. Nothing is saved until you confirm.",
+    "subtitle": "Talk, record a voice note or write. You check the form before anything is saved.",
     "yourPet": "your pet",
     "tapToTalk": "Tap to talk",
+    "cancel": "Cancel",
+    "cancelLabel": "Cancel and discard the recording",
     "tapToStop": "Tap to stop",
     "startLabel": "Start talking",
     "stopLabel": "Stop and turn it into text",
@@ -112,7 +137,33 @@
     "typeInstead": "Prefer to type? Write it instead",
     "noPet": "You can search by voice. To log, add your pet first.",
     "notAllowed": "You can search by voice. To log for this pet, ask its owner for edit access.",
-    "offline": "You're offline. Voice needs a connection."
+    "offline": "You're offline. Voice needs a connection.",
+    "convo": {
+      "tap": "Tap to start a conversation",
+      "ask": "What do you want to log for {{name}}?",
+      "more": "Got it. Anything else?",
+      "notHeard": "I didn't hear anything. Tap to try again.",
+      "speaking": "PawPi is talking… tap to answer now.",
+      "listening": "I'm listening. Take your time; tap when you're done.",
+      "thinking": "One moment…",
+      "you": "You"
+    },
+    "note": {
+      "hold": "Hold to talk, or tap to start",
+      "holdMore": "Hold to keep talking, or tap Send",
+      "listening": "Listening… let go (or tap) to pause. Nothing is sent until you tap Send.",
+      "startLabel": "Hold to talk",
+      "pauseLabel": "Pause",
+      "hint": "Hold to talk and let go to pause. A tap starts, the next tap pauses.",
+      "placeholder": "What you say shows up here.",
+      "transcriptLabel": "What you said so far",
+      "send": "Send",
+      "clear": "Clear"
+    },
+    "write": {
+      "tap": "Tap to write it",
+      "startLabel": "Write it"
+    }
   },
   "moderation": {
     "deleteCommentTitle": "Delete comment?",
@@ -441,6 +492,7 @@
       "nextVisitEmptyTitle": "No upcoming appointment",
       "nextVisitEmptyDesc": "Schedule a vet visit so PawPi can remind you.",
       "nextVisitSchedule": "Schedule a vet visit",
+      "nextVisitOpen": "See booking details ›",
       "apptAt": "{{date}} at {{time}}",
       "tabVaccines": "Vaccines",
       "tabVisits": "Visits & procedures",
@@ -535,8 +587,8 @@
       },
       "aiConsent": {
         "title": "Let PawPi read your documents?",
-        "body": "Only if you choose, the document you upload is sent securely to Anthropic (the AI provider PawPi uses) to suggest records you can review before adding. That is the only reason PawPi sends it to them.",
-        "limits": "PawPi does not diagnose. You can change this anytime in Settings.",
+        "body": "Your document is sent to Anthropic (Claude, an AI) only to suggest records you check before saving.",
+        "limits": "You can change this anytime in Settings.",
         "privacyLink": "Privacy Policy",
         "allow": "Allow",
         "notNow": "Not now"
@@ -561,9 +613,9 @@
         "cameraPermissionTitle": "Camera access needed",
         "cameraPermissionBody": "Allow camera access to take a photo of the document.",
         "errorBody": "Could not save the document.",
-        "fileTooLarge": "That file is over 25 MB. Choose a smaller one or take a photo of it.",
-        "aiReadNote": "Only if you allow it, PawPi sends your saved document to Anthropic (Claude) to suggest records you can review before adding. See our",
-        "privacyLink": "Privacy Policy",
+        "fileTooLarge": "That file is over 10 MB. Choose a smaller one or take a photo of it.",
+        "fileLocked": "This PDF is password-protected, so PawPi can't check it. Take a photo of it instead.",
+        "fileBlocked": "For your safety, PawPi doesn't take PDFs with scripts or attached files. Take a photo of it instead.",
         "reading": "Reading your document…",
         "readingHint": "PawPi is looking for vaccines, meds, labs and more.",
         "dormantTitle": "Saved to Documents",
@@ -615,7 +667,11 @@
       "review": {
         "title": "PawPi read your document",
         "subtitle": "Review what we found. Nothing is added until you confirm.",
-        "aiDisclosure": "Anthropic (Claude) read your file to suggest these. Edit anything that's off.",
+        "stepRemindVaccine": "Remind me before it's due ({{date}})",
+        "stepRemindMedication": "Remind me to give it every day at {{times}}",
+        "stepExpired": "Expired on {{date}}.",
+        "stepFindVet": "Find a vet",
+        "vetSearch": "vet vaccination",
         "groupVaccinations": "Vaccines",
         "groupMedications": "Medications",
         "groupSurgeries": "Surgeries",
@@ -1500,6 +1556,9 @@
     "loadError": "Couldn't load your notifications. Check your connection and try again.",
     "title": "Notifications",
     "markAllRead": "Mark all read",
+    "delete": "Delete",
+    "swipeToDeleteHint": "Swipe left to delete",
+    "deleteError": "Couldn't delete it. Check your connection and try again.",
     "empty": "No new notifications yet",
     "emptyQuiet": "It's quiet here for now.",
     "filterAll": "All",
@@ -1535,6 +1594,7 @@
     "vetNoteBody": "added a note to {{pet}}",
     "filterBookings": "Bookings",
     "bookingHint": "Tap to view your booking",
+    "bookingShareHint": "Tap to view it. Want {{provider}} to see {{pet}}'s health record? You choose; nothing is shared unless you say so.",
     "bookingServiceFallback": "your booking",
     "bookingProviderFallback": "the provider",
     "booking_requested": "Request sent — {{service}} · {{date}} at {{provider}}",
@@ -1542,11 +1602,15 @@
     "booking_declined": "Declined — {{service}} · {{date}} at {{provider}}",
     "booking_cancelled": "Cancelled — {{service}} · {{date}} at {{provider}}",
     "booking_rescheduled": "New time: {{date}} — {{service}} at {{provider}}",
+    "booking_payment_expired": "Not paid, slot released — {{service}} · {{date}} at {{provider}}. Book again to keep a time.",
+    "booking_refunded": "Refund sent — {{service}} · {{date}} at {{provider}}. Mercado Pago returns it to your card or account.",
     "booking_requestedFallback": "Booking request sent",
     "booking_confirmedFallback": "Booking confirmed",
     "booking_declinedFallback": "Booking declined",
     "booking_cancelledFallback": "Booking cancelled",
     "booking_rescheduledFallback": "Booking moved to a new time",
+    "booking_payment_expiredFallback": "Not paid, slot released. Book again to keep a time.",
+    "booking_refundedFallback": "Refund sent. Mercado Pago returns it to your card or account.",
     "adoptionHint": "Tap to view your application",
     "adoptionDogFallback": "a pet",
     "adoption_under_review": "Your application for {{dog}} is under review",
@@ -2066,6 +2130,27 @@
     "closedNow": "Closed now",
     "getDirections": "Get directions",
     "messageProvider": "Message provider",
+    "cancel": "Cancel booking",
+    "cancelling": "Cancelling…",
+    "cancelTitle": "Cancel this booking?",
+    "cancelBody": "{{provider}} will be told and the time will be free for someone else.",
+    "cancelKeep": "Keep it",
+    "cancelConfirm": "Cancel booking",
+    "cancelErrorTitle": "Couldn't cancel",
+    "cancelBodyPaid": "{{provider}} will be told and the time will be free for someone else. You paid online: {{provider}} decides the refund and sends it through Mercado Pago.",
+    "reschedule": "Change time",
+    "rescheduleTitle": "Change the time",
+    "rescheduleSubtitle": "Pick a new open time with {{provider}}. Your current time is freed for someone else.",
+    "rescheduleCta": "Move booking",
+    "rescheduling": "Moving…",
+    "reschedulePickTitle": "Pick a day and time",
+    "reschedulePickBody": "Choose the new day and time for this booking.",
+    "rescheduleDoneTitle": "Booking moved",
+    "rescheduleDoneBody": "{{provider}} was told about the new time.",
+    "rescheduleTakenTitle": "That time was just taken",
+    "rescheduleTakenBody": "Someone booked it a moment ago. Pick another time.",
+    "rescheduleErrorTitle": "Couldn't change the time",
+    "changesLocked": "{{provider}} handles changes to this booking. Message them if you need to cancel or move it.",
     "shareTitle": "Share the medical record",
     "shareBody": "You choose which parts {{provider}} can see and for how long. Nothing is shared until you review it and agree.",
     "shareRecords": "Share medical records",
@@ -2076,7 +2161,17 @@
     "revokeTitle": "Revoke access?",
     "revokeBody": "This provider will immediately lose the access you gave to this pet's records. This does not take back what they already saw, downloaded or noted. Some documents and health photos saved earlier use a web address that keeps working for someone who already has it.",
     "errorTitle": "Couldn't load this booking",
-    "errorBody": "It may have been removed, or something went wrong."
+    "errorBody": "It may have been removed, or something went wrong.",
+    "completePayment": "Complete payment",
+    "payment": {
+      "awaiting": "Your slot is held until {{time}} while you pay. Finish the payment to keep it; the business confirms after that.",
+      "paid": "Paid. {{provider}} will confirm your booking soon.",
+      "expired": "The payment wasn't completed within 30 minutes, so the slot was released. Nothing was charged. Book again to pick a time.",
+      "failed": "Mercado Pago declined the payment, so the slot was released. Nothing was charged. Book again to try another card.",
+      "in_person": "Not paid online. You pay {{provider}} at the visit, so your time is kept without paying now.",
+      "refund_pending": "Cancelled. You paid online, so {{provider}} decides the refund and sends it through Mercado Pago. You will get a notice when it is sent.",
+      "refunded": "Refunded. Mercado Pago returns the money to your card or account; it can take a few days to show."
+    }
   },
   "storefront": {
     "tabs": {
@@ -2198,11 +2293,19 @@
     "reminderBody": "Your video consult starts in {{minutes}} minutes"
   },
   "bookingStatus": {
-    "requested": "Pending",
+    "requested": "Awaiting confirmation",
     "confirmed": "Confirmed",
     "completed": "Completed",
     "declined": "Declined",
-    "cancelled": "Cancelled"
+    "cancelled": "Cancelled",
+    "payment": {
+      "awaiting": "Awaiting payment",
+      "paid": "Paid · awaiting confirmation",
+      "expired": "Not paid · slot released",
+      "failed": "Payment declined",
+      "refunded": "Refunded",
+      "in_person": "Not paid online · pay at the visit"
+    }
   },
   "adoption": {
     "apply": {
@@ -2781,6 +2884,20 @@
     "photoSkipForNow": "Skip for now",
     "photoChangeLater": "Don't worry, you can change this later.",
     "haveInviteCode": "I have an invite code",
+    "voice": {
+      "title": "Just tell me about your pet",
+      "example": "For example: “She's a budgie called Kiwi, born in March 2024, she weighs 35 grams.” I'll fill in the steps and ask for anything missing. You can also type below.",
+      "start": "Talk",
+      "answer": "Answer by voice",
+      "stop": "Done",
+      "reading": "Filling it in…",
+      "notUnderstood": "I didn't catch anything for this step. Try again, or fill it in below.",
+      "secondsLeft_one": "{{count}} second left",
+      "secondsLeft_other": "{{count}} seconds left",
+      "titleNamed": "Hi {{person}}! Just tell me about your pet",
+      "letsTalk": "Great, let's talk about {{name}}.",
+      "letsTalkNamed": "Great, {{person}}, let's talk about {{name}}."
+    },
     "useDifferentAccount": "Use a different account",
     "useDifferentAccountTitle": "Log out and start over?",
     "useDifferentAccountBody": "You'll go back to the welcome screen and any progress here will be cleared.",
@@ -3161,11 +3278,17 @@
     "photoA11y": "Photo of {{name}}",
     "photoA11yGeneric": "Photo",
     "pawPhotoAction": "Give a paw",
-    "pawPhotoAction_pet": "Give a heart",
     "pawPhotoAction_cat": "Give a purr",
     "playVideoA11y": "Play video",
     "pauseVideoA11y": "Pause video",
     "deletePostTitle": "Delete post?",
+    "pawersModal": {
+      "title": "Paws",
+      "empty": "No paws yet",
+      "loadFailed": "We couldn't load who pawed this.",
+      "retry": "Try again",
+      "longPressHint": "Long press to see who pawed"
+    },
     "petMomentTitle": "Pet moment",
     "deletePostLabel": "Delete post",
     "editCaptionLabel": "Edit caption",
@@ -3178,10 +3301,8 @@
     "deletePostBodyShort": "This permanently removes the post.",
     "deletePostFailed": "Couldn't delete the post. Please try again.",
     "pawsCount_one": "{{count}} paw",
-    "pawsCount_pet_one": "{{count}} heart",
     "pawsCount_cat_one": "{{count}} purr",
     "pawsCount_other": "{{count}} paws",
-    "pawsCount_pet_other": "{{count}} hearts",
     "pawsCount_cat_other": "{{count}} purrs",
     "deleteBarkFailed": "Couldn't delete the comment. Please try again.",
     "barkModal": {
@@ -3640,9 +3761,25 @@
         "medium": "Medium",
         "large": "Large"
       },
-      "consistencyOptions": { "hard": "Hard", "normal": "Normal", "soft": "Soft", "liquid": "Liquid" },
-      "colorOptions": { "brown": "Brown", "yellow": "Yellow", "green": "Green", "black": "Black", "red": "Red", "other": "Other" },
-      "effortOptions": { "none": "None", "mild": "Mild", "strong": "Strong" }
+      "consistencyOptions": {
+        "hard": "Hard",
+        "normal": "Normal",
+        "soft": "Soft",
+        "liquid": "Liquid"
+      },
+      "colorOptions": {
+        "brown": "Brown",
+        "yellow": "Yellow",
+        "green": "Green",
+        "black": "Black",
+        "red": "Red",
+        "other": "Other"
+      },
+      "effortOptions": {
+        "none": "None",
+        "mild": "Mild",
+        "strong": "Strong"
+      }
     },
     "pee": {
       "title": "Log Pee",
@@ -3670,8 +3807,18 @@
       "notesLabel": "Notes (optional)",
       "submit": "Log Pee Entry",
       "back": "← Back",
-      "volumeOptions": { "small": "Small", "normal": "Normal", "large": "Large" },
-      "colorOptions": { "pale": "Pale", "yellow": "Yellow", "dark": "Dark", "redPink": "Red / pink", "other": "Other" },
+      "volumeOptions": {
+        "small": "Small",
+        "normal": "Normal",
+        "large": "Large"
+      },
+      "colorOptions": {
+        "pale": "Pale",
+        "yellow": "Yellow",
+        "dark": "Dark",
+        "redPink": "Red / pink",
+        "other": "Other"
+      },
       "couldNotSaveNoPet": "Could not save. Please select a pet first.",
       "couldNotSave": "Could not save. Please try again."
     },
@@ -3704,10 +3851,29 @@
       "notesPlaceholder": "What else did you notice?",
       "submit": "Log Digestive Event",
       "back": "← Back",
-      "appearanceOptions": { "food": "Food", "foam": "Foam", "bileYellow": "Bile / yellow", "clearLiquid": "Clear liquid", "blood": "Blood", "other": "Other" },
-      "relationOptions": { "beforeMeal": "Before a meal", "afterMeal": "After a meal", "unknown": "Not sure" },
-      "appetiteOptions": { "normal": "Normal", "reduced": "Ate less", "refusedFood": "Refused food" },
-      "energyOptions": { "normal": "Normal", "low": "Low", "veryLow": "Very low" },
+      "appearanceOptions": {
+        "food": "Food",
+        "foam": "Foam",
+        "bileYellow": "Bile / yellow",
+        "clearLiquid": "Clear liquid",
+        "blood": "Blood",
+        "other": "Other"
+      },
+      "relationOptions": {
+        "beforeMeal": "Before a meal",
+        "afterMeal": "After a meal",
+        "unknown": "Not sure"
+      },
+      "appetiteOptions": {
+        "normal": "Normal",
+        "reduced": "Ate less",
+        "refusedFood": "Refused food"
+      },
+      "energyOptions": {
+        "normal": "Normal",
+        "low": "Low",
+        "veryLow": "Very low"
+      },
       "couldNotSaveNoPet": "Could not save. Please select a pet first.",
       "couldNotSave": "Could not save. Please try again.",
       "cameraPermRequired": "Camera permission is required to take photos.",
@@ -4798,6 +4964,112 @@
       "alreadyAccepted": "They already accepted it. Revoke their access instead."
     }
   },
+  "vetVisit": {
+    "todayCardTitle": "Record a consultation",
+    "todayCardHint": "PawPi listens and writes the visit summary for you",
+    "title": "Record a consultation",
+    "start": "Start recording",
+    "startHint": "Tap, then choose the patient",
+    "recording": "Recording",
+    "paused": "Paused",
+    "pause": "Pause",
+    "continue": "Keep recording",
+    "finish": "End consultation",
+    "discard": "Discard recording",
+    "discardTitle": "Discard this recording?",
+    "discardBody": "What was recorded will be deleted.",
+    "discardConfirm": "Discard",
+    "keep": "Keep",
+    "preparing": "Writing the summary…",
+    "preparingHint": "This can take up to a minute.",
+    "listening": "What PawPi is hearing",
+    "nothingYet": "Words will appear here as you talk.",
+    "patientNone": "Patient: choose later",
+    "patientChange": "Change",
+    "pickerTitle": "Which patient is it?",
+    "pickerToday": "Today's appointments",
+    "pickerNoneToday": "No appointments today.",
+    "pickerWalkIn": "Walk-in / new / other",
+    "pickerWalkInHint": "No appointment: write their details now or later",
+    "pickerLater": "Choose later",
+    "hasSummary": "Already has a summary",
+    "walkInTitle": "Walk-in patient",
+    "petName": "Pet's name",
+    "species": "Species",
+    "speciesDog": "Dog",
+    "speciesCat": "Cat",
+    "speciesOther": "Other",
+    "ownerName": "Owner's name",
+    "ownerEmail": "Owner's email",
+    "ownerEmailHint": "To send them the summary (and invite them to PawPi)",
+    "done": "Done",
+    "fillLater": "Fill in later",
+    "summariesTitle": "Summaries",
+    "summariesEmpty": "Your recorded consultations will appear here.",
+    "draft": "Draft",
+    "onRecord": "On PawPi",
+    "emailed": "Emailed",
+    "unnamedPatient": "Patient without a name",
+    "writeByHand": "Write a summary by hand",
+    "problem": {
+      "update": "To record consultations, update PawPi from the App Store or Google Play.",
+      "permission": "PawPi needs the microphone. Allow it in your phone's settings.",
+      "busy": "You've recorded a lot today. Try again in a few minutes.",
+      "unavailable": "Recording isn't switched on yet. You can still write the summary by hand.",
+      "offline": "No connection. Check the internet and try again.",
+      "failed": "The recording couldn't start. Try again.",
+      "dropped": "The connection dropped. What was said so far is saved: tap Keep recording.",
+      "notSwitchedOn": "Visit summaries aren't switched on yet.",
+      "saveFailed": "The visit couldn't be saved. Try again."
+    },
+    "editor": {
+      "title": "Visit summary",
+      "visitOf": "Visit of {{date}}",
+      "linkedTo": "{{pet}} · {{owner}} · on PawPi",
+      "reason": "Reason for the visit",
+      "findings": "Exam and findings",
+      "diagnosis": "Diagnosis",
+      "treatment": "Treatment and instructions",
+      "next_steps": "Next steps",
+      "placeholder": "Write here…",
+      "degraded": "PawPi couldn't write the summary this time. You can try again or write it yourself.",
+      "retry": "Write the summary again",
+      "retrying": "Writing…",
+      "save": "Save draft",
+      "saved": "Saved",
+      "saveToRecord": "Save to {{pet}}'s record",
+      "onRecordSince": "On {{pet}}'s PawPi record",
+      "removeFromRecord": "Remove from the record",
+      "email": "Email it to the owner",
+      "emailTo": "Email it to {{email}}",
+      "emailedOn": "Emailed",
+      "emailAgain": "Send again",
+      "needEmail": "Add the owner's email to send the summary.",
+      "notSentConfigured": "Saved, but email isn't switched on yet, so nothing was sent.",
+      "sentTitle": "Sent",
+      "sentBody": "The summary was emailed to the owner.",
+      "sharedTitle": "Saved to the record",
+      "sharedBody": "{{pet}}'s owner can now read it in PawPi.",
+      "transcript": "What was said",
+      "showTranscript": "Show what was said",
+      "hideTranscript": "Hide",
+      "delete": "Delete this summary",
+      "deleteTitle": "Delete this summary?",
+      "deleteBody": "It will also disappear from the pet's record.",
+      "deleteConfirm": "Delete",
+      "cancel": "Cancel",
+      "errorTitle": "Something went wrong",
+      "loadError": "The summary couldn't be loaded.",
+      "retryLoad": "Try again"
+    }
+  },
+  "visitSummaries": {
+    "title": "Visit summaries",
+    "item": "Visit {{date}} summary",
+    "from": "From {{clinic}}",
+    "show": "Read",
+    "hide": "Close"
+  },
   "businessShare": {
     "title": "Record invitations",
     "intro": "Pet owners who want to share part of a vet record with this business. Nothing from a record is visible until you accept.",
@@ -5159,6 +5431,24 @@
     "previewSayHi": "Say hi 👋"
   },
   "batch15Placeholder": {},
+  "emailVerify": {
+    "title": "Confirm your email",
+    "body": "We're sending a 6-digit code to your email. Enter it here to use voice and AI features.",
+    "bodyWithEmail": "We sent a 6-digit code to {{email}}. Enter it here to use voice and AI features.",
+    "codeLabel": "6-digit code",
+    "confirm": "Confirm",
+    "notNow": "Not now",
+    "resend": "Send a new code",
+    "resent": "New code sent",
+    "sending": "Sending…",
+    "wrongCode": "That code isn't right. Try again.",
+    "expired": "That code has expired. Send a new one.",
+    "tooMany": "Too many tries. Wait a few minutes and try again.",
+    "sendFailed": "We couldn't send the code. Check your connection and try again.",
+    "checkFailed": "We couldn't check the code. Check your connection and try again.",
+    "doneTitle": "Email confirmed",
+    "doneBody": "You're all set. Try that again now."
+  },
   "appAlerts": {
     "couldNotVote": "Couldn't save your vote.",
     "needPetProfile": "Please create your pet profile first.",
@@ -5173,6 +5463,9 @@
     "dailyVideoTitle": "Daily video",
     "dailyVideoBody": "Video posting isn't available for you today 🐾 — share a photo instead!",
     "couldNotSavePost": "Couldn't save your post. Please try again.",
+    "videoRefusedTitle": "Couldn't post this video",
+    "videoTooLongBody": "Daily videos can be up to 30 seconds. Record a shorter one and try again.",
+    "videoUnreadableBody": "This video couldn't be read. Record it again and try once more.",
     "inviteSentTitle": "Invite sent",
     "inviteSentBody": "They'll get access once they accept.",
     "couldNotInvite": "Couldn't send the invite.",
@@ -5516,9 +5809,7 @@
       "pastTitle": "Past routines",
       "pastHint": "Routines that already ended, like a finished treatment or a past vet visit. Change the date to bring one back."
     },
-    "scheduleBlock": {
-
-    },
+    "scheduleBlock": {},
     "snooze": {
       "snoozeReminder": "Snooze Reminder",
       "snoozeFor": "Snooze for:",
@@ -5586,9 +5877,7 @@
       "oncePerDay": "Once per day",
       "twicePerDay": "Twice per day"
     },
-    "walk": {
-
-    },
+    "walk": {},
     "wellnessCheck": {
       "trackHealthChangesOverTime": "Track health changes over time",
       "noWellnessChecksYet": "No wellness checks yet",
@@ -5758,12 +6047,8 @@
     }
   },
   "feedUi": {
-    "dayCard": {
-
-    },
-    "postCard": {
-
-    },
+    "dayCard": {},
+    "postCard": {},
     "postDetailModal": {
       "addACaption": "Add a caption ✍️",
       "addABark": "Add a bark 🐾",
@@ -5852,9 +6137,7 @@
       "poo": "💩 Poo",
       "noneRecorded": "None recorded"
     },
-    "welcome": {
-
-    },
+    "welcome": {},
     "wrapped": {
       "yourWrappedIsGrowing": "Your Wrapped is growing",
       "shareSlide": "Share slide",
@@ -5874,9 +6157,7 @@
       "photo": "Photo",
       "noMessagesYet": "No messages yet"
     },
-    "adoption": {
-
-    },
+    "adoption": {},
     "grooming": {
       "grooming": "Grooming ✂️",
       "findAndBookAGroomer": "Find and book a groomer",
@@ -5896,9 +6177,7 @@
       "couldnTLoadVets": "Couldn't load vets",
       "noVetsAvailableYet": "No vets available yet"
     },
-    "walking": {
-
-    },
+    "walking": {},
     "bookingFormModal": {
       "any": "Any",
       "repeatEvery6Weeks": "Repeat every 6 weeks",
@@ -5919,9 +6198,7 @@
     "servicesPanel": {
       "services": "Services"
     },
-    "catalogShared": {
-
-    },
+    "catalogShared": {},
     "shared": {
       "provider": "Provider"
     }
@@ -7015,6 +7292,10 @@
       "dailyAt": "daily at {{times}}",
       "daily": "daily",
       "nextDue": "next due {{date}}",
+      "nextDueLead": "next due {{date}}, reminder {{lead}}",
+      "leadWeek": "1 week before",
+      "leadTwoWeeks": "2 weeks before",
+      "leadMonth": "1 month before",
       "noMealReminders": "No active meal reminders",
       "everyDayAt": "Every day at {{times}}",
       "and": " and ",
@@ -7264,6 +7545,50 @@
     }
   },
   "smartEntry": {
+    "followUp": {
+      "duplicate": {
+        "skip": "Skip it",
+        "save": "Save another",
+        "update": "Update the one on file"
+      },
+      "today": "Today",
+      "yesterday": "Yesterday",
+      "weekAgo": "A week ago",
+      "tomorrow": "Tomorrow",
+      "inWeek": "In a week",
+      "inMonths_one": "In {{count}} month",
+      "inMonths_other": "In {{count}} months",
+      "otherDate": "Another date",
+      "day": "{{weekday}} {{day}}",
+      "everyDay": "Every day",
+      "unsureDays": "Not sure which days",
+      "timeframeNote": "Sometime between {{from}} and {{to}}",
+      "confirmDays_one": "Done: {{count}} day",
+      "confirmDays_other": "Done: {{count}} days",
+      "daysPicked": "Days: {{days}}",
+      "say": "Say it",
+      "stop": "Done",
+      "skip": "Skip",
+      "ok": "OK",
+      "typeAnswer": "Type your answer",
+      "reading": "Reading your answer…",
+      "notUnderstood": "I didn't catch that. Tap an option or say it another way.",
+      "more_one": "{{count}} more question after this",
+      "more_other": "{{count}} more questions after this",
+      "bookVet": "Find a vet visit for it",
+      "bookVetQuery": "vet vaccination",
+      "showForm": "See the full form",
+      "hideForm": "Show the summary",
+      "weekday": {
+        "sun": "Sun",
+        "mon": "Mon",
+        "tue": "Tue",
+        "wed": "Wed",
+        "thu": "Thu",
+        "fri": "Fri",
+        "sat": "Sat"
+      }
+    },
     "voice": {
       "start": "Dictate",
       "stop": "Stop",
@@ -7289,14 +7614,14 @@
     "voiceConsent": {
       "title": "Before you use your voice",
       "recognizer": "Your phone's speech recognition turns what you say into text. On iPhone this can involve Apple's servers.",
-      "text": "You can check and edit the text. When you tap Review, the text goes to PawPi's server and to Anthropic (Claude), the AI that reads it to propose records.",
+      "text": "You can check and edit the text. In \"Just talk\", the text goes to PawPi's server and to Anthropic (Claude) as soon as you finish talking; in \"See the form\", when you tap Review. Claude reads it to propose records and to ask what's missing. PawPi's questions can be read aloud by our speech provider.",
       "audio": "PawPi does not store your audio. You can always type instead.",
       "privacyLink": "Read the privacy policy",
       "allow": "Allow voice",
       "notNow": "Not now",
-      "recorded": "Your recording goes to PawPi's server and to {{provider}}, which turns it into text.",
+      "recorded": "What you say goes to {{provider}}, live or as a recording through PawPi's server, and it turns it into text.",
       "providerFallback": "our speech-to-text provider",
-      "audioRecorded": "PawPi does not store your recording: it is deleted from your phone once it's sent. You can always type instead."
+      "audioRecorded": "PawPi does not store your voice: a recording, when there is one, is deleted from your phone once it's sent. You can always type instead."
     },
     "title": "Quick add",
     "entryLabel": "Quick add for {{name}}",
@@ -7305,6 +7630,75 @@
     "typicalRepeat": "Repeats on the typical interval - confirm with your vet",
     "periodNote_one": "Saved as {{count}} log, one per day.",
     "periodNote_other": "Saved as {{count}} logs, one per day.",
+    "vaccines": {
+      "rules": "In Argentina, the rabies vaccine is required by law (Law 22.953) for dogs over 3 months, with a yearly booster. The core combo vaccine is not required but is strongly recommended.",
+      "rulesCat": "In Argentina, the rabies vaccine is required by law (Law 22.953) for dogs and cats over 3 months, with a yearly booster. The feline core vaccine is not required but is strongly recommended.",
+      "otherSpecies": "In Argentina no vaccine is required by law for {{name}}.",
+      "askVet": "Always check with your vet what {{name}} needs and when.",
+      "label": {
+        "rabies": "Rabies",
+        "core_combo": "Core combo",
+        "core_combo_cat": "Feline core vaccine"
+      },
+      "status": {
+        "missing": "{{label}}: not on {{name}}'s file yet.",
+        "overdue": "{{label}}: due since {{date}}.",
+        "due": "{{label}}: up to date until {{date}}.",
+        "unknown_date": "{{label}}: on file, with no date."
+      },
+      "findVet": "Find a vet with a free slot",
+      "fillIn": "Add the vaccines {{name}} already has"
+    },
+    "vets": {
+      "title": "Vets with a free slot this week",
+      "free": "Free: {{slots}}",
+      "looking": "Looking for vets with a free slot…",
+      "none": "No vet on PawPi has a free slot this week yet. Search all vets to see more.",
+      "openHint": "Opens the vet's page to choose a time and confirm"
+    },
+    "help": {
+      "intro": "I can help you look after {{name}}: save vaccines and treatments, set up reminders, and keep their vet history in one place. Where do you want to start?",
+      "missing": "{{name}}'s file is still missing: {{list}}.",
+      "complete": "Fill in {{name}}'s health, one question at a time",
+      "records": "Upload vet history (photo or PDF)",
+      "reminder": "Create a reminder",
+      "reminderStart": "Remind me "
+    },
+    "catchUp": {
+      "hello": "Let's talk about {{name}}.",
+      "helloNamed": "Hi {{person}}, let's talk about {{name}}.",
+      "joined": "Welcome! Here's what we already have about {{name}}:",
+      "joinedNamed": "Hi {{person}}! Here's what we already have about {{name}}:",
+      "joinedByOwner": "Welcome! {{owner}} already added this about {{name}}:",
+      "joinedByOwnerNamed": "Hi {{person}}! {{owner}} already added this about {{name}}:",
+      "missing": "Still missing: {{list}}. Want to fill it in? I'll ask one at a time, just answer by voice.",
+      "askFew": "I'll ask a few quick things: {{list}}. One at a time, just answer by voice.",
+      "andMore_one": "{{first}} and 1 more",
+      "andMore_other": "{{first}} and {{count}} more",
+      "overdueOnly_one": "One thing looks overdue. Let's check it.",
+      "overdueOnly_other": "{{count}} things look overdue. Let's check them.",
+      "allSet": "{{name}}'s profile is all set. Nothing missing for now.",
+      "due": "due {{date}}",
+      "reminders_one": "1 reminder",
+      "reminders_other": "{{count}} reminders",
+      "remindAsk": "{{what}} is due {{date}}. Want a reminder?",
+      "remindMe": "Remind me",
+      "remindDone": "Reminder set",
+      "remindRetry": "Try again",
+      "overdueQuestion": "{{name}}'s {{what}} was due {{date}}. Was it given again? When?",
+      "label": {
+        "rabies": "Rabies vaccine",
+        "core_vaccine": "Core vaccines",
+        "deworming": "Deworming",
+        "flea_tick": "Flea and tick",
+        "food": "Meals",
+        "walks": "Walks",
+        "weight": "Weight",
+        "medications": "Medication",
+        "allergies": "Allergies",
+        "conditions": "Health conditions"
+      }
+    },
     "guided": {
       "progress": "Question {{current}} of {{total}}",
       "placeholder": "Say or write your answer, e.g. \"Yes, last March\"",
@@ -7312,12 +7706,9 @@
       "next": "Next question",
       "doneTitle": "That's everything for now",
       "doneBody": "{{name}}'s records and reminders are in Health. You can add more any time with Quick add.",
-      "offerTitle": "Tell PawPi about {{name}}",
-      "offerBody": "Answer a few quick questions by voice or text: vaccines, food, walks, medication. Nothing is saved until you confirm.",
-      "offerStart": "Start",
       "topic": {
-        "rabies": "Rabies vaccine: done? When?",
-        "core_vaccine": "Core vaccines (e.g. séxtuple or triple felina): done? When?",
+        "rabies": "Rabies vaccine (required by law): done? When?",
+        "core_vaccine": "Core vaccines (e.g. séxtuple or triple felina, recommended by vets): done? When?",
         "deworming": "Deworming: when was the last one?",
         "flea_tick": "Flea and tick protection: which one, and when?",
         "food": "Food: what does {{name}} eat, and when?",
@@ -7373,6 +7764,11 @@
     "saveNone": "Nothing selected",
     "savedCount_one": "{{count}} saved.",
     "savedCount_other": "{{count}} saved.",
+    "summary": {
+      "title": "Saved",
+      "repeats": "Repeats: {{repeat}}",
+      "onDay": "We'll remind you on {{date}}"
+    },
     "partial": "{{saved}} saved, {{failed}} failed - try again.",
     "done": "Done",
     "editText": "Edit text",
@@ -7445,9 +7841,21 @@
       "note_date": "Note date",
       "vet_name": "Vet's name",
       "pet": "Pet",
-      "end_date": "Until"
+      "end_date": "Until",
+      "days": "Days",
+      "appetite": "Appetite",
+      "usual": "How it was"
     },
     "choice": {
+      "appetite": {
+        "low": "Ate less",
+        "normal": "Normal",
+        "high": "Ate more"
+      },
+      "usual": {
+        "usual": "Same as usual",
+        "changed": "Something changed"
+      },
       "weight_unit": {
         "kg": "kg",
         "lbs": "lb"
@@ -7490,6 +7898,7 @@
         "resolved": "Resolved"
       },
       "repeat": {
+        "once": "One time",
         "daily": "Daily",
         "weekly": "Weekly",
         "biweekly": "Every 2 weeks",
@@ -7498,9 +7907,27 @@
         "every_6_months": "Every 6 months",
         "yearly": "Yearly"
       }
-    }
+    },
+    "talk": {
+      "understood_one": "I noted {{count}} thing.",
+      "understood_other": "I noted {{count}} things.",
+      "done": "That's everything. Check the form and save it, or keep it as a draft."
+    },
+    "saveDraft": "Keep as draft"
   },
   "onboardingSetup": {
+    "interview": {
+      "title": "Let's talk about {{name}}",
+      "subtitleHealth": "I'll ask you a few questions about {{name}}'s health and set up the reminders for you.",
+      "subtitleTracking": "I'll ask you a few questions about {{name}}'s routine and set up the reminders for you.",
+      "howTitle": "How it works",
+      "point1": "I ask one question at a time about {{name}}. Answer out loud, like you'd tell a friend, or type it.",
+      "pointLaw": "For vaccines, I'll tell you which ones are required: in Argentina only rabies is required by law. The rest are what vets recommend.",
+      "point2": "From what you tell me I set up the reminders, like the next vaccine or deworming date.",
+      "point3": "You check everything before it's saved. You can skip any question.",
+      "start": "Start talking",
+      "byHand": "I'd rather tap through it"
+    },
     "continue": "Continue",
     "saveContinue": "Save and continue",
     "saveFailed": "We couldn't save that right now. Check your connection and try again, or skip for now.",
@@ -7663,8 +8090,7 @@
         "vet": "Vet appointment"
       }
     }
-  }
-,
+  },
   "carePlans": {
     "sentTitle": "{{vet}} sent a treatment for {{name}}",
     "yourVet": "Your vet",

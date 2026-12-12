@@ -131,6 +131,34 @@ describe("GET /api/providers/[id]/sales", () => {
     });
   });
 
+  it("a paid booking row carries its trace: MercadoPago operation, paid time, method and the appointment", async () => {
+    auth.mockResolvedValue(SESSION);
+    mockSales({
+      ledger: [
+        {
+          id: 70, created_at: "2026-12-12T03:35:10Z", type: "booking", order_id: 80, status: "approved",
+          gross_cents: 50000, commission_cents: 0, rail: "mercadopago", counterpart: "Augusto",
+          rail_payment_id: "1320000000001", paid_at: "2026-12-12T03:36:00Z", payment_method: "visa ···· 4242",
+          booking_id: 109, booking_date: "2026-12-15", booking_time: "10:00:00", booking_status: "confirmed",
+        },
+        {
+          id: 71, created_at: "2026-12-12T03:40:53Z", type: "product", order_id: 81, status: "pending",
+          gross_cents: 100, commission_cents: 0, rail: "mercadopago", counterpart: null,
+          rail_payment_id: null, paid_at: null, payment_method: null,
+          booking_id: null, booking_date: null, booking_time: null, booking_status: null,
+        },
+      ],
+    });
+    const body = await (await GET(req(), PARAMS)).json();
+    expect(body.ledger[0]).toMatchObject({
+      rail_payment_id: "1320000000001",
+      paid_at: "2026-12-12T03:36:00Z",
+      payment_method: "visa ···· 4242",
+      booking: { id: 109, date: "2026-12-15", time: "10:00", status: "confirmed" },
+    });
+    expect(body.ledger[1]).toMatchObject({ rail_payment_id: null, paid_at: null, booking: null });
+  });
+
   it("empty account → zeroed totals + empty lists", async () => {
     auth.mockResolvedValue(SESSION);
     mockSales({

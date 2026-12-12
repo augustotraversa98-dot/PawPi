@@ -119,6 +119,33 @@ describe("joining", () => {
     expect(logs.join("\n").toUpperCase()).not.toContain("ABCD");
   });
 
+  test("with Quick add on, a family member lands on the guided questions: what is on file, what is missing", async () => {
+    const { useAuthStore } = require("@/utils/auth/store");
+    useAuthStore.setState({ auth: { jwt: "x.y.z", user: { id: 41, name: "Augusto" } } });
+    routes["GET /api/smart-entry/status"] = reply(200, { enabled: true, voice: true });
+    routes["POST /api/pet-invite-codes/redeem"] = reply(200, { ok: true, pet_id: 7, pet_name: "Luna", role: "family" });
+    const screen = wrap(<RedeemInviteCard initialCode={CODE} />);
+    await waitFor(() => expect(global.fetch.mock.calls.some(([u]) => u === "/api/smart-entry/status")).toBe(true));
+    await act(() => new Promise((resolve) => setTimeout(resolve, 0)));
+    await act(async () => fireEvent.press(screen.getByTestId("redeem-invite-join")));
+    await waitFor(() => expect(mockRouter.replace).toHaveBeenCalledWith("/quick-add?guided=1&joined=1"));
+    expect(alertSpy).not.toHaveBeenCalled();
+    useAuthStore.setState({ auth: null });
+  });
+
+  test("a caregiver (read-only) still just opens the app", async () => {
+    const { useAuthStore } = require("@/utils/auth/store");
+    useAuthStore.setState({ auth: { jwt: "x.y.z", user: { id: 41 } } });
+    routes["GET /api/smart-entry/status"] = reply(200, { enabled: true });
+    routes["POST /api/pet-invite-codes/redeem"] = reply(200, { ok: true, pet_id: 7, pet_name: "Luna", role: "caregiver" });
+    const screen = wrap(<RedeemInviteCard initialCode={CODE} />);
+    await waitFor(() => expect(global.fetch.mock.calls.some(([u]) => u === "/api/smart-entry/status")).toBe(true));
+    await act(() => new Promise((resolve) => setTimeout(resolve, 0)));
+    await act(async () => fireEvent.press(screen.getByTestId("redeem-invite-join")));
+    await waitFor(() => expect(mockRouter.replace).toHaveBeenCalledWith("/(tabs)"));
+    useAuthStore.setState({ auth: null });
+  });
+
   test("a code from a link is filled in, not used by itself", () => {
     const screen = wrap(<RedeemInviteCard initialCode={CODE} />);
     expect(screen.getByTestId("redeem-invite-input").props.value).toBe(CODE);

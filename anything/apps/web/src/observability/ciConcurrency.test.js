@@ -65,8 +65,8 @@ describe('semantics of the group key', () => {
 });
 
 describe('required checks are unaffected', () => {
-  it('ci.yml still has exactly the three required job names', () => {
+  it('ci.yml still has exactly the three required job names (plus the integration shard jobs behind the integration gate)', () => {
     const names = [...CI.matchAll(/^ {4}name:\s*(.+?)\s*$/gm)].map((m) => m[1]).sort();
-    expect(names).toEqual(['mobile (jest)', 'web (integration / real Postgres)', 'web (vitest)']);
+    expect(names).toEqual(['mobile (jest)', 'web (integration / real Postgres)', 'web (vitest)', 'web integration shard ${{ matrix.shard }}/4']);
   });
 });

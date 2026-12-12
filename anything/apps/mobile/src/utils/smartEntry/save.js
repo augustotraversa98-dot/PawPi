@@ -83,6 +83,8 @@ function medicalCareRoutine(petId, item) {
   };
 }
 
+const PREVENTIVE_TYPES = new Set(["flea_tick", "deworming", "heartworm"]);
+
 /** The Medical Care item for a confirmed reminder: a dose course for medication, a dated repeating item otherwise. */
 function reminderItem(draft, today, parent, now) {
   const f = draft.fields;
@@ -97,13 +99,16 @@ function reminderItem(draft, today, parent, now) {
       endDate: str(f.end_date) || "",
     };
   }
-  const monthly = ["monthly", "every_3_months", "every_6_months", "yearly"].includes(f.repeat);
+  const once = f.repeat === "once";
+  const monthly = once || ["monthly", "every_3_months", "every_6_months", "yearly"].includes(f.repeat);
   return {
     ...defaultItemFor(f.care_type || "other"),
     name: str(f.title),
     // The generator repeats a dated item by `frequency`, counting from `nextDue`; `repeatInterval` is what the editor shows.
-    frequency: f.repeat,
-    repeatInterval: f.repeat,
+    // "Única vez" rings once, on its day: "one_time" (the "Other" form's value), and for a flea/tick, deworming or
+    // heartworm item the editor's "custom" (no interval), which the generator also reads as the due day only.
+    frequency: once ? "one_time" : f.repeat,
+    repeatInterval: once ? (PREVENTIVE_TYPES.has(f.care_type) ? "custom" : "one_time") : f.repeat,
     nextDue: f.next_due,
     lastGiven: parent?.fields.date_given || parent?.fields.last_given || "",
     // A vaccine reminder rings a week ahead, as a manual one does, while that moment is still to come. Otherwise (and for
@@ -119,7 +124,14 @@ function logBody(kind, f, notes, when) {
   const at = when ? instant(when, f.time) : null;
   switch (kind) {
     case "food":
-      return { foodName: str(f.food_name), amount: str(f.amount), ...(at ? { loggedAt: at } : {}), notes };
+      return {
+        foodName: str(f.food_name),
+        amount: str(f.amount),
+        // The food tracker's appetite (low / normal / high): low or high is its "something changed".
+        ...(["low", "normal", "high"].includes(f.appetite) ? { appetite: f.appetite } : {}),
+        ...(at ? { loggedAt: at } : {}),
+        notes,
+      };
     case "walk":
       return {
         durationMinutes: int(f.duration_minutes),
@@ -155,6 +167,20 @@ export function buildSave(draft, { petId: fallbackPetId, today, t, drafts = [], 
 
   switch (draft.type) {
     case "vaccination":
+      // "Actualizá el que ya está": the same fields go to the record on file instead of a new one.
+      if (draft.updateOf != null) {
+        return {
+          url: "/api/pet-vaccinations",
+          method: "PATCH",
+          // Only what the owner said: a field left out keeps what is on file (PATCH treats null as "clear it").
+          body: Object.fromEntries(
+            Object.entries({ id: draft.updateOf, name: str(f.name), dateGiven: str(f.date_given), expiresOn: str(f.expires_on), clinicName: str(f.clinic_name), notes }).filter(
+              ([, value]) => value !== null && value !== undefined,
+            ),
+          ),
+          queryKeys: vetKeys("pet-vaccinations"),
+        };
+      }
       return record(
         "/api/pet-vaccinations",
         { name: str(f.name), dateGiven: str(f.date_given), expiresOn: str(f.expires_on), clinicName: str(f.clinic_name), notes },
@@ -213,15 +239,22 @@ export function buildSave(draft, { petId: fallbackPetId, today, t, drafts = [], 
       );
     case "health_log": {
       const kind = f.log_kind;
+      // "Something changed" ("no está saliendo a correr"): said at the start of the note, where every log shows it.
+      // "Esta semana, no sé qué días": the period is said in the note of the one entry.
+      const period =
+        f.timeframe?.from && f.timeframe?.to
+          ? t("smartEntry.followUp.timeframeNote", { from: formatDisplayDate(f.timeframe.from), to: formatDisplayDate(f.timeframe.to) })
+          : null;
+      const logNotes = [f.usual === "changed" ? t("trackers.shared.somethingChanged") : null, period, notes].filter(Boolean).join(" · ") || null;
       const url = `/api/health/${LOG_ROUTES[kind]}`;
       const queryKeys = logKeys(["health", LOG_ROUTES[kind]], [LOG_ROUTES[kind], petId]);
       // A period ("every morning this week"): the same log on each day, each dated on its own day.
-      if (str(f.end_date) && str(f.date)) {
-        const requests = periodDays(f).map((day) => ({ url, body: { petId, ...logBody(kind, f, notes, day) }, day }));
+      if (str(f.date) && (str(f.end_date) || (Array.isArray(f.days) && f.days.length > 1)) && periodDays(f).length > 1) {
+        const requests = periodDays(f).map((day) => ({ url, body: { petId, ...logBody(kind, f, logNotes, day) }, day }));
         return { requests, queryKeys };
       }
       const dated = !!f.date && (f.date !== today || !!f.time);
-      return record(url, logBody(kind, f, notes, dated ? f.date : null), queryKeys);
+      return record(url, logBody(kind, f, logNotes, dated ? f.date : null), queryKeys);
     }
     case "allergy":
       return record(
@@ -264,9 +297,9 @@ export function buildSave(draft, { petId: fallbackPetId, today, t, drafts = [], 
   }
 }
 
-async function post(url, body) {
+async function post(url, body, method = "POST") {
   const res = await fetch(url, {
-    method: "POST",
+    method,
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(body),
   });
@@ -289,7 +322,7 @@ async function send(plan, addRoutine) {
     }
     return;
   }
-  await post(plan.url, plan.body);
+  await post(plan.url, plan.body, plan.method);
 }
 
 /**

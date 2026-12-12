@@ -30,6 +30,8 @@ const C = {
  * Closed state looks like the existing form fields (pass `fieldStyle` to
  * match the host form). Tapping it opens an inline native CALENDAR
  * (iOS display="inline", Android display="calendar") — never typed text.
+ * iOS: a day tap commits and closes; rolling the month / year wheels commits but keeps it open
+ * (a day tap or Done closes it). Android: the calendar dialog's OK / Cancel close it.
  * Opens on the current value if set, otherwise on today.
  *
  * `value` accepts canonical "YYYY-MM-DD" plus legacy stored values
@@ -47,6 +49,20 @@ const C = {
  * names in the PHONE's language (platform limitation, device finding F-18); we can only set its
  * buttons, so OK / Cancel are passed in the app language and brand coral.
  */
+// iOS inline calendar: rolling the month / year wheels keeps the day of the month (clamped to the new
+// month's length: 31 March -> 30 April) and changes the month or year. A day tap stays inside the month on
+// screen. Only a wheel roll keeps the calendar open.
+export function isWheelRoll(previous, selected) {
+  if (!(previous instanceof Date) || !(selected instanceof Date)) return false;
+  if (Number.isNaN(previous.getTime()) || Number.isNaN(selected.getTime())) return false;
+  const sameMonth =
+    previous.getFullYear() === selected.getFullYear() && previous.getMonth() === selected.getMonth();
+  if (sameMonth) return false;
+  if (selected.getDate() === previous.getDate()) return true;
+  const lastDayOfSelectedMonth = new Date(selected.getFullYear(), selected.getMonth() + 1, 0).getDate();
+  return selected.getDate() === lastDayOfSelectedMonth && previous.getDate() > lastDayOfSelectedMonth;
+}
+
 export default function DateField({
   value,
   onChange,
@@ -113,12 +129,19 @@ export default function DateField({
   );
 
   const handleChange = (event, selected) => {
-    // Android's calendar is a dialog: it closes itself, and "dismissed"
-    // means the user cancelled. iOS inline commits on day tap; close then.
-    setOpen(false);
     // null → dismissed / no date / Invalid Date / epoch timestamp: keep the old value.
     const canonical = pickedDateToCanonical(event, selected);
+    if (Platform.OS !== "ios") {
+      // Android's calendar is a dialog: it closes itself, and "dismissed" means the user cancelled.
+      setOpen(false);
+      if (canonical) onChange(canonical);
+      return;
+    }
+    // iOS inline calendar: rolling the month / year wheels ALSO fires onChange (Tats, 2026-12-11: the
+    // calendar closed as soon as the month wheel landed, so month and year each needed a reopen). Every
+    // change is committed; a wheel roll keeps the calendar open, a day tap (or Done) closes it.
     if (canonical) onChange(canonical);
+    if (!canonical || !isWheelRoll(pickerValue, selected)) setOpen(false);
   };
 
   return (
@@ -179,6 +202,26 @@ export default function DateField({
           positiveButton={{ label: t("leftoverUi.pickerConfirm"), textColor: accentColor }}
           negativeButton={{ label: t("common.cancel"), textColor: accentColor }}
         />
+        {Platform.OS === "ios" ? (
+          // Rolling the month / year wheels keeps the calendar open; Done closes it without a day tap.
+          <Pressable
+            testID={testID ? `${testID}-done` : undefined}
+            onPress={() => setOpen(false)}
+            accessibilityRole="button"
+            accessibilityLabel={t("common.done")}
+            hitSlop={SPACING.xs}
+            style={{
+              alignSelf: "flex-end",
+              minHeight: 44,
+              minWidth: 44,
+              paddingHorizontal: SPACING.lg,
+              justifyContent: "center",
+              alignItems: "center",
+            }}
+          >
+            <Text style={[TYPE.body, { color: accentColor, fontWeight: "700" }]}>{t("common.done")}</Text>
+          </Pressable>
+        ) : null}
         </View>
       )}
     </View>

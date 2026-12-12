@@ -7,6 +7,8 @@ import { createCheckout } from "@/app/api/utils/payments";
 import { PaymentsNotConfiguredError } from "@/app/api/utils/payments/config";
 import { nextChargeAt } from "@/app/api/utils/payments/subscriptionCadence";
 import { secretEquals } from "@/app/api/utils/secretCompare";
+import { refreshExpiringMercadoPagoTokens } from "@/app/api/utils/payments/mercadopagoTokenRefresh";
+import { releaseExpiredBookingHolds } from "@/app/api/utils/payments/bookingHolds";
 
 // POST /api/payments/subscriptions/run — the SHOP AUTO-REORDER charger (Phase 2 ticket 2.17).
 //
@@ -139,7 +141,19 @@ async function POST(request) {
   }
 
   // Always 200 on a completed run; per-sub failures are reported in the body.
-  return Response.json({ processed: due.length, charged, skipped, failed });
+  // Same daily run: renew provider MercadoPago tokens that expire within 30 days (they live 180 days), so a
+  // vet's checkout never silently stops working. Runs AFTER the charges and can never fail the run.
+  let tokenRefresh;
+  try {
+    tokenRefresh = await refreshExpiringMercadoPagoTokens();
+  } catch (err) {
+    console.error("[subscriptions/run] MercadoPago token refresh failed:", err?.message);
+    tokenRefresh = { error: "token refresh failed" };
+  }
+
+  // Backstop for unpaid booking holds nobody opened the app for (never throws).
+  const bookingHolds = await releaseExpiredBookingHolds();
+  return Response.json({ processed: due.length, charged, skipped, failed, tokenRefresh, bookingHolds });
 }
 
 export { POST };

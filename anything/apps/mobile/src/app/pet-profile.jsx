@@ -1,4 +1,4 @@
-import React, { useState, useCallback, useMemo, useEffect } from "react";
+import React, { useState, useCallback, useMemo, useEffect, useRef } from "react";
 import { View, Text, TouchableOpacity, Alert } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useTranslation } from "react-i18next";
@@ -188,19 +188,82 @@ export default function PetProfileScreen({ embedded = false }) {
 
   // Compose the post object the modal expects from a grid item + this pet's
   // fetched identity.
-  const openMoment = useCallback(
-    (post) => {
-      setDetailPost({
-        ...post,
-        pet_name: pet?.name,
-        pet_handle: pet?.handle,
-        pet_avatar: pet?.avatar_url,
-        // Display name only — never the username (privacy, QA 2026-10-16 bug 04).
-        username: owner?.full_name || null,
-      });
-    },
+  const composeMoment = useCallback(
+    (post) => ({
+      ...post,
+      pet_name: pet?.name,
+      pet_handle: pet?.handle,
+      pet_avatar: pet?.avatar_url,
+      // Display name only — never the username (privacy, QA 2026-10-16 bug 04).
+      username: owner?.full_name || null,
+    }),
     [pet, owner],
   );
+  const openMoment = useCallback((post) => setDetailPost(composeMoment(post)), [composeMoment]);
+
+  // Opened from a notification about one post (?postId=, from a paw / the welcome paw; ?openBarks=1 for a bark): open
+  // that post (or its barks) as soon as it is known. An older post beyond the grid page is read on its own; a post that
+  // is gone says so once and leaves the profile on screen. Behind a private-account or daily-moments lock the lock
+  // itself is the answer (nothing to open yet).
+  const focusPostId = (Array.isArray(params.postId) ? params.postId[0] : params.postId) || null;
+  const focusOpensBarks = (Array.isArray(params.openBarks) ? params.openBarks[0] : params.openBarks) === "1";
+  const postInGrid = focusPostId ? posts.find((p) => String(p.id) === String(focusPostId)) ?? null : null;
+  const focusBlocked = privateLocked || serverLocked;
+  const needsFocusRead = !!focusPostId && !!profile && !focusBlocked && !postInGrid;
+  // A plain one-off read (not a query hook): it runs at most once per notification tap.
+  const [focusRead, setFocusRead] = useState({ isSuccess: false, isError: false, data: null });
+  useEffect(() => {
+    if (!needsFocusRead) return undefined;
+    let cancelled = false;
+    (async () => {
+      try {
+        const qs = new URLSearchParams({ postId: String(focusPostId), limit: "1" });
+        if (viewerPetId) qs.set("viewerPetId", String(viewerPetId));
+        const response = await fetch(`/api/pets/${petId}/profile?${qs.toString()}`);
+        if (!response.ok) throw new Error("Failed to fetch post");
+        const body = await response.json();
+        if (!cancelled) setFocusRead({ isSuccess: true, isError: false, data: body?.focusPost ?? null });
+      } catch {
+        if (!cancelled) setFocusRead({ isSuccess: false, isError: true, data: null });
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [needsFocusRead, focusPostId, petId, viewerPetId]);
+  const handledFocusPostRef = useRef(null);
+  useEffect(() => {
+    if (!focusPostId || handledFocusPostRef.current === focusPostId || !profile || awaitingUnlock) return;
+    if (focusBlocked) {
+      handledFocusPostRef.current = focusPostId;
+      return;
+    }
+    const target = postInGrid ?? (focusRead.isSuccess ? focusRead.data : null);
+    if (!target && needsFocusRead && !focusRead.isSuccess && !focusRead.isError) return; // still reading it
+    handledFocusPostRef.current = focusPostId;
+    if (!target) {
+      // A failed read (offline) is not "deleted": the profile stays, and the grid shows what loaded.
+      if (focusRead.isError) return;
+      Alert.alert(t("petProfile.postGoneTitle"), t("petProfile.postGoneBody"));
+      return;
+    }
+    if (focusOpensBarks) setBarkPost(composeMoment(target));
+    else openMoment(target);
+  }, [
+    focusPostId,
+    profile,
+    awaitingUnlock,
+    focusBlocked,
+    postInGrid,
+    needsFocusRead,
+    focusRead.isSuccess,
+    focusRead.isError,
+    focusRead.data,
+    focusOpensBarks,
+    composeMoment,
+    openMoment,
+    t,
+  ]);
 
   // Has the viewer pawed this moment? This screen's own taps win; otherwise the server's flag when the profile API
   // sends one (B-09: GET /api/pets/[id]/profile does not return user_has_pawed yet, so until it does an already-pawed

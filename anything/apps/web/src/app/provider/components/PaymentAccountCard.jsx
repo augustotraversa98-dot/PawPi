@@ -5,6 +5,7 @@ import {
   useDisconnectMercadoPago,
 } from "../hooks/useProviders";
 import { COLORS } from "../lib/colors";
+import MercadoPagoLogo, { MERCADO_PAGO_BLUE } from "./MercadoPagoLogo";
 import salesCopy from "../i18n/sales";
 import { useProviderCopy } from "../i18n/lib/useProviderCopy";
 import { fill } from "../i18n/lib/format";
@@ -121,15 +122,20 @@ export default function PaymentAccountCard({ providerId }) {
             type="button"
             onClick={startConnect}
             disabled={connecting}
-            className="inline-flex items-center gap-2 rounded-xl bg-[#FF6F61] px-4 py-2.5 text-sm font-bold text-white shadow-md transition-all hover:bg-[#E85D51] disabled:opacity-50"
+            // Mercado Pago's own look (its logo and blue) so a business recognises where it is being sent.
+            className="inline-flex items-center gap-3 rounded-xl border-2 bg-white px-4 py-2.5 text-base font-bold text-[#3B241B] shadow-sm transition-all hover:bg-[#F2FBFE] disabled:opacity-50"
+            style={{ borderColor: MERCADO_PAGO_BLUE }}
           >
             {connecting ? (
               <>
-                <Loader2 className="h-4 w-4 animate-spin" />{" "}
+                <Loader2 className="h-5 w-5 animate-spin" />{" "}
                 {t.account.redirecting}
               </>
             ) : (
-              t.account.connect
+              <>
+                <MercadoPagoLogo className="h-7 w-7" />
+                {t.account.connect}
+              </>
             )}
           </button>
           {error ? (

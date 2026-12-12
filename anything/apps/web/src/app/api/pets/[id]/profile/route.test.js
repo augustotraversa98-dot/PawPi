@@ -126,6 +126,64 @@ describe('GET /api/pets/[id]/profile', () => {
     expect(body.posts).toEqual(POST_ROWS);
   });
 
+  it('?postId= on the grid page: focusPost is that row, no extra read', async () => {
+    auth.mockResolvedValue(SESSION);
+    sql
+      .mockResolvedValueOnce([PET_ROW])
+      .mockResolvedValueOnce([GUARD_OK])
+      .mockResolvedValueOnce([OWNER_ROW])
+      .mockResolvedValueOnce([STAT_ROW])
+      .mockResolvedValueOnce([VIEWER_OWNS_PET])
+      .mockResolvedValueOnce(POST_ROWS);
+    const res = await GET(req('?postId=10'), { params: { id: '2' } });
+    const body = await res.json();
+    expect(body.focusPost).toEqual(POST_ROWS[0]);
+    expect(sql).toHaveBeenCalledTimes(6);
+  });
+
+  it('?postId= beyond the grid page: reads that one post of THIS pet; null when gone', async () => {
+    auth.mockResolvedValue(SESSION);
+    const OLD = { ...POST_ROWS[0], id: 3 };
+    sql
+      .mockResolvedValueOnce([PET_ROW])
+      .mockResolvedValueOnce([GUARD_OK])
+      .mockResolvedValueOnce([OWNER_ROW])
+      .mockResolvedValueOnce([STAT_ROW])
+      .mockResolvedValueOnce([VIEWER_OWNS_PET])
+      .mockResolvedValueOnce(POST_ROWS)
+      .mockResolvedValueOnce([OLD]);
+    let body = await (await GET(req('?postId=3'), { params: { id: '2' } })).json();
+    expect(body.focusPost).toEqual(OLD);
+    expect(queryText(6)).toContain('p.pet_id = ');
+    expect(queryText(6)).toContain('hidden_at IS NULL');
+    expect(queryValues(6)).toEqual([3, 2]);
+
+    vi.clearAllMocks();
+    sql
+      .mockResolvedValueOnce([PET_ROW])
+      .mockResolvedValueOnce([GUARD_OK])
+      .mockResolvedValueOnce([OWNER_ROW])
+      .mockResolvedValueOnce([STAT_ROW])
+      .mockResolvedValueOnce([VIEWER_OWNS_PET])
+      .mockResolvedValueOnce(POST_ROWS)
+      .mockResolvedValueOnce([]);
+    body = await (await GET(req('?postId=3'), { params: { id: '2' } })).json();
+    expect(body.focusPost).toBeNull();
+  });
+
+  it('no ?postId=: no focusPost key', async () => {
+    auth.mockResolvedValue(SESSION);
+    sql
+      .mockResolvedValueOnce([PET_ROW])
+      .mockResolvedValueOnce([GUARD_OK])
+      .mockResolvedValueOnce([OWNER_ROW])
+      .mockResolvedValueOnce([STAT_ROW])
+      .mockResolvedValueOnce([VIEWER_OWNS_PET])
+      .mockResolvedValueOnce(POST_ROWS);
+    const body = await (await GET(req(), { params: { id: '2' } })).json();
+    expect(body).not.toHaveProperty('focusPost');
+  });
+
   it('isFollowing flips true when viewerPetId follows the pet', async () => {
     auth.mockResolvedValue(SESSION);
     // 0 pet, 1 guard, 2 owner, 3 stats, 4 follow check (non-empty), 5 viewer, 6 posts
@@ -325,6 +383,26 @@ describe('GET /api/pets/[id]/profile', () => {
     expect(queryText(5).toLowerCase()).toMatch(/p\.created_at,/);
   });
 
+  it('counts paws and barks only for the posts on the page, never by grouping every paw/bark in the app (health sweep 2026-12-11)', async () => {
+    auth.mockResolvedValue(SESSION);
+    sql
+      .mockResolvedValueOnce([PET_ROW])
+      .mockResolvedValueOnce([GUARD_OK])
+      .mockResolvedValueOnce([OWNER_ROW])
+      .mockResolvedValueOnce([STAT_ROW])
+      .mockResolvedValueOnce([VIEWER_OWNS_PET])
+      .mockResolvedValueOnce(POST_ROWS);
+
+    const res = await GET(req(), { params: { id: '2' } });
+    expect(res.status).toBe(200);
+
+    const postsSql = queryText(5).toLowerCase().replace(/\s+/g, ' ');
+    expect(postsSql).not.toContain('group by');
+    expect(postsSql).toContain('from post_paws pp where pp.post_id = p.id');
+    expect(postsSql).toContain('from post_barks pb where pb.post_id = p.id');
+    expect((await res.json()).posts[0]).toMatchObject({ paw_count: 5, bark_count: 1 });
+  });
+
   // ── Daily-moments gate (server-enforced; a client-only hide can be bypassed) ──
   describe('daily-moments gate', () => {
     const seedHead = () =>
@@ -420,6 +498,67 @@ describe('GET /api/pets/[id]/profile', () => {
       expect(Object.keys(body.stats).sort()).toEqual(
         ['followers', 'following', 'totalBarks', 'totalPaws', 'totalPosts'],
       );
+    });
+  });
+
+  // SPEED (health sweep 2026-12-12): this was the slowest route because each read waited for the one before it (one
+  // cross-region round trip each). The independent reads now go out together; a regression back to one-at-a-time
+  // would show up here as fewer statements issued while the first one of a wave is still pending.
+  describe('round trips', () => {
+    const deferred = () => {
+      let resolve;
+      const promise = new Promise((r) => { resolve = r; });
+      return { promise, resolve };
+    };
+    const flush = () => new Promise((r) => setTimeout(r, 0));
+
+    it('issues owner, stats, follow check and viewer lookup together, after the gates', async () => {
+      auth.mockResolvedValue(SESSION);
+      const pending = [];
+      sql.mockReset(); // drop any queued answers so every statement below is one we hold open
+      sql.mockImplementation(() => {
+        const d = deferred();
+        pending.push(d);
+        return d.promise;
+      });
+
+      const done = GET(req('?viewerPetId=1'), { params: { id: '2' } });
+      await flush();
+      expect(sql).toHaveBeenCalledTimes(1); // pet lookup alone: everything else needs its id
+      pending[0].resolve([PET_ROW]);
+      await flush();
+      expect(sql).toHaveBeenCalledTimes(2); // wave 1: the moderation guard (privacy helper is mocked)
+      pending[1].resolve([GUARD_OK]);
+      await flush();
+      // wave 2: owner, stats, follow check and viewer lookup, all in flight before any of them answered
+      expect(sql).toHaveBeenCalledTimes(6);
+      expect(queryText(2)).toMatch(/FROM user_profiles/);
+      expect(queryText(3)).toMatch(/total_posts/);
+      expect(queryText(4)).toMatch(/FROM pet_follows/);
+      expect(queryText(5)).toMatch(/posted_today/);
+      pending[2].resolve([OWNER_ROW]);
+      pending[3].resolve([STAT_ROW]);
+      pending[4].resolve([{ '?column?': 1 }]);
+      pending[5].resolve([VIEWER_OWNS_PET]);
+      await flush();
+      expect(sql).toHaveBeenCalledTimes(7); // posts
+      pending[6].resolve(POST_ROWS);
+
+      const body = await (await done).json();
+      expect(body.isFollowing).toBe(true);
+      expect(body.stats.totalPaws).toBe(5);
+      expect(body.posts).toHaveLength(1);
+    });
+
+    it('a blocked viewer gets a 404 without the stats, owner or moments ever being read', async () => {
+      auth.mockResolvedValue(SESSION);
+      sql.mockReset();
+      sql.mockResolvedValueOnce([PET_ROW]).mockResolvedValueOnce([{ banned: false, blocked: true }]);
+
+      const res = await GET(req(), { params: { id: '2' } });
+
+      expect(res.status).toBe(404);
+      expect(sql).toHaveBeenCalledTimes(2);
     });
   });
 });

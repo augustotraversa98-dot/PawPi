@@ -5,7 +5,7 @@
 //   - turns AppState changes into session end / start (30 min of background = a new session) and flushes when the
 //     app goes to background,
 //   - feeds every pathname change to the navigation observer (screen_view, perf_screen_ready,
-//     nav_unexpected_redirect),
+//     nav_unexpected_redirect, screen_time, screen_flow) and pauses / resumes its screen clock with the app,
 //   - chains observation-only global error handlers (js / promise).
 // Everything is guarded: this can never break rendering or navigation. Pure logic lives in client.js,
 // navObserver.js and errorHooks.js (unit tested without react-native).
@@ -24,6 +24,15 @@ import { scheduleAlarmCountReport } from './alarmCount';
 export function useTelemetryLifecycle() {
   const pathname = usePathname();
 
+  const observer = useRef(null);
+  if (!observer.current) {
+    observer.current = createNavObserver({
+      emit: track,
+      takeExpectation: takeNavigationExpectation,
+      onScreen: setCurrentScreen,
+    });
+  }
+
   useEffect(() => {
     let subscription = null;
     let uninstall = null;
@@ -32,9 +41,12 @@ export function useTelemetryLifecycle() {
       const telemetry = getTelemetry();
       void telemetry.start();
       subscription = AppState.addEventListener('change', (next) => {
-        if (next === 'background') telemetry.onBackground();
-        else if (next === 'active') {
+        if (next === 'background') {
+          observer.current?.pause(); // screen_time for the open screen, before session_end
+          telemetry.onBackground();
+        } else if (next === 'active') {
           telemetry.onForeground();
+          observer.current?.resume();
           cancelAlarmCount();
           cancelAlarmCount = scheduleAlarmCountReport();
         }
@@ -55,15 +67,6 @@ export function useTelemetryLifecycle() {
       }
     };
   }, []);
-
-  const observer = useRef(null);
-  if (!observer.current) {
-    observer.current = createNavObserver({
-      emit: track,
-      takeExpectation: takeNavigationExpectation,
-      onScreen: setCurrentScreen,
-    });
-  }
 
   useEffect(() => {
     let handle = null;

@@ -91,6 +91,24 @@ describe("notifications RLS (as pawpi_app)", () => {
     });
   });
 
+  it("the recipient deletes own (0204); a non-recipient or no identity deletes ZERO rows", async () => {
+    await raw`insert into notifications (id, recipient_user_id, actor_user_id, type)
+              values (102, ${A.profileId}, ${B.profileId}, 'paw')`;
+    await raw`select setval(pg_get_serial_sequence('notifications','id'), (select max(id) from notifications))`;
+
+    await asApp(B.profileId, async (tx) => {
+      expect(await tx`delete from notifications where id = 102 returning id`).toHaveLength(0);
+    });
+    await asApp(null, async (tx) => {
+      expect(await tx`delete from notifications where id = 102 returning id`).toHaveLength(0);
+    });
+    await asApp(A.profileId, async (tx) => {
+      expect(await tx`delete from notifications where id = 102 returning id`).toHaveLength(1);
+    });
+    const [{ n }] = await raw`select count(*)::int as n from notifications`;
+    expect(n).toBe(0);
+  });
+
   it("a direct pawpi_app INSERT is denied (no INSERT policy under FORCE RLS)", async () => {
     await expect(
       asApp(B.profileId, (tx) => tx`

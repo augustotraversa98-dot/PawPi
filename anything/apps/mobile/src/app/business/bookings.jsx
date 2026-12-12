@@ -1,7 +1,7 @@
 import React, { useCallback, useMemo, useRef } from "react";
 import { View, Text, ActivityIndicator, Alert } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { useRouter } from "expo-router";
+import { useRouter, useLocalSearchParams } from "expo-router";
 import { useTranslation } from "react-i18next";
 import {
   CalendarClock,
@@ -19,6 +19,7 @@ import BusinessHeader from "@/components/Business/BusinessHeader";
 import { useActiveProvider } from "@/hooks/useActiveProvider";
 import { useProviderBookings, useBookingAction } from "@/hooks/useProviders";
 import { bookingActions } from "@/utils/bookingActions";
+import { bookingTone } from "@/components/Providers/BookingStatusChip";
 import {
   toCanonicalDate,
   formatDisplayDate,
@@ -43,9 +44,12 @@ const STATUS_STYLE = {
   cancelled: { bg: "#EFEAE6", fg: COLORS.mutedBrown },
 };
 
-function StatusChip({ status, t }) {
-  const style = STATUS_STYLE[status] ?? STATUS_STYLE.requested;
-  const label = t(`business.bookings.status.${status}`);
+// A request that carries an online payment shows where the payment is (awaiting / paid / not paid · slot released /
+// declined) instead of a bare "Pending", so the business knows whether the slot is really taken.
+function StatusChip({ status, paymentState, t }) {
+  const payTone = status === "requested" && paymentState ? bookingTone(status, paymentState) : null;
+  const style = payTone ?? STATUS_STYLE[status] ?? STATUS_STYLE.requested;
+  const label = payTone ? t(payTone.key) : t(`business.bookings.status.${status}`);
   return (
     <View
       style={{
@@ -66,7 +70,7 @@ function StatusChip({ status, t }) {
   );
 }
 
-function BookingCard({ booking, t, onConfirm, onDecline, onStartWalk, acting }) {
+function BookingCard({ booking, t, onConfirm, onDecline, onStartWalk, acting, highlighted = false }) {
   const acts = bookingActions(booking);
   const isWalk = booking.capability === "walker";
   const when = [
@@ -82,8 +86,8 @@ function BookingCard({ booking, t, onConfirm, onDecline, onStartWalk, acting }) 
       style={{
         backgroundColor: COLORS.card,
         borderRadius: RADIUS.card,
-        borderWidth: 1,
-        borderColor: COLORS.peach,
+        borderWidth: highlighted ? 2 : 1,
+        borderColor: highlighted ? COLORS.coral : COLORS.peach,
         padding: SPACING.lg,
         marginBottom: SPACING.md,
       }}
@@ -96,8 +100,17 @@ function BookingCard({ booking, t, onConfirm, onDecline, onStartWalk, acting }) 
         >
           {when}
         </Text>
-        <StatusChip status={booking.booking_status} t={t} />
+        <StatusChip status={booking.booking_status} paymentState={booking.payment_state} t={t} />
       </View>
+      {booking.payment_state === "in_person" &&
+      (booking.booking_status === "requested" || booking.booking_status === "confirmed") ? (
+        <Text
+          testID={`business-booking-${booking.id}-in-person`}
+          style={[TYPE.caption, { color: COLORS.mutedBrown, fontWeight: "700", marginTop: 4 }]}
+        >
+          {t("bookingStatus.payment.in_person")}
+        </Text>
+      ) : null}
 
       <Text style={[TYPE.headline, { color: COLORS.warmBrown, marginTop: 6 }]} numberOfLines={1}>
         {booking.service_name || booking.title || t("business.bookings.noService")}
@@ -216,6 +229,13 @@ export default function BusinessBookings() {
     refetch,
   } = useProviderBookings(providerId);
   const bookings = bookingsData ?? [];
+  // Opened from a notification about one booking (?bookingId=): that booking sits first, outlined, even when it has
+  // left the agenda (a cancellation, or a past date), so the tap always lands on the thing it was about.
+  const params = useLocalSearchParams();
+  const focusBookingId = (Array.isArray(params.bookingId) ? params.bookingId[0] : params.bookingId) || null;
+  const focusedBooking = focusBookingId
+    ? bookings.find((b) => String(b.id) === String(focusBookingId)) ?? null
+    : null;
   const bookingAction = useBookingAction(providerId);
 
   // Upcoming + active only (requested/confirmed, date >= today), chronological. Declined/
@@ -237,6 +257,7 @@ export default function BusinessBookings() {
         return ka < kb ? -1 : ka > kb ? 1 : Number(a.id) - Number(b.id);
       });
   }, [bookings]);
+  const agenda = focusedBooking ? upcoming.filter((b) => String(b.id) !== String(focusedBooking.id)) : upcoming;
 
   const acting = bookingAction.isPending;
 
@@ -325,7 +346,19 @@ export default function BusinessBookings() {
           refetch={refetch}
           contentContainerStyle={{ padding: SPACING.xl, paddingBottom: insets.bottom + 90 }}
         >
-          {upcoming.length === 0 ? (
+          {focusedBooking ? (
+            <BookingCard
+              key={`focus-${focusedBooking.id}`}
+              booking={focusedBooking}
+              t={t}
+              acting={acting}
+              highlighted
+              onConfirm={onConfirm}
+              onDecline={onDecline}
+              onStartWalk={() => router.push("/walker-walks")}
+            />
+          ) : null}
+          {agenda.length === 0 && !focusedBooking ? (
             <View style={{ alignItems: "center", paddingVertical: SPACING.huge }}>
               <CalendarClock size={40} color={COLORS.mutedBrown} />
               <Text style={[TYPE.headline, { color: COLORS.warmBrown, marginTop: SPACING.md }]}>
@@ -341,7 +374,7 @@ export default function BusinessBookings() {
               </Text>
             </View>
           ) : (
-            upcoming.map((booking) => (
+            agenda.map((booking) => (
               <BookingCard
                 key={booking.id}
                 booking={booking}

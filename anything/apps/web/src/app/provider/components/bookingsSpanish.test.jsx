@@ -101,6 +101,7 @@ beforeEach(() => {
   window.history.replaceState(null, "", "/provider");
   vi.spyOn(window.navigator, "languages", "get").mockReturnValue(["es-AR", "es"]);
   hooks.useProvider = query({ provider: { id: 1, time_zone: ZONE } });
+  hooks.useAvailabilityWindows = query(undefined);
   hooks.useProviderStaff = query([]);
   hooks.useEndTelehealthConsult = () => mutation();
   hooks.useBookingAction = () => mutation();
@@ -108,6 +109,11 @@ beforeEach(() => {
   hooks.useSaveCalendarEntry = () => mutation();
   hooks.useDeleteCalendarEntry = () => mutation();
   hooks.useRescheduleBooking = () => mutation();
+  // Calendario carries the "connect a calendar" box.
+  hooks.useProviderCalendarFeeds = query([]);
+  hooks.useAddCalendarFeed = () => mutation();
+  hooks.useSyncCalendarFeed = () => mutation();
+  hooks.useRemoveCalendarFeed = () => mutation();
   hooks.useCalendarClients = query([]);
   hooks.useProviderServices = query([]);
 });
@@ -302,14 +308,15 @@ describe("calendar import in Spanish", () => {
     vi.spyOn(window, "confirm").mockReturnValue(true);
     render(<ProviderCalendarFeeds providerId={1} />);
 
+    say("Calendario de example.test");
     say("Última sincronización: 16/06/2026 · 14:30");
     fireEvent.click(screen.getByRole("button", { name: "Actualizar ahora" }));
     expect(toast.success).toHaveBeenCalledWith("Sincronizamos 1 horario ocupado");
     fireEvent.click(screen.getByRole("button", { name: "Quitar" }));
     expect(toast.error).toHaveBeenCalledWith("No encontramos ese calendario.");
-    fireEvent.submit(screen.getByLabelText("Dirección del calendario iCal").closest("form"));
+    fireEvent.submit(screen.getByLabelText("Enlace privado de tu calendario").closest("form"));
     expect(toast.error).toHaveBeenCalledWith(
-      "Ingresá una dirección de calendario iCal que empiece con http o https",
+      "Pegá el enlace completo que copiaste de tu calendario (empieza con https://)",
     );
   });
 });
@@ -404,11 +411,11 @@ describe("sales and payments in Spanish", () => {
       "$\u00a01.500",
       "$\u00a0250",
       "Liquidaciones",
-      "20/06/2026 · MercadoPago",
+      "20/06/2026 · Mercado Pago",
       "Pagada",
       "16/06/2026",
       "Paquete de paseos",
-      "Aprobado",
+      "Pagado",
       "Cuenta de cobro",
     ]) {
       expect(screen.getByText((_, node) => node.textContent === text && node.children.length === 0)).toBeInTheDocument();
@@ -428,7 +435,7 @@ describe("sales and payments in Spanish", () => {
   it("keeps a connection error in the current language", async () => {
     global.fetch = vi.fn(async () => ({ ok: false, status: 503, json: async () => ({}) }));
     render(<PaymentAccountCard providerId={1} />);
-    fireEvent.click(screen.getByRole("button", { name: "Conectar MercadoPago" }));
+    fireEvent.click(screen.getByRole("button", { name: "Conectar con Mercado Pago" }));
     expect(
       await screen.findByText("Los pagos todavía no están configurados en PawPi. Probá más tarde."),
     ).toBeInTheDocument();
@@ -444,8 +451,8 @@ describe("sales and payments in Spanish", () => {
     render(<PaymentAccountCard providerId={1} />);
 
     say("(cuenta 123)");
-    fireEvent.click(screen.getByRole("button", { name: "Desconectar MercadoPago" }));
-    expect(confirm.mock.calls[0][0]).toMatch(/^¿Querés desconectar MercadoPago\?/);
+    fireEvent.click(screen.getByRole("button", { name: "Desconectar Mercado Pago" }));
+    expect(confirm.mock.calls[0][0]).toMatch(/^¿Querés desconectar Mercado Pago\?/);
     expect(await screen.findByText("No pudimos desconectar la cuenta. Probá de nuevo.")).toBeInTheDocument();
   });
 
@@ -457,11 +464,11 @@ describe("sales and payments in Spanish", () => {
       </MemoryRouter>,
     );
 
-    expect(await screen.findByText("No pudimos conectar MercadoPago")).toBeInTheDocument();
+    expect(await screen.findByText("No pudimos conectar Mercado Pago")).toBeInTheDocument();
     say("El enlace de conexión ya no es válido. Volvé a iniciar la conexión desde tu panel.");
     expect(screen.getByRole("link", { name: "Volver a Ventas" })).toHaveAttribute("href", "/provider/sales");
     act(() => setVisitorLang("en"));
-    say("Couldn't connect MercadoPago");
+    say("Couldn't connect Mercado Pago");
     say("Invalid state");
     expect(global.fetch).toHaveBeenCalledTimes(1);
   });

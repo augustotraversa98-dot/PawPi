@@ -7,9 +7,11 @@ import {
 import { invalidSlotMinutes } from "@/app/api/utils/providerValidation";
 import { resolveUserId } from "@/app/api/utils/currentUser";
 import { withRequestContext } from "@/app/api/utils/requestContext";
+import { syncSingleLocationHours } from "@/app/api/utils/locationHoursSync";
 import {
   generateSlotsForDate,
   subtractTaken,
+  dropPastSlots,
   DEFAULT_TIME_ZONE,
 } from "@/app/api/utils/availability";
 import { getCalendarSync } from "@/app/api/utils/calendarSync";
@@ -150,14 +152,20 @@ async function GET(request, { params }) {
       );
     }
 
-    // Walk each date in the (capped) range, generate slots, subtract taken + busy.
+    // Walk each date in the (capped) range, generate slots, subtract taken + busy, and drop
+    // anything that already started: past days come back empty (greyed out on the calendar)
+    // and today only keeps the times still ahead.
+    const now = new Date();
     const days = [];
     let cursor = from;
     let guard = 0;
     while (cursor <= to && guard < MAX_RANGE_DAYS) {
-      const open = subtractTaken(
-        generateSlotsForDate(cursor, windows, timeZone, slotOptions),
-        [...takenSlots, ...externalBusy],
+      const open = dropPastSlots(
+        subtractTaken(
+          generateSlotsForDate(cursor, windows, timeZone, slotOptions),
+          [...takenSlots, ...externalBusy],
+        ),
+        now,
       );
       days.push({ date: cursor, slots: open });
       cursor = addDays(cursor, 1);
@@ -273,6 +281,7 @@ async function POST(request, { params }) {
       RETURNING *
     `;
 
+    await syncSingleLocationHours(providerId); // a single location shows these hours too
     return Response.json({ availability: created[0] }, { status: 201 });
   } catch (error) {
     if (error.status === 403) {

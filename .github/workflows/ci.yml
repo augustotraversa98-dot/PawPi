@@ -8,6 +8,8 @@ name: CI
 # lockfile, migration, observability/scripts change or unmapped path runs all three there. Anything unsure (force push, API error)
 # runs everything.
 # The three job names are the required checks (scripts/autofix/gate.mjs REQUIRED_CHECKS): never rename them.
+# Exception to "no job-level if": `web (integration / real Postgres)` is a gate over 4 parallel shard jobs and carries
+# `if: ${{ !cancelled() }}` so a failed shard makes it FAIL rather than `skipped`; the shard jobs do the path filtering.
 
 on:
   pull_request:
@@ -163,11 +165,20 @@ jobs:
   # tests. The fast `web` job above still gates PRs quickly; this proves the real
   # migrations + jsonb round-trip against a throwaway embedded Postgres (no
   # Docker — a real Postgres binary booted by test/integration/globalSetup.ts).
-  web-integration:
-    name: web (integration / real Postgres)
+  # PARALLEL SHARDS: the suite is split into 4 Vitest shards that run as 4 jobs at the same time (was: one job running the
+  # 4 shards one after another, ~11-18 min, the slowest check on every PR). Each shard is ~3.5-5 min, so the check now
+  # finishes in ~5-6 min. The repo is public, so standard-runner minutes are free and the extra jobs cost nothing.
+  # The required check `web (integration / real Postgres)` is the small gate job below, which passes only when every shard did.
+  web-integration-shard:
+    name: web integration shard ${{ matrix.shard }}/4
     runs-on: ubuntu-latest
-    # The 4 shards below take ~14 min together. A run past 25 min is a hang or a dying runner: fail it rather than wait ~1 h.
-    timeout-minutes: 25
+    # One shard takes ~3.5-5 min. A run past 15 min is a hang or a dying runner: fail it rather than wait ~1 h.
+    timeout-minutes: 15
+    strategy:
+      # Every shard runs to the end even if another fails, so one run shows every failing test.
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4]
     defaults:
       run:
         working-directory: anything/apps/web
@@ -206,33 +217,37 @@ jobs:
         if: steps.areas.outputs.run == 'true'
         run: bun install --frozen-lockfile
 
-      # SHARDED, one shard after another (each with its own fresh embedded Postgres, which boots in ~1 s). As one ~14 min
-      # process the suite's heap only grew (every file imports the whole route graph): main process up to 4 GB + test fork
-      # up to 6 GB + Postgres on /dev/shm (tmpfs = RAM) on a 7 GB private-repo runner. From 2026-12-04 the runner was shut
-      # down mid-run ("The runner has received a shutdown signal" / "lost communication") 4+ times at 12-17 min with every
-      # finished test green. Four shards cap each process at about a quarter of the files, so the heaps stay small and the
-      # memory is returned between shards. Every shard runs even if an earlier one failed; the step fails if any failed.
-      # NODE_OPTIONS caps the Vitest MAIN process; PAWPI_INTEGRATION_FORK_HEAP_MB caps the test fork
-      # (vitest.integration.config.ts, default 6144 for local runs of the whole suite in one process).
-      - name: Run integration tests (4 shards, sequential)
+      # One quarter of the files, with its own fresh embedded Postgres (boots in ~1 s). Sharding also keeps the heaps small:
+      # as one ~14 min process the suite's heap only grew (every file imports the whole route graph) and from 2026-12-04 the
+      # runner was shut down mid-run 4+ times. NODE_OPTIONS caps the Vitest MAIN process; PAWPI_INTEGRATION_FORK_HEAP_MB caps
+      # the test fork (vitest.integration.config.ts, default 6144 for local runs of the whole suite in one process).
+      - name: Run integration tests (one shard)
         if: steps.areas.outputs.run == 'true'
         env:
           NODE_OPTIONS: --max-old-space-size=2048
           PAWPI_INTEGRATION_FORK_HEAP_MB: '3072'
-          SHARDS: '4'
-        run: |
-          failed=""
-          for i in $(seq 1 "$SHARDS"); do
-            echo "::group::integration shard $i/$SHARDS"
-            if ! npm run test:integration -- --shard="$i/$SHARDS"; then failed="$failed $i"; fi
-            echo "::endgroup::"
-            free -m | sed -n 2p
-          done
-          if [ -n "$failed" ]; then echo "::error::integration shard(s) failed:$failed"; exit 1; fi
+          SHARD: ${{ matrix.shard }}
+        run: npm run test:integration -- --shard="$SHARD/4"
 
       - name: Skipped (no web or migration changes in this pull request)
         if: steps.areas.outputs.run != 'true'
         env:
           REASON: ${{ steps.areas.outputs.reason }}
-        run: echo "web (integration / real Postgres) skipped - $REASON"
+        run: echo "web integration shard skipped - $REASON"
 
+  # The REQUIRED check (name unchanged, see scripts/autofix/gate.mjs). It waits for all 4 shards and is green only when every
+  # shard ended `success` (a shard with nothing to test ends `success` through its Skipped step). `!cancelled()` makes it run,
+  # and FAIL, when a shard failed: without it GitHub would mark it `skipped`, which a required check counts as passing.
+  web-integration:
+    name: web (integration / real Postgres)
+    needs: web-integration-shard
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: All integration shards passed?
+        env:
+          RESULT: ${{ needs.web-integration-shard.result }}
+        run: |
+          echo "integration shards: $RESULT"
+          if [ "$RESULT" != "success" ]; then echo "::error::an integration shard did not pass ($RESULT); open the failing 'web integration shard' job"; exit 1; fi

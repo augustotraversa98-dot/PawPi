@@ -2,9 +2,8 @@
 // drafts → saveDrafts → routinesStore.addRoutine → the server's row shape → reminderGenerator. Only the network and the
 // phone's notifications are faked.
 //
-// One-time reminders: today the server marks them unsupported (web utils/smartEntry/normalize.js) and the review screen
-// offers no "once" repeat, so Quick add cannot create one yet. The "once" cases below hold the save path and the
-// generator to the day shown, for when it is offered.
+// One-time reminders ("Única vez", what "la antirrábica en 6 meses" becomes): the "once" cases below hold the save path
+// and the generator to the day shown.
 
 jest.mock("lucide-react-native", () => new Proxy({}, { get: (_, key) => (key === "then" ? undefined : () => null) }));
 

@@ -90,7 +90,7 @@ beforeEach(async () => {
 
 const bookBody = (extra: Record<string, unknown> = {}) => ({
   petId: O.petId,
-  appointment_date: "2026-09-01",
+  appointment_date: "2099-09-01",
   appointment_time: "10:00",
   capability: "walker",
   ...extra,
@@ -124,7 +124,7 @@ describe("B4 — schedule a credit walk", () => {
     authState.session = sessionFor(O2.authUserId); // O2 has no credits
     const res = await apiReq(`/providers/${WALKER}/book`, "POST", {
       petId: O2.petId,
-      appointment_date: "2026-09-01",
+      appointment_date: "2099-09-01",
       appointment_time: "10:00",
       capability: "walker",
       pay_with_credit: true,
@@ -185,7 +185,7 @@ describe("B4 — schedule a credit walk", () => {
     authState.session = sessionFor(O2.authUserId); // no credits, but not a credit booking
     const res = await apiReq(`/providers/${WALKER}/book`, "POST", {
       petId: O2.petId,
-      appointment_date: "2026-09-01",
+      appointment_date: "2099-09-01",
       appointment_time: "10:00",
       capability: "walker",
     });

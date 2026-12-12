@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { Check, ExternalLink, Globe, Loader2, Mic, Square, Wand2, X, Plus } from "lucide-react";
+import { Check, ExternalLink, Globe, Loader2, MessageSquare, Mic, Square, Wand2, X, Plus } from "lucide-react";
 import { toast } from "sonner";
 import {
   useBusinessImport,
@@ -326,7 +326,7 @@ export default function BusinessQuickSetup({ providerId, provider }) {
   const voice = canRecord();
 
   return (
-    <div className="mb-4 rounded-2xl border border-[#FFD9B3] bg-[#FFFBF5] p-5">
+    <div className="rounded-2xl border border-[#FFD9B3] bg-[#FFFBF5] p-5">
       <div className="flex items-center gap-3">
         <div className="flex h-9 w-9 items-center justify-center rounded-xl" style={{ backgroundColor: COLORS.peach }}>
           <Wand2 className="h-4 w-4" style={{ color: COLORS.terracotta }} />
@@ -352,7 +352,9 @@ export default function BusinessQuickSetup({ providerId, provider }) {
                 : { borderColor: COLORS.peach, color: COLORS.terracotta }
             }
           >
-            {key === "website" ? <Globe className="mr-1 inline h-4 w-4" /> : <Mic className="mr-1 inline h-4 w-4" />}
+            {/* The microphone icon belongs to the one "dictate" button below, not to the tab (two mics read as two
+                ways to speak). */}
+            {key === "website" ? <Globe className="mr-1 inline h-4 w-4" /> : <MessageSquare className="mr-1 inline h-4 w-4" />}
             {t.tabs[key]}
           </button>
         ))}

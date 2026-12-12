@@ -1,14 +1,15 @@
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import AdminConsoleNav, { SIGN_IN_HREF } from "@/components/admin/AdminConsoleNav";
 
-// /businesses — find a business listing and see its verification status (claim status) and the full history of
-// "this is my business" requests on it, from the admin-only GET /api/admin/businesses (0169; owner + support).
+// /businesses — on arrival, a list (real businesses, pending requests, published, drafts, directory; 0195
+// app_admin_list_businesses) with bookings in the last 30 days, 50 a page; or find a listing and see its verification
+// status (claim status) and the full history of "this is my business" requests on it (0169; owner + support).
 // Read-only: decisions stay on /business-requests. A request's evidence and note are never shown here.
 
 export const STRINGS = {
   en: {
     title: "Businesses",
-    subtitle: "Verification status and request history. Search by name, slug or listing number.",
+    subtitle: "Pick a list, or search by name, slug or listing number to see the request history.",
     search: "Search",
     placeholder: "Name, slug or number",
     hint: "Type at least 2 characters.",
@@ -23,6 +24,13 @@ export const STRINGS = {
     created: "Created",
     history: "Requests",
     noRequests: "No requests yet.",
+    bookings30: "Bookings (30 days)",
+    views: { real: "Businesses on PawPi", pending: "Pending requests", published: "Published", draft: "Drafts", directory: "Directory listings" },
+    count: (shown, total) => `${shown} of ${total} listings`,
+    listEmpty: "No listing in this list.",
+    prev: "Previous",
+    next: "Next",
+    clear: "Back to the list",
     requestBy: (who) => `by @${who}`,
     decidedBy: (who) => `decided by @${who}`,
     unknown: "unknown",
@@ -41,7 +49,7 @@ export const STRINGS = {
   },
   es: {
     title: "Negocios",
-    subtitle: "Estado de verificación e historial de solicitudes. Buscá por nombre, slug o número de ficha.",
+    subtitle: "Elegí una lista, o buscá por nombre, slug o número de ficha para ver el historial de solicitudes.",
     search: "Buscar",
     placeholder: "Nombre, slug o número",
     hint: "Escribí al menos 2 caracteres.",
@@ -56,6 +64,13 @@ export const STRINGS = {
     created: "Creada",
     history: "Solicitudes",
     noRequests: "Todavía no hay solicitudes.",
+    bookings30: "Reservas (30 días)",
+    views: { real: "Negocios en PawPi", pending: "Solicitudes pendientes", published: "Publicados", draft: "Borradores", directory: "Fichas del directorio" },
+    count: (shown, total) => `${shown} de ${total} fichas`,
+    listEmpty: "No hay fichas en esta lista.",
+    prev: "Anterior",
+    next: "Siguiente",
+    clear: "Volver a la lista",
     requestBy: (who) => `de @${who}`,
     decidedBy: (who) => `decidida por @${who}`,
     unknown: "desconocido",
@@ -96,6 +111,50 @@ const CLAIM_STYLES = {
   pending: "bg-amber-100 text-amber-800",
   claimed: "bg-green-100 text-green-800",
 };
+
+const VIEWS = ["real", "pending", "published", "draft", "directory"];
+const PAGE_SIZE = 50;
+
+function BusinessTable({ businesses, t, lang }) {
+  return (
+    <div className="overflow-x-auto rounded-2xl bg-white shadow">
+      <table className="w-full text-left text-sm">
+        <thead className="text-xs uppercase tracking-wide text-[#7A6254]">
+          <tr>
+            <th className="px-4 py-3">{t.listing}</th>
+            <th className="px-4 py-3">{t.type}</th>
+            <th className="px-4 py-3">{t.visibility}</th>
+            <th className="px-4 py-3">{t.verification}</th>
+            <th className="px-4 py-3">{t.owner}</th>
+            <th className="px-4 py-3 text-right">{t.bookings30}</th>
+            <th className="px-4 py-3 text-right">{t.history}</th>
+            <th className="px-4 py-3">{t.created}</th>
+          </tr>
+        </thead>
+        <tbody>
+          {businesses.map((b) => (
+            <tr key={b.id} className="border-t border-[#FFF1E2] text-[#3B241B]">
+              <td className="px-4 py-2">
+                <span className="font-bold">{b.name}</span> <span className="text-xs text-[#7A6254]">#{b.id}</span>
+              </td>
+              <td className="px-4 py-2">{b.provider_type}</td>
+              <td className="px-4 py-2">{t.statuses[b.status] ?? b.status}</td>
+              <td className="px-4 py-2">
+                <span className={`rounded-full px-2 py-0.5 text-xs font-bold ${CLAIM_STYLES[b.claim_status] ?? CLAIM_STYLES.unclaimed}`}>
+                  {t.claim[b.claim_status] ?? b.claim_status}
+                </span>
+              </td>
+              <td className="px-4 py-2">{b.owner ? (b.owner.username ? `@${b.owner.username}` : `#${b.owner.id}`) : t.none_}</td>
+              <td className="px-4 py-2 text-right">{b.bookings_30d ?? 0}</td>
+              <td className="px-4 py-2 text-right">{b.claims.length}</td>
+              <td className="whitespace-nowrap px-4 py-2">{fmtDate(b.created_at, lang) ?? t.none_}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}
 
 function Row({ label, children }) {
   return (
@@ -151,32 +210,71 @@ export default function BusinessesConsole() {
   const t = STRINGS[lang];
   const [query, setQuery] = useState("");
   // 'idle' | 'loading' | 'ok' | 'unauth' | 'forbidden' | 'error' | 'unavailable'
-  const [state, setState] = useState("idle");
+  const [state, setState] = useState("loading");
   const [businesses, setBusinesses] = useState([]);
+  // mode: 'list' (the arrival list, by view) or 'search'. listReady: false when the server has no list yet (before 0195).
+  const [mode, setMode] = useState("list");
+  const [listReady, setListReady] = useState(true);
+  const [view, setView] = useState("real");
+  const [page, setPage] = useState(0);
+  const [total, setTotal] = useState(0);
 
-  const search = useCallback(async (q) => {
-    if (q.trim().length < 2) {
-      setBusinesses([]);
-      return setState("idle");
-    }
+  const fetchBusinesses = useCallback(async (url, onBody) => {
     setState("loading");
     try {
-      const res = await fetch(`/api/admin/businesses?q=${encodeURIComponent(q.trim())}`);
+      const res = await fetch(url);
       if (res.status === 401) return setState("unauth");
       if (res.status === 403) return setState("forbidden");
       if (!res.ok) return setState("error");
       const body = await res.json().catch(() => ({}));
-      if (body.unavailable) return setState("unavailable");
-      setBusinesses(Array.isArray(body.businesses) ? body.businesses : []);
-      setState("ok");
+      onBody(body);
     } catch {
       setState("error");
     }
   }, []);
 
+  const loadList = useCallback(
+    (v, p) =>
+      fetchBusinesses(`/api/admin/businesses?view=${v}&page=${p}`, (body) => {
+        if (body.unavailable) {
+          setListReady(false);
+          setBusinesses([]);
+          return setState("idle");
+        }
+        setBusinesses(Array.isArray(body.businesses) ? body.businesses : []);
+        setTotal(Number(body.total) || 0);
+        setState("ok");
+      }),
+    [fetchBusinesses],
+  );
+
+  useEffect(() => {
+    if (mode === "list") loadList(view, page);
+  }, [mode, view, page, loadList]);
+
+  const search = useCallback(
+    async (q) => {
+      if (q.trim().length < 2) {
+        if (q.trim().length === 0 && listReady) return setMode("list");
+        setMode("search");
+        setBusinesses([]);
+        return setState("idle");
+      }
+      setMode("search");
+      await fetchBusinesses(`/api/admin/businesses?q=${encodeURIComponent(q.trim())}`, (body) => {
+        if (body.unavailable) return setState("unavailable");
+        setBusinesses(Array.isArray(body.businesses) ? body.businesses : []);
+        setState("ok");
+      });
+    },
+    [fetchBusinesses, listReady],
+  );
+
+  const lastPage = Math.max(0, Math.ceil(total / PAGE_SIZE) - 1);
+
   return (
     <div className="min-h-screen w-full bg-[#FFF7EF] p-4 sm:p-8">
-      <div className="mx-auto w-full max-w-4xl">
+      <div className="mx-auto w-full max-w-5xl">
         <AdminConsoleNav active="businesses" lang={lang} />
         <header className="mb-6 flex items-start justify-between gap-4">
           <div>
@@ -215,6 +313,35 @@ export default function BusinessesConsole() {
           </button>
         </form>
 
+        {listReady && (
+          <div className="mb-4 flex flex-wrap gap-2" role="tablist" aria-label={t.title}>
+            {VIEWS.map((v) => (
+              <button
+                key={v}
+                type="button"
+                role="tab"
+                aria-selected={mode === "list" && view === v}
+                onClick={() => {
+                  setQuery("");
+                  setPage(0);
+                  setView(v);
+                  setMode("list");
+                }}
+                className={`rounded-full px-3 py-1.5 text-xs font-bold ring-1 ${
+                  mode === "list" && view === v ? "bg-[#3B241B] text-white ring-[#3B241B]" : "bg-white text-[#7A6254] ring-[#E7D3C2]"
+                }`}
+              >
+                {t.views[v]}
+              </button>
+            ))}
+          </div>
+        )}
+        {mode === "list" && state === "ok" && (
+          <p className="mb-2 text-xs text-[#7A6254]">
+            {t.count(businesses.length ? `${page * PAGE_SIZE + 1}-${page * PAGE_SIZE + businesses.length}` : 0, total)}
+          </p>
+        )}
+
         {state === "idle" && <p className="text-sm text-[#7A6254]">{t.hint}</p>}
         {state === "loading" && <p className="text-[#7A6254]">{t.loading}</p>}
         {state === "unauth" && (
@@ -242,15 +369,48 @@ export default function BusinessesConsole() {
         )}
         {state === "ok" && businesses.length === 0 && (
           <div className="rounded-2xl bg-white p-8 text-center shadow">
-            <p className="text-[#7A6254]">{t.none}</p>
+            <p className="text-[#7A6254]">{mode === "list" ? t.listEmpty : t.none}</p>
           </div>
         )}
-        {state === "ok" && businesses.length > 0 && (
+        {state === "ok" && businesses.length > 0 && mode === "list" && <BusinessTable businesses={businesses} t={t} lang={lang} />}
+        {state === "ok" && businesses.length > 0 && mode === "search" && (
           <ul className="space-y-4">
             {businesses.map((b) => (
               <BusinessCard key={b.id} business={b} t={t} lang={lang} />
             ))}
           </ul>
+        )}
+        {mode === "list" && state === "ok" && lastPage > 0 && (
+          <div className="mt-4 flex justify-between">
+            <button
+              type="button"
+              disabled={page === 0}
+              onClick={() => setPage((p) => Math.max(0, p - 1))}
+              className="rounded-xl bg-white px-4 py-2 text-sm font-bold text-[#7A6254] ring-1 ring-[#E7D3C2] disabled:opacity-40"
+            >
+              {t.prev}
+            </button>
+            <button
+              type="button"
+              disabled={page >= lastPage}
+              onClick={() => setPage((p) => Math.min(lastPage, p + 1))}
+              className="rounded-xl bg-white px-4 py-2 text-sm font-bold text-[#7A6254] ring-1 ring-[#E7D3C2] disabled:opacity-40"
+            >
+              {t.next}
+            </button>
+          </div>
+        )}
+        {mode === "search" && listReady && (
+          <button
+            type="button"
+            onClick={() => {
+              setQuery("");
+              setMode("list");
+            }}
+            className="mt-4 text-sm font-bold text-[#FF6F61]"
+          >
+            {t.clear}
+          </button>
         )}
       </div>
     </div>

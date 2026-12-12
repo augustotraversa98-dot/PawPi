@@ -46,3 +46,32 @@ describe("GET /api/notifications", () => {
     expect(values).toContain(7);
   });
 });
+
+describe("GET /api/notifications — older app builds", () => {
+  const BODY = '{"service":"Chequeos","provider":"Vet Krauss","date":"2026-12-25","time":"17:30"}';
+  const ROWS = [
+    { id: 9, type: "booking_payment_expired", subject_ref: "113", body: BODY, read_at: null },
+    { id: 8, type: "booking_refunded", subject_ref: "112", body: BODY, read_at: null },
+    { id: 3, type: "paw", subject_ref: "5", body: "pawed your post", read_at: null },
+  ];
+
+  it("shows newer booking types as booking_cancelled to a build that did not declare them", async () => {
+    auth.mockResolvedValue(SESSION);
+    sql.mockResolvedValueOnce([PROFILE_ROW]).mockResolvedValueOnce(ROWS);
+
+    const { notifications } = await (await GET(req())).json();
+
+    expect(notifications.map((n) => n.type)).toEqual(["booking_cancelled", "booking_cancelled", "paw"]);
+    // Same body, id and booking: only the type changes.
+    expect(notifications[0]).toEqual({ ...ROWS[0], type: "booking_cancelled" });
+  });
+
+  it("returns the stored types to a build that renders them (?types=2)", async () => {
+    auth.mockResolvedValue(SESSION);
+    sql.mockResolvedValueOnce([PROFILE_ROW]).mockResolvedValueOnce(ROWS);
+
+    const { notifications } = await (await GET(req("?types=2"))).json();
+
+    expect(notifications).toEqual(ROWS);
+  });
+});

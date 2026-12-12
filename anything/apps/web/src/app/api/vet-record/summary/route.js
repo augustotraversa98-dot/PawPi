@@ -29,38 +29,29 @@ async function GET(request) {
     }
     const ownerUserId = gate.ownerUserId;
 
-    // Fetch all counts in parallel
-    const [
-      allergies,
-      conditions,
-      medications,
-      vaccines,
-      upcomingAppointments,
-      completedAppointments,
-      surgeries,
-      labResults,
-      documents,
-      photoChecks,
-      vetNotes,
-    ] = await Promise.all([
-      // Allergies
-      sql`
-        SELECT COUNT(*)::int as count 
-        FROM pet_allergies 
-        WHERE pet_id = ${petId} AND owner_user_id = ${ownerUserId}
-      `,
-      // Conditions
-      sql`
-        SELECT COUNT(*)::int as count 
-        FROM pet_conditions 
-        WHERE pet_id = ${petId} AND owner_user_id = ${ownerUserId}
-      `,
-      // Current medications: the list the Medications tab shows (pet_medications, active and not removed). This counted
-      // doses logged in the last 30 days, which is a different thing, so the badge and the list disagreed.
-      // Plus the meds set up as routines (ibuprofen, flea & tick…), which that tab now lists too (vaccines excluded:
-      // they have their own history).
-      sql`
-        SELECT (
+    // ONE statement for all 11 counts (Historia clínica speed, Dec 2026). They used to be 11 statements in a
+    // Promise.all, but on the request's single connection porsager sends a parameterised statement that the
+    // connection has not prepared yet as Parse+Describe, WAITS for the answer, then Bind+Execute, and nothing
+    // overlaps (docs/perf-audit-2026-10-23.md §6.1). This route is opened rarely, so its statements were almost
+    // always cold: 11 x 2 round trips to sa-east-1 = about 3 s in production, and the whole Vet record screen
+    // waits for it. One statement is 1-2 round trips. The SQL of each count is unchanged.
+    const [row] = await sql`
+      WITH viewer_today AS (
+        SELECT (now() AT TIME ZONE COALESCE(
+          (SELECT timezone FROM user_profiles WHERE id = ${callerId}), ${OWNER_TZ_DEFAULT}))::date AS d
+      )
+      SELECT
+        -- Allergies
+        (SELECT COUNT(*) FROM pet_allergies
+          WHERE pet_id = ${petId} AND owner_user_id = ${ownerUserId})::int AS allergies,
+        -- Conditions
+        (SELECT COUNT(*) FROM pet_conditions
+          WHERE pet_id = ${petId} AND owner_user_id = ${ownerUserId})::int AS conditions,
+        -- Current medications: the list the Medications tab shows (pet_medications, active and not removed). This counted
+        -- doses logged in the last 30 days, which is a different thing, so the badge and the list disagreed.
+        -- Plus the meds set up as routines (ibuprofen, flea & tick…), which that tab now lists too (vaccines excluded:
+        -- they have their own history).
+        (
           (SELECT COUNT(*) FROM pet_medications
             WHERE pet_id = ${petId}
               AND owner_user_id = ${ownerUserId}
@@ -78,88 +69,61 @@ async function GET(request) {
               AND r.deleted_at IS NULL
               AND COALESCE(item ->> 'type', '') <> 'vaccine'
               AND COALESCE(NULLIF(btrim(item ->> 'name'), ''), NULLIF(btrim(item ->> 'productName'), '')) IS NOT NULL)
-        )::int AS count
-      `,
-      // Vaccines — "Vaccination History" reads pet_vaccinations, the vaccination
-      // SSOT (0018). This counts vaccination EVENTS/records (provider-administered +
-      // owner write-through + backfill), NOT distinct vaccine routine items as the
-      // old health_medical_care_logs query did — so a dog vaccinated 3x reads 3, not
-      // 1. Intentional semantics change (see PR body), not a regression.
-      sql`
-        SELECT COUNT(*)::int as count
-        FROM pet_vaccinations
-        WHERE pet_id = ${petId}
-          AND owner_user_id = ${ownerUserId}
-          AND deleted_at IS NULL
-      `,
-      // Appointments split on the VIEWER's local today (utils/ownerLocalDay: Supabase runs in UTC). With CURRENT_DATE,
-      // from 21:00 in Argentina (UTC-3) the UTC date is already tomorrow, so today's appointment moved from
-      // "Upcoming" to the visit history every evening.
-      // Upcoming Appointments
-      sql`
-        SELECT COUNT(*)::int as count 
-        FROM vet_appointments 
-        WHERE pet_id = ${petId} 
-          AND owner_user_id = ${ownerUserId}
-          AND status = 'scheduled'
-          AND appointment_date >= (now() AT TIME ZONE COALESCE(
-            (SELECT timezone FROM user_profiles WHERE id = ${callerId}), ${OWNER_TZ_DEFAULT}))::date
-          AND deleted_at IS NULL
-      `,
-      // Completed Appointments (vet visit history)
-      sql`
-        SELECT COUNT(*)::int as count 
-        FROM vet_appointments 
-        WHERE pet_id = ${petId} 
-          AND owner_user_id = ${ownerUserId}
-          AND (status = 'completed' OR appointment_date < (now() AT TIME ZONE COALESCE(
-            (SELECT timezone FROM user_profiles WHERE id = ${callerId}), ${OWNER_TZ_DEFAULT}))::date)
-          AND deleted_at IS NULL
-      `,
-      // Surgeries
-      sql`
-        SELECT COUNT(*)::int as count 
-        FROM pet_surgeries 
-        WHERE pet_id = ${petId} AND owner_user_id = ${ownerUserId}
-      `,
-      // Lab Results
-      sql`
-        SELECT COUNT(*)::int as count 
-        FROM pet_lab_results 
-        WHERE pet_id = ${petId} AND owner_user_id = ${ownerUserId}
-      `,
-      // Documents
-      sql`
-        SELECT COUNT(*)::int as count 
-        FROM vet_documents 
-        WHERE pet_id = ${petId} AND owner_user_id = ${ownerUserId}
-      `,
-      // Photo Checks
-      sql`
-        SELECT COUNT(*)::int as count 
-        FROM health_photo_checks 
-        WHERE pet_id = ${petId} AND owner_user_id = ${ownerUserId}
-      `,
-      // Vet Notes
-      sql`
-        SELECT COUNT(*)::int as count 
-        FROM vet_notes 
-        WHERE pet_id = ${petId} AND owner_user_id = ${ownerUserId}
-      `,
-    ]);
+        )::int AS medications,
+        -- Vaccines — "Vaccination History" reads pet_vaccinations, the vaccination
+        -- SSOT (0018). This counts vaccination EVENTS/records (provider-administered +
+        -- owner write-through + backfill), NOT distinct vaccine routine items as the
+        -- old health_medical_care_logs query did — so a dog vaccinated 3x reads 3, not
+        -- 1. Intentional semantics change (see PR body), not a regression.
+        (SELECT COUNT(*) FROM pet_vaccinations
+          WHERE pet_id = ${petId}
+            AND owner_user_id = ${ownerUserId}
+            AND deleted_at IS NULL)::int AS vaccines,
+        -- Appointments split on the VIEWER's local today (utils/ownerLocalDay: Supabase runs in UTC). With the database date (UTC),
+        -- from 21:00 in Argentina (UTC-3) the UTC date is already tomorrow, so today's appointment moved from
+        -- "Upcoming" to the visit history every evening.
+        -- Upcoming Appointments
+        (SELECT COUNT(*) FROM vet_appointments
+          WHERE pet_id = ${petId}
+            AND owner_user_id = ${ownerUserId}
+            AND status = 'scheduled'
+            AND appointment_date >= (SELECT d FROM viewer_today)
+            AND deleted_at IS NULL)::int AS upcoming_appointments,
+        -- Completed Appointments (vet visit history)
+        (SELECT COUNT(*) FROM vet_appointments
+          WHERE pet_id = ${petId}
+            AND owner_user_id = ${ownerUserId}
+            AND (status = 'completed' OR appointment_date < (SELECT d FROM viewer_today))
+            AND deleted_at IS NULL)::int AS completed_appointments,
+        -- Surgeries
+        (SELECT COUNT(*) FROM pet_surgeries
+          WHERE pet_id = ${petId} AND owner_user_id = ${ownerUserId})::int AS surgeries,
+        -- Lab Results
+        (SELECT COUNT(*) FROM pet_lab_results
+          WHERE pet_id = ${petId} AND owner_user_id = ${ownerUserId})::int AS lab_results,
+        -- Documents
+        (SELECT COUNT(*) FROM vet_documents
+          WHERE pet_id = ${petId} AND owner_user_id = ${ownerUserId})::int AS documents,
+        -- Photo Checks
+        (SELECT COUNT(*) FROM health_photo_checks
+          WHERE pet_id = ${petId} AND owner_user_id = ${ownerUserId})::int AS photo_checks,
+        -- Vet Notes
+        (SELECT COUNT(*) FROM vet_notes
+          WHERE pet_id = ${petId} AND owner_user_id = ${ownerUserId})::int AS vet_notes
+    `;
 
     return Response.json({
-      allergiesCount: allergies[0].count,
-      conditionsCount: conditions[0].count,
-      medicationsCount: medications[0].count,
-      vaccinesCount: vaccines[0].count,
-      upcomingAppointmentsCount: upcomingAppointments[0].count,
-      completedAppointmentsCount: completedAppointments[0].count,
-      surgeriesCount: surgeries[0].count,
-      labResultsCount: labResults[0].count,
-      documentsCount: documents[0].count,
-      photoChecksCount: photoChecks[0].count,
-      vetNotesCount: vetNotes[0].count,
+      allergiesCount: row?.allergies ?? 0,
+      conditionsCount: row?.conditions ?? 0,
+      medicationsCount: row?.medications ?? 0,
+      vaccinesCount: row?.vaccines ?? 0,
+      upcomingAppointmentsCount: row?.upcoming_appointments ?? 0,
+      completedAppointmentsCount: row?.completed_appointments ?? 0,
+      surgeriesCount: row?.surgeries ?? 0,
+      labResultsCount: row?.lab_results ?? 0,
+      documentsCount: row?.documents ?? 0,
+      photoChecksCount: row?.photo_checks ?? 0,
+      vetNotesCount: row?.vet_notes ?? 0,
     });
   } catch (error) {
     console.error("[Vet Record Summary] Error:", error);

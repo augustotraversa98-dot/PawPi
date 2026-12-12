@@ -1,5 +1,5 @@
 import React from "react";
-import { View, Text, ScrollView } from "react-native";
+import { View, Text, ScrollView, useWindowDimensions } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Redirect, useRouter } from "expo-router";
 import { useAuthModal, useAuthStore } from "@/utils/auth/store";
@@ -18,6 +18,11 @@ import { trackFunnel } from "@/telemetry/track";
 export default function WelcomeScreen() {
   const { t } = useTranslation();
   const insets = useSafeAreaInsets();
+  // Short phones (iPhone SE / 8 at 667 pt, many Android phones at 640 dp, or any phone with a large text size) pushed
+  // "Log in" and "Forgot password?" below the fold, so a returning owner saw only "Create account". Below this height
+  // the logo block is tighter so both buttons show on the first screen.
+  const { height: windowHeight } = useWindowDimensions();
+  const compact = windowHeight < 760;
   const router = useRouter();
   const { open } = useAuthModal();
   const setAuth = useAuthStore((s) => s.setAuth);
@@ -94,7 +99,7 @@ export default function WelcomeScreen() {
           onPress={handleVetAccess}
           style={{
             alignSelf: "flex-end",
-            marginBottom: SPACING.huge,
+            marginBottom: compact ? SPACING.lg : SPACING.huge,
           }}
         >
           <Text
@@ -111,8 +116,14 @@ export default function WelcomeScreen() {
         </PressableScale>
 
         {/* Logo/Icon */}
-        <View style={{ alignItems: "center", marginTop: 60, marginBottom: SPACING.huge }}>
-          <PawMark size={112} color={COLORS.coral} style={{ marginBottom: SPACING.xl }} />
+        <View
+          style={{
+            alignItems: "center",
+            marginTop: compact ? SPACING.sm : 60,
+            marginBottom: compact ? SPACING.xl : SPACING.huge,
+          }}
+        >
+          <PawMark size={compact ? 80 : 112} color={COLORS.coral} style={{ marginBottom: compact ? SPACING.md : SPACING.xl }} />
           <Text
             style={[
               TYPE.largeTitle,
@@ -136,7 +147,7 @@ export default function WelcomeScreen() {
               color: COLORS.mutedBrown,
               textAlign: "center",
               lineHeight: 28,
-              marginBottom: 60,
+              marginBottom: compact ? SPACING.xl : 60,
               paddingHorizontal: SPACING.xl,
             },
           ]}
@@ -148,7 +159,7 @@ export default function WelcomeScreen() {
         <View style={{ flex: 1 }} />
 
         {/* Buttons */}
-        <View style={{ gap: SPACING.lg, marginTop: SPACING.huge }}>
+        <View style={{ gap: SPACING.lg, marginTop: compact ? SPACING.lg : SPACING.huge }}>
           {/* Create Account Button */}
           <Button
             title={t("welcome.createAccount")}

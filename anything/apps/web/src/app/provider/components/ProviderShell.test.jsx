@@ -21,8 +21,12 @@ const ALL_CAPS = [
 // Authenticated user for every case here (the auth-redirect path is its own
 // concern). GET /api/providers is mocked at the fetch boundary.
 vi.mock("@/utils/useUser", () => ({
-  default: () => ({ user: { id: "u1" }, loading: false }),
+  default: () => ({ user: { id: "u1", email: "owner@example.com" }, loading: false }),
 }));
+
+// Sign out is wired to useAuth; spy on it so the tests can check where the control lives.
+const signOut = vi.hoisted(() => vi.fn());
+vi.mock("@/utils/useAuth", () => ({ default: () => ({ signOut }) }));
 
 import ProviderShell from "./ProviderShell";
 import { getProviderQueryClient } from "../lib/queryClient";
@@ -101,7 +105,7 @@ describe("ProviderShell foundation", () => {
     );
 
     // provider context resolved + rendered
-    expect(await screen.findByText("Happy Paws")).toBeInTheDocument();
+    expect((await screen.findAllByText("Happy Paws")).length).toBeGreaterThan(0);
     // shell chrome
     expect(screen.getByText("PawPi Provider")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Bookings" })).toBeInTheDocument();
@@ -116,7 +120,7 @@ describe("ProviderShell foundation", () => {
         <ProviderShell active="bookings">{() => <div />}</ProviderShell>
       </MemoryRouter>,
     );
-    await screen.findByText("Happy Paws");
+    await screen.findAllByText("Happy Paws");
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
     screen.getByRole("button", { name: "Open menu" }).click();
     const drawer = await screen.findByRole("dialog");
@@ -125,7 +129,7 @@ describe("ProviderShell foundation", () => {
     await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
   });
 
-  it("renders all 19 nav items, still one flat set of links", async () => {
+  it("renders all 15 nav items, still one flat set of links", async () => {
     // A provider holding every capability sees every section (nothing filtered out).
     mockProviders([
       { id: 1, name: "Happy Paws", provider_type: "vet", capabilities: ALL_CAPS },
@@ -135,22 +139,20 @@ describe("ProviderShell foundation", () => {
         <ProviderShell active="dashboard">{() => <div />}</ProviderShell>
       </MemoryRouter>,
     );
-    await screen.findByText("Happy Paws");
+    await screen.findAllByText("Happy Paws");
 
     // Every section is still present and reachable — nothing was hidden by the
     // Phase 1 grouping (purely presentational).
+    // Medical records sit right under Dashboard and Chats; "Calendar import" folded into Calendar; Services,
+    // Products, Locations and My website are reached from the one "My store" hub.
     const labels = [
       "Dashboard",
       "Chats",
+      "Medical records",
       "Bookings",
       "Calendar",
-      "Calendar import",
-      "Storefront",
-      "My website",
-      "Services",
-      "Products",
-      "Locations",
-      "Clinical",
+      "Opening hours",
+      "My store",
       "Daycare",
       "Training",
       "Adoption",
@@ -163,6 +165,9 @@ describe("ProviderShell foundation", () => {
     for (const label of labels) {
       expect(screen.getByRole("link", { name: label })).toBeInTheDocument();
     }
+    // In this order.
+    const navLinks = within(screen.getByRole("navigation")).getAllByRole("link").map((a) => a.textContent);
+    expect(navLinks).toEqual(labels);
     // The nav items, plus the labelled link back to the public site (the logo duplicate is aria-hidden).
     expect(screen.getAllByRole("link")).toHaveLength(labels.length + 1);
     const site = screen.getByRole("link", { name: "PawPi website" });
@@ -172,7 +177,7 @@ describe("ProviderShell foundation", () => {
   });
 
   it("renders the group headers in order and marks the active item", async () => {
-    // A vet is bookable and holds the vet capability → all four group headers appear.
+    // A vet is bookable and holds the vet capability.
     mockProviders([
       { id: 1, name: "Happy Paws", provider_type: "vet", capabilities: ["vet"] },
     ]);
@@ -181,15 +186,17 @@ describe("ProviderShell foundation", () => {
         <ProviderShell active="clinical">{() => <div />}</ProviderShell>
       </MemoryRouter>,
     );
-    await screen.findByText("Happy Paws");
+    await screen.findAllByText("Happy Paws");
 
     // Group headers present (Dashboard + Chats sit in the headerless top group).
-    for (const header of ["Schedule", "Store", "Care", "Business"]) {
+    for (const header of ["Schedule", "Your customers see", "Business"]) {
       expect(screen.getByText(header)).toBeInTheDocument();
     }
+    // Medical records moved to the top group, so a vet with no other care module has no "Care" header.
+    expect(screen.queryByText("Care")).not.toBeInTheDocument();
 
     // The active key is highlighted via aria-current on its link.
-    expect(screen.getByRole("link", { name: "Clinical" })).toHaveAttribute(
+    expect(screen.getByRole("link", { name: "Medical records" })).toHaveAttribute(
       "aria-current",
       "page",
     );
@@ -207,14 +214,13 @@ describe("ProviderShell foundation", () => {
         <ProviderShell active="dashboard">{() => <div />}</ProviderShell>
       </MemoryRouter>,
     );
-    await screen.findByText("Corner Pet Shop");
+    await screen.findAllByText("Corner Pet Shop");
 
     // Always-on sections + Shop (its 'shop' capability) are shown.
     for (const label of [
       "Dashboard",
       "Chats",
-      "Storefront",
-      "Products",
+      "My store",
       "Profile",
       "Staff",
       "Sales",
@@ -226,10 +232,8 @@ describe("ProviderShell foundation", () => {
     for (const label of [
       "Bookings",
       "Calendar",
-      "Calendar import",
-      "Services",
-      "Locations",
-      "Clinical",
+      "Opening hours",
+      "Medical records",
       "Daycare",
       "Training",
       "Adoption",
@@ -242,7 +246,7 @@ describe("ProviderShell foundation", () => {
     // A group with no visible items drops its header; Store/Business remain.
     expect(screen.queryByText("Schedule")).not.toBeInTheDocument();
     expect(screen.queryByText("Care")).not.toBeInTheDocument();
-    expect(screen.getByText("Store")).toBeInTheDocument();
+    expect(screen.getByText("Your customers see")).toBeInTheDocument();
     expect(screen.getByText("Business")).toBeInTheDocument();
   });
 
@@ -255,20 +259,12 @@ describe("ProviderShell foundation", () => {
         <ProviderShell active="dashboard">{() => <div />}</ProviderShell>
       </MemoryRouter>,
     );
-    await screen.findByText("Vet Co");
+    await screen.findAllByText("Vet Co");
 
-    for (const label of [
-      "Bookings",
-      "Calendar",
-      "Calendar import",
-      "Services",
-      "Locations",
-      "Clinical",
-    ]) {
+    for (const label of ["Bookings", "Calendar", "Opening hours", "Medical records"]) {
       expect(screen.getByRole("link", { name: label })).toBeInTheDocument();
     }
-    // The Products page needs the 'shop' capability, which a vet-only provider lacks.
-    expect(screen.queryByRole("link", { name: "Products" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "Calendar import" })).not.toBeInTheDocument();
   });
 
   it("lists ONLY selected offerings — no 'Show all sections' escape hatch (2.96)", async () => {
@@ -282,11 +278,11 @@ describe("ProviderShell foundation", () => {
         <ProviderShell active="dashboard">{() => <div />}</ProviderShell>
       </MemoryRouter>,
     );
-    await screen.findByText("Corner Pet Shop");
+    await screen.findAllByText("Corner Pet Shop");
 
     // Unselected capability sections are not listed...
     expect(screen.queryByRole("link", { name: "Rx Fulfillment" })).not.toBeInTheDocument();
-    expect(screen.queryByRole("link", { name: "Clinical" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "Medical records" })).not.toBeInTheDocument();
     // ...and there is NO escape hatch to reveal them.
     expect(
       screen.queryByRole("button", { name: "Show all sections" }),
@@ -296,7 +292,7 @@ describe("ProviderShell foundation", () => {
     ).not.toBeInTheDocument();
 
     // Structural (non-offering) sections always show.
-    for (const label of ["Dashboard", "Chats", "Storefront", "Profile", "Staff", "Sales"]) {
+    for (const label of ["Dashboard", "Chats", "My store", "Profile", "Staff", "Sales"]) {
       expect(screen.getByRole("link", { name: label })).toBeInTheDocument();
     }
   });
@@ -316,7 +312,7 @@ describe("ProviderShell foundation", () => {
         <ProviderShell active="dashboard">{() => <div />}</ProviderShell>
       </MemoryRouter>,
     );
-    await screen.findByText("MediPet");
+    await screen.findAllByText("MediPet");
 
     expect(screen.getByRole("link", { name: "Rx Fulfillment" })).toBeInTheDocument();
     // Still no escape hatch — the section appears because the offering is selected.
@@ -346,7 +342,7 @@ describe("ProviderShell — no admin entry points", () => {
         <ProviderShell active="dashboard">{() => <div>panel body</div>}</ProviderShell>
       </MemoryRouter>,
     );
-    await screen.findByText(providers.length ? "Happy Paws" : "Create your provider");
+    await screen.findAllByText(providers.length ? "Happy Paws" : "Create your provider");
     expect(global.fetch.mock.calls.some(([url]) => String(url).includes("/api/admin"))).toBe(false);
     expect(screen.queryByRole("link", { name: /moderation/i })).not.toBeInTheDocument();
     expect(screen.queryByText(/you're an admin/i)).not.toBeInTheDocument();
@@ -364,7 +360,7 @@ describe("ProviderShell — the way back to the public site", () => {
         <ProviderShell active="dashboard">{() => <div />}</ProviderShell>
       </MemoryRouter>,
     );
-    await screen.findByText("Happy Paws");
+    await screen.findAllByText("Happy Paws");
     expect(screen.getByRole("link", { name: "PawPi website" })).toHaveAttribute("href", "/");
   });
 
@@ -384,5 +380,41 @@ describe("ProviderShell — the way back to the public site", () => {
     expect(await screen.findByText("panel body")).toBeInTheDocument();
     expect(screen.queryByRole("link", { name: /moderation/i })).not.toBeInTheDocument();
     expect(screen.getByRole("link", { name: "PawPi website" })).toHaveAttribute("href", "/");
+  });
+});
+
+// Tats, Dec 2026: it was not clear whose account the panel was signed in to, and sign out sat at the bottom of the
+// sidebar. The account and the one sign-out control now sit at the top right of every page.
+describe("ProviderShell — signed-in account at the top", () => {
+  const BIZ = [{ id: 1, name: "Augusto Veterinario", provider_type: "vet", capabilities: ["vet"] }];
+
+  it("shows the business name and the signed-in email in the top bar, with sign out beside them", async () => {
+    mockProviders(BIZ);
+    render(
+      <MemoryRouter>
+        <ProviderShell active="dashboard">{() => <div />}</ProviderShell>
+      </MemoryRouter>,
+    );
+    expect(await screen.findByTestId("account-business-name")).toHaveTextContent("Augusto Veterinario");
+    expect(screen.getAllByText("Signed in as owner@example.com").length).toBeGreaterThan(0);
+    // One sign-out with a label (desktop bar) and one icon button (phone bar): both at the top, none in the sidebar.
+    const buttons = screen.getAllByRole("button", { name: "Sign out" });
+    expect(buttons).toHaveLength(2);
+    const sidebar = screen.getByRole("complementary");
+    expect(within(sidebar).queryByRole("button", { name: "Sign out" })).not.toBeInTheDocument();
+    buttons[0].click();
+    expect(signOut).toHaveBeenCalledWith({ callbackUrl: "/", redirect: true });
+  });
+
+  it("a page opened from the store hub highlights 'My store' and has a way back to it", async () => {
+    mockProviders([{ id: 1, name: "Vet Co", provider_type: "vet", capabilities: ["vet"] }]);
+    render(
+      <MemoryRouter>
+        <ProviderShell active="services">{() => <div />}</ProviderShell>
+      </MemoryRouter>,
+    );
+    await screen.findAllByText("Vet Co");
+    expect(screen.getByRole("link", { name: "My store" })).toHaveAttribute("aria-current", "page");
+    expect(screen.getByRole("link", { name: "Back to My store" })).toHaveAttribute("href", "/provider/storefront");
   });
 });

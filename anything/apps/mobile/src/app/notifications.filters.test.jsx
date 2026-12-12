@@ -16,9 +16,23 @@ jest.mock("@/store/socialPetStore", () => ({
   __esModule: true,
   default: (selector) => selector({ notifications: [], markNotificationAsRead: jest.fn(), markAllNotificationsAsRead: jest.fn() }),
 }));
+// The swipe gesture itself is react-native-gesture-handler's; here a "swipe" is a press on a stand-in handle.
+jest.mock("@/components/Notifications/SwipeToDelete", () => {
+  const { View, Pressable } = require("react-native");
+  return {
+    __esModule: true,
+    default: ({ children, onDelete, testID }) => (
+      <View testID={testID}>
+        {children}
+        <Pressable testID={`${testID}-swipe`} onPress={onDelete} />
+      </View>
+    ),
+  };
+});
 jest.mock("@/hooks/useNotifications", () => ({
   useNotifications: () => ({ data: [], isLoading: false, isError: false, refetch: jest.fn() }),
   useMarkNotificationsRead: () => ({ mutate: jest.fn() }),
+  useDeleteNotifications: () => ({ mutate: jest.fn() }),
 }));
 // Follow requests (private accounts) are covered in notifications.followRequests.test.jsx.
 jest.mock("@/hooks/useFollowRequests", () => ({

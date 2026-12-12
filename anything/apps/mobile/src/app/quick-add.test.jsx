@@ -152,6 +152,16 @@ it("Claude read only a search: the Services search opens straight away with its 
   expect(screen.queryByTestId("quick-add-save")).toBeNull();
 });
 
+it("Claude read something to buy: the shop search opens with its words (buying stays there, after the owner confirms)", async () => {
+  const item = searchItem("i1", "quiero comprar alimento para Rex", "alimento");
+  item.fields.search_kind = "product";
+  global.fetch = jest.fn(async () => answer({ applied: false, items: [item], questions: [] }));
+  const screen = render(<QuickAddScreen />);
+  fireEvent.changeText(screen.getByTestId("quick-add-text"), "quiero comprar alimento para Rex");
+  await press(screen, "quick-add-review");
+  await waitFor(() => expect(mockPush).toHaveBeenCalledWith({ pathname: "/shop-search", params: { q: "alimento" } }));
+});
+
 it("a search next to a record: the record is reviewed as usual and the search has its own button", async () => {
   global.fetch = jest.fn(async () =>
     answer({
@@ -185,7 +195,9 @@ it("sends the sentence with the pet, language, day, time zone and species — an
 it("shows questions, the owner's words and the suggestion label; ticks only what is high confidence and complete", async () => {
   const screen = render(<QuickAddScreen />);
   await toReview(screen);
-  expect(screen.getByText("• When was it given?")).toBeTruthy();
+  // The follow-up asks one question at a time, with the likely answers as chips.
+  expect(screen.getByTestId("follow-up-question").props.children).toBe("When was it given?");
+  expect(screen.getByTestId("follow-up-chip-yesterday")).toBeTruthy();
   expect(screen.getAllByText("“rabies two months ago”").length).toBe(2);
   expect(screen.getByText("Suggested - typical interval, confirm with your vet")).toBeTruthy();
   expect(checked(screen, "i1")).toBe(true);
@@ -212,8 +224,17 @@ it("an item with something missing can be saved once it is filled in, with the e
   ]);
   expect(mockInvalidate).toHaveBeenCalledWith({ queryKey: ["pet-vaccinations", 7] });
   expect(screen.getByText("2 saved.")).toBeTruthy();
+  // The form gives way to a summary of what was saved: no cards, no Save button left to press again.
+  expect(screen.getByTestId("quick-add-summary")).toBeTruthy();
+  expect(screen.getByTestId("summary-i1")).toBeTruthy();
+  expect(screen.getByTestId("summary-i3")).toBeTruthy();
+  expect(screen.getByText("Sextuple booster")).toBeTruthy();
+  expect(screen.queryByTestId("quick-add-save")).toBeNull();
+  expect(screen.queryByTestId("check-i1")).toBeNull();
+  // A double tap on Done leaves once (a second back would close the screen below too).
   fireEvent.press(screen.getByTestId("quick-add-done"));
-  expect(mockBack).toHaveBeenCalled();
+  fireEvent.press(screen.getByTestId("quick-add-done"));
+  expect(mockBack).toHaveBeenCalledTimes(1);
 });
 
 it("a reminder whose date cannot ring says why and cannot be ticked", async () => {
@@ -246,7 +267,9 @@ it("partial success is reported honestly, and retry never resends what was saved
   expect(screen.getByText("Save 1 item")).toBeTruthy();
   await press(screen, "quick-add-save");
   expect(posts.map(([url]) => url)).toEqual(["/api/pet-vaccinations", "/api/vet-record/allergies", "/api/vet-record/allergies"]);
-  expect(screen.getByText("1 saved.")).toBeTruthy();
+  // Everything is in: the summary replaces the form and counts both.
+  expect(screen.getByTestId("quick-add-summary")).toBeTruthy();
+  expect(screen.getByText("2 saved.")).toBeTruthy();
 });
 
 it("after saving, reports only the KINDS kept (no names, dates or notes) for the anonymous behaviour counts", async () => {
