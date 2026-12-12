@@ -1527,7 +1527,7 @@
     "title": "Notificaciones",
     "markAllRead": "Marcar todo como leído",
     "delete": "Eliminar",
-    "swipeToDeleteHint": "Desliza a la izquierda para eliminar",
+    "swipeToDeleteHint": "Deslizá a la izquierda para eliminar",
     "deleteError": "No pudimos eliminarla. Revisá tu conexión e intentá de nuevo.",
     "empty": "Todavía no hay notificaciones",
     "emptyQuiet": "Por ahora está tranquilo por acá.",
