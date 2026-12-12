@@ -27,6 +27,7 @@ import { ownerDisplayName } from "@/utils/ownerDisplayName";
 import { parseFinderContact } from "@/utils/finderContact";
 import { vetNoteAuthor } from "@/utils/sharingLabels";
 import EmergencyContactActions from "@/components/Notifications/EmergencyContactActions";
+import SwipeToDelete from "@/components/Notifications/SwipeToDelete";
 import { COLORS } from "@/constants/colors";
 import { TYPE, RADIUS, SPACING, MATERIALS, BLUR } from "@/constants/theme";
 import { Card, PressableScale, GlassSurface, PawMark } from "@/components/ui";
@@ -38,6 +39,7 @@ import {
 import {
   useNotifications,
   useMarkNotificationsRead,
+  useDeleteNotifications,
 } from "@/hooks/useNotifications";
 import { useAllCareAccessGrants } from "@/hooks/useCareAccessGrants";
 import { useFollowRequests, useAnswerFollowRequest } from "@/hooks/useFollowRequests";
@@ -657,6 +659,9 @@ export default function NotificationsScreen() {
   const markAllNotificationsRead = useSocialPetStore(
     (state) => state.markAllNotificationsRead,
   );
+  const removeNotification = useSocialPetStore((state) => state.removeNotification);
+  const dismissBellRow = useSocialPetStore((state) => state.dismissBellRow);
+  const dismissedBellIds = useSocialPetStore((state) => state.dismissedBellIds);
 
   const {
     data: dbNotifications,
@@ -665,6 +670,7 @@ export default function NotificationsScreen() {
     refetch: refetchDb,
   } = useNotifications();
   const markRead = useMarkNotificationsRead();
+  const deleteNotifications = useDeleteNotifications();
   const { data: followRequests } = useFollowRequests();
   const answerFollowRequest = useAnswerFollowRequest();
   const pendingFollowRequests = followRequests || [];
@@ -732,12 +738,32 @@ export default function NotificationsScreen() {
         nowMs - new Date(n.created_at).getTime() < VET_NOTE_WINDOW_MS,
     )
     .map((n) => mapVetNote(n, currentPet?.name, t));
+  // Rows swiped away that only this phone can hide (vet notes, access requests) stay hidden.
+  const hidden = new Set(dismissedBellIds || []);
   const merged = [
     ...accessNotifs,
     ...vetNoteNotifs,
     ...socialNotifs,
     ...reminderNotifs,
-  ].sort((a, b) => new Date(b.timestamp) - new Date(a.timestamp));
+  ]
+    .filter((n) => !hidden.has(n.id))
+    .sort((a, b) => new Date(b.timestamp) - new Date(a.timestamp));
+
+  // Swipe-left (or the screen reader's "Delete" action): a server notification is deleted for good, a local
+  // reminder row leaves the phone's list, and a row built from other data (vet note, access request) is hidden here.
+  // The row leaves at once; if the server refuses, it comes back and the person is told.
+  const deleteRow = (notif) => {
+    if (notif._source === "db" && notif._dbId != null) {
+      deleteNotifications.mutate(
+        { ids: [notif._dbId] },
+        { onError: () => Alert.alert(t("common.error"), t("notifications.deleteError")) },
+      );
+    } else if (notif.reminderId) {
+      removeNotification?.(notif.id);
+    } else {
+      dismissBellRow?.(notif.id);
+    }
+  };
 
   // Filter notifications
   const filteredNotifications = merged.filter((notif) => {
@@ -1095,13 +1121,23 @@ export default function NotificationsScreen() {
               : null;
 
             return (
-              <PressableScale
+              <SwipeToDelete
                 key={notif.id}
+                testID={`notification-row-${notif.id}`}
+                onDelete={() => deleteRow(notif)}
+                style={{ marginHorizontal: SPACING.lg, marginTop: SPACING.md }}
+              >
+              <PressableScale
                 onPress={() => handleNotifTap(notif)}
                 accessibilityRole="button"
                 // An emergency card holds its own Call / Email buttons: VoiceOver must reach them one by one.
                 accessible={!notif.isEmergency}
-                style={{ marginHorizontal: SPACING.lg, marginTop: SPACING.md }}
+                // Screen readers cannot swipe a row: the same delete is an action on it.
+                accessibilityHint={t("notifications.swipeToDeleteHint")}
+                accessibilityActions={[{ name: "delete", label: t("notifications.delete") }]}
+                onAccessibilityAction={(e) => {
+                  if (e.nativeEvent.actionName === "delete") deleteRow(notif);
+                }}
               >
                 <Card
                   level={notif.read ? "none" : "sm"}
@@ -1296,6 +1332,7 @@ export default function NotificationsScreen() {
                   </View>
                 </Card>
               </PressableScale>
+              </SwipeToDelete>
             );
           })
         )}

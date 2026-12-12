@@ -46,7 +46,30 @@ export function useUnreadNotificationCount() {
   );
 }
 
+// Apply a change to every cached copy of the bell list (["notifications"]) and the unread badge
+// (["notifications","unread-count"]) at once, so the screen answers the tap before the server does.
+// Returns a rollback that puts back exactly what was there.
+async function optimisticNotificationsUpdate(queryClient, { mapList, unreadDelta }) {
+  await queryClient.cancelQueries({ queryKey: ["notifications"] });
+  const prevList = queryClient.getQueryData(["notifications"]);
+  const prevUnread = queryClient.getQueryData(["notifications", "unread-count"]);
+  if (Array.isArray(prevList)) {
+    queryClient.setQueryData(["notifications"], mapList(prevList));
+    if (typeof prevUnread === "number") {
+      queryClient.setQueryData(["notifications", "unread-count"], Math.max(0, prevUnread + unreadDelta(prevList, prevUnread)));
+    }
+  }
+  return () => {
+    if (prevList !== undefined) queryClient.setQueryData(["notifications"], prevList);
+    if (prevUnread !== undefined) queryClient.setQueryData(["notifications", "unread-count"], prevUnread);
+  };
+}
+
+const unreadAmong = (list, ids) => list.filter((n) => ids.includes(n.id) && !n.read_at).length;
+
 // Mark notifications read: { ids: [..] } or { all: true }.
+// Optimistic: the rows turn read and the badge drops the moment it is tapped ("Mark all as read" used to wait for
+// the round trip + a refetch, which looked like a bug). A failed request puts everything back.
 export function useMarkNotificationsRead() {
   const queryClient = useQueryClient();
   return useMutation({
@@ -59,7 +82,46 @@ export function useMarkNotificationsRead() {
       if (!res.ok) throw new Error("Failed to mark read");
       return res.json();
     },
-    onSuccess: () => {
+    onMutate: async (payload) => {
+      const ids = Array.isArray(payload?.ids) ? payload.ids : [];
+      const all = payload?.all === true;
+      const now = new Date().toISOString();
+      const rollback = await optimisticNotificationsUpdate(queryClient, {
+        mapList: (list) => list.map((n) => ((all || ids.includes(n.id)) && !n.read_at ? { ...n, read_at: now } : n)),
+        unreadDelta: (list, prev) => (all ? -prev : -unreadAmong(list, ids)),
+      });
+      return { rollback };
+    },
+    onError: (_err, _payload, context) => context?.rollback?.(),
+    onSettled: () => {
+      queryClient.invalidateQueries({ queryKey: ["notifications"] });
+    },
+  });
+}
+
+// Delete some of the caller's own notifications (the bell's swipe-left): { ids: [..] }.
+// Optimistic: the row leaves the list at once; a failed request brings it back and rethrows so the screen can say so.
+export function useDeleteNotifications() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ ids }) => {
+      const res = await fetch("/api/notifications/delete", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ ids }),
+      });
+      if (!res.ok) throw new Error("Failed to delete notifications");
+      return res.json();
+    },
+    onMutate: async ({ ids }) => {
+      const rollback = await optimisticNotificationsUpdate(queryClient, {
+        mapList: (list) => list.filter((n) => !ids.includes(n.id)),
+        unreadDelta: (list) => -unreadAmong(list, ids),
+      });
+      return { rollback };
+    },
+    onError: (_err, _payload, context) => context?.rollback?.(),
+    onSettled: () => {
       queryClient.invalidateQueries({ queryKey: ["notifications"] });
     },
   });

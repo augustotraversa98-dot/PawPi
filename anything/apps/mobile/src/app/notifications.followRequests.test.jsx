@@ -23,9 +23,23 @@ jest.mock("@/store/socialPetStore", () => ({
 }));
 const mockDb = { value: [] };
 const mockMarkRead = jest.fn();
+// The swipe gesture itself is react-native-gesture-handler's; here a "swipe" is a press on a stand-in handle.
+jest.mock("@/components/Notifications/SwipeToDelete", () => {
+  const { View, Pressable } = require("react-native");
+  return {
+    __esModule: true,
+    default: ({ children, onDelete, testID }) => (
+      <View testID={testID}>
+        {children}
+        <Pressable testID={`${testID}-swipe`} onPress={onDelete} />
+      </View>
+    ),
+  };
+});
 jest.mock("@/hooks/useNotifications", () => ({
   useNotifications: () => ({ data: mockDb.value, isLoading: false, isError: false, refetch: jest.fn() }),
   useMarkNotificationsRead: () => ({ mutate: mockMarkRead }),
+  useDeleteNotifications: () => ({ mutate: jest.fn() }),
 }));
 const mockRequests = { value: [] };
 const mockAnswer = jest.fn();

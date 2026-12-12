@@ -15,6 +15,7 @@ const mockBack = jest.fn();
 const mockReplace = jest.fn();
 let mockCanGoBack;
 const mockMarkRead = jest.fn();
+const mockDeleteNotifications = jest.fn();
 const mockHandleTap = jest.fn();
 const mockSetActiveProvider = jest.fn();
 
@@ -57,6 +58,19 @@ jest.mock("@/store/socialPetStore", () => ({
 let mockDbLoading = false;
 let mockDbError = false;
 const mockRefetchDb = jest.fn();
+// The swipe gesture itself is react-native-gesture-handler's; here a "swipe" is a press on a stand-in handle.
+jest.mock("@/components/Notifications/SwipeToDelete", () => {
+  const { View, Pressable } = require("react-native");
+  return {
+    __esModule: true,
+    default: ({ children, onDelete, testID }) => (
+      <View testID={testID}>
+        {children}
+        <Pressable testID={`${testID}-swipe`} onPress={onDelete} />
+      </View>
+    ),
+  };
+});
 jest.mock("@/hooks/useNotifications", () => ({
   useNotifications: () => ({
     data: mockDbNotifications,
@@ -65,6 +79,7 @@ jest.mock("@/hooks/useNotifications", () => ({
     refetch: mockRefetchDb,
   }),
   useMarkNotificationsRead: () => ({ mutate: mockMarkRead }),
+  useDeleteNotifications: () => ({ mutate: mockDeleteNotifications }),
 }));
 // Follow requests (private accounts) are covered in notifications.followRequests.test.jsx.
 jest.mock("@/hooks/useFollowRequests", () => ({
@@ -124,6 +139,7 @@ beforeEach(() => {
   mockPush.mockReset();
   mockBack.mockReset();
   mockMarkRead.mockReset();
+  mockDeleteNotifications.mockReset();
   mockHandleTap.mockReset();
   mockStoreState = {
     notifications: [reminderNotif],
@@ -689,5 +705,57 @@ describe("R4-2 rows that open their own screen", () => {
     const { getByText } = render(<NotificationsScreen />);
     fireEvent.press(getByText(/pawed your post/));
     expect(mockPush).toHaveBeenCalledWith({ pathname: "/post", params: { postId: "5" } });
+  });
+});
+
+// ── Swipe left to delete (Tats, 2026-12-12) ─────────────────────────────────
+describe("swipe left to delete", () => {
+  test("a server notification is deleted by its id, and the swipe never opens the row", () => {
+    const { getByTestId } = render(<NotificationsScreen />);
+    fireEvent.press(getByTestId(`notification-row-db-${dbFollow.id}-swipe`));
+    expect(mockDeleteNotifications).toHaveBeenCalledWith({ ids: [dbFollow.id] }, expect.any(Object));
+    expect(mockPush).not.toHaveBeenCalled();
+    expect(mockMarkRead).not.toHaveBeenCalled();
+  });
+
+  test("a failed delete tells the person (the hook has already put the row back)", () => {
+    const { Alert } = require("react-native");
+    const alert = jest.spyOn(Alert, "alert").mockImplementation(() => {});
+    mockDeleteNotifications.mockImplementation((_vars, opts) => opts.onError(new Error("offline")));
+    const { getByTestId } = render(<NotificationsScreen />);
+    fireEvent.press(getByTestId(`notification-row-db-${dbPaw.id}-swipe`));
+    expect(alert).toHaveBeenCalledWith("Error", "Couldn't delete it. Check your connection and try again.");
+    alert.mockRestore();
+  });
+
+  test("a local reminder row is removed from the phone's list", () => {
+    const removeNotification = jest.fn();
+    mockStoreState = { ...mockStoreState, removeNotification };
+    const { getByTestId } = render(<NotificationsScreen />);
+    fireEvent.press(getByTestId(`notification-row-${reminderNotif.id}-swipe`));
+    expect(removeNotification).toHaveBeenCalledWith(reminderNotif.id);
+    expect(mockDeleteNotifications).not.toHaveBeenCalled();
+  });
+
+  test("a vet-note row is hidden on this phone, and a hidden row stays hidden", () => {
+    const dismissBellRow = jest.fn();
+    mockVetNotes = [recentVetNote];
+    mockStoreState = { ...mockStoreState, dismissBellRow };
+    const first = render(<NotificationsScreen />);
+    fireEvent.press(first.getByTestId(`notification-row-vetnote-${recentVetNote.id}-swipe`));
+    expect(dismissBellRow).toHaveBeenCalledWith(`vetnote-${recentVetNote.id}`);
+    first.unmount();
+
+    mockStoreState = { ...mockStoreState, dismissedBellIds: [`vetnote-${recentVetNote.id}`] };
+    const { queryByTestId } = render(<NotificationsScreen />);
+    expect(queryByTestId(`notification-row-vetnote-${recentVetNote.id}`)).toBeNull();
+  });
+
+  test("screen readers get the same delete as an action on the row", () => {
+    const { getByTestId } = render(<NotificationsScreen />);
+    const row = getByTestId(`notification-row-db-${dbFollow.id}`).props.children[0];
+    expect(row.props.accessibilityActions).toEqual([{ name: "delete", label: "Delete" }]);
+    row.props.onAccessibilityAction({ nativeEvent: { actionName: "delete" } });
+    expect(mockDeleteNotifications).toHaveBeenCalledWith({ ids: [dbFollow.id] }, expect.any(Object));
   });
 });
