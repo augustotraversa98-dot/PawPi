@@ -499,7 +499,8 @@ async function POST(request, { params }) {
         ${resolvedBookingStatus},
         ${"scheduled"}
       )
-      RETURNING *, (SELECT species FROM pets WHERE pets.id = pet_id) AS pet_species
+      RETURNING *, (SELECT species FROM pets WHERE pets.id = pet_id) AS pet_species,
+        (SELECT name FROM pets WHERE pets.id = pet_id) AS pet_name
     `;
 
 
@@ -616,6 +617,8 @@ async function POST(request, { params }) {
           provider: provider.name,
           date: appointment_date,
           time: appointment_time,
+          // The bell offers (never does) sharing this pet's record with the provider.
+          pet: created[0].pet_name ?? null,
         }),
       });
     }

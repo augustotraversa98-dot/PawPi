@@ -1560,6 +1560,7 @@
     "vetNoteBody": "añadió una nota a {{pet}}",
     "filterBookings": "Reservas",
     "bookingHint": "Tocá para ver tu reserva",
+    "bookingShareHint": "Tocá para verla. ¿Querés que {{provider}} vea la historia clínica de {{pet}}? Vos decidís; no se comparte nada si no lo aceptás.",
     "bookingServiceFallback": "tu reserva",
     "bookingProviderFallback": "el proveedor",
     "booking_requested": "Solicitud enviada — {{service}} · {{date}} en {{provider}}",

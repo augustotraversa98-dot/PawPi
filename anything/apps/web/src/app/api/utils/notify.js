@@ -94,11 +94,14 @@ export function bizNotifyBody(fields) {
 // the mobile bell needs to render a localized title in the RECIPIENT's language
 // (service + provider name, and the raw appointment date/time so the client formats it
 // in-locale). Any null/unknown field is preserved as null so the client can fall back.
-export function bookingNotifyBody({ service, provider, date, time }) {
-  return JSON.stringify({
+export function bookingNotifyBody({ service, provider, date, time, pet }) {
+  const body = {
     service: service ?? null,
     provider: provider ?? null,
     date: date ?? null,
     time: time ?? null,
-  });
+  };
+  // Optional: the pet's name, so the owner's bell can offer to share that pet's record (only an offer).
+  if (pet != null) body.pet = pet;
+  return JSON.stringify(body);
 }

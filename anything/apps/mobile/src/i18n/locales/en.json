@@ -1560,6 +1560,7 @@
     "vetNoteBody": "added a note to {{pet}}",
     "filterBookings": "Bookings",
     "bookingHint": "Tap to view your booking",
+    "bookingShareHint": "Tap to view it. Want {{provider}} to see {{pet}}'s health record? You choose; nothing is shared unless you say so.",
     "bookingServiceFallback": "your booking",
     "bookingProviderFallback": "the provider",
     "booking_requested": "Request sent — {{service}} · {{date}} at {{provider}}",

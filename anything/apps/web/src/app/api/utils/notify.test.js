@@ -53,3 +53,13 @@ describe("safeNotify", () => {
     await expect(safeNotify({ recipient: 5, actor: 1, type: "booking_declined" })).resolves.toBeUndefined();
   });
 });
+
+describe("bookingNotifyBody", () => {
+  it("keeps the four booking fields, and adds the pet only when given (the bell's share OFFER)", async () => {
+    const { bookingNotifyBody } = await import("./notify");
+    expect(JSON.parse(bookingNotifyBody({ service: "Chequeos", provider: "Vet Krauss", date: "2026-12-21", time: "10:00" })))
+      .toEqual({ service: "Chequeos", provider: "Vet Krauss", date: "2026-12-21", time: "10:00" });
+    expect(JSON.parse(bookingNotifyBody({ provider: "Vet Krauss", pet: "Phoebe" })))
+      .toEqual({ service: null, provider: "Vet Krauss", date: null, time: null, pet: "Phoebe" });
+  });
+});
