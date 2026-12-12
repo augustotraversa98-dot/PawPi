@@ -10,7 +10,7 @@ vi.mock('@/app/api/utils/email', () => ({ sendEmail: vi.fn(async () => ({ sent: 
 import sql from '@/app/api/utils/sql';
 import { safeNotifyIsolated } from '@/app/api/utils/notify';
 import { sendEmail } from '@/app/api/utils/email';
-import { releaseExpiredBookingHolds, unpaidBookingEmail } from './bookingHolds';
+import { releaseExpiredBookingHolds, resetBookingHoldsProbe, unpaidBookingEmail } from './bookingHolds';
 
 const q = (strings) => strings.join('?');
 const released = {
@@ -30,6 +30,7 @@ function db({ fnExists = true, rows = [released], locale = 'es' } = {}) {
 
 beforeEach(() => {
   vi.clearAllMocks();
+  resetBookingHoldsProbe();
   vi.spyOn(console, 'error').mockImplementation(() => {});
 });
 
@@ -61,6 +62,22 @@ describe('releaseExpiredBookingHolds', () => {
     await releaseExpiredBookingHolds();
     expect(safeNotifyIsolated).toHaveBeenCalledTimes(1);
     expect(sendEmail).not.toHaveBeenCalled();
+  });
+
+  it('asks whether 0200 is applied once per process, not on every booking list (one round trip saved)', async () => {
+    db({ rows: [] });
+    await releaseExpiredBookingHolds();
+    await releaseExpiredBookingHolds({ providerId: 3 });
+    await releaseExpiredBookingHolds();
+    const probes = sql.mock.calls.filter((c) => q(c[0]).includes('to_regprocedure'));
+    expect(probes).toHaveLength(1);
+  });
+
+  it('keeps asking until 0200 is applied, then switches on by itself', async () => {
+    db({ fnExists: false });
+    expect(await releaseExpiredBookingHolds()).toEqual({ released: 0 });
+    db();
+    expect(await releaseExpiredBookingHolds()).toEqual({ released: 1 });
   });
 
   it('never throws (housekeeping must not fail the request that triggered it)', async () => {
