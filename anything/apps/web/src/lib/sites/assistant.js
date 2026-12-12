@@ -12,6 +12,7 @@
 // Leaf module: relative imports only.
 import { SITE_THEMES } from "./render.js";
 import { readSitePatch } from "./patch.js";
+import { anthropicFetch } from "@/lib/telemetry/anthropicFetch";
 
 const ANTHROPIC_URL = "https://api.anthropic.com/v1/messages";
 const TIMEOUT_MS = 45000;
@@ -128,7 +129,7 @@ export function buildAssistantMessage({ request, model, lang }) {
 }
 
 async function defaultCallModel({ apiKey, model, system, message, schema }) {
-  const res = await fetch(ANTHROPIC_URL, {
+  const res = await anthropicFetch("business_site_assistant", ANTHROPIC_URL, {
     method: "POST",
     headers: { "x-api-key": apiKey, "anthropic-version": "2023-06-01", "content-type": "application/json" },
     signal: AbortSignal.timeout(TIMEOUT_MS),

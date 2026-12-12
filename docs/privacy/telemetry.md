@@ -59,6 +59,11 @@ cannot be joined to account data.
   set on Railway. Grafana's published Free-tier retention for logs is 14 days. **Not verified for PawPi's actual plan.**
 - **No retention period is stated in the live privacy policy** on purpose (the existing general retention wording stays); do not
   add one until the plan's retention has been confirmed.
+- **PostHog (EU Cloud, Frankfurt), from Dec 2026**, only when `POSTHOG_PROJECT_TOKEN` is set on Railway: the server forwards the
+  same accepted events (same fields as the Loki line: `install_id`, `session_id`, app/OS version, platform, locale, allowlisted props)
+  as anonymous events (`$process_person_profile=false`, GeoIP off; the user's IP never reaches PostHog). No PostHog SDK is in the app.
+  PostHog acts as a processor, like Grafana. Retention follows the PostHog plan. **HUMAN ACTION:** list PostHog (EU) next to Grafana
+  as a processor in the privacy policy (EN + ES). Kill switch: `POSTHOG_FORWARD_ENABLED=false`.
 - The server does not keep events anywhere else (no database table).
 - **Remote kill switch:** `GET /api/telemetry/config` -> `{ enabled, sampleRate }`; setting `TELEMETRY_INGEST_ENABLED=false` on the
   server stops collection within minutes and discards anything still sent.
