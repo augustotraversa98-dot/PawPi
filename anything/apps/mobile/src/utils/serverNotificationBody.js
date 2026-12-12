@@ -7,10 +7,24 @@ const RECALL_PREFIX = "A product matching your pet's food was recalled: ";
 const LOST_RE = /^(.+?) is missing(?: near (.+?))?\. Keep an eye out!$/;
 const SIGHTING_EN = "New sighting reported for your lost pet";
 
+function looksLikeJsonObject(body) {
+  const s = body.trim();
+  if (!s.startsWith("{") || !s.endsWith("}")) return false;
+  try {
+    const v = JSON.parse(s);
+    return v !== null && typeof v === "object" && !Array.isArray(v);
+  } catch {
+    return false;
+  }
+}
+
 /** Pure: the text to show for a server notification `n` ({ type, body }). */
 export function localizeServerBody(n, t) {
   const body = typeof n?.body === "string" ? n.body : "";
   if (!body) return t("notifications.newActivity");
+  // A structured (JSON) body is data for a type this build has no copy for (a type newer than the build). Never show
+  // the raw JSON ({"service":"Chequeos","provider":...}): a plain "New activity" reads better.
+  if (looksLikeJsonObject(body)) return t("notifications.newActivity");
   if (n.type === "food_recall" && body.startsWith(RECALL_PREFIX)) {
     const reason = body.slice(RECALL_PREFIX.length).trim();
     return reason ? t("notifications.foodRecallBody", { reason }) : t("notifications.foodRecallBodyGeneric");
