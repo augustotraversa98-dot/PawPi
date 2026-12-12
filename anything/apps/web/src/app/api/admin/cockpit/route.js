@@ -12,6 +12,9 @@ import { readCockpit } from "@/app/api/utils/cockpit";
 
 const CACHE_MS = 5 * 60 * 1000;
 const MIN_FRESH_MS = 30 * 1000;
+// A tool that answered with an error (a key just fixed on Railway or in the tool) is read again after this, not 5 min.
+const ERROR_CACHE_MS = 30 * 1000;
+const hasError = (data) => ["posthog", "grafana", "cloudflare"].some((k) => data?.[k]?.error);
 let cache = null; // { at: number, data: object }
 
 export function __resetCockpitCache() {
@@ -35,7 +38,7 @@ async function GET(request) {
 
     const fresh = new URL(request.url).searchParams.get("fresh") === "1";
     const age = cache ? Date.now() - cache.at : Infinity;
-    if (!cache || age > CACHE_MS || (fresh && age > MIN_FRESH_MS)) {
+    if (!cache || age > CACHE_MS || (fresh && age > MIN_FRESH_MS) || (hasError(cache.data) && age > ERROR_CACHE_MS)) {
       cache = { at: Date.now(), data: await readCockpit() };
     }
 
