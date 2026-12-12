@@ -28,14 +28,26 @@ describe("medicationTimes", () => {
     ["Once daily", ["09:00"]],
     ["1x/day", ["09:00"]],
     ["una vez por día", ["09:00"]],
-    ["Twice a day", ["09:00", "21:00"]],
-    ["BID", ["09:00", "21:00"]],
-    ["cada 12 horas", ["09:00", "21:00"]],
-    ["every 8 hours", ["08:00", "14:00", "20:00"]],
+    ["Twice a day", ["08:00", "20:00"]],
+    ["BID", ["08:00", "20:00"]],
+    ["cada 12 horas", ["08:00", "20:00"]],
+    ["Cada 12 hs", ["08:00", "20:00"]],
+    ["cada doce horas", ["08:00", "20:00"]],
+    ["c/12h", ["08:00", "20:00"]],
+    ["12/12", ["08:00", "20:00"]],
+    ["q12h", ["08:00", "20:00"]],
+    ["dos veces al día", ["08:00", "20:00"]],
+    ["2 veces por día", ["08:00", "20:00"]],
+    ["every 8 hours", ["06:00", "14:00", "22:00"]],
+    ["cada 8 horas", ["06:00", "14:00", "22:00"]],
+    ["cada 6 horas", ["00:00", "06:00", "12:00", "18:00"]],
+    ["cada 24 horas", ["09:00"]],
     ["tres veces al día", ["08:00", "14:00", "20:00"]],
+    ["four times a day", ["08:00", "12:00", "16:00", "20:00"]],
+    ["Recordame la pastilla de Phoebe cada 12 horas por 7 días", ["08:00", "20:00"]],
   ])("%s", (text, times) => expect(medicationTimes(text)).toEqual(times));
 
-  it.each(["", "as needed", "every other day", "weekly"])("no daily schedule for %p", (text) => {
+  it.each(["", "as needed", "every other day", "weekly", "dos veces por semana", "twice a week", "día por medio", "cada 48 horas", "el 12/12 le dieron un antibiótico"])("no daily schedule for %p", (text) => {
     expect(medicationTimes(text)).toBeNull();
   });
 });
@@ -43,7 +55,7 @@ describe("medicationTimes", () => {
 it("nextStepFor only suggests for vaccines and medications", () => {
   expect(nextStepFor("medications", { name: "Apoquel", frequency: "twice daily" }, TODAY)).toEqual({
     kind: "remind",
-    times: ["09:00", "21:00"],
+    times: ["08:00", "20:00"],
   });
   expect(nextStepFor("labResults", { testName: "CBC" }, TODAY)).toBeNull();
 });
@@ -83,7 +95,7 @@ describe("reminderRoutine", () => {
       name: "Apoquel",
       dose: "16 mg",
       frequency: "daily",
-      times: ["09:00", "21:00"],
+      times: ["08:00", "20:00"],
       startDate: TODAY,
     });
   });

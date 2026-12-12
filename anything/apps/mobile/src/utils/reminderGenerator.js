@@ -1491,6 +1491,8 @@ function getWellnessCheckTracker(checkType) {
   return trackers[checkType] || "general_check";
 }
 
+const SAYS_VACCINE = /\b(vacuna|vacunas|vaccine|vaccines|vaccination|vacunacion)\b/i;
+
 function buildMedicalCareTitle(item) {
   const name = item.name || "";
   switch (item.type) {
@@ -1499,6 +1501,10 @@ function buildMedicalCareTitle(item) {
     case "supplement":
       return name || gt("generatedUi.care.title.supplement", "Supplement");
     case "vaccine":
+      // "Vacuna antirrábica" already says vaccine: "Vacuna Vacuna antirrábica pendiente" read twice (Tats 2026-12-12).
+      if (name && SAYS_VACCINE.test(name.normalize("NFD").replace(/[\u0300-\u036f]/g, ""))) {
+        return gt("generatedUi.care.title.named", "{{name}} due", { name });
+      }
       return name
         ? gt("generatedUi.care.title.vaccineNamed", "{{name}} vaccine due", { name })
         : gt("generatedUi.care.title.vaccine", "Vaccine due");

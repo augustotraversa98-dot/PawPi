@@ -10,6 +10,7 @@
 
 import { defaultItemFor } from "@/components/Health/Reminders/MedicalCareRoutineModal";
 import { firstRingDay, shiftDay } from "@/utils/smartEntry/review";
+import { medicationTimes } from "@/utils/medicationFrequency";
 
 const ISO_DAY = /^\d{4}-\d{2}-\d{2}$/;
 
@@ -20,22 +21,7 @@ export function vaccineStep(values, today) {
   return date >= today ? { kind: "remind", date } : { kind: "expired", date };
 }
 
-// Spoken and written frequencies in EN + ES → the dose times of one day.
-const TIMES_BY_FREQUENCY = [
-  [/\b(three times|3 ?x|tid|t\.i\.d|every 8 ?h|tres veces|cada 8 ?h)/, ["08:00", "14:00", "20:00"]],
-  [/\b(twice|two times|2 ?x|bid|b\.i\.d|every 12 ?h|dos veces|cada 12 ?h)/, ["09:00", "21:00"]],
-  [/\b(once (a|per) day|once daily|1 ?x|daily|every day|every 24 ?h|sid|s\.i\.d|una vez (al|por) d[ií]a|diari[oa]|cada 24 ?h|todos los d[ií]as)/, ["09:00"]],
-];
-
-/** The daily dose times a medication's frequency clearly means, or null when it is not a plain daily schedule. */
-export function medicationTimes(frequency) {
-  const text = String(frequency ?? "").toLowerCase();
-  if (!text.trim()) return null;
-  for (const [pattern, times] of TIMES_BY_FREQUENCY) {
-    if (pattern.test(text)) return times;
-  }
-  return null;
-}
+export { medicationTimes };
 
 /** { kind: "remind", times } | null, for a proposed medication. */
 export function medicationStep(values) {

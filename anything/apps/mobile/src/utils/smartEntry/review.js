@@ -4,6 +4,7 @@
 
 import { decimalToInput, parseDistance, parseWeight, parseWholeNumber, WALK_MINUTES_MAX } from "@/utils/decimal";
 import { getLocalPostDateString } from "@/utils/dateUtils";
+import { medicationTimes } from "@/utils/medicationFrequency";
 
 // "once": one reminder on its day ("Única vez"), first because "la antirrábica en 6 meses" is one by default.
 const REPEATS = ["once", "daily", "weekly", "biweekly", "monthly", "every_3_months", "every_6_months", "yearly"];
@@ -261,7 +262,7 @@ function initiallySelected(draft, today) {
  */
 export function toDrafts(items, today, { petIds = [] } = {}) {
   const several = petIds.length > 1;
-  return (Array.isArray(items) ? items : [])
+  const drafts = (Array.isArray(items) ? items : [])
     .filter((item) => item && typeof item.id === "string" && typeof item.type === "string")
     .map((item) => {
       const fields = { ...(item.fields || {}) };
@@ -291,6 +292,53 @@ export function toDrafts(items, today, { petIds = [] } = {}) {
       };
       return { ...draft, selected: initiallySelected(draft, today) };
     });
+  return withDoseReminders(drafts, today);
+}
+
+/**
+ * A medication said with a clear daily frequency ("cada 12 horas") always comes with its dose reminder, ticked like the
+ * server's own suggestion. The server adds it (normalize.js fillSchedule); this is the app's guard for an answer that
+ * still has none (an older server, a draft restored from history), so a saved medication never silently has no
+ * reminder (Tats, 2026-12-12). Nothing is added when the owner's text already has a medication reminder or routine.
+ */
+function withDoseReminders(drafts, today) {
+  const covered = (med) =>
+    drafts.some(
+      (d) =>
+        d.linkedTo === med.id ||
+        (d.type === "reminder" && d.fields.care_type === "medication") ||
+        (d.type === "routine" && d.fields.routine_kind === "medication"),
+    );
+  const out = [];
+  for (const draft of drafts) {
+    out.push(draft);
+    if (draft.type !== "medication" || covered(draft)) continue;
+    const times = medicationTimes(draft.fields.frequency);
+    if (!times) continue;
+    const f = draft.fields;
+    if (!isEmpty(f.end_date) && f.end_date < today) continue;
+    const reminder = {
+      id: `${draft.id}-dose`,
+      type: "reminder",
+      fields: {
+        ...(isEmpty(f.name) ? {} : { title: f.name }),
+        care_type: "medication",
+        next_due: !isEmpty(f.start_date) && f.start_date > today ? f.start_date : today,
+        repeat: "daily",
+        times,
+        ...(isEmpty(f.end_date) ? {} : { end_date: f.end_date }),
+      },
+      quote: draft.quote,
+      confidence: draft.confidence,
+      suggested: true,
+      basis: "owner_said",
+      linkedTo: draft.id,
+      petId: draft.petId,
+      petRequired: draft.petRequired,
+    };
+    out.push({ ...reminder, selected: initiallySelected(reminder, today) && !!draft.selected });
+  }
+  return out;
 }
 
 /** What "Save" would send: ticked, complete and not saved yet. */

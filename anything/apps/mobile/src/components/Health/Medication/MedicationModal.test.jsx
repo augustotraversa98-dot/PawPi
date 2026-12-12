@@ -178,3 +178,37 @@ describe.each(["en", "es"])("discard guard (%s)", (locale) => {
     expect(onClose).toHaveBeenCalledTimes(1);
   });
 });
+
+// A new medication with a clear daily frequency gets its dose reminders, as Quick add and the vet-document review do
+// (Tats, 2026-12-12: a medication "cada 12 horas" had no reminder anywhere).
+describe("a new medication with a frequency", () => {
+  const routines = require("@/store/routinesStore").default;
+  let addRoutine;
+  beforeEach(() => {
+    addRoutine = jest.spyOn(routines.getState(), "addRoutine").mockResolvedValue({ id: "1" });
+  });
+  afterEach(() => addRoutine.mockRestore());
+
+  const addMed = async (frequency) => {
+    const en = require("@/i18n/locales/en.json");
+    const { getByText, getByPlaceholderText } = render(<MedicationModal visible onClose={jest.fn()} petId={7} />);
+    fireEvent.press(getByText("Add medication"));
+    fireEvent.changeText(getByPlaceholderText("e.g., Carprofen"), "Amoxicilina");
+    fireEvent.changeText(getByPlaceholderText(en.health.medications.phFrequency), frequency);
+    fireEvent.press(getByText("Save"));
+    await waitFor(() => expect(mockCreateMed).toHaveBeenCalled());
+  };
+
+  test("'cada 12 horas' → a daily Medical Care routine at 08:00 and 20:00", async () => {
+    await addMed("cada 12 horas");
+    await waitFor(() => expect(addRoutine).toHaveBeenCalledTimes(1));
+    const routine = addRoutine.mock.calls[0][0];
+    expect(routine).toMatchObject({ type: "medical_care", petId: 7, isActive: true, notificationEnabled: true });
+    expect(routine.medicalCareItems[0]).toMatchObject({ type: "medication", name: "Amoxicilina", frequency: "daily", times: ["08:00", "20:00"] });
+  });
+
+  test("'as needed' → the record only", async () => {
+    await addMed("as needed");
+    expect(addRoutine).not.toHaveBeenCalled();
+  });
+});
