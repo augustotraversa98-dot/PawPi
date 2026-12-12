@@ -35,6 +35,14 @@ const prepare = withRequestContext(async (request) => {
   if (unverified) return unverified;
   const config = streamingConfig();
   if (!config) return refuse(503, "not_configured", "Live voice isn't set up");
+  // PERF (the mic took ~2 s to start, Dec 2026): the five limit checks below are ~1.5 s of round trips to the database, and
+  // asking AssemblyAI for the token used to wait for all of them. The person is signed in, allowed and verified by now, so
+  // the token is asked for while the limits are checked. If a limit refuses, the token is dropped unseen (it expires in 30 s
+  // and costs nothing; AssemblyAI bills session time, and only a returned token can open a session).
+  const token = mintStreamingToken(config).then(
+    (value) => ({ value }),
+    (error) => ({ error }),
+  );
   const limited =
     (await enforceRateLimit("smart_entry_transcribe", request, { userId })) ||
     (await enforceRateLimit("smart_entry_transcribe_daily", request, { userId })) ||
@@ -42,7 +50,7 @@ const prepare = withRequestContext(async (request) => {
     (await enforceAiOwnerLimit("smart_entry_transcribe", request, userId, petIdsFromQuery(request))) ||
     (await enforceRateLimit("smart_entry_transcribe_all_daily", request, { subject: "smart-entry:all" }));
   if (limited) return limited;
-  return { config };
+  return { config, token };
 });
 
 function logOutcome(started, outcome) {
@@ -59,24 +67,25 @@ async function readBody(request) {
 }
 
 async function handle(request, started) {
+  // The body is read first so a bad language is refused before any token is asked for.
+  const body = await readBody(request);
+  const language = body.language ?? null;
+  const badLanguage = language !== null && language !== "es" && language !== "en";
+  const keyterms = readKeyterms(body.keyterms);
+  if (badLanguage) {
+    logOutcome(started, "bad_language");
+    return refuse(400, "bad_language", "language must be en or es");
+  }
+
   const prepared = await prepare(request);
   if (prepared instanceof Response) {
     if (prepared.status === 429 || prepared.status === 403) emitAiCall("transcribe", refusalOutcome(prepared.status));
     logOutcome(started, `refused_${prepared.status}`);
     return prepared;
   }
-  const body = await readBody(request);
-  const language = body.language ?? null;
-  if (language !== null && language !== "es" && language !== "en") {
-    logOutcome(started, "bad_language");
-    return refuse(400, "bad_language", "language must be en or es");
-  }
-  const keyterms = readKeyterms(body.keyterms);
 
-  let token;
-  try {
-    token = await mintStreamingToken(prepared.config);
-  } catch (error) {
+  const { value: token, error } = await prepared.token;
+  if (error || !token) {
     logOutcome(started, error?.status ? `provider_${error.status}` : "provider_error");
     return refuse(503, "unavailable", "Live voice isn't available right now");
   }
