@@ -256,7 +256,7 @@ async function POST(request, { params }) {
       );
     }
     if (error instanceof PaymentsNotConfiguredError || error.status === 503) {
-      return paymentsUnavailableResponse(request);
+      return paymentsUnavailableResponse(request, error);
     }
     if (error.status === 400) {
       return Response.json({ error: error.message }, { status: 400 });
