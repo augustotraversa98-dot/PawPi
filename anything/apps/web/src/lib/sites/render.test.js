@@ -193,7 +193,9 @@ describe("templates", () => {
     expect(editorial).toContain('class="ed-row');
     expect(editorial).toContain('class="ed-quote');
     expect(shop).toContain('<body class="l-jugueton');
-    expect(shop).toContain('class="bd-cards bd-shop"');
+    // The shop is a catalogue: search, category tabs, a product grid.
+    expect(shop).toContain('class="sh-search"');
+    expect(shop).toContain('class="pc-grid"');
     // Products come before services in the shop layout.
     expect(shop.indexOf('id="productos"')).toBeLessThan(shop.indexOf('id="servicios"'));
     for (const page of [modern, editorial, shop]) {
@@ -384,5 +386,60 @@ describe("agent-ready structured data", () => {
     expect(txt).toContain(`${URL_}/data.json`);
     expect(txt).toContain("https://www.pawpi.info/sitios.json");
     expect(txt).toContain("https://www.pawpi.info/mcp");
+  });
+});
+
+describe("storefronts", () => {
+  const pets = [
+    { id: 11, name: "Toto", breed: "Mestizo", age_years: 2, gender: "male", size: "medium", photo_urls: ["https://cdn.example.com/t1.jpg", "https://cdn.example.com/t2.jpg"], story: "Llegó en invierno.\n\nAma correr.", good_with_kids: true, vaccination_status: "up_to_date", adoption_fee_cents: 0, placement_type: "adopt", is_urgent: false },
+    { id: 12, name: "Mora", age_months: 8, gender: "female", size: "small", photo_urls: [], good_with_kids: false, placement_type: "foster", is_urgent: true, adoption_fee_cents: 0 },
+  ];
+  const shelter = (over = {}) => ({ ...model({ provider: { provider_type: "shelter" }, ...over }), pets });
+
+  it("shows adoptable pets as cards with filters as plain links", () => {
+    const html = renderSiteHtml(shelter(), { url: URL_, bookUrl: "https://apps.apple.com/x" });
+    expect(html).toContain('id="adoptar"');
+    expect(html).toContain('href="/sitio/northside-vet/adoptar/11"');
+    expect(html).toContain("Macho · 2 años · Mediano");
+    expect(html).toContain('href="/sitio/northside-vet?f=urgent#adoptar"');
+    const urgent = renderSiteHtml(shelter(), { url: URL_, petFilter: "urgent" });
+    expect(urgent).toContain("/adoptar/12");
+    expect(urgent).not.toContain("/adoptar/11\"");
+    expect(urgent.match(/<script/g)).toHaveLength(1);
+  });
+
+  it("renders one pet's page with a photo board, facts, the shelter and the story", () => {
+    const html = renderSiteHtml(shelter(), { url: URL_, bookUrl: "https://apps.apple.com/x", petId: 11 });
+    expect(html).toContain("<h1>Toto</h1>");
+    expect(html).toContain('class="board n2"');
+    expect(html).toContain("Vacunas al día");
+    expect(html).toContain("Ama correr.");
+    expect(html).toContain(`<link rel="canonical" href="${URL_}/adoptar/11">`);
+    expect(html).toContain("Quiero adoptar");
+    expect(renderSiteHtml(shelter(), { url: URL_, petId: 12 })).toContain("Quiero ser tránsito");
+    expect(renderSiteHtml(shelter(), { url: URL_, petId: 99 })).toBeNull();
+  });
+
+  it("searches the shop catalogue on the server", () => {
+    const shop = (q) =>
+      renderSiteHtml(
+        model({
+          site: { theme: "jugueton" },
+          products: [
+            { id: 1, name: "Alimento 3kg", category: "food", price_cents: 1899900, in_stock: true },
+            { id: 2, name: "Pelota", category: "toys", price_cents: 500000, in_stock: false },
+          ],
+        }),
+        { url: URL_, bookUrl: "https://apps.apple.com/x", query: q },
+      );
+    const all = shop("");
+    expect(all).toContain('href="/sitio/northside-vet?c=alimento#productos"');
+    expect(all).toContain('href="/sitio/northside-vet?c=juguetes#productos"');
+    expect(all).toContain("Sin stock");
+    const found = shop("pelo");
+    expect(found).toContain("Resultados para “pelo”");
+    expect(found).toContain("Pelota");
+    expect(found).not.toContain("Alimento 3kg</h3>");
+    expect(shop("zzz")).toContain("No encontramos productos");
   });
 });
