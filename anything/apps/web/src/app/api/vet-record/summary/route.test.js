@@ -8,10 +8,10 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 // "distinct vaccine routine items" to "vaccination events/records" (deleted_at IS
 // NULL). `auth` + `sql` mocked at the module boundary.
 //
-// Call order: sql 1 = user_profiles lookup, sql 2 = pet-ownership check, then the
-// Promise.all block fires 11 count queries IN THIS ARRAY ORDER: allergies,
-// conditions, medications, vaccines, upcomingAppointments, completedAppointments,
-// surgeries, labResults, documents, photoChecks, vetNotes.
+// Call order: sql 1 = user_profiles lookup, sql 2 = pet-ownership check, then ONE
+// statement returns all 11 counts as columns (allergies, conditions, medications,
+// vaccines, upcoming_appointments, completed_appointments, surgeries, lab_results,
+// documents, photo_checks, vet_notes).
 
 import { GET } from "./route";
 import { auth } from "@/auth";
@@ -61,17 +61,22 @@ describe("GET /api/vet-record/summary — vaccines count from pet_vaccinations",
     sql
       .mockResolvedValueOnce([PROFILE_ROW]) // user_profiles
       .mockResolvedValueOnce([{ id: 55 }]) // pet ownership
-      .mockResolvedValueOnce([{ count: 1 }]) // allergies
-      .mockResolvedValueOnce([{ count: 2 }]) // conditions
-      .mockResolvedValueOnce([{ count: 3 }]) // medications
-      .mockResolvedValueOnce([{ count: 4 }]) // vaccines  ← pet_vaccinations
-      .mockResolvedValueOnce([{ count: 5 }]) // upcomingAppointments
-      .mockResolvedValueOnce([{ count: 6 }]) // completedAppointments
-      .mockResolvedValueOnce([{ count: 7 }]) // surgeries
-      .mockResolvedValueOnce([{ count: 8 }]) // labResults
-      .mockResolvedValueOnce([{ count: 9 }]) // documents
-      .mockResolvedValueOnce([{ count: 10 }]) // photoChecks
-      .mockResolvedValueOnce([{ count: 11 }]); // vetNotes
+      // ONE statement returns every count (11 statements cost 2 cold round trips each, in series).
+      .mockResolvedValueOnce([
+        {
+          allergies: 1,
+          conditions: 2,
+          medications: 3,
+          vaccines: 4, // ← pet_vaccinations
+          upcoming_appointments: 5,
+          completed_appointments: 6,
+          surgeries: 7,
+          lab_results: 8,
+          documents: 9,
+          photo_checks: 10,
+          vet_notes: 11,
+        },
+      ]);
 
     const res = await GET(getReq());
     expect(res.status).toBe(200);
@@ -108,12 +113,17 @@ describe("GET /api/vet-record/summary — appointments split on the viewer's loc
     sql
       .mockResolvedValueOnce([PROFILE_ROW]) // user_profiles
       .mockResolvedValueOnce([{ id: 55 }]); // pet ownership
-    sql.mockResolvedValue([{ count: 0 }]); // every count
+    sql.mockResolvedValue([{}]); // the counts row
     const res = await GET(getReq());
     expect(res.status).toBe(200);
+    expect((await res.json()).upcomingAppointmentsCount).toBe(0);
 
     const apptQueries = sql.mock.calls.filter((c) => queryText(c).includes("FROM vet_appointments"));
-    expect(apptQueries).toHaveLength(2);
+    // Both appointment counts live in the one counts statement and share the viewer's local "today".
+    expect(apptQueries).toHaveLength(1);
+    expect(queryText(apptQueries[0]).match(/FROM vet_appointments/g)).toHaveLength(2);
+    expect(queryText(apptQueries[0])).toContain("appointment_date >= (SELECT d FROM viewer_today)");
+    expect(queryText(apptQueries[0])).toContain("appointment_date < (SELECT d FROM viewer_today)");
     for (const call of apptQueries) {
       const text = queryText(call);
       expect(text).not.toContain("CURRENT_DATE");
