@@ -423,8 +423,9 @@ function Preview({ t, providerId, lang, setLang, nonce, onRefresh }) {
     ro.observe(el);
     return () => ro.disconnect();
   }, []);
-  const scale = device === "desktop" && boxWidth > 0 ? Math.min(1, boxWidth / DESKTOP_WIDTH) : 1;
   const frameWidth = device === "desktop" ? DESKTOP_WIDTH : PHONE_WIDTH;
+  // Shrink either frame to fit, so the phone view is never clipped when the panel itself is narrower than 390px.
+  const scale = boxWidth > 0 ? Math.min(1, boxWidth / frameWidth) : 1;
   useEffect(() => {
     let alive = true;
     setState((s) => ({ ...s, status: "loading" }));
