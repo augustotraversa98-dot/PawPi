@@ -317,30 +317,30 @@ function layoutStyles(theme, s, ink, r) {
   }
   if (theme === "jugueton") {
     return `
-.l-jugueton h1{text-transform:uppercase;font-weight:900;letter-spacing:-0.035em;font-size:clamp(44px,7.2vw,96px);line-height:.94;max-width:11ch;margin-top:16px}
+.l-jugueton h1{text-transform:uppercase;font-weight:800;letter-spacing:-0.035em;font-size:clamp(44px,7.2vw,96px);line-height:.94;max-width:11ch;margin-top:16px}
 .l-jugueton .kicker{color:${C.brown};font-weight:700;font-size:clamp(18px,1.8vw,21px);letter-spacing:0;max-width:40ch;opacity:.8}
-.l-jugueton h2{text-transform:uppercase;font-weight:900;letter-spacing:-0.03em}
+.l-jugueton h2{text-transform:uppercase;font-weight:800;letter-spacing:-0.03em}
 .l-jugueton .head{justify-content:center;text-align:center}
 .bd-hero{background:${s.hero};border-radius:0 0 ${r + 16}px ${r + 16}px;padding:40px 0 64px;overflow:hidden}
 .bd-grid{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,.9fr);gap:40px;align-items:center}
 .bd-stats{display:flex;flex-wrap:wrap;gap:18px 0;margin-top:40px}
 .bd-stats div{padding:0 28px;border-left:1px solid ${LINE}}
 .bd-stats div:first-child{padding-left:0;border-left:0}
-.bd-stats b{display:block;font-size:clamp(28px,3vw,42px);font-weight:900;letter-spacing:-0.03em;line-height:1.05}
+.bd-stats b{display:block;font-size:clamp(28px,3vw,42px);font-weight:800;letter-spacing:-0.03em;line-height:1.05}
 .bd-stats span{color:${C.muted};font-weight:700;font-size:14px}
 .bd-art{position:relative;width:100%;max-width:520px;aspect-ratio:1;justify-self:end;isolation:isolate}
 .bd-art img,.bd-mono{width:100%;height:100%;object-fit:cover;border-radius:48% 48% ${r}px 48%;display:block}
-.bd-mono{display:flex;align-items:center;justify-content:center;background:${s.accent};color:${s.accentText};font-weight:900;font-size:clamp(120px,18vw,240px);line-height:1}
+.bd-mono{display:flex;align-items:center;justify-content:center;background:${s.accent};color:${s.accentText};font-weight:800;font-size:clamp(120px,18vw,240px);line-height:1}
 .bd-art::before{content:"";position:absolute;width:30%;aspect-ratio:1;border-radius:50%;background:${C.brown};right:-3%;bottom:-3%;z-index:-1}
 .bd-art::after{content:"";position:absolute;width:14%;aspect-ratio:1;border-radius:50%;background:${s.accent};left:2%;top:6%}
 .l-jugueton .marquee{margin-top:40px}
 .l-jugueton .band{background:${s.hero};color:${C.brown}}
 .l-jugueton .band p{color:${C.brown}}
 .l-jugueton .band h2 .a{color:${C.muted}}
-.l-jugueton .mtrack span{text-transform:uppercase;font-weight:900;letter-spacing:-0.01em}
+.l-jugueton .mtrack span{text-transform:uppercase;font-weight:800;letter-spacing:-0.01em}
 .bd-cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:22px}
 .bd-item{text-decoration:none}
-.bd-ph{aspect-ratio:1;border-radius:${r - 6}px;background:${C.sand};overflow:hidden;display:flex;align-items:center;justify-content:center;font-weight:900;font-size:64px;color:${C.peach};transition:transform .4s cubic-bezier(.2,.7,.2,1)}
+.bd-ph{aspect-ratio:1;border-radius:${r - 6}px;background:${C.sand};overflow:hidden;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:64px;color:${C.peach};transition:transform .4s cubic-bezier(.2,.7,.2,1)}
 .bd-ph img{width:100%;height:100%;object-fit:cover}
 .bd-item:hover .bd-ph{transform:translateY(-4px) rotate(-1deg)}
 .bd-item h3{font-size:18px;font-weight:800;margin:14px 0 2px;letter-spacing:-0.01em}
@@ -349,7 +349,7 @@ function layoutStyles(theme, s, ink, r) {
 .bd-svc{background:${C.card};border:2px solid ${C.brown};border-radius:${r - 6}px;padding:24px;display:flex;flex-direction:column;min-height:220px;box-shadow:6px 6px 0 ${C.brown};transition:transform .25s ease,box-shadow .25s ease}
 .bd-svc:hover{transform:translate(-2px,-2px);box-shadow:8px 8px 0 ${C.brown}}
 .bd-svc .price{white-space:nowrap}
-.bd-svc h3{font-size:22px;font-weight:900;margin:0 0 6px;text-transform:uppercase;letter-spacing:-0.02em}
+.bd-svc h3{font-size:22px;font-weight:800;margin:0 0 6px;text-transform:uppercase;letter-spacing:-0.02em}
 .bd-svc p{color:${C.muted};margin:0}
 .bd-svc .foot{margin-top:auto;padding-top:18px;display:flex;align-items:center;justify-content:space-between;gap:10px}
 .bd-cta{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:28px;background:${C.brown};color:${C.cream};border-radius:${r}px;padding:56px;margin-top:110px}
