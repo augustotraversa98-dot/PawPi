@@ -462,6 +462,7 @@
       "nextVisitEmptyTitle": "Sin próxima cita",
       "nextVisitEmptyDesc": "Programá una visita al veterinario para que PawPi te lo recuerde.",
       "nextVisitSchedule": "Programar una visita",
+      "nextVisitOpen": "Ver detalles de la reserva ›",
       "apptAt": "{{date}} a las {{time}}",
       "tabVaccines": "Vacunas",
       "tabVisits": "Visitas y procedimientos",
