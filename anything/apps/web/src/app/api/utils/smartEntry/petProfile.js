@@ -35,13 +35,17 @@ export const PROFILE_TOOL = Object.freeze({
   input_schema: {
     type: "object",
     additionalProperties: false,
-    required: ["species", "name", "breed", "birth_date", "age_years", "age_months", "gender", "weight", "weight_unit", "adoption_date", "notes"],
+    required: ["species", "name", "breed", "birth_date", "birth_day_month", "age_years", "age_months", "gender", "weight", "weight_unit", "adoption_date", "notes"],
     properties: {
       species: { type: "string", enum: [...SPECIES_KEYS, ""], description: "The kind of animal. Parakeets, parrots, canaries → bird; rabbits, hamsters, guinea pigs, ferrets → small_mammal." },
-      name: { type: "string", description: "The pet's name exactly as said." },
+      name: { type: "string", description: "The pet's name, only when the owner says it is the name (\"se llama Kiwi\", \"her name is Kiwi\"), exactly as said." },
       breed: { type: "string", description: "The breed or specific animal in the owner's words (\"Golden\", \"mestizo\", \"periquito\")." },
-      birth_date: { type: "string", description: `When it was born: ${DATE_FORMAT}.` },
-      age_years: { type: "string", description: "Whole years of age when the owner gives an age instead of a birth date, else empty." },
+      birth_date: {
+        type: "string",
+        description: `When it was born, only with a year the owner actually said: ${DATE_FORMAT}. Never work a year out from the age.`,
+      },
+      birth_day_month: { type: "string", description: "MM-DD when the owner says the day and month of birth but not the year, else empty." },
+      age_years: { type: "string", description: "Whole years of age whenever the owner says an age, even when they also say a birth date, else empty." },
       age_months: { type: "string", description: "Extra whole months of age (0-11), or the age in months for a baby, else empty." },
       gender: { type: "string", enum: ["female", "male", ""], description: "From words like \"es una\", \"perra\", \"gata\", \"she\", \"macho\", \"hembra\"." },
       weight: { type: "string", description: "The weight number with a dot for decimals, else empty." },
@@ -108,6 +112,34 @@ function readDate(value, today) {
   return null;
 }
 
+// "13 years old, born 18 April": the birthday with the year that makes the pet that age today. The spoken age wins over any
+// year the model worked out itself (it gets the subtraction wrong).
+function birthdayForAge(years, monthDay, today) {
+  const m = /^(\d{2})-(\d{2})$/.exec(String(monthDay ?? "").trim());
+  if (!m) return null;
+  const thisYear = Number(today.slice(0, 4));
+  const year = thisYear - years - (`${m[1]}-${m[2]}` > today.slice(5, 10) ? 1 : 0);
+  const day = realDate(`${year}-${m[1]}-${m[2]}`);
+  return day && day <= today ? day : null;
+}
+const ageOn = (day, today) => {
+  const years = Number(today.slice(0, 4)) - Number(day.slice(0, 4));
+  return day.slice(5, 10) > today.slice(5, 10) ? years - 1 : years;
+};
+
+// Notes the owner gave in their own words. A model tidies them up ("She is very playful" for "she's very playful"), so
+// most of their meaningful words have to be in what was said, not every one.
+function groundedNotes(value, text) {
+  const s = clean(value, NOTES_MAX);
+  if (!s) return null;
+  if (isGrounded(s, text)) return s;
+  const words = (v) => String(v).toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").split(/[^a-z0-9ñ]+/).filter((w) => w.length > 3);
+  const said = new Set(words(text));
+  const meant = words(s);
+  if (meant.length === 0) return null;
+  return meant.filter((w) => said.has(w)).length / meant.length >= 0.75 ? s : null;
+}
+
 // A birth month or year → the estimated age today (the onboarding's "I don't know the exact date" path).
 function ageFrom(date, today) {
   const ty = Number(today.slice(0, 4));
@@ -117,21 +149,32 @@ function ageFrom(date, today) {
   return { age_years: Math.floor(months / 12), age_months: months % 12 };
 }
 
-/** The model's fields after the checks: only the keys that passed. */
-export function checkProfile(raw, { text, today }) {
+/**
+ * The model's fields after the checks: only the keys that passed.
+ *   asking: the step the app had asked about. A name only comes from the first description or the name step: an answer to
+ *   another question ("She's very playful", heard as "Shell's very playful") never renames the pet.
+ */
+export function checkProfile(raw, { text, today, asking = null }) {
   const out = {};
   if (SPECIES_KEYS.includes(raw?.species)) out.species = raw.species;
-  const name = grounded(raw?.name, text, NAME_MAX);
+  const name = !asking || asking === "name" ? grounded(raw?.name, text, NAME_MAX) : null;
   if (name) out.name = name;
   const breed = grounded(raw?.breed, text, BREED_MAX);
   if (breed) out.breed = breed;
 
   const born = readDate(raw?.birth_date, today);
-  if (born?.day) out.birthday = born.day;
-  else if (born) Object.assign(out, ageFrom(born, today));
+  const years = whole(raw?.age_years, AGE_MAX_YEARS);
+  const months = whole(raw?.age_months, AGE_MAX_YEARS * 12 + 11);
+  const monthDay = born?.day ? born.day.slice(5, 10) : raw?.birth_day_month;
+  if (years !== null && monthDay && (!born?.day || ageOn(born.day, today) !== years)) {
+    // Both an age and a birthday were said and they disagree (or the year was not said): the spoken age wins.
+    const day = birthdayForAge(years, monthDay, today);
+    if (day) out.birthday = day;
+    else Object.assign(out, { age_years: years, age_months: 0 });
+  } else if (born?.day) out.birthday = born.day;
+  // A birth month or year alone becomes an estimated age; with a spoken age too, the spoken age is used below.
+  else if (born && years === null) Object.assign(out, ageFrom(born, today));
   else {
-    const years = whole(raw?.age_years, AGE_MAX_YEARS);
-    const months = whole(raw?.age_months, AGE_MAX_YEARS * 12 + 11);
     if (years !== null || months !== null) {
       const total = (years ?? 0) * 12 + (months ?? 0);
       if (total > 0 && total <= AGE_MAX_YEARS * 12 + 11) {
@@ -158,7 +201,8 @@ export function checkProfile(raw, { text, today }) {
   // Only a whole day: the adoption date field holds a real day, and a month alone would mean inventing one.
   if (adopted?.day && (!out.birthday || adopted.day >= out.birthday)) out.adoption_date = adopted.day;
 
-  const notes = grounded(raw?.notes, text, NOTES_MAX);
+  // On the notes step the whole answer IS the note ("anything important about Phoebe?"), kept as said.
+  const notes = asking === "notes" ? clean(text, NOTES_MAX) ?? clean(String(text).slice(0, NOTES_MAX), NOTES_MAX) : groundedNotes(raw?.notes, text);
   if (notes) out.notes = notes;
   return out;
 }

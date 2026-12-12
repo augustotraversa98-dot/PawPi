@@ -4,7 +4,7 @@ import { describe, it, expect } from "vitest";
 import { buildProfileMessage, checkProfile } from "./petProfile";
 
 const today = "2026-12-11";
-const check = (raw, text = "Phoebe periquito Mango Golden juega mucho") => checkProfile(raw, { text, today });
+const check = (raw, text = "Phoebe periquito Mango Golden juega mucho", asking = null) => checkProfile(raw, { text, today, asking });
 
 describe("checkProfile", () => {
   it("keeps a species from the list and names/breeds the owner said", () => {
@@ -46,6 +46,39 @@ describe("checkProfile", () => {
   it("notes only in the owner's words", () => {
     expect(check({ notes: "juega mucho" })).toEqual({ notes: "juega mucho" });
     expect(check({ notes: "is allergic to chicken" })).toEqual({});
+  });
+});
+
+describe("checkProfile — what went wrong in a real voice onboarding (2026-12-12)", () => {
+  const said = "She's 13 years old and she was born on the 18th of April. Phoebe is a Labrador, she's very playful and sweet";
+
+  it("a spoken age wins over a birth year the model worked out (13 years, born 18 April → 2013, not 2011)", () => {
+    expect(check({ age_years: "13", birth_date: "2011-04-18" }, said)).toEqual({ birthday: "2013-04-18" });
+    expect(check({ age_years: "13", birth_day_month: "04-18" }, said)).toEqual({ birthday: "2013-04-18" });
+    // A birthday later in the year than today: one more year back.
+    expect(check({ age_years: "13", birth_day_month: "12-25" }, said)).toEqual({ birthday: "2012-12-25" });
+    // Both said and they agree: kept as said.
+    expect(check({ age_years: "13", birth_date: "2013-04-18" }, said)).toEqual({ birthday: "2013-04-18" });
+    // An age with only a birth month or year: the age said is the age.
+    expect(check({ age_years: "13", birth_date: "2011" }, said)).toEqual({ age_years: 13, age_months: 0 });
+    // A day and month with no age and no year: nothing invented, the app asks.
+    expect(check({ birth_day_month: "04-18" }, said)).toEqual({});
+  });
+
+  it("an answer to another step never renames the pet ('She'll' heard as 'Shell')", () => {
+    expect(check({ name: "Shell" }, "Shell be fine, she loves the beach", "notes")).toEqual({ notes: "Shell be fine, she loves the beach" });
+    expect(check({ name: "Shell" }, "Shell is two", "age")).toEqual({});
+    expect(check({ name: "Phoebe" }, "her name is Phoebe", "name")).toEqual({ name: "Phoebe" });
+    expect(check({ name: "Phoebe" }, "her name is Phoebe")).toEqual({ name: "Phoebe" });
+  });
+
+  it("on the notes step the whole answer is the note, kept as said", () => {
+    expect(check({ notes: "Very playful and sweet" }, said, "notes").notes).toBe(said);
+  });
+
+  it("notes the model tidied up are kept when they are mostly the owner's words; invented ones are not", () => {
+    expect(check({ notes: "Phoebe is very playful and sweet" }, said).notes).toBe("Phoebe is very playful and sweet");
+    expect(check({ notes: "She is allergic to chicken and hates baths" }, said)).toEqual({});
   });
 });
 
