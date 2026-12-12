@@ -84,6 +84,30 @@ export function useMyBookings() {
   });
 }
 
+// The owner cancels one of their provider bookings (requested / confirmed). The server closes the booking workflow,
+// frees the slot, stops reminders and tells the business (vet-appointments PUT, flow audit F3-08).
+export function useCancelBooking() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ bookingId }) => {
+      const res = await fetch(`/api/vet-appointments`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id: bookingId, status: "cancelled" }),
+      });
+      if (!res.ok) {
+        const error = await res.json().catch(() => ({}));
+        throw new Error(error.error || "Failed to cancel the booking");
+      }
+      return res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["my-bookings"] });
+      queryClient.invalidateQueries({ queryKey: ["vet-appointments"] });
+    },
+  });
+}
+
 // One booking's owner-scoped detail (GET /api/me/bookings/[id]) for the read-only booking
 // summary screen: service/notes/status/date/time/provider/pet + the SETTLED payment
 // (data.booking.paid = { amount_cents, currency } | null). Owner-scoped server-side; another
