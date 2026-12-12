@@ -500,4 +500,65 @@ describe('GET /api/pets/[id]/profile', () => {
       );
     });
   });
+
+  // SPEED (health sweep 2026-12-12): this was the slowest route because each read waited for the one before it (one
+  // cross-region round trip each). The independent reads now go out together; a regression back to one-at-a-time
+  // would show up here as fewer statements issued while the first one of a wave is still pending.
+  describe('round trips', () => {
+    const deferred = () => {
+      let resolve;
+      const promise = new Promise((r) => { resolve = r; });
+      return { promise, resolve };
+    };
+    const flush = () => new Promise((r) => setTimeout(r, 0));
+
+    it('issues owner, stats, follow check and viewer lookup together, after the gates', async () => {
+      auth.mockResolvedValue(SESSION);
+      const pending = [];
+      sql.mockReset(); // drop any queued answers so every statement below is one we hold open
+      sql.mockImplementation(() => {
+        const d = deferred();
+        pending.push(d);
+        return d.promise;
+      });
+
+      const done = GET(req('?viewerPetId=1'), { params: { id: '2' } });
+      await flush();
+      expect(sql).toHaveBeenCalledTimes(1); // pet lookup alone: everything else needs its id
+      pending[0].resolve([PET_ROW]);
+      await flush();
+      expect(sql).toHaveBeenCalledTimes(2); // wave 1: the moderation guard (privacy helper is mocked)
+      pending[1].resolve([GUARD_OK]);
+      await flush();
+      // wave 2: owner, stats, follow check and viewer lookup, all in flight before any of them answered
+      expect(sql).toHaveBeenCalledTimes(6);
+      expect(queryText(2)).toMatch(/FROM user_profiles/);
+      expect(queryText(3)).toMatch(/total_posts/);
+      expect(queryText(4)).toMatch(/FROM pet_follows/);
+      expect(queryText(5)).toMatch(/posted_today/);
+      pending[2].resolve([OWNER_ROW]);
+      pending[3].resolve([STAT_ROW]);
+      pending[4].resolve([{ '?column?': 1 }]);
+      pending[5].resolve([VIEWER_OWNS_PET]);
+      await flush();
+      expect(sql).toHaveBeenCalledTimes(7); // posts
+      pending[6].resolve(POST_ROWS);
+
+      const body = await (await done).json();
+      expect(body.isFollowing).toBe(true);
+      expect(body.stats.totalPaws).toBe(5);
+      expect(body.posts).toHaveLength(1);
+    });
+
+    it('a blocked viewer gets a 404 without the stats, owner or moments ever being read', async () => {
+      auth.mockResolvedValue(SESSION);
+      sql.mockReset();
+      sql.mockResolvedValueOnce([PET_ROW]).mockResolvedValueOnce([{ banned: false, blocked: true }]);
+
+      const res = await GET(req(), { params: { id: '2' } });
+
+      expect(res.status).toBe(404);
+      expect(sql).toHaveBeenCalledTimes(2);
+    });
+  });
 });
