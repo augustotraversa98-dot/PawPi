@@ -61,9 +61,10 @@ describe("panel shell in Spanish", () => {
     serve({ "moderation-summary": { is_admin: true, open_count: 1 }, "/api/providers": { providers: [VET] } });
     inRouter(<ProviderShell active="dashboard">{() => <div />}</ProviderShell>);
 
-    expect(await screen.findByText("Happy Paws")).toBeInTheDocument();
+    expect((await screen.findAllByText("Happy Paws")).length).toBeGreaterThan(0);
     expect(screen.getByText("PawPi Negocios")).toBeInTheDocument();
     expect(screen.getByText("Veterinaria")).toBeInTheDocument();
+    expect(screen.getAllByRole("button", { name: "Cerrar sesión" }).length).toBeGreaterThan(0);
     for (const name of ["Panel", "Mensajes", "Reservas", "Historias clínicas", "Equipo", "Ventas"]) {
       expect(screen.getByRole("link", { name })).toBeInTheDocument();
     }
