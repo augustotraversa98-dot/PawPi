@@ -3249,6 +3249,13 @@
     "playVideoA11y": "Play video",
     "pauseVideoA11y": "Pause video",
     "deletePostTitle": "Delete post?",
+    "pawersModal": {
+      "title": "Paws",
+      "empty": "No paws yet",
+      "loadFailed": "We couldn't load who pawed this.",
+      "retry": "Try again",
+      "longPressHint": "Long press to see who pawed"
+    },
     "petMomentTitle": "Pet moment",
     "deletePostLabel": "Delete post",
     "editCaptionLabel": "Edit caption",

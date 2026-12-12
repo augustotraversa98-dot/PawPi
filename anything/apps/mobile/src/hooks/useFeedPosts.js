@@ -282,6 +282,22 @@ export function useTogglePaw(postId) {
   });
 }
 
+// Who pawed a post (long press on the "patitas" count). Fetched only while the list is open.
+export function usePostPawers(postId, { enabled = true } = {}) {
+  return useQuery({
+    queryKey: ["posts", postId, "pawers"],
+    queryFn: async () => {
+      const response = await fetch(`/api/posts/${postId}/pawers`);
+      if (!response.ok) {
+        throw new Error("Failed to fetch pawers");
+      }
+      const data = await response.json();
+      return data.pawers ?? [];
+    },
+    enabled: !!postId && enabled,
+  });
+}
+
 export function usePostBarks(postId) {
   return useQuery({
     queryKey: ["posts", postId, "barks"],

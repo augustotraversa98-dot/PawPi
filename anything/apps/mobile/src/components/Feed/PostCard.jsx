@@ -1,4 +1,4 @@
-import React, { memo } from "react";
+import React, { memo, useState } from "react";
 import {
   View,
   Text,
@@ -29,6 +29,7 @@ import {
 } from "@/hooks/useAccessibilityPrefs";
 import { useTogglePaw } from "@/hooks/useFeedPosts";
 import { DailyShareButton } from "./DailyShareButton";
+import { PawersModal } from "./PawersModal";
 import { PawablePhoto } from "./PawablePhoto";
 import { FeedVideo } from "./FeedVideo";
 import { getMilestone, postBirthday } from "@/utils/feedDelight";
@@ -86,6 +87,8 @@ export const PostCard = memo(function PostCard({
   waitingFor = null,
 }) {
   const togglePawMutation = useTogglePaw(post.id);
+  // Long press on the patitas count opens who pawed (Tats, 2026-12-12). Mounted only while open (one per card).
+  const [pawersOpen, setPawersOpen] = useState(false);
   const reduceTransparency = useReduceTransparency();
   const reduceMotion = useReducedMotion();
   const { width: windowWidth } = useWindowDimensions();
@@ -564,6 +567,9 @@ export const PostCard = memo(function PostCard({
             >
               <PressableScale
                 onPress={handlePawPress}
+                onLongPress={() => setPawersOpen(true)}
+                delayLongPress={350}
+                accessibilityHint={t("feed.pawersModal.longPressHint")}
                 style={{ flexDirection: "row", alignItems: "center", gap: 6, minHeight: 44 }}
                 disabled={togglePawMutation.isPending}
                 testID="feed-post-paw"
@@ -608,6 +614,9 @@ export const PostCard = memo(function PostCard({
           </>
         )}
       </Pressable>
+      {pawersOpen ? (
+        <PawersModal visible postId={post.id} onClose={() => setPawersOpen(false)} />
+      ) : null}
     </Card>
   );
 });

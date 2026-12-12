@@ -3249,6 +3249,13 @@
     "playVideoA11y": "Reproducir video",
     "pauseVideoA11y": "Pausar video",
     "deletePostTitle": "¿Eliminar post?",
+    "pawersModal": {
+      "title": "Patitas",
+      "empty": "Todavía no hay patitas",
+      "loadFailed": "No pudimos cargar quién dio patita.",
+      "retry": "Reintentar",
+      "longPressHint": "Mantené presionado para ver quién dio patita"
+    },
     "petMomentTitle": "Momento de la mascota",
     "deletePostLabel": "Eliminar publicación",
     "editCaptionLabel": "Editar descripción",

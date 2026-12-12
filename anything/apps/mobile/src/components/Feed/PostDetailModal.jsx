@@ -30,6 +30,7 @@ import { ModerationMenu } from "@/components/moderation/ModerationMenu";
 import { usePostBarks } from "@/hooks/useFeedPosts";
 import { PetAvatar } from "@/components/Pets/PetAvatar";
 import { DailyShareButton } from "./DailyShareButton";
+import { PawersModal } from "./PawersModal";
 import { PawablePhoto } from "./PawablePhoto";
 import { FeedVideo } from "./FeedVideo";
 import { formatRelativeTime } from "@/utils/relativeTime";
@@ -67,6 +68,7 @@ export const PostDetailModal = memo(function PostDetailModal({
   // Caption edit state (ticket 2.65). localCaption holds the just-saved text so
   // the modal reflects the edit immediately even before the feed cache refreshes.
   const [editing, setEditing] = useState(false);
+  const [pawersOpen, setPawersOpen] = useState(false);
   const [draft, setDraft] = useState("");
   const [savingCaption, setSavingCaption] = useState(false);
   const [localCaption, setLocalCaption] = useState(null);
@@ -195,27 +197,35 @@ export const PostDetailModal = memo(function PostDetailModal({
       onRequestClose={handleRequestClose}
     >
       <View style={{ flex: 1, backgroundColor: COLORS.cream }}>
-        {/* Header */}
+        {/* Header. More room under the sheet's rounded top corners (Tats, 2026-12-12: the X and the trash/share
+            icons sat almost on the curve): a deeper top inset, wider side padding, and equal-width side slots so
+            the title stays centred and truncates instead of pushing the icons out. */}
         <View
+          testID="post-detail-header"
           style={{
-            paddingTop: sheetTop + 6,
-            paddingHorizontal: 20,
+            paddingTop: sheetTop + 16,
+            paddingHorizontal: SPACING.xxl,
             paddingBottom: 14,
             backgroundColor: COLORS.card,
             flexDirection: "row",
             alignItems: "center",
-            justifyContent: "space-between",
+            gap: SPACING.md,
             borderBottomWidth: 1,
             borderBottomColor: COLORS.peach,
           }}
         >
-          <PressableScale accessibilityLabel={t("common.close")} hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }} onPress={handleCloseX} accessibilityRole="button">
-            <X size={22} color={COLORS.mutedBrown} />
-          </PressableScale>
-          <Text style={[TYPE.headline, { color: COLORS.warmBrown }]}>
+          <View style={{ flex: 1, alignItems: "flex-start" }}>
+            <PressableScale accessibilityLabel={t("common.close")} hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }} onPress={handleCloseX} accessibilityRole="button">
+              <X size={22} color={COLORS.mutedBrown} />
+            </PressableScale>
+          </View>
+          <Text
+            numberOfLines={1}
+            style={[TYPE.headline, { color: COLORS.warmBrown, textAlign: "center", flexShrink: 1 }]}
+          >
             {t("feed.petMomentTitle")}
           </Text>
-          <View style={{ flexDirection: "row", alignItems: "center", gap: SPACING.lg }}>
+          <View style={{ flex: 1, flexDirection: "row", alignItems: "center", justifyContent: "flex-end", gap: SPACING.lg }}>
             {canDelete ? (
               <PressableScale onPress={onDelete} accessibilityLabel={t("feed.deletePostLabel")} accessibilityRole="button" hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}>
                 <Trash2 size={20} color={COLORS.coral} />
@@ -442,6 +452,9 @@ export const PostDetailModal = memo(function PostDetailModal({
             >
               <PressableScale
                 onPress={onToggleLike}
+                onLongPress={() => setPawersOpen(true)}
+                delayLongPress={350}
+                accessibilityHint={t("feed.pawersModal.longPressHint")}
                 testID="detail-paw"
                 accessibilityRole="button"
                 accessibilityLabel={speciesT(t, post.pet_species, "feed.pawsCount", { count: pawsCount })}
@@ -552,6 +565,10 @@ export const PostDetailModal = memo(function PostDetailModal({
           </View>
         </KeyboardAwareScrollView>
       </View>
+      {/* Who pawed (long press on the patitas count). Nested so it stacks over this sheet. */}
+      {pawersOpen ? (
+        <PawersModal visible postId={post?.id} onClose={() => setPawersOpen(false)} onBeforeNavigate={onClose} />
+      ) : null}
     </Modal>
   );
 });
