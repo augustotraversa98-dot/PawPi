@@ -54,13 +54,15 @@ function ProfileTabIcon({ focused }) {
   );
 }
 // The centre Voz tab on Android, design A (Tats, 2026-12-12): the raised coral circle with the cream brand paws
-// (VozCircle). The icon slot keeps a normal 32dp footprint so the label stays in place; the circle is drawn centred on
-// it and lifted so it sits over the top edge of the bar (overflow is visible on the bar and its items).
-const VOZ_SLOT = 32;
-const VOZ_LIFT = -24;
+// (VozCircle). The icon slot keeps EXACTLY the footprint react-navigation gives every other tab icon (31x28dp, its
+// "uikit" icon box), so "Voz"/"Voice" sits on the same line as the other labels: a 32dp slot pushed it 4dp lower and
+// the 62dp bar cut its bottom off (Tats, Android screenshot 2026-12-12). The circle is drawn centred on the slot and
+// lifted so it sits over the top edge of the bar (overflow is visible on the bar and its items).
+const VOZ_SLOT = { width: 31, height: 28 };
+const VOZ_LIFT = -22;
 function BrandTabIcon() {
   return (
-    <View style={{ width: VOZ_SLOT, height: VOZ_SLOT, alignItems: "center", justifyContent: "center", overflow: "visible" }}>
+    <View style={{ ...VOZ_SLOT, alignItems: "center", justifyContent: "center", overflow: "visible" }}>
       <View
         testID="tab-voice-brand"
         style={{ position: "absolute", transform: [{ translateY: VOZ_LIFT }] }}
@@ -233,7 +235,7 @@ function AndroidGlassTabs() {
                 ? {
                     tabBarActiveTintColor: COLORS.coral,
                     tabBarInactiveTintColor: COLORS.coral,
-                    tabBarIconStyle: { width: VOZ_SLOT, height: VOZ_SLOT, overflow: "visible" },
+                    tabBarIconStyle: { ...VOZ_SLOT, overflow: "visible" },
                   }
                 : {}),
               // Safety net (ticket 2.19): leaving Services / More pops their stack

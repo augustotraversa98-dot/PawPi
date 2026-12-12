@@ -248,9 +248,11 @@ describe("Android JS tab bar", () => {
     const voz = androidScreens.find((s) => s.name === "voice");
     expect(voz.options.tabBarActiveTintColor).toBe("#FF6F61");
     expect(voz.options.tabBarInactiveTintColor).toBe("#FF6F61");
-    const { width, height } = voz.options.tabBarIconStyle;
-    expect(width).toBeGreaterThanOrEqual(32);
-    expect(height).toBe(width);
+    // The slot is exactly react-navigation's own icon box (uikit, 31x28): any taller and "Voz"/"Voice" drops below the
+    // other labels and the 62dp bar cuts it off (Tats, Android screenshot 2026-12-12). The circle overflows the slot.
+    const { width, height, overflow } = voz.options.tabBarIconStyle;
+    expect({ width, height }).toEqual({ width: 31, height: 28 });
+    expect(overflow).toBe("visible");
     const icon = render(voz.options.tabBarIcon({ focused: false, color: "#000", size: 24 }));
     expect(icon.getByTestId("tab-voice-brand")).toBeTruthy();
     expect(getByTestId).toBeTruthy();
