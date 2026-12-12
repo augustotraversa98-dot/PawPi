@@ -16,6 +16,7 @@ import {
   parseHhmm,
   DEFAULT_ENTRY_MIN,
 } from "../lib/calendar";
+import { isOutsideHours, dateFromYmd } from "../lib/businessHours";
 import calendarCopy from "../i18n/calendar";
 import { useProviderCopy } from "../i18n/lib/useProviderCopy";
 import { fill, formatDate } from "../i18n/lib/format";
@@ -83,7 +84,7 @@ const inputClass =
  * Add or edit a hand-added entry. `initial` = { kind, date:'YYYY-MM-DD', startMin, endMin } for a new one
  * (from a tap on the grid), or `entry` (a stored row) to edit it.
  */
-export function EntryForm({ providerId, timeZone, initial, entry, onClose }) {
+export function EntryForm({ providerId, timeZone, initial, entry, openRanges, onClose }) {
   const { t, lang } = useProviderCopy(calendarCopy);
   const q = t.quickAdd;
   const editing = Boolean(entry);
@@ -254,6 +255,10 @@ export function EntryForm({ providerId, timeZone, initial, entry, onClose }) {
             />
           </Field>
         </div>
+
+        {isAppointment && entryOutside(openRanges, form) && (
+          <OutsideHoursNote text={q.outsideHours} />
+        )}
 
         {isAppointment ? (
           <>
@@ -554,7 +559,34 @@ export function EntryDetail({ providerId, entry, timeZone, onEdit, onClose }) {
  * dates + minutes); `item` is a PawPi booking or a hand-added entry piece. A PawPi booking's owner is told
  * by the server (bell + push); a hand-added appointment's client can be emailed.
  */
-export function MoveConfirm({ providerId, timeZone, move, onDone, onCancel }) {
+// The form's chosen time is outside the business hours (an all-day appointment always is, if hours are set).
+function entryOutside(openRanges, form) {
+  if (!openRanges) return false;
+  const date = dateFromYmd(form.date);
+  if (!date) return false;
+  if (form.allDay) return isOutsideHours(openRanges, date, 0, 1440);
+  const s = parseHhmm(form.start);
+  let e = parseHhmm(form.end);
+  if (s == null || e == null) return false;
+  if (e === 0 && s > 0) e = 1440;
+  if (e <= s) return false;
+  return isOutsideHours(openRanges, date, s, e);
+}
+
+// "This is outside your hours" — informative only; saving is still allowed.
+function OutsideHoursNote({ text }) {
+  return (
+    <p
+      role="note"
+      data-testid="outside-hours-note"
+      className="mt-3 rounded-xl border border-[#F3C9C4] bg-[#FBE6E4] px-3 py-2 text-sm font-semibold text-[#8A2F26]"
+    >
+      {text}
+    </p>
+  );
+}
+
+export function MoveConfirm({ providerId, timeZone, move, openRanges, onDone, onCancel }) {
   const { t, lang } = useProviderCopy(calendarCopy);
   const m = t.move;
   const reschedule = useRescheduleBooking(providerId);
@@ -626,6 +658,10 @@ export function MoveConfirm({ providerId, timeZone, move, onDone, onCancel }) {
           </dd>
         </div>
       </dl>
+      {(!isEntry || it.kind !== "block") &&
+        isOutsideHours(openRanges, dateFromYmd(move.toDate), move.toStart, move.toEnd) && (
+          <OutsideHoursNote text={m.outsideHours} />
+        )}
       {!isEntry && (
         <p className="mt-3 text-xs text-[#7A6254]">
           {fill(m.notifyOwner, { name: it.owner_name || m.ownerFallback })}
