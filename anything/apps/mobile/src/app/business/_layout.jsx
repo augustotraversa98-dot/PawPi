@@ -106,6 +106,9 @@ export default function BusinessLayout() {
       <Tabs.Screen name="settings" options={{ href: null }} />
       {/* Owners' invitations to see a record: reached from Today and from its notification. */}
       <Tabs.Screen name="share-offers" options={{ href: null }} />
+      {/* Vet Voice: record a consultation (reached from Today) and edit its summary. */}
+      <Tabs.Screen name="visit" options={{ href: null }} />
+      <Tabs.Screen name="visit-summary" options={{ href: null }} />
     </Tabs>
   );
 }

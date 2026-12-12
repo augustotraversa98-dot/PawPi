@@ -60,6 +60,7 @@ import VetAppointmentRoutineModal from "./Reminders/VetAppointmentRoutineModal";
 import PhotoHistory from "./PhotoCheck/PhotoHistory";
 import VetSummaryDashboard from "./VetSummary/VetSummaryDashboard";
 import { PrescriptionsSection } from "./VetRecord/PrescriptionsSection";
+import { VisitSummariesSection } from "./VetRecord/VisitSummariesSection";
 import ShareWithVetSheet from "./VetShare/ShareWithVetSheet";
 import EditMedicalProfileModal from "./VetRecord/EditMedicalProfileModal";
 import {
@@ -2142,6 +2143,9 @@ export default function HealthVetRecord() {
             Summary" is always reachable, even with no upcoming appointment booked.
             Reuses the dashboard card + its VetSummaryModal (unchanged). */}
         <VetSummaryDashboard />
+
+        {/* "Visit <date> summary": what a vet recorded with Vet Voice and put on this record (hidden when none). */}
+        <VisitSummariesSection petId={currentPet?.id} />
 
         {/* ============ GROUP 1 — Medical profile ============ */}
         <SectionHeader
