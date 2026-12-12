@@ -302,6 +302,8 @@ function ServiceFormModal({ service, onClose, onSubmit, saving }) {
       deposit: "",
       payment_policy: "none",
       nightly_rate: "",
+      client_can_cancel: true,
+      client_can_reschedule: false,
     },
   });
 
@@ -318,6 +320,9 @@ function ServiceFormModal({ service, onClose, onSubmit, saving }) {
       deposit: centsToInput(service?.deposit_cents, lang),
       payment_policy: service?.payment_policy ?? "none",
       nightly_rate: centsToInput(service?.nightly_rate_cents, lang),
+      // What clients may change themselves (0201). Missing on an older row → the defaults.
+      client_can_cancel: service?.client_can_cancel ?? true,
+      client_can_reschedule: service?.client_can_reschedule ?? false,
     });
     setImages(Array.isArray(service?.image_urls) ? service.image_urls : []);
     // Seeded once per service: a language switch must not wipe what is being typed (either format parses).
@@ -357,6 +362,8 @@ function ServiceFormModal({ service, onClose, onSubmit, saving }) {
       payment_policy: values.payment_policy,
       nightly_rate_cents: nightly.cents ?? null,
       image_urls: images,
+      client_can_cancel: values.client_can_cancel === true,
+      client_can_reschedule: values.client_can_reschedule === true,
     };
     onSubmit(body);
   };
@@ -456,6 +463,33 @@ function ServiceFormModal({ service, onClose, onSubmit, saving }) {
                 <option value="full">{t.form.paymentFull}</option>
               </select>
               <p className="mt-1 text-xs text-[#7A6254]">{t.form.paymentHelp}</p>
+            </Field>
+
+            <Field label={t.form.clientChanges}>
+              <label className="flex items-start gap-2 text-sm text-[#3B241B]">
+                <input
+                  type="checkbox"
+                  {...register("client_can_cancel")}
+                  data-testid="service-client-can-cancel"
+                  className="mt-1"
+                />
+                <span>
+                  {t.form.clientCanCancel}
+                  <span className="block text-xs text-[#7A6254]">{t.form.clientCanCancelHelp}</span>
+                </span>
+              </label>
+              <label className="mt-2 flex items-start gap-2 text-sm text-[#3B241B]">
+                <input
+                  type="checkbox"
+                  {...register("client_can_reschedule")}
+                  data-testid="service-client-can-reschedule"
+                  className="mt-1"
+                />
+                <span>
+                  {t.form.clientCanReschedule}
+                  <span className="block text-xs text-[#7A6254]">{t.form.clientCanRescheduleHelp}</span>
+                </span>
+              </label>
             </Field>
 
             <Field

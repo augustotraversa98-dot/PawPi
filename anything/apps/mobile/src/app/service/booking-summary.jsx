@@ -19,6 +19,7 @@ import { TYPE, RADIUS, SPACING, MATERIALS, BLUR } from "@/constants/theme";
 import { Card, PressableScale, GlassSurface, RetryButton } from "@/components/ui";
 import { RefreshableScrollView } from "@/components/RefreshableScrollView";
 import { useBookingDetail, useStartThread, useCancelBooking } from "@/hooks/useProviders";
+import RescheduleBookingModal from "@/components/Providers/RescheduleBookingModal";
 import { useCareAccessGrants, useUpdateGrant } from "@/hooks/useCareAccessGrants";
 import { useSharingLive } from "@/hooks/useSharingLive";
 import { usePetProfile } from "@/hooks/usePetProfile";
@@ -94,7 +95,15 @@ export default function BookingSummaryScreen() {
     (booking?.booking_status === "requested" || booking?.booking_status === "confirmed")
       ? t("bookingSummary.payment.in_person", { provider: booking.provider_name || t("dataAccess.provider") })
       : null;
+  // After a cancellation: a booking paid online waits for the business to refund it, then reads refunded.
+  const refundNote =
+    booking?.refund_pending === true
+      ? t("bookingSummary.payment.refund_pending", { provider: booking.provider_name || t("dataAccess.provider") })
+      : booking?.payment_state === "refunded"
+        ? t("bookingSummary.payment.refunded")
+        : null;
   const paymentNote =
+    refundNote ??
     inPersonNote ??
     (booking?.booking_status !== "requested"
       ? null
@@ -156,21 +165,37 @@ export default function BookingSummaryScreen() {
     );
   };
 
-  // The owner can cancel an upcoming booking that is not paid online (pay at the visit, or still unpaid). A booking
-  // already paid online is not offered here yet.
+  // What the owner may change is the business's call, per service (0201): the server answers can_cancel /
+  // can_reschedule. An older server without them keeps the earlier rule (upcoming and not paid online).
   const cancelBooking = useCancelBooking();
   const cancelling = useRef(false);
+  const [showReschedule, setShowReschedule] = useState(false);
+  const upcoming =
+    booking != null && (booking.booking_status === "requested" || booking.booking_status === "confirmed");
   const canCancel =
     booking != null &&
-    (booking.booking_status === "requested" || booking.booking_status === "confirmed") &&
-    booking.payment_state !== "paid" &&
+    (typeof booking.can_cancel === "boolean"
+      ? booking.can_cancel
+      : upcoming &&
+        booking.payment_state !== "paid" &&
+        booking.payment_state !== "expired" &&
+        booking.payment_state !== "failed");
+  const canReschedule = booking?.can_reschedule === true;
+  // Upcoming, but the business keeps changes to itself: say so, so the owner knows to message them.
+  const changesLocked =
+    upcoming &&
+    !canCancel &&
+    !canReschedule &&
+    typeof booking?.can_cancel === "boolean" &&
     booking.payment_state !== "expired" &&
     booking.payment_state !== "failed";
   const confirmCancel = () => {
     if (!canCancel || cancelBooking.isPending) return;
     Alert.alert(
       t("bookingSummary.cancelTitle"),
-      t("bookingSummary.cancelBody", { provider: booking.provider_name || t("dataAccess.provider") }),
+      t(booking.payment_state === "paid" ? "bookingSummary.cancelBodyPaid" : "bookingSummary.cancelBody", {
+        provider: booking.provider_name || t("dataAccess.provider"),
+      }),
       [
         { text: t("bookingSummary.cancelKeep"), style: "cancel" },
         {
@@ -555,7 +580,29 @@ export default function BookingSummaryScreen() {
             </PressableScale>
           ) : null}
 
-          {/* Cancel — upcoming bookings not paid online. */}
+          {/* Change time — when the business lets clients move this service. */}
+          {canReschedule ? (
+            <PressableScale
+              accessibilityRole="button"
+              testID="booking-summary-reschedule"
+              onPress={() => setShowReschedule(true)}
+              style={{
+                marginTop: SPACING.md,
+                borderRadius: RADIUS.card,
+                borderWidth: 1,
+                borderColor: COLORS.coral,
+                paddingVertical: SPACING.md,
+                alignItems: "center",
+                justifyContent: "center",
+              }}
+            >
+              <Text style={[TYPE.headline, { fontWeight: "700", color: COLORS.coral }]}>
+                {t("bookingSummary.reschedule")}
+              </Text>
+            </PressableScale>
+          ) : null}
+
+          {/* Cancel — when the business lets clients cancel this service. */}
           {canCancel ? (
             <PressableScale
               accessibilityRole="button"
@@ -576,6 +623,15 @@ export default function BookingSummaryScreen() {
                 {cancelBooking.isPending ? t("bookingSummary.cancelling") : t("bookingSummary.cancel")}
               </Text>
             </PressableScale>
+          ) : null}
+
+          {changesLocked ? (
+            <Text
+              testID="booking-summary-changes-locked"
+              style={[TYPE.footnote, { color: COLORS.mutedBrown, textAlign: "center", marginTop: SPACING.md }]}
+            >
+              {t("bookingSummary.changesLocked", { provider: booking.provider_name || t("dataAccess.provider") })}
+            </Text>
           ) : null}
 
           {/* View provider — links out to the storefront. */}
@@ -614,6 +670,16 @@ export default function BookingSummaryScreen() {
           providerId={booking.provider_id}
           providerName={booking.provider_name}
           petId={booking.pet_id}
+        />
+      ) : null}
+
+      {booking && canReschedule ? (
+        <RescheduleBookingModal
+          visible={showReschedule}
+          onClose={() => setShowReschedule(false)}
+          booking={booking}
+          petName={booking.pet_name || t("dataAccess.yourPet")}
+          onDone={() => refetch()}
         />
       ) : null}
 

@@ -32,7 +32,7 @@ import { validateRange, wallClockIn } from "@/app/api/utils/calendarEntries";
 // DB is porsager's tagged-template `sql` (SCHEMA_NOTES "neon→porsager"): every
 // query is a tagged template; params bind via `${}`.
 
-const VALID_ACTIONS = ["confirm", "decline", "cancel", "assign", "complete", "reschedule"];
+const VALID_ACTIONS = ["confirm", "decline", "cancel", "assign", "complete", "reschedule", "refund"];
 
 async function PATCH(request, { params }) {
   try {
@@ -58,7 +58,7 @@ async function PATCH(request, { params }) {
       return Response.json(
         {
           error:
-            "action must be one of confirm, decline, cancel, assign, complete, reschedule",
+            "action must be one of confirm, decline, cancel, assign, complete, reschedule, refund",
         },
         { status: 400 },
       );
@@ -96,8 +96,14 @@ async function PATCH(request, { params }) {
     const currentStatus = rows[0].booking_status;
 
     // The customer cancelled (lifecycle status) but the workflow column may be stale on older rows:
-    // a cancelled booking can't be confirmed/completed/assigned (flow audit F3-08).
-    if (rows[0].status === "cancelled" && currentStatus !== "declined" && currentStatus !== "cancelled") {
+    // a cancelled booking can't be confirmed/completed/assigned (flow audit F3-08). Refunding it is the one
+    // thing a business still does on a cancelled booking.
+    if (
+      action !== "refund" &&
+      rows[0].status === "cancelled" &&
+      currentStatus !== "declined" &&
+      currentStatus !== "cancelled"
+    ) {
       return Response.json(
         { error: "The customer cancelled this booking.", code: "booking_cancelled" },
         { status: 409 },
@@ -312,6 +318,62 @@ async function PATCH(request, { params }) {
       if (updated.length === 0) return staleResponse();
       await notifyOwner("booking_cancelled");
       return Response.json({ booking: updated[0] });
+    }
+
+    if (action === "refund") {
+      // The business refunds a CANCELLED booking that was paid online (Tats 2026-12-12: when a client cancels a paid
+      // booking, the business decides and sends the refund). Only the approved payment on the booking's own order is
+      // refunded, in full, through the rail (MercadoPago refunds on the business's own connected account).
+      const cancelled =
+        rows[0].status === "cancelled" || currentStatus === "cancelled" || currentStatus === "declined";
+      if (!cancelled) {
+        return Response.json(
+          { error: "Cancel the booking first, then refund it.", code: "refund_not_cancelled" },
+          { status: 409 },
+        );
+      }
+      const orderId = rows[0].order_id;
+      const payRows =
+        orderId == null
+          ? []
+          : await sql`
+              SELECT * FROM payments
+              WHERE order_id = ${orderId} AND status = ${"approved"}
+              ORDER BY id DESC
+              LIMIT 1
+            `;
+      if (payRows.length === 0) {
+        return Response.json(
+          { error: "There is no online payment to refund on this booking.", code: "nothing_to_refund" },
+          { status: 409 },
+        );
+      }
+      try {
+        await refund(payRows[0]);
+      } catch (refundError) {
+        console.error("[PATCH bookings refund] refund failed:", refundError.message);
+        return Response.json(
+          {
+            error: "Mercado Pago didn't accept the refund. Try again in a few minutes.",
+            code: "refund_failed",
+          },
+          { status: 502 },
+        );
+      }
+      // Isolated: before 0201 the 'booking_refunded' type is not in the CHECK list yet; that must not undo the refund.
+      await safeNotifyIsolated({
+        recipient: rows[0].owner_user_id,
+        actor: userId,
+        type: "booking_refunded",
+        subjectRef: String(appointmentId),
+        body: bookingNotifyBody({
+          service: rows[0].service_name ?? null,
+          provider: rows[0].provider_name ?? null,
+          date: rows[0].appointment_date,
+          time: rows[0].appointment_time,
+        }),
+      });
+      return Response.json({ refund: { refunded: true, payment_id: payRows[0].id } });
     }
 
     if (action === "complete") {
