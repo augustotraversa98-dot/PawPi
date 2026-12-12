@@ -1295,7 +1295,8 @@ export default function NotificationsScreen() {
                         style={{
                           flexDirection: "row",
                           alignItems: "center",
-                          backgroundColor: displayInfo?.color || COLORS.sage,
+                          // Brand coral for every reminder's action (the type colour made "Mark given" purple, R2-07).
+                          backgroundColor: COLORS.coral,
                           borderRadius: RADIUS.control,
                           paddingHorizontal: SPACING.md,
                           paddingVertical: SPACING.sm,

@@ -446,11 +446,8 @@ export default function FeedScreen() {
         onDelete={() => detailPostLive && handleConfirmDelete(detailPostLive)}
         onClose={() => setDetailPost(null)}
         onToggleLike={toggleDetailPaw}
-        onOpenBarks={() => {
-          // The live copy, so a caption just edited here shows in Barks too (QA night N-03).
-          setBarkPost(detailPostLive);
-          setDetailPost(null);
-        }}
+        // Barks open over the post (live copy, so a caption just edited shows there too, QA night N-03).
+        onBarkAdded={handleBarkAddedWithUpdate}
         onOpenProfile={() => {
           if (detailPost) {
             openProfile(detailPost);

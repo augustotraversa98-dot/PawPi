@@ -1,5 +1,4 @@
-import React, { useState, useEffect } from "react";
-import { withFriendlyError } from "@/utils/withFriendlyError";
+import React, { useState } from "react";
 import { COLORS } from "@/constants/theme";
 import {
   View,
@@ -7,9 +6,6 @@ import {
   TouchableOpacity,
   ScrollView,
   Alert,
-  Platform,
-  Linking,
-  AppState,
 } from "react-native";
 import { Switch } from "@/components/ui/Switch";
 import {
@@ -18,12 +14,11 @@ import {
   Clock,
   Volume2,
   Smartphone,
-  CheckCircle,
-  AlertCircle,
 } from "lucide-react-native";
 import * as Notifications from "expo-notifications";
 import useBottomClearance from "@/hooks/useBottomClearance";
 import DogReminderSwitches from "./DogReminderSwitches";
+import NotificationPermissionCard from "@/components/NotificationPermissionCard";
 import { useTranslation } from "react-i18next";
 
 const C = {
@@ -50,74 +45,6 @@ export default function SettingsTab() {
   // (like quiet hours) until they are wired to the scheduler; per-dog switches below are real.
   const SHOW_UNWIRED_PREFS = false;
   const [soundEnabled, setSoundEnabled] = useState(true);
-  const [permissionStatus, setPermissionStatus] = useState(null);
-
-  useEffect(() => {
-    checkPermissionStatus();
-    // Coming back from the phone's settings ("Open Settings" below) must show the new state:
-    // the card used to keep saying "disabled" after the owner switched notifications on.
-    const sub = AppState.addEventListener("change", (next) => {
-      if (next === "active") checkPermissionStatus();
-    });
-    return () => sub?.remove?.();
-  }, []);
-
-  const checkPermissionStatus = async () => {
-    try {
-      const { status } = await Notifications.getPermissionsAsync();
-      setPermissionStatus(status);
-    } catch {
-      // Unknown state: keep whatever the card shows (the card hides itself while null).
-    }
-  };
-
-  const handleNotificationPermission = withFriendlyError(async () => {
-    const { status: existingStatus } =
-      await Notifications.getPermissionsAsync();
-
-    let finalStatus = existingStatus;
-
-    if (existingStatus !== "granted") {
-      const { status } = await Notifications.requestPermissionsAsync();
-      finalStatus = status;
-    }
-
-    setPermissionStatus(finalStatus);
-
-    if (finalStatus === "granted") {
-      Alert.alert(
-        t("reminderSettings.enabledTitle", "✅ Notifications Enabled"),
-        t(
-          "reminderSettings.enabledBody",
-          "PawPi can now remind you about feeding, walks, medication, and photo checks so your pet's care routine stays on track.",
-        ),
-      );
-    } else {
-      Alert.alert(
-        t("reminderSettings.permissionNeededTitle", "Permission Needed"),
-        t(
-          "reminderSettings.permissionNeededBody",
-          "To receive reminders, please enable notifications in your device settings.",
-        ),
-        [
-          { text: t("reminderSettings.maybeLater", "Maybe Later"), style: "cancel" },
-          {
-            text: t("reminderSettings.openSettings", "Open Settings"),
-            onPress: () => {
-              // iOS: the app's notification settings. Android: the app's system settings page
-              // (Notifications is one tap in) — this button used to do nothing there.
-              if (Platform.OS === "ios") {
-                Notifications.openSettingsAsync();
-              } else {
-                Linking.openSettings().catch(() => {});
-              }
-            },
-          },
-        ],
-      );
-    }
-  });
-
   const handleQuietHoursConfig = () => {
     Alert.alert(
       t("reminderSettings.quietHours", "Quiet Hours"),
@@ -222,80 +149,6 @@ export default function SettingsTab() {
     </View>
   );
 
-  const PermissionStatusCard = () => {
-    if (!permissionStatus) return null;
-
-    const isGranted = permissionStatus === "granted";
-    const StatusIcon = isGranted ? CheckCircle : AlertCircle;
-    const statusColor = isGranted ? C.sage : C.coral;
-    const statusBg = isGranted ? "#E8F5E9" : "#FFF3F0";
-    const statusBorder = isGranted ? "#C8E6C9" : "#FFCCC7";
-
-    return (
-      <View
-        style={{
-          backgroundColor: statusBg,
-          borderRadius: 16,
-          padding: 16,
-          borderWidth: 1,
-          borderColor: statusBorder,
-          marginBottom: 20,
-          flexDirection: "row",
-          alignItems: "center",
-        }}
-      >
-        <StatusIcon size={24} color={statusColor} style={{ marginRight: 12 }} />
-        <View style={{ flex: 1 }}>
-          <Text
-            style={{
-              fontSize: 14,
-              fontWeight: "700",
-              color: isGranted ? "#2E7D32" : "#D32F2F",
-              marginBottom: 2,
-            }}
-          >
-            {isGranted
-              ? t("reminderSettings.statusEnabled", "Notifications Enabled")
-              : t("reminderSettings.statusDisabled", "Notifications Disabled")}
-          </Text>
-          <Text
-            style={{
-              fontSize: 12,
-              color: isGranted ? "#558B2F" : "#B71C1C",
-              lineHeight: 18,
-            }}
-          >
-            {isGranted
-              ? t(
-                  "reminderSettings.statusEnabledBody",
-                  "You'll receive reminders for your pet's care routine",
-                )
-              : t(
-                  "reminderSettings.statusDisabledBody",
-                  "Enable notifications to receive reminders",
-                )}
-          </Text>
-        </View>
-        {!isGranted && (
-          <TouchableOpacity
-            accessibilityRole="button"
-            onPress={handleNotificationPermission}
-            style={{
-              backgroundColor: C.coral,
-              borderRadius: 10,
-              paddingHorizontal: 14,
-              paddingVertical: 8,
-            }}
-          >
-            <Text style={{ fontSize: 12, fontWeight: "700", color: "#FFF" }}>
-              {t("reminderSettings.enable", "Enable")}
-            </Text>
-          </TouchableOpacity>
-        )}
-      </View>
-    );
-  };
-
   return (
     <ScrollView style={{ flex: 1 }} contentContainerStyle={{ padding: 16, paddingBottom: bottomClearance + 16 }}>
       {/* Header */}
@@ -316,7 +169,7 @@ export default function SettingsTab() {
       </View>
 
       {/* Permission Status */}
-      <PermissionStatusCard />
+      <NotificationPermissionCard />
 
       {/* DEV-only diagnostic — fastest on-device proof local notifications fire */}
       {__DEV__ && (

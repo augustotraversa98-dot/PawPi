@@ -65,6 +65,9 @@ export default function StoreHeader({
         {provider.slug ? (
           <Text
             testID="storefront-handle"
+            // One line: a long generated slug wrapped onto two (QA 2026-12-12 R2-18).
+            numberOfLines={1}
+            ellipsizeMode="middle"
             style={[TYPE.footnote, { color: COLORS.coral, fontWeight: "700", marginTop: 2 }]}
           >
             @{provider.slug}

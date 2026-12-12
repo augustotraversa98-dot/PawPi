@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useState } from "react";
+import { formatLocalDateTime } from "@/utils/localeDateTime";
 import { View, Text, TouchableOpacity } from "react-native";
 import { useRouter } from "expo-router";
 import { useFocusEffect } from "@react-navigation/native";
@@ -70,7 +71,7 @@ function SeeAll({ testID, open, count, onPress }) {
 }
 
 export default function QuickAddEntries({ onSaved }) {
-  const { t, i18n } = useTranslation();
+  const { t } = useTranslation();
   const router = useRouter();
   const userId = useAuthStore((s) => s.auth?.user?.id);
   const [entries, setEntries] = useState([]);
@@ -86,14 +87,10 @@ export default function QuickAddEntries({ onSaved }) {
   }, [userId]);
   useFocusEffect(load);
 
+  // 24-hour, day first, in the app language ("12 dic, 18:46"; it showed "6:46 p. m.", QA 2026-12-12 R2-15).
   const when = (ms) => {
     try {
-      return new Date(ms).toLocaleString(String(i18n?.language || "es").startsWith("en") ? "en-US" : "es-AR", {
-        day: "numeric",
-        month: "short",
-        hour: "2-digit",
-        minute: "2-digit",
-      });
+      return formatLocalDateTime(ms, { day: "numeric", month: "short", year: undefined });
     } catch {
       return "";
     }

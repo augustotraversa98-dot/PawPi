@@ -54,3 +54,25 @@ describe("unread counter (F1-10)", () => {
     expect(useSocialPetStore.getState().unreadNotificationCount).toBe(1);
   });
 });
+
+// QA 2026-12-12 R2-08: after switching to English the bell still read "Hora de la medicación · Marcar aplicada".
+describe("languageRefreshPatch", () => {
+  const { languageRefreshPatch } = require("./reminderNotificationSync");
+  const regenerated = { title: "Medication time 💊", message: "Time for Amoxicillin.", actionLabel: "Mark as given" };
+
+  it("rewrites a waiting row written in another language", () => {
+    const row = { id: "n1", title: "Hora de la medicación 💊", lang: "es", status: null };
+    expect(languageRefreshPatch(row, regenerated, "en")).toEqual({ ...regenerated, lang: "en" });
+  });
+
+  it("rewrites a row from before rows carried a language", () => {
+    expect(languageRefreshPatch({ id: "n1", title: "x" }, regenerated, "en")).toEqual({ ...regenerated, lang: "en" });
+  });
+
+  it("leaves a row already in the current language, an answered row, and unknown states alone", () => {
+    expect(languageRefreshPatch({ id: "n1", lang: "en" }, regenerated, "en")).toBeNull();
+    expect(languageRefreshPatch({ id: "n1", lang: "es", status: "given" }, regenerated, "en")).toBeNull();
+    expect(languageRefreshPatch({ id: "n1", lang: "es" }, null, "en")).toBeNull();
+    expect(languageRefreshPatch({ id: "n1", lang: "es" }, regenerated, null)).toBeNull();
+  });
+});

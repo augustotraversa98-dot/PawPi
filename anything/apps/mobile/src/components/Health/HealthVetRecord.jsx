@@ -2115,21 +2115,21 @@ export default function HealthVetRecord() {
         {/* Access Control Message */}
         <View
           style={{
-            backgroundColor: "#E3F2FD",
+            backgroundColor: COLORS.sand,
             borderRadius: 16,
             padding: 16,
             marginBottom: 24,
             borderWidth: 1.5,
-            borderColor: "#BBDEFB",
+            borderColor: MATERIALS.hairline,
             flexDirection: "row",
             gap: 12,
           }}
         >
-          <ShieldCheck size={20} color="#1976D2" style={{ marginTop: 2 }} />
+          <ShieldCheck size={20} color={COLORS.coral} style={{ marginTop: 2 }} />
           <Text
             style={{
               fontSize: 13,
-              color: "#0D47A1",
+              color: COLORS.warmBrown,
               lineHeight: 19,
               flex: 1,
               fontWeight: "600",

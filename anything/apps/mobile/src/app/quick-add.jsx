@@ -9,6 +9,7 @@ import { ChevronLeft } from "lucide-react-native";
 import { COLORS, TYPE, RADIUS, SPACING, MATERIALS } from "@/constants/theme";
 import { Button } from "@/components/ui";
 import KeyboardAwareScrollView from "@/components/KeyboardAwareScrollView";
+import KeyboardRevealTarget from "@/components/KeyboardRevealTarget";
 import ReviewItemCard from "@/components/SmartEntry/ReviewItemCard";
 import SavedSummary from "@/components/SmartEntry/SavedSummary";
 import FollowUpCard from "@/components/SmartEntry/FollowUpCard";
@@ -556,6 +557,8 @@ export default function QuickAddScreen() {
               if (help) setHelp(null);
             }}
             editable={!reading}
+            // Opened to write (Voz → Escribir): the keyboard is up straight away (QA 2026-12-12 R2-10).
+            autoFocus={params.focus === "1" && !guided && !hasText}
             multiline
             maxLength={MAX_TEXT_LENGTH}
             placeholder={guided ? t("smartEntry.guided.placeholder") : `${t("smartEntry.example1")}\n${t("smartEntry.example2")}`}
@@ -629,7 +632,10 @@ export default function QuickAddScreen() {
               <Text style={[TYPE.subhead, { color: COLORS.mutedBrown }]}>{t("smartEntry.reading")}</Text>
             </View>
           ) : (
-            <Button testID="quick-add-review" title={t("smartEntry.review")} onPress={handleReview} disabled={!canReview} />
+            // Kept above the keyboard while typing (QA 2026-12-12 R2-05).
+            <KeyboardRevealTarget>
+              <Button testID="quick-add-review" title={t("smartEntry.review")} onPress={handleReview} disabled={!canReview} />
+            </KeyboardRevealTarget>
           )}
           {guided && !reading && (
             <Button testID="quick-add-guided-skip" variant="ghost" title={t("smartEntry.guided.skip")} onPress={nextQuestion} />

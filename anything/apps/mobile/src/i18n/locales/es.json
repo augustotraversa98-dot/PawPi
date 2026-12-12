@@ -1540,7 +1540,7 @@
     "title": "Recordatorios y rutinas",
     "subtitle": "Configurá el plan de cuidados de tu mascota y tus preferencias de recordatorios",
     "tabRoutines": "Rutinas",
-    "tabSettings": "Ajustes"
+    "tabSettings": "Notificaciones"
   },
   "notifications": {
     "emergencyTitle": "Alguien encontró a {{name}}",
@@ -2035,7 +2035,7 @@
       "adoption": "Adopción",
       "pet_friendly": "Lugar pet friendly"
     },
-    "freeOn": "Turnos libres…",
+    "freeOn": "Turnos libres",
     "freeToday": "Hoy",
     "freeTomorrow": "Mañana",
     "nearYou": "cerca tuyo",
@@ -3896,6 +3896,8 @@
       "logManuallyDesc": "Ingresá los detalles del paseo a mano",
       "details": "Detalles del paseo",
       "durationLabel": "Duración (minutos)",
+      "whenLabel": "¿Cuándo empezó?",
+      "futureTime": "Ese horario todavía no llegó. Elegí uno anterior.",
       "distanceLabel": "Distancia (kilómetros)",
       "pace": "Ritmo",
       "energyLabel": "Energía después del paseo",
@@ -5505,7 +5507,7 @@
     "sectionCommunity": "COMUNIDAD",
     "title": "Menú",
     "sectionAccount": "TU CUENTA",
-    "settings": "Configuración",
+    "settings": "Ajustes",
     "registerBusiness": "Registrá tu negocio de mascotas",
     "community": "Comunidad",
     "myHub": "Mi centro",
@@ -7614,7 +7616,7 @@
     "voiceConsent": {
       "title": "Antes de usar tu voz",
       "recognizer": "El reconocimiento de voz de tu teléfono convierte en texto lo que decís. En iPhone esto puede usar servidores de Apple.",
-      "text": "Podés revisar y editar el texto. En «Solo hablar», el texto va al servidor de PawPi y a Anthropic (Claude) apenas terminás de hablar; en «Ver el formulario», cuando tocás Revisar. Claude lo lee para proponer registros y preguntarte lo que falte. Las preguntas de PawPi las puede leer en voz alta nuestro proveedor de voz.",
+      "text": "Podés revisar y editar el texto. En «Conversación», el texto va al servidor de PawPi y a Anthropic (Claude) apenas terminás de hablar; en «Nota de voz», cuando tocás Enviar. Claude lo lee para proponer registros y preguntarte lo que falte. Las preguntas de PawPi las puede leer en voz alta nuestro proveedor de voz.",
       "audio": "PawPi no guarda tu audio. Siempre podés escribir.",
       "privacyLink": "Leer la política de privacidad",
       "allow": "Permitir voz",

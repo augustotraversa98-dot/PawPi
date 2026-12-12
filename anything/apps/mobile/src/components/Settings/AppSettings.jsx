@@ -2,6 +2,7 @@ import React, { useEffect, useState } from "react";
 import { COLORS } from "@/constants/theme";
 import { View, Text, ScrollView, TouchableOpacity, Alert, Linking } from "react-native";
 import { Switch } from "@/components/ui/Switch";
+import NotificationPermissionCard, { useNotificationPermission } from "@/components/NotificationPermissionCard";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useRouter } from "expo-router";
 import { useTranslation } from "react-i18next";
@@ -392,7 +393,9 @@ function AiDocReadingToggle() {
 //
 // Notifications v2: when the server offers owner preferences (its flag is on) a server-backed row for the
 // win-back email consent is added below the local toggles. Default OFF; absent from the UI otherwise.
-function NotificationToggles() {
+// `onTurnOn`: called when a push category is switched ON, so a phone that blocks notifications is
+// asked (or sent to its settings) instead of the switch silently doing nothing (QA 2026-12-12 R2-06).
+function NotificationToggles({ onTurnOn }) {
   const { t } = useTranslation();
   const [prefs, setPrefs] = useState(null);
   const [ownerPrefs, setOwnerPrefs] = useState(null);
@@ -413,6 +416,7 @@ function NotificationToggles() {
   }, []);
 
   const toggleOwner = async (category, value) => {
+    if (value && !String(category).endsWith("_email")) onTurnOn?.();
     setOwnerPrefs((p) => ({ ...(p || {}), [category]: value })); // optimistic
     const ok = await setOwnerCategoryEnabled(category, value);
     if (!ok) setOwnerPrefs((p) => ({ ...(p || {}), [category]: !value })); // roll back: never show a false state
@@ -428,6 +432,7 @@ function NotificationToggles() {
   const stepHour = (field, delta) => changeQuiet({ [field]: (quiet[field] + delta + 24) % 24 });
 
   const toggle = async (category, value) => {
+    if (value) onTurnOn?.();
     setPrefs((p) => ({ ...(p || {}), [category]: value })); // optimistic
     const next = await setCategoryEnabled(category, value);
     setPrefs(next);
@@ -729,7 +734,7 @@ function BusinessNotifRow({ row, enabled, onToggle, isLast, t }) {
   );
 }
 
-function BusinessNotificationToggles() {
+function BusinessNotificationToggles({ onTurnOn }) {
   const { t } = useTranslation();
   const [prefs, setPrefs] = useState(null);
 
@@ -738,6 +743,7 @@ function BusinessNotificationToggles() {
   }, []);
 
   const toggle = async (category, value) => {
+    if (value) onTurnOn?.();
     setPrefs((p) => ({ ...(p || {}), [category]: value })); // optimistic
     const next = await setBusinessCategoryEnabled(category, value);
     setPrefs(next);
@@ -816,6 +822,13 @@ function BusinessNotificationToggles() {
 // categories + the walk-tracking block; Language / Help / Contact / Delete account stay in both.
 export default function AppSettings({ mode = "petOwner" }) {
   const isBusiness = mode === "business";
+  // The phone's notification permission: the switches below are only preferences, so when the phone
+  // blocks notifications the screen says so and offers to turn them on (QA 2026-12-12 R2-06).
+  const notifPermission = useNotificationPermission();
+  const notifBlocked = !!notifPermission.status && !notifPermission.granted;
+  const askNotifIfBlocked = () => {
+    if (notifBlocked) notifPermission.askOrOpenSettings();
+  };
   const insets = useSafeAreaInsets();
   // Keep the last rows / footer clear of the native tab bar (QA 2026-10-16 bug 03).
   const bottomClearance = useBottomClearance();
@@ -1020,8 +1033,15 @@ export default function AppSettings({ mode = "petOwner" }) {
         >
           {t("notifications.title").toUpperCase()}
         </Text>
+        <NotificationPermissionCard permission={notifPermission} hideWhenGranted style={{ marginBottom: 12 }} />
         <SectionCard>
-          {isBusiness ? <BusinessNotificationToggles /> : <NotificationToggles />}
+          <View style={{ opacity: notifBlocked ? 0.55 : 1 }}>
+            {isBusiness ? (
+              <BusinessNotificationToggles onTurnOn={askNotifIfBlocked} />
+            ) : (
+              <NotificationToggles onTurnOn={askNotifIfBlocked} />
+            )}
+          </View>
         </SectionCard>
 
         {!isBusiness && WALK_TRACKING_INTEGRATIONS_ENABLED && (

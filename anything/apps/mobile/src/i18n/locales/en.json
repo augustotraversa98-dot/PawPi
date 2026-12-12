@@ -1540,7 +1540,7 @@
     "title": "Reminders & Routines",
     "subtitle": "Set your pet's care schedule and reminder preferences",
     "tabRoutines": "Routines",
-    "tabSettings": "Settings"
+    "tabSettings": "Notifications"
   },
   "notifications": {
     "emergencyTitle": "Someone found {{name}}",
@@ -2035,7 +2035,7 @@
       "adoption": "Adoption",
       "pet_friendly": "Pet-friendly"
     },
-    "freeOn": "Free on…",
+    "freeOn": "Free slots",
     "freeToday": "Today",
     "freeTomorrow": "Tomorrow",
     "nearYou": "near you",
@@ -3896,6 +3896,8 @@
       "logManuallyDesc": "Enter walk details manually",
       "details": "Walk details",
       "durationLabel": "Duration (minutes)",
+      "whenLabel": "When did it start?",
+      "futureTime": "That time hasn't come yet. Pick an earlier one.",
       "distanceLabel": "Distance (km)",
       "pace": "Pace",
       "energyLabel": "Energy after walk",
@@ -7614,7 +7616,7 @@
     "voiceConsent": {
       "title": "Before you use your voice",
       "recognizer": "Your phone's speech recognition turns what you say into text. On iPhone this can involve Apple's servers.",
-      "text": "You can check and edit the text. In \"Just talk\", the text goes to PawPi's server and to Anthropic (Claude) as soon as you finish talking; in \"See the form\", when you tap Review. Claude reads it to propose records and to ask what's missing. PawPi's questions can be read aloud by our speech provider.",
+      "text": "You can check and edit the text. In \"Conversation\", the text goes to PawPi's server and to Anthropic (Claude) as soon as you finish talking; in \"Voice note\", when you tap Send. Claude reads it to propose records and to ask what's missing. PawPi's questions can be read aloud by our speech provider.",
       "audio": "PawPi does not store your audio. You can always type instead.",
       "privacyLink": "Read the privacy policy",
       "allow": "Allow voice",

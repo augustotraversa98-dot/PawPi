@@ -41,3 +41,11 @@ test("iOS keeps keyboardWillShow / keyboardWillHide", () => {
   expect(Object.keys(handlers).sort()).toEqual(["keyboardWillHide", "keyboardWillShow"]);
   restore();
 });
+
+test("computeAvoidHeight never goes negative or NaN", () => {
+  const { computeAvoidHeight } = require("./KeyboardAvoidingAnimatedView");
+  expect(computeAvoidHeight({ y: 0, height: 640 }, 360)).toBe(280);
+  expect(computeAvoidHeight({ y: 0, height: 300 }, 360)).toBe(0);
+  expect(computeAvoidHeight(null, 360)).toBe(0);
+  expect(computeAvoidHeight({ y: 0, height: 640 }, undefined)).toBe(0);
+});

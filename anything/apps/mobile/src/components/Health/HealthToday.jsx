@@ -798,8 +798,9 @@ export default function HealthToday() {
   // The buttons of a reminder card (Overdue, Snoozed, Next Up). A dose or a meal asks HOW it went right on the card
   // ("Mark given" / "Something was off"), exactly like the Due Soon card: never an OK pop-up (item 2.8).
   const renderCardActions = (reminder, { onSkip, skipLabel } = {}) => {
-    const config = REMINDER_TYPE_CONFIG[reminder.type];
-    const color = config?.color || COLORS.sage;
+    // The main action is always brand coral (it took the reminder type's colour, so "Mark given" was sage,
+    // QA 2026-12-12 R2-07).
+    const color = COLORS.coral;
     const route = routeReminderLog(reminder);
     const choice =
       route.flow === LOG_FLOWS.MEDICAL_CHOICE || route.flow === LOG_FLOWS.FEEDING_CHOICE
@@ -876,7 +877,13 @@ export default function HealthToday() {
               accessibilityRole="button"
               style={outlined}
             >
-              <Text style={[TYPE.callout, { flexShrink: 1, fontWeight: "700", color: COLORS.warmBrown }]}>
+              {/* One line next to Skip: "Something was off" wrapped onto two on a 360 dp phone (R2-20). */}
+              <Text
+                numberOfLines={1}
+                adjustsFontSizeToFit
+                minimumFontScale={0.8}
+                style={[TYPE.callout, { flexShrink: 1, fontWeight: "700", color: COLORS.warmBrown }]}
+              >
                 {option.label}
               </Text>
             </PressableScale>

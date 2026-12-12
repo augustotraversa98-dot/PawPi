@@ -1,6 +1,6 @@
 import { ROUTINE_TYPES } from "@/data/routinesData";
 import { REMINDER_STATUS, getReminderStatus } from "@/data/remindersData";
-import { gt, actionLabel, photoAreaPhrase } from "@/utils/generatedCopy";
+import { gt, actionLabel, photoAreaPhrase, copyLanguage } from "@/utils/generatedCopy";
 
 /**
  * Generate notification from reminder
@@ -34,6 +34,8 @@ export function generateNotificationFromReminder(reminder) {
     priority: reminder.priority,
     timeSensitive: reminder.timeSensitive,
     actionLabel: config.actionLabel,
+    // The language the text above is in: a row still waiting is rewritten after a language switch.
+    lang: copyLanguage(),
     relatedTracker: reminder.relatedTracker,
     relatedBodyArea: reminder.relatedBodyArea,
     relatedEntityId: reminder.routineId,
