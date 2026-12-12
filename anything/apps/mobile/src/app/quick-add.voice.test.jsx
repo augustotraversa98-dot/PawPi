@@ -200,32 +200,17 @@ describe("dictation", () => {
     expect(disabled(screen, "voice-language-en")).toBe(true);
   });
 
-  it("stops by itself after a pause", async () => {
+  it("never stops on a thinking pause in the box (Tats, 2026-12-12): only Stop or the maximum end it", async () => {
     const screen = render(<QuickAddScreen />);
     await dictate(screen);
+    await wait(FIRST_WORDS_MS + 1000);
+    expect(mockSpeech.stop).not.toHaveBeenCalled();
     await say("he ate");
-    await wait(SILENCE_STOP_MS - 100);
+    await wait(SILENCE_STOP_MS * 3);
     expect(mockSpeech.stop).not.toHaveBeenCalled();
-    await say("he ate twice"); // more words restart the pause
-    await wait(SILENCE_STOP_MS - 100);
-    expect(mockSpeech.stop).not.toHaveBeenCalled();
-    await wait(200);
-    expect(mockSpeech.stop).toHaveBeenCalledTimes(1);
+    await say("he ate twice");
     expect(value(screen)).toBe("he ate twice");
-  });
-
-  it("stops when nothing is said, and never runs past the maximum", async () => {
-    const screen = render(<QuickAddScreen />);
-    await dictate(screen);
-    await wait(FIRST_WORDS_MS);
-    expect(mockSpeech.stop).toHaveBeenCalledTimes(1);
-
-    mockSpeech.stop.mockClear();
-    await dictate(screen);
-    for (let ms = 0; ms < MAX_RECORDING_MS; ms += SILENCE_STOP_MS - 500) {
-      await say(`still talking ${ms}`);
-      await wait(SILENCE_STOP_MS - 500);
-    }
+    await wait(MAX_RECORDING_MS);
     expect(mockSpeech.stop).toHaveBeenCalledTimes(1);
     expect(MAX_RECORDING_MS).toBe(60000);
   });

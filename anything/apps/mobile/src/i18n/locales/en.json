@@ -94,13 +94,15 @@
       "editInHealth": "Edit or delete saved records in Health"
     },
     "mode": {
-      "talk": "Just talk",
-      "form": "See the form",
-      "talkHint": "Say it and PawPi asks what's missing, then shows a summary to save.",
-      "formHint": "Your words open in a form to check and edit before PawPi reads them."
+      "conversation": "Conversation",
+      "note": "Voice note",
+      "write": "Write",
+      "conversationHint": "PawPi talks back: it asks, you answer, it asks what's missing. Then you check the form.",
+      "noteHint": "Hold to talk, let go to think, hold again to go on. Tap Send and PawPi builds the form.",
+      "writeHint": "Type it yourself. PawPi turns it into a form to check."
     },
     "title": "Talk to PawPi",
-    "subtitle": "Tap, say it, then check it. Nothing is saved until you confirm.",
+    "subtitle": "Talk, record a voice note or write. You check the form before anything is saved.",
     "yourPet": "your pet",
     "tapToTalk": "Tap to talk",
     "cancel": "Cancel",
@@ -133,7 +135,33 @@
     "typeInstead": "Prefer to type? Write it instead",
     "noPet": "You can search by voice. To log, add your pet first.",
     "notAllowed": "You can search by voice. To log for this pet, ask its owner for edit access.",
-    "offline": "You're offline. Voice needs a connection."
+    "offline": "You're offline. Voice needs a connection.",
+    "convo": {
+      "tap": "Tap to start a conversation",
+      "ask": "What do you want to log for {{name}}?",
+      "more": "Got it. Anything else?",
+      "notHeard": "I didn't hear anything. Tap to try again.",
+      "speaking": "PawPi is talking… tap to answer now.",
+      "listening": "I'm listening. Take your time; tap when you're done.",
+      "thinking": "Got it…",
+      "you": "You"
+    },
+    "note": {
+      "hold": "Hold to talk, or tap to start",
+      "holdMore": "Hold to keep talking, or tap Send",
+      "listening": "Listening… let go (or tap) to pause. Nothing is sent until you tap Send.",
+      "startLabel": "Hold to talk",
+      "pauseLabel": "Pause",
+      "hint": "Hold to talk and let go to pause. A tap starts, the next tap pauses.",
+      "placeholder": "What you say shows up here.",
+      "transcriptLabel": "What you said so far",
+      "send": "Send",
+      "clear": "Clear"
+    },
+    "write": {
+      "tap": "Tap to write it",
+      "startLabel": "Write it"
+    }
   },
   "moderation": {
     "deleteCommentTitle": "Delete comment?",
@@ -3731,9 +3759,25 @@
         "medium": "Medium",
         "large": "Large"
       },
-      "consistencyOptions": { "hard": "Hard", "normal": "Normal", "soft": "Soft", "liquid": "Liquid" },
-      "colorOptions": { "brown": "Brown", "yellow": "Yellow", "green": "Green", "black": "Black", "red": "Red", "other": "Other" },
-      "effortOptions": { "none": "None", "mild": "Mild", "strong": "Strong" }
+      "consistencyOptions": {
+        "hard": "Hard",
+        "normal": "Normal",
+        "soft": "Soft",
+        "liquid": "Liquid"
+      },
+      "colorOptions": {
+        "brown": "Brown",
+        "yellow": "Yellow",
+        "green": "Green",
+        "black": "Black",
+        "red": "Red",
+        "other": "Other"
+      },
+      "effortOptions": {
+        "none": "None",
+        "mild": "Mild",
+        "strong": "Strong"
+      }
     },
     "pee": {
       "title": "Log Pee",
@@ -3761,8 +3805,18 @@
       "notesLabel": "Notes (optional)",
       "submit": "Log Pee Entry",
       "back": "← Back",
-      "volumeOptions": { "small": "Small", "normal": "Normal", "large": "Large" },
-      "colorOptions": { "pale": "Pale", "yellow": "Yellow", "dark": "Dark", "redPink": "Red / pink", "other": "Other" },
+      "volumeOptions": {
+        "small": "Small",
+        "normal": "Normal",
+        "large": "Large"
+      },
+      "colorOptions": {
+        "pale": "Pale",
+        "yellow": "Yellow",
+        "dark": "Dark",
+        "redPink": "Red / pink",
+        "other": "Other"
+      },
       "couldNotSaveNoPet": "Could not save. Please select a pet first.",
       "couldNotSave": "Could not save. Please try again."
     },
@@ -3795,10 +3849,29 @@
       "notesPlaceholder": "What else did you notice?",
       "submit": "Log Digestive Event",
       "back": "← Back",
-      "appearanceOptions": { "food": "Food", "foam": "Foam", "bileYellow": "Bile / yellow", "clearLiquid": "Clear liquid", "blood": "Blood", "other": "Other" },
-      "relationOptions": { "beforeMeal": "Before a meal", "afterMeal": "After a meal", "unknown": "Not sure" },
-      "appetiteOptions": { "normal": "Normal", "reduced": "Ate less", "refusedFood": "Refused food" },
-      "energyOptions": { "normal": "Normal", "low": "Low", "veryLow": "Very low" },
+      "appearanceOptions": {
+        "food": "Food",
+        "foam": "Foam",
+        "bileYellow": "Bile / yellow",
+        "clearLiquid": "Clear liquid",
+        "blood": "Blood",
+        "other": "Other"
+      },
+      "relationOptions": {
+        "beforeMeal": "Before a meal",
+        "afterMeal": "After a meal",
+        "unknown": "Not sure"
+      },
+      "appetiteOptions": {
+        "normal": "Normal",
+        "reduced": "Ate less",
+        "refusedFood": "Refused food"
+      },
+      "energyOptions": {
+        "normal": "Normal",
+        "low": "Low",
+        "veryLow": "Very low"
+      },
       "couldNotSaveNoPet": "Could not save. Please select a pet first.",
       "couldNotSave": "Could not save. Please try again.",
       "cameraPermRequired": "Camera permission is required to take photos.",
@@ -5734,9 +5807,7 @@
       "pastTitle": "Past routines",
       "pastHint": "Routines that already ended, like a finished treatment or a past vet visit. Change the date to bring one back."
     },
-    "scheduleBlock": {
-
-    },
+    "scheduleBlock": {},
     "snooze": {
       "snoozeReminder": "Snooze Reminder",
       "snoozeFor": "Snooze for:",
@@ -5804,9 +5875,7 @@
       "oncePerDay": "Once per day",
       "twicePerDay": "Twice per day"
     },
-    "walk": {
-
-    },
+    "walk": {},
     "wellnessCheck": {
       "trackHealthChangesOverTime": "Track health changes over time",
       "noWellnessChecksYet": "No wellness checks yet",
@@ -5976,12 +6045,8 @@
     }
   },
   "feedUi": {
-    "dayCard": {
-
-    },
-    "postCard": {
-
-    },
+    "dayCard": {},
+    "postCard": {},
     "postDetailModal": {
       "addACaption": "Add a caption ✍️",
       "addABark": "Add a bark 🐾",
@@ -6070,9 +6135,7 @@
       "poo": "💩 Poo",
       "noneRecorded": "None recorded"
     },
-    "welcome": {
-
-    },
+    "welcome": {},
     "wrapped": {
       "yourWrappedIsGrowing": "Your Wrapped is growing",
       "shareSlide": "Share slide",
@@ -6092,9 +6155,7 @@
       "photo": "Photo",
       "noMessagesYet": "No messages yet"
     },
-    "adoption": {
-
-    },
+    "adoption": {},
     "grooming": {
       "grooming": "Grooming ✂️",
       "findAndBookAGroomer": "Find and book a groomer",
@@ -6114,9 +6175,7 @@
       "couldnTLoadVets": "Couldn't load vets",
       "noVetsAvailableYet": "No vets available yet"
     },
-    "walking": {
-
-    },
+    "walking": {},
     "bookingFormModal": {
       "any": "Any",
       "repeatEvery6Weeks": "Repeat every 6 weeks",
@@ -6137,9 +6196,7 @@
     "servicesPanel": {
       "services": "Services"
     },
-    "catalogShared": {
-
-    },
+    "catalogShared": {},
     "shared": {
       "provider": "Provider"
     }
@@ -7516,7 +7573,15 @@
       "bookVetQuery": "vet vaccination",
       "showForm": "See the full form",
       "hideForm": "Show the summary",
-      "weekday": { "sun": "Sun", "mon": "Mon", "tue": "Tue", "wed": "Wed", "thu": "Thu", "fri": "Fri", "sat": "Sat" }
+      "weekday": {
+        "sun": "Sun",
+        "mon": "Mon",
+        "tue": "Tue",
+        "wed": "Wed",
+        "thu": "Thu",
+        "fri": "Fri",
+        "sat": "Sat"
+      }
     },
     "voice": {
       "start": "Dictate",
@@ -7635,7 +7700,7 @@
       "next": "Next question",
       "doneTitle": "That's everything for now",
       "doneBody": "{{name}}'s records and reminders are in Health. You can add more any time with Quick add.",
-            "topic": {
+      "topic": {
         "rabies": "Rabies vaccine (required by law): done? When?",
         "core_vaccine": "Core vaccines (e.g. séxtuple or triple felina, recommended by vets): done? When?",
         "deworming": "Deworming: when was the last one?",
@@ -7776,8 +7841,15 @@
       "usual": "How it was"
     },
     "choice": {
-      "appetite": { "low": "Ate less", "normal": "Normal", "high": "Ate more" },
-      "usual": { "usual": "Same as usual", "changed": "Something changed" },
+      "appetite": {
+        "low": "Ate less",
+        "normal": "Normal",
+        "high": "Ate more"
+      },
+      "usual": {
+        "usual": "Same as usual",
+        "changed": "Something changed"
+      },
       "weight_unit": {
         "kg": "kg",
         "lbs": "lb"
@@ -7829,7 +7901,13 @@
         "every_6_months": "Every 6 months",
         "yearly": "Yearly"
       }
-    }
+    },
+    "talk": {
+      "understood_one": "I noted {{count}} thing.",
+      "understood_other": "I noted {{count}} things.",
+      "done": "That's everything. Check the form and save it, or keep it as a draft."
+    },
+    "saveDraft": "Keep as draft"
   },
   "onboardingSetup": {
     "interview": {
@@ -8006,8 +8084,7 @@
         "vet": "Vet appointment"
       }
     }
-  }
-,
+  },
   "carePlans": {
     "sentTitle": "{{vet}} sent a treatment for {{name}}",
     "yourVet": "Your vet",

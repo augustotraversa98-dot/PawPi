@@ -7,17 +7,43 @@
 // Nothing here logs a word of what is said.
 //
 // Live voice (`live`, from the server's status): when the build has the live audio module, the take is streamed instead to
-// AssemblyAI Realtime (Veterinary Mode) and the words land in the box WHILE the person talks. It stops by itself
-// SILENCE_STOP_MS after they finish a thought, or FIRST_WORDS_MS when nothing is said, like the phone's own dictation. If
-// live does not start (older build, no module, server says no, socket refused) the same tap records a file as before, so
-// the person never sees a difference except speed.
+// AssemblyAI Realtime (Veterinary Mode) and the words land in the box WHILE the person talks. If live does not start
+// (older build, no module, server says no, socket refused) the same tap records a file as before.
+//
+// Never drop speech (2026-12-12, "I paused to think and the second part was lost"):
+//   • The microphone starts FIRST and keeps what is said while the live line opens; that audio is sent as soon as it is open
+//     (at most twice real time, so the provider never sees a burst). The first words are no longer lost to the connect.
+//   • start({ autoStop: false }) never stops on a pause: the person says when they are done (tap again, release the hold,
+//     "Enviar"). Hold-to-talk, the Voice note and Quick add's box use this.
+//   • start({ autoStop: true }) (the conversation's turns, short follow-up answers) stops after `pauseMs` of real quiet:
+//     both no new words AND no voice on the microphone (its loudness), so a thinking pause with a breath or an "eh..." keeps
+//     the turn open. Before any word, FIRST_WORDS_MS.
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { AppState } from "react-native";
 import { DEFAULT_MAX_SECONDS, reportLiveUsage, requestLiveSession, transcribeRecording } from "@/utils/smartEntry/api";
 import { floatToPcm16, LIVE_BUFFER_LENGTH, LIVE_SAMPLE_RATE, loadLiveAudio } from "@/utils/smartEntry/liveAudio";
 import { createLiveSession } from "@/utils/smartEntry/liveSession";
-import { FIRST_WORDS_MS, SILENCE_STOP_MS } from "@/hooks/useVoiceInput";
+import { FIRST_WORDS_MS } from "@/hooks/useVoiceInput";
+
+// Quiet after the last words (and after the last sound of a voice) before an autoStop take ends.
+export const LIVE_PAUSE_MS = 5000;
+// Loudness (RMS of the -1…1 samples) above which the microphone hears a voice, not a quiet room.
+export const VOICE_RMS = 0.02;
+// What the microphone keeps while the live line opens: at most 30 s (300 chunks of 100 ms).
+const MAX_PENDING_CHUNKS = 300;
+
+/** Loudness of one chunk of float samples (0…1). */
+export function rmsOf(samples) {
+  const n = samples?.length ?? 0;
+  if (!n) return 0;
+  let sum = 0;
+  for (let i = 0; i < n; i += 1) {
+    const v = Number(samples[i]) || 0;
+    sum += v * v;
+  }
+  return Math.sqrt(sum / n);
+}
 
 // The native modules are looked up when a take starts, not at import: a screen that never records (or a test, or a build
 // without them) never loads them.
@@ -123,6 +149,9 @@ export function useRecordedVoiceInput({ onText, maxLength = 2000, maxSeconds = D
       reset();
       return;
     }
+    // Still opening the live line: the microphone stops now (startLive sees `cancelled` and lets go of the rest).
+    if (current.recorder) stopLiveRecorder(current);
+    current.session?.abort?.();
     const recording = current.recording;
     reset();
     recording
@@ -143,6 +172,12 @@ export function useRecordedVoiceInput({ onText, maxLength = 2000, maxSeconds = D
         setSecondsLeft(null);
       }
       await stopLiveRecorder(current);
+      // What the microphone kept while the line opened goes out before the end (twice real time, never a burst).
+      const pending = current.pending || [];
+      while (pending.length > 0 && current.session?.isOpen?.()) {
+        for (let i = 0; i < 2 && pending.length > 0; i += 1) current.session.sendAudio(pending.shift());
+        if (pending.length > 0) await new Promise((resolve) => setTimeout(resolve, 100));
+      }
       const result = await current.session.finish();
       const seconds = Number.isFinite(result.seconds) ? result.seconds : (Date.now() - current.startedAt) / 1000;
       reportLiveUsage({ seconds, ok: true });
@@ -150,7 +185,11 @@ export function useRecordedVoiceInput({ onText, maxLength = 2000, maxSeconds = D
       if (session.current === current) reset();
       return;
     }
-    if (!current.recording) return;
+    // Released (or tapped) before the take was listening: it finishes as soon as it starts, with what was said.
+    if (!current.recording) {
+      current.stopAsked = true;
+      return;
+    }
     current.stopping = true;
     clearTimers(current);
     if (alive.current) {
@@ -189,52 +228,50 @@ export function useRecordedVoiceInput({ onText, maxLength = 2000, maxSeconds = D
     current.max = setTimeout(stop, Math.max(1000, limit * 1000 - 500));
   };
 
+  // autoStop takes: (re)start the countdown to stop. Mid-sentence there is none; the end of a thought starts `pauseMs`.
+  const arm = (current, ms) => {
+    clearTimeout(current.quiet);
+    current.quietMs = null;
+    if (!current.autoStop || current.stopping || current.cancelled) return;
+    current.quietMs = ms;
+    current.armedAt = Date.now();
+    current.quiet = setTimeout(stop, ms);
+  };
+  const disarm = (current) => {
+    clearTimeout(current.quiet);
+    current.quietMs = null;
+  };
+
+  /** One chunk from the microphone: queued while the line opens, then sent (the backlog at most twice real time). */
+  const onChunk = (current, samples) => {
+    if (current.cancelled) return;
+    // A voice on the microphone keeps a pending stop away (a breath, an "eh...", words not transcribed yet).
+    if (current.quietMs && rmsOf(samples) >= VOICE_RMS && Date.now() - (current.armedAt || 0) >= 400) arm(current, current.quietMs);
+    const pending = current.pending;
+    pending.push(floatToPcm16(samples));
+    if (pending.length > MAX_PENDING_CHUNKS) pending.shift();
+    const live = current.session;
+    if (!live?.isOpen?.()) return;
+    for (let i = 0; i < 2 && pending.length > 0; i += 1) live.sendAudio(pending.shift());
+  };
+
   /**
    * Try the live path. "listening" = live is on; "done" = handled (cancelled, or a limit that a recording would hit too);
-   * "fallback" = record a file instead. Never throws.
+   * "fallback" = record a file instead. Never throws. The microphone starts first, so nothing said while the line opens
+   * is lost.
    */
   const startLive = async (current) => {
     const audio = loadLiveAudio();
     if (!audio) return "fallback";
-    const answer = await requestLiveSession({ language: current.language, keyterms: keytermsRef.current, petId: petIdRef.current });
-    if (current.cancelled || !alive.current) return "done";
-    if (!answer.ok) {
-      if (answer.reason !== "busy") return "fallback";
-      reset();
-      setProblem("busy");
-      return "done";
-    }
-    const liveSession = createLiveSession({
-      url: answer.url,
-      onText: (said) => {
-        if (current.cancelled || current.stopping || !alive.current) return;
-        current.wrote = true;
-        onTextRef.current(join(current.base, said).slice(0, maxLength));
-      },
-      onSpeech: () => {
-        current.heard = true;
-        clearTimeout(current.quiet);
-      },
-      // They finished a thought: stop after a pause, unless they go on.
-      onTurnEnd: () => {
-        clearTimeout(current.quiet);
-        current.quiet = setTimeout(stop, SILENCE_STOP_MS);
-      },
-      // The line dropped mid-take: keep what came in.
-      onClose: () => {
-        if (!current.stopping && !current.cancelled) stop();
-      },
-    });
-    try {
-      await liveSession.connect();
-    } catch {
-      return current.cancelled || !alive.current ? "done" : "fallback";
-    }
-    if (current.cancelled || !alive.current) {
-      liveSession.abort();
-      return "done";
-    }
     current.audio = audio;
+    current.pending = [];
+    const giveUp = async (outcome) => {
+      current.session?.abort?.();
+      current.session = null;
+      await stopLiveRecorder(current);
+      return outcome;
+    };
+    // 1. The microphone, straight away.
     try {
       audio.AudioManager.setSystemOptions?.({
         ios: { category: "playAndRecord", mode: "default", options: ["defaultToSpeaker", "allowBluetoothHFP"] },
@@ -246,34 +283,67 @@ export function useRecordedVoiceInput({ onText, maxLength = 2000, maxSeconds = D
         { sampleRate: LIVE_SAMPLE_RATE, bufferLength: LIVE_BUFFER_LENGTH, channelCount: 1 },
         (event) => {
           const samples = event?.buffer?.getChannelData?.(0);
-          if (samples) liveSession.sendAudio(floatToPcm16(samples));
+          if (samples) onChunk(current, samples);
         },
       );
       if (ready?.status === "error") throw new Error("audio callback refused");
       const started = await recorder.start();
       if (started?.status === "error") throw new Error("recorder refused");
     } catch {
-      liveSession.abort();
-      await stopLiveRecorder(current);
-      return current.cancelled || !alive.current ? "done" : "fallback";
+      return giveUp(current.cancelled || !alive.current ? "done" : "fallback");
     }
-    if (current.cancelled || !alive.current) {
-      liveSession.abort();
-      await stopLiveRecorder(current);
+    if (current.cancelled || !alive.current) return giveUp("done");
+    // Listening already: the words show once the line is open.
+    if (alive.current) setStatus("listening");
+    // 2. The line.
+    const answer = await requestLiveSession({ language: current.language, keyterms: keytermsRef.current, petId: petIdRef.current });
+    if (current.cancelled || !alive.current) return giveUp("done");
+    if (!answer.ok) {
+      if (answer.reason !== "busy") return giveUp("fallback");
+      await giveUp("done");
+      reset();
+      setProblem("busy");
       return "done";
     }
-    current.kind = "live";
+    const liveSession = createLiveSession({
+      url: answer.url,
+      onText: (said) => {
+        if (current.cancelled || current.stopping || !alive.current) return;
+        current.wrote = true;
+        onTextRef.current(join(current.base, said).slice(0, maxLength));
+      },
+      // Words are coming: mid-sentence, nothing ends the take.
+      onSpeech: () => {
+        current.heard = true;
+        disarm(current);
+      },
+      // They finished a thought: stop after a real pause, unless they go on.
+      onTurnEnd: () => arm(current, current.pauseMs),
+      // The line dropped mid-take: keep what came in.
+      onClose: () => {
+        if (!current.stopping && !current.cancelled) stop();
+      },
+    });
     current.session = liveSession;
+    try {
+      await liveSession.connect();
+    } catch {
+      return giveUp(current.cancelled || !alive.current ? "done" : "fallback");
+    }
+    if (current.cancelled || !alive.current) return giveUp("done");
+    current.kind = "live";
     listen(current, Math.max(1, Math.min(DEFAULT_MAX_SECONDS, Number(maxSeconds) || DEFAULT_MAX_SECONDS, answer.maxSeconds)));
-    // Nothing said at all: give up quietly, like dictation does.
-    current.quiet = setTimeout(stop, FIRST_WORDS_MS);
+    // Nothing said at all: give up quietly, like dictation does (autoStop takes only).
+    arm(current, FIRST_WORDS_MS);
+    // Released (or tapped) while the line was opening: finish now, with what was said meanwhile.
+    if (current.stopAsked) stop();
     return "listening";
   };
 
   const start = useCallback(
-    async ({ base = "", language }) => {
+    async ({ base = "", language, autoStop = true, pauseMs = LIVE_PAUSE_MS } = {}) => {
       if (session.current) return;
-      const current = { base, language, cancelled: false, stopping: false, recording: null, kind: "file" };
+      const current = { base, language, autoStop, pauseMs, cancelled: false, stopping: false, recording: null, kind: "file" };
       session.current = current;
       setProblem(null);
       setStatus("starting");
@@ -300,6 +370,7 @@ export function useRecordedVoiceInput({ onText, maxLength = 2000, maxSeconds = D
           return;
         }
         listen(current, Math.max(1, Math.min(DEFAULT_MAX_SECONDS, Number(maxSeconds) || DEFAULT_MAX_SECONDS)));
+        if (current.stopAsked) stop();
       } catch {
         if (session.current === current) reset();
         if (alive.current) setProblem("failed");
@@ -307,7 +378,6 @@ export function useRecordedVoiceInput({ onText, maxLength = 2000, maxSeconds = D
     },
     [maxSeconds, reset, stop, live],
   );
-
   useEffect(() => {
     alive.current = true;
     const subscription = AppState.addEventListener("change", (state) => {

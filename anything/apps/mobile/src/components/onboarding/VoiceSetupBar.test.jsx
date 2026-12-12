@@ -74,7 +74,7 @@ test("the first step invites the whole description; what was said goes to the se
   const screen = render(<VoiceSetupBar {...props} />);
   expect(screen.getByText("Just tell me about your pet")).toBeTruthy();
   await speak(screen, screen.rerender, props, "Es una periquito, se llama Phoebe");
-  expect(mockVoice.start).toHaveBeenCalledWith({ base: "", language: "en" });
+  expect(mockVoice.start).toHaveBeenCalledWith({ base: "", language: "en", autoStop: false });
   await waitFor(() => expect(onFields).toHaveBeenCalledWith({ name: "Phoebe", species: "bird" }));
   expect(mockProfile).toHaveBeenCalledWith(expect.objectContaining({ text: "Es una periquito, se llama Phoebe", asking: "name" }));
 });

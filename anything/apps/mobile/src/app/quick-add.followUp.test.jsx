@@ -1,5 +1,5 @@
 // Quick add follow-up conversation: one question at a time, chips and spoken answers fill the cards, "which days",
-// "repeats or a single dose", the vet offer, and talk mode (?talk=1: Review runs by itself, cards are a summary).
+// "repeats or a single dose", the vet offer, and the Voice tab's Conversación / Nota de voz (Review runs by itself).
 import React from "react";
 import { render, fireEvent, waitFor, act } from "@testing-library/react-native";
 
@@ -217,31 +217,71 @@ describe("le dimos la antirrábica, volver a dar dentro de 6 meses", () => {
   });
 });
 
-describe("talk mode (?talk=1)", () => {
-  beforeEach(() => {
-    proposal = {
-      items: [{ id: "i1", type: "weight", fields: { weight: 12.4, weight_unit: "kg", date: "2026-12-10" }, source_quote: "Mango pesa 12,4 kg", confidence: "high", missing: [] }],
-      questions: [],
-    };
-  });
+describe("from the Voice tab: Conversación (?conversation=1) and Nota de voz (?review=1)", () => {
+  const weight = {
+    items: [{ id: "i1", type: "weight", fields: { weight: 12.4, weight_unit: "kg", date: "2026-12-10" }, source_quote: "Mango pesa 12,4 kg", confidence: "high", missing: [] }],
+    questions: [],
+  };
+  const parses = () => global.fetch.mock.calls.filter(([url]) => url === "/api/smart-entry/parse");
 
-  it("Review runs by itself, the card is a summary, and the full form is one tap away", async () => {
-    mockParams = { text: "Mango pesa 12,4 kg", talk: "1" };
+  it("conversation, nothing missing: Review runs by itself, PawPi says what it noted and the full form opens", async () => {
+    proposal = weight;
+    mockParams = { text: "Mango pesa 12,4 kg", conversation: "1" };
     const screen = render(<QuickAddScreen />);
     await waitFor(() => screen.getByTestId("quick-add-save"));
-    expect(global.fetch.mock.calls.filter(([url]) => url === "/api/smart-entry/parse")).toHaveLength(1);
-    expect(JSON.parse(global.fetch.mock.calls.find(([url]) => url === "/api/smart-entry/parse")[1].body).input).toBe("voice");
-    expect(screen.getByTestId("summary-i1").props.children).toContain("12,4");
-    expect(screen.queryByTestId("i1-weight")).toBeNull();
-    await press(screen, "quick-add-toggle-form");
+    expect(parses()).toHaveLength(1);
+    expect(JSON.parse(parses()[0][1].body).input).toBe("voice");
+    await waitFor(() => screen.getByTestId("quick-add-talk-line"));
+    expect(screen.getByText("Anoté 1 cosa. Listo, eso es todo. Revisá el formulario y guardalo, o dejalo como borrador.")).toBeTruthy();
     expect(screen.getByTestId("i1-weight")).toBeTruthy();
+    // Not now: it stays a draft on the Voice tab.
+    expect(screen.getByTestId("quick-add-save-draft")).toBeTruthy();
   });
 
-  it("without talk=1 nothing is sent until Review (the form mode)", async () => {
+  it("conversation with a question: a short summary while PawPi asks, then the full form", async () => {
+    proposal = {
+      items: [
+        { id: "i1", type: "health_log", fields: { log_kind: "walk", date: "2026-12-07", end_date: "2026-12-10" }, source_quote: "esta semana Mango corrió", confidence: "high", missing: ["days"], ask_days: true, period_days: 4 },
+      ],
+      questions: [{ item_id: "i1", field: "days", text: "¿Qué días corrió Mango?" }],
+    };
+    mockParams = { text: "esta semana Mango corrió", conversation: "1" };
+    const screen = render(<QuickAddScreen />);
+    await waitFor(() => screen.getByTestId("quick-add-save"));
+    expect(question(screen)).toBe("¿Qué días corrió Mango?");
+    expect(screen.queryByTestId("quick-add-talk-line")).toBeNull();
+    expect(screen.getByTestId("summary-i1")).toBeTruthy();
+    await press(screen, "follow-up-all-days");
+    expect(question(screen)).toBeNull();
+    await waitFor(() => screen.getByTestId("quick-add-talk-line"));
+    expect(screen.getByText("Listo, eso es todo. Revisá el formulario y guardalo, o dejalo como borrador.")).toBeTruthy();
+    expect(screen.queryByTestId("summary-i1")).toBeNull();
+  });
+
+  it("older links (?talk=1) are a conversation too", async () => {
+    proposal = weight;
+    mockParams = { text: "Mango pesa 12,4 kg", talk: "1" };
+    const screen = render(<QuickAddScreen />);
+    await waitFor(() => screen.getByTestId("quick-add-talk-line"));
+    expect(parses()).toHaveLength(1);
+  });
+
+  it("voice note (?review=1): Review runs by itself and the full form shows, with no spoken lines", async () => {
+    proposal = weight;
+    mockParams = { text: "Mango pesa 12,4 kg", review: "1" };
+    const screen = render(<QuickAddScreen />);
+    await waitFor(() => screen.getByTestId("quick-add-save"));
+    expect(parses()).toHaveLength(1);
+    expect(screen.getByTestId("i1-weight")).toBeTruthy();
+    expect(screen.queryByTestId("quick-add-talk-line")).toBeNull();
+  });
+
+  it("with just the words, nothing is sent until Review", async () => {
+    proposal = weight;
     mockParams = { text: "Mango pesa 12,4 kg" };
     const screen = render(<QuickAddScreen />);
     await act(async () => {});
-    expect(global.fetch.mock.calls.filter(([url]) => url === "/api/smart-entry/parse")).toHaveLength(0);
+    expect(parses()).toHaveLength(0);
     expect(screen.getByTestId("quick-add-review")).toBeTruthy();
   });
 });

@@ -7,13 +7,17 @@ import DateField from "@/components/DateField";
 import TimeField from "@/components/TimeField";
 import { useVoiceInput } from "@/hooks/useVoiceInput";
 import { useRecordedVoiceInput } from "@/hooks/useRecordedVoiceInput";
-import { fetchQuestionAudio, requestAnswer } from "@/utils/smartEntry/api";
-import { playQuestion, stopQuestion } from "@/utils/smartEntry/playAudio";
+import { requestAnswer } from "@/utils/smartEntry/api";
+import { sayLine, stopQuestion } from "@/utils/smartEntry/playAudio";
 import { answerKind, chipsFor, isPastDate, readAnswerLocally } from "@/utils/smartEntry/followUp";
 
 // The follow-up conversation on Quick add's review screen: ONE question at a time ("¿Qué días corrió Mango?"), the likely
 // answers as chips, and a mic to just say it. After a take that came by voice, the question is also read aloud when the
 // server can (status.speak); the text is always on screen, so no sound never blocks anything.
+//
+// Conversation (`conversation`, from the Voice tab's Conversación): a real back-and-forth. PawPi says the question (after
+// `lead`, what it understood, on the first one), then LISTENS by itself for the answer; a turn ends after a real pause.
+// An answer it cannot read is asked again once, out loud. The chips, the date pickers and Skip still work at any time.
 //
 // An answer only fills the field on the review card below (the owner still taps Save). Spoken answers are read on the
 // phone first (free); only what the phone cannot read goes to the server's tiny /answer call (capped per person).
@@ -30,6 +34,9 @@ const chipStyle = (selected) => ({
   backgroundColor: MATERIALS.surface,
 });
 
+// A conversation's answer ends after this much quiet (and no voice on the microphone).
+const ANSWER_PAUSE_MS = 3000;
+
 const asDate = (day) => {
   const [y, m, d] = day.split("-").map(Number);
   return new Date(y, m - 1, d);
@@ -44,6 +51,8 @@ export default function FollowUpCard({
   pets = [],
   info,
   speakAloud,
+  conversation = false,
+  lead = null,
   disabled,
   onAnswer,
   onSkip,
@@ -75,20 +84,33 @@ export default function FollowUpCard({
     setNotUnderstood(false);
   }, [key]);
 
-  // Read aloud once per question, only after a spoken take and only when the server can speak.
+  // Read aloud once per question, only after a spoken take and only when the server can speak. In a conversation, then
+  // listen for the answer (also when nothing can be said aloud: the question is on screen).
   const sound = useRef(null);
+  const listenRef = useRef(null);
   useEffect(() => {
-    if (!speakAloud || !info?.speak) return undefined;
+    const talking = speakAloud && info?.speak;
+    if (!talking && !conversation) return undefined;
     let cancelled = false;
-    fetchQuestionAudio({ text: question.text, locale, petId: petIdRef.current }).then((bytes) => {
-      if (!cancelled && bytes) playQuestion(bytes, sound);
-    });
+    (async () => {
+      await sayLine({
+        text: [lead, question.text].filter(Boolean).join(" "),
+        locale,
+        petId: petIdRef.current,
+        speak: talking,
+        current: sound,
+        cancelled: () => cancelled,
+      });
+      if (!cancelled && conversation) listenRef.current?.();
+    })();
     return () => {
       cancelled = true;
       stopQuestion(sound);
     };
-  }, [key, speakAloud, info?.speak, question.text, locale]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- once per question
+  }, [key, speakAloud, info?.speak, conversation]);
 
+  const againRef = useRef(null);
   const answer = useCallback(
     async (words) => {
       const said = String(words || "").trim();
@@ -104,7 +126,10 @@ export default function FollowUpCard({
       const result = await requestAnswer({ field: question.field, question: question.text, text: said, locale, today, petId: draft?.petId, ...period });
       setReading(false);
       if (result.ok && result.value !== null && result.value !== undefined) onAnswer(question, result.value);
-      else setNotUnderstood(true);
+      else {
+        setNotUnderstood(true);
+        againRef.current?.();
+      }
     },
     [question, draft, today, chips, labelOf, kind, locale, onAnswer],
   );
@@ -138,6 +163,24 @@ export default function FollowUpCard({
   }, [voice.active, answer]);
   const cancelVoice = voice.cancel;
   useEffect(() => () => cancelVoice(), [key, cancelVoice]);
+
+  // Conversation: listen for the answer by itself (a short answer ends after a 3 s pause with no voice), and when the
+  // answer could not be read, say so and listen once more.
+  const tries = useRef({ key: null, count: 0 });
+  listenRef.current = () => {
+    if (!voice.available || voice.active || disabled) return;
+    heard.current = "";
+    voice.clearProblem?.();
+    voice.start({ base: "", language: locale, autoStop: true, pauseMs: ANSWER_PAUSE_MS });
+  };
+  againRef.current = async () => {
+    if (!conversation) return;
+    if (tries.current.key !== key) tries.current = { key, count: 0 };
+    tries.current.count += 1;
+    if (tries.current.count > 1) return;
+    await sayLine({ text: t("smartEntry.followUp.notUnderstood"), locale, petId: petIdRef.current, speak: info?.speak, current: sound });
+    listenRef.current?.();
+  };
 
   const onMic = () => {
     if (voice.active) {
