@@ -7,6 +7,8 @@ function build(env = {}) {
   const saved = { ...process.env };
   delete process.env.GOOGLE_SERVICES_JSON;
   delete process.env.GOOGLE_MAPS_ANDROID_API_KEY;
+  delete process.env.HOG_PERSONAL_API_KEY;
+  delete process.env.HOG_PROJECT_ID;
   Object.assign(process.env, env);
   jest.resetModules();
   try {
@@ -80,6 +82,30 @@ describe("app.config.js", () => {
     it("gives Android none of them (no values-b+* strings without a default)", async () => {
       const android = await getResolvedLocalesAsync(__dirname, build().locales, "android");
       expect(android).toEqual({ en: {}, es: {} });
+    });
+  });
+
+  describe("PostHog source map upload", () => {
+    const hasPlugin = (cfg) =>
+      cfg.plugins.some((p) => (Array.isArray(p) ? p[0] : p) === "posthog-react-native/expo");
+
+    it("is left out without credentials, so the build cannot fail on a missing key", () => {
+      expect(hasPlugin(build())).toBe(false);
+      expect(hasPlugin(build({ HOG_PERSONAL_API_KEY: "phx_test" }))).toBe(false);
+      expect(hasPlugin(build({ HOG_PROJECT_ID: "1" }))).toBe(false);
+    });
+
+    it("is added once with both credentials, without the MainActivity patch", () => {
+      const cfg = build({ HOG_PERSONAL_API_KEY: "phx_test", HOG_PROJECT_ID: "1" });
+      const entries = cfg.plugins.filter((p) => Array.isArray(p) && p[0] === "posthog-react-native/expo");
+      expect(entries).toHaveLength(1);
+      expect(entries[0][1]).toEqual({ skipOnConflict: true, patchMainActivityNewIntent: false });
+      expect(cfg.ios).toEqual(base.ios);
+    });
+
+    it("never puts the key into the app config", () => {
+      const cfg = build({ HOG_PERSONAL_API_KEY: "phx_secret_value", HOG_PROJECT_ID: "1" });
+      expect(JSON.stringify(cfg)).not.toContain("phx_secret_value");
     });
   });
 });

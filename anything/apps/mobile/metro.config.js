@@ -1,4 +1,7 @@
-const { getDefaultConfig } = require('expo/metro-config');
+// getPostHogExpoConfig = Expo's getDefaultConfig plus a debug ID in each bundle, so PostHog can match a crash to the
+// source map uploaded at build time. Only on when the upload credentials are set (see app.config.js); otherwise it is
+// exactly getDefaultConfig.
+const { getPostHogExpoConfig } = require('posthog-react-native/metro');
 const path = require('node:path');
 const fs = require('node:fs');
 const { FileStore } = require('metro-cache');
@@ -10,7 +13,9 @@ const {
 } = require('./__create/handle-resolve-request-error');
 
 /** @type {import('expo/metro-config').MetroConfig} */
-const config = getDefaultConfig(__dirname);
+const config = getPostHogExpoConfig(__dirname, {
+  enabled: Boolean(process.env.HOG_PERSONAL_API_KEY && process.env.HOG_PROJECT_ID),
+});
 
 config.maxWorkers = 6;
 
