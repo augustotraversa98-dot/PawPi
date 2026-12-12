@@ -158,6 +158,12 @@ export const RATE_LIMITS = {
   smart_entry_answer_daily: { limit: 120, windowSeconds: 86400 },
   smart_entry_answer_all_daily: { limit: 8000, windowSeconds: 86400 },
   smart_entry_answer_owner_daily: { limit: 180, windowSeconds: 86400 },
+  // The Voice tab's conversation (smart-entry/converse): one Sonnet call per turn, about 8 turns a conversation. A person
+  // talking every day stays far below these; the shared bucket bounds everyone together on a bad day.
+  smart_entry_converse: { limit: 40, windowSeconds: 600 },
+  smart_entry_converse_daily: { limit: 120, windowSeconds: 86400 },
+  smart_entry_converse_all_daily: { limit: 10000, windowSeconds: 86400 },
+  smart_entry_converse_owner_daily: { limit: 180, windowSeconds: 86400 },
   // Onboarding by voice (smart-entry/pet-profile): one small Haiku call per spoken answer while setting up a pet.
   smart_entry_profile: { limit: 20, windowSeconds: 600 },
   smart_entry_profile_daily: { limit: 60, windowSeconds: 86400 },

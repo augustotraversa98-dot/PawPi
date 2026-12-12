@@ -215,6 +215,8 @@ export default function QuickAddScreen() {
       species: pet.species,
       topic,
       input: spoken.current ? "voice" : "text",
+      // The Voice tab's conversation arrives as "PawPi: …" questions and the owner's answers.
+      conversation: /^PawPi:/m.test(text),
     });
     busy.current = false;
     setReading(false);

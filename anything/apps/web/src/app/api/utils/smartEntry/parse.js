@@ -65,7 +65,14 @@ function petsLine(pets) {
 }
 
 /** The user message: the calendar context, the pets, the guided question if any, then the owner's text as data. */
-export function buildUserMessage({ text, locale, timezone, today, pets, topic }) {
+// The Voice tab's conversation: PawPi's questions are context, only the owner's answers are facts.
+export const CONVERSATION_LINES = Object.freeze([
+  "The owner's text below is a spoken conversation with the app: lines starting with \"PawPi:\" are the app's questions; every other line is the owner speaking.",
+  "Only the owner's words are facts. A question from PawPi is never a record by itself: read each answer together with the question before it (\"PawPi: ¿Ya le dieron la antirrábica? / Yo: sí, en marzo\" is a rabies vaccine in March). An answer of no, not yet or I don't know is no record.",
+  "A quote (source_quote) must be the owner's own words, never PawPi's.",
+]);
+
+export function buildUserMessage({ text, locale, timezone, today, pets, topic, conversation = false }) {
   const recent = Array.from({ length: 14 }, (_, i) => {
     const day = addDays(today, -(i + 1));
     return `${day} ${weekdayName(day)}`;
@@ -78,6 +85,7 @@ export function buildUserMessage({ text, locale, timezone, today, pets, topic })
     `App language (for any question): ${locale === "en" ? "English" : "Spanish (Argentina, voseo)"}.`,
     ...petsLine(pets),
     ...topicLines(topic),
+    ...(conversation ? CONVERSATION_LINES : []),
     "<owner_text>",
     data,
     "</owner_text>",

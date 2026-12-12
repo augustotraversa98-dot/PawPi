@@ -23,7 +23,8 @@ import { refuseUnverifiedEmail } from "@/app/api/utils/emailVerification";
 //   → { items (each with pet_id), questions, applied: false, degraded? }
 //
 // Several pets: the owner can talk about all of them at once; every pet in petIds is checked exactly like petId, and the
-// model can only name one of THOSE pets. topic: a guided question key (guided.js), or absent.
+// model can only name one of THOSE pets. topic: a guided question key (guided.js), or absent. conversation: true when the
+// text is the Voice tab's conversation ("PawPi: …" questions and the owner's answers, see converse.js).
 //
 // Returns a PROPOSAL and WRITES NOTHING about the pet: the owner reviews it in the app, which then creates each accepted item
 // through the existing add routes (their own owner-or-Editor gates and attribution apply there).
@@ -88,6 +89,7 @@ function readInput(body) {
     today,
     species,
     topic: readTopic(body.topic),
+    conversation: body.conversation === true,
     input: readInputMode(body.input),
     platform: readPlatform(body.platform),
   };
@@ -151,6 +153,7 @@ const prepare = withRequestContext(async (request, { body }) => {
       today: input.today,
       pets,
       ...(input.topic ? { topic: input.topic } : {}),
+      ...(input.conversation ? { conversation: true } : {}),
     },
   };
 });

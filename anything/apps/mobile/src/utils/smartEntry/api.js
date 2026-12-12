@@ -84,7 +84,7 @@ export function deviceTimeZone() {
  * Ask for a proposal. NEVER throws.
  * @returns {Promise<{ ok: true, items: object[], questions: object[] } | { ok: false, reason: "offline"|"busy"|"disabled"|"denied"|"failed" }>}
  */
-export async function requestProposal({ petId, petIds, text, locale, today, species, topic, input }) {
+export async function requestProposal({ petId, petIds, text, locale, today, species, topic, input, conversation = false }) {
   let res;
   // Several pets: the server checks each one and tags every item with the pet it is about.
   const pets = Array.isArray(petIds) && petIds.length > 1 ? { petIds } : { petId: petId ?? petIds?.[0] };
@@ -100,6 +100,8 @@ export async function requestProposal({ petId, petIds, text, locale, today, spec
         today,
         species: species || undefined,
         topic: topic || undefined,
+        // The Voice tab's conversation ("PawPi: …" questions + the owner's answers): only the owner's words are facts.
+        conversation: conversation ? true : undefined,
         // Only for the anonymous behaviour counts (0194): said by voice or typed, and the platform. Never stored with the text.
         input: input === "voice" || input === "text" ? input : undefined,
         platform: Platform.OS,
@@ -262,6 +264,40 @@ export async function requestAnswer({ field, question, text, locale, today, from
   try {
     const data = await res.json();
     return { ok: true, value: data?.value ?? null };
+  } catch {
+    return { ok: false, reason: "failed" };
+  }
+}
+
+/**
+ * The Voice tab's conversation: what PawPi says next, from the conversation so far and the pet's file (server:
+ * smart-entry/converse). turns: [{ who: "pawpi"|"owner", text }]. NEVER throws.
+ * @returns {Promise<{ ok: true, say: string, done: boolean } | { ok: false, reason: "offline"|"busy"|"disabled"|"failed" }>}
+ */
+export async function requestConverseTurn({ petId, locale, today, turns }) {
+  let res;
+  try {
+    res = await fetch("/api/smart-entry/converse", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        petId,
+        locale,
+        today,
+        turns: (Array.isArray(turns) ? turns : []).slice(-24).map((t) => ({ who: t.who, text: String(t.text || "").slice(0, 600) })),
+      }),
+    });
+  } catch {
+    return { ok: false, reason: "offline" };
+  }
+  if (res.status === 429) return { ok: false, reason: "busy" };
+  if (res.status === 404 || res.status === 403 || res.status === 503) return { ok: false, reason: "disabled" };
+  if (!res.ok) return { ok: false, reason: "failed" };
+  try {
+    const data = await res.json();
+    const say = typeof data?.say === "string" ? data.say.trim() : "";
+    if (!say) return { ok: false, reason: "failed" };
+    return { ok: true, say, done: data.done === true };
   } catch {
     return { ok: false, reason: "failed" };
   }

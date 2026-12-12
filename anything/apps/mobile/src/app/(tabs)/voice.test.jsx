@@ -67,6 +67,8 @@ jest.mock("@/hooks/useVoiceInput", () => ({
 }));
 
 const mockSay = jest.fn(async () => {});
+const mockConverse = jest.fn();
+jest.mock("@/utils/smartEntry/api", () => ({ ...jest.requireActual("@/utils/smartEntry/api"), requestConverseTurn: (...a) => mockConverse(...a) }));
 jest.mock("@/utils/smartEntry/playAudio", () => ({ sayLine: (...a) => mockSay(...a), stopQuestion: jest.fn() }));
 
 import VoiceTab from "./voice";
@@ -83,6 +85,8 @@ beforeEach(async () => {
   mockInfo = { known: true, enabled: true, voice: true, voiceProvider: "assemblyai", maxSeconds: 60, dailyTakes: 40 };
   mockVoice = makeVoice("recorded");
   mockSay.mockClear();
+  mockConverse.mockReset();
+  mockConverse.mockResolvedValue({ ok: false, reason: "failed" });
   await AsyncStorage.clear();
 });
 
@@ -171,29 +175,56 @@ test("with consent already given, one tap starts recording straight away", async
   expect(screen.queryByTestId("voice-consent")).toBeNull();
 });
 
-test("conversation: after each turn PawPi asks 'Anything else?' and keeps adding, until 'no, that's it'", async () => {
+test("conversation: PawPi asks what the record and a vet need, from the pet's file, then the form gets the whole talk", async () => {
+  mockConverse
+    .mockResolvedValueOnce({ ok: true, say: "Anotado. No veo la antirrábica de Rex cargada. ¿Ya se la dieron?", done: false })
+    .mockResolvedValueOnce({ ok: true, say: "Perfecto, ya tengo todo. Te armo el formulario para revisar.", done: true });
+  const screen = render(<VoiceTab />);
+  await startConversation(screen);
+  await turn(screen, "Rex ate 200 g at 8");
+  expect(mockConverse).toHaveBeenLastCalledWith({
+    petId: 7,
+    locale: "en",
+    today: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/),
+    turns: [
+      { who: "pawpi", text: "What do you want to log for Rex?" },
+      { who: "owner", text: "Rex ate 200 g at 8" },
+    ],
+  });
+  expect(said()).toEqual(["What do you want to log for Rex?", "Anotado. No veo la antirrábica de Rex cargada. ¿Ya se la dieron?"]);
+  // The next turn continues after what was said: a pause never loses the first part.
+  expect(mockVoice.start).toHaveBeenLastCalledWith({ base: "Rex ate 200 g at 8", language: "en", autoStop: true, pauseMs: 4000 });
+  // "No" answers the question; it does not end the conversation.
+  await turn(screen, "Rex ate 200 g at 8 no, not yet");
+  expect(mockConverse.mock.calls[1][0].turns.slice(-2)).toEqual([
+    { who: "pawpi", text: "Anotado. No veo la antirrábica de Rex cargada. ¿Ya se la dieron?" },
+    { who: "owner", text: "no, not yet" },
+  ]);
+  expect(said().at(-1)).toBe("Perfecto, ya tengo todo. Te armo el formulario para revisar.");
+  expect(mockPush).toHaveBeenCalledWith({
+    pathname: "/quick-add",
+    params: {
+      text: [
+        "PawPi: What do you want to log for Rex?",
+        "You: Rex ate 200 g at 8",
+        "PawPi: Anotado. No veo la antirrábica de Rex cargada. ¿Ya se la dieron?",
+        "You: no, not yet",
+        "PawPi: Perfecto, ya tengo todo. Te armo el formulario para revisar.",
+      ].join("\n"),
+      conversation: "1",
+    },
+  });
+});
+
+test("conversation without the server's answer: a plain 'Anything else?' until 'no, that's it'", async () => {
   const screen = render(<VoiceTab />);
   await startConversation(screen);
   await turn(screen, "Rex ate 200 g at 8");
   expect(said()).toEqual(["What do you want to log for Rex?", "Got it. Anything else?"]);
-  // The next turn continues after what was said: a pause never loses the first part.
-  expect(mockVoice.start).toHaveBeenLastCalledWith({ base: "Rex ate 200 g at 8", language: "en", autoStop: true, pauseMs: 4000 });
-  expect(screen.getAllByTestId("voice-tab-line-you")).toHaveLength(1);
   await turn(screen, "Rex ate 200 g at 8 and we walked 30 minutes");
-  expect(mockVoice.start).toHaveBeenLastCalledWith(expect.objectContaining({ base: "Rex ate 200 g at 8 and we walked 30 minutes" }));
   expect(mockPush).not.toHaveBeenCalled();
   await turn(screen, "Rex ate 200 g at 8 and we walked 30 minutes No, that's it.");
-  expect(mockPush).toHaveBeenCalledWith({
-    pathname: "/quick-add",
-    params: { text: "Rex ate 200 g at 8 and we walked 30 minutes", conversation: "1" },
-  });
-});
-
-test("conversation: '...and that's all' at the end of a turn finishes it, keeping the rest", async () => {
-  const screen = render(<VoiceTab />);
-  await startConversation(screen);
-  await turn(screen, "Rex weighs 12 kg and that's all");
-  expect(mockPush).toHaveBeenCalledWith({ pathname: "/quick-add", params: { text: "Rex weighs 12 kg", conversation: "1" } });
+  expect(mockPush).toHaveBeenCalledWith({ pathname: "/quick-add", params: { text: expect.stringContaining("You: and we walked 30 minutes"), conversation: "1" } });
 });
 
 test("conversation: nothing heard on the first turn says so and opens nothing", async () => {
@@ -428,4 +459,28 @@ test("drafts and what was saved by voice are listed; a draft opens again, and Bo
   });
   expect((await readEntries(42)).map((e) => e.id)).toEqual(["qa-2"]);
   expect(screen.queryByTestId("voice-tab-drafts")).toBeNull();
+});
+
+// Tats: "the voice section will be endless". Each list shows its latest 2, with "Ver todos (N)"; the examples fold once saved.
+test("drafts and saved lists show the latest 2 with Ver todos, and the examples fold after a voice save", async () => {
+  global.__lang = "es";
+  const { saveEntry } = require("@/utils/smartEntry/drafts");
+  for (const n of [1, 2, 3]) await saveEntry(42, { id: `d-${n}`, status: "draft", text: `borrador ${n}`, review: null });
+  for (const n of [1, 2, 3, 4]) await saveEntry(42, { id: `s-${n}`, status: "submitted", text: `guardado ${n}`, savedIds: ["i"] });
+  const screen = render(<VoiceTab />);
+  await waitFor(() => screen.getByTestId("voice-tab-drafts-all"));
+  const rows = (prefix) => screen.queryAllByTestId(new RegExp(`^entry-open-${prefix}-`)).length;
+  expect(rows("d")).toBe(2);
+  expect(rows("s")).toBe(2);
+  expect(screen.getByText("Ver todos (3)")).toBeTruthy();
+  expect(screen.getByText("Ver todos (4)")).toBeTruthy();
+  expect(screen.getAllByTestId("voice-tab-history-health")).toHaveLength(1);
+  fireEvent.press(screen.getByTestId("voice-tab-history-all"));
+  expect(rows("s")).toBe(4);
+  expect(screen.getByText("Ver menos")).toBeTruthy();
+  // The examples card folds to its title once something was saved by voice, and opens on tap.
+  expect(screen.getByTestId("voice-tab-can-toggle")).toBeTruthy();
+  expect(screen.queryByText("Registrar el día")).toBeNull();
+  fireEvent.press(screen.getByTestId("voice-tab-can-toggle"));
+  expect(screen.getByText("Registrar el día")).toBeTruthy();
 });

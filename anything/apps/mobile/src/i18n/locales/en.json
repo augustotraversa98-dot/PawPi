@@ -91,13 +91,15 @@
       "savedCount_other": "{{count}} items saved",
       "delete": "Delete",
       "noText": "(no words)",
-      "editInHealth": "Edit or delete saved records in Health"
+      "editInHealth": "Edit or delete saved records in Health",
+      "seeAll": "See all ({{count}})",
+      "seeLess": "See less"
     },
     "mode": {
       "conversation": "Conversation",
       "note": "Voice note",
       "write": "Write",
-      "conversationHint": "PawPi talks back: it asks, you answer, it asks what's missing. Then you check the form.",
+      "conversationHint": "PawPi talks back like a vet would: it asks about what you tell it and what's missing on the file. Then you check the form.",
       "noteHint": "Hold to talk, let go to think, hold again to go on. Tap Send and PawPi builds the form.",
       "writeHint": "Type it yourself. PawPi turns it into a form to check."
     },
@@ -143,7 +145,7 @@
       "notHeard": "I didn't hear anything. Tap to try again.",
       "speaking": "PawPi is talking… tap to answer now.",
       "listening": "I'm listening. Take your time; tap when you're done.",
-      "thinking": "Got it…",
+      "thinking": "One moment…",
       "you": "You"
     },
     "note": {
