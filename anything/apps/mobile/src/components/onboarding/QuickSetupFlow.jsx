@@ -39,6 +39,7 @@ import {
   createdAnything,
   loadRecap,
   saveOnboardingFocus,
+  interviewTopicsFor,
 } from "@/utils/onboardingQuickSetup";
 
 const FOCUS_ICONS = { health: "📋", tracking: "⏰", social: "📸", training: "🎾" };
@@ -723,7 +724,7 @@ export function StepHealth({ dogName, pet, run, onDone }) {
 // Part 4 — Recap
 // ---------------------------------------------------------------------------------------------------------------
 
-export function StepRecap({ dogName, created, petId, welcome, onSeeReminders, onGoToApp, onTalkToLog, fetchImpl }) {
+export function StepRecap({ dogName, created, petId, welcome, onSeeReminders, onGoToApp, fetchImpl }) {
   const { t } = useTranslation();
   const insets = useSafeAreaInsets();
   const hasCreated = createdAnything(created);
@@ -764,17 +765,6 @@ export function StepRecap({ dogName, created, petId, welcome, onSeeReminders, on
           </View>
         ) : null}
 
-        {onTalkToLog ? (
-          <CardBox>
-            <View testID="recap-talk-to-log">
-              <Text style={[TYPE.headline, { fontWeight: "800", color: COLORS.warmBrown }]}>
-                {t("smartEntry.guided.offerTitle", { name: dogName })}
-              </Text>
-              <Text style={[TYPE.callout, { color: COLORS.mutedBrown, marginTop: 4, lineHeight: 21 }]}>{t("smartEntry.guided.offerBody")}</Text>
-              <PrimaryButton testID="recap-talk-to-log-start" label={t("smartEntry.guided.offerStart")} onPress={onTalkToLog} />
-            </View>
-          </CardBox>
-        ) : null}
 
         {!hasCreated ? (
           <Text testID="recap-zero" style={[TYPE.body, { color: COLORS.mutedBrown, textAlign: "center", marginTop: SPACING.lg, lineHeight: 24 }]}>
@@ -856,10 +846,52 @@ export function StepRecap({ dogName, created, petId, welcome, onSeeReminders, on
  * pet: the dog just created ({ id, name, birthday, age_years, age_months, … }).
  * addRoutine: routinesStore.addRoutine. onSeeReminders / onGoToApp: navigation after the recap.
  */
+// ---------------------------------------------------------------------------------------------------------------
+// First interview by voice: offered right after the focus screen when the owner picked Health or Tracking (and Quick add
+// is on for them). Says how it works before anything is recorded; "tap through it" keeps the manual steps.
+// ---------------------------------------------------------------------------------------------------------------
+
+export function StepInterview({ dogName, focus, species, onTalk, onByHand }) {
+  const { t } = useTranslation();
+  // Dogs and cats get the vaccine questions, so the owner hears up front which one the law requires.
+  const vaccines = checklistIdsFor(species, VACCINE_ITEM_IDS).length > 0;
+  const points = [
+    t("onboardingSetup.interview.point1", { name: dogName }),
+    ...(vaccines ? [t("onboardingSetup.interview.pointLaw")] : []),
+    t("onboardingSetup.interview.point2"),
+    t("onboardingSetup.interview.point3"),
+  ];
+  return (
+    <Screen
+      footer={
+        <>
+          <PrimaryButton testID="interview-start" label={t("onboardingSetup.interview.start")} onPress={onTalk} />
+          <LinkButton testID="interview-by-hand" label={t("onboardingSetup.interview.byHand")} onPress={onByHand} />
+        </>
+      }
+    >
+      <Title subtitle={t(focus.includes(FOCUS.HEALTH) ? "onboardingSetup.interview.subtitleHealth" : "onboardingSetup.interview.subtitleTracking", { name: dogName })}>
+        {t("onboardingSetup.interview.title", { name: dogName })}
+      </Title>
+      <CardBox testID="interview-how">
+        <Text style={[TYPE.headline, { fontWeight: "800", color: COLORS.warmBrown, marginBottom: SPACING.sm }]}>
+          {t("onboardingSetup.interview.howTitle")}
+        </Text>
+        {points.map((line, i) => (
+          <Text key={i} style={[TYPE.callout, { color: COLORS.warmBrown, lineHeight: 22, marginTop: i ? SPACING.sm : 0 }]}>
+            {`• ${line}`}
+          </Text>
+        ))}
+      </CardBox>
+    </Screen>
+  );
+}
+
 export default function QuickSetupFlow({ pet, dogName, welcome, addRoutine, fetchImpl = fetch, onSeeReminders, onGoToApp, onTalkToLog }) {
   const { t } = useTranslation();
   const [phase, setPhase] = useState("focus");
   const [steps, setSteps] = useState([]);
+  const [focus, setFocus] = useState([]);
   const [created, setCreated] = useState(emptyCreated());
   const ctx = { petId: pet.id, species: pet.species, t, addRoutine, fetchImpl };
 
@@ -879,8 +911,21 @@ export default function QuickSetupFlow({ pet, dogName, welcome, addRoutine, fetc
           saveOnboardingFocus(focus, fetchImpl);
           const next = setupStepsFor(focus);
           setSteps(next);
-          setPhase(next[0] || "recap");
+          setFocus(focus);
+          // Health or Tracking picked: offer the first interview by voice before the manual steps.
+          setPhase(next.length > 0 && onTalkToLog ? "interview" : next[0] || "recap");
         }}
+      />
+    );
+  }
+  if (phase === "interview") {
+    return (
+      <StepInterview
+        dogName={dogName}
+        focus={focus}
+        species={pet?.species}
+        onTalk={() => onTalkToLog(interviewTopicsFor(focus))}
+        onByHand={() => setPhase(steps[0] || "recap")}
       />
     );
   }
@@ -928,7 +973,6 @@ export default function QuickSetupFlow({ pet, dogName, welcome, addRoutine, fetc
       fetchImpl={fetchImpl}
       onSeeReminders={onSeeReminders}
       onGoToApp={onGoToApp}
-      onTalkToLog={onTalkToLog}
     />
   );
 }

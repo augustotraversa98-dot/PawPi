@@ -7474,12 +7474,9 @@
       "next": "Next question",
       "doneTitle": "That's everything for now",
       "doneBody": "{{name}}'s records and reminders are in Health. You can add more any time with Quick add.",
-      "offerTitle": "Tell PawPi about {{name}}",
-      "offerBody": "Answer a few quick questions by voice or text: vaccines, food, walks, medication. Nothing is saved until you confirm.",
-      "offerStart": "Start",
-      "topic": {
-        "rabies": "Rabies vaccine: done? When?",
-        "core_vaccine": "Core vaccines (e.g. séxtuple or triple felina): done? When?",
+            "topic": {
+        "rabies": "Rabies vaccine (required by law): done? When?",
+        "core_vaccine": "Core vaccines (e.g. séxtuple or triple felina, recommended by vets): done? When?",
         "deworming": "Deworming: when was the last one?",
         "flea_tick": "Flea and tick protection: which one, and when?",
         "food": "Food: what does {{name}} eat, and when?",
@@ -7674,6 +7671,18 @@
     }
   },
   "onboardingSetup": {
+    "interview": {
+      "title": "Let's talk about {{name}}",
+      "subtitleHealth": "I'll ask you a few questions about {{name}}'s health and set up the reminders for you.",
+      "subtitleTracking": "I'll ask you a few questions about {{name}}'s routine and set up the reminders for you.",
+      "howTitle": "How it works",
+      "point1": "I ask one question at a time about {{name}}. Answer out loud, like you'd tell a friend, or type it.",
+      "pointLaw": "For vaccines, I'll tell you which ones are required: in Argentina only rabies is required by law. The rest are what vets recommend.",
+      "point2": "From what you tell me I set up the reminders, like the next vaccine or deworming date.",
+      "point3": "You check everything before it's saved. You can skip any question.",
+      "start": "Start talking",
+      "byHand": "I'd rather tap through it"
+    },
     "continue": "Continue",
     "saveContinue": "Save and continue",
     "saveFailed": "We couldn't save that right now. Check your connection and try again, or skip for now.",

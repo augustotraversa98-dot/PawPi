@@ -25,12 +25,22 @@ const kind = (species) => {
   return "other";
 };
 
-/** The questions for this pet, in order. */
-export function guidedTopicsFor(species) {
+/** The questions for this pet, in order. `only` (from onboarding's first interview) narrows them to what the owner picked. */
+export function guidedTopicsFor(species, only = null) {
   const k = kind(species);
   return GUIDED_TOPICS.filter((topic) => {
+    if (Array.isArray(only) && !only.includes(topic)) return false;
     if (VACCINES.has(topic)) return k !== "other";
     if (topic === "walks") return k === "dog";
     return true;
   });
+}
+
+/** ?topics=rabies,food → the known topic keys in it, or null when there are none (ask everything). */
+export function readTopicsParam(value) {
+  const list = String(Array.isArray(value) ? value[0] : value || "")
+    .split(",")
+    .map((s) => s.trim())
+    .filter((s) => GUIDED_TOPICS.includes(s));
+  return list.length > 0 ? list : null;
 }

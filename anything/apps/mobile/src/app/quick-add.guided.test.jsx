@@ -163,3 +163,14 @@ it("without a usable name it still greets the pet", async () => {
   await waitFor(() => screen.getByTestId("quick-add-guided-intro"));
   expect(screen.getByText("Let's talk about Mango.")).toBeTruthy();
 });
+
+it("onboarding's first interview (?topics=): asks only what the owner picked, rabies marked as required by law", async () => {
+  global.__lang = "en";
+  mockParams = { guided: "1", topics: "rabies,core_vaccine,food,walks,weight" };
+  mockPet = { id: 7, name: "Mango", species: "dog", access_role: "owner" };
+  global.fetch = jest.fn(async () => answer({ topics: {} }));
+  const screen = render(<QuickAddScreen />);
+  await waitFor(() => screen.getByTestId("quick-add-guided-intro"));
+  expect(screen.getByText("Question 1 of 5")).toBeTruthy();
+  expect(screen.getByText("Rabies vaccine (required by law): done? When?")).toBeTruthy();
+});
