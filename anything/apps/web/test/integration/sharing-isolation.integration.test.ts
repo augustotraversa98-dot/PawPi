@@ -254,6 +254,18 @@ describe("private account: sharing Phoebe never opens her to Ines's circle (0203
 });
 
 describe("migration 0203", () => {
+  it("verify_0203 runs BEFORE the migration (the approval workflow checks first) and reports FAIL, not an error", async () => {
+    await raw.unsafe(`drop trigger if exists trg_pet_caregivers_end_follows on pet_caregivers;
+                      drop function if exists app_pet_caregivers_end_follows();`);
+    try {
+      const rows = (await raw.unsafe(readFileSync(join(MIGRATIONS_DIR, "..", "verify_0203.sql"), "utf8"))) as any[];
+      expect(rows.length).toBe(6);
+      expect(rows.filter((r) => r.status !== "PASS").map((r) => r.ord)).toEqual([5, 6]);
+    } finally {
+      await raw.unsafe(MIGRATION_0203());
+    }
+  });
+
   it("verify_0203 passes, and the migration is safe to run again", async () => {
     await raw.unsafe(MIGRATION_0203());
     const rows = (await raw.unsafe(readFileSync(join(MIGRATIONS_DIR, "..", "verify_0203.sql"), "utf8"))) as any[];

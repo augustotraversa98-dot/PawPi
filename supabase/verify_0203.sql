@@ -64,11 +64,12 @@ checks as (
 
   union all
   select 6, 'app_pet_caregivers_end_follows: pinned search_path, pawpi_app may run it, PUBLIC may not',
-         coalesce((select array_to_string(proconfig, ',') from pg_proc where oid = 'public.app_pet_caregivers_end_follows()'::regprocedure), '(none)'),
-         case when (select proconfig::text ilike '%search_path=public, pg_temp%' from pg_proc where oid = 'public.app_pet_caregivers_end_follows()'::regprocedure)
-               and has_function_privilege('pawpi_app', 'public.app_pet_caregivers_end_follows()', 'execute')
+         coalesce((select array_to_string(proconfig, ',') from pg_proc where oid = to_regprocedure('public.app_pet_caregivers_end_follows()')), '(missing)'),
+         case when to_regprocedure('public.app_pet_caregivers_end_follows()') is not null
+               and (select proconfig::text ilike '%search_path=public, pg_temp%' from pg_proc where oid = to_regprocedure('public.app_pet_caregivers_end_follows()'))
+               and has_function_privilege('pawpi_app', to_regprocedure('public.app_pet_caregivers_end_follows()'), 'execute')
                and not exists (select 1 from pg_proc p, aclexplode(coalesce(p.proacl, acldefault('f', p.proowner))) a
-                               where p.oid = 'public.app_pet_caregivers_end_follows()'::regprocedure and a.grantee = 0 and a.privilege_type = 'EXECUTE')
+                               where p.oid = to_regprocedure('public.app_pet_caregivers_end_follows()') and a.grantee = 0 and a.privilege_type = 'EXECUTE')
               then 'PASS' else 'FAIL' end
 )
 select ord, check_name, detail, status from checks order by ord;
