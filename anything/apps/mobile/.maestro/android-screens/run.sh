@@ -32,10 +32,18 @@ run_flow() { # <lang> <flow> [maestro -e args...]
   ( cd "$OUT/$lang" && maestro test "$@" "$FLOWS/$flow" ) || { note "$lang: $flow FAILED (see the screenshots it took before failing)"; FAILED=1; }
 }
 
+# LOGIN is the Welcome button in that language: if the language switch did not take, the flow fails instead of
+# quietly saving English screenshots in the es folder.
+run_flow_lang() { # <lang> <flow> [more maestro args]
+  local lang="$1" flow="$2"; shift 2
+  if [ "$lang" = es ]; then run_flow es "$flow" -e "LOGIN=Iniciar sesión" "$@";
+  else run_flow en "$flow" -e "LOGIN=Log in" "$@"; fi
+}
+
 for pair in "en en-US" "es es-AR"; do
   set -- $pair
   set_locale "$2"
-  run_flow "$1" signed-out.yaml
+  run_flow_lang "$1" signed-out.yaml
 done
 
 if [ -n "${PAWPI_QA_EMAIL:-}" ] && [ -n "${PAWPI_QA_PASSWORD:-}" ]; then
