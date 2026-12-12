@@ -191,7 +191,7 @@ describe("next steps", () => {
     await waitFor(() => expect(mockAddRoutine).toHaveBeenCalledTimes(2));
     const items = mockAddRoutine.mock.calls.map(([r]) => r.medicalCareItems[0]);
     expect(items[0]).toMatchObject({ type: "vaccine", name: "Rabies", nextDue: "2026-07-01" });
-    expect(items[1]).toMatchObject({ type: "medication", name: "Apoquel", times: ["09:00", "21:00"] });
+    expect(items[1]).toMatchObject({ type: "medication", name: "Apoquel", times: ["08:00", "20:00"] });
   });
 
   test("a reminder switched off is not created", async () => {

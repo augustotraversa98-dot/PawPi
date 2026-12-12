@@ -54,6 +54,8 @@ jest.mock("@tanstack/react-query", () => ({
   useMutation: () => mockMutation(),
   useQueryClient: () => ({ invalidateQueries: jest.fn() }),
 }));
+// MedicationModal saves a new medication's dose reminders through the routines store (not exercised here).
+jest.mock("@/store/routinesStore", () => ({ __esModule: true, default: { getState: () => ({ addRoutine: jest.fn() }) } }));
 jest.mock("@/hooks/usePetMedications", () => ({
   usePetMedications: () => ({ data: [], isLoading: false }),
   useCreateMedication: () => mockMutation(),

@@ -307,6 +307,13 @@ export const ROUTINE_TYPE_CONFIG = {
 // Localized phrase helpers for the schedule / next-reminder summaries below. English is the
 // fallback (identical to the pre-i18n text), so English output and English tests are unchanged.
 const sched = (key, en, params) => tr(`healthDataUi.sched.${key}`, en, params);
+
+// A vaccine reminder rung ahead of its due day: how far ahead, as the schedule line says it.
+const VACCINE_LEAD = {
+  "1w": () => sched("leadWeek", "1 week before"),
+  "2w": () => sched("leadTwoWeeks", "2 weeks before"),
+  "1m": () => sched("leadMonth", "1 month before"),
+};
 const nextText = (key, en, params) => tr(`healthDataUi.next.${key}`, en, params);
 const DAY_IDS = ["monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday"];
 const DAY_EN = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
@@ -385,8 +392,13 @@ export function getScheduleSummary(rawRoutine) {
           ? sched("dailyAt", "daily at {{times}}", { times })
           : sched("daily", "daily");
       } else if (it.type === MEDICAL_CARE_SUBTYPES.VACCINE) {
+        // The day it is due, readable, and when the reminder rings if that is earlier ("Próximo" shows the reminder:
+        // 4 jun for a dose due 11 jun read as two different dates, Tats 2026-12-12).
+        const lead = VACCINE_LEAD[it.reminderTiming];
         detail = it.nextDue
-          ? sched("nextDue", "next due {{date}}", { date: it.nextDue })
+          ? lead
+            ? sched("nextDueLead", "next due {{date}}, reminder {{lead}}", { date: formatDisplayDate(it.nextDue), lead: lead() })
+            : sched("nextDue", "next due {{date}}", { date: formatDisplayDate(it.nextDue) })
           : "";
       } else if (it.repeatInterval) {
         detail = getCadenceLabel(it.repeatInterval);

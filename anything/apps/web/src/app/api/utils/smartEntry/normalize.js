@@ -25,6 +25,7 @@ import {
 } from "./schema";
 import { addDays, addMonths, daysBetween, realDate } from "./dates";
 import { familyFor, normalizeName, typicalIntervalMonths } from "./intervals";
+import { courseDays, medicationTimes } from "./frequency";
 import { badDateQuestion, missingQuestion, overdueQuestion, typicalHint, vetVisitTitle } from "./questions";
 
 
@@ -236,6 +237,56 @@ function courseEnd(type, fields, today) {
   fields.end_date = addDays(start, days - 1);
 }
 
+/** True for an item that is a medicine given on a schedule: a medication, a medication routine or a medication reminder. */
+const isMedicationKind = (type, fields) =>
+  type === "medication" ||
+  (type === "routine" && fields.routine_kind === "medication") ||
+  (type === "reminder" && fields.care_type === "medication");
+
+/**
+ * "Cada 12 horas", "dos veces al día", "por 7 días": what the model left out of a medicine's schedule, read from the
+ * owner's own words (the frequency field, else the quote). A medication said with a clear daily frequency then always
+ * gets its dose times, so its reminder is offered and saved (Tats, 2026-12-12: "antibiótico cada 12 horas" saved no
+ * reminder). Times the model already read stay unless they contradict the frequency (one time for "cada 12 horas").
+ */
+function fillSchedule(type, fields, quote) {
+  if (!isMedicationKind(type, fields)) return;
+  if (fields.repeat && fields.repeat !== "daily") return;
+  const said = [fields.frequency, quote].filter(Boolean);
+  const times = said.map(medicationTimes).find(Boolean);
+  if (times) {
+    if (!fields.times || fields.times.length !== times.length) fields.times = times;
+    if (type !== "routine") fields.repeat = "daily";
+  }
+  if (fields.course_days === undefined) {
+    const days = said.map(courseDays).find((n) => Number.isInteger(n) && n >= 1 && n <= MAX_COURSE_DAYS);
+    if (days) fields.course_days = days;
+  }
+}
+
+// "200 gramos de carne" in amount: the quantity is the amount, the food is the food ("Alimento" was left empty).
+const AMOUNT_OF_FOOD =
+  /^\s*(\d+(?:[.,]\d+)?|medio|media|una?|dos|tres|cuatro|half|one|two|three|four)\s*(g|gr|grs|gramos?|grams?|kg|kgs|kilos?|ml|l|litros?|liters?|tazas?|cups?|latas?|cans?|porci[oó]n(?:es)?|portions?|oz|cucharadas?|scoops?|sobres?|pouch(?:es)?)\.?\s+(?:de|of)\s+(.+?)\s*$/i;
+const UNIT_SHORT = { g: "g", gr: "g", grs: "g", gramo: "g", gramos: "g", gram: "g", grams: "g", kg: "kg", kgs: "kg", kilo: "kg", kilos: "kg" };
+const MEAL_WORDS = /\b(desayuno|almuerzo|merienda|cena|breakfast|lunch|dinner|supper)\b/gi;
+
+function splitFood(type, fields, quote) {
+  if (type !== "health_log" || fields.log_kind !== "food") return;
+  if (!fields.food_name && fields.amount) {
+    const match = fields.amount.match(AMOUNT_OF_FOOD);
+    if (match) {
+      const unit = UNIT_SHORT[match[2].toLowerCase()] ?? match[2];
+      fields.amount = `${match[1]} ${unit}`;
+      fields.food_name = match[3].replace(/[.;]+$/, "");
+    }
+  }
+  // "Comió el desayuno, almuerzo y cena": one food log for the day, the meals named in its note.
+  if (!fields.notes && quote) {
+    const meals = [...new Set((quote.match(MEAL_WORDS) || []).map((w) => w.toLowerCase()))];
+    if (meals.length > 1) fields.notes = meals.join(", ");
+  }
+}
+
 function buildItem(raw, ctx) {
   if (!raw || typeof raw !== "object" || !ITEM_TYPES.includes(raw.type)) return null;
   let type = raw.type;
@@ -249,6 +300,8 @@ function buildItem(raw, ctx) {
   const fields = readFields(type, raw.fields);
   if (type !== "unsupported" && Object.keys(fields).length === 0 && !quote) return null;
   groundFields(type, fields, ctx.text, quote);
+  fillSchedule(type, fields, quote);
+  splitFood(type, fields, quote);
   const badDates = checkDates(type, fields, ctx);
   if (type === "weight" && fields.weight !== undefined && !weightWasWritten(fields.weight, ctx.text)) confidence = "low";
   // Eating less or more than usual IS "something changed" (the food tracker's own rule).

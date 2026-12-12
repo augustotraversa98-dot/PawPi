@@ -96,7 +96,7 @@ describe("routinesData — Spanish", () => {
         isActive: true,
         medicalCareItems: [{ type: "vaccine", name: "Rabia", nextDue: "2026-12-01" }],
       }),
-    ).toBe("Rabia (próxima dosis: 2026-12-01)");
+    ).toBe("Rabia (próxima dosis: 1 de diciembre de 2026)");
   });
 });
 
