@@ -180,6 +180,37 @@ describe("landing-page layout", () => {
   });
 });
 
+describe("templates", () => {
+  it("renders each look as its own layout from the same facts", () => {
+    const html = (theme) => renderSiteHtml(model({ site: { theme } }), { lang: "es", url: URL_, bookUrl: "https://apps.apple.com/x" });
+    const modern = html("calido");
+    const editorial = html("clinico");
+    const shop = html("jugueton");
+    expect(modern).toContain('<body class="l-calido');
+    expect(modern).toContain('class="big ');
+    expect(editorial).toContain('<body class="l-clinico');
+    expect(editorial).toContain('class="ed-row');
+    expect(editorial).toContain('class="ed-quote');
+    expect(shop).toContain('<body class="l-jugueton');
+    expect(shop).toContain('class="bd-cards bd-shop"');
+    // Products come before services in the shop layout.
+    expect(shop.indexOf('id="productos"')).toBeLessThan(shop.indexOf('id="servicios"'));
+    for (const page of [modern, editorial, shop]) {
+      expect(page).toContain("<h1>Northside Veterinary Clinic</h1>");
+      expect(page).toContain("$ 25.000");
+      expect(page).toContain("Excelente atención");
+      expect(page).toContain("Av. Siempreviva 742, CABA");
+      expect(page.match(/<script/g)).toHaveLength(1);
+    }
+  });
+
+  it("shows only real numbers in the stats rows", () => {
+    const html = renderSiteHtml(model({ site: { theme: "jugueton" }, provider: { review_count: 0, avg_rating: null }, products: [] }), { url: URL_ });
+    expect(html).not.toContain("Puntaje promedio");
+    expect(html).toContain("<b>1</b><span>Servicios</span>");
+  });
+});
+
 describe("buildJsonLd", () => {
   it("describes the business for search engines and AI agents", () => {
     const ld = buildJsonLd(model(), URL_);

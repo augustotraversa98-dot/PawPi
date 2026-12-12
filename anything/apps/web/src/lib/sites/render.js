@@ -255,6 +255,129 @@ const GLASS = "rgba(255,247,239,0.82)"; // cream
 const SHADE = "rgba(59,36,27,0.08)"; // brown
 const OVERLAY = "linear-gradient(180deg,rgba(59,36,27,0.5) 0%,rgba(59,36,27,0) 38%,rgba(59,36,27,0) 52%,rgba(59,36,27,0.72) 100%)";
 
+// ─── Layouts ────────────────────────────────────────────────────────────────────────────────────────────────────
+// Each look is its own layout, not only a palette: calido is the modern landing page above; clinico is editorial (a split
+// photo hero, a numbered service list on a dark band, a stats row, one large quote); jugueton is a bold shop (capital
+// headline, a stats row, a product grid, a dark offer band). Their rules are scoped to body.l-<theme>.
+const DIM = "rgba(255,247,239,0.68)"; // cream on brown, secondary text
+const RULE = "rgba(255,247,239,0.18)"; // cream hairline on brown
+const LINE = "rgba(59,36,27,0.16)"; // brown hairline
+
+function layoutStyles(theme, s, ink, r) {
+  if (theme === "clinico") {
+    return `
+.l-clinico h1{font-size:clamp(40px,6vw,78px);max-width:12ch;margin-top:18px}
+.l-clinico .kicker{color:${C.muted};font-weight:700;font-size:clamp(19px,2vw,23px);letter-spacing:-0.01em;max-width:34ch}
+.ed-hero{display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,.95fr);gap:56px;align-items:stretch;padding-top:48px;padding-bottom:8px}
+.ed-text{display:flex;flex-direction:column;justify-content:center}
+.ed-facts{display:flex;flex-wrap:wrap;gap:16px 36px;margin-top:40px;padding-top:22px;border-top:1px solid ${C.border};color:${C.muted};font-weight:700;font-size:14px}
+.ed-facts b{display:block;color:${C.brown};font-size:16px}
+.ed-media{position:relative;min-height:540px;border-radius:${r}px;overflow:hidden;background:${C.brown};isolation:isolate}
+.ed-media img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;z-index:-1}
+.ed-chip{position:absolute;left:20px;bottom:20px;background:${C.cream};color:${C.brown};border-radius:${r}px;padding:16px 22px;box-shadow:0 12px 32px ${SHADE};font-weight:700;font-size:14px}
+.ed-chip b{display:block;font-size:34px;line-height:1;letter-spacing:-0.03em;font-weight:800}
+.ed-menu{display:flex;flex-direction:column;background:${C.brown};color:${C.cream};padding:36px}
+.ed-menu p{margin:0 0 14px;font-weight:800;color:${C.peach}}
+.ed-menu ul{list-style:none;margin:0;padding:0}
+.ed-menu li{display:flex;justify-content:space-between;gap:16px;padding:16px 0;border-bottom:1px solid ${RULE};font-weight:700;font-size:18px}
+.ed-band{background:${C.brown};color:${C.cream};padding:104px 0;margin-top:96px}
+.ed-split{display:grid;grid-template-columns:minmax(0,.85fr) minmax(0,1.15fr);gap:64px;align-items:start}
+.ed-band h2 .a,.l-clinico .ed-band h2 .a{color:${C.peach}}
+.ed-intro{color:${DIM};font-size:18px;margin:18px 0 0;max-width:32ch}
+.ed-list{list-style:none;margin:0;padding:0;border-top:1px solid ${RULE}}
+.ed-row{display:grid;grid-template-columns:48px minmax(0,1fr) auto;gap:18px;padding:24px 0;border-bottom:1px solid ${RULE};align-items:baseline;transition:padding .35s cubic-bezier(.2,.7,.2,1)}
+.ed-row:hover{padding-left:12px}
+.ed-n{color:${C.peach};font-weight:800;font-size:15px}
+.ed-row h3{margin:0;font-size:22px;font-weight:800;letter-spacing:-0.015em}
+.ed-row p{margin:6px 0 0;color:${DIM}}
+.ed-end{text-align:right;font-weight:800;font-size:18px;white-space:nowrap}
+.ed-end .price{color:${C.cream}}
+.ed-end small{display:block;color:${DIM};font-weight:700;font-size:13px}
+.ed-end .btn{margin-top:10px}
+.ed-stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));border-top:1px solid ${C.border};border-bottom:1px solid ${C.border};margin-top:96px}
+.ed-stat{padding:40px 28px}
+.ed-stat+.ed-stat{border-left:1px solid ${C.border}}
+.ed-stat b{display:block;font-size:clamp(44px,5vw,68px);font-weight:800;letter-spacing:-0.04em;line-height:1}
+.ed-stat span{display:block;margin-top:10px;color:${C.muted};font-weight:700}
+.ed-quote{text-align:center;max-width:900px;margin:0 auto}
+.ed-quote .mark{display:block;font-size:110px;line-height:.7;font-weight:800;color:${ink}}
+.ed-quote blockquote p{font-size:clamp(24px,3.2vw,38px);font-weight:800;letter-spacing:-0.02em;line-height:1.22;margin:14px 0 18px}
+.ed-quote figcaption{color:${C.muted};font-weight:700}
+.ed-more{margin-top:48px}
+.ed-about{display:grid;grid-template-columns:minmax(0,.85fr) minmax(0,1.15fr);gap:64px;border-top:1px solid ${C.border};padding-top:48px}
+.ed-about p{font-size:clamp(18px,1.8vw,22px);line-height:1.55;margin:0 0 16px}
+.ed-cta{background:${s.hero === C.cream ? C.sand : s.hero};margin-top:110px;padding:110px 0;text-align:center}
+.ed-cta h2{max-width:15ch;margin:0 auto}
+.ed-cta p{color:${C.muted};font-size:19px;margin:16px 0 0}
+.ed-cta .actions{justify-content:center}
+.l-clinico footer{margin-top:0}
+@media (max-width:860px){.ed-hero,.ed-split,.ed-about{grid-template-columns:1fr;gap:28px}.ed-media{min-height:380px}.ed-stat+.ed-stat{border-left:0;border-top:1px solid ${C.border}}}
+@media (max-width:720px){.ed-band{padding:72px 0;margin-top:72px}.ed-row{grid-template-columns:36px minmax(0,1fr)}.ed-end{grid-column:2;text-align:left}.ed-stats{margin-top:72px}.ed-cta{padding:80px 0;margin-top:80px}}
+`;
+  }
+  if (theme === "jugueton") {
+    return `
+.l-jugueton h1{text-transform:uppercase;font-weight:900;letter-spacing:-0.035em;font-size:clamp(44px,7.2vw,96px);line-height:.94;max-width:11ch;margin-top:16px}
+.l-jugueton .kicker{color:${C.brown};font-weight:700;font-size:clamp(18px,1.8vw,21px);letter-spacing:0;max-width:40ch;opacity:.8}
+.l-jugueton h2{text-transform:uppercase;font-weight:900;letter-spacing:-0.03em}
+.l-jugueton .head{justify-content:center;text-align:center}
+.bd-hero{background:${s.hero};border-radius:0 0 ${r + 16}px ${r + 16}px;padding:40px 0 64px;overflow:hidden}
+.bd-grid{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,.9fr);gap:40px;align-items:center}
+.bd-stats{display:flex;flex-wrap:wrap;gap:18px 0;margin-top:40px}
+.bd-stats div{padding:0 28px;border-left:1px solid ${LINE}}
+.bd-stats div:first-child{padding-left:0;border-left:0}
+.bd-stats b{display:block;font-size:clamp(28px,3vw,42px);font-weight:900;letter-spacing:-0.03em;line-height:1.05}
+.bd-stats span{color:${C.muted};font-weight:700;font-size:14px}
+.bd-art{position:relative;width:100%;max-width:520px;aspect-ratio:1;justify-self:end;isolation:isolate}
+.bd-art img,.bd-mono{width:100%;height:100%;object-fit:cover;border-radius:48% 48% ${r}px 48%;display:block}
+.bd-mono{display:flex;align-items:center;justify-content:center;background:${s.accent};color:${s.accentText};font-weight:900;font-size:clamp(120px,18vw,240px);line-height:1}
+.bd-art::before{content:"";position:absolute;width:30%;aspect-ratio:1;border-radius:50%;background:${C.brown};right:-3%;bottom:-3%;z-index:-1}
+.bd-art::after{content:"";position:absolute;width:14%;aspect-ratio:1;border-radius:50%;background:${s.accent};left:2%;top:6%}
+.l-jugueton .marquee{margin-top:40px}
+.l-jugueton .band{background:${s.hero};color:${C.brown}}
+.l-jugueton .band p{color:${C.brown}}
+.l-jugueton .band h2 .a{color:${C.muted}}
+.l-jugueton .mtrack span{text-transform:uppercase;font-weight:900;letter-spacing:-0.01em}
+.bd-cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:22px}
+.bd-item{text-decoration:none}
+.bd-ph{aspect-ratio:1;border-radius:${r - 6}px;background:${C.sand};overflow:hidden;display:flex;align-items:center;justify-content:center;font-weight:900;font-size:64px;color:${C.peach};transition:transform .4s cubic-bezier(.2,.7,.2,1)}
+.bd-ph img{width:100%;height:100%;object-fit:cover}
+.bd-item:hover .bd-ph{transform:translateY(-4px) rotate(-1deg)}
+.bd-item h3{font-size:18px;font-weight:800;margin:14px 0 2px;letter-spacing:-0.01em}
+.bd-item .type{margin:0}
+.bd-item .meta{margin-top:6px}
+.bd-svc{background:${C.card};border:2px solid ${C.brown};border-radius:${r - 6}px;padding:24px;display:flex;flex-direction:column;min-height:220px;box-shadow:6px 6px 0 ${C.brown};transition:transform .25s ease,box-shadow .25s ease}
+.bd-svc:hover{transform:translate(-2px,-2px);box-shadow:8px 8px 0 ${C.brown}}
+.bd-svc .price{white-space:nowrap}
+.bd-svc h3{font-size:22px;font-weight:900;margin:0 0 6px;text-transform:uppercase;letter-spacing:-0.02em}
+.bd-svc p{color:${C.muted};margin:0}
+.bd-svc .foot{margin-top:auto;padding-top:18px;display:flex;align-items:center;justify-content:space-between;gap:10px}
+.bd-cta{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:28px;background:${C.brown};color:${C.cream};border-radius:${r}px;padding:56px;margin-top:110px}
+.bd-cta h2{color:${C.cream};max-width:14ch}
+.bd-cta h2 .a{color:${C.peach}}
+.bd-cta p{margin:12px 0 0;color:${DIM};font-size:18px}
+.bd-cta .btn.ghost{color:${C.cream};border-color:${C.cream}}
+@media (max-width:860px){.bd-grid{grid-template-columns:1fr}.bd-art{justify-self:center;max-width:420px}}
+@media (max-width:720px){.bd-stats div{padding:0 16px}.bd-cta{padding:36px 24px;margin-top:80px}.bd-shop{grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}.bd-svc{min-height:0}}
+`;
+  }
+  return "";
+}
+
+// The business's real numbers, for the stats rows. Only what exists is shown.
+function statsOf(model, t, lang) {
+  const { provider, services = [], products = [] } = model;
+  const out = [];
+  const count = Number(provider.review_count) || 0;
+  if (count > 0 && provider.avg_rating != null) {
+    out.push([Number(provider.avg_rating).toFixed(1).replace(".", lang === "en" ? "." : ","), t.statRating]);
+    out.push([String(count), t.reviews]);
+  }
+  if (services.length > 0) out.push([String(services.length), t.services]);
+  if (products.length > 0) out.push([String(products.length), t.products]);
+  return out;
+}
+
 function styles(theme, brandColor) {
   const base = THEME_STYLE[theme] ?? THEME_STYLE.calido;
   const brand = normalizeHex(brandColor);
@@ -415,7 +538,7 @@ body.hasbar{padding-bottom:92px}
 .nav{animation:edge linear both;animation-timeline:scroll(root);animation-range:0 120px}
 }
 }
-`;
+${layoutStyles(theme, s, ink, r)}`;
 }
 
 function stars(rating) {
@@ -667,6 +790,128 @@ ${tiles ? `<div class="tiles">${tiles}</div>` : ""}
         .join("")}</div>`
     : "";
 
+  // ── Layout-specific blocks (see layoutStyles).
+  const stats = statsOf(model, t, lang);
+  const statsRow = (cls) =>
+    stats.map(([value, label]) => `<div class="${cls} reveal"><b>${escapeHtml(value)}</b><span>${escapeHtml(label)}</span></div>`).join("");
+  let body;
+  if (theme === "clinico") {
+    const media = cover
+      ? `<div class="ed-media in4"><img src="${escapeHtml(cover)}" alt="" fetchpriority="high">${
+          rating ? `<div class="ed-chip"><b>${escapeHtml(stats[0][0])}</b>${stars(provider.avg_rating)} ${escapeHtml(rating)}</div>` : ""
+        }</div>`
+      : services.length > 0
+        ? `<div class="ed-media ed-menu in4"><p>${escapeHtml(t.menuHead)}</p><ul>${services
+            .slice(0, 6)
+            .map((s) => `<li><span>${escapeHtml(s.name)}</span><span>${escapeHtml(formatPrice(s.price_cents, lang) ?? "")}</span></li>`)
+            .join("")}</ul></div>`
+        : "";
+    const facts = [
+      location?.address ? [t.directions, location.address] : null,
+      location?.phone ? [t.phone, location.phone] : null,
+      site.whatsapp ? [t.whatsappShort, site.whatsapp] : null,
+    ].filter(Boolean);
+    const edHero = `<header class="hero" id="top"><div class="wrap ed-hero"><div class="ed-text">
+<p class="eyebrow in1"><span>${escapeHtml(type)}</span></p>
+<div class="in2"><h1>${escapeHtml(provider.name)}</h1></div>
+${site.tagline ? `<p class="kicker in3">${escapeHtml(site.tagline)}</p>` : ""}
+${actions ? `<div class="actions in3">${actions}</div>` : ""}
+${facts.length ? `<div class="ed-facts in4">${facts.map(([k, v]) => `<span>${escapeHtml(k)}<b>${escapeHtml(v)}</b></span>`).join("")}</div>` : ""}
+</div>${media}</div></header>`;
+    const edServices =
+      services.length === 0
+        ? ""
+        : `<section class="ed-band" id="servicios"><div class="wrap ed-split"><div>${heading(t.servicesHead)}<p class="ed-intro reveal">${escapeHtml(
+            t.servicesIntro,
+          )}</p></div><ol class="ed-list">${services
+            .map((s, i) => {
+              const price = formatPrice(s.price_cents, lang);
+              return `<li class="ed-row reveal"><span class="ed-n">${String(i + 1).padStart(2, "0")}</span><div><h3>${escapeHtml(s.name)}</h3>${
+                s.description ? `<p>${escapeHtml(s.description)}</p>` : ""
+              }</div><div class="ed-end"><span class="price">${escapeHtml(price ?? t.priceFrom)}</span>${
+                s.duration_min ? `<small>${escapeHtml(fillCopy(t.minutes, { n: s.duration_min }))}</small>` : ""
+              }</div></li>`;
+            })
+            .join("")}</ol></div></section>`;
+    const edStats = stats.length >= 2 ? `<div class="wrap"><div class="ed-stats">${statsRow("ed-stat")}</div></div>` : "";
+    const [first, ...rest] = reviewsWithText;
+    const edReviews = `<section id="resenas"><div class="wrap">${
+      first
+        ? `<figure class="ed-quote reveal"><span class="mark" aria-hidden="true">“</span><blockquote>${stars(first.rating)}<p>${escapeHtml(
+            first.body,
+          )}</p></blockquote><figcaption>${escapeHtml(t.reviewer)}</figcaption></figure>${
+            rest.length
+              ? `<div class="rgrid ed-more">${rest
+                  .map(
+                    (r) =>
+                      `<figure class="card review reveal"><blockquote>${stars(r.rating)}<p>${escapeHtml(r.body)}</p></blockquote><figcaption>${escapeHtml(
+                        t.reviewer,
+                      )}</figcaption></figure>`,
+                  )
+                  .join("")}</div>`
+              : ""
+          }`
+        : `<div class="head">${heading(t.reviewsHead)}</div><p class="empty reveal">${escapeHtml(t.noReviews)}</p>`
+    }</div></section>`;
+    const edAbout = aboutText
+      ? `<section id="nosotros"><div class="wrap ed-about">${heading(t.aboutHead)}<div class="reveal">${String(aboutText)
+          .split(/\n{2,}/)
+          .map((p) => `<p>${escapeHtml(p.trim())}</p>`)
+          .join("")}</div></div></section>`
+      : "";
+    const edCta = actions
+      ? `<section class="ed-cta"><div class="wrap">${heading(t.ctaHead)}<p class="reveal">${escapeHtml(t.ctaSub)}</p><div class="actions reveal">${actions}</div></div></section>`
+      : "";
+    body = `${edHero}\n<main id="main">\n${edServices}\n${edStats}\n${edReviews}\n${productsHtml}\n${hoursHtml}\n${edAbout}\n${edCta}\n</main>`;
+  } else if (theme === "jugueton") {
+    const art = cover
+      ? `<div class="bd-art in4"><img src="${escapeHtml(cover)}" alt="" fetchpriority="high"></div>`
+      : `<div class="bd-art in4"><div class="bd-mono" aria-hidden="true">${escapeHtml(Array.from(String(provider.name).trim())[0] ?? "")}</div></div>`;
+    const bdHero = `<header class="hero bd-hero" id="top"><div class="wrap bd-grid"><div>
+<p class="eyebrow in1"><span>${escapeHtml(type)}</span>${
+      rating ? `<span class="dot" aria-hidden="true"></span><span>${stars(provider.avg_rating)} ${escapeHtml(rating)}</span>` : ""
+    }</p>
+<div class="in2"><h1>${escapeHtml(provider.name)}</h1></div>
+${site.tagline ? `<p class="kicker in3">${escapeHtml(site.tagline)}</p>` : ""}
+${actions ? `<div class="actions in3">${actions}</div>` : ""}
+${stats.length ? `<div class="bd-stats in4">${stats.map(([v, l]) => `<div><b>${escapeHtml(v)}</b><span>${escapeHtml(l)}</span></div>`).join("")}</div>` : ""}
+</div>${art}</div></header>`;
+    const bdProducts =
+      products.length === 0
+        ? ""
+        : `<section id="productos"><div class="wrap"><div class="head">${heading(t.productsHead)}</div><div class="bd-cards bd-shop">${products
+            .map((p) => {
+              const img = safeUrl(p.image_url);
+              return `<article class="bd-item reveal"><div class="bd-ph">${
+                img
+                  ? `<img src="${escapeHtml(img)}" alt="${escapeHtml(p.name)}" loading="lazy">`
+                  : `<span aria-hidden="true">${escapeHtml(Array.from(String(p.name).trim())[0] ?? "")}</span>`
+              }</div><h3>${escapeHtml(p.name)}</h3>${p.brand ? `<p class="type">${escapeHtml(p.brand)}</p>` : ""}${
+                p.description ? `<p class="type">${escapeHtml(p.description)}</p>` : ""
+              }<div class="meta"><span class="price">${escapeHtml(formatPrice(p.price_cents, lang) ?? "")}</span>${
+                p.in_stock === true ? `<span class="chip">${escapeHtml(t.inStock)}</span>` : ""
+              }</div></article>`;
+            })
+            .join("")}</div></div></section>`;
+    const bdServices =
+      services.length === 0
+        ? ""
+        : `<section id="servicios"><div class="wrap"><div class="head">${heading(t.servicesHead)}</div><div class="bd-cards">${services
+            .map((s) => {
+              const price = formatPrice(s.price_cents, lang);
+              return `<article class="bd-svc reveal"><h3>${escapeHtml(s.name)}</h3>${s.description ? `<p>${escapeHtml(s.description)}</p>` : ""}<div class="foot"><span class="price">${escapeHtml(
+                price ?? t.priceFrom,
+              )}</span>${s.duration_min ? `<span class="chip">${escapeHtml(fillCopy(t.minutes, { n: s.duration_min }))}</span>` : ""}</div></article>`;
+            })
+            .join("")}</div></div></section>`;
+    const bdCta = actions
+      ? `<div class="wrap"><section class="bd-cta reveal"><div>${heading(t.ctaHead)}<p>${escapeHtml(t.ctaSub)}</p></div><div class="actions">${actions}</div></section></div>`
+      : "";
+    body = `${bdHero}\n${marquee}\n<main id="main">\n${bdProducts}\n${bdServices}\n${reviewsHtml}\n${hoursHtml}\n${aboutHtml}\n${bdCta}\n</main>`;
+  } else {
+    body = `${hero}\n${marquee}\n<main id="main">\n${servicesHtml}\n${productsHtml}\n${reviewsHtml}\n${hoursHtml}\n${aboutHtml}\n${ctaHtml}\n</main>`;
+  }
+
   const head = [
     `<meta charset="utf-8">`,
     `<meta name="viewport" content="width=device-width, initial-scale=1">`,
@@ -697,20 +942,11 @@ ${tiles ? `<div class="tiles">${tiles}</div>` : ""}
 <head>
 ${head}
 </head>
-<body${mbar ? ' class="hasbar"' : ""}>
+<body class="l-${theme}${mbar ? " hasbar" : ""}">
 <a class="skip" href="#main">${escapeHtml(t.skip)}</a>
 ${opts.preview ? `<div class="preview">${escapeHtml(t.previewBanner)}</div>` : ""}
 ${nav}
-${hero}
-${marquee}
-<main id="main">
-${servicesHtml}
-${productsHtml}
-${reviewsHtml}
-${hoursHtml}
-${aboutHtml}
-${ctaHtml}
-</main>
+${body}
 ${footer}
 ${mbar}
 </body>
