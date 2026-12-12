@@ -383,6 +383,27 @@ describe('GET /api/pets/[id]/profile', () => {
     expect(queryText(5).toLowerCase()).toMatch(/p\.created_at,/);
   });
 
+  it('each moment carries its media kind + video columns, so a video moment shows its poster and plays (Judy, 2026-12-12)', async () => {
+    auth.mockResolvedValue(SESSION);
+    sql
+      .mockResolvedValueOnce([PET_ROW])
+      .mockResolvedValueOnce([GUARD_OK])
+      .mockResolvedValueOnce([OWNER_ROW])
+      .mockResolvedValueOnce([STAT_ROW])
+      .mockResolvedValueOnce([VIEWER_OWNS_PET])
+      .mockResolvedValueOnce(POST_ROWS)
+      .mockResolvedValueOnce([]);
+
+    await GET(req('?postId=3'), { params: { id: '2' } });
+
+    for (const i of [5, 6]) {
+      const q = queryText(i).toLowerCase();
+      expect(q).toMatch(/p\.media_type,/);
+      expect(q).toMatch(/p\.video_url,/);
+      expect(q).toMatch(/p\.video_thumbnail_url,/);
+    }
+  });
+
   it('counts paws and barks only for the posts on the page, never by grouping every paw/bark in the app (health sweep 2026-12-11)', async () => {
     auth.mockResolvedValue(SESSION);
     sql

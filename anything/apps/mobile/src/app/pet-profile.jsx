@@ -863,7 +863,9 @@ export default function PetProfileScreen({ embedded = false }) {
               tileTestID="pet-profile-moment-tile"
               moments={posts.map((p) => ({
                 id: p.id,
-                imageUri: p.image_url,
+                // A video moment has no photo: its tile is the poster frame with a play mark (Judy's blank tile, 2026-12-12).
+                imageUri: p.image_url || p.video_thumbnail_url || null,
+                isVideo: p.media_type === "video",
                 post: p,
                 badge: {
                   icon: <PawPrint size={10} color="#FFF" fill="#FFF" />,
