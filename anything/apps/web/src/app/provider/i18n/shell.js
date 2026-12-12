@@ -7,6 +7,7 @@ export default {
     openMenu: "Open menu",
     closeMenu: "Close menu",
     signOut: "Sign out",
+    signedInAs: "Signed in as",
     languageLabel: "Language",
     nav: {
       dashboard: "Dashboard",
@@ -57,6 +58,7 @@ export default {
     openMenu: "Abrir menú",
     closeMenu: "Cerrar menú",
     signOut: "Cerrar sesión",
+    signedInAs: "Sesión iniciada como",
     languageLabel: "Idioma",
     nav: {
       dashboard: "Panel",

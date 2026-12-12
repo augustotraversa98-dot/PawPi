@@ -21,8 +21,12 @@ const ALL_CAPS = [
 // Authenticated user for every case here (the auth-redirect path is its own
 // concern). GET /api/providers is mocked at the fetch boundary.
 vi.mock("@/utils/useUser", () => ({
-  default: () => ({ user: { id: "u1" }, loading: false }),
+  default: () => ({ user: { id: "u1", email: "owner@example.com" }, loading: false }),
 }));
+
+// Sign out is wired to useAuth; spy on it so the tests can check where the control lives.
+const signOut = vi.hoisted(() => vi.fn());
+vi.mock("@/utils/useAuth", () => ({ default: () => ({ signOut }) }));
 
 import ProviderShell from "./ProviderShell";
 import { getProviderQueryClient } from "../lib/queryClient";
@@ -101,7 +105,7 @@ describe("ProviderShell foundation", () => {
     );
 
     // provider context resolved + rendered
-    expect(await screen.findByText("Happy Paws")).toBeInTheDocument();
+    expect((await screen.findAllByText("Happy Paws")).length).toBeGreaterThan(0);
     // shell chrome
     expect(screen.getByText("PawPi Provider")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Bookings" })).toBeInTheDocument();
@@ -116,7 +120,7 @@ describe("ProviderShell foundation", () => {
         <ProviderShell active="bookings">{() => <div />}</ProviderShell>
       </MemoryRouter>,
     );
-    await screen.findByText("Happy Paws");
+    await screen.findAllByText("Happy Paws");
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
     screen.getByRole("button", { name: "Open menu" }).click();
     const drawer = await screen.findByRole("dialog");
@@ -135,7 +139,7 @@ describe("ProviderShell foundation", () => {
         <ProviderShell active="dashboard">{() => <div />}</ProviderShell>
       </MemoryRouter>,
     );
-    await screen.findByText("Happy Paws");
+    await screen.findAllByText("Happy Paws");
 
     // Every section is still present and reachable — nothing was hidden by the
     // Phase 1 grouping (purely presentational).
@@ -181,7 +185,7 @@ describe("ProviderShell foundation", () => {
         <ProviderShell active="clinical">{() => <div />}</ProviderShell>
       </MemoryRouter>,
     );
-    await screen.findByText("Happy Paws");
+    await screen.findAllByText("Happy Paws");
 
     // Group headers present (Dashboard + Chats sit in the headerless top group).
     for (const header of ["Schedule", "Store", "Care", "Business"]) {
@@ -207,7 +211,7 @@ describe("ProviderShell foundation", () => {
         <ProviderShell active="dashboard">{() => <div />}</ProviderShell>
       </MemoryRouter>,
     );
-    await screen.findByText("Corner Pet Shop");
+    await screen.findAllByText("Corner Pet Shop");
 
     // Always-on sections + Shop (its 'shop' capability) are shown.
     for (const label of [
@@ -255,7 +259,7 @@ describe("ProviderShell foundation", () => {
         <ProviderShell active="dashboard">{() => <div />}</ProviderShell>
       </MemoryRouter>,
     );
-    await screen.findByText("Vet Co");
+    await screen.findAllByText("Vet Co");
 
     for (const label of [
       "Bookings",
@@ -282,7 +286,7 @@ describe("ProviderShell foundation", () => {
         <ProviderShell active="dashboard">{() => <div />}</ProviderShell>
       </MemoryRouter>,
     );
-    await screen.findByText("Corner Pet Shop");
+    await screen.findAllByText("Corner Pet Shop");
 
     // Unselected capability sections are not listed...
     expect(screen.queryByRole("link", { name: "Rx Fulfillment" })).not.toBeInTheDocument();
@@ -316,7 +320,7 @@ describe("ProviderShell foundation", () => {
         <ProviderShell active="dashboard">{() => <div />}</ProviderShell>
       </MemoryRouter>,
     );
-    await screen.findByText("MediPet");
+    await screen.findAllByText("MediPet");
 
     expect(screen.getByRole("link", { name: "Rx Fulfillment" })).toBeInTheDocument();
     // Still no escape hatch — the section appears because the offering is selected.
@@ -346,7 +350,7 @@ describe("ProviderShell — no admin entry points", () => {
         <ProviderShell active="dashboard">{() => <div>panel body</div>}</ProviderShell>
       </MemoryRouter>,
     );
-    await screen.findByText(providers.length ? "Happy Paws" : "Create your provider");
+    await screen.findAllByText(providers.length ? "Happy Paws" : "Create your provider");
     expect(global.fetch.mock.calls.some(([url]) => String(url).includes("/api/admin"))).toBe(false);
     expect(screen.queryByRole("link", { name: /moderation/i })).not.toBeInTheDocument();
     expect(screen.queryByText(/you're an admin/i)).not.toBeInTheDocument();
@@ -364,7 +368,7 @@ describe("ProviderShell — the way back to the public site", () => {
         <ProviderShell active="dashboard">{() => <div />}</ProviderShell>
       </MemoryRouter>,
     );
-    await screen.findByText("Happy Paws");
+    await screen.findAllByText("Happy Paws");
     expect(screen.getByRole("link", { name: "PawPi website" })).toHaveAttribute("href", "/");
   });
 
@@ -384,5 +388,29 @@ describe("ProviderShell — the way back to the public site", () => {
     expect(await screen.findByText("panel body")).toBeInTheDocument();
     expect(screen.queryByRole("link", { name: /moderation/i })).not.toBeInTheDocument();
     expect(screen.getByRole("link", { name: "PawPi website" })).toHaveAttribute("href", "/");
+  });
+});
+
+// Tats, Dec 2026: it was not clear whose account the panel was signed in to, and sign out sat at the bottom of the
+// sidebar. The account and the one sign-out control now sit at the top right of every page.
+describe("ProviderShell — signed-in account at the top", () => {
+  const BIZ = [{ id: 1, name: "Augusto Veterinario", provider_type: "vet", capabilities: ["vet"] }];
+
+  it("shows the business name and the signed-in email in the top bar, with sign out beside them", async () => {
+    mockProviders(BIZ);
+    render(
+      <MemoryRouter>
+        <ProviderShell active="dashboard">{() => <div />}</ProviderShell>
+      </MemoryRouter>,
+    );
+    expect(await screen.findByTestId("account-business-name")).toHaveTextContent("Augusto Veterinario");
+    expect(screen.getAllByText("Signed in as owner@example.com").length).toBeGreaterThan(0);
+    // One sign-out with a label (desktop bar) and one icon button (phone bar): both at the top, none in the sidebar.
+    const buttons = screen.getAllByRole("button", { name: "Sign out" });
+    expect(buttons).toHaveLength(2);
+    const sidebar = screen.getByRole("complementary");
+    expect(within(sidebar).queryByRole("button", { name: "Sign out" })).not.toBeInTheDocument();
+    buttons[0].click();
+    expect(signOut).toHaveBeenCalledWith({ callbackUrl: "/", redirect: true });
   });
 });

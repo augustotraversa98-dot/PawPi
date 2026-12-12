@@ -425,16 +425,14 @@ function Sidebar({
         })}
       </nav>
 
-      <div className="border-t border-[#FFF1E2] px-3 py-3">
-        <SignOutButton className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-semibold text-[#7A6254] hover:bg-[#FFF7EF] hover:text-[#3B241B]" />
-      </div>
     </aside>
   );
 }
 
 // Signs out in one tap and returns to the public home page. The panel had no way out at all (only typing
-// /account/logout), so a business on a shared computer stayed signed in.
-function SignOutButton({ className }) {
+// /account/logout), so a business on a shared computer stayed signed in. `compact` keeps only the icon (phone bar);
+// the label then lives in aria-label and the tooltip.
+function SignOutButton({ className, compact = false }) {
   const { t } = useProviderCopy(shellCopy);
   const { signOut } = useAuth();
   return (
@@ -442,10 +440,40 @@ function SignOutButton({ className }) {
       type="button"
       onClick={() => signOut({ callbackUrl: "/", redirect: true })}
       className={className}
+      aria-label={compact ? t.signOut : undefined}
+      title={compact ? t.signOut : undefined}
     >
       <LogOut className="h-4 w-4" aria-hidden="true" />
-      {t.signOut}
+      {compact ? null : t.signOut}
     </button>
+  );
+}
+
+// Who is signed in, always in view: the business name (the active provider) and the person's own email under it.
+// Sits at the top right of every panel page, next to the one sign-out control.
+function AccountIdentity({ businessName, userLabel, className = "" }) {
+  const { t } = useProviderCopy(shellCopy);
+  return (
+    <div className={`min-w-0 text-right ${className}`} aria-label={t.signedInAs}>
+      <p className="truncate text-sm font-bold text-[#3B241B]" data-testid="account-business-name">
+        {businessName}
+      </p>
+      {userLabel ? (
+        <p className="truncate text-xs text-[#7A6254]">
+          {t.signedInAs} {userLabel}
+        </p>
+      ) : null}
+    </div>
+  );
+}
+
+// Desktop / tablet (md and up): a slim bar above every page with the account on the right and sign out beside it.
+function AccountBar({ businessName, userLabel }) {
+  return (
+    <div className="sticky top-0 z-20 hidden items-center justify-end gap-4 border-b border-[#FFD9B3] bg-white px-6 py-2.5 md:flex">
+      <AccountIdentity businessName={businessName} userLabel={userLabel} className="max-w-md" />
+      <SignOutButton className="flex flex-shrink-0 items-center gap-2 rounded-xl border-2 border-[#FFD9B3] px-3 py-1.5 text-sm font-semibold text-[#3B241B] hover:border-[#FF6F61] hover:bg-[#FFF7EF]" />
+    </div>
   );
 }
 
@@ -454,7 +482,7 @@ function SignOutButton({ className }) {
 // points them to the accept surface — this is how an invited (not-yet-active) user
 // discovers their invites, since they don't appear in the active-only providers
 // list. Invites load quietly; the banner only appears once ≥1 is known.
-function NoProviderState() {
+function NoProviderState({ userLabel }) {
   const { t, lang } = useProviderCopy(shellCopy);
   const { data: invites } = useMyProviderInvites();
   const count = invites?.length ?? 0;
@@ -467,6 +495,11 @@ function NoProviderState() {
         </Link>
         <div className="flex items-center gap-2">
           <PanelLanguageSwitch />
+          {userLabel ? (
+            <span className="hidden max-w-[16rem] truncate text-xs text-[#7A6254] sm:inline">
+              {t.signedInAs} {userLabel}
+            </span>
+          ) : null}
           <SignOutButton className="flex items-center gap-2 rounded-xl px-3 py-2 text-sm font-semibold text-[#7A6254] hover:bg-white" />
         </div>
       </div>
@@ -506,7 +539,7 @@ function NoProviderState() {
 
 // Phone only (below md): a slim bar with the brand, the current section and a menu button that opens the sidebar as
 // a drawer over the page. The drawer is only mounted while open, so the desktop sidebar stays the one in the DOM.
-function PhoneTopBar({ active, sidebarProps }) {
+function PhoneTopBar({ active, sidebarProps, businessName }) {
   const { t } = useProviderCopy(shellCopy);
   const [open, setOpen] = useState(false);
 
@@ -536,9 +569,20 @@ function PhoneTopBar({ active, sidebarProps }) {
         >
           <Menu className="h-6 w-6" aria-hidden="true" />
         </button>
-        <span className="truncate text-base font-bold text-[#3B241B]">
-          {t.nav[active] || t.brand}
+        <span className="min-w-0 flex-1">
+          <span className="block truncate text-base font-bold text-[#3B241B]">
+            {t.nav[active] || t.brand}
+          </span>
+          {businessName ? (
+            <span className="block truncate text-xs text-[#7A6254]" aria-label={t.signedInAs}>
+              {businessName}
+            </span>
+          ) : null}
         </span>
+        <SignOutButton
+          compact
+          className="flex h-11 w-11 flex-shrink-0 items-center justify-center rounded-xl text-[#3B241B] hover:bg-[#FFF7EF]"
+        />
       </div>
       {open && (
         <div className="fixed inset-0 z-50 flex md:hidden" role="dialog" aria-modal="true" aria-label={t.brand}>
@@ -619,8 +663,11 @@ function ProviderShellInner({ active, children }) {
       </FullScreen>
     );
   }
+  // The person's own sign-in (email first: it is what they typed to sign in), shown beside the business name.
+  const userLabel = user.email || user.name || null;
+
   if (!providers || providers.length === 0) {
-    return <NoProviderState />;
+    return <NoProviderState userLabel={userLabel} />;
   }
 
   const content =
@@ -646,8 +693,11 @@ function ProviderShellInner({ active, children }) {
       {/* Desktop / tablet: the sidebar sits beside the page. On a phone it would take two thirds of the screen and
           squeeze every page into a sliver, so below md it is hidden behind the menu button of PhoneTopBar. */}
       <Sidebar {...sidebarProps} className="hidden md:flex" />
-      <PhoneTopBar active={active} sidebarProps={sidebarProps} />
-      <main className="min-w-0 flex-1 overflow-x-auto">{content}</main>
+      <PhoneTopBar active={active} sidebarProps={sidebarProps} businessName={activeProvider?.name} />
+      <div className="flex min-w-0 flex-1 flex-col">
+        <AccountBar businessName={activeProvider?.name} userLabel={userLabel} />
+        <main className="min-w-0 flex-1 overflow-x-auto">{content}</main>
+      </div>
       {/* "Do it by voice" on every page: proposals only; each is accepted through the page's own route. */}
       {activeProviderId != null && <PanelVoice providerId={activeProviderId} />}
     </div>
