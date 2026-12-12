@@ -6,7 +6,7 @@ cuenta o usar el Servicio, aceptás estos Términos y nuestra Política de Priva
 
 ## 1. Elegibilidad y cuentas
 
-Debés tener al menos 16 años para usar PawPi. Sos responsable de la exactitud de la información que
+Debés tener al menos 18 años para usar PawPi. Sos responsable de la exactitud de la información que
 proporcionás, de mantener seguras tus credenciales y de toda la actividad de tu cuenta. Avisanos de
 inmediato a **support@pawpi.info** si sospechás de un uso no autorizado.
 

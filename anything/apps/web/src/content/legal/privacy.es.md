@@ -522,7 +522,7 @@ avisamos antes.
 
 ## 12. Privacidad de menores
 
-PawPi no está dirigida a menores de 16 años y no recopilamos a sabiendas información personal de
+PawPi no está dirigida a menores de 18 años y no recopilamos a sabiendas información personal de
 ellos. Si creés que un menor nos proporcionó información, contactanos y la eliminaremos.
 
 ## 13. Transferencias internacionales

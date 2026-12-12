@@ -57,7 +57,7 @@ que todavía usa algo que se conserva (abajo).
 ## Primeros pasos
 
 - **Creá tu cuenta** — abrí PawPi y registrate con tu email, o usá Iniciar sesión con Apple
-  o Google. Tenés que tener al menos 16 años para usar PawPi.
+  o Google. Tenés que tener al menos 18 años para usar PawPi.
 - **Agregá a tu perro** — cuando te registrás por primera vez, PawPi te pide crear el perfil de
   tu perro (nombre, raza, edad, foto y más). Para agregar otro, abrí la pestaña **Perfil**, tocá
   el menú y elegí **Mis perros → Agregar un perro**. La información de tu perro se vincula en toda
