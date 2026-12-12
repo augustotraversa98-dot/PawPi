@@ -97,7 +97,7 @@
       "conversation": "Conversación",
       "note": "Nota de voz",
       "write": "Escribir",
-      "conversationHint": "PawPi te contesta: pregunta, respondés, te pregunta lo que falta. Después revisás el formulario.",
+      "conversationHint": "PawPi te habla como un veterinario: te pregunta por lo que le contás y por lo que falta en la ficha. Después revisás el formulario.",
       "noteHint": "Mantené apretado para hablar, soltá para pensar, volvé a apretar para seguir. Tocá Enviar y PawPi arma el formulario.",
       "writeHint": "Escribilo vos. PawPi lo convierte en un formulario para revisar."
     },
@@ -143,7 +143,7 @@
       "notHeard": "No te escuché. Tocá para intentar de nuevo.",
       "speaking": "PawPi está hablando… tocá para responder ya.",
       "listening": "Te escucho. Tomate tu tiempo; tocá cuando termines.",
-      "thinking": "Entendido…",
+      "thinking": "Un momento…",
       "you": "Vos"
     },
     "note": {

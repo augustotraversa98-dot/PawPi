@@ -67,6 +67,8 @@ jest.mock("@/hooks/useVoiceInput", () => ({
 }));
 
 const mockSay = jest.fn(async () => {});
+const mockConverse = jest.fn();
+jest.mock("@/utils/smartEntry/api", () => ({ ...jest.requireActual("@/utils/smartEntry/api"), requestConverseTurn: (...a) => mockConverse(...a) }));
 jest.mock("@/utils/smartEntry/playAudio", () => ({ sayLine: (...a) => mockSay(...a), stopQuestion: jest.fn() }));
 
 import VoiceTab from "./voice";
@@ -83,6 +85,8 @@ beforeEach(async () => {
   mockInfo = { known: true, enabled: true, voice: true, voiceProvider: "assemblyai", maxSeconds: 60, dailyTakes: 40 };
   mockVoice = makeVoice("recorded");
   mockSay.mockClear();
+  mockConverse.mockReset();
+  mockConverse.mockResolvedValue({ ok: false, reason: "failed" });
   await AsyncStorage.clear();
 });
 
@@ -171,29 +175,56 @@ test("with consent already given, one tap starts recording straight away", async
   expect(screen.queryByTestId("voice-consent")).toBeNull();
 });
 
-test("conversation: after each turn PawPi asks 'Anything else?' and keeps adding, until 'no, that's it'", async () => {
+test("conversation: PawPi asks what the record and a vet need, from the pet's file, then the form gets the whole talk", async () => {
+  mockConverse
+    .mockResolvedValueOnce({ ok: true, say: "Anotado. No veo la antirrábica de Rex cargada. ¿Ya se la dieron?", done: false })
+    .mockResolvedValueOnce({ ok: true, say: "Perfecto, ya tengo todo. Te armo el formulario para revisar.", done: true });
+  const screen = render(<VoiceTab />);
+  await startConversation(screen);
+  await turn(screen, "Rex ate 200 g at 8");
+  expect(mockConverse).toHaveBeenLastCalledWith({
+    petId: 7,
+    locale: "en",
+    today: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/),
+    turns: [
+      { who: "pawpi", text: "What do you want to log for Rex?" },
+      { who: "owner", text: "Rex ate 200 g at 8" },
+    ],
+  });
+  expect(said()).toEqual(["What do you want to log for Rex?", "Anotado. No veo la antirrábica de Rex cargada. ¿Ya se la dieron?"]);
+  // The next turn continues after what was said: a pause never loses the first part.
+  expect(mockVoice.start).toHaveBeenLastCalledWith({ base: "Rex ate 200 g at 8", language: "en", autoStop: true, pauseMs: 4000 });
+  // "No" answers the question; it does not end the conversation.
+  await turn(screen, "Rex ate 200 g at 8 no, not yet");
+  expect(mockConverse.mock.calls[1][0].turns.slice(-2)).toEqual([
+    { who: "pawpi", text: "Anotado. No veo la antirrábica de Rex cargada. ¿Ya se la dieron?" },
+    { who: "owner", text: "no, not yet" },
+  ]);
+  expect(said().at(-1)).toBe("Perfecto, ya tengo todo. Te armo el formulario para revisar.");
+  expect(mockPush).toHaveBeenCalledWith({
+    pathname: "/quick-add",
+    params: {
+      text: [
+        "PawPi: What do you want to log for Rex?",
+        "You: Rex ate 200 g at 8",
+        "PawPi: Anotado. No veo la antirrábica de Rex cargada. ¿Ya se la dieron?",
+        "You: no, not yet",
+        "PawPi: Perfecto, ya tengo todo. Te armo el formulario para revisar.",
+      ].join("\n"),
+      conversation: "1",
+    },
+  });
+});
+
+test("conversation without the server's answer: a plain 'Anything else?' until 'no, that's it'", async () => {
   const screen = render(<VoiceTab />);
   await startConversation(screen);
   await turn(screen, "Rex ate 200 g at 8");
   expect(said()).toEqual(["What do you want to log for Rex?", "Got it. Anything else?"]);
-  // The next turn continues after what was said: a pause never loses the first part.
-  expect(mockVoice.start).toHaveBeenLastCalledWith({ base: "Rex ate 200 g at 8", language: "en", autoStop: true, pauseMs: 4000 });
-  expect(screen.getAllByTestId("voice-tab-line-you")).toHaveLength(1);
   await turn(screen, "Rex ate 200 g at 8 and we walked 30 minutes");
-  expect(mockVoice.start).toHaveBeenLastCalledWith(expect.objectContaining({ base: "Rex ate 200 g at 8 and we walked 30 minutes" }));
   expect(mockPush).not.toHaveBeenCalled();
   await turn(screen, "Rex ate 200 g at 8 and we walked 30 minutes No, that's it.");
-  expect(mockPush).toHaveBeenCalledWith({
-    pathname: "/quick-add",
-    params: { text: "Rex ate 200 g at 8 and we walked 30 minutes", conversation: "1" },
-  });
-});
-
-test("conversation: '...and that's all' at the end of a turn finishes it, keeping the rest", async () => {
-  const screen = render(<VoiceTab />);
-  await startConversation(screen);
-  await turn(screen, "Rex weighs 12 kg and that's all");
-  expect(mockPush).toHaveBeenCalledWith({ pathname: "/quick-add", params: { text: "Rex weighs 12 kg", conversation: "1" } });
+  expect(mockPush).toHaveBeenCalledWith({ pathname: "/quick-add", params: { text: expect.stringContaining("You: and we walked 30 minutes"), conversation: "1" } });
 });
 
 test("conversation: nothing heard on the first turn says so and opens nothing", async () => {

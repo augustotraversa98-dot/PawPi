@@ -19,7 +19,8 @@ import { useRecordedVoiceInput } from "@/hooks/useRecordedVoiceInput";
 import { useAuthStore } from "@/utils/auth/store";
 import { useIsOnline } from "@/utils/connectivity";
 import { canDoOnPet } from "@/utils/petPermissions";
-import { MAX_TEXT_LENGTH } from "@/utils/smartEntry/api";
+import { MAX_TEXT_LENGTH, requestConverseTurn } from "@/utils/smartEntry/api";
+import { getLocalPostDateString } from "@/utils/dateUtils";
 import { sayLine, stopQuestion } from "@/utils/smartEntry/playAudio";
 import { grantVoiceConsent, hasVoiceConsent } from "@/utils/smartEntry/voiceConsent";
 import { DEFAULT_VOICE_MODE, VOICE_MODES, readVoiceMode, saveVoiceMode } from "@/utils/smartEntry/voiceMode";
@@ -31,10 +32,12 @@ import { trackFunnel } from "@/telemetry/track";
 //
 // Three ways in, picked above the big button and remembered (utils/smartEntry/voiceMode; Tats, 2026-12-12). All three end
 // in Quick add's editable form, to save or keep as a draft:
-//   • Conversación: PawPi TALKS BACK. Tap → it asks what to log (out loud when the server can speak), listens, then asks
-//     "¿Algo más?" and listens again, until "no / eso es todo". A thinking pause never loses words: a turn ends only after
-//     a real pause (no words and no voice on the microphone), and whatever comes after is caught by "¿Algo más?". Quick
-//     add then reads it, asks what is missing one question at a time, out loud, listening for each answer, and shows the form.
+//   • Conversación: PawPi TALKS BACK, like a vet nurse taking a history. Tap → it asks what to log (out loud when the server
+//     can speak) and listens. After each answer the server (smart-entry/converse: Claude with the pet's file) says the next
+//     thing: the detail missing from what was just said, then the gaps on the file ("No veo la antirrábica de Mango
+//     cargada. ¿Ya se la dieron?"), until it has the essentials. A turn ends only after a real pause (no words and no voice
+//     on the microphone). Then Quick add reads the whole conversation and shows the form. Without the server's answer
+//     (offline, limit), PawPi asks a plain "¿Algo más?" until "no / eso es todo".
 //   • Nota de voz: HOLD to talk, let go to think, hold again to go on, as often as needed (or tap to start and tap to
 //     pause). Nothing ends on a pause. Everything said stays on screen as text, editable; "Enviar" (or saying "enviar" at
 //     the end) builds the form from all of it.
@@ -54,8 +57,8 @@ const PAW_SIZE = 60;
 export const HOLD_MS = 350;
 // A conversation turn ends after this much real quiet (no words, no voice on the microphone).
 export const TURN_PAUSE_MS = 4000;
-// "¿Algo más?" at most this many times, then PawPi reads what it has.
-const MAX_MORE_ROUNDS = 5;
+// At most this many owner turns, then PawPi reads what it has (the server closes after 8 questions on its own).
+const MAX_ROUNDS = 10;
 
 const join = (...parts) => parts.map((p) => String(p || "").trim()).filter(Boolean).join(" ");
 
@@ -119,15 +122,16 @@ function useVoiceTab() {
   focused.current = isFocused;
 
   // Where finished words go: a search opens the search; anything else opens Quick add, which reads them right away.
+  // `routeText`: what decides search or log (a conversation decides on the owner's words, not PawPi's questions).
   const deliver = useCallback(
-    (text, how) => {
+    (text, how, routeText = text) => {
       const words = String(text || "").trim();
       if (!words || !focused.current) return;
       trackFunnel("voice", "voice_take");
-      const route = routeSpoken(words, { petNames: refs.current.petNames });
+      const route = routeSpoken(String(routeText || words), { petNames: refs.current.petNames });
       if (route.to === "search") {
         trackFunnel("voice", "voice_search");
-        router.push(searchRoute(words));
+        router.push(searchRoute(String(routeText || words).trim()));
         return;
       }
       if (refs.current.logBlocked) {
@@ -145,8 +149,17 @@ function useVoiceTab() {
   const [convo, setConvo] = useState(null);
   const convoRef = useRef(null);
   const [lines, setLines] = useState([]);
+  const linesRef = useRef([]);
   const sound = useRef(null);
-  const addLine = (who, text) => text && setLines((current) => [...current, { who, text }]);
+  const addLine = (who, text) => {
+    if (!text) return;
+    linesRef.current = [...linesRef.current, { who, text }];
+    setLines(linesRef.current);
+  };
+  const clearLines = () => {
+    linesRef.current = [];
+    setLines([]);
+  };
   const setPhase = (token, phase) => {
     if (convoRef.current !== token) return;
     token.phase = phase;
@@ -178,62 +191,71 @@ function useVoiceTab() {
     setConvo(null);
     stopQuestion(sound);
   };
+  // The whole conversation goes to Quick add ("PawPi: …" questions and the owner's answers), which reads it and shows
+  // the form; search or log is decided on the owner's words only.
   const finishConversation = (token) => {
     if (convoRef.current !== token) return;
-    const words = saidRef.current.trim();
+    const you = t("voiceHome.convo.you");
+    const transcript = linesRef.current.map((l) => (l.who === "pawpi" ? `PawPi: ${l.text}` : `${you}: ${l.text}`)).join("\n");
+    const ownerWords = linesRef.current.filter((l) => l.who === "you").map((l) => l.text).join(" ");
     endConversation();
-    setLines([]);
+    clearLines();
     writeSaid("");
-    deliver(words, "conversation");
+    if (ownerWords.trim()) deliver(transcript, "conversation", ownerWords);
   };
   const startConversation = () => {
     stopQuestion(sound);
     const token = { round: 0, phase: "speaking" };
     convoRef.current = token;
     writeSaid("");
-    setLines([]);
+    clearLines();
     setStayed(null);
     speakThen(token, t("voiceHome.convo.ask", { name: refs.current.name }), listenTurn);
   };
-  // One conversation turn ended: decide what PawPi says next.
-  const afterTurn = (token) => {
+  // One conversation turn ended: PawPi answers. The server (Claude + the pet's file) says the next question, or closes.
+  const afterTurn = async (token) => {
     const added = newWords(saidRef.current, base.current);
     if (refs.current.voice.problem) {
       endConversation();
       return;
     }
-    if (token.round === 0) {
-      if (!added) {
-        speakThen(token, t("voiceHome.convo.notHeard"), () => endConversation());
-        return;
-      }
-      addLine("you", added);
-      // A search needs no "¿algo más?".
-      if (routeSpoken(added, { petNames: refs.current.petNames }).to === "search") {
-        finishConversation(token);
-        return;
-      }
-    } else {
-      if (doneReply(added)) {
-        // "No, eso es todo": not part of what to log.
-        writeSaid(base.current);
-        if (added) addLine("you", added);
-        finishConversation(token);
-        return;
-      }
-      addLine("you", added);
+    if (!added) {
+      if (token.round === 0) speakThen(token, t("voiceHome.convo.notHeard"), () => endConversation());
+      else finishConversation(token); // silence after a question: PawPi reads what it has
+      return;
     }
-    const kept = endsWithDone(added);
-    if (kept !== null) {
-      writeSaid(join(base.current, kept));
+    addLine("you", added);
+    // A search needs no interview.
+    if (token.round === 0 && routeSpoken(added, { petNames: refs.current.petNames }).to === "search") {
+      finishConversation(token);
+      return;
+    }
+    // After the plain "¿Algo más?" (no server answer), "no / eso es todo" ends it.
+    if (token.plainMore && (doneReply(added) || endsWithDone(added) !== null)) {
       finishConversation(token);
       return;
     }
     token.round += 1;
-    if (token.round > MAX_MORE_ROUNDS) {
+    if (token.round > MAX_ROUNDS) {
       finishConversation(token);
       return;
     }
+    setPhase(token, "thinking");
+    const reply = refs.current.petId
+      ? await requestConverseTurn({
+          petId: refs.current.petId,
+          locale: refs.current.language,
+          today: getLocalPostDateString(),
+          turns: linesRef.current.map((l) => ({ who: l.who === "you" ? "owner" : "pawpi", text: l.text })),
+        })
+      : { ok: false };
+    if (convoRef.current !== token) return;
+    if (reply.ok) {
+      token.plainMore = false;
+      speakThen(token, reply.say, reply.done ? finishConversation : listenTurn);
+      return;
+    }
+    token.plainMore = true;
     speakThen(token, t("voiceHome.convo.more"), listenTurn);
   };
 
@@ -427,7 +449,7 @@ function useVoiceTab() {
     cancelTake: () => {
       if (convoRef.current) {
         endConversation();
-        setLines([]);
+        clearLines();
         writeSaid("");
         cancel();
         return;
@@ -529,6 +551,7 @@ function StatusLine({ tab }) {
   let line;
   let testID = "voice-tab-status";
   if (tab.convo?.phase === "speaking") line = t("voiceHome.convo.speaking");
+  else if (tab.convo?.phase === "thinking") line = t("voiceHome.convo.thinking");
   else if (tab.convo && voice.status === "transcribing") line = t("voiceHome.convo.thinking");
   else if (tab.convo && voice.listening) line = t("voiceHome.convo.listening");
   else if (voice.status === "transcribing") line = t("voiceHome.transcribing");
