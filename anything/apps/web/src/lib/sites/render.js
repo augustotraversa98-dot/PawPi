@@ -11,7 +11,7 @@
 // "made with PawPi" stays PawPi brown. No paw mark is drawn here.
 
 import { SITE_COPY, fillCopy, siteLang } from "./copy.js";
-import { normalizeHex, textOn, tint } from "./brand.js";
+import { contrastRatio, normalizeHex, textOn, tint } from "./brand.js";
 
 export const SITE_THEMES = ["calido", "clinico", "jugueton"];
 
@@ -244,52 +244,177 @@ export function jsonLdScript(data) {
 }
 
 // ─── HTML ───────────────────────────────────────────────────────────────────────────────────────────────────────
+//
+// A landing page, not an app screen: a glass nav that stays on top, a big two-tone headline, large rounded cards,
+// swipeable rails of services and products, a full-bleed band for the story, and a closing call to action. Motion is
+// pure CSS (no client JavaScript): smooth anchor scrolling, a short entrance on the hero, and sections that rise into
+// view through scroll-driven animations where the browser supports them (elsewhere they are simply visible). Every
+// animation sits behind prefers-reduced-motion: no-preference. Translucent tints are rgba() of the approved colours.
+
+const GLASS = "rgba(255,247,239,0.82)"; // cream
+const SHADE = "rgba(59,36,27,0.08)"; // brown
+const OVERLAY = "linear-gradient(180deg,rgba(59,36,27,0.5) 0%,rgba(59,36,27,0) 38%,rgba(59,36,27,0) 52%,rgba(59,36,27,0.72) 100%)";
 
 function styles(theme, brandColor) {
   const base = THEME_STYLE[theme] ?? THEME_STYLE.calido;
   const brand = normalizeHex(brandColor);
-  // The business's own colour: main buttons and stars in it, the hero band a soft tint of it.
+  // The business's own colour: main buttons and stars in it, the hero cards a soft tint of it.
   const s = brand ? { ...base, accent: brand, accentText: textOn(brand), hero: tint(brand), stars: brand } : base;
+  // The second tone of a headline: the accent colour where it reads as large text on the page (3:1), otherwise the
+  // PawPi muted brown (coral on cream does not reach 3:1).
+  const ink = contrastRatio(s.accent, s.page) >= 3 ? s.accent : C.muted;
+  const r = s.radius;
   return `
 @font-face{font-family:"Nunito";font-style:normal;font-weight:200 1000;font-display:swap;src:url(/fonts/nunito-latin-wght-normal.woff2) format("woff2")}
 *{box-sizing:border-box}
-body{margin:0;background:${s.page};color:${C.brown};font-family:Nunito,system-ui,-apple-system,"Segoe UI",sans-serif;line-height:1.5}
+html{scroll-behavior:smooth;scroll-padding-top:88px;-webkit-text-size-adjust:100%}
+body{margin:0;background:${s.page};color:${C.brown};font-family:Nunito,system-ui,-apple-system,"Segoe UI",sans-serif;line-height:1.5;-webkit-font-smoothing:antialiased}
 a{color:inherit}
-.wrap{max-width:960px;margin:0 auto;padding:0 20px}
+img{max-width:100%}
+.wrap{max-width:1200px;margin:0 auto;padding:0 24px}
+.skip{position:absolute;left:-9999px;top:8px;background:${C.brown};color:${C.cream};padding:8px 14px;border-radius:999px;z-index:30}
+.skip:focus{left:8px}
 .preview{background:${C.brown};color:${C.cream};text-align:center;padding:10px 16px;font-weight:700;font-size:14px}
-header.hero{background:${s.hero};padding:0 0 32px}
-.cover{width:100%;height:260px;object-fit:cover;display:block}
-.id{display:flex;gap:16px;align-items:center;padding-top:24px}
-.logo{width:72px;height:72px;border-radius:50%;object-fit:cover;border:3px solid ${C.card};background:${C.card}}
-h1{font-weight:800;letter-spacing:-0.02em;font-size:34px;line-height:1.15;margin:0}
-.type{color:${C.muted};font-weight:700;margin:4px 0 0}
-.tagline{font-size:18px;margin:16px 0 0;max-width:640px}
-.rating{margin:8px 0 0;font-weight:700}
-.stars{color:${s.stars ?? C.coral}}
-.actions{display:flex;flex-wrap:wrap;gap:12px;margin-top:20px}
-.btn{display:inline-block;padding:12px 22px;border-radius:999px;font-weight:800;text-decoration:none;border:2px solid ${s.accent}}
+.nav{position:sticky;top:0;z-index:20;background:${GLASS};-webkit-backdrop-filter:saturate(1.4) blur(16px);backdrop-filter:saturate(1.4) blur(16px);border-bottom:1px solid transparent}
+.navin{display:flex;align-items:center;gap:20px;height:68px}
+.brand{display:flex;align-items:center;gap:10px;text-decoration:none;font-weight:800;letter-spacing:-0.02em;font-size:18px;min-width:0}
+.brand span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.brand img{width:36px;height:36px;border-radius:50%;object-fit:cover;flex:none;background:${C.card}}
+.links{display:flex;gap:4px;margin-left:auto}
+.links a{text-decoration:none;font-weight:700;font-size:15px;padding:8px 12px;border-radius:999px}
+.links a:hover{background:${SHADE}}
+.navend{display:flex;align-items:center;gap:8px;margin-left:auto}
+.links+.navend{margin-left:8px}
+.lang{font-weight:700;font-size:14px;text-decoration:none;padding:8px 12px;border-radius:999px}
+.lang:hover{background:${SHADE}}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;padding:14px 26px;border-radius:999px;font-weight:800;text-decoration:none;border:2px solid ${s.accent};transition:transform .2s ease,box-shadow .2s ease;white-space:nowrap}
+.btn:hover{transform:translateY(-1px);box-shadow:0 8px 24px ${SHADE}}
 .btn.primary{background:${s.accent};color:${s.accentText}}
 .btn.ghost{background:transparent;color:${C.brown};border-color:${C.brown}}
-.lang{float:right;margin-top:16px;font-weight:700;font-size:14px}
-section{padding:32px 0 8px}
-h2{font-weight:800;letter-spacing:-0.02em;font-size:24px;margin:0 0 16px}
-.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:16px}
-.card{background:${C.card};border:1px solid ${C.border};border-radius:${s.radius}px;padding:18px}
-.card h3{margin:0 0 6px;font-size:18px;font-weight:800}
+.btn.sm{padding:9px 18px;font-size:15px}
+.btn.light{background:${C.cream};color:${C.brown};border-color:${C.cream}}
+.hero{padding:40px 0 24px}
+.eyebrow{display:inline-flex;flex-wrap:wrap;align-items:center;gap:8px;margin:0;font-weight:700;color:${C.muted};font-size:15px}
+.eyebrow .dot{width:4px;height:4px;border-radius:50%;background:${C.muted}}
+.stars{color:${s.stars ?? C.coral};letter-spacing:1px}
+h1{font-weight:800;letter-spacing:-0.035em;font-size:clamp(44px,8.4vw,104px);line-height:0.98;margin:14px 0 0;max-width:14ch;text-wrap:balance}
+.kicker{font-weight:800;letter-spacing:-0.025em;font-size:clamp(24px,3.4vw,40px);line-height:1.12;margin:14px 0 0;color:${ink};max-width:24ch;text-wrap:balance}
+.actions{display:flex;flex-wrap:wrap;gap:12px;margin-top:28px}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:12px;margin-top:40px}
+.big{position:relative;display:flex;flex-direction:column;justify-content:space-between;min-height:340px;border-radius:${r + 8}px;padding:28px;text-decoration:none;overflow:hidden;isolation:isolate}
+.big.photo{color:${C.cream};background:${C.brown}}
+.big.photo img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;z-index:-2;transition:transform .8s cubic-bezier(.2,.7,.2,1)}
+.big.photo::after{content:"";position:absolute;inset:0;background:${OVERLAY};z-index:-1}
+.big.photo:hover img{transform:scale(1.04)}
+.big.accent{background:${s.accent};color:${s.accentText}}
+.big.soft{background:${s.hero};color:${C.brown}}
+.big .t{font-weight:800;letter-spacing:-0.025em;font-size:clamp(26px,3vw,36px);line-height:1.08;margin:0}
+.big .t em{font-style:normal;opacity:.78}
+.big .s{display:flex;align-items:center;justify-content:space-between;gap:12px;font-weight:700;margin:0}
+.arrow{display:inline-flex;align-items:center;justify-content:center;width:40px;height:40px;border-radius:50%;background:${GLASS};color:${C.brown};font-weight:800;flex:none;transition:transform .25s ease}
+a:hover>.arrow,a:hover .arrow{transform:translateX(3px)}
+.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px;margin-top:12px}
+.tile{display:flex;align-items:center;justify-content:space-between;gap:12px;background:${C.card};border:1px solid ${C.border};border-radius:${r}px;padding:22px 22px;text-decoration:none;font-weight:800;font-size:18px;letter-spacing:-0.01em;transition:transform .25s ease,box-shadow .25s ease}
+.tile:hover{transform:translateY(-2px);box-shadow:0 12px 30px ${SHADE}}
+.tile small{display:block;font-weight:700;font-size:14px;color:${C.muted};letter-spacing:0}
+.tile .arrow{background:${C.sand}}
+.marquee{margin-top:48px;background:${C.brown};color:${C.cream};overflow:hidden;padding:18px 0;white-space:nowrap}
+.mtrack{display:inline-flex;gap:0}
+.mtrack span{font-weight:800;letter-spacing:-0.02em;font-size:clamp(20px,2.4vw,28px);padding:0 28px}
+.mtrack span::after{content:"•";margin-left:56px;color:${C.peach}}
+section{padding:88px 0 0}
+.head{display:flex;align-items:flex-end;justify-content:space-between;gap:20px;margin-bottom:28px;flex-wrap:wrap}
+h2{font-weight:800;letter-spacing:-0.03em;font-size:clamp(34px,5vw,60px);line-height:1.02;margin:0}
+h2 .a{color:${ink}}
+.rail{display:flex;gap:14px;overflow-x:auto;scroll-snap-type:x mandatory;scroll-padding:0 24px;padding:4px 24px 20px;margin:0 -24px;scrollbar-width:none;-webkit-overflow-scrolling:touch}
+.rail::-webkit-scrollbar{display:none}
+.rail:focus-visible{outline:2px solid ${C.brown};outline-offset:2px}
+.rail>*{scroll-snap-align:start;flex:0 0 min(340px,82%)}
+.card{background:${C.card};border:1px solid ${C.border};border-radius:${r}px;padding:24px}
+.card h3{margin:0 0 8px;font-size:21px;font-weight:800;letter-spacing:-0.015em;line-height:1.2}
 .card p{margin:0 0 8px;color:${C.muted}}
-.meta{display:flex;gap:12px;flex-wrap:wrap;font-weight:700}
-.price{color:${C.brown}}
-.chip{background:${C.sand};border-radius:8px;padding:2px 8px;font-size:14px}
-.product img{width:100%;height:160px;object-fit:cover;border-radius:${Math.max(8, s.radius - 8)}px;margin-bottom:10px;background:${C.sand}}
-table.hours{border-collapse:collapse;width:100%;max-width:420px}
-table.hours td{padding:6px 0;border-bottom:1px solid ${C.border}}
-table.hours td:last-child{text-align:right;font-weight:700}
+.svc{display:flex;flex-direction:column;min-height:240px}
+.svc .chips{display:flex;gap:8px;margin-bottom:18px;min-height:26px}
+.svc .foot{margin-top:auto;display:flex;align-items:center;justify-content:space-between;gap:12px;padding-top:16px}
+.meta{display:flex;gap:12px;flex-wrap:wrap;align-items:center;font-weight:700}
+.price{color:${C.brown};font-weight:800;font-size:20px;letter-spacing:-0.01em}
+.chip{background:${C.sand};border-radius:999px;padding:3px 12px;font-size:13px;font-weight:800}
+.product{padding:0;overflow:hidden}
+.product img,.product .ph{width:100%;aspect-ratio:4/3;object-fit:cover;display:block;background:${C.sand}}
+.product .in{padding:20px 22px 22px}
+.type{color:${C.muted};font-weight:700;margin:0 0 6px}
+.reviews{display:grid;grid-template-columns:minmax(220px,300px) 1fr;gap:20px;align-items:start}
+.score{background:${s.hero};border-radius:${r + 8}px;padding:32px}
+.score b{display:block;font-size:72px;line-height:1;font-weight:800;letter-spacing:-0.04em}
+.score p{margin:10px 0 0;font-weight:700}
+.rgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:14px}
 blockquote,figure{margin:0}
-.review .stars{display:block;margin-bottom:6px}
-.empty{color:${C.muted}}
-footer{padding:40px 0;color:${C.muted};font-size:14px;text-align:center}
-footer a{font-weight:800;color:${C.brown}}
-@media (max-width:600px){h1{font-size:28px}.cover{height:180px}}
+.review{display:flex;flex-direction:column;gap:10px}
+.review p{color:${C.brown};font-size:17px;margin:0}
+.review figcaption{color:${C.muted};font-weight:700;font-size:14px;margin-top:auto}
+.empty{color:${C.muted};font-size:17px}
+.place{margin-bottom:20px}
+.place h3{font-size:22px;font-weight:800;margin:0 0 12px}
+.pgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:14px}
+table.hours{border-collapse:collapse;width:100%}
+table.hours td{padding:10px 0;border-bottom:1px solid ${C.border}}
+table.hours tr:last-child td{border-bottom:0}
+table.hours td:last-child{text-align:right;font-weight:800}
+.where{display:flex;flex-direction:column;gap:6px}
+.where strong{font-size:20px;letter-spacing:-0.01em}
+.where .btn{align-self:flex-start;margin-top:auto}
+.band{margin:96px 12px 0;background:${C.brown};color:${C.cream};border-radius:${Math.max(28, r + 16)}px;padding:88px 0}
+.band h2 .a{color:${C.peach}}
+.band .story{display:grid;grid-template-columns:1fr 1.3fr;gap:40px;align-items:start}
+.band p{font-size:clamp(18px,1.8vw,22px);line-height:1.55;margin:0 0 16px;color:${C.cream}}
+.cta{text-align:center;padding:110px 0 40px}
+.cta h2{max-width:16ch;margin:0 auto}
+.cta p{color:${C.muted};font-size:19px;margin:16px 0 0}
+.cta .actions{justify-content:center}
+footer{margin-top:72px;border-top:1px solid ${C.border};padding:40px 0 48px;color:${C.muted};font-size:15px}
+footer .fin{display:flex;flex-wrap:wrap;gap:24px 40px;justify-content:space-between;align-items:flex-start}
+footer .fname{font-weight:800;color:${C.brown};font-size:20px;letter-spacing:-0.02em;margin:0 0 4px}
+footer p{margin:0 0 4px}
+footer nav{display:flex;flex-wrap:wrap;gap:8px 18px}
+footer a{font-weight:800;color:#3B241B}
+.made{margin-top:28px;font-size:14px}
+.mbar{display:none}
+@media (max-width:860px){.links{display:none}.band .story{grid-template-columns:1fr;gap:12px}.reviews{grid-template-columns:1fr}}
+@media (max-width:720px){
+.wrap{padding:0 18px}
+.navin{height:60px;gap:10px}
+.navend .btn{display:none}
+.hero{padding-top:28px}
+.big{min-height:220px;padding:22px}
+.hero .actions .btn{flex:1 1 100%}
+.hasbar .hero .actions .btn+.btn{display:none}
+section{padding-top:64px}
+.rail{padding:4px 18px 16px;margin:0 -18px;scroll-padding:0 18px}
+.band{margin:72px 8px 0;padding:64px 0}
+.cta{padding:80px 0 24px}
+.mbar{display:flex;gap:8px;position:fixed;left:12px;right:12px;bottom:12px;z-index:25;padding:8px;border-radius:999px;background:${GLASS};-webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px);box-shadow:0 10px 30px ${SHADE}}
+.mbar .btn{flex:1;padding:12px 14px}
+body.hasbar{padding-bottom:92px}
+}
+@keyframes rise{from{opacity:0;transform:translateY(32px)}to{opacity:1;transform:none}}
+@keyframes fade{from{opacity:0}to{opacity:1}}
+@keyframes settle{from{transform:scale(1.08)}to{transform:scale(1)}}
+@keyframes slide{from{transform:translateX(0)}to{transform:translateX(-50%)}}
+@keyframes edge{to{border-bottom-color:${C.border};box-shadow:0 6px 24px ${SHADE}}}
+@media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}*{transition:none!important}}
+@media (prefers-reduced-motion:no-preference){
+.in1,.in2,.in3,.in4{animation:rise .9s cubic-bezier(.2,.7,.2,1) both}
+.in2{animation-delay:.08s}.in3{animation-delay:.16s}.in4{animation-delay:.26s}
+.mtrack{animation:slide 38s linear infinite}
+.marquee:hover .mtrack{animation-play-state:paused}
+@supports (animation-timeline:view()){
+.reveal{animation:rise linear both;animation-timeline:view();animation-range:entry 0% entry 55%}
+.rail>.reveal:nth-child(2){animation-range:entry 4% entry 62%}
+.rail>.reveal:nth-child(3){animation-range:entry 8% entry 68%}
+.big.photo img{animation:settle linear both;animation-timeline:view();animation-range:cover 0% cover 60%}
+.nav{animation:edge linear both;animation-timeline:scroll(root);animation-range:0 120px}
+}
+}
 `;
 }
 
@@ -310,6 +435,19 @@ function hoursTable(location, t) {
   return `<table class="hours">${rows}</table>`;
 }
 
+// A two-tone section heading: [plain, accent].
+const heading = (pair) => `<h2 class="reveal">${escapeHtml(pair[0])} <span class="a">${escapeHtml(pair[1])}</span></h2>`;
+const ARROW = `<span class="arrow" aria-hidden="true">→</span>`;
+
+function mapUrlFor(provider, loc, i) {
+  return (
+    (i === 0 ? safeUrl(provider.google_maps_url) : null) ||
+    (loc?.lat != null && loc?.lng != null
+      ? `https://www.google.com/maps/search/?api=1&query=${Number(loc.lat)},${Number(loc.lng)}`
+      : null)
+  );
+}
+
 // model: { provider, site, locations, services, products, reviews }
 // opts: { lang, url (canonical, no query), bookUrl, preview }
 export function renderSiteHtml(model, opts = {}) {
@@ -327,84 +465,206 @@ export function renderSiteHtml(model, opts = {}) {
   const wa = waLink(site.whatsapp);
   const tel = telLink(location?.phone);
   const bookUrl = safeUrl(opts.bookUrl);
+  const canBook = Boolean(bookUrl && services.length > 0);
   const rating = ratingText(provider, t);
   const otherLang = lang === "es" ? "en" : "es";
   const otherHref = otherLang === "en" ? "?lang=en" : "?lang=es";
+  const mapUrl = mapUrlFor(provider, location, 0);
+  const reviewsWithText = reviews.filter((r) => r.body);
+  const aboutText = site.about || provider.bio;
+  const link = (href, extra = "") => `href="${escapeHtml(href)}"${extra}`;
 
-  const actions = [
-    bookUrl && services.length > 0 ? `<a class="btn primary" href="${escapeHtml(bookUrl)}">${escapeHtml(t.book)}</a>` : "",
-    wa ? `<a class="btn ${bookUrl && services.length > 0 ? "ghost" : "primary"}" href="${escapeHtml(wa)}" rel="noopener">${escapeHtml(t.whatsapp)}</a>` : "",
-    tel ? `<a class="btn ghost" href="${escapeHtml(tel)}">${escapeHtml(t.call)}</a>` : "",
-  ].join("");
+  // ── Calls to action, best first: book, WhatsApp, call.
+  const ctas = [
+    canBook ? { href: bookUrl, label: t.book, short: t.bookShort } : null,
+    wa ? { href: wa, label: t.whatsapp, short: t.whatsappShort, rel: ' rel="noopener"' } : null,
+    tel ? { href: tel, label: t.call, short: t.call } : null,
+  ].filter(Boolean);
+  const actions = ctas
+    .map((c, i) => `<a class="btn ${i === 0 ? "primary" : "ghost"}" ${link(c.href, c.rel ?? "")}>${escapeHtml(c.label)}</a>`)
+    .join("");
+
+  // ── Nav
+  const anchors = [
+    services.length > 0 ? ["#servicios", t.services] : null,
+    products.length > 0 ? ["#productos", t.products] : null,
+    ["#resenas", t.reviews],
+    location ? ["#horarios", t.hours] : null,
+    aboutText ? ["#nosotros", t.about] : null,
+  ].filter(Boolean);
+  const nav = `<nav class="nav" aria-label="${escapeHtml(provider.name)}"><div class="wrap navin"><a class="brand" href="#top">${
+    logo ? `<img src="${escapeHtml(logo)}" alt="">` : ""
+  }<span>${escapeHtml(provider.name)}</span></a><div class="links">${anchors
+    .map(([href, label]) => `<a href="${href}">${escapeHtml(label)}</a>`)
+    .join("")}</div><div class="navend">${
+    opts.preview ? "" : `<a class="lang" href="${otherHref}" hreflang="${otherLang}">${escapeHtml(t.language)}</a>`
+  }${ctas[0] ? `<a class="btn primary sm" ${link(ctas[0].href, ctas[0].rel ?? "")}>${escapeHtml(canBook ? t.navBook : ctas[0].short)}</a>` : ""}</div></div></nav>`;
+
+  // ── Hero cards: a big photo (or accent) card for the services, a soft card for directions, then small tiles.
+  const prices = services.map((s) => Number(s.price_cents)).filter((n) => Number.isFinite(n) && n > 0);
+  const countText = services.length === 1 ? t.servicesCountOne : fillCopy(t.servicesCount, { n: services.length });
+  const fromText = prices.length > 0 ? ` · ${fillCopy(t.fromPrice, { price: formatPrice(Math.min(...prices), lang) })}` : "";
+  const bigCards = [];
+  if (services.length > 0 || cover) {
+    const inner = `<p class="t">${escapeHtml(t.servicesHead[0])}<br><em>${escapeHtml(t.servicesHead[1])}</em></p><p class="s"><span>${
+      services.length > 0 ? escapeHtml(countText + fromText) : ""
+    }</span>${services.length > 0 ? ARROW : ""}</p>`;
+    const tag = services.length > 0 ? `a href="#servicios"` : "div";
+    const end = services.length > 0 ? "a" : "div";
+    bigCards.push(
+      cover
+        ? `<${tag} class="big photo in4"><img src="${escapeHtml(cover)}" alt="" fetchpriority="high">${inner}</${end}>`
+        : `<${tag} class="big accent in4">${inner}</${end}>`,
+    );
+  }
+  if (location?.address) {
+    const inner = `<p class="t">${escapeHtml(t.directions)}<br><em>${escapeHtml(location.address)}</em></p><p class="s"><span></span>${mapUrl ? ARROW : ""}</p>`;
+    bigCards.push(
+      mapUrl
+        ? `<a class="big soft in4" href="${escapeHtml(mapUrl)}" rel="noopener">${inner}</a>`
+        : `<div class="big soft in4">${inner}</div>`,
+    );
+  }
+  const tiles = [
+    rating ? ["#resenas", t.reviews, `${stars(provider.avg_rating)} ${escapeHtml(rating)}`] : null,
+    location && readHours(location.hours_json).length > 0 ? ["#horarios", t.hours, ""] : null,
+    products.length > 0 ? ["#productos", t.products, ""] : null,
+    wa ? [wa, t.whatsappShort, escapeHtml(site.whatsapp), ' rel="noopener"'] : null,
+  ]
+    .filter(Boolean)
+    .map(
+      ([href, label, sub, rel = ""]) =>
+        `<a class="tile reveal" href="${escapeHtml(href)}"${rel}><span>${escapeHtml(label)}${sub ? `<small>${sub}</small>` : ""}</span>${ARROW}</a>`,
+    )
+    .join("");
+
+  const hero = `<header class="hero" id="top"><div class="wrap">
+<p class="eyebrow in1"><span>${escapeHtml(type)}</span>${
+    rating ? `<span class="dot" aria-hidden="true"></span><span>${stars(provider.avg_rating)} ${escapeHtml(rating)}</span>` : ""
+  }</p>
+<div class="in2"><h1>${escapeHtml(provider.name)}</h1></div>
+${site.tagline ? `<p class="kicker in3">${escapeHtml(site.tagline)}</p>` : ""}
+${actions ? `<div class="actions in3">${actions}</div>` : ""}
+${bigCards.length ? `<div class="cards">${bigCards.join("")}</div>` : ""}
+${tiles ? `<div class="tiles">${tiles}</div>` : ""}
+</div></header>`;
+
+  // ── A moving strip of what the business does (three or more services).
+  const marquee =
+    services.length >= 3
+      ? `<div class="marquee"><div class="mtrack">${[0, 1]
+          .map(
+            (copy) =>
+              `<div${copy ? ' aria-hidden="true"' : ""}>${services
+                .slice(0, 12)
+                .map((s) => `<span>${escapeHtml(s.name)}</span>`)
+                .join("")}</div>`,
+          )
+          .join("")}</div></div>`
+      : "";
 
   const servicesHtml =
     services.length === 0
       ? ""
-      : `<section id="servicios"><div class="wrap"><h2>${escapeHtml(t.services)}</h2><div class="grid">${services
+      : `<section id="servicios"><div class="wrap"><div class="head">${heading(t.servicesHead)}</div><div class="rail" tabindex="0" aria-label="${escapeHtml(
+          t.services,
+        )}">${services
           .map((s) => {
             const price = formatPrice(s.price_cents, lang);
-            return `<article class="card"><h3>${escapeHtml(s.name)}</h3>${
-              s.description ? `<p>${escapeHtml(s.description)}</p>` : ""
-            }<div class="meta"><span class="price">${escapeHtml(price ?? t.priceFrom)}</span>${
+            return `<article class="card svc reveal"><div class="chips">${
               s.duration_min ? `<span class="chip">${escapeHtml(fillCopy(t.minutes, { n: s.duration_min }))}</span>` : ""
-            }</div></article>`;
+            }</div><h3>${escapeHtml(s.name)}</h3>${s.description ? `<p>${escapeHtml(s.description)}</p>` : ""}<div class="foot"><span class="price">${escapeHtml(
+              price ?? t.priceFrom,
+            )}</span>${canBook ? `<a class="btn primary sm" href="${escapeHtml(bookUrl)}">${escapeHtml(t.bookService)}</a>` : ""}</div></article>`;
           })
           .join("")}</div></div></section>`;
 
   const productsHtml =
     products.length === 0
       ? ""
-      : `<section id="productos"><div class="wrap"><h2>${escapeHtml(t.products)}</h2><div class="grid">${products
+      : `<section id="productos"><div class="wrap"><div class="head">${heading(t.productsHead)}</div><div class="rail" tabindex="0" aria-label="${escapeHtml(
+          t.products,
+        )}">${products
           .map((p) => {
             const img = safeUrl(p.image_url);
-            return `<article class="card product">${
+            return `<article class="card product reveal">${
               img ? `<img src="${escapeHtml(img)}" alt="${escapeHtml(p.name)}" loading="lazy">` : ""
-            }<h3>${escapeHtml(p.name)}</h3>${p.brand ? `<p class="type">${escapeHtml(p.brand)}</p>` : ""}${
+            }<div class="in">${p.brand ? `<p class="type">${escapeHtml(p.brand)}</p>` : ""}<h3>${escapeHtml(p.name)}</h3>${
               p.description ? `<p>${escapeHtml(p.description)}</p>` : ""
             }<div class="meta"><span class="price">${escapeHtml(formatPrice(p.price_cents, lang) ?? "")}</span>${
               p.in_stock === true ? `<span class="chip">${escapeHtml(t.inStock)}</span>` : ""
-            }</div></article>`;
+            }</div></div></article>`;
           })
           .join("")}</div></div></section>`;
 
-  const reviewsWithText = reviews.filter((r) => r.body);
-  const reviewsHtml = `<section id="resenas"><div class="wrap"><h2>${escapeHtml(t.reviews)}</h2>${
+  const reviewsHtml = `<section id="resenas"><div class="wrap"><div class="head">${heading(t.reviewsHead)}</div>${
     reviewsWithText.length === 0
-      ? `<p class="empty">${escapeHtml(t.noReviews)}</p>`
-      : `<div class="grid">${reviewsWithText
+      ? `<p class="empty reveal">${escapeHtml(t.noReviews)}</p>`
+      : `<div class="${rating ? "reviews" : ""}">${
+          rating
+            ? `<div class="score reveal"><b>${escapeHtml(
+                Number(provider.avg_rating).toFixed(1).replace(".", lang === "en" ? "." : ","),
+              )}</b>${stars(provider.avg_rating)}<p>${escapeHtml(rating)}</p></div>`
+            : ""
+        }<div class="rgrid">${reviewsWithText
           .map(
             (r) =>
-              `<figure class="card review"><blockquote>${stars(r.rating)}<p>${escapeHtml(r.body)}</p></blockquote><figcaption>${escapeHtml(
+              `<figure class="card review reveal"><blockquote>${stars(r.rating)}<p>${escapeHtml(r.body)}</p></blockquote><figcaption>${escapeHtml(
                 t.reviewer,
               )}</figcaption></figure>`,
           )
-          .join("")}</div>`
+          .join("")}</div></div>`
   }</div></section>`;
 
   const locationHtml = (loc, i) => {
     const locTel = telLink(loc.phone);
-    const mapUrl =
-      (i === 0 ? safeUrl(provider.google_maps_url) : null) ||
-      (loc.lat != null && loc.lng != null
-        ? `https://www.google.com/maps/search/?api=1&query=${Number(loc.lat)},${Number(loc.lng)}`
-        : null);
-    return `${locations.length > 1 && loc.name ? `<h3>${escapeHtml(loc.name)}</h3>` : ""}<div class="grid"><div>${hoursTable(
-      loc,
-      t,
-    )}</div><div class="card">${loc.address ? `<p><strong>${escapeHtml(loc.address)}</strong></p>` : ""}${
+    const locMap = mapUrlFor(provider, loc, i);
+    const table = hoursTable(loc, t);
+    return `<div class="place">${locations.length > 1 && loc.name ? `<h3>${escapeHtml(loc.name)}</h3>` : ""}<div class="pgrid">${
+      table ? `<div class="card reveal">${table}</div>` : ""
+    }<div class="card where reveal">${loc.address ? `<strong>${escapeHtml(loc.address)}</strong>` : ""}${
       loc.phone ? `<p>${escapeHtml(t.phone)}: <a href="${escapeHtml(locTel ?? "#")}">${escapeHtml(loc.phone)}</a></p>` : ""
-    }${mapUrl ? `<p><a href="${escapeHtml(mapUrl)}" rel="noopener">${escapeHtml(t.map)}</a></p>` : ""}</div></div>`;
+    }${locMap ? `<a class="btn ghost sm" href="${escapeHtml(locMap)}" rel="noopener">${escapeHtml(t.map)}</a>` : ""}</div></div></div>`;
   };
   const hoursHtml = location
-    ? `<section id="horarios"><div class="wrap"><h2>${escapeHtml(t.hours)}</h2>${locations.map(locationHtml).join("")}</div></section>`
+    ? `<section id="horarios"><div class="wrap"><div class="head">${heading(t.hoursHead)}</div>${locations.map(locationHtml).join("")}</div></section>`
     : "";
 
-  const aboutText = site.about || provider.bio;
   const aboutHtml = aboutText
-    ? `<section id="nosotros"><div class="wrap"><h2>${escapeHtml(t.about)}</h2><div class="card">${String(aboutText)
+    ? `<div class="band" id="nosotros"><div class="wrap story">${heading(t.aboutHead)}<div class="reveal">${String(aboutText)
         .split(/\n{2,}/)
         .map((p) => `<p>${escapeHtml(p.trim())}</p>`)
-        .join("")}</div></div></section>`
+        .join("")}</div></div></div>`
+    : "";
+
+  const ctaHtml = actions
+    ? `<section class="cta"><div class="wrap">${heading(t.ctaHead)}<p class="reveal">${escapeHtml(t.ctaSub)}</p><div class="actions reveal">${actions}</div></div></section>`
+    : "";
+
+  const social = [
+    [safeUrl(provider.instagram_url), "Instagram"], // i18n-ok: brand name
+    [safeUrl(provider.facebook_url), "Facebook"], // i18n-ok: brand name
+    [safeUrl(provider.website_url), t.website],
+    [mapUrl, t.map],
+  ].filter(([href]) => href);
+  const footer = `<footer><div class="wrap"><div class="fin"><div><p class="fname">${escapeHtml(provider.name)}</p>${
+    location?.address ? `<p>${escapeHtml(location.address)}</p>` : ""
+  }${location?.phone ? `<p>${escapeHtml(location.phone)}</p>` : ""}</div>${
+    social.length
+      ? `<nav aria-label="${escapeHtml(t.follow)}">${social
+          .map(([href, label]) => `<a href="${escapeHtml(href)}" rel="noopener">${escapeHtml(label)}</a>`)
+          .join("")}</nav>`
+      : ""
+  }</div><p class="made"><a href="https://www.pawpi.info" rel="noopener">${escapeHtml(t.madeWith)}</a>${
+    opts.preview ? "" : ` · <a href="${otherHref}" hreflang="${otherLang}">${escapeHtml(t.language)}</a>`
+  }</p></div></footer>`;
+
+  // ── Phones: the two main actions stay within thumb reach.
+  const mbar = ctas.length
+    ? `<div class="mbar">${ctas
+        .slice(0, 2)
+        .map((c, i) => `<a class="btn ${i === 0 ? "primary" : "ghost"}" ${link(c.href, c.rel ?? "")}>${escapeHtml(c.short)}</a>`)
+        .join("")}</div>`
     : "";
 
   const head = [
@@ -412,12 +672,14 @@ export function renderSiteHtml(model, opts = {}) {
     `<meta name="viewport" content="width=device-width, initial-scale=1">`,
     `<title>${escapeHtml(title)}</title>`,
     `<meta name="description" content="${escapeHtml(description)}">`,
+    `<meta name="theme-color" content="${escapeHtml(THEME_STYLE[theme].page)}">`,
     opts.preview ? `<meta name="robots" content="noindex">` : "",
     url && !opts.preview ? `<link rel="canonical" href="${escapeHtml(lang === "en" ? `${url}?lang=en` : url)}">` : "",
     url && !opts.preview ? `<link rel="alternate" hreflang="es-AR" href="${escapeHtml(url)}">` : "",
     url && !opts.preview ? `<link rel="alternate" hreflang="en" href="${escapeHtml(`${url}?lang=en`)}">` : "",
     url && !opts.preview ? `<link rel="alternate" hreflang="x-default" href="${escapeHtml(url)}">` : "",
     url && !opts.preview ? `<link rel="alternate" type="text/markdown" href="${escapeHtml(`${url}/index.md`)}">` : "",
+    `<link rel="preload" href="/fonts/nunito-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>`,
     `<meta property="og:title" content="${escapeHtml(provider.name)}">`,
     `<meta property="og:description" content="${escapeHtml(description)}">`,
     `<meta property="og:type" content="website">`,
@@ -435,28 +697,22 @@ export function renderSiteHtml(model, opts = {}) {
 <head>
 ${head}
 </head>
-<body>
+<body${mbar ? ' class="hasbar"' : ""}>
+<a class="skip" href="#main">${escapeHtml(t.skip)}</a>
 ${opts.preview ? `<div class="preview">${escapeHtml(t.previewBanner)}</div>` : ""}
-<header class="hero">
-${cover ? `<img class="cover" src="${escapeHtml(cover)}" alt="">` : ""}
-<div class="wrap">
-${opts.preview ? "" : `<a class="lang" href="${otherHref}" hreflang="${otherLang}">${escapeHtml(t.language)}</a>`}
-<div class="id">${logo ? `<img class="logo" src="${escapeHtml(logo)}" alt="${escapeHtml(provider.name)}">` : ""}<div><h1>${escapeHtml(
-    provider.name,
-  )}</h1><p class="type">${escapeHtml(type)}</p></div></div>
-${site.tagline ? `<p class="tagline">${escapeHtml(site.tagline)}</p>` : ""}
-${rating ? `<p class="rating">${stars(provider.avg_rating)} ${escapeHtml(rating)}</p>` : ""}
-${actions ? `<div class="actions">${actions}</div>` : ""}
-</div>
-</header>
-<main>
+${nav}
+${hero}
+${marquee}
+<main id="main">
 ${servicesHtml}
 ${productsHtml}
 ${reviewsHtml}
 ${hoursHtml}
 ${aboutHtml}
+${ctaHtml}
 </main>
-<footer><div class="wrap"><a href="https://www.pawpi.info" rel="noopener">${escapeHtml(t.madeWith)}</a></div></footer>
+${footer}
+${mbar}
 </body>
 </html>`;
 }
