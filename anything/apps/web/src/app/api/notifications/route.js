@@ -4,6 +4,7 @@ import { resolveUserId } from "@/app/api/utils/currentUser";
 import { withRequestContext } from "@/app/api/utils/requestContext";
 import { isNotifV2Enabled, softV2 } from "@/app/api/utils/notifV2";
 import { FINDER_RETENTION_DAYS } from "@/app/api/utils/finderRetention";
+import { aliasForLegacyClient, clientTypesVersion } from "@/app/api/utils/notificationLegacyTypes";
 
 // GET /api/notifications — the caller's own notifications, newest first, paginated
 // (ticket 2.26). RECIPIENT-SCOPED: the WHERE filter + the owner RLS policy both bind to
@@ -29,7 +30,7 @@ async function GET(request) {
     );
     const offset = Math.max(parseInt(searchParams.get("offset") || "0", 10) || 0, 0);
 
-    const notifications = await sql`
+    const rows = await sql`
       SELECT
         n.id,
         n.type,
@@ -64,6 +65,8 @@ async function GET(request) {
       ORDER BY n.created_at DESC, n.id DESC
       LIMIT ${limit} OFFSET ${offset}
     `;
+    // An older app build gets newer types as the closest type it renders (utils/notificationLegacyTypes).
+    const notifications = aliasForLegacyClient(rows, clientTypesVersion(searchParams));
 
     // Notifications v2 (flag): how many of the caller's DB notifications are unread, so the app's bell badge counts
     // them (it used to count only local reminders + pending access requests). Absent while the flag is off, which is

@@ -1,13 +1,18 @@
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useFocusedQuery } from "@/hooks/useFocusedPolling";
 
+// The notification types this build renders (the server's NOTIFICATION_TYPES_VERSION, web
+// utils/notificationLegacyTypes.js). Without it the server shows newer types as the closest older type, which is what
+// keeps an old TestFlight / store build from printing raw JSON. Bump together with the server when a type is added.
+export const NOTIFICATION_TYPES_VERSION = 2;
+
 // Real social notifications (paw/bark/follow) for the current user (ticket 2.26).
 // The bell merges these with the locally-generated reminder notifications.
 export function useNotifications() {
   return useQuery({
     queryKey: ["notifications"],
     queryFn: async () => {
-      const res = await fetch("/api/notifications");
+      const res = await fetch(`/api/notifications?types=${NOTIFICATION_TYPES_VERSION}`);
       if (!res.ok) throw new Error("Failed to load notifications");
       const data = await res.json();
       return data.notifications ?? [];
