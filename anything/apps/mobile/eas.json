@@ -32,7 +32,8 @@
 				"EXPO_PUBLIC_PRIVACY_POLICY_URL": "https://www.pawpi.info/privacy",
 				"EXPO_PUBLIC_TERMS_URL": "https://www.pawpi.info/terms",
 				"EXPO_PUBLIC_EULA_URL": "https://www.pawpi.info/eula",
-				"EXPO_PUBLIC_HELP_URL": "https://www.pawpi.info/support"
+				"EXPO_PUBLIC_HELP_URL": "https://www.pawpi.info/support",
+				"EXPO_PUBLIC_ANDROID_APP_LINK_RETURN": "1"
 			},
 			"android": {
 				"buildType": "app-bundle"
