@@ -85,7 +85,8 @@ const AWARE = new Set([
 ]);
 const PLAIN_SCROLLERS = new Set(["ScrollView", "FlatList", "SectionList"]);
 
-const TAGS = [...PLAIN_SCROLLERS, ...SAFE_CONTAINERS, "Modal", "TextInput"];
+// SheetModal is a drop-in <Modal> (fading slide-up sheet), so it counts as one.
+const TAGS = [...PLAIN_SCROLLERS, ...SAFE_CONTAINERS, "Modal", "SheetModal", "TextInput"];
 const TAG_RE = new RegExp(`<(/?)(${TAGS.join("|")})\\b`, "g");
 
 /** Every <TextInput> with the audited tags that enclose it (outermost first). */
@@ -240,7 +241,7 @@ function pageSheetScrollsWithoutFlag(src) {
       const sheet = p.findParent(
         (q) =>
           q.isJSXElement() &&
-          q.node.openingElement.name.name === "Modal" &&
+          ["Modal", "SheetModal"].includes(q.node.openingElement.name.name) &&
           q.node.openingElement.attributes.some(
             (a) =>
               a.name?.name === "presentationStyle" &&
@@ -286,7 +287,7 @@ describe("keyboard-safety guard", () => {
   it("rule 3: a transparent Modal with a text field is built on KeyboardSafeSheet / KeyboardSafeFormModal (or listed)", () => {
     const offenders = WITH_INPUT.filter(
       (f) =>
-        /<Modal\b[^>]*\btransparent\b/.test(f.src) &&
+        /<(Sheet)?Modal\b[^>]*\btransparent\b/.test(f.src) &&
         !uses(f.src, "KeyboardSafeSheet") &&
         !uses(f.src, "KeyboardSafeFormModal") &&
         !(f.rel in LEGACY_TRANSPARENT_MODALS),
@@ -317,7 +318,7 @@ describe("keyboard-safety guard", () => {
   it("rule 4: no hand-rolled percentage-height sheet inside a KeyboardAvoidingView (the Quick Check layout)", () => {
     const offenders = FILES.filter(
       (f) =>
-        /<Modal\b/.test(f.src) &&
+        /<(Sheet)?Modal\b/.test(f.src) &&
         /<KeyboardAvoiding(Animated)?View\b/.test(f.src) &&
         /\b(height|maxHeight): "\d+%"/.test(f.src) &&
         !(f.rel in LEGACY_TRANSPARENT_MODALS) &&
@@ -336,7 +337,7 @@ describe("keyboard-safety guard", () => {
     }
     for (const key of Object.keys(LEGACY_TRANSPARENT_MODALS)) {
       expect(byRel[key]).toBeDefined();
-      expect(/<Modal\b/.test(byRel[key].src)).toBe(true);
+      expect(/<(Sheet)?Modal\b/.test(byRel[key].src)).toBe(true);
       expect(uses(byRel[key].src, "KeyboardSafeSheet")).toBe(false);
       expect(uses(byRel[key].src, "KeyboardSafeFormModal")).toBe(false);
     }

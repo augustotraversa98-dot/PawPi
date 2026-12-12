@@ -1,5 +1,5 @@
 import React from "react";
-import { View, Text, Modal } from "react-native";
+import { View, Text } from "react-native";
 import { X, Package } from "lucide-react-native";
 import { PressableScale, GlassSurface } from "@/components/ui";
 import { RADIUS, SPACING, MATERIALS, BLUR, TYPE } from "@/constants/theme";
@@ -7,6 +7,7 @@ import { COLORS } from "@/constants/colors";
 import LocationField from "@/components/Map/LocationField";
 import { money } from "./catalogShared";
 import { useSafeInsetsOrZero } from "@/hooks/useSheetInsets";
+import { SheetModal } from "@/components/SheetModal";
 
 // The pinned cart bar + the pickup/delivery checkout sheet (PR-3a extraction; presentational
 // only). Both are driven entirely by useStorefrontCart's values/handlers, moved VERBATIM from
@@ -87,7 +88,7 @@ export function StorefrontCheckoutSheet({
   const insets = useSafeInsetsOrZero();
   const payDisabled = !canPay || isPending;
   return (
-    <Modal
+    <SheetModal
       visible={visible}
       transparent
       animationType="slide"
@@ -96,7 +97,7 @@ export function StorefrontCheckoutSheet({
       <View
         style={{
           flex: 1,
-          backgroundColor: MATERIALS.overlay,
+          backgroundColor: "transparent" /* dim drawn by SheetModal */,
           justifyContent: "flex-end",
         }}
       >
@@ -224,6 +225,6 @@ export function StorefrontCheckoutSheet({
           </PressableScale>
         </View>
       </View>
-    </Modal>
+    </SheetModal>
   );
 }

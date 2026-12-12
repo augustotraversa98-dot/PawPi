@@ -6,7 +6,6 @@ import {
   Text,
   TouchableOpacity,
   ScrollView,
-  Modal,
   Alert,
   ActivityIndicator,
   Linking,
@@ -83,6 +82,7 @@ import {
 } from "@/utils/sharingLabels";
 import { usePetPermissions } from "@/hooks/usePetPermissions";
 import { petT } from "@/utils/speciesCopy";
+import { SheetModal } from "@/components/SheetModal";
 
 // Ordered sub-tabs of the "Medical history" group. Each key drives its own
 // list/query/modal below; the parent chip sub-nav renders in this order and the
@@ -2716,7 +2716,7 @@ export default function HealthVetRecord() {
       </View>
 
       {/* Add Record Picker Modal */}
-      <Modal
+      <SheetModal
         visible={showAddRecordPicker}
         animationType="slide"
         transparent={true}
@@ -2725,7 +2725,7 @@ export default function HealthVetRecord() {
         <View
           style={{
             flex: 1,
-            backgroundColor: MATERIALS.overlay,
+            backgroundColor: "transparent" /* dim drawn by SheetModal */,
             justifyContent: "flex-end",
           }}
         >
@@ -2862,10 +2862,10 @@ export default function HealthVetRecord() {
             </ScrollView>
           </View>
         </View>
-      </Modal>
+      </SheetModal>
 
       {/* Allergy-or-condition chooser (step 2 of the "Allergy or condition" entry). */}
-      <Modal
+      <SheetModal
         visible={showAllergyConditionChooser}
         animationType="slide"
         transparent={true}
@@ -2874,7 +2874,7 @@ export default function HealthVetRecord() {
         <View
           style={{
             flex: 1,
-            backgroundColor: MATERIALS.overlay,
+            backgroundColor: "transparent" /* dim drawn by SheetModal */,
             justifyContent: "flex-end",
           }}
         >
@@ -2969,10 +2969,10 @@ export default function HealthVetRecord() {
             })}
           </View>
         </View>
-      </Modal>
+      </SheetModal>
 
       {/* Surgery Detail Modal */}
-      <Modal
+      <SheetModal
         visible={selectedSurgery !== null}
         animationType="slide"
         transparent={true}
@@ -2981,7 +2981,7 @@ export default function HealthVetRecord() {
         <View
           style={{
             flex: 1,
-            backgroundColor: MATERIALS.overlay,
+            backgroundColor: "transparent" /* dim drawn by SheetModal */,
             justifyContent: "flex-end",
           }}
         >
@@ -3123,10 +3123,10 @@ export default function HealthVetRecord() {
             )}
           </View>
         </View>
-      </Modal>
+      </SheetModal>
 
       {/* Lab Result Detail Modal */}
-      <Modal
+      <SheetModal
         visible={selectedLab !== null}
         animationType="slide"
         transparent={true}
@@ -3135,7 +3135,7 @@ export default function HealthVetRecord() {
         <View
           style={{
             flex: 1,
-            backgroundColor: MATERIALS.overlay,
+            backgroundColor: "transparent" /* dim drawn by SheetModal */,
             justifyContent: "flex-end",
           }}
         >
@@ -3269,7 +3269,7 @@ export default function HealthVetRecord() {
             )}
           </View>
         </View>
-      </Modal>
+      </SheetModal>
 
       {/* Visit (completed/past appointment) Detail Modal — same modal as Health →
           Today's countdown card. Marking complete / deleting inside it invalidates

@@ -1,13 +1,13 @@
-import { MATERIALS } from "@/constants/theme";
 import { COLORS } from "@/constants/theme";
 import React from "react";
-import { View, Text, TouchableOpacity, ScrollView, Modal } from "react-native";
+import { View, Text, TouchableOpacity, ScrollView } from "react-native";
 import { X } from "lucide-react-native";
 import { ROUTINE_TYPES, ROUTINE_TYPE_CONFIG } from "@/data/routinesData";
 import { useTranslation } from "react-i18next";
 import { routineTypesFor } from "@/constants/species";
 import { speciesT } from "@/utils/speciesCopy";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { SheetModal } from "@/components/SheetModal";
 
 const C = {
   cream: COLORS.cream,
@@ -53,7 +53,7 @@ export default function RoutineTypeSelector({
   };
 
   return (
-    <Modal
+    <SheetModal
       visible={visible}
       animationType="slide"
       transparent={true}
@@ -64,7 +64,7 @@ export default function RoutineTypeSelector({
       <View
         style={{
           flex: 1,
-          backgroundColor: MATERIALS.overlay,
+          backgroundColor: "transparent" /* dim drawn by SheetModal */,
           justifyContent: "flex-end",
         }}
       >
@@ -176,6 +176,6 @@ export default function RoutineTypeSelector({
           </ScrollView>
         </View>
       </View>
-    </Modal>
+    </SheetModal>
   );
 }

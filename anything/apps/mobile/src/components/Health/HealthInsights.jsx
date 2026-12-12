@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import { View, Text, ScrollView, Modal } from "react-native";
+import { View, Text, ScrollView } from "react-native";
 import { useTranslation } from "react-i18next";
 import {
   TrendingUp,
@@ -25,6 +25,7 @@ import {
   MATERIALS,
 } from "@/constants/theme";
 import { Card, Sheet, PressableScale } from "@/components/ui";
+import { SheetModal } from "@/components/SheetModal";
 
 export default function HealthInsights() {
   const { t } = useTranslation();
@@ -737,7 +738,7 @@ export default function HealthInsights() {
       </View>
 
       {/* Expanded Insight Modal */}
-      <Modal
+      <SheetModal
         visible={expandedInsight !== null}
         animationType="slide"
         transparent={true}
@@ -746,7 +747,7 @@ export default function HealthInsights() {
         <View
           style={{
             flex: 1,
-            backgroundColor: MATERIALS.overlay,
+            backgroundColor: "transparent" /* dim drawn by SheetModal */,
             justifyContent: "flex-end",
           }}
         >
@@ -829,7 +830,7 @@ export default function HealthInsights() {
             </View>
           </Sheet>
         </View>
-      </Modal>
+      </SheetModal>
     </ScrollView>
   );
 }
