@@ -250,7 +250,7 @@ export function PhotoBoard({ photos, video, name }) {
 function AllPhotosSheet({ visible, items, name, onClose, onPick }) {
   const { t } = useTranslation();
   const sheetTop = usePageSheetTopInset();
-  const { bottom } = useSafeInsetsOrZero();
+  const { bottom: bottomInset } = useSafeInsetsOrZero();
   const width = Dimensions.get("window").width - SPACING.lg * 2;
   return (
     <Modal visible={visible} animationType="slide" presentationStyle="pageSheet" onRequestClose={onClose}>
@@ -276,7 +276,7 @@ function AllPhotosSheet({ visible, items, name, onClose, onPick }) {
             <X size={22} color={COLORS.warmBrown} />
           </PressableScale>
         </View>
-        <ScrollView contentContainerStyle={{ paddingHorizontal: SPACING.lg, paddingBottom: SPACING.huge + bottom, gap: SPACING.md }}>
+        <ScrollView contentContainerStyle={{ paddingHorizontal: SPACING.lg, paddingBottom: SPACING.huge + bottomInset, gap: SPACING.md }}>
           {items.map((item, i) =>
             item.type === "photo" ? (
               <PressableScale key={i} accessibilityRole="imagebutton" onPress={() => onPick(i)} scaleTo={0.99}>

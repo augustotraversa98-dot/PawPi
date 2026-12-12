@@ -772,7 +772,7 @@ function DogProfileDetail({ listing, place, router, onClose }) {
               }}
               style={{ flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 4, marginTop: SPACING.md, paddingVertical: SPACING.xs }}
             >
-              <Text style={[TYPE.body, { color: COLORS.coral, fontWeight: "800" }]}>{t("adoption.listing.viewShelter")}</Text>
+              <Text style={[TYPE.body, { color: COLORS.coral, fontWeight: "800", flexShrink: 1 }]} numberOfLines={1}>{t("adoption.listing.viewShelter")}</Text>
               <ChevronRight size={16} color={COLORS.coral} />
             </PressableScale>
           ) : null}
