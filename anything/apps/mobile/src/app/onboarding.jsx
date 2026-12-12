@@ -1,4 +1,4 @@
-import React, { useState, useCallback, useEffect, useRef } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import {
   View,
   Text,
@@ -31,7 +31,6 @@ import { breedListFor, DEFAULT_SPECIES, normalizeSpecies, speciesEmoji } from "@
 import { speciesT } from "@/utils/speciesCopy";
 import { formatDisplayDate } from "@/utils/canonicalDateTime";
 import { formatPetAge, getDisplayAgeParts } from "@/utils/petAge";
-import useUser from "@/utils/auth/useUser";
 import useUpload from "@/utils/useUpload";
 import { useQueryClient } from "@tanstack/react-query";
 import { getLocalPostDateString, normalizePostDate } from "@/utils/dateUtils";
@@ -65,9 +64,6 @@ import { breedLabel } from "@/data/dogBreeds";
 import { uuidv4 } from "@/telemetry/uuid";
 import QuickSetupFlow from "@/components/onboarding/QuickSetupFlow";
 import { useSmartEntryInfo } from "@/hooks/useSmartEntryStatus";
-import VoiceSetupBar from "@/components/onboarding/VoiceSetupBar";
-import { applyVoiceFields } from "@/utils/onboardingVoice";
-import { firstNameOf } from "@/utils/smartEntry/catchUp";
 import useSelectedPetStore from "@/store/selectedPetStore";
 
 const TOTAL_STEPS = 8;
@@ -176,40 +172,6 @@ function enteredWeight(formData) {
   return parseWeight(formData.weight, formData.weightUnit).value;
 }
 
-// Onboarding by voice: the step each mic answers (the handle step has none: the server suggests a free @handle).
-export const VOICE_STEP_FIELD = Object.freeze({ 0: "name", 2: "breed", 3: "age", 4: "gender", 5: "weight", 6: "notes" });
-
-// Whether a step already holds an answer (the optional notes step counts once something is written).
-function stepAnswered(step, formData) {
-  switch (step) {
-    case 0:
-      return !!formData.name.trim();
-    case 1:
-      return isHandleAcceptable(formData.handle);
-    case 2:
-      return !!formData.breed.trim();
-    case 3:
-      return hasAgeAnswer(formData);
-    case 4:
-      return GENDER_VALUES.includes(formData.gender);
-    case 5:
-      return enteredWeight(formData) !== undefined;
-    case 6:
-      return !!formData.notes.trim();
-    default:
-      return true;
-  }
-}
-
-// After the owner said things by voice, Next skips the steps their words already answered: the first step after `step`
-// still without an answer, else the review (where every field can still be edited).
-export function nextUnansweredStep(step, formData) {
-  for (let next = step + 1; next < REVIEW_STEP; next += 1) {
-    if (!stepAnswered(next, formData)) return next;
-  }
-  return REVIEW_STEP;
-}
-
 // age_years to persist. A months-only puppy (e.g. "6 months", no years entered)
 // still resolves to 0 — not null — so isProfileComplete()'s `age_years != null`
 // check passes and the profile checklist item completes. "" years + "" months
@@ -261,9 +223,8 @@ function OnboardingScreen() {
   useEffect(() => {
     trackFunnel("activation", "onboarding_dog_details", { once: true });
   }, []);
-  const { t, i18n } = useTranslation();
+  const { t } = useTranslation();
   const smartEntryInfo = useSmartEntryInfo();
-  const { data: user } = useUser();
   const [upload, { loading: uploading }] = useUpload();
   const queryClient = useQueryClient();
 
@@ -418,31 +379,9 @@ function OnboardingScreen() {
     }
 
     if (currentStep < TOTAL_STEPS - 1) {
-      setCurrentStep(voiceUsedRef.current ? nextUnansweredStep(currentStep, formData) : currentStep + 1);
+      setCurrentStep(currentStep + 1);
     }
   };
-
-  // Onboarding by voice (only while Quick add is on for this person): what the owner said fills the form, and the wizard
-  // moves on by itself when it answered the step on screen. Typing stays available on every step.
-  const voiceUsedRef = useRef(false);
-  const [voiceAdvance, setVoiceAdvance] = useState(0);
-  const [spokeLast, setSpokeLast] = useState(false);
-  // The first voice step after the pet has a name: it opens with "hablemos de Mango" (once).
-  const [introStep, setIntroStep] = useState(null);
-  const onVoiceFields = useCallback(
-    (fields) => {
-      voiceUsedRef.current = true;
-      setFormData((prev) => applyVoiceFields(prev, fields, { t, lang: i18n?.language }).formData);
-      setVoiceAdvance((n) => n + 1);
-    },
-    [t, i18n?.language],
-  );
-  useEffect(() => {
-    if (voiceAdvance === 0) return;
-    if (stepAnswered(currentStep, formData)) nextStep();
-    // Runs once per spoken answer, after the form holds it.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [voiceAdvance]);
 
   const prevStep = () => {
     if (currentStep > 0) {
@@ -790,40 +729,6 @@ function OnboardingScreen() {
 
   const progressPercent = ((currentStep + 1) / TOTAL_STEPS) * 100;
 
-  // Onboarding by voice: a mic on top of each step it can answer. The first step invites the whole description.
-  const voiceField = smartEntryOn ? VOICE_STEP_FIELD[currentStep] : undefined;
-  const voicePetName = formData.name.trim() || speciesT(t, formData.species, "onboarding.yourDog");
-  const VOICE_QUESTION = {
-    breed: breedListFor(formData.species) !== null ? "onboarding.breedTitle" : "species.kindTitle",
-    age: "onboarding.ageTitle",
-    gender: "onboarding.genderTitle",
-    weight: "onboarding.weightTitle",
-    notes: "onboarding.notesTitle",
-  };
-  // Personal: the owner's first name on the first step, then "hablemos de Mango" once, on the first step after the pet has a name.
-  const voicePerson = firstNameOf(user?.name);
-  useEffect(() => {
-    if (introStep === null && voiceField && currentStep !== 0 && formData.name.trim()) setIntroStep(currentStep);
-  }, [introStep, voiceField, currentStep, formData.name]);
-  const voiceIntro =
-    voiceField && introStep === currentStep && formData.name.trim()
-      ? t(voicePerson ? "onboarding.voice.letsTalkNamed" : "onboarding.voice.letsTalk", { person: voicePerson, name: formData.name.trim() })
-      : null;
-  const voiceBar = voiceField ? (
-    <VoiceSetupBar
-      asking={voiceField}
-      hero={currentStep === 0}
-      person={voicePerson}
-      intro={voiceIntro}
-      question={VOICE_QUESTION[voiceField] ? t(VOICE_QUESTION[voiceField], { name: voicePetName }) : null}
-      speakAloud={spokeLast}
-      info={smartEntryInfo}
-      keyterms={formData.name.trim() ? [formData.name.trim()] : []}
-      onSpoken={() => setSpokeLast(true)}
-      onFields={onVoiceFields}
-    />
-  ) : null;
-
   // Render different steps
   const renderStep = () => {
     switch (currentStep) {
@@ -1148,7 +1053,6 @@ function OnboardingScreen() {
           // Breed step: the picker owns its own results FlatList, so it must
           // not sit inside the scroll view (nested same-axis scroll collapses).
           <View style={{ flex: 1, paddingHorizontal: SPACING.xxl }}>
-            {voiceBar}
             {renderStep()}
           </View>
         ) : (
@@ -1162,7 +1066,6 @@ function OnboardingScreen() {
             showsVerticalScrollIndicator={false}
             keyboardShouldPersistTaps="handled"
           >
-            {voiceBar}
             {renderStep()}
             {footerInScroll ? footer : null}
           </KeyboardAwareScrollView>
