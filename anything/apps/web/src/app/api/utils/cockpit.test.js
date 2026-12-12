@@ -20,7 +20,7 @@ describe("cockpitConfig", () => {
     expect(cfg.posthog.host).toBe("https://eu.posthog.com");
     expect(cfg.posthog.projectId).toBe("395750");
     expect(cfg.posthog.dashboardUrl).toBe("https://eu.posthog.com/project/395750/dashboard/1206050");
-    expect(cfg.grafana.url).toBe("https://pawpi.grafana.net");
+    expect(cfg.grafana.url).toBe("");
     expect(cfg.cloudflare.zoneId).toBe("");
   });
 });
@@ -110,8 +110,10 @@ describe("Grafana", () => {
 
   it("reads the rules with the viewer token", async () => {
     const fetchImpl = vi.fn(async () => res(200, { data: { groups: [] } }));
-    const out = await readGrafana(cockpitConfig({ GRAFANA_READ_TOKEN: "glsa_x" }).grafana, fetchImpl);
-    expect(fetchImpl.mock.calls[0][0]).toBe("https://pawpi.grafana.net/api/prometheus/grafana/api/v1/rules");
+    expect((await readGrafana(cockpitConfig({ GRAFANA_READ_TOKEN: "glsa_x" }).grafana, fetchImpl)).configured).toBe(false);
+    expect(fetchImpl).not.toHaveBeenCalled();
+    const out = await readGrafana(cockpitConfig({ GRAFANA_READ_TOKEN: "glsa_x", GRAFANA_URL: "https://stack.grafana.net" }).grafana, fetchImpl);
+    expect(fetchImpl.mock.calls[0][0]).toBe("https://stack.grafana.net/api/prometheus/grafana/api/v1/rules");
     expect(fetchImpl.mock.calls[0][1].headers.Authorization).toBe("Bearer glsa_x");
     expect(out).toMatchObject({ configured: true, alerts: { total: 0, firing: 0 } });
   });

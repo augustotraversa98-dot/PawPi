@@ -201,7 +201,7 @@ export const STRINGS = {
 // The env vars each tool needs, for the "not connected" hint (names only, never values).
 export const TOOL_VARS = {
   posthog: "POSTHOG_PERSONAL_API_KEY",
-  grafana: "GRAFANA_READ_TOKEN",
+  grafana: "GRAFANA_READ_TOKEN + GRAFANA_URL",
   cloudflare: "CLOUDFLARE_ANALYTICS_TOKEN + CLOUDFLARE_ZONE_ID",
 };
 

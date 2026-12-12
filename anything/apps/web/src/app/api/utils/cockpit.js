@@ -8,7 +8,7 @@
 //   PostHog     POSTHOG_PERSONAL_API_KEY (personal API key, scope query:read only), POSTHOG_PROJECT_ID (default 395750),
 //               POSTHOG_APP_HOST (default https://eu.posthog.com: the private API host, not the eu.i ingest host),
 //               POSTHOG_DASHBOARD_ID (default 1206050, the "PawPi core" dashboard, used for the link only).
-//   Grafana     GRAFANA_READ_TOKEN (a Viewer service-account token), GRAFANA_URL (default https://pawpi.grafana.net).
+//   Grafana     GRAFANA_READ_TOKEN (a Viewer service-account token) + GRAFANA_URL (the stack's https origin; no default).
 //   Cloudflare  CLOUDFLARE_ANALYTICS_TOKEN (API token with Zone > Analytics > Read only) + CLOUDFLARE_ZONE_ID.
 //   Claude      no key: cost, calls, latency and errors come from the $ai_generation events in PostHog (no prompts).
 //
@@ -18,7 +18,6 @@ const TIMEOUT_MS = 6000;
 const DEFAULT_POSTHOG_APP_HOST = "https://eu.posthog.com";
 const DEFAULT_POSTHOG_PROJECT_ID = "395750";
 const DEFAULT_POSTHOG_DASHBOARD_ID = "1206050";
-const DEFAULT_GRAFANA_URL = "https://pawpi.grafana.net";
 
 // The activation funnel's steps, in order (the PawPi core dashboard's "Activation funnel" insight).
 export const ACTIVATION_STEPS = [
@@ -46,7 +45,7 @@ export function cockpitConfig(env = process.env) {
   const posthogHost = origin(env.POSTHOG_APP_HOST, DEFAULT_POSTHOG_APP_HOST);
   const projectId = digits(env.POSTHOG_PROJECT_ID, DEFAULT_POSTHOG_PROJECT_ID);
   const dashboardId = digits(env.POSTHOG_DASHBOARD_ID, DEFAULT_POSTHOG_DASHBOARD_ID);
-  const grafanaUrl = origin(env.GRAFANA_URL, DEFAULT_GRAFANA_URL);
+  const grafanaUrl = origin(env.GRAFANA_URL, "");
   const zoneId = /^[a-f0-9]{32}$/i.test(str(env.CLOUDFLARE_ZONE_ID)) ? str(env.CLOUDFLARE_ZONE_ID) : "";
   return {
     posthog: {
@@ -196,8 +195,8 @@ export function shapeGrafana(body) {
 }
 
 export async function readGrafana(cfg, fetchImpl) {
-  const link = `${cfg.url}/alerting/list`;
-  if (!cfg.token) return { configured: false, link };
+  const link = cfg.url ? `${cfg.url}/alerting/list` : "https://grafana.com/auth/sign-in";
+  if (!cfg.token || !cfg.url) return { configured: false, link };
   try {
     const body = await getJson(fetchImpl, `${cfg.url}/api/prometheus/grafana/api/v1/rules`, {
       headers: { Authorization: `Bearer ${cfg.token}`, Accept: "application/json" },
@@ -276,7 +275,7 @@ export function toolLinks(cfg, env = process.env) {
     : "https://railway.com/dashboard";
   return [
     { key: "posthog", url: cfg.posthog.dashboardUrl },
-    { key: "grafana", url: cfg.grafana.url },
+    { key: "grafana", url: cfg.grafana.url || "https://grafana.com/auth/sign-in" },
     { key: "railway", url: railway },
     { key: "cloudflare", url: "https://dash.cloudflare.com/" },
     { key: "anthropic", url: "https://console.anthropic.com/usage" },

@@ -12,7 +12,7 @@ vi.mock("@/app/api/utils/cockpit", () => ({ readCockpit: vi.fn() }));
 
 const TOOLS = {
   posthog: { configured: false, link: "https://eu.posthog.com/project/395750/dashboard/1206050" },
-  grafana: { configured: false, link: "https://pawpi.grafana.net/alerting/list" },
+  grafana: { configured: false, link: "https://grafana.com/auth/sign-in" },
   cloudflare: { configured: false, link: "https://dash.cloudflare.com/" },
   links: [],
 };
@@ -48,6 +48,18 @@ describe("GET /api/admin/cockpit", () => {
     sql.mockResolvedValueOnce([{ is_admin: true }]).mockResolvedValueOnce([{}]);
     await GET(req("?fresh=1"));
     expect(readCockpit).toHaveBeenCalledTimes(1);
+  });
+
+  it("a tool error is read again after 30 s instead of 5 min", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    readCockpit.mockResolvedValueOnce({ ...TOOLS, grafana: { configured: true, link: "x", error: "unauthorized" } });
+    sql.mockResolvedValue([{ is_admin: true }]);
+    await GET(req());
+    vi.setSystemTime(Date.now() + 31 * 1000);
+    await GET(req());
+    expect(readCockpit).toHaveBeenCalledTimes(2);
+    vi.useRealTimers();
+    sql.mockReset();
   });
 
   it("a database that does not answer shows as down, not a 500", async () => {
