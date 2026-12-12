@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useForm } from "react-hook-form";
 import {
   MapPin,
@@ -26,6 +26,7 @@ import { fill } from "../i18n/lib/format";
 import { serverErrorMessage } from "../i18n/lib/serverError";
 import LocationMapPicker, { mapsConfigured } from "./LocationMapPicker";
 import AdvancedSection from "./AdvancedSection";
+import AddressMapPreview from "./AddressMapPreview";
 
 // Locations management (c2b). Lists the provider's locations with add / edit /
 // delete. NOTE the asymmetry vs services: a location DELETE is a HARD delete (the
@@ -145,6 +146,18 @@ export default function ProviderLocations({ providerId }) {
                         {loc.address}
                       </p>
                     )}
+                    {(loc.address || (loc.lat != null && loc.lng != null)) && (
+                      <div className="mt-2">
+                        <AddressMapPreview
+                          lat={loc.lat}
+                          lng={loc.lng}
+                          address={loc.address}
+                          name={loc.name}
+                          copy={t.form}
+                          showMap={false}
+                        />
+                      </div>
+                    )}
                   </div>
                   <div className="flex flex-shrink-0 items-center gap-2">
                     <RowButton
@@ -187,6 +200,8 @@ export default function ProviderLocations({ providerId }) {
       {editing && (
         <LocationFormModal
           location={editing.id != null ? editing : null}
+          // The business's only location uses the business hours (Horario de atención) instead of its own.
+          soleLocation={editing.id != null ? list.length <= 1 : list.length === 0}
           onClose={() => setEditing(null)}
           onSubmit={onSubmit}
           saving={saving}
@@ -214,7 +229,7 @@ function parseCoord(raw, { min, max }) {
 // Add / edit form in a lightweight modal. hours_json is edited per weekday
 // (LocationHoursEditor); lat/lng are plain numeric inputs (no map this ticket) and are
 // validated client-side before any request. An empty hours editor never blocks.
-function LocationFormModal({ location, onClose, onSubmit, saving }) {
+function LocationFormModal({ location, soleLocation = false, onClose, onSubmit, saving }) {
   const { t, lang } = useProviderCopy(locationsCopy);
   const isEdit = location != null;
   const {
@@ -223,6 +238,7 @@ function LocationFormModal({ location, onClose, onSubmit, saving }) {
     reset,
     setError,
     setValue,
+    getValues,
     watch,
     formState: { errors },
   } = useForm({
@@ -232,11 +248,59 @@ function LocationFormModal({ location, onClose, onSubmit, saving }) {
 
   // The pin (map) and the lat/lng inputs share state: watch the inputs to position the pin, and
   // write a clicked/dragged pin back into the inputs via setValue — so both always stay in sync.
-  const watchedLat = Number(watch("lat"));
-  const watchedLng = Number(watch("lng"));
+  const rawLat = watch("lat");
+  const rawLng = watch("lng");
+  const watchedLat = Number(rawLat);
+  const watchedLng = Number(rawLng);
+  const filled = (v) => v != null && String(v).trim() !== "";
   const onPick = ({ lat, lng }) => {
     setValue("lat", String(lat), { shouldDirty: true });
     setValue("lng", String(lng), { shouldDirty: true });
+  };
+
+  // Address → map. When the vet finishes typing an address (the field loses focus, or they press
+  // save), we look it up once on the map and fill the coordinates for them, so clients get a working
+  // "open in Google Maps / Apple Maps" link and the place shows up in near-me search. No button, no
+  // coordinates to type. lookedUp = the address the current coordinates belong to.
+  const lookedUp = useRef(null);
+  const pending = useRef(null);
+  const [geo, setGeo] = useState({ status: "idle" });
+  const watchedAddress = watch("address");
+
+  const lookUp = (raw) => {
+    const address = String(raw ?? "").trim();
+    if (!address || address === lookedUp.current) return pending.current;
+    lookedUp.current = address;
+    setGeo({ status: "searching" });
+    const run = (async () => {
+      try {
+        const res = await fetch("/api/geocode", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ address, lang }),
+        });
+        const data = res.ok ? await res.json() : null;
+        if (lookedUp.current !== address) return; // a newer address took over
+        if (data?.result) {
+          setValue("lat", String(data.result.lat), { shouldDirty: true });
+          setValue("lng", String(data.result.lng), { shouldDirty: true });
+          setGeo({ status: "found", label: data.result.label });
+        } else if (res.ok) {
+          // The address changed and the map doesn't know it: drop the old pin rather than keep a wrong one.
+          setValue("lat", "", { shouldDirty: true });
+          setValue("lng", "", { shouldDirty: true });
+          setGeo({ status: "notFound" });
+        } else {
+          lookedUp.current = null; // let a later blur or save retry
+          setGeo({ status: "error" });
+        }
+      } catch {
+        if (lookedUp.current === address) lookedUp.current = null;
+        setGeo({ status: "error" });
+      }
+    })();
+    pending.current = run;
+    return run;
   };
 
   useEffect(() => {
@@ -248,9 +312,21 @@ function LocationFormModal({ location, onClose, onSubmit, saving }) {
       lng: location?.lng != null ? String(location.lng) : "",
     });
     setHourRows(hoursToRows(location?.hours_json));
+    const hasCoords = location?.lat != null && location?.lng != null;
+    lookedUp.current = hasCoords ? String(location?.address ?? "").trim() || null : null;
+    pending.current = null;
+    setGeo({ status: "idle" });
+    // An older location with an address but no pin: find it now, so saving links it to the map.
+    if (location?.address && !hasCoords) lookUp(location.address);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [location, reset]);
 
-  const submit = (values) => {
+  const submit = async (formValues) => {
+    // Saved straight after typing: finish the map lookup first so the coordinates go with it.
+    const typed = String(formValues.address ?? "").trim();
+    if (typed) await lookUp(typed);
+    else if (pending.current) await pending.current;
+    const values = getValues();
     const lat = parseCoord(values.lat, { min: -90, max: 90 });
     if (lat.error) {
       setError("lat", { type: "validate" });
@@ -268,7 +344,8 @@ function LocationFormModal({ location, onClose, onSubmit, saving }) {
       phone: values.phone.trim(),
       lat: lat.value ?? null,
       lng: lng.value ?? null,
-      hours_json: rowsToHours(hourRows) ?? null,
+      // A sole location's hours come from the business hours on the server (locationHoursSync).
+      hours_json: soleLocation ? null : rowsToHours(hourRows) ?? null,
     };
     onSubmit(body);
   };
@@ -309,8 +386,18 @@ function LocationFormModal({ location, onClose, onSubmit, saving }) {
             <input
               type="text"
               placeholder={t.form.addressPlaceholder}
-              {...register("address")}
+              {...register("address", { onBlur: (e) => lookUp(e.target.value) })}
               className={inputCls}
+            />
+            <AddressMapStatus
+              geo={geo}
+              lat={watchedLat}
+              lng={watchedLng}
+              hasLat={filled(rawLat)}
+              hasLng={filled(rawLng)}
+              address={watchedAddress}
+              name={watch("name")}
+              copy={t.form}
             />
           </Field>
 
@@ -378,7 +465,19 @@ function LocationFormModal({ location, onClose, onSubmit, saving }) {
                 {t.form.hours}
                 <span className="text-xs font-normal text-[#B8A99D]">{t.form.optional}</span>
               </p>
-              <LocationHoursEditor rows={hourRows} onChange={setHourRows} />
+              {soleLocation ? (
+                <p className="rounded-xl border border-[#FFE7CE] bg-[#FFF7EF] px-3 py-2.5 text-sm text-[#7A6254]">
+                  {t.form.hoursFromBusiness}{" "}
+                  <a
+                    href="/provider/availability"
+                    className="font-semibold text-[#3B241B] underline"
+                  >
+                    {t.form.hoursFromBusinessLink}
+                  </a>
+                </p>
+              ) : (
+                <LocationHoursEditor rows={hourRows} onChange={setHourRows} />
+              )}
             </div>
           </AdvancedSection>
 
@@ -402,6 +501,45 @@ function LocationFormModal({ location, onClose, onSubmit, saving }) {
           </div>
         </form>
       </div>
+    </div>
+  );
+}
+
+// What the map found for the typed address, under the field.
+function AddressMapStatus({ geo, lat, lng, hasLat, hasLng, address, name, copy }) {
+  const hasPin = hasLat && hasLng && Number.isFinite(lat) && Number.isFinite(lng);
+  const typed = String(address ?? "").trim();
+  if (geo.status === "searching") {
+    return (
+      <p className="mt-2 flex items-center gap-2 text-xs text-[#7A6254]" role="status">
+        <Loader2 className="h-3.5 w-3.5 animate-spin" />
+        {copy.mapSearching}
+      </p>
+    );
+  }
+  if (!typed && !hasPin) return null;
+  const note =
+    geo.status === "found"
+      ? fill(copy.mapFound, { place: geo.label })
+      : geo.status === "notFound"
+        ? copy.mapNotFound
+        : geo.status === "error"
+          ? copy.mapError
+          : null;
+  const noteCls =
+    geo.status === "found" ? "text-[#3B241B]" : "text-[#B23B30]";
+  return (
+    <div className="mt-2 space-y-2" role="status">
+      {note && <p className={`text-xs font-semibold ${noteCls}`}>{note}</p>}
+      {(hasPin || typed) && (
+        <AddressMapPreview
+          lat={hasPin ? lat : null}
+          lng={hasPin ? lng : null}
+          address={typed}
+          name={name}
+          copy={copy}
+        />
+      )}
     </div>
   );
 }

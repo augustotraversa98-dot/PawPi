@@ -12,6 +12,7 @@
 
 import { SITE_COPY, fillCopy, siteLang } from "./copy.js";
 import { contrastRatio, normalizeHex, textOn, tint } from "./brand.js";
+import { googleMapsUrl } from "../mapLinks.js";
 
 export const SITE_THEMES = ["calido", "clinico", "jugueton"];
 
@@ -565,9 +566,7 @@ const ARROW = `<span class="arrow" aria-hidden="true">→</span>`;
 function mapUrlFor(provider, loc, i) {
   return (
     (i === 0 ? safeUrl(provider.google_maps_url) : null) ||
-    (loc?.lat != null && loc?.lng != null
-      ? `https://www.google.com/maps/search/?api=1&query=${Number(loc.lat)},${Number(loc.lng)}`
-      : null)
+    (loc ? googleMapsUrl({ lat: loc.lat, lng: loc.lng, address: loc.address }) : null)
   );
 }
 
