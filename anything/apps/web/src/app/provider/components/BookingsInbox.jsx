@@ -66,6 +66,15 @@ const BADGE_STYLES = {
   cancelled: { bg: "#EFEAE6", fg: "#7A6254" },
 };
 
+// Payment line under the status: green once paid, red when it never happened, warm while waiting.
+const PAYMENT_COLORS = {
+  awaiting: "#B75D32",
+  paid: "#1F7A4D",
+  expired: "#B23B30",
+  failed: "#B23B30",
+  refunded: "#7A6254",
+};
+
 function StatusBadge({ status, lang }) {
   const s = BADGE_STYLES[status] || { bg: "#EFEAE6", fg: "#7A6254" };
   return (
@@ -327,7 +336,23 @@ export default function BookingsInbox({ providerId }) {
       columnHelper.accessor((row) => row.booking_status, {
         id: "status",
         header: t.columns.status,
-        cell: (info) => <StatusBadge status={info.getValue()} lang={lang} />,
+        cell: (info) => {
+          const pay = info.row.original.payment_state;
+          return (
+            <div>
+              <StatusBadge status={info.getValue()} lang={lang} />
+              {pay && t.payment?.[pay] ? (
+                <div
+                  className="mt-1 text-xs font-semibold"
+                  style={{ color: PAYMENT_COLORS[pay] ?? "#7A6254" }}
+                  data-testid="booking-payment-state"
+                >
+                  {t.payment[pay]}
+                </div>
+              ) : null}
+            </div>
+          );
+        },
       }),
       columnHelper.accessor((row) => row.staff_user_id, {
         id: "assigned",

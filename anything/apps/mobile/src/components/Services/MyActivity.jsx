@@ -33,7 +33,7 @@ import {
 import { useCurrentPet } from "@/hooks/usePetProfile";
 import { useSavedPlaces } from "@/hooks/usePlaces";
 import { formatDisplayDate } from "@/utils/canonicalDateTime";
-import BookingStatusChip from "@/components/Providers/BookingStatusChip";
+import BookingStatusChip, { isUnpaidClosed } from "@/components/Providers/BookingStatusChip";
 import { providerTypeLabel } from "@/utils/providerTypeLabel";
 
 // My Activity — the consolidated owner surface for bookings, reservations, appointments,
@@ -53,7 +53,7 @@ const isActiveVisit = (v) => v?.status !== "completed" && v?.status !== "cancell
 // live in the Past & others section). Module-scoped so the Past partition and PastBookingRow's
 // label logic agree on what counts as closed.
 const isClosedBooking = (b) =>
-  b?.booking_status === "cancelled" || b?.booking_status === "declined";
+  b?.booking_status === "cancelled" || b?.booking_status === "declined" || isUnpaidClosed(b);
 
 // Route an UPCOMING booking to its detail. A telehealth booking keeps its own consult screen
 // (the join surface) ONLY when a session actually exists; a pending/no-session telehealth
@@ -356,6 +356,7 @@ export function UpcomingBookingRow({ booking }) {
       trailing={
         <BookingStatusChip
           status={booking.booking_status}
+          paymentState={booking.payment_state}
           testID={`activity-booking-${booking.id}-status`}
         />
       }
@@ -384,6 +385,7 @@ export function PastBookingRow({ booking }) {
       trailing={
         <BookingStatusChip
           status={booking.booking_status}
+          paymentState={booking.payment_state}
           testID={`activity-past-${booking.id}-status`}
         />
       }

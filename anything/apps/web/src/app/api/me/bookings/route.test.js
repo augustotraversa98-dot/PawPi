@@ -10,6 +10,9 @@ import { auth } from '@/auth';
 import sql from '@/app/api/utils/sql';
 import { resolveOrCreateUserId } from '@/app/api/utils/currentUser';
 
+vi.mock('@/app/api/utils/payments/bookingHolds', () => ({
+  releaseExpiredBookingHolds: vi.fn(async () => ({ released: 0 })),
+}));
 vi.mock('@/auth', () => ({ auth: vi.fn() }));
 vi.mock('@/app/api/utils/sql', () => ({ default: vi.fn() }));
 vi.mock('@/app/api/utils/currentUser', () => ({ resolveOrCreateUserId: vi.fn() }));
@@ -50,8 +53,8 @@ describe('GET /api/me/bookings', () => {
     expect(res.status).toBe(200);
     // Ticket B4: each booking carries pay_with_credit (false when the row has none).
     expect(await res.json()).toEqual({
-      upcoming: UPCOMING.map((b) => ({ ...b, pay_with_credit: false })),
-      past: PAST.map((b) => ({ ...b, pay_with_credit: false })),
+      upcoming: UPCOMING.map((b) => ({ ...b, pay_with_credit: false, payment_state: null, hold_expires_at: null, pay_url: null })),
+      past: PAST.map((b) => ({ ...b, pay_with_credit: false, payment_state: null, hold_expires_at: null, pay_url: null })),
     });
 
     // The two main SELECTs are calls 0 (upcoming) + 1 (past), and the only queries.
@@ -138,10 +141,40 @@ describe('GET /api/me/bookings', () => {
     const res = await pending;
     expect(res.status).toBe(200);
     expect(await res.json()).toEqual({
-      upcoming: [{ id: 1, pay_with_credit: false }],
-      past: [{ id: 2, pay_with_credit: true }],
+      upcoming: [{ id: 1, pay_with_credit: false, payment_state: null, hold_expires_at: null, pay_url: null }],
+      past: [{ id: 2, pay_with_credit: true, payment_state: null, hold_expires_at: null, pay_url: null }],
     });
     expect(sql).toHaveBeenCalledTimes(2);
     for (const text of allQueryTexts()) expect(text).not.toContain('WHERE id = ANY(');
+  });
+});
+
+describe("GET /api/me/bookings payment state", () => {
+  beforeEach(() => auth.mockResolvedValue(SESSION));
+  it("a paid booking still inside its hold reads 'awaiting' with a pay link; the helper columns never leak", async () => {
+    const created = new Date(Date.now() - 5 * 60 * 1000).toISOString();
+    sql
+      .mockResolvedValueOnce([
+        { id: 9, order_id: 81, order_status: "pending", created_at: created, payment_preference_id: "pref-1" },
+      ])
+      .mockResolvedValueOnce([]);
+    const body = await (await GET(new Request("http://localhost/api/me/bookings"))).json();
+    const b = body.upcoming[0];
+    expect(b.payment_state).toBe("awaiting");
+    expect(b.pay_url).toBe("https://www.mercadopago.com.ar/checkout/v1/redirect?pref_id=pref-1");
+    expect(typeof b.hold_expires_at).toBe("string");
+    expect(b).not.toHaveProperty("payment_preference_id");
+  });
+
+  it("past the hold an unpaid booking reads 'expired' with no pay link", async () => {
+    const created = new Date(Date.now() - 31 * 60 * 1000).toISOString();
+    sql
+      .mockResolvedValueOnce([
+        { id: 9, order_id: 81, order_status: "pending", created_at: created, payment_preference_id: "pref-1" },
+      ])
+      .mockResolvedValueOnce([]);
+    const b = (await (await GET(new Request("http://localhost/api/me/bookings"))).json()).upcoming[0];
+    expect(b.payment_state).toBe("expired");
+    expect(b.pay_url).toBeNull();
   });
 });

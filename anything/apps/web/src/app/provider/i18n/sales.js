@@ -49,6 +49,10 @@ export default {
       commission: "Commission",
       net: "Net",
       status: "Status",
+      // Under the type: which appointment a booking payment is for. Under the status: the payment trace.
+      appointment: "Appointment",
+      paidOn: "Paid",
+      operation: "Mercado Pago op.",
     },
     // Names of stored values. English shows the stored value where the screen has no other name for it.
     orderKinds: {
@@ -60,10 +64,12 @@ export default {
       walk_package: "walk_package",
     },
     paymentStatus: {
-      pending: "pending",
-      approved: "approved",
+      pending: "awaiting payment",
+      awaiting: "awaiting payment",
+      expired: "not paid · slot released",
+      approved: "paid",
       refunded: "refunded",
-      failed: "failed",
+      failed: "payment declined",
     },
     payoutStatus: {
       pending: "pending",
@@ -160,6 +166,9 @@ export default {
       commission: "Comisión",
       net: "Neto",
       status: "Estado",
+      appointment: "Turno",
+      paidOn: "Pagado",
+      operation: "Operación Mercado Pago",
     },
     orderKinds: {
       booking: "Reserva",
@@ -170,10 +179,12 @@ export default {
       walk_package: "Paquete de paseos",
     },
     paymentStatus: {
-      pending: "Pendiente",
-      approved: "Aprobado",
+      pending: "Esperando pago",
+      awaiting: "Esperando pago",
+      expired: "Sin pagar · turno liberado",
+      approved: "Pagado",
       refunded: "Reembolsado",
-      failed: "Fallido",
+      failed: "Pago rechazado",
     },
     payoutStatus: {
       pending: "Pendiente",

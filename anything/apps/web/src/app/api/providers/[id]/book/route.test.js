@@ -11,6 +11,9 @@ import { POST } from './route';
 import { auth } from '@/auth';
 import sql from '@/app/api/utils/sql';
 
+vi.mock('@/app/api/utils/payments/bookingHolds', () => ({
+  releaseExpiredBookingHolds: vi.fn(async () => ({ released: 0 })),
+}));
 vi.mock('@/auth', () => ({ auth: vi.fn() }));
 // getActiveTx/runWithTx are consumed by withSavepoint (utils/requestContext) around the
 // telehealth session insert. With no active tx (unit context) getActiveTx returns null, so

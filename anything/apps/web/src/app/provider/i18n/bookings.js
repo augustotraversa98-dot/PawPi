@@ -14,6 +14,15 @@ export default {
       appointment: "Appointment date",
       created: "Date created",
     },
+    // Under a booking's status: where its online payment is (server field payment_state). An unpaid request holds the
+    // slot for 30 minutes, then is released.
+    payment: {
+      awaiting: "Awaiting payment (slot held 30 min)",
+      paid: "Paid",
+      expired: "Not paid · slot released",
+      failed: "Payment declined",
+      refunded: "Refunded",
+    },
     statusLabel: "Status",
     statusAria: "Filter by booking status",
     filters: {
@@ -125,6 +134,13 @@ export default {
     sort: {
       appointment: "Fecha del turno",
       created: "Fecha de creación",
+    },
+    payment: {
+      awaiting: "Esperando pago (turno reservado 30 min)",
+      paid: "Pagado",
+      expired: "Sin pagar · turno liberado",
+      failed: "Pago rechazado",
+      refunded: "Reembolsado",
     },
     statusLabel: "Estado",
     statusAria: "Filtrar por estado de la reserva",

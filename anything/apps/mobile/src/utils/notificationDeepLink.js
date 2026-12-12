@@ -71,6 +71,8 @@ export const BOOKING_NOTIFICATION_TYPES = new Set([
   "booking_declined",
   "booking_cancelled",
   "booking_rescheduled",
+  // An unpaid booking's 30-minute payment hold ran out and the slot was released (0200).
+  "booking_payment_expired",
 ]);
 // Adoption application lifecycle (0086): subject_ref = the application id; the owner's Applications list shows it.
 const ADOPTION_NOTIFICATION_TYPES = new Set(["adoption_under_review", "adoption_approved", "adoption_declined"]);

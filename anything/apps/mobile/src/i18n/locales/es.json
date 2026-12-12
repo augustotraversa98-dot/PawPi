@@ -1567,11 +1567,13 @@
     "booking_declined": "Rechazada — {{service}} · {{date}} en {{provider}}",
     "booking_cancelled": "Cancelada — {{service}} · {{date}} en {{provider}}",
     "booking_rescheduled": "Nuevo horario: {{date}} — {{service}} en {{provider}}",
+    "booking_payment_expired": "Sin pagar, turno liberado — {{service}} · {{date}} en {{provider}}. Reservá de nuevo para asegurar un horario.",
     "booking_requestedFallback": "Solicitud de reserva enviada",
     "booking_confirmedFallback": "Reserva confirmada",
     "booking_declinedFallback": "Reserva rechazada",
     "booking_cancelledFallback": "Reserva cancelada",
     "booking_rescheduledFallback": "Tu reserva cambió de horario",
+    "booking_payment_expiredFallback": "Sin pagar, turno liberado. Reservá de nuevo para asegurar un horario.",
     "adoptionHint": "Tocá para ver tu solicitud",
     "adoptionDogFallback": "una mascota",
     "adoption_under_review": "Tu solicitud para {{dog}} está en revisión",
@@ -2101,7 +2103,14 @@
     "revokeTitle": "¿Revocar el acceso?",
     "revokeBody": "Este proveedor perderá de inmediato el acceso que le diste a los registros de tu mascota. Eso no borra lo que ya vio, descargó o anotó. Algunos documentos y fotos de salud guardados antes usan una dirección web que sigue funcionando para quien ya la tenga.",
     "errorTitle": "No pudimos cargar esta reserva",
-    "errorBody": "Puede que se haya eliminado, o que algo haya salido mal."
+    "errorBody": "Puede que se haya eliminado, o que algo haya salido mal.",
+    "completePayment": "Completar pago",
+    "payment": {
+      "awaiting": "Tu turno queda reservado hasta las {{time}} mientras pagás. Completá el pago para no perderlo; después el negocio lo confirma.",
+      "paid": "Pagado. {{provider}} va a confirmar tu turno pronto.",
+      "expired": "El pago no se completó en 30 minutos, así que el turno se liberó. No se cobró nada. Reservá de nuevo para elegir un horario.",
+      "failed": "Mercado Pago rechazó el pago, así que el turno se liberó. No se cobró nada. Reservá de nuevo para probar con otra tarjeta."
+    }
   },
   "storefront": {
     "tabs": {
@@ -2223,11 +2232,18 @@
     "reminderBody": "Tu videoconsulta empieza en {{minutes}} minutos"
   },
   "bookingStatus": {
-    "requested": "Pendiente",
+    "requested": "Esperando confirmación",
     "confirmed": "Confirmada",
     "completed": "Completada",
     "declined": "Rechazada",
-    "cancelled": "Cancelada"
+    "cancelled": "Cancelada",
+    "payment": {
+      "awaiting": "Esperando pago",
+      "paid": "Pagado · falta confirmar",
+      "expired": "Sin pagar · turno liberado",
+      "failed": "Pago rechazado",
+      "refunded": "Reembolsado"
+    }
   },
   "adoption": {
     "apply": {

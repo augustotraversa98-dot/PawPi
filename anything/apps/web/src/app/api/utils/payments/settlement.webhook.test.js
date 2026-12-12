@@ -84,6 +84,8 @@ beforeEach(() => {
     if (text.includes('app_payment_for_webhook')) return db.payment ? [db.payment] : [];
     if (text.includes('app_get_provider_payment_account')) return db.account ? [{ ...db.account }] : [];
     if (text.includes('app_apply_payment_status')) return db.apply();
+    if (text.includes('to_regprocedure')) return [{ ok: db.recordFnExists !== false }];
+    if (text.includes('app_record_rail_payment')) return [];
     throw new Error(`unexpected sql in webhook path: ${text}`);
   });
   fetchSpy = vi.spyOn(globalThis, 'fetch');
@@ -153,6 +155,20 @@ describe('settle once — notification shapes', () => {
     // applied by payment id, status mapped from MercadoPago's reply, raw status kept verbatim
     const apply = sql.mock.calls[2];
     expect(apply.slice(1)).toEqual([77, 'approved', 'approved']);
+  });
+
+  it("records MercadoPago's operation number and approval time on the ledger row (the business's trace)", async () => {
+    await handleWebhook('mercadopago', deliver(queryAndBody));
+    const rec = sql.mock.calls.find((c) => q(c[0]).includes('SELECT app_record_rail_payment'));
+    expect(rec.slice(1)).toEqual([77, '1320000000001', '2026-10-21T12:00:05Z', null]);
+  });
+
+  it('a missing app_record_rail_payment (0200 not applied) never fails the webhook', async () => {
+    db.recordFnExists = false;
+    const res = await handleWebhook('mercadopago', deliver(queryAndBody));
+    expect(res).toMatchObject({ ok: true, status: 'approved', applied: true });
+    // checked, not attempted: a failing statement would abort the webhook transaction
+    expect(sql.mock.calls.some((c) => q(c[0]).includes('SELECT app_record_rail_payment'))).toBe(false);
   });
 
   it('Webhooks v1 BODY-ONLY with an external_reference hint is tolerated (no query string forwarded)', async () => {

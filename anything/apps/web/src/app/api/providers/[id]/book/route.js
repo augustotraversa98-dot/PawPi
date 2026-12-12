@@ -3,6 +3,7 @@ import { recordBehaviour } from "@/app/api/utils/behaviour";
 import { auth } from "@/auth";
 import { resolveUserId } from "@/app/api/utils/currentUser";
 import { loadProviderBusy } from "@/app/api/utils/providerBusy";
+import { releaseExpiredBookingHolds } from "@/app/api/utils/payments/bookingHolds";
 import { withRequestContext, withSavepoint } from "@/app/api/utils/requestContext";
 import { withRateLimit } from "@/app/api/utils/rateLimit";
 import { safeNotify, bookingNotifyBody, bizNotifyBody } from "@/app/api/utils/notify";
@@ -237,6 +238,10 @@ async function POST(request, { params }) {
         );
       }
     }
+
+    // PAYMENT HOLDS (0200). Unpaid bookings of this provider whose 30-minute hold is over are cancelled first (their
+    // owners are told), so their slots are free again for this booking — including for the no-double-book index.
+    await releaseExpiredBookingHolds({ providerId: Number(providerId) });
 
     // SLOT ENFORCEMENT (PR-3 — the 15:03 fix). If the provider has availability windows for
     // the resolved capability, the requested time MUST land on an OPEN generated slot — the

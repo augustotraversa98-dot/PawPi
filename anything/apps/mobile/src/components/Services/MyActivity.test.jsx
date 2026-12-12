@@ -297,9 +297,9 @@ test("each booking row shows a status chip (requested → Pending, confirmed →
   });
   const { getByTestId, getByText, queryByTestId } = render(<MyActivity />);
   await waitFor(() => expect(getByTestId("activity-booking-31")).toBeTruthy());
-  // Both rows carry a status chip — requested reads "Pending", confirmed reads "Confirmed".
+  // Both rows carry a status chip — requested reads "Awaiting confirmation", confirmed reads "Confirmed".
   expect(getByTestId("activity-booking-31-status")).toBeTruthy();
-  expect(getByText("Pending")).toBeTruthy();
+  expect(getByText("Awaiting confirmation")).toBeTruthy();
   expect(getByTestId("activity-booking-32-status")).toBeTruthy();
   expect(getByText("Confirmed")).toBeTruthy();
   // Booking rows use the status chip, never the coral count badge.

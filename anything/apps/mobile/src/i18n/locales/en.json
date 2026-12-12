@@ -1567,11 +1567,13 @@
     "booking_declined": "Declined — {{service}} · {{date}} at {{provider}}",
     "booking_cancelled": "Cancelled — {{service}} · {{date}} at {{provider}}",
     "booking_rescheduled": "New time: {{date}} — {{service}} at {{provider}}",
+    "booking_payment_expired": "Not paid, slot released — {{service}} · {{date}} at {{provider}}. Book again to keep a time.",
     "booking_requestedFallback": "Booking request sent",
     "booking_confirmedFallback": "Booking confirmed",
     "booking_declinedFallback": "Booking declined",
     "booking_cancelledFallback": "Booking cancelled",
     "booking_rescheduledFallback": "Booking moved to a new time",
+    "booking_payment_expiredFallback": "Not paid, slot released. Book again to keep a time.",
     "adoptionHint": "Tap to view your application",
     "adoptionDogFallback": "a pet",
     "adoption_under_review": "Your application for {{dog}} is under review",
@@ -2101,7 +2103,14 @@
     "revokeTitle": "Revoke access?",
     "revokeBody": "This provider will immediately lose the access you gave to this pet's records. This does not take back what they already saw, downloaded or noted. Some documents and health photos saved earlier use a web address that keeps working for someone who already has it.",
     "errorTitle": "Couldn't load this booking",
-    "errorBody": "It may have been removed, or something went wrong."
+    "errorBody": "It may have been removed, or something went wrong.",
+    "completePayment": "Complete payment",
+    "payment": {
+      "awaiting": "Your slot is held until {{time}} while you pay. Finish the payment to keep it; the business confirms after that.",
+      "paid": "Paid. {{provider}} will confirm your booking soon.",
+      "expired": "The payment wasn't completed within 30 minutes, so the slot was released. Nothing was charged. Book again to pick a time.",
+      "failed": "Mercado Pago declined the payment, so the slot was released. Nothing was charged. Book again to try another card."
+    }
   },
   "storefront": {
     "tabs": {
@@ -2223,11 +2232,18 @@
     "reminderBody": "Your video consult starts in {{minutes}} minutes"
   },
   "bookingStatus": {
-    "requested": "Pending",
+    "requested": "Awaiting confirmation",
     "confirmed": "Confirmed",
     "completed": "Completed",
     "declined": "Declined",
-    "cancelled": "Cancelled"
+    "cancelled": "Cancelled",
+    "payment": {
+      "awaiting": "Awaiting payment",
+      "paid": "Paid · awaiting confirmation",
+      "expired": "Not paid · slot released",
+      "failed": "Payment declined",
+      "refunded": "Refunded"
+    }
   },
   "adoption": {
     "apply": {

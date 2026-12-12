@@ -1,4 +1,6 @@
 import sql from "@/app/api/utils/sql";
+import { withBookingPayment } from "@/app/api/utils/payments/bookingPayment";
+import { releaseExpiredBookingHolds } from "@/app/api/utils/payments/bookingHolds";
 import { auth } from "@/auth";
 import { resolveOrCreateUserId } from "@/app/api/utils/currentUser";
 import { withRequestContext } from "@/app/api/utils/requestContext";
@@ -60,6 +62,10 @@ async function GET(request) {
       return Response.json({ error: "User profile not found" }, { status: 404 });
     }
 
+    // An unpaid booking whose 30-minute payment hold is over is cancelled (and its owner told) before we read, so the
+    // list shows "Not paid · slot released" from the database, not only from the clock (0200).
+    await releaseExpiredBookingHolds();
+
     const { searchParams } = new URL(request.url);
     const clientToday = parseCanonicalDateParam(searchParams.get("today"));
 
@@ -79,6 +85,15 @@ async function GET(request) {
         va.capability,
         va.service_id,
         va.pay_with_credit,
+        va.order_id,
+        va.created_at,
+        o.status AS order_status,
+        (
+          SELECT pm.external_id FROM payments pm
+          WHERE pm.order_id = va.order_id AND pm.rail = 'mercadopago'
+          ORDER BY pm.created_at DESC
+          LIMIT 1
+        ) AS payment_preference_id,
         p.name AS pet_name,
         pr.name AS provider_name,
         pr.slug AS provider_slug,
@@ -93,6 +108,7 @@ async function GET(request) {
       LEFT JOIN pets p ON p.id = va.pet_id
       LEFT JOIN providers pr ON pr.id = va.provider_id
       LEFT JOIN provider_services s ON s.id = va.service_id
+      LEFT JOIN orders o ON o.id = va.order_id
       WHERE va.owner_user_id = ${userId}
         AND va.deleted_at IS NULL
         AND va.appointment_date >= COALESCE(${clientToday}::date, now()::date)
@@ -111,6 +127,15 @@ async function GET(request) {
         va.capability,
         va.service_id,
         va.pay_with_credit,
+        va.order_id,
+        va.created_at,
+        o.status AS order_status,
+        (
+          SELECT pm.external_id FROM payments pm
+          WHERE pm.order_id = va.order_id AND pm.rail = 'mercadopago'
+          ORDER BY pm.created_at DESC
+          LIMIT 1
+        ) AS payment_preference_id,
         p.name AS pet_name,
         pr.name AS provider_name,
         pr.slug AS provider_slug,
@@ -125,6 +150,7 @@ async function GET(request) {
       LEFT JOIN pets p ON p.id = va.pet_id
       LEFT JOIN providers pr ON pr.id = va.provider_id
       LEFT JOIN provider_services s ON s.id = va.service_id
+      LEFT JOIN orders o ON o.id = va.order_id
       WHERE va.owner_user_id = ${userId}
         AND va.deleted_at IS NULL
         AND va.appointment_date < COALESCE(${clientToday}::date, now()::date)
@@ -138,7 +164,11 @@ async function GET(request) {
     // cross-region round trip on every owner-hub poll (health sweep 2026-12-11).
     const upcoming = asList(upcomingRows);
     const past = asList(pastRows);
-    const withFlag = (b) => ({ ...b, pay_with_credit: b.pay_with_credit === true });
+    // payment_state / hold_expires_at / pay_url (utils/payments/bookingPayment): the owner sees whether a paid booking
+    // is paid, still waiting (slot held, "Complete payment"), or expired (slot released, nothing charged).
+    const now = Date.now();
+    const withFlag = (b) =>
+      withBookingPayment({ ...b, pay_with_credit: b.pay_with_credit === true }, now);
 
     return Response.json({
       upcoming: upcoming.map(withFlag),

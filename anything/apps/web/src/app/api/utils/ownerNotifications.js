@@ -22,6 +22,7 @@ export const OWNER_PUSH_TYPES = {
   booking_declined: { category: "owner_bookings", promotional: false },
   booking_cancelled: { category: "owner_bookings", promotional: false },
   booking_rescheduled: { category: "owner_bookings", promotional: false },
+  booking_payment_expired: { category: "owner_bookings", promotional: false },
   adoption_approved: { category: "owner_adoption", promotional: false },
   adoption_declined: { category: "owner_adoption", promotional: false },
   walk_request_accepted: { category: "owner_walk_requests", promotional: false },
@@ -78,6 +79,10 @@ const COPY = {
   booking_cancelled: {
     en: () => ({ title: "Booking cancelled", body: "A booking was cancelled. Tap to see what's next." }),
     es: () => ({ title: "Reserva cancelada", body: "Se canceló una reserva. Tocá para ver cómo seguir." }),
+  },
+  booking_payment_expired: {
+    en: () => ({ title: "Booking not paid", body: "The payment didn't go through, so the time was released. Book again to keep a slot." }),
+    es: () => ({ title: "Reserva sin pagar", body: "El pago no se completó y el horario se liberó. Reservá de nuevo para asegurar un turno." }),
   },
   booking_rescheduled: {
     en: () => ({ title: "Booking moved 🗓️", body: "Your booking has a new time. Tap to see the details." }),
