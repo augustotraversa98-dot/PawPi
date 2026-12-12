@@ -18,6 +18,7 @@
 
 import { anthropicConfig, EnrichmentNotConfiguredError } from "./config";
 import { safeFetch, readCappedBody } from "./safeFetch";
+import { anthropicFetch } from "@/lib/telemetry/anthropicFetch";
 
 // Anthropic base64 request/document limit is 32MB; refuse anything larger up front (fail soft).
 const MAX_BYTES = 32 * 1024 * 1024;
@@ -118,7 +119,7 @@ const PROMPT =
 // (the structured proposal). Thinking is disabled so the forced tool_choice is accepted and the
 // call stays fast/cheap. Throws on any HTTP/parse problem (caller fails soft). Overridable in tests.
 async function defaultCallModel({ apiKey, model, block }) {
-  const res = await fetch(ANTHROPIC_URL, {
+  const res = await anthropicFetch("pet_records_enrichment", ANTHROPIC_URL, {
     method: "POST",
     headers: {
       "x-api-key": apiKey,

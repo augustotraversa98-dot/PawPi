@@ -14,6 +14,7 @@
 import { anthropicConfig, EnrichmentNotConfiguredError } from "./config";
 import { normalizeHex } from "@/lib/sites/brand";
 import { SITE_THEMES } from "@/lib/sites/render";
+import { anthropicFetch } from "@/lib/telemetry/anthropicFetch";
 
 const ANTHROPIC_URL = "https://api.anthropic.com/v1/messages";
 const TIMEOUT_MS = 45000;
@@ -157,7 +158,7 @@ export function buildUserMessage({ text, kind, url, locale }) {
 
 // Exported so the panel voice actions (./panelVoice) share the same forced-tool call.
 export async function defaultCallModel({ apiKey, model, system, message, tool, maxTokens = 8000 }) {
-  const res = await fetch(ANTHROPIC_URL, {
+  const res = await anthropicFetch("business_draft_enrichment", ANTHROPIC_URL, {
     method: "POST",
     headers: { "x-api-key": apiKey, "anthropic-version": "2023-06-01", "content-type": "application/json" },
     signal: AbortSignal.timeout(TIMEOUT_MS),

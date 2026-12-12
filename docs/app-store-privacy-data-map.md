@@ -18,7 +18,8 @@ audit (`docs/legal/privacy-policy.md`). This supersedes/expands §9 of
 - **Third-party advertising:** **None.** No ad SDKs.
 - **Analytics SDK:** **None shipped** — no third-party analytics or crash SDK (`@sentry/react-native` is a
   no-op shim). From build 26 the app has its **own first-party, anonymous** telemetry (events go to PawPi's
-  server, then to Grafana Cloud as a processor; nothing goes to an ad or analytics network) → declared as
+  server, then to Grafana Cloud and, from Dec 2026, PostHog EU Cloud as processors, server-side only, with no SDK in the app;
+  nothing goes to an ad network) → declared as
   **Usage Data + Diagnostics**, **not linked to identity**, **not used for tracking** (second table below).
 - **Data used to link to identity:** every type in the first table below is **Linked** to the user's account.
   The telemetry types in the second table are **Not linked**: they carry only a random `install_id` /

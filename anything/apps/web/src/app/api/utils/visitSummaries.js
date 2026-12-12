@@ -10,6 +10,7 @@
 import sql from "@/app/api/utils/sql";
 import { anthropicConfig } from "@/app/api/utils/enrichment/config";
 import { appStoreUrl } from "@/lib/brand/tokens";
+import { anthropicFetch } from "@/lib/telemetry/anthropicFetch";
 
 export const VISIT_SECTIONS = Object.freeze(["reason", "findings", "diagnosis", "treatment", "next_steps"]);
 
@@ -137,7 +138,7 @@ export function buildUserMessage({ transcript, language, petName, species }) {
 
 /** One Messages API call with structured output. Throws on HTTP errors, refusals and unusable answers (status only). */
 export async function defaultCallSummaryModel({ apiKey, model, system, message, maxTokens }) {
-  const res = await fetch(ANTHROPIC_URL, {
+  const res = await anthropicFetch("visit_summaries", ANTHROPIC_URL, {
     method: "POST",
     headers: {
       "x-api-key": apiKey,
