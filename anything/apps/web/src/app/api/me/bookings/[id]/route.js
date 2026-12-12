@@ -1,4 +1,5 @@
 import sql from "@/app/api/utils/sql";
+import { withBookingPayment } from "@/app/api/utils/payments/bookingPayment";
 import { auth } from "@/auth";
 import { resolveOrCreateUserId } from "@/app/api/utils/currentUser";
 import { withRequestContext } from "@/app/api/utils/requestContext";
@@ -43,6 +44,15 @@ async function GET(request, { params }) {
         va.capability,
         va.service_id,
         va.notes,
+        va.order_id,
+        va.created_at,
+        o.status AS order_status,
+        (
+          SELECT pm.external_id FROM payments pm
+          WHERE pm.order_id = va.order_id AND pm.rail = 'mercadopago'
+          ORDER BY pm.created_at DESC
+          LIMIT 1
+        ) AS payment_preference_id,
         p.name AS pet_name,
         pr.name AS provider_name,
         pr.slug AS provider_slug,
@@ -113,7 +123,7 @@ async function GET(request, { params }) {
           }
         : null;
 
-    return Response.json({ booking: { ...booking, paid, location } });
+    return Response.json({ booking: withBookingPayment({ ...booking, paid, location }) });
   } catch (error) {
     console.error("[GET /api/me/bookings/[id]] Error:", error?.message);
     return Response.json(

@@ -80,6 +80,34 @@ export default function BookingSummaryScreen() {
     BOOKING_STATUSES.includes(s),
   );
 
+  // One sentence on where a paid booking stands (null for free / pay-in-person bookings and settled ones).
+  const holdDate = booking?.hold_expires_at ? new Date(booking.hold_expires_at) : null;
+  const holdUntil =
+    holdDate && !Number.isNaN(holdDate.getTime())
+      ? formatDisplayTime(
+          `${String(holdDate.getHours()).padStart(2, "0")}:${String(holdDate.getMinutes()).padStart(2, "0")}`,
+        )
+      : null;
+  // Pay-at-the-visit bookings say plainly they are not paid online (and are never released) while still upcoming.
+  const inPersonNote =
+    booking?.payment_state === "in_person" &&
+    (booking?.booking_status === "requested" || booking?.booking_status === "confirmed")
+      ? t("bookingSummary.payment.in_person", { provider: booking.provider_name || t("dataAccess.provider") })
+      : null;
+  const paymentNote =
+    inPersonNote ??
+    (booking?.booking_status !== "requested"
+      ? null
+      : booking?.payment_state === "awaiting"
+        ? t("bookingSummary.payment.awaiting", { time: holdUntil ?? "" })
+        : booking?.payment_state === "paid"
+          ? t("bookingSummary.payment.paid", { provider: booking.provider_name || t("dataAccess.provider") })
+          : booking?.payment_state === "expired"
+            ? t("bookingSummary.payment.expired")
+            : booking?.payment_state === "failed"
+              ? t("bookingSummary.payment.failed")
+              : null);
+
   const paidLabel = booking
     ? money(booking.paid?.amount_cents, booking.paid?.currency)
     : null;
@@ -232,7 +260,11 @@ export default function BookingSummaryScreen() {
               emptyText={t("bookingSummary.none")}
               valueNode={
                 statusKey ? (
-                  <BookingStatusChip status={statusKey} testID="booking-summary-status-chip" />
+                  <BookingStatusChip
+                    status={statusKey}
+                    paymentState={booking.payment_state}
+                    testID="booking-summary-status-chip"
+                  />
                 ) : undefined
               }
             />
@@ -249,6 +281,37 @@ export default function BookingSummaryScreen() {
               last
             />
           </Card>
+
+          {/* Payment — a paid booking says plainly where it stands: slot held while paying (with "Complete payment"),
+              paid and waiting for the business, or released because nothing was paid (bookingPayment.js). */}
+          {paymentNote ? (
+            <Card
+              testID="booking-summary-payment"
+              level="sm"
+              borderColor={booking.payment_state === "awaiting" ? COLORS.coral : COLORS.peach}
+              style={{ padding: SPACING.lg, marginTop: SPACING.md }}
+            >
+              <Text style={[TYPE.body, { color: COLORS.warmBrown }]}>{paymentNote}</Text>
+              {booking.payment_state === "awaiting" && booking.pay_url ? (
+                <PressableScale
+                  accessibilityRole="button"
+                  testID="booking-summary-complete-payment"
+                  onPress={() => openUrlOrAlert(booking.pay_url)}
+                  style={{
+                    marginTop: SPACING.md,
+                    backgroundColor: COLORS.coral,
+                    borderRadius: RADIUS.control,
+                    paddingVertical: SPACING.md,
+                    alignItems: "center",
+                  }}
+                >
+                  <Text style={[TYPE.headline, { fontWeight: "700", color: "#FFF" }]}>
+                    {t("bookingSummary.completePayment")}
+                  </Text>
+                </PressableScale>
+              ) : null}
+            </Card>
+          ) : null}
 
           {/* Location — where it was booked, with directions + message provider. */}
           {location || providerId != null ? (

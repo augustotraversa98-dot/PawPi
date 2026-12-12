@@ -408,7 +408,7 @@ describe("sales and payments in Spanish", () => {
       "Pagada",
       "16/06/2026",
       "Paquete de paseos",
-      "Aprobado",
+      "Pagado",
       "Cuenta de cobro",
     ]) {
       expect(screen.getByText((_, node) => node.textContent === text && node.children.length === 0)).toBeInTheDocument();

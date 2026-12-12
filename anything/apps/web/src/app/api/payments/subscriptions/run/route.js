@@ -8,6 +8,7 @@ import { PaymentsNotConfiguredError } from "@/app/api/utils/payments/config";
 import { nextChargeAt } from "@/app/api/utils/payments/subscriptionCadence";
 import { secretEquals } from "@/app/api/utils/secretCompare";
 import { refreshExpiringMercadoPagoTokens } from "@/app/api/utils/payments/mercadopagoTokenRefresh";
+import { releaseExpiredBookingHolds } from "@/app/api/utils/payments/bookingHolds";
 
 // POST /api/payments/subscriptions/run — the SHOP AUTO-REORDER charger (Phase 2 ticket 2.17).
 //
@@ -150,7 +151,9 @@ async function POST(request) {
     tokenRefresh = { error: "token refresh failed" };
   }
 
-  return Response.json({ processed: due.length, charged, skipped, failed, tokenRefresh });
+  // Backstop for unpaid booking holds nobody opened the app for (never throws).
+  const bookingHolds = await releaseExpiredBookingHolds();
+  return Response.json({ processed: due.length, charged, skipped, failed, tokenRefresh, bookingHolds });
 }
 
 export { POST };

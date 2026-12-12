@@ -493,7 +493,22 @@ describe('getPaymentStatus returns the external_reference used to confirm the or
     const spy = vi.spyOn(globalThis, 'fetch').mockResolvedValue({ ok: true, json: async () => apiApproved });
     try {
       const out = await getPaymentStatus({ externalId: '1320000000001', account: { access_token: 'seller' } });
-      expect(out).toEqual({ rawStatus: 'approved', status: 'approved', externalReference: '4821' });
+      expect(out).toEqual({
+        rawStatus: 'approved', status: 'approved', externalReference: '4821',
+        paymentId: '1320000000001', approvedAt: '2026-10-21T12:00:05Z', method: null,
+      });
+    } finally {
+      spy.mockRestore();
+    }
+  });
+
+  it('describes the method as brand + last four digits only', async () => {
+    configure();
+    const body = { ...apiApproved, payment_method_id: 'visa', card: { last_four_digits: '4242', first_six_digits: '450995' } };
+    const spy = vi.spyOn(globalThis, 'fetch').mockResolvedValue({ ok: true, json: async () => body });
+    try {
+      const out = await getPaymentStatus({ externalId: '1320000000001', account: { access_token: 'seller' } });
+      expect(out.method).toBe('visa ···· 4242');
     } finally {
       spy.mockRestore();
     }
@@ -572,5 +587,44 @@ describe('createCheckout with a revoked/expired provider token', () => {
     }).catch((e) => e);
     expect(err).toBeInstanceOf(ProviderPaymentAccountError);
     expect(err.code).toBe('account_token_invalid');
+  });
+});
+
+describe('createCheckout booking hold', () => {
+  let fetchSpy;
+  afterEach(() => fetchSpy?.mockRestore());
+  const run = async (kind) => {
+    configure();
+    fetchSpy = vi.spyOn(globalThis, 'fetch').mockResolvedValue({
+      ok: true,
+      json: async () => ({ id: 'pref_1', init_point: 'https://mp/checkout' }),
+    });
+    await createCheckout({
+      order: { id: 1, amount_cents: 5000, currency: 'ARS', kind },
+      account: { access_token: 'APP_USR-x' },
+      idempotencyKey: 'k',
+    });
+    return JSON.parse(fetchSpy.mock.calls[0][1].body);
+  };
+
+  it('a booking preference expires when the slot hold ends (30 min)', async () => {
+    const pref = await run('booking');
+    expect(pref.expires).toBe(true);
+    const to = Date.parse(pref.expiration_date_to);
+    expect(to - Date.now()).toBeGreaterThan(29 * 60 * 1000);
+    expect(to - Date.now()).toBeLessThanOrEqual(30 * 60 * 1000);
+    expect(pref.expiration_date_to).toMatch(/\+00:00$/);
+  });
+
+  it('a booking accepts instant answers only (binary mode, no cash/ATM tickets)', async () => {
+    const pref = await run('booking');
+    expect(pref.binary_mode).toBe(true);
+    expect(pref.payment_methods.excluded_payment_types).toEqual([{ id: 'ticket' }, { id: 'atm' }]);
+  });
+
+  it('other orders (shop) do not expire', async () => {
+    const pref = await run('product');
+    expect(pref.expires).toBeUndefined();
+    expect(pref.binary_mode).toBeUndefined();
   });
 });

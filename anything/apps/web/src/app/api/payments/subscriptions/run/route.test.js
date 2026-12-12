@@ -6,6 +6,9 @@ import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 // idempotency key + advances next_charge_at; PaymentsNotConfigured / Rx / inactive /
 // low-stock / no-rail all SKIP cleanly without advancing; the run always 200s.
 
+vi.mock('@/app/api/utils/payments/bookingHolds', () => ({
+  releaseExpiredBookingHolds: vi.fn(async () => ({ released: 0 })),
+}));
 vi.mock("@/app/api/utils/sql", () => ({ default: vi.fn() }));
 vi.mock("@/app/api/utils/requestContext", () => ({
   // run the per-sub callback inline; setCurrentUserId is a no-op in unit context.

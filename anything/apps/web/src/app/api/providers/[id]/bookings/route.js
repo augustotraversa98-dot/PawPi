@@ -1,10 +1,19 @@
 import sql from "@/app/api/utils/sql";
+import { withBookingPaymentState } from "@/app/api/utils/payments/bookingPayment";
+
+// payment_state ('paid' | 'awaiting' | 'expired' | 'failed' | 'refunded' | null) + hold_expires_at on every row, so the
+// business sees "Awaiting payment" / "Not paid · slot released" instead of a vague pending (utils/payments/bookingPayment).
+const withPaymentStates = (rows) => {
+  const now = Date.now();
+  return Array.isArray(rows) ? rows.map((r) => withBookingPaymentState(r, now)) : rows;
+};
 import { auth } from "@/auth";
 import {
   requireProviderRole,
   ALL_PROVIDER_ROLES,
 } from "@/app/api/utils/providerAuth";
 import { resolveUserId } from "@/app/api/utils/currentUser";
+import { releaseExpiredBookingHolds } from "@/app/api/utils/payments/bookingHolds";
 import { withRequestContext } from "@/app/api/utils/requestContext";
 
 // Merge the pay_with_credit flag (ticket B4) onto a list of bookings via a SEPARATE guarded query,
@@ -65,6 +74,10 @@ async function GET(request, { params }) {
     // OPERATIONAL read — any active staff member may view the inbox.
     await requireProviderRole(providerId, userId, ALL_PROVIDER_ROLES);
 
+    // Unpaid bookings whose 30-minute payment hold is over are cancelled before the inbox is read (0200), so the
+    // business never sees a ghost request for a slot that is already free again.
+    await releaseExpiredBookingHolds({ providerId: Number(providerId) });
+
     const { searchParams } = new URL(request.url);
     const bookingStatus = searchParams.get("booking_status");
 
@@ -106,6 +119,8 @@ async function GET(request, { params }) {
           va.start_at,
           va.end_at,
           va.order_id,
+          va.created_at,
+          o.status AS order_status,
           p.name AS pet_name,
           p.species AS pet_species,
           p.breed AS pet_breed,
@@ -131,7 +146,7 @@ async function GET(request, { params }) {
         ORDER BY va.start_at ASC, va.id ASC
       `;
 
-      return Response.json({ bookings: await withPayWithCredit(calendar) });
+      return Response.json({ bookings: withPaymentStates(await withPayWithCredit(calendar)) });
     }
 
     // BOOKING FIELDS + CONTEXT ONLY. The joins surface human-readable context
@@ -175,11 +190,13 @@ async function GET(request, { params }) {
             NULLIF(BTRIM(up.full_name), '') AS owner_name,
             s.name AS service_name,
             ts.id AS telehealth_session_id,
-            ts.status AS telehealth_session_status
+            ts.status AS telehealth_session_status,
+            o.status AS order_status
           FROM vet_appointments va
           LEFT JOIN pets p ON p.id = va.pet_id
           LEFT JOIN user_profiles up ON up.id = va.owner_user_id
           LEFT JOIN provider_services s ON s.id = va.service_id
+          LEFT JOIN orders o ON o.id = va.order_id
           LEFT JOIN LATERAL (
             SELECT id, status FROM telehealth_sessions
             WHERE booking_id = va.id
@@ -219,11 +236,13 @@ async function GET(request, { params }) {
             NULLIF(BTRIM(up.full_name), '') AS owner_name,
             s.name AS service_name,
             ts.id AS telehealth_session_id,
-            ts.status AS telehealth_session_status
+            ts.status AS telehealth_session_status,
+            o.status AS order_status
           FROM vet_appointments va
           LEFT JOIN pets p ON p.id = va.pet_id
           LEFT JOIN user_profiles up ON up.id = va.owner_user_id
           LEFT JOIN provider_services s ON s.id = va.service_id
+          LEFT JOIN orders o ON o.id = va.order_id
           LEFT JOIN LATERAL (
             SELECT id, status FROM telehealth_sessions
             WHERE booking_id = va.id
@@ -235,7 +254,7 @@ async function GET(request, { params }) {
           ORDER BY va.appointment_date DESC, va.appointment_time DESC
         `;
 
-    return Response.json({ bookings: await withPayWithCredit(bookings) });
+    return Response.json({ bookings: withPaymentStates(await withPayWithCredit(bookings)) });
   } catch (error) {
     if (error.status === 403) {
       return Response.json({ error: error.message }, { status: 403 });
