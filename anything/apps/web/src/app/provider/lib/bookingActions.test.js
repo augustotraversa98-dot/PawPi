@@ -82,4 +82,12 @@ describe("bookingActions", () => {
       }).canEndConsult,
     ).toBe(false);
   });
+
+  it("Refund only on a cancelled booking that is still marked paid", () => {
+    expect(bookingActions({ booking_status: "cancelled", payment_state: "paid" }).canRefund).toBe(true);
+    expect(bookingActions({ booking_status: "confirmed", status: "cancelled", payment_state: "paid" }).canRefund).toBe(true);
+    expect(bookingActions({ booking_status: "confirmed", payment_state: "paid" }).canRefund).toBe(false);
+    expect(bookingActions({ booking_status: "cancelled", payment_state: "refunded" }).canRefund).toBe(false);
+    expect(bookingActions({ booking_status: "cancelled", payment_state: "in_person" }).canRefund).toBe(false);
+  });
 });

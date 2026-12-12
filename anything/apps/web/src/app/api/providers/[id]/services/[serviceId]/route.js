@@ -7,6 +7,24 @@ import {
   invalidImageUrls,
 } from "@/app/api/utils/providerValidation";
 import { withRequestContext } from "@/app/api/utils/requestContext";
+import { serviceRuleColumnsExist } from "@/app/api/utils/serviceClientRules";
+// The client cancel / reschedule switches (0201) are written in their own statement, only when sent and only once
+// the columns exist, so saving a service never fails on a database that is not migrated yet.
+async function applyClientRules(serviceRow, body) {
+  const wantsCancel = typeof body.client_can_cancel === "boolean";
+  const wantsReschedule = typeof body.client_can_reschedule === "boolean";
+  if (!serviceRow || (!wantsCancel && !wantsReschedule)) return serviceRow;
+  if (!(await serviceRuleColumnsExist())) return serviceRow;
+  const rows = await sql`
+    UPDATE provider_services SET
+      client_can_cancel = COALESCE(${wantsCancel ? body.client_can_cancel : null}, client_can_cancel),
+      client_can_reschedule = COALESCE(${wantsReschedule ? body.client_can_reschedule : null}, client_can_reschedule)
+    WHERE id = ${serviceRow.id}
+    RETURNING *
+  `;
+  return rows[0] ?? serviceRow;
+}
+
 
 // One provider service — update and SOFT delete (owner|admin). Ticket 4b.
 //
@@ -90,7 +108,8 @@ async function PATCH(request, { params }) {
       return Response.json({ error: "Service not found" }, { status: 404 });
     }
 
-    return Response.json({ service: result[0] });
+    const service = await applyClientRules(result[0], body);
+    return Response.json({ service });
   } catch (error) {
     if (error.status === 403) {
       return Response.json({ error: error.message }, { status: 403 });

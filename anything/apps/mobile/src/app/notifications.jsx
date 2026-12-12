@@ -83,6 +83,7 @@ const BOOKING_TYPES = new Set([
   "booking_rescheduled",
   // An unpaid booking's 30-minute payment hold ran out and the slot was released (0200).
   "booking_payment_expired",
+  "booking_refunded",
 ]);
 
 // Adoption-application lifecycle types (0086). The shelter moved the owner's application to

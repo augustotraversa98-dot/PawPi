@@ -4,6 +4,7 @@ import { auth } from "@/auth";
 import { withRequestContext, withSavepoint } from "@/app/api/utils/requestContext";
 import { bizNotifyBody } from "@/app/api/utils/notify";
 import { notifyProviderTeam } from "@/app/api/utils/providerNotify";
+import { loadServiceRules } from "@/app/api/utils/serviceClientRules";
 import { recordBusinessEvent } from "@/lib/telemetry/business";
 
 // GET - Fetch all non-deleted vet appointments for the current pet
@@ -268,7 +269,7 @@ async function PUT(request) {
 
     // Load the row (owner-scoped) to decide what the owner may change on a PROVIDER booking.
     const current = await sql`
-      SELECT provider_id, status, appointment_date, appointment_time, owner_user_id
+      SELECT provider_id, status, appointment_date, appointment_time, owner_user_id, service_id, booking_status
       FROM vet_appointments
       WHERE id = ${id}
         AND (owner_user_id = ${ownerUserId} OR app_user_has_pet_family(pet_id))
@@ -303,6 +304,20 @@ async function PUT(request) {
         );
       }
       cancellingProviderBooking = status === "cancelled" && current[0].status !== "cancelled";
+      // The business decides per service whether clients may cancel (0201). A paid booking may be cancelled when
+      // allowed; the business then decides the refund from its Bookings.
+      if (cancellingProviderBooking) {
+        const rules = await loadServiceRules(current[0].service_id);
+        if (!rules.client_can_cancel) {
+          return Response.json(
+            {
+              error: "This business doesn't allow cancelling this service from the app. Message them to change it.",
+              code: "cancel_not_allowed",
+            },
+            { status: 409 },
+          );
+        }
+      }
     }
 
     // Build dynamic UPDATE query

@@ -19,6 +19,7 @@ import {
   PhoneOff,
   Search,
   CheckCheck,
+  Undo2,
 } from "lucide-react";
 import { toast } from "sonner";
 import {
@@ -204,6 +205,11 @@ export default function BookingsInbox({ providerId }) {
       runAction(b.id, "cancel");
     }
   };
+  const onRefund = (b) => {
+    if (askAbout(t.prompts.refund, b)) {
+      runAction(b.id, "refund");
+    }
+  };
   const onComplete = (b) => {
     if (askAbout(t.prompts.complete, b)) {
       runAction(b.id, "complete");
@@ -383,6 +389,7 @@ export default function BookingsInbox({ providerId }) {
             canCancel,
             canComplete,
             canAssign,
+            canRefund,
             canOpenRecord,
             canJoinConsult,
             canEndConsult,
@@ -453,6 +460,15 @@ export default function BookingsInbox({ providerId }) {
                   variant="muted"
                 />
               )}
+              {canRefund && (
+                <ActionButton
+                  label={t.actions.refund}
+                  Icon={Undo2}
+                  onClick={() => onRefund(b)}
+                  disabled={busy}
+                  variant="primary"
+                />
+              )}
               {canAssign && (
                 <ActionButton
                   label={t.actions.assign}
@@ -467,6 +483,7 @@ export default function BookingsInbox({ providerId }) {
                 !canCancel &&
                 !canComplete &&
                 !canAssign &&
+                !canRefund &&
                 !canOpenRecord &&
                 !canJoinConsult &&
                 !canEndConsult && (

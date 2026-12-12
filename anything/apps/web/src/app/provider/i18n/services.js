@@ -57,6 +57,11 @@ export default {
       paymentNone: "No online payment — pay in person",
       paymentDeposit: "Deposit up front (the Deposit amount)",
       paymentFull: "Full price up front (the Price)",
+      clientChanges: "Client changes",
+      clientCanCancel: "Clients can cancel",
+      clientCanCancelHelp: "If a cancelled booking was paid online, you decide the refund from Bookings.",
+      clientCanReschedule: "Clients can reschedule",
+      clientCanRescheduleHelp: "They pick another open time; the old one is freed automatically.",
       paymentHelp:
         "Customers pay when they request the booking. If you decline a paid request, they're refunded automatically.",
       nightlyRate: "Nightly rate",
@@ -134,6 +139,11 @@ export default {
       paymentNone: "Sin pago online: se paga en persona",
       paymentDeposit: "Seña por adelantado (el importe de la seña)",
       paymentFull: "Precio completo por adelantado (el precio)",
+      clientChanges: "Cambios del cliente",
+      clientCanCancel: "El cliente puede cancelar",
+      clientCanCancelHelp: "Si una reserva cancelada se pagó online, vos decidís el reembolso desde Reservas.",
+      clientCanReschedule: "El cliente puede reprogramar",
+      clientCanRescheduleHelp: "Elige otro horario libre; el anterior se libera solo.",
       paymentHelp:
         "Tus clientes pagan al pedir la reserva. Si rechazás un pedido pago, se les devuelve el dinero automáticamente.",
       nightlyRate: "Tarifa por noche",
