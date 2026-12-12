@@ -10,7 +10,7 @@
 // navigation runtime, and toggle Platform.OS to exercise each branch.
 
 import React from "react";
-import { render } from "@testing-library/react-native";
+import { render, fireEvent } from "@testing-library/react-native";
 import { Platform } from "react-native";
 import en from "@/i18n/locales/en.json";
 import es from "@/i18n/locales/es.json";
@@ -18,6 +18,7 @@ import { TABS } from "@/constants/tabsConfig";
 
 // --- Android JS <Tabs> capture ---------------------------------------------
 const androidScreens = [];
+const mockNavigate = jest.fn();
 let capturedScreenOptions = null;
 jest.mock("expo-router", () => {
   const Tabs = ({ children, screenOptions }) => {
@@ -28,7 +29,7 @@ jest.mock("expo-router", () => {
     androidScreens.push({ name, title: options?.title, options });
     return null;
   };
-  return { Tabs };
+  return { Tabs, useRouter: () => ({ navigate: mockNavigate }) };
 });
 
 // --- iOS native tabs capture ------------------------------------------------
@@ -187,10 +188,20 @@ describe("iOS native tab bar", () => {
     expect(nativeIcons.filter((p) => p.sf)).toHaveLength(4);
   });
 
-  test("enables Instagram-style shrink-on-scroll (minimizeBehavior)", () => {
+  test("keeps the bar full size (no shrink-on-scroll) so the raised Voz circle stays on it", () => {
     Platform.OS = "ios";
     render(<TabLayout />);
-    expect(capturedNativeProps?.minimizeBehavior).toBe("onScrollDown");
+    expect(capturedNativeProps?.minimizeBehavior).toBe("never");
+  });
+
+  test("draws the raised coral Voz circle over the bar, and it opens the Voz tab (design A)", () => {
+    Platform.OS = "ios";
+    mockNavigate.mockReset();
+    const { getByTestId } = render(<TabLayout />);
+    const overlay = getByTestId("tab-voice-overlay");
+    expect(overlay.props.accessibilityLabel).toBe(en.tabs.voice);
+    fireEvent.press(overlay);
+    expect(mockNavigate).toHaveBeenCalledWith("/voice");
   });
 
   test("does NOT set a custom background/blur on iOS 26 (system renders Liquid Glass)", () => {
@@ -231,7 +242,7 @@ describe("Android JS tab bar", () => {
     ]);
   });
 
-  test("the Voz tab is the coral app-icon tile with a coral label, in a slot wide enough for it", () => {
+  test("the Voz tab is the raised coral circle with a coral label (design A)", () => {
     Platform.OS = "android";
     const { getByTestId } = render(<TabLayout />);
     const voz = androidScreens.find((s) => s.name === "voice");
@@ -299,6 +310,12 @@ describe("Android JS tab bar", () => {
     Platform.OS = "android";
     render(<TabLayout />);
     expect(capturedScreenOptions.tabBarHideOnKeyboard).toBe(true);
+  });
+
+  test("has no iOS overlay on Android (the circle is the tab's own icon)", () => {
+    Platform.OS = "android";
+    const { queryByTestId } = render(<TabLayout />);
+    expect(queryByTestId("tab-voice-overlay")).toBeNull();
   });
 
   test("does not render the iOS NativeTabs on Android", () => {
