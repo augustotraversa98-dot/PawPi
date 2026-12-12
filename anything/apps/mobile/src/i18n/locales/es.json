@@ -91,7 +91,9 @@
       "savedCount_other": "{{count}} registros guardados",
       "delete": "Borrar",
       "noText": "(sin palabras)",
-      "editInHealth": "Editá o borrá los registros guardados en Salud"
+      "editInHealth": "Editá o borrá los registros guardados en Salud",
+      "seeAll": "Ver todos ({{count}})",
+      "seeLess": "Ver menos"
     },
     "mode": {
       "conversation": "Conversación",

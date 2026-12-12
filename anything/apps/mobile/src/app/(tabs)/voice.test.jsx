@@ -460,3 +460,27 @@ test("drafts and what was saved by voice are listed; a draft opens again, and Bo
   expect((await readEntries(42)).map((e) => e.id)).toEqual(["qa-2"]);
   expect(screen.queryByTestId("voice-tab-drafts")).toBeNull();
 });
+
+// Tats: "the voice section will be endless". Each list shows its latest 2, with "Ver todos (N)"; the examples fold once saved.
+test("drafts and saved lists show the latest 2 with Ver todos, and the examples fold after a voice save", async () => {
+  global.__lang = "es";
+  const { saveEntry } = require("@/utils/smartEntry/drafts");
+  for (const n of [1, 2, 3]) await saveEntry(42, { id: `d-${n}`, status: "draft", text: `borrador ${n}`, review: null });
+  for (const n of [1, 2, 3, 4]) await saveEntry(42, { id: `s-${n}`, status: "submitted", text: `guardado ${n}`, savedIds: ["i"] });
+  const screen = render(<VoiceTab />);
+  await waitFor(() => screen.getByTestId("voice-tab-drafts-all"));
+  const rows = (prefix) => screen.queryAllByTestId(new RegExp(`^entry-open-${prefix}-`)).length;
+  expect(rows("d")).toBe(2);
+  expect(rows("s")).toBe(2);
+  expect(screen.getByText("Ver todos (3)")).toBeTruthy();
+  expect(screen.getByText("Ver todos (4)")).toBeTruthy();
+  expect(screen.getAllByTestId("voice-tab-history-health")).toHaveLength(1);
+  fireEvent.press(screen.getByTestId("voice-tab-history-all"));
+  expect(rows("s")).toBe(4);
+  expect(screen.getByText("Ver menos")).toBeTruthy();
+  // The examples card folds to its title once something was saved by voice, and opens on tap.
+  expect(screen.getByTestId("voice-tab-can-toggle")).toBeTruthy();
+  expect(screen.queryByText("Registrar el día")).toBeNull();
+  fireEvent.press(screen.getByTestId("voice-tab-can-toggle"));
+  expect(screen.getByText("Registrar el día")).toBeTruthy();
+});

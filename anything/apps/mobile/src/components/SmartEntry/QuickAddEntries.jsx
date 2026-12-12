@@ -1,4 +1,4 @@
-import React, { useCallback, useState } from "react";
+import React, { useCallback, useEffect, useState } from "react";
 import { View, Text, TouchableOpacity } from "react-native";
 import { useRouter } from "expo-router";
 import { useFocusEffect } from "@react-navigation/native";
@@ -10,6 +10,9 @@ import { deleteEntry, readEntries } from "@/utils/smartEntry/drafts";
 
 // The Voice tab's drafts and history (utils/smartEntry/drafts): what was said and not saved yet, to continue or delete, and
 // what was saved, to look at again. Records are edited or deleted in Health; deleting here only removes the line.
+// Tats: "the voice section will be endless". Each list shows its latest SHOWN rows, one line each, and a "See all (N)" link.
+export const SHOWN = 2;
+const HISTORY_MAX = 30;
 
 const card = {
   backgroundColor: MATERIALS.surface,
@@ -36,8 +39,8 @@ function EntryRow({ entry, onOpen, onDelete, subtitle }) {
         style={{ flex: 1, flexDirection: "row", alignItems: "center", gap: SPACING.sm }}
       >
         <View style={{ flex: 1, gap: 2 }}>
-          <Text style={[TYPE.callout, { color: COLORS.warmBrown }]}>“{short(entry.text) || t("voiceHome.entries.noText")}”</Text>
-          <Text style={[TYPE.caption, { color: COLORS.mutedBrown }]}>{subtitle}</Text>
+          <Text numberOfLines={1} style={[TYPE.callout, { color: COLORS.warmBrown }]}>“{short(entry.text) || t("voiceHome.entries.noText")}”</Text>
+          <Text numberOfLines={1} style={[TYPE.caption, { color: COLORS.mutedBrown }]}>{subtitle}</Text>
         </View>
         <ChevronRight size={18} color={COLORS.mutedBrown} />
       </TouchableOpacity>
@@ -55,11 +58,24 @@ function EntryRow({ entry, onOpen, onDelete, subtitle }) {
   );
 }
 
-export default function QuickAddEntries() {
+function SeeAll({ testID, open, count, onPress }) {
+  const { t } = useTranslation();
+  return (
+    <TouchableOpacity testID={testID} onPress={onPress} accessibilityRole="button" style={{ minHeight: 44, justifyContent: "center" }}>
+      <Text style={[TYPE.subhead, { color: COLORS.coral, fontWeight: "800" }]}>
+        {open ? t("voiceHome.entries.seeLess") : t("voiceHome.entries.seeAll", { count })}
+      </Text>
+    </TouchableOpacity>
+  );
+}
+
+export default function QuickAddEntries({ onSaved }) {
   const { t, i18n } = useTranslation();
   const router = useRouter();
   const userId = useAuthStore((s) => s.auth?.user?.id);
   const [entries, setEntries] = useState([]);
+  const [allDrafts, setAllDrafts] = useState(false);
+  const [allHistory, setAllHistory] = useState(false);
 
   const load = useCallback(() => {
     let alive = true;
@@ -89,7 +105,13 @@ export default function QuickAddEntries() {
   };
 
   const drafts = entries.filter((e) => e.status !== "submitted");
-  const history = entries.filter((e) => e.status === "submitted");
+  const history = entries.filter((e) => e.status === "submitted").slice(0, HISTORY_MAX);
+  const hasSaved = history.length > 0;
+  useEffect(() => {
+    if (onSaved) onSaved(hasSaved);
+  }, [hasSaved, onSaved]);
+  const shownDrafts = allDrafts ? drafts : drafts.slice(0, SHOWN);
+  const shownHistory = allHistory ? history : history.slice(0, SHOWN);
   if (drafts.length === 0 && history.length === 0) return null;
 
   return (
@@ -97,7 +119,7 @@ export default function QuickAddEntries() {
       {drafts.length > 0 && (
         <View testID="voice-tab-drafts" style={card}>
           <Text style={[TYPE.overline, { color: COLORS.mutedBrown }]}>{t("voiceHome.entries.draftsTitle").toUpperCase()}</Text>
-          {drafts.map((entry) => (
+          {shownDrafts.map((entry) => (
             <EntryRow
               key={entry.id}
               entry={entry}
@@ -106,12 +128,15 @@ export default function QuickAddEntries() {
               subtitle={`${when(entry.updatedAt)} · ${t(entry.review ? "voiceHome.entries.reviewing" : "voiceHome.entries.notReviewed")}`}
             />
           ))}
+          {drafts.length > SHOWN && (
+            <SeeAll testID="voice-tab-drafts-all" open={allDrafts} count={drafts.length} onPress={() => setAllDrafts((v) => !v)} />
+          )}
         </View>
       )}
       {history.length > 0 && (
         <View testID="voice-tab-history" style={card}>
           <Text style={[TYPE.overline, { color: COLORS.mutedBrown }]}>{t("voiceHome.entries.historyTitle").toUpperCase()}</Text>
-          {history.slice(0, 10).map((entry) => (
+          {shownHistory.map((entry) => (
             <EntryRow
               key={entry.id}
               entry={entry}
@@ -120,6 +145,9 @@ export default function QuickAddEntries() {
               subtitle={`${when(entry.updatedAt)} · ${t("voiceHome.entries.savedCount", { count: (entry.savedIds || []).length })}`}
             />
           ))}
+          {history.length > SHOWN && (
+            <SeeAll testID="voice-tab-history-all" open={allHistory} count={history.length} onPress={() => setAllHistory((v) => !v)} />
+          )}
           <TouchableOpacity
             testID="voice-tab-history-health"
             onPress={() => router.push("/(tabs)/health")}

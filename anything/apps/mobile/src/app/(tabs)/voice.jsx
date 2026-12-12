@@ -4,7 +4,7 @@ import { useRouter } from "expo-router";
 import { useIsFocused } from "@react-navigation/native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useTranslation } from "react-i18next";
-import { ChevronRight, ClipboardList, BellRing, Stethoscope, Search } from "lucide-react-native";
+import { ChevronDown, ChevronRight, ChevronUp, ClipboardList, BellRing, Stethoscope, Search } from "lucide-react-native";
 import { COLORS, TYPE, RADIUS, SPACING, MATERIALS } from "@/constants/theme";
 import { useReducedMotion } from "@/hooks/useAccessibilityPrefs";
 import { FirstFocusGate } from "@/components/FirstFocusGate";
@@ -767,6 +767,10 @@ function VoiceTabContent() {
   const insets = useSafeAreaInsets();
   const tab = useVoiceTab();
   const name = tab.petName || t("voiceHome.yourPet");
+  // Tats: the screen must not grow endlessly. Once something was saved by voice, the examples fold to one line.
+  const [hasSaved, setHasSaved] = useState(false);
+  const [canOpen, setCanOpen] = useState(false);
+  const showCan = !hasSaved || canOpen;
 
   return (
     <View style={{ flex: 1, backgroundColor: COLORS.cream }}>
@@ -818,13 +822,30 @@ function VoiceTabContent() {
         )}
 
         {/* What was said and not saved yet (drafts), and what was saved (history). */}
-        <QuickAddEntries />
+        <QuickAddEntries onSaved={setHasSaved} />
 
         <View testID="voice-tab-can" style={card}>
-          <Text style={[TYPE.overline, { color: COLORS.mutedBrown }]}>{t("voiceHome.canTitle").toUpperCase()}</Text>
-          <CanRow icon={ClipboardList} title={t("voiceHome.logTitle")} body={t("voiceHome.logExample", { name })} />
-          <CanRow icon={BellRing} title={t("voiceHome.remindTitle")} body={t("voiceHome.remindExample", { name })} />
-          <CanRow icon={Stethoscope} title={t("voiceHome.vetTitle")} body={t("voiceHome.vetExample", { name })} />
+          {hasSaved ? (
+            <TouchableOpacity
+              testID="voice-tab-can-toggle"
+              onPress={() => setCanOpen((v) => !v)}
+              accessibilityRole="button"
+              accessibilityState={{ expanded: canOpen }}
+              style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", minHeight: 44 }}
+            >
+              <Text style={[TYPE.overline, { color: COLORS.mutedBrown }]}>{t("voiceHome.canTitle").toUpperCase()}</Text>
+              {canOpen ? <ChevronUp size={20} color={COLORS.mutedBrown} /> : <ChevronDown size={20} color={COLORS.mutedBrown} />}
+            </TouchableOpacity>
+          ) : (
+            <Text style={[TYPE.overline, { color: COLORS.mutedBrown }]}>{t("voiceHome.canTitle").toUpperCase()}</Text>
+          )}
+          {showCan && (
+            <>
+              <CanRow icon={ClipboardList} title={t("voiceHome.logTitle")} body={t("voiceHome.logExample", { name })} />
+              <CanRow icon={BellRing} title={t("voiceHome.remindTitle")} body={t("voiceHome.remindExample", { name })} />
+              <CanRow icon={Stethoscope} title={t("voiceHome.vetTitle")} body={t("voiceHome.vetExample", { name })} />
+            </>
+          )}
           <TouchableOpacity
             testID="voice-tab-find"
             onPress={tab.openSearch}

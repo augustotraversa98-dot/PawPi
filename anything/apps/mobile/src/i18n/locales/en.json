@@ -91,7 +91,9 @@
       "savedCount_other": "{{count}} items saved",
       "delete": "Delete",
       "noText": "(no words)",
-      "editInHealth": "Edit or delete saved records in Health"
+      "editInHealth": "Edit or delete saved records in Health",
+      "seeAll": "See all ({{count}})",
+      "seeLess": "See less"
     },
     "mode": {
       "conversation": "Conversation",
