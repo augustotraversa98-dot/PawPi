@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { View, Text, TextInput, TouchableOpacity, Modal, ActivityIndicator, Animated, Linking } from "react-native";
+import { View, Text, TextInput, TouchableOpacity, Modal, ActivityIndicator, Animated, Linking, Platform } from "react-native";
+import { VOZ_ANDROID_OVERHANG } from "@/components/VozCenterButton";
 import { useRouter } from "expo-router";
 import { useIsFocused } from "@react-navigation/native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -782,7 +783,8 @@ function VoiceTabContent() {
         contentContainerStyle={{
           paddingTop: insets.top + SPACING.xl,
           paddingHorizontal: SPACING.xl,
-          paddingBottom: SPACING.xxxl,
+          // Android: room for the raised Voz circle, which reaches above the bar (it half covered "Cancelar").
+          paddingBottom: SPACING.xxxl + (Platform.OS === "android" ? VOZ_ANDROID_OVERHANG : 0),
           gap: SPACING.lg,
         }}
         showsVerticalScrollIndicator={false}

@@ -25,6 +25,7 @@ import {
 } from "@/hooks/useProviders";
 import { friendlyErrorMessage } from "@/utils/appAlert";
 import { usePageSheetTopInset, useSafeInsetsOrZero } from "@/hooks/useSheetInsets";
+import { keyboardFirstBack } from "@/utils/keyboardFirstBack";
 
 // SITTER workspace (ticket 2.9) — a provider's active sitter-staff log per-visit UPDATES
 // for booked sitting jobs (notes + photos the owner reads). MIRRORS the walker workspace
@@ -264,7 +265,7 @@ function LogVisitModal({ booking, providerId, onClose, onLogged }) {
       visible={!!booking}
       animationType="slide"
       presentationStyle="pageSheet"
-      onRequestClose={requestClose}
+      onRequestClose={keyboardFirstBack(requestClose)}
     >
       <View style={{ flex: 1, backgroundColor: COLORS.cream }}>
         <View

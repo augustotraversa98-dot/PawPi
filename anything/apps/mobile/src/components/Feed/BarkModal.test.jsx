@@ -15,8 +15,10 @@ jest.mock("lucide-react-native", () =>
 jest.mock("react-native-safe-area-context", () => ({
   useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }),
 }));
+// A stable refetch, as react-query's is: a new one each render re-ran the open effect and wiped what was typed.
+const mockRefetch = jest.fn();
 jest.mock("@/hooks/useFeedPosts", () => ({
-  usePostBarks: () => ({ data: mockBarks, isLoading: false, refetch: jest.fn() }),
+  usePostBarks: () => ({ data: mockBarks, isLoading: false, refetch: mockRefetch }),
   useCreateBark: () => ({ mutateAsync: jest.fn(), isPending: false }),
   useDeleteBark: () => ({ mutate: jest.fn(), isPending: false }),
 }));
@@ -128,5 +130,26 @@ describe("BarkModal — comment moderation affordances (A3 / Apple 1.2)", () => 
     );
     expect(getByLabelText("More options")).toBeTruthy();
     expect(queryByLabelText("Delete your comment")).toBeNull();
+  });
+});
+
+// Android QA 2026-12-12 (R2-01): Back closed the sheet and dropped a half-typed comment without asking.
+describe("BarkModal — a half-typed comment is never dropped silently", () => {
+  const { Alert, Modal, TextInput } = require("react-native");
+  const { fireEvent, act } = require("@testing-library/react-native");
+  it("an empty composer closes on Back at once; a typed one asks first", () => {
+    jest.useRealTimers();
+    mockBarks = [];
+    const alert = jest.spyOn(Alert, "alert").mockImplementation(() => {});
+    const onClose = jest.fn();
+    const api = render(<BarkModal visible post={post} onClose={onClose} />);
+    const back = () => act(() => api.UNSAFE_getByType(Modal).props.onRequestClose());
+    back();
+    expect(onClose).toHaveBeenCalledTimes(1);
+    act(() => api.UNSAFE_getByType(TextInput).props.onChangeText("qué lindo"));
+    back();
+    expect(alert).toHaveBeenCalledTimes(1);
+    expect(onClose).toHaveBeenCalledTimes(1);
+    alert.mockRestore();
   });
 });

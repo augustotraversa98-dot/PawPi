@@ -29,6 +29,7 @@ import { ownerDisplayName } from "@/utils/ownerDisplayName";
 import { friendlyErrorMessage } from "@/utils/appAlert";
 import { formatLocalDate } from "@/utils/localeDateTime";
 import { SheetModal } from "@/components/SheetModal";
+import useDiscardGuard from "@/hooks/useDiscardGuard";
 
 // A comment is a short reply; the API has no limit of its own, so the field keeps one.
 const MAX_BARK_LENGTH = 1000;
@@ -110,10 +111,14 @@ export const BarkModal = memo(function BarkModal({
     }
   }, [text, post, createBarkMutation, barks.length, onBarkAdded, t]);
 
+  // A half-typed comment is never dropped silently: Back (after hiding the keyboard) or a tap outside asks first
+  // (Android QA 2026-12-12, R2-01).
+  const requestClose = useDiscardGuard({ isDirty: () => text.trim().length > 0, onClose });
+
   if (!post) return null;
 
   return (
-    <SheetModal visible={visible} animationType="slide" transparent onRequestClose={onClose}>
+    <SheetModal visible={visible} animationType="slide" transparent onRequestClose={requestClose}>
       <KeyboardAvoidingView
         style={{ flex: 1, justifyContent: "flex-end" }}
         behavior={Platform.OS === "ios" ? "padding" : "height"}
@@ -129,7 +134,7 @@ export const BarkModal = memo(function BarkModal({
             backgroundColor: "transparent" /* dim drawn by SheetModal */,
           }}
           activeOpacity={1}
-          onPress={onClose}
+          onPress={requestClose}
           accessibilityRole="button"
           accessibilityLabel={t("common.close")}
         />

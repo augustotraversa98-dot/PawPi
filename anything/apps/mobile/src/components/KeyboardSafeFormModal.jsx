@@ -13,6 +13,7 @@ import {
 } from "@/constants/theme";
 import { useTranslation } from "react-i18next";
 import useDiscardGuard from "@/hooks/useDiscardGuard";
+import { keyboardFirstBack } from "@/utils/keyboardFirstBack";
 
 // Restyled to the 2.77 design tokens (was a local hex map). Same palette family,
 // now centralized + lighter chrome.
@@ -80,7 +81,7 @@ export default function KeyboardSafeFormModal({
   return (
     <KeyboardSafeSheet
       visible={visible}
-      onRequestClose={requestClose}
+      onRequestClose={keyboardFirstBack(requestClose)}
       variant="screen"
       scrollRef={scrollRef}
       backgroundColor={backgroundColor}

@@ -18,6 +18,7 @@ import DateField from "@/components/DateField";
 import KeyboardAwareScrollView from "@/components/KeyboardAwareScrollView";
 import { getLocalPostDateString } from "@/utils/dateUtils";
 import { friendlyErrorMessage } from "@/utils/appAlert";
+import { keyboardFirstBack } from "@/utils/keyboardFirstBack";
 
 // Owner adds a dated entry to the append-only clinical history log (ticket 2.42).
 // Owner-authored entries omit vetName → labelled "You". Vets append their own via
@@ -104,7 +105,7 @@ export function AddVetNoteModal({ visible, onClose, petId, onSaved, note: editin
       visible={visible}
       animationType="slide"
       presentationStyle="pageSheet"
-      onRequestClose={requestClose}
+      onRequestClose={keyboardFirstBack(requestClose)}
     >
       <View style={{ flex: 1, backgroundColor: COLORS.cream }}>
         <View

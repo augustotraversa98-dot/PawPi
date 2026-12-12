@@ -30,6 +30,7 @@ import useCloseTimer from "@/hooks/useCloseTimer";
 import useFormBaseline from "@/hooks/useFormBaseline";
 import useDiscardGuard from "@/hooks/useDiscardGuard";
 import { alertPermissionRefused as alertPermissionDenied } from "@/utils/permissionAlert";
+import { keyboardFirstBack } from "@/utils/keyboardFirstBack";
 
 const C = {
   cream: COLORS.cream,
@@ -242,7 +243,7 @@ export default function PooTrackerModal({ visible, onClose }) {
       visible={visible}
       animationType="slide"
       presentationStyle="pageSheet"
-      onRequestClose={requestClose}
+      onRequestClose={keyboardFirstBack(requestClose)}
     >
       <View style={{ flex: 1 }}>
         <View
