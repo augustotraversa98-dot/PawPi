@@ -71,3 +71,21 @@ test("sizes the tiles from the live window width", () => {
   expect(screen.getByTestId("moments-grid-image").props.style.width).toBe(220);
   mockWindowWidth = 400;
 });
+
+test("a video moment shows its poster with a play mark, never a blank tile (Judy, 2026-12-12)", () => {
+  const { getByTestId, queryByTestId } = render(
+    <MomentsGrid moments={[{ id: 7, imageUri: "https://x/poster.jpg", isVideo: true, post: { id: 7 } }]} tileTestID="tile" />,
+  );
+  expect(getByTestId("moments-grid-image").props.source).toEqual({ uri: "https://x/poster.jpg" });
+  expect(getByTestId("moments-grid-video-mark")).toBeTruthy();
+  expect(queryByTestId("moments-grid-video-placeholder")).toBeNull();
+});
+
+test("a video moment with no poster still shows a play tile", () => {
+  const { getByTestId, queryByTestId } = render(
+    <MomentsGrid moments={[{ id: 8, imageUri: null, isVideo: true, post: { id: 8 } }]} tileTestID="tile" />,
+  );
+  expect(queryByTestId("moments-grid-image")).toBeNull();
+  expect(getByTestId("moments-grid-video-placeholder")).toBeTruthy();
+  expect(getByTestId("moments-grid-video-mark")).toBeTruthy();
+});

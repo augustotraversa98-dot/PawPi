@@ -196,6 +196,10 @@ async function GET(request, { params }) {
       SELECT
         p.id,
         p.image_url,
+        -- A video moment has no image_url: without these the grid tile was blank and the detail had no video (Judy, 2026-12-12).
+        p.media_type,
+        p.video_url,
+        p.video_thumbnail_url,
         p.caption,
         p.post_date,
         -- The moment's byline shows how long ago it was posted (QA night N-01: it read "by Alex Rivera ·" with no time).
@@ -224,6 +228,9 @@ async function GET(request, { params }) {
           SELECT
             p.id,
             p.image_url,
+            p.media_type,
+            p.video_url,
+            p.video_thumbnail_url,
             p.caption,
             p.post_date,
             p.created_at,

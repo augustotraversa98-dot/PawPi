@@ -120,7 +120,7 @@ describe("UnlockedFeed — interleaved suggestion cards", () => {
   });
 });
 
-// FF3 — a pet's same-day daily moments collapse into ONE multi-caregiver DayCard in the feed.
+// Daily moments in the feed: each one is its own post (no day-card grouping since 2026-12-12).
 const moment = (over) => ({
   id: 1,
   pet_id: 10,
@@ -140,18 +140,22 @@ const moment = (over) => ({
 });
 
 describe("UnlockedFeed — FF3 day card grouping", () => {
-  it("keeps the DayCard carousel for a GENUINE multi-caregiver day (2+ authors)", () => {
+  it("shows each of a day's moments as its OWN post, never one carousel (photo + video = 2 cards)", () => {
+    // Tats 2026-12-12: a day's photo and video are separate posts in the feed, so there is more to scroll.
     const posts = [
-      moment({ id: 2, user_id: 200, username: "bob", created_at: "2026-08-14T18:00:00Z" }),
-      moment({ id: 1, user_id: 100, username: "tats", created_at: "2026-08-14T09:00:00Z" }),
+      moment({ id: 2, caption: "the video", media_type: "video", image_url: null,
+        video_url: "https://example.com/v.mp4", video_thumbnail_url: "https://example.com/v.jpg",
+        created_at: "2026-08-14T18:00:00Z" }),
+      moment({ id: 1, caption: "the photo", created_at: "2026-08-14T09:00:00Z" }),
+      moment({ id: 3, user_id: 200, username: "bob", caption: "other caregiver", created_at: "2026-08-14T08:00:00Z" }),
     ];
-    const { getAllByTestId, getByTestId } = render(
+    const { queryByTestId, getByText } = render(
       <UnlockedFeed {...baseProps} posts={posts} suggestions={undefined} />,
     );
-    // Exactly ONE day card, carrying BOTH authors' slides.
-    expect(getAllByTestId("day-card")).toHaveLength(1);
-    expect(getByTestId("day-card-slide-1")).toBeTruthy();
-    expect(getByTestId("day-card-slide-2")).toBeTruthy();
+    expect(queryByTestId("day-card")).toBeNull();
+    expect(getByText(/the video/)).toBeTruthy();
+    expect(getByText(/the photo/)).toBeTruthy();
+    expect(getByText(/other caregiver/)).toBeTruthy();
   });
 
   it("routes a LONE daily moment through the canonical PostCard (handle, streak, Daily moment tag) — not a DayCard", () => {

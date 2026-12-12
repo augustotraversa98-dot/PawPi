@@ -7,6 +7,7 @@ import {
   useWindowDimensions,
 } from "react-native";
 import { Image } from "expo-image";
+import { Play } from "lucide-react-native";
 import { COLORS, TYPE, RADIUS, SPACING, MATERIALS } from "@/constants/theme";
 import { FEED_IMAGE_PROPS } from "@/utils/feedImageProps";
 
@@ -17,6 +18,8 @@ import { FEED_IMAGE_PROPS } from "@/utils/feedImageProps";
 // `moments`: [{ id, imageUri?, body?, badge? }]
 //   • imageUri — when set, the tile is that image; otherwise it's a text tile (body preview),
 //     so text-only business posts stay reachable.
+//   • isVideo — a video moment: the tile shows its poster (imageUri) with a play mark, or a plain
+//     play tile when it has no poster, so a video never reads as an empty square.
 //   • badge — optional { icon, count } rendered as a dark pill bottom-left (pet: paws;
 //     business: comments).
 // `onOpen(moment)` opens the detail. `isLoading` shows a spinner while the first page loads.
@@ -70,6 +73,16 @@ export function MomentsGrid({
               }}
               contentFit="cover"
             />
+          ) : m.isVideo ? (
+            <View
+              testID="moments-grid-video-placeholder"
+              style={{
+                width: TILE,
+                height: TILE,
+                borderRadius: RADIUS.control,
+                backgroundColor: COLORS.warmBrown,
+              }}
+            />
           ) : (
             <View
               style={{
@@ -91,6 +104,35 @@ export function MomentsGrid({
               </Text>
             </View>
           )}
+
+          {m.isVideo ? (
+            <View
+              testID="moments-grid-video-mark"
+              pointerEvents="none"
+              style={{
+                position: "absolute",
+                top: 0,
+                left: 0,
+                width: TILE,
+                height: TILE,
+                alignItems: "center",
+                justifyContent: "center",
+              }}
+            >
+              <View
+                style={{
+                  width: 36,
+                  height: 36,
+                  borderRadius: 18,
+                  backgroundColor: "rgba(59,36,27,0.6)",
+                  alignItems: "center",
+                  justifyContent: "center",
+                }}
+              >
+                <Play size={16} color={COLORS.cream} fill={COLORS.cream} />
+              </View>
+            </View>
+          ) : null}
 
           {m.badge ? (
             <View
