@@ -1,6 +1,6 @@
 // The viewer's language in the browser, shared by every component that asks for it, so one ES / EN switch updates
 // the whole page. The rule itself is in lang.js.
-import { DEFAULT_VISITOR_LANG, isVisitorLang, langParam, pickVisitorLang } from "./lang";
+import { DEFAULT_VISITOR_LANG, isSpanishFirstPath, isVisitorLang, langParam, pickVisitorLang } from "./lang";
 
 export const LANG_STORAGE_KEY = "pawpi.lang";
 
@@ -24,7 +24,9 @@ export function getVisitorLang() {
   const { languages, language } = window.navigator;
   return pickVisitorLang({
     remembered: visit ?? remembered(),
-    languages: languages?.length ? languages : [language],
+    // The business panel always opens in Spanish, whatever language the computer is set to (Tats: "default is
+    // always Spanish"). English stays one tap away on the ES / EN switch, and that choice is remembered.
+    languages: isSpanishFirstPath(window.location.pathname) ? [] : languages?.length ? languages : [language],
   });
 }
 

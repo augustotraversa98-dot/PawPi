@@ -69,7 +69,9 @@ describe("ProviderCalendarFeeds", () => {
       { id: 1, ics_url: "https://cal/p.ics", last_synced_at: "2026-07-01T10:00:00Z", active: true },
     ]);
     render(<ProviderCalendarFeeds providerId={3} />);
-    expect(screen.getByText("https://cal/p.ics")).toBeInTheDocument();
+    // Named by where it comes from, never by its private address (anyone holding the link can read the calendar).
+    expect(screen.getByText("Calendar from cal")).toBeInTheDocument();
+    expect(screen.queryByText("https://cal/p.ics")).toBeNull();
     expect(screen.getByText(/Last synced/)).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole("button", { name: /refresh now/i }));

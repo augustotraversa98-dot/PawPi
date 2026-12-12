@@ -65,10 +65,10 @@ describe("panel shell in Spanish", () => {
     expect(screen.getByText("PawPi Negocios")).toBeInTheDocument();
     expect(screen.getByText("Veterinaria")).toBeInTheDocument();
     expect(screen.getAllByRole("button", { name: "Cerrar sesión" }).length).toBeGreaterThan(0);
-    for (const name of ["Panel", "Mensajes", "Reservas", "Historias clínicas", "Equipo", "Ventas"]) {
+    for (const name of ["Panel", "Mensajes", "Historias clínicas", "Reservas", "Horario de atención", "Mi tienda", "Equipo", "Ventas"]) {
       expect(screen.getByRole("link", { name })).toBeInTheDocument();
     }
-    for (const header of ["Agenda", "Tienda", "Cuidado", "Negocio"]) {
+    for (const header of ["Agenda", "Lo que ven tus clientes", "Negocio"]) {
       expect(screen.getByText(header)).toBeInTheDocument();
     }
     // No admin entry in the business panel any more (the console has its own host); the way back to the site is there.
@@ -82,6 +82,13 @@ describe("panel shell in Spanish", () => {
     expect(screen.getByText("PawPi Provider")).toBeInTheDocument();
     expect(document.documentElement.lang).toBe("en");
     expect(localStorage.getItem("pawpi.lang")).toBe("en");
+  });
+
+  it("is Spanish on an English computer too (Spanish is always the default; EN is one tap away)", async () => {
+    vi.spyOn(window.navigator, "languages", "get").mockReturnValue(["en-US", "en"]);
+    serve({ "/api/providers": { providers: [VET] } });
+    inRouter(<ProviderShell active="dashboard">{() => <div />}</ProviderShell>);
+    expect(await screen.findByRole("link", { name: "Reservas" })).toBeInTheDocument();
   });
 
   it("is Spanish for a browser in a third language", async () => {
@@ -200,7 +207,7 @@ describe("dashboard in Spanish", () => {
     }
     expect(screen.getByText(/Peluquería\s+· 01\/07\/2026 · 09:00/)).toBeInTheDocument();
     expect(await screen.findByText("Primeros pasos")).toBeInTheDocument();
-    expect(screen.getByText("0 de 5 listos: terminá de armar tu vidriera.")).toBeInTheDocument();
+    expect(screen.getByText("0 de 5 listos: terminá de armar tu tienda.")).toBeInTheDocument();
     expect(screen.getByText("Completá el perfil de tu negocio")).toBeInTheDocument();
   });
 });

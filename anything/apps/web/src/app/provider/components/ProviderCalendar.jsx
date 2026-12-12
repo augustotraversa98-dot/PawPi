@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router";
 import {
   ChevronLeft,
@@ -21,6 +21,8 @@ import {
 } from "../hooks/useProviders";
 import { useCalendarDrag } from "../hooks/useCalendarDrag";
 import { EntryForm, EntryDetail, MoveConfirm } from "./CalendarEditors";
+import AdvancedSection from "./AdvancedSection";
+import ProviderCalendarFeeds from "./ProviderCalendarFeeds";
 import { COLORS } from "../lib/colors";
 import { bookingActions } from "../lib/bookingActions";
 import { formatBookingWhen } from "../lib/bookingTime";
@@ -223,6 +225,12 @@ export default function ProviderCalendar({ providerId, initialAnchor }) {
           end: pendingMove.toEnd,
         }
       : null;
+
+  // /provider/calendar#conectar (and the old /provider/calendar-import address) opens the "connect a calendar" box.
+  const connectLinked = typeof window !== "undefined" && window.location.hash === "#conectar";
+  useEffect(() => {
+    if (connectLinked) document.getElementById("conectar")?.scrollIntoView?.({ block: "start" });
+  }, [connectLinked]);
 
   return (
     <div className="px-4 py-5 md:px-8 md:py-7">
@@ -476,6 +484,14 @@ export default function ProviderCalendar({ providerId, initialAnchor }) {
           onCancel={() => setPendingMove(null)}
         />
       )}
+
+      {/* Connecting Google Calendar / Outlook used to be its own sidebar item ("Importar calendario"). It belongs to
+          the calendar: a closed box under the grid, opened by /provider/calendar#conectar (the old page's address). */}
+      <div id="conectar" className="mt-6 scroll-mt-20 rounded-2xl border border-[#FFD9B3] bg-white p-4">
+        <AdvancedSection label={t.connectCalendar} defaultOpen={connectLinked}>
+          <ProviderCalendarFeeds providerId={providerId} embedded />
+        </AdvancedSection>
+      </div>
     </div>
   );
 }

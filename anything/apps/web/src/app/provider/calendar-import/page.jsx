@@ -1,12 +1,7 @@
-import ProviderShell from "../components/ProviderShell";
-import ProviderCalendarFeeds from "../components/ProviderCalendarFeeds";
+import { Navigate } from "react-router";
 
-// /provider/calendar-import — manage external iCal/ICS feeds that block PawPi availability
-// (ticket 2.84). The shell resolves auth + the active provider and hands the providerId down.
+// /provider/calendar-import — connecting Google Calendar / Outlook now lives inside Calendario (a box under the
+// grid), not as its own sidebar item. Old links and bookmarks land on that box, open.
 export default function ProviderCalendarImportPage() {
-  return (
-    <ProviderShell active="calendar-import">
-      {(providerId) => <ProviderCalendarFeeds providerId={providerId} />}
-    </ProviderShell>
-  );
+  return <Navigate to="/provider/calendar#conectar" replace />;
 }

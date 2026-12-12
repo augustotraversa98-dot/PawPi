@@ -31,4 +31,10 @@ export function isVisitorLangPath(pathname) {
   );
 }
 
+// The business panel ignores the browser's language (step 3): it opens in Spanish unless ?lang or the switch says
+// otherwise.
+export function isSpanishFirstPath(pathname) {
+  return /^\/+provider(\/|$)/i.test(String(pathname || ""));
+}
+
 export const htmlLang = (lang) => (lang === "en" ? "en" : "es-AR");

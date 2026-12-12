@@ -1,12 +1,15 @@
-// Calendar import (/provider/calendar-import).
+// Connecting an outside calendar (inside Calendario; /provider/calendar-import redirects there).
 
 export default {
   en: {
-    title: "Calendar import",
-    subtitle: "Block your PawPi availability from your existing calendar so you’re never double-booked",
+    title: "Connect a calendar",
+    subtitle: "If you already keep appointments in Google Calendar or Outlook, connect it: those busy times can't be booked on PawPi. We only read when you are busy, not the details.",
     urlLabel: "Private iCal / ICS feed URL",
     urlHelp:
       "Google Calendar → Settings → “Secret address in iCal format”. Outlook → “Publish calendar” (ICS). Apple → a shared/public ICS link. We only read busy times — no event details are stored.",
+    urlPlaceholder: "Paste the link here",
+    otherCalendar: "Connected calendar",
+    calendarFrom: "Calendar from {site}",
     urlAria: "iCal feed URL",
     add: "Add feed",
     loading: "Loading feeds…",
@@ -38,26 +41,29 @@ export default {
     },
   },
   es: {
-    title: "Importar calendario",
-    subtitle: "Bloqueá tu disponibilidad en PawPi con el calendario que ya usás y evitá reservas superpuestas",
-    urlLabel: "Dirección privada del calendario (iCal / ICS)",
+    title: "Conectar un calendario",
+    subtitle: "Si ya anotás turnos en Google Calendar u Outlook, conectalo: esos horarios ocupados no se van a poder reservar en PawPi. Solo leemos cuándo estás ocupado, no los detalles.",
+    urlLabel: "Enlace privado de tu calendario",
     urlHelp:
-      "Google Calendar → Configuración → «Dirección secreta en formato iCal». Outlook → «Publicar calendario» (ICS). Apple → un enlace ICS compartido o público. Solo leemos los horarios ocupados: no guardamos detalles de los eventos.",
-    urlAria: "Dirección del calendario iCal",
-    add: "Agregar calendario",
+      "En Google Calendar: Configuración → tu calendario → «Dirección secreta en formato iCal», copiala y pegala acá. En Outlook: Configuración → Calendario → «Calendarios compartidos» → Publicar.",
+    urlPlaceholder: "Pegá acá el enlace",
+    otherCalendar: "Calendario conectado",
+    calendarFrom: "Calendario de {site}",
+    urlAria: "Enlace privado de tu calendario",
+    add: "Conectar",
     loading: "Cargando calendarios…",
     loadError: "No pudimos cargar los calendarios",
     tryAgain: "Probá de nuevo.",
-    emptyTitle: "Todavía no agregaste calendarios",
-    emptyBody: "Agregá arriba un calendario iCal para que esos horarios no se puedan reservar.",
+    emptyTitle: "Todavía no conectaste ningún calendario",
+    emptyBody: "Es opcional: solo hace falta si anotás turnos en otro calendario.",
     lastSynced: "Última sincronización: {when}",
     notSynced: "Todavía no se sincronizó",
     refresh: "Actualizar ahora",
     remove: "Quitar",
     confirmRemove:
       "¿Querés quitar este calendario? Se borran los horarios ocupados que importamos y vuelven a estar disponibles para reservar.",
-    invalidUrl: "Ingresá una dirección de calendario iCal que empiece con http o https",
-    added: "Calendario agregado. Sincronizando…",
+    invalidUrl: "Pegá el enlace completo que copiaste de tu calendario (empieza con https://)",
+    added: "Calendario conectado. Leyendo tus horarios ocupados…",
     addFailed: "No pudimos agregar el calendario.",
     unreachable: "No pudimos acceder a ese calendario.",
     synced: {

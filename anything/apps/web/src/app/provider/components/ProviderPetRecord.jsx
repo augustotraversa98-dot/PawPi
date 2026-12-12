@@ -67,6 +67,7 @@ export default function ProviderPetRecord({
   providerId,
   petId,
   bookingId,
+  from,
   petName,
 }) {
   const record = usePetRecord(providerId, petId);
@@ -136,12 +137,14 @@ export default function ProviderPetRecord({
   return (
     <div className="px-4 py-5 md:px-8 md:py-7">
       <div className="mb-2">
+        {/* Back to where the vet came from: a booking's "open record" carries bookingId; from Historias clínicas
+            (the usual way in, and the highlighted sidebar item) it goes back to the patient list. */}
         <Link
-          to="/provider/bookings"
+          to={bookingId && from !== "clinical" ? "/provider/bookings" : "/provider/clinical"}
           className="inline-flex items-center gap-1.5 text-sm font-semibold text-[#7A6254] hover:text-[#3B241B]"
         >
           <ArrowLeft className="h-4 w-4" />
-          {t.back}
+          {bookingId && from !== "clinical" ? t.back : t.backToRecords}
         </Link>
       </div>
 

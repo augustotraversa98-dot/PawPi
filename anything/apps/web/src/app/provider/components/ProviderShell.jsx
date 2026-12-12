@@ -4,8 +4,6 @@ import { useNavigate, Link } from "react-router";
 import {
   CalendarCheck,
   Building2,
-  Tag,
-  MapPin,
   Users,
   Stethoscope,
   DollarSign,
@@ -16,11 +14,11 @@ import {
   MailCheck,
   Home,
   GraduationCap,
-  ShoppingBag,
   LayoutDashboard,
   Store,
   CalendarDays,
-  CalendarClock,
+  Clock,
+  ArrowLeft,
   Pill,
   Shield,
   Globe,
@@ -59,140 +57,38 @@ import PanelVoice from "./PanelVoice";
 // changes. `null` = the headerless top group. NAV_ITEMS is ordered to match the
 // grouped render (top → schedule → store → care → business); nothing is hidden.
 const NAV_ITEMS = [
-  {
-    key: "dashboard",
-    Icon: LayoutDashboard,
-    enabled: true,
-    href: "/provider",
-    group: null,
-  },
-  {
-    key: "chats",
-    Icon: MessageSquare,
-    enabled: true,
-    href: "/provider/chats",
-    group: null,
-  },
-  {
-    key: "bookings",
-    Icon: CalendarCheck,
-    enabled: true,
-    href: "/provider/bookings",
-    group: "schedule",
-  },
-  {
-    key: "calendar",
-    Icon: CalendarDays,
-    enabled: true,
-    href: "/provider/calendar",
-    group: "schedule",
-  },
-  {
-    key: "calendar-import",
-    Icon: CalendarClock,
-    enabled: true,
-    href: "/provider/calendar-import",
-    group: "schedule",
-  },
-  {
-    key: "storefront",
-    Icon: Store,
-    enabled: true,
-    href: "/provider/storefront",
-    group: "store",
-  },
-  {
-    key: "site",
-    Icon: Globe,
-    enabled: true,
-    href: "/provider/site",
-    group: "store",
-  },
-  {
-    key: "services",
-    Icon: Tag,
-    enabled: true,
-    href: "/provider/services",
-    group: "store",
-  },
-  {
-    key: "shop",
-    Icon: ShoppingBag,
-    enabled: true,
-    href: "/provider/shop",
-    group: "store",
-  },
-  {
-    key: "locations",
-    Icon: MapPin,
-    enabled: true,
-    href: "/provider/locations",
-    group: "store",
-  },
-  {
-    key: "clinical",
-    Icon: Stethoscope,
-    enabled: true,
-    href: "/provider/clinical",
-    group: "care",
-  },
-  {
-    key: "daycare",
-    Icon: Home,
-    enabled: true,
-    href: "/provider/daycare",
-    group: "care",
-  },
-  {
-    key: "training",
-    Icon: GraduationCap,
-    enabled: true,
-    href: "/provider/training",
-    group: "care",
-  },
-  {
-    key: "adoption",
-    Icon: PawPrint,
-    enabled: true,
-    href: "/provider/adoption",
-    group: "care",
-  },
-  {
-    key: "pharmacy",
-    Icon: Pill,
-    enabled: true,
-    href: "/provider/pharmacy",
-    group: "care",
-  },
-  {
-    key: "insurance",
-    Icon: Shield,
-    enabled: true,
-    href: "/provider/insurance",
-    group: "care",
-  },
-  {
-    key: "profile",
-    Icon: Building2,
-    enabled: true,
-    href: "/provider/profile",
-    group: "business",
-  },
-  {
-    key: "staff",
-    Icon: Users,
-    enabled: true,
-    href: "/provider/staff",
-    group: "business",
-  },
-  {
-    key: "sales",
-    Icon: DollarSign,
-    enabled: true,
-    href: "/provider/sales",
-    group: "business",
-  },
+  { key: "dashboard", Icon: LayoutDashboard, enabled: true, href: "/provider", group: null },
+  { key: "chats", Icon: MessageSquare, enabled: true, href: "/provider/chats", group: null },
+  // Right under Panel and Mensajes: for a vet the medical records are the most used part of the panel.
+  { key: "clinical", Icon: Stethoscope, enabled: true, href: "/provider/clinical", group: null },
+  { key: "bookings", Icon: CalendarCheck, enabled: true, href: "/provider/bookings", group: "schedule" },
+  // Connecting an outside calendar (the old "Calendar import" item) now lives inside Calendario.
+  { key: "calendar", Icon: CalendarDays, enabled: true, href: "/provider/calendar", group: "schedule" },
+  // Opening hours used to be a collapsed box at the bottom of Perfil; they decide which times can be booked, so
+  // they sit with the agenda.
+  { key: "hours", Icon: Clock, enabled: true, href: "/provider/availability", group: "schedule" },
+  // ONE entry for everything customers see: services, products, locations, the website, cover and posts. The
+  // hub page links to each part (NAV_PARENT below keeps it highlighted on those pages).
+  { key: "storefront", Icon: Store, enabled: true, href: "/provider/storefront", group: "store" },
+  { key: "daycare", Icon: Home, enabled: true, href: "/provider/daycare", group: "care" },
+  { key: "training", Icon: GraduationCap, enabled: true, href: "/provider/training", group: "care" },
+  { key: "adoption", Icon: PawPrint, enabled: true, href: "/provider/adoption", group: "care" },
+  { key: "pharmacy", Icon: Pill, enabled: true, href: "/provider/pharmacy", group: "care" },
+  { key: "insurance", Icon: Shield, enabled: true, href: "/provider/insurance", group: "care" },
+  { key: "profile", Icon: Building2, enabled: true, href: "/provider/profile", group: "business" },
+  { key: "staff", Icon: Users, enabled: true, href: "/provider/staff", group: "business" },
+  { key: "sales", Icon: DollarSign, enabled: true, href: "/provider/sales", group: "business" },
 ];
+
+// Pages reached from a hub page instead of the sidebar: the sidebar highlights the hub, and the page shows a
+// "back to" link at the top so nobody gets lost.
+const NAV_PARENT = {
+  services: "storefront",
+  shop: "storefront",
+  locations: "storefront",
+  site: "storefront",
+  "calendar-import": "calendar",
+};
 
 // Phase 2 — which capability (if any) unlocks each nav section. Any key NOT listed
 // here is ALWAYS shown (Dashboard, Profile, Storefront, Chats, Sales, Staff). The
@@ -203,10 +99,7 @@ const NAV_ITEMS = [
 const NAV_REQUIRES = {
   bookings: "bookable",
   calendar: "bookable",
-  "calendar-import": "bookable",
-  services: "bookable",
-  locations: "bookable",
-  shop: "shop",
+  hours: "bookable",
   clinical: "vet",
   daycare: "daycare",
   training: "trainer",
@@ -353,8 +246,9 @@ function Sidebar({
   // items drops its header automatically. The currently-active section is never hidden
   // (e.g. a deep link into a not-yet-enabled module still highlights its nav row
   // instead of vanishing).
+  const navActive = NAV_PARENT[active] ?? active;
   const items = NAV_ITEMS.filter(
-    (item) => navItemVisible(item, capabilities) || item.key === active,
+    (item) => navItemVisible(item, capabilities) || item.key === navActive,
   );
 
   return (
@@ -419,13 +313,30 @@ function Sidebar({
                   {t.groups[item.group]}
                 </p>
               )}
-              <NavItem item={item} active={active} />
+              <NavItem item={item} active={navActive} />
             </div>
           );
         })}
       </nav>
 
     </aside>
+  );
+}
+
+// "← Mi tienda" at the top of a page that is opened from a hub page (see NAV_PARENT).
+function BackToHub({ parent }) {
+  const { t } = useProviderCopy(shellCopy);
+  const href = NAV_ITEMS.find((item) => item.key === parent)?.href ?? "/provider";
+  return (
+    <div className="px-4 pt-4 md:px-8">
+      <Link
+        to={href}
+        className="inline-flex items-center gap-2 rounded-xl px-2 py-1.5 text-sm font-semibold text-[#7A6254] hover:bg-white hover:text-[#3B241B]"
+      >
+        <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+        {t.backTo} {t.nav[parent]}
+      </Link>
+    </div>
   );
 }
 
@@ -696,10 +607,14 @@ function ProviderShellInner({ active, children }) {
       <PhoneTopBar active={active} sidebarProps={sidebarProps} businessName={activeProvider?.name} />
       <div className="flex min-w-0 flex-1 flex-col">
         <AccountBar businessName={activeProvider?.name} userLabel={userLabel} />
-        <main className="min-w-0 flex-1 overflow-x-auto">{content}</main>
+        <main className="min-w-0 flex-1 overflow-x-auto">
+          {NAV_PARENT[active] ? <BackToHub parent={NAV_PARENT[active]} /> : null}
+          {content}
+        </main>
       </div>
       {/* "Do it by voice" on every page: proposals only; each is accepted through the page's own route. */}
-      {activeProviderId != null && <PanelVoice providerId={activeProviderId} />}
+      {/* Perfil has its own "tell us about your business" voice box; a second microphone there was a duplicate. */}
+      {activeProviderId != null && active !== "profile" && <PanelVoice providerId={activeProviderId} />}
     </div>
   );
 }
@@ -715,4 +630,4 @@ export default function ProviderShell({ active, children }) {
   );
 }
 
-export { NAV_ITEMS };
+export { NAV_ITEMS, NAV_PARENT };

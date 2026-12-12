@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { render, screen, fireEvent, waitFor } from "@testing-library/react";
+import { render as rtlRender, screen, fireEvent, waitFor } from "@testing-library/react";
+import { MemoryRouter, Routes, Route } from "react-router";
 
 // All three data/mutation hooks are mocked so this isolates the profile screen:
 // field rendering, the status toggle, the changed-fields-only save, and the 409
@@ -20,6 +21,14 @@ vi.mock("../hooks/useProviders", () => ({
 }));
 // The quick-setup panel has its own tests and hooks (BusinessQuickSetup.test.jsx).
 vi.mock("./BusinessQuickSetup", () => ({ default: () => null }));
+// The logo picker uploads through Storage; here it is a plain stand-in that reports what it holds.
+vi.mock("./ImageUploader", () => ({
+  default: ({ value, onChange, label }) => (
+    <button type="button" data-testid="logo-uploader" data-value={value.join(",")} onClick={() => onChange(["https://img/new-logo.png"])}>
+      {label}
+    </button>
+  ),
+}));
 vi.mock("sonner", () => ({
   toast: Object.assign(vi.fn(), { success: vi.fn(), error: vi.fn() }),
 }));
@@ -38,6 +47,16 @@ import {
   useDeleteAvailabilityWindow,
 } from "../hooks/useProviders";
 import ProviderProfile from "./ProviderProfile";
+
+const render = (ui, path = "/provider/profile") =>
+  rtlRender(
+    <MemoryRouter initialEntries={[path]}>
+      <Routes>
+        <Route path="/provider/profile" element={ui} />
+        <Route path="/provider/availability" element={<p>hours page</p>} />
+      </Routes>
+    </MemoryRouter>,
+  );
 
 const DRAFT = {
   id: 3,
@@ -118,20 +137,35 @@ describe("ProviderProfile", () => {
     expect(screen.getByText("Publish")).toBeInTheDocument();
   });
 
-  it("renders the relocated Open hours section (availability editor embedded here)", () => {
+  it("points to the opening-hours page instead of hiding the hours at the bottom", () => {
     render(<ProviderProfile providerId={3} />);
-    // The collapsible section header + the embedded editor's reworded subhead (mounted
-    // even while collapsed) prove the availability editor now lives on Profile.
-    expect(screen.getByRole("button", { name: "Open hours" })).toBeInTheDocument();
-    expect(screen.getByText(/open days & hours/i)).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /Opening hours/ })).toHaveAttribute("href", "/provider/availability");
+    // The old "Import from the web" header button (a smaller copy of "From my website") is gone.
+    expect(screen.queryByRole("button", { name: "Import from the web" })).not.toBeInTheDocument();
   });
 
-  it("shows Published status + the public path and an Unpublish action", () => {
+  it("sends an old /provider/profile#hours link to the opening-hours page", () => {
+    window.history.replaceState(null, "", "/provider/profile#hours");
+    render(<ProviderProfile providerId={3} />);
+    expect(screen.getByText("hours page")).toBeInTheDocument();
+    window.history.replaceState(null, "", "/");
+  });
+
+  it("shows Published status and an Unpublish action, without an internal data address", () => {
     setProvider({ ...DRAFT, status: "published" });
     render(<ProviderProfile providerId={3} />);
     expect(screen.getByText("Published")).toBeInTheDocument();
     expect(screen.getByText("Unpublish")).toBeInTheDocument();
-    expect(screen.getByText("/providers/public/happy-paws")).toBeInTheDocument();
+    expect(screen.queryByText("/providers/public/happy-paws")).not.toBeInTheDocument();
+    expect(screen.getByText(/pet families can find you/)).toBeInTheDocument();
+  });
+
+  it("uploads the logo as a picture (it used to ask for its web address) and saves it", async () => {
+    render(<ProviderProfile providerId={3} />);
+    fireEvent.click(screen.getByTestId("logo-uploader"));
+    fireEvent.click(screen.getByText("Save changes"));
+    await waitFor(() => expect(updateMutate).toHaveBeenCalled());
+    expect(updateMutate).toHaveBeenCalledWith({ logo_url: "https://img/new-logo.png" }, expect.any(Object));
   });
 
   it("saves only the changed fields via PATCH", async () => {
@@ -163,6 +197,7 @@ describe("ProviderProfile", () => {
     fireEvent.change(screen.getByDisplayValue("happy-paws"), {
       target: { value: "taken-slug" },
     });
+    // (the field sits in the closed links section; it still submits)
     fireEvent.click(screen.getByText("Save changes"));
 
     expect(
@@ -170,16 +205,15 @@ describe("ProviderProfile", () => {
     ).toBeInTheDocument();
   });
 
-  it("keeps the public-link fields behind the collapsed 'Public links' section", () => {
+  it("shows the description up front and keeps the links and page address behind one closed section", () => {
     render(<ProviderProfile providerId={3} />);
-    // Essentials stay visible.
     expect(screen.getByDisplayValue("Happy Paws")).toBeVisible();
-    // Bio + slug are present (they still seed/submit) but hidden until expanded.
-    const bio = screen.getByDisplayValue("We love dogs");
-    expect(bio).not.toBeVisible();
-    fireEvent.click(screen.getByRole("button", { name: "Public links" }));
-    expect(bio).toBeVisible();
-    expect(screen.getByDisplayValue("happy-paws")).toBeVisible();
+    expect(screen.getByDisplayValue("We love dogs")).toBeVisible();
+    // The page address (was "slug") is present (it still seeds/submits) but hidden until expanded.
+    const slug = screen.getByDisplayValue("happy-paws");
+    expect(slug).not.toBeVisible();
+    fireEvent.click(screen.getByRole("button", { name: /Social links, website and your page address/ }));
+    expect(slug).toBeVisible();
   });
 
   it("capability editor: enabling a capability POSTs it, disabling an on one DELETEs it", () => {

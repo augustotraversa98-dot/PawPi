@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { MemoryRouter } from "react-router";
 import { QueryClientProvider } from "@tanstack/react-query";
 
 // The storefront, profile, services, products and locations screens for a Spanish browser. The English wording is
@@ -35,7 +36,11 @@ function serve(routes) {
 }
 
 const show = (node) =>
-  render(<QueryClientProvider client={getProviderQueryClient()}>{node}</QueryClientProvider>);
+  render(
+    <QueryClientProvider client={getProviderQueryClient()}>
+      <MemoryRouter>{node}</MemoryRouter>
+    </QueryClientProvider>,
+  );
 
 const PROVIDER = {
   id: 1,
@@ -85,7 +90,10 @@ describe("storefront in Spanish", () => {
     show(<ProviderStorefront providerId={1} />);
 
     expect(await screen.findByText("Hola")).toBeInTheDocument();
-    expect(screen.getByRole("heading", { name: "Vidriera" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Mi tienda" })).toBeInTheDocument();
+    // One hub for what customers see: each part is a card that opens its page.
+    expect(screen.getByRole("link", { name: /Mi sitio web/ })).toHaveAttribute("href", "/provider/site");
+    expect(screen.getByRole("link", { name: /Dirección/ })).toHaveAttribute("href", "/provider/locations");
     expect(screen.getByRole("button", { name: "Ver como cliente" })).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "Publicaciones" })).toBeInTheDocument();
     expect(screen.getByAltText("Imagen 1 de la publicación 9")).toBeInTheDocument();
@@ -98,7 +106,7 @@ describe("storefront in Spanish", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "Eliminar la publicación" }));
     expect(confirm).toHaveBeenCalledWith(
-      "¿Eliminar esta publicación? Va a desaparecer de tu vidriera.",
+      "¿Eliminar esta publicación? Va a desaparecer de tu tienda.",
     );
     await waitFor(() => expect(toast.error).toHaveBeenCalledWith("No encontramos la publicación."));
   });
@@ -124,8 +132,8 @@ describe("storefront in Spanish", () => {
     expect(await screen.findByText("Dueño de mascota")).toBeInTheDocument();
     expect(screen.getByText("con Mango")).toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole("button", { name: "Editar la vidriera" }));
-    expect(await screen.findByText("Editando la vidriera")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Ordenar y destacar" }));
+    expect(await screen.findByText("Ordenar y destacar")).toBeInTheDocument();
     expect(screen.getByText("Secciones: arrastralas para ordenarlas")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Productos" }));
     expect(screen.getByRole("button", { name: "Arrastrar Productos" })).toBeInTheDocument();
@@ -152,42 +160,32 @@ describe("profile in Spanish", () => {
     "GET /capabilities": { capabilities: ["vet"] },
   };
 
-  it("names the sections, offerings and form, and imports a draft", async () => {
-    serve({
-      ...routes,
-      "POST /enrich": {
-        draft: { address: "Calle 1", photos: ["a", "b"] },
-        sources: { website: "failed" },
-      },
-    });
+  it("names the sections, offerings and form", async () => {
+    serve(routes);
     show(<ProviderProfile providerId={1} />);
 
-    expect(await screen.findByRole("heading", { name: "Perfil" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "Perfil del negocio" })).toBeInTheDocument();
     // The offerings arrive with their own request.
     expect(await screen.findByRole("button", { name: "Paseo de perros" })).toBeInTheDocument();
     for (const text of [
       "Borrador",
+      "Datos del negocio",
       "Confirmar automáticamente las reservas nuevas",
       "Qué ofrece este negocio",
       "Veterinaria y salud",
       "Nombre del negocio",
+      "Descripción",
+      "Logo",
     ]) {
-      expect(screen.getByText(text)).toBeInTheDocument();
+      expect(screen.getAllByText(text).length).toBeGreaterThan(0);
     }
-    for (const name of ["Publicar", "Activar", "Horario de atención", "Enlaces públicos", "Guardar cambios"]) {
+    for (const name of ["Publicar", "Activar", "Guardar cambios"]) {
       expect(screen.getByRole("button", { name })).toBeInTheDocument();
     }
+    expect(screen.getByRole("button", { name: /Redes sociales, web y dirección de tu página/ })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /Horario de atención/ })).toHaveAttribute("href", "/provider/availability");
     expect(screen.getByRole("option", { name: "Clínica veterinaria" })).toBeInTheDocument();
-
-    fireEvent.click(screen.getByRole("button", { name: "Importar desde la web" }));
-    await waitFor(() =>
-      expect(toast.success).toHaveBeenCalledWith(
-        "Armamos un borrador con tus enlaces. Revisalo y guardá. También encontramos: dirección, 2 fotos. Cargalos en Ubicaciones o Servicios.",
-      ),
-    );
-    expect(toast).toHaveBeenCalledWith(
-      "No pudimos leer algunos enlaces: completá esos datos a mano.",
-    );
+    expect(screen.queryByRole("button", { name: "Importar desde la web" })).not.toBeInTheDocument();
   });
 
   it("shows form and server errors in Spanish, following the switch", async () => {
@@ -200,7 +198,7 @@ describe("profile in Spanish", () => {
     fireEvent.change(screen.getByDisplayValue("patitas"), { target: { value: "otro" } });
     fireEvent.click(screen.getByRole("button", { name: "Guardar cambios" }));
 
-    const taken = "Ese identificador ya está en uso. Elegí otro.";
+    const taken = "Esa dirección ya está en uso. Elegí otra.";
     expect(await screen.findByText(taken)).toBeInTheDocument();
     expect(toast.error).toHaveBeenCalledWith(taken);
 

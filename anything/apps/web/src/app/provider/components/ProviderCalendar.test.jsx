@@ -23,6 +23,10 @@ vi.mock("../hooks/useProviders", () => ({
   useProviderServices: vi.fn(),
 }));
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
+// The "connect a calendar" box under the grid has its own tests (ProviderCalendarFeeds.test.jsx).
+vi.mock("./ProviderCalendarFeeds", () => ({
+  default: ({ embedded }) => <div data-testid="calendar-feeds" data-embedded={String(embedded)} />,
+}));
 
 import {
   useProviderBookingsCalendar,
@@ -531,5 +535,12 @@ describe("ProviderCalendar", () => {
     fireEvent.pointerUp(window, { pointerId: 5, pointerType: "mouse", clientX: 10, clientY: 200 });
     expect(screen.queryByTestId("calendar-ghost")).toBeNull();
     expect(screen.queryByRole("dialog", { name: "Confirm the new time" })).toBeNull();
+  });
+
+  it("has the 'connect Google Calendar / Outlook' box under the grid, closed (it was its own sidebar page)", () => {
+    render(<ProviderCalendar providerId={100} initialAnchor={ANCHOR} />);
+    const toggle = screen.getByRole("button", { name: /Connect Google Calendar or Outlook/ });
+    expect(toggle).toHaveAttribute("aria-expanded", "false");
+    expect(screen.getByTestId("calendar-feeds")).toHaveAttribute("data-embedded", "true");
   });
 });

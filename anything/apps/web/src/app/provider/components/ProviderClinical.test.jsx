@@ -74,7 +74,7 @@ describe("ProviderClinical index", () => {
 
     expect(screen.getByText("Shared by the family")).toBeInTheDocument();
     const link = screen.getByRole("link", { name: /nina & co/i });
-    expect(link.getAttribute("href")).toBe("/provider/pets/88/record?petName=Nina+%26+Co");
+    expect(link.getAttribute("href")).toBe("/provider/pets/88/record?petName=Nina+%26+Co&from=clinical");
     expect(useSharedPets).toHaveBeenCalledWith(3);
   });
 
@@ -105,7 +105,7 @@ describe("ProviderClinical index", () => {
     const links = screen.getAllByRole("link", { name: /mango/i });
     expect(links).toHaveLength(1);
     // The most recent booking travels in the deep link.
-    expect(links[0].getAttribute("href")).toBe("/provider/pets/9/record?petName=Mango&bookingId=4");
+    expect(links[0].getAttribute("href")).toBe("/provider/pets/9/record?petName=Mango&bookingId=4&from=clinical");
     const row = screen.getByTestId("clinical-pet-9");
     expect(within(row).getByText("Shared by the family")).toBeInTheDocument();
     expect(within(row).getByText(/booked with you · 2 bookings/i)).toBeInTheDocument();
@@ -190,7 +190,7 @@ describe("ProviderClinical in Spanish", () => {
     expect(screen.getByRole("heading", { name: "Historias clínicas" })).toBeInTheDocument();
     const link = screen.getByRole("link", { name: /mascota n\.º 55/i });
     expect(link).toHaveTextContent("Abrir historia");
-    expect(link.getAttribute("href")).toBe("/provider/pets/55/record?bookingId=1");
+    expect(link.getAttribute("href")).toBe("/provider/pets/55/record?bookingId=1&from=clinical");
   });
 
   it("words the badges, filters and hover help", () => {
