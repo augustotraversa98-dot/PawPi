@@ -82,7 +82,7 @@ const STATUS_COLOR = {
   cancelled: "#7A6254",
 };
 
-export default function ProviderCalendar({ providerId, initialAnchor }) {
+export default function ProviderCalendar({ providerId, initialAnchor, openBookingId }) {
   const { t, lang } = useProviderCopy(calendarCopy);
   // On a phone seven columns do not fit (only three show and the rest scroll sideways), so it opens on Day.
   const [view, setView] = useState(() => (isPhoneWidth() ? "day" : "week"));
@@ -97,6 +97,17 @@ export default function ProviderCalendar({ providerId, initialAnchor }) {
   const { from, to } = useMemo(() => rangeForView(view, anchor), [view, anchor]);
   const { data: bookings, isLoading, isError, error } =
     useProviderBookingsCalendar(providerId, from, to);
+  // Opened from a link to one booking: show its detail (with its actions) once the week has loaded. Only once, so
+  // closing it does not bring it back.
+  const openedLinked = useRef(false);
+  useEffect(() => {
+    if (openedLinked.current || openBookingId == null || !bookings) return;
+    const hit = bookings.find((b) => String(b.id) === String(openBookingId));
+    if (hit) {
+      openedLinked.current = true;
+      setSelected(hit);
+    }
+  }, [bookings, openBookingId]);
   // What the business added by hand (0174). `available` is false until the migration is applied.
   const entriesQuery = useProviderCalendarEntries(providerId, from, to);
   const entries = entriesQuery.data?.entries ?? [];

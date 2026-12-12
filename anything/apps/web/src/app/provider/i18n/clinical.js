@@ -23,7 +23,17 @@ export default {
     noMatchTitle: "No pets match",
     noMatchBody: "Try another name or show all pets.",
     clearFilters: "Clear search",
-    family: "Family: {owner}",
+    family: {
+      label: "Family: {owner}",
+      hint: "Write to this family in Messages",
+      failed: "Couldn't open the conversation.",
+    },
+    bookingList: {
+      upcoming: "Coming up",
+      past: "Past",
+      open: "Open in calendar",
+      number: "Booking #{id}",
+    },
     lastBooking: "Last visit: {date}",
     nextBooking: "Next visit: {date}",
     groups: {
@@ -77,7 +87,17 @@ export default {
     noMatchTitle: "Ninguna mascota coincide",
     noMatchBody: "Probá con otro nombre o mostrá todas las mascotas.",
     clearFilters: "Borrar búsqueda",
-    family: "Familia: {owner}",
+    family: {
+      label: "Familia: {owner}",
+      hint: "Escribile a esta familia en Mensajes",
+      failed: "No pudimos abrir la conversación.",
+    },
+    bookingList: {
+      upcoming: "Próximos",
+      past: "Pasados",
+      open: "Ver en el calendario",
+      number: "Turno n.º {id}",
+    },
     lastBooking: "Último turno: {date}",
     nextBooking: "Próximo turno: {date}",
     groups: {

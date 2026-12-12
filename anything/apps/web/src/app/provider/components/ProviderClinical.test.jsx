@@ -5,7 +5,9 @@ import { render, screen, fireEvent, within, act } from "@testing-library/react";
 // can assert the deep-link href. The index surfaces NO medical data — only the
 // distinct pet names already exposed by bookings, each linking into the gated
 // record.
+const navigateMock = vi.fn();
 vi.mock("react-router", () => ({
+  useNavigate: () => navigateMock,
   Link: ({ to, children, ...p }) => (
     <a href={to} {...p}>
       {children}
@@ -16,6 +18,7 @@ vi.mock("../hooks/useProviders", () => ({
   useProviderBookings: vi.fn(),
   useSharedPets: vi.fn(),
   useRequestAccess: vi.fn(),
+  useOpenFamilyThread: vi.fn(),
 }));
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 
@@ -24,7 +27,7 @@ vi.mock("./ClinicalShareOffers", () => ({
   default: ({ providerId }) => <div data-testid="share-offers">{providerId}</div>,
 }));
 
-import { useProviderBookings, useSharedPets, useRequestAccess } from "../hooks/useProviders";
+import { useProviderBookings, useSharedPets, useRequestAccess, useOpenFamilyThread } from "../hooks/useProviders";
 import { CLINICAL_SCOPES } from "../lib/clinicalScopes";
 import ProviderClinical from "./ProviderClinical";
 
@@ -39,6 +42,7 @@ function setBookings(data, extra = {}) {
 }
 
 const requestMutate = vi.fn();
+const familyMutate = vi.fn();
 const FUTURE = "2099-03-01T13:00:00Z";
 const PAST = "2020-03-01T13:00:00Z";
 
@@ -46,6 +50,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   useSharedPets.mockReturnValue({ data: [] });
   useRequestAccess.mockReturnValue({ mutate: requestMutate, isPending: false, variables: undefined });
+  useOpenFamilyThread.mockReturnValue({ mutate: familyMutate, isPending: false, variables: undefined });
 });
 
 describe("ProviderClinical index", () => {
@@ -135,6 +140,50 @@ describe("ProviderClinical index", () => {
     expect(within(upcoming).getByText("Waiting for the family")).toBeInTheDocument();
   });
 
+  it("shows the pet's @handle and opens Messages with the family", () => {
+    setBookings([
+      { id: 1, pet_id: 9, pet_name: "Mango", pet_handle: "mango_rivera", owner_name: "Alex Rivera", owner_user_id: 31, start_at: PAST },
+    ]);
+    render(<ProviderClinical providerId={3} />);
+    const row = screen.getByTestId("clinical-pet-9");
+    expect(within(row).getByText("@mango_rivera")).toBeInTheDocument();
+    fireEvent.click(within(row).getByRole("button", { name: /family: alex rivera/i }));
+    expect(familyMutate).toHaveBeenCalledWith({ ownerUserId: 31 }, expect.any(Object));
+    act(() => familyMutate.mock.calls[0][1].onSuccess({ id: 41 }));
+    expect(navigateMock).toHaveBeenCalledWith("/provider/chats?thread=41");
+  });
+
+  it("finds a pet by its @handle", () => {
+    setBookings([
+      { id: 1, pet_id: 9, pet_name: "Mango", pet_handle: "mango_rivera" },
+      { id: 2, pet_id: 10, pet_name: "Mango", pet_handle: "mango_sur" },
+    ]);
+    render(<ProviderClinical providerId={3} />);
+    fireEvent.change(screen.getByRole("searchbox", { name: /search pets/i }), { target: { value: "mango_sur" } });
+    expect(screen.getAllByTestId(/clinical-pet-/)).toHaveLength(1);
+    expect(screen.getByTestId("clinical-pet-10")).toBeInTheDocument();
+  });
+
+  it("opens the bookings list from the badge: coming ones first, with time, status and notes, linking to the calendar", () => {
+    setBookings([
+      { id: 1, pet_id: 9, pet_name: "Mango", start_at: PAST, booking_status: "completed", service_name: "Consultation" },
+      { id: 2, pet_id: 9, pet_name: "Mango", start_at: FUTURE, booking_status: "confirmed", service_name: "Vaccine", notes: "Bring the card" },
+    ]);
+    render(<ProviderClinical providerId={3} />);
+    const badge = screen.getByRole("button", { name: /2 bookings/i });
+    expect(badge).toHaveAttribute("aria-expanded", "false");
+    fireEvent.click(badge);
+    expect(badge).toHaveAttribute("aria-expanded", "true");
+    const coming = screen.getByRole("list", { name: "Coming up" });
+    const past = screen.getByRole("list", { name: "Past" });
+    expect(coming).toHaveTextContent(/Vaccine · Confirmed/i);
+    expect(coming).toHaveTextContent("Bring the card");
+    expect(past).toHaveTextContent(/Consultation/);
+    expect(within(coming).getByRole("link").getAttribute("href")).toBe(
+      `/provider/calendar?booking=2&at=${encodeURIComponent(FUTURE)}`,
+    );
+  });
+
   it("treats an already-pending request as asked, not as a failure", () => {
     setBookings([{ id: 4, pet_id: 77, pet_name: "Carly", start_at: PAST }]);
     render(<ProviderClinical providerId={3} />);
@@ -158,7 +207,7 @@ describe("ProviderClinical index", () => {
     expect(links[0].getAttribute("href")).toBe("/provider/pets/9/record?petName=Mango&bookingId=4&from=clinical");
     const row = screen.getByTestId("clinical-pet-9");
     expect(within(row).getByText(/shared by the family/i)).toBeInTheDocument();
-    expect(within(row).getByText("2 bookings")).toBeInTheDocument();
+    expect(within(row).getByRole("button", { name: /2 bookings/i })).toBeInTheDocument();
     expect(within(row).getByText(/family: ana/i)).toBeInTheDocument();
     // Hover / focus explanations are the elements' descriptions.
     expect(within(row).getByText(/shared by the family/i).closest("[aria-describedby]")).toHaveAccessibleDescription(

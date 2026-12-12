@@ -1401,6 +1401,25 @@ export function useRequestAccess(providerId) {
   });
 }
 
+// Open (or reuse) the conversation with a pet's family — Historias clínicas "Familia: …" → Mensajes. The server only
+// allows a family that already booked with, or shared a record with, this business. Returns the thread.
+export function useOpenFamilyThread(providerId) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ ownerUserId }) => {
+      const data = await getJson(`/api/providers/${providerId}/family-thread`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ ownerUserId }),
+      });
+      return data.thread;
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: threadsKey(providerId) });
+    },
+  });
+}
+
 // Write a vet note back to the pet's record (assertCareAccess 'medical_write').
 // body { note*, note_date?, vet_name?, appointment_id? }. 400 if note missing;
 // 403 if the grant doesn't cover medical_write — both surface verbatim. Refetches

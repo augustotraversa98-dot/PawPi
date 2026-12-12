@@ -162,19 +162,21 @@ function Results({ providerId, needle, query, pages, hasClinical, listId, cursor
     for (const b of bookings.data ?? []) {
       if (b.pet_id == null) continue;
       const k = String(b.pet_id);
-      const pet = pets.get(k) ?? { id: b.pet_id, name: b.pet_name, owner: b.owner_name };
+      const pet = pets.get(k) ?? { id: b.pet_id, name: b.pet_name, owner: b.owner_name, handle: b.pet_handle };
       pet.name ||= b.pet_name;
       pet.owner ||= b.owner_name;
+      pet.handle ||= b.pet_handle;
       pets.set(k, pet);
     }
     for (const s of shared.data ?? []) {
       if (s.pet_id == null) continue;
       const k = String(s.pet_id);
-      const pet = pets.get(k) ?? { id: s.pet_id, name: s.pet_name, owner: null };
+      const pet = pets.get(k) ?? { id: s.pet_id, name: s.pet_name, owner: s.owner_name, handle: s.pet_handle };
       pet.name ||= s.pet_name;
+      pet.handle ||= s.pet_handle;
       pets.set(k, pet);
     }
-    const petHits = [...pets.values()].filter((p) => matches(needle, p.name, p.owner));
+    const petHits = [...pets.values()].filter((p) => matches(needle, p.name, p.owner, p.handle));
     out.push({
       key: "pets",
       Icon: Dog,
@@ -183,7 +185,7 @@ function Results({ providerId, needle, query, pages, hasClinical, listId, cursor
         const q = encodeURIComponent(p.name || p.owner || "");
         return {
           id: p.id,
-          title: name,
+          title: p.handle ? `${name} @${p.handle}` : name,
           detail: [p.owner && fill(t.family, { owner: p.owner }), hasClinical ? t.pet.record : t.pet.bookings]
             .filter(Boolean)
             .join(" · "),
