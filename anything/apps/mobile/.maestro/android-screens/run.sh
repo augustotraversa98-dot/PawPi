@@ -1,0 +1,53 @@
+#!/usr/bin/env bash
+# Android screenshots for .github/workflows/android-screens.yml (runs inside the emulator step).
+#   run.sh <apk> <output dir>
+# Writes <out>/en/*.png, <out>/es/*.png and <out>/notes.txt. A failed flow is noted and the next one still runs, so one
+# broken screen never hides the rest; the script fails at the end if any flow failed.
+set -u
+APK="$1"
+OUT="$2"
+APP_ID="${APP_ID:-com.pawpi.app}"
+FLOWS="$(cd "$(dirname "$0")" && pwd)"
+mkdir -p "$OUT/en" "$OUT/es"
+NOTES="$OUT/notes.txt"
+: > "$NOTES"
+FAILED=0
+
+note() { echo "- $*" | tee -a "$NOTES"; }
+
+adb wait-for-device
+adb install -r "$APK" || { note "APK install failed"; exit 1; }
+# Android 13+ asks for notifications at first launch; grant it so the system dialog does not cover the screenshots.
+adb shell pm grant "$APP_ID" android.permission.POST_NOTIFICATIONS || true
+note "Device: $(adb shell getprop ro.product.model | tr -d '\r'), Android $(adb shell getprop ro.build.version.release | tr -d '\r'), gesture navigation"
+
+set_locale() {
+  # Per-app language (Android 13+): the app restarts in that language; its stored session stays.
+  adb shell cmd locale set-app-locales "$APP_ID" --locales "$1" || true
+  adb shell am force-stop "$APP_ID" || true
+}
+
+run_flow() { # <lang> <flow> [maestro -e args...]
+  local lang="$1" flow="$2"; shift 2
+  ( cd "$OUT/$lang" && maestro test "$@" "$FLOWS/$flow" ) || { note "$lang: $flow FAILED (see the screenshots it took before failing)"; FAILED=1; }
+}
+
+for pair in "en en-US" "es es-AR"; do
+  set -- $pair
+  set_locale "$2"
+  run_flow "$1" signed-out.yaml
+done
+
+if [ -n "${PAWPI_QA_EMAIL:-}" ] && [ -n "${PAWPI_QA_PASSWORD:-}" ]; then
+  set_locale en-US
+  run_flow en sign-in.yaml -e "QA_EMAIL=$PAWPI_QA_EMAIL" -e "QA_PASSWORD=$PAWPI_QA_PASSWORD"
+  for pair in "en en-US" "es es-AR"; do
+    set -- $pair
+    set_locale "$2"
+    run_flow "$1" signed-in.yaml
+  done
+else
+  note "Signed-in screens skipped: add the repository secrets PAWPI_QA_EMAIL and PAWPI_QA_PASSWORD (a QA test account)."
+fi
+
+exit $FAILED

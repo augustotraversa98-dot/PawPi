@@ -1,0 +1,30 @@
+# Signs the QA account in through the app's own sign-in page (QA_EMAIL / QA_PASSWORD come from repository secrets).
+# Runs in English, once; the session then stays for the Spanish pass.
+appId: com.pawpi.app
+---
+- launchApp:
+    clearState: true
+- extendedWaitUntil:
+    visible: "Log in"
+    timeout: 60000
+- tapOn: "Log in"
+- extendedWaitUntil:
+    visible: "your@email.com"
+    timeout: 45000
+- tapOn: "your@email.com"
+- inputText: ${QA_EMAIL}
+- tapOn: "Enter your password"
+- inputText: ${QA_PASSWORD}
+- pressKey: Enter
+- extendedWaitUntil:
+    notVisible: "Enter your password"
+    timeout: 60000
+- waitForAnimationToEnd:
+    timeout: 15000
+# First-run prompts the account may show (any of them is optional).
+- runFlow:
+    when:
+      visible: "Not now|Ahora no|Later|Más tarde"
+    commands:
+      - tapOn: "Not now|Ahora no|Later|Más tarde"
+- takeScreenshot: 10-after-sign-in

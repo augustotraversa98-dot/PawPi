@@ -1,0 +1,16 @@
+# Signed-out screens: Welcome and the sign-in page. Language comes from the per-app locale set by run.sh.
+appId: com.pawpi.app
+---
+- launchApp:
+    clearState: true
+- extendedWaitUntil:
+    visible: "Log in|Iniciar sesión"
+    timeout: 60000
+- waitForAnimationToEnd
+- takeScreenshot: 01-welcome
+- tapOn: "Log in|Iniciar sesión"
+- extendedWaitUntil:
+    visible: "your@email.com|tu@email.com"
+    timeout: 45000
+- waitForAnimationToEnd
+- takeScreenshot: 02-sign-in

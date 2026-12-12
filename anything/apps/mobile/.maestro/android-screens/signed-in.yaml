@@ -1,0 +1,42 @@
+# Signed-in screens of the QA account: each tab, the bell, scrolled states. Deep links (pawpi://<route>) open each screen
+# the same way in both languages. Fixed waits give the network a moment; an empty state is a valid screenshot.
+appId: com.pawpi.app
+---
+- launchApp
+- extendedWaitUntil:
+    visible:
+      id: "tab-voice-brand"
+    timeout: 60000
+- waitForAnimationToEnd:
+    timeout: 15000
+- takeScreenshot: 20-feed
+- swipe:
+    direction: UP
+    duration: 600
+- waitForAnimationToEnd
+- takeScreenshot: 21-feed-scrolled
+- openLink: pawpi://health
+- waitForAnimationToEnd:
+    timeout: 15000
+- takeScreenshot: 30-salud
+- openLink: pawpi://voice
+- waitForAnimationToEnd:
+    timeout: 15000
+- takeScreenshot: 40-voz
+- swipe:
+    direction: UP
+    duration: 600
+- waitForAnimationToEnd
+- takeScreenshot: 41-voz-scrolled
+- openLink: pawpi://services
+- waitForAnimationToEnd:
+    timeout: 15000
+- takeScreenshot: 50-tiendas
+- openLink: pawpi://more
+- waitForAnimationToEnd:
+    timeout: 15000
+- takeScreenshot: 60-perfil
+- openLink: pawpi://notifications
+- waitForAnimationToEnd:
+    timeout: 15000
+- takeScreenshot: 70-notifications
