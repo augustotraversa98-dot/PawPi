@@ -1,5 +1,5 @@
 import { useId, useMemo, useState } from "react";
-import { Link } from "react-router";
+import { Link, useNavigate } from "react-router";
 import {
   Stethoscope,
   ShieldCheck,
@@ -11,14 +11,17 @@ import {
   Lock,
   Send,
   Check,
+  MessageSquare,
+  ChevronDown,
 } from "lucide-react";
 import { toast } from "sonner";
-import { useProviderBookings, useSharedPets, useRequestAccess } from "../hooks/useProviders";
+import { useProviderBookings, useSharedPets, useRequestAccess, useOpenFamilyThread } from "../hooks/useProviders";
 import { CLINICAL_SCOPES } from "../lib/clinicalScopes";
 import { COLORS } from "../lib/colors";
 import clinicalCopy from "../i18n/clinical";
 import { useProviderCopy } from "../i18n/lib/useProviderCopy";
-import { fill, formatDate, plural, PANEL_TIME_ZONE } from "../i18n/lib/format";
+import { fill, formatDate, formatDateTime, plural, PANEL_TIME_ZONE } from "../i18n/lib/format";
+import { bookingStatusName } from "../i18n/lib/labels";
 import { serverErrorMessage } from "../i18n/lib/serverError";
 import ClinicalShareOffers from "./ClinicalShareOffers";
 
@@ -80,7 +83,10 @@ export default function ProviderClinical({ providerId, initialQuery = "" }) {
         byPet.set(key, {
           petId,
           petName: petName || null,
+          petHandle: null, // @handle: tells apart the many pets called "Mango"
           ownerName: null,
+          ownerUserId: null, // the family, for "write to them"
+          bookings: [], // every booking with this business, for the "N turnos" list
           bookingId: null,
           lastAt: -Infinity,
           lastValue: null,
@@ -103,7 +109,10 @@ export default function ProviderClinical({ providerId, initialQuery = "" }) {
       if (b.pet_id == null) continue;
       const pet = entry(b.pet_id, b.pet_name);
       pet.bookingCount += 1;
+      pet.bookings.push(b);
       if (!pet.ownerName && b.owner_name) pet.ownerName = b.owner_name;
+      if (pet.ownerUserId == null && b.owner_user_id != null) pet.ownerUserId = b.owner_user_id;
+      if (!pet.petHandle && b.pet_handle) pet.petHandle = b.pet_handle;
       const at = sortTime(b);
       if (pet.bookingId == null || at > pet.lastAt) {
         pet.bookingId = b.id;
@@ -126,6 +135,9 @@ export default function ProviderClinical({ providerId, initialQuery = "" }) {
       const pet = entry(s.pet_id, s.pet_name);
       pet.shared = true;
       pet.sharedUntil = s.expires_at ?? null;
+      if (!pet.petHandle && s.pet_handle) pet.petHandle = s.pet_handle;
+      if (!pet.ownerName && s.owner_name) pet.ownerName = s.owner_name;
+      if (pet.ownerUserId == null && s.owner_user_id != null) pet.ownerUserId = s.owner_user_id;
     }
     return [...byPet.values()];
   }, [bookings, sharedPets]);
@@ -137,7 +149,7 @@ export default function ProviderClinical({ providerId, initialQuery = "" }) {
     const needle = query.trim().toLocaleLowerCase(lang);
     const list = pets.filter((p) => {
       if (!needle) return true;
-      return [nameOf(p), p.ownerName ?? ""].some((s) => s.toLocaleLowerCase(lang).includes(needle));
+      return [nameOf(p), p.ownerName ?? "", p.petHandle ?? ""].some((s) => s.toLocaleLowerCase(lang).includes(needle));
     });
     const byName = (a, b) => nameOf(a).localeCompare(nameOf(b), lang, { sensitivity: "base" });
     return list.sort(sort === "recent" ? (a, b) => b.lastAt - a.lastAt || byName(a, b) : byName);
@@ -150,6 +162,19 @@ export default function ProviderClinical({ providerId, initialQuery = "" }) {
     { key: "upcoming", items: visible.filter((p) => !p.shared && p.nextValue) },
     { key: "ended", items: visible.filter((p) => !p.shared && !p.nextValue) },
   ].filter((g) => g.items.length > 0);
+
+  // "Familia: …" opens Mensajes with that family (the conversation is created if there is none yet).
+  const navigate = useNavigate();
+  const openFamily = useOpenFamilyThread(providerId);
+  const onWriteFamily = (p) => {
+    openFamily.mutate(
+      { ownerUserId: p.ownerUserId },
+      {
+        onSuccess: (thread) => navigate(`/provider/chats?thread=${encodeURIComponent(thread.id)}`),
+        onError: (err) => toast.error(serverErrorMessage(err, lang, t.family.failed)),
+      },
+    );
+  };
 
   const onRequest = (p) => {
     requestAccess.mutate(
@@ -308,6 +333,8 @@ export default function ProviderClinical({ providerId, initialQuery = "" }) {
                       asked={requested.has(String(p.petId))}
                       requesting={requestAccess.isPending && String(requestAccess.variables?.petId) === String(p.petId)}
                       onRequest={() => onRequest(p)}
+                      onWriteFamily={p.ownerUserId != null ? () => onWriteFamily(p) : null}
+                      openingFamily={openFamily.isPending && String(openFamily.variables?.ownerUserId) === String(p.ownerUserId)}
                     />
                   ))}
                 </ul>
@@ -322,10 +349,11 @@ export default function ProviderClinical({ providerId, initialQuery = "" }) {
 
 // One pet. Active: badges + "Abrir historia". Upcoming visit without access: next visit + "Pedir acceso" (the family
 // approves it in the app). Access ended: muted, last visit, "Sin acceso" and a quieter "Pedir acceso".
-function PetRow({ p, group, t, lang, nameOf, sharedHint, recordHref, asked, requesting, onRequest }) {
+function PetRow({ p, group, t, lang, nameOf, sharedHint, recordHref, asked, requesting, onRequest, onWriteFamily, openingFamily }) {
   const date = (value) => formatDate(value, lang, { timeZone: PANEL_TIME_ZONE });
+  const [showBookings, setShowBookings] = useState(false);
+  const listId = useId();
   const facts = [
-    p.ownerName && fill(t.family, { owner: p.ownerName }),
     p.nextValue && fill(t.nextBooking, { date: date(p.nextValue) }),
     p.pastValue && fill(t.lastBooking, { date: date(p.pastValue) }),
   ].filter(Boolean);
@@ -337,8 +365,33 @@ function PetRow({ p, group, t, lang, nameOf, sharedHint, recordHref, asked, requ
       className={`flex flex-col gap-2 border-t border-[#FFF7EF] px-5 py-4 md:flex-row md:items-center md:justify-between ${ended ? "bg-[#FBF7F3]" : ""}`}
     >
       <div className="min-w-0">
-        <p className={`font-semibold ${ended ? "text-[#7A6254]" : "text-[#3B241B]"}`}>{nameOf(p)}</p>
-        {facts.length > 0 && <p className="text-sm text-[#7A6254]">{facts.join(" · ")}</p>}
+        <p className={`font-semibold ${ended ? "text-[#7A6254]" : "text-[#3B241B]"}`}>
+          {nameOf(p)}
+          {p.petHandle ? <span className="ml-1.5 text-sm font-normal text-[#A08878]">@{p.petHandle}</span> : null}
+        </p>
+        <p className="flex flex-wrap items-center gap-x-1.5 text-sm text-[#7A6254]">
+          {p.ownerName && onWriteFamily ? (
+            <button
+              type="button"
+              onClick={onWriteFamily}
+              disabled={openingFamily}
+              title={t.family.hint}
+              className="inline-flex items-center gap-1 font-semibold text-[#B75D32] underline decoration-[#FFD9B3] underline-offset-2 hover:decoration-[#B75D32] disabled:opacity-60"
+            >
+              {openingFamily ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <MessageSquare className="h-3.5 w-3.5" />}
+              {fill(t.family.label, { owner: p.ownerName })}
+              <span className="sr-only"> · {t.family.hint}</span>
+            </button>
+          ) : p.ownerName ? (
+            <span>{fill(t.family.label, { owner: p.ownerName })}</span>
+          ) : null}
+          {facts.map((f, i) => (
+            <span key={f}>
+              {p.ownerName || i > 0 ? "· " : ""}
+              {f}
+            </span>
+          ))}
+        </p>
         <div className="mt-1.5 flex flex-wrap gap-2">
           {p.shared ? (
             <Hint text={sharedHint(p)}>
@@ -361,12 +414,20 @@ function PetRow({ p, group, t, lang, nameOf, sharedHint, recordHref, asked, requ
             </span>
           )}
           {p.bookingCount > 0 && (
-            <span className="inline-flex items-center gap-1 rounded-full bg-[#FFF1E2] px-2.5 py-0.5 text-xs font-semibold text-[#B75D32]">
+            <button
+              type="button"
+              aria-expanded={showBookings}
+              aria-controls={listId}
+              onClick={() => setShowBookings((v) => !v)}
+              className="inline-flex items-center gap-1 rounded-full bg-[#FFF1E2] px-2.5 py-0.5 text-xs font-semibold text-[#B75D32] hover:bg-[#FFE4C7]"
+            >
               <CalendarDays className="h-3 w-3" />
               {plural(t.bookings, p.bookingCount, lang)}
-            </span>
+              <ChevronDown className={`h-3 w-3 transition-transform ${showBookings ? "rotate-180" : ""}`} />
+            </button>
           )}
         </div>
+        {showBookings && <BookingList id={listId} bookings={p.bookings} t={t} lang={lang} />}
       </div>
       {p.shared ? (
         <Hint text={t.openRecordHint} align="right" className="self-end md:self-auto">
@@ -404,5 +465,55 @@ function PetRow({ p, group, t, lang, nameOf, sharedHint, recordHref, asked, requ
         </button>
       )}
     </li>
+  );
+}
+
+// The pet's bookings with this business, opened from its "N turnos" badge: coming ones first (soonest first), then past
+// ones (latest first), each with day and time, service, status and the booking's notes. A booking opens the calendar
+// on its day with it already open, where it can be confirmed, moved or cancelled.
+function BookingList({ id, bookings, t, lang }) {
+  const now = Date.now();
+  const upcoming = bookings.filter((b) => isUpcoming(b, now)).sort((a, b) => sortTime(a) - sortTime(b));
+  const past = bookings.filter((b) => !isUpcoming(b, now)).sort((a, b) => sortTime(b) - sortTime(a));
+  const item = (b) => {
+    const when = b.start_at ?? b.appointment_date;
+    const status = b.booking_status ?? b.status;
+    const href = `/provider/calendar?booking=${encodeURIComponent(b.id)}${when ? `&at=${encodeURIComponent(when)}` : ""}`;
+    return (
+      <li key={b.id}>
+        <Link
+          to={href}
+          className="flex flex-col gap-0.5 rounded-xl px-3 py-2 hover:bg-[#FFF7EF] md:flex-row md:items-center md:gap-3"
+        >
+          <span className="text-sm font-semibold text-[#3B241B] md:w-44">
+            {when ? formatDateTime(when, lang, { timeZone: PANEL_TIME_ZONE }) : fill(t.bookingList.number, { id: b.id })}
+          </span>
+          <span className="min-w-0 flex-1 text-sm text-[#7A6254]">
+            {[b.service_name, status && bookingStatusName(status, lang)].filter(Boolean).join(" · ")}
+            {b.notes ? <span className="block truncate text-xs italic text-[#A08878]">“{b.notes}”</span> : null}
+          </span>
+          <span className="inline-flex items-center gap-0.5 text-xs font-semibold text-[#B75D32]">
+            {t.bookingList.open}
+            <ChevronRight className="h-3.5 w-3.5" />
+          </span>
+        </Link>
+      </li>
+    );
+  };
+  return (
+    <div id={id} className="mt-3 rounded-xl border border-[#FFE7CE] bg-white p-2">
+      {upcoming.length > 0 && (
+        <>
+          <p className="px-3 pt-1 text-xs font-bold uppercase tracking-wide text-[#1F7A4D]">{t.bookingList.upcoming}</p>
+          <ul aria-label={t.bookingList.upcoming}>{upcoming.map(item)}</ul>
+        </>
+      )}
+      {past.length > 0 && (
+        <>
+          <p className="px-3 pt-1 text-xs font-bold uppercase tracking-wide text-[#A08878]">{t.bookingList.past}</p>
+          <ul aria-label={t.bookingList.past}>{past.map(item)}</ul>
+        </>
+      )}
+    </div>
   );
 }

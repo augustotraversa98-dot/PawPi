@@ -126,6 +126,19 @@ describe("ProviderCalendar", () => {
     expect(within(dialog).getByText(/Paid/)).toBeTruthy();
   });
 
+  it("opens straight on a linked booking (from Historias clínicas), once", () => {
+    useProviderBookingsCalendar.mockReturnValue({ data: [BOOKING], isLoading: false, isError: false });
+    render(<ProviderCalendar providerId={100} initialAnchor={ANCHOR} openBookingId={String(BOOKING.id)} />);
+    const dialog = screen.getByRole("dialog");
+    expect(within(dialog).getByText("Jane Doe")).toBeTruthy();
+  });
+
+  it("opens no detail without a linked booking", () => {
+    useProviderBookingsCalendar.mockReturnValue({ data: [BOOKING], isLoading: false, isError: false });
+    render(<ProviderCalendar providerId={100} initialAnchor={ANCHOR} />);
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
   it("the detail Confirm action calls the existing booking-action mutation", () => {
     useProviderBookingsCalendar.mockReturnValue({
       data: [BOOKING],
