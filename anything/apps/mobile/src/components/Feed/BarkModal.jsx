@@ -5,7 +5,6 @@ import {
   ScrollView,
   TouchableOpacity,
   TextInput,
-  Modal,
   Platform,
   KeyboardAvoidingView,
   Alert,
@@ -29,6 +28,7 @@ import { speciesT } from "@/utils/speciesCopy";
 import { ownerDisplayName } from "@/utils/ownerDisplayName";
 import { friendlyErrorMessage } from "@/utils/appAlert";
 import { formatLocalDate } from "@/utils/localeDateTime";
+import { SheetModal } from "@/components/SheetModal";
 
 // A comment is a short reply; the API has no limit of its own, so the field keeps one.
 const MAX_BARK_LENGTH = 1000;
@@ -113,7 +113,7 @@ export const BarkModal = memo(function BarkModal({
   if (!post) return null;
 
   return (
-    <Modal visible={visible} animationType="slide" transparent onRequestClose={onClose}>
+    <SheetModal visible={visible} animationType="slide" transparent onRequestClose={onClose}>
       <KeyboardAvoidingView
         style={{ flex: 1, justifyContent: "flex-end" }}
         behavior={Platform.OS === "ios" ? "padding" : "height"}
@@ -126,7 +126,7 @@ export const BarkModal = memo(function BarkModal({
             left: 0,
             right: 0,
             bottom: 0,
-            backgroundColor: "rgba(59,36,27,0.45)",
+            backgroundColor: "transparent" /* dim drawn by SheetModal */,
           }}
           activeOpacity={1}
           onPress={onClose}
@@ -397,6 +397,6 @@ export const BarkModal = memo(function BarkModal({
           </View>
         </View>
       </KeyboardAvoidingView>
-    </Modal>
+    </SheetModal>
   );
 });

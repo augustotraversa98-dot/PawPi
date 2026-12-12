@@ -1,5 +1,5 @@
 import React, { useMemo, useState, useCallback } from "react";
-import { View, Text, ScrollView, Modal, ActivityIndicator, Alert, useWindowDimensions } from "react-native";
+import { View, Text, ScrollView, ActivityIndicator, Alert, useWindowDimensions } from "react-native";
 // Network photos: cached, downsampled, retried (see RemoteImage).
 import Image from "@/components/ui/RemoteImage";
 import { Switch } from "@/components/ui/Switch";
@@ -53,6 +53,7 @@ import {
 } from "@/utils/canonicalDateTime";
 import { friendlyErrorMessage } from "@/utils/appAlert";
 import { alertPermissionDenied } from "@/utils/permissionAlert";
+import { SheetModal } from "@/components/SheetModal";
 
 // Pending adoption-application statuses (the shelter's open queue) — counted for the Today glance.
 const PENDING_APP_STATUSES = ["submitted", "under_review", "pending"];
@@ -867,13 +868,13 @@ export default function BusinessHome() {
       </RefreshableScrollView>
 
       {/* Provider switcher (only when staff of several) */}
-      <Modal
+      <SheetModal
         visible={switcherOpen}
         transparent
         animationType="slide"
         onRequestClose={() => setSwitcherOpen(false)}
       >
-        <View style={{ flex: 1, backgroundColor: MATERIALS.overlay }}>
+        <View style={{ flex: 1, backgroundColor: "transparent" /* dim drawn by SheetModal */ }}>
           <PressableScale style={{ flex: 1 }} onPress={() => setSwitcherOpen(false)} />
           <View
             style={{
@@ -917,7 +918,7 @@ export default function BusinessHome() {
             </ScrollView>
           </View>
         </View>
-      </Modal>
+      </SheetModal>
 
       {/* Reused daily-moment composer — business voice, video always available. */}
       <PostComposerModal

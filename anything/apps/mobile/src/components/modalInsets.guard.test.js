@@ -89,7 +89,7 @@ function modalsIn(src) {
   const found = [];
   traverse(ast, {
     JSXElement(p) {
-      if (p.node.openingElement.name.name !== "Modal") return;
+      if (!["Modal", "SheetModal"].includes(p.node.openingElement.name.name)) return;
       const body = src.slice(p.node.start, p.node.end);
       // The backdrop = the Modal's first element child; a centred dialog centres it.
       const backdrop = p.node.children.find((c) => c.type === "JSXElement");
@@ -130,9 +130,12 @@ function violation(m) {
 const rel = (file) => path.relative(SRC, file).split(path.sep).join("/");
 const MODALS = sourceFiles(SRC)
   .map((file) => ({ rel: rel(file), src: fs.readFileSync(file, "utf8") }))
-  .filter((f) => /<Modal\b/.test(f.src))
+  .filter((f) => /<(Sheet)?Modal\b/.test(f.src))
   // The shared sheet shell is the implementation (footer padding computed from insets.bottom).
   .filter((f) => f.rel !== "components/KeyboardSafeSheet.jsx")
+  // SheetModal (components/SheetModal.jsx) is a drop-in <Modal> for slide-up sheets (fading dim): audited like a <Modal>.
+  // Its own inner <Modal> only wraps the caller's children, which are audited where they are written.
+  .filter((f) => f.rel !== "components/SheetModal.jsx")
   .flatMap((f) => modalsIn(f.src).map((m) => ({ ...m, key: `${f.rel}#${m.index}`, at: `${f.rel}:${m.line}` })));
 
 describe("edge-to-edge modal inset guard", () => {

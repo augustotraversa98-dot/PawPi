@@ -6,7 +6,6 @@ import { prefetchProviderProfile } from "@/hooks/useProviders";
 import {
   View,
   Text,
-  Modal,
   TextInput,
   TouchableOpacity,
   ScrollView,
@@ -78,6 +77,7 @@ import {
 } from "@/constants/servicesCategories";
 import KeyboardAvoidingAnimatedView from "@/components/KeyboardAvoidingAnimatedView";
 import { trackFunnel } from "@/telemetry/track";
+import { SheetModal } from "@/components/SheetModal";
 
 // See the PR description for the filter/map overhaul overview (compact pickers, multi-select,
 // location search, live viewport filtering, pin select-to-top).
@@ -1599,7 +1599,7 @@ function GroupHeader({ testID, label, count, expanded, onPress }) {
 // matching the app's existing PetPickerSheet anatomy.
 function PickerModal({ visible, testID, title, onClose, insets, children }) {
   return (
-    <Modal visible={visible} animationType="slide" transparent onRequestClose={onClose}>
+    <SheetModal visible={visible} animationType="slide" transparent onRequestClose={onClose}>
       <KeyboardAvoidingAnimatedView style={{ flex: 1, justifyContent: "flex-end" }}>
         <TouchableOpacity
           testID={testID ? `${testID}-backdrop` : undefined}
@@ -1609,7 +1609,7 @@ function PickerModal({ visible, testID, title, onClose, insets, children }) {
             left: 0,
             right: 0,
             bottom: 0,
-            backgroundColor: "rgba(59,36,27,0.45)",
+            backgroundColor: "transparent" /* dim drawn by SheetModal */,
           }}
           activeOpacity={1}
           onPress={onClose}
@@ -1647,7 +1647,7 @@ function PickerModal({ visible, testID, title, onClose, insets, children }) {
           </ScrollView>
         </View>
       </KeyboardAvoidingAnimatedView>
-    </Modal>
+    </SheetModal>
   );
 }
 

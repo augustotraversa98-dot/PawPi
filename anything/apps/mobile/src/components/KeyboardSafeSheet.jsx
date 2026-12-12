@@ -1,16 +1,17 @@
 import React, { useCallback, useState } from "react";
-import { Keyboard, Modal, Platform, Pressable, StyleSheet, View, useWindowDimensions } from "react-native";
+import { Keyboard, Platform, Pressable, StyleSheet, View, useWindowDimensions } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import KeyboardAwareScrollView from "./KeyboardAwareScrollView";
 import useKeyboardMetrics from "@/hooks/useKeyboardMetrics";
 import useDiscardGuard from "@/hooks/useDiscardGuard";
-import { COLORS, MATERIALS } from "@/constants/theme";
+import { COLORS } from "@/constants/theme";
 import {
   computeFooterBottomPadding,
   computeFrameKeyboardOverlap,
   computeSheetHeight,
   SHEET_DEFAULT_RATIO,
 } from "@/utils/keyboardLayout";
+import { SheetModal } from "@/components/SheetModal";
 
 const NO_INSETS = { top: 0, bottom: 0, left: 0, right: 0 };
 
@@ -177,7 +178,7 @@ export default function KeyboardSafeSheet({
   );
 
   return (
-    <Modal
+    <SheetModal
       visible={visible}
       animationType={animationType}
       transparent
@@ -190,7 +191,8 @@ export default function KeyboardSafeSheet({
         style={{
           flex: 1,
           justifyContent: "flex-end",
-          backgroundColor: isScreen ? backgroundColor : MATERIALS.overlay,
+          // The sheet variant's dim is drawn (and faded) by SheetModal.
+          backgroundColor: isScreen ? backgroundColor : "transparent",
           // Lift everything by the real keyboard overlap (0 with no keyboard, or on an Android
           // phone whose window already resized for it).
           paddingBottom: keyboardOverlap,
@@ -226,6 +228,6 @@ export default function KeyboardSafeSheet({
           {overlay}
         </View>
       </View>
-    </Modal>
+    </SheetModal>
   );
 }

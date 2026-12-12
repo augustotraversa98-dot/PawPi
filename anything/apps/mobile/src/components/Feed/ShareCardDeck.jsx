@@ -1,10 +1,9 @@
-import { MATERIALS } from "@/constants/theme";
 // ShareCardDeck (unit E4) — the branded story-card deck. Lists the templates built from REAL stats;
 // each available card gets a one-tap ShareCardButton, and an unavailable one shows a clean empty
 // state (an honest "unlock" hint) — never a fake number. Reuses the existing capture+share path.
 
 import React from "react";
-import { Modal, View, Text, Pressable, ScrollView, StyleSheet } from "react-native";
+import { View, Text, Pressable, ScrollView, StyleSheet } from "react-native";
 import { X } from "lucide-react-native";
 import { useTranslation } from "react-i18next";
 import { useShareStats } from "@/hooks/useShareStats";
@@ -14,6 +13,7 @@ import { getLocalPostDateString } from "@/utils/dateUtils";
 import { ShareCardButton } from "./ShareCardButton";
 import { COLORS } from "@/constants/colors";
 import { useSafeInsetsOrZero } from "@/hooks/useSheetInsets";
+import { SheetModal } from "@/components/SheetModal";
 
 function statLine(t, card) {
   if (!card.available) return t(`share.deckEmpty.${card.template}`, { defaultValue: t("share.deckEmptyGeneric") });
@@ -34,7 +34,7 @@ export function ShareCardDeck({ visible, onClose, petId, petDates }) {
   const pet = stats?.pet || null;
 
   return (
-    <Modal
+    <SheetModal
       visible={visible}
       animationType="slide"
       transparent
@@ -71,12 +71,12 @@ export function ShareCardDeck({ visible, onClose, petId, petDates }) {
           </ScrollView>
         </View>
       </View>
-    </Modal>
+    </SheetModal>
   );
 }
 
 const styles = StyleSheet.create({
-  backdrop: { flex: 1, backgroundColor: MATERIALS.overlay, justifyContent: "flex-end" },
+  backdrop: { flex: 1, backgroundColor: "transparent" /* dim drawn by SheetModal */, justifyContent: "flex-end" },
   sheet: {
     backgroundColor: COLORS.cream,
     borderTopLeftRadius: 24,

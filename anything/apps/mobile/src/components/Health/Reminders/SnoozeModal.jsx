@@ -1,11 +1,11 @@
-import { MATERIALS } from "@/constants/theme";
 import { COLORS } from "@/constants/theme";
 import React from "react";
-import { View, Text, TouchableOpacity, Modal, ScrollView, Pressable } from "react-native";
+import { View, Text, TouchableOpacity, ScrollView, Pressable } from "react-native";
 import { X, Clock } from "lucide-react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { snoozeOptionsAt } from "@/data/remindersData";
 import { useTranslation } from "react-i18next";
+import { SheetModal } from "@/components/SheetModal";
 
 // Brand tokens only (R2-F E-10: the local hex shades were off the kit).
 const C = {
@@ -30,7 +30,7 @@ export default function SnoozeModal({ visible, onClose, onSelect, reminder }) {
   };
 
   return (
-    <Modal
+    <SheetModal
       visible={visible}
       transparent
       animationType="slide"
@@ -42,7 +42,7 @@ export default function SnoozeModal({ visible, onClose, onSelect, reminder }) {
       <View
         style={{
           flex: 1,
-          backgroundColor: MATERIALS.overlay,
+          backgroundColor: "transparent" /* dim drawn by SheetModal */,
           justifyContent: "flex-end",
         }}
       >
@@ -190,6 +190,6 @@ export default function SnoozeModal({ visible, onClose, onSelect, reminder }) {
           </ScrollView>
         </View>
       </View>
-    </Modal>
+    </SheetModal>
   );
 }
