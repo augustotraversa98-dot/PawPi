@@ -1,0 +1,124 @@
+name: Android screens
+
+# Real Android screenshots of the app, so UI changes are seen on Android even with no Android phone at hand (Tats,
+# 2026-12-12). It builds a release APK from this commit (x86_64 only, debug-signed, never uploaded anywhere), boots an
+# Android emulator (Pixel 6, API 34, gesture navigation), and saves screenshots in English and Spanish as the
+# "android-screens" artifact of the run (Actions → this run → Artifacts).
+#
+# Signed-out screens are always captured. The signed-in screens (feed, Salud, Voz, Tiendas, Perfil, notifications) need a
+# QA account: add the repository secrets PAWPI_QA_EMAIL and PAWPI_QA_PASSWORD (a dedicated test account with a test pet,
+# never a real person's login). Without them that part is skipped and the summary says so.
+#
+# NOT a required check and never blocks a merge (it takes ~30 min). It runs:
+#   - every night on main (the nightly health sweep reviews the newest run),
+#   - by hand from the Actions tab (Run workflow),
+#   - on a pull request when it gets the label "android-screens".
+
+on:
+  schedule:
+    - cron: '40 7 * * *'
+  workflow_dispatch:
+  pull_request:
+    types: [labeled, synchronize]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: android-screens-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: true
+
+jobs:
+  screens:
+    name: android screens (emulator)
+    if: github.event_name != 'pull_request' || contains(github.event.pull_request.labels.*.name, 'android-screens')
+    runs-on: ubuntu-latest
+    timeout-minutes: 75
+    env:
+      APP_ID: com.pawpi.app
+      EXPO_PUBLIC_BASE_URL: https://www.pawpi.info
+      EXPO_PUBLIC_PROXY_BASE_URL: https://www.pawpi.info
+      EXPO_PUBLIC_HOST: www.pawpi.info
+      EXPO_PUBLIC_PRIVACY_POLICY_URL: https://www.pawpi.info/privacy
+      EXPO_PUBLIC_TERMS_URL: https://www.pawpi.info/terms
+      EXPO_PUBLIC_EULA_URL: https://www.pawpi.info/eula
+      EXPO_PUBLIC_HELP_URL: https://www.pawpi.info/support
+    defaults:
+      run:
+        working-directory: anything/apps/mobile
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+          cache-dependency-path: anything/apps/mobile/package-lock.json
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - uses: gradle/actions/setup-gradle@v4
+
+      - name: Install
+        run: npm ci
+
+      - name: Generate the Android project
+        run: npx expo prebuild --platform android --no-install --clean
+
+      - name: Build the release APK (x86_64, debug-signed)
+        working-directory: anything/apps/mobile/android
+        run: |
+          ./gradlew :app:assembleRelease -PreactNativeArchitectures=x86_64 --no-daemon \
+            -Dorg.gradle.jvmargs="-Xmx6g -XX:MaxMetaspaceSize=1g"
+          ls -la app/build/outputs/apk/release/
+
+      - name: Enable KVM
+        working-directory: ${{ github.workspace }}
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - name: Install Maestro
+        working-directory: ${{ github.workspace }}
+        run: |
+          curl -fsSL "https://get.maestro.mobile.dev" | bash
+          echo "$HOME/.maestro/bin" >> "$GITHUB_PATH"
+
+      - name: Screenshots on the emulator
+        uses: reactivecircus/android-emulator-runner@v2
+        env:
+          PAWPI_QA_EMAIL: ${{ secrets.PAWPI_QA_EMAIL }}
+          PAWPI_QA_PASSWORD: ${{ secrets.PAWPI_QA_PASSWORD }}
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
+          working-directory: anything/apps/mobile
+          script: bash .maestro/android-screens/run.sh android/app/build/outputs/apk/release/app-release.apk "$RUNNER_TEMP/android-screens"
+
+      - name: Summary
+        if: always()
+        working-directory: ${{ github.workspace }}
+        run: |
+          dir="$RUNNER_TEMP/android-screens"
+          {
+            echo "### Android screens (Pixel 6, API 34)"
+            echo "Commit \`${GITHUB_SHA::7}\`. Download the **android-screens** artifact below to see them."
+            if [ -f "$dir/notes.txt" ]; then echo; cat "$dir/notes.txt"; fi
+            echo; echo '```'; (cd "$dir" 2>/dev/null && find . -name '*.png' | sort) ; echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: android-screens
+          path: ${{ runner.temp }}/android-screens
+          retention-days: 14
+          if-no-files-found: warn

@@ -54,13 +54,15 @@ function ProfileTabIcon({ focused }) {
   );
 }
 // The centre Voz tab on Android, design A (Tats, 2026-12-12): the raised coral circle with the cream brand paws
-// (VozCircle). The icon slot keeps a normal 32dp footprint so the label stays in place; the circle is drawn centred on
-// it and lifted so it sits over the top edge of the bar (overflow is visible on the bar and its items).
-const VOZ_SLOT = 32;
-const VOZ_LIFT = -24;
+// (VozCircle). The icon slot keeps EXACTLY the footprint react-navigation gives every other tab icon (31x28dp, its
+// "uikit" icon box), so "Voz"/"Voice" sits on the same line as the other labels: a 32dp slot pushed it 4dp lower and
+// the 62dp bar cut its bottom off (Tats, Android screenshot 2026-12-12). The circle is drawn centred on the slot and
+// lifted so it sits over the top edge of the bar (overflow is visible on the bar and its items).
+const VOZ_SLOT = { width: 31, height: 28 };
+const VOZ_LIFT = -22;
 function BrandTabIcon() {
   return (
-    <View style={{ width: VOZ_SLOT, height: VOZ_SLOT, alignItems: "center", justifyContent: "center", overflow: "visible" }}>
+    <View style={{ ...VOZ_SLOT, alignItems: "center", justifyContent: "center", overflow: "visible" }}>
       <View
         testID="tab-voice-brand"
         style={{ position: "absolute", transform: [{ translateY: VOZ_LIFT }] }}
@@ -137,6 +139,21 @@ function NativeGlassTabs() {
 const TAB_LABEL_MAX_FONT_SCALE = 1.3;
 const TAB_LABEL_STYLE = { fontSize: 11, fontWeight: "600", letterSpacing: 0.2 };
 
+// The bar has a fixed 62dp height, so its label can't grow with the system font size: at Android font scale ~1.4+ the
+// label was cut off at the bottom of the pill. Cap it like the native iOS bar does (labels still scale up to 1.3x) and
+// keep it on one line.
+function renderAndroidTabLabel({ color, children, position }) {
+  return (
+    <Text
+      numberOfLines={1}
+      maxFontSizeMultiplier={TAB_LABEL_MAX_FONT_SCALE}
+      style={[TAB_LABEL_STYLE, { color, textAlign: "center" }, position === "beside-icon" ? { marginStart: 5 } : null]}
+    >
+      {children}
+    </Text>
+  );
+}
+
 // Android keeps the existing floating-pill JS bar (expo-blur GlassSurface). Do
 // NOT ship NativeTabs on Android. The Profile tab keeps its live pet-photo avatar.
 function AndroidGlassTabs() {
@@ -193,22 +210,7 @@ function AndroidGlassTabs() {
           paddingVertical: 4,
         },
         tabBarLabelStyle: TAB_LABEL_STYLE,
-        // The bar has a fixed 62dp height, so its label can't grow with the system font size: at
-        // Android font scale ~1.4+ the label was cut off at the bottom of the pill. Cap it like the
-        // native iOS bar does (labels still scale up to 1.3x) and keep it on one line.
-        tabBarLabel: ({ color, children, position }) => (
-          <Text
-            numberOfLines={1}
-            maxFontSizeMultiplier={TAB_LABEL_MAX_FONT_SCALE}
-            style={[
-              TAB_LABEL_STYLE,
-              { color, textAlign: "center" },
-              position === "beside-icon" ? { marginStart: 5 } : null,
-            ]}
-          >
-            {children}
-          </Text>
-        ),
+        tabBarLabel: renderAndroidTabLabel,
       }}
     >
       {TABS.map((tab) => {
@@ -228,12 +230,13 @@ function AndroidGlassTabs() {
                   : tab.brand
                     ? () => <BrandTabIcon />
                     : ({ color }) => <LucideIcon color={color} size={23} />,
-              // The brand tab's label stays coral, so the raised paw and its word read as one button.
+              // The brand tab's label stays coral, so the raised paw and its word read as one button. Done in its own label,
+              // NOT with tabBarActive/InactiveTintColor: react-navigation colours EVERY tab with the focused tab's tints, so
+              // on Voz all the other tabs turned coral and elsewhere "Voz" turned brown (Android QA, 2026-12-12).
               ...(tab.brand
                 ? {
-                    tabBarActiveTintColor: COLORS.coral,
-                    tabBarInactiveTintColor: COLORS.coral,
-                    tabBarIconStyle: { width: VOZ_SLOT, height: VOZ_SLOT, overflow: "visible" },
+                    tabBarLabel: (props) => renderAndroidTabLabel({ ...props, color: COLORS.coral }),
+                    tabBarIconStyle: { ...VOZ_SLOT, overflow: "visible" },
                   }
                 : {}),
               // Safety net (ticket 2.19): leaving Services / More pops their stack

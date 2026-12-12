@@ -27,6 +27,7 @@ its tests, not to hand the problem to Tats.
 |---|---|---|---|
 | **Incident autofix** (`.github/workflows/claude-autofix.yml`) | A P1 Grafana alert, via `/api/internal/grafana-alert` | Claude investigates in a sandbox with a read-only token, proposes the smallest fix; a deterministic gate (`scripts/autofix/gate.mjs`) decides; merge, verify production, auto-revert on failure | Yes, inside the gate (OPERATIONS.md section 17) |
 | **Health sweep** (Claude scheduled task, every 6 h at :41) | Clock | Checks CI on main, autofix runs, `needs-human` issues, Railway deploys and HTTP metrics, Supabase advisors; fixes and merges its own PRs when green | Yes, its own PRs + autofix PRs |
+| **Android screens** (`.github/workflows/android-screens.yml`) | Nightly at 04:40 Buenos Aires time, by hand, or a PR labelled `android-screens` | Builds a release APK from main, runs it on an Android emulator (Pixel 6, API 34) and saves EN + ES screenshots of each tab, the bell and the sign-in screens as the run's `android-screens` artifact. Tats has no Android phone, so this is how Android UI changes get seen. Signed-in screens need the `PAWPI_QA_EMAIL` / `PAWPI_QA_PASSWORD` secrets (a QA test account) | No (not a required check). The health sweep checks its newest run: a failed flow (a crash, a screen that never loads) is a bug to fix |
 | Grafana alerts, dashboards, synthetics | Always on | 4 live P1 rules, 11 dashboards, 5 synthetic checks, all as code (`observability/`) | n/a |
 
 The main gaps:
@@ -69,7 +70,7 @@ Synthetic checks        ─┘                            ─┘                
 | Mon | **Weekly report** + resilience | Digest (168 h), merged/reverted PRs, minor findings noted during the week | Report for Tats; one change that makes a fragile flow sturdier (a guard, a test, a clearer error state) |
 | Tue | **Speed** | Digest: slowest routes p95, DB p95, slow screens; Supabase performance advisors | Make one slow screen or endpoint faster (caching, fewer round trips, an index proposal as a migration PR) |
 | Wed | **Security hardening** | Supabase security advisors, `bun audit`, CodeQL + Dependabot alerts (once on) | One hardening step (stricter input validation, a patch-level dependency bump, tighter grants as a migration PR) |
-| Thu | **Design and UX** | `pawpi-brand-kit/BRAND-GUIDELINES.md`, EN/ES locale parity, screens users visit most | One visible polish: brand consistency, ES copy, empty and loading states, accessibility labels |
+| Thu | **Design and UX** | `pawpi-brand-kit/BRAND-GUIDELINES.md`, EN/ES locale parity, screens users visit most, the newest Android screens run (every UI change must also look right on Android) | One visible polish: brand consistency, ES copy, empty and loading states, accessibility labels |
 | Fri | **Bottlenecks and cost** | Event-loop lag, Grafana usage vs free tier, Railway metrics, bundle size | Remove one bottleneck or shrink one cost (bundle size, query count, metric cardinality) |
 | Sat/Sun | Off | | Keeps weekend changes at zero unless an alert fires (L1 still runs) |
 

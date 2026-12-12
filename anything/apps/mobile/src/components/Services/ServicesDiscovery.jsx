@@ -321,7 +321,8 @@ export default function ServicesDiscovery({
     }, LOCATION_PATIENCE_MS);
     (async () => {
       try {
-        const status = await requestLocationWithRationale(Location, t);
+        // auto: asked as Stores opens, so after one "Not now" it stays quiet; "Search near me" still asks.
+        const status = await requestLocationWithRationale(Location, t, { auto: true });
         if (status !== "granted") {
           if (active) {
             setDenied(true);

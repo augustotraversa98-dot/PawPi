@@ -1,4 +1,5 @@
 import { Alert, Linking } from "react-native";
+import AsyncStorage from "@react-native-async-storage/async-storage";
 
 // The ONE place for "a permission the person refused" (camera / photos / location / notifications).
 // On Android, once "Don't allow" is chosen twice the system dialog never shows again (canAskAgain=false),
@@ -43,10 +44,24 @@ export function alertPermissionRefused(permission, { title, body, cancelLabel, s
 //   • never asked (canAskAgain)  → in-app rationale (Not now / Continue) → system dialog on Continue
 //   • blocked (canAskAgain false)→ "Location is off" with Cancel / Open settings (only when `explainBlocked`)
 // Never throws: a failing permissions API resolves "denied" so a screen falls back to its no-location state.
-export async function requestLocationWithRationale(Location, t, { explainBlocked = false } = {}) {
+//
+// `auto: true` marks an ask the person did not tap for (a screen asking as it opens). After one "Not now" such asks
+// stay quiet on later visits; only a tap on something that needs location (e.g. "Search near me") asks again. Before,
+// Stores asked "Use your location?" every time it opened (Android QA, 2026-12-12).
+export const LOCATION_NOT_NOW_KEY = "pawpi.locationRationale.notNow";
+export async function requestLocationWithRationale(Location, t, { explainBlocked = false, auto = false } = {}) {
   try {
     const current = await Location.getForegroundPermissionsAsync();
     if (current?.status === "granted") return "granted";
+    if (auto) {
+      let declined = null;
+      try {
+        declined = await AsyncStorage.getItem(LOCATION_NOT_NOW_KEY);
+      } catch {
+        declined = null;
+      }
+      if (declined) return current?.status ?? "undetermined";
+    }
     if (current?.canAskAgain === false) {
       if (explainBlocked) alertPermissionDenied(t, t("common.locationOffTitle"), t("common.locationOffBody"));
       return current?.status ?? "denied";
@@ -62,7 +77,11 @@ export async function requestLocationWithRationale(Location, t, { explainBlocked
         { cancelable: true, onDismiss: () => resolve(false) },
       );
     });
-    if (!go) return current?.status ?? "undetermined";
+    if (!go) {
+      if (auto) AsyncStorage.setItem(LOCATION_NOT_NOW_KEY, "1").catch(() => {});
+      return current?.status ?? "undetermined";
+    }
+    AsyncStorage.removeItem(LOCATION_NOT_NOW_KEY).catch(() => {});
     const asked = await Location.requestForegroundPermissionsAsync();
     return asked?.status ?? "denied";
   } catch {
