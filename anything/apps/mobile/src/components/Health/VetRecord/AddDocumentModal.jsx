@@ -40,6 +40,7 @@ import { ReviewProposalModal } from "./ReviewProposalModal";
 import { AiDocConsentScreen } from "./AiDocConsentScreen";
 import { useAuthStore } from "@/utils/auth/store";
 import { getAiDocConsent, setAiDocConsent } from "@/utils/aiDocConsent";
+import { keyboardFirstBack } from "@/utils/keyboardFirstBack";
 
 // Owner adds a Vet Record document (ticket 2.41; VR-C tagging): name + a canonical CATEGORY
 // (vaccine/lab/visit/invoice/other) + the paperwork itself + a date → upload → POST
@@ -732,7 +733,7 @@ export function AddDocumentModal({ visible, onClose, petId, onSaved }) {
         visible={visible}
         animationType="slide"
         presentationStyle="pageSheet"
-        onRequestClose={requestClose}
+        onRequestClose={keyboardFirstBack(requestClose)}
       >
         <View style={{ flex: 1, backgroundColor: COLORS.cream }}>
           <View

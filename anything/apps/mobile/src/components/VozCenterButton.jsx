@@ -12,6 +12,10 @@ import { iosMajorVersion } from "@/utils/tabBarGlass";
 // on the mark). The paws are the verbatim brand SVG via PawMark, at a size whose 1X clear space fits inside the circle
 // (circle ≥ 2.08 × mark width), cream on coral (an approved pairing).
 export const VOZ_CIRCLE = { outer: 62, ring: 5, mark: 24 };
+// How far the raised circle reaches above the top edge of the Android JS bar (dp), rounded up with a little air. A tab
+// screen whose last control sits at the bottom centre pads its scroll content by this much on Android, or the circle
+// half covers it (Voz "Cancelar", Android QA 2026-12-12, R2-11).
+export const VOZ_ANDROID_OVERHANG = 40;
 
 export function VozCircle({ outer = VOZ_CIRCLE.outer, ring = VOZ_CIRCLE.ring, mark = VOZ_CIRCLE.mark, testID }) {
   const inner = outer - ring * 2;

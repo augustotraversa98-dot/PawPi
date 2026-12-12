@@ -26,6 +26,7 @@ import useDiscardGuard from "@/hooks/useDiscardGuard";
 import { useLogFood } from "@/hooks/useHealthTracking";
 import { useCurrentPet } from "@/hooks/usePetProfile";
 import { petT } from "@/utils/speciesCopy";
+import { keyboardFirstBack } from "@/utils/keyboardFirstBack";
 
 const C = {
   cream: COLORS.cream,
@@ -214,7 +215,7 @@ export default function FoodWaterTrackerModal({
       visible={visible}
       animationType="slide"
       presentationStyle="pageSheet"
-      onRequestClose={requestClose}
+      onRequestClose={keyboardFirstBack(requestClose)}
     >
       <View
         style={{ flex: 1, backgroundColor: C.cream, paddingTop: sheetTop }}

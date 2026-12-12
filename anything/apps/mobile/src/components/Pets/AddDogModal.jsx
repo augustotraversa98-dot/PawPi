@@ -31,6 +31,7 @@ import { defaultWeightUnit } from "@/utils/weightUnit";
 import { parseWeight } from "@/utils/decimal";
 import { trackFeature } from "@/telemetry/track";
 import { useFormTelemetry } from "@/telemetry/useFormTelemetry";
+import { keyboardFirstBack } from "@/utils/keyboardFirstBack";
 
 const makeEmpty = () => ({
   photo: null,
@@ -223,7 +224,7 @@ export function AddDogModal({ visible, onClose }) {
   return (
     <KeyboardSafeSheet
       visible={visible}
-      onRequestClose={requestClose}
+      onRequestClose={keyboardFirstBack(requestClose)}
       variant="screen"
       backgroundColor={COLORS.cream}
       contentContainerStyle={{ padding: 20, paddingBottom: 24 }}

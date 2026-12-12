@@ -41,6 +41,7 @@ import ProviderListControls, {
 } from "@/components/Providers/ProviderListControls";
 import { friendlyErrorMessage } from "@/utils/appAlert";
 import { openUrlOrAlert } from "@/utils/openExternalUrl";
+import { keyboardFirstBack } from "@/utils/keyboardFirstBack";
 
 // Daycare & Boarding discovery + stays (ticket 2.8) — browse PUBLISHED daycare providers
 // (real data, no mocks) and manage the active pet's STAYS: book a multi-day stay with
@@ -554,7 +555,7 @@ function BookStayModal({ provider, petId, onClose }) {
       visible={!!provider}
       animationType="slide"
       presentationStyle="pageSheet"
-      onRequestClose={requestClose}
+      onRequestClose={keyboardFirstBack(requestClose)}
     >
       <View style={{ flex: 1, backgroundColor: COLORS.cream }}>
         <View

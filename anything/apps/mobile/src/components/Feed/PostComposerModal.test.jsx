@@ -113,6 +113,7 @@ test("permission-denied shows the friendly message and never opens the camera", 
   await waitFor(() => expect(alertSpy).toHaveBeenCalledWith(
     "Camera access needed",
     "Please allow camera access in settings.",
+    expect.arrayContaining([expect.objectContaining({ text: "Open settings" })]),
   ));
   expect(mockLaunchCamera).not.toHaveBeenCalled();
   // Stays on the picker step — no crash, no compose.

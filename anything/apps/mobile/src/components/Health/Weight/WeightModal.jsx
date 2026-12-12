@@ -34,6 +34,7 @@ import { formatLocalDate } from "@/utils/localeDateTime";
 import { friendlyErrorMessage } from "@/utils/appAlert";
 import LoggedByLine from "@/components/Health/LoggedByLine";
 import { speciesEmoji } from "@/constants/species";
+import { keyboardFirstBack } from "@/utils/keyboardFirstBack";
 
 const C = {
   cream: COLORS.cream,
@@ -250,7 +251,7 @@ export default function WeightModal({ visible, onClose }) {
       animationType="slide"
       presentationStyle="pageSheet"
       // Android back mid-save is ignored, like the disabled X (Android pass C-08).
-      onRequestClose={requestClose}
+      onRequestClose={keyboardFirstBack(requestClose)}
     >
       <View style={{ flex: 1 }}>
         <View

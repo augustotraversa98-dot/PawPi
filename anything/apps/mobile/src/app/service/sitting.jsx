@@ -40,6 +40,7 @@ import ProviderListControls, {
   useProviderListFilter,
 } from "@/components/Providers/ProviderListControls";
 import { friendlyErrorMessage } from "@/utils/appAlert";
+import { keyboardFirstBack } from "@/utils/keyboardFirstBack";
 
 // Pet Sitting discovery + visit updates (ticket 2.9) — browse PUBLISHED sitter providers
 // (real data, no mocks) and manage the active pet's sitting: book a drop-in visit /
@@ -452,7 +453,7 @@ function BookSittingModal({ provider, petId, onClose }) {
       visible={!!provider}
       animationType="slide"
       presentationStyle="pageSheet"
-      onRequestClose={requestClose}
+      onRequestClose={keyboardFirstBack(requestClose)}
     >
       <View style={{ flex: 1, backgroundColor: COLORS.cream }}>
         <View

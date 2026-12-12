@@ -26,12 +26,13 @@ import {
 } from "@/constants/theme";
 import { PawMark, PressableScale } from "@/components/ui";
 import KeyboardAwareScrollView from "@/components/KeyboardAwareScrollView";
-import { alertPermissionRefused } from "@/utils/permissionAlert";
+import { alertPermissionDenied } from "@/utils/permissionAlert";
 import { speciesEmoji } from "@/constants/species";
 import { fetchDailyAllowance } from "@/hooks/useDailyAllowance";
 import { queryClient } from "@/utils/queryClient";
 import { SegmentedVideoRecorder } from "@/components/Feed/SegmentedVideoRecorder";
 import { MAX_VIDEO_MS } from "@/utils/segmentedRecording";
+import { keyboardFirstBack } from "@/utils/keyboardFirstBack";
 
 // Celebratory treatment for the daily "lucky" user (up to 4 photos or videos today instead of
 // 1 photo + 1 video: daily carousel, migration 0181). Shown above the capture buttons ONLY when
@@ -304,13 +305,9 @@ export const PostComposerModal = memo(function PostComposerModal({
   const takePhoto = useCallback(async () => {
     const perm = await ImagePicker.requestCameraPermissionsAsync();
     if (!perm.granted) {
-      // Once Android stops showing the system prompt, Settings is the only way back (QA night N-28).
-      alertPermissionRefused(perm, {
-        title: i18nT("postComposer.cameraDeniedTitle"),
-        body: i18nT("postComposer.cameraDeniedBody"),
-        cancelLabel: i18nT("common.cancel"),
-        settingsLabel: i18nT("common.openSettings"),
-      });
+      // Posting needs the camera, so a refusal always offers the way back: Cancel + Open settings, already after the
+      // first "Don't allow" (it used to be a lone OK telling people to go to Settings; Android QA 2026-12-12, R2-02).
+      alertPermissionDenied(i18nT, i18nT("postComposer.cameraDeniedTitle"), i18nT("postComposer.cameraDeniedBody"));
       return;
     }
     const result = await launchCamera({
@@ -348,13 +345,9 @@ export const PostComposerModal = memo(function PostComposerModal({
     }
     const perm = await ImagePicker.requestCameraPermissionsAsync();
     if (!perm.granted) {
-      // Once Android stops showing the system prompt, Settings is the only way back (QA night N-28).
-      alertPermissionRefused(perm, {
-        title: i18nT("postComposer.cameraDeniedTitle"),
-        body: i18nT("postComposer.cameraDeniedVideoBody"),
-        cancelLabel: i18nT("common.cancel"),
-        settingsLabel: i18nT("common.openSettings"),
-      });
+      // Posting needs the camera, so a refusal always offers the way back: Cancel + Open settings, already after the
+      // first "Don't allow" (it used to be a lone OK telling people to go to Settings; Android QA 2026-12-12, R2-02).
+      alertPermissionDenied(i18nT, i18nT("postComposer.cameraDeniedTitle"), i18nT("postComposer.cameraDeniedVideoBody"));
       return;
     }
     const result = await launchCamera({
@@ -405,7 +398,7 @@ export const PostComposerModal = memo(function PostComposerModal({
       visible={visible}
       animationType="slide"
       presentationStyle="pageSheet"
-      onRequestClose={requestClose}
+      onRequestClose={keyboardFirstBack(requestClose)}
     >
       {/* No KeyboardAvoidingView: it measures against the screen, not the pageSheet, so it
           under-pads by the sheet's top offset. KeyboardAwareScrollView below measures in
