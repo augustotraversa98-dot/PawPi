@@ -697,13 +697,13 @@ function OnboardingScreen() {
     router.replace("/(tabs)/health?section=today");
   };
 
-  // Guided Quick add about the dog just created (only offered when Quick add is on for this person).
   const smartEntryOn = smartEntryInfo.enabled;
-  const goToGuidedVoice = async () => {
+  // The first interview by voice, about what the owner picked on the focus screen (topics: guided Quick add keys).
+  const goToGuidedVoice = async (topics = []) => {
     if (createdPet?.id == null) return;
     await queryClient.invalidateQueries({ queryKey: ["pets"] }).catch(() => {});
     useSelectedPetStore.getState().setSelectedPetId(createdPet.id);
-    router.replace("/quick-add?guided=1");
+    router.replace(topics.length > 0 ? `/quick-add?guided=1&topics=${topics.join(",")}` : "/quick-add?guided=1");
   };
 
   const goToFeed = async () => {

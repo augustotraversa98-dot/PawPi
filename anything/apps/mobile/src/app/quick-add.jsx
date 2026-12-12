@@ -24,7 +24,7 @@ import { canDoOnPet } from "@/utils/petPermissions";
 import { MAX_TEXT_LENGTH, fetchKnownTopics, reportQuickAddSaved, requestProposal } from "@/utils/smartEntry/api";
 import { itemsToSave, toDrafts } from "@/utils/smartEntry/review";
 import { saveDrafts } from "@/utils/smartEntry/save";
-import { guidedTopicsFor } from "@/utils/smartEntry/guided";
+import { guidedTopicsFor, readTopicsParam } from "@/utils/smartEntry/guided";
 import { firstNameOf, planCatchUp } from "@/utils/smartEntry/catchUp";
 import GuidedIntro from "@/components/SmartEntry/GuidedIntro";
 import HelpCard from "@/components/SmartEntry/HelpCard";
@@ -106,9 +106,12 @@ export default function QuickAddScreen() {
       clearTimeout(slow);
     };
   }, [guided, pet?.id, enabled]);
+  // ?topics=…: onboarding's first interview asks only about what the owner picked (Health and/or Tracking).
+  const onlyTopics = useMemo(() => (guided ? readTopicsParam(params.topics) : null), [guided, params.topics]);
   const plan = useMemo(
-    () => (guided && pet && known !== undefined ? planCatchUp(guidedTopicsFor(pet.species), known, getLocalPostDateString()) : null),
-    [guided, pet, known],
+    () =>
+      guided && pet && known !== undefined ? planCatchUp(guidedTopicsFor(pet.species, onlyTopics), known, getLocalPostDateString()) : null,
+    [guided, pet, known, onlyTopics],
   );
   const topics = plan ? plan.ask : [];
   const [step, setStep] = useState(0);

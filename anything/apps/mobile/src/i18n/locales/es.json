@@ -7474,12 +7474,9 @@
       "next": "Siguiente pregunta",
       "doneTitle": "Eso es todo por ahora",
       "doneBody": "Los registros y recordatorios de {{name}} están en Salud. Podés sumar más cuando quieras con Carga rápida.",
-      "offerTitle": "Contale a PawPi sobre {{name}}",
-      "offerBody": "Respondé unas preguntas rápidas con la voz o escribiendo: vacunas, comida, paseos, medicación. No se guarda nada hasta que confirmes.",
-      "offerStart": "Empezar",
-      "topic": {
-        "rabies": "Vacuna antirrábica: ¿la tiene? ¿Cuándo?",
-        "core_vaccine": "Vacunas principales (séxtuple o triple felina): ¿las tiene? ¿Cuándo?",
+            "topic": {
+        "rabies": "Vacuna antirrábica (obligatoria por ley): ¿la tiene? ¿Cuándo?",
+        "core_vaccine": "Vacunas principales (séxtuple o triple felina, las recomiendan los veterinarios): ¿las tiene? ¿Cuándo?",
         "deworming": "Desparasitación interna: ¿cuándo fue la última?",
         "flea_tick": "Antipulgas y garrapatas: ¿cuál usa y cuándo fue la última?",
         "food": "Comida: ¿qué come {{name}} y a qué hora?",
@@ -7674,6 +7671,18 @@
     }
   },
   "onboardingSetup": {
+    "interview": {
+      "title": "Hablemos de {{name}}",
+      "subtitleHealth": "Te hago unas preguntas sobre la salud de {{name}} y te armo los recordatorios.",
+      "subtitleTracking": "Te hago unas preguntas sobre la rutina de {{name}} y te armo los recordatorios.",
+      "howTitle": "Cómo funciona",
+      "point1": "Te pregunto una cosa por vez sobre {{name}}. Respondé en voz alta, como se lo contarías a un amigo, o escribilo.",
+      "pointLaw": "En las vacunas te digo cuáles son obligatorias: en Argentina solo la antirrábica es obligatoria por ley. El resto son las que recomiendan los veterinarios.",
+      "point2": "Con lo que me contás armo los recordatorios, como la próxima vacuna o desparasitación.",
+      "point3": "Revisás todo antes de guardarlo. Podés saltear cualquier pregunta.",
+      "start": "Empezar a hablar",
+      "byHand": "Prefiero completarlo a mano"
+    },
     "continue": "Continuar",
     "saveContinue": "Guardar y continuar",
     "saveFailed": "No pudimos guardarlo ahora. Revisá tu conexión y probá de nuevo, o salteá este paso.",
