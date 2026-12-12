@@ -334,8 +334,8 @@ export const PostDetailModal = memo(function PostDetailModal({
             />
           )}
 
-          {/* Caption */}
-          <View style={{ padding: 18 }}>
+          {/* Caption. Tighter bottom (Tats, 2026-12-12), like the feed card: the row's 44pt tap targets already pad it. */}
+          <View style={{ padding: 18, paddingBottom: SPACING.xs }}>
             {editing ? (
               <View style={{ marginBottom: 16 }}>
                 <TextInput
@@ -397,7 +397,7 @@ export const PostDetailModal = memo(function PostDetailModal({
                 style={{
                   flexDirection: "row",
                   alignItems: "flex-start",
-                  marginBottom: 16,
+                  marginBottom: SPACING.md,
                 }}
               >
                 <Text style={[TYPE.body, { flex: 1, color: COLORS.warmBrown, lineHeight: 23 }]}>
@@ -444,7 +444,7 @@ export const PostDetailModal = memo(function PostDetailModal({
               style={{
                 flexDirection: "row",
                 alignItems: "center",
-                paddingTop: SPACING.md,
+                paddingTop: SPACING.xs,
                 borderTopWidth: 1,
                 borderTopColor: MATERIALS.hairline,
                 gap: SPACING.xl,
@@ -496,10 +496,10 @@ export const PostDetailModal = memo(function PostDetailModal({
               paddingHorizontal: SPACING.lg,
               borderTopWidth: 1,
               borderTopColor: MATERIALS.hairline,
-              paddingTop: SPACING.lg,
+              paddingTop: SPACING.md,
             }}
           >
-            <Text style={[TYPE.callout, { fontWeight: "800", color: COLORS.warmBrown, marginBottom: SPACING.md }]}>
+            <Text style={[TYPE.callout, { fontWeight: "800", color: COLORS.warmBrown, marginBottom: SPACING.sm }]}>
               {speciesT(t, post.pet_species, "feedUi.postDetailModal.barksCount", { count: barksCount })}
             </Text>
             {loadingBarks ? (
@@ -507,9 +507,13 @@ export const PostDetailModal = memo(function PostDetailModal({
                 <ActivityIndicator size="small" color={COLORS.coral} />
               </View>
             ) : barks.length === 0 ? (
-              <View style={{ alignItems: "center", paddingVertical: SPACING.xl }}>
-                <PawMark size={28} color={COLORS.coral} />
-                <Text style={[TYPE.subhead, { color: COLORS.mutedBrown, marginTop: SPACING.sm }]}>
+              // Compact empty state (Tats, 2026-12-12: too much space): one centred line, the paws beside the text.
+              <View
+                testID="detail-no-barks"
+                style={{ flexDirection: "row", alignItems: "center", justifyContent: "center", gap: SPACING.sm, paddingVertical: SPACING.sm }}
+              >
+                <PawMark size={20} color={COLORS.coral} />
+                <Text style={[TYPE.subhead, { color: COLORS.mutedBrown }]}>
                   {speciesT(t, post.pet_species, "feed.noBarksYet")}
                 </Text>
               </View>
@@ -555,7 +559,7 @@ export const PostDetailModal = memo(function PostDetailModal({
                 alignItems: "center",
                 borderWidth: 1,
                 borderColor: MATERIALS.hairline,
-                marginTop: SPACING.xs,
+                marginTop: SPACING.sm,
               }}
             >
               <Text style={[TYPE.callout, { color: COLORS.coral, fontWeight: "700" }]}>
