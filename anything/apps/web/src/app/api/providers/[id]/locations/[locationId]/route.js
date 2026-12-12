@@ -5,6 +5,7 @@ import { jsonbWriteValue } from "@/app/api/utils/jsonb";
 import { resolveUserId } from "@/app/api/utils/currentUser";
 import { invalidLocationFields } from "@/app/api/utils/providerValidation";
 import { withRequestContext } from "@/app/api/utils/requestContext";
+import { syncSingleLocationHours } from "@/app/api/utils/locationHoursSync";
 
 // One provider location — update and hard delete (owner|admin). Ticket 4b.
 //
@@ -62,7 +63,9 @@ async function PATCH(request, { params }) {
       return Response.json({ error: "Location not found" }, { status: 404 });
     }
 
-    return Response.json({ location: result[0] });
+    // The only location keeps the business hours (locationHoursSync).
+    const synced = await syncSingleLocationHours(providerId);
+    return Response.json({ location: synced ?? result[0] });
   } catch (error) {
     if (error.status === 403) {
       return Response.json({ error: error.message }, { status: 403 });
@@ -107,6 +110,8 @@ async function DELETE(request, { params }) {
       return Response.json({ error: "Location not found" }, { status: 404 });
     }
 
+    // Down to one location: it now shows the business hours.
+    await syncSingleLocationHours(providerId);
     return Response.json({ success: true });
   } catch (error) {
     if (error.status === 403) {

@@ -72,6 +72,7 @@ const TOP_LEVEL_AREA = Object.freeze({
   services: 'services',
   discover: 'services',
   places: 'services',
+  geocode: 'providers', // business-panel address → map lookup
   'saved-places': 'services',
   'transport-trips': 'services',
   // providers (business side)

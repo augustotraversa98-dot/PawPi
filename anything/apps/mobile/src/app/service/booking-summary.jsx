@@ -1,5 +1,5 @@
 import React, { useRef, useState } from "react";
-import { View, Text, ActivityIndicator, Alert } from "react-native";
+import { View, Text, ActivityIndicator, Alert, Platform } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useRouter, useLocalSearchParams } from "expo-router";
 import { useTranslation } from "react-i18next";
@@ -136,7 +136,12 @@ export default function BookingSummaryScreen() {
         ? `${location.lat},${location.lng}`
         : location?.address;
     if (!query) return;
-    openUrlOrAlert(`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(query)}`);
+    // iPhone → Apple Maps (it ships on every iPhone); everywhere else → Google Maps.
+    openUrlOrAlert(
+      Platform.OS === "ios"
+        ? `https://maps.apple.com/?q=${encodeURIComponent(query)}`
+        : `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(query)}`,
+    );
   };
 
   const messageProvider = () => {
