@@ -146,8 +146,37 @@ describe("renderSiteHtml", () => {
 
   it("ignores a stored colour that is not a hex colour", () => {
     const html = renderSiteHtml(model({ site: { brand_color: "red}body{display:none" } }), { url: URL_ });
-    expect(html).not.toContain("display:none");
+    expect(html).not.toContain("red}body{display:none");
+    expect(html).not.toContain("body{display:none");
     expect(html).toContain(".btn.primary{background:#FF6F61");
+  });
+});
+
+describe("landing-page layout", () => {
+  it("has a sticky nav, section anchors, a phone action bar and motion only behind reduced-motion", () => {
+    const html = renderSiteHtml(model(), { lang: "es", url: URL_, bookUrl: "https://apps.apple.com/x" });
+    expect(html).toContain('<nav class="nav"');
+    expect(html).toContain('href="#servicios"');
+    expect(html).toContain('<div class="mbar">');
+    expect(html).toContain("@media (prefers-reduced-motion:no-preference)");
+    expect(html).toContain("@supports (animation-timeline:view())");
+    // Every keyframe animation is declared inside the no-preference block.
+    const css = html.slice(html.indexOf("<style>"), html.indexOf("</style>"));
+    const before = css.slice(0, css.indexOf("@media (prefers-reduced-motion:no-preference)"));
+    expect(before).not.toMatch(/animation:/);
+    expect(html.match(/<script/g)).toHaveLength(1);
+  });
+
+  it("leaves out what the business has not filled in (no empty sections)", () => {
+    const html = renderSiteHtml(model({ services: [], products: [], site: { whatsapp: null, about: null }, provider: { bio: null } }), {
+      lang: "en",
+      url: URL_,
+    });
+    expect(html).not.toContain('id="servicios"');
+    expect(html).not.toContain('id="productos"');
+    expect(html).not.toContain('id="nosotros"');
+    expect(html).not.toContain('class="marquee"');
+    expect(html).not.toContain("wa.me");
   });
 });
 
