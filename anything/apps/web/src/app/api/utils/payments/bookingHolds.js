@@ -11,12 +11,29 @@ import { BOOKING_PAYMENT_HOLD_MINUTES } from './bookingPayment';
 // owner opening their activity) and by the daily cron as a backstop. NEVER throws: releasing is housekeeping, it must
 // not fail the request that triggered it. Before 0200 is applied it does nothing (checked first, because a failed
 // statement would abort the caller's transaction).
+//
+// The 0200 probe costs a database round trip, and this runs before the owner's and the business's booking lists are
+// read. A positive answer is cached for the life of the process (the function does not go away); a negative one is
+// asked again next time, so the release switches on by itself once 0200 is applied.
+let holdsReleaseReady = false;
+
+async function holdsReleaseSupported() {
+  if (holdsReleaseReady) return true;
+  const [fn] = await sql`
+    SELECT to_regprocedure('app_release_unpaid_booking_holds(integer)') IS NOT NULL AS ok
+  `;
+  holdsReleaseReady = fn?.ok === true;
+  return holdsReleaseReady;
+}
+
+/** Test seam: forget the cached 0200 probe. */
+export function resetBookingHoldsProbe() {
+  holdsReleaseReady = false;
+}
+
 export async function releaseExpiredBookingHolds({ providerId = null } = {}) {
   try {
-    const [fn] = await sql`
-      SELECT to_regprocedure('app_release_unpaid_booking_holds(integer)') IS NOT NULL AS ok
-    `;
-    if (!fn?.ok) return { released: 0 };
+    if (!(await holdsReleaseSupported())) return { released: 0 };
     const rows = await sql`SELECT * FROM app_release_unpaid_booking_holds(${providerId ?? null}::int)`;
     for (const row of rows) {
       await tellOwner(row);
