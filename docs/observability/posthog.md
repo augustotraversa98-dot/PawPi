@@ -52,3 +52,29 @@ Setup:
 2. Update the App Store and Play privacy labels (`docs/app-store-privacy-data-map.md`, PostHog SDK section).
 3. Railway web service: `POSTHOG_APP_ENABLED=true`. A build without the SDK ignores the extra config.
 Needs a native build (EAS); Expo Go and web never load the SDK.
+
+## Readable crash stack traces (source map upload)
+
+Release builds ship minified Hermes bytecode, so a crash stack trace in PostHog shows bundle offsets until the build
+uploads its source maps. The upload is wired in but **off until the credentials exist**:
+
+- `app.config.js` adds the `posthog-react-native/expo` config plugin (JS source maps; `skipOnConflict`, no
+  MainActivity patch) only when `HOG_PERSONAL_API_KEY` and `HOG_PROJECT_ID` are both set. The upload step fails the
+  native build when it cannot authenticate, so without both the plugin stays out and the build is unchanged.
+- `metro.config.js` uses `getPostHogExpoConfig` (Expo's default config + a debug ID in each bundle) under the same
+  condition.
+- `hog` (PostHog's CLI) is a pinned devDependency, so EAS finds it in `node_modules/.bin`.
+
+Turn it on (once):
+
+1. PostHog → avatar → **Personal API keys** → **Create**. Scope: **Error tracking: Write** only. Project: PawPi only.
+2. expo.dev → PawPi → **Environment variables** → add, for *production* and *preview*:
+   - `HOG_PERSONAL_API_KEY` = the key, visibility **Secret**;
+   - `HOG_PROJECT_ID` = `395750`;
+   - `HOG_HOST` = `https://eu.posthog.com`.
+3. Build as usual. PostHog → Error tracking → Settings → **Symbol sets** lists one per build.
+
+Turn it off: delete `HOG_PERSONAL_API_KEY` from EAS. Never commit the key (`.env` is gitignored; CI runs gitleaks).
+OTA updates (`eas update`) do not upload maps automatically: run `npx hog error-tracking upload dist --kind hermes`
+after `npx expo export --dump-sourcemap` if a crash from an OTA bundle needs reading. Native (iOS dSYM / Android NDK)
+symbols are not uploaded yet: add `uploadNativeSymbols: true` to the plugin options if native crashes need them.

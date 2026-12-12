@@ -1,4 +1,4 @@
-**Última actualización:** 10 de diciembre de 2026
+**Última actualización:** 12 de diciembre de 2026
 
 Esta Política de Privacidad explica cómo Tanquetats 2022 ("PawPi", "nosotros") recopila, usa y
 comparte información cuando usás la aplicación móvil PawPi y los servicios relacionados (el
@@ -174,16 +174,38 @@ instalación.
 **Para qué lo usamos**
 
 Solo para corregir errores y mejorar la app. No lo usamos para publicidad, no lo vendemos y no te
-rastreamos entre apps o sitios web de otras empresas. Para esto no usamos ningún SDK de analítica ni
-de publicidad de terceros: la app envía los datos a nuestros propios servidores y los procesamos con
-**Grafana Cloud** (Grafana Labs), un servicio de alojamiento y monitoreo (ver Sección 8). Las
-estadísticas agregadas que graficamos (conteos y tiempos) no contienen los identificadores aleatorios.
+rastreamos entre apps o sitios web de otras empresas. No usamos ningún SDK de publicidad. La app
+envía estos eventos a nuestros propios servidores y los procesamos con **Grafana Cloud** (Grafana
+Labs), un servicio de alojamiento y monitoreo, y con **PostHog** (PostHog, EU Cloud), un servicio de
+analítica de producto (ver Sección 8). Las estadísticas agregadas que graficamos (conteos y tiempos)
+no contienen los identificadores aleatorios.
 
 Por separado, nuestros servidores envían a Grafana Cloud registros técnicos básicos de las solicitudes
 que atienden: el tipo de pantalla o de endpoint (no la dirección completa), el código de resultado,
 cuánto tardó y una referencia de la solicitud. Estos registros no incluyen tu dirección IP, cuenta,
 nombre, correo, nada de lo que va después de un "?" en la dirección ni el contenido de tus solicitudes,
-y se usan solo para detectar caídas y errores.
+y se usan solo para detectar caídas y errores. Nuestros servidores también envían a PostHog un registro
+técnico de cada solicitud que hacen a nuestro proveedor de IA: qué función la hizo, el modelo, cuánto
+tardó, su tamaño en tokens, su costo y si funcionó, nunca el texto enviado o recibido.
+
+**Informes de fallos y grabaciones de pantalla enmascaradas**
+
+En las apps de iOS y Android, el mismo interruptor también activa el kit de software de PostHog, que
+usamos para:
+
+- informes de fallos y errores: cuando la app se cierra o tiene un error, el mensaje del error, en qué
+  parte de nuestro código ocurrió (un registro técnico de la pila de llamadas), la versión de la app y
+  del sistema, y el modelo del dispositivo;
+- grabaciones enmascaradas de cómo se usan las pantallas de la app, para ver dónde se traba la gente.
+  Todo el texto, todo lo que escribís, todas las fotos e imágenes y los selectores del sistema se
+  tapan con bloques en tu teléfono antes de enviar nada, así que una grabación muestra la estructura
+  de las pantallas, no lo que hay en ellas. No se graban los registros de consola ni las solicitudes
+  de red;
+- interruptores de funciones, que nos permiten activar una función nueva de a poco o apagarla rápido.
+
+Estos datos se asocian a un ID aleatorio creado por el kit, nunca a tu cuenta, nombre, correo ni
+mascotas. PostHog está configurado para no armar un perfil tuyo, no guardar tu dirección IP y no
+deducir tu ubicación a partir de ella.
 
 **Tu control**
 
@@ -191,7 +213,9 @@ Está activado por defecto y podés desactivarlo cuando quieras en **Ajustes →
 (anónimo)**. Al desactivarlo, la app deja de enviar datos, borra lo que estaba esperando para
 enviarse y elimina de tu dispositivo el ID de instalación. (Envía una última señal de que lo
 desactivaste, para que podamos contar cuántas personas lo hacen.) Si más adelante lo volvés a activar,
-la app empieza de cero con un ID aleatorio nuevo, sin relación con el anterior. Tu elección se guarda
+la app empieza de cero con un ID aleatorio nuevo, sin relación con el anterior. Desactivarlo también
+detiene los informes de fallos, las grabaciones de pantalla y los interruptores de funciones descritos
+arriba. Tu elección se guarda
 en tu dispositivo, incluso si cerrás sesión. Desinstalar la app puede no eliminar el ID de instalación
 en todos los dispositivos, así que el interruptor es la forma confiable de quitarlo.
 
@@ -425,6 +449,7 @@ nombre bajo contrato, solo según sea necesario:
 - **Apple** — Finalidad: Iniciar sesión con Apple, si lo elegís; y, en iPhone, los mapas y la búsqueda de direcciones integrados en iOS (Apple Maps); Datos involucrados: Para iniciar sesión, el perfil básico que Apple nos comparte (nombre y correo, según tus elecciones, incluido el correo de retransmisión privada de Apple). Para los mapas, la zona que ves y las coordenadas que pedís convertir en una dirección las procesan los servicios del sistema de Apple. [Política de privacidad de Apple](https://www.apple.com/legal/privacy/)
 - **Google** — Finalidad: Iniciar sesión con Google, si lo elegís; Datos involucrados: El perfil básico que Google nos comparte (nombre y correo, según tus elecciones). [Política de privacidad de Google](https://policies.google.com/privacy)
 - **Grafana Cloud** (Grafana Labs) — Finalidad: Alojamiento y monitoreo de los datos anónimos de uso y diagnóstico descritos en la Sección 5; Datos involucrados: Eventos y estadísticas anónimos de uso y diagnóstico, asociados solo a identificadores aleatorios — sin nombre, correo, cuenta, mascotas, contenido ni ubicación
+- **PostHog** (PostHog Inc., EU Cloud, alojado en Fráncfort, Alemania) — Finalidad: Analítica de producto, informes de fallos y errores, grabaciones de pantalla enmascaradas e interruptores de funciones descritos en la Sección 5, y registros técnicos de nuestras solicitudes a nuestro proveedor de IA; Datos involucrados: Eventos anónimos de uso, mensajes de error y registros de pila, grabaciones de pantalla enmascaradas y versiones de app/dispositivo, asociados solo a identificadores aleatorios — sin nombre, correo, cuenta, mascotas, contenido, dirección IP ni ubicación
 - **Daily** (Daily.co) — Finalidad: Videollamadas de las consultas de telesalud veterinaria; Datos involucrados: Cuando te unís a una videoconsulta, Daily procesa el nombre de tu cuenta (que ve la otra persona), tu audio y video, los mensajes de chat y la pantalla que compartas durante la llamada, y datos técnicos de conexión como tu dirección IP. [Política de privacidad de Daily](https://www.daily.co/privacy/)
 - **Expo** (actualizaciones de la app) — Finalidad: Verificar y entregar actualizaciones del código de la app; Datos involucrados: Al iniciar, la app le pregunta al servicio de actualizaciones de Expo si hay una actualización disponible y le envía la versión de la app y los identificadores de actualización, tu plataforma (iOS o Android), el canal de actualización, un identificador aleatorio del cliente y tu dirección IP. [Política de privacidad de Expo](https://expo.dev/privacy)
 - **OpenStreetMap Foundation** (Nominatim) — Finalidad: Convertir en coordenadas de mapa el nombre de un lugar o una dirección que escribís cuando usás el filtro "buscar una ubicación" en Servicios; Datos involucrados: El texto que escribís en esa búsqueda y tu dirección IP, enviados directamente desde tu dispositivo. [Política de privacidad de la Fundación OpenStreetMap](https://osmfoundation.org/wiki/Privacy_Policy)

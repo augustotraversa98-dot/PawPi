@@ -9,6 +9,9 @@ const path = require("node:path");
 //   GOOGLE_MAPS_ANDROID_API_KEY   EAS *string* env var → Maps SDK for Android key (in-app maps)
 // With neither set the app still builds and runs: remote push stays off and maps degrade to an
 // "Open in Maps" card (see src/utils/mapsAvailable.js).
+//   HOG_PERSONAL_API_KEY + HOG_PROJECT_ID (+ HOG_HOST)  EAS *secret* env vars → upload JS source maps to PostHog so
+//                                 crash stack traces read as our real files and lines (docs/observability/posthog.md).
+//                                 Without both, the PostHog build plugin is left out and the build is unchanged.
 
 // Permissions that libraries merge into the manifest but PawPi never uses. Blocking them keeps the
 // Play listing honest (and avoids Google Play's photo/video permission declaration, because the
@@ -49,6 +52,18 @@ function iosOnlyLocales(locales) {
   );
 }
 
+// PostHog source map upload runs inside the native build (Xcode bundle phase / Gradle task) and FAILS the build when it
+// cannot authenticate, so the plugin is added only when the credentials are present. The key needs only the
+// `error_tracking:write` scope. skipOnConflict: a rebuild of the same bundle does not fail on an existing upload.
+// patchMainActivityNewIntent off: we take the source map upload only, not the plugin's MainActivity change.
+function posthogSourceMapsEnabled(env = process.env) {
+  return Boolean(env.HOG_PERSONAL_API_KEY && env.HOG_PROJECT_ID);
+}
+const POSTHOG_EXPO_PLUGIN = [
+  "posthog-react-native/expo",
+  { skipOnConflict: true, patchMainActivityNewIntent: false },
+];
+
 module.exports = ({ config }) => {
   const plugins = (config.plugins || []).map((plugin) => {
     const name = Array.isArray(plugin) ? plugin[0] : plugin;
@@ -56,6 +71,7 @@ module.exports = ({ config }) => {
     const options = Array.isArray(plugin) ? plugin[1] || {} : {};
     return ["expo-notifications", { ...options, icon: NOTIFICATION_ICON, color: BRAND_CORAL }];
   });
+  if (posthogSourceMapsEnabled()) plugins.push(POSTHOG_EXPO_PLUGIN);
 
   const android = {
     ...config.android,
@@ -77,3 +93,4 @@ module.exports = ({ config }) => {
 };
 
 module.exports.ANDROID_BLOCKED_PERMISSIONS = ANDROID_BLOCKED_PERMISSIONS;
+module.exports.posthogSourceMapsEnabled = posthogSourceMapsEnabled;

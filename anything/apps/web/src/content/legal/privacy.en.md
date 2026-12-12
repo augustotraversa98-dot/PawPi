@@ -1,4 +1,4 @@
-**Last updated:** December 10, 2026
+**Last updated:** December 12, 2026
 
 This Privacy Policy explains how Tanquetats 2022 ("PawPi," "we," "us") collects, uses, and
 shares information when you use the PawPi mobile app and related services (the "Service"). PawPi is
@@ -163,15 +163,35 @@ cannot tell which person an install belongs to.
 **What we use it for**
 
 Only to fix bugs and improve the app. We do not use it for advertising, we do not sell it, and we do
-not track you across other companies' apps or websites. We do not use a third-party analytics or
-advertising SDK for this: the app sends the data to our own servers, and we process it with
-**Grafana Cloud** (Grafana Labs), a hosting and monitoring service (see Section 8). The aggregated
-statistics we chart (counts and timings) do not contain the random identifiers.
+not track you across other companies' apps or websites. We do not use any advertising SDK. The app
+sends these events to our own servers, and we process them with **Grafana Cloud** (Grafana Labs), a
+hosting and monitoring service, and **PostHog** (PostHog, EU Cloud), a product analytics service (see
+Section 8). The aggregated statistics we chart (counts and timings) do not contain the random
+identifiers.
 
 Separately, our servers send Grafana Cloud basic technical records of the requests they handle: the
 type of screen or endpoint (not the full address), the result code, how long it took, and a request
 reference. These records leave out your IP address, account, name, email, anything in the address
 after a "?", and the content of your requests, and they are used only to detect outages and errors.
+Our servers also send PostHog a technical record of each request they make to our AI provider: which
+feature made it, the model, how long it took, its size in tokens, its cost and whether it worked,
+never the text that was sent or received.
+
+**Crash reports and masked screen recordings**
+
+In the iOS and Android apps, the same switch also turns on PostHog's software kit, which we use for:
+
+- crash and error reports: when the app crashes or hits an error, the error message, where in our
+  code it happened (a technical stack trace), the app and system version, and the device model;
+- masked recordings of how the app's screens are used, so we can see where people get stuck. All
+  text, everything you type, all photos and images, and system pickers are covered with blocks on
+  your phone before anything is sent, so a recording shows the layout of the screens, not what is
+  on them. Console logs and network requests are not recorded;
+- feature switches, which let us turn a new feature on gradually or switch it off quickly.
+
+This data is tied to a random ID created by the kit, never to your account, name, email or pets.
+PostHog is set up not to build a profile of you, not to store your IP address, and not to work out
+your location from it.
 
 **Your control**
 
@@ -179,7 +199,9 @@ This is on by default, and you can turn it off at any time in **Settings → Hel
 (anonymous)**. When you switch it off, the app stops sending data, clears anything still waiting to
 be sent, and deletes the install ID from your device. (It sends one last signal that you opted out,
 so we can count opt-outs.) If you switch it back on later, the app starts over with a new random ID
-that is not connected to the old one. Your choice is kept on your device, even if you log out.
+that is not connected to the old one. Switching it off also stops the crash reports, screen
+recordings and feature switches described above. Your choice is kept on your device, even if you log
+out.
 Deleting the app may not remove the install ID on every device, so the switch is the reliable way to
 remove it.
 
@@ -402,6 +424,7 @@ contract, only as needed:
 - **Apple** — Purpose: Sign in with Apple, if you choose it; and, on iPhone, the maps and address lookup built into iOS (Apple Maps); Data involved: For sign-in, the basic profile Apple shares with us (name and email, subject to your choices, including Apple's private-relay email). For maps, the area you view and any coordinates you ask to turn into a street address are handled by Apple's system services. [Apple's privacy policy](https://www.apple.com/legal/privacy/)
 - **Google** — Purpose: Sign in with Google, if you choose it; Data involved: The basic profile Google shares with us (name and email, subject to your choices). [Google's privacy policy](https://policies.google.com/privacy)
 - **Grafana Cloud** (Grafana Labs) — Purpose: Hosting and monitoring of the anonymous usage and diagnostics data described in Section 5; Data involved: Anonymous usage and diagnostics events and statistics, tied only to random identifiers — no name, email, account, pet, content, or location data
+- **PostHog** (PostHog Inc., EU Cloud, hosted in Frankfurt, Germany) — Purpose: Product analytics, crash and error reports, masked screen recordings and feature switches described in Section 5, and technical records of our requests to our AI provider; Data involved: Anonymous usage events, error messages and stack traces, masked screen recordings and device/app versions, tied only to random identifiers — no name, email, account, pet, content, IP address, or location data
 - **Daily** (Daily.co) — Purpose: Video calls for veterinary telehealth consultations; Data involved: When you join a video consultation, Daily handles your account name (shown to the other participant), your audio and video, any chat messages and any screen you share during the call, and technical connection data such as your IP address. [Daily's privacy policy](https://www.daily.co/privacy/)
 - **Expo** (app updates) — Purpose: Checking for and delivering updates to the app's code; Data involved: When the app starts, it asks Expo's update service whether an update is available and sends the app version and update identifiers, your platform (iOS or Android), the update channel, a random client identifier, and your IP address. [Expo's privacy policy](https://expo.dev/privacy)
 - **OpenStreetMap Foundation** (Nominatim) — Purpose: Turning a place name or address you type into map coordinates when you use the "search a location" filter in Services; Data involved: The text you type in that search and your IP address, sent directly from your device. [OpenStreetMap Foundation privacy policy](https://osmfoundation.org/wiki/Privacy_Policy)
