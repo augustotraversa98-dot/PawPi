@@ -131,6 +131,8 @@ export function useLogWalk() {
           pottyEvents: walkData.pottyEvents,
           routeOrLocation: walkData.route || walkData.location,
           notes: walkData.notes,
+          // A walk logged afterwards (QA 2026-12-12 R2-12); absent = now.
+          ...(walkData.startTime ? { startTime: walkData.startTime } : {}),
         }),
       });
 

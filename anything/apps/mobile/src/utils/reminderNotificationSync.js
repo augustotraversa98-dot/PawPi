@@ -5,6 +5,24 @@ import {
 } from "./notificationGenerator";
 import useRemindersStore from "@/store/remindersStore";
 import useSocialPetStore from "@/store/socialPetStore";
+import { getI18n } from "react-i18next";
+import { copyLanguage } from "./generatedCopy";
+
+/**
+ * Pure: the text patch for a bell row that was written in another language than the current one, or null.
+ * Only a row still waiting for an answer (no status) is rewritten: an answered row keeps its history. Switching the
+ * app to English left "Hora de la medicación · Marcar aplicada" in the bell (QA 2026-12-12 R2-08).
+ */
+export function languageRefreshPatch(row, regenerated, lang) {
+  if (!row || !regenerated || !lang || row.status) return null;
+  if ((row.lang ?? null) === lang) return null;
+  return {
+    title: regenerated.title,
+    message: regenerated.message,
+    actionLabel: regenerated.actionLabel,
+    lang,
+  };
+}
 
 /**
  * Sync reminders with notification center
@@ -36,10 +54,13 @@ export function syncRemindersToNotifications() {
         (n) => n.reminderId === reminder.id,
       );
 
-      if (
-        !existingNotif &&
-        shouldCreateNotification(reminder, existingNotifications)
-      ) {
+      if (existingNotif) {
+        const lang = copyLanguage();
+        if (lang && existingNotif.lang !== lang && !existingNotif.status) {
+          const patch = languageRefreshPatch(existingNotif, generateNotificationFromReminder(reminder), lang);
+          if (patch) socialStore.updateNotification(existingNotif.id, patch);
+        }
+      } else if (shouldCreateNotification(reminder, existingNotifications)) {
         const notification = generateNotificationFromReminder(reminder);
         if (notification) {
           socialStore.addNotification(notification);
@@ -64,7 +85,24 @@ export function startReminderNotificationSync() {
     syncRemindersToNotifications();
   }, 60000); // 60 seconds
 
-  return () => clearInterval(interval);
+  // A language switch rewrites the rows still waiting right away (not up to a minute later).
+  let i18n = null;
+  const onLanguage = () => syncRemindersToNotifications();
+  try {
+    i18n = getI18n();
+    i18n?.on?.("languageChanged", onLanguage);
+  } catch {
+    i18n = null;
+  }
+
+  return () => {
+    clearInterval(interval);
+    try {
+      i18n?.off?.("languageChanged", onLanguage);
+    } catch {
+      // nothing to undo
+    }
+  };
 }
 
 /**

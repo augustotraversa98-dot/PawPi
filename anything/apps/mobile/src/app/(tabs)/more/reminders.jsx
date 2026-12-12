@@ -4,7 +4,7 @@ import { View, Text, TouchableOpacity } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useRouter, useLocalSearchParams } from "expo-router";
 import { useTranslation } from "react-i18next";
-import { ArrowLeft, Repeat, Settings } from "lucide-react-native";
+import { ArrowLeft, Bell, Repeat } from "lucide-react-native";
 
 // Import only Routines and Settings tabs
 import RoutinesTab from "@/components/Health/Reminders/RoutinesTab";
@@ -131,7 +131,7 @@ export default function RemindersRoutinesScreen() {
         }}
       >
         <TabButton tab={TABS.ROUTINES} label={t("remindersScreen.tabRoutines")} icon={Repeat} />
-        <TabButton tab={TABS.SETTINGS} label={t("remindersScreen.tabSettings")} icon={Settings} />
+        <TabButton tab={TABS.SETTINGS} label={t("remindersScreen.tabSettings")} icon={Bell} />
       </View>
 
       {/* Tab Content */}

@@ -57,6 +57,16 @@ jest.mock("./DailyShareButton", () => {
   };
 });
 
+// Barks render nested in the post; record what the post asks of them.
+jest.mock("./BarkModal", () => {
+  const React = require("react");
+  const { Text } = require("react-native");
+  return {
+    BarkModal: ({ visible, focusInput }) =>
+      visible ? React.createElement(Text, { testID: "nested-barks" }, focusInput ? "focus" : "read") : null,
+  };
+});
+
 // The live window size (useWindowDimensions); tests change it to check the photo follows it.
 let mockWindowWidth = 390;
 jest.mock("react-native/Libraries/Utilities/useWindowDimensions", () => ({
@@ -303,4 +313,27 @@ test("byline: owner and time joined by a dot; no dangling dot when the time is m
   const noTime = render(<PostDetailModal visible post={{ ...post, username: "Alex Rivera" }} />);
   expect(noTime.getByText("by Alex Rivera")).toBeTruthy();
   expect(noTime.queryByText(/·\s*$/)).toBeNull();
+});
+
+// QA 2026-12-12 R2-03: "Add a bark" closed the post and opened the comments over the Feed, without
+// the keyboard. The comments now open ON the post, ready to type; the count opens them to read.
+describe("barks open over the post", () => {
+  it("'Add a bark' opens them on top, with the comment box focused, and keeps the post open", () => {
+    const onClose = jest.fn();
+    const { getByTestId, queryByTestId } = render(
+      <PostDetailModal visible post={post} liked={false} onClose={onClose} onToggleLike={() => {}} />,
+    );
+    expect(queryByTestId("nested-barks")).toBeNull();
+    fireEvent.press(getByTestId("post-detail-add-bark"));
+    expect(getByTestId("nested-barks").props.children).toBe("focus");
+    expect(onClose).not.toHaveBeenCalled();
+  });
+
+  it("the barks count opens them to read (no keyboard)", () => {
+    const { getByTestId } = render(
+      <PostDetailModal visible post={post} liked={false} onClose={() => {}} onToggleLike={() => {}} />,
+    );
+    fireEvent.press(getByTestId("post-detail-barks-count"));
+    expect(getByTestId("nested-barks").props.children).toBe("read");
+  });
 });

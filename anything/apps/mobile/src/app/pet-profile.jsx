@@ -717,7 +717,8 @@ export default function PetProfileScreen({ embedded = false }) {
               key: "followers",
               value: stats?.followers ?? 0,
               label: t("storefront.social.followers"),
-              color: COLORS.sageDark,
+              // Brand brown like the other counts (it was off-brand green, R2-07).
+              color: COLORS.warmBrown,
               // Nothing to show at 0 → render a plain (non-tappable) pill instead of a dead tap
               // (QA 2026-10-16 bug 06).
               onPress:
@@ -981,10 +982,8 @@ export default function PetProfileScreen({ embedded = false }) {
         }}
         onClose={() => setDetailPost(null)}
         onToggleLike={handleToggleLike}
-        onOpenBarks={() => {
-          setBarkPost(detailPost);
-          setDetailPost(null);
-        }}
+        // Barks open over the post, which already carries a caption just edited (QA night N-03).
+        onBarkAdded={() => refetch()}
         onOpenProfile={() => setDetailPost(null)}
       />
 

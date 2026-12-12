@@ -43,12 +43,11 @@ jest.mock("@/components/RefreshableScrollView", () => {
 jest.mock("@/components/Feed/PostDetailModal", () => {
   const { View, Pressable, Text } = require("react-native");
   return {
-    PostDetailModal: ({ visible, post, onSaveCaption, onOpenBarks }) =>
+    PostDetailModal: ({ visible, post, onSaveCaption }) =>
       visible ? (
         <View>
           <Text testID="detail-caption">{post?.caption}</Text>
           <Pressable testID="detail-save-caption" onPress={() => onSaveCaption("New caption")} />
-          <Pressable testID="detail-open-barks" onPress={onOpenBarks} />
         </View>
       ) : null,
   };
@@ -148,8 +147,6 @@ test("Barks opened after a caption edit shows the new caption", async () => {
     fireEvent.press(getByTestId("detail-save-caption"));
   });
   expect(mockUpdateCaption).toHaveBeenCalledWith({ postId: 31, caption: "New caption" });
+  // Barks open over the post from this same `post` (QA 2026-12-12 R2-03), so they show it too.
   expect(getByTestId("detail-caption").props.children).toBe("New caption");
-
-  fireEvent.press(getByTestId("detail-open-barks"));
-  expect(getByTestId("barks-caption").props.children).toBe("New caption");
 });

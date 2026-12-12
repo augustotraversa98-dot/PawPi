@@ -21,6 +21,17 @@ function fill(template, vars) {
   );
 }
 
+// The language generated text is written in right now ("en", "es"), or null when i18n is not running.
+// Stored rows keep it, so a later language switch can tell which rows to rewrite.
+export function copyLanguage() {
+  try {
+    const lng = getI18n()?.language;
+    return typeof lng === "string" && lng ? lng.slice(0, 2) : null;
+  } catch {
+    return null;
+  }
+}
+
 export function gt(key, fallback = "", vars) {
   try {
     const value = getI18n()?.t?.(key, vars);

@@ -523,10 +523,10 @@ export default function PostWalkFeedbackModal({
                             paddingVertical: 10,
                             borderRadius: 10,
                             backgroundColor:
-                              pottyPoo === count ? "#8D6E63" : C.sand,
+                              pottyPoo === count ? COLORS.warmBrown : C.sand,
                             borderWidth: 1.5,
                             borderColor:
-                              pottyPoo === count ? "#8D6E63" : C.peach,
+                              pottyPoo === count ? COLORS.warmBrown : C.peach,
                             alignItems: "center",
                           }}
                         >
@@ -564,10 +564,10 @@ export default function PostWalkFeedbackModal({
                             paddingVertical: 10,
                             borderRadius: 10,
                             backgroundColor:
-                              pottyPee === count ? "#42A5F5" : C.sand,
+                              pottyPee === count ? COLORS.coral : C.sand,
                             borderWidth: 1.5,
                             borderColor:
-                              pottyPee === count ? "#42A5F5" : C.peach,
+                              pottyPee === count ? COLORS.coral : C.peach,
                             alignItems: "center",
                           }}
                         >

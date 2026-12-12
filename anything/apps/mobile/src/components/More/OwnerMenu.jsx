@@ -13,6 +13,7 @@ import { markExpectedNavigation } from "@/telemetry/navExpect";
 import { clearAccountStorage } from "@/utils/accountStorage";
 import { watchMenuReturn } from "@/utils/menuReturn";
 import { SheetModal } from "@/components/SheetModal";
+import { PawMark } from "@/components/ui/PawMark";
 
 const C = {
   coral: COLORS.coral,
@@ -82,7 +83,8 @@ export function OwnerMenu() {
     ]);
   };
 
-  const MenuItem = ({ title, color, emoji, onPress }) => (
+  // `mark`: the brand paw (PawMark) instead of an emoji; the 🐾 emoji is never the paw mark (brand rule 1, R2-19).
+  const MenuItem = ({ title, color, emoji, mark = false, onPress }) => (
     <TouchableOpacity
       onPress={onPress}
       activeOpacity={0.9}
@@ -116,7 +118,7 @@ export function OwnerMenu() {
           marginRight: 14,
         }}
       >
-        <Text style={{ fontSize: 22 }}>{emoji}</Text>
+        {mark ? <PawMark size={22} color={COLORS.coral} /> : <Text style={{ fontSize: 22 }}>{emoji}</Text>}
       </View>
       <Text
         style={{ flex: 1, fontSize: 16, fontWeight: "700", color: C.warmBrown }}
@@ -264,8 +266,8 @@ export function OwnerMenu() {
               />
               <MenuItem
                 title={t("ownerMenu.dogProfile")}
-                emoji="🐾"
-                color={C.terracotta}
+                mark
+                color={COLORS.coral}
                 onPress={() => goMenu("/(tabs)/more/profile")}
               />
               <MenuItem
