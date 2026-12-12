@@ -256,6 +256,25 @@ describe("R4-2 outside-the-flow taps", () => {
     }
   });
 
+  test("a tap that arrives while sign-in or onboarding is on screen does not open the inbox over it", () => {
+    registerNotificationTapRouting();
+    markNavigationReady("/onboarding-photo");
+    responseListener(response("late-1", { type: "booking_confirmed" }));
+    expect(mockPush).not.toHaveBeenCalled();
+    markNavigationReady("/(tabs)");
+    responseListener(response("late-2", { type: "booking_confirmed" }));
+    expect(mockPush).toHaveBeenCalledWith({ pathname: "/service/past-bookings" });
+  });
+
+  test("a response with no notification behind it (an app opened by a link) opens nothing", async () => {
+    mockGetLast.mockResolvedValue({ notification: { request: { content: { data: {} } } } });
+    registerNotificationTapRouting();
+    markNavigationReady("/(tabs)");
+    await flush();
+    responseListener({ actionIdentifier: "expo.modules.notifications.actions.DEFAULT" });
+    expect(mockPush).not.toHaveBeenCalled();
+  });
+
   test("a family-sharing tap marks the sharing lists and pets stale before opening the screen", () => {
     markNavigationReady();
     registerNotificationTapRouting();

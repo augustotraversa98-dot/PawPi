@@ -28,8 +28,10 @@ export function authReturnUrl({ platform, env = BUILD_ENV } = {}) {
   return AUTH_RETURN_URL;
 }
 
-// How long to keep looking for the sign-in link after the browser session already reported "dismissed".
-export const LATE_RETURN_MS = 2000;
+// How long to keep looking for the sign-in link after the browser session already reported "dismissed". 8 s: on a slow
+// device (BlueStacks) the router can take a few seconds to open the auth-callback route, and the BlueStacks test that
+// signed in used this wait. A real cancel just keeps the button spinning a little longer.
+export const LATE_RETURN_MS = 8000;
 const LATE_POLL_MS = 100;
 
 // The sign-in in progress (at most one), so the /app/auth-callback route can hand it the link. Null otherwise: a link

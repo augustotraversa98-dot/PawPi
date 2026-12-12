@@ -236,6 +236,9 @@ export function pushTapRoute(data) {
 
 let navigationReady = false;
 let pending = null;
+// Where the EntryPoint last sent the person. A tap that arrives while that is sign-in or onboarding is dropped, as a
+// parked one is (see markNavigationReady).
+let readyDestination = null;
 const delivered = new Set();
 
 // A snooze from the alert's button must run once: the response that launched the app is handed back again by
@@ -324,6 +327,7 @@ const OUTSIDE_APP = /^\/(welcome|onboarding)/;
  */
 export function markNavigationReady(destination) {
   navigationReady = true;
+  readyDestination = typeof destination === "string" ? destination : null;
   if (pending) {
     const route = pending;
     pending = null;
@@ -360,6 +364,9 @@ const DEFAULT_ACTION = Notifications.DEFAULT_ACTION_IDENTIFIER ?? "expo.modules.
 
 function deliver(response) {
   const request = response?.notification?.request;
+  // Not a notification the person tapped: on Android an app opened by a link (the Google sign-in App Link) can surface a
+  // "response" with no notification behind it. Opening the inbox for it would put the bell over onboarding.
+  if (!request?.identifier) return;
   const key = responseKey(response);
   if (key) {
     if (delivered.has(key)) return; // the launch tap can arrive via both paths
@@ -392,8 +399,8 @@ function deliver(response) {
       ? reminderActionRoute(data, action)
       : pushTapRoute(data);
   if (!route) return;
-  if (navigationReady) navigate(route);
-  else pending = route;
+  if (!navigationReady) pending = route;
+  else if (!(readyDestination && OUTSIDE_APP.test(readyDestination))) navigate(route);
 }
 
 /**
@@ -427,5 +434,6 @@ export function registerSharingNotificationRefresh(queryClient) {
 export function __resetNotificationDeepLinkForTests() {
   navigationReady = false;
   pending = null;
+  readyDestination = null;
   delivered.clear();
 }
