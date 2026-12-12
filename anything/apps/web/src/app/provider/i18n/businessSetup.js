@@ -2,7 +2,7 @@
 // hours, services and products for them to accept or edit (Profile page).
 
 // Brand names, the same in both languages.
-export const SAME_IN_BOTH = ["review.instagram", "review.facebook"];
+export const SAME_IN_BOTH = ["review.instagram", "review.facebook", "site.looks.clinico"];
 
 export default {
   en: {
@@ -81,7 +81,7 @@ export default {
       colourNone: "Pick your colour",
       colourReset: "Use PawPi colours",
       look: "Look",
-      looks: { calido: "Warm", clinico: "Clinical", jugueton: "Playful" },
+      looks: { calido: "Modern", clinico: "Editorial", jugueton: "Shop" },
       unavailable: "Websites are not switched on yet. Check back soon.",
       colourLater: "Your own colour isn't switched on yet. Everything else was saved.",
     },
@@ -182,7 +182,7 @@ export default {
       colourNone: "Elegí tu color",
       colourReset: "Usar los colores de PawPi",
       look: "Estilo",
-      looks: { calido: "Cálido", clinico: "Clínico", jugueton: "Juguetón" },
+      looks: { calido: "Moderno", clinico: "Editorial", jugueton: "Tienda" },
       unavailable: "Los sitios web todavía no están activados. Volvé a mirar pronto.",
       colourLater: "Tu propio color todavía no está activado. Guardamos todo lo demás.",
     },

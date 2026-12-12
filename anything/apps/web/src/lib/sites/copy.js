@@ -56,6 +56,9 @@ export const SITE_COPY = {
     fromPrice: "desde {price}",
     directions: "Cómo llegar",
     follow: "Seguinos",
+    statRating: "Puntaje promedio",
+    servicesIntro: "Precio y duración de cada servicio, siempre al día.",
+    menuHead: "Servicios y precios",
     website: "Sitio web",
   },
   en: {
@@ -110,6 +113,9 @@ export const SITE_COPY = {
     fromPrice: "from {price}",
     directions: "Get directions",
     follow: "Follow us",
+    statRating: "Average rating",
+    servicesIntro: "The price and length of every service, always up to date.",
+    menuHead: "Services and prices",
     website: "Website",
   },
 };
