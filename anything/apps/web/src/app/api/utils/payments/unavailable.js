@@ -10,7 +10,13 @@ const MESSAGES = {
   es: "Los pagos en línea todavía no están disponibles. No se cobró nada.",
 };
 
-export function paymentsUnavailableResponse(request) {
+// `cause` (optional) says WHY on the server log only: the error name + its message, which names the missing setting
+// (e.g. "PAYMENTS_TOKEN_KEY is not set") and never carries a key, token or value. Without it a 503 was silent in the logs.
+export function paymentsUnavailableResponse(request, cause) {
+  console.warn(
+    "[payments] not configured (503):",
+    cause ? `${cause.name ?? "Error"}: ${cause.message ?? ""}` : "rail keys missing",
+  );
   return Response.json(
     {
       error: MESSAGES[pickLocale(request)],
