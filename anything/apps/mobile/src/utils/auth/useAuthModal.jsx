@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from "react";
 import { COLORS } from "@/constants/theme";
-import { Modal, View, Pressable, Platform } from "react-native";
+import { View, Pressable, Platform } from "react-native";
 import { router } from "expo-router";
 import { ArrowLeft } from "lucide-react-native";
 import { create } from "zustand";
@@ -11,6 +11,7 @@ import { useAuthStore, useAuthModal } from "./store";
 import { trackFunnel } from "@/telemetry/track";
 import { useFormTelemetry } from "@/telemetry/useFormTelemetry";
 import { translate } from "@/utils/appAlert";
+import { SheetModal } from "@/components/SheetModal";
 
 export const SOCIAL_HIDE_SCROLL_Y = 72;
 export const SOCIAL_SHOW_SCROLL_Y = 16;
@@ -77,7 +78,7 @@ export const AuthModal = () => {
   }
 
   return (
-    <Modal visible={isOpen && !auth} transparent={true} animationType="slide" onRequestClose={close}>
+    <SheetModal visible={isOpen && !auth} transparent={true} animationType="slide" onRequestClose={close}>
       <View
         style={{
           position: "absolute",
@@ -116,7 +117,7 @@ export const AuthModal = () => {
           <ArrowLeft size={22} color={COLORS.warmBrown} />
         </Pressable>
       </View>
-    </Modal>
+    </SheetModal>
   );
 };
 

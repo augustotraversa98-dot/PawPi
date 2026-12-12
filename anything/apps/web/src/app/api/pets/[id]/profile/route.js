@@ -74,18 +74,26 @@ async function GET(request, { params }) {
     const pet = presentPublicPet({ ...columns, ...estimateColumnsOf(_row) });
     const petId = pet.id;
 
+    // SPEED (health sweep 2026-12-12: this was the slowest route): the reads below are independent of each other, so
+    // they go out together in two waves instead of one cross-region round trip each. Statements on the request
+    // transaction are pipelined by porsager, so a wave costs about one round trip. The gates still decide before
+    // anything is returned: wave 1 is only the gates (moderation + privacy), so a hidden or private profile triggers
+    // no stats, owner or moments reads at all.
+    //
     // Moderation (T3): a banned owner's, or a blocked user's (either direction), pet
     // profile is invisible — 404 like a missing pet (don't leak that it exists).
-    const guardRows = await sql`
-      SELECT (banned_at IS NOT NULL) AS banned,
-             app_user_is_blocked(current_app_user_id(), ${owner_user_id}) AS blocked
-      FROM user_profiles WHERE id = ${owner_user_id} LIMIT 1
-    `;
+    const [guardRows, privacy] = await Promise.all([
+      sql`
+        SELECT (banned_at IS NOT NULL) AS banned,
+               app_user_is_blocked(current_app_user_id(), ${owner_user_id}) AS blocked
+        FROM user_profiles WHERE id = ${owner_user_id} LIMIT 1
+      `,
+      petPrivacyFor(pet.id),
+    ]);
     if (guardRows.length === 0 || guardRows[0].banned || guardRows[0].blocked) {
       return Response.json({ error: "Pet not found" }, { status: 404 });
     }
 
-    const privacy = await petPrivacyFor(pet.id);
     if (!privacy.canView) {
       const ownerCard = await sql`
         SELECT id, full_name, avatar_url FROM user_profiles WHERE id = ${owner_user_id} LIMIT 1
@@ -106,13 +114,48 @@ async function GET(request, { params }) {
     }
     const isPrivate = privacy.isPrivate;
 
-    // Owner (via pets.owner_user_id = user_profiles.id).
-    const ownerRows = await sql`
-      SELECT id, full_name, avatar_url
-      FROM user_profiles
-      WHERE id = ${owner_user_id}
-      LIMIT 1
-    `;
+    // Wave 2: owner, stats, the follow check and the daily-moments gate, all at once.
+    const [ownerRows, statRows, followRows, viewer] = await Promise.all([
+      // Owner (via pets.owner_user_id = user_profiles.id).
+      sql`
+        SELECT id, full_name, avatar_url
+        FROM user_profiles
+        WHERE id = ${owner_user_id}
+        LIMIT 1
+      `,
+      // Aggregate stats. Zero when there's nothing — no fabricated counts.
+      sql`
+        SELECT
+          (SELECT COUNT(*)::int FROM posts WHERE pet_id = ${petId}) AS total_posts,
+          (SELECT COUNT(*)::int FROM post_paws pp
+             JOIN posts po ON po.id = pp.post_id
+            WHERE po.pet_id = ${petId}) AS total_paws,
+          (SELECT COUNT(*)::int FROM post_barks pb
+             JOIN posts po ON po.id = pb.post_id
+            WHERE po.pet_id = ${petId}) AS total_barks,
+          (SELECT COUNT(*)::int FROM pet_follows WHERE followed_pet_id = ${petId}) AS followers,
+          (SELECT COUNT(*)::int FROM pet_follows WHERE follower_pet_id = ${petId}) AS following
+      `,
+      // Does the viewer's pet follow this pet?
+      viewerPetId
+        ? sql`
+            SELECT 1 FROM pet_follows
+            WHERE follower_pet_id = ${viewerPetId}
+              AND followed_pet_id = ${petId}
+            LIMIT 1
+          `
+        : null,
+      // Daily-moments gate. Viewing ANOTHER owner's pet requires that the viewer has posted
+      // their own daily moment today (any of their pets); the viewer's own pets are never
+      // gated. Enforced here, not just in the UI, so the moments can't be fetched around the
+      // lock. When locked we return no rows and no new counts — the only numbers are the
+      // existing public `stats` above.
+      getViewerDailyStatus(session.user.id, {
+        targetOwnerId: owner_user_id,
+        // A family/caregiver on THIS dog is part of its household, not a stranger: never lock them out of it.
+        targetPetId: pet.id,
+      }),
+    ]);
     // PRIVACY (QA 2026-10-16 bug 04): expose only the real display name + avatar — never the
     // username, which for older accounts was derived from the e-mail local-part.
     const owner = ownerRows[0]
@@ -123,19 +166,6 @@ async function GET(request, { params }) {
         }
       : null;
 
-    // Aggregate stats. Zero when there's nothing — no fabricated counts.
-    const statRows = await sql`
-      SELECT
-        (SELECT COUNT(*)::int FROM posts WHERE pet_id = ${petId}) AS total_posts,
-        (SELECT COUNT(*)::int FROM post_paws pp
-           JOIN posts po ON po.id = pp.post_id
-          WHERE po.pet_id = ${petId}) AS total_paws,
-        (SELECT COUNT(*)::int FROM post_barks pb
-           JOIN posts po ON po.id = pb.post_id
-          WHERE po.pet_id = ${petId}) AS total_barks,
-        (SELECT COUNT(*)::int FROM pet_follows WHERE followed_pet_id = ${petId}) AS followers,
-        (SELECT COUNT(*)::int FROM pet_follows WHERE follower_pet_id = ${petId}) AS following
-    `;
     const s = statRows[0];
     const stats = {
       totalPosts: s.total_posts,
@@ -145,28 +175,8 @@ async function GET(request, { params }) {
       following: s.following,
     };
 
-    // Does the viewer's pet follow this pet?
-    let isFollowing = false;
-    if (viewerPetId) {
-      const followRows = await sql`
-        SELECT 1 FROM pet_follows
-        WHERE follower_pet_id = ${viewerPetId}
-          AND followed_pet_id = ${petId}
-        LIMIT 1
-      `;
-      isFollowing = followRows.length > 0;
-    }
+    const isFollowing = (followRows?.length ?? 0) > 0;
 
-    // Daily-moments gate. Viewing ANOTHER owner's pet requires that the viewer has posted
-    // their own daily moment today (any of their pets); the viewer's own pets are never
-    // gated. Enforced here, not just in the UI, so the moments can't be fetched around the
-    // lock. When locked we return no rows and no new counts — the only numbers are the
-    // existing public `stats` above.
-    const viewer = await getViewerDailyStatus(session.user.id, {
-      targetOwnerId: owner_user_id,
-      // A family/caregiver on THIS dog is part of its household, not a stranger: never lock them out of it.
-      targetPetId: pet.id,
-    });
     const momentsLocked = !viewer?.isOwner && !viewer?.hasPostedToday;
     if (momentsLocked) {
       return Response.json({

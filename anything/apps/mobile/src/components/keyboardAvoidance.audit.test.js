@@ -19,6 +19,7 @@ const TAGS = [
   "KeyboardAvoidingView",
   "KeyboardAvoidingAnimatedView", // the #945 wrapper: lifts a full-screen composer like KeyboardAvoidingView
   "Modal",
+  "SheetModal", // drop-in <Modal> for fading slide-up sheets
   "KeyboardAwareScrollView",
   "RefreshableScrollView",
   "KeyboardSafeFormModal",
@@ -152,14 +153,14 @@ function guardViolations() {
   const violations = [];
   for (const file of sourceFiles(SRC)) {
     const src = fs.readFileSync(file, "utf8");
-    if (!/multiline/.test(src) || !/<Modal\b|<KeyboardSafeFormModal\b|<KeyboardSafeSheet\b/.test(src)) continue;
+    if (!/multiline/.test(src) || !/<(Sheet)?Modal\b|<KeyboardSafeFormModal\b|<KeyboardSafeSheet\b/.test(src)) continue;
     const rel = path.relative(SRC, file).split(path.sep).join("/");
     const fileHasAware = /<(KeyboardAwareScrollView|RefreshableScrollView|KeyboardSafeFormModal|KeyboardSafeSheet)\b/.test(src);
     for (const input of analyze(src)) {
       if (!input.multiline) continue;
       // Only fields inside a Modal (or a helper that lives in a file with one) are in scope;
       // a full-screen route's own composer is lifted by its screen-level KeyboardAvoidingView.
-      const inModal = input.ancestors.some((a) => a === "Modal" || a === "KeyboardSafeFormModal" || a === "KeyboardSafeSheet");
+      const inModal = input.ancestors.some((a) => a === "Modal" || a === "SheetModal" || a === "KeyboardSafeFormModal" || a === "KeyboardSafeSheet");
       if (input.ancestors.length > 0 && !inModal) continue;
       const covered = input.ancestors.some((a) => AWARE.has(a));
       // A field defined in a helper component outside the Modal JSX has no ancestors in this
@@ -185,7 +186,7 @@ describe("guard: multiline TextInput inside a Modal", () => {
     for (const rel of Object.keys(INTENTIONALLY_UNSCROLLED)) {
       const src = read(rel);
       expect(src).toMatch(/multiline/);
-      expect(src).toMatch(/<Modal\b/);
+      expect(src).toMatch(/<(Sheet)?Modal\b/);
     }
   });
 

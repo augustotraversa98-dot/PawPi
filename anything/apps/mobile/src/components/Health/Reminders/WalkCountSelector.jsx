@@ -1,10 +1,10 @@
-import { MATERIALS } from "@/constants/theme";
 import React from "react";
-import { View, Text, TouchableOpacity, Modal, Pressable } from "react-native";
+import { View, Text, TouchableOpacity, Pressable } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { X } from "lucide-react-native";
 import { WALK_ROUTINE_COLORS as C } from "@/constants/walkRoutineColors";
 import { useTranslation } from "react-i18next";
+import { SheetModal } from "@/components/SheetModal";
 
 export default function WalkCountSelector({
   visible,
@@ -17,11 +17,11 @@ export default function WalkCountSelector({
   const insets = useSafeAreaInsets();
   const petLabel = petName || t("healthDataUi.yourPetLower");
   return (
-    <Modal visible={visible} animationType="slide" transparent={true} onRequestClose={onClose}>
+    <SheetModal visible={visible} animationType="slide" transparent={true} onRequestClose={onClose}>
       <View
         style={{
           flex: 1,
-          backgroundColor: MATERIALS.overlay,
+          backgroundColor: "transparent" /* dim drawn by SheetModal */,
           justifyContent: "flex-end",
         }}
       >
@@ -137,6 +137,6 @@ export default function WalkCountSelector({
           </View>
         </View>
       </View>
-    </Modal>
+    </SheetModal>
   );
 }

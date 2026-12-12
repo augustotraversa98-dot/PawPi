@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import { View, Text, ScrollView, Modal, TouchableOpacity, Alert } from "react-native";
+import { View, Text, ScrollView, TouchableOpacity, Alert } from "react-native";
 import {
   Activity,
   Droplet,
@@ -37,6 +37,7 @@ import {
   ELEVATION,
 } from "@/constants/theme";
 import { Card, PressableScale } from "@/components/ui";
+import { SheetModal } from "@/components/SheetModal";
 
 // Track is two sections mapped to how owners think:
 //   • Everyday — quick daily logs (these fill the Care Ring)
@@ -381,13 +382,13 @@ export default function HealthTrack() {
 
       {/* Bathroom & Digestion chooser — folds pee / poo / vomit behind one entry.
           The three existing modals already persist to their own APIs. */}
-      <Modal
+      <SheetModal
         visible={bathroomChooserVisible}
         animationType="slide"
         transparent
         onRequestClose={() => setBathroomChooserVisible(false)}
       >
-        <View style={{ flex: 1, backgroundColor: MATERIALS.overlay, justifyContent: "flex-end" }}>
+        <View style={{ flex: 1, backgroundColor: "transparent" /* dim drawn by SheetModal */, justifyContent: "flex-end" }}>
           {/* Tap outside the sheet closes it. */}
           <TouchableOpacity
             style={{ flex: 1 }}
@@ -482,7 +483,7 @@ export default function HealthTrack() {
             </View>
           </View>
         </View>
-      </Modal>
+      </SheetModal>
 
       {/* Photo Check — body-area picker. Selecting an area hands off to the
           capture modal below (the real, persisting upload+POST path). */}

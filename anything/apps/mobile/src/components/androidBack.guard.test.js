@@ -26,6 +26,8 @@ const SRC = path.resolve(__dirname, "..");
 // Element name -> the prop Android Back is wired to.
 const BACK_PROP = {
   Modal: "onRequestClose",
+  // The fading slide-up sheet (components/SheetModal.jsx), a drop-in <Modal>.
+  SheetModal: "onRequestClose",
   KeyboardSafeSheet: "onRequestClose",
   KeyboardSafeFormModal: "onClose",
 };
@@ -57,7 +59,7 @@ const FILES = sourceFiles(SRC).map((file) => {
 const overlays = [];
 const backHandlers = [];
 for (const { rel, src } of FILES) {
-  if (!/<(Modal|KeyboardSafeSheet|KeyboardSafeFormModal)\b|BackHandler/.test(src)) continue;
+  if (!/<(Modal|SheetModal|KeyboardSafeSheet|KeyboardSafeFormModal)\b|BackHandler/.test(src)) continue;
   const ast = parse(src, { sourceType: "module", plugins: ["jsx", "typescript"] });
   traverse(ast, {
     JSXOpeningElement(p) {

@@ -102,7 +102,7 @@ function HealthScreenContent() {
         contentStyle={{
           paddingTop: insets.top,
           paddingHorizontal: SPACING.xl,
-          paddingBottom: SPACING.lg,
+          paddingBottom: SPACING.md,
         }}
       >
         <View
@@ -110,7 +110,7 @@ function HealthScreenContent() {
             flexDirection: "row",
             alignItems: "center",
             gap: SPACING.sm,
-            marginBottom: SPACING.md,
+            marginBottom: SPACING.sm,
           }}
         >
           <Text style={[TYPE.largeTitle, { color: COLORS.coral }]}>
@@ -143,28 +143,20 @@ function HealthScreenContent() {
           )}
         </View>
 
-        {/* Pet switcher */}
-        <View style={{ marginBottom: SPACING.md }}>
+        {/* Compact header (Tats, 2026-12-12: the top took too much room). The pet switcher and Quick add share one
+            row (Quick add still renders nothing unless the server turns it on), and the disclaimer is one small muted
+            line with no box. It stays on screen: App Store review needs it. */}
+        <View style={{ flexDirection: "row", alignItems: "center", flexWrap: "wrap", gap: SPACING.sm }}>
           <PetSwitcher variant="pill" />
+          <SmartEntryButton pet={activePet} />
         </View>
 
-        {/* Quick add: on its own line, and nothing at all unless the server says it is on. */}
-        <SmartEntryButton pet={activePet} style={{ alignSelf: "flex-start", marginBottom: SPACING.md }} />
-
-        {/* Disclaimer */}
-        <View
-          style={{
-            backgroundColor: MATERIALS.surfaceSunken,
-            borderRadius: RADIUS.control,
-            padding: SPACING.md,
-            borderWidth: 1,
-            borderColor: MATERIALS.hairline,
-          }}
+        <Text
+          testID="health-header-disclaimer"
+          style={[TYPE.caption, { color: COLORS.mutedBrown, lineHeight: 16, letterSpacing: 0, marginTop: SPACING.sm }]}
         >
-          <Text style={[TYPE.caption, { color: COLORS.mutedBrown, lineHeight: 16, textAlign: "center", letterSpacing: 0 }]}>
-            {t("health.headerDisclaimer")}
-          </Text>
-        </View>
+          {t("health.headerDisclaimer")}
+        </Text>
       </GlassSurface>
 
       {/* Top Segmented Navigation */}
@@ -188,14 +180,17 @@ function HealthScreenContent() {
                 onPress={() => setActiveSection(section.id)}
                 accessibilityRole="button"
                 accessibilityState={{ selected: isActive }}
+                // Shorter pills with the icon beside the label (Tats, 2026-12-12). The slop keeps a 44pt touch target.
+                hitSlop={{ top: 2, bottom: 2 }}
                 style={{
                   flex: 1,
-                  minHeight: 44,
+                  minHeight: 40,
+                  flexDirection: "row",
                   alignItems: "center",
                   justifyContent: "center",
-                  gap: 2,
+                  gap: 5,
                   paddingHorizontal: SPACING.xs,
-                  paddingVertical: SPACING.xs + 2,
+                  paddingVertical: SPACING.xs,
                   borderRadius: RADIUS.control,
                   backgroundColor: isActive ? COLORS.coral : MATERIALS.glassTintLight,
                   borderWidth: 1,
@@ -204,14 +199,15 @@ function HealthScreenContent() {
               >
                 <Icon size={16} color={isActive ? "#FFF" : COLORS.terracotta} />
                 <Text
-                  // Two lines + shrink: "Historia clínica" wraps, a long single word ("Estadísticas") shrinks a little.
-                  numberOfLines={2}
+                  // One line beside the icon; a long label ("Historia clínica") shrinks to fit rather than wrapping.
+                  numberOfLines={1}
                   adjustsFontSizeToFit
-                  minimumFontScale={0.75}
+                  minimumFontScale={0.7}
                   maxFontSizeMultiplier={1.3}
                   style={[
                     TYPE.footnote,
                     {
+                      flexShrink: 1,
                       textAlign: "center",
                       fontWeight: isActive ? "800" : "600",
                       color: isActive ? "#FFF" : COLORS.warmBrown,

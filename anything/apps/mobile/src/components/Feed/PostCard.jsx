@@ -89,6 +89,8 @@ export const PostCard = memo(function PostCard({
   const togglePawMutation = useTogglePaw(post.id);
   // Long press on the patitas count opens who pawed (Tats, 2026-12-12). Mounted only while open (one per card).
   const [pawersOpen, setPawersOpen] = useState(false);
+  // Mounted from the first open on, so the sheet can animate closed (and its dim fade out) instead of vanishing.
+  const [pawersMounted, setPawersMounted] = useState(false);
   const reduceTransparency = useReduceTransparency();
   const reduceMotion = useReducedMotion();
   const { width: windowWidth } = useWindowDimensions();
@@ -568,7 +570,10 @@ export const PostCard = memo(function PostCard({
             >
               <PressableScale
                 onPress={handlePawPress}
-                onLongPress={() => setPawersOpen(true)}
+                onLongPress={() => {
+                  setPawersMounted(true);
+                  setPawersOpen(true);
+                }}
                 delayLongPress={350}
                 accessibilityHint={t("feed.pawersModal.longPressHint")}
                 style={{ flexDirection: "row", alignItems: "center", gap: 6, minHeight: 44 }}
@@ -615,8 +620,8 @@ export const PostCard = memo(function PostCard({
           </>
         )}
       </Pressable>
-      {pawersOpen ? (
-        <PawersModal visible postId={post.id} onClose={() => setPawersOpen(false)} />
+      {pawersMounted ? (
+        <PawersModal visible={pawersOpen} postId={post.id} onClose={() => setPawersOpen(false)} />
       ) : null}
     </Card>
   );
