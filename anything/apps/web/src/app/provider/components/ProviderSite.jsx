@@ -9,6 +9,8 @@ import { useProviderCopy } from "../i18n/lib/useProviderCopy";
 import { plural } from "../i18n/lib/format";
 import { serverErrorMessage } from "../i18n/lib/serverError";
 import ProviderSiteAssistant from "./ProviderSiteAssistant";
+import { contrastRatio, normalizeHex, suggestSecond } from "@/lib/sites/brand";
+import { DEFAULT_FONT_PAIR, FONT_PAIR_KEYS, fontFaces, fontPairLabel } from "@/lib/sites/fonts";
 
 // /provider/site — PawPi Sites, Phase 1. The business's website is generated from its PawPi data (services,
 // products, hours, reviews); here the owner picks a look, adds a tagline / about text / WhatsApp, previews it and
@@ -144,11 +146,13 @@ export default function ProviderSite({ providerId }) {
             t={t}
             value={data.site.theme}
             brandColor={data.site.brand_color}
+            accentColor={data.site.accent_color}
+            fontPair={data.site.font_pair}
             disabled={save.isPending}
             onChange={(theme) => save.mutate({ theme }, { onError: (e) => toast.error(errorText(e, t.form.saveError)) })}
-            onColour={(brand_color) =>
+            onLook={(patch) =>
               save.mutate(
-                { brand_color },
+                patch,
                 {
                   onSuccess: (res) => res?.brand_color_unavailable && toast.info(t.look.colourUnavailable),
                   onError: (e) => toast.error(errorText(e, t.form.saveError)),
@@ -280,9 +284,19 @@ function Checklist({ t, lang, counts }) {
   );
 }
 
-function ThemePicker({ t, value, brandColor, disabled, onChange, onColour }) {
+const CREAM_HEX = "#fff7ef";
+
+function ThemePicker({ t, value, brandColor, accentColor, fontPair, disabled, onChange, onLook }) {
+  const onColour = (brand_color) => onLook({ brand_color });
   const [colour, setColour] = useState(brandColor || "#ff6f61");
   useEffect(() => setColour(brandColor || "#ff6f61"), [brandColor]);
+  const [second, setSecond] = useState(accentColor || "#1e7e86");
+  useEffect(() => setSecond(accentColor || "#1e7e86"), [accentColor]);
+  // Suggestions follow the main colour (saved or being tried); every one is already readable on the page.
+  const suggestions = suggestSecond(colour);
+  const secondTooLight = contrastRatio(normalizeHex(second) ?? "#000000", CREAM_HEX) < 3;
+  const pair = fontPair || DEFAULT_FONT_PAIR;
+  const faces = fontFaces(pair);
   return (
     <Card>
       <h2 className="mb-3 text-sm font-bold uppercase tracking-wide text-[#7A6254]">{t.look.heading}</h2>
@@ -311,6 +325,74 @@ function ThemePicker({ t, value, brandColor, disabled, onChange, onColour }) {
             {t.look.colourReset}
           </button>
         )}
+      </div>
+      <div className="mb-3">
+        <p className="mb-1.5 text-sm font-semibold text-[#3B241B]">{t.look.second}</p>
+        <div className="flex flex-wrap items-center gap-2">
+          {suggestions.map((hex) => (
+            <button
+              key={hex}
+              type="button"
+              disabled={disabled}
+              aria-pressed={accentColor === hex}
+              aria-label={`${t.look.secondUse} ${hex}`}
+              title={hex}
+              onClick={() => accentColor !== hex && onLook({ accent_color: hex })}
+              className="h-8 w-8 rounded-full disabled:opacity-60"
+              style={{ backgroundColor: hex, boxShadow: accentColor === hex ? `0 0 0 2px #FFF7EF, 0 0 0 4px ${COLORS.brown}` : "none" }}
+            />
+          ))}
+          <input
+            type="color"
+            value={second}
+            disabled={disabled}
+            onChange={(e) => setSecond(e.target.value)}
+            aria-label={t.look.secondOwn}
+            className="h-8 w-10 cursor-pointer rounded border border-[#F0E0D0] bg-[#FFFCF8]"
+          />
+          {second !== (accentColor || "#1e7e86") && (
+            <button type="button" disabled={disabled} onClick={() => onLook({ accent_color: second })}
+              className="rounded-full px-3 py-1 text-xs font-bold disabled:opacity-60"
+              style={{ backgroundColor: COLORS.brown, color: COLORS.cream }}>
+              {t.look.colourSave}
+            </button>
+          )}
+          {accentColor && (
+            <button type="button" disabled={disabled} onClick={() => onLook({ accent_color: null })}
+              className="text-xs font-semibold text-[#7A6254] underline disabled:opacity-60">
+              {t.look.colourReset}
+            </button>
+          )}
+        </div>
+        <p className="mt-1 text-xs text-[#7A6254]">{secondTooLight ? t.look.secondDarkened : t.look.secondHint}</p>
+      </div>
+      <div className="mb-4">
+        <label htmlFor="site-font" className="mb-1.5 block text-sm font-semibold text-[#3B241B]">
+          {t.look.font}
+        </label>
+        <select
+          id="site-font"
+          value={pair}
+          disabled={disabled}
+          onChange={(e) => onLook({ font_pair: e.target.value })}
+          className="w-full rounded-xl border border-[#F0E0D0] bg-[#FFFCF8] px-3 py-2 text-sm text-[#3B241B] disabled:opacity-60"
+        >
+          {FONT_PAIR_KEYS.map((key) => (
+            <option key={key} value={key}>
+              {`${t.look.fonts[key]} · ${fontPairLabel(key)}`}
+            </option>
+          ))}
+        </select>
+        {/* A live sample in the chosen pair (same self-hosted files as the site). */}
+        <style>{faces.css}</style>
+        <div className="mt-2 rounded-xl border border-[#F0E0D0] bg-[#FFF7EF] px-4 py-3">
+          <p className="m-0 text-2xl leading-tight text-[#3B241B]" style={{ fontFamily: faces.title, fontWeight: faces.titleWeight }}>
+            {t.look.fontSampleTitle}
+          </p>
+          <p className="m-0 mt-1 text-sm text-[#7A6254]" style={{ fontFamily: faces.body }}>
+            {t.look.fontSampleBody}
+          </p>
+        </div>
       </div>
       <div className="flex flex-wrap gap-2">
         {THEMES.map((theme) => (

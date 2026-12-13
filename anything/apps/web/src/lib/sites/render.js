@@ -12,7 +12,8 @@
 // "made with PawPi" stays PawPi brown. No paw mark is drawn here.
 
 import { SITE_COPY, fillCopy, siteLang } from "./copy.js";
-import { contrastRatio, normalizeHex, textOn, tint } from "./brand.js";
+import { contrastRatio, normalizeHex, readableOn, textOn, tint } from "./brand.js";
+import { fontFaces } from "./fonts.js";
 import { googleMapsUrl } from "../mapLinks.js";
 
 export const SITE_THEMES = ["calido", "clinico", "jugueton"];
@@ -381,23 +382,25 @@ function statsOf(model, t, lang) {
   return out.length >= 2 ? out : [];
 }
 
-function styles(theme, brandColor) {
+function styles(theme, site = {}) {
   const base = THEME_STYLE[theme] ?? THEME_STYLE.calido;
-  const brand = normalizeHex(brandColor);
+  const brand = normalizeHex(site.brand_color);
+  const second = normalizeHex(site.accent_color);
+  const font = fontFaces(site.font_pair);
   // The business's own colour: main buttons and stars in it, the hero cards a soft tint of it.
-  const s = brand ? { ...base, accent: brand, accentText: textOn(brand), hero: tint(brand), stars: brand } : base;
+  const s0 = brand ? { ...base, accent: brand, accentText: textOn(brand), hero: tint(brand), stars: brand } : base;
+  // The business's second colour (0205) tints the soft cards (steps, rating) and colours the second tone of headlines.
+  const s = { ...s0, soft: second ? tint(second, 0.18) : s0.hero };
   // The second tone of a headline: the accent colour where it reads as large text on the page (3:1), otherwise the
   // PawPi muted brown (coral on cream does not reach 3:1).
-  const ink = contrastRatio(s.accent, s.page) >= 3 ? s.accent : C.muted;
+  const ink = second ? readableOn(second, s.page, 3) : contrastRatio(s.accent, s.page) >= 3 ? s.accent : C.muted;
   const r = s.radius;
   return `
-@font-face{font-family:"Yeseva One";font-style:normal;font-weight:400;font-display:swap;src:url(/fonts/yeseva-one-latin-400-normal.woff2) format("woff2")}
-@font-face{font-family:"Lato";font-style:normal;font-weight:400;font-display:swap;src:url(/fonts/lato-latin-400-normal.woff2) format("woff2")}
-@font-face{font-family:"Lato";font-style:normal;font-weight:700;font-display:swap;src:url(/fonts/lato-latin-700-normal.woff2) format("woff2")}
-@font-face{font-family:"Lato";font-style:normal;font-weight:800 900;font-display:swap;src:url(/fonts/lato-latin-900-normal.woff2) format("woff2")}
+${font.css}
+:root{--title:${font.title};--tw:${font.titleWeight}}
 *{box-sizing:border-box}
 html{scroll-behavior:smooth;scroll-padding-top:88px;-webkit-text-size-adjust:100%}
-body{margin:0;background:${s.page};color:${C.brown};font-family:Lato,system-ui,-apple-system,"Segoe UI",sans-serif;line-height:1.55;-webkit-font-smoothing:antialiased}
+body{margin:0;background:${s.page};color:${C.brown};font-family:${font.body};line-height:1.55;-webkit-font-smoothing:antialiased}
 a{color:inherit}
 img{max-width:100%}
 .wrap{max-width:1200px;margin:0 auto;padding:0 24px}
@@ -473,7 +476,7 @@ h2 .a{color:${ink}}
 .product .in{padding:20px 22px 22px}
 .type{color:${C.muted};font-weight:700;margin:0 0 6px}
 .reviews{display:grid;grid-template-columns:minmax(220px,300px) 1fr;gap:20px;align-items:start}
-.score{background:${s.hero};border-radius:${r + 8}px;padding:32px}
+.score{background:${s.soft};border-radius:${r + 8}px;padding:32px}
 .score b{display:block;font-size:72px;line-height:1;font-weight:800;letter-spacing:-0.04em}
 .score p{margin:10px 0 0;font-weight:700}
 .rgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:14px}
@@ -549,14 +552,14 @@ ${sharedStyles(s, r)}`;
 }
 
 // Type (Yeseva One titles + Lato body) and the blocks every layout shares: the visit card, steps and questions.
-const DISPLAY = `"Yeseva One",Georgia,"Times New Roman",serif`;
+const DISPLAY = "var(--title)";
 function sharedStyles(s, r) {
   return `
-h1,h2,.kicker,.big .t,.card h3,.place h3,.score b,.mtrack span,footer .fname,.brand,.ed-chip b,.ed-row h3,.ed-stat b,.ed-quote blockquote p,.ed-quote .mark,.bd-stats b,.bd-item h3,.bd-svc h3,.step h3,.visit .vh,.bd-mono{font-family:${DISPLAY};font-weight:400;letter-spacing:-0.01em}
+h1,h2,.kicker,.big .t,.card h3,.place h3,.score b,.mtrack span,footer .fname,.brand,.ed-chip b,.ed-row h3,.ed-stat b,.ed-quote blockquote p,.ed-quote .mark,.bd-stats b,.bd-item h3,.bd-svc h3,.step h3,.visit .vh,.bd-mono{font-family:${DISPLAY};font-weight:var(--tw);letter-spacing:-0.01em}
 h1{letter-spacing:-0.02em;line-height:1.02}
 h2{line-height:1.06}
 .l-jugueton h1,.l-jugueton h2,.l-jugueton .mtrack span,.bd-svc h3{text-transform:none}
-.price,.ed-end{font-family:${DISPLAY};font-weight:400;letter-spacing:0}
+.price,.ed-end{font-family:${DISPLAY};font-weight:var(--tw);letter-spacing:0}
 .lede{font-size:clamp(18px,1.7vw,21px);line-height:1.5;color:${C.muted};margin:18px 0 0;max-width:40ch}
 .hsplit{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,.85fr);gap:48px;align-items:center;padding-top:24px;padding-bottom:12px}
 .visit{background:${C.card};border:1px solid ${C.border};border-radius:${r + 10}px;padding:28px;box-shadow:0 24px 60px ${SHADE};display:flex;flex-direction:column;gap:14px;color:${C.brown};text-align:left}
@@ -583,7 +586,7 @@ h2{line-height:1.06}
 .l-calido .hsplit{background:${s.hero};border-radius:${r + 16}px;padding:56px;margin-top:8px}
 .empty{background:${C.card};border:1px solid ${C.border};border-radius:${r}px;padding:24px 28px;max-width:640px}
 .sgrid{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
-.step{background:${s.hero};border-radius:${r + 6}px;padding:28px;display:flex;flex-direction:column}
+.step{background:${s.soft};border-radius:${r + 6}px;padding:28px;display:flex;flex-direction:column}
 .step .sn{display:inline-flex;align-items:center;justify-content:center;width:44px;height:44px;border-radius:50%;background:${C.brown};color:${C.cream};font-weight:900}
 .step h3{font-size:26px;margin:44px 0 6px}
 .step p{margin:0;color:${C.muted};font-size:16px}
@@ -612,7 +615,7 @@ h2{line-height:1.06}
 .badge{position:absolute;left:12px;top:12px;background:${s.accent};color:${s.accentText};border-radius:999px;padding:4px 12px;font-weight:900;font-size:13px}
 .badge.dim{background:${C.brown};color:${C.cream}}
 .pin{padding:16px 18px 18px}
-.pin h3{font-family:${DISPLAY};font-weight:400;font-size:24px;margin:0}
+.pin h3{font-family:${DISPLAY};font-weight:var(--tw);font-size:24px;margin:0}
 .pin p{margin:2px 0 10px;color:${C.muted};font-size:15px}
 .pin .chips,.pd-side .chips{display:flex;flex-wrap:wrap;gap:6px}
 .chip.hot{background:${s.accent};color:${s.accentText}}
@@ -697,13 +700,28 @@ h2{line-height:1.06}
 .sv-f .btn{margin-left:auto}
 .price,.chip,.pill,.pill *,.pc-add,.btn,.sh-cats a,.sh-h a{white-space:nowrap}
 .sv-f{flex-wrap:wrap}
+.gal{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));grid-auto-rows:220px;gap:12px}
+.gal a{display:block;border-radius:${r}px;overflow:hidden;background:${s.hero}}
+.gal img{width:100%;height:100%;object-fit:cover;display:block;transition:transform .6s cubic-bezier(.2,.7,.2,1)}
+.gal a:hover img{transform:scale(1.03)}
+.gal a:first-child{grid-column:span 2;grid-row:span 2}
+.gal.g1{grid-template-columns:1fr;grid-auto-rows:min(460px,56vw)}
+.gal.g1 a:first-child{grid-column:auto;grid-row:auto}
+.gal.g2{grid-template-columns:repeat(2,minmax(0,1fr));grid-auto-rows:340px}
+.gal.g2 a:first-child{grid-column:auto;grid-row:auto}
+.gal.g3{grid-template-columns:2fr 1fr}
+.gal.g3 a:first-child{grid-column:auto}
+.sh-cover{aspect-ratio:4/1;border-radius:${r + 10}px;overflow:hidden;margin-bottom:18px;background:${s.hero}}
+.sh-cover img{width:100%;height:100%;object-fit:cover;display:block}
+.sh-cover+.sh-id{position:relative;padding-left:24px}
+.sh-cover+.sh-id .sh-logo{border:4px solid ${s.page};margin-top:-66px;align-self:flex-start}
 .sh-book{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:24px;align-items:start}
 .sh-visit{position:sticky;top:92px}
 .sh-visit .visit{width:100%}
 .svc-grid.one{grid-template-columns:1fr}
 .sh-main{display:flex;flex-direction:column;gap:14px}
-.sh-steps{background:${s.hero};border-radius:${r + 6}px;padding:26px 28px}
-.sh-steps h3{font-family:${DISPLAY};font-weight:400;font-size:26px;margin:0 0 14px}
+.sh-steps{background:${s.soft};border-radius:${r + 6}px;padding:26px 28px}
+.sh-steps h3{font-family:${DISPLAY};font-weight:var(--tw);font-size:26px;margin:0 0 14px}
 .sh-steps ol{list-style:none;margin:0;padding:0;display:grid;gap:14px}
 .sh-steps li{display:flex;gap:14px;align-items:flex-start}
 .sh-steps .sn{flex:none;display:inline-flex;align-items:center;justify-content:center;width:36px;height:36px;border-radius:50%;background:${C.brown};color:${C.cream};font-weight:900}
@@ -713,7 +731,7 @@ h2{line-height:1.06}
 .sh-book .sv h3{font-size:26px}
 @media (max-width:860px){.sh-book{grid-template-columns:1fr}.sh-visit{position:static}}
 @media (max-width:860px){.pd-grid{grid-template-columns:1fr;gap:24px}.pd-side{position:static}}
-@media (max-width:720px){.petgrid{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.pin{padding:12px}.pin h3{font-size:20px}.pc-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.pc-in{padding:10px 12px 12px}.pc-f{flex-direction:column;align-items:stretch;gap:8px}.pc-f .price{font-size:19px}.pc-add{justify-content:center;min-height:42px}.sh-cats{margin:10px -18px 0;padding:0 18px;scroll-padding:0 18px}.sh-cats a{min-height:38px;padding:0 14px}.sh-id{flex-direction:column;gap:14px;align-items:flex-start}.l-jugueton .sh-hero h1{margin-top:0}.sh-h{flex-wrap:wrap;align-items:center;row-gap:4px}.sh-h h2{flex:1 1 100%;font-size:28px}.sh-h span{font-size:15px}.sh-logo{width:56px;height:56px;border-radius:16px}.sh-logo span{font-size:30px}.l-jugueton .sh-hero h1{font-size:36px}.sh-pills{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;margin:16px -18px 0;padding:0 18px}.sh-pills .pill{flex:none}.sh-bar{top:60px}.sh-search .btn{display:none}.board{gap:8px}.svc-big{grid-template-columns:1fr}.svc-big .svc{min-height:0}}`;
+@media (max-width:720px){.petgrid{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.pin{padding:12px}.pin h3{font-size:20px}.pc-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.gal,.gal.g3{grid-template-columns:repeat(2,minmax(0,1fr));grid-auto-rows:150px;gap:8px}.gal a:first-child,.gal.g3 a:first-child{grid-column:span 2;grid-row:span 2}.gal.g1{grid-template-columns:1fr;grid-auto-rows:240px}.gal.g2{grid-auto-rows:200px}.gal.g1 a:first-child,.gal.g2 a:first-child{grid-column:auto;grid-row:auto}.sh-cover{aspect-ratio:2/1;margin:0 -18px 0;border-radius:0}.sh-cover+.sh-id{padding-left:0}.sh-cover+.sh-id .sh-logo{margin-top:-40px}.pc-in{padding:10px 12px 12px}.pc-f{flex-direction:column;align-items:stretch;gap:8px}.pc-f .price{font-size:19px}.pc-add{justify-content:center;min-height:42px}.sh-cats{margin:10px -18px 0;padding:0 18px;scroll-padding:0 18px}.sh-cats a{min-height:38px;padding:0 14px}.sh-id{flex-direction:column;gap:14px;align-items:flex-start}.l-jugueton .sh-hero h1{margin-top:0}.sh-h{flex-wrap:wrap;align-items:center;row-gap:4px}.sh-h h2{flex:1 1 100%;font-size:28px}.sh-h span{font-size:15px}.sh-logo{width:56px;height:56px;border-radius:16px}.sh-logo span{font-size:30px}.l-jugueton .sh-hero h1{font-size:36px}.sh-pills{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;margin:16px -18px 0;padding:0 18px}.sh-pills .pill{flex:none}.sh-bar{top:60px}.sh-search .btn{display:none}.board{gap:8px}.svc-big{grid-template-columns:1fr}.svc-big .svc{min-height:0}}`;
 }
 
 function stars(rating) {
@@ -1170,6 +1188,19 @@ ${tiles ? `<div class="tiles">${tiles}</div>` : ""}
     ? `<section id="horarios"><div class="wrap"><div class="head">${heading(t.hoursHead)}</div>${locations.map(locationHtml).join("")}</div></section>`
     : "";
 
+  // The photos the business posted on its storefront: one big, the rest around it (a board, like a shop's gallery).
+  const photos = (Array.isArray(model.photos) ? model.photos : []).map(safeUrl).filter(Boolean).slice(0, 7);
+  const photosHtml =
+    photos.length === 0
+      ? ""
+      : `<section id="fotos-local"><div class="wrap"><div class="head">${heading(t.photosHead)}</div><div class="gal g${Math.min(photos.length, 5)}">${photos
+          .map(
+            (src, i) =>
+              `<a href="${escapeHtml(src)}" rel="noopener"><img src="${escapeHtml(src)}" alt="${escapeHtml(
+                fillCopy(t.photoOf, { n: i + 1, name: provider.name }),
+              )}" loading="lazy"></a>`,
+          )
+          .join("")}</div></div></section>`;
   const aboutHtml = aboutText
     ? `<div class="band" id="nosotros"><div class="wrap story">${heading(t.aboutHead)}<div class="reveal">${String(aboutText)
         .split(/\n{2,}/)
@@ -1282,7 +1313,7 @@ ${facts.length ? `<div class="ed-facts in4">${facts.map(([k, v]) => `<span>${esc
     const edCta = actions
       ? `<section class="ed-cta"><div class="wrap">${heading(t.ctaHead)}<p class="reveal">${escapeHtml(t.ctaSub)}</p><div class="actions reveal">${actions}</div></div></section>`
       : "";
-    body = `${edHero}\n<main id="main">\n${adoptHtml}\n${visitBandFor(edVisitInHero)}\n${edServices}\n${edStats}\n${edReviews}\n${productsHtml}\n${hoursHtml}\n${edAbout}\n${stepsHtml}\n${faqHtml}\n${edCta}\n</main>`;
+    body = `${edHero}\n<main id="main">\n${adoptHtml}\n${visitBandFor(edVisitInHero)}\n${edServices}\n${edStats}\n${productsHtml}\n${photosHtml}\n${edReviews}\n${hoursHtml}\n${edAbout}\n${stepsHtml}\n${faqHtml}\n${edCta}\n</main>`;
   } else if (theme === "jugueton") {
     // Shop: a store header, a sticky search + category bar, then the catalogue as a dense grid by category
     // (Rappi / Farmacity pattern). Search is a plain GET form filtered on the server, so there is no client script.
@@ -1312,7 +1343,9 @@ ${facts.length ? `<div class="ed-facts in4">${facts.map(([k, v]) => `<span>${esc
         : "",
       wa ? `<a class="pill" href="${escapeHtml(wa)}" rel="noopener">${escapeHtml(t.whatsappShort)}</a>` : "",
     ].join("");
-    const shHero = `<header class="hero sh-hero" id="top"><div class="wrap"><div class="sh-id in1"><div class="sh-logo">${
+    const shHero = `<header class="hero sh-hero" id="top"><div class="wrap">${
+      cover ? `<div class="sh-cover in1"><img src="${escapeHtml(cover)}" alt="" fetchpriority="high"></div>` : ""
+    }<div class="sh-id in1"><div class="sh-logo">${
       logo ? `<img src="${escapeHtml(logo)}" alt="">` : `<span aria-hidden="true">${initialOf(provider.name)}</span>`
     }</div><div class="sh-tx"><p class="eyebrow"><span>${escapeHtml(type)}</span></p><h1>${escapeHtml(provider.name)}</h1>${
       site.tagline ? `<p class="kicker">${escapeHtml(site.tagline)}</p>` : ledeHtml
@@ -1372,9 +1405,9 @@ ${facts.length ? `<div class="ed-facts in4">${facts.map(([k, v]) => `<span>${esc
     const bdCta = actions
       ? `<div class="wrap"><section class="bd-cta reveal"><div>${heading(t.ctaHead)}<p>${escapeHtml(t.ctaSub)}</p></div><div class="actions">${actions}</div></section></div>`
       : "";
-    body = `${shHero}\n${shBar}\n<main id="main">\n${catalogue}\n${adoptHtml}\n${shServices}\n${visitBandFor(services.length > 0 && bookSplit)}\n${reviewsHtml}\n${hoursHtml}\n${aboutHtml}\n${faqHtml}\n${bdCta}\n</main>`;
+    body = `${shHero}\n${shBar}\n<main id="main">\n${catalogue}\n${adoptHtml}\n${shServices}\n${visitBandFor(services.length > 0 && bookSplit)}\n${photosHtml}\n${reviewsHtml}\n${hoursHtml}\n${aboutHtml}\n${faqHtml}\n${bdCta}\n</main>`;
   } else {
-    body = `${hero}\n${marquee}\n<main id="main">\n${adoptHtml}\n${visitBandFor(heroSplit && !mosaic)}\n${servicesHtml}\n${productsHtml}\n${reviewsHtml}\n${hoursHtml}\n${aboutHtml}\n${stepsHtml}\n${faqHtml}\n${ctaHtml}\n</main>`;
+    body = `${hero}\n${marquee}\n<main id="main">\n${adoptHtml}\n${visitBandFor(heroSplit && !mosaic)}\n${servicesHtml}\n${productsHtml}\n${photosHtml}\n${reviewsHtml}\n${hoursHtml}\n${aboutHtml}\n${stepsHtml}\n${faqHtml}\n${ctaHtml}\n</main>`;
   }
 
   // ── One pet's page (/sitio/<slug>/adoptar/<id>): a photo board, the facts, the shelter, the story, how to adopt.
@@ -1473,15 +1506,14 @@ ${others.length ? `<section><div class="wrap"><div class="head">${heading(t.adop
     url && !opts.preview ? `<link rel="alternate" hreflang="en" href="${escapeHtml(`${pageUrl}?lang=en`)}">` : "",
     url && !opts.preview ? `<link rel="alternate" hreflang="x-default" href="${escapeHtml(pageUrl)}">` : "",
     url && !opts.preview ? `<link rel="alternate" type="text/markdown" href="${escapeHtml(`${url}/index.md`)}">` : "",
-    `<link rel="preload" href="/fonts/yeseva-one-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>`,
-    `<link rel="preload" href="/fonts/lato-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>`,
+    ...fontFaces(site.font_pair).preload.map((href) => `<link rel="preload" href="${href}" as="font" type="font/woff2" crossorigin>`),
     `<meta property="og:title" content="${escapeHtml(opts.petId != null ? pageTitle : provider.name)}">`,
     `<meta property="og:description" content="${escapeHtml(pageDescription)}">`,
     `<meta property="og:type" content="website">`,
     url ? `<meta property="og:url" content="${escapeHtml(lang === "en" ? `${pageUrl}?lang=en` : pageUrl)}">` : "",
     `<meta property="og:locale" content="${lang === "en" ? "en_US" : "es_AR"}">`, // i18n-ok: locale code
     ogImage ? `<meta property="og:image" content="${escapeHtml(ogImage)}">` : "",
-    `<style>${styles(theme, site.brand_color)}</style>`,
+    `<style>${styles(theme, site)}</style>`,
     jsonLdScript(buildJsonLd(model, url)),
   ]
     .filter(Boolean)

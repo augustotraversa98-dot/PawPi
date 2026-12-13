@@ -8,3 +8,8 @@ our own origin so public pages make no request to Google. Both are SIL Open Font
 Yeseva One (400) and Lato (400, 700, 900), Latin subset, are the PawPi Sites typefaces (titles + body), used by
 `src/lib/sites/render.js`. Both are SIL Open Font License 1.1 (licence texts alongside), downloaded from Google
 Fonts and served from our own origin.
+
+`sites/` holds the other type pairs a business can pick for its PawPi Site (`src/lib/sites/fonts.js`): DM Serif Display,
+DM Sans, Playfair Display, Source Sans 3, Young Serif, Work Sans, Bricolage Grotesque, Karla, Poppins, Inter,
+Montserrat, Open Sans, Manrope and Fredoka, Latin subset, one file per weight used. All SIL Open Font License 1.1
+(licence texts alongside as `OFL-<name>.txt`), from the `@fontsource/*` 5.3 npm packages, served from our own origin.

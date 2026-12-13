@@ -1,6 +1,6 @@
 // The website screen (/provider/site): PawPi Sites, the business's own website generated from its PawPi data.
 
-export const SAME_IN_BOTH = ["checklist.logo", "form.whatsappPlaceholder", "assistant.fields.whatsapp", "assistant.minutes", "look.clinico"];
+export const SAME_IN_BOTH = ["checklist.logo", "form.whatsappPlaceholder", "assistant.fields.whatsapp", "assistant.minutes", "look.clinico", "look.fonts.editorial"];
 
 export default {
   en: {
@@ -46,6 +46,26 @@ export default {
       colourSave: "Save colour",
       colourReset: "Use the look's colour",
       colourUnavailable: "Your own colour isn't switched on yet. Everything else was saved.",
+      second: "Second colour",
+      secondUse: "Use",
+      secondOwn: "Pick your own second colour",
+      secondHint: "Suggested from your brand colour. It colours headline accents and soft cards.",
+      secondDarkened: "This one is light, so we darken it a little on the site to keep text readable.",
+      font: "Fonts (titles + text)",
+      fontSampleTitle: "Your business, beautifully set",
+      fontSampleBody: "This is how your texts, prices and buttons will read.",
+      fonts: {
+        clasica: "Classic",
+        editorial: "Editorial",
+        elegante: "Elegant",
+        calida: "Warm",
+        moderna: "Modern",
+        fresca: "Fresh",
+        urbana: "Urban",
+        clinica: "Clinical",
+        divertida: "Playful",
+        amigable: "Friendly",
+      },
     },
     form: {
       heading: "Your words",
@@ -154,6 +174,26 @@ export default {
       colourSave: "Guardar color",
       colourReset: "Usar el color del estilo",
       colourUnavailable: "Tu propio color todavía no está activado. Guardamos todo lo demás.",
+      second: "Segundo color",
+      secondUse: "Usar",
+      secondOwn: "Elegí tu propio segundo color",
+      secondHint: "Sugerido a partir del color de tu marca. Colorea los acentos de los títulos y las tarjetas suaves.",
+      secondDarkened: "Es un color claro: en el sitio lo oscurecemos un poco para que el texto se lea bien.",
+      font: "Tipografías (títulos + textos)",
+      fontSampleTitle: "Tu negocio, con estilo propio",
+      fontSampleBody: "Así se van a leer tus textos, precios y botones.",
+      fonts: {
+        clasica: "Clásica",
+        editorial: "Editorial",
+        elegante: "Elegante",
+        calida: "Cálida",
+        moderna: "Moderna",
+        fresca: "Fresca",
+        urbana: "Urbana",
+        clinica: "Clínica",
+        divertida: "Divertida",
+        amigable: "Amigable",
+      },
     },
     form: {
       heading: "Tus textos",

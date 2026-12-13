@@ -87,3 +87,57 @@ export function extractBrandColor(html) {
   for (const [hex, n] of counts) if (!best || n > best[1]) best = [hex, n];
   return best && best[1] >= 2 ? best[0] : null;
 }
+
+// ── The second colour (provider_sites.accent_color, 0205) ────────────────────────────────────────────────────────
+// It colours the second tone of headlines and the soft cards (steps, rating). It is drawn as text on the page, so
+// whatever the business picks is darkened toward PawPi brown until it reads (WCAG), never shown unreadable.
+
+function mixHex(a, b, amount) {
+  const [r1, g1, b1] = rgb(a);
+  const [r2, g2, b2] = rgb(b);
+  const mix = (x, y) => Math.round(y + (x - y) * amount).toString(16).padStart(2, "0");
+  return `#${mix(r1, r2)}${mix(g1, g2)}${mix(b1, b2)}`;
+}
+
+/** The colour, darkened toward brown just enough to reach `min` contrast on `bg` (4.5 = body text, 3 = large text). */
+export function readableOn(hex, bg = CREAM, min = 4.5) {
+  const colour = normalizeHex(hex);
+  if (!colour) return null;
+  for (let step = 0; step <= 20; step += 1) {
+    const candidate = mixHex(colour, BROWN, 1 - step * 0.05);
+    if (contrastRatio(candidate, bg) >= min) return candidate;
+  }
+  return BROWN;
+}
+
+function toHsl(hex) {
+  const [r, g, b] = rgb(hex).map((v) => v / 255);
+  const max = Math.max(r, g, b);
+  const min = Math.min(r, g, b);
+  const l = (max + min) / 2;
+  if (max === min) return [0, 0, l];
+  const d = max - min;
+  const s = l > 0.5 ? d / (2 - max - min) : d / (max + min);
+  const h = max === r ? (g - b) / d + (g < b ? 6 : 0) : max === g ? (b - r) / d + 2 : (r - g) / d + 4;
+  return [h * 60, s, l];
+}
+
+function fromHsl(h, s, l) {
+  const k = (n) => (n + h / 30) % 12;
+  const a = s * Math.min(l, 1 - l);
+  const f = (n) => l - a * Math.max(-1, Math.min(k(n) - 3, 9 - k(n), 1));
+  return `#${[f(0), f(8), f(4)].map((v) => Math.round(v * 255).toString(16).padStart(2, "0")).join("")}`;
+}
+
+/**
+ * Second colours that go with the main one, each already readable as text on the cream page: the complementary hue,
+ * a neighbouring hue and a deep shade of the same hue. No model call: colour-wheel maths only.
+ */
+export function suggestSecond(hex) {
+  const colour = normalizeHex(hex);
+  if (!colour) return [];
+  const [h, s] = toHsl(colour);
+  const sat = Math.min(0.75, Math.max(0.35, s));
+  const picks = [fromHsl((h + 180) % 360, sat, 0.36), fromHsl((h + 35) % 360, sat, 0.36), fromHsl(h, sat, 0.24)];
+  return [...new Set(picks.map((p) => readableOn(p)))];
+}

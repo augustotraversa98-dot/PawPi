@@ -21,7 +21,7 @@ export function defaultThemeFor(providerType) {
 }
 
 async function loadContent(provider) {
-  const [locations, services, products, reviews, pets] = await Promise.all([
+  const [locations, services, products, reviews, pets, posts] = await Promise.all([
     sql`
       SELECT name, address, lat, lng, hours_json, phone
       FROM provider_locations
@@ -68,8 +68,23 @@ async function loadContent(provider) {
       if (e?.code === UNDEFINED_TABLE) return [];
       throw e;
     }),
+    // Photos the business posted on its storefront (0042 provider_posts: a published provider's non-deleted posts are
+    // public), newest first: the site's photo gallery.
+    withSavepoint(
+      () => sql`
+        SELECT image_urls[1:4] AS image_urls
+        FROM provider_posts
+        WHERE provider_id = ${provider.id} AND deleted_at IS NULL AND cardinality(image_urls) > 0
+        ORDER BY created_at DESC
+        LIMIT 12
+      `,
+    ).catch((e) => {
+      if (e?.code === UNDEFINED_TABLE) return [];
+      throw e;
+    }),
   ]);
-  return { locations, services, products, reviews, pets };
+  const photos = [...new Set(posts.flatMap((p) => p.image_urls ?? []))].slice(0, 12);
+  return { locations, services, products, reviews, pets, photos };
 }
 
 export async function loadPublicSite(slug) {
@@ -82,8 +97,10 @@ export async function loadPublicSite(slug) {
         (SELECT ROUND(AVG(r.rating)::numeric, 1) FROM provider_reviews r WHERE r.provider_id = p.id AND r.hidden_at IS NULL) AS avg_rating,
         (SELECT COUNT(*)::int FROM provider_reviews r WHERE r.provider_id = p.id AND r.hidden_at IS NULL) AS review_count,
         s.status AS site_status, s.theme, s.tagline, s.about, s.whatsapp,
-        -- brand_color arrives with 0193; read through to_jsonb so this works before and after it.
-        to_jsonb(s)->>'brand_color' AS brand_color
+        -- brand_color (0193), accent_color + font_pair (0205): read through to_jsonb so this works before and after them.
+        to_jsonb(s)->>'brand_color' AS brand_color,
+        to_jsonb(s)->>'accent_color' AS accent_color,
+        to_jsonb(s)->>'font_pair' AS font_pair
       FROM providers p
       JOIN provider_sites s ON s.provider_id = p.id
       WHERE p.slug = ${slug} AND p.status = 'published' AND s.status = 'live'
@@ -115,7 +132,9 @@ export async function loadSiteForProvider(providerId) {
     const siteRows = await withSavepoint(
       () => sql`
         SELECT status AS site_status, theme, tagline, about, whatsapp, published_at, updated_at,
-          to_jsonb(provider_sites)->>'brand_color' AS brand_color
+          to_jsonb(provider_sites)->>'brand_color' AS brand_color,
+          to_jsonb(provider_sites)->>'accent_color' AS accent_color,
+          to_jsonb(provider_sites)->>'font_pair' AS font_pair
         FROM provider_sites
         WHERE provider_id = ${providerId}
         LIMIT 1
@@ -155,6 +174,8 @@ function toModel(row, content) {
       about: row.about ?? null,
       whatsapp: row.whatsapp ?? null,
       brand_color: row.brand_color ?? null,
+      accent_color: row.accent_color ?? null,
+      font_pair: row.font_pair ?? null,
       published_at: row.published_at ?? null,
     },
     ...content,
