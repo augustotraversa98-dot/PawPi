@@ -14,7 +14,7 @@ import {
   useCreateComment,
   useForumVote,
 } from "@/hooks/useForum";
-import VoteControl from "@/components/Forum/VoteControl";
+import PawVote from "@/components/Forum/PawVote";
 import { RefreshableScrollView } from "@/components/RefreshableScrollView";
 import { ModerationMenu } from "@/components/moderation/ModerationMenu";
 import {
@@ -138,18 +138,10 @@ export default function ForumThreadScreen() {
               radius={RADIUS.card}
               style={{
                 padding: SPACING.lg,
-                flexDirection: "row",
-                gap: SPACING.md,
                 marginBottom: SPACING.lg,
               }}
             >
-              <VoteControl
-                score={thread.score || 0}
-                myVote={thread.my_vote ?? null}
-                onVote={(value) => vote("thread", thread.id, value)}
-                testIDPrefix="thread-vote"
-              />
-              <View style={{ flex: 1 }}>
+              <View>
                 <View style={{ flexDirection: "row", alignItems: "center", marginBottom: 6 }}>
                   <Text
                     style={[
@@ -157,8 +149,7 @@ export default function ForumThreadScreen() {
                       { flex: 1, color: COLORS.mutedBrown, fontWeight: "700", letterSpacing: 0 },
                     ]}
                   >
-                    {categoryLabel(thread.category)} · 🐾{" "}
-                    {thread.author_username || t("forum.someone")}
+                    {categoryLabel(thread.category)} · {thread.author_username || t("forum.someone")}
                   </Text>
                   {/* Report/Block the thread author (T4) — hidden on your own thread. */}
                   <ModerationMenu
@@ -176,6 +167,15 @@ export default function ForumThreadScreen() {
                     {thread.body}
                   </Text>
                 ) : null}
+                <View style={{ flexDirection: "row", marginTop: SPACING.md }}>
+                  <PawVote
+                    score={thread.score || 0}
+                    myVote={thread.my_vote ?? null}
+                    onVote={(value) => vote("thread", thread.id, value)}
+                    testIDPrefix="thread-vote"
+                    size={18}
+                  />
+                </View>
               </View>
             </Card>
 
@@ -209,22 +209,14 @@ export default function ForumThreadScreen() {
                   padding: SPACING.md,
                   marginBottom: SPACING.sm,
                   marginLeft: c.parent_comment_id ? SPACING.xl : 0,
-                  flexDirection: "row",
-                  gap: SPACING.sm,
                 }}
               >
-                <VoteControl
-                  score={c.score || 0}
-                  myVote={c.my_vote ?? null}
-                  onVote={(value) => vote("comment", c.id, value)}
-                  testIDPrefix={`comment-vote-${c.id}`}
-                />
-                <View style={{ flex: 1 }}>
+                <View>
                   <View style={{ flexDirection: "row", alignItems: "center", marginBottom: 3 }}>
                     <Text
                       style={[TYPE.footnote, { flex: 1, color: COLORS.mutedBrown, fontWeight: "700" }]}
                     >
-                      🐾 {c.author_username || t("forum.someone")}
+                      {c.author_username || t("forum.someone")}
                     </Text>
                     {/* Report/Block the comment author (T4) — hidden on your own comment. */}
                     <ModerationMenu
@@ -237,6 +229,14 @@ export default function ForumThreadScreen() {
                   <Text style={[TYPE.callout, { color: COLORS.warmBrown }]}>
                     {c.body}
                   </Text>
+                  <View style={{ flexDirection: "row", marginTop: SPACING.sm }}>
+                    <PawVote
+                      score={c.score || 0}
+                      myVote={c.my_vote ?? null}
+                      onVote={(value) => vote("comment", c.id, value)}
+                      testIDPrefix={`comment-vote-${c.id}`}
+                    />
+                  </View>
                 </View>
               </Card>
             ))}

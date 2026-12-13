@@ -15,7 +15,7 @@ import {
   useForumVote,
   FORUM_CATEGORIES,
 } from "@/hooks/useForum";
-import VoteControl from "@/components/Forum/VoteControl";
+import PawVote from "@/components/Forum/PawVote";
 import { RefreshableScrollView } from "@/components/RefreshableScrollView";
 import {
   COLORS,
@@ -77,17 +77,9 @@ export default function CommunityScreen() {
           style={{
             padding: SPACING.lg,
             marginBottom: SPACING.md,
-            flexDirection: "row",
-            gap: SPACING.md,
           }}
         >
-          <VoteControl
-            score={thread.score || 0}
-            myVote={thread.my_vote ?? null}
-            onVote={(value) => handleVote(thread, value)}
-            testIDPrefix={`thread-vote-${thread.id}`}
-          />
-          <View style={{ flex: 1 }}>
+          <View>
             <View
               style={{
                 flexDirection: "row",
@@ -124,14 +116,30 @@ export default function CommunityScreen() {
                 alignItems: "center",
               }}
             >
-              <Text style={[TYPE.footnote, { flexShrink: 1, color: COLORS.mutedBrown, fontWeight: "600" }]}>
-                🐾 {thread.author_username || t("forum.someone")}
+              <Text
+                numberOfLines={1}
+                style={[TYPE.footnote, { flexShrink: 1, color: COLORS.mutedBrown, fontWeight: "600" }]}
+              >
+                {thread.author_username || t("forum.someone")}
               </Text>
-              <View style={{ flexDirection: "row", alignItems: "center", gap: 5 }}>
-                <Megaphone size={14} color={COLORS.mutedBrown} />
-                <Text style={[TYPE.footnote, { color: COLORS.mutedBrown, fontWeight: "600" }]}>
-                  {thread.comment_count || 0}
-                </Text>
+              {/* Patitas + ladridos, the same pair as a feed post (no up/down arrows). */}
+              <View style={{ flexDirection: "row", alignItems: "center", gap: SPACING.lg }}>
+                <PawVote
+                  score={thread.score || 0}
+                  myVote={thread.my_vote ?? null}
+                  onVote={(value) => handleVote(thread, value)}
+                  testIDPrefix={`thread-vote-${thread.id}`}
+                />
+                <View
+                  accessible
+                  accessibilityLabel={t("feed.barkModal.barksCount", { count: Number(thread.comment_count) || 0 })}
+                  style={{ flexDirection: "row", alignItems: "center", gap: 5 }}
+                >
+                  <Megaphone size={14} color={COLORS.mutedBrown} />
+                  <Text style={[TYPE.footnote, { color: COLORS.mutedBrown, fontWeight: "600" }]}>
+                    {thread.comment_count || 0}
+                  </Text>
+                </View>
               </View>
             </View>
           </View>

@@ -84,9 +84,9 @@ test("posting a comment fires the mutation with the text", () => {
   expect(mockComment.mutate.mock.calls[0][0]).toMatchObject({ body: "Great tip" });
 });
 
-test("re-tapping the active upvote on the thread clears the vote (value 0)", () => {
+test("re-tapping the active patita on the thread clears the vote (value 0)", () => {
   const { getByTestId } = render(<ForumThreadScreen />);
-  fireEvent.press(getByTestId("thread-vote-up")); // my_vote is already 1 → toggles to 0
+  fireEvent.press(getByTestId("thread-vote-paw")); // my_vote is already 1 → toggles to 0
   expect(mockVote.mutate).toHaveBeenCalledWith({
     targetType: "thread",
     targetId: 5,
@@ -96,7 +96,7 @@ test("re-tapping the active upvote on the thread clears the vote (value 0)", () 
 
 test("voting a comment fires with the comment target", () => {
   const { getByTestId } = render(<ForumThreadScreen />);
-  fireEvent.press(getByTestId("comment-vote-9-up"));
+  fireEvent.press(getByTestId("comment-vote-9-paw"));
   expect(mockVote.mutate).toHaveBeenCalledWith({
     targetType: "comment",
     targetId: 9,
@@ -109,7 +109,7 @@ test("voting a comment fires with the comment target", () => {
 test("a second vote tap while one is pending is ignored", () => {
   mockVote = { mutate: jest.fn(), isPending: true };
   const { getByTestId } = render(<ForumThreadScreen />);
-  fireEvent.press(getByTestId("comment-vote-9-up"));
+  fireEvent.press(getByTestId("comment-vote-9-paw"));
   expect(mockVote.mutate).not.toHaveBeenCalled();
 });
 
