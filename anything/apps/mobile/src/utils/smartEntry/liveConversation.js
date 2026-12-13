@@ -114,6 +114,14 @@ export function createLiveLine({
     if (closed || !session?.isOpen?.()) return false;
     before = session.text();
     try {
+      // PawPi's voice (expo-av) may have moved the iOS session to Playback since the last turn, and the audio module only
+      // re-applies its category when it activates the session itself: off, then on, so it is set again (build 50: the
+      // second answer of a conversation was never heard). Best effort: a refusal here still tries to listen.
+      try {
+        await audio.AudioManager.setAudioSessionActivity?.(false);
+      } catch {
+        // could not deactivate (I/O still running): go on
+      }
       audio.AudioManager.setSystemOptions?.({
         ios: { category: "playAndRecord", mode: "default", options: ["defaultToSpeaker", "allowBluetoothHFP"] },
       });

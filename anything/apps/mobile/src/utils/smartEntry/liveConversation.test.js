@@ -128,3 +128,21 @@ test("the line dropping is reported once", async () => {
   expect(events.drops).toBe(1);
   expect(line.isOpen()).toBe(false);
 });
+
+// Build 50 (Tats): the 2nd answer was never heard. PawPi's voice had moved the iOS session to Playback; each turn now
+// turns the session off and on, so the audio module sets its recording category again before the microphone starts.
+test("every listen re-activates the audio session before the microphone starts", async () => {
+  const { line, audio } = setup();
+  await line.open();
+  const calls = audio.AudioManager.setAudioSessionActivity.mock.calls;
+  await line.listen();
+  await line.hold();
+  await line.listen();
+  expect(calls.map((c) => c[0])).toEqual([false, true, false, true]);
+  // A refused deactivation still listens.
+  audio.AudioManager.setAudioSessionActivity.mockImplementationOnce(async () => {
+    throw new Error("I/O running");
+  });
+  await line.hold();
+  expect(await line.listen()).toBe(true);
+});

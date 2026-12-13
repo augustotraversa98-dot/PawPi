@@ -279,6 +279,8 @@ function useVoiceTab() {
       speak: refs.current.info.speak,
       current: sound,
       cancelled: () => convoRef.current !== token || token.phase === "paused",
+      // On the live line the microphone comes back right after: the audio session must stay able to record.
+      keepMic: !!token.line,
     });
     if (convoRef.current === token && token.phase !== "paused") next?.(token);
   };
@@ -641,23 +643,45 @@ function MicButton({ tab }) {
   // A note's button stays pressable while its last words arrive, so the next hold can begin right away.
   const disabled = !write && ((!!blocked && !voice.active && !tab.convo) || (busy && !note));
 
-  // A soft ring breathes while listening (still under Reduce Motion: the icon and the words change too).
+  // The ring around the button is alive (Tats: "like a heartbeat, so it's not static"): it breathes while the owner
+  // talks (a voice note, or a conversation's turn, also on the live line where voice.listening stays false), more slowly
+  // while PawPi speaks or thinks, and beats a little each time new words come in. Under Reduce Motion it stays still
+  // (the icon and the words change too).
+  const phase = tab.convo?.phase;
+  const hearing = voice.listening || phase === "listening";
+  const breathing = !reduceMotion && (hearing || phase === "speaking" || phase === "thinking");
+  const half = hearing ? 650 : 1100;
   const pulse = useRef(new Animated.Value(0)).current;
   useEffect(() => {
-    if (!voice.listening || reduceMotion) {
+    if (!breathing) {
       pulse.setValue(0);
       return undefined;
     }
     const loop = Animated.loop(
       Animated.sequence([
-        Animated.timing(pulse, { toValue: 1, duration: 900, useNativeDriver: true }),
-        Animated.timing(pulse, { toValue: 0, duration: 900, useNativeDriver: true }),
+        Animated.timing(pulse, { toValue: 1, duration: half, useNativeDriver: true }),
+        Animated.timing(pulse, { toValue: 0, duration: half, useNativeDriver: true }),
       ]),
     );
     loop.start();
     return () => loop.stop();
-  }, [voice.listening, reduceMotion, pulse]);
-  const ringScale = pulse.interpolate({ inputRange: [0, 1], outputRange: [1, 1.12] });
+  }, [breathing, half, pulse]);
+  // A beat when the words grow: a quick swell and settle, like the voice pushing the ring.
+  const beat = useRef(new Animated.Value(0)).current;
+  const heard = hearing ? String(tab.said || "").length : 0;
+  useEffect(() => {
+    if (reduceMotion || !heard) return;
+    Animated.sequence([
+      Animated.timing(beat, { toValue: 1, duration: 120, useNativeDriver: true }),
+      Animated.timing(beat, { toValue: 0, duration: 380, useNativeDriver: true }),
+    ]).start();
+  }, [heard, reduceMotion, beat]);
+  const ringScale = Animated.add(
+    pulse.interpolate({ inputRange: [0, 1], outputRange: [1, hearing ? 1.1 : 1.05] }),
+    beat.interpolate({ inputRange: [0, 1], outputRange: [0, 0.06] }),
+  );
+  // While the owner talks the button itself swells a touch too, so the whole circle feels like it is listening.
+  const micScale = breathing && hearing ? pulse.interpolate({ inputRange: [0, 1], outputRange: [1, 1.03] }) : 1;
 
   const paused = tab.convo?.phase === "paused";
   const label = write
@@ -684,35 +708,37 @@ function MicButton({ tab }) {
           }}
         />
       )}
-      <TouchableOpacity
-        testID="voice-tab-mic"
-        {...handlers}
-        disabled={disabled}
-        activeOpacity={0.85}
-        accessibilityRole="button"
-        accessibilityLabel={label}
-        accessibilityHint={note && !voice.active ? t("voiceHome.note.hint") : undefined}
-        accessibilityState={{ disabled, busy }}
-        style={{
-          width: MIC_SIZE,
-          height: MIC_SIZE,
-          borderRadius: MIC_SIZE / 2,
-          backgroundColor: COLORS.coral,
-          alignItems: "center",
-          justifyContent: "center",
-          opacity: disabled && !busy ? 0.45 : 1,
-        }}
-      >
-        {busy && !note ? (
-          <ActivityIndicator testID="voice-tab-busy" size="large" color={COLORS.cream} />
-        ) : (
-          // The PawPi paw, cream on coral (an approved pairing), not a microphone. 60 wide in a 132 circle keeps the
-          // brand's clear space (1X = 25% of the mark width) inside the circle.
-          <View testID="voice-tab-paw">
-            <PawMark size={PAW_SIZE} color={COLORS.cream} accessibilityLabel="" />
-          </View>
-        )}
-      </TouchableOpacity>
+      <Animated.View style={{ transform: [{ scale: micScale }] }}>
+        <TouchableOpacity
+          testID="voice-tab-mic"
+          {...handlers}
+          disabled={disabled}
+          activeOpacity={0.85}
+          accessibilityRole="button"
+          accessibilityLabel={label}
+          accessibilityHint={note && !voice.active ? t("voiceHome.note.hint") : undefined}
+          accessibilityState={{ disabled, busy }}
+          style={{
+            width: MIC_SIZE,
+            height: MIC_SIZE,
+            borderRadius: MIC_SIZE / 2,
+            backgroundColor: COLORS.coral,
+            alignItems: "center",
+            justifyContent: "center",
+            opacity: disabled && !busy ? 0.45 : 1,
+          }}
+        >
+          {busy && !note ? (
+            <ActivityIndicator testID="voice-tab-busy" size="large" color={COLORS.cream} />
+          ) : (
+            // The PawPi paw, cream on coral (an approved pairing), not a microphone. 60 wide in a 132 circle keeps the
+            // brand's clear space (1X = 25% of the mark width) inside the circle.
+            <View testID="voice-tab-paw">
+              <PawMark size={PAW_SIZE} color={COLORS.cream} accessibilityLabel="" />
+            </View>
+          )}
+        </TouchableOpacity>
+      </Animated.View>
     </View>
   );
 }
