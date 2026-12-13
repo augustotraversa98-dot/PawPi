@@ -77,7 +77,7 @@ async function PATCH(request, { params }) {
     const { providerId, clientId } = a;
     const body = await request.json().catch(() => ({}));
 
-    const { client, error } = normalizeClient(body);
+    const { client, error, issues } = normalizeClient(body);
     if (error) return Response.json({ error, code: error }, { status: 400 });
 
     try {
@@ -96,7 +96,7 @@ async function PATCH(request, { params }) {
         RETURNING *
       `;
       if (rows.length === 0) return notFound();
-      return Response.json({ client: rows[0] });
+      return Response.json({ client: rows[0], issues });
     } catch (e) {
       if (isMissingClinicTable(e)) return clinicUnavailableResponse();
       throw e;

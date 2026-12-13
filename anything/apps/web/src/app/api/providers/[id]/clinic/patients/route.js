@@ -123,7 +123,7 @@ async function POST(request, { params }) {
     const { providerId, userId } = a;
     const body = await request.json().catch(() => ({}));
 
-    const { patient, error } = normalizePatient(body);
+    const { patient, error, issues } = normalizePatient(body);
     if (error) return Response.json({ error, code: error }, { status: 400 });
 
     const clientId = idOf(body.client_id);
@@ -143,10 +143,11 @@ async function POST(request, { params }) {
 
       const rows = await sql`
         INSERT INTO clinic_patients (
-          provider_id, client_id, name, species, breed, sex, birth_date, weight_kg, colour,
+          provider_id, client_id, name, species, species_key, breed, sex, birth_date, weight_kg, colour,
           microchip_id, neutered, deceased_on, notes, internal_notes, source, created_by_user_id
         ) VALUES (
-          ${providerId}, ${clientId}, ${patient.name}, ${patient.species}, ${patient.breed}, ${patient.sex},
+          ${providerId}, ${clientId}, ${patient.name}, ${patient.species}, ${patient.species_key},
+          ${patient.breed}, ${patient.sex},
           ${patient.birth_date}, ${patient.weight_kg}, ${patient.colour}, ${patient.microchip_id},
           ${patient.neutered}, ${patient.deceased_on}, ${patient.notes}, ${patient.internal_notes},
           'manual', ${userId}
@@ -159,7 +160,9 @@ async function POST(request, { params }) {
       throw e;
     }
 
-    return Response.json({ patient: created }, { status: 201 });
+    // `issues` is what could not be stored as given (an unreadable weight, a species key we do not know). Nothing is
+    // dropped in silence: the caller is told, and the importer shows the row for the vet to fix.
+    return Response.json({ patient: created, issues }, { status: 201 });
   } catch (error) {
     if (error.status === 403) {
       return Response.json({ error: error.message }, { status: 403 });

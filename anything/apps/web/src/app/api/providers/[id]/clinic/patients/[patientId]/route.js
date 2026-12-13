@@ -84,7 +84,7 @@ async function PATCH(request, { params }) {
     const { providerId, patientId } = a;
     const body = await request.json().catch(() => ({}));
 
-    const { patient, error } = normalizePatient(body);
+    const { patient, error, issues } = normalizePatient(body);
     if (error) return Response.json({ error, code: error }, { status: 400 });
 
     try {
@@ -92,6 +92,7 @@ async function PATCH(request, { params }) {
         UPDATE clinic_patients SET
           name = ${patient.name},
           species = ${patient.species},
+          species_key = ${patient.species_key},
           breed = ${patient.breed},
           sex = ${patient.sex},
           birth_date = ${patient.birth_date},
@@ -107,7 +108,7 @@ async function PATCH(request, { params }) {
         RETURNING *
       `;
       if (rows.length === 0) return notFound();
-      return Response.json({ patient: rows[0] });
+      return Response.json({ patient: rows[0], issues });
     } catch (e) {
       if (isMissingClinicTable(e)) return clinicUnavailableResponse();
       throw e;

@@ -136,16 +136,30 @@ describe("normalizeClient", () => {
     });
   });
 
-  it("keeps the document number only when the type is one we know", () => {
+  it("keeps the document number even when the type is a word we do not know, and says so", () => {
     expect(normalizeClient({ name: "Ana", doc_type: "dni", doc_number: "30111222" }).client).toMatchObject({
       doc_type: "dni",
       doc_number: "30111222",
     });
-    // A number with no recognised type would dedupe against the wrong people, so it is dropped with the type.
-    expect(normalizeClient({ name: "Ana", doc_type: "libreta", doc_number: "30111222" }).client).toMatchObject({
-      doc_type: null,
-      doc_number: null,
-    });
+    // A DNI is how a clinic finds a person again: losing it to the word "Libreta" in the type column would be the
+    // worst kind of quiet loss. The number stays, the unknown type is reported.
+    const { client, issues } = normalizeClient({ name: "Ana", doc_type: "libreta", doc_number: "30111222" });
+    expect(client).toMatchObject({ doc_type: null, doc_number: "30111222" });
+    expect(issues).toContainEqual({ field: "doc_type", code: "doc_type_unknown", value: "libreta" });
+  });
+
+  it("reports an address it could not read instead of dropping it in silence", () => {
+    const { client, issues } = normalizeClient({ name: "Ana", email: "ana(at)example.com" });
+    expect(client.email).toBeNull();
+    expect(issues).toContainEqual({ field: "email", code: "email_invalid", value: "ana(at)example.com" });
+    // Nothing to report when there was no address at all.
+    expect(normalizeClient({ name: "Ana" }).issues).toEqual([]);
+  });
+
+  it("says when a long note was cut", () => {
+    const { issues } = normalizeClient({ name: "Ana", notes: "a".repeat(20001) });
+    expect(issues).toContainEqual({ field: "notes", code: "text_cut" });
+    expect(normalizeClient({ name: "Ana", notes: "a".repeat(5000) }).issues).toEqual([]);
   });
 
   it("carries the balance across as a note, not as a ledger", () => {
@@ -191,6 +205,26 @@ describe("normalizePatient", () => {
     expect(patient.deceased_on).toBeNull();
   });
 
+  it("keeps the species key beside the clinic's own word for it", () => {
+    const { patient, issues } = normalizePatient({ name: "Mango", species: "Caniche toy", species_key: "dog" });
+    expect(patient.species).toBe("Caniche toy");
+    expect(patient.species_key).toBe("dog");
+    expect(issues).toEqual([]);
+  });
+
+  it("never invents a species key, and reports one it does not know", () => {
+    expect(normalizePatient({ name: "Mango", species: "Perro" }).patient.species_key).toBeNull();
+    const { patient, issues } = normalizePatient({ name: "Mango", species_key: "perro" });
+    expect(patient.species_key).toBeNull();
+    expect(issues).toContainEqual({ field: "species_key", code: "species_key_unknown", value: "perro" });
+  });
+
+  it("reports a weight and a date it could not read", () => {
+    const { issues } = normalizePatient({ name: "Mango", weight_kg: "muy gordo", birth_date: "32/01/2019" });
+    expect(issues).toContainEqual({ field: "weight_kg", code: "weight_unreadable", value: "muy gordo" });
+    expect(issues).toContainEqual({ field: "birth_date", code: "date_unreadable", value: "32/01/2019" });
+  });
+
   it("does not set pet_id or claimed_at: a patient becomes a pet only when its owner claims it", () => {
     const { patient } = normalizePatient({ name: "Mango", pet_id: 9, claimed_at: "2026-01-01" });
     expect(patient).not.toHaveProperty("pet_id");
@@ -202,6 +236,23 @@ describe("normalizeVisit", () => {
   it("needs a date, because a visit with no date cannot sit anywhere in a history", () => {
     expect(normalizeVisit({ reason: "Control" }).error).toBe("visit_date_required");
     expect(normalizeVisit({ visit_date: "32/01/2026" }).error).toBe("visit_date_required");
+  });
+
+  it("carries the visit type and the systems it was about, and reports a key it does not know", () => {
+    const { visit, issues } = normalizeVisit({
+      visit_date: "2026-11-02",
+      visit_type: "checkup",
+      body_systems: ["kidney", "skin", "kidney", "riñón"],
+    });
+    expect(visit.visit_type).toBe("checkup");
+    expect(visit.body_systems).toEqual(["kidney", "skin"]); // deduplicated
+    expect(issues).toContainEqual({ field: "body_systems", code: "body_system_unknown", value: "riñón" });
+  });
+
+  it("leaves both codes empty when none was stated", () => {
+    const { visit } = normalizeVisit({ visit_date: "2026-11-02", diagnosis: "Gastritis" });
+    expect(visit.visit_type).toBeNull();
+    expect(visit.body_systems).toEqual([]);
   });
 
   it("keeps the whole consultation", () => {
@@ -247,6 +298,18 @@ describe("normalizeTreatment", () => {
       next_due_on: "2027-03-10",
       lot: "A-4471",
     });
+  });
+
+  it("carries the vaccine key, and only on a vaccine", () => {
+    const vaccine = normalizeTreatment({ name: "Quíntuple", kind: "vaccine", vaccine_key: "canine_quintuple" });
+    expect(vaccine.treatment.vaccine_key).toBe("canine_quintuple");
+    // A deworming cannot be a vaccine, whatever the body says (migration 0211 refuses it too).
+    const worm = normalizeTreatment({ name: "Drontal", kind: "deworming", vaccine_key: "rabies" });
+    expect(worm.treatment.vaccine_key).toBeNull();
+    expect(worm.issues).toContainEqual({ field: "vaccine_key", code: "vaccine_key_not_applicable", value: "rabies" });
+    // A vaccine whose written name we do not know keeps no key, and says which case it is.
+    const odd = normalizeTreatment({ name: "Vacuna anual", kind: "vaccine", vaccine_key: "anual" });
+    expect(odd.issues).toContainEqual({ field: "vaccine_key", code: "vaccine_key_unknown", value: "anual" });
   });
 
   it("takes a treatment with no date at all: an old record often has only the vaccine's name", () => {

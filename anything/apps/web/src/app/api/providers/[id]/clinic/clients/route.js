@@ -97,7 +97,7 @@ async function POST(request, { params }) {
     const { providerId, userId } = a;
     const body = await request.json().catch(() => ({}));
 
-    const { client, error } = normalizeClient(body);
+    const { client, error, issues } = normalizeClient(body);
     if (error) return Response.json({ error, code: error }, { status: 400 });
 
     let created;
@@ -119,7 +119,8 @@ async function POST(request, { params }) {
       throw e;
     }
 
-    return Response.json({ client: created }, { status: 201 });
+    // See the patients route: `issues` names anything that could not be stored as given, so nothing goes quiet.
+    return Response.json({ client: created, issues }, { status: 201 });
   } catch (error) {
     if (error.status === 403) {
       return Response.json({ error: error.message }, { status: 403 });

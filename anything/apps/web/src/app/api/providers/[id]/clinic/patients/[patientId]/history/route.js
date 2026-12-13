@@ -62,22 +62,23 @@ async function POST(request, { params }) {
       }
 
       if (entry === "visit") {
-        const { visit, error } = normalizeVisit(body);
+        const { visit, error, issues } = normalizeVisit(body);
         if (error) return Response.json({ error, code: error }, { status: 400 });
         const rows = await sql`
           INSERT INTO clinic_visits (
-            provider_id, patient_id, visit_date, reason, exam, diagnosis, plan, notes, vet_name, weight_kg,
-            source, created_by_user_id
+            provider_id, patient_id, visit_date, visit_type, body_systems, reason, exam, diagnosis, plan, notes,
+            vet_name, weight_kg, source, created_by_user_id
           ) VALUES (
-            ${providerId}, ${patientId}, ${visit.visit_date}, ${visit.reason}, ${visit.exam}, ${visit.diagnosis},
+            ${providerId}, ${patientId}, ${visit.visit_date}, ${visit.visit_type}, ${visit.body_systems},
+            ${visit.reason}, ${visit.exam}, ${visit.diagnosis},
             ${visit.plan}, ${visit.notes}, ${visit.vet_name}, ${visit.weight_kg}, 'manual', ${userId}
           )
           RETURNING *
         `;
-        return Response.json({ visit: rows[0] }, { status: 201 });
+        return Response.json({ visit: rows[0], issues }, { status: 201 });
       }
 
-      const { treatment, error } = normalizeTreatment(body);
+      const { treatment, error, issues } = normalizeTreatment(body);
       if (error) return Response.json({ error, code: error }, { status: 400 });
 
       let visitId = null;
@@ -99,15 +100,16 @@ async function POST(request, { params }) {
 
       const rows = await sql`
         INSERT INTO clinic_treatments (
-          provider_id, patient_id, visit_id, kind, name, given_on, next_due_on, lot, notes,
+          provider_id, patient_id, visit_id, kind, vaccine_key, name, given_on, next_due_on, lot, notes,
           source, created_by_user_id
         ) VALUES (
-          ${providerId}, ${patientId}, ${visitId}, ${treatment.kind}, ${treatment.name}, ${treatment.given_on},
+          ${providerId}, ${patientId}, ${visitId}, ${treatment.kind}, ${treatment.vaccine_key}, ${treatment.name},
+          ${treatment.given_on},
           ${treatment.next_due_on}, ${treatment.lot}, ${treatment.notes}, 'manual', ${userId}
         )
         RETURNING *
       `;
-      return Response.json({ treatment: rows[0] }, { status: 201 });
+      return Response.json({ treatment: rows[0], issues }, { status: 201 });
     } catch (e) {
       if (isMissingClinicTable(e)) return clinicUnavailableResponse();
       throw e;
