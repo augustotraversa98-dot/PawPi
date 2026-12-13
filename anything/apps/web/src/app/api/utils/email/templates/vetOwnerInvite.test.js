@@ -9,6 +9,7 @@ const base = {
   inviteUrl: "https://www.pawpi.info/i/ABC",
   inviteCode: "7HQ2-XK9P",
   expiresAt: "2027-01-12T12:00:00Z",
+  unsubscribeUrl: "https://www.pawpi.info/u?t=1",
 };
 
 describe("vetOwnerInviteEmail", () => {
@@ -20,21 +21,25 @@ describe("vetOwnerInviteEmail", () => {
     expect(e.html).toContain("Aceptar la invitación");
     expect(e.html).toContain("7HQ2-XK9P");
     expect(e.text).toContain("Hola Ana,");
-    expect(e.text).toContain("Florencia, de Vet Patitas Felices, pasó la historia clínica de Mango a PawPi");
+    expect(e.text).toContain("Florencia, de Vet Patitas Felices, te invita a tener la historia clínica de Mango en PawPi");
+    expect(e.text).toContain("Vet Patitas Felices ya tiene estos datos en su ficha de clientes. No se comparte nada con tu cuenta hasta que aceptes la invitación.");
     expect(e.text).toContain("Aceptar la invitación: https://www.pawpi.info/i/ABC");
     expect(e.text).toContain("12 de enero de 2027");
-    expect(e.headers).toEqual({});
+    expect(e.headers["List-Unsubscribe"]).toBe("<https://www.pawpi.info/u?t=1>");
   });
 
   it("falls back to the clinic alone and joins several pets (en)", () => {
     const e = vetOwnerInviteEmail({ ...base, lang: "en", senderName: " ", petNames: ["Mango", "Luna", "Toby"] });
     expect(e.subject).toBe("Vet Patitas Felices invites you to PawPi");
     expect(e.text).toContain("Mango, Luna and Toby's history is waiting for you on PawPi");
-    expect(e.text).toContain("Vet Patitas Felices moved Mango, Luna and Toby's medical history");
+    expect(e.text).toContain("Vet Patitas Felices invites you to keep Mango, Luna and Toby's medical history on PawPi");
+    expect(e.text).toContain("Nothing is shared with your account until you accept");
   });
 
   it("leaves out the code, expiry, highlights and button when not given", () => {
-    const e = vetOwnerInviteEmail({ clinicName: "Vet Sur", petNames: [], inviteUrl: "not a url" });
+    const e = vetOwnerInviteEmail({ clinicName: "Vet Sur", petNames: [], inviteUrl: "not a url", unsubscribeUrl: base.unsubscribeUrl });
+    expect(e.text.startsWith("Vet Sur\n\nLa historia de tu mascota")).toBe(true);
+    expect(e.text).toContain("\n\nHola,\n\n");
     expect(e.text).toContain("La historia de tu mascota");
     expect(e.text).not.toContain("código");
     expect(e.text).not.toContain("vale hasta");
@@ -49,8 +54,9 @@ describe("vetOwnerInviteEmail", () => {
     expect(e.text).toContain("• 3 vacunas\n• Última visita: 2 de noviembre");
   });
 
-  it("adds one-click unsubscribe when the flow has an opt-out link", () => {
-    const e = vetOwnerInviteEmail({ ...base, unsubscribeUrl: "https://www.pawpi.info/u?t=1" });
+  it("requires an opt-out link and adds one-click unsubscribe", () => {
+    expect(() => vetOwnerInviteEmail({ ...base, unsubscribeUrl: undefined })).toThrow(/unsubscribeUrl/);
+    const e = vetOwnerInviteEmail(base);
     expect(e.headers["List-Unsubscribe"]).toBe("<https://www.pawpi.info/u?t=1>");
     expect(e.html).toContain("Dejar de recibir estos emails");
   });

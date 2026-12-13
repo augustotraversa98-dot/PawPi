@@ -1,4 +1,5 @@
 // The vet-to-owner invitation: a clinic that moved its records to PawPi invites a client to claim their pet.
+// Spanish by default and on purpose (lang: "es"): never derive the language from the clinic or the owner.
 // "Florencia de Vet Patitas Felices te invita a PawPi" — the clinic is the sender people recognise, PawPi is
 // the place the history now lives. Pure: no DB, no sending. The import / invite flow owns the link and the
 // code (their shape, expiry and redemption); this file only presents them.
@@ -23,7 +24,9 @@ const COPY = {
     heading: (pets) => `La historia de ${pets} ya te espera en PawPi`,
     hello: (name) => (name ? `Hola ${name},` : "Hola,"),
     intro: (sender, clinic, pets) =>
-      `${sender ? `${sender}, de ${clinic},` : clinic} pasó la historia clínica de ${pets} a PawPi para que la tengas siempre a mano.`,
+      `${sender ? `${sender}, de ${clinic},` : clinic} te invita a tener la historia clínica de ${pets} en PawPi, siempre a mano.`,
+    consent: (clinic) =>
+      `${clinic} ya tiene estos datos en su ficha de clientes. No se comparte nada con tu cuenta hasta que aceptes la invitación.`,
     highlightsTitle: "Lo que ya está cargado",
     benefitsTitle: "Con PawPi vas a poder",
     benefits: (pets) => [
@@ -49,7 +52,9 @@ const COPY = {
     heading: (pets) => `${pets}'s history is waiting for you on PawPi`,
     hello: (name) => (name ? `Hi ${name},` : "Hi,"),
     intro: (sender, clinic, pets) =>
-      `${sender ? `${sender}, from ${clinic},` : clinic} moved ${pets}'s medical history to PawPi so you always have it with you.`,
+      `${sender ? `${sender}, from ${clinic},` : clinic} invites you to keep ${pets}'s medical history on PawPi, always with you.`,
+    consent: (clinic) =>
+      `${clinic} already holds this information in its client file. Nothing is shared with your account until you accept the invitation.`,
     highlightsTitle: "Already on file",
     benefitsTitle: "With PawPi you can",
     benefits: (pets) => [
@@ -93,7 +98,7 @@ const clean = (s) => (typeof s === "string" ? s.trim() : "");
  *   inviteCode?: string,        the same invitation as a code to type by hand
  *   expiresAt?: Date|string,
  *   highlights?: string[],      short "already on file" lines ("3 vacunas", "Última visita: 2 de noviembre")
- *   unsubscribeUrl?: string,    opt-out link, added as a footer link and List-Unsubscribe headers
+ *   unsubscribeUrl: string,     REQUIRED opt-out link: footer link + one-click List-Unsubscribe headers
  * }} input
  */
 export function vetOwnerInviteEmail({
@@ -108,6 +113,8 @@ export function vetOwnerInviteEmail({
   highlights = [],
   unsubscribeUrl,
 } = {}) {
+  // A clinic writing to people who never signed up: no opt-out link, no send.
+  if (!safeUrl(unsubscribeUrl)) throw new Error("vetOwnerInviteEmail: unsubscribeUrl (http/https) is required");
   const L = emailLang(lang);
   const c = COPY[L];
   const clinic = clean(clinicName) || (L === "en" ? "Your vet" : "Tu veterinaria");
@@ -127,6 +134,7 @@ export function vetOwnerInviteEmail({
     blocks: [
       { p: c.hello(clean(ownerFirstName)) },
       { p: c.intro(sender, clinic, pets) },
+      { p: c.consent(clinic) },
       facts.length > 0 && { title: c.highlightsTitle },
       facts.length > 0 && { list: facts },
       { title: c.benefitsTitle },
