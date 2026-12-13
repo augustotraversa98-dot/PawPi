@@ -5,7 +5,7 @@ import { Switch } from "@/components/ui/Switch";
 import NotificationPermissionCard, { useNotificationPermission } from "@/components/NotificationPermissionCard";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useRouter } from "expo-router";
-import { useTranslation } from "react-i18next";
+import { useTranslation, getI18n } from "react-i18next";
 import {
   ArrowLeft,
   Bell,
@@ -94,7 +94,7 @@ const C = {
 // Language selector (ticket 2.29): System default / English / Español. Updates the app
 // language immediately and persists the choice. "System default" follows the phone.
 function LanguageSelector() {
-  const { t, i18n } = useTranslation();
+  const { t } = useTranslation();
   const [pref, setPref] = useState("system");
 
   useEffect(() => {
@@ -103,12 +103,13 @@ function LanguageSelector() {
 
   const choose = async (value) => {
     setPref(value);
-    const before = i18n.language;
+    // getI18n(): the live instance. The `i18n` useTranslation hands a component is a snapshot that never sees the change.
+    const before = getI18n().language;
     await setLocalePreference(value);
     // The iOS system tab bar doesn't re-lay out its items when their titles change after it is on screen (labels drop
     // and clip, "Tiendas" truncates: build 49). So on iOS a real language change restarts the app, which applies the
     // saved language before the bar first appears (root _layout holds the splash for it).
-    if (Platform.OS === "ios" && i18n.language !== before) reloadApp();
+    if (Platform.OS === "ios" && getI18n().language !== before) reloadApp();
   };
 
   const OPTIONS = [

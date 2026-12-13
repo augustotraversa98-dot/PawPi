@@ -14,13 +14,15 @@ jest.mock("lucide-react-native", () => new Proxy({}, { get: () => () => null }))
 jest.mock("react-native-safe-area-context", () => ({
   useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }),
 }));
-// One shared i18n object, so a language change made by setLocalePreference is visible to the screen.
+// The live i18n object that setLocalePreference changes.
 const mockI18n = { language: "en" };
 jest.mock("react-i18next", () => {
   const base = require("@/i18n/testMock").makeReactI18nextMock();
   return {
     ...base,
-    useTranslation: () => ({ ...base.useTranslation(), i18n: mockI18n }),
+    // Like react-i18next 17, the component gets a snapshot; only getI18n() is live.
+    useTranslation: () => ({ ...base.useTranslation(), i18n: { ...mockI18n } }),
+    getI18n: () => mockI18n,
   };
 });
 const mockReloadApp = jest.fn();
