@@ -1,6 +1,6 @@
 import React from "react";
 import { View, Text } from "react-native";
-import { Camera, Sparkles, Plus } from "lucide-react-native";
+import { Camera, Check, Sparkles, Plus } from "lucide-react-native";
 import { useTranslation } from "react-i18next";
 import {
   COLORS,
@@ -16,6 +16,13 @@ import { canAddToToday } from "@/hooks/useDailyAllowance";
 
 // Daily carousel (0181): after the first item of the day, the card offers the next one — the video
 // after a photo, the photo after a video, or (lucky day) "add more, N left". It joins today's post.
+// The short chip label in the compact "posted" row (the full sentence stays the accessibility label).
+const SHORT_ADD = {
+  "feed.promptAddVideo": "feed.promptAddVideoShort",
+  "feed.promptAddPhoto": "feed.promptAddPhotoShort",
+  "feed.promptAddMore": "feed.promptAddMoreShort",
+};
+
 function addLabelKey(allowance) {
   if (allowance.lucky) return "feed.promptAddMore";
   if (allowance.can_post_video && !allowance.can_post_photo) return "feed.promptAddVideo";
@@ -42,6 +49,86 @@ export function DailyPromptCard({
   waitingFor = null,
 }) {
   const { t } = useTranslation();
+  // Once today's moment is posted the card shrinks to one row (Tats, build 50: the big green box
+  // pushed friends' moments below the fold): ✓ posted · + Video · View.
+  if (hasPostedToday) {
+    const canAdd = canAddToToday(dailyAllowance) && onPostPress;
+    const addKey = canAdd ? addLabelKey(dailyAllowance) : null;
+    return (
+      <Card
+        level="sm"
+        radius={RADIUS.card}
+        testID="daily-prompt-posted"
+        style={{
+          marginHorizontal: SPACING.lg,
+          marginTop: SPACING.md,
+          marginBottom: SPACING.sm,
+          paddingVertical: SPACING.sm,
+          paddingHorizontal: SPACING.md,
+          flexDirection: "row",
+          alignItems: "center",
+          gap: SPACING.sm,
+        }}
+      >
+        <View
+          style={{
+            width: 28,
+            height: 28,
+            borderRadius: 14,
+            backgroundColor: COLORS.sageDark,
+            justifyContent: "center",
+            alignItems: "center",
+          }}
+        >
+          <Check size={16} color="#FFF" strokeWidth={3} />
+        </View>
+        <Text
+          numberOfLines={1}
+          style={[TYPE.subhead, { flex: 1, color: COLORS.warmBrown, fontWeight: "700" }]}
+        >
+          {t("feed.promptPostedTitle")}
+        </Text>
+        {canAdd ? (
+          <PressableScale
+            // "Add a video" / "Add a photo" already made the choice: open that camera, don't ask again.
+            onPress={() => onPostPress(addKind(dailyAllowance))}
+            accessibilityRole="button"
+            accessibilityLabel={t(addKey, { count: dailyAllowance.remaining })}
+            testID="daily-prompt-add-more"
+            hitSlop={{ top: 8, bottom: 8, left: 4, right: 4 }}
+            style={{
+              backgroundColor: COLORS.coral,
+              borderRadius: RADIUS.chip,
+              paddingVertical: 6,
+              paddingHorizontal: SPACING.md,
+              flexDirection: "row",
+              alignItems: "center",
+              gap: 4,
+            }}
+          >
+            <Plus size={14} color="#FFF" strokeWidth={3} />
+            <Text style={[TYPE.footnote, { color: "#FFF", fontWeight: "800" }]}>
+              {t(SHORT_ADD[addKey], { count: dailyAllowance.remaining })}
+            </Text>
+          </PressableScale>
+        ) : null}
+        {todayPostId && onViewTodayPost ? (
+          <PressableScale
+            onPress={onViewTodayPost}
+            accessibilityRole="button"
+            accessibilityLabel={t("feed.promptViewToday")}
+            testID="daily-prompt-view-today"
+            hitSlop={{ top: 8, bottom: 8, left: 4, right: 8 }}
+            style={{ paddingVertical: 6, paddingHorizontal: SPACING.xs }}
+          >
+            <Text style={[TYPE.footnote, { color: COLORS.terracotta, fontWeight: "800" }]}>
+              {t("feed.promptViewShort")}
+            </Text>
+          </PressableScale>
+        ) : null}
+      </Card>
+    );
+  }
   return (
     <Card
       level="md"
@@ -113,73 +200,7 @@ export function DailyPromptCard({
             {t("feed.promptPostToday")}
           </Text>
         </PressableScale>
-      ) : (
-        <View
-          style={{
-            backgroundColor: "#E8F5E9",
-            borderRadius: RADIUS.control,
-            padding: SPACING.lg,
-            alignItems: "center",
-            gap: SPACING.xs,
-            borderWidth: 1,
-            borderColor: "#C8E6C9",
-          }}
-        >
-          <Text style={{ fontSize: 22 }}>✨</Text>
-          <Text style={[TYPE.body, { color: "#2E7D32", fontWeight: "800" }]}>
-            {t("feed.promptPostedTitle")}
-          </Text>
-          <Text
-            style={[
-              TYPE.footnote,
-              { color: "#388E3C", textAlign: "center", marginBottom: SPACING.sm },
-            ]}
-          >
-            {canAddToToday(dailyAllowance)
-              ? t("feed.promptPostedAddBody", { petName })
-              : t("feed.promptPostedBody", { petName })}
-          </Text>
-          {canAddToToday(dailyAllowance) && onPostPress ? (
-            <PressableScale
-              // "Add a video" / "Add a photo" already made the choice: open that camera, don't ask again.
-              onPress={() => onPostPress(addKind(dailyAllowance))}
-              accessibilityRole="button"
-              testID="daily-prompt-add-more"
-              style={{
-                backgroundColor: COLORS.coral,
-                borderRadius: RADIUS.control,
-                paddingVertical: SPACING.sm,
-                paddingHorizontal: SPACING.lg,
-                flexDirection: "row",
-                alignItems: "center",
-                gap: 6,
-                marginBottom: SPACING.xs,
-              }}
-            >
-              <Plus size={16} color="#FFF" />
-              <Text style={[TYPE.subhead, { color: "#FFF", flexShrink: 1 }]}>
-                {t(addLabelKey(dailyAllowance), { count: dailyAllowance.remaining })}
-              </Text>
-            </PressableScale>
-          ) : null}
-          {todayPostId && onViewTodayPost && (
-            <PressableScale
-              onPress={onViewTodayPost}
-              accessibilityRole="button"
-              style={{
-                backgroundColor: COLORS.sage,
-                borderRadius: RADIUS.control,
-                paddingVertical: SPACING.sm,
-                paddingHorizontal: SPACING.lg,
-              }}
-            >
-              <Text style={[TYPE.subhead, { color: "#FFF" }]}>
-                {t("feed.promptViewToday")}
-              </Text>
-            </PressableScale>
-          )}
-        </View>
-      )}
+      ) : null}
     </Card>
   );
 }
