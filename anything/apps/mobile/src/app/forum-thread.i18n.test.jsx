@@ -45,7 +45,7 @@ test.each([
   mockLang.current = lang;
   mockData = thread();
   const s = render(<ForumThreadScreen />);
-  expect(s.getByText(new RegExp(`^${category} · 🐾`))).toBeTruthy();
+  expect(s.getByText(new RegExp(`^${category} · ${someone}`, "i"))).toBeTruthy(); // no 🐾 emoji (brand kit)
   expect(s.getAllByText(new RegExp(someone)).length).toBe(2); // thread author + comment author
 });
 
@@ -53,7 +53,7 @@ test("an unknown category is shown as stored", () => {
   mockLang.current = "es";
   mockData = thread({ category: "Viajes", author_username: "mike" });
   const s = render(<ForumThreadScreen />);
-  expect(s.getByText(/^Viajes · 🐾/)).toBeTruthy();
+  expect(s.getByText(/^Viajes · mike$/)).toBeTruthy();
 });
 
 // Android pass F-08: the icon-only comment send button is a labelled button (Spanish).
