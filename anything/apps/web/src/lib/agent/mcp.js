@@ -18,6 +18,8 @@ export const MCP_TOOLS = [
     description:
       "Find pet businesses (vets, pet shops, dog walkers, groomers, daycare, shelters) that publish a site on PawPi, mostly in Argentina. " +
       "Search by text (business name, service, product, brand or category, in Spanish or English), type, and place (lat/lng, optional radius). " +
+      "Set area to a neighbourhood or city in words (e.g. 'Palermo', 'Quilmes') when you have no coordinates. " +
+      "Set adoption to find shelters and rescuers with dogs or cats for adoption or foster now (each result lists them with a page to link). " +
       "Set in_stock_only to find shops that have a matching product in stock. Set free_on (and optionally part_of_day or at_time) " +
       "to find businesses with a free appointment that day, e.g. a dog walker free on Monday at 9:00. Results are nearest first when lat/lng are given. " +
       "Each result has the address, phone, WhatsApp, rating, matching products (price, brand, stock) and services (price, duration), " +
@@ -31,6 +33,8 @@ export const MCP_TOOLS = [
         lng: { type: "number", description: "Longitude of the place to search near." },
         radius_km: { type: "number", description: "Only businesses within this distance (needs lat/lng, max 200)." },
         in_stock_only: { type: "boolean", description: "Only shops with a matching product in stock." },
+        area: { type: "string", description: "A neighbourhood or city in words, matched against the business's addresses, e.g. 'Palermo'." },
+        adoption: { type: "boolean", description: "Only shelters and rescuers with pets for adoption or foster now." },
         free_on: {
           type: "string",
           description:
@@ -83,6 +87,8 @@ async function callTool(name, args, { search, get }) {
       lng: args.lng,
       radius_km: args.radius_km,
       in_stock: args.in_stock_only === true,
+      area: args.area,
+      adoption: args.adoption === true,
       free_on: args.free_on,
       part_of_day: args.part_of_day,
       at_time: args.at_time,

@@ -12,7 +12,13 @@ const MAX_SITES = 20000;
 export async function listLiveSites() {
   try {
     const rows = await sql`
-      SELECT p.slug, GREATEST(s.updated_at, s.published_at) AS updated_at
+      SELECT p.slug, GREATEST(s.updated_at, s.published_at) AS updated_at,
+        -- Its adoptable pets' pages (/sitio/<slug>/adoptar/<id>, 0038: available ones of a published provider are public).
+        ARRAY(
+          SELECT a.id FROM adoptable_listings a
+          WHERE a.provider_id = p.id AND a.status = 'available' AND a.hidden_at IS NULL
+          ORDER BY a.created_at DESC LIMIT 200
+        ) AS pet_ids
       FROM providers p
       JOIN provider_sites s ON s.provider_id = p.id
       WHERE p.status = 'published' AND s.status = 'live' AND s.published_at IS NOT NULL

@@ -22,7 +22,9 @@ describe("buildSiteSitemap", () => {
     );
     expect(xml).toContain("<loc>https://www.pawpi.info/sitio/northside-vet</loc>");
     expect(xml).toContain("<loc>https://www.pawpi.info/sitio/northside-vet?lang=en</loc>");
-    expect(xml.match(/<url>/g)).toHaveLength(2);
+    // The site (es + en) plus the 7 directory pages (es + en).
+    expect(xml.match(/<url>/g)).toHaveLength(16);
+    expect(xml).toContain("<loc>https://www.pawpi.info/sitios/veterinarias</loc>");
     expect(xml).toContain("<lastmod>2026-12-01</lastmod>");
     expect(xml).toContain('hreflang="x-default" href="https://www.pawpi.info/sitio/northside-vet"');
   });

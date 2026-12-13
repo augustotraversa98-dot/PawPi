@@ -31,7 +31,28 @@ const product = {
     price: nullable({ type: "number" }),
     currency: { type: "string", example: "ARS" },
     in_stock: { type: ["boolean", "null"], description: "true when PawPi knows it is in stock; null means ask the business." },
+    stock_checked_at: nullable({ type: "string", format: "date-time", description: "When the business last confirmed its stock." }),
     image: nullable({ type: "string", format: "uri" }),
+  },
+};
+
+const pet = {
+  type: "object",
+  description: "A pet for adoption or foster, with its own page to link.",
+  properties: {
+    name: { type: "string" },
+    breed: nullable({ type: "string" }),
+    sex: nullable({ type: "string", enum: ["male", "female", null] }),
+    age_months: nullable({ type: "integer" }),
+    size: nullable({ type: "string" }),
+    looking_for: { type: "string", enum: ["adoption", "foster", "adoption_or_foster"] },
+    urgent: { type: "boolean" },
+    url: { type: "string", format: "uri" },
+    story: nullable({ type: "string", description: "Full record only." }),
+    good_with: { type: "object", description: "Full record only: true / false / null (unknown) for kids, cats and dogs." },
+    vaccinations: nullable({ type: "string", enum: ["up_to_date", "partial", "unknown", null] }),
+    adoption_fee: nullable({ type: "number" }),
+    photos: { type: "array", items: { type: "string", format: "uri" } },
   },
 };
 
@@ -94,6 +115,8 @@ export const OPENAPI = {
           { name: "lng", in: "query", schema: { type: "number" } },
           { name: "radius_km", in: "query", schema: { type: "number", maximum: 200 }, description: "Needs lat and lng." },
           { name: "in_stock", in: "query", schema: { type: "boolean" }, description: "Only shops with a matching product in stock." },
+          { name: "area", in: "query", schema: { type: "string", maxLength: 80 }, description: "A neighbourhood or city in words, matched against the business's addresses, e.g. Palermo." },
+          { name: "adoption", in: "query", schema: { type: "boolean" }, description: "Only shelters and rescuers with pets for adoption or foster now." },
           { name: "free_on", in: "query", schema: { type: "string", format: "date" }, description: "Only businesses with a free appointment that day (business local time), up to 60 days ahead." },
           { name: "part_of_day", in: "query", schema: { type: "string", enum: ["any", "morning", "afternoon", "evening"] }, description: "With free_on." },
           { name: "at_time", in: "query", schema: { type: "string", pattern: "^\\d{2}:\\d{2}$" }, description: "With free_on: a slot starting within that hour, e.g. 09:00." },
@@ -129,6 +152,7 @@ export const OPENAPI = {
                           rating,
                           matching_products: { type: "array", items: product },
                           matching_services: { type: "array", items: service },
+                          pets_for_adoption: { type: "array", items: pet, description: "Shelters and rescuers: up to 5 pets available now, urgent first." },
                           free_appointments: { ...freeAppointments, description: "Only with free_on: that day's free slots (up to 6)." },
                         },
                       },
@@ -179,6 +203,7 @@ export const OPENAPI = {
                     },
                     services: { type: "array", items: service },
                     products: { type: "array", items: product },
+                    pets_for_adoption: { type: "array", items: pet },
                     free_appointments: nullable({ ...freeAppointments, type: "object", description: "Free slots in the next 7 days (up to 12)." }),
                     schema_org: { type: "object", description: "The schema.org JSON-LD record of the site." },
                   },

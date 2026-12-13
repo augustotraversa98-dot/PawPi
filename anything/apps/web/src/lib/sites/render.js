@@ -240,6 +240,65 @@ export function buildJsonLd(model, url) {
   return data;
 }
 
+/**
+ * The page's schema.org graph: the business (with its booking action and photos), the questions it answers on the page
+ * (FAQPage, only what is visible), its adoptable pets as a list of their pages, and on a pet page the breadcrumb and the
+ * pet's page. Everything comes from the live listing, so an agent can quote it as is.
+ */
+export function buildPageGraph(model, url, { faq = [], bookUrl = null, photos = [], pets = [], pet = null, petUrl = null, lang = "es" } = {}) {
+  const { "@context": _context, ...business } = buildJsonLd(model, url);
+  const images = [...new Set([business.image, ...photos].filter(Boolean))];
+  if (images.length > 0) business.image = images.length > 1 ? images : images[0];
+  business.knowsLanguage = ["es-AR", "en"];
+  business.currenciesAccepted = "ARS";
+  if (bookUrl) {
+    business.potentialAction = {
+      "@type": (model.services ?? []).length > 0 ? "ReserveAction" : "OrderAction",
+      target: { "@type": "EntryPoint", urlTemplate: bookUrl, actionPlatform: ["https://schema.org/MobileWebPlatform", "https://schema.org/IOSPlatform"] },
+    };
+  }
+  const graph = [business];
+  if (!pet && faq.length >= 2) {
+    graph.push({
+      "@type": "FAQPage",
+      "@id": `${url}#faq`,
+      inLanguage: lang === "en" ? "en" : "es-AR",
+      mainEntity: faq.map(([q, a]) => ({ "@type": "Question", name: q, acceptedAnswer: { "@type": "Answer", text: a } })),
+    });
+  }
+  if (!pet && url && pets.length > 0) {
+    graph.push({
+      "@type": "ItemList",
+      "@id": `${url}#adopcion`,
+      name: lang === "en" ? `Pets for adoption at ${model.provider.name}` : `Mascotas en adopción en ${model.provider.name}`,
+      itemListElement: pets.map((p, i) => ({ "@type": "ListItem", position: i + 1, url: `${url}/adoptar/${Number(p.id)}`, name: p.name })),
+    });
+  }
+  if (pet && petUrl) {
+    graph.push(
+      {
+        "@type": "WebPage",
+        "@id": petUrl,
+        url: petUrl,
+        name: `${pet.name} · ${model.provider.name}`,
+        inLanguage: lang === "en" ? "en" : "es-AR",
+        ...(pet.story ? { description: String(pet.story).slice(0, 300) } : {}),
+        ...(pet.photo ? { primaryImageOfPage: { "@type": "ImageObject", url: pet.photo } } : {}),
+        isPartOf: { "@id": `${url}#business` },
+      },
+      {
+        "@type": "BreadcrumbList",
+        itemListElement: [
+          { "@type": "ListItem", position: 1, name: model.provider.name, item: url },
+          { "@type": "ListItem", position: 2, name: lang === "en" ? "Adoption" : "Adopción", item: `${url}#adopcion` },
+          { "@type": "ListItem", position: 3, name: pet.name, item: petUrl },
+        ],
+      },
+    );
+  }
+  return { "@context": "https://schema.org", "@graph": graph };
+}
+
 // JSON inside <script> must not be able to close the tag.
 export function jsonLdScript(data) {
   const json = JSON.stringify(data).replace(/</g, "\\u003c").replace(/>/g, "\\u003e").replace(/&/g, "\\u0026");
@@ -1189,11 +1248,11 @@ ${tiles ? `<div class="tiles">${tiles}</div>` : ""}
     : "";
 
   // The photos the business posted on its storefront: one big, the rest around it (a board, like a shop's gallery).
-  const photos = (Array.isArray(model.photos) ? model.photos : []).map(safeUrl).filter(Boolean).slice(0, 7);
+  const galleryPhotos = (Array.isArray(model.photos) ? model.photos : []).map(safeUrl).filter(Boolean).slice(0, 7);
   const photosHtml =
-    photos.length === 0
+    galleryPhotos.length === 0
       ? ""
-      : `<section id="fotos-local"><div class="wrap"><div class="head">${heading(t.photosHead)}</div><div class="gal g${Math.min(photos.length, 5)}">${photos
+      : `<section id="fotos-local"><div class="wrap"><div class="head">${heading(t.photosHead)}</div><div class="gal g${Math.min(galleryPhotos.length, 5)}">${galleryPhotos
           .map(
             (src, i) =>
               `<a href="${escapeHtml(src)}" rel="noopener"><img src="${escapeHtml(src)}" alt="${escapeHtml(
@@ -1412,6 +1471,7 @@ ${facts.length ? `<div class="ed-facts in4">${facts.map(([k, v]) => `<span>${esc
 
   // ── One pet's page (/sitio/<slug>/adoptar/<id>): a photo board, the facts, the shelter, the story, how to adopt.
   let pageTitle = title;
+  let petLd = null;
   let pageUrl = url;
   let ogImage = cover || logo;
   let pageDescription = description;
@@ -1489,6 +1549,7 @@ ${stepsAdopt}
 ${others.length ? `<section><div class="wrap"><div class="head">${heading(t.adoptHead)}</div><div class="petgrid">${others.map(petCard).join("")}</div></div></section>` : ""}
 </main>`;
     pageTitle = `${pet.name} · ${provider.name}`;
+    petLd = { name: pet.name, story: pet.story, photo: photos[0] ?? null };
     pageUrl = url ? `${url}/adoptar/${Number(pet.id)}` : url;
     ogImage = photos[0] || ogImage;
     pageDescription = [fillCopy(t.petHello, { name: pet.name }), facts.join(", "), provider.name].filter(Boolean).join(" ").slice(0, 160);
@@ -1514,7 +1575,17 @@ ${others.length ? `<section><div class="wrap"><div class="head">${heading(t.adop
     `<meta property="og:locale" content="${lang === "en" ? "en_US" : "es_AR"}">`, // i18n-ok: locale code
     ogImage ? `<meta property="og:image" content="${escapeHtml(ogImage)}">` : "",
     `<style>${styles(theme, site)}</style>`,
-    jsonLdScript(buildJsonLd(model, url)),
+    jsonLdScript(
+      buildPageGraph(model, url, {
+        faq,
+        bookUrl,
+        photos: galleryPhotos,
+        pets,
+        pet: petLd,
+        petUrl: petLd && url ? `${url}/adoptar/${Number(opts.petId)}` : null,
+        lang,
+      }),
+    ),
   ]
     .filter(Boolean)
     .join("\n");
@@ -1563,6 +1634,15 @@ export function renderSiteMarkdown(model, opts = {}) {
       lines.push(`- **${p.name}** (${bits.join(", ")})${p.description ? `: ${p.description}` : ""}`);
     }
   }
+  const pets = Array.isArray(model.pets) ? model.pets : [];
+  if (pets.length > 0) {
+    lines.push("", `## ${t.adoptHead.join(" ")}`, "");
+    for (const p of pets) {
+      const facts = petFacts(p, t).join(" · ");
+      const link = opts.url ? ` ${opts.url}/adoptar/${Number(p.id)}${lang === "en" ? "?lang=en" : ""}` : "";
+      lines.push(`- **${p.name}**${facts ? ` (${facts})` : ""}${p.story ? `: ${String(p.story).replace(/\s+/g, " ").slice(0, 200)}` : ""}${link}`);
+    }
+  }
   if (location) {
     lines.push("", `## ${t.hours}`);
     for (const loc of locations) {
@@ -1595,10 +1675,14 @@ export function renderSiteLlmsTxt(model, url) {
   const SITE_URL_FOR_AGENTS = originOf(url);
   const { provider } = model;
   const type = SITE_COPY.en.types[typeKey(provider.provider_type)];
+  const pets = Array.isArray(model.pets) ? model.pets : [];
   return [
     `# ${provider.name}`,
     "",
     `> ${type}. ${siteDescription(model, "en")}`,
+    "",
+    // Spanish first for people in Argentina: the business's own words, as the site shows them.
+    `Español: ${siteDescription(model, "es")}`,
     "",
     "Everything on this site comes from the business's live PawPi listing (services, prices, hours, reviews), so it is current.",
     "",
@@ -1609,6 +1693,14 @@ export function renderSiteLlmsTxt(model, url) {
     `- [Markdown version](${url}/index.md): the same content as plain markdown`,
     `- [Structured data (JSON)](${url}/data.json): services, prices, products with brand and stock, locations and opening hours, free appointments in the next 7 days, plus the schema.org record`,
     "",
+    ...(pets.length > 0
+      ? [
+          "## Pets for adoption",
+          "",
+          ...pets.slice(0, 50).map((p) => `- [${p.name}](${url}/adoptar/${Number(p.id)}): ${petFacts(p, SITE_COPY.en).join(", ")}`),
+          "",
+        ]
+      : []),
     "## Search other pet businesses",
     "",
     `- [Directory search](${SITE_URL_FOR_AGENTS}/sitios.json?q=dog+food&lat=-34.6&lng=-58.4): every business with a live PawPi site, by text, type, place, products in stock and free appointments on a day`,

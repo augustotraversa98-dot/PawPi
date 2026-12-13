@@ -6,6 +6,7 @@
 import { SITE_URL } from "@/lib/brand/tokens";
 import { listLiveSites } from "@/lib/sites/list";
 import { buildSitemap } from "@/lib/landings/seoFiles";
+import { hubPaths } from "./siteHubs.js";
 
 export const SITE_SITEMAP_PATH = "/sitemap-sitios.xml";
 
@@ -19,8 +20,18 @@ function lastmod(value) {
 
 export function buildSiteSitemap(sites, origin = SITE_URL) {
   const entries = [];
-  for (const site of sites) {
-    const es = xmlEscape(`${origin}/sitio/${site.slug}`);
+  const pages = [
+    // The directory pages first (lib/sites/hubs.js), then each site and its adoptable pets' pages.
+    ...(sites.length ? hubPaths() : []).map((path) => ({ path, updated_at: null })),
+    ...sites.flatMap((site) => [
+    { path: `/sitio/${site.slug}`, updated_at: site.updated_at },
+    ...(Array.isArray(site.pet_ids) ? site.pet_ids : [])
+      .filter((id) => Number.isInteger(Number(id)) && Number(id) > 0)
+      .map((id) => ({ path: `/sitio/${site.slug}/adoptar/${Number(id)}`, updated_at: site.updated_at })),
+    ]),
+  ];
+  for (const site of pages) {
+    const es = xmlEscape(`${origin}${site.path}`);
     const en = `${es}?lang=en`;
     const mod = lastmod(site.updated_at);
     for (const loc of [es, en]) {

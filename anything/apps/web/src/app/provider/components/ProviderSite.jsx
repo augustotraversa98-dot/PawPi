@@ -136,6 +136,8 @@ export default function ProviderSite({ providerId }) {
             lang={lang}
             providerId={providerId}
             errorText={errorText}
+            site={data.site}
+            counts={data.counts}
             onApplied={() => {
               queryClient.invalidateQueries({ queryKey: siteKey(providerId) });
               setPreviewNonce((n) => n + 1);

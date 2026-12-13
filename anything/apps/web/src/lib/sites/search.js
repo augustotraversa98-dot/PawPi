@@ -17,6 +17,8 @@ export const BUSINESS_TYPES = Object.keys(SITE_COPY.en.types).filter((t) => t !=
 export const MAX_RESULTS = 20;
 const DEFAULT_RESULTS = 10;
 const MAX_QUERY = 100;
+const MAX_AREA = 80;
+const PETS_PER_BUSINESS = 5;
 const MAX_RADIUS_KM = 200;
 const MATCHES_PER_BUSINESS = 5;
 // How far ahead an agent may ask for free appointments.
@@ -41,6 +43,8 @@ export function parseSearchParams(input = {}) {
   const unknown = types.filter((t) => !BUSINESS_TYPES.includes(t));
   if (unknown.length > 0) return { error: `type must be one of: ${BUSINESS_TYPES.join(", ")}` };
 
+  // A neighbourhood or city named in words ("Palermo", "Quilmes"), matched against the business's addresses.
+  const area = typeof input.area === "string" ? input.area.replace(/\s+/g, " ").trim().slice(0, MAX_AREA) : "";
   const lat = num(input.lat);
   const lng = num(input.lng);
   if ((lat === null) !== (lng === null)) return { error: "lat and lng go together" };
@@ -81,6 +85,8 @@ export function parseSearchParams(input = {}) {
       lng,
       radiusKm,
       inStock: truthy(input.in_stock),
+      area: area || null,
+      adoption: truthy(input.adoption),
       limit,
       freeOn,
       part,
@@ -101,7 +107,8 @@ export function likePattern(q) {
 }
 
 export async function searchLiveSites(params) {
-  const { q, types, lat, lng, radiusKm, inStock, limit, freeOn } = params;
+  const { q, types, lat, lng, radiusKm, inStock, limit, freeOn, area = null, adoption = false } = params;
+  const areaLike = likePattern(area);
   // With free_on, only businesses that take bookings that weekday are candidates, and more of them are read: the
   // caller drops those with no free slot left, then cuts to the limit.
   const freeWeekday = freeOn ? weekdaysOf([freeOn])[0] : null;
@@ -132,6 +139,20 @@ export async function searchLiveSites(params) {
       WHERE p.status = 'published' AND s.status = 'live'
         AND (${types}::text[] IS NULL OR p.provider_type = ANY(${types}::text[]))
         AND (${radiusKm}::float8 IS NULL OR loc.distance_km <= ${radiusKm}::float8)
+        AND (
+          ${areaLike}::text IS NULL
+          OR EXISTS (
+            SELECT 1 FROM provider_locations la
+            WHERE la.provider_id = p.id AND (la.address ILIKE ${areaLike} OR la.name ILIKE ${areaLike})
+          )
+        )
+        AND (
+          NOT ${adoption}
+          OR EXISTS (
+            SELECT 1 FROM adoptable_listings al
+            WHERE al.provider_id = p.id AND al.status = 'available' AND al.hidden_at IS NULL
+          )
+        )
         AND (
           ${like}::text IS NULL
           OR p.name ILIKE ${like} OR p.bio ILIKE ${like} OR s.tagline ILIKE ${like} OR s.about ILIKE ${like}
@@ -170,11 +191,12 @@ export async function searchLiveSites(params) {
     const ids = found.map((row) => row.id);
 
     // What matched inside each business: its products (in stock first) and services that fit the text.
-    const [products, services] = await Promise.all([
+    const [products, services, pets] = await Promise.all([
       sql`
-        SELECT provider_id, name, description, category, price_cents, currency, in_stock, brand, image_url FROM (
+        SELECT provider_id, name, description, category, price_cents, currency, in_stock, brand, image_url, stock_updated_at FROM (
           SELECT sp.provider_id, sp.name, sp.description, sp.category, sp.price_cents, sp.currency,
             (sp.stock_qty > 0) AS in_stock, to_jsonb(sp)->>'brand' AS brand, sp.image_urls[1] AS image_url,
+            to_jsonb(sp)->>'stock_updated_at' AS stock_updated_at,
             row_number() OVER (PARTITION BY sp.provider_id ORDER BY (sp.stock_qty > 0) DESC, sp.is_featured DESC, sp.sort_order ASC, sp.id ASC) AS n
           FROM shop_products sp
           WHERE sp.provider_id = ANY(${ids}::int[]) AND sp.active = true AND sp.is_rx = false
@@ -192,11 +214,21 @@ export async function searchLiveSites(params) {
             AND (${like}::text IS NULL OR ps.name ILIKE ${like} OR ps.description ILIKE ${like})
         ) x WHERE n <= ${MATCHES_PER_BUSINESS}
       `,
+      // Pets for adoption (0038: available ones of a published provider are public), urgent first.
+      sql`
+        SELECT provider_id, id, name, breed, age_years, age_months, gender, size, placement_type, is_urgent FROM (
+          SELECT al.provider_id, al.id, al.name, al.breed, al.age_years, al.age_months, al.gender, al.size, al.placement_type, al.is_urgent,
+            row_number() OVER (PARTITION BY al.provider_id ORDER BY al.is_urgent DESC, al.created_at DESC) AS n
+          FROM adoptable_listings al
+          WHERE al.provider_id = ANY(${ids}::int[]) AND al.status = 'available' AND al.hidden_at IS NULL
+        ) x WHERE n <= ${PETS_PER_BUSINESS}
+      `,
     ]);
     return found.map((row) => ({
       ...row,
       products: products.filter((p) => p.provider_id === row.id),
       services: services.filter((s) => s.provider_id === row.id),
+      pets: pets.filter((p) => p.provider_id === row.id),
     }));
   } catch (e) {
     if (e?.code === UNDEFINED_TABLE) return [];

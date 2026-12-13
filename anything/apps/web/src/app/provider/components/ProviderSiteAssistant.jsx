@@ -3,13 +3,14 @@ import { Sparkles, Loader2, ArrowRight } from "lucide-react";
 import { toast } from "sonner";
 import { COLORS } from "../lib/colors";
 import { fill, formatMoney } from "../i18n/lib/format";
+import { fontPairLabel } from "@/lib/sites/fonts";
 
 // PawPi Sites, Phase 2: the AI editor card on /provider/site. The owner writes what to change; the server answers with
 // a PROPOSAL (POST /site/assistant writes nothing). Each change is shown before → after, and "Apply" saves the accepted
 // proposal through the existing routes: one PATCH /site for the site texts and look, one PATCH /services/[id] per
 // service. Nothing is saved until the owner presses Apply.
 
-const SITE_FIELDS = ["theme", "brand_color", "tagline", "about", "whatsapp"];
+const SITE_FIELDS = ["theme", "brand_color", "accent_color", "font_pair", "tagline", "about", "whatsapp"];
 const SERVICE_FIELDS = ["name", "description", "price_cents", "duration_min"];
 
 async function send(url, method, body) {
@@ -36,11 +37,26 @@ async function send(url, method, body) {
 export function formatValue(field, value, { t, lang }) {
   if (value === null || value === undefined || value === "") return t.assistant.empty;
   if (field === "theme") return t.look[value] ?? value;
+  if (field === "font_pair") return `${t.look.fonts?.[value] ?? value} · ${fontPairLabel(value)}`;
   if (field === "price_cents") {
     return formatMoney(Number(value), "ARS", lang); // i18n-ok: currency code
   }
   if (field === "duration_min") return fill(t.assistant.minutes, { count: value });
   return String(value);
+}
+
+/**
+ * What to try next, from what the site is still missing (no model call): each is a ready request the owner sends in
+ * one tap, the way a designer would suggest the next pass.
+ */
+export function nextSteps(site = {}, counts = {}, a) {
+  const steps = [];
+  if (!site.tagline) steps.push(a.next.tagline);
+  if (!site.about) steps.push(a.next.about);
+  if (!site.font_pair) steps.push(a.next.look);
+  if ((counts.services ?? 0) > 0) steps.push(a.next.services);
+  if (site.about) steps.push(a.next.aboutBetter);
+  return steps.slice(0, 3);
 }
 
 /** The rows a change shows: [{ field, before, after }]. */
@@ -79,16 +95,18 @@ export async function applyChanges(providerId, changes) {
   return { failed };
 }
 
-export default function ProviderSiteAssistant({ t, lang, providerId, errorText, onApplied }) {
+export default function ProviderSiteAssistant({ t, lang, providerId, errorText, onApplied, site, counts }) {
   const a = t.assistant;
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
   const [applying, setApplying] = useState(false);
   const [answer, setAnswer] = useState(null);
 
-  const ask = async (e) => {
-    e.preventDefault();
-    const text = message.trim();
+  // A style or next-step chip sends its request at once: the owner already chose by tapping it.
+  const ask = async (e, preset) => {
+    e?.preventDefault?.();
+    const text = (preset ?? message).trim();
+    if (preset) setMessage(preset);
     if (!text || busy) return;
     setBusy(true);
     setAnswer(null);
@@ -150,6 +168,26 @@ export default function ProviderSiteAssistant({ t, lang, providerId, errorText, 
           {busy ? a.thinking : a.send}
         </button>
       </form>
+      <div className="mt-3">
+        <p className="mb-1.5 text-xs font-bold uppercase tracking-wide text-[#7A6254]">{answer ? a.nextHeading : a.stylesHeading}</p>
+        <div className="flex flex-wrap gap-2">
+          {(answer ? nextSteps(site, counts, a) : a.styles).map((item) => {
+            const label = typeof item === "string" ? item : item.label;
+            const request = typeof item === "string" ? item : item.request;
+            return (
+              <button
+                key={label}
+                type="button"
+                disabled={busy || applying}
+                onClick={() => ask(null, request)}
+                className="rounded-full border border-[#F0E0D0] bg-[#FFF7EF] px-3 py-1.5 text-xs font-semibold text-[#3B241B] disabled:opacity-60"
+              >
+                {label}
+              </button>
+            );
+          })}
+        </div>
+      </div>
 
       {answer && !answer.degraded && (
         <div className="mt-4 space-y-3" aria-live="polite">
