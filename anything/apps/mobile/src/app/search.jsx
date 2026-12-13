@@ -25,6 +25,7 @@ import {
 } from "lucide-react-native";
 import { useGuardedRouter } from "@/hooks/useGuardedRouter";
 import { useTranslation } from "react-i18next";
+import { breedLabel } from "@/data/dogBreeds";
 import { ownerDisplayName } from "@/utils/ownerDisplayName";
 import { providerTypeLabel } from "@/utils/providerTypeLabel";
 import { COLORS } from "@/constants/colors";
@@ -390,7 +391,7 @@ function SearchResults({ t, data, isLoading, isError, onRetry, onOpenPet, onOpen
               testID="search-pet"
               avatar={p.avatar_url}
               title={p.name}
-              subtitle={[p.breed, p.handle ? `@${p.handle}` : null]
+              subtitle={[breedLabel(t, p.breed), p.handle ? `@${p.handle}` : null]
                 .filter(Boolean)
                 .join(" • ")}
               onPress={() => onOpenPet(p.id)}
@@ -506,7 +507,7 @@ function Discover({ t, data, isLoading, isError, onRetry, onOpenPet, onOpenMomen
               avatar={p.avatar_url}
               title={p.name}
               subtitle={[
-                p.breed,
+                breedLabel(t, p.breed),
                 p.owner_name ? t("search.byOwner", { name: p.owner_name }) : null,
               ]
                 .filter(Boolean)

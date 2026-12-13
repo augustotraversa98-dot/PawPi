@@ -18,7 +18,14 @@ import {
   useProviderStaff,
   useProvider,
   useProviderCalendarEntries,
+  useAvailabilityWindows,
 } from "../hooks/useProviders";
+import {
+  openRangesByWeekday,
+  weekdayIndex,
+  closedBands,
+  isOutsideHours,
+} from "../lib/businessHours";
 import { useCalendarDrag } from "../hooks/useCalendarDrag";
 import { EntryForm, EntryDetail, MoveConfirm } from "./CalendarEditors";
 import AdvancedSection from "./AdvancedSection";
@@ -117,6 +124,12 @@ export default function ProviderCalendar({ providerId, initialAnchor, openBookin
   // provider's own wall-clock — same source the inbox / ProviderAvailability use.
   const { data: providerData } = useProvider(providerId);
   const timeZone = providerData?.provider?.time_zone;
+  // Business hours (Horario de atención): what's outside them is greyed, and anything placed there is flagged.
+  const { data: windowsData } = useAvailabilityWindows(providerId);
+  const openRanges = useMemo(
+    () => openRangesByWeekday(windowsData?.windows),
+    [windowsData],
+  );
 
   // Hide declined + cancelled from the grid (they only clutter it and dead-end the
   // popover). Requested + confirmed stay actionable; completed stays as a muted,
@@ -334,6 +347,11 @@ export default function ProviderCalendar({ providerId, initialAnchor, openBookin
                     className="flex-1 px-2 py-2 text-center text-xs font-bold uppercase tracking-wide text-[#7A6254]"
                   >
                     {dayHeader(d, lang)}
+                    {openRanges && openRanges[weekdayIndex(d)].length === 0 && (
+                      <span className="block text-[10px] font-semibold normal-case tracking-normal text-[#B8A99D]">
+                        {t.closedDay}
+                      </span>
+                    )}
                   </div>
                 ))}
               </div>
@@ -388,6 +406,22 @@ export default function ProviderCalendar({ providerId, initialAnchor, openBookin
                           />
                         </div>
                       ))}
+                      {/* Outside business hours: greyed (still clickable to add something there). */}
+                      {openRanges &&
+                        closedBands(openRanges[weekdayIndex(d)], gridStartMin, gridEndMin).map((band) => (
+                          <div
+                            key={`closed-${band.start}`}
+                            data-testid="calendar-closed"
+                            aria-hidden="true"
+                            className="pointer-events-none absolute inset-x-0"
+                            style={{
+                              top: (band.start - gridStartMin) * PX_PER_MIN,
+                              height: (band.end - band.start) * PX_PER_MIN,
+                              background:
+                                "repeating-linear-gradient(135deg, #EFE9E4, #EFE9E4 5px, #F6F2EE 5px, #F6F2EE 10px)",
+                            }}
+                          />
+                        ))}
                       {/* Duration-sized blocks. */}
                       {items.map((it) => {
                         const key = keyOf(it.booking);
@@ -412,11 +446,15 @@ export default function ProviderCalendar({ providerId, initialAnchor, openBookin
                           }
                         };
                         const Block = it.booking._entry ? EntryBlock : BookingBlock;
+                        const outside =
+                          it.booking.kind !== "block" &&
+                          isOutsideHours(openRanges, d, it.startMin, it.endMin);
                         return (
                           <Block
                             key={key}
                             item={clipToBand(it, gridHeightPx)}
                             movable={movable}
+                            outside={outside}
                             dimmed={dragging}
                             onPointerDown={grab("move")}
                             onResizeStart={grab("resize")}
@@ -483,6 +521,7 @@ export default function ProviderCalendar({ providerId, initialAnchor, openBookin
           timeZone={timeZone}
           initial={form.initial}
           entry={form.entry}
+          openRanges={openRanges}
           onClose={() => setForm(null)}
         />
       )}
@@ -491,6 +530,7 @@ export default function ProviderCalendar({ providerId, initialAnchor, openBookin
           providerId={providerId}
           timeZone={timeZone}
           move={pendingMove}
+          openRanges={openRanges}
           onDone={() => setPendingMove(null)}
           onCancel={() => setPendingMove(null)}
         />
@@ -542,7 +582,7 @@ function ResizeHandle({ onPointerDown }) {
 const dragStyle = { touchAction: "manipulation", WebkitTouchCallout: "none", WebkitUserSelect: "none" };
 
 // A block the business added by hand: an appointment (coral) or blocked time (grey, striped).
-function EntryBlock({ item, movable, dimmed, onPointerDown, onResizeStart, onClick }) {
+function EntryBlock({ item, movable, outside, dimmed, onPointerDown, onResizeStart, onClick }) {
   const { t } = useProviderCopy(calendarCopy);
   const e = item.booking;
   const isBlock = e.kind === "block";
@@ -594,6 +634,7 @@ function EntryBlock({ item, movable, dimmed, onPointerDown, onResizeStart, onCli
       {item.height >= 46 && sub && (
         <span className="block truncate text-[11px] text-[#7A6254]">{sub}</span>
       )}
+      {outside && <OutsideBadge />}
       {movable && <ResizeHandle onPointerDown={onResizeStart} />}
     </div>
   );
@@ -603,7 +644,7 @@ function EntryBlock({ item, movable, dimmed, onPointerDown, onResizeStart, onCli
 // duration, placed into an overlap lane (left/width from lane/laneCount). Content scales
 // to the block — the time range always; the pet on a normal block; the service on a
 // taller one. A completed booking is muted; full detail is in the popover on click.
-function BookingBlock({ item, movable, dimmed, onPointerDown, onResizeStart, onClick }) {
+function BookingBlock({ item, movable, outside, dimmed, onPointerDown, onResizeStart, onClick }) {
   const { t, lang } = useProviderCopy(calendarCopy);
   const b = item.booking;
   const color = STATUS_COLOR[b.booking_status] || "#7A6254";
@@ -654,8 +695,22 @@ function BookingBlock({ item, movable, dimmed, onPointerDown, onResizeStart, onC
           {b.service_name || providerTypeName(b.capability, lang) || "—"}
         </span>
       )}
+      {outside && <OutsideBadge />}
       {movable && <ResizeHandle onPointerDown={onResizeStart} />}
     </button>
+  );
+}
+
+// On a booking or entry placed outside the business hours.
+function OutsideBadge() {
+  const { t } = useProviderCopy(calendarCopy);
+  return (
+    <span
+      data-testid="calendar-outside-hours"
+      className="mt-0.5 inline-block max-w-full truncate rounded bg-[#3B241B] px-1 text-[9px] font-bold uppercase tracking-wide text-[#FFF7EF]"
+    >
+      {t.outsideHours}
+    </span>
   );
 }
 

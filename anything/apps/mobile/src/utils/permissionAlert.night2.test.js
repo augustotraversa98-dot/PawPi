@@ -100,3 +100,38 @@ test("new copy exists in EN and ES and is translated", () => {
     expect(es.common[k]).not.toBe(en.common[k]);
   }
 });
+
+// Android QA 2026-12-12: Stores asked "¿Usar tu ubicación?" every time it opened, even after "Ahora no".
+describe("auto asks (a screen asking as it opens) stay quiet after one 'Ahora no'", () => {
+  const AsyncStorage = require("@react-native-async-storage/async-storage");
+  const { LOCATION_NOT_NOW_KEY } = require("./permissionAlert");
+  const flush = async () => {
+    for (let i = 0; i < 6; i += 1) await Promise.resolve();
+  };
+  beforeEach(async () => {
+    await AsyncStorage.clear();
+  });
+
+  test("first open asks; after 'Ahora no' the next open does not; a tap (not auto) still asks", async () => {
+    const Location = makeLocation({ status: "undetermined", canAskAgain: true });
+    const first = requestLocationWithRationale(Location, tEs, { auto: true });
+    await flush();
+    expect(alertSpy).toHaveBeenCalledTimes(1);
+    pressButton(es.common.notNow);
+    await expect(first).resolves.toBe("undetermined");
+    await flush();
+    expect(await AsyncStorage.getItem(LOCATION_NOT_NOW_KEY)).toBe("1");
+
+    await expect(requestLocationWithRationale(Location, tEs, { auto: true })).resolves.toBe("undetermined");
+    expect(alertSpy).toHaveBeenCalledTimes(1);
+    expect(Location.requestForegroundPermissionsAsync).not.toHaveBeenCalled();
+
+    const tapped = requestLocationWithRationale(Location, tEs);
+    await flush();
+    expect(alertSpy).toHaveBeenCalledTimes(2);
+    pressButton(es.common.continue);
+    await expect(tapped).resolves.toBe("granted");
+    await flush();
+    expect(await AsyncStorage.getItem(LOCATION_NOT_NOW_KEY)).toBeNull();
+  });
+});

@@ -125,11 +125,27 @@ describe("POST /api/smart-entry/stream", () => {
     resolveUserId.mockResolvedValueOnce(99);
     expect((await POST(post({}))).status).toBe(403);
 
-    enforceRateLimit.mockResolvedValueOnce(Response.json({ error: "Too many" }, { status: 429 }));
-    expect((await POST(post({}))).status).toBe(429);
-
     expect((await POST(post({ language: "fr" }))).status).toBe(400);
     expect(provider).not.toHaveBeenCalled();
+  });
+
+  it("limited (429): the token asked for during the limit checks is dropped, never answered", async () => {
+    enforceRateLimit.mockResolvedValueOnce(Response.json({ error: "Too many" }, { status: 429 }));
+    const res = await POST(post({}));
+    expect(res.status).toBe(429);
+    expect(JSON.stringify(await res.json())).not.toContain(TOKEN);
+    expect(logged()).not.toContain(TOKEN);
+  });
+
+  it("PERF: the token is asked for while the limits are checked, not after them", async () => {
+    let releaseLimits;
+    const limitsGate = new Promise((r) => { releaseLimits = r; });
+    enforceRateLimit.mockImplementation(() => limitsGate.then(() => null));
+    const pending = POST(post({}));
+    for (let i = 0; i < 20 && provider.mock.calls.length === 0; i += 1) await new Promise((r) => setTimeout(r, 0));
+    expect(provider).toHaveBeenCalledTimes(1); // limits still pending
+    releaseLimits();
+    expect((await pending).status).toBe(200);
   });
 
   it("answers 503 when AssemblyAI refuses the token, so the app records instead", async () => {

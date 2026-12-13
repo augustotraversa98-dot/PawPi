@@ -425,6 +425,10 @@ check that signs IN (not up) with it and reads a protected endpoint; keep the cr
 | `RAILWAY_GIT_COMMIT_SHA`, `RAILWAY_ENVIRONMENT_NAME` | set by Railway | `service.version`, `/api/health/deep` version, deploy annotation tag. |
 | `TELEMETRY_INGEST_ENABLED` | optional | `false` = client-ingest kill switch (204 + discard; config reports `enabled:false`). |
 | `TELEMETRY_SAMPLE_RATE` | optional | 0..1 (default 1), returned by `/api/telemetry/config`. |
+| `POSTHOG_PROJECT_TOKEN` | **TO ADD** | PostHog project API key (`phc_…`, EU Cloud project). When set, accepted client-telemetry events and Claude-call metadata (`$ai_generation`) are also forwarded to PostHog (`src/lib/telemetry/posthog.js`). Unset = no-op. See `docs/observability/posthog.md`. |
+| `POSTHOG_HOST` | optional | Default `https://eu.i.posthog.com`. https only. |
+| `POSTHOG_FORWARD_ENABLED` | optional | `false` = PostHog kill switch (keeps the token). |
+| `POSTHOG_APP_ENABLED` | optional | `true` = `/api/telemetry/config` hands the app its PostHog settings, so builds with the SDK start error tracking, masked replay and flags (only for users with "Help improve PawPi" ON). Unset = app SDK off. Turn on only once the store privacy labels are updated. |
 | `GRAFANA_LOKI_URL`, `GRAFANA_LOKI_USER`, `GRAFANA_LOKI_TOKEN` | **TO ADD** | Loki push for `job="pawpi-client"` and `job="pawpi-web"`. URL may be the base (`https://logs-prod-XXX.grafana.net`) or the full `/loki/api/v1/push`. All three or no shipping. |
 | `LOG_LEVEL`, `LOG_SHIP_ENABLED`, `LOG_SAMPLE_2XX`, `LOG_MAX_LINES_PER_SEC`, `LOG_MAX_ERROR_LINES_PER_SEC`, `LOG_STDOUT` | optional | Structured-log controls (section 3.2). Defaults are safe: `info`, on, 1.0, 20, 50, off. |
 | `GRAFANA_URL` | **TO ADD** | Stack URL (`https://<stack>.grafana.net`) for the deploy annotation. |

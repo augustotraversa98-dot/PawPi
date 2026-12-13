@@ -34,6 +34,7 @@ import { goBackOr } from "@/utils/navigationBack";
 import { confirmDiscard } from "@/hooks/useRouteDiscardGuard";
 import { rewardLine } from "@/utils/rewardText";
 import { speciesEmoji } from "@/constants/species";
+import { keyboardFirstBack } from "@/utils/keyboardFirstBack";
 
 const C = {
   cream: COLORS.cream,
@@ -311,7 +312,7 @@ function SightingModal({ report, onClose, insets }) {
     });
   };
   return (
-    <Modal visible={!!report} animationType="slide" presentationStyle="pageSheet" onRequestClose={requestClose}>
+    <Modal visible={!!report} animationType="slide" presentationStyle="pageSheet" onRequestClose={keyboardFirstBack(requestClose)}>
       <View style={{ flex: 1, backgroundColor: C.cream, paddingTop: sheetTop }}>
         <View style={styles.header}>
           <Text style={{ flex: 1, fontSize: 18, fontWeight: "800", color: C.warmBrown }}>
@@ -400,7 +401,7 @@ function MarkLostModal({ visible, pet, onClose, markLost, insets, startCoord }) 
   };
 
   return (
-    <Modal visible={visible} animationType="slide" onRequestClose={requestClose}>
+    <Modal visible={visible} animationType="slide" onRequestClose={keyboardFirstBack(requestClose)}>
       <View style={{ flex: 1, backgroundColor: C.cream, paddingTop: insets.top }}>
         <View style={styles.header}>
           <Text style={{ flex: 1, fontSize: 18, fontWeight: "800", color: C.warmBrown }}>

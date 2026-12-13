@@ -47,11 +47,30 @@ function sheet(props) {
 }
 
 describe("KeyboardSafeSheet isDirty", () => {
-  test("without isDirty, Back calls onRequestClose directly (unchanged behaviour)", () => {
+  test("without isDirty, Back calls onRequestClose directly (no prompt)", () => {
     const s = sheet({});
-    expect(s.UNSAFE_getByType(Modal).props.onRequestClose).toBe(s.onRequestClose);
-    fireEvent.press(s.getByTestId("x"));
+    back(s);
+    expect(Alert.alert).not.toHaveBeenCalled();
     expect(s.onRequestClose).toHaveBeenCalledTimes(1);
+    fireEvent.press(s.getByTestId("x"));
+    expect(s.onRequestClose).toHaveBeenCalledTimes(2);
+  });
+
+  // Android QA 2026-12-12 (R2-01/R2-04): with the keyboard up, Back only hides the keyboard; the next Back closes/asks.
+  test("Back with the keyboard up hides the keyboard first, then the next Back asks", () => {
+    const { Keyboard } = require("react-native");
+    const visible = jest.spyOn(Keyboard, "isVisible").mockReturnValue(true);
+    const dismiss = jest.spyOn(Keyboard, "dismiss").mockImplementation(() => {});
+    const s = sheet({ isDirty: true });
+    back(s);
+    expect(dismiss).toHaveBeenCalled();
+    expect(Alert.alert).not.toHaveBeenCalled();
+    expect(s.onRequestClose).not.toHaveBeenCalled();
+    visible.mockReturnValue(false);
+    back(s);
+    expect(Alert.alert).toHaveBeenCalledTimes(1);
+    visible.mockRestore();
+    dismiss.mockRestore();
   });
 
   test("an untouched form (isDirty false) closes without asking", () => {

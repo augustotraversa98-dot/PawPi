@@ -66,7 +66,7 @@ export function fakeUuid() {
 }
 
 /** A complete client with fakes. `net.mode`: "ok" | "offline" | status number for POSTs; config endpoint via `net.config`. */
-export function makeHarness({ config = { enabled: true, sampleRate: 1 }, random = 0, kvInit = {}, secureInit = {} } = {}) {
+export function makeHarness({ config = { enabled: true, sampleRate: 1 }, random = 0, kvInit = {}, secureInit = {}, onAnalyticsState } = {}) {
   const clock = makeClock();
   const kv = memoryKv(kvInit);
   const secure = memoryKv(secureInit);
@@ -105,6 +105,7 @@ export function makeHarness({ config = { enabled: true, sampleRate: 1 }, random 
     random: () => random,
     setTimer: clock.setTimer,
     clearTimer: clock.clearTimer,
+    onAnalyticsState,
   });
   const sentEvents = () => net.posts.flatMap((p) => p.body.events);
   return { clock, kv, secure, net, telemetry, prefs, installIds, sentEvents };

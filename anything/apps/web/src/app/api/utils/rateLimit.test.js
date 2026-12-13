@@ -347,6 +347,7 @@ describe('the limit catalog', () => {
       'emergency_relay_daily',
       'emergency_relay_urgent',
       'follow_toggle',
+      'geocode',
       'handle_check',
       'invite_create',
       'invite_redeem',

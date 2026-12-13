@@ -13,6 +13,7 @@
 import { anthropicConfig, EnrichmentNotConfiguredError } from "@/app/api/utils/enrichment/config";
 import { addDays, weekdayName } from "./dates";
 import { isGrounded } from "./normalize";
+import { anthropicFetch } from "@/lib/telemetry/anthropicFetch";
 
 const ANTHROPIC_URL = "https://api.anthropic.com/v1/messages";
 const TIMEOUT_MS = 30000;
@@ -162,7 +163,7 @@ export function buildHistoryEdits(raw, { text, entries }) {
 }
 
 async function defaultCallModel({ apiKey, model, system, message, tool }) {
-  const res = await fetch(ANTHROPIC_URL, {
+  const res = await anthropicFetch("smart_entry_history_edit", ANTHROPIC_URL, {
     method: "POST",
     headers: { "x-api-key": apiKey, "anthropic-version": "2023-06-01", "content-type": "application/json" },
     signal: AbortSignal.timeout(TIMEOUT_MS),

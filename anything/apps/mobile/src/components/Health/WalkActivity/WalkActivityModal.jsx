@@ -17,6 +17,9 @@ import { usePageSheetTopInset } from "@/hooks/useSheetInsets";
 import { useLogWalk } from "@/hooks/useHealthTracking";
 import useDiscardGuard from "@/hooks/useDiscardGuard";
 import WalkTrackingSettings from "./WalkTrackingSettings";
+import DateField from "@/components/DateField";
+import TimeField from "@/components/TimeField";
+import { getLocalPostDateString } from "@/utils/dateUtils";
 import StartWalkModal from "./StartWalkModal";
 import PostWalkFeedbackModal from "./PostWalkFeedbackModal";
 import { useCurrentPet } from "@/hooks/usePetProfile";
@@ -43,6 +46,21 @@ const C = {
   sage: COLORS.sage,
   sand: COLORS.sand,
 };
+
+// Today's date and the current time, as the date / time fields hold them ("YYYY-MM-DD", "HH:MM").
+export function nowParts(now = new Date()) {
+  const pad = (n) => String(n).padStart(2, "0");
+  return { date: getLocalPostDateString(now), time: `${pad(now.getHours())}:${pad(now.getMinutes())}`, changed: false };
+}
+
+// The walk's start as an ISO instant, from the local date + time picked; null when left at "now" or unreadable.
+export function walkStartIso(when) {
+  if (!when?.changed || !/^\d{4}-\d{2}-\d{2}$/.test(when.date || "") || !/^\d{2}:\d{2}/.test(when.time || "")) return null;
+  const [y, m, d] = when.date.split("-").map(Number);
+  const [hh, mm] = when.time.split(":").map(Number);
+  const at = new Date(y, m - 1, d, hh, mm, 0, 0);
+  return Number.isFinite(at.getTime()) ? at.toISOString() : null;
+}
 
 export default function WalkActivityModal({
   visible,
@@ -77,6 +95,9 @@ export default function WalkActivityModal({
   const [route, setRoute] = useState("");
   const [location, setLocation] = useState("");
   const [walkNotes, setWalkNotes] = useState("");
+  // When the walk started: a manual log is often this morning's walk (QA 2026-12-12 R2-12). Defaults to now; only a
+  // changed value is sent (the server keeps "now" otherwise).
+  const [walkWhen, setWalkWhen] = useState(nowParts);
 
   const resetForm = () => {
     setStep(canWalk ? "quickChoice" : "walkLog");
@@ -91,6 +112,7 @@ export default function WalkActivityModal({
     setRoute("");
     setLocation("");
     setWalkNotes("");
+    setWalkWhen(nowParts());
   };
 
   const handleStartWalk = () => {
@@ -122,8 +144,14 @@ export default function WalkActivityModal({
       Alert.alert(t("common.error"), t("common.invalidDistance", { max: DISTANCE_MAX }));
       return;
     }
+    const startTime = walkStartIso(walkWhen);
+    if (startTime && new Date(startTime).getTime() > Date.now()) {
+      Alert.alert(t("common.error"), t("trackers.walk.futureTime"));
+      return;
+    }
     try {
       await logWalkMutation.mutateAsync({
+        startTime,
         duration: minutes.value ?? 0,
         distance: km.value ?? 0,
         pace,
@@ -167,7 +195,8 @@ export default function WalkActivityModal({
         pottyPee !== 0 ||
         route.trim() !== "" ||
         location.trim() !== "" ||
-        walkNotes.trim() !== ""),
+        walkNotes.trim() !== "" ||
+        !!walkWhen.changed),
     onClose: closeAndReset,
     busy: !!logWalkMutation.isPending,
   });
@@ -380,6 +409,24 @@ export default function WalkActivityModal({
                 {t("trackers.walk.details")}
               </Text>
 
+              {/* When it started (full-width fields, docs: DateField/TimeField convention) */}
+              <View style={{ gap: 8 }}>
+                <Text style={{ fontSize: 14, fontWeight: "600", color: C.warmBrown }}>
+                  {t("trackers.walk.whenLabel")}
+                </Text>
+                <DateField
+                  testID="walk-log-date"
+                  value={walkWhen.date}
+                  maximumDate={new Date()}
+                  onChange={(date) => setWalkWhen((w) => ({ ...w, date, changed: true }))}
+                />
+                <TimeField
+                  testID="walk-log-time"
+                  value={walkWhen.time}
+                  onChange={(time) => setWalkWhen((w) => ({ ...w, time, changed: true }))}
+                />
+              </View>
+
               {/* Duration */}
               <View>
                 <Text
@@ -556,10 +603,10 @@ export default function WalkActivityModal({
                             paddingVertical: 10,
                             borderRadius: 10,
                             backgroundColor:
-                              pottyPoo === count ? "#8D6E63" : C.sand,
+                              pottyPoo === count ? COLORS.warmBrown : C.sand,
                             borderWidth: 1.5,
                             borderColor:
-                              pottyPoo === count ? "#8D6E63" : C.peach,
+                              pottyPoo === count ? COLORS.warmBrown : C.peach,
                             alignItems: "center",
                           }}
                         >
@@ -597,10 +644,10 @@ export default function WalkActivityModal({
                             paddingVertical: 10,
                             borderRadius: 10,
                             backgroundColor:
-                              pottyPee === count ? "#42A5F5" : C.sand,
+                              pottyPee === count ? COLORS.coral : C.sand,
                             borderWidth: 1.5,
                             borderColor:
-                              pottyPee === count ? "#42A5F5" : C.peach,
+                              pottyPee === count ? COLORS.coral : C.peach,
                             alignItems: "center",
                           }}
                         >

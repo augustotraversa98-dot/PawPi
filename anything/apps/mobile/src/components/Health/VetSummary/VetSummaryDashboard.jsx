@@ -1,7 +1,7 @@
 import React, { useState, useMemo } from "react";
 import { View, Text } from "react-native";
 import { FileText, AlertCircle } from "lucide-react-native";
-import { RADIUS } from "@/constants/theme";
+import { COLORS, MATERIALS, RADIUS } from "@/constants/theme";
 import { PressableScale } from "@/components/ui";
 import VetSummaryModal from "./VetSummaryModal";
 import { useCurrentPet } from "@/hooks/usePetProfile";
@@ -44,17 +44,17 @@ export default function VetSummaryDashboard() {
 
   return (
     <>
-      <View style={{ backgroundColor: "#fff", borderRadius: RADIUS.card, padding: 20, marginBottom: 16 }}>
+      <View style={{ backgroundColor: COLORS.card, borderRadius: RADIUS.card, padding: 20, marginBottom: 16, borderWidth: 1, borderColor: MATERIALS.hairline }}>
         <View style={{ flexDirection: "row", alignItems: "center", marginBottom: 12 }}>
           <View
             style={{
-              width: 48, height: 48, borderRadius: 24, backgroundColor: "#10B981",
+              width: 48, height: 48, borderRadius: 24, backgroundColor: COLORS.coral,
               alignItems: "center", justifyContent: "center", marginRight: 12,
             }}
           >
             <FileText color="#fff" size={24} />
           </View>
-          <Text style={{ flex: 1, fontSize: 20, fontWeight: "700", color: "#111" }}>
+          <Text style={{ flex: 1, fontSize: 20, fontWeight: "700", color: COLORS.warmBrown }}>
             {t("healthUi.vetSummaryDashboard.vetSummary")}
           </Text>
         </View>
@@ -62,26 +62,26 @@ export default function VetSummaryDashboard() {
         {/* Real recent activity */}
         <View
           style={{
-            backgroundColor: "#F0FDF4", borderRadius: RADIUS.control, padding: 16, marginBottom: 16,
-            borderWidth: 1, borderColor: "#BBF7D0",
+            backgroundColor: COLORS.sand, borderRadius: RADIUS.control, padding: 16, marginBottom: 16,
+            borderWidth: 1, borderColor: MATERIALS.hairline,
           }}
         >
-          <Text style={{ fontSize: 13, fontWeight: "600", color: "#166534", marginBottom: 8 }}>
+          <Text style={{ fontSize: 13, fontWeight: "600", color: COLORS.warmBrown, marginBottom: 8 }}>
             {t("healthUi.vetSummaryDashboard.recentActivityLast7Days")}
           </Text>
           {/* Counts only once the summary is read: "0 logs · 0 photos · 0 meds" while loading or after a
               failed read was a made-up zero (R4-4-15). */}
           {summary ? (
           <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 12 }}>
-            <Text testID="dash-logs" style={{ fontSize: 12, color: "#059669" }}>📊 {t("healthUi.vetSummaryDashboard.logsCount", { count: totalLogs })}</Text>
-            <Text style={{ fontSize: 12, color: "#059669" }}>📸 {t("healthUi.vetSummaryDashboard.photosCount", { count: photos })}</Text>
-            <Text style={{ fontSize: 12, color: "#059669" }}>💊 {t("healthUi.vetSummaryDashboard.medsCount", { count: meds })}</Text>
+            <Text testID="dash-logs" style={{ fontSize: 12, color: COLORS.mutedBrown }}>📊 {t("healthUi.vetSummaryDashboard.logsCount", { count: totalLogs })}</Text>
+            <Text style={{ fontSize: 12, color: COLORS.mutedBrown }}>📸 {t("healthUi.vetSummaryDashboard.photosCount", { count: photos })}</Text>
+            <Text style={{ fontSize: 12, color: COLORS.mutedBrown }}>💊 {t("healthUi.vetSummaryDashboard.medsCount", { count: meds })}</Text>
           </View>
           ) : null}
           {flags.length > 0 && (
             <View testID="dash-flags" style={{ flexDirection: "row", alignItems: "center", gap: 6, marginTop: 10 }}>
-              <AlertCircle size={14} color="#B8860B" />
-              <Text style={{ fontSize: 12, color: "#B8860B", fontWeight: "700" }}>
+              <AlertCircle size={14} color={COLORS.coral} />
+              <Text style={{ fontSize: 12, color: COLORS.warmBrown, fontWeight: "700" }}>
                 {t("healthUi.vetSummaryDashboard.flags", { count: flags.length })}
               </Text>
             </View>
@@ -93,7 +93,7 @@ export default function VetSummaryDashboard() {
           accessibilityRole="button"
           onPress={() => setShowModal(true)}
           style={{
-            backgroundColor: "#10B981", borderRadius: RADIUS.control, paddingVertical: 14,
+            backgroundColor: COLORS.coral, borderRadius: RADIUS.control, paddingVertical: 14,
             alignItems: "center", flexDirection: "row", justifyContent: "center",
           }}
         >

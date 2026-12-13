@@ -3,6 +3,15 @@ import React, { useRef, useEffect } from 'react';
 import { Platform, Keyboard, KeyboardAvoidingView } from 'react-native';
 import Animated, { useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 
+// How far the keyboard (top edge `keyboardY`) reaches into a view whose frame is `layout`. Never
+// negative, 0 for a missing measurement.
+export function computeAvoidHeight(layout, keyboardY) {
+  const y = layout?.y;
+  const h = layout?.height;
+  if (![y, h, keyboardY].every(Number.isFinite)) return 0;
+  return Math.max(y + h - keyboardY, 0);
+}
+
 const KeyboardAvoidingAnimatedView = (props, ref) => {
   const {
     children,
@@ -26,6 +35,12 @@ const KeyboardAvoidingAnimatedView = (props, ref) => {
   const animatedViewRef = useRef(null); // ref to animated view in this polyfill
   const bottomRef = useRef(0); // current bottom offset value of animated view
   const bottomHeight = useSharedValue(0); // whats going to be added to the bottom when keyboard appears
+  // Keyboard top (screenY) while it is up, null while it is down. The view's own frame can change
+  // AFTER the keyboard came up: on Android the bottom tab bar hides for the keyboard, so a tab
+  // screen grows by the tab bar's height and the padding measured on keyboardDidShow is short by
+  // exactly that much (QA 2026-12-12 R2-05: Editar perfil "Guardar cambios" under the keyboard).
+  // handleLayout re-measures against the new frame.
+  const keyboardYRef = useRef(null);
 
   useEffect(() => {
     if (!enabled) return;
@@ -36,11 +51,10 @@ const KeyboardAvoidingAnimatedView = (props, ref) => {
 
       if (!animatedView) return;
 
-      let height = 0;
-
       // calculate how much the view needs to move up
       const keyboardY = endCoordinates.screenY - keyboardVerticalOffset;
-      height = Math.max(animatedView.y + animatedView.height - keyboardY, 0);
+      keyboardYRef.current = keyboardY;
+      const height = computeAvoidHeight(animatedView, keyboardY);
 
       bottomHeight.value = withTiming(height, {
         duration: duration > 10 ? duration : 300,
@@ -49,6 +63,7 @@ const KeyboardAvoidingAnimatedView = (props, ref) => {
     };
 
     const onKeyboardHide = () => {
+      keyboardYRef.current = null;
       bottomHeight.value = withTiming(0, { duration: 300 });
       bottomRef.current = 0;
     };
@@ -99,6 +114,15 @@ const KeyboardAvoidingAnimatedView = (props, ref) => {
   const handleLayout = (event) => {
     const layout = event.nativeEvent.layout;
     animatedViewRef.current = layout;
+    // Keyboard up and the frame moved (tab bar hid, header resized): follow it. Padding sits inside
+    // this view, so changing it never changes this frame (no layout loop).
+    if (enabled && keyboardYRef.current != null) {
+      const height = computeAvoidHeight(layout, keyboardYRef.current);
+      if (height !== bottomRef.current) {
+        bottomRef.current = height;
+        bottomHeight.value = withTiming(height, { duration: 120 });
+      }
+    }
 
     if (onLayout) {
       onLayout(event);

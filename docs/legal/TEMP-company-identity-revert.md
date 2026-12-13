@@ -94,6 +94,22 @@ Voice entry no longer depends on the "Anonymous pet insights" switch (owner deci
 
 A revert of the temporary identity must keep this text and use a date later than `2026-12-10`.
 
+## Later change on 2026-12-12 (not part of the temporary identity; it STAYS after a revert)
+
+§5 now discloses PostHog (EU Cloud): the server forwards the anonymous events and metadata of AI-provider requests, and
+in the iOS/Android apps the same "Help improve PawPi" switch turns on PostHog crash/error reports (message + stack
+trace), fully masked screen recordings and feature switches. The "no third-party analytics SDK" sentence was replaced.
+§8 lists **PostHog** as a subprocessor. EN and ES, served copy and `docs/legal`.
+
+| What | Value after this change |
+|---|---|
+| Privacy "Last updated" (EN, web + `docs/legal`) | `**Last updated:** December 12, 2026` |
+| Privacy "Última actualización" (ES, web + `docs/legal`) | `**Última actualización:** 12 de diciembre de 2026` |
+| `PRIVACY_VERSION` | `2026-12-12` |
+| `TERMS_VERSION` | `2026-11-27` (unchanged) |
+
+A revert of the temporary identity must keep this text and use a date later than `2026-12-12`.
+
 ## How to revert
 
 The consent versions must move **forward** on a revert. Rows in `legal_consents` stamped `2026-11-27` mean "accepted the

@@ -437,7 +437,7 @@ function HubRow({ testID, Icon, title, subtitle, badge, trailing, accent, onPres
           flexDirection: "row",
           alignItems: "center",
           gap: SPACING.md,
-          borderWidth: accent ? 2 : undefined,
+          borderWidth: accent ? 2 : 1, // never undefined: Android drew a square shadow (QA P-05)
         }}
       >
         <View

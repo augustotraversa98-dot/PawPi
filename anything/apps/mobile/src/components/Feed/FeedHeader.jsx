@@ -82,7 +82,18 @@ export function FeedHeader() {
       >
         {/* Left side may shrink: at larger font sizes on a 360pt phone it pushed the bell off-screen. */}
         <View style={{ flexDirection: "row", alignItems: "center", gap: SPACING.sm, flexShrink: 1, marginRight: SPACING.sm }}>
-          <Text numberOfLines={1} maxFontSizeMultiplier={1.2} style={[TYPE.largeTitle, { color: COLORS.coral, flexShrink: 1 }]}>
+          {/* The wordmark is never truncated (brand kit): with Android "Large font" or "Display size: large" on a narrow
+              phone it read "Paw…" or "P…" (Android QA, 2026-12-12). It keeps its size up to 1.2x and, when the row is too
+              narrow, shrinks to fit instead of being cut. The streak chip beside it gives way first. */}
+          <Text
+            testID="feed-header-wordmark"
+            numberOfLines={1}
+            adjustsFontSizeToFit
+            minimumFontScale={0.6}
+            maxFontSizeMultiplier={1.2}
+            ellipsizeMode="clip"
+            style={[TYPE.largeTitle, { color: COLORS.coral, flexShrink: 1, minWidth: 64 }]}
+          >
             PawPi
           </Text>
           <PawMark size={24} color={COLORS.coral} />

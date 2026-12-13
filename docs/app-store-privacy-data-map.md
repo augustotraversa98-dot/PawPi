@@ -18,7 +18,8 @@ audit (`docs/legal/privacy-policy.md`). This supersedes/expands §9 of
 - **Third-party advertising:** **None.** No ad SDKs.
 - **Analytics SDK:** **None shipped** — no third-party analytics or crash SDK (`@sentry/react-native` is a
   no-op shim). From build 26 the app has its **own first-party, anonymous** telemetry (events go to PawPi's
-  server, then to Grafana Cloud as a processor; nothing goes to an ad or analytics network) → declared as
+  server, then to Grafana Cloud and, from Dec 2026, PostHog EU Cloud as processors, server-side only, with no SDK in the app;
+  nothing goes to an ad network) → declared as
   **Usage Data + Diagnostics**, **not linked to identity**, **not used for tracking** (second table below).
 - **Data used to link to identity:** every type in the first table below is **Linked** to the user's account.
   The telemetry types in the second table are **Not linked**: they carry only a random `install_id` /
@@ -36,6 +37,18 @@ audit (`docs/legal/privacy-policy.md`). This supersedes/expands §9 of
 | **Purchase History** | Orders / bookings / transaction references | Fulfilling purchases of real-world services & goods |
 | **Contact Info** | **Physical Address** (shipping address stored on shop orders for physical goods, `orders.shipping_address`) | Fulfilling purchases of physical goods |
 
+## PostHog SDK in the app (Phase 1, Dec 2026) — NOT linked, NOT used for tracking
+
+From the first build that contains `posthog-react-native` (Android 1.0.8 / iOS build 48 onward), and only while the
+server sets `POSTHOG_APP_ENABLED=true` AND the user's "Help improve PawPi (anonymous)" switch is ON, the app also runs
+the PostHog SDK (EU Cloud, processor) for: **crash and error reports with stack traces** (JS + native crashes),
+**masked session replay** (all text, text inputs, images and system pickers masked; no console logs, no network
+capture) and **feature flags**. Anonymous: `personProfiles: 'never'`, no `identify()`, GeoIP off, a random PostHog id
+that is reset on opt-out. Code: `anything/apps/mobile/src/telemetry/posthogBridge.js`.
+**Label changes this requires (apply BEFORE submitting that build):** Apple: add **Diagnostics → Crash Data** and
+**Usage Data → Other Usage Data** (session replay), both **Not linked**, purpose **Analytics**, not tracking.
+Play: **Crash logs = Yes** (optional, Analytics, not shared). Both are reflected in the tables below.
+
 ## Anonymous usage & diagnostics (build 26+) — NOT linked, NOT used for tracking
 
 Declared in App Store Connect as **"Data Not Linked to You"** and **not used to track you**; purpose:
@@ -46,6 +59,8 @@ Declared in App Store Connect as **"Data Not Linked to You"** and **not used to 
 | **Usage Data** | **Product Interaction** | Screen views (route template, never a URL with ids), taps on registered controls, feature and funnel usage |
 | **Diagnostics** | **Performance Data** | Startup, screen-ready and API-latency buckets |
 | **Diagnostics** | **Other Diagnostic Data** | App/OS version, platform, language, API status classes, navigation anomalies, client error class names (no message or stack), and counts of reminder notifications on the phone (how many are pending, how many repeat the same text; numbers only, never the text) |
+| **Diagnostics** | **Crash Data** | **NEW with the PostHog SDK build.** JS errors and native crashes with message and stack trace (PostHog error tracking) |
+| **Usage Data** | **Other Usage Data** | **NEW with the PostHog SDK build.** Masked session replay: screen layout and taps, with all text and images masked |
 
 - **Identifiers is NOT ticked for telemetry.** The random `install_id` is app-generated, kept in the secure
   store, never tied to the account or any device identifier, and not shared with third parties. If Apple
@@ -93,6 +108,7 @@ Section 8 (EN + ES) lists exactly the **Live** rows. Full evidence and the open 
 | Service | Status | What it receives | In policy §8 |
 |---|---|---|---|
 | **Supabase** (Postgres + Storage) | **Live** | All app data; uploaded photos/docs/video via `POST /api/upload` (public `media` bucket, private bucket for medical/chat files) | Yes (now says "database and file storage") |
+| **PostHog** (EU Cloud, Frankfurt) | **Live** (server forwarding from Dec 2026; app SDK from the PostHog SDK build, when `POSTHOG_APP_ENABLED=true`) | Server: the same anonymous telemetry events as Grafana, and Claude-call metadata (model, tokens, latency; no content). App SDK: anonymous crash/error reports, masked session replay, feature-flag checks; IP in transit (GeoIP off) | **Add** (EN + ES) |
 | **Railway** | **Live** | Hosting; requests in transit | Yes |
 | **Cloudflare** | **Live, proxied.** `www.pawpi.info` (incl. `/api/*`) and the apex answer from Cloudflare (`server: cloudflare`, `cf-ray`, Cloudflare IPs, `cf-cache-status: DYNAMIC`). | Every request to the site and API passes through Cloudflare in transit: IP address and request content. | Yes (added) |
 | **Expo push** (+ APNs/FCM behind it) | **Live** | Push token, notification content | Yes (now notes Apple/Google push) |
@@ -192,10 +208,12 @@ Items marked **NEW vs. this doc before the sweep** are changes you may need to m
 | Usage Data → Product Interaction | **Not linked** | Analytics | Anonymous telemetry (build 26+); already published |
 | Diagnostics → Performance Data | **Not linked** | Analytics | Already published |
 | Diagnostics → Other Diagnostic Data | **Not linked** | Analytics | Already published |
+| Diagnostics → **Crash Data** | **Not linked** | Analytics | **NEW with the PostHog SDK build** (error tracking with stack traces, native crashes) |
+| Usage Data → **Other Usage Data** | **Not linked** | Analytics | **NEW with the PostHog SDK build** (masked session replay) |
 | Search History → **Search History** (own category in ASC, not under Usage Data) | **Not linked** | Analytics, Product Personalization | **NEW with the anonymous insights code PR (migration 0182).** Each discovery search stores an anonymous demand signal (service type, neighbourhood/city, wanted day / part of day, result range), with no account, device id or search text. Replaces the "None declared" line below once that PR ships. |
 | User Content → Other User Content (purpose) | Linked | **add Analytics** | **NEW with 0182.** Pet logs also feed k-anonymous aggregate statistics (≥ 10 owners per cell, opt-out in Settings). Aggregates are not linked; the source data is the same User Content already declared. |
 
-Not declared: Crash Data (no crash SDK), Health & Fitness (that category is the person's own HealthKit data),
+Not declared: Health & Fitness (that category is the person's own HealthKit data),
 Financial Info, Advertising Data, Browsing History, Contacts, Sensitive Info.
 
 ### Conservative extras (optional; judgement calls, each defensible either way)
@@ -214,7 +232,7 @@ label above (Android build from `anything/apps/mobile`, server `anything/apps/we
 to what the app collects updates the Apple table, this table, and privacy policy §2/§8 (EN + ES).
 
 **Google's definitions differ from Apple's in three ways that matter here:**
-- **"Shared"** excludes service providers acting for us (Supabase, Railway, Cloudflare, Expo, Resend, Grafana,
+- **"Shared"** excludes service providers acting for us (Supabase, Railway, Cloudflare, Expo, Resend, Grafana, PostHog,
   Daily, Anthropic, AssemblyAI / ElevenLabs / Deepgram) and transfers the user starts and expects (paying through MercadoPago, posting, messaging,
   sharing a Vet Record with a business, sending an insurance quote request). So **Shared = No** for every type.
 - There is **no "linked / not linked"** split. The anonymous telemetry is declared like everything else, with
@@ -260,12 +278,12 @@ to what the app collects updates the Apple table, this table, and privacy policy
 | Files and docs → Files and docs | Yes | No | Optional | App functionality | No | Vet Record uploads (PDFs, images), message attachments |
 | Calendar → Calendar events | No | | | | | The app writes reminders to the phone's calendar and reads back only its own PawPi calendar, on the phone (`src/utils/calendarIntegration.js`) |
 | Contacts → Contacts | No | | | | | `expo-contacts` is installed but never imported; no contacts permission on Android |
-| App activity → App interactions | Yes | No | Optional | Analytics | No | Anonymous telemetry: screens, taps on registered controls, funnels |
+| App activity → App interactions | Yes | No | Optional | Analytics | No | Anonymous telemetry: screens, taps on registered controls, funnels; masked session replay (PostHog SDK build) |
 | App activity → In-app search history | Yes | No | Optional | App functionality | **Yes** | Search text sent to our server and the "search a location" text sent to Nominatim; not stored |
 | App activity → Installed apps, Other actions | No | | | | | |
 | App activity → Other user-generated content | Yes | No | Required | App functionality | No | Pet profiles, pet health records, posts, comments, reviews, adoption answers, lost-and-found reports, support messages |
 | Web browsing → Web browsing history | No | | | | | |
-| App info and performance → Crash logs | No | | | | | No crash SDK, no stack traces or native crash logs; JS error type names are Diagnostics |
+| App info and performance → Crash logs | **Yes** (from the PostHog SDK build) | No | Optional | Analytics | No | PostHog error tracking: JS errors and native crashes with stack traces, anonymous, only while "Help improve PawPi" is on |
 | App info and performance → Diagnostics | Yes | No | Optional | Analytics | No | App/OS version, platform, language, error type names, notification counts |
 | App info and performance → Other app performance data | Yes | No | Optional | Analytics | No | Start-up, screen-load and API timing ranges |
 | Device or other IDs → Device or other IDs | Yes | No | Required | App functionality, Analytics | No | Expo push token (FCM behind it) when notifications are on; random telemetry install ID; Expo Updates' random client ID |
@@ -274,8 +292,8 @@ to what the app collects updates the Apple table, this table, and privacy policy
 - **Other user-generated content = Required** assumes sign-up creates a dog profile. If that step can be
   skipped, mark it Optional.
 - **Audio** is declared (ephemeral) because live call audio leaves the device, even though nothing is stored.
-- **Crash logs = No** matches the Apple label (no Crash Data). The JS global error handler reports only the
-  error type name (`src/telemetry/errorHooks.js`), which is declared as Diagnostics.
+- **Crash logs = Yes** from the PostHog SDK build (matches Apple Crash Data). Before that build it was No: the
+  first-party handler (`src/telemetry/errorHooks.js`) still sends only the error type name.
 - **Business accounts** store a MercadoPago OAuth connection (`supabase/migrations/0029_payments_foundation.sql`).
   That is a credential, not the user's financial data, so Other financial info stays **No**.
 

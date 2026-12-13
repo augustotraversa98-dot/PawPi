@@ -31,6 +31,7 @@ import { usePostBarks } from "@/hooks/useFeedPosts";
 import { PetAvatar } from "@/components/Pets/PetAvatar";
 import { DailyShareButton } from "./DailyShareButton";
 import { PawersModal } from "./PawersModal";
+import { BarkModal } from "./BarkModal";
 import { PawablePhoto } from "./PawablePhoto";
 import { FeedVideo } from "./FeedVideo";
 import { formatRelativeTime } from "@/utils/relativeTime";
@@ -48,7 +49,10 @@ export const PostDetailModal = memo(function PostDetailModal({
   onDelete,
   onClose,
   onToggleLike,
-  onOpenBarks,
+  // Barks open in a sheet ON TOP of this post (QA 2026-12-12 R2-03: closing the post first dropped
+  // the user back on the Feed when they closed the comments). onBarkAdded(postId, newCount) lets the
+  // caller update its counts.
+  onBarkAdded,
   onOpenProfile,
   onSaveCaption,
   // The dog's current streak when it is a friend's (0 = no flame).
@@ -71,6 +75,9 @@ export const PostDetailModal = memo(function PostDetailModal({
   const [pawersOpen, setPawersOpen] = useState(false);
   // Mounted from the first open on, so the sheet can animate closed (and its dim fade out) instead of vanishing.
   const [pawersMounted, setPawersMounted] = useState(false);
+  // barksOpen: { focus } while the comments sheet is up. focus = the user asked to write one.
+  const [barksOpen, setBarksOpen] = useState(null);
+  const openBarks = (focus) => setBarksOpen({ focus });
   const [draft, setDraft] = useState("");
   const [savingCaption, setSavingCaption] = useState(false);
   const [localCaption, setLocalCaption] = useState(null);
@@ -79,7 +86,12 @@ export const PostDetailModal = memo(function PostDetailModal({
     // Reset edit state whenever we open a different post.
     setEditing(false);
     setLocalCaption(null);
+    setBarksOpen(null);
   }, [post?.id]);
+
+  useEffect(() => {
+    if (!visible) setBarksOpen(null);
+  }, [visible]);
 
   // A second tap on Save before the first save re-renders must not send the caption twice.
   const savingRef = useRef(false);
@@ -482,7 +494,8 @@ export const PostDetailModal = memo(function PostDetailModal({
               </PressableScale>
 
               <PressableScale
-                onPress={onOpenBarks}
+                testID="post-detail-barks-count"
+                onPress={() => openBarks(false)}
                 accessibilityRole="button"
                 accessibilityLabel={speciesT(t, post.pet_species, "feed.barkModal.barksCount", { count: barksCount })}
                 style={{ flexDirection: "row", alignItems: "center", gap: 6, minHeight: 44 }}
@@ -555,7 +568,8 @@ export const PostDetailModal = memo(function PostDetailModal({
               ))
             )}
             <PressableScale
-              onPress={onOpenBarks}
+              testID="post-detail-add-bark"
+              onPress={() => openBarks(true)}
               accessibilityRole="button"
               style={{
                 borderRadius: RADIUS.control,
@@ -574,6 +588,14 @@ export const PostDetailModal = memo(function PostDetailModal({
           </View>
         </KeyboardAwareScrollView>
       </View>
+      {/* Comments, nested so they stack over this post and closing them comes back here. */}
+      <BarkModal
+        visible={!!barksOpen}
+        post={post}
+        focusInput={!!barksOpen?.focus}
+        onClose={() => setBarksOpen(null)}
+        onBarkAdded={onBarkAdded}
+      />
       {/* Who pawed (long press on the patitas count). Nested so it stacks over this sheet. */}
       {pawersMounted ? (
         <PawersModal visible={pawersOpen} postId={post?.id} onClose={() => setPawersOpen(false)} onBeforeNavigate={onClose} />

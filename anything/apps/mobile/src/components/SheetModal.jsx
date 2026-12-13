@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from "react";
 import { Animated, Easing, Modal, StyleSheet, useWindowDimensions } from "react-native";
+import { keyboardFirstBack } from "@/utils/keyboardFirstBack";
 import { MATERIALS } from "@/constants/elevation";
 
 // Drop-in for <Modal transparent animationType="slide"> bottom sheets (Tats, 2026-12-12: "the dark layer appears like a
@@ -64,7 +65,9 @@ function AnimatedSheetModal({ visible, dimColor, children, ...rest }) {
   );
 }
 
-export function SheetModal({ animationType, transparent, dimColor = MATERIALS.overlay, children, ...rest }) {
+// Back with the keyboard up hides the keyboard first (utils/keyboardFirstBack, Android QA R2-01).
+export function SheetModal({ animationType, transparent, dimColor = MATERIALS.overlay, children, onRequestClose, ...props }) {
+  const rest = { ...props, onRequestClose: keyboardFirstBack(onRequestClose) };
   if (transparent && animationType === "slide") {
     return (
       <AnimatedSheetModal dimColor={dimColor} {...rest}>

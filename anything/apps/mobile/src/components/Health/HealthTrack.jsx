@@ -61,7 +61,7 @@ export const TRACKERS = [
     id: "bathroom",
     section: "everyday",
     icon: Droplet,
-    color: "#42A5F5",
+    color: COLORS.coral,
     action: "bathroom",
   },
   {
@@ -75,14 +75,14 @@ export const TRACKERS = [
     id: "weight",
     section: "everyday",
     icon: Weight,
-    color: "#9575CD",
+    color: COLORS.warmBrown,
     action: "weight",
   },
   {
     id: "quickCheck",
     section: "everyday",
     icon: ClipboardCheck,
-    color: "#9575CD",
+    color: COLORS.coral,
     action: "generalCheck",
   },
   // ── Health records ───────────────────────────────────────────────────────
@@ -337,7 +337,7 @@ export default function HealthTrack() {
               style={[
                 TYPE.overline,
                 {
-                  color: COLORS.terracotta,
+                  color: COLORS.coral,
                   textTransform: "uppercase",
                   // Without a hint line the header itself keeps the gap above the tiles.
                   marginBottom: section.hintKey ? 2 : SPACING.md,
@@ -434,8 +434,8 @@ export default function HealthTrack() {
 
             <View style={{ gap: SPACING.md }}>
               {[
-                { key: "pee", icon: Droplet, color: "#42A5F5" },
-                { key: "poo", icon: Activity, color: "#8D6E63" },
+                { key: "pee", icon: Droplet, color: COLORS.coral },
+                { key: "poo", icon: Activity, color: COLORS.warmBrown },
                 { key: "vomit", icon: Salad, color: "#FFB74D" },
               ].map((opt) => {
                 const OptIcon = opt.icon;

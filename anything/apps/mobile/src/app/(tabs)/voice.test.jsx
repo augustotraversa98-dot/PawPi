@@ -315,12 +315,17 @@ test("voice note: saying 'send' at the end sends it, without that word", async (
   expect(mockPush).toHaveBeenCalledWith({ pathname: "/quick-add", params: { text: "Rex took his pill.", review: "1" } });
 });
 
-test("write: the button opens Quick add to type", async () => {
+// QA 2026-12-12 R2-10: picking Write opens the text box straight away, with the keyboard up; back on Voz the
+// button opens it again.
+const WRITE_ROUTE = { pathname: "/quick-add", params: { focus: "1" } };
+test("write: picking it opens Quick add ready to type, and so does the button", async () => {
   const screen = render(<VoiceTab />);
   await chooseMode(screen, "write");
+  expect(mockPush).toHaveBeenLastCalledWith(WRITE_ROUTE);
   expect(screen.getByText("Tap to write it")).toBeTruthy();
+  mockPush.mockClear();
   fireEvent.press(screen.getByTestId("voice-tab-mic"));
-  expect(mockPush).toHaveBeenCalledWith("/quick-add");
+  expect(mockPush).toHaveBeenCalledWith(WRITE_ROUTE);
   expect(mockVoice.start).not.toHaveBeenCalled();
 });
 
@@ -420,7 +425,7 @@ test("the find row opens the full search and 'type instead' opens Quick add", ()
   fireEvent.press(screen.getByTestId("voice-tab-find"));
   expect(mockPush).toHaveBeenLastCalledWith({ pathname: "/service/discover", params: { all: "1" } });
   fireEvent.press(screen.getByTestId("voice-tab-type"));
-  expect(mockPush).toHaveBeenLastCalledWith("/quick-add");
+  expect(mockPush).toHaveBeenLastCalledWith({ pathname: "/quick-add", params: { focus: "1" } });
 });
 
 // Tats, build 45: after "Tap to talk", a Cancel that throws the take away.

@@ -321,7 +321,8 @@ export default function ServicesDiscovery({
     }, LOCATION_PATIENCE_MS);
     (async () => {
       try {
-        const status = await requestLocationWithRationale(Location, t);
+        // auto: asked as Stores opens, so after one "Not now" it stays quiet; "Search near me" still asks.
+        const status = await requestLocationWithRationale(Location, t, { auto: true });
         if (status !== "granted") {
           if (active) {
             setDenied(true);
@@ -1829,7 +1830,9 @@ function ResultCard({ item, onPress, t, selected, multiDay }) {
           flexDirection: "row",
           alignItems: "center",
           gap: SPACING.md + 2,
-          borderWidth: selected ? 2 : undefined,
+          // Never `undefined`: it overrode Card's 1px border with nothing, and on Android the card's shadow then drew as a
+          // square box behind the rounded corners (only the selected card, with its 2px border, looked right; QA P-05).
+          borderWidth: selected ? 2 : 1,
         }}
       >
         {selected ? <View testID={`discover-card-${item.id}-selected`} /> : null}

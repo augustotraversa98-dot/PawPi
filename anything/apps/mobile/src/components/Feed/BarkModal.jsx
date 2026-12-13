@@ -27,17 +27,24 @@ import { useTranslation } from "react-i18next";
 import { speciesT } from "@/utils/speciesCopy";
 import { ownerDisplayName } from "@/utils/ownerDisplayName";
 import { friendlyErrorMessage } from "@/utils/appAlert";
-import { formatLocalDate } from "@/utils/localeDateTime";
+import { formatRelativeTime } from "@/utils/relativeTime";
 import { SheetModal } from "@/components/SheetModal";
+import useDiscardGuard from "@/hooks/useDiscardGuard";
 
 // A comment is a short reply; the API has no limit of its own, so the field keeps one.
 const MAX_BARK_LENGTH = 1000;
+
+// Long enough for the sheet's slide-in to finish.
+export const FOCUS_AFTER_OPEN_MS = 350;
 
 export const BarkModal = memo(function BarkModal({
   visible,
   post,
   onClose,
   onBarkAdded,
+  // The user tapped "Add a bark": open with the keyboard up, ready to type (QA 2026-12-12 R2-03).
+  // Otherwise (the count, the feed icon) it opens to read, without the keyboard (ticket 2.63).
+  focusInput = false,
 }) {
   const insets = useSafeAreaInsets();
   const { t } = useTranslation();
@@ -85,10 +92,17 @@ export const BarkModal = memo(function BarkModal({
     if (visible && postId != null) {
       setText("");
       refetch();
-      // Ticket 2.63: do NOT auto-focus. The field renders ready; tapping it
+      // Ticket 2.63: do NOT auto-focus when opened to read. The field renders ready; tapping it
       // raises the keyboard as a deliberate second step (no jank on open).
     }
   }, [visible, postId, refetch]);
+
+  // Opened to write: focus once the sheet has slid in (focusing mid-animation drops the keyboard).
+  useEffect(() => {
+    if (!visible || !focusInput) return undefined;
+    const timer = setTimeout(() => inputRef.current?.focus?.(), FOCUS_AFTER_OPEN_MS);
+    return () => clearTimeout(timer);
+  }, [visible, focusInput]);
 
   // A double tap on Send (or Send + the keyboard's send key) before isPending re-renders posted the comment twice.
   const sendingRef = useRef(false);
@@ -110,10 +124,14 @@ export const BarkModal = memo(function BarkModal({
     }
   }, [text, post, createBarkMutation, barks.length, onBarkAdded, t]);
 
+  // A half-typed comment is never dropped silently: Back (after hiding the keyboard) or a tap outside asks first
+  // (Android QA 2026-12-12, R2-01).
+  const requestClose = useDiscardGuard({ isDirty: () => text.trim().length > 0, onClose });
+
   if (!post) return null;
 
   return (
-    <SheetModal visible={visible} animationType="slide" transparent onRequestClose={onClose}>
+    <SheetModal visible={visible} animationType="slide" transparent onRequestClose={requestClose}>
       <KeyboardAvoidingView
         style={{ flex: 1, justifyContent: "flex-end" }}
         behavior={Platform.OS === "ios" ? "padding" : "height"}
@@ -129,7 +147,7 @@ export const BarkModal = memo(function BarkModal({
             backgroundColor: "transparent" /* dim drawn by SheetModal */,
           }}
           activeOpacity={1}
-          onPress={onClose}
+          onPress={requestClose}
           accessibilityRole="button"
           accessibilityLabel={t("common.close")}
         />
@@ -291,7 +309,8 @@ export const BarkModal = memo(function BarkModal({
                       </Text>
                       <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
                         <Text style={{ fontSize: 11, color: COLORS.mutedBrown }}>
-                          {formatLocalDate(bark.created_at, { day: "numeric", month: "numeric", year: "numeric" })}
+                          {/* "just now", "5m", "yesterday", then a date: like posts (a comment from seconds ago showed a date, R2-15). */}
+                          {formatRelativeTime(bark.created_at, { t })}
                         </Text>
                         {myProfileId != null && bark.user_id === myProfileId ? (
                           // My own comment: Delete-your-own-content (A3).

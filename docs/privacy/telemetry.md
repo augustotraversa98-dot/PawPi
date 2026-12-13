@@ -36,6 +36,21 @@ Anonymous product-analytics events, only while "Help improve PawPi" is ON (the d
 - Nothing is sent until the app has read `GET /api/telemetry/config` successfully and it says `enabled: true` (fail closed: while the
   config cannot be read, events wait in a bounded in-memory queue of at most 200 events, oldest dropped); `sampleRate` is applied once per session.
 
+### 1b. PostHog SDK in the app (Phase 1, Dec 2026)
+
+Only while the switch above is ON **and** the server enables it (`POSTHOG_APP_ENABLED=true`, delivered in
+`GET /api/telemetry/config`), native builds that contain `posthog-react-native` also send to PostHog (EU Cloud):
+- **Error tracking:** JS errors (uncaught, unhandled promise rejections, errors caught by the app's error boundaries)
+  and native crashes, **with message and stack trace**. Console logs are not captured.
+- **Session replay, masked:** all text, text inputs, images and system pickers are masked by the SDK; no console logs,
+  no network requests. Sampling and per-screen rules are set in the PostHog project.
+- **Feature flags:** the SDK asks PostHog which flags are on.
+- **Anonymous:** `personProfiles: 'never'`, never `identify()`; a random PostHog id, reset when the switch is turned
+  OFF. GeoIP is off. The user's IP reaches PostHog in transit (as with any request); turn on "Discard client IP data"
+  in the PostHog project settings so it is not stored.
+- Switch OFF -> the SDK opts out (replay stops at once) and resets its id. Remote kill switch: unset
+  `POSTHOG_APP_ENABLED` (the app stops at its next config read, within about 5 minutes).
+
 ## 2. What is NOT collected
 
 Never collected, enforced by an allowlist on the server (an unknown event, prop, screen, target or any prop named like
@@ -59,6 +74,11 @@ cannot be joined to account data.
   set on Railway. Grafana's published Free-tier retention for logs is 14 days. **Not verified for PawPi's actual plan.**
 - **No retention period is stated in the live privacy policy** on purpose (the existing general retention wording stays); do not
   add one until the plan's retention has been confirmed.
+- **PostHog (EU Cloud, Frankfurt), from Dec 2026**, only when `POSTHOG_PROJECT_TOKEN` is set on Railway: the server forwards the
+  same accepted events (same fields as the Loki line: `install_id`, `session_id`, app/OS version, platform, locale, allowlisted props)
+  as anonymous events (`$process_person_profile=false`, GeoIP off; the user's IP never reaches PostHog). No PostHog SDK is in the app.
+  PostHog acts as a processor, like Grafana. Retention follows the PostHog plan. **HUMAN ACTION:** list PostHog (EU) next to Grafana
+  as a processor in the privacy policy (EN + ES). Kill switch: `POSTHOG_FORWARD_ENABLED=false`.
 - The server does not keep events anywhere else (no database table).
 - **Remote kill switch:** `GET /api/telemetry/config` -> `{ enabled, sampleRate }`; setting `TELEMETRY_INGEST_ENABLED=false` on the
   server stops collection within minutes and discards anything still sent.

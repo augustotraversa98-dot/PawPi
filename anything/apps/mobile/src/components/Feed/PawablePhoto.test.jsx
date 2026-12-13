@@ -13,7 +13,7 @@ jest.mock("expo-image", () => {
   return { Image: (props) => <View {...props} /> };
 });
 
-import { PawablePhoto } from "./PawablePhoto";
+import { PawablePhoto, DOUBLE_TAP_DELAY } from "./PawablePhoto";
 
 test("a double tap fires onDoubleTap once and shows the paw-pop", () => {
   const onDoubleTap = jest.fn();
@@ -52,7 +52,7 @@ test("a single tap fires onSingleTap after the double-tap window (no paw)", () =
     fireEvent.press(getByTestId("pawable-photo"));
     expect(onSingleTap).not.toHaveBeenCalled(); // deferred until the window closes
     act(() => {
-      jest.advanceTimersByTime(300);
+      jest.advanceTimersByTime(DOUBLE_TAP_DELAY + 1);
     });
 
     expect(onSingleTap).toHaveBeenCalledTimes(1);
@@ -86,3 +86,27 @@ test("the photo uses the shared memory-disk cache + cross-fade", () => {
   expect(image.props).toMatchObject({ cachePolicy: "memory-disk", transition: 150 });
 });
 
+
+test("a relaxed double tap (~250 ms apart) still paws and never opens the post (Tats, 2026-12-12)", () => {
+  jest.useFakeTimers();
+  try {
+    const onDoubleTap = jest.fn();
+    const onSingleTap = jest.fn();
+    const { getByTestId } = render(
+      <PawablePhoto photoUri="https://x/p.png" onDoubleTap={onDoubleTap} onSingleTap={onSingleTap} />,
+    );
+    const photo = getByTestId("pawable-photo");
+    fireEvent.press(photo);
+    act(() => {
+      jest.advanceTimersByTime(250);
+    });
+    fireEvent.press(photo);
+    act(() => {
+      jest.advanceTimersByTime(1000);
+    });
+    expect(onDoubleTap).toHaveBeenCalledTimes(1);
+    expect(onSingleTap).not.toHaveBeenCalled();
+  } finally {
+    jest.useRealTimers();
+  }
+});

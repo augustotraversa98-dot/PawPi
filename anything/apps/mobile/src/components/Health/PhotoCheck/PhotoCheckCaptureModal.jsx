@@ -32,6 +32,7 @@ import { useTranslation } from "react-i18next";
 import { alertPermissionRefused as alertPermissionDenied } from "@/utils/permissionAlert";
 import { friendlyErrorMessage } from "@/utils/appAlert";
 import useDiscardGuard from "@/hooks/useDiscardGuard";
+import { keyboardFirstBack } from "@/utils/keyboardFirstBack";
 
 const C = {
   cream: COLORS.cream,
@@ -353,7 +354,7 @@ export default function PhotoCheckCaptureModal({
       animationType="slide"
       transparent={false}
       // Android back mid-upload/save is ignored (busy), so the save is not orphaned behind a closed sheet.
-      onRequestClose={requestClose}
+      onRequestClose={keyboardFirstBack(requestClose)}
     >
       {/* Lifts the Save footer above the keyboard on BOTH platforms (RN KeyboardAvoidingView with behavior
           undefined left it under the keyboard on Android, where edge-to-edge does not resize the window). */}

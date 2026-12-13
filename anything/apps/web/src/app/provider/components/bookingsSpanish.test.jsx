@@ -101,6 +101,7 @@ beforeEach(() => {
   window.history.replaceState(null, "", "/provider");
   vi.spyOn(window.navigator, "languages", "get").mockReturnValue(["es-AR", "es"]);
   hooks.useProvider = query({ provider: { id: 1, time_zone: ZONE } });
+  hooks.useAvailabilityWindows = query(undefined);
   hooks.useProviderStaff = query([]);
   hooks.useEndTelehealthConsult = () => mutation();
   hooks.useBookingAction = () => mutation();

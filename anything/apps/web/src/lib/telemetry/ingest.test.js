@@ -243,6 +243,9 @@ describe('kill switch + config', () => {
     expect(telemetryConfig({ TELEMETRY_SAMPLE_RATE: '7' }).sampleRate).toBe(1);
     expect(telemetryConfig({ TELEMETRY_SAMPLE_RATE: '-3' }).sampleRate).toBe(0);
     for (const bad of ['abc', 'NaN', '', 'Infinity']) expect(telemetryConfig({ TELEMETRY_SAMPLE_RATE: bad }).sampleRate, bad).toBe(1);
+    const ph = { POSTHOG_PROJECT_TOKEN: 'phc_x', POSTHOG_APP_ENABLED: 'true' };
+    expect(telemetryConfig(ph)).toEqual({ enabled: true, sampleRate: 1, posthog: { token: 'phc_x', host: 'https://eu.i.posthog.com' } });
+    expect(telemetryConfig({ ...ph, TELEMETRY_INGEST_ENABLED: 'false' })).toEqual({ enabled: false, sampleRate: 1 });
   });
 
   it('GET /api/telemetry/config: JSON + 5 minute public cache', async () => {

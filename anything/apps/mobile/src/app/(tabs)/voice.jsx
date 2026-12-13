@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { View, Text, TextInput, TouchableOpacity, Modal, ActivityIndicator, Animated, Linking } from "react-native";
+import { View, Text, TextInput, TouchableOpacity, Modal, ActivityIndicator, Animated, Linking, Platform } from "react-native";
+import { VOZ_ANDROID_OVERHANG } from "@/components/VozCenterButton";
 import { useRouter } from "expo-router";
 import { useIsFocused } from "@react-navigation/native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -24,6 +25,9 @@ import { getLocalPostDateString } from "@/utils/dateUtils";
 import { sayLine, stopQuestion } from "@/utils/smartEntry/playAudio";
 import { grantVoiceConsent, hasVoiceConsent } from "@/utils/smartEntry/voiceConsent";
 import { DEFAULT_VOICE_MODE, VOICE_MODES, readVoiceMode, saveVoiceMode } from "@/utils/smartEntry/voiceMode";
+
+// Quick add with the keyboard already up on its text box.
+const WRITE_ROUTE = { pathname: "/quick-add", params: { focus: "1" } };
 import { doneReply, endsWithDone, endsWithSend, newWords } from "@/utils/smartEntry/voiceTurns";
 import { routeSpoken, searchRoute } from "@/utils/voiceRoute";
 import { trackFunnel } from "@/telemetry/track";
@@ -354,12 +358,15 @@ function useVoiceTab() {
     chose.current = true;
     setVoiceMode(next);
     saveVoiceMode(userId, next);
+    // Picking "Write" is already the choice: open the text box, ready to type (QA 2026-12-12 R2-10: it took
+    // a tap on the circle and another on the box).
+    if (next === "write") router.push(WRITE_ROUTE);
   };
 
   // The big button. Conversation and Write: a tap. Voice note: hold to talk (release pauses), or tap to start / pause.
   const onMic = async () => {
     if (voiceMode === "write") {
-      router.push("/quick-add");
+      router.push(WRITE_ROUTE);
       return;
     }
     // Mid-conversation: a tap ends PawPi's line (it listens straight away) or ends your turn now.
@@ -456,7 +463,7 @@ function useVoiceTab() {
       }
       cancel();
     },
-    typeInstead: () => router.push("/quick-add"),
+    typeInstead: () => router.push(WRITE_ROUTE),
     openSearch: () => router.push({ pathname: "/service/discover", params: { all: "1" } }),
   };
 }
@@ -782,7 +789,8 @@ function VoiceTabContent() {
         contentContainerStyle={{
           paddingTop: insets.top + SPACING.xl,
           paddingHorizontal: SPACING.xl,
-          paddingBottom: SPACING.xxxl,
+          // Android: room for the raised Voz circle, which reaches above the bar (it half covered "Cancelar").
+          paddingBottom: SPACING.xxxl + (Platform.OS === "android" ? VOZ_ANDROID_OVERHANG : 0),
           gap: SPACING.lg,
         }}
         showsVerticalScrollIndicator={false}

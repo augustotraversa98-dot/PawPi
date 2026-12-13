@@ -7,6 +7,7 @@ import {
 import { invalidSlotMinutes } from "@/app/api/utils/providerValidation";
 import { resolveUserId } from "@/app/api/utils/currentUser";
 import { withRequestContext } from "@/app/api/utils/requestContext";
+import { syncSingleLocationHours } from "@/app/api/utils/locationHoursSync";
 import {
   generateSlotsForDate,
   subtractTaken,
@@ -280,6 +281,7 @@ async function POST(request, { params }) {
       RETURNING *
     `;
 
+    await syncSingleLocationHours(providerId); // a single location shows these hours too
     return Response.json({ availability: created[0] }, { status: 201 });
   } catch (error) {
     if (error.status === 403) {

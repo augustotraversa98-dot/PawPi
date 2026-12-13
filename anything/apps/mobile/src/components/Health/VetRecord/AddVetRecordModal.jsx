@@ -16,6 +16,7 @@ import { COLORS, TYPE, RADIUS, SPACING, MATERIALS } from "@/constants/theme";
 import { PressableScale } from "@/components/ui";
 import DateField from "@/components/DateField";
 import KeyboardAwareScrollView from "@/components/KeyboardAwareScrollView";
+import { keyboardFirstBack } from "@/utils/keyboardFirstBack";
 
 // VR-B: one reusable form for the four Vet Record record types that had no dedicated
 // modal — allergy / condition / surgery / lab. Each posts to its existing owner-OR-editor
@@ -216,7 +217,7 @@ export function AddVetRecordModal({ visible, recordType, onClose, petId, onSaved
       visible={visible}
       animationType="slide"
       presentationStyle="pageSheet"
-      onRequestClose={requestClose}
+      onRequestClose={keyboardFirstBack(requestClose)}
     >
       <View style={{ flex: 1, backgroundColor: COLORS.cream }}>
         <View

@@ -25,6 +25,8 @@ export default {
     },
     emptyBody: "Click or tap a time to add an appointment or block time. Bookings owners make in PawPi show up here too.",
     bookingFallback: "Booking",
+    closedDay: "Closed",
+    outsideHours: "Outside hours",
     paid: "Paid",
     unpaid: "Unpaid",
     details: {
@@ -47,6 +49,7 @@ export default {
     entryFallback: "Appointment",
     blockFallback: "Blocked",
     quickAdd: {
+      outsideHours: "Outside your business hours. You can still save it.",
       aria: "Add to the calendar",
       titleNew: "Add to the calendar",
       titleEdit: "Edit",
@@ -107,6 +110,7 @@ export default {
       deleteFailed: "Couldn't delete it",
     },
     move: {
+      outsideHours: "This time is outside your business hours. You can still move it.",
       aria: "Confirm the new time",
       title: "Move to a new time?",
       from: "Now",
@@ -162,6 +166,8 @@ export default {
     },
     emptyBody: "Hacé clic o tocá un horario para agregar un turno o bloquear tiempo. Las reservas que hagan los dueños en PawPi también aparecen acá.",
     bookingFallback: "Reserva",
+    closedDay: "Cerrado",
+    outsideHours: "Fuera de horario",
     paid: "Pagada",
     unpaid: "Sin pagar",
     details: {
@@ -183,6 +189,7 @@ export default {
     entryFallback: "Turno",
     blockFallback: "Bloqueado",
     quickAdd: {
+      outsideHours: "Fuera de tu horario de atención. Podés guardarlo igual.",
       aria: "Agregar al calendario",
       titleNew: "Agregar al calendario",
       titleEdit: "Editar",
@@ -243,6 +250,7 @@ export default {
       deleteFailed: "No pudimos borrarlo",
     },
     move: {
+      outsideHours: "Este horario queda fuera de tu horario de atención. Podés moverlo igual.",
       aria: "Confirmar el nuevo horario",
       title: "¿Mover a un nuevo horario?",
       from: "Ahora",

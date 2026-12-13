@@ -28,6 +28,7 @@ import {
 import { formatLocalDate } from "@/utils/localeDateTime";
 import { decimalToInput } from "@/utils/decimal";
 import LoggedByLine from "@/components/Health/LoggedByLine";
+import { keyboardFirstBack } from "@/utils/keyboardFirstBack";
 
 const C = {
   cream: COLORS.cream,
@@ -163,7 +164,7 @@ export default function WellnessLogModal({ visible, reminder, onClose, onSaved }
       animationType="slide"
       presentationStyle="pageSheet"
       // Android back mid-save is ignored, like the disabled X (same as WeightModal, C-08).
-      onRequestClose={requestClose}
+      onRequestClose={keyboardFirstBack(requestClose)}
     >
       <View style={{ flex: 1 }}>
         <View style={{ flex: 1, backgroundColor: C.cream, paddingTop: sheetTop }}>

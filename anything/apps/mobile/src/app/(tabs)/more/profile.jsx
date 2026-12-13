@@ -196,7 +196,7 @@ export default function ProfileScreen() {
           <ArrowLeft size={22} color={COLORS.warmBrown} />
         </PressableScale>
         <Text style={[TYPE.headline, { fontWeight: "800", color: COLORS.warmBrown }]}>
-          {t("dogProfile.title")} 🐾
+          {t("dogProfile.title")}
         </Text>
         {canEditProfile ? (
         <PressableScale accessibilityRole="button" accessibilityLabel={t("common.edit")}

@@ -28,6 +28,7 @@ import { getLocalPostDateString } from "@/utils/dateUtils";
 import { CADENCE_OPTIONS_FULL } from "./CadenceFrequencySelector";
 import ScheduleBlock, { scheduleFromItem } from "./ScheduleBlock";
 import { SheetModal } from "@/components/SheetModal";
+import { keyboardFirstBack } from "@/utils/keyboardFirstBack";
 
 // Dose-course (medication / supplement) cadence list = the full ScheduleBlock set, Once included ("just today's
 // dose", TestFlight 1.0.7): the dose-course generator fires a Once item's dose times on its Date only.
@@ -334,7 +335,7 @@ export default function MedicalCareRoutineModal({
   // ---------- LIST STEP ----------
   if (step === "list") {
     return (
-      <SheetModal visible={visible} animationType="slide" transparent={true} onRequestClose={requestClose}>
+      <SheetModal visible={visible} animationType="slide" transparent={true} onRequestClose={keyboardFirstBack(requestClose)}>
         <View style={{ flex: 1, backgroundColor: C.cream }}>
           <Header
             title={t("routinesUi.medicalCare.medicalCare")}

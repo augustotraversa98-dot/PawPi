@@ -717,7 +717,8 @@ export default function PetProfileScreen({ embedded = false }) {
               key: "followers",
               value: stats?.followers ?? 0,
               label: t("storefront.social.followers"),
-              color: COLORS.sageDark,
+              // Brand brown like the other counts (it was off-brand green, R2-07).
+              color: COLORS.warmBrown,
               // Nothing to show at 0 → render a plain (non-tappable) pill instead of a dead tap
               // (QA 2026-10-16 bug 06).
               onPress:
@@ -863,7 +864,9 @@ export default function PetProfileScreen({ embedded = false }) {
               tileTestID="pet-profile-moment-tile"
               moments={posts.map((p) => ({
                 id: p.id,
-                imageUri: p.image_url,
+                // A video moment has no photo: its tile is the poster frame with a play mark (Judy's blank tile, 2026-12-12).
+                imageUri: p.image_url || p.video_thumbnail_url || null,
+                isVideo: p.media_type === "video",
                 post: p,
                 badge: {
                   icon: <PawPrint size={10} color="#FFF" fill="#FFF" />,
@@ -979,10 +982,8 @@ export default function PetProfileScreen({ embedded = false }) {
         }}
         onClose={() => setDetailPost(null)}
         onToggleLike={handleToggleLike}
-        onOpenBarks={() => {
-          setBarkPost(detailPost);
-          setDetailPost(null);
-        }}
+        // Barks open over the post, which already carries a caption just edited (QA night N-03).
+        onBarkAdded={() => refetch()}
         onOpenProfile={() => setDetailPost(null)}
       />
 

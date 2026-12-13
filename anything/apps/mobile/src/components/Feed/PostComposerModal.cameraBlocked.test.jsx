@@ -51,11 +51,13 @@ test("camera blocked for good: the alert offers Cancel + Open settings, which op
   openSettings.mockRestore();
 });
 
-test("camera denied once (the prompt can still show): a plain explanation, the next tap asks again", async () => {
+// Android QA 2026-12-12 (R2-02): after the first "Don't allow" the alert said "allow it in Settings" with only OK, so a
+// tester who said no once could not post. Posting needs the camera, so Open settings is offered right away.
+test("camera denied once: the alert already offers Cancel + Open settings (the next tap still asks again)", async () => {
   mockRequestCameraPerm.mockResolvedValue({ granted: false, canAskAgain: true });
   const { getByTestId } = renderComposer();
   fireEvent.press(getByTestId("composer-take-photo"));
   await waitFor(() => expect(alertSpy).toHaveBeenCalled());
-  expect(alertSpy.mock.calls[0][2]).toBeUndefined();
+  expect(alertSpy.mock.calls[0][2].map((b) => b.text)).toEqual(["Cancel", "Open settings"]);
   expect(mockLaunchCamera).not.toHaveBeenCalled();
 });
