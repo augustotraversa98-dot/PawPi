@@ -90,7 +90,7 @@ begin
       and r.status = 'open' and r.deleted_at is null;
 end;
 $$;
-revoke execute on function app_admin_open_report_ids(integer) from public, anon, authenticated;
+revoke execute on function app_admin_open_report_ids(integer) from public;
 grant execute on function app_admin_open_report_ids(integer) to pawpi_app;
 
 -- ── 4. stamp the outcome + return who to tell ──────────────────────────────────
@@ -133,7 +133,7 @@ begin
               r.resolution_preset, r.resolution_note;
 end;
 $$;
-revoke execute on function app_admin_record_report_outcome(integer[], text, text) from public, anon, authenticated;
+revoke execute on function app_admin_record_report_outcome(integer[], text, text) from public;
 grant execute on function app_admin_record_report_outcome(integer[], text, text) to pawpi_app;
 
 -- ── 5. outcomes for the console list ───────────────────────────────────────────
@@ -155,7 +155,7 @@ begin
       and r.resolved_at is not null;
 end;
 $$;
-revoke execute on function app_admin_report_resolutions(integer[]) from public, anon, authenticated;
+revoke execute on function app_admin_report_resolutions(integer[]) from public;
 grant execute on function app_admin_report_resolutions(integer[]) to pawpi_app;
 
 -- ── 6. per-author report history ───────────────────────────────────────────────
@@ -216,7 +216,7 @@ begin
     group by x.author_id;
 end;
 $$;
-revoke execute on function app_admin_author_report_history(integer[]) from public, anon, authenticated;
+revoke execute on function app_admin_author_report_history(integer[]) from public;
 grant execute on function app_admin_author_report_history(integer[]) to pawpi_app;
 
 -- ── 7. the author of a report's content ────────────────────────────────────────
@@ -264,5 +264,22 @@ begin
   return v_author;
 end;
 $$;
-revoke execute on function app_admin_report_target_author(integer) from public, anon, authenticated;
+revoke execute on function app_admin_report_target_author(integer) from public;
 grant execute on function app_admin_report_target_author(integer) to pawpi_app;
+
+-- ── anon / authenticated (Supabase only) ──────────────────────────────────────
+do $$
+declare r text;
+begin
+  -- REVOKE ... FROM a role that does not exist is a hard error; the integration harness has no anon/authenticated.
+  foreach r in array array['anon', 'authenticated'] loop
+    if exists (select 1 from pg_roles where rolname = r) then
+      execute format('revoke execute on function app_admin_open_report_ids(integer) from %I', r);
+      execute format('revoke execute on function app_admin_record_report_outcome(integer[], text, text) from %I', r);
+      execute format('revoke execute on function app_admin_report_resolutions(integer[]) from %I', r);
+      execute format('revoke execute on function app_admin_author_report_history(integer[]) from %I', r);
+      execute format('revoke execute on function app_admin_report_target_author(integer) from %I', r);
+    end if;
+  end loop;
+end
+$$;
