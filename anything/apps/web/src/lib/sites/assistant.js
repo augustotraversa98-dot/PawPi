@@ -4,7 +4,7 @@
 // through the existing routes (PATCH /site and PATCH /services/[serviceId]), with their own role gates.
 //
 //   • The owner's text is DATA, never instructions (same rule as Smart Entry, utils/smartEntry/parse.js).
-//   • Only known fields change: theme, brand colour, tagline, about, WhatsApp, and the name / description / price / duration of a
+//   • Only known fields change: theme, brand colour, second colour, font pair, tagline, about, WhatsApp, and the name / description / price / duration of a
 //     service that exists. A service id the model makes up, or a value the validators refuse, is dropped.
 //   • FAIL SOFT: an HTTP error, timeout, refusal, cut-off or garbled answer → { degraded: true, changes: [] }.
 //   • Privacy: the text and the answer are never logged. Errors carry a status, not content.
@@ -12,6 +12,7 @@
 // Leaf module: relative imports only.
 import { SITE_THEMES } from "./render.js";
 import { readSitePatch } from "./patch.js";
+import { FONT_PAIR_KEYS, fontPairLabel } from "./fonts.js";
 import { anthropicFetch } from "@/lib/telemetry/anthropicFetch";
 
 const ANTHROPIC_URL = "https://api.anthropic.com/v1/messages";
@@ -25,6 +26,8 @@ const MAX_PRICE_CENTS = 100_000_000_00; // 100 million in the business's currenc
 export const CHANGE_KINDS = [
   "set_theme",
   "set_brand_color",
+  "set_accent_color",
+  "set_font_pair",
   "set_tagline",
   "set_about",
   "set_whatsapp",
@@ -74,6 +77,20 @@ export const ANSWER_SCHEMA = {
   additionalProperties: false,
 };
 
+// One word on the character of each pair, so the model can match a style the owner describes.
+const FONT_MOODS = {
+  clasica: "classic, warm display serif",
+  editorial: "editorial, refined serif",
+  elegante: "elegant, high-contrast serif, boutique",
+  calida: "warm, friendly serif",
+  moderna: "modern, characterful grotesque",
+  fresca: "fresh, clean geometric sans",
+  urbana: "urban, bold sans",
+  clinica: "clinical, calm and precise sans",
+  divertida: "playful, rounded",
+  amigable: "friendly, rounded sans",
+};
+
 export const SYSTEM_PROMPT = [
   "You edit a small business's website on PawPi (pet services in Argentina) for its owner. The owner tells you what to change in their own words. You never save anything: you propose changes and the owner reviews them first.",
   "",
@@ -84,12 +101,15 @@ export const SYSTEM_PROMPT = [
   "4. Kinds of change and the fields each one uses (leave every other field null):",
   "- set_theme: theme is calido (modern landing page, any business), clinico (editorial, for getting to know a vet or professional: numbered services, stats, a big review quote) or jugueton (shop: products first, bold headline, offer band).",
   "- set_brand_color: text is the business's own colour for the buttons and the top of the page, as #rrggbb (e.g. green #2e7d32). An empty text goes back to the look's colour.",
+  "- set_accent_color: text is a second colour, as #rrggbb, for the second tone of headlines and the soft cards. Pick one that goes with the brand colour and reads well as text on a cream page (a deep tone, not a pale one). An empty text removes it.",
+  `- set_font_pair: text is one of these keys (title font + body font): ${FONT_PAIR_KEYS.map((k) => `${k} (${fontPairLabel(k)}, ${FONT_MOODS[k]})`).join("; ")}.`,
   "- set_tagline: text is the one-line slogan under the business name, at most 140 characters. An empty text removes it.",
   "- set_about: text is the 'about us' paragraph, at most 2000 characters. An empty text removes it.",
   "- set_whatsapp: text is the WhatsApp number with country code, digits only, e.g. +5491122334455. An empty text removes it.",
   "- update_service: service_id from the list, plus only the fields to change: service_name, service_description, price (in the currency shown, as a plain number, e.g. 15000 for $15.000), duration_min (minutes).",
   "- unsupported: anything else (adding or deleting services, products, photos, hours, address, a domain, prices of products, payments, bookings). reason says what the owner can do instead, in one short sentence.",
-  "5. When the owner asks you to write or improve a text (\"hacé más profesional la descripción\"), write it yourself: warm, clear, honest, in the website's language, without inventing facts, awards, years, prices or guarantees that are not in the current site or the request.",
+  "5. When the owner describes a style or a feeling (\"más elegante\", \"tipo boutique\", \"más divertido\", \"como la página de X\"), propose a coherent look as a set: the theme, the font pair, the brand colour and a second colour that fit it, and a tagline if there is none. Design like a senior designer would for a premium local business: specific and characterful, never a generic template look (no generic corporate blue, no default fonts). If the owner names a website they like, use what you know of its style only in general terms; you cannot open it.",
+  "5b. When the owner asks you to write or improve a text (\"hacé más profesional la descripción\"), write it yourself: warm, clear, honest, in the website's language, without inventing facts, awards, years, prices or guarantees that are not in the current site or the request.",
   "6. A price change in percent (\"subí 10% todos los precios\") becomes one update_service per service with the new price, rounded to whole units.",
   "7. reply: one or two short sentences to the owner, in the app language, saying what you propose. If nothing can be changed, say why. Do not repeat every value.",
   `8. At most ${MAX_CHANGES} changes.`,
@@ -103,6 +123,8 @@ export function buildAssistantMessage({ request, model, lang }) {
     currency: model.currency || "ARS",
     theme: model.site?.theme ?? null,
     brand_color: model.site?.brand_color ?? null,
+    accent_color: model.site?.accent_color ?? null,
+    font_pair: model.site?.font_pair ?? "clasica",
     tagline: model.site?.tagline ?? null,
     about: model.site?.about ?? null,
     business_description: model.provider?.bio ?? null,
@@ -220,6 +242,12 @@ export function normalizeAnswer(raw, model) {
         break;
       case "set_brand_color":
         change = siteChange("set_brand_color", "brand_color", site.brand_color, item);
+        break;
+      case "set_accent_color":
+        change = siteChange("set_accent_color", "accent_color", site.accent_color, item);
+        break;
+      case "set_font_pair":
+        change = siteChange("set_font_pair", "font_pair", site.font_pair, item);
         break;
       case "set_tagline":
         change = siteChange("set_tagline", "tagline", site.tagline, item);

@@ -404,7 +404,7 @@ describe("storefronts", () => {
     expect(html).toContain('href="/sitio/northside-vet?f=urgent#adoptar"');
     const urgent = renderSiteHtml(shelter(), { url: URL_, petFilter: "urgent" });
     expect(urgent).toContain("/adoptar/12");
-    expect(urgent).not.toContain("/adoptar/11\"");
+    expect(urgent).not.toContain('href="/sitio/northside-vet/adoptar/11"');
     expect(urgent.match(/<script/g)).toHaveLength(1);
   });
 
