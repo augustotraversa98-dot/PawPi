@@ -78,3 +78,19 @@ Turn it off: delete `HOG_PERSONAL_API_KEY` from EAS. Never commit the key (`.env
 OTA updates (`eas update`) do not upload maps automatically: run `npx hog error-tracking upload dist --kind hermes`
 after `npx expo export --dump-sourcemap` if a crash from an OTA bundle needs reading. Native (iOS dSYM / Android NDK)
 symbols are not uploaded yet: add `uploadNativeSymbols: true` to the plugin options if native crashes need them.
+
+## Website page views (pawpi.info, public pages only)
+
+The web app counts page views on public pages (`isPublicPath`: home, landing pages, legal, support) with a
+first-party, cookieless beacon. No PostHog script runs in the browser, so the strict CSP and the
+no-third-party test stay as they are.
+
+- Browser: `src/lib/telemetry/usePublicPageview.js` (called from `root.tsx`) sends `navigator.sendBeacon` to
+  `POST /api/telemetry/pageview` with `{sid, path, ref, utm, lang}`. `sid` is a UUIDv7 in `sessionStorage`
+  (one tab), never a cookie. Nothing is sent when the browser has Global Privacy Control or Do Not Track on.
+- Server: `src/lib/telemetry/webPageview.js` validates the path against `isPublicPath`, keeps only the
+  referrer domain and `utm_*` keys, adds `$device_type` from the user agent, and forwards a `$pageview`
+  through the same PostHog shipper (`$process_person_profile=false`, `$geoip_disable=true`, no IP).
+  Rate-limited to 60/min per client; always answers 204 so it can't be used to probe.
+- In PostHog: **Web analytics** reads these `$pageview` events (filter `source = web`).
+- Kill switch: `POSTHOG_WEB_ENABLED=false` on the Railway web service. It also needs `POSTHOG_PROJECT_TOKEN`.

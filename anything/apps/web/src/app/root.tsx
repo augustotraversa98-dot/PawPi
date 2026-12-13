@@ -41,6 +41,7 @@ import PublicHead from '@/components/brand/PublicHead';
 import { documentLang, isPublicPath } from '@/lib/home/meta';
 // @ts-expect-error -- plain JS module, no type declarations
 import { NonceContext } from '@/lib/csp/NonceContext';
+import { usePublicPageview } from '@/lib/telemetry/usePublicPageview';
 // @ts-expect-error -- plain JS module, no type declarations
 import { useRootVisitorLang } from '@/lib/publicPet/useVisitorLang';
 import type { Route } from './+types/root';
@@ -422,6 +423,7 @@ export function Layout({ children }: { children: ReactNode }) {
   const pathname = location?.pathname;
   const search = location?.search;
   const visitorLang = useRootVisitorLang(pathname, search);
+  usePublicPageview(pathname, search);
   const isMobile = typeof window !== 'undefined' ? window.innerWidth < 768 : false;
   useEffect(() => {
     const handleMessage = (event: MessageEvent) => {

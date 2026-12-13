@@ -429,6 +429,7 @@ check that signs IN (not up) with it and reads a protected endpoint; keep the cr
 | `POSTHOG_HOST` | optional | Default `https://eu.i.posthog.com`. https only. |
 | `POSTHOG_FORWARD_ENABLED` | optional | `false` = PostHog kill switch (keeps the token). |
 | `POSTHOG_APP_ENABLED` | optional | `true` = `/api/telemetry/config` hands the app its PostHog settings, so builds with the SDK start error tracking, masked replay and flags (only for users with "Help improve PawPi" ON). Unset = app SDK off. Turn on only once the store privacy labels are updated. |
+| `POSTHOG_WEB_ENABLED` | optional | Default on (when `POSTHOG_PROJECT_TOKEN` is set): `/api/telemetry/pageview` forwards cookieless page views of the public website pages to PostHog. `false` = accept and discard. |
 | `GRAFANA_LOKI_URL`, `GRAFANA_LOKI_USER`, `GRAFANA_LOKI_TOKEN` | **TO ADD** | Loki push for `job="pawpi-client"` and `job="pawpi-web"`. URL may be the base (`https://logs-prod-XXX.grafana.net`) or the full `/loki/api/v1/push`. All three or no shipping. |
 | `LOG_LEVEL`, `LOG_SHIP_ENABLED`, `LOG_SAMPLE_2XX`, `LOG_MAX_LINES_PER_SEC`, `LOG_MAX_ERROR_LINES_PER_SEC`, `LOG_STDOUT` | optional | Structured-log controls (section 3.2). Defaults are safe: `info`, on, 1.0, 20, 50, off. |
 | `GRAFANA_URL` | **TO ADD** | Stack URL (`https://<stack>.grafana.net`) for the deploy annotation. |
