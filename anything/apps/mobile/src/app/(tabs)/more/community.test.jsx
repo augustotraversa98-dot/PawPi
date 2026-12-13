@@ -1,7 +1,7 @@
 // Render pins for the real community forum list (ticket 2.44):
 //   - real threads render (no COMMUNITY_POSTS mock);
 //   - empty category → empty state;
-//   - the sort tabs switch sort; tapping a thread's upvote fires the vote mutation.
+//   - the sort tabs switch sort; tapping a thread's patita fires the vote mutation.
 // Data hooks + router are mocked.
 
 import React from "react";
@@ -82,12 +82,27 @@ test("a fetch failure shows an error + Retry, NOT the empty state", () => {
   expect(refetch).toHaveBeenCalled();
 });
 
-test("tapping a thread upvote fires the vote mutation", () => {
+test("tapping a thread patita fires the vote mutation", () => {
   const { getByTestId } = render(<CommunityScreen />);
-  fireEvent.press(getByTestId("thread-vote-5-up"));
+  fireEvent.press(getByTestId("thread-vote-5-paw"));
   expect(mockVote.mutate).toHaveBeenCalledWith({
     targetType: "thread",
     targetId: 5,
     value: 1,
   });
+});
+
+// iOS build 50: the up/down arrows with a bare number on the left "didn't make sense". A card now
+// shows one patita with its count next to the ladridos, no downvote, and never a negative count.
+test("a thread card shows a patita count and no up/down arrows", () => {
+  const { getByTestId, queryByTestId } = render(<CommunityScreen />);
+  expect(getByTestId("thread-vote-5-count").props.children).toBe(3);
+  expect(queryByTestId("thread-vote-5-up")).toBeNull();
+  expect(queryByTestId("thread-vote-5-down")).toBeNull();
+});
+
+test("a score pulled below zero by old downvotes shows 0 patitas", () => {
+  mockThreads.data[0].score = -2;
+  const { getByTestId } = render(<CommunityScreen />);
+  expect(getByTestId("thread-vote-5-count").props.children).toBe(0);
 });
