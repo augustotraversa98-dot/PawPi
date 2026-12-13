@@ -14,6 +14,7 @@ import { buildHelpHead } from "./meta";
 import { isPublicPath } from "@/lib/home/meta";
 import { MARKDOWN_PATHS, markdownPage } from "@/lib/agent/markdown";
 import { buildLlmsTxt, sitemapPaths } from "@/lib/landings/seoFiles";
+import { landingByPath } from "@/lib/landings/pages";
 
 const LANGS = ["es", "en"];
 
@@ -65,6 +66,10 @@ describe("business help center content", () => {
   it("links only to guides and panel screens that exist", () => {
     for (const a of HELP_ARTICLES) {
       expect(a.panel).toMatch(/^\/provider(\/|$)/);
+      if (a.landing) {
+        expect(landingByPath(a.landing.path), a.landing.path).not.toBeNull();
+        for (const lang of LANGS) expect(a.landing[lang]).toBeTruthy();
+      }
       for (const slug of a.related) {
         expect(helpArticleBySlug(slug), `${a.slug} → ${slug}`).not.toBeNull();
         expect(slug).not.toBe(a.slug);
