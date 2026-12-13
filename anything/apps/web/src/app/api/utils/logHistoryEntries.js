@@ -12,6 +12,8 @@ const iso = (v) => (v instanceof Date ? v.toISOString() : v == null ? null : Str
 export function toEntry(type, row) {
   const pick = (...keys) => Object.fromEntries(keys.filter((k) => row[k] != null).map((k) => [k, row[k]]));
   const base = { type, id: row.id, at: iso(type === "walk" ? row.start_time : row.logged_at), notes: row.notes || null };
+  // "Última edición" (0207): when a person last changed the entry itself. Absent when never edited, or before 0207.
+  if (row.edited_at) base.editedAt = iso(row.edited_at);
   switch (type) {
     case "food":
       return { ...base, data: pick("meal_type", "food_name", "amount", "appetite", "water_intake", "finished_meal") };

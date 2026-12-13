@@ -1105,6 +1105,17 @@
         "general_check": "Chequeo rápido"
       }
     },
+    "logEdit": {
+      "title": "Editar registro",
+      "open": "Editar registro",
+      "openA11y": "Editar {{title}}",
+      "whenLabel": "Cuándo",
+      "weightLabel": "Peso ({{unit}})",
+      "save": "Guardar cambios",
+      "lastEdited": "Última edición: {{date}} {{time}}",
+      "futureTime": "Elegí un horario que ya pasó.",
+      "invalidWhole": "Ingresá un número entero, sin comas ni puntos."
+    },
     "remindersTabs": {
       "upcoming": "Próximos",
       "routines": "Rutinas",

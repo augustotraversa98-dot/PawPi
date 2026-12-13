@@ -122,3 +122,67 @@ export function historyMatches(entry, query, t, dayText = "") {
   );
   return words.every((w) => hay.includes(w));
 }
+
+// ── Editing an entry (Tats, Dec 2026, build 50: "actually change it … write down in there last edit at this day at X
+// date and time"). The server stamps "last edited" (0207) and returns it as `editedAt`.
+
+/** "Última edición: 13 dic 19:40" for an entry the owner corrected, or null when it was never edited. */
+export function historyEditedLine(entry, t, fmt) {
+  if (!entry?.editedAt) return null;
+  const at = new Date(entry.editedAt);
+  if (!Number.isFinite(at.getTime())) return null;
+  return t("health.logEdit.lastEdited", {
+    date: fmt.date(at, { day: "numeric", month: "short", year: "numeric" }),
+    time: fmt.time(at, { hour: "2-digit", minute: "2-digit" }),
+  });
+}
+
+/** The fields the edit form offers for an entry, beyond its day and time (the same the logging forms ask). */
+export function historyEditFields(entry) {
+  switch (entry?.type) {
+    case "food":
+      return isWater(entry) ? [] : ["meal_type", "food_name", "amount"];
+    case "walk":
+      return ["duration_minutes", "distance"];
+    case "weight":
+      return ["weight"];
+    case "vomit":
+      return ["number_of_episodes", "appearance"];
+    case "poo":
+      return ["amount", "shape", "color", "blood", "mucus"];
+    case "pee":
+      return ["volume", "color"];
+    default:
+      return [];
+  }
+}
+
+// The options of the logging forms, as they are stored (Poo/Pee/Vomit/FoodWater tracker modals; server utils/logEdit).
+export const EDIT_OPTIONS = {
+  food: { meal_type: ["breakfast", "lunch", "dinner", "snack", "treat"] },
+  poo: {
+    amount: ["small", "medium", "large"],
+    shape: ["hard", "normal", "soft", "liquid"],
+    color: ["brown", "yellow", "green", "black", "red", "other"],
+  },
+  pee: { volume: ["small", "normal", "large"], color: ["pale", "yellow", "dark", "red/pink", "other"] },
+  vomit: { appearance: ["food", "foam", "bile/yellow", "clear liquid", "blood", "other"] },
+};
+
+const pad2 = (n) => String(n).padStart(2, "0");
+
+/** The entry's moment as the date / time fields hold it ({ date: "YYYY-MM-DD", time: "HH:MM" }, local). */
+export function whenParts(at) {
+  const d = new Date(at);
+  if (!Number.isFinite(d.getTime())) return { date: "", time: "" };
+  return { date: toDateStr(d), time: `${pad2(d.getHours())}:${pad2(d.getMinutes())}` };
+}
+
+/** Local date + time back to an ISO instant, or null when unreadable. */
+export function whenPartsToIso(parts) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(parts?.date || "") || !/^\d{2}:\d{2}/.test(parts?.time || "")) return null;
+  const [y, m, d] = parts.date.split("-").map(Number);
+  const [hh, mm] = parts.time.split(":").map(Number);
+  const at = new Date(y, m - 1, d, hh, mm, 0, 0);
+  return Number.isFinite(at.getTime()) ? at.toISOString() : null;
+}

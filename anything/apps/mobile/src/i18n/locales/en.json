@@ -1105,6 +1105,17 @@
         "general_check": "Quick check"
       }
     },
+    "logEdit": {
+      "title": "Edit entry",
+      "open": "Edit entry",
+      "openA11y": "Edit {{title}}",
+      "whenLabel": "When",
+      "weightLabel": "Weight ({{unit}})",
+      "save": "Save changes",
+      "lastEdited": "Last edited: {{date}} {{time}}",
+      "futureTime": "Pick a time that has already happened.",
+      "invalidWhole": "Enter a whole number, without commas or dots."
+    },
     "remindersTabs": {
       "upcoming": "Upcoming",
       "routines": "Routines",
