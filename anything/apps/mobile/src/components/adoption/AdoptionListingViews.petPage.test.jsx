@@ -115,3 +115,15 @@ test("apply and chat sit together in the bar that stays on screen", () => {
   expect(within(bar).getByText("Apply to adopt")).toBeTruthy();
   expect(within(bar).getByTestId("chat-with-shelter")).toBeTruthy();
 });
+
+// iOS build 49 (Tats): "El centro está revisando tu solicitud" ran edge to edge in the bar. The status is short now,
+// and the label can wrap to two centred lines (or shrink a little) inside a padded button.
+test("an application under review: short status, padded, centred, can wrap", () => {
+  const { getByTestId, getByText } = open({ ...base, photo_urls: [], my_application_status: "under_review" });
+  const button = getByTestId("application-status-under_review");
+  const label = getByText("Application under review");
+  expect(label.props.numberOfLines).toBe(2);
+  expect(label.props.style).toEqual(expect.arrayContaining([expect.objectContaining({ textAlign: "center" })]));
+  const flat = [].concat(button.props.style).reduce((a, s) => ({ ...a, ...(s || {}) }), {});
+  expect(flat.paddingHorizontal).toBeGreaterThan(0);
+});

@@ -184,8 +184,8 @@ test("null my_application_status → the active 'Apply to adopt' CTA", async () 
 });
 
 test.each([
-  ["submitted", "The center is reviewing your application"],
-  ["under_review", "The center is reviewing your application"],
+  ["submitted", "Application under review"],
+  ["under_review", "Application under review"],
   ["approved", "Application approved"],
   ["declined", "Application declined"],
 ])(
