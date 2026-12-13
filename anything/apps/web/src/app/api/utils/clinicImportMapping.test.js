@@ -1,0 +1,383 @@
+import { describe, it, expect } from "vitest";
+
+// Reading a vet's export. The cases here are the ones a real file throws at us: Spanish headers, accents,
+// abbreviations, day-first dates, one row per vaccine, a subtotal line in the middle. Two things matter most: a
+// column is never mapped by a hopeful guess, and no row is ever read as something it is not.
+import {
+  IMPORT_FIELDS,
+  buildDraft,
+  clientMatchKeys,
+  guessMapping,
+  mappedShape,
+  patientMatchKeys,
+  readDate,
+  summarize,
+} from "./clinicImportMapping";
+
+const map = (headers) => guessMapping(headers).mapping;
+
+describe("guessMapping", () => {
+  it("reads the headers an Argentine vet's spreadsheet actually has", () => {
+    const { mapping } = guessMapping([
+      "Propietario",
+      "DNI",
+      "Teléfono",
+      "E-mail",
+      "Domicilio",
+      "Mascota",
+      "Especie",
+      "Raza",
+      "Sexo",
+      "F. Nac.",
+      "Peso",
+      "Microchip",
+      "Castrado",
+    ]);
+    expect(mapping).toMatchObject({
+      Propietario: "client.name",
+      DNI: "client.doc_number",
+      Teléfono: "client.phone",
+      "E-mail": "client.email",
+      Domicilio: "client.address",
+      Mascota: "patient.name",
+      Especie: "patient.species",
+      Raza: "patient.breed",
+      Sexo: "patient.sex",
+      "F. Nac.": "patient.birth_date",
+      Peso: "patient.weight_kg",
+      Microchip: "patient.microchip_id",
+      Castrado: "patient.neutered",
+    });
+  });
+
+  it("reads an English export too", () => {
+    expect(map(["Owner", "Pet name", "Species", "Date of birth", "Vaccine", "Next due"])).toMatchObject({
+      Owner: "client.name",
+      "Pet name": "patient.name",
+      Species: "patient.species",
+      "Date of birth": "patient.birth_date",
+      Vaccine: "treatment.name",
+      "Next due": "treatment.next_due_on",
+    });
+  });
+
+  it("prefers the exact header over a loose one: 'Fecha consulta' is a visit, bare 'Fecha' is the dose", () => {
+    const { mapping } = guessMapping(["Fecha consulta", "Fecha"]);
+    expect(mapping["Fecha consulta"]).toBe("visit.visit_date");
+    expect(mapping.Fecha).toBe("treatment.given_on");
+  });
+
+  it("asks rather than guesses when a header fits two fields", () => {
+    const { mapping, ambiguous } = guessMapping(["Observaciones"]);
+    expect(mapping.Observaciones).toBeNull();
+    expect(ambiguous[0].candidates.length).toBeGreaterThan(1);
+  });
+
+  it("leaves the second column claiming one field for the vet to place", () => {
+    const { mapping, ambiguous } = guessMapping(["Teléfono", "Celular"]);
+    expect(mapping["Teléfono"]).toBe("client.phone");
+    expect(mapping.Celular).toBeNull();
+    expect(ambiguous).toContainEqual({ header: "Celular", candidates: ["client.phone"], takenBy: "client.phone" });
+  });
+
+  it("keeps what it has no home for, instead of forcing it somewhere", () => {
+    const { mapping, unmapped } = guessMapping(["Mascota", "Nº ficha", "Obra social", ""]);
+    expect(mapping.Mascota).toBe("patient.name");
+    expect(unmapped).toContain("Nº ficha");
+    expect(unmapped).toContain("Obra social");
+  });
+
+  it("maps only to fields that exist", () => {
+    const { mapping } = guessMapping(Object.keys(map(["Propietario", "Mascota", "Vacuna"])));
+    for (const field of Object.values(mapping)) {
+      if (field) expect(IMPORT_FIELDS).toContain(field);
+    }
+  });
+});
+
+describe("mappedShape", () => {
+  it("says what a mapping can fill", () => {
+    const shape = mappedShape(map(["Propietario", "Mascota", "Fecha consulta", "Vacuna"]));
+    expect(shape).toEqual({ client: true, patient: true, visit: true, treatment: true, usable: true });
+  });
+
+  it("calls a mapping with no name at all unusable", () => {
+    expect(mappedShape(map(["Peso", "Color"])).usable).toBe(false);
+  });
+});
+
+describe("readDate", () => {
+  it("reads the formats a vet's file carries, day first", () => {
+    expect(readDate("2019-07-04").date).toBe("2019-07-04");
+    expect(readDate("04/07/2019").date).toBe("2019-07-04");
+    expect(readDate("4-7-2019").date).toBe("2019-07-04");
+    expect(readDate("04.07.2019").date).toBe("2019-07-04");
+  });
+
+  it("expands a two-digit year on the side of the century it has to be", () => {
+    expect(readDate("04/07/19").date).toBe("2019-07-04");
+    expect(readDate("04/07/98").date).toBe("1998-07-04");
+  });
+
+  it("flags a date that could be read either way, rather than deciding quietly", () => {
+    expect(readDate("03/04/2019")).toEqual({ date: "2019-04-03", issue: "date_ambiguous" });
+    // 25 cannot be a month, so there is nothing to flag.
+    expect(readDate("25/04/2019")).toEqual({ date: "2019-04-25" });
+  });
+
+  it("refuses what is not a date", () => {
+    expect(readDate("sin fecha").issue).toBe("date_unreadable");
+    expect(readDate("32/01/2019").issue).toBe("date_unreadable");
+    expect(readDate("")).toEqual({ date: null });
+  });
+});
+
+describe("buildDraft", () => {
+  const MAPPING = map([
+    "Propietario",
+    "DNI",
+    "Teléfono",
+    "E-mail",
+    "Mascota",
+    "Especie",
+    "Raza",
+    "Sexo",
+    "F. Nac.",
+    "Peso",
+    "Castrado",
+    "Vacuna",
+    "Fecha",
+    "Próxima",
+    "Lote",
+  ]);
+
+  const ROW = {
+    Propietario: "González, María",
+    DNI: "30.111.222",
+    Teléfono: "11 5555-5555",
+    "E-mail": "Maria@Example.com",
+    Mascota: "Mango",
+    Especie: "Perro",
+    Raza: "Labrador",
+    Sexo: "Macho",
+    "F. Nac.": "04/07/2019",
+    Peso: "28,4 kg",
+    Castrado: "SI",
+    Vacuna: "Antirrábica",
+    Fecha: "10/03/2026",
+    "Próxima": "10/03/2027",
+    Lote: "A-4471",
+  };
+
+  it("reads one row of a real-looking file whole", () => {
+    const draft = buildDraft(ROW, MAPPING);
+    expect(draft.client).toMatchObject({
+      name: "González, María",
+      doc_type: "dni",
+      doc_number: "30.111.222",
+      phone: "11 5555-5555",
+      email: "Maria@Example.com",
+    });
+    expect(draft.patient).toMatchObject({
+      name: "Mango",
+      species: "Perro",
+      breed: "Labrador",
+      sex: "male",
+      birth_date: "2019-07-04",
+      weight_kg: 28.4,
+      neutered: true,
+    });
+    expect(draft.treatment).toMatchObject({
+      kind: "vaccine",
+      name: "Antirrábica",
+      given_on: "2026-03-10",
+      next_due_on: "2027-03-10",
+      lot: "A-4471",
+    });
+    expect(draft.blocking).toBe(false);
+  });
+
+  it("proposes the codes rather than writing them, and only from what it is sure of", () => {
+    const draft = buildDraft(ROW, MAPPING);
+    expect(draft.proposed).toEqual({ species_key: "dog", vaccine_key: "rabies" });
+    // The proposal lives apart from the record, so the route cannot store it without the vet confirming.
+    expect(draft.patient.species_key).toBeUndefined();
+  });
+
+  it("never splits a full name into first and last", () => {
+    expect(buildDraft({ Propietario: "FLIA GONZALEZ" }, MAPPING).client.name).toBe("FLIA GONZALEZ");
+  });
+
+  it("joins a first and last name when the file keeps them apart", () => {
+    const m = map(["Apellido", "Nombre propietario", "Mascota"]);
+    const draft = buildDraft({ Apellido: "González", "Nombre propietario": "María", Mascota: "Mango" }, m);
+    expect(draft.client.name).toBe("María González");
+  });
+
+  it("reads a CUIT by its shape when the file does not say which document it is", () => {
+    expect(buildDraft({ Propietario: "Ana", DNI: "20-12345678-9" }, MAPPING).client.doc_type).toBe("cuit");
+    expect(buildDraft({ Propietario: "Ana", DNI: "30111222" }, MAPPING).client.doc_type).toBe("dni");
+  });
+
+  it("keeps a document number it cannot type, and says so", () => {
+    const draft = buildDraft({ Propietario: "Ana", DNI: "AB-1234" }, MAPPING);
+    expect(draft.client.doc_number).toBe("AB-1234");
+    expect(draft.issues).toContainEqual({ field: "client.doc_type", code: "doc_type_unknown" });
+  });
+
+  it("flags what it could not read instead of leaving an empty cell", () => {
+    const draft = buildDraft(
+      { ...ROW, Peso: "gordo", Sexo: "?", Castrado: "tal vez", "F. Nac.": "sin datos", "E-mail": "maria(at)example.com" },
+      MAPPING,
+    );
+    const codes = draft.issues.map((i) => i.code);
+    expect(codes).toContain("weight_unreadable");
+    expect(codes).toContain("sex_unreadable");
+    expect(codes).toContain("yes_no_unreadable");
+    expect(codes).toContain("date_unreadable");
+    expect(codes).toContain("email_invalid");
+    expect(draft.client.email).toBeNull();
+    // The animal is still imported: a bad weight is not a reason to lose a patient.
+    expect(draft.patient.name).toBe("Mango");
+  });
+
+  it("takes an animal with no owner: an old export often has one and not the other", () => {
+    const draft = buildDraft({ Mascota: "Mango", Especie: "Gato" }, MAPPING);
+    expect(draft.client).toBeNull();
+    expect(draft.patient.name).toBe("Mango");
+    expect(draft.proposed.species_key).toBe("cat");
+    expect(draft.blocking).toBe(false);
+  });
+
+  it("marks a subtotal or an empty line as nothing to import", () => {
+    const draft = buildDraft({ Peso: "TOTAL", Lote: "" }, MAPPING);
+    expect(draft.blocking).toBe(true);
+    expect(draft.issues).toContainEqual({ field: "row", code: "row_empty" });
+  });
+
+  it("works out that a row is a vaccine from the column it came from", () => {
+    const m = map(["Mascota", "Vacuna", "Fecha"]);
+    const draft = buildDraft({ Mascota: "Mango", Vacuna: "Puppy DP", Fecha: "10/03/2026" }, m);
+    expect(draft.treatment.kind).toBe("vaccine");
+    // A name the vaccine list does not know keeps no key, and asks.
+    expect(draft.proposed.vaccine_key).toBeUndefined();
+    expect(draft.issues).toContainEqual({ field: "treatment.name", code: "vaccine_key_unknown", value: "Puppy DP" });
+  });
+
+  it("asks about a bare \"Nombre\", which is the person in one export and the animal in another", () => {
+    const { mapping, ambiguous, unmapped } = guessMapping(["Nombre", "DNI", "Telefono"]);
+    expect(mapping.Nombre).toBeNull();
+    expect(ambiguous).toContainEqual({ header: "Nombre", candidates: ["client.name", "patient.name"] });
+    expect(unmapped).not.toContain("Nombre");
+  });
+
+  it("still reads a qualified name column on its own, because it says whose name it is", () => {
+    const { mapping, ambiguous } = guessMapping(["Nombre mascota", "Nombre propietario"]);
+    expect(mapping["Nombre mascota"]).toBe("patient.name");
+    expect(ambiguous).toEqual([]);
+  });
+
+  it("offers a near spelling as a question and never as a stored code", () => {
+    const m = map(["Mascota", "Vacuna", "Fecha"]);
+    const draft = buildDraft({ Mascota: "Mango", Vacuna: "antirravica", Fecha: "10/03/2026" }, m);
+    // The commit writes `vaccine_key` only. A suggestion rides in its own field so the screen can ask the vet.
+    expect(draft.proposed.vaccine_key).toBeUndefined();
+    expect(draft.proposed.vaccine_key_suggested).toBe("rabies");
+    expect(draft.issues).toContainEqual({
+      field: "treatment.name",
+      code: "vaccine_key_suggested",
+      value: "antirravica",
+    });
+    expect(draft.blocking).toBe(false);
+  });
+
+  it("keeps the spellings a clinic really uses for a rabies dose out of the review queue", () => {
+    const m = map(["Mascota", "Vacuna", "Fecha"]);
+    for (const written of ["rábica", "anti-rábica", "Vacuna antirrábica anual"]) {
+      const draft = buildDraft({ Mascota: "Mango", Vacuna: written, Fecha: "10/03/2026" }, m);
+      expect(draft.proposed.vaccine_key).toBe("rabies");
+    }
+  });
+
+  it("reads a deworming as what it is", () => {
+    const m = map(["Mascota", "Tratamiento", "Tipo tratamiento"]);
+    const draft = buildDraft({ Mascota: "Mango", Tratamiento: "Drontal", "Tipo tratamiento": "Desparasitación" }, m);
+    expect(draft.treatment.kind).toBe("deworming");
+    expect(draft.proposed.vaccine_key).toBeUndefined();
+  });
+
+  it("proposes a visit type and the systems a diagnosis names", () => {
+    const m = map(["Mascota", "Fecha consulta", "Motivo", "Diagnóstico"]);
+    const draft = buildDraft(
+      { Mascota: "Mango", "Fecha consulta": "02/11/2026", Motivo: "Control anual", "Diagnóstico": "Insuficiencia renal" },
+      m,
+    );
+    expect(draft.visit.visit_date).toBe("2026-11-02");
+    expect(draft.proposed.visit_type).toBe("checkup");
+    expect(draft.proposed.body_systems).toEqual(["kidney"]);
+  });
+
+  it("says when a consultation has no date to sit on", () => {
+    const m = map(["Mascota", "Motivo"]);
+    const draft = buildDraft({ Mascota: "Mango", Motivo: "Vómitos" }, m);
+    expect(draft.visit).toBeNull();
+    expect(draft.issues).toContainEqual({ field: "visit.visit_date", code: "visit_date_missing" });
+  });
+
+  it("flags a date that could be read either way, on the row that carries it", () => {
+    const draft = buildDraft({ ...ROW, Fecha: "03/04/2026" }, MAPPING);
+    expect(draft.treatment.given_on).toBe("2026-04-03");
+    expect(draft.issues).toContainEqual({ field: "treatment.given_on", code: "date_ambiguous", value: "03/04/2026" });
+  });
+});
+
+describe("finding the same person and animal twice", () => {
+  it("matches by document, then email, then phone, then the name", () => {
+    expect(
+      clientMatchKeys({ name: "María González", doc_number: "30.111.222", email: "A@B.com", phone: "11 5555-5555" }),
+    ).toEqual([
+      { by: "doc_number", value: "30111222" },
+      { by: "email", value: "a@b.com" },
+      { by: "phone", value: "1155555555" },
+      { by: "name", value: "maria gonzalez" },
+    ]);
+  });
+
+  it("ignores a phone or document too short to be one", () => {
+    expect(clientMatchKeys({ name: "Ana", doc_number: "12", phone: "123" })).toEqual([
+      { by: "name", value: "ana" },
+    ]);
+  });
+
+  it("matches an animal by chip, or by its owner and its name", () => {
+    expect(patientMatchKeys({ name: "Mango", microchip_id: "982000123" }, "30111222")[0]).toEqual({
+      by: "microchip_id",
+      value: "982000123",
+    });
+    expect(patientMatchKeys({ name: "Mango" }, "30111222")).toEqual([{ by: "name", value: "30111222|mango" }]);
+    expect(patientMatchKeys({}, "x")).toEqual([]);
+  });
+});
+
+describe("summarize", () => {
+  it("counts people and animals once, however many rows they take", () => {
+    const mapping = map(["Propietario", "DNI", "Mascota", "Vacuna", "Fecha"]);
+    const rows = [
+      { Propietario: "Ana", DNI: "30111222", Mascota: "Mango", Vacuna: "Antirrábica", Fecha: "10/03/2026" },
+      { Propietario: "Ana", DNI: "30111222", Mascota: "Mango", Vacuna: "Quíntuple", Fecha: "10/03/2026" },
+      { Propietario: "Ana", DNI: "30111222", Mascota: "Nina", Vacuna: "Antirrábica", Fecha: "11/03/2026" },
+      { Peso: "TOTAL" },
+    ];
+    const summary = summarize(rows.map((row) => buildDraft(row, mapping)));
+    expect(summary).toMatchObject({ rows: 4, clients: 1, patients: 2, treatments: 3, empty: 1 });
+  });
+
+  it("counts the rows that need the vet's attention", () => {
+    const mapping = map(["Mascota", "Peso"]);
+    const summary = summarize([
+      buildDraft({ Mascota: "Mango", Peso: "28" }, mapping),
+      buildDraft({ Mascota: "Nina", Peso: "gordita" }, mapping),
+    ]);
+    expect(summary.flagged).toBe(1);
+  });
+});
