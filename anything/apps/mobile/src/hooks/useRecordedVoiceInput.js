@@ -28,6 +28,9 @@ import { FIRST_WORDS_MS } from "@/hooks/useVoiceInput";
 
 // Quiet after the last words (and after the last sound of a voice) before an autoStop take ends.
 export const LIVE_PAUSE_MS = 5000;
+// A prefetched live address is used only this fresh: its token expires 30 s after it was made, and the line must open
+// before then.
+export const PREFETCH_FRESH_MS = 20000;
 // Loudness (RMS of the -1…1 samples) above which the microphone hears a voice, not a quiet room.
 export const VOICE_RMS = 0.02;
 // What the microphone keeps while the live line opens: at most 30 s (300 chunks of 100 ms).
@@ -119,6 +122,9 @@ export function useRecordedVoiceInput({ onText, maxLength = 2000, maxSeconds = D
   keytermsRef.current = keyterms;
   const petIdRef = useRef(petId);
   petIdRef.current = petId;
+  // A live address asked for ahead of time (prefetch), so the next take listens without waiting on PawPi's server
+  // (~1.5 s per conversation turn on build 49). Its token lives 30 s; an older one is dropped and asked again.
+  const early = useRef(null);
 
   const clearTimers = (current) => {
     clearTimeout(current?.max);
@@ -296,7 +302,10 @@ export function useRecordedVoiceInput({ onText, maxLength = 2000, maxSeconds = D
     // Listening already: the words show once the line is open.
     if (alive.current) setStatus("listening");
     // 2. The line.
-    const answer = await requestLiveSession({ language: current.language, keyterms: keytermsRef.current, petId: petIdRef.current });
+    const ready = early.current;
+    early.current = null;
+    let answer = ready && ready.language === current.language && Date.now() - ready.at < PREFETCH_FRESH_MS ? await ready.answer : null;
+    if (!answer?.ok) answer = await requestLiveSession({ language: current.language, keyterms: keytermsRef.current, petId: petIdRef.current });
     if (current.cancelled || !alive.current) return giveUp("done");
     if (!answer.ok) {
       if (answer.reason !== "busy") return giveUp("fallback");
@@ -390,6 +399,17 @@ export function useRecordedVoiceInput({ onText, maxLength = 2000, maxSeconds = D
     };
   }, [stop, cancel]);
 
+  // Ask for the next take's live address now (a conversation does it while PawPi speaks). Never throws.
+  const prefetch = useCallback(
+    ({ language } = {}) => {
+      if (!live || session.current) return;
+      const at = Date.now();
+      if (early.current && early.current.language === language && at - early.current.at < PREFETCH_FRESH_MS / 2) return;
+      early.current = { language, at, answer: requestLiveSession({ language, keyterms: keytermsRef.current, petId: petIdRef.current }) };
+    },
+    [live],
+  );
+
   return {
     available: true,
     mode: "recorded",
@@ -401,6 +421,7 @@ export function useRecordedVoiceInput({ onText, maxLength = 2000, maxSeconds = D
     start,
     stop,
     cancel,
+    prefetch,
     clearProblem: useCallback(() => setProblem(null), []),
   };
 }

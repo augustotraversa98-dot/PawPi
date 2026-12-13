@@ -146,7 +146,10 @@
       "speaking": "PawPi is talking… tap to answer now.",
       "listening": "I'm listening. Take your time; tap when you're done.",
       "thinking": "One moment…",
-      "you": "You"
+      "you": "You",
+      "paused": "Paused so nothing runs while you think. Tap to keep talking.",
+      "resumeLabel": "Resume the conversation",
+      "finish": "See the form"
     },
     "note": {
       "hold": "Hold to talk, or tap to start",

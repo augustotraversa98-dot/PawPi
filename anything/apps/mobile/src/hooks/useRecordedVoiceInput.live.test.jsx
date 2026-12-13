@@ -325,3 +325,30 @@ test("released while the line was still opening: it finishes as soon as it is op
   });
   expect(result.current.status).toBe("idle");
 });
+
+// Tats: "takes too long to answer". The next take's live address is asked for while PawPi speaks, then used right away.
+test("prefetch: the next take uses the address asked for ahead of time, without asking again", async () => {
+  const PRE = "wss://streaming.eu.assemblyai.com/v3/ws?token=early";
+  mockRequestLive.mockResolvedValueOnce({ ok: true, url: PRE, maxSeconds: 60 });
+  const { result } = renderHook(() => useRecordedVoiceInput({ onText: jest.fn(), live: true }));
+  act(() => result.current.prefetch({ language: "es" }));
+  expect(mockRequestLive).toHaveBeenCalledTimes(1);
+  await startLive(result);
+  expect(mockRequestLive).toHaveBeenCalledTimes(1);
+  expect(sock().url).toBe(PRE);
+});
+
+test("prefetch: a stale or failed early address is dropped and a fresh one is asked for", async () => {
+  mockRequestLive.mockResolvedValueOnce({ ok: false, reason: "failed" });
+  const { result } = renderHook(() => useRecordedVoiceInput({ onText: jest.fn(), live: true }));
+  act(() => result.current.prefetch({ language: "es" }));
+  await startLive(result);
+  expect(mockRequestLive).toHaveBeenCalledTimes(2);
+  expect(sock().url).toBe(URL_);
+});
+
+test("prefetch: without live, nothing is asked for", () => {
+  const { result } = renderHook(() => useRecordedVoiceInput({ onText: jest.fn() }));
+  act(() => result.current.prefetch({ language: "es" }));
+  expect(mockRequestLive).not.toHaveBeenCalled();
+});

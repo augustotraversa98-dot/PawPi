@@ -59,8 +59,11 @@ const prepare = withRequestContext(async (request, { body }) => {
     (await enforceAiOwnerLimit("smart_entry_converse", request, userId, [input.petId])) ||
     (await enforceRateLimit("smart_entry_converse_all_daily", request, { subject: "smart-entry:converse" }));
   if (limited) return limited;
-  const [row] = await sql`SELECT to_jsonb(p) AS pet FROM pets p WHERE id = ${input.petId} LIMIT 1`;
-  const topics = await readKnownTopics({ petId: input.petId, anchor: gate.ownerUserId, today: input.today });
+  // Both reads at once: every turn of a spoken conversation waits on this route.
+  const [[row], topics] = await Promise.all([
+    sql`SELECT to_jsonb(p) AS pet FROM pets p WHERE id = ${input.petId} LIMIT 1`,
+    readKnownTopics({ petId: input.petId, anchor: gate.ownerUserId, today: input.today }),
+  ]);
   return { ...input, pet: row?.pet || {}, topics };
 });
 

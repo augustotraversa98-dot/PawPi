@@ -153,9 +153,13 @@ export function checkSay(value) {
   return end > 40 ? cut.slice(0, end + 1) : `${cut.slice(0, MAX_SAY - 1).trim()}…`;
 }
 
-/** The model for the conversation: the Quick add model (Sonnet) unless SMART_ENTRY_CONVERSE_MODEL says otherwise. */
-export function converseModel(cfg) {
-  return String(process.env.SMART_ENTRY_CONVERSE_MODEL || "").trim() || cfg.model;
+// Haiku: a spoken reply has to come fast (Sonnet took ~6 s per turn on build 49; Tats: "takes too long to answer").
+// One short question per turn needs no bigger model. SMART_ENTRY_CONVERSE_MODEL overrides it.
+export const CONVERSE_DEFAULT_MODEL = "claude-haiku-5-5";
+
+/** The model for the conversation: Haiku unless SMART_ENTRY_CONVERSE_MODEL says otherwise. */
+export function converseModel() {
+  return String(process.env.SMART_ENTRY_CONVERSE_MODEL || "").trim() || CONVERSE_DEFAULT_MODEL;
 }
 
 /**
@@ -168,11 +172,11 @@ export async function nextTurn(context, opts = {}) {
   try {
     const raw = await callModel({
       apiKey: cfg.apiKey,
-      model: converseModel(cfg),
+      model: converseModel(),
       system: CONVERSE_SYSTEM,
       message: buildConverseMessage(context),
       tool: CONVERSE_TOOL,
-      maxTokens: 400,
+      maxTokens: 300,
     });
     const say = checkSay(raw?.say);
     if (!say) return { degraded: true };
