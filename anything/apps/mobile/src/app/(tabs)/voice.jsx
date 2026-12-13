@@ -175,7 +175,7 @@ function useVoiceTab() {
   const setPhase = (token, phase) => {
     if (convoRef.current !== token) return;
     token.phase = phase;
-    setConvo({ phase, round: token.round });
+    setConvo({ phase, round: token.round, ready: !!token.ready });
   };
 
   // ── The live line (phone-call mode) ──
@@ -292,15 +292,30 @@ function useVoiceTab() {
     closeLine(token);
     if (refs.current.voice.active) refs.current.voice.stop();
   };
+  // Tats: when PawPi has what it needs, the conversation stops (mic off) instead of closing, and the owner picks: log it
+  // ("Anotar esto"), keep talking, or discard. Nothing opens by itself.
+  const readyConversation = (token) => {
+    if (!token || convoRef.current !== token) return;
+    token.ready = true;
+    if (token.phase === "paused") setPhase(token, "paused");
+    else pauseConversation(token);
+  };
   const resumeConversation = (token) => {
     if (!token || convoRef.current !== token || token.phase !== "paused") return;
     setStayed(null);
+    if (token.ready) {
+      // "Seguir hablando" after PawPi was done: a few more turns are allowed and PawPi listens again.
+      token.ready = false;
+      token.limit = token.round + MAX_ROUNDS;
+      // What was said is already answered: only new words count from here.
+      base.current = saidRef.current;
+    }
     openLine(token);
     // PawPi's answer that arrived during the pause is said now.
     const waiting = token.resumeWith;
     if (waiting) {
       token.resumeWith = null;
-      speakThen(token, waiting.say, waiting.done ? finishConversation : listenTurn);
+      speakThen(token, waiting.say, waiting.done ? readyConversation : listenTurn);
       return;
     }
     // Words said just before the pause count as the answer.
@@ -361,12 +376,12 @@ function useVoiceTab() {
     }
     // After the plain "¿Algo más?" (no server answer), "no / eso es todo" ends it.
     if (token.plainMore && (doneReply(added) || endsWithDone(added) !== null)) {
-      finishConversation(token);
+      readyConversation(token);
       return;
     }
     token.round += 1;
-    if (token.round > MAX_ROUNDS) {
-      finishConversation(token);
+    if (token.round > (token.limit ?? MAX_ROUNDS)) {
+      readyConversation(token);
       return;
     }
     setPhase(token, "thinking");
@@ -386,7 +401,7 @@ function useVoiceTab() {
       token.resumeWith = next;
       return;
     }
-    speakThen(token, next.say, next.done ? finishConversation : listenTurn);
+    speakThen(token, next.say, next.done ? readyConversation : listenTurn);
   };
 
   // ── Voice note ──────────────────────────────────────────────────────────────────────────────────────────────────────
@@ -598,6 +613,8 @@ function useVoiceTab() {
     // A paused conversation with something said: "See the form" ends it and opens the form with what it has.
     canFinish: convo?.phase === "paused" && lines.some((l) => l.who === "you"),
     finishPaused: () => convoRef.current && finishConversation(convoRef.current),
+    paused: convo?.phase === "paused",
+    resumePaused: () => convoRef.current && resumeConversation(convoRef.current),
     // Cancelar: stop and throw away the take in progress (and the conversation). Nothing opens.
     cancelTake: () => {
       if (convoRef.current) {
@@ -707,7 +724,7 @@ function StatusLine({ tab }) {
   let line;
   let testID = "voice-tab-status";
   if (tab.convo?.phase === "paused") {
-    line = t("voiceHome.convo.paused");
+    line = t(tab.convo.ready ? "voiceHome.convo.ready" : "voiceHome.convo.paused");
     testID = "voice-tab-paused";
   } else if (tab.convo?.phase === "speaking") line = t("voiceHome.convo.speaking");
   else if (tab.convo?.phase === "thinking") line = t("voiceHome.convo.thinking");
@@ -976,6 +993,25 @@ function VoiceTabContent() {
             <Text style={[TYPE.headline, { color: COLORS.cream }]}>{t("voiceHome.convo.finish")}</Text>
           </TouchableOpacity>
         )}
+        {tab.paused && (
+          <TouchableOpacity
+            testID="voice-tab-convo-resume"
+            onPress={tab.resumePaused}
+            accessibilityRole="button"
+            style={{
+              alignSelf: "center",
+              minHeight: 44,
+              paddingHorizontal: SPACING.xl,
+              justifyContent: "center",
+              borderRadius: RADIUS.chip,
+              borderWidth: 1.5,
+              borderColor: COLORS.coral,
+              backgroundColor: MATERIALS.surface,
+            }}
+          >
+            <Text style={[TYPE.headline, { color: COLORS.coral }]}>{t("voiceHome.convo.keepTalking")}</Text>
+          </TouchableOpacity>
+        )}
         {(tab.voice.active || !!tab.convo) && (
           <TouchableOpacity
             testID="voice-tab-cancel"
@@ -994,7 +1030,9 @@ function VoiceTabContent() {
               backgroundColor: MATERIALS.surface,
             }}
           >
-            <Text style={[TYPE.headline, { color: COLORS.warmBrown }]}>{t("voiceHome.cancel")}</Text>
+            <Text style={[TYPE.headline, { color: COLORS.warmBrown }]}>
+              {t(tab.paused ? "voiceHome.convo.discard" : "voiceHome.cancel")}
+            </Text>
           </TouchableOpacity>
         )}
 
