@@ -8,7 +8,9 @@
 //   assemblyai: ASSEMBLYAI_API_KEY (the same key as speech-to-text) + ASSEMBLYAI_TTS_MODEL (default "assemblyai-tts-1-1"),
 //               ASSEMBLYAI_TTS_VOICE (default "alloy" = the default voice of the request's language), ASSEMBLYAI_REGION
 //   elevenlabs: ELEVENLABS_API_KEY + ELEVENLABS_VOICE_ID (required: no voice, no speech) + ELEVENLABS_TTS_MODEL
-//               (default "eleven_flash_v2_5")
+//               (default "eleven_flash_v2_5"). ELEVENLABS_VOICE_ID_ES / ELEVENLABS_VOICE_ID_EN pick a voice per language
+//               (Tats, 2026-12-13: the AssemblyAI Spanish voices are Mexican and sound robotic; an Argentine voice for
+//               Spanish, a native one for English). Either one alone is enough; the other language uses it too.
 //
 // Cost stays bounded by /speak's limits (per person per minute, day and month, the household allowance and a shared
 // daily cap): a line is short (at most MAX_SPEAK_LENGTH characters) and AssemblyAI lists $15 per 1M characters.
@@ -42,11 +44,27 @@ function assemblyAiTts() {
   };
 }
 
+const VOICE_ID = /^[A-Za-z0-9]{8,64}$/;
+const voiceId = (name) => {
+  const value = String(process.env[name] || "").trim();
+  return VOICE_ID.test(value) ? value : null;
+};
+
 function elevenLabsTts() {
   const apiKey = process.env.ELEVENLABS_API_KEY;
-  const voice = String(process.env.ELEVENLABS_VOICE_ID || "").trim();
-  if (!apiKey || !/^[A-Za-z0-9]{8,64}$/.test(voice)) return null;
-  return { apiKey, voice, model: process.env.ELEVENLABS_TTS_MODEL || "eleven_flash_v2_5" };
+  const es = voiceId("ELEVENLABS_VOICE_ID_ES");
+  const en = voiceId("ELEVENLABS_VOICE_ID_EN");
+  const voice = voiceId("ELEVENLABS_VOICE_ID") || es || en;
+  if (!apiKey || !voice) return null;
+  const config = { apiKey, voice, model: process.env.ELEVENLABS_TTS_MODEL || "eleven_flash_v2_5" };
+  if (es || en) config.voices = { es: es || voice, en: en || voice };
+  return config;
+}
+
+/** The voice for a line's language ("es-AR" → es); the default voice otherwise. */
+export function voiceFor(config, language) {
+  const lang = String(language || "").toLowerCase().split(/[-_]/)[0];
+  return config.voices?.[lang] || config.voice;
 }
 
 const CONFIGS = { assemblyai: assemblyAiTts, elevenlabs: elevenLabsTts };
@@ -71,7 +89,7 @@ export async function synthesize(config, { text, language }) {
       signal: AbortSignal.timeout(TIMEOUT_MS),
     });
   } else {
-    res = await fetch(`https://api.elevenlabs.io/v1/text-to-speech/${config.voice}?output_format=mp3_44100_64`, {
+    res = await fetch(`https://api.elevenlabs.io/v1/text-to-speech/${voiceFor(config, language)}?output_format=mp3_44100_64`, {
       method: "POST",
       headers: { "xi-api-key": config.apiKey, "content-type": "application/json", accept: "audio/mpeg" },
       body: JSON.stringify({ text, model_id: config.model, language_code: language }),
