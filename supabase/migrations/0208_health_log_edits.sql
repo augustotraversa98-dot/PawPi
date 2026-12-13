@@ -1,4 +1,4 @@
--- 0207_health_log_edits.sql
+-- 0208_health_log_edits.sql
 -- Registrar > Historial: a log can be corrected in place, and says when it was last edited (and by whom).
 --
 -- WHY
@@ -30,7 +30,7 @@
 --
 -- ADDITIVE and IDEMPOTENT. The server deployed before this migration ignores the columns; the new server edits entries
 -- without it too and only shows "last edited" once it is applied.
--- HAND-APPLIED after merge; then run supabase/verify_0207.sql (every row PASS).
+-- HAND-APPLIED after merge; then run supabase/verify_0208.sql (every row PASS).
 
 create or replace function app_stamp_log_edit()
 returns trigger
@@ -92,7 +92,7 @@ begin
       'alter table %I add column if not exists edited_by_user_id integer references user_profiles(id) on delete set null', t);
     execute format('create index if not exists %I on %I (edited_by_user_id)', 'idx_' || t || '_edited_by', t);
     execute format('comment on column %I.edited_at is %L', t,
-      'When a person last changed this entry (not its note), stamped by app_stamp_log_edit() (0207). Null: never edited.');
+      'When a person last changed this entry (not its note), stamped by app_stamp_log_edit() (0208). Null: never edited.');
     execute format('drop trigger if exists trg_stamp_log_edit on %I', t);
     execute format('create trigger trg_stamp_log_edit before update on %I for each row execute function app_stamp_log_edit()', t);
   end loop;

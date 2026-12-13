@@ -124,7 +124,7 @@ export function historyMatches(entry, query, t, dayText = "") {
 }
 
 // ── Editing an entry (Tats, Dec 2026, build 50: "actually change it … write down in there last edit at this day at X
-// date and time"). The server stamps "last edited" (0207) and returns it as `editedAt`.
+// date and time"). The server stamps "last edited" (0208) and returns it as `editedAt`.
 
 /** "Última edición: 13 dic 19:40" for an entry the owner corrected, or null when it was never edited. */
 export function historyEditedLine(entry, t, fmt) {

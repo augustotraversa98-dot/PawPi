@@ -7,7 +7,7 @@
 // "Cambiar algo con la voz" (HistoryVoiceEdit): say the change, see it on its entry, accept or reject it.
 //
 // Then (Tats, Dec 2026, build 50): "Editar registro" corrects the entry itself (EditLogSheet), and an entry that was
-// corrected says "Última edición: <date> <time>" on its row and in its sheet (stamped by the database, 0207).
+// corrected says "Última edición: <date> <time>" on its row and in its sheet (stamped by the database, 0208).
 //
 // Plain fetch on open (no query cache): the sheet stays mounted with Registrar, and only reads while it is visible.
 
@@ -145,7 +145,7 @@ export default function LogHistoryModal({ visible, petId, petName, onClose }) {
     await change(entry, "PATCH", { notes });
     setEntries((list) => list.map((e) => (e === entry ? { ...e, notes } : e)));
   };
-  // "Editar registro": the server answers the corrected entry as the list shows it (with editedAt once 0207 is applied).
+  // "Editar registro": the server answers the corrected entry as the list shows it (with editedAt once 0208 is applied).
   const saveFields = async (entry, fields) => {
     let body = null;
     try {

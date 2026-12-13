@@ -1,5 +1,5 @@
--- Verification for migration 0207 (editing a log in Registrar > Historial, "last edited"). Run in the Supabase SQL
--- editor AFTER applying 0207. EVERY row should read PASS. Read-only (catalog queries only).
+-- Verification for migration 0208 (editing a log in Registrar > Historial, "last edited"). Run in the Supabase SQL
+-- editor AFTER applying 0208. EVERY row should read PASS. Read-only (catalog queries only).
 with
 t(name) as (
   values

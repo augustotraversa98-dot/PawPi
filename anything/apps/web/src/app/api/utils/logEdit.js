@@ -6,7 +6,7 @@
 // Only the fields the history shows (and the time) can change, each checked against the same options the logging forms
 // offer. The note stays its own PATCH ({ notes }, utils/logNote). Who may edit is who may add a note: the dog's owner or
 // family (resolvePetLogOwner), never a caregiver. "Last edited" (edited_at / edited_by_user_id) is stamped by the
-// database (0207, app_stamp_log_edit), never by this code, so it is the same whatever route changed the entry.
+// database (0208, app_stamp_log_edit), never by this code, so it is the same whatever route changed the entry.
 
 import sql from "./sql";
 import { callerAndId, loadEditable } from "./logNote";

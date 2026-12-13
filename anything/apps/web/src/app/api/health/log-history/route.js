@@ -6,7 +6,7 @@
 // GET    ?petId=&days=30   → { entries: [{ type, id, at, notes, data }], canEdit }
 // PATCH  ?type=&id=  { notes }  → set / clear the entry's note
 // PATCH  ?type=&id=  { fields } → correct the entry itself (time, meal, minutes, weight…; utils/logEdit). The database
-//                                 stamps "last edited" (0207), which GET returns as `editedAt`.
+//                                 stamps "last edited" (0208), which GET returns as `editedAt`.
 // DELETE ?type=&id=            → delete the entry
 // Reading follows the log routes (owner or anyone the dog is shared with); changing is owner or family (utils/logNote).
 
