@@ -14,7 +14,7 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, inject, i
 import postgres from "postgres";
 import type { Sql } from "postgres";
 import {
-  MIGRATIONS_DIR, makeTestSql, resetDb, seedCapability, seedOwnerWithPet, seedPetCaregiver, seedProviderWithStaff,
+  MIGRATIONS_DIR, clearOfRateLimitEdge, makeTestSql, resetDb, seedCapability, seedOwnerWithPet, seedPetCaregiver, seedProviderWithStaff,
   seedUser,
 } from "./db";
 
@@ -612,6 +612,12 @@ describe("F. a note added through a link", () => {
 // ═══════════════════════════════════════════════════════════════════════════════════════════════
 describe("G. limits", () => {
   const from = (ip: string) => ({ "x-real-ip": ip });
+  // The counters use fixed 10-minute (and hourly) windows: a burst that crosses an edge starts counting again at 1.
+  beforeEach(async () => { await clearOfRateLimitEdge(raw); }, 30_000);
+
+  it("starts each burst clear of a window edge", async () => {
+    expect(await clearOfRateLimitEdge(raw)).toBeGreaterThanOrEqual(15);
+  });
 
   it("limits opening per sender, signed in or not", async () => {
     const { token } = await link();

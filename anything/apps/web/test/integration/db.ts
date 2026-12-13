@@ -31,6 +31,26 @@ export function makeTestSql(): Sql {
 }
 
 /**
+ * Wait, if needed, until the database clock is clear of a rate-limit window edge.
+ *
+ * The limiter (0113) counts in FIXED windows floored on the database clock, so a test that makes N requests and
+ * expects request N+1 to get 429 fails when the run crosses a window edge (the counter starts again at 1). That
+ * happened on main on 2026-12-13 (vet-record-links "limits files and notes per sender", started 4 s after a
+ * 10-minute edge). Call this before such a burst: when fewer than `marginSeconds` are left in the current window it
+ * sleeps into the next one. Every bucket's window is a multiple of 60 s, so the default 600 s also clears the edges of
+ * 60, 300, 3600 and 86400 s windows that fall on a 10-minute edge; pass the bucket's own window when it is shorter.
+ * Returns the seconds left in the window when the burst can start.
+ */
+export async function clearOfRateLimitEdge(sql: Sql, windowSeconds = 600, marginSeconds = 15): Promise<number> {
+  const [{ left }] = await sql<{ left: number }[]>`
+    select (${windowSeconds}::float8 - mod(extract(epoch from clock_timestamp())::numeric, ${windowSeconds}::numeric)::float8) as left
+  `;
+  if (left >= marginSeconds) return left;
+  await new Promise((resolve) => setTimeout(resolve, Math.ceil(left * 1000) + 250));
+  return clearOfRateLimitEdge(sql, windowSeconds, marginSeconds);
+}
+
+/**
  * Truncate every table in the public schema (RESTART IDENTITY CASCADE) for a
  * clean slate between tests. Generic on purpose — it discovers tables from the
  * catalog so new migrations need no maintenance here.
