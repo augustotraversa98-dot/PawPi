@@ -218,12 +218,3 @@ describe("supportsPause", () => {
     }
   });
 });
-      expect(supportsPause(null)).toBe(true);
-      Object.defineProperty(Platform, "Version", { value: "17.5", configurable: true });
-      expect(supportsPause(null)).toBe(false);
-    } finally {
-      Platform.OS = os;
-      if (version) Object.defineProperty(Platform, "Version", version);
-    }
-  });
-});
