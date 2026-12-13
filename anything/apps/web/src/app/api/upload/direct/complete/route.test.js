@@ -7,10 +7,15 @@ vi.mock("@/auth", () => ({ auth: vi.fn() }));
 vi.mock("@/app/api/utils/sql", () => ({ default: vi.fn() }));
 vi.mock("@/app/api/utils/currentUser", () => ({ resolveUserId: vi.fn(async () => 7) }));
 vi.mock("@/app/api/utils/petLogAccess", () => ({ resolvePetLogOwner: vi.fn(async () => ({ ownerUserId: 7 })) }));
+vi.mock("@/app/api/utils/providerAuth", () => ({
+  requireProviderRole: vi.fn(async () => ({ role: "staff" })),
+  ALL_PROVIDER_ROLES: ["owner", "admin", "staff"],
+}));
 
 import { POST } from "./route";
 import { auth } from "@/auth";
 import { resolvePetLogOwner } from "@/app/api/utils/petLogAccess";
+import { requireProviderRole } from "@/app/api/utils/providerAuth";
 
 const OLD_ENV = { ...process.env };
 const UUID = "0b0e5a3c-6d1f-4c1e-9a7b-2f4d5e6a7b8c";
@@ -165,5 +170,42 @@ describe("POST /api/upload/direct/complete", () => {
   it("off: 404 direct_off", async () => {
     delete process.env.DIRECT_UPLOADS_ENABLED;
     expect((await (await POST(done({ key: KEY }))).json()).code).toBe("direct_off");
+  });
+});
+
+// The vet import's source export: it lands in the private bucket under the business's own prefix.
+describe("a private upload scoped to a business", () => {
+  const CSV_KEY = `incoming/42/${UUID}.csv`;
+  const finish = (over = {}) => done({ key: CSV_KEY, visibility: "private", providerId: 12, ...over });
+
+  beforeEach(() => {
+    stored = { size: 5000, type: "text/csv", bytes: new Uint8Array(Buffer.from("nombre,mascota\nAna,Mango\n")) };
+    storage();
+  });
+
+  it("moves to media-private under providers/<id>/imports and returns the key", async () => {
+    const res = await POST(finish());
+    expect(res.status).toBe(200);
+    const body = await res.json();
+    expect(body.url).toBeUndefined();
+    expect(body.key).toMatch(/^providers\/12\/imports\/[0-9a-f-]{36}\.csv$/);
+    const moved = JSON.parse(calls.find((c) => c.url.endsWith("/object/move")).body);
+    expect(moved.destinationBucket).toBe("media-private");
+    expect(moved.destinationKey).toBe(body.key);
+    expect(resolvePetLogOwner).not.toHaveBeenCalled();
+  });
+
+  it("refuses someone who is not staff of that business and deletes the staged file", async () => {
+    requireProviderRole.mockRejectedValueOnce(Object.assign(new Error("Not staff"), { status: 403 }));
+    const res = await POST(finish());
+    expect(res.status).toBe(403);
+    expect(did("POST", "/object/move")).toBe(false);
+    expect(did("DELETE", "media-incoming")).toBe(true);
+  });
+
+  it("takes a 20 MB export, which a pet's 10 MB cap would refuse", async () => {
+    stored = { size: 20 * 1024 * 1024, type: "text/csv", bytes: new Uint8Array(Buffer.from("a,b\n1,2\n")) };
+    storage();
+    expect((await POST(finish())).status).toBe(200);
   });
 });

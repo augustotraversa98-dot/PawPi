@@ -2,8 +2,8 @@ import { randomUUID } from "node:crypto";
 import { auth } from "@/auth";
 import { maxBytesFor } from "@/app/api/utils/uploadValidation";
 import { checkFileBytes } from "@/app/api/utils/fileSafety";
-import { privateUploadAccess, refuseVideoBytes } from "@/app/api/utils/uploadGuards";
-import { PRIVATE_BUCKET, buildPrivateMediaKey } from "@/app/api/utils/mediaAccess";
+import { privateUploadAccess, providerUploadAccess, refuseVideoBytes } from "@/app/api/utils/uploadGuards";
+import { PRIVATE_BUCKET, buildPrivateMediaKey, buildProviderMediaKey } from "@/app/api/utils/mediaAccess";
 import {
   PUBLIC_BUCKET,
   deleteIncoming,
@@ -41,6 +41,9 @@ async function POST(request) {
       return Response.json({ error: "Unknown upload", code: "upload_missing" }, { status: 404 });
     }
     const isPrivate = body.visibility === "private";
+    // Scoped to a BUSINESS (its own export file) rather than to a pet; see POST /api/upload.
+    const providerId = isPrivate ? Number(body.providerId) : NaN;
+    const isProviderScoped = Number.isInteger(providerId) && providerId > 0;
     const type = typeForIncomingKey(key, { allowVideo: !isPrivate });
     if (!type) {
       await deleteIncoming(config, key);
@@ -48,7 +51,20 @@ async function POST(request) {
     }
 
     let destination = { bucket: PUBLIC_BUCKET, path: `uploads/${randomUUID()}.${type.ext}` };
-    if (isPrivate) {
+    if (isProviderScoped) {
+      const refused = await providerUploadAccess(request, {
+        authUserId: session.user.id,
+        providerId: String(providerId),
+      });
+      if (refused) {
+        await deleteIncoming(config, key);
+        return refused;
+      }
+      destination = {
+        bucket: PRIVATE_BUCKET,
+        path: buildProviderMediaKey(providerId, randomUUID(), type.ext),
+      };
+    } else if (isPrivate) {
       const petId = Number(body.petId);
       if (!Number.isInteger(petId) || petId <= 0) {
         return Response.json({ error: "petId is required for a private upload" }, { status: 400 });
@@ -69,7 +85,7 @@ async function POST(request) {
       await deleteIncoming(config, key);
       return Response.json({ error: "Unsupported file type" }, { status: 415 });
     }
-    if (stored.size <= 0 || stored.size > maxBytesFor(type, { isPrivate })) {
+    if (stored.size <= 0 || stored.size > maxBytesFor(type, { isPrivate, scope: isProviderScoped ? "provider" : "pet" })) {
       await deleteIncoming(config, key);
       return Response.json({ error: "File too large" }, { status: 413 });
     }

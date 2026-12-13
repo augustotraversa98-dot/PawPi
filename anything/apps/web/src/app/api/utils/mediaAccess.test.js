@@ -2,6 +2,7 @@ import { describe, it, expect, vi, afterEach } from "vitest";
 import {
   parsePrivateMediaKey,
   buildPrivateMediaKey,
+  buildProviderMediaKey,
   createSignedMediaUrl,
 } from "./mediaAccess";
 
@@ -25,9 +26,36 @@ describe("parsePrivateMediaKey (AUDIT A-04)", () => {
   });
 });
 
+describe("a key scoped to a business", () => {
+  it("reads the provider and the folder out of it", () => {
+    expect(parsePrivateMediaKey("providers/12/imports/abc-123.csv")).toEqual({
+      providerId: 12,
+      folder: "imports",
+    });
+  });
+
+  it("takes only the folders the app issues, so nothing else in the bucket can be signed", () => {
+    expect(parsePrivateMediaKey("providers/12/secrets/a.csv")).toBeNull();
+    expect(parsePrivateMediaKey("providers/12/a.csv")).toBeNull();
+    expect(parsePrivateMediaKey("providers/notanumber/imports/a.csv")).toBeNull();
+    expect(parsePrivateMediaKey("providers/12/imports/../../pets/5/a.jpg")).toBeNull();
+  });
+
+  it("never looks like a pet key, so a pet gate cannot be satisfied by one", () => {
+    expect(parsePrivateMediaKey("providers/12/imports/a.csv").petId).toBeUndefined();
+    expect(parsePrivateMediaKey("pets/42/a.jpg").providerId).toBeUndefined();
+  });
+});
+
 describe("buildPrivateMediaKey", () => {
   it("builds the owner-scoped key", () => {
     expect(buildPrivateMediaKey(7, "uuid", "pdf")).toBe("pets/7/uuid.pdf");
+  });
+
+  it("builds the business-scoped key, and falls back to a folder it issues", () => {
+    expect(buildProviderMediaKey(12, "uuid", "csv")).toBe("providers/12/imports/uuid.csv");
+    expect(buildProviderMediaKey(12, "uuid", "csv", "imports")).toBe("providers/12/imports/uuid.csv");
+    expect(buildProviderMediaKey(12, "uuid", "csv", "../../pets/5")).toBe("providers/12/imports/uuid.csv");
   });
 });
 

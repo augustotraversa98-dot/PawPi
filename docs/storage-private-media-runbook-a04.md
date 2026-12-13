@@ -25,6 +25,20 @@ the bucket is privatized:
   round-trip and no migration, everywhere, on every app version.
 - Only **new** uploads from a build that has the client wiring write keys.
 
+### A second scope: a business's own private files (2026-12-13)
+The bucket now holds two kinds of key, and the gate tells them apart by the key itself:
+
+| Key | Scoped to | Who may read it | Cap |
+| --- | --- | --- | --- |
+| `pets/<petId>/<uuid>.<ext>` | one pet | its owner, accepted family, or a provider with a care-access grant | 10 MB |
+| `providers/<providerId>/imports/<uuid>.<ext>` | one business | active staff of that business, and nobody else | 25 MB |
+
+A business key carries no pet, so no care-access grant is consulted and no audit row is written: no pet data is being
+read. `GET /api/media` authorises it with `requireProviderRole(..., ALL_PROVIDER_ROLES)` and ignores `?providerId` —
+the key states which business owns the file. Added for the vet import, where the clinic's own export holds its whole
+client list with DNIs and so must never sit in the public bucket. Only the folders in `PROVIDER_MEDIA_FOLDERS`
+(`imports`) can be signed, so nothing else in the bucket is reachable through a crafted key.
+
 ## What is DONE (merged in this PR)
 **Storage**
 - `media-private` **private** bucket created on prod (`storage.buckets`): 25 MB

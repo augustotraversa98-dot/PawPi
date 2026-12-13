@@ -10,6 +10,7 @@ import {
   parsePrivateMediaKey,
   createSignedMediaUrl,
 } from "@/app/api/utils/mediaAccess";
+import { requireProviderRole, ALL_PROVIDER_ROLES } from "@/app/api/utils/providerAuth";
 
 // GET /api/media?key=pets/<petId>/<uuid>.<ext>[&providerId=<id>] — AUDIT A-04.
 //
@@ -29,6 +30,9 @@ import {
 //     attachment the owner sent in provider chat.
 //   • PROVIDER staff whose grant is BY SECTION (assertSharedFileAccess): only a
 //     file that belongs to a document or photo check of a shared section.
+//   • For a key scoped to a BUSINESS instead of a pet (providers/<id>/imports/…,
+//     the clinic's own export file for the vet import) there is no pet and no
+//     grant: active staff of THAT provider may read it, and nobody else.
 // A caller who is neither gets the same 403/404 the owner-only gate returns —
 // existence is never leaked beyond "you can't see this".
 async function GET(request) {
@@ -48,6 +52,27 @@ async function GET(request) {
     const userId = await resolveUserId(session.user.id);
     if (userId === null) {
       return Response.json({ error: "User profile not found" }, { status: 404 });
+    }
+
+    // A business's own file: the key names the provider, so the only question is whether this caller is active staff
+    // of it. No pet, no care-access grant, no audit row — nobody's pet data is being read.
+    if (parsed.providerId) {
+      try {
+        await requireProviderRole(String(parsed.providerId), userId, ALL_PROVIDER_ROLES);
+      } catch {
+        return Response.json({ error: "Not found or access denied" }, { status: 403 });
+      }
+      let signed;
+      try {
+        signed = await createSignedMediaUrl(key, 60);
+      } catch (e) {
+        console.error("[api/media] sign failed:", e?.message);
+        return Response.json({ error: "Media not available" }, { status: 502 });
+      }
+      if (searchParams.get("json") === "1") {
+        return Response.json({ url: signed }, { headers: { "Cache-Control": "no-store" } });
+      }
+      return new Response(null, { status: 302, headers: { Location: signed, "Cache-Control": "no-store" } });
     }
 
     // 1) Owner OR accepted family caregiver of the pet the key is scoped to.

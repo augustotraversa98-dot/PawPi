@@ -14,18 +14,39 @@ export const PRIVATE_BUCKET = "media-private";
 // and lets the gate pull the petId to authorise against.
 const KEY_RE = /^pets\/(\d+)\/[a-zA-Z0-9._-]+$/;
 
+// A BUSINESS's own private file: `providers/<positive int>/<folder>/<uuid>.<ext>`. The business, not an owner, is
+// what it is scoped to, so the gate authorises active staff of that provider instead of a pet's family. Added for the
+// vet import (the clinic's own export file, which carries its whole client list and so must never sit in the public
+// bucket); `folder` keeps one kind of business file apart from another.
+const PROVIDER_KEY_RE = /^providers\/(\d+)\/(imports)\/[a-zA-Z0-9._-]+$/;
+
+export const PROVIDER_MEDIA_FOLDERS = ["imports"];
+
+/**
+ * The scope a private key belongs to, or null when it is not a key this app issued:
+ *   { petId }                        a pet's medical/chat file
+ *   { providerId, folder }           a business's own file
+ */
 export function parsePrivateMediaKey(key) {
   if (typeof key !== "string") return null;
   // Reject traversal + absolute paths defensively even before the regex.
   if (key.includes("..") || key.startsWith("/")) return null;
   const m = KEY_RE.exec(key);
-  if (!m) return null;
-  return { petId: Number(m[1]) };
+  if (m) return { petId: Number(m[1]) };
+  const p = PROVIDER_KEY_RE.exec(key);
+  if (p) return { providerId: Number(p[1]), folder: p[2] };
+  return null;
 }
 
 // Build the owner-scoped object key for a fresh private upload.
 export function buildPrivateMediaKey(petId, uuid, ext) {
   return `pets/${Number(petId)}/${uuid}.${ext}`;
+}
+
+// Build a business-scoped object key for a fresh private upload.
+export function buildProviderMediaKey(providerId, uuid, ext, folder = "imports") {
+  const safe = PROVIDER_MEDIA_FOLDERS.includes(folder) ? folder : "imports";
+  return `providers/${Number(providerId)}/${safe}/${uuid}.${ext}`;
 }
 
 const SIGN_TIMEOUT_MS = 5000;

@@ -7,10 +7,15 @@ vi.mock("@/auth", () => ({ auth: vi.fn() }));
 vi.mock("@/app/api/utils/sql", () => ({ default: vi.fn() }));
 vi.mock("@/app/api/utils/currentUser", () => ({ resolveUserId: vi.fn(async () => 7) }));
 vi.mock("@/app/api/utils/petLogAccess", () => ({ resolvePetLogOwner: vi.fn(async () => ({ ownerUserId: 7 })) }));
+vi.mock("@/app/api/utils/providerAuth", () => ({
+  requireProviderRole: vi.fn(async () => ({ role: "staff" })),
+  ALL_PROVIDER_ROLES: ["owner", "admin", "staff"],
+}));
 
 import { POST } from "./route";
 import { auth } from "@/auth";
 import { resolvePetLogOwner } from "@/app/api/utils/petLogAccess";
+import { requireProviderRole } from "@/app/api/utils/providerAuth";
 
 const OLD_ENV = { ...process.env };
 const start = (body) => new Request("http://localhost/api/upload/direct", { method: "POST", body: JSON.stringify(body) });
@@ -93,5 +98,34 @@ describe("POST /api/upload/direct", () => {
   it("a signing failure is 502", async () => {
     global.fetch = vi.fn(async () => ({ ok: false, status: 400, text: async () => "Bucket not found" }));
     expect((await POST(start({ mimeType: "image/jpeg", filename: "a.jpg", size: 10 }))).status).toBe(502);
+  });
+});
+
+// The vet import's source export: private, but scoped to the BUSINESS rather than to a pet.
+describe("a private upload scoped to a business", () => {
+  const body = (over = {}) => ({
+    mimeType: "text/csv",
+    filename: "clientes.csv",
+    size: 2_000_000,
+    visibility: "private",
+    providerId: 12,
+    ...over,
+  });
+
+  it("signs the staging URL for active staff, with no petId and no pet lookup", async () => {
+    const res = await POST(start(body()));
+    expect(res.status).toBe(200);
+    expect(requireProviderRole).toHaveBeenCalledWith("12", 7, ["owner", "admin", "staff"]);
+    expect(resolvePetLogOwner).not.toHaveBeenCalled();
+  });
+
+  it("refuses someone who is not staff of that business", async () => {
+    requireProviderRole.mockRejectedValueOnce(Object.assign(new Error("Not staff"), { status: 403 }));
+    expect((await POST(start(body()))).status).toBe(403);
+  });
+
+  it("allows the 25 MB business cap where a pet file stops at 10 MB", async () => {
+    expect((await POST(start(body({ size: 20 * 1024 * 1024 })))).status).toBe(200);
+    expect((await POST(start(body({ size: 26 * 1024 * 1024 })))).status).toBe(413);
   });
 });

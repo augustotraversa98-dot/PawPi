@@ -1,6 +1,6 @@
 import { auth } from "@/auth";
 import { validateUpload } from "@/app/api/utils/uploadValidation";
-import { countUpload, privateUploadAccess } from "@/app/api/utils/uploadGuards";
+import { countUpload, privateUploadAccess, providerUploadAccess } from "@/app/api/utils/uploadGuards";
 import {
   buildIncomingKey,
   directUploadsEnabled,
@@ -33,6 +33,9 @@ async function POST(request) {
 
     const body = (await request.json().catch(() => null)) ?? {};
     const isPrivate = body.visibility === "private";
+    // Scoped to a BUSINESS (its own export file) rather than to a pet; see POST /api/upload.
+    const providerId = isPrivate ? Number(body.providerId) : NaN;
+    const isProviderScoped = Number.isInteger(providerId) && providerId > 0;
     const size = Number(body.size);
     if (!Number.isFinite(size) || size <= 0) {
       return Response.json({ error: "size is required" }, { status: 400 });
@@ -43,11 +46,18 @@ async function POST(request) {
       size,
       allowVideo: !isPrivate,
       isPrivate,
+      scope: isProviderScoped ? "provider" : "pet",
     });
     if (!validation.ok) {
       return Response.json({ error: validation.error }, { status: validation.status });
     }
-    if (isPrivate) {
+    if (isProviderScoped) {
+      const refused = await providerUploadAccess(request, {
+        authUserId: session.user.id,
+        providerId: String(providerId),
+      });
+      if (refused) return refused;
+    } else if (isPrivate) {
       const petId = Number(body.petId);
       if (!Number.isInteger(petId) || petId <= 0) {
         return Response.json({ error: "petId is required for a private upload" }, { status: 400 });
