@@ -18,6 +18,7 @@ const esFlat = flatten(es);
 
 // key -> why the Spanish value is legitimately the same as the English one.
 const SAME_ON_PURPOSE = {
+  "notifications.systemTitle": "the product name (PawPi), not a word",
   "routinesUi.scheduledTime.forPet": "{{petName}} · {{title}} — names and a separator only, no words",
   "health.vetRecord.changes.valueLine": "{{field}}: {{from}} → {{to}} — placeholders and an arrow only, no words",
   "health.vetRecord.changes.no": "same word (no)",
