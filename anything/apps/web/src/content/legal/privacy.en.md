@@ -208,6 +208,17 @@ remove it.
 We can also switch this collection off for everyone from our servers at any time, and the app will
 stop sending.
 
+**Our website**
+
+On the public pages of our website (the home page, landing pages, and the legal and support pages),
+we count page views so we know which pages people find useful. For each view, your browser sends our
+own server the page address, the site you came from (only its domain), any campaign tags in the link
+(the "utm" values) and the page language, together with a random ID that lasts only while the browser
+tab is open. Our server adds the general device type (phone, tablet or computer) and passes this to
+PostHog without your IP address. We do not use cookies or any third-party script for this, we do not
+count views of pages behind a login or of private shared links, and we do not count anything if your
+browser sends a "Global Privacy Control" or "Do Not Track" signal.
+
 ### Anonymous pet insights
 
 PawPi learns from everything owners log, so the app can get better for every dog. For that we build

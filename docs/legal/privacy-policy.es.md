@@ -232,6 +232,18 @@ en todos los dispositivos, así que el interruptor es la forma confiable de quit
 También podemos desactivar esta recopilación para todas las personas desde nuestros servidores en
 cualquier momento, y la app dejará de enviar.
 
+**Nuestro sitio web**
+
+En las páginas públicas de nuestro sitio web (la página de inicio, las páginas de presentación y las
+páginas legales y de soporte) contamos las visitas para saber qué páginas le resultan útiles a la
+gente. En cada visita, tu navegador envía a nuestro propio servidor la dirección de la página, el sitio
+del que venís (solo su dominio), las etiquetas de campaña del enlace (los valores "utm") y el idioma de
+la página, junto con un ID aleatorio que dura solo mientras la pestaña del navegador está abierta.
+Nuestro servidor agrega el tipo general de dispositivo (teléfono, tableta o computadora) y se lo pasa a
+PostHog sin tu dirección IP. No usamos cookies ni ningún script de terceros para esto, no contamos
+visitas a páginas que requieren iniciar sesión ni a enlaces privados compartidos, y no contamos nada si
+tu navegador envía una señal de "Global Privacy Control" o "Do Not Track".
+
 ### Estadísticas anónimas sobre mascotas
 
 PawPi aprende de todo lo que registran los dueños, para que la app mejore para cada perro. Para eso
