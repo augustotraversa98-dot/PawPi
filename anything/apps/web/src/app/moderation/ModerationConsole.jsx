@@ -16,6 +16,18 @@ import AdminConsoleNav, { SIGN_IN_HREF } from "@/components/admin/AdminConsoleNa
 
 const STATUS_TAB_KEYS = ["open", "actioned", "dismissed", "all"];
 
+// One-tap answers (Meta-style): each closes the report AND tells the reporter, in their language, what was decided.
+// Keep in step with api/utils/reportOutcome.js (REMOVE_PRESETS / KEEP_PRESETS) and the CHECK in 0207.
+const REMOVE_PRESETS = ["removed_not_a_pet", "removed_against_rules", "removed_spam", "removed_repeat"];
+const KEEP_PRESETS = ["kept_pet_visible", "kept_within_rules", "kept_watching"];
+// The removal answer that fits the report's reason first.
+function removePresetsFor(reason) {
+  const first = reason === "not_a_pet" ? "removed_not_a_pet" : reason === "spam" ? "removed_spam" : "removed_against_rules";
+  return [first, ...REMOVE_PRESETS.filter((p) => p !== first)];
+}
+// Two or more removals = a repeat rule breaker.
+const REPEAT_REMOVALS = 2;
+
 // Self-contained EN/ES label map (the extranet has no i18n runtime; this internal tool carries its
 // own). Content previews are user text and are shown as-authored — only the chrome is translated.
 const STRINGS = {
@@ -52,6 +64,29 @@ const STRINGS = {
     working: "Working…",
     dismiss: "Dismiss",
     banLabel: "Ban the author when removing",
+    removeWith: "Remove",
+    keepWith: "Keep up",
+    presetsHint: "One tap closes the report and tells the reporter (and, for a removal, the author) in their language. Nobody is told who reported it or who decided.",
+    presetLabel: {
+      removed_not_a_pet: "Not a pet",
+      removed_against_rules: "Not allowed",
+      removed_spam: "Spam or scam",
+      removed_repeat: "Repeated, act on account",
+      kept_pet_visible: "A pet is in it",
+      kept_within_rules: "Doesn't go against guidelines",
+      kept_watching: "Not enough yet, watching",
+    },
+    presetShown: "Answer sent",
+    history: (h) =>
+      h.reported_items <= 1 && h.removed_items === 0
+        ? "First report against this account"
+        : `Reported ${h.reported_items} times · ${h.removed_items} removed`,
+    repeatBadge: "Repeat rule breaker",
+    noteLabel: "Extra comment for the reporter (optional)",
+    notePlaceholder: "e.g. Thanks! We removed it because it shows a person, not a pet.",
+    noteHint: "Sent with whichever answer you tap.",
+    noteShown: "Comment sent to the reporter",
+    resolvedAt: "Resolved",
     actionFailedNetwork: "Action failed — network error.",
     actionFailedStatus: (s) => `Action failed (${s})`,
     unknownUser: "unknown",
@@ -91,6 +126,29 @@ const STRINGS = {
     working: "Procesando…",
     dismiss: "Descartar",
     banLabel: "Banear al autor al quitar",
+    removeWith: "Quitar",
+    keepWith: "Dejar",
+    presetsHint: "Un toque cierra el reporte y le avisa a quien reportó (y, si se elimina, al autor) en su idioma. Nunca se dice quién reportó ni quién decidió.",
+    presetLabel: {
+      removed_not_a_pet: "No es una mascota",
+      removed_against_rules: "No permitido",
+      removed_spam: "Spam o estafa",
+      removed_repeat: "Reincidente, medidas en la cuenta",
+      kept_pet_visible: "Hay una mascota",
+      kept_within_rules: "No va contra las normas",
+      kept_watching: "No alcanza, en observación",
+    },
+    presetShown: "Respuesta enviada",
+    history: (h) =>
+      h.reported_items <= 1 && h.removed_items === 0
+        ? "Primer reporte contra esta cuenta"
+        : `Reportada ${h.reported_items} veces · ${h.removed_items} quitadas`,
+    repeatBadge: "Reincidente",
+    noteLabel: "Comentario extra para quien reportó (opcional)",
+    notePlaceholder: "Ej.: ¡Gracias! Lo quitamos porque muestra a una persona, no a una mascota.",
+    noteHint: "Se envía con la respuesta que toques.",
+    noteShown: "Comentario enviado a quien reportó",
+    resolvedAt: "Resuelto",
     actionFailedNetwork: "Falló la acción — error de red.",
     actionFailedStatus: (s) => `Falló la acción (${s})`,
     unknownUser: "desconocido",
@@ -160,6 +218,8 @@ export default function ModerationConsole() {
   const [actingId, setActingId] = useState(null);
   // Per-report "ban the author too" intent, applied only when Removing.
   const [banIntent, setBanIntent] = useState({});
+  // Per-report comment for the reporter, sent with Remove or Dismiss.
+  const [notes, setNotes] = useState({});
   const [actionError, setActionError] = useState(null);
 
   const load = useCallback(async () => {
@@ -194,7 +254,7 @@ export default function ModerationConsole() {
   }, [reports]);
 
   const act = useCallback(
-    async (report, action) => {
+    async (report, action, preset = null) => {
       setActingId(report.id);
       setActionError(null);
       const ban = action === "remove" ? !!banIntent[report.id] : false;
@@ -202,13 +262,23 @@ export default function ModerationConsole() {
         const res = await fetch(`/api/admin/reports/${report.id}/action`, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ action, ban }),
+          body: JSON.stringify({
+            action,
+            ban,
+            preset: preset || undefined,
+            note: (notes[report.id] || "").trim() || undefined,
+          }),
         });
         if (!res.ok) {
           const data = await res.json().catch(() => ({}));
           setActionError(data.error || t.actionFailedStatus(res.status));
           return;
         }
+        setNotes((prev) => {
+          const next = { ...prev };
+          delete next[report.id];
+          return next;
+        });
         await load(); // reflect the new status (a remove flips every open report on the target)
       } catch {
         setActionError(t.actionFailedNetwork);
@@ -216,7 +286,7 @@ export default function ModerationConsole() {
         setActingId(null);
       }
     },
-    [banIntent, load, t],
+    [banIntent, notes, load, t],
   );
 
   const openCount = state === "ok" && status === "open" ? reports.length : null;
@@ -323,6 +393,8 @@ export default function ModerationConsole() {
                   onBanIntent={(checked) =>
                     setBanIntent((prev) => ({ ...prev, [report.id]: checked }))
                   }
+                  note={notes[report.id] || ""}
+                  onNote={(value) => setNotes((prev) => ({ ...prev, [report.id]: value }))}
                   onAct={act}
                 />
               ))}
@@ -334,7 +406,7 @@ export default function ModerationConsole() {
   );
 }
 
-function ReportCard({ report, t, lang, fallbackCount, busy, banIntent, onBanIntent, onAct }) {
+function ReportCard({ report, t, lang, fallbackCount, busy, banIntent, onBanIntent, note, onNote, onAct }) {
   const isOpen = report.status === "open";
   // Prefer the server's distinct-reporter count; fall back to the loaded-set count.
   const reporters =
@@ -416,12 +488,81 @@ function ReportCard({ report, t, lang, fallbackCount, busy, banIntent, onBanInte
                 {t.contentPosted}: {fmtAbsolute(report.target_created_at, lang)}
               </span>
             )}
+            {report.resolved_at && (
+              <span>
+                {t.resolvedAt}: {fmtAbsolute(report.resolved_at, lang)}
+              </span>
+            )}
           </div>
+
+          {report.author_history && (
+            <p className="mt-2 flex flex-wrap items-center gap-2 text-sm text-[#7A6254]" data-testid="author-history">
+              <span>{t.history(report.author_history)}</span>
+              {report.author_history.removed_items >= REPEAT_REMOVALS && (
+                <span className="rounded-full bg-red-100 px-2 py-0.5 text-xs font-semibold text-red-700">
+                  {t.repeatBadge}
+                </span>
+              )}
+            </p>
+          )}
+
+          {report.resolution_preset && t.presetLabel[report.resolution_preset] && (
+            <p className="mt-2 text-sm text-[#3B241B]" data-testid="resolution-preset">
+              <span className="font-semibold">{t.presetShown}:</span> {t.presetLabel[report.resolution_preset]}
+            </p>
+          )}
+
+          {report.resolution_note && (
+            <p className="mt-2 break-words rounded-xl bg-[#FFF7EF] px-3 py-2 text-sm text-[#3B241B]" data-testid="resolution-note">
+              <span className="font-semibold">{t.noteShown}:</span> {report.resolution_note}
+            </p>
+          )}
         </div>
       </div>
 
       {isOpen && (
-        <div className="mt-4 flex flex-wrap items-center gap-3 border-t border-[#F3E4D6] pt-4">
+        <div className="mt-4 space-y-2 border-t border-[#F3E4D6] pt-4" data-testid="preset-answers">
+          <PresetRow
+            label={t.removeWith}
+            presets={removePresetsFor(report.reason)}
+            t={t}
+            busy={busy}
+            tone="remove"
+            onPick={(preset) => onAct(report, "remove", preset)}
+          />
+          <PresetRow
+            label={t.keepWith}
+            presets={KEEP_PRESETS}
+            t={t}
+            busy={busy}
+            tone="keep"
+            onPick={(preset) => onAct(report, "dismiss", preset)}
+          />
+          <p className="text-xs text-[#A08974]">{t.presetsHint}</p>
+        </div>
+      )}
+
+      {isOpen && (
+        <div className="mt-3">
+          <label className="block text-sm font-semibold text-[#3B241B]" htmlFor={`note-${report.id}`}>
+            {t.noteLabel}
+          </label>
+          <textarea
+            id={`note-${report.id}`}
+            value={note}
+            maxLength={1000}
+            rows={2}
+            disabled={busy}
+            onChange={(e) => onNote(e.target.value)}
+            placeholder={t.notePlaceholder}
+            className="mt-1 w-full rounded-xl bg-white px-3 py-2 text-sm text-[#3B241B] ring-1 ring-[#E7D3C2] focus:outline-none focus:ring-2 focus:ring-[#FF6F61]"
+          />
+          <p className="mt-1 text-xs text-[#A08974]">{t.noteHint}</p>
+        </div>
+      )}
+
+      {isOpen && (
+        <div className="mt-3 flex flex-wrap items-center gap-3">
           <button
             type="button"
             disabled={busy}
@@ -449,5 +590,29 @@ function ReportCard({ report, t, lang, fallbackCount, busy, banIntent, onBanInte
         </div>
       )}
     </li>
+  );
+}
+
+function PresetRow({ label, presets, t, busy, tone, onPick }) {
+  const chip =
+    tone === "remove"
+      ? "bg-[#FFE8E5] text-[#B23A2E] hover:bg-[#FFD5CF]"
+      : "bg-[#EEF5EC] text-[#3F6B3A] hover:bg-[#E0EDDC]";
+  return (
+    <div className="flex flex-wrap items-center gap-2">
+      <span className="w-20 shrink-0 text-sm font-bold text-[#3B241B]">{label}</span>
+      {presets.map((preset) => (
+        <button
+          key={preset}
+          type="button"
+          disabled={busy}
+          onClick={() => onPick(preset)}
+          data-preset={preset}
+          className={"rounded-full px-3 py-1.5 text-sm font-semibold disabled:opacity-50 " + chip}
+        >
+          {t.presetLabel[preset]}
+        </button>
+      ))}
+    </div>
   );
 }

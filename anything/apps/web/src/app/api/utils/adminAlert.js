@@ -72,12 +72,14 @@ export async function alertAdminsOfReport({ report, reporterId = null, request =
     }
     if (!admins || admins.length === 0) return;
 
-    // (a) in-app bell to each admin — SYSTEM notification (actor null → reporter-less).
+    // (a) in-app bell to each admin — SYSTEM notification (actor null → reporter-less). console_url lets the app's bell
+    // open the moderation console straight from the row.
     const body = JSON.stringify({
       report_id: report.id,
       target_type: report.target_type ?? null,
       target_id: report.target_id ?? null,
       reason: report.reason ?? null,
+      console_url: moderationConsoleUrl(request),
     });
     for (const admin of admins) {
       if (admin?.user_id == null) continue;
@@ -97,17 +99,25 @@ export async function alertAdminsOfReport({ report, reporterId = null, request =
   }
 }
 
+/** The moderation console's absolute URL (its own host when configured, else the app origin; the bare path when neither is known). */
+function moderationConsoleUrl(request) {
+  try {
+    const adminOrigin = adminConsoleUrl();
+    if (adminOrigin) return `${adminOrigin}${ADMIN_HOME_PATH}`;
+    const origin = resolveAppOrigin(request);
+    return origin ? `${origin}${ADMIN_HOME_PATH}` : ADMIN_HOME_PATH;
+  } catch {
+    return ADMIN_HOME_PATH;
+  }
+}
+
 async function emailAdmins(admins, report, request) {
   const targetType = report.target_type ?? "content";
   const reason = report.reason ?? "no reason given";
   const subject = `New PawPi report: ${targetType} — ${reason}`;
   // The console lives on its own host (ADMIN_CONSOLE_HOST / ADMIN_CONSOLE_URL). While none is configured it is still
   // served on the app origin, at the same path (the old /admin/moderation page is gone).
-  const adminOrigin = adminConsoleUrl();
-  const origin = adminOrigin ? "" : resolveAppOrigin(request);
-  const consoleUrl = adminOrigin
-    ? `${adminOrigin}${ADMIN_HOME_PATH}`
-    : `${origin || ""}${ADMIN_HOME_PATH}`;
+  const consoleUrl = moderationConsoleUrl(request);
   const text = [
     "A new content report was filed on PawPi and is waiting in the moderation queue.",
     "",

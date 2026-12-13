@@ -1671,7 +1671,11 @@
       "issue": "Algo no estuvo bien · {{time}}",
       "noteAdded": "Nota agregada",
       "addNote": "Agregar nota"
-    }
+    },
+    "systemTitle": "PawPi",
+    "foodRecallTitle": "Alerta de retiro de alimento",
+    "lostAlertTitle": "Alerta de mascota perdida",
+    "lostSightingTitle": "Alguien vio a tu mascota"
   },
   "map": {
     "setOnMap": "Marcar ubicación en el mapa",
@@ -2839,7 +2843,9 @@
     "quietHours": "Horas de descanso",
     "quietHoursHint": "Sin notificaciones al celular mientras descansás.",
     "quietFrom": "Desde",
-    "quietUntil": "Hasta"
+    "quietUntil": "Hasta",
+    "ownerReports": "Tus reportes",
+    "ownerReportsHint": "Novedades sobre algo que reportaste, y cuando eliminamos algo que publicaste."
   },
   "onboarding": {
     "streakStarted": "🔥 Día 1 — el anillo de cuidado de {{name}} comenzó",
@@ -8221,5 +8227,67 @@
   "chatSafety": {
     "cardBlocked": "No se pueden enviar números de tarjeta por chat. PawPi nunca te pide datos de tarjeta por acá: pagá solo dentro de la app.",
     "scamWarning": "Ojo: ni PawPi ni los negocios reales te piden contraseñas, códigos ni datos de tarjeta por chat."
+  },
+  "reportNotif": {
+    "receivedTitle": "Nuevo reporte para revisar",
+    "receivedBody": "Alguien reportó {{target}}: {{reason}}.",
+    "receivedBodyNoReason": "Alguien reportó {{target}}.",
+    "receivedOpenHint": "Tocá para abrir la consola de moderación.",
+    "removedTitle": "Gracias por tu reporte",
+    "removedBody": "Eliminamos {{target}} que reportaste ({{reason}}) porque no cumple nuestras Normas comunitarias.",
+    "removedBodyNoReason": "Eliminamos {{target}} que reportaste porque no cumple nuestras Normas comunitarias.",
+    "keptTitle": "Gracias por tu reporte",
+    "keptBody": "Revisamos {{target}} que reportaste ({{reason}}) y vimos que no va en contra de nuestras Normas comunitarias, así que sigue disponible.",
+    "keptBodyNoReason": "Revisamos {{target}} que reportaste y vimos que no va en contra de nuestras Normas comunitarias, así que sigue disponible.",
+    "note": "Nota de nuestro equipo: “{{note}}”",
+    "target": {
+      "post": "la publicación",
+      "bark": "el comentario",
+      "forum_thread": "el tema",
+      "forum_comment": "el comentario",
+      "dm_message": "el mensaje",
+      "provider_message": "el mensaje",
+      "review": "la reseña",
+      "pet_profile": "el perfil",
+      "user_profile": "el perfil",
+      "adoption_listing": "la publicación de adopción",
+      "event": "la juntada",
+      "social_walk": "el paseo grupal",
+      "lost_report": "el aviso de mascota perdida",
+      "provider_post": "la publicación",
+      "provider_post_comment": "el comentario",
+      "other": "el contenido"
+    },
+    "preset": {
+      "removed_not_a_pet": "PawPi es para mascotas y no pudimos ver una.",
+      "removed_against_rules": "Este tipo de contenido no está permitido en PawPi.",
+      "removed_spam": "Parecía spam o una estafa.",
+      "removed_repeat": "También tomamos medidas sobre la cuenta.",
+      "kept_pet_visible": "Pudimos ver una mascota.",
+      "kept_within_rules": "Sabemos que puede ser decepcionante. Siempre podés bloquear o dejar de seguir la cuenta.",
+      "kept_watching": "Vamos a seguir de cerca la cuenta."
+    },
+    "authorTitle": "Eliminamos tu {{target}}",
+    "authorBody": "No cumple nuestras Normas comunitarias ({{reason}}), así que otras personas ya no pueden verlo.",
+    "authorBodyNoReason": "No cumple nuestras Normas comunitarias, así que otras personas ya no pueden verlo.",
+    "authorRules": "Tocá para leer nuestras normas.",
+    "ownTarget": {
+      "post": "publicación",
+      "bark": "comentario",
+      "forum_thread": "tema",
+      "forum_comment": "comentario",
+      "dm_message": "mensaje",
+      "provider_message": "mensaje",
+      "review": "reseña",
+      "pet_profile": "perfil",
+      "user_profile": "perfil",
+      "adoption_listing": "publicación de adopción",
+      "event": "juntada",
+      "social_walk": "paseo grupal",
+      "lost_report": "aviso de mascota perdida",
+      "provider_post": "publicación",
+      "provider_post_comment": "comentario",
+      "other": "contenido"
+    }
   }
 }

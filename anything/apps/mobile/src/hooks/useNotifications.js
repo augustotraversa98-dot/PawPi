@@ -4,7 +4,7 @@ import { useFocusedQuery } from "@/hooks/useFocusedPolling";
 // The notification types this build renders (the server's NOTIFICATION_TYPES_VERSION, web
 // utils/notificationLegacyTypes.js). Without it the server shows newer types as the closest older type, which is what
 // keeps an old TestFlight / store build from printing raw JSON. Bump together with the server when a type is added.
-export const NOTIFICATION_TYPES_VERSION = 2;
+export const NOTIFICATION_TYPES_VERSION = 3;
 
 // Real social notifications (paw/bark/follow) for the current user (ticket 2.26).
 // The bell merges these with the locally-generated reminder notifications.
