@@ -98,4 +98,8 @@ checks as (
                       and grantee in ('anon', 'authenticated', 'PUBLIC')) = 0
               then 'PASS' else 'FAIL' end
 )
-select ord, status, check_name, detail from checks order by ord;
+-- `status` MUST be the last column: the apply pipeline (scripts/db/migrate-plan.mjs, evaluateVerify) reads the last
+-- cell of each CSV record, treats a last cell of "status" as the header, and counts PASS from there. With status in
+-- any other position it finds no header, reads 0 rows and refuses to apply the migration (which is what happened to
+-- 0211: run 49165284417 stopped at "0 PASS, 0 not PASS" before touching the database).
+select ord, check_name, detail, status from checks order by ord;
