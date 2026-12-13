@@ -913,7 +913,7 @@ const ARTICLES = [
         },
         {
           title: "Cargá lo de la consulta",
-          body: "Según lo que te compartan, agregá notas, vacunas con fecha, vencimiento y lote, estudios de laboratorio con resultados, y documentos en PDF o foto de hasta 25 MB.",
+          body: "Según lo que te compartan, agregá notas, vacunas con fecha, vencimiento y lote, estudios de laboratorio con resultados, y documentos en PDF o foto de hasta 10 MB.",
         },
         {
           title: "Corregí una nota",
@@ -955,7 +955,7 @@ const ARTICLES = [
         },
         {
           title: "Add the visit details",
-          body: "Depending on what they share, add notes, vaccines with date, expiry and lot, lab results, and documents as a PDF or photo up to 25 MB.",
+          body: "Depending on what they share, add notes, vaccines with date, expiry and lot, lab results, and documents as a PDF or photo up to 10 MB.",
         },
         {
           title: "Correct a note",
