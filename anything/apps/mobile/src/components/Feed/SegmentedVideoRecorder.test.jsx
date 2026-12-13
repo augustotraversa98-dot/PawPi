@@ -14,6 +14,8 @@ const mockCam = {
   recordAsync: jest.fn(),
   toggleRecordingAsync: jest.fn(async () => {}),
   stopRecording: jest.fn(),
+  // Like the real expo-camera: getSupportedFeatures lives on the camera instance, NOT on the CameraView class.
+  getSupportedFeatures: () => ({ toggleRecordingAsyncAvailable: mockCanPause }),
 };
 let mockCanPause = true;
 let mockFinishRecording;
@@ -28,7 +30,6 @@ jest.mock("expo-camera", () => {
     }, []);
     return React.createElement(View, { testID: props.testID });
   });
-  CameraView.getSupportedFeatures = () => ({ toggleRecordingAsyncAvailable: mockCanPause });
   return {
     CameraView,
     useCameraPermissions: () => [{ granted: true }, jest.fn(async () => ({ granted: true }))],
@@ -184,4 +185,36 @@ test("closing with nothing recorded just closes", async () => {
   const { getByTestId, onClose } = setup();
   fireEvent.press(getByTestId("video-recorder-close"));
   expect(onClose).toHaveBeenCalled();
+});
+
+describe("supportsPause", () => {
+  const { Platform } = require("react-native");
+  const { supportsPause } = require("./SegmentedVideoRecorder");
+
+  test("asks the mounted camera (getSupportedFeatures is an instance method in expo-camera)", () => {
+    expect(supportsPause({ getSupportedFeatures: () => ({ toggleRecordingAsyncAvailable: true }) })).toBe(true);
+    expect(supportsPause({ getSupportedFeatures: () => ({ toggleRecordingAsyncAvailable: false }) })).toBe(false);
+  });
+
+  test("without a camera answer, falls back to the OS: Android and iOS 18+ can pause", () => {
+    const saved = {
+      OS: Object.getOwnPropertyDescriptor(Platform, "OS"),
+      Version: Object.getOwnPropertyDescriptor(Platform, "Version"),
+    };
+    const set = (key, value) => Object.defineProperty(Platform, key, { value, configurable: true, writable: true });
+    try {
+      set("OS", "android");
+      expect(supportsPause(null)).toBe(true);
+      set("OS", "ios");
+      set("Version", "18.2");
+      expect(supportsPause(null)).toBe(true);
+      set("Version", "17.5");
+      expect(supportsPause(null)).toBe(false);
+    } finally {
+      for (const [key, desc] of Object.entries(saved)) {
+        if (desc) Object.defineProperty(Platform, key, desc);
+        else delete Platform[key];
+      }
+    }
+  });
 });
