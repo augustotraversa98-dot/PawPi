@@ -1,7 +1,7 @@
 import { useAuth } from "@/utils/auth/useAuth";
 import { Stack, usePathname } from "expo-router";
 import * as SplashScreen from "expo-splash-screen";
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { queryClient } from "@/utils/queryClient";
@@ -105,8 +105,24 @@ export default function RootLayout() {
   }, [isAuthenticated]);
 
   // Apply the saved language override (ticket 2.29) — defaults to the phone's language.
+  // Hold the first render until it is applied: the iOS native tab bar doesn't re-lay out its items when a title changes
+  // after mount (labels drop and clip, "Tiendas" truncates, a ghost of the old title stays under the selected tab).
+  const [localeReady, setLocaleReady] = useState(false);
   useEffect(() => {
-    initLocaleFromStorage();
+    // Capped, so a stuck storage read can never keep the splash up (the language then simply applies late).
+    let done = false;
+    const ready = () => {
+      if (!done) {
+        done = true;
+        setLocaleReady(true);
+      }
+    };
+    const cap = setTimeout(ready, 1500);
+    Promise.resolve(initLocaleFromStorage()).finally(() => {
+      clearTimeout(cap);
+      ready();
+    });
+    return () => clearTimeout(cap);
   }, []);
 
   // Start reminder notification sync
@@ -129,13 +145,13 @@ export default function RootLayout() {
   // (tickets 2.25–2.27) — no mock seeding at startup.
 
   useEffect(() => {
-    if (isReady) {
+    if (isReady && localeReady) {
       markBootStep("layout:splash-hide");
       SplashScreen.hideAsync();
     }
-  }, [isReady]);
+  }, [isReady, localeReady]);
 
-  if (!isReady) {
+  if (!isReady || !localeReady) {
     return null;
   }
 

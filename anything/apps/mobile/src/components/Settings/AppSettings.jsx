@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from "react";
 import { COLORS } from "@/constants/theme";
-import { View, Text, ScrollView, TouchableOpacity, Alert, Linking } from "react-native";
+import { View, Text, ScrollView, TouchableOpacity, Alert, Linking, Platform } from "react-native";
 import { Switch } from "@/components/ui/Switch";
 import NotificationPermissionCard, { useNotificationPermission } from "@/components/NotificationPermissionCard";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -78,6 +78,7 @@ import AccountIdentityRows from "@/components/Settings/AccountIdentityRows";
 import AccountPrivacyToggle from "@/components/Settings/AccountPrivacyToggle";
 import { loadDeleteAccountContext, accountDeletionRequest } from "@/utils/deleteAccountContext";
 import { goBackOr } from "@/utils/navigationBack";
+import { reloadApp } from "@/utils/reloadApp";
 
 const C = {
   coral: COLORS.coral,
@@ -93,7 +94,7 @@ const C = {
 // Language selector (ticket 2.29): System default / English / Español. Updates the app
 // language immediately and persists the choice. "System default" follows the phone.
 function LanguageSelector() {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const [pref, setPref] = useState("system");
 
   useEffect(() => {
@@ -102,7 +103,12 @@ function LanguageSelector() {
 
   const choose = async (value) => {
     setPref(value);
+    const before = i18n.language;
     await setLocalePreference(value);
+    // The iOS system tab bar doesn't re-lay out its items when their titles change after it is on screen (labels drop
+    // and clip, "Tiendas" truncates: build 49). So on iOS a real language change restarts the app, which applies the
+    // saved language before the bar first appears (root _layout holds the splash for it).
+    if (Platform.OS === "ios" && i18n.language !== before) reloadApp();
   };
 
   const OPTIONS = [
