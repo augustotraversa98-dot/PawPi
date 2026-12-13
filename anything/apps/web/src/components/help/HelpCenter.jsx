@@ -294,6 +294,11 @@ export function HelpArticle({ slug }) {
             <Link to={{ pathname: article.panel, search }} className="pp-focus" style={pillButton}>
               {ui.openPanel}
             </Link>
+            {article.landing ? (
+              <Link to={{ pathname: article.landing.path, search }} className="pp-focus" style={textLink}>
+                {article.landing[lang]}
+              </Link>
+            ) : null}
             <Link to={{ pathname: HELP_PATH, search }} className="pp-focus" style={textLink}>
               {ui.back}
             </Link>

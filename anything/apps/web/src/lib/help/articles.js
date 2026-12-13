@@ -891,7 +891,7 @@ const ARTICLES = [
     slug: "historia-clinica",
     category: "vets",
     panel: "/provider/clinical",
-    related: ["recordatorios-de-tratamiento", "reservas"],
+    related: ["recetas", "recordatorios-de-tratamiento", "reservas"],
     es: {
       title: "Historia clínica: ver y cargar con permiso de la familia",
       description:
@@ -925,8 +925,8 @@ const ARTICLES = [
       ],
       faq: [
         {
-          q: "¿Puedo hacer recetas electrónicas desde PawPi?",
-          a: "Estamos preparando la receta veterinaria electrónica según las reglas de SENASA. Cuando esté lista, la vas a encontrar en esta ayuda.",
+          q: "¿Puedo hacer recetas desde PawPi?",
+          a: "Sí. Desde la ficha clínica emitís la receta con todos los datos que pide la receta electrónica de SENASA. Mirá la guía de recetas.",
         },
         {
           q: "¿Qué pasa si la familia revoca el acceso?",
@@ -967,8 +967,8 @@ const ARTICLES = [
       ],
       faq: [
         {
-          q: "Can I write electronic prescriptions in PawPi?",
-          a: "We are preparing electronic veterinary prescriptions under SENASA's rules. When they are ready, you'll find them in this help center.",
+          q: "Can I write prescriptions in PawPi?",
+          a: "Yes. From the clinical record you issue a prescription with every field SENASA's electronic prescription requires. See the prescriptions guide.",
         },
         {
           q: "What happens if the family revokes access?",
@@ -981,7 +981,7 @@ const ARTICLES = [
     slug: "recordatorios-de-tratamiento",
     category: "vets",
     panel: "/provider/clinical",
-    related: ["historia-clinica"],
+    related: ["historia-clinica", "recetas"],
     es: {
       title: "Recordatorios de tratamiento: el esquema llega al teléfono de la familia",
       description:
@@ -1051,6 +1051,108 @@ const ARTICLES = [
         {
           q: "Does this replace the prescription?",
           a: "No. It's a reminder for the family. The prescription is still the one you issue as a professional.",
+        },
+      ],
+    },
+  },
+
+  {
+    slug: "recetas",
+    category: "vets",
+    panel: "/provider/clinical",
+    landing: { path: "/negocios/receta-veterinaria-senasa", es: "Receta electrónica de SENASA", en: "SENASA electronic prescriptions" },
+    related: ["historia-clinica", "recordatorios-de-tratamiento"],
+    es: {
+      title: "Recetas: emitirlas desde la historia clínica y prepararlas para SENASA",
+      description:
+        "Emití recetas veterinarias desde la historia clínica de PawPi con los datos que pide la receta electrónica de SENASA, y el dueño las ve en su app.",
+      intro:
+        "Desde la ficha clínica de una mascota podés emitir una receta con el medicamento, la posología y los datos del tutor y del profesional. El dueño la ve en su app, y la receta queda lista para enviarse a SENASA cuando su sistema se abra a otras aplicaciones.",
+      steps: [
+        {
+          title: "Abrí la ficha de la mascota",
+          body: "Necesitás que la familia comparta la historia clínica con tu negocio y que puedas escribir en ella.",
+        },
+        {
+          title: "Cargá el medicamento",
+          body: "Nombre, principio activo, presentación y concentración. Si los tenés, sumá el número de registro de SENASA, el código de barras (GTIN) y el lote.",
+        },
+        {
+          title: "Escribí la posología",
+          body: "Cantidad, dosis, frecuencia, duración y vía. Sumá el diagnóstico y las indicaciones para el tutor.",
+        },
+        {
+          title: "Completá tutor y profesional",
+          body: "Documento del tutor (DNI, CUIT o pasaporte), y tu matrícula con su provincia y tu CUIT. Para animales de producción y equinos se agregan RENSPA, animales tratados y tiempo de retiro.",
+        },
+        {
+          title: "Emitila",
+          body: "Al guardarla, el dueño la ve en PawPi. La receta muestra hasta cuándo es válida y podés anularla si hace falta.",
+        },
+        {
+          title: "Enviala a SENASA cuando se pueda",
+          body: "«Enviar a SENASA» queda listo para el día en que SENASA abra SIGTRAZAVET a otros sistemas. Si falta algún dato obligatorio, la receta te dice cuál. Mientras tanto, emitila también en SIGTRAZAVET.",
+        },
+      ],
+      tips: [
+        "Cargá una vez tu matrícula y tu CUIT: son los datos que SENASA pide en cada receta.",
+        "Un producto marcado «Requiere receta» en tu tienda solo se vende a clientes que se atienden con una veterinaria.",
+      ],
+      faq: [
+        {
+          q: "¿Ya puedo mandar recetas a SENASA desde PawPi?",
+          a: "Todavía no. SENASA aún no abrió SIGTRAZAVET a otros sistemas. PawPi ya guarda todos los datos que exige, así que el día que se abra solo tenés que tocar «Enviar a SENASA».",
+        },
+        {
+          q: "¿La receta reemplaza al recordatorio de tratamiento?",
+          a: "No. La receta es el documento profesional. El recordatorio de tratamiento es el esquema que le llega al teléfono de la familia; podés usar los dos.",
+        },
+      ],
+    },
+    en: {
+      title: "Prescriptions: issue them from the medical record, ready for SENASA",
+      description:
+        "Issue veterinary prescriptions from a PawPi medical record with the fields SENASA's electronic prescription requires, and the owner sees them in their app.",
+      intro:
+        "From a pet's clinical record you can issue a prescription with the medicine, the dosage and the owner's and vet's details. The owner sees it in their app, and the prescription is ready to be sent to SENASA once their system opens to other applications.",
+      steps: [
+        {
+          title: "Open the pet's record",
+          body: "The family needs to share the medical record with your business and let you write in it.",
+        },
+        {
+          title: "Add the medicine",
+          body: "Name, active ingredient, presentation and strength. If you have them, add the SENASA registration number, the barcode (GTIN) and the lot.",
+        },
+        {
+          title: "Write the dosage",
+          body: "Quantity, dose, frequency, duration and route. Add the diagnosis and the instructions for the owner.",
+        },
+        {
+          title: "Fill in owner and vet",
+          body: "The owner's ID (DNI, CUIT or passport), and your licence with its province and your CUIT. For livestock and horses you also add RENSPA, animals treated and withdrawal period.",
+        },
+        {
+          title: "Issue it",
+          body: "Once saved, the owner sees it in PawPi. The prescription shows how long it is valid and you can cancel it if needed.",
+        },
+        {
+          title: "Send it to SENASA when that opens",
+          body: "\"Send to SENASA\" is ready for the day SENASA opens SIGTRAZAVET to other systems. If a required field is missing, the prescription tells you which. Until then, also issue it in SIGTRAZAVET.",
+        },
+      ],
+      tips: [
+        "Add your licence and CUIT once: they are the details SENASA asks for on every prescription.",
+        "A product marked \"Requires prescription\" in your store is only sold to clients of a vet.",
+      ],
+      faq: [
+        {
+          q: "Can I already send prescriptions to SENASA from PawPi?",
+          a: "Not yet. SENASA hasn't opened SIGTRAZAVET to other systems. PawPi already stores every field they require, so the day it opens you just tap \"Send to SENASA\".",
+        },
+        {
+          q: "Does the prescription replace the treatment reminder?",
+          a: "No. The prescription is the professional document. The treatment reminder is the schedule that reaches the family's phone; you can use both.",
         },
       ],
     },
