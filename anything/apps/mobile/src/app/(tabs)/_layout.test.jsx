@@ -10,7 +10,7 @@
 // navigation runtime, and toggle Platform.OS to exercise each branch.
 
 import React from "react";
-import { render, fireEvent } from "@testing-library/react-native";
+import { render, fireEvent, act } from "@testing-library/react-native";
 import { Platform, StyleSheet } from "react-native";
 import en from "@/i18n/locales/en.json";
 import es from "@/i18n/locales/es.json";
@@ -188,10 +188,19 @@ describe("iOS native tab bar", () => {
     expect(nativeIcons.filter((p) => p.sf)).toHaveLength(4);
   });
 
-  test("keeps the bar full size (no shrink-on-scroll) so the raised Voz circle stays on it", () => {
-    Platform.OS = "ios";
-    render(<TabLayout />);
-    expect(capturedNativeProps?.minimizeBehavior).toBe("never");
+  test("is created with onScrollDown (lays out right on iOS 26), then settles on never so the Voz circle stays on it", () => {
+    jest.useFakeTimers();
+    try {
+      Platform.OS = "ios";
+      render(<TabLayout />);
+      expect(capturedNativeProps?.minimizeBehavior).toBe("onScrollDown");
+      act(() => {
+        jest.advanceTimersByTime(500);
+      });
+      expect(capturedNativeProps?.minimizeBehavior).toBe("never");
+    } finally {
+      jest.useRealTimers();
+    }
   });
 
   test("draws the raised coral Voz circle over the bar, and it opens the Voz tab (design A)", () => {

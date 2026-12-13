@@ -4,7 +4,7 @@ import {
   Icon,
   Label,
 } from "expo-router/unstable-native-tabs";
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { View, Text, StyleSheet, Platform, PlatformColor } from "react-native";
 import { useTranslation } from "react-i18next";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -99,13 +99,24 @@ const POP_TO_TOP_ON_BLUR = new Set(["services", "more"]);
 // stops it reading as a black bar under the cream screens (QA 2026-10-16 bug 10).
 // Colors use semantic PlatformColor so the inactive label/icon adapts to
 // light/dark automatically; the selected tint is the PawPi coral.
+// The bar is CREATED with "onScrollDown" and switched to "never" right after. Created with "never" (or "automatic"), the
+// iOS 26 system bar lays its items out wrong on about half of cold launches: unselected labels drop and clip, "Tiendas"
+// truncates, a ghost of the label stays under the selected tab (build 49; 12 of 12 clean in the iOS 26.5 simulator with
+// this switch). "never" is still what it settles on: the raised Voz circle (VozIosOverlay) can't follow a minimized bar.
+const MINIMIZE_SETTLE_MS = 500;
+
 function NativeGlassTabs() {
   const { t } = useTranslation();
+  const [minimizeBehavior, setMinimizeBehavior] = useState("onScrollDown");
+  useEffect(() => {
+    const id = setTimeout(() => setMinimizeBehavior("never"), MINIMIZE_SETTLE_MS);
+    return () => clearTimeout(id);
+  }, []);
   return (
     <View style={{ flex: 1 }}>
     <NativeTabs
-      // No shrink-on-scroll: the raised Voz circle is drawn over the bar (VozIosOverlay) and can't follow a minimized bar.
-      minimizeBehavior="never"
+      // No shrink-on-scroll once settled (see MINIMIZE_SETTLE_MS).
+      minimizeBehavior={minimizeBehavior}
       blurEffect={legacyTabBarBlur()}
       iconColor={{
         default: PlatformColor("secondaryLabel"),
