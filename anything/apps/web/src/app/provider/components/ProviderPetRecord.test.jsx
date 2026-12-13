@@ -39,6 +39,12 @@ vi.mock("../hooks/useCarePlans", () => ({
   useWithdrawCarePlan: () => ({ mutate: vi.fn(), isPending: false }),
   useUpdateCarePlan: () => ({ mutate: vi.fn(), isPending: false }),
 }));
+vi.mock("../hooks/useVetPrescriptions", () => ({
+  useVetPrescriptions: () => ({ isLoading: false, isError: true }),
+  useIssuePrescription: () => ({ mutate: vi.fn(), isPending: false }),
+  useCancelPrescription: () => ({ mutate: vi.fn(), isPending: false }),
+  useSendToRegistry: () => ({ mutate: vi.fn(), isPending: false }),
+}));
 vi.mock("sonner", () => ({
   toast: { success: vi.fn(), error: vi.fn() },
 }));

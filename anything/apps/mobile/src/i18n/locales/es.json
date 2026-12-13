@@ -1253,7 +1253,12 @@
       "cancel": "Cancelar",
       "confirmRequest": "Pedir",
       "errorTitle": "No se pudo pedir",
-      "errorRetry": "Probá de nuevo."
+      "errorRetry": "Probá de nuevo.",
+      "fPresentation": "Presentación",
+      "fLot": "Lote",
+      "fValidUntil": "Válida hasta",
+      "fLicense": "Matrícula",
+      "fSenasaCode": "Código SENASA"
     },
     "routineMeds": {
       "sectionTitle": "De las rutinas",

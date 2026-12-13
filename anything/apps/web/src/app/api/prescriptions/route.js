@@ -2,6 +2,7 @@ import sql from "@/app/api/utils/sql";
 import { auth } from "@/auth";
 import { resolveUserId } from "@/app/api/utils/currentUser";
 import { withRequestContext } from "@/app/api/utils/requestContext";
+import { REGISTRY, registryMode } from "@/lib/vetRx/registry";
 
 // GET /api/prescriptions?petId= — the OWNER's prescriptions for the Vet Record (ticket 2.53).
 // RLS (prescriptions_owner_read) scopes to the caller; labeled by the issuing clinic. Read-only —
@@ -24,10 +25,16 @@ async function GET(request) {
       return Response.json({ error: "petId is required" }, { status: 400 });
     }
 
+    // senasa_code: SENASA's verification code (CUVE) once SIGTRAZAVET accepted the prescription (0209), for the
+    // current registry mode only, so a test code never reaches an owner when the real registry is on.
+    const mode = registryMode();
     const prescriptions = await sql`
-      SELECT pr.*, prov.name AS clinic_name
+      SELECT pr.*, prov.name AS clinic_name, sub.external_id AS senasa_code
       FROM prescriptions pr
       LEFT JOIN providers prov ON prov.id = pr.provider_id
+      LEFT JOIN prescription_registry_submissions sub
+        ON sub.prescription_id = pr.id AND sub.registry = ${REGISTRY} AND sub.mode = ${mode}
+       AND sub.status = 'accepted'
       WHERE pr.owner_user_id = ${userId} AND pr.pet_id = ${petId}
       ORDER BY pr.issued_at DESC, pr.id DESC
     `;

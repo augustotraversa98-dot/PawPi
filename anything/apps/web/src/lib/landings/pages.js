@@ -15,7 +15,7 @@
 import { LANDING_EXTRAS } from "./extras.js";
 
 // Shown on every page and sent as dateModified: bump it when the content changes.
-export const LANDING_UPDATED = "2026-12-07";
+export const LANDING_UPDATED = "2026-12-13";
 
 export const LANDING_GROUPS = {
   about: { es: "PawPi", en: "PawPi" },
@@ -817,7 +817,7 @@ const BASE_PAGES = [
     path: "/negocios/veterinarias",
     group: "business",
     image: "biz-patients",
-    related: ["negocios", "historia-clinica", "negocios/pet-shops"],
+    related: ["negocios", "historia-clinica", "negocios/receta-veterinaria-senasa"],
     es: {
       menu: "Veterinarias",
       title: "Software para veterinarias: turnos, historia clínica compartida y clientes | PawPi",
@@ -881,6 +881,101 @@ const BASE_PAGES = [
         {
           q: "Can clients book from the app?",
           a: "Yes. Requests arrive in your panel's Bookings section and you confirm them there.",
+        },
+      ],
+    },
+  },
+  {
+    // SENASA's electronic veterinary prescription (Res. SENASA 654/2026, B.O. 21-07-2026). Facts about the rule cite
+    // the resolution; claims about PawPi describe the clinical record's Prescriptions card (provider/i18n/prescriptions.js)
+    // and the owner's Vet Record. Sending to SIGTRAZAVET from PawPi is NOT live (docs/sigtrazavet-readiness.md): the
+    // copy says so plainly.
+    slug: "negocios/receta-veterinaria-senasa",
+    path: "/negocios/receta-veterinaria-senasa",
+    group: "business",
+    image: null,
+    related: ["negocios/veterinarias", "historia-clinica", "negocios"],
+    es: {
+      menu: "Receta veterinaria electrónica (SENASA)",
+      title: "Receta veterinaria electrónica SENASA (SIGTRAZAVET): qué cambia y cómo prepararte | PawPi",
+      description:
+        "Qué es la receta veterinaria electrónica de SENASA, el código CUVE y SIGTRAZAVET, qué datos lleva y cómo PawPi te deja las recetas listas para enviarlas.",
+      eyebrow: "Para veterinarias",
+      h1: "La receta veterinaria pasa a ser electrónica. Tus recetas, listas en PawPi",
+      intro:
+        "Con la Resolución SENASA 654/2026, las recetas de medicamentos veterinarios se emiten de forma electrónica en SIGTRAZAVET y reemplazan de a poco al recetario de papel. En PawPi emitís la receta desde la historia clínica con todos los datos que pide SENASA, y el dueño la ve en su app.",
+      what: "SIGTRAZAVET es el sistema de SENASA para seguir los productos veterinarios desde que se importan o fabrican hasta que se venden y se aplican. La receta veterinaria electrónica (RVE) la emite solo un veterinario, ingresando con su CUIT y Clave Fiscal de ARCA, y cada receta recibe un Código Único de Verificación Electrónica (CUVE). Para perros y gatos la receta dura 30 días y lleva los datos del tutor (nombre y DNI, CUIT o pasaporte), la especie, la raza, la edad y el nombre del animal, y los productos con dosis, frecuencia, duración y vía. En PawPi la receta guarda esos datos, tu matrícula y tu CUIT, y además el registro SENASA, el código de barras y el lote del producto. Cuando SENASA abra SIGTRAZAVET a otros sistemas, la enviás desde PawPi con un toque y el código CUVE aparece en la receta. Hasta entonces, la emitís también en SIGTRAZAVET.",
+      steps: [
+        { title: "Abrí la historia clínica", body: "Del paciente que la familia te compartió, en el panel web." },
+        { title: "Emití la receta", body: "Medicamento, presentación, dosis y frecuencia, más el documento del tutor y tu matrícula." },
+        { title: "El dueño la ve en su app", body: "Con la vigencia y, cuando SENASA la reciba, el código CUVE." },
+      ],
+      bullets: [
+        "Los cuatro tipos de receta de la resolución: mascota, adquisición, tratamiento y adquisición con tratamiento.",
+        "Vigencia calculada sola: 30 días para mascotas, 45 para adquisición.",
+        "Tu matrícula y tu CUIT se completan solos desde tu última receta.",
+        "Código de barras (GTIN) y CUIT revisados antes de guardar.",
+        "Las recetas no se editan: una receta equivocada se anula y se emite de nuevo.",
+      ],
+      note: "La información sobre SENASA resume la Resolución 654/2026 publicada en el Boletín Oficial el 21 de julio de 2026. SENASA define el cronograma por etapas: revisá siempre la fuente oficial. No es asesoramiento legal.",
+      faq: [
+        {
+          q: "¿Qué es el CUVE?",
+          a: "Es el Código Único de Verificación Electrónica que SIGTRAZAVET le asigna a cada receta para comprobar que es auténtica y que está vigente.",
+        },
+        {
+          q: "¿PawPi reemplaza a SIGTRAZAVET?",
+          a: "No. La receta oficial se emite en SIGTRAZAVET. PawPi guarda la receta con todos sus datos para que el envío sea inmediato apenas SENASA habilite la conexión con otros sistemas.",
+        },
+        {
+          q: "¿Desde cuándo es obligatoria?",
+          a: "La resolución está vigente desde el 21 de julio de 2026 y SENASA la aplica por etapas. Mientras SIGTRAZAVET no emita recetas, se emiten por SIGTrámites.",
+        },
+        {
+          q: "¿Necesito receta si uso mi botiquín?",
+          a: "Para perros y gatos atendidos con productos de tu botiquín, la resolución no pide receta: registrás la consulta en la historia clínica y la salida del producto en SIGTRAZAVET.",
+        },
+      ],
+    },
+    en: {
+      menu: "Electronic vet prescriptions (SENASA)",
+      title: "SENASA electronic vet prescriptions (SIGTRAZAVET): what changes and how to get ready | PawPi",
+      description:
+        "What SENASA's electronic vet prescription, the CUVE code and SIGTRAZAVET are, what a prescription must carry, and how PawPi keeps yours ready to send.",
+      eyebrow: "For vet clinics",
+      h1: "Vet prescriptions are going electronic. Yours are ready in PawPi",
+      intro:
+        "Under SENASA Resolution 654/2026, prescriptions for veterinary medicines are issued electronically in SIGTRAZAVET, gradually replacing the paper pad. In PawPi you issue the prescription from the clinical record with every detail SENASA asks for, and the owner sees it in their app.",
+      what: "SIGTRAZAVET is SENASA's system for tracking veterinary products from import or manufacture to sale and use. The electronic veterinary prescription (RVE) can only be issued by a vet, signing in with their ARCA CUIT and Clave Fiscal, and each prescription gets a unique electronic verification code (CUVE). For dogs and cats it is valid for 30 days and carries the owner's name and ID (DNI, CUIT or passport), the animal's species, breed, age and name, and each product with dose, frequency, duration and route. In PawPi the prescription stores those details, your licence number and CUIT, plus the product's SENASA registration, barcode and lot. When SENASA opens SIGTRAZAVET to other systems, you send it from PawPi in one tap and the CUVE code appears on the prescription. Until then, also issue it in SIGTRAZAVET.",
+      steps: [
+        { title: "Open the clinical record", body: "Of a patient whose family shared it with you, in the web panel." },
+        { title: "Issue the prescription", body: "Medicine, presentation, dose and frequency, plus the owner's ID and your licence." },
+        { title: "The owner sees it in their app", body: "With its validity and, once SENASA has it, the CUVE code." },
+      ],
+      bullets: [
+        "The resolution's four prescription types: pet, purchase, treatment, and purchase with treatment.",
+        "Validity worked out for you: 30 days for pets, 45 for purchases.",
+        "Your licence number and CUIT fill in from your last prescription.",
+        "Barcode (GTIN) and CUIT checked before saving.",
+        "Prescriptions aren't edited: a wrong one is cancelled and issued again.",
+      ],
+      note: "The SENASA information summarises Resolution 654/2026, published in the Boletín Oficial on 21 July 2026. SENASA sets the rollout in stages: always check the official source. This is not legal advice.",
+      faq: [
+        {
+          q: "What is the CUVE?",
+          a: "It's the unique electronic verification code SIGTRAZAVET gives each prescription, so anyone can check it's genuine and still valid.",
+        },
+        {
+          q: "Does PawPi replace SIGTRAZAVET?",
+          a: "No. The official prescription is issued in SIGTRAZAVET. PawPi keeps the prescription with all its details so it can be sent the moment SENASA allows other systems to connect.",
+        },
+        {
+          q: "When is it mandatory?",
+          a: "The resolution has applied since 21 July 2026 and SENASA rolls it out in stages. Until SIGTRAZAVET issues prescriptions, they are issued through SIGTrámites.",
+        },
+        {
+          q: "Do I need a prescription when I use my own kit?",
+          a: "For dogs and cats treated with products from your own kit, the resolution doesn't require one: you record the visit in the clinical record and the product's use in SIGTRAZAVET.",
         },
       ],
     },

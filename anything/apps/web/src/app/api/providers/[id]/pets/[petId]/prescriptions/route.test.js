@@ -95,3 +95,58 @@ it("GET lists the provider's prescriptions for the pet", async () => {
   expect(res.status).toBe(200);
   expect((await res.json()).prescriptions).toHaveLength(1);
 });
+
+describe("SENASA RVE fields (0209)", () => {
+  it("a bad GTIN / CUIT / DNI is a 400 invalid_rve naming the fields, nothing inserted", async () => {
+    auth.mockResolvedValue(SESSION);
+    sql.mockResolvedValueOnce(PROFILE);
+    const res = await POST(
+      post({ ...good, product_gtin: "7790001000010", prescriber_cuit: "20-12345678-0", owner_doc_type: "dni", owner_doc_number: "12" }),
+      PARAMS,
+    );
+    expect(res.status).toBe(400);
+    const body = await res.json();
+    expect(body.code).toBe("invalid_rve");
+    expect(body.fields).toEqual(expect.arrayContaining(["gtin", "cuit", "owner_doc"]));
+    expect(sql.mock.calls.map((c) => c[0].join(" ")).join(" | ")).not.toContain("INSERT INTO prescriptions");
+  });
+
+  it("stores the RVE fields, cleaned, with a 30-day validity for a companion RVE", async () => {
+    auth.mockResolvedValue(SESSION);
+    sql
+      .mockResolvedValueOnce(PROFILE)
+      .mockResolvedValueOnce([{ owner_user_id: 3 }])
+      .mockResolvedValueOnce([{ id: 88 }])
+      .mockResolvedValueOnce([{ id: 1 }]);
+    const res = await POST(
+      post({
+        ...good,
+        rve_type: "companion",
+        product_gtin: "7790001000019",
+        prescriber_cuit: "20-12345678-6",
+        owner_doc_type: "dni",
+        owner_doc_number: "30.123.456",
+      }),
+      PARAMS,
+    );
+    expect(res.status).toBe(201);
+    const insert = sql.mock.calls.find((c) => c[0].join(" ").includes("INSERT INTO prescriptions"));
+    const values = insert.slice(1);
+    expect(values).toContain("companion");
+    expect(values).toContain("20123456786");
+    expect(values).toContain("30123456");
+    expect(values).toContain("7790001000019");
+  });
+
+  it("GET returns the registry mode (off by default) and the vet's last matrícula", async () => {
+    auth.mockResolvedValue(SESSION);
+    sql
+      .mockResolvedValueOnce(PROFILE)
+      .mockResolvedValueOnce([{ id: 1 }])
+      .mockResolvedValueOnce([{ prescriber_license_number: "MP 1234" }]);
+    const res = await GET(new Request("http://localhost/api/providers/10/pets/5/prescriptions"), PARAMS);
+    const body = await res.json();
+    expect(body.registry).toEqual({ mode: "off", submissions: [] });
+    expect(body.prescriberDefaults.prescriber_license_number).toBe("MP 1234");
+  });
+});

@@ -29,6 +29,7 @@ import {
 } from "../hooks/useProviders";
 import { DocumentForm, EditableNoteBody, LabResultForm } from "./RecordWriteForms";
 import CarePlansCard from "./CarePlansCard";
+import PrescriptionsCard from "./PrescriptionsCard";
 import { COLORS } from "../lib/colors";
 import recordCopy from "../i18n/record";
 import { useProviderCopy } from "../i18n/lib/useProviderCopy";
@@ -213,6 +214,9 @@ export default function ProviderPetRecord({
         <div className="mt-6">
           <CarePlansCard providerId={providerId} petId={petId} />
         </div>
+        <div className="mt-6">
+          <PrescriptionsCard providerId={providerId} petId={petId} />
+        </div>
         </>
       ) : (
         <div className="space-y-6">
@@ -237,6 +241,7 @@ export default function ProviderPetRecord({
             onWriteError={handleWriteError}
           />
           <CarePlansCard providerId={providerId} petId={petId} />
+          <PrescriptionsCard providerId={providerId} petId={petId} />
         </div>
       )}
     </div>

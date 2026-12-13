@@ -7,11 +7,16 @@ import {
 } from "@/app/api/utils/providerAuth";
 import { assertCareAccess, CareAccessError } from "@/app/api/utils/careAccess";
 import { withRequestContext } from "@/app/api/utils/requestContext";
+import { parseRveInput } from "@/lib/vetRx/rve";
+import { REGISTRY, registryMode } from "@/lib/vetRx/registry";
 
 // /api/providers/[id]/pets/[petId]/prescriptions — a VET issues / lists prescriptions for a pet
 // (ticket 2.53). Gates in order: requireProviderCapability(provider,'vet') →
 // assertCareAccess('medical_write') (the audited consent path) → INSERT (RLS app_provider_can_rx
 // is the DB backstop; it also admits a booking-based access). The OWNER never writes an Rx.
+//
+// SENASA e-prescription (RVE) fields (0209, lib/vetRx/rve.js) are optional at issue time but validated when sent:
+// a bad GTIN / CUIT / owner ID is a 400 with `code: "invalid_rve"` and the list of `fields`.
 //
 // DB is porsager's tagged-template `sql`.
 
@@ -44,6 +49,14 @@ async function POST(request, { params }) {
       : 0;
     const source =
       body.source === "telehealth" || body.source === "in_person" ? body.source : null;
+    const rve = parseRveInput(body);
+    if (rve.errors.length) {
+      return Response.json(
+        { error: "Invalid prescription fields", code: "invalid_rve", fields: rve.errors },
+        { status: 400 },
+      );
+    }
+    const f = rve.fields;
 
     // GATE 2 — the pet-data gate (medical write). Throws CareAccessError(403); audits on success.
     await assertCareAccess(petId, providerId, "medical_write", {
@@ -70,12 +83,19 @@ async function POST(request, { params }) {
       INSERT INTO prescriptions (
         pet_id, owner_user_id, provider_id, issued_by_staff_id, source,
         drug_name, strength, dose, route, frequency, duration, quantity,
-        refills_authorized, refills_remaining, instructions
+        refills_authorized, refills_remaining, instructions,
+        rve_type, valid_until, diagnosis, product_senasa_reg, product_gtin, product_lot, product_presentation,
+        active_ingredient, owner_doc_type, owner_doc_number, prescriber_license_number,
+        prescriber_license_jurisdiction, prescriber_cuit, renspa, animal_count, withdrawal_period
       ) VALUES (
         ${petId}, ${ownerUserId}, ${providerId}, ${issuedByStaffId}, ${source},
         ${drug_name}, ${body.strength ?? null}, ${dose}, ${body.route ?? null}, ${frequency},
         ${body.duration ?? null}, ${body.quantity ?? null},
-        ${refillsAuthorized}, ${refillsAuthorized}, ${body.instructions ?? null}
+        ${refillsAuthorized}, ${refillsAuthorized}, ${body.instructions ?? null},
+        ${f.rve_type}, ${f.valid_until}, ${f.diagnosis}, ${f.product_senasa_reg}, ${f.product_gtin},
+        ${f.product_lot}, ${f.product_presentation}, ${f.active_ingredient}, ${f.owner_doc_type},
+        ${f.owner_doc_number}, ${f.prescriber_license_number}, ${f.prescriber_license_jurisdiction},
+        ${f.prescriber_cuit}, ${f.renspa}, ${f.animal_count}, ${f.withdrawal_period}
       )
       RETURNING *
     `;
@@ -118,7 +138,32 @@ async function GET(request, { params }) {
       WHERE provider_id = ${providerId} AND pet_id = ${petId}
       ORDER BY issued_at DESC, id DESC
     `;
-    return Response.json({ prescriptions });
+    // SENASA hand-off status per prescription, for the current registry mode only (a mock code never shows in live).
+    const mode = registryMode();
+    const submissions =
+      mode === "off" || prescriptions.length === 0
+        ? []
+        : await sql`
+            SELECT prescription_id, status, external_id, error_code, error_message, updated_at
+            FROM prescription_registry_submissions
+            WHERE registry = ${REGISTRY} AND mode = ${mode}
+              AND prescription_id = ANY(${prescriptions.map((p) => p.id)})
+          `;
+    // The vet's own matrícula / CUIT from their last prescription here, so they type it once.
+    const defaults = await sql`
+      SELECT pr.prescriber_license_number, pr.prescriber_license_jurisdiction, pr.prescriber_cuit
+      FROM prescriptions pr
+      JOIN provider_staff ps ON ps.id = pr.issued_by_staff_id
+      WHERE pr.provider_id = ${providerId} AND ps.user_profile_id = ${userId}
+        AND pr.prescriber_license_number IS NOT NULL
+      ORDER BY pr.issued_at DESC, pr.id DESC
+      LIMIT 1
+    `;
+    return Response.json({
+      prescriptions,
+      registry: { mode, submissions },
+      prescriberDefaults: defaults?.[0] ?? null,
+    });
   } catch (e) {
     if (e instanceof ProviderAuthError) {
       return Response.json({ error: e.message }, { status: e.status ?? 403 });
