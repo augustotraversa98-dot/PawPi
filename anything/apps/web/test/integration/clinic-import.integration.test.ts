@@ -376,6 +376,51 @@ describe('correcting the column mapping', () => {
   });
 });
 
+describe('an owner leaving (migration 0213)', () => {
+  it('can delete a claimed pet, and the clinic simply loses the link', async () => {
+    // 0210 said a patient is claimed EXACTLY when it points at a pet, while pet_id is ON DELETE SET NULL. Both
+    // cannot hold: deleting the pet (or the account, which deletes the pet) failed the check, so an owner who had
+    // claimed their pet could never leave. Apple requires account deletion to work.
+    const { id } = await read('Nombre propietario,DNI,Mascota\nFlorencia Gómez,30111222,Mango\n');
+    expect((await post(`/imports/${id}/commit`)).status).toBe(200);
+    const [patient] = await raw<{ id: number }[]>`select id from clinic_patients`;
+    await raw`insert into pets (id, owner_user_id, name) values (9600, ${VET.profileId}, 'Mango')`;
+    await raw`update clinic_patients set pet_id = 9600, claimed_at = now() where id = ${patient.id}`;
+
+    await expect(raw`delete from pets where id = 9600`).resolves.toBeDefined();
+
+    // The clinic keeps its own copy; only the link between the two is gone, and the row still reads as claimed.
+    const [after] = await raw<{ pet_id: number | null; claimed_at: Date | null }[]>`
+      select pet_id, claimed_at from clinic_patients where id = ${patient.id}
+    `;
+    expect(after.pet_id).toBeNull();
+    expect(after.claimed_at).not.toBeNull();
+  });
+
+  it('still refuses to point at a pet without being claimed', async () => {
+    const { id } = await read('Nombre propietario,DNI,Mascota\nFlorencia Gómez,30111222,Mango\n');
+    expect((await post(`/imports/${id}/commit`)).status).toBe(200);
+    const [patient] = await raw<{ id: number }[]>`select id from clinic_patients`;
+    await raw`insert into pets (id, owner_user_id, name) values (9601, ${VET.profileId}, 'Mango')`;
+    await expect(
+      raw`update clinic_patients set pet_id = 9601 where id = ${patient.id}`,
+    ).rejects.toThrow(/clinic_patients_claim_check/);
+  });
+
+  it('keeps a patient whose owner has left, because leaving was their decision', async () => {
+    const { id } = await read('Nombre propietario,DNI,Mascota\nFlorencia Gómez,30111222,Mango\n');
+    expect((await post(`/imports/${id}/commit`)).status).toBe(200);
+    const [patient] = await raw<{ id: number }[]>`select id from clinic_patients`;
+    await raw`insert into pets (id, owner_user_id, name) values (9602, ${VET.profileId}, 'Mango')`;
+    await raw`update clinic_patients set pet_id = 9602, claimed_at = now() where id = ${patient.id}`;
+    await raw`delete from pets where id = 9602`;
+
+    const body = await (await post(`/imports/${id}/undo`)).json();
+    expect(body.kept_claimed).toEqual([{ id: patient.id, name: 'Mango' }]);
+    expect((await countsOf()).patients).toBe(1);
+  });
+});
+
 describe('one clinic can never reach another’s file', () => {
   it('refuses to read, commit or undo an import that belongs to a different business', async () => {
     const { id } = await read('Nombre propietario,Mascota\nAna,Luna\n');
