@@ -73,7 +73,8 @@ export function buildLlmsTxt() {
   lines.push(
     "## Pet businesses for agents",
     "",
-    `- [Business directory search](${SITE_URL}/sitios.json?q=alimento&in_stock=1): JSON search of every pet business with a live PawPi site (vets, pet shops, walkers, groomers, daycare, shelters), by text, type, place (lat, lng, radius_km), products in stock and free appointments on a day (free_on=YYYY-MM-DD, part_of_day, at_time=HH:MM). No key needed.`,
+    `- [Business directory pages](${SITE_URL}/sitios): every pet business with a live PawPi site, by kind (/sitios/veterinarias, /sitios/pet-shops, /sitios/refugios, /sitios/paseadores, /sitios/guarderias, /sitios/peluquerias) and place, with what each has now (stock, free appointments, pets for adoption). Add .md for Markdown.`,
+    `- [Business directory search](${SITE_URL}/sitios.json?q=alimento&in_stock=1): JSON search of every pet business with a live PawPi site (vets, pet shops, walkers, groomers, daycare, shelters), by text, type, neighbourhood or city in words (area=Palermo), place (lat, lng, radius_km), pets for adoption (adoption=1), products in stock and free appointments on a day (free_on=YYYY-MM-DD, part_of_day, at_time=HH:MM). No key needed.`,
     `- [One business](${SITE_URL}/sitio/<slug>/data.json): locations, opening hours, services and prices, products with brand and stock, free appointments in the next 7 days, rating, plus the schema.org record.`,
     `- [MCP server](${SITE_URL}/mcp): the same data as MCP tools (search_pet_businesses, get_pet_business), Streamable HTTP, no sign-in.`,
     `- [OpenAPI description](${SITE_URL}/openapi.json)`,

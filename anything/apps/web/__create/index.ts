@@ -24,6 +24,7 @@ import { agentDiscovery } from '../src/app/api/utils/agentDiscovery.js';
 import { appLinks } from '../src/app/api/utils/appLinks.js';
 import { businessSites } from '../src/app/api/utils/businessSites.js';
 import { agentDirectory } from '../src/app/api/utils/agentDirectory.js';
+import { siteHubs } from '../src/app/api/utils/siteHubs.js';
 import { mainSitemap, siteSitemap } from '../src/app/api/utils/siteSitemap.js';
 import { sharedRecordHeaders } from '../src/app/api/utils/sharedRecordHeaders.js';
 import { rejectPageWrites } from '../src/app/api/utils/pageMethods.js';
@@ -216,6 +217,8 @@ app.use('*', businessSites());
 // The public, read-only business directory for AI agents: /sitios.json, /openapi.json and the MCP server at /mcp.
 // Those exact paths only. See src/app/api/utils/agentDirectory.js.
 app.use('*', agentDirectory());
+// PawPi Sites directory pages /sitios and /sitios/<tipo> (+ .md). See src/app/api/utils/siteHubs.js.
+app.use('*', siteHubs());
 // The main sitemap (/sitemap.xml, with a UTF-8 charset) and the sitemap of the live business sites
 // (/sitemap-sitios.xml), both named in public/robots.txt. See
 // src/app/api/utils/siteSitemap.js.
