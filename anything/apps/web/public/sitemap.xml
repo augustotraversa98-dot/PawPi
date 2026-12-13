@@ -253,4 +253,184 @@
     <xhtml:link rel="alternate" hreflang="en" href="https://www.pawpi.info/negocios/pet-shops?lang=en"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://www.pawpi.info/negocios/pet-shops"/>
   </url>
+  <url>
+    <loc>https://www.pawpi.info/negocios/ayuda</loc>
+    <xhtml:link rel="alternate" hreflang="es-AR" href="https://www.pawpi.info/negocios/ayuda"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://www.pawpi.info/negocios/ayuda?lang=en"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.pawpi.info/negocios/ayuda"/>
+  </url>
+  <url>
+    <loc>https://www.pawpi.info/negocios/ayuda?lang=en</loc>
+    <xhtml:link rel="alternate" hreflang="es-AR" href="https://www.pawpi.info/negocios/ayuda"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://www.pawpi.info/negocios/ayuda?lang=en"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.pawpi.info/negocios/ayuda"/>
+  </url>
+  <url>
+    <loc>https://www.pawpi.info/negocios/ayuda/primeros-pasos</loc>
+    <xhtml:link rel="alternate" hreflang="es-AR" href="https://www.pawpi.info/negocios/ayuda/primeros-pasos"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://www.pawpi.info/negocios/ayuda/primeros-pasos?lang=en"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.pawpi.info/negocios/ayuda/primeros-pasos"/>
+  </url>
+  <url>
+    <loc>https://www.pawpi.info/negocios/ayuda/primeros-pasos?lang=en</loc>
+    <xhtml:link rel="alternate" hreflang="es-AR" href="https://www.pawpi.info/negocios/ayuda/primeros-pasos"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://www.pawpi.info/negocios/ayuda/primeros-pasos?lang=en"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.pawpi.info/negocios/ayuda/primeros-pasos"/>
+  </url>
+  <url>
+    <loc>https://www.pawpi.info/negocios/ayuda/equipo-y-roles</loc>
+    <xhtml:link rel="alternate" hreflang="es-AR" href="https://www.pawpi.info/negocios/ayuda/equipo-y-roles"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://www.pawpi.info/negocios/ayuda/equipo-y-roles?lang=en"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.pawpi.info/negocios/ayuda/equipo-y-roles"/>
+  </url>
+  <url>
+    <loc>https://www.pawpi.info/negocios/ayuda/equipo-y-roles?lang=en</loc>
+    <xhtml:link rel="alternate" hreflang="es-AR" href="https://www.pawpi.info/negocios/ayuda/equipo-y-roles"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://www.pawpi.info/negocios/ayuda/equipo-y-roles?lang=en"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.pawpi.info/negocios/ayuda/equipo-y-roles"/>
+  </url>
+  <url>
+    <loc>https://www.pawpi.info/negocios/ayuda/mi-tienda</loc>
+    <xhtml:link rel="alternate" hreflang="es-AR" href="https://www.pawpi.info/negocios/ayuda/mi-tienda"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://www.pawpi.info/negocios/ayuda/mi-tienda?lang=en"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.pawpi.info/negocios/ayuda/mi-tienda"/>
+  </url>
+  <url>
+    <loc>https://www.pawpi.info/negocios/ayuda/mi-tienda?lang=en</loc>
+    <xhtml:link rel="alternate" hreflang="es-AR" href="https://www.pawpi.info/negocios/ayuda/mi-tienda"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://www.pawpi.info/negocios/ayuda/mi-tienda?lang=en"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.pawpi.info/negocios/ayuda/mi-tienda"/>
+  </url>
+  <url>
+    <loc>https://www.pawpi.info/negocios/ayuda/servicios-y-productos</loc>
+    <xhtml:link rel="alternate" hreflang="es-AR" href="https://www.pawpi.info/negocios/ayuda/servicios-y-productos"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://www.pawpi.info/negocios/ayuda/servicios-y-productos?lang=en"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.pawpi.info/negocios/ayuda/servicios-y-productos"/>
+  </url>
+  <url>
+    <loc>https://www.pawpi.info/negocios/ayuda/servicios-y-productos?lang=en</loc>
+    <xhtml:link rel="alternate" hreflang="es-AR" href="https://www.pawpi.info/negocios/ayuda/servicios-y-productos"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://www.pawpi.info/negocios/ayuda/servicios-y-productos?lang=en"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.pawpi.info/negocios/ayuda/servicios-y-productos"/>
+  </url>
+  <url>
+    <loc>https://www.pawpi.info/negocios/ayuda/mi-sitio-web</loc>
+    <xhtml:link rel="alternate" hreflang="es-AR" href="https://www.pawpi.info/negocios/ayuda/mi-sitio-web"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://www.pawpi.info/negocios/ayuda/mi-sitio-web?lang=en"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.pawpi.info/negocios/ayuda/mi-sitio-web"/>
+  </url>
+  <url>
+    <loc>https://www.pawpi.info/negocios/ayuda/mi-sitio-web?lang=en</loc>
+    <xhtml:link rel="alternate" hreflang="es-AR" href="https://www.pawpi.info/negocios/ayuda/mi-sitio-web"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://www.pawpi.info/negocios/ayuda/mi-sitio-web?lang=en"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.pawpi.info/negocios/ayuda/mi-sitio-web"/>
+  </url>
+  <url>
+    <loc>https://www.pawpi.info/negocios/ayuda/horarios-y-calendario</loc>
+    <xhtml:link rel="alternate" hreflang="es-AR" href="https://www.pawpi.info/negocios/ayuda/horarios-y-calendario"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://www.pawpi.info/negocios/ayuda/horarios-y-calendario?lang=en"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.pawpi.info/negocios/ayuda/horarios-y-calendario"/>
+  </url>
+  <url>
+    <loc>https://www.pawpi.info/negocios/ayuda/horarios-y-calendario?lang=en</loc>
+    <xhtml:link rel="alternate" hreflang="es-AR" href="https://www.pawpi.info/negocios/ayuda/horarios-y-calendario"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://www.pawpi.info/negocios/ayuda/horarios-y-calendario?lang=en"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.pawpi.info/negocios/ayuda/horarios-y-calendario"/>
+  </url>
+  <url>
+    <loc>https://www.pawpi.info/negocios/ayuda/reservas</loc>
+    <xhtml:link rel="alternate" hreflang="es-AR" href="https://www.pawpi.info/negocios/ayuda/reservas"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://www.pawpi.info/negocios/ayuda/reservas?lang=en"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.pawpi.info/negocios/ayuda/reservas"/>
+  </url>
+  <url>
+    <loc>https://www.pawpi.info/negocios/ayuda/reservas?lang=en</loc>
+    <xhtml:link rel="alternate" hreflang="es-AR" href="https://www.pawpi.info/negocios/ayuda/reservas"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://www.pawpi.info/negocios/ayuda/reservas?lang=en"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.pawpi.info/negocios/ayuda/reservas"/>
+  </url>
+  <url>
+    <loc>https://www.pawpi.info/negocios/ayuda/conectar-un-calendario</loc>
+    <xhtml:link rel="alternate" hreflang="es-AR" href="https://www.pawpi.info/negocios/ayuda/conectar-un-calendario"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://www.pawpi.info/negocios/ayuda/conectar-un-calendario?lang=en"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.pawpi.info/negocios/ayuda/conectar-un-calendario"/>
+  </url>
+  <url>
+    <loc>https://www.pawpi.info/negocios/ayuda/conectar-un-calendario?lang=en</loc>
+    <xhtml:link rel="alternate" hreflang="es-AR" href="https://www.pawpi.info/negocios/ayuda/conectar-un-calendario"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://www.pawpi.info/negocios/ayuda/conectar-un-calendario?lang=en"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.pawpi.info/negocios/ayuda/conectar-un-calendario"/>
+  </url>
+  <url>
+    <loc>https://www.pawpi.info/negocios/ayuda/mercado-pago</loc>
+    <xhtml:link rel="alternate" hreflang="es-AR" href="https://www.pawpi.info/negocios/ayuda/mercado-pago"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://www.pawpi.info/negocios/ayuda/mercado-pago?lang=en"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.pawpi.info/negocios/ayuda/mercado-pago"/>
+  </url>
+  <url>
+    <loc>https://www.pawpi.info/negocios/ayuda/mercado-pago?lang=en</loc>
+    <xhtml:link rel="alternate" hreflang="es-AR" href="https://www.pawpi.info/negocios/ayuda/mercado-pago"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://www.pawpi.info/negocios/ayuda/mercado-pago?lang=en"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.pawpi.info/negocios/ayuda/mercado-pago"/>
+  </url>
+  <url>
+    <loc>https://www.pawpi.info/negocios/ayuda/donaciones</loc>
+    <xhtml:link rel="alternate" hreflang="es-AR" href="https://www.pawpi.info/negocios/ayuda/donaciones"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://www.pawpi.info/negocios/ayuda/donaciones?lang=en"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.pawpi.info/negocios/ayuda/donaciones"/>
+  </url>
+  <url>
+    <loc>https://www.pawpi.info/negocios/ayuda/donaciones?lang=en</loc>
+    <xhtml:link rel="alternate" hreflang="es-AR" href="https://www.pawpi.info/negocios/ayuda/donaciones"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://www.pawpi.info/negocios/ayuda/donaciones?lang=en"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.pawpi.info/negocios/ayuda/donaciones"/>
+  </url>
+  <url>
+    <loc>https://www.pawpi.info/negocios/ayuda/historia-clinica</loc>
+    <xhtml:link rel="alternate" hreflang="es-AR" href="https://www.pawpi.info/negocios/ayuda/historia-clinica"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://www.pawpi.info/negocios/ayuda/historia-clinica?lang=en"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.pawpi.info/negocios/ayuda/historia-clinica"/>
+  </url>
+  <url>
+    <loc>https://www.pawpi.info/negocios/ayuda/historia-clinica?lang=en</loc>
+    <xhtml:link rel="alternate" hreflang="es-AR" href="https://www.pawpi.info/negocios/ayuda/historia-clinica"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://www.pawpi.info/negocios/ayuda/historia-clinica?lang=en"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.pawpi.info/negocios/ayuda/historia-clinica"/>
+  </url>
+  <url>
+    <loc>https://www.pawpi.info/negocios/ayuda/recordatorios-de-tratamiento</loc>
+    <xhtml:link rel="alternate" hreflang="es-AR" href="https://www.pawpi.info/negocios/ayuda/recordatorios-de-tratamiento"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://www.pawpi.info/negocios/ayuda/recordatorios-de-tratamiento?lang=en"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.pawpi.info/negocios/ayuda/recordatorios-de-tratamiento"/>
+  </url>
+  <url>
+    <loc>https://www.pawpi.info/negocios/ayuda/recordatorios-de-tratamiento?lang=en</loc>
+    <xhtml:link rel="alternate" hreflang="es-AR" href="https://www.pawpi.info/negocios/ayuda/recordatorios-de-tratamiento"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://www.pawpi.info/negocios/ayuda/recordatorios-de-tratamiento?lang=en"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.pawpi.info/negocios/ayuda/recordatorios-de-tratamiento"/>
+  </url>
+  <url>
+    <loc>https://www.pawpi.info/negocios/ayuda/visibilidad-en-google-e-ia</loc>
+    <xhtml:link rel="alternate" hreflang="es-AR" href="https://www.pawpi.info/negocios/ayuda/visibilidad-en-google-e-ia"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://www.pawpi.info/negocios/ayuda/visibilidad-en-google-e-ia?lang=en"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.pawpi.info/negocios/ayuda/visibilidad-en-google-e-ia"/>
+  </url>
+  <url>
+    <loc>https://www.pawpi.info/negocios/ayuda/visibilidad-en-google-e-ia?lang=en</loc>
+    <xhtml:link rel="alternate" hreflang="es-AR" href="https://www.pawpi.info/negocios/ayuda/visibilidad-en-google-e-ia"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://www.pawpi.info/negocios/ayuda/visibilidad-en-google-e-ia?lang=en"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.pawpi.info/negocios/ayuda/visibilidad-en-google-e-ia"/>
+  </url>
+  <url>
+    <loc>https://www.pawpi.info/negocios/ayuda/hacelo-por-voz</loc>
+    <xhtml:link rel="alternate" hreflang="es-AR" href="https://www.pawpi.info/negocios/ayuda/hacelo-por-voz"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://www.pawpi.info/negocios/ayuda/hacelo-por-voz?lang=en"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.pawpi.info/negocios/ayuda/hacelo-por-voz"/>
+  </url>
+  <url>
+    <loc>https://www.pawpi.info/negocios/ayuda/hacelo-por-voz?lang=en</loc>
+    <xhtml:link rel="alternate" hreflang="es-AR" href="https://www.pawpi.info/negocios/ayuda/hacelo-por-voz"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://www.pawpi.info/negocios/ayuda/hacelo-por-voz?lang=en"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.pawpi.info/negocios/ayuda/hacelo-por-voz"/>
+  </url>
 </urlset>

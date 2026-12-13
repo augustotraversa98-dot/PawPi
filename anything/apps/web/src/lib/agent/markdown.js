@@ -7,6 +7,16 @@ import { GET_APP_TITLES, LEGAL_TITLES } from "@/lib/legal/titles";
 import { sectionLink } from "@/lib/home/sectionLinks";
 import { LANDING_PATHS, LANDING_UPDATED, landingByPath, landingBySlug } from "@/lib/landings/pages";
 import { guideShot, landingGallery, landingShot } from "@/lib/landings/shots";
+import {
+  HELP_ARTICLES,
+  HELP_CATEGORIES,
+  HELP_INDEX,
+  HELP_PATH,
+  HELP_PATHS,
+  HELP_UPDATED,
+  helpArticlesInCategory,
+  helpByPath,
+} from "@/lib/help/articles";
 import privacyEn from "@/content/legal/privacy.en.md?raw";
 import privacyEs from "@/content/legal/privacy.es.md?raw";
 import termsEn from "@/content/legal/terms.en.md?raw";
@@ -122,12 +132,60 @@ function landingMarkdown(page, lang) {
   ].join("\n\n");
 }
 
+// The business help center (lib/help/articles.js): the index lists every guide; a guide is its steps, tips and FAQ.
+const HELP_LABELS = {
+  es: { steps: "Paso a paso", tips: "Para tener en cuenta", faq: "Preguntas frecuentes", related: "Guías relacionadas", panel: "Abrir en el panel", contact: "Contacto", updated: "Última actualización" },
+  en: { steps: "Step by step", tips: "Good to know", faq: "Frequently asked questions", related: "Related guides", panel: "Open in the panel", contact: "Contact", updated: "Last updated" },
+};
+
+function helpMarkdown(found, lang) {
+  const L = HELP_LABELS[lang];
+  const query = lang === "en" ? "?lang=en" : "";
+  const link = (path) => `${SITE_URL}${path}${query}`;
+  const footer = [`## ${L.contact}`, "support@pawpi.info", `_${L.updated}: ${HELP_UPDATED}_`];
+  if (found.kind === "index") {
+    const t = HELP_INDEX[lang];
+    return [
+      `# ${t.h1}`,
+      t.intro,
+      ...HELP_CATEGORIES.flatMap((c) => [
+        `## ${c[lang]}`,
+        helpArticlesInCategory(c.key)
+          .map((a) => `- [${a[lang].title}](${link(a.path)}): ${a[lang].description}`)
+          .join("\n"),
+      ]),
+      ...footer,
+    ].join("\n\n");
+  }
+  const { article } = found;
+  const t = article[lang];
+  return [
+    `# ${t.title}`,
+    t.intro,
+    `## ${L.steps}`,
+    t.steps.map((s, i) => `${i + 1}. **${s.title}.** ${s.body}`).join("\n"),
+    ...(t.tips?.length ? [`## ${L.tips}`, t.tips.map((tip) => `- ${tip}`).join("\n")] : []),
+    `## ${L.faq}`,
+    ...t.faq.map(({ q, a }) => `### ${q}\n\n${a}`),
+    `## ${L.related}`,
+    article.related
+      .map((slug) => HELP_ARTICLES.find((a) => a.slug === slug))
+      .map((a) => `- [${a[lang].title}](${link(a.path)})`)
+      .join("\n"),
+    `[${HELP_INDEX[lang].menu}](${link(HELP_PATH)}) · [${L.panel}](${link(article.panel)})`,
+    ...footer,
+  ].join("\n\n");
+}
+
 // Pages that have a markdown version, by path.
-export const MARKDOWN_PATHS = ["/", "/privacy", "/terms", "/eula", "/support", "/child-safety", ...LANDING_PATHS];
+export const MARKDOWN_PATHS = ["/", "/privacy", "/terms", "/eula", "/support", "/child-safety", ...LANDING_PATHS, ...HELP_PATHS];
 
 export function markdownPage(path, lang) {
   const landing = landingByPath(path);
-  const body = landing
+  const help = landing ? null : helpByPath(path);
+  const body = help
+    ? helpMarkdown(help, lang)
+    : landing
     ? landingMarkdown(landing, lang)
     : path === "/"
       ? homeMarkdown(lang)

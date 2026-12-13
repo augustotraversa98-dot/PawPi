@@ -3,6 +3,7 @@ import { APP_STORE_ID, SITE_URL, appStoreUrl } from "@/lib/brand/tokens";
 import { HOME_COPY } from "@/lib/home/copy";
 import { LEGAL_DESCRIPTIONS, LEGAL_TITLES } from "@/lib/legal/titles";
 import { landingByPath } from "@/lib/landings/pages";
+import { helpByPath } from "@/lib/help/articles";
 import { ORGANIZATION } from "@/lib/landings/meta";
 import { DEFAULT_VISITOR_LANG, htmlLang, isVisitorLangPath, langParam } from "@/lib/publicPet/lang";
 
@@ -10,12 +11,13 @@ import { DEFAULT_VISITOR_LANG, htmlLang, isVisitorLangPath, langParam } from "@/
 // Safari's smart banner read the raw document and never run our scripts. components/brand/PublicHead.jsx
 // renders it from root.tsx, and it is the only owner of these tags (no page calls useDocumentHead for them).
 
-// The public marketing/legal pages, plus every use-case landing page (lib/landings/pages.js).
+// The public marketing/legal pages, plus every use-case landing page (lib/landings/pages.js) and the business
+// help center (lib/help/articles.js).
 const PUBLIC_PATHS = ["/", "/privacy", "/terms", "/eula", "/support", "/child-safety"];
 
 export function isPublicPath(pathname) {
   const path = String(pathname || "").replace(/(.)\/+$/, "$1");
-  return PUBLIC_PATHS.includes(path) || landingByPath(path) != null;
+  return PUBLIC_PATHS.includes(path) || landingByPath(path) != null || helpByPath(path) != null;
 }
 
 // Pages under /p/ (pet tag, vet card) open for anyone holding the private link and show one pet's data,

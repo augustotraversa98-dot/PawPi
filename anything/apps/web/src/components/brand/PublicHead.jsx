@@ -7,6 +7,7 @@ import {
   publicPageHead,
 } from "@/lib/home/meta";
 import { buildLandingHead } from "@/lib/landings/meta";
+import { buildHelpHead } from "@/lib/help/meta";
 
 // Server-rendered <head> tags for the public pages (rendered inside <head> by root.tsx): Safari's smart
 // app banner everywhere public; title, description, canonical and hreflang on the homepage and the
@@ -17,7 +18,8 @@ export default function PublicHead({ pathname, search }) {
   if (isPrivateLinkPath(pathname)) return <meta name="robots" content="noindex, nofollow" />;
   if (!isPublicPath(pathname)) return null;
   const isHome = pathname === "/";
-  const landing = buildLandingHead(pathname, search);
+  // A landing page and a help guide share one head shape (title, meta, links, JSON-LD).
+  const landing = buildLandingHead(pathname, search) ?? buildHelpHead(pathname, search);
   const page = landing ? null : publicPageHead(pathname, search);
 
   return (

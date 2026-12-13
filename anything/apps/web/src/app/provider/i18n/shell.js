@@ -4,6 +4,7 @@ export default {
   en: {
     brand: "PawPi Provider",
     publicSite: "PawPi website",
+    help: "Help and guides",
     openMenu: "Open menu",
     closeMenu: "Close menu",
     signOut: "Sign out",
@@ -57,6 +58,7 @@ export default {
   es: {
     brand: "PawPi Negocios",
     publicSite: "Sitio de PawPi",
+    help: "Ayuda y guías",
     openMenu: "Abrir menú",
     closeMenu: "Cerrar menú",
     signOut: "Cerrar sesión",
