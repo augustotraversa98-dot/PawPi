@@ -82,7 +82,7 @@ export function Chip({ label }) {
 
 // The dog-profile card (ticket 2.86): the cover photo on TOP, then — BELOW it, so the dog is fully
 // visible (NOT overlaid) — the name, a basic-info row (age · size · gender), the distance, and a
-// "See more" affordance. `grid` renders the compact half-width variant for the browse grid.
+// "See more" button into the full pet page (Tats 2026-12-13: the store shows only the main photo + main details). `grid` renders the compact half-width variant for the browse grid.
 export function DogProfileCard({ listing, onPress, grid = false }) {
   const { t } = useTranslation();
   const photo = Array.isArray(listing.photo_urls) ? listing.photo_urls[0] : null;
@@ -144,7 +144,7 @@ export function DogProfileCard({ listing, onPress, grid = false }) {
           >
             {listing.name}
           </Text>
-          <Text style={[TYPE.footnote, { color: COLORS.mutedBrown, marginTop: 2 }]} numberOfLines={1}>
+          <Text style={[TYPE.footnote, { color: COLORS.mutedBrown, marginTop: 2 }]} numberOfLines={2}>
             {info || t("adoption.listing.detailsInside")}
           </Text>
           {km != null ? (
@@ -155,22 +155,24 @@ export function DogProfileCard({ listing, onPress, grid = false }) {
               </Text>
             </View>
           ) : null}
-          {!grid ? (
-            <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6, marginTop: SPACING.sm + 2 }}>
-              {listing.placement_type === "foster" ? <Chip label={t("adoption.listing.chipFoster")} /> : null}
-              {listing.placement_type === "both" ? <Chip label={t("adoption.listing.chipAdoptOrFoster")} /> : null}
-              {listing.energy_level ? <Chip label={enumLabel(t, "energy", listing.energy_level)} /> : null}
-              {listing.good_with_kids === true ? <Chip label={t("adoption.listing.chipGoodWithKids")} /> : null}
-            </View>
-          ) : null}
-          <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginTop: SPACING.sm + 2 }}>
-            <Text style={[TYPE.footnote, { color: COLORS.coral, fontWeight: "700" }]} numberOfLines={1}>
-              {money(listing.adoption_fee_cents, listing.currency, t)}
+          {/* The store shows the main photo + main details only; everything else lives inside the pet page. */}
+          <View
+            testID={`see-more-${listing.id}`}
+            style={{
+              flexDirection: "row",
+              alignItems: "center",
+              justifyContent: "center",
+              gap: 2,
+              marginTop: SPACING.md,
+              paddingVertical: SPACING.sm,
+              borderRadius: RADIUS.control,
+              backgroundColor: COLORS.coral + "14",
+            }}
+          >
+            <Text style={[TYPE.subhead, { flexShrink: 1, fontWeight: "800", color: COLORS.coral }]} numberOfLines={1}>
+              {t("adoption.listing.seeMore")}
             </Text>
-            <View style={{ flexDirection: "row", alignItems: "center", gap: 2 }}>
-              <Text style={[TYPE.footnote, { flexShrink: 1, fontWeight: "700", color: COLORS.warmBrown }]}>{t("adoption.listing.seeMore")}</Text>
-              <ChevronRight size={16} color={COLORS.warmBrown} />
-            </View>
+            <ChevronRight size={16} color={COLORS.coral} />
           </View>
         </View>
       </Card>
