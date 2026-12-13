@@ -29,6 +29,8 @@ describe("buildAssistantMessage", () => {
     expect(item.additionalProperties).toBe(false);
     expect(item.required.sort()).toEqual(Object.keys(item.properties).sort());
     expect(SYSTEM_PROMPT).toContain("DATA");
+    expect(SYSTEM_PROMPT).toContain("pawpi-sites-taste");
+    expect(SYSTEM_PROMPT).toContain("no exclamation marks");
   });
 });
 
