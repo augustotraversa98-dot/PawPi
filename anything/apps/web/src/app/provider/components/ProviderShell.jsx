@@ -22,6 +22,7 @@ import {
   Pill,
   Shield,
   Globe,
+  LifeBuoy,
   Menu,
   X,
   LogOut,
@@ -239,7 +240,7 @@ function Sidebar({
   className = "flex",
   onNavigate,
 }) {
-  const { t } = useProviderCopy(shellCopy);
+  const { t, lang } = useProviderCopy(shellCopy);
   // The left nav lists ONLY the sections this business offers: a capability-gated
   // section shows when its offering is selected on the Business Profile, structural
   // sections always show, and there is no "reveal everything" override. Filter first,
@@ -286,6 +287,14 @@ function Sidebar({
         >
           <Globe className="h-4 w-4" aria-hidden="true" />
           {t.publicSite}
+        </Link>
+        {/* The business help center (lib/help/articles.js), in the panel's language. */}
+        <Link
+          to={{ pathname: "/negocios/ayuda", search: lang === "en" ? "?lang=en" : "" }}
+          className="mt-2 flex items-center gap-1.5 text-sm font-semibold text-[#7A6254] underline underline-offset-2 hover:text-[#3B241B]"
+        >
+          <LifeBuoy className="h-4 w-4" aria-hidden="true" />
+          {t.help}
         </Link>
       </div>
 

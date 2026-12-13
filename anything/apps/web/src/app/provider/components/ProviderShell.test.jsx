@@ -168,8 +168,10 @@ describe("ProviderShell foundation", () => {
     // In this order.
     const navLinks = within(screen.getByRole("navigation")).getAllByRole("link").map((a) => a.textContent);
     expect(navLinks).toEqual(labels);
-    // The nav items, plus the labelled link back to the public site (the logo duplicate is aria-hidden).
-    expect(screen.getAllByRole("link")).toHaveLength(labels.length + 1);
+    // The nav items, plus the labelled links to the public site and to the help center (the logo duplicate is
+    // aria-hidden).
+    expect(screen.getAllByRole("link")).toHaveLength(labels.length + 2);
+    expect(screen.getByRole("link", { name: "Help and guides" })).toHaveAttribute("href", "/negocios/ayuda?lang=en");
     const site = screen.getByRole("link", { name: "PawPi website" });
     expect(site).toHaveAttribute("href", "/");
     // Visible text, not just an aria-label on the logo: a signed-in business has to be able to see the way out.

@@ -4,12 +4,13 @@
 // script can load it with plain Node.
 import { SITE_URL, appStoreUrl } from "../brand/tokens.js";
 import { LANDING_GROUPS, LANDING_PAGES, landingBySlug, landingsInGroup } from "./pages.js";
+import { HELP_ARTICLES, HELP_INDEX, HELP_PATH, HELP_PATHS } from "../help/articles.js";
 
-// Home and the legal/support pages, then every landing page.
+// Home and the legal/support pages, then every landing page, then the business help center.
 const STATIC_PATHS = ["/", "/privacy", "/terms", "/eula", "/support", "/child-safety"];
 
 export function sitemapPaths() {
-  return [...STATIC_PATHS, ...LANDING_PAGES.map((p) => p.path)];
+  return [...STATIC_PATHS, ...LANDING_PAGES.map((p) => p.path), ...HELP_PATHS];
 }
 
 function urlEntry(loc, es, en) {
@@ -70,6 +71,17 @@ export function buildLlmsTxt() {
     }
     lines.push("");
   }
+  const helpEs = `${SITE_URL}${HELP_PATH}`;
+  lines.push(
+    `## ${HELP_INDEX.en.menu}`,
+    "",
+    `- [${HELP_INDEX.en.menu}](${helpEs}?lang=en): ${HELP_INDEX.en.description} (Spanish: ${helpEs})`,
+    ...HELP_ARTICLES.map((a) => {
+      const es = `${SITE_URL}${a.path}`;
+      return `- [${a.en.title}](${es}?lang=en): ${a.en.description} (Spanish: ${es})`;
+    }),
+    "",
+  );
   lines.push(
     "## Pet businesses for agents",
     "",

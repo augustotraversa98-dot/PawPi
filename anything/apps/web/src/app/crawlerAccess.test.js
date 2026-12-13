@@ -130,7 +130,9 @@ describe("sitemap.xml", () => {
     for (const loc of locs) {
       const { pathname, search } = new URL(loc);
       for (const [, allowed] of PARSERS) expect(allowed(pathname + search)).toBe(true);
-      expect(existsSync(resolve(root, `src/app${pathname.replace(/\/$/, "")}/page.jsx`))).toBe(true);
+      // A help guide is served by the one /negocios/ayuda/[slug] page.
+      const route = pathname.replace(/\/$/, "").replace(/^\/negocios\/ayuda\/[^/]+$/, "/negocios/ayuda/[slug]");
+      expect(existsSync(resolve(root, `src/app${route}/page.jsx`))).toBe(true);
     }
   });
 });

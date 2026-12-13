@@ -17,6 +17,7 @@ const LABELS = {
     business: "Negocios",
     listBusiness: "Listá tu negocio",
     businessSignin: "Iniciar sesión de negocio",
+    businessHelp: "Ayuda para negocios",
     legal: "Legal y ayuda",
     privacy: "Privacidad",
     terms: "Términos",
@@ -34,6 +35,7 @@ const LABELS = {
     business: "Business",
     listBusiness: "List your business",
     businessSignin: "Business sign in",
+    businessHelp: "Help for businesses",
     legal: "Legal & help",
     privacy: "Privacy",
     terms: "Terms",
@@ -168,6 +170,7 @@ export default function SiteFooter() {
               items={[
                 page("/account/signup", t.listBusiness),
                 page("/account/signin", t.businessSignin),
+                page("/negocios/ayuda", t.businessHelp),
               ]}
             />
             <Column
