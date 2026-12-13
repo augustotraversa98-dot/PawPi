@@ -15,9 +15,34 @@ vi.mock("@/app/api/utils/enrichment/isolatedSheet", () => ({
 
 const { parsePrivateMediaKey, createSignedMediaUrl } = await import("@/app/api/utils/mediaAccess");
 const { readSheetIsolated } = await import("@/app/api/utils/enrichment/isolatedSheet");
-const { detectImportKind, parseImportFile, readImportBytes, PARSE_LIMITS } = await import("./clinicImportParse");
+const { declaredInflatedBytes, detectImportKind, parseImportFile, readImportBytes, PARSE_LIMITS } =
+  await import("./clinicImportParse");
 
 const utf8 = (text) => new TextEncoder().encode(text);
+
+/** A minimal zip whose central directory DECLARES `uncompressed` bytes for one entry. Nothing in it is compressed. */
+function zipDeclaring(uncompressed) {
+  const name = "xl/worksheets/sheet1.xml";
+  const central = new Uint8Array(46 + name.length);
+  const cv = new DataView(central.buffer);
+  cv.setUint32(0, 0x02014b50, true);
+  cv.setUint32(24, uncompressed >>> 0, true);
+  cv.setUint16(28, name.length, true);
+  central.set([...name].map((c) => c.charCodeAt(0)), 46);
+
+  const eocd = new Uint8Array(22);
+  const ev = new DataView(eocd.buffer);
+  ev.setUint32(0, 0x06054b50, true);
+  ev.setUint16(8, 1, true); // entries on this disk
+  ev.setUint16(10, 1, true); // entries in total
+  ev.setUint32(12, central.length, true);
+  ev.setUint32(16, 0, true); // the directory starts at byte 0
+
+  const out = new Uint8Array(central.length + eocd.length);
+  out.set(central, 0);
+  out.set(eocd, central.length);
+  return out;
+}
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -180,6 +205,43 @@ describe("parseImportFile", () => {
     expect(result.headers).toEqual(["Nombre"]);
     expect(Object.keys(result.rows[0])).toEqual(["Nombre"]);
     expect({}.x).toBeUndefined();
+  });
+
+  it("reads a Windows-1252 export rather than turning Muñoz into Mu?oz", async () => {
+    // What an older Excel on Windows writes: one byte per character, 0xF1 for ñ.
+    const latin1 = new Uint8Array([
+      ...[..."Nombre,Mascota\n"].map((c) => c.charCodeAt(0)),
+      ...[..."Mu"].map((c) => c.charCodeAt(0)),
+      0xf1,
+      ...[..."oz,Luna\n"].map((c) => c.charCodeAt(0)),
+    ]);
+    const result = await parseImportFile({ filename: "c.csv", bytes: latin1 });
+    expect(result.rows[0].Nombre).toBe("Muñoz");
+  });
+
+  it("still reads a proper UTF-8 export as UTF-8", async () => {
+    const result = await parseImportFile({ filename: "c.csv", bytes: utf8("Nombre,Mascota\nMuñoz,Luna\n") });
+    expect(result.rows[0].Nombre).toBe("Muñoz");
+  });
+
+  it("refuses a spreadsheet that says it unpacks to hundreds of megabytes", async () => {
+    const bomb = zipDeclaring(PARSE_LIMITS.maxInflatedBytes + 1);
+    const result = await parseImportFile({ filename: "bomb.xlsx", bytes: bomb });
+    expect(result.error).toBe("file_too_big_unpacked");
+    // Refused BEFORE a parser is given the bytes: the worker's memory ceiling is the net, not the plan.
+    expect(readSheetIsolated).not.toHaveBeenCalled();
+  });
+
+  it("lets an ordinary spreadsheet through", async () => {
+    readSheetIsolated.mockResolvedValue({ rows: [{ Mascota: "Mango" }] });
+    const ordinary = zipDeclaring(2 * 1024 * 1024);
+    const result = await parseImportFile({ filename: "ok.xlsx", bytes: ordinary });
+    expect(result.error).toBeUndefined();
+    expect(result.rows).toHaveLength(1);
+  });
+
+  it("does not pretend to know the size of something that is not a zip", async () => {
+    expect(declaredInflatedBytes(utf8("not a zip at all"))).toBeNull();
   });
 
   it("does not throw when the parser itself blows up on a crafted file", async () => {

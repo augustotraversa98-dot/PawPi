@@ -6,6 +6,7 @@ import { withRequestContext } from "@/app/api/utils/requestContext";
 import { clinicUnavailableResponse, isMissingClinicTable } from "@/app/api/utils/clinicFile";
 import { buildDraft, guessMapping, mappedShape, summarize } from "@/app/api/utils/clinicImportMapping";
 import { parseImportFile, readImportBytes } from "@/app/api/utils/clinicImportParse";
+import { enforceRateLimit } from "@/app/api/utils/rateLimit";
 
 // The vet import (migration 0212).
 //   GET  — this clinic's imports, newest first
@@ -62,6 +63,7 @@ const PARSE_ERRORS = {
   kind_not_supported_yet: "We can't read that kind of file yet. Send a CSV or an Excel file.",
   kind_unknown: "That file isn't a CSV or an Excel file.",
   file_unreadable: "That file couldn't be read.",
+  file_too_big_unpacked: "That file unpacks to far more than we can read. Export it again as a CSV.",
   file_empty: "That file has no rows.",
   no_headers: "That file has no column headings in its first row.",
 };
@@ -71,6 +73,12 @@ async function POST(request, { params }) {
     const a = await authorize(params);
     if (a.response) return a.response;
     const { providerId, userId } = a;
+
+    // Reading a file parses it in a worker thread and writes thousands of rows: the most expensive thing a business
+    // can ask for, and the thing to cap so one account cannot feed us the same unpacking file over and over.
+    const limited = await enforceRateLimit("clinic_import_create", request, { userId });
+    if (limited) return limited;
+
     const body = await request.json().catch(() => ({}));
     const key = typeof body.key === "string" ? body.key.slice(0, 300) : "";
     const filename = typeof body.filename === "string" ? body.filename.trim().slice(0, 255) : "";

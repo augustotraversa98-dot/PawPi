@@ -52,7 +52,46 @@ export const PARSE_LIMITS = Object.freeze({
   maxBytes: 25 * 1024 * 1024, // the business-file upload cap
   fetchTimeoutMs: 30000,
   maxRows: IMPORT_LIMITS.maxRows,
+  // What the file is allowed to become once unpacked. An .xlsx is a zip, and a small one can be built to unpack to
+  // hundreds of megabytes: a 0.4 MB file was measured using ~440 MB of the worker's heap. The worker's own memory
+  // ceiling caught that one and died cleanly, but a death is still a file that beat us, and a bigger one would cost
+  // more. The zip SAYS how big each part will be, so the cheapest check is to read that and refuse first.
+  maxInflatedBytes: 200 * 1024 * 1024,
 });
+
+/**
+ * What a zip claims it will unpack to, read from its own central directory, or null when this is not a readable zip.
+ *
+ * Only the sizes are read, nothing is decompressed. A zip ends with an End Of Central Directory record, which says
+ * where the directory starts; each entry there carries its uncompressed size. A file that lies about them cannot lie
+ * downwards for long — the worker's memory ceiling is still behind this — but one that declares a bomb is refused
+ * before a parser ever touches it.
+ */
+export function declaredInflatedBytes(bytes) {
+  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  // The EOCD is at the end, after a comment of up to 64 KiB. Scan back for its signature.
+  const from = Math.max(0, bytes.byteLength - 66560);
+  let eocd = -1;
+  for (let i = bytes.byteLength - 22; i >= from; i -= 1) {
+    if (view.getUint32(i, true) === 0x06054b50) {
+      eocd = i;
+      break;
+    }
+  }
+  if (eocd < 0) return null;
+  const entries = view.getUint16(eocd + 10, true);
+  let at = view.getUint32(eocd + 16, true);
+  let total = 0;
+  for (let n = 0; n < entries; n += 1) {
+    if (at + 46 > bytes.byteLength || view.getUint32(at, true) !== 0x02014b50) return null;
+    total += view.getUint32(at + 24, true); // uncompressed size
+    const nameLen = view.getUint16(at + 28, true);
+    const extraLen = view.getUint16(at + 30, true);
+    const commentLen = view.getUint16(at + 32, true);
+    at += 46 + nameLen + extraLen + commentLen;
+  }
+  return total;
+}
 
 /** csv | xlsx | pdf | image | unknown, from the filename first and the mime type second. */
 export function detectImportKind({ filename, mimeType } = {}) {
@@ -80,12 +119,28 @@ export async function readImportBytes(key, providerId) {
   return bytes.byteLength > 0 && bytes.byteLength <= PARSE_LIMITS.maxBytes ? bytes : null;
 }
 
+/**
+ * The file's text. UTF-8 first; where that leaves replacement characters, Windows-1252 instead.
+ *
+ * An export written by an older Excel on Windows is Latin-1, and decoding it as UTF-8 turns "Muñoz" into "Mu?oz" —
+ * a name, silently corrupted, in a medical record. A real UTF-8 file never decodes to U+FFFD, so its presence is
+ * the signal; windows-1252 maps every byte, so the second attempt cannot fail.
+ */
+function decodeText(bytes) {
+  const utf8 = new TextDecoder("utf-8").decode(bytes);
+  if (!utf8.includes("\uFFFD")) return utf8;
+  try {
+    return new TextDecoder("windows-1252").decode(bytes);
+  } catch {
+    return utf8;
+  }
+}
+
 async function parseCsv(bytes) {
   const Papa = (await import("papaparse")).default;
-  // A vet's CSV out of Excel is often latin1 and semicolon-separated; papaparse works the delimiter out itself, and
-  // the replacement characters a wrong encoding leaves are visible to the vet in the preview rather than silently
-  // changing a name.
-  const text = new TextDecoder("utf-8").decode(bytes);
+  // A vet's CSV out of Excel is often Windows-1252 and semicolon-separated: decodeText handles the encoding and
+  // papaparse works the delimiter out itself.
+  const text = decodeText(bytes);
   const parsed = Papa.parse(text.replace(/^﻿/, ""), {
     header: true,
     skipEmptyLines: "greedy",
@@ -129,6 +184,12 @@ export async function parseImportFile({ bytes, filename, mimeType } = {}) {
   }
   if (kind === "unknown") return { kind, headers: [], rows: [], error: "kind_unknown" };
   if (!bytes || bytes.byteLength === 0) return { kind, headers: [], rows: [], error: "file_unreadable" };
+  if (kind === "xlsx") {
+    const inflated = declaredInflatedBytes(bytes);
+    if (inflated !== null && inflated > PARSE_LIMITS.maxInflatedBytes) {
+      return { kind, headers: [], rows: [], error: "file_too_big_unpacked" };
+    }
+  }
 
   try {
     const { headers, rows } = kind === "csv" ? await parseCsv(bytes) : await parseSheet(bytes);
