@@ -44,26 +44,44 @@ async function GET(request, { params }) {
     const providerId = params.id;
     const userId = await resolveUserId(session.user.id);
     if (userId === null) {
-      return Response.json({ error: "User profile not found" }, { status: 404 });
+      return Response.json(
+        { error: "User profile not found" },
+        { status: 404 },
+      );
     }
 
     // Active-staff gate. A removed/invited/non-member caller is denied here; even if it
     // weren't, the per-row RLS below would still return only this provider's rows.
     await requireProviderRole(providerId, userId, ALL_PROVIDER_ROLES);
 
-    // ── REVENUE (orders 2.3) — paid orders billed to this provider. Total + a 6-month
-    // by-month series (oldest→newest) for the revenue chart. amount_cents is summed; the
-    // currency is the provider's de-facto currency (orders default 'ARS' — surface the
-    // distinct currency so the UI labels it, falling back to 'ARS').
-    const revenueTotalRows = await sql`
+    // SPEED (health sweep 2026-12-13: this was the slowest route, p95 near 5 s): the nine aggregates below are
+    // independent of each other, so they go out together instead of one cross-region round trip each. Statements
+    // on the request transaction are pipelined by porsager, so the whole batch costs about one round trip. The
+    // staff gate above still runs first: a non-staff caller triggers none of these reads.
+    const [
+      revenueTotalRows,
+      revenueByMonth,
+      currencyRows,
+      bookingsByMonth,
+      upcomingBookings,
+      bookingsTotalRows,
+      occupancyRows,
+      ratingRows,
+      topServices,
+    ] = await Promise.all([
+      // ── REVENUE (orders 2.3) — paid orders billed to this provider. Total + a 6-month
+      // by-month series (oldest→newest) for the revenue chart. amount_cents is summed; the
+      // currency is the provider's de-facto currency (orders default 'ARS' — surface the
+      // distinct currency so the UI labels it, falling back to 'ARS').
+      sql`
       SELECT
         COALESCE(SUM(amount_cents), 0)::bigint AS total_cents,
         COUNT(*)::int AS paid_order_count
       FROM orders
       WHERE provider_id = ${providerId} AND status = 'paid'
-    `;
-    // Argentina months (a paid order on the 31st at 22:30 is in that month, not the next UTC one).
-    const revenueByMonth = await sql`
+    `,
+      // Argentina months (a paid order on the 31st at 22:30 is in that month, not the next UTC one).
+      sql`
       SELECT
         to_char(date_trunc('month', created_at AT TIME ZONE 'America/Argentina/Buenos_Aires'), 'YYYY-MM') AS month,
         COALESCE(SUM(amount_cents), 0)::bigint AS revenue_cents,
@@ -75,19 +93,19 @@ async function GET(request, { params }) {
           >= date_trunc('month', now() AT TIME ZONE 'America/Argentina/Buenos_Aires') - interval '5 months'
       GROUP BY 1
       ORDER BY 1 ASC
-    `;
-    const currencyRows = await sql`
+    `,
+      sql`
       SELECT currency, COUNT(*)::int AS n
       FROM orders
       WHERE provider_id = ${providerId} AND status = 'paid'
       GROUP BY currency
       ORDER BY n DESC
       LIMIT 1
-    `;
+    `,
 
-    // ── BOOKINGS (vet_appointments 2.4) — a 6-month by-month booking-volume series + the
-    // UPCOMING confirmed/requested list (next 10, soonest first). Soft-deleted excluded.
-    const bookingsByMonth = await sql`
+      // ── BOOKINGS (vet_appointments 2.4) — a 6-month by-month booking-volume series + the
+      // UPCOMING confirmed/requested list (next 10, soonest first). Soft-deleted excluded.
+      sql`
       SELECT
         to_char(date_trunc('month', appointment_date), 'YYYY-MM') AS month,
         COUNT(*)::int AS booking_count
@@ -97,8 +115,8 @@ async function GET(request, { params }) {
         AND appointment_date >= (date_trunc('month', now()) - interval '5 months')::date
       GROUP BY date_trunc('month', appointment_date)
       ORDER BY date_trunc('month', appointment_date) ASC
-    `;
-    const upcomingBookings = await sql`
+    `,
+      sql`
       SELECT
         va.id,
         va.pet_id,
@@ -120,8 +138,8 @@ async function GET(request, { params }) {
         AND va.booking_status IN ('requested', 'confirmed')
       ORDER BY va.appointment_date ASC, va.appointment_time ASC
       LIMIT 10
-    `;
-    const bookingsTotalRows = await sql`
+    `,
+      sql`
       SELECT
         COUNT(*)::int AS total,
         COUNT(*) FILTER (
@@ -130,30 +148,30 @@ async function GET(request, { params }) {
         )::int AS upcoming
       FROM vet_appointments
       WHERE provider_id = ${providerId} AND deleted_at IS NULL
-    `;
+    `,
 
-    // ── OCCUPANCY (daycare_stays 2.8) — currently on-site (checked_in) + booked-ahead. RLS
-    // scopes per-row to granted pets; the counts reflect what this provider may see.
-    const occupancyRows = await sql`
+      // ── OCCUPANCY (daycare_stays 2.8) — currently on-site (checked_in) + booked-ahead. RLS
+      // scopes per-row to granted pets; the counts reflect what this provider may see.
+      sql`
       SELECT
         COUNT(*) FILTER (WHERE status = 'checked_in')::int AS on_site,
         COUNT(*) FILTER (WHERE status = 'booked')::int AS booked_ahead
       FROM daycare_stays
       WHERE provider_id = ${providerId}
-    `;
+    `,
 
-    // ── RATING (provider_reviews 2.2) — average rating + total reviews.
-    const ratingRows = await sql`
+      // ── RATING (provider_reviews 2.2) — average rating + total reviews.
+      sql`
       SELECT
         COUNT(*)::int AS review_count,
         COALESCE(ROUND(AVG(rating)::numeric, 2), 0) AS avg_rating
       FROM provider_reviews
       WHERE provider_id = ${providerId}
-    `;
+    `,
 
-    // ── TOP SERVICES (vet_appointments × provider_services 2.4) — booking volume per service,
-    // busiest first. Only this provider's own services/bookings; NULL service grouped out.
-    const topServices = await sql`
+      // ── TOP SERVICES (vet_appointments × provider_services 2.4) — booking volume per service,
+      // busiest first. Only this provider's own services/bookings; NULL service grouped out.
+      sql`
       SELECT
         s.id AS service_id,
         s.name AS service_name,
@@ -165,9 +183,13 @@ async function GET(request, { params }) {
       GROUP BY s.id, s.name
       ORDER BY booking_count DESC, s.name ASC
       LIMIT 5
-    `;
+    `,
+    ]);
 
-    const revenue = revenueTotalRows[0] ?? { total_cents: 0, paid_order_count: 0 };
+    const revenue = revenueTotalRows[0] ?? {
+      total_cents: 0,
+      paid_order_count: 0,
+    };
     const bookingsTotals = bookingsTotalRows[0] ?? { total: 0, upcoming: 0 };
     const occupancy = occupancyRows[0] ?? { on_site: 0, booked_ahead: 0 };
     const rating = ratingRows[0] ?? { review_count: 0, avg_rating: 0 };
