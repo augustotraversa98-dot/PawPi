@@ -7,6 +7,8 @@ import {
   clinicUnavailableResponse,
   isMissingClinicTable,
   normalizePatient,
+  patchFields,
+  PATIENT_PATCH_FIELDS,
 } from "@/app/api/utils/clinicFile";
 
 // One patient of the clinic file, with its whole history (migration 0210):
@@ -84,31 +86,42 @@ async function PATCH(request, { params }) {
     const { providerId, patientId } = a;
     const body = await request.json().catch(() => ({}));
 
-    const { patient, error, issues } = normalizePatient(body);
-    if (error) return Response.json({ error, code: error }, { status: 400 });
-
     try {
+      // An edit changes the fields it names and NOTHING else (see the client route): the stored row is read first and
+      // every field the body left out is written back as it stands. Sending a field as null still clears it.
+      const current = await sql`
+        SELECT * FROM clinic_patients
+        WHERE id = ${patientId} AND provider_id = ${providerId} AND deleted_at IS NULL
+        LIMIT 1
+      `;
+      if (current.length === 0) return notFound();
+
+      const { given, merged } = patchFields(current[0], body, PATIENT_PATCH_FIELDS);
+      const { patient, error, issues } = normalizePatient(merged);
+      if (error) return Response.json({ error, code: error }, { status: 400 });
+      const value = (field) => (given.includes(field) ? patient[field] : current[0][field] ?? null);
+
       const rows = await sql`
         UPDATE clinic_patients SET
-          name = ${patient.name},
-          species = ${patient.species},
-          species_key = ${patient.species_key},
-          breed = ${patient.breed},
-          sex = ${patient.sex},
-          birth_date = ${patient.birth_date},
-          weight_kg = ${patient.weight_kg},
-          colour = ${patient.colour},
-          microchip_id = ${patient.microchip_id},
-          neutered = ${patient.neutered},
-          deceased_on = ${patient.deceased_on},
-          notes = ${patient.notes},
-          internal_notes = ${patient.internal_notes},
+          name = ${value("name")},
+          species = ${value("species")},
+          species_key = ${value("species_key")},
+          breed = ${value("breed")},
+          sex = ${value("sex")},
+          birth_date = ${value("birth_date")},
+          weight_kg = ${value("weight_kg")},
+          colour = ${value("colour")},
+          microchip_id = ${value("microchip_id")},
+          neutered = ${value("neutered")},
+          deceased_on = ${value("deceased_on")},
+          notes = ${value("notes")},
+          internal_notes = ${value("internal_notes")},
           updated_at = now()
         WHERE id = ${patientId} AND provider_id = ${providerId} AND deleted_at IS NULL
         RETURNING *
       `;
       if (rows.length === 0) return notFound();
-      return Response.json({ patient: rows[0], issues });
+      return Response.json({ patient: rows[0], issues: issues.filter((i) => given.includes(i.field)) });
     } catch (e) {
       if (isMissingClinicTable(e)) return clinicUnavailableResponse();
       throw e;

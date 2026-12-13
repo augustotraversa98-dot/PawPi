@@ -356,6 +356,13 @@ export function buildDraft(row = {}, mapping = {}) {
       note("client.email", "email_invalid", client.email);
       client.email = null;
     }
+    // A row with a name and nothing else is the one case where rows of one file are joined on the name alone
+    // (see fileGroupKey). Two different Lunas in the same export then become one person, with both animals under
+    // her. That may well be right — the clinic exported them together — but the vet has to be the one who decides,
+    // so the row says so instead of being joined in silence.
+    if (fileGroupKey(client)?.startsWith("name:")) {
+      note("client.name", "client_name_only", client.name);
+    }
   }
 
   // ── the animal ──
@@ -524,7 +531,8 @@ export function summarize(drafts = []) {
       empty += 1;
       continue;
     }
-    const clientKey = clientMatchKeys(draft.client)[0]?.value ?? null;
+    // The SAME key the commit groups by, so the preview promises the number of people the commit will really write.
+    const clientKey = fileGroupKey(draft.client);
     if (clientKey) clients.add(clientKey);
     const patientKey = patientMatchKeys(draft.patient, clientKey)[0]?.value ?? null;
     if (patientKey) patients.add(patientKey);

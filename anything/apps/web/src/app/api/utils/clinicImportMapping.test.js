@@ -415,3 +415,27 @@ describe("summarize", () => {
     expect(summary.flagged).toBe(1);
   });
 });
+
+describe("a person named and nothing else", () => {
+  const mapping = map(["Propietario", "Mascota"]);
+
+  it("says so on the row, because rows of one file are then joined on the name alone", () => {
+    const draft = buildDraft({ Propietario: "Luna Fernández", Mascota: "Mango" }, mapping);
+    expect(draft.issues).toContainEqual({ field: "client.name", code: "client_name_only", value: "Luna Fernández" });
+  });
+
+  it("says nothing when a document, an email or a phone identifies them", () => {
+    const withDoc = map(["Propietario", "DNI", "Mascota"]);
+    const draft = buildDraft({ Propietario: "Luna Fernández", DNI: "30111222", Mascota: "Mango" }, withDoc);
+    expect(draft.issues.map((i) => i.code)).not.toContain("client_name_only");
+  });
+
+  it("counts the people the commit will really write, not one per row", () => {
+    // Two rows, one name, no identifiers: the commit joins them, so the preview must promise ONE person, flagged.
+    const drafts = [
+      buildDraft({ Propietario: "Luna Fernández", Mascota: "Mango" }, mapping),
+      buildDraft({ Propietario: "Luna Fernández", Mascota: "Nina" }, mapping),
+    ];
+    expect(summarize(drafts)).toMatchObject({ clients: 1, patients: 2, flagged: 2 });
+  });
+});

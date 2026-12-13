@@ -347,6 +347,112 @@ describe('files that are hostile, broken or simply big', () => {
     expect(c.visits).toBe(1);
     const [{ name }] = await raw<{ name: string }[]>`select name from clinic_patients`;
     expect(name).toBe('Rocky');
+    // What it says it wrote is what is there: row 1's client was inserted and then rolled back with the row, so it
+    // counts for nothing. Reporting 2 clients with 1 stored is how a vet stops trusting the number.
+    expect(body.written.clients).toBe(1);
+    expect((await countsOf()).clients).toBe(1);
+    // And the reason is a code of ours, never the driver's message: that text quotes the row's own values and the
+    // column and constraint names, and every staff member of the clinic can read this answer.
+    expect(body.failed[0].reason).toBe('date_invalid');
+    expect(JSON.stringify(body.failed)).not.toMatch(/invalid input syntax|clinic_visits|visit_date/i);
+  });
+
+  it('still writes the people of a group whose first row failed', async () => {
+    // One name, no document: the three rows are joined onto one person (see the grouping tests). If the first row
+    // fails after inserting her, her id is gone with the savepoint — caching it would make the other two fail too.
+    const { id } = await read(
+      'Nombre propietario,Mascota,Fecha consulta\n' +
+        'Luna Fernández,Mango,01/03/2026\n' +
+        'Luna Fernández,Nina,02/03/2026\n' +
+        'Luna Fernández,Toby,03/03/2026\n',
+    );
+    await raw`
+      update clinic_import_rows
+      set parsed = jsonb_set(parsed, '{visit,visit_date}', '"not-a-date"')
+      where import_id = ${id} and row_number = 1
+    `;
+    const body = await (await post(`/imports/${id}/commit`)).json();
+    expect(body.failed).toHaveLength(1);
+    expect(body.written).toMatchObject({ clients: 1, patients: 2, visits: 2 });
+    const c = await countsOf();
+    expect(c.clients).toBe(1);
+    expect(c.patients).toBe(2);
+  });
+
+  it('flags a row that names a person and nothing else, instead of joining them in silence', async () => {
+    const { body, id } = await read(
+      'Nombre propietario,Mascota\n' + 'Luna Fernández,Mango\n' + 'Luna Fernández,Nina\n',
+    );
+    // The preview promises ONE person, the number the commit will really write, and flags both rows for the vet.
+    expect(body.summary.clients).toBe(1);
+    expect(body.summary.flagged).toBe(2);
+    const detail = await (await api.request(`/providers/${PROVIDER_ID}/clinic/imports/${id}`)).json();
+    const codes = detail.rows.flatMap((r: any) => (r.issues ?? []).map((i: any) => i.code));
+    expect(codes).toContain('client_name_only');
+  });
+});
+
+describe('editing a client or a patient the import created', () => {
+  /** One client with every field filled in, through the real routes. */
+  async function seedClient() {
+    const res = await post('/clients', {
+      name: 'María González',
+      doc_type: 'dni',
+      doc_number: '30111222',
+      phone: '11 4444 4444',
+      email: 'maria@example.com',
+      address: 'Av. Siempre Viva 742',
+      notes: 'paga a fin de mes',
+    });
+    expect(res.status).toBe(201);
+    return (await res.json()).client.id as number;
+  }
+
+  it('changes only the field the edit names', async () => {
+    const clientId = await seedClient();
+    const res = await patch(`/clients/${clientId}`, { name: 'María G.' });
+    expect(res.status).toBe(200);
+    // Years of a record must not be lost to an edit that never mentioned those fields.
+    expect((await res.json()).client).toMatchObject({
+      name: 'María G.',
+      doc_number: '30111222',
+      phone: '11 4444 4444',
+      email: 'maria@example.com',
+      address: 'Av. Siempre Viva 742',
+      notes: 'paga a fin de mes',
+    });
+  });
+
+  it('still clears a field that is sent as null', async () => {
+    const clientId = await seedClient();
+    const res = await patch(`/clients/${clientId}`, { phone: null });
+    expect(res.status).toBe(200);
+    const body = await res.json();
+    expect(body.client.phone).toBeNull();
+    expect(body.client.email).toBe('maria@example.com');
+  });
+
+  it("keeps a patient's breed and microchip when only the weight is sent", async () => {
+    const clientId = await seedClient();
+    const created = await post('/patients', {
+      client_id: clientId,
+      name: 'Mango',
+      species_key: 'dog',
+      breed: 'Mestizo',
+      microchip_id: '900111222333444',
+      weight_kg: 28,
+    });
+    expect(created.status).toBe(201);
+    const patientId = (await created.json()).patient.id;
+
+    const res = await patch(`/patients/${patientId}`, { weight_kg: 29.5 });
+    expect(res.status).toBe(200);
+    expect((await res.json()).patient).toMatchObject({
+      name: 'Mango',
+      breed: 'Mestizo',
+      microchip_id: '900111222333444',
+      species_key: 'dog',
+    });
   });
 });
 
