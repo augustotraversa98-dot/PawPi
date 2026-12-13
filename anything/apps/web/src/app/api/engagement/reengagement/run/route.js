@@ -173,6 +173,7 @@ async function POST(request) {
           subject,
           text: text + unsubscribeFooter(locale, unsubscribeUrl),
           html,
+          noReply: true,
           headers: {
             "List-Unsubscribe": `<${unsubscribeUrl}>`,
             "List-Unsubscribe-Post": "List-Unsubscribe=One-Click",

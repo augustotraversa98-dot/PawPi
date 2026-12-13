@@ -166,6 +166,14 @@ describe("sendEmail — configured", () => {
     expect(body.html).toBe(MESSAGE.html);
   });
 
+  it("sends no reply_to when the email is marked noReply", async () => {
+    const fetchSpy = vi.spyOn(globalThis, "fetch").mockResolvedValue(new Response("{}", { status: 200 }));
+    await sendEmail({ ...MESSAGE, noReply: true });
+    const body = JSON.parse(fetchSpy.mock.calls[0][1].body);
+    expect(body).not.toHaveProperty("reply_to");
+    expect(body.from).toBe("PawPi <no-reply@pawpi.info>");
+  });
+
   it("omits text/html keys that weren't supplied", async () => {
     const fetchSpy = vi
       .spyOn(globalThis, "fetch")

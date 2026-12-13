@@ -184,7 +184,7 @@ async function POST(request) {
           streak: outcome.streak,
           state: outcome.state,
         });
-        await sendEmail({ to: row.email, subject, text, html });
+        await sendEmail({ to: row.email, subject, text, html, noReply: true });
       }
       sent += 1;
     } catch (error) {

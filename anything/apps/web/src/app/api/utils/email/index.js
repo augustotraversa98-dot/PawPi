@@ -31,7 +31,7 @@ export function redactEmail(addr) {
  * Resend adapter: one authenticated JSON POST. https://resend.com/docs/api-reference/emails
  * Returns the vendor message id on success.
  */
-async function sendViaResend(cfg, { to, subject, text, html, headers }) {
+async function sendViaResend(cfg, { to, subject, text, html, headers, noReply }) {
   const res = await fetch(`${cfg.baseUrl}/emails`, {
     signal: thirdPartySignal(), method: "POST",
     headers: {
@@ -43,7 +43,8 @@ async function sendViaResend(cfg, { to, subject, text, html, headers }) {
       to: [to],
       // `from` is a send-only address with no mailbox behind it, so without this a reply
       // disappears. Points at the one real inbox — see email/config.
-      ...(cfg.replyTo ? { reply_to: cfg.replyTo } : {}),
+      // Automated emails nobody should answer (weekly recap, come-back nudges) pass noReply and go out without one.
+      ...(cfg.replyTo && !noReply ? { reply_to: cfg.replyTo } : {}),
       subject,
       ...(text ? { text } : {}),
       ...(html ? { html } : {}),
@@ -64,10 +65,10 @@ async function sendViaResend(cfg, { to, subject, text, html, headers }) {
 /**
  * Send one transactional email.
  *
- * @param {{ to: string, subject: string, text?: string, html?: string, headers?: Record<string,string> }} message
+ * @param {{ to: string, subject: string, text?: string, html?: string, headers?: Record<string,string>, noReply?: boolean }} message
  * @returns {Promise<{ sent: boolean, reason?: string, id?: string|null }>} never rejects
  */
-export async function sendEmail({ to, subject, text, html, headers }) {
+export async function sendEmail({ to, subject, text, html, headers, noReply = false }) {
   const cfg = emailConfig();
 
   if (!cfg) {
@@ -86,7 +87,7 @@ export async function sendEmail({ to, subject, text, html, headers }) {
       console.error(`[email] unknown EMAIL_PROVIDER "${cfg.provider}" — not sending`);
       return { sent: false, reason: "unknown_provider" };
     }
-    const id = await sendViaResend(cfg, { to, subject, text, html, headers });
+    const id = await sendViaResend(cfg, { to, subject, text, html, headers, noReply });
     return { sent: true, id };
   } catch (error) {
     console.error("[email] send failed:", error?.message);
