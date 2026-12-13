@@ -265,6 +265,20 @@ describe("POST /clinic/patients", () => {
     expect(text(2)).toContain("INSERT INTO clinic_patients");
   });
 
+  it("stores the species key beside the clinic's own word, and reports what it could not take", async () => {
+    arrange([{ ...PATIENT_ROW, species: "Caniche toy", species_key: "dog" }]);
+    const response = await addPatient(
+      req("POST", { name: "Mango", species: "Caniche toy", species_key: "dog", weight_kg: "muy gordo" }),
+      PARAMS,
+    );
+    expect(response.status).toBe(201);
+    const body = await response.json();
+    expect(body.issues).toContainEqual({ field: "weight_kg", code: "weight_unreadable", value: "muy gordo" });
+    expect(text(2)).toContain("species_key");
+    expect(values(2)).toContain("dog");
+    expect(values(2)).toContain("Caniche toy");
+  });
+
   it("refuses a patient with no name", async () => {
     arrange();
     expect((await addPatient(req("POST", { species: "Perro" }), PARAMS)).status).toBe(400);
@@ -324,6 +338,35 @@ describe("POST /clinic/patients/[patientId]/history", () => {
     expect((await response.json()).visit.id).toBe(11);
     expect(text(3)).toContain("INSERT INTO clinic_visits");
     expect(values(3)).toContain("Gastritis");
+  });
+
+  it("stores the visit type and the systems the consultation was about", async () => {
+    arrange([{ id: 9 }], [{ id: 11 }]);
+    const response = await addHistory(
+      req(
+        "POST",
+        { entry: "visit", visit_date: "2026-11-02", visit_type: "checkup", body_systems: ["kidney", "skin"] },
+        url,
+      ),
+      PATIENT_PARAMS,
+    );
+    expect(response.status).toBe(201);
+    expect(text(3)).toContain("visit_type");
+    expect(text(3)).toContain("body_systems");
+    expect(values(3)).toContain("checkup");
+    expect(values(3)).toContainEqual(["kidney", "skin"]);
+  });
+
+  it("stores the vaccine key, so a required-dose check need not compare names", async () => {
+    arrange([{ id: 9 }], [{ id: 12 }]);
+    const response = await addHistory(
+      req("POST", { entry: "treatment", kind: "vaccine", name: "Antirrábica", vaccine_key: "rabies" }, url),
+      PATIENT_PARAMS,
+    );
+    expect(response.status).toBe(201);
+    expect(text(3)).toContain("vaccine_key");
+    expect(values(3)).toContain("rabies");
+    expect(values(3)).toContain("Antirrábica"); // the vet's own word is kept beside it
   });
 
   it("adds a vaccine with its next due date", async () => {
