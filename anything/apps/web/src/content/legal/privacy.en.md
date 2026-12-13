@@ -219,6 +219,16 @@ PostHog without your IP address. We do not use cookies or any third-party script
 count views of pages behind a login or of private shared links, and we do not count anything if your
 browser sends a "Global Privacy Control" or "Do Not Track" signal.
 
+The websites that businesses publish with PawPi (pages under pawpi.info/sitio/) run no script at all, so
+our server counts each page view as it answers it: the page address, the site you came from (only its
+domain), any campaign tags in the link, the page language, the general device type and your country
+(only the two-letter code). To count one person once per site per day, the server makes a code from your
+network address and browser type mixed with a random value that is replaced every day and never stored,
+so the code cannot be traced back to you and cannot link your visits across days or across sites. Your IP
+address itself is not sent to PostHog. When a search engine, an AI assistant (such as ChatGPT, Claude or
+Perplexity) or another automated service reads these pages or our public business directory, we record
+only its name and which page or directory feature it used.
+
 ### Anonymous pet insights
 
 PawPi learns from everything owners log, so the app can get better for every dog. For that we build

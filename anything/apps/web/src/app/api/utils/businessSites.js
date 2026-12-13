@@ -14,6 +14,7 @@ import { loadPublicSite } from "@/lib/sites/load";
 import { renderSiteHtml, renderSiteLlmsTxt, renderSiteMarkdown } from "@/lib/sites/render";
 import { siteToAgentJson } from "@/lib/sites/agentData";
 import { loadOpenSlots } from "@/lib/sites/openSlots";
+import { trackSiteRequest } from "@/lib/telemetry/siteTraffic";
 
 const SITE_PATH = /^\/sitio\/([a-z0-9][a-z0-9-]{0,79})(\/index\.md|\/llms\.txt|\/data\.json|\/adoptar\/([1-9][0-9]{0,9}))?\/?$/;
 
@@ -30,7 +31,7 @@ export function matchSitePath(path) {
   };
 }
 
-export function businessSites({ load = loadPublicSite, slots = loadOpenSlots, origin = SITE_URL } = {}) {
+export function businessSites({ load = loadPublicSite, slots = loadOpenSlots, origin = SITE_URL, track = trackSiteRequest } = {}) {
   return async (c, next) => {
     const method = c.req.method;
     if (method !== "GET" && method !== "HEAD") return next();
@@ -51,6 +52,8 @@ export function businessSites({ load = loadPublicSite, slots = loadOpenSlots, or
     const lang = params.get("lang") === "en" ? "en" : "es";
     // Short shared cache: edits show within a minute, and a burst of visits does not hit the database each time.
     const cache = { "Cache-Control": "public, max-age=60, stale-while-revalidate=300" };
+    // Server-side analytics (lib/telemetry/siteTraffic.js): people's visits and AI agent fetches. Never blocks the page.
+    const count = (format) => track(c.req.raw, { format, slug: route.slug, providerId: model.provider?.id ?? null });
 
     // Free appointments of the next 7 days (the data record and the page's "Your visit" card); a failure leaves them
     // out (null) rather than failing the page.
@@ -65,6 +68,7 @@ export function businessSites({ load = loadPublicSite, slots = loadOpenSlots, or
 
     if (route.kind === "json") {
       const openSlots = await loadSlots();
+      count("json");
       return c.body(JSON.stringify(siteToAgentJson(model, url, { openSlots })), 200, {
         "Content-Type": "application/json; charset=utf-8",
         "Access-Control-Allow-Origin": "*",
@@ -72,15 +76,18 @@ export function businessSites({ load = loadPublicSite, slots = loadOpenSlots, or
       });
     }
     if (route.kind === "llms") {
+      count("llms");
       return c.body(renderSiteLlmsTxt(model, url), 200, { "Content-Type": "text/plain; charset=utf-8", ...cache });
     }
     if (route.kind === "pet") {
       const html = renderSiteHtml(model, { lang, url, bookUrl: appStoreUrl(lang), petId: route.petId });
       if (!html) return next();
+      count("pet");
       return c.body(html, 200, { "Content-Type": "text/html; charset=utf-8", ...cache });
     }
     if (route.kind === "markdown" || prefersMarkdown(c.req.header("accept"))) {
       const markdown = renderSiteMarkdown(model, { lang, url });
+      count("markdown");
       return c.body(markdown, 200, {
         "Content-Type": "text/markdown; charset=utf-8",
         "x-markdown-tokens": String(Math.ceil(markdown.length / 4)),
@@ -98,6 +105,7 @@ export function businessSites({ load = loadPublicSite, slots = loadOpenSlots, or
       petFilter: params.get("f") ?? "all",
       category: params.get("c") ?? null,
     });
+    count("html");
     return c.body(html, 200, {
       "Content-Type": "text/html; charset=utf-8",
       Vary: "Accept",

@@ -15,6 +15,7 @@ import { loadPublicSite, SITE_SLUG_RE } from "@/lib/sites/load";
 import { parseSearchParams, searchLiveSites } from "@/lib/sites/search";
 import { loadOpenSlots } from "@/lib/sites/openSlots";
 import { searchResultToAgentJson, siteToAgentJson } from "@/lib/sites/agentData";
+import { trackSiteRequest } from "@/lib/telemetry/siteTraffic";
 
 export const DIRECTORY_PATH = "/sitios.json";
 export const OPENAPI_PATH = "/openapi.json";
@@ -59,6 +60,7 @@ export function makeDirectory({ search = searchLiveSites, load = loadPublicSite,
 
 export function agentDirectory(deps = {}) {
   const directory = makeDirectory(deps);
+  const track = deps.track ?? trackSiteRequest;
   return async (c, next) => {
     const path = c.req.path;
     const method = c.req.method;
@@ -68,6 +70,7 @@ export function agentDirectory(deps = {}) {
 
     if (path === OPENAPI_PATH) {
       if (method !== "GET" && method !== "HEAD") return next();
+      track(c.req.raw, { format: "openapi" });
       return json(c, OPENAPI, 200, { "Cache-Control": "public, max-age=3600" });
     }
 
@@ -82,6 +85,7 @@ export function agentDirectory(deps = {}) {
         return json(c, { error: "Service unavailable" }, 503, { "Retry-After": "60" });
       }
       if (out.error) return json(c, { error: out.error }, 400);
+      track(c.req.raw, { format: "directory" });
       return json(c, { count: out.results.length, results: out.results }, 200, {
         "Cache-Control": "public, max-age=60, stale-while-revalidate=300",
       });
@@ -102,6 +106,13 @@ export function agentDirectory(deps = {}) {
       return json(c, { jsonrpc: "2.0", id: null, error: { code: -32700, message: "Parse error" } }, 400);
     }
     const response = await handleMcpRequest(body, directory);
+    // Analytics: which MCP methods and tools agents use (lib/telemetry/siteTraffic.js). Arguments are never sent.
+    const call = Array.isArray(body) ? body[0] : body;
+    track(c.req.raw, {
+      format: "mcp",
+      mcpMethod: typeof call?.method === "string" ? call.method : null,
+      mcpTool: call?.method === "tools/call" && typeof call?.params?.name === "string" ? call.params.name : null,
+    });
     if (response === null) return c.body(null, 202, CORS);
     return json(c, response);
   };
