@@ -31,6 +31,9 @@ async function authorize(params) {
   return { userId, providerId: params.id, importId };
 }
 
+/** Rows per statement; see the same constant in the parent route. */
+const ROW_CHUNK = 500;
+
 const notFound = () =>
   Response.json({ error: "import_not_found", code: "import_not_found" }, { status: 404 });
 
@@ -123,32 +126,34 @@ async function PATCH(request, { params }) {
         WHERE import_id = ${importId} AND provider_id = ${providerId}
         ORDER BY row_number ASC
       `;
-      const drafts = [];
-      for (const row of rows) {
-        const draft = buildDraft(row.raw ?? {}, mapping);
-        drafts.push(draft);
-        const status = draft.blocking ? "empty" : draft.issues.length > 0 ? "flagged" : "ready";
+      const drafts = rows.map((row) => buildDraft(row.raw ?? {}, mapping));
+      // One statement per CHUNK of rows: a per-row UPDATE of a 5,000-row import cannot finish inside one request.
+      for (let from = 0; from < rows.length; from += ROW_CHUNK) {
+        const slice = rows.slice(from, from + ROW_CHUNK);
+        const part = drafts.slice(from, from + ROW_CHUNK);
         await sql`
-          UPDATE clinic_import_rows SET
-            parsed = ${JSON.stringify({
-              client: draft.client,
-              patient: draft.patient,
-              visit: draft.visit,
-              treatment: draft.treatment,
-            })},
-            proposed = ${JSON.stringify(draft.proposed)},
-            issues = ${JSON.stringify(draft.issues)},
-            status = ${status},
+          UPDATE clinic_import_rows r SET
+            parsed = v.parsed::jsonb,
+            proposed = v.proposed::jsonb,
+            issues = v.issues::jsonb,
+            status = v.status,
             updated_at = now()
-          WHERE id = ${row.id} AND provider_id = ${providerId}
+          FROM unnest(
+            ${slice.map((row) => row.id)}::int[],
+            ${part.map((d) => JSON.stringify({ client: d.client, patient: d.patient, visit: d.visit, treatment: d.treatment }))}::text[],
+            ${part.map((d) => JSON.stringify(d.proposed))}::text[],
+            ${part.map((d) => JSON.stringify(d.issues))}::text[],
+            ${part.map((d) => (d.blocking ? "empty" : d.issues.length > 0 ? "flagged" : "ready"))}::text[]
+          ) AS v(id, parsed, proposed, issues, status)
+          WHERE r.id = v.id AND r.provider_id = ${providerId}
         `;
       }
 
       const summary = summarize(drafts);
       const updated = await sql`
         UPDATE clinic_imports SET
-          mapping = ${JSON.stringify(mapping)},
-          counts = ${JSON.stringify(summary)},
+          mapping = (${JSON.stringify(mapping)}::text)::jsonb,
+          counts = (${JSON.stringify(summary)}::text)::jsonb,
           status = 'review',
           error = NULL,
           updated_at = now()

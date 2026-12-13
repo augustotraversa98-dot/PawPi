@@ -51,6 +51,10 @@ create table if not exists clinic_imports (
   created_at         timestamptz not null default now(),
   updated_at         timestamptz not null default now(),
   parsed_at          timestamptz,
+  -- Set while a batch of rows is being written, cleared when the last batch finishes. A commit locks its import row
+  -- FOR UPDATE, so this is only ever read under that lock; it exists so the panel (and a second request) can SEE
+  -- that an import is mid-flight rather than guess.
+  committing_at      timestamptz,
   committed_at       timestamptz,
   undone_at          timestamptz,
   constraint clinic_imports_kind_check

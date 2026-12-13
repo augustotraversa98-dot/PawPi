@@ -14,6 +14,40 @@ import { createSignedMediaUrl, parsePrivateMediaKey } from "@/app/api/utils/medi
 import { readSheetIsolated } from "@/app/api/utils/enrichment/isolatedSheet";
 import { IMPORT_LIMITS } from "@/app/api/utils/clinicImportMapping";
 
+// Keys a hostile file must never set on a row object. The spreadsheet worker already drops these; the CSV parser
+// builds plain objects by assignment, so the same list is applied here.
+const BLOCKED_KEYS = new Set(["__proto__", "constructor", "prototype"]);
+
+/**
+ * One cell, made safe to store.
+ * A NUL byte or a lone surrogate is legal in a CSV and legal in a JS string, but Postgres REJECTS either inside jsonb
+ * ("unsupported Unicode escape sequence"). Unfixed, one stray byte in one cell of a 4,000-row export fails the whole
+ * import with a 500 the vet cannot act on. The cell is also capped: the file itself is kept forever, so the row we
+ * store is a working copy, not the archive.
+ */
+function cleanCell(value) {
+  if (value === null || value === undefined) return value;
+  if (typeof value === "number" || typeof value === "boolean") return value;
+  return String(value)
+    .replace(/\u0000/g, "")
+    // An unpaired surrogate survives JSON.stringify and then breaks the insert the same way.
+    .replace(/[\uD800-\uDBFF](?![\uDC00-\uDFFF])/g, "")
+    .replace(/(^|[^\uD800-\uDBFF])[\uDC00-\uDFFF]/g, "$1")
+    .slice(0, IMPORT_LIMITS.maxCellChars);
+}
+
+/** A parsed row, with its keys and values made safe. Row objects are rebuilt, never patched in place. */
+function cleanRow(row) {
+  const out = {};
+  for (const key of Object.keys(row ?? {})) {
+    if (BLOCKED_KEYS.has(key)) continue;
+    const name = cleanCell(key);
+    if (typeof name !== "string" || !name) continue;
+    out[name.slice(0, 200)] = cleanCell(row[key]);
+  }
+  return out;
+}
+
 export const PARSE_LIMITS = Object.freeze({
   maxBytes: 25 * 1024 * 1024, // the business-file upload cap
   fetchTimeoutMs: 30000,
@@ -55,16 +89,25 @@ async function parseCsv(bytes) {
   const parsed = Papa.parse(text.replace(/^﻿/, ""), {
     header: true,
     skipEmptyLines: "greedy",
-    preview: PARSE_LIMITS.maxRows,
+    preview: PARSE_LIMITS.maxRows + 1,
   });
-  const rows = Array.isArray(parsed?.data) ? parsed.data : [];
-  const headers = Array.isArray(parsed?.meta?.fields) ? parsed.meta.fields.filter(Boolean) : Object.keys(rows[0] ?? {});
+  const rows = (Array.isArray(parsed?.data) ? parsed.data : []).map(cleanRow);
+  const rawHeaders = Array.isArray(parsed?.meta?.fields)
+    ? parsed.meta.fields.filter(Boolean)
+    : Object.keys(rows[0] ?? {});
+  const headers = rawHeaders
+    .filter((h) => !BLOCKED_KEYS.has(h))
+    .map((h) => cleanCell(h)?.slice(0, 200))
+    .filter(Boolean);
   return { headers, rows };
 }
 
 async function parseSheet(bytes) {
-  const rows = await readSheetIsolated(Buffer.from(bytes), { maxRows: PARSE_LIMITS.maxRows });
-  const list = Array.isArray(rows) ? rows : [];
+  // readSheetIsolated resolves { rows }, not the array itself.
+  // One row past the cap, so "there were more" is a fact rather than a guess (the cap used to be applied first, which
+  // made `truncated` permanently false and cut 6,000 rows to 5,000 in silence).
+  const result = await readSheetIsolated(Buffer.from(bytes), { maxRows: PARSE_LIMITS.maxRows + 1 });
+  const list = (Array.isArray(result?.rows) ? result.rows : []).map(cleanRow);
   // The worker returns objects keyed by the header cell, so the headers are the union of the keys, in first-seen
   // order (a vet's sheet often leaves a cell empty in the first row).
   const headers = [];

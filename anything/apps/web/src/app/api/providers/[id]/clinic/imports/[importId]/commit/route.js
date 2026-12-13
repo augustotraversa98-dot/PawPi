@@ -2,9 +2,9 @@ import sql from "@/app/api/utils/sql";
 import { auth } from "@/auth";
 import { requireProviderRole, ALL_PROVIDER_ROLES } from "@/app/api/utils/providerAuth";
 import { resolveUserId } from "@/app/api/utils/currentUser";
-import { withRequestContext } from "@/app/api/utils/requestContext";
+import { withRequestContext, withSavepoint } from "@/app/api/utils/requestContext";
 import { clinicUnavailableResponse, isMissingClinicTable } from "@/app/api/utils/clinicFile";
-import { clientMatchKeys } from "@/app/api/utils/clinicImportMapping";
+import { clientMatchKeys, fileGroupKey } from "@/app/api/utils/clinicImportMapping";
 
 // POST /api/providers/[id]/clinic/imports/[importId]/commit — write a reviewed import into the clinic file.
 //
@@ -13,14 +13,23 @@ import { clientMatchKeys } from "@/app/api/utils/clinicImportMapping";
 // who disagrees with one corrects the row first, or clears it.
 //
 // RULES, in order of importance:
-//   • No duplicate people. A row finds a client already in THIS clinic by document, then email, then phone, then the
-//     name as written — the same keys the dedupe indexes in 0210 exist for. Within one file, the first row that
-//     mentions someone creates them and every later row attaches to that same person.
+//   • No duplicate people, and no MERGED people. A row finds a client already in this clinic by document, then
+//     email, then a phone that agrees with the name. Never by a name alone: two different María Gonzálezes are two
+//     people. Within one file, rows are grouped by fileGroupKey, where a shared name IS evidence (the clinic
+//     exported them together).
+//   • No duplicate history. A visit on the same date for the same patient, or the same treatment on the same day, is
+//     taken to be the row the clinic already has — so re-importing a file, or committing twice, adds nothing.
 //   • Rows the vet skipped, and rows with nothing in them, are left alone.
 //   • Every row written carries this import's id, so the whole run can be undone in one act.
-//   • A row that fails is marked `failed` with its reason and the rest carry on: one bad line out of 4,000 must not
-//     cost a vet the other 3,999.
+//   • A row that fails is marked `failed` and the rest carry on, each row inside its own SAVEPOINT: without one, a
+//     single database error poisons the request transaction and the whole import is lost with a 500.
 //   • A row already imported is never written twice, so a commit can be run again after a failure.
+//   • ONE commit at a time, and at most ROW_BUDGET rows per call. Two parallel commits used to both answer 200 and
+//     write every record twice. The import is locked FOR UPDATE and parked in 'committing' while a batch runs; the
+//     answer says how many rows remain, and the panel calls again until none do.
+
+/** Rows written per call. A row costs several round trips, so this bounds one request's time, not the import's size. */
+const ROW_BUDGET = 250;
 
 async function authorize(params) {
   const session = await auth();
@@ -56,17 +65,13 @@ async function findClient(providerId, client) {
         WHERE provider_id = ${providerId} AND deleted_at IS NULL AND lower(email) = ${key.value}
         LIMIT 1
       `;
-    } else if (key.by === "phone") {
+    } else if (key.by === "phone_name") {
+      // A household shares a phone, so the name has to agree as well.
       rows = await sql`
         SELECT id FROM clinic_clients
         WHERE provider_id = ${providerId} AND deleted_at IS NULL
           AND regexp_replace(coalesce(phone, ''), '\\D', '', 'g') = ${key.value}
-        LIMIT 1
-      `;
-    } else {
-      rows = await sql`
-        SELECT id FROM clinic_clients
-        WHERE provider_id = ${providerId} AND deleted_at IS NULL AND lower(trim(name)) = ${key.value}
+          AND lower(trim(name)) = ${key.name}
         LIMIT 1
       `;
     }
@@ -75,6 +80,10 @@ async function findClient(providerId, client) {
   return null;
 }
 
+/**
+ * The clinic's existing animal, by chip or by (this client + this name).
+ * Without a client there is no safe match by name: "Luna" belongs to dozens of people.
+ */
 async function findPatient(providerId, clientId, patient) {
   if (patient.microchip_id) {
     const byChip = await sql`
@@ -101,8 +110,12 @@ async function POST(request, { params }) {
     const { providerId, importId, userId } = a;
 
     try {
+      // Lock the import row, so two commits of the same file cannot both run. The second waits here and then sees
+      // 'committing' or 'committed'.
       const found = await sql`
-        SELECT * FROM clinic_imports WHERE id = ${importId} AND provider_id = ${providerId} LIMIT 1
+        SELECT * FROM clinic_imports
+        WHERE id = ${importId} AND provider_id = ${providerId}
+        FOR UPDATE
       `;
       if (found.length === 0) {
         return Response.json({ error: "import_not_found", code: "import_not_found" }, { status: 404 });
@@ -120,15 +133,30 @@ async function POST(request, { params }) {
           { status: 409 },
         );
       }
+      // 'committing' is NOT refused here: it is how a long import continues. Two commits cannot interleave because
+      // the SELECT above holds this row's lock for the whole transaction, so a second request waits and then writes
+      // the NEXT batch — which is what it should do. Writing the same row twice is prevented three ways over: the
+      // lock, the row's own 'imported' status, and the visit/treatment match below.
+      await sql`
+        UPDATE clinic_imports SET status = 'committing', committing_at = now(), updated_at = now()
+        WHERE id = ${importId} AND provider_id = ${providerId}
+      `;
 
+      const pending = await sql`
+        SELECT count(*)::int AS n FROM clinic_import_rows
+        WHERE import_id = ${importId} AND provider_id = ${providerId}
+          AND status NOT IN ('skipped', 'empty', 'imported')
+      `;
       const rows = await sql`
         SELECT * FROM clinic_import_rows
         WHERE import_id = ${importId} AND provider_id = ${providerId}
           AND status NOT IN ('skipped', 'empty', 'imported')
         ORDER BY row_number ASC
+        LIMIT ${ROW_BUDGET}
       `;
 
       const written = { clients: 0, patients: 0, visits: 0, treatments: 0 };
+      const reused = { clients: 0, patients: 0, visits: 0, treatments: 0 };
       const failed = [];
       // Within one file, the first row that mentions someone creates them; the rest attach to that same person.
       const clientByKey = new Map();
@@ -138,110 +166,147 @@ async function POST(request, { params }) {
         const parsed = row.parsed ?? {};
         const proposed = row.proposed ?? {};
         try {
-          // ── the person ──
-          let clientId = null;
-          if (parsed.client?.name) {
-            const keys = clientMatchKeys(parsed.client);
-            const cacheKey = keys[0]?.value ?? null;
-            clientId = cacheKey ? clientByKey.get(cacheKey) ?? null : null;
-            if (!clientId) clientId = await findClient(providerId, parsed.client);
-            if (!clientId) {
-              const inserted = await sql`
-                INSERT INTO clinic_clients (
-                  provider_id, name, doc_type, doc_number, phone, email, address, notes, balance_note,
-                  source, import_id, created_by_user_id
-                ) VALUES (
-                  ${providerId}, ${parsed.client.name}, ${parsed.client.doc_type ?? null},
-                  ${parsed.client.doc_number ?? null}, ${parsed.client.phone ?? null}, ${parsed.client.email ?? null},
-                  ${parsed.client.address ?? null}, ${parsed.client.notes ?? null},
-                  ${parsed.client.balance_note ?? null}, 'import', ${importId}, ${userId}
-                )
-                RETURNING id
-              `;
-              clientId = inserted[0].id;
-              written.clients += 1;
+          // Each row in its own savepoint: one failing row rolls back to here instead of poisoning the whole
+          // transaction, which is what "one bad line must not cost the other 3,999" actually requires.
+          await withSavepoint(async () => {
+            // ── the person ──
+            let clientId = null;
+            if (parsed.client?.name) {
+              const groupKey = fileGroupKey(parsed.client);
+              clientId = groupKey ? clientByKey.get(groupKey) ?? null : null;
+              if (!clientId) {
+                clientId = await findClient(providerId, parsed.client);
+                if (clientId) reused.clients += 1;
+              }
+              if (!clientId) {
+                const inserted = await sql`
+                  INSERT INTO clinic_clients (
+                    provider_id, name, doc_type, doc_number, phone, email, address, notes, balance_note,
+                    source, import_id, created_by_user_id
+                  ) VALUES (
+                    ${providerId}, ${parsed.client.name}, ${parsed.client.doc_type ?? null},
+                    ${parsed.client.doc_number ?? null}, ${parsed.client.phone ?? null},
+                    ${parsed.client.email ?? null}, ${parsed.client.address ?? null}, ${parsed.client.notes ?? null},
+                    ${parsed.client.balance_note ?? null}, 'import', ${importId}, ${userId}
+                  )
+                  RETURNING id
+                `;
+                clientId = inserted[0].id;
+                written.clients += 1;
+              }
+              if (groupKey) clientByKey.set(groupKey, clientId);
             }
-            if (cacheKey) clientByKey.set(cacheKey, clientId);
-          }
 
-          // ── the animal ──
-          let patientId = null;
-          if (parsed.patient?.name) {
-            const cacheKey = `${clientId ?? "none"}|${String(parsed.patient.name).trim().toLowerCase()}`;
-            patientId = patientByKey.get(cacheKey) ?? null;
-            if (!patientId) patientId = await findPatient(providerId, clientId, parsed.patient);
-            if (!patientId) {
-              const inserted = await sql`
-                INSERT INTO clinic_patients (
-                  provider_id, client_id, name, species, species_key, breed, sex, birth_date, weight_kg, colour,
-                  microchip_id, neutered, notes, internal_notes, source, import_id, created_by_user_id
-                ) VALUES (
-                  ${providerId}, ${clientId}, ${parsed.patient.name}, ${parsed.patient.species ?? null},
-                  ${proposed.species_key ?? null}, ${parsed.patient.breed ?? null}, ${parsed.patient.sex ?? null},
-                  ${parsed.patient.birth_date ?? null}, ${parsed.patient.weight_kg ?? null},
-                  ${parsed.patient.colour ?? null}, ${parsed.patient.microchip_id ?? null},
-                  ${parsed.patient.neutered ?? null}, ${parsed.patient.notes ?? null},
-                  ${parsed.patient.internal_notes ?? null}, 'import', ${importId}, ${userId}
-                )
-                RETURNING id
-              `;
-              patientId = inserted[0].id;
-              written.patients += 1;
+            // ── the animal ──
+            let patientId = null;
+            if (parsed.patient?.name) {
+              const cacheKey = `${clientId ?? "none"}|${String(parsed.patient.name).trim().toLowerCase()}`;
+              patientId = patientByKey.get(cacheKey) ?? null;
+              if (!patientId) {
+                patientId = await findPatient(providerId, clientId, parsed.patient);
+                if (patientId) reused.patients += 1;
+              }
+              if (!patientId) {
+                const inserted = await sql`
+                  INSERT INTO clinic_patients (
+                    provider_id, client_id, name, species, species_key, breed, sex, birth_date, weight_kg, colour,
+                    microchip_id, neutered, notes, internal_notes, source, import_id, created_by_user_id
+                  ) VALUES (
+                    ${providerId}, ${clientId}, ${parsed.patient.name}, ${parsed.patient.species ?? null},
+                    ${proposed.species_key ?? null}, ${parsed.patient.breed ?? null}, ${parsed.patient.sex ?? null},
+                    ${parsed.patient.birth_date ?? null}, ${parsed.patient.weight_kg ?? null},
+                    ${parsed.patient.colour ?? null}, ${parsed.patient.microchip_id ?? null},
+                    ${parsed.patient.neutered ?? null}, ${parsed.patient.notes ?? null},
+                    ${parsed.patient.internal_notes ?? null}, 'import', ${importId}, ${userId}
+                  )
+                  RETURNING id
+                `;
+                patientId = inserted[0].id;
+                written.patients += 1;
+              }
+              patientByKey.set(cacheKey, patientId);
             }
-            patientByKey.set(cacheKey, patientId);
-          }
 
-          // Without an animal there is nowhere to hang a history, so the row stops here with its person saved.
-          let visitId = null;
-          let treatmentId = null;
-          if (patientId) {
-            if (parsed.visit?.visit_date) {
-              const inserted = await sql`
-                INSERT INTO clinic_visits (
-                  provider_id, patient_id, visit_date, visit_type, body_systems, reason, exam, diagnosis, plan,
-                  notes, vet_name, source, import_id, created_by_user_id
-                ) VALUES (
-                  ${providerId}, ${patientId}, ${parsed.visit.visit_date}, ${proposed.visit_type ?? null},
-                  ${proposed.body_systems ?? []}, ${parsed.visit.reason ?? null}, ${parsed.visit.exam ?? null},
-                  ${parsed.visit.diagnosis ?? null}, ${parsed.visit.plan ?? null}, ${parsed.visit.notes ?? null},
-                  ${parsed.visit.vet_name ?? null}, 'import', ${importId}, ${userId}
-                )
-                RETURNING id
-              `;
-              visitId = inserted[0].id;
-              written.visits += 1;
+            // Without an animal there is nowhere to hang a history, so the row stops here with its person saved.
+            let visitId = null;
+            let treatmentId = null;
+            if (patientId) {
+              if (parsed.visit?.visit_date) {
+                // The same animal, the same day: the clinic's own export says this consultation once. Re-importing
+                // the file, or a second commit, must not add it again.
+                const existing = await sql`
+                  SELECT id FROM clinic_visits
+                  WHERE provider_id = ${providerId} AND patient_id = ${patientId}
+                    AND visit_date = ${parsed.visit.visit_date} AND deleted_at IS NULL
+                  LIMIT 1
+                `;
+                if (existing.length > 0) {
+                  visitId = existing[0].id;
+                  reused.visits += 1;
+                } else {
+                  const inserted = await sql`
+                    INSERT INTO clinic_visits (
+                      provider_id, patient_id, visit_date, visit_type, body_systems, reason, exam, diagnosis, plan,
+                      notes, vet_name, source, import_id, created_by_user_id
+                    ) VALUES (
+                      ${providerId}, ${patientId}, ${parsed.visit.visit_date}, ${proposed.visit_type ?? null},
+                      ${proposed.body_systems ?? []}, ${parsed.visit.reason ?? null}, ${parsed.visit.exam ?? null},
+                      ${parsed.visit.diagnosis ?? null}, ${parsed.visit.plan ?? null}, ${parsed.visit.notes ?? null},
+                      ${parsed.visit.vet_name ?? null}, 'import', ${importId}, ${userId}
+                    )
+                    RETURNING id
+                  `;
+                  visitId = inserted[0].id;
+                  written.visits += 1;
+                }
+              }
+              if (parsed.treatment?.name) {
+                const kind = parsed.treatment.kind ?? "other";
+                const existing = await sql`
+                  SELECT id FROM clinic_treatments
+                  WHERE provider_id = ${providerId} AND patient_id = ${patientId}
+                    AND lower(trim(name)) = ${String(parsed.treatment.name).trim().toLowerCase()}
+                    AND given_on IS NOT DISTINCT FROM ${parsed.treatment.given_on ?? null}
+                    AND deleted_at IS NULL
+                  LIMIT 1
+                `;
+                if (existing.length > 0) {
+                  treatmentId = existing[0].id;
+                  reused.treatments += 1;
+                } else {
+                  const inserted = await sql`
+                    INSERT INTO clinic_treatments (
+                      provider_id, patient_id, visit_id, kind, vaccine_key, name, given_on, next_due_on, lot, notes,
+                      source, import_id, created_by_user_id
+                    ) VALUES (
+                      ${providerId}, ${patientId}, ${visitId}, ${kind},
+                      ${kind === "vaccine" ? proposed.vaccine_key ?? null : null}, ${parsed.treatment.name},
+                      ${parsed.treatment.given_on ?? null}, ${parsed.treatment.next_due_on ?? null},
+                      ${parsed.treatment.lot ?? null}, ${parsed.treatment.notes ?? null}, 'import', ${importId},
+                      ${userId}
+                    )
+                    RETURNING id
+                  `;
+                  treatmentId = inserted[0].id;
+                  written.treatments += 1;
+                }
+              }
             }
-            if (parsed.treatment?.name) {
-              const kind = parsed.treatment.kind ?? "other";
-              const inserted = await sql`
-                INSERT INTO clinic_treatments (
-                  provider_id, patient_id, visit_id, kind, vaccine_key, name, given_on, next_due_on, lot, notes,
-                  source, import_id, created_by_user_id
-                ) VALUES (
-                  ${providerId}, ${patientId}, ${visitId}, ${kind},
-                  ${kind === "vaccine" ? proposed.vaccine_key ?? null : null}, ${parsed.treatment.name},
-                  ${parsed.treatment.given_on ?? null}, ${parsed.treatment.next_due_on ?? null},
-                  ${parsed.treatment.lot ?? null}, ${parsed.treatment.notes ?? null}, 'import', ${importId}, ${userId}
-                )
-                RETURNING id
-              `;
-              treatmentId = inserted[0].id;
-              written.treatments += 1;
-            }
-          }
 
-          await sql`
-            UPDATE clinic_import_rows SET
-              status = 'imported',
-              clinic_client_id = ${clientId},
-              clinic_patient_id = ${patientId},
-              clinic_visit_id = ${visitId},
-              clinic_treatment_id = ${treatmentId},
-              updated_at = now()
-            WHERE id = ${row.id} AND provider_id = ${providerId}
-          `;
+            await sql`
+              UPDATE clinic_import_rows SET
+                status = 'imported',
+                clinic_client_id = ${clientId},
+                clinic_patient_id = ${patientId},
+                clinic_visit_id = ${visitId},
+                clinic_treatment_id = ${treatmentId},
+                updated_at = now()
+              WHERE id = ${row.id} AND provider_id = ${providerId}
+            `;
+          });
         } catch (rowError) {
-          // One bad line must not cost the vet the rest of the file.
+          // One bad line must not cost the vet the rest of the file. The savepoint above has already rolled this
+          // row's own writes back, so the transaction is still usable for the next one.
           failed.push({ row: row.row_number, reason: rowError?.message?.slice(0, 200) ?? "unknown" });
           await sql`
             UPDATE clinic_import_rows SET status = 'failed', updated_at = now()
@@ -250,11 +315,17 @@ async function POST(request, { params }) {
         }
       }
 
+      const remaining = Math.max(0, (pending[0]?.n ?? 0) - rows.length);
+      const done = remaining === 0;
+      const nothingWrote = Object.values(written).every((n) => n === 0) && Object.values(reused).every((n) => n === 0);
+      const status = !done ? "committing" : failed.length > 0 && nothingWrote ? "failed" : "committed";
+
       const updated = await sql`
         UPDATE clinic_imports SET
-          status = ${failed.length > 0 && written.patients === 0 && written.clients === 0 ? "failed" : "committed"},
-          counts = counts || ${JSON.stringify({ written, failed: failed.length })}::jsonb,
-          committed_at = now(),
+          status = ${status},
+          counts = counts || (${JSON.stringify({ written, reused, failed: failed.length, remaining })}::text)::jsonb,
+          committed_at = CASE WHEN ${done} THEN now() ELSE committed_at END,
+          committing_at = CASE WHEN ${done} THEN NULL ELSE committing_at END,
           committed_by_user_id = ${userId},
           error = ${failed.length > 0 ? `${failed.length} row(s) could not be imported` : null},
           updated_at = now()
@@ -262,7 +333,7 @@ async function POST(request, { params }) {
         RETURNING *
       `;
 
-      return Response.json({ import: updated[0], written, failed });
+      return Response.json({ import: updated[0], written, reused, failed, remaining, done });
     } catch (e) {
       if (isMissingClinicTable(e)) return clinicUnavailableResponse();
       throw e;

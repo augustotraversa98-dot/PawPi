@@ -6,8 +6,12 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 //   • Reading a file WRITES NOTHING into the clinic file. The vet reviews first.
 //   • Correcting the column mapping re-reads every row from its own stored `raw` — the file is never fetched twice.
 //   • A committed import is read-only until it is undone.
-//   • Commit creates a person once per file, however many rows mention them, and one bad row does not stop the rest.
-//   • Undo takes the whole run back out, except an animal an owner has already claimed.
+//
+// WHAT IS NOT HERE. Committing and undoing are proven in test/integration/clinic-import.integration.test.ts against
+// real Postgres, not here. Mocking `sql` can only check which statements a route SENDS, and that is precisely what
+// missed the bug that mattered most: the writes were well formed, the parameters were double-encoded JSON, and the
+// commit cheerfully answered 200 having saved nothing. A mocked test cannot see that. These keep what mocking can
+// honestly prove: who is allowed in, what a bad request gets back, and that reading a file writes nothing.
 //
 // auth() and `sql` are mocked; resolveUserId + requireProviderRole run for real against the mock.
 // sql order per request: 1) profile, 2) membership, then the route's own queries.
@@ -21,7 +25,6 @@ vi.mock("@/app/api/utils/clinicImportParse", () => ({
 
 import { GET as listImports, POST as createImport } from "./route";
 import { GET as getImport, PATCH as patchImport } from "./[importId]/route";
-import { POST as commitImport } from "./[importId]/commit/route";
 import { POST as undoImport } from "./[importId]/undo/route";
 import { auth } from "@/auth";
 import sql from "@/app/api/utils/sql";
@@ -254,202 +257,5 @@ describe("correcting which column is which", () => {
     );
     expect(res.status).toBe(409);
     expect((await res.json()).code).toBe("import_committed");
-  });
-});
-
-describe("committing a reviewed import", () => {
-  const rowFor = (n, over = {}) => ({
-    id: 10 + n,
-    row_number: n,
-    status: "ready",
-    parsed: {
-      client: { name: "Florencia Gómez", doc_number: "30111222" },
-      patient: { name: `Pet ${n}` },
-      visit: { visit_date: "2026-03-10" },
-      treatment: { name: "Antirrábica", kind: "vaccine" },
-    },
-    proposed: { species_key: "dog", vaccine_key: "rabies", visit_type: "vaccination", body_systems: [] },
-    ...over,
-  });
-
-  it("creates the person once for a file that mentions them on every row", async () => {
-    arrange(
-      STAFF,
-      [IMPORT_ROW],
-      [rowFor(1), rowFor(2)],
-      // row 1: no client by document, none by name → insert; no patient → insert; visit; treatment; mark the row
-      [],
-      [],
-      [{ id: 500 }],
-      [],
-      [{ id: 900 }],
-      [{ id: 1200 }],
-      [{ id: 1500 }],
-      [],
-      // row 2: the client is already in this run's cache, so only the animal and its history are looked up
-      [],
-      [{ id: 901 }],
-      [{ id: 1201 }],
-      [{ id: 1501 }],
-      [],
-      [{ ...IMPORT_ROW, status: "committed" }],
-    );
-    const res = await commitImport(req("POST", null, "http://localhost/x"), IMPORT_PARAMS);
-    expect(res.status).toBe(200);
-    const body = await res.json();
-    expect(body.written.clients).toBe(1);
-    expect(body.written.patients).toBe(2);
-    expect(calls().filter((c) => c.includes("INSERT INTO clinic_clients"))).toHaveLength(1);
-  });
-
-  it("stores the codes the preview proposed, because pressing commit is the vet confirming them", async () => {
-    arrange(
-      STAFF,
-      [IMPORT_ROW],
-      [rowFor(1)],
-      [],
-      [],
-      [{ id: 500 }],
-      [],
-      [{ id: 900 }],
-      [{ id: 1200 }],
-      [{ id: 1500 }],
-      [],
-      [{ ...IMPORT_ROW, status: "committed" }],
-    );
-    await commitImport(req("POST", null, "http://localhost/x"), IMPORT_PARAMS);
-    const patientInsert = calls().findIndex((c) => c.includes("INSERT INTO clinic_patients"));
-    expect(values(patientInsert)).toContain("dog");
-    const treatmentInsert = calls().findIndex((c) => c.includes("INSERT INTO clinic_treatments"));
-    expect(values(treatmentInsert)).toContain("rabies");
-  });
-
-  it("never writes a vaccine code on a row that is not a vaccine", async () => {
-    arrange(
-      STAFF,
-      [IMPORT_ROW],
-      [rowFor(1, {
-        parsed: {
-          client: { name: "Florencia Gómez" },
-          patient: { name: "Mango" },
-          treatment: { name: "Drontal", kind: "deworming" },
-        },
-        proposed: { vaccine_key: "rabies" },
-      })],
-      [],
-      [{ id: 500 }],
-      [],
-      [{ id: 900 }],
-      [{ id: 1500 }],
-      [],
-      [{ ...IMPORT_ROW, status: "committed" }],
-    );
-    await commitImport(req("POST", null, "http://localhost/x"), IMPORT_PARAMS);
-    const treatmentInsert = calls().findIndex((c) => c.includes("INSERT INTO clinic_treatments"));
-    expect(values(treatmentInsert)).not.toContain("rabies");
-  });
-
-  it("marks one failing row and carries on with the rest of the file", async () => {
-    arrange(
-      STAFF,
-      [IMPORT_ROW],
-      [rowFor(1), rowFor(2)],
-      // row 1 blows up on the very first lookup
-      new Error("deadlock detected"),
-      [],
-      // row 2 goes through
-      [],
-      [{ id: 500 }],
-      [],
-      [{ id: 900 }],
-      [{ id: 1200 }],
-      [{ id: 1500 }],
-      [],
-      [{ ...IMPORT_ROW, status: "committed" }],
-    );
-    const res = await commitImport(req("POST", null, "http://localhost/x"), IMPORT_PARAMS);
-    const body = await res.json();
-    expect(body.failed).toHaveLength(1);
-    expect(body.failed[0].row).toBe(1);
-    expect(body.written.patients).toBe(1);
-    expect(calls().join(" | ")).toMatch(/status = 'failed'/);
-  });
-
-  it("leaves out the rows the vet skipped and the lines with nothing in them", async () => {
-    arrange(STAFF, [IMPORT_ROW], [], [{ ...IMPORT_ROW, status: "committed" }]);
-    await commitImport(req("POST", null, "http://localhost/x"), IMPORT_PARAMS);
-    expect(text(3)).toMatch(/status NOT IN \('skipped', 'empty', 'imported'\)/);
-  });
-
-  it("409s a second commit, so a file cannot be applied twice", async () => {
-    arrange(STAFF, [{ ...IMPORT_ROW, status: "committed" }]);
-    const res = await commitImport(req("POST", null, "http://localhost/x"), IMPORT_PARAMS);
-    expect(res.status).toBe(409);
-    expect((await res.json()).code).toBe("import_committed");
-  });
-
-  it("409s a commit of an import that was undone", async () => {
-    arrange(STAFF, [{ ...IMPORT_ROW, status: "undone" }]);
-    const res = await commitImport(req("POST", null, "http://localhost/x"), IMPORT_PARAMS);
-    expect(res.status).toBe(409);
-    expect((await res.json()).code).toBe("import_undone");
-  });
-});
-
-describe("undoing an import", () => {
-  it("takes the whole run back out and reports what went", async () => {
-    arrange(
-      OWNER,
-      [IMPORT_ROW],
-      [], // nothing claimed
-      [{ id: 1 }, { id: 2 }], // treatments
-      [{ id: 3 }], // visits
-      [{ id: 4 }, { id: 5 }], // patients
-      [{ id: 6 }], // clients
-      [], // reset the import rows
-      [{ ...IMPORT_ROW, status: "undone" }],
-    );
-    const res = await undoImport(req("POST", null, "http://localhost/x"), IMPORT_PARAMS);
-    expect(res.status).toBe(200);
-    const body = await res.json();
-    expect(body.removed).toEqual({ clients: 1, patients: 2, visits: 1, treatments: 2 });
-    expect(body.kept_claimed).toEqual([]);
-  });
-
-  it("keeps an animal an owner has already claimed, with its history, and names it", async () => {
-    arrange(
-      OWNER,
-      [IMPORT_ROW],
-      [{ id: 900, name: "Mango" }], // claimed
-      [], // treatments, excluding Mango's
-      [], // visits, excluding Mango's
-      [], // patients: claimed_at IS NULL only
-      [], // clients: only those with nothing left
-      [],
-      [{ ...IMPORT_ROW, status: "undone" }],
-    );
-    const res = await undoImport(req("POST", null, "http://localhost/x"), IMPORT_PARAMS);
-    const body = await res.json();
-    expect(body.kept_claimed).toEqual([{ id: 900, name: "Mango" }]);
-    // Mango's own history is excluded from the delete, not deleted and re-created.
-    expect(text(4)).toMatch(/patient_id <> ALL/);
-    expect(text(6)).toMatch(/claimed_at IS NULL/);
-  });
-
-  it("keeps a client who still has an animal, so an owner is never orphaned", async () => {
-    arrange(OWNER, [IMPORT_ROW], [], [], [], [], [], [], [{ ...IMPORT_ROW, status: "undone" }]);
-    await undoImport(req("POST", null, "http://localhost/x"), IMPORT_PARAMS);
-    expect(text(7)).toMatch(/NOT EXISTS/);
-  });
-
-  it("puts the import's rows back to ready, so the file can be mapped again and re-committed", async () => {
-    arrange(OWNER, [IMPORT_ROW], [], [], [], [], [], [], [{ ...IMPORT_ROW, status: "undone" }]);
-    await undoImport(req("POST", null, "http://localhost/x"), IMPORT_PARAMS);
-    expect(text(8)).toMatch(/status = 'ready'/);
-  });
-
-  it("409s a second undo", async () => {
-    arrange(OWNER, [{ ...IMPORT_ROW, status: "undone" }]);
-    expect((await undoImport(req("POST", null, "http://localhost/x"), IMPORT_PARAMS)).status).toBe(409);
   });
 });

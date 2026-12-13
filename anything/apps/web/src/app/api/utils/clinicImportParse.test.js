@@ -135,10 +135,14 @@ describe("parseImportFile", () => {
   });
 
   it("reads a spreadsheet through the isolated worker, never in the server's own realm", async () => {
-    readSheetIsolated.mockResolvedValue([
-      { Mascota: "Mango", Vacuna: "Antirrábica" },
-      { Mascota: "Lola", Vacuna: "Quíntuple", Lote: "A1" },
-    ]);
+    // The real helper resolves { rows }, not the array itself — mocking the array hid a bug that made every .xlsx
+    // import answer "no rows".
+    readSheetIsolated.mockResolvedValue({
+      rows: [
+        { Mascota: "Mango", Vacuna: "Antirrábica" },
+        { Mascota: "Lola", Vacuna: "Quíntuple", Lote: "A1" },
+      ],
+    });
     const result = await parseImportFile({ filename: "historia.xlsx", bytes: utf8("PK...") });
     expect(readSheetIsolated).toHaveBeenCalled();
     expect(result.kind).toBe("xlsx");
@@ -158,6 +162,26 @@ describe("parseImportFile", () => {
     expect((await parseImportFile({ filename: "c.csv", bytes: utf8("Nombre,DNI\n") })).error).toBe("file_empty");
   });
 
+  it("answers no rows when the sheet reader hands back a shape it does not expect", async () => {
+    // Belt and braces for the bug above: an array, or anything but { rows }, must not read as a full sheet.
+    readSheetIsolated.mockResolvedValue([{ Mascota: "Mango" }]);
+    expect((await parseImportFile({ filename: "x.xlsx", bytes: utf8("PK") })).error).toBe("file_empty");
+  });
+
+  it("strips a NUL byte, which Postgres refuses inside jsonb and would 500 the whole import", async () => {
+    const result = await parseImportFile({ filename: "c.csv", bytes: utf8("Nombre,Obs\nAna,wi\u0000th a nul\n") });
+    expect(result.error).toBeUndefined();
+    expect(result.rows[0].Obs).toBe("with a nul");
+    expect(JSON.stringify(result.rows[0])).not.toContain("\\u0000");
+  });
+
+  it("refuses to carry a __proto__ column into a row object", async () => {
+    const result = await parseImportFile({ filename: "c.csv", bytes: utf8("Nombre,__proto__\nAna,x\n") });
+    expect(result.headers).toEqual(["Nombre"]);
+    expect(Object.keys(result.rows[0])).toEqual(["Nombre"]);
+    expect({}.x).toBeUndefined();
+  });
+
   it("does not throw when the parser itself blows up on a crafted file", async () => {
     readSheetIsolated.mockRejectedValue(new Error("worker died"));
     const result = await parseImportFile({ filename: "evil.xlsx", bytes: utf8("PK...") });
@@ -166,9 +190,9 @@ describe("parseImportFile", () => {
   });
 
   it("caps the rows and says so, so one huge export cannot fill the table", async () => {
-    readSheetIsolated.mockResolvedValue(
-      Array.from({ length: PARSE_LIMITS.maxRows + 5 }, (_, i) => ({ Mascota: `Pet ${i}` })),
-    );
+    readSheetIsolated.mockResolvedValue({
+      rows: Array.from({ length: PARSE_LIMITS.maxRows + 5 }, (_, i) => ({ Mascota: `Pet ${i}` })),
+    });
     const result = await parseImportFile({ filename: "big.xlsx", bytes: utf8("PK...") });
     expect(result.rows).toHaveLength(PARSE_LIMITS.maxRows);
     expect(result.truncated).toBe(true);

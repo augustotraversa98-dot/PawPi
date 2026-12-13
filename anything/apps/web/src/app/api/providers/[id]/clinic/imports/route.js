@@ -55,6 +55,9 @@ async function GET(request, { params }) {
   }
 }
 
+/** Rows per INSERT statement. 500 keeps one statement's parameters well inside Postgres' 65,535 limit. */
+const ROW_CHUNK = 500;
+
 const PARSE_ERRORS = {
   kind_not_supported_yet: "We can't read that kind of file yet. Send a CSV or an Excel file.",
   kind_unknown: "That file isn't a CSV or an Excel file.",
@@ -109,23 +112,32 @@ async function POST(request, { params }) {
           provider_id, filename, storage_key, kind, status, mapping, unmapped, counts, row_count,
           created_by_user_id, parsed_at
         ) VALUES (
-          ${providerId}, ${filename}, ${key}, ${parsed.kind}, 'review', ${JSON.stringify(mapping)},
-          ${JSON.stringify(unmapped)}, ${JSON.stringify(summary)}, ${drafts.length}, ${userId}, now()
+          ${providerId}, ${filename}, ${key}, ${parsed.kind}, 'review',
+          (${JSON.stringify(mapping)}::text)::jsonb, (${JSON.stringify(unmapped)}::text)::jsonb,
+          (${JSON.stringify(summary)}::text)::jsonb, ${drafts.length}, ${userId}, now()
         )
         RETURNING *
       `;
       const record = created[0];
 
-      for (const [index, draft] of drafts.entries()) {
-        const status = draft.blocking ? "empty" : draft.issues.length > 0 ? "flagged" : "ready";
+      // One statement per CHUNK of rows, not one per row. The database is in another region and every parameterised
+      // statement costs two network flights, so inserting 5,000 rows one at a time took tens of minutes and the
+      // request died long before it finished.
+      for (let from = 0; from < drafts.length; from += ROW_CHUNK) {
+        const slice = drafts.slice(from, from + ROW_CHUNK);
         await sql`
           INSERT INTO clinic_import_rows (
             import_id, provider_id, row_number, raw, parsed, proposed, issues, status
-          ) VALUES (
-            ${record.id}, ${providerId}, ${index + 1}, ${JSON.stringify(parsed.rows[index] ?? {})},
-            ${JSON.stringify({ client: draft.client, patient: draft.patient, visit: draft.visit, treatment: draft.treatment })},
-            ${JSON.stringify(draft.proposed)}, ${JSON.stringify(draft.issues)}, ${status}
           )
+          SELECT ${record.id}, ${providerId}, v.n, v.raw::jsonb, v.parsed::jsonb, v.proposed::jsonb, v.issues::jsonb, v.status
+          FROM unnest(
+            ${slice.map((_, i) => from + i + 1)}::int[],
+            ${slice.map((_, i) => JSON.stringify(parsed.rows[from + i] ?? {}))}::text[],
+            ${slice.map((d) => JSON.stringify({ client: d.client, patient: d.patient, visit: d.visit, treatment: d.treatment }))}::text[],
+            ${slice.map((d) => JSON.stringify(d.proposed))}::text[],
+            ${slice.map((d) => JSON.stringify(d.issues))}::text[],
+            ${slice.map((d) => (d.blocking ? "empty" : d.issues.length > 0 ? "flagged" : "ready"))}::text[]
+          ) AS v(n, raw, parsed, proposed, issues, status)
         `;
       }
 

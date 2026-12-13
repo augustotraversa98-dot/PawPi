@@ -11,7 +11,9 @@ import { clinicUnavailableResponse, isMissingClinicTable } from "@/app/api/utils
 // rather than delete 4,000 rows by hand. Everything this import wrote carries its id (0210 + 0212), so the undo is
 // four statements and the file is exactly as it was.
 //
-// WHAT IT WILL NOT DO. A patient that an owner has already CLAIMED is not removed: from that moment the animal and
+// WHAT IT WILL NOT DO. A patient with history that did not come from this import is not removed, because the
+// history rows cascade off the animal: undoing an import must never delete the visit a vet wrote afterwards. Nor is
+// a patient that an owner has already CLAIMED: from that moment the animal and
 // its history belong to a person with a PawPi account, and an undo in the clinic's panel cannot reach into someone's
 // account. Those rows are kept and reported, and so is anything a vet has edited or added since (a visit written
 // after the import does not carry its id, so it is never touched).
@@ -59,7 +61,26 @@ async function POST(request, { params }) {
         SELECT id, name FROM clinic_patients
         WHERE provider_id = ${providerId} AND import_id = ${importId} AND claimed_at IS NOT NULL
       `;
-      const keptPatientIds = claimed.map((p) => p.id);
+
+      // AND a patient the clinic has gone on working on. clinic_visits.patient_id and clinic_treatments.patient_id
+      // are ON DELETE CASCADE, so hard-deleting the animal would take a visit the vet typed last week with it —
+      // the import's id is on the rows the import wrote, not on the animal's whole history. An animal with any
+      // history that did not come from this import is kept and reported, exactly like a claimed one.
+      const busy = await sql`
+        SELECT p.id, p.name FROM clinic_patients p
+        WHERE p.provider_id = ${providerId} AND p.import_id = ${importId} AND p.claimed_at IS NULL
+          AND (
+            EXISTS (
+              SELECT 1 FROM clinic_visits v
+              WHERE v.patient_id = p.id AND (v.import_id IS DISTINCT FROM ${importId})
+            )
+            OR EXISTS (
+              SELECT 1 FROM clinic_treatments t
+              WHERE t.patient_id = p.id AND (t.import_id IS DISTINCT FROM ${importId})
+            )
+          )
+      `;
+      const keptPatientIds = [...claimed.map((p) => p.id), ...busy.map((p) => p.id)];
 
       const treatments = keptPatientIds.length
         ? await sql`
@@ -87,11 +108,18 @@ async function POST(request, { params }) {
             RETURNING id
           `;
 
-      const patients = await sql`
-        DELETE FROM clinic_patients
-        WHERE provider_id = ${providerId} AND import_id = ${importId} AND claimed_at IS NULL
-        RETURNING id
-      `;
+      const patients = keptPatientIds.length
+        ? await sql`
+            DELETE FROM clinic_patients
+            WHERE provider_id = ${providerId} AND import_id = ${importId} AND claimed_at IS NULL
+              AND id <> ALL (${keptPatientIds})
+            RETURNING id
+          `
+        : await sql`
+            DELETE FROM clinic_patients
+            WHERE provider_id = ${providerId} AND import_id = ${importId} AND claimed_at IS NULL
+            RETURNING id
+          `;
 
       // A client is only removed once nothing of theirs is left: a patient of theirs that was claimed, or one a vet
       // added by hand since, keeps the person.
@@ -121,7 +149,7 @@ async function POST(request, { params }) {
       const updated = await sql`
         UPDATE clinic_imports SET
           status = 'undone',
-          counts = counts || ${JSON.stringify({ removed, kept_claimed: claimed.length })}::jsonb,
+          counts = counts || (${JSON.stringify({ removed, kept_claimed: claimed.length, kept_busy: busy.length })}::text)::jsonb,
           undone_at = now(),
           error = NULL,
           updated_at = now()
@@ -134,6 +162,7 @@ async function POST(request, { params }) {
         removed,
         // Named, so the panel can tell the vet exactly which animals stayed and why.
         kept_claimed: claimed.map((p) => ({ id: p.id, name: p.name })),
+        kept_busy: busy.map((p) => ({ id: p.id, name: p.name })),
         undone_by_user_id: userId,
       });
     } catch (e) {

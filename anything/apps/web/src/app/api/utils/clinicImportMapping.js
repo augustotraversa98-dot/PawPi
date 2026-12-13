@@ -184,6 +184,14 @@ export function mappedShape(mapping = {}) {
   };
 }
 
+/** The cell exactly as the parser gave it, number or boolean included. Only a date reader needs this. */
+const rawCell = (row, mapping, field) => {
+  for (const [header, mapped] of Object.entries(mapping)) {
+    if (mapped === field) return row?.[header] ?? null;
+  }
+  return null;
+};
+
 const cell = (row, mapping, field) => {
   for (const [header, mapped] of Object.entries(mapping)) {
     if (mapped === field) {
@@ -237,9 +245,27 @@ function sexOf(written) {
 // Dates in a vet's file: 2019-07-04, 04/07/2019, 4-7-19, 04.07.2019. Day-first, because that is how Argentina writes
 // them; a value that could be either (03/04/2019) is still read day-first but FLAGGED, so the vet can say.
 export function readDate(written) {
+  // An .xlsx date cell arrives from the sheet reader as a SERIAL number (45432 = 2024-05-10), not as text. Excel's
+  // epoch is 1899-12-30 (its 1900 leap-year bug is already baked into the serials). A bare year like 2024 is not a
+  // date, so the window starts well above it.
+  if (typeof written === "number" && Number.isFinite(written) && written >= 20000 && written < 80000) {
+    const ms = Math.floor(written) * 86400000 + Date.UTC(1899, 11, 30);
+    return { date: new Date(ms).toISOString().slice(0, 10) };
+  }
   const s = String(written ?? "").trim();
   if (!s) return { date: null };
-  if (/^\d{4}-\d{2}-\d{2}$/.test(s)) return { date: s };
+  if (/^\d{4}-\d{2}-\d{2}$/.test(s)) {
+    // "2024-02-30" is shaped like a date and is not one. Unchecked, JS rolls it forward to 1 March and the clinic
+    // file silently holds a day the vet never wrote.
+    const [y, mo, d] = s.split("-").map(Number);
+    const probe = new Date(`${s}T00:00:00Z`);
+    const real =
+      !Number.isNaN(probe.getTime()) &&
+      probe.getUTCFullYear() === y &&
+      probe.getUTCMonth() + 1 === mo &&
+      probe.getUTCDate() === d;
+    return real ? { date: s } : { date: null, issue: "date_unreadable" };
+  }
   const m = /^(\d{1,2})[/.\-](\d{1,2})[/.\-](\d{2,4})$/.exec(s);
   if (!m) return { date: null, issue: "date_unreadable" };
   const day = Number(m[1]);
@@ -292,9 +318,18 @@ export function buildDraft(row = {}, mapping = {}) {
   const proposed = {};
   const note = (field, code, value) => issues.push(value == null ? { field, code } : { field, code, value });
 
+  // Every cell is read through `take`, which reports a value the length cap cut rather than storing a half sentence
+  // as if the vet had written it. The uploaded file is kept forever, so the full text is never lost.
+  const take = (field) => {
+    const value = cell(row, mapping, field);
+    if (typeof value === "string" && value.length >= IMPORT_LIMITS.maxCellChars) note(field, "text_cut", field);
+    return value;
+  };
+
   const dateCell = (field) => {
-    const raw = cell(row, mapping, field);
-    if (!raw) return null;
+    // The RAW value, because an .xlsx date is a number and String()ing it first would hide that.
+    const raw = rawCell(row, mapping, field);
+    if (raw === null || raw === undefined || raw === "") return null;
     const { date, issue } = readDate(raw);
     if (issue) note(field, issue, raw);
     return date;
@@ -304,18 +339,18 @@ export function buildDraft(row = {}, mapping = {}) {
   const name = clientName(row, mapping);
   let client = null;
   if (name) {
-    const docNumber = cell(row, mapping, "client.doc_number");
-    const type = docType(cell(row, mapping, "client.doc_type"), docNumber);
-    if (docNumber && !type) note("client.doc_type", "doc_type_unknown", cell(row, mapping, "client.doc_type"));
+    const docNumber = take("client.doc_number");
+    const type = docType(take("client.doc_type"), docNumber);
+    if (docNumber && !type) note("client.doc_type", "doc_type_unknown", take("client.doc_type"));
     client = {
       name,
       doc_type: type,
       doc_number: docNumber,
-      phone: cell(row, mapping, "client.phone"),
-      email: cell(row, mapping, "client.email"),
-      address: cell(row, mapping, "client.address"),
-      notes: cell(row, mapping, "client.notes"),
-      balance_note: cell(row, mapping, "client.balance_note"),
+      phone: take("client.phone"),
+      email: take("client.email"),
+      address: take("client.address"),
+      notes: take("client.notes"),
+      balance_note: take("client.balance_note"),
     };
     if (client.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(client.email)) {
       note("client.email", "email_invalid", client.email);
@@ -324,24 +359,24 @@ export function buildDraft(row = {}, mapping = {}) {
   }
 
   // ── the animal ──
-  const petName = cell(row, mapping, "patient.name");
+  const petName = take("patient.name");
   let patient = null;
   if (petName) {
-    const speciesText = cell(row, mapping, "patient.species");
-    const speciesKey = matchSpecies(speciesText) ?? matchSpecies(cell(row, mapping, "patient.breed"));
+    const speciesText = take("patient.species");
+    const speciesKey = matchSpecies(speciesText) ?? matchSpecies(take("patient.breed"));
     if (speciesKey) proposed.species_key = speciesKey;
     else if (speciesText) note("patient.species", "species_key_unknown", speciesText);
 
-    const sexText = cell(row, mapping, "patient.sex");
+    const sexText = take("patient.sex");
     const sex = sexOf(sexText);
     if (sexText && !sex) note("patient.sex", "sex_unreadable", sexText);
 
-    const weightText = cell(row, mapping, "patient.weight_kg");
+    const weightText = take("patient.weight_kg");
     const weightNumber = weightText === null ? null : Number(String(weightText).replace(",", ".").replace(/[^\d.]/g, ""));
     const weight = Number.isFinite(weightNumber) && weightNumber > 0 && weightNumber < 1000 ? Math.round(weightNumber * 100) / 100 : null;
     if (weightText && weight === null) note("patient.weight_kg", "weight_unreadable", weightText);
 
-    const neuteredText = cell(row, mapping, "patient.neutered");
+    const neuteredText = take("patient.neutered");
     const neuteredKey = normalize(neuteredText);
     const neutered = ["si", "s", "yes", "y", "true", "1", "castrado", "castrada", "esterilizado", "esterilizada"].includes(neuteredKey)
       ? true
@@ -353,15 +388,15 @@ export function buildDraft(row = {}, mapping = {}) {
     patient = {
       name: petName,
       species: speciesText,
-      breed: cell(row, mapping, "patient.breed"),
+      breed: take("patient.breed"),
       sex,
       birth_date: dateCell("patient.birth_date"),
       weight_kg: weight,
-      colour: cell(row, mapping, "patient.colour"),
-      microchip_id: cell(row, mapping, "patient.microchip_id"),
+      colour: take("patient.colour"),
+      microchip_id: take("patient.microchip_id"),
       neutered,
-      notes: cell(row, mapping, "patient.notes"),
-      internal_notes: cell(row, mapping, "patient.internal_notes"),
+      notes: take("patient.notes"),
+      internal_notes: take("patient.internal_notes"),
     };
   }
 
@@ -369,8 +404,8 @@ export function buildDraft(row = {}, mapping = {}) {
   const visitDate = dateCell("visit.visit_date");
   let visit = null;
   if (visitDate) {
-    const reason = cell(row, mapping, "visit.reason");
-    const diagnosis = cell(row, mapping, "visit.diagnosis");
+    const reason = take("visit.reason");
+    const diagnosis = take("visit.diagnosis");
     const visitType = matchVisitType(reason) ?? matchVisitType(diagnosis);
     if (visitType) proposed.visit_type = visitType;
     const systems = [...new Set([...matchBodySystems(diagnosis), ...matchBodySystems(reason)])];
@@ -378,20 +413,20 @@ export function buildDraft(row = {}, mapping = {}) {
     visit = {
       visit_date: visitDate,
       reason,
-      exam: cell(row, mapping, "visit.exam"),
+      exam: take("visit.exam"),
       diagnosis,
-      plan: cell(row, mapping, "visit.plan"),
-      notes: cell(row, mapping, "visit.notes"),
-      vet_name: cell(row, mapping, "visit.vet_name"),
+      plan: take("visit.plan"),
+      notes: take("visit.notes"),
+      vet_name: take("visit.vet_name"),
       weight_kg: null,
     };
-  } else if (cell(row, mapping, "visit.reason") || cell(row, mapping, "visit.diagnosis")) {
+  } else if (take("visit.reason") || take("visit.diagnosis")) {
     // A consultation with no date has nowhere to sit in a history; the words are kept on the patient instead.
     note("visit.visit_date", "visit_date_missing");
   }
 
   // ── the vaccine, deworming or medicine ──
-  const treatmentName = cell(row, mapping, "treatment.name");
+  const treatmentName = take("treatment.name");
   let treatment = null;
   if (treatmentName) {
     const kind = treatmentKind(row, mapping, treatmentName);
@@ -416,8 +451,8 @@ export function buildDraft(row = {}, mapping = {}) {
       name: treatmentName,
       given_on: dateCell("treatment.given_on"),
       next_due_on: dateCell("treatment.next_due_on"),
-      lot: cell(row, mapping, "treatment.lot"),
-      notes: cell(row, mapping, "treatment.notes"),
+      lot: take("treatment.lot"),
+      notes: take("treatment.notes"),
     };
   }
 
@@ -438,10 +473,33 @@ export function clientMatchKeys(client) {
   const digits = String(client.doc_number ?? "").replace(/\D/g, "");
   if (digits.length >= 7) keys.push({ by: "doc_number", value: digits });
   if (client.email) keys.push({ by: "email", value: String(client.email).toLowerCase() });
+  // A phone is shared by a household, and a name is shared by strangers: NEITHER identifies a person on its own.
+  // Two different people called María González, and two owners on one family mobile, were merged into one client
+  // with both animals' histories. A phone only matches when the name agrees as well, and a name alone never
+  // matches an existing row at all — see fileGroupKey for what a name may still do inside ONE file.
   const phone = String(client.phone ?? "").replace(/\D/g, "");
-  if (phone.length >= 8) keys.push({ by: "phone", value: phone });
-  if (client.name) keys.push({ by: "name", value: normalize(client.name) });
+  if (phone.length >= 8 && client.name) {
+    keys.push({ by: "phone_name", value: phone, name: normalize(client.name) });
+  }
   return keys;
+}
+
+/**
+ * How rows of ONE file are grouped onto the same person while that file is being committed.
+ *
+ * This is NOT a database match. Inside a single export, 40 rows reading "María González / 30111222" are that one
+ * person, and 40 rows reading just "María González" are almost certainly one person too — the clinic exported them
+ * together. Across the whole clinic file that reasoning does not hold, which is why `clientMatchKeys` refuses a bare
+ * name. Null when the row names nobody.
+ */
+export function fileGroupKey(client) {
+  if (!client?.name) return null;
+  const digits = String(client.doc_number ?? "").replace(/\D/g, "");
+  if (digits.length >= 7) return `doc:${digits}`;
+  if (client.email) return `email:${String(client.email).toLowerCase()}`;
+  const phone = String(client.phone ?? "").replace(/\D/g, "");
+  if (phone.length >= 8) return `phone:${phone}|${normalize(client.name)}`;
+  return `name:${normalize(client.name)}`;
 }
 
 /** Two rows are the same animal when they are the same person's pet with the same name, or share a microchip. */

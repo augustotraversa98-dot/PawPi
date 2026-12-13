@@ -7,6 +7,7 @@ import {
   IMPORT_FIELDS,
   buildDraft,
   clientMatchKeys,
+  fileGroupKey,
   guessMapping,
   mappedShape,
   patientMatchKeys,
@@ -331,22 +332,55 @@ describe("buildDraft", () => {
   });
 });
 
+describe("dates, which a clinic export writes five different ways", () => {
+  it("refuses a day that does not exist instead of rolling it forward", () => {
+    // 2024-02-30 was being stored as 1 March: a day the vet never wrote, in a medical record.
+    expect(readDate("2024-02-30")).toEqual({ date: null, issue: "date_unreadable" });
+    expect(readDate("30/02/2024")).toEqual({ date: null, issue: "date_unreadable" });
+    expect(readDate("2024-02-29")).toEqual({ date: "2024-02-29" }); // a real leap day
+    expect(readDate("2023-02-29")).toEqual({ date: null, issue: "date_unreadable" });
+  });
+
+  it("reads an Excel date cell, which arrives as a serial number and not as text", () => {
+    expect(readDate(45432).date).toBe("2024-05-20");
+    expect(readDate(45432.375).date).toBe("2024-05-20"); // a date with a time on it
+    // A bare year is not a date.
+    expect(readDate(2024).date).toBeNull();
+  });
+});
+
 describe("finding the same person and animal twice", () => {
-  it("matches by document, then email, then phone, then the name", () => {
+  it("matches by document, then email, then a phone that agrees with the name", () => {
     expect(
       clientMatchKeys({ name: "María González", doc_number: "30.111.222", email: "A@B.com", phone: "11 5555-5555" }),
     ).toEqual([
       { by: "doc_number", value: "30111222" },
       { by: "email", value: "a@b.com" },
-      { by: "phone", value: "1155555555" },
-      { by: "name", value: "maria gonzalez" },
+      { by: "phone_name", value: "1155555555", name: "maria gonzalez" },
     ]);
   });
 
-  it("ignores a phone or document too short to be one", () => {
-    expect(clientMatchKeys({ name: "Ana", doc_number: "12", phone: "123" })).toEqual([
-      { by: "name", value: "ana" },
+  it("NEVER matches an existing person on a name alone, because strangers share one", () => {
+    // Two different clients called María González, each with a Luna, were merged into one animal with both
+    // histories. A name identifies nobody.
+    expect(clientMatchKeys({ name: "María González" })).toEqual([]);
+    expect(clientMatchKeys({ name: "Ana", doc_number: "12", phone: "123" })).toEqual([]);
+  });
+
+  it("will not match a household phone unless the name agrees too", () => {
+    expect(clientMatchKeys({ phone: "11 5555-5555" })).toEqual([]);
+    expect(clientMatchKeys({ name: "Juan", phone: "1155555555" })).toEqual([
+      { by: "phone_name", value: "1155555555", name: "juan" },
     ]);
+  });
+
+  it("still groups the rows of ONE file onto one person, which is a different question", () => {
+    // 40 rows of one export reading "María González" are that one person; the clinic exported them together.
+    expect(fileGroupKey({ name: "María González" })).toBe("name:maria gonzalez");
+    expect(fileGroupKey({ name: "María González", doc_number: "30.111.222" })).toBe("doc:30111222");
+    expect(fileGroupKey({ name: "Ana", email: "A@B.com" })).toBe("email:a@b.com");
+    expect(fileGroupKey({ name: "Ana", phone: "1155555555" })).toBe("phone:1155555555|ana");
+    expect(fileGroupKey({})).toBeNull();
   });
 
   it("matches an animal by chip, or by its owner and its name", () => {
