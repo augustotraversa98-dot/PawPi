@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { View, Text, TextInput, TouchableOpacity, Modal, ActivityIndicator, Animated, Linking, Platform } from "react-native";
+import { View, Text, TextInput, TouchableOpacity, Modal, ActivityIndicator, Animated, AppState, Linking, Platform } from "react-native";
 import { VOZ_ANDROID_OVERHANG } from "@/components/VozCenterButton";
 import { useRouter } from "expo-router";
 import { useIsFocused } from "@react-navigation/native";
@@ -23,6 +23,8 @@ import { canDoOnPet } from "@/utils/petPermissions";
 import { MAX_TEXT_LENGTH, requestConverseTurn } from "@/utils/smartEntry/api";
 import { getLocalPostDateString } from "@/utils/dateUtils";
 import { sayLine, stopQuestion } from "@/utils/smartEntry/playAudio";
+import { loadLiveAudio } from "@/utils/smartEntry/liveAudio";
+import { createLiveLine } from "@/utils/smartEntry/liveConversation";
 import { grantVoiceConsent, hasVoiceConsent } from "@/utils/smartEntry/voiceConsent";
 import { DEFAULT_VOICE_MODE, VOICE_MODES, readVoiceMode, saveVoiceMode } from "@/utils/smartEntry/voiceMode";
 
@@ -59,8 +61,14 @@ const MIC_SIZE = 132;
 const PAW_SIZE = 60;
 // A press this long is a hold (released → pause); shorter is a tap (starts, and the next tap pauses).
 export const HOLD_MS = 350;
-// A conversation turn ends after this much real quiet (no words, no voice on the microphone).
-export const TURN_PAUSE_MS = 4000;
+// A conversation turn ends after this much real quiet (no words, no voice on the microphone). Was 4 s; Tats: "takes too
+// long to answer". Silence no longer sends half a thought to the form (it pauses), so 2 s is safe.
+export const TURN_PAUSE_MS = 2000;
+// Phone-call mode (Tats: "treat PawPi like a phone"): one live line for the whole conversation. AssemblyAI says a turn
+// ended (after at most 1.5 s of silence, server side); PawPi answers after this short grace unless the words go on.
+export const LINE_GRACE_MS = 700;
+// On the line, no answer at all for this long pauses the conversation (nothing more is spent; a tap resumes).
+export const NO_ANSWER_MS = 12000;
 // At most this many owner turns, then PawPi reads what it has (the server closes after 8 questions on its own).
 const MAX_ROUNDS = 10;
 
@@ -149,7 +157,7 @@ function useVoiceTab() {
   );
 
   // ── Conversation ────────────────────────────────────────────────────────────────────────────────────────────────────
-  // convo: null, or { phase: "speaking" | "listening" | "reading", round } ; lines: what each side said, shown as a chat.
+  // convo: null, or { phase: "speaking" | "listening" | "thinking" | "paused", round } ; lines: what each side said, shown as a chat.
   const [convo, setConvo] = useState(null);
   const convoRef = useRef(null);
   const [lines, setLines] = useState([]);
@@ -167,30 +175,159 @@ function useVoiceTab() {
   const setPhase = (token, phase) => {
     if (convoRef.current !== token) return;
     token.phase = phase;
-    setConvo({ phase, round: token.round });
+    setConvo({ phase, round: token.round, ready: !!token.ready });
+  };
+
+  // ── The live line (phone-call mode) ──
+  const clearTurnTimers = (token) => {
+    clearTimeout(token?.grace);
+    clearTimeout(token?.noAnswer);
+  };
+  const closeLine = (token) => {
+    if (!token) return;
+    clearTurnTimers(token);
+    const line = token.line;
+    token.line = null;
+    token.lineReady = null;
+    line?.close();
+  };
+  // Opens the line in the background (while PawPi speaks). Only with live voice and the audio module in this build;
+  // otherwise each turn is its own take, as before.
+  const openLine = (token) => {
+    if (!token || token.lineReady) return;
+    const { info, language, petNames: names, petId } = refs.current;
+    if (!info.live || !info.voice || !loadLiveAudio()) return;
+    const line = createLiveLine({
+      language,
+      keyterms: names,
+      petId,
+      onWords: (words) => {
+        if (convoRef.current !== token || token.phase !== "listening") return;
+        writeSaid(join(base.current, words));
+        clearTimeout(token.grace);
+        if (words) clearTimeout(token.noAnswer);
+      },
+      onTurnEnd: (words) => {
+        if (convoRef.current !== token || token.phase !== "listening" || !words) return;
+        writeSaid(join(base.current, words));
+        clearTimeout(token.grace);
+        token.grace = setTimeout(() => endLineTurn(token), LINE_GRACE_MS);
+      },
+      // The line dropped: pause (a tap opens a new one).
+      onDrop: () => {
+        if (token.line !== line) return;
+        token.line = null;
+        token.lineReady = null;
+        if (convoRef.current === token && token.phase === "listening") pauseConversation(token);
+      },
+    });
+    token.line = line;
+    token.lineReady = line.open().then((ok) => {
+      if (!ok && token.line === line) {
+        token.line = null;
+        token.lineReady = null;
+      }
+      return ok;
+    });
+  };
+  // The owner's turn on the line is over: the microphone goes off (the line stays), PawPi answers.
+  const endLineTurn = async (token) => {
+    if (convoRef.current !== token || token.phase !== "listening") return;
+    clearTurnTimers(token);
+    setPhase(token, "thinking");
+    await token.line?.hold();
+    if (convoRef.current !== token) return;
+    token.phase = "listening"; // afterTurn reads this turn's words
+    afterTurn(token);
   };
 
   const listenTurn = (token) => {
     if (convoRef.current !== token) return;
     setPhase(token, "listening");
     base.current = saidRef.current;
-    refs.current.voice.start({ base: saidRef.current, language: refs.current.language, autoStop: true, pauseMs: TURN_PAUSE_MS });
+    const take = () =>
+      refs.current.voice.start({ base: saidRef.current, language: refs.current.language, autoStop: true, pauseMs: TURN_PAUSE_MS });
+    const ready = token.lineReady;
+    if (!ready) {
+      take();
+      return;
+    }
+    ready.then(async (ok) => {
+      if (convoRef.current !== token || token.phase !== "listening") return;
+      if (ok && token.line && (await token.line.listen())) {
+        if (convoRef.current !== token || token.phase !== "listening") return;
+        clearTimeout(token.noAnswer);
+        token.noAnswer = setTimeout(() => endLineTurn(token), NO_ANSWER_MS);
+        return;
+      }
+      // No line after all: this conversation goes on one take per turn.
+      closeLine(token);
+      take();
+    });
   };
   const speakThen = async (token, line, next) => {
     if (convoRef.current !== token) return;
     setPhase(token, "speaking");
     addLine("pawpi", line);
+    // While PawPi speaks, the next turn's live line is asked for, so listening starts the moment it stops. Only when it
+    // will listen next: a live line counts as a take.
+    if (next === listenTurn && !token.lineReady) refs.current.voice.prefetch?.({ language: refs.current.language });
     await sayLine({
       text: line,
       locale: refs.current.language,
       petId: refs.current.petId,
       speak: refs.current.info.speak,
       current: sound,
-      cancelled: () => convoRef.current !== token,
+      cancelled: () => convoRef.current !== token || token.phase === "paused",
     });
-    if (convoRef.current === token) next?.(token);
+    if (convoRef.current === token && token.phase !== "paused") next?.(token);
+  };
+  // Tats: no answer for a while, or leaving the tab or the app, pauses the conversation: the microphone and PawPi's voice
+  // stop (nothing more is spent), the chat stays, and a tap picks it up again. Words said before the pause are kept.
+  const pauseConversation = (token) => {
+    if (!token || convoRef.current !== token || token.phase === "paused") return;
+    setPhase(token, "paused");
+    stopQuestion(sound);
+    // The line closes (nothing is billed while paused); its words so far are already in `said`.
+    closeLine(token);
+    if (refs.current.voice.active) refs.current.voice.stop();
+  };
+  // Tats: when PawPi has what it needs, the conversation stops (mic off) instead of closing, and the owner picks: log it
+  // ("Anotar esto"), keep talking, or discard. Nothing opens by itself.
+  const readyConversation = (token) => {
+    if (!token || convoRef.current !== token) return;
+    token.ready = true;
+    if (token.phase === "paused") setPhase(token, "paused");
+    else pauseConversation(token);
+  };
+  const resumeConversation = (token) => {
+    if (!token || convoRef.current !== token || token.phase !== "paused") return;
+    setStayed(null);
+    if (token.ready) {
+      // "Seguir hablando" after PawPi was done: a few more turns are allowed and PawPi listens again.
+      token.ready = false;
+      token.limit = token.round + MAX_ROUNDS;
+      // What was said is already answered: only new words count from here.
+      base.current = saidRef.current;
+    }
+    openLine(token);
+    // PawPi's answer that arrived during the pause is said now.
+    const waiting = token.resumeWith;
+    if (waiting) {
+      token.resumeWith = null;
+      speakThen(token, waiting.say, waiting.done ? readyConversation : listenTurn);
+      return;
+    }
+    // Words said just before the pause count as the answer.
+    if (newWords(saidRef.current, base.current)) {
+      token.phase = "listening";
+      afterTurn(token);
+      return;
+    }
+    listenTurn(token);
   };
   const endConversation = () => {
+    closeLine(convoRef.current);
     convoRef.current = null;
     setConvo(null);
     stopQuestion(sound);
@@ -214,6 +351,8 @@ function useVoiceTab() {
     writeSaid("");
     clearLines();
     setStayed(null);
+    // The line opens while PawPi asks its first question.
+    openLine(token);
     speakThen(token, t("voiceHome.convo.ask", { name: refs.current.name }), listenTurn);
   };
   // One conversation turn ended: PawPi answers. The server (Claude + the pet's file) says the next question, or closes.
@@ -224,8 +363,9 @@ function useVoiceTab() {
       return;
     }
     if (!added) {
-      if (token.round === 0) speakThen(token, t("voiceHome.convo.notHeard"), () => endConversation());
-      else finishConversation(token); // silence after a question: PawPi reads what it has
+      // No answer: pause (no more listening, nothing spent) until a tap picks it up, or "See the form" ends it.
+      if (token.round === 0) speakThen(token, t("voiceHome.convo.notHeard"), pauseConversation);
+      else pauseConversation(token);
       return;
     }
     addLine("you", added);
@@ -236,12 +376,12 @@ function useVoiceTab() {
     }
     // After the plain "¿Algo más?" (no server answer), "no / eso es todo" ends it.
     if (token.plainMore && (doneReply(added) || endsWithDone(added) !== null)) {
-      finishConversation(token);
+      readyConversation(token);
       return;
     }
     token.round += 1;
-    if (token.round > MAX_ROUNDS) {
-      finishConversation(token);
+    if (token.round > (token.limit ?? MAX_ROUNDS)) {
+      readyConversation(token);
       return;
     }
     setPhase(token, "thinking");
@@ -254,13 +394,14 @@ function useVoiceTab() {
         })
       : { ok: false };
     if (convoRef.current !== token) return;
-    if (reply.ok) {
-      token.plainMore = false;
-      speakThen(token, reply.say, reply.done ? finishConversation : listenTurn);
+    const next = reply.ok ? { say: reply.say, done: !!reply.done } : { say: t("voiceHome.convo.more"), done: false };
+    token.plainMore = !reply.ok;
+    // Paused while PawPi was thinking: the answer waits for the tap that resumes.
+    if (token.phase === "paused") {
+      token.resumeWith = next;
       return;
     }
-    token.plainMore = true;
-    speakThen(token, t("voiceHome.convo.more"), listenTurn);
+    speakThen(token, next.say, next.done ? readyConversation : listenTurn);
   };
 
   // ── Voice note ──────────────────────────────────────────────────────────────────────────────────────────────────────
@@ -302,16 +443,24 @@ function useVoiceTab() {
     }
   });
 
-  // Leaving the tab drops everything in progress: nothing is sent and nothing opens later on another tab.
+  // Leaving the tab pauses a conversation (back on the tab, a tap resumes it) and drops a voice note's take in progress:
+  // nothing is sent and nothing opens later on another tab.
   const cancel = voice.cancel;
   useEffect(() => {
-    if (!isFocused) {
-      convoRef.current = null;
-      setConvo(null);
+    if (isFocused) return;
+    if (convoRef.current) pauseConversation(convoRef.current);
+    else {
       stopQuestion(sound);
       cancel();
     }
   }, [isFocused, cancel]);
+  // The app going to the background (another app, the lock screen) pauses a conversation too.
+  useEffect(() => {
+    const sub = AppState.addEventListener?.("change", (state) => {
+      if (state !== "active" && convoRef.current) pauseConversation(convoRef.current);
+    });
+    return () => sub?.remove?.();
+  }, []);
   useEffect(() => () => stopQuestion(sound), []);
 
   const loading = !info.known;
@@ -369,8 +518,17 @@ function useVoiceTab() {
       router.push(WRITE_ROUTE);
       return;
     }
-    // Mid-conversation: a tap ends PawPi's line (it listens straight away) or ends your turn now.
+    // Mid-conversation: a tap resumes a paused one, ends PawPi's line (it listens straight away) or ends your turn now.
     if (convoRef.current) {
+      if (convoRef.current.phase === "paused") {
+        if (!voice.active && !blocked) resumeConversation(convoRef.current);
+        return;
+      }
+      // On the line: a tap means "I'm done", PawPi answers now.
+      if (convoRef.current.line && convoRef.current.phase === "listening") {
+        endLineTurn(convoRef.current);
+        return;
+      }
       if (voice.active) voice.stop();
       else if (convoRef.current.phase === "speaking") stopQuestion(sound);
       return;
@@ -452,6 +610,11 @@ function useVoiceTab() {
     lines,
     // The words of the turn in progress (a conversation shows them under the status line).
     liveText: convo?.phase === "listening" ? newWords(said, base.current) : "",
+    // A paused conversation with something said: "See the form" ends it and opens the form with what it has.
+    canFinish: convo?.phase === "paused" && lines.some((l) => l.who === "you"),
+    finishPaused: () => convoRef.current && finishConversation(convoRef.current),
+    paused: convo?.phase === "paused",
+    resumePaused: () => convoRef.current && resumeConversation(convoRef.current),
     // Cancelar: stop and throw away the take in progress (and the conversation). Nothing opens.
     cancelTake: () => {
       if (convoRef.current) {
@@ -496,16 +659,19 @@ function MicButton({ tab }) {
   }, [voice.listening, reduceMotion, pulse]);
   const ringScale = pulse.interpolate({ inputRange: [0, 1], outputRange: [1, 1.12] });
 
+  const paused = tab.convo?.phase === "paused";
   const label = write
     ? t("voiceHome.write.startLabel")
-    : voice.active
+    : paused
+      ? t("voiceHome.convo.resumeLabel")
+      : voice.active
       ? t(note ? "voiceHome.note.pauseLabel" : "voiceHome.stopLabel")
       : t(note ? "voiceHome.note.startLabel" : "voiceHome.startLabel");
   const handlers = note && !write ? { onPressIn: tab.onNotePressIn, onPressOut: tab.onNotePressOut } : { onPress: tab.onMic };
 
   return (
     <View style={{ alignItems: "center", justifyContent: "center", height: MIC_SIZE + 40 }}>
-      {(voice.active || !!tab.convo) && (
+      {(voice.active || (!!tab.convo && !paused)) && (
         <Animated.View
           pointerEvents="none"
           style={{
@@ -557,10 +723,13 @@ function StatusLine({ tab }) {
   const note = tab.voiceMode === "note";
   let line;
   let testID = "voice-tab-status";
-  if (tab.convo?.phase === "speaking") line = t("voiceHome.convo.speaking");
+  if (tab.convo?.phase === "paused") {
+    line = t(tab.convo.ready ? "voiceHome.convo.ready" : "voiceHome.convo.paused");
+    testID = "voice-tab-paused";
+  } else if (tab.convo?.phase === "speaking") line = t("voiceHome.convo.speaking");
   else if (tab.convo?.phase === "thinking") line = t("voiceHome.convo.thinking");
   else if (tab.convo && voice.status === "transcribing") line = t("voiceHome.convo.thinking");
-  else if (tab.convo && voice.listening) line = t("voiceHome.convo.listening");
+  else if (tab.convo && (voice.listening || tab.convo.phase === "listening")) line = t("voiceHome.convo.listening");
   else if (voice.status === "transcribing") line = t("voiceHome.transcribing");
   else if (voice.status === "starting") line = t("voiceHome.starting");
   else if (voice.listening && note) line = t("voiceHome.note.listening");
@@ -807,6 +976,42 @@ function VoiceTabContent() {
         <StatusLine tab={tab} />
         <ConversationLines tab={tab} />
         <NoteTranscript tab={tab} />
+        {tab.canFinish && (
+          <TouchableOpacity
+            testID="voice-tab-convo-finish"
+            onPress={tab.finishPaused}
+            accessibilityRole="button"
+            style={{
+              alignSelf: "center",
+              minHeight: 44,
+              paddingHorizontal: SPACING.xl,
+              justifyContent: "center",
+              borderRadius: RADIUS.chip,
+              backgroundColor: COLORS.coral,
+            }}
+          >
+            <Text style={[TYPE.headline, { color: COLORS.cream }]}>{t("voiceHome.convo.finish")}</Text>
+          </TouchableOpacity>
+        )}
+        {tab.paused && (
+          <TouchableOpacity
+            testID="voice-tab-convo-resume"
+            onPress={tab.resumePaused}
+            accessibilityRole="button"
+            style={{
+              alignSelf: "center",
+              minHeight: 44,
+              paddingHorizontal: SPACING.xl,
+              justifyContent: "center",
+              borderRadius: RADIUS.chip,
+              borderWidth: 1.5,
+              borderColor: COLORS.coral,
+              backgroundColor: MATERIALS.surface,
+            }}
+          >
+            <Text style={[TYPE.headline, { color: COLORS.coral }]}>{t("voiceHome.convo.keepTalking")}</Text>
+          </TouchableOpacity>
+        )}
         {(tab.voice.active || !!tab.convo) && (
           <TouchableOpacity
             testID="voice-tab-cancel"
@@ -825,7 +1030,9 @@ function VoiceTabContent() {
               backgroundColor: MATERIALS.surface,
             }}
           >
-            <Text style={[TYPE.headline, { color: COLORS.warmBrown }]}>{t("voiceHome.cancel")}</Text>
+            <Text style={[TYPE.headline, { color: COLORS.warmBrown }]}>
+              {t(tab.paused ? "voiceHome.convo.discard" : "voiceHome.cancel")}
+            </Text>
           </TouchableOpacity>
         )}
 

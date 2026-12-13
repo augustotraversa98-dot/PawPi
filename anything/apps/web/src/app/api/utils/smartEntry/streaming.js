@@ -56,6 +56,13 @@ export function streamingConfig() {
   };
 }
 
+// A spoken conversation (Voz tab) keeps ONE line open for all its turns instead of a new one per answer (~2 s saved per
+// turn on build 49). The app closes it when the conversation ends or pauses; this caps a forgotten one.
+export const CONVERSATION_MAX_SESSION_SECONDS = 600;
+// In a conversation AssemblyAI says when a turn ended: after at most this much silence, so a thinking pause of a second or
+// so does not hand half a thought to PawPi (the app waits a short grace on top before answering).
+export const CONVERSATION_MAX_TURN_SILENCE_MS = 1500;
+
 // A recorded vet visit (utils/visitSummaries.js) is one long session: up to an hour, the API allows 3 hours.
 export const VISIT_MAX_SESSION_SECONDS = 3600;
 
@@ -82,7 +89,7 @@ export async function mintStreamingToken(config, { maxSessionSeconds = MAX_SESSI
 }
 
 /** The WebSocket address the app opens: every setting chosen here, so the app cannot pick a pricier model. */
-export function streamingUrl(config, { token, language, keyterms = [] }) {
+export function streamingUrl(config, { token, language, keyterms = [], conversation = false }) {
   const params = new URLSearchParams();
   params.set("token", token);
   params.set("sample_rate", String(STREAM_SAMPLE_RATE));
@@ -94,5 +101,6 @@ export function streamingUrl(config, { token, language, keyterms = [] }) {
   const terms = Array.isArray(keyterms) ? keyterms : [];
   if (terms.length) params.set("keyterms_prompt", JSON.stringify(terms));
   if (config.domain) params.set("domain", config.domain);
+  if (conversation) params.set("max_turn_silence", String(CONVERSATION_MAX_TURN_SILENCE_MS));
   return `${SOCKET_HOSTS[config.region] || SOCKET_HOSTS.eu}?${params.toString()}`;
 }

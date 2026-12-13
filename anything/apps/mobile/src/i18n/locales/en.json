@@ -140,13 +140,19 @@
     "offline": "You're offline. Voice needs a connection.",
     "convo": {
       "tap": "Tap to start a conversation",
-      "ask": "What do you want to log for {{name}}?",
-      "more": "Got it. Anything else?",
-      "notHeard": "I didn't hear anything. Tap to try again.",
+      "ask": "What would you like to log for {{name}}?",
+      "more": "Got it. Anything else you'd like to add?",
+      "notHeard": "I couldn't hear you. Whenever you're ready, tap to try again.",
       "speaking": "PawPi is talking… tap to answer now.",
       "listening": "I'm listening. Take your time; tap when you're done.",
       "thinking": "One moment…",
-      "you": "You"
+      "you": "You",
+      "paused": "Paused, so nothing is spent while you think.",
+      "resumeLabel": "Resume the conversation",
+      "finish": "Log this",
+      "ready": "All set! Would you like to log it, keep talking, or discard it?",
+      "keepTalking": "Keep talking",
+      "discard": "Discard"
     },
     "note": {
       "hold": "Hold to talk, or tap to start",

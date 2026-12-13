@@ -164,10 +164,10 @@ export async function transcribeRecording({ uri, language, keyterms = [], petId 
 /**
  * Live voice: ask PawPi's server for a short-lived AssemblyAI Realtime address (token, Veterinary Mode and model chosen
  * there). NEVER throws. A refusal of any kind means the caller records a file instead.
- *   keyterms: the pets' names.
+ *   keyterms: the pets' names. conversation: one line for a whole spoken conversation (Voz tab).
  * @returns {Promise<{ ok: true, url: string, maxSeconds: number } | { ok: false, reason: "offline"|"busy"|"disabled"|"failed" }>}
  */
-export async function requestLiveSession({ language, keyterms = [], petId }) {
+export async function requestLiveSession({ language, keyterms = [], petId, conversation = false }) {
   const names = keyterms.map((k) => String(k || "").replace(/,/g, " ").trim()).filter(Boolean);
   let res;
   try {
@@ -177,6 +177,8 @@ export async function requestLiveSession({ language, keyterms = [], petId }) {
       body: JSON.stringify({
         language: language === "es" || language === "en" ? language : undefined,
         keyterms: names.length ? names.join(",") : undefined,
+        // A spoken conversation: one line for all its turns (longer cap; AssemblyAI ends a turn after 1.5 s of silence).
+        conversation: conversation === true ? true : undefined,
       }),
     });
   } catch {

@@ -49,6 +49,17 @@ afterEach(() => {
 const logged = () => logs.flatMap((spy) => spy.mock.calls).map((args) => args.map(String).join(" ")).join("\n");
 
 describe("POST /api/smart-entry/stream", () => {
+  it("a conversation gets one longer line (10 min cap) with a 1.5 s turn silence; a take does not", async () => {
+    const res = await POST(post({ language: "es", conversation: true }));
+    expect(res.status).toBe(200);
+    const data = await res.json();
+    expect(JSON.parse(provider.mock.calls[0][1].body)).toEqual({ product: "streaming", expires_in_seconds: 30, max_session_duration_seconds: 600 });
+    expect(new URL(data.url).searchParams.get("max_turn_silence")).toBe("1500");
+    const take = await (await POST(post({ language: "es" }))).json();
+    expect(new URL(take.url).searchParams.has("max_turn_silence")).toBe(false);
+    expect(JSON.parse(provider.mock.calls[1][1].body).max_session_duration_seconds).toBe(90);
+  });
+
   it("mints a short EU token and answers a Vet Mode socket address; the token is never logged", async () => {
     const res = await POST(post({ language: "es", keyterms: "Mango, Luna" }));
     expect(res.status).toBe(200);

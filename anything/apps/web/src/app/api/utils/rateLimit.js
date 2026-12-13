@@ -149,12 +149,14 @@ export const RATE_LIMITS = {
   // Quick add follow-up questions read aloud (only with SMART_ENTRY_TTS_PROVIDER set). Paid per character; a question is
   // ~60 characters and at most 240, so the monthly bucket caps one account at ~240K characters, and the shared bucket
   // (subject "smart-entry:speak") caps everyone at ~2.4M characters a day (~$36 with AssemblyAI) on a bad day.
-  smart_entry_speak: { limit: 30, windowSeconds: 600 },
-  smart_entry_speak_daily: { limit: 120, windowSeconds: 86400 },
-  smart_entry_speak_monthly: { limit: 1000, windowSeconds: 30 * 86400 },
-  smart_entry_speak_all_daily: { limit: 10000, windowSeconds: 86400 },
-  smart_entry_speak_owner_daily: { limit: 180, windowSeconds: 86400 },
-  smart_entry_speak_owner_monthly: { limit: 1500, windowSeconds: 30 * 86400 },
+  // The conversation says each line in two parts (the first sentence plays while the rest is made, Dec 2026), so a
+  // 10-turn conversation is ~21 lines. A line costs ~US$0.002 (AssemblyAI TTS, from the startup credit).
+  smart_entry_speak: { limit: 60, windowSeconds: 600 },
+  smart_entry_speak_daily: { limit: 240, windowSeconds: 86400 },
+  smart_entry_speak_monthly: { limit: 2000, windowSeconds: 30 * 86400 },
+  smart_entry_speak_all_daily: { limit: 20000, windowSeconds: 86400 },
+  smart_entry_speak_owner_daily: { limit: 360, windowSeconds: 86400 },
+  smart_entry_speak_owner_monthly: { limit: 3000, windowSeconds: 30 * 86400 },
   // A spoken or typed answer to one follow-up question that the app could not read by itself ("el martes y el jueves"
   // it reads alone; "the day before my birthday" needs the model). Tiny model calls, capped like a parse.
   smart_entry_answer: { limit: 30, windowSeconds: 600 },

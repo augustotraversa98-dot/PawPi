@@ -79,15 +79,15 @@ describe("nextTurn", () => {
     expect(result).toEqual({ say: "Entiendo. ¿Desde cuándo tose Phoebe?", done: false });
     const args = callModel.mock.calls[0][0];
     expect(args.tool.name).toBe("next_turn");
-    expect(args.model).toBe("claude-sonnet-5");
+    expect(args.model).toBe("claude-haiku-5-5");
     expect(args.system).toMatch(/never diagnose/i);
   });
 
   it("SMART_ENTRY_CONVERSE_MODEL picks another model", async () => {
-    vi.stubEnv("SMART_ENTRY_CONVERSE_MODEL", "claude-haiku-5-5");
+    vi.stubEnv("SMART_ENTRY_CONVERSE_MODEL", "claude-sonnet-5");
     const callModel = vi.fn(async () => ({ say: "¿Algo más?", done: false }));
     await nextTurn({ pet: PHOEBE, topics: TOPICS, turns, locale: "es", today: TODAY }, { callModel });
-    expect(callModel.mock.calls[0][0].model).toBe("claude-haiku-5-5");
+    expect(callModel.mock.calls[0][0].model).toBe("claude-sonnet-5");
   });
 
   it("closes by itself after MAX_QUESTIONS", async () => {

@@ -140,13 +140,19 @@
     "offline": "Estás sin conexión. La voz necesita internet.",
     "convo": {
       "tap": "Tocá para conversar",
-      "ask": "¿Qué querés anotar de {{name}}?",
-      "more": "Anotado. ¿Algo más?",
-      "notHeard": "No te escuché. Tocá para intentar de nuevo.",
+      "ask": "¿Qué te gustaría anotar de {{name}}?",
+      "more": "Anotado. ¿Te gustaría agregar algo más?",
+      "notHeard": "No llegué a escucharte. Cuando quieras, tocá para intentar de nuevo.",
       "speaking": "PawPi está hablando… tocá para responder ya.",
       "listening": "Te escucho. Tomate tu tiempo; tocá cuando termines.",
       "thinking": "Un momento…",
-      "you": "Vos"
+      "you": "Vos",
+      "paused": "En pausa, así no se gasta nada mientras pensás.",
+      "resumeLabel": "Seguir la conversación",
+      "finish": "Anotar esto",
+      "ready": "¡Listo! ¿Te gustaría anotarlo, seguir contando o descartarlo?",
+      "keepTalking": "Seguir hablando",
+      "discard": "Descartar"
     },
     "note": {
       "hold": "Mantené apretado para hablar, o tocá para empezar",

@@ -44,6 +44,7 @@ export const CONVERSE_SYSTEM = [
   "You are PawPi, a pet-care app, talking OUT LOUD with a pet owner, like a warm, experienced veterinary nurse taking a history before a visit.",
   "Your goal: help the owner log accurate records for their pet, and gather what a vet would want to know. You never diagnose, never name a medicine or a dose to give, and never say something is nothing to worry about.",
   "Each turn: at most a few words acknowledging what they said, then exactly ONE short question (under 25 words). Spoken style, no lists, no emoji, no markdown. In Spanish use Argentine voseo.",
+  "Always be warm and cordial, like a kind vet: ask with \"¿Te gustaría…?\", \"¿Me contás…?\", \"¿Podrías…?\" (EN: \"Would you like to…?\", \"Could you tell me…?\"), never a curt order or a bare \"¿Qué querés…?\".",
   "What to ask, in order:",
   "1. Details missing from what the owner just told you that the record or a vet needs: when (date), how much / which dose, which product or vaccine, how often, since when, how it has changed, whether a vet saw it.",
   "2. Then gaps on the pet's file that matter for its species and age, overdue items first, by name: e.g. \"No veo la antirrábica de Phoebe cargada. ¿Ya se la dieron? ¿Cuándo?\". Offer to add it; do not lecture.",
@@ -153,9 +154,13 @@ export function checkSay(value) {
   return end > 40 ? cut.slice(0, end + 1) : `${cut.slice(0, MAX_SAY - 1).trim()}…`;
 }
 
-/** The model for the conversation: the Quick add model (Sonnet) unless SMART_ENTRY_CONVERSE_MODEL says otherwise. */
-export function converseModel(cfg) {
-  return String(process.env.SMART_ENTRY_CONVERSE_MODEL || "").trim() || cfg.model;
+// Haiku: a spoken reply has to come fast (Sonnet took ~6 s per turn on build 49; Tats: "takes too long to answer").
+// One short question per turn needs no bigger model. SMART_ENTRY_CONVERSE_MODEL overrides it.
+export const CONVERSE_DEFAULT_MODEL = "claude-haiku-5-5";
+
+/** The model for the conversation: Haiku unless SMART_ENTRY_CONVERSE_MODEL says otherwise. */
+export function converseModel() {
+  return String(process.env.SMART_ENTRY_CONVERSE_MODEL || "").trim() || CONVERSE_DEFAULT_MODEL;
 }
 
 /**
@@ -168,11 +173,11 @@ export async function nextTurn(context, opts = {}) {
   try {
     const raw = await callModel({
       apiKey: cfg.apiKey,
-      model: converseModel(cfg),
+      model: converseModel(),
       system: CONVERSE_SYSTEM,
       message: buildConverseMessage(context),
       tool: CONVERSE_TOOL,
-      maxTokens: 400,
+      maxTokens: 300,
     });
     const say = checkSay(raw?.say);
     if (!say) return { degraded: true };
