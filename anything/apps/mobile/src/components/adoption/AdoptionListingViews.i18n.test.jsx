@@ -27,7 +27,9 @@ test("enum values are translated; unknown ones are shown readable, never as an i
   expect(enumLabel(t, "size", null)).toBeNull();
 });
 
-test("the browse card's info row and energy chip are Spanish", () => {
+// The card in the store shows only the main photo + main details + "Ver más" (Tats 2026-12-13); energy and the rest
+// live inside the pet page.
+test("the browse card's info row and See more are Spanish, with no extra chips", () => {
   const listing = {
     id: 1,
     name: "Mango",
@@ -41,6 +43,7 @@ test("the browse card's info row and energy chip are Spanish", () => {
   };
   const { getByText, queryByText } = render(<DogProfileCard listing={listing} onPress={() => {}} />);
   expect(getByText("2 años · Grande · Hembra")).toBeTruthy();
-  expect(getByText("Poca energía")).toBeTruthy();
+  expect(getByText("Ver más")).toBeTruthy();
+  expect(queryByText("Poca energía")).toBeNull();
   expect(queryByText(/female|large|\blow\b/)).toBeNull();
 });

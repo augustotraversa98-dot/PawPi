@@ -6,6 +6,8 @@ jest.mock("@/hooks/useProviders", () => ({
   useApplyForAdoption: () => ({ mutateAsync: jest.fn(), isPending: false }),
   useStartThread: () => ({ mutate: jest.fn(), isPending: false }),
   useAdoptionCheckout: () => ({ mutateAsync: mockCheckout, isPending: false }),
+  useAdoptionFavorites: () => ({ data: [] }),
+  useToggleAdoptionFavorite: () => ({ mutate: jest.fn(), isPending: false }),
 }));
 
 import React from "react";

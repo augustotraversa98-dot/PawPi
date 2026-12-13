@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { View, Text, TextInput, Modal, Alert, ScrollView, Dimensions, Platform } from "react-native";
+import { View, Text, TextInput, Modal, Alert, Platform } from "react-native";
 // Network photos: cached, downsampled, retried (see RemoteImage).
 import Image from "@/components/ui/RemoteImage";
 import { Video, ResizeMode } from "expo-av";
@@ -11,6 +11,8 @@ import {
   MessageSquare,
   Check,
   MapPin,
+  Heart,
+  Store,
 } from "lucide-react-native";
 import MapLocationView from "@/components/Map/MapLocationView";
 import { usePageSheetTopInset, useSafeInsetsOrZero } from "@/hooks/useSheetInsets";
@@ -23,7 +25,10 @@ import {
   useApplyForAdoption,
   useStartThread,
   useAdoptionCheckout,
+  useAdoptionFavorites,
+  useToggleAdoptionFavorite,
 } from "@/hooks/useProviders";
+import { PhotoBoard } from "./AdoptionPhotoBoard";
 import { isValidCoord } from "@/utils/walkBuddies";
 import { formatMoney, parseMoneyToCents } from "@/utils/money";
 import { friendlyErrorMessage } from "@/utils/appAlert";
@@ -77,7 +82,7 @@ export function Chip({ label }) {
 
 // The dog-profile card (ticket 2.86): the cover photo on TOP, then — BELOW it, so the dog is fully
 // visible (NOT overlaid) — the name, a basic-info row (age · size · gender), the distance, and a
-// "See more" affordance. `grid` renders the compact half-width variant for the browse grid.
+// "See more" button into the full pet page (Tats 2026-12-13: the store shows only the main photo + main details). `grid` renders the compact half-width variant for the browse grid.
 export function DogProfileCard({ listing, onPress, grid = false }) {
   const { t } = useTranslation();
   const photo = Array.isArray(listing.photo_urls) ? listing.photo_urls[0] : null;
@@ -139,7 +144,7 @@ export function DogProfileCard({ listing, onPress, grid = false }) {
           >
             {listing.name}
           </Text>
-          <Text style={[TYPE.footnote, { color: COLORS.mutedBrown, marginTop: 2 }]} numberOfLines={1}>
+          <Text style={[TYPE.footnote, { color: COLORS.mutedBrown, marginTop: 2 }]} numberOfLines={2}>
             {info || t("adoption.listing.detailsInside")}
           </Text>
           {km != null ? (
@@ -150,22 +155,24 @@ export function DogProfileCard({ listing, onPress, grid = false }) {
               </Text>
             </View>
           ) : null}
-          {!grid ? (
-            <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6, marginTop: SPACING.sm + 2 }}>
-              {listing.placement_type === "foster" ? <Chip label={t("adoption.listing.chipFoster")} /> : null}
-              {listing.placement_type === "both" ? <Chip label={t("adoption.listing.chipAdoptOrFoster")} /> : null}
-              {listing.energy_level ? <Chip label={enumLabel(t, "energy", listing.energy_level)} /> : null}
-              {listing.good_with_kids === true ? <Chip label={t("adoption.listing.chipGoodWithKids")} /> : null}
-            </View>
-          ) : null}
-          <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginTop: SPACING.sm + 2 }}>
-            <Text style={[TYPE.footnote, { color: COLORS.coral, fontWeight: "700" }]} numberOfLines={1}>
-              {money(listing.adoption_fee_cents, listing.currency, t)}
+          {/* The store shows the main photo + main details only; everything else lives inside the pet page. */}
+          <View
+            testID={`see-more-${listing.id}`}
+            style={{
+              flexDirection: "row",
+              alignItems: "center",
+              justifyContent: "center",
+              gap: 2,
+              marginTop: SPACING.md,
+              paddingVertical: SPACING.sm,
+              borderRadius: RADIUS.control,
+              backgroundColor: COLORS.coral + "14",
+            }}
+          >
+            <Text style={[TYPE.subhead, { flexShrink: 1, fontWeight: "800", color: COLORS.coral }]} numberOfLines={1}>
+              {t("adoption.listing.seeMore")}
             </Text>
-            <View style={{ flexDirection: "row", alignItems: "center", gap: 2 }}>
-              <Text style={[TYPE.footnote, { flexShrink: 1, fontWeight: "700", color: COLORS.warmBrown }]}>{t("adoption.listing.seeMore")}</Text>
-              <ChevronRight size={16} color={COLORS.warmBrown} />
-            </View>
+            <ChevronRight size={16} color={COLORS.coral} />
           </View>
         </View>
       </Card>
@@ -183,7 +190,7 @@ function applicationStatusLabel(t, status) {
   return t("adoption.apply.reviewing"); // submitted | under_review
 }
 
-export function ListingDetailModal({ data, onClose, router }) {
+export function ListingDetailModal({ data, onClose, router, hideShelterLink = false }) {
   const { t } = useTranslation();
   const sheetTop = usePageSheetTopInset();
   const { bottom: bottomInset } = useSafeInsetsOrZero();
@@ -334,6 +341,7 @@ export function ListingDetailModal({ data, onClose, router }) {
               {listing.name}
             </Text>
             <View style={{ flexDirection: "row", alignItems: "center", gap: SPACING.md }}>
+              <FavoriteHeart listingId={listing.id} />
               {/* Report this adoption listing (T4). */}
               <ModerationMenu targetType="adoption_listing" targetId={listing.id} iconSize={18} />
               <PressableScale accessibilityLabel={t("common.close")} accessibilityRole="button" hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }} onPress={onClose}>
@@ -342,16 +350,16 @@ export function ListingDetailModal({ data, onClose, router }) {
             </View>
           </GlassSurface>
 
-          <RefreshableScrollView inPageSheet contentContainerStyle={{ paddingBottom: 40 + bottomInset }}>
+          <RefreshableScrollView inPageSheet contentContainerStyle={{ paddingTop: SPACING.lg, paddingBottom: SPACING.xxl }}>
             {listing.is_urgent ? (
-              <View testID="detail-urgent" style={{ margin: SPACING.lg, marginBottom: 0, backgroundColor: "#C2410C", borderRadius: RADIUS.md - 4, padding: SPACING.md }}>
+              <View testID="detail-urgent" style={{ marginHorizontal: SPACING.lg, marginBottom: SPACING.md, backgroundColor: "#C2410C", borderRadius: RADIUS.md - 4, padding: SPACING.md }}>
                 <Text style={[TYPE.body, { color: "#fff", fontWeight: "800" }]}>
                   {t("adoption.listing.urgentLabel")}{listing.urgent_reason ? `: ${listing.urgent_reason}` : ""}
                 </Text>
               </View>
             ) : null}
 
-            <DogProfileDetail listing={listing} place={place} />
+            <DogProfileDetail listing={listing} place={place} router={hideShelterLink ? null : router} onClose={onClose} />
 
             <View style={{ padding: SPACING.lg, gap: SPACING.md }}>
               {/* Placement: shown only when the listing allows BOTH adopt + foster. */}
@@ -422,53 +430,10 @@ export function ListingDetailModal({ data, onClose, router }) {
                 </View>
               ) : null}
 
-              {submitted ? (
-                <View
-                  testID="application-sent"
-                  style={{
-                    flexDirection: "row",
-                    alignItems: "center",
-                    justifyContent: "center",
-                    gap: SPACING.sm,
-                    backgroundColor: "#3FA34D" + "18",
-                    borderWidth: 1,
-                    borderColor: "#3FA34D",
-                    borderRadius: RADIUS.control,
-                    paddingVertical: 15,
-                  }}
-                >
-                  <Check size={18} color="#3FA34D" />
-                  <Text style={[TYPE.headline, { color: "#3FA34D" }]}>{t("adoption.apply.sent")}</Text>
-                </View>
-              ) : serverStatus ? (
-                // The owner already applied (loaded from the browse read): a DISABLED, status-aware
-                // CTA — never a re-arm-to-duplicate "Apply to adopt". Declined stays disabled too.
-                <PrimaryButton
-                  testID={`application-status-${serverStatus}`}
-                  label={applicationStatusLabel(t, serverStatus)}
-                  onPress={() => {}}
-                  disabled
-                />
-              ) : (
-                <PrimaryButton
-                  label={
-                    apply.isPending
-                      ? t("adoption.apply.sending")
-                      : listing.placement_type === "foster" ||
-                          (listing.placement_type === "both" && placement === "foster")
-                        ? t("adoption.apply.foster")
-                        : t("adoption.apply.adopt")
-                  }
-                  onPress={doApply}
-                  disabled={apply.isPending}
-                />
-              )}
-              <SecondaryButton
-                label={startingThread ? t("adoption.listing.opening") : t("adoption.listing.chatWithShelter")}
-                icon={MessageSquare}
-                onPress={doChat}
-                disabled={startingThread}
-              />
+              {/* Support the shelter: the fee (when there is one) and a donation. */}
+              <Text style={[TYPE.title2, { color: COLORS.warmBrown, marginTop: SPACING.md }]}>
+                {t("adoption.listing.supportHeading")}
+              </Text>
               {listing.adoption_fee_cents > 0 ? (
                 <SecondaryButton
                   label={t("adoption.listing.payFee", { amount: money(listing.adoption_fee_cents, listing.currency, t) })}
@@ -533,6 +498,89 @@ export function ListingDetailModal({ data, onClose, router }) {
               ) : null}
             </View>
           </RefreshableScrollView>
+          {/* Sticky action bar: chat with the shelter + apply, always one tap away while scrolling. */}
+          <View
+            testID="adoption-action-bar"
+            style={{
+              flexDirection: "row",
+              alignItems: "center",
+              gap: SPACING.sm,
+              paddingHorizontal: SPACING.lg,
+              paddingTop: SPACING.md,
+              paddingBottom: SPACING.md + bottomInset,
+              backgroundColor: COLORS.card,
+              borderTopWidth: 1,
+              borderColor: COLORS.peach,
+            }}
+          >
+            <PressableScale
+              accessibilityRole="button"
+              accessibilityLabel={t("adoption.listing.chatWithShelter")}
+              testID="chat-with-shelter"
+              onPress={doChat}
+              disabled={startingThread}
+              style={{
+                flexDirection: "row",
+                alignItems: "center",
+                gap: 6,
+                paddingHorizontal: SPACING.md + 2,
+                paddingVertical: 14,
+                borderRadius: RADIUS.control,
+                borderWidth: 1,
+                borderColor: COLORS.peach,
+                backgroundColor: COLORS.cream,
+                opacity: startingThread ? 0.5 : 1,
+              }}
+            >
+              <MessageSquare size={18} color={COLORS.coral} />
+              <Text style={[TYPE.body, { color: COLORS.coral, fontWeight: "800" }]}>
+                {startingThread ? t("adoption.listing.opening") : t("adoption.listing.chat")}
+              </Text>
+            </PressableScale>
+            <View style={{ flex: 1 }}>
+                  {submitted ? (
+                    <View
+                      testID="application-sent"
+                      style={{
+                        flexDirection: "row",
+                        alignItems: "center",
+                        justifyContent: "center",
+                        gap: SPACING.sm,
+                        backgroundColor: "#3FA34D" + "18",
+                        borderWidth: 1,
+                        borderColor: "#3FA34D",
+                        borderRadius: RADIUS.control,
+                        paddingVertical: 15,
+                      }}
+                    >
+                      <Check size={18} color="#3FA34D" />
+                      <Text style={[TYPE.headline, { color: "#3FA34D" }]}>{t("adoption.apply.sent")}</Text>
+                    </View>
+                  ) : serverStatus ? (
+                    // The owner already applied (loaded from the browse read): a DISABLED, status-aware
+                    // CTA — never a re-arm-to-duplicate "Apply to adopt". Declined stays disabled too.
+                    <PrimaryButton
+                      testID={`application-status-${serverStatus}`}
+                      label={applicationStatusLabel(t, serverStatus)}
+                      onPress={() => {}}
+                      disabled
+                    />
+                  ) : (
+                    <PrimaryButton
+                      label={
+                        apply.isPending
+                          ? t("adoption.apply.sending")
+                          : listing.placement_type === "foster" ||
+                              (listing.placement_type === "both" && placement === "foster")
+                            ? t("adoption.apply.foster")
+                            : t("adoption.apply.adopt")
+                      }
+                      onPress={doApply}
+                      disabled={apply.isPending}
+                    />
+                  )}
+            </View>
+          </View>
         </View>
       ) : (
         <View />
@@ -541,159 +589,194 @@ export function ListingDetailModal({ data, onClose, router }) {
   );
 }
 
-// Swipeable media gallery (ticket 2.87): all photo_urls[] as paged images + the intro video_url as a
-// final page (expo-av, native controls). Empty → a neutral paw placeholder (never fake media).
-function MediaGallery({ photos, video }) {
-  const [page, setPage] = useState(0);
-  const width = Dimensions.get("window").width;
-  const items = [
-    ...(Array.isArray(photos) ? photos.filter(Boolean).map((uri) => ({ type: "photo", uri })) : []),
-    ...(video ? [{ type: "video", uri: video }] : []),
-  ];
-
-  if (items.length === 0) {
-    return (
-      <View
-        style={{ width: "100%", height: 280, backgroundColor: COLORS.sand, justifyContent: "center", alignItems: "center" }}
-      >
-        <PawPrint size={56} color={COLORS.coral} />
-      </View>
-    );
-  }
-
+// Save this dog to Favoritos (the Favorites tab lists them). Reads the owner's saved list and flips it in place.
+function FavoriteHeart({ listingId }) {
+  const { t } = useTranslation();
+  const { data: favorites } = useAdoptionFavorites();
+  const toggle = useToggleAdoptionFavorite();
+  const saved = Array.isArray(favorites) && favorites.some((f) => f.listing_id === listingId);
+  const [optimistic, setOptimistic] = useState(null);
+  useEffect(() => setOptimistic(null), [saved, listingId]);
+  const on = optimistic ?? saved;
   return (
-    <View>
-      <ScrollView
-        horizontal
-        pagingEnabled
-        showsHorizontalScrollIndicator={false}
-        onMomentumScrollEnd={(e) =>
-          setPage(Math.round(e.nativeEvent.contentOffset.x / Math.max(1, width)))
-        }
-      >
-        {items.map((item, i) =>
-          item.type === "photo" ? (
-            <Image
-              key={`p${i}`}
-              testID={`gallery-photo-${i}`}
-              source={{ uri: item.uri }}
-              style={{ width, height: 300, backgroundColor: COLORS.sand }}
-            />
-          ) : (
-            <Video
-              key={`v${i}`}
-              testID="gallery-video"
-              source={{ uri: item.uri }}
-              useNativeControls
-              resizeMode={ResizeMode.CONTAIN}
-              style={{ width, height: 300, backgroundColor: "#000" }}
-            />
-          ),
-        )}
-      </ScrollView>
-      {items.length > 1 ? (
-        <View style={{ flexDirection: "row", justifyContent: "center", gap: 6, marginTop: SPACING.sm }}>
-          {items.map((it, i) => (
-            <View
-              key={i}
-              style={{
-                width: 7,
-                height: 7,
-                borderRadius: RADIUS.chip,
-                backgroundColor: i === page ? COLORS.coral : COLORS.peach,
-              }}
-            />
-          ))}
-        </View>
-      ) : null}
-    </View>
+    <PressableScale
+      accessibilityRole="button"
+      accessibilityLabel={on ? t("adoption.listing.unsave") : t("adoption.listing.save")}
+      accessibilityState={{ selected: on }}
+      testID="favorite-toggle"
+      hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
+      disabled={toggle.isPending}
+      onPress={() => {
+        const next = !on;
+        setOptimistic(next);
+        toggle.mutate(
+          { listing_id: listingId, favorited: next },
+          {
+            onError: (e) => {
+              setOptimistic(null);
+              Alert.alert(t("adoption.listing.saveErrorTitle"), friendlyErrorMessage(e, "common.pleaseTryAgain"));
+            },
+          },
+        );
+      }}
+    >
+      <Heart size={21} color={COLORS.coral} fill={on ? COLORS.coral : "transparent"} />
+    </PressableScale>
   );
 }
 
-// One fact row in the key-facts grid. Renders only when a real value exists (unknowns are omitted).
-function Fact({ label, value }) {
+// One key-fact tile (Age, Sex, Size, Breed). Renders only when a real value exists (unknowns are omitted).
+function FactTile({ label, value }) {
   if (value == null || value === "") return null;
   return (
-    <View style={{ width: "50%", paddingVertical: SPACING.sm - 2 }}>
-      <Text style={[TYPE.caption, { color: COLORS.mutedBrown, textTransform: "uppercase" }]}>
-        {label}
-      </Text>
-      <Text style={[TYPE.body, { color: COLORS.warmBrown, fontWeight: "600", marginTop: 2 }]}>
+    <View
+      style={{
+        flexGrow: 1,
+        flexBasis: "30%",
+        backgroundColor: COLORS.sand,
+        borderRadius: RADIUS.md,
+        paddingVertical: SPACING.sm + 2,
+        paddingHorizontal: SPACING.md,
+      }}
+    >
+      <Text style={[TYPE.caption, { color: COLORS.mutedBrown, textTransform: "uppercase" }]}>{label}</Text>
+      <Text style={[TYPE.body, { color: COLORS.warmBrown, fontWeight: "700", marginTop: 2 }]} numberOfLines={2}>
         {value}
       </Text>
     </View>
   );
 }
 
-// The full dog-profile detail (ticket 2.87): media gallery (photos + video) → key facts →
-// compatibility chips → story → shelter card with a map. Only real fields render; unknowns are
-// omitted gracefully (never shown as fake).
-function DogProfileDetail({ listing, place }) {
+// One line of the report card: a coral check and what we know is true about the dog.
+function ReportLine({ label, testID }) {
+  return (
+    <View testID={testID} style={{ flexDirection: "row", alignItems: "center", gap: SPACING.sm, paddingVertical: 4 }}>
+      <View style={{ width: 22, height: 22, borderRadius: 11, backgroundColor: COLORS.coral + "1F", alignItems: "center", justifyContent: "center" }}>
+        <Check size={14} color={COLORS.coral} strokeWidth={3} />
+      </View>
+      <Text style={[TYPE.body, { color: COLORS.warmBrown, flex: 1 }]}>{label}</Text>
+    </View>
+  );
+}
+
+function SectionTitle({ children }) {
+  return (
+    <Text style={[TYPE.title2, { color: COLORS.warmBrown, marginTop: SPACING.xxl, marginBottom: SPACING.sm }]}>
+      {children}
+    </Text>
+  );
+}
+
+// The full pet page (Tats, 2026-12-12, after Chewy's adoptable-pet page): a photo board → name + the short line
+// (sex · age · breed) → key-fact tiles → report card (only what is true) → story → "currently staying at" shelter
+// card with a map and a link to the shelter's page. Only real fields render; unknowns are left out, never faked.
+function DogProfileDetail({ listing, place, router, onClose }) {
   const { t } = useTranslation();
   const hasCoord = isValidCoord(listing.provider_lat, listing.provider_lng);
   const shelterAddr = listing.provider_address;
+  const shelterName = listing.provider_name || place?.name || "";
+  const age = ageLabel(listing.age_years, listing.age_months, t);
+  const knownAge = age !== t("adoption.listing.ageUnknown") ? age : null;
+  const gender = enumLabel(t, "gender", listing.gender);
+  const subtitle = [gender, knownAge, listing.breed].filter(Boolean).join(" · ");
+  const report = [
+    listing.vaccination_status === "up_to_date" ? { id: "vaccinated", label: t("adoption.listing.reportVaccinated") } : null,
+    listing.vaccination_status === "partial" ? { id: "partial", label: t("adoption.listing.reportVaccinesPartial") } : null,
+    listing.good_with_kids === true ? { id: "kids", label: t("adoption.listing.chipGoodWithKids") } : null,
+    listing.good_with_dogs === true ? { id: "dogs", label: t("adoption.listing.chipGoodWithDogs") } : null,
+    listing.good_with_cats === true ? { id: "cats", label: t("adoption.listing.chipGoodWithCats") } : null,
+    listing.energy_level
+      ? { id: "energy", label: enumLabel(t, "energy", listing.energy_level) }
+      : null,
+  ].filter(Boolean);
+  const slug = listing.provider_slug || place?.slug;
+  const logo = listing.provider_logo_url;
+
   return (
     <View>
-      <MediaGallery photos={listing.photo_urls} video={listing.video_url} />
-      <View style={{ padding: SPACING.lg }}>
-        <Text style={[TYPE.title, { color: COLORS.warmBrown }]}>{listing.name}</Text>
-        <Text style={[TYPE.footnote, { color: COLORS.mutedBrown, marginTop: 2 }]}>
-          {t("adoption.listing.listedBy", { name: listing.provider_name || place?.name || "" })}
-        </Text>
+      <PhotoBoard photos={listing.photo_urls} video={listing.video_url} name={listing.name} />
+      <View style={{ paddingHorizontal: SPACING.lg, paddingTop: SPACING.lg }}>
+        <Text style={[TYPE.largeTitle, { color: COLORS.warmBrown }]}>{listing.name}</Text>
+        {subtitle ? (
+          <Text testID="pet-subtitle" style={[TYPE.headline, { color: COLORS.mutedBrown, fontWeight: "600", marginTop: 2 }]}>
+            {subtitle}
+          </Text>
+        ) : null}
 
         {/* Key facts — only the ones we actually know. */}
-        <View style={{ flexDirection: "row", flexWrap: "wrap", marginTop: SPACING.md + 2 }}>
-          <Fact label={t("adoption.listing.factAge")} value={ageLabel(listing.age_years, listing.age_months, t) !== t("adoption.listing.ageUnknown") ? ageLabel(listing.age_years, listing.age_months, t) : null} />
-          <Fact label={t("adoption.listing.factGender")} value={enumLabel(t, "gender", listing.gender)} />
-          <Fact label={t("adoption.listing.factSize")} value={enumLabel(t, "size", listing.size)} />
-          <Fact label={t("adoption.listing.factBreed")} value={listing.breed} />
-          <Fact label={t("adoption.listing.factVaccination")} value={enumLabel(t, "vaccination", listing.vaccination_status)} />
-          <Fact label={t("adoption.listing.factFee")} value={money(listing.adoption_fee_cents, listing.currency, t)} />
+        <View style={{ flexDirection: "row", flexWrap: "wrap", gap: SPACING.sm, marginTop: SPACING.lg }}>
+          <FactTile label={t("adoption.listing.factAge")} value={knownAge} />
+          <FactTile label={t("adoption.listing.factGender")} value={gender} />
+          <FactTile label={t("adoption.listing.factSize")} value={enumLabel(t, "size", listing.size)} />
+          <FactTile label={t("adoption.listing.factBreed")} value={listing.breed} />
+          <FactTile label={t("adoption.listing.factFee")} value={money(listing.adoption_fee_cents, listing.currency, t)} />
         </View>
 
-        {/* Compatibility chips. */}
-        {(listing.energy_level || listing.good_with_kids === true || listing.good_with_cats === true || listing.good_with_dogs === true) ? (
-          <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6, marginTop: SPACING.md }}>
-            {listing.energy_level ? <Chip label={enumLabel(t, "energy", listing.energy_level)} /> : null}
-            {listing.good_with_kids === true ? <Chip label={t("adoption.listing.chipGoodWithKids")} /> : null}
-            {listing.good_with_cats === true ? <Chip label={t("adoption.listing.chipGoodWithCats")} /> : null}
-            {listing.good_with_dogs === true ? <Chip label={t("adoption.listing.chipGoodWithDogs")} /> : null}
-          </View>
+        {report.length > 0 ? (
+          <>
+            <SectionTitle>{t("adoption.listing.reportCard")}</SectionTitle>
+            <View testID="report-card">
+              {report.map((r) => (
+                <ReportLine key={r.id} testID={`report-${r.id}`} label={r.label} />
+              ))}
+            </View>
+          </>
         ) : null}
 
         {listing.story ? (
           <>
-            <Text style={[TYPE.headline, { color: COLORS.warmBrown, marginTop: SPACING.xl, marginBottom: SPACING.sm - 2 }]}>
-              {t("adoption.listing.storyHeading", { name: listing.name })}
-            </Text>
-            <Text style={[TYPE.body, { color: COLORS.warmBrown, lineHeight: 22 }]}>
-              {listing.story}
-            </Text>
+            <SectionTitle>{t("adoption.listing.storyHeading", { name: listing.name })}</SectionTitle>
+            <Text style={[TYPE.body, { color: COLORS.warmBrown, lineHeight: 22 }]}>{listing.story}</Text>
           </>
         ) : null}
 
-        {/* Shelter card — name + a map of its location (ticket 2.68 MapLocationView) when known. */}
-        <Text style={[TYPE.headline, { color: COLORS.warmBrown, marginTop: SPACING.xl, marginBottom: SPACING.sm }]}>
-          {t("adoption.listing.shelter")}
-        </Text>
+        {/* Currently staying at — the shelter, its address + map, and a way to its page. */}
+        <SectionTitle>{t("adoption.listing.currentlyAt")}</SectionTitle>
         <Card level="sm" radius={RADIUS.card} borderColor={COLORS.peach} style={{ padding: SPACING.md + 2 }}>
-          <Text style={[TYPE.body, { fontWeight: "700", color: COLORS.warmBrown }]}>
-            {listing.provider_name || place?.name}
-          </Text>
-          {shelterAddr ? (
-            <View style={{ flexDirection: "row", alignItems: "center", gap: 6, marginTop: 4 }}>
-              <MapPin size={13} color={COLORS.mutedBrown} />
-              <Text style={[TYPE.subhead, { color: COLORS.mutedBrown, fontWeight: "500", flex: 1 }]}>{shelterAddr}</Text>
+          <View style={{ flexDirection: "row", alignItems: "center", gap: SPACING.md }}>
+            {logo ? (
+              <Image source={{ uri: logo }} style={{ width: 48, height: 48, borderRadius: RADIUS.sm, backgroundColor: COLORS.sand }} />
+            ) : (
+              <View style={{ width: 48, height: 48, borderRadius: RADIUS.sm, backgroundColor: COLORS.sand, alignItems: "center", justifyContent: "center" }}>
+                <Store size={22} color={COLORS.coral} />
+              </View>
+            )}
+            <View style={{ flex: 1 }}>
+              <Text style={[TYPE.headline, { color: COLORS.warmBrown }]} numberOfLines={2}>
+                {shelterName}
+              </Text>
+              {shelterAddr ? (
+                <View style={{ flexDirection: "row", alignItems: "center", gap: 4, marginTop: 2 }}>
+                  <MapPin size={13} color={COLORS.mutedBrown} />
+                  <Text style={[TYPE.subhead, { color: COLORS.mutedBrown, fontWeight: "500", flex: 1 }]} numberOfLines={2}>
+                    {shelterAddr}
+                  </Text>
+                </View>
+              ) : null}
             </View>
-          ) : null}
+          </View>
           {hasCoord ? (
-            <View style={{ marginTop: SPACING.sm + 2 }}>
+            <View style={{ marginTop: SPACING.md }}>
               <MapLocationView
                 testID="shelter-map"
                 points={{ lat: listing.provider_lat, lng: listing.provider_lng }}
-                height={160}
+                height={150}
               />
             </View>
+          ) : null}
+          {slug && router ? (
+            <PressableScale
+              accessibilityRole="button"
+              testID="view-shelter"
+              onPress={() => {
+                onClose?.();
+                router.push({ pathname: "/service/provider", params: { slug } });
+              }}
+              style={{ flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 4, marginTop: SPACING.md, paddingVertical: SPACING.xs }}
+            >
+              <Text style={[TYPE.body, { color: COLORS.coral, fontWeight: "800", flexShrink: 1 }]} numberOfLines={1}>{t("adoption.listing.viewShelter")}</Text>
+              <ChevronRight size={16} color={COLORS.coral} />
+            </PressableScale>
           ) : null}
         </Card>
       </View>
@@ -716,7 +799,7 @@ function PrimaryButton({ label, onPress, disabled, testID }) {
         opacity: disabled ? 0.6 : 1,
       }}
     >
-      <Text style={[TYPE.headline, { color: "#FFF" }]}>{label}</Text>
+      <Text style={[TYPE.headline, { color: "#FFF" }]} numberOfLines={1} adjustsFontSizeToFit>{label}</Text>
     </PressableScale>
   );
 }
