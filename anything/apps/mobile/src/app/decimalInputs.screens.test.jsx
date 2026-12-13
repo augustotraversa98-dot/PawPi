@@ -68,6 +68,8 @@ jest.mock("@/hooks/usePetProfile", () => ({
 }));
 jest.mock("@/hooks/useEvents", () => ({
   useCreateEvent: () => ({ mutateAsync: mockCreateEvent, isPending: false }),
+  useEvent: () => ({ data: undefined, isLoading: false }),
+  useUpdateEvent: () => ({ mutateAsync: jest.fn(), isPending: false }),
 }));
 jest.mock("@/hooks/useNutrition", () => ({
   useNutritionPlans: () => ({ data: [] }),

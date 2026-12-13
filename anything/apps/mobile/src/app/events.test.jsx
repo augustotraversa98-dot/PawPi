@@ -12,7 +12,8 @@ let mockRsvp;
 let mockCancel;
 let mockCreate;
 
-jest.mock("expo-router", () => ({ useRouter: () => ({ back: jest.fn(), push: jest.fn() }) }));
+const mockPush = jest.fn();
+jest.mock("expo-router", () => ({ useRouter: () => ({ back: jest.fn(), push: mockPush }) }));
 jest.mock("lucide-react-native", () => new Proxy({}, { get: () => () => null }));
 jest.mock("react-native-safe-area-context", () => ({
   useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }),
@@ -33,6 +34,8 @@ jest.mock("@/components/Map/MapLocationView", () => {
   return ({ points }) => <Text testID="map-view">{`m:${points?.length || 0}`}</Text>;
 });
 jest.mock("@/hooks/useEvents", () => ({
+  useEvent: () => ({ data: undefined, isLoading: false }),
+  useUpdateEvent: () => ({ mutateAsync: jest.fn(), isPending: false }),
   useEvents: () => mockEvents,
   useRsvpEvent: () => mockRsvp,
   useCancelEvent: () => mockCancel,
@@ -98,15 +101,13 @@ it("renders the map + an event row and RSVPs", async () => {
   );
 });
 
-it("shows the host cancel affordance only for the host's events", async () => {
+// iOS build 50: a juntada card could not be opened, and "Cancelar" sat next to "Asistir" on the card
+// (one tap from deleting it). The card opens the event page; cancelling lives there, behind a confirm.
+it("a card opens the event page and has no cancel button, even for the host", async () => {
   mockEvents = { data: [{ ...EVENT, is_host: true }], isLoading: false };
-  const { findByTestId } = render(<EventsScreen />);
-  expect(await findByTestId("event-cancel-9")).toBeTruthy();
-});
-
-it("hides the cancel affordance for non-host events", async () => {
   const { findByTestId, queryByTestId } = render(<EventsScreen />);
-  await findByTestId("event-9");
+  fireEvent.press(await findByTestId("event-open-9"));
+  expect(mockPush).toHaveBeenCalledWith({ pathname: "/event-detail", params: { id: "9" } });
   expect(queryByTestId("event-cancel-9")).toBeNull();
 });
 
@@ -129,11 +130,29 @@ it("a failed refresh keeps the cached events; the error shows only with nothing 
   expect(await utils.findByTestId("events-error")).toBeTruthy();
 });
 
-// ── 2.80: add-to-calendar is gated on a "going" RSVP ──
-it("hides the add-to-calendar button until the user is going", async () => {
+// ── 2.80 / iOS build 50: add-to-calendar shows to everyone; adding it also marks you as going ──
+it("shows add-to-calendar before RSVPing; adding it RSVPs going with the calendar id", async () => {
+  const { findByTestId } = render(<EventsScreen />);
+  fireEvent.press(await findByTestId("event-add-calendar-9")); // my_rsvp: null
+  await waitFor(() =>
+    expect(mockRsvp.mutate).toHaveBeenCalledWith(
+      expect.objectContaining({ eventId: 9, status: "going", calendar_event_id: "evt-1" }),
+      expect.anything(),
+    ),
+  );
+});
+
+it("shows Directions for an event with only an address, and none with no place at all", async () => {
+  mockEvents = {
+    data: [
+      { ...EVENT, lat: null, lng: null, location_name: "B1791, Pilar" },
+      { ...EVENT, id: 10, lat: null, lng: null, location_name: null },
+    ],
+    isLoading: false,
+  };
   const { findByTestId, queryByTestId } = render(<EventsScreen />);
-  await findByTestId("event-9"); // my_rsvp: null
-  expect(queryByTestId("event-add-calendar-9")).toBeNull();
+  expect(await findByTestId("event-directions-9")).toBeTruthy();
+  expect(queryByTestId("event-directions-10")).toBeNull();
 });
 
 it("shows add-to-calendar when going, and persists the device event id", async () => {
@@ -258,21 +277,6 @@ describe.each(["ios", "android"])("Events without a location (%s)", (os) => {
 });
 
 // Android pass F (2026-12): useCancelEvent has no error handler, so a failed cancel did nothing.
-it("a failed host cancel shows a translated error instead of failing silently", async () => {
-  const { Alert } = require("react-native");
-  grantLocation(); // already allowed: the only alerts here are the cancel ones
-  mockEvents = { data: [{ ...EVENT, is_host: true }], isLoading: false };
-  const alertSpy = jest.spyOn(Alert, "alert").mockImplementation(() => {});
-  const { findByTestId } = render(<EventsScreen />);
-  fireEvent.press(await findByTestId("event-cancel-9"));
-  const buttons = alertSpy.mock.calls[0][2];
-  buttons.find((b) => b.style === "destructive").onPress();
-  expect(mockCancel.mutate).toHaveBeenCalledWith(9, expect.objectContaining({ onError: expect.any(Function) }));
-  mockCancel.mutate.mock.calls[0][1].onError(new Error("Failed to cancel event"));
-  expect(alertSpy.mock.calls.map((c) => c[0])).toContain("Couldn't cancel the event");
-  alertSpy.mockRestore();
-});
-
 // H-09 — the first open explains why before the system location dialog; "Not now" asks nothing.
 it("first open: the in-app reason comes before the system dialog", async () => {
   const { Alert } = require("react-native");

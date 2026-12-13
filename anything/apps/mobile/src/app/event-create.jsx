@@ -4,9 +4,10 @@ import {
   Text,
   TextInput,
   Alert,
+  ActivityIndicator,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { useRouter } from "expo-router";
+import { useLocalSearchParams, useRouter } from "expo-router";
 import { ArrowLeft } from "lucide-react-native";
 import { useTranslation } from "react-i18next";
 import {
@@ -21,15 +22,15 @@ import { GlassSurface, PressableScale } from "@/components/ui";
 import DateField from "@/components/DateField";
 import TimeField from "@/components/TimeField";
 import LocationField from "@/components/Map/LocationField";
-import { useCreateEvent } from "@/hooks/useEvents";
+import { useCreateEvent, useEvent, useUpdateEvent } from "@/hooks/useEvents";
 import KeyboardAwareScrollView from "@/components/KeyboardAwareScrollView";
 import { friendlyErrorMessage } from "@/utils/appAlert";
-import { combineDateTimeToISO } from "@/utils/canonicalDateTime";
+import { combineDateTimeToISO, toCanonicalDate, toCanonicalTime } from "@/utils/canonicalDateTime";
 import { parseWholeNumber } from "@/utils/decimal";
 import ScreenErrorBoundary from "@/components/ScreenErrorBoundary";
 import useRouteDiscardGuard from "@/hooks/useRouteDiscardGuard";
 
-// Create an event / meetup (ticket 2.74). Title + description + date/time (canonical DateField/
+// Create (or, with ?id=, edit) an event / meetup (ticket 2.74). Title + description + date/time (canonical DateField/
 // TimeField) + location via the 2.68 LocationField (Apple map) + optional capacity. The host is the
 // caller (server-side). Real data only.
 // A render error here shows a friendly "Something went wrong" (Try again / Back), never a crash
@@ -42,32 +43,70 @@ export default function EventCreateScreen() {
   );
 }
 
+// With ?id= this is the organizer's "Edit event" (iOS build 50: a juntada could not be edited): the
+// same form, filled with the event, saved with PATCH. The form mounts once the event is loaded so the
+// date, time and map pin start from it.
 function EventCreateContent() {
+  const { id } = useLocalSearchParams();
+  const eventId = (Array.isArray(id) ? id[0] : id) || null;
+  const { data, isLoading } = useEvent(eventId);
+  if (eventId && (isLoading || !data)) {
+    return (
+      <View style={{ flex: 1, backgroundColor: COLORS.cream, justifyContent: "center" }}>
+        <ActivityIndicator testID="event-edit-loading" color={COLORS.coral} />
+      </View>
+    );
+  }
+  return <EventForm eventId={eventId} initial={eventId ? data?.event ?? null : null} />;
+}
+
+function initialValues(e) {
+  if (!e) return { title: "", description: "", date: "", time: "", location: null, capacity: "" };
+  const start = e.starts_at ? new Date(e.starts_at) : null;
+  const hasPlace = (e.lat != null && e.lng != null) || e.address || e.location_name;
+  return {
+    title: e.title || "",
+    description: e.description || "",
+    date: start ? toCanonicalDate(start) : "",
+    time: start ? toCanonicalTime(start) : "",
+    location: hasPlace ? { lat: e.lat ?? null, lng: e.lng ?? null, address: e.address || e.location_name || "" } : null,
+    capacity: e.capacity != null ? String(e.capacity) : "",
+  };
+}
+
+function EventForm({ eventId, initial }) {
   const insets = useSafeAreaInsets();
   const router = useRouter();
   const { t } = useTranslation();
   const create = useCreateEvent();
+  const update = useUpdateEvent();
+  const editing = Boolean(eventId);
+  const saving = editing ? update : create;
+  const [start] = useState(() => initialValues(initial));
 
-  const [title, setTitle] = useState("");
-  const [description, setDescription] = useState("");
-  const [date, setDate] = useState("");
-  const [time, setTime] = useState("");
-  const [location, setLocation] = useState(null); // { lat, lng, address }
-  const [capacity, setCapacity] = useState("");
+  const [title, setTitle] = useState(start.title);
+  const [description, setDescription] = useState(start.description);
+  const [date, setDate] = useState(start.date);
+  const [time, setTime] = useState(start.time);
+  const [location, setLocation] = useState(start.location); // { lat, lng, address }
+  const [capacity, setCapacity] = useState(start.capacity);
 
   // Only a complete, valid date + time can be published (combineDateTimeToISO never throws).
   const startsAt = combineDateTimeToISO(date, time);
   const canSubmit = Boolean(title.trim() && startsAt);
 
   // Android Back / swipe / back arrow on a filled form asks before throwing it away.
-  const dirty = Boolean(title.trim() || description.trim() || date || time || location || capacity.trim());
+  const dirty = editing
+    ? title !== start.title || description !== start.description || date !== start.date ||
+      time !== start.time || location !== start.location || capacity !== start.capacity
+    : Boolean(title.trim() || description.trim() || date || time || location || capacity.trim());
   // Back mid-create is ignored (busy): leaving then let the save's router.back() pop the screen underneath too.
-  const { allowLeave } = useRouteDiscardGuard(dirty, t, { busy: create.isPending });
+  const { allowLeave } = useRouteDiscardGuard(dirty, t, { busy: saving.isPending });
   // isPending only flips on the next render: two quick taps could both pass the check above.
   const submittingRef = useRef(false);
 
   const submit = async () => {
-    if (!canSubmit || create.isPending || submittingRef.current) return;
+    if (!canSubmit || saving.isPending || submittingRef.current) return;
     // An event with 0 spots could be published (the field took "0").
     const seats = parseWholeNumber(capacity, { min: 1 });
     if (seats.invalid) {
@@ -77,25 +116,28 @@ function EventCreateContent() {
     // The date picker stops at today, but today's date with an earlier hour was accepted and the
     // event dropped off the upcoming list straight away.
     if (new Date(startsAt).getTime() <= Date.now()) {
-      Alert.alert(t("events.couldNotCreate"), t("events.pastTime"));
+      Alert.alert(editing ? t("events.couldNotSave") : t("events.couldNotCreate"), t("events.pastTime"));
       return;
     }
     submittingRef.current = true;
     try {
-      await create.mutateAsync({
+      const body = {
         title: title.trim(),
-        description: description.trim() || null,
+        // An edit sends "" to clear the description (null would keep the old one).
+        description: description.trim() || (editing ? "" : null),
         starts_at: startsAt,
         lat: location?.lat ?? null,
         lng: location?.lng ?? null,
         location_name: location?.address ?? null,
         address: location?.address ?? null,
         capacity: seats.value ?? null,
-      });
+      };
+      if (editing) await update.mutateAsync({ eventId, ...body });
+      else await create.mutateAsync(body);
       allowLeave();
       router.back();
     } catch (e) {
-      Alert.alert(t("events.couldNotCreate"), friendlyErrorMessage(e));
+      Alert.alert(editing ? t("events.couldNotSave") : t("events.couldNotCreate"), friendlyErrorMessage(e));
     } finally {
       submittingRef.current = false;
     }
@@ -133,7 +175,7 @@ function EventCreateContent() {
           <ArrowLeft size={22} color={COLORS.warmBrown} />
         </PressableScale>
         <Text style={[TYPE.title2, { color: COLORS.warmBrown }]}>
-          {t("events.createTitle")}
+          {editing ? t("events.editTitle") : t("events.createTitle")}
         </Text>
       </GlassSurface>
 
@@ -188,20 +230,20 @@ function EventCreateContent() {
         <PressableScale
           testID="event-submit"
           accessibilityRole="button"
-          accessibilityState={{ disabled: !canSubmit || create.isPending, busy: create.isPending }}
+          accessibilityState={{ disabled: !canSubmit || saving.isPending, busy: saving.isPending }}
           onPress={submit}
-          disabled={!canSubmit || create.isPending}
+          disabled={!canSubmit || saving.isPending}
           style={{
             backgroundColor: canSubmit ? COLORS.coral : COLORS.peach,
             borderRadius: RADIUS.control,
             paddingVertical: SPACING.md,
             alignItems: "center",
-            opacity: create.isPending ? 0.6 : 1,
+            opacity: saving.isPending ? 0.6 : 1,
             marginTop: SPACING.xs,
           }}
         >
           <Text style={[TYPE.headline, { color: "#fff", fontWeight: "800" }]}>
-            {t("events.publish")}
+            {editing ? t("events.saveChanges") : t("events.publish")}
           </Text>
         </PressableScale>
       </KeyboardAwareScrollView>

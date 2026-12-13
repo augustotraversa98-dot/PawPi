@@ -5,6 +5,7 @@ import { withRequestContext } from "@/app/api/utils/requestContext";
 import { moderationResponse } from "@/app/api/utils/moderateText";
 import { invalidNumberResponse } from "@/app/api/utils/invalidNumber";
 import { readClientInteger } from "@/lib/decimal";
+import { withNumericCoords } from "@/app/api/utils/eventCoords";
 
 // /api/events — community events / meetups (Wave 7 ticket 2.74; forum-style public read).
 //   GET  — upcoming published events, optional ?lat&lng&radiusKm bounding box, with attendee_count
@@ -56,14 +57,24 @@ async function GET(request) {
         AND NOT app_user_is_blocked(${userId}, e.host_user_id)
         ${
           hasBox
-            ? sql`AND e.lat BETWEEN ${centerLat - latDelta} AND ${centerLat + latDelta}
-                  AND e.lng BETWEEN ${centerLng - lngDelta} AND ${centerLng + lngDelta}`
+            ? // Nearby only filters OTHER people's pinned events: your own event, one you're going to and one
+              // with no map pin always show (they used to vanish once the phone had a position).
+              sql`AND (
+                    (e.lat BETWEEN ${centerLat - latDelta} AND ${centerLat + latDelta}
+                     AND e.lng BETWEEN ${centerLng - lngDelta} AND ${centerLng + lngDelta})
+                    OR e.lat IS NULL OR e.lng IS NULL
+                    OR e.host_user_id = ${userId}
+                    OR EXISTS (
+                      SELECT 1 FROM event_rsvps mr
+                      WHERE mr.event_id = e.id AND mr.user_profile_id = ${userId} AND mr.status = 'going'
+                    )
+                  )`
             : sql``
         }
       ORDER BY e.starts_at ASC
       LIMIT 100
     `;
-    return Response.json({ events });
+    return Response.json({ events: events.map(withNumericCoords) });
   } catch (error) {
     console.error("[GET /api/events] Error:", error.message);
     return Response.json({ error: "Failed to load events" }, { status: 500 });
@@ -112,7 +123,18 @@ async function POST(request) {
       )
       RETURNING *
     `;
-    return Response.json({ event: created[0] }, { status: 201 });
+    // The organizer is going to their own juntada: count them and let them add it to their calendar
+    // straight away. Best-effort — the event exists either way.
+    try {
+      await sql`
+        INSERT INTO event_rsvps (event_id, user_profile_id, status)
+        VALUES (${created[0].id}, ${userId}, 'going')
+        ON CONFLICT (event_id, user_profile_id) DO NOTHING
+      `;
+    } catch (rsvpError) {
+      console.error("[POST /api/events] host RSVP failed:", rsvpError.message);
+    }
+    return Response.json({ event: withNumericCoords(created[0]) }, { status: 201 });
   } catch (error) {
     console.error("[POST /api/events] Error:", error.message);
     return Response.json({ error: "Failed to create event" }, { status: 500 });

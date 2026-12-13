@@ -18,6 +18,7 @@ let mockCreate;
 
 jest.mock("expo-router", () => ({
   useRouter: () => ({ back: mockBack, push: mockPush, canGoBack: () => true, replace: jest.fn() }),
+  useLocalSearchParams: () => ({}),
 }));
 jest.mock("lucide-react-native", () => new Proxy({}, { get: () => () => null }));
 jest.mock("react-native-safe-area-context", () => ({
@@ -44,6 +45,8 @@ jest.mock("@react-native-community/datetimepicker", () => {
   return { __esModule: true, default: (props) => React.createElement("DateTimePicker", props) };
 });
 jest.mock("@/hooks/useEvents", () => ({
+  useEvent: () => ({ data: undefined, isLoading: false }),
+  useUpdateEvent: () => ({ mutateAsync: jest.fn(), isPending: false }),
   useEvents: () => mockEvents,
   useRsvpEvent: () => ({ mutate: jest.fn() }),
   useCancelEvent: () => ({ mutate: jest.fn() }),

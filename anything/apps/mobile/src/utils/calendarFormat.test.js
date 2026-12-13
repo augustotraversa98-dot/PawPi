@@ -285,4 +285,19 @@ describe("buildEventCalendarDetails", () => {
     expect(det.location).toBe("42 Park Ave");
     expect(MINUTES(det.startDate, det.endDate)).toBe(60);
   });
+
+  // iOS build 50: the invite must carry the place and a way to get there.
+  it("puts the place name + full address in location and a maps link in the notes", () => {
+    const det = buildEventCalendarDetails({
+      title: "Juntada",
+      starts_at: "2026-12-15T19:07:00Z",
+      location_name: "Plaza 1",
+      address: "Av. Siempre Viva 742, Pilar",
+      lat: "-34.45",
+      lng: "-58.91",
+      description: "Traigan agua",
+    });
+    expect(det.location).toBe("Plaza 1, Av. Siempre Viva 742, Pilar");
+    expect(det.notes).toBe("Traigan agua\nhttps://maps.google.com/?q=-34.45,-58.91");
+  });
 });

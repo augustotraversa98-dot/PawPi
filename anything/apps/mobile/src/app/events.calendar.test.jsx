@@ -25,6 +25,8 @@ jest.mock("@/utils/resolveLocation", () => ({
 }));
 jest.mock("@/components/Map/MapLocationView", () => () => null);
 jest.mock("@/hooks/useEvents", () => ({
+  useEvent: () => ({ data: undefined, isLoading: false }),
+  useUpdateEvent: () => ({ mutateAsync: jest.fn(), isPending: false }),
   useEvents: () => mockEvents,
   useRsvpEvent: () => mockRsvp,
   useCancelEvent: () => ({ mutate: jest.fn() }),

@@ -121,3 +121,27 @@ describe("DELETE /api/events/[id]", () => {
     expect((await DELETE(del(), PARAMS)).status).toBe(404);
   });
 });
+
+describe("event detail for the Juntada page (iOS build 50)", () => {
+  it("returns the organizer, is_host, numeric coords and the attendee list", async () => {
+    auth.mockResolvedValue(SESSION);
+    sql
+      .mockResolvedValueOnce([{ id: 8, host_user_id: 7, is_host: true, lat: "-34.4", lng: "-58.9", host_pet_name: "Rocco" }])
+      .mockResolvedValueOnce([{ user_id: 7, name: "Tats", pet_name: "Rocco" }]);
+    const res = await GET(get(), PARAMS);
+    const body = await res.json();
+    expect(body.event).toMatchObject({ is_host: true, lat: -34.4, lng: -58.9, host_pet_name: "Rocco" });
+    expect(body.attendees).toEqual([{ user_id: 7, name: "Tats", pet_name: "Rocco" }]);
+    const q = sql.mock.calls[0][0].join(" ");
+    expect(q).toContain("hidden_at IS NULL");
+    expect(q).toContain("app_user_is_blocked");
+    expect(sql.mock.calls[1][0].join(" ")).toContain("app_user_is_blocked");
+  });
+
+  it("an edit is moderated and checks coordinates like a new event", async () => {
+    auth.mockResolvedValue(SESSION);
+    expect((await PATCH(patch({ lat: 999 }), PARAMS)).status).toBe(400);
+    expect(sql).not.toHaveBeenCalled();
+  });
+});
+
