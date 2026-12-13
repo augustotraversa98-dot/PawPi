@@ -27,6 +27,7 @@ const mockNavigation = {
 jest.mock("expo-router", () => ({
   useRouter: () => ({ back: mockBack, push: jest.fn() }),
   useNavigation: () => mockNavigation,
+  useLocalSearchParams: () => ({}),
 }));
 jest.mock("lucide-react-native", () => new Proxy({}, { get: () => () => null }));
 jest.mock("react-native-safe-area-context", () => ({
@@ -47,6 +48,8 @@ jest.mock("@/components/TimeField", () => {
   return { __esModule: true, default: ({ testID, value, onChange }) => <Text testID={testID} onPress={() => onChange(mockTime)}>{value || "-"}</Text> };
 });
 jest.mock("@/hooks/useEvents", () => ({
+  useEvent: () => ({ data: undefined, isLoading: false }),
+  useUpdateEvent: () => ({ mutateAsync: jest.fn(), isPending: false }),
   useEvents: () => mockEvents,
   useRsvpEvent: () => mockRsvp,
   useCancelEvent: () => mockCancel,
@@ -111,7 +114,7 @@ describe("events list", () => {
       return undefined;
     };
     expect(up(rsvp.parent, "flexWrap")).toBe("wrap");
-    for (const id of ["event-rsvp-9", "event-add-calendar-9", "event-directions-9", "event-cancel-9"]) {
+    for (const id of ["event-rsvp-9", "event-add-calendar-9", "event-directions-9"]) {
       const node = getByTestId(id);
       expect(node.props.accessibilityRole).toBe("button");
       expect(up(node, "minHeight")).toBeGreaterThanOrEqual(44);
@@ -126,23 +129,6 @@ describe("events list", () => {
     expect(mockRsvp.mutate).not.toHaveBeenCalled();
   });
 
-  it("cancelling the host's event also removes the host's own calendar entry", async () => {
-    const { findByTestId } = render(<EventsScreen />);
-    fireEvent.press(await findByTestId("event-cancel-9"));
-    alertSpy.mock.calls[0][2].find((b) => b.style === "destructive").onPress();
-    mockCancel.mutate.mock.calls[0][1].onSuccess();
-    await act(async () => {});
-    expect(mockRemoveSurfaceEvent).toHaveBeenCalledWith("evt-7");
-  });
-
-  it("a calendar removal failure after a cancel never throws", async () => {
-    mockRemoveSurfaceEvent.mockRejectedValue(new Error("denied"));
-    const { findByTestId } = render(<EventsScreen />);
-    fireEvent.press(await findByTestId("event-cancel-9"));
-    alertSpy.mock.calls[0][2].find((b) => b.style === "destructive").onPress();
-    mockCancel.mutate.mock.calls[0][1].onSuccess();
-    await act(async () => {});
-  });
 });
 
 describe("create event", () => {

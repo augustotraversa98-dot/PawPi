@@ -248,10 +248,26 @@ export function buildTransportCalendarDetails(trip) {
 }
 
 // Community event / meetup. 60-min default.
+// The calendar entry carries the place (name + full address when they differ) and, for a pinned
+// event, a maps link so "how to get there" is one tap from the calendar too (iOS build 50).
 export function buildEventCalendarDetails(event) {
   const { startDate, endDate } = resolveStartEnd(event, 60);
   const summary = event.title || gt("generatedUi.calendar.eventTitle", "Event");
-  const location = event.location_name || event.address || "";
-  const notes = event.description || "";
-  return { summary, startDate, endDate, location, notes };
+  const location = eventPlaceLabel(event);
+  const parts = [];
+  if (event.description) parts.push(event.description);
+  const lat = Number(event.lat);
+  const lng = Number(event.lng);
+  if (event.lat != null && event.lng != null && Number.isFinite(lat) && Number.isFinite(lng)) {
+    parts.push(`https://maps.google.com/?q=${lat},${lng}`);
+  }
+  return { summary, startDate, endDate, location, notes: parts.join("\n") };
+}
+
+// "Place name, full address" without saying the same thing twice.
+export function eventPlaceLabel(event) {
+  const name = String(event?.location_name || "").trim();
+  const address = String(event?.address || "").trim();
+  if (name && address && name !== address && !address.includes(name)) return `${name}, ${address}`;
+  return address || name;
 }

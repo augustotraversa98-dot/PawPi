@@ -5,9 +5,7 @@ import {
   Text,
   ScrollView,
   Linking,
-  Platform,
   ActivityIndicator,
-  Alert,
   AppState,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -24,38 +22,24 @@ import {
 } from "@/constants/theme";
 import { Card, GlassSurface, PressableScale } from "@/components/ui";
 import MapLocationView from "@/components/Map/MapLocationView";
-import { useEvents, useRsvpEvent, useCancelEvent } from "@/hooks/useEvents";
+import { useEvents } from "@/hooks/useEvents";
+import useEventActions from "@/hooks/useEventActions";
 import { ModerationMenu } from "@/components/moderation/ModerationMenu";
 import { isValidCoord } from "@/utils/walkBuddies";
 import { resolveLocation } from "@/utils/resolveLocation";
-import {
-  addEventToCalendar,
-  alertCalendarPermissionNeeded,
-  removeSurfaceEventFromCalendar,
-} from "@/utils/calendarIntegration";
-import { friendlyErrorMessage } from "@/utils/appAlert";
 import ScreenErrorBoundary from "@/components/ScreenErrorBoundary";
-import { openUrlOrAlert } from "@/utils/openExternalUrl";
+import { eventDirectionsUrl } from "@/utils/eventLinks";
 
 // Community Events / meetups (ticket 2.74). Upcoming published events on a 2.68 Apple map + a list;
-// RSVP toggle (going/not_going) with a live attendee count; "Directions" to Apple Maps; hosts can
-// cancel their own event; a "+" opens the create form (2.68 map picker). Empty states; real data only.
+// RSVP toggle (going/not_going) with a live attendee count; "Directions" to Apple Maps; tapping a card
+// opens its page (/event-detail), where the host edits, invites or cancels; a "+" opens the create
+// form (2.68 map picker). Empty states; real data only.
 
 function fmtWhen(startsAt) {
   if (!startsAt) return "";
   const d = new Date(startsAt);
   if (Number.isNaN(d.getTime())) return String(startsAt);
   return formatLocalDateTime(d, { year: undefined });
-}
-
-function openDirections(e) {
-  if (!isValidCoord(e.lat, e.lng)) return;
-  const q = `${e.lat},${e.lng}`;
-  const url =
-    Platform.OS === "ios"
-      ? `http://maps.apple.com/?daddr=${q}`
-      : `https://www.google.com/maps/dir/?api=1&destination=${q}`;
-  openUrlOrAlert(url);
 }
 
 // A render error on this screen shows a friendly "Something went wrong" with Try again / Back
@@ -99,90 +83,11 @@ function EventsContent() {
   const { data, isLoading, isError, refetch } = useEvents(coord || {});
   // Only a real array is a list; anything else (null, an object from an odd response) is "no events".
   const events = Array.isArray(data) ? data.filter((e) => e && e.id != null) : [];
-  const rsvp = useRsvpEvent();
-  const cancel = useCancelEvent();
+  const { rsvp, toggleRsvp, addToCalendar, openDirections } = useEventActions();
 
   const markers = events
     .filter((e) => isValidCoord(e.lat, e.lng))
     .map((e) => ({ lat: Number(e.lat), lng: Number(e.lng), title: e.title }));
-
-  const toggleRsvp = async (e) => {
-    const next = e.my_rsvp === "going" ? "not_going" : "going";
-    // Un-RSVP: remove any device calendar event and clear the stored id (2.80).
-    if (next === "not_going" && e.my_calendar_event_id) {
-      try {
-        await removeSurfaceEventFromCalendar(e.my_calendar_event_id);
-      } catch {
-        /* calendar removal is best-effort — never block the RSVP change */
-      }
-      rsvp.mutate(
-        { eventId: e.id, status: next, calendar_event_id: null },
-        { onError: (err) => Alert.alert(t("events.couldNotRsvp"), friendlyErrorMessage(err)) },
-      );
-      return;
-    }
-    rsvp.mutate(
-      { eventId: e.id, status: next },
-      { onError: (err) => Alert.alert(t("events.couldNotRsvp"), friendlyErrorMessage(err)) },
-    );
-  };
-
-  // Add (or update) the event in the device calendar — only meaningful once "going" (2.80).
-  // Calendar is optional: a denied permission shows a clean message and never blocks.
-  const addToCalendar = async (e) => {
-    if (e.my_rsvp !== "going") {
-      Alert.alert(t("calendar.permissionTitle"), t("calendar.rsvpFirst"));
-      return;
-    }
-    let result;
-    try {
-      result = await addEventToCalendar(e, e.my_calendar_event_id);
-    } catch {
-      result = { success: false };
-    }
-    if (result?.success) {
-      // If PawPi cannot remember the calendar entry, a later tap would add a second copy: say so (R2-G-20).
-      rsvp.mutate(
-        { eventId: e.id, status: "going", calendar_event_id: result.eventId },
-        { onError: () => Alert.alert(t("calendar.permissionTitle"), t("calendar.linkNotSaved")) },
-      );
-      Alert.alert(
-        e.my_calendar_event_id ? t("calendar.updated") : t("calendar.added"),
-        e.title,
-      );
-    } else if (result?.declined) {
-      // "Not now" on the calendar prompt: nothing more to say (QA night N-12).
-    } else if (result?.error === "permission_denied") {
-      // Refused for good → offer the phone's settings (R2-F-14). Event copy speaks of the RSVP, not a booking (R2-G-21).
-      if (result.blocked) alertCalendarPermissionNeeded("blocked");
-      else Alert.alert(t("calendar.permissionTitle"), t("calendar.permissionBodyEvent"));
-    } else {
-      Alert.alert(t("calendar.permissionTitle"), t("calendar.couldNotAddEvent"));
-    }
-  };
-
-  const confirmCancel = (e) => {
-    Alert.alert(t("events.cancelTitle"), e.title, [
-      { text: t("events.keep"), style: "cancel" },
-      {
-        text: t("events.cancelEvent"),
-        style: "destructive",
-        onPress: () =>
-          cancel.mutate(e.id, {
-            // The host's own phone-calendar entry for a cancelled event must not stay behind.
-            onSuccess: () => {
-              if (e.my_calendar_event_id) {
-                Promise.resolve()
-                  .then(() => removeSurfaceEventFromCalendar(e.my_calendar_event_id))
-                  .catch(() => {});
-              }
-            },
-            // useCancelEvent has no error handler: a failed cancel used to do nothing at all.
-            onError: (err) => Alert.alert(t("events.couldNotCancel"), friendlyErrorMessage(err)),
-          }),
-      },
-    ]);
-  };
 
   return (
     <View style={{ flex: 1, backgroundColor: COLORS.cream }}>
@@ -282,8 +187,16 @@ function EventsContent() {
               </View>
             )}
             {events.map((e) => (
-              <Card
+              // The whole card opens the juntada's page: organizer, who's going, address, directions,
+              // and for the organizer edit / invite / cancel (it could not be opened at all in build 50).
+              <PressableScale
                 key={e.id}
+                testID={`event-open-${e.id}`}
+                accessibilityRole="button"
+                accessibilityLabel={t("events.openEvent", { title: e.title })}
+                onPress={() => router.push({ pathname: "/event-detail", params: { id: String(e.id) } })}
+              >
+              <Card
                 testID={`event-${e.id}`}
                 radius={RADIUS.control}
                 style={{ padding: SPACING.md, marginBottom: SPACING.sm }}
@@ -335,20 +248,19 @@ function EventsContent() {
                       {e.my_rsvp === "going" ? t("events.goingYes") : t("events.rsvp")}
                     </Text>
                   </PressableScale>
-                  {e.my_rsvp === "going" && (
-                    <PressableScale
-                      testID={`event-add-calendar-${e.id}`}
-                      accessibilityRole="button"
-                      onPress={() => addToCalendar(e)}
-                      style={{ flexDirection: "row", alignItems: "center", gap: 6, minHeight: 44 }}
-                    >
-                      <CalendarDays size={15} color={COLORS.sageDark} />
-                      <Text style={[TYPE.subhead, { flexShrink: 1, color: COLORS.sageDark, fontWeight: "700" }]}>
-                        {e.my_calendar_event_id ? t("calendar.added") : t("calendar.addToCalendar")}
-                      </Text>
-                    </PressableScale>
-                  )}
-                  {isValidCoord(e.lat, e.lng) && (
+                  {/* Shown to everyone: adding it to your calendar also marks you as going. */}
+                  <PressableScale
+                    testID={`event-add-calendar-${e.id}`}
+                    accessibilityRole="button"
+                    onPress={() => addToCalendar(e)}
+                    style={{ flexDirection: "row", alignItems: "center", gap: 6, minHeight: 44 }}
+                  >
+                    <CalendarDays size={15} color={COLORS.sageDark} />
+                    <Text style={[TYPE.subhead, { flexShrink: 1, color: COLORS.sageDark, fontWeight: "700" }]}>
+                      {e.my_calendar_event_id ? t("calendar.added") : t("calendar.addToCalendar")}
+                    </Text>
+                  </PressableScale>
+                  {!!eventDirectionsUrl(e) && (
                     <PressableScale
                       testID={`event-directions-${e.id}`}
                       accessibilityRole="button"
@@ -359,19 +271,9 @@ function EventsContent() {
                       <Text style={[TYPE.callout, { color: COLORS.sageDark, fontWeight: "700" }]}>{t("events.directions")}</Text>
                     </PressableScale>
                   )}
-                  {e.is_host && (
-                    <PressableScale
-                      testID={`event-cancel-${e.id}`}
-                      accessibilityRole="button"
-                      accessibilityLabel={t("events.cancelEvent")}
-                      onPress={() => confirmCancel(e)}
-                      style={{ minHeight: 44, justifyContent: "center" }}
-                    >
-                      <Text style={[TYPE.callout, { color: "#C2410C", fontWeight: "700" }]}>{t("events.cancel")}</Text>
-                    </PressableScale>
-                  )}
                 </View>
               </Card>
+              </PressableScale>
             ))}
           </>
         )}

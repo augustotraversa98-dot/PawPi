@@ -67,3 +67,35 @@ describe("POST /api/events", () => {
     expect(sql.mock.calls[0][0].join(" ")).toContain("INSERT INTO events");
   });
 });
+
+// iOS build 50: numeric lat/lng arrived as strings, so the app hid the map and "Cómo llegar".
+describe("events coordinates + organizer RSVP", () => {
+  it("list returns coordinates as numbers", async () => {
+    auth.mockResolvedValue(SESSION);
+    sql.mockResolvedValue([{ id: 3, title: "Juntada", lat: "-34.45", lng: "-58.91" }]);
+    const res = await GET(new Request("http://localhost/api/events"));
+    const [e] = (await res.json()).events;
+    expect(e.lat).toBe(-34.45);
+    expect(e.lng).toBe(-58.91);
+  });
+
+  it("nearby still keeps your own, going and unpinned events", async () => {
+    auth.mockResolvedValue(SESSION);
+    sql.mockResolvedValue([]);
+    await GET(new Request("http://localhost/api/events?lat=-34.4&lng=-58.9"));
+    const fired = sql.mock.calls.map((c) => c[0].join(" ")).join(" ");
+    expect(fired).toContain("e.lat IS NULL");
+    expect(fired).toContain("e.host_user_id =");
+    expect(fired).toContain("mr.status = 'going'");
+  });
+
+  it("creating an event RSVPs the organizer as going", async () => {
+    auth.mockResolvedValue(SESSION);
+    sql.mockResolvedValueOnce([{ id: 9, title: "Juntada", host_user_id: 7 }]).mockResolvedValueOnce([]);
+    const res = await POST(post(good));
+    expect(res.status).toBe(201);
+    const rsvp = sql.mock.calls[1][0].join(" ");
+    expect(rsvp).toContain("INSERT INTO event_rsvps");
+    expect(rsvp).toContain("'going'");
+  });
+});
