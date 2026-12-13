@@ -11,7 +11,10 @@ import { fetchQuestionAudio } from "@/utils/smartEntry/api";
 // A sound that never reports its end (a stuck player) still lets the conversation go on.
 const MAX_PLAY_MS = 30000;
 
-export function playQuestion(bytes, current) {
+// keepMic: a live conversation plays PawPi's line between two listening turns. Playing with allowsRecordingIOS:false
+// switches the iOS audio session to Playback, and the live microphone (react-native-audio-api) did not switch it back on
+// the next turn: Tats, build 50, the 2nd answer was never heard. With keepMic the session stays PlayAndRecord.
+export function playQuestion(bytes, current, { keepMic = false } = {}) {
   return new Promise((resolve) => {
     let settled = false;
     const done = () => {
@@ -30,7 +33,7 @@ export function playQuestion(bytes, current) {
         const { Audio } = require("expo-av");
         const file = new File(Paths.cache, `pawpi-question-${Date.now()}.mp3`);
         file.write(bytes);
-        await Audio.setAudioModeAsync({ allowsRecordingIOS: false, playsInSilentModeIOS: true });
+        await Audio.setAudioModeAsync({ allowsRecordingIOS: !!keepMic, playsInSilentModeIOS: true });
         const { sound } = await Audio.Sound.createAsync({ uri: file.uri }, { shouldPlay: true });
         current.current = { sound, file, done };
         sound.setOnPlaybackStatusUpdate((status) => {
@@ -65,7 +68,7 @@ export function stopQuestion(current) {
  * Say one line out loud when the server can (info.speak), and resolve once it has been said (or at once when it cannot).
  * The caller shows the same words on screen. `cancelled()` lets a screen that closed meanwhile skip the sound.
  */
-export async function sayLine({ text, locale, petId, speak, current, cancelled = () => false }) {
+export async function sayLine({ text, locale, petId, speak, current, cancelled = () => false, keepMic = false }) {
   if (!speak || !text) return;
   // Tats: "takes too long to answer". The first sentence is made on its own (short, so it comes back first) and starts
   // playing while the rest is still being made: "Dale, anotamos eso." plays while "¿Qué día…?" is on its way.
@@ -74,11 +77,11 @@ export async function sayLine({ text, locale, petId, speak, current, cancelled =
   const restAudio = rest ? fetchQuestionAudio({ text: rest, locale, petId }) : null;
   const bytes = await firstAudio;
   if (cancelled()) return;
-  if (bytes) await playQuestion(bytes, current);
+  if (bytes) await playQuestion(bytes, current, { keepMic });
   if (!restAudio || cancelled()) return;
   const more = await restAudio;
   if (!more || cancelled()) return;
-  await playQuestion(more, current);
+  await playQuestion(more, current, { keepMic });
 }
 
 /** [first sentence, the rest] when the line has a short opening sentence worth saying first; else [text, ""]. */
