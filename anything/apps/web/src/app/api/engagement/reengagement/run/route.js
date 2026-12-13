@@ -162,15 +162,17 @@ async function POST(request) {
         // FF1: render in the recipient's stored locale ('en'|'es'); es-AR when null/absent
         // (pre-0107 the enumerator omits preferred_locale → undefined → the es fallback).
         const locale = row.preferred_locale === "en" ? "en" : "es";
-        const { subject, text } = winbackEmail({
+        const { subject, text, html } = winbackEmail({
           locale,
           hook: hook.hook, petName: hook.petName, friendName: hook.friendName ?? null,
           milestoneKind: hook.milestoneKind ?? null, inDays: hook.inDays ?? null,
+          unsubscribeUrl,
         });
         const result = await sendEmail({
           to: row.email,
           subject,
           text: text + unsubscribeFooter(locale, unsubscribeUrl),
+          html,
           headers: {
             "List-Unsubscribe": `<${unsubscribeUrl}>`,
             "List-Unsubscribe-Post": "List-Unsubscribe=One-Click",

@@ -1,9 +1,11 @@
 import { CODE_TTL_MINUTES } from "@/app/api/utils/emailVerification";
+import { renderBrandedEmail } from "@/app/api/utils/email/layout";
 
 // The confirmation code email, in the app's language (`lang` from the app: 'en', anything else = es-AR).
 const COPY = {
   en: {
     subject: (code) => `${code} is your PawPi code`,
+    title: "Confirm your email",
     hi: "Hi,",
     body: "Type this code in PawPi to confirm your email:",
     expires: (m) => `It expires in ${m} minutes.`,
@@ -11,6 +13,7 @@ const COPY = {
   },
   es: {
     subject: (code) => `${code} es tu código de PawPi`,
+    title: "Confirmá tu email",
     hi: "Hola,",
     body: "Escribí este código en PawPi para confirmar tu email:",
     expires: (m) => `Vence en ${m} minutos.`,
@@ -24,15 +27,11 @@ export function verificationEmailBody(code, lang = "es") {
   const c = COPY[codeLang(lang)];
   const safe = String(code).replace(/\D/g, "").slice(0, 6);
   const text = [c.hi, "", c.body, "", safe, "", c.expires(CODE_TTL_MINUTES), "", c.ignore, "", "— PawPi"].join("\n");
-  const html = `
-    <div style="font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;color:#3B241B;line-height:1.6">
-      <p>${c.hi}</p>
-      <p>${c.body}</p>
-      <p style="font-size:32px;font-weight:800;letter-spacing:6px;color:#3B241B;margin:16px 0">${safe}</p>
-      <p style="color:#7A6254;font-size:14px">${c.expires(CODE_TTL_MINUTES)}</p>
-      <p style="color:#7A6254;font-size:14px">${c.ignore}</p>
-      <p>— PawPi</p>
-    </div>
-  `;
+  const { html } = renderBrandedEmail({
+    lang,
+    preheader: c.subject(safe),
+    heading: c.title,
+    blocks: [{ p: c.hi }, { p: c.body }, { code: safe }, { note: c.expires(CODE_TTL_MINUTES) }, { note: c.ignore }],
+  });
   return { subject: c.subject(safe), text, html };
 }

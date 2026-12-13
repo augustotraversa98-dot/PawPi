@@ -4,6 +4,8 @@
 // the recipient's stored locale (FF1: user_profiles.preferred_locale, 'en'|'es'), defaulting to the
 // app's es-AR fallback when null (both languages live here).
 
+import { renderBrandedEmail, withoutPaws } from "@/app/api/utils/email/layout";
+
 /** Compact JSON body for the 'winback' notification; localized client-side by hook. */
 export function winbackPushBody({ hook, petName, friendName = null, milestoneKind = null, inDays = null }) {
   return JSON.stringify({
@@ -53,6 +55,7 @@ export function winbackEmail({
   friendName = null,
   milestoneKind = null,
   inDays = null,
+  unsubscribeUrl = null,
 }) {
   const L = EMAIL[locale] || EMAIL.es;
   const n = petName || (locale === "en" ? "your pup" : "tu compañero");
@@ -61,5 +64,20 @@ export function winbackEmail({
   else if (hook === "milestone") text = L.milestoneGotcha(n, inDays ?? 0);
   else if (hook === "friend" && friendName) text = L.friend(n, friendName);
   else text = L.memory(n);
-  return { subject: L.subject(n), text };
+  const subject = L.subject(n);
+  // The HTML twin carries the opt-out link in its footer; the route appends the same link to `text`.
+  const { html } = renderBrandedEmail({
+    lang: locale,
+    preheader: withoutPaws(text),
+    heading: withoutPaws(subject),
+    blocks: [{ p: withoutPaws(text) }],
+    footer: {
+      reason:
+        locale === "en"
+          ? "You are receiving this because you chose come-back emails in PawPi."
+          : "Recibís este mail porque activaste los recordatorios por email de PawPi.",
+      unsubscribeUrl,
+    },
+  });
+  return { subject, text, html };
 }

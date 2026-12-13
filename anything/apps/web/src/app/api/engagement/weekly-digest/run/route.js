@@ -176,7 +176,7 @@ async function POST(request) {
         // FF1: render in the recipient's stored locale ('en'|'es'); es-AR when null/absent
         // (pre-0107 the enumerator omits preferred_locale → undefined → the es fallback).
         const locale = row.preferred_locale === "en" ? "en" : "es";
-        const { subject, text } = digestEmail({
+        const { subject, text, html } = digestEmail({
           locale,
           petName: row.pet_name,
           walks: outcome.walks,
@@ -184,7 +184,7 @@ async function POST(request) {
           streak: outcome.streak,
           state: outcome.state,
         });
-        await sendEmail({ to: row.email, subject, text });
+        await sendEmail({ to: row.email, subject, text, html });
       }
       sent += 1;
     } catch (error) {

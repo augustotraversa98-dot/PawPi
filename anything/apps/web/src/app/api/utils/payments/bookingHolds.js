@@ -1,4 +1,5 @@
 import sql from '@/app/api/utils/sql';
+import { renderBrandedEmail } from '@/app/api/utils/email/layout';
 import { safeNotifyIsolated, bookingNotifyBody } from '@/app/api/utils/notify';
 import { sendEmail } from '@/app/api/utils/email';
 import { BOOKING_PAYMENT_HOLD_MINUTES } from './bookingPayment';
@@ -59,13 +60,13 @@ async function tellOwner(row) {
   });
   if (!row.owner_email) return;
   const locale = await recipientLocale(row.owner_user_id);
-  const { subject, text } = unpaidBookingEmail(locale, {
+  const { subject, text, html } = unpaidBookingEmail(locale, {
     service: row.service_name,
     provider: row.provider_name,
     date,
     time,
   });
-  await sendEmail({ to: row.owner_email, subject, text });
+  await sendEmail({ to: row.owner_email, subject, text, html });
 }
 
 async function recipientLocale(userId) {
@@ -84,20 +85,22 @@ export function unpaidBookingEmail(locale, { service, provider, date, time }) {
     const what = [service || 'your booking', provider ? `with ${provider}` : null, when ? `on ${when}` : null]
       .filter(Boolean)
       .join(' ');
+    const lead = `We didn't receive the payment for ${what}, so we released the time after ${BOOKING_PAYMENT_HOLD_MINUTES} minutes.`;
+    const next = 'Nothing was charged. To keep a slot, open PawPi and book again.';
     return {
       subject: 'Your booking was not paid',
-      text:
-        `We didn't receive the payment for ${what}, so we released the time after ${BOOKING_PAYMENT_HOLD_MINUTES} minutes.\n\n` +
-        'Nothing was charged. To keep a slot, open PawPi and book again.\n\n— PawPi',
+      text: `${lead}\n\n${next}\n\n— PawPi`,
+      html: renderBrandedEmail({ lang: 'en', preheader: next, heading: 'Your booking was not paid', blocks: [{ p: lead }, { p: next }] }).html,
     };
   }
   const what = [service || 'tu reserva', provider ? `con ${provider}` : null, when ? `el ${when}` : null]
     .filter(Boolean)
     .join(' ');
+  const lead = `No recibimos el pago de ${what}, así que liberamos el horario después de ${BOOKING_PAYMENT_HOLD_MINUTES} minutos.`;
+  const next = 'No se cobró nada. Para asegurar un turno, abrí PawPi y reservá de nuevo.';
   return {
     subject: 'Tu reserva no se pagó',
-    text:
-      `No recibimos el pago de ${what}, así que liberamos el horario después de ${BOOKING_PAYMENT_HOLD_MINUTES} minutos.\n\n` +
-      'No se cobró nada. Para asegurar un turno, abrí PawPi y reservá de nuevo.\n\n— PawPi',
+    text: `${lead}\n\n${next}\n\n— PawPi`,
+    html: renderBrandedEmail({ lang: 'es', preheader: next, heading: 'Tu reserva no se pagó', blocks: [{ p: lead }, { p: next }] }).html,
   };
 }
