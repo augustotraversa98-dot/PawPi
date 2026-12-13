@@ -27,6 +27,8 @@ beforeEach(() => {
   vi.stubEnv("ASSEMBLYAI_REGION", "");
   vi.stubEnv("ELEVENLABS_API_KEY", "");
   vi.stubEnv("ELEVENLABS_VOICE_ID", "");
+  vi.stubEnv("ELEVENLABS_VOICE_ID_ES", "");
+  vi.stubEnv("ELEVENLABS_VOICE_ID_EN", "");
   provider = vi.fn(async () => ({ ok: true, status: 200, arrayBuffer: async () => new Uint8Array([1, 2, 3]).buffer }));
   vi.stubGlobal("fetch", provider);
   logs = ["log", "info", "warn", "error"].map((level) => vi.spyOn(console, level).mockImplementation(() => {}));
@@ -70,6 +72,20 @@ describe("POST /api/smart-entry/speak", () => {
     expect((await POST(post({ text: SECRET, locale: "en" }))).status).toBe(200);
     expect(provider.mock.calls[0][0]).toBe("https://api.elevenlabs.io/v1/text-to-speech/AbC123xyz0?output_format=mp3_44100_64");
     expect(JSON.parse(provider.mock.calls[0][1].body)).toEqual({ text: SECRET, model_id: "eleven_flash_v2_5", language_code: "en" });
+  });
+
+  // Tats: an Argentine voice for Spanish, a native one for English.
+  it("ElevenLabs picks the voice of the line's language", async () => {
+    vi.stubEnv("SMART_ENTRY_TTS_PROVIDER", "elevenlabs");
+    vi.stubEnv("ELEVENLABS_API_KEY", "el-key");
+    vi.stubEnv("ELEVENLABS_VOICE_ID_ES", "ArgVoice01");
+    expect((await POST(post({ text: SECRET, locale: "es" }))).status).toBe(200);
+    expect(provider.mock.calls[0][0]).toContain("/text-to-speech/ArgVoice01?");
+    vi.stubEnv("ELEVENLABS_VOICE_ID_EN", "EngVoice01");
+    expect((await POST(post({ text: SECRET, locale: "en" }))).status).toBe(200);
+    expect(provider.mock.calls[1][0]).toContain("/text-to-speech/EngVoice01?");
+    expect((await POST(post({ text: SECRET, locale: "es" }))).status).toBe(200);
+    expect(provider.mock.calls[2][0]).toContain("/text-to-speech/ArgVoice01?");
   });
 
   it.each([
