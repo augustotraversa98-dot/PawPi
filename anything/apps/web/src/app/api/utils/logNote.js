@@ -25,7 +25,7 @@ export const NOTE_TABLES = [
   "health_general_checks",
 ];
 
-async function callerAndId(request) {
+export async function callerAndId(request) {
   const session = await auth();
   if (!session?.user?.id) return { response: Response.json({ error: "Unauthorized" }, { status: 401 }) };
   const userProfiles = await profileRowsFor(session.user.id);
@@ -40,7 +40,7 @@ async function callerAndId(request) {
 }
 
 // The log, if the caller may change it (owner or family of its dog, same household anchor); else a Response.
-async function loadEditable(queries, table, callerId, id) {
+export async function loadEditable(queries, table, callerId, id) {
   const [log] = await queries.load(id);
   if (!log) return { response: Response.json({ error: "Log not found" }, { status: 404 }) };
   const access = await resolvePetLogOwner(callerId, log.pet_id, { logTable: table });

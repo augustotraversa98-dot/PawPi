@@ -25,6 +25,7 @@ const C = {
 
 // Also Registrar > Historial: any log (a stool, a weight…), without the earlier-notes list (history null), with
 // "Eliminar registro" (onDeleteEntry) for an entry logged by mistake, and read-only for a caregiver (readOnly).
+// Then (build 50): "Editar registro" (onEditEntry) to correct the entry itself, and its "Última edición" line (editedLine).
 export default function CareNoteSheet({
   visible,
   entry,
@@ -35,6 +36,8 @@ export default function CareNoteSheet({
   onSave,
   onDelete,
   onDeleteEntry,
+  onEditEntry,
+  editedLine = null,
   readOnly = false,
 }) {
   const { t } = useTranslation();
@@ -182,6 +185,11 @@ export default function CareNoteSheet({
                 .filter(Boolean)
                 .join(" · ")}
             </Text>
+            {editedLine ? (
+              <Text testID="care-note-edited" style={{ fontSize: 12, color: C.mutedBrown, marginTop: 2 }}>
+                {editedLine}
+              </Text>
+            ) : null}
           </View>
           <TouchableOpacity
             accessibilityLabel={t("common.close")}
@@ -372,6 +380,26 @@ export default function CareNoteSheet({
             ))
           )}
         </View>
+      ) : null}
+
+      {!readOnly && onEditEntry ? (
+        <TouchableOpacity
+          testID="care-note-edit-entry"
+          accessibilityRole="button"
+          accessibilityLabel={t("health.logEdit.openA11y", { title })}
+          disabled={saving}
+          onPress={() => onEditEntry(entry)}
+          style={{
+            alignItems: "center",
+            paddingVertical: 14,
+            marginTop: 8,
+            borderRadius: 14,
+            borderWidth: 1.5,
+            borderColor: C.terracotta,
+          }}
+        >
+          <Text style={{ fontSize: 15, fontWeight: "700", color: C.terracotta }}>{t("health.logEdit.open")}</Text>
+        </TouchableOpacity>
       ) : null}
 
       {!readOnly && onDeleteEntry ? (

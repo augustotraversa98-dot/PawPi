@@ -127,7 +127,94 @@ describe("PATCH a note / DELETE an entry", () => {
   });
 });
 
+describe("PATCH { fields }: correct the entry itself", () => {
+  it("changes a dinner's time and food; answers the entry as the history shows it, with editedAt", async () => {
+    sql
+      .mockResolvedValueOnce([{ id: 7 }])
+      .mockResolvedValueOnce([
+        { id: 1, pet_id: 5, owner_user_id: 7, logged_at: "2026-06-10T22:00:00Z", meal_type: "dinner", food_name: "Pollo", amount: null },
+      ])
+      .mockResolvedValueOnce([
+        {
+          id: 1,
+          logged_at: "2026-06-10T21:00:00.000Z",
+          meal_type: "dinner",
+          food_name: "Arroz",
+          amount: "1 taza",
+          notes: "Dejó la mitad",
+          edited_at: "2026-06-11T09:00:00.000Z",
+        },
+      ]);
+    const res = await PATCH(
+      req("PATCH", "?type=food&id=1", { fields: { at: "2026-06-10T21:00:00Z", food_name: " Arroz ", amount: "1 taza" } }),
+    );
+    expect(res.status).toBe(200);
+    const body = await res.json();
+    expect(body.entry).toEqual({
+      type: "food",
+      id: 1,
+      at: "2026-06-10T21:00:00.000Z",
+      notes: "Dejó la mitad",
+      editedAt: "2026-06-11T09:00:00.000Z",
+      data: { meal_type: "dinner", food_name: "Arroz", amount: "1 taza" },
+    });
+    const [update] = sql.mock.calls[2];
+    expect(update.join(" ")).toContain("UPDATE health_food_logs");
+    expect(update.join(" ")).not.toContain("notes"); // the note is never touched by an edit
+    expect(sql.mock.calls[2].slice(1)).toEqual(["2026-06-10T21:00:00.000Z", "dinner", "Arroz", "1 taza", 1, 7]);
+  });
+
+  it("a walk's distance is stored as km", async () => {
+    sql
+      .mockResolvedValueOnce([{ id: 7 }])
+      .mockResolvedValueOnce([{ id: 2, pet_id: 5, owner_user_id: 7, start_time: "2026-06-11T10:00:00Z", duration_minutes: 30, distance: null, distance_unit: "miles" }])
+      .mockResolvedValueOnce([{ id: 2, start_time: "2026-06-11T10:00:00Z", duration_minutes: 45, distance: 2.5 }]);
+    const res = await PATCH(req("PATCH", "?type=walk&id=2", { fields: { duration_minutes: "45", distance: "2,5" } }));
+    expect(res.status).toBe(200);
+    expect(sql.mock.calls[2].slice(1)).toEqual(["2026-06-11T10:00:00Z", 45, 2.5, "km", 2, 7]);
+  });
+
+  it("refuses an option the forms do not offer, a future time, and an empty change", async () => {
+    const row = [{ id: 3, pet_id: 5, owner_user_id: 7, logged_at: "2026-06-09T10:00:00Z", shape: "soft" }];
+    for (const fields of [{ shape: "DROP TABLE" }, { at: "2999-01-01T00:00:00Z" }, {}]) {
+      sql.mockReset();
+      sql.mockResolvedValueOnce([{ id: 7 }]).mockResolvedValueOnce(row);
+      const res = await PATCH(req("PATCH", "?type=poo&id=3", { fields }));
+      expect(res.status).toBe(400);
+      expect(queries().some((q) => q.includes("UPDATE"))).toBe(false);
+    }
+  });
+
+  it("water only changes its time", async () => {
+    sql
+      .mockResolvedValueOnce([{ id: 7 }])
+      .mockResolvedValueOnce([{ id: 4, pet_id: 5, owner_user_id: 7, meal_type: "water", logged_at: "2026-06-09T10:00:00Z" }]);
+    expect((await PATCH(req("PATCH", "?type=food&id=4", { fields: { meal_type: "dinner" } }))).status).toBe(400);
+  });
+
+  it("a caregiver cannot edit", async () => {
+    sql.mockResolvedValueOnce([{ id: 7 }]).mockResolvedValueOnce([{ id: 2, pet_id: 5, owner_user_id: 7 }]);
+    resolvePetLogOwner.mockResolvedValue({ error: "Pet not found or access denied", status: 403 });
+    expect((await PATCH(req("PATCH", "?type=walk&id=2", { fields: { duration_minutes: 10 } }))).status).toBe(403);
+    expect(queries().some((q) => q.includes("UPDATE"))).toBe(false);
+  });
+
+  it("a weight keeps its unit and is checked against it", async () => {
+    sql
+      .mockResolvedValueOnce([{ id: 7 }])
+      .mockResolvedValueOnce([{ id: 6, pet_id: 5, owner_user_id: 7, weight: 12, weight_unit: "kg", logged_at: "2026-06-09T10:00:00Z" }]);
+    expect((await PATCH(req("PATCH", "?type=weight&id=6", { fields: { weight: "500" } }))).status).toBe(400);
+  });
+});
+
 describe("toEntry", () => {
+  it("an edited entry carries editedAt; one never edited has none", () => {
+    expect(toEntry("pee", { id: 1, logged_at: "2026-06-01", edited_at: new Date("2026-06-02T08:00:00Z") }).editedAt).toBe(
+      "2026-06-02T08:00:00.000Z",
+    );
+    expect("editedAt" in toEntry("pee", { id: 1, logged_at: "2026-06-01", edited_at: null })).toBe(false);
+  });
+
   it("a weight keeps its value and unit", () => {
     expect(toEntry("weight", { id: 1, logged_at: "2026-06-01", weight: 12.5, weight_unit: "kg", notes: "" })).toEqual({
       type: "weight",

@@ -5,6 +5,8 @@
 //
 // GET    ?petId=&days=30   → { entries: [{ type, id, at, notes, data }], canEdit }
 // PATCH  ?type=&id=  { notes }  → set / clear the entry's note
+// PATCH  ?type=&id=  { fields } → correct the entry itself (time, meal, minutes, weight…; utils/logEdit). The database
+//                                 stamps "last edited" (0208), which GET returns as `editedAt`.
 // DELETE ?type=&id=            → delete the entry
 // Reading follows the log routes (owner or anyone the dog is shared with); changing is owner or family (utils/logNote).
 
@@ -13,6 +15,7 @@ import { auth } from "@/auth";
 import { withRequestContext } from "@/app/api/utils/requestContext";
 import { resolvePetLogOwner, isPetIdLike } from "@/app/api/utils/petLogAccess";
 import { patchLogNote, deleteLog } from "@/app/api/utils/logNote";
+import { patchLogFields } from "@/app/api/utils/logEdit";
 import { loadHistoryEntries, toEntry } from "@/app/api/utils/logHistoryEntries";
 import { profileRowsFor } from "@/app/api/utils/currentUser";
 
@@ -68,16 +71,34 @@ async function GET(request) {
   }
 }
 
-function tableFor(request) {
+function typeFor(request) {
   const type = new URL(request.url).searchParams.get("type");
-  return Object.prototype.hasOwnProperty.call(HISTORY_TABLES, type) ? HISTORY_TABLES[type] : null;
+  return Object.prototype.hasOwnProperty.call(HISTORY_TABLES, type) ? type : null;
+}
+
+function tableFor(request) {
+  const type = typeFor(request);
+  return type ? HISTORY_TABLES[type] : null;
 }
 
 async function PATCH(request) {
   try {
-    const table = tableFor(request);
-    if (!table) return Response.json({ error: "Unknown log type" }, { status: 400 });
-    return await patchLogNote(request, table);
+    const type = typeFor(request);
+    if (!type) return Response.json({ error: "Unknown log type" }, { status: 400 });
+    // { fields } corrects the entry; anything else is the note (the shape installed builds send).
+    let body = null;
+    try {
+      body = await request.clone().json();
+    } catch {
+      // patchLogNote answers the invalid body
+    }
+    if (body && typeof body === "object" && "fields" in body) {
+      const res = await patchLogFields(request, type, HISTORY_TABLES[type]);
+      if (!res.ok) return res;
+      const { log } = await res.json();
+      return Response.json({ entry: toEntry(type, log) }, { status: 200 });
+    }
+    return await patchLogNote(request, HISTORY_TABLES[type]);
   } catch (error) {
     console.error("[health/log-history] Error editing note:", error);
     return Response.json({ error: "Failed to edit note" }, { status: 500 });

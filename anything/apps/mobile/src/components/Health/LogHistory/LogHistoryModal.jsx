@@ -6,6 +6,9 @@
 // Then (Tats, Dec 2026): a search box (type a meal, a kind, a day or a word from a note) and, while voice logging is live,
 // "Cambiar algo con la voz" (HistoryVoiceEdit): say the change, see it on its entry, accept or reject it.
 //
+// Then (Tats, Dec 2026, build 50): "Editar registro" corrects the entry itself (EditLogSheet), and an entry that was
+// corrected says "Última edición: <date> <time>" on its row and in its sheet (stamped by the database, 0208).
+//
 // Plain fetch on open (no query cache): the sheet stays mounted with Registrar, and only reads while it is visible.
 
 import React, { useCallback, useEffect, useMemo, useState } from "react";
@@ -16,6 +19,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import KeyboardSafeSheet from "@/components/KeyboardSafeSheet";
 import CareNoteSheet from "@/components/Health/CareNoteSheet";
 import HistoryVoiceEdit from "@/components/Health/LogHistory/HistoryVoiceEdit";
+import EditLogSheet from "@/components/Health/LogHistory/EditLogSheet";
 import { COLORS } from "@/constants/theme";
 import { formatLocalDate, formatLocalTime } from "@/utils/localeDateTime";
 import {
@@ -23,6 +27,7 @@ import {
   groupHistory,
   historyAsCareEntry,
   historyDetail,
+  historyEditedLine,
   historyIcon,
   historyMatches,
   historyNote,
@@ -59,6 +64,8 @@ export default function LogHistoryModal({ visible, petId, petName, onClose }) {
   const [filter, setFilter] = useState("all");
   const [openKey, setOpenKey] = useState(null);
   const [query, setQuery] = useState("");
+  const [editingEntry, setEditingEntry] = useState(false);
+  const fmt = { date: formatLocalDate, time: formatLocalTime };
 
   const load = useCallback(async () => {
     if (!petId) return;
@@ -80,6 +87,7 @@ export default function LogHistoryModal({ visible, petId, petName, onClose }) {
     if (visible) load();
     else {
       setOpenKey(null);
+      setEditingEntry(false);
       setFilter("all");
       setQuery("");
     }
@@ -136,6 +144,27 @@ export default function LogHistoryModal({ visible, petId, petName, onClose }) {
     const notes = edit.note ?? null;
     await change(entry, "PATCH", { notes });
     setEntries((list) => list.map((e) => (e === entry ? { ...e, notes } : e)));
+  };
+  // "Editar registro": the server answers the corrected entry as the list shows it (with editedAt once 0208 is applied).
+  const saveFields = async (entry, fields) => {
+    let body = null;
+    try {
+      const res = await fetch(
+        `/api/health/log-history?type=${encodeURIComponent(entry.type)}&id=${encodeURIComponent(entry.id)}`,
+        { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ fields }) },
+      );
+      body = await res.json().catch(() => null);
+      if (!res.ok) throw new Error(body?.error || `PATCH failed: ${res.status}`);
+    } catch (err) {
+      console.error("[LogHistory] edit failed", err);
+      Alert.alert(t("common.error"), body?.code && body?.error ? body.error : t("common.couldNotSave"));
+      throw err; // the edit sheet stays open to retry
+    }
+    const updated = body?.entry && body.entry.id != null ? body.entry : null;
+    setEntries((list) => list.map((e) => (e === entry || (e.type === entry.type && e.id === entry.id) ? { ...e, ...(updated || {}) } : e)));
+    setEditingEntry(false);
+    queryClient?.invalidateQueries({ queryKey: ["health"] });
+    if (petId != null) queryClient?.invalidateQueries({ queryKey: ["care-ring", petId] });
   };
   const deleteEntry = async (careEntry) => {
     const entry = entries.find((e) => `${e.type}:${e.id}` === careEntry.key);
@@ -295,6 +324,7 @@ export default function LogHistoryModal({ visible, petId, petName, onClose }) {
             const title = historyTitle(e, t);
             const detail = historyDetail(e);
             const note = historyNote(e);
+            const edited = historyEditedLine(e, t, fmt);
             const key = `${e.type}:${e.id}`;
             return (
               <TouchableOpacity
@@ -330,6 +360,11 @@ export default function LogHistoryModal({ visible, petId, petName, onClose }) {
                       {t("health.todayView.doneNote", { note })}
                     </Text>
                   ) : null}
+                  {edited ? (
+                    <Text testID={`log-history-edited-${key}`} style={{ fontSize: 11, color: C.mutedBrown, marginTop: 2 }}>
+                      {edited}
+                    </Text>
+                  ) : null}
                 </View>
                 <Text style={{ fontSize: 13, fontWeight: "700", color: C.terracotta }}>
                   {t(note ? "health.todayView.viewNote" : canEdit ? "health.todayView.addNote" : "health.logHistory.view")}
@@ -341,7 +376,7 @@ export default function LogHistoryModal({ visible, petId, petName, onClose }) {
       ))}
 
       <CareNoteSheet
-        visible={!!open}
+        visible={!!open && !editingEntry}
         entry={historyAsCareEntry(open)}
         title={historyTitle(open, t)}
         subtitle={open ? historyDetail(open) || null : null}
@@ -350,7 +385,16 @@ export default function LogHistoryModal({ visible, petId, petName, onClose }) {
         onSave={saveNote}
         onDelete={deleteNote}
         onDeleteEntry={deleteEntry}
+        onEditEntry={canEdit ? () => setEditingEntry(true) : undefined}
+        editedLine={historyEditedLine(open, t, fmt)}
         onClose={() => setOpenKey(null)}
+      />
+      <EditLogSheet
+        visible={!!open && editingEntry}
+        entry={open}
+        title={[historyTitle(open, t), historyDetail(open) || null].filter(Boolean).join(" · ")}
+        onSave={saveFields}
+        onClose={() => setEditingEntry(false)}
       />
     </KeyboardSafeSheet>
   );
