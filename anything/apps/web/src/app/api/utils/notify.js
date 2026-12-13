@@ -36,7 +36,7 @@ export async function safeNotify({ recipient, actor, type, subjectRef, body }) {
     // Notifications v2 (flag NOTIF_V2_ENABLED): pet-OWNER events (booking confirmed/declined/cancelled, adoption
     // decisions, walker accepted) reach the phone too, subject to the owner's category pref, quiet hours and daily
     // cap. A no-op (no query) while the flag is off or for any type that is not an owner push type.
-    await pushForOwnerNotification({ recipient, type, subjectRef });
+    await pushForOwnerNotification({ recipient, type, subjectRef, body });
   } catch (error) {
     // Non-fatal: log and move on so the underlying action still succeeds.
     console.error("[safeNotify] non-fatal:", error?.message);
@@ -69,7 +69,7 @@ export async function safeNotifyIsolated({ recipient, actor, type, subjectRef, b
     try {
       await withSavepoint(async () => {
         await pushForNotification({ recipient, actor, type, subjectRef, body });
-        await pushForOwnerNotification({ recipient, type, subjectRef });
+        await pushForOwnerNotification({ recipient, type, subjectRef, body });
       });
     } catch (e) {
       console.error("[safeNotifyIsolated] push failed (non-fatal):", e?.message);
