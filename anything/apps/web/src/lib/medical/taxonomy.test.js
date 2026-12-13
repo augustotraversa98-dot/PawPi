@@ -26,6 +26,8 @@ import {
   matchVaccine,
   matchVisitType,
   optionsFor,
+  suggestIn,
+  suggestVaccine,
 } from "./taxonomy";
 
 describe("the sets themselves", () => {
@@ -196,5 +198,77 @@ describe("vaccines", () => {
     expect(coversDisease("canine_sextuple", "parvovirus")).toBe(true);
     expect(coversDisease(["canine_quintuple"], "rabies")).toBe(false);
     expect(coversDisease([], "rabies")).toBe(false);
+  });
+});
+
+describe("the words a vet actually writes for a rabies dose", () => {
+  // Tats's own examples. A clinic record says "rábica" as often as "antirrábica", and a search box is where an
+  // owner or a vet types it with no accent at all.
+  it.each([
+    "Antirrábica",
+    "antirrabica",
+    "ANTIRRABICA",
+    "rábica",
+    "rabica",
+    "anti-rábica",
+    "anti rabica",
+    "Rabia",
+    "Rabies",
+    "Vacuna antirrábica anual",
+    "vacuna rabica",
+    "antirrabica (ref.)",
+  ])("reads %s as the rabies dose", (written) => {
+    expect(matchVaccine(written)).toBe("rabies");
+  });
+});
+
+describe("suggesting a near spelling, which is never the same as matching one", () => {
+  it("offers rabies for a typo, so a vet can be asked instead of told nothing", () => {
+    expect(suggestVaccine("antirravica")?.key).toBe("rabies");
+    expect(suggestVaccine("antirrabicca")?.key).toBe("rabies");
+    expect(suggestVaccine("rabis")?.key).toBe("rabies");
+    expect(suggestVaccine("Vacuna antirravica anual")?.key).toBe("rabies");
+  });
+
+  it("offers the combined doses for the way they are mistyped", () => {
+    expect(suggestVaccine("quintupe", "dog")?.key).toBe("canine_quintuple");
+    expect(suggestVaccine("sextupe", "dog")?.key).toBe("canine_sextuple");
+  });
+
+  it("stays silent once the strict matcher already answers, so a caller never guesses over a known word", () => {
+    expect(suggestVaccine("antirrabica")).toBeNull();
+    expect(suggestVaccine("rabica")).toBeNull();
+  });
+
+  it("never guesses at a short code, where one wrong letter is a different vaccine", () => {
+    // "v5" → "v6" and "kc" → "ar" are one edit apart and mean different doses.
+    expect(suggestVaccine("v7", "dog")).toBeNull();
+    expect(suggestVaccine("ac")).toBeNull();
+    expect(suggestIn("med_frequency", "tod")).toBeNull();
+  });
+
+  it("says nothing for a word that is close to nothing we know", () => {
+    expect(suggestVaccine("vacuna anual")).toBeNull();
+    expect(suggestVaccine("")).toBeNull();
+    expect(suggestVaccine("xyzzy")).toBeNull();
+  });
+
+  it("respects the species filter exactly as the strict matcher does", () => {
+    expect(suggestVaccine("leucemya felina", "cat")?.key).toBe("feline_leukemia");
+    expect(suggestVaccine("leucemya felina", "dog")).toBeNull();
+  });
+
+  it("works for the other sets too, for a search box that is not about vaccines", () => {
+    expect(suggestIn("visit_type", "urgenica")?.key).toBe("emergency");
+    expect(suggestIn("body_system", "dermatits")?.key).toBe("skin");
+    expect(suggestIn("species", "gatto")?.key).toBe("cat");
+    expect(suggestIn("species", "perro")).toBeNull();
+    expect(suggestIn("not_a_set", "anything")).toBeNull();
+  });
+
+  it("reports how far off the spelling was, so a prompt can be worded honestly", () => {
+    const hit = suggestVaccine("antirravica");
+    expect(hit.distance).toBeGreaterThan(0);
+    expect(hit.alias).toBe("antirrabica");
   });
 });

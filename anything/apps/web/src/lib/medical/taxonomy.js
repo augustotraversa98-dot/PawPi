@@ -118,7 +118,18 @@ export const VACCINES = Object.freeze([
     covers: ["rabies"],
     es: "Antirrábica",
     en: "Rabies",
-    aliases: ["antirrabica", "antirabica", "rabia", "rabies", "antirrabia", "ar"],
+    aliases: [
+      "antirrabica",
+      "antirabica",
+      "anti rabica",
+      "anti rrabica",
+      "rabica",
+      "rrabica",
+      "rabia",
+      "rabies",
+      "antirrabia",
+      "ar",
+    ],
   },
   {
     key: "canine_quintuple",
@@ -126,7 +137,7 @@ export const VACCINES = Object.freeze([
     covers: ["distemper", "hepatitis", "parvovirus", "parainfluenza", "leptospirosis"],
     es: "Quíntuple canina",
     en: "Canine five-in-one",
-    aliases: ["quintuple", "quintuple canina", "v5", "dhppi l", "dhlpp", "da2ppl"],
+    aliases: ["quintuple", "quintuple canina", "v5", "dhppi l", "dhppil", "dhlpp", "da2ppl"],
   },
   {
     key: "canine_sextuple",
@@ -134,7 +145,7 @@ export const VACCINES = Object.freeze([
     covers: ["distemper", "hepatitis", "parvovirus", "parainfluenza", "leptospirosis", "coronavirus"],
     es: "Séxtuple canina",
     en: "Canine six-in-one",
-    aliases: ["sextuple", "sextuple canina", "v6", "dhppi lc"],
+    aliases: ["sextuple", "sextuple canina", "v6", "dhppi lc", "dhppilc"],
   },
   {
     key: "canine_octuple",
@@ -464,4 +475,103 @@ export function diseasesCovered(vaccineKey) {
 export function coversDisease(vaccineKeys, disease) {
   const keys = Array.isArray(vaccineKeys) ? vaccineKeys : [vaccineKeys];
   return keys.some((key) => diseasesCovered(key).includes(disease));
+}
+
+// ── suggesting: what a vet probably meant, when they did not spell it our way ──
+//
+// WHY A SECOND LAYER. `match*` above is strict on purpose: it writes a code into a medical record, so it must never
+// guess. But a vet types "antirravica" or searches "rabica", and a strict matcher answers nothing, which reads as
+// "this pet has no rabies dose". So near spellings get their own layer with a different contract:
+//
+//   match*   → a key, or null. Safe to store. Never approximate.
+//   suggest* → { key, alias, distance } or null. NEVER stored on its own. Two uses only:
+//              (a) a search box, where showing the wrong result costs nothing and the person sees it;
+//              (b) a "¿Quisiste decir Antirrábica?" prompt that the vet accepts before anything is written.
+//
+// A suggestion is deliberately conservative: one edit per short word, two for a long one, and nothing at all for a
+// word of four letters or fewer ("ar", "v5", "kc" — one typo there is a different vaccine). When two keys are equally
+// close, neither is suggested.
+
+/** Levenshtein distance, bailing out as soon as it is past `cap` so a long word is cheap to reject. */
+function editDistance(a, b, cap) {
+  if (a === b) return 0;
+  if (Math.abs(a.length - b.length) > cap) return cap + 1;
+  let prev = Array.from({ length: b.length + 1 }, (_, j) => j);
+  for (let i = 1; i <= a.length; i += 1) {
+    const row = [i];
+    let best = i;
+    for (let j = 1; j <= b.length; j += 1) {
+      const cost = a[i - 1] === b[j - 1] ? 0 : 1;
+      row[j] = Math.min(row[j - 1] + 1, prev[j] + 1, prev[j - 1] + cost);
+      if (row[j] < best) best = row[j];
+    }
+    if (best > cap) return cap + 1;
+    prev = row;
+  }
+  return prev[b.length];
+}
+
+/** How wrong a word of this length may be before we stop guessing. Three letters or fewer: not at all. */
+function budgetFor(alias) {
+  // "v5"/"v6", "ar", "kc", "bid"/"tid"/"sid" are one edit from each other and mean different things, so a short code
+  // is matched exactly or not at all.
+  if (alias.length <= 3) return 0;
+  if (alias.length <= 7) return 1;
+  return 2;
+}
+
+/** The smallest distance between `alias` and any same-length window of words in `tokens`, or null when too far. */
+function closenessTo(alias, tokens) {
+  const budget = budgetFor(alias);
+  if (budget === 0) return null;
+  const width = alias.split(" ").length;
+  let best = null;
+  for (let i = 0; i + width <= tokens.length; i += 1) {
+    const window = tokens.slice(i, i + width).join(" ");
+    const d = editDistance(window, alias, budget);
+    if (d <= budget && (best === null || d < best)) best = d;
+  }
+  return best;
+}
+
+/** Pick the single closest key from [{ key, aliases }], or null when nothing is close or two tie. */
+function closestKey(entries, value) {
+  const tokens = strip(value).split(" ").filter(Boolean);
+  if (!tokens.length) return null;
+  let best = null;
+  let tied = false;
+  for (const entry of entries) {
+    for (const rawAlias of entry.aliases) {
+      const alias = strip(rawAlias);
+      const d = closenessTo(alias, tokens);
+      if (d === null) continue;
+      if (best === null || d < best.distance) {
+        best = { key: entry.key, alias, distance: d };
+        tied = false;
+      } else if (d === best.distance && entry.key !== best.key) {
+        tied = true;
+      }
+    }
+  }
+  if (!best || tied) return null;
+  return best;
+}
+
+/**
+ * The key a near spelling probably means, for a search box or a "did you mean?" prompt.
+ * Returns null when `match*` already answers, so a caller does `match*(v) ?? suggest(set, v)?.key` without double work.
+ */
+export function suggestIn(set, value) {
+  if (matchIn(set, value)) return null;
+  const table = ALIASES[set];
+  if (!table) return null;
+  const entries = Object.entries(table).map(([key, aliases]) => ({ key, aliases }));
+  return closestKey(entries, value);
+}
+
+/** Same contract as `suggestIn`, for the vaccine table. `species` narrows it exactly as `matchVaccine` does. */
+export function suggestVaccine(value, species = null) {
+  if (matchVaccine(value, species)) return null;
+  const pool = species ? VACCINES.filter((v) => v.species.includes(species)) : VACCINES;
+  return closestKey(pool, value);
 }
