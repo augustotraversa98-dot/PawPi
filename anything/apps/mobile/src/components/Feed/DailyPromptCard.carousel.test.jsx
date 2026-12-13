@@ -17,8 +17,8 @@ const renderCard = (props) =>
 
 test("photo in → 'Add a video to today's post', and it opens the composer", () => {
   const onPostPress = jest.fn();
-  const { getByTestId, getByText } = renderCard({ dailyAllowance: allowance(), onPostPress });
-  expect(getByText("Add a video to today's post")).toBeTruthy();
+  const { getByTestId, getByLabelText } = renderCard({ dailyAllowance: allowance(), onPostPress });
+  expect(getByLabelText("Add a video to today's post")).toBeTruthy();
   fireEvent.press(getByTestId("daily-prompt-add-more"));
   // The button already said "video": the composer opens the recorder, no "Photo or video?" again.
   expect(onPostPress).toHaveBeenCalledWith("video");
@@ -42,17 +42,17 @@ test("'Add a photo' opens the camera directly; 'Add more' still lets them choose
 });
 
 test("video in → 'Add a photo to today's post'", () => {
-  const { getByText } = renderCard({
+  const { getByLabelText } = renderCard({
     dailyAllowance: allowance({ photos: 0, videos: 1, can_post_photo: true, can_post_video: false }),
   });
-  expect(getByText("Add a photo to today's post")).toBeTruthy();
+  expect(getByLabelText("Add a photo to today's post")).toBeTruthy();
 });
 
 test("lucky day → 'Add more' with what is left", () => {
-  const { getByText } = renderCard({
+  const { getByLabelText } = renderCard({
     dailyAllowance: allowance({ lucky: true, limit: 4, remaining: 3, can_post_photo: true, can_post_video: true }),
   });
-  expect(getByText("Add more to today's post (3 left)")).toBeTruthy();
+  expect(getByLabelText("Add more to today's post (3 left)")).toBeTruthy();
 });
 
 test("a full day (or an unknown allowance) keeps the old 'come back tomorrow' card", () => {
@@ -62,4 +62,18 @@ test("a full day (or an unknown allowance) keeps the old 'come back tomorrow' ca
   expect(full.queryByTestId("daily-prompt-add-more")).toBeNull();
   const unknown = renderCard({ dailyAllowance: null });
   expect(unknown.queryByTestId("daily-prompt-add-more")).toBeNull();
+});
+
+// Tats, build 50: once posted, the card was a big green box that pushed friends' moments down.
+// Now it is one compact row: ✓ posted · short "+ Video" chip · "View".
+test("posted: one compact row with a short add chip and View, no prompt header", () => {
+  const onViewTodayPost = jest.fn();
+  const { getByTestId, getByText, queryByText } = renderCard({ dailyAllowance: allowance(), onViewTodayPost });
+  expect(getByTestId("daily-prompt-posted")).toBeTruthy();
+  expect(getByText("Today's update posted")).toBeTruthy();
+  expect(getByText("Video")).toBeTruthy();
+  expect(queryByText("Today's pet moment")).toBeNull();
+  expect(queryByText(/joins today's post/)).toBeNull();
+  fireEvent.press(getByTestId("daily-prompt-view-today"));
+  expect(onViewTodayPost).toHaveBeenCalled();
 });
