@@ -4,7 +4,7 @@
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { inject } from "vitest";
 import type { Sql } from "postgres";
-import { makeTestSql, resetDb, seedOwnerWithPet, seedUser, seedPetCaregiver } from "./db";
+import { clearOfRateLimitEdge, makeTestSql, resetDb, seedOwnerWithPet, seedUser, seedPetCaregiver } from "./db";
 
 const authState = vi.hoisted(() => ({ session: null as any }));
 vi.mock("@/auth", () => ({ auth: async () => authState.session }));
@@ -107,12 +107,15 @@ describe("POST /smart-entry/parse", () => {
     expect(model).not.toHaveBeenCalled();
   });
 
+  // The counter uses a fixed 10-minute window: a burst that crosses an edge starts counting again at 1, so the 21st
+  // call answers 200 and the test fails for the clock, not for the code (seen on main on 2026-12-13).
   it("the real rate limit stops the model after 20 calls in the window", async () => {
+    await clearOfRateLimitEdge(raw);
     as(OWNER);
     for (let i = 0; i < 20; i += 1) expect((await parse(OWNER.petId)).status).toBe(200);
     expect((await parse(OWNER.petId)).status).toBe(429);
     expect(model).toHaveBeenCalledTimes(20);
-  });
+  }, 30_000);
 
   it("with an allowlist of user_profiles ids, only those accounts get in", async () => {
     vi.stubEnv("SMART_ENTRY_ALLOWED_USERS", `${OWNER.profileId}`);
