@@ -234,6 +234,17 @@ PostHog sin tu dirección IP. No usamos cookies ni ningún script de terceros pa
 visitas a páginas que requieren iniciar sesión ni a enlaces privados compartidos, y no contamos nada si
 tu navegador envía una señal de "Global Privacy Control" o "Do Not Track".
 
+Los sitios web que los negocios publican con PawPi (páginas en pawpi.info/sitio/) no ejecutan ningún
+script, así que nuestro servidor cuenta cada visita al responderla: la dirección de la página, el sitio
+del que venís (solo su dominio), las etiquetas de campaña del enlace, el idioma de la página, el tipo
+general de dispositivo y tu país (solo el código de dos letras). Para contar a una persona una sola vez por
+sitio y por día, el servidor arma un código a partir de tu dirección de red y el tipo de navegador,
+mezclados con un valor aleatorio que se reemplaza todos los días y nunca se guarda, así que el código no
+permite identificarte ni unir tus visitas de distintos días o distintos sitios. Tu dirección IP no se envía
+a PostHog. Cuando un buscador, un asistente de IA (como ChatGPT, Claude o Perplexity) u otro servicio
+automático lee estas páginas o nuestro directorio público de negocios, registramos solo su nombre y qué
+página o función del directorio usó.
+
 ### Estadísticas anónimas sobre mascotas
 
 PawPi aprende de todo lo que registran los dueños, para que la app mejore para cada perro. Para eso
