@@ -1,0 +1,491 @@
+// The vet import (migrations 0210-0212), run END TO END against real Postgres as pawpi_app.
+//
+// WHY THIS FILE EXISTS. The route tests for the importer mock `sql`, so they can only check which statements a route
+// SENDS. That is exactly what missed the worst bug it had: every write was well formed, the jsonb parameters were
+// encoded twice (porsager encodes them once itself — see utils/jsonb.js, the same lesson as PR #19), so commit read
+// its own stored rows back as strings, wrote nothing at all, and answered 200 "committed". A clinic would have
+// believed their entire history had moved across. No mocked test can see that; this one can, and does.
+//
+// Everything here goes through the real HTTP handlers with the real parsers, as the clinic's own staff.
+
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi, inject } from 'vitest';
+import type { Sql } from 'postgres';
+import { makeTestSql, resetDb, seedUser, seedProviderWithStaff } from './db';
+
+const authState = vi.hoisted(() => ({ session: null as any }));
+vi.mock('@/auth', () => ({ auth: async () => authState.session }));
+
+// The only thing mocked: fetching the uploaded object out of private storage. The PARSERS are real.
+const fileState = vi.hoisted(() => ({ bytes: null as Uint8Array | null }));
+vi.mock('@/app/api/utils/clinicImportParse', async (importOriginal) => {
+  const actual = (await importOriginal()) as any;
+  return { ...actual, readImportBytes: async () => fileState.bytes };
+});
+
+const VET = { authUserId: 7001, profileId: 7001, username: 'clinicvet' };
+const PROVIDER_ID = 7100;
+
+let raw: Sql;
+let api: any;
+let appSql: any;
+
+const utf8 = (text: string) => new TextEncoder().encode(text);
+
+const post = (path: string, body?: unknown) =>
+  api.request(`/providers/${PROVIDER_ID}/clinic${path}`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+  });
+
+const patch = (path: string, body: unknown) =>
+  api.request(`/providers/${PROVIDER_ID}/clinic${path}`, {
+    method: 'PATCH',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify(body),
+  });
+
+/** Upload a CSV and read it: returns the created import, having written NOTHING into the clinic file. */
+async function read(csv: string, filename = 'clientes.csv') {
+  fileState.bytes = utf8(csv);
+  const res = await post('/imports', { key: `providers/${PROVIDER_ID}/imports/a.csv`, filename });
+  const body = await res.json();
+  return { status: res.status, body, id: body?.import?.id as number };
+}
+
+const countsOf = async () => {
+  const [row] = await raw<{ clients: number; patients: number; visits: number; treatments: number }[]>`
+    select
+      (select count(*)::int from clinic_clients)    as clients,
+      (select count(*)::int from clinic_patients)   as patients,
+      (select count(*)::int from clinic_visits)     as visits,
+      (select count(*)::int from clinic_treatments) as treatments
+  `;
+  return row;
+};
+
+beforeAll(async () => {
+  raw = makeTestSql();
+  const url = new URL(inject('TEST_DATABASE_URL'));
+  url.username = 'pawpi_app';
+  url.password = 'pawpi_app';
+  process.env.DATABASE_URL = url.toString();
+  process.env.DATABASE_SSL = 'disable';
+  ({ api } = (await import('../../__create/route-builder')) as any);
+  appSql = ((await import('@/app/api/utils/sql')) as any).default;
+});
+
+afterAll(async () => {
+  await appSql?.end?.();
+  await resetDb(raw);
+  await raw.end();
+});
+
+beforeEach(async () => {
+  await resetDb(raw);
+  await seedUser(raw, VET);
+  await seedProviderWithStaff(raw, {
+    providerId: PROVIDER_ID,
+    ownerUserProfileId: VET.profileId,
+    staffUserProfileId: VET.profileId,
+    slug: 'clinica-patitas',
+    staffRole: 'owner',
+  });
+  authState.session = { user: { id: VET.authUserId } };
+  fileState.bytes = null;
+});
+
+describe('reading a file writes nothing', () => {
+  it('stores the rows and leaves the clinic file empty until the vet commits', async () => {
+    const { status, body, id } = await read(
+      'Nombre propietario,DNI,Mascota,Especie,Vacuna,Fecha\n' +
+        'Florencia Gómez,30111222,Mango,Perro,Antirrábica,10/03/2026\n',
+    );
+    expect(status).toBe(201);
+    expect(body.import.status).toBe('review');
+    expect(body.import.row_count).toBe(1);
+
+    const rows = await raw`select * from clinic_import_rows where import_id = ${id}`;
+    expect(rows).toHaveLength(1);
+    // The row is stored as REAL jsonb, not as a JSON string inside jsonb — the whole commit depends on it.
+    const [{ kind }] = await raw<{ kind: string }[]>`
+      select jsonb_typeof(parsed) as kind from clinic_import_rows where import_id = ${id}
+    `;
+    expect(kind).toBe('object');
+    expect((rows[0] as any).parsed.patient.name).toBe('Mango');
+    expect((rows[0] as any).raw.DNI).toBe('30111222');
+
+    expect(await countsOf()).toEqual({ clients: 0, patients: 0, visits: 0, treatments: 0 });
+  });
+});
+
+describe('committing actually writes the clinic file', () => {
+  it('creates the person, the animal and its history, with the codes the preview proposed', async () => {
+    const { id } = await read(
+      'Nombre propietario,DNI,Telefono,Mascota,Especie,Fecha consulta,Motivo,Vacuna,Fecha\n' +
+        'Florencia Gómez,30111222,1155550000,Mango,Perro,10/03/2026,Vacunación anual,Antirrábica,10/03/2026\n',
+    );
+    const res = await post(`/imports/${id}/commit`);
+    const body = await res.json();
+    expect(res.status).toBe(200);
+    expect(body.done).toBe(true);
+    expect(body.failed).toEqual([]);
+    expect(body.written).toEqual({ clients: 1, patients: 1, visits: 1, treatments: 1 });
+
+    const [client] = await raw`select * from clinic_clients`;
+    expect(client).toMatchObject({ name: 'Florencia Gómez', doc_number: '30111222', source: 'import' });
+    const [patient] = await raw`select * from clinic_patients`;
+    expect(patient).toMatchObject({ name: 'Mango', species: 'Perro', species_key: 'dog', client_id: client.id });
+    const [visit] = await raw`select * from clinic_visits`;
+    expect(visit).toMatchObject({ visit_type: 'vaccination', patient_id: patient.id });
+    expect(new Date(visit.visit_date).toISOString().slice(0, 10)).toBe('2026-03-10');
+    const [treatment] = await raw`select * from clinic_treatments`;
+    expect(treatment).toMatchObject({ kind: 'vaccine', vaccine_key: 'rabies' });
+    expect(new Date(treatment.given_on).toISOString().slice(0, 10)).toBe('2026-03-10');
+
+    const [record] = await raw`select * from clinic_imports where id = ${id}`;
+    expect(record.status).toBe('committed');
+    expect(record.committing_at).toBeNull();
+  });
+
+  it('adds nothing the second time, so a double press or a re-import cannot duplicate a history', async () => {
+    const csv =
+      'Nombre propietario,DNI,Mascota,Fecha consulta,Vacuna,Fecha\n' +
+      'Florencia Gómez,30111222,Mango,10/03/2026,Antirrábica,10/03/2026\n';
+    const first = await read(csv);
+    expect((await post(`/imports/${first.id}/commit`)).status).toBe(200);
+    const after = await countsOf();
+
+    // The same button again: refused outright.
+    expect((await post(`/imports/${first.id}/commit`)).status).toBe(409);
+
+    // And the same file uploaded again: read as a new import, committed, and it adds nothing.
+    const second = await read(csv);
+    const res = await post(`/imports/${second.id}/commit`);
+    expect(res.status).toBe(200);
+    expect(await countsOf()).toEqual(after);
+    expect((await res.json()).reused).toMatchObject({ clients: 1, patients: 1, visits: 1, treatments: 1 });
+  });
+
+  it('writes a person once for a file that names them on forty rows', async () => {
+    const lines = Array.from(
+      { length: 12 },
+      (_, i) => `Florencia Gómez,30111222,Mango,0${(i % 9) + 1}/03/2026,Control`,
+    );
+    const { id } = await read(
+      ['Nombre propietario,DNI,Mascota,Fecha consulta,Motivo', ...lines].join('\n') + '\n',
+    );
+    expect((await post(`/imports/${id}/commit`)).status).toBe(200);
+    const c = await countsOf();
+    expect(c.clients).toBe(1);
+    expect(c.patients).toBe(1);
+    expect(c.visits).toBe(9); // nine distinct dates, the repeats folded in
+  });
+});
+
+describe('never merging two people who merely share something', () => {
+  it('keeps two María Gonzálezes apart when their documents differ', async () => {
+    const { id } = await read(
+      'Nombre propietario,DNI,Mascota\n' +
+        'María González,30111222,Luna\n' +
+        'María González,27999888,Luna\n',
+    );
+    expect((await post(`/imports/${id}/commit`)).status).toBe(200);
+    const c = await countsOf();
+    expect(c.clients).toBe(2);
+    expect(c.patients).toBe(2);
+  });
+
+  it('keeps two owners on one household phone apart', async () => {
+    const { id } = await read(
+      'Nombre propietario,Telefono,Mascota\n' + 'Juan Pérez,1155550000,Rocky\n' + 'Ana Pérez,1155550000,Mia\n',
+    );
+    expect((await post(`/imports/${id}/commit`)).status).toBe(200);
+    expect((await countsOf()).clients).toBe(2);
+  });
+
+  it('will not attach a SECOND file’s bare name to a person already in the clinic file', async () => {
+    const first = await read('Nombre propietario,Mascota\nMaría González,Luna\n');
+    expect((await post(`/imports/${first.id}/commit`)).status).toBe(200);
+    const second = await read('Nombre propietario,Mascota\nMaría González,Mishi\n');
+    expect((await post(`/imports/${second.id}/commit`)).status).toBe(200);
+    // Two clients: a name is not a person. Merging them would have handed one woman another one's animal.
+    expect((await countsOf()).clients).toBe(2);
+  });
+
+  it('does group the rows of ONE file by a shared name, because the clinic exported them together', async () => {
+    const { id } = await read(
+      'Nombre propietario,Mascota,Fecha consulta\n' +
+        'María González,Luna,01/03/2026\n' +
+        'María González,Luna,02/03/2026\n',
+    );
+    expect((await post(`/imports/${id}/commit`)).status).toBe(200);
+    const c = await countsOf();
+    expect(c.clients).toBe(1);
+    expect(c.patients).toBe(1);
+    expect(c.visits).toBe(2);
+  });
+});
+
+describe('undoing an import', () => {
+  it('takes its own rows back out', async () => {
+    const { id } = await read(
+      'Nombre propietario,DNI,Mascota,Fecha consulta,Vacuna,Fecha\n' +
+        'Florencia Gómez,30111222,Mango,10/03/2026,Antirrábica,10/03/2026\n',
+    );
+    expect((await post(`/imports/${id}/commit`)).status).toBe(200);
+    const res = await post(`/imports/${id}/undo`);
+    expect(res.status).toBe(200);
+    expect(await countsOf()).toEqual({ clients: 0, patients: 0, visits: 0, treatments: 0 });
+    const [record] = await raw`select status from clinic_imports where id = ${id}`;
+    expect(record.status).toBe('undone');
+  });
+
+  it('KEEPS an animal the vet has gone on working on, and the visit they wrote by hand', async () => {
+    const { id } = await read('Nombre propietario,DNI,Mascota\nFlorencia Gómez,30111222,Mango\n');
+    expect((await post(`/imports/${id}/commit`)).status).toBe(200);
+    const [patient] = await raw<{ id: number }[]>`select id from clinic_patients`;
+
+    // The vet writes a consultation of their own a week later. It carries no import id.
+    await raw`
+      insert into clinic_visits (provider_id, patient_id, visit_date, reason, source)
+      values (${PROVIDER_ID}, ${patient.id}, '2026-03-17', 'Control post vacuna', 'manual')
+    `;
+
+    const res = await post(`/imports/${id}/undo`);
+    expect(res.status).toBe(200);
+    const body = await res.json();
+    expect(body.kept_busy).toEqual([{ id: patient.id, name: 'Mango' }]);
+
+    // The animal, its client and the hand-written visit all survive: the visit cascades off the animal, so deleting
+    // the animal would have deleted work the import never did.
+    const c = await countsOf();
+    expect(c.patients).toBe(1);
+    expect(c.visits).toBe(1);
+    expect(c.clients).toBe(1);
+  });
+
+  it('keeps a patient an owner has claimed', async () => {
+    const { id } = await read('Nombre propietario,DNI,Mascota\nFlorencia Gómez,30111222,Mango\n');
+    expect((await post(`/imports/${id}/commit`)).status).toBe(200);
+    const [patient] = await raw<{ id: number }[]>`select id from clinic_patients`;
+    await raw`insert into pets (id, owner_user_id, name) values (9500, ${VET.profileId}, 'Mango')`;
+    await raw`update clinic_patients set pet_id = 9500, claimed_at = now() where id = ${patient.id}`;
+
+    const body = await (await post(`/imports/${id}/undo`)).json();
+    expect(body.kept_claimed).toEqual([{ id: patient.id, name: 'Mango' }]);
+    expect((await countsOf()).patients).toBe(1);
+  });
+});
+
+describe('files that are hostile, broken or simply big', () => {
+  it('survives a NUL byte, which Postgres refuses inside jsonb', async () => {
+    const { status, body } = await read('Nombre propietario,Observaciones mascota\nAna,wi\u0000th a nul\n');
+    expect(status).toBe(201);
+    expect(body.import.row_count).toBe(1);
+    const rows = await raw`select raw from clinic_import_rows where import_id = ${body.import.id}`;
+    expect((rows[0] as any).raw['Observaciones mascota']).toBe('with a nul');
+  });
+
+  it('refuses to store a day that does not exist', async () => {
+    const { id, body } = await read('Nombre propietario,Mascota,Fecha consulta\nAna,Luna,30/02/2026\n');
+    const rows = await raw<{ issues: any[] }[]>`select issues from clinic_import_rows where import_id = ${id}`;
+    expect(rows[0].issues.some((i) => i.code === 'date_unreadable')).toBe(true);
+    expect(body.summary.flagged).toBeGreaterThan(0);
+    expect((await post(`/imports/${id}/commit`)).status).toBe(200);
+    // No visit, rather than a visit on 1 March that the vet never wrote.
+    expect((await countsOf()).visits).toBe(0);
+  });
+
+  it('says when it has cut a file off instead of losing the rest in silence', async () => {
+    const header = 'Nombre propietario,Mascota\n';
+    const lines = Array.from({ length: 5003 }, (_, i) => `Owner ${i},Pet ${i}`).join('\n');
+    const { body } = await read(header + lines + '\n');
+    expect(body.truncated).toBe(true);
+    expect(body.import.row_count).toBe(5000);
+  });
+
+  it('commits a long file in batches and says how much is left', async () => {
+    const header = 'Nombre propietario,DNI,Mascota\n';
+    const lines = Array.from({ length: 300 }, (_, i) => `Owner ${i},${30000000 + i},Pet ${i}`).join('\n');
+    const { id } = await read(header + lines + '\n');
+
+    const first = await (await post(`/imports/${id}/commit`)).json();
+    expect(first.done).toBe(false);
+    expect(first.remaining).toBe(50);
+    const [mid] = await raw`select status from clinic_imports where id = ${id}`;
+    expect(mid.status).toBe('committing');
+
+    // The same panel asking for the next batch: 'committing' is a continuation, not a refusal.
+    const second = await (await post(`/imports/${id}/commit`)).json();
+    expect(second.done).toBe(true);
+    expect(second.remaining).toBe(0);
+    expect((await countsOf()).clients).toBe(300);
+  }, 60_000);
+
+  it('marks the one row it cannot write and keeps the rest of the file', async () => {
+    const { id } = await read(
+      'Nombre propietario,DNI,Mascota,Fecha consulta\n' +
+        'Ana,30111222,Luna,01/03/2026\n' +
+        'Beto,27999888,Rocky,02/03/2026\n',
+    );
+    // Make row 1 impossible to write, the way a real database error would: a date column cannot take this.
+    await raw`
+      update clinic_import_rows
+      set parsed = jsonb_set(parsed, '{visit,visit_date}', '"not-a-date"')
+      where import_id = ${id} and row_number = 1
+    `;
+    const res = await post(`/imports/${id}/commit`);
+    expect(res.status).toBe(200);
+    const body = await res.json();
+    expect(body.failed).toHaveLength(1);
+    expect(body.failed[0].row).toBe(1);
+    // Row 2 is written. Without a savepoint per row, the failure above would have poisoned the transaction and the
+    // whole import would have been lost with a 500.
+    const c = await countsOf();
+    expect(c.patients).toBe(1);
+    expect(c.visits).toBe(1);
+    const [{ name }] = await raw<{ name: string }[]>`select name from clinic_patients`;
+    expect(name).toBe('Rocky');
+  });
+});
+
+describe('correcting the column mapping', () => {
+  it('re-reads every row from what the file said, without the file', async () => {
+    const { id, body } = await read('Columna rara,Mascota\nFlorencia Gómez,Mango\n');
+    expect(body.mapping['Columna rara']).toBeUndefined();
+
+    fileState.bytes = null; // the file is NOT read again
+    const res = await patch(`/imports/${id}`, {
+      mapping: { 'Columna rara': 'client.name', Mascota: 'patient.name' },
+    });
+    expect(res.status).toBe(200);
+    const rows = await raw`select * from clinic_import_rows where import_id = ${id}`;
+    expect((rows[0] as any).parsed.client.name).toBe('Florencia Gómez');
+
+    expect((await post(`/imports/${id}/commit`)).status).toBe(200);
+    const [client] = await raw`select name from clinic_clients`;
+    expect(client.name).toBe('Florencia Gómez');
+  });
+
+  it('refuses to change the mapping once the file has been applied', async () => {
+    const { id } = await read('Nombre propietario,Mascota\nAna,Luna\n');
+    expect((await post(`/imports/${id}/commit`)).status).toBe(200);
+    const res = await patch(`/imports/${id}`, { mapping: { 'Nombre propietario': 'patient.name' } });
+    expect(res.status).toBe(409);
+  });
+});
+
+describe('an owner leaving (migration 0213)', () => {
+  it('can delete a claimed pet, and the clinic simply loses the link', async () => {
+    // 0210 said a patient is claimed EXACTLY when it points at a pet, while pet_id is ON DELETE SET NULL. Both
+    // cannot hold: deleting the pet (or the account, which deletes the pet) failed the check, so an owner who had
+    // claimed their pet could never leave. Apple requires account deletion to work.
+    const { id } = await read('Nombre propietario,DNI,Mascota\nFlorencia Gómez,30111222,Mango\n');
+    expect((await post(`/imports/${id}/commit`)).status).toBe(200);
+    const [patient] = await raw<{ id: number }[]>`select id from clinic_patients`;
+    await raw`insert into pets (id, owner_user_id, name) values (9600, ${VET.profileId}, 'Mango')`;
+    await raw`update clinic_patients set pet_id = 9600, claimed_at = now() where id = ${patient.id}`;
+
+    await expect(raw`delete from pets where id = 9600`).resolves.toBeDefined();
+
+    // The clinic keeps its own copy; only the link between the two is gone, and the row still reads as claimed.
+    const [after] = await raw<{ pet_id: number | null; claimed_at: Date | null }[]>`
+      select pet_id, claimed_at from clinic_patients where id = ${patient.id}
+    `;
+    expect(after.pet_id).toBeNull();
+    expect(after.claimed_at).not.toBeNull();
+  });
+
+  it('still refuses to point at a pet without being claimed', async () => {
+    const { id } = await read('Nombre propietario,DNI,Mascota\nFlorencia Gómez,30111222,Mango\n');
+    expect((await post(`/imports/${id}/commit`)).status).toBe(200);
+    const [patient] = await raw<{ id: number }[]>`select id from clinic_patients`;
+    await raw`insert into pets (id, owner_user_id, name) values (9601, ${VET.profileId}, 'Mango')`;
+    await expect(
+      raw`update clinic_patients set pet_id = 9601 where id = ${patient.id}`,
+    ).rejects.toThrow(/clinic_patients_claim_check/);
+  });
+
+  it('keeps a patient whose owner has left, because leaving was their decision', async () => {
+    const { id } = await read('Nombre propietario,DNI,Mascota\nFlorencia Gómez,30111222,Mango\n');
+    expect((await post(`/imports/${id}/commit`)).status).toBe(200);
+    const [patient] = await raw<{ id: number }[]>`select id from clinic_patients`;
+    await raw`insert into pets (id, owner_user_id, name) values (9602, ${VET.profileId}, 'Mango')`;
+    await raw`update clinic_patients set pet_id = 9602, claimed_at = now() where id = ${patient.id}`;
+    await raw`delete from pets where id = 9602`;
+
+    const body = await (await post(`/imports/${id}/undo`)).json();
+    expect(body.kept_claimed).toEqual([{ id: patient.id, name: 'Mango' }]);
+    expect((await countsOf()).patients).toBe(1);
+  });
+});
+
+describe('two histories can never land on one pet (migration 0214)', () => {
+  it('refuses a second patient of the same clinic pointing at one pet', async () => {
+    const { id } = await read(
+      'Nombre propietario,DNI,Mascota\n' + 'Ana,30111222,Luna\n' + 'Beto,27999888,Rocky\n',
+    );
+    expect((await post(`/imports/${id}/commit`)).status).toBe(200);
+    const patients = await raw<{ id: number }[]>`select id from clinic_patients order by id`;
+    await raw`insert into pets (id, owner_user_id, name) values (9700, ${VET.profileId}, 'Luna')`;
+    await raw`update clinic_patients set pet_id = 9700, claimed_at = now() where id = ${patients[0].id}`;
+
+    // Rocky is not Luna. If a bug in the claim flow ever tried this, the database says no.
+    await expect(
+      raw`update clinic_patients set pet_id = 9700, claimed_at = now() where id = ${patients[1].id}`,
+    ).rejects.toThrow(/uq_clinic_patients_pet/);
+  });
+
+  it('still lets ANOTHER clinic claim the same pet in its own file', async () => {
+    const { id } = await read('Nombre propietario,DNI,Mascota\nAna,30111222,Luna\n');
+    expect((await post(`/imports/${id}/commit`)).status).toBe(200);
+    const [mine] = await raw<{ id: number }[]>`select id from clinic_patients`;
+    await raw`insert into pets (id, owner_user_id, name) values (9701, ${VET.profileId}, 'Luna')`;
+    await raw`update clinic_patients set pet_id = 9701, claimed_at = now() where id = ${mine.id}`;
+
+    // The same dog, seen by a second clinic: two copies, both claimed by the one owner.
+    await seedUser(raw, { authUserId: 7003, profileId: 7003, username: 'segundavet' });
+    await seedProviderWithStaff(raw, {
+      providerId: 7300,
+      ownerUserProfileId: 7003,
+      staffUserProfileId: 7003,
+      slug: 'segunda-clinica',
+      staffRole: 'owner',
+    });
+    await raw`insert into clinic_clients (id, provider_id, name) values (7400, 7300, 'Ana')`;
+    await expect(
+      raw`
+        insert into clinic_patients (provider_id, client_id, name, pet_id, claimed_at)
+        values (7300, 7400, 'Luna', 9701, now())
+      `,
+    ).resolves.toBeDefined();
+  });
+});
+
+describe('one clinic can never reach another’s file', () => {
+  it('refuses to read, commit or undo an import that belongs to a different business', async () => {
+    const { id } = await read('Nombre propietario,Mascota\nAna,Luna\n');
+
+    // A second clinic, with its own staff member, asking for the first clinic's import.
+    await seedUser(raw, { authUserId: 7002, profileId: 7002, username: 'otherevet' });
+    await seedProviderWithStaff(raw, {
+      providerId: 7200,
+      ownerUserProfileId: 7002,
+      staffUserProfileId: 7002,
+      slug: 'otra-clinica',
+      staffRole: 'owner',
+    });
+    authState.session = { user: { id: 7002 } };
+
+    const get = await api.request(`/providers/7200/clinic/imports/${id}`);
+    expect(get.status).toBe(404);
+    const commit = await api.request(`/providers/7200/clinic/imports/${id}/commit`, { method: 'POST' });
+    expect(commit.status).toBe(404);
+    const undo = await api.request(`/providers/7200/clinic/imports/${id}/undo`, { method: 'POST' });
+    expect(undo.status).toBe(404);
+    // And not by claiming to be the first clinic either.
+    const direct = await api.request(`/providers/${PROVIDER_ID}/clinic/imports/${id}`);
+    expect(direct.status).toBe(403);
+  });
+});

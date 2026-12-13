@@ -119,6 +119,11 @@ export const RATE_LIMITS = {
   record_link_note_edit: { limit: 20, windowSeconds: 600 },
   record_link_add: { limit: 20, windowSeconds: 600 },
   record_link_upload: { limit: 10, windowSeconds: 3600 },
+  // Reading a clinic's uploaded export (0212). Each one parses a file in a worker thread and writes thousands of
+  // rows, so it is the most expensive thing a business can ask for. A clinic switching systems uploads a handful of
+  // files and then corrects the mapping; nobody needs ten an hour, and this is what stops one account from using a
+  // file that unpacks to hundreds of megabytes over and over.
+  clinic_import_create: { limit: 10, windowSeconds: 3600 },
   // Invitations to a vet on PawPi (0154) notify a business team: created at this rate and at most 20 unanswered per
   // owner. Withdrawing one is never limited.
   share_offer_create: { limit: 20, windowSeconds: 3600 },

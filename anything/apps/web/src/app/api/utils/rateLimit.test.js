@@ -335,6 +335,7 @@ describe('the limit catalog', () => {
       'business_transcribe_daily',
       'care_share',
       'checkout_create',
+      'clinic_import_create',
       'dm_message_create',
       'document_extract',
       'document_extract_all_daily',
