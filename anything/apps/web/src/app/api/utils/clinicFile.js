@@ -121,6 +121,35 @@ export function normalizeClient(body = {}) {
   };
 }
 
+/** The columns an edit of a client may touch, in the order the routes write them. */
+export const CLIENT_PATCH_FIELDS = [
+  "name", "doc_type", "doc_number", "phone", "email", "address", "notes", "balance_note",
+];
+
+/** The columns an edit of a patient may touch. */
+export const PATIENT_PATCH_FIELDS = [
+  "name", "species", "species_key", "breed", "sex", "birth_date", "weight_kg", "colour", "microchip_id",
+  "neutered", "deceased_on", "notes", "internal_notes",
+];
+
+/**
+ * PATCH semantics for the clinic file: a field the caller did not send keeps the value it already has.
+ *
+ * The routes normalize a WHOLE row, so `PATCH { name: "Ana" }` used to answer 200 and quietly null the phone, the
+ * email, the address and the notes a clinic had spent years filling in. Years of a record must not be lost to an
+ * edit that never mentioned those fields. Sending a field explicitly as null still clears it, on purpose.
+ *
+ * Returns the fields the body actually carries, and a body merged over the stored row so the normalizer can still
+ * validate the row as a whole (`name` is required, and the caller may well not have sent it).
+ */
+export function patchFields(current = {}, body = {}, fields = []) {
+  const given = fields.filter((field) => Object.prototype.hasOwnProperty.call(body ?? {}, field));
+  const merged = {};
+  for (const field of fields) merged[field] = current?.[field] ?? null;
+  for (const field of given) merged[field] = body[field];
+  return { given, merged };
+}
+
 export function normalizePatient(body = {}) {
   const name = text(body.name);
   if (!name) return { error: "name_required" };

@@ -167,12 +167,35 @@ describe("GET /clinic/clients/[clientId]", () => {
 });
 
 describe("PATCH and DELETE /clinic/clients/[clientId]", () => {
+  // An edit reads the stored row first (query 2) and then writes it (query 3).
   it("saves an edit", async () => {
-    arrange([{ ...CLIENT_ROW, phone: "11 4444 4444" }]);
+    const row = { ...CLIENT_ROW, phone: "11 4444 4444" };
+    arrange([row], [row]);
     const response = await patchClient(req("PATCH", { name: "María González", phone: "11 4444 4444" }), CLIENT_PARAMS);
     expect(response.status).toBe(200);
-    expect(text(2)).toContain("UPDATE clinic_clients");
-    expect(values(2)).toContain("11 4444 4444");
+    expect(text(3)).toContain("UPDATE clinic_clients");
+    expect(values(3)).toContain("11 4444 4444");
+  });
+
+  it("keeps every field the edit did not mention", async () => {
+    const row = { ...CLIENT_ROW, phone: "11 4444 4444", address: "Av. Siempre Viva 742", notes: "paga al mes" };
+    arrange([row], [{ ...row, name: "María G." }]);
+    const response = await patchClient(req("PATCH", { name: "María G." }), CLIENT_PARAMS);
+    expect(response.status).toBe(200);
+    expect(values(3)).toEqual(expect.arrayContaining(["María G.", "11 4444 4444", "Av. Siempre Viva 742", "paga al mes"]));
+  });
+
+  it("still clears a field that is sent as null", async () => {
+    const row = { ...CLIENT_ROW, phone: "11 4444 4444" };
+    arrange([row], [{ ...row, phone: null }]);
+    expect((await patchClient(req("PATCH", { phone: null }), CLIENT_PARAMS)).status).toBe(200);
+    expect(values(3)).not.toContain("11 4444 4444");
+  });
+
+  it("404s an edit of a client that is not this clinic's", async () => {
+    arrange([]);
+    expect((await patchClient(req("PATCH", { name: "X" }), CLIENT_PARAMS)).status).toBe(404);
+    expect(text(3)).not.toContain("UPDATE");
   });
 
   it("removes a client softly, so their patients and history survive a mis-tap", async () => {
@@ -306,16 +329,23 @@ describe("GET /clinic/patients/[patientId]", () => {
 
 describe("PATCH and DELETE /clinic/patients/[patientId]", () => {
   it("saves an edit without touching pet_id or claimed_at", async () => {
-    arrange([PATIENT_ROW]);
+    arrange([PATIENT_ROW], [PATIENT_ROW]);
     const response = await patchPatient(
       req("PATCH", { name: "Mango", pet_id: 77, claimed_at: "2026-01-01" }),
       PATIENT_PARAMS,
     );
     expect(response.status).toBe(200);
-    expect(text(2)).toContain("UPDATE clinic_patients");
-    expect(text(2)).not.toContain("pet_id");
-    expect(text(2)).not.toContain("claimed_at");
-    expect(values(2)).not.toContain(77);
+    expect(text(3)).toContain("UPDATE clinic_patients");
+    expect(text(3)).not.toContain("pet_id");
+    expect(text(3)).not.toContain("claimed_at");
+    expect(values(3)).not.toContain(77);
+  });
+
+  it("keeps the microchip and the breed when only the name is sent", async () => {
+    const row = { ...PATIENT_ROW, breed: "Mestizo", microchip_id: "900111222333444" };
+    arrange([row], [row]);
+    expect((await patchPatient(req("PATCH", { name: "Mango" }), PATIENT_PARAMS)).status).toBe(200);
+    expect(values(3)).toEqual(expect.arrayContaining(["Mestizo", "900111222333444"]));
   });
 
   it("removes a patient softly, so the history survives", async () => {

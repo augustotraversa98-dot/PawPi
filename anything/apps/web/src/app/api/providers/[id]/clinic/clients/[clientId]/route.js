@@ -7,6 +7,8 @@ import {
   clinicUnavailableResponse,
   isMissingClinicTable,
   normalizeClient,
+  patchFields,
+  CLIENT_PATCH_FIELDS,
 } from "@/app/api/utils/clinicFile";
 
 // One client of the clinic file (migration 0210):
@@ -77,26 +79,38 @@ async function PATCH(request, { params }) {
     const { providerId, clientId } = a;
     const body = await request.json().catch(() => ({}));
 
-    const { client, error, issues } = normalizeClient(body);
-    if (error) return Response.json({ error, code: error }, { status: 400 });
-
     try {
+      // An edit changes the fields it names and NOTHING else: the stored row is read first and every field the body
+      // left out is written back as it stands. Sending a field as null still clears it.
+      const current = await sql`
+        SELECT * FROM clinic_clients
+        WHERE id = ${clientId} AND provider_id = ${providerId} AND deleted_at IS NULL
+        LIMIT 1
+      `;
+      if (current.length === 0) return notFound();
+
+      const { given, merged } = patchFields(current[0], body, CLIENT_PATCH_FIELDS);
+      const { client, error, issues } = normalizeClient(merged);
+      if (error) return Response.json({ error, code: error }, { status: 400 });
+      const value = (field) => (given.includes(field) ? client[field] : current[0][field] ?? null);
+
       const rows = await sql`
         UPDATE clinic_clients SET
-          name = ${client.name},
-          doc_type = ${client.doc_type},
-          doc_number = ${client.doc_number},
-          phone = ${client.phone},
-          email = ${client.email},
-          address = ${client.address},
-          notes = ${client.notes},
-          balance_note = ${client.balance_note},
+          name = ${value("name")},
+          doc_type = ${value("doc_type")},
+          doc_number = ${value("doc_number")},
+          phone = ${value("phone")},
+          email = ${value("email")},
+          address = ${value("address")},
+          notes = ${value("notes")},
+          balance_note = ${value("balance_note")},
           updated_at = now()
         WHERE id = ${clientId} AND provider_id = ${providerId} AND deleted_at IS NULL
         RETURNING *
       `;
       if (rows.length === 0) return notFound();
-      return Response.json({ client: rows[0], issues });
+      // Only what the caller sent can be complained about: a stored value this edit never touched is not their problem.
+      return Response.json({ client: rows[0], issues: issues.filter((i) => given.includes(i.field)) });
     } catch (e) {
       if (isMissingClinicTable(e)) return clinicUnavailableResponse();
       throw e;

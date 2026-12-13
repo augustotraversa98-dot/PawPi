@@ -28,6 +28,36 @@ import { clientMatchKeys, fileGroupKey } from "@/app/api/utils/clinicImportMappi
 //     write every record twice. The import is locked FOR UPDATE and parked in 'committing' while a batch runs; the
 //     answer says how many rows remain, and the panel calls again until none do.
 
+/**
+ * What a failed row is allowed to say back. NEVER the driver's own message: it quotes the row's own values, column
+ * lists and constraint names, and this answer is read by every staff member of the clinic. The full error, with its
+ * SQLSTATE, goes to our logs instead.
+ */
+function rowFailureReason(error) {
+  // A date the driver itself refuses never reaches Postgres: porsager turns a bound date into a JS Date first and
+  // throws a plain RangeError ("Invalid time value"), with no SQLSTATE to read.
+  if (error instanceof RangeError) return "date_invalid";
+  switch (typeof error?.code === "string" ? error.code : null) {
+    case "22007":
+    case "22008":
+      return "date_invalid";
+    case "22001":
+      return "value_too_long";
+    case "22P02":
+      return "value_unreadable";
+    case "23502":
+      return "value_required";
+    case "23503":
+      return "missing_reference";
+    case "23505":
+      return "duplicate";
+    case "23514":
+      return "value_refused";
+    default:
+      return "row_failed";
+  }
+}
+
 /** Rows written per call. A row costs several round trips, so this bounds one request's time, not the import's size. */
 const ROW_BUDGET = 250;
 
@@ -165,6 +195,12 @@ async function POST(request, { params }) {
       for (const row of rows) {
         const parsed = row.parsed ?? {};
         const proposed = row.proposed ?? {};
+        // A tally and a cache entry only become real once the row's SAVEPOINT has committed. A row that inserted a
+        // client and then failed on its visit has had that client rolled back: counting it would overstate what was
+        // written, and caching its id would hand the next row of the same person an id that no longer exists.
+        const rowWritten = { clients: 0, patients: 0, visits: 0, treatments: 0 };
+        const rowReused = { clients: 0, patients: 0, visits: 0, treatments: 0 };
+        const rowCache = [];
         try {
           // Each row in its own savepoint: one failing row rolls back to here instead of poisoning the whole
           // transaction, which is what "one bad line must not cost the other 3,999" actually requires.
@@ -176,7 +212,7 @@ async function POST(request, { params }) {
               clientId = groupKey ? clientByKey.get(groupKey) ?? null : null;
               if (!clientId) {
                 clientId = await findClient(providerId, parsed.client);
-                if (clientId) reused.clients += 1;
+                if (clientId) rowReused.clients += 1;
               }
               if (!clientId) {
                 const inserted = await sql`
@@ -192,9 +228,9 @@ async function POST(request, { params }) {
                   RETURNING id
                 `;
                 clientId = inserted[0].id;
-                written.clients += 1;
+                rowWritten.clients += 1;
               }
-              if (groupKey) clientByKey.set(groupKey, clientId);
+              if (groupKey) rowCache.push([clientByKey, groupKey, clientId]);
             }
 
             // ── the animal ──
@@ -204,7 +240,7 @@ async function POST(request, { params }) {
               patientId = patientByKey.get(cacheKey) ?? null;
               if (!patientId) {
                 patientId = await findPatient(providerId, clientId, parsed.patient);
-                if (patientId) reused.patients += 1;
+                if (patientId) rowReused.patients += 1;
               }
               if (!patientId) {
                 const inserted = await sql`
@@ -222,9 +258,9 @@ async function POST(request, { params }) {
                   RETURNING id
                 `;
                 patientId = inserted[0].id;
-                written.patients += 1;
+                rowWritten.patients += 1;
               }
-              patientByKey.set(cacheKey, patientId);
+              rowCache.push([patientByKey, cacheKey, patientId]);
             }
 
             // Without an animal there is nowhere to hang a history, so the row stops here with its person saved.
@@ -242,7 +278,7 @@ async function POST(request, { params }) {
                 `;
                 if (existing.length > 0) {
                   visitId = existing[0].id;
-                  reused.visits += 1;
+                  rowReused.visits += 1;
                 } else {
                   const inserted = await sql`
                     INSERT INTO clinic_visits (
@@ -257,7 +293,7 @@ async function POST(request, { params }) {
                     RETURNING id
                   `;
                   visitId = inserted[0].id;
-                  written.visits += 1;
+                  rowWritten.visits += 1;
                 }
               }
               if (parsed.treatment?.name) {
@@ -272,7 +308,7 @@ async function POST(request, { params }) {
                 `;
                 if (existing.length > 0) {
                   treatmentId = existing[0].id;
-                  reused.treatments += 1;
+                  rowReused.treatments += 1;
                 } else {
                   const inserted = await sql`
                     INSERT INTO clinic_treatments (
@@ -288,7 +324,7 @@ async function POST(request, { params }) {
                     RETURNING id
                   `;
                   treatmentId = inserted[0].id;
-                  written.treatments += 1;
+                  rowWritten.treatments += 1;
                 }
               }
             }
@@ -304,10 +340,21 @@ async function POST(request, { params }) {
               WHERE id = ${row.id} AND provider_id = ${providerId}
             `;
           });
+          for (const kind of Object.keys(written)) {
+            written[kind] += rowWritten[kind];
+            reused[kind] += rowReused[kind];
+          }
+          for (const [cache, key, value] of rowCache) cache.set(key, value);
         } catch (rowError) {
           // One bad line must not cost the vet the rest of the file. The savepoint above has already rolled this
           // row's own writes back, so the transaction is still usable for the next one.
-          failed.push({ row: row.row_number, reason: rowError?.message?.slice(0, 200) ?? "unknown" });
+          console.error("[clinic import] row failed", {
+            importId,
+            row: row.row_number,
+            code: rowError?.code ?? null,
+            message: rowError?.message,
+          });
+          failed.push({ row: row.row_number, reason: rowFailureReason(rowError) });
           await sql`
             UPDATE clinic_import_rows SET status = 'failed', updated_at = now()
             WHERE id = ${row.id} AND provider_id = ${providerId}
