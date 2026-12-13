@@ -1,4 +1,5 @@
 import { RESET_TOKEN_TTL_MINUTES } from "@/app/api/utils/passwordResetToken";
+import { renderBrandedEmail } from "@/app/api/utils/email/layout";
 
 // The email is written in the language of the page (or app) the person asked from: `lang` in the body,
 // 'en' or anything else = es-AR, PawPi's primary language. The link carries the same `?lang=` so the
@@ -39,27 +40,21 @@ export function resetEmailBody(link, lang = "es") {
     "",
     c.ignore,
     "",
-    "— PawPi 🐾",
+    "— PawPi",
   ].join("\n");
 
-  const html = `
-    <div style="font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;color:#3B241B;line-height:1.6">
-      <p>${c.hi}</p>
-      <p>${c.askedHtml}</p>
-      <p>
-        <a href="${link}" style="display:inline-block;background:#FF6F61;color:#fff;text-decoration:none;padding:12px 20px;border-radius:12px;font-weight:bold">
-          ${c.button}
-        </a>
-      </p>
-      <p style="color:#7A6254;font-size:14px">
-        ${c.expires(RESET_TOKEN_TTL_MINUTES)}
-      </p>
-      <p style="color:#7A6254;font-size:14px">
-        ${c.ignore}
-      </p>
-      <p>— PawPi 🐾</p>
-    </div>
-  `;
+  const { html } = renderBrandedEmail({
+    lang,
+    preheader: c.expires(RESET_TOKEN_TTL_MINUTES),
+    heading: c.subject,
+    blocks: [
+      { p: c.hi },
+      { p: c.askedHtml },
+      { button: { label: c.button, url: link } },
+      { note: c.expires(RESET_TOKEN_TTL_MINUTES) },
+      { note: c.ignore },
+    ],
+  });
 
   return { subject: c.subject, text, html };
 }

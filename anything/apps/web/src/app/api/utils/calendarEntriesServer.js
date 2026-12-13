@@ -32,7 +32,7 @@ export async function emailClientAboutEntry({ providerId, entry, serviceName, ev
       SELECT name, time_zone FROM providers WHERE id = ${providerId} LIMIT 1
     `;
     const provider = rows[0] ?? {};
-    const { subject, text } = clientEmail({
+    const { subject, text, html } = clientEmail({
       event,
       providerName: provider.name ?? null,
       clientName: entry.client_name ?? null,
@@ -44,7 +44,7 @@ export async function emailClientAboutEntry({ providerId, entry, serviceName, ev
       // The client is almost always in Argentina: Spanish unless the business works in English.
       lang: lang === "en" ? "en" : "es",
     });
-    return await sendEmail({ to: entry.client_email, subject, text });
+    return await sendEmail({ to: entry.client_email, subject, text, html });
   } catch (error) {
     console.error(
       "[calendar entries] client email failed (non-fatal):",

@@ -6,6 +6,8 @@
 // 'en'|'es'), defaulting to the app's Spanish (es-AR) fallback when null. Warm and honest for every
 // `state`: a quiet/empty week is never a shame frame.
 
+import { renderBrandedEmail, withoutPaws } from "@/app/api/utils/email/layout";
+
 /** The compact JSON body stored on the 'weekly_digest' notification; localized on the client. */
 export function digestPushBody({ petName, walks, ringDays, streak, state, weekStart }) {
   return JSON.stringify({
@@ -55,7 +57,22 @@ const EMAIL = {
 export function digestEmail({ locale = "es", petName, walks = 0, ringDays = 0, streak = 0, state = "rich" }) {
   const L = EMAIL[locale] || EMAIL.es;
   const n = petName || (locale === "en" ? "your pup" : "tu compañero");
-  if (state === "empty") return { subject: L.subjectEmpty(n), text: L.empty(n) };
-  if (state === "quiet") return { subject: L.subjectQuiet(n), text: L.quiet(n) };
-  return { subject: L.subjectRich(n), text: L.rich(n, walks, ringDays, streak) };
+  let subject;
+  let text;
+  if (state === "empty") [subject, text] = [L.subjectEmpty(n), L.empty(n)];
+  else if (state === "quiet") [subject, text] = [L.subjectQuiet(n), L.quiet(n)];
+  else [subject, text] = [L.subjectRich(n), L.rich(n, walks, ringDays, streak)];
+  const { html } = renderBrandedEmail({
+    lang: locale,
+    preheader: withoutPaws(text),
+    heading: withoutPaws(subject),
+    blocks: [{ p: withoutPaws(text) }],
+    footer: {
+      reason:
+        locale === "en"
+          ? "You get this weekly recap because you turned it on in PawPi."
+          : "Recibís este resumen semanal porque lo activaste en PawPi.",
+    },
+  });
+  return { subject, text, html };
 }

@@ -11,6 +11,7 @@ import sql from "@/app/api/utils/sql";
 import { anthropicConfig } from "@/app/api/utils/enrichment/config";
 import { appStoreUrl } from "@/lib/brand/tokens";
 import { anthropicFetch } from "@/lib/telemetry/anthropicFetch";
+import { renderBrandedEmail } from "@/app/api/utils/email/layout";
 
 export const VISIT_SECTIONS = Object.freeze(["reason", "findings", "diagnosis", "treatment", "next_steps"]);
 
@@ -310,9 +311,6 @@ const COPY = {
   },
 };
 
-const escapeHtml = (s) =>
-  String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
-
 export function formatVisitDate(isoDate, lang) {
   if (!isIsoDate(isoDate)) return String(isoDate ?? "");
   const d = new Date(`${isoDate}T12:00:00Z`);
@@ -351,25 +349,22 @@ export function visitEmail({ lang, clinicName, clientName, petName, visitDate, s
     c.sentBy(clinic),
   ].join("\n");
 
-  const block = (s) =>
-    `<h2 style="font-size:17px;color:#FF6F61;margin:22px 0 6px">${escapeHtml(s.title)}</h2>` +
-    `<p style="font-size:16px;line-height:1.55;margin:0;white-space:pre-line">${escapeHtml(s.body)}</p>`;
-  const inviteHtml = invite
-    ? `<div style="margin-top:28px;padding:18px;border-radius:14px;background:#FFF7EF;border:1px solid #F3D9C8">` +
-      `<p style="font-size:17px;font-weight:800;margin:0 0 6px">${escapeHtml(c.inviteTitle(pet))}</p>` +
-      `<p style="font-size:15px;line-height:1.5;margin:0 0 14px">${escapeHtml(c.inviteBody)}</p>` +
-      `<a href="${PUBLIC_ORIGIN}" style="display:inline-block;background:#FF6F61;color:#FFFFFF;text-decoration:none;font-weight:800;padding:12px 20px;border-radius:12px">${escapeHtml(c.inviteCta)}</a>` +
-      `</div>`
-    : `<p style="font-size:15px;line-height:1.5;margin-top:24px">${escapeHtml(c.onPawpi(pet))}</p>`;
-  const html =
-    `<div style="font-family:Nunito,Helvetica,Arial,sans-serif;color:#3B241B;max-width:560px;margin:0 auto;padding:8px">` +
-    `<p style="font-size:16px">${escapeHtml(c.hello(clientName))}</p>` +
-    `<p style="font-size:16px;line-height:1.55">${escapeHtml(c.intro(pet, clinic, date))}</p>` +
-    sections.map(block).join("") +
-    `<p style="font-size:15px;line-height:1.5;margin-top:24px">${escapeHtml(c.questions)}</p>` +
-    inviteHtml +
-    `<p style="font-size:13px;color:#8A6E62;margin-top:28px">${escapeHtml(c.sentBy(clinic))}</p>` +
-    `</div>`;
+  const { html } = renderBrandedEmail({
+    lang,
+    preheader: c.intro(pet, clinic, date),
+    kicker: clinic,
+    heading: c.subject(pet, clinic).split(" · ")[0],
+    blocks: [
+      { p: c.hello(clientName) },
+      { p: c.intro(pet, clinic, date) },
+      ...sections.map((s) => ({ section: { title: s.title, body: s.body } })),
+      { p: c.questions },
+      invite
+        ? { card: { title: c.inviteTitle(pet), body: c.inviteBody, button: { label: c.inviteCta, url: PUBLIC_ORIGIN } } }
+        : { note: c.onPawpi(pet) },
+    ],
+    signoff: c.sentBy(clinic),
+  });
 
   return { subject: c.subject(pet, clinic), text, html };
 }

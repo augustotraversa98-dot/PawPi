@@ -2,6 +2,7 @@
 // (provider_calendar_entries, migration 0174): an appointment taken by phone / walk-in, or a block of
 // unavailable time. Validation + the client email copy live here so the routes stay thin and this stays
 // unit-testable without a DB.
+import { renderBrandedEmail } from "@/app/api/utils/email/layout";
 
 export const ENTRY_KINDS = ["appointment", "block"];
 
@@ -153,7 +154,22 @@ export function clientEmail({ event, providerName, clientName, petName, serviceN
     "",
     "PawPi",
   );
-  return { subject, text: lines.join("\n") };
+  const contact = es
+    ? `Si necesitás cambiarlo, contactá directamente a ${biz}.`
+    : `If you need to change it, please contact ${biz} directly.`;
+  const { html } = renderBrandedEmail({
+    lang: es ? "es" : "en",
+    preheader: `${lead} ${when}`,
+    kicker: biz,
+    heading: subject,
+    blocks: [
+      { p: hi },
+      { p: lead },
+      { rows: [[es ? "Cuándo" : "When", when], [es ? "Servicio" : "Service", serviceName || null], [es ? "Mascota" : "Pet", petName || null]] },
+      { p: contact },
+    ],
+  });
+  return { subject, text: lines.join("\n"), html };
 }
 
 // The wall-clock date + time (HH:MM:00) of an instant in a business's time zone, for the
