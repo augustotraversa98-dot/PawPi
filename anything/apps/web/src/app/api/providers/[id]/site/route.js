@@ -99,13 +99,17 @@ async function PATCH(request, { params }) {
       status: values.status ?? null,
     };
     const has = (key) => key in values;
-    // Upsert: the first save creates the row (defaults: draft, calido). Each column changes only when sent.
+    // Upsert: the first save creates the row (defaults: draft; the look from the business type, see defaultThemeFor). Each column changes only when sent.
     try {
       await sql`
         INSERT INTO provider_sites (provider_id, theme, tagline, about, whatsapp, status, published_at)
         VALUES (
           ${params.id},
-          ${v.theme ?? "calido"},
+          COALESCE(
+            ${v.theme}::text,
+            (SELECT CASE WHEN provider_type = 'shop' THEN 'jugueton' ELSE 'calido' END FROM providers WHERE id = ${params.id}),
+            'calido'
+          ),
           ${v.tagline},
           ${v.about},
           ${v.whatsapp},

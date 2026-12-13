@@ -5,7 +5,8 @@
 // markdown version and an llms.txt for agents. Pure functions over a plain model, so the tests pin the output.
 // Leaf module: relative imports only.
 //
-// Brand: the frame uses only the PawPi palette and Nunito (pawpi-brand-kit/BRAND-GUIDELINES.md); the content is the
+// Brand: the frame uses only the PawPi palette (pawpi-brand-kit/BRAND-GUIDELINES.md), set in Yeseva One (titles) + Lato
+// (body), self-hosted (public/fonts); the content is the
 // business's own name, logo, photos and (0193) its own brand colour, which replaces the theme's accent on the hero and
 // the main buttons. Text on that colour is PawPi cream or brown (./brand.js picks the one that reads). The footer's
 // "made with PawPi" stays PawPi brown. No paw mark is drawn here.
@@ -374,9 +375,10 @@ function statsOf(model, t, lang) {
     out.push([Number(provider.avg_rating).toFixed(1).replace(".", lang === "en" ? "." : ","), t.statRating]);
     out.push([String(count), t.reviews]);
   }
-  if (services.length > 0) out.push([String(services.length), t.services]);
-  if (products.length > 0) out.push([String(products.length), t.products]);
-  return out;
+  // A count is only worth a headline number from three up ("1 service" reads as thin, not as a fact to show off).
+  if (services.length >= 3) out.push([String(services.length), t.services]);
+  if (products.length >= 3) out.push([String(products.length), t.products]);
+  return out.length >= 2 ? out : [];
 }
 
 function styles(theme, brandColor) {
@@ -389,10 +391,13 @@ function styles(theme, brandColor) {
   const ink = contrastRatio(s.accent, s.page) >= 3 ? s.accent : C.muted;
   const r = s.radius;
   return `
-@font-face{font-family:"Nunito";font-style:normal;font-weight:200 1000;font-display:swap;src:url(/fonts/nunito-latin-wght-normal.woff2) format("woff2")}
+@font-face{font-family:"Yeseva One";font-style:normal;font-weight:400;font-display:swap;src:url(/fonts/yeseva-one-latin-400-normal.woff2) format("woff2")}
+@font-face{font-family:"Lato";font-style:normal;font-weight:400;font-display:swap;src:url(/fonts/lato-latin-400-normal.woff2) format("woff2")}
+@font-face{font-family:"Lato";font-style:normal;font-weight:700;font-display:swap;src:url(/fonts/lato-latin-700-normal.woff2) format("woff2")}
+@font-face{font-family:"Lato";font-style:normal;font-weight:800 900;font-display:swap;src:url(/fonts/lato-latin-900-normal.woff2) format("woff2")}
 *{box-sizing:border-box}
 html{scroll-behavior:smooth;scroll-padding-top:88px;-webkit-text-size-adjust:100%}
-body{margin:0;background:${s.page};color:${C.brown};font-family:Nunito,system-ui,-apple-system,"Segoe UI",sans-serif;line-height:1.5;-webkit-font-smoothing:antialiased}
+body{margin:0;background:${s.page};color:${C.brown};font-family:Lato,system-ui,-apple-system,"Segoe UI",sans-serif;line-height:1.55;-webkit-font-smoothing:antialiased}
 a{color:inherit}
 img{max-width:100%}
 .wrap{max-width:1200px;margin:0 auto;padding:0 24px}
@@ -539,7 +544,176 @@ body.hasbar{padding-bottom:92px}
 .nav{animation:edge linear both;animation-timeline:scroll(root);animation-range:0 120px}
 }
 }
-${layoutStyles(theme, s, ink, r)}`;
+${layoutStyles(theme, s, ink, r)}
+${sharedStyles(s, r)}`;
+}
+
+// Type (Yeseva One titles + Lato body) and the blocks every layout shares: the visit card, steps and questions.
+const DISPLAY = `"Yeseva One",Georgia,"Times New Roman",serif`;
+function sharedStyles(s, r) {
+  return `
+h1,h2,.kicker,.big .t,.card h3,.place h3,.score b,.mtrack span,footer .fname,.brand,.ed-chip b,.ed-row h3,.ed-stat b,.ed-quote blockquote p,.ed-quote .mark,.bd-stats b,.bd-item h3,.bd-svc h3,.step h3,.visit .vh,.bd-mono{font-family:${DISPLAY};font-weight:400;letter-spacing:-0.01em}
+h1{letter-spacing:-0.02em;line-height:1.02}
+h2{line-height:1.06}
+.l-jugueton h1,.l-jugueton h2,.l-jugueton .mtrack span,.bd-svc h3{text-transform:none}
+.price,.ed-end{font-family:${DISPLAY};font-weight:400;letter-spacing:0}
+.lede{font-size:clamp(18px,1.7vw,21px);line-height:1.5;color:${C.muted};margin:18px 0 0;max-width:40ch}
+.hsplit{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,.85fr);gap:48px;align-items:center;padding-top:24px;padding-bottom:12px}
+.visit{background:${C.card};border:1px solid ${C.border};border-radius:${r + 10}px;padding:28px;box-shadow:0 24px 60px ${SHADE};display:flex;flex-direction:column;gap:14px;color:${C.brown};text-align:left}
+.visit .vh{margin:0;font-size:28px;line-height:1.1}
+.visit .vl{margin:4px 0 0;font-weight:700;color:${C.muted};font-size:14px;text-transform:uppercase;letter-spacing:.06em}
+.vdays{display:flex;flex-direction:column;gap:10px}
+.vday{display:grid;grid-template-columns:76px 1fr;gap:10px;align-items:center}
+.vday b{font-weight:900;font-size:15px}
+.vtimes{display:flex;flex-wrap:wrap;gap:6px}
+.vtimes a,.vtimes span{display:inline-flex;align-items:center;justify-content:center;min-width:64px;min-height:40px;padding:0 12px;border-radius:12px;background:${C.sand};font-weight:700;font-size:15px;text-decoration:none;font-variant-numeric:tabular-nums;transition:background .2s ease,color .2s ease}
+.vtimes a:hover{background:${s.accent};color:${s.accentText}}
+.vfacts{margin:4px 0 0;display:grid;gap:0}
+.vfacts div{display:flex;justify-content:space-between;gap:16px;padding:12px 0;border-top:1px solid ${C.border}}
+.vfacts dt{color:${C.muted};font-weight:700}
+.vfacts dd{margin:0;font-weight:900;text-align:right}
+.visit .btn{width:100%;margin-top:4px}
+.vband{padding-top:40px}
+.vband .visit{max-width:560px}
+.ed-visit{display:flex;align-items:center}
+.ed-visit .visit{width:100%}
+.bd-visit{background:none!important;box-shadow:none!important;aspect-ratio:auto!important;display:flex;align-items:center}
+.bd-visit .visit{width:100%}
+.bd-visit::before,.bd-visit::after{display:none!important}
+.l-calido .hsplit{background:${s.hero};border-radius:${r + 16}px;padding:56px;margin-top:8px}
+.empty{background:${C.card};border:1px solid ${C.border};border-radius:${r}px;padding:24px 28px;max-width:640px}
+.sgrid{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
+.step{background:${s.hero};border-radius:${r + 6}px;padding:28px;display:flex;flex-direction:column}
+.step .sn{display:inline-flex;align-items:center;justify-content:center;width:44px;height:44px;border-radius:50%;background:${C.brown};color:${C.cream};font-weight:900}
+.step h3{font-size:26px;margin:44px 0 6px}
+.step p{margin:0;color:${C.muted};font-size:16px}
+.faq{display:grid;grid-template-columns:minmax(0,.8fr) minmax(0,1.2fr);gap:40px;align-items:start}
+.qs{border-top:1px solid ${C.border}}
+.q{border-bottom:1px solid ${C.border}}
+.q summary{list-style:none;cursor:pointer;display:flex;justify-content:space-between;align-items:center;gap:16px;padding:22px 0;font-weight:900;font-size:19px}
+.q summary::-webkit-details-marker{display:none}
+.q summary::after{content:"+";font-family:${DISPLAY};font-size:28px;line-height:1;color:${C.muted};transition:transform .25s ease}
+.q[open] summary::after{transform:rotate(45deg)}
+.q p{margin:0 0 22px;color:${C.muted};font-size:17px;max-width:60ch}
+@media (max-width:860px){.hsplit{grid-template-columns:1fr;gap:28px}.hsplit .htext .actions{display:none}.l-calido .hsplit{padding:28px 20px;margin:0}.faq{grid-template-columns:1fr;gap:8px}.sgrid{grid-template-columns:1fr}.step{min-height:0}.step .sn{margin-bottom:0}.step h3{margin-top:18px}}
+@media (max-width:720px){.visit{padding:22px}.vday{grid-template-columns:1fr;gap:6px}}
+.count{font-family:${DISPLAY};font-size:clamp(34px,5vw,60px);line-height:1;color:${C.muted}}
+.fchips{display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;margin:-8px 0 24px;padding-bottom:4px}
+.fchips::-webkit-scrollbar{display:none}
+.fchips a{flex:none;display:inline-flex;align-items:center;min-height:44px;padding:0 18px;border-radius:999px;border:1px solid ${C.border};background:${C.card};text-decoration:none;font-weight:700}
+.fchips a[aria-current]{background:${C.brown};border-color:${C.brown};color:${C.cream}}
+.petgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:18px}
+.pet{display:flex;flex-direction:column;text-decoration:none;background:${C.card};border:1px solid ${C.border};border-radius:${r + 4}px;overflow:hidden;transition:transform .25s ease,box-shadow .25s ease}
+.pet:hover{transform:translateY(-3px);box-shadow:0 16px 36px ${SHADE}}
+.pim{position:relative;aspect-ratio:4/5;background:${C.sand};display:flex;align-items:center;justify-content:center;overflow:hidden}
+.pim img{width:100%;height:100%;object-fit:cover;transition:transform .6s cubic-bezier(.2,.7,.2,1)}
+.pet:hover .pim img{transform:scale(1.04)}
+.pim>span[aria-hidden]{font-family:${DISPLAY};font-size:72px;color:${C.muted}}
+.badge{position:absolute;left:12px;top:12px;background:${s.accent};color:${s.accentText};border-radius:999px;padding:4px 12px;font-weight:900;font-size:13px}
+.badge.dim{background:${C.brown};color:${C.cream}}
+.pin{padding:16px 18px 18px}
+.pin h3{font-family:${DISPLAY};font-weight:400;font-size:24px;margin:0}
+.pin p{margin:2px 0 10px;color:${C.muted};font-size:15px}
+.pin .chips,.pd-side .chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip.hot{background:${s.accent};color:${s.accentText}}
+.pd{padding-top:24px}
+.back{display:inline-flex;align-items:center;min-height:44px;font-weight:700;text-decoration:none;color:${C.muted}}
+.pd-grid{display:grid;grid-template-columns:minmax(0,1.45fr) minmax(0,1fr);gap:40px;align-items:start;margin-top:8px}
+.board{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
+.board a{display:block;position:relative;border-radius:${r + 6}px;overflow:hidden;background:${C.sand}}
+.board img{width:100%;height:100%;object-fit:cover;display:block}
+.board .b0{grid-column:1/-1;aspect-ratio:16/10}
+.board .bt{aspect-ratio:4/3}
+.board.n2 .bt{grid-column:1/-1;aspect-ratio:16/10}
+.board.n3{grid-template-columns:repeat(2,1fr)}
+.board.n0{grid-template-columns:1fr;aspect-ratio:16/10;background:${s.hero};border-radius:${r + 6}px;align-items:center;justify-items:center}
+.board.n0 span{font-family:${DISPLAY};font-size:120px;color:${C.muted}}
+.more{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;text-align:center;padding:12px;background:rgba(59,36,27,.55);color:${C.cream};font-weight:900;font-size:17px}
+.pd-side{display:flex;flex-direction:column;gap:14px;position:sticky;top:88px}
+.pd-side h1{margin:0;font-size:clamp(44px,6vw,72px);max-width:none}
+.pd-facts{margin:-4px 0 0;color:${C.muted};font-size:19px;font-weight:700}
+.pd-side .actions{margin-top:4px}
+.card h2.sm{font-family:${DISPLAY};font-size:24px;letter-spacing:0;margin:0 0 8px}
+.pd-dl{margin:12px 0 0}
+.pd-dl div{display:flex;justify-content:space-between;gap:16px;padding:10px 0;border-top:1px solid ${C.border}}
+.pd-dl dt{color:${C.muted};font-weight:700}
+.pd-dl dd{margin:0;font-weight:900;text-align:right}
+.checks{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+.checks li{display:flex;gap:10px;align-items:center;font-weight:700}
+.checks li::before{content:"✓";display:inline-flex;align-items:center;justify-content:center;width:26px;height:26px;border-radius:50%;background:${s.hero};font-weight:900;flex:none}
+.shelter{display:flex;flex-direction:column;gap:2px;margin:0 0 12px}
+.shelter span{color:${C.muted}}
+.pd-story .reveal p{font-size:clamp(18px,1.8vw,21px);line-height:1.6;max-width:62ch;margin:0 0 16px}
+.pd-all{columns:3 260px;column-gap:12px}
+.pd-all img{width:100%;border-radius:${r}px;margin:0 0 12px;break-inside:avoid;display:block}
+.svc-big{display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:14px}
+.svc-big .svc{min-height:280px;border-radius:${r + 8}px;padding:30px}
+.svc-big .svc:nth-child(3n+1){background:${s.hero};border-color:transparent}
+.svc-big .svc h3{font-size:30px;margin-top:auto}
+.svc-big .svc .chips{margin-bottom:0}
+.sh-hero{padding:32px 0 20px}
+.sh-id{display:flex;gap:22px;align-items:center}
+.sh-logo{width:96px;height:96px;border-radius:28px;flex:none;background:${s.hero};display:flex;align-items:center;justify-content:center;overflow:hidden;box-shadow:0 10px 30px ${SHADE}}
+.sh-logo img{width:100%;height:100%;object-fit:cover}
+.sh-logo span{font-family:${DISPLAY};font-size:48px;color:${C.brown}}
+.l-jugueton .sh-hero h1{font-size:clamp(36px,5vw,64px);margin-top:4px;max-width:none}
+.sh-tx .kicker,.sh-tx .lede{font-size:18px;margin-top:6px;color:${C.muted};max-width:60ch}
+.sh-pills{display:flex;flex-wrap:wrap;gap:8px;margin-top:20px}
+.pill{display:inline-flex;align-items:center;gap:6px;min-height:40px;padding:0 14px;border-radius:999px;background:${C.card};border:1px solid ${C.border};font-weight:700;font-size:15px;text-decoration:none}
+.sh-bar{position:sticky;top:68px;z-index:15;background:${GLASS};-webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px);border-bottom:1px solid ${C.border};padding:12px 0}
+.sh-search{display:flex;gap:8px}
+.sh-search input{flex:1;min-width:0;min-height:48px;border-radius:999px;border:1px solid ${C.border};background:${C.card};padding:0 20px;font:inherit;font-size:16px;color:${C.brown}}
+.sh-search input:focus-visible{outline:2px solid ${C.brown};outline-offset:1px}
+.sh-cats{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;margin-top:10px}
+.sh-cats::-webkit-scrollbar{display:none}
+.sh-cats a{flex:none;display:inline-flex;align-items:center;min-height:40px;padding:0 16px;border-radius:999px;font-weight:700;text-decoration:none;background:${C.sand}}
+.sh-cats a:hover{background:${C.brown};color:${C.cream}}
+.sh-sec{padding-top:40px;scroll-margin-top:150px}
+.sh-h{display:flex;align-items:baseline;gap:12px;margin-bottom:16px}
+.sh-h h2{font-size:clamp(28px,3.4vw,40px)}
+.sh-h span{color:${C.muted};font-weight:700}
+.sh-h a{margin-left:auto;font-weight:700;white-space:nowrap}
+.pc-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:14px}
+.pc{display:flex;flex-direction:column;background:${C.card};border:1px solid ${C.border};border-radius:${r}px;overflow:hidden}
+.pc-im{position:relative;aspect-ratio:1;background:${C.card};display:flex;align-items:center;justify-content:center;overflow:hidden}
+.pc-im img{width:100%;height:100%;object-fit:contain;padding:10px}
+.pc-im>span[aria-hidden]{font-family:${DISPLAY};font-size:56px;color:${C.muted}}
+.pc-in{padding:12px 14px 14px;display:flex;flex-direction:column;flex:1}
+.pc-b{margin:0;color:${C.muted};font-size:13px;font-weight:700;text-transform:uppercase;letter-spacing:.04em}
+.pc h3{font-family:inherit;font-weight:700;font-size:16px;line-height:1.3;margin:2px 0 10px;letter-spacing:0;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;min-height:2.6em}
+.pc-f{margin-top:auto;display:flex;align-items:center;justify-content:space-between;gap:8px}
+.pc-f .price{font-size:20px}
+.pc-add{display:inline-flex;align-items:center;min-height:40px;padding:0 14px;border-radius:999px;background:${s.accent};color:${s.accentText};font-weight:900;font-size:14px;text-decoration:none}
+.mosaic{display:grid;grid-template-columns:1.2fr 1fr;grid-template-rows:1fr 1fr;gap:12px;height:min(520px,60vw);text-decoration:none}
+.mosaic img{width:100%;height:100%;object-fit:cover;border-radius:${r + 10}px;display:block;min-height:0}
+.mosaic img:first-child{grid-row:1/-1}
+.mosaic.m2{grid-template-rows:1fr}
+.sh-cats a[aria-current]{background:${C.brown};color:${C.cream}}
+.svc-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:14px}
+.sv{background:${C.card};border:1px solid ${C.border};border-radius:${r}px;padding:22px;display:flex;flex-direction:column;gap:6px}
+.sv h3{font-size:22px;margin:0}
+.sv p{margin:0;color:${C.muted}}
+.sv-f{margin-top:auto;padding-top:12px;display:flex;align-items:center;gap:10px}
+.sv-f .btn{margin-left:auto}
+.price,.chip,.pill,.pill *,.pc-add,.btn,.sh-cats a,.sh-h a{white-space:nowrap}
+.sv-f{flex-wrap:wrap}
+.sh-book{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:24px;align-items:start}
+.sh-visit{position:sticky;top:92px}
+.sh-visit .visit{width:100%}
+.svc-grid.one{grid-template-columns:1fr}
+.sh-main{display:flex;flex-direction:column;gap:14px}
+.sh-steps{background:${s.hero};border-radius:${r + 6}px;padding:26px 28px}
+.sh-steps h3{font-family:${DISPLAY};font-weight:400;font-size:26px;margin:0 0 14px}
+.sh-steps ol{list-style:none;margin:0;padding:0;display:grid;gap:14px}
+.sh-steps li{display:flex;gap:14px;align-items:flex-start}
+.sh-steps .sn{flex:none;display:inline-flex;align-items:center;justify-content:center;width:36px;height:36px;border-radius:50%;background:${C.brown};color:${C.cream};font-weight:900}
+.sh-steps b{font-size:17px}
+.sh-steps p{margin:2px 0 0;color:${C.muted};font-size:15px}
+.sh-book .sv{padding:26px 28px;border-left:6px solid ${s.accent}}
+.sh-book .sv h3{font-size:26px}
+@media (max-width:860px){.sh-book{grid-template-columns:1fr}.sh-visit{position:static}}
+@media (max-width:860px){.pd-grid{grid-template-columns:1fr;gap:24px}.pd-side{position:static}}
+@media (max-width:720px){.petgrid{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.pin{padding:12px}.pin h3{font-size:20px}.pc-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.pc-in{padding:10px 12px 12px}.pc-f{flex-direction:column;align-items:stretch;gap:8px}.pc-f .price{font-size:19px}.pc-add{justify-content:center;min-height:42px}.sh-cats{margin:10px -18px 0;padding:0 18px;scroll-padding:0 18px}.sh-cats a{min-height:38px;padding:0 14px}.sh-id{flex-direction:column;gap:14px;align-items:flex-start}.l-jugueton .sh-hero h1{margin-top:0}.sh-h{flex-wrap:wrap;align-items:center;row-gap:4px}.sh-h h2{flex:1 1 100%;font-size:28px}.sh-h span{font-size:15px}.sh-logo{width:56px;height:56px;border-radius:16px}.sh-logo span{font-size:30px}.l-jugueton .sh-hero h1{font-size:36px}.sh-pills{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;margin:16px -18px 0;padding:0 18px}.sh-pills .pill{flex:none}.sh-bar{top:60px}.sh-search .btn{display:none}.board{gap:8px}.svc-big{grid-template-columns:1fr}.svc-big .svc{min-height:0}}`;
 }
 
 function stars(rating) {
@@ -570,7 +744,123 @@ function mapUrlFor(provider, loc, i) {
   );
 }
 
-// model: { provider, site, locations, services, products, reviews }
+// Free appointments (lib/sites/openSlots.js: { time_zone, slots: [{ start }] }, the next 7 days) → the first few days,
+// each with its first few local times: [{ date, label: "Hoy" | "Mañana" | "Lun 14", times: ["09:00", …] }].
+export function slotDays(open, t, { now = new Date(), maxDays = 3, perDay = 4 } = {}) {
+  if (!open || !Array.isArray(open.slots) || open.slots.length === 0) return [];
+  let fmt;
+  try {
+    fmt = new Intl.DateTimeFormat("en-CA", {
+      timeZone: open.time_zone || "America/Argentina/Buenos_Aires",
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+      hour: "2-digit",
+      minute: "2-digit",
+      hourCycle: "h23",
+      weekday: "short",
+    });
+  } catch {
+    return [];
+  }
+  const parts = (d) => Object.fromEntries(fmt.formatToParts(d).map((x) => [x.type, x.value]));
+  const dateOf = (x) => `${x.year}-${x.month}-${x.day}`;
+  const today = dateOf(parts(now));
+  const tomorrow = dateOf(parts(new Date(now.getTime() + 86400000)));
+  const days = [];
+  for (const slot of open.slots) {
+    const d = new Date(slot?.start);
+    if (Number.isNaN(d.getTime()) || d < now) continue;
+    const x = parts(d);
+    const date = dateOf(x);
+    let day = days.find((y) => y.date === date);
+    if (!day) {
+      if (days.length >= maxDays) break;
+      const wd = String(x.weekday).toLowerCase().slice(0, 3);
+      const label = date === today ? t.today : date === tomorrow ? t.tomorrow : `${t.daysShort[wd] ?? wd} ${Number(x.day)}`;
+      day = { date, label, times: [] };
+      days.push(day);
+    }
+    if (day.times.length < perDay) day.times.push(`${x.hour}:${x.minute}`);
+  }
+  return days;
+}
+
+// ─── Adoption (shelters) ─────────────────────────────────────────────────────────────────────────────────────────
+
+export const PET_FILTERS = ["all", "small", "medium", "large", "kids", "foster", "urgent"];
+
+export function filterPets(pets, filter) {
+  switch (filter) {
+    case "small":
+    case "medium":
+      return pets.filter((p) => p.size === filter);
+    case "large":
+      return pets.filter((p) => p.size === "large" || p.size === "xlarge");
+    case "kids":
+      return pets.filter((p) => p.good_with_kids === true);
+    case "foster":
+      return pets.filter((p) => p.placement_type === "foster" || p.placement_type === "both");
+    case "urgent":
+      return pets.filter((p) => p.is_urgent === true);
+    default:
+      return pets;
+  }
+}
+
+function petAge(p, t) {
+  const y = Number(p.age_years) || 0;
+  const m = Number(p.age_months) || 0;
+  if (y > 0) return y === 1 ? t.ageYear : fillCopy(t.ageYears, { n: y });
+  if (m > 0) return m === 1 ? t.ageMonth : fillCopy(t.ageMonths, { n: m });
+  return null;
+}
+const petFacts = (p, t) => [t.sex[p.gender] ?? null, petAge(p, t), t.sizes[p.size] ?? null].filter(Boolean);
+const petTraits = (p, t) =>
+  [
+    p.vaccination_status === "up_to_date" ? t.vaxUpToDate : p.vaccination_status === "partial" ? t.vaxPartial : null,
+    p.good_with_kids === true ? t.goodKids : null,
+    p.good_with_dogs === true ? t.goodDogs : null,
+    p.good_with_cats === true ? t.goodCats : null,
+  ].filter(Boolean);
+const petPhotos = (p) => (Array.isArray(p.photo_urls) ? p.photo_urls : [p.photo_url]).map(safeUrl).filter(Boolean).slice(0, 6);
+const initialOf = (name) => escapeHtml(Array.from(String(name ?? "").trim())[0] ?? "");
+
+// ─── Shop catalogue ─────────────────────────────────────────────────────────────────────────────────────────────
+
+function categoryLabel(category, t) {
+  const key = String(category ?? "").trim().toLowerCase();
+  if (!key) return t.otherCategory;
+  return t.categories[key] ?? key.charAt(0).toUpperCase() + key.slice(1);
+}
+function slugify(text) {
+  return (
+    String(text)
+      .toLowerCase()
+      .normalize("NFD")
+      .replace(/[\u0300-\u036f]/g, "")
+      .replace(/[^a-z0-9]+/g, "-")
+      .replace(/^-|-$/g, "") || "otros"
+  );
+}
+// Products grouped by category in catalogue order (featured first, as loaded): [[label, products], …].
+export function groupProducts(products, t) {
+  const groups = new Map();
+  for (const p of products) {
+    const label = categoryLabel(p.category, t);
+    if (!groups.has(label)) groups.set(label, []);
+    groups.get(label).push(p);
+  }
+  return [...groups];
+}
+// A plain substring search over name, brand, category and description (server-side, no client script).
+export function searchProducts(products, query) {
+  const q = String(query ?? "").trim().toLowerCase();
+  if (!q) return products;
+  return products.filter((p) => [p.name, p.brand, p.category, p.description].filter(Boolean).join(" ").toLowerCase().includes(q));
+}
+
+// model: { provider, site, locations, services, products, reviews, pets }
 // opts: { lang, url (canonical, no query), bookUrl, preview }
 export function renderSiteHtml(model, opts = {}) {
   const lang = siteLang(opts.lang);
@@ -595,6 +885,16 @@ export function renderSiteHtml(model, opts = {}) {
   const reviewsWithText = reviews.filter((r) => r.body);
   const aboutText = site.about || provider.bio;
   const link = (href, extra = "") => `href="${escapeHtml(href)}"${extra}`;
+  const minPrice = (() => {
+    const all = services.map((x) => Number(x.price_cents)).filter((n) => Number.isFinite(n) && n > 0);
+    return all.length > 0 ? formatPrice(Math.min(...all), lang) : null;
+  })();
+  // A plain, true first line when the business has not written a tagline: what it is and where.
+  const ledeKind =
+    Array.isArray(model.pets) && model.pets.length > 0 ? "Shelter" : products.length > 0 && services.length === 0 ? "Shop" : "";
+  const lede = site.tagline
+    ? null
+    : fillCopy(location?.address ? t[`lede${ledeKind}`] : t[`lede${ledeKind}NoPlace`], { type, place: String(location?.address ?? "").trim() });
 
   // ── Calls to action, best first: book, WhatsApp, call.
   const ctas = [
@@ -606,8 +906,119 @@ export function renderSiteHtml(model, opts = {}) {
     .map((c, i) => `<a class="btn ${i === 0 ? "primary" : "ghost"}" ${link(c.href, c.rel ?? "")}>${escapeHtml(c.label)}</a>`)
     .join("");
 
+  // ── "Your visit": the next real free appointments, where, and the starting price, with the main action. It fills
+  // the hero when there is no cover photo, and gets its own band under the hero when there is one.
+  const days = slotDays(opts.openSlots, t, { now: opts.now ?? new Date() });
+  const slotHref = canBook ? bookUrl : null;
+  const visitFacts = [location?.address ? [t.where, location.address] : null, minPrice ? [t.from, minPrice] : null].filter(Boolean);
+  const visitCard =
+    days.length > 0 || visitFacts.length > 0
+      ? `<aside class="visit" aria-label="${escapeHtml(t.visitHead)}"><p class="vh">${escapeHtml(t.visitHead)}</p>${
+          days.length > 0
+            ? `<p class="vl">${escapeHtml(t.nextSlots)}</p><div class="vdays">${days
+                .map(
+                  (d) =>
+                    `<div class="vday"><b>${escapeHtml(d.label)}</b><div class="vtimes">${d.times
+                      .map((x) => (slotHref ? `<a href="${escapeHtml(slotHref)}">${escapeHtml(x)}</a>` : `<span>${escapeHtml(x)}</span>`))
+                      .join("")}</div></div>`,
+                )
+                .join("")}</div>`
+            : ""
+        }${
+          visitFacts.length > 0
+            ? `<dl class="vfacts">${visitFacts.map(([k, v]) => `<div><dt>${escapeHtml(k)}</dt><dd>${escapeHtml(v)}</dd></div>`).join("")}</dl>`
+            : ""
+        }${ctas[0] ? `<a class="btn primary" ${link(ctas[0].href, ctas[0].rel ?? "")}>${escapeHtml(ctas[0].label)}</a>` : ""}</aside>`
+      : "";
+  const visitBandFor = (inHero) => (visitCard && !inHero ? `<section class="vband"><div class="wrap">${visitCard}</div></section>` : "");
+
+  // ── How booking works (only when the site can send people to book).
+  const stepsHtml = canBook
+    ? `<section id="como-reservar"><div class="wrap"><div class="head">${heading(t.stepsHead)}</div><ol class="sgrid">${t.steps
+        .map(
+          ([h, p], i) =>
+            `<li class="step reveal"><span class="sn" aria-hidden="true">${i + 1}</span><h3>${escapeHtml(h)}</h3><p>${escapeHtml(p)}</p></li>`,
+        )
+        .join("")}</ol></div></section>`
+    : "";
+
+  // ── Questions answered from the listing itself (address, days, prices, booking, contact): nothing invented.
+  const faq = [];
+  if (location?.address) faq.push([t.faqWhere, location.address]);
+  const openDays = readHours(location?.hours_json).filter((d) => !d.closed);
+  if (openDays.length > 0) {
+    faq.push([
+      t.faqHours,
+      openDays
+        .map((d) => `${t.days[d.day]}: ${d.allDay ? t.allDay : d.ranges.map((x) => `${x.open}–${x.close}`).join(", ")}`)
+        .join(" · "),
+    ]);
+  }
+  for (const svc of services.slice(0, 3)) {
+    const price = formatPrice(svc.price_cents, lang);
+    if (price) {
+      faq.push([
+        fillCopy(t.faqPrice, { service: svc.name }),
+        `${price}${svc.duration_min ? ` · ${fillCopy(t.lasts, { n: svc.duration_min })}` : ""}`,
+      ]);
+    }
+  }
+  if (canBook) faq.push([t.faqBook, t.faqBookA + (wa ? t.faqBookWa : "")]);
+  const contact = [location?.phone ? `${t.phone}: ${location.phone}` : null, site.whatsapp ? `${t.whatsappShort}: ${site.whatsapp}` : null].filter(
+    Boolean,
+  );
+  if (contact.length > 0) faq.push([t.faqContact, contact.join(" · ")]);
+  const faqHtml =
+    faq.length >= 2
+      ? `<section id="preguntas"><div class="wrap faq"><div>${heading(t.faqHead)}</div><div class="qs">${faq
+          .map(([q, a]) => `<details class="q reveal"><summary>${escapeHtml(q)}</summary><p>${escapeHtml(a)}</p></details>`)
+          .join("")}</div></div></section>`
+      : "";
+  const ledeHtml = lede ? `<p class="lede in3">${escapeHtml(lede)}</p>` : "";
+
+  // ── Links inside the site keep the language.
+  const sitePath = `/sitio/${provider.slug}`;
+  const qs = (params = []) => {
+    const all = [lang === "en" ? "lang=en" : "", ...params].filter(Boolean);
+    return all.length ? `?${all.join("&")}` : "";
+  };
+
+  // ── Adoption: pet cards with the facts adopters filter by, filters as plain links (?f=…), each card opens the pet.
+  const pets = Array.isArray(model.pets) ? model.pets : [];
+  const petFilter = PET_FILTERS.includes(opts.petFilter) ? opts.petFilter : "all";
+  const adoptHref = bookUrl || wa || null;
+  const chipList = (items) => items.map((x) => `<span class="chip">${escapeHtml(x)}</span>`).join("");
+  const petCard = (p) => {
+    const img = petPhotos(p)[0];
+    return `<a class="pet reveal" href="${escapeHtml(`${sitePath}/adoptar/${Number(p.id)}${qs()}`)}" aria-label="${escapeHtml(
+      fillCopy(t.meet, { name: p.name }),
+    )}"><div class="pim">${img ? `<img src="${escapeHtml(img)}" alt="" loading="lazy">` : `<span aria-hidden="true">${initialOf(p.name)}</span>`}${
+      p.is_urgent ? `<span class="badge">${escapeHtml(t.urgent)}</span>` : ""
+    }</div><div class="pin"><h3>${escapeHtml(p.name)}</h3><p>${escapeHtml(petFacts(p, t).join(" · "))}</p>${
+      petTraits(p, t).length ? `<div class="chips">${chipList(petTraits(p, t).slice(0, 2))}</div>` : ""
+    }</div></a>`;
+  };
+  const shownPets = filterPets(pets, petFilter);
+  const usedFilters = PET_FILTERS.filter((f) => f === "all" || filterPets(pets, f).length > 0);
+  const adoptHtml =
+    pets.length === 0
+      ? ""
+      : `<section id="adoptar"><div class="wrap"><div class="head">${heading(t.adoptHead)}<span class="count">${pets.length}</span></div>${
+          usedFilters.length > 2
+            ? `<nav class="fchips" aria-label="${escapeHtml(t.adoptNav)}">${usedFilters
+                .map(
+                  (f) =>
+                    `<a href="${escapeHtml(`${sitePath}${qs(f === "all" ? [] : [`f=${f}`])}`)}#adoptar"${f === petFilter ? ' aria-current="true"' : ""}>${escapeHtml(
+                      t.filters[f],
+                    )}</a>`,
+                )
+                .join("")}</nav>`
+            : ""
+        }${shownPets.length ? `<div class="petgrid">${shownPets.map(petCard).join("")}</div>` : `<p class="empty">${escapeHtml(t.noPetsFilter)}</p>`}</div></section>`;
+
   // ── Nav
   const anchors = [
+    pets.length > 0 ? ["#adoptar", t.adoptNav] : null,
     services.length > 0 ? ["#servicios", t.services] : null,
     products.length > 0 ? ["#productos", t.products] : null,
     ["#resenas", t.reviews],
@@ -654,20 +1065,29 @@ export function renderSiteHtml(model, opts = {}) {
     wa ? [wa, t.whatsappShort, escapeHtml(site.whatsapp), ' rel="noopener"'] : null,
   ]
     .filter(Boolean)
+    .filter((_, i, all) => all.length >= 2)
     .map(
       ([href, label, sub, rel = ""]) =>
         `<a class="tile reveal" href="${escapeHtml(href)}"${rel}><span>${escapeHtml(label)}${sub ? `<small>${sub}</small>` : ""}</span>${ARROW}</a>`,
     )
     .join("");
 
-  const hero = `<header class="hero" id="top"><div class="wrap">
+  const mosaicPhotos = pets.map((p) => petPhotos(p)[0]).filter(Boolean).slice(0, 3);
+  const mosaic =
+    !cover && mosaicPhotos.length >= 2
+      ? `<a class="mosaic m${mosaicPhotos.length}" href="#adoptar" aria-label="${escapeHtml(t.adoptNav)}">${mosaicPhotos
+          .map((src, i) => `<img src="${escapeHtml(src)}" alt=""${i === 0 ? ' fetchpriority="high"' : ' loading="lazy"'}>`)
+          .join("")}</a>`
+      : "";
+  const heroSplit = !cover && Boolean(mosaic || visitCard);
+  const hero = `<header class="hero" id="top"><div class="wrap${heroSplit ? " hsplit" : ""}">${heroSplit ? `<div class="htext">` : ""}
 <p class="eyebrow in1"><span>${escapeHtml(type)}</span>${
     rating ? `<span class="dot" aria-hidden="true"></span><span>${stars(provider.avg_rating)} ${escapeHtml(rating)}</span>` : ""
   }</p>
 <div class="in2"><h1>${escapeHtml(provider.name)}</h1></div>
-${site.tagline ? `<p class="kicker in3">${escapeHtml(site.tagline)}</p>` : ""}
+${site.tagline ? `<p class="kicker in3">${escapeHtml(site.tagline)}</p>` : ""}${ledeHtml}
 ${actions ? `<div class="actions in3">${actions}</div>` : ""}
-${bigCards.length ? `<div class="cards">${bigCards.join("")}</div>` : ""}
+${heroSplit ? `</div><div class="in4">${mosaic || visitCard}</div></div><div class="wrap">` : ""}${!heroSplit && bigCards.length ? `<div class="cards">${bigCards.join("")}</div>` : ""}
 ${tiles ? `<div class="tiles">${tiles}</div>` : ""}
 </div></header>`;
 
@@ -688,9 +1108,7 @@ ${tiles ? `<div class="tiles">${tiles}</div>` : ""}
   const servicesHtml =
     services.length === 0
       ? ""
-      : `<section id="servicios"><div class="wrap"><div class="head">${heading(t.servicesHead)}</div><div class="rail" tabindex="0" aria-label="${escapeHtml(
-          t.services,
-        )}">${services
+      : `<section id="servicios"><div class="wrap"><div class="head">${heading(t.servicesHead)}</div><div class="svc-big">${services
           .map((s) => {
             const price = formatPrice(s.price_cents, lang);
             return `<article class="card svc reveal"><div class="chips">${
@@ -799,21 +1217,24 @@ ${tiles ? `<div class="tiles">${tiles}</div>` : ""}
       ? `<div class="ed-media in4"><img src="${escapeHtml(cover)}" alt="" fetchpriority="high">${
           rating ? `<div class="ed-chip"><b>${escapeHtml(stats[0][0])}</b>${stars(provider.avg_rating)} ${escapeHtml(rating)}</div>` : ""
         }</div>`
-      : services.length > 0
-        ? `<div class="ed-media ed-menu in4"><p>${escapeHtml(t.menuHead)}</p><ul>${services
+      : services.length >= 3 || !visitCard
+        ? services.length === 0
+          ? ""
+          : `<div class="ed-media ed-menu in4"><p>${escapeHtml(t.menuHead)}</p><ul>${services
             .slice(0, 6)
             .map((s) => `<li><span>${escapeHtml(s.name)}</span><span>${escapeHtml(formatPrice(s.price_cents, lang) ?? "")}</span></li>`)
             .join("")}</ul></div>`
-        : "";
+        : `<div class="ed-visit in4">${visitCard}</div>`;
+    const edVisitInHero = !cover && services.length < 3 && Boolean(visitCard);
     const facts = [
-      location?.address ? [t.directions, location.address] : null,
+      location?.address && !edVisitInHero ? [t.directions, location.address] : null,
       location?.phone ? [t.phone, location.phone] : null,
       site.whatsapp ? [t.whatsappShort, site.whatsapp] : null,
     ].filter(Boolean);
     const edHero = `<header class="hero" id="top"><div class="wrap ed-hero"><div class="ed-text">
 <p class="eyebrow in1"><span>${escapeHtml(type)}</span></p>
 <div class="in2"><h1>${escapeHtml(provider.name)}</h1></div>
-${site.tagline ? `<p class="kicker in3">${escapeHtml(site.tagline)}</p>` : ""}
+${site.tagline ? `<p class="kicker in3">${escapeHtml(site.tagline)}</p>` : ""}${ledeHtml}
 ${actions ? `<div class="actions in3">${actions}</div>` : ""}
 ${facts.length ? `<div class="ed-facts in4">${facts.map(([k, v]) => `<span>${escapeHtml(k)}<b>${escapeHtml(v)}</b></span>`).join("")}</div>` : ""}
 </div>${media}</div></header>`;
@@ -861,75 +1282,205 @@ ${facts.length ? `<div class="ed-facts in4">${facts.map(([k, v]) => `<span>${esc
     const edCta = actions
       ? `<section class="ed-cta"><div class="wrap">${heading(t.ctaHead)}<p class="reveal">${escapeHtml(t.ctaSub)}</p><div class="actions reveal">${actions}</div></div></section>`
       : "";
-    body = `${edHero}\n<main id="main">\n${edServices}\n${edStats}\n${edReviews}\n${productsHtml}\n${hoursHtml}\n${edAbout}\n${edCta}\n</main>`;
+    body = `${edHero}\n<main id="main">\n${adoptHtml}\n${visitBandFor(edVisitInHero)}\n${edServices}\n${edStats}\n${edReviews}\n${productsHtml}\n${hoursHtml}\n${edAbout}\n${stepsHtml}\n${faqHtml}\n${edCta}\n</main>`;
   } else if (theme === "jugueton") {
-    const art = cover
-      ? `<div class="bd-art in4"><img src="${escapeHtml(cover)}" alt="" fetchpriority="high"></div>`
-      : `<div class="bd-art in4"><div class="bd-mono" aria-hidden="true">${escapeHtml(Array.from(String(provider.name).trim())[0] ?? "")}</div></div>`;
-    const bdHero = `<header class="hero bd-hero" id="top"><div class="wrap bd-grid"><div>
-<p class="eyebrow in1"><span>${escapeHtml(type)}</span>${
-      rating ? `<span class="dot" aria-hidden="true"></span><span>${stars(provider.avg_rating)} ${escapeHtml(rating)}</span>` : ""
-    }</p>
-<div class="in2"><h1>${escapeHtml(provider.name)}</h1></div>
-${site.tagline ? `<p class="kicker in3">${escapeHtml(site.tagline)}</p>` : ""}
-${actions ? `<div class="actions in3">${actions}</div>` : ""}
-${stats.length ? `<div class="bd-stats in4">${stats.map(([v, l]) => `<div><b>${escapeHtml(v)}</b><span>${escapeHtml(l)}</span></div>`).join("")}</div>` : ""}
-</div>${art}</div></header>`;
-    const bdProducts =
+    // Shop: a store header, a sticky search + category bar, then the catalogue as a dense grid by category
+    // (Rappi / Farmacity pattern). Search is a plain GET form filtered on the server, so there is no client script.
+    const q = String(opts.query ?? "").trim().slice(0, 60);
+    const groups = groupProducts(products, t);
+    const cat = groups.find(([label]) => slugify(label) === opts.category)?.[0] ?? null;
+    const found = searchProducts(cat ? groups.find(([label]) => label === cat)[1] : products, q);
+    const productCard = (p) => {
+      const img = safeUrl(p.image_url);
+      const price = formatPrice(p.price_cents, lang);
+      const out = p.in_stock === false;
+      return `<article class="pc reveal"><div class="pc-im">${
+        img ? `<img src="${escapeHtml(img)}" alt="${escapeHtml(p.name)}" loading="lazy">` : `<span aria-hidden="true">${initialOf(p.name)}</span>`
+      }${out ? `<span class="badge dim">${escapeHtml(t.outOfStock)}</span>` : ""}</div><div class="pc-in">${
+        p.brand ? `<p class="pc-b">${escapeHtml(p.brand)}</p>` : ""
+      }<h3>${escapeHtml(p.name)}</h3><div class="pc-f"><span class="price">${escapeHtml(price ?? "")}</span>${
+        bookUrl && !out ? `<a class="pc-add" href="${escapeHtml(bookUrl)}">${escapeHtml(t.buy)}</a>` : ""
+      }</div></div></article>`;
+    };
+    const pills = [
+      rating ? `<span class="pill">${stars(provider.avg_rating)} ${escapeHtml(rating)}</span>` : "",
+      products.length ? `<span class="pill">${escapeHtml(products.length === 1 ? t.productsCountOne : fillCopy(t.productsCount, { n: products.length }))}</span>` : "",
+      location?.address
+        ? mapUrl
+          ? `<a class="pill" href="${escapeHtml(mapUrl)}" rel="noopener">${escapeHtml(location.address)}</a>`
+          : `<span class="pill">${escapeHtml(location.address)}</span>`
+        : "",
+      wa ? `<a class="pill" href="${escapeHtml(wa)}" rel="noopener">${escapeHtml(t.whatsappShort)}</a>` : "",
+    ].join("");
+    const shHero = `<header class="hero sh-hero" id="top"><div class="wrap"><div class="sh-id in1"><div class="sh-logo">${
+      logo ? `<img src="${escapeHtml(logo)}" alt="">` : `<span aria-hidden="true">${initialOf(provider.name)}</span>`
+    }</div><div class="sh-tx"><p class="eyebrow"><span>${escapeHtml(type)}</span></p><h1>${escapeHtml(provider.name)}</h1>${
+      site.tagline ? `<p class="kicker">${escapeHtml(site.tagline)}</p>` : ledeHtml
+    }</div></div>${pills ? `<div class="sh-pills in2">${pills}</div>` : ""}${
+      products.length === 0 && actions ? `<div class="actions in3">${actions}</div>` : ""
+    }</div></header>`;
+    const shBar =
       products.length === 0
         ? ""
-        : `<section id="productos"><div class="wrap"><div class="head">${heading(t.productsHead)}</div><div class="bd-cards bd-shop">${products
-            .map((p) => {
-              const img = safeUrl(p.image_url);
-              return `<article class="bd-item reveal"><div class="bd-ph">${
-                img
-                  ? `<img src="${escapeHtml(img)}" alt="${escapeHtml(p.name)}" loading="lazy">`
-                  : `<span aria-hidden="true">${escapeHtml(Array.from(String(p.name).trim())[0] ?? "")}</span>`
-              }</div><h3>${escapeHtml(p.name)}</h3>${p.brand ? `<p class="type">${escapeHtml(p.brand)}</p>` : ""}${
-                p.description ? `<p class="type">${escapeHtml(p.description)}</p>` : ""
-              }<div class="meta"><span class="price">${escapeHtml(formatPrice(p.price_cents, lang) ?? "")}</span>${
-                p.in_stock === true ? `<span class="chip">${escapeHtml(t.inStock)}</span>` : ""
-              }</div></article>`;
-            })
-            .join("")}</div></div></section>`;
-    const bdServices =
+        : `<div class="sh-bar"><div class="wrap"><form class="sh-search" role="search" method="get" action="${escapeHtml(sitePath)}">${
+            lang === "en" ? '<input type="hidden" name="lang" value="en">' : ""
+          }<input type="search" name="q" value="${escapeHtml(q)}" placeholder="${escapeHtml(fillCopy(t.searchIn, { name: provider.name }))}" aria-label="${escapeHtml(
+            t.search,
+          )}"><button class="btn primary sm" type="submit">${escapeHtml(t.search)}</button></form>${
+            groups.length > 1
+              ? `<nav class="sh-cats" aria-label="${escapeHtml(t.products)}"><a href="${escapeHtml(`${sitePath}${qs()}`)}#productos"${
+                  cat ? "" : ' aria-current="true"'
+                }>${escapeHtml(t.allProducts)}</a>${groups
+                  .map(
+                    ([label]) =>
+                      `<a href="${escapeHtml(`${sitePath}${qs([`c=${slugify(label)}`])}`)}#productos"${label === cat ? ' aria-current="true"' : ""}>${escapeHtml(label)}</a>`,
+                  )
+                  .join("")}</nav>`
+              : ""
+          }</div></div>`;
+    const catalogue =
+      products.length === 0
+        ? ""
+        : `<section class="sh-sec" id="productos"><div class="wrap"><div class="sh-h"><h2>${escapeHtml(
+            q ? fillCopy(t.resultsFor, { q }) : (cat ?? t.products),
+          )}</h2><span>${found.length}</span>${q || cat ? `<a href="${escapeHtml(`${sitePath}${qs()}`)}#productos">${escapeHtml(t.seeAll)}</a>` : ""}</div>${
+            found.length
+              ? `<div class="pc-grid">${found.map(productCard).join("")}</div>`
+              : `<p class="empty">${escapeHtml(fillCopy(t.noResults, { q }))}</p>`
+          }</div></section>`;
+    const bookSplit = products.length === 0 && Boolean(visitCard);
+    // Few services beside a tall visit card leave a hole: fill it with the real booking steps.
+    const bookSteps =
+      bookSplit && canBook && services.length < 3
+        ? `<div class="sh-steps"><h3>${escapeHtml(t.stepsHead.join(" "))}</h3><ol>${t.steps
+            .map(([h, p], i) => `<li><span class="sn" aria-hidden="true">${i + 1}</span><div><b>${escapeHtml(h)}</b><p>${escapeHtml(p)}</p></div></li>`)
+            .join("")}</ol></div>`
+        : "";
+    const shServices =
       services.length === 0
         ? ""
-        : `<section id="servicios"><div class="wrap"><div class="head">${heading(t.servicesHead)}</div><div class="bd-cards">${services
-            .map((s) => {
-              const price = formatPrice(s.price_cents, lang);
-              return `<article class="bd-svc reveal"><h3>${escapeHtml(s.name)}</h3>${s.description ? `<p>${escapeHtml(s.description)}</p>` : ""}<div class="foot"><span class="price">${escapeHtml(
+        : `<section id="servicios"><div class="wrap"><div class="head">${heading(t.servicesHead)}</div><div class="${bookSplit ? "sh-book" : ""}"><div class="sh-main"><div class="svc-grid${bookSplit ? " one" : ""}">${services
+            .map((svc) => {
+              const price = formatPrice(svc.price_cents, lang);
+              return `<article class="sv reveal"><h3>${escapeHtml(svc.name)}</h3>${svc.description ? `<p>${escapeHtml(svc.description)}</p>` : ""}<div class="sv-f"><span class="price">${escapeHtml(
                 price ?? t.priceFrom,
-              )}</span>${s.duration_min ? `<span class="chip">${escapeHtml(fillCopy(t.minutes, { n: s.duration_min }))}</span>` : ""}</div></article>`;
+              )}</span>${svc.duration_min ? `<span class="chip">${escapeHtml(fillCopy(t.minutes, { n: svc.duration_min }))}</span>` : ""}${
+                canBook ? `<a class="btn primary sm" href="${escapeHtml(bookUrl)}">${escapeHtml(t.bookService)}</a>` : ""
+              }</div></article>`;
             })
-            .join("")}</div></div></section>`;
+            .join("")}</div>${bookSteps}</div>${bookSplit ? `<aside class="sh-visit">${visitCard}</aside>` : ""}</div></div></section>`;
     const bdCta = actions
       ? `<div class="wrap"><section class="bd-cta reveal"><div>${heading(t.ctaHead)}<p>${escapeHtml(t.ctaSub)}</p></div><div class="actions">${actions}</div></section></div>`
       : "";
-    body = `${bdHero}\n${marquee}\n<main id="main">\n${bdProducts}\n${bdServices}\n${reviewsHtml}\n${hoursHtml}\n${aboutHtml}\n${bdCta}\n</main>`;
+    body = `${shHero}\n${shBar}\n<main id="main">\n${catalogue}\n${adoptHtml}\n${shServices}\n${visitBandFor(services.length > 0 && bookSplit)}\n${reviewsHtml}\n${hoursHtml}\n${aboutHtml}\n${faqHtml}\n${bdCta}\n</main>`;
   } else {
-    body = `${hero}\n${marquee}\n<main id="main">\n${servicesHtml}\n${productsHtml}\n${reviewsHtml}\n${hoursHtml}\n${aboutHtml}\n${ctaHtml}\n</main>`;
+    body = `${hero}\n${marquee}\n<main id="main">\n${adoptHtml}\n${visitBandFor(heroSplit && !mosaic)}\n${servicesHtml}\n${productsHtml}\n${reviewsHtml}\n${hoursHtml}\n${aboutHtml}\n${stepsHtml}\n${faqHtml}\n${ctaHtml}\n</main>`;
+  }
+
+  // ── One pet's page (/sitio/<slug>/adoptar/<id>): a photo board, the facts, the shelter, the story, how to adopt.
+  let pageTitle = title;
+  let pageUrl = url;
+  let ogImage = cover || logo;
+  let pageDescription = description;
+  if (opts.petId != null) {
+    const pet = pets.find((p) => Number(p.id) === Number(opts.petId));
+    if (!pet) return null;
+    const photos = petPhotos(pet);
+    const facts = petFacts(pet, t);
+    const traits = petTraits(pet, t);
+    const fee = Number(pet.adoption_fee_cents) > 0 ? formatPrice(pet.adoption_fee_cents, lang) : t.feeFree;
+    const fosterOnly = pet.placement_type === "foster";
+    const board = photos.length
+      ? `<div class="board n${Math.min(photos.length, 4)}"><a class="b0" href="${escapeHtml(photos[0])}" rel="noopener"><img src="${escapeHtml(photos[0])}" alt="${escapeHtml(
+          fillCopy(t.photoOf, { n: 1, name: pet.name }),
+        )}" fetchpriority="high"></a>${photos
+          .slice(1, 4)
+          .map(
+            (src, i) =>
+              `<a class="bt" href="${escapeHtml(i === 2 && photos.length > 4 ? "#fotos" : src)}" rel="noopener"><img src="${escapeHtml(src)}" alt="${escapeHtml(
+                fillCopy(t.photoOf, { n: i + 2, name: pet.name }),
+              )}" loading="lazy">${i === 2 && photos.length > 4 ? `<span class="more">${escapeHtml(fillCopy(t.allPhotos, { n: photos.length }))}</span>` : ""}</a>`,
+          )
+          .join("")}</div>`
+      : `<div class="board n0"><span aria-hidden="true">${initialOf(pet.name)}</span></div>`;
+    const dl = [
+      [t.breed, pet.breed],
+      [t.fee, fee],
+    ].filter(([, v]) => v);
+    const others = pets.filter((p) => p.id !== pet.id).slice(0, 4);
+    const storyHtml = pet.story
+      ? `<section class="pd-story"><div class="wrap">${heading([t.myStory, ""])}<div class="reveal">${String(pet.story)
+          .split(/\n{2,}/)
+          .map((x) => `<p>${escapeHtml(x.trim())}</p>`)
+          .join("")}</div></div></section>`
+      : "";
+    const stepsAdopt = `<section><div class="wrap"><div class="head">${heading(t.howAdopt)}</div><ol class="sgrid">${t.adoptSteps
+      .map(
+        ([h, p], i) =>
+          `<li class="step reveal"><span class="sn" aria-hidden="true">${i + 1}</span><h3>${escapeHtml(h)}</h3><p>${escapeHtml(p)}</p></li>`,
+      )
+      .join("")}</ol></div></section>`;
+    const fotos =
+      photos.length > 4
+        ? `<section id="fotos"><div class="wrap"><div class="pd-all">${photos
+            .map((src, i) => `<img src="${escapeHtml(src)}" alt="${escapeHtml(fillCopy(t.photoOf, { n: i + 1, name: pet.name }))}" loading="lazy">`)
+            .join("")}</div></div></section>`
+        : "";
+    body = `<main id="main"><div class="wrap pd"><a class="back" href="${escapeHtml(`${sitePath}${qs()}`)}#adoptar">← ${escapeHtml(t.backToPets)}</a>
+<div class="pd-grid">${board}<div class="pd-side"><h1>${escapeHtml(pet.name)}</h1><p class="pd-facts">${escapeHtml(facts.join(" · "))}</p>${
+      pet.is_urgent || pet.placement_type !== "adopt"
+        ? `<div class="chips">${pet.is_urgent ? `<span class="chip hot">${escapeHtml(t.urgent)}</span>` : ""}${
+            pet.placement_type && pet.placement_type !== "adopt" ? `<span class="chip">${escapeHtml(t.needsFoster)}</span>` : ""
+          }</div>`
+        : ""
+    }${
+      adoptHref
+        ? `<div class="actions"><a class="btn primary" href="${escapeHtml(adoptHref)}"${adoptHref === wa ? ' rel="noopener"' : ""}>${escapeHtml(
+            fosterOnly ? t.wantFoster : t.wantAdopt,
+          )}</a>${wa && adoptHref !== wa ? `<a class="btn ghost" href="${escapeHtml(wa)}" rel="noopener">${escapeHtml(t.whatsappShort)}</a>` : ""}</div>`
+        : ""
+    }<div class="card"><h2 class="sm">${escapeHtml(t.petAbout)}</h2><p>${escapeHtml(fillCopy(t.petHello, { name: pet.name }))}${
+      facts.length ? ` ${escapeHtml(facts.join(", "))}.` : ""
+    }</p>${dl.length ? `<dl class="pd-dl">${dl.map(([k, v]) => `<div><dt>${escapeHtml(k)}</dt><dd>${escapeHtml(v)}</dd></div>`).join("")}</dl>` : ""}</div>${
+      traits.length
+        ? `<div class="card"><h2 class="sm">${escapeHtml(t.reportCard)}</h2><ul class="checks">${traits.map((x) => `<li>${escapeHtml(x)}</li>`).join("")}</ul></div>`
+        : ""
+    }<div class="card"><h2 class="sm">${escapeHtml(t.stayingAt)}</h2><p class="shelter"><strong>${escapeHtml(provider.name)}</strong>${
+      location?.address ? `<span>${escapeHtml(location.address)}</span>` : ""
+    }${location?.phone ? `<span>${escapeHtml(location.phone)}</span>` : ""}</p>${
+      mapUrl ? `<a class="btn ghost sm" href="${escapeHtml(mapUrl)}" rel="noopener">${escapeHtml(t.map)}</a>` : ""
+    }</div></div></div></div>
+${storyHtml}
+${fotos}
+${stepsAdopt}
+${others.length ? `<section><div class="wrap"><div class="head">${heading(t.adoptHead)}</div><div class="petgrid">${others.map(petCard).join("")}</div></div></section>` : ""}
+</main>`;
+    pageTitle = `${pet.name} · ${provider.name}`;
+    pageUrl = url ? `${url}/adoptar/${Number(pet.id)}` : url;
+    ogImage = photos[0] || ogImage;
+    pageDescription = [fillCopy(t.petHello, { name: pet.name }), facts.join(", "), provider.name].filter(Boolean).join(" ").slice(0, 160);
   }
 
   const head = [
     `<meta charset="utf-8">`,
     `<meta name="viewport" content="width=device-width, initial-scale=1">`,
-    `<title>${escapeHtml(title)}</title>`,
-    `<meta name="description" content="${escapeHtml(description)}">`,
+    `<title>${escapeHtml(pageTitle)}</title>`,
+    `<meta name="description" content="${escapeHtml(pageDescription)}">`,
     `<meta name="theme-color" content="${escapeHtml(THEME_STYLE[theme].page)}">`,
     opts.preview ? `<meta name="robots" content="noindex">` : "",
-    url && !opts.preview ? `<link rel="canonical" href="${escapeHtml(lang === "en" ? `${url}?lang=en` : url)}">` : "",
-    url && !opts.preview ? `<link rel="alternate" hreflang="es-AR" href="${escapeHtml(url)}">` : "",
-    url && !opts.preview ? `<link rel="alternate" hreflang="en" href="${escapeHtml(`${url}?lang=en`)}">` : "",
-    url && !opts.preview ? `<link rel="alternate" hreflang="x-default" href="${escapeHtml(url)}">` : "",
+    url && !opts.preview ? `<link rel="canonical" href="${escapeHtml(lang === "en" ? `${pageUrl}?lang=en` : pageUrl)}">` : "",
+    url && !opts.preview ? `<link rel="alternate" hreflang="es-AR" href="${escapeHtml(pageUrl)}">` : "",
+    url && !opts.preview ? `<link rel="alternate" hreflang="en" href="${escapeHtml(`${pageUrl}?lang=en`)}">` : "",
+    url && !opts.preview ? `<link rel="alternate" hreflang="x-default" href="${escapeHtml(pageUrl)}">` : "",
     url && !opts.preview ? `<link rel="alternate" type="text/markdown" href="${escapeHtml(`${url}/index.md`)}">` : "",
-    `<link rel="preload" href="/fonts/nunito-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>`,
-    `<meta property="og:title" content="${escapeHtml(provider.name)}">`,
-    `<meta property="og:description" content="${escapeHtml(description)}">`,
+    `<link rel="preload" href="/fonts/yeseva-one-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>`,
+    `<link rel="preload" href="/fonts/lato-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>`,
+    `<meta property="og:title" content="${escapeHtml(opts.petId != null ? pageTitle : provider.name)}">`,
+    `<meta property="og:description" content="${escapeHtml(pageDescription)}">`,
     `<meta property="og:type" content="website">`,
-    url ? `<meta property="og:url" content="${escapeHtml(lang === "en" ? `${url}?lang=en` : url)}">` : "",
+    url ? `<meta property="og:url" content="${escapeHtml(lang === "en" ? `${pageUrl}?lang=en` : pageUrl)}">` : "",
     `<meta property="og:locale" content="${lang === "en" ? "en_US" : "es_AR"}">`, // i18n-ok: locale code
-    cover || logo ? `<meta property="og:image" content="${escapeHtml(cover || logo)}">` : "",
+    ogImage ? `<meta property="og:image" content="${escapeHtml(ogImage)}">` : "",
     `<style>${styles(theme, site.brand_color)}</style>`,
     jsonLdScript(buildJsonLd(model, url)),
   ]

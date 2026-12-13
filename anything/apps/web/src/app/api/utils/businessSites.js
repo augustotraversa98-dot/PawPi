@@ -15,7 +15,7 @@ import { renderSiteHtml, renderSiteLlmsTxt, renderSiteMarkdown } from "@/lib/sit
 import { siteToAgentJson } from "@/lib/sites/agentData";
 import { loadOpenSlots } from "@/lib/sites/openSlots";
 
-const SITE_PATH = /^\/sitio\/([a-z0-9][a-z0-9-]{0,79})(\/index\.md|\/llms\.txt|\/data\.json)?\/?$/;
+const SITE_PATH = /^\/sitio\/([a-z0-9][a-z0-9-]{0,79})(\/index\.md|\/llms\.txt|\/data\.json|\/adoptar\/([1-9][0-9]{0,9}))?\/?$/;
 
 function prefersMarkdown(accept) {
   return typeof accept === "string" && /text\/markdown/i.test(accept) && !/text\/html/i.test(accept);
@@ -24,6 +24,7 @@ function prefersMarkdown(accept) {
 export function matchSitePath(path) {
   const match = SITE_PATH.exec(path);
   if (!match) return null;
+  if (match[3]) return { slug: match[1], kind: "pet", petId: Number(match[3]) };
   return { slug: match[1], kind:
       match[2] === "/index.md" ? "markdown" : match[2] === "/llms.txt" ? "llms" : match[2] === "/data.json" ? "json" : "html",
   };
@@ -46,18 +47,24 @@ export function businessSites({ load = loadPublicSite, slots = loadOpenSlots, or
     if (!model) return next();
 
     const url = `${origin}/sitio/${route.slug}`;
-    const lang = new URL(c.req.url).searchParams.get("lang") === "en" ? "en" : "es";
+    const params = new URL(c.req.url).searchParams;
+    const lang = params.get("lang") === "en" ? "en" : "es";
     // Short shared cache: edits show within a minute, and a burst of visits does not hit the database each time.
     const cache = { "Cache-Control": "public, max-age=60, stale-while-revalidate=300" };
 
-    if (route.kind === "json") {
-      // Free appointments of the next 7 days; a failure leaves them out (null) rather than failing the record.
-      let openSlots = null;
+    // Free appointments of the next 7 days (the data record and the page's "Your visit" card); a failure leaves them
+    // out (null) rather than failing the page.
+    const loadSlots = async () => {
       try {
-        openSlots = (await slots([{ id: model.provider.id, time_zone: model.provider.time_zone }])).get(Number(model.provider.id)) ?? null;
+        return (await slots([{ id: model.provider.id, time_zone: model.provider.time_zone }])).get(Number(model.provider.id)) ?? null;
       } catch (error) {
         console.error("[businessSites] open slots failed:", error?.message);
+        return null;
       }
+    };
+
+    if (route.kind === "json") {
+      const openSlots = await loadSlots();
       return c.body(JSON.stringify(siteToAgentJson(model, url, { openSlots })), 200, {
         "Content-Type": "application/json; charset=utf-8",
         "Access-Control-Allow-Origin": "*",
@@ -66,6 +73,11 @@ export function businessSites({ load = loadPublicSite, slots = loadOpenSlots, or
     }
     if (route.kind === "llms") {
       return c.body(renderSiteLlmsTxt(model, url), 200, { "Content-Type": "text/plain; charset=utf-8", ...cache });
+    }
+    if (route.kind === "pet") {
+      const html = renderSiteHtml(model, { lang, url, bookUrl: appStoreUrl(lang), petId: route.petId });
+      if (!html) return next();
+      return c.body(html, 200, { "Content-Type": "text/html; charset=utf-8", ...cache });
     }
     if (route.kind === "markdown" || prefersMarkdown(c.req.header("accept"))) {
       const markdown = renderSiteMarkdown(model, { lang, url });
@@ -76,7 +88,16 @@ export function businessSites({ load = loadPublicSite, slots = loadOpenSlots, or
         ...cache,
       });
     }
-    const html = renderSiteHtml(model, { lang, url, bookUrl: appStoreUrl(lang) });
+    // Shop search (?q=) and adoption filter (?f=) are applied on the server: the page ships no client script.
+    const html = renderSiteHtml(model, {
+      lang,
+      url,
+      bookUrl: appStoreUrl(lang),
+      openSlots: await loadSlots(),
+      query: (params.get("q") ?? "").slice(0, 60),
+      petFilter: params.get("f") ?? "all",
+      category: params.get("c") ?? null,
+    });
     return c.body(html, 200, {
       "Content-Type": "text/html; charset=utf-8",
       Vary: "Accept",

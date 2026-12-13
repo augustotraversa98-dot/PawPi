@@ -4,6 +4,7 @@ import { requireProviderRole, ProviderAuthError, ALL_PROVIDER_ROLES } from "@/ap
 import { withRequestContext } from "@/app/api/utils/requestContext";
 import { loadSiteForProvider } from "@/lib/sites/load";
 import { renderSiteHtml } from "@/lib/sites/render";
+import { loadOpenSlots } from "@/lib/sites/openSlots";
 import { SITE_URL, appStoreUrl } from "@/lib/brand/tokens";
 
 // GET /api/providers/[id]/site/preview?lang=es|en — the business's site rendered from its CURRENT data, draft or
@@ -20,7 +21,14 @@ async function GET(request, { params }) {
     if (!model) return Response.json({ error: "Provider not found" }, { status: 404 });
 
     const lang = new URL(request.url).searchParams.get("lang") === "en" ? "en" : "es";
+    let openSlots = null;
+    try {
+      openSlots = (await loadOpenSlots([{ id: model.provider.id, time_zone: model.provider.time_zone }])).get(Number(model.provider.id)) ?? null;
+    } catch (error) {
+      console.error("[GET /api/providers/[id]/site/preview] open slots failed:", error?.message);
+    }
     const html = renderSiteHtml(model, {
+      openSlots,
       lang,
       url: `${SITE_URL}/sitio/${model.provider.slug}`,
       bookUrl: appStoreUrl(lang),

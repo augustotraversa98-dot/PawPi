@@ -27,6 +27,9 @@ describe("matchSitePath", () => {
     expect(matchSitePath("/sitio/northside-vet/")).toEqual({ slug: "northside-vet", kind: "html" });
     expect(matchSitePath("/sitio/northside-vet/index.md")).toEqual({ slug: "northside-vet", kind: "markdown" });
     expect(matchSitePath("/sitio/northside-vet/llms.txt")).toEqual({ slug: "northside-vet", kind: "llms" });
+    expect(matchSitePath("/sitio/northside-vet/adoptar/12")).toEqual({ slug: "northside-vet", kind: "pet", petId: 12 });
+    expect(matchSitePath("/sitio/northside-vet/adoptar/0")).toBeNull();
+    expect(matchSitePath("/sitio/northside-vet/adoptar/x")).toBeNull();
     expect(matchSitePath("/sitio/Bad_Slug")).toBeNull();
     expect(matchSitePath("/sitio")).toBeNull();
     expect(matchSitePath("/api/sitio/x")).toBeNull();

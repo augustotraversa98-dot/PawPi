@@ -99,6 +99,8 @@ export default {
       frameTitle: "Website preview",
       error: "Could not load the preview.",
       refresh: "Refresh preview",
+      desktop: "Desktop",
+      phone: "Phone",
     },
     server: {
       unknownTheme: "Unknown theme",
@@ -205,6 +207,8 @@ export default {
       frameTitle: "Vista previa del sitio",
       error: "No pudimos cargar la vista previa.",
       refresh: "Actualizar vista previa",
+      desktop: "Computadora",
+      phone: "Celular",
     },
     server: {
       unknownTheme: "Estilo desconocido",

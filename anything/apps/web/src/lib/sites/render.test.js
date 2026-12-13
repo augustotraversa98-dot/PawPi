@@ -9,6 +9,7 @@ import {
   renderSiteLlmsTxt,
   renderSiteMarkdown,
   safeUrl,
+  SITE_THEMES,
 } from "./render.js";
 import { readSitePatch } from "./patch.js";
 
@@ -192,7 +193,9 @@ describe("templates", () => {
     expect(editorial).toContain('class="ed-row');
     expect(editorial).toContain('class="ed-quote');
     expect(shop).toContain('<body class="l-jugueton');
-    expect(shop).toContain('class="bd-cards bd-shop"');
+    // The shop is a catalogue: search, category tabs, a product grid.
+    expect(shop).toContain('class="sh-search"');
+    expect(shop).toContain('class="pc-grid"');
     // Products come before services in the shop layout.
     expect(shop.indexOf('id="productos"')).toBeLessThan(shop.indexOf('id="servicios"'));
     for (const page of [modern, editorial, shop]) {
@@ -207,7 +210,59 @@ describe("templates", () => {
   it("shows only real numbers in the stats rows", () => {
     const html = renderSiteHtml(model({ site: { theme: "jugueton" }, provider: { review_count: 0, avg_rating: null }, products: [] }), { url: URL_ });
     expect(html).not.toContain("Puntaje promedio");
-    expect(html).toContain("<b>1</b><span>Servicios</span>");
+    // A lone "1 Servicios" is not a number worth a headline: thin counts are left out.
+    expect(html).not.toContain("<span>Servicios</span></div>");
+  });
+});
+
+describe("sparse listings (one service, no photo, no reviews)", () => {
+  const sparse = (theme) =>
+    model({ site: { theme, tagline: null, about: null }, provider: { cover_image_url: null, bio: null, review_count: 0, avg_rating: null }, products: [], reviews: [] });
+  const openSlots = {
+    time_zone: "America/Argentina/Buenos_Aires",
+    slots: [
+      { start: "2026-12-14T12:00:00.000Z" },
+      { start: "2026-12-14T12:30:00.000Z" },
+      { start: "2026-12-15T13:00:00.000Z" },
+    ],
+  };
+  const now = new Date("2026-12-13T13:00:00Z");
+
+  it("fills the hero with a visit card: real free times, where, and the starting price", () => {
+    for (const theme of SITE_THEMES) {
+      const html = renderSiteHtml(sparse(theme), { url: URL_, bookUrl: "https://apps.apple.com/app/pawpi", openSlots, now });
+      expect(html).toContain('<aside class="visit"');
+      expect(html).toContain("Próximos turnos libres");
+      expect(html).toContain("<b>Mañana</b>");
+      expect(html).toContain(">09:00</a>");
+      expect(html).toContain("<b>Mar 15</b>");
+      expect(html).toContain(">10:00</a>");
+      expect(html).not.toContain('class="bd-mono"');
+    }
+  });
+
+  it("leaves the free times out when there are none, and never invents them", () => {
+    const html = renderSiteHtml(sparse("calido"), { url: URL_, bookUrl: "https://apps.apple.com/app/pawpi", now });
+    expect(html).not.toContain("Próximos turnos libres");
+  });
+
+  it("writes a plain first line, the booking steps and questions answered from the listing", () => {
+    const html = renderSiteHtml(sparse("calido"), { url: URL_, bookUrl: "https://apps.apple.com/app/pawpi", openSlots, now });
+    expect(html).toContain('class="lede in3"');
+    expect(html).toContain("Reservá en <span");
+    expect(html).toContain("<summary>¿Dónde están?</summary>");
+    expect(html).toContain("¿cuánto cuesta?</summary>");
+    expect(html).toContain("<summary>¿Cómo reservo un turno?</summary>");
+    const en = renderSiteHtml(sparse("calido"), { lang: "en", url: URL_, bookUrl: "https://apps.apple.com/app/pawpi", openSlots, now });
+    expect(en).toContain("Next free appointments");
+    expect(en).toContain("<summary>Where are you?</summary>");
+  });
+
+  it("uses the self-hosted title and body fonts", () => {
+    const html = renderSiteHtml(sparse("clinico"), { url: URL_ });
+    expect(html).toContain("/fonts/yeseva-one-latin-400-normal.woff2");
+    expect(html).toContain("/fonts/lato-latin-400-normal.woff2");
+    expect(html).not.toContain("fonts.googleapis.com");
   });
 });
 
@@ -331,5 +386,60 @@ describe("agent-ready structured data", () => {
     expect(txt).toContain(`${URL_}/data.json`);
     expect(txt).toContain("https://www.pawpi.info/sitios.json");
     expect(txt).toContain("https://www.pawpi.info/mcp");
+  });
+});
+
+describe("storefronts", () => {
+  const pets = [
+    { id: 11, name: "Toto", breed: "Mestizo", age_years: 2, gender: "male", size: "medium", photo_urls: ["https://cdn.example.com/t1.jpg", "https://cdn.example.com/t2.jpg"], story: "Llegó en invierno.\n\nAma correr.", good_with_kids: true, vaccination_status: "up_to_date", adoption_fee_cents: 0, placement_type: "adopt", is_urgent: false },
+    { id: 12, name: "Mora", age_months: 8, gender: "female", size: "small", photo_urls: [], good_with_kids: false, placement_type: "foster", is_urgent: true, adoption_fee_cents: 0 },
+  ];
+  const shelter = (over = {}) => ({ ...model({ provider: { provider_type: "shelter" }, ...over }), pets });
+
+  it("shows adoptable pets as cards with filters as plain links", () => {
+    const html = renderSiteHtml(shelter(), { url: URL_, bookUrl: "https://apps.apple.com/x" });
+    expect(html).toContain('id="adoptar"');
+    expect(html).toContain('href="/sitio/northside-vet/adoptar/11"');
+    expect(html).toContain("Macho · 2 años · Mediano");
+    expect(html).toContain('href="/sitio/northside-vet?f=urgent#adoptar"');
+    const urgent = renderSiteHtml(shelter(), { url: URL_, petFilter: "urgent" });
+    expect(urgent).toContain("/adoptar/12");
+    expect(urgent).not.toContain("/adoptar/11\"");
+    expect(urgent.match(/<script/g)).toHaveLength(1);
+  });
+
+  it("renders one pet's page with a photo board, facts, the shelter and the story", () => {
+    const html = renderSiteHtml(shelter(), { url: URL_, bookUrl: "https://apps.apple.com/x", petId: 11 });
+    expect(html).toContain("<h1>Toto</h1>");
+    expect(html).toContain('class="board n2"');
+    expect(html).toContain("Vacunas al día");
+    expect(html).toContain("Ama correr.");
+    expect(html).toContain(`<link rel="canonical" href="${URL_}/adoptar/11">`);
+    expect(html).toContain("Quiero adoptar");
+    expect(renderSiteHtml(shelter(), { url: URL_, petId: 12 })).toContain("Quiero ser tránsito");
+    expect(renderSiteHtml(shelter(), { url: URL_, petId: 99 })).toBeNull();
+  });
+
+  it("searches the shop catalogue on the server", () => {
+    const shop = (q) =>
+      renderSiteHtml(
+        model({
+          site: { theme: "jugueton" },
+          products: [
+            { id: 1, name: "Alimento 3kg", category: "food", price_cents: 1899900, in_stock: true },
+            { id: 2, name: "Pelota", category: "toys", price_cents: 500000, in_stock: false },
+          ],
+        }),
+        { url: URL_, bookUrl: "https://apps.apple.com/x", query: q },
+      );
+    const all = shop("");
+    expect(all).toContain('href="/sitio/northside-vet?c=alimento#productos"');
+    expect(all).toContain('href="/sitio/northside-vet?c=juguetes#productos"');
+    expect(all).toContain("Sin stock");
+    const found = shop("pelo");
+    expect(found).toContain("Resultados para “pelo”");
+    expect(found).toContain("Pelota");
+    expect(found).not.toContain("Alimento 3kg</h3>");
+    expect(shop("zzz")).toContain("No encontramos productos");
   });
 });

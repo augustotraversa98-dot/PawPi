@@ -14,8 +14,14 @@ const UNDEFINED_TABLE = "42P01";
 
 export const SITE_SLUG_RE = /^[a-z0-9][a-z0-9-]{0,79}$/;
 
+// The look a new site starts with: a shop opens as the catalogue ("jugueton", Tienda), everyone else as the booking
+// page ("calido"). The owner can switch at any time; this is only the first choice, made from the business type.
+export function defaultThemeFor(providerType) {
+  return providerType === "shop" ? "jugueton" : "calido";
+}
+
 async function loadContent(provider) {
-  const [locations, services, products, reviews] = await Promise.all([
+  const [locations, services, products, reviews, pets] = await Promise.all([
     sql`
       SELECT name, address, lat, lng, hours_json, phone
       FROM provider_locations
@@ -47,8 +53,23 @@ async function loadContent(provider) {
       ORDER BY created_at DESC
       LIMIT 6
     `,
+    // Adoption listings (shelters): AVAILABLE ones of a published provider are public (0038 adoptable_listings_read);
+    // hidden ones (0065 moderation) are left out.
+    withSavepoint(
+      () => sql`
+        SELECT id, name, breed, age_years, age_months, gender, size, photo_urls[1:6] AS photo_urls, story, good_with_kids,
+          good_with_cats, good_with_dogs, vaccination_status, adoption_fee_cents, currency, placement_type, is_urgent
+        FROM adoptable_listings
+        WHERE provider_id = ${provider.id} AND status = 'available' AND hidden_at IS NULL
+        ORDER BY is_urgent DESC, is_featured DESC, created_at DESC
+        LIMIT 48
+      `,
+    ).catch((e) => {
+      if (e?.code === UNDEFINED_TABLE) return [];
+      throw e;
+    }),
   ]);
-  return { locations, services, products, reviews };
+  return { locations, services, products, reviews, pets };
 }
 
 export async function loadPublicSite(slug) {
@@ -79,7 +100,7 @@ export async function loadPublicSite(slug) {
 export async function loadSiteForProvider(providerId) {
   const rows = await sql`
     SELECT
-      p.id, p.slug, p.name, p.provider_type, p.bio, p.logo_url, p.cover_image_url,
+      p.id, p.slug, p.name, p.provider_type, p.bio, p.logo_url, p.cover_image_url, p.time_zone,
       p.website_url, p.instagram_url, p.facebook_url, p.google_maps_url, p.status AS provider_status,
       (SELECT ROUND(AVG(r.rating)::numeric, 1) FROM provider_reviews r WHERE r.provider_id = p.id AND r.hidden_at IS NULL) AS avg_rating,
       (SELECT COUNT(*)::int FROM provider_reviews r WHERE r.provider_id = p.id AND r.hidden_at IS NULL) AS review_count
@@ -129,7 +150,7 @@ function toModel(row, content) {
     },
     site: {
       status: row.site_status ?? "draft",
-      theme: row.theme ?? "calido",
+      theme: row.theme ?? defaultThemeFor(row.provider_type),
       tagline: row.tagline ?? null,
       about: row.about ?? null,
       whatsapp: row.whatsapp ?? null,

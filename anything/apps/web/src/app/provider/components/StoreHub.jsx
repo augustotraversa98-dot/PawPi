@@ -47,7 +47,7 @@ export default function StoreHub({ providerId }) {
   const activeServices = (services.data ?? []).filter((s) => s.active !== false).length;
   const productCount = (products.data ?? []).length;
   const locationCount = (locations.data ?? []).length;
-  const siteLive = site.data?.site?.status === "published";
+  const siteLive = site.data?.site?.status === "live";
 
   const cards = [
     bookable && {
