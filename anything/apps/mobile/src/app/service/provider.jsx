@@ -224,7 +224,6 @@ export default function ProviderScreen() {
   // It renders ONLY when there's a CTA to show — a shop, or a bookable provider with zero services
   // (booking otherwise lives on each service card) — so a bookable-with-services provider (e.g.
   // Northside) gets no empty bar.
-  const hasBottomCta = showShop || (showBook && services.length === 0);
 
   // Screen-level shared cart (PR-3a seam): the Items tab IS the store — an inline browse grid,
   // a quick "+" add, a cart bar + checkout sheet, and tap-card → product detail, all backed by
@@ -360,6 +359,19 @@ export default function ProviderScreen() {
   const activeKey = tabs.some((tab) => tab.key === activeTab)
     ? activeTab
     : tabs[0]?.key;
+  // The bottom Shop button opens the Items tab, so it only shows where it does something: there is an Items tab and it
+  // isn't the one already open. On Items it did nothing at all (Tats, build 49: "clicking on Tienda does not work").
+  const showShopCta = showShop && activeKey !== "items" && tabs.some((tab) => tab.key === "items");
+  const hasBottomCta = showShopCta || (showBook && services.length === 0);
+  // Tapping Shop from another tab also scrolls back to the tab bar, so the store is in view (the switch used to happen
+  // below or above the screen when the page was scrolled).
+  const scrollRef = useRef(null);
+  const tabBarYRef = useRef(null);
+  const openShopTab = useCallback(() => {
+    setActiveTab("items");
+    const y = tabBarYRef.current;
+    if (y != null) scrollRef.current?.scrollTo?.({ y, animated: true });
+  }, []);
   // When there's no dedicated Locations tab (shop / fallback archetypes), fold locations
   // into the About panel so they're never lost.
   const includeLocationsInAbout =
@@ -414,6 +426,7 @@ export default function ProviderScreen() {
             onOpenDetail={setDetailId}
             cartQtyFor={(pid) => cart.cart[pid] ?? 0}
             onQuickAdd={(p) => cart.setQty(p.id, 1, p.stock_qty)}
+            onQuickRemove={(p) => cart.setQty(p.id, -1, p.stock_qty)}
             showQuickAdd
             orderAgain={orderAgain}
             t={t}
@@ -567,6 +580,7 @@ export default function ProviderScreen() {
         </View>
       ) : (
         <RefreshableScrollView
+          ref={scrollRef}
           refetch={[refetch, adoptionEnabled && refetchAdoption, isShop && cart.refetchProducts]}
           stickyHeaderIndices={stickyHeaderIndices}
           contentContainerStyle={{ padding: SPACING.lg, paddingBottom: 120 }}
@@ -699,6 +713,9 @@ export default function ProviderScreen() {
             tabs={tabs}
             activeKey={activeKey}
             onSelect={setActiveTab}
+            onLayout={(e) => {
+              tabBarYRef.current = e.nativeEvent.layout.y;
+            }}
             t={t}
           />
 
@@ -747,10 +764,10 @@ export default function ProviderScreen() {
           >
           <View style={{ flexDirection: "row", gap: SPACING.md }}>
             {/* Shop — primary when the store is the main action, secondary alongside Book. */}
-            {showShop ? (
+            {showShopCta ? (
               <PressableScale
                 testID="storefront-shop-cta"
-                onPress={() => setActiveTab("items")}
+                onPress={openShopTab}
                 accessibilityRole="button"
                 accessibilityLabel={t("storefront.shop")}
                 style={{
@@ -792,7 +809,7 @@ export default function ProviderScreen() {
                     : t("providers.bookA11y")
                 }
                 style={{
-                  flex: showShop ? 1 : 2,
+                  flex: showShopCta ? 1 : 2,
                   backgroundColor: COLORS.coral,
                   borderRadius: RADIUS.control,
                   padding: SPACING.lg,
@@ -804,7 +821,7 @@ export default function ProviderScreen() {
               >
                 <Calendar size={18} color="#FFF" />
                 <Text style={[TYPE.headline, { flexShrink: 1, color: "#FFF", fontWeight: "800" }]}>
-                  {fromPrice != null && !showShop
+                  {fromPrice != null && !showShopCta
                     ? t("providers.bookFromPrice", { price: formatPrice(fromPrice) })
                     : t("providers.book")}
                 </Text>
@@ -998,11 +1015,12 @@ export default function ProviderScreen() {
 // Horizontal storefront tab bar — mirrors the pill pattern in app/service/shop.jsx for visual
 // consistency. Each pill carries a storefront-tab-{key} testID and reflects selection via
 // accessibilityState. Local navigation only (sets the active tab); no data.
-function StorefrontTabBar({ tabs, activeKey, onSelect, t }) {
+function StorefrontTabBar({ tabs, activeKey, onSelect, onLayout, t }) {
   if (tabs.length <= 1) return null;
   return (
     // Opaque wrapper so the sticky bar cleanly covers the panel scrolling beneath it.
     <View
+      onLayout={onLayout}
       style={{
         backgroundColor: COLORS.cream,
         marginBottom: SPACING.lg,

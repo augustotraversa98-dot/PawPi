@@ -36,7 +36,7 @@ jest.mock("@/utils/auth/useAuthModal", () => ({ AuthModal: () => null }));
 jest.mock("@/components/OfflineBanner", () => ({ OfflineBanner: () => null }));
 jest.mock("@/components/ErrorBoundary", () => ({ ErrorBoundary: ({ children }) => children }));
 jest.mock("@/i18n", () => ({}));
-jest.mock("@/i18n/localePreference", () => ({ initLocaleFromStorage: jest.fn() }));
+jest.mock("@/i18n/localePreference", () => ({ initLocaleFromStorage: jest.fn(() => Promise.resolve()) }));
 jest.mock("../../__create/boot-trace", () => ({ markBootStep: jest.fn() }));
 jest.mock("@/utils/navTrail", () => ({ recordRoute: jest.fn() }));
 jest.mock("@/telemetry/TelemetryProvider", () => ({ useTelemetryLifecycle: jest.fn() }));
