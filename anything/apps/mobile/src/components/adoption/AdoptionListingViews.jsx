@@ -444,7 +444,7 @@ export function ListingDetailModal({ data, onClose, router, hideShelterLink = fa
                 // No fee is information, not an action: a faded button here read as broken (QA night N-42).
                 <Text
                   testID="adoption-no-fee"
-                  style={[TYPE.footnote, { color: COLORS.mutedBrown, textAlign: "center", paddingVertical: SPACING.xs }]}
+                  style={[TYPE.body, { color: COLORS.mutedBrown, paddingVertical: SPACING.xs }]}
                 >
                   {t("adoption.listing.noFee")}
                 </Text>
@@ -795,11 +795,21 @@ function PrimaryButton({ label, onPress, disabled, testID }) {
         backgroundColor: COLORS.coral,
         borderRadius: RADIUS.control,
         paddingVertical: 15,
+        paddingHorizontal: SPACING.md,
+        minHeight: 52,
         alignItems: "center",
+        justifyContent: "center",
         opacity: disabled ? 0.6 : 1,
       }}
     >
-      <Text style={[TYPE.headline, { color: "#FFF" }]} numberOfLines={1} adjustsFontSizeToFit>{label}</Text>
+      <Text
+        style={[TYPE.headline, { color: "#FFF", textAlign: "center" }]}
+        numberOfLines={2}
+        adjustsFontSizeToFit
+        minimumFontScale={0.85}
+      >
+        {label}
+      </Text>
     </PressableScale>
   );
 }
