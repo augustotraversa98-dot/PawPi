@@ -10,7 +10,7 @@ import { SITE_URL } from "@/lib/brand/tokens";
 // /api/providers/[id]/site — the business's PawPi Site (provider_sites, 0173).
 //   GET   any active staff: the site settings, its public URL and what the generator found (counts), plus
 //         `available: false` while the table is not applied to the database yet.
-//   PATCH owner|admin: { theme?, tagline?, about?, whatsapp?, brand_color?, status? } — creates the row on first save.
+//   PATCH owner|admin: { theme?, tagline?, about?, whatsapp?, brand_color?, accent_color?, font_pair?, status? } — creates the row on first save.
 //         brand_color ("#rrggbb" or null, 0193) is the business's own colour; before 0193 is applied it is not saved and
 //         the answer carries brand_color_unavailable: true (the rest still saves).
 //         status 'live' needs a PUBLISHED provider (the site reads the public listing).
@@ -32,6 +32,8 @@ function summary(model) {
       about: model.site.about,
       whatsapp: model.site.whatsapp,
       brand_color: model.site.brand_color ?? null,
+      accent_color: model.site.accent_color ?? null,
+      font_pair: model.site.font_pair ?? null,
       published_at: model.site.published_at,
     },
     counts: {
@@ -135,13 +137,18 @@ async function PATCH(request, { params }) {
       throw e;
     }
 
-    // The brand colour (0193) in its own SAVEPOINT: before the column exists, the rest is saved and the colour is not.
+    // The look columns (brand_color 0193, accent_color + font_pair 0205), each in its own SAVEPOINT: before a column
+    // exists, the rest is saved and that one is not (the answer says so).
     let colourUnavailable = false;
-    if (has("brand_color")) {
+    const updates = {
+      brand_color: () => sql`UPDATE provider_sites SET brand_color = ${values.brand_color}, updated_at = now() WHERE provider_id = ${params.id}`,
+      accent_color: () => sql`UPDATE provider_sites SET accent_color = ${values.accent_color}, updated_at = now() WHERE provider_id = ${params.id}`,
+      font_pair: () => sql`UPDATE provider_sites SET font_pair = ${values.font_pair}, updated_at = now() WHERE provider_id = ${params.id}`,
+    };
+    for (const [column, update] of Object.entries(updates)) {
+      if (!has(column)) continue;
       try {
-        await withSavepoint(
-          () => sql`UPDATE provider_sites SET brand_color = ${values.brand_color}, updated_at = now() WHERE provider_id = ${params.id}`,
-        );
+        await withSavepoint(update);
       } catch (e) {
         if (e?.code !== UNDEFINED_COLUMN) throw e;
         colourUnavailable = true;

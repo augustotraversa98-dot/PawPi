@@ -1,6 +1,7 @@
 // Validation of a PATCH to /api/providers/[id]/site. Leaf module: relative imports only.
 import { SITE_THEMES } from "./render.js";
 import { normalizeHex } from "./brand.js";
+import { FONT_PAIR_KEYS } from "./fonts.js";
 
 // Validation: returns { values } or { error }. Only the keys present are changed.
 export function readSitePatch(body) {
@@ -36,6 +37,19 @@ export function readSitePatch(body) {
       if (!hex) return { error: "Invalid colour" };
       values.brand_color = hex;
     }
+  }
+  if (body.accent_color !== undefined) {
+    if (body.accent_color === null || body.accent_color === "") values.accent_color = null;
+    else {
+      const hex = normalizeHex(body.accent_color);
+      if (!hex) return { error: "Invalid colour" };
+      values.accent_color = hex;
+    }
+  }
+  if (body.font_pair !== undefined) {
+    if (body.font_pair === null || body.font_pair === "") values.font_pair = null;
+    else if (!FONT_PAIR_KEYS.includes(body.font_pair)) return { error: "Unknown font" };
+    else values.font_pair = body.font_pair;
   }
   if (body.status !== undefined) {
     if (!["draft", "live"].includes(body.status)) return { error: "Unknown status" };

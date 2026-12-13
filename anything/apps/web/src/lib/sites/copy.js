@@ -75,6 +75,7 @@ export const SITE_COPY = {
     ledeShelter: "{type} en {place}. Conocé a los que buscan una familia.",
     ledeShelterNoPlace: "{type}. Conocé a los que buscan una familia.",
     stepsHead: ["Reservá en", "tres pasos"],
+    photosHead: ["Conocé", "nuestro lugar"],
     steps: [
       ["Elegí el servicio", "Precio y duración a la vista, antes de reservar."],
       ["Elegí día y horario", "En la app PawPi ves los turnos libres reales."],
@@ -211,6 +212,7 @@ export const SITE_COPY = {
     ledeShelter: "{type} in {place}. Meet the pets looking for a home.",
     ledeShelterNoPlace: "{type}. Meet the pets looking for a home.",
     stepsHead: ["Book in", "three steps"],
+    photosHead: ["Take a look", "inside"],
     steps: [
       ["Pick a service", "See the price and length before you book."],
       ["Pick a day and time", "The PawPi app shows the real free times."],
