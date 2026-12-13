@@ -40,6 +40,8 @@ export function agentProduct(p) {
     currency: p.currency || "ARS",
     // true only when PawPi knows it is in stock; null means "ask the business".
     in_stock: p.in_stock === true ? true : null,
+    // When the business last confirmed its stock (0184), so an agent can say how fresh "in stock" is.
+    stock_checked_at: p.stock_updated_at ?? null,
     image: safeUrl(p.image_url),
   };
 }
@@ -51,6 +53,32 @@ export function agentService(s) {
     duration_min: s.duration_min ?? null,
     price: money(s.price_cents),
     currency: "ARS",
+  };
+}
+
+/** A pet for adoption → what an agent quotes, with its own page to link. */
+export function agentPet(p, siteUrl) {
+  const ageMonths = (Number(p.age_years) || 0) * 12 + (Number(p.age_months) || 0);
+  return {
+    name: p.name,
+    breed: p.breed ?? null,
+    sex: p.gender ?? null,
+    age_months: ageMonths > 0 ? ageMonths : null,
+    size: p.size ?? null,
+    looking_for: p.placement_type === "foster" ? "foster" : p.placement_type === "both" ? "adoption_or_foster" : "adoption",
+    urgent: p.is_urgent === true,
+    url: `${siteUrl}/adoptar/${Number(p.id)}`,
+    // The full record (data.json and get_pet_business) carries everything the pet's page shows; a search row is short.
+    ...(p.story !== undefined
+      ? {
+          story: p.story ?? null,
+          good_with: { kids: p.good_with_kids ?? null, cats: p.good_with_cats ?? null, dogs: p.good_with_dogs ?? null },
+          vaccinations: p.vaccination_status ?? null,
+          adoption_fee: p.adoption_fee_cents == null ? null : money(p.adoption_fee_cents),
+          currency: p.currency || "ARS",
+          photos: (Array.isArray(p.photo_urls) ? p.photo_urls : []).map(safeUrl).filter(Boolean),
+        }
+      : {}),
   };
 }
 
@@ -111,6 +139,7 @@ export function siteToAgentJson(model, url, { openSlots = null } = {}) {
     locations: locations.map(agentLocation),
     services: services.map(agentService),
     products: products.map(agentProduct),
+    pets_for_adoption: (Array.isArray(model.pets) ? model.pets : []).map((p) => agentPet(p, url)),
     reviews: reviews.filter((r) => r.body).map((r) => ({ rating: Number(r.rating) || null, text: r.body })),
     // Free appointments in the next 7 days; null when not loaded, an empty list when none is free or the business
     // does not take bookings in PawPi.
@@ -142,6 +171,7 @@ export function searchResultToAgentJson(row, origin) {
     rating: count > 0 && row.avg_rating != null ? { average: Number(row.avg_rating), count } : null,
     matching_products: (row.products ?? []).map(agentProduct),
     matching_services: (row.services ?? []).map(agentService),
+    ...(row.pets?.length ? { pets_for_adoption: row.pets.map((p) => agentPet(p, url)) } : {}),
     ...(row.free ? { free_appointments: agentSlots(row.free, 6) } : {}),
   };
 }

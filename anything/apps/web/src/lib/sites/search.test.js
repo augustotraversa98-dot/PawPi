@@ -7,7 +7,7 @@ import { likePattern, parseSearchParams } from "./search.js";
 describe("parseSearchParams", () => {
   it("defaults to a 10-result search with no filters", () => {
     expect(parseSearchParams({})).toEqual({
-      params: { q: null, types: null, lat: null, lng: null, radiusKm: null, inStock: false, limit: 10, freeOn: null, part: "any", atMinute: null },
+      params: { q: null, types: null, lat: null, lng: null, radiusKm: null, inStock: false, area: null, adoption: false, limit: 10, freeOn: null, part: "any", atMinute: null },
     });
   });
 
@@ -19,12 +19,16 @@ describe("parseSearchParams", () => {
       lng: -58.4,
       radiusKm: 5,
       inStock: true,
+      area: null,
+      adoption: false,
       limit: 20,
       freeOn: null,
       part: "any",
       atMinute: null,
     });
     expect(parseSearchParams({ type: ["groomer"], in_stock: true }).params).toMatchObject({ types: ["groomer"], inStock: true });
+    // A place in words and the adoption filter.
+    expect(parseSearchParams({ area: "  Palermo  ", adoption: "1" }).params).toMatchObject({ area: "Palermo", adoption: true });
   });
 
   it("caps the radius and the query length", () => {

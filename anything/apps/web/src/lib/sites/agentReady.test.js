@@ -80,3 +80,19 @@ describe("site assistant: style", () => {
     expect(nextSteps({ tagline: "x", about: "y", font_pair: "clasica" }, { services: 2 }, a)).toEqual(["S", "B"]);
   });
 });
+
+import { agentPet, siteToAgentJson, agentProduct } from "./agentData.js";
+describe("granular data for agents", () => {
+  it("gives every pet's full details in the business record, and a short pet in search", () => {
+    const full = siteToAgentJson(model({ pets: [{ id: 7, name: "Toto", gender: "male", age_years: 2, size: "medium", story: "Ama correr.", good_with_kids: true, vaccination_status: "up_to_date", adoption_fee_cents: 0, photo_urls: ["https://cdn.example.com/t.jpg"], placement_type: "both" }] }), URL_);
+    expect(full.pets_for_adoption[0]).toMatchObject({ name: "Toto", age_months: 24, looking_for: "adoption_or_foster", story: "Ama correr.", vaccinations: "up_to_date", adoption_fee: 0, url: `${URL_}/adoptar/7` });
+    expect(full.pets_for_adoption[0].good_with.kids).toBe(true);
+    const short = agentPet({ id: 7, name: "Toto", is_urgent: true }, URL_);
+    expect(short.story).toBeUndefined();
+    expect(short.urgent).toBe(true);
+  });
+
+  it("says when the stock was last confirmed", () => {
+    expect(agentProduct({ name: "x", price_cents: 100, in_stock: true, stock_updated_at: "2026-12-10T10:00:00Z" }).stock_checked_at).toBe("2026-12-10T10:00:00Z");
+  });
+});
