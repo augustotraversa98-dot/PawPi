@@ -28,12 +28,24 @@ const MAX_FILE_BYTES = 44 * 1024 * 1024;
 const TICK_MS = 100;
 const WHITE = "#FFF";
 
-function supportsPause() {
+// Can this device pause and resume one recording (so clips become one video)?
+// expo-camera's getSupportedFeatures() is an INSTANCE method of CameraView, not a static one: calling it on the class
+// returned undefined, so every phone was treated as "cannot pause" and the first pause ended the video (TestFlight
+// build 49). Ask the mounted camera, then the class prototype (the method only reads the native module), and as a
+// last resort the OS: expo-camera pauses on Android and on iOS 18+.
+export function supportsPause(cam) {
   try {
-    return !!CameraView.getSupportedFeatures?.()?.toggleRecordingAsyncAvailable;
+    const features =
+      cam?.getSupportedFeatures?.() ??
+      CameraView.getSupportedFeatures?.() ??
+      CameraView.prototype?.getSupportedFeatures?.call(cam ?? null);
+    if (typeof features?.toggleRecordingAsyncAvailable === "boolean") return features.toggleRecordingAsyncAvailable;
   } catch {
-    return false;
+    // fall through to the OS check
   }
+  if (Platform.OS === "android") return true;
+  if (Platform.OS === "ios") return parseInt(String(Platform.Version), 10) >= 18;
+  return false;
 }
 
 /**
@@ -54,7 +66,7 @@ export function SegmentedVideoRecorder({ visible, onClose, onDone }) {
   const [facing, setFacing] = useState("back");
   const [ready, setReady] = useState(false);
   const [busy, setBusy] = useState(false);
-  const canPause = useRef(supportsPause()).current;
+  const [canPause, setCanPause] = useState(() => supportsPause(null));
 
   const cameraRef = useRef(null);
   const recRef = useRef(rec);
@@ -282,7 +294,10 @@ export function SegmentedVideoRecorder({ visible, onClose, onDone }) {
             videoQuality="720p"
             videoBitrate={VIDEO_BITRATE}
             mute={!micPerm?.granted}
-            onCameraReady={() => setReady(true)}
+            onCameraReady={() => {
+              setCanPause(supportsPause(cameraRef.current));
+              setReady(true);
+            }}
             testID="video-recorder-camera"
           />
         ) : null}
