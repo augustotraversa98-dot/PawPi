@@ -189,10 +189,28 @@ describe("tap a service to book (feat/tap-service-to-book)", () => {
 });
 
 describe("per-type primary action", () => {
-  test("SHOP-only provider shows the Shop CTA, not Book", () => {
-    mockProfile = profileWith({ capabilities: ["shop"] });
+  // The bottom Shop button only opens the Items tab, so it shows only where that does something: an Items tab exists
+  // and another tab is open (Tats, build 49: on Productos it did nothing).
+  test("SHOP-only provider never shows Book; Shop is hidden while its Items tab is open", () => {
+    mockProfile = profileWith({
+      capabilities: ["shop"],
+      products: [{ id: 5, name: "Kibble", price_cents: 5000, image_urls: [] }],
+    });
     const { getByTestId, queryByTestId } = render(<ProviderScreen />);
-    expect(getByTestId("storefront-shop-cta")).toBeTruthy();
+    expect(getByTestId("storefront-panel-items").props.style.display).toBe("flex");
+    expect(queryByTestId("storefront-shop-cta")).toBeNull();
+    expect(queryByTestId("storefront-book-cta")).toBeNull();
+    // From another tab, Shop comes back and takes the buyer to the store.
+    fireEvent.press(getByTestId("storefront-tab-reviews"));
+    fireEvent.press(getByTestId("storefront-shop-cta"));
+    expect(getByTestId("storefront-panel-items").props.style.display).toBe("flex");
+    expect(queryByTestId("storefront-shop-cta")).toBeNull();
+  });
+
+  test("a shop with no products shows no Shop button (there is no store to open)", () => {
+    mockProfile = profileWith({ capabilities: ["shop"] });
+    const { queryByTestId } = render(<ProviderScreen />);
+    expect(queryByTestId("storefront-shop-cta")).toBeNull();
     expect(queryByTestId("storefront-book-cta")).toBeNull();
   });
 
@@ -204,21 +222,27 @@ describe("per-type primary action", () => {
   });
 
   test("a both-capabilities provider shows Book + Shop (offering chips removed from the header, ticket 2.93 rev)", () => {
-    mockProfile = profileWith({ capabilities: ["vet", "shop"] });
+    mockProfile = profileWith({
+      capabilities: ["vet", "shop"],
+      products: [{ id: 5, name: "Kibble", price_cents: 5000, image_urls: [] }],
+    });
     const { getByTestId, queryByTestId } = render(<ProviderScreen />);
     expect(getByTestId("storefront-book-cta")).toBeTruthy();
+    fireEvent.press(getByTestId("storefront-tab-reviews"));
     expect(getByTestId("storefront-shop-cta")).toBeTruthy();
     // The in-profile header no longer renders offering chips (they live on Discover cards).
     expect(queryByTestId("provider-cap-vet")).toBeNull();
     expect(queryByTestId("provider-cap-shop")).toBeNull();
   });
 
-  test("products with no capability still count as a SHOP (Shop CTA present)", () => {
+  test("products with no capability still count as a SHOP (Shop CTA from another tab)", () => {
     mockProfile = profileWith({
       capabilities: [],
       products: [{ id: 5, name: "Kibble", price_cents: 5000, image_urls: [] }],
     });
-    const { getByTestId } = render(<ProviderScreen />);
+    const { getByTestId, queryByTestId } = render(<ProviderScreen />);
+    expect(queryByTestId("storefront-book-cta")).toBeNull();
+    fireEvent.press(getByTestId("storefront-tab-reviews"));
     expect(getByTestId("storefront-shop-cta")).toBeTruthy();
   });
 });

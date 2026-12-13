@@ -146,12 +146,26 @@ test("checkout reaches useShopCheckout with the unchanged pickup payload", async
   expect(payload.items).toEqual([{ product_id: 5, quantity: 1 }]);
 });
 
-test("the pinned bottom action bar (Shop CTA) still renders alongside the cart bar", () => {
-  const { getByTestId } = render(<ProviderScreen />);
+test("on the Items tab only the cart bar shows: the Shop button would do nothing there (build 49)", () => {
+  const { getByTestId, queryByTestId } = render(<ProviderScreen />);
   fireEvent.press(getByTestId("storefront-quickadd-5"));
-  // Cart bar + the untouched bottom action bar coexist.
   expect(getByTestId("storefront-checkout")).toBeTruthy();
-  expect(getByTestId("storefront-shop-cta")).toBeTruthy();
+  expect(queryByTestId("storefront-shop-cta")).toBeNull();
+});
+
+test("the in-cart stepper shows the count and '−' takes one off, down to the plain '+'", () => {
+  const { getByTestId, queryByTestId } = render(<ProviderScreen />);
+  fireEvent.press(getByTestId("storefront-quickadd-5"));
+  fireEvent.press(getByTestId("storefront-quickadd-5"));
+  const qty = getByTestId("storefront-qty-5");
+  expect(qty.props.children).toBe(2);
+  expect(qty.props.accessibilityLabel).toBeTruthy();
+  fireEvent.press(getByTestId("storefront-quickremove-5"));
+  expect(getByTestId("storefront-qty-5").props.children).toBe(1);
+  fireEvent.press(getByTestId("storefront-quickremove-5"));
+  expect(queryByTestId("storefront-qty-5")).toBeNull();
+  expect(queryByTestId("storefront-quickremove-5")).toBeNull();
+  expect(queryByTestId("storefront-checkout")).toBeNull();
 });
 
 // R4-4-06: a failed catalog read shows an error + Retry on the Items tab, never an empty store.

@@ -1,4 +1,4 @@
-import React from "react";
+import React, { forwardRef } from "react";
 import { RefreshControl } from "react-native";
 import KeyboardAwareScrollView from "@/components/KeyboardAwareScrollView";
 import { COLORS } from "@/constants/colors";
@@ -13,15 +13,14 @@ import { useRefresh } from "@/hooks/useRefresh";
  * @param {Function|Array<Function>} refetch refetch fn(s) the pull re-triggers
  * @param {string} [tintColor] spinner color (defaults to the app coral)
  */
-export function RefreshableScrollView({
-  refetch,
-  tintColor = COLORS.coral,
-  children,
-  ...scrollViewProps
-}) {
+export const RefreshableScrollView = forwardRef(function RefreshableScrollView(
+  { refetch, tintColor = COLORS.coral, children, ...scrollViewProps },
+  ref,
+) {
   const { refreshing, onRefresh } = useRefresh(refetch);
   return (
     <KeyboardAwareScrollView
+      ref={ref}
       {...scrollViewProps}
       refreshControl={
         <RefreshControl
@@ -35,4 +34,4 @@ export function RefreshableScrollView({
       {children}
     </KeyboardAwareScrollView>
   );
-}
+});

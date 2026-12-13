@@ -2,7 +2,7 @@ import React, { useMemo, useState } from "react";
 import { View, Text, ScrollView, TextInput } from "react-native";
 // Network photos: cached, downsampled, retried (see RemoteImage).
 import Image from "@/components/ui/RemoteImage";
-import { Search, Heart, Package, Plus } from "lucide-react-native";
+import { Search, Heart, Package, Plus, Minus } from "lucide-react-native";
 import { Card, PressableScale } from "@/components/ui";
 import { COLORS } from "@/constants/colors";
 import { TYPE, RADIUS, SPACING } from "@/constants/theme";
@@ -19,6 +19,7 @@ export default function StorefrontBrowse({
   onOpenDetail,
   cartQtyFor,
   onQuickAdd,
+  onQuickRemove,
   // The inline provider storefront (PR-3b) shows a quick "+" per card; the catalog modal does
   // not (tapping a card opens the detail there). Off by default → the modal is unchanged.
   showQuickAdd = false,
@@ -89,6 +90,7 @@ export default function StorefrontBrowse({
                 showQuickAdd={showQuickAdd}
                 qty={cartQtyFor ? cartQtyFor(p.id) : 0}
                 onQuickAdd={() => onQuickAdd?.(p)}
+                onQuickRemove={() => onQuickRemove?.(p)}
               />
             ))}
           </ScrollView>
@@ -182,6 +184,7 @@ export default function StorefrontBrowse({
               showQuickAdd={showQuickAdd}
               qty={cartQtyFor ? cartQtyFor(p.id) : 0}
               onQuickAdd={() => onQuickAdd?.(p)}
+              onQuickRemove={() => onQuickRemove?.(p)}
             />
           ))}
         </View>
@@ -198,6 +201,7 @@ function ProductGridCard({
   showQuickAdd,
   qty = 0,
   onQuickAdd,
+  onQuickRemove,
   // Namespaces this card's testIDs so a product shown in BOTH the grid and the "Order again"
   // rail doesn't collide. Default keeps the original grid testIDs unchanged.
   idPrefix = "storefront",
@@ -266,7 +270,9 @@ function ProductGridCard({
               fill={isFavorite ? COLORS.coral : "none"}
             />
           </PressableScale>
-          {/* Quick "+" add (inline storefront only; sold-out cards aren't addable). */}
+          {/* Quick "+" add (inline storefront only; sold-out cards aren't addable). Once the product is in the cart the
+              "+" grows into one solid coral stepper (− qty +), so the count reads on any photo: it used to be a small
+              white number floating on the image (Tats, build 49: "barely seen"). */}
           {showQuickAdd && !soldOut ? (
             <View
               style={{
@@ -275,16 +281,36 @@ function ProductGridCard({
                 right: 6,
                 flexDirection: "row",
                 alignItems: "center",
-                gap: 6,
+                backgroundColor: COLORS.coral,
+                borderRadius: 999,
+                borderWidth: qty > 0 ? 2 : 0,
+                borderColor: COLORS.cream,
               }}
             >
               {qty > 0 ? (
-                <Text
-                  testID={`${idPrefix}-qty-${product.id}`}
-                  style={[TYPE.caption, { fontWeight: "800", color: "#FFF", letterSpacing: 0 }]}
-                >
-                  {qty}
-                </Text>
+                <>
+                  <PressableScale
+                    testID={`${idPrefix}-quickremove-${product.id}`}
+                    onPress={onQuickRemove}
+                    accessibilityRole="button"
+                    accessibilityLabel={t("storefront.removeOne")}
+                    hitSlop={8}
+                    style={{ width: 30, height: 30, alignItems: "center", justifyContent: "center" }}
+                  >
+                    <Minus size={18} color="#FFF" />
+                  </PressableScale>
+                  <Text
+                    testID={`${idPrefix}-qty-${product.id}`}
+                    accessibilityLabel={t("storefront.inCart", { count: qty })}
+                    maxFontSizeMultiplier={1.3}
+                    style={[
+                      TYPE.subhead,
+                      { fontWeight: "800", color: "#FFF", minWidth: 18, textAlign: "center", letterSpacing: 0 },
+                    ]}
+                  >
+                    {qty}
+                  </Text>
+                </>
               ) : null}
               <PressableScale
                 testID={`${idPrefix}-quickadd-${product.id}`}
@@ -293,8 +319,6 @@ function ProductGridCard({
                 accessibilityLabel={t("storefront.addToCart")}
                 hitSlop={8}
                 style={{
-                  backgroundColor: COLORS.coral,
-                  borderRadius: 999,
                   width: 30,
                   height: 30,
                   alignItems: "center",
