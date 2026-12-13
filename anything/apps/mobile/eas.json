@@ -7,11 +7,17 @@
 		"development": {
 			"channel": "development",
 			"developmentClient": true,
-			"distribution": "internal"
+			"distribution": "internal",
+			"ios": {
+				"image": "macos-tahoe-26.5-xcode-26.6"
+			}
 		},
 		"preview": {
 			"channel": "preview",
 			"distribution": "internal",
+			"ios": {
+				"image": "macos-tahoe-26.5-xcode-26.6"
+			},
 			"env": {
 				"EXPO_PUBLIC_BASE_URL": "https://www.pawpi.info",
 				"EXPO_PUBLIC_PROXY_BASE_URL": "https://www.pawpi.info",
@@ -34,6 +40,9 @@
 				"EXPO_PUBLIC_EULA_URL": "https://www.pawpi.info/eula",
 				"EXPO_PUBLIC_HELP_URL": "https://www.pawpi.info/support",
 				"EXPO_PUBLIC_ANDROID_APP_LINK_RETURN": "1"
+			},
+			"ios": {
+				"image": "macos-tahoe-26.5-xcode-26.6"
 			},
 			"android": {
 				"buildType": "app-bundle"
