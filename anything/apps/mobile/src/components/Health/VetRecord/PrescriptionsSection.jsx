@@ -25,7 +25,7 @@ function Field({ label, value }) {
 }
 
 export function PrescriptionsSection({ petId }) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const router = useRouter();
   const { data, isLoading, isError, refetch } = usePrescriptions(petId ?? null);
   const requestRefill = useRequestRefill(petId);
@@ -115,6 +115,22 @@ export function PrescriptionsSection({ petId }) {
               <Field label={t("health.prescriptions.fQuantity")} value={rx.quantity} />
               <Field label={t("health.prescriptions.fRefillsRemaining")} value={rx.refills_remaining} />
               <Field label={t("health.prescriptions.fInstructions")} value={rx.instructions} />
+              <Field label={t("health.prescriptions.fPresentation")} value={rx.product_presentation} />
+              <Field label={t("health.prescriptions.fLot")} value={rx.product_lot} />
+              <Field
+                label={t("health.prescriptions.fValidUntil")}
+                value={rx.valid_until ? new Date(rx.valid_until).toLocaleDateString(i18n?.language) : null}
+              />
+              <Field
+                label={t("health.prescriptions.fLicense")}
+                value={
+                  rx.prescriber_license_number
+                    ? [rx.prescriber_license_number, rx.prescriber_license_jurisdiction].filter(Boolean).join(" · ")
+                    : null
+                }
+              />
+              {/* SENASA's verification code (CUVE) once SIGTRAZAVET accepted the e-prescription (0209). */}
+              <Field label={t("health.prescriptions.fSenasaCode")} value={rx.senasa_code} />
 
               {pending && (
                 <Text testID={`rx-pending-${rx.id}`} style={[TYPE.subhead, { marginTop: SPACING.sm, color: COLORS.sageDark, fontWeight: "700" }]}>

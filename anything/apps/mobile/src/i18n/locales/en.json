@@ -1253,7 +1253,12 @@
       "cancel": "Cancel",
       "confirmRequest": "Request",
       "errorTitle": "Couldn't request",
-      "errorRetry": "Try again."
+      "errorRetry": "Try again.",
+      "fPresentation": "Presentation",
+      "fLot": "Lot",
+      "fValidUntil": "Valid until",
+      "fLicense": "Vet licence",
+      "fSenasaCode": "SENASA code"
     },
     "routineMeds": {
       "sectionTitle": "From routines",
