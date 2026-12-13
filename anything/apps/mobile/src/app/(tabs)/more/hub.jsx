@@ -248,16 +248,9 @@ export default function MyHubScreen() {
               favList.slice(0, 4).map((f) => (
                 <Row
                   key={f.id}
-                  // A saved dog opens its own listing (Adoption's deep link fetches the full detail).
-                  onPress={
-                    f.listing_id && f.provider_id
-                      ? () =>
-                          router.push({
-                            pathname: "/service/adoption",
-                            params: { tab: "favorites", listingId: String(f.listing_id), providerId: String(f.provider_id) },
-                          })
-                      : undefined
-                  }
+                  // A row opens the saved list, like the title does: deep-linking the dog made "Guardados"
+                  // pop a dog's detail open on its own (iOS build 50). The dog opens only from a tap in the list.
+                  onPress={() => router.push({ pathname: "/service/adoption", params: { tab: "favorites" } })}
                   primary={f.listing_name || t("leftoverUi.hub.dog")}
                   secondary={`${breedLabel(t, f.listing_breed) || ""}${
                     f.provider_name ? ` · ${f.provider_name}` : ""
