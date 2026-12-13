@@ -94,3 +94,19 @@ no-third-party test stay as they are.
   Rate-limited to 60/min per client; always answers 204 so it can't be used to probe.
 - In PostHog: **Web analytics** reads these `$pageview` events (filter `source = web`).
 - Kill switch: `POSTHOG_WEB_ENABLED=false` on the Railway web service. It also needs `POSTHOG_PROJECT_TOKEN`.
+
+## Business websites and AI agents (/sitio, /sitios.json, /openapi.json, /mcp)
+
+The business sites ship no client script, so they are counted **server-side** in `businessSites.js` and
+`agentDirectory.js` through `src/lib/telemetry/siteTraffic.js`:
+
+- People: `$pageview` with `source = business_site`, `site_slug`, `provider_id`, `format` (html/pet), referrer
+  domain, utm tags, device type, `page_lang` and `country` (from `cf-ipcountry`, when the CDN sends it).
+  `distinct_id` is a daily-rotating salted hash (in-memory salt, new every UTC day) of the network key, user agent
+  and site: unique visitors per site per day, no cross-day or cross-site tracking. Shows in PostHog Web analytics.
+- Agents and bots: `agent_request` with `agent_name` (ChatGPT, Claude, Perplexity, Google, ...), `agent_type`
+  (`ai_agent` live answer, `ai_search` AI index, `ai_training`, `search`, `preview`, `other`, `browser`), `format`
+  (html/pet/markdown/llms/json/directory/openapi/mcp), `site_slug`, and for MCP `mcp_method` / `mcp_tool` (never
+  arguments). `distinct_id = agent:<name>`.
+- HEAD requests are not counted. Pages served from a CDN cache never reach the server and are not counted.
+- Same kill switch: `POSTHOG_WEB_ENABLED=false`.
