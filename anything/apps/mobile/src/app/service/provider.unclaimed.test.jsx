@@ -55,6 +55,7 @@ jest.mock("@/hooks/useProviders", () => ({
   useAdoptableBrowse: () => ({ data: { listings: [] } }),
   useApplyForAdoption: () => ({ mutateAsync: jest.fn(), isPending: false }),
   useAdoptionCheckout: () => ({ mutateAsync: jest.fn(), isPending: false }),
+  useDonationOptions: () => ({ data: { mercadopago: true, transfer: null } }),
   useWalkCredits: () => ({ data: { remaining: 0 } }),
   useBuyWalkPackage: () => ({ mutateAsync: jest.fn(), isPending: false }),
   useWalkPickupToken: () => ({ data: null, isLoading: false, isError: false, refetch: jest.fn() }),

@@ -1979,6 +1979,27 @@ export function useBookingCheckout() {
   });
 }
 
+// How a person can donate to a place: { mercadopago: bool, transfer: string|null }. mercadopago = the place has
+// connected Mercado Pago (the amount is paid there, PawPi takes no commission on a donation); transfer = the
+// alias / CBU / CVU the place set in its panel. Neither → the page hides "Donate to this place" (no dead buttons).
+// A failed read degrades to neither, never an error on the pet page.
+export function useDonationOptions(providerId) {
+  return useQuery({
+    queryKey: ["donationOptions", String(providerId ?? "")],
+    enabled: providerId != null,
+    staleTime: 5 * 60 * 1000,
+    queryFn: async () => {
+      const res = await fetch(`/api/providers/${encodeURIComponent(providerId)}/donation-options`);
+      if (!res.ok) return { mercadopago: false, transfer: null };
+      const data = await res.json();
+      return {
+        mercadopago: data?.mercadopago === true,
+        transfer: typeof data?.transfer === "string" && data.transfer.trim() ? data.transfer.trim() : null,
+      };
+    },
+  });
+}
+
 // Pay an adoption FEE or DONATE to a place via the SHARED 2.3 payment layer (POST
 // /api/payments/checkout). mutateAsync({ provider_id, kind, amount_cents, source_ref }) →
 // { order, checkoutUrl, deeplink, qrContent }. kind is 'adoption_fee' or 'donation'. Surfaces

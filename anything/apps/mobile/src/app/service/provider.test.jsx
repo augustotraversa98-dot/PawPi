@@ -59,6 +59,7 @@ jest.mock("@/hooks/useProviders", () => ({
   useAdoptableBrowse: () => ({ data: { listings: mockAdoptionListings } }),
   useApplyForAdoption: () => ({ mutateAsync: jest.fn(), isPending: false }),
   useAdoptionCheckout: () => ({ mutateAsync: jest.fn(), isPending: false }),
+  useDonationOptions: () => ({ data: { mercadopago: true, transfer: null } }),
   // Ticket B2 — walk packages + prepaid balance.
   useWalkCredits: () => ({ data: { remaining: 0 } }),
   useBuyWalkPackage: () => ({ mutateAsync: jest.fn(), isPending: false }),

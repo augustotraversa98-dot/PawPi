@@ -37,7 +37,13 @@ const PROFILE_FIELDS = [
   // the slot engine composes "09:00" correctly. IANA-validated below before it reaches the SET
   // list; a bad zone would break slot math for every booking.
   "time_zone",
+  // A shelter's bank-transfer donation details (0206): the alias, CBU or CVU shown with a copy button under
+  // "Donar a este lugar". Free text up to 300 characters; an empty string clears it (stored NULL).
+  "donation_info",
 ];
+
+const DONATION_INFO_MAX = 300;
+const UNDEFINED_COLUMN = "42703";
 
 // Is `tz` a real IANA time zone? Intl throws a RangeError for anything the platform's
 // time-zone database doesn't know, so a successful construction is the validation.
@@ -150,6 +156,21 @@ async function PATCH(request, { params }) {
       );
     }
 
+    // donation_info (0206): text or null, trimmed, at most 300 characters; blank → NULL so the app hides it.
+    if (body.donation_info !== undefined) {
+      if (body.donation_info !== null && typeof body.donation_info !== "string") {
+        return Response.json({ error: "donation_info must be text" }, { status: 400 });
+      }
+      const info = (body.donation_info ?? "").trim();
+      if (info.length > DONATION_INFO_MAX) {
+        return Response.json(
+          { error: `donation_info must be at most ${DONATION_INFO_MAX} characters`, code: "donation_info_too_long" },
+          { status: 400 },
+        );
+      }
+      body.donation_info = info === "" ? null : info;
+    }
+
     // Re-validate slug uniqueness if it changed — exclude this provider so a
     // no-op slug write doesn't collide with itself.
     if (body.slug !== undefined) {
@@ -199,6 +220,13 @@ async function PATCH(request, { params }) {
   } catch (error) {
     if (error.status === 403) {
       return Response.json({ error: error.message }, { status: 403 });
+    }
+    // A column this deploy knows but the database doesn't yet (donation_info before 0206 is applied).
+    if (error?.code === UNDEFINED_COLUMN) {
+      return Response.json(
+        { error: "This setting isn't available yet. Please try again later.", code: "not_available_yet" },
+        { status: 409 },
+      );
     }
     console.error("[PATCH /api/providers/[id]] Error:", error.message);
     return Response.json({ error: "Failed to update provider" }, { status: 500 });

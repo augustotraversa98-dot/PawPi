@@ -16,6 +16,8 @@ import {
   ChevronDown,
   ChevronRight,
   MessageSquare,
+  HeartHandshake,
+  CheckCircle2,
 } from "lucide-react";
 import { toast } from "sonner";
 import {
@@ -27,6 +29,9 @@ import {
   useAdoptionApplications,
   useReviewAdoptionApplication,
   useOpenAdoptionApplicantThread,
+  useProvider,
+  useUpdateProviderProfile,
+  usePaymentAccounts,
 } from "../hooks/useProviders";
 import { COLORS } from "../lib/colors";
 import ImageUploader from "./ImageUploader";
@@ -223,7 +228,97 @@ export default function ProviderAdoption({ providerId }) {
         {t.applicationsHeading}
       </h2>
       <ApplicationList providerId={providerId} />
+
+      <h2 className="mb-3 mt-10 text-sm font-bold uppercase tracking-wide text-[#7A6254]">
+        {t.donations.heading}
+      </h2>
+      <DonationsCard providerId={providerId} />
     </div>
+  );
+}
+
+// "Donar a este lugar" on the app's pet page offers what is set here: Mercado Pago (when connected, on Ventas;
+// PawPi takes no commission on a donation) and/or the place's own transfer details (alias, CBU or CVU), shown
+// with a copy button. With neither, the app hides the button.
+const DONATION_INFO_MAX = 300;
+function DonationsCard({ providerId }) {
+  const { t, lang } = useProviderCopy(adoptionCopy);
+  const navigate = useNavigate();
+  const { data } = useProvider(providerId);
+  const { data: accounts } = usePaymentAccounts(providerId);
+  const save = useUpdateProviderProfile(providerId);
+  const saved = data?.provider?.donation_info ?? "";
+  const [draft, setDraft] = useState(null); // null = untouched, follows the saved value
+  const value = draft ?? saved;
+  const mpConnected = accounts?.accounts?.mercadopago?.connected === true;
+
+  const submit = async (e) => {
+    e.preventDefault();
+    try {
+      await save.mutateAsync({ donation_info: value.trim() });
+      setDraft(null);
+      toast.success(value.trim() ? t.donations.saved : t.donations.cleared);
+    } catch (err) {
+      toast.error(serverErrorMessage(err, lang, t.donations.saveFailed, adoptionCopy));
+    }
+  };
+
+  return (
+    <form
+      onSubmit={submit}
+      className="rounded-2xl border p-4"
+      style={{ borderColor: COLORS.peach, backgroundColor: "#fff" }}
+    >
+      <div className="flex items-start gap-3">
+        <HeartHandshake className="mt-0.5 h-5 w-5 shrink-0" style={{ color: COLORS.coral }} />
+        <p className="text-sm text-[#7A6254]">{t.donations.body}</p>
+      </div>
+
+      <div className="mt-4 rounded-xl p-3" style={{ backgroundColor: COLORS.peach }}>
+        <p className="text-sm font-semibold text-[#3B241B]">{t.donations.mpTitle}</p>
+        {mpConnected ? (
+          <p className="mt-1 flex items-center gap-1.5 text-sm text-[#3B241B]">
+            <CheckCircle2 className="h-4 w-4" style={{ color: COLORS.coral }} />
+            {t.donations.mpOn}
+          </p>
+        ) : (
+          <p className="mt-1 text-sm text-[#7A6254]">
+            {t.donations.mpOff}{" "}
+            <button
+              type="button"
+              onClick={() => navigate("/provider/sales")}
+              className="font-semibold underline"
+              style={{ color: COLORS.coral }}
+            >
+              {t.donations.mpConnect}
+            </button>
+          </p>
+        )}
+      </div>
+
+      <label className="mt-4 block text-sm font-semibold text-[#3B241B]" htmlFor="donation-info">
+        {t.donations.transferLabel}
+      </label>
+      <p className="text-xs text-[#7A6254]">{t.donations.transferHint}</p>
+      <textarea
+        id="donation-info"
+        value={value}
+        onChange={(e) => setDraft(e.target.value)}
+        maxLength={DONATION_INFO_MAX}
+        placeholder={t.donations.transferPlaceholder}
+        rows={2}
+        className="mt-2 w-full rounded-lg border px-3 py-2 text-sm"
+        style={{ borderColor: COLORS.peach }}
+      />
+      <button
+        type="submit"
+        disabled={save.isPending || draft === null || draft.trim() === saved}
+        className="mt-3 inline-flex items-center gap-2 rounded-lg px-4 py-2 text-sm font-semibold text-white disabled:opacity-60"
+        style={{ backgroundColor: COLORS.coral }}
+      >
+        {save.isPending ? t.donations.saving : t.donations.save}
+      </button>
+    </form>
   );
 }
 

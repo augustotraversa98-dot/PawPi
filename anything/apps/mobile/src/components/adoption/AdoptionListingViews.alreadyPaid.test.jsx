@@ -6,6 +6,7 @@ jest.mock("@/hooks/useProviders", () => ({
   useApplyForAdoption: () => ({ mutateAsync: jest.fn(), isPending: false }),
   useStartThread: () => ({ mutate: jest.fn(), isPending: false }),
   useAdoptionCheckout: () => ({ mutateAsync: mockCheckout, isPending: false }),
+  useDonationOptions: () => ({ data: { mercadopago: true, transfer: null } }),
   useAdoptionFavorites: () => ({ data: [] }),
   useToggleAdoptionFavorite: () => ({ mutate: jest.fn(), isPending: false }),
 }));

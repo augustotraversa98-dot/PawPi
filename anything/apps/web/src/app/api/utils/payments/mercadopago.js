@@ -133,7 +133,9 @@ export async function createCheckout({ order, account, idempotencyKey, payer }) 
     // ambiguous "rail is missing env keys" 503.
     throw new ProviderPaymentAccountError(RAIL, 'not_connected');
   }
-  const fee = commissionCents(order.amount_cents);
+  // A DONATION goes 100% to the place: PawPi takes no commission on it (Mercado Pago's own processing fee still
+  // applies, charged by Mercado Pago to the seller as on any payment). Every other kind uses the platform rate.
+  const fee = order.kind === 'donation' ? 0 : commissionCents(order.amount_cents);
   // Richer item metadata (id/description/category_id) improves MercadoPago's "Calidad de
   // integración" score. All ADDITIVE — amounts and the split (marketplace_fee) are
   // untouched.

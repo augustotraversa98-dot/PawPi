@@ -229,6 +229,17 @@ describe('createCheckout notification_url (webhook wiring)', () => {
     expect(bodyOfLastCall().marketplace_fee).toBe(250);
   });
 
+  it('a DONATION takes no commission: no marketplace_fee even with a commission configured, 0 recorded', async () => {
+    process.env.PLATFORM_COMMISSION_BPS = '500'; // 5% on everything else
+    const res = await createCheckout({
+      order: { id: 43, amount_cents: 500000, currency: 'ARS', kind: 'donation' },
+      account: { access_token: 'provider-token' },
+      idempotencyKey: 'order-43',
+    });
+    expect(bodyOfLastCall()).not.toHaveProperty('marketplace_fee');
+    expect(res.commissionCents).toBe(0);
+  });
+
   it('webhookUrl builds the public endpoint from a https APP_BASE_URL and strips trailing slash', () => {
     process.env.APP_BASE_URL = 'https://pawpi.info/';
     expect(webhookUrl()).toBe('https://pawpi.info/api/payments/webhooks/mercadopago');

@@ -14,6 +14,7 @@ let mockBrowse; // { listings, sort } for the 2.86 unified browse grid
 let mockSingleListing; // the 2.56 single-listing fetch result (or null for 404)
 let mockApply; // captures the apply mutation (ticket 2.57 requested_placement)
 let mockCheckout; // captures the donation / fee checkout
+let mockDonation; // { mercadopago, transfer } — how the place takes donations
 let mockLocationStatus; // 'granted' | 'denied'
 
 // The shared apply views (AdoptionListingViews) now render their CTA off the real English
@@ -52,6 +53,7 @@ jest.mock("@/components/RefreshableScrollView", () => {
   return { RefreshableScrollView: ({ children }) => <View>{children}</View> };
 });
 jest.mock("@/components/Providers/RatingBadge", () => () => null);
+jest.mock("expo-clipboard", () => ({ setStringAsync: jest.fn(() => Promise.resolve()) }));
 jest.mock("@/hooks/useProviders", () => ({
   useDiscoverProviders: () => ({ data: mockPlaces, isLoading: false, isError: false, refetch: jest.fn() }),
   useAdoptableBrowse: () => ({ data: mockBrowse, isLoading: false, isError: false, refetch: jest.fn() }),
@@ -66,6 +68,7 @@ jest.mock("@/hooks/useProviders", () => ({
   useAdoptionFavorites: () => ({ data: [] }),
   useToggleAdoptionFavorite: () => ({ mutate: jest.fn() }),
   useAdoptionCheckout: () => ({ mutateAsync: mockCheckout }),
+  useDonationOptions: () => ({ data: mockDonation }),
   useStartThread: () => ({ mutate: jest.fn(), isPending: false }),
 }));
 
@@ -91,6 +94,7 @@ beforeEach(() => {
   mockPlaces = []; // no places → browse renders no listings, so "Rex" can only come from the modal
   mockApply = jest.fn(() => Promise.resolve({ application: { id: 1 } }));
   mockCheckout = jest.fn(() => Promise.resolve({}));
+  mockDonation = { mercadopago: true, transfer: null }; // the place has connected Mercado Pago
   mockLocationStatus = "denied"; // default: no GPS → fall back to most-recent
 });
 
@@ -363,6 +367,37 @@ test.each(["49,905", "cincuenta", "0", ""])(
     expect(mockCheckout).not.toHaveBeenCalled();
   },
 );
+
+// ── Where "Donate to this place" leads: Mercado Pago, the place's own transfer details, both, or neither ──
+test("no Mercado Pago and no transfer details → no donate button (no dead buttons)", async () => {
+  mockParams = { listingId: "5", providerId: "3" };
+  mockDonation = { mercadopago: false, transfer: null };
+  const { findByText, queryByText, queryByTestId } = render(<AdoptionScreen />);
+  await findByText("Support the shelter");
+  expect(queryByText("Donate to this place")).toBeNull();
+  expect(queryByTestId("donate-transfer")).toBeNull();
+});
+
+test("transfer details only: shown with a copy button, no Mercado Pago button", async () => {
+  const Clipboard = require("expo-clipboard");
+  mockParams = { listingId: "5", providerId: "3" };
+  mockDonation = { mercadopago: false, transfer: "Alias: mi.refugio" };
+  const { findByText, queryByText, getByText } = render(<AdoptionScreen />);
+  await findByText("Donate by bank transfer");
+  expect(getByText("Alias: mi.refugio")).toBeTruthy();
+  expect(queryByText("Donate to this place")).toBeNull();
+  fireEvent.press(getByText("Copy transfer details"));
+  await waitFor(() => expect(Clipboard.setStringAsync).toHaveBeenCalledWith("Alias: mi.refugio"));
+  await findByText("Copied");
+});
+
+test("both: the Mercado Pago button and the transfer details show together", async () => {
+  mockParams = { listingId: "5", providerId: "3" };
+  mockDonation = { mercadopago: true, transfer: "CBU 123" };
+  const { findByText, getByText } = render(<AdoptionScreen />);
+  await findByText("Donate to this place");
+  expect(getByText("CBU 123")).toBeTruthy();
+});
 
 // ── Android: RN's Alert.prompt is a silent no-op there, so Donate opens an inline amount field ──
 describe("donation on Android", () => {
