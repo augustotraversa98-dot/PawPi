@@ -771,6 +771,18 @@ const BASE_PAGES = [
           q: "¿Mi equipo puede usar la misma cuenta?",
           a: "Cada persona entra con su propia cuenta. Las invitás desde la sección Equipo del panel.",
         },
+        {
+          q: "¿Cuánto cuesta sumar mi negocio?",
+          a: "Hoy no tiene costo: crear la cuenta, publicar tu ficha y usar el panel web son gratis.",
+        },
+        {
+          q: "¿PawPi se queda con una comisión de mis cobros?",
+          a: "Hoy no. Mercado Pago cobra su propia tarifa de procesamiento, y en Ventas ves lo bruto, lo neto y los reembolsos de cada transacción.",
+        },
+        {
+          q: "¿Mi negocio puede tener su propio sitio web?",
+          a: "Sí: desde el panel publicás un sitio en www.pawpi.info/sitio/tu-negocio con tus servicios, productos, horarios y reseñas.",
+        },
       ],
     },
     en: {
@@ -808,6 +820,18 @@ const BASE_PAGES = [
         {
           q: "Can my team use the same account?",
           a: "Each person signs in with their own account. Invite them from the panel's Staff section.",
+        },
+        {
+          q: "What does it cost to add my business?",
+          a: "Nothing today: creating the account, listing your business and using the web panel are free.",
+        },
+        {
+          q: "Does PawPi take a commission on what I charge?",
+          a: "Not today. Mercado Pago charges its own processing fee, and Sales shows the gross, the net and the refunds of every transaction.",
+        },
+        {
+          q: "Can my business have its own website?",
+          a: "Yes: from the panel you publish a site at www.pawpi.info/sitio/your-business with your services, products, hours and reviews.",
         },
       ],
     },
@@ -849,6 +873,26 @@ const BASE_PAGES = [
           q: "¿Los clientes pueden pedir turno desde la app?",
           a: "Sí. Los pedidos llegan a la sección Reservas de tu panel y los confirmás desde ahí.",
         },
+        {
+          q: "¿Cuánto le cuesta a una veterinaria?",
+          a: "Hoy nada: la ficha y el panel son gratis, y PawPi no cobra comisión sobre tus turnos. Si cobrás por Mercado Pago, Mercado Pago cobra su propia tarifa.",
+        },
+        {
+          q: "¿Puedo emitir recetas con los datos que pide SENASA?",
+          a: "Sí. Desde la historia clínica emitís la receta con los datos de la receta electrónica de SENASA y el dueño la ve en su app. PawPi no reemplaza a SIGTRAZAVET.",
+        },
+        {
+          q: "¿Qué cargo en una historia clínica compartida?",
+          a: "Notas de consulta, vacunas con fecha, vencimiento y lote, estudios de laboratorio con sus resultados, y documentos en PDF o foto de hasta 10 MB. En una historia compartida no se borra nada.",
+        },
+        {
+          q: "¿Y si la familia revoca el acceso?",
+          a: "Dejás de ver la historia en ese momento. Lo que cargaste sigue en la historia de la mascota, con tu nombre, y podés volver a pedir acceso.",
+        },
+        {
+          q: "¿Y los clientes que no usan la app?",
+          a: "Cargás el turno a mano en el calendario del panel y le avisás por mail. No necesita tener PawPi para que lo atiendas.",
+        },
       ],
     },
     en: {
@@ -881,6 +925,26 @@ const BASE_PAGES = [
         {
           q: "Can clients book from the app?",
           a: "Yes. Requests arrive in your panel's Bookings section and you confirm them there.",
+        },
+        {
+          q: "What does it cost a vet clinic?",
+          a: "Nothing today: the listing and the panel are free, and PawPi takes no commission on your appointments. If you charge through Mercado Pago, Mercado Pago charges its own fee.",
+        },
+        {
+          q: "Can I issue prescriptions with the fields SENASA requires?",
+          a: "Yes. From the medical record you issue the prescription with the fields of SENASA's electronic prescription and the owner sees it in their app. PawPi does not replace SIGTRAZAVET.",
+        },
+        {
+          q: "What can I add to a shared medical record?",
+          a: "Visit notes, vaccines with date, due date and batch, lab results, and documents as PDF or a photo up to 10 MB. Nothing is ever deleted from a shared record.",
+        },
+        {
+          q: "What if the family revokes access?",
+          a: "You stop seeing the record at that moment. What you added stays in the pet's record under your name, and you can request access again.",
+        },
+        {
+          q: "What about clients who don't use the app?",
+          a: "You add the appointment by hand in the panel's calendar and email them. They don't need PawPi for you to see them.",
         },
       ],
     },
@@ -1233,6 +1297,22 @@ const BASE_PAGES = [
           q: "¿Dónde veo los pedidos?",
           a: "En la sección Productos del panel web, junto con el stock.",
         },
+        {
+          q: "¿Cuánto cuesta y qué comisión me cobran?",
+          a: "Hoy la ficha y el panel son gratis, y PawPi no cobra comisión sobre tus ventas. Mercado Pago cobra su propia tarifa de procesamiento.",
+        },
+        {
+          q: "¿Cómo cobro los pedidos?",
+          a: "Conectás tu cuenta de Mercado Pago desde el panel y cobrás productos, señas y turnos. En Ventas ves ingresos, reembolsos y liquidaciones.",
+        },
+        {
+          q: "¿Los dueños ven lo que tengo en stock?",
+          a: "Sí: tu catálogo muestra el stock, y en el directorio de negocios se puede filtrar por productos disponibles.",
+        },
+        {
+          q: "¿Mi tienda puede tener su propia página web?",
+          a: "Sí: desde el panel publicás un sitio en www.pawpi.info/sitio/tu-negocio con tus productos, horarios y reseñas.",
+        },
       ],
     },
     en: {
@@ -1264,6 +1344,174 @@ const BASE_PAGES = [
         {
           q: "Where do I see orders?",
           a: "In the web panel's Products section, next to your stock.",
+        },
+        {
+          q: "What does it cost, and what commission do you take?",
+          a: "Today the listing and the panel are free, and PawPi takes no commission on your sales. Mercado Pago charges its own processing fee.",
+        },
+        {
+          q: "How do I get paid for orders?",
+          a: "Connect your Mercado Pago account from the panel and charge for products, deposits and appointments. Sales shows revenue, refunds and payouts.",
+        },
+        {
+          q: "Do owners see what I have in stock?",
+          a: "Yes: your catalogue shows stock, and the business directory can filter for products available now.",
+        },
+        {
+          q: "Can my shop have its own website?",
+          a: "Yes: from the panel you publish a site at www.pawpi.info/sitio/your-business with your products, hours and reviews.",
+        },
+      ],
+    },
+  },
+  // ───────────────────────── Business FAQ ─────────────────────────
+  // The questions a vet or a shop asks BEFORE signing up, answered on one page an agent can quote. Every answer
+  // describes what the panel does today (app/provider, lib/help/articles.js, utils/payments/config.js): the
+  // platform commission defaults to 0 bps until it is configured, so "no commission today" is the honest answer,
+  // and nothing here promises a plan, a price or a feature that is not live.
+  {
+    slug: "negocios/preguntas-frecuentes",
+    path: "/negocios/preguntas-frecuentes",
+    group: "business",
+    image: null,
+    related: ["negocios", "negocios/veterinarias", "negocios/pet-shops", "negocios/receta-veterinaria-senasa"],
+    es: {
+      menu: "Preguntas frecuentes de negocios",
+      title: "Preguntas frecuentes de negocios: costos, comisiones, turnos y datos | PawPi",
+      description:
+        "Lo que preguntan veterinarias y pet shops antes de sumarse a PawPi: cuánto cuesta, comisiones, turnos, historia clínica, recetas de SENASA, catálogo y datos.",
+      eyebrow: "Para negocios",
+      h1: "Preguntas frecuentes de veterinarias, pet shops y servicios",
+      intro:
+        "Costos, comisiones, turnos, historia clínica, recetas, catálogo y datos: lo que nos preguntan antes de sumar su negocio a PawPi, respondido con lo que el panel hace hoy.",
+      what: "Esta página responde las preguntas que llegan desde veterinarias, pet shops, paseadores, guarderías, peluquerías, adiestradores y refugios antes de crear su cuenta en PawPi. Cada respuesta describe lo que el panel web hace hoy. Si buscás el paso a paso de una función, está en la ayuda para negocios, en www.pawpi.info/negocios/ayuda.",
+      steps: [
+        { title: "Creá tu cuenta de negocio", body: "En www.pawpi.info, o reclamá la ficha de tu negocio desde la app." },
+        { title: "Armá tu ficha", body: "Servicios, precios, horarios y ubicaciones, o importá tu lista de precios." },
+        { title: "Recibí turnos y mensajes", body: "Los dueños te piden turno desde la app y te escriben al panel." },
+        { title: "Mirá la ayuda", body: "El paso a paso de cada función está en /negocios/ayuda." },
+      ],
+      bullets: [
+        "Publicar tu ficha y usar el panel web no tienen costo hoy.",
+        "PawPi hoy no te cobra comisión por tus reservas ni por tus ventas.",
+        "Podés cargar un turno a mano para un cliente que no usa la app.",
+        "La historia clínica es de la familia: la ves con su permiso, y cada carga queda con tu nombre.",
+        "Catálogo y lista de precios importables desde un PDF, Excel o CSV.",
+      ],
+      faq: [
+        {
+          q: "¿Cuánto cuesta publicar mi negocio en PawPi?",
+          a: "Hoy no tiene costo: crear la cuenta, publicar tu ficha y usar el panel web son gratis.",
+        },
+        {
+          q: "¿PawPi se queda con una comisión de lo que cobro?",
+          a: "Hoy PawPi no cobra comisión sobre tus reservas ni tus ventas; Mercado Pago cobra su propia tarifa de procesamiento. En Ventas, cada transacción muestra la comisión de PawPi, si corresponde, y lo que te queda neto. Las donaciones a refugios nunca pagan comisión de PawPi.",
+        },
+        {
+          q: "¿Mis clientes necesitan la app para sacar turno?",
+          a: "Para pedirte turno desde PawPi, sí. Pero vos podés cargar un turno a mano en el calendario para alguien que no usa la app y avisarle por mail.",
+        },
+        {
+          q: "¿Puedo ver la historia clínica de una mascota?",
+          a: "Solo con el permiso de la familia. Desde Historias clínicas pedís acceso y, cuando lo aprueban, ves lo que eligieron compartir y por cuánto tiempo. Si lo revocan, dejás de verla; lo que cargaste queda en la historia de la mascota con tu nombre.",
+        },
+        {
+          q: "¿De quién son los datos?",
+          a: "La ficha de tu negocio, tus servicios y tu catálogo son tuyos. La historia clínica es de la familia que tiene la mascota en su app: vos la ves mientras te la comparta.",
+        },
+        {
+          q: "¿Puedo emitir recetas listas para SENASA?",
+          a: "Sí. Desde la historia clínica emitís la receta con los datos que pide la receta electrónica de SENASA, y el dueño la ve en su app. PawPi no reemplaza a SIGTRAZAVET.",
+        },
+        {
+          q: "¿Tengo que cargar mis productos y precios a mano?",
+          a: "No. Subí tu lista de precios en PDF, Excel o CSV y PawPi te propone el catálogo para que lo revises antes de guardarlo.",
+        },
+        {
+          q: "¿Puedo usar la agenda que ya tengo?",
+          a: "Sí: conectá tu Google Calendar o tu Outlook y los horarios ocupados en ese calendario dejan de poder reservarse en PawPi.",
+        },
+        {
+          q: "¿Puedo tener varias sucursales y sumar a mi equipo?",
+          a: "Sí. Cargás tus ubicaciones en la ficha, y cada persona de tu equipo entra con su propia cuenta y el rol que le des desde Equipo.",
+        },
+        {
+          q: "¿Esto me ayuda a aparecer en Google y en respuestas de IA?",
+          a: "Tu negocio puede publicar su propio sitio en www.pawpi.info/sitio/tu-negocio, que también responde en Markdown y en JSON para los asistentes de IA. La guía «Visibilidad en Google e IA» explica qué podés hacer vos.",
+        },
+        {
+          q: "¿El panel está en inglés?",
+          a: "Sí: PawPi está en español (Argentina) y en inglés, tanto la app como el panel web.",
+        },
+      ],
+    },
+    en: {
+      menu: "Business FAQ",
+      title: "Business FAQ: costs, commission, bookings and data | PawPi",
+      description:
+        "What vet clinics and pet shops ask before joining PawPi: what it costs, commission, bookings, medical records, SENASA prescriptions, catalogue and data.",
+      eyebrow: "For businesses",
+      h1: "Questions from vet clinics, pet shops and services",
+      intro:
+        "Costs, commission, bookings, medical records, prescriptions, catalogue and data: what businesses ask before joining PawPi, answered with what the panel does today.",
+      what: "This page answers the questions that come from vet clinics, pet shops, walkers, daycares, groomers, trainers and shelters before they create a PawPi account. Every answer describes what the web panel does today. For the step by step of a feature, see the business help center at www.pawpi.info/negocios/ayuda.",
+      steps: [
+        { title: "Create your business account", body: "At www.pawpi.info, or claim your business listing from the app." },
+        { title: "Build your listing", body: "Services, prices, hours and locations, or import your price list." },
+        { title: "Take bookings and messages", body: "Owners request appointments from the app and write to your panel." },
+        { title: "Check the help center", body: "The step by step for each feature is at /negocios/ayuda." },
+      ],
+      bullets: [
+        "Listing your business and using the web panel cost nothing today.",
+        "PawPi takes no commission on your bookings or sales today.",
+        "You can add an appointment by hand for a client who doesn't use the app.",
+        "The medical record belongs to the family: you see it with their permission, and every entry carries your name.",
+        "Catalogue and price list import from a PDF, Excel or CSV.",
+      ],
+      faq: [
+        {
+          q: "What does it cost to list my business on PawPi?",
+          a: "Nothing today: creating the account, listing your business and using the web panel are free.",
+        },
+        {
+          q: "Does PawPi take a commission on what I charge?",
+          a: "PawPi takes no commission on your bookings or sales today; Mercado Pago charges its own processing fee. In Sales, each transaction shows PawPi's commission, if any, and what you keep net. Donations to shelters never carry a PawPi commission.",
+        },
+        {
+          q: "Do my clients need the app to book?",
+          a: "To request an appointment through PawPi, yes. But you can add an appointment by hand in the calendar for someone who doesn't use the app, and email them about it.",
+        },
+        {
+          q: "Can I see a pet's medical record?",
+          a: "Only with the family's permission. From Medical records you request access and, once they approve, you see the parts they chose to share and for how long. If they revoke it you stop seeing it; what you added stays in the pet's record under your name.",
+        },
+        {
+          q: "Who owns the data?",
+          a: "Your business listing, your services and your catalogue are yours. The medical record belongs to the family who keeps the pet in their app: you see it for as long as they share it.",
+        },
+        {
+          q: "Can I issue prescriptions ready for SENASA?",
+          a: "Yes. From the medical record you issue a prescription with the fields SENASA's electronic prescription requires, and the owner sees it in their app. PawPi does not replace SIGTRAZAVET.",
+        },
+        {
+          q: "Do I have to add every product and price by hand?",
+          a: "No. Upload your price list as a PDF, Excel or CSV and PawPi proposes the catalogue for you to review before saving.",
+        },
+        {
+          q: "Can I keep the calendar I already use?",
+          a: "Yes: connect your Google Calendar or Outlook and busy times in that calendar can no longer be booked on PawPi.",
+        },
+        {
+          q: "Can I have several locations and add my team?",
+          a: "Yes. You add your locations to the listing, and each person on your team signs in with their own account and the role you give them in Team.",
+        },
+        {
+          q: "Does this help me show up on Google and in AI answers?",
+          a: "Your business can publish its own site at www.pawpi.info/sitio/your-business, which also answers in Markdown and JSON for AI assistants. The guide on getting found in Google and AI answers explains what you can do yourself.",
+        },
+        {
+          q: "Is the panel available in English?",
+          a: "Yes: PawPi is in Spanish (Argentina) and English, both the app and the web panel.",
         },
       ],
     },
