@@ -67,7 +67,24 @@ export function stopQuestion(current) {
  */
 export async function sayLine({ text, locale, petId, speak, current, cancelled = () => false }) {
   if (!speak || !text) return;
-  const bytes = await fetchQuestionAudio({ text, locale, petId });
-  if (!bytes || cancelled()) return;
-  await playQuestion(bytes, current);
+  // Tats: "takes too long to answer". The first sentence is made on its own (short, so it comes back first) and starts
+  // playing while the rest is still being made: "Dale, anotamos eso." plays while "¿Qué día…?" is on its way.
+  const [first, rest] = splitFirstSentence(text);
+  const firstAudio = fetchQuestionAudio({ text: first, locale, petId });
+  const restAudio = rest ? fetchQuestionAudio({ text: rest, locale, petId }) : null;
+  const bytes = await firstAudio;
+  if (cancelled()) return;
+  if (bytes) await playQuestion(bytes, current);
+  if (!restAudio || cancelled()) return;
+  const more = await restAudio;
+  if (!more || cancelled()) return;
+  await playQuestion(more, current);
+}
+
+/** [first sentence, the rest] when the line has a short opening sentence worth saying first; else [text, ""]. */
+export function splitFirstSentence(text) {
+  const line = String(text || "").trim();
+  const match = line.match(/^(.{6,120}?[.!?…])\s+(\S[\s\S]*)$/);
+  if (!match) return [line, ""];
+  return [match[1].trim(), match[2].trim()];
 }

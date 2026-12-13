@@ -8,7 +8,13 @@ import { canUseSmartEntry } from "@/app/api/utils/smartEntry/access";
 import { isSmartEntryEnabled, smartEntryDisabledResponse } from "@/app/api/utils/smartEntry/config";
 import { maxAudioSeconds } from "@/app/api/utils/smartEntry/audio";
 import { readKeyterms } from "@/app/api/utils/smartEntry/keyterms";
-import { mintStreamingToken, STREAM_SAMPLE_RATE, streamingConfig, streamingUrl } from "@/app/api/utils/smartEntry/streaming";
+import {
+  CONVERSATION_MAX_SESSION_SECONDS,
+  mintStreamingToken,
+  STREAM_SAMPLE_RATE,
+  streamingConfig,
+  streamingUrl,
+} from "@/app/api/utils/smartEntry/streaming";
 import { emitAiCall, refusalOutcome } from "@/lib/telemetry/behaviourMetrics";
 
 // POST /api/smart-entry/stream { language?: "es"|"en", keyterms?: "Mango,Luna" }
@@ -26,7 +32,7 @@ import { emitAiCall, refusalOutcome } from "@/lib/telemetry/behaviourMetrics";
 
 const refuse = (status, code, error) => Response.json({ error, code }, { status });
 
-const prepare = withRequestContext(async (request) => {
+const prepare = withRequestContext(async (request, { conversation = false } = {}) => {
   const session = await auth();
   if (!session?.user?.id) return Response.json({ error: "Unauthorized" }, { status: 401 });
   const userId = await resolveUserId(session.user.id);
@@ -39,7 +45,8 @@ const prepare = withRequestContext(async (request) => {
   // asking AssemblyAI for the token used to wait for all of them. The person is signed in, allowed and verified by now, so
   // the token is asked for while the limits are checked. If a limit refuses, the token is dropped unseen (it expires in 30 s
   // and costs nothing; AssemblyAI bills session time, and only a returned token can open a session).
-  const token = mintStreamingToken(config).then(
+  // A conversation keeps one line open for all its turns (CONVERSATION_MAX_SESSION_SECONDS); one take, one short line.
+  const token = mintStreamingToken(config, conversation ? { maxSessionSeconds: CONVERSATION_MAX_SESSION_SECONDS } : undefined).then(
     (value) => ({ value }),
     (error) => ({ error }),
   );
@@ -72,12 +79,13 @@ async function handle(request, started) {
   const language = body.language ?? null;
   const badLanguage = language !== null && language !== "es" && language !== "en";
   const keyterms = readKeyterms(body.keyterms);
+  const conversation = body.conversation === true;
   if (badLanguage) {
     logOutcome(started, "bad_language");
     return refuse(400, "bad_language", "language must be en or es");
   }
 
-  const prepared = await prepare(request);
+  const prepared = await prepare(request, { conversation });
   if (prepared instanceof Response) {
     if (prepared.status === 429 || prepared.status === 403) emitAiCall("transcribe", refusalOutcome(prepared.status));
     logOutcome(started, `refused_${prepared.status}`);
@@ -91,7 +99,7 @@ async function handle(request, started) {
   }
   logOutcome(started, "ok");
   return Response.json({
-    url: streamingUrl(prepared.config, { token, language, keyterms }),
+    url: streamingUrl(prepared.config, { token, language, keyterms, conversation }),
     sampleRate: STREAM_SAMPLE_RATE,
     maxSeconds: maxAudioSeconds(),
   });

@@ -67,6 +67,25 @@ jest.mock("@/hooks/useVoiceInput", () => ({
   },
 }));
 
+// Phone-call mode: the live line (utils/smartEntry/liveConversation), faked.
+let mockHasLiveAudio = false;
+jest.mock("@/utils/smartEntry/liveAudio", () => ({ loadLiveAudio: () => (mockHasLiveAudio ? {} : null) }));
+let mockLines = [];
+let mockLineOpens = true;
+jest.mock("@/utils/smartEntry/liveConversation", () => ({
+  createLiveLine: (handlers) => {
+    const line = {
+      handlers,
+      open: jest.fn(async () => mockLineOpens),
+      listen: jest.fn(async () => true),
+      hold: jest.fn(async () => ""),
+      close: jest.fn(async () => ""),
+      isOpen: () => true,
+    };
+    mockLines.push(line);
+    return line;
+  },
+}));
 const mockSay = jest.fn(async () => {});
 const mockConverse = jest.fn();
 jest.mock("@/utils/smartEntry/api", () => ({ ...jest.requireActual("@/utils/smartEntry/api"), requestConverseTurn: (...a) => mockConverse(...a) }));
@@ -86,6 +105,9 @@ beforeEach(async () => {
   mockInfo = { known: true, enabled: true, voice: true, voiceProvider: "assemblyai", maxSeconds: 60, dailyTakes: 40 };
   mockVoice = makeVoice("recorded");
   mockSay.mockClear();
+  mockHasLiveAudio = false;
+  mockLines = [];
+  mockLineOpens = true;
   mockConverse.mockReset();
   mockConverse.mockResolvedValue({ ok: false, reason: "failed" });
   await AsyncStorage.clear();
@@ -566,4 +588,87 @@ test("drafts and saved lists show the latest 2 with Ver todos, and the examples 
   expect(screen.queryByText("Registrar el día")).toBeNull();
   fireEvent.press(screen.getByTestId("voice-tab-can-toggle"));
   expect(screen.getByText("Registrar el día")).toBeTruthy();
+});
+
+// Tats: "treat PawPi like a phone". One live line for the whole conversation; AssemblyAI says when a turn ended.
+describe("phone-call mode (live line)", () => {
+  beforeEach(() => {
+    mockHasLiveAudio = true;
+    mockInfo = { ...mockInfo, live: true };
+  });
+  const line = () => mockLines.at(-1);
+  async function startOnLine(screen) {
+    await AsyncStorage.setItem(voiceConsentKey(42, "recorded"), "granted");
+    await act(async () => {
+      fireEvent.press(screen.getByTestId("voice-tab-mic"));
+    });
+    await waitFor(() => expect(line()?.listen).toHaveBeenCalled());
+  }
+
+  test("one line for every turn: words show live, the end of a turn gets an answer, and it listens again on the same line", async () => {
+    mockConverse.mockResolvedValueOnce({ ok: true, say: "Dale, anotamos eso. ¿Qué día se la dieron?", done: false });
+    const screen = render(<VoiceTab />);
+    await startOnLine(screen);
+    expect(mockLines).toHaveLength(1);
+    expect(line().open).toHaveBeenCalledTimes(1);
+    expect(mockVoice.start).not.toHaveBeenCalled();
+    expect(screen.getByText("I'm listening. Take your time; tap when you're done.")).toBeTruthy();
+
+    act(() => line().handlers.onWords("Rex got the rabies"));
+    expect(screen.getByTestId("voice-tab-live-text")).toBeTruthy();
+    act(() => line().handlers.onTurnEnd("Rex got the rabies vaccine."));
+    // A short grace: words that go on keep the turn open.
+    expect(mockConverse).not.toHaveBeenCalled();
+    await waitFor(() => expect(mockConverse).toHaveBeenCalled(), { timeout: 2000 });
+    expect(line().hold).toHaveBeenCalled();
+    expect(mockConverse.mock.calls[0][0].turns.at(-1)).toEqual({ who: "owner", text: "Rex got the rabies vaccine." });
+    await waitFor(() => expect(said().at(-1)).toBe("Dale, anotamos eso. ¿Qué día se la dieron?"));
+    await waitFor(() => expect(line().listen).toHaveBeenCalledTimes(2));
+    expect(mockLines).toHaveLength(1);
+    expect(mockVoice.prefetch).not.toHaveBeenCalled();
+  });
+
+  test("a tap while listening ends the turn now", async () => {
+    const screen = render(<VoiceTab />);
+    await startOnLine(screen);
+    act(() => line().handlers.onWords("Rex ate 200 g"));
+    await act(async () => {
+      fireEvent.press(screen.getByTestId("voice-tab-mic"));
+    });
+    await waitFor(() => expect(mockConverse).toHaveBeenCalled());
+    expect(line().hold).toHaveBeenCalled();
+  });
+
+  test("pausing closes the line (nothing billed); a tap resumes on a new line", async () => {
+    const screen = render(<VoiceTab />);
+    await startOnLine(screen);
+    mockFocused = false;
+    setVoice(screen, {});
+    expect(line().close).toHaveBeenCalled();
+    mockFocused = true;
+    setVoice(screen, {});
+    expect(screen.getByTestId("voice-tab-paused")).toBeTruthy();
+    await act(async () => {
+      fireEvent.press(screen.getByTestId("voice-tab-mic"));
+    });
+    await waitFor(() => expect(mockLines).toHaveLength(2));
+    await waitFor(() => expect(mockLines[1].listen).toHaveBeenCalled());
+  });
+
+  test("Cancelar closes the line", async () => {
+    const screen = render(<VoiceTab />);
+    await startOnLine(screen);
+    fireEvent.press(screen.getByTestId("voice-tab-cancel"));
+    expect(line().close).toHaveBeenCalled();
+  });
+
+  test("no line (the server says no): each turn is its own take, as before", async () => {
+    const screen = render(<VoiceTab />);
+    await AsyncStorage.setItem(voiceConsentKey(42, "recorded"), "granted");
+    mockLineOpens = false;
+    await act(async () => {
+      fireEvent.press(screen.getByTestId("voice-tab-mic"));
+    });
+    await waitFor(() => expect(mockVoice.start).toHaveBeenCalled());
+  });
 });
