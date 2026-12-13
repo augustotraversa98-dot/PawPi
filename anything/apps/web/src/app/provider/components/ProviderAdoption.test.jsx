@@ -24,6 +24,9 @@ vi.mock("../hooks/useProviders", () => ({
   useAdoptionApplications: vi.fn(),
   useReviewAdoptionApplication: vi.fn(),
   useOpenAdoptionApplicantThread: vi.fn(),
+  useProvider: vi.fn(),
+  useUpdateProviderProfile: vi.fn(),
+  usePaymentAccounts: vi.fn(),
 }));
 
 import {
@@ -35,6 +38,9 @@ import {
   useAdoptionApplications,
   useReviewAdoptionApplication,
   useOpenAdoptionApplicantThread,
+  useProvider,
+  useUpdateProviderProfile,
+  usePaymentAccounts,
 } from "../hooks/useProviders";
 import ProviderAdoption from "./ProviderAdoption";
 
@@ -60,6 +66,9 @@ beforeEach(() => {
   useDeleteAdoptableListing.mockReturnValue(mutationStub());
   useRelistAdoptableListing.mockReturnValue(mutationStub());
   useReviewAdoptionApplication.mockReturnValue(mutationStub());
+  useProvider.mockReturnValue(queryStub({ provider: { id: 10, donation_info: null } }));
+  useUpdateProviderProfile.mockReturnValue(mutationStub());
+  usePaymentAccounts.mockReturnValue(queryStub({ accounts: {} }));
   useOpenAdoptionApplicantThread.mockReturnValue(
     mutationStub({ mutateAsync: vi.fn().mockResolvedValue({ thread: { id: 100 } }) }),
   );
@@ -479,5 +488,28 @@ describe("ProviderAdoption — applications grouped by dog + message", () => {
     // Decided → no review buttons, but Message stays.
     expect(screen.queryByText("Approve")).toBeNull();
     expect(screen.getByText("Message")).toBeTruthy();
+  });
+});
+
+describe("ProviderAdoption — donations", () => {
+  it("not connected: says so, links to Sales, and saves the trimmed transfer details", async () => {
+    const mutateAsync = vi.fn().mockResolvedValue({});
+    useUpdateProviderProfile.mockReturnValue(mutationStub({ mutateAsync }));
+    render(<ProviderAdoption providerId={10} />);
+    expect(screen.getByText("Donations")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Connect in Sales" }));
+    expect(navigateMock).toHaveBeenCalledWith("/provider/sales");
+    fireEvent.change(screen.getByLabelText("Bank transfer"), { target: { value: "  Alias: mi.refugio  " } });
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    expect(mutateAsync).toHaveBeenCalledWith({ donation_info: "Alias: mi.refugio" });
+  });
+
+  it("connected Mercado Pago and saved details show as they are", () => {
+    useProvider.mockReturnValue(queryStub({ provider: { id: 10, donation_info: "CBU 123" } }));
+    usePaymentAccounts.mockReturnValue(queryStub({ accounts: { mercadopago: { connected: true } } }));
+    render(<ProviderAdoption providerId={10} />);
+    expect(screen.getByText(/Connected\. Donors pick an amount/)).toBeInTheDocument();
+    expect(screen.getByLabelText("Bank transfer")).toHaveValue("CBU 123");
+    expect(screen.getByRole("button", { name: "Save" })).toBeDisabled();
   });
 });

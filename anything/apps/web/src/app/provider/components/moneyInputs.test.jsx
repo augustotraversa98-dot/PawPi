@@ -35,6 +35,8 @@ const hooks = vi.hoisted(() =>
       "useAdoptionApplications",
       "useReviewAdoptionApplication",
       "useOpenAdoptionApplicantThread",
+      "useUpdateProviderProfile",
+      "usePaymentAccounts",
       "useWalkPackages",
       "useCreateWalkPackage",
       "useUpdateWalkPackage",

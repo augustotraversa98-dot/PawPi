@@ -1,6 +1,6 @@
 // The adoption workspace (/provider/adoption): dog listings, application questions and applications.
 
-export const SAME_IN_BOTH = ["listing.video"];
+export const SAME_IN_BOTH = ["listing.video", "donations.mpTitle"];
 
 export default {
   en: {
@@ -118,6 +118,22 @@ export default {
       updateFailed: "Couldn't update the application",
       chatFailed: "Couldn't open the chat",
     },
+    donations: {
+      heading: "Donations",
+      body: "People can donate to your place from any of your pets' pages. The \"Donate to this place\" button offers what you set up here, and stays hidden until you set up at least one.",
+      mpTitle: "Mercado Pago",
+      mpOn: "Connected. Donors pick an amount and pay with Mercado Pago. PawPi takes no commission: all of it goes to you (Mercado Pago's own fee still applies).",
+      mpOff: "Not connected. Connect Mercado Pago so people can donate any amount in the app. PawPi takes no commission on donations.",
+      mpConnect: "Connect in Sales",
+      transferLabel: "Bank transfer",
+      transferHint: "Your alias, CBU or CVU, and the account holder's name. People see it with a button to copy it.",
+      transferPlaceholder: "e.g. Alias: my.shelter · Holder: My Shelter",
+      save: "Save",
+      saving: "Saving…",
+      saved: "Transfer details saved",
+      cleared: "Transfer details removed",
+      saveFailed: "Couldn't save the transfer details",
+    },
     server: {
       capability: "Provider does not have the 'adoption' capability",
       nameRequired: "name is required",
@@ -131,6 +147,8 @@ export default {
       applicationNotFound: "Application not found",
       notApprovable: "Application is not approvable (already decided?) or not authorized",
       notFound: "Not found",
+      donationInfoLong: "donation_info must be at most 300 characters",
+      notAvailableYet: "This setting isn't available yet. Please try again later.",
     },
   },
   es: {
@@ -247,6 +265,22 @@ export default {
       updateFailed: "No pudimos actualizar la solicitud",
       chatFailed: "No pudimos abrir el chat",
     },
+    donations: {
+      heading: "Donaciones",
+      body: "Las personas pueden donar a tu lugar desde la página de cualquiera de tus mascotas. El botón «Donar a este lugar» ofrece lo que configures acá, y no aparece hasta que configures al menos una opción.",
+      mpTitle: "Mercado Pago",
+      mpOn: "Conectado. Quien dona elige el monto y paga con Mercado Pago. PawPi no cobra comisión: todo va para vos (Mercado Pago cobra su propia comisión).",
+      mpOff: "Sin conectar. Conectá Mercado Pago para que puedan donar cualquier monto desde la app. PawPi no cobra comisión sobre las donaciones.",
+      mpConnect: "Conectar en Ventas",
+      transferLabel: "Transferencia bancaria",
+      transferHint: "Tu alias, CBU o CVU, y el nombre del titular. Lo ven con un botón para copiarlo.",
+      transferPlaceholder: "Ej.: Alias: mi.refugio · Titular: Mi Refugio",
+      save: "Guardar",
+      saving: "Guardando…",
+      saved: "Guardaste los datos de transferencia",
+      cleared: "Borraste los datos de transferencia",
+      saveFailed: "No pudimos guardar los datos de transferencia",
+    },
     server: {
       capability: "Este negocio no tiene activada la opción «Adopción».",
       nameRequired: "Falta el nombre.",
@@ -260,6 +294,8 @@ export default {
       applicationNotFound: "No encontramos la solicitud.",
       notApprovable: "No se puede aprobar la solicitud: puede que ya esté resuelta o que no tengas permiso.",
       notFound: "No encontramos lo que buscabas.",
+      donationInfoLong: "Los datos de transferencia pueden tener hasta 300 caracteres.",
+      notAvailableYet: "Esta opción todavía no está disponible. Probá de nuevo más tarde.",
     },
   },
 };

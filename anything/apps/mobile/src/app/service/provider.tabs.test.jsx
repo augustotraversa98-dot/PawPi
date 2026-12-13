@@ -55,6 +55,7 @@ jest.mock("@/hooks/useProviders", () => ({
   useAdoptableBrowse: () => ({ data: { listings: [] } }),
   useApplyForAdoption: () => ({ mutateAsync: jest.fn(), isPending: false }),
   useAdoptionCheckout: () => ({ mutateAsync: jest.fn(), isPending: false }),
+  useDonationOptions: () => ({ data: { mercadopago: true, transfer: null } }),
 }));
 
 import ProviderScreen from "./provider";

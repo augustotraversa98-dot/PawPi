@@ -25,6 +25,7 @@ import {
   useApplyForAdoption,
   useStartThread,
   useAdoptionCheckout,
+  useDonationOptions,
   useAdoptionFavorites,
   useToggleAdoptionFavorite,
 } from "@/hooks/useProviders";
@@ -33,6 +34,7 @@ import { isValidCoord } from "@/utils/walkBuddies";
 import { formatMoney, parseMoneyToCents } from "@/utils/money";
 import { friendlyErrorMessage } from "@/utils/appAlert";
 import { openUrlOrAlert } from "@/utils/openExternalUrl";
+import * as Clipboard from "expo-clipboard";
 
 // SHARED adoption listing views (ticket 2.97). The adoptable-dog card + the full detail/apply
 // modal, extracted verbatim from the Adoption browse screen (app/service/adoption.jsx) so the
@@ -199,6 +201,17 @@ export function ListingDetailModal({ data, onClose, router, hideShelterLink = fa
   const apply = useApplyForAdoption();
   const { mutate: startThread, isPending: startingThread } = useStartThread();
   const checkout = useAdoptionCheckout();
+  // Which ways this place takes donations (Mercado Pago and/or its own transfer details). Neither → no button.
+  const { data: donation } = useDonationOptions(place?.id);
+  const [transferCopied, setTransferCopied] = useState(false);
+  const copyTransfer = async () => {
+    try {
+      await Clipboard.setStringAsync(donation?.transfer ?? "");
+      setTransferCopied(true);
+    } catch {
+      Alert.alert(t("adoption.listing.donateTransferTitle"), t("common.pleaseTryAgain"));
+    }
+  };
   // Foster-vs-adopt intent (ticket 2.57) — only shown when the listing allows BOTH.
   const [placement, setPlacement] = useState("adopt");
   // Clear submitted/confirmation state (ticket 2.95): once the application posts, the CTA turns
@@ -449,50 +462,79 @@ export function ListingDetailModal({ data, onClose, router, hideShelterLink = fa
                   {t("adoption.listing.noFee")}
                 </Text>
               )}
-              <SecondaryButton
-                label={t("adoption.listing.donate")}
-                onPress={() =>
-                  Platform.OS === "ios"
-                    ? Alert.prompt(
-                        t("adoption.listing.donateTitle"),
-                        t("adoption.listing.donateBody"),
-                        submitDonation,
-                        "plain-text",
-                        "",
-                        "decimal-pad",
-                      )
-                    : setDonateOpen((open) => !open)
-                }
-                disabled={checkout.isPending}
-              />
-              {donateOpen ? (
-                <View testID="donate-amount" style={{ gap: SPACING.sm }}>
-                  <Text style={[TYPE.subhead, { color: COLORS.warmBrown, fontWeight: "600" }]}>
-                    {t("adoption.listing.donateBody")}
-                  </Text>
-                  <TextInput
-                    accessibilityLabel={t("adoption.listing.donateBody")}
-                    testID="donate-amount-input"
-                    value={donateText}
-                    onChangeText={setDonateText}
-                    keyboardType="decimal-pad"
-                    placeholderTextColor={COLORS.mutedBrown}
-                    style={{
-                      borderWidth: 1,
-                      borderColor: COLORS.peach,
-                      borderRadius: RADIUS.control,
-                      paddingHorizontal: SPACING.md,
-                      paddingVertical: SPACING.sm + 2,
-                      minHeight: 44,
-                      color: COLORS.warmBrown,
-                      backgroundColor: COLORS.card,
-                      ...TYPE.body,
-                    }}
-                  />
+              {donation?.mercadopago ? (
+                <>
                   <SecondaryButton
-                    label={t("adoption.listing.donateTitle")}
-                    onPress={() => submitDonation(donateText)}
+                    label={t("adoption.listing.donate")}
+                    onPress={() =>
+                      Platform.OS === "ios"
+                        ? Alert.prompt(
+                            t("adoption.listing.donateTitle"),
+                            t("adoption.listing.donateBody"),
+                            submitDonation,
+                            "plain-text",
+                            "",
+                            "decimal-pad",
+                          )
+                        : setDonateOpen((open) => !open)
+                    }
                     disabled={checkout.isPending}
+                  />
+                  {donateOpen ? (
+                    <View testID="donate-amount" style={{ gap: SPACING.sm }}>
+                      <Text style={[TYPE.subhead, { color: COLORS.warmBrown, fontWeight: "600" }]}>
+                        {t("adoption.listing.donateBody")}
+                      </Text>
+                      <TextInput
+                        accessibilityLabel={t("adoption.listing.donateBody")}
+                        testID="donate-amount-input"
+                        value={donateText}
+                        onChangeText={setDonateText}
+                        keyboardType="decimal-pad"
+                        placeholderTextColor={COLORS.mutedBrown}
+                        style={{
+                          borderWidth: 1,
+                          borderColor: COLORS.peach,
+                          borderRadius: RADIUS.control,
+                          paddingHorizontal: SPACING.md,
+                          paddingVertical: SPACING.sm + 2,
+                          minHeight: 44,
+                          color: COLORS.warmBrown,
+                          backgroundColor: COLORS.card,
+                          ...TYPE.body,
+                        }}
+                      />
+                      <SecondaryButton
+                        label={t("adoption.listing.donateTitle")}
+                        onPress={() => submitDonation(donateText)}
+                        disabled={checkout.isPending}
+                      />
+                    </View>
+                  ) : null}
+                </>
+              ) : null}
+              {donation?.transfer ? (
+                // The place's own transfer details (alias / CBU / CVU), selectable and one tap to copy.
+                <View
+                  testID="donate-transfer"
+                  style={{
+                    gap: SPACING.xs,
+                    padding: SPACING.md,
+                    borderRadius: RADIUS.card,
+                    backgroundColor: COLORS.card,
+                    borderWidth: 1,
+                    borderColor: COLORS.peach,
+                  }}
+                >
+                  <Text style={[TYPE.subhead, { color: COLORS.warmBrown, fontWeight: "600" }]}>
+                    {t("adoption.listing.donateTransferTitle")}
+                  </Text>
+                  <Text selectable testID="donate-transfer-info" style={[TYPE.body, { color: COLORS.warmBrown }]}>
+                    {donation.transfer}
+                  </Text>
+                  <SecondaryButton
+                    label={transferCopied ? t("adoption.listing.donateTransferCopied") : t("adoption.listing.donateTransferCopy")}
+                    onPress={copyTransfer}
                   />
                 </View>
               ) : null}

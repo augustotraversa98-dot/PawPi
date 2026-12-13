@@ -264,21 +264,6 @@ export default function ProviderProfile({ providerId }) {
           </Field>
 
           {/* The page address (it was "Identificador del enlace (slug)", first in this box). Rarely changed. */}
-          {/* Public business links (ticket 2.20) — optional. */}
-          <Field label={t.form.website} hint={t.form.optional}>
-            <input type="text" {...register("website_url")} className={inputCls} placeholder="https://…" />
-          </Field>
-          <Field label={t.form.instagram} hint={t.form.optional}>
-            <input type="text" {...register("instagram_url")} className={inputCls} placeholder="https://instagram.com/…" />
-          </Field>
-          <Field label={t.form.facebook} hint={t.form.optional}>
-            <input type="text" {...register("facebook_url")} className={inputCls} placeholder="https://facebook.com/…" />
-          </Field>
-          <Field label={t.form.googleMaps} hint={t.form.optional}>
-            <input type="text" {...register("google_maps_url")} className={inputCls} placeholder="https://maps.google.com/…" />
-          </Field>
-
-          {/* The page address (it was "Identificador del enlace (slug)", first in this box). Rarely changed. */}
           <Field
             label={t.form.slug}
             error={

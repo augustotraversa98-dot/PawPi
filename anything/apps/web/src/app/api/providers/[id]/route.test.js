@@ -331,3 +331,49 @@ describe('PATCH /api/providers/[id] — profile fields only', () => {
     expect(sql.unsafe).not.toHaveBeenCalled();
   });
 });
+
+describe('PATCH /api/providers/[id] — donation_info (0206)', () => {
+  const owner = () => {
+    auth.mockResolvedValue(SESSION);
+    sql.mockResolvedValueOnce([PROFILE_ROW]);
+    requireProviderRole.mockResolvedValue({ id: 1, role: 'owner' });
+  };
+
+  it('saves the trimmed transfer details', async () => {
+    owner();
+    sql.unsafe.mockResolvedValueOnce([{ id: 100, donation_info: 'alias refugio.patitas' }]);
+    const res = await PATCH(patchReq({ donation_info: '  alias refugio.patitas  ' }), PARAMS);
+    expect(res.status).toBe(200);
+    const [updateQuery, values] = sql.unsafe.mock.calls[0];
+    expect(updateQuery).toContain('donation_info =');
+    expect(values).toEqual(['alias refugio.patitas', '100']);
+  });
+
+  it('a blank value clears it (stored NULL, so the app hides it)', async () => {
+    owner();
+    sql.unsafe.mockResolvedValueOnce([{ id: 100, donation_info: null }]);
+    await PATCH(patchReq({ donation_info: '   ' }), PARAMS);
+    expect(sql.unsafe.mock.calls[0][1]).toEqual([null, '100']);
+  });
+
+  it('over 300 characters → 400, nothing written', async () => {
+    owner();
+    const res = await PATCH(patchReq({ donation_info: 'x'.repeat(301) }), PARAMS);
+    expect(res.status).toBe(400);
+    expect(sql.unsafe).not.toHaveBeenCalled();
+  });
+
+  it('a non-text value → 400', async () => {
+    owner();
+    const res = await PATCH(patchReq({ donation_info: 42 }), PARAMS);
+    expect(res.status).toBe(400);
+  });
+
+  it('before 0206 is applied (undefined column) → 409 not_available_yet, not a 500', async () => {
+    owner();
+    sql.unsafe.mockRejectedValueOnce(Object.assign(new Error('column "donation_info" does not exist'), { code: '42703' }));
+    const res = await PATCH(patchReq({ donation_info: 'CBU 123' }), PARAMS);
+    expect(res.status).toBe(409);
+    expect((await res.json()).code).toBe('not_available_yet');
+  });
+});
