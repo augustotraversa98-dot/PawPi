@@ -6,6 +6,8 @@ import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 
 import { POST } from "./route";
 import { auth } from "@/auth";
+import { requireProviderRole } from "@/app/api/utils/providerAuth";
+import { resolvePetLogOwner } from "@/app/api/utils/petLogAccess";
 
 vi.mock("@/auth", () => ({ auth: vi.fn() }));
 // Mocked sql → withRequestContext passes through and the rate limiter is a no-op (no real tx),
@@ -14,6 +16,10 @@ vi.mock("@/app/api/utils/sql", () => ({ default: vi.fn() }));
 vi.mock("@/app/api/utils/currentUser", () => ({ resolveUserId: vi.fn(async () => 7) }));
 vi.mock("@/app/api/utils/petLogAccess", () => ({
   resolvePetLogOwner: vi.fn(async () => ({ ownerUserId: 7, isOwner: true })),
+}));
+vi.mock("@/app/api/utils/providerAuth", () => ({
+  requireProviderRole: vi.fn(async () => ({ role: "staff" })),
+  ALL_PROVIDER_ROLES: ["owner", "admin", "staff"],
 }));
 
 const OLD_ENV = { ...process.env };
@@ -220,5 +226,64 @@ describe("POST /api/upload", () => {
     const res = await POST(req);
     expect(res.status).toBe(400);
     expect(fetchMock).not.toHaveBeenCalled();
+  });
+});
+
+// A BUSINESS's own private file: the vet import's source export, which carries the clinic's whole client list and so
+// must never land in the public bucket.
+describe("a private upload scoped to a business", () => {
+  const providerUpload = (file, providerId = "12") => ({
+    async formData() {
+      return {
+        get: (k) =>
+          k === "file" ? file : k === "visibility" ? "private" : k === "providerId" ? providerId : null,
+      };
+    },
+  });
+
+  it("goes to the private bucket under the provider's prefix and returns the key, not a URL", async () => {
+    auth.mockResolvedValue({ user: { id: "a" } });
+    const fetchMock = vi.spyOn(globalThis, "fetch").mockResolvedValue({ ok: true, text: async () => "" });
+    const res = await POST(providerUpload(fileLike({ type: "text/csv", name: "clientes.csv" })));
+    expect(res.status).toBe(200);
+    const body = await res.json();
+    expect(body.url).toBeUndefined();
+    expect(body.key).toMatch(/^providers\/12\/imports\/[a-f0-9-]+\.csv$/);
+    expect(fetchMock.mock.calls[0][0]).toContain("/object/media-private/providers/12/imports/");
+    expect(requireProviderRole).toHaveBeenCalledWith("12", 7, ["owner", "admin", "staff"]);
+  });
+
+  it("refuses someone who is not staff of that business", async () => {
+    auth.mockResolvedValue({ user: { id: "a" } });
+    requireProviderRole.mockRejectedValueOnce(Object.assign(new Error("Not staff"), { status: 403 }));
+    const fetchMock = vi.spyOn(globalThis, "fetch").mockResolvedValue({ ok: true, text: async () => "" });
+    const res = await POST(providerUpload(fileLike({ type: "text/csv", name: "clientes.csv" })));
+    expect(res.status).toBe(403);
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it("never asks a pet gate: a business file belongs to no pet", async () => {
+    auth.mockResolvedValue({ user: { id: "a" } });
+    vi.spyOn(globalThis, "fetch").mockResolvedValue({ ok: true, text: async () => "" });
+    await POST(providerUpload(fileLike({ type: "text/csv", name: "clientes.csv" })));
+    expect(resolvePetLogOwner).not.toHaveBeenCalled();
+  });
+
+  it("takes a 20 MB export, which the 10 MB medical cap would refuse", async () => {
+    auth.mockResolvedValue({ user: { id: "a" } });
+    vi.spyOn(globalThis, "fetch").mockResolvedValue({ ok: true, text: async () => "" });
+    const big = fileLike({ type: "text/csv", name: "historias.csv", bytes: new Uint8Array(20 * 1024 * 1024) });
+    expect((await POST(providerUpload(big))).status).toBe(200);
+  });
+
+  it("still refuses a file over 25 MB", async () => {
+    auth.mockResolvedValue({ user: { id: "a" } });
+    const big = fileLike({ type: "text/csv", name: "historias.csv", bytes: new Uint8Array(26 * 1024 * 1024) });
+    expect((await POST(providerUpload(big))).status).toBe(413);
+  });
+
+  it("still refuses a type the app does not accept", async () => {
+    auth.mockResolvedValue({ user: { id: "a" } });
+    expect((await POST(providerUpload(fileLike({ type: "text/html", name: "x.html" })))).status).toBe(400);
   });
 });

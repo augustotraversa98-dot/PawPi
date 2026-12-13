@@ -12,6 +12,7 @@ import {
   assertCareAccess,
   assertSharedFileAccess,
 } from "@/app/api/utils/careAccess";
+import { requireProviderRole } from "@/app/api/utils/providerAuth";
 
 vi.mock("@/auth", () => ({ auth: vi.fn() }));
 vi.mock("@/app/api/utils/currentUser", () => ({ resolveUserId: vi.fn() }));
@@ -26,6 +27,10 @@ vi.mock("@/app/api/utils/careAccess", () => ({
 vi.mock("@/app/api/utils/requestContext", () => ({
   withRequestContext: (fn) => fn,
   withSavepoint: (fn) => fn(),
+}));
+vi.mock("@/app/api/utils/providerAuth", () => ({
+  requireProviderRole: vi.fn(),
+  ALL_PROVIDER_ROLES: ["owner", "admin", "staff"],
 }));
 vi.mock("@/app/api/utils/mediaAccess", async (orig) => {
   const actual = await orig();
@@ -136,4 +141,47 @@ it("a medical_read grant never reaches the by-section check", async () => {
   createSignedMediaUrl.mockResolvedValue("https://sb/sign/x?token=y");
   await GET(req("pets/5/a.jpg", 12));
   expect(assertSharedFileAccess).not.toHaveBeenCalled();
+});
+
+// ── A business's own private file (providers/<id>/imports/…): the vet import's source file, which holds a whole
+// client list. No pet and no care-access grant are involved — only staff of that business may read it.
+describe("a key scoped to a business", () => {
+  it("302s for active staff of that provider, with no pet lookup at all", async () => {
+    requireProviderRole.mockResolvedValue({ role: "staff" });
+    createSignedMediaUrl.mockResolvedValue("https://sb/sign/media-private/providers/12/imports/a.csv?token=t");
+    const res = await GET(req("providers/12/imports/a.csv"));
+    expect(res.status).toBe(302);
+    expect(requireProviderRole).toHaveBeenCalledWith("12", 7, ["owner", "admin", "staff"]);
+    expect(resolvePetLogOwner).not.toHaveBeenCalled();
+    expect(assertCareAccess).not.toHaveBeenCalled();
+  });
+
+  it("403s staff of another business, and signs nothing", async () => {
+    requireProviderRole.mockRejectedValue(Object.assign(new Error("Not staff"), { status: 403 }));
+    const res = await GET(req("providers/12/imports/a.csv"));
+    expect(res.status).toBe(403);
+    expect(createSignedMediaUrl).not.toHaveBeenCalled();
+  });
+
+  it("ignores ?providerId: the key itself says which business the file belongs to", async () => {
+    requireProviderRole.mockRejectedValue(Object.assign(new Error("Not staff"), { status: 403 }));
+    expect((await GET(req("providers/12/imports/a.csv", 99))).status).toBe(403);
+    expect(requireProviderRole).toHaveBeenCalledWith("12", 7, ["owner", "admin", "staff"]);
+  });
+
+  it("refuses a folder the app does not issue", async () => {
+    expect((await GET(req("providers/12/secrets/a.csv"))).status).toBe(400);
+    expect(requireProviderRole).not.toHaveBeenCalled();
+  });
+
+  it("answers the mobile client's ?json=1 with the signed url", async () => {
+    requireProviderRole.mockResolvedValue({ role: "owner" });
+    createSignedMediaUrl.mockResolvedValue("https://sb/sign/x?token=y");
+    const res = await GET(
+      new Request("http://localhost/api/media?key=providers%2F12%2Fimports%2Fa.csv&json=1"),
+    );
+    expect(res.status).toBe(200);
+    expect((await res.json()).url).toBe("https://sb/sign/x?token=y");
+    expect(res.headers.get("Cache-Control")).toBe("no-store");
+  });
 });

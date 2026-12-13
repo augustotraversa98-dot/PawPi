@@ -4,6 +4,7 @@ import { withRequestContext } from "@/app/api/utils/requestContext";
 import { enforceRateLimit } from "@/app/api/utils/rateLimit";
 import { resolveUserId } from "@/app/api/utils/currentUser";
 import { resolvePetLogOwner } from "@/app/api/utils/petLogAccess";
+import { requireProviderRole, ALL_PROVIDER_ROLES } from "@/app/api/utils/providerAuth";
 import { isoMediaSeconds } from "@/app/api/utils/isoMediaLength";
 
 // A daily video moment is at most 30 s, all clips together (mobile utils/segmentedRecording MAX_VIDEO_MS). Recorders
@@ -23,6 +24,23 @@ export const privateUploadAccess = withRequestContext(async (_request, { authUse
   const access = await resolvePetLogOwner(userId, petId);
   if (access.error) {
     return Response.json({ error: access.error }, { status: access.status });
+  }
+  return null;
+});
+
+/** null when the caller is active staff of this business, else the Response to return. A business's own private file
+ *  (its client-and-patient export for the vet import) is scoped to the provider, not to any pet, so any active staff
+ *  member may store one — the same gate the clinic-file routes use. */
+export const providerUploadAccess = withRequestContext(async (_request, { authUserId, providerId }) => {
+  const userId = await resolveUserId(authUserId);
+  if (userId === null) {
+    return Response.json({ error: "User profile not found" }, { status: 404 });
+  }
+  try {
+    await requireProviderRole(providerId, userId, ALL_PROVIDER_ROLES);
+  } catch (e) {
+    const status = e?.status === 404 ? 404 : 403;
+    return Response.json({ error: e?.message ?? "Not allowed" }, { status });
   }
   return null;
 });

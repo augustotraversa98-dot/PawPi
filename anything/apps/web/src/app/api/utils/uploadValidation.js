@@ -25,6 +25,10 @@ export const MAX_PRIVATE_UPLOAD_BYTES = 10 * 1024 * 1024; // 10 MB
 
 export const MAX_VIDEO_UPLOAD_BYTES = 45 * 1024 * 1024;
 
+// A BUSINESS's own private file (its export of clients and patients for the vet import, its scanned histories). Not a
+// medical attachment on one pet, so the tighter private cap does not apply; it gets the same 25 MB as a public file.
+export const MAX_PROVIDER_PRIVATE_UPLOAD_BYTES = MAX_UPLOAD_BYTES;
+
 export const ALLOWED_VIDEO_MIME = new Set(["video/mp4", "video/quicktime"]);
 
 export const ALLOWED_UPLOAD_MIME = new Set([
@@ -106,12 +110,14 @@ export function resolveUploadType({ mimeType, filename, allowVideo = false } = {
 }
 
 /**
- * The byte cap for a validated type: videos get MAX_VIDEO_UPLOAD_BYTES, private files MAX_PRIVATE_UPLOAD_BYTES,
- * everything else MAX_UPLOAD_BYTES.
+ * The byte cap for a validated type: videos get MAX_VIDEO_UPLOAD_BYTES, a pet's private files
+ * MAX_PRIVATE_UPLOAD_BYTES, a business's own private files MAX_PROVIDER_PRIVATE_UPLOAD_BYTES, everything else
+ * MAX_UPLOAD_BYTES.
  */
-export function maxBytesFor(validation, { isPrivate = false } = {}) {
+export function maxBytesFor(validation, { isPrivate = false, scope = "pet" } = {}) {
   if (validation?.isVideo) return MAX_VIDEO_UPLOAD_BYTES;
-  return isPrivate ? MAX_PRIVATE_UPLOAD_BYTES : MAX_UPLOAD_BYTES;
+  if (!isPrivate) return MAX_UPLOAD_BYTES;
+  return scope === "provider" ? MAX_PROVIDER_PRIVATE_UPLOAD_BYTES : MAX_PRIVATE_UPLOAD_BYTES;
 }
 
 /**
@@ -119,9 +125,9 @@ export function maxBytesFor(validation, { isPrivate = false } = {}) {
  * @returns {{ok:true, mime:string, ext:string}} on success,
  *          or {{ok:false, status:number, error:string}} to return verbatim.
  */
-export function validateUpload({ mimeType, filename, size, allowVideo = false, isPrivate = false } = {}) {
+export function validateUpload({ mimeType, filename, size, allowVideo = false, isPrivate = false, scope = "pet" } = {}) {
   const resolved = resolveUploadType({ mimeType, filename, allowVideo });
-  const cap = maxBytesFor(resolved, { isPrivate });
+  const cap = maxBytesFor(resolved, { isPrivate, scope });
   if (typeof size === "number" && size > cap) {
     return { ok: false, status: 413, error: "File too large" };
   }

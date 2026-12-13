@@ -2,10 +2,16 @@ import { randomUUID } from "node:crypto";
 import { auth } from "@/auth";
 import { validateUpload, maxBytesFor } from "@/app/api/utils/uploadValidation";
 import { checkFileBytes } from "@/app/api/utils/fileSafety";
-import { countUpload, privateUploadAccess, refuseVideoBytes } from "@/app/api/utils/uploadGuards";
+import {
+  countUpload,
+  privateUploadAccess,
+  providerUploadAccess,
+  refuseVideoBytes,
+} from "@/app/api/utils/uploadGuards";
 import {
   PRIVATE_BUCKET,
   buildPrivateMediaKey,
+  buildProviderMediaKey,
 } from "@/app/api/utils/mediaAccess";
 
 const BUCKET = "media";
@@ -62,6 +68,11 @@ async function POST(request) {
     // access to that pet. Public mode (the default) is unchanged.
     const visibility = formData.get("visibility");
     const isPrivate = visibility === "private";
+    // A private upload is scoped either to a pet (petId: the medical/chat case above) or to a BUSINESS (providerId:
+    // its own export file for the vet import, which carries a whole client list and so must stay out of the public
+    // bucket). providerId wins when both are sent, and each is authorised by its own gate.
+    const providerId = isPrivate ? Number(formData.get("providerId")) : NaN;
+    const isProviderScoped = Number.isInteger(providerId) && providerId > 0;
 
     // Video (daily video moments) is a public-feed type only: the private bucket never takes it.
     const validation = validateUpload({
@@ -70,6 +81,7 @@ async function POST(request) {
       size: file.size,
       allowVideo: !isPrivate,
       isPrivate,
+      scope: isProviderScoped ? "provider" : "pet",
     });
     if (!validation.ok) {
       return Response.json({ error: validation.error }, { status: validation.status });
@@ -78,7 +90,15 @@ async function POST(request) {
     const ext = validation.ext;
     let bucket = BUCKET;
     let objectPath = `uploads/${randomUUID()}.${ext}`;
-    if (isPrivate) {
+    if (isProviderScoped) {
+      const refused = await providerUploadAccess(request, {
+        authUserId: session.user.id,
+        providerId: String(providerId),
+      });
+      if (refused) return refused;
+      bucket = PRIVATE_BUCKET;
+      objectPath = buildProviderMediaKey(providerId, randomUUID(), ext);
+    } else if (isPrivate) {
       const petId = Number(formData.get("petId"));
       if (!Number.isInteger(petId) || petId <= 0) {
         return Response.json(
@@ -95,7 +115,7 @@ async function POST(request) {
     const bytes = await file.arrayBuffer();
     // Belt-and-suspenders: file.size can be absent on some Blob shapes — enforce the cap on the
     // bytes we actually read too.
-    if (bytes.byteLength > maxBytesFor(validation, { isPrivate })) {
+    if (bytes.byteLength > maxBytesFor(validation, { isPrivate, scope: isProviderScoped ? "provider" : "pet" })) {
       return Response.json({ error: "File too large" }, { status: 413 });
     }
 
