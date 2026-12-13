@@ -1671,7 +1671,11 @@
       "issue": "Something was off · {{time}}",
       "noteAdded": "Note added",
       "addNote": "Add a note"
-    }
+    },
+    "systemTitle": "PawPi",
+    "foodRecallTitle": "Food recall alert",
+    "lostAlertTitle": "Lost pet alert",
+    "lostSightingTitle": "Someone saw your pet"
   },
   "map": {
     "setOnMap": "Set location on map",
@@ -2839,7 +2843,9 @@
     "quietHours": "Quiet hours",
     "quietHoursHint": "No phone notifications while you rest.",
     "quietFrom": "From",
-    "quietUntil": "Until"
+    "quietUntil": "Until",
+    "ownerReports": "Your reports",
+    "ownerReportsHint": "Updates on something you reported, and when we remove something you posted."
   },
   "onboarding": {
     "streakStarted": "🔥 Day 1 — {{name}}'s care ring has begun",
@@ -8216,5 +8222,67 @@
   "chatSafety": {
     "cardBlocked": "Card numbers can't be sent in chat. PawPi never asks for card details here: pay only inside the app.",
     "scamWarning": "Careful: PawPi and real businesses never ask for passwords, codes or card details in chat."
+  },
+  "reportNotif": {
+    "receivedTitle": "New report to review",
+    "receivedBody": "Someone reported content ({{target}}): {{reason}}.",
+    "receivedBodyNoReason": "Someone reported content ({{target}}).",
+    "receivedOpenHint": "Tap to open the moderation console.",
+    "removedTitle": "Thanks for your report",
+    "removedBody": "We removed the {{target}} you reported ({{reason}}) because it goes against our Community Guidelines.",
+    "removedBodyNoReason": "We removed the {{target}} you reported because it goes against our Community Guidelines.",
+    "keptTitle": "Thanks for your report",
+    "keptBody": "We reviewed the {{target}} you reported ({{reason}}) and found that it doesn't go against our Community Guidelines, so we didn't remove it.",
+    "keptBodyNoReason": "We reviewed the {{target}} you reported and found that it doesn't go against our Community Guidelines, so we didn't remove it.",
+    "note": "Note from our team: “{{note}}”",
+    "target": {
+      "post": "post",
+      "bark": "comment",
+      "forum_thread": "topic",
+      "forum_comment": "comment",
+      "dm_message": "message",
+      "provider_message": "message",
+      "review": "review",
+      "pet_profile": "profile",
+      "user_profile": "profile",
+      "adoption_listing": "adoption listing",
+      "event": "meetup",
+      "social_walk": "group walk",
+      "lost_report": "lost pet report",
+      "provider_post": "post",
+      "provider_post_comment": "comment",
+      "other": "content"
+    },
+    "preset": {
+      "removed_not_a_pet": "PawPi is for pets, and we couldn't see one in it.",
+      "removed_against_rules": "Content like this isn't allowed on PawPi.",
+      "removed_spam": "It looked like spam or a scam.",
+      "removed_repeat": "We've also taken action on the account.",
+      "kept_pet_visible": "We could see a pet in it.",
+      "kept_within_rules": "We know this may be disappointing. You can always block or unfollow the account.",
+      "kept_watching": "We'll keep an eye on the account."
+    },
+    "authorTitle": "We removed your {{target}}",
+    "authorBody": "It goes against our Community Guidelines ({{reason}}), so other people can no longer see it.",
+    "authorBodyNoReason": "It goes against our Community Guidelines, so other people can no longer see it.",
+    "authorRules": "Tap to read our guidelines.",
+    "ownTarget": {
+      "post": "post",
+      "bark": "comment",
+      "forum_thread": "topic",
+      "forum_comment": "comment",
+      "dm_message": "message",
+      "provider_message": "message",
+      "review": "review",
+      "pet_profile": "profile",
+      "user_profile": "profile",
+      "adoption_listing": "adoption listing",
+      "event": "meetup",
+      "social_walk": "group walk",
+      "lost_report": "lost pet report",
+      "provider_post": "post",
+      "provider_post_comment": "comment",
+      "other": "content"
+    }
   }
 }

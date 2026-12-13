@@ -36,7 +36,7 @@ describe("safeNotify", () => {
     sql.mockResolvedValueOnce([{ id: 77 }]);
     await safeNotify({ recipient: 5, actor: 1, type: "booking_confirmed", subjectRef: "9", body: "{}" });
     expect(pushForNotification).toHaveBeenCalledWith({ recipient: 5, actor: 1, type: "booking_confirmed", subjectRef: "9", body: "{}" });
-    expect(pushForOwnerNotification).toHaveBeenCalledWith({ recipient: 5, type: "booking_confirmed", subjectRef: "9" });
+    expect(pushForOwnerNotification).toHaveBeenCalledWith({ recipient: 5, type: "booking_confirmed", subjectRef: "9", body: "{}" });
   });
 
   it("a system notification (no actor) still reaches the owner hook", async () => {

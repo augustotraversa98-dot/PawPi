@@ -3,6 +3,7 @@ import { auth } from "@/auth";
 import { resolveUserId } from "@/app/api/utils/currentUser";
 import { withRequestContext } from "@/app/api/utils/requestContext";
 import { adminAllowed } from "@/app/api/utils/adminOnly";
+import { withResolutions } from "@/app/api/utils/reportOutcome";
 
 // GET /api/admin/reports — the JSON moderation queue (Guideline 1.2, T2). Admin-only.
 // Reads via the app_admin_list_reports_v2() SECURITY DEFINER helper (0116) because under FORCE RLS
@@ -33,7 +34,8 @@ async function GET(request) {
     const status = statusParam === "all" ? null : statusParam;
 
     const reports = await sql`SELECT * FROM app_admin_list_reports_v2(${status})`;
-    return Response.json({ reports });
+    // The moderator's comment + when it was resolved (0207), for the Actioned / Dismissed tabs.
+    return Response.json({ reports: await withResolutions(reports) });
   } catch (error) {
     console.error("[GET /api/admin/reports] Error:", error.message);
     return Response.json({ error: "Failed to load moderation queue" }, { status: 500 });

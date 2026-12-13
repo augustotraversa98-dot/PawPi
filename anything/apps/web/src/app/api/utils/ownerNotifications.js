@@ -3,6 +3,7 @@ import { isNotifV2Enabled, softV2, dailyPushCap } from "@/app/api/utils/notifV2"
 import { sendPush } from "@/app/api/utils/push";
 import { ownerCategoryDefault } from "@/app/api/utils/ownerNotificationCategories";
 import { isInQuietHours, normalizeQuietSettings } from "@/app/api/utils/quietHours";
+import { REPORT_PRESET_COPY } from "@/app/api/utils/reportPresetCopy";
 
 // Notifications v2 — the PET-OWNER push pipeline (docs/notifications-v2-design.md).
 //
@@ -42,6 +43,10 @@ export const OWNER_PUSH_TYPES = {
   care_share_declined: { category: "owner_sharing", promotional: false },
   // A vet sent a treatment reminder to review (0177): nothing reminds until the owner accepts it.
   care_plan_sent: { category: "owner_sharing", promotional: false },
+  // A moderator answered a report the owner filed (0207): what was decided, and the moderator's comment.
+  report_resolved: { category: "owner_reports", promotional: false },
+  // A moderator removed the owner's own content (0207). Never says who reported it.
+  content_removed: { category: "owner_reports", promotional: false },
 };
 
 export function ownerPushTypeInfo(type) {
@@ -154,9 +159,74 @@ const COPY = {
   },
 };
 
+// The answer to a report (0207). The body is the notification's JSON ({ outcome, target_type, note, ... }): the title
+// says what was decided, the banner shows the moderator's comment when there is one.
+const REPORT_TARGET = {
+  en: { post: "post", bark: "comment", forum_thread: "topic", forum_comment: "comment", dm_message: "message",
+        provider_message: "message", review: "review", pet_profile: "profile", user_profile: "profile",
+        adoption_listing: "adoption listing", event: "meetup", social_walk: "group walk", lost_report: "lost pet report",
+        provider_post: "post", provider_post_comment: "comment" },
+  // With the article: Spanish nouns carry gender ("la publicación", "el comentario").
+  es: { post: "la publicación", bark: "el comentario", forum_thread: "el tema", forum_comment: "el comentario",
+        dm_message: "el mensaje", provider_message: "el mensaje", review: "la reseña", pet_profile: "el perfil",
+        user_profile: "el perfil", adoption_listing: "la publicación de adopción", event: "la juntada",
+        social_walk: "el paseo grupal", lost_report: "el aviso de mascota perdida", provider_post: "la publicación",
+        provider_post_comment: "el comentario" },
+};
+const PUSH_NOTE_MAX = 140;
+
+export function renderReportResolvedPush(lang, body) {
+  let payload = null;
+  try {
+    payload = typeof body === "string" ? JSON.parse(body) : null;
+  } catch {
+    payload = null;
+  }
+  const removed = payload?.outcome === "actioned";
+  const target = REPORT_TARGET[lang][payload?.target_type] || (lang === "en" ? "content" : "el contenido");
+  let note = typeof payload?.note === "string" ? payload.note.trim() : "";
+  if (note.length > PUSH_NOTE_MAX) note = `${note.slice(0, PUSH_NOTE_MAX - 1)}…`;
+  const preset = REPORT_PRESET_COPY[lang][payload?.preset] || null;
+  // Same wording as Meta's report updates: thank the reporter, say what happened, never harsh.
+  if (lang === "en") {
+    const title = "Thanks for your report";
+    const fallback = removed
+      ? `We removed the ${target} you reported because it goes against our Community Guidelines.`
+      : `We reviewed the ${target} you reported. It doesn't go against our Community Guidelines.`;
+    return { title, body: note ? `${fallback} Note from our team: “${note}”` : preset ? `${fallback} ${preset}` : fallback };
+  }
+  const title = "Gracias por tu reporte";
+  const fallback = removed
+    ? `Eliminamos ${target} que reportaste porque no cumple nuestras Normas comunitarias.`
+    : `Revisamos ${target} que reportaste. No va en contra de nuestras Normas comunitarias.`;
+  return { title, body: note ? `${fallback} Nota de nuestro equipo: “${note}”` : preset ? `${fallback} ${preset}` : fallback };
+}
+
+// "We removed your post": what was removed and why, never who reported it (Meta-style wording).
+export function renderContentRemovedPush(lang, body) {
+  let payload = null;
+  try {
+    payload = typeof body === "string" ? JSON.parse(body) : null;
+  } catch {
+    payload = null;
+  }
+  const target = REPORT_TARGET[lang][payload?.target_type] || (lang === "en" ? "content" : "el contenido");
+  const preset = REPORT_PRESET_COPY[lang][payload?.preset] || null;
+  if (lang === "en") {
+    const base = "It goes against our Community Guidelines, so other people can no longer see it.";
+    return { title: `We removed your ${target}`, body: preset ? `${base} ${preset}` : base };
+  }
+  // "tu publicación" / "tu comentario": drop the article, keep the noun.
+  const noun = target.replace(/^(la|el) /, "");
+  const base = "No cumple nuestras Normas comunitarias, así que otras personas ya no pueden verlo.";
+  return { title: `Eliminamos tu ${noun}`, body: preset ? `${base} ${preset}` : base };
+}
+
 /** Short bilingual banner copy for an owner notification. Pure. Positive, no guilt, no health claims. */
-export function renderOwnerPushContent(type, locale, { petName } = {}) {
+export function renderOwnerPushContent(type, locale, { petName, body } = {}) {
   const lang = locale === "en" ? "en" : "es";
+  if (type === "report_resolved") return renderReportResolvedPush(lang, body);
+  if (type === "content_removed") return renderContentRemovedPush(lang, body);
   const entry = COPY[type];
   if (!entry) {
     return lang === "en"
@@ -214,7 +284,7 @@ export async function ownerSettingsAllowPush(recipient, category, now = new Date
  * Quiet hours / cap / opt-out only stop the PHONE; the in-app bell row is always written by the caller first.
  * @returns {Promise<{pushed:boolean, skipped?:string, sent?:number}>}
  */
-export async function pushForOwnerNotification({ recipient, type, subjectRef = null, petName = null, now = new Date() }) {
+export async function pushForOwnerNotification({ recipient, type, subjectRef = null, petName = null, body = null, now = new Date() }) {
   try {
     if (!isNotifV2Enabled()) return { pushed: false, skipped: "disabled" };
     const info = ownerPushTypeInfo(type);
@@ -227,12 +297,12 @@ export async function pushForOwnerNotification({ recipient, type, subjectRef = n
     if (isInQuietHours(settings, timezone, now)) return { pushed: false, skipped: "quiet-hours" };
 
     const locale = await readLocale(recipient);
-    const { title, body } = renderOwnerPushContent(type, locale, { petName });
+    const content = renderOwnerPushContent(type, locale, { petName, body });
     // The cap is enforced atomically inside sendPush, only AFTER a valid token exists (no slot is spent on a push
     // that cannot be delivered).
     const result = await sendPush(
       recipient,
-      { title, body, data: { type, subjectRef } },
+      { title: content.title, body: content.body, data: { type, subjectRef } },
       { type, category: info.category, subjectRef, cap: dailyPushCap() },
     );
     return { pushed: (result?.sent ?? 0) > 0, ...result };

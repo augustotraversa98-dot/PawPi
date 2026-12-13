@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from "react";
-import { View, Text, ScrollView, ActivityIndicator, Alert } from "react-native";
+import { View, Text, ScrollView, ActivityIndicator, Alert, Linking } from "react-native";
 // Network photos: cached, downsampled, retried (see RemoteImage).
 import Image from "@/components/ui/RemoteImage";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -51,6 +51,7 @@ import { formatLocalDate } from "@/utils/localeDateTime";
 import { localCalendarDaysAgo } from "@/utils/relativeTime";
 import { repairEpochIso } from "@/utils/epochMs";
 import { localizeServerBody } from "@/utils/serverNotificationBody";
+import { REPORT_NOTIFICATION_TYPES, reportNotificationDisplay } from "@/utils/reportNotifications";
 import {
   canAddNoteFromRow,
   reminderRowStatusLine,
@@ -338,6 +339,16 @@ const LOCALIZED_TYPES = new Set(["paw", "bark", "follow", "follow_request", "fol
 // /api/follow-requests), so its "asked to follow" row is not listed a second time. "Accepted your request" opens the dog.
 const FOLLOW_REQUEST_TYPE = "follow_request";
 const PET_SUBJECT_TYPES = new Set(["follow", "follow_accepted"]);
+// App-sent notifications with no person behind them: a fixed title instead of the "Pet parent" fallback name.
+function systemTitleFor(n, t) {
+  if (n.type === "food_recall") return t("notifications.foodRecallTitle");
+  if (n.type === "lost_alert") {
+    return n.body === "New sighting reported for your lost pet" || n.body === t("notifications.lostSightingBody")
+      ? t("notifications.lostSightingTitle")
+      : t("notifications.lostAlertTitle");
+  }
+  return null;
+}
 // E6/E7 engagement notifications — rendered from localized copy (EN+ES), not the server's body string.
 const ENGAGEMENT_TYPES = new Set(["welcome", "pack_invite", "pack_accepted", "boop"]);
 // BN2 business (provider-facing) notifications — rendered from localized copy (EN+ES) via the
@@ -541,7 +552,29 @@ function mapDbNotification(n, t) {
       relatedPostId: null,
     };
   }
+  if (REPORT_NOTIFICATION_TYPES.has(n.type)) {
+    const { title, message, route, externalUrl, staysOnScreen } = reportNotificationDisplay(n, t);
+    return {
+      id: `db-${n.id}`,
+      _source: "db",
+      _dbId: n.id,
+      type: n.type,
+      title,
+      message,
+      opensRoute: route || null,
+      externalUrl: externalUrl || null,
+      staysOnScreen: !!staysOnScreen,
+      timestamp: n.created_at,
+      read: !!n.read_at,
+      avatar: null,
+      relatedBookingId: null,
+      relatedPetId: null,
+      relatedPostId: null,
+    };
+  }
   const isEngagement = ENGAGEMENT_TYPES.has(n.type);
+  // A row with nobody behind it (no actor name) never takes the "Pet parent" fallback as its title.
+  const systemTitle = systemTitleFor(n, t);
   return {
     id: `db-${n.id}`,
     _source: "db",
@@ -550,7 +583,8 @@ function mapDbNotification(n, t) {
     title:
       n.type === "welcome"
         ? t("notifications.welcomeTitle")
-        : ownerDisplayName(n.actor_username, t),
+        : systemTitle ||
+          (n.has_actor === false ? t("notifications.systemTitle") : ownerDisplayName(n.actor_username, t)),
     message: isEngagement
       ? t(`notifications.${n.type}`)
       : LOCALIZED_TYPES.has(n.type)
@@ -585,7 +619,12 @@ const NotificationIcon = ({ type }) => {
   }
   switch (type) {
     case "emergency_contact":
+    case "report_received":
       return <ShieldAlert size={18} color={COLORS.coral} />;
+    case "report_resolved":
+      return <ShieldCheck size={18} color={COLORS.sageDark} />;
+    case "content_removed":
+      return <ShieldAlert size={18} color={COLORS.mutedBrown} />;
     case "walk":
       return <MapPin size={18} color={COLORS.sage} />;
     case "feeding":
@@ -799,6 +838,11 @@ export default function NotificationsScreen() {
     if (notif._source === "db") {
       if (!notif.read) markRead.mutate({ ids: [notif._dbId] });
       // Everything about a finder, or a change of record access, is on the card itself: stay here.
+      // A moderator's "new report" row opens the moderation console in the browser.
+      if (notif.externalUrl) {
+        Linking.openURL(notif.externalUrl).catch(() => {});
+        return;
+      }
       if (notif.isEmergency || notif.staysOnScreen) return;
       if (notif.opensDataAccess) {
         // The server's request row names no dog: when every pending request is about one dog, open that one.

@@ -58,7 +58,9 @@ async function GET(request) {
         END AS subject_pet_id,
         -- PRIVACY (QA 2026-10-16 bug 04): the display name only — username can be e-mail derived.
         NULLIF(BTRIM(a.full_name), '') AS actor_username,
-        a.avatar_url AS actor_avatar
+        a.avatar_url AS actor_avatar,
+        -- A system notification (no person behind it): the app titles it itself instead of a fallback person name.
+        (n.actor_user_id IS NOT NULL) AS has_actor
       FROM notifications n
       LEFT JOIN user_profiles a ON a.id = n.actor_user_id
       WHERE n.recipient_user_id = ${userId}
@@ -66,7 +68,16 @@ async function GET(request) {
       LIMIT ${limit} OFFSET ${offset}
     `;
     // An older app build gets newer types as the closest type it renders (utils/notificationLegacyTypes).
-    const notifications = aliasForLegacyClient(rows, clientTypesVersion(searchParams));
+    const typesVersion = clientTypesVersion(searchParams);
+    // An older build shows a moderation row's body as a plain sentence: written in the caller's language.
+    let locale = "es";
+    if (typesVersion < 3 && rows.some((r) => ["report_received", "report_resolved", "content_removed"].includes(r.type))) {
+      locale = await softV2(async () => {
+        const l = await sql`SELECT app_recipient_locale(${userId}) AS locale`;
+        return l?.[0]?.locale === "en" ? "en" : "es";
+      }, "es");
+    }
+    const notifications = aliasForLegacyClient(rows, typesVersion, { locale });
 
     // Notifications v2 (flag): how many of the caller's DB notifications are unread, so the app's bell badge counts
     // them (it used to count only local reminders + pending access requests). Absent while the flag is off, which is
