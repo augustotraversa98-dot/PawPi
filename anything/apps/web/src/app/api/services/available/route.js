@@ -193,6 +193,7 @@ async function GET(request) {
         LIMIT 1
       ) loc ON true
       WHERE p.status = 'published'
+        AND p.name ~ '[[:alpha:]]'
         AND (p.is_demo IS NOT TRUE OR (p.external_source = 'pawpi_test' AND EXISTS (SELECT 1 FROM user_profiles tv WHERE tv.id = current_app_user_id() AND tv.sees_test_data)))
         AND EXISTS (
           SELECT 1 FROM provider_capabilities pc

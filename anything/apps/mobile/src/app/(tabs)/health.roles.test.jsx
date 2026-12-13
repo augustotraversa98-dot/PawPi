@@ -66,8 +66,8 @@ describe.each(["en", "es"])("Health tab vet-record section by role (%s)", (lang)
     expect(
       getByText(
         lang === "es"
-          ? "PawPi no diagnostica ni reemplaza la atención veterinaria profesional."
-          : "PawPi does not diagnose or replace professional veterinary care.",
+          ? "PawPi no diagnostica ni reemplaza a tu veterinario."
+          : "PawPi doesn't diagnose or replace your vet.",
       ),
     ).toBeTruthy();
     expect(queryByText(/track changes|registrar cambios|health\.headerDisclaimer/)).toBeNull();

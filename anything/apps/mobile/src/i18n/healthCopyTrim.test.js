@@ -31,6 +31,6 @@ describe.each([
 
   test("the header line is shorter than the full disclaimer and still says it is not a diagnosis", () => {
     expect(get(dict, "health.headerDisclaimer").length).toBeLessThan(get(dict, "health.disclaimer").length);
-    expect(get(dict, "health.headerDisclaimer")).toMatch(/does not diagnose|no diagnostica/);
+    expect(get(dict, "health.headerDisclaimer")).toMatch(/does not diagnose|doesn't diagnose|no diagnostica/);
   });
 });
