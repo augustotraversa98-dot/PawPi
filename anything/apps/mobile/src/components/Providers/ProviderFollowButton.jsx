@@ -1,5 +1,5 @@
 import React from "react";
-import { Text, ActivityIndicator, Alert } from "react-native";
+import { Text, Alert } from "react-native";
 import { useTranslation } from "react-i18next";
 import { UserPlus, Check } from "lucide-react-native";
 import { PressableScale } from "@/components/ui";
@@ -29,6 +29,7 @@ export default function ProviderFollowButton({ providerId }) {
       ]);
       return;
     }
+    // Double-tap guard: a second tap while the first is in flight would send the opposite request in parallel.
     if (toggle.isPending) return;
     toggle.mutate(
       { following },
@@ -58,9 +59,9 @@ export default function ProviderFollowButton({ providerId }) {
         backgroundColor: following ? COLORS.card : COLORS.coral,
       }}
     >
-      {toggle.isPending ? (
-        <ActivityIndicator size="small" color={following ? COLORS.coral : "#FFF"} />
-      ) : following ? (
+      {/* No spinner while the request is in flight: the label and icon already show the new state (optimistic, put back
+          only if the server refuses), so the tap reads as instant. A spinner here held "Seguir" on screen for ~2 s. */}
+      {following ? (
         <Check size={16} color={COLORS.coral} />
       ) : (
         <UserPlus size={16} color="#FFF" />

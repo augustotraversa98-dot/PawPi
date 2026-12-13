@@ -8,6 +8,7 @@ import { Alert } from "react-native";
 const mockToggle = jest.fn();
 const mockAuthState = { isAuthenticated: true, signIn: jest.fn() };
 let mockFollowData = { following: false, followersCount: 0 };
+let mockPending = false;
 
 jest.mock("react-i18next", () => ({
   useTranslation: () => ({ t: (k, o) => (o ? `${k}:${JSON.stringify(o)}` : k) }),
@@ -15,7 +16,7 @@ jest.mock("react-i18next", () => ({
 jest.mock("@/utils/auth/useAuth", () => ({ useAuth: () => mockAuthState }));
 jest.mock("@/hooks/useProviders", () => ({
   useProviderFollow: () => ({ data: mockFollowData }),
-  useToggleProviderFollow: () => ({ mutate: mockToggle, isPending: false }),
+  useToggleProviderFollow: () => ({ mutate: mockToggle, isPending: mockPending }),
 }));
 
 import ProviderFollowButton from "./ProviderFollowButton";
@@ -25,10 +26,23 @@ beforeEach(() => {
   mockAuthState.isAuthenticated = true;
   mockAuthState.signIn = jest.fn();
   mockFollowData = { following: false, followersCount: 0 };
+  mockPending = false;
   jest.spyOn(Alert, "alert").mockImplementation(() => {});
 });
 
 describe("ProviderFollowButton (2.92)", () => {
+  it("while the follow is still on its way it already reads Following (no spinner), and a second tap is ignored", () => {
+    // The optimistic cache flip has happened; the request has not answered yet.
+    mockFollowData = { following: true, followersCount: 1 };
+    mockPending = true;
+    const { getByText, UNSAFE_queryAllByType, getByTestId } = render(<ProviderFollowButton providerId={5} />);
+    expect(getByText("storefront.follow.following")).toBeTruthy();
+    const { ActivityIndicator } = require("react-native");
+    expect(UNSAFE_queryAllByType(ActivityIndicator)).toHaveLength(0);
+    fireEvent.press(getByTestId("provider-follow-button"));
+    expect(mockToggle).not.toHaveBeenCalled();
+  });
+
   it("a signed-in owner taps Follow → calls the toggle with the current (not-following) state", () => {
     const { getByTestId, getByText } = render(<ProviderFollowButton providerId={5} />);
     expect(getByText("storefront.follow.follow")).toBeTruthy();
