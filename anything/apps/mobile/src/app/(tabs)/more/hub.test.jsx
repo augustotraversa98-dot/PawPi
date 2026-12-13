@@ -97,15 +97,13 @@ describe("MyHubScreen (slimmed)", () => {
     expect(mockPush).toHaveBeenCalledWith({ pathname: "/service/adoption", params: { tab: "favorites" } });
   });
 
-  it("a saved dog's row opens that dog's listing", () => {
+  it("a saved dog's row opens the saved list, not that dog's detail (iOS build 50)", () => {
     mockFavorites = stub([
       { id: 7, listing_id: 31, provider_id: 4, listing_name: "Buddy", listing_breed: "Lab", provider_name: "Shelter" },
     ]);
     fireEvent.press(render(<MyHubScreen />).getByText("Buddy"));
-    expect(mockPush).toHaveBeenCalledWith({
-      pathname: "/service/adoption",
-      params: { tab: "favorites", listingId: "31", providerId: "4" },
-    });
+    expect(mockPush).toHaveBeenCalledTimes(1);
+    expect(mockPush).toHaveBeenCalledWith({ pathname: "/service/adoption", params: { tab: "favorites" } });
   });
 
   it("shows empty states with no data (no fake metrics)", () => {

@@ -98,6 +98,13 @@ beforeEach(() => {
   mockSingleListing = ROCCO_FULL;
 });
 
+test("opening Favoritos shows the saved list and opens no dog on its own (iOS build 50)", () => {
+  const { getByText, queryByText } = render(<AdoptionScreen />);
+  expect(getByText("Rocco")).toBeTruthy();
+  expect(queryByText("Apply to adopt")).toBeNull();
+  expect(mockListingCalls.every(([p, l]) => !p && !l)).toBe(true);
+});
+
 test("a saved dog opens its full listing (sex, size, the real fee), not the thin favorites row", async () => {
   const { getByText, findByText, queryByText } = render(<AdoptionScreen />);
   expect(queryByText("Apply to adopt")).toBeNull();
