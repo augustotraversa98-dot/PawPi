@@ -53,6 +53,11 @@ Setup:
 3. Railway web service: `POSTHOG_APP_ENABLED=true`. A build without the SDK ignores the extra config.
 Needs a native build (EAS); Expo Go and web never load the SDK.
 
+**iOS: keep the Xcode 26.6 `image` pin in `eas.json`.** posthog-ios 4.x puts session replay and crash capture behind
+Swift package traits, which Xcode projects support from Xcode 26.4. With the traits off the plugin does not compile
+(`PostHogConfig has no member 'sessionReplay'`), which is how EAS build 48 failed; the EAS default for SDK 54 is Xcode
+26.0. Xcode 26.6 compiles it (checked locally, Debug and Release).
+
 ## Readable crash stack traces (source map upload)
 
 Release builds ship minified Hermes bytecode, so a crash stack trace in PostHog shows bundle offsets until the build
