@@ -421,6 +421,48 @@ describe('an owner leaving (migration 0213)', () => {
   });
 });
 
+describe('two histories can never land on one pet (migration 0214)', () => {
+  it('refuses a second patient of the same clinic pointing at one pet', async () => {
+    const { id } = await read(
+      'Nombre propietario,DNI,Mascota\n' + 'Ana,30111222,Luna\n' + 'Beto,27999888,Rocky\n',
+    );
+    expect((await post(`/imports/${id}/commit`)).status).toBe(200);
+    const patients = await raw<{ id: number }[]>`select id from clinic_patients order by id`;
+    await raw`insert into pets (id, owner_user_id, name) values (9700, ${VET.profileId}, 'Luna')`;
+    await raw`update clinic_patients set pet_id = 9700, claimed_at = now() where id = ${patients[0].id}`;
+
+    // Rocky is not Luna. If a bug in the claim flow ever tried this, the database says no.
+    await expect(
+      raw`update clinic_patients set pet_id = 9700, claimed_at = now() where id = ${patients[1].id}`,
+    ).rejects.toThrow(/uq_clinic_patients_pet/);
+  });
+
+  it('still lets ANOTHER clinic claim the same pet in its own file', async () => {
+    const { id } = await read('Nombre propietario,DNI,Mascota\nAna,30111222,Luna\n');
+    expect((await post(`/imports/${id}/commit`)).status).toBe(200);
+    const [mine] = await raw<{ id: number }[]>`select id from clinic_patients`;
+    await raw`insert into pets (id, owner_user_id, name) values (9701, ${VET.profileId}, 'Luna')`;
+    await raw`update clinic_patients set pet_id = 9701, claimed_at = now() where id = ${mine.id}`;
+
+    // The same dog, seen by a second clinic: two copies, both claimed by the one owner.
+    await seedUser(raw, { authUserId: 7003, profileId: 7003, username: 'segundavet' });
+    await seedProviderWithStaff(raw, {
+      providerId: 7300,
+      ownerUserProfileId: 7003,
+      staffUserProfileId: 7003,
+      slug: 'segunda-clinica',
+      staffRole: 'owner',
+    });
+    await raw`insert into clinic_clients (id, provider_id, name) values (7400, 7300, 'Ana')`;
+    await expect(
+      raw`
+        insert into clinic_patients (provider_id, client_id, name, pet_id, claimed_at)
+        values (7300, 7400, 'Luna', 9701, now())
+      `,
+    ).resolves.toBeDefined();
+  });
+});
+
 describe('one clinic can never reach another’s file', () => {
   it('refuses to read, commit or undo an import that belongs to a different business', async () => {
     const { id } = await read('Nombre propietario,Mascota\nAna,Luna\n');
