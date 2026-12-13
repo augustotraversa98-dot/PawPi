@@ -32,6 +32,9 @@ const wrapper = ({ children }) => (
     {children}
   </QueryClientProvider>
 );
+// The full CI suite runs ~760 files on 4 workers; a busy worker once took more than waitFor's default 1 s to
+// resolve the permission read + the routines fetch (main, 2026-12-13). A real failure still fails, only later.
+const SETTLE = { timeout: 5000 };
 const lastCall = () => mockArm.mock.calls[mockArm.mock.calls.length - 1]?.[0];
 
 beforeEach(() => {
@@ -42,20 +45,20 @@ beforeEach(() => {
 test("while the routines read is loading the scheduler is told 'unknown' (undefined), never false", async () => {
   global.fetch = jest.fn(() => new Promise(() => {})); // never resolves
   renderHook(() => useGettingStarted(), { wrapper });
-  await waitFor(() => expect(mockArm).toHaveBeenCalled());
+  await waitFor(() => expect(mockArm).toHaveBeenCalled(), SETTLE);
   expect(mockArm.mock.calls.every(([a]) => a.hasReminder === undefined)).toBe(true);
 });
 
 test("a pet with no routine → hasReminder false, for THAT pet, once permission is known", async () => {
   global.fetch = jest.fn(async () => ({ ok: true, json: async () => ({ routines: [] }) }));
   renderHook(() => useGettingStarted(), { wrapper });
-  await waitFor(() => expect(lastCall()).toMatchObject({ petId: 7, petName: "Mango", hasReminder: false, permissionGranted: true }));
+  await waitFor(() => expect(lastCall()).toMatchObject({ petId: 7, petName: "Mango", hasReminder: false, permissionGranted: true }), SETTLE);
 });
 
 test("a pet that has a routine → hasReminder true (the scheduler cancels the nudge)", async () => {
   global.fetch = jest.fn(async () => ({ ok: true, json: async () => ({ routines: [{ id: 1 }] }) }));
   renderHook(() => useGettingStarted(), { wrapper });
-  await waitFor(() => expect(lastCall()).toMatchObject({ petId: 7, hasReminder: true }));
+  await waitFor(() => expect(lastCall()).toMatchObject({ petId: 7, hasReminder: true }), SETTLE);
 });
 
 test("no active pet → the scheduler is not called at all", async () => {
