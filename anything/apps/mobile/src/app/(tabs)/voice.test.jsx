@@ -609,14 +609,38 @@ test("drafts and what was saved by voice are listed; a draft opens again, and Bo
   await saveEntry(42, { id: "qa-2", status: "submitted", text: "Mango pesa 12 kg", savedIds: ["i1"] });
   const screen = render(<VoiceTab />);
   await waitFor(() => screen.getByTestId("voice-tab-drafts"));
-  expect(screen.getByTestId("voice-tab-history")).toBeTruthy();
+  // Both lists have rows: one card, drafts first, history one tap away (not two stacked cards).
+  expect(screen.getByTestId("voice-tab-lists")).toBeTruthy();
+  expect(screen.queryByTestId("voice-tab-history")).toBeNull();
   fireEvent.press(screen.getByTestId("entry-open-qa-1"));
   expect(mockPush).toHaveBeenCalledWith({ pathname: "/quick-add", params: { draft: "qa-1" } });
   await act(async () => {
     fireEvent.press(screen.getByTestId("entry-delete-qa-1"));
   });
   expect((await readEntries(42)).map((e) => e.id)).toEqual(["qa-2"]);
+  // No drafts left: nothing to pick, so the toggle goes and the history shows under its own title.
   expect(screen.queryByTestId("voice-tab-drafts")).toBeNull();
+  expect(screen.queryByTestId("voice-tab-lists")).toBeNull();
+  expect(screen.getByTestId("voice-tab-history")).toBeTruthy();
+  expect(screen.getByText("HISTORY")).toBeTruthy();
+});
+
+// Tats: "borradores one tab, history another ... we don't want 5 tabs". A small toggle inside one card, EN + ES.
+test("Borradores (n) | Historial (n) switches the one list card, in Spanish", async () => {
+  global.__lang = "es";
+  const { saveEntry } = require("@/utils/smartEntry/drafts");
+  await saveEntry(42, { id: "d-1", status: "draft", text: "Phoebe comió", review: null });
+  for (const n of [1, 2]) await saveEntry(42, { id: `s-${n}`, status: "submitted", text: `guardado ${n}`, savedIds: ["i"] });
+  const screen = render(<VoiceTab />);
+  await waitFor(() => screen.getByTestId("voice-tab-lists"));
+  expect(screen.getByText("Borradores (1)")).toBeTruthy();
+  expect(screen.getByText("Historial (2)")).toBeTruthy();
+  expect(screen.getByTestId("entry-open-d-1")).toBeTruthy();
+  expect(screen.queryByTestId("entry-open-s-1")).toBeNull();
+  fireEvent.press(screen.getByTestId("voice-tab-lists-history"));
+  expect(screen.queryByTestId("entry-open-d-1")).toBeNull();
+  expect(screen.getByTestId("entry-open-s-1")).toBeTruthy();
+  expect(screen.getByText("Editá o borrá los registros guardados en Salud")).toBeTruthy();
 });
 
 // Tats: "the voice section will be endless". Each list shows its latest 2, with "Ver todos (N)"; the examples fold once saved.
@@ -629,8 +653,9 @@ test("drafts and saved lists show the latest 2 with Ver todos, and the examples 
   await waitFor(() => screen.getByTestId("voice-tab-drafts-all"));
   const rows = (prefix) => screen.queryAllByTestId(new RegExp(`^entry-open-${prefix}-`)).length;
   expect(rows("d")).toBe(2);
-  expect(rows("s")).toBe(2);
   expect(screen.getByText("Ver todos (3)")).toBeTruthy();
+  fireEvent.press(screen.getByTestId("voice-tab-lists-history"));
+  expect(rows("s")).toBe(2);
   expect(screen.getByText("Ver todos (4)")).toBeTruthy();
   expect(screen.getAllByTestId("voice-tab-history-health")).toHaveLength(1);
   fireEvent.press(screen.getByTestId("voice-tab-history-all"));

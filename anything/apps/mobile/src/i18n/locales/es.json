@@ -84,7 +84,9 @@
   "voiceHome": {
     "entries": {
       "draftsTitle": "Borradores",
-      "historyTitle": "Guardado por voz",
+      "historyTitle": "Historial",
+      "draftsTab": "Borradores ({{count}})",
+      "historyTab": "Historial ({{count}})",
       "reviewing": "en revisión",
       "notReviewed": "sin revisar",
       "savedCount_one": "{{count}} registro guardado",

@@ -12,6 +12,9 @@ import { deleteEntry, readEntries } from "@/utils/smartEntry/drafts";
 // The Voice tab's drafts and history (utils/smartEntry/drafts): what was said and not saved yet, to continue or delete, and
 // what was saved, to look at again. Records are edited or deleted in Health; deleting here only removes the line.
 // Tats: "the voice section will be endless". Each list shows its latest SHOWN rows, one line each, and a "See all (N)" link.
+// Tats: "borradores one tab, history another ... we don't want 5 tabs". One card: when both lists have rows, a small
+// secondary toggle "Borradores (n) | Historial (n)" switches between them (sand track, not the coral mode tabs above it);
+// when only one list has rows there is nothing to pick, so it shows just that list's title.
 export const SHOWN = 2;
 const HISTORY_MAX = 30;
 
@@ -70,6 +73,49 @@ function SeeAll({ testID, open, count, onPress }) {
   );
 }
 
+// The secondary toggle: quieter than the coral Conversación · Nota de voz · Escribir picker so the two never compete.
+function ListToggle({ value, onChange, drafts, history }) {
+  const { t } = useTranslation();
+  const tabs = [
+    { key: "drafts", label: t("voiceHome.entries.draftsTab", { count: drafts }) },
+    { key: "history", label: t("voiceHome.entries.historyTab", { count: history }) },
+  ];
+  return (
+    <View
+      testID="voice-tab-lists"
+      accessibilityRole="tablist"
+      style={{ flexDirection: "row", backgroundColor: COLORS.sand, borderRadius: RADIUS.chip, padding: 3 }}
+    >
+      {tabs.map(({ key, label }) => {
+        const selected = value === key;
+        return (
+          <TouchableOpacity
+            key={key}
+            testID={`voice-tab-lists-${key}`}
+            onPress={() => onChange(key)}
+            accessibilityRole="tab"
+            accessibilityState={{ selected }}
+            style={{
+              flex: 1,
+              minHeight: 36,
+              alignItems: "center",
+              justifyContent: "center",
+              borderRadius: RADIUS.chip,
+              backgroundColor: selected ? COLORS.card : "transparent",
+              borderWidth: selected ? 1 : 0,
+              borderColor: MATERIALS.hairline,
+            }}
+          >
+            <Text numberOfLines={1} style={[TYPE.subhead, { color: selected ? COLORS.warmBrown : COLORS.mutedBrown, fontWeight: "800" }]}>
+              {label}
+            </Text>
+          </TouchableOpacity>
+        );
+      })}
+    </View>
+  );
+}
+
 export default function QuickAddEntries({ onSaved }) {
   const { t } = useTranslation();
   const router = useRouter();
@@ -77,6 +123,7 @@ export default function QuickAddEntries({ onSaved }) {
   const [entries, setEntries] = useState([]);
   const [allDrafts, setAllDrafts] = useState(false);
   const [allHistory, setAllHistory] = useState(false);
+  const [list, setList] = useState("drafts");
 
   const load = useCallback(() => {
     let alive = true;
@@ -110,12 +157,21 @@ export default function QuickAddEntries({ onSaved }) {
   const shownDrafts = allDrafts ? drafts : drafts.slice(0, SHOWN);
   const shownHistory = allHistory ? history : history.slice(0, SHOWN);
   if (drafts.length === 0 && history.length === 0) return null;
+  // Drafts first (they still need the owner); if the chosen list is empty, the other one shows.
+  const both = drafts.length > 0 && history.length > 0;
+  const showing = both ? list : drafts.length > 0 ? "drafts" : "history";
 
   return (
-    <>
-      {drafts.length > 0 && (
-        <View testID="voice-tab-drafts" style={card}>
-          <Text style={[TYPE.overline, { color: COLORS.mutedBrown }]}>{t("voiceHome.entries.draftsTitle").toUpperCase()}</Text>
+    <View testID="voice-tab-entries" style={card}>
+      {both ? (
+        <ListToggle value={showing} onChange={setList} drafts={drafts.length} history={history.length} />
+      ) : (
+        <Text style={[TYPE.overline, { color: COLORS.mutedBrown }]}>
+          {t(showing === "drafts" ? "voiceHome.entries.draftsTitle" : "voiceHome.entries.historyTitle").toUpperCase()}
+        </Text>
+      )}
+      {showing === "drafts" ? (
+        <View testID="voice-tab-drafts" style={{ gap: SPACING.sm }}>
           {shownDrafts.map((entry) => (
             <EntryRow
               key={entry.id}
@@ -129,10 +185,8 @@ export default function QuickAddEntries({ onSaved }) {
             <SeeAll testID="voice-tab-drafts-all" open={allDrafts} count={drafts.length} onPress={() => setAllDrafts((v) => !v)} />
           )}
         </View>
-      )}
-      {history.length > 0 && (
-        <View testID="voice-tab-history" style={card}>
-          <Text style={[TYPE.overline, { color: COLORS.mutedBrown }]}>{t("voiceHome.entries.historyTitle").toUpperCase()}</Text>
+      ) : (
+        <View testID="voice-tab-history" style={{ gap: SPACING.sm }}>
           {shownHistory.map((entry) => (
             <EntryRow
               key={entry.id}
@@ -157,6 +211,6 @@ export default function QuickAddEntries({ onSaved }) {
           </TouchableOpacity>
         </View>
       )}
-    </>
+    </View>
   );
 }
