@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
-import { classifyAgent, createVisitorHasher, siteTrafficEvent, trackSiteRequest } from './siteTraffic.js';
+import { classifyAgent, createVisitorHasher, siteTrafficEvent, slugsIn, trackSiteRequest } from './siteTraffic.js';
+import { aiReferrer } from './webPageview.js';
 
 const CHROME = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 Mobile/15E148 Safari/604.1';
 const req = (path, headers = {}, method = 'GET') =>
@@ -112,5 +113,36 @@ describe('trackSiteRequest', () => {
   it('never throws', () => {
     const d = { ...deps(), posthog: { capture: () => { throw new Error('boom'); } } };
     expect(() => trackSiteRequest(req('/sitio/a'), { format: 'html', slug: 'a' }, d)).not.toThrow();
+  });
+});
+
+describe('AI referrals and AI impressions', () => {
+  it.each([
+    ['chatgpt.com', null, 'ChatGPT'],
+    ['www.perplexity.ai', null, 'Perplexity'],
+    ['claude.ai', null, 'Claude'],
+    ['gemini.google.com', null, 'Gemini'],
+    ['', 'chatgpt.com', 'ChatGPT'],
+    ['www.google.com', null, null],
+    ['notchatgpt.com.evil.io', null, null],
+  ])('aiReferrer(%s, %s) = %s', (ref, utm, name) => {
+    expect(aiReferrer(ref, utm)).toBe(name);
+  });
+
+  it('tags a visit that came from ChatGPT with ai_referrer', () => {
+    const e = siteTrafficEvent({ request: req('/sitio/a?utm_source=chatgpt.com'), format: 'html', slug: 'a', hashVisitor: hash });
+    expect(e.properties).toMatchObject({ ai_referrer: 'ChatGPT', utm_source: 'chatgpt.com' });
+    const p = siteTrafficEvent({ request: req('/sitio/a', { referer: 'https://www.perplexity.ai/search/xyz' }), format: 'html', slug: 'a', hashVisitor: hash });
+    expect(p.properties.ai_referrer).toBe('Perplexity');
+  });
+
+  it('records which businesses a directory or MCP answer showed', () => {
+    expect(slugsIn({ results: [{ slug: 'a' }, { slug: 'b' }, {}] })).toEqual(['a', 'b']);
+    expect(slugsIn({ slug: 'a', name: 'A' })).toEqual(['a']);
+    expect(slugsIn(null)).toBeNull();
+    const many = Array.from({ length: 30 }, (_, i) => 's' + i);
+    const e = siteTrafficEvent({ request: req('/sitios.json', { 'user-agent': 'ChatGPT-User' }), format: 'directory', resultSlugs: many, hashVisitor: hash });
+    expect(e.properties.result_slugs).toHaveLength(20);
+    expect(e.properties.result_count).toBe(30);
   });
 });

@@ -48,6 +48,31 @@ export function referringDomain(ref) {
   }
 }
 
+// AI assistants that send people to a site, by referrer host (ChatGPT also tags links with utm_source=chatgpt.com).
+const AI_REFERRERS = [
+  [/(^|\.)(chatgpt\.com|chat\.openai\.com)$/, 'ChatGPT'],
+  [/(^|\.)perplexity\.ai$/, 'Perplexity'],
+  [/(^|\.)claude\.ai$/, 'Claude'],
+  [/^gemini\.google\.com$/, 'Gemini'],
+  [/^copilot\.microsoft\.com$/, 'Copilot'],
+  [/(^|\.)meta\.ai$/, 'Meta AI'],
+  [/(^|\.)grok\.com$/, 'Grok'],
+  [/(^|\.)deepseek\.com$/, 'DeepSeek'],
+  [/(^|\.)you\.com$/, 'You.com'],
+  [/(^|\.)phind\.com$/, 'Phind'],
+  [/^chat\.mistral\.ai$/, 'Mistral Le Chat'],
+];
+
+/** The AI assistant a visitor came from (by referrer host or utm_source), or null. */
+export function aiReferrer(refDomain, utmSource) {
+  for (const candidate of [refDomain, utmSource]) {
+    const host = String(candidate || '').toLowerCase();
+    if (!host) continue;
+    for (const [re, name] of AI_REFERRERS) if (re.test(host)) return name;
+  }
+  return null;
+}
+
 /**
  * Validate the beacon body and build the PostHog event, or null when it must be dropped.
  * @param {unknown} body  {sid, path, ref?, utm?: {utm_source?...}, lang?}
@@ -71,6 +96,7 @@ export function pageviewEvent(body, { userAgent, now = new Date() } = {}) {
   }
   const refDomain = referringDomain(str(body.ref, 500));
   const lang = str(body.lang, 10);
+  const ai = aiReferrer(refDomain, utm.utm_source);
 
   return {
     event: '$pageview',
@@ -86,6 +112,7 @@ export function pageviewEvent(body, { userAgent, now = new Date() } = {}) {
       $device_type: device,
       ...(/^(es|en)$/.test(lang) ? { page_lang: lang } : {}),
       ...utm,
+      ...(ai ? { ai_referrer: ai } : {}),
       source: 'web',
     },
   };
