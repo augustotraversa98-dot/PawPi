@@ -15,7 +15,7 @@ import { loadPublicSite, SITE_SLUG_RE } from "@/lib/sites/load";
 import { parseSearchParams, searchLiveSites } from "@/lib/sites/search";
 import { loadOpenSlots } from "@/lib/sites/openSlots";
 import { searchResultToAgentJson, siteToAgentJson } from "@/lib/sites/agentData";
-import { trackSiteRequest } from "@/lib/telemetry/siteTraffic";
+import { slugsIn, trackSiteRequest } from "@/lib/telemetry/siteTraffic";
 
 export const DIRECTORY_PATH = "/sitios.json";
 export const OPENAPI_PATH = "/openapi.json";
@@ -85,7 +85,7 @@ export function agentDirectory(deps = {}) {
         return json(c, { error: "Service unavailable" }, 503, { "Retry-After": "60" });
       }
       if (out.error) return json(c, { error: out.error }, 400);
-      track(c.req.raw, { format: "directory" });
+      track(c.req.raw, { format: "directory", resultSlugs: slugsIn(out) });
       return json(c, { count: out.results.length, results: out.results }, 200, {
         "Cache-Control": "public, max-age=60, stale-while-revalidate=300",
       });
@@ -112,6 +112,7 @@ export function agentDirectory(deps = {}) {
       format: "mcp",
       mcpMethod: typeof call?.method === "string" ? call.method : null,
       mcpTool: call?.method === "tools/call" && typeof call?.params?.name === "string" ? call.params.name : null,
+      resultSlugs: call?.method === "tools/call" ? slugsIn((Array.isArray(response) ? response[0] : response)?.result?.structuredContent) : null,
     });
     if (response === null) return c.body(null, 202, CORS);
     return json(c, response);

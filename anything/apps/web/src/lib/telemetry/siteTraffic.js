@@ -16,12 +16,16 @@
 //   - The query string is dropped except utm_* tags and the page language. The referrer is reduced to its host. The
 //     user agent is reduced to a device type (people) or a known agent name (bots); the raw string is never sent.
 //   - Country: the 2-letter code from the CDN's country header when present (no city, no region).
+//   - A person sent by an AI assistant (referrer chatgpt.com, perplexity.ai, claude.ai, ... or utm_source=chatgpt.com)
+//     gets ai_referrer=<name>, so "visits from AI" can be reported per business.
+//   - Directory and MCP answers record which business slugs they returned (result_slugs, at most 20): how often each
+//     business is shown to an AI assistant, even when nobody clicks through.
 //   - Kill switch: POSTHOG_WEB_ENABLED=false (nothing is tracked).
 
 import { createHash, randomBytes } from 'node:crypto';
 import { posthog as defaultPosthog } from './posthog.js';
 import { ipKey as defaultIpKey } from './ingestLimiter.js';
-import { deviceTypeFromUserAgent, referringDomain } from './webPageview.js';
+import { aiReferrer, deviceTypeFromUserAgent, referringDomain } from './webPageview.js';
 
 const SITE_ORIGIN = 'https://www.pawpi.info';
 const UTM_KEYS = ['utm_source', 'utm_medium', 'utm_campaign', 'utm_term', 'utm_content'];
@@ -107,7 +111,7 @@ function countryFrom(headers) {
  *          hashVisitor: (parts: unknown[]) => string}} input
  *   format: 'html' | 'pet' | 'markdown' | 'llms' | 'json' | 'directory' | 'openapi' | 'mcp'
  */
-export function siteTrafficEvent({ request, format, slug = null, providerId = null, mcpMethod = null, mcpTool = null, now = new Date(), visitorKey = null, hashVisitor }) {
+export function siteTrafficEvent({ request, format, slug = null, providerId = null, mcpMethod = null, mcpTool = null, resultSlugs = null, now = new Date(), visitorKey = null, hashVisitor }) {
   if (!request || !format) return null;
   const url = new URL(request.url);
   const headers = request.headers;
@@ -134,6 +138,7 @@ export function siteTrafficEvent({ request, format, slug = null, providerId = nu
       const v = str(url.searchParams.get(k), 100);
       if (v) utm[k] = v;
     }
+    const ai = aiReferrer(refDomain, utm.utm_source);
     const visitor = hashVisitor([visitorKey, ua, slug]);
     return {
       event: '$pageview',
@@ -147,6 +152,7 @@ export function siteTrafficEvent({ request, format, slug = null, providerId = nu
         $device_type: deviceTypeFromUserAgent(ua),
         page_lang: url.searchParams.get('lang') === 'en' ? 'en' : 'es',
         ...utm,
+        ...(ai ? { ai_referrer: ai } : {}),
       },
     };
   }
@@ -162,8 +168,17 @@ export function siteTrafficEvent({ request, format, slug = null, providerId = nu
       agent_type: who.type,
       ...(mcpMethod ? { mcp_method: str(mcpMethod, 60) } : {}),
       ...(mcpTool ? { mcp_tool: str(mcpTool, 60) } : {}),
+      ...(Array.isArray(resultSlugs) ? { result_slugs: resultSlugs.filter((x) => typeof x === 'string').slice(0, 20), result_count: resultSlugs.length } : {}),
     },
   };
+}
+
+/** Business slugs in a directory / MCP answer ({results: [{slug}]} or one business {slug}), or null. */
+export function slugsIn(data) {
+  if (!data || typeof data !== 'object') return null;
+  if (Array.isArray(data.results)) return data.results.map((r) => r?.slug).filter((x) => typeof x === 'string');
+  if (typeof data.slug === 'string') return [data.slug];
+  return null;
 }
 
 const defaultDeps = {

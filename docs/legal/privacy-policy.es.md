@@ -253,7 +253,7 @@ mezclados con un valor aleatorio que se reemplaza todos los días y nunca se gua
 permite identificarte ni unir tus visitas de distintos días o distintos sitios. Tu dirección IP no se envía
 a PostHog. Cuando un buscador, un asistente de IA (como ChatGPT, Claude o Perplexity) u otro servicio
 automático lee estas páginas o nuestro directorio público de negocios, registramos solo su nombre y qué
-página o función del directorio usó.
+página o función del directorio usó y qué negocios le mostró el directorio.
 
 ### Estadísticas anónimas sobre mascotas
 

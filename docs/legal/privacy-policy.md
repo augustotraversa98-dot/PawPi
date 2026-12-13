@@ -237,7 +237,7 @@ network address and browser type mixed with a random value that is replaced ever
 so the code cannot be traced back to you and cannot link your visits across days or across sites. Your IP
 address itself is not sent to PostHog. When a search engine, an AI assistant (such as ChatGPT, Claude or
 Perplexity) or another automated service reads these pages or our public business directory, we record
-only its name and which page or directory feature it used.
+only its name, which page or directory feature it used and which businesses the directory showed it.
 
 ### Anonymous pet insights
 

@@ -110,3 +110,9 @@ The business sites ship no client script, so they are counted **server-side** in
   arguments). `distinct_id = agent:<name>`.
 - HEAD requests are not counted. Pages served from a CDN cache never reach the server and are not counted.
 - Same kill switch: `POSTHOG_WEB_ENABLED=false`.
+- AI referrals: a person arriving from an AI assistant (referrer chatgpt.com, perplexity.ai, claude.ai, gemini, copilot,
+  meta.ai, grok, deepseek... or `utm_source=chatgpt.com`) gets `ai_referrer=<name>` on `$pageview`, on both pawpi.info
+  pages and business sites. Report per business with a breakdown on `site_slug`.
+- AI impressions: `/sitios.json` and MCP `tools/call` answers record `result_slugs` (first 20) and `result_count`, i.e. how
+  often each business was shown to an assistant. Per business: HogQL `arrayJoin(JSONExtractArrayRaw(properties.result_slugs))`.
+- New public site routes (city/category pages, etc.) should call `trackSiteRequest(c.req.raw, {format, slug, providerId})`.
