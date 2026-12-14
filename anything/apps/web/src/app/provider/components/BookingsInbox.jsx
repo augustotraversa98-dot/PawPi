@@ -29,6 +29,7 @@ import {
   useEndTelehealthConsult,
   useProvider,
 } from "../hooks/useProviders";
+import { useImportedBookings } from "../hooks/useClinicRecords";
 import { COLORS } from "../lib/colors";
 import { formatBookingWhen } from "../lib/bookingTime";
 import { bookingActions } from "../lib/bookingActions";
@@ -65,7 +66,11 @@ const BADGE_STYLES = {
   completed: { bg: "#EAF0F6", fg: "#33587A" },
   declined: { bg: "#FBE6E4", fg: "#B23B30" },
   cancelled: { bg: "#EFEAE6", fg: "#7A6254" },
+  no_show: { bg: "#FBE6E4", fg: "#B23B30" },
 };
+
+// Rows drawn at a time: a clinic that brings its old system brings years of appointments.
+const PAGE = 100;
 
 // Payment line under the status: green once paid, red when it never happened, warm while waiting.
 const PAYMENT_COLORS = {
@@ -138,6 +143,10 @@ export default function BookingsInbox({ providerId, initialQuery = "" }) {
     error,
   } = useProviderBookings(providerId, bookingStatus);
 
+  // The appointments the clinic brought from its previous system, listed with the PawPi ones.
+  const imported = useImportedBookings(providerId);
+  const [shown, setShown] = useState(PAGE);
+
   // The provider's IANA zone (providers.time_zone) so a booking's `start_at`
   // renders in the provider's own wall-clock — same source ProviderAvailability uses.
   const { data: providerData } = useProvider(providerId);
@@ -147,12 +156,15 @@ export default function BookingsInbox({ providerId, initialQuery = "" }) {
   // is needed. Status filtering stays server-side (a query param) as before.
   const rows = useMemo(() => {
     const q = search.trim().toLowerCase();
-    const filtered = q
-      ? (bookings ?? []).filter((b) => searchHaystack(b).includes(q))
-      : bookings ?? [];
+    const all = [
+      ...(bookings ?? []),
+      ...(imported.data ?? []).filter((b) => !bookingStatus || b.booking_status === bookingStatus),
+    ];
+    const filtered = q ? all.filter((b) => searchHaystack(b).includes(q)) : all;
     const keyOf = sortBy === "created" ? createdSortKey : apptSortKey;
     return [...filtered].sort((a, b) => keyOf(b).localeCompare(keyOf(a)));
-  }, [bookings, search, sortBy]);
+  }, [bookings, imported.data, bookingStatus, search, sortBy]);
+  const page = useMemo(() => rows.slice(0, shown), [rows, shown]);
 
   const { mutate, isPending, variables } = useBookingAction(providerId);
   const { mutate: endConsult, isPending: isEnding, variables: endingVars } =
@@ -287,6 +299,29 @@ export default function BookingsInbox({ providerId, initialQuery = "" }) {
     navigate(`/provider/pets/${b.pet_id}/record${qs ? `?${qs}` : ""}`);
   };
 
+  // An imported appointment: its patient is in the clinic's own records, and one still to come is in the calendar,
+  // where it can be moved or deleted.
+  const importedActions = (b) => (
+    <div className="flex flex-wrap items-center gap-2">
+      {b.clinic_patient_id != null && (
+        <ActionButton
+          label={t.actions.openPatient}
+          Icon={Stethoscope}
+          onClick={() => navigate(`/provider/patients/${b.clinic_patient_id}`)}
+          variant="muted"
+        />
+      )}
+      {b.in_calendar && (
+        <ActionButton
+          label={t.actions.openCalendar}
+          Icon={CalendarDays}
+          onClick={() => navigate(`/provider/calendar?at=${encodeURIComponent(b.start_at)}`)}
+          variant="muted"
+        />
+      )}
+    </div>
+  );
+
   const columns = useMemo(
     () => [
       // The booking number — reuses vet_appointments.id, matching the existing
@@ -296,7 +331,7 @@ export default function BookingsInbox({ providerId, initialQuery = "" }) {
         header: t.columns.ref,
         cell: (info) => (
           <span className="whitespace-nowrap font-semibold text-[#7A6254]">
-            {`#${info.getValue()}`}
+            {info.row.original.imported ? t.imported : `#${info.getValue()}`}
           </span>
         ),
       }),
@@ -368,6 +403,7 @@ export default function BookingsInbox({ providerId, initialQuery = "" }) {
         header: t.columns.assigned,
         cell: (info) => {
           const v = info.getValue();
+          if (info.row.original.vet_name) return <span className="text-[#3B241B]">{info.row.original.vet_name}</span>;
           if (v == null)
             return <span className="text-[#B8A99D]">{t.unassigned}</span>;
           return (
@@ -382,6 +418,7 @@ export default function BookingsInbox({ providerId, initialQuery = "" }) {
         header: t.columns.actions,
         cell: ({ row }) => {
           const b = row.original;
+          if (b.imported) return importedActions(b);
           // Status-correct action set (shared with the calendar popover in PR-B).
           const {
             canConfirm,
@@ -502,7 +539,7 @@ export default function BookingsInbox({ providerId, initialQuery = "" }) {
   );
 
   const table = useReactTable({
-    data: rows,
+    data: page,
     columns,
     getCoreRowModel: getCoreRowModel(),
   });
@@ -580,7 +617,7 @@ export default function BookingsInbox({ providerId, initialQuery = "" }) {
         </div>
       </div>
 
-      <div className="overflow-hidden rounded-2xl border border-[#FFD9B3] bg-white">
+      <div className="overflow-hidden rounded-2xl border border-[#FFD9B3] bg-white md:overflow-x-auto">
         {isLoading ? (
           <div className="flex items-center justify-center gap-3 px-6 py-16 text-[#7A6254]">
             <Loader2 className="h-5 w-5 animate-spin" style={{ color: COLORS.coral }} />
@@ -612,7 +649,7 @@ export default function BookingsInbox({ providerId, initialQuery = "" }) {
                   {hg.headers.map((header) => (
                     <th
                       key={header.id}
-                      className="px-4 py-3 text-xs font-bold uppercase tracking-wide text-[#7A6254]"
+                      className="px-3 py-3 text-xs font-bold uppercase tracking-wide text-[#7A6254]"
                     >
                       {flexRender(
                         header.column.columnDef.header,
@@ -637,7 +674,7 @@ export default function BookingsInbox({ providerId, initialQuery = "" }) {
                           ? cell.column.columnDef.header
                           : ""
                       }
-                      className="flex items-start gap-3 px-4 py-1.5 align-middle text-[#3B241B] before:w-24 before:flex-shrink-0 before:text-xs before:font-bold before:uppercase before:tracking-wide before:text-[#7A6254] before:content-[attr(data-label)] empty:hidden md:table-cell md:py-3 md:before:content-none md:empty:table-cell"
+                      className="flex items-start gap-3 px-4 py-1.5 align-middle text-[#3B241B] before:w-24 before:flex-shrink-0 before:text-xs before:font-bold before:uppercase before:tracking-wide before:text-[#7A6254] before:content-[attr(data-label)] empty:hidden md:table-cell md:px-3 md:py-3 md:before:content-none md:empty:table-cell"
                     >
                       {flexRender(cell.column.columnDef.cell, cell.getContext())}
                     </td>
@@ -647,6 +684,15 @@ export default function BookingsInbox({ providerId, initialQuery = "" }) {
             </tbody>
           </table>
         )}
+        {rows.length > page.length ? (
+          <button
+            type="button"
+            onClick={() => setShown((n) => n + PAGE)}
+            className="w-full border-t border-[#FFF1E2] px-4 py-3 text-sm font-semibold text-[#B75D32] underline"
+          >
+            {fill(t.more, { shown: page.length, total: rows.length })}
+          </button>
+        ) : null}
       </div>
 
       {assigning && (

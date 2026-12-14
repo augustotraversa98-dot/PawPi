@@ -42,6 +42,7 @@ vi.mock("../hooks/useProviders", () =>
     ].map((name) => [name, (...args) => hooks[name](...args)]),
   ),
 );
+vi.mock("../hooks/useClinicRecords", () => ({ useImportedBookings: vi.fn(() => ({ data: [] })) }));
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 const chart = vi.hoisted(() => ({}));
 vi.mock("../../../client-integrations/recharts", () => {

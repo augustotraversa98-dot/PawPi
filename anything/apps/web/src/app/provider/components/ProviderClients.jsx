@@ -5,9 +5,12 @@ import {
   useCancelInvite,
   useClinicClients,
   useCommitImport,
+  useFailedRows,
+  useImports,
   useInviteClient,
   useMapImport,
   useReadImport,
+  useSettleRow,
   useUndoImport,
 } from "../hooks/useClinicClients";
 import clientsCopy from "../i18n/clients";
@@ -15,6 +18,7 @@ import { useProviderCopy } from "../i18n/lib/useProviderCopy";
 import { fill, formatDate, plural, PANEL_TIME_ZONE } from "../i18n/lib/format";
 import { serverErrorMessage } from "../i18n/lib/serverError";
 import { COLORS } from "../lib/colors";
+import { labelFor } from "@/lib/medical/taxonomy";
 
 const CARD = "rounded-2xl border border-[#FFD9B3] bg-white";
 const PRIMARY =
@@ -69,22 +73,145 @@ function Columns({ mapping, busy, onChange, t }) {
   );
 }
 
+// The rows that could not be saved. "Which Coco?" is a question only the clinic can answer, so it is asked here.
+function FailedRows({ providerId, importId, t, lang }) {
+  const f = t.importer.failedRows;
+  const list = useFailedRows(providerId, importId);
+  const settle = useSettleRow(providerId, importId);
+  const rows = list.data?.rows ?? [];
+  if (rows.length === 0) return null;
+  const dayOf = (day) => formatDate(day, lang);
+  const choose = (choice) =>
+    settle.mutate(choice, {
+      onSuccess: () => toast.success(f.saved),
+      onError: () => toast.error(f.failed),
+    });
+  const option = (key, label, choice) => (
+    <button
+      key={key}
+      type="button"
+      disabled={settle.isPending}
+      onClick={() => choose(choice)}
+      className="rounded-xl border border-[#FFD9B3] bg-white px-3 py-2 font-semibold disabled:opacity-50"
+    >
+      {label}
+    </button>
+  );
+  return (
+    <div className="mt-2 rounded-xl bg-[#FFF1E2] p-3 text-sm text-[#3B241B]">
+      <h3 className="font-bold">{f.title}</h3>
+      <ul className="divide-y divide-[#FFD9B3]">
+        {rows.map((row) => (
+          <li key={row.id} className="py-3">
+            <p className="font-semibold">
+              {[
+                fill(row.sheet ? f.sheetRow : f.row, { sheet: row.sheet, row: row.row }),
+                row.client,
+                row.patient,
+                row.date && dayOf(row.date),
+                row.what,
+              ]
+                .filter(Boolean)
+                .join(" · ")}
+            </p>
+            <p>{f.reasons[row.reason] ?? f.reasons.row_failed}</p>
+            {row.patients.length + row.clients.length > 0 ? (
+              <div className="mt-2 flex flex-wrap items-center gap-2">
+                <span>{f.which}</span>
+                {row.patients.map((p) =>
+                  option(
+                    p.id,
+                    [
+                      p.name,
+                      p.species_key && labelFor("species", p.species_key, lang),
+                      p.birth_date ? fill(f.born, { date: dayOf(p.birth_date) }) : f.noBirth,
+                      p.deceased ? f.deceased : null,
+                    ]
+                      .filter(Boolean)
+                      .join(", "),
+                    { row_id: row.id, patient_id: p.id },
+                  ),
+                )}
+                {row.clients.map((c) =>
+                  option(c.id, [c.name, c.doc_number, c.email ?? c.phone].filter(Boolean).join(", "), { row_id: row.id, client_id: c.id }),
+                )}
+                {option("new", f.another, { row_id: row.id, is_new: true })}
+              </div>
+            ) : null}
+          </li>
+        ))}
+      </ul>
+      {list.data.total > rows.length ? <p>{fill(f.more, { count: list.data.total - rows.length })}</p> : null}
+    </div>
+  );
+}
+
+// The files already brought, for as long as they can be undone: a question left open, or an import cut half way, has to
+// still be there after the tab is closed.
+function PastImports({ providerId, onContinue, t, lang }) {
+  const i = t.importer;
+  const imports = (useImports(providerId).data ?? []).filter((one) => ["committed", "committing", "failed"].includes(one.status)); // i18n-ok: stored values
+  const undo = useUndoImport(providerId);
+  if (imports.length === 0) return null;
+  const onUndo = (one) => {
+    if (!window.confirm(fill(i.undoSure, { file: one.filename }))) return;
+    undo.mutate(one.id, {
+      onSuccess: () => toast.success(i.undone),
+      onError: (e) => toast.error(serverErrorMessage(e, lang, i.undoFailed, clientsCopy)),
+    });
+  };
+  const open = imports.some((one) => one.left_out > 0 || one.status === "committing");
+  return (
+    <details className="mt-4 text-sm text-[#3B241B]" open={open}>
+      <summary className="cursor-pointer font-semibold">{`${i.past.title} (${imports.length})`}</summary>
+      <ul className="divide-y divide-[#FFF1E2]">
+        {imports.map((one) => (
+          <li key={one.id} className="py-3">
+            <div className="flex flex-wrap items-center gap-x-3">
+              <span className="font-semibold">{one.filename}</span>
+              <span className="text-[#7A6254]">
+                {[
+                  formatDate(one.created_at, lang, { timeZone: PANEL_TIME_ZONE }),
+                  // i18n-ok: keys of the copy and of the totals
+                  ...["clients", "patients", "visits", "treatments", "appointments"].map((key) =>
+                    one.counts?.written?.[key] > 0 ? plural(i[key], one.counts.written[key], lang) : null,
+                  ),
+                ]
+                  .filter(Boolean)
+                  .join(" · ")}
+              </span>
+              {one.status === "committing" ? (
+                <button type="button" className={QUIET} onClick={() => onContinue(one)}>
+                  {i.past.resume}
+                </button>
+              ) : null}
+              <button type="button" className={QUIET} onClick={() => onUndo(one)} disabled={undo.isPending}>
+                {i.undo}
+              </button>
+            </div>
+            {one.left_out > 0 ? <FailedRows providerId={providerId} importId={one.id} t={t} lang={lang} /> : null}
+          </li>
+        ))}
+      </ul>
+    </details>
+  );
+}
+
+const nothingHappened = ({ visits, treatments, upcoming, past }) => !visits && !treatments && !upcoming && !past;
+
 // Bringing the file of another system: choose it, see what was understood, and only then save it. It can be undone.
 function ImportCard({ providerId, t, lang }) {
   const input = useRef(null);
   const [step, setStep] = useState(null); // uploading | reading | saving
   const [remaining, setRemaining] = useState(0);
   const [preview, setPreview] = useState(null); // what the file holds, not saved yet
-  const [saved, setSaved] = useState(null); // { id, failed }
   const read = useReadImport(providerId);
   const commit = useCommitImport(providerId);
-  const undo = useUndoImport(providerId);
   const remap = useMapImport(providerId);
   const i = t.importer;
   const failed = (error, fallback) => toast.error(serverErrorMessage(error, lang, fallback, clientsCopy));
 
   const onFile = (file) => {
-    setSaved(null);
     setPreview(null);
     read.mutate(
       { file, onStep: setStep },
@@ -99,31 +226,20 @@ function ImportCard({ providerId, t, lang }) {
         onError: (e) => failed(e, i.columns.failed),
       },
     );
-  const onSave = () => {
-    const { id } = preview.import;
-    setRemaining(preview.summary.rows);
+  const onSave = (id, rows) => {
+    setRemaining(rows);
     setStep("saving");
     commit.mutate(
       { importId: id, onRemaining: setRemaining },
       {
-        onSuccess: (result) => {
+        onSuccess: () => {
           setPreview(null);
-          setSaved({ id, failed: result.failed });
+          toast.success(i.done);
         },
         onError: (e) => failed(e, i.failed),
         onSettled: () => setStep(null),
       },
     );
-  };
-  const onUndo = () => {
-    if (!window.confirm(i.undoSure)) return;
-    undo.mutate(saved.id, {
-      onSuccess: () => {
-        setSaved(null);
-        toast.success(i.undone);
-      },
-      onError: (e) => failed(e, i.undoFailed),
-    });
   };
 
   // The server leaves a column it has no idea about out of the mapping; here every column can be placed.
@@ -152,11 +268,11 @@ function ImportCard({ providerId, t, lang }) {
           <h2 className="text-base font-bold">{fill(i.found, { file: preview.import.filename })}</h2>
           <ul className="my-2 list-disc pl-5">
             {/* i18n-ok: keys of the copy and of the summary */}
-            {["clients", "patients", "visits", "treatments"].map((key) => (
-              <li key={key}>{plural(i[key], preview.summary[key], lang)}</li>
-            ))}
+            {["clients", "patients", "visits", "treatments", "upcoming", "past", "alerts"].map((key) =>
+              preview.summary[key] > 0 ? <li key={key}>{plural(key === "past" ? i.pastAppointments : i[key], preview.summary[key], lang)}</li> : null,
+            )}
           </ul>
-          {preview.summary.visits + preview.summary.treatments === 0 ? <p className="font-semibold">{i.noHistory}</p> : null}
+          {nothingHappened(preview.summary) ? <p className="font-semibold">{i.noHistory}</p> : null}
           <Columns key={preview.import.id} mapping={columns} busy={remap.isPending} onChange={onMap} t={t} />
           {preview.summary.flagged > 0 ? (
             <div className="mt-3">
@@ -168,10 +284,12 @@ function ImportCard({ providerId, t, lang }) {
               </ul>
             </div>
           ) : null}
-          {preview.truncated ? <p className="font-semibold">{i.truncated}</p> : null}
+          {preview.skipped_sheets?.length > 0 ? (
+            <p className="mt-3 font-semibold">{fill(i.skippedSheets, { names: preview.skipped_sheets.join(", ") })}</p>
+          ) : null}
           <p className="mt-2 text-[#7A6254]">{i.nothing}</p>
           <div className="mt-3 flex flex-wrap gap-2">
-            <button type="button" className={PRIMARY} disabled={remap.isPending} onClick={onSave}>
+            <button type="button" className={PRIMARY} disabled={remap.isPending} onClick={() => onSave(preview.import.id, preview.summary.rows)}>
               {i.confirm}
             </button>
             <button type="button" className={QUIET} onClick={() => setPreview(null)}>
@@ -186,16 +304,10 @@ function ImportCard({ providerId, t, lang }) {
             {i.button}
           </button>
           <span className="text-sm text-[#7A6254]">{i.hint}</span>
-          {saved ? (
-            <span role="status" className="text-sm font-semibold text-[#3B241B]">
-              {i.done}
-              {saved.failed > 0 ? ` · ${plural(i.someFailed, saved.failed, lang)}` : ""}
-              <button type="button" className={QUIET} onClick={onUndo} disabled={undo.isPending}>
-                {i.undo}
-              </button>
-            </span>
-          ) : null}
         </div>
+      )}
+      {step || preview ? null : (
+        <PastImports providerId={providerId} onContinue={(one) => onSave(one.id, one.counts?.remaining ?? one.row_count)} t={t} lang={lang} />
       )}
     </section>
   );
@@ -306,10 +418,10 @@ function ClientRow({ client, onInvite, onCancel, busy, t, lang }) {
   );
 }
 
-export default function ProviderClients({ providerId }) {
+export default function ProviderClients({ providerId, initialQuery = "" }) {
   const { t, lang } = useProviderCopy(clientsCopy);
-  const [typed, setTyped] = useState("");
-  const [q, setQ] = useState("");
+  const [typed, setTyped] = useState(initialQuery);
+  const [q, setQ] = useState(initialQuery.trim());
   const [inviting, setInviting] = useState(null);
   useEffect(() => {
     const timer = setTimeout(() => setQ(typed.trim()), 300);

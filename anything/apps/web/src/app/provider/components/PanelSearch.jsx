@@ -7,6 +7,7 @@ import {
   useProviderThreads,
   useProviderServices,
 } from "../hooks/useProviders";
+import { useClinicPatients } from "../hooks/useClinicRecords";
 import searchCopy from "../i18n/panelSearch";
 import { useProviderCopy } from "../i18n/lib/useProviderCopy";
 import { fill, formatDateTime, PANEL_TIME_ZONE } from "../i18n/lib/format";
@@ -15,7 +16,8 @@ import { fill, formatDateTime, PANEL_TIME_ZONE } from "../i18n/lib/format";
 // a section of the panel, a pet, a booking, a conversation or a service, and opens it:
 //   section → its page; pet → its medical record list (vets) or its bookings; booking → Reservas filtered to it;
 //   conversation → that chat; service → Servicios.
-// Everything is searched in the browser over the same lists those pages already load, so the data a member sees here
+// Everything but the clinic's own patients (thousands after an import: the server looks them up) is searched in the
+// browser over the same lists those pages already load, so the data a member sees here
 // is exactly what the pages show them. The lists only load once something is typed.
 
 const MIN_CHARS = 2;
@@ -149,6 +151,12 @@ function Results({ providerId, needle, query, pages, hasClinical, listId, cursor
   const shared = useSharedPets(providerId);
   const threads = useProviderThreads(providerId);
   const services = useProviderServices(providerId);
+  const [typed, setTyped] = useState(query);
+  useEffect(() => {
+    const timer = setTimeout(() => setTyped(query), 250);
+    return () => clearTimeout(timer);
+  }, [query]);
+  const own = useClinicPatients(hasClinical ? providerId : null, typed, "name");
 
   const groups = useMemo(() => {
     const out = [];
@@ -157,7 +165,7 @@ function Results({ providerId, needle, query, pages, hasClinical, listId, cursor
     const pageHits = pages.filter((p) => matches(needle, p.label, t.aliases[p.key]));
     out.push({ key: "pages", Icon: LayoutGrid, items: pageHits.map((p) => ({ id: p.key, title: p.label, href: p.href })) });
 
-    // Pets: from bookings and from families who shared a record.
+    // Pets: the clinic's own patients, then the ones from bookings and from families who shared a record.
     const pets = new Map();
     for (const b of bookings.data ?? []) {
       if (b.pet_id == null) continue;
@@ -180,7 +188,14 @@ function Results({ providerId, needle, query, pages, hasClinical, listId, cursor
     out.push({
       key: "pets",
       Icon: Dog,
-      items: petHits.map((p) => {
+      items: [
+        ...(own.data?.pages[0]?.patients ?? []).map((p) => ({
+          id: `own-${p.id}`,
+          title: p.name,
+          detail: [p.client_name && fill(t.family, { owner: p.client_name }), t.pet.record].filter(Boolean).join(" · "),
+          href: `/provider/patients/${p.id}`,
+        })),
+        ...petHits.map((p) => {
         const name = p.name || fill(t.unnamedPet, { id: p.id });
         const q = encodeURIComponent(p.name || p.owner || "");
         return {
@@ -191,7 +206,8 @@ function Results({ providerId, needle, query, pages, hasClinical, listId, cursor
             .join(" · "),
           href: hasClinical ? `/provider/clinical?q=${q}` : `/provider/bookings?q=${q}`,
         };
-      }),
+        }),
+      ],
     });
 
     // Bookings: coming ones first (soonest first), then past ones (latest first).
@@ -245,9 +261,9 @@ function Results({ providerId, needle, query, pages, hasClinical, listId, cursor
     return out
       .map((g) => ({ ...g, items: g.items.slice(0, PER_GROUP) }))
       .filter((g) => g.items.length > 0);
-  }, [needle, pages, hasClinical, bookings.data, shared.data, threads.data, services.data, t, lang]);
+  }, [needle, pages, hasClinical, own.data, bookings.data, shared.data, threads.data, services.data, t, lang]);
 
-  const loading = bookings.isLoading || shared.isLoading || threads.isLoading || services.isLoading;
+  const loading = own.isLoading || bookings.isLoading || shared.isLoading || threads.isLoading || services.isLoading;
   let index = -1;
 
   return (

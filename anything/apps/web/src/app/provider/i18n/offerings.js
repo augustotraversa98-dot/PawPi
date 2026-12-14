@@ -62,6 +62,7 @@ export default {
       declined: "declined",
       cancelled: "cancelled",
       completed: "completed",
+      no_show: "no show",
     },
   },
   es: {
@@ -120,6 +121,7 @@ export default {
       declined: "Rechazada",
       cancelled: "Cancelada",
       completed: "Completada",
+      no_show: "No vino",
     },
   },
 };

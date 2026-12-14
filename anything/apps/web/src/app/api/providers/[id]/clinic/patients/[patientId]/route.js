@@ -12,7 +12,7 @@ import {
 } from "@/app/api/utils/clinicFile";
 
 // One patient of the clinic file, with its whole history (migration 0210):
-//   GET     patient + client + visits (newest first) + treatments
+//   GET     patient + client + visits (newest first) + treatments + conditions and allergies + appointments
 //   PATCH   edit the patient
 //   DELETE  soft-delete. Visits and treatments stay attached, so the history survives a mis-tap.
 //
@@ -47,7 +47,7 @@ async function GET(request, { params }) {
 
     try {
       const rows = await sql`
-        SELECT p.*, c.name AS client_name, c.phone AS client_phone, c.email AS client_email
+        SELECT p.*, p.birth_date::text AS birth_date, p.deceased_on::text AS deceased_on, c.name AS client_name, c.phone AS client_phone, c.email AS client_email
         FROM clinic_patients p
         LEFT JOIN clinic_clients c ON c.id = p.client_id AND c.deleted_at IS NULL
         WHERE p.id = ${patientId} AND p.provider_id = ${providerId} AND p.deleted_at IS NULL
@@ -56,16 +56,32 @@ async function GET(request, { params }) {
       if (rows.length === 0) return notFound();
 
       const visits = await sql`
-        SELECT * FROM clinic_visits
+        SELECT *, visit_date::text AS visit_date FROM clinic_visits
         WHERE patient_id = ${patientId} AND provider_id = ${providerId} AND deleted_at IS NULL
-        ORDER BY visit_date DESC, id DESC
+        ORDER BY clinic_visits.visit_date DESC, id DESC
       `;
       const treatments = await sql`
-        SELECT * FROM clinic_treatments
+        SELECT *, given_on::text AS given_on, next_due_on::text AS next_due_on FROM clinic_treatments
         WHERE patient_id = ${patientId} AND provider_id = ${providerId} AND deleted_at IS NULL
-        ORDER BY coalesce(given_on, next_due_on) DESC NULLS LAST, id DESC
+        ORDER BY coalesce(clinic_treatments.given_on, clinic_treatments.next_due_on) DESC NULLS LAST, id DESC
       `;
-      return Response.json({ patient: rows[0], visits, treatments });
+      const alerts = await sql`
+        SELECT id, kind, name FROM clinic_patient_alerts
+        WHERE patient_id = ${patientId} AND provider_id = ${providerId} AND deleted_at IS NULL
+        ORDER BY kind, name
+      `;
+      // The ones still to come. The past ones are in Reservas, and what was done in them is a visit.
+      const appointments = await sql`
+        SELECT a.id, a.appointment_date::text AS appointment_date, coalesce(e.starts_at, a.starts_at) AS starts_at,
+          a.service, a.vet_name, e.id IS NOT NULL AS in_calendar
+        FROM clinic_appointments a
+        LEFT JOIN provider_calendar_entries e ON e.id = a.calendar_entry_id
+        WHERE a.patient_id = ${patientId} AND a.provider_id = ${providerId} AND a.deleted_at IS NULL
+          AND coalesce(a.status, 'scheduled') = 'scheduled' AND e.deleted_at IS NULL
+          AND coalesce(e.starts_at, a.starts_at, a.appointment_date + time '23:59') > now()
+        ORDER BY a.appointment_date, 3
+      `;
+      return Response.json({ patient: rows[0], visits, treatments, alerts, appointments });
     } catch (e) {
       if (isMissingClinicTable(e)) return clinicUnavailableResponse();
       throw e;

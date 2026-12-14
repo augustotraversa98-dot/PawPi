@@ -160,6 +160,12 @@ export async function copyClinicHistory({ userId, patientId, lang = "es" }) {
   const weights = await sql`
     SELECT id, (logged_at AT TIME ZONE 'America/Argentina/Buenos_Aires')::date::text AS day, weight::float8 AS weight, weight_unit
     FROM health_weight_logs WHERE pet_id = ${petId} AND owner_user_id = ${userId}`;
+  const [conditions, allergies] = !history.alerts?.length
+    ? [[], []]
+    : [
+        await sql`SELECT id, condition AS name FROM pet_conditions WHERE pet_id = ${petId} AND owner_user_id = ${userId}`,
+        await sql`SELECT id, allergen AS name FROM pet_allergies WHERE pet_id = ${petId} AND owner_user_id = ${userId}`,
+      ];
 
   let added = 0;
   let merged = 0;
@@ -266,6 +272,28 @@ export async function copyClinicHistory({ userId, patientId, lang = "es" }) {
         await remember("weight", v.id, "health_weight_logs", row.id, false);
       }
     }
+  }
+
+  // Conditions and allergies. The owner's own words win: only one they do not have yet is added.
+  for (const alert of history.alerts ?? []) {
+    if (done.has(`alert:${alert.id}`)) continue;
+    const isAllergy = alert.kind === "allergy";
+    const table = isAllergy ? "pet_allergies" : "pet_conditions";
+    const mine = isAllergy ? allergies : conditions;
+    const same = mine.find((one) => norm(one.name) === norm(alert.name));
+    if (same) {
+      await remember("alert", alert.id, table, same.id, true);
+      continue;
+    }
+    const [row] = isAllergy
+      ? await sql`
+          INSERT INTO pet_allergies (pet_id, owner_user_id, allergen, notes)
+          VALUES (${petId}, ${userId}, ${alert.name}, ${clinic}) RETURNING id`
+      : await sql`
+          INSERT INTO pet_conditions (pet_id, owner_user_id, condition, notes)
+          VALUES (${petId}, ${userId}, ${alert.name}, ${clinic}) RETURNING id`;
+    mine.push({ id: row.id, name: alert.name });
+    await remember("alert", alert.id, table, row.id, false);
   }
   return { added, merged };
 }

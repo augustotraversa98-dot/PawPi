@@ -4,8 +4,8 @@ import { requireProviderRole, ALL_PROVIDER_ROLES } from "@/app/api/utils/provide
 import { resolveUserId } from "@/app/api/utils/currentUser";
 import { withRequestContext } from "@/app/api/utils/requestContext";
 import { clinicUnavailableResponse, isMissingClinicTable } from "@/app/api/utils/clinicFile";
-import { IMPORT_FIELDS, buildDraft,
-  inferDateOrder, mappedShape, summarize } from "@/app/api/utils/clinicImportMapping";
+import { clinicNow } from "@/app/api/utils/clinicImportWrite";
+import { IMPORT_FIELDS, buildDrafts, mappedShape, storedDraft, summarize } from "@/app/api/utils/clinicImportMapping";
 
 // One import (migration 0212).
 //   GET   ?status=&limit=&offset=  the import, with its rows: what the file said, what we read, what we could not.
@@ -127,9 +127,8 @@ async function PATCH(request, { params }) {
         WHERE import_id = ${importId} AND provider_id = ${providerId}
         ORDER BY row_number ASC
       `;
-      const raws = rows.map((row) => row.raw ?? {});
-      const dayFirst = inferDateOrder(raws, mapping);
-      const drafts = raws.map((row) => buildDraft(row, mapping, { dayFirst }));
+      const now = await clinicNow(providerId);
+      const drafts = buildDrafts(rows.map((row) => row.raw ?? {}), mapping, now);
       // One statement per CHUNK of rows: a per-row UPDATE of a 5,000-row import cannot finish inside one request.
       for (let from = 0; from < rows.length; from += ROW_CHUNK) {
         const slice = rows.slice(from, from + ROW_CHUNK);
@@ -143,7 +142,7 @@ async function PATCH(request, { params }) {
             updated_at = now()
           FROM unnest(
             ${slice.map((row) => row.id)}::int[],
-            ${part.map((d) => JSON.stringify({ client: d.client, patient: d.patient, visit: d.visit, treatment: d.treatment }))}::text[],
+            ${part.map((d) => storedDraft(d))}::text[],
             ${part.map((d) => JSON.stringify(d.proposed))}::text[],
             ${part.map((d) => JSON.stringify(d.issues))}::text[],
             ${part.map((d) => (d.blocking ? "empty" : d.issues.length > 0 ? "flagged" : "ready"))}::text[]
@@ -152,7 +151,7 @@ async function PATCH(request, { params }) {
         `;
       }
 
-      const summary = summarize(drafts);
+      const summary = summarize(drafts, now);
       const updated = await sql`
         UPDATE clinic_imports SET
           mapping = (${JSON.stringify(mapping)}::text)::jsonb,

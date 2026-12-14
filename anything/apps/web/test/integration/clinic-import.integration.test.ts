@@ -130,7 +130,7 @@ describe('committing actually writes the clinic file', () => {
     expect(res.status).toBe(200);
     expect(body.done).toBe(true);
     expect(body.failed).toEqual([]);
-    expect(body.written).toEqual({ clients: 1, patients: 1, visits: 1, treatments: 1 });
+    expect(body.written).toEqual({ clients: 1, patients: 1, visits: 1, treatments: 1, appointments: 0 });
 
     const [client] = await raw`select * from clinic_clients`;
     expect(client).toMatchObject({ name: 'Florencia Gómez', doc_number: '30111222', source: 'import' });
@@ -297,17 +297,16 @@ describe('files that are hostile, broken or simply big', () => {
     expect((await countsOf()).visits).toBe(0);
   });
 
-  it('says when it has cut a file off instead of losing the rest in silence', async () => {
-    const header = 'Nombre propietario,Mascota\n';
-    const lines = Array.from({ length: 5003 }, (_, i) => `Owner ${i},Pet ${i}`).join('\n');
-    const { body } = await read(header + lines + '\n');
-    expect(body.truncated).toBe(true);
-    expect(body.import.row_count).toBe(5000);
+  it('refuses a file over the limit, rather than importing half of it', async () => {
+    const lines = Array.from({ length: 20003 }, (_, i) => `Owner ${i},Pet ${i}`).join('\n');
+    const { status, body } = await read(`Nombre propietario,Mascota\n${lines}\n`);
+    expect(status).toBe(400);
+    expect(body.code).toBe('too_many_rows');
   });
 
   it('commits a long file in batches and says how much is left', async () => {
     const header = 'Nombre propietario,DNI,Mascota\n';
-    const lines = Array.from({ length: 300 }, (_, i) => `Owner ${i},${30000000 + i},Pet ${i}`).join('\n');
+    const lines = Array.from({ length: 550 }, (_, i) => `Owner ${i},${30000000 + i},Pet ${i}`).join('\n');
     const { id } = await read(header + lines + '\n');
 
     const first = await (await post(`/imports/${id}/commit`)).json();
@@ -320,7 +319,7 @@ describe('files that are hostile, broken or simply big', () => {
     const second = await (await post(`/imports/${id}/commit`)).json();
     expect(second.done).toBe(true);
     expect(second.remaining).toBe(0);
-    expect((await countsOf()).clients).toBe(300);
+    expect((await countsOf()).clients).toBe(550);
   }, 60_000);
 
   it('marks the one row it cannot write and keeps the rest of the file', async () => {
@@ -333,13 +332,13 @@ describe('files that are hostile, broken or simply big', () => {
     await raw`
       update clinic_import_rows
       set parsed = jsonb_set(parsed, '{visit,visit_date}', '"not-a-date"')
-      where import_id = ${id} and row_number = 1
+      where import_id = ${id} and row_number = 2
     `;
     const res = await post(`/imports/${id}/commit`);
     expect(res.status).toBe(200);
     const body = await res.json();
     expect(body.failed).toHaveLength(1);
-    expect(body.failed[0].row).toBe(1);
+    expect(body.failed[0].row).toBe(2); // its own line in the file
     // Row 2 is written. Without a savepoint per row, the failure above would have poisoned the transaction and the
     // whole import would have been lost with a 500.
     const c = await countsOf();
@@ -369,7 +368,7 @@ describe('files that are hostile, broken or simply big', () => {
     await raw`
       update clinic_import_rows
       set parsed = jsonb_set(parsed, '{visit,visit_date}', '"not-a-date"')
-      where import_id = ${id} and row_number = 1
+      where import_id = ${id} and row_number = 2
     `;
     const body = await (await post(`/imports/${id}/commit`)).json();
     expect(body.failed).toHaveLength(1);
@@ -389,6 +388,114 @@ describe('files that are hostile, broken or simply big', () => {
     const detail = await (await api.request(`/providers/${PROVIDER_ID}/clinic/imports/${id}`)).json();
     const codes = detail.rows.flatMap((r: any) => (r.issues ?? []).map((i: any) => i.code));
     expect(codes).toContain('client_name_only');
+  });
+});
+
+describe('appointments, conditions and private notes', () => {
+  const day = (days: number) => {
+    const d = new Date(Date.now() + days * 86400000);
+    return `${String(d.getUTCDate()).padStart(2, '0')}/${String(d.getUTCMonth() + 1).padStart(2, '0')}/${d.getUTCFullYear()}`;
+  };
+  const turnos = () =>
+    'Propietario,DNI,Email,Mascota,Especie,Fecha turno,Hora turno,Duración,Servicio,Estado turno,Notas turno\n' +
+    `Ana Ruiz,30111222,ana@example.com,Mango,Perro,${day(20)},9:30,45,Control,Confirmado,INTERNO: debe la última\n` +
+    `Ana Ruiz,30111222,ana@example.com,Mango,Perro,${day(21)},10:00,30,Control,Cancelado,\n` +
+    `Ana Ruiz,30111222,ana@example.com,Mango,Perro,${day(-30)},10:00,30,Control,Realizado,\n` +
+    `Ana Ruiz,30111222,ana@example.com,Mango,Perro,${day(22)},,30,Baño,Pendiente,\n`;
+  const stored = async () => ({
+    appointments: await raw`select status, starts_at, calendar_entry_id from clinic_appointments order by appointment_date`,
+    entries: await raw`select *, extract(epoch from ends_at - starts_at)::int / 60 as minutes from provider_calendar_entries where deleted_at is null`,
+    told: (await raw`select count(*)::int as n from notifications`)[0].n,
+  });
+
+  it('keeps every appointment, puts only the ones to come in the calendar, and tells nobody', async () => {
+    const { id, body } = await read(turnos());
+    expect(body.summary).toMatchObject({ upcoming: 2, past: 2 });
+    expect((await (await post(`/imports/${id}/commit`)).json()).written.appointments).toBe(4);
+    const { appointments, entries, told } = await stored();
+    expect(appointments.map((a: any) => [a.status, a.calendar_entry_id !== null])).toEqual([
+      ['done', false], ['scheduled', true], ['cancelled', false], ['scheduled', false], // the last one has no time
+    ]);
+    expect(entries).toHaveLength(1);
+    expect(entries[0]).toMatchObject({ kind: 'appointment', client_name: 'Ana Ruiz', pet_name: 'Mango', pet_species: 'dog', minutes: 45 });
+    // 9:30 is 9:30 at the clinic, not in UTC.
+    expect(entries[0].starts_at.toISOString()).toMatch(/T12:30/);
+    expect(told).toBe(0);
+  });
+
+  it('shows them in Reservas, following the calendar, and beside the patient', async () => {
+    const { id } = await read(turnos());
+    await post(`/imports/${id}/commit`);
+    const list = async () => (await (await api.request(`/providers/${PROVIDER_ID}/clinic/appointments`)).json()).appointments;
+    const before = await list();
+    expect(before.map((a: any) => [a.status, a.appointment_time, a.in_calendar])).toEqual([
+      ['scheduled', null, false], ['cancelled', '10:00', false], ['scheduled', '09:30', true], ['done', '10:00', false],
+    ]);
+    expect(before[2]).toMatchObject({ pet_name: 'Mango', owner_name: 'Ana Ruiz', service: 'Control' });
+
+    const { patients, total } = await (await api.request(`/providers/${PROVIDER_ID}/clinic/patients?view=records&q=ruiz`)).json();
+    expect(total).toBe(1);
+    expect(patients[0]).toMatchObject({ name: 'Mango', client_name: 'Ana Ruiz' });
+    expect(patients[0].next_visit).toBe(before[2].starts_at);
+    const patient = async () => (await api.request(`/providers/${PROVIDER_ID}/clinic/patients/${patients[0].id}`)).json();
+    expect((await patient()).appointments).toHaveLength(2);
+
+    // Deleted in the calendar: it is off.
+    await raw`update provider_calendar_entries set deleted_at = now()`;
+    expect((await list())[2]).toMatchObject({ status: 'cancelled', in_calendar: false });
+    expect((await patient()).appointments).toHaveLength(1);
+  });
+
+  it('adds nothing the second time, and undoing takes the calendar entry out too', async () => {
+    const first = await read(turnos());
+    await post(`/imports/${first.id}/commit`);
+    const second = await read(turnos());
+    const again = await (await post(`/imports/${second.id}/commit`)).json();
+    expect(again.written).toEqual({ clients: 0, patients: 0, visits: 0, treatments: 0, appointments: 0 });
+    expect((await post(`/imports/${first.id}/undo`)).status).toBe(200);
+    const { appointments, entries } = await stored();
+    expect(appointments).toHaveLength(0);
+    expect(entries).toHaveLength(0);
+  });
+
+  it('keeps conditions, a death, and what is private where the owner never sees it', async () => {
+    const { id } = await read(
+      'Propietario,DNI,Mascota,Condiciones,Alergias,Fecha consulta,Motivo,Observaciones consulta\n' +
+        'Ana Ruiz,30111222,Mango,Diabetes - fallecido 01/2023,Pollo,20/03/2022,Control,INTERNO: debe 2 consultas\n' +
+        'Ana Ruiz,30111222,Mango,diabetes,,marzo 2019,Otitis,\n',
+    );
+    expect((await post(`/imports/${id}/commit`)).status).toBe(200);
+    expect(await raw`select kind, name from clinic_patient_alerts order by kind`).toEqual([
+      { kind: 'allergy', name: 'Pollo' }, { kind: 'condition', name: 'Diabetes' },
+    ]);
+    const [patient] = await raw`select deceased_on::text, deceased_note, internal_notes from clinic_patients`;
+    expect(patient).toEqual({ deceased_on: '2023-01-01', deceased_note: 'Diabetes - fallecido 01/2023', internal_notes: '[marzo 2019] Otitis' });
+    const [visit] = await raw`select notes, internal_notes from clinic_visits`;
+    expect(visit).toEqual({ notes: null, internal_notes: 'INTERNO: debe 2 consultas' });
+  });
+
+  it('asks which of two pets a row is about, and writes the answer', async () => {
+    const pets = await read(
+      'Propietario,DNI,Mascota,Especie,Fecha de nacimiento\n' +
+        'Hugo Medina,30111222,Coco,Perro,20/03/2009\n' + 'Hugo Medina,30111222,Coco,Perro,20/06/2023\n',
+    );
+    await post(`/imports/${pets.id}/commit`);
+    const visits = await read('Propietario,DNI,Mascota,Fecha consulta,Motivo\n' + 'Hugo Medina,30111222,Coco,20/03/2024,Control\n');
+    expect((await (await post(`/imports/${visits.id}/commit`)).json()).failed).toEqual([{ row: 2, reason: 'two_patients_match' }]);
+
+    const get = async () => (await api.request(`/providers/${PROVIDER_ID}/clinic/imports/${visits.id}/rows`)).json();
+    const { rows, total } = await get();
+    expect(total).toBe(1);
+    expect(rows[0]).toMatchObject({ row: 2, reason: 'two_patients_match', client: 'Hugo Medina', patient: 'Coco', what: 'Control' });
+    expect(rows[0].patients).toHaveLength(2);
+
+    const young = rows[0].patients.find((p: any) => p.birth_date === '2023-06-20');
+    expect((await post(`/imports/${visits.id}/rows`, { row_id: rows[0].id })).status).toBe(400);
+    expect((await post(`/imports/${visits.id}/rows`, { row_id: rows[0].id, patient_id: 999999 })).status).toBe(409);
+    expect((await post(`/imports/${visits.id}/rows`, { row_id: rows[0].id, patient_id: young.id })).status).toBe(200);
+    expect((await raw`select patient_id from clinic_visits`).map((v: any) => v.patient_id)).toEqual([young.id]);
+    expect((await get()).total).toBe(0);
+    expect((await post(`/imports/${visits.id}/rows`, { row_id: rows[0].id, patient_id: young.id })).status).toBe(404);
   });
 });
 

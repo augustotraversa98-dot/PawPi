@@ -20,6 +20,7 @@ vi.mock("../hooks/useProviders", () => ({
   useRequestAccess: vi.fn(),
   useOpenFamilyThread: vi.fn(),
 }));
+vi.mock("../hooks/useClinicRecords", () => ({ useClinicPatients: vi.fn() }));
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 
 // The invitations block has its own tests (ClinicalShareOffers.test.jsx); here only that it is on the screen.
@@ -28,6 +29,7 @@ vi.mock("./ClinicalShareOffers", () => ({
 }));
 
 import { useProviderBookings, useSharedPets, useRequestAccess, useOpenFamilyThread } from "../hooks/useProviders";
+import { useClinicPatients } from "../hooks/useClinicRecords";
 import { CLINICAL_SCOPES } from "../lib/clinicalScopes";
 import ProviderClinical from "./ProviderClinical";
 
@@ -41,6 +43,11 @@ function setBookings(data, extra = {}) {
   });
 }
 
+const setOwn = (patients, total = patients.length) =>
+  useClinicPatients.mockReturnValue({ data: { pages: [{ patients, total }] }, isSuccess: true });
+
+const sharedTab = () => screen.getByRole("tab", { name: /shared by families|compartidas por las familias/i });
+
 const requestMutate = vi.fn();
 const familyMutate = vi.fn();
 const FUTURE = "2099-03-01T13:00:00Z";
@@ -49,6 +56,7 @@ const PAST = "2020-03-01T13:00:00Z";
 beforeEach(() => {
   vi.clearAllMocks();
   useSharedPets.mockReturnValue({ data: [] });
+  setOwn([]); // a business with nothing of its own lands on the shared pets
   useRequestAccess.mockReturnValue({ mutate: requestMutate, isPending: false, variables: undefined });
   useOpenFamilyThread.mockReturnValue({ mutate: familyMutate, isPending: false, variables: undefined });
 });
@@ -223,17 +231,18 @@ describe("ProviderClinical index", () => {
     ]);
     useSharedPets.mockReturnValue({ data: [{ pet_id: 88, pet_name: "Nina", expires_at: null }] });
     render(<ProviderClinical providerId={3} />);
-    expect(screen.getByText("3 pets")).toBeInTheDocument();
+    expect(sharedTab()).toHaveTextContent("Shared by families · 3");
+    fireEvent.click(sharedTab());
 
     fireEvent.change(screen.getByRole("searchbox", { name: /search pets/i }), { target: { value: "carla" } });
     expect(screen.getByText("Milo")).toBeInTheDocument();
     expect(screen.queryByText("Rex")).not.toBeInTheDocument();
-    expect(screen.getByText("1 pet")).toBeInTheDocument();
+    expect(sharedTab()).toHaveTextContent("Shared by families · 1");
 
     fireEvent.change(screen.getByRole("searchbox", { name: /search pets/i }), { target: { value: "zzz" } });
     expect(screen.getByText("No pets match")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: /clear search/i }));
-    expect(screen.getByText("3 pets")).toBeInTheDocument();
+    expect(sharedTab()).toHaveTextContent("Shared by families · 3");
   });
 
   it("sorts by name or by most recent booking", () => {
@@ -265,7 +274,40 @@ describe("ProviderClinical index", () => {
   it("shows the empty state when there are no bookings", () => {
     setBookings([]);
     render(<ProviderClinical providerId={3} />);
+    fireEvent.click(sharedTab());
     expect(screen.getByText("No pets yet")).toBeInTheDocument();
+  });
+});
+
+describe("the clinic's own patients", () => {
+  const rocky = {
+    id: 4, name: "Rocky", species_key: "dog", breed: "Caniche", client_name: "Ana Ruiz", pet_id: 88, deceased_on: null,
+    last_visit: "2026-03-20", next_due: "2027-03-20", next_visit: null,
+  };
+
+  it("come first, say when they were last seen, and open their own history", () => {
+    setBookings([]);
+    useSharedPets.mockReturnValue({ data: [{ pet_id: 88, pet_name: "Rocky", expires_at: null }] });
+    setOwn([rocky, { ...rocky, id: 5, name: "Coco", pet_id: null, deceased_on: "2023-01-01", last_visit: null }], 426);
+    render(<ProviderClinical providerId={3} />);
+    const own = screen.getByRole("tab", { selected: true });
+    expect(own).toHaveTextContent("Your clinic's patients · 426");
+    const [first, second] = screen.getAllByRole("link");
+    expect(first).toHaveAttribute("href", "/provider/patients/4");
+    expect(first).toHaveTextContent("Ana Ruiz");
+    expect(first).toHaveTextContent("The family also shares with you");
+    expect(first).toHaveTextContent("Last visit: 2026-03-20 · Next dose: 2027-03-20");
+    expect(second).toHaveTextContent("Deceased");
+    expect(second).not.toHaveTextContent("Next dose");
+  });
+
+  it("gives way to the shared pets when only those match the search", () => {
+    setBookings([{ id: 1, pet_id: 55, pet_name: "Rex" }]);
+    setOwn([]);
+    render(<ProviderClinical providerId={3} initialQuery="rex" />);
+    expect(useClinicPatients).toHaveBeenCalledWith(3, "rex", "name");
+    expect(sharedTab()).toHaveAttribute("aria-selected", "true");
+    expect(screen.getByText("Rex")).toBeInTheDocument();
   });
 });
 
@@ -307,10 +349,13 @@ describe("ProviderClinical in Spanish", () => {
   it("words the empty list and a failed load", () => {
     setBookings([]);
     const first = render(<ProviderClinical providerId={3} />);
+    expect(screen.getByRole("link", { name: "Importar un archivo" })).toHaveAttribute("href", "/provider/clients");
+    fireEvent.click(sharedTab());
     expect(screen.getByText("Todavía no hay mascotas")).toBeInTheDocument();
     first.unmount();
     setBookings(undefined, { isError: true, error: new Error("Failed to fetch bookings") });
     render(<ProviderClinical providerId={3} />);
+    fireEvent.click(sharedTab());
     expect(screen.getByText("No se pudieron cargar las mascotas")).toBeInTheDocument();
     expect(screen.getByText("Probá de nuevo.")).toBeInTheDocument();
   });

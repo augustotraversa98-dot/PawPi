@@ -20,15 +20,20 @@ import {
   matchBodySystems,
   matchSpecies,
   matchVaccine,
+  VACCINES,
   suggestVaccine,
   matchVisitType,
 } from "@/lib/medical/taxonomy";
+import { AMBIGUOUS, ImportIndex, evidence, isNameOnly, normalize, whoIs } from "@/app/api/utils/clinicImportMatch";
 
 export const IMPORT_LIMITS = Object.freeze({
-  maxRows: 5000,
+  maxRows: 20000,
   maxColumns: 60,
-  maxCellChars: 4000,
+  maxCellChars: 20000, // what the clinic file itself keeps of one text (clinicFile MAX_LONG)
 });
+
+/** The column a file of several sheets gets, saying which sheet each row came from. Never mapped to anything. */
+export const SHEET_COLUMN = "Hoja";
 
 // Every field a column can be mapped to. `null` means "ignore this column", which is always allowed: a vet's export
 // carries plenty we have no home for, and carrying it nowhere is better than inventing a home.
@@ -43,6 +48,7 @@ export const IMPORT_FIELDS = Object.freeze([
   "client.address",
   "client.notes",
   "client.balance_note",
+  "client.external_ref",
   "patient.name",
   "patient.species",
   "patient.breed",
@@ -54,6 +60,9 @@ export const IMPORT_FIELDS = Object.freeze([
   "patient.neutered",
   "patient.notes",
   "patient.internal_notes",
+  "patient.conditions",
+  "patient.allergies",
+  "patient.external_ref",
   "visit.visit_date",
   "visit.reason",
   "visit.diagnosis",
@@ -61,21 +70,27 @@ export const IMPORT_FIELDS = Object.freeze([
   "visit.exam",
   "visit.vet_name",
   "visit.notes",
+  "visit.internal_notes",
   "treatment.name",
   "treatment.kind",
   "treatment.given_on",
   "treatment.next_due_on",
   "treatment.lot",
   "treatment.notes",
+  "treatment.internal_notes",
+  "appointment.date",
+  "appointment.time",
+  "appointment.duration",
+  "appointment.service",
+  "appointment.status",
+  "appointment.vet_name",
+  "appointment.notes",
+  // One old-system list of everything that happened, with a column saying what each row is: "Fecha, Tipo, Detalle".
+  "record.date",
+  "record.type",
+  "record.detail",
+  "record.notes",
 ]);
-
-const normalize = (value) =>
-  String(value ?? "")
-    .normalize("NFD")
-    .replace(/[̀-ͯ]/g, "")
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, " ")
-    .trim();
 
 // The headers real exports use, per field. Order matters only for readability; a header matching two fields is
 // reported as ambiguous and mapped to neither.
@@ -94,17 +109,21 @@ const HEADERS = {
   // on purpose, so it comes back as ambiguous and the vet places it rather than us choosing.
   "client.notes": ["observaciones cliente", "notas cliente", "client notes", "observaciones", "notas", "obs", "comentarios", "notes"],
   "client.balance_note": ["saldo", "cuenta corriente", "deuda", "balance", "saldo deudor"],
+  "client.external_ref": ["id cliente", "codigo cliente", "cod cliente", "nro cliente", "numero de cliente", "id propietario", "codigo propietario", "client id", "owner id"],
   "patient.name": ["mascota", "paciente", "nombre mascota", "nombre de la mascota", "nombre paciente", "animal", "pet", "pet name", "patient", "nombre", "name"],
   "patient.species": ["especie", "species", "tipo de animal", "tipo animal"],
   "patient.breed": ["raza", "breed"],
   "patient.sex": ["sexo", "sex", "genero", "gender"],
-  "patient.birth_date": ["fecha de nacimiento", "fecha nacimiento", "nacimiento", "f nac", "fec nac", "birth date", "dob", "date of birth", "edad"],
+  "patient.birth_date": ["fecha de nacimiento", "fecha nacimiento", "nacimiento", "f nac", "fec nac", "fnac", "birth date", "dob", "date of birth", "edad"],
   "patient.weight_kg": ["peso", "peso kg", "weight", "kg"],
   "patient.colour": ["color", "pelaje", "colour", "coat"],
   "patient.microchip_id": ["microchip", "chip", "nro chip", "numero de chip", "chip number"],
   "patient.neutered": ["castrado", "castrada", "esterilizado", "esterilizada", "neutered", "spayed"],
   "patient.notes": ["observaciones mascota", "notas mascota", "pet notes", "observaciones", "notas", "obs", "comentarios", "notes"],
   "patient.internal_notes": ["observaciones internas", "notas internas", "internal notes", "uso interno"],
+  "patient.conditions": ["condiciones", "condicion", "condiciones medicas", "condiciones cronicas", "enfermedades", "enfermedades cronicas", "patologias", "antecedentes", "conditions", "medical conditions"],
+  "patient.allergies": ["alergias", "alergia", "alergias conocidas", "allergies"],
+  "patient.external_ref": ["id paciente", "codigo paciente", "cod paciente", "nro paciente", "nro historia", "nro historia clinica", "historia clinica nro", "hc", "id mascota", "codigo mascota", "patient id", "pet id"],
   "visit.visit_date": ["fecha consulta", "fecha de consulta", "fecha atencion", "fecha de atencion", "visit date", "consultation date"],
   "visit.reason": ["motivo", "motivo de consulta", "motivo consulta", "reason", "visit reason"],
   "visit.diagnosis": ["diagnostico", "dx", "diagnosis"],
@@ -112,13 +131,72 @@ const HEADERS = {
   "visit.exam": ["examen", "examen fisico", "exploracion", "exam", "physical exam"],
   "visit.vet_name": ["veterinario", "vet", "profesional", "medico veterinario", "atendio", "veterinarian"],
   "visit.notes": ["observaciones consulta", "notas consulta", "visit notes", "observaciones", "notas", "obs", "comentarios", "notes"],
+  "visit.internal_notes": ["notas internas consulta", "observaciones internas consulta"],
   "treatment.name": ["vacuna", "nombre vacuna", "producto", "tratamiento", "vaccine", "product", "medicamento", "farmaco", "desparasitante"],
   "treatment.kind": ["tipo tratamiento", "tipo de tratamiento", "tipo vacuna", "treatment type"],
   "treatment.given_on": ["fecha vacuna", "fecha de aplicacion", "fecha aplicacion", "aplicacion", "fecha dosis", "date given", "given on", "fecha"],
   "treatment.next_due_on": ["proxima", "proxima dosis", "proxima aplicacion", "vencimiento", "vence", "refuerzo", "next due", "due date", "expires"],
   "treatment.lot": ["lote", "partida", "serie", "lot", "batch"],
   "treatment.notes": ["observaciones vacuna", "notas vacuna", "treatment notes"],
+  "treatment.internal_notes": ["notas internas vacuna", "observaciones internas vacuna"],
+  "appointment.date": ["fecha turno", "fecha del turno", "fecha cita", "turno", "fecha y hora", "fecha hora", "appointment date", "appointment"],
+  "appointment.time": ["hora", "hora turno", "hora del turno", "horario", "hora cita", "hora inicio", "time", "appointment time"],
+  "appointment.duration": ["duracion", "duracion turno", "duracion min", "minutos", "duration"],
+  "appointment.service": ["servicio", "servicio turno", "motivo turno", "motivo del turno", "prestacion", "service"],
+  "appointment.status": ["estado", "estado turno", "estado del turno", "status", "appointment status"],
+  "appointment.vet_name": ["profesional turno", "profesional del turno"],
+  "appointment.notes": ["notas turno", "observaciones turno", "appointment notes"],
+  "record.date": ["fecha registro", "fecha evento", "fecha movimiento"],
+  "record.type": ["tipo", "tipo registro", "tipo de registro", "tipo de evento", "tipo atencion", "tipo de atencion"],
+  "record.detail": ["detalle", "detalles", "descripcion", "concepto", "detail", "description"],
+  "record.notes": ["notas registro", "observaciones registro"],
 };
+
+const KNOWN_HEADERS = new Set(Object.values(HEADERS).flat().map(normalize));
+/** Whether a cell is a heading we know: how the parser finds the heading row under a title. */
+export const isKnownHeader = (cell) => KNOWN_HEADERS.has(normalize(cell));
+
+// "Observaciones" on its own: about what, it does not say.
+const VAGUE_NOTES = /^(observaciones|observacion|notas|nota|obs|comentarios|comentario|notes)\b/;
+
+// A heading that fits several fields is settled by its neighbours, when they leave no doubt: "Nombre" beside "Apellido"
+// is a person's, beside "Especie" an animal's. What is still open after this goes to the vet.
+function settleByNeighbours(mapping, ambiguous) {
+  const has = (...fields) => Object.values(mapping).some((field) => fields.includes(field));
+  const settle = (test, field) => {
+    const at = ambiguous.findIndex(({ header }) => test(normalize(header)));
+    if (at < 0 || has(field)) return;
+    mapping[ambiguous[at].header] = field;
+    ambiguous.splice(at, 1);
+  };
+  const rename = (from, to) => {
+    const header = Object.keys(mapping).find((key) => mapping[key] === from);
+    if (header && !has(to)) mapping[header] = to;
+  };
+  const isName = (key) => /^(nombre|name)$/.test(key);
+  if (has("client.last_name")) settle(isName, "client.first_name");
+  else if (has("patient.species", "patient.breed", "patient.external_ref") && !has("patient.name")) settle(isName, "patient.name");
+  else if (has("patient.name") && !has("client.name")) settle(isName, "client.name");
+  else if (has("client.doc_number", "client.phone", "client.email") && !has("client.name")) settle(isName, "client.name");
+
+  // A bare "Fecha" and "Tratamiento" beside a reason or a diagnosis belong to the consultation.
+  const consultation = has("visit.reason", "visit.diagnosis");
+  const dose = has("treatment.next_due_on", "treatment.lot", "treatment.kind");
+  if (consultation && !dose) {
+    const bare = Object.keys(mapping).find((key) => mapping[key] === "treatment.name" && /^tratamiento/.test(normalize(key)));
+    if (bare && !has("visit.plan")) mapping[bare] = "visit.plan";
+    if (!has("treatment.name")) rename("treatment.given_on", "visit.visit_date");
+  }
+
+  // Loose remarks are kept, but for the clinic only: "cliente moroso" must never reach the owner. A vet who wants them
+  // shared moves the column to the notes.
+  const vague = (key) => VAGUE_NOTES.test(key);
+  if (has("record.type")) settle(vague, "record.notes");
+  else if (has("visit.visit_date")) settle(vague, "visit.internal_notes");
+  else if (has("treatment.name")) settle(vague, "treatment.internal_notes");
+  else if (has("appointment.date")) settle(vague, "appointment.notes");
+  else if (has("patient.name")) settle(vague, "patient.internal_notes");
+}
 
 /**
  * Guess what each column is.
@@ -135,17 +213,21 @@ export function guessMapping(headers = []) {
 
   for (const header of headers.slice(0, IMPORT_LIMITS.maxColumns)) {
     const key = normalize(header);
-    if (!key) {
+    if (!key || header === SHEET_COLUMN) {
       unmapped.push(header);
       continue;
     }
     const exact = [];
-    const partial = [];
+    let partial = [];
+    let longest = 0;
     for (const [field, names] of Object.entries(HEADERS)) {
       if (names.some((name) => normalize(name) === key)) exact.push(field);
-      else if (names.some((name) => key.includes(normalize(name)))) partial.push(field);
+      const length = Math.max(0, ...names.map(normalize).filter((name) => key.includes(name)).map((name) => name.length));
+      if (length > longest) [partial, longest] = [[], length];
+      if (length > 0 && length === longest) partial.push(field);
     }
-    // An exact header beats a loose one: "fecha" alone is a treatment date, but "fecha consulta" is a visit's.
+    // An exact header beats a loose one, and the loose one that says most beats the rest: "fecha" alone is a treatment
+    // date, but "fecha consulta" is a visit's.
     const hits = exact.length > 0 ? exact : partial;
     if (hits.length === 0) {
       unmapped.push(header);
@@ -167,20 +249,36 @@ export function guessMapping(headers = []) {
     mapping[header] = hits[0];
   }
 
+  // "Fecha, Tipo, Detalle": one list of everything. Its bare "Fecha" is the date of the row, whatever the row is.
+  // "Tipo" or "Detalle" alone say nothing we could use, so the vet places them.
+  const headerOf = (field) => Object.keys(mapping).find((header) => mapping[header] === field);
+  const [type, detail] = [headerOf("record.type"), headerOf("record.detail")];
+  if (type && detail) {
+    const date = headerOf("treatment.given_on");
+    if (date && !headerOf("record.date") && !headerOf("treatment.name")) mapping[date] = "record.date";
+  } else {
+    for (const header of [type, detail].filter(Boolean)) {
+      ambiguous.push({ header, candidates: [mapping[header]] });
+      mapping[header] = null;
+    }
+  }
+
+  settleByNeighbours(mapping, ambiguous);
   return { mapping, ambiguous, unmapped };
 }
 
-/** Which of the four kinds of record this mapping can actually fill. */
+/** Which kinds of record this mapping can actually fill. */
 export function mappedShape(mapping = {}) {
   const fields = new Set(Object.values(mapping).filter(Boolean));
   const has = (prefix) => [...fields].some((f) => f.startsWith(`${prefix}.`));
   return {
     client: has("client"),
     patient: has("patient"),
-    visit: fields.has("visit.visit_date"),
-    treatment: fields.has("treatment.name"),
-    // The one mapping that cannot work: no patient name means no animal to attach anything to.
-    usable: fields.has("patient.name") || fields.has("client.name") || fields.has("client.last_name"),
+    visit: fields.has("visit.visit_date") || fields.has("record.date"),
+    treatment: fields.has("treatment.name") || fields.has("record.date"),
+    appointment: fields.has("appointment.date") || fields.has("record.date"),
+    // The one mapping that cannot work: nothing that says whose row it is.
+    usable: ["patient.name", "client.name", "client.last_name", "patient.external_ref"].some((f) => fields.has(f)),
   };
 }
 
@@ -244,7 +342,7 @@ function sexOf(written) {
 
 // Dates in a vet's file: 2019-07-04, 04/07/2019, 4-7-19, 04.07.2019. Day-first, because that is how Argentina writes
 // them; a value that could be either (03/04/2019) is still read day-first but FLAGGED, so the vet can say.
-export function readDate(written, dayFirst = null) {
+export function readDate(written) {
   // An .xlsx date cell arrives from the sheet reader as a SERIAL number (45432 = 2024-05-10), not as text. Excel's
   // epoch is 1899-12-30 (its 1900 leap-year bug is already baked into the serials). A bare year like 2024 is not a
   // date, so the window starts well above it.
@@ -252,19 +350,22 @@ export function readDate(written, dayFirst = null) {
     const ms = Math.floor(written) * 86400000 + Date.UTC(1899, 11, 30);
     return { date: new Date(ms).toISOString().slice(0, 10) };
   }
-  const s = String(written ?? "").trim();
+  // "10/05/2024 14:30:00": the day is what a history keeps. An appointment reads the time on its own (readTime).
+  const s = String(written ?? "").trim().replace(/[T ,]+\d{1,2}[:.]\d{2}([:.]\d{2})?(\.\d+)?\s*(hs?\.?|z|[ap]\.?\s?m\.?)?$/i, "");
   if (!s) return { date: null };
-  if (/^\d{4}-\d{2}-\d{2}$/.test(s)) {
+  const iso8601 = /^(\d{4})[-/.]?(\d{2})[-/.]?(\d{2})$/.exec(s); // 2020-05-06, 2020/05/06, 20200506
+  if (iso8601) {
     // "2024-02-30" is shaped like a date and is not one. Unchecked, JS rolls it forward to 1 March and the clinic
     // file silently holds a day the vet never wrote.
-    const [y, mo, d] = s.split("-").map(Number);
-    const probe = new Date(`${s}T00:00:00Z`);
+    const [y, mo, d] = iso8601.slice(1).map(Number);
+    const day = iso8601.slice(1).join("-");
+    const probe = new Date(`${day}T00:00:00Z`);
     const real =
       !Number.isNaN(probe.getTime()) &&
       probe.getUTCFullYear() === y &&
       probe.getUTCMonth() + 1 === mo &&
       probe.getUTCDate() === d;
-    return real ? { date: s } : { date: null, issue: "date_unreadable" };
+    return real && y > 1900 ? { date: day } : { date: null, issue: "date_unreadable" };
   }
   const m = /^(\d{1,2})[/.\-](\d{1,2})[/.\-](\d{2,4})$/.exec(s);
   if (!m) return { date: null, issue: "date_unreadable" };
@@ -276,23 +377,94 @@ export function readDate(written, dayFirst = null) {
   const iso = `${year}-${String(month).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
   const parsed = new Date(`${iso}T00:00:00Z`);
   if (Number.isNaN(parsed.getTime()) || parsed.getUTCDate() !== day) return { date: null, issue: "date_unreadable" };
-  // Both halves could be a day. If the FILE has already told us its order (see inferDateOrder), use it and say
-  // nothing: flagging 3,453 rows of a 4,900-row export, all written the same way, is noise a vet cannot work through.
-  if (day > 12 || month > 12 || day === month) return { date: iso };
-  if (dayFirst === true) return { date: iso };
-  if (dayFirst === false) {
-    const swapped = `${year}-${String(day).padStart(2, "0")}-${String(month).padStart(2, "0")}`;
-    const probe = new Date(`${swapped}T00:00:00Z`);
-    return Number.isNaN(probe.getTime()) || probe.getUTCDate() !== month
-      ? { date: null, issue: "date_unreadable" }
-      : { date: swapped };
+  // Both halves could be a day: read as day/month, but say so.
+  return day <= 12 && month <= 12 && day !== month ? { date: iso, issue: "date_ambiguous" } : { date: iso };
+}
+
+/**
+ * A time of day as a clinic writes it: 9, 9:30, 09.30hs, "9 y media", 3pm, an Excel fraction of a day, or the end of
+ * "15/12/2026 09:30". Returns { time: "HH:MM" | null, issue }.
+ */
+export function readTime(written) {
+  const out = (h, m) =>
+    h >= 0 && h < 24 && m >= 0 && m < 60
+      ? { time: `${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}` }
+      : { time: null, issue: "time_unreadable" };
+  if (written === null || written === undefined || written === "") return { time: null };
+  if (typeof written === "number" && !Number.isInteger(written)) {
+    const minutes = Math.round((written % 1) * 1440) % 1440;
+    return out(Math.floor(minutes / 60), minutes % 60);
   }
-  return { date: iso, issue: "date_ambiguous" };
+  const s = normalizeTime(written);
+  if (!s) return { time: null };
+  const m = /^(\d{1,2})(?:[:.](\d{2})(?:[:.]\d{2})?)?\s*(?:hs?|horas?)?\s*(y media|y cuarto)?\s*(am|pm)?$/.exec(s);
+  if (!m) return { time: null, issue: "time_unreadable" };
+  let hour = Number(m[1]);
+  if (m[4] && hour > 12) return { time: null, issue: "time_unreadable" };
+  if (m[4] === "pm" && hour < 12) hour += 12;
+  if (m[4] === "am" && hour === 12) hour = 0;
+  return out(hour, m[3] === "y media" ? 30 : m[3] === "y cuarto" ? 15 : Number(m[2] ?? 0));
+}
+const normalizeTime = (value) =>
+  String(value).toLowerCase().replace(/([ap])\.?\s?m\.?$/, "$1m").replace(/\.$/, "").replace(/\s+/g, " ").trim();
+
+// The time inside a date cell: "15/12/2026 09:30", or an Excel date with a fraction.
+function timeInDate(written) {
+  if (typeof written === "number") return Number.isInteger(written) ? null : readTime(written).time;
+  const m = /\d[T ,]+(\d{1,2}[:.]\d{2}.*)$/.exec(String(written ?? "").trim());
+  return m ? readTime(m[1]).time : null;
+}
+
+const APPOINTMENT_STATUS_WORDS = {
+  no_show: ["no asist", "no vino", "ausente", "no se present", "no show", "falto"],
+  cancelled: ["cancel", "anulad", "suspend"],
+  done: ["realizad", "atendid", "finaliz", "complet", "asisti", "cumplid", "cerrad", "done", "finished"],
+  scheduled: ["confirm", "pendiente", "reserv", "agend", "program", "asignad", "activo", "scheduled", "booked", "pending"],
+};
+
+function appointmentStatus(written) {
+  const key = normalize(written);
+  return Object.keys(APPOINTMENT_STATUS_WORDS).find((status) => APPOINTMENT_STATUS_WORDS[status].some((w) => key.includes(w))) ?? null;
+}
+
+/** Still to come: it goes in the calendar. `now` is the clinic's own { date, time }. */
+export function isUpcoming(appointment, now) {
+  if (!appointment || !now || !["scheduled", null, undefined].includes(appointment.status)) return false;
+  if (appointment.date !== now.date) return appointment.date > now.date;
+  return appointment.time ? appointment.time > now.time : true;
+}
+
+// What a row of the "everything" list is. An unknown type is kept as a visit, with the type in its reason, and flagged.
+const RECORD_TYPES = [
+  ["appointment", ["turno", "cita", "reserva", "appointment"]],
+  ["vaccine", ["vacun", "vaccin", "refuerzo"]],
+  ["deworming", ["desparasit", "antiparasit", "deworm"]],
+  ["medication", ["medicamento", "medicacion", "farmaco", "receta", "medication"]],
+  ["visit", ["consulta", "control", "cirugia", "operacion", "atencion", "visita", "urgencia", "guardia", "internacion", "estudio",
+    "analisis", "laboratorio", "radiografia", "ecografia", "castracion", "curacion", "peluqueria", "checkup", "visit", "surgery"]],
+];
+
+const NOTHING = new Set(["", "no", "ninguna", "ninguno", "nada", "sin", "no tiene", "no refiere", "no posee", "na", "n a", "none", "s d", "sd",
+  "sin dueno", "rescate", "rescatado", "rescatada", "callejero", "callejera", "en transito", "sin propietario", "sin titular", "sin cliente", "desconocido", "desconocida", "x", "sin alergias", "sin condiciones", "sin antecedentes", "no conocidas", "ninguna conocida"]);
+
+/** "Diabetes; insuficiencia renal" -> two names. "Ninguna" is nobody's allergy. */
+export function listOf(text) {
+  const seen = new Set();
+  return String(text ?? "")
+    .split(/[;,\n]+/)
+    .map((item) => item.trim().slice(0, 200))
+    .filter((item) => {
+      const key = normalize(item);
+      if (NOTHING.has(key) || seen.has(key)) return false;
+      seen.add(key);
+      return true;
+    })
+    .slice(0, 30);
 }
 
 const TREATMENT_KIND_WORDS = {
-  vaccine: ["vacuna", "vacunacion", "vaccine", "dosis", "refuerzo"],
-  deworming: ["desparasitacion", "desparasitante", "antiparasitario", "deworming", "dewormer"],
+  vaccine: ["vacun", "vaccin", "dosis", "refuerzo"],
+  deworming: ["desparasit", "antiparasit", "deworm"],
   medication: ["medicamento", "farmaco", "medicacion", "medication", "drug"],
 };
 
@@ -312,77 +484,96 @@ function treatmentKind(row, mapping, name) {
   return null;
 }
 
+const isPrivate = (text) => /^\W*(interno|interna|uso interno|nota interna|privado|privada|confidencial|internal|private)\b/i.test(text ?? "");
+
+// "fallecido 01/2023", "Murió 07/2018": a fact about the patient, not an illness.
+const DEATH = /\b(fallecid[oa]|fallecio|muri[oó]|muert[oa]|eutanasiad[oa]|deceased|died)(?![a-z])/i;
+
+// The day is often only a month: its first day stands for it, and the words are kept beside it (deceased_note).
+function deathDay(text, now) {
+  const whole = /\d{1,2}[/.-]\d{1,2}[/.-]\d{4}/.exec(text);
+  const day = whole && readDate(whole[0]).date;
+  if (day) return day;
+  const m = /\b(\d{1,2})[/.-](\d{4})\b/.exec(text) ?? /()\b(19\d{2}|20\d{2})\b/.exec(text);
+  const month = Number(m?.[1] || 1);
+  return m && month >= 1 && month <= 12 ? `${m[2]}-${String(month).padStart(2, "0")}-01` : now?.date ?? null;
+}
+
+// One mailbox per person: spaces and a full stop are typing, and a second address is kept as a note.
+function emailsIn(written) {
+  const parts = String(written ?? "").toLowerCase().split(/[;,/]|\s+[yo]\s+/).map((part) => part.replace(/\s+/g, "").replace(/^\.+|\.+$/g, ""));
+  return parts.filter(Boolean);
+}
+
+const isSubtotal = (text) => /^(sub ?total|total|totales)\b/.test(normalize(text));
+
+/** The headings printed again in the middle of a file, as a page break leaves them. */
+function isRepeatedHeading(row, mapping) {
+  let equal = 0;
+  for (const header of Object.keys(mapping)) {
+    if (row?.[header] && normalize(row[header]) === normalize(header.replace(/ \([^)]*\)$/, ""))) equal += 1;
+  }
+  return equal >= 2;
+}
+
 /**
  * One row of the file → the drafts it holds, with every doubt written down.
  *
  * @returns {{
- *   client: Object|null, patient: Object|null, visit: Object|null, treatment: Object|null,
+ *   client: Object|null, patient: Object|null, visit: Object|null, treatment: Object|null, appointment: Object|null,
  *   proposed: Object, issues: Array<{field:string, code:string, value?:string}>, blocking: boolean
  * }}
  *   proposed  the CODES this guessed from free text (species_key, visit_type, vaccine_key, body_systems). They are
  *             proposals: the vet confirms them, and the write routes only store what is confirmed.
  *   blocking  true when the row cannot be imported at all (no animal and no person in it).
  */
-const DATE_FIELDS = Object.freeze([
-  "patient.birth_date",
-  "visit.visit_date",
-  "treatment.given_on",
-  "treatment.next_due_on",
-]);
-
-/**
- * Which way round THIS file writes a date: true for day first, false for month first, null when it never says.
- *
- * One system wrote the file, so one order runs through all of it. A single value with a number above 12 in one
- * position settles it for every other row, which is what turns thousands of "is this March or April?" flags into
- * none. If the file contradicts itself we stay with null and keep flagging, because then it really is a question.
- */
-export function inferDateOrder(rows = [], mapping = {}) {
-  let dayFirst = null;
-  for (const row of rows) {
-    for (const field of DATE_FIELDS) {
-      const value = rawCell(row, mapping, field);
-      if (typeof value === "number") continue;
-      const m = /^(\d{1,2})[/.\-](\d{1,2})[/.\-](\d{2,4})$/.exec(String(value ?? "").trim());
-      if (!m) continue;
-      const first = Number(m[1]);
-      const second = Number(m[2]);
-      if (first > 12 && second <= 12) {
-        if (dayFirst === false) return null; // the file disagrees with itself
-        dayFirst = true;
-      } else if (second > 12 && first <= 12) {
-        if (dayFirst === true) return null;
-        dayFirst = false;
-      }
-    }
-  }
-  return dayFirst;
-}
-
-export function buildDraft(row = {}, mapping = {}, { dayFirst = null } = {}) {
+export function buildDraft(row = {}, mapping = {}, now = null) {
   const issues = [];
   const proposed = {};
   const note = (field, code, value) => issues.push(value == null ? { field, code } : { field, code, value });
 
   // Every cell is read through `take`, which reports a value the length cap cut rather than storing a half sentence
   // as if the vet had written it. The uploaded file is kept forever, so the full text is never lost.
+  const seen = new Map();
   const take = (field) => {
-    const value = cell(row, mapping, field);
-    if (typeof value === "string" && value.length >= IMPORT_LIMITS.maxCellChars) note(field, "text_cut", field);
+    if (seen.has(field)) return seen.get(field);
+    let value = cell(row, mapping, field);
+    if (value !== null && value.length >= IMPORT_LIMITS.maxCellChars) note(field, "text_cut", field);
+    // "-" is an empty cell; "#¡¿$%&/()" is one that broke.
+    if (value !== null && !/[\p{L}\p{N}\p{Extended_Pictographic}]/u.test(value)) {
+      if (value.length > 2) note(field, "text_unreadable", value);
+      value = null;
+    } else if (value?.includes("\uFFFD")) note(field, "text_damaged", value);
+    seen.set(field, value);
     return value;
+  };
+  // Old systems keep private remarks in the box the owner may read: "INTERNO: debe 2 consultas".
+  const notesOf = (field, privateField) => {
+    const written = take(field);
+    const kept = privateField ? take(privateField) : null;
+    return isPrivate(written)
+      ? { notes: null, internal_notes: [kept, written].filter(Boolean).join("\n") }
+      : { notes: written, internal_notes: kept };
   };
 
   const dateCell = (field) => {
     // The RAW value, because an .xlsx date is a number and String()ing it first would hide that.
     const raw = rawCell(row, mapping, field);
     if (raw === null || raw === undefined || raw === "") return null;
-    const { date, issue } = readDate(raw, dayFirst);
+    const { date, issue } = readDate(raw);
     if (issue) note(field, issue, raw);
     return date;
   };
 
+  if (isRepeatedHeading(row, mapping) || isSubtotal(clientName(row, mapping)) || isSubtotal(cell(row, mapping, "patient.name"))) {
+    note("row", "row_empty");
+    return { client: null, patient: null, visit: null, treatment: null, appointment: null, proposed, issues, blocking: true };
+  }
+
   // ── the person ──
-  const name = clientName(row, mapping);
+  const written = clientName(row, mapping);
+  // "Sin dueño", "S/D": a rescued animal has nobody, and nobody is not a client.
+  const name = NOTHING.has(normalize(written)) ? null : written;
   let client = null;
   if (name) {
     const docNumber = take("client.doc_number");
@@ -392,23 +583,28 @@ export function buildDraft(row = {}, mapping = {}, { dayFirst = null } = {}) {
       name,
       doc_type: type,
       doc_number: docNumber,
-      phone: take("client.phone"),
-      email: take("client.email"),
+      phone: NOTHING.has(normalize(take("client.phone"))) ? null : take("client.phone"),
+      email: null,
       address: take("client.address"),
       notes: take("client.notes"),
       balance_note: take("client.balance_note"),
+      external_ref: take("client.external_ref"),
     };
-    if (client.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(client.email)) {
-      note("client.email", "email_invalid", client.email);
-      client.email = null;
+    const emailText = NOTHING.has(normalize(take("client.email"))) ? null : take("client.email");
+    const emails = emailsIn(emailText).filter((email) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email));
+    if (emailText && emails.length === 0) note("client.email", "email_invalid", emailText);
+    client.email = emails[0] ?? null;
+    if (emails.length > 1) {
+      client.notes = [client.notes, emails.slice(1).join(", ")].filter(Boolean).join("\n");
+      note("client.email", "two_emails", emailText);
     }
     // A row with a name and nothing else is the one case where rows of one file are joined on the name alone
-    // (see fileGroupKey). Two different Lunas in the same export then become one person, with both animals under
+    // (see ImportIndex). Two different Lunas in the same export then become one person, with both animals under
     // her. That may well be right — the clinic exported them together — but the vet has to be the one who decides,
     // so the row says so instead of being joined in silence.
-    if (fileGroupKey(client)?.startsWith("name:")) {
-      note("client.name", "client_name_only", client.name);
-    }
+    if (isNameOnly(client)) note("client.name", "client_name_only", client.name);
+  } else if (take("client.external_ref")) {
+    client = { name: null, external_ref: take("client.external_ref") };
   }
 
   // ── the animal ──
@@ -425,7 +621,7 @@ export function buildDraft(row = {}, mapping = {}, { dayFirst = null } = {}) {
     if (sexText && !sex) note("patient.sex", "sex_unreadable", sexText);
 
     const weightText = take("patient.weight_kg");
-    const weightNumber = weightText === null ? null : Number(String(weightText).replace(",", ".").replace(/[^\d.]/g, ""));
+    const weightNumber = weightText === null ? null : Number(String(weightText).replace(",", ".").replace(/[^\d.-]/g, ""));
     const weight = Number.isFinite(weightNumber) && weightNumber > 0 && weightNumber < 1000 ? Math.round(weightNumber * 100) / 100 : null;
     if (weightText && weight === null) note("patient.weight_kg", "weight_unreadable", weightText);
 
@@ -438,6 +634,9 @@ export function buildDraft(row = {}, mapping = {}, { dayFirst = null } = {}) {
         : null;
     if (neuteredText && neutered === null) note("patient.neutered", "yes_no_unreadable", neuteredText);
 
+    const conditions = listOf(take("patient.conditions"));
+    // "ERC estadio 3 - fallecido 08/2024" is both.
+    const deathNote = [...conditions, take("patient.notes")].find((text) => DEATH.test(text ?? "")) ?? null;
     patient = {
       name: petName,
       species: speciesText,
@@ -448,9 +647,39 @@ export function buildDraft(row = {}, mapping = {}, { dayFirst = null } = {}) {
       colour: take("patient.colour"),
       microchip_id: take("patient.microchip_id"),
       neutered,
-      notes: take("patient.notes"),
-      internal_notes: take("patient.internal_notes"),
+      ...notesOf("patient.notes", "patient.internal_notes"),
+      external_ref: take("patient.external_ref"),
+      deceased_on: deathNote && deathDay(deathNote, now),
+      deceased_note: deathNote?.slice(0, 200) ?? null,
+      // The file has a place for the owner and leaves it empty: a rescued animal, and a later row may be about it too.
+      no_owner: !client && Object.values(mapping).some((field) => ["client.name", "client.last_name"].includes(field)),
+      conditions: conditions
+        .map((item) => item.replace(new RegExp(`[\\s,(-]*${DEATH.source}.*$`, "i"), "").trim())
+        .filter(Boolean),
+      allergies: listOf(take("patient.allergies")),
     };
+    if (patient.birth_date && now && patient.birth_date > now.date) {
+      note("patient.birth_date", "date_in_future", patient.birth_date);
+      patient.birth_date = null;
+    }
+  } else if (take("patient.external_ref")) {
+    patient = { name: null, external_ref: take("patient.external_ref") };
+  }
+
+  // ── a row of the "everything" list: what it is decides where it goes ──
+  let record = null;
+  if (rawCell(row, mapping, "record.date") || take("record.type") || take("record.detail")) {
+    const typeText = take("record.type");
+    const typeKey = normalize(typeText);
+    const type = RECORD_TYPES.find(([, list]) => list.some((word) => typeKey.includes(word)))?.[0] ?? null;
+    const date = dateCell("record.date");
+    const detail = take("record.detail");
+    const recordNotes = take("record.notes"); // loose remarks: the clinic's own
+    if (!date && (type || detail)) note("record.date", "visit_date_missing");
+    else if (date && !type) note("record.type", "record_type_unknown", typeText);
+    if (date) record = { type: type ?? "visit", known: Boolean(type), typeText, date, detail, notes: recordNotes };
+    // A "Control" three weeks from now has not happened: it is a booking.
+    if (record && now && date > now.date) record.type = "appointment";
   }
 
   // ── the consultation ──
@@ -469,26 +698,49 @@ export function buildDraft(row = {}, mapping = {}, { dayFirst = null } = {}) {
       exam: take("visit.exam"),
       diagnosis,
       plan: take("visit.plan"),
-      notes: take("visit.notes"),
+      ...notesOf("visit.notes", "visit.internal_notes"),
       vet_name: take("visit.vet_name"),
       weight_kg: null,
     };
-  } else if (take("visit.reason") || take("visit.diagnosis")) {
-    // A consultation with no date has nowhere to sit in a history; the words are kept on the patient instead.
+    if (now && visitDate > now.date) note("visit.visit_date", "date_in_future", visitDate);
+  } else if (record?.type === "visit") {
+    // "Cirugía" says why they came; "Consulta" does not.
+    const type = normalize(record.typeText) === "consulta" ? null : record.typeText;
+    const reason = [type, record.detail].filter(Boolean).join(": ") || null;
+    const visitType = matchVisitType(record.typeText) ?? matchVisitType(record.detail);
+    if (visitType) proposed.visit_type = visitType;
+    const systems = matchBodySystems(record.detail);
+    if (systems.length > 0) proposed.body_systems = systems;
+    visit = {
+      visit_date: record.date,
+      reason,
+      exam: take("visit.exam"),
+      diagnosis: take("visit.diagnosis"),
+      plan: take("visit.plan"),
+      notes: take("visit.notes"),
+      internal_notes: record.notes,
+      vet_name: take("visit.vet_name"),
+      weight_kg: null,
+    };
+  } else if ((take("visit.reason") || take("visit.diagnosis")) && !rawCell(row, mapping, "appointment.date")) {
     note("visit.visit_date", "visit_date_missing");
   }
+  const visitWords = visit && !patient?.allergies?.length && [visit.reason, visit.exam, visit.diagnosis, visit.plan, visit.notes];
+  if (visitWords && visitWords.some((text) => /alergia\b/.test(normalize(text)))) note("patient.allergies", "allergy_in_notes");
 
   // ── the vaccine, deworming or medicine ──
-  const treatmentName = take("treatment.name");
+  const isDose = ["vaccine", "deworming", "medication"].includes(record?.type);
+  const treatmentName = take("treatment.name") ?? (isDose ? record.detail ?? record.typeText : null);
   let treatment = null;
   if (treatmentName) {
-    const kind = treatmentKind(row, mapping, treatmentName);
+    const kind = isDose ? record.type : treatmentKind(row, mapping, treatmentName);
     if (!kind) note("treatment.kind", "treatment_kind_unknown", treatmentName);
     const species = proposed.species_key ?? null;
     const vaccineKey = kind === "vaccine" ? matchVaccine(treatmentName, species) : null;
     if (vaccineKey) {
       proposed.vaccine_key = vaccineKey;
-    } else if (kind === "vaccine") {
+    } else if (kind === "vaccine" && (!species || VACCINES.some((v) => v.species.includes(species)))) {
+      // (A rabbit's vaccine has no code to choose, so there is nothing to ask.)
       // A near spelling ("antirravica") is offered as a question, never written as a fact: the row sits in review
       // until the vet accepts it, and the issue is what the screen turns into "¿Quisiste decir Antirrábica?".
       const guess = suggestVaccine(treatmentName, species);
@@ -502,102 +754,142 @@ export function buildDraft(row = {}, mapping = {}, { dayFirst = null } = {}) {
     treatment = {
       kind,
       name: treatmentName,
-      given_on: dateCell("treatment.given_on"),
+      given_on: dateCell("treatment.given_on") ?? (isDose ? record.date : null),
       next_due_on: dateCell("treatment.next_due_on"),
       lot: take("treatment.lot"),
-      notes: take("treatment.notes"),
+      ...notesOf("treatment.notes", "treatment.internal_notes"),
     };
+    if (isDose && record.notes) treatment.internal_notes = [treatment.internal_notes, record.notes].filter(Boolean).join("\n");
+    if (treatment.next_due_on && treatment.given_on && treatment.next_due_on < treatment.given_on) {
+      note("treatment.next_due_on", "next_due_before_given", treatment.next_due_on);
+      treatment.next_due_on = null;
+    }
+    const given = treatment.given_on;
+    if (given && now && given > now.date) note("treatment.given_on", "date_in_future", given);
+    if (given && patient?.birth_date && given < patient.birth_date) note("treatment.given_on", "before_birth", given);
   }
 
-  // A row with neither an animal nor a person is an empty line, a subtotal, or a header repeated mid-file.
+  // ── the appointment, past or still to come ──
+  const rawDate = rawCell(row, mapping, "appointment.date") ?? (record?.type === "appointment" ? rawCell(row, mapping, "record.date") : null);
+  const appointmentDate = record?.type === "appointment" ? record.date : dateCell("appointment.date");
+  let appointment = null;
+  if (appointmentDate) {
+    const { time, issue } = readTime(rawCell(row, mapping, "appointment.time"));
+    if (issue) note("appointment.time", issue, take("appointment.time"));
+    const statusText = take("appointment.status");
+    const status = appointmentStatus(statusText);
+    if (statusText && !status) note("appointment.status", "appointment_status_unknown", statusText);
+    const minutes = Number(/\d+/.exec(take("appointment.duration") ?? "")?.[0]);
+    const type = normalize(record?.typeText) === "turno" ? null : record?.typeText;
+    appointment = {
+      date: appointmentDate,
+      time: time ?? timeInDate(rawDate),
+      minutes: minutes >= 5 && minutes <= 720 ? minutes : null,
+      service: take("appointment.service") ?? ([type, record?.detail].filter(Boolean).join(": ") || (visit ? null : take("visit.reason"))),
+      status,
+      vet_name: take("appointment.vet_name") ?? (visit ? null : take("visit.vet_name")),
+      notes: take("appointment.notes") ?? record?.notes ?? null,
+    };
+    if (isUpcoming(appointment, now) && !appointment.time) note("appointment.time", "appointment_time_missing");
+  } else if (take("appointment.time") || take("appointment.status")) {
+    note("appointment.date", "appointment_date_missing");
+  }
+
+  // A consultation or an appointment with no readable date ("marzo 2019") has nowhere to sit in a history. Its words
+  // stay on the patient, for the clinic, instead of being lost.
+  const undated = issues.find((issue) => ["visit_date_missing", "appointment_date_missing"].includes(issue.code));
+  if (undated && patient?.name) {
+    const at = ["visit.visit_date", "record.date", "appointment.date"].map((field) => rawCell(row, mapping, field)).find(Boolean);
+    const words = ["record.type", "record.detail", "record.notes", "visit.reason", "visit.exam", "visit.diagnosis", "visit.plan",
+      "visit.notes", "appointment.service", "appointment.notes"].map(take).filter(Boolean);
+    if (words.length > 0) {
+      patient.internal_notes = [patient.internal_notes, `[${at ?? "?"}] ${words.join(" · ")}`].filter(Boolean).join("\n");
+    }
+  }
+
+  // A row with neither an animal nor a person is an empty line.
   const blocking = !patient && !client;
   if (blocking) note("row", "row_empty");
 
-  return { client, patient, visit, treatment, proposed, issues, blocking };
+  return { client, patient, visit, treatment, appointment, proposed, issues, blocking };
 }
 
+const US_DATE = /^(\s*)(\d{1,2})([/.-])(\d{1,2})([/.-]\d{4})/;
+
 /**
- * How a row finds a person who is already in the file: by document, then email, then phone, then the name as written.
- * The importer matches within ONE provider only. Returns the keys in the order they should be tried.
+ * Every row of a file. A date like 03/04/2019 could be read two ways on its own, but the file answers for it: another
+ * row of the same column saying 25/04/2019 makes the whole column day first, and nobody has to be asked.
  */
-export function clientMatchKeys(client) {
-  if (!client) return [];
-  const keys = [];
-  const digits = String(client.doc_number ?? "").replace(/\D/g, "");
-  if (digits.length >= 7) keys.push({ by: "doc_number", value: digits });
-  if (client.email) keys.push({ by: "email", value: String(client.email).toLowerCase() });
-  // A phone is shared by a household, and a name is shared by strangers: NEITHER identifies a person on its own.
-  // Two different people called María González, and two owners on one family mobile, were merged into one client
-  // with both animals' histories. A phone only matches when the name agrees as well, and a name alone never
-  // matches an existing row at all — see fileGroupKey for what a name may still do inside ONE file.
-  const phone = String(client.phone ?? "").replace(/\D/g, "");
-  if (phone.length >= 8 && client.name) {
-    keys.push({ by: "phone_name", value: phone, name: normalize(client.name) });
+export function buildDrafts(rows = [], mapping = {}, now = null) {
+  const order = new Map();
+  for (const [header, field] of Object.entries(mapping)) {
+    if (!field) continue;
+    const seen = { day: 0, month: 0 };
+    for (const row of rows) {
+      const m = /^\s*(\d{1,2})[/.-](\d{1,2})[/.-]\d{4}/.exec(row?.[header] ?? "");
+      if (m && Number(m[1]) > 12) seen.day += 1;
+      if (m && Number(m[2]) > 12) seen.month += 1;
+    }
+    order.set(field, seen);
   }
-  return keys;
+  // A system set to US dates writes 12/25/2026. Three such days and not one the other way round is a habit; one alone
+  // is a typing mistake, and turning a whole column around for it would change every date in silence.
+  const monthFirst = (field) => order.get(field)?.day === 0 && order.get(field).month >= 3;
+  const turned = Object.keys(mapping).filter((header) => monthFirst(mapping[header]));
+  const dayFirst = (row) =>
+    turned.reduce(
+      (copy, header) => ({
+        ...copy,
+        [header]: typeof copy[header] === "string" ? copy[header].replace(US_DATE, "$1$4$3$2$5") : copy[header],
+      }),
+      row,
+    );
+  const settled = (issue) =>
+    issue.code === "date_ambiguous" &&
+    (monthFirst(issue.field) || (order.get(issue.field)?.day > 0 && order.get(issue.field).month === 0)) &&
+    /\d{4}/.test(String(issue.value));
+  return rows.map((row) => {
+    const draft = buildDraft(dayFirst(row ?? {}), mapping, now);
+    return { ...draft, issues: draft.issues.filter((issue) => !settled(issue)) };
+  });
 }
 
-/**
- * How rows of ONE file are grouped onto the same person while that file is being committed.
- *
- * This is NOT a database match. Inside a single export, 40 rows reading "María González / 30111222" are that one
- * person, and 40 rows reading just "María González" are almost certainly one person too — the clinic exported them
- * together. Across the whole clinic file that reasoning does not hold, which is why `clientMatchKeys` refuses a bare
- * name. Null when the row names nobody.
- */
-export function fileGroupKey(client) {
-  if (!client?.name) return null;
-  const digits = String(client.doc_number ?? "").replace(/\D/g, "");
-  if (digits.length >= 7) return `doc:${digits}`;
-  if (client.email) return `email:${String(client.email).toLowerCase()}`;
-  const phone = String(client.phone ?? "").replace(/\D/g, "");
-  if (phone.length >= 8) return `phone:${phone}|${normalize(client.name)}`;
-  return `name:${normalize(client.name)}`;
-}
-
-/** Two rows are the same animal when they are the same person's pet with the same name, or share a microchip. */
-export function patientMatchKeys(patient, clientKey) {
-  if (!patient?.name) return [];
-  const keys = [];
-  if (patient.microchip_id) keys.push({ by: "microchip_id", value: String(patient.microchip_id).trim() });
-  keys.push({ by: "name", value: `${clientKey ?? ""}|${normalize(patient.name)}` });
-  return keys;
-}
+/** What is stored of a draft in clinic_import_rows.parsed, for the commit to write later. */
+export const storedDraft = ({ client, patient, visit, treatment, appointment }) =>
+  JSON.stringify({ client, patient, visit, treatment, appointment });
 
 /** What the vet is shown before approving: how many of each, and how many rows need their attention. */
-export function summarize(drafts = []) {
-  const clients = new Set();
-  const patients = new Set();
-  let visits = 0;
-  let treatments = 0;
-  let flagged = 0;
-  let empty = 0;
+export function summarize(drafts = [], now = null) {
+  // The SAME matcher the commit uses, so the preview promises the number of people it will really write.
+  const index = new ImportIndex();
+  const total = { clients: 0, patients: 0, visits: 0, treatments: 0, upcoming: 0, past: 0, alerts: 0, flagged: 0, empty: 0 };
   const issues = {}; // code -> how many rows have it, so the vet reads what is doubtful and not only how much
-  for (const draft of drafts) {
+  for (const draft of [...drafts].sort((a, b) => evidence(b.client) - evidence(a.client))) {
     for (const code of new Set(draft.issues.map((issue) => issue.code))) issues[code] = (issues[code] ?? 0) + 1;
     if (draft.blocking) {
-      empty += 1;
+      total.empty += 1;
       continue;
     }
-    // The SAME key the commit groups by, so the preview promises the number of people the commit will really write.
-    const clientKey = fileGroupKey(draft.client);
-    if (clientKey) clients.add(clientKey);
-    const patientKey = patientMatchKeys(draft.patient, clientKey)[0]?.value ?? null;
-    if (patientKey) patients.add(patientKey);
-    if (draft.visit) visits += 1;
-    if (draft.treatment) treatments += 1;
-    if (draft.issues.length > 0) flagged += 1;
+    const patient = draft.patient && { ...draft.patient, species_key: draft.proposed.species_key };
+    const who = whoIs(index, draft.client, patient);
+    let clientId = who.client === AMBIGUOUS ? null : who.client;
+    if (who.client === null && draft.client?.name) {
+      total.clients += 1;
+      clientId = total.clients;
+      index.addClient(clientId, draft.client);
+    }
+    if (who.client !== null && who.client !== AMBIGUOUS) index.learnClient(clientId, draft.client);
+    if (patient?.name && who.client !== AMBIGUOUS && who.patient === null) {
+      total.patients += 1;
+      index.addPatient(total.patients, clientId, patient);
+    }
+    if (draft.visit) total.visits += 1;
+    if (draft.treatment) total.treatments += 1;
+    if (draft.appointment) total[isUpcoming(draft.appointment, now) ? "upcoming" : "past"] += 1;
+    total.alerts += (draft.patient?.conditions?.length ?? 0) + (draft.patient?.allergies?.length ?? 0);
+    if (draft.issues.length > 0) total.flagged += 1;
   }
-  return {
-    rows: drafts.length,
-    clients: clients.size,
-    patients: patients.size,
-    visits,
-    treatments,
-    flagged,
-    empty,
-    issues,
-  };
+  return { rows: drafts.length, ...total, issues };
 }
 
 // Kept for the allergy columns some exports carry; the importer does not write allergies yet, but the severity is

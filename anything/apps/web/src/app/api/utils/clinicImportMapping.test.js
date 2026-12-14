@@ -6,13 +6,12 @@ import { describe, it, expect } from "vitest";
 import {
   IMPORT_FIELDS,
   buildDraft,
-  clientMatchKeys,
-  fileGroupKey,
+  buildDrafts,
   guessMapping,
-  inferDateOrder,
+  isUpcoming,
   mappedShape,
-  patientMatchKeys,
   readDate,
+  readTime,
   summarize,
 } from "./clinicImportMapping";
 
@@ -100,7 +99,7 @@ describe("guessMapping", () => {
 describe("mappedShape", () => {
   it("says what a mapping can fill", () => {
     const shape = mappedShape(map(["Propietario", "Mascota", "Fecha consulta", "Vacuna"]));
-    expect(shape).toEqual({ client: true, patient: true, visit: true, treatment: true, usable: true });
+    expect(shape).toEqual({ client: true, patient: true, visit: true, treatment: true, appointment: false, usable: true });
   });
 
   it("calls a mapping with no name at all unusable", () => {
@@ -178,7 +177,7 @@ describe("buildDraft", () => {
       doc_type: "dni",
       doc_number: "30.111.222",
       phone: "11 5555-5555",
-      email: "Maria@Example.com",
+      email: "maria@example.com",
     });
     expect(draft.patient).toMatchObject({
       name: "Mango",
@@ -229,7 +228,7 @@ describe("buildDraft", () => {
 
   it("flags what it could not read instead of leaving an empty cell", () => {
     const draft = buildDraft(
-      { ...ROW, Peso: "gordo", Sexo: "?", Castrado: "tal vez", "F. Nac.": "sin datos", "E-mail": "maria(at)example.com" },
+      { ...ROW, Peso: "gordo", Sexo: "no sé", Castrado: "tal vez", "F. Nac.": "sin datos", "E-mail": "maria(at)example.com" },
       MAPPING,
     );
     const codes = draft.issues.map((i) => i.code);
@@ -266,11 +265,24 @@ describe("buildDraft", () => {
     expect(draft.issues).toContainEqual({ field: "treatment.name", code: "vaccine_key_unknown", value: "Puppy DP" });
   });
 
-  it("asks about a bare \"Nombre\", which is the person in one export and the animal in another", () => {
-    const { mapping, ambiguous, unmapped } = guessMapping(["Nombre", "DNI", "Telefono"]);
+  it("reads a bare \"Nombre\" by its neighbours, and asks when they say nothing", () => {
+    const fieldOf = (headers) => guessMapping(headers).mapping.Nombre;
+    expect(fieldOf(["Nombre", "DNI", "Telefono"])).toBe("client.name");
+    expect(fieldOf(["Apellido", "Nombre", "DNI"])).toBe("client.first_name");
+    expect(fieldOf(["ID paciente", "Nombre", "Especie"])).toBe("patient.name");
+    const { mapping, ambiguous, unmapped } = guessMapping(["Nombre", "Vacuna"]);
     expect(mapping.Nombre).toBeNull();
     expect(ambiguous).toContainEqual({ header: "Nombre", candidates: ["client.name", "patient.name"] });
     expect(unmapped).not.toContain("Nombre");
+  });
+
+  it("keeps loose remarks for the clinic only, and private ones out of the owner's notes", () => {
+    const { mapping } = guessMapping(["Mascota", "Fecha consulta", "Motivo", "Observaciones"]);
+    expect(mapping.Observaciones).toBe("visit.internal_notes");
+    const m = map(["Mascota", "Fecha consulta", "Observaciones consulta"]);
+    const visit = (text) => buildDraft({ Mascota: "Mango", "Fecha consulta": "20/03/2025", "Observaciones consulta": text }, m).visit;
+    expect(visit("INTERNO: debe 2 consultas")).toMatchObject({ notes: null, internal_notes: "INTERNO: debe 2 consultas" });
+    expect(visit("Come bien")).toMatchObject({ notes: "Come bien", internal_notes: null });
   });
 
   it("still reads a qualified name column on its own, because it says whose name it is", () => {
@@ -350,47 +362,105 @@ describe("dates, which a clinic export writes five different ways", () => {
   });
 });
 
-describe("finding the same person and animal twice", () => {
-  it("matches by document, then email, then a phone that agrees with the name", () => {
-    expect(
-      clientMatchKeys({ name: "María González", doc_number: "30.111.222", email: "A@B.com", phone: "11 5555-5555" }),
-    ).toEqual([
-      { by: "doc_number", value: "30111222" },
-      { by: "email", value: "a@b.com" },
-      { by: "phone_name", value: "1155555555", name: "maria gonzalez" },
-    ]);
+describe("appointments, conditions and lists of everything", () => {
+  const now = { date: "2026-12-14", time: "15:00" };
+  const draftOf = (row) => buildDraft(row, guessMapping(Object.keys(row)).mapping, now);
+
+  it("reads the times a clinic writes", () => {
+    const times = { 9: "09:00", "9:30": "09:30", "09.30hs": "09:30", "9 y media": "09:30", "3pm": "15:00", "18 hs": "18:00", "3:15 p. m.": "15:15" };
+    for (const [written, time] of Object.entries(times)) expect(readTime(written)).toEqual({ time });
+    expect(readTime(0.4375)).toEqual({ time: "10:30" }); // an Excel time cell
+    for (const bad of ["25:00", "a la tarde", "9:75", "15pm"]) expect(readTime(bad)).toEqual({ time: null, issue: "time_unreadable" });
   });
 
-  it("NEVER matches an existing person on a name alone, because strangers share one", () => {
-    // Two different clients called María González, each with a Luna, were merged into one animal with both
-    // histories. A name identifies nobody.
-    expect(clientMatchKeys({ name: "María González" })).toEqual([]);
-    expect(clientMatchKeys({ name: "Ana", doc_number: "12", phone: "123" })).toEqual([]);
+  it("keeps the day of a date that carries a time", () => {
+    expect(readDate("10/05/2024 14:30:00").date).toBe("2024-05-10");
+    expect(readDate("2024-05-20T14:30").date).toBe("2024-05-20");
   });
 
-  it("will not match a household phone unless the name agrees too", () => {
-    expect(clientMatchKeys({ phone: "11 5555-5555" })).toEqual([]);
-    expect(clientMatchKeys({ name: "Juan", phone: "1155555555" })).toEqual([
-      { by: "phone_name", value: "1155555555", name: "juan" },
-    ]);
-  });
-
-  it("still groups the rows of ONE file onto one person, which is a different question", () => {
-    // 40 rows of one export reading "María González" are that one person; the clinic exported them together.
-    expect(fileGroupKey({ name: "María González" })).toBe("name:maria gonzalez");
-    expect(fileGroupKey({ name: "María González", doc_number: "30.111.222" })).toBe("doc:30111222");
-    expect(fileGroupKey({ name: "Ana", email: "A@B.com" })).toBe("email:a@b.com");
-    expect(fileGroupKey({ name: "Ana", phone: "1155555555" })).toBe("phone:1155555555|ana");
-    expect(fileGroupKey({})).toBeNull();
-  });
-
-  it("matches an animal by chip, or by its owner and its name", () => {
-    expect(patientMatchKeys({ name: "Mango", microchip_id: "982000123" }, "30111222")[0]).toEqual({
-      by: "microchip_id",
-      value: "982000123",
+  it("reads an appointment, and tells one still to come from a past or cancelled one", () => {
+    const row = {
+      Propietario: "Ana Ruiz", DNI: "30111222", Mascota: "Mango", "Fecha turno": "20/12/2026", "Hora turno": "9:30",
+      Duración: "45 min", Servicio: "Control", "Estado turno": "Confirmado", Profesional: "Dra. Paz",
+    };
+    const { appointment, visit, issues } = draftOf(row);
+    expect(appointment).toEqual({
+      date: "2026-12-20", time: "09:30", minutes: 45, service: "Control", status: "scheduled", vet_name: "Dra. Paz", notes: null,
     });
-    expect(patientMatchKeys({ name: "Mango" }, "30111222")).toEqual([{ by: "name", value: "30111222|mango" }]);
-    expect(patientMatchKeys({}, "x")).toEqual([]);
+    expect(visit).toBeNull();
+    expect(issues).toEqual([]);
+    expect(isUpcoming(appointment, now)).toBe(true);
+    expect(isUpcoming(draftOf({ ...row, "Estado turno": "Cancelado" }).appointment, now)).toBe(false);
+    expect(isUpcoming(draftOf({ ...row, "Fecha turno": "13/12/2026" }).appointment, now)).toBe(false);
+    expect(isUpcoming(draftOf({ ...row, "Fecha turno": "14/12/2026" }).appointment, now)).toBe(false); // 9:30 today, now 15:00
+    expect(draftOf({ ...row, "Hora turno": "" }).issues).toContainEqual({ field: "appointment.time", code: "appointment_time_missing" });
+  });
+
+  it("sends each row of one list of everything to its own place", () => {
+    const of = (Tipo, Detalle, Fecha = "10/03/2025") => draftOf({ Fecha, Cliente: "Ana Ruiz", Tel: "1155551234", Paciente: "Mango", Tipo, Detalle });
+    expect(of("Consulta", "Vómitos").visit).toMatchObject({ visit_date: "2025-03-10", reason: "Vómitos" });
+    expect(of("Cirugía", "Castración").visit.reason).toBe("Cirugía: Castración");
+    expect(of("Vacuna", "Antirrábica").treatment).toMatchObject({ kind: "vaccine", name: "Antirrábica", given_on: "2025-03-10" });
+    expect(of("Desparasitación", "Drontal").treatment).toMatchObject({ kind: "deworming", name: "Drontal" });
+    expect(of("Turno", "Control", "20/12/2026")).toMatchObject({ visit: null, treatment: null, appointment: { date: "2026-12-20", service: "Control" } });
+    // A vaccine planned for next week has not been given.
+    expect(of("Vacuna", "Séxtuple", "21/12/2026")).toMatchObject({ treatment: null, appointment: { service: "Vacuna: Séxtuple" } });
+    expect(of("Otra cosa", "x").issues.map((i) => i.code)).toContain("record_type_unknown");
+  });
+
+  it("cleans an email, keeps a second one, and never makes a client of nobody", () => {
+    const client = (Email, Propietario = "Ana Ruiz") => draftOf({ Propietario, Email, Mascota: "Mango" }).client;
+    expect(client("ana. ruiz @ example.com.").email).toBe("ana.ruiz@example.com");
+    expect(client("ana@example.com; trabajo@example.com")).toMatchObject({ email: "ana@example.com", notes: "trabajo@example.com" });
+    expect(client("no tiene").email).toBeNull();
+    for (const nobody of ["sin dueño", "S/D", "-", ""]) {
+      expect(client("", nobody)).toBeNull();
+      expect(draftOf({ Propietario: nobody, Mascota: "Mango" }).patient.no_owner).toBe(true);
+    }
+  });
+
+  it("skips the lines a report adds: headings again, and subtotals", () => {
+    expect(draftOf({ Propietario: "Propietario", Mascota: "Mascota", DNI: "DNI" }).blocking).toBe(true);
+    expect(draftOf({ Propietario: "Subtotal octubre", Mascota: "" }).blocking).toBe(true);
+  });
+
+  it("marks a patient that has died, and does not call it an illness", () => {
+    const { patient } = draftOf({ Mascota: "Coco", Condiciones: "ERC estadio 3 - fallecido 08/2024" });
+    expect(patient).toMatchObject({ deceased_on: "2024-08-01", conditions: ["ERC estadio 3"] });
+    expect(draftOf({ Mascota: "Coco", Condiciones: "Murió 07/2018" }).patient).toMatchObject({ deceased_on: "2018-07-01", deceased_note: "Murió 07/2018", conditions: [] });
+    expect(draftOf({ Mascota: "Coco", Condiciones: "Diabetes" }).patient.deceased_on).toBeNull();
+  });
+
+  it("does not ask about 03/04 when the same column also says 25/04", () => {
+    const rows = (...dates) => dates.map((d) => ({ Mascota: "Mango", "Fecha consulta": d, Motivo: "Control" }));
+    const codes = (list) => buildDrafts(list, guessMapping(Object.keys(list[0])).mapping, now).map((d) => d.issues.map((i) => i.code));
+    expect(codes(rows("03/04/2019", "25/04/2019"))).toEqual([[], []]);
+    expect(codes(rows("03/04/2019", "05/04/2019"))[0]).toEqual(["date_ambiguous"]);
+    expect(codes(rows("3/4/19", "25/04/2019"))[0]).toEqual(["date_ambiguous"]);
+  });
+
+  it("keeps the words of a consultation whose date cannot be read", () => {
+    const { visit, patient, issues } = draftOf({ Mascota: "Mango", "Fecha consulta": "marzo 2019", Motivo: "Otitis", "Diagnóstico": "Otitis externa" });
+    expect(visit).toBeNull();
+    expect(patient.internal_notes).toBe("[marzo 2019] Otitis · Otitis externa");
+    expect(issues.map((i) => i.code)).toContain("visit_date_missing");
+  });
+
+  it("refuses a negative weight, and a next dose before the dose", () => {
+    expect(draftOf({ Mascota: "M", Peso: "-3" }).patient.weight_kg).toBeNull();
+    const { treatment } = draftOf({ Mascota: "M", Vacuna: "Rabia", "Fecha aplicación": "20/05/2025", "Próxima dosis": "20/05/2024" });
+    expect(treatment).toMatchObject({ given_on: "2025-05-20", next_due_on: null });
+  });
+
+  it("splits conditions and allergies, and 'ninguna' is not one", () => {
+    const { patient } = draftOf({ Mascota: "Mango", Condiciones: "Diabetes; Insuficiencia renal; diabetes", Alergias: "Ninguna" });
+    expect(patient).toMatchObject({ conditions: ["Diabetes", "Insuficiencia renal"], allergies: [] });
+  });
+
+  it("reads a row that only has the old system's numbers", () => {
+    const draft = draftOf({ ID_PACIENTE: "77", "Fecha consulta": "10/03/2025", Motivo: "Control" });
+    expect(draft.patient).toEqual({ name: null, external_ref: "77" });
+    expect(draft.blocking).toBe(false);
   });
 });
 
@@ -439,45 +509,14 @@ describe("a person named and nothing else", () => {
     ];
     expect(summarize(drafts)).toMatchObject({ clients: 1, patients: 2, flagged: 2 });
   });
-});
 
-describe("inferDateOrder", () => {
-  const mapping = map(["Mascota", "Vacuna", "Fecha"]);
-  const row = (fecha) => ({ Mascota: "Mango", Vacuna: "Antirrábica", Fecha: fecha });
-
-  it("reads the whole file before deciding, so one unambiguous date settles the rest", () => {
-    // 25/12 can only be day-first; 03/04 on its own could be either.
-    expect(inferDateOrder([row("03/04/2026"), row("25/12/2026")], mapping)).toBe(true);
-    expect(inferDateOrder([row("03/04/2026"), row("12/25/2026")], mapping)).toBe(false);
-  });
-
-  it("says it cannot tell when the file contradicts itself, rather than silently picking one", () => {
-    // A merged export with both conventions in it: every date stays flagged for the vet to confirm.
-    expect(inferDateOrder([row("25/12/2026"), row("12/25/2026")], mapping)).toBeNull();
-  });
-
-  it("says it cannot tell when nothing in the file is unambiguous", () => {
-    expect(inferDateOrder([row("03/04/2026"), row("01/02/2026")], mapping)).toBeNull();
-    expect(inferDateOrder([], mapping)).toBeNull();
-    expect(inferDateOrder([row(""), row("no es una fecha")], mapping)).toBeNull();
-  });
-
-  it("feeds buildDraft, so a file we understand stops flagging every single date", () => {
-    const rows = [row("03/04/2026"), row("25/12/2026")];
-    const dayFirst = inferDateOrder(rows, mapping);
-    expect(dayFirst).toBe(true);
-
-    const flagged = buildDraft(rows[0], mapping);
-    expect(flagged.issues).toContainEqual({ field: "treatment.given_on", code: "date_ambiguous", value: "03/04/2026" });
-
-    const settled = buildDraft(rows[0], mapping, { dayFirst });
-    expect(settled.treatment.given_on).toBe("2026-04-03");
-    expect(settled.issues.some((i) => i.code === "date_ambiguous")).toBe(false);
-  });
-
-  it("swaps the parts when the file is month-first, instead of reading the day as the month", () => {
-    const draft = buildDraft(row("03/04/2026"), mapping, { dayFirst: false });
-    expect(draft.treatment.given_on).toBe("2026-03-04");
-    expect(draft.issues.some((i) => i.code === "date_ambiguous")).toBe(false);
+  it("turns a file written the US way around, but never on one odd date", () => {
+    const rows = (...dates) => dates.map((Fecha) => ({ Mascota: "Mango", Vacuna: "Antirrábica", Fecha }));
+    const read = (list) =>
+      buildDrafts(list, guessMapping(Object.keys(list[0])).mapping).map((d) => [d.treatment?.given_on ?? null, d.issues.map((i) => i.code).filter((c) => /date/.test(c))]);
+    expect(read(rows("03/04/2024", "12/25/2024", "01/31/2024", "05/20/2024 10:30"))).toEqual([
+      ["2024-03-04", []], ["2024-12-25", []], ["2024-01-31", []], ["2024-05-20", []],
+    ]);
+    expect(read(rows("03/04/2024", "12/25/2024"))[0]).toEqual(["2024-04-03", ["date_ambiguous"]]);
   });
 });
