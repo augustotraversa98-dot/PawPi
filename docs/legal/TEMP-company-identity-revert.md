@@ -110,6 +110,28 @@ trace), fully masked screen recordings and feature switches. The "no third-party
 
 A revert of the temporary identity must keep this text and use a date later than `2026-12-12`.
 
+## Later change on 2026-12-14 (not part of the temporary identity; it STAYS after a revert)
+
+§2 adds "Clinic import data" (a vet business importing client records from a previous practice-management system).
+§4 and §8 now disclose **text-to-speech**: PawPi reads its own lines aloud (Quick add's follow-up questions, the Voice
+tab's conversation, onboarding by voice, the business panel's spoken answer) through **Cartesia**, with AssemblyAI and
+ElevenLabs as alternatives, one provider at a time. Only the short line PawPi wrote is sent — never a recording, a
+record or a client list — and neither the line nor the audio is kept. §9 says the provider keeps the line only as its
+own policy allows. EN and ES, served copy and `docs/legal`.
+
+Both #1289 and #1290 wrote this section on the same day; #1290 kept the wording that says a line may carry a pet's
+name, that PawPi stores neither the line nor the audio, and that Cartesia reads text aloud (it is not the agent LLM —
+Claude is).
+
+| What | Value after this change |
+|---|---|
+| Privacy "Last updated" (EN, web + `docs/legal`) | `**Last updated:** December 14, 2026` |
+| Privacy "Última actualización" (ES, web + `docs/legal`) | `**Última actualización:** 14 de diciembre de 2026` |
+| `PRIVACY_VERSION` | `2026-12-14` |
+| `TERMS_VERSION` | `2026-11-27` (unchanged) |
+
+A revert of the temporary identity must keep this text and use a date later than `2026-12-14`.
+
 ## How to revert
 
 The consent versions must move **forward** on a revert. Rows in `legal_consents` stamped `2026-11-27` mean "accepted the
@@ -864,20 +886,3 @@ Position: end of the file. Delete the block below plus the one blank line that s
 - **To change it back:** follow [`docs/legal/TEMP-company-identity-revert.md`](legal/TEMP-company-identity-revert.md)
   (old and new strings, added sections, previous dates and consent versions).
 ````
-
-## Later change on 2026-12-14 (not part of the temporary identity; it STAYS after a revert)
-
-§2 adds "Clinic import data" (vet businesses importing client records from previous practice-management systems).
-§4 adds a TTS bullet for the Voice Agent and business voice assistant (Cartesia).
-§8 lists **Cartesia** as a subprocessor (voice synthesis, US servers).
-§9 adds a TTS data-retention paragraph (audio not stored; text kept per §7 schedule).
-EN and ES, served copy and `docs/legal`.
-
-| What | Value after this change |
-|---|---|
-| Privacy "Last updated" (EN, web + `docs/legal`) | `**Last updated:** December 14, 2026` |
-| Privacy "Última actualización" (ES, web + `docs/legal`) | `**Última actualización:** 14 de diciembre de 2026` |
-| `PRIVACY_VERSION` | `2026-12-14` |
-| `TERMS_VERSION` | `2026-11-27` (unchanged) |
-
-A revert of the temporary identity must keep this text and use a date later than `2026-12-14`.

@@ -124,10 +124,11 @@ We use the information to:
   (AssemblyAI, or ElevenLabs or Deepgram if we switch provider) and have Anthropic's Claude read that text
   to suggest records you review before anything is saved; we keep neither the recording nor the text you
   did not save (see Section 8);
-- when the Voice Agent or the business voice assistant speaks to you, generate the spoken reply
-  with a text-to-speech provider (Cartesia, AssemblyAI, or ElevenLabs if we switch provider);
-  only the question or reply text written by PawPi is sent — no personal data, no recordings,
-  and nothing is stored by PawPi (see Section 8);
+- read PawPi's own replies aloud when you are talking to it — Quick add's follow-up questions, the Voice
+  tab's conversation, onboarding by voice, and the answer a business hears in its panel — using a
+  text-to-speech provider (Cartesia, or AssemblyAI or ElevenLabs if we switch provider); only the short
+  line PawPi wrote is sent, which may contain your pet's name, and neither we nor the app keep the audio
+  (see Section 8);
 - enable bookings, payments, messaging, reviews, and caregiver sharing;
 - send you the reminders and notifications you have set up or enabled (including push);
 - show location-based content when you grant location permission;
@@ -461,7 +462,7 @@ contract, only as needed:
 - **Anthropic** (Claude, an AI model) — Purpose: Reading the documents and document photos you upload to your dog's Vet Record and suggesting records you can review before anything is added; and reading what you type or say in Quick add (as text) with your pets' basic details, to suggest records you review before saving; Data involved: This happens only if the person who uploads the document (you or a family member you invited) allows it: the app asks the first time, the choice can be changed anytime in Settings ("Let PawPi read my documents"), and turning it off does not recall documents already sent. We send the uploaded file (large photos are resized first), with everything written, shown or embedded in it; its file type; and a fixed instruction from PawPi asking to extract only the records present in the document, with the list of record fields to fill in. PawPi does not add your name, email address, account details, your dog's name or the file name to that request, although the document itself may contain such details. [Anthropic's privacy policy](https://www.anthropic.com/legal/privacy) · [Anthropic's Commercial Terms](https://www.anthropic.com/legal/commercial-terms)
 - **AssemblyAI** — Purpose: Turning a voice recording into text when you use voice entry (Quick add, voice search in Services, or changing a past entry by voice), so you can review it before anything is saved; Data involved: The recording (at most about a minute) and, as spelling hints, your pets' names. PawPi sends it from our server to AssemblyAI's servers in the European Union, or, with live voice (the words appear while you talk), your phone streams it straight to those servers using a short-lived access PawPi gives it; PawPi keeps neither the audio nor its text. [AssemblyAI's privacy policy](https://www.assemblyai.com/legal/privacy-policy)
 - **ElevenLabs** and **Deepgram** — Purpose: Alternative speech-to-text providers we may use instead of AssemblyAI for the same voice entry (only one provider is used at a time); Data involved: The same recording and pets' names, sent from our server to the provider's servers, which may be in the United States. PawPi keeps neither the recording nor its text. [ElevenLabs' privacy policy](https://elevenlabs.io/privacy-policy) · [Deepgram's privacy policy](https://deepgram.com/privacy)
-- **Cartesia** — Purpose: Text-to-speech for PawPi's Voice Agent (the spoken conversation with pet owners) and the spoken voice assistant in the business section, and as an agent LLM that helps the voice assistant understand and respond to what you say; Data involved: Only the question or reply text written by PawPi (at most a few sentences); no recordings, no names, no personal data. The text is sent from our server to Cartesia's servers in the United States. PawPi stores neither the text sent nor the audio received. [Cartesia's privacy policy](https://cartesia.ai/privacy)
+- **Cartesia** — Purpose: Reading PawPi's own spoken lines aloud, so you can keep talking instead of reading: Quick add's follow-up questions, the Voice tab's conversation, onboarding by voice, and the answer a business hears in its panel; Data involved: Only the short line PawPi wrote (at most about 240 characters), which may contain your pet's name. It is sent from our server to Cartesia's servers, which may be in the United States, and the audio comes straight back. Never a recording of your voice, a vet record, or a business's client list. PawPi does not store the line or the audio. AssemblyAI and ElevenLabs can read lines aloud instead of Cartesia if we switch provider (one provider at a time), and receive the same short line and nothing else. [Cartesia's privacy policy](https://cartesia.ai/legal/privacy)
 - **Apple** — Purpose: Sign in with Apple, if you choose it; and, on iPhone, the maps and address lookup built into iOS (Apple Maps); Data involved: For sign-in, the basic profile Apple shares with us (name and email, subject to your choices, including Apple's private-relay email). For maps, the area you view and any coordinates you ask to turn into a street address are handled by Apple's system services. [Apple's privacy policy](https://www.apple.com/legal/privacy/)
 - **Google** — Purpose: Sign in with Google, if you choose it; Data involved: The basic profile Google shares with us (name and email, subject to your choices). [Google's privacy policy](https://policies.google.com/privacy)
 - **Grafana Cloud** (Grafana Labs) — Purpose: Hosting and monitoring of the anonymous usage and diagnostics data described in Section 5; Data involved: Anonymous usage and diagnostics events and statistics, tied only to random identifiers — no name, email, account, pet, content, or location data
@@ -499,8 +500,8 @@ and longer where required by law or to enforce its usage policies.
 The speech-to-text provider (AssemblyAI, ElevenLabs or Deepgram) receives a voice recording only to return its text,
 and keeps it only as its own policy allows; PawPi stores neither the recording nor its text.
 
-The text-to-speech provider (Cartesia, AssemblyAI or ElevenLabs) receives only the reply text PawPi wrote and returns
-audio; PawPi stores neither the text sent nor the audio received.
+The text-to-speech provider (Cartesia, AssemblyAI or ElevenLabs) receives only the short line PawPi wrote, to return the
+audio of it, and keeps it only as its own policy allows; PawPi stores neither the line nor the audio.
 
 For dogs that others shared with you, you can choose to delete the posts you published about them.
 Health logs and vet-record entries you added are part of that dog's care history: they stay with its
