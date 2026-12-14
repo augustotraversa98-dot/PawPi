@@ -5,7 +5,7 @@ import { resolveUserId } from "@/app/api/utils/currentUser";
 import { withRequestContext } from "@/app/api/utils/requestContext";
 import { clinicUnavailableResponse, isMissingClinicTable } from "@/app/api/utils/clinicFile";
 import { buildDraft,
-  inferDateOrder, guessMapping, mappedShape, summarize } from "@/app/api/utils/clinicImportMapping";
+  groupClients, inferDateOrder, guessMapping, mappedShape, summarize } from "@/app/api/utils/clinicImportMapping";
 import { parseImportFile, readImportBytes } from "@/app/api/utils/clinicImportParse";
 import { enforceRateLimit } from "@/app/api/utils/rateLimit";
 
@@ -118,6 +118,12 @@ async function POST(request, { params }) {
     // One file, one date order: worked out from the whole file before a single row is read (utils: inferDateOrder).
     const dayFirst = inferDateOrder(parsed.rows, mapping);
     const drafts = parsed.rows.map((row) => buildDraft(row, mapping, { dayFirst }));
+    // Which rows are the same person, decided over the WHOLE file and stored on each row: the commit writes in
+    // batches and must group them exactly as this preview promised, batch boundaries and all.
+    const clientKeys = groupClients(drafts.map((d) => d.client));
+    drafts.forEach((d, i) => {
+      if (clientKeys[i]) d.proposed.client_key = clientKeys[i];
+    });
     const summary = summarize(drafts);
 
     // 4. Store the import and its rows. The clinic file itself is untouched until the vet commits.

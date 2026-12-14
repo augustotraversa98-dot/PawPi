@@ -8,6 +8,7 @@ import {
   buildDraft,
   clientMatchKeys,
   fileGroupKey,
+  groupClients,
   guessMapping,
   inferDateOrder,
   mappedShape,
@@ -356,7 +357,7 @@ describe("finding the same person and animal twice", () => {
       clientMatchKeys({ name: "María González", doc_number: "30.111.222", email: "A@B.com", phone: "11 5555-5555" }),
     ).toEqual([
       { by: "doc_number", value: "30111222" },
-      { by: "email", value: "a@b.com" },
+      { by: "email_name", value: "a@b.com", name: "maria gonzalez" },
       { by: "phone_name", value: "1155555555", name: "maria gonzalez" },
     ]);
   });
@@ -366,6 +367,14 @@ describe("finding the same person and animal twice", () => {
     // histories. A name identifies nobody.
     expect(clientMatchKeys({ name: "María González" })).toEqual([]);
     expect(clientMatchKeys({ name: "Ana", doc_number: "12", phone: "123" })).toEqual([]);
+  });
+
+  it("will not match a shared mailbox unless the name agrees too", () => {
+    // A couple answer one address and are still two people: the key case from the clinic's own "do not mix" list.
+    expect(clientMatchKeys({ email: "casa@example.com" })).toEqual([]);
+    expect(clientMatchKeys({ name: "Juan", email: "Casa@Example.com" })).toEqual([
+      { by: "email_name", value: "casa@example.com", name: "juan" },
+    ]);
   });
 
   it("will not match a household phone unless the name agrees too", () => {
@@ -479,5 +488,76 @@ describe("inferDateOrder", () => {
     const draft = buildDraft(row("03/04/2026"), mapping, { dayFirst: false });
     expect(draft.treatment.given_on).toBe("2026-03-04");
     expect(draft.issues.some((i) => i.code === "date_ambiguous")).toBe(false);
+  });
+});
+
+describe("groupClients, which decides who is the same person inside one file", () => {
+  it("joins the same person across rows that identify them differently", () => {
+    // The 437-vs-241 bug: the clinic wrote the document on some rows and only the e-mail on others, so one person
+    // came out as three.
+    const keys = groupClients([
+      { name: "María Gómez", doc_number: "30.111.222" },
+      { name: "María Gómez", email: "maria@example.com" },
+      { name: "María Gómez", doc_number: "30111222", email: "maria@example.com" },
+      { name: "María Gómez" },
+    ]);
+    expect(new Set(keys).size).toBe(1);
+    // Named after the strongest thing any of them knows, so a later row of the same import finds them.
+    expect(keys[0]).toBe("doc:30111222");
+  });
+
+  it("keeps two people of the same name apart when their documents differ", () => {
+    const keys = groupClients([
+      { name: "María González", doc_number: "30111222" },
+      { name: "María González", doc_number: "27888999" },
+      { name: "María González", doc_number: "30111222" },
+    ]);
+    expect(keys[0]).not.toBe(keys[1]);
+    expect(keys[0]).toBe(keys[2]);
+  });
+
+  it("does NOT join a couple who share one mailbox", () => {
+    // Straight off the clinic's own "no mezclar" list: one address, two people, each with their own animals.
+    const keys = groupClients([
+      { name: "Juan Pérez", email: "casa@example.com" },
+      { name: "Lucía Pérez", email: "casa@example.com" },
+    ]);
+    expect(keys[0]).not.toBe(keys[1]);
+  });
+
+  it("does not let a shared name drag two documents together", () => {
+    // Row 3 names nobody but "María González". It may join one of them, never both into one.
+    const keys = groupClients([
+      { name: "María González", doc_number: "30111222" },
+      { name: "María González", doc_number: "27888999" },
+      { name: "María González" },
+    ]);
+    expect(new Set(keys).size).toBe(2);
+  });
+
+  it("joins a household phone only when the name agrees", () => {
+    const keys = groupClients([
+      { name: "Juan Pérez", phone: "11 5555-5555" },
+      { name: "Juan Pérez", phone: "1155555555" },
+      { name: "Lucía Pérez", phone: "1155555555" },
+    ]);
+    expect(keys[0]).toBe(keys[1]);
+    expect(keys[2]).not.toBe(keys[0]);
+  });
+
+  it("says nothing about a row that names nobody", () => {
+    expect(groupClients([null, { name: "" }, { name: "Ana" }])).toEqual([null, null, "name:ana"]);
+    expect(groupClients()).toEqual([]);
+  });
+
+  it("counts the people the commit will write, which is what the vet is promised", () => {
+    const mapping = map(["Propietario", "DNI", "Email", "Mascota"]);
+    const drafts = [
+      buildDraft({ Propietario: "María Gómez", DNI: "30111222", Mascota: "Mango" }, mapping),
+      buildDraft({ Propietario: "María Gómez", Email: "maria@example.com", Mascota: "Mango" }, mapping),
+      buildDraft({ Propietario: "María Gómez", Mascota: "Nina" }, mapping),
+    ];
+    // One person, two animals — not three people before this and not three now.
+    expect(summarize(drafts)).toMatchObject({ clients: 1, patients: 2 });
   });
 });

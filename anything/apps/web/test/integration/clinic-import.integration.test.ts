@@ -323,6 +323,47 @@ describe('files that are hostile, broken or simply big', () => {
     expect((await countsOf()).clients).toBe(300);
   }, 60_000);
 
+  it('writes ONE person for rows split across two batches, however they name them', async () => {
+    // The 437-vs-241 bug, and the reason the grouping is stored on the row: a commit runs 250 rows at a time, so the
+    // second batch cannot see the in-memory cache of the first. One person whose clinic wrote the document on some
+    // rows and only the name on others used to be written once per batch.
+    const header = 'Nombre propietario,DNI,Email,Mascota,Vacuna,Fecha\n';
+    const lines: string[] = [];
+    for (let i = 0; i < 300; i += 1) {
+      // Every row is the same woman: the document on a third of them, the e-mail on a third, the name alone on a third.
+      if (i % 3 === 0) lines.push(`María Gómez,30111222,,Mango,Antirrábica,10/03/2026`);
+      else if (i % 3 === 1) lines.push(`María Gómez,,maria@example.com,Mango,Antirrábica,10/03/2026`);
+      else lines.push(`María Gómez,,,Mango,Antirrábica,10/03/2026`);
+    }
+    const { id } = await read(header + lines.join('\n') + '\n');
+
+    const preview = await raw<{ counts: { clients: number } }[]>`select counts from clinic_imports where id = ${id}`;
+    expect(preview[0].counts.clients).toBe(1);
+
+    const first = await (await post(`/imports/${id}/commit`)).json();
+    expect(first.done).toBe(false);
+    const second = await (await post(`/imports/${id}/commit`)).json();
+    expect(second.done).toBe(true);
+
+    // What the preview promised is what the clinic file holds: one person, one animal.
+    const c = await countsOf();
+    expect(c.clients).toBe(1);
+    expect(c.patients).toBe(1);
+  }, 60_000);
+
+  it('keeps two people who share one mailbox apart, even in the same file', async () => {
+    // Straight off the clinic's own "do not mix" list: a couple answer one address and are still two people.
+    const { id } = await read(
+      'Nombre propietario,Email,Mascota\n' +
+        'Juan Pérez,casa@example.com,Mango\n' +
+        'Lucía Pérez,casa@example.com,Nina\n',
+    );
+    await post(`/imports/${id}/commit`);
+    const c = await countsOf();
+    expect(c.clients).toBe(2);
+    expect(c.patients).toBe(2);
+  });
+
   it('marks the one row it cannot write and keeps the rest of the file', async () => {
     const { id } = await read(
       'Nombre propietario,DNI,Mascota,Fecha consulta\n' +

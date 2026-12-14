@@ -23,6 +23,7 @@ const {
   looksLikeDataRow,
   parseImportFile,
   readImportBytes,
+  repairMojibake,
   sniffKind,
   PARSE_LIMITS,
 } = await import("./clinicImportParse");
@@ -337,6 +338,25 @@ describe("parseImportFile", () => {
     expect(result.headers).toEqual(["Nombre"]);
     expect(Object.keys(result.rows[0])).toEqual(["Nombre"]);
     expect({}.x).toBeUndefined();
+  });
+
+  it("repairs accents the clinic's own system mangled years ago, so two spellings are one person", () => {
+    // These bytes are valid UTF-8: the mangling is IN the file, from a system that wrote UTF-8 and read it back as
+    // 1252. "Elena RoldÃ¡n" and "Elena Roldán" are the same woman, and unrepaired they import as two clients.
+    expect(repairMojibake("Elena RoldÃ¡n")).toBe("Elena Roldán");
+    expect(repairMojibake("RaÃºl IbÃ¡Ã±ez")).toBe("Raúl Ibáñez");
+    expect(repairMojibake("Ã‘andÃº")).toBe("Ñandú");
+    expect(repairMojibake("100 Â°C")).toBe("100 °C");
+    // Text that is already right, or that is not mangled UTF-8 underneath, is left exactly as the vet wrote it.
+    expect(repairMojibake("Elena Roldán")).toBe("Elena Roldán");
+    expect(repairMojibake("Muñoz")).toBe("Muñoz");
+    expect(repairMojibake("ÃLVAREZ")).toBe("ÃLVAREZ");
+    expect(repairMojibake(null)).toBeNull();
+  });
+
+  it("repairs them in the stored row too, not only on the way in", async () => {
+    const result = await parseImportFile({ filename: "c.csv", bytes: utf8("Nombre,Mascota\nElena RoldÃ¡n,Mango\n") });
+    expect(result.rows[0].Nombre).toBe("Elena Roldán");
   });
 
   it("reads a Windows-1252 export rather than turning Muñoz into Mu?oz", async () => {
