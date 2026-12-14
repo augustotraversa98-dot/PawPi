@@ -24,7 +24,9 @@ Anonymous product-analytics events, only while "Help improve PawPi" is ON (the d
   stored sign-in token when a session was cleared, never a timestamp; never a token, id or e-mail), how many local reminder alerts
   are pending on the phone (`reminder_alarms`: a number only, at most once an hour — no reminder, pet or text), how many of the daily
   "come back" nudges are pending and how many repeating notifications share the same text (`nudge_check`: numbers and one of three result words,
-  at most once an hour — never the text itself), and a single `opt_out` event.
+  at most once an hour — never the text itself), how one conversation in the Voice tab ended (`voice_convo`: one of four
+  result words, the owner's turn count in buckets, and whether any turn was typed — never a word of the conversation, the
+  topic, or which pet it was about), and a single `opt_out` event.
 - Each event carries `t` (milliseconds since the session started) and the server receive time.
 - Client behaviour (mobile, build 26): events are validated against the allowlist ON THE DEVICE before they are queued (anything the server
   would drop never leaves the phone); `session_end` is sent each time the app goes to the background and carries the length of that

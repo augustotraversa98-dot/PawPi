@@ -28,7 +28,7 @@ import { createLiveLine } from "@/utils/smartEntry/liveConversation";
 import { grantVoiceConsent, hasVoiceConsent } from "@/utils/smartEntry/voiceConsent";
 import { doneReply, endsWithDone, endsWithSend, newWords } from "@/utils/smartEntry/voiceTurns";
 import { routeSpoken, searchRoute } from "@/utils/voiceRoute";
-import { trackFunnel } from "@/telemetry/track";
+import { track, trackFunnel } from "@/telemetry/track";
 
 // The VOICE tab (centre of the bar since 2026-12-10, where "Care" used to be; Care is now in the Profile menu).
 //
@@ -323,6 +323,15 @@ function useVoiceTab() {
     }
     listenTurn(token);
   };
+  // One conversation, counted when it ends: how it ended, how many turns the owner took, whether any turn was typed.
+  // No words, no topic, no pet — this is what shows where conversations stall, and nothing more (Tats, 2026-12-14).
+  const countConversation = (token, ending) => {
+    if (!token || token.counted) return;
+    token.counted = true;
+    const n = linesRef.current.filter((l) => l.who === "you").length;
+    const turns = n === 0 ? "0" : n === 1 ? "1" : n <= 3 ? "2-3" : n <= 6 ? "4-6" : "7+";
+    track("voice_convo", { ending, turns, typed: !!token.typed });
+  };
   const endConversation = () => {
     closeLine(convoRef.current);
     convoRef.current = null;
@@ -336,6 +345,14 @@ function useVoiceTab() {
     const you = t("voiceHome.convo.you");
     const transcript = linesRef.current.map((l) => (l.who === "pawpi" ? `PawPi: ${l.text}` : `${you}: ${l.text}`)).join("\n");
     const ownerWords = linesRef.current.filter((l) => l.who === "you").map((l) => l.text).join(" ");
+    countConversation(
+      token,
+      !ownerWords.trim()
+        ? "discarded"
+        : routeSpoken(ownerWords, { petNames: refs.current.petNames }).to === "search"
+          ? "search"
+          : "form",
+    );
     endConversation();
     clearLines();
     writeSaid("");
@@ -375,6 +392,7 @@ function useVoiceTab() {
   // `added` is the owner's turn, however it arrived: what the take heard, or what they typed into the composer.
   const afterTurn = async (token, added) => {
     if (refs.current.voice.problem) {
+      countConversation(token, "abandoned");
       endConversation();
       return;
     }
@@ -449,6 +467,7 @@ function useVoiceTab() {
     // PawPi is still talking or thinking: the answer would arrive before its question. Nothing is lost — the words stay
     // in the box and Send works again the moment it is listening.
     if (token.phase !== "listening" && token.phase !== "paused") return;
+    token.typed = true;
     closeLine(token);
     setTyped("");
     writeSaid("");
@@ -651,6 +670,7 @@ function useVoiceTab() {
     // Cancelar: stop and throw away the take in progress (and the conversation). Nothing opens.
     cancelTake: () => {
       if (convoRef.current) {
+        countConversation(convoRef.current, "discarded");
         endConversation();
         clearLines();
         writeSaid("");

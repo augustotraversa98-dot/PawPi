@@ -42,6 +42,11 @@ const pendingAlarms = meter.createHistogram('pawpi_client_pending_alarms', {
 const nudgeChecks = meter.createCounter('pawpi_client_nudge_checks_total', {
   description: 'Daily-nudge duplicate checks on the phone by outcome and app version (the counts themselves stay in the log line)',
 });
+// Where Voice-tab conversations stall: `ending` says whether the words reached a form or a search, were thrown away, or
+// the conversation broke; `turns` is the owner's turn count in buckets; `typed` whether any turn was typed. No words.
+const voiceConvos = meter.createCounter('pawpi_client_voice_convos_total', {
+  description: 'Voice-tab conversations by how they ended, how many turns the owner took, whether any turn was typed',
+});
 const ingestTotal = meter.createCounter('pawpi_telemetry_ingest_total', {
   description: 'Client telemetry events (or requests, for rate_limited) by ingest result',
 });
@@ -159,6 +164,9 @@ export function recordClientEvent(event, envelope) {
         break;
       case 'nudge_check':
         nudgeChecks.add(1, { outcome: nudgeOutcome(props), app_version });
+        break;
+      case 'voice_convo':
+        voiceConvos.add(1, { ending: props.ending, turns: props.turns, typed: String(props.typed), app_version });
         break;
       case 'feature_used':
         featureUses.add(1, { feature: props.feature, species: props.species ?? 'none' });
