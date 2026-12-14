@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Android screenshots for .github/workflows/android-screens.yml (runs inside the emulator step).
 #   run.sh <apk> <output dir>
-# Writes <out>/en/*.png, <out>/es/*.png and <out>/notes.txt. A failed flow is noted and the next one still runs, so one
+# Writes <out>/<en|es>/<flow>/**/*.png (plus maestro.log and, for a failed step, screen-hierarchy/) and <out>/notes.txt. A failed flow is noted and the next one still runs, so one
 # broken screen never hides the rest; the script fails at the end if any flow failed.
 set -u
 APK="$1"
@@ -43,8 +43,14 @@ set_locale() { # <bcp47 tag, e.g. es-AR>
 }
 
 run_flow() { # <lang> <flow> [maestro -e args...]
+  # Maestro 2 writes takeScreenshot files (and, for a failed step, its screenshot and screen-hierarchy/) into the test
+  # output dir, not the working directory: without --test-output-dir they stayed in ~/.maestro/tests and the artifact
+  # came out empty. One folder per flow, so a failure always ships the evidence of why a selector did not match.
   local lang="$1" flow="$2"; shift 2
-  ( cd "$OUT/$lang" && maestro test "$@" "$FLOWS/$flow" ) || { note "$lang: $flow FAILED (see the screenshots it took before failing)"; FAILED=1; }
+  local dest="$OUT/$lang/${flow%.yaml}"
+  mkdir -p "$dest"
+  maestro test --test-output-dir "$dest" --debug-output "$dest" "$@" "$FLOWS/$flow" \
+    || { note "$lang: $flow FAILED (see $lang/${flow%.yaml}/ for the screenshots and screen-hierarchy)"; FAILED=1; }
 }
 
 # LOGIN is the Welcome button in that language: if the language switch did not take, the flow fails instead of
