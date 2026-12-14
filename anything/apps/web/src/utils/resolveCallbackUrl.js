@@ -36,3 +36,9 @@ export function isMobileAuthWebview(search) {
     return false;
   }
 }
+
+// True when a pet owner came here from a clinic's invitation (/invitacion). The website's account pages speak to
+// businesses otherwise.
+export function isOwnerInviteVisit(search) {
+  return new URLSearchParams(search || "").get("callbackUrl") === "/invitacion";
+}

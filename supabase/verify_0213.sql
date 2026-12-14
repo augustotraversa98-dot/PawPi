@@ -29,7 +29,7 @@ checks as (
   union all
   select 2, 'it no longer demands a pet_id for a claimed row (that is what blocked the delete)',
          (select coalesce(max(def), 'missing') from con),
-         case when (select count(*) from con where def ilike '%pet_id IS NULL OR%') = 1 then 'PASS' else 'FAIL' end
+         case when (select count(*) from con where def ilike '%(pet_id IS NULL) OR%') = 1 then 'PASS' else 'FAIL' end
   union all
   select 3, 'it still refuses a pet_id without a claimed_at',
          (select coalesce(max(def), 'missing') from con),

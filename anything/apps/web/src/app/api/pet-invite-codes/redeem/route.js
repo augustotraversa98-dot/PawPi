@@ -2,9 +2,10 @@ import sql from "@/app/api/utils/sql";
 import { auth } from "@/auth";
 import { resolveOrCreateUserId } from "@/app/api/utils/currentUser";
 import { withRequestContext, withSavepoint } from "@/app/api/utils/requestContext";
-import { withRateLimit } from "@/app/api/utils/rateLimit";
+import { pickLocale, withRateLimit } from "@/app/api/utils/rateLimit";
 import { notifyPetShare, actorDisplayName } from "@/app/api/utils/petShareNotify";
 import { normalizeInviteCode, hashInviteCode } from "@/app/api/utils/inviteCodes";
+import { acceptClinicInvite, clinicInviteAnswer, isMissingClinicInvites } from "@/app/api/utils/clinicInvites";
 
 // POST { code } — a signed-in person uses an invite code and gets access to that one pet at once
 // (docs/pr6-invite-code-design.md). The code travels only in this request body and is never logged.
@@ -22,6 +23,21 @@ const answer = (result, extra = {}) => {
   const [status, error] = ANSWERS[result] ?? ANSWERS.invalid;
   return Response.json({ error, code: `invite_${result}`, ...extra }, { status });
 };
+
+// Null when it is not a clinic's code either.
+async function acceptTypedClinicCode({ request, userId, canonical }) {
+  let outcome;
+  try {
+    outcome = await acceptClinicInvite({ hash: hashInviteCode(canonical), userId, lang: pickLocale(request, null) });
+  } catch (e) {
+    if (isMissingClinicInvites(e)) return null;
+    throw e;
+  }
+  if (outcome.result === "invalid") return null;
+  if (outcome.result !== "ok") return clinicInviteAnswer(outcome);
+  const [pet] = outcome.linked;
+  return Response.json({ ok: true, pet_id: pet.pet_id, pet_name: pet.pet_name, role: "owner" });
+}
 
 async function POST(request) {
   try {
@@ -48,6 +64,13 @@ async function POST(request) {
         );
       }
       throw e;
+    }
+
+    // The same field in the app also takes the code of a clinic's invitation (0215): both look alike to a person, and
+    // app versions from before that invitation only know this route.
+    if (outcome?.result === "invalid") {
+      const clinic = await acceptTypedClinicCode({ request, userId, canonical });
+      if (clinic) return clinic;
     }
 
     if (outcome?.result !== "ok") {

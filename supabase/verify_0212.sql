@@ -63,7 +63,7 @@ checks as (
               then 'PASS' else 'FAIL' end
   union all
   select 7, 'every import_id foreign key is SET NULL, so undoing the record cannot delete a history',
-         (select coalesce(string_agg(conname || '=' || confdeltype, ', ' order by conname), 'none')
+         (select coalesce(string_agg(conname || '=' || confdeltype::text, ', ' order by conname), 'none')
           from pg_constraint where conname in (select name from fks)),
          case when (select count(*) from pg_constraint
                     where conname in (select name from fks) and confdeltype = 'n') = 4

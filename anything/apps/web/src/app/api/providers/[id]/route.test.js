@@ -98,6 +98,28 @@ describe('GET /api/providers/[id]', () => {
     expect(providerQuery).toContain('review_count');
     expect(providerQuery).toContain('provider_reviews');
   });
+
+  // PERF regression guard: the provider row, the staff list and the capabilities are independent
+  // reads and must be ISSUED TOGETHER, so they ride one network flight to a database in another
+  // region instead of three sequential ones. If any of them is awaited before the next is issued,
+  // only one query is ever in flight here and this test times out rather than passing quietly.
+  it('issues the provider, staff and capability reads together, not one after the other', async () => {
+    auth.mockResolvedValue(SESSION);
+    requireProviderRole.mockResolvedValue({ id: 1, role: 'owner' });
+    const answer = [];
+    sql.mockImplementationOnce(() => Promise.resolve([PROFILE_ROW])); // profile lookup
+    sql.mockImplementation(() => new Promise((resolve) => answer.push(resolve)));
+
+    const pending = GET(new Request('http://localhost/api/providers/100'), PARAMS);
+    await vi.waitFor(() => expect(answer).toHaveLength(3)); // all three in flight, none answered yet
+    answer[0]([{ id: 100 }]); // provider row
+    answer[1]([]); // staff
+    answer[2]([]); // capabilities
+
+    const res = await pending;
+    expect(res.status).toBe(200);
+    sql.mockReset();
+  });
 });
 
 describe('PATCH /api/providers/[id] — profile fields only', () => {

@@ -39,6 +39,7 @@ export const RULES = Object.freeze([
   // --- code ---------------------------------------------------------------------------------------------------------------
   // The web unit suite scans mobile sources (coverageGuardFs: screens + funnel emission) and the mobile telemetry registry mirror.
   { re: /^anything\/apps\/mobile\/src\//, areas: ['mobile', 'web'], why: 'mobile sources (also read by web coverage-guard + registry-mirror tests)' },
+  { re: /^anything\/apps\/mobile\/\.maestro\//, areas: ['mobile', 'web'], why: 'emulator flows (web android-screens.test.js runs run.sh)' },
   { re: /^anything\/apps\/mobile\//, areas: ['mobile'], why: 'mobile app (assets, config, lockfile, tests)' },
   { re: /^anything\/apps\/web\//, areas: ['web', 'integration'], why: 'web app + API (lockfile included)' },
   { re: /^supabase\//, areas: ['web', 'integration'], why: 'migrations / verify SQL (integration boots them; unit tests read them)' },

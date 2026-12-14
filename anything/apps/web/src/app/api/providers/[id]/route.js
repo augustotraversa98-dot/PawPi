@@ -74,32 +74,39 @@ async function GET(request, { params }) {
     // Any active staff member may read.
     await requireProviderRole(providerId, userId, ALL_PROVIDER_ROLES);
 
+    // PERF: the provider row, its staff and its capabilities are INDEPENDENT reads, so they are
+    // issued together instead of one after the other. Statements queued on the request transaction
+    // go out in the same network flight (porsager pipelines them), which turns three sequential
+    // cross-region round trips into one — the Business home and every panel screen open on this
+    // read, and the database lives in another region than the web service.
+    //
     // avg_rating + review_count (ticket 2.2) are computed here too — same correlated
     // subqueries as the public route — so the extranet "view-as-customer" preview (2b) can
     // render the store header rating for the owner's OWN provider, including a DRAFT one
     // (this route is membership-gated, not published-gated). Additive: extra keys only.
-    const providers = await sql`
-      SELECT
-        p.*,
-        (SELECT ROUND(AVG(r.rating)::numeric, 1) FROM provider_reviews r WHERE r.provider_id = p.id) AS avg_rating,
-        (SELECT COUNT(*)::int FROM provider_reviews r WHERE r.provider_id = p.id) AS review_count
-      FROM providers p WHERE p.id = ${providerId} LIMIT 1
-    `;
+    const [providers, staff, capabilityRows] = await Promise.all([
+      sql`
+        SELECT
+          p.*,
+          (SELECT ROUND(AVG(r.rating)::numeric, 1) FROM provider_reviews r WHERE r.provider_id = p.id) AS avg_rating,
+          (SELECT COUNT(*)::int FROM provider_reviews r WHERE r.provider_id = p.id) AS review_count
+        FROM providers p WHERE p.id = ${providerId} LIMIT 1
+      `,
+      sql`
+        SELECT * FROM provider_staff WHERE provider_id = ${providerId}
+        ORDER BY created_at ASC
+      `,
+      // Capabilities (ticket 2.1) — the services this provider offers. Returned as a flat
+      // string[] so callers gate modules on capability, not provider_type.
+      sql`
+        SELECT capability FROM provider_capabilities WHERE provider_id = ${providerId}
+        ORDER BY capability ASC
+      `,
+    ]);
     if (providers.length === 0) {
       return Response.json({ error: "Provider not found" }, { status: 404 });
     }
 
-    const staff = await sql`
-      SELECT * FROM provider_staff WHERE provider_id = ${providerId}
-      ORDER BY created_at ASC
-    `;
-
-    // Capabilities (ticket 2.1) — the services this provider offers. Returned as a flat
-    // string[] so callers gate modules on capability, not provider_type.
-    const capabilityRows = await sql`
-      SELECT capability FROM provider_capabilities WHERE provider_id = ${providerId}
-      ORDER BY capability ASC
-    `;
     const capabilities = capabilityRows.map((r) => r.capability);
 
     return Response.json({ provider: providers[0], staff, capabilities });
