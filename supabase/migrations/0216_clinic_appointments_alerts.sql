@@ -16,7 +16,7 @@
 --                             refuses a number that fits two patients rather than choosing one.
 --                             Also here: private notes about one visit or dose (old systems write "INTERNO: debe 2 consultas"
 --                             in the same box the owner may read; the importer moves them to internal_notes, which no owner
---                             function returns), and the mark of a patient that has died, so nobody invites its owner.
+--                             function returns), and what the file said of a death ("fallecido 01/2023"), since deceased_on (0210) needs a whole day.
 --   4. the owner's copy       app_clinic_linked_history (0215) also returns the alerts, and clinic_record_copies accepts
 --                             them, so the owner who accepts an invitation gets them like the rest of the history.
 --
@@ -107,7 +107,6 @@ create index if not exists idx_clinic_patients_external_ref
 
 alter table clinic_visits     add column if not exists internal_notes text;
 alter table clinic_treatments add column if not exists internal_notes text;
-alter table clinic_patients   add column if not exists is_deceased boolean not null default false;
 alter table clinic_patients   add column if not exists deceased_note text;
 
 alter table clinic_import_rows

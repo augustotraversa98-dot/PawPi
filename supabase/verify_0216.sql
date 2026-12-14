@@ -10,7 +10,7 @@ cols as (
   select table_name || '.' || column_name as c from information_schema.columns
   where table_schema = 'public' and (table_name, column_name) in (
     ('clinic_clients', 'external_ref'), ('clinic_patients', 'external_ref'), ('clinic_import_rows', 'clinic_appointment_id'),
-    ('clinic_visits', 'internal_notes'), ('clinic_treatments', 'internal_notes'), ('clinic_patients', 'is_deceased'),
+    ('clinic_visits', 'internal_notes'), ('clinic_treatments', 'internal_notes'),
     ('clinic_patients', 'deceased_note'))
 ),
 cons as (
@@ -32,9 +32,9 @@ checks as (
          (select coalesce(string_agg(relname::text, ', '), 'missing') from t where forced and policies >= 1) as detail,
          case when (select count(*) from t where forced and policies >= 1) = 2 then 'PASS' else 'FAIL' end as status
   union all
-  select 2, 'the new columns exist (old numbers, private notes, deceased, the row''s appointment)',
+  select 2, 'the new columns exist (old numbers, private notes, deaths, the row''s appointment)',
          (select coalesce(string_agg(c, ', '), 'missing') from cols),
-         case when (select count(*) from cols) = 7 then 'PASS' else 'FAIL' end
+         case when (select count(*) from cols) = 6 then 'PASS' else 'FAIL' end
   union all
   select 3, 'the owner''s copies accept conditions and allergies',
          (select count(*)::text from cons where def like '%alert%' or def like '%pet_allergies%'),
