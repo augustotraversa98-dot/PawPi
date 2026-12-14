@@ -16,6 +16,9 @@ import { refuseUnverifiedEmail } from "@/app/api/utils/emailVerification";
 // POST /api/smart-entry/converse { petId, locale: "en"|"es", today: "YYYY-MM-DD", turns: [{ who: "pawpi"|"owner", text }] }
 //   → { say, done }
 //
+// `turns: []` asks for the OPENING: PawPi speaks first, against the pet's file, greeting the owner by first name and
+// saying where to start. Every later call carries the conversation so far and must include the owner's own words.
+//
 // The Voice tab's conversation: what PawPi says next, from what was said so far and what is on the pet's file (see
 // utils/smartEntry/converse.js). Writes nothing: when it is done the app sends the conversation to /parse and the owner
 // reviews the proposed records.
@@ -37,7 +40,7 @@ function readInput(body) {
     return { error: "today must be the device's date as YYYY-MM-DD" };
   }
   const turns = readTurns(body.turns);
-  if (!turns) return { error: "turns must be the conversation so far, with at least one answer from the owner" };
+  if (!turns) return { error: "turns must be the conversation so far, with at least one answer from the owner (or empty for the opening line)" };
   return { petId, locale: body.locale, today, turns };
 }
 
@@ -45,6 +48,8 @@ const prepare = withRequestContext(async (request, { body }) => {
   const session = await auth();
   if (!session?.user?.id) return ClientError(401, "Unauthorized");
   const userId = await resolveUserId(session.user.id);
+  // Only to greet them by name in the opening; it never reaches the record or a log line.
+  const owner = session.user.name;
   const input = readInput(body);
   if (input.error) return ClientError(400, input.error);
   const gate = await resolvePetLogOwner(userId, input.petId);
@@ -64,7 +69,7 @@ const prepare = withRequestContext(async (request, { body }) => {
     sql`SELECT to_jsonb(p) AS pet FROM pets p WHERE id = ${input.petId} LIMIT 1`,
     readKnownTopics({ petId: input.petId, anchor: gate.ownerUserId, today: input.today }),
   ]);
-  return { ...input, pet: row?.pet || {}, topics };
+  return { ...input, owner, pet: row?.pet || {}, topics };
 });
 
 function logOutcome(started, outcome, facts = {}) {

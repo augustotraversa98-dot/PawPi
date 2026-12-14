@@ -287,6 +287,10 @@ describe("parseImportFile", () => {
     const utf16 = new Uint8Array([...text].flatMap((c) => [c.charCodeAt(0) & 255, c.charCodeAt(0) >> 8]));
     expect((await parseImportFile({ filename: "c.csv", bytes: utf16 })).rows[0].Nombre).toBe("Muñoz");
     expect(repairAccents("Elena RoldÃ¡n")).toBe("Elena Roldán");
+    expect(repairAccents("RaÃºl IbÃ¡Ã±ez")).toBe("Raúl Ibáñez");
+    expect(repairAccents("Ã‘andÃº")).toBe("Ñandú");
+    expect(repairAccents("100 Â°C")).toBe("100 °C");
+    expect(repairAccents("ÃLVAREZ")).toBe("ÃLVAREZ");
     for (const fine of ["Ângela", "Muñoz", "São João", "😺 ok"]) expect(repairAccents(fine)).toBe(fine);
     // One cell that was already broken must not break the accents of the rest.
     const odd = await parseImportFile({ filename: "c.csv", bytes: utf8("Nombre,Obs\nMuñoz,Ne\uFFFDGard\n") });

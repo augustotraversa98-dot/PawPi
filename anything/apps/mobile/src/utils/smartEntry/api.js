@@ -305,6 +305,15 @@ export async function requestConverseTurn({ petId, locale, today, turns }) {
   }
 }
 
+/**
+ * The line PawPi opens the conversation with, written by the server from the pet's file: who it is, what the file is
+ * missing, where to start, then one question. Same route with no turns yet. NEVER throws; { ok: false } means the tab
+ * falls back to its own plain question.
+ */
+export async function requestConverseOpening({ petId, locale, today }) {
+  return requestConverseTurn({ petId, locale, today, turns: [] });
+}
+
 /** The follow-up question read aloud, as MP3 bytes (Uint8Array), or null (off, limit, offline). NEVER throws. */
 export async function fetchQuestionAudio({ text, locale, petId }) {
   try {
