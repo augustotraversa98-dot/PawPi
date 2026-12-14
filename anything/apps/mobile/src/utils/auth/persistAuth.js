@@ -3,13 +3,16 @@
 // The store used to fire-and-forget the write and swallow every error: if the Keychain refused the
 // write the user stayed signed in only in memory and found Welcome on the next launch, with nothing
 // in any log. Now, after a sign-in: write -> read back -> compare. A throw or a mismatch gets ONE
-// retry; if that fails too the user simply stays signed in for this run (in memory) and the failure
-// is recorded as anonymous telemetry (`auth_diag`: keychain_write_failed | keychain_readback_mismatch).
+// retry; if that fails too the user stays signed in for this run (in memory), the failure is recorded
+// as anonymous telemetry (`auth_diag`: keychain_write_failed | keychain_readback_mismatch), and the
+// write is tried ONE more time when the app next comes back to the foreground (a locked or busy
+// Keychain is usually fine again by then), so the next launch does not open on Welcome.
 //
 // Everything here is contained: it returns a promise that NEVER rejects, because an unhandled
 // rejection out of a SecureStore call is what crashed iOS 26 (TurboModule rethrow).
 
 import * as SecureStore from 'expo-secure-store';
+import { AppState } from 'react-native';
 import { authKey, secureStoreOptions } from './secureStore';
 import { trackAuthDiag } from './sessionHealth';
 
@@ -60,6 +63,7 @@ export async function persistAuth(auth, { isCurrent = () => true, reportOk = tru
         ? 'keychain_write_failed'
         : 'keychain_readback_mismatch',
     );
+    if (isCurrent()) retryOnNextResume(attempt, isCurrent);
     return result;
   } catch {
     return 'write_failed';
@@ -82,4 +86,44 @@ async function finish(isCurrent, result) {
     // contained
   }
   return result;
+}
+
+// One pending foreground retry at a time: a newer session's failure replaces an older one's, and a
+// retry for a session the user has since left (signed out, switched, refreshed) does nothing.
+let pendingResume = null;
+
+function clearPendingResume() {
+  const sub = pendingResume;
+  pendingResume = null;
+  try {
+    sub?.remove?.();
+  } catch {
+    // contained
+  }
+}
+
+function retryOnNextResume(attempt, isCurrent) {
+  try {
+    clearPendingResume();
+    const sub = AppState.addEventListener('change', (state) => {
+      if (state !== 'active' || pendingResume !== sub) return;
+      clearPendingResume();
+      if (!isCurrent()) return;
+      Promise.resolve()
+        .then(attempt)
+        .then((result) => {
+          // Only the recovery is new information: the failure was already reported once.
+          if (result === 'ok' && isCurrent()) trackAuthDiag('keychain_saved_on_resume');
+        })
+        .catch(() => {});
+    });
+    pendingResume = sub;
+  } catch {
+    // no AppState (tests / headless): the in-memory session still works for this run
+  }
+}
+
+/** Test hook: forget any pending foreground retry. */
+export function __resetPersistAuthForTests() {
+  clearPendingResume();
 }
