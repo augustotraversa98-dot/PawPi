@@ -20,7 +20,7 @@ import { useRecordedVoiceInput } from "@/hooks/useRecordedVoiceInput";
 import { useAuthStore } from "@/utils/auth/store";
 import { useIsOnline } from "@/utils/connectivity";
 import { canDoOnPet } from "@/utils/petPermissions";
-import { MAX_TEXT_LENGTH, requestConverseTurn } from "@/utils/smartEntry/api";
+import { MAX_TEXT_LENGTH, requestConverseOpening, requestConverseTurn } from "@/utils/smartEntry/api";
 import { getLocalPostDateString } from "@/utils/dateUtils";
 import { sayLine, stopQuestion } from "@/utils/smartEntry/playAudio";
 import { loadLiveAudio } from "@/utils/smartEntry/liveAudio";
@@ -38,8 +38,8 @@ import { trackFunnel } from "@/telemetry/track";
 //
 // Three ways in, picked above the big button and remembered (utils/smartEntry/voiceMode; Tats, 2026-12-12). All three end
 // in Quick add's editable form, to save or keep as a draft:
-//   • Conversación: PawPi TALKS BACK, like a vet nurse taking a history. Tap → it asks what to log (out loud when the server
-//     can speak) and listens. After each answer the server (smart-entry/converse: Claude with the pet's file) says the next
+//   • Conversación: PawPi TALKS BACK, like a vet nurse taking a history. Tap → it OPENS the conversation itself (the
+//     server writes that first line from the pet's file: who it is, what is missing, where to start) and listens. After each answer the server (smart-entry/converse: Claude with the pet's file) says the next
 //     thing: the detail missing from what was just said, then the gaps on the file ("No veo la antirrábica de Mango
 //     cargada. ¿Ya se la dieron?"), until it has the essentials. A turn ends only after a real pause (no words and no voice
 //     on the microphone). Then Quick add reads the whole conversation and shows the form. Without the server's answer
@@ -353,9 +353,28 @@ function useVoiceTab() {
     writeSaid("");
     clearLines();
     setStayed(null);
-    // The line opens while PawPi asks its first question.
+    // The line opens while PawPi works out how to open the conversation.
     openLine(token);
-    speakThen(token, t("voiceHome.convo.ask", { name: refs.current.name }), listenTurn);
+    openConversation(token);
+  };
+  // PawPi SPEAKS FIRST, and the opening comes from the server (Claude with the pet's file), not from a fixed string:
+  // it greets the owner by first name, says what the file is missing and recommends where to start, then asks (Tats,
+  // 2026-12-14: "it should tell the user what to tell PawPi"). Without it — no pet yet, offline, limit reached, model
+  // down — the plain question is still asked, so tapping always gets an answer.
+  const openConversation = async (token) => {
+    const plain = t("voiceHome.convo.ask", { name: refs.current.name });
+    if (!refs.current.petId) {
+      speakThen(token, plain, listenTurn);
+      return;
+    }
+    setPhase(token, "thinking");
+    const opening = await requestConverseOpening({
+      petId: refs.current.petId,
+      locale: refs.current.language,
+      today: getLocalPostDateString(),
+    });
+    if (convoRef.current !== token || token.phase === "paused") return;
+    speakThen(token, opening?.ok ? opening.say : plain, listenTurn);
   };
   // One conversation turn ended: PawPi answers. The server (Claude + the pet's file) says the next question, or closes.
   const afterTurn = async (token) => {

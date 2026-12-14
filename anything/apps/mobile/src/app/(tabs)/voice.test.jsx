@@ -88,7 +88,13 @@ jest.mock("@/utils/smartEntry/liveConversation", () => ({
 }));
 const mockSay = jest.fn(async () => {});
 const mockConverse = jest.fn();
-jest.mock("@/utils/smartEntry/api", () => ({ ...jest.requireActual("@/utils/smartEntry/api"), requestConverseTurn: (...a) => mockConverse(...a) }));
+// The opening line is its own call (no turns yet), so a test can set it without disturbing the turn-by-turn answers.
+const mockOpening = jest.fn(async () => ({ ok: false, reason: "failed" }));
+jest.mock("@/utils/smartEntry/api", () => ({
+  ...jest.requireActual("@/utils/smartEntry/api"),
+  requestConverseTurn: (...a) => mockConverse(...a),
+  requestConverseOpening: (...a) => mockOpening(...a),
+}));
 jest.mock("@/utils/smartEntry/playAudio", () => ({ sayLine: (...a) => mockSay(...a), stopQuestion: jest.fn() }));
 
 import VoiceTab from "./voice";
@@ -110,6 +116,8 @@ beforeEach(async () => {
   mockLineOpens = true;
   mockConverse.mockReset();
   mockConverse.mockResolvedValue({ ok: false, reason: "failed" });
+  mockOpening.mockReset();
+  mockOpening.mockResolvedValue({ ok: false, reason: "failed" });
   await AsyncStorage.clear();
 });
 
@@ -357,6 +365,35 @@ test("conversation: Spanish asks cordially", async () => {
   const screen = render(<VoiceTab />);
   await startConversation(screen);
   expect(said()[0]).toBe("¿Qué te gustaría anotar de Rex?");
+});
+
+test("conversation: PawPi opens with the server's line — who it is, what is missing, where to start", async () => {
+  global.__lang = "es";
+  const opening =
+    "Hola Pedro, soy el agente de voz de PawPi y estoy acá para ayudar a Rex. Veo que todavía no hay nada cargado. " +
+    "Te recomiendo empezar por las vacunas que ya le dieron. ¿Me contás cuáles se dio?";
+  mockOpening.mockResolvedValue({ ok: true, say: opening, done: false });
+  const screen = render(<VoiceTab />);
+  await startConversation(screen);
+  expect(mockOpening).toHaveBeenCalledWith(expect.objectContaining({ petId: 7, locale: "es" }));
+  expect(said()[0]).toBe(opening);
+  // It is shown as well as said, and it never ends the conversation: the tab listens straight after.
+  expect(screen.getByText(opening)).toBeTruthy();
+  expect(mockVoice.start).toHaveBeenCalled();
+});
+
+test("conversation: the plain question is still asked when the server cannot open", async () => {
+  global.__lang = "es";
+  for (const answer of [{ ok: false, reason: "offline" }, { ok: false, reason: "busy" }, undefined]) {
+    mockSay.mockClear();
+    mockVoice.start.mockClear();
+    mockOpening.mockResolvedValue(answer);
+    const screen = render(<VoiceTab />);
+    await startConversation(screen);
+    expect(said()[0]).toBe("¿Qué te gustaría anotar de Rex?");
+    expect(mockVoice.start).toHaveBeenCalled();
+    screen.unmount();
+  }
 });
 
 test("conversation: when PawPi is done, Keep talking listens again and the talk goes on; Discard throws it away", async () => {
