@@ -20,8 +20,8 @@ const ES_BULLET =
   "cuántas notificaciones de recordatorio están programadas o visibles en tu teléfono, cuántas repiten el mismo texto y si la app pudo leer esa lista, solo como números y nunca el texto";
 
 const COPIES = [
-  ["en", WEB + "privacy.en.md", DOCS + "privacy-policy.md", EN_BULLET, "**Last updated:** December 12, 2026"],
-  ["es", WEB + "privacy.es.md", DOCS + "privacy-policy.es.md", ES_BULLET, "**Última actualización:** 12 de diciembre de 2026"],
+  ["en", WEB + "privacy.en.md", DOCS + "privacy-policy.md", EN_BULLET, "**Last updated:** December 14, 2026"],
+  ["es", WEB + "privacy.es.md", DOCS + "privacy-policy.es.md", ES_BULLET, "**Última actualización:** 14 de diciembre de 2026"],
 ];
 
 describe("privacy §5 lists the notification counts", () => {
@@ -41,13 +41,13 @@ describe("privacy §5 lists the notification counts", () => {
 });
 
 describe("policy date and consent version move together", () => {
-  it.each(COPIES)("%s: 'Last updated' is 12 December 2026 in both copies", (_l, web, docs, _b, line) => {
+  it.each(COPIES)("%s: 'Last updated' is 14 December 2026 in both copies", (_l, web, docs, _b, line) => {
     expect(read(web)).toContain(line);
     expect(read(docs)).toContain(line);
   });
 
   it("PRIVACY_VERSION is the new date; TERMS_VERSION is untouched", () => {
-    expect(PRIVACY_VERSION).toBe("2026-12-12");
+    expect(PRIVACY_VERSION).toBe("2026-12-14");
     expect(TERMS_VERSION).toBe("2026-11-27");
   });
 });
@@ -62,8 +62,8 @@ describe("the temporary-identity revert record is current", () => {
     expect(doc).toContain("December 9, 2026");
     expect(doc).toContain("2026-12-10");
     expect(doc).toContain("December 10, 2026");
-    expect(doc).toContain("2026-12-12");
-    expect(doc).toContain("December 12, 2026");
+    expect(doc).toContain("2026-12-14");
+    expect(doc).toContain("December 14, 2026");
     expect(flat(doc)).toContain(EN_BULLET);
     expect(flat(doc)).toContain(ES_BULLET);
   });

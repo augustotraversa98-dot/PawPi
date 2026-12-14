@@ -1,4 +1,4 @@
-**Última actualización:** 12 de diciembre de 2026
+**Última actualización:** 14 de diciembre de 2026
 
 Esta Política de Privacidad explica cómo Tanquetats 2022 ("PawPi", "nosotros") recopila, usa y
 comparte información cuando usás la aplicación móvil PawPi y los servicios relacionados (el
@@ -48,6 +48,11 @@ Recopilamos solo lo que la app necesita para funcionar. En particular:
   consultas de seguros, pedidos de recetas/renovaciones, y los familiares o cuidadores que invitás (y
   el alcance de acceso que les otorgás).
 - **Comunicaciones de soporte** — todo lo que nos envíes cuando contactás a soporte.
+- **Datos de importación clínica** — si sos un negocio veterinario e importás fichas de clientes
+  desde tu sistema de gestión anterior, almacenamos el archivo subido y las filas que contiene
+  (nombres, especies, razas, fechas, texto del historial médico y otros campos presentes en el
+  archivo) en tu archivo clínico. La importación está bajo tu control: revisás y confirmás cada
+  importación antes de que se escriba algo en las fichas de los clientes, y podés deshacerla.
 - **Mensajes de quien encontró a tu perro**: si alguien abre la página de la chapa de tu perro y
   envía un mensaje, recopilamos su nombre (opcional), su teléfono y/o su email y el mensaje que
   escribe. Para evitar abusos, además guardamos una versión codificada (hash) de su dirección de
@@ -118,6 +123,10 @@ Usamos la información para:
   texto (AssemblyAI, o ElevenLabs o Deepgram si cambiamos de proveedor) y que Claude, de Anthropic, lea
   ese texto para sugerir registros que revisás antes de guardar; no guardamos ni la grabación ni el texto
   que no guardaste (ver la Sección 8);
+- cuando el Agente de Voz o el asistente de voz para negocios te hablan, generar la respuesta
+  hablada con un proveedor de texto a voz (Cartesia, AssemblyAI o ElevenLabs si cambiamos de
+  proveedor); solo se envía el texto de la pregunta o respuesta escrito por PawPi — sin datos
+  personales, sin grabaciones, y PawPi no guarda nada (ver la Sección 8);
 - habilitar reservas, pagos, mensajería, reseñas y el acceso de cuidadores;
 - enviarte los recordatorios y notificaciones que configuraste o activaste (incluido push);
 - mostrar contenido basado en ubicación cuando otorgás el permiso;
@@ -469,6 +478,7 @@ nombre bajo contrato, solo según sea necesario:
 - **Anthropic** (Claude, un modelo de inteligencia artificial) — Finalidad: Leer los documentos y las fotos de documentos que subís a la historia clínica de tu perro y sugerir registros que podés revisar antes de que se agregue algo; y leer lo que escribís o decís en Carga rápida (como texto), con los datos básicos de tus mascotas, para sugerir registros que revisás antes de guardar; Datos involucrados: Esto pasa solo si quien sube el documento (vos o un familiar que invitaste) lo permite: la app lo pregunta la primera vez, se puede cambiar cuando quieras en Ajustes ("Dejar que PawPi lea mis documentos") y desactivarlo no recupera los documentos ya enviados. Enviamos el archivo subido (las fotos grandes se achican antes), con todo lo que tiene escrito, a la vista o incrustado; el tipo de archivo; y una instrucción fija de PawPi que pide extraer solo los registros presentes en el documento, junto con la lista de campos a completar. PawPi no agrega a ese pedido tu nombre, tu correo, los datos de tu cuenta, el nombre de tu perro ni el nombre del archivo, aunque el documento en sí puede contener esos datos. [Política de privacidad de Anthropic](https://www.anthropic.com/legal/privacy) · [Condiciones comerciales de Anthropic](https://www.anthropic.com/legal/commercial-terms)
 - **AssemblyAI** — Finalidad: Pasar a texto una grabación de voz cuando usás la carga por voz (Carga rápida, la búsqueda por voz en Servicios o el cambio de un registro pasado por voz), para que la revises antes de que se guarde algo; Datos involucrados: La grabación (como mucho, alrededor de un minuto) y, como ayuda para escribirlos bien, los nombres de tus mascotas. PawPi la envía desde nuestro servidor a los servidores de AssemblyAI en la Unión Europea o, con la voz en vivo (las palabras aparecen mientras hablás), tu teléfono la transmite directamente a esos servidores con un acceso temporal que le da PawPi; PawPi no guarda ni el audio ni su texto. [Política de privacidad de AssemblyAI](https://www.assemblyai.com/legal/privacy-policy)
 - **ElevenLabs** y **Deepgram** — Finalidad: Proveedores alternativos de voz a texto que podemos usar en lugar de AssemblyAI para la misma carga por voz (se usa un solo proveedor a la vez); Datos involucrados: La misma grabación y los nombres de tus mascotas, enviados desde nuestro servidor a los servidores del proveedor, que pueden estar en Estados Unidos. PawPi no guarda ni la grabación ni su texto. [Política de privacidad de ElevenLabs](https://elevenlabs.io/privacy-policy) · [Política de privacidad de Deepgram](https://deepgram.com/privacy)
+- **Cartesia** — Finalidad: Texto a voz para el Agente de Voz de PawPi (la conversación hablada con dueños de mascotas) y el asistente de voz hablado en la sección de negocios, y como LLM agente que ayuda al asistente de voz a entender y responder lo que decís; Datos involucrados: Solo el texto de la pregunta o respuesta escrito por PawPi (como mucho, unas pocas oraciones); sin grabaciones, sin nombres, sin datos personales. El texto se envía desde nuestro servidor a los servidores de Cartesia en Estados Unidos. PawPi no guarda ni el texto enviado ni el audio recibido. [Política de privacidad de Cartesia](https://cartesia.ai/privacy)
 - **Apple** — Finalidad: Iniciar sesión con Apple, si lo elegís; y, en iPhone, los mapas y la búsqueda de direcciones integrados en iOS (Apple Maps); Datos involucrados: Para iniciar sesión, el perfil básico que Apple nos comparte (nombre y correo, según tus elecciones, incluido el correo de retransmisión privada de Apple). Para los mapas, la zona que ves y las coordenadas que pedís convertir en una dirección las procesan los servicios del sistema de Apple. [Política de privacidad de Apple](https://www.apple.com/legal/privacy/)
 - **Google** — Finalidad: Iniciar sesión con Google, si lo elegís; Datos involucrados: El perfil básico que Google nos comparte (nombre y correo, según tus elecciones). [Política de privacidad de Google](https://policies.google.com/privacy)
 - **Grafana Cloud** (Grafana Labs) — Finalidad: Alojamiento y monitoreo de los datos anónimos de uso y diagnóstico descritos en la Sección 5; Datos involucrados: Eventos y estadísticas anónimos de uso y diagnóstico, asociados solo a identificadores aleatorios — sin nombre, correo, cuenta, mascotas, contenido ni ubicación
@@ -507,6 +517,9 @@ y por más tiempo cuando la ley lo exige o para hacer cumplir sus políticas de 
 
 El proveedor de voz a texto (AssemblyAI, ElevenLabs o Deepgram) recibe una grabación solo para devolver su
 texto, y la conserva solo según su propia política; PawPi no guarda ni la grabación ni su texto.
+
+El proveedor de texto a voz (Cartesia, AssemblyAI o ElevenLabs) recibe solo el texto de la respuesta escrito
+por PawPi y devuelve audio; PawPi no guarda ni el texto enviado ni el audio recibido.
 
 En los perros que otras personas compartieron con vos, podés elegir borrar las publicaciones que
 hiciste sobre ellos. Los registros de salud y las entradas de la historia clínica que agregaste son
