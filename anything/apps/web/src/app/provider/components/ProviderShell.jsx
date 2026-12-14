@@ -3,6 +3,7 @@ import { QueryClientProvider } from "@tanstack/react-query";
 import { useNavigate, Link } from "react-router";
 import {
   CalendarCheck,
+  Contact,
   Building2,
   Users,
   Stethoscope,
@@ -63,6 +64,8 @@ const NAV_ITEMS = [
   { key: "chats", Icon: MessageSquare, enabled: true, href: "/provider/chats", group: null },
   // Right under Panel and Mensajes: for a vet the medical records are the most used part of the panel.
   { key: "clinical", Icon: Stethoscope, enabled: true, href: "/provider/clinical", group: null },
+  // The clinic's own client file: bring it from another system, and invite each client to PawPi.
+  { key: "clients", Icon: Contact, enabled: true, href: "/provider/clients", group: null },
   { key: "bookings", Icon: CalendarCheck, enabled: true, href: "/provider/bookings", group: "schedule" },
   // Connecting an outside calendar (the old "Calendar import" item) now lives inside Calendario.
   { key: "calendar", Icon: CalendarDays, enabled: true, href: "/provider/calendar", group: "schedule" },
@@ -103,6 +106,7 @@ const NAV_REQUIRES = {
   calendar: "bookable",
   hours: "bookable",
   clinical: "vet",
+  clients: "vet",
   daycare: "daycare",
   training: "trainer",
   adoption: "adoption",

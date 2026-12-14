@@ -129,7 +129,7 @@ describe("ProviderShell foundation", () => {
     await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
   });
 
-  it("renders all 15 nav items, still one flat set of links", async () => {
+  it("renders all 16 nav items, still one flat set of links", async () => {
     // A provider holding every capability sees every section (nothing filtered out).
     mockProviders([
       { id: 1, name: "Happy Paws", provider_type: "vet", capabilities: ALL_CAPS },
@@ -149,6 +149,7 @@ describe("ProviderShell foundation", () => {
       "Dashboard",
       "Chats",
       "Medical records",
+      "Clients",
       "Bookings",
       "Calendar",
       "Opening hours",
@@ -236,6 +237,7 @@ describe("ProviderShell foundation", () => {
       "Calendar",
       "Opening hours",
       "Medical records",
+      "Clients",
       "Daycare",
       "Training",
       "Adoption",

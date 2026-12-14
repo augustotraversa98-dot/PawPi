@@ -1,0 +1,64 @@
+import sql from "@/app/api/utils/sql";
+import { auth } from "@/auth";
+import { requireProviderRole, ALL_PROVIDER_ROLES } from "@/app/api/utils/providerAuth";
+import { resolveUserId } from "@/app/api/utils/currentUser";
+import { withRequestContext, withSavepoint } from "@/app/api/utils/requestContext";
+import { isMissingClinicTable, searchPattern } from "@/app/api/utils/clinicFile";
+import { clinicInvitesUnavailable } from "@/app/api/utils/clinicInvites";
+
+// GET /api/providers/[id]/clinic/invites?q=&offset= — the clinic's clients with their pets and where each invitation
+// stands, for the panel's Clients screen. Any active staff. Never carries a link or a code (only hashes exist).
+//   state  joined | sent | declined ("not my pet") | expired | none
+const PAGE = 50;
+
+async function GET(request, { params }) {
+  try {
+    const session = await auth();
+    if (!session?.user?.id) return Response.json({ error: "Unauthorized" }, { status: 401 });
+    const userId = await resolveUserId(session.user.id);
+    if (userId === null) return Response.json({ error: "User profile not found" }, { status: 404 });
+    await requireProviderRole(params.id, userId, ALL_PROVIDER_ROLES);
+
+    const { searchParams } = new URL(request.url);
+    const q = String(searchParams.get("q") ?? "").trim();
+    const pattern = q ? searchPattern(q) : null;
+    const offset = Math.max(0, Math.min(1_000_000, Number.parseInt(searchParams.get("offset"), 10) || 0));
+
+    const clients = await withSavepoint(
+      () => sql`
+        SELECT c.id, c.name, c.email, c.phone,
+          (SELECT coalesce(jsonb_agg(jsonb_build_object(
+                    'id', p.id, 'name', p.name, 'linked', p.pet_id IS NOT NULL, 'deceased', p.deceased_on IS NOT NULL
+                  ) ORDER BY p.name, p.id), '[]'::jsonb)
+           FROM clinic_patients p WHERE p.client_id = c.id AND p.deleted_at IS NULL) AS pets,
+          CASE
+            WHEN c.user_id IS NOT NULL THEN 'joined'
+            WHEN i.id IS NULL OR (i.revoked_at IS NOT NULL AND i.declined_at IS NULL) OR i.used_at IS NOT NULL THEN 'none'
+            WHEN i.declined_at IS NOT NULL THEN 'declined'
+            WHEN i.expires_at <= now() THEN 'expired'
+            ELSE 'sent' END AS state,
+          i.sent_at, i.expires_at,
+          EXISTS (SELECT 1 FROM clinic_import_rows r
+                  WHERE r.clinic_client_id = c.id AND r.issues @> '[{"code":"client_name_only"}]'::jsonb) AS check_pets
+        FROM clinic_clients c
+        LEFT JOIN LATERAL (
+          SELECT * FROM clinic_owner_invites i WHERE i.client_id = c.id ORDER BY i.id DESC LIMIT 1
+        ) i ON true
+        WHERE c.provider_id = ${params.id} AND c.deleted_at IS NULL
+          AND (${pattern}::text IS NULL OR c.name ILIKE ${pattern} OR c.email ILIKE ${pattern} OR c.phone ILIKE ${pattern}
+               OR EXISTS (SELECT 1 FROM clinic_patients p
+                          WHERE p.client_id = c.id AND p.deleted_at IS NULL AND p.name ILIKE ${pattern}))
+        ORDER BY lower(c.name), c.id
+        LIMIT ${PAGE + 1} OFFSET ${offset}`,
+    );
+    return Response.json({ clients: clients.slice(0, PAGE), more: clients.length > PAGE });
+  } catch (error) {
+    if (error.status === 403) return Response.json({ error: error.message }, { status: 403 });
+    if (isMissingClinicTable(error)) return clinicInvitesUnavailable();
+    console.error("[GET /api/providers/[id]/clinic/invites] Error:", error.message);
+    return Response.json({ error: "Failed to load the client list" }, { status: 500 });
+  }
+}
+
+const wrappedGET = withRequestContext(GET);
+export { wrappedGET as GET };

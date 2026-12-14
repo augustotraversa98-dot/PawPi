@@ -526,7 +526,9 @@ export function summarize(drafts = []) {
   let treatments = 0;
   let flagged = 0;
   let empty = 0;
+  const issues = {}; // code -> how many rows have it, so the vet reads what is doubtful and not only how much
   for (const draft of drafts) {
+    for (const code of new Set(draft.issues.map((issue) => issue.code))) issues[code] = (issues[code] ?? 0) + 1;
     if (draft.blocking) {
       empty += 1;
       continue;
@@ -548,6 +550,7 @@ export function summarize(drafts = []) {
     treatments,
     flagged,
     empty,
+    issues,
   };
 }
 

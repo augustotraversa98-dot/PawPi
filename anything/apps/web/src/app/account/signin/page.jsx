@@ -2,7 +2,7 @@ import { useState } from "react";
 import useAuth from "@/utils/useAuth";
 import SocialSignInButtons from "@/components/auth/SocialSignInButtons";
 import { ACCOUNT_COPY, keepLang } from "@/lib/account/copy";
-import { isMobileAuthWebview } from "@/utils/resolveCallbackUrl";
+import { isMobileAuthWebview, isOwnerInviteVisit } from "@/utils/resolveCallbackUrl";
 import {
   BusinessEyebrow,
   BusinessLanguageSwitch,
@@ -24,7 +24,7 @@ export default function SignInPage() {
   const copy = ACCOUNT_COPY[lang];
   const search = typeof window !== "undefined" ? window.location.search : "";
   // On the website this is the business sign-in; the app opens the same page for pet owners.
-  const forBusiness = !isMobileAuthWebview(search);
+  const forBusiness = !isMobileAuthWebview(search) && !isOwnerInviteVisit(search);
   // A sign-in that failed away from this page (a provider, or a wrong password) comes back as ?error=.
   const returnedError = new URLSearchParams(search).get("error");
   const shownError =

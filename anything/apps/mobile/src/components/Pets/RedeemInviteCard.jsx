@@ -4,6 +4,7 @@ import { useRouter } from "expo-router";
 import { useTranslation } from "react-i18next";
 import { COLORS } from "@/constants/theme";
 import { useRedeemInviteCode, inviteErrorKey } from "@/hooks/useInviteCodes";
+import { clinicInviteErrorKey, findClinicInvite } from "@/hooks/useClinicInvite";
 import useSelectedPetStore from "@/store/selectedPetStore";
 import { useSmartEntryInfo } from "@/hooks/useSmartEntryStatus";
 import { ROLE_FAMILY, ROLE_OWNER } from "@/utils/petPermissions";
@@ -18,10 +19,24 @@ export default function RedeemInviteCard({ initialCode = "" }) {
   const redeem = useRedeemInviteCode();
   const setSelectedPetId = useSelectedPetStore((s) => s.setSelectedPetId);
   const smartEntry = useSmartEntryInfo();
-  const ready = code.replace(/[\s-]/g, "").length >= 12 && !redeem.isPending;
+  const [checking, setChecking] = useState(false);
+  const ready = code.replace(/[\s-]/g, "").length >= 12 && !redeem.isPending && !checking;
 
-  const join = () => {
+  // A vet's code and a family code look alike: a vet's one opens its own screen, where the person sees what it brings.
+  const join = async () => {
     if (!ready) return;
+    setChecking(true);
+    try {
+      if (await findClinicInvite(code)) {
+        router.push({ pathname: "/clinic-invite", params: { code } });
+        return;
+      }
+    } catch (error) {
+      Alert.alert(t("inviteCode.errorTitle"), t(clinicInviteErrorKey(error)));
+      return;
+    } finally {
+      setChecking(false);
+    }
     redeem.mutate(code, {
       onSuccess: (data) => {
         setCode("");
