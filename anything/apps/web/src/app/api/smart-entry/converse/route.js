@@ -11,6 +11,7 @@ import { isSmartEntryEnabled, smartEntryDisabledResponse } from "@/app/api/utils
 import { daysBetween, realDate } from "@/app/api/utils/smartEntry/dates";
 import { readKnownTopics } from "@/app/api/utils/smartEntry/knownRead";
 import { nextTurn, readTurns } from "@/app/api/utils/smartEntry/converse";
+import { keepOpening, openingKey, readOpening } from "@/app/api/utils/smartEntry/openingCache";
 import { refuseUnverifiedEmail } from "@/app/api/utils/emailVerification";
 
 // POST /api/smart-entry/converse { petId, locale: "en"|"es", today: "YYYY-MM-DD", turns: [{ who: "pawpi"|"owner", text }] }
@@ -26,6 +27,9 @@ import { refuseUnverifiedEmail } from "@/app/api/utils/emailVerification";
 // Order: the switch (404), sign-in, the pet gate (owner or family, like /parse and /known), the Quick add allowlist, the
 // model key (503), input, then the limits; only then the reads and the model. A model failure is a 502 and the app goes on
 // with its own simple "¿Algo más?".
+//
+// The opening is kept for the rest of the day (utils/smartEntry/openingCache.js), so a mis-tap on the mic button costs
+// nothing to tap again; the key carries a fingerprint of the file, so the line is recomputed as soon as it changes.
 //
 // Privacy: the conversation is never logged or stored. The log line carries the outcome, turn count and latency only.
 
@@ -69,7 +73,7 @@ const prepare = withRequestContext(async (request, { body }) => {
     sql`SELECT to_jsonb(p) AS pet FROM pets p WHERE id = ${input.petId} LIMIT 1`,
     readKnownTopics({ petId: input.petId, anchor: gate.ownerUserId, today: input.today }),
   ]);
-  return { ...input, owner, pet: row?.pet || {}, topics };
+  return { ...input, userId, owner, pet: row?.pet || {}, topics };
 });
 
 function logOutcome(started, outcome, facts = {}) {
@@ -86,12 +90,20 @@ async function POST(request) {
       logOutcome(started, `refused_${prepared.status}`);
       return prepared;
     }
+    const opening = prepared.turns.length === 0;
+    const key = opening ? openingKey(prepared) : null;
+    const kept = readOpening(key);
+    if (kept) {
+      logOutcome(started, "cached", { turns: 0 });
+      return Response.json({ say: kept, done: false });
+    }
     const result = await nextTurn(prepared);
     const facts = { turns: prepared.turns.length };
     if (result.degraded) {
       logOutcome(started, "degraded", facts);
       return ClientError(502, "PawPi could not answer right now", "model");
     }
+    if (opening) keepOpening(key, result.say);
     logOutcome(started, result.done ? "done" : "ok", facts);
     return Response.json({ say: result.say, done: result.done });
   } catch (error) {

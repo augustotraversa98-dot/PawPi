@@ -8,6 +8,7 @@ import sql from "@/app/api/utils/sql";
 import { resolveUserId } from "@/app/api/utils/currentUser";
 import { resolvePetLogOwner } from "@/app/api/utils/petLogAccess";
 import { enforceRateLimit } from "@/app/api/utils/rateLimit";
+import { clearOpenings } from "@/app/api/utils/smartEntry/openingCache";
 
 vi.mock("@/auth", () => ({ auth: vi.fn() }));
 vi.mock("@/app/api/utils/sql", () => ({ default: vi.fn(), getActiveTx: () => null, runWithTx: (_tx, fn) => fn() }));
@@ -48,6 +49,7 @@ beforeEach(() => {
   }));
   vi.stubGlobal("fetch", model);
   logs = ["log", "info", "warn", "error"].map((level) => vi.spyOn(console, level).mockImplementation(() => {}));
+  clearOpenings();
 });
 afterEach(() => {
   vi.unstubAllEnvs();
@@ -90,6 +92,39 @@ describe("POST /api/smart-entry/converse", () => {
     expect((await POST(post(body(over)))).status).toBe(400);
     expect(resolvePetLogOwner).not.toHaveBeenCalled();
     expect(model).not.toHaveBeenCalled();
+  });
+
+  it("the opening is written once a day: a second tap costs no model call", async () => {
+    model.mockResolvedValue({
+      ok: true,
+      json: async () => ({
+        content: [{ type: "tool_use", name: "next_turn", input: { say: "Hola Pedro, contame de Phoebe.", done: false } }],
+      }),
+    });
+    const first = await POST(post(body({ turns: [] })));
+    expect(await first.json()).toEqual({ say: "Hola Pedro, contame de Phoebe.", done: false });
+    expect(model).toHaveBeenCalledTimes(1);
+
+    const second = await POST(post(body({ turns: [] })));
+    expect(second.status).toBe(200);
+    expect(await second.json()).toEqual({ say: "Hola Pedro, contame de Phoebe.", done: false });
+    expect(model).toHaveBeenCalledTimes(1);
+  });
+
+  it("the opening is written again once the pet's file changes", async () => {
+    await POST(post(body({ turns: [] })));
+    expect(model).toHaveBeenCalledTimes(1);
+    sql.mockImplementation(async (strings) =>
+      String(strings.join("?")).includes("to_jsonb(p)") ? [{ pet: { name: "Phoebe", species: "dog", weight_kg: 12 } }] : [],
+    );
+    await POST(post(body({ turns: [] })));
+    expect(model).toHaveBeenCalledTimes(2);
+  });
+
+  it("a later turn is never answered from the opening's cache", async () => {
+    await POST(post(body({ turns: [] })));
+    await POST(post(body()));
+    expect(model).toHaveBeenCalledTimes(2);
   });
 
   it("a model failure is a 502 (the app goes on with its own question)", async () => {
