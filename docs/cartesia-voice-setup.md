@@ -1,0 +1,76 @@
+# Cartesia: PawPi's voice
+
+Cartesia reads PawPi's own lines aloud — Quick add's follow-up questions, the Voice tab's conversation, onboarding by
+voice, and the answer a business hears in its panel. It replaces AssemblyAI's text-to-speech as the default; AssemblyAI
+and ElevenLabs stay in the code as fallbacks, one provider at a time.
+
+**Speech-to-text is untouched.** Voice takes still go to AssemblyAI, and the vet appointment recordings still run
+AssemblyAI + Claude. Nothing in this change moves them.
+
+## The grant (2026-12-14)
+
+Cartesia Startups Grant, 12 months: 8M characters a month (96M a year, 2× rollover at Scale level) plus $300/month in
+agent credits, high concurrency.
+
+A PawPi line is at most 240 characters and usually about 60. 8M characters a month is therefore roughly **130,000
+spoken lines a month** — the per-person and shared caps in `utils/rateLimit.js` (`smart_entry_speak*`, `panel_speak*`)
+bound everyone together well below that, so the grant cannot be burned through by use alone.
+
+## Settings (Railway, no build needed)
+
+| Variable | What it does |
+|---|---|
+| `CARTESIA_API_KEY` | The key (the one the grant email points to). **Setting it alone turns Cartesia on**, ahead of AssemblyAI, as long as a voice id is set too. |
+| `CARTESIA_VOICE_ID_ES` | The Spanish voice. PawPi is Argentine Spanish first, so pick an Argentine voice here. |
+| `CARTESIA_VOICE_ID_EN` | The English voice. Either language's id alone is enough; the other language then uses it too. |
+| `CARTESIA_VOICE_ID` | One voice for both languages (used only when the two above are unset). |
+| `CARTESIA_VOICE_ID_BUSINESS` | Optional: the business panel's own voice. Unset, a business hears the app's voice. |
+| `CARTESIA_TTS_MODEL` | Optional, default `sonic-3.5`. |
+| `SMART_ENTRY_TTS_PROVIDER` | Optional override: `cartesia`, `assemblyai`, `elevenlabs` or `off`. Unset picks Cartesia when its key and a voice are set, else AssemblyAI when AssemblyAI already does speech-to-text, else off. |
+
+Without a key, or with a key but no voice id, nothing breaks: the routes answer 503 and the words stay on screen, which
+is exactly how the app behaved before Cartesia.
+
+## Picking the voice
+
+```bash
+CARTESIA_API_KEY=<the key> node anything/apps/web/scripts/cartesia-voices.mjs es
+```
+
+It lists every Spanish voice with its country, accent and a preview link, Argentine ones first. Listen to a few, then
+put the id in `CARTESIA_VOICE_ID_ES`. Run it with `en` for English. A cloned voice (about 10 seconds of audio) also
+works: its id goes in the same place.
+
+## Before the key goes on production
+
+1. **Turn off training on Cartesia's inputs.** Cartesia's privacy policy (revised 2026-11-15, §3) says it may use
+   Content, including text prompts, to train its models. The opt-out form is at
+   `play.cartesia.ai/privacy/data-controls`. PawPi only ever sends a short line it wrote itself, which may carry a
+   pet's name, but the opt-out costs nothing and should be on before the key is.
+2. **Check the policy version override.** The privacy policy was bumped to 2026-12-14 (`PRIVACY_VERSION`). If
+   production sets `NEXT_PUBLIC_PRIVACY_VERSION`, that value wins and the bump does nothing there — see
+   `docs/consent-version-bump.md`. A bump never re-prompts existing users.
+
+## What goes to Cartesia
+
+`POST https://api.cartesia.ai/tts/bytes`, from our server only, with `Cartesia-Version: 2026-03-01` (the only accepted
+value, so it is pinned in the code and not a setting). The body carries the line, the voice id, the locale and the MP3
+format — nothing else. No recording, no vet record, no client list, no account id. Neither the line nor the audio is
+stored or logged; the log line carries the outcome, the character count and the latency.
+
+Declared in the privacy policy (EN + ES, §4 / §8 / §9) and in `docs/app-store-privacy-data-map.md`.
+
+## The agent credits
+
+The $300/month of agent credits are for Cartesia's **Managed Agents** (their Ink speech-to-text + an LLM you choose +
+Sonic, with turn-taking and telephony handled for you). PawPi does not use them: the Voice tab and the business panel
+each run their own loop with Claude, which keeps the prompts, the tools and the data boundaries in PawPi's code. The
+credits are worth spending on live dialogue if PawPi ever wants a phone line a client can call — a clinic's "book me an
+appointment" number is the obvious candidate — and not on reading long text aloud, which the character budget covers.
+
+## Where the code is
+
+- `anything/apps/web/src/app/api/utils/smartEntry/tts.js` — the one place that knows the providers.
+- `anything/apps/web/src/app/api/smart-entry/speak/route.js` — the app's spoken lines (unchanged, picks up Cartesia).
+- `anything/apps/web/src/app/api/providers/[id]/voice/speak/route.js` — the business panel's spoken answer.
+- `anything/apps/web/src/app/provider/lib/panelSpeak.js` + `components/PanelVoice.jsx` — the panel plays it.

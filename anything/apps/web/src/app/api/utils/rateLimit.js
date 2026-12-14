@@ -214,6 +214,9 @@ export const RATE_LIMITS = {
   panel_voice: { limit: 20, windowSeconds: 600 },
   panel_voice_daily: { limit: 80, windowSeconds: 86400 },
   panel_voice_all_daily: { limit: 1500, windowSeconds: 86400 },
+  panel_speak: { limit: 40, windowSeconds: 600 },
+  panel_speak_daily: { limit: 160, windowSeconds: 86400 },
+  panel_speak_all_daily: { limit: 3000, windowSeconds: 86400 },
   // Recorded vet visits (utils/visitSummaries.js). visit_record = a live session (AssemblyAI Realtime + Veterinary Mode,
   // about $0.45 / hour, capped at 1 hour each); a dropped line reconnects, so a visit can take a few. visit_summary = one
   // Claude summary (under $0.10). The shared buckets cap the whole feature at roughly $100 a day, whatever happens.

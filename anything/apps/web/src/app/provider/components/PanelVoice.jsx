@@ -19,6 +19,7 @@ import {
 import { COLORS } from "../lib/colors";
 import { WEEKDAYS, weekdayName } from "../lib/hours";
 import { dollarsToCents, importedPriceToInput, parseDurationMin } from "../lib/money";
+import { sayLine, stopLine } from "../lib/panelSpeak";
 import { canRecord, startRecording } from "../lib/wavRecorder";
 import {
   blockRange,
@@ -40,6 +41,8 @@ import { serverErrorMessage } from "../i18n/lib/serverError";
 //   weekly slot → availability (owner|admin) · block / new appointment → calendar-entries (any staff)
 //   move → bookings reschedule (the owner is told) or calendar-entries PATCH · service / product → owner|admin
 //   pet note → pets/[petId]/notes, only for a pet whose owner shares its record with this business (care grant).
+// When the panel asked by voice, PawPi says one short line back (.../voice/speak) so someone holding a dog hears that
+// the cards are ready without looking. Silent when no text-to-speech provider is set up, and silent on any failure.
 
 const MAX_TAKE_SECONDS = 55;
 const LOOKAHEAD_DAYS = 90;
@@ -78,6 +81,8 @@ export default function PanelVoice({ providerId }) {
   const [recording, setRecording] = useState(null);
   const [elapsed, setElapsed] = useState(0);
   const [cards, setCards] = useState(null);
+  const spoken = useRef(null); // the line being said out loud, so closing the panel stops it
+  const spokeLast = useRef(false); // true when this round came in by voice, not typing
   const [notConfigured, setNotConfigured] = useState(false);
   const [saving, setSaving] = useState(null);
   const stopRef = useRef(null);
@@ -123,6 +128,12 @@ export default function PanelVoice({ providerId }) {
 
   useEffect(() => () => recording?.handle?.cancel?.(), []); // eslint-disable-line react-hooks/exhaustive-deps
 
+  // Closing the panel stops the line mid-sentence; nobody wants PawPi talking to an empty screen.
+  useEffect(() => {
+    if (!open) stopLine(spoken);
+  }, [open]);
+  useEffect(() => () => stopLine(spoken), []);
+
   const onStartRecording = async () => {
     try {
       const handle = await startRecording();
@@ -153,6 +164,7 @@ export default function PanelVoice({ providerId }) {
             toast.error(data?.degraded ? t.transcribeFailed : t.heardNothing);
             return;
           }
+          spokeLast.current = true;
           setText((prev) => (prev.trim() ? `${prev.trim()}\n${said}` : said));
         },
         onError: (err) => toast.error(err?.status === 503 ? t.voiceUnavailable : failed(err, t.transcribeFailed)),
@@ -174,6 +186,10 @@ export default function PanelVoice({ providerId }) {
             return;
           }
           setCards(actions.map((a, i) => toCard(a, i, lang)));
+          if (spokeLast.current) {
+            const line = actions.length === 1 ? t.spokenReadyOne : fill(t.spokenReady, { count: actions.length });
+            sayLine({ providerId, text: line, locale: lang, current: spoken });
+          }
         },
         onError: (err) => {
           if (err?.status === 503) setNotConfigured(true);

@@ -22,6 +22,9 @@ export default {
     failed: "Something went wrong. Try again.",
     nothingFound: "We didn't find anything to do there. Try saying it another way.",
     heading: "Here's what we understood. Edit anything, then accept it.",
+    // Said out loud when the proposals come back, so someone with their hands full hears that the panel is ready.
+    spokenReady: "Ready, I lined up {count} things for you to check.",
+    spokenReadyOne: "Ready, I lined up one thing for you to check.",
     accept: "Accept",
     accepted: "Done",
     skip: "Skip",
@@ -108,6 +111,9 @@ export default {
     failed: "Algo salió mal. Probá de nuevo.",
     nothingFound: "No encontramos nada para hacer ahí. Probá decirlo de otra forma.",
     heading: "Esto es lo que entendimos. Editá lo que quieras y aceptalo.",
+    // Lo que se escucha cuando vuelven las propuestas, para quien tiene las manos ocupadas.
+    spokenReady: "Listo, preparé {count} cosas para que revises.",
+    spokenReadyOne: "Listo, preparé una cosa para que revises.",
     accept: "Aceptar",
     accepted: "Listo",
     skip: "Omitir",

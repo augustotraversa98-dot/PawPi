@@ -62,6 +62,8 @@ describe("the temporary-identity revert record is current", () => {
     expect(doc).toContain("December 9, 2026");
     expect(doc).toContain("2026-12-10");
     expect(doc).toContain("December 10, 2026");
+    expect(doc).toContain("2026-12-12");
+    expect(doc).toContain("December 12, 2026");
     expect(doc).toContain("2026-12-14");
     expect(doc).toContain("December 14, 2026");
     expect(flat(doc)).toContain(EN_BULLET);
