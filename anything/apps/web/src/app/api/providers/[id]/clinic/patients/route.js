@@ -14,6 +14,8 @@ import {
 //   GET  ?q=&client_id=&due_before=&limit=
 //        any active staff. `due_before` lists the patients with a treatment due by that date — the "who is due this
 //        week" question a clinic lives on.
+//   GET  ?view=records&q=&sort=&offset=   the panel's Historias clínicas list: a page of patients, each with its last
+//        visit, its next appointment and its next dose, and how many there are in all.
 //   POST any active staff: add a patient, optionally under one of this clinic's clients.
 //
 // A patient's pet_id stays empty until the owner joins PawPi and claims it; nothing here sets it.
@@ -41,6 +43,36 @@ function idOf(value) {
   return Number.isInteger(n) && n > 0 ? n : null;
 }
 
+const PAGE = 50;
+
+async function records(providerId, q, recent, offset) {
+  const pattern = q ? searchPattern(q) : null;
+  const rows = await sql`
+    WITH found AS (
+      SELECT p.id, p.name, p.species, p.species_key, p.breed, p.pet_id, p.source, p.deceased_on::text AS deceased_on,
+        c.name AS client_name,
+        (SELECT max(v.visit_date) FROM clinic_visits v WHERE v.patient_id = p.id AND v.deleted_at IS NULL) AS last_visit
+      FROM clinic_patients p
+      LEFT JOIN clinic_clients c ON c.id = p.client_id AND c.deleted_at IS NULL
+      WHERE p.provider_id = ${providerId} AND p.deleted_at IS NULL
+        AND (${pattern}::text IS NULL OR p.name ILIKE ${pattern} OR p.microchip_id ILIKE ${pattern}
+             OR c.name ILIKE ${pattern} OR c.phone ILIKE ${pattern} OR c.doc_number ILIKE ${pattern})
+    ), page AS (
+      SELECT *, count(*) OVER ()::int AS total FROM found
+      ORDER BY CASE WHEN ${recent} THEN last_visit END DESC NULLS LAST, lower(name), id
+      LIMIT ${PAGE} OFFSET ${offset}
+    )
+    SELECT page.id, page.name, page.species, page.species_key, page.breed, page.pet_id, page.source, page.deceased_on,
+      page.client_name, page.total, page.last_visit::text AS last_visit,
+      (SELECT min(e.starts_at) FROM clinic_appointments a JOIN provider_calendar_entries e ON e.id = a.calendar_entry_id
+       WHERE a.patient_id = page.id AND a.deleted_at IS NULL AND e.deleted_at IS NULL AND e.starts_at > now()) AS next_visit,
+      (SELECT min(t.next_due_on)::text FROM clinic_treatments t
+       WHERE t.patient_id = page.id AND t.deleted_at IS NULL AND t.next_due_on >= current_date) AS next_due
+    FROM page
+    ORDER BY CASE WHEN ${recent} THEN page.last_visit END DESC NULLS LAST, lower(page.name), page.id`;
+  return { patients: rows.map(({ total, ...row }) => row), total: rows[0]?.total ?? 0 };
+}
+
 async function GET(request, { params }) {
   try {
     const a = await authorize(params);
@@ -56,6 +88,10 @@ async function GET(request, { params }) {
     // here filters by provider_id of its own accord.
     let patients;
     try {
+      if (searchParams.get("view") === "records") {
+        const offset = Math.max(0, Math.min(1_000_000, Number.parseInt(searchParams.get("offset"), 10) || 0));
+        return Response.json(await records(providerId, q, searchParams.get("sort") === "recent", offset));
+      }
       if (clientId) {
         patients = await sql`
           SELECT p.*, c.name AS client_name, c.phone AS client_phone, c.email AS client_email

@@ -129,6 +129,8 @@ export const VACCINES = Object.freeze([
       "rabies",
       "antirrabia",
       "ar",
+      "vanguard r",
+      "nobivac r",
     ],
   },
   {
@@ -137,7 +139,7 @@ export const VACCINES = Object.freeze([
     covers: ["distemper", "hepatitis", "parvovirus", "parainfluenza", "leptospirosis"],
     es: "Quíntuple canina",
     en: "Canine five-in-one",
-    aliases: ["quintuple", "quintuple canina", "v5", "dhppi l", "dhppil", "dhlpp", "da2ppl"],
+    aliases: ["quintuple", "5ple", "quintuple canina", "v5", "dhppi l", "dhppil", "dhlpp", "da2ppl"],
   },
   {
     key: "canine_sextuple",
@@ -145,7 +147,7 @@ export const VACCINES = Object.freeze([
     covers: ["distemper", "hepatitis", "parvovirus", "parainfluenza", "leptospirosis", "coronavirus"],
     es: "Séxtuple canina",
     en: "Canine six-in-one",
-    aliases: ["sextuple", "sextuple canina", "v6", "dhppi lc", "dhppilc"],
+    aliases: ["sextuple", "6ple", "sextuple canina", "v6", "dhppi lc", "dhppilc"],
   },
   {
     key: "canine_octuple",
@@ -153,7 +155,7 @@ export const VACCINES = Object.freeze([
     covers: ["distemper", "hepatitis", "parvovirus", "parainfluenza", "leptospirosis", "coronavirus"],
     es: "Óctuple canina",
     en: "Canine eight-in-one",
-    aliases: ["octuple", "octuple canina", "v8"],
+    aliases: ["octuple", "8ple", "octuple canina", "v8"],
   },
   {
     key: "kennel_cough",
@@ -201,7 +203,7 @@ export const VACCINES = Object.freeze([
     covers: ["feline_rhinotracheitis", "calicivirus", "panleukopenia"],
     es: "Triple felina",
     en: "Feline three-in-one",
-    aliases: ["triple felina", "triple", "fvrcp", "trivalente felina"],
+    aliases: ["triple felina", "triple", "3ple", "3ple fel", "tricat", "fvrcp", "trivalente felina"],
   },
   {
     key: "feline_cuadruple",
@@ -209,7 +211,7 @@ export const VACCINES = Object.freeze([
     covers: ["feline_rhinotracheitis", "calicivirus", "panleukopenia", "feline_leukemia"],
     es: "Cuádruple felina",
     en: "Feline four-in-one",
-    aliases: ["cuadruple felina", "cuadruple", "fvrcp leucemia", "tetravalente felina"],
+    aliases: ["cuadruple felina", "cuadruple", "4ple", "fvrcp leucemia", "tetravalente felina"],
   },
   {
     key: "feline_leukemia",
@@ -343,7 +345,7 @@ export function optionsFor(set, lang = "es") {
 const ALIASES = {
   species: {
     dog: ["perro", "perra", "canino", "can", "dog", "canine"],
-    cat: ["gato", "gata", "felino", "cat", "feline"],
+    cat: ["gato", "gata", "felino", "fel", "cat", "feline"],
     bird: ["ave", "pajaro", "loro", "canario", "bird", "parrot"],
     horse: ["caballo", "yegua", "equino", "horse", "equine"],
     reptile: ["reptil", "tortuga", "iguana", "reptile", "turtle", "lizard", "snake", "serpiente"],

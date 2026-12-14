@@ -1,9 +1,9 @@
-import { useInfiniteQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 // The clinic's client file in the panel: the list with each invitation's state, sending and cancelling invitations, and
 // importing a file from another system.
 
-async function call(url, method = "GET", body) {
+export async function call(url, method = "GET", body) {
   const isForm = typeof FormData !== "undefined" && body instanceof FormData;
   const res = await fetch(url, {
     method,
@@ -36,7 +36,13 @@ function useClinicMutation(providerId, mutationFn) {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn,
-    onSettled: () => queryClient.invalidateQueries({ queryKey: listKey(providerId) }),
+    // An import also changes the clinic's records and Reservas.
+    onSettled: () =>
+      Promise.all(
+        ["clinic-clients", "clinic-imports", "clinic-patients", "clinic-appointments"].map((key) =>
+          queryClient.invalidateQueries({ queryKey: [key, String(providerId)] }),
+        ),
+      ),
   });
 }
 
@@ -73,12 +79,10 @@ export const useMapImport = (providerId) =>
 /** The server saves a batch per call and says how many rows are left; carry on until none are. */
 export const useCommitImport = (providerId) =>
   useClinicMutation(providerId, async ({ importId, onRemaining }) => {
-    let failed = 0;
     let last = Infinity;
     for (;;) {
       const answer = await call(`${base(providerId)}/imports/${importId}/commit`, "POST", {});
-      failed = answer.failed.length;
-      if (answer.done || answer.remaining >= last) return { failed };
+      if (answer.done || answer.remaining >= last) return answer;
       last = answer.remaining;
       onRemaining(last);
     }
@@ -86,3 +90,34 @@ export const useCommitImport = (providerId) =>
 
 export const useUndoImport = (providerId) =>
   useClinicMutation(providerId, (importId) => call(`${base(providerId)}/imports/${importId}/undo`, "POST", {}));
+
+/** The files this clinic brought, newest first: what each one added, and how many of its rows were left out. */
+export const useImports = (providerId) =>
+  useQuery({
+    queryKey: ["clinic-imports", String(providerId)],
+    queryFn: async () => (await call(`${base(providerId)}/imports`)).imports,
+    retry: false,
+  });
+
+const rowsKey = (providerId, importId) => ["clinic-import-rows", String(providerId), importId];
+
+/** The rows an import left out, and for a row that fits two pets, the ones to choose from. */
+export const useFailedRows = (providerId, importId) =>
+  useQuery({
+    queryKey: rowsKey(providerId, importId),
+    queryFn: () => call(`${base(providerId)}/imports/${importId}/rows`),
+    retry: false,
+  });
+
+export function useSettleRow(providerId, importId) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (choice) => call(`${base(providerId)}/imports/${importId}/rows`, "POST", choice),
+    onSettled: () =>
+      Promise.all(
+        [rowsKey(providerId, importId), ["clinic-imports", String(providerId)]].map((queryKey) =>
+          queryClient.invalidateQueries({ queryKey }),
+        ),
+      ),
+  });
+}

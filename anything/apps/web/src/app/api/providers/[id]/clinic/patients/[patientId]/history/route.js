@@ -66,12 +66,12 @@ async function POST(request, { params }) {
         if (error) return Response.json({ error, code: error }, { status: 400 });
         const rows = await sql`
           INSERT INTO clinic_visits (
-            provider_id, patient_id, visit_date, visit_type, body_systems, reason, exam, diagnosis, plan, notes,
+            provider_id, patient_id, visit_date, visit_type, body_systems, reason, exam, diagnosis, plan, notes, internal_notes,
             vet_name, weight_kg, source, created_by_user_id
           ) VALUES (
             ${providerId}, ${patientId}, ${visit.visit_date}, ${visit.visit_type}, ${visit.body_systems},
             ${visit.reason}, ${visit.exam}, ${visit.diagnosis},
-            ${visit.plan}, ${visit.notes}, ${visit.vet_name}, ${visit.weight_kg}, 'manual', ${userId}
+            ${visit.plan}, ${visit.notes}, ${visit.internal_notes}, ${visit.vet_name}, ${visit.weight_kg}, 'manual', ${userId}
           )
           RETURNING *
         `;
@@ -100,12 +100,12 @@ async function POST(request, { params }) {
 
       const rows = await sql`
         INSERT INTO clinic_treatments (
-          provider_id, patient_id, visit_id, kind, vaccine_key, name, given_on, next_due_on, lot, notes,
+          provider_id, patient_id, visit_id, kind, vaccine_key, name, given_on, next_due_on, lot, notes, internal_notes,
           source, created_by_user_id
         ) VALUES (
           ${providerId}, ${patientId}, ${visitId}, ${treatment.kind}, ${treatment.vaccine_key}, ${treatment.name},
           ${treatment.given_on},
-          ${treatment.next_due_on}, ${treatment.lot}, ${treatment.notes}, 'manual', ${userId}
+          ${treatment.next_due_on}, ${treatment.lot}, ${treatment.notes}, ${treatment.internal_notes}, 'manual', ${userId}
         )
         RETURNING *
       `;

@@ -10,6 +10,8 @@ vi.mock("../hooks/useProviders", () => ({
   useProviderServices: vi.fn(),
 }));
 
+vi.mock("../hooks/useClinicRecords", () => ({ useClinicPatients: vi.fn(() => ({})) }));
+import { useClinicPatients } from "../hooks/useClinicRecords";
 import {
   useProviderBookings,
   useSharedPets,
@@ -49,6 +51,19 @@ describe("PanelSearch", () => {
     type("b");
     expect(screen.getByText("Type at least 2 letters")).toBeInTheDocument();
     expect(useProviderBookings).not.toHaveBeenCalled();
+  });
+
+  it("finds the clinic's own patients and opens their history; a business without records never asks", () => {
+    useClinicPatients.mockReturnValue({ data: { pages: [{ patients: [{ id: 4, name: "Tango", client_name: "Gerardo" }] }] } });
+    const { unmount } = render(<PanelSearch providerId={3} pages={PAGES} hasClinical />);
+    type("tango");
+    fireEvent.click(within(screen.getByRole("group", { name: "Pets" })).getByText("Tango"));
+    expect(navigate).toHaveBeenCalledWith("/provider/patients/4");
+    unmount();
+    render(<PanelSearch providerId={3} pages={PAGES} hasClinical={false} />);
+    type("tango");
+    expect(useClinicPatients).toHaveBeenLastCalledWith(null, "tango", "name");
+    useClinicPatients.mockReturnValue({});
   });
 
   it("finds a pet, its booking and its conversation, and opens the right place", () => {

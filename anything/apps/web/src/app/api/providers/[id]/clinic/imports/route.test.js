@@ -23,6 +23,11 @@ vi.mock("@/app/api/utils/clinicImportParse", () => ({
   parseImportFile: vi.fn(),
 }));
 
+// The clinic's clock is one more query, tested with the writer in the integration file.
+vi.mock("@/app/api/utils/clinicImportWrite", () => ({
+  clinicNow: async () => ({ timeZone: "America/Argentina/Buenos_Aires", date: "2026-12-14", time: "15:00" }),
+}));
+
 import { GET as listImports, POST as createImport } from "./route";
 import { GET as getImport, PATCH as patchImport } from "./[importId]/route";
 import { POST as undoImport } from "./[importId]/undo/route";
@@ -124,8 +129,8 @@ describe("reading an uploaded file", () => {
     const body = await res.json();
     expect(body.import.id).toBe(3);
     expect(body.mapping).toMatchObject({ Mascota: "patient.name", DNI: "client.doc_number" });
-    // A bare "Nombre" is the person in a clients export and the animal in a patients export: asked, never chosen.
-    expect(body.ambiguous).toContainEqual({ header: "Nombre", candidates: ["client.name", "patient.name"] });
+    // A bare "Nombre" beside "Mascota" is the person.
+    expect(body.mapping.Nombre).toBe("client.name");
 
     // The clinic file itself is untouched: nothing was inserted into a clinic_clients/patients/visits/treatments.
     const written = calls().join(" | ");

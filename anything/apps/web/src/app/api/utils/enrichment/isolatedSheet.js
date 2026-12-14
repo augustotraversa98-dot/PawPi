@@ -18,8 +18,6 @@ export const SHEET_WORKER_LIMITS = Object.freeze({
   maxOldGenerationSizeMb: 256,
   maxKeyChars: 200,
   maxValueChars: 2000,
-  maxSheets: 12,
-  maxColumns: 200,
 });
 
 // Runs inside the worker (CommonJS, eval). Keeps own string/number/boolean values only and never copies a key that could
@@ -30,46 +28,36 @@ const BLOCKED = new Set(["__proto__", "constructor", "prototype"]);
 try {
   const XLSX = require(workerData.xlsxPath);
   const wb = XLSX.read(Buffer.from(workerData.bytes), { type: "buffer", sheetRows: workerData.maxRows + 1 });
-  const names = Array.isArray(wb.SheetNames) ? wb.SheetNames : [];
-  // EVERY sheet, as rows of cells, for a caller that works the header row out itself: a clinic's export often puts
-  // the clinic's name above the headers, and splits clients, visits and vaccines across three sheets.
-  if (workerData.matrix) {
-    const sheets = [];
-    for (const name of names.slice(0, workerData.maxSheets)) {
-      const grid = XLSX.utils.sheet_to_json(wb.Sheets[name], { header: 1, blankrows: false, defval: null });
-      const rows = [];
-      for (const row of Array.isArray(grid) ? grid.slice(0, workerData.maxRows + 1) : []) {
-        const cells = [];
-        for (const value of Array.isArray(row) ? row.slice(0, workerData.maxColumns) : []) {
-          if (typeof value === "string") cells.push(value.slice(0, workerData.maxValueChars));
-          else if ((typeof value === "number" && Number.isFinite(value)) || typeof value === "boolean") cells.push(value);
-          else cells.push(null);
-        }
-        rows.push(cells);
-      }
-      sheets.push({ name: String(name).slice(0, workerData.maxKeyChars), rows });
-    }
-    parentPort.postMessage({ sheets });
+  if (workerData.allSheets) {
+    // Every sheet as plain rows of cells: the importer finds the heading row itself.
+    const sheets = (wb.SheetNames || []).slice(0, 20).map((name) => ({
+      name: String(name).slice(0, 100),
+      rows: XLSX.utils.sheet_to_json(wb.Sheets[name], { header: 1, blankrows: true, defval: null }).map((row) =>
+        Array.from(row).slice(0, 200).map((value) =>
+          typeof value === "string" ? value.slice(0, workerData.maxValueChars)
+            : (typeof value === "number" && Number.isFinite(value)) || typeof value === "boolean" ? value : null)),
+    }));
+    parentPort.postMessage({ rows: [], sheets });
   } else {
-    const first = names[0];
-    const rows = first ? XLSX.utils.sheet_to_json(wb.Sheets[first]) : [];
-    const out = [];
-    for (const row of Array.isArray(rows) ? rows.slice(0, workerData.maxRows) : []) {
-      const clean = {};
-      for (const key of Object.keys(row)) {
-        if (BLOCKED.has(key)) continue;
-        const value = row[key];
-        if (typeof value === "string") clean[key.slice(0, workerData.maxKeyChars)] = value.slice(0, workerData.maxValueChars);
-        else if ((typeof value === "number" && Number.isFinite(value)) || typeof value === "boolean") {
-          clean[key.slice(0, workerData.maxKeyChars)] = value;
-        }
+  const first = wb.SheetNames && wb.SheetNames[0];
+  const rows = first ? XLSX.utils.sheet_to_json(wb.Sheets[first]) : [];
+  const out = [];
+  for (const row of Array.isArray(rows) ? rows.slice(0, workerData.maxRows) : []) {
+    const clean = {};
+    for (const key of Object.keys(row)) {
+      if (BLOCKED.has(key)) continue;
+      const value = row[key];
+      if (typeof value === "string") clean[key.slice(0, workerData.maxKeyChars)] = value.slice(0, workerData.maxValueChars);
+      else if ((typeof value === "number" && Number.isFinite(value)) || typeof value === "boolean") {
+        clean[key.slice(0, workerData.maxKeyChars)] = value;
       }
-      out.push(clean);
     }
-    parentPort.postMessage({ rows: out });
+    out.push(clean);
+  }
+  parentPort.postMessage({ rows: out });
   }
 } catch (error) {
-  parentPort.postMessage({ error: (error && error.name) || "Error" });
+  parentPort.postMessage({ error: /password|encrypt/i.test((error && error.message) || "") ? "password" : (error && error.name) || "Error" });
 }
 `;
 
@@ -79,12 +67,11 @@ function resolveXlsx() {
 
 /**
  * @param {Buffer|Uint8Array|ArrayBuffer} buffer the file's bytes
- * @param {{ maxRows: number, timeoutMs?: number, xlsxPath?: string }} options
- * @returns {Promise<{ rows: Array<Record<string, string|number|boolean>> }>} by default; with `matrix: true`,
- *   {@link Promise<{ sheets: Array<{ name: string, rows: Array<Array<string|number|boolean|null>> }> }>} — every
- *   sheet as rows of cells, for a caller that finds the header row itself. Rejects on a parse error, timeout or crash.
+ * @param {{ maxRows: number, timeoutMs?: number, xlsxPath?: string, allSheets?: boolean, maxValueChars?: number }} options
+ *   allSheets: also answers `sheets`, every sheet as { name, rows: cells[][] }, and no `rows`.
+ * @returns {Promise<{ rows: Array<Record<string, string|number|boolean>> }>} rejects on a parse error, timeout or crash
  */
-export function readSheetIsolated(buffer, { maxRows, timeoutMs = SHEET_WORKER_LIMITS.timeoutMs, xlsxPath, matrix = false } = {}) {
+export function readSheetIsolated(buffer, { maxRows, timeoutMs = SHEET_WORKER_LIMITS.timeoutMs, xlsxPath, allSheets = false, maxValueChars = SHEET_WORKER_LIMITS.maxValueChars } = {}) {
   return new Promise((resolve, reject) => {
     const bytes = new Uint8Array(buffer instanceof ArrayBuffer ? buffer : buffer.buffer.slice(buffer.byteOffset, buffer.byteOffset + buffer.byteLength));
     let worker;
@@ -96,10 +83,8 @@ export function readSheetIsolated(buffer, { maxRows, timeoutMs = SHEET_WORKER_LI
           maxRows,
           xlsxPath: xlsxPath ?? resolveXlsx(),
           maxKeyChars: SHEET_WORKER_LIMITS.maxKeyChars,
-          maxValueChars: SHEET_WORKER_LIMITS.maxValueChars,
-          maxSheets: SHEET_WORKER_LIMITS.maxSheets,
-          maxColumns: SHEET_WORKER_LIMITS.maxColumns,
-          matrix,
+          maxValueChars,
+          allSheets,
         },
         transferList: [bytes.buffer],
         resourceLimits: { maxOldGenerationSizeMb: SHEET_WORKER_LIMITS.maxOldGenerationSizeMb },
@@ -121,8 +106,7 @@ export function readSheetIsolated(buffer, { maxRows, timeoutMs = SHEET_WORKER_LI
     };
     const timer = setTimeout(() => finish(reject, new Error("spreadsheet parse timed out")), timeoutMs);
     worker.once("message", (msg) => {
-      if (msg && Array.isArray(msg.sheets)) finish(resolve, { sheets: msg.sheets });
-      else if (msg && Array.isArray(msg.rows)) finish(resolve, { rows: msg.rows });
+      if (msg && Array.isArray(msg.rows)) finish(resolve, allSheets ? { rows: msg.rows, sheets: msg.sheets } : { rows: msg.rows });
       else finish(reject, new Error(`spreadsheet parse failed (${msg?.error ?? "unknown"})`));
     });
     worker.once("error", (error) => finish(reject, error));

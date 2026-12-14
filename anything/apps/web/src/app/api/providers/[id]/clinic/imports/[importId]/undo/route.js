@@ -78,9 +78,29 @@ async function POST(request, { params }) {
               SELECT 1 FROM clinic_treatments t
               WHERE t.patient_id = p.id AND (t.import_id IS DISTINCT FROM ${importId})
             )
+            OR EXISTS (
+              SELECT 1 FROM clinic_appointments a
+              WHERE a.patient_id = p.id AND (a.import_id IS DISTINCT FROM ${importId})
+            )
           )
       `;
       const keptPatientIds = [...claimed.map((p) => p.id), ...busy.map((p) => p.id)];
+
+      // The bookings this file brought, with the calendar entries made for them: they leave the calendar as well.
+      const appointments = await sql`
+        DELETE FROM clinic_appointments WHERE provider_id = ${providerId} AND import_id = ${importId}
+        RETURNING id, calendar_entry_id
+      `;
+      await sql`
+        UPDATE provider_calendar_entries SET deleted_at = now(), updated_at = now()
+        WHERE provider_id = ${providerId} AND deleted_at IS NULL
+          AND id = ANY(${appointments.map((a) => a.calendar_entry_id).filter(Boolean)}::int[])
+      `;
+      // A kept patient keeps what it has; only a claimed or busy one can still hold alerts of this import.
+      await sql`
+        DELETE FROM clinic_patient_alerts
+        WHERE provider_id = ${providerId} AND import_id = ${importId} AND patient_id <> ALL (${keptPatientIds}::int[])
+      `;
 
       const treatments = keptPatientIds.length
         ? await sql`
@@ -129,6 +149,9 @@ async function POST(request, { params }) {
           AND NOT EXISTS (
             SELECT 1 FROM clinic_patients p WHERE p.client_id = c.id AND p.deleted_at IS NULL
           )
+          AND NOT EXISTS (
+            SELECT 1 FROM clinic_appointments a WHERE a.client_id = c.id AND a.deleted_at IS NULL
+          )
         RETURNING c.id
       `;
 
@@ -136,6 +159,7 @@ async function POST(request, { params }) {
         UPDATE clinic_import_rows SET
           status = 'ready',
           clinic_client_id = NULL, clinic_patient_id = NULL, clinic_visit_id = NULL, clinic_treatment_id = NULL,
+          clinic_appointment_id = NULL,
           updated_at = now()
         WHERE import_id = ${importId} AND provider_id = ${providerId} AND status = 'imported'
       `;
@@ -145,6 +169,7 @@ async function POST(request, { params }) {
         patients: patients.length,
         visits: visits.length,
         treatments: treatments.length,
+        appointments: appointments.length,
       };
       const updated = await sql`
         UPDATE clinic_imports SET

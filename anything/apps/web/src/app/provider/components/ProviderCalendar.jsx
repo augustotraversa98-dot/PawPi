@@ -581,6 +581,9 @@ function ResizeHandle({ onPointerDown }) {
 
 const dragStyle = { touchAction: "manipulation", WebkitTouchCallout: "none", WebkitUserSelect: "none" };
 
+// A block too short for a second line (20 minutes, the usual vet appointment) says who it is beside the start time.
+const shortLabel = (item, label) => (item.height >= 24 ? item.timeLabel : `${item.timeLabel.split("–")[0]} ${label}`);
+
 // A block the business added by hand: an appointment (coral) or blocked time (grey, striped).
 function EntryBlock({ item, movable, outside, dimmed, onPointerDown, onResizeStart, onClick }) {
   const { t } = useProviderCopy(calendarCopy);
@@ -626,7 +629,7 @@ function EntryBlock({ item, movable, outside, dimmed, onPointerDown, onResizeSta
       }}
     >
       <span className="block truncate text-[10px] font-semibold text-[#7A6254]">
-        {item.timeLabel}
+        {shortLabel(item, label)}
       </span>
       {item.height >= 24 && (
         <span className="block truncate text-xs font-semibold text-[#3B241B]">{label}</span>
@@ -683,7 +686,7 @@ function BookingBlock({ item, movable, outside, dimmed, onPointerDown, onResizeS
           style={{ backgroundColor: b.paid ? "#1F7A4D" : "#D9A441" }}
           title={b.paid ? t.paid : t.unpaid}
         />
-        {item.timeLabel}
+        {shortLabel(item, b.pet_name || t.bookingFallback)}
       </span>
       {showPet && (
         <span className="block truncate text-xs font-semibold text-[#3B241B]">

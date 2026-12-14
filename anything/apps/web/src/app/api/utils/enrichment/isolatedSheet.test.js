@@ -52,7 +52,7 @@ describe("readSheetIsolated", () => {
     await expect(readSheetIsolated(workbook([{ a: 1 }]), { maxRows: 10, xlsxPath: "/nope/xlsx.js" })).rejects.toThrow();
   });
 
-  it("hands back EVERY sheet as rows of cells in matrix mode, which is how a clinic export is read", async () => {
+  it("hands back EVERY sheet as rows of cells when asked, which is how a clinic export is read", async () => {
     // Without this the importer saw only the first sheet, and only from its first row — a clinic that writes a title
     // above the headers, or splits Clientes / Consultas across sheets, lost most of its file in silence.
     const buf = multiSheetWorkbook({
@@ -66,7 +66,7 @@ describe("readSheetIsolated", () => {
         ["Mango", "03/02/2026"],
       ],
     });
-    const { sheets } = await readSheetIsolated(buf, { maxRows: 100, matrix: true });
+    const { sheets } = await readSheetIsolated(buf, { maxRows: 100, allSheets: true });
     expect(sheets.map((s) => s.name)).toEqual(["Clientes", "Consultas"]);
     expect(sheets[0].rows[1]).toEqual(["Nombre", "DNI"]);
     expect(sheets[1].rows).toEqual([
@@ -75,7 +75,7 @@ describe("readSheetIsolated", () => {
     ]);
   });
 
-  it("still answers with keyed rows when matrix mode is not asked for, which the enrichment reader relies on", async () => {
+  it("still answers with keyed rows when every sheet is not asked for, which the enrichment reader relies on", async () => {
     const { rows, sheets } = await readSheetIsolated(workbook([{ Service: "Bath", Price: 12000 }]), { maxRows: 10 });
     expect(rows).toEqual([{ Service: "Bath", Price: 12000 }]);
     expect(sheets).toBeUndefined();

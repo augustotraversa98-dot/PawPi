@@ -1,4 +1,4 @@
-import { useId, useMemo, useState } from "react";
+import { useEffect, useId, useMemo, useState } from "react";
 import { Link, useNavigate } from "react-router";
 import {
   Stethoscope,
@@ -20,10 +20,12 @@ import { CLINICAL_SCOPES } from "../lib/clinicalScopes";
 import { COLORS } from "../lib/colors";
 import clinicalCopy from "../i18n/clinical";
 import { useProviderCopy } from "../i18n/lib/useProviderCopy";
-import { fill, formatDate, formatDateTime, plural, PANEL_TIME_ZONE } from "../i18n/lib/format";
+import { fill, formatDate, formatDateTime, formatNumber, plural, PANEL_TIME_ZONE } from "../i18n/lib/format";
 import { bookingStatusName } from "../i18n/lib/labels";
 import { serverErrorMessage } from "../i18n/lib/serverError";
 import ClinicalShareOffers from "./ClinicalShareOffers";
+import ClinicPatients from "./ClinicPatients";
+import { useClinicPatients } from "../hooks/useClinicRecords";
 
 // A hover / keyboard-focus explanation. The text is the element's accessible description, so it is read out too.
 function Hint({ text, children, className = "", align = "left" }) {
@@ -56,8 +58,11 @@ const sortTime = (b) => {
   return Number.isNaN(time) ? -Infinity : time;
 };
 
-// Clinical index (c3). Clinical data is pet-specific and consent-gated, so this index lists only the DISTINCT pets
-// the provider already sees — through bookings, or because the family shared the record (with or without a
+// Historias clínicas. Two kinds of record, one tab each, one search over both:
+//   "own"     the clinic's own patients (clinic_patients): what it imported or wrote. Its data, always open to it.
+//   "shared"  the pets families have in PawPi (c3). Their data, pet-specific and consent-gated.
+//
+// The second tab lists only the DISTINCT pets the provider already sees — through bookings, or because the family shared the record (with or without a
 // booking) — one row per pet, saying why each is listed. It surfaces NO medical data; the record itself opens
 // under assertCareAccess.
 export default function ProviderClinical({ providerId, initialQuery = "" }) {
@@ -70,6 +75,14 @@ export default function ProviderClinical({ providerId, initialQuery = "" }) {
   const requestAccess = useRequestAccess(providerId);
   const [requested, setRequested] = useState(() => new Set()); // pet ids asked for in this visit
   const [sort, setSort] = useState("name");
+  const [typed, setTyped] = useState(initialQuery.trim()); // what the server is asked for, once typing stops
+  useEffect(() => {
+    const timer = setTimeout(() => setTyped(query.trim()), 300);
+    return () => clearTimeout(timer);
+  }, [query]);
+  const own = useClinicPatients(providerId, typed, sort);
+  const ownTotal = own.data?.pages[0]?.total ?? 0;
+  const [picked, setPicked] = useState(null); // the tab the vet chose; until then, the one with something in it
   const searchId = useId();
   const sortId = useId();
 
@@ -197,9 +210,12 @@ export default function ProviderClinical({ providerId, initialQuery = "" }) {
     );
   };
 
+  const isShared = (petId) => sharedPets.some((s) => String(s.pet_id) === String(petId));
   // "No pets yet" only once both sources answered with nothing.
   const waiting = (isLoading || shared.isLoading) && pets.length === 0;
   const failed = isError && pets.length === 0;
+  // Own first: it is what a clinic works from. The shared ones only when there is nothing of its own to show.
+  const tab = picked ?? (!own.isLoading && ownTotal === 0 && (waiting || visible.length > 0) ? "shared" : "own");
   const filtering = query.trim() !== "";
 
   const recordHref = (p) => {
@@ -238,7 +254,7 @@ export default function ProviderClinical({ providerId, initialQuery = "" }) {
 
       <ClinicalShareOffers providerId={providerId} />
 
-      {pets.length > 0 && (
+      {(pets.length > 0 || ownTotal > 0 || query !== "") && (
         <div className="mb-3 flex flex-col gap-3 md:flex-row md:items-center">
           <div className="relative md:w-80">
             <label htmlFor={searchId} className="sr-only">
@@ -271,13 +287,37 @@ export default function ProviderClinical({ providerId, initialQuery = "" }) {
         </div>
       )}
 
-      {pets.length > 0 && (
-        <p className="mb-2 text-sm text-[#7A6254]" aria-live="polite">
-          {plural(t.count, visible.length, lang)}
-        </p>
-      )}
+      <div role="tablist" aria-label={t.title} className="mb-3 flex flex-col gap-2 md:flex-row">
+        {[
+          ["own", own.isSuccess ? ownTotal : null], // i18n-ok: keys of the copy
+          ["shared", waiting ? null : visible.length], // i18n-ok: keys of the copy
+        ].map(([key, count]) => (
+          <button
+            key={key}
+            type="button"
+            role="tab"
+            id={`clinical-tab-${key}`}
+            aria-selected={tab === key}
+            aria-controls="clinical-panel"
+            onClick={() => setPicked(key)}
+            className={`flex-1 rounded-2xl border-2 px-4 py-3 text-left ${
+              tab === key ? "border-[#FF6F61] bg-white" : "border-[#FFD9B3] bg-[#FFF7EF] hover:bg-white"
+            }`}
+          >
+            <span className="block font-bold text-[#3B241B]">
+              {t.tabs[key].title}
+              {count === null ? "" : ` · ${formatNumber(count, lang)}`}
+            </span>
+            <span className="block text-sm text-[#7A6254]">{t.tabs[key].body}</span>
+          </button>
+        ))}
+      </div>
 
-      <div className="rounded-2xl border border-[#FFD9B3] bg-white">
+      <div id="clinical-panel" role="tabpanel" aria-labelledby={`clinical-tab-${tab}`} className="rounded-2xl border border-[#FFD9B3] bg-white">
+        {tab === "own" ? (
+          <ClinicPatients list={own} searching={query.trim() !== ""} isShared={isShared} t={t} lang={lang} />
+        ) : (
+        <>
         {waiting ? (
           <div className="flex items-center justify-center gap-3 px-6 py-16 text-[#7A6254]">
             <Loader2 className="h-5 w-5 animate-spin" style={{ color: COLORS.coral }} />
@@ -341,6 +381,8 @@ export default function ProviderClinical({ providerId, initialQuery = "" }) {
               </section>
             ))}
           </div>
+        )}
+        </>
         )}
       </div>
     </div>

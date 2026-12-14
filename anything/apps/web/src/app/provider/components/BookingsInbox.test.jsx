@@ -19,6 +19,7 @@ vi.mock("../hooks/useProviders", () => ({
   useEndTelehealthConsult: vi.fn(),
   useProvider: vi.fn(),
 }));
+vi.mock("../hooks/useClinicRecords", () => ({ useImportedBookings: vi.fn(() => ({ data: [] })) }));
 vi.mock("sonner", () => ({
   toast: { success: vi.fn(), error: vi.fn() },
 }));
@@ -30,6 +31,7 @@ import {
   useEndTelehealthConsult,
   useProvider,
 } from "../hooks/useProviders";
+import { useImportedBookings } from "../hooks/useClinicRecords";
 import BookingsInbox from "./BookingsInbox";
 
 const STAFF = [
@@ -397,5 +399,27 @@ describe("BookingsInbox", () => {
     ).toBeInTheDocument();
     // ...and a completed booking gets its own badge.
     expect(screen.getByText("completed")).toBeInTheDocument();
+  });
+
+  it("lists the appointments brought from another system, with only what can be done with them", () => {
+    useProviderBookings.mockReturnValue({ data: [] });
+    useImportedBookings.mockReturnValue({
+      data: [
+        { id: "imp-1", imported: true, clinic_patient_id: 4, pet_name: "Mango", owner_name: "Ana", booking_status: "confirmed", appointment_date: "2099-01-05", appointment_time: "09:30", start_at: "2099-01-05T12:30:00Z", in_calendar: true },
+        { id: "imp-2", imported: true, clinic_patient_id: 4, pet_name: "Mango", owner_name: "Ana", booking_status: "completed", appointment_date: "2024-01-05", appointment_time: null, start_at: null, in_calendar: false, vet_name: "Dra. Paz" },
+      ],
+    });
+    render(<BookingsInbox providerId={3} />);
+    const [, upcoming, past] = screen.getAllByRole("row");
+    expect(upcoming).toHaveTextContent("Imported");
+    expect(past).toHaveTextContent("Dra. Paz");
+    expect(within(past).queryByRole("button", { name: /calendar/i })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Cancel" })).toBeNull();
+    fireEvent.click(within(upcoming).getByRole("button", { name: "Calendar" }));
+    expect(navigateMock).toHaveBeenCalledWith("/provider/calendar?at=2099-01-05T12%3A30%3A00Z");
+    fireEvent.click(within(past).getByRole("button", { name: "Record" }));
+    expect(navigateMock).toHaveBeenCalledWith("/provider/patients/4");
+    fireEvent.change(screen.getByLabelText("Filter by booking status"), { target: { value: "completed" } });
+    expect(screen.getAllByRole("row")).toHaveLength(2);
   });
 });

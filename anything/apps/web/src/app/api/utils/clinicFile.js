@@ -209,7 +209,7 @@ export function normalizeVisit(body = {}) {
       issues.push({ field: "body_systems", code: "body_system_unknown", value: text(raw, 40) });
     }
   }
-  for (const field of ["exam", "diagnosis", "plan", "notes"]) {
+  for (const field of ["exam", "diagnosis", "plan", "notes", "internal_notes"]) {
     if (wasCut(body[field], MAX_LONG)) issues.push({ field, code: "text_cut" });
   }
   return {
@@ -222,6 +222,7 @@ export function normalizeVisit(body = {}) {
       diagnosis: text(body.diagnosis, MAX_LONG),
       plan: text(body.plan, MAX_LONG),
       notes: text(body.notes, MAX_LONG),
+      internal_notes: text(body.internal_notes, MAX_LONG),
       vet_name: text(body.vet_name, 120),
       weight_kg: weight(body.weight_kg),
     },
@@ -259,6 +260,7 @@ export function normalizeTreatment(body = {}) {
       next_due_on: date(body.next_due_on),
       lot: text(body.lot, 60),
       notes: text(body.notes, MAX_LONG),
+      internal_notes: text(body.internal_notes, MAX_LONG),
     },
     issues,
   };
@@ -267,7 +269,7 @@ export function normalizeTreatment(body = {}) {
 // The clinic tables are missing until 0210 is applied by hand. Routes answer 503 rather than 500, the same shape the
 // calendar entries use, so the panel can hide the screen instead of showing an error.
 export function isMissingClinicTable(e) {
-  return e?.code === "42P01" || /clinic_(clients|patients|visits|treatments).*does not exist/i.test(e?.message ?? "");
+  return e?.code === "42P01" || /clinic_(clients|patients|visits|treatments|appointments|patient_alerts).*does not exist/i.test(e?.message ?? "");
 }
 
 export function clinicUnavailableResponse() {

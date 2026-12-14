@@ -4,8 +4,8 @@ import { requireProviderRole, ALL_PROVIDER_ROLES } from "@/app/api/utils/provide
 import { resolveUserId } from "@/app/api/utils/currentUser";
 import { withRequestContext } from "@/app/api/utils/requestContext";
 import { clinicUnavailableResponse, isMissingClinicTable } from "@/app/api/utils/clinicFile";
-import { buildDraft,
-  groupClients, inferDateOrder, guessMapping, mappedShape, summarize } from "@/app/api/utils/clinicImportMapping";
+import { clinicNow } from "@/app/api/utils/clinicImportWrite";
+import { buildDrafts, guessMapping, mappedShape, storedDraft, summarize } from "@/app/api/utils/clinicImportMapping";
 import { parseImportFile, readImportBytes } from "@/app/api/utils/clinicImportParse";
 import { enforceRateLimit } from "@/app/api/utils/rateLimit";
 
@@ -39,7 +39,9 @@ async function GET(request, { params }) {
     if (a.response) return a.response;
     try {
       const imports = await sql`
-        SELECT id, filename, kind, status, counts, row_count, error, created_at, parsed_at, committed_at, undone_at
+        SELECT id, filename, kind, status, counts, row_count, error, created_at, parsed_at, committed_at, undone_at,
+          (SELECT count(*)::int FROM clinic_import_rows r
+           WHERE r.import_id = clinic_imports.id AND r.status = 'failed') AS left_out
         FROM clinic_imports
         WHERE provider_id = ${a.providerId}
         ORDER BY created_at DESC
@@ -66,11 +68,10 @@ const PARSE_ERRORS = {
   file_unreadable: "That file couldn't be read.",
   file_too_big_unpacked: "That file unpacks to far more than we can read. Export it again as a CSV.",
   file_empty: "That file has no rows.",
-  no_headers:
-    "We couldn't find the column headings: that file's first row is already a record. Export it again with the column names on top.",
-  no_columns_recognised:
-    "We couldn't recognise a single column in that file. Check it is the clients or history export, not a report or a scan.",
-  file_locked: "That file is password-protected. Save a copy without the password and send that one.",
+  file_not_what_it_says: "That file isn't really a CSV or an Excel file.",
+  no_headers: "That file has no column headings.",
+  file_has_password: "That file has a password. Save it without one and upload it again.",
+  too_many_rows: "That file has more rows than we can read at once. Split it and import it in parts.",
 };
 
 async function POST(request, { params }) {
@@ -115,16 +116,9 @@ async function POST(request, { params }) {
     // 3. Guess the columns and read every row. Still nothing written.
     const { mapping, ambiguous, unmapped } = guessMapping(parsed.headers);
     const shape = mappedShape(mapping);
-    // One file, one date order: worked out from the whole file before a single row is read (utils: inferDateOrder).
-    const dayFirst = inferDateOrder(parsed.rows, mapping);
-    const drafts = parsed.rows.map((row) => buildDraft(row, mapping, { dayFirst }));
-    // Which rows are the same person, decided over the WHOLE file and stored on each row: the commit writes in
-    // batches and must group them exactly as this preview promised, batch boundaries and all.
-    const clientKeys = groupClients(drafts.map((d) => d.client));
-    drafts.forEach((d, i) => {
-      if (clientKeys[i]) d.proposed.client_key = clientKeys[i];
-    });
-    const summary = summarize(drafts);
+    const now = await clinicNow(providerId);
+    const drafts = buildDrafts(parsed.rows, mapping, now);
+    const summary = summarize(drafts, now);
 
     // 4. Store the import and its rows. The clinic file itself is untouched until the vet commits.
     try {
@@ -152,9 +146,9 @@ async function POST(request, { params }) {
           )
           SELECT ${record.id}, ${providerId}, v.n, v.raw::jsonb, v.parsed::jsonb, v.proposed::jsonb, v.issues::jsonb, v.status
           FROM unnest(
-            ${slice.map((_, i) => from + i + 1)}::int[],
+            ${slice.map((_, i) => parsed.lines?.[from + i] ?? from + i + 1)}::int[],
             ${slice.map((_, i) => JSON.stringify(parsed.rows[from + i] ?? {}))}::text[],
-            ${slice.map((d) => JSON.stringify({ client: d.client, patient: d.patient, visit: d.visit, treatment: d.treatment }))}::text[],
+            ${slice.map((d) => storedDraft(d))}::text[],
             ${slice.map((d) => JSON.stringify(d.proposed))}::text[],
             ${slice.map((d) => JSON.stringify(d.issues))}::text[],
             ${slice.map((d) => (d.blocking ? "empty" : d.issues.length > 0 ? "flagged" : "ready"))}::text[]
@@ -170,7 +164,8 @@ async function POST(request, { params }) {
           ambiguous,
           unmapped,
           shape,
-          truncated: parsed.truncated === true,
+          sheets: parsed.sheets ?? [],
+          skipped_sheets: parsed.skippedSheets ?? [],
         },
         { status: 201 },
       );
