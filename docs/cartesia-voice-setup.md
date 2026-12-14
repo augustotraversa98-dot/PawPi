@@ -119,3 +119,29 @@ cannot: it proposes the form and the owner saves it.
   ever reads the record. But a mobile token gets `dynamic_variables_not_allowed`, and the trusted-session
   endpoint that would carry them is not in the public docs. Until that is answered the context has to come from
   a webhook tool, which is why the privacy pages describe the wider case.
+
+## Which gap the opening leads with
+
+The opening used to hand the model the whole pet file and leave the choice of what to raise to it, so two owners with
+the same pet could get openings that led with different things, and a vaccine six months late could come second to a
+missing walk routine. `src/app/api/utils/smartEntry/gaps.js` now decides, in writing, and the prompt carries one line
+naming the gap to lead with; the model writes the words.
+
+The rules, in order:
+
+1. **A dose that is already late beats anything absent.** The owner has the record, the dose is overdue, and that is
+   what a vet would raise. Among overdue, the longest overdue first.
+2. Then what is absent, in this order for an adult:
+   `rabies → core_vaccine → weight → deworming → flea_tick → food → walks`.
+3. **A pet under 12 months** (`YOUNG_MONTHS`) is still on its first course, so the order starts
+   `core_vaccine → rabies → deworming → weight → …`. Age comes from the birthday, else an estimate in months, else
+   years; a pet whose age the file does not give is ranked as an adult.
+4. **Allergies, conditions and medications are never a gap.** "Nothing on file" for an allergy is the normal answer
+   for a healthy pet, so leading with it would ask an owner to prove a negative. They stay in the file the model
+   reads, and later turns can reach them.
+5. A file with no gap carries no such line at all, and the opening is the model's own (greet, ask about the pet with
+   something real from the file).
+
+The gap is a function of the pet row and its topics, which the opening cache already fingerprints
+(`openingCache.js`), so a file that changes gets a new opening the same day. `rankGaps` is pure: it reads nothing and
+calls no model, and `gaps.test.js` pins each rule above.
