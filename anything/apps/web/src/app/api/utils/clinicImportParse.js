@@ -19,6 +19,39 @@ import { IMPORT_LIMITS } from "@/app/api/utils/clinicImportMapping";
 // builds plain objects by assignment, so the same list is applied here.
 const BLOCKED_KEYS = new Set(["__proto__", "constructor", "prototype"]);
 
+/** The 27 characters cp1252 puts in 0x80-0x9F, where Latin-1 has control codes. */
+const CP1252_HIGH = "\u20AC\u0081\u201A\u0192\u201E\u2026\u2020\u2021\u02C6\u2030\u0160\u2039\u0152\u008D\u017D\u008F\u0090\u2018\u2019\u201C\u201D\u2022\u2013\u2014\u02DC\u2122\u0161\u203A\u0153\u009D\u017E\u0178";
+const CP1252_BYTE = new Map([...CP1252_HIGH].map((ch, i) => [ch, 0x80 + i]));
+const STRICT_UTF8 = new TextDecoder("utf-8", { fatal: true });
+/** Ã, Â or Ð followed by anything is how UTF-8 read as cp1252 always looks. Nothing Spanish is written that way. */
+const MOJIBAKE_HINT = /[\u00C3\u00C2\u00D0][\u0080-\u00BF\u2000-\u20AC\u0152\u0153\u0160\u0161\u0178\u017D\u017E\u0192\u02C6\u02DC\u2122]/;
+
+/**
+ * "Elena RoldÃ¡n" → "Elena Roldán".
+ *
+ * A clinic's own system wrote UTF-8 and read it back as Windows-1252 years ago, so the mangled spelling is what is
+ * REALLY in the file — the bytes are valid, there is nothing to fix at the decoding step. It matters beyond looks:
+ * "Elena RoldÃ¡n" and "Elena Roldán" are two rows of one person, and un-mangled they group onto one client.
+ *
+ * Only ever applied when the mangled text turns back into valid UTF-8, so ordinary text is left exactly as written.
+ */
+export function repairMojibake(text) {
+  if (typeof text !== "string" || !MOJIBAKE_HINT.test(text)) return text;
+  const bytes = new Uint8Array(text.length);
+  for (let i = 0; i < text.length; i += 1) {
+    const code = text.codePointAt(i);
+    if (code <= 0xff) bytes[i] = code;
+    else if (CP1252_BYTE.has(text[i])) bytes[i] = CP1252_BYTE.get(text[i]);
+    else return text; // a character cp1252 cannot hold: this was never 1252 in the first place
+  }
+  try {
+    const repaired = STRICT_UTF8.decode(bytes);
+    return repaired.includes("\uFFFD") ? text : repaired;
+  } catch {
+    return text; // not UTF-8 underneath: leave the vet's text alone
+  }
+}
+
 /**
  * One cell, made safe to store.
  * A NUL byte or a lone surrogate is legal in a CSV and legal in a JS string, but Postgres REJECTS either inside jsonb
@@ -29,7 +62,7 @@ const BLOCKED_KEYS = new Set(["__proto__", "constructor", "prototype"]);
 function cleanCell(value) {
   if (value === null || value === undefined) return value;
   if (typeof value === "number" || typeof value === "boolean") return value;
-  return String(value)
+  return repairMojibake(String(value))
     .replace(/\u0000/g, "")
     // An unpaired surrogate survives JSON.stringify and then breaks the insert the same way.
     .replace(/[\uD800-\uDBFF](?![\uDC00-\uDFFF])/g, "")

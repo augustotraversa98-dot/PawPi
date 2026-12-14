@@ -89,10 +89,12 @@ async function findClient(providerId, client) {
           AND regexp_replace(coalesce(doc_number, ''), '\\D', '', 'g') = ${key.value}
         LIMIT 1
       `;
-    } else if (key.by === "email") {
+    } else if (key.by === "email_name") {
+      // A couple share one mailbox, so the name has to agree as well.
       rows = await sql`
         SELECT id FROM clinic_clients
         WHERE provider_id = ${providerId} AND deleted_at IS NULL AND lower(email) = ${key.value}
+          AND lower(trim(name)) = ${key.name}
         LIMIT 1
       `;
     } else if (key.by === "phone_name") {
@@ -208,8 +210,22 @@ async function POST(request, { params }) {
             // ── the person ──
             let clientId = null;
             if (parsed.client?.name) {
-              const groupKey = fileGroupKey(parsed.client);
+              // The key the review step worked out over the WHOLE file (utils: groupClients); fileGroupKey is the
+              // fallback for an import reviewed before that existed.
+              const groupKey = proposed.client_key ?? fileGroupKey(parsed.client);
               clientId = groupKey ? clientByKey.get(groupKey) ?? null : null;
+              if (!clientId && groupKey) {
+                // A commit runs in batches of ROW_BUDGET rows and the cache above only lives for one of them. Without
+                // this, the second batch could not see the person the first batch created from a row that names them
+                // by nothing but a name, and wrote them again.
+                const earlier = await sql`
+                  SELECT clinic_client_id FROM clinic_import_rows
+                  WHERE import_id = ${importId} AND provider_id = ${providerId}
+                    AND clinic_client_id IS NOT NULL AND proposed->>'client_key' = ${groupKey}
+                  LIMIT 1
+                `;
+                clientId = earlier[0]?.clinic_client_id ?? null;
+              }
               if (!clientId) {
                 clientId = await findClient(providerId, parsed.client);
                 if (clientId) rowReused.clients += 1;

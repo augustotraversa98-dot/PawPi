@@ -525,7 +525,11 @@ export function clientMatchKeys(client) {
   const keys = [];
   const digits = String(client.doc_number ?? "").replace(/\D/g, "");
   if (digits.length >= 7) keys.push({ by: "doc_number", value: digits });
-  if (client.email) keys.push({ by: "email", value: String(client.email).toLowerCase() });
+  // A mailbox is shared too — a couple answer one address and are still two people, each with their own animals —
+  // so an e-mail matches only when the name agrees, exactly as a phone does.
+  if (client.email && client.name) {
+    keys.push({ by: "email_name", value: String(client.email).toLowerCase(), name: normalize(client.name) });
+  }
   // A phone is shared by a household, and a name is shared by strangers: NEITHER identifies a person on its own.
   // Two different people called María González, and two owners on one family mobile, were merged into one client
   // with both animals' histories. A phone only matches when the name agrees as well, and a name alone never
@@ -555,6 +559,96 @@ export function fileGroupKey(client) {
   return `name:${normalize(client.name)}`;
 }
 
+/** What a row says about who its person is. A document identifies them; a name, an e-mail or a phone does not. */
+function clientIdentity(client) {
+  if (!client?.name) return null;
+  const doc = String(client.doc_number ?? "").replace(/\D/g, "");
+  const phone = String(client.phone ?? "").replace(/\D/g, "");
+  return {
+    doc: doc.length >= 7 ? doc : null,
+    email: client.email ? String(client.email).toLowerCase() : null,
+    phone: phone.length >= 8 ? phone : null,
+    name: normalize(client.name),
+  };
+}
+
+/**
+ * Which rows of ONE file are the same person — read across the WHOLE file, not row by row.
+ *
+ * `fileGroupKey` answers one row at a time, so it has to pick ONE identifier, and the same person splits in two the
+ * moment their clinic wrote the document on some rows and only the e-mail on others. A real 4,900-row export came
+ * out as 437 people where there were 241.
+ *
+ * So the file is read as a graph: rows join when they share a document, or an e-mail AND the name, or a phone AND
+ * the name, or (identifying nothing else) just the name. Two rows are NEVER joined across different documents, which
+ * is what keeps two people of the same name apart. A shared e-mail alone never joins either: a couple share one
+ * mailbox and are still two people, each with their own animals.
+ *
+ * Returns one key per row, in the rows' own order, null where the row names nobody.
+ */
+export function groupClients(clients = []) {
+  const ids = clients.map(clientIdentity);
+  const parent = ids.map((_, i) => i);
+  const find = (i) => {
+    let root = i;
+    while (parent[root] !== root) root = parent[root];
+    while (parent[i] !== root) [i, parent[i]] = [parent[i], root];
+    return root;
+  };
+  // What each set knows, so a join that would contradict itself is refused.
+  const attrs = ids.map((id) => ({
+    doc: new Set(id?.doc ? [id.doc] : []),
+    email: new Set(id?.email ? [id.email] : []),
+    phone: new Set(id?.phone ? [id.phone] : []),
+  }));
+  const conflicts = (a, b, field) => a[field].size > 0 && b[field].size > 0 && ![...a[field]].some((v) => b[field].has(v));
+  /** `strict` also refuses a join between sets whose e-mail or phone disagrees — used for the name-only pass. */
+  const union = (a, b, strict = false) => {
+    const [ra, rb] = [find(a), find(b)];
+    if (ra === rb) return;
+    // Two documents are two people, whatever else the rows share. This is what keeps namesakes apart.
+    if (conflicts(attrs[ra], attrs[rb], "doc")) return;
+    if (strict && (conflicts(attrs[ra], attrs[rb], "email") || conflicts(attrs[ra], attrs[rb], "phone"))) return;
+    parent[rb] = ra;
+    for (const field of ["doc", "email", "phone"]) for (const v of attrs[rb][field]) attrs[ra][field].add(v);
+  };
+
+  // Strongest first, so a weaker join can no longer pull two documents together.
+  for (const by of ["doc", "email_name", "phone_name", "name"]) {
+    const seen = new Map();
+    ids.forEach((id, i) => {
+      if (!id) return;
+      let key = null;
+      if (by === "doc" && id.doc) key = id.doc;
+      else if (by === "email_name" && id.email) key = `${id.email}|${id.name}`;
+      else if (by === "phone_name" && id.phone) key = `${id.phone}|${id.name}`;
+      else if (by === "name") key = id.name;
+      if (key === null) return;
+      if (seen.has(key)) union(seen.get(key), i, by === "name");
+      else seen.set(key, i);
+    });
+  }
+
+  // One key per set, named after the strongest thing anyone in it knows, so the commit and the preview agree and a
+  // later batch of the same import finds the person the first batch created.
+  const keyByRoot = new Map();
+  const rank = (k) => (k?.startsWith("doc:") ? 3 : k?.startsWith("email:") ? 2 : k?.startsWith("phone:") ? 1 : 0);
+  ids.forEach((id, i) => {
+    if (!id) return;
+    const root = find(i);
+    const candidate = id.doc
+      ? `doc:${id.doc}`
+      : id.email
+        ? `email:${id.email}|${id.name}`
+        : id.phone
+          ? `phone:${id.phone}|${id.name}`
+          : `name:${id.name}`;
+    const current = keyByRoot.get(root);
+    if (!current || rank(candidate) > rank(current)) keyByRoot.set(root, candidate);
+  });
+  return ids.map((id, i) => (id ? keyByRoot.get(find(i)) ?? null : null));
+}
+
 /** Two rows are the same animal when they are the same person's pet with the same name, or share a microchip. */
 export function patientMatchKeys(patient, clientKey) {
   if (!patient?.name) return [];
@@ -573,21 +667,23 @@ export function summarize(drafts = []) {
   let flagged = 0;
   let empty = 0;
   const issues = {}; // code -> how many rows have it, so the vet reads what is doubtful and not only how much
-  for (const draft of drafts) {
+  // The SAME keys the commit groups by, read across the whole file, so the preview promises the number of people the
+  // commit will really write.
+  const keys = groupClients(drafts.map((draft) => draft.client));
+  drafts.forEach((draft, index) => {
     for (const code of new Set(draft.issues.map((issue) => issue.code))) issues[code] = (issues[code] ?? 0) + 1;
     if (draft.blocking) {
       empty += 1;
-      continue;
+      return;
     }
-    // The SAME key the commit groups by, so the preview promises the number of people the commit will really write.
-    const clientKey = fileGroupKey(draft.client);
+    const clientKey = keys[index];
     if (clientKey) clients.add(clientKey);
     const patientKey = patientMatchKeys(draft.patient, clientKey)[0]?.value ?? null;
     if (patientKey) patients.add(patientKey);
     if (draft.visit) visits += 1;
     if (draft.treatment) treatments += 1;
     if (draft.issues.length > 0) flagged += 1;
-  }
+  });
   return {
     rows: drafts.length,
     clients: clients.size,
