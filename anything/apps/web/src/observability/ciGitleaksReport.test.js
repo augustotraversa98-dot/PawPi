@@ -2,12 +2,18 @@
 // The secret-scan step must say WHERE a finding is (rule, file, line, commit) and never what it is. This runs the step's
 // own script the way GitHub does (`bash -e`), with a stand-in `gitleaks` that writes a report and sets the exit code.
 // No network.
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+
+// Tests here SPAWN real processes (bash, git, node, jq), so their wall time is the runner's, not this process's:
+// on a loaded CI runner the same work takes many times what it takes locally, and vitest's default 5 s per test
+// left no headroom — a run that was perfectly correct timed out and made main red (2026-12-14). The ceiling below
+// only bounds a genuine hang (locally the slowest of these tests takes about 1.5 s); it weakens no assertion.
+vi.setConfig({ testTimeout: 60_000, hookTimeout: 60_000 });
 
 const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../../../..');
 const WORKFLOW = fs.readFileSync(path.join(REPO_ROOT, '.github/workflows/gitleaks.yml'), 'utf8');
