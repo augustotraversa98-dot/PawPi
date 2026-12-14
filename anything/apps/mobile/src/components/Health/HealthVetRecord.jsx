@@ -18,6 +18,7 @@ import { useTranslation } from "react-i18next";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useCurrentPet } from "@/hooks/usePetProfile";
 import { usePetVaccinations } from "@/hooks/usePetVaccinations";
+import { useClinicRecordSync } from "@/hooks/useClinicInvite";
 import { formatPetAge, getDisplayAgeParts } from "@/utils/petAge";
 import { resolvePrivateMediaUrl } from "@/utils/privateMedia";
 import { formatDisplayDate, formatDisplayTime, toValidDate } from "@/utils/canonicalDateTime";
@@ -262,6 +263,7 @@ export default function HealthVetRecord() {
     error: vaccinationsError,
     refetch: refetchVaccinations,
   } = usePetVaccinations(currentPet?.id);
+  useClinicRecordSync(currentPet?.id);
 
   // Per-tab counts (summary drives all but vaccines, which comes from its own hook).
   const counts = {

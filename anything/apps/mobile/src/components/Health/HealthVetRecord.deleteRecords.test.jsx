@@ -12,6 +12,7 @@ let mockQueryData;
 const mockQueryOpts = {};
 let mockPet;
 
+jest.mock("@/hooks/useClinicInvite", () => ({ useClinicRecordSync: () => {} }));
 jest.mock("react-native-safe-area-context", () => ({ useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }) }));
 jest.mock("expo-router", () => ({ useRouter: () => ({ push: jest.fn() }) }));
 jest.mock("react-i18next", () => ({

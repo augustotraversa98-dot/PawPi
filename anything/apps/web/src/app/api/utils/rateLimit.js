@@ -106,6 +106,13 @@ export const RATE_LIMITS = {
   geocode: { limit: 40, windowSeconds: 600 },
   // Vet invite links (0148). The owner creates them (also at most 5 open per owner); opening and accepting one is
   // capped per account, or per sender when signed out.
+  // Clinic-to-owner invitations (0215). Opening and declining need no account and are counted per sender; typed
+  // codes go through both `open` and `accept`, so guessing one is hopeless.
+  clinic_invite_send: { limit: 60, windowSeconds: 3600 },
+  clinic_invite_open: { limit: 10, windowSeconds: 600 },
+  clinic_invite_accept: { limit: 10, windowSeconds: 600 },
+  clinic_invite_confirm: { limit: 5, windowSeconds: 600 },
+  clinic_invite_decline: { limit: 5, windowSeconds: 600 },
   vet_invite_create: { limit: 20, windowSeconds: 3600 },
   vet_invite_open: { limit: 30, windowSeconds: 600 },
   vet_invite_accept: { limit: 10, windowSeconds: 600 },

@@ -63,6 +63,7 @@ export const SCREENS = [
   '/business/visit',
   '/business/visit-summary',
   '/chat',
+  '/clinic-invite',
   '/create-walk',
   '/emergency-card',
   '/event-create',

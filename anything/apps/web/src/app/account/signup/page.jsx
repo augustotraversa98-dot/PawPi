@@ -1,6 +1,6 @@
 import { useState } from "react";
 import useAuth from "@/utils/useAuth";
-import { isMobileAuthWebview } from "@/utils/resolveCallbackUrl";
+import { isMobileAuthWebview, isOwnerInviteVisit } from "@/utils/resolveCallbackUrl";
 import {
   validatePassword,
   passwordStrength,
@@ -71,8 +71,9 @@ export default function SignUpPage() {
   const { signUpWithCredentials } = useAuth();
   const { lang, setLang } = useVisitorLang();
   const copy = ACCOUNT_COPY[lang];
-  // On the website this is the business sign-up; the app opens the same page for pet owners.
-  const forBusiness = !isMobileAuthWebview(typeof window !== "undefined" ? window.location.search : "");
+  // On the website this is the business sign-up; the app, and a clinic's invitation, open the same page for pet owners.
+  const search = typeof window !== "undefined" ? window.location.search : "";
+  const forBusiness = !isMobileAuthWebview(search) && !isOwnerInviteVisit(search);
 
   // Live strength feedback mirrors the same rule the server enforces (2.32).
   const strength = passwordStrength(formData.password);
