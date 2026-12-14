@@ -224,6 +224,13 @@ export const RATE_LIMITS = {
   panel_speak: { limit: 40, windowSeconds: 600 },
   panel_speak_daily: { limit: 160, windowSeconds: 86400 },
   panel_speak_all_daily: { limit: 3000, windowSeconds: 86400 },
+  // A live call on Cartesia's managed agent (smart-entry/voice-agent/session): $0.03 a minute against the grant's $300
+  // a month, which is about 333 minutes — roughly 110 calls a day at three minutes each. The shared bucket is set just
+  // under that, so the feature cannot spend past the grant even on its worst day. A token is not proof of a call, but it
+  // is the only thing countable here.
+  voice_agent_session: { limit: 4, windowSeconds: 600 },
+  voice_agent_session_daily: { limit: 15, windowSeconds: 86400 },
+  voice_agent_session_all_daily: { limit: 120, windowSeconds: 86400 },
   // Recorded vet visits (utils/visitSummaries.js). visit_record = a live session (AssemblyAI Realtime + Veterinary Mode,
   // about $0.45 / hour, capped at 1 hour each); a dropped line reconnects, so a visit can take a few. visit_summary = one
   // Claude summary (under $0.10). The shared buckets cap the whole feature at roughly $100 a day, whatever happens.

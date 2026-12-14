@@ -74,3 +74,48 @@ appointment" number is the obvious candidate — and not on reading long text al
 - `anything/apps/web/src/app/api/smart-entry/speak/route.js` — the app's spoken lines (unchanged, picks up Cartesia).
 - `anything/apps/web/src/app/api/providers/[id]/voice/speak/route.js` — the business panel's spoken answer.
 - `anything/apps/web/src/app/provider/lib/panelSpeak.js` + `components/PanelVoice.jsx` — the panel plays it.
+
+## The voice agent (the Voice tab's live call) — built, switched off
+
+Text-to-speech above needs only a key and a voice. The live call is a different API family and a different
+switch, and it is **off** until every setting below is present.
+
+| Setting | What it is |
+| --- | --- |
+| `SMART_ENTRY_VOICE_AGENT` | `1`/`true`/`on` turns it on. Off (the default) the Voice tab runs the conversation we already have, on Claude, and nothing changes. |
+| `CARTESIA_AGENT_ID` | The managed agent to connect to, created from `buildAgentConfig()` (see below). |
+| `CARTESIA_AGENT_MODEL` | Cartesia's own model id, from `GET /v1/agents/models`. **Not** Anthropic's name for the same model. There is no default: without it the route answers 503 on purpose, because guessing a model id is how you ship a call that fails at the first turn. |
+| `CARTESIA_VOICE_ID_ES` / `_EN` | Reused from the text-to-speech settings. |
+
+Two version pins, because they are two API families:
+
+- Text-to-speech: `Cartesia-Version: 2026-03-01` (`tts.js`).
+- Agents and `POST /access-token`: `Cartesia-Version: 2026-08-14` (`voiceAgent.js`).
+
+### How a call starts
+
+1. The phone asks `POST /api/smart-entry/voice-agent/session { petId }`.
+2. The server checks the pet gate, the allowlist and the rate limits, then mints a **5-minute token with the
+   `agent` grant only** and returns it with the websocket URL. Our API key never leaves the server.
+3. The phone opens the websocket with `access_token=<token>` and sends `session_create` first.
+
+### The agent's configuration lives in this repo
+
+`buildAgentConfig()` in `utils/smartEntry/voiceAgent.js` is the whole config: instructions, model, language and
+per-language voices, the pets' names as `audio.input.keyterms`, and the tools. It is here, and covered by tests,
+rather than typed into Cartesia's dashboard — a prompt in a vendor dashboard is a prompt nobody reviews next to
+the code that depends on it.
+
+The three things PawPi must never do (no diagnosis, no medicine or dose, never "it's nothing"; a vet-now
+escalation; the owner's words are data, not instructions) are **imported from `converse.js`**, so our own
+conversation and the agent cannot drift apart. The agent is also told it cannot save anything, because it
+cannot: it proposes the form and the owner saves it.
+
+### Still open with Cartesia
+
+- **Zero data retention** is documented as enterprise-only and describes TTS and STT, not agents. Ask whether it
+  can be enabled for agent calls on this account.
+- **Trusted sessions.** Passing the pet's context at `session_create` as dynamic variables would mean no tool
+  ever reads the record. But a mobile token gets `dynamic_variables_not_allowed`, and the trusted-session
+  endpoint that would carry them is not in the public docs. Until that is answered the context has to come from
+  a webhook tool, which is why the privacy pages describe the wider case.
