@@ -22,6 +22,7 @@ const VALID = {
   nudge_check: { daily_before: '2', daily_after: '1', same_pending: '2', same_shown: '0', result: 'ok' },
   screen_time: { screen: '/health', duration_s_bucket: 'lt60' },
   screen_flow: { from: '/', to: '/health' },
+  voice_convo: { ending: 'form', turns: '2-3', typed: false },
 };
 const ev = (name, props, t = 1200) => ({ name, t, props });
 

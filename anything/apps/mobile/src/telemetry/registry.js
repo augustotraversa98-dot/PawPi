@@ -33,6 +33,7 @@ export const EVENT_NAMES = [
   'nudge_check',
   'screen_time',
   'screen_flow',
+  'voice_convo',
 ];
 
 // -- screens -------------------------------------------------------------------------------------------
@@ -358,6 +359,13 @@ export const ALARM_COUNT_PATTERN = '^[0-9]{1,3}$';
 export const NUDGE_COUNT_PATTERN = '^[0-9]{1,3}$';
 // nudge_check.result: whether the phone's list of pending / shown notifications could be read.
 export const NUDGE_CHECK_RESULTS = ['ok', 'list_failed', 'shown_failed'];
+// voice_convo.ending: how one Voice-tab conversation ended. form / search: the owner's words went to Quick add or to
+// search. discarded: it was thrown away (Cancelar, or nothing was said). abandoned: the microphone or the network gave
+// out mid-conversation. No words, no topic, no pet, nothing tied to a record.
+export const VOICE_CONVO_ENDINGS = ['form', 'search', 'discarded', 'abandoned'];
+// voice_convo.turns: how many turns the owner took, in buckets (the registry has no number type, and an exact count on a
+// rare conversation is closer to an identifier than a count).
+export const VOICE_CONVO_TURNS = ['0', '1', '2-3', '4-6', '7+'];
 // error.code: a short machine code (HTTP status, error class name, ...), never a message.
 export const ERROR_CODE_PATTERN = '^[A-Za-z0-9_.-]{1,32}$';
 // api_call.route: a ROUTE TEMPLATE ("/api/pets/:id/profile", params spelled :id) or a bounded fallback token.
@@ -438,6 +446,13 @@ export const PROP_SCHEMA = {
     same_pending: { type: 'pattern', pattern: NUDGE_COUNT_PATTERN },
     same_shown: { type: 'pattern', pattern: NUDGE_COUNT_PATTERN },
     result: { type: 'enum', values: NUDGE_CHECK_RESULTS },
+  },
+  // One Voice-tab conversation, counted when it ends: how it ended, how many turns the owner took, and whether any of
+  // those turns was typed rather than spoken. This is what tells us where conversations stall; it carries no words.
+  voice_convo: {
+    ending: { type: 'enum', values: VOICE_CONVO_ENDINGS },
+    turns: { type: 'enum', values: VOICE_CONVO_TURNS },
+    typed: { type: 'bool' },
   },
 };
 

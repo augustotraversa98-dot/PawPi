@@ -69,6 +69,7 @@ booking_created, order_created, push_token_registered, walk_logged. `method` in:
 | pawpi_client_sessions_total | counter | app_version |
 | pawpi_client_pending_alarms | histogram | platform, app_version |
 | pawpi_client_nudge_checks_total | counter | outcome, app_version |
+| pawpi_client_voice_convos_total | counter | ending, turns, typed, app_version |
 
 ## Client event taxonomy (batched POST /api/telemetry/events, Loki line per event)
 Envelope: { install_id, session_id, app_version, build, platform, os_major, locale, sent_at, events: [...] }
@@ -89,6 +90,7 @@ Event: { name, t (ms since session start), props }
 - nudge_check { daily_before, daily_after, same_pending, same_shown, result }   (the daily "come back" nudge check on the phone, at most once an hour: bare numbers 0-999 as strings and `result` in `ok|list_failed|shown_failed`. `daily_before`/`daily_after` = daily nudges pending before / after the app removed extra copies; `same_pending`/`same_shown` = the largest group of REPEATING notifications with identical text, pending / already shown. Only repeating notifications are counted, so ordinary reminders never mix in. Never an id, title, text or pet. Recorded as `pawpi_client_nudge_checks_total{outcome,app_version}` with outcome `clean|cleaned|stuck|shown_twice|shown_failed|list_failed`; the numbers stay in the Loki line.)
 - screen_time { screen, duration_s_bucket }   (time on one screen, sent when the person leaves it: another screen, or the app going to the background. Same buckets as session_end.)
 - screen_flow { from, to }   (one step between two screens, both route templates from SCREENS. With `session_end.last_screen` (the screen open when the app went to the background) this gives paths and exit screens. All three are also counted per day, anonymously, in `product_daily` (migration 0196) for the admin console's Product tab.)
+- voice_convo { ending, turns, typed }   (ONE Voice-tab conversation, sent when it ends. `ending` in `form|search|discarded|abandoned` (the owner's words went to Quick add / to search / were thrown away / the microphone or network gave out mid-conversation), `turns` the owner's turn count in buckets `0|1|2-3|4-6|7+`, `typed` whether any turn was typed rather than spoken. Never a word of the conversation, a topic, or a pet. Counted as `pawpi_client_voice_convos_total{ending,turns,typed,app_version}`.)
 - opt_out {}   (sent once, then everything stops)
 Buckets for durations: <100, <300, <1000, <3000, <10000, >=10000 ms.
 

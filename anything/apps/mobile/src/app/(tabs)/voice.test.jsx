@@ -96,6 +96,9 @@ jest.mock("@/utils/smartEntry/api", () => ({
   requestConverseOpening: (...a) => mockOpening(...a),
 }));
 jest.mock("@/utils/smartEntry/playAudio", () => ({ sayLine: (...a) => mockSay(...a), stopQuestion: jest.fn() }));
+// How each conversation went: the only thing the tab counts, and it carries no words.
+const mockTrack = jest.fn();
+jest.mock("@/telemetry/track", () => ({ ...jest.requireActual("@/telemetry/track"), track: (...a) => mockTrack(...a) }));
 
 import VoiceTab from "./voice";
 import { voiceConsentKey } from "@/utils/smartEntry/voiceConsent";
@@ -118,8 +121,12 @@ beforeEach(async () => {
   mockConverse.mockResolvedValue({ ok: false, reason: "failed" });
   mockOpening.mockReset();
   mockOpening.mockResolvedValue({ ok: false, reason: "failed" });
+  mockTrack.mockClear();
   await AsyncStorage.clear();
 });
+
+// Every voice_convo the tab sent, so a test can assert the counters and that no words ride along.
+const convos = () => mockTrack.mock.calls.filter(([name]) => name === "voice_convo").map(([, props]) => props);
 
 // One turn: the take listens, writes `text` (what the hook writes: everything said so far), and ends.
 async function turn(screen, text) {
@@ -789,5 +796,39 @@ describe("phone-call mode (live line)", () => {
       fireEvent.press(screen.getByTestId("voice-tab-mic"));
     });
     await waitFor(() => expect(mockVoice.start).toHaveBeenCalled());
+  });
+});
+
+// Tats, 2026-12-14: PawPi has to get better at asking, and today a conversation leaves no trace at all. These counters
+// are what shows where conversations stall — how it ended, how many turns the owner took, whether any turn was typed.
+describe("counting how a conversation went", () => {
+  test("a conversation that reaches the form is counted, with no words in it", async () => {
+    mockConverse.mockResolvedValueOnce({ ok: true, say: "Perfect, I have it all.", done: true });
+    const screen = render(<VoiceTab />);
+    await startConversation(screen);
+    await turn(screen, "Rex ate 200 g at 8");
+    await act(async () => fireEvent.press(screen.getByTestId("voice-tab-convo-finish")));
+    expect(convos()).toEqual([{ ending: "form", turns: "1", typed: false }]);
+    // Nothing the owner or PawPi said is in the event.
+    for (const props of convos())
+      for (const v of Object.values(props)) expect(String(v)).not.toMatch(/Rex|200|Perfect/);
+  });
+
+  test("a typed turn is counted as typed, and the turns are bucketed", async () => {
+    mockConverse.mockResolvedValue({ ok: true, say: "Got it. Anything else?", done: false });
+    const screen = render(<VoiceTab />);
+    await startConversation(screen);
+    await turn(screen, "He ate 200 g");
+    fireEvent.changeText(screen.getByTestId("voice-tab-transcript"), "and he walked twice");
+    await act(async () => fireEvent.press(screen.getByTestId("voice-tab-send")));
+    await act(async () => fireEvent.press(screen.getByTestId("voice-tab-cancel")));
+    expect(convos()).toEqual([{ ending: "discarded", turns: "2-3", typed: true }]);
+  });
+
+  test("Cancelar on a conversation with nothing said is counted as discarded, once", async () => {
+    const screen = render(<VoiceTab />);
+    await startConversation(screen);
+    await act(async () => fireEvent.press(screen.getByTestId("voice-tab-cancel")));
+    expect(convos()).toEqual([{ ending: "discarded", turns: "0", typed: false }]);
   });
 });
