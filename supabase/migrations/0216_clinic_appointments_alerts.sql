@@ -14,6 +14,9 @@
 --   3. external_ref           the old system's number of a client / patient. Many programs export visits with only that
 --                             number, and no name. NOT unique: two old systems both have a patient 123, and the importer
 --                             refuses a number that fits two patients rather than choosing one.
+--                             Also here: private notes about one visit or dose (old systems write "INTERNO: debe 2 consultas"
+--                             in the same box the owner may read; the importer moves them to internal_notes, which no owner
+--                             function returns), and the mark of a patient that has died, so nobody invites its owner.
 --   4. the owner's copy       app_clinic_linked_history (0215) also returns the alerts, and clinic_record_copies accepts
 --                             them, so the owner who accepts an invitation gets them like the rest of the history.
 --
@@ -101,6 +104,11 @@ create index if not exists idx_clinic_clients_external_ref
   on clinic_clients (provider_id, external_ref) where external_ref is not null;
 create index if not exists idx_clinic_patients_external_ref
   on clinic_patients (provider_id, external_ref) where external_ref is not null;
+
+alter table clinic_visits     add column if not exists internal_notes text;
+alter table clinic_treatments add column if not exists internal_notes text;
+alter table clinic_patients   add column if not exists is_deceased boolean not null default false;
+alter table clinic_patients   add column if not exists deceased_note text;
 
 alter table clinic_import_rows
   add column if not exists clinic_appointment_id integer references clinic_appointments(id) on delete set null;
