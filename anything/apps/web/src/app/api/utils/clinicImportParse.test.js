@@ -296,4 +296,18 @@ describe("parseImportFile", () => {
     const odd = await parseImportFile({ filename: "c.csv", bytes: utf8("Nombre,Obs\nMuñoz,Ne\uFFFDGard\n") });
     expect(odd.rows[0].Nombre).toBe("Muñoz");
   });
+
+  it("reads old Windows text the same on every Node version, which decode it differently", async () => {
+    const Real = globalThis.TextDecoder;
+    // The versions that decode "windows-1252" as Latin-1.
+    vi.stubGlobal("TextDecoder", class {
+      constructor(label, options) {
+        this.decode = label === "windows-1252" ? (b) => String.fromCharCode(...b) : (b) => new Real(label, options).decode(b);
+      }
+    });
+    const bytes = Uint8Array.from([..."Nombre,Mascota\nMu", 0xf1, ..."oz ", 0x80, ",Mango\n"].flatMap((c) => (typeof c === "number" ? [c] : [...c].map((x) => x.charCodeAt(0)))));
+    const { rows } = await parseImportFile({ filename: "c.csv", bytes });
+    vi.unstubAllGlobals();
+    expect(rows[0].Nombre).toBe("Muñoz €");
+  });
 });

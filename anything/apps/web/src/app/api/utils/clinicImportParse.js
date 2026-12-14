@@ -108,6 +108,14 @@ export async function readImportBytes(key, providerId) {
   return bytes.byteLength > 0 && bytes.byteLength <= PARSE_LIMITS.maxBytes ? bytes : null;
 }
 
+// What Windows-1252 has in 0x80-0x9F, spelt out: some Node versions decode "windows-1252" as Latin-1, so a "Ñ" that was
+// broken once, a "€" or a curly quote came out as an invisible character there and right on another machine.
+const WINDOWS =
+  "\u20ac\u0081\u201a\u0192\u201e\u2026\u2020\u2021\u02c6\u2030\u0160\u2039\u0152\u008d\u017d\u008f" +
+  "\u0090\u2018\u2019\u201c\u201d\u2022\u2013\u2014\u02dc\u2122\u0161\u203a\u0153\u009d\u017e\u0178";
+const fromWindows = (bytes) =>
+  new TextDecoder("windows-1252").decode(bytes).replace(/[\u0080-\u009f]/g, (char) => WINDOWS[char.charCodeAt(0) - 0x80]);
+
 /**
  * The file's text. UTF-8 when its bytes really are UTF-8; Windows-1252 otherwise.
  *
@@ -122,13 +130,13 @@ function decodeText(bytes) {
   try {
     return new TextDecoder("utf-8", { fatal: true }).decode(bytes);
   } catch {
-    return new TextDecoder("windows-1252").decode(bytes);
+    return fromWindows(bytes);
   }
 }
 
 // "RoldÃ¡n": UTF-8 that some program read as Windows-1252 and saved again. Turned back byte by byte, and only when the
 // result is valid: "Ã" is also a letter.
-const CP1252 = new Map(Array.from({ length: 256 }, (_, b) => [new TextDecoder("windows-1252").decode(Uint8Array.of(b)), b]));
+const CP1252 = new Map(Array.from({ length: 256 }, (_, b) => [WINDOWS[b - 0x80] ?? String.fromCharCode(b), b]));
 export function repairAccents(value) {
   if (typeof value !== "string" || !/[ÂÃâ][\u0080-\u00bf\u0152-\u0178\u02c6\u02dc\u2013-\u2122]/.test(value)) return value;
   const bytes = [];
