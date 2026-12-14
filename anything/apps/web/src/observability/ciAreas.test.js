@@ -2,13 +2,19 @@
 // Path-aware CI (scripts/ci/changed-areas.mjs + .github/workflows/ci.yml): the area mapping, the fail-safe behaviour and the
 // "honesty test" that checks the mapping against the real repo tree, so a new code folder (or a new cross-folder test
 // dependency) cannot silently fall outside every filter. No network.
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { AREAS, MAX_FILES, RULES, classify, decide, decidePush, listCompareFiles, listPullRequestFiles, main } from '../../../../../scripts/ci/changed-areas.mjs';
+
+// Tests here SPAWN real processes (bash, git, node, jq), so their wall time is the runner's, not this process's:
+// on a loaded CI runner the same work takes many times what it takes locally, and vitest's default 5 s per test
+// left no headroom — a run that was perfectly correct timed out and made main red (2026-12-14). The ceiling below
+// only bounds a genuine hang (locally the slowest of these tests takes about 1.5 s); it weakens no assertion.
+vi.setConfig({ testTimeout: 60_000, hookTimeout: 60_000 });
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = path.resolve(HERE, '../../../../..');

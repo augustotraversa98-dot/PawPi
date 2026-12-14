@@ -613,7 +613,10 @@ describe("F. a note added through a link", () => {
 describe("G. limits", () => {
   const from = (ip: string) => ({ "x-real-ip": ip });
   // The counters use fixed 10-minute (and hourly) windows: a burst that crosses an edge starts counting again at 1.
-  beforeEach(async () => { await clearOfRateLimitEdge(raw); }, 30_000);
+  // The margin has to cover the BURST, not just its first request: these tests send 60+ requests in a row, and on a
+  // loaded CI runner that takes long enough to cross an edge 15 s away — which answered 200 where the test expects
+  // 429 and made main red on 2026-12-13. 90 s is ample for the slowest burst here and still far inside the window.
+  beforeEach(async () => { await clearOfRateLimitEdge(raw, 600, 90); }, 120_000);
 
   it("starts each burst clear of a window edge", async () => {
     expect(await clearOfRateLimitEdge(raw)).toBeGreaterThanOrEqual(15);

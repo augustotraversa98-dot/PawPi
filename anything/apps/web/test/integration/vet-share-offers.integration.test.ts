@@ -11,8 +11,8 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, inject, i
 import postgres from "postgres";
 import type { Sql } from "postgres";
 import {
-  MIGRATIONS_DIR, makeTestSql, resetDb, seedCapability, seedOwnerWithPet, seedPetCaregiver, seedProviderWithStaff,
-  seedStaff, seedUser,
+  MIGRATIONS_DIR, clearOfRateLimitEdge, makeTestSql, resetDb, seedCapability, seedOwnerWithPet, seedPetCaregiver,
+  seedProviderWithStaff, seedStaff, seedUser,
 } from "./db";
 
 const authState = vi.hoisted(() => ({ session: null as any }));
@@ -206,6 +206,10 @@ describe("A. the search", () => {
 
   it("needs a signed-in account and is rate limited with the other searches", async () => {
     expect((await search("north", null)).status).toBe(401);
+    // The search_query counter uses fixed 1-minute windows. Seeding the CURRENT window and then
+    // searching in the NEXT one counts from zero again and answers 200, so wait out an edge that is
+    // seconds away first (it made main red on 2026-12-13).
+    await clearOfRateLimitEdge(raw, 60, 10);
     await raw`insert into rate_limit_hits (bucket, subject, window_start, hits)
               values ('search_query', ${`u:${OWNER.profileId}`}, to_timestamp(floor(extract(epoch from now()) / 60) * 60), 1000)`;
     expect((await search("north")).status).toBe(429);

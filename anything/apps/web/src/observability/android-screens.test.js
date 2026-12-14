@@ -3,12 +3,18 @@
 // Maestro 2 saves takeScreenshot files into its test output dir, not the working directory, so without
 // --test-output-dir every run uploaded an artifact with notes.txt and no screenshots (and no evidence for a failed flow).
 // This runs the script against fake adb / maestro / sleep and checks the files land under the uploaded folder.
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
+
+// Tests here SPAWN real processes (bash, git, node, jq), so their wall time is the runner's, not this process's:
+// on a loaded CI runner the same work takes many times what it takes locally, and vitest's default 5 s per test
+// left no headroom — a run that was perfectly correct timed out and made main red (2026-12-14). The ceiling below
+// only bounds a genuine hang (locally the slowest of these tests takes about 1.5 s); it weakens no assertion.
+vi.setConfig({ testTimeout: 60_000, hookTimeout: 60_000 });
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = path.resolve(HERE, '../../../../..');
