@@ -864,3 +864,20 @@ Position: end of the file. Delete the block below plus the one blank line that s
 - **To change it back:** follow [`docs/legal/TEMP-company-identity-revert.md`](legal/TEMP-company-identity-revert.md)
   (old and new strings, added sections, previous dates and consent versions).
 ````
+
+## Later change on 2026-12-14 (not part of the temporary identity; it STAYS after a revert)
+
+§2 adds "Clinic import data" (vet businesses importing client records from previous practice-management systems).
+§4 adds a TTS bullet for the Voice Agent and business voice assistant (Cartesia).
+§8 lists **Cartesia** as a subprocessor (voice synthesis, US servers).
+§9 adds a TTS data-retention paragraph (audio not stored; text kept per §7 schedule).
+EN and ES, served copy and `docs/legal`.
+
+| What | Value after this change |
+|---|---|
+| Privacy "Last updated" (EN, web + `docs/legal`) | `**Last updated:** December 14, 2026` |
+| Privacy "Última actualización" (ES, web + `docs/legal`) | `**Última actualización:** 14 de diciembre de 2026` |
+| `PRIVACY_VERSION` | `2026-12-14` |
+| `TERMS_VERSION` | `2026-11-27` (unchanged) |
+
+A revert of the temporary identity must keep this text and use a date later than `2026-12-14`.
