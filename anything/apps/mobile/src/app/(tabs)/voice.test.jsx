@@ -131,11 +131,6 @@ async function turn(screen, text) {
   await act(async () => {});
 }
 const said = () => mockSay.mock.calls.map(([arg]) => arg.text);
-async function chooseMode(screen, mode) {
-  await act(async () => {
-    fireEvent.press(screen.getByTestId(`voice-tab-mode-${mode}`));
-  });
-}
 async function startConversation(screen) {
   await AsyncStorage.setItem(voiceConsentKey(42, "recorded"), "granted");
   await act(async () => {
@@ -144,22 +139,25 @@ async function startConversation(screen) {
   await waitFor(() => expect(mockVoice.start).toHaveBeenCalled());
 }
 
+// A voice note is held on the composer's microphone now, not on the big circle.
+const hold = (screen, event) => fireEvent(screen.getByTestId("voice-tab-note-hold"), event);
+
 const setVoice = (screen, change) => {
   mockVoice = { ...mockVoice, ...change };
   screen.rerender(<VoiceTab />);
 };
 
-test("shows the three modes, the big button, what voice can do and its limits, with the pet's name (EN)", () => {
+test("one thread: the circle, the microphone and the box are all there, with nothing to pick first (EN)", () => {
   const screen = render(<VoiceTab />);
   expect(screen.getByTestId("voice-tab-mic")).toBeTruthy();
   // The PawPi paw on the button, not a microphone (Tats, build 45).
   expect(screen.getByTestId("voice-tab-paw")).toBeTruthy();
+  // All three ways in, on the first frame (Tats, 2026-12-14), and no mode picker left to answer.
+  expect(screen.getByTestId("voice-tab-note-hold")).toBeTruthy();
+  expect(screen.getByTestId("voice-tab-transcript")).toBeTruthy();
+  expect(screen.queryByTestId("voice-tab-mode")).toBeNull();
   expect(screen.getByText("Talk to PawPi")).toBeTruthy();
-  expect(screen.getByText("Conversation")).toBeTruthy();
-  expect(screen.getByText("Voice note")).toBeTruthy();
-  expect(screen.getByText("Write")).toBeTruthy();
-  expect(screen.getByTestId("voice-tab-mode-conversation").props.accessibilityState.selected).toBe(true);
-  expect(screen.getByText("Tap to start a conversation")).toBeTruthy();
+  expect(screen.getByText("Speak or type a message")).toBeTruthy();
   expect(screen.getByText("Log the day")).toBeTruthy();
   expect(screen.getByText(/Rex ate 200 g/)).toBeTruthy();
   expect(screen.getByTestId("voice-tab-limit-seconds").props.children).toContain("Up to 60 seconds each time.");
@@ -170,10 +168,8 @@ test("Spanish copy", () => {
   global.__lang = "es";
   const screen = render(<VoiceTab />);
   expect(screen.getByText("Hablale a PawPi")).toBeTruthy();
-  expect(screen.getByText("Conversación")).toBeTruthy();
-  expect(screen.getByText("Nota de voz")).toBeTruthy();
-  expect(screen.getByText("Escribir")).toBeTruthy();
-  expect(screen.getByText("Tocá para conversar")).toBeTruthy();
+  expect(screen.getByText("Hablá o escribí un mensaje")).toBeTruthy();
+  expect(screen.getByPlaceholderText("Escribí un mensaje")).toBeTruthy();
   expect(screen.getByTestId("voice-tab-limit-daily").props.children).toContain("Hasta 40 grabaciones por día, por ahora.");
 });
 
@@ -396,6 +392,23 @@ test("conversation: the plain question is still asked when the server cannot ope
   }
 });
 
+// Tats, 2026-12-14: the thread takes voice and writing, so a conversation can be half spoken and half typed.
+test("conversation: typing an answer carries the turn instead of logging a note", async () => {
+  mockConverse.mockResolvedValueOnce({ ok: true, say: "Got it. What time was that?", done: false });
+  const screen = render(<VoiceTab />);
+  await startConversation(screen);
+  // PawPi is waiting, so Send answers it rather than opening the form.
+  expect(screen.getByText("Answer")).toBeTruthy();
+  fireEvent.changeText(screen.getByTestId("voice-tab-transcript"), "He ate 200 g");
+  await act(async () => fireEvent.press(screen.getByTestId("voice-tab-send")));
+  expect(mockConverse.mock.calls[0][0].turns.at(-1)).toEqual({ who: "owner", text: "He ate 200 g" });
+  expect(mockPush).not.toHaveBeenCalled();
+  // It is in the thread, said out loud, and the box is empty for the next turn.
+  expect(screen.getByText("He ate 200 g")).toBeTruthy();
+  expect(said().at(-1)).toBe("Got it. What time was that?");
+  expect(screen.getByTestId("voice-tab-transcript").props.value).toBe("");
+});
+
 test("conversation: when PawPi is done, Keep talking listens again and the talk goes on; Discard throws it away", async () => {
   mockConverse
     .mockResolvedValueOnce({ ok: true, say: "Perfect, I have it all.", done: true })
@@ -434,33 +447,29 @@ test("conversation: a tap while listening ends the turn now", async () => {
 test("voice note: hold to talk, let go to think, hold again to go on; Send builds the form from all of it", async () => {
   await AsyncStorage.setItem(voiceConsentKey(42, "recorded"), "granted");
   const screen = render(<VoiceTab />);
-  await chooseMode(screen, "note");
-  await waitFor(async () => expect(await AsyncStorage.getItem("pawpi.voiceMode.42")).toBe("note"));
-  expect(screen.getByText("Hold to talk, or tap to start")).toBeTruthy();
   const now = jest.spyOn(Date, "now");
   try {
     // Hold 1.
     now.mockReturnValue(1000);
-    await act(async () => fireEvent(screen.getByTestId("voice-tab-mic"), "pressIn"));
+    await act(async () => hold(screen, "pressIn"));
     expect(mockVoice.start).toHaveBeenLastCalledWith({ base: "", language: "en", autoStop: false });
     setVoice(screen, { status: "listening", listening: true, active: true });
     act(() => mockOnText("Rex ate 200 g"));
     expect(screen.getByTestId("voice-tab-transcript").props.value).toBe("Rex ate 200 g");
     now.mockReturnValue(3000);
-    act(() => fireEvent(screen.getByTestId("voice-tab-mic"), "pressOut"));
+    act(() => hold(screen, "pressOut"));
     expect(mockVoice.stop).toHaveBeenCalledTimes(1);
     await act(async () => setVoice(screen, { status: "idle", listening: false, active: false }));
     // Thinking… nothing is sent.
     expect(mockPush).not.toHaveBeenCalled();
-    expect(screen.getByText("Hold to keep talking, or tap Send")).toBeTruthy();
     // Hold 2 goes on after what was said.
     now.mockReturnValue(10000);
-    await act(async () => fireEvent(screen.getByTestId("voice-tab-mic"), "pressIn"));
+    await act(async () => hold(screen, "pressIn"));
     expect(mockVoice.start).toHaveBeenLastCalledWith({ base: "Rex ate 200 g", language: "en", autoStop: false });
     setVoice(screen, { status: "listening", listening: true, active: true });
     act(() => mockOnText("Rex ate 200 g and walked 30 minutes"));
     now.mockReturnValue(12000);
-    act(() => fireEvent(screen.getByTestId("voice-tab-mic"), "pressOut"));
+    act(() => hold(screen, "pressOut"));
     await act(async () => setVoice(screen, { status: "idle", listening: false, active: false }));
   } finally {
     now.mockRestore();
@@ -475,18 +484,17 @@ test("voice note: hold to talk, let go to think, hold again to go on; Send build
 test("voice note: a quick tap starts and keeps listening; the next tap pauses", async () => {
   await AsyncStorage.setItem(voiceConsentKey(42, "recorded"), "granted");
   const screen = render(<VoiceTab />);
-  await chooseMode(screen, "note");
   const now = jest.spyOn(Date, "now");
   try {
     now.mockReturnValue(1000);
-    await act(async () => fireEvent(screen.getByTestId("voice-tab-mic"), "pressIn"));
+    await act(async () => hold(screen, "pressIn"));
     now.mockReturnValue(1100);
-    act(() => fireEvent(screen.getByTestId("voice-tab-mic"), "pressOut"));
+    act(() => hold(screen, "pressOut"));
     expect(mockVoice.start).toHaveBeenCalledTimes(1);
     expect(mockVoice.stop).not.toHaveBeenCalled();
     setVoice(screen, { status: "listening", listening: true, active: true });
-    await act(async () => fireEvent(screen.getByTestId("voice-tab-mic"), "pressIn"));
-    await act(async () => fireEvent(screen.getByTestId("voice-tab-mic"), "pressOut"));
+    await act(async () => hold(screen, "pressIn"));
+    await act(async () => hold(screen, "pressOut"));
     expect(mockVoice.stop).toHaveBeenCalledTimes(1);
   } finally {
     now.mockRestore();
@@ -495,31 +503,28 @@ test("voice note: a quick tap starts and keeps listening; the next tap pauses", 
 
 test("voice note: saying 'send' at the end sends it, without that word", async () => {
   const screen = render(<VoiceTab />);
-  await chooseMode(screen, "note");
   await AsyncStorage.setItem(voiceConsentKey(42, "recorded"), "granted");
-  await act(async () => fireEvent(screen.getByTestId("voice-tab-mic"), "pressIn"));
+  await act(async () => hold(screen, "pressIn"));
   await turn(screen, "Rex took his pill. Send it");
   expect(mockPush).toHaveBeenCalledWith({ pathname: "/quick-add", params: { text: "Rex took his pill.", review: "1" } });
 });
 
-// QA 2026-12-12 R2-10: picking Write opens the text box straight away, with the keyboard up; back on Voz the
-// button opens it again.
-const WRITE_ROUTE = { pathname: "/quick-add", params: { focus: "1" } };
-test("write: picking it opens Quick add ready to type, and so does the button", async () => {
+// Tats, 2026-12-14: writing happens in the thread itself, not on another screen. Nothing is spoken and no microphone
+// is touched: the words go straight to the form.
+test("typing and sending logs what was written, with no voice at all", async () => {
   const screen = render(<VoiceTab />);
-  await chooseMode(screen, "write");
-  expect(mockPush).toHaveBeenLastCalledWith(WRITE_ROUTE);
-  expect(screen.getByText("Tap to write it")).toBeTruthy();
-  mockPush.mockClear();
-  fireEvent.press(screen.getByTestId("voice-tab-mic"));
-  expect(mockPush).toHaveBeenCalledWith(WRITE_ROUTE);
+  fireEvent.changeText(screen.getByTestId("voice-tab-transcript"), "Rex ate 200 g at 8");
+  await act(async () => fireEvent.press(screen.getByTestId("voice-tab-send")));
+  expect(mockPush).toHaveBeenCalledWith({ pathname: "/quick-add", params: { text: "Rex ate 200 g at 8", review: "1" } });
   expect(mockVoice.start).not.toHaveBeenCalled();
+  expect(mockSay).not.toHaveBeenCalled();
 });
 
-test("an older stored choice is read as its new mode ('form' → voice note)", async () => {
-  await AsyncStorage.setItem("pawpi.voiceMode.42", "form");
+test("Send is dead until something is written", () => {
   const screen = render(<VoiceTab />);
-  await waitFor(() => expect(screen.getByTestId("voice-tab-mode-note").props.accessibilityState.selected).toBe(true));
+  expect(screen.getByTestId("voice-tab-send").props.accessibilityState.disabled).toBe(true);
+  fireEvent.changeText(screen.getByTestId("voice-tab-transcript"), "Rex ate 200 g");
+  expect(screen.getByTestId("voice-tab-send").props.accessibilityState.disabled).toBe(false);
 });
 
 test("a take that ends with no words opens nothing and shows the problem", () => {
@@ -548,8 +553,7 @@ test("a search opens the full Services search with the words, not Quick add (EN 
   // A search needs no "Anything else?".
   expect(mockPush).toHaveBeenCalledWith({ pathname: "/service/discover", params: { q: "grooming on Saturday near me", all: "1" } });
 
-  await chooseMode(screen, "note");
-  await act(async () => fireEvent(screen.getByTestId("voice-tab-mic"), "pressIn"));
+  await act(async () => hold(screen, "pressIn"));
   await turn(screen, "turnos disponibles mañana");
   fireEvent.press(screen.getByTestId("voice-tab-send"));
   expect(mockPush).toHaveBeenLastCalledWith({ pathname: "/service/discover", params: { q: "turnos disponibles mañana", all: "1" } });
@@ -610,12 +614,12 @@ test("no voice on this phone: the button opens Quick add to type", async () => {
   expect(mockPush).toHaveBeenCalledWith("/quick-add");
 });
 
-test("the find row opens the full search and 'type instead' opens Quick add", () => {
+test("the find row opens the full search", () => {
   const screen = render(<VoiceTab />);
   fireEvent.press(screen.getByTestId("voice-tab-find"));
   expect(mockPush).toHaveBeenLastCalledWith({ pathname: "/service/discover", params: { all: "1" } });
-  fireEvent.press(screen.getByTestId("voice-tab-type"));
-  expect(mockPush).toHaveBeenLastCalledWith({ pathname: "/quick-add", params: { focus: "1" } });
+  // "Prefer to write? Write it" sent you to another screen; the box is right here now.
+  expect(screen.queryByTestId("voice-tab-type")).toBeNull();
 });
 
 // Tats, build 45: after "Tap to talk", a Cancel that throws the take away.

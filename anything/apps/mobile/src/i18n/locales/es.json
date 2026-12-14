@@ -97,14 +97,6 @@
       "seeAll": "Ver todos ({{count}})",
       "seeLess": "Ver menos"
     },
-    "mode": {
-      "conversation": "Conversación",
-      "note": "Nota de voz",
-      "write": "Escribir",
-      "conversationHint": "PawPi te habla como un veterinario: te pregunta por lo que le contás y por lo que falta en la ficha. Después revisás el formulario.",
-      "noteHint": "Mantené apretado para hablar, soltá para pensar, volvé a apretar para seguir. Tocá Enviar y PawPi arma el formulario.",
-      "writeHint": "Escribilo vos. PawPi lo convierte en un formulario para revisar."
-    },
     "title": "Hablale a PawPi",
     "subtitle": "Hablá, grabá una nota de voz o escribí. Revisás el formulario antes de guardar nada.",
     "yourPet": "tu mascota",
@@ -136,12 +128,10 @@
     "limitDaily_other": "Hasta {{count}} grabaciones por día, por ahora.",
     "limitReview": "Revisás cada ítem antes de que se guarde.",
     "limitInternet": "Necesita conexión a internet.",
-    "typeInstead": "¿Preferís escribir? Escribilo",
     "noPet": "Podés buscar con la voz. Para registrar, primero agregá a tu mascota.",
     "notAllowed": "Podés buscar con la voz. Para registrar en esta mascota, pedile a su dueño permiso para editar.",
     "offline": "Estás sin conexión. La voz necesita internet.",
     "convo": {
-      "tap": "Tocá para conversar",
       "ask": "¿Qué te gustaría anotar de {{name}}?",
       "more": "Anotado. ¿Te gustaría agregar algo más?",
       "notHeard": "No llegué a escucharte. Cuando quieras, tocá para intentar de nuevo.",
@@ -157,8 +147,6 @@
       "discard": "Descartar"
     },
     "note": {
-      "hold": "Mantené apretado para hablar, o tocá para empezar",
-      "holdMore": "Mantené apretado para seguir, o tocá Enviar",
       "listening": "Escuchando… soltá (o tocá) para pausar. No se envía nada hasta que toques Enviar.",
       "startLabel": "Mantené apretado para hablar",
       "pauseLabel": "Pausar",
@@ -168,9 +156,10 @@
       "send": "Enviar",
       "clear": "Borrar"
     },
-    "write": {
-      "tap": "Tocá para escribirlo",
-      "startLabel": "Escribirlo"
+    "composer": {
+      "placeholder": "Escribí un mensaje",
+      "hint": "Hablá o escribí un mensaje",
+      "answer": "Responder"
     }
   },
   "moderation": {

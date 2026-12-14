@@ -5,7 +5,7 @@ import { useRouter } from "expo-router";
 import { useIsFocused } from "@react-navigation/native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useTranslation } from "react-i18next";
-import { ChevronDown, ChevronRight, ChevronUp, ClipboardList, BellRing, Stethoscope, Search } from "lucide-react-native";
+import { ChevronDown, ChevronRight, ChevronUp, ClipboardList, BellRing, Stethoscope, Search, Mic, Send } from "lucide-react-native";
 import { COLORS, TYPE, RADIUS, SPACING, MATERIALS } from "@/constants/theme";
 import { useReducedMotion } from "@/hooks/useAccessibilityPrefs";
 import { FirstFocusGate } from "@/components/FirstFocusGate";
@@ -26,28 +26,28 @@ import { sayLine, stopQuestion } from "@/utils/smartEntry/playAudio";
 import { loadLiveAudio } from "@/utils/smartEntry/liveAudio";
 import { createLiveLine } from "@/utils/smartEntry/liveConversation";
 import { grantVoiceConsent, hasVoiceConsent } from "@/utils/smartEntry/voiceConsent";
-import { DEFAULT_VOICE_MODE, VOICE_MODES, readVoiceMode, saveVoiceMode } from "@/utils/smartEntry/voiceMode";
-
-// Quick add with the keyboard already up on its text box.
-const WRITE_ROUTE = { pathname: "/quick-add", params: { focus: "1" } };
 import { doneReply, endsWithDone, endsWithSend, newWords } from "@/utils/smartEntry/voiceTurns";
 import { routeSpoken, searchRoute } from "@/utils/voiceRoute";
 import { trackFunnel } from "@/telemetry/track";
 
 // The VOICE tab (centre of the bar since 2026-12-10, where "Care" used to be; Care is now in the Profile menu).
 //
-// Three ways in, picked above the big button and remembered (utils/smartEntry/voiceMode; Tats, 2026-12-12). All three end
-// in Quick add's editable form, to save or keep as a draft:
-//   • Conversación: PawPi TALKS BACK, like a vet nurse taking a history. Tap → it OPENS the conversation itself (the
+// ONE thread about the pet, with all three ways in on the first frame and nothing to pick first (Tats, 2026-12-14: "make
+// it a chatbot with voice, so users can just do voice call, voice note, or write straight away"). The subtitle already
+// promised it ("Hablá, grabá una nota de voz o escribí"); the mode picker made you choose anyway, which is the friction
+// CLAUDE.md tells us to remove — never ask for a choice the user already made. All three end in Quick add's editable
+// form, to save or keep as a draft:
+//   • The circle: PawPi TALKS BACK, like a vet nurse taking a history. Tap → it OPENS the conversation itself (the
 //     server writes that first line from the pet's file: who it is, what is missing, where to start) and listens. After each answer the server (smart-entry/converse: Claude with the pet's file) says the next
 //     thing: the detail missing from what was just said, then the gaps on the file ("No veo la antirrábica de Mango
 //     cargada. ¿Ya se la dieron?"), until it has the essentials. A turn ends only after a real pause (no words and no voice
 //     on the microphone). Then Quick add reads the whole conversation and shows the form. Without the server's answer
 //     (offline, limit), PawPi asks a plain "¿Algo más?" until "no / eso es todo".
-//   • Nota de voz: HOLD to talk, let go to think, hold again to go on, as often as needed (or tap to start and tap to
+//   • The microphone button: HOLD to talk, let go to think, hold again to go on, as often as needed (or tap to start and tap to
 //     pause). Nothing ends on a pause. Everything said stays on screen as text, editable; "Enviar" (or saying "enviar" at
 //     the end) builds the form from all of it.
-//   • Escribir: the button opens Quick add's box to type.
+//   • The composer's box, right here: typing when nothing is going on logs what you wrote; typing while PawPi is waiting
+//     for you answers its question, so one conversation can be half spoken and half typed.
 //
 // utils/voiceRoute decides where the words go, offline (no AI call): a SEARCH ("vets near me") opens the Services search;
 // anything else opens Quick add with the words, which reviews them right away (the consent says the words go to the
@@ -88,15 +88,6 @@ function useVoiceTab() {
   // Why a LOG can't be added (search still works), or null.
   const logBlocked = petLoading && !pet ? null : !pet ? "noPet" : !allowed ? "notAllowed" : null;
   const [stayed, setStayed] = useState(null); // a log take that could not open Quick add: why
-  const [voiceMode, setVoiceMode] = useState(DEFAULT_VOICE_MODE);
-  const chose = useRef(false); // a tap on the picker wins over the stored choice still being read
-  useEffect(() => {
-    let alive = true;
-    readVoiceMode(userId).then((mode) => alive && !chose.current && setVoiceMode(mode));
-    return () => {
-      alive = false;
-    };
-  }, [userId]);
   // The pets' names help the provider hear "Mango" as a name (keyterms), as in Quick add.
   const petNames = useMemo(() => {
     if (!allowed) return [];
@@ -104,6 +95,10 @@ function useVoiceTab() {
     return [pet, ...others].map((p) => p?.name).filter(Boolean).slice(0, 10);
   }, [allowed, pet, allPets]);
 
+  // What is in the composer while a conversation is running. `said` can't serve then: it holds the whole spoken
+  // conversation (afterTurn diffs each turn against `base`), so the box would fill up with words already answered.
+  // Off a conversation the box IS `said`, so a voice note's words can be fixed by hand before they are sent.
+  const [typed, setTyped] = useState("");
   // Everything said so far: every hold of a voice note, every turn of a conversation. Each take writes base + its words.
   const [said, setSaid] = useState("");
   const saidRef = useRef("");
@@ -238,7 +233,7 @@ function useVoiceTab() {
     await token.line?.hold();
     if (convoRef.current !== token) return;
     token.phase = "listening"; // afterTurn reads this turn's words
-    afterTurn(token);
+    afterTurn(token, newWords(saidRef.current, base.current));
   };
 
   const listenTurn = (token) => {
@@ -323,7 +318,7 @@ function useVoiceTab() {
     // Words said just before the pause count as the answer.
     if (newWords(saidRef.current, base.current)) {
       token.phase = "listening";
-      afterTurn(token);
+      afterTurn(token, newWords(saidRef.current, base.current));
       return;
     }
     listenTurn(token);
@@ -377,8 +372,8 @@ function useVoiceTab() {
     speakThen(token, opening?.ok ? opening.say : plain, listenTurn);
   };
   // One conversation turn ended: PawPi answers. The server (Claude + the pet's file) says the next question, or closes.
-  const afterTurn = async (token) => {
-    const added = newWords(saidRef.current, base.current);
+  // `added` is the owner's turn, however it arrived: what the take heard, or what they typed into the composer.
+  const afterTurn = async (token, added) => {
     if (refs.current.voice.problem) {
       endConversation();
       return;
@@ -440,6 +435,29 @@ function useVoiceTab() {
     deliver(words, "note");
   };
 
+  // Send on the composer. While PawPi is waiting for the owner (listening, or paused because nothing was heard), what
+  // they typed IS their turn, so the conversation carries on in writing; otherwise it is a note and goes to the form.
+  // The live line is closed first so it cannot answer the same turn a second time, and reopened for the next one.
+  const sendDraft = () => {
+    const token = convoRef.current;
+    if (!token) {
+      sendNote();
+      return;
+    }
+    const words = typed.trim();
+    if (!words || voice.active) return;
+    // PawPi is still talking or thinking: the answer would arrive before its question. Nothing is lost — the words stay
+    // in the box and Send works again the moment it is listening.
+    if (token.phase !== "listening" && token.phase !== "paused") return;
+    closeLine(token);
+    setTyped("");
+    writeSaid("");
+    base.current = "";
+    token.phase = "listening";
+    openLine(token);
+    afterTurn(token, words);
+  };
+
   // A take ended: a note waits for more (or sends on "enviar"); a conversation answers.
   const wasActive = useRef(false);
   useEffect(() => {
@@ -452,7 +470,7 @@ function useVoiceTab() {
     if (!focused.current) return;
     const token = convoRef.current;
     if (token && token.phase === "listening") {
-      afterTurn(token);
+      afterTurn(token, newWords(saidRef.current, base.current));
       return;
     }
     if (takeKind.current === "note") {
@@ -523,22 +541,9 @@ function useVoiceTab() {
     then?.();
   };
 
-  const chooseVoiceMode = (next) => {
-    if (!VOICE_MODES.includes(next) || voice.active || convoRef.current) return;
-    chose.current = true;
-    setVoiceMode(next);
-    saveVoiceMode(userId, next);
-    // Picking "Write" is already the choice: open the text box, ready to type (QA 2026-12-12 R2-10: it took
-    // a tap on the circle and another on the box).
-    if (next === "write") router.push(WRITE_ROUTE);
-  };
-
-  // The big button. Conversation and Write: a tap. Voice note: hold to talk (release pauses), or tap to start / pause.
+  // The big circle: the spoken conversation. A tap starts it, and mid-conversation a tap resumes a paused one, ends
+  // PawPi's line (it listens straight away) or ends your turn now.
   const onMic = async () => {
-    if (voiceMode === "write") {
-      router.push(WRITE_ROUTE);
-      return;
-    }
     // Mid-conversation: a tap resumes a paused one, ends PawPi's line (it listens straight away) or ends your turn now.
     if (convoRef.current) {
       if (convoRef.current.phase === "paused") {
@@ -567,6 +572,7 @@ function useVoiceTab() {
   };
   const press = useRef(null);
   const onNotePressIn = async () => {
+    if (convoRef.current) return;
     if (voice.active) {
       press.current = { pause: true };
       return;
@@ -613,8 +619,6 @@ function useVoiceTab() {
     seconds,
     dailyTakes,
     asking,
-    voiceMode,
-    chooseVoiceMode,
     onMic,
     onNotePressIn,
     onNotePressOut,
@@ -624,9 +628,17 @@ function useVoiceTab() {
       setAsking(false);
     },
     said,
-    editSaid: (text) => !voice.active && writeSaid(String(text || "").slice(0, MAX_TEXT_LENGTH)),
-    clearSaid: () => !voice.active && writeSaid(""),
-    sendNote,
+    // The composer, whichever source it is reading: its words, how to change them, and what Send does with them.
+    draft: convo ? typed : said,
+    editDraft: (text) => {
+      const next = String(text || "").slice(0, MAX_TEXT_LENGTH);
+      if (convoRef.current) setTyped(next);
+      else if (!voice.active) writeSaid(next);
+    },
+    clearDraft: () => (convoRef.current ? setTyped("") : !voice.active && writeSaid("")),
+    sendDraft,
+    // Typing answers PawPi instead of logging a note: the composer says so, and Send carries the turn.
+    answering: convo?.phase === "listening" || convo?.phase === "paused",
     convo,
     lines,
     // The words of the turn in progress (a conversation shows them under the status line).
@@ -647,7 +659,6 @@ function useVoiceTab() {
       }
       cancel();
     },
-    typeInstead: () => router.push(WRITE_ROUTE),
     openSearch: () => router.push({ pathname: "/service/discover", params: { all: "1" } }),
   };
 }
@@ -657,10 +668,7 @@ function MicButton({ tab }) {
   const reduceMotion = useReducedMotion();
   const { voice, blocked } = tab;
   const busy = voice.status === "starting" || voice.status === "transcribing";
-  const note = tab.voiceMode === "note";
-  const write = tab.voiceMode === "write";
-  // A note's button stays pressable while its last words arrive, so the next hold can begin right away.
-  const disabled = !write && ((!!blocked && !voice.active && !tab.convo) || (busy && !note));
+  const disabled = (!!blocked && !voice.active && !tab.convo) || busy;
 
   // The ring around the button is alive (Tats: "like a heartbeat, so it's not static"): it breathes while the owner
   // talks (a voice note, or a conversation's turn, also on the live line where voice.listening stays false), more slowly
@@ -703,14 +711,7 @@ function MicButton({ tab }) {
   const micScale = breathing && hearing ? pulse.interpolate({ inputRange: [0, 1], outputRange: [1, 1.03] }) : 1;
 
   const paused = tab.convo?.phase === "paused";
-  const label = write
-    ? t("voiceHome.write.startLabel")
-    : paused
-      ? t("voiceHome.convo.resumeLabel")
-      : voice.active
-      ? t(note ? "voiceHome.note.pauseLabel" : "voiceHome.stopLabel")
-      : t(note ? "voiceHome.note.startLabel" : "voiceHome.startLabel");
-  const handlers = note && !write ? { onPressIn: tab.onNotePressIn, onPressOut: tab.onNotePressOut } : { onPress: tab.onMic };
+  const label = paused ? t("voiceHome.convo.resumeLabel") : voice.active ? t("voiceHome.stopLabel") : t("voiceHome.startLabel");
 
   return (
     <View style={{ alignItems: "center", justifyContent: "center", height: MIC_SIZE + 40 }}>
@@ -730,12 +731,11 @@ function MicButton({ tab }) {
       <Animated.View style={{ transform: [{ scale: micScale }] }}>
         <TouchableOpacity
           testID="voice-tab-mic"
-          {...handlers}
+          onPress={tab.onMic}
           disabled={disabled}
           activeOpacity={0.85}
           accessibilityRole="button"
           accessibilityLabel={label}
-          accessibilityHint={note && !voice.active ? t("voiceHome.note.hint") : undefined}
           accessibilityState={{ disabled, busy }}
           style={{
             width: MIC_SIZE,
@@ -747,7 +747,7 @@ function MicButton({ tab }) {
             opacity: disabled && !busy ? 0.45 : 1,
           }}
         >
-          {busy && !note ? (
+          {busy ? (
             <ActivityIndicator testID="voice-tab-busy" size="large" color={COLORS.cream} />
           ) : (
             // The PawPi paw, cream on coral (an approved pairing), not a microphone. 60 wide in a 132 circle keeps the
@@ -765,7 +765,6 @@ function MicButton({ tab }) {
 function StatusLine({ tab }) {
   const { t } = useTranslation();
   const { voice, blocked } = tab;
-  const note = tab.voiceMode === "note";
   let line;
   let testID = "voice-tab-status";
   if (tab.convo?.phase === "paused") {
@@ -777,24 +776,24 @@ function StatusLine({ tab }) {
   else if (tab.convo && (voice.listening || tab.convo.phase === "listening")) line = t("voiceHome.convo.listening");
   else if (voice.status === "transcribing") line = t("voiceHome.transcribing");
   else if (voice.status === "starting") line = t("voiceHome.starting");
-  else if (voice.listening && note) line = t("voiceHome.note.listening");
+  // Nothing above matched, so any take still running is a voice note from the composer.
   else if (voice.listening)
     line =
       typeof voice.secondsLeft === "number"
         ? t("voiceHome.listeningLeft", { count: voice.secondsLeft })
-        : t("voiceHome.listening");
+        : t("voiceHome.note.listening");
   else if (voice.problem) {
     line = t(`smartEntry.voice.${voice.problem}`);
     testID = `voice-tab-problem-${voice.problem}`;
   } else if (tab.stayed) {
     line = t(`voiceHome.${tab.stayed}`);
     testID = `voice-tab-stayed-${tab.stayed}`;
-  } else if (tab.voiceMode === "write") line = t("voiceHome.write.tap");
-  else if (blocked && blocked !== "loading") {
+  } else if (blocked && blocked !== "loading") {
     line = blocked === "disabled" ? t("smartEntry.problem.disabled") : t(`voiceHome.${blocked}`);
     testID = `voice-tab-blocked-${blocked}`;
-  } else if (note) line = t(tab.said ? "voiceHome.note.holdMore" : "voiceHome.note.hold");
-  else line = t("voiceHome.convo.tap");
+  }
+  // The one line on an idle screen, and the whole offer: tap the circle, hold the microphone, or type. No choice to make.
+  else line = t("voiceHome.composer.hint");
 
   const settings = voice.problem === "permission" || voice.problem === "unavailable";
   return (
@@ -844,87 +843,100 @@ function StatusLine({ tab }) {
 }
 
 // Conversación · Nota de voz · Escribir: how this tab takes what the owner wants to log. All three end in the form.
-function VoiceModePicker({ tab }) {
-  const { t } = useTranslation();
-  const locked = tab.voice.active || !!tab.convo;
-  return (
-    <View style={{ gap: SPACING.xs, alignItems: "center" }}>
-      <View
-        testID="voice-tab-mode"
-        accessibilityRole="radiogroup"
-        style={{ flexDirection: "row", alignSelf: "center", borderRadius: RADIUS.chip, borderWidth: 1.5, borderColor: MATERIALS.hairline, backgroundColor: MATERIALS.surface, padding: 3 }}
-      >
-        {VOICE_MODES.map((mode) => {
-          const selected = tab.voiceMode === mode;
-          return (
-            <TouchableOpacity
-              key={mode}
-              testID={`voice-tab-mode-${mode}`}
-              onPress={() => tab.chooseVoiceMode(mode)}
-              disabled={locked && !selected}
-              accessibilityRole="radio"
-              accessibilityState={{ selected, disabled: locked && !selected }}
-              style={{ minHeight: 40, justifyContent: "center", paddingHorizontal: SPACING.md, borderRadius: RADIUS.chip, backgroundColor: selected ? COLORS.coral : "transparent" }}
-            >
-              <Text style={[TYPE.subhead, { color: selected ? "#FFF" : COLORS.warmBrown, fontWeight: "800" }]}>{t(`voiceHome.mode.${mode}`)}</Text>
-            </TouchableOpacity>
-          );
-        })}
-      </View>
-      <Text style={[TYPE.caption, { color: COLORS.mutedBrown, textAlign: "center" }]}>{t(`voiceHome.mode.${tab.voiceMode}Hint`)}</Text>
-    </View>
-  );
-}
-
-// Voice note: everything said so far, live while talking and editable between holds, with Enviar and Borrar.
-function NoteTranscript({ tab }) {
+// The composer, always on screen: type a message, hold the microphone for a voice note, Send. Everything said out loud
+// lands in the same box, live and editable, so a voice note can be corrected by hand before it is sent.
+//
+// Send does whatever the thread is waiting for: it answers PawPi's question mid-conversation, and logs what was written
+// otherwise. One button, because the owner already said what they meant by writing it.
+function Composer({ tab }) {
   const { t } = useTranslation();
   const { voice } = tab;
-  if (tab.voiceMode !== "note" || (!tab.said && !voice.active)) return null;
-  const canSend = !!tab.said.trim() && !voice.active;
+  const canSend = !!tab.draft.trim() && !voice.active && (!tab.convo || tab.answering);
+  const holding = voice.active;
+  // Mid-conversation the big circle is the microphone; holding a second one would start a take against it.
+  const canHold = !tab.convo;
   return (
-    <View testID="voice-tab-note" style={[card, { gap: SPACING.md }]}>
+    <View testID="voice-tab-note" style={[card, { gap: SPACING.sm }]}>
       <TextInput
         testID="voice-tab-transcript"
-        value={tab.said}
-        onChangeText={tab.editSaid}
+        value={tab.draft}
+        onChangeText={tab.editDraft}
         editable={!voice.active}
         multiline
         maxLength={MAX_TEXT_LENGTH}
-        placeholder={t("voiceHome.note.placeholder")}
+        placeholder={t(holding ? "voiceHome.note.placeholder" : "voiceHome.composer.placeholder")}
         placeholderTextColor={COLORS.mutedBrown}
         accessibilityLabel={t("voiceHome.note.transcriptLabel")}
-        style={[TYPE.body, { minHeight: 96, textAlignVertical: "top", color: COLORS.warmBrown }]}
+        style={[TYPE.body, { minHeight: 72, textAlignVertical: "top", color: COLORS.warmBrown }]}
       />
-      <View style={{ flexDirection: "row", gap: SPACING.md, alignItems: "center" }}>
+      <View style={{ flexDirection: "row", gap: SPACING.sm, alignItems: "center" }}>
+        <TouchableOpacity
+          testID="voice-tab-note-hold"
+          onPressIn={tab.onNotePressIn}
+          onPressOut={tab.onNotePressOut}
+          disabled={!canHold}
+          accessibilityRole="button"
+          accessibilityLabel={t(holding ? "voiceHome.note.pauseLabel" : "voiceHome.note.startLabel")}
+          accessibilityHint={holding ? undefined : t("voiceHome.note.hint")}
+          accessibilityState={{ busy: holding, disabled: !canHold }}
+          style={{
+            width: 48,
+            height: 48,
+            borderRadius: 24,
+            opacity: canHold ? 1 : 0.4,
+            alignItems: "center",
+            justifyContent: "center",
+            borderWidth: 1.5,
+            borderColor: holding ? COLORS.coral : MATERIALS.hairline,
+            backgroundColor: holding ? COLORS.peach : MATERIALS.surface,
+          }}
+        >
+          <Mic size={22} color={COLORS.coral} />
+        </TouchableOpacity>
+        {!!tab.draft && (
+          <TouchableOpacity
+            testID="voice-tab-clear"
+            onPress={tab.clearDraft}
+            disabled={voice.active}
+            accessibilityRole="button"
+            style={{ minHeight: 48, paddingHorizontal: SPACING.md, justifyContent: "center" }}
+          >
+            <Text style={[TYPE.subhead, { color: COLORS.warmBrown, fontWeight: "700", textDecorationLine: "underline" }]}>{t("voiceHome.note.clear")}</Text>
+          </TouchableOpacity>
+        )}
         <TouchableOpacity
           testID="voice-tab-send"
-          onPress={tab.sendNote}
+          onPress={tab.sendDraft}
           disabled={!canSend}
           accessibilityRole="button"
           accessibilityState={{ disabled: !canSend }}
-          style={{ flex: 1, minHeight: 48, alignItems: "center", justifyContent: "center", borderRadius: RADIUS.chip, backgroundColor: COLORS.coral, opacity: canSend ? 1 : 0.5 }}
+          style={{
+            flex: 1,
+            minHeight: 48,
+            flexDirection: "row",
+            gap: SPACING.xs,
+            alignItems: "center",
+            justifyContent: "center",
+            borderRadius: RADIUS.chip,
+            backgroundColor: COLORS.coral,
+            opacity: canSend ? 1 : 0.5,
+          }}
         >
-          <Text style={[TYPE.headline, { color: "#FFF", fontWeight: "800" }]}>{t("voiceHome.note.send")}</Text>
-        </TouchableOpacity>
-        <TouchableOpacity
-          testID="voice-tab-clear"
-          onPress={tab.clearSaid}
-          disabled={voice.active}
-          accessibilityRole="button"
-          style={{ minHeight: 48, paddingHorizontal: SPACING.lg, justifyContent: "center" }}
-        >
-          <Text style={[TYPE.subhead, { color: COLORS.warmBrown, fontWeight: "700", textDecorationLine: "underline" }]}>{t("voiceHome.note.clear")}</Text>
+          <Send size={18} color="#FFF" />
+          <Text style={[TYPE.headline, { color: "#FFF", fontWeight: "800" }]}>
+            {t(tab.answering ? "voiceHome.composer.answer" : "voiceHome.note.send")}
+          </Text>
         </TouchableOpacity>
       </View>
     </View>
   );
 }
 
-// Conversation: what PawPi said and what you said, as a short chat.
+// The thread: what PawPi said and what you said, as a chat. It stays on screen once the conversation ends, until the
+// form is opened or it is discarded, so the owner can read back what they told PawPi.
 function ConversationLines({ tab }) {
   const { t } = useTranslation();
-  if (!tab.convo || tab.lines.length === 0) return null;
+  if (tab.lines.length === 0) return null;
   return (
     <View testID="voice-tab-convo" style={{ gap: SPACING.sm }}>
       {tab.lines.map((line, i) => {
@@ -1016,11 +1028,10 @@ function VoiceTabContent() {
           <Text style={[TYPE.callout, { color: COLORS.mutedBrown, textAlign: "center" }]}>{t("voiceHome.subtitle")}</Text>
         </View>
 
-        <VoiceModePicker tab={tab} />
         <MicButton tab={tab} />
         <StatusLine tab={tab} />
         <ConversationLines tab={tab} />
-        <NoteTranscript tab={tab} />
+        <Composer tab={tab} />
         {tab.canFinish && (
           <TouchableOpacity
             testID="voice-tab-convo-finish"
@@ -1138,18 +1149,6 @@ function VoiceTabContent() {
           <Text style={[TYPE.callout, { color: COLORS.warmBrown }]}>{`• ${t("voiceHome.limitInternet")}`}</Text>
         </View>
 
-        {!tab.blocked && (
-          <TouchableOpacity
-            testID="voice-tab-type"
-            onPress={tab.typeInstead}
-            accessibilityRole="link"
-            style={{ alignItems: "center", minHeight: 44, justifyContent: "center" }}
-          >
-            <Text style={[TYPE.subhead, { color: COLORS.warmBrown, fontWeight: "800", textDecorationLine: "underline" }]}>
-              {t("voiceHome.typeInstead")}
-            </Text>
-          </TouchableOpacity>
-        )}
         <Text style={[TYPE.caption, { color: COLORS.mutedBrown, textAlign: "center" }]}>{t("smartEntry.disclaimer")}</Text>
       </KeyboardAwareScrollView>
 

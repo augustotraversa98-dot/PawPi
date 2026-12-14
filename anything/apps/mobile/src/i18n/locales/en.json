@@ -97,14 +97,6 @@
       "seeAll": "See all ({{count}})",
       "seeLess": "See less"
     },
-    "mode": {
-      "conversation": "Conversation",
-      "note": "Voice note",
-      "write": "Write",
-      "conversationHint": "PawPi talks back like a vet would: it asks about what you tell it and what's missing on the file. Then you check the form.",
-      "noteHint": "Hold to talk, let go to think, hold again to go on. Tap Send and PawPi builds the form.",
-      "writeHint": "Type it yourself. PawPi turns it into a form to check."
-    },
     "title": "Talk to PawPi",
     "subtitle": "Talk, record a voice note or write. You check the form before anything is saved.",
     "yourPet": "your pet",
@@ -136,12 +128,10 @@
     "limitDaily_other": "Up to {{count}} recordings a day for now.",
     "limitReview": "You check every item before it's saved.",
     "limitInternet": "Needs an internet connection.",
-    "typeInstead": "Prefer to type? Write it instead",
     "noPet": "You can search by voice. To log, add your pet first.",
     "notAllowed": "You can search by voice. To log for this pet, ask its owner for edit access.",
     "offline": "You're offline. Voice needs a connection.",
     "convo": {
-      "tap": "Tap to start a conversation",
       "ask": "What would you like to log for {{name}}?",
       "more": "Got it. Anything else you'd like to add?",
       "notHeard": "I couldn't hear you. Whenever you're ready, tap to try again.",
@@ -157,8 +147,6 @@
       "discard": "Discard"
     },
     "note": {
-      "hold": "Hold to talk, or tap to start",
-      "holdMore": "Hold to keep talking, or tap Send",
       "listening": "Listening… let go (or tap) to pause. Nothing is sent until you tap Send.",
       "startLabel": "Hold to talk",
       "pauseLabel": "Pause",
@@ -168,9 +156,10 @@
       "send": "Send",
       "clear": "Clear"
     },
-    "write": {
-      "tap": "Tap to write it",
-      "startLabel": "Write it"
+    "composer": {
+      "placeholder": "Type a message",
+      "hint": "Speak or type a message",
+      "answer": "Answer"
     }
   },
   "moderation": {
