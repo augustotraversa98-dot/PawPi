@@ -24,6 +24,30 @@ beforeEach(() => {
 });
 afterEach(() => vi.unstubAllEnvs());
 
+describe("the opening leads with the gap chosen from the file, not one the model picks", () => {
+  // Phoebe is 21 months (an adult) with rabies absent and a core vaccine that was due 2026-06-01 — six months late.
+  // A late dose beats anything absent, so the opening must lead with the core vaccine.
+  it("names the one gap to lead with, and says it is late", () => {
+    const message = buildConverseMessage({ pet: PHOEBE, topics: TOPICS, turns: [], locale: "es", today: TODAY });
+    expect(message).toContain("Lead the opening with this, and nothing else: Core combination");
+    expect(message).toContain("is OVERDUE (was due 2026-06-01)");
+    // Rabies is still in the file, so later turns can reach it; it is just not what the opening leads with.
+    expect(message).toContain("Rabies vaccine: nothing on file.");
+  });
+
+  it("says nothing of the sort once the conversation has started", () => {
+    const message = buildConverseMessage({ pet: PHOEBE, topics: TOPICS, turns, locale: "es", today: TODAY });
+    expect(message).not.toContain("Lead the opening with this");
+  });
+
+  it("says nothing of the sort when the file has no gap at all", () => {
+    const whole = { rabies: { known: true, due: "2027-06-01" }, weight: { known: true, value: 9.5 } };
+    const message = buildConverseMessage({ pet: PHOEBE, topics: whole, turns: [], locale: "es", today: TODAY });
+    expect(message).not.toContain("Lead the opening with this");
+    expect(message).toContain("Write THE OPENING");
+  });
+});
+
 describe("buildConverseMessage", () => {
   it("gives the pet, its file (gaps and overdue items) and the conversation, each as data", () => {
     const message = buildConverseMessage({ pet: PHOEBE, topics: TOPICS, turns, locale: "es", today: TODAY });

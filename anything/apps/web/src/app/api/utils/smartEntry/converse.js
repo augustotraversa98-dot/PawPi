@@ -21,6 +21,7 @@
 import { anthropicConfig, EnrichmentNotConfiguredError } from "@/app/api/utils/enrichment/config";
 import { defaultCallModel } from "@/app/api/utils/enrichment/businessDraft";
 import { daysBetween, weekdayName } from "./dates";
+import { rankGaps, leadGapLine } from "./gaps";
 
 export const MAX_TURNS = 24;
 export const MAX_TURN_LENGTH = 600;
@@ -65,6 +66,7 @@ export const CONVERSE_SYSTEM = [
   "Each turn: at most a few words acknowledging what they said, then exactly ONE short question (under 25 words). Spoken style, no lists, no emoji, no markdown. In Spanish use Argentine voseo.",
   "Always be warm and cordial, like a kind vet: ask with \"¿Te gustaría…?\", \"¿Me contás…?\", \"¿Podrías…?\" (EN: \"Would you like to…?\", \"Could you tell me…?\"), never a curt order or a bare \"¿Qué querés…?\".",
   "THE OPENING (only when the conversation is empty — there are no turns yet): do not ask a blank question. Look at the file first and say, in this order: a greeting with the owner's first name when you have it; that you are PawPi's voice agent, there to help this pet, by name; what the file is missing or what stands out in it; and one recommendation of where to start, offering to set a reminder when something is overdue or absent. Then ONE question. Up to about four short sentences.",
+  "When a line below says which gap to lead the opening with, lead with THAT ONE and raise no other gap in the opening: it was chosen from the pet's file and its age. The later turns are yours to steer.",
   "If the file is empty, say so plainly and recommend starting with the vaccines already given, offering the reminder: \"Hola Pedro, soy el agente de voz de PawPi y estoy acá para ayudar a Mango. Veo que todavía no hay nada cargado. Te recomiendo empezar por las vacunas que ya le dieron; si querés, después te armo un recordatorio. ¿Me contás cuáles se dio?\".",
   "If the file already has something, greet and ask about the pet with something real from it, and offer a choice of how much to cover: \"Hola Pedro, contame de Mango. ¿Comió bien esta semana? ¿Querés repasar la semana o un día en particular?\".",
   "After the opening, every later turn is at most a few words plus ONE question, as above.",
@@ -114,7 +116,7 @@ export function readTurns(value) {
   return turns;
 }
 
-const LABEL = {
+export const LABEL = {
   rabies: "Rabies vaccine",
   core_vaccine: "Core combination vaccine (dog: distemper/parvo 'séxtuple'; cat: 'triple felina')",
   deworming: "Deworming (internal parasites)",
@@ -173,13 +175,16 @@ export function buildConverseMessage({ pet, topics, turns, locale, today, owner 
     "<pet_file>",
     ...(file.length ? file : ["Nothing on file yet."]),
     "</pet_file>",
+    turns.length === 0 ? leadGapLine(rankGaps({ pet, topics, today }), LABEL) : null,
     turns.length === 0
       ? "Nothing has been said yet. Write THE OPENING, as described above."
       : `Questions asked so far: ${asked} of at most ${MAX_QUESTIONS}.${asked >= MAX_QUESTIONS - 1 ? " Close now." : ""}`,
     "<conversation>",
     ...conversation,
     "</conversation>",
-  ].join("\n");
+  ]
+    .filter(Boolean)
+    .join("\n");
 }
 
 /** A line PawPi can say: plain, at most `max` characters (cut at a sentence when longer). */
