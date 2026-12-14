@@ -315,6 +315,8 @@ export const NAV_REDIRECT_REASONS = ['onboarding_guard', 'welcome_guard', 'sessi
 //                        or by the launch gate on a 401 / 403 (`launch_401`, `launch_403`).
 //   recheck_alive      : a 401 without the code was NOT a dead session (the re-check said the session is fine).
 //   keychain_*         : after sign-in the token is written, read back and compared (one retry on a mismatch).
+//                        `keychain_retried_ok`: the immediate retry stuck. `keychain_saved_on_resume`: both tries
+//                        failed, and the write landed when the app next came back to the foreground.
 //   launch_*           : the cold-launch Keychain read found a stored token / found none, or why it found none:
 //                        `launch_read_timeout` (the 3 s guard fired) / `launch_read_error` (the read threw).
 //                        `launch_401_no_bearer`: the launch pets read got a 401 on a request that went out WITHOUT
@@ -333,6 +335,8 @@ export const AUTH_DIAG_KINDS = [
   'keychain_ok',
   'keychain_write_failed',
   'keychain_readback_mismatch',
+  'keychain_retried_ok',
+  'keychain_saved_on_resume',
   'launch_token_found',
   'launch_no_token',
   'launch_read_timeout',
