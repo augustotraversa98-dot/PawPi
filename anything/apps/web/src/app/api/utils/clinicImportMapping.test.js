@@ -9,6 +9,7 @@ import {
   clientMatchKeys,
   fileGroupKey,
   guessMapping,
+  inferDateOrder,
   mappedShape,
   patientMatchKeys,
   readDate,
@@ -437,5 +438,46 @@ describe("a person named and nothing else", () => {
       buildDraft({ Propietario: "Luna Fernández", Mascota: "Nina" }, mapping),
     ];
     expect(summarize(drafts)).toMatchObject({ clients: 1, patients: 2, flagged: 2 });
+  });
+});
+
+describe("inferDateOrder", () => {
+  const mapping = map(["Mascota", "Vacuna", "Fecha"]);
+  const row = (fecha) => ({ Mascota: "Mango", Vacuna: "Antirrábica", Fecha: fecha });
+
+  it("reads the whole file before deciding, so one unambiguous date settles the rest", () => {
+    // 25/12 can only be day-first; 03/04 on its own could be either.
+    expect(inferDateOrder([row("03/04/2026"), row("25/12/2026")], mapping)).toBe(true);
+    expect(inferDateOrder([row("03/04/2026"), row("12/25/2026")], mapping)).toBe(false);
+  });
+
+  it("says it cannot tell when the file contradicts itself, rather than silently picking one", () => {
+    // A merged export with both conventions in it: every date stays flagged for the vet to confirm.
+    expect(inferDateOrder([row("25/12/2026"), row("12/25/2026")], mapping)).toBeNull();
+  });
+
+  it("says it cannot tell when nothing in the file is unambiguous", () => {
+    expect(inferDateOrder([row("03/04/2026"), row("01/02/2026")], mapping)).toBeNull();
+    expect(inferDateOrder([], mapping)).toBeNull();
+    expect(inferDateOrder([row(""), row("no es una fecha")], mapping)).toBeNull();
+  });
+
+  it("feeds buildDraft, so a file we understand stops flagging every single date", () => {
+    const rows = [row("03/04/2026"), row("25/12/2026")];
+    const dayFirst = inferDateOrder(rows, mapping);
+    expect(dayFirst).toBe(true);
+
+    const flagged = buildDraft(rows[0], mapping);
+    expect(flagged.issues).toContainEqual({ field: "treatment.given_on", code: "date_ambiguous", value: "03/04/2026" });
+
+    const settled = buildDraft(rows[0], mapping, { dayFirst });
+    expect(settled.treatment.given_on).toBe("2026-04-03");
+    expect(settled.issues.some((i) => i.code === "date_ambiguous")).toBe(false);
+  });
+
+  it("swaps the parts when the file is month-first, instead of reading the day as the month", () => {
+    const draft = buildDraft(row("03/04/2026"), mapping, { dayFirst: false });
+    expect(draft.treatment.given_on).toBe("2026-03-04");
+    expect(draft.issues.some((i) => i.code === "date_ambiguous")).toBe(false);
   });
 });

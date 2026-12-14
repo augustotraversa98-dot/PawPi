@@ -15,8 +15,17 @@ vi.mock("@/app/api/utils/enrichment/isolatedSheet", () => ({
 
 const { parsePrivateMediaKey, createSignedMediaUrl } = await import("@/app/api/utils/mediaAccess");
 const { readSheetIsolated } = await import("@/app/api/utils/enrichment/isolatedSheet");
-const { declaredInflatedBytes, detectImportKind, parseImportFile, readImportBytes, PARSE_LIMITS } =
-  await import("./clinicImportParse");
+const {
+  declaredInflatedBytes,
+  detectImportKind,
+  findHeaderRow,
+  isPasswordProtected,
+  looksLikeDataRow,
+  parseImportFile,
+  readImportBytes,
+  sniffKind,
+  PARSE_LIMITS,
+} = await import("./clinicImportParse");
 
 const utf8 = (text) => new TextEncoder().encode(text);
 
@@ -160,20 +169,143 @@ describe("parseImportFile", () => {
   });
 
   it("reads a spreadsheet through the isolated worker, never in the server's own realm", async () => {
-    // The real helper resolves { rows }, not the array itself — mocking the array hid a bug that made every .xlsx
-    // import answer "no rows".
+    // The real helper resolves { sheets: [{ name, rows }] } with rows of cells, not the array itself — mocking the
+    // array hid a bug that made every .xlsx import answer "no rows".
     readSheetIsolated.mockResolvedValue({
-      rows: [
-        { Mascota: "Mango", Vacuna: "Antirrábica" },
-        { Mascota: "Lola", Vacuna: "Quíntuple", Lote: "A1" },
+      sheets: [
+        {
+          name: "Consultas",
+          rows: [
+            ["Mascota", "Vacuna"],
+            ["Mango", "Antirrábica"],
+            ["Lola", "Quíntuple"],
+          ],
+        },
       ],
     });
     const result = await parseImportFile({ filename: "historia.xlsx", bytes: utf8("PK...") });
     expect(readSheetIsolated).toHaveBeenCalled();
+    expect(readSheetIsolated.mock.calls[0][1]).toMatchObject({ matrix: true });
     expect(result.kind).toBe("xlsx");
-    // The headers are the union of the keys, in first-seen order: a vet's sheet leaves cells empty in row one.
-    expect(result.headers).toEqual(["Mascota", "Vacuna", "Lote"]);
+    expect(result.headers).toEqual(["Mascota", "Vacuna"]);
     expect(result.rows).toHaveLength(2);
+    expect(result.rows[1]).toMatchObject({ Mascota: "Lola", Vacuna: "Quíntuple" });
+  });
+
+  it("reads every sheet of the workbook, so Clientes / Consultas / Vacunas are not silently dropped", async () => {
+    // A clinic that splits its export across three sheets used to have the last two ignored without a word.
+    readSheetIsolated.mockResolvedValue({
+      sheets: [
+        { name: "Clientes", rows: [["Nombre", "DNI"], ["Ana Pérez", "20123456"]] },
+        { name: "Consultas", rows: [["Mascota", "Fecha"], ["Mango", "03/02/2026"], ["Lola", "04/02/2026"]] },
+        { name: "Vacunas", rows: [["Mascota", "Vacuna"], ["Mango", "Antirrábica"]] },
+      ],
+    });
+    const result = await parseImportFile({ filename: "historia.xlsx", bytes: utf8("PK...") });
+    expect(result.rows).toHaveLength(4);
+    expect(result.headers).toEqual(["Nombre", "DNI", "Mascota", "Fecha", "Vacuna"]);
+  });
+
+  it("finds the header row under a title, which is how half the real exports arrive", async () => {
+    // Row 1 is the clinic's name, row 2 the date range, row 3 blank, row 4 the actual headers.
+    readSheetIsolated.mockResolvedValue({
+      sheets: [
+        {
+          name: "Hoja1",
+          rows: [
+            ["VETERINARIA SAN ROQUE", null, null],
+            ["Listado de consultas 01/01/2026 - 14/12/2026", null, null],
+            [null, null, null],
+            ["Nombre", "Mascota", "Fecha"],
+            ["Ana Pérez", "Mango", "03/02/2026"],
+          ],
+        },
+      ],
+    });
+    const result = await parseImportFile({ filename: "historia.xlsx", bytes: utf8("PK...") });
+    expect(result.headers).toEqual(["Nombre", "Mascota", "Fecha"]);
+    expect(result.rows).toHaveLength(1);
+  });
+
+  it("reads what the BYTES say the file is, whatever the clinic called it", () => {
+    expect(sniffKind(utf8("%PDF-1.7"))).toBe("pdf");
+    expect(sniffKind(new Uint8Array([0xff, 0xd8, 0xff, 0xe0]))).toBe("image");
+    expect(sniffKind(new Uint8Array([0x89, 0x50, 0x4e, 0x47]))).toBe("image");
+    expect(sniffKind(utf8("GIF89a"))).toBe("image");
+    expect(sniffKind(new Uint8Array([0x50, 0x4b, 0x03, 0x04]))).toBe("zip");
+    expect(sniffKind(utf8("Nombre,DNI"))).toBeNull();
+    expect(sniffKind(new Uint8Array(2))).toBeNull();
+  });
+
+  it("refuses a PDF or a photo that was renamed .xlsx or .csv, instead of inventing rows", async () => {
+    // Both used to parse into dozens of empty rows, which reads to a vet as "PawPi lost my data".
+    const renamedPdf = await parseImportFile({ filename: "historia.xlsx", bytes: utf8("%PDF-1.7 ...") });
+    expect(renamedPdf.error).toBe("kind_not_supported_yet");
+    expect(readSheetIsolated).not.toHaveBeenCalled();
+    const renamedJpeg = await parseImportFile({ filename: "carnet.csv", bytes: new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 1, 2, 3, 4]) });
+    expect(renamedJpeg.error).toBe("kind_not_supported_yet");
+  });
+
+  it("will not read a zip export as if it were a CSV", async () => {
+    const result = await parseImportFile({ filename: "export.csv", bytes: new Uint8Array([0x50, 0x4b, 0x03, 0x04, 1, 2, 3, 4]) });
+    expect(result.error).toBe("kind_unknown");
+  });
+
+  it("says a workbook is password-protected rather than just unreadable", async () => {
+    // A compound file (D0 CF 11 E0) holding an "EncryptedPackage" stream, the stream name in UTF-16LE.
+    const name = [..."EncryptedPackage"].flatMap((c) => [c.charCodeAt(0), 0]);
+    const locked = new Uint8Array([0xd0, 0xcf, 0x11, 0xe0, 0xa1, 0xb1, 0x1a, 0xe1, ...new Array(500).fill(0), ...name]);
+    expect(isPasswordProtected(locked)).toBe(true);
+    expect(isPasswordProtected(utf8("PK\u0003\u0004 an ordinary workbook"))).toBe(false);
+    const result = await parseImportFile({ filename: "historia.xlsx", bytes: locked });
+    expect(result.error).toBe("file_locked");
+    expect(readSheetIsolated).not.toHaveBeenCalled();
+  });
+
+  it("says so when it recognises not one column, instead of showing rows of nothing", async () => {
+    const result = await parseImportFile({ filename: "ventas.csv", bytes: utf8("Factura,Importe,IVA\n0001,1200,21\n") });
+    expect(result.error).toBe("no_columns_recognised");
+    // The headers come back, so the panel can say WHICH columns it could not place.
+    expect(result.headers).toEqual(["Factura", "Importe", "IVA"]);
+  });
+
+  it("refuses a file exported with no header row, instead of reading a patient as the column names", async () => {
+    // A real rotos/ case: the first record became the headers, so "Bordetella" was mapped as a phone column and 24
+    // records were imported as nonsense under confident-looking field names.
+    const noHeaders = "Ezequiel Toledo,99506145,etoledo71@example.com,Bianca,Perro,Bordetella,24/08/2014\nAna Ruiz,20111222,ana@example.com,Mango,Perro,Quíntuple,25/09/2015\n";
+    const result = await parseImportFile({ filename: "sin_encabezados.csv", bytes: utf8(noHeaders) });
+    expect(result.error).toBe("no_headers");
+  });
+
+  it("knows a row of values from a row of column names", () => {
+    expect(looksLikeDataRow(["Ezequiel Toledo", "99506145", "etoledo71@example.com", "24/08/2014"])).toBe(true);
+    expect(looksLikeDataRow(["Nombre", "DNI", "Email", "Fecha de nacimiento"])).toBe(false);
+    expect(looksLikeDataRow(["Mascota", "Vacuna"])).toBe(false);
+    // One date among a dozen labels is a column called "2026", not a data row.
+    expect(looksLikeDataRow(["Nombre", "Mascota", "Vacuna", "Lote", "Observaciones", "01/2026"])).toBe(false);
+    expect(looksLikeDataRow([])).toBe(false);
+  });
+
+  it("scores candidate header rows and ignores titles and sentences above them", () => {
+    expect(findHeaderRow([["Nombre", "Mascota"], ["Ana", "Mango"]])).toBe(0);
+    expect(
+      findHeaderRow([
+        ["VETERINARIA SAN ROQUE", null],
+        ["Listado al 14/12/2026", null],
+        ["Nombre", "Mascota", "Fecha"],
+        ["Ana", "Mango", "03/02/2026"],
+      ]),
+    ).toBe(2);
+    // A row of prose is data, not a header row, however many cells it fills.
+    expect(
+      findHeaderRow([
+        [`El paciente ${"x".repeat(130)}`, "otra celda"],
+        ["Nombre", "Mascota"],
+      ]),
+    ).toBe(1);
+    // Nothing recognisable anywhere: fall back to the first row rather than guessing.
+    expect(findHeaderRow([["a", "b"], ["c", "d"]])).toBe(0);
+    expect(findHeaderRow([])).toBe(0);
   });
 
   it("tells the panel a PDF or a photo is not read yet, instead of failing", async () => {
@@ -188,7 +320,7 @@ describe("parseImportFile", () => {
   });
 
   it("answers no rows when the sheet reader hands back a shape it does not expect", async () => {
-    // Belt and braces for the bug above: an array, or anything but { rows }, must not read as a full sheet.
+    // Belt and braces for the bug above: an array, or anything but { sheets }, must not read as a full sheet.
     readSheetIsolated.mockResolvedValue([{ Mascota: "Mango" }]);
     expect((await parseImportFile({ filename: "x.xlsx", bytes: utf8("PK") })).error).toBe("file_empty");
   });
@@ -224,6 +356,31 @@ describe("parseImportFile", () => {
     expect(result.rows[0].Nombre).toBe("Muñoz");
   });
 
+  it("does not fall back to Windows-1252 just because a UTF-8 file contains a replacement character", async () => {
+    // The old sniff looked for U+FFFD in the decoded text. A clinic whose own data already holds one (their previous
+    // system mangled it years ago) had the WHOLE file re-read as 1252, turning every ñ and á into mojibake.
+    const result = await parseImportFile({
+      filename: "c.csv",
+      bytes: utf8("Nombre,Obs\nMuñoz,dato roto \ufffd de su sistema anterior\n"),
+    });
+    expect(result.rows[0].Nombre).toBe("Muñoz");
+    expect(result.rows[0].Obs).toContain("\ufffd");
+  });
+
+  it("reads a UTF-16 export, which is what some Windows systems write by default", async () => {
+    const text = "Nombre,Mascota\nMuñoz,Luna\n";
+    const bytes = new Uint8Array(2 + text.length * 2);
+    bytes[0] = 0xff;
+    bytes[1] = 0xfe;
+    for (let i = 0; i < text.length; i += 1) {
+      bytes[2 + i * 2] = text.charCodeAt(i) & 0xff;
+      bytes[2 + i * 2 + 1] = text.charCodeAt(i) >> 8;
+    }
+    const result = await parseImportFile({ filename: "c.csv", bytes });
+    expect(result.headers).toEqual(["Nombre", "Mascota"]);
+    expect(result.rows[0].Nombre).toBe("Muñoz");
+  });
+
   it("refuses a spreadsheet that says it unpacks to hundreds of megabytes", async () => {
     const bomb = zipDeclaring(PARSE_LIMITS.maxInflatedBytes + 1);
     const result = await parseImportFile({ filename: "bomb.xlsx", bytes: bomb });
@@ -233,7 +390,9 @@ describe("parseImportFile", () => {
   });
 
   it("lets an ordinary spreadsheet through", async () => {
-    readSheetIsolated.mockResolvedValue({ rows: [{ Mascota: "Mango" }] });
+    readSheetIsolated.mockResolvedValue({
+      sheets: [{ name: "Hoja1", rows: [["Nombre", "Mascota"], ["Ana", "Mango"]] }],
+    });
     const ordinary = zipDeclaring(2 * 1024 * 1024);
     const result = await parseImportFile({ filename: "ok.xlsx", bytes: ordinary });
     expect(result.error).toBeUndefined();
@@ -253,7 +412,15 @@ describe("parseImportFile", () => {
 
   it("caps the rows and says so, so one huge export cannot fill the table", async () => {
     readSheetIsolated.mockResolvedValue({
-      rows: Array.from({ length: PARSE_LIMITS.maxRows + 5 }, (_, i) => ({ Mascota: `Pet ${i}` })),
+      sheets: [
+        {
+          name: "Hoja1",
+          rows: [
+            ["Nombre", "Mascota"],
+            ...Array.from({ length: PARSE_LIMITS.maxRows + 5 }, (_, i) => [`Dueño ${i}`, `Pet ${i}`]),
+          ],
+        },
+      ],
     });
     const result = await parseImportFile({ filename: "big.xlsx", bytes: utf8("PK...") });
     expect(result.rows).toHaveLength(PARSE_LIMITS.maxRows);

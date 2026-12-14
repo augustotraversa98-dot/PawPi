@@ -4,7 +4,8 @@ import { requireProviderRole, ALL_PROVIDER_ROLES } from "@/app/api/utils/provide
 import { resolveUserId } from "@/app/api/utils/currentUser";
 import { withRequestContext } from "@/app/api/utils/requestContext";
 import { clinicUnavailableResponse, isMissingClinicTable } from "@/app/api/utils/clinicFile";
-import { buildDraft, guessMapping, mappedShape, summarize } from "@/app/api/utils/clinicImportMapping";
+import { buildDraft,
+  inferDateOrder, guessMapping, mappedShape, summarize } from "@/app/api/utils/clinicImportMapping";
 import { parseImportFile, readImportBytes } from "@/app/api/utils/clinicImportParse";
 import { enforceRateLimit } from "@/app/api/utils/rateLimit";
 
@@ -65,7 +66,11 @@ const PARSE_ERRORS = {
   file_unreadable: "That file couldn't be read.",
   file_too_big_unpacked: "That file unpacks to far more than we can read. Export it again as a CSV.",
   file_empty: "That file has no rows.",
-  no_headers: "That file has no column headings in its first row.",
+  no_headers:
+    "We couldn't find the column headings: that file's first row is already a record. Export it again with the column names on top.",
+  no_columns_recognised:
+    "We couldn't recognise a single column in that file. Check it is the clients or history export, not a report or a scan.",
+  file_locked: "That file is password-protected. Save a copy without the password and send that one.",
 };
 
 async function POST(request, { params }) {
@@ -110,7 +115,9 @@ async function POST(request, { params }) {
     // 3. Guess the columns and read every row. Still nothing written.
     const { mapping, ambiguous, unmapped } = guessMapping(parsed.headers);
     const shape = mappedShape(mapping);
-    const drafts = parsed.rows.map((row) => buildDraft(row, mapping));
+    // One file, one date order: worked out from the whole file before a single row is read (utils: inferDateOrder).
+    const dayFirst = inferDateOrder(parsed.rows, mapping);
+    const drafts = parsed.rows.map((row) => buildDraft(row, mapping, { dayFirst }));
     const summary = summarize(drafts);
 
     // 4. Store the import and its rows. The clinic file itself is untouched until the vet commits.

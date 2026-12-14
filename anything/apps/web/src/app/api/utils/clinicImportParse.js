@@ -12,6 +12,7 @@
 
 import { createSignedMediaUrl, parsePrivateMediaKey } from "@/app/api/utils/mediaAccess";
 import { readSheetIsolated } from "@/app/api/utils/enrichment/isolatedSheet";
+import { guessMapping } from "@/app/api/utils/clinicImportMapping";
 import { IMPORT_LIMITS } from "@/app/api/utils/clinicImportMapping";
 
 // Keys a hostile file must never set on a row object. The spreadsheet worker already drops these; the CSV parser
@@ -93,6 +94,44 @@ export function declaredInflatedBytes(bytes) {
   return total;
 }
 
+/** A workbook saved with a password: a compound file (D0 CF 11 E0) carrying an "EncryptedPackage" stream. */
+export function isPasswordProtected(bytes) {
+  if (!bytes || bytes.length < 8) return false;
+  if (!(bytes[0] === 0xd0 && bytes[1] === 0xcf && bytes[2] === 0x11 && bytes[3] === 0xe0)) return false;
+  const needle = "EncryptedPackage";
+  const window = bytes.subarray(0, Math.min(bytes.length, 8192));
+  // The stream name is UTF-16LE in the directory: every other byte is zero.
+  for (let i = 0; i + needle.length * 2 <= window.length; i += 1) {
+    let hit = true;
+    for (let j = 0; j < needle.length; j += 1) {
+      if (window[i + j * 2] !== needle.charCodeAt(j) || window[i + j * 2 + 1] !== 0) {
+        hit = false;
+        break;
+      }
+    }
+    if (hit) return true;
+  }
+  return false;
+}
+
+/**
+ * What the BYTES say the file is, whatever it is called: "pdf", "image", "zip" or null.
+ *
+ * A clinic renames things. A PDF called .xlsx and a photo called .csv both used to parse into rows of nonsense — 40
+ * "empty rows" instead of one honest sentence — so the name alone is not enough.
+ */
+export function sniffKind(bytes) {
+  if (!bytes || bytes.length < 4) return null;
+  const [a, b, c, d] = bytes;
+  if (a === 0x25 && b === 0x50 && c === 0x44 && d === 0x46) return "pdf"; // %PDF
+  if (a === 0xff && b === 0xd8 && c === 0xff) return "image"; // JPEG
+  if (a === 0x89 && b === 0x50 && c === 0x4e && d === 0x47) return "image"; // PNG
+  if (a === 0x47 && b === 0x49 && c === 0x46) return "image"; // GIF
+  // A .xlsx IS a zip, so a zip only tells us something when the name did not say xlsx; the caller decides.
+  if (a === 0x50 && b === 0x4b && (c === 0x03 || c === 0x05 || c === 0x07)) return "zip";
+  return null;
+}
+
 /** csv | xlsx | pdf | image | unknown, from the filename first and the mime type second. */
 export function detectImportKind({ filename, mimeType } = {}) {
   const name = String(filename || "").toLowerCase();
@@ -120,19 +159,34 @@ export async function readImportBytes(key, providerId) {
 }
 
 /**
- * The file's text. UTF-8 first; where that leaves replacement characters, Windows-1252 instead.
+ * The file's text. UTF-16 by its byte-order mark, then strict UTF-8, then Windows-1252.
  *
  * An export written by an older Excel on Windows is Latin-1, and decoding it as UTF-8 turns "Muñoz" into "Mu?oz" —
- * a name, silently corrupted, in a medical record. A real UTF-8 file never decodes to U+FFFD, so its presence is
- * the signal; windows-1252 maps every byte, so the second attempt cannot fail.
+ * a name, silently corrupted, in a medical record. So the encoding has to be decided, not assumed.
+ *
+ * It is decided by DECODING STRICTLY, not by looking for U+FFFD in the result. A clinic's export can legitimately
+ * contain U+FFFD, because the system before it already lost those characters; a real file of ours had five such
+ * cells, and the old check read them as proof that the file was not UTF-8, re-read the whole thing as Windows-1252
+ * and turned every "Próxima dosis" into "PrÃ³xima dosis" — a column that then matched no field, so every next-dose
+ * date in the file was dropped. Strict decoding cannot make that mistake: the bytes of U+FFFD (EF BF BD) are valid
+ * UTF-8 and survive, while a real Latin-1 byte makes the decoder throw and we fall back.
  */
 function decodeText(bytes) {
-  const utf8 = new TextDecoder("utf-8").decode(bytes);
-  if (!utf8.includes("\uFFFD")) return utf8;
+  if (bytes.length >= 2) {
+    const [b0, b1] = bytes;
+    if ((b0 === 0xff && b1 === 0xfe) || (b0 === 0xfe && b1 === 0xff)) {
+      try {
+        return new TextDecoder(b0 === 0xff ? "utf-16le" : "utf-16be").decode(bytes);
+      } catch {
+        /* fall through to the byte encodings */
+      }
+    }
+  }
   try {
-    return new TextDecoder("windows-1252").decode(bytes);
+    return new TextDecoder("utf-8", { fatal: true }).decode(bytes);
   } catch {
-    return utf8;
+    // windows-1252 maps every byte, so this cannot fail.
+    return new TextDecoder("windows-1252").decode(bytes);
   }
 }
 
@@ -157,19 +211,92 @@ async function parseCsv(bytes) {
   return { headers, rows };
 }
 
-async function parseSheet(bytes) {
-  // readSheetIsolated resolves { rows }, not the array itself.
-  // One row past the cap, so "there were more" is a fact rather than a guess (the cap used to be applied first, which
-  // made `truncated` permanently false and cut 6,000 rows to 5,000 in silence).
-  const result = await readSheetIsolated(Buffer.from(bytes), { maxRows: PARSE_LIMITS.maxRows + 1 });
-  const list = (Array.isArray(result?.rows) ? result.rows : []).map(cleanRow);
-  // The worker returns objects keyed by the header cell, so the headers are the union of the keys, in first-seen
-  // order (a vet's sheet often leaves a cell empty in the first row).
-  const headers = [];
-  for (const row of list) {
-    for (const key of Object.keys(row ?? {})) if (!headers.includes(key)) headers.push(key);
+/** How far down a sheet a header row may hide, under a clinic's name, a date or a blank line. */
+const HEADER_SEARCH_ROWS = 15;
+
+const cellText = (value) => (value === null || value === undefined ? "" : String(value).trim());
+
+/**
+ * Which row of a sheet holds the column names.
+ *
+ * A real export from an old system opened with "VETERINARIA … S.R.L." in row 1, a date in row 2, nothing in row 3 and
+ * the headers in row 4. Reading row 1 as the headers made every one of its 150 rows come back empty: the import said
+ * "150 empty rows" about a file that was perfectly good. So the header row is CHOSEN: of the first rows, the one whose
+ * cells name the most fields we know (utils/clinicImportMapping.js), and a title line names none.
+ */
+const DATA_SHAPED = [
+  /^\d{1,4}[/.\-]\d{1,2}[/.\-]\d{1,4}$/, // a date, written any of the five ways a clinic writes it
+  /^[^\s@]+@[^\s@]+\.[^\s@]+$/, // an e-mail address
+  /^[+(]?[\d][\d\s().\-]{6,}$/, // a telephone number
+  /^\d{4,}$/, // a document number, a microchip, an id
+  /^\$?\s?-?\d{1,3}([.,]\d{3})*([.,]\d+)?$/, // money or a weight
+];
+
+/**
+ * Does this row hold VALUES rather than column names?
+ *
+ * A file exported with no header row at all used to have its first patient read as the column names: "Bordetella"
+ * became a phone column and the vet's 24 records were imported as nonsense. A cell that is a date, an e-mail, a
+ * phone number or a bare amount is data, and column names are never any of those.
+ */
+export function looksLikeDataRow(cells = []) {
+  const filled = cells.map(cellText).filter(Boolean);
+  if (filled.length < 2) return false;
+  const dataish = filled.filter((c) => DATA_SHAPED.some((re) => re.test(c))).length;
+  return dataish >= 2 || dataish / filled.length >= 0.34;
+}
+
+export function findHeaderRow(rows = []) {
+  let best = { index: 0, score: -1, filled: 0 };
+  for (let i = 0; i < Math.min(rows.length, HEADER_SEARCH_ROWS); i += 1) {
+    const cells = (rows[i] ?? []).map(cellText);
+    const filled = cells.filter(Boolean).length;
+    if (filled < 2) continue;
+    // Only a row of short labels can be a header row; a row of sentences, or of values, is data.
+    if (cells.some((c) => c.length > 120)) continue;
+    if (looksLikeDataRow(cells)) continue;
+    const { mapping } = guessMapping(cells.filter(Boolean));
+    const score = Object.keys(mapping ?? {}).length;
+    if (score > best.score || (score === best.score && filled > best.filled)) best = { index: i, score, filled };
   }
-  return { headers, rows: list };
+  return best.score <= 0 ? 0 : best.index;
+}
+
+/** One sheet's rows of cells → objects keyed by its own header row. */
+function sheetToObjects(rows = []) {
+  const headerIndex = findHeaderRow(rows);
+  const headers = (rows[headerIndex] ?? []).map((c, i) => cellText(c) || `col_${i + 1}`);
+  const out = [];
+  for (const row of rows.slice(headerIndex + 1)) {
+    const object = {};
+    headers.forEach((header, i) => {
+      if (BLOCKED_KEYS.has(header)) return;
+      const value = row?.[i];
+      if (value === null || value === undefined || value === "") return;
+      object[header.slice(0, 200)] = value;
+    });
+    if (Object.keys(object).length > 0) out.push(object);
+  }
+  return { headers: headers.filter((h) => !BLOCKED_KEYS.has(h)), rows: out };
+}
+
+async function parseSheet(bytes) {
+  // EVERY sheet, as rows of cells: a clinic that splits Clientes / Consultas / Vacunas across three sheets used to
+  // have the last two ignored in silence. One row past the cap, so "there were more" is a fact rather than a guess
+  // (the cap used to be applied first, which made `truncated` permanently false and cut 6,000 rows to 5,000).
+  const result = await readSheetIsolated(Buffer.from(bytes), { maxRows: PARSE_LIMITS.maxRows + 1, matrix: true });
+  const sheets = Array.isArray(result?.sheets) ? result.sheets : [];
+  const headers = [];
+  const rows = [];
+  for (const sheet of sheets) {
+    const part = sheetToObjects(Array.isArray(sheet?.rows) ? sheet.rows : []);
+    for (const header of part.headers) if (header && !headers.includes(header)) headers.push(header);
+    for (const row of part.rows) {
+      rows.push(cleanRow(row));
+      if (rows.length > PARSE_LIMITS.maxRows) return { headers, rows };
+    }
+  }
+  return { headers, rows };
 }
 
 /**
@@ -184,6 +311,18 @@ export async function parseImportFile({ bytes, filename, mimeType } = {}) {
   }
   if (kind === "unknown") return { kind, headers: [], rows: [], error: "kind_unknown" };
   if (!bytes || bytes.byteLength === 0) return { kind, headers: [], rows: [], error: "file_unreadable" };
+
+  // The name says spreadsheet, the bytes say otherwise.
+  const sniffed = sniffKind(bytes);
+  if (sniffed === "pdf" || sniffed === "image") {
+    return { kind: sniffed, headers: [], rows: [], error: "kind_not_supported_yet" };
+  }
+  if (kind === "csv" && sniffed === "zip") return { kind: "unknown", headers: [], rows: [], error: "kind_unknown" };
+  // A password-protected workbook is a compound file holding an "EncryptedPackage" stream. Saying so is worth a lot
+  // more to a vet than "that file couldn't be read".
+  if (kind === "xlsx" && isPasswordProtected(bytes)) {
+    return { kind, headers: [], rows: [], error: "file_locked" };
+  }
   if (kind === "xlsx") {
     const inflated = declaredInflatedBytes(bytes);
     if (inflated !== null && inflated > PARSE_LIMITS.maxInflatedBytes) {
@@ -195,6 +334,14 @@ export async function parseImportFile({ bytes, filename, mimeType } = {}) {
     const { headers, rows } = kind === "csv" ? await parseCsv(bytes) : await parseSheet(bytes);
     if (rows.length === 0) return { kind, headers, rows: [], error: "file_empty" };
     if (headers.length === 0) return { kind, headers: [], rows: [], error: "no_headers" };
+    // The "headers" are a patient's data: this file was exported without a header row, so every column name we would
+    // use is really someone's record. Reading it would import nonsense under confident-looking field names.
+    if (looksLikeDataRow(headers)) return { kind, headers, rows: [], error: "no_headers" };
+    // Columns we cannot place at all: this is not a client list, and saying so beats showing the vet rows of
+    // nothing. One recognisable column is enough to carry on — the vet places the rest themselves.
+    if (Object.keys(guessMapping(headers).mapping ?? {}).length === 0) {
+      return { kind, headers, rows: [], error: "no_columns_recognised" };
+    }
     return {
       kind,
       headers: headers.slice(0, IMPORT_LIMITS.maxColumns),

@@ -4,7 +4,8 @@ import { requireProviderRole, ALL_PROVIDER_ROLES } from "@/app/api/utils/provide
 import { resolveUserId } from "@/app/api/utils/currentUser";
 import { withRequestContext } from "@/app/api/utils/requestContext";
 import { clinicUnavailableResponse, isMissingClinicTable } from "@/app/api/utils/clinicFile";
-import { IMPORT_FIELDS, buildDraft, mappedShape, summarize } from "@/app/api/utils/clinicImportMapping";
+import { IMPORT_FIELDS, buildDraft,
+  inferDateOrder, mappedShape, summarize } from "@/app/api/utils/clinicImportMapping";
 
 // One import (migration 0212).
 //   GET   ?status=&limit=&offset=  the import, with its rows: what the file said, what we read, what we could not.
@@ -126,7 +127,9 @@ async function PATCH(request, { params }) {
         WHERE import_id = ${importId} AND provider_id = ${providerId}
         ORDER BY row_number ASC
       `;
-      const drafts = rows.map((row) => buildDraft(row.raw ?? {}, mapping));
+      const raws = rows.map((row) => row.raw ?? {});
+      const dayFirst = inferDateOrder(raws, mapping);
+      const drafts = raws.map((row) => buildDraft(row, mapping, { dayFirst }));
       // One statement per CHUNK of rows: a per-row UPDATE of a 5,000-row import cannot finish inside one request.
       for (let from = 0; from < rows.length; from += ROW_CHUNK) {
         const slice = rows.slice(from, from + ROW_CHUNK);

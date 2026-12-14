@@ -244,7 +244,7 @@ function sexOf(written) {
 
 // Dates in a vet's file: 2019-07-04, 04/07/2019, 4-7-19, 04.07.2019. Day-first, because that is how Argentina writes
 // them; a value that could be either (03/04/2019) is still read day-first but FLAGGED, so the vet can say.
-export function readDate(written) {
+export function readDate(written, dayFirst = null) {
   // An .xlsx date cell arrives from the sheet reader as a SERIAL number (45432 = 2024-05-10), not as text. Excel's
   // epoch is 1899-12-30 (its 1900 leap-year bug is already baked into the serials). A bare year like 2024 is not a
   // date, so the window starts well above it.
@@ -276,8 +276,18 @@ export function readDate(written) {
   const iso = `${year}-${String(month).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
   const parsed = new Date(`${iso}T00:00:00Z`);
   if (Number.isNaN(parsed.getTime()) || parsed.getUTCDate() !== day) return { date: null, issue: "date_unreadable" };
-  // Both halves could be a day: read as day/month, but say so.
-  return day <= 12 && month <= 12 && day !== month ? { date: iso, issue: "date_ambiguous" } : { date: iso };
+  // Both halves could be a day. If the FILE has already told us its order (see inferDateOrder), use it and say
+  // nothing: flagging 3,453 rows of a 4,900-row export, all written the same way, is noise a vet cannot work through.
+  if (day > 12 || month > 12 || day === month) return { date: iso };
+  if (dayFirst === true) return { date: iso };
+  if (dayFirst === false) {
+    const swapped = `${year}-${String(day).padStart(2, "0")}-${String(month).padStart(2, "0")}`;
+    const probe = new Date(`${swapped}T00:00:00Z`);
+    return Number.isNaN(probe.getTime()) || probe.getUTCDate() !== month
+      ? { date: null, issue: "date_unreadable" }
+      : { date: swapped };
+  }
+  return { date: iso, issue: "date_ambiguous" };
 }
 
 const TREATMENT_KIND_WORDS = {
@@ -313,7 +323,43 @@ function treatmentKind(row, mapping, name) {
  *             proposals: the vet confirms them, and the write routes only store what is confirmed.
  *   blocking  true when the row cannot be imported at all (no animal and no person in it).
  */
-export function buildDraft(row = {}, mapping = {}) {
+const DATE_FIELDS = Object.freeze([
+  "patient.birth_date",
+  "visit.visit_date",
+  "treatment.given_on",
+  "treatment.next_due_on",
+]);
+
+/**
+ * Which way round THIS file writes a date: true for day first, false for month first, null when it never says.
+ *
+ * One system wrote the file, so one order runs through all of it. A single value with a number above 12 in one
+ * position settles it for every other row, which is what turns thousands of "is this March or April?" flags into
+ * none. If the file contradicts itself we stay with null and keep flagging, because then it really is a question.
+ */
+export function inferDateOrder(rows = [], mapping = {}) {
+  let dayFirst = null;
+  for (const row of rows) {
+    for (const field of DATE_FIELDS) {
+      const value = rawCell(row, mapping, field);
+      if (typeof value === "number") continue;
+      const m = /^(\d{1,2})[/.\-](\d{1,2})[/.\-](\d{2,4})$/.exec(String(value ?? "").trim());
+      if (!m) continue;
+      const first = Number(m[1]);
+      const second = Number(m[2]);
+      if (first > 12 && second <= 12) {
+        if (dayFirst === false) return null; // the file disagrees with itself
+        dayFirst = true;
+      } else if (second > 12 && first <= 12) {
+        if (dayFirst === true) return null;
+        dayFirst = false;
+      }
+    }
+  }
+  return dayFirst;
+}
+
+export function buildDraft(row = {}, mapping = {}, { dayFirst = null } = {}) {
   const issues = [];
   const proposed = {};
   const note = (field, code, value) => issues.push(value == null ? { field, code } : { field, code, value });
@@ -330,7 +376,7 @@ export function buildDraft(row = {}, mapping = {}) {
     // The RAW value, because an .xlsx date is a number and String()ing it first would hide that.
     const raw = rawCell(row, mapping, field);
     if (raw === null || raw === undefined || raw === "") return null;
-    const { date, issue } = readDate(raw);
+    const { date, issue } = readDate(raw, dayFirst);
     if (issue) note(field, issue, raw);
     return date;
   };
