@@ -1,4 +1,4 @@
-// Quick add drafts and history, on this phone, per signed-in user (AsyncStorage, like voiceConsent and voiceMode; sign-out
+// Quick add drafts and history, on this phone, per signed-in user (AsyncStorage, like voiceConsent; sign-out
 // and account deletion remove them, see utils/accountStorage).
 //
 //   draft      what was said (and, after Review, the proposal with the owner's edits and answers), saved as it changes, so
