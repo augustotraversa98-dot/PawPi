@@ -8,6 +8,15 @@ function workbook(rows) {
   return XLSX.write(wb, { type: "buffer", bookType: "xlsx" });
 }
 
+/** A workbook of several named sheets, each given as rows of cells. */
+function multiSheetWorkbook(sheets) {
+  const wb = XLSX.utils.book_new();
+  for (const [name, rows] of Object.entries(sheets)) {
+    XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(rows), name);
+  }
+  return XLSX.write(wb, { type: "buffer", bookType: "xlsx" });
+}
+
 describe("readSheetIsolated", () => {
   it("reads the first sheet's rows in a worker, capped at maxRows", async () => {
     const buf = workbook([
@@ -41,5 +50,34 @@ describe("readSheetIsolated", () => {
 
   it("rejects when the parser cannot be loaded", async () => {
     await expect(readSheetIsolated(workbook([{ a: 1 }]), { maxRows: 10, xlsxPath: "/nope/xlsx.js" })).rejects.toThrow();
+  });
+
+  it("hands back EVERY sheet as rows of cells in matrix mode, which is how a clinic export is read", async () => {
+    // Without this the importer saw only the first sheet, and only from its first row — a clinic that writes a title
+    // above the headers, or splits Clientes / Consultas across sheets, lost most of its file in silence.
+    const buf = multiSheetWorkbook({
+      Clientes: [
+        ["VETERINARIA SAN ROQUE", null],
+        ["Nombre", "DNI"],
+        ["Ana Pérez", "20123456"],
+      ],
+      Consultas: [
+        ["Mascota", "Fecha"],
+        ["Mango", "03/02/2026"],
+      ],
+    });
+    const { sheets } = await readSheetIsolated(buf, { maxRows: 100, matrix: true });
+    expect(sheets.map((s) => s.name)).toEqual(["Clientes", "Consultas"]);
+    expect(sheets[0].rows[1]).toEqual(["Nombre", "DNI"]);
+    expect(sheets[1].rows).toEqual([
+      ["Mascota", "Fecha"],
+      ["Mango", "03/02/2026"],
+    ]);
+  });
+
+  it("still answers with keyed rows when matrix mode is not asked for, which the enrichment reader relies on", async () => {
+    const { rows, sheets } = await readSheetIsolated(workbook([{ Service: "Bath", Price: 12000 }]), { maxRows: 10 });
+    expect(rows).toEqual([{ Service: "Bath", Price: 12000 }]);
+    expect(sheets).toBeUndefined();
   });
 });
