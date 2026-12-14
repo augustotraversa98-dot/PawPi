@@ -426,6 +426,9 @@ describe('the limit catalog', () => {
       'visit_summary',
       'visit_summary_all_daily',
       'visit_summary_daily',
+      'voice_agent_session',
+      'voice_agent_session_all_daily',
+      'voice_agent_session_daily',
     ]);
   });
 
