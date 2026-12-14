@@ -8,6 +8,9 @@
 
 import { fetchQuestionAudio } from "@/utils/smartEntry/api";
 
+// What /api/smart-entry/speak reads aloud in one request (MAX_SPEAK_LENGTH, server side).
+const MAX_SPEAK_CHARS = 240;
+
 // A sound that never reports its end (a stuck player) still lets the conversation go on.
 const MAX_PLAY_MS = 30000;
 
@@ -72,22 +75,34 @@ export async function sayLine({ text, locale, petId, speak, current, cancelled =
   if (!speak || !text) return;
   // Tats: "takes too long to answer". The first sentence is made on its own (short, so it comes back first) and starts
   // playing while the rest is still being made: "Dale, anotamos eso." plays while "¿Qué día…?" is on its way.
-  const [first, rest] = splitFirstSentence(text);
-  const firstAudio = fetchQuestionAudio({ text: first, locale, petId });
-  const restAudio = rest ? fetchQuestionAudio({ text: rest, locale, petId }) : null;
-  const bytes = await firstAudio;
-  if (cancelled()) return;
-  if (bytes) await playQuestion(bytes, current, { keepMic });
-  if (!restAudio || cancelled()) return;
-  const more = await restAudio;
-  if (!more || cancelled()) return;
-  await playQuestion(more, current, { keepMic });
+  // The conversation's opening line is longer than one request may carry, so it goes in sentence-sized pieces, each
+  // already being made while the one before it plays.
+  const pieces = splitForSpeech(text);
+  const pending = pieces.map((piece) => fetchQuestionAudio({ text: piece, locale, petId }));
+  for (const audio of pending) {
+    const bytes = await audio;
+    if (cancelled()) return;
+    if (bytes) await playQuestion(bytes, current, { keepMic });
+  }
 }
 
-/** [first sentence, the rest] when the line has a short opening sentence worth saying first; else [text, ""]. */
-export function splitFirstSentence(text) {
+/**
+ * One spoken line → the pieces to make and play in order: a short first sentence so the sound starts early, then
+ * whole sentences packed up to MAX_SPEAK_CHARS (what /api/smart-entry/speak accepts in one request). A line that fits
+ * in one piece and has no short opener stays whole.
+ */
+export function splitForSpeech(text, max = MAX_SPEAK_CHARS) {
   const line = String(text || "").trim();
-  const match = line.match(/^(.{6,120}?[.!?…])\s+(\S[\s\S]*)$/);
-  if (!match) return [line, ""];
-  return [match[1].trim(), match[2].trim()];
+  if (!line) return [];
+  const sentences = line.match(/[^.!?…]+[.!?…]*\s*/g)?.map((s) => s.trim()).filter(Boolean) ?? [line];
+  const pieces = [];
+  for (const sentence of sentences) {
+    const last = pieces[pieces.length - 1];
+    // The first sentence is said on its own when it is short enough to come back fast.
+    const openerAlone = pieces.length === 1 && sentences.length > 1 && last.length <= 120;
+    if (!last || openerAlone || `${last} ${sentence}`.length > max) pieces.push(sentence);
+    else pieces[pieces.length - 1] = `${last} ${sentence}`;
+  }
+  // A sentence longer than one request on its own: cut it where it still fits.
+  return pieces.flatMap((piece) => (piece.length <= max ? [piece] : piece.match(new RegExp(`[\\s\\S]{1,${max}}`, "g")) ?? []));
 }

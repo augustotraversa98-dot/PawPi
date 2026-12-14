@@ -2,6 +2,11 @@
 // 2026-12-12: "it should feel like talking to a vet; it should ask the right questions"). AssemblyAI only hears and speaks;
 // THIS is the brain: Claude reads what the owner said so far AND what is on the pet's file, and says the next thing.
 //
+//   • IT OPENS THE CONVERSATION (Tats, 2026-12-14: "it should tell the user what to tell PawPi"). With no turns yet,
+//     Claude writes the first line against the file: it greets the owner by first name, says it is there for this pet,
+//     says plainly what is missing, recommends where to start and offers the reminder ("Veo que todavía no hay nada
+//     cargado. Te recomiendo empezar por las vacunas; si querés, te armo un recordatorio."), or, when the file already
+//     has something, asks about it by name ("¿Comió bien esta semana?"). The app's fixed line is only the fallback.
 //   • One question at a time, short and spoken. First the details missing from what the owner just said (when, how much,
 //     which product, since when), then the gaps on the file that matter for this pet ("No veo la antirrábica de Phoebe
 //     cargada. ¿Ya se la dieron?"), overdue items first. Never what is already on file and current; never twice.
@@ -20,8 +25,11 @@ import { daysBetween, weekdayName } from "./dates";
 export const MAX_TURNS = 24;
 export const MAX_TURN_LENGTH = 600;
 export const MAX_CONVERSATION_LENGTH = 6000;
-// What PawPi says in one turn: what /speak reads aloud (MAX_SPEAK_LENGTH).
+// What PawPi says in one turn: what /speak reads aloud in one request (MAX_SPEAK_LENGTH).
 export const MAX_SAY = 240;
+// The opening is longer on purpose: it greets, says what is missing and recommends a start before its question. The app
+// says it in sentence-sized pieces (utils/smartEntry/playAudio), each within MAX_SPEAK_LENGTH.
+export const MAX_OPENING_SAY = 420;
 // After this many questions the conversation closes by itself.
 export const MAX_QUESTIONS = 8;
 
@@ -45,6 +53,10 @@ export const CONVERSE_SYSTEM = [
   "Your goal: help the owner log accurate records for their pet, and gather what a vet would want to know. You never diagnose, never name a medicine or a dose to give, and never say something is nothing to worry about.",
   "Each turn: at most a few words acknowledging what they said, then exactly ONE short question (under 25 words). Spoken style, no lists, no emoji, no markdown. In Spanish use Argentine voseo.",
   "Always be warm and cordial, like a kind vet: ask with \"¿Te gustaría…?\", \"¿Me contás…?\", \"¿Podrías…?\" (EN: \"Would you like to…?\", \"Could you tell me…?\"), never a curt order or a bare \"¿Qué querés…?\".",
+  "THE OPENING (only when the conversation is empty — there are no turns yet): do not ask a blank question. Look at the file first and say, in this order: a greeting with the owner's first name when you have it; that you are PawPi's voice agent, there to help this pet, by name; what the file is missing or what stands out in it; and one recommendation of where to start, offering to set a reminder when something is overdue or absent. Then ONE question. Up to about four short sentences.",
+  "If the file is empty, say so plainly and recommend starting with the vaccines already given, offering the reminder: \"Hola Pedro, soy el agente de voz de PawPi y estoy acá para ayudar a Mango. Veo que todavía no hay nada cargado. Te recomiendo empezar por las vacunas que ya le dieron; si querés, después te armo un recordatorio. ¿Me contás cuáles se dio?\".",
+  "If the file already has something, greet and ask about the pet with something real from it, and offer a choice of how much to cover: \"Hola Pedro, contame de Mango. ¿Comió bien esta semana? ¿Querés repasar la semana o un día en particular?\".",
+  "After the opening, every later turn is at most a few words plus ONE question, as above.",
   "What to ask, in order:",
   "1. Details missing from what the owner just told you that the record or a vet needs: when (date), how much / which dose, which product or vaccine, how often, since when, how it has changed, whether a vet saw it.",
   "2. Then gaps on the pet's file that matter for its species and age, overdue items first, by name: e.g. \"No veo la antirrábica de Phoebe cargada. ¿Ya se la dieron? ¿Cuándo?\". Offer to add it; do not lecture.",
@@ -63,9 +75,19 @@ const plain = (value, max) =>
     .trim()
     .slice(0, max);
 
-/** turns from the app → [{ who: "pawpi"|"owner", text }] or null when not usable. */
+/** "Pedro Gómez" → "Pedro": the greeting uses a first name, never the full one. Empty when there is nothing usable. */
+export function firstName(value) {
+  const word = plain(value, 80).split(" ")[0] || "";
+  return /^[\p{L}][\p{L}'’-]{0,29}$/u.test(word) ? word : "";
+}
+
+/**
+ * turns from the app → [{ who: "pawpi"|"owner", text }] or null when not usable.
+ * An empty array is the OPENING: PawPi speaks first, before the owner has said anything.
+ */
 export function readTurns(value) {
-  if (!Array.isArray(value) || value.length === 0 || value.length > MAX_TURNS) return null;
+  if (!Array.isArray(value) || value.length > MAX_TURNS) return null;
+  if (value.length === 0) return [];
   const turns = [];
   let total = 0;
   for (const turn of value) {
@@ -76,6 +98,7 @@ export function readTurns(value) {
     total += text.length;
     if (text) turns.push({ who: turn.who, text });
   }
+  // Once the conversation has started it must carry the owner's words: a transcript of PawPi alone is not one.
   if (total > MAX_CONVERSATION_LENGTH || !turns.some((t) => t.who === "owner")) return null;
   return turns;
 }
@@ -122,9 +145,10 @@ function ageOf(pet, today) {
 }
 
 /** The user message: the calendar, the pet and its file, then the conversation as data. */
-export function buildConverseMessage({ pet, topics, turns, locale, today }) {
+export function buildConverseMessage({ pet, topics, turns, locale, today, owner }) {
   const asked = turns.filter((t) => t.who === "pawpi").length;
   const name = plain(pet?.name, 60) || "the pet";
+  const ownerName = firstName(owner);
   const facts = [plain(pet?.species, 30), plain(pet?.breed, 40), ageOf(pet, today), plain(pet?.sex || pet?.gender, 12)].filter(Boolean);
   const file = Object.keys(LABEL)
     .map((key) => fileLine(key, topics?.[key], today))
@@ -133,25 +157,28 @@ export function buildConverseMessage({ pet, topics, turns, locale, today }) {
   return [
     `Today is ${today} (${weekdayName(today)}).`,
     `Speak ${locale === "en" ? "English" : "Spanish (Argentina, voseo)"}.`,
+    ownerName ? `The owner's first name: "${ownerName}". Greet them by it in the opening.` : "The owner's name is unknown: greet them without a name.",
     `The pet: "${name}"${facts.length ? ` (${facts.join(", ")})` : ""}.`,
     "<pet_file>",
     ...(file.length ? file : ["Nothing on file yet."]),
     "</pet_file>",
-    `Questions asked so far: ${asked} of at most ${MAX_QUESTIONS}.${asked >= MAX_QUESTIONS - 1 ? " Close now." : ""}`,
+    turns.length === 0
+      ? "Nothing has been said yet. Write THE OPENING, as described above."
+      : `Questions asked so far: ${asked} of at most ${MAX_QUESTIONS}.${asked >= MAX_QUESTIONS - 1 ? " Close now." : ""}`,
     "<conversation>",
     ...conversation,
     "</conversation>",
   ].join("\n");
 }
 
-/** A line PawPi can say: plain, one or two sentences, at most MAX_SAY characters (cut at a sentence when longer). */
-export function checkSay(value) {
+/** A line PawPi can say: plain, at most `max` characters (cut at a sentence when longer). */
+export function checkSay(value, max = MAX_SAY) {
   const text = plain(String(value ?? "").replace(/[*_#`>|]/g, " "), 2000);
   if (!text) return null;
-  if (text.length <= MAX_SAY) return text;
-  const cut = text.slice(0, MAX_SAY);
+  if (text.length <= max) return text;
+  const cut = text.slice(0, max);
   const end = Math.max(cut.lastIndexOf("?"), cut.lastIndexOf("."), cut.lastIndexOf("!"));
-  return end > 40 ? cut.slice(0, end + 1) : `${cut.slice(0, MAX_SAY - 1).trim()}…`;
+  return end > 40 ? cut.slice(0, end + 1) : `${cut.slice(0, max - 1).trim()}…`;
 }
 
 // Haiku: a spoken reply has to come fast (Sonnet took ~6 s per turn on build 49; Tats: "takes too long to answer").
@@ -164,7 +191,7 @@ export function converseModel() {
 }
 
 /**
- * nextTurn({ pet, topics, turns, locale, today }, opts) → { say, done } | { degraded: true }. WRITES NOTHING.
+ * nextTurn({ pet, topics, turns, locale, today, owner }, opts) → { say, done } | { degraded: true }. WRITES NOTHING.
  */
 export async function nextTurn(context, opts = {}) {
   const cfg = anthropicConfig();
@@ -177,12 +204,14 @@ export async function nextTurn(context, opts = {}) {
       system: CONVERSE_SYSTEM,
       message: buildConverseMessage(context),
       tool: CONVERSE_TOOL,
-      maxTokens: 300,
+      maxTokens: 400,
     });
-    const say = checkSay(raw?.say);
+    const opening = context.turns.length === 0;
+    const say = checkSay(raw?.say, opening ? MAX_OPENING_SAY : MAX_SAY);
     if (!say) return { degraded: true };
     const asked = context.turns.filter((t) => t.who === "pawpi").length;
-    return { say, done: raw.done === true || asked >= MAX_QUESTIONS };
+    // The opening never closes the conversation: nobody has said anything to close.
+    return { say, done: !opening && (raw.done === true || asked >= MAX_QUESTIONS) };
   } catch {
     return { degraded: true };
   }

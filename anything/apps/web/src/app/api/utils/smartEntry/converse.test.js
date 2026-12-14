@@ -1,7 +1,7 @@
 // @vitest-environment node
 // The conversation's brain: the pet's file and the conversation go to the model as data; only a checked line comes back.
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
-import { buildConverseMessage, checkSay, MAX_QUESTIONS, MAX_SAY, nextTurn, readTurns } from "./converse";
+import { buildConverseMessage, checkSay, firstName, MAX_OPENING_SAY, MAX_QUESTIONS, MAX_SAY, nextTurn, readTurns } from "./converse";
 
 const TODAY = "2026-12-12";
 const PHOEBE = { name: "Phoebe", species: "dog", breed: "Beagle", birthday: "2025-03-01" };
@@ -53,11 +53,62 @@ describe("buildConverseMessage", () => {
 describe("readTurns", () => {
   it("keeps pawpi/owner turns and refuses anything else", () => {
     expect(readTurns(turns)).toEqual(turns);
-    expect(readTurns([])).toBe(null);
-    expect(readTurns([{ who: "pawpi", text: "hola" }])).toBe(null); // no answer from the owner yet
+    expect(readTurns([])).toEqual([]); // nothing said yet: PawPi opens the conversation
+    expect(readTurns([{ who: "pawpi", text: "hola" }])).toBe(null); // a started conversation needs the owner's words
     expect(readTurns([{ who: "system", text: "x" }])).toBe(null);
     expect(readTurns([{ who: "owner", text: "a".repeat(601) }])).toBe(null);
     expect(readTurns(Array.from({ length: 25 }, () => ({ who: "owner", text: "x" })))).toBe(null);
+  });
+});
+
+describe("firstName", () => {
+  it("takes the first word of a name, and nothing that is not one", () => {
+    expect(firstName("Pedro Gómez")).toBe("Pedro");
+    expect(firstName("  josé  luis ")).toBe("josé");
+    expect(firstName("O'Brien")).toBe("O'Brien");
+    expect(firstName("")).toBe("");
+    expect(firstName(null)).toBe("");
+    expect(firstName("1234")).toBe("");
+    expect(firstName("<script>")).toBe("");
+    expect(firstName("a".repeat(40))).toBe("");
+  });
+});
+
+describe("the opening", () => {
+  const opening = (over = {}) =>
+    buildConverseMessage({ pet: PHOEBE, topics: TOPICS, turns: [], locale: "es", today: TODAY, ...over });
+
+  it("asks the model for the opening, with the owner's first name and the file", () => {
+    const message = opening({ owner: "Pedro Gómez" });
+    expect(message).toContain("Nothing has been said yet. Write THE OPENING");
+    expect(message).toContain('The owner\'s first name: "Pedro"');
+    expect(message).not.toContain("Gómez");
+    expect(message).toContain('The pet: "Phoebe"');
+    expect(message).toContain("Rabies vaccine: nothing on file.");
+    expect(message).not.toContain("Questions asked so far");
+  });
+
+  it("says plainly that the name is unknown rather than inventing one", () => {
+    expect(opening()).toContain("The owner's name is unknown");
+  });
+
+  it("reports an empty file as empty, so the opening can say where to start", () => {
+    expect(opening({ topics: {} })).toContain("Nothing on file yet.");
+  });
+
+  it("never closes the conversation and may be longer than one spoken turn", async () => {
+    const long = `Hola Pedro, soy el agente de voz de PawPi y estoy acá para ayudar a Phoebe. ${"Veo que falta la antirrábica. ".repeat(6)}¿Me contás?`;
+    const callModel = vi.fn(async () => ({ say: long, done: true }));
+    const result = await nextTurn({ pet: PHOEBE, topics: TOPICS, turns: [], locale: "es", today: TODAY, owner: "Pedro" }, { callModel });
+    expect(result.done).toBe(false);
+    expect(result.say.length).toBeGreaterThan(MAX_SAY);
+    expect(result.say.length).toBeLessThanOrEqual(MAX_OPENING_SAY);
+  });
+
+  it("still holds a later turn to one short spoken line", async () => {
+    const callModel = vi.fn(async () => ({ say: `${"Entiendo. ".repeat(60)}¿Desde cuándo?`, done: false }));
+    const result = await nextTurn({ pet: PHOEBE, topics: TOPICS, turns, locale: "es", today: TODAY }, { callModel });
+    expect(result.say.length).toBeLessThanOrEqual(MAX_SAY);
   });
 });
 
