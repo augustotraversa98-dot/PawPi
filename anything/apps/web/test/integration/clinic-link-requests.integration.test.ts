@@ -1,0 +1,278 @@
+// Vet B asks, the family decides (migration 0222), against real Postgres AS pawpi_app: real functions, real RLS.
+//
+// The case Tats described: Vet A invited the family and the pet's history is already theirs. Then Vet B imports their
+// own file and has the same animal in front of them. Vet B cannot link anything by itself — it asks, the request lands
+// in the family's bell, and the family says which of their pets it is.
+//
+// One test per way two families, two pets or two clinics could get mixed up.
+
+import { afterAll, beforeAll, beforeEach, describe, expect, it, inject } from 'vitest';
+import postgres from 'postgres';
+import type { Sql } from 'postgres';
+import { makeTestSql, resetDb, seedProvider, seedStaff, seedUser } from './db';
+
+const VET = 10; // owner of clinic A
+const VET2 = 11; // owner of clinic B
+const ANA = 20; // the family: her account holds the e-mail the clinics have
+const BETO = 21; // somebody else
+const CLINIC = 1;
+const CLINIC2 = 2;
+
+let raw: Sql;
+let app: Sql;
+
+/** Run as a signed-in app user, the way a route does. */
+function asApp<T>(userId: number | null, fn: (tx: Sql) => Promise<T>): Promise<T> {
+  return app.begin(async (tx) => {
+    await tx`select set_config('app.current_user_id', ${userId === null ? '' : String(userId)}, true)`;
+    return fn(tx);
+  });
+}
+
+const ask = (user: number, provider: number, patientId: number) =>
+  asApp(user, async (tx) => (await tx`select app_clinic_link_request(${provider}, ${patientId}) as r`)[0].r as any);
+const cancel = (user: number, requestId: number) =>
+  asApp(user, async (tx) => (await tx`select app_clinic_link_cancel(${requestId}) as r`)[0].r as any);
+const pending = (user: number) =>
+  asApp(user, async (tx) => (await tx`select app_clinic_link_pending() as r`)[0].r as any[]);
+const decide = (user: number, requestId: number, petId: number | null, accept: boolean) =>
+  asApp(user, async (tx) => (await tx`select app_clinic_link_decide(${requestId}, ${petId}, ${accept}) as r`)[0].r as any);
+
+const verified = (id: number) => raw`update auth_users set "emailVerified" = now() where id = ${id}`;
+const client = (id: number, name: string, email: string | null, provider = CLINIC) =>
+  raw`insert into clinic_clients (id, provider_id, name, email) values (${id}, ${provider}, ${name}, ${email})`;
+const patient = (id: number, clientId: number, name: string, extra: Record<string, unknown> = {}, provider = CLINIC) =>
+  raw`insert into clinic_patients ${raw({ id, provider_id: provider, client_id: clientId, name, species_key: 'dog', ...extra })}`;
+const linkOf = async (patientId: number) =>
+  (await raw`select pet_id, claimed_at from clinic_patients where id = ${patientId}`)[0];
+const bell = async (userId: number) =>
+  await raw`select type, subject_ref, body from notifications where recipient_user_id = ${userId} order by id`;
+
+beforeAll(async () => {
+  raw = makeTestSql();
+  const url = new URL(inject('TEST_DATABASE_URL'));
+  app = postgres({
+    host: url.hostname,
+    port: Number(url.port),
+    database: url.pathname.replace(/^\//, ''),
+    username: 'pawpi_app',
+    password: 'pawpi_app',
+    max: 1,
+    onnotice: () => {},
+  });
+});
+
+afterAll(async () => {
+  await app.end();
+  await resetDb(raw);
+  await raw.end();
+});
+
+beforeEach(async () => {
+  await resetDb(raw);
+  await seedUser(raw, { authUserId: VET, profileId: VET, username: 'vet', fullName: 'Augusto Pérez' });
+  await seedUser(raw, { authUserId: VET2, profileId: VET2, username: 'vet2', fullName: 'Carla Ruiz' });
+  await seedUser(raw, { authUserId: ANA, profileId: ANA, username: 'ana' });
+  await seedUser(raw, { authUserId: BETO, profileId: BETO, username: 'beto' });
+  await verified(ANA);
+  await verified(BETO);
+  for (const [provider, vet, slug] of [
+    [CLINIC, VET, 'patitas'],
+    [CLINIC2, VET2, 'huellas'],
+  ] as const) {
+    await seedProvider(raw, { providerId: provider, ownerUserProfileId: vet, slug, status: 'published' });
+    await seedStaff(raw, { providerId: provider, userProfileId: vet, role: 'owner' });
+  }
+  await raw`update providers set name = 'Vet Patitas Felices' where id = ${CLINIC}`;
+  await raw`update providers set name = 'Huellas' where id = ${CLINIC2}`;
+  // Clinic A already knows Ana (the e-mail her account holds), and has her dog Mango.
+  await client(100, 'Ana Gómez', 'ana@example.com');
+  await patient(500, 100, 'Mango');
+  // Ana's own pet in PawPi, from clinic A's earlier invitation.
+  await raw`insert into pets (id, owner_user_id, name, species) values (9000, ${ANA}, 'Mango', 'dog')`;
+});
+
+describe('the clinic asks and the family decides', () => {
+  it('asks, rings the family, and accepting links that pet to that clinic', async () => {
+    const asked = await ask(VET, CLINIC, 500);
+    expect(asked).toMatchObject({ result: 'asked' });
+
+    expect(await bell(ANA)).toMatchObject([
+      { type: 'clinic_link_request', subject_ref: String(asked.request_id) },
+    ]);
+    expect((await bell(ANA))[0].body).toContain('Vet Patitas Felices');
+    expect((await bell(ANA))[0].body).toContain('Mango');
+
+    // The bell opens on the clinic's name, the pet as the clinic writes it, and Ana's own pets.
+    const inbox = await pending(ANA);
+    expect(inbox).toMatchObject([
+      {
+        request_id: asked.request_id,
+        clinic_name: 'Vet Patitas Felices',
+        patient_name: 'Mango',
+        species: 'dog',
+        same_name: [{ pet_id: 9000, name: 'Mango' }],
+        pets: [{ pet_id: 9000, name: 'Mango' }],
+      },
+    ]);
+
+    expect(await decide(ANA, asked.request_id, 9000, true)).toMatchObject({
+      result: 'accepted',
+      pet_id: 9000,
+      provider_id: CLINIC,
+    });
+    const link = await linkOf(500);
+    expect(link.pet_id).toBe(9000);
+    expect(link.claimed_at).not.toBeNull();
+    expect(await raw`select pet_id, pet_created, owner_user_id from clinic_patient_links where patient_id = 500`).toMatchObject([
+      { pet_id: 9000, pet_created: false, owner_user_id: ANA },
+    ]);
+    // The clinic's own client card now points at her account, so the panel can show it.
+    expect((await raw`select user_id from clinic_clients where id = 100`)[0].user_id).toBe(ANA);
+    // And the request is closed, so the bell does not keep it.
+    expect(await pending(ANA)).toEqual([]);
+  });
+
+  it('copies no medical record: accepting only sets the link', async () => {
+    await raw`insert into clinic_visits (provider_id, patient_id, visit_date, diagnosis) values (${CLINIC}, 500, '2026-03-10', 'Sano')`;
+    const asked = await ask(VET, CLINIC, 500);
+    await decide(ANA, asked.request_id, 9000, true);
+    const [counts] = await raw`select
+      (select count(*)::int from pet_vaccinations where pet_id = 9000) as vaccines,
+      (select count(*)::int from vet_notes where pet_id = 9000) as notes,
+      (select count(*)::int from health_weight_logs where pet_id = 9000) as weights`;
+    expect(counts).toEqual({ vaccines: 0, notes: 0, weights: 0 });
+  });
+
+  it('asks which Mango when the family has two of that name', async () => {
+    await raw`insert into pets (id, owner_user_id, name, species) values (9001, ${ANA}, 'Mango', 'dog'), (9002, ${ANA}, 'Laika', 'dog')`;
+    const asked = await ask(VET, CLINIC, 500);
+    const [item] = await pending(ANA);
+    expect(item.same_name.map((p: any) => p.pet_id)).toEqual([9000, 9001]);
+    expect(item.pets.map((p: any) => p.name)).toEqual(['Laika', 'Mango', 'Mango']);
+    // She names the second one, and only that one is linked.
+    await decide(ANA, asked.request_id, 9001, true);
+    expect((await linkOf(500)).pet_id).toBe(9001);
+  });
+
+  it('declines without saying why, keeps the clinic records, and is not asked again', async () => {
+    const asked = await ask(VET, CLINIC, 500);
+    expect(await decide(ANA, asked.request_id, null, false)).toEqual({ result: 'declined' });
+    expect((await linkOf(500)).pet_id).toBeNull();
+    expect((await raw`select count(*)::int as n from clinic_patients where id = 500`)[0].n).toBe(1);
+    expect(await pending(ANA)).toEqual([]);
+    expect(await ask(VET, CLINIC, 500)).toEqual({ result: 'declined_before' });
+  });
+
+  it('the clinic can take its own question back, and then ask again', async () => {
+    const asked = await ask(VET, CLINIC, 500);
+    expect(await cancel(VET, asked.request_id)).toEqual({ result: 'cancelled' });
+    expect(await pending(ANA)).toEqual([]);
+    expect(await ask(VET, CLINIC, 500)).toMatchObject({ result: 'asked' });
+  });
+
+  it('two clinics can ask about the same animal, and each link is its own', async () => {
+    await client(200, 'Ana Gómez', 'ana@example.com', CLINIC2);
+    await patient(600, 200, 'Mango', {}, CLINIC2);
+    const a = await ask(VET, CLINIC, 500);
+    const b = await ask(VET2, CLINIC2, 600);
+    expect((await pending(ANA)).map((r: any) => r.clinic_name).sort()).toEqual(['Huellas', 'Vet Patitas Felices']);
+    await decide(ANA, a.request_id, 9000, true);
+    await decide(ANA, b.request_id, 9000, true);
+    expect((await linkOf(500)).pet_id).toBe(9000);
+    expect((await linkOf(600)).pet_id).toBe(9000);
+  });
+});
+
+describe('what it refuses', () => {
+  it('refuses a clinic that is not yours, and a stranger entirely', async () => {
+    expect(await ask(VET2, CLINIC, 500)).toEqual({ result: 'forbidden' });
+    expect(await ask(BETO, CLINIC, 500)).toEqual({ result: 'forbidden' });
+    expect(await ask(null as any, CLINIC, 500)).toEqual({ result: 'forbidden' });
+  });
+
+  it('asks nobody twice about the same patient', async () => {
+    const first = await ask(VET, CLINIC, 500);
+    expect(await ask(VET, CLINIC, 500)).toEqual({ result: 'already_asked', request_id: first.request_id });
+    expect(await bell(ANA)).toHaveLength(1);
+  });
+
+  it('does not ask about a pet that is already linked, or one that has died', async () => {
+    await patient(501, 100, 'Laika', { pet_id: 9000, claimed_at: new Date() });
+    expect(await ask(VET, CLINIC, 501)).toEqual({ result: 'already_linked' });
+    await patient(502, 100, 'Rocky', { deceased_on: '2025-01-01' });
+    expect(await ask(VET, CLINIC, 502)).toEqual({ result: 'deceased' });
+  });
+
+  it('has nobody to ask when the card has no e-mail, or no account holds it', async () => {
+    await client(101, 'Sin Mail', null);
+    await patient(510, 101, 'Nube');
+    expect(await ask(VET, CLINIC, 510)).toEqual({ result: 'no_email' });
+    await client(102, 'Otro', 'nadie@example.com');
+    await patient(511, 102, 'Pelusa');
+    expect(await ask(VET, CLINIC, 511)).toEqual({ result: 'no_account' });
+  });
+
+  it('does not ask an account that never confirmed its address', async () => {
+    await raw`update auth_users set "emailVerified" = null where id = ${ANA}`;
+    expect(await ask(VET, CLINIC, 500)).toEqual({ result: 'no_account' });
+  });
+
+  it('refuses a patient of another clinic, and one that does not exist', async () => {
+    await client(200, 'Ana Gómez', 'ana@example.com', CLINIC2);
+    await patient(600, 200, 'Mango', {}, CLINIC2);
+    expect(await ask(VET, CLINIC, 600)).toEqual({ result: 'patient_not_found' });
+    expect(await ask(VET, CLINIC, 99999)).toEqual({ result: 'patient_not_found' });
+  });
+
+  it('only the family it was sent to can answer it', async () => {
+    const asked = await ask(VET, CLINIC, 500);
+    expect(await pending(BETO)).toEqual([]);
+    expect(await decide(BETO, asked.request_id, 9000, true)).toEqual({ result: 'forbidden' });
+    expect(await decide(VET, asked.request_id, 9000, true)).toEqual({ result: 'forbidden' });
+    expect((await linkOf(500)).pet_id).toBeNull();
+  });
+
+  it('refuses a pet that is not theirs', async () => {
+    await raw`insert into pets (id, owner_user_id, name, species) values (9100, ${BETO}, 'Mango', 'dog')`;
+    const asked = await ask(VET, CLINIC, 500);
+    expect(await decide(ANA, asked.request_id, 9100, true)).toEqual({ result: 'not_your_pet' });
+    expect((await linkOf(500)).pet_id).toBeNull();
+  });
+
+  it('keeps one history per pet per clinic, and a cat history off a dog', async () => {
+    await patient(520, 100, 'Mango viejo', { pet_id: 9000, claimed_at: new Date() });
+    const asked = await ask(VET, CLINIC, 500);
+    expect(await decide(ANA, asked.request_id, 9000, true)).toEqual({ result: 'pet_taken' });
+
+    await raw`insert into pets (id, owner_user_id, name, species) values (9200, ${ANA}, 'Michi', 'cat')`;
+    expect(await decide(ANA, asked.request_id, 9200, true)).toEqual({ result: 'species_differs' });
+    expect((await linkOf(500)).pet_id).toBeNull();
+  });
+
+  it('answers once: a decided request cannot be decided again', async () => {
+    const asked = await ask(VET, CLINIC, 500);
+    await decide(ANA, asked.request_id, 9000, true);
+    expect(await decide(ANA, asked.request_id, 9000, true)).toEqual({ result: 'accepted' });
+    expect(await cancel(VET, asked.request_id)).toEqual({ result: 'accepted' });
+  });
+
+  it('nobody reads somebody else\'s request', async () => {
+    const asked = await ask(VET, CLINIC, 500);
+    const seen = (userId: number) =>
+      asApp(userId, async (tx) => (await tx`select count(*)::int as n from clinic_link_requests where id = ${asked.request_id}`)[0].n);
+    expect(await seen(ANA)).toBe(1); // the family it was sent to
+    expect(await seen(VET)).toBe(1); // the clinic that asked
+    expect(await seen(VET2)).toBe(0); // the other clinic
+    expect(await seen(BETO)).toBe(0); // a stranger
+  });
+
+  it('writes to the table go through the functions only', async () => {
+    await expect(
+      asApp(VET, (tx) => tx`insert into clinic_link_requests (provider_id, patient_id, owner_user_id) values (${CLINIC}, 500, ${ANA})`),
+    ).rejects.toThrow();
+    const asked = await ask(VET, CLINIC, 500);
+    await asApp(ANA, (tx) => tx`update clinic_link_requests set status = 'accepted', pet_id = 9000 where id = ${asked.request_id}`);
+    expect((await raw`select status from clinic_link_requests where id = ${asked.request_id}`)[0].status).toBe('pending');
+  });
+});
