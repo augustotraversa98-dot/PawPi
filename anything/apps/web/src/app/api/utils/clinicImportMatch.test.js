@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { AMBIGUOUS, ImportIndex, docKey, namesAgree, phoneKey, whoIs } from "./clinicImportMatch";
+import { AMBIGUOUS, ImportIndex, docKey, namesAgree, optionsFor, phoneKey, whoIs } from "./clinicImportMatch";
 
 const withClients = (...clients) => {
   const index = new ImportIndex();
@@ -122,4 +122,21 @@ describe("a batch the database refused", () => {
     expect(index.findClient({ name: "Beto Sosa", doc_number: "27999888" })).toBe(50);
     expect(index.findPatient(50, { name: "Rocky" })).toBe(60);
   });
+});
+
+it("tells two pets of one name apart by the day, and asks when the day does not", () => {
+  const index = new ImportIndex();
+  const hugo = { name: "Hugo Medina", doc_number: "30111222" };
+  index.addClient(1, hugo);
+  index.addPatient(10, 1, { name: "Coco", species_key: "dog", birth_date: "2009-03-20", deceased_on: "2023-01-01" });
+  index.addPatient(11, 1, { name: "Coco", species_key: "dog", birth_date: "2022-06-20" });
+  const on = (day) => whoIs(index, hugo, { name: "Coco" }, day).patient;
+  expect(on("2015-05-05")).toBe(10); // the young one was not born
+  expect(on("2024-05-05")).toBe(11); // the old one had died
+  expect(on("2022-12-05")).toBe(AMBIGUOUS); // both alive
+  expect(on("2023-04-05")).toBe(AMBIGUOUS); // "died in 2023" is kept as its first day
+  expect(on("2001-01-01")).toBe(AMBIGUOUS); // neither: the date is wrong, not the pet
+  expect(on(null)).toBe(AMBIGUOUS);
+  expect(optionsFor(index, hugo, { name: "Coco" }, "2024-05-05")).toEqual({ clients: [], patients: [10, 11], likely: 11 });
+  expect(optionsFor(index, hugo, { name: "Coco" }, null).likely).toBeNull();
 });

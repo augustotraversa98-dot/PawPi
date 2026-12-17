@@ -1,14 +1,13 @@
 import { useEffect, useRef, useState } from "react";
+import { Link } from "react-router";
 import { FileUp, Loader2 } from "lucide-react";
 import { toast } from "sonner";
 import {
   isBusy,
   useCommitImports,
   useDiscardImport,
-  useFailedRows,
   useImports,
   useMapImport,
-  useSettleRow,
   useUndoImport,
   useUploadFiles,
 } from "../hooks/useClinicClients";
@@ -17,9 +16,9 @@ import clientsCopy from "../i18n/clients";
 import { useProviderCopy } from "../i18n/lib/useProviderCopy";
 import { fill, formatDate, formatNumber, plural, PANEL_TIME_ZONE } from "../i18n/lib/format";
 import { serverErrorMessage } from "../i18n/lib/serverError";
-import { CARD, PRIMARY, QUIET } from "../lib/panelStyles";
+import { CARD, LINK, PRIMARY, QUIET } from "../lib/panelStyles";
 import { COLORS } from "../lib/colors";
-import { labelFor } from "@/lib/medical/taxonomy";
+import { Doubts, FailedRows } from "./ImportRows";
 
 // Bringing the files of another system (/provider/clients): drop them, see what was understood, and only then save it. The
 // server reads and saves them on its own, so this screen only shows where each file is.
@@ -72,79 +71,6 @@ function Columns({ mapping, busy, onChange, t }) {
   );
 }
 
-// The rows that could not be saved. "Which Coco?" is a question only the clinic can answer, so it is asked here.
-function FailedRows({ providerId, importId, t, lang }) {
-  const f = t.importer.failedRows;
-  const list = useFailedRows(providerId, importId);
-  const settle = useSettleRow(providerId, importId);
-  const rows = list.data?.rows ?? [];
-  if (rows.length === 0) return null;
-  const dayOf = (day) => formatDate(day, lang);
-  const choose = (choice) =>
-    settle.mutate(choice, {
-      onSuccess: () => toast.success(f.saved),
-      onError: () => toast.error(f.failed),
-    });
-  const option = (key, label, choice) => (
-    <button
-      key={key}
-      type="button"
-      disabled={settle.isPending}
-      onClick={() => choose(choice)}
-      className="rounded-xl border border-[#FFD9B3] bg-white px-3 py-2 font-semibold disabled:opacity-50"
-    >
-      {label}
-    </button>
-  );
-  return (
-    <div className="mt-2 rounded-xl bg-[#FFF1E2] p-3 text-sm text-[#3B241B]">
-      <h3 className="font-bold">{f.title}</h3>
-      <ul className="divide-y divide-[#FFD9B3]">
-        {rows.map((row) => (
-          <li key={row.id} className="py-3">
-            <p className="font-semibold">
-              {[
-                fill(row.sheet ? f.sheetRow : f.row, { sheet: row.sheet, row: row.row }),
-                row.client,
-                row.patient,
-                row.date && dayOf(row.date),
-                row.what,
-              ]
-                .filter(Boolean)
-                .join(" · ")}
-            </p>
-            <p>{f.reasons[row.reason] ?? f.reasons.row_failed}</p>
-            {row.patients.length + row.clients.length > 0 ? (
-              <div className="mt-2 flex flex-wrap items-center gap-2">
-                <span>{f.which}</span>
-                {row.patients.map((p) =>
-                  option(
-                    p.id,
-                    [
-                      p.name,
-                      p.species_key && labelFor("species", p.species_key, lang),
-                      p.birth_date ? fill(f.born, { date: dayOf(p.birth_date) }) : f.noBirth,
-                      p.deceased ? f.deceased : null,
-                    ]
-                      .filter(Boolean)
-                      .join(", "),
-                    { row_id: row.id, patient_id: p.id },
-                  ),
-                )}
-                {row.clients.map((c) =>
-                  option(c.id, [c.name, c.doc_number, c.email ?? c.phone].filter(Boolean).join(", "), { row_id: row.id, client_id: c.id }),
-                )}
-                {option("new", f.another, { row_id: row.id, is_new: true })}
-              </div>
-            ) : null}
-          </li>
-        ))}
-      </ul>
-      {list.data.total > rows.length ? <p>{fill(f.more, { count: list.data.total - rows.length })}</p> : null}
-    </div>
-  );
-}
-
 const Working = ({ children }) => (
   <p role="status" className="flex items-center gap-2 py-1 text-sm text-[#3B241B]">
     <Loader2 className="h-4 w-4 shrink-0 animate-spin" style={{ color: COLORS.coral }} />
@@ -160,6 +86,31 @@ function progressOf(one, i, lang) {
   return fill(i.saving, { file: one.filename, done: number(done), total: number(one.row_count) });
 }
 
+/** The pets an undone file left here, by reason. */
+function Kept({ kept, t, lang }) {
+  const k = t.importer.kept;
+  return (
+    <div className="mt-2 rounded-xl bg-[#FFF1E2] p-3">
+      <h3 className="font-bold">{plural(k.title, kept.total, lang)}</h3>
+      {kept.groups.map(({ why, count, files, pets }) => (
+        <details key={why} className="mt-1">
+          <summary className="cursor-pointer">{plural(k[why], count, lang, { files: files.join(", ") })}</summary>
+          <ul className="list-disc pl-5">
+            {pets.map((one) => (
+              <li key={one.id}>
+                <Link to={`/provider/patients/${one.id}`} className={LINK}>
+                  {[one.name, one.client].filter(Boolean).join(" · ")}
+                </Link>
+              </li>
+            ))}
+            {count > pets.length ? <li>{fill(t.importer.left.more, { count: count - pets.length })}</li> : null}
+          </ul>
+        </details>
+      ))}
+    </div>
+  );
+}
+
 // The files already saved, for as long as they can be undone.
 function PastImports({ providerId, imports, onSave, t, lang }) {
   const i = t.importer;
@@ -168,12 +119,12 @@ function PastImports({ providerId, imports, onSave, t, lang }) {
   const onUndo = (one) => {
     if (!window.confirm(fill(i.undoSure, { file: one.filename }))) return;
     undo.mutate(one.id, {
-      onSuccess: () => toast.success(i.undone),
+      onSuccess: ({ kept }) => toast.success(kept?.total > 0 ? plural(i.undoneKept, kept.total, lang) : i.undone),
       onError: (e) => toast.error(serverErrorMessage(e, lang, i.undoFailed, clientsCopy)),
     });
   };
   return (
-    <details className="mt-4 text-sm text-[#3B241B]" open={imports.some((one) => one.left_out > 0 || one.status === "failed")}>
+    <details className="mt-4 text-sm text-[#3B241B]" open={imports.some((one) => one.left_out > 0 || one.status !== "committed")}>
       <summary className="cursor-pointer font-semibold">{`${i.past.title} (${imports.length})`}</summary>
       <ul className="divide-y divide-[#FFF1E2]">
         {imports.map((one) => (
@@ -185,8 +136,9 @@ function PastImports({ providerId, imports, onSave, t, lang }) {
                   formatDate(one.created_at, lang, { timeZone: PANEL_TIME_ZONE }),
                   // i18n-ok: keys of the copy and of the totals
                   ...["clients", "patients", "visits", "treatments", "appointments"].map((key) =>
-                    one.counts?.written?.[key] > 0 ? plural(i[key], one.counts.written[key], lang) : null,
+                    one.status !== "undone" && one.counts?.written?.[key] > 0 ? plural(i[key], one.counts.written[key], lang) : null,
                   ),
+                  one.status === "undone" ? i.past.undone : null,
                 ]
                   .filter(Boolean)
                   .join(" · ")}
@@ -199,11 +151,16 @@ function PastImports({ providerId, imports, onSave, t, lang }) {
                   </button>
                 </>
               ) : null}
-              <button type="button" className={QUIET} onClick={() => onUndo(one)} disabled={undo.isPending}>
-                {i.undo}
-              </button>
+              {one.status !== "undone" || one.counts.kept.groups.some(({ why }) => why !== "claimed") ? (
+                <button type="button" className={QUIET} onClick={() => onUndo(one)} disabled={undo.isPending}>
+                  {one.status === "undone" ? i.past.finish : i.undo}
+                </button>
+              ) : null}
             </div>
-            {one.left_out > 0 ? <FailedRows providerId={providerId} importId={one.id} t={t} lang={lang} /> : null}
+            {one.status === "undone" ? <Kept kept={one.counts.kept} t={t} lang={lang} /> : null}
+            {one.left_out > 0 && one.status !== "undone" ? (
+              <FailedRows providerId={providerId} importId={one.id} t={t} lang={lang} />
+            ) : null}
           </li>
         ))}
       </ul>
@@ -252,11 +209,23 @@ function Preview({ providerId, one, open, onDiscard, busy, t, lang }) {
                 rows: plural(i.rows, found.flagged + (found.empty ?? 0), lang),
               })}
             </p>
-            <ul className="list-disc pl-5">
-              {things.map(([code, count]) => (
-                <li key={code}>{`${i.issues[code]} (${count})`}</li>
-              ))}
-            </ul>
+            <p className="text-[#7A6254]">{i.doubts.hint}</p>
+            {things.map(([code, count]) =>
+              code === "row_empty" ? (
+                <p key={code}>{`${i.issues[code]} (${count})`}</p>
+              ) : (
+                <Doubts
+                  key={code}
+                  providerId={providerId}
+                  importId={one.id}
+                  code={code}
+                  count={count}
+                  busy={busy || remap.isPending}
+                  t={t}
+                  lang={lang}
+                />
+              ),
+            )}
           </div>
         ) : null}
         {found.skipped_sheets?.length > 0 ? (
@@ -390,7 +359,12 @@ export default function ClinicImport({ providerId }) {
   const working = imports.filter(isBusy);
   const waiting = imports.filter((one) => one.status === "review").sort((x, y) => x.rank - y.rank || x.id - y.id);
   const notices = imports.filter((one) => one.status === "failed" && !one.parsed_at);
-  const past = imports.filter((one) => one.status === "committed" || (one.status === "failed" && one.parsed_at));
+  // A file taken back stays only while some of its pets do, and not once it was brought again.
+  const unfinished = (one) =>
+    one.status === "undone" &&
+    one.counts?.kept?.total > 0 &&
+    !imports.some((other) => other.id > one.id && other.status !== "undone" && other.filename === one.filename);
+  const past = imports.filter((one) => one.status === "committed" || (one.status === "failed" && one.parsed_at) || unfinished(one));
   return (
     <section className={`${CARD} mb-5 p-4 [overflow-wrap:anywhere]`}>
       <input

@@ -4,9 +4,8 @@ import { requireProviderRole, ALL_PROVIDER_ROLES } from "@/app/api/utils/provide
 import { resolveUserId } from "@/app/api/utils/currentUser";
 import { withRequestContext } from "@/app/api/utils/requestContext";
 import { clinicUnavailableResponse, isMissingClinicTable } from "@/app/api/utils/clinicFile";
-import { clinicNow } from "@/app/api/utils/clinicImportWrite";
-import { IMPORT_FIELDS, buildDraftsInTurns, mappedShape, summarize } from "@/app/api/utils/clinicImportMapping";
-import { ROW_CHUNK, draftColumns } from "@/app/api/utils/clinicImportRun";
+import { IMPORT_FIELDS, mappedShape } from "@/app/api/utils/clinicImportMapping";
+import { readAgain } from "@/app/api/utils/clinicImportRun";
 
 // One import (migration 0212).
 //   GET   ?status=&limit=&offset=  the import, with its rows: what the file said, what we read, what we could not.
@@ -120,39 +119,8 @@ async function PATCH(request, { params }) {
         );
       }
 
-      // Read every row again from its own stored `raw`: the file is never fetched or parsed twice.
-      const rows = await sql`
-        SELECT id, row_number, raw FROM clinic_import_rows
-        WHERE import_id = ${importId} AND provider_id = ${providerId}
-        ORDER BY row_number ASC
-      `;
-      const now = await clinicNow(providerId);
-      const drafts = await buildDraftsInTurns(rows.map((row) => row.raw ?? {}), mapping, now);
-      for (let from = 0; from < rows.length; from += ROW_CHUNK) {
-        const [read, proposed, issues, status] = draftColumns(drafts.slice(from, from + ROW_CHUNK));
-        await sql`
-          UPDATE clinic_import_rows r SET
-            parsed = v.parsed::jsonb, proposed = v.proposed::jsonb, issues = v.issues::jsonb, status = v.status,
-            updated_at = now()
-          FROM unnest(${rows.slice(from, from + ROW_CHUNK).map((row) => row.id)}::int[], ${read}::text[], ${proposed}::text[],
-                      ${issues}::text[], ${status}::text[]) AS v(id, parsed, proposed, issues, status)
-          WHERE r.id = v.id AND r.provider_id = ${providerId}
-        `;
-      }
-
-      const summary = { ...summarize(drafts, now), skipped_sheets: found[0].counts?.skipped_sheets ?? [] };
-      const updated = await sql`
-        UPDATE clinic_imports SET
-          mapping = (${JSON.stringify(mapping)}::text)::jsonb,
-          counts = (${JSON.stringify(summary)}::text)::jsonb,
-          status = 'review',
-          error = NULL,
-          updated_at = now()
-        WHERE id = ${importId} AND provider_id = ${providerId}
-        RETURNING *
-      `;
-
-      return Response.json({ import: updated[0], summary, shape: mappedShape(mapping) });
+      const updated = await readAgain({ providerId, record: found[0], mapping });
+      return Response.json({ import: updated, summary: updated.counts, shape: mappedShape(mapping) });
     } catch (e) {
       if (isMissingClinicTable(e)) return clinicUnavailableResponse();
       throw e;

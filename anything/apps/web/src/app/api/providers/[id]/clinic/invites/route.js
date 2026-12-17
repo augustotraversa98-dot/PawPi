@@ -6,7 +6,7 @@ import { withRequestContext, withSavepoint } from "@/app/api/utils/requestContex
 import { isMissingClinicTable, searchPattern } from "@/app/api/utils/clinicFile";
 import { clinicInvitesUnavailable } from "@/app/api/utils/clinicInvites";
 
-// GET /api/providers/[id]/clinic/invites?q=&offset= — the clinic's clients with their pets and where each invitation
+// GET /api/providers/[id]/clinic/invites?q=&missing=1&offset= — the clinic's clients with their pets and where each invitation
 // stands, for the panel's Clients screen. Any active staff. Never carries a link or a code (only hashes exist).
 //   state  joined | sent | declined ("not my pet") | expired | none
 const PAGE = 50;
@@ -26,7 +26,8 @@ async function GET(request, { params }) {
 
     const clients = await withSavepoint(
       () => sql`
-        SELECT c.id, c.name, c.email, c.phone,
+        SELECT c.id, c.name, c.email, c.phone, c.doc_number,
+          (c.email IS NULL OR c.phone IS NULL OR c.doc_number IS NULL) AS incomplete,
           (SELECT coalesce(jsonb_agg(jsonb_build_object(
                     'id', p.id, 'name', p.name, 'linked', p.pet_id IS NOT NULL, 'deceased', p.deceased_on IS NOT NULL
                   ) ORDER BY p.name, p.id), '[]'::jsonb)
@@ -46,12 +47,17 @@ async function GET(request, { params }) {
         ) i ON true
         WHERE c.provider_id = ${params.id} AND c.deleted_at IS NULL
           AND (${pattern}::text IS NULL OR c.name ILIKE ${pattern} OR c.email ILIKE ${pattern} OR c.phone ILIKE ${pattern}
+               OR c.doc_number ILIKE ${pattern}
                OR EXISTS (SELECT 1 FROM clinic_patients p
                           WHERE p.client_id = c.id AND p.deleted_at IS NULL AND p.name ILIKE ${pattern}))
+          AND (NOT ${searchParams.get("missing") === "1"}::boolean OR c.email IS NULL OR c.phone IS NULL OR c.doc_number IS NULL)
         ORDER BY lower(c.name), c.id
         LIMIT ${PAGE + 1} OFFSET ${offset}`,
     );
-    return Response.json({ clients: clients.slice(0, PAGE), more: clients.length > PAGE });
+    const [{ incomplete }] = await sql`
+      SELECT count(*)::int AS incomplete FROM clinic_clients
+      WHERE provider_id = ${params.id} AND deleted_at IS NULL AND (email IS NULL OR phone IS NULL OR doc_number IS NULL)`;
+    return Response.json({ clients: clients.slice(0, PAGE), more: clients.length > PAGE, incomplete });
   } catch (error) {
     if (error.status === 403) return Response.json({ error: error.message }, { status: 403 });
     if (isMissingClinicTable(error)) return clinicInvitesUnavailable();

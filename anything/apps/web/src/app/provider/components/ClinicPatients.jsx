@@ -2,6 +2,7 @@ import { Link } from "react-router";
 import { ChevronRight, FileUp, Loader2 } from "lucide-react";
 import { labelFor } from "@/lib/medical/taxonomy";
 import { COLORS } from "../lib/colors";
+import { Missing } from "./ClinicDialog";
 import { fill, formatDate, formatDateTime, PANEL_TIME_ZONE } from "../i18n/lib/format";
 
 const CHIP = "inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-semibold";
@@ -64,6 +65,9 @@ export default function ClinicPatients({ list, searching, isShared, t, lang }) {
                   {p.pet_id ? <span className={`${CHIP} bg-[#E7F4EC] text-[#1F7A4D]`}>{o.inApp}</span> : null}
                   {p.pet_id && isShared(p.pet_id) ? (
                     <span className={`${CHIP} bg-[#E7F4EC] text-[#1F7A4D]`}>{o.alsoShared}</span>
+                  ) : null}
+                  {p.missing?.length > 0 ? (
+                    <Missing>{fill(o.missing, { what: p.missing.map((what) => o.missingWhat[what]).join(", ") })}</Missing>
                   ) : null}
                 </span>
                 <span className="block text-sm text-[#7A6254]">

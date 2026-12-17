@@ -51,6 +51,24 @@ export function namesAgree(a, b) {
 const ref = (value) => normalize(value) || null;
 const chip = (value) => String(value ?? "").replace(/\s/g, "").toLowerCase() || null;
 const day = (value) => (value ? (value instanceof Date ? value.toISOString() : String(value)).slice(0, 10) : null);
+
+/** The day of what a row tells, if it tells something that happened. */
+export const eventDay = (parsed) =>
+  parsed?.visit?.visit_date ?? parsed?.treatment?.given_on ?? parsed?.appointment?.date ?? null;
+
+/**
+ * The day that may settle by itself which animal a row is about: only of what already happened. A booking to come can be
+ * a leftover of the one that died, so that one is asked.
+ */
+export const pastDay = (parsed, now) => {
+  const day = eventDay(parsed);
+  const ahead = !parsed?.visit?.visit_date && !parsed?.treatment?.given_on && now && day > now.date;
+  return ahead ? null : day;
+};
+
+// Deaths are often written as a month or a year, which is kept as its first day: only after it ends is a contradiction.
+const lastDay = (died) => (died.endsWith("-01-01") ? `${died.slice(0, 4)}-12-31` : died.endsWith("-01") ? `${died.slice(0, 7)}-31` : died);
+const aliveOn = (entry, on) => (!entry.born || on >= entry.born) && (!entry.died || on <= lastDay(entry.died));
 const clash = (a, b) => Boolean(a && b && a !== b);
 const only = (found) => (found.length > 1 ? AMBIGUOUS : found[0]?.id ?? null);
 
@@ -154,6 +172,7 @@ export class ImportIndex {
       chip: chip(patient.microchip_id),
       species: patient.species_key ?? null,
       born: day(patient.birth_date),
+      died: day(patient.deceased_on),
     };
     this.keep(entry);
     this.put(this.patients.chip, entry.chip, entry);
@@ -166,8 +185,8 @@ export class ImportIndex {
   }
 
   /** Of these people, the only one with an animal like this: what tells a father from a son on one phone. */
-  ownerAmong(entries, patient) {
-    const found = entries.filter((entry) => ![null, AMBIGUOUS].includes(this.findPatient(entry.id, patient)));
+  ownerAmong(entries, patient, on) {
+    const found = entries.filter((entry) => ![null, AMBIGUOUS].includes(this.findPatient(entry.id, patient, on)));
     return found.length === 1 ? found[0].id : null;
   }
 
@@ -210,9 +229,14 @@ export class ImportIndex {
     return (isNameOnly(client) && this.clients.name.get(normalize(client.name))) || [];
   }
 
-  /** The id of the animal a row names, null when it is new, or AMBIGUOUS. */
-  findPatient(clientId, patient) {
-    return only(this.patientsLike(clientId, patient));
+  /**
+   * The id of the animal a row names, null when it is new, or AMBIGUOUS. Two with one name are told apart by the day of
+   * what happened (`on`): nothing is done to an animal before it was born or after it died.
+   */
+  findPatient(clientId, patient, on = null) {
+    const found = this.patientsLike(clientId, patient);
+    const alive = found.length > 1 && on ? found.filter((entry) => aliveOn(entry, on)) : [];
+    return only(alive.length > 0 ? alive : found);
   }
 
   patientsLike(clientId, patient) {
@@ -259,19 +283,23 @@ export function isNameOnly(client) {
 }
 
 /** Who a row is about: { client, patient }, each an id, null when new, or AMBIGUOUS. The preview and the commit both ask here. */
-export function whoIs(index, client, patient) {
+export function whoIs(index, client, patient, on = null) {
   let clientId = index.findClient(client);
   if (client?.name && patient?.name && (clientId === AMBIGUOUS || (clientId === null && isNameOnly(client)))) {
-    clientId = index.ownerAmong(index.namesakes(client), patient) ?? clientId;
+    clientId = index.ownerAmong(index.namesakes(client), patient, on) ?? clientId;
   }
   if (clientId === AMBIGUOUS) return { client: AMBIGUOUS, patient: null };
-  return { client: clientId, patient: patient ? index.findPatient(clientId, patient) : null };
+  return { client: clientId, patient: patient ? index.findPatient(clientId, patient, on) : null };
 }
 
-/** What a person can choose between for a row that fitted two: ids of patients, or of clients when the person is the doubt. */
-export function optionsFor(index, client, patient) {
-  const who = whoIs(index, client, patient);
-  if (who.client === AMBIGUOUS) return { clients: index.namesakes(client).map((entry) => entry.id), patients: [] };
-  if (who.patient === AMBIGUOUS) return { clients: [], patients: index.patientsLike(who.client, patient).map((entry) => entry.id) };
-  return { clients: [], patients: [] };
+/**
+ * What a person can choose between for a row that fitted two: ids of patients, or of clients when the person is the
+ * doubt. `likely` is the animal its dates leave, when they leave one.
+ */
+export function optionsFor(index, client, patient, on = null) {
+  const who = whoIs(index, client, patient, on);
+  if (who.client === AMBIGUOUS) return { clients: index.namesakes(client).map((entry) => entry.id), patients: [], likely: null };
+  const found = patient ? index.patientsLike(who.client, patient) : [];
+  if (found.length === 0) return { clients: [], patients: [], likely: null };
+  return { clients: [], patients: found.map((entry) => entry.id), likely: who.patient === AMBIGUOUS ? null : who.patient };
 }

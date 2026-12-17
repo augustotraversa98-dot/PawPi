@@ -305,7 +305,7 @@ describe("the clinic's own patients", () => {
     setBookings([{ id: 1, pet_id: 55, pet_name: "Rex" }]);
     setOwn([]);
     render(<ProviderClinical providerId={3} initialQuery="rex" />);
-    expect(useClinicPatients).toHaveBeenCalledWith(3, "rex", "name");
+    expect(useClinicPatients).toHaveBeenCalledWith(3, "rex", "name", false);
     expect(sharedTab()).toHaveAttribute("aria-selected", "true");
     expect(screen.getByText("Rex")).toBeInTheDocument();
   });

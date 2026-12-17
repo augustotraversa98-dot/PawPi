@@ -13,7 +13,7 @@ import {
 
 // One patient of the clinic file, with its whole history (migration 0210):
 //   GET     patient + client + visits (newest first) + treatments + conditions and allergies + appointments
-//   PATCH   edit the patient
+//   PATCH   edit the patient, or say whose it is (client_id)
 //   DELETE  soft-delete. Visits and treatments stay attached, so the history survives a mis-tap.
 //
 // `internal_notes` is returned here because the reader is the clinic's own staff. The claim flow (later) is what
@@ -117,8 +117,19 @@ async function PATCH(request, { params }) {
       if (error) return Response.json({ error, code: error }, { status: 400 });
       const value = (field) => (given.includes(field) ? patient[field] : current[0][field] ?? null);
 
+      // Whose it is: one of this clinic's clients, and no longer a question once the owner has it in PawPi.
+      let clientId = current[0].client_id;
+      if (Object.hasOwn(body, "client_id") && body.client_id !== clientId) {
+        const [owner] = current[0].pet_id ? [] : await sql`
+          SELECT id FROM clinic_clients
+          WHERE id = ${Number(body.client_id) || 0} AND provider_id = ${providerId} AND deleted_at IS NULL`;
+        if (!owner) return Response.json({ error: "client_invalid", code: "client_invalid" }, { status: 400 });
+        clientId = owner.id;
+      }
+
       const rows = await sql`
         UPDATE clinic_patients SET
+          client_id = ${clientId},
           name = ${value("name")},
           species = ${value("species")},
           species_key = ${value("species_key")},

@@ -279,7 +279,10 @@ describe('undoing an import', () => {
     const res = await post(`/imports/${id}/undo`);
     expect(res.status).toBe(200);
     const body = await res.json();
-    expect(body.kept_busy).toEqual([{ id: patient.id, name: 'Mango' }]);
+    expect(body.kept).toEqual({ total: 1, groups: [{ why: 'added', count: 1, files: [], pets: [{ id: patient.id, name: 'Mango', client: 'Florencia Gómez' }] }] });
+    // It stays in view with its reason; once the reason is gone, undoing again finishes the job.
+    const list = async () => (await (await api.request(`/providers/${PROVIDER_ID}/clinic/imports`)).json()).imports;
+    expect((await list())[0]).toMatchObject({ id, status: 'undone', counts: { kept: { total: 1 } } });
 
     // The animal, its client and the hand-written visit all survive: the visit cascades off the animal, so deleting
     // the animal would have deleted work the import never did.
@@ -287,6 +290,11 @@ describe('undoing an import', () => {
     expect(c.patients).toBe(1);
     expect(c.visits).toBe(1);
     expect(c.clients).toBe(1);
+
+    await raw`update clinic_visits set deleted_at = now()`;
+    expect((await (await post(`/imports/${id}/undo`)).json()).kept.total).toBe(0);
+    expect(await countsOf()).toMatchObject({ clients: 0, patients: 0 });
+    expect(await list()).toEqual([]);
   });
 
   it('keeps a patient an owner has claimed', async () => {
@@ -297,7 +305,7 @@ describe('undoing an import', () => {
     await raw`update clinic_patients set pet_id = 9500, claimed_at = now() where id = ${patient.id}`;
 
     const body = await (await post(`/imports/${id}/undo`)).json();
-    expect(body.kept_claimed).toEqual([{ id: patient.id, name: 'Mango' }]);
+    expect(body.kept).toMatchObject({ total: 1, groups: [{ why: 'claimed', pets: [{ id: patient.id, name: 'Mango' }] }] });
     expect((await countsOf()).patients).toBe(1);
   });
 });
@@ -603,12 +611,158 @@ describe('appointments, conditions and private notes', () => {
     expect(rows[0].patients).toHaveLength(2);
 
     const young = rows[0].patients.find((p: any) => p.birth_date === '2023-06-20');
-    expect((await post(`/imports/${visits.id}/rows`, { row_id: rows[0].id })).status).toBe(400);
-    expect((await post(`/imports/${visits.id}/rows`, { row_id: rows[0].id, patient_id: 999999 })).status).toBe(409);
-    expect((await post(`/imports/${visits.id}/rows`, { row_id: rows[0].id, patient_id: young.id })).status).toBe(200);
+    const answer = (choice: any) => post(`/imports/${visits.id}/rows`, { answers: [{ row_id: rows[0].id, ...choice }] });
+    expect((await answer({})).status).toBe(400);
+    expect((await answer({ patient_id: 999999 })).status).toBe(409);
+    expect((await answer({ patient_id: young.id })).status).toBe(200);
     expect((await raw`select patient_id from clinic_visits`).map((v: any) => v.patient_id)).toEqual([young.id]);
     expect((await get()).total).toBe(0);
-    expect((await post(`/imports/${visits.id}/rows`, { row_id: rows[0].id, patient_id: young.id })).status).toBe(404);
+    expect((await answer({ patient_id: young.id })).status).toBe(404);
+  });
+
+  it('settles by the dates what the dates settle, and answers the rest in one go', async () => {
+    const pets = await read(
+      'Propietario,DNI,Mascota,Especie,Fecha de nacimiento\n' +
+        'Hugo Medina,30111222,Coco,Perro,20/03/2009\n' + 'Hugo Medina,30111222,Coco,Perro,20/06/2023\n',
+    );
+    await save(pets.id);
+    const visits = await read(
+      'Propietario,DNI,Mascota,Fecha consulta,Motivo\n' + 'Hugo Medina,30111222,Coco,20/03/2015,Control\n' +
+        'Hugo Medina,30111222,Coco,20/03/2024,Otitis\n' + 'Hugo Medina,30111222,Coco,21/03/2024,Vómitos\n',
+      'consultas.csv',
+    );
+    // 2015: only the old one was born. 2024 fits both.
+    expect((await (await save(visits.id)).json()).failed.map((f: any) => f.row)).toEqual([3, 4]);
+    const { rows } = await (await api.request(`/providers/${PROVIDER_ID}/clinic/imports/${visits.id}/rows`)).json();
+    const res = await post(`/imports/${visits.id}/rows`, { answers: rows.map((r: any) => ({ row_id: r.id, is_new: true })) });
+    expect(await res.json()).toEqual({ saved: 2, failed: [] });
+    // "A new pet", said of two rows about the same Coco, is one new pet of the same client.
+    expect(await countsOf()).toMatchObject({ clients: 1, patients: 3, visits: 3 });
+    const [record] = await raw`select counts->'written' as written from clinic_imports where id = ${visits.id}`;
+    expect((record as any).written).toMatchObject({ patients: 1, visits: 3 });
+  });
+
+  it('asks about a booking to come even when one of the two has died, with the living one marked', async () => {
+    await save((await read(
+      'Propietario,DNI,Mascota,Especie,Fecha de nacimiento,Condiciones\n' +
+        'Hugo Medina,30111222,Coco,Perro,20/03/2009,fallecido 01/2023\n' + 'Hugo Medina,30111222,Coco,Perro,20/06/2023,\n',
+    )).id);
+    const { id } = await read('Propietario,DNI,Mascota,Fecha turno,Hora turno,Servicio\nHugo Medina,30111222,Coco,05/01/2099,10:00,Control\n', 'turnos.csv');
+    expect((await (await save(id)).json()).failed).toEqual([{ row: 2, reason: 'two_patients_match' }]);
+    const { rows } = await (await api.request(`/providers/${PROVIDER_ID}/clinic/imports/${id}/rows`)).json();
+    const living = rows[0].patients.find((p: any) => !p.deceased).id;
+    expect(rows[0].likely).toBe(living);
+
+    // Joined after all, the one that was born later did not die before, and it is still offered as the answer.
+    const dead = rows[0].patients.find((p: any) => p.id !== living).id;
+    expect((await post(`/patients/${living}/merge`, { patient_id: dead })).status).toBe(200);
+    expect(await raw`select deceased_on from clinic_patients where id = ${living}`).toEqual([{ deceased_on: null }]);
+    const again = await (await api.request(`/providers/${PROVIDER_ID}/clinic/imports/${id}/rows`)).json();
+    expect(again.rows[0].patients.map((p: any) => p.id)).toEqual([living]);
+  });
+
+  it('corrects the cells of a file before saving it, one by one or with our suggestions, and keeps what it said', async () => {
+    const { id } = await read(
+      'Propietario,DNI,Mascota,Fecha consulta,Motivo,Vacuna,Fecha\n' +
+        'Ana Ruiz,30111222,Mango,31/02/2024,Extracci\uFFFDn,antirravica,10/03/2026\n' +
+        'Luis Paz,30111333,Luna,10/02/2024,Extracci\uFFFDn,antirravica,10/03/2026\n',
+    );
+    const doubts = async (code: string) =>
+      (await api.request(`/providers/${PROVIDER_ID}/clinic/imports/${id}/rows?doubt=${code}`)).json();
+    const damaged = await doubts('text_damaged');
+    expect(damaged).toMatchObject({ total: 1, suggested: 1 });
+    expect(damaged.groups[0]).toMatchObject({ suggestion: 'Extracción', client: 'Ana Ruiz' });
+    expect(damaged.groups[0].ids).toHaveLength(2);
+
+    const fix = (body: unknown) => patch(`/imports/${id}/rows`, body);
+    expect((await fix({ fixes: [{ ids: damaged.groups[0].ids, cells: { 'No existe': 'x' } }] })).status).toBe(400);
+    expect((await fix({ accept: 'text_damaged' })).status).toBe(200);
+    expect((await fix({ accept: 'vaccine_key_suggested' })).status).toBe(200);
+    const [date] = (await doubts('date_unreadable')).groups;
+    expect(date).toMatchObject({ row: 2, cells: [{ written: '31/02/2024' }] });
+    const { import: after } = await (await fix({ fixes: [{ ids: date.ids, cells: { [date.cells[0].header]: '28/02/2024' } }] })).json();
+    expect(after.counts.issues).not.toHaveProperty('date_unreadable');
+    expect(after.counts.issues).not.toHaveProperty('text_damaged');
+    // Saying again what a column is keeps the corrections.
+    expect((await patch(`/imports/${id}`, { mapping: after.mapping })).status).toBe(200);
+    expect((await save(id)).status).toBe(202);
+    expect(await raw`select visit_date::text as day, reason from clinic_visits order by visit_date`).toEqual([
+      { day: '2024-02-10', reason: 'Extracción' }, { day: '2024-02-28', reason: 'Extracción' },
+    ]);
+    expect(await raw`select distinct name, vaccine_key from clinic_treatments`).toEqual([{ name: 'Antirrábica', vaccine_key: 'rabies' }]);
+    const [row] = await raw<{ raw: any }[]>`select raw from clinic_import_rows where import_id = ${id} order by id limit 1`;
+    expect(row.raw.Motivo).toBe('Extracci\uFFFDn');
+    expect((await fix({ accept: 'text_damaged' })).status).toBe(409); // saved already
+  });
+
+  it('corrects, moves, joins and removes what is already in the records', async () => {
+    const { id } = await read(
+      'Propietario,DNI,Mascota,Especie,Fecha consulta,Motivo,Vacuna,Fecha\n' +
+        'Ana Ruiz,30111222,Mango,Perro,10/02/2024,Control,Sextuple,10/02/2024\n' +
+        'Ana Ruiz,30111222,Mango Ruiz,Perro,11/02/2024,Otitis,,\n',
+    );
+    await save(id);
+    const pets = await raw<{ id: number; name: string }[]>`select id, name from clinic_patients order by name`;
+    const [mango, other] = pets;
+    const page = async (pet: number) => (await api.request(`/providers/${PROVIDER_ID}/clinic/patients/${pet}`)).json();
+    const history = `/patients/${mango.id}/history`;
+    const { visits: [visit], treatments: [dose] } = await page(mango.id);
+
+    expect((await patch(history, { entry: 'visit', id: visit.id, diagnosis: 'Sano' })).status).toBe(200);
+    expect((await page(mango.id)).visits[0]).toMatchObject({ visit_date: '2024-02-10', reason: 'Control', diagnosis: 'Sano' });
+    expect((await patch(history, { entry: 'visit', id: visit.id, visit_date: 'ayer' })).status).toBe(400);
+    expect((await patch(history, { entry: 'treatment', id: dose.id, name: 'Antirrábica' })).status).toBe(200);
+    expect((await page(mango.id)).treatments[0]).toMatchObject({ name: 'Antirrábica', vaccine_key: 'rabies', given_on: '2024-02-10' });
+    const { original } = await (await api.request(`/providers/${PROVIDER_ID}/clinic${history}?entry=treatment&id=${dose.id}`)).json();
+    expect(original).toMatchObject({ row: 2, filename: 'clientes.csv', raw: { Vacuna: 'Sextuple' } });
+
+    // The visit was the other one's; the dose given at it goes too.
+    expect(await (await patch(history, { entry: 'visit', id: visit.id, patient_id: other.id })).json()).toEqual({ patient_id: other.id });
+    expect((await page(other.id)).visits).toHaveLength(2);
+    expect((await page(mango.id)).visits).toHaveLength(0);
+    expect((await patch(`/patients/${other.id}/history`, { entry: 'visit', id: visit.id, patient_id: 999999 })).status).toBe(404);
+
+    // They were one dog: what the other lacked is filled, and the history is one.
+    await patch(`/patients/${mango.id}`, { breed: 'Caniche', deceased_on: '2025-06-01' });
+    expect(await (await post(`/patients/${other.id}/merge`, { patient_id: mango.id })).json()).toEqual({ patient_id: other.id });
+    expect(await page(other.id)).toMatchObject({ patient: { breed: 'Caniche', name: 'Mango Ruiz', deceased_on: '2025-06-01' }, visits: [{}, {}], treatments: [{}] });
+    expect((await api.request(`/providers/${PROVIDER_ID}/clinic/patients/${mango.id}`)).status).toBe(404);
+
+    const gone = await api.request(`/providers/${PROVIDER_ID}/clinic/patients/${other.id}/history`, {
+      method: 'DELETE', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ entry: 'visit', id: visit.id }),
+    });
+    expect(gone.status).toBe(200);
+    expect((await page(other.id)).visits).toHaveLength(1);
+
+    // Undoing the file still takes everything it brought, however it was corrected.
+    expect((await (await post(`/imports/${id}/undo`)).json()).kept.total).toBe(0);
+    expect(await countsOf()).toEqual({ clients: 0, patients: 0, visits: 0, treatments: 0 });
+  });
+
+  it('keeps the pet that is in its owner\'s PawPi when joining, and never joins two that are', async () => {
+    await save((await read('Propietario,DNI,Mascota\nAna Ruiz,30111222,Mango\nAna Ruiz,30111222,Mangui\n')).id);
+    const [mango, mangui] = await raw<{ id: number }[]>`select id from clinic_patients order by name`;
+    await raw`insert into pets (id, owner_user_id, name) values (9500, ${VET.profileId}, 'Mango'), (9501, ${VET.profileId}, 'Mangui')`;
+    await raw`update clinic_patients set pet_id = 9501, claimed_at = now() where id = ${mangui.id}`;
+    expect(await (await post(`/patients/${mango.id}/merge`, { patient_id: mangui.id })).json()).toEqual({ patient_id: mangui.id });
+    await raw`update clinic_patients set deleted_at = null, pet_id = 9500, claimed_at = now() where id = ${mango.id}`;
+    const both = await post(`/patients/${mango.id}/merge`, { patient_id: mangui.id });
+    expect([both.status, (await both.json()).code]).toEqual([409, 'both_in_pawpi']);
+  });
+
+  it('finds people by document and email, and the ones with something missing', async () => {
+    await save((await read(
+      'Propietario,DNI,Email,Teléfono,Mascota,Especie,Sexo,Fecha de nacimiento\n' +
+        'Ana Ruiz,30111222,ana@example.com,1144445555,Mango,Perro,Macho,20/03/2019\n' + 'Luis Paz,30111333,,,Luna,,,\n',
+    )).id);
+    const get = async (path: string) => (await api.request(`/providers/${PROVIDER_ID}/clinic${path}`)).json();
+    for (const q of ['30111222', 'ana@example']) {
+      expect((await get(`/patients?view=records&q=${q}`)).patients.map((p: any) => p.name)).toEqual(['Mango']);
+      expect((await get(`/invites?q=${q}`)).clients.map((c: any) => c.name)).toEqual(['Ana Ruiz']);
+    }
+    const missing = await get('/patients?view=records&missing=1');
+    expect(missing).toMatchObject({ total: 1, incomplete: 1, patients: [{ name: 'Luna', missing: ['species', 'sex', 'birth'] }] });
+    expect(await get('/invites?missing=1')).toMatchObject({ incomplete: 1, clients: [{ name: 'Luis Paz' }] });
   });
 });
 
@@ -742,7 +896,7 @@ describe('an owner leaving (migration 0213)', () => {
     await raw`delete from pets where id = 9602`;
 
     const body = await (await post(`/imports/${id}/undo`)).json();
-    expect(body.kept_claimed).toEqual([{ id: patient.id, name: 'Mango' }]);
+    expect(body.kept).toMatchObject({ total: 1, groups: [{ why: 'claimed', pets: [{ id: patient.id, name: 'Mango' }] }] });
     expect((await countsOf()).patients).toBe(1);
   });
 });
