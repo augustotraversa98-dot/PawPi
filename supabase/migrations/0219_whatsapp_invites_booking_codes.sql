@@ -1,22 +1,34 @@
--- Undo 0221. Run it with the app code that uses it already reverted. Codes already shown to people are lost, and the
--- invitations sent by WhatsApp stop working (they cannot be told apart from the others without these columns).
-drop index if exists uq_vet_appointments_booking_code;
-drop index if exists uq_clinic_appointments_booking_code;
-alter table vet_appointments drop constraint if exists vet_appointments_origin_check;
-alter table vet_appointments    drop column if exists booking_code, drop column if exists origin;
-alter table clinic_appointments drop column if exists booking_code, drop column if exists external_number;
-drop function if exists app_new_booking_code();
+-- 0219_whatsapp_invites_booking_codes.sql
+-- HUMAN-APPLIED through the approval-gated "DB migration" workflow. Verify: supabase/verify_0219.sql (every row PASS).
+-- Apply AFTER 0215 and 0216. Undo: supabase/rollback_0219.sql.
+--
+-- WHY (Tats, 2026-12-14 and 12-17).
+--   1. A vet invites by WhatsApp a client who has a phone, with or without an email.
+--   2. Booking numbers like 112 are easy to guess. Each booking gets a random code to show and to say aloud instead.
+--   3. Where a booking came from (PawPi web, PawPi app, later Claude or ChatGPT), and the old system's own number.
+--
+-- 1 keeps the rule of 0215: having the link is not enough. By email, the person shows they hold the mailbox on file. By
+-- WhatsApp, they type the last four digits of the phone the clinic wrote to, with five tries per invitation; or their
+-- confirmed account email is the one on file. Weaker than the mailbox check, so it is only used when the clinic chose
+-- WhatsApp. The clinic sends the message from its own WhatsApp, so the person who sends it sees the link too.
+--
+-- Adds columns and replaces five functions; changes no existing row but to give each booking its code. The code already
+-- live keeps working: app_clinic_invite_create gets one more argument, with a default.
 
-delete from clinic_owner_invites where channel = 'whatsapp' and used_at is null;
-update clinic_owner_invites set email = '' where email is null;
+-- ─── 1. Invitations by WhatsApp ──────────────────────────────────────────────────────────────────────────────────────
+alter table clinic_owner_invites
+  add column if not exists channel     text not null default 'email',
+  add column if not exists phone_last4 text;
+alter table clinic_owner_invites alter column email drop not null;
 alter table clinic_owner_invites drop constraint if exists clinic_owner_invites_channel_check;
-alter table clinic_owner_invites drop column if exists channel, drop column if exists phone_last4;
-alter table clinic_owner_invites alter column email set not null;
-drop function if exists app_clinic_invite_create(integer, integer, text, text, integer, text);
+alter table clinic_owner_invites add constraint clinic_owner_invites_channel_check check (
+  (channel = 'email' and email is not null and phone_last4 is null)
+  or (channel = 'whatsapp' and phone_last4 is not null and phone_last4 ~ '^[0-9]{4}$'));
 
--- The five functions as 0215 wrote them.
+drop function if exists app_clinic_invite_create(integer, integer, text, text, integer);
 create or replace function app_clinic_invite_create(
-  p_provider_id integer, p_client_id integer, p_code_hash text, p_token_hash text, p_days integer)
+  p_provider_id integer, p_client_id integer, p_code_hash text, p_token_hash text, p_days integer,
+  p_phone_last4 text default null)
 returns jsonb
 language plpgsql
 security definer
@@ -37,8 +49,13 @@ begin
   if not found then return jsonb_build_object('result', 'client_not_found'); end if;
 
   v_email := lower(btrim(coalesce(c.email, '')));
-  if v_email !~ '^[^@[:space:]]+@[^@[:space:]]+\.[^@[:space:]]+$' then
-    return jsonb_build_object('result', 'no_email');
+  if v_email !~ '^[^@[:space:]]+@[^@[:space:]]+\.[^@[:space:]]+$' then v_email := null; end if;
+  if p_phone_last4 is null and v_email is null then return jsonb_build_object('result', 'no_email'); end if;
+  -- By WhatsApp, the four digits must be in the phone on this client's file, not something a caller made up.
+  if p_phone_last4 is not null
+     and (p_phone_last4 !~ '^[0-9]{4}$'
+          or position(p_phone_last4 in regexp_replace(coalesce(c.phone, ''), '[^0-9]', '', 'g')) = 0) then
+    return jsonb_build_object('result', 'no_phone');
   end if;
   if exists (select 1 from clinic_invite_opt_outs
              where email_hash = encode(sha256(convert_to(v_email, 'UTF8')), 'hex')) then
@@ -58,9 +75,13 @@ begin
 
   update clinic_owner_invites set revoked_at = now()
     where client_id = c.id and used_at is null and revoked_at is null and declined_at is null;
-  insert into clinic_owner_invites (provider_id, client_id, email, code_hash, token_hash, expires_at, created_by_user_id)
+  insert into clinic_owner_invites
+      (provider_id, client_id, email, code_hash, token_hash, expires_at, created_by_user_id, channel, phone_last4, sent_at)
     values (p_provider_id, c.id, v_email, p_code_hash, p_token_hash,
-            now() + make_interval(days => least(greatest(p_days, 1), 30)), v_uid)
+            now() + make_interval(days => least(greatest(p_days, 1), 30)), v_uid,
+            case when p_phone_last4 is null then 'email' else 'whatsapp' end, p_phone_last4,
+            -- The email route says when it went out. A WhatsApp message is sent by hand, from here on.
+            case when p_phone_last4 is not null then now() end)
     returning id into v_id;
   insert into clinic_owner_invite_patients (invite_id, patient_id)
     select v_id, (e ->> 'id')::integer from jsonb_array_elements(v_pets) e;
@@ -100,8 +121,12 @@ begin
     'clinic_name', (select name from providers where id = i.provider_id),
     'sender_name', (select full_name from user_profiles where id = i.created_by_user_id),
     'expires_at', i.expires_at,
-    'email_hint', left(i.email, 1) || '***@' || split_part(i.email, '@', 2),
-    'needs_email_code', case when v_uid is null then null else not clinic_account_holds_email(v_uid, i.email) end,
+    'channel', i.channel,
+    'email_hint', case when i.channel = 'email' then left(i.email, 1) || '***@' || split_part(i.email, '@', 2) end,
+    'needs_email_code', case when v_uid is null then null
+                             else i.channel = 'email' and not clinic_account_holds_email(v_uid, i.email) end,
+    'needs_phone_digits', case when v_uid is null then null
+                               else i.channel = 'whatsapp' and not clinic_account_holds_email(v_uid, i.email) end,
     'pets', (select coalesce(jsonb_agg(jsonb_build_object(
                 'patient_id', p.id, 'name', p.name, 'species', p.species_key,
                 -- The caller's own pets with that name: "is this the same Mango?"
@@ -127,6 +152,7 @@ begin
   if v_uid is null then raise exception 'no identity'; end if;
   select * into i from clinic_owner_invites where token_hash = p_hash or code_hash = p_hash for update;
   if clinic_invite_state(i) <> 'ok' then return jsonb_build_object('result', clinic_invite_state(i)); end if;
+  if i.channel <> 'email' then return jsonb_build_object('result', 'confirm_phone'); end if;
   if i.confirm_sends >= 5 then return jsonb_build_object('result', 'too_many'); end if;
   update clinic_owner_invites
     set confirm_hash = p_confirm_hash, confirm_user_id = v_uid, confirm_attempts = 0,
@@ -163,7 +189,17 @@ begin
     return jsonb_build_object('result', clinic_invite_state(i));
   end if;
 
-  if not clinic_account_holds_email(v_uid, i.email) then
+  if i.channel = 'whatsapp' and not clinic_account_holds_email(v_uid, i.email) then
+    if p_confirm_hash is null then return jsonb_build_object('result', 'confirm_phone'); end if;
+    if p_confirm_hash <> encode(sha256(convert_to(p_hash || ':' || i.phone_last4, 'UTF8')), 'hex') then
+      -- Four digits are few: five wrong answers, by anybody, end the invitation.
+      update clinic_owner_invites
+        set confirm_attempts = confirm_attempts + 1,
+            revoked_at = case when confirm_attempts >= 4 then now() end
+        where id = i.id;
+      return jsonb_build_object('result', case when i.confirm_attempts >= 4 then 'revoked' else 'phone_wrong' end);
+    end if;
+  elsif not clinic_account_holds_email(v_uid, i.email) then
     if p_confirm_hash is null then return jsonb_build_object('result', 'confirm_email'); end if;
     if i.confirm_hash is null or i.confirm_user_id is distinct from v_uid or i.confirm_expires_at <= now()
        or i.confirm_attempts >= 5 then
@@ -246,7 +282,7 @@ declare
   v_email text;
 begin
   select email into v_email from clinic_owner_invites where id = p_invite_id;
-  if not found then return false; end if;
+  if not found or v_email is null then return false; end if;
   insert into clinic_invite_opt_outs (email_hash) values (encode(sha256(convert_to(v_email, 'UTF8')), 'hex'))
     on conflict do nothing;
   update clinic_owner_invites set revoked_at = now()
@@ -255,15 +291,54 @@ begin
 end;
 $$;
 
-revoke execute on function app_clinic_invite_create(integer, integer, text, text, integer) from public;
+-- ─── 2. Booking codes, origin, and the old system's number ───────────────────────────────────────────────────────────
+-- Eight characters with no look-alikes (the alphabet of the invitation codes), about 39 bits: "K7QM-4RXT". It is a name
+-- for a booking, never a key: every route still checks who is asking. Bytes 6 and 8 of a v4 uuid are not all random.
+create or replace function app_new_booking_code()
+returns text
+language sql
+volatile
+set search_path = public, pg_temp
+as $$
+  select string_agg(substr('23456789ABCDEFGHJKMNPQRSTVWXYZ', get_byte(u.b, n) % 30 + 1, 1)
+                    || case when n = 3 then '-' else '' end, '' order by n)
+  from (select uuid_send(gen_random_uuid()) as b) u, unnest(array[0, 1, 2, 3, 9, 10, 11, 12]) as n
+$$;
+
 do $$
-declare r text;
+declare
+  f text;
+  r text;
 begin
-  foreach r in array array['anon', 'authenticated'] loop
-    if exists (select 1 from pg_roles where rolname = r) then
-      execute format('revoke execute on function app_clinic_invite_create(integer, integer, text, text, integer) from %I', r);
-    end if;
+  foreach f in array array[
+    'app_new_booking_code()',
+    'app_clinic_invite_create(integer, integer, text, text, integer, text)',
+    'app_clinic_invite_preview(text)',
+    'app_clinic_invite_confirm_start(text, text)',
+    'app_clinic_invite_accept(text, jsonb, text)',
+    'app_clinic_invite_opt_out(integer)'
+  ] loop
+    execute format('revoke execute on function %s from public', f);
+    foreach r in array array['anon', 'authenticated'] loop
+      if exists (select 1 from pg_roles where rolname = r) then
+        execute format('revoke execute on function %s from %I', f, r);
+      end if;
+    end loop;
+    execute format('grant execute on function %s to pawpi_app', f);
   end loop;
 end
 $$;
-grant execute on function app_clinic_invite_create(integer, integer, text, text, integer) to pawpi_app;
+
+-- The default is volatile, so each existing row gets its own code.
+alter table vet_appointments
+  add column if not exists booking_code text not null default app_new_booking_code(),
+  add column if not exists origin       text;
+alter table vet_appointments drop constraint if exists vet_appointments_origin_check;
+alter table vet_appointments add constraint vet_appointments_origin_check
+  check (origin is null or origin = any (array['pawpi_web', 'pawpi_app', 'pawpi_claude', 'pawpi_chatgpt']::text[]));
+create unique index if not exists uq_vet_appointments_booking_code on vet_appointments (booking_code);
+
+alter table clinic_appointments
+  add column if not exists booking_code    text not null default app_new_booking_code(),
+  add column if not exists external_number text;
+create unique index if not exists uq_clinic_appointments_booking_code on clinic_appointments (booking_code);

@@ -1,4 +1,4 @@
--- Verification for migration 0221 (WhatsApp invitations, booking codes). Run AFTER applying 0221.
+-- Verification for migration 0219 (WhatsApp invitations, booking codes). Run AFTER applying 0219.
 -- EVERY row should read PASS. Read-only (catalog queries only).
 with cols as (
   select table_name || '.' || column_name as c, is_nullable, column_default from information_schema.columns
