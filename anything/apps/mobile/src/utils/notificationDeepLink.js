@@ -139,6 +139,13 @@ export function serverNotificationRoute(type, subjectRef, extra = {}) {
       ? { pathname: HEALTH_ROUTE, params: { section: "today", petId: String(subjectRef) } }
       : HEALTH_TODAY;
   }
+  // A document the owner sent us has been read and is waiting to be checked (0220, subject_ref = the pet): the
+  // waiting list sits in Health > Medical history, for that dog.
+  if (type === "record_import_ready") {
+    return hasRef(subjectRef)
+      ? { pathname: HEALTH_ROUTE, params: { section: "vet-record", petId: String(subjectRef) } }
+      : { pathname: HEALTH_ROUTE, params: { section: "vet-record" } };
+  }
   // Business (staff) notifications.
   // A booking (subject_ref = appointment id): the Bookings tab with that booking picked out.
   if (type === "biz_booking" || type === "biz_booking_change") {
@@ -350,6 +357,8 @@ export function refreshForNotification(queryClient, data) {
     }
     // A vet sent a treatment: Health > Today lists it for review.
     if (type === "care_plan_sent") queryClient.invalidateQueries({ queryKey: ["care-plans"] });
+    // A document was read: the waiting list in Medical history has one more row.
+    if (type === "record_import_ready") queryClient.invalidateQueries({ queryKey: ["vet-record-imports"] });
   } catch {
     // A refresh is best effort.
   }

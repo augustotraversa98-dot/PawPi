@@ -85,16 +85,37 @@ describe("only one path can ask the server to read a document", () => {
     }
   }
 
-  it("is AddDocumentModal (telemetry only lists the route name)", () => {
+  it("is AddDocumentModal for one file and AddSeveralDocuments for a stack (telemetry only lists the route names)", () => {
+    // Both routes send a stored file to be read by the model: /extract hands the proposal straight back,
+    // /imports parks it for review (0220). Either way the person must have allowed it.
     const users = [...files(SRC)]
-      .filter((f) => fs.readFileSync(f, "utf8").includes("documents/extract"))
+      .filter((f) => {
+        const source = fs.readFileSync(f, "utf8");
+        return source.includes("documents/extract") || source.includes("vet-record/imports");
+      })
       .map((f) => path.relative(SRC, f).split(path.sep).join("/"))
       .sort();
     // Adding a caller? It must ask utils/aiDocConsent first and send aiConsent: true.
     expect(users).toEqual([
       "components/Health/VetRecord/AddDocumentModal.jsx",
+      "components/Health/VetRecord/AddSeveralDocuments.jsx",
+      "components/Health/VetRecord/RecordInboxCard.jsx",
       "telemetry/apiRoutes.js",
     ]);
+  });
+
+  it("every one of them asks utils/aiDocConsent first", () => {
+    const read = (f) => fs.readFileSync(path.join(SRC, f), "utf8");
+    // The inbox is one of them: a document that arrived by mail is listed BEFORE it has been read, and reading it
+    // when its owner opens it is still a read (0221).
+    for (const f of [
+      "components/Health/VetRecord/AddDocumentModal.jsx",
+      "components/Health/VetRecord/AddSeveralDocuments.jsx",
+      "components/Health/VetRecord/RecordInboxCard.jsx",
+    ]) {
+      expect(read(f)).toContain("getAiDocConsent");
+      expect(read(f)).toContain("aiConsent: true");
+    }
   });
 });
 

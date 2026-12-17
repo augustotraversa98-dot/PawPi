@@ -192,6 +192,12 @@ export const RATE_LIMITS = {
   document_extract_daily: { limit: 40, windowSeconds: 86400 },
   document_extract_all_daily: { limit: 1500, windowSeconds: 86400 },
   document_extract_owner_daily: { limit: 60, windowSeconds: 86400 },
+  // Mail arriving at a forwarding address (0221): each message makes us fetch and store files from a stranger, so
+  // the whole feature is capped, not one address — an attacker would simply use another.
+  inbound_email: { limit: 120, windowSeconds: 3600 },
+  // Asking for a NEW forwarding address revokes the old one, so a tight cap keeps a stuck client from churning
+  // through addresses a clinic has already been given.
+  inbox_address_rotate: { limit: 5, windowSeconds: 3600 },
   // Password reset (signed out, so per sender address). Requesting a link sends an email: 10/hour stops mail-bombing
   // a list of addresses (each account is also capped in the database). Checking and submitting a link are guesses at a
   // 256-bit token, so these only stop scripted floods; a person never comes close.

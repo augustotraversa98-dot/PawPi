@@ -62,6 +62,11 @@ jest.mock("./VetRecord/AddVetNoteModal", () => ({ AddVetNoteModal: () => null })
 jest.mock("./VetRecord/AddVetRecordModal", () => ({ AddVetRecordModal: () => null }));
 jest.mock("./Medication/MedicationModal", () => ({ __esModule: true, default: () => null }));
 jest.mock("./VetRecord/AddDocumentModal", () => ({ AddDocumentModal: () => null }));
+// The record-inbox trio reaches the auth store (and through it utils/queryClient, which needs the
+// real QueryClient these suites mock away); this screen's tests are not about them.
+jest.mock("./VetRecord/AddSeveralDocuments", () => ({ AddSeveralDocuments: () => null }));
+jest.mock("./VetRecord/RecordInboxCard", () => ({ RecordInboxCard: () => null }));
+jest.mock("./VetRecord/ForwardingAddressCard", () => ({ ForwardingAddressCard: () => null }));
 
 // Expose the visit detail modal's open state + which appointment it received.
 jest.mock("./VetAppointmentDetailModal", () => {

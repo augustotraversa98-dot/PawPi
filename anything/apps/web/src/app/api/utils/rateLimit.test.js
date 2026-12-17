@@ -355,6 +355,8 @@ describe('the limit catalog', () => {
       'follow_toggle',
       'geocode',
       'handle_check',
+      'inbound_email',
+      'inbox_address_rotate',
       'invite_create',
       'invite_redeem',
       'pack_request',

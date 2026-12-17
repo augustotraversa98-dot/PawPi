@@ -18,6 +18,9 @@ export const OWNER_NOTIFICATION_CATALOG = [
   // Family sharing (PR 4): someone invited you / accepted / declined / left, your access was removed, a shared dog's owner deleted their
   // account. Transactional (a reply to something you did, or an event that changes what you can reach). Default ON.
   { key: "owner_sharing", channel: "push", promotional: false, defaultEnabled: true },
+  // A document the owner uploaded or forwarded was read and is waiting for them to check it (0220). Transactional:
+  // it only ever follows something they sent us themselves. Default ON.
+  { key: "owner_records", channel: "push", promotional: false, defaultEnabled: true },
   // The answer to a report the owner filed: a moderator removed the content or kept it up (0207). Transactional.
   { key: "owner_reports", channel: "push", promotional: false, defaultEnabled: true },
   // PROMOTIONAL (opt-in, default OFF):

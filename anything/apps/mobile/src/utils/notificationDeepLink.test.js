@@ -350,6 +350,18 @@ describe("notifications open what they are about", () => {
     });
   });
 
+  test("a document that has been read opens Medical history for that dog, where the waiting list is", () => {
+    expect(pushTapRoute({ type: "record_import_ready", subjectRef: "8" })).toEqual({
+      pathname: "/(tabs)/health",
+      params: { section: "vet-record", petId: "8" },
+    });
+    // Mail we could not match to a dog carries no pet: the section itself still opens.
+    expect(serverNotificationRoute("record_import_ready", null)).toEqual({
+      pathname: "/(tabs)/health",
+      params: { section: "vet-record" },
+    });
+  });
+
   test("business: the booking picked out, the chat itself, the post with its comments", () => {
     expect(pushTapRoute({ type: "biz_booking", subjectRef: "41" })).toEqual({
       pathname: "/business/bookings",
