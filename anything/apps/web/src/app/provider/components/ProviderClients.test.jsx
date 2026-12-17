@@ -52,6 +52,33 @@ const open = () =>
 const made = (path) => calls.filter(([p]) => p === path);
 
 describe("the clinic's clients", () => {
+  it("opens the record from the row: each pet by name, and the client when there is more than one", async () => {
+    open();
+    expect(await screen.findByRole("link", { name: "Mango" })).toHaveAttribute("href", "/provider/patients/1");
+    expect(screen.getByRole("link", { name: "Viejo" })).toHaveAttribute("href", "/provider/patients/2");
+    // Two pets: the client's name opens her pets in Historias clínicas.
+    expect(screen.getByRole("link", { name: "Ana Gómez" })).toHaveAttribute(
+      "href",
+      "/provider/clinical?q=Ana+G%C3%B3mez",
+    );
+  });
+
+  it("takes the one pet's record straight from the client's name", async () => {
+    routes["GET /api/providers/7/clinic/invites"] = () => [
+      200,
+      { clients: [{ ...ana, pets: [{ id: 1, name: "Canela", linked: false, deceased: false }] }], more: false },
+    ];
+    open();
+    expect(await screen.findByRole("link", { name: "Ana Gómez" })).toHaveAttribute("href", "/provider/patients/1");
+  });
+
+  it("leaves a client with no pets as plain text", async () => {
+    routes["GET /api/providers/7/clinic/invites"] = () => [200, { clients: [{ ...ana, pets: [] }], more: false }];
+    open();
+    expect(await screen.findByText("Sin mascotas")).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "Ana Gómez" })).toBeNull();
+  });
+
   it("shows the pets an invitation covers before sending it", async () => {
     routes["POST /api/providers/7/clinic/clients/100/invite"] = () => [201, { invite: { email: "ana@example.com" } }];
     open();
